@@ -26,7 +26,7 @@ Texto simples. A primeira linha é `ChickenChess match log` seguido de um JSON c
 | `power` | Freeze ou Shield aplicado pelo jogador ou pelo ChickenBot | `by`, `kind`, `square`, `cost`, `ply`, `fen` |
 | `undo` | Undo; com `mulligan: true` quando desfaz um xeque-mate | `fromPly`, `ply`, `fen`, `streak` recomposta |
 | `redo` | Redo | `ply`, `san`, `fen`, `streak` recomposta |
-| `bot` | Troca em Bot level | `name`, `ply` |
+| `bot` | Troca de tipo ou dificuldade do bot | `name`, `ply` |
 | `gameOver` | Xeque-mate ou empate no tabuleiro | `result`, `ply`, `fen` |
 | `settle` | Vitória ou empate liquidado no perfil | `result`, `toProfile`, `historicPoints` |
 | `debugEggs` | Os 10 ovos do atalho de teste | `amount` |

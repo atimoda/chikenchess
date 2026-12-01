@@ -63,6 +63,7 @@ import { useAwardAnimations } from "@/hooks/use-award-animations";
 import { useCapturedPiecesScale, useMatchViewport } from "@/hooks/use-match-layout";
 import { CapturedPieces } from "../match/captured-pieces";
 import { EggCounter, MatchStatus } from "../match/egg-counter";
+import { CounterAvatar, LetterAvatar, OwnChickenAvatar, PlayerProfileDialog } from "../match/match-avatars";
 import { GameplayTipDialog, useGameplayTip } from "../match/gameplay-tip";
 import { MATCH_HEADER_BUTTON_CLASS, MatchViewControls } from "../match/match-view-controls";
 import { MixerWidget } from "../mixer-widget";
@@ -307,6 +308,7 @@ export function OnlineMatchBoard({
   const [paramsSectionId, setParamsSectionId] = useState<string | null>(null);
   const [songMidiOn, setSongMidiOn] = useState(true);
   const [opponentOpen, setOpponentOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [resumedMatch] = useState(
     () => match.state.actions.length > 0 || hasSeenMatchIntro(match.id),
@@ -1544,6 +1546,9 @@ export function OnlineMatchBoard({
               widthFor={[visibleOwnEggs, visibleOpponentEggs]}
               role="img"
               aria-label={`${visibleOpponentEggs} golden eggs for the opponent`}
+              avatar={<CounterAvatar label={t("Perfil de {name}", { name: opponent.profile.display_name })} round onClick={() => setOpponentOpen(true)}>
+                <LetterAvatar name={opponent.profile.display_name} seed={opponent.user_id} />
+              </CounterAvatar>}
             />
             <CapturedPieces pieces={opponentCaptures} color={opponent.color === "w" ? "b" : "w"} align="center" justify="end" {...capturedScale.opponent} />
           </div>
@@ -1649,6 +1654,7 @@ export function OnlineMatchBoard({
               empty={currentEggs === 0}
               role="img"
               aria-label={t("{n} golden eggs for you", { n: visibleOwnEggs })}
+              avatar={<CounterAvatar label={t("Your profile")} round onClick={() => setProfileOpen(true)}><OwnChickenAvatar /></CounterAvatar>}
               className="self-center"
             />
           </div>
@@ -1927,6 +1933,7 @@ export function OnlineMatchBoard({
           <Shield className="h-5 w-5" />
         )}
       </div>
+      <PlayerProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
       <Dialog open={opponentOpen} onOpenChange={setOpponentOpen}>
         <DialogContent className="z-[140] border-white/20 bg-[#101713] text-white">
           <DialogHeader>
