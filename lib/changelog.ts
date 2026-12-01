@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.21.0',
     date: '01/12/2026',
-    title: 'Bots com tipo e dificuldade separados: Xadrez Puro (ganso) e ChickenBot (peru) em Fácil, Médio, Difícil, Especialista e Jedi; avatares em pixel art nos contadores de ovos, com painel do bot e do perfil',
+    title: 'Bots com tipo e dificuldade separados: Xadrez Puro (ganso) e ChickenBot (peru) em Fácil, Médio, Difícil, Especialista e Jedi; avatares em pixel art nos contadores de ovos, com painel do bot e do perfil; Trompete com nota sustentada no clique',
     groups: [
       { title: 'Partida: tipo e dificuldade do bot', items: [
         'O bot agora se escolhe em duas partes: o tipo (Xadrez Puro ou ChickenBot) e a dificuldade (Fácil, Médio, Difícil, Especialista ou Jedi). O botão do cabeçalho mostra os dois, por exemplo “ChickenBot · Fácil”, e o menu tem um grupo para cada.',
@@ -19,6 +19,17 @@ const RECENT = [
         'Os contadores agora mostram “ovo × número”.',
         'Contra o Xadrez Puro, que não usa ovos, o contador de cima mostra só o avatar.',
         'Clicar no seu avatar abre o seu perfil. Clicar no avatar do bot abre o painel dele, com o nome, a dificuldade e dois dropdowns para trocar o tipo e a dificuldade no meio da partida, também no celular. Online, o avatar do adversário abre o cartão dele.',
+      ] },
+      { title: 'Pátio: Trompete com nota sustentada', items: [
+        'No Trompete, apertar Atirar começa uma nota que não termina enquanto o botão estiver apertado: ela sai devagar da boca do trompete deixando um rastro na cor dela. Ao soltar, o rastro para, o som some e a nota voa rápido para fora.',
+        'O volume vem de onde a nota começou: perto da galinha, baixo; na borda da escala, alto. Ele não muda depois.',
+        'Com a nota soando, levar a mira para fora na mesma célula sobe a nota até 1 tom ao chegar na borda da escala, e para perto da galinha desce até 1 tom.',
+        'Arrastar a mira para outra célula solta a nota atual e começa a nota da nova célula.',
+        'A opção é o checkbox Nota sustentada no clique em Itens → Música, e qualquer instrumento pode ligá-la. Desligada, o Trompete volta à frase de 3 notas.',
+        'Online, os outros veem a nota a partir do momento em que ela é solta.',
+      ] },
+      { title: 'Pátio: célula da escala sob a mira', items: [
+        'O Trompete (e qualquer item que mira pela linha da boca) agora toca a célula da escala que está exatamente sob o centro da mira, como a Flauta. Antes ele acendia e tocava a célula vizinha.',
       ] },
     ],
   },

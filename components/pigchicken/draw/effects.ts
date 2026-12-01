@@ -5,6 +5,7 @@ import { drawnPath, drawnSketch, ellipsePoint, pathAngles, pathEnd, pathTrail, s
 import { zoneLabel, type Zone } from "@/lib/pigchicken/music"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { type Ctx } from "./shared"
+import { TRAIL_FADE } from "@/lib/pigchicken/sustain-note"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 
 // a note in flight: its symbol in the colour of its scale degree, swaying, with a short trail, pulsing on the beat
@@ -22,6 +23,35 @@ export function drawNote(ctx: Ctx, b: Combat["bullets"][number], x: number, puls
     ctx.fillStyle = n.color; ctx.fillText(n.sym, px, py)
   }
   ctx.globalAlpha = 1; ctx.textBaseline = "alphabetic"
+}
+
+// a sustained note's trail (Nota sustentada no clique): a ribbon of its colour from where it left the instrument to
+// where it is, thin and faint at the tail, waving gently like the sound; let go, it stops growing and fades out
+export function drawHoldTrail(ctx: Ctx, b: Combat["bullets"][number], X: (x: number) => number, t: number) {
+  const h = b.hold, n = b.note
+  if (!h || !n) return
+  const k = h.on ? 1 : h.fade / TRAIL_FADE
+  if (k <= 0) return
+  const pts = h.on ? [...h.trail, b.x, b.y] : h.trail
+  const m = pts.length / 2
+  if (m < 2) return
+  const len = Math.hypot(b.vx, b.vy) || 1, nx = -b.vy / len, ny = b.vx / len
+  const amp = 1.5 + b.size * 0.25
+  ctx.save()
+  ctx.lineCap = "round"; ctx.strokeStyle = n.color
+  for (const [w, a] of [[b.size * 1.1, 0.22], [Math.max(1.5, b.size * 0.35), 0.85]] as const) {
+    for (let i = 1; i < m; i++) {
+      const f = i / (m - 1) // 0 at the tail … 1 at the note
+      const o0 = Math.sin((m - i + 1) * 0.9 - t * 12) * amp * (1 - f * 0.6), o1 = Math.sin((m - i) * 0.9 - t * 12) * amp * (1 - f * 0.6)
+      ctx.globalAlpha = a * k * (0.15 + 0.85 * f)
+      ctx.lineWidth = w * (0.3 + 0.7 * f)
+      ctx.beginPath()
+      ctx.moveTo(X(pts[i * 2 - 2]) + nx * o0, pts[i * 2 - 1] + ny * o0)
+      ctx.lineTo(X(pts[i * 2]) + nx * o1, pts[i * 2 + 1] + ny * o1)
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
 }
 
 // the violin's beam: a vibrating string of light from the muzzle, with notes running along it. The wave is as tall
