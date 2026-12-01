@@ -39,6 +39,7 @@ import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouche
 import { HangScale, STAR_SCALE, STRINGS_SCALE, scaleAt, stringShift, type InstrumentScale } from './instrument-scales'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
+import { SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, pushTrail, releaseVelocity, slideBend, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
 import { starPath, starPoint, starCellAt } from './star-grid'
@@ -81,7 +82,8 @@ export type MusicOut = {
   // vib: the item's "Vibrato natural" (the note's whole vibrato; missing = the voice's own)
   // (it may give back the note, so it can be cut short: the Hangdrum's "Cada nota interrompe a anterior")
   note: (voice: VoiceId, midi: number, at: number, dur: number, vel: number, fade?: number, vib?: Vibrato) => Held | null | void
-  hold: (voice: VoiceId, midi: number, vib?: Vibrato) => Held | null
+  // (vel: its loudness, 0.8 when missing; the Nota sustentada no clique's comes from where the aim started it)
+  hold: (voice: VoiceId, midi: number, vib?: Vibrato, vel?: number) => Held | null
   // a note that can still be slid or cut short after it starts (the Cordas soltas' strings); without it, `note`
   pluck?: (voice: VoiceId, midi: number, at: number, dur: number, vel: number, vib?: Vibrato) => Held | null
   drum: (kind: Drum, at: number, vel?: number) => void
@@ -189,6 +191,9 @@ export type Bullet = {
   // a note of the glissando floating round her until Atirar is let go (lib/pigchicken/gliss-float.ts): whose, her
   // shoulder's offset from her body when it was born and her size
   float?: { f: GlissFloat; owner: string; ax: number; ay: number; scale: number }
+  // a note of the Nota sustentada no clique (lib/pigchicken/sustain-note.ts): on while Atirar holds it (slow, its
+  // trail growing); let go, the trail (flat x, y pairs) fades in `fade` s
+  hold?: { on: boolean; trail: number[]; fade: number }
 }
 // a spinning note: its orbit, whose it is (the local player) and its number (online, to tell the others it ended).
 // net: another browser's (pid), its ball's middle from that browser's chicken (dx, dy), its orbit's radius and where
@@ -532,8 +537,12 @@ export function createCombat() {
   }
   const stringReach = () => stringReachOf(aimKind, aimReach)
   // her hands over the strings now ([front, back]; null: that hand is off them)
-  const handAims = (): (StringAim | null)[] => stringAims ?? [{ angle: aimAngle, reach: aimReach, kind: aimKind }, null]
-  function tones(d: ItemDef, angle = aimAngle) {
+  const handAims = (): (StringAim | null)[] => stringAims ?? [{ angle: noteAngle(), reach: aimReach, kind: aimKind }, null]
+  // the angle the scale's drawing is aimed at (from her shoulder, its middle): the item's own angle (which may go
+  // through its muzzle instead, like the Trompete's) plus what the page says it is off by (setScaleAimOffset)
+  const scaleOffsets = new Map<string, number>()
+  const noteAngle = () => aimAngle + (scaleOffsets.get(active) ?? 0)
+  function tones(d: ItemDef, angle = noteAngle()) {
     const sc = scaleOf(held(), d), reach = sc.id === 'strings' ? stringReach() : aimReach
     const q = { angle, reach, set: d.pitchSet, octave: d.octave, span: d.span, descending: d.spiralDescending, hang: hangOf(d) }
     // Arpejo ao arrastar a mira on the leque: the rung under the aim walks the lane's note up its arpeggio
@@ -548,6 +557,8 @@ export function createCombat() {
       // the Hangdrum's layout and the ball (or the gap) under the aim; null on another scale
       hang: () => { if (!(sc instanceof HangScale)) return null; const lay = sc.layout(music, q); return { lay, ...sc.touch(lay, angle, reach) } },
       pool: () => sc.pool(music, q),
+      // the cell of the scale under the aim (a Nota sustentada no clique starts a new note when it changes)
+      cell: () => sc.cellAt(music, q),
       walk: (from: number, n: number, set: PitchSet) => sc.walk(music, from, n, set, angle, reach, q),
       color: (m: number) => DEGREE_COLORS[sc.degreeOf(music, m, angle, reach) % DEGREE_COLORS.length],
     }
@@ -609,6 +620,51 @@ export function createCombat() {
       if (netOn) netShots.push(shotOf(b))
     }
   }
+  // ---------- Nota sustentada no clique (lib/pigchicken/sustain-note.ts) ----------
+  // each player's note held now: the cell it began in, its sound (and the note under each sound, to slide it), its
+  // notes in flight, the aim's reach when it began, the item's speed to let them go at and when it was last held
+  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; speed: number; seen: number }
+  const sustains = new Map<string, Sustain>()
+  let sustainSeen = false
+  // the held note let go: its sound fades, its trail stops and it flies off at the item's speed (cancel: it is gone
+  // in a puff instead, silent)
+  function endSustain(id: string, cancel = false) {
+    const s = sustains.get(id)
+    if (!s) return
+    sustains.delete(id)
+    for (const v of s.voices) v.held?.stop(cancel ? 0.05 : SUSTAIN_RELEASE)
+    for (const b of s.bullets) {
+      const i = bullets.indexOf(b)
+      if (i < 0 || !b.hold?.on) continue
+      if (cancel) { bullets.splice(i, 1); burst(b.x, b.y, 3, b.note?.color ?? '#ffffff', 60, 2); continue }
+      const v = releaseVelocity(b.vx, b.vy, s.speed)
+      b.vx = v.vx; b.vy = v.vy; b.dist = 0
+      b.hold.on = false; b.hold.fade = TRAIL_FADE
+      if (netOn) netShots.push(shotOf(b))
+    }
+  }
+  // Atirar on an instrument that sustains its notes: a press starts a note, holding keeps it (the aim along the cell
+  // slides it), the aim going into another cell lets it go and starts the next one, letting go lets it go
+  function stepSustain(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, spreadDeg: number, ctx: StepCtx) {
+    sustainSeen = true
+    const s = sustains.get(active)
+    if (!input.fire || input.cancelFire) { endSustain(active, !!input.cancelFire); return }
+    const t = tones(d), cell = t.cell()
+    if (s && s.cell === cell) {
+      s.seen = clock
+      const bend = slideBend(s.r0, aimReach) + tremBend + detuneNow()
+      for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
+      return
+    }
+    if (!s && !input.firePressed) return
+    endSustain(active)
+    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, speed: d.speed, seen: clock }
+    sustains.set(active, next)
+    if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
+    if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload) startReload() } return }
+    const shot = shoot(muzzle, spreadDeg, 1, ctx, SUSTAIN_SPEED, true)
+    next.voices = shot.voices; next.bullets = shot.bullets
+  }
   // at most ORBIT_MAX notes spinning per player: the oldest one goes
   function spinCap(id: string) {
     const mine = bullets.filter(b => b.orbit && !b.orbit.net && b.orbit.owner === id && b.orbit.left > 0)
@@ -645,12 +701,12 @@ export function createCombat() {
   // aim (angle, reach) is on, by the item's Aim Assist (an enemy's reach is its distance from her over the drawing's
   // radius, so a cell goes on past the drawing like the aim does); with nobody there, where the aim is.
   // p: how far it turned (the spread shrinks as much: 100% goes right at it)
-  function assistAim(d: ItemDef, from: { x: number; y: number }, speed: number, angle = aimAngle, reach?: number): { angle: number; p: number } {
+  function assistAim(d: ItemDef, from: { x: number; y: number }, speed: number, angle = aimAngle, reach?: number, cellAngle = angle === aimAngle ? noteAngle() : angle): { angle: number; p: number } {
     const p = d.instrument ? Math.max(0, Math.min(1, (d.aimAssist ?? 0) / 100)) : 0
     if (!(p > 0)) return { angle, p: 0 }
     const sc = scaleOf(held(), d)
     const q = (a: number, r: number) => ({ angle: a, reach: r, set: d.pitchSet, octave: d.octave, span: d.span, descending: d.spiralDescending, hang: hangOf(d) })
-    const cell = sc.cellAt(music, q(angle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach)))
+    const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach)))
     if (!cell) return { angle, p: 0 }
     const fan = scaleFans.get(active) ?? { x: from.x, y: from.y, r: 0 }
     const list: { x: number; y: number }[] = []
@@ -1673,6 +1729,7 @@ export function createCombat() {
     const t = tones(d), base = t.note()
     if (n > 1) return Array.from({ length: n }, (_, i) => t.walk(base, Math.floor(n / 2) - i, 'chord'))
     if (d.gliss) return [base] // the glissando's notes already played while the aim was dragged
+    if (sustainOn(d)) return [base] // a sustained note: the one under the aim, held
     let off = 0
     const k = arpStep++
     if (d.arp === 'up') off = k % 4
@@ -1937,7 +1994,8 @@ export function createCombat() {
 
   // speedPower: the speed's own factor (Carga em glissando: the aim's reach), otherwise `power`. Returns the direction
   // and speed of its first shot
-  function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number): { angle: number; speed: number } {
+  // sustained: a Nota sustentada no clique (its notes ring until let go and fly slowly with a trail; sent online then)
+  function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
     const h = held()!, d = items[h.item]
     const mx = muzzle.x, my = muzzle.y
     const n = Math.max(1, Math.round(d.pellets))
@@ -1951,24 +2009,27 @@ export function createCombat() {
     // the Hangdrum scale's ball under the aim (none: another scale, or the gap between them), on any instrument: its
     // note may spin there (Giro na bola) and cut the one still ringing on it (Cada nota interrompe a anterior), as the
     // scale's numbers say (Escalas → Hangdrum)
-    const onHang = d.instrument && !pz ? tones(d).hang() : null, ball = onHang && !onHang.slap ? onHang.index : -1
+    const onHang = d.instrument && !pz && !sustained ? tones(d).hang() : null, ball = onHang && !onHang.slap ? onHang.index : -1
     const fan = scaleFans.get(active), hp = scaleParams().hang
     const spin = ball >= 0 && fan && !d.hitscan ? spinSeconds(hp.hangSpin, d.noteLen) : 0
-    const rung: Held[] = []
+    const rung: Held[] = [], voices: Sustain['voices'] = [], made: Bullet[] = []
     if (ball >= 0 && hp.hangChoke) cutBall(active, ball)
     // the Flauta tripla's other pipes (the drone, the harmony pipe) sounding with the melody: all blown together
     let pipes: number[] = []
     if (d.instrument) {
       notes = shotNotes(d, n)
-      pipes = n === 1 && !pz ? tones(d).voices(notes[0]) : []
+      pipes = n === 1 && !pz && !sustained ? tones(d).voices(notes[0]) : []
       const g = music.toGrid()
-      at = d.quantize && quantizeAll && g * 1000 <= d.quantWindow ? g : 0
+      at = !sustained && d.quantize && quantizeAll && g * 1000 <= d.quantWindow ? g : 0
       if (music.offBeat() < 0.07) {
         bonus = d.beatBonus
         if (bonusTextT <= 0 && bonus > 1) { texts.push({ x: mx, y: my - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
       }
-      notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow(), at + i * d.strum, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
-      pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
+      if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow(); voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d)) }) })
+      else {
+        notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow(), at + i * d.strum, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
+        pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
+      }
     }
     const lead: Bullet[] = [] // the melody's note in the air (the other pipes' fly beside it)
     const rang = ball >= 0 ? { held: rung, bullets: [] as Bullet[] } : null
@@ -2015,8 +2076,9 @@ export function createCombat() {
         }
         line(b.x, b.y)
       } else {
-        bullets.push(b)
-        if (netOn) netShots.push(shotOf(b))
+        if (sustained) b.hold = { on: true, trail: [mx, my], fade: 0 }
+        bullets.push(b); made.push(b)
+        if (netOn && !sustained) netShots.push(shotOf(b))
         if (i === 0) lead.push(b)
       }
     }
@@ -2039,7 +2101,7 @@ export function createCombat() {
     // (a charged shot pushes as much as it was charged)
     pushBack(d, aimAngle, power)
     if (h.ammo <= 0 && d.autoReload) startReload()
-    return { angle: first, speed }
+    return { angle: first, speed, bullets: made, voices }
   }
 
   // a bullet as it goes to the other browsers
@@ -2364,6 +2426,8 @@ export function createCombat() {
       if (b.drop) b.vy += b.drop * gravityAt(b.x, b.y) * dt
       b.x += b.vx * dt; b.y += b.vy * dt
       b.dist += Math.hypot(b.x - px, b.y - py)
+      // a sustained note draws its trail while held; let go, the trail fades
+      if (b.hold) { if (b.hold.on) pushTrail(b.hold.trail, b.x, b.y); else b.hold.fade = Math.max(0, b.hold.fade - dt) }
     }
     const gone = (x: number, y: number) => { if (b.explode > 0 && !dry) explode(x, y, b.explode, b.explodeDamage, b); return true }
     if (!spin && b.fuse > 0 && b.t >= b.fuse) return gone(b.x, b.y)
@@ -2580,7 +2644,7 @@ export function createCombat() {
   }
   // an instrument's blow sounds: a quick strum that starts at the note of the fan lane at this angle (the same note a
   // shot would play there) and climbs the chord `meleeNotes` notes. The note it started at
-  function strum(d: ItemDef, angle = aimAngle) {
+  function strum(d: ItemDef, angle = noteAngle()) {
     const t = tones(d, angle), base = t.note()
     const n = Math.max(1, Math.min(4, Math.round(d.meleeNotes)))
     for (let i = 0; i < n; i++) out.note(d.voice, (i ? t.walk(base, i, 'chord') : base) + tremBend, i * 0.02, 0.15, 0.5 * noteVol(d), undefined, vibOf(d))
@@ -3485,7 +3549,7 @@ export function createCombat() {
       }
       loadouts.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
       // (her spinning notes go with her)
-      hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id)
+      hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); endSustain(id, true)
       for (const f of freed) if (f.owner === id && f.away === null) { letGo(f); f.away = 0 }
     },
     // the players in a portal this frame (by player; world px), for their souls flying free
@@ -3626,6 +3690,10 @@ export function createCombat() {
     },
     get throwCharge() { return throwT > 0 ? Math.min(1, throwT / Math.max(0.05, def().throwCharge)) : 0 },
     get aimAngle() { return aimAngle },
+    // the angle the instrument's scale is aimed at, from her shoulder (the note under the aim)
+    get noteAngle() { return noteAngle() },
+    // how far the scale's angle (shoulder → reticle) is from the item's (muzzle → reticle), for the active player
+    setScaleAimOffset(rad: number) { if (Number.isFinite(rad) && rad !== 0) scaleOffsets.set(active, Math.atan2(Math.sin(rad), Math.cos(rad))); else scaleOffsets.delete(active) },
     // what a soul's mischief does to this player right now (lib/pigchicken/soul-acts.ts): how far it turns their aim
     // (radians: the screen adds it to the aim it gives the step) and how far off their notes play (semitones)
     get aimSkew() { const j = aimSways.get(active); if (!j) return 0; return j.amp * (j.left / j.total) * Math.sin((j.total - j.left) * SOUL_ACT.aim.rate + j.seed) },
@@ -4117,13 +4185,17 @@ export function createCombat() {
         tremReach = null
         const pool = music.aimPool(d.pitchSet, d.octave, d.span)
         const playing = input.fire && (!bowed(d) || !!beamHeld)
-        const lane = stepTremolo(trem, pool, -Math.sin(aimAngle), dt, d.tremolo, d.fretless, playing, d.tremoloRange)
-        tremBend = pool.length ? lane - music.noteFor(aimAngle, d.pitchSet, d.octave, d.span) : 0
+        const lane = stepTremolo(trem, pool, -Math.sin(noteAngle()), dt, d.tremolo, d.fretless, playing, d.tremoloRange)
+        tremBend = pool.length ? lane - music.noteFor(noteAngle(), d.pitchSet, d.octave, d.span) : 0
       } else { if (tremBend || Number.isFinite(trem.slow)) trem = newTremolo(); tremBend = 0; tremReach = null }
 
       lastBody = body
       hands.set(active, opts.hand ?? opts.throwOrigin ?? origin)
-      if (world) { music.step(frameDt); bonusTextT = Math.max(0, bonusTextT - frameDt); clock += frameDt; skyFlash = Math.max(0, skyFlash - frameDt * 2.2) }
+      if (world) {
+        music.step(frameDt); bonusTextT = Math.max(0, bonusTextT - frameDt); clock += frameDt; skyFlash = Math.max(0, skyFlash - frameDt * 2.2)
+        // a held note nobody held for a while (her step stopped: she left, died, sat down…) is let go
+        for (const [id, s] of [...sustains]) if (clock - s.seen > SUSTAIN_STALE) endSustain(id)
+      }
       // the arpeggio starts over after a pause
       if (!input.fire) { arpIdle += dt; if (arpIdle > 0.6) arpStep = 0 } else arpIdle = 0
       cooldown = Math.max(0, cooldown - dt); meleeCool = Math.max(0, meleeCool - dt)
@@ -4292,6 +4364,7 @@ export function createCombat() {
         }
       }
       const canFire = body.state !== 'slide' || d.slideFire
+      sustainSeen = false
       if (effects.length) { effects.forEach(e => { e.left -= dt }); effects = effects.filter(e => e.left > 0) }
       piuCool = Math.max(0, piuCool - dt)
       if (!h && isBabyNow() && babyRules.piu) {
@@ -4384,6 +4457,8 @@ export function createCombat() {
           else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload) startReload() } }
           else if (input.fire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx)
         }
+        // Nota sustentada no clique: Atirar held keeps the note under the aim (its own reload and empty checks)
+        else if (sustainOn(d)) stepSustain(h, d, input, muzzle, spreadDeg, ctx)
         else if (reloadT > 0) { if (input.firePressed) reloadingDry() }
         else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload) startReload(); else addText(origin.x, origin.y - 40, tr('vazio'), '#aaaaaa') } }
         else if (d.fireMode === 'semi') { if (input.firePressed && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }
@@ -4432,6 +4507,8 @@ export function createCombat() {
       fireHeldItem = input.fire ? h : null
       // (no charge going on: the glissando's floating notes that were left vanish)
       if (chargeT <= 0 && glissFloats.has(active)) dropFloats(active)
+      // (not holding the sustained note this frame: another item, a blow, sliding… it is let go)
+      if (!sustainSeen && sustains.has(active)) endSustain(active)
 
       // throw: hold to charge, let go to throw what she holds; another item in the wing while charging
       // (switched, grabbed) calls the throw off completely, until the button is let go

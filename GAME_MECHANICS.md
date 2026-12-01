@@ -63,6 +63,7 @@
 | Pátio: notas giratórias do Hangdrum (nota que vai até a bola e gira nela, Giro na bola, viagem até a região, cada nota interrompe a anterior da mesma bola, online) | [Notas giratórias](docs/mechanics/patio/hang-spin.md) |
 | Pátio: arpejo ao arrastar a mira da Harpa de Lira (notas que flutuam em volta e saem com a nota principal, degraus nas folhas do leque, velocidade pela distância da mira, bolinhas na mira) | [Arpejo ao arrastar](docs/mechanics/patio/harp-arpeggio.md) |
 | Pátio: Flauta tripla (três tubos soprados juntos: melodia pela altura da mira, bordão e harmonia pelo alcance, notas lado a lado, voz Flauta nativa) | [Flauta tripla](docs/mechanics/patio/triple-flute.md) |
+| Pátio: nota sustentada no clique do Trompete (a nota segue soando e sai devagar com rastro enquanto Atirar está apertado, volume pelo ponto de partida, slide de até 1 tom ao longo da célula, troca de célula começa outra nota, online) | [Nota sustentada](docs/mechanics/patio/sustain-note.md) |
 | Pátio: escala Estrela (12 notas numa estrela de hexágonos, eixo do trítono, realce da escala da zona, toque e arraste, RT analógico, dinâmica pelo movimento, acumulador no Correr: rajada, cascata, tercinas) | [Escala Estrela](docs/mechanics/patio/star-scale.md) |
 | Pátio: Próxima variação (escala, tambor), os checkboxes “Incluir variações” das trocas de item, tambores e pentes das armas (na mira e em volta), a mira espacial dos instrumentos e itens e a Granada de pente infinito | [Variações dos itens](docs/mechanics/patio/item-variations.md) |
 | Pátio: bicada, mira, arremesso e bonecos de treino | [Combate](docs/mechanics/patio/combat.md) |
@@ -161,6 +162,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: notas giratórias do Hangdrum](docs/mechanics/patio/hang-spin.md) | 4 KB |
 | [Pátio: arpejo ao arrastar da Harpa de Lira](docs/mechanics/patio/harp-arpeggio.md) | 4 KB |
 | [Pátio: Flauta tripla](docs/mechanics/patio/triple-flute.md) | 5 KB |
+| [Pátio: nota sustentada no clique do Trompete](docs/mechanics/patio/sustain-note.md) | 4 KB |
 | [Pátio: escala Estrela](docs/mechanics/patio/star-scale.md) | 7 KB |
 | [Pátio: Próxima variação, variações nas trocas e tambores](docs/mechanics/patio/item-variations.md) | 7 KB |
 | [Pátio: players, lobby, chat e online](docs/mechanics/patio/players-and-online.md) | 27 KB |

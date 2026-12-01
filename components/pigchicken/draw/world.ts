@@ -17,7 +17,7 @@ import { coverCanvas } from "@/components/pigchicken/song-cover-draw"
 import { CAMPAIGN, pickOf, type Library } from "@/lib/pigchicken/song-library"
 import { drawGong, drawGongTotem, drawResetStone, drawTempleAlien, type GongLook } from "@/components/pigchicken/temple-draw"
 import { lookTargets, drawBird, drawUndead, drawPerson, drawButton, drawAlien, drawZombie, drawDummy, drawDummyTip } from "./creatures"
-import { drawNote, drawPuff } from "./effects"
+import { drawHoldTrail, drawNote, drawPuff } from "./effects"
 import { drawItem, type Ctx } from "./shared"
 import { chestMarks, drawChest } from "./chests"
 import { drawHarp, seatMarks } from "./harp"
@@ -154,6 +154,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   })
   const pulse = Math.pow(1 - combat.music.beatPhase, 3)
   combat.bullets.forEach(b => {
+    if (b.hold) drawHoldTrail(ctx, b, X, t)
     if (!visible(b.x, b.y + 100, Math.max(200, b.size * 2 + 64))) return
     const len = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / len, uy = b.vy / len, x = X(b.x)
     ctx.lineCap = "round"

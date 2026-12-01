@@ -81,33 +81,51 @@ test('Undo, restart or teardown discard the paused reply even when returning to 
 
 const { Chess } = require('chess.js')
 const {
+  BOT_KINDS,
+  BOT_LEVELS,
   ChessBot,
   DEFAULT_BOT_PROFILES,
+  findBotProfile: findCatalogBot,
   botChancePercentFromWhiteScore,
   botCentipawnsFromChancePercent,
 } = loadTs('lib/chess-bots.ts')
 const { makePoweredChess } = loadTs('lib/powered-chess.ts')
 const { rankedMoveReward } = loadTs('lib/chess-evaluation.ts')
+const { BOT_AVATAR_SIZE, botAvatarRuns } = loadTs('lib/bot-avatar-art.ts')
 
 function findBotProfile(id) {
   return DEFAULT_BOT_PROFILES.find(profile => profile.id === id)
 }
 
-test('Bot catalog defines the 5 PureChess bots and 3 ChickenBots with expected parameters', () => {
-  assert.equal(DEFAULT_BOT_PROFILES.length, 8)
+test('Bot catalog defines both kinds (Xadrez Puro and ChickenBot) at all 5 difficulties with expected parameters', () => {
+  assert.equal(DEFAULT_BOT_PROFILES.length, 10)
   assert.deepEqual(
-    DEFAULT_BOT_PROFILES.map(b => [b.name, b.kind, b.skill, b.alwaysBestMove, b.delaySeconds]),
+    DEFAULT_BOT_PROFILES.map(b => [b.name, b.kind, b.level, b.skill, b.alwaysBestMove, b.delaySeconds]),
     [
-      ['Easy Pure Chess', 'pure', 0, false, 5],
-      ['Medium Pure Chess', 'pure', 5, false, 5],
-      ['Hard Pure Chess', 'pure', 12, false, 5],
-      ['Expert Pure Chess', 'pure', 20, false, 5],
-      ['Jedi Pure Chess', 'pure', 20, true, 3],
-      ['Easy ChickenBot', 'chicken', 0, false, 5],
-      ['Expert ChickenBot', 'chicken', 20, false, 4],
-      ['Jedi ChickenBot', 'chicken', 20, true, 3],
+      ['Easy Pure Chess', 'pure', 'easy', 0, false, 5],
+      ['Medium Pure Chess', 'pure', 'medium', 5, false, 5],
+      ['Hard Pure Chess', 'pure', 'hard', 12, false, 5],
+      ['Expert Pure Chess', 'pure', 'expert', 20, false, 5],
+      ['Jedi Pure Chess', 'pure', 'jedi', 20, true, 3],
+      ['Easy ChickenBot', 'chicken', 'easy', 0, false, 5],
+      ['Medium ChickenBot', 'chicken', 'medium', 5, false, 5],
+      ['Hard ChickenBot', 'chicken', 'hard', 12, false, 4],
+      ['Expert ChickenBot', 'chicken', 'expert', 20, false, 4],
+      ['Jedi ChickenBot', 'chicken', 'jedi', 20, true, 3],
     ],
   )
+  for (const kind of BOT_KINDS) for (const level of BOT_LEVELS) {
+    const profile = findCatalogBot(DEFAULT_BOT_PROFILES, kind, level)
+    assert.equal(profile.kind, kind)
+    assert.equal(profile.level, level)
+  }
+  // a catalog missing a difficulty falls back to the nearest one of the same kind
+  const onlyEasyAndJedi = DEFAULT_BOT_PROFILES.filter(b => b.kind === 'chicken' && (b.level === 'easy' || b.level === 'jedi'))
+  assert.equal(findCatalogBot(onlyEasyAndJedi, 'chicken', 'medium').level, 'easy')
+  assert.equal(findCatalogBot(onlyEasyAndJedi, 'chicken', 'expert').level, 'jedi')
+  // a profile saved before the level field existed tells it by its id
+  const { level: _level, ...legacy } = findBotProfile('hard-pure-chess')
+  assert.equal(new ChessBot(legacy).level, 'hard')
   const easyChicken = findBotProfile('easy-chickenbot')
   assert.equal(easyChicken.powerUsePercent, 60)
   assert.equal(easyChicken.freezeMinThreatPawns, 3)
@@ -197,7 +215,7 @@ function quietTurn(bot, fen, planned, extra = {}) {
 }
 
 test('ChickenBot spends no power in a quiet position, whatever the turn number', () => {
-  for (const id of ['easy-chickenbot', 'expert-chickenbot', 'jedi-chickenbot']) {
+  for (const id of ['easy-chickenbot', 'medium-chickenbot', 'hard-chickenbot', 'expert-chickenbot', 'jedi-chickenbot']) {
     for (const botTurnNumber of [3, 4, 6, 8, 9, 12]) {
       const decision = quietTurn(new ChessBot(findBotProfile(id)), 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', 'e7e5', { botTurnNumber })
       assert.equal(decision.powerAction, null, `${id} on turn ${botTurnNumber}`)
@@ -355,4 +373,23 @@ test('ChickenBot never plays a Worst move on the same turn it pays for a power',
   assert.ok(decision.powerAction)
   assert.equal(decision.usedWorstMoveForEggs, false)
   assert.equal(decision.moveUci, 'c5e6')
+})
+
+test('Bot avatars: a 16×16 goose and turkey with every pixel painted by each difficulty\'s palette', () => {
+  for (const kind of BOT_KINDS) {
+    const palettes = new Set()
+    for (const level of BOT_LEVELS) {
+      const runs = botAvatarRuns(kind, level)
+      assert.ok(runs.length > 0)
+      for (const run of runs) {
+        assert.ok(run.x >= 0 && run.x + run.w <= BOT_AVATAR_SIZE && run.y >= 0 && run.y < BOT_AVATAR_SIZE)
+        assert.match(run.color, /^#[0-9a-f]{6}$/i)
+      }
+      palettes.add(runs.map(run => run.color).join())
+    }
+    assert.equal(palettes.size, BOT_LEVELS.length, `${kind}: each difficulty has its own colors`)
+  }
+  // same drawing at every difficulty: the same pixels are painted
+  const painted = level => botAvatarRuns('chicken', level).reduce((n, run) => n + run.w, 0)
+  assert.equal(painted('easy'), painted('jedi'))
 })
