@@ -1,0 +1,39 @@
+# Nota sustentada no clique (Trompete) — 01/12, v2.21.0
+
+Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pigchicken/sustain-note.ts`; aplicação em `lib/pigchicken/combat.ts` (`stepSustain`, `endSustain`, `shoot(…, sustained)`, `Bullet.hold`, rastro em `stepBullet`); som segurado por `MusicOut.hold` (com o volume) em `components/pigchicken/parquinho.tsx` → `playNote(…, { sustain })` de `lib/pigchicken/synth.ts`; desenho do rastro em `drawHoldTrail` de `components/pigchicken/draw/effects.ts` (chamado por `drawWorld`). Testes em `tests/pigchicken-sustain-note.cases.cjs`.
+
+## Escopo
+
+- Qualquer instrumento com **Nota sustentada no clique** ligado (`ItemDef.sustain`, Itens → Música, logo acima de Arpejo ao arrastar a mira). Padrão: só o Trompete. Não vale com Nota sustentada em feixe (o violino tem a sua nota segurada) nem nas escalas que têm o próprio jeito de tocar (Cordas soltas, Estrela, Bateria); vale nas demais (primária, quintas, tensão, espiral, campo harmônico e Hangdrum, sem o giro na bola).
+- Ligado, o modo de disparo, a rajada e o arpejador do item não valem para Atirar: cada nota começa num aperto ou numa troca de célula.
+- Parquinho, Templo e Vila, local e online, para cada player local e qualquer mira (mouse, toque, analógico, teclas).
+
+## Apertar Atirar
+
+- Começa a nota da célula sob a mira (uma por projétil do item), sem esperar a semicolcheia do No ritmo; no tempo, ganha o bônus de sempre. Gasta uma nota do pente como um tiro; sem notas ou recarregando, não começa (som de vazio).
+- **Volume:** o Volume pela distância do item, pela distância da mira **no momento em que a nota começa** (perto dela baixo, na borda da escala alto). Depois não muda mais.
+- **Voo:** a nota sai da boca do instrumento na direção da mira a 12% da velocidade do item (no Trompete, ~156 px/s) e vai deixando um rastro na cor dela: uma faixa que ondula, fina e apagada na ponta de trás, larga e acesa perto da nota (um ponto a cada 10 px, no máximo 90). Voando assim ela acerta normalmente.
+
+## Segurando Atirar
+
+- **Slide na mesma célula:** levar a mira para fora (rumo à borda da escala) sobe a nota até 1 tom inteiro ao chegar na borda; para dentro (rumo a ela) desce até 1 tom ao chegar nela. É linear a partir do ponto onde a nota começou, então quem começa perto da borda tem pouco espaço para subir e quem começa perto dela tem pouco para descer. O Tremolo do item continua somando por cima.
+- **Outra célula:** quando a mira entra em outra célula da escala, a nota atual é liberada (como se tivesse soltado) e começa a nota da nova célula, com o volume e o ponto de partida do slide de onde a mira está agora. Na Escala primária a célula é a folha do leque; nas quintas e na tensão, setor e anel; na espiral, a peça; no campo harmônico, a casa.
+
+## Soltar Atirar (ou trocar de célula)
+
+- O som some em 0,12 s; o rastro para de crescer e se apaga em 0,6 s; a nota segue na mesma direção na velocidade do item, com o alcance inteiro pela frente.
+
+## Cancelamento
+
+- Cancelar o tiro: a nota some com um sopro e o som corta.
+- Trocar de item, um golpe, deslizar sem Atirar deslizando, sentar num instrumento fixo: a nota é liberada como ao soltar. Se o passo do player parar de rodar (saiu da cena, morreu), a nota é liberada depois de 0,25 s sem ninguém segurando. Saindo o player do lobby, ela some com ele.
+
+## Online
+
+- A fase segurada é só local. Ao ser liberada, a nota vai aos outros navegadores como um tiro comum (`NetShot` 'b') do ponto onde estava, já na velocidade do item: quem assiste vê e ouve a nota sair nesse momento, sem o rastro nem o som segurado.
+
+## Mira e controles
+
+- Mouse e toque: a distância do ponteiro (ou do dedo) dá o volume e o slide.
+- Analógico: o quanto o analógico está empurrado dá o volume ao começar; empurrar mais sobe, soltar um pouco desce.
+- Teclas: sem distância, a nota começa sempre no volume máximo e não tem slide; trocar de célula girando a mira continua começando notas novas.

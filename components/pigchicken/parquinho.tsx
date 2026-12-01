@@ -811,7 +811,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     // instruments, the enemies' answers and the zone's ambience play on PigChicKen's own synth
     combat.setMusicOut({
       note: (voice, midi, at, dur, vel, fade, vib) => playNote(voice, midi, { at, dur, vel, fade, vib }),
-      hold: (voice, midi, vib) => playNote(voice, midi, { sustain: true, vel: 0.8, vib }),
+      hold: (voice, midi, vib, vel) => playNote(voice, midi, { sustain: true, vel: vel ?? 0.8, vib }),
       pluck: (voice, midi, at, dur, vel, vib) => playNote(voice, midi, { at, dur, vel, vib }),
       drum: (kind, at, vel) => playDrum(kind, at, vel ?? 1),
       kit: (piece, at, vel, open, light) => playKit(piece, { at, vel, open, light }),
@@ -1294,6 +1294,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // the aim starts at the muzzle: with the cursor, turn the item until the line through its muzzle
       // (not her shoulder) passes over the cursor
       const tgt = aim.target
+      // (the scale's drawing is round her shoulder: its cells go by the shoulder → reticle angle, not the muzzle's)
+      const fanAngle = aim.angle
       // (an item with a rig turns around its pivot: the line goes through the muzzle's height at the pivot)
       if (armed && tgt && (d.muzzleY || d.pivotY)) {
         for (let i = 0; i < 3; i++) {
@@ -1510,6 +1512,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // (and where her scale's drawing is in the world: the Aim Assist's cells)
       const scaleR = SCALE_FAN_R * (combat.seated ? seatedFanSize(scaleSizeRef.current) : scaleSizeRef.current) * st.scale
       combat.setScaleFan({ x: origin.x + camX, y: origin.y - camY, r: scaleR })
+      combat.setScaleAimOffset(fanAngle - aim.angle)
       combat.setAimReach(aimReach({ px: aim.target ? Math.hypot(aim.target.x - origin.x, aim.target.y - origin.y) : null, radius: scaleR, stick: aim.source === "rightStick" || aim.source === "touch" || aim.source === "leftStick" ? aim.strength : null }), aim.target ? "point" : aim.source === "rightStick" || aim.source === "touch" || aim.source === "leftStick" ? "stick" : "none")
       // where the reticle is (the cursor; with a stick or the keys, at the reticle's distance): a deck's card flies there
       // (a stick that owns the aim sets how far by how far it is pushed: the aim stick first, else the movement stick)
@@ -2104,7 +2107,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
           drawScaleFan(ctx, combat, x, y, angle, st.scale, a * v.all, scaleSizeRef.current, scaleFadeRef.current, scaleLinesRef.current, a * v.aimed)
         }
         const o = engine.getState().shoulder
-        if (!st.held) fan("p1", o.x, o.y, ang)
+        if (!st.held) fan("p1", o.x, o.y, combat.noteAngle)
         extraList.forEach(([id, eng]) => {
           const at = extraAim.get(id)
           if (!at || eng.getMotionState().held) return

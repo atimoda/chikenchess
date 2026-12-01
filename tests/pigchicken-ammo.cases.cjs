@@ -109,6 +109,7 @@ test('a burst only goes on while Atirar is held; with the option off one press f
   const fired = (hold, frames) => {
     const items = structuredClone(DEFAULT_ITEMS)
     items.trumpet.burstHold = hold
+    items.trumpet.sustain = false // (the burst itself; the Trompete sustains its notes by default: pigchicken-sustain-note)
     const c = createCombat(); c.setItems(items); c.give('trumpet')
     const h = c.inventory[c.current], full = h.ammo
     let low = full // the notes come back on their own after a rest: count by the lowest it got

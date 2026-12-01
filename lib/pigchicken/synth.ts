@@ -159,7 +159,8 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   ownVibrato = !opts.vib
   const t = a.currentTime + Math.max(0, opts.at ?? 0)
   const vel = Math.max(0.05, Math.min(1, opts.vel ?? 0.8))
-  const dur = opts.dur ?? 0.3
+  // (a held note with no length of its own lasts until it is stopped: the voices with no sustain of their own hold it)
+  const dur = opts.dur ?? (opts.sustain ? 30 : 0.3)
   const f = midiHz(midi)
   const out = a.createGain()
   // a held note's loudness on top of its envelope (setVolume: the aim's distance on the violin's beam)
