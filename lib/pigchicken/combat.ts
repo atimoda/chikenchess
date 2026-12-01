@@ -552,6 +552,8 @@ export function createCombat() {
       note: () => { const m = sc.noteFor(music, q); return rung ? sc.walk(music, m, rung, d.pitchSet, angle, reach, q) : m },
       // the aim between the Hangdrum's notes: a percussive slap instead of the clean note
       slap: () => sc.isSlap(music, q),
+      // the other pipes sounding with a melody note (the Flauta tripla's drone and harmony pipe; none on the others)
+      voices: (m: number) => sc.voices(music, q, m),
       // the Hangdrum's layout and the ball (or the gap) under the aim; null on another scale
       hang: () => { if (!(sc instanceof HangScale)) return null; const lay = sc.layout(music, q); return { lay, ...sc.touch(lay, angle, reach) } },
       pool: () => sc.pool(music, q),
@@ -2012,8 +2014,11 @@ export function createCombat() {
     const spin = ball >= 0 && fan && !d.hitscan ? spinSeconds(hp.hangSpin, d.noteLen) : 0
     const rung: Held[] = [], voices: Sustain['voices'] = [], made: Bullet[] = []
     if (ball >= 0 && hp.hangChoke) cutBall(active, ball)
+    // the Flauta tripla's other pipes (the drone, the harmony pipe) sounding with the melody: all blown together
+    let pipes: number[] = []
     if (d.instrument) {
       notes = shotNotes(d, n)
+      pipes = n === 1 && !pz && !sustained ? tones(d).voices(notes[0]) : []
       const g = music.toGrid()
       at = !sustained && d.quantize && quantizeAll && g * 1000 <= d.quantWindow ? g : 0
       if (music.offBeat() < 0.07) {
@@ -2021,8 +2026,12 @@ export function createCombat() {
         if (bonusTextT <= 0 && bonus > 1) { texts.push({ x: mx, y: my - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
       }
       if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow(); voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d)) }) })
-      else notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow(), at + i * d.strum, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
+      else {
+        notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow(), at + i * d.strum, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
+        pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
+      }
     }
+    const lead: Bullet[] = [] // the melody's note in the air (the other pipes' fly beside it)
     const rang = ball >= 0 ? { held: rung, bullets: [] as Bullet[] } : null
     if (rang) ballsOf(active).set(ball, rang)
     const speed = d.speed * (speedPower ?? power)
@@ -2070,9 +2079,21 @@ export function createCombat() {
         if (sustained) b.hold = { on: true, trail: [mx, my], fade: 0 }
         bullets.push(b); made.push(b)
         if (netOn && !sustained) netShots.push(shotOf(b))
+        if (i === 0) lead.push(b)
       }
     }
-    if (d.instrument) burst(mx, my, 2 + n, tones(d).color(notes[0]), 110, 3)
+    // the other pipes' notes fly beside the melody's, one on each side, with half its harmony each
+    const mel = lead[0]
+    if (mel?.note) pipes.forEach((m, k) => {
+      const a = Math.atan2(mel.vy, mel.vx), off = (k % 2 ? -1 : 1) * Math.max(8, mel.size * 1.8) * (1 + Math.floor(k / 2))
+      const b: Bullet = {
+        ...mel, x: mel.x - Math.sin(a) * off, y: mel.y + Math.cos(a) * off, hits: new Set(), damage: mel.damage * 0.5,
+        note: { ...mel.note!, midi: m + detuneNow(), color: tones(d).color(m), sym: NOTE_SYMBOLS[(m + k + 1) % NOTE_SYMBOLS.length], phase: rand(0, Math.PI * 2) },
+      }
+      bullets.push(b)
+      if (netOn) netShots.push(shotOf(b))
+    })
+    if (d.instrument) burst(mx, my, 2 + n + pipes.length, tones(d).color(notes[0]), 110, 3)
     else { burst(mx, my, 3 + n, '#fff3b0', 140, 2); sound('shot', h.item) }
     if (d.shellReload && h.ammo > 1) pumpT = Math.min(0.3, 0.6 / d.rate)
     if (d.infiniteAmmo) { /* the Granada: never runs out */ } else if (pz) h.ammo = Math.max(0, h.ammo - d.rate / pzRate); else h.ammo--
@@ -2627,6 +2648,8 @@ export function createCombat() {
     const t = tones(d, angle), base = t.note()
     const n = Math.max(1, Math.min(4, Math.round(d.meleeNotes)))
     for (let i = 0; i < n; i++) out.note(d.voice, (i ? t.walk(base, i, 'chord') : base) + tremBend, i * 0.02, 0.15, 0.5 * noteVol(d), undefined, vibOf(d))
+    // (the Flauta tripla's other pipes blow with the first note)
+    for (const m of t.voices(base)) out.note(d.voice, m + tremBend, 0, 0.15, 0.4 * noteVol(d), undefined, vibOf(d))
     return base
   }
   // heavy: the strong blow, with the share of the charge it was let go with (0..1). path: the Golpe desenhado's move

@@ -43,6 +43,14 @@
     "hangTravel": 1,
     "hangChoke": 1
   },
+  "triple": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33,
+    "droneFrom": 0.35,
+    "harmonyFrom": 0.7
+  },
   "strings": {
     "standbyAfter": 0.5,
     "fadeTime": 1.5,

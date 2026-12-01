@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.21.0',
     date: '01/12/2026',
-    title: 'Bots com tipo e dificuldade separados: Xadrez Puro (ganso) e ChickenBot (peru) em Fácil, Médio, Difícil, Especialista e Jedi; avatares em pixel art nos contadores de ovos, com painel do bot e do perfil; Trompete com nota sustentada no clique',
+    title: 'Bots com tipo e dificuldade separados: Xadrez Puro (ganso) e ChickenBot (peru) em Fácil, Médio, Difícil, Especialista e Jedi; avatares em pixel art nos contadores de ovos, com painel do bot e do perfil; Trompete com nota sustentada no clique; Pátio: Flauta tripla, três flautas sopradas juntas, com escala própria',
     groups: [
       { title: 'Partida: tipo e dificuldade do bot', items: [
         'O bot agora se escolhe em duas partes: o tipo (Xadrez Puro ou ChickenBot) e a dificuldade (Fácil, Médio, Difícil, Especialista ou Jedi). O botão do cabeçalho mostra os dois, por exemplo “ChickenBot · Fácil”, e o menu tem um grupo para cada.',
@@ -19,6 +19,16 @@ const RECENT = [
         'Os contadores agora mostram “ovo × número”.',
         'Contra o Xadrez Puro, que não usa ovos, o contador de cima mostra só o avatar.',
         'Clicar no seu avatar abre o seu perfil. Clicar no avatar do bot abre o painel dele, com o nome, a dificuldade e dois dropdowns para trocar o tipo e a dificuldade no meio da partida, também no celular. Online, o avatar do adversário abre o cartão dele.',
+      ] },
+      { title: 'Pátio: Flauta tripla', items: [
+        'Novo instrumento: a Flauta tripla, três tubos de madeira lado a lado no estilo das flautas nativas: um bordão, a melodia e um tubo de harmonia, que tocam ao mesmo tempo.',
+        'Escala própria (Flauta tripla): a altura da mira escolhe o furo da melodia, na pentatônica da tônica da zona (menor numa zona menor, maior numa zona maior); o alcance da mira escolhe quantos tubos soam: perto, só a melodia; no meio, com o bordão; longe (analógico esticado ou teclas), os três.',
+        'O tubo de harmonia acompanha a melodia: fica na tônica com as notas graves e sobe para a terça e a quinta conforme a melodia sobe.',
+        'Cada toque solta uma nota por tubo, voando lado a lado: a da melodia no meio, as do bordão e da harmonia dos lados, com metade do dano cada.',
+        'Nova voz Flauta nativa, com o sopro do bloco e a nota entrando um pouco abaixo, escolhível em qualquer instrumento.',
+        'A camada Escalas mostra o leque das notas da melodia dividido nas três faixas de alcance, com a nota da harmonia na faixa de fora; no painel Escalas, “Bordão entra a partir de” e “Harmonia entra a partir de” ajustam as faixas.',
+        'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor. Qualquer instrumento pode ligar a escala Flauta tripla em Itens → Música → Escalas.',
+        'O limite do inventário passou de 30 para 32 itens, para caber todos os itens que dá para carregar.',
       ] },
       { title: 'Pátio: Trompete com nota sustentada', items: [
         'No Trompete, apertar Atirar começa uma nota que não termina enquanto o botão estiver apertado: ela sai devagar da boca do trompete deixando um rastro na cor dela. Ao soltar, o rastro para, o som some e a nota voa rápido para fora.',

@@ -21,6 +21,11 @@
 //     or two rows of round notes around it (5 to 9 each), going up the zone's scale from the fifth in a zig-zag,
 //     left and right, from the bottom to the top, like a real handpan. The aim's point (direction and reach) on a
 //     note plays it clean; between the notes it is a slap (`isSlap`), a percussive hit that rings the nearest note.
+//   Flauta tripla: a triple drone flute (three pipes blown together: a drone, the melody pipe with six holes and a
+//     harmony pipe with three). How high the aim points picks the melody's hole, like the leque (the zone's tonic
+//     with every hole closed at the bottom, the pentatonic up to an octave and a fifth at the top); its reach picks
+//     how many pipes sound: near her only the melody, then the drone (the tonic) joins, then the harmony pipe (the
+//     tonic, the third, the fourth or the fifth, the highest at least a minor third under the melody).
 //   Cordas soltas: a harp's open strings going out of her shoulder in every direction, one note each (16 to 48 of
 //     them, 22 by default). The aim's direction picks the string (each owns an equal slice of the circle, the lowest
 //     pointing down, going up clockwise) and its reach says where along the string it is: under the string's start
@@ -41,8 +46,8 @@ import { SCALES, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone }
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 
-export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'strings' | 'star' | 'drums'
-export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'strings', 'star', 'drums']
+export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'strings' | 'star' | 'drums'
+export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'strings', 'star', 'drums']
 
 export const SECTORS = 12
 // reach below it: the inner ring ("a mira pela metade"); from it on: the outer ring ("a mira esticada inteira")
@@ -96,15 +101,19 @@ export function romanOf(root: number, key: number, minor: boolean, suffix: strin
 // reach) and how wide the harmonic's window in its middle is
 export const STRINGS_MIN = 16, STRINGS_MAX = 48
 export const STRINGS_DEFAULT = { strings: 22, stringStart: 0.25, stringEnd: 0.85, harmonicWidth: 0.08 }
+// Flauta tripla: the aim's reach (fractions of the scale's radius) from which the drone joins the melody, and from
+// which the harmony pipe joins them too
+export const TRIPLE_DEFAULT = { droneFrom: 0.35, harmonyFrom: 0.7 }
 // what the Escalas editor changes in a scale's shape (lib/pigchicken/scale-params.ts): where the round charts' inner ring
 // ends (it decides the ring the aim plays), the empty middle of the charts and of the Campo harmônico (drawing only)
-// and the Cordas soltas' strings; the Estrela's arms (long steps from its middle to a tip)
-export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number }
+// and the Cordas soltas' strings; the Estrela's arms (long steps from its middle to a tip); where the Flauta tripla's
+// drone and harmony pipe join the melody
+export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number }
 
 export abstract class InstrumentScale {
   abstract readonly id: InstrumentScaleId
   abstract readonly label: string
-  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE }
+  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT }
   // the chart's regions (empty for the primary scale, which keeps the leque)
   regions(): ScaleRegion[] { return [] }
   regionAt(_angle: number, _reach: number): ScaleRegion | null { return null }
@@ -120,6 +129,8 @@ export abstract class InstrumentScale {
   abstract degreeOf(music: Conductor, m: number, angle: number, reach: number): number
   // the aim falls between the notes: a percussive hit instead of the clean note (only the Hangdrum has gaps)
   isSlap(_music: Conductor, _q: ToneQuery): boolean { return false }
+  // the other notes sounding together with `melody` (the Flauta tripla's drone and harmony pipe); none on the others
+  voices(_music: Conductor, _q: ToneQuery, _melody: number): number[] { return [] }
   // the cell of the drawing the aim is on (the one the layer lights): two aims in the same cell give the same key.
   // The Aim Assist compares an enemy's place with the aim's. Empty: the scale has no cells the aim picks
   cellAt(music: Conductor, q: ToneQuery): string { return `n${this.noteFor(music, q)}${this.isSlap(music, q) ? 's' : ''}` }
@@ -444,6 +455,66 @@ export class HangScale extends InstrumentScale {
   degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
 }
 
+// Flauta tripla: a triple drone flute (see the top of the file). Its pipes are tuned to the zone's tonic: in a minor
+// zone (a minor third in its scale) the melody pipe plays the minor pentatonic, as the flute is made; in a major one
+// the major pentatonic, the same fingering a player starts from the second hole. The harmony pipe's three holes give
+// the third (minor or major, as the melody's), the fourth and the fifth over the tonic it plays with all of them
+// closed; in a major zone its fourth stays closed (it is not in the major pentatonic)
+export const TRIPLE_HOLES = 9 // the melody's notes: every hole closed, the six holes and three overblown
+export const TRIPLE_PIPES = 3
+export type TripleLayout = {
+  tonic: number // the drone's note, which is also the melody's lowest (every hole closed)
+  minor: boolean
+  melody: number[] // low to high, one per hole
+  harmony: number[] // the harmony pipe's notes it plays: tonic, third, fourth (minor only), fifth
+}
+// the harmony pipe's note under a melody note: the highest of its notes at least a minor third under the melody (the
+// tonic, in unison with the drone, while the melody is low)
+export function tripleHarmony(lay: Pick<TripleLayout, 'harmony'>, melody: number) {
+  let out = lay.harmony[0]
+  for (const h of lay.harmony) if (h <= melody - 3 && h > out) out = h
+  return out
+}
+export class TripleFluteScale extends InstrumentScale {
+  readonly id = 'triple' as const
+  readonly label = msg('Flauta tripla')
+  // the pipes: the zone's tonic from an octave under the item's centre (C4 to B4 for octave 1, the Flauta tripla's)
+  layout(music: Conductor, q: Pick<ToneQuery, 'octave'>): TripleLayout {
+    const z = music.zone, low = 60 + 12 * q.octave - 12
+    const tonic = low + pc(z.root - low)
+    const minor = (SCALES[z.scale]?.steps ?? SCALES.major.steps).includes(3)
+    const penta = minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9]
+    const melody = Array.from({ length: TRIPLE_HOLES }, (_, i) => tonic + 12 * Math.floor(i / 5) + penta[i % 5])
+    return { tonic, minor, melody, harmony: minor ? [tonic, tonic + 3, tonic + 5, tonic + 7] : [tonic, tonic + 4, tonic + 7] }
+  }
+  // the melody's hole: how high the aim points, like the leque (pointing down: every hole closed)
+  holeAt(angle: number) {
+    const up = Math.max(-1, Math.min(1, -Math.sin(angle)))
+    return Math.max(0, Math.min(TRIPLE_HOLES - 1, Math.round(((up + 1) / 2) * (TRIPLE_HOLES - 1))))
+  }
+  // how many pipes sound for the aim's reach: 1 (the melody), 2 (and the drone) or 3 (and the harmony pipe)
+  pipesAt(reach: number) {
+    const { droneFrom, harmonyFrom } = this.shape
+    return reach >= Math.max(droneFrom, harmonyFrom) ? 3 : reach >= droneFrom ? 2 : 1
+  }
+  pool(music: Conductor, q: ToneQuery) { return this.layout(music, q).melody }
+  noteFor(music: Conductor, q: ToneQuery) { return this.layout(music, q).melody[this.holeAt(q.angle)] }
+  voices(music: Conductor, q: ToneQuery, melody: number) {
+    const lay = this.layout(music, q), pipes = this.pipesAt(q.reach)
+    return pipes >= 3 ? [lay.tonic, tripleHarmony(lay, melody)] : pipes === 2 ? [lay.tonic] : []
+  }
+  cellAt(_music: Conductor, q: ToneQuery) { return `p${this.holeAt(q.angle)}:${this.pipesAt(q.reach)}` }
+  // arpeggios and phrases walk the melody pipe's holes, low to high
+  walk(music: Conductor, from: number, n: number, set: PitchSet, _angle: number, _reach: number, q?: ToneQuery) {
+    if (!q) return music.walk(from, n, set)
+    const pool = this.pool(music, q)
+    let i = pool.findIndex(m => m >= from)
+    if (i < 0) i = pool.length - 1
+    return pool[Math.max(0, Math.min(pool.length - 1, i + n))] ?? from
+  }
+  degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
+}
+
 // Cordas soltas: a harp's open strings around her shoulder (see the top of the file)
 const NATURALS = [0, 2, 4, 5, 7, 9, 11] // C D E F G A B
 const LETTER_OF_PC = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6] // the letter LETTERS spells each pitch class with
@@ -557,7 +628,7 @@ export const STRINGS_SCALE = new StringsScale()
 // the Estrela itself (its grid, layout and touch)
 export const STAR_SCALE = new StarScale()
 export const INSTRUMENT_SCALES: Record<InstrumentScaleId, InstrumentScale> = {
-  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
+  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
 }
 export const isInstrumentScaleId = (v: unknown): v is InstrumentScaleId => typeof v === 'string' && (INSTRUMENT_SCALE_IDS as string[]).includes(v)
 

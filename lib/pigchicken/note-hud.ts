@@ -20,6 +20,7 @@ const STYLES: Partial<Record<ItemId, { style: NoteStyle; color: string }>> = {
   tambourine: { style: 'jingles', color: NOTE_CYAN },
   harp: { style: 'lyre', color: NOTE_CYAN },
   hangdrum: { style: 'fields', color: NOTE_CYAN },
+  tripleflute: { style: 'trios', color: NOTE_CYAN },
   cardsBlue: { style: 'cards', color: '#7fb2ff' },
   cardsRed: { style: 'cards', color: '#ff6f86' },
   boomerang: { style: 'wings', color: '#ffd38a' },
