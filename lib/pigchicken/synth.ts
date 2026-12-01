@@ -9,10 +9,10 @@ import { playKit } from './drum-synth'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
-  hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'),
+  hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
 // the hangdrum's kinds of sound (its "Tipo de som"): each one a voice below
@@ -185,6 +185,21 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const bg = a.createGain(); env(a, bg, t, 0.06 * vel, 0.02, 0, 0.15); br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, br, vibrato(a, [o1.frequency, o2.frequency], f, 0.006, t, 0.12))
       end = env(a, out, t, 0.32 * vel, 0.04, Math.max(0, dur - 0.04), 0.14); break
+    }
+    case 'nativeFlute': {
+      // a wooden drone flute's pipe: a round fundamental with a soft octave and twelfth, the breath through the
+      // block all along (louder in the attack's chiff), and the note sliding up from a little under at the start
+      const o1 = osc(a, 'sine', f, t), o2 = osc(a, 'sine', f * 2, t), o3 = osc(a, 'sine', f * 3, t)
+      const g2 = a.createGain(), g3 = a.createGain(); g2.gain.value = 0.2; g3.gain.value = 0.07
+      for (const [o, r] of [[o1, 1], [o2, 2], [o3, 3]] as const) { o.frequency.setValueAtTime(f * r * 0.985, t); o.frequency.exponentialRampToValueAtTime(f * r, t + 0.07) }
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, f * 5); lp.Q.value = 0.5
+      o1.connect(lp); o2.connect(g2); g2.connect(lp); o3.connect(g3); g3.connect(lp); lp.connect(out)
+      track(o1.frequency, 1); track(o2.frequency, 2); track(o3.frequency, 3)
+      const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(6000, f * 1.6); bf.Q.value = 1.1
+      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.09 * vel, t + 0.03); bg.gain.exponentialRampToValueAtTime(0.03 * vel, t + 0.16)
+      br.connect(bf); bf.connect(bg); bg.connect(out)
+      sources.push(o1, o2, o3, br, vibrato(a, [o1.frequency, o2.frequency, o3.frequency], f, 0.005, t, 0.3))
+      end = env(a, out, t, 0.3 * vel, 0.07, Math.max(0, dur - 0.07), 0.22); break
     }
     case 'sax': {
       const o1 = osc(a, 'sawtooth', f, t), o2 = osc(a, 'square', f, t), g2 = a.createGain(); g2.gain.value = 0.25

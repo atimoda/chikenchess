@@ -1,0 +1,28 @@
+# Pátio: Flauta tripla e a escala Flauta tripla
+
+Parte do [índice de mecânica](../../../GAME_MECHANICS.md) e das [escalas dos instrumentos](instrument-scales.md). Código: `TripleFluteScale` / `tripleHarmony` em `lib/pigchicken/instrument-scales.ts`, item `tripleflute` em `lib/pigchicken/items.ts`, notas e tiros em `shoot` / `strum` de `lib/pigchicken/combat.ts` (`tones(d).voices`), voz `nativeFlute` em `lib/pigchicken/synth.ts`, desenho `drawTriple` em `components/pigchicken/draw/scale-fan.ts`, números `droneFrom` / `harmonyFrom` em `lib/pigchicken/scale-params.ts`. Testes: últimos casos de `tests/pigchicken-scales.cases.cjs`.
+
+## 01/12, v2.21.0
+
+Primeira versão, inspirada numa flauta tripla de bordão no estilo das flautas nativas norte-americanas (Singing Tree Flutes): três tubos de madeira lado a lado, soprados juntos. Pressupostos (o vídeo de referência não pôde ser assistido daqui): um tubo de **bordão** sem furos, que dá a tônica; o tubo da **melodia** com seis furos, afinado na pentatônica menor; e o tubo de **harmonia**, um bordão com três furos que dá a terça, a quarta ou a quinta. Como os três são soprados pelo mesmo fôlego, cada articulação toca os tubos que estão soando ao mesmo tempo.
+
+- **Item** (`tripleflute`, família Flautas, ficha da Pistola: uma articulação por toque, recarga da Pistola na troca de escala): voz **Flauta nativa** (`nativeFlute`), oitava 1, nota de 0,6 s, vibrato lento (9 cents, 4,6 por segundo, depois de 0,3 s), sem tremolo da mira, arpejador desligado, Notas da escala da zona. Escala padrão: só a Flauta tripla. Não tem suporte no Pátio padrão: entra por Suporte (Modo editor → Instrumentos → Flauta tripla), Baú (Um instrumento) ou como Item solto.
+- **Afinação:** a tônica da zona, a partir de uma oitava abaixo do centro do item (de Dó4 a Si4 na oitava 1). Zona com terça menor na escala (Pentatônica menor, Menor, Dórico, Menor harmônica, Blues): a melodia toca a pentatônica menor, como a flauta é feita. Zona com terça maior: a pentatônica maior, o mesmo dedilhado que o flautista começa do segundo furo.
+- **Melodia** (a direção da mira): só a altura conta, como no leque da Escala primária (os dois lados são iguais). Apontando para baixo, todos os furos fechados (a tônica); apontando para cima, a nota mais aguda. São 9 notas: a tônica, os seis furos e três notas sopradas mais forte, até a quinta da oitava de cima (em Lá menor: A C D E G A C D E).
+- **Quantos tubos soam** (o alcance da mira, 0 no ombro … 1 na borda da camada Escalas): abaixo de **Bordão entra a partir de** (0,35) só a melodia; dali até **Harmonia entra a partir de** (0,7) a melodia e o bordão; dali em diante os três. Analógico esticado, teclas e mira para a frente tocam os três; o analógico pela metade, melodia e bordão; o mouse perto da galinha, só a melodia.
+- **Bordão:** a tônica, no mesmo registro da nota mais grave da melodia.
+- **Harmonia:** a nota mais aguda do tubo de harmonia que fica pelo menos uma terça menor abaixo da melodia; com a melodia grave ela fica na tônica, junto com o bordão, e sobe para a terça e a quinta conforme a melodia sobe. Em zona menor o tubo tem tônica, terça menor, quarta e quinta; em zona maior tônica, terça maior e quinta (a quarta fica fechada: não está na pentatônica maior). Ex. em Lá menor: melodia A C D E G A C D E → harmonia A A A C E E E E E.
+- **Tiro:** cada toque solta uma nota por tubo soando, todas ao mesmo tempo (sem dedilhado entre elas) e voando lado a lado: a da melodia no meio, com o dano do item; a do bordão de um lado e a da harmonia do outro, cada uma com metade do dano. O som dos outros tubos sai um pouco mais baixo que a melodia. O Golpe soa como nos outros instrumentos, com os outros tubos junto da primeira nota.
+- **Arpejos e frases** andam pelos furos da melodia; os outros tubos acompanham cada nota.
+- **Outros instrumentos:** Itens → Música → Escalas → Flauta tripla liga a escala em qualquer instrumento (desligada por padrão). Os outros tubos só soam num instrumento de uma nota por tiro: no Violão (vários projéteis) o acorde continua o dele, e no feixe do Violino e nas Cordas soltas só a melodia.
+- **Camada Escalas** (`drawTriple`): o leque das 9 notas da melodia dividido por dois arcos tracejados nas três faixas de alcance (só melodia, com bordão, com harmonia), mais denso para fora. Cada faixa da melodia mostra a nota e, pequeno em cima, o grau na escala da zona; na faixa de fora, a nota do tubo de harmonia daquela altura. A célula da mira (furo e faixa) fica acesa, e a nota de harmonia em negrito quando os três soam. Standby como nas outras escalas.
+- **Painel Escalas → Flauta tripla → Forma:** Bordão entra a partir de (0,1 a 0,9, padrão 0,35) e Harmonia entra a partir de (0,1 a 1, padrão 0,7). Entram no Padrão da escala e no Salvar no game (`default-scales.json`).
+- **Voz Flauta nativa** (escolhível em qualquer instrumento): fundamental redonda com oitava e décima segunda suaves, o sopro passando pelo bloco durante toda a nota (mais forte no ataque) e a nota entrando um pouco abaixo e subindo até a afinação.
+- **Almas:** a Flauta tripla e a voz Flauta nativa contam como sopro. Mira espacial: anel de trios.
+- **Online:** as notas dos três tubos chegam aos outros como notas comuns de instrumento.
+- Vale para todos os players locais no Parquinho, Templo e Vila. Não testado no navegador nem ouvido em aparelho: o timbre e o equilíbrio de volume entre os tubos precisam de confirmação de ouvido.
+
+## Ideias para depois (não implementadas)
+
+- Versões mais exóticas (outras afinações, tubos de bordão em quinta ou oitava, flauta dupla).
+- Bordão contínuo enquanto Atirar fica apertado, em vez de articular com cada nota.

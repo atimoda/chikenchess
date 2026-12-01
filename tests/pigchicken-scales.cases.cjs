@@ -132,8 +132,9 @@ test('the arpeggiator: a glyph per option tracing its pattern; a click goes roun
 
 test('instruments start with every scale and a weapon for the reload sound; lists are cleaned', () => {
   for (const id of INSTRUMENT_IDS) {
-    // the Hangdrum plays on its own scale (the hang's ding and rows)
-    assert.deepEqual(DEFAULT_ITEMS[id].scales, id === 'hangdrum' ? ['hang'] : ['primary', 'fifths', 'tension', 'spiral', 'harmonic'])
+    // the Hangdrum plays on its own scale (the hang's ding and rows), the Flauta tripla on its own
+    const own = { hangdrum: ['hang'], tripleflute: ['triple'] }[id]
+    assert.deepEqual(DEFAULT_ITEMS[id].scales, own ?? ['primary', 'fifths', 'tension', 'spiral', 'harmonic'])
     assert.equal(DEFAULT_ITEMS[id].spiralDescending, false)
     assert.ok(INSTRUMENT_WEAPON[id] && !DEFAULT_ITEMS[INSTRUMENT_WEAPON[id]].instrument)
   }
@@ -791,4 +792,77 @@ test('Escalas layer and the panel\'s preview share one drawing: every scale draw
   const hang = canvas()
   drawScaleFan(hang.ctx, combat, 0, 0, UP)
   assert.ok(hang.seen.text.length >= 9)
+})
+
+test('Flauta tripla: the melody pipe\'s holes by height, the pentatonic of the zone\'s tonic; reach adds the drone, then the harmony pipe', () => {
+  const { tripleHarmony } = loadTs('lib/pigchicken/instrument-scales.ts')
+  const s = INSTRUMENT_SCALES.triple, DOWN = Math.PI / 2
+  // a major zone (Campo, Dó pentatônica maior): the major pentatonic from C4 for octave 1; the fourth hole of the
+  // harmony pipe stays closed
+  const major = { zone: { root: 60, scale: 'majorPenta' } }
+  const lay = s.layout(major, { octave: 1 })
+  assert.equal(lay.minor, false)
+  assert.deepEqual(lay.melody, [60, 62, 64, 67, 69, 72, 74, 76, 79])
+  assert.deepEqual(lay.harmony, [60, 64, 67])
+  // a minor zone (Noite, Lá pentatônica menor): the minor pentatonic from A4, the harmony pipe's three holes
+  const minor = s.layout({ zone: { root: 57, scale: 'minorPenta' } }, { octave: 1 })
+  assert.deepEqual(minor.melody, [69, 72, 74, 76, 79, 81, 84, 86, 88])
+  assert.deepEqual(minor.harmony, [69, 72, 74, 76])
+  // a 7-note scale counts by its third (Dórico: minor)
+  assert.equal(s.layout({ zone: { root: 62, scale: 'dorian' } }, { octave: 1 }).minor, true)
+  // how high the aim points: every hole closed down, the top overblown note up, the same on both sides
+  assert.equal(s.holeAt(DOWN), 0)
+  assert.equal(s.holeAt(UP), 8)
+  assert.equal(s.holeAt(RIGHT), 4)
+  assert.equal(s.holeAt(Math.PI), 4)
+  // reach: the melody alone, then the drone, then the harmony pipe
+  assert.deepEqual([0, 0.34, 0.35, 0.69, 0.7, 1].map(r => s.pipesAt(r)), [1, 1, 2, 2, 3, 3])
+  const q = (angle, reach) => ({ angle, reach, set: 'scale', octave: 1, span: 2 })
+  assert.equal(s.noteFor(major, q(UP, 1)), 79)
+  assert.deepEqual(s.voices(major, q(UP, 0.2), 79), [])
+  assert.deepEqual(s.voices(major, q(UP, 0.5), 79), [60])
+  assert.deepEqual(s.voices(major, q(UP, 1), 79), [60, 67])
+  // the harmony pipe: the highest of its notes at least a minor third under the melody (the tonic while it is low)
+  assert.deepEqual(minor.melody.map(m => tripleHarmony(minor, m)), [69, 69, 69, 72, 76, 76, 76, 76, 76])
+  assert.deepEqual(lay.melody.map(m => tripleHarmony(lay, m)), [60, 60, 60, 64, 64, 67, 67, 67, 67])
+  // the cell: the hole and the pipes sounding
+  assert.equal(s.cellAt(major, q(UP, 1)), 'p8:3')
+  assert.equal(s.cellAt(major, q(DOWN, 0.5)), 'p0:2')
+  // arpeggios walk the melody pipe
+  assert.equal(s.walk(major, 64, 2, 'scale', UP, 1, q(UP, 1)), 69)
+  // the shape's numbers move the bands
+  s.shape = { ...s.shape, droneFrom: 0.5, harmonyFrom: 0.9 }
+  assert.deepEqual([0.45, 0.5, 0.85, 0.9].map(r => s.pipesAt(r)), [1, 2, 2, 3])
+  s.shape = { ...s.shape, droneFrom: 0.35, harmonyFrom: 0.7 }
+})
+
+test('Flauta tripla in the hands: one press blows the three pipes together, three notes flying side by side', () => {
+  const { createCombat } = loadTs('lib/pigchicken/combat.ts')
+  const body = { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }
+  const shoot = (angle, reach) => {
+    const c = createCombat(); c.setItems(structuredClone(DEFAULT_ITEMS))
+    const played = []
+    c.setMusicOut({ note: (v, midi, at) => played.push({ v, midi, at }), hold: () => null, drum() {} })
+    c.give('tripleflute'); c.setAimReach(reach)
+    const ctl = { fire: true, firePressed: true, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }
+    played.length = 0
+    for (let i = 0; i < 3; i++) { c.step(0.016, body, { x: 0, y: 0 }, { x: 0, y: 0 }, angle, ctl, [], 1000, () => {}); ctl.fire = false; ctl.firePressed = false }
+    return { played: played.filter(p => p.v === 'nativeFlute'), shots: c.bullets.filter(b => b.item === 'tripleflute') }
+  }
+  // the first zone is the Campo (C major pentatonic): straight up is G5 over the drone C4 and the harmony pipe's G4
+  const all = shoot(UP, 1)
+  assert.deepEqual(all.played.map(p => p.midi), [79, 60, 67])
+  assert.equal(new Set(all.played.map(p => p.at)).size, 1, 'blown together')
+  assert.equal(all.shots.length, 3)
+  assert.deepEqual(all.shots.map(b => b.note.midi), [79, 60, 67])
+  assert.ok(Math.abs(all.shots[1].damage - all.shots[0].damage / 2) < 1e-9)
+  // the other pipes leave beside the melody, one on each side
+  const [m, d, h] = all.shots
+  assert.ok(Math.abs(d.x - m.x) > 1 && Math.abs(h.x - m.x) > 1)
+  assert.ok(Math.sign(d.x - m.x) !== Math.sign(h.x - m.x))
+  // near her: the melody alone; half way: with the drone
+  assert.deepEqual(shoot(UP, 0.2).played.map(p => p.midi), [79])
+  assert.deepEqual(shoot(UP, 0.5).shots.map(b => b.note.midi), [79, 60])
+  assert.equal(INSTRUMENT_WEAPON.tripleflute, 'pistol')
+  assert.equal(DEFAULT_ITEMS.tripleflute.voice, 'nativeFlute')
 })

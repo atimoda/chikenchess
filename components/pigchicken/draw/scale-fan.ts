@@ -13,7 +13,7 @@ import { DrumsScale } from "@/lib/pigchicken/instrument-scales"
 import { drumKit } from "@/lib/pigchicken/drum-kit"
 import { drumBindName } from "@/lib/pigchicken/drum-input"
 import { drawDrumChart, drumFrame, drumHints } from "./drum-chart"
-import { StarScale } from "@/lib/pigchicken/instrument-scales"
+import { StarScale, TRIPLE_HOLES, TripleFluteScale, tripleHarmony, type TripleLayout } from "@/lib/pigchicken/instrument-scales"
 import { drawStar, starSeatFrame } from "./star-grid"
 
 
@@ -97,6 +97,10 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   if (chart instanceof HangScale) {
     const lay = chart.layout(music, { octave: q.octave, hang: q.hang })
     drawHang(ctx, lay, aim === null ? { index: -1, slap: false } : chart.touch(lay, aim, q.reach), aim ?? 0, q.reach, cx, cy, rOut, alpha, lines, alphaOn)
+    return
+  }
+  if (chart instanceof TripleFluteScale) {
+    drawTriple(ctx, chart, chart.layout(music, { octave: q.octave }), music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof StarScale) {
@@ -368,6 +372,72 @@ function drawHang(ctx: CanvasRenderingContext2D, lay: HangLayout, now: { index: 
     ctx.beginPath()
     ctx.arc(cx + Math.cos(aim) * rr, cy + Math.sin(aim) * rr, Math.max(3, rOut * 0.035), 0, Math.PI * 2)
     ctx.lineWidth = 1.5; ctx.strokeStyle = hexA("#ffffff", alphaOn * 0.9); ctx.stroke()
+  }
+  ctx.restore()
+}
+
+// The Flauta tripla: a leque of the melody pipe's holes (by how high the aim points, the same on both sides) cut by
+// two arcs into the three reaches: near her the melody alone, then with the drone, then with the harmony pipe too.
+// Each lane shows its melody note (and, small above it, its degree) across the middle and, in the outer band, the
+// harmony pipe's note under it (the drone is always the tonic, the lowest lane's note). The cell she aims at is lit.
+function drawTriple(ctx: CanvasRenderingContext2D, chart: TripleFluteScale, lay: TripleLayout, music: Conductor, aim: number | null, reach: number, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn = alpha) {
+  const n = TRIPLE_HOLES, { droneFrom, harmonyFrom } = chart.shape
+  const rIn = rOut * 0.12, rDrone = rOut * Math.max(0.15, droneFrom), rHarm = rOut * Math.max(droneFrom, harmonyFrom)
+  const bands = [rIn, rDrone, rHarm, rOut]
+  const right = aim === null || Math.cos(aim) >= 0
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
+  const edge = (i: number) => Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1))
+  const now = aim === null ? -1 : chart.holeAt(aim), pipes = aim === null ? 0 : chart.pipesAt(reach)
+  const font = Math.max(8, Math.min(14, rOut * 0.065))
+  const letter = (m: number) => NOTE_NAMES[((m % 12) + 12) % 12]
+  ctx.save()
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  ctx.lineWidth = 1
+  for (let i = 0; i < n; i++) {
+    const m = lay.melody[i], deg = music.degreeOf(m), color = DEGREE_COLORS[deg % DEGREE_COLORS.length]
+    const lo = edge(i), hi = edge(i + 1)
+    for (const side of [true, false]) {
+      const a0 = Math.min(angle(lo, side), angle(hi, side)), a1 = Math.max(angle(lo, side), angle(hi, side))
+      for (let b = 0; b < 3; b++) {
+        if (bands[b + 1] <= bands[b]) continue
+        const on = i === now && b + 1 === pipes && side === right
+        ctx.beginPath()
+        ctx.arc(cx, cy, bands[b + 1], a0, a1)
+        ctx.arc(cx, cy, bands[b], a1, a0, true)
+        ctx.closePath()
+        ctx.fillStyle = hexA(color, on ? alphaOn * 0.5 : alpha * (0.08 + 0.05 * b))
+        ctx.fill()
+      }
+      if (lines > 0) {
+        ctx.strokeStyle = hexA(color, alpha * 0.5 * lines)
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a0) * rIn, cy + Math.sin(a0) * rIn); ctx.lineTo(cx + Math.cos(a0) * rOut, cy + Math.sin(a0) * rOut); ctx.stroke()
+      }
+    }
+    // the melody's note across the middle band, the harmony pipe's in the outer one, on the side she aims at
+    const mid = angle((lo + hi) / 2, right), on = i === now
+    const rm = (rDrone + rHarm) / 2, rh = (rHarm + rOut) / 2
+    ctx.fillStyle = color
+    ctx.globalAlpha = on ? alphaOn : alpha * 0.8
+    ctx.font = `${on ? "bold " : ""}${Math.round(font)}px monospace`
+    ctx.fillText(letter(m), cx + Math.cos(mid) * rm, cy + Math.sin(mid) * rm + font * 0.3)
+    ctx.font = `${Math.round(font * 0.7)}px monospace`
+    ctx.fillText(String(deg + 1), cx + Math.cos(mid) * rm, cy + Math.sin(mid) * rm - font * 0.55)
+    if (rOut > rHarm) {
+      const h = tripleHarmony(lay, m)
+      ctx.globalAlpha = on && pipes === 3 ? alphaOn : alpha * 0.55
+      ctx.fillStyle = "#ffffff"
+      ctx.font = `${on && pipes === 3 ? "bold " : ""}${Math.round(font * 0.8)}px monospace`
+      ctx.fillText(letter(h), cx + Math.cos(mid) * rh, cy + Math.sin(mid) * rh)
+    }
+    ctx.globalAlpha = 1
+  }
+  // the bands' edges: where the drone joins, where the harmony pipe joins
+  if (lines > 0) {
+    ctx.setLineDash([4, 4])
+    ctx.strokeStyle = hexA("#ffffff", alpha * 0.4 * lines)
+    for (const r of [rDrone, rHarm]) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke() }
+    ctx.setLineDash([])
   }
   ctx.restore()
 }

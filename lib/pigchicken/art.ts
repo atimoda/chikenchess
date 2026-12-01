@@ -291,6 +291,18 @@ const ART: Partial<Record<ItemId, Art>> = {
   },
   // Bomba (Grade de blocos): a disarmed one, a bundle of dynamite with its timer off and a cut wire
   minebomb: { box: MINE_BOMB_BOX, svg: mineBombSvg() },
+  // Flauta tripla: three cedar pipes bound side by side (the drone on top, the melody's six holes in the middle, the
+  // harmony pipe's three below), the mouth end at the left, the block (the "bird") on top and leather wraps
+  tripleflute: {
+    box: [-51, -16, 113, 27],
+    svg: `${[[-9, '#8a4f27'], [-3, '#9b5a2e'], [3, '#8a4f27']].map(([y, c]) => `<rect x="-46" y="${y}" width="106" height="6" rx="3" fill="${c}"/><path d="M-44 ${Number(y) + 1.6} L58 ${Number(y) + 1.6}" stroke="#c98a52" stroke-width="1" opacity="0.6"/>`).join('')}
+    <path d="M-50 -8 L-46 -9 L-46 9 L-50 7 Z" fill="#5e3318"/>
+    <path d="M-30 -9 L-28 -15 L-15 -15 L-13 -9 Z" fill="#4a2a14"/>
+    <path d="M-28 -15 L-26 -13 L-17 -13 L-15 -15" fill="none" stroke="#b07a46" stroke-width="0.8"/>
+    ${[-36, 4, 54].map(x => `<rect x="${x}" y="-10" width="3.4" height="20" rx="1" fill="#3b2414"/>`).join('')}
+    ${[12, 18, 24, 32, 38, 44].map(x => `<circle cx="${x}" cy="0" r="1.5" fill="#2a160a"/>`).join('')}
+    ${[12, 18, 24].map(x => `<circle cx="${x}" cy="6" r="1.3" fill="#2a160a"/>`).join('')}`,
+  },
   // Hangdrum: the hang seen from the side, two steel domes joined at the rim, the ding on top and dents of notes
   hangdrum: {
     box: [-2, -15, 64, 26],
