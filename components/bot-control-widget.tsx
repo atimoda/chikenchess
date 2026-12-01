@@ -7,7 +7,7 @@ import { Draggable } from "@/components/ui/draggable"
 import { Resizable } from "re-resizable"
 import { useWidgetResize } from "@/hooks/use-widget-resize"
 import { cn } from "@/lib/utils"
-import type { BotConfigParams, BotProfile } from "@/lib/chess-bots"
+import { BOT_KIND_NAMES, BOT_LEVEL_NAMES, botLevelOf, type BotConfigParams, type BotProfile } from "@/lib/chess-bots"
 import { StepperButton, stepValue } from "@/components/compact-number-input"
 import { useT } from "@/lib/i18n"
 
@@ -200,7 +200,7 @@ export const BotControlWidget = forwardRef<HTMLDivElement, BotControlWidgetProps
 
         <div className="debug-scroll relative z-10 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5 py-1.5 font-mono text-[10px] leading-tight text-white/80">
           <div className="mb-1 flex items-center justify-between gap-2 rounded bg-white/[0.04] px-2 py-1">
-            <span className="truncate font-bold text-white">{t(bot.name)}</span>
+            <span className="truncate font-bold text-white">{t(BOT_KIND_NAMES[bot.kind])} · {t(BOT_LEVEL_NAMES[botLevelOf(bot)])}</span>
             <span className={cn(
               "shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase",
               isChicken ? "bg-amber-400/20 text-amber-200 border border-amber-400/40" : "bg-zinc-500/20 text-zinc-300 border border-zinc-400/30"

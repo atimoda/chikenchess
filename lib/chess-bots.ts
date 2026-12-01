@@ -8,6 +8,17 @@ import { limitRankedLists } from './egg-rewards'
 import { msg } from './i18n'
 
 export type BotKind = 'pure' | 'chicken'
+/** Difficulty, chosen apart from the kind: every kind has the five. */
+export type BotLevel = 'easy' | 'medium' | 'hard' | 'expert' | 'jedi'
+
+export const BOT_KINDS: readonly BotKind[] = ['pure', 'chicken']
+export const BOT_LEVELS: readonly BotLevel[] = ['easy', 'medium', 'hard', 'expert', 'jedi']
+
+/** Names shown for each kind and difficulty, through t(). */
+export const BOT_KIND_NAMES: Record<BotKind, string> = { pure: msg("Xadrez Puro"), chicken: msg("ChickenBot") }
+export const BOT_LEVEL_NAMES: Record<BotLevel, string> = {
+  easy: msg("Fácil"), medium: msg("Médio"), hard: msg("Difícil"), expert: msg("Especialista"), jedi: msg("Jedi"),
+}
 
 export interface BotConfigParams {
   delaySeconds: number // U
@@ -28,6 +39,7 @@ export interface BotProfile extends BotConfigParams {
   id: string
   name: string
   kind: BotKind
+  level: BotLevel
   skill: number
   alwaysBestMove: boolean
 }
@@ -181,6 +193,7 @@ export class ChessBot implements BotConfigParams {
   readonly id: string
   readonly name: string
   readonly kind: BotKind
+  readonly level: BotLevel
   readonly skill: number
   readonly alwaysBestMove: boolean
   delaySeconds: number
@@ -200,6 +213,7 @@ export class ChessBot implements BotConfigParams {
     this.id = profile.id
     this.name = profile.name
     this.kind = profile.kind
+    this.level = botLevelOf(profile)
     this.skill = profile.skill
     this.alwaysBestMove = profile.alwaysBestMove
     const params = { ...getBotConfigParams(profile), ...overrides }
@@ -234,6 +248,7 @@ export class ChessBot implements BotConfigParams {
       id: this.id,
       name: this.name,
       kind: this.kind,
+      level: this.level,
       skill: this.skill,
       alwaysBestMove: this.alwaysBestMove,
       ...getBotConfigParams(this),
@@ -467,7 +482,14 @@ export class ChessBot implements BotConfigParams {
   }
 }
 
-export const DEFAULT_BOT_PROFILES: BotProfile[] = (botsCatalogJson as BotProfile[]).map(profile => ({ ...profile }))
+/** A profile's difficulty; a catalog saved before the field existed tells it by the id's first word. */
+export function botLevelOf(profile: Pick<BotProfile, 'id'> & { level?: BotLevel }): BotLevel {
+  if (profile.level && BOT_LEVELS.includes(profile.level)) return profile.level
+  const word = profile.id.split('-')[0] as BotLevel
+  return BOT_LEVELS.includes(word) ? word : 'easy'
+}
+
+export const DEFAULT_BOT_PROFILES: BotProfile[] = (botsCatalogJson as BotProfile[]).map(profile => ({ ...profile, level: botLevelOf(profile) }))
 
 export const DEFAULT_BOT_ID = DEFAULT_BOT_PROFILES.find(p => p.id === 'easy-chickenbot')?.id ?? 'easy-chickenbot'
 
@@ -475,14 +497,11 @@ export function createChessBots(profiles: readonly BotProfile[] = DEFAULT_BOT_PR
   return profiles.map(profile => new ChessBot(profile))
 }
 
-/** Names of the bots (data/ui/bots.json), shown through t(). */
-export const BOT_NAME_KEYS = [
-  msg("Easy Pure Chess"),
-  msg("Medium Pure Chess"),
-  msg("Hard Pure Chess"),
-  msg("Expert Pure Chess"),
-  msg("Jedi Pure Chess"),
-  msg("Easy ChickenBot"),
-  msg("Expert ChickenBot"),
-  msg("Jedi ChickenBot"),
-] as const
+/** The catalog's bot of this kind and difficulty (the nearest difficulty when that one is missing). */
+export function findBotProfile(profiles: readonly BotProfile[], kind: BotKind, level: BotLevel): BotProfile | undefined {
+  const ofKind = profiles.filter(profile => profile.kind === kind)
+  const exact = ofKind.find(profile => botLevelOf(profile) === level)
+  if (exact) return exact
+  const at = BOT_LEVELS.indexOf(level)
+  return [...ofKind].sort((a, b) => Math.abs(BOT_LEVELS.indexOf(botLevelOf(a)) - at) - Math.abs(BOT_LEVELS.indexOf(botLevelOf(b)) - at))[0]
+}

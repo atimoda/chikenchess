@@ -54,6 +54,7 @@ import { launchEggFlight, type EggFlight } from "@/lib/egg-flight"
 import { useCapturedPiecesScale, useMatchViewport } from "@/hooks/use-match-layout"
 import { CapturedPieces } from "./match/captured-pieces"
 import { EggCounter, MatchStatus } from "./match/egg-counter"
+import { BotAvatar, BotProfileDialog, CounterAvatar, OwnChickenAvatar, PlayerProfileDialog } from "./match/match-avatars"
 import { GameplayTipDialog, useGameplayTip } from "./match/gameplay-tip"
 import { MATCH_HEADER_BUTTON_CLASS, MatchViewControls } from "./match/match-view-controls"
 import { InviteFriendButton } from "./match/invite-friend-button"
@@ -63,7 +64,7 @@ import { arrowsForAnalysis, type AnalysisArrowKind } from "@/lib/analysis-arrows
 import { BoardResizeHandles } from "./board-resize-handles"
 import { GameActionCostHint, GameActionRow, GameBoardChanceBar, GameCityBackground, GameCityTitleIntro, GameFooter, GameWidgetConnections, GameWidgetEntranceStyles, GlobeGridIcon } from "./game-presentation"
 import { BotControlWidget } from "./bot-control-widget"
-import { ChessBot, DEFAULT_BOT_ID, DEFAULT_BOT_PROFILES, getBotConfigParams, type BotConfigParams, type BotProfile } from "@/lib/chess-bots"
+import { BOT_KINDS, BOT_KIND_NAMES, BOT_LEVELS, BOT_LEVEL_NAMES, ChessBot, DEFAULT_BOT_ID, DEFAULT_BOT_PROFILES, findBotProfile, getBotConfigParams, type BotConfigParams, type BotKind, type BotLevel, type BotProfile } from "@/lib/chess-bots"
 import { loadEditableBotProfiles, saveBotProfile } from "@/lib/admin/bot-profiles-client"
 import { isAdminUser } from "@/lib/admin/access"
 import { msg, t as tr, useT } from "@/lib/i18n"
@@ -862,6 +863,18 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       evaluationQueueRef.current?.setSkill(nextBot.skill)
     }
   }, [botProfiles, requestEvaluation, logMatch])
+
+  // The bot's kind and difficulty are chosen apart: each change picks the catalog's bot with both.
+  const handleBotKindChange = useCallback((kind: BotKind) => {
+    const next = findBotProfile(botProfiles, kind, activeBotRef.current.level)
+    if (next) handleBotLevelChange(next.id)
+  }, [botProfiles, handleBotLevelChange])
+  const handleBotDifficultyChange = useCallback((level: BotLevel) => {
+    const next = findBotProfile(botProfiles, activeBotRef.current.kind, level)
+    if (next) handleBotLevelChange(next.id)
+  }, [botProfiles, handleBotLevelChange])
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [botPanelOpen, setBotPanelOpen] = useState(false)
 
   const handleBotParamsChange = useCallback((patch: Partial<BotConfigParams>) => {
     setBotParams(current => {
@@ -2248,7 +2261,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                         "--hover-color": city.color
                     } as React.CSSProperties}
                   >
-                    <span className="px-1 text-xs font-mono">{t(activeBot.name)}</span>
+                    <span className="px-1 text-xs font-mono">{t(BOT_KIND_NAMES[activeBot.kind])} · {t(BOT_LEVEL_NAMES[activeBot.level])}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -2256,25 +2269,29 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   align="end"
                   style={{ "--difficulty-hover": `color-mix(in srgb, ${city.color} 50%, black)` } as React.CSSProperties}
                 >
-                  <DropdownMenuLabel>{t("Bot level:")}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {botProfiles.map(bot => {
-                    const selected = bot.id === activeBot.id
-                    return (
-                      <DropdownMenuItem
-                        key={bot.id}
-                        onClick={() => handleBotLevelChange(bot.id)}
-                        style={selected ? { backgroundColor: city.color, color: "#000" } : undefined}
-                        className={cn(
-                          "justify-between text-white hover:bg-[var(--difficulty-hover)] focus:bg-[var(--difficulty-hover)] data-[highlighted]:bg-[var(--difficulty-hover)]",
-                          selected && "font-bold",
-                        )}
-                      >
-                        {t(bot.name)}
-                        {selected && <Check className="w-4 h-4 ml-2" />}
-                      </DropdownMenuItem>
-                    )
-                  })}
+                  {([
+                    { label: msg("Bot"), options: BOT_KINDS.map(kind => ({ key: kind, name: BOT_KIND_NAMES[kind], selected: kind === activeBot.kind, pick: () => handleBotKindChange(kind) })) },
+                    { label: msg("Dificuldade"), options: BOT_LEVELS.map(level => ({ key: level, name: BOT_LEVEL_NAMES[level], selected: level === activeBot.level, pick: () => handleBotDifficultyChange(level) })) },
+                  ] as const).map((group, index) => (
+                    <React.Fragment key={group.label}>
+                      {index > 0 && <DropdownMenuSeparator />}
+                      <DropdownMenuLabel>{t(group.label)}</DropdownMenuLabel>
+                      {group.options.map(option => (
+                        <DropdownMenuItem
+                          key={option.key}
+                          onClick={option.pick}
+                          style={option.selected ? { backgroundColor: city.color, color: "#000" } : undefined}
+                          className={cn(
+                            "justify-between text-white hover:bg-[var(--difficulty-hover)] focus:bg-[var(--difficulty-hover)] data-[highlighted]:bg-[var(--difficulty-hover)]",
+                            option.selected && "font-bold",
+                          )}
+                        >
+                          {t(option.name)}
+                          {option.selected && <Check className="w-4 h-4 ml-2" />}
+                        </DropdownMenuItem>
+                      ))}
+                    </React.Fragment>
+                  ))}
                 </DropdownMenuContent>
               </DropdownMenu>
 
@@ -2322,12 +2339,16 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 tone="opponent"
                 value={visibleOpponentEggs}
                 widthFor={[visibleEggs, visibleOpponentEggs]}
-                role={activeBot.isPureChess ? undefined : "img"}
-                aria-hidden={activeBot.isPureChess ? "true" : undefined}
-                aria-label={activeBot.isPureChess ? undefined : visibleOpponentEggs === 1 ? t("1 golden egg for the opponent") : t("{n} golden eggs for the opponent", { n: visibleOpponentEggs })}
+                role="img"
+                aria-label={visibleOpponentEggs === 1 ? t("1 golden egg for the opponent") : t("{n} golden eggs for the opponent", { n: visibleOpponentEggs })}
+                // the Xadrez Puro has no golden eggs: only its avatar; two people at a Pátio table: no bot to show
+                eggsHidden={activeBot.isPureChess}
+                avatar={hotseat ? undefined : <CounterAvatar label={`${t(BOT_KIND_NAMES[activeBot.kind])} · ${t(BOT_LEVEL_NAMES[activeBot.level])}`} onClick={() => setBotPanelOpen(true)}>
+                  <BotAvatar kind={activeBot.kind} level={activeBot.level} />
+                </CounterAvatar>}
                 className={cn(
                   "transition-opacity duration-1000",
-                  activeBot.isPureChess && "invisible pointer-events-none",
+                  activeBot.isPureChess && hotseat && "invisible pointer-events-none",
                   introPhase < 3 ? "opacity-0" : "opacity-100",
                 )}
               />
@@ -2445,6 +2466,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   role="img"
                   aria-label={visibleEggs === 1 ? t("1 golden egg for you") : t("{n} golden eggs for you", { n: visibleEggs })}
                   title={visibleEggs === 1 ? t("1 golden egg") : t("{n} golden eggs", { n: visibleEggs })}
+                  avatar={hotseat ? undefined : <CounterAvatar label={t("Your profile")} round onClick={() => setProfileOpen(true)}><OwnChickenAvatar /></CounterAvatar>}
                   className={cn("self-center transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")}
                 />
               </div>
@@ -2671,6 +2693,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
 
       <GameplayTipDialog tip={gameplayTip.tip} open={gameplayTip.open} onOpenChange={gameplayTip.setOpen} />
+      <PlayerProfileDialog open={profileOpen} onOpenChange={setProfileOpen} embed={!!embed} />
+      <BotProfileDialog open={botPanelOpen} onOpenChange={setBotPanelOpen} kind={activeBot.kind} level={activeBot.level} onKindChange={handleBotKindChange} onLevelChange={handleBotDifficultyChange} embed={!!embed} />
 
 
 

@@ -5,6 +5,24 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
+    version: '2.21.0',
+    date: '01/12/2026',
+    title: 'Bots com tipo e dificuldade separados: Xadrez Puro (ganso) e ChickenBot (peru) em Fácil, Médio, Difícil, Especialista e Jedi; avatares em pixel art nos contadores de ovos, com painel do bot e do perfil',
+    groups: [
+      { title: 'Partida: tipo e dificuldade do bot', items: [
+        'O bot agora se escolhe em duas partes: o tipo (Xadrez Puro ou ChickenBot) e a dificuldade (Fácil, Médio, Difícil, Especialista ou Jedi). O botão do cabeçalho mostra os dois, por exemplo “ChickenBot · Fácil”, e o menu tem um grupo para cada.',
+        'O ChickenBot ganhou as dificuldades Médio e Difícil, entre o Fácil e o Especialista: usa mais poderes e escolhe lances melhores a cada nível.',
+      ] },
+      { title: 'Partida: avatares nos contadores de ovos', items: [
+        'Cada bot tem um avatar em pixel art: o Xadrez Puro é um ganso e o ChickenBot é um peru. Cada dificuldade pinta o avatar com cores próprias, do natural no Fácil ao verde brilhante no Jedi.',
+        'Os contadores de ovos mostram o avatar de cada jogador: no de cima, à esquerda do ovo; no de baixo, à direita. O seu é a cabeça da sua galinha; online, o adversário aparece com a inicial do nome.',
+        'Os contadores agora mostram “ovo × número”.',
+        'Contra o Xadrez Puro, que não usa ovos, o contador de cima mostra só o avatar.',
+        'Clicar no seu avatar abre o seu perfil. Clicar no avatar do bot abre o painel dele, com o nome, a dificuldade e dois dropdowns para trocar o tipo e a dificuldade no meio da partida, também no celular. Online, o avatar do adversário abre o cartão dele.',
+      ] },
+    ],
+  },
+  {
     version: '2.20.0',
     date: '27/11/2026',
     title: 'Pátio online: itens no chão compartilhados, bonecos de treino com a mesma vida para todos, fases de notas e Templo do Gongo visíveis para todos, golpes e gancho entre navegadores, pose do item na mão, Filhote e pássaros que assobiam para todos',
@@ -123,73 +141,6 @@ const RECENT = [
         'Só guarda se houver espaço: com o inventário ou a categoria cheia, o item fica no chão e nada é trocado. Segurar Correr não pega os itens seguintes; vale o momento do aperto.',
         'Correr não faz mais nada do Usar / pegar: não entra em portal, não abre Baú e não senta em instrumento. Uma tecla que é das duas (o X do gamepad, o Shift direito com o P) continua fazendo o Usar nessas coisas, mas sobre um item segue a regra do Correr.',
         'No celular, o botão Correr faz o mesmo quando “Correr também pega itens do chão” está ligado.',
-      ] },
-    ],
-  },
-  {
-    version: '2.18.0',
-    date: '25/11/2026',
-    title: 'Ajustes do jogo salvos no servidor e por Pátio, com Lock; agarrar a parede ao apertar Cima; música da Zona com botão de ligar, fundo mais sutil e dinâmico e estilos lo-fi; notas giratórias no Hangdrum; Catálogo único de aliens, almas e pássaros',
-    groups: [
-      { title: 'Pátio: ajustes do jogo no servidor', items: [
-        'O Salvar no game de Câmera de Mira, Ajustes, Volume, Camadas, Configurações do Pátio, Grade de blocos, Itens, Controles, Escalas e Biblioteca de almas agora grava no servidor, como o Personagem já fazia: vale na hora para todo mundo, de qualquer endereço, sem precisar publicar o jogo.',
-        'Novo botão Versões (só admin), ao lado do Salvar no game de cada painel e do Personagem: lista as 50 últimas versões salvas e traz uma delas de volta, mostrando antes o que muda.',
-      ] },
-      { title: 'Pátio: ajustes de cada Pátio', items: [
-        'Novo botão Salvar no Pátio, à esquerda do Salvar no game, na Câmera de Mira, Volume, Camadas, Itens, Escalas e Personagem: guarda no Pátio aberto só os valores diferentes do padrão do jogo. Só funciona para quem pode editar o Pátio; o resto continua seguindo o padrão do jogo, mesmo quando ele muda.',
-        'Na Grade de blocos e nas Camadas, o Pátio também passa a guardar só o que difere do padrão: o resto acompanha o padrão do jogo da próxima vez que o Pátio abrir.',
-        'Cada valor diferente do padrão do jogo fica amarelo e ganha na frente uma setinha girando, que volta só aquele valor ao padrão. O Reverter para o padrão continua voltando o painel inteiro.',
-        'O que cada pessoa muda sem salvar fica só no navegador dela e só nos valores que ela mexeu. O volume Master continua sendo de cada um.',
-        'Lock, em Configurações do Pátio: travado, quem não pode editar o Pátio joga com os valores dele e não muda nada em Personagem, Itens, Escalas, Câmera de Mira, Camadas e volumes das camadas.',
-      ] },
-      { title: 'Pátio: música da Zona', items: [
-        'O primeiro controle do painel da Zona e da Zona da cena é agora um botão com uma nota musical, à esquerda do nome: aceso, a zona toca o som de fundo dela (batida, baixo e drone); apagado, fica em silêncio. Vem desligado, inclusive nas zonas que já existiam: para ouvir a zona é preciso ligar.',
-        'Com a música desligada continuam valendo o tom, a escala e o andamento para os instrumentos, além de gravidade, tempo, raio-x e tags. Desligar corta o som na hora, com um efeitinho rápido de disco parando na vitrola. Ligar entra na próxima barra, com a batida chegando aos poucos.',
-        'Na Grade de blocos, os blocos com ritmo sorteado continuam tocando o ritmo deles mesmo com a zona da cena desligada.',
-      ] },
-      { title: 'Pátio: lo-fi nas zonas', items: [
-        'Novo grupo Lo-fi no Estilo da Zona, com quatro faixas próprias do jogo: Lo-fi, Café, Chuva e Madrugada, devagar, com acordes com sétima.',
-        'Três batidas novas no grupo Lo-fi da Batida (Lo-fi, Café e Chuva), tocadas por um kit de bateria mais grave e abafado, como um disco gasto, com a caixa arrastada atrás do tempo.',
-        'O Som do Baixo ganhou o grupo Teclado: um piano elétrico macio que toca o acorde do compasso aberto (Teclado lo-fi, Teclado sustentado e Teclado e baixo), além do Baixo lo-fi.',
-      ] },
-      { title: 'Pátio: fundo das zonas mais sutil e dinâmico', items: [
-        'Batida, baixo e drone das zonas soam mais baixos e mais atrás das notas de quem joga, com chimbal e chocalho mais leves que bumbo e caixa.',
-        'Cada nota da batida tem peso próprio: os acentos variam, as notas fracas ficam mais escuras e entram mais macias.',
-        'Quando o fundo começa, as camadas entram uma por compasso: primeiro os graves, depois chimbal e chocalho, depois caixa, palmas e o resto.',
-        'As frases respiram: começam mais leves e enchem até o fim, o sexto compasso de cada oito fica mais vazio, e no fim das frases de 4, 8 e 16 compassos entra uma pequena virada. Com a variação Base, os compassos 9 a 12 de cada 16 passam por uma variação do próprio ritmo. Uma batida desenhada na grade continua com todas as notas.',
-      ] },
-      { title: 'Movimento: agarrar parede', items: [
-        'Encostada numa parede, apertar Cima agora a agarra na hora, no chão ou no ar, mesmo segurando junto uma direção, Pular, Correr, Agachar ou Chocar. Antes, no ar, Cima só agarrava sozinho. Vale também logo depois de soltar a mesma parede.',
-      ] },
-      { title: 'Pátio: dropdowns dos painéis', items: [
-        'O botão de próximo item ao lado dos dropdowns ficou grudado no dropdown, sem espaço entre os dois, e a seta dele agora aponta para baixo.',
-      ] },
-      { title: 'Pátio: visitas e anônimos', items: [
-        'O painel Salvar do Pátio mostra, abaixo das pessoas, quantas visitas o Pátio já teve e quantos players anônimos (sem conta) já entraram nele. Nada da pessoa é guardado: são só os dois números.',
-        'Cada entrada conta uma visita, com ou sem conta; voltar ao mesmo Pátio em menos de 30 minutos (ou recarregar a página) não conta de novo. Cada navegador sem conta conta como anônimo uma vez por Pátio.',
-      ] },
-      { title: 'Pátio: aviso de Pátio alheio', items: [
-        'O aviso que aparece ao tentar editar um Pátio que não é seu agora fica no centro da tela, com o texto “Este Pátio não é seu. Crie um Pátio novo para poder editar, ou receba a permissão do dono deste pátio.” e os botões “Criar um Pátio novo” e “Fechar”.',
-      ] },
-      { title: 'Pátio: notas giratórias no Hangdrum', items: [
-        'No Hangdrum, a nota tocada numa bola viaja até ela e fica girando dentro do círculo, acompanhando a galinha, uma volta por tempo da música. A nota do ding (a bola grande do meio) gira em volta da própria galinha. Tocando entre as bolas, a batida continua indo reta.',
-        'As notas girando acertam como as notas comuns e somem ao acertar. Trocar de arma ou de instrumento não para o giro: dá para espalhar notas em volta e trocar de item.',
-        'Itens → Hangdrum: Giro na bola (Desligado, 1 a 60 s, Duração da nota ou ∞; padrão Duração da nota), Nota é disparada até a região da nota (desligado, a nota já nasce na bola) e Cada nota interrompe a anterior: tocar uma bola corta a nota que ainda soava nela e a que girava ali, enquanto bolas diferentes soam juntas. Também vale em outros instrumentos com a escala Hangdrum ligada.',
-        'Online, os outros jogadores veem as notas girando em volta da sua galinha.',
-      ] },
-      { title: 'Aviso de versão nova', items: [
-        'O aviso de versão nova agora aparece a cada deploy, mesmo quando o número da versão é o mesmo do dia, inclusive no site instalado como app. O texto ficou em português: “Há uma versão nova!” com o link Atualizar.',
-      ] },
-      { title: 'Pátio: Catálogo e botão de Itens', items: [
-        'Catálogo de aliens, Biblioteca de almas e Guia de pássaros viraram um só painel, o Catálogo, aberto por um único botão com ícone de livro. As abas Aliens, Almas e Pássaros ficam no título, cada uma com o seu ícone, e o painel sempre abre em Aliens.',
-        'Os desenhos dos aliens no Catálogo agora aparecem assim que o painel abre; antes, cada cartão só aparecia depois de passar o ponteiro por cima.',
-        'O botão de Itens (armas e instrumentos) mostra o contorno do item que a galinha segura, como o botão do Personagem mostra o boneco, e passou para a esquerda do Personagem. De asas vazias, continua o ícone das espadas.',
-        'O painel Players agora abre pelo botão Local/Lobby do cabeçalho, que mostra entre parênteses quantos players há no lobby, como “Lobby (3)”. As setas de lobby anterior e próximo viraram dois botões separados, um de cada lado. Saiu o botão com o ícone de pessoas.',
-        'Histórico do chat: sem fundo cinza, só com as últimas 10 mensagens. Cada mensagem some 5 segundos depois de chegar e todas voltam ao passar o mouse por cima (ou com o campo de escrever aberto). O histórico não atrapalha mais a mira: o mouse passa direto para o jogo, menos numa pequena alça à esquerda da última mensagem, que arrasta o chat para outro lugar da tela (a posição fica guardada).',
-      ] },
-      { title: 'Qualidade automática sem prender em 30 FPS', items: [
-        'Quando o “Ajustar automaticamente” baixa a qualidade gráfica ou sonora, a redução vale só até recarregar ou fechar a página; ao abrir de novo, o jogo volta ao nível escolhido à mão ou ao do aparelho. Antes, um engasgo passageiro deixava o computador preso em Baixa, a 30 FPS, para sempre.',
-        'Quem já tinha ficado preso em Baixa pelo ajuste automático volta ao nível normal na próxima abertura. Níveis escolhidos à mão com a caixa desligada, e a Baixíssima, continuam como estavam.',
       ] },
     ],
   },

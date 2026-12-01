@@ -70,6 +70,7 @@ export function validateAdminValue(entry: AdminEntry, value: unknown): void {
         id: text,
         name: text,
         kind: z.enum(['pure', 'chicken']),
+        level: z.enum(['easy', 'medium', 'hard', 'expert', 'jedi']).optional(),
         skill: finite.int().min(0).max(20),
         alwaysBestMove: z.boolean(),
         delaySeconds: finite.min(0.5).max(30),
