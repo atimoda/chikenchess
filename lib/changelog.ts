@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.22.0',
     date: '02/12/2026',
-    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot; Gongo, Jukebox e Vitrola só com golpe, e um X para encerrar a música',
+    title: 'Novos instrumentos: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira, e Trompa, com trompa gravada e nota sustentada no clique; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot; 4 músicas de Exemplo com banda de aliens; Gongo, Jukebox e Vitrola só com golpe, e um X para encerrar a música; itens e portais dentro das casas; point and click que escala ou desce conforme a altura do clique',
     groups: [
       { title: 'Pátio: Mesa de chickenchess online', items: [
         'Corrigido: dois players em navegadores diferentes davam “Entrar na fila” e nada acontecia. Agora a fila e a partida passam pelo lobby online: quando os dois banquinhos têm alguém, a contagem começa para os dois, e cada um joga o seu lado na própria tela.',
