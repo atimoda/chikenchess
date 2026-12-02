@@ -58,6 +58,9 @@ const RECENT = [
         'Catálogo de aliens: novo campo Timbre do rebate e novas variações Sax, Trompete, Violino, Violão, Teclado, Piano, Pizzicato, Platinela, Chimbal e Prato. Baixo, Flauta e Papel passam a tocar o próprio instrumento quando rebatidos com arma, taco ou asa.',
         'Editor de músicas: novo campo Fundo, para escolher entre o arranjo do Templo e a batida e o baixo de qualquer estilo das zonas. A jukebox mostra o fundo de cada música.',
       ] },
+      { title: 'Pátio: Trompete ao soltar a nota', items: [
+        'Ao soltar a nota segurada do Trompete não sai mais uma segunda nota: o som da nota segurada só se apaga e o projétil voa para longe. Online, quem assiste vê a nota sair sem tocá-la de novo.',
+      ] },
     ],
   },
   {

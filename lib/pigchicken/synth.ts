@@ -463,7 +463,16 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       freqs.forEach((p, i) => { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.exponentialRampToValueAtTime(nf * ratios[i], now + 0.06) })
     },
     setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(1, x)), a.currentTime, 0.03) },
-    stop(fade = 0.25) { const now = a.currentTime, d = Math.max(0.02, fade); v.end = now; out.gain.cancelScheduledValues(now); out.gain.setValueAtTime(Math.max(0.0001, out.gain.value), now); out.gain.exponentialRampToValueAtTime(0.0001, now + d); sources.forEach(s => { try { s.stop(now + d + 0.05) } catch { /* ok */ } }) },
+    // (it holds the loudness the envelope has now and fades from there: reading `gain.value` instead gives the last
+    // value set by hand on some browsers, a jump that sounds like a second attack)
+    stop(fade = 0.25) {
+      const now = a.currentTime, d = Math.max(0.02, fade), g = out.gain
+      v.end = now
+      if (typeof g.cancelAndHoldAtTime === 'function') g.cancelAndHoldAtTime(now)
+      else { g.cancelScheduledValues(now); g.setValueAtTime(Math.max(0.0001, g.value), now) }
+      g.exponentialRampToValueAtTime(0.0001, now + d)
+      sources.forEach(s => { try { s.stop(now + d + 0.05) } catch { /* ok */ } })
+    },
   }
 }
 

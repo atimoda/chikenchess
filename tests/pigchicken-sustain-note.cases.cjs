@@ -184,3 +184,27 @@ test('the scale\'s cell goes by the shoulder → reticle angle, even when the it
   muzzle.c.setScaleAimOffset(0)
   assert.equal(muzzle.c.noteAngle, muzzle.c.aimAngle)
 })
+
+test('letting go plays no second note: not here, not on the other browsers', () => {
+  const { c, held, played } = trumpet()
+  c.setNetOn(true)
+  press(c)
+  for (let k = 0; k < 10; k++) hold(c)
+  letGo(c)
+  for (let k = 0; k < 30; k++) letGo(c)
+  assert.equal(played.length, 0, 'no short note here')
+  assert.equal(held.length, 1)
+  const sent = c.netShots.filter(s => s.k === 'b')
+  assert.equal(sent[0].sl, 1, 'it goes marked as silent')
+  const { cleanShot } = loadTs('lib/pigchicken/net-world.ts')
+  const clean = cleanShot(JSON.parse(JSON.stringify(sent[0])), DEFAULT_ITEMS)
+  assert.equal(clean.sl, 1, 'the check keeps the mark')
+  // over there: the same shot without the mark sounds, with it it flies silent
+  const there = trumpet()
+  there.c.addRemoteShots([{ ...clean, sl: undefined }], undefined, 2)
+  const heard = there.played.length
+  assert.equal(heard, 1, 'an ordinary note from there sounds here')
+  there.c.addRemoteShots([clean], undefined, 2)
+  assert.equal(there.played.length, heard, 'the sustained note let go makes no sound over there')
+  assert.equal(there.c.bullets.filter(b => b.remote).length, 2, 'but it flies')
+})

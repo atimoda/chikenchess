@@ -23,7 +23,7 @@ export type NetHit = {
 
 // a projectile someone fired: a bullet / note ('b'), an instant shot's tracer ('t'), a thrown item ('th')
 export type NetShot =
-  | { k: 'b'; i: ItemId; x: number; y: number; vx: number; vy: number; sz: number; dr: number; rg: number; fu: number; bo: number; ex: number; ep?: number; pi: number; n?: { m: number; c: string; s: string; w: number; v: string }; rn?: number; gh?: boolean; ob?: number[] }
+  | { k: 'b'; i: ItemId; x: number; y: number; vx: number; vy: number; sz: number; dr: number; rg: number; fu: number; bo: number; ex: number; ep?: number; pi: number; n?: { m: number; c: string; s: string; w: number; v: string }; rn?: number; gh?: boolean; ob?: number[]; sl?: 1 }
   // a note spinning on a Hangdrum ball (lib/pigchicken/note-orbit.ts) goes as a 'b' with `ob` (its ball's middle from
   // the chicken, the orbit's radius and speed, its seconds or -1 for ∞, its number, 1 while on its way, its angle and
   // ball); 'ox': that note (c: its number) ended
@@ -232,6 +232,7 @@ export function cleanShot(s: unknown, items: Record<string, unknown>): NetShot |
     const shot = { ...(o as NetShot & { k: 'b' }) }
     shot.rg = Math.min(shot.rg, 20000); shot.fu = Math.min(shot.fu, 30); shot.ex = Math.min(shot.ex, 1000)
     if (shot.n && !(typeof shot.n === 'object' && num(shot.n.m) && typeof shot.n.c === 'string')) delete shot.n
+    if (shot.sl !== undefined) { if (shot.sl) shot.sl = 1; else delete shot.sl }
     if (shot.ob !== undefined) {
       const ob = shot.ob
       if (Array.isArray(ob) && ob.length === 9 && ob.every(v => num(v) && Math.abs(v) < LIMIT)) {
