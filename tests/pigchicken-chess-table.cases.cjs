@@ -57,6 +57,7 @@ test('Mesa de chickenchess: the queue, the bot and the bot\'s place',()=>{
   assert.equal(T.chessPrompt(bot,1,'p1'),null)
   const two=T.chessUse(bot,1,'p2',60)
   assert.equal(T.whoOf(two.seats[1]),'p2'); assert.equal(two.phase,'countdown')
+  assert.equal(T.whoOf(bot.seats[0]),'p1')
   assert.equal(T.chessPlayers(two).hotseat,true)
   // two players: the count, then the match
   const pair=T.chessUse(T.chessUse(T.idleChessTable(),0,'p1',0),1,'p2',10)
@@ -79,9 +80,57 @@ test('Mesa de chickenchess: its music fades out to nothing at the radius, and 0 
   assert.equal(T.chessVolume(0,0),0)
 })
 
-test('Mesa de chickenchess: the store runs one match, gives the key once and frees the table',()=>{
-  S.resetChessTables(); S.setChessCities(['leipzig','dusseldorf'])
+test('Mesa de chickenchess: the bot plays Black, moves only on the mover\'s turn, quitting gives the win',()=>{
+  // ready on the right stool, the bot from the left one: she goes to White
+  let s=T.chessUse(T.idleChessTable(),1,'1:p1',0)
+  s=T.chessUse(s,0,'1:p1',10,{serial:7,city:'leipzig'})
+  assert.equal(T.whoOf(s.seats[0]),'1:p1'); assert.ok(T.isBot(s.seats[1]))
+  assert.equal(s.match.serial,7); assert.equal(s.match.city,'leipzig'); assert.equal(s.match.fen,T.CHESS_START_FEN)
+  // no move before the count is over
+  assert.equal(T.chessAct(s,1,7,0,'e2e4','x'),s)
+  s=T.chessTick(s,10+T.CHESS_COUNTDOWN_MS)
+  const fen1='rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
+  // the browser of the player moves White, and the bot's Black too (it runs the bot); nobody else, only the next one
+  assert.equal(T.chessAct(s,2,7,0,'e2e4',fen1),s)
+  assert.equal(T.chessAct(s,1,7,1,'e2e4',fen1),s)
+  assert.equal(T.chessAct(s,1,8,0,'e2e4',fen1),s)
+  assert.equal(T.chessAct(s,1,7,0,'zz',fen1),s)
+  s=T.chessAct(s,1,7,0,'e2e4',fen1)
+  assert.deepEqual(s.match.acts,['e2e4'])
+  assert.equal(T.chessMover(s,'b'),1)
+  // a player of another browser takes the bot's place: Black is hers now
+  assert.equal(T.chessPrompt(s,1,'2:p1'),'replace')
+  s=T.chessUse(s,1,'2:p1',20)
+  assert.equal(T.chessMover(s,'b'),2)
+  assert.equal(T.chessAct(s,1,7,1,'e7e5','x b - - 0 1'),s)
+  s=T.chessAct(s,2,7,1,'P:freeze:e4','rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1')
+  assert.deepEqual(s.match.acts,['e2e4','P:freeze:e4'])
+  // Encerrar partida against a player: she leaves, the other one wins
+  const quit=T.chessQuit(s,'2:p1',30)
+  assert.equal(quit.match.result,'w'); assert.equal(quit.match.end,'resign'); assert.equal(quit.seats[1],null)
+  assert.equal(T.chessWinner(quit,'w'),'1:p1')
+  // and the winner closing it frees the table
+  assert.equal(T.chessQuit(quit,'1:p1',40).phase,'idle')
+  // against the bot: ending it frees the table, nobody wins
+  const bot=T.chessUse(T.chessUse(T.idleChessTable(),0,'1:p1',0),1,'1:p1',0)
+  assert.equal(T.chessQuit(T.chessTick(bot,T.CHESS_COUNTDOWN_MS),'1:p1',50).phase,'idle')
+  // a browser that left the lobby: its player quits (the other one wins), and the verdict counts once, from a player
+  const left=T.chessKeep(s,pid=>pid!==2,60)
+  assert.equal(left.match.result,'w'); assert.equal(left.match.end,'left')
+  assert.equal(T.chessResultOf(s,3,7,'b'),s)
+  const mate=T.chessResultOf(s,2,7,'b')
+  assert.equal(mate.match.result,'b'); assert.equal(T.chessResultOf(mate,1,7,'w'),mate)
+  // as it travels
+  const back=T.importChessTable(JSON.parse(JSON.stringify(T.exportChessTable(s,s.since+990))),5000)
+  assert.deepEqual(back.seats,s.seats); assert.deepEqual(back.match,s.match); assert.equal(back.phase,'playing')
+  assert.equal(back.since,5000-990)
+  assert.equal(T.importChessTable(['<b>','x','playing',0,{serial:1,city:'..',acts:[],fen:'?'}],0).phase,'idle')
+})
+
+test('Mesa de chickenchess: the store decides offline, gives the key once and frees the table',()=>{
+  S.resetChessTables(); S.setChessRole('local',-1); S.setChessCities(['leipzig','dusseldorf'])
   S.setChessTables([box('t1'),box('t2',1000)])
+  S.setChessListener(220,1000)
   // joining another table's queue leaves the first one
   assert.ok(S.chessTableUse('t1',0,'p1',0))
   assert.ok(S.chessTableUse('t2',0,'p1',0))
@@ -89,37 +138,82 @@ test('Mesa de chickenchess: the store runs one match, gives the key once and fre
   // a city picked by a slam is the match's city
   S.chessTableSlam('t2','city',0)
   assert.equal(S.chessTableStore.params('t2').city,'leipzig')
-  assert.ok(S.chessTableUse('t2',1,'p1',100))
-  const m=S.chessTableStore.match
-  assert.equal(m.tableId,'t2'); assert.equal(m.city,'leipzig'); assert.equal(m.white,'p1'); assert.equal(m.black,null)
-  assert.equal(m.phase,'countdown')
-  // two ready at another table wait for this match to end
-  S.chessTableUse('t1',0,'p2',150); S.chessTableUse('t1',1,'p3',150)
+  S.chessTableUse('t2',1,'p2',100)
+  const st=S.chessTableStore.state('t2')
+  assert.equal(st.phase,'countdown'); assert.equal(st.match.city,'leipzig')
+  // this screen shows it (both sides are its players)
+  assert.equal(S.chessTableStore.view.tableId,'t2'); assert.equal(S.chessTableStore.view.side,'both')
+  // two of this screen ready at another table wait for this match to end
+  S.chessTableUse('t1',0,'p3',150); S.chessTableUse('t1',1,'p4',150)
   assert.equal(S.chessTableStore.state('t1').phase,'idle')
   S.stepChessTables(100+T.CHESS_COUNTDOWN_MS,near)
-  assert.equal(S.chessTableStore.match.phase,'playing')
+  assert.equal(S.chessTableStore.state('t2').phase,'playing')
   assert.equal(S.chessTableStore.state('t1').phase,'idle')
-  // a slam during the match changes its city
-  S.chessTableSlam('t2','city',200)
-  assert.equal(S.chessTableStore.match.city,'dusseldorf')
+  // a move played here
+  const serial=st.match.serial
+  S.chessMatchAct('t2',serial,0,'e2e4','rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1')
+  assert.deepEqual(S.chessMatchOf('t2').acts,['e2e4'])
+  // minimized here only: the match is still on
+  S.chessMinimize(true)
+  assert.equal(S.chessTableStore.view.minimized,true)
+  S.chessTableUse('t2',0,'p1',200)
+  assert.equal(S.chessTableStore.view.minimized,false)
   // checkmate: the key once, to the winner of this screen
-  S.chessMatchResult(m.id,'w'); S.chessMatchResult(m.id,'w')
+  S.chessMatchResult('t2',serial,'w'); S.chessMatchResult('t2',serial,'b')
   assert.deepEqual([...S.takeChessRewards()],['p1'])
   assert.deepEqual([...S.takeChessRewards()],[])
-  // leaving the match frees the table; the pair waiting at the other one starts
-  S.chessMatchExit(m.id,5000)
+  // Encerrar partida: the table is free; the pair waiting at the other one starts
+  S.chessMatchQuit('t2',serial)
   assert.equal(S.chessTableStore.state('t2').phase,'idle')
   S.stepChessTables(5000,near)
-  assert.equal(S.chessTableStore.match.tableId,'t1')
-  assert.equal(S.chessTableStore.match.hotseat,true)
+  assert.equal(S.chessTableStore.state('t1').phase,'countdown')
   // a removed table takes its match along
   S.setChessTables([box('t2',1000)])
-  assert.equal(S.chessTableStore.match,null)
+  assert.equal(S.chessTableStore.view,null)
   // whoever went too far leaves the queue
   S.chessTableUse('t2',0,'p1',6000)
   S.stepChessTables(6001,()=>false)
   assert.equal(S.chessTableStore.state('t2').seats[0],null)
   S.resetChessTables()
+})
+
+test('Mesa de chickenchess online: a follower asks the owner, the owner sends the tables to everyone',()=>{
+  // two browsers in one process: what one sends reaches the other as the server relays it
+  const wire=v=>JSON.parse(JSON.stringify(v))
+  S.resetChessTables(); S.setChessCities(['leipzig'])
+  S.setChessTables([box('t1')])
+  S.setChessListener(220,1000)
+  // the owner (pid 1) has a player on the left stool
+  S.setChessRole('owner',1)
+  S.chessTableUse('t1',0,'p1',0)
+  const ownerOut=wire(S.chessNetOut(true,0))
+  assert.equal(ownerOut.t[0][0],'t1'); assert.equal(ownerOut.t[0][1][0],'1:p1')
+  // the follower (pid 2) now: it shows the owner's table, and its Usar is only a request
+  const ownerTables=new Map([['t1',S.chessTableStore.state('t1')]])
+  S.setChessRole('follower',2)
+  S.receiveChessNet(1,ownerOut,true,0)
+  assert.equal(T.whoOf(S.chessTableStore.state('t1').seats[0]),'1:p1')
+  assert.equal(T.chessPrompt(S.chessTableStore.state('t1'),1,S.chessTableStore.who('p1')),'join')
+  S.chessTableUse('t1',1,'p1',10)
+  assert.equal(S.chessTableStore.state('t1').seats[1],null)
+  const asks=wire(S.chessNetOut(false,10))
+  assert.deepEqual(asks.q,[['u','t1',1,'p1']])
+  // the owner applies it: the count starts with both browsers' players
+  S.setChessRole('owner',1)
+  S.receiveChessNet(1,ownerOut,true,0) // (an owner takes no tables)
+  S.receiveChessNet(2,asks,false,20)
+  const st=S.chessTableStore.state('t1')
+  assert.equal(st.phase,'countdown'); assert.equal(T.whoOf(st.seats[1]),'2:p1')
+  S.stepChessTables(20+T.CHESS_COUNTDOWN_MS,near,()=>true)
+  assert.equal(S.chessTableStore.state('t1').phase,'playing')
+  // the owner's browser plays White and shows its side
+  assert.equal(S.chessTableStore.view.side,'w')
+  // a browser that leaves: its player quits, the owner's wins and gets the key
+  S.stepChessTables(5000,near,pid=>pid!==2)
+  assert.equal(S.chessTableStore.state('t1').match.result,'w')
+  assert.deepEqual([...S.takeChessRewards()],['p1'])
+  S.setChessRole('local',-1); S.resetChessTables()
+  void ownerTables
 })
 
 test('Chave de ouro: a consumable of the Chaves, only won, that does not open chests',()=>{

@@ -2,7 +2,7 @@
 
 Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md). O Modo editor fica em [editor.md](editor.md), o Arquipélago das Almas em [arquipelago.md](arquipelago.md) e a partida em si em [powers.md](../powers.md) e [board-and-layout.md](../widgets/board-and-layout.md).
 
-Código: regras puras em `lib/pigchicken/chess-table.ts`, fila e partida deste navegador em `lib/pigchicken/chess-table-store.ts`, o quadro do Pátio (Usar, slams, assento) em `components/pigchicken/chess-table-play.ts`, o desenho em `components/pigchicken/draw/chess-table.ts`, a partida sobre o Pátio em `components/pigchicken/patio-chess.tsx` (prop `embed` de `components/chess-game.tsx`). Teste: `tests/pigchicken-chess-table.cases.cjs`.
+Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as partidas e quem decide em `lib/pigchicken/chess-table-store.ts` (online pela mensagem `share` em `lib/pigchicken/net-world-sync.ts`), o quadro do Pátio (Usar, slams, assento, câmera) em `components/pigchicken/chess-table-play.ts`, o desenho em `components/pigchicken/draw/chess-table.ts`, a partida sobre o Pátio em `components/pigchicken/patio-chess.tsx` (prop `embed` de `components/chess-game.tsx`). Teste: `tests/pigchicken-chess-table.cases.cjs`.
 
 ## O elemento (26/11, v2.19.0)
 
@@ -22,22 +22,45 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, fila e partida deste n
 
 ## A fila
 
-- Em pé num banquinho (em cima dele ou no chão junto dele), o player vê embaixo `<bind de Usar / pegar> - <ação>`; Usar faz a ação e não pega item nesse quadro:
-  - **Entrar na fila**: banquinho livre. O nome do player aparece acima do banquinho.
+- Em pé num banquinho (em cima do assento ou no chão junto dele; até 02/12 o assento não contava, porque o ponto do corpo fica ~14 unidades acima dele), o player vê embaixo `<bind de Usar / pegar> - <ação>`; Usar faz a ação e não pega item nesse quadro:
+  - **Entrar na fila**: banquinho livre. O nome do player aparece acima do banquinho (de outro navegador: o nome daquele navegador, na cor dele, com o número do player quando ele tem mais de um).
   - **Sair da fila**: no banquinho em que já está.
-  - **Iniciar contra um bot**: já pronto num banquinho e no outro, livre. “Bot” aparece acima desse banquinho, em azul claro.
-  - **Entrar no lugar do bot**: durante uma partida contra o bot, para um player que não está nela, no banquinho do bot. A partida segue entre os dois players deste navegador (as duas cores no mesmo tabuleiro).
+  - **Iniciar contra um bot**: já pronto num banquinho e no outro, livre. O player joga sempre com as brancas: se estava no banquinho da direita, vai para o da esquerda, e o bot fica com o da direita (“Bot” acima dele, em azul claro).
+  - **Entrar no jogo no lugar do bot** (02/12, v2.22.0; antes “Entrar no lugar do bot”): durante uma partida contra o bot que ainda não acabou, para qualquer player que não está nela, de qualquer navegador, no banquinho do bot. A partida segue do mesmo lance entre os dois players, cada um na sua tela.
+  - **Abrir partida**: com a partida desta mesa minimizada nesta tela, em pé num banquinho ou junto da mesa.
 - Quando os dois banquinhos têm alguém, começa a contagem. Um player fica numa fila só: entrar em outra mesa o tira da anterior. Quem se afasta mais de 700 unidades do meio da mesa sai da fila (não da partida).
-- Uma partida por navegador: dois prontos em outra mesa esperam a partida acabar e começam sozinhos depois.
+- Uma partida por navegador: dois prontos numa mesa esperam se um deles (ou outro player do mesmo navegador) está numa partida em outra mesa, e começam sozinhos quando ela acaba.
+
+## Quem decide (online, 02/12, v2.22.0)
+
+- Antes a fila e a partida existiam só no navegador de cada um: dois players em navegadores diferentes entravam na fila e nada acontecia. Agora, no Pátio online, o navegador do **dono do lobby** decide as mesas: Usar num banquinho, cada lance, o fim da partida, Encerrar partida e o slam no tampo de quem não é o dono vão para ele como pedido (dentro da mensagem `share`, chave `ct`), ele aplica como se fosse dele e manda todas as mesas para todos quando mudam, a cada 2 s e quando alguém entra. Quem não é o dono mostra as mesas como chegaram (a fila, os nomes, as etiquetas e a foto da cidade escolhida por slam). Se o dono sai, o novo dono continua das mesas que via.
+- Cada player é identificado pelo pid do navegador e pelo id dele naquele navegador. Offline (ou com um servidor sem `share`), o próprio navegador decide, como antes.
+- **Lances**: quem tem a vez joga na própria tela e o lance vai para a mesa com o número dele na partida e a posição depois dele; a mesa só aceita o próximo lance, do navegador do lado que tem a vez (contra o bot, o navegador do player, que roda o bot). Freeze e Shield também viajam (`P:<poder>:<casa>`). As outras telas jogam o lance no próprio tabuleiro, sem ovos (os ovos são contados onde o lance foi feito). Se a cópia de uma tela se desencontra da mesa (um lance recusado, ou 6 s sem a mesa confirmar o seu), a partida recomeça ali a partir dos lances da mesa.
+- **Saída**: o player de um navegador que saiu do lobby deixa a fila; numa partida contra outro player, ele a perde (o outro ganha a Chave de ouro); contra o bot, a mesa fica livre.
 
 ## A partida
 
-- **Contagem**: 3, 2, 1 em números enormes no meio da tela (3 s), com os players já presos nos banquinhos (o banquinho da esquerda joga com as brancas).
-- Depois, a partida de chickenchess da campanha aparece transparente sobre o Pátio, abaixo do cabeçalho do Pátio (que continua clicável): o tabuleiro se monta com a mesma entrada da campanha, e os widgets, as cartas, os poderes, a música e o visual são os da campanha. O título e os seletores de tom, escala e progressão ficam centralizados acima do tabuleiro. Os menus da partida abrem por cima do Pátio.
-- Contra o bot, as brancas são do player e as pretas do ChickenBot. Entre dois players, ninguém responde sozinho: cada um move na sua vez (o tabuleiro gira para quem joga, e o status diz “White's move” / “Black's move”); os ovos e os poderes da partida são os do lado das brancas.
-- **Som**: a música da partida toca com volume cheio até a metade do raio e some suavemente até o raio, medido do primeiro player ao meio da mesa; fora do raio o motor musical da partida desliga (com 2 s de folga para quem anda na borda). Raio 0: sem música. Mudar o raio por slam vale na hora.
-- Uma troca de cidade por slam durante a partida troca a cidade (e a música) da partida.
-- **Fim**: no xeque-mate, o player deste navegador do lado vencedor ganha uma **Chave de ouro**, uma vez por partida (“Chave de ouro!” e um brilho dourado sobre ele). Empate ou vitória do bot não dão chave. “Sair da partida” (o botão de voltar da campanha) fecha a partida e libera a mesa e os banquinhos.
+- **Contagem**: 3, 2, 1 em números enormes no meio da tela (3 s), só para quem joga, com os players já presos nos banquinhos (o banquinho da esquerda joga com as brancas).
+- **Os players no banquinho**: enquanto o tabuleiro está aberto na tela deles, cada player da partida é arrastado (0,52 s, num arco) de onde estava até o banquinho dele e fica sentado ali, parado. Minimizar a partida o solta; abri-la de novo o arrasta de volta.
+- **Câmera**: com o primeiro player desta tela sentado na mesa e o tabuleiro aberto, a câmera centraliza a mesa (a não ser com a câmera manual).
+- **Tabuleiro**: a partida de chickenchess da campanha aparece transparente sobre o Pátio, abaixo do cabeçalho do Pátio (que continua clicável), saindo de dentro do tampo da mesa como uma janela que sai do Dock (0,62 s: um funil que abre a partir do tampo). Os widgets, as cartas, os poderes, a música e o visual são os da campanha. O título e os seletores de tom, escala e progressão ficam centralizados acima do tabuleiro. Os menus da partida abrem por cima do Pátio.
+- **Quem vê**: qualquer player que passa a até 1100 unidades do meio de uma mesa com partida vê o tabuleiro aberto, sem poder mexer (contra o bot também). Quem joga vê sempre a própria partida.
+- **Posição e tamanho**: arrastar o título da partida (a cidade, acima do tabuleiro) move a partida inteira só nesta tela; a posição fica guardada neste navegador (`chickenchess:patio-chess-offset:v1`). O tamanho do tabuleiro muda pelas alças do próprio tabuleiro, também só nesta tela. Nada disso passa pela rede.
+- **Botões** (no canto de cima à esquerda, onde a campanha tem o globo): sem o dropdown do bot (o bot se escolhe no avatar dele), sem o globo e sem Maximizar (o Pátio tem os dele).
+  - **Encerrar partida** (“X”): só para quem joga. Contra o bot, fecha a partida e libera a mesa. Contra outro player, ele desiste: não ganha nada, o outro vence e ganha a Chave de ouro, e a partida fecha na tela de quem desistiu; o vencedor continua vendo o tabuleiro até fechar o dele, e então a mesa fica livre. Com a partida já decidida, só fecha e libera o banquinho.
+  - **Minimizar partida**: para quem assiste e para quem joga contra outro player (não contra o bot). O tabuleiro volta para dentro do tampo pelo mesmo funil e a música para, só nesta tela; a partida continua. Quem assiste e se afasta mais de 1100 unidades volta a ver o tabuleiro aberto quando chega perto de novo. Usar num banquinho ou junto da mesa (**Abrir partida**) o traz de volta.
+- **Lados**: contra o bot, as brancas são do player e as pretas do ChickenBot. Entre dois players de navegadores diferentes, cada um move só o seu lado na sua tela (quem joga de pretas vê o tabuleiro virado, com as pretas embaixo, e o mixer acompanha), e os ovos e os poderes de cada tela são os do lado que ela joga. Entre dois players do mesmo navegador (hotseat), cada um move na sua vez, com o status “White's move” / “Black's move”, e os ovos e os poderes são os do lado das brancas. Desfazer e Refazer ficam desligados nas partidas da mesa. Quem assiste vê o status de vez como no hotseat e não tem avatar no contador de baixo.
+- **Som**: a música da partida toca com volume cheio até a metade do raio e some suavemente até o raio, medido do primeiro player ao meio da mesa; fora do raio o motor musical da partida desliga (com 2 s de folga para quem anda na borda). Raio 0: sem música. Mudar o raio por slam vale na hora. Minimizada, a partida não toca nesta tela.
+- Uma troca de cidade por slam durante a partida troca a cidade (e a música) da partida, em todas as telas.
+- **Fim**: no xeque-mate (dito pela tela de um dos players; vale o primeiro), o player do lado vencedor ganha uma **Chave de ouro**, uma vez por partida, no navegador dele (“Chave de ouro!” e um brilho dourado sobre ele). Empate ou vitória do bot não dão chave.
+
+## As peças em cima da mesa (02/12, v2.22.0)
+
+- As 32 peças do tabuleiro da mesa seguem a mesa, vistas de lado: as brancas do lado do banquinho da esquerda (a primeira fileira à esquerda, a oitava à direita), a coluna a no fundo e a h na frente, as do fundo um pouco menores. O tabuleiro aparece em perspectiva, com as casas indo para trás.
+- Sem partida, as peças ficam bagunçadas em cima do tampo, algumas deitadas (sempre a mesma bagunça em cada mesa).
+- Quando um player senta num banquinho (entra na fila), as peças do lado dele se arrumam na posição inicial; quando o outro senta (ou o bot entra), as do outro lado também.
+- Durante a partida, cada peça fica na casa em que está no jogo; as capturadas deitam ao lado do tabuleiro, as brancas à esquerda e as pretas à direita. Um peão promovido vira a peça da promoção. Cada peça desliza até o lugar novo.
+- Ao fim da partida (mesa livre), as peças se bagunçam de novo.
 
 ## Chave de ouro
 
@@ -49,5 +72,5 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, fila e partida deste n
 
 ## Escopo e limites
 
-- Vale no Pátio local e no online, para os players deste navegador. A fila, as opções por slam e a partida não passam pela rede: outro navegador na mesma sala vê a mesa e as etiquetas salvas, mas não a fila nem a partida deste.
+- Vale no Pátio local e no online. Online, a fila, as opções por slam e as partidas passam pelo dono do lobby (acima) quando o servidor repassa `share`; com um servidor antigo, cada navegador fica com as suas, como antes.
 - O modo botões da partida e as cartas podem ser arrastados pelo fundo, como em qualquer partida.
