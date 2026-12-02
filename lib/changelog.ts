@@ -30,6 +30,9 @@ const RECENT = [
         'Nova voz Marimbula (madeira), escolhível em qualquer instrumento, e qualquer instrumento pode ligar a escala Marimbula em Itens → Música → Escalas.',
         'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor.',
       ] },
+      { title: 'Pátio: Trompete ao soltar a nota', items: [
+        'Ao soltar a nota segurada do Trompete não sai mais uma segunda nota: o som da nota segurada só se apaga e o projétil voa para longe. Online, quem assiste vê a nota sair sem tocá-la de novo.',
+      ] },
     ],
   },
   {

@@ -2109,6 +2109,8 @@ export function createCombat() {
     k: 'b', i: b.item, x: b.x, y: b.y, vx: b.vx, vy: b.vy, sz: b.size, dr: b.drop, rg: b.range, fu: b.fuse, bo: b.bounce, ex: b.explode, ep: b.explodePush, pi: b.pierce,
     ...(b.note ? { n: { m: b.note.midi, c: b.note.color, s: b.note.sym, w: b.note.wave, v: b.note.voice } } : {}), ...(b.ring ? { rn: b.ring } : {}), ...(b.ghost ? { gh: true } : {}),
     ...(b.orbit ? orbitOut(b.orbit) : {}),
+    // (a sustained note let go: it already sounded here while held, so over there it flies silent)
+    ...(b.hold ? { sl: 1 as const } : {}),
   })
   // a spinning note as the others see it: its ball's middle from her body (they put it on her chicken there), the
   // orbit's radius and speed, its seconds (-1: ∞), its number, whether it is still on its way, its angle and ball
@@ -2194,8 +2196,8 @@ export function createCombat() {
           explode: s.ex, explodeDamage: 0, explodePush: s.ep, fuse: s.fu, bounce: s.bo, note, ring: s.rn, ghost: s.gh, remote: true, room,
           ...(s.ob && pid !== undefined ? { orbit: remoteOrbit(s.ob, pid, s) } : {}),
         })
-        // its note, softer than one's own
-        if (note && near && heard < 4) out.note(note.voice, note.midi, 0, d.noteLen, 0.4)
+        // its note, softer than one's own (a sustained note let go flies silent: its sound ended when it was let go)
+        if (note && near && heard < 4 && !s.sl) out.note(note.voice, note.midi, 0, d.noteLen, 0.4)
       }
       if (near && heard++ < 4 && !d.instrument && s.i !== 'piu') sounds.push({ kind: s.k === 'th' ? 'throw' : 'shot', item: s.k === 'th' ? null : s.i })
     }

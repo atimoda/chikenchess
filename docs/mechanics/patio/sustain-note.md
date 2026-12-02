@@ -21,7 +21,7 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 
 ## Soltar Atirar (ou trocar de célula)
 
-- O som some em 0,12 s; o rastro para de crescer e se apaga em 0,6 s; a nota segue na mesma direção na velocidade do item, com o alcance inteiro pela frente.
+- O som some em 0,12 s, a partir do volume em que está (sem nova nota nem ataque); o rastro para de crescer e se apaga em 0,6 s; a nota segue na mesma direção na velocidade do item, com o alcance inteiro pela frente.
 
 ## Cancelamento
 
@@ -30,7 +30,7 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 
 ## Online
 
-- A fase segurada é só local. Ao ser liberada, a nota vai aos outros navegadores como um tiro comum (`NetShot` 'b') do ponto onde estava, já na velocidade do item: quem assiste vê e ouve a nota sair nesse momento, sem o rastro nem o som segurado.
+- A fase segurada é só local. Ao ser liberada, a nota vai aos outros navegadores como um tiro comum (`NetShot` 'b', marcado `sl: 1`) do ponto onde estava, já na velocidade do item: quem assiste vê a nota sair nesse momento, sem o rastro nem o som segurado. Ela voa em silêncio lá (02/12): antes tocava uma nota nova ao chegar, que soava como uma segunda nota ao soltar.
 
 ## Mira e controles
 
