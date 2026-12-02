@@ -18,7 +18,7 @@ export const PATH_SHOWS: { value: PathShow; label: string }[] = [
   { value: 'off', label: msg("Escondido") }, { value: 'hold', label: msg("Com o tiro segurado") }, { value: 'holdAim', label: msg("Tiro segurado ou mira travada") }, { value: 'always', label: msg("Sempre") },
 ]
 export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
-  | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'pedalharp' | 'drumkit' | 'grandpiano'
+  | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'pedalharp' | 'drumkit' | 'grandpiano'
   | 'maryjane' | 'cok' | 'passagua' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
   | 'goldkey' | 'minebomb' | 'hook' | 'chesskey'
@@ -668,6 +668,16 @@ const TRIPLEFLUTE: ItemDef = {
   pivotAt: 'mouth', pivotX: -49, pivotY: 0, handOn: true, handX: 13, handY: 0, backOn: true, backX: -22, backY: 0, wingFlip: true,
   scales: ['triple'], throwCharge: 0.3, rebateChain: chain(['voices', 'triad']),
 }
+// Idiofones → pistol: a marimbula, a thumb piano with wooden tongues over a box: one dry, percussive note per press
+// on its own scale (the Marimbula, lib/pigchicken/instrument-scales.ts: its tongues around her, the aim's direction
+// picks one)
+const MARIMBULA: ItemDef = {
+  ...PISTOL, ...MUSIC_MELEE, id: 'marimbula', name: msg("Marimbula"), family: msg("Idiofones"), reticle: 'dot',
+  rate: 9, mag: 40, reloadTime: 0.9, speed: 800, damage: 13, size: 10, range: 900, spreadBase: 1, spreadShot: 0.5,
+  recoilKick: 1, recoilPush: 30, muzzleX: 40, muzzleY: -4, length: 50,
+  instrument: true, voice: 'marimbula', pitchSet: 'scale', octave: 0, span: 2, noteLen: 0.8, wave: 3, volMin: 0.8, volMax: 0.8,
+  scales: ['marimbula'], rebateChain: chain(['echo', 'dotted', 2]),
+}
 // Harpa (Harpas, instrumento fixo: lib/pigchicken/fixed-instruments.ts): a pedal harp standing in the Pátio. Nobody
 // carries it: a player sits at it and plays its strings (the Cordas soltas, its only scale). The pistol's sheet only
 // for the notes that fly off the strings; no magazine, no reload, no blow
@@ -740,16 +750,16 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
   wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, bat: BAT, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
-  flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
+  flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
   goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY,
 }
 export const WEAPON_IDS: ItemId[] = ['pistol', 'smg', 'rifle', 'pump', 'sniper', 'launcher', 'grenade', 'bow']
-export const INSTRUMENT_IDS: ItemId[] = ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'tripleflute']
+export const INSTRUMENT_IDS: ItemId[] = ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'tripleflute', 'marimbula']
 // each instrument is built on a weapon family's sheet: switching its scale makes that weapon's reload sound
 export const INSTRUMENT_WEAPON: Partial<Record<ItemId, ItemId>> = {
-  flute: 'pistol', sax: 'smg', trumpet: 'rifle', guitar: 'pump', violin: 'sniper', keys: 'launcher', tambourine: 'grenade', harp: 'bow', hangdrum: 'pistol', tripleflute: 'pistol',
+  flute: 'pistol', sax: 'smg', trumpet: 'rifle', guitar: 'pump', violin: 'sniper', keys: 'launcher', tambourine: 'grenade', harp: 'bow', hangdrum: 'pistol', tripleflute: 'pistol', marimbula: 'pistol',
 }
 export const CONSUMABLE_LIMITS: Partial<Record<ItemId, number>> = { maryjane: 13, cok: 3, key: 9, goldkey: 9, minebomb: 10, chesskey: 9 }
 export const CONSUMABLE_IDS: ItemId[] = ['maryjane', 'cok']
@@ -782,7 +792,7 @@ export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_I
 // the multiplier of the effect's speed-up curve (1 = linear)
 export const curvePower = (c: AccelCurve) => ACCEL_CURVES.find(o => o.value === c)?.power ?? 1
 // the voices an instrument can use (checked when loading)
-const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, pedalHarp: true, kit: true, grandPiano: true }
+const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, pedalHarp: true, kit: true, grandPiano: true }
 // the violin (a beam instrument) bows its held note with the arpeggiator off; with it on, it plucks the arpeggio
 // (pizzicato: short notes, the bow's seconds spent note by note)
 export const bowed = (d: ItemDef) => d.beam && d.arp === 'off'

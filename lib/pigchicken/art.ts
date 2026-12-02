@@ -303,6 +303,16 @@ const ART: Partial<Record<ItemId, Art>> = {
     ${[12, 18, 24, 32, 38, 44].map(x => `<circle cx="${x}" cy="0" r="1.5" fill="#2a160a"/>`).join('')}
     ${[12, 18, 24].map(x => `<circle cx="${x}" cy="6" r="1.3" fill="#2a160a"/>`).join('')}`,
   },
+  // Marimbula: the wooden box from the front, its round sound hole, the bridge and the wooden tongues under it, the
+  // longest in the middle and shorter towards the sides, like a kalimba's
+  marimbula: {
+    box: [-1, -15, 50, 28],
+    svg: `<rect x="0" y="-14" width="48" height="26" rx="3" fill="#8a5a30" stroke="#4e2f16" stroke-width="1.4"/>
+    <path d="M3 -11 L45 -11" stroke="#b07a46" stroke-width="1" opacity="0.6"/>
+    <circle cx="24" cy="7" r="3.6" fill="#2a160a"/>
+    ${[[9, 6], [14, 8], [19, 10], [24, 11], [29, 10], [34, 8], [39, 6]].map(([x, len]) => `<rect x="${x - 1.6}" y="-9" width="3.2" height="${len}" rx="1.2" fill="#d9a866" stroke="#6b4220" stroke-width="0.5"/>`).join('')}
+    <rect x="6" y="-10" width="36" height="2.6" rx="1" fill="#3b2414"/>`,
+  },
   // Hangdrum: the hang seen from the side, two steel domes joined at the rim, the ding on top and dents of notes
   hangdrum: {
     box: [-2, -15, 64, 26],

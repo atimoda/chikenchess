@@ -9,10 +9,10 @@ import { playKit } from './drum-synth'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
-  hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'),
+  hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
 // the hangdrum's kinds of sound (its "Tipo de som"): each one a voice below
@@ -140,6 +140,12 @@ function harpRing(f: number, dur: number) {
   return Math.max(0.6, Math.min(9, 4.2 * Math.pow(220 / f, 0.5) * Math.max(0.35, Math.min(2.5, dur / 1.5))))
 }
 
+// seconds a Marimbula's wooden tongue takes to die away: short, wood does not ring (about 0.7 s at A3, a little
+// longer low), `dur` (the item's Duração da nota, 0.8 s on the Marimbula) stretching or shortening it
+function woodRing(f: number, dur: number) {
+  return Math.max(0.15, Math.min(1.6, 0.7 * Math.pow(220 / f, 0.5) * Math.max(0.35, Math.min(2.5, dur / 0.8))))
+}
+
 // seconds a piano string takes to die away (with the dampers up): low notes much longer (about 7 s at A3, 14 s at the
 // bottom, under 1 s at the top), `dur` (the item's Duração da nota, 1.5 s by default) stretching or shortening it
 function pianoRing(f: number, dur: number) {
@@ -201,6 +207,30 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, o3, br, vibrato(a, [o1.frequency, o2.frequency, o3.frequency], f, 0.005, t, 0.3))
       end = env(a, out, t, 0.3 * vel, 0.07, Math.max(0, dur - 0.07), 0.22); break
+    }
+    // the Marimbula: a wooden tongue struck by the thumb over a box. A dry, short note: the fundamental (a little sharp
+    // at the strike, dropping into tune), a soft octave that dies sooner, the tongue's first bending mode (6.27 × f,
+    // out of tune with the note) clicking for a moment, the thumb's knock on the wood and the box's air thumping under
+    // it. The wood keeps it percussive: low tongues ring a little longer, none for long
+    case 'marimbula': {
+      const ring = woodRing(f, dur)
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.7
+      lp.frequency.setValueAtTime(Math.min(12000, f * 6), t); lp.frequency.exponentialRampToValueAtTime(Math.min(9000, f * 2.2), t + 0.08)
+      lp.connect(out)
+      for (const [r, wave, peak, part] of [[1, 'triangle', 0.55, 1], [2, 'sine', 0.1, 0.35], [6.27, 'sine', 0.09, 0.07]] as const) {
+        if (f * r > 16000) continue
+        const o = osc(a, wave, f * r * 1.012, t), g = a.createGain()
+        o.frequency.exponentialRampToValueAtTime(f * r, t + 0.03)
+        env(a, g, t, peak * vel, 0.002, 0, Math.max(0.03, ring * part))
+        o.connect(g); g.connect(r < 6 ? lp : out); track(o.frequency, r); sources.push(o)
+      }
+      const knock = noise(a), bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = Math.min(2400, 700 + f * 1.5); bp.Q.value = 1.2
+      const kg = a.createGain(); env(a, kg, t, 0.22 * vel, 0.001, 0, 0.03); knock.connect(bp); bp.connect(kg); kg.connect(out)
+      const box = osc(a, 'sine', 150, t); box.frequency.exponentialRampToValueAtTime(96, t + 0.09)
+      const bg = a.createGain(); env(a, bg, t, 0.2 * vel, 0.003, 0, 0.16); box.connect(bg); bg.connect(out)
+      sources.push(knock, box)
+      out.gain.setValueAtTime(0.6, t)
+      end = t + 0.002 + ring; break
     }
     case 'sax': {
       const o1 = osc(a, 'sawtooth', f, t), o2 = osc(a, 'square', f, t), g2 = a.createGain(); g2.gain.value = 0.25

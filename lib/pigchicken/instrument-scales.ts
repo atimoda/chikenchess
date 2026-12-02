@@ -26,6 +26,10 @@
 //     with every hole closed at the bottom, the pentatonic up to an octave and a fifth at the top); its reach picks
 //     how many pipes sound: near her only the melody, then the drone (the tonic) joins, then the harmony pipe (the
 //     tonic, the third, the fourth or the fifth, the highest at least a minor third under the melody).
+//   Marimbula: the wooden tongues of a thumb piano around her (5 to 17 of them, 9 by default), going up the zone's
+//     scale from its tonic in a zig-zag like a kalimba's: the lowest and longest pointing straight down, then one on
+//     each side, shorter and higher, up to the shortest and highest at the top. Only the aim's direction counts: it
+//     picks the nearest tongue.
 //   Cordas soltas: a harp's open strings going out of her shoulder in every direction, one note each (16 to 48 of
 //     them, 22 by default). The aim's direction picks the string (each owns an equal slice of the circle, the lowest
 //     pointing down, going up clockwise) and its reach says where along the string it is: under the string's start
@@ -46,8 +50,8 @@ import { SCALES, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone }
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 
-export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'strings' | 'star' | 'drums'
-export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'strings', 'star', 'drums']
+export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'strings' | 'star' | 'drums'
+export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'strings', 'star', 'drums']
 
 export const SECTORS = 12
 // reach below it: the inner ring ("a mira pela metade"); from it on: the outer ring ("a mira esticada inteira")
@@ -104,16 +108,21 @@ export const STRINGS_DEFAULT = { strings: 22, stringStart: 0.25, stringEnd: 0.85
 // Flauta tripla: the aim's reach (fractions of the scale's radius) from which the drone joins the melody, and from
 // which the harmony pipe joins them too
 export const TRIPLE_DEFAULT = { droneFrom: 0.35, harmonyFrom: 0.7 }
+// Marimbula: how many tongues and how long the shortest (the highest) is next to the longest (the lowest)
+export const TINES_MIN = 5, TINES_MAX = 17
+export const TINES_DEFAULT = { tines: 9, tineShort: 0.45 }
+// where the tongues start (the bridge holding them) and where the longest ends, in fractions of the scale's radius
+export const TINE_BASE = 0.18, TINE_TIP = 0.95
 // what the Escalas editor changes in a scale's shape (lib/pigchicken/scale-params.ts): where the round charts' inner ring
 // ends (it decides the ring the aim plays), the empty middle of the charts and of the Campo harmônico (drawing only)
 // and the Cordas soltas' strings; the Estrela's arms (long steps from its middle to a tip); where the Flauta tripla's
-// drone and harmony pipe join the melody
-export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number }
+// drone and harmony pipe join the melody; the Marimbula's tongues
+export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number }
 
 export abstract class InstrumentScale {
   abstract readonly id: InstrumentScaleId
   abstract readonly label: string
-  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT }
+  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT, ...TINES_DEFAULT }
   // the chart's regions (empty for the primary scale, which keeps the leque)
   regions(): ScaleRegion[] { return [] }
   regionAt(_angle: number, _reach: number): ScaleRegion | null { return null }
@@ -515,6 +524,45 @@ export class TripleFluteScale extends InstrumentScale {
   degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
 }
 
+// Marimbula: a thumb piano's wooden tongues around her (see the top of the file). A tongue: its note, the direction
+// it points (the middle of its slice), where its tip is (fraction of the scale's radius), its name and its degree
+export type MarimbulaTine = { index: number; midi: number; angle: number; tip: number; name: string; degree: number }
+export class MarimbulaScale extends InstrumentScale {
+  readonly id = 'marimbula' as const
+  readonly label = msg('Marimbula')
+  get count() { return clampInt(this.shape.tines, TINES_MIN, TINES_MAX, TINES_DEFAULT.tines) }
+  // the tongues, low to high: the zone's scale from its tonic an octave under the item's centre (C3 to B3 for octave
+  // 0, the Marimbula's). The k-th one sits in the slot the zig-zag gives it (slot 0 straight down, then clockwise)
+  // and its length falls evenly from the longest (the lowest) to the shortest
+  layout(music: Conductor, q: Pick<ToneQuery, 'octave'>): MarimbulaTine[] {
+    const n = this.count, z = music.zone, low = 60 + 12 * q.octave - 12
+    const tonic = low + pc(z.root - low)
+    const notes = scaleNotes(tonic, SCALES[z.scale] ? z.scale : 'major', tonic, tonic + 48)
+    const zig = hangZigzag(n), short = Math.max(0.2, Math.min(1, Number.isFinite(this.shape.tineShort) ? this.shape.tineShort : TINES_DEFAULT.tineShort))
+    return Array.from({ length: n }, (_, i) => {
+      const midi = notes[i] ?? tonic + 48, len = n > 1 ? 1 - ((1 - short) * i) / (n - 1) : 1
+      return { index: i, midi, angle: Math.PI / 2 + (zig[i] * TAU) / n, tip: TINE_BASE + (TINE_TIP - TINE_BASE) * len, name: LETTERS[pc(midi)], degree: music.degreeOf(midi) + 1 }
+    })
+  }
+  // the tongue the aim points at: the one whose slice holds its direction
+  tineAt(angle: number) {
+    const n = this.count, slot = Math.round(((((angle - Math.PI / 2) % TAU) + TAU) % TAU) / (TAU / n)) % n
+    return Math.max(0, hangZigzag(n).indexOf(slot))
+  }
+  pool(music: Conductor, q: ToneQuery) { return this.layout(music, q).map(t => t.midi) }
+  noteFor(music: Conductor, q: ToneQuery) { return this.layout(music, q)[this.tineAt(q.angle)].midi }
+  cellAt(_music: Conductor, q: ToneQuery) { return `k${this.tineAt(q.angle)}` }
+  // arpeggios and phrases walk over the tongues themselves, low to high
+  walk(music: Conductor, from: number, n: number, set: PitchSet, _angle: number, _reach: number, q?: ToneQuery) {
+    if (!q) return music.walk(from, n, set)
+    const pool = this.pool(music, q)
+    let i = pool.findIndex(m => m >= from)
+    if (i < 0) i = pool.length - 1
+    return pool[Math.max(0, Math.min(pool.length - 1, i + n))] ?? from
+  }
+  degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
+}
+
 // Cordas soltas: a harp's open strings around her shoulder (see the top of the file)
 const NATURALS = [0, 2, 4, 5, 7, 9, 11] // C D E F G A B
 const LETTER_OF_PC = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6] // the letter LETTERS spells each pitch class with
@@ -628,7 +676,7 @@ export const STRINGS_SCALE = new StringsScale()
 // the Estrela itself (its grid, layout and touch)
 export const STAR_SCALE = new StarScale()
 export const INSTRUMENT_SCALES: Record<InstrumentScaleId, InstrumentScale> = {
-  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
+  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
 }
 export const isInstrumentScaleId = (v: unknown): v is InstrumentScaleId => typeof v === 'string' && (INSTRUMENT_SCALE_IDS as string[]).includes(v)
 

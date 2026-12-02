@@ -132,8 +132,8 @@ test('the arpeggiator: a glyph per option tracing its pattern; a click goes roun
 
 test('instruments start with every scale and a weapon for the reload sound; lists are cleaned', () => {
   for (const id of INSTRUMENT_IDS) {
-    // the Hangdrum plays on its own scale (the hang's ding and rows), the Flauta tripla on its own
-    const own = { hangdrum: ['hang'], tripleflute: ['triple'] }[id]
+    // the Hangdrum plays on its own scale (the hang's ding and rows), the Flauta tripla and the Marimbula on their own
+    const own = { hangdrum: ['hang'], tripleflute: ['triple'], marimbula: ['marimbula'] }[id]
     assert.deepEqual(DEFAULT_ITEMS[id].scales, own ?? ['primary', 'fifths', 'tension', 'spiral', 'harmonic'])
     assert.equal(DEFAULT_ITEMS[id].spiralDescending, false)
     assert.ok(INSTRUMENT_WEAPON[id] && !DEFAULT_ITEMS[INSTRUMENT_WEAPON[id]].instrument)
@@ -865,4 +865,51 @@ test('Flauta tripla in the hands: one press blows the three pipes together, thre
   assert.deepEqual(shoot(UP, 0.5).shots.map(b => b.note.midi), [79, 60])
   assert.equal(INSTRUMENT_WEAPON.tripleflute, 'pistol')
   assert.equal(DEFAULT_ITEMS.tripleflute.voice, 'nativeFlute')
+})
+
+test('Marimbula: wooden tongues around her, the zone\'s scale from the tonic in a zig-zag, longest (lowest) down, shortest up', () => {
+  const s = INSTRUMENT_SCALES.marimbula, DOWN = Math.PI / 2
+  const major = { zone: { root: 60, scale: 'majorPenta' }, degreeOf: () => 0 }
+  // octave 0: the tonic from C3; 9 tongues by default
+  const lay = s.layout(major, { octave: 0 })
+  assert.equal(lay.length, 9)
+  assert.deepEqual(lay.map(k => k.midi), [48, 50, 52, 55, 57, 60, 62, 64, 67])
+  // a minor zone: the tonic is A3, its own scale
+  assert.deepEqual(s.layout({ zone: { root: 57, scale: 'minorPenta' }, degreeOf: () => 0 }, { octave: 0 }).slice(0, 3).map(k => k.midi), [57, 60, 62])
+  // the lowest points straight down and is the longest; the next ones go to each side, shorter, up to the top
+  assert.ok(Math.abs(lay[0].angle - DOWN) < 1e-9)
+  for (let i = 1; i < lay.length; i++) assert.ok(lay[i].tip < lay[i - 1].tip, `tongue ${i} shorter`)
+  const side = a => Math.sign(Math.cos(a))
+  assert.notEqual(side(lay[1].angle), side(lay[2].angle))
+  assert.ok(Math.sin(lay[8].angle) < -0.9, 'the highest near the top')
+  // only the direction counts: each tongue's own direction picks it, at any reach
+  const q = (angle, reach) => ({ angle, reach, set: 'scale', octave: 0, span: 2 })
+  lay.forEach(k => { assert.equal(s.tineAt(k.angle), k.index); assert.equal(s.noteFor(major, q(k.angle, 0.1)), k.midi); assert.equal(s.noteFor(major, q(k.angle + 0.1, 1)), k.midi) })
+  assert.equal(s.cellAt(major, q(DOWN, 0.4)), 'k0')
+  // arpeggios walk the tongues
+  assert.equal(s.walk(major, 52, 2, 'scale', DOWN, 1, q(DOWN, 1)), 57)
+  // the shape: how many tongues and how short the shortest
+  s.shape = { ...s.shape, tines: 5, tineShort: 1 }
+  const five = s.layout(major, { octave: 0 })
+  assert.equal(five.length, 5)
+  assert.ok(five.every(k => Math.abs(k.tip - five[0].tip) < 1e-9))
+  s.shape = { ...s.shape, tines: 9, tineShort: 0.45 }
+})
+
+test('Marimbula in the hands: one dry wooden note per press, on the tongue the aim points at', () => {
+  const { createCombat } = loadTs('lib/pigchicken/combat.ts')
+  const body = { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }
+  const c = createCombat(); c.setItems(structuredClone(DEFAULT_ITEMS))
+  const played = []
+  c.setMusicOut({ note: (v, midi) => played.push({ v, midi }), hold: () => null, drum() {} })
+  c.give('marimbula'); c.setAimReach(1)
+  const ctl = { fire: true, firePressed: true, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }
+  played.length = 0
+  for (let i = 0; i < 3; i++) { c.step(0.016, body, { x: 0, y: 0 }, { x: 0, y: 0 }, Math.PI / 2, ctl, [], 1000, () => {}); ctl.fire = false; ctl.firePressed = false }
+  // the first zone is the Campo (C major pentatonic): straight down is the longest tongue, C3
+  assert.deepEqual(played.filter(p => p.v === 'marimbula').map(p => p.midi), [48])
+  assert.equal(c.bullets.filter(b => b.item === 'marimbula').length, 1)
+  assert.equal(INSTRUMENT_WEAPON.marimbula, 'pistol')
+  assert.equal(DEFAULT_ITEMS.marimbula.voice, 'marimbula')
+  assert.deepEqual(DEFAULT_ITEMS.marimbula.scales, ['marimbula'])
 })
