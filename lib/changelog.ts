@@ -14,6 +14,7 @@ const RECENT = [
         'Corrigido: em pé em cima do assento do banquinho, a opção de Usar (entrar na fila, iniciar contra o bot) não aparecia; só funcionava no chão junto dele.',
         'Quem passa perto da mesa vê o tabuleiro da partida aberto, também contra o bot, e qualquer player pode entrar no banquinho do bot e apertar Usar em “Entrar no jogo no lugar do bot”: a partida segue do mesmo lance contra ele.',
         'Contra o bot, quem joga fica sempre com as brancas, no banquinho da esquerda.',
+        'Quem joga de pretas na mesa vê o tabuleiro virado, com as suas peças embaixo.',
         'Na partida da mesa saíram o dropdown do bot (ele se escolhe no avatar), o botão do globo e o Maximizar. No lugar do globo ficam “Encerrar partida” (X) e, para quem joga contra outra pessoa ou só assiste, “Minimizar partida”.',
         'Minimizar partida: o tabuleiro encolhe para dentro do tampo da mesa, num funil parecido com uma janela indo para o Dock, e a música para, só na sua tela; Usar no banquinho ou junto da mesa abre de novo. Quando a partida começa, o tabuleiro sai de dentro da mesa do mesmo jeito.',
         'Encerrar partida contra outra pessoa é desistir: quem encerra não ganha nada e o adversário vence e leva a Chave de ouro. Quem sai do lobby no meio da partida também perde.',

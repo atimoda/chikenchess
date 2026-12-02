@@ -190,9 +190,9 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     netLogRef.current.push(act)
     e.onAct(act, n, fen)
   }
-  // The board starts with White at the bottom; keep mixer rows tied to that orientation.
+  // White at the bottom, except for whoever plays Black at a table of the Pátio; mixer rows follow the orientation.
   const t = useT()
-  const boardOrientation: "white" | "black" = "white"
+  const boardOrientation: "white" | "black" = netSide === 'b' ? "black" : "white"
   const [game, setGame] = useState(() => makePoweredChess(new Chess()))
   const [powerDisplay, setPowerDisplay] = usePowerDisplay()
   const online = useOnline()
