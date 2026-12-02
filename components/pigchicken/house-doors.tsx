@@ -4,13 +4,15 @@
 // this browser's players standing at a house's door with Usar goes in, or out when inside; whoever is taken away
 // from a room (a portal, the house moved or lost its door, the Modo editor) is outside again. Her engine reads only
 // that room's floors and walls once they are in the page (components/pigchicken/patio-layout.tsx). The rules are in
-// lib/pigchicken/house-rooms.ts, who is where in house-rooms-store.ts.
+// lib/pigchicken/house-rooms.ts, who is where in house-rooms-store.ts. Coming out of a portal that stands inside a
+// house (a pair's other portal, a Portal de nascimento, the entry portal) puts her inside it, and out of one outside
+// puts her out.
 import { useEffect, useMemo, useRef } from "react"
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { refreshChickenPlatforms } from "@/lib/chicken/platform-geometry"
 import { cancelGameFrame, requestGameFrame } from "@/lib/game-frame"
-import { atDoor, createDoorGate, doorAt, houseRooms, withinRoom, type HouseRoom } from "@/lib/pigchicken/house-rooms"
-import { clearHouseRooms, houseRoomsStore, setHouseDoors, setHouseRoom } from "@/lib/pigchicken/house-rooms-store"
+import { atDoor, createDoorGate, doorAt, elementRoom, houseRooms, withinRoom, type HouseRoom } from "@/lib/pigchicken/house-rooms"
+import { clearHouseRooms, houseRoomsStore, setHouseDoors, setHouseEditing, setHouseRoom } from "@/lib/pigchicken/house-rooms-store"
 import { elementsInWorld, LAYOUT_VERSION, type LayoutElement } from "@/lib/pigchicken/layout"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 
@@ -21,20 +23,29 @@ export function HouseDoors({ engine, extras, elements, screens, editing }: {
   screens: number
   editing: boolean
 }) {
-  const rooms = useMemo(() => houseRooms(elementsInWorld({ v: LAYOUT_VERSION, elements: elements ?? [] }, screens)), [elements, screens])
-  const live = useRef({ rooms, editing })
-  live.current = { rooms, editing }
+  const { rooms, portals } = useMemo(() => {
+    const shown = elementsInWorld({ v: LAYOUT_VERSION, elements: elements ?? [] }, screens), rooms = houseRooms(shown)
+    // every portal's middle and the room it stands in (null: outside)
+    const portals = shown.filter(el => el.kind === "portal" || el.kind === "entry" || el.kind === "spawn")
+      .map(el => ({ x: el.x + el.w / 2, y: el.y + el.h / 2, room: elementRoom(rooms, el) }))
+    return { rooms, portals }
+  }, [elements, screens])
+  const live = useRef({ rooms, portals, editing })
+  live.current = { rooms, portals, editing }
+  useEffect(() => { setHouseEditing(editing) }, [editing])
 
   useEffect(() => {
     if (!engine) return
     const gates = new Map<string, ReturnType<typeof createDoorGate>>()
     // the room each engine reads now
     const applied = new Map<ChickenEngine, string | null>()
+    // whether each one was coming out of a portal last frame
+    const arriving = new Map<string, boolean>()
     let byId = new Map<string, HouseRoom>(), mapped: HouseRoom[] | null = null
     let raf = 0
     const frame = (now: number) => {
       raf = requestGameFrame(frame)
-      const { rooms, editing } = live.current
+      const { rooms, portals, editing } = live.current
       if (mapped !== rooms) { mapped = rooms; byId = new Map(rooms.map(room => [room.id, room])) }
       const actors: [string, ChickenEngine][] = [["p1", engine], ...extras.current.entries()]
       const doors: string[] = []
@@ -43,6 +54,14 @@ export function HouseDoors({ engine, extras, elements, screens, editing }: {
         const body = { x: st.x + liveCamera.x, y: st.y - liveCamera.y, scale: st.scale }
         const busy = st.state === "portal" || st.state === "portalArrival"
         let cur = houseRoomsStore.roomOf(who)
+        // she just came out of a portal: she is in the room of the portal she is at (none: outside)
+        const arrived = arriving.get(who) && st.state !== "portalArrival"
+        arriving.set(who, st.state === "portalArrival")
+        if (arrived && !editing) {
+          let near: (typeof portals)[number] | null = null, best = 160 * Math.max(1, st.scale)
+          for (const p of portals) { const d = Math.hypot(p.x - body.x, p.y - body.y); if (d < best) { best = d; near = p } }
+          if (near && near.room !== cur && (!near.room || byId.has(near.room))) { setHouseRoom(who, near.room); cur = near.room }
+        }
         let room = cur ? byId.get(cur) ?? null : null
         if (cur && (!room || editing || !withinRoom(room, body))) { setHouseRoom(who, null); cur = null; room = null }
         const at = editing || busy || !st.grounded ? null : room ? (atDoor(room, body) ? room : null) : doorAt(rooms, body)

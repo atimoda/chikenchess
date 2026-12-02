@@ -976,6 +976,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         for (const id of [...gongRuns.keys()]) if (!gongSet.has(id)) { gongRuns.delete(id); templeDraw.gongs.delete(`gong:${id}`) }
         const nextBoxes = layoutBoxes(shown)
         shotRooms = new Map(houseRooms(shown).map(room => [room.id, { id: room.id, ...roomShotWalls(room), rect: room.room }]))
+        combat.setHouseRooms(shotRooms)
         for (const pickup of combat.pickups) {
           if (!pickup.resting || pickup.y >= G) continue
           const supports = (box: Box) => box.solid !== false && pickup.y === box.t && pickup.x >= box.l && pickup.x <= box.r

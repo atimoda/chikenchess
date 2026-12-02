@@ -9,10 +9,11 @@ import { soulFromWho, soulWho, type NetSoulWho } from './net-souls'
 
 // an item as it travels: what it is and how it is (ammo, wear, size, a Gaiola's souls)
 export type NetOwned = { i: ItemId; a: number; d: number; s?: number; c?: [number, NetSoulWho[]] }
-// one item on the ground: [owner's id, what it is, x, y, 1 resting, s it cannot be taken yet, how fast it falls]
-export type NetItem = [number, NetOwned, number, number, number, number, number]
-// a drop handed to the owner: what, where, how fast it falls, s it cannot be taken
-export type NetDrop = [NetOwned, number, number, number, number]
+// one item on the ground: [owner's id, what it is, x, y, 1 resting, s it cannot be taken yet, how fast it falls, the
+// house it lies in ('' outside; lib/pigchicken/house-rooms.ts)]
+export type NetItem = [number, NetOwned, number, number, number, number, number, string?]
+// a drop handed to the owner: what, where, how fast it falls, s it cannot be taken, the house it falls in ('' outside)
+export type NetDrop = [NetOwned, number, number, number, number, string?]
 // the message: l (the owner's whole list), t (takes asked of the owner: the items' ids), g (the owner gives them: id
 // and what it is), n (the owner says no: they are gone), d (drops handed to the owner)
 export type NetItemsMsg = { l?: NetItem[]; t?: number[]; g?: [number, NetOwned][]; n?: number[]; d?: NetDrop[] }
@@ -23,6 +24,8 @@ const LIMIT = 1e6
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const cap = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 const r1 = (v: number) => Math.round(v * 10) / 10
+// a house's id as it travels (an element id of the layout)
+const room = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= 80 ? v : undefined)
 
 export function ownedOut(o: Owned): NetOwned {
   const out: NetOwned = { i: o.item, a: r1(o.ammo), d: r1(o.durability) }
@@ -47,13 +50,24 @@ export function ownedIn(v: unknown, items: Record<string, unknown>, nextId: () =
 
 /** the owner's items as they go out (a Gaiola's souls only by count would lose them, so they go whole) */
 export function exportItems(pickups: readonly Pickup[]): NetItem[] {
-  return pickups.slice(0, NET_ITEMS_MAX).map(p => [p.id, ownedOut(p.owned), Math.round(p.x), Math.round(p.y), p.resting ? 1 : 0, r1(p.noPick), p.resting ? 0 : Math.round(p.vy)])
+  return pickups.slice(0, NET_ITEMS_MAX).map(p => {
+    const e: NetItem = [p.id, ownedOut(p.owned), Math.round(p.x), Math.round(p.y), p.resting ? 1 : 0, r1(p.noPick), p.resting ? 0 : Math.round(p.vy)]
+    if (p.room) e.push(p.room)
+    return e
+  })
+}
+
+/** a drop as it goes to the owner */
+export function dropOut(p: Pickup): NetDrop {
+  const d: NetDrop = [ownedOut(p.owned), Math.round(p.x), Math.round(p.y), Math.round(p.vy), r1(p.noPick)]
+  if (p.room) d.push(p.room)
+  return d
 }
 
 /** a key that changes when anything the others see changes */
 export const itemsKey = (l: readonly NetItem[]) => JSON.stringify(l)
 
-export type NetItemIn = { id: number; raw: NetOwned; key: string; x: number; y: number; vy: number; resting: boolean; noPick: number }
+export type NetItemIn = { id: number; raw: NetOwned; key: string; x: number; y: number; vy: number; resting: boolean; noPick: number; room?: string }
 /** the owner's list as it arrived: the items whose shape is right (what each one is is read only when it changes) */
 export function cleanItems(v: unknown, items: Record<string, unknown>): NetItemIn[] {
   if (!Array.isArray(v)) return []
@@ -62,18 +76,18 @@ export function cleanItems(v: unknown, items: Record<string, unknown>): NetItemI
     if (!Array.isArray(e) || e.length < 6 || !num(e[0]) || !num(e[2]) || !num(e[3]) || Math.abs(e[2]) > LIMIT || Math.abs(e[3]) > LIMIT) continue
     const o = e[1] as NetOwned | null
     if (!o || typeof o !== 'object' || typeof o.i !== 'string' || !(o.i in items)) continue
-    out.push({ id: e[0], raw: o, key: JSON.stringify(o), x: e[2], y: e[3], vy: num(e[6]) ? cap(e[6], -3000, 3000) : 0, resting: !!e[4], noPick: num(e[5]) ? cap(e[5], 0, 5) : 0 })
+    out.push({ id: e[0], raw: o, key: JSON.stringify(o), x: e[2], y: e[3], vy: num(e[6]) ? cap(e[6], -3000, 3000) : 0, resting: !!e[4], noPick: num(e[5]) ? cap(e[5], 0, 5) : 0, room: room(e[7]) })
   }
   return out
 }
 
-export function cleanDrops(v: unknown, items: Record<string, unknown>, nextId: () => number): { owned: Owned; x: number; y: number; vy: number; noPick: number }[] {
+export function cleanDrops(v: unknown, items: Record<string, unknown>, nextId: () => number): { owned: Owned; x: number; y: number; vy: number; noPick: number; room?: string }[] {
   if (!Array.isArray(v)) return []
-  const out: { owned: Owned; x: number; y: number; vy: number; noPick: number }[] = []
+  const out: { owned: Owned; x: number; y: number; vy: number; noPick: number; room?: string }[] = []
   for (const e of v.slice(0, 32)) {
     if (!Array.isArray(e) || e.length < 5 || ![e[1], e[2], e[3], e[4]].every(num) || Math.abs(e[1]) > LIMIT || Math.abs(e[2]) > LIMIT) continue
     const owned = ownedIn(e[0], items, nextId)
-    if (owned) out.push({ owned, x: e[1], y: e[2], vy: cap(e[3], -3000, 3000), noPick: cap(e[4], 0, 5) })
+    if (owned) out.push({ owned, x: e[1], y: e[2], vy: cap(e[3], -3000, 3000), noPick: cap(e[4], 0, 5), room: room(e[5]) })
   }
   return out
 }
@@ -100,6 +114,7 @@ export function importItems(pickups: Pickup[], list: readonly NetItemIn[], hidde
       keys.set(p, e.key)
     }
     p.x = e.x; p.y = e.y; p.resting = e.resting; p.noPick = e.noPick; p.vy = e.resting ? 0 : e.vy
+    if (e.room) p.room = e.room; else delete p.room
     next.push(p)
   }
   pickups.splice(0, pickups.length, ...next)

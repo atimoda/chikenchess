@@ -46,7 +46,9 @@ import type { OnlineFriend } from "@/lib/online/types"
 import { ChickenLayer, STICK, useChickenTouch, usePortrait, useTouchLayout } from "./chicken-layer"
 import { ChickenPortal, playPortalSound, type ChickenPortalWorld } from "./chicken-portal"
 import { portalGate, PORTAL_TRANSITION_MS } from "@/lib/chicken/portal"
-import { PatioPortals, type PatioPortalTravel } from "@/components/pigchicken/patio-portals"
+import { PatioPortals, ROOM_PORTAL_Z, roomActors, useRoomShown, type PatioPortalTravel } from "@/components/pigchicken/patio-portals"
+import { elementRoom, houseRooms } from "@/lib/pigchicken/house-rooms"
+import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { HouseDoors } from "@/components/pigchicken/house-doors"
 import { checkPatioTarget, MISSING_PATIO_TEXT, OFFLINE_PATIO_TEXT, targetLobbyId } from "@/lib/pigchicken/portal-links"
 import { ChickenBodyIcon, ChickenHeadIcon, ChickenVestiario, type FramesEdit } from "./chicken-vestiario"
@@ -873,7 +875,12 @@ export function ChickenPatio() {
   // the other browsers' chickens, as the shared round names them ('pid:slot')
   const mineNetPlayers = netLive ? net.info!.players.filter(p => p.pid !== net.myPid).flatMap(p => Array.from({ length: p.chickens }, (_, slot) => ({ id: `${p.pid}:${slot}`, name: p.chickens > 1 ? `${p.name} ${slot + 1}` : p.name, color: netColor(p.color) }))) : []
   const canResetGrid = netLive && netCan("mine") ? amOwner : canGrid || !netLive || amOwner
-  const portalWorld = useMemo<ChickenPortalWorld>(() => ({ host: worldRef, x: entry.x + entry.w / 2, groundY: entry.y + entry.h - 6, d: entry.w }), [entry])
+  // the entry portal and the Portais de nascimento inside a house (lib/pigchicken/house-rooms.ts): seen only while it
+  // is open on this screen, the entry used only by whoever is in there; born at one, she is inside (HouseDoors)
+  const spawnRooms = useMemo(() => { const rooms = houseRooms(mineHouses); return new Map(spawnPortals.map(el => [el.id, elementRoom(rooms, el)])) }, [mineHouses, spawnPortals])
+  useRoomShown()
+  const entryRoom = spawnRooms.get(entry.id) ?? null
+  const portalWorld = useMemo<ChickenPortalWorld>(() => ({ host: worldRef, x: entry.x + entry.w / 2, groundY: entry.y + entry.h - 6, d: entry.w, z: entryRoom ? ROOM_PORTAL_Z : undefined }), [entry, entryRoom])
 
   // the Modo editor docked at the right: the whole Pátio fits in the space left of it (its fixed layers too)
   // the docked Modo editor: the Pátio shrinks to the rest of the window. Docked at the top, the header's strip stays
@@ -1059,10 +1066,10 @@ export function ChickenPatio() {
 
       <MineGridLayer pass={!!mineParams?.pass} engine={engine} extras={extraEngines} worldRef={worldRef} width={worldScenes(screens) * SCENE_W} opacity={patioLayers.layers.grid / 100} houses={mineHouses} />
       <ChickenLayer dropIn={false} fixedScale controlsFront onEngine={setEngine} groundHeight={groundHeight} controlsBottom={controlsBottom} chickEngines={chickEngines} chickKey={patio ? patio.id ?? "default" : null} />
-      <ChickenPortal engine={engine} id={spawn === entry ? "patio" : "patio-exit"} href="/" world={portalWorld} label={msg("Back to the globe?")} enabled={!editing} actors={patioActors} birth={spawn === entry ? takeBirth : undefined} closeAfterSpawn holdOpen={editing} startClosed={spawn !== entry} />
+      <ChickenPortal engine={engine} id={spawn === entry ? "patio" : "patio-exit"} href="/" world={portalWorld} label={msg("Back to the globe?")} enabled={!editing} visible={editing || houseRoomsStore.shows(entryRoom)} actors={() => roomActors(engine, extraEngines.current, entryRoom)} birth={spawn === entry ? takeBirth : undefined} closeAfterSpawn holdOpen={editing} startClosed={spawn !== entry} />
       {/* the Portais de nascimento: the same ring, leading nowhere; the one drawn for this visit is where they arrive.
           Every one of these rings closes once the chickens came out of it (back to the globe: the Globe button) */}
-      {spawnPortals.slice(1).map(el => <ChickenPortal key={el.id} engine={engine} id={el === spawn ? "patio" : el.id} href="/" world={{ host: worldRef, x: el.x + el.w / 2, groundY: el.y + el.h - 6, d: el.w }} enabled={false} actors={patioActors} birth={el === spawn ? takeBirth : undefined} closeAfterSpawn holdOpen={editing} startClosed={el !== spawn} />)}
+      {spawnPortals.slice(1).map(el => <ChickenPortal key={el.id} engine={engine} id={el === spawn ? "patio" : el.id} href="/" world={{ host: worldRef, x: el.x + el.w / 2, groundY: el.y + el.h - 6, d: el.w, z: spawnRooms.get(el.id) ? ROOM_PORTAL_Z : undefined }} visible={editing || houseRoomsStore.shows(spawnRooms.get(el.id))} enabled={false} actors={patioActors} birth={el === spawn ? takeBirth : undefined} closeAfterSpawn holdOpen={editing} startClosed={el !== spawn} />)}
       <PatioPortals engine={engine} extras={extraEngines} worldRef={worldRef} elements={patio?.layout.elements ?? NO_ELEMENTS} screens={screens} editing={editing} onTravel={travelThroughPortal} />
       <HouseDoors engine={engine} extras={extraEngines} elements={patio?.layout.elements ?? NO_ELEMENTS} screens={screens} editing={editing} />
       <LocalChickens players={others} lead={engine} groundHeight={groundHeight} engines={extraEngines} />

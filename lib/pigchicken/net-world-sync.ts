@@ -17,7 +17,7 @@ import { cleanNetCages, exportCages, importCages, stepCageMirror, type CageMirro
 import { CAGE_IDS } from './items'
 import { createNetMineSync } from './net-mine-sync'
 import { cleanAct, isActKind, netActStore, type NetAct } from './net-acts'
-import { cleanDrops, cleanGives, cleanIds, cleanItems, exportItems, ownedIn, ownedOut, type NetOwned } from './net-items'
+import { cleanDrops, cleanGives, cleanIds, cleanItems, dropOut, exportItems, ownedIn, ownedOut, type NetOwned } from './net-items'
 import { cleanDummies, type NetShareMsg } from './net-share'
 import { cleanStageAct, netStageStore, STAGE_ACT_MS, type NetStageAct } from './net-stages'
 import { chessNetOut, receiveChessNet, setChessRole } from './chess-table-store'
@@ -268,7 +268,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       // items and dummies when they change (at most 10 times a second), every 2 s and when someone joins
       if (combat.shareRole === 'follower' && now - lastShare >= OUT_MS) {
         lastShare = now
-        const t = combat.itemAsks.splice(0, 16), d = combat.itemDrops.splice(0, 32).map(p => [ownedOut(p.owned), Math.round(p.x), Math.round(p.y), Math.round(p.vy), Math.round(p.noPick * 10) / 10] as [NetOwned, number, number, number, number])
+        const t = combat.itemAsks.splice(0, 16), d = combat.itemDrops.splice(0, 32).map(dropOut)
         const dm = [...combat.dummyDeltas].map(([k, v]) => [k, Math.round(v * 100) / 100] as [string, number]).filter(([, v]) => v !== 0)
         combat.dummyDeltas.clear()
         const items = { ...(t.length ? { t } : {}), ...(d.length ? { d } : {}) }
