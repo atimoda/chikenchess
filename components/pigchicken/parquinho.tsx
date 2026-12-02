@@ -96,6 +96,7 @@ import { drawNoteShots, drawNoteStageHud, drawStageDebug, drawStageFan, drawStag
 import { CAMPAIGN_ID, loadLibrary, nowPlaying, onPlayDraft, onPlaySong, onStopSong, openJukebox, pickOf, recordScore, subscribeLibrary, type DraftRequest } from "@/lib/pigchicken/song-library"
 import { defaultPlayer, newGongRun, stepGong, strikeGong, type GongParams, type GongRun, type PlayerParams } from "@/lib/pigchicken/gong"
 import { drawTempleHud, drawTempleShots } from "@/components/pigchicken/temple-draw"
+import type { CloseBox } from "@/components/pigchicken/draw/close-x"
 import { BuildingStyles } from "@/components/pigchicken/building-art"
 import { ParallaxBackdrop } from "@/components/pigchicken/parallax"
 import { useBareScenery } from "@/hooks/use-reduced-graphics"
@@ -588,12 +589,27 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       e.preventDefault(); e.stopImmediatePropagation()
       cageTaps.push({ id: hit.id, i: hit.i })
     }
+    // the X beside each panel of the guitar hero mode drawn this frame (key: the song's source, or "campaign" for the
+    // Templo's) and the presses waiting for the frame: a press ends that song; it neither fires nor walks
+    const closeBoxes: { key: string; box: CloseBox }[] = []
+    const closeTaps: string[] = []
+    let closeHover: string | null = null
+    const closeBoxAt = (x: number, y: number) => closeBoxes.find(({ box: b }) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)?.key ?? null
+    const onCloseDown = (e: PointerEvent) => {
+      if (e.button !== 0 || cameraKey || overUi(e.target)) return
+      const key = closeBoxAt(e.clientX, stageY(e.clientY))
+      if (!key) return
+      e.preventDefault(); e.stopImmediatePropagation()
+      closeTaps.push(key)
+    }
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || noMouse()) return
       mouseOverUi = overUi(e.target)
-      // a Gaiola that can be pressed is a button too: the normal cursor, no reticle
+      // a Gaiola that can be pressed is a button too: the normal cursor, no reticle (and so is the X of a song)
       hoverCage(mouseOverUi || cameraKey ? null : cageBoxAt(e.clientX, stageY(e.clientY)))
-      if (cageHover) mouseOverUi = true
+      closeHover = mouseOverUi || cameraKey || cageHover ? null : closeBoxAt(e.clientX, stageY(e.clientY))
+      if (closeHover) document.body.classList.add("pigchicken-bag-hover")
+      if (cageHover || closeHover) mouseOverUi = true
       if (cameraKey) {
         if (e.button === 1 && (e.buttons & 4)) resetView()
         if (panPointer === e.pointerId && (e.buttons & 1) && mouse) {
@@ -691,6 +707,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       }
     }
     window.addEventListener("pointerdown", onArpDown, true)
+    window.addEventListener("pointerdown", onCloseDown, true)
     window.addEventListener("pointerdown", onCageDown, true)
     window.addEventListener("pointermove", onMove)
     window.addEventListener("pointerdown", onDown, true)
@@ -1450,11 +1467,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       for (const asked of net.frame(now)) spawnEnemies(asked)
       for (const request of trainingSpawns?.current.splice(0) ?? []) spawnEnemies({ what: request.kind === "alien" ? "alien" : "zombie", x: request.x, y: request.y, ...scene })
       let gongHit = false, resetHit = false
-      const gongStrikes: string[] = []
+      const gongStrikes: string[] = [], sequencerHits: string[] = []
       combat.pressed.splice(0).forEach(id => {
         if (id === "gong") gongHit = true
         else if (id === "reset") resetHit = true
-        else if (isSequencerLabel(id)) { templeDraw.jukeLast = id; jukeRing = 0; openJukebox(id) }
+        else if (isSequencerLabel(id)) sequencerHits.push(id)
         else if (id.startsWith("gong:")) gongStrikes.push(id.slice(5))
         else if (id === "aliens") spawnEnemies({ what: "aliens", x: body.x, y: body.y, p: horde.pattern, ...scene })
         else if (id === "zombies") spawnEnemies({ what: "zombies", x: body.x, y: body.y, n: horde.zombies, ...scene })
@@ -1766,6 +1783,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         const req: StageRequest = { song, owner, zone: z.key, zoneName: z.name, by: vitrola && by === "jukebox" ? "vitrola" : by, device: dev.label, goal: goalOf(dev.label), record: true, again, gongX }
         if (stages.request(req, (campaignOn && z.key === templeKey) || elsewhere(z.key)) === "busy") refuse(dev.label)
       }
+      // a Jukebox or a Vitrola struck: its panel opens, unless a song plays in its zone (here, in another browser, or
+      // the Templo's campaign): then it shakes no until the song ends (or the X beside its panel ends it)
+      for (const id of sequencerHits) {
+        const dev = sequencers.find(t => t.label === id)
+        const z = dev ? zoneOfTarget(dev).key : null
+        if (z && (stages.busy(z) || elsewhere(z) || (campaignOn && z === templeKey))) { refuse(id); continue }
+        templeDraw.jukeLast = id; jukeRing = 0; openJukebox(id)
+      }
       // Tocar, in a sequencer's panel (with no sequencer known: the nearest to her)
       if (playRequest !== null) {
         const r = playRequest
@@ -1773,6 +1798,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         const dev = sequencers.find(t => t.label === r.device) ?? [...sequencers].sort((a, b) => Math.abs(a.x - body.x) - Math.abs(b.x - body.x))[0]
         if (dev) playOn(dev, r.id, "p1", "jukebox")
         else if (r.id === CAMPAIGN_ID) startCampaign = !(templeKey && (stages.busy(templeKey) || elsewhere(templeKey)))
+      }
+      // the X beside a song's panel ends it (beside the campaign's, the campaign)
+      for (const key of closeTaps.splice(0)) {
+        if (key === "campaign") { if (campaignOn) campaignStop = 3; continue }
+        const s = stages.playing.find(x => x.source === key)
+        if (s && s.request?.by !== "bomba") s.halt()
       }
       // Parar, in a sequencer's panel: its song, else the campaign
       if (stopRequest) {
@@ -1792,8 +1823,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       const templeSeq = templeGong ? sequencerFor(templeGong) : null
       const templePick = templeSeq ? pickOf(library, templeSeq.label) : CAMPAIGN_ID
       if (templeSongAsked) { templeSongAsked = false; if (templeSeq && templeGong) playOn(templeSeq, templePick, nearestPlayer(templeGong.x), "gongo", templeGong.x) }
-      // the Gongos of the layout: their strikes press Tocar on the sequencer of their zone, or (while a song plays in
-      // it) stop that song
+      // the Gongos of the layout: their strikes press Tocar on the sequencer of their zone; while a song plays in it
+      // they are dull
       for (const id of gongStrikes) {
         const p = gongSet.get(id), g = combat.targets.find(t => t.label === `gong:${id}`)
         if (!p || !g) continue
@@ -1801,19 +1832,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         gongRuns.set(id, run)
         const gz = zoneOfTarget(g).key
         if ((campaignOn && gz === templeKey) || elsewhere(gz)) { run.ring = 0; templeSounds.push({ kind: "gongDull" }); continue }
-        const there = stages.at(gz), playingHere = !!there && there.request?.by !== "bomba"
-        const out = strikeGong(run, p, playingHere)
-        if (out === "dull") playNoteStageSound({ kind: "dull" }, mixGain("effects"))
-        else if (playingHere) {
-          playNoteStageSound({ kind: "reset", hit: out === "stop" ? p.stopHits : run.stops, need: p.stopHits }, mixGain("effects"))
-          if (out === "stop") stages.halt({ zone: gz })
-        } else {
-          templeSounds.push({ kind: "gong", hit: out === "start" ? p.hits : run.hits, need: p.hits })
-          if (out === "start") {
-            const dev = sequencerFor(g)
-            if (dev) playOn(dev, pickOf(library, dev.label), nearestPlayer(g.x), "gongo", g.x)
-            else playNoteStageSound({ kind: "dull" }, mixGain("effects"))
-          }
+        const out = strikeGong(run, p, stages.busy(gz))
+        if (out === "dull") { templeSounds.push({ kind: "gongDull" }); continue }
+        templeSounds.push({ kind: "gong", hit: out === "start" ? p.hits : run.hits, need: p.hits })
+        if (out === "start") {
+          const dev = sequencerFor(g)
+          if (dev) playOn(dev, pickOf(library, dev.label), nearestPlayer(g.x), "gongo", g.x)
+          else playNoteStageSound({ kind: "dull" }, mixGain("effects"))
         }
       }
       for (const [id, p] of gongSet) {
@@ -2293,10 +2318,18 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       }
       // the Templo's HUD at the top, below the small inventories' rows when other local players show theirs there
       const hudTop = barBottom && !extraList.length ? INV_STACK.top : INV_TOP + INV_SIZE + 12
-      drawTempleHud(ctx, temple, combat.music, inTemple && !stages.any, hudTop)
-      // one panel for each song playing (the ended ones keep their banner a moment)
+      closeBoxes.length = 0
+      const campaignClose = drawTempleHud(ctx, temple, combat.music, inTemple && !stages.any, hudTop, closeHover === "campaign")
+      if (campaignClose) closeBoxes.push({ key: "campaign", box: campaignClose })
+      // one panel for each song playing (the ended ones keep their banner a moment), each with its X
       let stageTop = hudTop
-      for (const st of stages.all) { drawNoteStageHud(ctx, st, stageTop); if (st.active) stageTop += 66 }
+      for (const st of stages.all) {
+        const close = drawNoteStageHud(ctx, st, stageTop, closeHover === st.source)
+        if (close) closeBoxes.push({ key: st.source, box: close })
+        if (st.active) stageTop += 66
+      }
+      // the X under the mouse went away (its song ended): the reticle comes back
+      if (closeHover && !closeBoxes.some(b => b.key === closeHover)) { closeHover = null; if (!cageHover) { document.body.classList.remove("pigchicken-bag-hover"); mouseOverUi = false } }
       // the other browsers' songs, each under a small panel with whose it is
       if (netStageStore.size) {
         const people = getNetState().info?.players
@@ -2342,6 +2375,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       window.removeEventListener("pointercancel", cancelPeckInput)
       window.removeEventListener("pointermove", onMove)
       window.removeEventListener("pointerdown", onArpDown, true)
+      window.removeEventListener("pointerdown", onCloseDown, true)
       window.removeEventListener("pointerdown", onCageDown, true)
       window.removeEventListener("pointerdown", onDown, true)
       window.removeEventListener("pointerdown", onTouchDown, true)
