@@ -75,22 +75,43 @@ export const chessRadiusLabel = (r: number) => (r <= 0 ? t('som desligado') : t(
 
 // ---------- the queue ----------
 
-// who is on a stool's side of the match: a player of this screen (by the Parquinho's id) or the bot
+// who is on a stool's side of the match: a player (`${pid}:${local id}`: the browser's pid online, -1 offline, and
+// the Parquinho's id of the player in that browser) or the bot
 export type ChessOccupant = { who: string } | { bot: true }
 export const isBot = (o: ChessOccupant | null | undefined): o is { bot: true } => !!o && 'bot' in o
 export const whoOf = (o: ChessOccupant | null | undefined) => (o && 'who' in o ? o.who : null)
+export const chessWho = (pid: number, local: string) => `${pid}:${local}`
+// the browser and the player of a seat's who
+export function chessWhoParts(who: string): { pid: number; local: string } {
+  const i = who.indexOf(':')
+  return i < 0 ? { pid: -1, local: who } : { pid: Number(who.slice(0, i)), local: who.slice(i + 1) }
+}
+const pidOfSeat = (o: ChessOccupant | null | undefined) => { const w = whoOf(o); return w === null ? null : chessWhoParts(w).pid }
 export type ChessPhase = 'idle' | 'countdown' | 'playing'
-export type ChessTableState = { seats: [ChessOccupant | null, ChessOccupant | null]; phase: ChessPhase; since: number }
-export const idleChessTable = (now = 0): ChessTableState => ({ seats: [null, null], phase: 'idle', since: now })
+export type ChessResult = 'w' | 'b' | 'draw'
+// how a match ended: on the board (checkmate, draw), one side quit (Encerrar partida) or left the Pátio
+export type ChessEnd = 'board' | 'resign' | 'left'
+// the match of a table: its number, its city, everything played in it (moves in UCI, powers as `P:<kind>:<square>`),
+// the position after the last one (FEN) and how it ended
+export type ChessMatchState = { serial: number; city: string; acts: string[]; fen: string; result: ChessResult | null; end: ChessEnd | null }
+export type ChessTableState = { seats: [ChessOccupant | null, ChessOccupant | null]; phase: ChessPhase; since: number; match: ChessMatchState | null }
+export const CHESS_START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+export const idleChessTable = (now = 0): ChessTableState => ({ seats: [null, null], phase: 'idle', since: now, match: null })
 // the count before the board comes in (3, 2, 1), ms
 export const CHESS_COUNTDOWN_MS = 3000
 // how far from the table's middle a player in its queue may go before leaving it (world units)
 export const CHESS_QUEUE_REACH = 700
+// how near the table's middle the first player of a screen has to be to see a match others play there
+export const CHESS_VIEW_REACH = 1100
+// the most a match keeps (moves and powers): far more than any match
+export const CHESS_ACTS_MAX = 1200
+const MAX_ACT = 12
 
-// what Usar does for a player standing on a stool now (null: nothing, and no hint)
-export type ChessPrompt = 'join' | 'leave' | 'bot' | 'replace'
+// what Usar does for a player standing on a stool now (null: nothing, and no hint); 'open': the match of this table,
+// minimized on this screen, comes back (chess-table-store.ts)
+export type ChessPrompt = 'join' | 'leave' | 'bot' | 'replace' | 'open'
 export const CHESS_PROMPT_LABELS: Record<ChessPrompt, string> = {
-  join: msg('Entrar na fila'), leave: msg('Sair da fila'), bot: msg('Iniciar contra um bot'), replace: msg('Entrar no lugar do bot'),
+  join: msg('Entrar na fila'), leave: msg('Sair da fila'), bot: msg('Iniciar contra um bot'), replace: msg('Entrar no jogo no lugar do bot'), open: msg('Abrir partida'),
 }
 export function chessPrompt(s: ChessTableState, side: ChessSide, who: string): ChessPrompt | null {
   const here = s.seats[side], there = s.seats[side === 0 ? 1 : 0]
@@ -101,21 +122,29 @@ export function chessPrompt(s: ChessTableState, side: ChessSide, who: string): C
     if (whoOf(there) === who) return 'bot'
     return 'join'
   }
-  // a match against a bot: a player not in it takes the bot's place
-  if (isBot(here) && whoOf(there) !== who) return 'replace'
+  // a match against a bot: a player not in it takes the bot's place (not once it is over)
+  if (isBot(here) && whoOf(there) !== who && !s.match?.result) return 'replace'
   return null
 }
-// Usar on a stool: the next state (the same one when it does nothing). A player is in one queue at a time: joining
-// this one takes her out of another table's queue elsewhere (chess-table-store.ts)
-export function chessUse(s: ChessTableState, side: ChessSide, who: string, now: number): ChessTableState {
+// Usar on a stool: the next state (the same one when it does nothing). Both sides taken: the count starts, with the
+// match it opens (`next`: its number and city). A player is in one queue at a time: joining this one takes her out
+// of another table's queue elsewhere (chess-table-store.ts)
+export function chessUse(s: ChessTableState, side: ChessSide, who: string, now: number, next: { serial: number; city: string } = { serial: 1, city: 'random' }): ChessTableState {
   const prompt = chessPrompt(s, side, who)
   if (!prompt) return s
   const seats: ChessTableState['seats'] = [...s.seats]
   if (prompt === 'leave') { seats[side] = null; return { ...s, seats } }
   if (prompt === 'replace') { seats[side] = { who }; return { ...s, seats } }
-  seats[side] = prompt === 'bot' ? { bot: true } : { who }
+  // against the bot she plays the white pieces (the left stool), the bot the black ones
+  if (prompt === 'bot') return chessStart({ ...s, seats: [{ who }, { bot: true }] }, now, next)
+  seats[side] = { who }
   // both sides taken: the count starts
-  return seats[0] && seats[1] ? { seats, phase: 'countdown', since: now } : { ...s, seats }
+  return seats[0] && seats[1] ? chessStart({ ...s, seats }, now, next) : { ...s, seats }
+}
+// the count starts for the two on the stools, with a new match
+export function chessStart(s: ChessTableState, now: number, next: { serial: number; city: string }): ChessTableState {
+  if (!s.seats[0] || !s.seats[1]) return s
+  return { seats: s.seats, phase: 'countdown', since: now, match: { serial: next.serial, city: next.city, acts: [], fen: CHESS_START_FEN, result: null, end: null } }
 }
 // the count over: the match is on
 export function chessTick(s: ChessTableState, now: number): ChessTableState {
@@ -126,16 +155,87 @@ export function chessLeave(s: ChessTableState, who: string): ChessTableState {
   if (s.phase !== 'idle' || !s.seats.some(o => whoOf(o) === who)) return s
   return { ...s, seats: [whoOf(s.seats[0]) === who ? null : s.seats[0], whoOf(s.seats[1]) === who ? null : s.seats[1]] }
 }
+// whose turn it is in a position
+export const fenTurn = (fen: string): 'w' | 'b' => (fen.split(' ')[1] === 'b' ? 'b' : 'w')
+// which browser plays a side now: the one of the player on it, or against the bot, the one of the player facing it
+// (that browser runs the bot)
+export function chessMover(s: ChessTableState, color: 'w' | 'b'): number | null {
+  const i = color === 'w' ? 0 : 1, seat = s.seats[i], other = s.seats[1 - i]
+  return isBot(seat) ? pidOfSeat(other) : pidOfSeat(seat)
+}
+// a move or a power played by the browser `from` as the `n`th act of the match: only on its side's turn, only the next
+// one; `fen`: the position after it
+export function chessAct(s: ChessTableState, from: number, serial: number, n: number, act: string, fen: string): ChessTableState {
+  const m = s.match
+  if (s.phase !== 'playing' || !m || m.result || m.serial !== serial || n !== m.acts.length || m.acts.length >= CHESS_ACTS_MAX) return s
+  if (!isChessAct(act) || !isFen(fen) || chessMover(s, fenTurn(m.fen)) !== from) return s
+  return { ...s, match: { ...m, acts: [...m.acts, act], fen } }
+}
+export const isChessAct = (a: unknown): a is string => typeof a === 'string' && a.length <= MAX_ACT && (/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(a) || /^P:(freeze|shield):[a-h][1-8]$/.test(a))
+export const isFen = (f: unknown): f is string => typeof f === 'string' && f.length <= 100 && /^[pnbrqkPNBRQK1-8/]+ [wb] /.test(f)
+// the board's verdict, said by a browser of the match (the first one counts)
+export function chessResultOf(s: ChessTableState, from: number, serial: number, result: ChessResult): ChessTableState {
+  const m = s.match
+  if (s.phase !== 'playing' || !m || m.result || m.serial !== serial) return s
+  if (pidOfSeat(s.seats[0]) !== from && pidOfSeat(s.seats[1]) !== from) return s
+  return { ...s, match: { ...m, result, end: 'board' } }
+}
+// Encerrar partida, or a player of the match left the Pátio (`end` 'left'): against another player still on, the
+// match is over and she wins it; otherwise (the bot, a match already over) the stool is free, and with nobody left
+// the table is free
+export function chessQuit(s: ChessTableState, who: string, now: number, end: ChessEnd = 'resign'): ChessTableState {
+  const i = s.seats.findIndex(o => whoOf(o) === who)
+  if (i < 0) return s
+  if (s.phase === 'idle') return chessLeave(s, who)
+  const seats: ChessTableState['seats'] = [...s.seats]
+  seats[i] = null
+  if (!seats.some(o => o && !isBot(o))) return idleChessTable(now)
+  const other = seats[1 - i], m = s.match
+  if (s.phase === 'countdown' || !m) return idleChessTable(now)
+  if (!m.result && other && !isBot(other)) return { ...s, seats, match: { ...m, result: i === 0 ? 'b' : 'w', end } }
+  return { ...s, seats }
+}
+// the browsers still in the Pátio: the players of the others leave their queues and matches
+export function chessKeep(s: ChessTableState, present: (pid: number) => boolean, now: number): ChessTableState {
+  let out = s
+  for (const o of s.seats) { const w = whoOf(o); if (w !== null && !present(chessWhoParts(w).pid)) out = chessQuit(out, w, now, 'left') }
+  return out
+}
 // the match over (or left): the table is free
 export const chessEnd = (now: number): ChessTableState => idleChessTable(now)
 // the players of the match, white first (the left stool plays the white pieces)
 export function chessPlayers(s: ChessTableState) {
   return { white: s.seats[0], black: s.seats[1], hotseat: !isBot(s.seats[0]) && !isBot(s.seats[1]) }
 }
-// who wins the Chave de ouro: the player of this screen on the winning side (none against a draw or the bot winning)
-export function chessWinner(s: ChessTableState, result: 'w' | 'b' | 'draw'): string | null {
+// who wins the Chave de ouro: the player on the winning side (none against a draw or the bot winning)
+export function chessWinner(s: ChessTableState, result: ChessResult): string | null {
   if (result === 'draw') return null
   return whoOf(s.seats[result === 'w' ? 0 : 1])
+}
+
+// ---------- over the network ----------
+
+// a table as it travels (chess-table-store.ts, the owner's "share" message): its seats ('bot', a who or ''), its phase,
+// how long ago that phase began (each browser has its own clock) and its match
+export type NetChessTable = [string, string, ChessPhase, number, ChessMatchState | null]
+export function exportChessTable(s: ChessTableState, now: number): NetChessTable {
+  const seat = (o: ChessOccupant | null) => (isBot(o) ? 'bot' : whoOf(o) ?? '')
+  return [seat(s.seats[0]), seat(s.seats[1]), s.phase, Math.max(0, Math.round(now - s.since)), s.match]
+}
+const WHO = /^-?\d{1,4}:[\w-]{1,40}$/
+export function importChessTable(raw: unknown, now: number): ChessTableState | null {
+  if (!Array.isArray(raw) || raw.length < 5) return null
+  const seat = (v: unknown): ChessOccupant | null => (v === 'bot' ? { bot: true } : typeof v === 'string' && WHO.test(v) ? { who: v } : null)
+  const phase = raw[2] === 'countdown' || raw[2] === 'playing' ? raw[2] : 'idle'
+  const age = typeof raw[3] === 'number' && Number.isFinite(raw[3]) ? Math.max(0, Math.min(raw[3], 86_400_000)) : 0
+  const m = raw[4] as Partial<ChessMatchState> | null
+  let match: ChessMatchState | null = null
+  if (m && typeof m === 'object' && typeof m.serial === 'number' && typeof m.city === 'string' && /^[a-z0-9-]{1,60}$/.test(m.city) && isFen(m.fen) && Array.isArray(m.acts)) {
+    const result = m.result === 'w' || m.result === 'b' || m.result === 'draw' ? m.result : null
+    const end = m.end === 'board' || m.end === 'resign' || m.end === 'left' ? m.end : null
+    match = { serial: m.serial, city: m.city, acts: m.acts.slice(0, CHESS_ACTS_MAX).filter(isChessAct), fen: m.fen, result, end: result ? end : null }
+  }
+  return { seats: [seat(raw[0]), seat(raw[1])], phase: phase === 'idle' || match ? phase : 'idle', since: now - age, match: phase === 'idle' ? null : match }
 }
 
 // ---------- its music ----------

@@ -91,6 +91,18 @@ export interface ChessEmbed {
   audible: boolean
   /** The match ended on the board: checkmate for one side, or a draw. */
   onResult: (result: 'w' | 'b' | 'draw') => void
+  /** The sides this screen plays: both (two people at this screen, or one against the bot), one of them (the other
+   * one is played on another screen), or none (it only watches). */
+  side?: 'w' | 'b' | 'both' | null
+  /** This screen runs the bot (Black); off, Black's moves come from `acts`. */
+  botHere?: boolean
+  /** Everything played in the match so far, as the table has it: moves in UCI, powers as `P:<kind>:<square>`. The
+   * ones this screen did not play yet are played here. */
+  acts?: readonly string[]
+  /** A move or a power played on this screen: its number in the match and the position after it. */
+  onAct?: (act: string, n: number, fen: string) => void
+  /** What this screen played no longer matches the table's acts: start again from them. */
+  onDesync?: () => void
 }
 
 interface ChessGameProps {
@@ -161,6 +173,23 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const embedRef = useRef(embed)
   embedRef.current = embed
   const hotseat = !!embed?.hotseat
+  // over the Pátio, a match played across screens: the side this screen moves (both at one screen), none when it
+  // watches; the powers are the ones of the side this screen plays
+  const netSide = embed?.side === undefined ? 'both' : embed.side
+  const watching = netSide === null
+  const powerColor: 'w' | 'b' = netSide === 'b' ? 'b' : 'w'
+  const netLocked = !!embed?.acts
+  // the acts of the match this screen has on its board (its own and the ones that came), and how it tells its own
+  const netLogRef = useRef<string[]>([])
+  const netReplayingRef = useRef(false)
+  const netEmitRef = useRef<(act: string, fen: string) => void>(() => {})
+  netEmitRef.current = (act, fen) => {
+    const e = embedRef.current
+    if (!e?.onAct || netReplayingRef.current) return
+    const n = netLogRef.current.length
+    netLogRef.current.push(act)
+    e.onAct(act, n, fen)
+  }
   // The board starts with White at the bottom; keep mixer rows tied to that orientation.
   const t = useT()
   const boardOrientation: "white" | "black" = "white"
@@ -308,7 +337,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     ...(matchPowersRef.current.length ? { powers: matchPowersRef.current.map(power => `${power.kind} ${power.square} ${power.appliedBy ?? 'w'}`) } : {}),
   }), [])
   const matchPowersRef = useRef<MatchPower[]>([])
-  const playerHasActivePower = matchPowers.some(p => (p.appliedBy ?? 'w') === 'w')
+  const playerHasActivePower = matchPowers.some(p => (p.appliedBy ?? 'w') === (embed?.side === 'b' ? 'b' : 'w'))
   const powerButtonRefs = useRef<Record<MatchPowerKind, HTMLButtonElement | null>>({ freeze: null, shield: null })
   const powerSerialRef = useRef(0)
   const rewardedMovesRef = useRef(new Set<string>())
@@ -680,7 +709,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
   const requestEvaluation = useCallback((gameInstance: Chess, opponentSkill?: number, opponentDelayMs?: number) => {
     // two people at the Pátio's table: nobody plays for Black
-    if (embedRef.current?.hotseat) opponentSkill = undefined
+    if (embedRef.current?.hotseat || (embedRef.current?.acts && !embedRef.current.botHere)) opponentSkill = undefined
     const analysisSequence = ++poweredAnalysisSequenceRef.current
     // Applying a power can change legal moves without changing the FEN. Clear
     // the previous ranking so a quick move cannot earn an outdated reward.
@@ -825,6 +854,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
             const nextGame = clonePoweredChess(gameRef.current, matchPowersRef.current)
             setGame(nextGame)
             gameRef.current = nextGame
+            netEmitRef.current(`P:${decision.powerAction.kind}:${decision.powerAction.square}`, nextGame.fen())
             requestEvaluation(nextGame)
             const nextFen = nextGame.fen()
             aiMoveTimerRef.current?.schedule(nextFen, 1000, () => {
@@ -998,8 +1028,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   }
 
   const targetPower = (square: Square, kind = armedPower) => {
-    if (!kind || introPhase !== 3 || !canUseMatchPower(gameRef.current, 'w')) return
-    if (hasUsedPowerThisTurn(matchPowersRef.current, kind, gameRef.current, 'w')) {
+    if (!kind || introPhase !== 3 || watching || !canUseMatchPower(gameRef.current, powerColor)) return
+    if (hasUsedPowerThisTurn(matchPowersRef.current, kind, gameRef.current, powerColor)) {
       setArmedPower(null)
       toast.info(kind === 'freeze' ? tr('Freeze can be used once per turn') : tr('Shield can be used once per turn'))
       return
@@ -1019,9 +1049,9 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     }
     spendEggForAction(button, 3, () => {
       matchUsageRef.current[kind]++
-      recordReaction(kind, 'w', gameRef.current.history().length)
+      recordReaction(kind, powerColor, gameRef.current.history().length)
       matchPowersRef.current = [...matchPowersRef.current, power]
-      logMatch({ t: 'power', by: 'w', kind, square, cost: 3, ply: gameRef.current.history().length, fen: gameRef.current.fen() })
+      logMatch({ t: 'power', by: powerColor, kind, square, cost: 3, ply: gameRef.current.history().length, fen: gameRef.current.fen() })
       setMatchPowers(matchPowersRef.current)
       setPoweredChessPowers(gameRef.current, matchPowersRef.current)
       powerTimelineRef.current[gameRef.current.history().length] = {
@@ -1033,13 +1063,15 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       setArmedPower(null)
       const nextGame = clonePoweredChess(gameRef.current, matchPowersRef.current)
       setGame(nextGame)
+      gameRef.current = nextGame
+      netEmitRef.current(`P:${kind}:${square}`, nextGame.fen())
       requestEvaluation(nextGame)
     })
   }
 
   const powerTargeting = usePowerTargetingGesture({
     armedPower,
-    enabled: introPhase === 3 && canUseMatchPower(game, 'w'),
+    enabled: introPhase === 3 && !watching && canUseMatchPower(game, powerColor),
     boardRef: boardAreaRef,
     onArm: kind => { if (kind) hideCostHint(); setArmedPower(kind) },
     canArm: () => hasEggsForAction(3),
@@ -1218,7 +1250,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       deactivatePlaybackWidgets()
       if (rewardedCheckmateFenRef.current !== game.fen()) {
         rewardedCheckmateFenRef.current = game.fen()
-        if (winner === "White" || embed.hotseat) playVictoryFanfare(); else playCheckmate()
+        const won = netSide === 'both' ? winner === "White" || embed.hotseat : netSide === null || (winner === "White") === (netSide === 'w')
+        if (won) playVictoryFanfare(); else playCheckmate()
         embed.onResult(winner === "White" ? 'w' : 'b')
       }
     } else if (game.isCheckmate()) {
@@ -1255,14 +1288,14 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       playDrawKalimba()
       if (embed) embed.onResult('draw')
       else settleCityVictory(true)
-    } else if (game.isCheck() && (game.turn() === "w" || hotseat)) {
+    } else if (game.isCheck() && (game.turn() === "w" || hotseat || watching)) {
       setGameStatus(msg("CHECK!"))
-    } else if (hotseat) {
+    } else if (hotseat || watching) {
       setGameStatus(game.turn() === "w" ? msg("White's move") : msg("Black's move"))
     } else {
       setGameStatus(game.turn() === "w" ? msg("Your move") : msg("Bot thinking..."))
     }
-  }, [game, city, deactivatePlaybackWidgets, settleCityVictory, introPhase, onBack, logMatch, hotseat])
+  }, [game, city, deactivatePlaybackWidgets, settleCityVictory, introPhase, onBack, logMatch, hotseat, watching])
 
   useEffect(() => {
     if (introPhase !== 3 || panelsFollowPlayerTurn) return
@@ -1420,6 +1453,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
             ...(botAnalysis ? { analysis: analysisLogSummary(botAnalysis) } : {}),
           })
           setGame(gameCopy)
+          gameRef.current = gameCopy
+          netEmitRef.current(uci, gameCopy.fen())
           requestEvaluation(gameCopy)
           setMoveHistory((prev) => [...prev, move.san])
           updateCapturedPieces(move)
@@ -1437,6 +1472,79 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   )
 
   useEffect(() => { aiMoveCallbackRef.current = makeAIMove }, [makeAIMove])
+
+  // over the Pátio, a move or a power played on another screen (or before this one opened): on the board here too,
+  // without eggs (those are counted where it was played)
+  const applyNetAct = useCallback((act: string): boolean => {
+    const before = gameRef.current
+    if (act.startsWith('P:')) {
+      const [, kind, square] = act.split(':') as [string, MatchPowerKind, Square]
+      const power = createMatchPower(kind, square, before, ++powerSerialRef.current)
+      if (freezeApplicationError(before, matchPowersRef.current, power)) return false
+      const by = power.appliedBy ?? 'w', ply = before.history().length
+      recordReaction(kind, by, ply)
+      matchPowersRef.current = [...matchPowersRef.current, power]
+      logMatch({ t: 'power', by, kind, square, ply, fen: before.fen(), net: true })
+      setMatchPowers(matchPowersRef.current)
+      setPoweredChessPowers(before, matchPowersRef.current)
+      powerTimelineRef.current[ply] = { game: clonePoweredChess(before, matchPowersRef.current), powers: matchPowersRef.current.map(item => ({ ...item })) }
+      const next = clonePoweredChess(before, matchPowersRef.current)
+      gameRef.current = next
+      setGame(next)
+      return true
+    }
+    const g = clonePoweredChess(before, matchPowersRef.current)
+    const from = act.slice(0, 2), to = act.slice(2, 4), promotion = act.length > 4 ? act[4] : undefined
+    const legal = g.moves({ verbose: true }).find(m => m.from === from && m.to === to && (promotion ? m.promotion === promotion : true))
+    if (!legal || !permitsPowerMove(legal, matchPowersRef.current, g.history().length + 1)) return false
+    let move: Move | null = null
+    try { move = g.move({ from, to, promotion }) } catch { move = null }
+    if (!move) return false
+    matchPowersRef.current = advanceMatchPowers(matchPowersRef.current, move, g, g.history().length)
+    setMatchPowers(matchPowersRef.current)
+    setPoweredChessPowers(g, matchPowersRef.current)
+    syncPoweredMoveSan(g, move)
+    powerTimelineRef.current = [
+      ...powerTimelineRef.current.slice(0, g.history().length),
+      { game: clonePoweredChess(g, matchPowersRef.current), powers: matchPowersRef.current.map(power => ({ ...power })) },
+    ]
+    logMatch({ t: 'move', ply: g.history().length, by: move.color, san: move.san, uci: act, fen: move.before, net: true })
+    gameRef.current = g
+    setGame(g)
+    setMoveHistory(prev => [...prev, move!.san])
+    updateCapturedPieces(move)
+    return true
+  }, [logMatch, recordReaction, updateCapturedPieces])
+
+  const netActs = embed?.acts
+  useEffect(() => {
+    const e = embedRef.current
+    if (!e?.acts || introPhase !== 3) return
+    const log = netLogRef.current, acts = e.acts
+    for (let i = 0; i < Math.min(log.length, acts.length); i++) if (log[i] !== acts[i]) { e.onDesync?.(); return }
+    // this screen's last act is still on its way to the table: wait for it, but not forever
+    if (acts.length < log.length) {
+      const id = window.setTimeout(() => embedRef.current?.onDesync?.(), 6000)
+      return () => window.clearTimeout(id)
+    }
+    if (acts.length === log.length) return
+    netReplayingRef.current = true
+    try {
+      for (let i = log.length; i < acts.length; i++) {
+        if (!applyNetAct(acts[i])) { e.onDesync?.(); return }
+        log.push(acts[i])
+      }
+    } finally { netReplayingRef.current = false }
+    if (!isPlaying) {
+      setHasPlaybackStarted(true)
+      setIsPlaying(true)
+      void resumeAudio()
+    }
+    // the bot answers when it is its turn and it plays on this screen
+    const g = gameRef.current, botTurn = !!e.botHere && g.turn() === 'b' && !g.isGameOver()
+    if (botTurn) setIsThinking(true)
+    requestEvaluation(g, botTurn ? activeBotRef.current.skill : undefined, botTurn ? activeBotRef.current.delayMs : undefined)
+  }, [netActs, introPhase, applyNetAct, isPlaying, resumeAudio, requestEvaluation])
 
   const handlePlayerMove = useCallback(
     (move: Move) => {
@@ -1570,6 +1678,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       if (rewardKind) recordReaction(rewardKind === 'best' ? 'playBest' : 'playWorst', 'w', gameCopy.history().length)
       setGame(gameCopy)
       gameRef.current = gameCopy // Ensure ref is updated immediately to prevent race conditions with AI
+      netEmitRef.current(uci, gameCopy.fen())
 
       if (!gameCopy.isGameOver()) setIsThinking(true)
 
@@ -2213,19 +2322,20 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
         style={{ "--city-neon": city.color } as React.CSSProperties}
       >
         <div className="w-full grid grid-cols-[auto_1fr] md:flex md:flex-wrap items-center md:justify-between gap-x-3 gap-y-1.5 px-4 md:px-6 py-2.5 md:py-3">
-          <Button
+          {/* over the Pátio its own buttons end and minimize the match (components/pigchicken/patio-chess.tsx) */}
+          {!embed && <Button
             variant="outline"
             size="icon"
             onClick={onBack}
-            aria-label={t(embed ? "Sair da partida" : "Voltar ao mapa")}
-            title={t(embed ? "Sair da partida" : "Voltar ao mapa")}
+            aria-label={t("Voltar ao mapa")}
+            title={t("Voltar ao mapa")}
             className={cn(
               "col-start-1 row-start-1 md:col-auto md:row-auto shrink-0 pointer-events-auto text-[var(--city-neon)] hover:text-white hover:bg-[var(--city-neon)] hover:border-[var(--city-neon)] hover:shadow-[0_0_10px_var(--city-neon)] active:bg-black/70 active:text-[var(--city-neon)] active:border-[var(--city-neon)] focus-visible:text-[var(--city-neon)] transition-all",
               introPhase < 3 && "relative z-[111]"
             )}
           >
             <GlobeGridIcon maskId="campaign" />
-          </Button>
+          </Button>}
 
           <div
             className={cn(
@@ -2236,7 +2346,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
             )}
             style={{ color: city.color, fontFamily: '"Bitcount Prop Single", sans-serif', fontVariantNumeric: 'tabular-nums' }}
           >
-            <h1 aria-label={`${city.year} ${city.name.toUpperCase()}`} className={cn(BOARD_HEADER_CHIP_CLASS, "min-w-0")}>
+            <h1 aria-label={`${city.year} ${city.name.toUpperCase()}`} data-embed-drag={embed ? "" : undefined} className={cn(BOARD_HEADER_CHIP_CLASS, "min-w-0", embed && "cursor-grab touch-none select-none active:cursor-grabbing")}>
               <span className="truncate">{city.year} {city.name.toUpperCase()}</span>
             </h1>
             {music.tonality && music.baseTonality && music.harmony ? <BoardMusicSelectors cityColor={city.color} tonality={music.tonality} baseTonality={music.baseTonality} currentScaleLabel={music.currentScaleLabel} onTonalityChange={music.setTonality} harmony={music.harmony} onHarmonyChange={music.setHarmony} openDropdown={openDropdown} setOpenDropdown={setOpenDropdown} /> : null}
@@ -2248,8 +2358,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
               {/* over the Pátio the friends come by its own lobby */}
               {!embed && <InviteFriendButton cityId={city.id} cityColor={city.color} />}
 
-              {/* Settings */}
-              <DropdownMenu open={openDropdown === "difficulty"} onOpenChange={open => setOpenDropdown(current => open ? "difficulty" : current === "difficulty" ? null : current)}>
+              {/* Settings (over the Pátio the bot is picked on its avatar) */}
+              {!embed && <DropdownMenu open={openDropdown === "difficulty"} onOpenChange={open => setOpenDropdown(current => open ? "difficulty" : current === "difficulty" ? null : current)}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="outline"
@@ -2293,12 +2403,13 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                     </React.Fragment>
                   ))}
                 </DropdownMenuContent>
-              </DropdownMenu>
+              </DropdownMenu>}
 
               {/* Audio toggle */}
               <div className="flex gap-3">
 
                 <MatchViewControls
+                  fullscreen={!embed}
                   codeOn={codeBackdropOn}
                   onToggleCode={toggleCodeBackdrop}
                   musicOn={musicEngineOn}
@@ -2387,7 +2498,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   undoAnimationKey={undoAnimationKey}
                   mulliganPreviewMoves={mulliganPreviewMoves}
                   orientation={boardOrientation}
-                  playerColor={hotseat ? game.turn() : "w"}
+                  playerColor={netSide === 'w' || netSide === 'b' ? netSide : hotseat ? game.turn() : "w"}
+                  movesDisabled={watching}
                   onMove={handlePlayerMove} 
                   armedPower={armedPower}
                   onPowerTarget={targetPower}
@@ -2466,7 +2578,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   role="img"
                   aria-label={visibleEggs === 1 ? t("1 golden egg for you") : t("{n} golden eggs for you", { n: visibleEggs })}
                   title={visibleEggs === 1 ? t("1 golden egg") : t("{n} golden eggs", { n: visibleEggs })}
-                  avatar={hotseat ? undefined : <CounterAvatar label={t("Your profile")} round onClick={() => setProfileOpen(true)}><OwnChickenAvatar /></CounterAvatar>}
+                  avatar={hotseat || watching ? undefined : <CounterAvatar label={t("Your profile")} round onClick={() => setProfileOpen(true)}><OwnChickenAvatar /></CounterAvatar>}
                   className={cn("self-center transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")}
                 />
               </div>
@@ -2485,7 +2597,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   onMouseEnter: () => playClosedAnalysisHat(0.85), onMouseLeave: () => playClosedAnalysisHat(0.6),
                 },
                 undo: {
-                  disabled: moveHistory.length === 0,
+                  disabled: netLocked || moveHistory.length === 0,
                   onClick: event => {
                     setMulliganPreviewActive(false)
                     playDrum("sd", 0.48)
@@ -2502,7 +2614,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 },
                 freeze: {
                   ref: element => { powerButtonRefs.current.freeze = element },
-                  disabled: !canUseMatchPower(game, 'w') || hasUsedPowerThisTurn(matchPowers, 'freeze', game, 'w'), 'aria-pressed': armedPower === 'freeze',
+                  disabled: watching || !canUseMatchPower(game, powerColor) || hasUsedPowerThisTurn(matchPowers, 'freeze', game, powerColor), 'aria-pressed': armedPower === 'freeze',
                   onPointerDown: event => powerTargeting.onButtonPointerDown('freeze', event),
                   onLostPointerCapture: powerTargeting.onLostPointerCapture,
                   onClick: event => powerTargeting.onButtonClick('freeze', event),
@@ -2510,7 +2622,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 },
                 shield: {
                   ref: element => { powerButtonRefs.current.shield = element },
-                  disabled: !canUseMatchPower(game, 'w') || hasUsedPowerThisTurn(matchPowers, 'shield', game, 'w'), 'aria-pressed': armedPower === 'shield',
+                  disabled: watching || !canUseMatchPower(game, powerColor) || hasUsedPowerThisTurn(matchPowers, 'shield', game, powerColor), 'aria-pressed': armedPower === 'shield',
                   onPointerDown: event => powerTargeting.onButtonPointerDown('shield', event),
                   onLostPointerCapture: powerTargeting.onLostPointerCapture,
                   onClick: event => powerTargeting.onButtonClick('shield', event),
@@ -2585,7 +2697,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                       setMulliganPreviewActive(false)
                       hideCostHint()
                     }}
-                    disabled={moveHistory.length === 0}
+                    disabled={netLocked || moveHistory.length === 0}
                     className="relative size-[38px] p-0 sm:size-[51px] overflow-visible rounded-md transition-all border border-transparent hover:bg-[var(--city-neon)] hover:text-white hover:border-[var(--city-neon)] hover:shadow-[0_0_10px_var(--city-neon)] active:bg-[var(--city-neon)] active:text-black pointer-events-auto cursor-pointer"
                     style={{
                         "--city-neon": city.color,
@@ -2604,7 +2716,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                     onMouseEnter={() => playControlHoverKick(0.536)}
                     onMouseDown={() => playDrum("hh", 1.5)}
                     onPointerLeave={hideCostHint}
-                    disabled={redoStack.length === 0}
+                    disabled={netLocked || redoStack.length === 0}
                     className="relative size-[38px] p-0 sm:size-[51px] overflow-visible rounded-md transition-all border border-transparent hover:bg-[var(--city-neon)] hover:text-white hover:border-[var(--city-neon)] hover:shadow-[0_0_10px_var(--city-neon)] active:bg-[var(--city-neon)] active:text-black pointer-events-auto cursor-pointer"
                     style={{
                         "--city-neon": city.color,
@@ -2620,7 +2732,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                     ref={element => { powerButtonRefs.current.freeze = element }}
                     data-match-power-action="freeze"
                     type="button"
-                    disabled={!canUseMatchPower(game, 'w') || hasUsedPowerThisTurn(matchPowers, 'freeze', game, 'w')}
+                    disabled={watching || !canUseMatchPower(game, powerColor) || hasUsedPowerThisTurn(matchPowers, 'freeze', game, powerColor)}
                     aria-label={t("Congele uma casa por uma rodada")}
                     aria-pressed={armedPower === 'freeze'}
                     title={t("Congele uma casa por uma rodada")}
@@ -2638,7 +2750,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                     ref={element => { powerButtonRefs.current.shield = element }}
                     data-match-power-action="shield"
                     type="button"
-                    disabled={!canUseMatchPower(game, 'w') || hasUsedPowerThisTurn(matchPowers, 'shield', game, 'w')}
+                    disabled={watching || !canUseMatchPower(game, powerColor) || hasUsedPowerThisTurn(matchPowers, 'shield', game, powerColor)}
                     aria-label={t("Proteja uma casa por uma rodada")}
                     aria-pressed={armedPower === 'shield'}
                     title={t("Proteja uma casa por uma rodada")}

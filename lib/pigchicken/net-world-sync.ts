@@ -20,6 +20,7 @@ import { cleanAct, isActKind, netActStore, type NetAct } from './net-acts'
 import { cleanDrops, cleanGives, cleanIds, cleanItems, exportItems, ownedIn, ownedOut, type NetOwned } from './net-items'
 import { cleanDummies, type NetShareMsg } from './net-share'
 import { cleanStageAct, netStageStore, STAGE_ACT_MS, type NetStageAct } from './net-stages'
+import { chessNetOut, receiveChessNet, setChessRole } from './chess-table-store'
 
 const FOES_MS = 100 // the owner's enemies: 10 times a second
 const FULL_MS = 2000 // and everything about them (also right after someone joins)
@@ -65,6 +66,8 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
   // what lies in the owner's world (lib/pigchicken/net-share.ts): what the owner last said of its items and dummies
   let itemsKey = '', dummiesKey = '', lastShare = 0, lastShareFull = 0, shareOthers = ''
   let lastStages = 0
+  // the Mesas de chickenchess (lib/pigchicken/chess-table-store.ts): when they last went out, and to whom
+  let lastChess = 0, lastChessFull = 0, chessOthers = ''
 
   function become(next: NetRole) {
     if (next === 'follower') { combat.yieldShared(); combat.setNetFollower(h => { if (hitsOut.length < 256) hitsOut.push(h) }) }
@@ -81,6 +84,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
     netActStore.clear()
     itemsKey = ''; dummiesKey = ''; lastShareFull = 0; shareOthers = ''
     netStageStore.clear()
+    lastChessFull = 0; chessOthers = ''
   }
 
   return {
@@ -96,6 +100,8 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       const online = s.status === 'online' && !!s.info && s.myPid !== null
       const next: NetRole = !online ? 'off' : s.info!.ownerPid === s.myPid ? 'owner' : 'follower'
       if (next !== role) become(next)
+      // the Mesas de chickenchess: decided by the owner, only through a server that relays it (else each browser its own)
+      setChessRole(role === 'off' || !netCan('share') ? 'local' : role, role === 'off' ? -1 : s.myPid!)
       if (role === 'off') { mine.become('off', -1); return [] }
       const others = s.info!.players.filter(p => p.pid !== s.myPid)
       mine.become(netCan('mine') ? role : 'off', s.myPid!)
@@ -156,6 +162,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
         else if (m.type === 'share') {
           const sh = m.share as NetShareMsg | null
           if (!sh || typeof sh !== 'object' || !others.some(p => p.pid === m.pid)) continue
+          if (sh.ct) receiveChessNet(m.pid, sh.ct, m.pid === s.info!.ownerPid)
           if (role === 'follower' && m.pid === s.info!.ownerPid) {
             // the owner's items and dummies; the items it gave this browser's players, the ones already gone
             if (sh.items?.l) combat.importNetItems(cleanItems(sh.items.l, DEFAULT_ITEMS))
@@ -279,6 +286,16 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
         if (full || dk !== dummiesKey) { msg.dm = dm; dummiesKey = dk }
         if (msg.items || msg.dm) sendNetShare(msg)
       }
+      // the Mesas de chickenchess: a follower's requests as they come, the owner's tables when they change, every 2 s
+      // and when someone joins
+      if (netCan('share') && others.length && now - lastChess >= OUT_MS) {
+        lastChess = now
+        const key = others.map(p => p.pid).join(',')
+        const full = key !== chessOthers || now - lastChessFull >= FULL_MS
+        if (full) { chessOthers = key; lastChessFull = now }
+        const ct = chessNetOut(full, now)
+        if (ct) sendNetShare({ ct })
+      }
       mine.frame(now, others.map(p => p.pid))
       if (role === 'owner' && others.length && now - lastFoes >= FOES_MS) {
         lastFoes = now
@@ -291,7 +308,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       }
       return spawns
     },
-    dispose() { off(); mine.dispose(); if (role !== 'off') become('off') },
+    dispose() { off(); mine.dispose(); if (role !== 'off') become('off'); setChessRole('local', -1) },
   }
 }
 export type NetWorldSync = ReturnType<typeof createNetWorldSync>

@@ -16,10 +16,12 @@ interface MatchViewControlsProps {
   onToggleMusic: () => void
   /** The Preferences menu sits between the code and music toggles. */
   preferences: ReactNode
+  /** Maximizar (off over the Pátio, which has its own) */
+  fullscreen?: boolean
 }
 
 /** Code/Debug, Preferences, music and fullscreen buttons of the match header. */
-export function MatchViewControls({ codeOn, onToggleCode, musicOn, onToggleMusic, preferences }: MatchViewControlsProps) {
+export function MatchViewControls({ codeOn, onToggleCode, musicOn, onToggleMusic, preferences, fullscreen = true }: MatchViewControlsProps) {
   const t = useT()
   const { isFullscreen, toggleFullscreen } = useFullscreen()
   return <>
@@ -46,7 +48,7 @@ export function MatchViewControls({ codeOn, onToggleCode, musicOn, onToggleMusic
     >
       <Music2 className={cn("w-4 h-4", !musicOn && "opacity-35")} />
     </Button>
-    <Button
+    {fullscreen && <Button
       variant="outline"
       size="icon"
       onClick={toggleFullscreen}
@@ -55,6 +57,6 @@ export function MatchViewControls({ codeOn, onToggleCode, musicOn, onToggleMusic
       className={MATCH_HEADER_BUTTON_CLASS}
     >
       {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
-    </Button>
+    </Button>}
   </>
 }

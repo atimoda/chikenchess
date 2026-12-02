@@ -7,8 +7,20 @@ const RECENT = [
   {
     version: '2.22.0',
     date: '02/12/2026',
-    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira',
+    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot',
     groups: [
+      { title: 'Pátio: Mesa de chickenchess online', items: [
+        'Corrigido: dois players em navegadores diferentes davam “Entrar na fila” e nada acontecia. Agora a fila e a partida passam pelo lobby online: quando os dois banquinhos têm alguém, a contagem começa para os dois, e cada um joga o seu lado na própria tela.',
+        'Corrigido: em pé em cima do assento do banquinho, a opção de Usar (entrar na fila, iniciar contra o bot) não aparecia; só funcionava no chão junto dele.',
+        'Quem passa perto da mesa vê o tabuleiro da partida aberto, também contra o bot, e qualquer player pode entrar no banquinho do bot e apertar Usar em “Entrar no jogo no lugar do bot”: a partida segue do mesmo lance contra ele.',
+        'Contra o bot, quem joga fica sempre com as brancas, no banquinho da esquerda.',
+        'Na partida da mesa saíram o dropdown do bot (ele se escolhe no avatar), o botão do globo e o Maximizar. No lugar do globo ficam “Encerrar partida” (X) e, para quem joga contra outra pessoa ou só assiste, “Minimizar partida”.',
+        'Minimizar partida: o tabuleiro encolhe para dentro do tampo da mesa, num funil parecido com uma janela indo para o Dock, e a música para, só na sua tela; Usar no banquinho ou junto da mesa abre de novo. Quando a partida começa, o tabuleiro sai de dentro da mesa do mesmo jeito.',
+        'Encerrar partida contra outra pessoa é desistir: quem encerra não ganha nada e o adversário vence e leva a Chave de ouro. Quem sai do lobby no meio da partida também perde.',
+        'Arraste o título da partida (o nome da cidade) para mudar onde ela fica na sua tela; o tamanho do tabuleiro muda pelas alças dele. Cada player ajusta a sua tela, sem mudar a dos outros.',
+        'Quando a partida começa, a câmera centraliza a mesa e os dois bonecos são arrastados até os banquinhos, onde ficam sentados enquanto o tabuleiro está aberto.',
+        'As peças em cima da mesa agora seguem o jogo, vistas de lado: bagunçadas sem partida, o lado de quem senta se arruma, e durante a partida cada peça fica na casa do jogo, com as capturadas deitadas ao lado do tabuleiro.',
+      ] },
       { title: 'Pátio: Marimbula', items: [
         'Novo instrumento: a Marimbula, uma caixa de madeira com teclas de madeira tocadas com o polegar, parente da kalimba. O som é curto e seco, de madeira, com a batida da caixa por baixo.',
         'Escala própria (Marimbula): as madeirinhas ficam em volta do boneco, uma por nota da escala da zona a partir da tônica. A mais grave e mais longa aponta para baixo; as seguintes vão alternando de um lado e do outro, cada vez mais curtas e agudas, até a mais curta no alto, como numa kalimba.',

@@ -3,10 +3,16 @@
 // half, the radius of its music on the right half) that change like an airport board; over the table, the photo of
 // the city picked; over each stool, the name of who is in its queue (or "Bot"); under the stool a player of this
 // screen stands on, what Usar does there.
+//
+// The pieces on the table follow the table: seen from the side (the white pieces at the left stool, the a-file at the
+// back), messed up with no match; the side of a player who sits down sets itself up, and during the match they
+// stand where the match has them, the taken ones lying beside the board. They slide from one place to the next.
 import { cities, getCityById } from "@/lib/cities-data"
-import { CHESS_RANDOM, CHESS_TAG_H, CHESS_PROMPT_LABELS, chessRadiusLabel, chessStool, chessTop, isBot, whoOf, type ChessOption, type ChessSide } from "@/lib/pigchicken/chess-table"
+import { CHESS_RANDOM, CHESS_START_FEN, CHESS_TAG_H, CHESS_PROMPT_LABELS, chessRadiusLabel, chessStool, chessTop, chessWhoParts, isBot, whoOf, type ChessOption, type ChessSide, type ChessTableState } from "@/lib/pigchicken/chess-table"
 import { chessTableStore, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
+import { getNetState } from "@/lib/chicken/online-room"
+import { PLAYER_COLORS } from "@/lib/chicken/lobby"
 import { chessHints } from "../chess-table-play"
 import { type Ctx } from "./shared"
 import { t as tr } from "@/lib/i18n"
@@ -79,19 +85,119 @@ function drawTable(ctx: Ctx, b: ChessTableBox, camX: number) {
   // the top
   ctx.fillStyle = WOOD_LIGHT; ctx.beginPath(); ctx.roundRect(l - 6, t.top, w + 12, t.bottom - t.top, 3); ctx.fill()
   ctx.fillStyle = "rgba(255,255,255,0.14)"; ctx.fillRect(l - 4, t.top + 2, w + 8, 2)
-  // the board on it, seen from its side: its edge checkered, the pieces standing on it
-  const bw = 152, bl = l + (w - bw) / 2, bt = t.top - 7
-  ctx.fillStyle = "#1c1410"; ctx.fillRect(bl - 3, bt - 1, bw + 6, 8)
-  for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? "#3b2b22" : "#e9dcc4"; ctx.fillRect(bl + (i * bw) / 8, bt + 1, bw / 8, 5) }
-  const pieces: [number, string, boolean][] = [[0.5, "r", true], [1.5, "n", true], [2.6, "k", true], [3.5, "p", true], [4.6, "p", false], [5.5, "q", false], [6.5, "n", false], [7.5, "r", false]]
-  for (const [i, kind, white] of pieces) drawPiece(ctx, bl + (i * bw) / 8, bt - 1, kind, white)
+  // the board on it, seen from its side: its front edge, its squares going back, the pieces standing on them
+  const bl = l + (w - BOARD_W) / 2, front = t.top - 1
+  ctx.fillStyle = "#1c1410"; ctx.fillRect(bl - 3, front - 1, BOARD_W + 6, 8)
+  for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? "#3b2b22" : "#e9dcc4"; ctx.fillRect(bl + (i * BOARD_W) / 8, front + 1, BOARD_W / 8, 5) }
+  for (let z = 0; z < 8; z++) for (let x = 0; x < 8; x++) {
+    ctx.fillStyle = (x + z) % 2 === 0 ? "#5a4231" : "#e3d3b4"
+    ctx.fillRect(bl + x * SQ, front - 1 - (8 - z) * DZ, SQ, DZ)
+  }
+  const list = stepPieces(b)
+  for (const p of list) drawPiece(ctx, bl + (p.x + 0.5) * SQ, front - 1 - (7.5 - p.z) * DZ, p.kind, p.white, 0.8 + 0.2 * (p.z / 7), p.tip)
 }
 
-// a little piece's silhouette standing at (x, y) (its base)
-function drawPiece(ctx: Ctx, x: number, y: number, kind: string, white: boolean) {
+// ---------- the pieces on the table ----------
+
+const BOARD_W = 152, SQ = BOARD_W / 8, DZ = 2.2
+type PieceKind = "p" | "n" | "b" | "r" | "q" | "k"
+// a piece on the table: along the table (x: 0 the first rank, at the left stool; 8 the last), going back (z: 0 the
+// a-file, at the back, to 7) and how far it lies over (tip, radians); where it goes next
+type Piece = { kind: PieceKind; white: boolean; x: number; z: number; tip: number; tx: number; tz: number; ttip: number }
+type TablePieces = { list: Piece[]; key: string; at: number }
+const tables = new Map<string, TablePieces>()
+const START: [PieceKind, boolean][] = []
+for (const ch of "rnbqkbnrpppppppp") START.push([ch as PieceKind, true])
+for (const ch of "rnbqkbnrpppppppp") START.push([ch as PieceKind, false])
+
+// a little random of its own for each table: the same mess every time it is messed up
+function mulberry(seed: number) {
+  return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0 }
+
+// the squares of a position (FEN): [kind, white, x, z]
+function squaresOf(fen: string): [PieceKind, boolean, number, number][] {
+  const out: [PieceKind, boolean, number, number][] = []
+  fen.split(" ")[0].split("/").forEach((row, r) => {
+    let c = 0
+    for (const ch of row) {
+      if (/\d/.test(ch)) { c += Number(ch); continue }
+      out.push([ch.toLowerCase() as PieceKind, ch === ch.toUpperCase(), 7 - r, c])
+      c++
+    }
+  })
+  return out
+}
+
+// where each piece of a table goes now: [kind, white, x, z, tip] for the ones set up; the rest are messed up
+function targetsOf(id: string, st: ChessTableState): { set: [PieceKind, boolean, number, number][]; mess: (white: boolean) => boolean; key: string } {
+  const m = st.match
+  if (st.phase !== "idle" && m) return { set: squaresOf(m.fen), mess: () => false, key: `m:${m.serial}:${m.fen}` }
+  // no match: the side of whoever sits down sets itself up
+  const all = squaresOf(CHESS_START_FEN), w = !!st.seats[0], k = !!st.seats[1]
+  return { set: all.filter(([, white]) => (white ? w : k)), mess: white => !(white ? w : k), key: `q:${w}:${k}` }
+}
+
+function stepPieces(b: ChessTableBox): Piece[] {
+  const st = chessTableStore.state(b.id), now = performance.now()
+  let tp = tables.get(b.id)
+  const target = targetsOf(b.id, st)
+  if (!tp) {
+    // a new table: messed up from the start
+    const rnd = mulberry(hash(b.id))
+    tp = { list: START.map(([kind, white]) => { const x = -0.6 + rnd() * 9.2, z = rnd() * 7.5, tip = rnd() < 0.4 ? (rnd() < 0.5 ? -1 : 1) * Math.PI / 2 : 0; return { kind, white, x, z, tip, tx: x, tz: z, ttip: tip } }), key: "", at: now }
+    tables.set(b.id, tp)
+  }
+  if (tp.key !== target.key) {
+    tp.key = target.key
+    // each place set up takes the nearest free piece of its kind and color (a promoted pawn: any of its color)
+    const free = new Set(tp.list)
+    const pick = (kind: PieceKind, white: boolean, x: number, z: number, any: boolean) => {
+      let best: Piece | null = null, bd = Infinity
+      for (const p of free) {
+        if (p.white !== white || (!any && p.kind !== kind)) continue
+        const d = (p.x - x) ** 2 + (p.z - z) ** 2
+        if (d < bd) { bd = d; best = p }
+      }
+      return best
+    }
+    const left: [PieceKind, boolean, number, number][] = []
+    for (const sq of target.set) {
+      const p = pick(sq[0], sq[1], sq[2], sq[3], false)
+      if (p) { free.delete(p); p.tx = sq[2]; p.tz = sq[3]; p.ttip = 0 } else left.push(sq)
+    }
+    for (const sq of left) { const p = pick(sq[0], sq[1], sq[2], sq[3], true); if (p) { free.delete(p); p.kind = sq[0]; p.tx = sq[2]; p.tz = sq[3]; p.ttip = 0 } }
+    // the others: messed up (no match) or lying beside the board, each color at its own side (taken)
+    const rnd = mulberry(hash(`${b.id}:${target.key.startsWith("m:") ? "taken" : "mess"}`))
+    const taken = { w: 0, b: 0 }
+    for (const p of free) {
+      if (target.mess(p.white)) { p.tx = -0.6 + rnd() * 9.2; p.tz = rnd() * 7.5; p.ttip = rnd() < 0.4 ? (rnd() < 0.5 ? -1 : 1) * Math.PI / 2 : 0; continue }
+      const n = p.white ? taken.w++ : taken.b++
+      p.tx = p.white ? -0.9 - Math.floor(n / 8) * 0.9 : 8.9 + Math.floor(n / 8) * 0.9
+      p.tz = (n % 8) * 0.95
+      p.ttip = (p.white ? -1 : 1) * Math.PI / 2
+    }
+    tp.list.sort((a, c) => a.tz - c.tz)
+  }
+  const dt = Math.min(0.1, (now - tp.at) / 1000), k = 1 - Math.exp(-dt * 7)
+  tp.at = now
+  for (const p of tp.list) { p.x += (p.tx - p.x) * k; p.z += (p.tz - p.z) * k; p.tip += (p.ttip - p.tip) * k }
+  // the ones at the back first
+  tp.list.sort((a, c) => a.z - c.z)
+  return tp.list
+}
+
+// a little piece's silhouette standing at (x, y) (its base), at a size, lying over by `tip` (radians)
+function drawPiece(ctx: Ctx, x: number, y: number, kind: string, white: boolean, size = 1, tip = 0) {
+  ctx.save()
+  ctx.translate(x, y)
+  if (tip) { ctx.translate(Math.sign(tip) * 3 * size * Math.min(1, Math.abs(tip)), 0); ctx.rotate(tip) }
+  ctx.scale(size * 0.8, size * 0.8)
+  x = 0; y = 0
   ctx.fillStyle = white ? "#f4efe2" : "#1d1a18"
   ctx.strokeStyle = white ? "#7d7261" : "#d6cbb8"; ctx.lineWidth = 0.8
-  const h = kind === "k" ? 26 : kind === "q" ? 24 : kind === "p" ? 13 : 18
+  const h = kind === "k" ? 26 : kind === "q" ? 24 : kind === "p" ? 13 : kind === "b" ? 20 : 18
   ctx.beginPath()
   ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.lineTo(x + 4, y - 3); ctx.lineTo(x + 2.4, y - h + 6); ctx.lineTo(x - 2.4, y - h + 6); ctx.lineTo(x - 4, y - 3); ctx.closePath()
   ctx.fill(); ctx.stroke()
@@ -100,8 +206,10 @@ function drawPiece(ctx: Ctx, x: number, y: number, kind: string, white: boolean)
   else if (kind === "r") ctx.rect(x - 4, y - h, 8, 6)
   else if (kind === "n") { ctx.moveTo(x - 3, y - h + 7); ctx.lineTo(x - 2, y - h); ctx.lineTo(x + 5, y - h + 3); ctx.lineTo(x + 3, y - h + 7); ctx.closePath() }
   else if (kind === "q") { ctx.arc(x, y - h + 4, 4, 0, Math.PI * 2); ctx.moveTo(x + 1.6, y - h - 1); ctx.arc(x, y - h - 1, 1.6, 0, Math.PI * 2) }
+  else if (kind === "b") { ctx.ellipse(x, y - h + 4, 3.2, 4.6, 0, 0, Math.PI * 2); ctx.moveTo(x + 1.2, y - h - 1.4); ctx.arc(x, y - h - 1.4, 1.2, 0, Math.PI * 2) }
   else { ctx.arc(x, y - h + 5, 4, 0, Math.PI * 2); ctx.rect(x - 0.8, y - h - 4, 1.6, 6); ctx.rect(x - 2.6, y - h - 2.2, 5.2, 1.6) }
   ctx.fill(); ctx.stroke()
+  ctx.restore()
 }
 
 // the options as tags hanging under the top, each on its half; a new value comes in from above as the old one leaves
@@ -155,6 +263,18 @@ function drawPhoto(ctx: Ctx, b: ChessTableBox, camX: number, now: number) {
   ctx.restore()
 }
 
+// the name over a stool: a player of this screen by her name here, one of another browser by that browser's name (with
+// her number when it has more than one), the bot
+function seatName(who: string | null, bot: boolean, people: { names?: Record<string, string>; colors?: Record<string, string> }) {
+  if (bot || who === null) return { name: "Bot", color: "#9fd3ff" }
+  const local = chessTableStore.local(who)
+  if (local !== null) return { name: people.names?.[local] ?? local, color: people.colors?.[local] ?? "#ffffff" }
+  const { pid, local: id } = chessWhoParts(who), p = getNetState().info?.players.find(o => o.pid === pid)
+  if (!p) return { name: "…", color: "#ffffff" }
+  const n = /^p(\d+)$/.exec(id)?.[1]
+  return { name: p.chickens > 1 && n ? `${p.name} ${n}` : p.name, color: PLAYER_COLORS[p.color % PLAYER_COLORS.length] }
+}
+
 // over each stool, who is in its queue (or the bot); under the stool a player of this screen stands on, what Usar does
 function drawSeats(ctx: Ctx, b: ChessTableBox, camX: number, people: { names?: Record<string, string>; colors?: Record<string, string> }) {
   const st = chessTableStore.state(b.id)
@@ -162,10 +282,10 @@ function drawSeats(ctx: Ctx, b: ChessTableBox, camX: number, people: { names?: R
   for (const side of [0, 1] as ChessSide[]) {
     const s = chessStool(b, side), x = s.cx - camX, o = st.seats[side]
     if (o) {
-      const who = whoOf(o), name = isBot(o) ? "Bot" : people.names?.[who!] ?? who!
+      const { name, color } = seatName(whoOf(o), isBot(o), people)
       ctx.font = "bold 14px ui-monospace, monospace"
       ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,0.75)"; ctx.strokeText(name, x, s.top - 150)
-      ctx.fillStyle = isBot(o) ? "#9fd3ff" : people.colors?.[who!] ?? "#ffffff"; ctx.fillText(name, x, s.top - 150)
+      ctx.fillStyle = color; ctx.fillText(name, x, s.top - 150)
     }
     const hint = chessHints.get(`${b.id}:${side}`)
     if (hint) {

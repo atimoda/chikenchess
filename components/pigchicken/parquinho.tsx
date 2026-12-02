@@ -910,7 +910,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     }
     const minePlay = bindMinePlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], color: who => colorsRef.current?.[who] })
     // the Mesas de chickenchess: their queues, slams, seats and Chaves de ouro (chess-table-play.ts)
-    const chessPlay = bindChessTablePlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])] })
+    const chessPlay = bindChessTablePlay(combat, {
+      engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])],
+      // the browsers still in the online lobby (the owner frees the stools of the ones that left)
+      present: pid => { const info = getNetState().info; return !info || info.players.some(p => p.pid === pid) },
+    })
     setChessCities(chessCityOrder())
     const header = document.querySelector("main header")
     let drawnCamX = NaN, drawnCamY = NaN, drawnZoom = NaN, drawnW = NaN, drawnH = NaN
@@ -1045,6 +1049,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       const leanHalf = viewW / (2 * zoom) - 90
       const camLead = (snapToPortal || forceFollow) && !lean.x ? 0 : lean.x ? leanWithin(lead / zoom + lean.x + Math.sign(lean.x) * S.deadband / zoom, leanHalf, leanHalf) : lead / zoom
       let next = manualView || (st.held && !recenter) ? camX : cameraStep(camX, { mode: lean.x ? 'follow' : cameraMode, worldX, viewW, worldW, zoom, dt: snapToPortal || recenter ? 1 : dt, deadband: (snapToPortal || forceFollow || p1Seated) ? 0 : S.deadband / zoom, lag: snapToPortal || recenter ? 1 : forceFollow ? 12 : S.lag, lead: camLead })
+      // at a Mesa de chickenchess with its board open: the table in the middle of the screen
+      const chessFocus = manualView ? null : chessPlay.focus()
+      if (chessFocus !== null) next = cameraStep(camX, { mode: 'follow', worldX: chessFocus, viewW, worldW, zoom, dt, deadband: 0, lag: 6, lead: 0 })
       const groundScreen = st.height - groundHRef.current
       const worldTop = topRef.current
       const viewCentreY = st.height / 2
