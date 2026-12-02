@@ -4,7 +4,7 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 
 ## Escopo
 
-- Qualquer instrumento com **Nota sustentada no clique** ligado (`ItemDef.sustain`, Itens → Música, logo acima de Arpejo ao arrastar a mira). Padrão: só o Trompete. Não vale com Nota sustentada em feixe (o violino tem a sua nota segurada) nem nas escalas que têm o próprio jeito de tocar (Cordas soltas, Estrela, Bateria); vale nas demais (primária, quintas, tensão, espiral, campo harmônico e Hangdrum, sem o giro na bola).
+- Qualquer instrumento com **Nota sustentada no clique** ligado (`ItemDef.sustain`, Itens → Música, logo acima de Arpejo ao arrastar a mira). Padrão: o Trompete e a Trompa ([horn.md](horn.md), desde 02/12). Não vale com Nota sustentada em feixe (o violino tem a sua nota segurada) nem nas escalas que têm o próprio jeito de tocar (Cordas soltas, Estrela, Bateria); vale nas demais (primária, quintas, tensão, espiral, campo harmônico e Hangdrum, sem o giro na bola).
 - Ligado, o modo de disparo, a rajada e o arpejador do item não valem para Atirar: cada nota começa num aperto ou numa troca de célula.
 - Parquinho, Templo e Vila, local e online, para cada player local e qualquer mira (mouse, toque, analógico, teclas).
 

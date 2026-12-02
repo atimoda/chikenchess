@@ -61,6 +61,13 @@ const RECENT = [
       { title: 'Pátio: Trompete ao soltar a nota', items: [
         'Ao soltar a nota segurada do Trompete não sai mais uma segunda nota: o som da nota segurada só se apaga e o projétil voa para longe. Online, quem assiste vê a nota sair sem tocá-la de novo.',
       ] },
+      { title: 'Pátio: Trompa', items: [
+        'Novo instrumento: a Trompa, o metal redondo e escuro da orquestra, desenhada de lado com a volta do tubo, as três válvulas e a campana larga. O boneco a segura pela boca, com a asa nas alavancas das válvulas.',
+        'O som é de uma trompa de verdade: gravações de trompa nota a nota, afinadas para cada nota do jogo. Notas mais fracas saem mais baixas e mais escuras, como a trompa tocada piano. Na primeira nota, enquanto as gravações carregam, toca uma trompa sintetizada.',
+        'Nota sustentada no clique vem ligada: segurando Atirar, a nota continua soando pelo tempo que for, sai devagar com rastro e voa ao soltar. Sem a opção, cada aperto toca uma nota.',
+        'Toca no registro em que a trompa canta (de Mi3 a Lá4) com as cinco escalas dos instrumentos, e a nova voz Trompa pode ser escolhida em qualquer instrumento.',
+        'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor. O limite do inventário passou de 32 para 34 itens, para caber todos os itens.',
+      ] },
     ],
   },
   {
