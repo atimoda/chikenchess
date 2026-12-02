@@ -32,8 +32,13 @@ import type { Combat } from "@/lib/pigchicken/combat"
 import type { Swing } from "@/lib/pigchicken/swing"
 import { rigSwing } from "@/components/pigchicken/draw/effects"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
+import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
 import { liveZoneEffectsAt } from "@/lib/pigchicken/zone-physics"
 
+// The others' chickens and chicks stand on the world's ground wherever the Pátio's camera puts it on the screen, as
+// the Parquinho does for this screen's own: their shadows look for the floor below them from it (with the camera
+// fixed to the page's ground, the zoom-out or a camera gone up left their shadows floating above them)
+const worldGround = () => stageHeight() - WORLD_GROUND_Y - liveCamera.y
 // the Zona where another browser's chicken stands, as this one sees it: its x-ray look (and its gravity, though
 // her moves come from her own browser)
 const zoneFx = (engine: ChickenEngine) => { const s = engine.getMotionState(); engine.setZoneEffects(liveZoneEffectsAt(s.x + liveCamera.x, s.y - liveCamera.y - 60 * s.scale)) }
@@ -234,6 +239,7 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
         const hidden = c.hidden > now
         if (hidden !== m.hidden) { m.hidden = hidden; m.wrap.style.visibility = hidden ? "hidden" : "visible" }
         m.engine.setCameraZoom(liveCamera.zoom)
+        m.engine.setGroundHeight(worldGround())
         zoneFx(m.engine)
       })
       remotes.current.forEach(r => {
@@ -261,6 +267,7 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
         const housed = houseRoomsStore.netHidden(r.pid, r.slot)
         if (housed !== r.housed) { r.housed = housed; r.wrap.style.visibility = r.tag.style.visibility = housed ? "hidden" : "visible" }
         r.engine.setCameraZoom(liveCamera.zoom)
+        r.engine.setGroundHeight(worldGround())
         zoneFx(r.engine)
         const s = r.engine.getMotionState()
         const z = liveCamera.zoom, cx = stageWidth() / 2, cy = stageHeight() / 2

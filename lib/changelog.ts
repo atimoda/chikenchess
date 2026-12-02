@@ -37,6 +37,9 @@ const RECENT = [
         'Sair de um portal que está dentro de uma casa já deixa o boneco lá dentro; sair de um portal do lado de fora o deixa fora.',
         'No Modo editor tudo continua visível, por cima das fachadas.',
       ] },
+      { title: 'Pátio online: correção', items: [
+        'As sombras dos bonecos e pintinhos dos outros players não flutuam mais no ar com o zoom-out amplo (nem quando a câmera sobe): ficam no chão, embaixo deles.',
+      ] },
     ],
   },
   {
