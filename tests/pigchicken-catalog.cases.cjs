@@ -116,3 +116,13 @@ test('a percussion note rebated plays its drum; a variation\'s deaths and undead
   assert.ok(u, 'it left an undead')
   assert.equal(u.data.params.riseMin, 7); assert.equal(u.data.params.walkSpeed, 12); assert.equal(u.data.params.bird, 'coruja')
 })
+
+test("the rebate's timbre (Timbre do rebate): the band's variations carry their instrument; a saved one keeps a valid voice", () => {
+  assert.equal(cat.BUILTIN_BY_ID.jelly.voice, null, 'the bases: bells')
+  for (const [id, voice] of [['lantern-sax', 'sax'], ['lantern-trompete', 'trumpet'], ['twin-piano', 'grandPiano'], ['jelly-baixo', 'bass'], ['lantern-flauta', 'flute']]) assert.equal(cat.BUILTIN_BY_ID[id].voice, voice, id)
+  for (const id of ['mini-platinela', 'drum-chimbal', 'drum-prato']) assert.ok(cat.BUILTIN_BY_ID[id].drum, `${id} is a drum`)
+  assert.equal(cat.normalizeVariant({ id: 'x', species: 'jelly', voice: 'violin' }).voice, 'violin')
+  assert.equal(cat.normalizeVariant({ id: 'x', species: 'jelly', voice: 'kazoo' }).voice, null)
+  assert.equal(cat.normalizeVariant({ id: 'x', species: 'jelly', voice: 'bells' }).voice, null, 'bells is the default')
+  assert.equal(cat.normalizeVariant({ ...cat.BUILTIN_BY_ID['lantern-sax'], voice: null }).voice, null, 'an edited one can go back to bells')
+})

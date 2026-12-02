@@ -39,14 +39,15 @@ test('the library: the code\'s songs, then the ones saved here; the campaign is 
   store.clear()
   let l = lib.loadLibrary()
   assert.equal(l.picked, lib.CAMPAIGN_ID)
-  assert.deepEqual(l.songs.map(s => s.id), ['teste'])
+  const code = ['teste', 'exemplo-disco', 'exemplo-samba', 'exemplo-rock', 'exemplo-jazz'], n = code.length
+  assert.deepEqual(l.songs.map(s => s.id), code)
   let seen = 0
   const off = lib.subscribeLibrary(() => seen++)
   const copy = lib.saveSongAs(l, l.songs[0], 'Minha Música')
   assert.equal(copy.id, 'minha-musica'); assert.equal(copy.builtin, false); assert.equal(copy.music.zone.id, 'templo-minha-musica')
   l = lib.loadLibrary()
   assert.equal(l.picked, 'minha-musica', 'the copy is picked')
-  assert.equal(l.songs.length, 2)
+  assert.equal(l.songs.length, n + 1)
   assert.ok(seen > 0, 'the panel and the game hear it')
   assert.equal(lib.saveSongAs(l, copy, 'Minha Música').id, 'minha-musica-2', 'ids stay unique')
   l = lib.loadLibrary()
@@ -54,11 +55,11 @@ test('the library: the code\'s songs, then the ones saved here; the campaign is 
   assert.equal(lib.recordScore('minha-musica', 900, 0.9), false, 'only a better score')
   assert.deepEqual(lib.loadLibrary().records['minha-musica'], { score: 1000, accuracy: 0.8 })
   lib.deleteSong(l, 'teste')
-  assert.equal(lib.loadLibrary().songs.length, 3, "the code's can't be deleted")
+  assert.equal(lib.loadLibrary().songs.length, n + 2, "the code's can't be deleted")
   lib.pickSong('minha-musica-2'); l = lib.loadLibrary()
   lib.deleteSong(l, 'minha-musica-2')
   l = lib.loadLibrary()
-  assert.equal(l.songs.length, 2); assert.equal(l.picked, lib.CAMPAIGN_ID, 'deleting the one picked picks the campaign')
+  assert.equal(l.songs.length, n + 1); assert.equal(l.picked, lib.CAMPAIGN_ID, 'deleting the one picked picks the campaign')
   off()
 })
 
@@ -122,3 +123,45 @@ test('each sequencer keeps its own pick (else the one picked last); the Gongo do
   t.step(1 / 60, io({ start: true }))
   assert.equal(t.state.phase, 'intro')
 })
+
+// ---------- the examples (Exemplo): a style in the background, a band of aliens ----------
+const ex = loadTs('lib/pigchicken/example-songs.ts')
+const fanLib = loadTs('lib/pigchicken/fan.ts')
+const cat = loadTs('lib/pigchicken/alien-catalog.ts')
+const tm = loadTs('lib/pigchicken/temple-music.ts')
+
+test('the four examples: each on its own style, the band taking turns, every note in a lane of the fan', () => {
+  assert.deepEqual(ex.EXAMPLE_SONGS.map(s => lib.songStyleOf(s)), ['disco', 'samba', 'rock', 'jazz'])
+  for (const s of ex.EXAMPLE_SONGS) {
+    const lanes = fanLib.fanNotes(s.fan)
+    const notes = s.aliens.flatMap(a => a.notes).sort((a, b) => a.beat - b.beat)
+    for (let i = 1; i < notes.length; i++) assert.ok(notes[i].beat - notes[i - 1].beat >= 0.5, `${s.id}: half a beat between notes (beat ${notes[i].beat})`)
+    for (const n of notes) assert.ok(lanes.includes(n.midi), `${s.id}: ${n.midi} is a lane`)
+    const kinds = new Set(s.aliens.map(a => a.variant))
+    assert.ok(kinds.size >= 4, `${s.id}: several instruments`)
+    for (const a of s.aliens) {
+      assert.ok(cat.BUILTIN_BY_ID[a.variant], `${s.id}: ${a.variant} is in the code's catalogue`)
+      assert.ok(a.notes.length <= 8)
+      assert.equal(a.move === 'pass', a.notes.length < ex.PASS_BELOW, 'the short phrases fly past')
+    }
+    const secs = lib.songSeconds(s)
+    assert.ok(secs >= 85 && secs <= 125, `${s.id}: ${secs}s`)
+    // saved and loaded, it keeps its background
+    const back = lib.normalizeSong({ ...s, cover: lib.DEFAULT_COVER })
+    assert.deepEqual(back.music.zone.ambience, s.music.zone.ambience)
+    assert.equal(tm.playsTempleMusic(back.music.zone), false)
+  }
+})
+
+test('a song\'s background: the Templo, or a style (its beat, bass, chords and feel; the notes keep their lanes)', () => {
+  const t = lib.BUILTIN_SONGS[0]
+  assert.equal(lib.songStyleOf(t), ''); assert.equal(tm.playsTempleMusic(t.music.zone), true)
+  const r = lib.withSongStyle(t, 'reggae')
+  assert.equal(lib.songStyleOf(r), 'reggae'); assert.equal(tm.playsTempleMusic(r.music.zone), false)
+  assert.equal(r.music.zone.root, t.music.zone.root); assert.equal(r.music.zone.bpm, t.music.zone.bpm); assert.deepEqual(r.aliens, t.aliens)
+  assert.deepEqual(r.music.zone.progression, [0, 3, 4, 3])
+  assert.equal(lib.songStyleOf(lib.withSongStyle(r, '')), '')
+  assert.equal(lib.normalizeSong({ ...t, music: { ...t.music, zone: { ...t.music.zone, ambience: { beat: 'none', bass: 'none' } } } }).music.zone.ambience, undefined, 'a silent background is the Templo')
+  assert.equal(lib.songStyleOf(lib.normalizeSong({ ...t, music: { ...t.music, zone: { ...t.music.zone, ambience: { beat: 'rock', bass: 'pad' } } } })), 'propria')
+})
+

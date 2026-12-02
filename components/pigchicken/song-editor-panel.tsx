@@ -19,8 +19,9 @@ import {
   type MoveMode, type SongAlien, type SongLine,
 } from "@/lib/pigchicken/note-stage"
 import {
-  keyName, loadLibrary, normalizeSong, nowPlaying, playDraft, saveSongAs, stopDraft, updateSong, type LibrarySong,
+  keyName, loadLibrary, normalizeSong, nowPlaying, playDraft, saveSongAs, songStyleOf, stopDraft, updateSong, withSongStyle, type LibrarySong,
 } from "@/lib/pigchicken/song-library"
+import { ZONE_STYLES, ZONE_STYLE_GROUPS } from "@/lib/pigchicken/zone-styles"
 import {
   NOTHING, addAlien, addLine, addNote, copyItems, insertPause, isEmpty, laneNotes, laneOf, moveAliens, moveLines, moveNote, movePause, pasteClip, removeItems,
   removeNote, retune, setPauseBars, snapBeat, timelineSpan, updateAlien, updateLine, updatePause, type Clip, type Selection,
@@ -371,6 +372,15 @@ export function SongEditorPanel({ songId, onClose }: { songId: string; onClose: 
           </StepSelect>
           <StepSelect aria-label={t("Escala")} title={t("Escala")} value={z.scale} onChange={e => commit(retune(draft, z.root, e.target.value as ScaleId))} className={field}>
               {(Object.keys(SCALES) as ScaleId[]).map(k => <option key={k} value={k}>{SCALES[k].label}</option>)}
+          </StepSelect>
+          <StepSelect aria-label={t("Fundo")} title={t("Fundo: o arranjo do Templo ou a batida e o baixo de um estilo")} value={songStyleOf(draft)} onChange={e => commit(withSongStyle(draft, e.target.value), undefined, "style")} className={field}>
+            <option value="">{t("Templo")}</option>
+            {songStyleOf(draft) === "propria" && <option value="propria" disabled>{t("Própria")}</option>}
+            {ZONE_STYLE_GROUPS.map(g => (
+              <optgroup key={g} label={t(g)}>
+                {ZONE_STYLES.filter(st => st.group === g).map(st => <option key={st.id} value={st.id}>{t(st.name)}</option>)}
+              </optgroup>
+            ))}
           </StepSelect>
           <label className="flex items-center gap-1.5">{t("Intro")}<input type="number" min={1} max={8} value={draft.introBars} onChange={e => setSong({ introBars: Math.max(1, Math.min(8, Math.round(Number(e.target.value) || 1))) }, "intro")} className={cn(field, "w-12")} />{t("comp.")}</label>
           <input type="color" aria-label={t("Cor")} title={t("Cor")} value={z.color} onChange={e => setZone({ color: e.target.value }, "color")} className="h-8 w-9 cursor-pointer rounded-md border border-white/15 bg-[#0b110e] p-0.5" />

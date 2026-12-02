@@ -50,6 +50,14 @@ const RECENT = [
         'Clicar na linha dos pés ou abaixo dela faz ele andar agachado, como segurando Agachar: ao chegar à beira de uma caixa ou de um chão, desce pela parede em vez de cair e segue até o ponto.',
         'Vale no Pátio (clique esquerdo de mãos vazias e o andar do clique direito) e no globo. Direção, Cima ou Pulo do jogador continuam cancelando a caminhada.',
       ] },
+      { title: 'Pátio: músicas de Exemplo e banda de aliens', items: [
+        'A jukebox e a vitrola ganharam 4 músicas de Exemplo, depois do Teste das Notas: Disco da Galinha, Samba no Pátio, Rock das Ilhas e Café Jazz, cada uma com cerca de um minuto e meio a dois minutos.',
+        'Cada música de Exemplo toca a batida e o baixo do seu estilo por baixo, no lugar do arranjo do Templo, e cada alien é um instrumento da banda: baixo, violão, teclado, trompete, flauta, violino, sax, piano, pizzicato e tambores.',
+        'Rebatida com arma, taco ou asa, a nota toca o instrumento do alien que a atirou. Segurando um instrumento, ela continua tocando o som do seu instrumento.',
+        'Os aliens de frases curtas passam voando e não encostam em você; os de frases longas vêm até você, como antes.',
+        'Catálogo de aliens: novo campo Timbre do rebate e novas variações Sax, Trompete, Violino, Violão, Teclado, Piano, Pizzicato, Platinela, Chimbal e Prato. Baixo, Flauta e Papel passam a tocar o próprio instrumento quando rebatidos com arma, taco ou asa.',
+        'Editor de músicas: novo campo Fundo, para escolher entre o arranjo do Templo e a batida e o baixo de qualquer estilo das zonas. A jukebox mostra o fundo de cada música.',
+      ] },
     ],
   },
   {

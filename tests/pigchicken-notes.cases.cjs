@@ -92,6 +92,20 @@ test('the ambience can set the note a rebate plays; without one it plays the not
   assert.equal(d.noteEvents.find(e => e.kind === 'rebate').midi, 62)
 })
 
+test("the rebate's timbre: an instrument in hand plays its own, a weapon, the taco or the wing the alien's (else bells)", () => {
+  const timbreOf = (setup, timbre) => {
+    const c = createCombat(); setup(c)
+    const n = noteAtTheBlow(c, 0); if (timbre) n.timbre = timbre
+    step(c, { melee: true }); run(c, 0.3)
+    assert.equal(n.state, 'rebated')
+    return n.voice
+  }
+  assert.equal(timbreOf(() => {}, 'sax'), 'sax', 'the wing: the alien\'s')
+  assert.equal(timbreOf(() => {}, undefined), 'bells', 'no timbre: bells')
+  assert.equal(timbreOf(c => c.give('bat'), 'trumpet'), 'trumpet', 'the taco: the alien\'s')
+  assert.equal(timbreOf(c => c.give('flute'), 'sax'), DEFAULT_ITEMS.flute.voice, 'an instrument: its own')
+})
+
 test('a note nobody rebates is missed; the peck only cancels it', () => {
   const c = createCombat()
   const n = c.fireNoteShot({ x: 400, y: -400, vx: 0, vy: 0, midi: 62, color: '#fff', size: 8, glow: 0.5, arriveAt: c.music.time + 0.1, source: 'test' })

@@ -88,7 +88,7 @@ import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { HouseDusk, useHouseDuskFilter } from "@/components/pigchicken/house-dusk"
 import { GONG_X, STAGES as TEMPLE_STAGES, createTemple, type TempleIO } from "@/lib/pigchicken/temple"
-import { TEMPLE_IDLE, playNoteStageSound, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
+import { TEMPLE_IDLE, playNoteStageSound, playsTempleMusic, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
 import { GOAL_DEFAULT, type NoteStage, type NoteStageIO, type NoteStageSound, type StageBy, type StageRequest } from "@/lib/pigchicken/note-stage"
 import { createNoteStages } from "@/lib/pigchicken/note-stages"
 import { rollLoot } from "@/lib/pigchicken/chests"
@@ -1960,7 +1960,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       setMusicVolumes(mixGain("notes"), mixGain("ambience"))
       if (combat.music.family !== zoneShown) { zoneShown = combat.music.family; zoneBanner = 2.5 }
       zoneBanner = Math.max(0, zoneBanner - dt)
-      const templeZone = combat.music.zone.id.startsWith("templo")
+      const templeZone = playsTempleMusic(combat.music.zone)
       // the conductor's clock runs on frames and the sound on the audio clock: how far apart they are is kept
       // smoothed, so what is scheduled ahead lands on the audio clock without the jitter of a frame
       const clockGap = audioTime() - combat.music.time
@@ -1985,7 +1985,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
           // a zone about to fall quiet (its music switched off, or a quiet zone taking over) fades over the bar
           const p = combat.music.pending, fade = p?.quiet && !up.zone.quiet ? 1 - 0.8 * up.step / 16 : 1
           if (cutFamily) ambEntry.at(false, up.step)
-          else if (!up.zone.id.startsWith("templo")) ambience(up.zone, up.step, up.bar, up.chord, up.spb, up.wait + clockFix, ambEntry, fade)
+          else if (!playsTempleMusic(up.zone) && !here?.silent) ambience(up.zone, up.step, up.bar, up.chord, up.spb, up.wait + clockFix, ambEntry, fade)
           else ambEntry.at(false, up.step)
         }
       })

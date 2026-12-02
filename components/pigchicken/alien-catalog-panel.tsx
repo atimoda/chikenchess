@@ -284,6 +284,14 @@ export function AlienCatalogBody() {
                           {(Object.keys(SCALES) as ScaleId[]).map(sc => <option key={sc} value={sc}>{t(SCALES[sc].label)}</option>)}
                         </StepSelect>
                       </label>
+                      {!v.drum && (
+                        <label className="flex items-center justify-between gap-3" title={t("Rebatida com arma, taco ou asa, a nota toca este timbre; com um instrumento na mão, toca o do instrumento")}><span>{t("Timbre do rebate")}</span>
+                          <StepSelect value={v.voice ?? ""} onChange={e => { const s = e.target.value; update(d => { d.voice = (s || null) as VoiceId | null }) }} className={field}>
+                            <option value="">{t("Sinos")}</option>
+                            {(Object.keys(VOICE_LABELS) as VoiceId[]).filter(s => s !== "bells").map(s => <option key={s} value={s}>{t(VOICE_LABELS[s])}</option>)}
+                          </StepSelect>
+                        </label>
+                      )}
                       <label className="flex items-center justify-between gap-3" title={t("Percussão pura: rebater toca este tambor no lugar da nota")}><span>{t("Rebate vira batida")}</span>
                         <StepSelect value={v.drum ?? ""} onChange={e => { const dr = e.target.value; update(d => { d.drum = (dr || null) as Drum | null }) }} className={field}>
                           <option value="">{t("Não (toca a nota)")}</option>

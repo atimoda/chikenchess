@@ -2975,7 +2975,8 @@ export function createCombat() {
       // item's chain of transformations, in the order the note's rule says
       const d = sw.wing ? bareDef() : def()
       const env = noteEnv?.(n, Math.atan2(n.y - origin.y, n.x - origin.x)) ?? null
-      const voice: VoiceId = d.instrument ? d.voice : 'bells'
+      // the timbre: an instrument in hand plays its own; a weapon, the taco or the wing, the alien's (else bells)
+      const voice: VoiceId = d.instrument ? d.voice : n.timbre ?? 'bells'
       const seq: NoteOut = { midi: n.midi, at: 0, dur: grade === 'fora' ? 0.2 : 0.4, vel: grade === 'perfect' ? 0.85 : grade === 'good' ? 0.6 : 0.25, voice }
       // a percussion alien's note: the rebate is a beat
       const notes = n.drum ? [{ midi: n.midi, at: 0, dur: 0.2, vel: Math.max(0.5, seq.vel), drum: n.drum }] : noteSound(n.x, n.y, seq, d.rebateChain, env?.rule ?? n.rule, env)

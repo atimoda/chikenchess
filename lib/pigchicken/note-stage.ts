@@ -484,7 +484,7 @@ export function createNoteStage(catalogOf: () => Catalog = () => BUILTIN_VARIANT
         const rule = def.rule ?? v.rule
         io.fire({
           x: a.x, y: a.y, vx: vel.vx, vy: vel.vy, midi: n.midi, color, size: shot.size, glow: shot.glow, trail: v.shot.trail, arriveAt: arrive, source: SOURCE,
-          ...(rule ? { rule } : {}), ...(v.scale ? { scale: v.scale } : {}), ...(v.drum ? { drum: v.drum } : {}),
+          ...(rule ? { rule } : {}), ...(v.scale ? { scale: v.scale } : {}), ...(v.drum ? { drum: v.drum } : {}), ...(v.voice ? { timbre: v.voice } : {}),
         })
         s.fired++
         t.flash = 0.08; t.tint = color

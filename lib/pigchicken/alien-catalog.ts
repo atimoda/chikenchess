@@ -40,6 +40,7 @@ export type AlienVariant = {
   rule: RebateRule | null // whose transformations count when its notes are rebated (null: the song's)
   scale: ScaleId | null // its rebated notes fit this scale (null: the song's)
   drum: Drum | null // percussion: a rebate plays this drum instead of a note
+  voice: VoiceId | null // Timbre do rebate: its notes rebated with a weapon, the taco or the wing play this voice (an instrument in hand plays its own; null: Sinos)
   death: DeathSounds
   undead: { riseMin: number; riseMax: number; walkSpeed: number; bird: BirdId | null }
   builtin?: boolean // one of the code's (Padrão brings it back; it can't be deleted)
@@ -67,7 +68,7 @@ export function baseVariant(sp: CatalogSpecies): AlienVariant {
     id: sp, name: d.name, species: sp, color: d.color, size: 1, hp: d.hp, points: d.points, magnet: SPECIES_MAGNET[sp],
     move: 'straight', zig: { amp: 60, period: 2 }, turn: 90, pass: 220, after: 2,
     shot: { size: 11, glow: 0.7, color: 'degree', speed: 260, trail: 0.3, harmony: 0, echo: 0 },
-    fire: { voice: 'bells', vel: 0.07 }, rule: null, scale: null, drum: null,
+    fire: { voice: 'bells', vel: 0.07 }, rule: null, scale: null, drum: null, voice: null,
     death: structuredClone(DEATH_SOUNDS[sp] ?? DEATH_SOUNDS.horde),
     undead: { riseMin: UNDEAD_DEFAULTS.riseMin, riseMax: UNDEAD_DEFAULTS.riseMax, walkSpeed: UNDEAD_DEFAULTS.walkSpeed, bird: null },
     builtin: true,
@@ -89,12 +90,12 @@ export const BUILTIN_VARIANTS: AlienVariant[] = [
   ...CATALOG_SPECIES.map(baseVariant),
   // Água-viva
   variant('jelly', 'jelly-sino', msg("Sino"), { magnet: 20, color: '#7bdff2', shot: { color: '#7bdff2', glow: 1, size: 9 }, fire: { voice: 'bells', vel: 0.12 }, death: { physical: drumDeath('wood'), musical: { kind: 'notes', voice: 'bells', shape: 'arp', octave: 2, vel: 0.5 } } }),
-  variant('jelly', 'jelly-baixo', msg("Baixo"), { magnet: 55, color: '#5a4fcf', size: 1.25, hp: 45, shot: { size: 18, speed: 170, glow: 0.5 }, fire: { voice: 'bass', vel: 0.14 }, death: { physical: drumDeath('kick', 1), musical: { kind: 'notes', voice: 'bass', shape: 'note', octave: 0, vel: 0.7 } } }),
+  variant('jelly', 'jelly-baixo', msg("Baixo"), { voice: 'bass', magnet: 55, color: '#5a4fcf', size: 1.25, hp: 45, shot: { size: 18, speed: 170, glow: 0.5 }, fire: { voice: 'bass', vel: 0.14 }, death: { physical: drumDeath('kick', 1), musical: { kind: 'notes', voice: 'bass', shape: 'note', octave: 0, vel: 0.7 } } }),
   variant('jelly', 'jelly-neon', msg("Neon"), { magnet: 8, color: '#7bd88f', move: 'zigzag', zig: { amp: 80, period: 2 }, shot: { glow: 1, trail: 1 } }),
   // Lanterna
-  variant('lantern', 'lantern-flauta', msg("Flauta"), { magnet: 15, color: '#ffd166', after: 0.5, shot: { size: 7, speed: 330 }, fire: { voice: 'flute', vel: 0.1 }, death: { musical: { kind: 'notes', voice: 'flute', shape: 'arp', octave: 1, vel: 0.55 } } }),
+  variant('lantern', 'lantern-flauta', msg("Flauta"), { voice: 'flute', magnet: 15, color: '#ffd166', after: 0.5, shot: { size: 7, speed: 330 }, fire: { voice: 'flute', vel: 0.1 }, death: { musical: { kind: 'notes', voice: 'flute', shape: 'arp', octave: 1, vel: 0.55 } } }),
   variant('lantern', 'lantern-brasa', msg("Brasa"), { magnet: 25, color: '#ff4d2d', shot: { color: '#ff6b35', glow: 0.9, echo: 1, trail: 0.6 }, death: { physical: drumDeath('crash', 0.6) } }),
-  variant('lantern', 'lantern-papel', msg("Papel"), { magnet: 5, color: '#f4f1e8', move: 'pass', pass: 200, shot: { size: 9, glow: 0.4 }, fire: { voice: 'harp', vel: 0.08 }, death: { musical: { kind: 'notes', voice: 'harp', shape: 'note', octave: 1, vel: 0.5 } } }),
+  variant('lantern', 'lantern-papel', msg("Papel"), { voice: 'harp', magnet: 5, color: '#f4f1e8', move: 'pass', pass: 200, shot: { size: 9, glow: 0.4 }, fire: { voice: 'harp', vel: 0.08 }, death: { musical: { kind: 'notes', voice: 'harp', shape: 'note', octave: 1, vel: 0.5 } } }),
   // Casco
   variant('shell', 'shell-taiko', msg("Taiko"), { magnet: 33, hp: 160, shot: { size: 16, speed: 200, glow: 0.6 }, death: { physical: drumDeath('taiko', 1) }, drum: null }),
   // Ímã: pulls every shot and rebated note on the screen to itself (100%), so it holds a lot more harmony
@@ -110,6 +111,17 @@ export const BUILTIN_VARIANTS: AlienVariant[] = [
   variant('drum', 'drum-palmas', msg("Palmas"), { magnet: 15, color: '#f4a261', drum: 'clap', fire: { voice: 'none', vel: 0 }, death: { physical: drumDeath('clap', 1) } }),
   variant('drum', 'drum-caixa', msg("Caixa"), { color: '#e5e5e5', drum: 'snare', fire: { voice: 'none', vel: 0 }, death: { physical: drumDeath('snare', 1) } }),
   variant('drum', 'drum-bumbo', msg("Bumbo"), { magnet: 50, color: '#7a1c1c', size: 1.2, drum: 'kick', fire: { voice: 'none', vel: 0 }, shot: { size: 15, speed: 220 }, death: { physical: drumDeath('kick', 1) } }),
+  // Banda (the example songs' instruments): a weapon, the taco or the wing rebating their notes plays the instrument
+  variant('lantern', 'lantern-sax', msg("Sax"), { voice: 'sax', magnet: 15, color: '#e9a23b', shot: { color: '#e9a23b', glow: 0.9, size: 10, trail: 0.5 }, fire: { voice: 'sax', vel: 0.08 }, death: { physical: drumDeath('crash', 0.5), musical: { kind: 'notes', voice: 'sax', shape: 'arp', octave: 0, vel: 0.5 } } }),
+  variant('lantern', 'lantern-trompete', msg("Trompete"), { voice: 'trumpet', magnet: 15, color: '#ffcf33', shot: { color: '#ffcf33', glow: 1, size: 10, speed: 300 }, fire: { voice: 'trumpet', vel: 0.08 }, death: { physical: drumDeath('crash', 0.6), musical: { kind: 'notes', voice: 'trumpet', shape: 'chord', octave: 0, vel: 0.5 } } }),
+  variant('lantern', 'lantern-violino', msg("Violino"), { voice: 'violin', magnet: 12, color: '#c0392b', move: 'zigzag', zig: { amp: 50, period: 4 }, shot: { color: '#ff7b6b', glow: 0.8, trail: 0.9 }, fire: { voice: 'violin', vel: 0.07 }, death: { musical: { kind: 'notes', voice: 'violin', shape: 'arp', octave: 1, vel: 0.5 } } }),
+  variant('jelly', 'jelly-violao', msg("Violão"), { voice: 'guitar', magnet: 15, color: '#d4a373', shot: { color: '#f2cc8f', size: 10 }, fire: { voice: 'guitar', vel: 0.09 }, death: { physical: drumDeath('wood'), musical: { kind: 'notes', voice: 'guitar', shape: 'arp', octave: 0, vel: 0.55 } } }),
+  variant('jelly', 'jelly-teclado', msg("Teclado"), { voice: 'keys', magnet: 15, color: '#b388eb', shot: { color: '#cdb4f6', glow: 0.8 }, fire: { voice: 'keys', vel: 0.08 }, death: { musical: { kind: 'notes', voice: 'keys', shape: 'chord', octave: 0, vel: 0.5 } } }),
+  variant('twin', 'twin-piano', msg("Piano"), { voice: 'grandPiano', magnet: 15, color: '#f4f1e8', shot: { color: 'degree', glow: 0.6, size: 10 }, fire: { voice: 'grandPiano', vel: 0.07 }, death: { musical: { kind: 'notes', voice: 'grandPiano', shape: 'chord', octave: 0, vel: 0.5 } } }),
+  variant('mini', 'mini-pizzicato', msg("Pizzicato"), { voice: 'pizz', color: '#ff9e7a', shot: { size: 7, speed: 320 }, fire: { voice: 'pizz', vel: 0.08 }, death: { musical: { kind: 'notes', voice: 'pizz', shape: 'arp', octave: 1, vel: 0.5 } } }),
+  variant('mini', 'mini-platinela', msg("Platinela"), { color: '#e5e5e5', shot: { size: 6 }, fire: { voice: 'none', vel: 0 }, drum: 'jingle', death: { physical: drumDeath('jingle', 0.9) } }),
+  variant('drum', 'drum-chimbal', msg("Chimbal"), { color: '#c9d6df', size: 0.9, drum: 'hat', fire: { voice: 'none', vel: 0 }, shot: { size: 8, speed: 300 }, death: { physical: drumDeath('openHat', 1) } }),
+  variant('drum', 'drum-prato', msg("Prato"), { magnet: 30, color: '#ffd166', size: 1.15, drum: 'crash', fire: { voice: 'none', vel: 0 }, shot: { size: 16, glow: 1 }, death: { physical: drumDeath('crash', 1) } }),
   // Dragão
   variant('dragon', 'dragon-fogo', msg("Fogo"), { magnet: 33, color: '#ff6b35', scale: 'harmonicMinor', shot: { color: '#ff6b35', glow: 1, trail: 0.8 } }),
   variant('dragon', 'dragon-jade', msg("Jade"), { color: '#6ee7b7', scale: 'majorPenta', shot: { color: '#6ee7b7' }, fire: { voice: 'bells', vel: 0.1 }, death: { musical: { kind: 'notes', voice: 'bells', shape: 'arp', octave: 1, vel: 0.5 } } }),
@@ -178,6 +190,7 @@ export function normalizeVariant(v: unknown): AlienVariant | null {
   if (s.rule === null || isRebateRule(s.rule)) out.rule = s.rule ?? null
   if (s.scale === null || isScale(s.scale)) out.scale = s.scale ?? null
   if (s.drum === null || isDrum(s.drum)) out.drum = s.drum ?? null
+  if (s.voice === null || isVoice(s.voice)) out.voice = s.voice === 'bells' ? null : s.voice ?? null
   const ph = s.death?.physical
   if (ph?.kind === 'drum' && isDrum(ph.drum)) out.death.physical = { kind: 'drum', drum: ph.drum, vel: out.death.physical.vel }
   const mu = s.death?.musical

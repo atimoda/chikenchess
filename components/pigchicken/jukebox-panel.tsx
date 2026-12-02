@@ -16,7 +16,7 @@ import { FloatingPanel } from "@/components/ui/floating-panel"
 import { coverCanvas } from "@/components/pigchicken/song-cover-draw"
 import {
   CAMPAIGN, CAMPAIGN_ID, COVER_PALETTES, COVER_STYLES, clock, currentJukebox, deleteSong, keyName, loadLibrary, newSong, openMidiGenerator, openSongEditor, pickOf, pickSong, playDraft, playSongNow, playingOn, saveSongAs, stopSongNow,
-  songSeconds, subscribeLibrary, updateSong, type Library, type LibrarySong,
+  songSeconds, songStyleName, subscribeLibrary, updateSong, type Library, type LibrarySong,
 } from "@/lib/pigchicken/song-library"
 import { loadCatalog } from "@/lib/pigchicken/alien-catalog"
 import { SCALES } from "@/lib/pigchicken/music"
@@ -80,6 +80,7 @@ export function JukeboxPanel({ onClose }: { onClose: () => void }) {
       ? [
         ["bpm", String(picked.music.zone.bpm)],
         [msg("Tom"), `${keyName(picked.music.zone.root)} · ${t(SCALES[picked.music.zone.scale].label).toLowerCase()}`],
+        [msg("Fundo"), t(songStyleName(picked))],
         [msg("Duração"), clock(songSeconds(picked))],
         [msg("Notas"), `${noteCount(picked)} · ${t("{n} aliens", { n: picked.aliens.length })}`],
         [msg("Recorde"), record ? `${record.score.toLocaleString("pt-BR")} · ${Math.round(record.accuracy * 100)}%` : "—"],
