@@ -7,6 +7,8 @@ const net = new Map<string, string>()
 // the doors a player of this browser stands at (the door shows it)
 let doors: ReadonlySet<string> = new Set()
 let open: ReadonlySet<string> = new Set()
+// the Modo editor is on: everything inside every house shows
+let editing = false
 const listeners = new Set<() => void>()
 
 const changed = () => {
@@ -21,6 +23,11 @@ export const houseRoomsStore = {
   /** the houses open on this screen */
   get open() { return open },
   isOpen: (house: string) => open.has(house),
+  /** what lies in this room (none: outside) is seen on this screen: its house is open here, or the Modo editor is on */
+  shows: (room: string | null | undefined) => !room || editing || open.has(room),
+  /** this browser's player `who` is in this room (none: outside), where what lies there is hers to take or use */
+  inRoom: (who: string, room: string | null | undefined) => (inside.get(who) ?? null) === (room || null),
+  get editing() { return editing },
   atDoor: (house: string) => doors.has(house),
   /** this browser's players in their houses, by player */
   get inside(): ReadonlyMap<string, string> { return inside },
@@ -38,6 +45,12 @@ export function setHouseRoom(who: string, house: string | null) {
 export function setHouseDoors(houses: readonly string[]) {
   if (houses.length === doors.size && houses.every(h => doors.has(h))) return
   doors = new Set(houses)
+  listeners.forEach(fn => fn())
+}
+
+export function setHouseEditing(on: boolean) {
+  if (on === editing) return
+  editing = on
   listeners.forEach(fn => fn())
 }
 

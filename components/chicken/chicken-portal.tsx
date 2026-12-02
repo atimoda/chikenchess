@@ -225,8 +225,9 @@ export function chickenPortalAvoid(vw: number): [number, number][] {
   return [[vw - right - d - margin, vw]]
 }
 
-// a portal standing in a moving world (the Pátio): its centre x and the ground's y in the world element's units
-export type ChickenPortalWorld = { host: React.RefObject<HTMLElement | null>; x: number; groundY: number; d: number }
+// a portal standing in a moving world (the Pátio): its centre x and the ground's y in the world element's units; z:
+// its stacking in the world (a portal inside a house goes over the house drawn open)
+export type ChickenPortalWorld = { host: React.RefObject<HTMLElement | null>; x: number; groundY: number; d: number; z?: number }
 
 export function ChickenPortal({ engine, href = "/patio", visible = true, world, label = msg("Enter playground?"), modeSwitch = false, id, actors, onEnter, enabled = true, instructionMode = 'hover', birth, closeAfterSpawn = false, holdOpen = false, startClosed = false }: {
   engine: ChickenEngine | null
@@ -592,7 +593,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
       data-chicken-portal
       className={world ? "pointer-events-none absolute transition-opacity duration-700" : "pointer-events-none fixed z-[66] transition-opacity duration-700"}
       style={world
-        ? { width: size, height: size, left: world.x - size / 2, top: world.groundY + 6 - layout.d - PAD, opacity: visible ? OPACITY : 0 }
+        ? { width: size, height: size, left: world.x - size / 2, top: world.groundY + 6 - layout.d - PAD, opacity: visible ? OPACITY : 0, zIndex: world.z }
         : { width: size, height: size, right: layout.right - PAD, bottom: CHICKEN_GROUND_H - 6 - PAD, opacity: visible ? OPACITY : 0 }}
     />
   )

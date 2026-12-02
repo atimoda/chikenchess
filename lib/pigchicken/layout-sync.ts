@@ -3,12 +3,15 @@
 // (Item solto) puts its item in the world once; taken, it does not come back until the Pátio opens again (reset). A
 // rack deleted in the editor becomes a loose item with the same id, which keeps the item already there (and back). A dummy keeps its life
 // and stage while it is moved; a new total life keeps the share it had. Things past a narrow world's end (the Vila's
-// last scene) wait out of the world and come back when the world is made wider.
+// last scene) wait out of the world and come back when the world is made wider. A rack, a loose item or a Baú placed
+// inside a house (its middle in the house's room, lib/pigchicken/house-rooms.ts) belongs to that room: its items lie
+// in there.
 import { cageCap } from './cages'
 import type { Chest, Combat, Target } from './combat'
 import { isFixedKind, type Seat } from './fixed-instruments'
 import { DUMMY_DEFAULTS } from './dummies'
 import { worldEnd, type LayoutElement } from './layout'
+import { elementRoom, houseRooms } from './house-rooms'
 import { rackRefillLimit, rackRespawnDelay } from './racks'
 import { pressRules, withPressRules } from './button-limit'
 
@@ -40,7 +43,7 @@ export function createLayoutSync(combat: Combat) {
   // the fixed instruments (the Harpa): whoever sits at one stays there while it is moved
   const seats = new Map<string, Seat>()
   // each loose item's pickup in the world (undefined once taken) and where it was put
-  const looses = new Map<string, { pickupId?: number; x: number; y: number; item: string }>()
+  const looses = new Map<string, { pickupId?: number; x: number; y: number; item: string; room?: string }>()
   const activePickup = (id: number | undefined) => (id === undefined ? undefined : combat.pickups.find(p => p.id === id))
   // a Gaiola waiting in the world takes the limit its place gives it (none: its model's); the souls in it stay
   const setCageLimit = (p: ReturnType<typeof activePickup>, limit: number | undefined) => { const c = p?.owned.cage; if (p && c) c.cap = cageCap(limit, combat.item(p.owned.item).cageSouls) }
@@ -49,11 +52,13 @@ export function createLayoutSync(combat: Combat) {
   function sync(elements: LayoutElement[], screens: number) {
     const end = worldEnd(screens)
     const seen = new Set<string>()
+    const rooms = houseRooms(elements.filter(el => el.depth || el.x + el.w / 2 < end))
     for (const el of elements) {
       if (el.kind !== 'dummy' && el.kind !== 'rack' && el.kind !== 'loose' && el.kind !== 'button' && el.kind !== 'gong' && el.kind !== 'jukebox' && el.kind !== 'vitrola' && el.kind !== 'resetstone' && el.kind !== 'chest' && !isFixedKind(el.kind)) continue
       seen.add(el.id)
       const cx = el.x + el.w / 2, bottom = el.y + el.h
       const inside = cx < end
+      const room = elementRoom(rooms, el) ?? undefined
       if (isFixedKind(el.kind)) {
         const face = el.params.flip ? -1 : 1
         let s = seats.get(el.id)
@@ -65,7 +70,7 @@ export function createLayoutSync(combat: Combat) {
         const params = el.params.chest!
         let c = chests.get(el.id)
         if (!c) { c = combat.addChest(el.id, inside ? cx : AWAY, bottom, params); chests.set(el.id, c) }
-        c.x = inside ? cx : AWAY; c.y = bottom; c.params = params
+        c.x = inside ? cx : AWAY; c.y = bottom; c.params = params; c.room = room
         continue
       }
       if (el.kind === 'loose') {
@@ -77,16 +82,16 @@ export function createLayoutSync(combat: Combat) {
         if (!l && was) {
           const kept = was.item === item ? activePickup(was.pickupId) : undefined
           combat.racks.splice(combat.racks.indexOf(was), 1); racks.delete(el.id)
-          if (kept) { l = { pickupId: kept.id, x, y, item }; looses.set(el.id, l) }
+          if (kept) { l = { pickupId: kept.id, x, y, item, room: kept.room }; looses.set(el.id, l) }
         }
         if (!l || l.item !== item) {
           if (l) dropPickup(l.pickupId)
-          l = { pickupId: combat.addPickup(x, item, y, el.params.cageSouls), x, y, item }
+          l = { pickupId: combat.addPickup(x, item, y, el.params.cageSouls, room), x, y, item, room }
           looses.set(el.id, l)
-        } else if (l.x !== x || l.y !== y) {
+        } else if (l.x !== x || l.y !== y || l.room !== room) {
           const p = activePickup(l.pickupId)
-          if (p) { p.x = x; p.y = y; p.vy = 0; p.resting = false }
-          l.x = x; l.y = y
+          if (p) { p.x = x; p.y = y; p.vy = 0; p.resting = false; if (room) p.room = room; else delete p.room }
+          l.x = x; l.y = y; l.room = room
         }
         setCageLimit(activePickup(l.pickupId), el.params.cageSouls)
         continue
@@ -107,7 +112,7 @@ export function createLayoutSync(combat: Combat) {
             looses.delete(el.id)
           }
         }
-        r.x = inside ? cx : AWAY; r.y = bottom
+        r.x = inside ? cx : AWAY; r.y = bottom; r.room = room
         r.respawnDelay = rackRespawnDelay(item, el.params.respawnDelay)
         r.refillLimit = rackRefillLimit(el.params.refillLimit)
         // a Gaiola's limit here: the next ones come with it, and the one waiting takes it now

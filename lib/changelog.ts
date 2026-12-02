@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.22.0',
     date: '02/12/2026',
-    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira',
+    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira; itens e portais dentro das casas',
     groups: [
       { title: 'Pátio: Marimbula', items: [
         'Novo instrumento: a Marimbula, uma caixa de madeira com teclas de madeira tocadas com o polegar, parente da kalimba. O som é curto e seco, de madeira, com a batida da caixa por baixo.',
@@ -16,6 +16,13 @@ const RECENT = [
         'No painel Escalas, “Madeirinhas” escolhe quantas são (de 5 a 17, padrão 9) e “Tamanho da mais curta” o comprimento da mais aguda em relação à mais grave.',
         'Nova voz Marimbula (madeira), escolhível em qualquer instrumento, e qualquer instrumento pode ligar a escala Marimbula em Itens → Música → Escalas.',
         'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor.',
+      ] },
+      { title: 'Pátio: itens e portais dentro das casas', items: [
+        'Suportes, Itens soltos, Baús e portais (Par de portais, Portal para outro Pátio, Portal de entrada e Portais de nascimento) colocados inteiros entre as paredes de uma casa em que se entra ficam dentro dela: só aparecem com a casa aberta e só quem entrou pega, abre ou usa.',
+        'Quem está dentro não pega nem usa o que ficou do lado de fora.',
+        'O que cai dentro da casa (o item do Suporte, o que sai do Baú, o que alguém lá dentro solta ou arremessa) fica no cômodo, pousando nos pisos dos andares ou no térreo.',
+        'Sair de um portal que está dentro de uma casa já deixa o boneco lá dentro; sair de um portal do lado de fora o deixa fora.',
+        'No Modo editor tudo continua visível, por cima das fachadas.',
       ] },
     ],
   },

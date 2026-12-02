@@ -29,3 +29,5 @@ Código: `lib/pigchicken/spawn-portals.ts` (puro: chances, redistribuição e so
 
 - Nascer já do lado fechado: hoje toda galinha começa do lado aberto e passa ao fechado quando está dentro de um bloco fechado (ver [Grade de blocos](mine-grid.md)).
 - Renascer num portal: hoje a galinha não morre no Pátio, então o sorteio só acontece ao entrar.
+
+- **Dentro de uma casa (02/12, v2.22.0):** um Portal de nascimento ou o Portal de entrada inteiro entre as paredes de uma casa em que se entra só aparece com a casa aberta; quem nasce ou chega por ele já está dentro da casa, e só quem está dentro usa o Portal de entrada. Regras em [houses.md](houses.md#itens-e-portais-dentro-da-casa-0212-v2220).
