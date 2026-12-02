@@ -51,6 +51,14 @@
     "droneFrom": 0.35,
     "harmonyFrom": 0.7
   },
+  "marimbula": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33,
+    "tines": 9,
+    "tineShort": 0.45
+  },
   "strings": {
     "standbyAfter": 0.5,
     "fadeTime": 1.5,

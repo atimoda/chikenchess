@@ -14,6 +14,7 @@ import { drumKit } from "@/lib/pigchicken/drum-kit"
 import { drumBindName } from "@/lib/pigchicken/drum-input"
 import { drawDrumChart, drumFrame, drumHints } from "./drum-chart"
 import { StarScale, TRIPLE_HOLES, TripleFluteScale, tripleHarmony, type TripleLayout } from "@/lib/pigchicken/instrument-scales"
+import { MarimbulaScale, TINE_BASE, type MarimbulaTine } from "@/lib/pigchicken/instrument-scales"
 import { drawStar, starSeatFrame } from "./star-grid"
 
 
@@ -101,6 +102,10 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   }
   if (chart instanceof TripleFluteScale) {
     drawTriple(ctx, chart, chart.layout(music, { octave: q.octave }), music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn)
+    return
+  }
+  if (chart instanceof MarimbulaScale) {
+    drawMarimbula(ctx, chart.layout(music, { octave: q.octave }), aim === null ? -1 : chart.tineAt(aim), cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof StarScale) {
@@ -438,6 +443,48 @@ function drawTriple(ctx: CanvasRenderingContext2D, chart: TripleFluteScale, lay:
     ctx.strokeStyle = hexA("#ffffff", alpha * 0.4 * lines)
     for (const r of [rDrone, rHarm]) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke() }
     ctx.setLineDash([])
+  }
+  ctx.restore()
+}
+
+// The Marimbula: its wooden tongues around her, each a bar from the bridge (a thin ring) out to its tip, the longest
+// (the lowest) pointing down and the shortest at the top. The wood is the same on all of them; the tip takes its
+// note's degree colour, with the note (and, small above it, the degree) just past it. The tongue she aims at is lit.
+function drawMarimbula(ctx: CanvasRenderingContext2D, tines: MarimbulaTine[], now: number, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn = alpha) {
+  const n = tines.length, rIn = rOut * TINE_BASE
+  const w = Math.max(3, Math.min(rOut * 0.09, 2 * rIn * Math.sin(Math.PI / n) * 0.9))
+  const font = Math.max(8, Math.min(14, rOut * 0.065))
+  ctx.save()
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  if (lines > 0) {
+    ctx.lineWidth = Math.max(1.5, w * 0.35)
+    ctx.strokeStyle = hexA("#3b2414", alpha * 0.8 * lines)
+    ctx.beginPath(); ctx.arc(cx, cy, rIn * 0.92, 0, Math.PI * 2); ctx.stroke()
+  }
+  for (const k of tines) {
+    const on = k.index === now, tip = rOut * k.tip, color = DEGREE_COLORS[(k.degree - 1) % DEGREE_COLORS.length]
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(k.angle)
+    ctx.beginPath()
+    ctx.roundRect(rIn, -w / 2, tip - rIn, w, w / 2)
+    ctx.fillStyle = hexA(on ? "#f2c98a" : "#c8925a", on ? alphaOn * 0.9 : alpha * 0.45)
+    ctx.fill()
+    if (lines > 0) { ctx.lineWidth = 1; ctx.strokeStyle = hexA(on ? color : "#6b4220", (on ? alphaOn : alpha) * 0.7 * lines); ctx.stroke() }
+    ctx.beginPath()
+    ctx.roundRect(tip - Math.min(w * 1.4, (tip - rIn) * 0.3), -w / 2, Math.min(w * 1.4, (tip - rIn) * 0.3), w, w / 2)
+    ctx.fillStyle = hexA(color, on ? alphaOn : alpha * 0.6)
+    ctx.fill()
+    ctx.restore()
+    const r = tip + font * 0.9, x = cx + Math.cos(k.angle) * r, y = cy + Math.sin(k.angle) * r
+    ctx.fillStyle = color
+    ctx.globalAlpha = on ? alphaOn : alpha * 0.8
+    ctx.font = `${on ? "bold " : ""}${Math.round(font)}px monospace`
+    ctx.fillText(k.name, x, y + font * 0.3)
+    ctx.font = `${Math.round(font * 0.7)}px monospace`
+    ctx.fillText(String(k.degree), x, y - font * 0.55)
+    ctx.globalAlpha = 1
   }
   ctx.restore()
 }
