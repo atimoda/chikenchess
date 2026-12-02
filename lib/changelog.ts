@@ -40,6 +40,11 @@ const RECENT = [
       { title: 'Pátio online: correção', items: [
         'As sombras dos bonecos e pintinhos dos outros players não flutuam mais no ar com o zoom-out amplo (nem quando a câmera sobe): ficam no chão, embaixo deles.',
       ] },
+      { title: 'Point and click: escalar e descer', items: [
+        'Clicar acima da linha dos pés do boneco faz ele andar até o ponto segurando Cima: escala as paredes e caixas que encontrar no caminho, passa por cima delas e segue até lá.',
+        'Clicar na linha dos pés ou abaixo dela faz ele andar agachado, como segurando Agachar: ao chegar à beira de uma caixa ou de um chão, desce pela parede em vez de cair e segue até o ponto.',
+        'Vale no Pátio (clique esquerdo de mãos vazias e o andar do clique direito) e no globo. Direção, Cima ou Pulo do jogador continuam cancelando a caminhada.',
+      ] },
     ],
   },
   {

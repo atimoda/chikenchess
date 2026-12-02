@@ -20,3 +20,15 @@ export function autoWalkArrived(dx: number, vx: number, decel: number, tol: numb
 export function autoWalkHeldStill(grounded: boolean, brood: boolean, broodWalk: number, crouch: boolean, crouchSpeed: number) {
   return grounded && ((brood && broodWalk <= 0) || (!brood && crouch && crouchSpeed <= 0))
 }
+
+// The click against the line of her feet (02/12): above it she walks there holding Up, so she climbs whatever she can
+// on the way; at it or below, holding Crouch (Agachar), so she walks crouched and climbs down the walls she can.
+export type AutoWalkHold = 'up' | 'down'
+export const autoWalkHold = (clickY: number, feetY: number): AutoWalkHold => clickY < feetY ? 'up' : 'down'
+
+// Holding Up on the way, the walls she grabs: only one ahead of her (the way she walks), not past the spot, never the
+// limits' walls (the screen's or the world's sides), never a box's side from inside the box (she walks on through
+// it) and never one she was already on in this walk (round a room she would go up and down it forever).
+export function autoWalkGrabs(o: { dir: number; toward: number; wallX: number; goalX: number; limit: boolean; seen: boolean; inside?: boolean }) {
+  return !o.limit && !o.seen && !o.inside && o.dir !== 0 && o.toward === o.dir && (o.wallX - o.goalX) * o.dir <= 0
+}
