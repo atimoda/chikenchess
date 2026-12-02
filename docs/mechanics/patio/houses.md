@@ -76,6 +76,19 @@ Código: `lib/pigchicken/house-rooms.ts` (regras puras), `lib/pigchicken/house-r
 - Os disparos de fora seguem como antes (a opção de a casa bloquear tiros ou notas não mudou) e não há o que acertar dentro.
 - No online, os tiros de um player de outro navegador que nascem dentro de uma casa fechada nesta tela não aparecem; com a casa aberta aqui, aparecem e ficam no cômodo.
 
+### Itens e portais dentro da casa (02/12, v2.22.0)
+
+Código: `elementRoom`/`ROOM_KINDS` em `lib/pigchicken/house-rooms.ts`; `room` de `Pickup`, `Chest` e dos suportes, `setHouseRooms` e `roomLanding` em `lib/pigchicken/combat.ts`; `lib/pigchicken/layout-sync.ts`; `houseRoomsStore.shows`/`inRoom` em `house-rooms-store.ts`; desenho em `components/pigchicken/draw/world.ts`; portais em `components/pigchicken/patio-portals.tsx` (`roomActors`) e `components/chicken/chicken-patio.tsx`; saída de portal em `house-doors.tsx`.
+
+- **O que é do interior:** Suporte de item, Item solto, Baú e os portais (Par de portais, Portal para outro Pátio, Portal de entrada e Portal de nascimento) que ficam inteiros entre as paredes do cômodo de uma casa em que se entra (ver Quais casas), com o meio abaixo do teto do cômodo. Detectado pela posição, a cada mudança do layout: mover o elemento para dentro ou para fora muda a que lado ele pertence. Um elemento atravessando a parede, ou na frente da borda da fachada, fica fora. Alvos, botões, Gongos, Jukeboxes, instrumentos fixos e os demais continuam sempre do lado de fora.
+- **Visto:** o que é do interior só aparece nesta tela enquanto a casa está aberta (um player desta tela dentro dela), por cima do interior. Com a casa fechada, não é desenhado: nem o suporte, nem o item, nem o Baú, nem o anel do portal. No Modo editor tudo aparece, como antes.
+- **Usado:** só um player que está dentro daquela casa pega o item (Pegar, Golpe, Bicada ou passar com Pegar apertado), equipa o igual que já tem, abre o Baú ou entra no portal. Quem está fora não vê nem alcança; quem está dentro não pega nem usa o que está fora, nem o que está em outra casa. As almas não buscam itens de dentro das casas.
+- **Itens no chão do cômodo:** o item do Suporte, o que sai do Baú e o que um player de dentro solta, arremessa ou deixa cair (trocar de item, virar Filhote, sair do jogo, o gancho que cai sem dono) ficam no cômodo e pousam no primeiro piso de andar que cruzam ao cair ou no térreo. Um item que estava numa casa que deixou de existir (apagada, sem porta, movida para a frente) volta a ser de fora e cai pelo mundo.
+- **Mesa do Suporte:** a mesa de um Suporte dentro da casa é plataforma só para quem está dentro (`data-chicken-room` no colisor de `patio-layout.tsx`); quem está fora não a pisa, e o que cai do lado de fora não pousa no tampo dela (`layoutBoxes` a deixa de fora). Dentro, o que cai vai até o piso do cômodo.
+- **Portais:** ao terminar de sair de um portal, o boneco fica dentro da casa em que esse portal está, ou fora se o portal está fora. Vale para o par de portais, o Portal de nascimento, o Portal de entrada (chegar ao Pátio) e a chegada de outro Pátio. Um portal dentro de uma casa aberta é desenhado por cima da casa.
+- **Online:** cada navegador calcula pela posição a casa dos Suportes, Itens soltos, Baús e portais do layout. Os itens no chão levam a casa na lista do dono do lobby e nas entregas dos outros navegadores (`lib/pigchicken/net-items.ts`, 8º campo da lista e 6º da entrega; navegadores antigos ignoram e mostram esses itens fora).
+- Escopo: todos os modos e Pátios, players locais e online.
+
 ### Online
 
 - Cada navegador diz em que casa está cada um dos seus players (mensagem `houses`, quando muda e a cada 2 s). O servidor de jogo repassa aos outros (`server/src/patio-room.mjs`, capacidade `houses`).
@@ -84,9 +97,10 @@ Código: `lib/pigchicken/house-rooms.ts` (regras puras), `lib/pigchicken/house-r
 ### Ainda não cobre
 
 - Golpes de perto, Bicada, raio dos cajados e cocô das aves atravessam a fachada nos dois sentidos.
-- Pintinhos, almas, gaiolas no chão, itens soltos e inimigos não entram: continuam desenhados na frente da fachada.
+- Pintinhos, almas e inimigos não entram: continuam desenhados na frente da fachada. Itens no chão de fora (inclusive gaiolas) continuam na frente da fachada.
+- Alvos de treino, botões, Gongos, Jukeboxes, Vitrolas, instrumentos fixos e as demais entidades do layout ficam sempre fora, mesmo dentro da área da casa.
 - As notas da fase de notas (as que vêm para ser rebatidas) ignoram os cômodos.
-- Não há móveis nem itens próprios do interior.
+- Não há móveis no interior.
 
 ## Prédio e Mureta com cerca (17/11, v2.13.0)
 

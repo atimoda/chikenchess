@@ -30,6 +30,7 @@ import { drawCards } from "./cards"
 import { drawItemBeam, drawItemOutline } from "./item-glow"
 import { itemGlowColor, itemGlowLook, ITEM_GLOW_OFF, type ItemGlow } from "@/lib/pigchicken/item-glow"
 import { drawHooks } from "./hook"
+import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 
 // the temple drawn with the world: its state and which aliens are about to drop a bomb (set every frame)
 // gongs: how each Gongo of the layout looks now (by its button's label); jukeLast: the sequencer struck last (its
@@ -69,9 +70,11 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   const X = (x: number) => x - camX
   const t = performance.now() / 1000
   const floorY = combat.targets.find(t => t.kind === "dummy")?.y ?? WORLD_GROUND_Y
+  // what lies inside a house shows only while that house is open on this screen (or in the Modo editor)
+  const shows = houseRoomsStore.shows
   combat.racks.forEach(r => {
     const x = X(r.x), groundY = r.y ?? floorY
-    if (!visible(r.x, groundY)) return
+    if (!visible(r.x, groundY) || !shows(r.room)) return
     ctx.fillStyle = "#5b4630"; ctx.fillRect(x - 34, groundY - 52, 6, 52); ctx.fillRect(x + 28, groundY - 52, 6, 52)
     ctx.fillStyle = "#7a5f40"; ctx.fillRect(x - 38, groundY - 56, 76, 7)
     ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillText(tr(combat.item(r.item).name).toUpperCase(), x, groundY - 62)
@@ -79,11 +82,11 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     const left = rackCountdown(r)
     if (left) { ctx.textBaseline = "top"; ctx.fillText(left, x, groundY - RACK_ITEM_START); ctx.textBaseline = "alphabetic" }
   })
-  combat.chests.forEach(c => { if (visible(c.x, c.y + 40, 320, 520)) drawChest(ctx, c, X(c.x), t) })
+  combat.chests.forEach(c => { if (visible(c.x, c.y + 40, 320, 520) && shows(c.room)) drawChest(ctx, c, X(c.x), t) })
   combat.seats.forEach(s => { if (!visible(s.x, s.y + 40, 320, 520)) return; if (s.kind === 'drumkit') drawDrumKit(ctx, s, X(s.x), p => combat.seatPulse(s, p)); else if (s.kind === 'grandpiano') drawGrandPiano(ctx, s, X(s.x)); else drawHarp(ctx, s, X(s.x)) })
   const glowLook = itemGlowLook(glow.amount)
   combat.pickups.forEach(p => {
-    if (!visible(p.x, p.y + 40, 160, glowLook ? glowLook.beamH + 40 : 240)) return
+    if (!visible(p.x, p.y + 40, 160, glowLook ? glowLook.beamH + 40 : 240) || !shows(p.room)) return
     const x = X(p.x), y = p.y - 14 - Math.sin(t * 3 + p.id) * 3
     // its column of light (behind it), breathing a little
     if (glowLook) drawItemBeam(ctx, x, p.y, glowLook, itemGlowColor(glow, p.owned.item), 0.92 + 0.08 * Math.sin(t * 2.2 + p.id * 1.7))

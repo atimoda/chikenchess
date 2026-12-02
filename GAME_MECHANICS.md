@@ -18,6 +18,7 @@
 | Piano roll, seções e slides | [Editor](docs/mechanics/editor.md) e [Arranjo global](docs/mechanics/arrangement.md) |
 | Globo, cidades e popups | [Mapa](docs/mechanics/map.md) |
 | Galinha: movimento, pulo, shocking jump, portais do globo | [Movimento da galinha](docs/mechanics/chicken/movement.md) |
+| Galinha: point and click (andar até o ponto clicado, escalando ou descendo conforme a altura do clique) | [Point and click](docs/mechanics/chicken/point-and-click.md) |
 | Galinha: paredes, teto e limites escaláveis, plataformas e fios por baixo, trocar e inverter de lado, Chocar agarrada, cair do grab por dano | [Paredes, teto e fios](docs/mechanics/chicken/climbing.md) |
 | Galinha: controles, teclado, gamepad e Ajustes | [Controles da galinha](docs/mechanics/chicken/controls.md) |
 | Galinha: analógicos (zona morta, ímãs, caminhada lenta, profundidade da mira pelo analógico de movimento) | [Analógicos](docs/mechanics/chicken/analog.md) |
@@ -64,6 +65,7 @@
 | Pátio: arpejo ao arrastar a mira da Harpa de Lira (notas que flutuam em volta e saem com a nota principal, degraus nas folhas do leque, velocidade pela distância da mira, bolinhas na mira) | [Arpejo ao arrastar](docs/mechanics/patio/harp-arpeggio.md) |
 | Pátio: Flauta tripla (três tubos soprados juntos: melodia pela altura da mira, bordão e harmonia pelo alcance, notas lado a lado, voz Flauta nativa) | [Flauta tripla](docs/mechanics/patio/triple-flute.md) |
 | Pátio: Marimbula (madeirinhas de comprimentos diferentes em volta do boneco, em ziguezague como numa kalimba; só a direção da mira escolhe; voz Marimbula (madeira), percussiva) | [Marimbula](docs/mechanics/patio/marimbula.md) |
+| Pátio: Trompa (instrumento de Metais com gravações reais de trompa, nota sustentada no clique ligada, notas seguradas em loop, síntese até as gravações chegarem) | [Trompa](docs/mechanics/patio/horn.md) |
 | Pátio: nota sustentada no clique do Trompete (a nota segue soando e sai devagar com rastro enquanto Atirar está apertado, volume pelo ponto de partida, slide de até 1 tom ao longo da célula, troca de célula começa outra nota, online) | [Nota sustentada](docs/mechanics/patio/sustain-note.md) |
 | Pátio: escala Estrela (12 notas numa estrela de hexágonos, eixo do trítono, realce da escala da zona, toque e arraste, RT analógico, dinâmica pelo movimento, acumulador no Correr: rajada, cascata, tercinas) | [Escala Estrela](docs/mechanics/patio/star-scale.md) |
 | Pátio: Próxima variação (escala, tambor), os checkboxes “Incluir variações” das trocas de item, tambores e pentes das armas (na mira e em volta), a mira espacial dos instrumentos e itens e a Granada de pente infinito | [Variações dos itens](docs/mechanics/patio/item-variations.md) |
@@ -78,6 +80,7 @@
 | Pátio: zumbis (perseguição, mordida e ronda quando a galinha está fora de alcance) | [Zumbis e hordas](docs/mechanics/patio/enemies.md) |
 | Pátio: Templo do Gongo, fase de notas, mortes, pássaros e catálogo de aliens | [Templo](docs/mechanics/patio/temple.md) |
 | Pátio: rebate, transformações, zonas sonoras, jukebox, editor de músicas, MIDI | [Músicas](docs/mechanics/patio/songs.md) |
+| Pátio: músicas de Exemplo (Disco, Samba, Rock, Jazz), fundo da música por estilo, Timbre do rebate dos aliens | [Músicas de Exemplo](docs/mechanics/patio/example-songs.md) |
 | Pátio: fases de notas por zona (pedido, várias zonas ao mesmo tempo, recusa, meta de precisão e corações, parar), Jukebox, Vitrola toca-discos e Gongo como sequenciadores, Debug da fase de notas | [Fases de notas por zona](docs/mechanics/patio/note-stages.md) |
 | Pátio: zonas (nome, gravidade dos planetas, câmera lenta e raio-x), camadas (olho), tags das zonas, música ambiente (drone e percussão), zonas das cenas, paredes com vida | [Zonas e camadas](docs/mechanics/patio/zones.md) |
 | Pátio: ritmos das zonas: microtempo (swing) de cada ritmo, timbres gravados, variações, grade com notas arrastáveis, blocos de variação, knobs do painel | [Ritmos das zonas](docs/mechanics/patio/rhythms.md) |
@@ -106,7 +109,8 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Galinha: controles, teclado, gamepad e ajustes](docs/mechanics/chicken/controls.md) | 29 KB |
 | [Galinha: analógicos](docs/mechanics/chicken/analog.md) | 4 KB |
 | [Galinha: controles de toque](docs/mechanics/chicken/touch.md) | 12 KB |
-| [Galinha: movimento, globo e portais](docs/mechanics/chicken/movement.md) | 26 KB |
+| [Galinha: movimento, globo e portais](docs/mechanics/chicken/movement.md) | 27 KB |
+| [Galinha: point and click](docs/mechanics/chicken/point-and-click.md) | 5 KB |
 | [Galinha: paredes, teto, plataformas por baixo e fios](docs/mechanics/chicken/climbing.md) | 17 KB |
 | [Pintinhos: espécie, estilos, IA de seguir, captura e online](docs/mechanics/chicken/chicks.md) | 6 KB |
 | [Personagens: Pig e Ken](docs/mechanics/chicken/characters.md) | 23 KB |
@@ -164,12 +168,14 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: arpejo ao arrastar da Harpa de Lira](docs/mechanics/patio/harp-arpeggio.md) | 4 KB |
 | [Pátio: Flauta tripla](docs/mechanics/patio/triple-flute.md) | 5 KB |
 | [Pátio: Marimbula](docs/mechanics/patio/marimbula.md) | 4 KB |
+| [Pátio: Trompa](docs/mechanics/patio/horn.md) | 4 KB |
 | [Pátio: nota sustentada no clique do Trompete](docs/mechanics/patio/sustain-note.md) | 4 KB |
 | [Pátio: escala Estrela](docs/mechanics/patio/star-scale.md) | 7 KB |
 | [Pátio: Próxima variação, variações nas trocas e tambores](docs/mechanics/patio/item-variations.md) | 7 KB |
 | [Pátio: players, lobby, chat e online](docs/mechanics/patio/players-and-online.md) | 27 KB |
 | [Pátio online: itens e bonecos compartilhados](docs/mechanics/patio/online-share.md) | 4 KB |
 | [Pátio: rebate, zonas sonoras, jukebox e músicas](docs/mechanics/patio/songs.md) | 20 KB |
+| [Pátio: músicas de Exemplo, fundo por estilo e timbre do rebate](docs/mechanics/patio/example-songs.md) | 6 KB |
 | [Pátio: zonas sonoras, camadas e música ambiente](docs/mechanics/patio/zones.md) | 17 KB |
 | [Pátio: ritmos das zonas (microtempo, timbres, variações e blocos)](docs/mechanics/patio/rhythms.md) | 10 KB |
 | [Pátio: Templo do Gongo, fase de notas, mortes e catálogo de aliens](docs/mechanics/patio/temple.md) | 17 KB |

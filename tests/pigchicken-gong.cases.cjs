@@ -7,15 +7,14 @@ const layout = loadTs('lib/pigchicken/layout.ts')
 const sync = loadTs('lib/pigchicken/layout-sync.ts')
 
 test('a Gongo saved comes back the same; odd values are cleaned and clamped', () => {
-  const g = { hits: 7, lamps: false, forget: 6, stopHits: 0, temple: true }
+  const g = { hits: 7, lamps: false, forget: 6, temple: true }
   assert.deepEqual(gong.normalizeGong(JSON.parse(JSON.stringify(g))), g)
   assert.deepEqual(gong.normalizeGong(null), gong.defaultGong())
   const odd = gong.normalizeGong({ song: 'Não Vale!', hits: 99, title: 'x', lamps: 'sim', forget: -3, stopHits: 40 })
-  assert.ok(!('song' in odd) && !('title' in odd), 'an old song or title is left out: it plays the sequencer of its zone')
+  assert.ok(!('song' in odd) && !('title' in odd) && !('stopHits' in odd), 'an old song, title or stopping strikes are left out')
   assert.equal(odd.hits, gong.GONG_HITS.max)
   assert.equal(odd.lamps, true)
   assert.equal(odd.forget, 0)
-  assert.equal(odd.stopHits, gong.GONG_STOP_HITS.max)
 })
 
 test("the sequencers' goal: no least accuracy, 3 hearts and no prize by default, clamped", () => {
@@ -32,16 +31,21 @@ test("the sequencers' goal: no least accuracy, 3 hearts and no prize by default,
   }
 })
 
-test('strikes: the count starts the song, then (while it plays) the stopping strikes stop it', () => {
-  const p = { ...gong.defaultGong(), hits: 3, stopHits: 2 }
+test('strikes: the count starts the song; while a song plays in its zone they are dull and count nothing', () => {
+  const p = { ...gong.defaultGong(), hits: 3 }
   const run = gong.newGongRun()
   assert.equal(gong.strikeGong(run, p, false), 'count')
   assert.equal(gong.strikeGong(run, p, false), 'count')
   assert.equal(gong.strikeGong(run, p, false), 'start')
   assert.equal(run.hits, 0)
-  assert.equal(gong.strikeGong(run, p, true), 'count')
-  assert.equal(gong.strikeGong(run, p, true), 'stop')
-  assert.equal(gong.strikeGong(run, { ...p, stopHits: 0 }, true), 'dull', 'a Gongo that never stops its song')
+  for (let i = 0; i < 5; i++) assert.equal(gong.strikeGong(run, p, true), 'dull')
+  assert.equal(run.hits, 0, 'the dull strikes leave the count alone')
+  assert.equal(gong.strikeGong(run, p, false), 'count', 'the song over, they count again')
+})
+
+test('only a melee blow presses a Gongo, a Jukebox or a Vitrola (the temple\'s too); other buttons take any hit', () => {
+  for (const label of ['gong', 'gong:a1', 'jukebox', 'jukebox:b2', 'vitrola:c3']) assert.equal(gong.meleeOnlyLabel(label), true, label)
+  for (const label of ['reset', 'aliens', 'zombies', 'pattern', 'zcount', '', undefined]) assert.equal(gong.meleeOnlyLabel(label), false, String(label))
 })
 
 test('time: a count left too long is forgotten (or never, with 0)', () => {

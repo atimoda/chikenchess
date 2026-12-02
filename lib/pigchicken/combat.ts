@@ -51,6 +51,7 @@ import { chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type Pit
 import type { Drum, Held, Vibrato, VoiceId } from './synth'
 import { cleanDummyParams, dummyAnswerMidi, dummyStage, DUMMY_STAGE_MAX, type DummyParams } from './dummies'
 import { canPress, press as pressButton, stepPress, type ButtonPress } from './button-limit'
+import { meleeOnlyLabel } from './gong'
 
 export type AimKind = 'point' | 'stick' | 'none'
 // a string sounding on the Cordas soltas: its sound and its note in flight, the string's own note with the octave
@@ -200,7 +201,15 @@ export type Bullet = {
 // that chicken was last step (bx, by)
 export type Spin = Orbit & { owner: string; id: number; net?: { pid: number; dx: number; dy: number; r: number; bx: number; by: number } }
 // the room of a house for what is fired inside it (lib/pigchicken/house-rooms.ts): its walls and its floor
-export type ShotRoom = { id: string; boxes: Box[]; groundY: number }
+// (and where what lies in it rests: its ground floor and the floors of its storeys)
+export type ShotRoom = { id: string; boxes: Box[]; groundY: number; floors?: readonly number[] }
+// the floor of a room an item falling from py to y this frame lands on: the highest storey's floor it crossed, else the
+// ground floor once it got there; null while it is still falling
+export function roomLanding(room: ShotRoom, py: number, y: number): number | null {
+  let floor: number | null = null
+  for (const f of room.floors ?? []) if (py <= f && y >= f && (floor === null || f < floor)) floor = f
+  return floor ?? (y >= room.groundY ? room.groundY : null)
+}
 export type Boom = { x: number; y: number; r: number; life: number; color?: string }
 export type Tracer = { x1: number; y1: number; x2: number; y2: number; life: number }
 // a bolt of a shock, from one point to another: t counts up from before 0 (it shows a moment after the bolt it comes
@@ -278,10 +287,13 @@ export function combineEffects(list: readonly Effect[]): Effect | null {
   return { ...last, left: Math.max(...list.map(e => e.left)), total: Math.max(...list.map(e => e.total)), speed: list.reduce((k, e) => k * e.speed, 1), accel: list.reduce((k, e) => k * e.accel, 1) }
 }
 // mirror: online, on a browser that does not own the lobby, the owner's id for it (lib/pigchicken/net-items.ts)
-export type Pickup = { id: number; owned: Owned; x: number; y: number; vy: number; resting: boolean; noPick: number; mirror?: number }
+// room: the house it lies in (lib/pigchicken/house-rooms.ts): it rests on that room's floors and only whoever is in
+// there sees it and takes it
+export type Pickup = { id: number; owned: Owned; x: number; y: number; vy: number; resting: boolean; noPick: number; mirror?: number; room?: string }
 // a Baú of the layout (lib/pigchicken/chests.ts): x is its middle, y the floor it stands on. lid: 0 shut … 1 open
 // (eased by the world's step); t: s since it opened; shake: s left of the shiver of a press that could not open it
-export type Chest = { id: string; x: number; y: number; params: ChestParams; open: boolean; lid: number; t: number; shake: number }
+// room: the house it stands in (only whoever is in there opens it)
+export type Chest = { id: string; x: number; y: number; params: ChestParams; open: boolean; lid: number; t: number; shake: number; room?: string }
 // what a player sees of the nearest closed Baú in reach: whether Pegar opens it, and what keeps it shut
 export type ChestNear = { chest: Chest; block: 'key' | 'souls' | null }
 export type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number }
@@ -450,8 +462,9 @@ export function createCombat() {
   // the targets a hook is pulling this frame: their blast motion is the pull's, not the fall's
   const hooked = new Set<Target>()
   let clock = 0, skyFlash = 0
-  // y: the floor the rack stands on (a platform's top), or the ground when unset
-  const racks: { x: number; item: ItemId; t: number; label: string; y?: number; respawnDelay: number; pickupId?: number; spawnX?: number; spawnY?: number; cageSouls?: number; refillLimit?: number; given: number }[] = []
+  // y: the floor the rack stands on (a platform's top), or the ground when unset; room: the house it stands in (its
+  // items lie in there)
+  const racks: { x: number; item: ItemId; t: number; label: string; y?: number; respawnDelay: number; pickupId?: number; spawnX?: number; spawnY?: number; cageSouls?: number; refillLimit?: number; given: number; room?: string }[] = []
   // the Baús of the layout (the layout sync adds, moves and removes them) and the one each local player is next to
   const chests: Chest[] = []
   const chestNear = new Map<string, ChestNear>()
@@ -469,6 +482,10 @@ export function createCombat() {
   const noteShots: NoteShot[] = []
   // the players inside a house, by player: what they fire and throw stays in that room
   const shotRooms = new Map<string, ShotRoom>()
+  // the houses' rooms by house: what lies in one rests on its floors
+  let houseRooms: ReadonlyMap<string, ShotRoom> = new Map()
+  // what lies in that room (none: outside) is the active player's: she is in there too
+  const inHerRoom = (room: string | undefined) => (room ?? null) === (shotRooms.get(active)?.id ?? null)
   const noteEvents: NoteShotEvent[] = []
   let noteEnv: NoteEnvFn | null = null
   let placeEnv: PlaceEnvFn | null = null
@@ -776,7 +793,9 @@ export function createCombat() {
   const itemAsks: number[] = [], itemDrops: Pickup[] = []
   const itemWaits = new Map<number, { who: string; x: number; y: number; equip: boolean; replace: boolean; swap: boolean; t: number }>()
   const ITEM_ANSWER_WAIT = 10 // s an asked item's answer is still taken
-  function dropItem(p: Pickup) {
+  // room: the house it falls in (null: outside), by default the one of the active player
+  function dropItem(p: Pickup, room: string | null = shotRooms.get(active)?.id ?? null) {
+    if (room) p.room = room; else delete p.room
     if (shareRole !== 'follower') pickups.push(p)
     else if (itemDrops.length < 64) itemDrops.push(p)
   }
@@ -901,11 +920,12 @@ export function createCombat() {
       if (b.t >= b.at) { remoteBlows.splice(i, 1); landRemoteBlow(b, ctx) }
     }
   }
-  function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null) {
+  // melee: a blow (Golpe, the staffs' blows) or a Bicada, the only hits a Gongo, a Jukebox or a Vitrola answer to
+  function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null, melee = false) {
     if (t.deadT > 0 || damage <= 0) return
-    // a button: any hit presses it
+    // a button: any hit presses it (the Gongos and the sequencers, only a melee one)
     if (t.kind === 'button') {
-      if (!buttonFree(t)) return
+      if (!buttonFree(t) || (!melee && meleeOnlyLabel(t.label))) return
       // with a limit: pressed down for a moment, then greyed out for the rest of its gap
       if (t.press) { pressButton(t.press); t.flash = Math.min(0.12, t.press.gap) } else t.flash = 0.3
       pressed.push(t.label ?? ''); burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null)
@@ -1116,7 +1136,7 @@ export function createCombat() {
       const k = hooks[i], d = items[k.owned.item], dt = frameDt * timeAt(k.x, k.y)
       const hand = k.remote ? k.home! : bodyOf(k.owner) ? hands.get(k.owner) ?? null : null
       // its owner is gone: it falls where it is
-      if (!hand) { hooks.splice(i, 1); arrives(k.owned); if (!k.remote && !k.owned.out) dropItem({ id: nextId++, owned: k.owned, x: k.x, y: k.y, vy: 0, resting: false, noPick: 0.3 }); continue }
+      if (!hand) { hooks.splice(i, 1); arrives(k.owned); if (!k.remote && !k.owned.out) dropItem({ id: nextId++, owned: k.owned, x: k.x, y: k.y, vy: 0, resting: false, noPick: 0.3 }, k.room?.id ?? null); continue }
       k.hx = hand.x; k.hy = hand.y; k.t += dt
       if (k.phase === 'out') {
         for (let left = k.speed * dt; left > 0 && k.phase === 'out'; left -= HOOK_STEP) {
@@ -1538,7 +1558,7 @@ export function createCombat() {
   const babyRefuses = (item: ItemId) => isBabyNow() && babyRules.noStaffs && !isCage(item) && (isStaff(items[item]) || (ownGroup(item) === 1 && items[item].mag <= 0))
   // a Filhote with its category full: the new one takes the place of the one it had of it, which falls
   const babySwaps = (item: ItemId) => { const g = ownGroup(item); return isBabyNow() && inv.some(o => ownGroup(o.item) === g) && countIn(inv, g) >= capOf(lastBody, g) }
-  const canTake = (p: Pickup) => p.noPick <= 0 && !babyRefuses(p.owned.item) && (!!p.owned.cage || !inv.some(o => o.item === p.owned.item) || inv.some(o => o.item === p.owned.item && o.ammo < (CONSUMABLE_LIMITS[o.item] ?? 0)))
+  const canTake = (p: Pickup) => p.noPick <= 0 && inHerRoom(p.room) && !babyRefuses(p.owned.item) && (!!p.owned.cage || !inv.some(o => o.item === p.owned.item) || inv.some(o => o.item === p.owned.item && o.ammo < (CONSUMABLE_LIMITS[o.item] ?? 0)))
   // when the Filhote's piu can sound again
   let piuCool = 0
 
@@ -1652,14 +1672,14 @@ export function createCombat() {
     if (netOn && chestOpens.length < 16) chestOpens.push(c.id)
     const loot = rollLoot(c.params.loot)
     if (!loot.length) { addText(c.x, top - 16, tr('Vazio'), '#c9ced6'); return }
-    // they jump out of the lid side by side and fall to the floor around it
-    popItems(c.x, top, loot)
+    // they jump out of the lid side by side and fall to the floor around it (in its house, when it stands in one)
+    popItems(c.x, top, loot, c.room ?? null)
   }
   // items jump out of (x, top) side by side and fall to the floor around it (a Baú's loot, a won song's prize)
-  function popItems(x: number, top: number, loot: ItemId[]) {
+  function popItems(x: number, top: number, loot: ItemId[], room: string | null) {
     loot.forEach((item, i) => {
       const off = (i - (loot.length - 1) / 2) * 30
-      dropItem({ id: nextId++, owned: fresh(item), x: x + off, y: top + 10, vy: -rand(420, 560), resting: false, noPick: 0.45 })
+      dropItem({ id: nextId++, owned: fresh(item), x: x + off, y: top + 10, vy: -rand(420, 560), resting: false, noPick: 0.45 }, room)
     })
   }
   let hover: Pickup | null = null
@@ -2109,6 +2129,8 @@ export function createCombat() {
     k: 'b', i: b.item, x: b.x, y: b.y, vx: b.vx, vy: b.vy, sz: b.size, dr: b.drop, rg: b.range, fu: b.fuse, bo: b.bounce, ex: b.explode, ep: b.explodePush, pi: b.pierce,
     ...(b.note ? { n: { m: b.note.midi, c: b.note.color, s: b.note.sym, w: b.note.wave, v: b.note.voice } } : {}), ...(b.ring ? { rn: b.ring } : {}), ...(b.ghost ? { gh: true } : {}),
     ...(b.orbit ? orbitOut(b.orbit) : {}),
+    // (a sustained note let go: it already sounded here while held, so over there it flies silent)
+    ...(b.hold ? { sl: 1 as const } : {}),
   })
   // a spinning note as the others see it: its ball's middle from her body (they put it on her chicken there), the
   // orbit's radius and speed, its seconds (-1: ∞), its number, whether it is still on its way, its angle and ball
@@ -2194,8 +2216,8 @@ export function createCombat() {
           explode: s.ex, explodeDamage: 0, explodePush: s.ep, fuse: s.fu, bounce: s.bo, note, ring: s.rn, ghost: s.gh, remote: true, room,
           ...(s.ob && pid !== undefined ? { orbit: remoteOrbit(s.ob, pid, s) } : {}),
         })
-        // its note, softer than one's own
-        if (note && near && heard < 4) out.note(note.voice, note.midi, 0, d.noteLen, 0.4)
+        // its note, softer than one's own (a sustained note let go flies silent: its sound ended when it was let go)
+        if (note && near && heard < 4 && !s.sl) out.note(note.voice, note.midi, 0, d.noteLen, 0.4)
       }
       if (near && heard++ < 4 && !d.instrument && s.i !== 'piu') sounds.push({ kind: s.k === 'th' ? 'throw' : 'shot', item: s.k === 'th' ? null : s.i })
     }
@@ -2892,7 +2914,7 @@ export function createCombat() {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
       if (Math.abs(diff) > sw.arc / 2 && dist > 10) return
       const hx = cx - Math.sign(dx) * t.w / 2
-      hitTarget(t, sw.damage, Math.sign(dx || 1) * sw.push, hx, cy, 'impact')
+      hitTarget(t, sw.damage, Math.sign(dx || 1) * sw.push, hx, cy, 'impact', true)
       blow.impacts.push({ x: hx - origin.x, y: cy - origin.y, ...(seg ? { t: blow.t } : {}) })
       blow.struck?.add(t)
       hits++
@@ -2955,7 +2977,8 @@ export function createCombat() {
       // item's chain of transformations, in the order the note's rule says
       const d = sw.wing ? bareDef() : def()
       const env = noteEnv?.(n, Math.atan2(n.y - origin.y, n.x - origin.x)) ?? null
-      const voice: VoiceId = d.instrument ? d.voice : 'bells'
+      // the timbre: an instrument in hand plays its own; a weapon, the taco or the wing, the alien's (else bells)
+      const voice: VoiceId = d.instrument ? d.voice : n.timbre ?? 'bells'
       const seq: NoteOut = { midi: n.midi, at: 0, dur: grade === 'fora' ? 0.2 : 0.4, vel: grade === 'perfect' ? 0.85 : grade === 'good' ? 0.6 : 0.25, voice }
       // a percussion alien's note: the rebate is a beat
       const notes = n.drum ? [{ midi: n.midi, at: 0, dur: 0.2, vel: Math.max(0.5, seq.vel), drum: n.drum }] : noteSound(n.x, n.y, seq, d.rebateChain, env?.rule ?? n.rule, env)
@@ -3312,7 +3335,7 @@ export function createCombat() {
     const hers = invOf(f.owner)
     let best: Pickup | null = null, near = f.act.range
     for (const p of pickups) {
-      if (p.owned.cage || p.mirror !== undefined || !p.resting || p.noPick > 0 || Math.hypot(p.x - her.x, p.y - her.y) < SOUL_ACT.fetch.near * her.scale || racks.some(r => r.pickupId === p.id) || freed.some(o => o.job?.item === p)) continue
+      if (p.owned.cage || p.mirror !== undefined || p.room || !p.resting || p.noPick > 0 || Math.hypot(p.x - her.x, p.y - her.y) < SOUL_ACT.fetch.near * her.scale || racks.some(r => r.pickupId === p.id) || freed.some(o => o.job?.item === p)) continue
       const has = hers.find(o => o.item === p.owned.item)
       const g = ownGroup(p.owned.item)
       if (has ? has.ammo >= (CONSUMABLE_LIMITS[has.item] ?? 0) : hers.length >= limit || countIn(hers, g) >= capOf(f.owner === active ? lastBody : loadouts.get(f.owner)?.lastBody, g)) continue
@@ -3538,6 +3561,11 @@ export function createCombat() {
     // a local player left: their souls fly away and their Gaiolas fall where they were, with what is in them
     /** the house that player is inside of (null: outside): what she fires and throws stays in its room */
     setPlayerRoom(id: string, room: ShotRoom | null) { if (room) shotRooms.set(id, room); else shotRooms.delete(id) },
+    /** the houses' rooms, by house: what lies in one that is gone (or no longer one to go into) lies outside again */
+    setHouseRooms(rooms: ReadonlyMap<string, ShotRoom>) {
+      houseRooms = rooms
+      for (const p of pickups) if (p.room && !rooms.has(p.room)) { delete p.room; p.resting = false }
+    },
     drop(id: string) {
       if (id === active) return
       const l = loadouts.get(id)
@@ -3545,7 +3573,7 @@ export function createCombat() {
       seatNear.delete(id)
       if (l) for (const o of l.cages) {
         o.cage!.enterT = Infinity
-        dropItem({ id: nextId++, owned: o, x: (l.lastBody?.x ?? 0) + rand(-50, 50), y: (l.lastBody?.y ?? floorY) - 40, vy: -220, resting: false, noPick: 0.6 })
+        dropItem({ id: nextId++, owned: o, x: (l.lastBody?.x ?? 0) + rand(-50, 50), y: (l.lastBody?.y ?? floorY) - 40, vy: -220, resting: false, noPick: 0.6 }, shotRooms.get(id)?.id ?? null)
       }
       loadouts.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
       // (her spinning notes go with her)
@@ -4061,7 +4089,7 @@ export function createCombat() {
     },
     /** owner: what fell in another browser lies here now, for everyone */
     addNetDrops(list: ReturnType<typeof cleanDrops>) {
-      for (const d of list) pickups.push({ id: nextId++, owned: d.owned, x: d.x, y: d.y, vy: d.vy, resting: false, noPick: d.noPick })
+      for (const d of list) pickups.push({ id: nextId++, owned: d.owned, x: d.x, y: d.y, vy: d.vy, resting: false, noPick: d.noPick, ...(d.room ? { room: d.room } : {}) })
     },
     /** what new souls in a Gaiola that came from another browser take as their ids */
     nextNetId: () => nextId++,
@@ -4080,7 +4108,7 @@ export function createCombat() {
     get enemies() { return targets.filter(t => (t.kind === 'alien' || t.kind === 'zombie') && t.deadT <= 0 && t.state !== 'dead').length },
     // an item on its own in the world (a Pátio's "Item solto"): it falls to the floor there and never comes back
     // (online, a follower: the owner's are the ones on its floor)
-    addPickup(x: number, item: ItemId, y: number, cageSouls?: number) { const id = nextId++; if (shareRole !== 'follower') pickups.push({ id, owned: fresh(item, cageSouls), x, y, vy: 0, resting: false, noPick: 0 }); return id },
+    addPickup(x: number, item: ItemId, y: number, cageSouls?: number, room?: string) { const id = nextId++; if (shareRole !== 'follower') pickups.push({ id, owned: fresh(item, cageSouls), x, y, vy: 0, resting: false, noPick: 0, ...(room ? { room } : {}) }); return id },
     // online: the Baús opened here since the sync last asked
     chestOpens,
     // another browser opened this Baú `t` s ago: it opens here too, with its animation and sound when it is news (the
@@ -4101,7 +4129,7 @@ export function createCombat() {
       sound('chest', null)
       burst(x, top + 20, 18, '#ffd76a', 220, 3)
       addText(x, top - 16, tr('Prêmio!'), '#ffd76a')
-      popItems(x, top, loot)
+      popItems(x, top, loot, null)
     },
     addChest(id: string, x: number, y: number, params: ChestParams): Chest { const c: Chest = { id, x, y, params, open: false, lid: 0, t: 0, shake: 0 }; chests.push(c); return c },
     // cageSouls: a Gaiola's limit of souls on this rack (none: the item's own)
@@ -4326,7 +4354,7 @@ export function createCombat() {
               targets.forEach(t => {
                 if (hit.has(t.id) || t.deadT > 0 || x < t.x - t.w / 2 || x > t.x + t.w / 2 || y < t.y - t.h || y > t.y) return
                 hit.add(t.id)
-                hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact')
+                hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact', true)
               })
               // Dano entre jogadores: the beak hurts the other players here too
               const pal = pvp ? playerAt(x, y, 0, active) : undefined
@@ -4586,7 +4614,7 @@ export function createCombat() {
         const floor = top ? top.y : t.y >= tGround ? tGround : null
         if (floor !== null && t.vy > 0) {
           // another browser's throw: the item lands on that browser's floor, not here
-          if (!t.remote) dropItem({ id: nextId++, owned: t.owned, x: t.x, y: floor, vy: 0, resting: true, noPick: 0.5 })
+          if (!t.remote) dropItem({ id: nextId++, owned: t.owned, x: t.x, y: floor, vy: 0, resting: true, noPick: 0.5 }, t.room?.id ?? null)
           burst(t.x, floor, 6, '#c9b48a', 120, 2)
           thrown.splice(i, 1)
         }
@@ -4632,7 +4660,7 @@ export function createCombat() {
         const her = f.remote ? null : bodyOf(f.owner)
         const home = f.home ?? (her ? { x: her.x, y: her.y - 90 * her.scale } : null)
         // its owner is gone: it falls where it is
-        if (!home) { arrives(f.owned); if (!f.owned.out) dropItem({ id: nextId++, owned: f.owned, x: f.x, y: f.y, vy: 0, resting: false, noPick: 0.3 }); flights.splice(i, 1); continue }
+        if (!home) { arrives(f.owned); if (!f.owned.out) dropItem({ id: nextId++, owned: f.owned, x: f.x, y: f.y, vy: 0, resting: false, noPick: 0.3 }, shotRooms.get(f.owner)?.id ?? null); flights.splice(i, 1); continue }
         const dx = home.x - f.x, dy = home.y - f.y, dist = Math.hypot(dx, dy) || 1
         f.speed = Math.min(f.speed + 2400 * dt, fd.returnSpeed * 1.6)
         if (dist <= Math.max(34, f.speed * dt)) {
@@ -4663,13 +4691,20 @@ export function createCombat() {
         if (world && !p.resting) {
           const py = p.y
           p.vy += ITEM_GRAVITY * gravityAt(p.x, p.y) * dt; p.y += p.vy * dt
-          const top = landing(boxes, p.x, py, p.y, b => b.solid !== false)
-          if (top) { p.y = top.y; p.resting = true; p.vy = 0 }
-          if (p.y >= groundY) { p.y = groundY; p.resting = true; p.vy = 0 }
+          const home = p.room ? houseRooms.get(p.room) : undefined
+          if (home) {
+            // in a house: the first floor of its room it falls through, else its ground floor
+            const floor = roomLanding(home, py, p.y)
+            if (floor !== null) { p.y = floor; p.resting = true; p.vy = 0 }
+          } else {
+            const top = landing(boxes, p.x, py, p.y, b => b.solid !== false)
+            if (top) { p.y = top.y; p.resting = true; p.vy = 0 }
+            if (p.y >= groundY) { p.y = groundY; p.resting = true; p.vy = 0 }
+          }
         }
         if (inReach(reachBox, p.x, p.y) && canTake(p)) {
           if (!hover || Math.abs(p.x - body.x) < Math.abs(hover.x - body.x)) hover = p
-        } else if (p.noPick <= 0 && inReach(reachBox, p.x, p.y) && inv.some(o => o.item === p.owned.item)) {
+        } else if (p.noPick <= 0 && inHerRoom(p.room) && inReach(reachBox, p.x, p.y) && inv.some(o => o.item === p.owned.item)) {
           if (!hoverOwned || Math.abs(p.x - body.x) < Math.abs(hoverOwned.x - body.x)) hoverOwned = p
         }
       }
@@ -4723,7 +4758,7 @@ export function createCombat() {
       // with Correr (the gamepad's X has no other Pegar)
       let nearChest: Chest | null = null
       for (const c of chests) {
-        if (c.open) continue
+        if (c.open || !inHerRoom(c.room)) continue
         // (clinging or hanging upside down: the turned reach, on her body's side of the surface)
         if (clinging ? !inReach({ ...reachBox, l: reachBox.l - CHEST_REACH_X, r: reachBox.r + CHEST_REACH_X }, c.x, c.y)
           : Math.abs(c.x - body.x) > pickupReachX + CHEST_REACH_X || body.y < c.y - 70 - pickupReachY || body.y > c.y + pickupReachY) continue
@@ -4755,8 +4790,9 @@ export function createCombat() {
         if (r.pickupId !== undefined) {
           const active = pickups.find(p => p.id === r.pickupId)
           if (active) {
-            if (r.spawnX !== r.x || r.spawnY !== r.y) {
+            if (r.spawnX !== r.x || r.spawnY !== r.y || active.room !== r.room) {
               active.x = r.x; active.y = (r.y ?? groundY) - RACK_ITEM_START; active.vy = 0; active.resting = false
+              if (r.room) active.room = r.room; else delete active.room
               r.spawnX = r.x; r.spawnY = r.y
             }
             r.t = 0; return
@@ -4770,7 +4806,7 @@ export function createCombat() {
         if (r.t + 1e-9 >= r.respawnDelay) {
           r.pickupId = nextId++; r.given++
           r.spawnX = r.x; r.spawnY = r.y
-          pickups.push({ id: r.pickupId, owned: fresh(r.item, r.cageSouls), x: r.x, y: (r.y ?? groundY) - RACK_ITEM_START, vy: 0, resting: false, noPick: 0 }); r.t = 0
+          pickups.push({ id: r.pickupId, owned: fresh(r.item, r.cageSouls), x: r.x, y: (r.y ?? groundY) - RACK_ITEM_START, vy: 0, resting: false, noPick: 0, ...(r.room ? { room: r.room } : {}) }); r.t = 0
         }
       })
 

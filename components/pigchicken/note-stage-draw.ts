@@ -11,6 +11,7 @@ import type { NoteShot } from "@/lib/pigchicken/note-shots"
 import { multOf } from "@/lib/pigchicken/temple"
 import { drawBanner } from "@/components/pigchicken/temple-draw"
 import { stageWidth } from "@/lib/stage-size"
+import { closePanel, drawCloseX, type CloseBox } from "@/components/pigchicken/draw/close-x"
 
 type Ctx = CanvasRenderingContext2D
 type Target = Combat["targets"][number]
@@ -270,12 +271,14 @@ const JUDGE = {
   miss: { text: msg("PERDEU"), color: "#ff6b5b" }, parry: { text: msg("ANULOU"), color: "#e9e4d0" }, contact: { text: msg("ENCOSTOU"), color: "#ff8c69" },
 } as const
 
-// the HUD: the song, the score, the combo, the afinação bar and the judgement of the last note; the banners
-export function drawNoteStageHud(ctx: Ctx, stage: NoteStage, top: number) {
+// the HUD: the song, the score, the combo, the afinação bar and the judgement of the last note; the banners. While
+// the song plays (and is not a bomb's) an X beside the panel ends it: its box is returned (closeHover: lit)
+export function drawNoteStageHud(ctx: Ctx, stage: NoteStage, top: number, closeHover = false): CloseBox | null {
   const s = stage.state
   const W = stageWidth()
+  let close: CloseBox | null = null
   if (stage.active) {
-    const pw = Math.min(460, W - 32), x0 = Math.round((W - pw) / 2), y0 = top
+    const { pw, x0, closeX } = closePanel(W), y0 = top
     ctx.save()
     ctx.textBaseline = "middle"
     ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.beginPath(); ctx.roundRect(x0, y0, pw, 58, 14); ctx.fill()
@@ -310,11 +313,12 @@ export function drawNoteStageHud(ctx: Ctx, stage: NoteStage, top: number) {
       const k = j.t / 0.7, J = JUDGE[j.grade]
       ctx.globalAlpha = 1 - k; ctx.textAlign = "center"
       ctx.font = `bold ${j.grade === "perfect" ? 20 : 15}px ui-sans-serif, system-ui, sans-serif`
-      ctx.fillStyle = "#000"; ctx.fillText(tr(J.text), W / 2 + 1, y0 + 80 - k * 8 + 1)
-      ctx.fillStyle = J.color; ctx.fillText(tr(J.text), W / 2, y0 + 80 - k * 8)
+      ctx.fillStyle = "#000"; ctx.fillText(tr(J.text), x0 + pw / 2 + 1, y0 + 80 - k * 8 + 1)
+      ctx.fillStyle = J.color; ctx.fillText(tr(J.text), x0 + pw / 2, y0 + 80 - k * 8)
       ctx.globalAlpha = 1
     }
     ctx.restore()
+    if (stage.request?.by !== "bomba") close = drawCloseX(ctx, closeX, y0 + 29, closeHover)
   }
   if (s.banner) drawBanner(ctx, s.banner, top)
   // the lines: in the banner, or in a strip under the score (and the balloons whose speaker is not around); the strip
@@ -344,6 +348,7 @@ export function drawNoteStageHud(ctx: Ctx, stage: NoteStage, top: number) {
     }
     ctx.restore()
   }
+  return close
 }
 
 function wrapText(ctx: Ctx, text: string, maxW: number) {

@@ -6,13 +6,14 @@ import type { BassTone, DroneTone } from './zone-ambience'
 import { RECORD_STOP, recordStopCurve } from './zone-dynamics'
 import { pieceOfMidi } from './drum-kit'
 import { playKit } from './drum-synth'
+import { playHornSample } from './horn-play'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
-  hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'),
+  hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
 // the hangdrum's kinds of sound (its "Tipo de som"): each one a voice below
@@ -162,6 +163,8 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   if (voice === 'kit') return playKit(pieceOfMidi(midi), { at: opts.at, vel: opts.vel })
   const a = ctx()
   if (!a || !bus || noteVol <= 0) return null
+  // the Trompa: its recorded horn once the files are ready (lib/pigchicken/horn-play.ts); the one below until then
+  if (voice === 'horn') { const h = playHornSample(midi, opts); if (h) return h }
   ownVibrato = !opts.vib
   const t = a.currentTime + Math.max(0, opts.at ?? 0)
   const vel = Math.max(0.05, Math.min(1, opts.vel ?? 0.8))
@@ -231,6 +234,23 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       sources.push(knock, box)
       out.gain.setValueAtTime(0.6, t)
       end = t + 0.002 + ring; break
+    }
+    // the Trompa, synthesized (until its recorded notes arrive): a horn's round, dark brass. Two saws a hair apart and a
+    // triangle under them, darkened (the bell turned back, the hand in it) by a low-pass that opens with the lips' buzz
+    // at the attack, more on a loud note; a body around 450 Hz; the note scooping up into tune and a breath at the start
+    case 'horn': {
+      const bright = 0.4 + 0.6 * vel
+      const o1 = osc(a, 'sawtooth', f * 0.97, t), o2 = osc(a, 'sawtooth', f * 1.003 * 0.97, t), o3 = osc(a, 'triangle', f * 0.97, t)
+      for (const [o, r] of [[o1, 1], [o2, 1.003], [o3, 1]] as const) { o.frequency.exponentialRampToValueAtTime(f * r, t + 0.06); track(o.frequency, r) }
+      const g3 = a.createGain(); g3.gain.value = 0.6
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.9
+      lp.frequency.setValueAtTime(f * 1.1, t); lp.frequency.exponentialRampToValueAtTime(Math.min(3200, f * (2.5 + 3 * bright)), t + 0.08); lp.frequency.exponentialRampToValueAtTime(Math.min(2200, f * (1.8 + 2 * bright)), t + 0.35)
+      const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 450; pk.gain.value = 5; pk.Q.value = 1
+      o1.connect(lp); o2.connect(lp); o3.connect(g3); g3.connect(lp); lp.connect(pk); pk.connect(out)
+      const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(5000, f * 2.5); bf.Q.value = 1
+      const bg = a.createGain(); env(a, bg, t, 0.04 * vel, 0.02, 0, 0.12); br.connect(bf); bf.connect(bg); bg.connect(out)
+      sources.push(o1, o2, o3, br, vibrato(a, [o1.frequency, o2.frequency, o3.frequency], f, 0.003, t, 0.4))
+      end = env(a, out, t, 0.08 * vel, 0.05, Math.max(0, dur - 0.05), 0.18); break
     }
     case 'sax': {
       const o1 = osc(a, 'sawtooth', f, t), o2 = osc(a, 'square', f, t), g2 = a.createGain(); g2.gain.value = 0.25
@@ -463,7 +483,16 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       freqs.forEach((p, i) => { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.exponentialRampToValueAtTime(nf * ratios[i], now + 0.06) })
     },
     setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(1, x)), a.currentTime, 0.03) },
-    stop(fade = 0.25) { const now = a.currentTime, d = Math.max(0.02, fade); v.end = now; out.gain.cancelScheduledValues(now); out.gain.setValueAtTime(Math.max(0.0001, out.gain.value), now); out.gain.exponentialRampToValueAtTime(0.0001, now + d); sources.forEach(s => { try { s.stop(now + d + 0.05) } catch { /* ok */ } }) },
+    // (it holds the loudness the envelope has now and fades from there: reading `gain.value` instead gives the last
+    // value set by hand on some browsers, a jump that sounds like a second attack)
+    stop(fade = 0.25) {
+      const now = a.currentTime, d = Math.max(0.02, fade), g = out.gain
+      v.end = now
+      if (typeof g.cancelAndHoldAtTime === 'function') g.cancelAndHoldAtTime(now)
+      else { g.cancelScheduledValues(now); g.setValueAtTime(Math.max(0.0001, g.value), now) }
+      g.exponentialRampToValueAtTime(0.0001, now + d)
+      sources.forEach(s => { try { s.stop(now + d + 0.05) } catch { /* ok */ } })
+    },
   }
 }
 

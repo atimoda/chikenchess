@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.22.0',
     date: '02/12/2026',
-    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot',
+    title: 'Novos instrumentos: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira, e Trompa, com trompa gravada e nota sustentada no clique; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot; 4 músicas de Exemplo com banda de aliens; Gongo, Jukebox e Vitrola só com golpe, e um X para encerrar a música; itens e portais dentro das casas; point and click que escala ou desce conforme a altura do clique',
     groups: [
       { title: 'Pátio: Mesa de chickenchess online', items: [
         'Corrigido: dois players em navegadores diferentes davam “Entrar na fila” e nada acontecia. Agora a fila e a partida passam pelo lobby online: quando os dois banquinhos têm alguém, a contagem começa para os dois, e cada um joga o seu lado na própria tela.',
@@ -22,6 +22,11 @@ const RECENT = [
         'Quando a partida começa, a câmera centraliza a mesa e os dois bonecos são arrastados até os banquinhos, onde ficam sentados enquanto o tabuleiro está aberto.',
         'As peças em cima da mesa agora seguem o jogo, vistas de lado: bagunçadas sem partida, o lado de quem senta se arruma, e durante a partida cada peça fica na casa do jogo, com as capturadas deitadas ao lado do tabuleiro.',
       ] },
+      { title: 'Pátio: Gongo, Jukebox e Vitrola toca-discos', items: [
+        'Gongo, Jukebox e Vitrola toca-discos (também os do Templo) agora só respondem a golpe corpo a corpo: Golpe, golpes dos bastões e Bicada. Tiros, notas, arremessos, explosões e o feixe do violino não os ativam mais.',
+        'Enquanto uma música toca na zona deles, eles não começam outra: a Jukebox e a Vitrola tremem com um som abafado em vez de abrir o painel, e o Gongo soa abafado sem contar batidas. Vale também durante a campanha do Templo.',
+        'Novo X ao lado do painel da música (e da pista da campanha do Templo) para encerrar a música atual. O Gongo perdeu “Batidas para parar a música” no Editar.',
+      ] },
       { title: 'Pátio: Marimbula', items: [
         'Novo instrumento: a Marimbula, uma caixa de madeira com teclas de madeira tocadas com o polegar, parente da kalimba. O som é curto e seco, de madeira, com a batida da caixa por baixo.',
         'Escala própria (Marimbula): as madeirinhas ficam em volta do boneco, uma por nota da escala da zona a partir da tônica. A mais grave e mais longa aponta para baixo; as seguintes vão alternando de um lado e do outro, cada vez mais curtas e agudas, até a mais curta no alto, como numa kalimba.',
@@ -29,6 +34,39 @@ const RECENT = [
         'No painel Escalas, “Madeirinhas” escolhe quantas são (de 5 a 17, padrão 9) e “Tamanho da mais curta” o comprimento da mais aguda em relação à mais grave.',
         'Nova voz Marimbula (madeira), escolhível em qualquer instrumento, e qualquer instrumento pode ligar a escala Marimbula em Itens → Música → Escalas.',
         'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor.',
+      ] },
+      { title: 'Pátio: itens e portais dentro das casas', items: [
+        'Suportes, Itens soltos, Baús e portais (Par de portais, Portal para outro Pátio, Portal de entrada e Portais de nascimento) colocados inteiros entre as paredes de uma casa em que se entra ficam dentro dela: só aparecem com a casa aberta e só quem entrou pega, abre ou usa.',
+        'Quem está dentro não pega nem usa o que ficou do lado de fora.',
+        'O que cai dentro da casa (o item do Suporte, o que sai do Baú, o que alguém lá dentro solta ou arremessa) fica no cômodo, pousando nos pisos dos andares ou no térreo.',
+        'Sair de um portal que está dentro de uma casa já deixa o boneco lá dentro; sair de um portal do lado de fora o deixa fora.',
+        'No Modo editor tudo continua visível, por cima das fachadas.',
+      ] },
+      { title: 'Pátio online: correção', items: [
+        'As sombras dos bonecos e pintinhos dos outros players não flutuam mais no ar com o zoom-out amplo (nem quando a câmera sobe): ficam no chão, embaixo deles.',
+      ] },
+      { title: 'Point and click: escalar e descer', items: [
+        'Clicar acima da linha dos pés do boneco faz ele andar até o ponto segurando Cima: escala as paredes e caixas que encontrar no caminho, passa por cima delas e segue até lá.',
+        'Clicar na linha dos pés ou abaixo dela faz ele andar agachado, como segurando Agachar: ao chegar à beira de uma caixa ou de um chão, desce pela parede em vez de cair e segue até o ponto.',
+        'Vale no Pátio (clique esquerdo de mãos vazias e o andar do clique direito) e no globo. Direção, Cima ou Pulo do jogador continuam cancelando a caminhada.',
+      ] },
+      { title: 'Pátio: músicas de Exemplo e banda de aliens', items: [
+        'A jukebox e a vitrola ganharam 4 músicas de Exemplo, depois do Teste das Notas: Disco da Galinha, Samba no Pátio, Rock das Ilhas e Café Jazz, cada uma com cerca de um minuto e meio a dois minutos.',
+        'Cada música de Exemplo toca a batida e o baixo do seu estilo por baixo, no lugar do arranjo do Templo, e cada alien é um instrumento da banda: baixo, violão, teclado, trompete, flauta, violino, sax, piano, pizzicato e tambores.',
+        'Rebatida com arma, taco ou asa, a nota toca o instrumento do alien que a atirou. Segurando um instrumento, ela continua tocando o som do seu instrumento.',
+        'Os aliens de frases curtas passam voando e não encostam em você; os de frases longas vêm até você, como antes.',
+        'Catálogo de aliens: novo campo Timbre do rebate e novas variações Sax, Trompete, Violino, Violão, Teclado, Piano, Pizzicato, Platinela, Chimbal e Prato. Baixo, Flauta e Papel passam a tocar o próprio instrumento quando rebatidos com arma, taco ou asa.',
+        'Editor de músicas: novo campo Fundo, para escolher entre o arranjo do Templo e a batida e o baixo de qualquer estilo das zonas. A jukebox mostra o fundo de cada música.',
+      ] },
+      { title: 'Pátio: Trompete ao soltar a nota', items: [
+        'Ao soltar a nota segurada do Trompete não sai mais uma segunda nota: o som da nota segurada só se apaga e o projétil voa para longe. Online, quem assiste vê a nota sair sem tocá-la de novo.',
+      ] },
+      { title: 'Pátio: Trompa', items: [
+        'Novo instrumento: a Trompa, o metal redondo e escuro da orquestra, desenhada de lado com a volta do tubo, as três válvulas e a campana larga. O boneco a segura pela boca, com a asa nas alavancas das válvulas.',
+        'O som é de uma trompa de verdade: gravações de trompa nota a nota, afinadas para cada nota do jogo. Notas mais fracas saem mais baixas e mais escuras, como a trompa tocada piano. Na primeira nota, enquanto as gravações carregam, toca uma trompa sintetizada.',
+        'Nota sustentada no clique vem ligada: segurando Atirar, a nota continua soando pelo tempo que for, sai devagar com rastro e voa ao soltar. Sem a opção, cada aperto toca uma nota.',
+        'Toca no registro em que a trompa canta (de Mi3 a Lá4) com as cinco escalas dos instrumentos, e a nova voz Trompa pode ser escolhida em qualquer instrumento.',
+        'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor. O limite do inventário passou de 32 para 34 itens, para caber todos os itens.',
       ] },
     ],
   },

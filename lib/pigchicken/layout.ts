@@ -14,6 +14,7 @@ import { outlineTops } from './box-tops'
 import { RACK_TABLE, rackRefillLimit, rackRespawnDelay } from './racks'
 import { pressGapParam, pressLimitParam, pressWindowParam } from './button-limit'
 import { HOUSE_SIZE, housePreset, houseRoof, houseWallPolygon, newHouseSeed, normalizeHouse, type HouseParams } from './houses'
+import { elementRoom, houseRooms } from './house-rooms'
 import { createCollisionOcclusion, type CollisionMask } from '../chicken/collision-occlusion'
 import { TREE_SIZE, newTreeSeed, normalizeTree, treePreset, treeSurfaces, type TreeParams, type TreePoint } from './trees'
 import { normalizeTrampoline, type TrampolineParams } from './trampoline'
@@ -517,7 +518,7 @@ export function defaultLayout(trees: TreeSeed[] = defaultTrees(LAYOUT_MAX_SCREEN
   // the weapons' racks on the floor of the first scene, the instruments on the long shelf above them
   const rack = ELEMENT_DEFS.rack
   WEAPON_IDS.forEach((id, i) => { const cx = SCENE_W * (0.14 + i * 0.105); out.push(base('rack', `rack-${id}`, cx - rack.w / 2, G - rack.h, rack.w, rack.h, { item: id })) })
-  INSTRUMENT_IDS.filter(id => id !== 'hangdrum' && id !== 'tripleflute' && id !== 'marimbula').forEach((id, i) => { const cx = SCENE_W * (0.14 + i * 0.105); out.push(base('rack', `rack-${id}`, cx - rack.w / 2, SHELF_TOP - rack.h, rack.w, rack.h, { item: id })) })
+  INSTRUMENT_IDS.filter(id => id !== 'hangdrum' && id !== 'tripleflute' && id !== 'marimbula' && id !== 'horn').forEach((id, i) => { const cx = SCENE_W * (0.14 + i * 0.105); out.push(base('rack', `rack-${id}`, cx - rack.w / 2, SHELF_TOP - rack.h, rack.w, rack.h, { item: id })) })
   out.push(hangdrumRack(), ...consumableRacks(), cageRack(), ...harpIsland())
   // the horde buttons on the second scene
   HORDE_BUTTONS.forEach((id, i) => { const cx = SCENE_W * (1.06 + i * 0.09); out.push(base('button', `btn-${id}`, cx - 20, G - 46 - 40, 40, 40, { action: id })) })
@@ -884,6 +885,8 @@ export function layoutBoxes(elements: LayoutElement[]): Box[] {
   const G = WORLD_GROUND_Y
   const out: Box[] = []
   const occlusion = createCollisionOcclusion(layoutCollisionMasks(elements))
+  // (the houses' rooms: a Suporte inside one is only of whoever is in there)
+  let rooms: ReturnType<typeof houseRooms> | null = null
   elements.forEach((e, index) => {
     // a Mesa de chickenchess: what falls lands on its top (only the top: shots and notes pass)
     if (e.kind === 'chesstable') {
@@ -893,7 +896,7 @@ export function layoutBoxes(elements: LayoutElement[]): Box[] {
     }
     // a Suporte de item's table: what falls lands on its board (only the board, so it is no wall)
     if (e.kind === 'rack') {
-      if (e.depth) return
+      if (e.depth || elementRoom(rooms ??= houseRooms(elements), e)) return
       const t = rackTable(e)
       out.push({ l: t.x, t: t.y, r: t.x + t.w, b: Math.min(t.y + RACK_TABLE.board, G), solid: true, shots: false, notes: false })
       return

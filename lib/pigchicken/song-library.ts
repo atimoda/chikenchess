@@ -6,6 +6,9 @@
 import { LINE_PLACES, SPEAKERS, TEST_SONG, songEnd, type LinePlace, type NoteMode, type Song, type SongAlien, type SongLine, type SongNote, type SongPause, type MoveMode } from './note-stage'
 import { songFan } from './fan'
 import { normalizeLanes, normalizeSoundZone } from './sound-zones'
+import { ambienceKey, ambienceSilent, cleanAmbience } from './zone-ambience'
+import { ZONE_STYLES } from './zone-styles'
+import { EXAMPLE_SONGS } from './example-songs'
 import type { Fan } from './fan'
 import { msg, t } from '../i18n'
 import type { Layer } from './temple-music'
@@ -26,7 +29,36 @@ export const DEFAULT_COVER: SongCover = { style: 'sulco', palette: 'grau', bg: '
 
 // a song of the library: the stage's song plus its cover (and who made it, when it is one of the saved ones)
 export type LibrarySong = Song & { cover: SongCover; builtin?: boolean }
-export const BUILTIN_SONGS: LibrarySong[] = [{ ...TEST_SONG, cover: DEFAULT_COVER, builtin: true }]
+// the code's: the test song, then the examples (Exemplo), each on a cover in its own colour
+const EXAMPLE_COVERS: Record<string, SongCover> = {
+  'exemplo-disco': { style: 'sulco', palette: 'grau', bg: '#1a0b22' },
+  'exemplo-samba': { style: 'sulco', palette: 'grau', bg: '#0b1f14' },
+  'exemplo-rock': { style: 'grade', palette: 'grau', bg: '#1f0d0b' },
+  'exemplo-jazz': { style: 'sulco', palette: 'zona', bg: '#0b1622' },
+}
+export const BUILTIN_SONGS: LibrarySong[] = [
+  { ...TEST_SONG, cover: DEFAULT_COVER, builtin: true },
+  ...EXAMPLE_SONGS.map(s => ({ ...s, cover: EXAMPLE_COVERS[s.id] ?? DEFAULT_COVER, builtin: true })),
+]
+
+// ---------- the background: the Templo's arrangement or a zone's style ----------
+
+// the style whose beat and bass the song plays ('' : the Templo's arrangement; 'propria': a beat and bass of its own)
+export function songStyleOf(s: Song): string {
+  const a = s.music.zone.ambience
+  if (!a) return ''
+  const key = ambienceKey(a)
+  return ZONE_STYLES.find(st => ambienceKey(cleanAmbience(st.ambience)) === key)?.id ?? 'propria'
+}
+// the song on another background: a style brings its beat, bass, chords, progression and feel (the key, the scale and
+// the tempo stay, so every note keeps its lane); '' goes back to the Templo's arrangement
+export function withSongStyle<S extends Song>(s: S, id: string): S {
+  const { ambience: _a, ...zone } = s.music.zone
+  const st = ZONE_STYLES.find(x => x.id === id)
+  const next = st ? { ...zone, ambience: cleanAmbience(st.ambience), chordScale: st.chordScale, progression: st.progression.slice(), feel: st.feel } : zone
+  return { ...s, music: { ...s.music, zone: next } }
+}
+export const songStyleName = (s: Song) => { const id = songStyleOf(s); return id === '' ? msg('Templo') : id === 'propria' ? msg('Própria') : ZONE_STYLES.find(x => x.id === id)!.name }
 
 // ---------- the numbers a jukebox shows ----------
 
@@ -111,7 +143,13 @@ export function normalizeSong(raw: unknown): LibrarySong | null {
   const m = (s.music ?? {}) as Record<string, unknown>
   const zp = normalizeSoundZone(m.zone)
   const zid = typeof (m.zone as { id?: unknown } | undefined)?.id === 'string' ? String((m.zone as { id: string }).id).slice(0, 60) : `musica-${s.id}`
-  const zone = { id: zid.startsWith('templo') ? zid : `templo-${zid}`, name: zp.name, root: zp.root, scale: zp.scale, chordScale: zp.chordScale, bpm: zp.bpm, feel: zp.feel, progression: zp.progression, color: zp.color }
+  // the background: a zone's style (its beat and bass) when the song has one, else the Templo's arrangement
+  const rawAmb = (m.zone as { ambience?: unknown } | undefined)?.ambience
+  const ambience = rawAmb && typeof rawAmb === 'object' ? cleanAmbience(rawAmb) : null
+  const zone = {
+    id: zid.startsWith('templo') ? zid : `templo-${zid}`, name: zp.name, root: zp.root, scale: zp.scale, chordScale: zp.chordScale, bpm: zp.bpm, feel: zp.feel, progression: zp.progression, color: zp.color,
+    ...(ambience && !ambienceSilent(ambience) ? { ambience } : {}),
+  }
   const layers = Array.isArray(m.layers) ? m.layers.filter((l): l is Layer => LAYERS.includes(l as Layer)) : []
   const melody = Array.isArray(m.melody) ? m.melody.filter(n => typeof n === 'number' && Number.isFinite(n)).map(n => clamp(Math.round(n as number), 0, 14)).slice(0, 32) : []
   const lanes = normalizeLanes({ ...(s.fan as object ?? {}), layout: 'fan' })

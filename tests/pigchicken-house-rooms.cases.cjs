@@ -195,3 +195,121 @@ test('the scenery outside goes dark while someone is inside: the layer keeps its
   assert.equal(houseDuskFilter('none', true), `brightness(${HOUSE_DUSK})`)
   assert.equal(houseDuskFilter('sepia(0.2)', true), `sepia(0.2) brightness(${HOUSE_DUSK})`)
 })
+
+// ---------- what of the layout is inside a house (02/12): racks, loose items, Baús and portals ----------
+const { createLayoutSync } = loadTs('lib/pigchicken/layout-sync.ts')
+const { elementRoom, ROOM_KINDS, roomShotWalls: walls } = loadTs('lib/pigchicken/house-rooms.ts')
+const { roomLanding } = loadTs('lib/pigchicken/combat.ts')
+const { exportItems, cleanItems, importItems, dropOut, cleanDrops } = loadTs('lib/pigchicken/net-items.ts')
+const { DEFAULT_ITEMS } = loadTs('lib/pigchicken/items.ts')
+const at = (kind, cx, bottom, extra = {}) => { const d = { rack: [76, 62], loose: [64, 62], chest: [92, 70], portal: [150, 150], dummy: [46, 112] }[kind] ?? [80, 80]; return normalizeElement({ id: `${kind}-${cx}`, kind, x: cx - d[0] / 2, y: bottom - d[1], ...extra }) }
+
+test('a rack, a loose item, a Baú or a portal wholly between the walls belongs to the room; the rest stays outside', () => {
+  const room = houseRoom(house()), rooms = [room]
+  assert.equal(elementRoom(rooms, at('rack', 1200, room.room.t - 10)), null, 'on the roof')
+  for (const kind of ['rack', 'loose', 'chest', 'portal']) {
+    assert.ok(ROOM_KINDS.includes(kind))
+    assert.equal(elementRoom(rooms, at(kind, 1200, 930)), 'house-1', kind)
+    assert.equal(elementRoom(rooms, at(kind, 1700, 930)), null, `${kind} beside it`)
+  }
+  assert.equal(elementRoom(rooms, at('dummy', 1200, 930)), null, 'a dummy is not part of the inside')
+  assert.equal(elementRoom(rooms, at('rack', room.room.l + 20, 930)), null, 'across the wall: outside')
+  assert.equal(elementRoom(rooms, at('rack', room.room.l + 40, 930)), 'house-1', 'just inside the wall')
+  assert.equal(elementRoom(rooms, house()), null)
+})
+
+test('an item in a room rests on its floors: the storey it falls onto, else the ground floor', () => {
+  const room = houseRoom(house({ floors: 2 })), shot = { id: room.id, ...walls(room) }
+  const f = room.floors[0]
+  assert.deepEqual(shot.floors, room.floors)
+  assert.equal(roomLanding(shot, f - 20, f - 5), null, 'still falling')
+  assert.equal(roomLanding(shot, f - 5, f + 10), f, 'onto the storey')
+  assert.equal(roomLanding(shot, f + 5, 931), shot.groundY, 'below it, onto the ground floor')
+  const c = createCombat()
+  c.setHouseRooms(new Map([[room.id, shot]]))
+  c.addPickup(1200, 'pistol', f - 60, undefined, room.id)
+  c.addPickup(1200, 'pistol', f - 60)
+  for (let i = 0; i < 120; i++) c.step(0.016, { ...body, x: 3000 }, body, body, 0, input, [], 2000, () => {}, { world: true })
+  assert.equal(c.pickups[0].y, f, 'inside: on the storey')
+  assert.equal(c.pickups[1].y, 2000, 'outside the house the storey is not there')
+  // the house is gone: it lies outside again
+  c.setHouseRooms(new Map())
+  assert.equal(c.pickups[0].room, undefined); assert.equal(c.pickups[0].resting, false)
+})
+
+test('only whoever is in the room is offered its items and opens its Baú; inside, the ones outside are not hers', () => {
+  const room = houseRoom(house()), shot = { id: room.id, ...walls(room) }
+  const her = { ...body, x: 1200, y: 930 }
+  const make = () => {
+    const c = createCombat(), sync = createLayoutSync(c)
+    c.setHouseRooms(new Map([[room.id, shot]]))
+    sync.sync([house(), at('loose', 1200, 930), at('chest', 1260, 930, { params: { chest: { rarity: 'simple', lock: 'free', souls: 5, reopen: 0, loot: [{ pick: 'cok', chance: 100 }] } } })], 8)
+    for (let i = 0; i < 60; i++) c.step(0.016, { ...body, x: 3000 }, body, body, 0, input, [], 930, () => {}, { world: true })
+    return c
+  }
+  const out = make()
+  assert.equal(out.pickups[0].room, 'house-1'); assert.equal(out.chests[0].room, 'house-1')
+  out.step(0.016, her, her, her, 0, input, [], 930, () => {}, { world: true })
+  assert.equal(out.hover, null, 'from outside, in front of the façade: nothing offered')
+  assert.equal(out.chestNear, null)
+  out.step(0.016, her, her, her, 0, { ...input, grab: true }, [], 930, () => {}, { world: true })
+  assert.equal(out.chests[0].open, false)
+  const inside = make()
+  inside.setPlayerRoom('p1', shot)
+  inside.step(0.016, her, her, her, 0, input, [], 930, () => {}, { world: true })
+  assert.equal(inside.hover, inside.pickups[0], 'inside: offered')
+  // an item outside, right beside her: not hers while she is inside
+  const c = createCombat()
+  c.addPickup(1200, 'pistol', 930)
+  c.setPlayerRoom('p1', shot)
+  for (let i = 0; i < 30; i++) c.step(0.016, her, her, her, 0, input, [], 930, () => {}, { world: true })
+  assert.equal(c.hover, null)
+})
+
+test("a rack inside puts its item in the room; a Baú inside drops its loot in it; the room's items go online with it", () => {
+  const room = houseRoom(house()), shot = { id: room.id, ...walls(room) }
+  const c = createCombat(), sync = createLayoutSync(c)
+  c.setHouseRooms(new Map([[room.id, shot]]))
+  const rack = (cx) => at('rack', cx, 930, { params: { item: 'pistol', respawnDelay: 0 } })
+  sync.sync([house(), rack(1200), rack(1700), at('chest', 1300, 930, { params: { chest: { rarity: 'simple', lock: 'free', souls: 5, reopen: 0, loot: [{ pick: 'cok', chance: 100 }] } } })], 8)
+  assert.deepEqual(c.racks.map(r => r.room), ['house-1', undefined])
+  c.step(0.016, { ...body, x: 3000 }, body, body, 0, input, [], 930, () => {}, { world: true })
+  const byX = x => c.pickups.find(p => p.x === x)
+  assert.equal(byX(1200).room, 'house-1'); assert.equal(byX(1700).room, undefined)
+  c.setPlayerRoom('p1', shot)
+  const her = { ...body, x: 1300, y: 930 }
+  c.step(0.016, her, her, her, 0, { ...input, grab: true }, [], 930, () => {}, { world: true })
+  assert.equal(c.chests[0].open, true)
+  const loot = c.pickups.filter(p => p.owned.item === 'cok')
+  assert.ok(loot.length && loot.every(p => p.room === 'house-1'))
+  // the rack taken out of the house: its item waiting there goes out with it
+  sync.sync([house(), { ...rack(1600), id: 'rack-1200' }, rack(1700)], 8)
+  c.step(0.016, { ...body, x: 3000 }, body, body, 0, input, [], 930, () => {}, { world: true })
+  assert.equal(c.racks[0].room, undefined); assert.equal(c.pickups.find(p => p.owned.item === c.racks[0].item && Math.abs(p.x - 1600) < 1).room, undefined)
+  // online: the owner's list and a follower's drops carry the room
+  const list = exportItems([{ id: 4, owned: { item: 'pistol', ammo: 1, durability: 1 }, x: 1, y: 2, vy: 0, resting: true, noPick: 0, room: 'house-1' }, { id: 5, owned: { item: 'pistol', ammo: 1, durability: 1 }, x: 1, y: 2, vy: 0, resting: true, noPick: 0 }])
+  assert.equal(list[0][7], 'house-1'); assert.equal(list[1].length, 7)
+  const clean = cleanItems(JSON.parse(JSON.stringify(list)), DEFAULT_ITEMS)
+  assert.equal(clean[0].room, 'house-1'); assert.equal(clean[1].room, undefined)
+  const mirrors = []
+  let id = 0
+  importItems(mirrors, clean, new Set(), () => ++id, raw => ({ item: raw.i, ammo: raw.a, durability: raw.d }))
+  assert.equal(mirrors[0].room, 'house-1'); assert.equal(mirrors[1].room, undefined)
+  const drop = dropOut({ id: 1, owned: { item: 'pistol', ammo: 1, durability: 1 }, x: 1, y: 2, vy: 3, resting: false, noPick: 0.5, room: 'house-1' })
+  assert.equal(drop[5], 'house-1')
+  assert.equal(cleanDrops([drop], DEFAULT_ITEMS, () => 1)[0].room, 'house-1')
+  assert.equal(cleanDrops([[...drop.slice(0, 5), 'x'.repeat(200)]], DEFAULT_ITEMS, () => 1)[0].room, undefined)
+})
+
+test('what lies in a room shows while its house is open here or in the Modo editor, and is used by whoever is in it', () => {
+  const { houseRoomsStore, setHouseRoom, setHouseEditing, clearHouseRooms } = loadTs('lib/pigchicken/house-rooms-store.ts')
+  assert.ok(houseRoomsStore.shows(null) && houseRoomsStore.shows(undefined))
+  assert.ok(!houseRoomsStore.shows('a'))
+  assert.ok(houseRoomsStore.inRoom('p1', null) && !houseRoomsStore.inRoom('p1', 'a'))
+  setHouseRoom('p2', 'a')
+  assert.ok(houseRoomsStore.shows('a'), 'open: another player of this screen is inside')
+  assert.ok(houseRoomsStore.inRoom('p2', 'a') && !houseRoomsStore.inRoom('p2', null) && houseRoomsStore.inRoom('p1', null))
+  clearHouseRooms()
+  setHouseEditing(true); assert.ok(houseRoomsStore.shows('a')); assert.ok(houseRoomsStore.editing)
+  setHouseEditing(false); assert.ok(!houseRoomsStore.shows('a'))
+})

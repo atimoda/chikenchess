@@ -47,6 +47,17 @@ export function houseRoom(el: HouseElement): HouseRoom | null {
 
 export const houseRooms = (elements: readonly HouseElement[]) => elements.flatMap(el => houseRoom(el) ?? [])
 
+// what of the layout belongs to the room it is placed in: the item racks, the loose items, the Baús and the portals
+// (seen and used only by whoever is inside, like the rest of the inside), when it stands wholly between the room's
+// walls with its middle under the ceiling. One across a wall, or in front of the house's edge, stays outside.
+export const ROOM_KINDS: readonly LayoutElement['kind'][] = ['rack', 'loose', 'chest', 'portal', 'entry', 'spawn']
+export function elementRoom(rooms: readonly HouseRoom[], el: Pick<LayoutElement, 'kind' | 'x' | 'y' | 'w' | 'h'>): string | null {
+  if (!ROOM_KINDS.includes(el.kind)) return null
+  const cy = el.y + el.h / 2
+  for (const { id, room } of rooms) if (el.x >= room.l && el.x + el.w <= room.r && cy > room.t && cy < room.b) return id
+  return null
+}
+
 // her feet (world units) and her size
 export type RoomBody = { x: number; y: number; scale: number }
 
@@ -99,11 +110,12 @@ export function cleanNetHouses(raw: unknown): string[] | null {
   return raw.every(v => typeof v === 'string' && v.length <= 80) ? (raw as string[]) : null
 }
 
-// the walls of a room as the boxes that stop what is fired inside it (lib/pigchicken/combat.ts Box), and its floor
+// the walls of a room as the boxes that stop what is fired inside it (lib/pigchicken/combat.ts Box), its ground floor
+// and the floors of its storeys (where what lies inside it rests)
 export function roomShotWalls(room: HouseRoom) {
   const { l, t, r, b } = room.room, T = ROOM_WALL
   const wall = (box: RoomRect) => ({ ...box, solid: true, shots: true, notes: true })
-  return { boxes: [wall({ l: l - T, t: t - T, r: l, b: b + T }), wall({ l: r, t: t - T, r: r + T, b: b + T }), wall({ l: l - T, t: t - T, r: r + T, b: t })], groundY: b }
+  return { boxes: [wall({ l: l - T, t: t - T, r: l, b: b + T }), wall({ l: r, t: t - T, r: r + T, b: b + T }), wall({ l: l - T, t: t - T, r: r + T, b: t })], groundY: b, floors: room.floors }
 }
 
 // For her body the walls and the ceiling are the engine's own limits, moved to the room (`setBounds`); the ground

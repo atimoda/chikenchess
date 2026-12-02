@@ -14,7 +14,7 @@ import { TreeArt, TreeStyles } from "./patio-trees"
 import { SceneryRegion } from "./scenery-region"
 import { useBareScenery } from "@/hooks/use-reduced-graphics"
 import { HouseArt, PlacedHouseArt } from "./house-art"
-import { houseRooms, roomFloorSlab } from "@/lib/pigchicken/house-rooms"
+import { elementRoom, houseRooms, roomFloorSlab } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { CustomTreeArt, CustomTreeStyles } from "./tree-art"
 import { SceneryWindStyles } from "./scenery-wind-bend"
@@ -194,6 +194,7 @@ function HouseRoomColliders({ elements }: { elements: LayoutElement[] }) {
 // what she stands on: one invisible box per solid element (its turned bounds); a sloped one is a ramp, a one-way
 // floor along its upper edges. The ids stay the elements' own, so standing on one survives edits.
 export const LayoutColliders = memo(function LayoutColliders({ elements }: { elements: LayoutElement[] }) {
+  const rooms = useMemo(() => houseRooms(elements), [elements])
   return (
     <div data-chicken-platforms className="pointer-events-none absolute inset-0">
       {elements.map((el, index) => {
@@ -209,9 +210,10 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         if (el.kind === "chesstable") return <ChessTableCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "mineactivator") return <MineActivatorCollider key={el.id} el={el} depth={depth} />
         // a Suporte de item's table: a platform to stand on and climb
+        // (inside a house, only whoever is in there stands on it)
         if (el.kind === "rack") {
-          const t = rackTable(el)
-          return <div key={el.id} data-chicken-id={el.id} data-chicken-depth={depth} data-chicken-world-box={`${t.x},${t.y},${t.w},${t.h}`} className="absolute" style={{ left: t.x, top: t.y, width: t.w, height: t.h }} />
+          const t = rackTable(el), room = elementRoom(rooms, el)
+          return <div key={el.id} data-chicken-id={el.id} data-chicken-room={room ?? undefined} data-chicken-depth={room ? ROOM_DEPTH : depth} data-chicken-world-box={`${t.x},${t.y},${t.w},${t.h}`} className="absolute" style={{ left: t.x, top: t.y, width: t.w, height: t.h }} />
         }
         if (!el.solid || ELEMENT_DEFS[el.kind].entity) return null
         if (el.kind === "trampoline" && el.params.trampoline) {

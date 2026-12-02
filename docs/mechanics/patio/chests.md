@@ -4,6 +4,8 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAM
 
 Código: `lib/pigchicken/chests.ts` (parâmetros, limpeza, regra de abertura e sorteio; puro), elemento `chest` em `lib/pigchicken/layout.ts`, `layout-sync.ts` (cria, move e tira os baús), `combat.ts` (`chests`, `addChest`, `chestNear`, `keys`, `openChest`), desenho em `components/pigchicken/draw/chests.ts`, Editar em `components/pigchicken/chest-fields.tsx`, sons `chest`/`chestLegend`/`locked` em `lib/pigchicken/sfx.ts`. Testes: `tests/pigchicken-chests.cases.cjs`.
 
+- **Baú dentro de uma casa (02/12, v2.22.0):** um Baú inteiro entre as paredes de uma casa em que se entra só aparece com a casa aberta e só quem está dentro o abre; o que sai dele fica no cômodo. Regras em [houses.md](houses.md#itens-e-portais-dentro-da-casa-0212-v2220).
+
 ## Baú no Modo editor (13/11, v2.10.0)
 
 - **Paleta:** grupo **Baús**, com “Baú simples” e “Baú lendário”. Arrastado para o Pátio, cai no chão ou na plataforma logo abaixo, como suportes e alvos. Tem tamanho fixo (92 × 70), não gira, não colide com nada e é desenhado pelo jogo (camada fixa, como suportes e Gongo). Seleciona, move, tranca, tem gravidade, duplica e apaga como os outros elementos.
