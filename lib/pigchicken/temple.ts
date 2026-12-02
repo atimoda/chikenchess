@@ -254,7 +254,7 @@ export function createTemple(seed = 1) {
     // arriving in the temple: the welcome
     if (io.inside && !s.welcomed && s.phase === 'idle') {
       s.welcomed = true
-      banner(tr('Templo do Gongo'), tr('Bata {n} vezes no gongo (tiro ou golpe) para começar. Bata na jukebox, perto da pedra Recomeçar, para escolher outra música.', { n: GONG_FIRST }), '#ffd166', 6)
+      banner(tr('Templo do Gongo'), tr('Bata {n} vezes no gongo (golpe ou bicada) para começar. Bata na jukebox, perto da pedra Recomeçar, para escolher outra música.', { n: GONG_FIRST }), '#ffd166', 6)
     }
     // leaving in the middle of a stage cancels it
     if (active && !io.inside) { s.outsideT += dt; if (s.outsideT > 2.5) { s.outsideT = 0; fail(io, tr('Você saiu do templo.')) } } else s.outsideT = 0

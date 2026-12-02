@@ -53,7 +53,7 @@ import { CHALK_TEXT_MAX, DEMO_IDS, GHOST_OFFSET, GHOST_REACH, TRAINING_DEMOS, ch
 import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_OPTIONS, MINE_ACTIVATOR_STEPS, defaultMineActivator, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
 import { CHESS_RADII, CHESS_RANDOM, chessRadiusLabel, defaultChessTable, type ChessTableParams } from "@/lib/pigchicken/chess-table"
 import { chessCityLabel, chessCityOrder } from "./draw/chess-table"
-import { GONG_FORGET, GONG_HITS, GONG_STOP_HITS, PLAYER_ACCURACY, PLAYER_HEARTS, defaultGong, defaultPlayer, type GongParams, type PlayerParams } from "@/lib/pigchicken/gong"
+import { GONG_FORGET, GONG_HITS, PLAYER_ACCURACY, PLAYER_HEARTS, defaultGong, defaultPlayer, type GongParams, type PlayerParams } from "@/lib/pigchicken/gong"
 import { BUILDING_COLUMNS, BUILDING_LANTERNS, BUILDING_ROOFS, defaultBuilding, type BuildingParams } from "@/lib/pigchicken/buildings"
 import { BalustradeArt, BuildingArt } from "./building-art"
 import { EditorDock, useEditorDocked, useEditorDockSide, type DockSide } from "./editor-dock"
@@ -945,7 +945,6 @@ function GongFields({ gong, onChange }: { gong: GongParams; onChange: (gong: Gon
     {temple}
     <div className="grid gap-field">
       <PatioRange label={tr("Batidas para começar")} min={GONG_HITS.min} max={GONG_HITS.max} value={gong.hits} onChange={hits => set({ hits }, "gong-hits")} />
-      <PatioRange label={tr("Batidas para parar a música")} min={GONG_STOP_HITS.min} max={GONG_STOP_HITS.max} value={gong.stopHits} display={gong.stopHits || tr("Não para")} onChange={stopHits => set({ stopHits }, "gong-stop")} />
       <PatioRange label={tr("Esquecer as batidas depois de")} min={GONG_FORGET.min} max={GONG_FORGET.max} value={gong.forget} display={gong.forget ? `${gong.forget} s` : tr("Nunca")} onChange={forget => set({ forget }, "gong-forget")} />
     </div>
     <label className="flex items-center gap-2"><input type="checkbox" checked={gong.lamps} onChange={e => set({ lamps: e.target.checked })} />{tr("Lâmpadas das batidas")}</label>

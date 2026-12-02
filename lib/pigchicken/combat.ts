@@ -51,6 +51,7 @@ import { chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type Pit
 import type { Drum, Held, Vibrato, VoiceId } from './synth'
 import { cleanDummyParams, dummyAnswerMidi, dummyStage, DUMMY_STAGE_MAX, type DummyParams } from './dummies'
 import { canPress, press as pressButton, stepPress, type ButtonPress } from './button-limit'
+import { meleeOnlyLabel } from './gong'
 
 export type AimKind = 'point' | 'stick' | 'none'
 // a string sounding on the Cordas soltas: its sound and its note in flight, the string's own note with the octave
@@ -901,11 +902,12 @@ export function createCombat() {
       if (b.t >= b.at) { remoteBlows.splice(i, 1); landRemoteBlow(b, ctx) }
     }
   }
-  function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null) {
+  // melee: a blow (Golpe, the staffs' blows) or a Bicada, the only hits a Gongo, a Jukebox or a Vitrola answer to
+  function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null, melee = false) {
     if (t.deadT > 0 || damage <= 0) return
-    // a button: any hit presses it
+    // a button: any hit presses it (the Gongos and the sequencers, only a melee one)
     if (t.kind === 'button') {
-      if (!buttonFree(t)) return
+      if (!buttonFree(t) || (!melee && meleeOnlyLabel(t.label))) return
       // with a limit: pressed down for a moment, then greyed out for the rest of its gap
       if (t.press) { pressButton(t.press); t.flash = Math.min(0.12, t.press.gap) } else t.flash = 0.3
       pressed.push(t.label ?? ''); burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null)
@@ -2892,7 +2894,7 @@ export function createCombat() {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
       if (Math.abs(diff) > sw.arc / 2 && dist > 10) return
       const hx = cx - Math.sign(dx) * t.w / 2
-      hitTarget(t, sw.damage, Math.sign(dx || 1) * sw.push, hx, cy, 'impact')
+      hitTarget(t, sw.damage, Math.sign(dx || 1) * sw.push, hx, cy, 'impact', true)
       blow.impacts.push({ x: hx - origin.x, y: cy - origin.y, ...(seg ? { t: blow.t } : {}) })
       blow.struck?.add(t)
       hits++
@@ -4326,7 +4328,7 @@ export function createCombat() {
               targets.forEach(t => {
                 if (hit.has(t.id) || t.deadT > 0 || x < t.x - t.w / 2 || x > t.x + t.w / 2 || y < t.y - t.h || y > t.y) return
                 hit.add(t.id)
-                hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact')
+                hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact', true)
               })
               // Dano entre jogadores: the beak hurts the other players here too
               const pal = pvp ? playerAt(x, y, 0, active) : undefined

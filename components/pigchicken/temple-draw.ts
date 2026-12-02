@@ -9,6 +9,7 @@ import type { Conductor } from "@/lib/pigchicken/music"
 import { SPECIES, STAGES, drumOpen, multOf, type Species, type Temple } from "@/lib/pigchicken/temple"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 import { pixelSprite, stampGlow, stampHalo, stampPixels } from "@/components/pigchicken/draw/pixel-sprite"
+import { closePanel, drawCloseX, type CloseBox } from "@/components/pigchicken/draw/close-x"
 
 type Ctx = CanvasRenderingContext2D
 type Target = Combat["targets"][number]
@@ -438,7 +439,8 @@ export function drawTempleShots(ctx: Ctx, temple: Temple, camX: number, view: Vi
 // ---------- HUD (screen) ----------
 const GRADE = { perfect: { text: msg("PERFEITO!"), color: "#ffd166" }, good: { text: msg("BOM"), color: "#7bdff2" }, miss: { text: msg("fora do tempo"), color: "#9aa0a8" } } as const
 
-export function drawTempleHud(ctx: Ctx, temple: Temple, music: Conductor, inside: boolean, top: number) {
+// while the campaign plays, an X beside the pista ends it: its box is returned (closeHover: lit)
+export function drawTempleHud(ctx: Ctx, temple: Temple, music: Conductor, inside: boolean, top: number, closeHover = false): CloseBox | null {
   const s = temple.state
   const W = stageWidth(), H = stageHeight()
   const active = s.phase === "intro" || s.phase === "playing"
@@ -449,8 +451,9 @@ export function drawTempleHud(ctx: Ctx, temple: Temple, music: Conductor, inside
     grad.addColorStop(0, "rgba(255,0,40,0)"); grad.addColorStop(1, `rgba(255,0,40,${a})`)
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H)
   }
+  let close: CloseBox | null = null
   if (inside || active) {
-    const pw = Math.min(460, W - 32), x0 = Math.round((W - pw) / 2), y0 = top
+    const { pw, x0, closeX } = closePanel(W), y0 = top
     ctx.save()
     // the top line: hearts, the stage and the score
     ctx.font = "bold 18px ui-sans-serif, system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle"
@@ -461,7 +464,7 @@ export function drawTempleHud(ctx: Ctx, temple: Temple, music: Conductor, inside
     }
     ctx.font = "bold 12px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#ffd166"
     const stageName = s.phase === "idle" ? tr("TEMPLO DO GONGO") : tr("FASE {n}/{total}", { n: s.stage + 1, total: STAGES.length }) + ` · ${tr(STAGES[s.stage].name).toUpperCase()}`
-    ctx.fillText(stageName, W / 2, y0 + 10)
+    ctx.fillText(stageName, x0 + pw / 2, y0 + 10)
     ctx.textAlign = "right"; ctx.fillStyle = "#ffffff"
     ctx.fillText(tr("{n} pts", { n: s.score.toLocaleString("pt-BR") }), x0 + pw, y0 + 10)
     // the pista: beats slide in from the right to the ring; red ones drop bombs; pressing fire on the ring scores
@@ -501,9 +504,11 @@ export function drawTempleHud(ctx: Ctx, temple: Temple, music: Conductor, inside
       ctx.globalAlpha = 1
     }
     ctx.restore()
+    if (active) close = drawCloseX(ctx, closeX, ly, closeHover)
   }
   // the stage's banner: the title, then what is new
   if (s.banner) drawBanner(ctx, s.banner, top)
+  return close
 }
 
 // a banner in the middle of the screen: the title, then what is new

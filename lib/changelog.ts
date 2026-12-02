@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.22.0',
     date: '02/12/2026',
-    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot',
+    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot; Gongo, Jukebox e Vitrola só com golpe, e um X para encerrar a música',
     groups: [
       { title: 'Pátio: Mesa de chickenchess online', items: [
         'Corrigido: dois players em navegadores diferentes davam “Entrar na fila” e nada acontecia. Agora a fila e a partida passam pelo lobby online: quando os dois banquinhos têm alguém, a contagem começa para os dois, e cada um joga o seu lado na própria tela.',
@@ -21,6 +21,11 @@ const RECENT = [
         'Arraste o título da partida (o nome da cidade) para mudar onde ela fica na sua tela; o tamanho do tabuleiro muda pelas alças dele. Cada player ajusta a sua tela, sem mudar a dos outros.',
         'Quando a partida começa, a câmera centraliza a mesa e os dois bonecos são arrastados até os banquinhos, onde ficam sentados enquanto o tabuleiro está aberto.',
         'As peças em cima da mesa agora seguem o jogo, vistas de lado: bagunçadas sem partida, o lado de quem senta se arruma, e durante a partida cada peça fica na casa do jogo, com as capturadas deitadas ao lado do tabuleiro.',
+      ] },
+      { title: 'Pátio: Gongo, Jukebox e Vitrola toca-discos', items: [
+        'Gongo, Jukebox e Vitrola toca-discos (também os do Templo) agora só respondem a golpe corpo a corpo: Golpe, golpes dos bastões e Bicada. Tiros, notas, arremessos, explosões e o feixe do violino não os ativam mais.',
+        'Enquanto uma música toca na zona deles, eles não começam outra: a Jukebox e a Vitrola tremem com um som abafado em vez de abrir o painel, e o Gongo soa abafado sem contar batidas. Vale também durante a campanha do Templo.',
+        'Novo X ao lado do painel da música (e da pista da campanha do Templo) para encerrar a música atual. O Gongo perdeu “Batidas para parar a música” no Editar.',
       ] },
       { title: 'Pátio: Marimbula', items: [
         'Novo instrumento: a Marimbula, uma caixa de madeira com teclas de madeira tocadas com o polegar, parente da kalimba. O som é curto e seco, de madeira, com a batida da caixa por baixo.',
