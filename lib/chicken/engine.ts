@@ -2593,7 +2593,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     setGroundHeight(h) {
       if (h === opts.groundHeight) return
       opts.groundHeight = h; groundY = H - h
-      if (S.grounded && !S.plat && !S.cl) S.y = groundY
+      // (an online player's chicken stays where her browser says: on a platform she counts as grounded too)
+      if (S.grounded && !S.plat && !S.cl && !remote) S.y = groundY
     },
     setZoneEffects(fx) {
       zoneGravity = Number.isFinite(fx.gravity) && fx.gravity > 0 ? fx.gravity : 1
