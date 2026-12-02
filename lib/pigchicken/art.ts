@@ -313,6 +313,28 @@ const ART: Partial<Record<ItemId, Art>> = {
     ${[[9, 6], [14, 8], [19, 10], [24, 11], [29, 10], [34, 8], [39, 6]].map(([x, len]) => `<rect x="${x - 1.6}" y="-9" width="3.2" height="${len}" rx="1.2" fill="#d9a866" stroke="#6b4220" stroke-width="0.5"/>`).join('')}
     <rect x="6" y="-10" width="36" height="2.6" rx="1" fill="#3b2414"/>`,
   },
+  // Trompa: a French horn from the side, the mouthpiece at the mouth, the lead pipe going into the round coil (two turns
+  // of tube), the three rotary valves with their levers on top and the bell flaring wide at the front
+  horn: {
+    box: [-54, -23, 117, 45],
+    svg: `<path d="M-38 -6 L-26 -6 Q-21 -6 -19 -11" fill="none" stroke="#c4780c" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M-38 -6 L-26 -6 Q-21 -6 -19 -11" fill="none" stroke="#f2a31b" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M-53 -8.2 L-47 -7 L-38 -6.8 L-38 -5.2 L-47 -5 L-53 -3.8 Z" fill="#d9d4c7" stroke="#8d877a" stroke-width="0.6"/>
+    <circle cx="-4" cy="1" r="18" fill="none" stroke="#c4780c" stroke-width="6"/>
+    <circle cx="-4" cy="1" r="18" fill="none" stroke="#f2a31b" stroke-width="4"/>
+    <circle cx="-4" cy="1" r="11.5" fill="none" stroke="#c4780c" stroke-width="4.6"/>
+    <circle cx="-4" cy="1" r="11.5" fill="none" stroke="#f2a31b" stroke-width="2.8"/>
+    <path d="M-17 -10 A18 18 0 0 1 4 -15" fill="none" stroke="#ffd98a" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M10 10 L32 9 C44 8.5 52 4 57 -12 L61 -12 L61 16 L57 16 C52 10 44 14 32 13.5 L10 13.5 Z" fill="#f2a31b" stroke="#c4780c" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M14 10.6 L32 10 C42 9.6 50 6 55 -6" fill="none" stroke="#ffd98a" stroke-width="1" stroke-linecap="round"/>
+    <ellipse cx="59.5" cy="2" rx="2.6" ry="14" fill="#a85f08"/>
+    <ellipse cx="60.2" cy="2" rx="1.4" ry="11.5" fill="#6b3a05"/>
+    <g fill="#e08e12" stroke="#8a5207" stroke-width="0.8">
+    <circle cx="-15" cy="-7" r="3.4"/><circle cx="-8.5" cy="-11" r="3.4"/><circle cx="-1.5" cy="-12.6" r="3.4"/></g>
+    <g fill="#ffd98a"><circle cx="-15.8" cy="-7.8" r="1"/><circle cx="-9.3" cy="-11.8" r="1"/><circle cx="-2.3" cy="-13.4" r="1"/></g>
+    <path d="M-15 -7 L-21 -14 M-8.5 -11 L-12 -19 M-1.5 -12.6 L-3 -21" stroke="#8a5207" stroke-width="1.6" stroke-linecap="round"/>
+    <g fill="#d9d4c7" stroke="#8a5207" stroke-width="0.5"><circle cx="-21" cy="-14" r="1.6"/><circle cx="-12" cy="-19" r="1.6"/><circle cx="-3" cy="-21" r="1.6"/></g>`,
+  },
   // Hangdrum: the hang seen from the side, two steel domes joined at the rim, the ding on top and dents of notes
   hangdrum: {
     box: [-2, -15, 64, 26],

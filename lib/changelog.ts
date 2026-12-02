@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.22.0',
     date: '02/12/2026',
-    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot',
+    title: 'Novos instrumentos: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira, e Trompa, com som de trompa gravada e nota sustentada no clique; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot',
     groups: [
       { title: 'Pátio: Mesa de chickenchess online', items: [
         'Corrigido: dois players em navegadores diferentes davam “Entrar na fila” e nada acontecia. Agora a fila e a partida passam pelo lobby online: quando os dois banquinhos têm alguém, a contagem começa para os dois, e cada um joga o seu lado na própria tela.',
@@ -29,6 +29,13 @@ const RECENT = [
         'No painel Escalas, “Madeirinhas” escolhe quantas são (de 5 a 17, padrão 9) e “Tamanho da mais curta” o comprimento da mais aguda em relação à mais grave.',
         'Nova voz Marimbula (madeira), escolhível em qualquer instrumento, e qualquer instrumento pode ligar a escala Marimbula em Itens → Música → Escalas.',
         'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor.',
+      ] },
+      { title: 'Pátio: Trompa', items: [
+        'Novo instrumento: a Trompa, o metal redondo e escuro da orquestra, desenhada de lado com a volta do tubo, as três válvulas e a campana larga. O boneco a segura pela boca, com a asa nas alavancas das válvulas.',
+        'O som é de uma trompa de verdade: gravações de trompa nota a nota, afinadas para cada nota do jogo. Notas mais fracas saem mais baixas e mais escuras, como a trompa tocada piano. Na primeira nota, enquanto as gravações carregam, toca uma trompa sintetizada.',
+        'Nota sustentada no clique vem ligada: segurando Atirar, a nota continua soando pelo tempo que for, sai devagar com rastro e voa ao soltar. Sem a opção, cada aperto toca uma nota.',
+        'Toca no registro em que a trompa canta (de Mi3 a Lá4) com as cinco escalas dos instrumentos, e a nova voz Trompa pode ser escolhida em qualquer instrumento.',
+        'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor. O limite do inventário passou de 32 para 34 itens, para caber todos os itens.',
       ] },
     ],
   },
