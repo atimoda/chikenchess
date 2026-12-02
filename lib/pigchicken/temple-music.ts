@@ -13,6 +13,10 @@ export type Layer = 'gong' | 'taiko' | 'wood' | 'hat' | 'bass' | 'snare' | 'pluc
 // the temple before (and between) the stages: slow, chimes in the wind and a low drone
 export const TEMPLE_IDLE: Zone = { id: 'templo', name: msg('Templo'), root: 62, scale: 'majorPenta', chordScale: 'major', bpm: 76, feel: 'straight', progression: [0, 5, 3, 4], color: '#ffd166' }
 
+// the Templo's arrangement plays under the temple at rest, its campaign and the songs that have no zone style of their
+// own (a song with an ambience plays that beat and bass, like a zone)
+export const playsTempleMusic = (z: Zone) => z.id.startsWith('templo') && !z.ambience
+
 // groove picks the stage's bass line, guzheng arpeggio and riff (more busy as the stages go)
 export type StageMusic = { zone: Zone; layers: Layer[]; melody: number[]; groove: number }
 // melody: indexes in the zone's scale from its root (0 = root, 5 = root an octave up in a pentatonic)

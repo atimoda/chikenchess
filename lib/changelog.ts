@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.22.0',
     date: '02/12/2026',
-    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot',
+    title: 'Novo instrumento: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot; 4 músicas de Exemplo na jukebox (Disco, Samba, Rock e Jazz) com uma banda de aliens',
     groups: [
       { title: 'Pátio: Mesa de chickenchess online', items: [
         'Corrigido: dois players em navegadores diferentes davam “Entrar na fila” e nada acontecia. Agora a fila e a partida passam pelo lobby online: quando os dois banquinhos têm alguém, a contagem começa para os dois, e cada um joga o seu lado na própria tela.',
@@ -29,6 +29,14 @@ const RECENT = [
         'No painel Escalas, “Madeirinhas” escolhe quantas são (de 5 a 17, padrão 9) e “Tamanho da mais curta” o comprimento da mais aguda em relação à mais grave.',
         'Nova voz Marimbula (madeira), escolhível em qualquer instrumento, e qualquer instrumento pode ligar a escala Marimbula em Itens → Música → Escalas.',
         'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor.',
+      ] },
+      { title: 'Pátio: músicas de Exemplo e banda de aliens', items: [
+        'A jukebox e a vitrola ganharam 4 músicas de Exemplo, depois do Teste das Notas: Disco da Galinha, Samba no Pátio, Rock das Ilhas e Café Jazz, cada uma com cerca de um minuto e meio a dois minutos.',
+        'Cada música de Exemplo toca a batida e o baixo do seu estilo por baixo, no lugar do arranjo do Templo, e cada alien é um instrumento da banda: baixo, violão, teclado, trompete, flauta, violino, sax, piano, pizzicato e tambores.',
+        'Rebatida com arma, taco ou asa, a nota toca o instrumento do alien que a atirou. Segurando um instrumento, ela continua tocando o som do seu instrumento.',
+        'Os aliens de frases curtas passam voando e não encostam em você; os de frases longas vêm até você, como antes.',
+        'Catálogo de aliens: novo campo Timbre do rebate e novas variações Sax, Trompete, Violino, Violão, Teclado, Piano, Pizzicato, Platinela, Chimbal e Prato. Baixo, Flauta e Papel passam a tocar o próprio instrumento quando rebatidos com arma, taco ou asa.',
+        'Editor de músicas: novo campo Fundo, para escolher entre o arranjo do Templo e a batida e o baixo de qualquer estilo das zonas. A jukebox mostra o fundo de cada música.',
       ] },
     ],
   },
