@@ -964,7 +964,7 @@ export function ChickenPatio() {
           {patio?.dirty && <span className="shrink-0 text-[11px] font-normal text-[#93a79a]"> {t("(não salvo)")}</span>}
         </h1>
         {/* the lobby switcher and the players, right after the Pátio's name */}
-        <LobbySwitcher mode={lobby?.mode ?? "local"} roomId={net.info?.roomId ?? null} players={playersHere} open={playersOpen} onToggle={() => setPlayersOpen(v => !v)} onStatus={setToast} onSwitch={target => {
+        <LobbySwitcher mode={lobby?.mode ?? "local"} status={net.status} browsers={net.info?.players.length ?? 0} roomId={net.info?.roomId ?? null} players={playersHere} open={playersOpen} onToggle={() => setPlayersOpen(v => !v)} onStatus={setToast} onSwitch={target => {
           // the other lobby's Pátio opens, and its room is the one joined
           setRoomInUrl(target.roomId)
           roomFor.current = target.patioId

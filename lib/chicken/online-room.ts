@@ -18,6 +18,7 @@ import type { NetMineActs, NetMineState, NetMineWord } from '../pigchicken/net-m
 import { importChicks, keepChicks, type NetChick, type RemoteChick } from './net-chicks'
 import { refreshGameDefaults, setGameDefaultsAnnouncer } from '../game-defaults'
 import { refreshChickenConfig } from './config'
+import { createNetMeter } from './net-quality'
 
 /* global process */
 // ws(s)://host[:port] of the game server; in development it defaults to the one `cd server && npm start` runs
@@ -84,6 +85,8 @@ const set = (patch: Partial<NetState>) => { state = { ...state, ...patch }; list
 export const getNetState = () => state
 export function subscribeNet(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn) } }
 export const netChatPlayer = (pid: number) => `net:${pid}`
+/** ping, jitter, loss and snapshot rate of the joined room (lib/chicken/net-quality.ts), for the header's icon */
+export const netMeter = createNetMeter()
 
 /** where another browser's chicken is now: the latest snapshot moved on by its speed (at most 0.15 s ahead);
  * clinging, her speed runs along the surface she holds (rot) */
@@ -140,7 +143,11 @@ function attach(r: Room) {
   room = r
   remotes.clear(); chicks.clear()
   caps = {}
-  r.onMessage('hello', (m: { pid: number; room: NetRoomInfo; caps?: Record<string, unknown> }) => { caps = m.caps && typeof m.caps === 'object' ? m.caps : {}; set({ status: 'online', myPid: m.pid, info: m.room }) })
+  r.onMessage('hello', (m: { pid: number; room: NetRoomInfo; caps?: Record<string, unknown> }) => {
+    caps = m.caps && typeof m.caps === 'object' ? m.caps : {}
+    set({ status: 'online', myPid: m.pid, info: m.room })
+    netMeter.start(answer => r.ping(answer))
+  })
   r.onMessage('room', (info: NetRoomInfo) => {
     // chickens of browsers that left (or fewer chickens now) stop being drawn
     const alive = new Set(info.players.flatMap(p => Array.from({ length: p.chickens }, (_, s) => `${p.pid}:${s}`)))
@@ -150,6 +157,7 @@ function attach(r: Room) {
   })
   r.onMessage('w', (bytes: Uint8Array) => {
     const at = performance.now()
+    netMeter.snapshot(at)
     for (const e of decodeNetSnapshot(new Uint8Array(bytes)).entries) {
       if (e.pid === state.myPid) continue
       remotes.set(`${e.pid}:${e.slot}`, { x: e.x, y: e.y, vx: e.vx, vy: e.vy, face: e.face, state: e.state, item: e.item, aim: e.aim, rot: e.rot, at })
@@ -180,7 +188,7 @@ function attach(r: Room) {
   r.onMessage('kicked', (m: { reason: string }) => set({ notice: m.reason }))
   r.onLeave(() => {
     if (room !== r) return
-    room = null; caps = {}; remotes.clear(); chicks.clear(); setChickenChatTransport(null)
+    room = null; caps = {}; remotes.clear(); chicks.clear(); setChickenChatTransport(null); netMeter.stop()
     set({ status: 'off', info: null, myPid: null })
   })
   // this screen's messages go to the room too (the server sends them to everyone else)
@@ -191,7 +199,7 @@ export async function leavePatioOnline() {
   const r = room
   room = null; caps = {}
   remotes.clear(); chicks.clear()
-  setChickenChatTransport(null)
+  setChickenChatTransport(null); netMeter.stop()
   if (r) { try { await r.leave() } catch { /* already gone */ } }
   if (state.status !== 'off') set({ status: 'off', info: null, myPid: null })
 }
