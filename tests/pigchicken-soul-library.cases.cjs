@@ -8,7 +8,7 @@ const soul = (species, state, shot = null, note = null, weapon = null) => ({ spe
 // every soul the game can make (the dragon leaves no undead; a chick is only a chick)
 function* everySoul() {
   for (const species of L.SOUL_SPECIES_ORDER) for (const state of ['alive', 'dead']) {
-    if (species === 'chick') { if (state === 'alive') yield soul('chick', 'alive'); continue }
+    if (species === 'chick' || species === 'gold') { if (state === 'alive') yield soul(species, 'alive'); continue }
     if (species === 'dragon' && state === 'dead') continue
     for (const shot of L.SOUL_SHOT_ORDER) for (const note of L.SOUL_NOTE_ORDER) for (const weapon of state === 'dead' ? L.SOUL_WEAPON_ORDER : [null]) yield soul(species, state, shot, note, weapon)
   }
@@ -16,12 +16,13 @@ function* everySoul() {
 
 test('the catalogue is fixed: a soul for each species, state and family, the chick and the rare ones', () => {
   const E = L.SOUL_ENTRIES, base = E.filter(e => !e.recipe)
-  assert.equal(base.filter(e => e.state === 'alive' && e.species !== 'chick').length, 40, '8 species x 5 families alive')
+  assert.equal(base.filter(e => e.state === 'alive' && e.species !== 'chick' && e.species !== 'gold').length, 40, '8 species x 5 families alive')
   assert.equal(base.filter(e => e.state === 'dead').length, 35, '7 x 5 dead')
   assert.ok(!base.some(e => e.species === 'dragon' && e.state === 'dead'), 'the dragon leaves no undead')
   assert.equal(base.filter(e => e.species === 'chick').length, 1)
+  assert.equal(base.filter(e => e.species === 'gold').length, 1, 'the Beija-flor-dourado is one of a kind')
   assert.equal(L.RARE_SOULS.length, 12)
-  assert.equal(E.length, 88)
+  assert.equal(E.length, 89)
   assert.equal(new Set(E.map(e => e.id)).size, E.length, 'no id twice')
   assert.equal(new Set(E.map(e => e.name)).size, E.length, 'no name twice')
   for (const e of E) {
@@ -35,6 +36,7 @@ test('the catalogue is fixed: a soul for each species, state and family, the chi
   assert.equal(by('horde.alive.rebate').name, 'Eco da Horda')
   assert.equal(by('jelly.dead.keys').name, 'Réquiem de Água-viva')
   assert.equal(by('chick').name, 'Pintinho')
+  assert.deepEqual([by('gold').name, by('gold').rarity, by('gold').cls, by('gold').look.shape], ['Beija-flor-dourado', 'legendary', 'hummer', 'hummer'])
 })
 
 test('a living soul wears its species, a dead one is grey with a glowing eye in that colour', () => {
@@ -82,7 +84,7 @@ test('every entry can be found, and every star of it can be earned', () => {
     const t = L.entryTraits(e), was = seen.get(e.id)
     assert.deepEqual(t.notes, L.SOUL_NOTE_ORDER.filter(n => was.notes.has(n)), `${e.id}: its notes`)
     assert.deepEqual(t.weapons, L.SOUL_WEAPON_ORDER.filter(w => was.weapons.has(w)), `${e.id}: its weapons`)
-    if (e.id === 'chick') { assert.deepEqual(t, { notes: [], weapons: [] }); continue }
+    if (e.id === 'chick' || e.id === 'gold') { assert.deepEqual(t, { notes: [], weapons: [] }); continue }
     assert.ok(t.notes.length >= 1, `${e.id}: at least a note`)
     assert.equal(t.weapons.length > 0, e.state === 'dead', `${e.id}: only the dead ones remember a weapon`)
   }
@@ -123,9 +125,9 @@ test('the collection only grows: first capture, how many, the notes and the weap
   assert.equal(r.trait, false, 'one nobody saw the note of adds none')
   assert.equal(r.col['jelly.dead.wind'].n, 5)
   const p = L.collectionProgress(r.col)
-  assert.equal(p.found, 1); assert.equal(p.total, 88); assert.equal(p.stars, 4)
+  assert.equal(p.found, 1); assert.equal(p.total, 89); assert.equal(p.stars, 4)
   assert.ok(p.allStars > 300, `the stars of the whole catalogue (${p.allStars})`)
-  assert.deepEqual(L.collectionProgress({}), { found: 0, total: 88, stars: 0, allStars: p.allStars })
+  assert.deepEqual(L.collectionProgress({}), { found: 0, total: 89, stars: 0, allStars: p.allStars })
 })
 
 test('two copies of a collection become one, and nothing found is lost', () => {
@@ -254,7 +256,7 @@ const rareIds = list => ids(list.filter(e => e.recipe))
 test('the sheets file holds only what an admin changed over the code, and reads back the same', () => {
   assert.deepEqual(L.soulsFile(L.CODE_SOUL_ENTRIES), {}, 'nothing changed, nothing written')
   const plain = L.soulEntriesOver(null)
-  assert.equal(plain.length, 88)
+  assert.equal(plain.length, 89)
   assert.equal(plain[0], L.CODE_SOUL_ENTRIES[0], 'an untouched soul is the very one of the code')
   const kept = L.RARE_SOULS.slice(0, 2).map(e => ({ id: e.id, name: e.name, rarity: e.rarity, cls: e.cls, look: e.look, recipe: e.recipe }))
   const file = {
@@ -262,7 +264,7 @@ test('the sheets file holds only what an admin changed over the code, and reads 
     rares: [{ id: 'rare.nova', name: 'Cometa', rarity: 'legendary', cls: 'patrol', look: { shape: 'rebate', pixel: 5, body: '#ff0000', wing: '#aa0000', belly: '#ffffff', beak: '#ffff00', eye: '#000000', halo: false }, recipe: { species: ['jelly'], state: 'alive', note: ['tonic'] } }, ...kept],
   }
   const E = L.soulEntriesOver(file)
-  assert.equal(E.length, 76 + 3, 'the rare ones are the list of the file')
+  assert.equal(E.length, 77 + 3, 'the rare ones are the list of the file')
   const apito = E.find(e => e.id === 'horde.alive.wind')
   assert.equal(apito.name, 'Apito'); assert.equal(apito.rarity, 'rare'); assert.equal(apito.cls, 'lazy')
   assert.equal(apito.look.shape, 'wind', "what the sheet leaves out stays the code's")
@@ -288,14 +290,14 @@ test('whatever a sheets file holds, the catalogue is clean: the unknown dropped,
   assert.equal(m.name, code.name); assert.equal(m.rarity, code.rarity); assert.equal(m.cls, code.cls)
   assert.equal(m.look.shape, 'wind'); assert.equal(m.look.pixel, L.SOUL_PIXEL.max); assert.equal(m.look.body, code.look.body); assert.equal(m.look.eye, '#abcdef')
   assert.deepEqual(m.follow, { speed: 600 })
-  assert.equal(E.length, 77)
-  const a = E[76]
+  assert.equal(E.length, 78)
+  const a = E[77]
   assert.equal(a.id, 'rare.a', 'an id twice, a bad id, no name: dropped')
   assert.deepEqual(a.recipe, { species: ['jelly'], state: 'dead', weapon: ['arrow'] }, 'a weapon asks for a dead soul; no chick in a recipe')
   assert.equal(a.species, 'jelly'); assert.equal(a.state, 'dead'); assert.equal(a.shot, null)
   assert.equal(a.rarity, 'rare'); assert.ok(a.cls in F.SOUL_CLASSES)
   for (const k of L.SOUL_LOOK_COLOURS) assert.match(a.look[k], /^#[0-9a-f]{6}$/)
-  assert.equal(L.soulEntriesOver({ rares: Array.from({ length: 60 }, (_, i) => ({ id: `rare.n${i}`, name: `N${i}` })) }).length, 76 + L.SOUL_RARES_MAX)
+  assert.equal(L.soulEntriesOver({ rares: Array.from({ length: 60 }, (_, i) => ({ id: `rare.n${i}`, name: `N${i}` })) }).length, 77 + L.SOUL_RARES_MAX)
   assert.equal(L.soulEntriesOver({ sheets: { chick: { name: 'x'.repeat(90) } } }).find(e => e.id === 'chick').name.length, L.SOUL_NAME_MAX)
 
   // the file the admin panel accepts is exactly one the game would not change
@@ -332,7 +334,7 @@ test("editing the sheets: each change gives a whole new catalogue, and the game'
 
   // a new rare one comes first: the first recipe that fits wins
   const a = L.addRare(G)
-  assert.equal(a.id, 'rare.nova'); assert.equal(a.entries.length, 89); assert.equal(rareIds(a.entries)[0], 'rare.nova')
+  assert.equal(a.id, 'rare.nova'); assert.equal(a.entries.length, 90); assert.equal(rareIds(a.entries)[0], 'rare.nova')
   assert.equal(L.entryOf(soul('horde', 'alive', 'wind', 'outside'), a.entries).id, 'rare.nova')
   assert.equal(L.entryOf(soul('horde', 'alive', 'wind', 'outside'), G).id, 'rare.desafinada')
   // a copy of a soul of the rule asks for what that one is

@@ -1,4 +1,4 @@
-/** Friend presence (202612030001_friend_presence.sql) on real PostgreSQL through PGlite, isolated from production.
+/** Friend presence (202612030002_friend_presence.sql) on real PostgreSQL through PGlite, isolated from production.
  * Supply ONLINE_TEST_MODULES=/tmp/chicken-online-db-test when PGlite is installed there (docs/ONLINE_SETUP.md).
  * Kept apart from database.test.cjs: the same stubs, only the accounts these cases need. */
 /* global process, __dirname */

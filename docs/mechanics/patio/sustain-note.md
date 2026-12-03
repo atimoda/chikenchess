@@ -11,7 +11,7 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 ## Apertar Atirar
 
 - Começa a nota da célula sob a mira (uma por projétil do item), sem esperar a semicolcheia do No ritmo; no tempo, ganha o bônus de sempre. Gasta uma nota do pente como um tiro; sem notas ou recarregando, não começa (som de vazio).
-- **Volume:** o Volume pela distância do item, pela distância da mira **no momento em que a nota começa** (perto dela baixo, na borda da escala alto). Depois não muda mais.
+- **Volume:** o Volume pela distância do item, pela distância da mira **no momento em que a nota começa** (perto dela baixo, na borda da escala alto); a mira não muda mais o volume depois. Desde 03/12 (v2.23.0) a dinâmica do estado do boneco multiplica esse volume e acompanha o corpo enquanto a nota soa ([Dinâmica pelo estado](stance-dynamics.md)): pular com a nota segurada faz crescendo.
 - **Voo:** a nota sai da boca do instrumento na direção da mira a 12% da velocidade do item (no Trompete, ~156 px/s) e vai deixando um rastro na cor dela: uma faixa que ondula, fina e apagada na ponta de trás, larga e acesa perto da nota (um ponto a cada 10 px, no máximo 90). Voando assim ela acerta normalmente.
 
 ## Segurando Atirar

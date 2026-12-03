@@ -229,6 +229,13 @@ function drawTags(ctx: Ctx, b: ChessTableBox, camX: number, now: number) {
     ctx.fillText(fit, x + w / 2, y + CHESS_TAG_H / 2 + 1 - (1 - easeOut(k)) * CHESS_TAG_H)
     ctx.restore()
   }
+  // a table whose Chave de ouro goes to whoever loses says so, on a golden tag under the others
+  if (p.prize === "loser") {
+    const text = tr("a chave é de quem perde"), w = Math.min(t.r - t.l - 60, ctx.measureText(text).width + 16), x = mid - camX - w / 2, y = t.bottom + CHESS_TAG_H + 12
+    ctx.fillStyle = "rgba(10,12,16,0.78)"; ctx.beginPath(); ctx.roundRect(x, y, w, CHESS_TAG_H, 4); ctx.fill()
+    ctx.strokeStyle = "#ffd34a"; ctx.lineWidth = 1; ctx.stroke()
+    ctx.fillStyle = "#ffd34a"; ctx.fillText(fitText(ctx, text, w - 8), x + w / 2, y + CHESS_TAG_H / 2 + 1)
+  }
   ctx.textBaseline = "alphabetic"
 }
 const easeOut = (k: number) => 1 - (1 - k) * (1 - k)

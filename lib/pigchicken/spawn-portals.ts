@@ -64,6 +64,24 @@ export function pickSpawn(chances: number[], roll: number): number {
   return last
 }
 
+// ---------- the teams of the Pátio's match (lib/pigchicken/soul-match.ts) ----------
+
+// the team born at a portal (-1: who has no team; the entry portal is always of nobody)
+export const portalTeam = (el: Pick<LayoutElement, 'kind' | 'params'>): number => (el.kind === 'spawn' && typeof el.params.team === 'number' && el.params.team >= 0 ? el.params.team : -1)
+// the portals a player may be born at. No match in the Pátio: all of them, as ever. With one: the ones without a
+// team, or (`teams`: the teams are made by the portal she is born at) the ones of those teams, if there is any
+export function birthPortals<T extends Pick<LayoutElement, 'kind' | 'params'>>(portals: T[], match: boolean, teams: readonly number[] | null): T[] {
+  if (!match) return portals
+  const ofTeams = teams ? portals.filter(p => teams.includes(portalTeam(p))) : []
+  if (ofTeams.length) return ofTeams
+  const free = portals.filter(p => portalTeam(p) === -1)
+  return free.length ? free : portals
+}
+// the portals a player of `team` is taken to when a match begins ('any': the ones of any team, each for herself;
+// -1: back to the lobby, the ones without a team)
+export const teamPortals = <T extends Pick<LayoutElement, 'kind' | 'params'>>(portals: T[], team: number | 'any'): T[] =>
+  portals.filter(p => (team === 'any' ? portalTeam(p) >= 0 : portalTeam(p) === team))
+
 // ---------- on the layout's elements (the editor) ----------
 
 const withChances = <T extends LayoutElement>(elements: T[], chances: number[] | null): T[] => {

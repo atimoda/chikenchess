@@ -3,7 +3,8 @@
 //   toque: a press (click, finger, Atirar) plays the cell under the hand;
 //   arraste: with it still held, every cell the hand goes into is played, in the order it crosses them (a fast drag
 //     plays the ones in between too);
-//   dinâmica: how loud by what her body is doing (or, sitting at a fixed instrument, by the binds held as if it did);
+//   dinâmica: how loud by what her body is doing (or, sitting at a fixed instrument, by the binds held as if it did):
+//     the instrument's own table (lib/pigchicken/stance-dynamics.ts), like every other scale;
 //   acumulador: the notes played while Correr is held are kept; letting Correr go plays them all again, at once
 //     (rajada), one after the other at the zone's shortest step (cascata: Agachar held, she leaves the run for a
 //     slide) or in triplets (tercinas: Chocar held; letting Chocar go stops them).
@@ -37,44 +38,6 @@ export function stepStarHand(hand: StarHand, point: { x: number; y: number } | n
   }
   hand.on = cur; hand.x = point.x; hand.y = point.y
   return out.slice(-STAR_SWEEP_MAX)
-}
-
-// ---------- dynamics ----------
-export const DYNAMICS = ['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff'] as const
-export type Dynamic = (typeof DYNAMICS)[number]
-// a note's loudness (velocity) at each dynamic
-export const DYNAMIC_VEL: Record<Dynamic, number> = { ppp: 0.14, pp: 0.24, p: 0.36, mp: 0.5, mf: 0.65, f: 0.82, ff: 1 }
-// sitting, Pular held this long (s) counts as flying (Pular held in the air): fortissimo
-export const SEATED_FLY_AFTER = 0.3
-
-/**
- * What her body is doing, as a dynamic: brooding still ppp, brooding walking pp, crouched (or sliding) p, standing
- * mp, running mf, in the air f, flying (Pular held in the air) ff. `speed`: her horizontal speed (px/s).
- */
-export function bodyDynamic(state: string, speed: number): Dynamic {
-  if (state === 'brood' || state === 'shockingPrepare') return Math.abs(speed) > 5 ? 'pp' : 'ppp'
-  if (state === 'crouch' || state === 'slide') return 'p'
-  if (state === 'run') return 'mf'
-  if (state === 'fly') return 'ff'
-  if (state === 'jump' || state === 'fastFall') return 'f'
-  return 'mp'
-}
-
-// the movement binds held this frame (Chocar is `brood`, Agachar `crouch`; walk: Esquerda or Direita)
-export type MoveBinds = { run: boolean; crouch: boolean; brood: boolean; jump: boolean; walk: boolean }
-export const NO_MOVES: MoveBinds = { run: false, crouch: false, brood: false, jump: false, walk: false }
-
-/**
- * Sitting at a fixed instrument nothing moves, so the binds held say the dynamic as if she did: Pular f (held for
- * SEATED_FLY_AFTER, ff), Chocar ppp (with Esquerda or Direita, pp), Agachar p, Correr mf, nothing mp. The order is
- * the body's: in the air first, then brooding (unless crouched), crouched, running.
- */
-export function bindDynamic(b: MoveBinds, jumpFor: number): Dynamic {
-  if (b.jump) return jumpFor >= SEATED_FLY_AFTER ? 'ff' : 'f'
-  if (b.brood && !b.crouch) return b.walk ? 'pp' : 'ppp'
-  if (b.crouch) return 'p'
-  if (b.run) return 'mf'
-  return 'mp'
 }
 
 // ---------- the run's accumulator ----------

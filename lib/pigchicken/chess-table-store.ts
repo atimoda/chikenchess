@@ -14,7 +14,7 @@
 // how it ended (components/pigchicken/patio-chess.tsx).
 import {
   CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessKeep, chessLeave, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessWho,
-  chessWhoParts, chessWinner, exportChessTable, idleChessTable, importChessTable, isBot, nextChessOption, normalizeChessTable, whoOf,
+  chessWhoParts, chessPrized, exportChessTable, idleChessTable, importChessTable, isBot, nextChessOption, normalizeChessTable, whoOf,
   type ChessOption, type ChessResult, type ChessSide, type ChessTableParams, type ChessTableState, type NetChessTable,
 } from './chess-table'
 
@@ -67,7 +67,11 @@ export const chessTableStore = {
   get myPid() { return myPid },
   state: (id: string): ChessTableState => states.get(id) ?? idleChessTable(),
   // the options a table plays with now
-  params: (id: string): ChessTableParams => picked.get(id) ?? boxes.find(b => b.id === id)?.params ?? { city: CHESS_RANDOM, radius: 0 },
+  // (who the key goes to is the element's alone: no slam changes it, so an edit of it counts over the slams)
+  params: (id: string): ChessTableParams => {
+    const saved = boxes.find(b => b.id === id)?.params, p = picked.get(id)
+    return p ? { ...p, prize: saved?.prize ?? p.prize } : saved ?? { city: CHESS_RANDOM, radius: 0, prize: 'winner' }
+  },
   changedAt: (id: string, option: ChessOption) => changedAt.get(`${id}:${option}`) ?? -Infinity,
   // a player of this screen by her Parquinho id, as the tables know her
   who: (local: string) => chessWho(myPid, local),
@@ -167,8 +171,8 @@ function afterChange() {
   for (const [id, s] of states) {
     const m = s.match
     if (!m?.result) continue
-    const key = keyOf(id, m.serial), winner = chessWinner(s, m.result)
-    if (winner && mine(winner) && !rewarded.has(key)) { rewarded.add(key); rewards.push(chessWhoParts(winner).local) }
+    const key = keyOf(id, m.serial), prized = chessPrized(s, m.result, chessTableStore.params(id).prize)
+    if (prized && mine(prized) && !rewarded.has(key)) { rewarded.add(key); rewards.push(chessWhoParts(prized).local) }
   }
   refreshView()
 }

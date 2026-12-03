@@ -1,4 +1,4 @@
-// Friend presence: which accepted friends have the game open now (supabase/migrations/202612030001_friend_presence.sql).
+// Friend presence: which accepted friends have the game open now (supabase/migrations/202612030002_friend_presence.sql).
 // One call does both jobs: it stamps this account as seen and answers with the friends seen lately. The page calls
 // it once a minute while visible (hooks/use-friend-presence.ts); the friends list reads the answer from here.
 import { getOnlineClient, onlineRpc } from './client'

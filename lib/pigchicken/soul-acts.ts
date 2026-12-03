@@ -17,7 +17,11 @@ import { msg } from '../i18n'
 import type { SoulClassId } from './soul-follow'
 import type { Soul, SoulRarity, SoulSpecies, SoulState, SoulWeapon } from './souls'
 
-export type SoulHelp = 'none' | 'sing' | 'beat' | 'fetch' | 'warn' | 'step'
+export type SoulHelp = 'none' | 'sing' | 'beat' | 'fetch' | 'warn' | 'step' | 'hunt'
+// what a hunter goes for ("Caçar almas"). free: the birds loose in the Pátio, nobody's. caged: the souls of the other
+// players (in their Gaiolas, or flying free with them), which it brings to its owner. release: the same ones, but it
+// only sets them loose in the Pátio again. The two last ones: one kind first, the other when there is none of it
+export type SoulHunt = 'free' | 'caged' | 'release' | 'cagedFirst' | 'freeFirst'
 // own: what the soul itself is says it (the weapon that killed it; out of tune for one outside the key; else nothing)
 export type SoulHinder = 'own' | 'none' | 'push' | 'bounce' | 'aim' | 'peck' | 'detune'
 export type SoulActParams = {
@@ -32,15 +36,25 @@ export type SoulActParams = {
   poopDamage: number // what a dropping takes from an enemy (and how hard it knocks a chicken)
   poopSpare: boolean // it never lets one fall on its owner
   song: number // 0 to 1: each time its clock comes round, the chance it sings the real song of its bird (lib/pigchicken/bird-guide.ts)
+  hunt: SoulHunt // a hunter: what it goes for
+  huntSpeed: number // px/s it flies at its prey (and back)
 }
-export const SOUL_ACT_DEFAULTS: SoulActParams = { help: 'sing', every: 6, range: 300, power: 0.5, hinder: 'own', chance: 0, force: 0.3, poopEvery: 0, poopDamage: 2, poopSpare: true, song: 0.4 }
-type Numeric = Exclude<keyof SoulActParams, 'help' | 'hinder' | 'poopSpare'>
+export const SOUL_ACT_DEFAULTS: SoulActParams = { help: 'sing', every: 6, range: 300, power: 0.5, hinder: 'own', chance: 0, force: 0.3, poopEvery: 0, poopDamage: 2, poopSpare: true, song: 0.4, hunt: 'free', huntSpeed: 700 }
+type Numeric = Exclude<keyof SoulActParams, 'help' | 'hinder' | 'poopSpare' | 'hunt'>
 export const SOUL_ACT_RANGES: Record<Numeric, { min: number; max: number; step: number }> = {
-  every: { min: 1, max: 30, step: 0.5 }, range: { min: 50, max: 800, step: 10 }, power: { min: 0, max: 1, step: 0.05 },
+  every: { min: 1, max: 30, step: 0.5 }, range: { min: 50, max: 2000, step: 10 }, power: { min: 0, max: 1, step: 0.05 },
   chance: { min: 0, max: 1, step: 0.05 }, force: { min: 0, max: 1, step: 0.05 },
   poopEvery: { min: 0, max: 60, step: 1 }, poopDamage: { min: 0, max: 20, step: 0.5 }, song: { min: 0, max: 1, step: 0.05 },
+  huntSpeed: { min: 100, max: 1500, step: 10 },
 }
-export const SOUL_HELPS: Record<SoulHelp, string> = { none: msg("Nenhuma"), sing: msg("Cantar nas harmonias"), beat: msg("Cantar no tempo"), fetch: msg("Buscar item"), warn: msg("Avisar perigo"), step: msg("Degrau no ar") }
+export const SOUL_HELPS: Record<SoulHelp, string> = { none: msg("Nenhuma"), sing: msg("Cantar nas harmonias"), beat: msg("Cantar no tempo"), fetch: msg("Buscar item"), warn: msg("Avisar perigo"), step: msg("Degrau no ar"), hunt: msg("Caçar almas") }
+export const SOUL_HUNTS: Record<SoulHunt, string> = {
+  free: msg("Captura almas livres"), caged: msg("Captura almas capturadas"), release: msg("Liberta almas capturadas (não captura)"),
+  cagedFirst: msg("Captura almas capturadas, depois as livres"), freeFirst: msg("Captura almas livres, depois as capturadas"),
+}
+export const SOUL_HUNT_ORDER = Object.keys(SOUL_HUNTS) as SoulHunt[]
+/** the kinds of prey a hunter looks for, in its order: 'free' (birds loose in the Pátio), 'caged' (other players' souls) */
+export const huntOrder = (h: SoulHunt): readonly ('free' | 'caged')[] => (h === 'free' ? ['free'] : h === 'caged' || h === 'release' ? ['caged'] : h === 'cagedFirst' ? ['caged', 'free'] : ['free', 'caged'])
 export const SOUL_HINDERS: Record<SoulHinder, string> = { own: msg("O da própria alma"), none: msg("Nenhum"), push: msg("Empurrar"), bounce: msg("Quicar"), aim: msg("Desviar a mira"), peck: msg("Bicar"), detune: msg("Desafinar") }
 
 // what each class does (the chick only keeps her company)
@@ -51,6 +65,7 @@ export const SOUL_CLASS_ACTS: Record<SoulClassId, Partial<SoulActParams>> = {
   rhythm: { help: 'beat', every: 3, range: 450, power: 0.35 },
   lazy: { help: 'fetch', every: 10, range: 600 },
   chick: { help: 'none' },
+  hummer: { help: 'hunt', every: 4, range: 700, huntSpeed: 700 },
 }
 // the species that have the power, how often and how much it hurts
 export const SPECIES_POOP: Partial<Record<SoulSpecies, Pick<SoulActParams, 'poopEvery' | 'poopDamage'>>> = {
@@ -81,6 +96,8 @@ export const SOUL_ACT = {
   detune: { semis: 0.5, time: [3, 9] as const }, // her notes play this far off, for this long
   // its real song: s before the same soul sings again; px from the middle of the screen at which it is no longer heard
   song: { gap: 6, far: 1600 },
+  // a hunt: px from its prey at which it has it; s before it gives up
+  hunt: { reach: 30, time: 8 },
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))

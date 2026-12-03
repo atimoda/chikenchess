@@ -345,3 +345,16 @@ test('a rack or a loose cage saves its own limit; the Pátio padrão has one Gai
   assert.equal(had(L.normalizeLayout(JSON.parse(JSON.stringify(old)), false)), 0)
   assert.equal(had(L.normalizeLayout({ ...JSON.parse(JSON.stringify(old)), v: L.LAYOUT_VERSION }, true)), 0, 'taken off by the admin since: it stays off')
 })
+
+// ---------- the Pátio's match (components/pigchicken/soul-match-play.ts) ----------
+test('a soul banked leaves the cage, the last one caught first; a match that begins empties every cage', () => {
+  const c = world('cage', 'cageWire')
+  sweepBirds(c, 2)
+  const all = c.capturedSouls, front = c.cages.find(o => o.cage.souls.length).cage, top = front.souls[front.souls.length - 1]
+  assert.ok(all >= 2)
+  assert.equal(c.bankSoul(), top)
+  assert.deepEqual([c.capturedSouls, front.flash], [all - 1, 'lose'])
+  c.emptyCages()
+  assert.equal(c.capturedSouls, 0)
+  assert.equal(c.bankSoul(), null, 'nothing left to bank')
+})
