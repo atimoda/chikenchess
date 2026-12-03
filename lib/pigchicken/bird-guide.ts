@@ -85,7 +85,7 @@ export function pickBirdClip(id: string, rand: () => number = Math.random): Bird
 export const birdCredits = () => GUIDE_BIRDS.flatMap(b => birdClips(b.id).map(clip => ({ bird: b, clip })))
 
 // ---------- the bird each soul takes after, when its sheet says nothing ----------
-type Alien = Exclude<SoulSpecies, 'chick'>
+type Alien = Exclude<SoulSpecies, 'chick' | 'gold'>
 // a living soul: by the alien it was and the family of instrument that filled it (wind, strings, keys, percussion, rebate)
 const SHOTS: readonly SoulShot[] = ['wind', 'strings', 'keys', 'percussion', 'rebate']
 const DAY: Record<Alien, readonly [string, string, string, string, string]> = {
@@ -113,6 +113,7 @@ const RARE: Record<string, string> = {
 /** The bird a soul of the catalogue takes after by the code's rule (a rare one of an admin's: by its state and family). */
 export function inspirationOf(e: { id: string; species: SoulSpecies | null; state: SoulState; shot: SoulShot | null }): string {
   if (e.species === 'chick') return 'gallus-gallus'
+  if (e.species === 'gold') return 'eupetomena-macroura'
   const rare = RARE[e.id]
   if (rare) return rare
   const shot = e.shot ?? 'wind', alien = e.species ?? 'horde'

@@ -8,9 +8,10 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as p
 
 - Elemento `chesstable` (“Mesa de chickenchess”) do grupo **Jogos** da paleta do Modo editor, de tamanho fixo 440 × 190: uma mesinha de madeira com um tabuleiro de chickenchess e peças em cima e um banquinho de assento vermelho de cada lado. Solto da paleta, cai no chão como os outros elementos que ficam de pé.
 - Colisão: a mesa (do tampo ao chão) é um bloco duro, então dá para subir no tampo e não dá para atravessá-la; cada banquinho é um piso de mão única (sobe por baixo, cai com Chocar).
-- Parâmetros (Editar → “Ano/cidade” e “Raio do som”, salvos em `params.chessTable`):
+- Parâmetros (Editar → “Ano/cidade”, “Raio do som” e “Chave de ouro para”, salvos em `params.chessTable`):
   - **Ano/cidade**: “Random” (padrão; uma cidade sorteada a cada partida) ou uma cidade do mapa do chickenchess, na ordem do ano e do nome (“1723 Leipzig”).
   - **Raio do som**: 0 (som desligado), 400, 800, 1200 (padrão), 1600, 2400 ou 3200 unidades.
+  - **Chave de ouro para** (03/12, v2.23.0; `prize`, `chessPrized`): “Quem vence” (padrão) ou “Quem perde”. Com “Quem perde”, a chave vai para quem toma o xeque-mate no tabuleiro, inclusive do bot; desistir (Encerrar partida) ou sair do Pátio não dá chave a ninguém, e vencer o bot também não. Só o Editar muda isso (não há slam), e a mudança vale na hora, mesmo com opções trocadas por slam. Uma mesa em “Quem perde” mostra uma terceira etiqueta dourada, embaixo das outras: “a chave é de quem perde”.
 
 ## As opções embaixo do tampo
 
@@ -52,7 +53,7 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as p
 - **Lados**: contra o bot, as brancas são do player e as pretas do ChickenBot. Entre dois players de navegadores diferentes, cada um move só o seu lado na sua tela (quem joga de pretas vê o tabuleiro virado, com as pretas embaixo, e o mixer acompanha), e os ovos e os poderes de cada tela são os do lado que ela joga. Entre dois players do mesmo navegador (hotseat), cada um move na sua vez, com o status “White's move” / “Black's move”, e os ovos e os poderes são os do lado das brancas. Desfazer e Refazer ficam desligados nas partidas da mesa. Quem assiste vê o status de vez como no hotseat e não tem avatar no contador de baixo.
 - **Som**: a música da partida toca com volume cheio até a metade do raio e some suavemente até o raio, medido do primeiro player ao meio da mesa; fora do raio o motor musical da partida desliga (com 2 s de folga para quem anda na borda). Raio 0: sem música. Mudar o raio por slam vale na hora. Minimizada, a partida não toca nesta tela.
 - Uma troca de cidade por slam durante a partida troca a cidade (e a música) da partida, em todas as telas.
-- **Fim**: no xeque-mate (dito pela tela de um dos players; vale o primeiro), o player do lado vencedor ganha uma **Chave de ouro**, uma vez por partida, no navegador dele (“Chave de ouro!” e um brilho dourado sobre ele). Empate ou vitória do bot não dão chave.
+- **Fim**: no xeque-mate (dito pela tela de um dos players; vale o primeiro), o player do lado vencedor ganha uma **Chave de ouro**, uma vez por partida, no navegador dele (“Chave de ouro!” e um brilho dourado sobre ele). Empate ou vitória do bot não dão chave. Numa mesa com “Chave de ouro para: Quem perde”, a chave é de quem tomou o xeque-mate (acima).
 
 ## As peças em cima da mesa (02/12, v2.22.0)
 
@@ -64,7 +65,7 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as p
 
 ## Chave de ouro
 
-- Item `chesskey` (“Chave de ouro”), grupo Chaves: consumível em pilha até 9 no grupo Utilitário do inventário, ajustável no painel Itens (grupo Chaves). Só se ganha vencendo na mesa: não está nos suportes, no Item solto nem nos Baús. Não abre Baús (não é uma Chave): abre o [Ativador de grid](mine-activator.md) trancado. Junto de um, Usar gasta uma Chave de ouro e liga a grade do Campo minado para todos.
+- Item `chesskey` (“Chave de ouro”), grupo Chaves: consumível em pilha até 9 no grupo Utilitário do inventário, ajustável no painel Itens (grupo Chaves). Só se ganha na mesa (vencendo ou, conforme a mesa, perdendo): não está nos suportes, no Item solto nem nos Baús. Não abre um Baú de Chave (não é uma Chave). Abre o [Ativador de grid](mine-activator.md) trancado (junto de um, Usar gasta uma Chave de ouro e liga a grade do Campo minado para todos) e, desde 03/12 (v2.23.0), o Baú com “Abre com: Chave de ouro” ([chests.md](chests.md)).
 
 ## No Arquipélago das Almas
 

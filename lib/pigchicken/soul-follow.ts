@@ -58,7 +58,7 @@ export const SOUL_SIDES: Record<SoulSide, string> = { behind: msg("Atrás"), fro
 export const SOUL_PATTERNS: Record<SoulPattern, string> = { still: msg("Parada"), circle: msg("Círculo"), eight: msg("Oito"), sway: msg("Vai e vem"), zigzag: msg("Zigue-zague"), orbit: msg("Órbita no dono"), hop: msg("Saltos na batida") }
 
 // the classes: one for each family of instrument that made the soul, and the chick's
-export type SoulClassId = 'sentinel' | 'patrol' | 'escort' | 'rhythm' | 'lazy' | 'chick'
+export type SoulClassId = 'sentinel' | 'patrol' | 'escort' | 'rhythm' | 'lazy' | 'chick' | 'hummer'
 export const SOUL_CLASSES: Record<SoulClassId, { name: string; params: Partial<SoulFollowParams> }> = {
   // watches from far and high; a little loop now and then. It keeps watch from the wires, and sees a stranger coming
   sentinel: { name: msg("Sentinela"), params: { dist: 220, height: 0.7, leash: 450, speed: 260, pattern: 'still', loopEvery: 8, roam: 0.6, perchTime: 12, trees: 0.6, platforms: 0.2, objects: 0.2, alert: 300, flee: 0.6 } },
@@ -72,9 +72,11 @@ export const SOUL_CLASSES: Record<SoulClassId, { name: string; params: Partial<S
   lazy: { name: msg("Preguiçosa"), params: { dist: 300, height: 0.6, leash: 1100, speed: 200, accel: 1.5, react: 1.2, pattern: 'still', loopEvery: 0, restless: 0.05, roam: 0.85, perchTime: 25, wires: 0.5, platforms: 0.2, objects: 0.2, alert: 110, flee: 0.1 } },
   // a chick's soul: low and close, swaying; it never leaves, and runs from nobody
   chick: { name: msg("Pintinho"), params: { dist: 80, height: 0.08, leash: 160, speed: 300, pattern: 'sway', patternSize: 30, patternTime: 2, loopEvery: 0, restless: 0.5, roam: 0, alert: 0, flee: 0 } },
+  // the Beija-flor-dourado's soul: close and quick, in short zigzags; it never leaves her but to hunt, and runs from nobody
+  hummer: { name: msg("Beija-flor"), params: { dist: 90, height: 0.2, leash: 180, speed: 600, accel: 9, react: 0, pattern: 'zigzag', patternSize: 50, patternTime: 1.2, loopEvery: 0, restless: 0.6, roam: 0, alert: 0, flee: 0 } },
 }
 const SHOT_CLASS: Record<SoulShot, SoulClassId> = { wind: 'sentinel', strings: 'patrol', keys: 'escort', percussion: 'rhythm', rebate: 'lazy' }
-export const soulClassOf = (s: Pick<Soul, 'species' | 'shot'>): SoulClassId => (s.species === 'chick' ? 'chick' : s.shot ? SHOT_CLASS[s.shot] : 'sentinel')
+export const soulClassOf = (s: Pick<Soul, 'species' | 'shot'>): SoulClassId => (s.species === 'chick' ? 'chick' : s.species === 'gold' ? 'hummer' : s.shot ? SHOT_CLASS[s.shot] : 'sentinel')
 export const soulFollowParams = (s: Pick<Soul, 'species' | 'shot'>): SoulFollowParams => ({ ...SOUL_FOLLOW_DEFAULTS, ...SOUL_CLASSES[soulClassOf(s)].params })
 
 export const SOUL_FLIGHT = {

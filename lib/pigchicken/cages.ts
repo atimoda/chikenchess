@@ -6,7 +6,7 @@
 // (lib/pigchicken/combat.ts) fills them in and components/pigchicken/draw/cages.ts draws them.
 import type { ItemId } from './items'
 import type { BirdId } from './birds'
-import { CHICK_SOUL_COLOR, newSoul, originOf, type Soul, type SoulShot, type SoulSpecies } from './souls'
+import { CHICK_SOUL_COLOR, newSoul, originOf, soulWorth, type Soul, type SoulShot, type SoulSpecies } from './souls'
 
 export const CAGES_MAX = 3
 export const CAGE_CAP_MAX = 99
@@ -26,6 +26,8 @@ export const cageCap = (n: unknown, fallback = 8) => (typeof n === 'number' && N
 export const newCage = (cap: number): CageState => ({ cap: cageCap(cap), souls: [], flash: null, flashT: 0, enterT: Infinity })
 export const cageRoom = (c: CageState, reserved = 0) => Math.max(0, c.cap - c.souls.length - reserved)
 export const cageSouls = (cages: readonly Caged[]) => cages.reduce((n, c) => n + (c.cage?.souls.length ?? 0), 0)
+// what they count as (a Baú de Merecimento): a Beija-flor-dourado is worth many
+export const cageWorth = (cages: readonly Caged[]) => cages.reduce((n, c) => n + (c.cage?.souls.reduce((m, s) => m + soulWorth(s), 0) ?? 0), 0)
 
 // the cage a soul goes into: the one in front while it has room, else the first one behind it with room (-1: none).
 // reserved: the souls already on their way to each cage

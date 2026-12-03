@@ -7,7 +7,7 @@ import { StepSelect } from "@/components/ui/step-select"
 import { PatioDisclosure } from "@/components/ui/patio-disclosure"
 import { PatioRange } from "@/components/ui/patio-range"
 import { useGamePageScrollLock } from "@/hooks/use-game-page-scroll-lock"
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { getBaby, subscribeBaby } from "@/lib/chicken/baby"
 import { withNetBaby } from "@/lib/chicken/net-baby"
 import { variantClass } from "@/lib/chicken/beast-art"
@@ -36,7 +36,7 @@ import { LOCAL_CHAT_PLAYER } from "@/lib/chicken/chat"
 import { OnlineChickens, netColor, useNet, type NetChickMirror } from "./online-chickens"
 import { clearNetNotice, gameServerAvailable, getNetState, joinPatioOnline, kickNetPlayer, leavePatioOnline, netCan, onNetLayout, onNetSaved, sendNetLayout, sendNetProfile, sendNetSaved, setNetEditor, setNetPublic, subscribeNet, type NetRoomInfo } from "@/lib/chicken/online-room"
 import { elementsInWorld, normalizeLayout, spawnPortalsIn, type LayoutElement, type PatioLayout } from "@/lib/pigchicken/layout"
-import { pickSpawn, spawnChances } from "@/lib/pigchicken/spawn-portals"
+import { birthPortals, pickSpawn, portalTeam, spawnChances, teamPortals } from "@/lib/pigchicken/spawn-portals"
 import { MineGridLayer, useMineGrid, useMineItems } from "@/components/pigchicken/mine-grid-layer"
 import { MineRoundEnd } from "@/components/pigchicken/mine-round-end"
 import type { TrainingSpawnRequest } from "@/lib/pigchicken/training-spawn"
@@ -88,6 +88,9 @@ import { activatedMineGrid, defaultMineActivator, nextMineActivatorOption } from
 import { mineActivatorStore, onMineActivatorSlam, resetMineActivators, setMineActivatorSaved } from "@/lib/pigchicken/mine-activator-store"
 import { MineActivatorOverlay } from "@/components/pigchicken/mine-activator-overlay"
 import { resetChessTables } from "@/lib/pigchicken/chess-table-store"
+import { resetGoldBirds } from "@/lib/pigchicken/gold-bird-store"
+import { resetSoulMatch, setMatchBirthTeam, soulMatchStore } from "@/lib/pigchicken/soul-match-store"
+import type { ElementTeam } from "@/lib/pigchicken/soul-match"
 import { PatioChess } from "@/components/pigchicken/patio-chess"
 import { mineStore } from "@/lib/pigchicken/mine-grid-store"
 import { patioGround, patioItemGlow, patioInventoryLimit, patioPvp, patioMineGrid, patioSceneMusic, patioScreens, patioTemple, patioWorldTop, patioZoom } from "@/lib/pigchicken/patio-settings"
@@ -823,8 +826,11 @@ export function ChickenPatio() {
   // where this browser's chickens are born: one of the Pátio's portals (the entry portal and the Portais de
   // nascimento), drawn by their chances each time a Pátio opens and kept while it is open (unless it is deleted)
   const spawnPick = useRef<{ key: string | null; id: string }>({ key: null, id: "" })
+  // (a Pátio with a match, lib/pigchicken/soul-match.ts: a portal of a team is only for who is, or is to be, of it)
+  const matchRules = useMemo(() => patio?.layout.elements.find(e => e.kind === "matchmanager")?.params.match ?? null, [patio?.layout])
   if (spawnPick.current.key !== patioKey || !spawnPortals.some(e => e.id === spawnPick.current.id)) {
-    spawnPick.current = { key: patioKey, id: spawnPortals[pickSpawn(spawnChances(spawnPortals), Math.random())]?.id ?? entry.id }
+    const pool = birthPortals(spawnPortals, !!matchRules, soulMatchStore.birthTeams(matchRules))
+    spawnPick.current = { key: patioKey, id: pool[pickSpawn(spawnChances(pool), Math.random())]?.id ?? entry.id }
   }
   const spawn = spawnPortals.find(e => e.id === spawnPick.current.id) ?? entry
   spawnRef.current = spawn
@@ -863,6 +869,23 @@ export function ChickenPatio() {
   useEffect(() => { resetMineActivators() }, [patioKey])
   // the Mesas de chickenchess: no queue nor match of the last Pátio stays
   useEffect(() => { resetChessTables() }, [patioKey])
+  useEffect(() => { resetGoldBirds() }, [patioKey])
+  // the Pátio's match: nothing of the last Pátio's stays; the team of the portal they were born at (teams by portal)
+  const birthTeam = portalTeam(spawn) as ElementTeam
+  useEffect(() => { resetSoulMatch(); setMatchBirthTeam(birthTeam) }, [patioKey, birthTeam])
+  // a match began or its result went away: a player goes to a Portal de nascimento of her team, or back to one
+  // without a team (no such portal: she stays where she is)
+  const spawnPortalsRef = useRef(spawnPortals)
+  spawnPortalsRef.current = spawnPortals
+  const matchMove = useCallback((local: string, team: ElementTeam | "any") => {
+    const actor = local === "p1" ? engine : extraEngines.current.get(local), box = worldRef.current?.getBoundingClientRect()
+    const pool = teamPortals(spawnPortalsRef.current, team)
+    if (!actor || !box || !pool.length || travelling.current) return
+    const to = pool[pickSpawn(spawnChances(pool), Math.random())] ?? pool[0]
+    portalGate(actor, to === spawnRef.current ? "patio" : to === entryRef.current ? "patio-exit" : to.id).block()
+    actor.arriveAtPortal({ ...worldPointOnStage(box, to.x + to.w / 2, to.y + to.h / 2), durationMs: PORTAL_TRANSITION_MS, glide: local === "p1" })
+    playPortalSound("arrive")
+  }, [engine])
   const mine = useMineGrid({ patioKey, params: mineParams, width: screens * SCENE_W, top: worldTop, ground: WORLD_GROUND_Y, portals: spawnPortals })
   // the layout plus the platforms and items the blocks were born with ("Spawn de itens"), for the game alone
   const gameElements = useMineItems(patio?.layout.elements ?? NO_ELEMENTS, mineParams, mine.grid?.geo)
@@ -1074,7 +1097,7 @@ export function ChickenPatio() {
       <HouseDoors engine={engine} extras={extraEngines} elements={patio?.layout.elements ?? NO_ELEMENTS} screens={screens} editing={editing} />
       <LocalChickens players={others} lead={engine} groundHeight={groundHeight} engines={extraEngines} />
       {mode === "online" && <OnlineChickens own={() => (engine ? [engine, ...others.map(p => extraEngines.current.get(p.id)).filter((e): e is ChickenEngine => !!e)] : [])} groundHeight={groundHeight} onSpeakers={setSpeakers} chicks={chickEngines} netChicks={netChicks} />}
-      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} elements={gameElements} trainingSpawns={trainingSpawns} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} />
+      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} elements={gameElements} trainingSpawns={trainingSpawns} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} />
       {/* the trees in front of her (half see-through) */}
       <ParquinhoForeground screens={screens} fgRef={fgRef} elements={patio?.layout.elements ?? NO_ELEMENTS} editing={editing} sky={patio?.layout.settings?.sky} />
       {(editorOn || editActive) && patio && access.canEdit && <PatioEditor palette={editorOn} layout={patio.layout} screens={screens} onChange={changeLayout} onClose={() => setEditorOn(false)} active={editActive} onActive={setEditActive} onSpawnEnemy={(kind, x, y) => trainingSpawns.current.push({ kind, x, y })}

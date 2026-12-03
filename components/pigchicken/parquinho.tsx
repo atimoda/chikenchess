@@ -65,6 +65,14 @@ import { defaultMineActivator } from "@/lib/pigchicken/mine-activator"
 import { drawMineActivators } from "./draw/mine-activator"
 import { chessCityOrder, drawChessTables } from "./draw/chess-table"
 import { bindChessTablePlay } from "./chess-table-play"
+import { bindGoldBirdPlay } from "./gold-bird-play"
+import { drawGoldBirds, drawGoldFlowers } from "./draw/gold-bird"
+import { defaultGoldBird, goldNest } from "@/lib/pigchicken/gold-bird"
+import { setGoldNests } from "@/lib/pigchicken/gold-bird-store"
+import { bindSoulMatchPlay } from "./soul-match-play"
+import { drawMatchHud, drawSoulMatch, drawTeamMark } from "./draw/soul-match"
+import { defaultMatchRules, type ElementTeam } from "@/lib/pigchicken/soul-match"
+import { setMatchBoxes, soulMatchStore } from "@/lib/pigchicken/soul-match-store"
 import { setChessCities, setChessTables } from "@/lib/pigchicken/chess-table-store"
 import { defaultChessTable } from "@/lib/pigchicken/chess-table"
 import { mineZoneBoxes } from "@/lib/pigchicken/mine-zones"
@@ -289,11 +297,15 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, lifted = false, spawnX, fgRef, devices = null, extras, chicks, netChicks, colors, names, looks, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, pvp = false }: { engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, lifted = false, spawnX, fgRef, devices = null, extras, chicks, netChicks, colors, names, looks, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
   elementsRef.current = elements
+  const editingRef = useRef(patioEditing)
+  editingRef.current = patioEditing
+  const matchMoveRef = useRef(onMatchMove)
+  matchMoveRef.current = onMatchMove
   // the Pátio open (its id): another one is another world. This one closes whole (the loop below ends and starts
   // again from nothing) and only what the players take along crosses over: inventories, Bags of souls and the souls
   // flying free with them (and the camera's zoom, which is the screen's)
@@ -934,6 +946,21 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       present: pid => { const info = getNetState().info; return !info || info.players.some(p => p.pid === pid) },
     })
     setChessCities(chessCityOrder())
+    // the Pátio's match (soul-match-play.ts): online, the lobby's owner decides it
+    const matchPlay = bindSoulMatchPlay(combat, {
+      engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])],
+      present: pid => { const info = getNetState().info; return !info || info.players.some(p => p.pid === pid) },
+      move: (local, team) => matchMoveRef.current?.(local, team),
+    })
+    // a player of the match by her name: here, or the name of her browser (with her number when it has more than one)
+    const matchName = (who: string) => {
+      const local = soulMatchStore.local(who)
+      if (local !== null) return namesRef.current?.[local] ?? local
+      const i = who.indexOf(":"), q = getNetState().info?.players.find(o => o.pid === Number(who.slice(0, i))), n = /^p(\d+)$/.exec(who.slice(i + 1))?.[1]
+      return !q ? "…" : q.chickens > 1 && n ? `${q.name} ${n}` : q.name
+    }
+    // the Beija-flores-dourados (gold-bird-play.ts): online, the lobby's owner flies them
+    const goldPlay = bindGoldBirdPlay(combat, { ownerPid: () => getNetState().info?.ownerPid ?? null })
     const header = document.querySelector("main header")
     let drawnCamX = NaN, drawnCamY = NaN, drawnZoom = NaN, drawnW = NaN, drawnH = NaN
     // the header's foot on the stage (0 with the Modo editor docked at the top: the header is above the stage)
@@ -987,6 +1014,17 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         setMineActivators(shown.filter(el => el.kind === "mineactivator").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.mineActivator ?? defaultMineActivator() })))
         // the Mesas de chickenchess (chess-table-store.ts)
         setChessTables(shown.filter(el => el.kind === "chesstable").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.chessTable ?? defaultChessTable() })))
+        // the flowers of the Beija-flores-dourados (gold-bird-store.ts)
+        setGoldNests(shown.filter(el => el.kind === "goldbird").map(el => ({ id: el.id, ...goldNest(el), params: el.params.goldBird ?? defaultGoldBird() })))
+        // the Pátio's match (soul-match-store.ts): the first Gerenciador is the one that counts
+        { const box = (el: LayoutElement) => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h }), manager = shown.find(el => el.kind === "matchmanager")
+          setMatchBoxes({
+            manager: manager ? { ...box(manager), rules: manager.params.match ?? defaultMatchRules() } : null,
+            buttons: shown.filter(el => el.kind === "matchbutton").map(el => ({ ...box(el), action: el.params.matchAction ?? "start" })),
+            signs: shown.filter(el => el.kind === "teamsign").map(el => ({ ...box(el), team: el.params.team === undefined || el.params.team === -1 ? 0 : el.params.team })),
+            nests: shown.filter(el => el.kind === "soulnest").map(el => ({ ...box(el), team: el.params.team ?? 0 })),
+            spare: shown.filter(el => el.kind === "matchmanager" && el !== manager).map(box),
+          }) }
         gongSet.clear()
         for (const el of syncedElements) if (el.kind === "gong" && el.params.gong && !el.params.gong.temple) gongSet.set(el.id, el.params.gong)
         playerSet.clear()
@@ -1487,7 +1525,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // a zombie biting this browser's chicken takes some of her health
       combat.setHurt((amount, fromX) => engine.hurt(amount, fromX - camX))
       // the players' shots, blows and throws hurt each other in this Pátio (Configurações do Pátio)
-      combat.setPvp(pvpRef.current)
+      combat.setPvp(matchPlay.pvp(pvpRef.current))
       // each class's hit-area (lib/chicken/body-frame.ts, edited in the Vestiário)
       const frames = getChickenConfig().frames
       combat.setBlastActors([engine, ...Array.from(extras?.current?.values() ?? []), ...Array.from(chicks?.current?.values() ?? [])].map(eng => {
@@ -1514,6 +1552,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       })
       netChicksSeen.forEach((p, key) => { if (!netSeen.has(key) && !netChicks?.current?.has(key)) combat.puff(p.x, p.y) })
       netChicksSeen = netSeen
+      // the Beija-flores-dourados loose in the Pátio run from every chicken (this screen's and the other browsers')
+      // and are caught like the chicks
+      catchables.push(...goldPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER, t: topRef.current + LIMIT_BORDER, b: G }, [{ x: body.x, y: body.y - 90 * st.scale }, ...[...(extras?.current?.values() ?? [])].map(e => { const s = e.getMotionState(); return { x: s.x + camX, y: s.y - camY - 90 * s.scale } }), ...combat.netBodies.map(b => ({ x: b.x, y: b.y - 90 }))]))
       combat.setCatchables(catchables)
       // the air the souls flying free keep inside: the world's walls and the top of what the camera shows
       combat.setSoulAir({ l: walls.lo + camX, r: walls.hi + camX, top: Math.max(walls.top, zoomedView(viewW, st.height, zoom, viewTop).y) - camY })
@@ -1615,8 +1656,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       for (let i = fingers.length - 1; i >= 0; i--) { if (fingers[i].up || !combat.seated) fingers.splice(i, 1); else fingers[i].fresh = false }
       minePlay.step(dt)
       chessPlay.step(now)
+      matchPlay.step(dt)
       // on a Mesa de chickenchess's stool Usar is the stool's (its queue), not Pegar's
       chessPlay.player("p1", engine, input, grabLabel(controls, devs))
+      matchPlay.player("p1", engine, input, grabLabel(controls, devs))
       minePlay.activator("p1", engine, input, grabLabel(controls, devs))
       minePlay.player("p1", engine, input)
       // a Filhote (lib/chicken/baby.ts): with its limits on (Personagem → Filhote), becoming one every item and Gaiola
@@ -1712,6 +1755,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
           } else extraKit.delete(id)
         } else extraKit.delete(id)
         chessPlay.player(id, eng, xin, grabLabel(controls, devs))
+        matchPlay.player(id, eng, xin, grabLabel(controls, devs))
         minePlay.activator(id, eng, xin, grabLabel(controls, devs))
         minePlay.player(id, eng, xin)
         combat.step(dt, xbody, { x: xo.x + camX, y: xo.y - camY }, { x: xm.x + camX, y: xm.y - camY }, angle, xin, boxes, G, (vx, vy) => eng.impulse(vx, vy), { world: false, peckOrigin: (() => { const p = eng.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = eng.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = eng.heldPoint(angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
@@ -2031,9 +2075,18 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       drawWorld(ctx, combat, camX, view, itemGlowRef.current)
       drawMineActivators(ctx, camX, view, { blue: mineStore.params?.blue ?? "#4d9bff", red: mineStore.params?.red ?? "#ff5a5a" })
       drawChessTables(ctx, camX, view, { names: namesRef.current, colors: colorsRef.current })
+      drawGoldFlowers(ctx, camX, view)
+      drawSoulMatch(ctx, camX, view, editingRef.current)
+      // the pennant of her team over each player, here and of the other browsers
+      if (soulMatchStore.on) {
+        drawTeamMark(ctx, body.x - camX, body.y - 215 * st.scale, soulMatchStore.markOf(soulMatchStore.who("p1")), st.scale)
+        for (const [id, eng] of extraList) { const es = eng.getMotionState(); drawTeamMark(ctx, es.x, es.y - camY - 215 * es.scale, soulMatchStore.markOf(soulMatchStore.who(id)), es.scale) }
+        for (const nb of combat.netBodies) if (nb.pid !== undefined && nb.slot !== undefined) drawTeamMark(ctx, nb.x - camX, nb.y - 215, soulMatchStore.markOf(`${nb.pid}:p${nb.slot + 1}`))
+      }
       // online, the other browsers' souls wear a ring in their browser's colour
       const netPlayers = combat.netSouls.length ? getNetState().info?.players : null
       drawFreedSouls(ctx, combat, camX, view, extraList.length ? colorsRef.current : null, netPlayers ? pid => { const p = netPlayers.find(q => q.pid === pid); return p ? PLAYER_COLORS[p.color % PLAYER_COLORS.length] : undefined } : undefined)
+      drawGoldBirds(ctx, camX, view)
       drawPoops(ctx, combat, camX, view)
       drawTempleShots(ctx, temple, camX, view)
       for (const st of stages.all) drawStageFan(ctx, st, combat.noteShots, camX, combat.music.time, st.clock?.beatPhase ?? combat.music.beatPhase)
@@ -2325,7 +2378,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       const campaignClose = drawTempleHud(ctx, temple, combat.music, inTemple && !stages.any, hudTop, closeHover === "campaign")
       if (campaignClose) closeBoxes.push({ key: "campaign", box: campaignClose })
       // one panel for each song playing (the ended ones keep their banner a moment), each with its X
-      let stageTop = hudTop
+      let stageTop = hudTop + drawMatchHud(ctx, hudTop, matchName)
       for (const st of stages.all) {
         const close = drawNoteStageHud(ctx, st, stageTop, closeHover === st.source)
         if (close) closeBoxes.push({ key: st.source, box: close })
@@ -2360,6 +2413,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       minePlay.dispose()
       setMineActivators([])
       setChessTables([])
+      setGoldNests([])
+      setMatchBoxes({ manager: null, buttons: [], signs: [], nests: [] })
       dropScaleStage(combat.music)
       templeDraw.gongs.clear()
       headerObserver.disconnect()
