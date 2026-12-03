@@ -104,6 +104,8 @@ Grupo **Lobbies e bases prontos** da paleta: cada cartão põe vários elementos
 
 Um lobby sozinho não tem para onde levar os jogadores: é preciso pelo menos uma Base (ou um Portal de nascimento com Time e um Ninho) em algum lugar do Pátio.
 
+Um Pátio de exemplo já montado com um lobby e duas bases, a Avenida das Almas, está em [avenida.md](avenida.md).
+
 ## Online
 
 - Quem decide a partida é o dono do lobby (offline, o próprio navegador). Os outros navegadores pedem (quem está aqui, Usar num botão, escolher time, time do portal, depósito, reiniciar) e mostram o que o dono manda: fase, tempo, regras da partida, pontos, times, quanto cada um depositou e quem venceu. Entre duas mensagens o relógio de quem assiste segue sozinho.

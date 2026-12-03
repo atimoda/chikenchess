@@ -43,6 +43,7 @@
 | Pátio: Quadro de lousa, fantasma de treino e o Pátio Training room | [Treino](docs/mechanics/patio/training.md) |
 | Pátio: Mesa de chickenchess (fila nos banquinhos, partida contra bot ou entre dois players sobre o Pátio, online pelo dono do lobby, quem assiste, trocar o bot, Minimizar/Encerrar, peças da mesa, opções por slam no tampo, raio do som, Chave de ouro) | [Mesa de chickenchess](docs/mechanics/patio/chess-table.md) |
 | Pátio: Arquipélago das Almas (Pátio de exemplo de faixas, inspirado em Deadlock: bases, três faixas de ilhas e fios, centro com prêmios e Baús de chave) | [Arquipélago das Almas](docs/mechanics/patio/arquipelago.md) |
+| Pátio: Avenida das Almas (Pátio de exemplo com partida de Caça às Almas: lobby fechado no céu, duas bases com Ninho de almas, três avenidas de fios, selva e centro) | [Avenida das Almas](docs/mechanics/patio/avenida.md) |
 | Pátio: céu e luz (hora, degradê, Randomize, contraluz), profundidade de cenário, postes e torres com fios, presos às camadas do fundo, pássaros nos fios, Pátio de exemplo | [Céu, postes e torres](docs/mechanics/patio/sky-and-power.md) |
 | Pátio: aurora no céu (Configurações do Pátio → Aurora) | [Aurora](docs/mechanics/patio/aurora.md) |
 | Pátio: brilho dos itens caídos no chão (Configurações do Pátio → Brilho dos itens: coluna de luz, contorno aceso, cor) | [Brilho dos itens](docs/mechanics/patio/item-glow.md) |
@@ -154,6 +155,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: instrumentos fixos](docs/mechanics/patio/fixed-instruments.md) | 22 KB |
 | [Pátio: Quadro de lousa, fantasma e Training room](docs/mechanics/patio/training.md) | 4 KB |
 | [Pátio: Arquipélago das Almas](docs/mechanics/patio/arquipelago.md) | 6 KB |
+| [Pátio: Avenida das Almas](docs/mechanics/patio/avenida.md) | 7 KB |
 | [Pátio: padrões do jogo e painéis de configuração](docs/mechanics/patio/game-defaults.md) | 7 KB |
 | [Pátio: brilho dos itens](docs/mechanics/patio/item-glow.md) | 2 KB |
 | [Pátio: luneta da Sniper](docs/mechanics/patio/scope.md) | 4 KB |
@@ -164,7 +166,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Gaiolas](docs/mechanics/patio/cages.md) | 9 KB |
 | [Pátio: pássaros e almas que exploram, fuga, cagar](docs/mechanics/patio/birds-explore.md) | 10 KB |
 | [Pátio: Beija-flor-dourado e almas caçadoras](docs/mechanics/patio/gold-bird.md) | 9 KB |
-| [Pátio: Partida e lobbies prontos](docs/mechanics/patio/soul-match.md) | 13 KB |
+| [Pátio: Partida e lobbies prontos](docs/mechanics/patio/soul-match.md) | 14 KB |
 | [Pátio: biblioteca de almas](docs/mechanics/patio/soul-library.md) | 14 KB |
 | [Pátio: Guia de pássaros](docs/mechanics/patio/bird-guide.md) | 6 KB |
 | [Pátio: escalas dos instrumentos](docs/mechanics/patio/instrument-scales.md) | 28 KB |

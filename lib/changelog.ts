@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.23.0',
     date: '03/12/2026',
-    title: 'Partida no Pátio: Gerenciador de partida com times, Ninho de almas para depositar e placar, tudo editável, e lobbies e bases prontos para arrastar; Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
+    title: 'Partida no Pátio: Gerenciador de partida com times, Ninho de almas para depositar e placar, tudo editável, e lobbies e bases prontos para arrastar, e o Pátio de exemplo Avenida das Almas; Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
     groups: [
       { title: 'Pátio: partida com times', items: [
         'Novo grupo Partida na paleta do Modo editor, com quatro elementos: Gerenciador de partida, Botão de partida, Placa de time e Ninho de almas. Um Pátio com um Gerenciador passa a ter partida; sem ele, nada muda.',
@@ -24,6 +24,13 @@ const RECENT = [
         'Sete lobbies, um por tipo de jogo: Caça às Almas (2 times, 5 minutos), Corrida de almas (primeiro time a 30), Beija-flor-dourado (o dourado depositado encerra), Quatro times, Cada um por si, Partida rápida (começa sozinha com 2 jogadores e recomeça) e Contra o relógio (para jogar só).',
         'Cada lobby é uma sala fechada de pedra com o Portal de nascimento, o Gerenciador já regulado, o Botão de partida e as Placas de time que aquele jogo usa. Quem chega ao Pátio passa a nascer dentro do lobby.',
         'Quatro bases, uma por time: o Portal de nascimento do time, o Ninho de almas dele e uma Gaiola. Ponha uma base de cada time na arena.',
+      ] },
+      { title: 'Pátio: Avenida das Almas', items: [
+        'Novo Pátio de exemplo em Destaques: Avenida das Almas, uma arena de Caça às Almas para dois times no formato dos jogos de faixas, inspirada em Deadlock e toda editável no Modo editor.',
+        'Quem chega nasce num lobby fechado no céu. Usar numa Placa escolhe o time (Azul ou Vermelho) e o Botão de partida começa: cada um vai para a base do seu time e, depois do resultado, todos voltam ao lobby. A partida dura 10 minutos e um jogador já basta para testar.',
+        'Cada base tem três portais do time (chão, Telhados e Fios), o Ninho de almas, Gaiolas, Passaguá, as primeiras armas e uma loja de três Baús que abrem pelas almas que você carrega (3, 8 e 20).',
+        'Três avenidas ligam as bases, uma sobre a outra: a Rua, os Telhados e os Fios. Os fios dos postes e das torres são as tirolesas. Em cada avenida há um Guardião de palha e botões de Aliens, que abatidos viram os pássaros para capturar. Entre elas, ilhotas com trampolins, Gaiolas maiores e Baús livres.',
+        'No centro: a Mesa de chickenchess com o Baú da Chave de ouro na Praça do Relógio, a flor do Beija-flor-dourado no Jardim e, no Coreto, uma Jukebox que dá a chave do Baú lendário.',
       ] },
       { title: 'Pátio: Beija-flor-dourado', items: [
         'Novo elemento no Modo editor, no grupo Almas da paleta: a flor do Beija-flor-dourado. O pássaro nasce sobre a flor e passeia pelo Pátio pairando de ponto em ponto.',

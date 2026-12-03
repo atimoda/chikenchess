@@ -136,3 +136,83 @@ test('a lobby put in the Pátio takes the births of the portals without a team',
   const one = [portal('lobby', 'spawn')]
   assert.equal(K.lobbyTakesBirths(one, 'lobby'), one)
 })
+
+test('the example Pátio "Avenida das Almas": a match of two teams, a closed lobby one is born in, a base at each end', () => {
+  const A = loadTs('lib/pigchicken/example-avenues.ts'), PW = loadTs('lib/pigchicken/power-lines.ts'), PS = loadTs('lib/pigchicken/patio-settings.ts')
+  const SEED = loadTs('lib/pigchicken/example-seed.ts'), W = loadTs('lib/pigchicken/world.ts')
+  const layout = A.avenuesLayout()
+  assert.deepEqual(L.normalizeLayout(JSON.parse(JSON.stringify(layout))), layout)
+  assert.deepEqual(A.avenuesLayout(), layout)
+  assert.ok(JSON.stringify(layout).length < 400000)
+  assert.equal(layout.settings.screens, A.AVENUES_SCREENS)
+  const els = L.elementsInWorld(layout, A.AVENUES_SCREENS)
+  assert.equal(els.length, layout.elements.length)
+  assert.ok(els.length < L.LAYOUT_MAX_ELEMENTS)
+  assert.equal(new Set(els.map(e => e.id)).size, els.length)
+  const worldW = W.worldScenes(A.AVENUES_SCREENS) * W.SCENE_W, cx = worldW / 2
+  // nothing above the ceiling nor past the world's ends
+  assert.ok(els.every(e => e.y >= PS.patioWorldTop(layout.settings) && e.x >= 0 && e.x + e.w <= worldW))
+  // one Gerenciador, with this Pátio's rules: two teams chosen at the Placas, by the button, one player is enough
+  const managers = els.filter(e => e.kind === 'matchmanager')
+  assert.equal(managers.length, 1)
+  assert.deepEqual(managers[0].params.match, A.avenuesRules())
+  const rules = managers[0].params.match
+  assert.deepEqual([rules.format, rules.teamCount, rules.pick, rules.start, rules.need, rules.duration, rules.toBase, rules.toLobby], ['teams', 2, 'choose', 'button', 1, 600, true, true])
+  assert.equal(els.filter(e => e.kind === 'matchbutton').length, 1)
+  assert.deepEqual(els.filter(e => e.kind === 'teamsign').map(e => e.params.team), [0, 1])
+  // the lobby: a room closed by four hard walls, with the Gerenciador, the button, the Placas and its portal inside
+  const walls = els.filter(e => e.kind === 'wall')
+  assert.equal(walls.length, 4)
+  const room = { x0: Math.min(...walls.map(w => w.x)), x1: Math.max(...walls.map(w => w.x + w.w)), y0: Math.min(...walls.map(w => w.y)), y1: Math.max(...walls.map(w => w.y + w.h)) }
+  const box = K.matchKitBox('hunt')
+  assert.deepEqual([room.x1 - room.x0, room.y1 - room.y0, (room.x0 + room.x1) / 2], [box.w, box.h, cx])
+  const inRoom = e => e.x > room.x0 && e.x + e.w < room.x1 && e.y > room.y0 && e.y + e.h <= room.y1
+  const lobbyThings = els.filter(e => ['matchmanager', 'matchbutton', 'teamsign'].includes(e.kind))
+  assert.ok(lobbyThings.every(inRoom))
+  // (nothing else of the arena reaches into the room)
+  assert.deepEqual(els.filter(e => e.kind !== 'zone' && e.kind !== 'wall' && inRoom(e)).map(e => e.kind).sort(), ['matchbutton', 'matchmanager', 'spawn', 'teamsign', 'teamsign'])
+  // who arrives is born in the lobby: its portal holds the whole chance of the ones without a team
+  const born = L.spawnPortalsIn(els)
+  assert.equal(born.length, 8)
+  assert.equal(P.spawnChances(born).reduce((a, b) => a + b, 0), 100)
+  const free = P.birthPortals(born, true, null)
+  assert.deepEqual(free.map(p => p.kind), ['entry', 'spawn'])
+  assert.ok(inRoom(free[1]))
+  assert.deepEqual(P.spawnChances(free).map(c => c > 0), [false, true])
+  for (const roll of [0, 0.3, 0.7, 0.999]) assert.equal(free[P.pickSpawn(P.spawnChances(free), roll)].id, free[1].id)
+  // each team: three portals at its end of the world (the ground, the roofs and the wires) and one Ninho de almas
+  for (const team of [0, 1]) {
+    const mine = P.teamPortals(born, team), side = e => (team === 0 ? e.x + e.w / 2 < cx / 2 : e.x + e.w / 2 > worldW - cx / 2)
+    assert.equal(mine.length, 3)
+    assert.ok(mine.every(side))
+    assert.equal(new Set(mine.map(p => Math.round(p.y / 300))).size, 3)
+    assert.deepEqual(P.birthPortals(born, true, [team]), mine)
+    const nests = els.filter(e => e.kind === 'soulnest' && e.params.team === team)
+    assert.equal(nests.length, 1)
+    assert.ok(side(nests[0]))
+  }
+  // mirrored: what a half has (out of the centre, which is everyone's), the other has at the same distance from it
+  const mirrored = kind => { const list = els.filter(e => e.kind === kind && Math.abs(e.x + e.w / 2 - cx) > 800); return list.length > 0 && list.every(e => list.some(o => Math.abs((o.x + o.w / 2) - (worldW - (e.x + e.w / 2))) < 1 && Math.abs(o.y - e.y) < 1)) }
+  for (const kind of ['spawn', 'soulnest', 'rack', 'chest', 'dummy', 'button', 'trampoline', 'pole', 'tower', 'ground']) assert.ok(mirrored(kind), kind)
+  // the wires are the avenues' zip lines: every pole and tower is wired by hand, and the wires are floors
+  const power = els.filter(e => L.isPowerElement(e.kind))
+  assert.ok(power.length >= 30)
+  assert.ok(power.every(e => PW.linkedTo(els, e.id).size > 0))
+  assert.ok(PW.powerSpans(els).filter(s => PW.spanFloor(s)).length > 30)
+  els.filter(e => e.kind === 'portal').forEach(p => assert.ok(L.portalPartner(p, els)))
+  // the souls: the aliens' buttons on the three avenues of each side, the Gaiolas and the Passaguás, the flower of
+  // the Beija-flor-dourado in the centre; the Mesa de chickenchess and the Baú its Chave de ouro opens
+  assert.ok(els.filter(e => e.kind === 'button' && e.params.action === 'aliens').length >= 6)
+  const items = els.filter(e => e.kind === 'rack').map(e => e.params.item)
+  assert.ok(items.filter(i => i === 'passagua').length >= 5)
+  assert.ok(items.filter(i => String(i).startsWith('cage')).length >= 8)
+  assert.equal(els.filter(e => e.kind === 'goldbird').length, 1)
+  assert.equal(els.filter(e => e.kind === 'chesstable').length, 1)
+  assert.equal(els.filter(e => e.kind === 'chest' && e.params.chest.lock === 'chesskey').length, 1)
+  assert.equal(els.filter(e => e.kind === 'chest' && e.params.chest.lock === 'souls').length, 6)
+  const ex = SEED.EXAMPLE_PATIOS.find(e => e.name === 'Avenida das Almas')
+  assert.ok(ex)
+  assert.equal(ex.id, '5e7a0c11-0009-4e5a-9c0d-ec5a3b1e0009')
+  assert.deepEqual(ex.layout(), layout)
+  assert.equal(new Set(SEED.EXAMPLE_PATIOS.map(e => e.id)).size, SEED.EXAMPLE_PATIOS.length)
+})
