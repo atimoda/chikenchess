@@ -20,7 +20,7 @@ import { crossedTop, landing } from './box-tops'
 import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, newUndead, stepUndead, type UndeadParams, type UndeadState } from './undead'
 import { NOTE_GOOD, NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, type NoteShot, type NoteShotEvent } from './note-shots'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
-import { chestBlock, rollLoot, type ChestParams } from './chests'
+import { chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
 import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, isCage, isKey, isMineItem, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
@@ -295,7 +295,7 @@ export type Pickup = { id: number; owned: Owned; x: number; y: number; vy: numbe
 // room: the house it stands in (only whoever is in there opens it)
 export type Chest = { id: string; x: number; y: number; params: ChestParams; open: boolean; lid: number; t: number; shake: number; room?: string }
 // what a player sees of the nearest closed Baú in reach: whether Pegar opens it, and what keeps it shut
-export type ChestNear = { chest: Chest; block: 'key' | 'souls' | null }
+export type ChestNear = { chest: Chest; block: ChestBlock | null }
 export type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number }
 // a peck's defence: while the beak is out, damaging notes and projectiles in its cone vanish in a little cloud
 export type ParryZone = { x: number; y: number; angle: number; reach: number; arc: number }
@@ -836,6 +836,8 @@ export function createCombat() {
   const removeHeld = () => { inv.splice(cur, 1); cur = inv.length }
   // the keys (Chave) in her inventory, and using one up (the stack goes when it is the last)
   const keyCount = () => inv.reduce((n, o) => n + (isKey(o.item) ? o.ammo : 0), 0)
+  // what she has to open a Baú with: her keys, her Chaves de ouro and the souls in her Gaiolas
+  const chestHas = () => ({ keys: keyCount(), chessKeys: inv.reduce((n, o) => n + (o.item === 'chesskey' ? o.ammo : 0), 0), souls: cageSouls(cages) })
   // one less of a stack (a key, a Chave dourada, a Bomba); the last one takes the item away
   const spend = (fits: (item: ItemId) => boolean) => {
     const i = inv.findIndex(o => fits(o.item) && o.ammo > 0)
@@ -1656,18 +1658,19 @@ export function createCombat() {
     sound(legend ? 'chestLegend' : 'chest', null)
     burst(c.x, c.y - 50, legend ? 34 : 18, legend ? '#7cc4ff' : '#ffd76a', legend ? 320 : 220, 3)
   }
-  // Pegar at a Baú: shut for her (no key, not enough souls in her Gaiolas), it shivers and says why; otherwise
-  // it opens (a key is used up) and its items jump out, each line of the loot drawn by its chance
+  // Pegar at a Baú: shut for her (no key, no Chave de ouro, not enough souls in her Gaiolas), it shivers and says
+  // why; otherwise it opens (a key or a Chave de ouro is used up) and its items jump out, each line of the loot drawn by its chance
   function openChest(c: Chest) {
-    const block = chestBlock(c.params, { keys: keyCount(), souls: cageSouls(cages) })
+    const block = chestBlock(c.params, chestHas())
     const top = c.y - 70
     if (block) {
       c.shake = 0.35
       sound('locked', null)
-      addText(c.x, top - 16, block === 'key' ? tr('Precisa de uma chave') : tr('Almas nas gaiolas: {n}/{max}', { n: cageSouls(cages), max: c.params.souls }), '#ffb4a8')
+      addText(c.x, top - 16, block === 'key' ? tr('Precisa de uma chave') : block === 'chesskey' ? tr('Precisa de uma Chave de ouro') : tr('Almas nas gaiolas: {n}/{max}', { n: cageSouls(cages), max: c.params.souls }), '#ffb4a8')
       return
     }
     if (c.params.lock === 'key') useKey()
+    else if (c.params.lock === 'chesskey') spend(id => id === 'chesskey')
     openChestFx(c)
     if (netOn && chestOpens.length < 16) chestOpens.push(c.id)
     const loot = rollLoot(c.params.loot)
@@ -4765,7 +4768,7 @@ export function createCombat() {
         if (!nearChest || Math.abs(c.x - body.x) < Math.abs(nearChest.x - body.x)) nearChest = c
       }
       // (an item offered at her feet hides its hint: Pegar takes the item first)
-      if (nearChest && !itemOffered) chestNear.set(active, { chest: nearChest, block: chestBlock(nearChest.params, { keys: keyCount(), souls: cageSouls(cages) }) })
+      if (nearChest && !itemOffered) chestNear.set(active, { chest: nearChest, block: chestBlock(nearChest.params, chestHas()) })
       else chestNear.delete(active)
       if (nearChest && input.grab && !itemOffered) openChest(nearChest)
       // the nearest free fixed instrument in her reach: Pegar sits at it (Correr's shared key too), when no item

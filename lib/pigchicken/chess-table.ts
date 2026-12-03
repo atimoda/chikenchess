@@ -15,13 +15,20 @@ export const CHESS_RANDOM = 'random'
 // "Raio do som": how far from the table its music is heard (world units); 0 turns the music off
 export const CHESS_RADII = [0, 400, 800, 1200, 1600, 2400, 3200] as const
 export const CHESS_RADIUS_DEFAULT = 1200
-export type ChessTableParams = { city: string; radius: number }
-export const defaultChessTable = (): ChessTableParams => ({ city: CHESS_RANDOM, radius: CHESS_RADIUS_DEFAULT })
+// "Chave de ouro para": who the match's Chave de ouro goes to: whoever wins it (the default) or whoever loses it (both
+// then play to be checkmated)
+export type ChessPrize = 'winner' | 'loser'
+export const CHESS_PRIZES: { value: ChessPrize; label: string }[] = [
+  { value: 'winner', label: msg('Quem vence') },
+  { value: 'loser', label: msg('Quem perde') },
+]
+export type ChessTableParams = { city: string; radius: number; prize: ChessPrize }
+export const defaultChessTable = (): ChessTableParams => ({ city: CHESS_RANDOM, radius: CHESS_RADIUS_DEFAULT, prize: 'winner' })
 export function normalizeChessTable(raw: unknown): ChessTableParams {
   const p = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const city = typeof p.city === 'string' && /^[a-z0-9-]{1,60}$/.test(p.city) ? p.city : CHESS_RANDOM
   const radius = typeof p.radius === 'number' && (CHESS_RADII as readonly number[]).includes(p.radius) ? p.radius : CHESS_RADIUS_DEFAULT
-  return { city, radius }
+  return { city, radius, prize: p.prize === 'loser' ? 'loser' : 'winner' }
 }
 
 // ---------- shape (element units, the box's top left at 0,0; its bottom stands on the floor) ----------
@@ -207,10 +214,18 @@ export const chessEnd = (now: number): ChessTableState => idleChessTable(now)
 export function chessPlayers(s: ChessTableState) {
   return { white: s.seats[0], black: s.seats[1], hotseat: !isBot(s.seats[0]) && !isBot(s.seats[1]) }
 }
-// who wins the Chave de ouro: the player on the winning side (none against a draw or the bot winning)
+// the player on the winning side (none against a draw or the bot winning)
 export function chessWinner(s: ChessTableState, result: ChessResult): string | null {
   if (result === 'draw') return null
   return whoOf(s.seats[result === 'w' ? 0 : 1])
+}
+// who gets the Chave de ouro of a match that ended. "Quem vence": the player on the winning side. "Quem perde": the
+// player who was checkmated on the board (also by the bot); giving up or leaving gives no key to anyone, or quitting
+// would be the fastest way to lose
+export function chessPrized(s: ChessTableState, result: ChessResult, prize: ChessPrize = 'winner'): string | null {
+  if (prize !== 'loser') return chessWinner(s, result)
+  if (result === 'draw' || s.match?.end !== 'board') return null
+  return whoOf(s.seats[result === 'w' ? 1 : 0])
 }
 
 // ---------- over the network ----------

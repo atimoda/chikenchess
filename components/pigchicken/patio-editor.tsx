@@ -51,7 +51,7 @@ import { GROUND_BIOMES, SURFACE_STYLE_LABELS, WALL_STYLES, defaultSurface, surfa
 import { usePatioPlacement, type PatioPlacementHandlers } from "./use-patio-placement"
 import { CHALK_TEXT_MAX, DEMO_IDS, GHOST_OFFSET, GHOST_REACH, TRAINING_DEMOS, chalkboardForDemo, type ChalkboardParams, type DemoId } from "@/lib/pigchicken/chalkboard"
 import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_OPTIONS, MINE_ACTIVATOR_STEPS, defaultMineActivator, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
-import { CHESS_RADII, CHESS_RANDOM, chessRadiusLabel, defaultChessTable, type ChessTableParams } from "@/lib/pigchicken/chess-table"
+import { CHESS_PRIZES, CHESS_RADII, CHESS_RANDOM, chessRadiusLabel, defaultChessTable, type ChessPrize, type ChessTableParams } from "@/lib/pigchicken/chess-table"
 import { chessCityLabel, chessCityOrder } from "./draw/chess-table"
 import { GONG_FORGET, GONG_HITS, PLAYER_ACCURACY, PLAYER_HEARTS, defaultGong, defaultPlayer, type GongParams, type PlayerParams } from "@/lib/pigchicken/gong"
 import { BUILDING_COLUMNS, BUILDING_LANTERNS, BUILDING_ROOFS, defaultBuilding, type BuildingParams } from "@/lib/pigchicken/buildings"
@@ -987,6 +987,12 @@ function ChessTableFields({ table: t, onChange }: { table: ChessTableParams; onC
       <span>{tr("Raio do som")}</span>
       <StepSelect aria-label={tr("Raio do som")} value={String(t.radius)} onChange={e => onChange({ ...t, radius: Number(e.target.value) })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
         {CHESS_RADII.map(r => <option key={r} value={r}>{chessRadiusLabel(r)}</option>)}
+      </StepSelect>
+    </label>
+    <label className="grid gap-1" title={tr("Quem recebe a Chave de ouro da partida. Com “Quem perde”, só leva a chave quem toma o xeque-mate: desistir ou sair não dá chave a ninguém.")}>
+      <span>{tr("Chave de ouro para")}</span>
+      <StepSelect aria-label={tr("Chave de ouro para")} value={t.prize} onChange={e => onChange({ ...t, prize: e.target.value as ChessPrize })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+        {CHESS_PRIZES.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
       </StepSelect>
     </label>
   </div>
