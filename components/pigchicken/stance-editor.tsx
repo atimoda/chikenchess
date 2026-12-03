@@ -32,7 +32,7 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
                 {t(STANCE_LABELS[s])}
               </span>
               <span className="flex shrink-0 items-center gap-1">
-                <StepSelect aria-label={t("Dinâmica: {estado}", { estado: t(STANCE_LABELS[s]) })} value={rule.dyn} onChange={e => { const v = e.target.value as Dynamic; onChange(table => { table[s].dyn = v }) }} className={cn(BOX, "w-40 px-2")}>
+                <StepSelect aria-label={t("Dinâmica: {estado}", { estado: t(STANCE_LABELS[s]) })} value={rule.dyn} onChange={e => { const v = e.target.value as Dynamic; onChange(table => { table[s].dyn = v }) }} className={cn(BOX, "w-48 px-2")}>
                   {DYNAMICS.map(d => <option key={d} value={d}>{`${DYNAMIC_NAMES[d]} (${d})`}</option>)}
                 </StepSelect>
                 {/* a list that always shows +: picking a number adds it to this stance, at the instrument's own value */}
