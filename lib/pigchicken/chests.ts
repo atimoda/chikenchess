@@ -17,12 +17,14 @@ export const CHEST_GLOW: Record<ChestRarity, { color: string; core: string; reac
   legendary: { color: '#4aa8ff', core: '#d7f0ff', reach: 1.5, alpha: 0.75 },
 }
 
-// what opens it: anyone (Livre), a key in the inventory (one is used up) or merit: at least `souls` souls in the
-// Gaiolas of whoever opens it (they stay there)
-export type ChestLock = 'free' | 'key' | 'souls'
+// what opens it: anyone (Livre), a key in the inventory (one is used up), a Chave de ouro (the one a Mesa de
+// chickenchess gives; one is used up) or merit: at least `souls` souls in the Gaiolas of whoever opens it (they stay
+// there)
+export type ChestLock = 'free' | 'key' | 'chesskey' | 'souls'
 export const CHEST_LOCKS: { value: ChestLock; label: string }[] = [
   { value: 'free', label: msg('Livre') },
   { value: 'key', label: msg('Chave') },
+  { value: 'chesskey', label: msg('Chave de ouro') },
   { value: 'souls', label: msg('Merecimento (almas nas gaiolas)') },
 ]
 
@@ -96,7 +98,7 @@ export function normalizeLoot(raw: unknown, fallback: LootEntry[]): LootEntry[] 
 export function normalizeChest(raw: unknown): ChestParams {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const rarity: ChestRarity = r.rarity === 'legendary' ? 'legendary' : 'simple'
-  const lock: ChestLock = r.lock === 'key' || r.lock === 'souls' ? r.lock : 'free'
+  const lock: ChestLock = r.lock === 'key' || r.lock === 'chesskey' || r.lock === 'souls' ? r.lock : 'free'
   const loot = normalizeLoot(r.loot, defaultChest(rarity).loot)
   return {
     rarity, lock,
@@ -106,10 +108,12 @@ export function normalizeChest(raw: unknown): ChestParams {
   }
 }
 
-// what keeps it shut for someone with `keys` keys and `souls` souls in their Gaiolas: null (it opens), 'key' or
-// 'souls'
-export function chestBlock(p: Pick<ChestParams, 'lock' | 'souls'>, has: { keys: number; souls: number }): 'key' | 'souls' | null {
+// what keeps it shut for someone with `keys` keys, `chessKeys` Chaves de ouro and `souls` souls in their Gaiolas:
+// null (it opens), 'key', 'chesskey' or 'souls'
+export type ChestBlock = 'key' | 'chesskey' | 'souls'
+export function chestBlock(p: Pick<ChestParams, 'lock' | 'souls'>, has: { keys: number; souls: number; chessKeys?: number }): ChestBlock | null {
   if (p.lock === 'key') return has.keys > 0 ? null : 'key'
+  if (p.lock === 'chesskey') return (has.chessKeys ?? 0) > 0 ? null : 'chesskey'
   if (p.lock === 'souls') return has.souls >= p.souls ? null : 'souls'
   return null
 }

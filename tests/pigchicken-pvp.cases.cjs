@@ -95,3 +95,34 @@ test('a blow with the wing hurts the other player in its reach, once', () => {
     if (pvp) { assert.ok(got[0].d > 0); assert.ok(got[0].x > 0) }
   }
 })
+
+// ---------- the Pátio's match: team mates (combat.setAllies, components/pigchicken/soul-match-play.ts) ----------
+test('a team mate\'s shot goes through her, an opponent\'s hurts', () => {
+  const { c, got } = world(true)
+  c.setAllies((a, b) => a === 'p1' && b === 'p2')
+  c.bullets.push(shot())
+  for (let i = 0; i < 10; i++) tick(c)
+  assert.equal(got.p2.length, 0)
+  c.setAllies(() => false)
+  c.bullets.push(shot())
+  for (let i = 0; i < 10; i++) tick(c)
+  assert.equal(got.p2.length, 1)
+})
+
+test('a team mate\'s thrown item does not hurt her; another browser\'s team mate neither', () => {
+  const item = () => ({ x: 0, y: 60, vx: 900, vy: 0, spin: 0, angle: 0, owned: { item: 'pistol', ammo: 1 }, damage: 20, hit: false, by: 'p1' })
+  const { c, got } = world(true)
+  c.setAllies(() => true)
+  c.thrown.push(item())
+  for (let i = 0; i < 12; i++) tick(c)
+  assert.equal(got.p2.length, 0)
+  // a shot of the browser 7: its players are of p2's team, not of p1's
+  const w = world(true)
+  w.c.setAllies(() => false, (local, pid) => local === 'p2' && pid === 7)
+  w.c.bullets.push(shot({ x: 100, damage: 0, remote: true, by: undefined, pid: 7 }))
+  for (let i = 0; i < 10; i++) tick(w.c)
+  assert.equal(w.got.p2.length, 0)
+  w.c.bullets.push(shot({ x: -60, damage: 0, remote: true, by: undefined, pid: 7 }))
+  for (let i = 0; i < 10; i++) tick(w.c)
+  assert.equal(w.got.p1.length, 1)
+})

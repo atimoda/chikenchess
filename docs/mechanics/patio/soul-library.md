@@ -6,12 +6,13 @@ Código: `lib/pigchicken/soul-library.ts` (catálogo, receitas das raras, aparê
 
 ## Catálogo (10/11, v2.7.0)
 
-O catálogo é fixo, não sorteado: a mesma combinação dá sempre a mesma alma. O catálogo do game (`SOUL_ENTRIES`) é o do código (`CODE_SOUL_ENTRIES`) com as fichas de `data/pigchicken/default-souls.json` por cima; com o arquivo vazio, são as 88 entradas abaixo.
+O catálogo é fixo, não sorteado: a mesma combinação dá sempre a mesma alma. O catálogo do game (`SOUL_ENTRIES`) é o do código (`CODE_SOUL_ENTRIES`) com as fichas de `data/pigchicken/default-souls.json` por cima; com o arquivo vazio, são as 89 entradas abaixo (88 até 02/12).
 
 | Grupo | Quantas | Regra |
 | --- | --- | --- |
 | Vivas | 40 | 8 espécies de alien × 5 famílias de instrumento |
 | Mortas | 35 | 7 espécies × 5 famílias (o Dragão não deixa morto-vivo) |
+| Beija-flor-dourado | 1 | A espécie própria dele (03/12, v2.23.0; lendária, classe Beija-flor, sem marcas; [gold-bird.md](gold-bird.md)) |
 | Pintinho | 1 | A espécie Pintinho |
 | Raras | 12 | Receita própria (tabela abaixo) |
 
@@ -73,7 +74,7 @@ Banco em `supabase/migrations/202611110001_pigchicken_souls.sql` (uma linha por 
 ## Painel (10/11, v2.7.0)
 
 - **Gatilho:** a aba **Almas** do painel **Catálogo** (`components/pigchicken/catalog-panel.tsx`, 25/11, v2.18.0). O Catálogo junta numa janela só o Catálogo de aliens, a Biblioteca de almas e o Guia de pássaros, que antes tinham um botão e um painel cada. Um único botão no cabeçalho, com ícone de livro (“Catálogo”), abre e fecha; abrir fecha Itens, Escalas e Câmera de Mira; Esc ou o X fecha. As abas ficam no título, cada uma com o ícone antes do nome: **Aliens** (fantasma), **Almas** (pássaro) e **Pássaros** (pena). O painel sempre abre em Aliens; só a aba aberta fica montada, de modo que trocar de aba volta a lista daquela aba ao começo. O nome de cada seção não se repete abaixo das abas: só aparece uma linha extra quando há algo dela (a ficha aberta com o botão de voltar, ou, em Almas, a contagem e o lápis do admin).
-- **Lista:** uma seção por espécie, depois Pintinho e Raras, cada uma com quantas já foram encontradas. No cabeçalho, almas encontradas de 88 e estrelas ganhas do total.
+- **Lista:** uma seção por espécie, depois Pintinho e Raras, cada uma com quantas já foram encontradas. No cabeçalho, almas encontradas de 89 e estrelas ganhas do total.
 - **Nunca capturada:** só a silhueta preta e “???”; não abre. Nas entradas da regra, parar o mouse em cima diz o estado e a família; as raras não dão dica.
 - **Capturada:** o desenho com brilho, o nome, a raridade na sua cor e as estrelas (ganhas de possíveis). Só o cartão sob o ponteiro ou em foco bate as asas.
 - **Ficha (clique no cartão):** desenho maior, raridade, espécie, estado, instrumento, voo, a ajuda que ela dá solta e, se a chance não for zero, o atrapalho (“Pela arma que a matou” quando é o da própria alma), quantas capturadas, data da primeira captura e as marcas de Notas e Armas: as já vistas com ★ e nome, as que faltam como “?”. Nas raras, o eixo que a receita não fixa aparece como “Qualquer”.

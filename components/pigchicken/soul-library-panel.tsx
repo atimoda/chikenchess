@@ -22,7 +22,7 @@ import { soulSyncState, subscribeSoulSyncState } from "@/lib/pigchicken/soul-onl
 import { drawSoulCard } from "@/components/pigchicken/draw/soul-card"
 import { GUIDE_BIRDS } from "@/lib/pigchicken/bird-guide"
 import { playNote } from "@/lib/pigchicken/synth"
-import { SOUL_ACT_DEFAULTS, SOUL_ACT_RANGES, SOUL_HELPS, SOUL_HINDERS, type SoulActParams, type SoulHelp, type SoulHinder } from "@/lib/pigchicken/soul-acts"
+import { SOUL_ACT_DEFAULTS, SOUL_ACT_RANGES, SOUL_HELPS, SOUL_HINDERS, SOUL_HUNTS, SOUL_HUNT_ORDER, type SoulActParams, type SoulHelp, type SoulHinder, type SoulHunt } from "@/lib/pigchicken/soul-acts"
 import { SOUL_CLASSES, SOUL_FOLLOW_DEFAULTS, SOUL_FOLLOW_RANGES, SOUL_PATTERNS, SOUL_SIDES, type SoulClassId, type SoulFollowParams, type SoulPattern, type SoulSide } from "@/lib/pigchicken/soul-follow"
 import {
   SOUL_ENTRIES, SOUL_LOOK_COLOURS, SOUL_NAME_MAX, SOUL_NOTES, SOUL_NOTE_ORDER, SOUL_PIXEL, SOUL_RARITIES, SOUL_SHAPES, SOUL_SHOTS, SOUL_SHOT_ORDER, SOUL_SPECIES, SOUL_SPECIES_ORDER,
@@ -30,7 +30,7 @@ import {
   loadCollection, loadSoulEntries, moveRare, recipeText, removeRare, resetEntry, saveSoulEntries, subscribeCollection, subscribeSoulEntries,
   type SoulCollection, type SoulEntry, type SoulLook, type SoulRecipe, type SoulShape,
 } from "@/lib/pigchicken/soul-library"
-import type { SoulRarity } from "@/lib/pigchicken/souls"
+import { isLoneSpecies, type SoulRarity } from "@/lib/pigchicken/souls"
 
 const CARD = 1.2, PREVIEW = 3.4
 const sectionsOf = (entries: readonly SoulEntry[]) => [
@@ -81,6 +81,7 @@ const ACT_NUMBERS: Record<ActNumber, { label: string; unit?: string; hint: strin
   poopEvery: { label: msg("Cagar a cada"), unit: "s", hint: msg("Intervalo entre dois cagados; ela só solta com um boneco embaixo. 0: não tem esse poder.") },
   poopDamage: { label: msg("Dano do cagado"), hint: msg("Vida que tira de inimigo ou alvo de treino; numa galinha, a força do tranco.") },
   song: { label: msg("Canto real"), hint: msg("Chance de cantar uma gravação da ave que a inspira, a cada volta do intervalo. 0: nunca.") },
+  huntSpeed: { label: msg("Velocidade da caça"), unit: "px/s", hint: msg("A velocidade com que ela voa até a presa. A galinha corre a cerca de 510.") },
 }
 // the sound a soul of this entry makes: three notes of a chord (minor for a dead one) in its bird's voice
 function soulSound(e: SoulEntry) {
@@ -302,8 +303,8 @@ export function SoulLibraryBody({ focus, onBird }: { focus?: { id: string; n: nu
                 <div className="grid gap-2">
                   <div className={row}><span>{t("Raridade")}</span><span style={{ color: SOUL_RARITIES[v.rarity].color }}>{t(SOUL_RARITIES[v.rarity].name)}</span></div>
                   <div className={row}><span>{t("Espécie")}</span><span className="text-white">{speciesOf(v)}</span></div>
-                  {v.species !== "chick" && <div className={row}><span>{t("Estado")}</span><span className="text-white">{stateOf(v)}</span></div>}
-                  {v.species !== "chick" && <div className={row}><span>{t("Instrumento")}</span><span className="text-white">{shotOf(v)}</span></div>}
+                  {!isLoneSpecies(v.species) && <div className={row}><span>{t("Estado")}</span><span className="text-white">{stateOf(v)}</span></div>}
+                  {!isLoneSpecies(v.species) && <div className={row}><span>{t("Instrumento")}</span><span className="text-white">{shotOf(v)}</span></div>}
                   <div className={row}><span>{t("Voo")}</span><span className="text-white">{t(entryClassName(v))}</span></div>
                   {acts.help !== "none" && <div className={row}><span>{t("Ajuda")}</span><span className="text-white">{t(SOUL_HELPS[acts.help])}</span></div>}
                   {acts.hinder !== "none" && acts.chance > 0 && <div className={row}><span>{t("Atrapalho")}</span><span className="text-white">{hinderName(v, acts)}</span></div>}
@@ -355,7 +356,7 @@ export function SoulLibraryBody({ focus, onBird }: { focus?: { id: string; n: nu
                           {GUIDE_BIRDS.map(b => <option key={b.id} value={b.id}>{t(b.name)} ({b.sci})</option>)}
                         </select>
                       </label>
-                      {!v.recipe && <p className="text-[10px] text-[#93a79a]">{speciesOf(v)}{v.species !== "chick" ? ` · ${stateOf(v)} · ${shotOf(v)}` : ""}</p>}
+                      {!v.recipe && <p className="text-[10px] text-[#93a79a]">{speciesOf(v)}{!isLoneSpecies(v.species) ? ` · ${stateOf(v)} · ${shotOf(v)}` : ""}</p>}
                     </>
                   )}
                   {g === "Aparência" && (
@@ -414,7 +415,14 @@ export function SoulLibraryBody({ focus, onBird }: { focus?: { id: string; n: nu
                           {(Object.keys(SOUL_HELPS) as SoulHelp[]).map(h => <option key={h} value={h}>{t(SOUL_HELPS[h])}</option>)}
                         </StepSelect>
                       </label>
-                      <div className="grid gap-field">{(["every", "range", "power"] as const).map(actRange)}</div>
+                      {acts.help === "hunt" && (
+                        <label className={row} title={t("Almas livres: os pássaros soltos no Pátio. Almas capturadas: as dos outros players, nas gaiolas deles ou voando com eles.")}><span>{t("O que caça")}</span>
+                          <StepSelect value={acts.hunt} onChange={e => setAct("hunt", e.target.value as SoulHunt)} className={field}>
+                            {SOUL_HUNT_ORDER.map(h => <option key={h} value={h}>{t(SOUL_HUNTS[h])}</option>)}
+                          </StepSelect>
+                        </label>
+                      )}
+                      <div className="grid gap-field">{(acts.help === "hunt" ? ["every", "range", "huntSpeed"] as const : ["every", "range", "power"] as const).map(actRange)}</div>
                       <label className={row} title={t("O da própria alma: a morta, pelo que a matou (explosão empurra, bala faz quicar, flecha desvia a mira, impacto bica); a viva de nota fora da escala desafina")}><span>{t("Atrapalho")}</span>
                         <StepSelect value={acts.hinder} onChange={e => setAct("hinder", e.target.value as SoulHinder)} className={field}>
                           {(Object.keys(SOUL_HINDERS) as SoulHinder[]).map(h => <option key={h} value={h}>{t(SOUL_HINDERS[h])}</option>)}
@@ -432,7 +440,7 @@ export function SoulLibraryBody({ focus, onBird }: { focus?: { id: string; n: nu
                   )}
                   {g === "Receita" && v.recipe && (
                     <>
-                      <div className="grid gap-1.5"><span>{t("Espécie")}</span><div className="flex flex-wrap gap-field">{SOUL_SPECIES_ORDER.filter(s => s !== "chick").map(s => pill(s, t(SOUL_SPECIES[s].name), !!v.recipe?.species?.includes(s), () => setRecipe({ species: toggle(v.recipe?.species, s) })))}</div></div>
+                      <div className="grid gap-1.5"><span>{t("Espécie")}</span><div className="flex flex-wrap gap-field">{SOUL_SPECIES_ORDER.filter(s => !isLoneSpecies(s)).map(s => pill(s, t(SOUL_SPECIES[s].name), !!v.recipe?.species?.includes(s), () => setRecipe({ species: toggle(v.recipe?.species, s) })))}</div></div>
                       <label className={row}><span>{t("Estado")}</span>
                         <StepSelect value={v.recipe.state ?? ""} disabled={!!v.recipe.weapon} onChange={e => setRecipe({ state: (e.target.value || undefined) as SoulRecipe["state"] })} className={field}>
                           <option value="">{t("Qualquer")}</option><option value="alive">{t(SOUL_STATES.alive)}</option><option value="dead">{t(SOUL_STATES.dead)}</option>
