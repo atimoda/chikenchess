@@ -43,7 +43,8 @@ import { SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, pushTrail, r
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
 import { starPath, starPoint, starCellAt } from './star-grid'
-import { DYNAMIC_VEL, NO_MOVES, bindDynamic, bodyDynamic, newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type Dynamic, type MoveBinds, type StarHand, type StarRun } from './star-play'
+import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type StarHand, type StarRun } from './star-play'
+import { DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
@@ -59,10 +60,9 @@ export type AimKind = 'point' | 'stick' | 'none'
 type StringNote = { held: Held | null; bullet: Bullet | null; base: number; from: number; r0: number; bend: number }
 // `late`: the plucks that wait their time (the front hand's, after the back hand's: "Atraso entre as mãos")
 // `star`: the Estrela's own (lib/pigchicken/star-play.ts): her hands over it, the run of Correr, when each cell was last
-// played (s of its `t`), the dynamic now, how long Pular has been held sitting and whether Atirar (or a trigger's
-// least push) was held last frame
-type StarPlay = { hands: StarHand[]; run: StarRun; struck: Map<number, number>; dyn: Dynamic; jumpFor: number; fireWas: boolean; t: number }
-const newStarPlay = (): StarPlay => ({ hands: [newStarHand(), newStarHand()], run: newStarRun(), struck: new Map(), dyn: 'mp', jumpFor: 0, fireWas: false, t: 0 })
+// played (s of its `t`), the dynamic now and whether Atirar (or a trigger's least push) was held last frame
+type StarPlay = { hands: StarHand[]; run: StarRun; struck: Map<number, number>; dyn: Dynamic; fireWas: boolean; t: number }
+const newStarPlay = (): StarPlay => ({ hands: [newStarHand(), newStarHand()], run: newStarRun(), struck: new Map(), dyn: 'mp', fireWas: false, t: 0 })
 type HarpState = { hands: StringHand[]; notes: Map<number, StringNote>; plucked: Map<number, number>; late: { index: number; r: number; due: number; bonus: number }[]; t: number; star: StarPlay }
 const newHarp = (): HarpState => ({ hands: [newStringHand(), newStringHand()], notes: new Map(), plucked: new Map(), late: [], t: 0, star: newStarPlay() })
 /**
@@ -317,7 +317,8 @@ export type { Swing } from './swing'
 // species: her class's species ('pig', 'fox'): an empty hand of theirs hits with the chain or the tail
 // invLimits: the most items of each category she carries (instruments, weapons, utilities; Personagem → Inventário)
 // angle: the surface she clings to turned (radians, a wall or a ceiling she hangs from upside down); 0 standing
-export type Body = { x: number; y: number; face: number; scale: number; grounded: boolean; state: string; vx: number; angle?: number; species?: string; invLimits?: readonly number[] }
+// vy: her vertical speed (px/s, down positive; none: 0): flying up or gliding down (lib/pigchicken/stance-dynamics.ts)
+export type Body = { x: number; y: number; face: number; scale: number; grounded: boolean; state: string; vx: number; vy?: number; angle?: number; species?: string; invLimits?: readonly number[] }
 export type FrameInput = {
   fire: boolean; firePressed: boolean; melee: boolean; throwHeld: boolean; throwReleased: boolean
   // with melee: the Golpe desenhado let go in this frame (the move the wing makes); none: a plain blow of the combo
@@ -345,8 +346,9 @@ export type FrameInput = {
   // how deep the gamepad's Atirar (an analog trigger, RT) is pressed, 0..1 (0: not at all or no gamepad; a button that
   // only says on and off gives 1). The Estrela plays with its least push and is as loud as it is deep
   fireDepth?: number
-  // the movement binds held (Correr, Agachar, Chocar, Pular, Esquerda / Direita): the Estrela's accumulator, and its
-  // dynamics while she sits at a fixed instrument (lib/pigchicken/star-play.ts)
+  // the movement binds held (Correr, Agachar, Chocar, Pular, Esquerda / Direita): the Estrela's accumulator, Correr
+  // held for the stance of her body, and the stance itself while she sits at a fixed instrument
+  // (lib/pigchicken/stance-dynamics.ts)
   moves?: MoveBinds
 }
 
@@ -548,7 +550,22 @@ export function createCombat() {
   let kit: KitState = newKit()
   // where the reticle is, in world px (null: unknown, only the aim's angle): a deck's card flies there
   let aimPoint: { x: number; y: number } | null = null
-  const noteVol = (d: ItemDef) => aimVolume(d.volMin, d.volMax, aimReach)
+  // Dinâmica pelo estado do boneco (lib/pigchicken/stance-dynamics.ts): what her body is doing right now (null:
+  // sitting at a fixed instrument whose binds are its own, so the plain instrument plays), and for how long Pular has
+  // been held sitting
+  let stance: Stance | null = 'idle', seatJump = 0
+  const stanceDefs = new WeakMap<ItemDef, Partial<Record<Stance, ItemDef>>>()
+  // an instrument as it plays in her stance: its numbers with the stance's over them (the item itself when none change)
+  const staged = (d: ItemDef): ItemDef => {
+    if (!stance || !d.instrument) return d
+    let by = stanceDefs.get(d)
+    if (!by) stanceDefs.set(d, by = {})
+    return by[stance] ??= stanceItem(d, stance)
+  }
+  // what the stance's dynamic does to the loudness of an instrument's notes (1: Forte, or no stance)
+  const dynGain = (d: ItemDef) => (stance && d.instrument ? dynamicGain(d.stances[stance].dyn) : 1)
+  // an instrument's loudness right now: the aim's distance (Volume pela distância) times the stance's dynamic
+  const noteVol = (d: ItemDef) => aimVolume(d.volMin, d.volMax, aimReach) * dynGain(d)
   // the held instrument's scale (lib/pigchicken/instrument-scales.ts) and its notes for the aim right now
   const scaleOf = (h: Owned | null | undefined, d: ItemDef): InstrumentScale => scaleAt(d.instrument ? d.scales : undefined, h?.scale)
   // where along the Cordas soltas the aim is, in the aim's reach: the pointer's own place; a stick's push, from her
@@ -649,7 +666,8 @@ export function createCombat() {
   // ---------- Nota sustentada no clique (lib/pigchicken/sustain-note.ts) ----------
   // each player's note held now: the cell it began in, its sound (and the note under each sound, to slide it), its
   // notes in flight, the aim's reach when it began, the item's speed to let them go at and when it was last held
-  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; speed: number; seen: number }
+  // gain0, gain: what her stance's dynamic did to its loudness when it started and does now (the sound follows it)
+  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; speed: number; seen: number; gain0: number; gain: number }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
   // the held note let go: its sound fades, its trail stops and it flies off at the item's speed (cancel: it is gone
@@ -680,11 +698,14 @@ export function createCombat() {
       s.seen = clock
       const bend = slideBend(s.r0, aimReach) + tremBend + detuneNow()
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
+      // her stance changed while it rings: it swells or fades to the new dynamic
+      const gain = dynGain(d)
+      if (Math.abs(gain - s.gain) > 1e-3) { s.gain = gain; for (const v of s.voices) v.held?.setVolume?.(gain / s.gain0) }
       return
     }
     if (!s && !input.firePressed) return
     endSustain(active)
-    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, speed: d.speed, seen: clock }
+    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, speed: d.speed, seen: clock, gain0: dynGain(d), gain: dynGain(d) }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload) startReload() } return }
@@ -860,7 +881,7 @@ export function createCombat() {
   const bareDef = (): ItemDef => lastBody?.species === 'pig' ? items.chainBlow : lastBody?.species === 'fox' ? items.tailBlow : items.wing
   // the strong blow charged with an empty hand (Pig, Ken) has no item: this stands in for it
   const BARE: Owned = { item: 'wing', ammo: 0, durability: 0 }
-  const def = (): ItemDef => { const h = held(); return h ? items[h.item] : bareDef() }
+  const def = (): ItemDef => { const h = held(); return h ? staged(items[h.item]) : bareDef() }
   // a Gaiola is born empty with its model's limit (cap: this one's own, a rack's or a loose item's)
   const fresh = (item: ItemId, cap?: number): Owned => ({ item, ammo: items[item].consumable ? Math.max(1, Math.min(CONSUMABLE_LIMITS[item] ?? 1, items[item].mag)) : items[item].mag, durability: items[item].durability, ...(items[item].cageSouls > 0 ? { cage: newCage(cageCap(cap, items[item].cageSouls)) } : {}) })
 
@@ -1493,7 +1514,7 @@ export function createCombat() {
     throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; aimAngle: number; pumpT: number; swing: Swing | null; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
     beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null; beamHeld: Held | null; beamMidi: number; arpStep: number; arpIdle: number; phraseBase: number
     glissLast: number; glissSteps: number; hover: Pickup | null; hoverOwned: Pickup | null; lastBody: Body | null; consumption: Consumption; effects: Effect[]; cages: Owned[]; cageDeny: number; cageArm: number | null; fireDeny: number
-    trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
+    trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; stance: Stance | null; seatJump: number; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
   }
   const loadouts = new Map<string, Loadout>()
   let active = 'p1'
@@ -1547,18 +1568,18 @@ export function createCombat() {
   let soulAir: SoulAir | null = null
   const save = (): Loadout => ({
     peck, peckPrep, peckCool, inv: inv.slice(), cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, swingCombo, swingGap, heavyItem, heavyT,
-    beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, harp, stringAims, kit, seated, aimPoint,
+    beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint,
   })
   const blank = (): Loadout => ({
     peck: null, peckPrep: 0, peckCool: 0, inv: [], cur: 0, cooldown: 0, burstLeft: 0, reloadT: 0, bloom: 0, meleeCool: 0, kick: 0, throwT: 0, throwAngle: 0, throwItem: null, throwVoid: false, chargeT: 0, prevFire: false, fireHeldItem: null, fireResume: null, aimAngle: 0, pumpT: 0, swing: null, swingCombo: 0, swingGap: Infinity, heavyItem: null, heavyT: 0,
-    beam: null, beamHeld: null, beamMidi: 0, arpStep: 0, arpIdle: 0, phraseBase: 0, glissLast: 0, glissSteps: 0, hover: null, hoverOwned: null, lastBody: null, consumption: null, effects: [], cages: [], cageDeny: 0, cageArm: null, fireDeny: 0, trem: newTremolo(), tremBend: 0, tremReach: null, aimReach: 1, aimKind: 'none', harp: newHarp(), stringAims: null, kit: newKit(), seated: null, aimPoint: null,
+    beam: null, beamHeld: null, beamMidi: 0, arpStep: 0, arpIdle: 0, phraseBase: 0, glissLast: 0, glissSteps: 0, hover: null, hoverOwned: null, lastBody: null, consumption: null, effects: [], cages: [], cageDeny: 0, cageArm: null, fireDeny: 0, trem: newTremolo(), tremBend: 0, tremReach: null, aimReach: 1, aimKind: 'none', stance: 'idle', seatJump: 0, harp: newHarp(), stringAims: null, kit: newKit(), seated: null, aimPoint: null,
   })
   function useLoadout(id: string) {
     if (id === active) return
     loadouts.set(active, save())
     const l = loadouts.get(id) ?? blank()
     inv.splice(0, inv.length, ...l.inv)
-    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, harp, stringAims, kit, seated, aimPoint } = l)
+    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint } = l)
     active = id
   }
 
@@ -1816,7 +1837,7 @@ export function createCombat() {
       return
     }
     const open = hit.piece === 'hat' && hit.open !== undefined, piece: DrumPiece = open ? 'hatOpen' : hit.piece
-    const info = drumPiece(piece), vel = Math.max(0.05, Math.min(1, hit.vel))
+    const info = drumPiece(piece), vel = Math.max(0.05, Math.min(1, hit.vel * dynGain(d)))
     // (a Chimbal hit, open or closed, stops the open one still ringing)
     if (hit.piece === 'hat') { kit.hat?.stop(0.02); kit.hat = null }
     const sound = out.kit ? out.kit(piece, 0, vel, open ? hit.open : undefined, hit.roll) : (out.note('kit', info.gm, 0, d.noteLen, vel), null)
@@ -1890,7 +1911,7 @@ export function createCombat() {
       if (old.bullet) { const i = bullets.indexOf(old.bullet); if (i >= 0) bullets.splice(i, 1) }
     }
     const midi = base + from + detuneNow(), voice: VoiceId = zone === 'harmonic' ? 'harpHarmonic' : d.voice
-    const vel = 0.75 * aimVolume(d.volMin, d.volMax, stringAlong(r, sh.stringStart, sh.stringEnd))
+    const vel = 0.75 * aimVolume(d.volMin, d.volMax, stringAlong(r, sh.stringStart, sh.stringEnd)) * dynGain(d)
     let sound: Held | null = null
     if (out.pluck) sound = out.pluck(voice, midi, at, d.noteLen, vel, vibOf(d))
     else out.note(voice, midi, at, d.noteLen, vel, undefined, vibOf(d))
@@ -1987,13 +2008,12 @@ export function createCombat() {
   }
   // one frame of the Estrela: each hand plays the cell it presses and, held, every cell it is dragged into (a stick
   // walks the cells with its push and plays them only with Atirar, a trigger at any depth, as loud as it is deep);
-  // the loudness is her body's dynamic (sitting: the binds' as if she moved); Correr's run keeps what is played and
+  // the loudness is the dynamic of her stance in the instrument's table (sitting: the binds' as if she moved); Correr's run keeps what is played and
   // lets it out when Correr is let go (a burst, a cascade or triplets)
   function stepStar(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, body: Body, dt: number) {
     const st = harp.star, sc = STAR_SCALE, g = sc.grid, moves = input.moves ?? NO_MOVES
     st.t += dt
-    st.jumpFor = moves.jump ? st.jumpFor + dt : 0
-    st.dyn = seated ? bindDynamic(moves, st.jumpFor) : bodyDynamic(body.state, body.vx)
+    st.dyn = stance ? d.stances[stance].dyn : 'mp'
     const beat = music.secondsPerBeat()
     // (a release left waiting while she held something else is let go, not played all at once)
     st.run.queue = st.run.queue.filter(q => q.due >= st.t - 0.25)
@@ -2033,7 +2053,7 @@ export function createCombat() {
   // and speed of its first shot
   // sustained: a Nota sustentada no clique (its notes ring until let go and fly slowly with a trail; sent online then)
   function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
-    const h = held()!, d = items[h.item]
+    const h = held()!, d = staged(items[h.item])
     const mx = muzzle.x, my = muzzle.y
     const n = Math.max(1, Math.round(d.pellets))
     // instruments: the sound waits for the next sixteenth (within the window), and a shot on the beat converts more
@@ -3931,6 +3951,10 @@ export function createCombat() {
     // the held instrument's scale now (the primary one for anything else)
     get scale() { return scaleOf(held(), def()) },
     get aimVolume() { return noteVol(def()) },
+    /** Dinâmica pelo estado do boneco: her stance now (null: sitting at an instrument with binds of its own) and the
+     * dynamic it gives the instrument she holds (null: no instrument, or no stance). */
+    get stance() { return stance },
+    get dynamic(): Dynamic | null { const h = held(); return h && stance && items[h.item].instrument ? items[h.item].stances[stance].dyn : null },
     get throwAngle() { return throwAngle },
     // a throw called off (she switched items while charging): nothing happens until the button is let go
     get throwVoid() { return throwVoid },
@@ -4365,6 +4389,13 @@ export function createCombat() {
       if (held()?.flying && items[held()!.item].grapple && input.firePressed) releaseHooks(active)
       if (held()?.flying) input = { ...input, fire: false, firePressed: false, melee: false, throwHeld: false, throwReleased: false }
       else if (held()?.out) input = { ...input, throwHeld: false, throwReleased: false }
+      // her stance: her body's; sitting, the binds' as if she moved when the instrument plays the Estrela (the Piano de
+      // cauda), and none at the others (their binds are their own: the Harpa's sustenido, the Bateria's pieces)
+      {
+        const moves = input.moves ?? NO_MOVES, hs = held()
+        seatJump = seated && moves.jump ? seatJump + frameDt : 0
+        stance = !seated ? stanceOf(body, moves.run) : hs && scaleOf(hs, items[hs.item]).id === 'star' ? bindStance(moves, seatJump) : null
+      }
       const d = def()
       if (consumption) {
         consumption.left -= dt
@@ -4638,19 +4669,19 @@ export function createCombat() {
         if (beam) stopBeam()
         chargeT = 0; burstLeft = 0
         if (input.cancelFire) { kit.hat?.stop(0.05); kit.hat = null; kit.st = newDrumState(); kit.input = null }
-        else stepKit(h, items[h.item], muzzle, dt)
+        else stepKit(h, staged(items[h.item]), muzzle, dt)
       } else if (items[h.item].instrument && scaleOf(h, items[h.item]).id === 'star') {
         // an instrument on the Estrela: the hands play its cells (no magazine, no charge, no reload)
         if (beam) stopBeam()
         chargeT = 0; burstLeft = 0
-        stepStar(h, items[h.item], input, muzzle, body, dt)
+        stepStar(h, staged(items[h.item]), input, muzzle, body, dt)
       } else if (items[h.item].instrument && scaleOf(h, items[h.item]).id === 'strings') {
         // an instrument on the Cordas soltas: Atirar plucks the strings (no magazine, no charge, no reload)
         if (beam) stopBeam()
         chargeT = 0; burstLeft = 0
         harp.t += dt
         if (input.cancelFire) harp.hands.forEach(hand => { hand.on = -1 })
-        else stepStrings(h, items[h.item], input, muzzle)
+        else stepStrings(h, staged(items[h.item]), input, muzzle)
       } else if (d.meleeOnly || d.mag === 0) {
         // an item with no shots: Atirar swings it too
         if (input.firePressed && meleeCool <= 0 && canSwing(false)) melee(false, body.scale)

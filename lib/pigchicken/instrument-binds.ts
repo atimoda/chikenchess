@@ -3,7 +3,7 @@
 // (lib/pigchicken/drum-kit.ts, the same list as Escalas → Bateria → Kit). The Piano de cauda's are the movement binds
 // themselves (the dynamics and Correr's accumulator of the Estrela: lib/pigchicken/star-play.ts).
 import { type ChickenAction, type ChickenControls, type HarpAction } from '../chicken/controls'
-import type { MoveBinds } from './star-play'
+import type { MoveBinds } from './stance-dynamics'
 import { isPadDevice, keyTokensFor, type InputDeviceId } from '../chicken/input-devices'
 import { bindTokens } from './drum-input'
 import { DRUM_IDS, type DrumKit } from './drum-kit'
@@ -59,6 +59,6 @@ export function fireDepth(c: ChickenControls, devices: readonly InputDeviceId[] 
   return c.pad.fire.reduce((m, t) => (t && t.startsWith('Pad:b') ? Math.max(m, pad[Number(t.slice(5))] ?? 0) : m), 0)
 }
 
-/** The movement binds a player holds (the engine's actions): the Estrela's accumulator and dynamics. */
+/** The movement binds a player holds (the engine's actions): the Estrela's accumulator and her stance's dynamics. */
 export const movesOf = (a: Partial<Record<ChickenAction, boolean>>): MoveBinds =>
   ({ run: !!a.run, crouch: !!a.crouch, brood: !!a.down, jump: !!a.jump, walk: !!a.left || !!a.right })

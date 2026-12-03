@@ -7,12 +7,23 @@ const RECENT = [
   {
     version: '2.23.0',
     date: '03/12/2026',
-    title: 'Partida no Pátio: Gerenciador de partida com times, Ninho de almas para depositar e placar, tudo editável, e lobbies e bases prontos para arrastar, e o Pátio de exemplo Avenida das Almas; Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse; segurar Correr com o boneco parado agacha',
+    title: 'Dinâmica pelo estado do boneco: o volume das notas de todo instrumento muda de Pianississimo a Fortississimo conforme ela choca, agacha, anda, corre, pula, voa, plana ou desliza, com tabela editável por instrumento; Partida no Pátio: Gerenciador de partida com times, Ninho de almas para depositar e placar, tudo editável, e lobbies e bases prontos para arrastar, e o Pátio de exemplo Avenida das Almas; Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse; segurar Correr com o boneco parado agacha',
     groups: [
+      { title: 'Pátio: dinâmica pelo estado do boneco', items: [
+        'O que o boneco está fazendo agora muda o volume das notas de todo instrumento que ele carrega (antes só valia na escala Estrela do Piano de cauda): Chocando Pianississimo, Agachado Pianissimo, Agachado andando Mezzo-piano, Agachado correndo Pianissimo, Planando Piano, Parado e Andando Mezzo-piano, Correndo Mezzo-forte, Pulando Forte, Voando Fortissimo e Slide Fortississimo.',
+        'Voando é Pular segurado enquanto ele sobe; Planando é Pular segurado enquanto desce devagar; Pulando é estar no ar sem segurar Pular.',
+        'Forte é o volume que os instrumentos tinham até aqui: parado ou andando as notas ficam mais baixas que antes, e voando ou em slide ficam mais altas.',
+        'A dinâmica soma com o Volume pela distância da mira (e com a posição na corda, a profundidade do gatilho e a força na Bateria), sem substituir nenhum deles.',
+        'Nota segurada (Trompete, Trompa e o arco do violino): o volume acompanha o corpo enquanto a nota soa. Pular no meio da nota faz crescendo; agachar, diminuendo.',
+        'Em volta da mira, o disco de volume agora mostra o volume final e aparece em todo instrumento, com a marca da dinâmica atual (ppp a fff) embaixo.',
+        'Itens → nova seção “Dinâmica pelo estado” em cada instrumento: escolha a dinâmica de cada estado e, no +, acrescente parâmetros que mudam só naquele estado (notas simultâneas, rasgueado, duração da nota, oitava, velocidade do arpejo, vibrato, tremolo, velocidade da nota, harmonia, entre outros).',
+        'Violão: Chocando toca 4 notas simultâneas e Agachado 3 (nos outros estados, 2), como exemplo editável.',
+        'Piano de cauda: sentado, as binds continuam valendo como estados, agora pela tabela do próprio piano; Agachar passou de Piano para Pianissimo e existe o Fortississimo.',
+      ] },
       { title: 'Movimento: Correr parado agacha', items: [
         'Segurar Correr com o boneco parado no chão agora o deixa agachado, em vez de em pé. Ao apertar uma direção ele levanta e sai correndo como antes; com Agachar segurado junto, anda/corre agachado.',
         'Soltar a direção com Correr segurado: ele agacha assim que parar. Chocando, em slide, no ar ou agarrado nada muda, e o pulo a partir dali é o pulo comum.',
-        'Vale para todos os bonecos, no globo e no Pátio. Na escala Estrela, tocar parado com Correr segurado passa a soar na dinâmica de agachado (p).',
+        'Vale para todos os bonecos, no globo e no Pátio. Na escala Estrela, tocar parado com Correr segurado passa a soar na dinâmica de agachado (pp).',
       ] },
       { title: 'Pátio: partida com times', items: [
         'Novo grupo Partida na paleta do Modo editor, com quatro elementos: Gerenciador de partida, Botão de partida, Placa de time e Ninho de almas. Um Pátio com um Gerenciador passa a ter partida; sem ele, nada muda.',
