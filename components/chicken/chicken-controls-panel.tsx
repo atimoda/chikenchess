@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react"
 import { ChevronRight, Gamepad2, Keyboard, Mouse, X, type LucideIcon } from "lucide-react"
 import { FloatingPanel } from "@/components/ui/floating-panel"
 import {
-  CHICKEN_ACTIONS, CHICKEN_INPUT_TYPES, HARP_ACTIONS, INVENTORY_ALIGNS, KEYBOARD_INPUT_TYPES, VARIATION_ACTIONS, type HarpAction, PAD_STYLE_LABELS, type PadStyle, chickenBindName, defaultChickenControls, loadChickenControls, loadKeyboardLayoutNames, padStyleAt,
+  CHICKEN_ACTIONS, CHICKEN_INPUT_TYPES, HARP_ACTIONS, INVENTORY_ALIGNS, KEYBOARD_INPUT_TYPES, VARIATION_ACTIONS, type HarpAction, PAD_STYLE_LABELS, type PadStyle, chickenBindGlyph, chickenBindName, defaultChickenControls, loadChickenControls, loadKeyboardLayoutNames,
   readGamepadTokens, saveChickenControls, setChickenControlsListening, subscribeChickenControls,
   type ChickenAction, type ChickenControls, type ChickenInputType, type ChickenTouchMode,
 } from "@/lib/chicken/controls"
@@ -18,6 +18,9 @@ import { cn } from "@/lib/utils"
 import { msg, useT } from "@/lib/i18n"
 import { saveDefaultChickenControls } from "@/lib/admin/game-defaults-client"
 import { SaveToGameButton } from "@/components/admin/save-to-game-button"
+import { InputGlyph } from "@/components/ui/input-glyph"
+import { INPUT_GLYPHS } from "@/lib/input-glyphs"
+import { usePadStyle } from "@/hooks/use-pad-style"
 
 // Game section where the chicken's movement and look are tuned and saved for every screen.
 // list: the actions' grid (main) or the Harpa's own binds (Instrumentos → Harpa)
@@ -48,18 +51,27 @@ const INPUT_ICONS: Record<ChickenInputType, LucideIcon> = { keys: Keyboard, keys
 
 // The mouse buttons are fixed (not rebindable): shown in the Mouse column beside the rebindable ones. The wheel's two
 // directions are chips in that column, dragged to another action's row to bind them there (ChickenControls.wheel)
-const MOUSE_BINDS: Partial<Record<ChickenAction, string>> = { fire: msg("Botão esq."), melee: msg("Botão dir.") }
-const WHEEL_DIRS = [["up", msg("Roda ↑")], ["down", msg("Roda ↓")]] as const
+const MOUSE_BINDS: Partial<Record<ChickenAction, [glyph: string, name: string]>> = { fire: [INPUT_GLYPHS.mouseLeft, msg("Botão esq.")], melee: [INPUT_GLYPHS.mouseRight, msg("Botão dir.")] }
+const WHEEL_DIRS = [["up", msg("Roda ↑"), INPUT_GLYPHS.wheelUp], ["down", msg("Roda ↓"), INPUT_GLYPHS.wheelDown]] as const
 type WheelDir = (typeof WHEEL_DIRS)[number][0]
 
 // The Pátio's camera is fixed too (components/pigchicken/parquinho.tsx): shown read-only under the binds, one cell
 // per input type. pad: the standard buttons' numbers (Select 8, Start 9, R3 11), named after the connected gamepad.
-// keys: the camera key (the one left of 1, held) with what the mouse does meanwhile
-const CAMERA_BINDS: { label: string; pad: [number, string]; mouse: string }[] = [
-  { label: msg("Zoom da câmera"), pad: [8, "RS ↑↓"], mouse: msg("roda") },
-  { label: msg("Mover a câmera"), pad: [9, "RS"], mouse: msg("arrastar") },
-  { label: msg("Voltar a câmera"), pad: [8, "R3"], mouse: msg("botão do meio") },
+// keys: the camera key (the one left of 1, held) with what the mouse does meanwhile. `pad`: the held button and what
+// goes with it, another button or a stick's drawing with its name
+const CAMERA_BINDS: { label: string; pad: [number, number | [glyph: string, name: string]]; mouse: [glyph: string, name: string] }[] = [
+  { label: msg("Zoom da câmera"), pad: [8, [INPUT_GLYPHS.rightStickUpDown, "RS ↑↓"]], mouse: [INPUT_GLYPHS.wheel, msg("roda")] },
+  { label: msg("Mover a câmera"), pad: [9, [INPUT_GLYPHS.rightStick, "RS"]], mouse: [INPUT_GLYPHS.mouseMove, msg("arrastar")] },
+  { label: msg("Voltar a câmera"), pad: [8, 11], mouse: [INPUT_GLYPHS.mouseMiddle, msg("botão do meio")] },
 ]
+
+// a bind in its cell: its drawing (lib/input-glyphs.ts; the name stays for screen readers and shows on hover), or its
+// name when it has none (an unbound slot shows —)
+const GLYPH = "text-[26px]"
+function Bind({ token, padStyle }: { token: string | null; padStyle: PadStyle }) {
+  const glyph = chickenBindGlyph(token, padStyle), name = chickenBindName(token, padStyle)
+  return glyph ? <InputGlyph char={glyph} name={name} className={GLYPH} titled /> : <>{name}</>
+}
 
 const TOUCH_MODES: { value: ChickenTouchMode; label: string }[] = [
   { value: "auto", label: msg("Automático") },
@@ -83,16 +95,7 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false }:
   const listenRef = useRef<Listen>(null)
   listenRef.current = listen
   // the connected gamepad's make (Xbox / PlayStation): the buttons are named after it; a pad shows up after its first press
-  const [padStyle, setPadStyle] = useState<PadStyle>("xbox")
-  useEffect(() => {
-    if (!open) return
-    const read = () => setPadStyle(padStyleAt())
-    read()
-    const timer = window.setInterval(read, 1000)
-    window.addEventListener("gamepadconnected", read)
-    window.addEventListener("gamepaddisconnected", read)
-    return () => { window.clearInterval(timer); window.removeEventListener("gamepadconnected", read); window.removeEventListener("gamepaddisconnected", read) }
-  }, [open])
+  const padStyle = usePadStyle(open)
 
   useEffect(() => {
     setControls(loadChickenControls())
@@ -245,7 +248,7 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false }:
                   onContextMenu={e => { e.preventDefault(); assign(null, { kind, action: a.key, slot }) }}
                   className={cn("h-7 truncate rounded border border-transparent px-1 font-mono text-[11px] transition-colors focus-visible:border-primary/70", on ? "border-primary bg-primary/20 text-white" : "bg-black/30 text-[#dfe8df] hover:border-primary/60")}
                 >
-                  {on ? (kind === "pad" ? tr("no controle…") : tr("aperte…")) : chickenBindName(controls[kind][a.key][slot], padStyle)}
+                  {on ? (kind === "pad" ? tr("no controle…") : tr("aperte…")) : <Bind token={controls[kind][a.key][slot]} padStyle={padStyle} />}
                 </button>
               )
             })}
@@ -258,12 +261,12 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false }:
                   onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setWheelOver(o => o === a.key ? null : o) }}
                   onDrop={e => { e.preventDefault(); const dir = wheelDrag; setWheelDrag(null); setWheelOver(null); if (dir) update(c => { c.wheel[dir] = a.key }) }}
                   className={cn("flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded border px-1 font-mono text-[11px] text-[#8a9a8a] transition-colors", over ? "border-primary bg-primary/20" : "border-transparent hover:border-white/20")}>
-                  {MOUSE_BINDS[a.key] && <span title={tr("Botão do mouse (fixo)")}>{tr(MOUSE_BINDS[a.key]!)}</span>}
-                  {wheels.map(([dir, label]) => (
+                  {MOUSE_BINDS[a.key] && <span title={tr("Botão do mouse (fixo)")} className="flex"><InputGlyph char={MOUSE_BINDS[a.key]![0]} name={tr(MOUSE_BINDS[a.key]![1])} className={GLYPH} /></span>}
+                  {wheels.map(([dir, label, glyph]) => (
                     <span key={dir} draggable title={tr("Arraste para outra ação")}
                       onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", tr(label)); setWheelDrag(dir) }}
                       onDragEnd={() => { setWheelDrag(null); setWheelOver(null) }}
-                      className={cn("cursor-grab rounded bg-black/30 px-1 leading-6 text-[#dfe8df] hover:bg-primary/20 active:cursor-grabbing", wheelDrag === dir && "opacity-40")}>{tr(label)}</span>
+                      className={cn("flex h-6 cursor-grab items-center rounded bg-black/30 px-1 text-[#dfe8df] hover:bg-primary/20 active:cursor-grabbing", wheelDrag === dir && "opacity-40")}><InputGlyph char={glyph} name={tr(label)} className={GLYPH} /></span>
                   ))}
                   {!MOUSE_BINDS[a.key] && !wheels.length && "—"}
                 </span>
@@ -292,7 +295,7 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false }:
                       onClick={() => { setDrumListen(null); setListen(on ? null : { kind, action: a.key, slot, list: "harp" }) }}
                       onContextMenu={e => { e.preventDefault(); assign(null, { kind, action: a.key, slot, list: "harp" }) }}
                       className={cn("h-7 truncate rounded border border-transparent px-1 font-mono text-[11px] transition-colors focus-visible:border-primary/70", on ? "border-primary bg-primary/20 text-white" : "bg-black/30 text-[#dfe8df] hover:border-primary/60")}>
-                      {on ? (kind === "pad" ? tr("no controle…") : tr("aperte…")) : chickenBindName(controls.harp[kind][a.key][slot], padStyle)}
+                      {on ? (kind === "pad" ? tr("no controle…") : tr("aperte…")) : <Bind token={controls.harp[kind][a.key][slot]} padStyle={padStyle} />}
                     </button>
                   )
                 })}
@@ -313,7 +316,7 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false }:
                       onClick={() => { setListen(null); setDrumListen(on ? null : { piece: p.id, slot }) }}
                       onContextMenu={e => { e.preventDefault(); if (token) setDrum({ piece: p.id, slot }, null) }}
                       className={cn("h-7 truncate rounded border border-transparent px-1 font-mono text-[11px] transition-colors focus-visible:border-primary/70 disabled:opacity-30", on ? "border-primary bg-primary/20 text-white" : "bg-black/30 text-[#dfe8df] enabled:hover:border-primary/60")}>
-                      {on ? tr("aperte…") : !token ? "" : isMoveToken(token) ? tr(MOVE_LABEL[token]) : chickenBindName(token, padStyle)}
+                      {on ? tr("aperte…") : !token ? "" : isMoveToken(token) ? tr(MOVE_LABEL[token]) : <Bind token={token} padStyle={padStyle} />}
                     </button>
                   )
                 })}
@@ -326,14 +329,13 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false }:
         {CAMERA_BINDS.map(b => {
           const fixed = "flex h-7 items-center justify-center truncate rounded border border-transparent px-1 font-mono text-[11px] text-[#8a9a8a]"
           const span = (type: ChickenInputType) => { const t = CHICKEN_INPUT_TYPES.find(x => x.id === type)!; return `${COLUMNS.find(c => c.type.id === type)!.column} / span ${t.slots}` }
-          const padText = `${chickenBindName(`Pad:b${b.pad[0]}`, padStyle)} + ${b.pad[1]}`
-          const named = chickenBindName("Key:Backquote"), camKey = named === "Backquote" ? "`" : named
+          const plus = <span className="px-1">+</span>
           return (
             <div key={b.label} className="contents">
               <span className="sticky left-0 z-[1] truncate bg-[#101713] pr-1 text-[#b9c7b9]" title={tr(b.label)}>{tr(b.label)}</span>
-              <span style={{ gridColumn: span("keys") }} className={fixed} title={tr("Tecla fixa: segurar e usar o mouse")}>{`${camKey} + ${tr(b.mouse)}`}</span>
+              <span style={{ gridColumn: span("keys") }} className={fixed} title={tr("Tecla fixa: segurar e usar o mouse")}><Bind token="Key:Backquote" padStyle={padStyle} />{plus}<InputGlyph char={b.mouse[0]} name={tr(b.mouse[1])} className={GLYPH} /></span>
               <span style={{ gridColumn: span("keys2") }} className={fixed}>—</span>
-              <span style={{ gridColumn: span("pad") }} className={fixed} title={tr("Botões fixos")}>{padText}</span>
+              <span style={{ gridColumn: span("pad") }} className={fixed} title={tr("Botões fixos")}><Bind token={`Pad:b${b.pad[0]}`} padStyle={padStyle} />{plus}{typeof b.pad[1] === "number" ? <Bind token={`Pad:b${b.pad[1]}`} padStyle={padStyle} /> : <InputGlyph char={b.pad[1][0]} name={b.pad[1][1]} className={GLYPH} />}</span>
               <span style={{ gridColumn: mouseColumn }} className={fixed}>—</span>
             </div>
           )

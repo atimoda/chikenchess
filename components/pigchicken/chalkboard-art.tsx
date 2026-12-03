@@ -1,16 +1,22 @@
 "use client"
 
 // The Quadro de lousa's art: a green school chalkboard in a wooden frame with a chalk tray, its text written in white
-// chalk (Cabin Sketch, a crumbly crayon-like hand) and fitted to the board (lib/pigchicken/chalkboard.ts).
+// chalk (Cabin Sketch, a crumbly crayon-like hand) and fitted to the board (lib/pigchicken/chalkboard.ts). The marks of
+// the text (`[A]`, `[pad:A]`: lib/input-glyphs.ts) are drawn as keys and buttons, the gamepad's after the connected one.
 import { memo } from "react"
 import { Cabin_Sketch } from "next/font/google"
-import { chalkFit, type ChalkboardParams } from "@/lib/pigchicken/chalkboard"
+import { CHALK_GLYPH, chalkFit, type ChalkboardParams } from "@/lib/pigchicken/chalkboard"
 import { useT } from "@/lib/i18n"
+import { GlyphText } from "@/components/ui/input-glyph"
+import { usePadStyle } from "@/hooks/use-pad-style"
 
 const chalkFont = Cabin_Sketch({ subsets: ["latin"], weight: ["400", "700"], display: "swap" })
 
+const GLYPH_STYLE = { fontSize: `${CHALK_GLYPH.em}em` }
+
 export const ChalkboardArt = memo(function ChalkboardArt({ board, w, h }: { board: ChalkboardParams; w: number; h: number }) {
   const t = useT()
+  const padStyle = usePadStyle()
   // the unedited texts a board starts with are translated; whatever a player wrote shows as written
   // the training boards number their texts ("3 · TITLE…"): the number stays, the rest is the text to translate
   const numbered = board.text.match(/^(\d+ · )([\s\S]*)$/)
@@ -25,7 +31,7 @@ export const ChalkboardArt = memo(function ChalkboardArt({ board, w, h }: { boar
           className={`${chalkFont.className} absolute inset-0 flex flex-col justify-center whitespace-pre px-[12px] py-[10px] text-center`}
           style={{ fontSize: size, lineHeight: 1.18, color: "rgba(248,250,246,0.92)", textShadow: "0 0 1px rgba(255,255,255,0.55),0 0 6px rgba(255,255,255,0.12)" }}
         >
-          {lines.map((line, i) => <div key={i} style={i === 0 && lines.length > 1 ? { fontWeight: 700 } : undefined}>{line || " "}</div>)}
+          {lines.map((line, i) => <div key={i} style={i === 0 && lines.length > 1 ? { fontWeight: 700 } : undefined}>{line ? <GlyphText text={line} padStyle={padStyle} glyphClassName="mx-[-0.04em] align-[-0.24em]" glyphStyle={GLYPH_STYLE} /> : " "}</div>)}
         </div>
       </div>
       {/* the chalk tray, with a stick of chalk */}

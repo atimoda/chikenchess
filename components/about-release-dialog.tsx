@@ -43,6 +43,10 @@ function CreditsContent() {
       <p className="leading-relaxed">{t.x('The {link} is built on Chimera, a physical-modelling voice synthesizer by Jameson Hodge, licensed under MIT. {site} · {source} · {fork}', { link: <a href="/chicken-voice-simulator?mode=bestiary&amp;creature=chicken" className={link}>{t('chicken voice simulator')}</a>, site: <a href="https://www.chimera.audio" {...ext} className={link}>chimera.audio</a>, source: <a href="https://github.com/jamesondh/chimera-vocal-synth" {...ext} className={link}>{t('source')}</a>, fork: <a href="https://github.com/atimoda/chicken-vocal-synth" {...ext} className={link}>{t('chicken fork')}</a> })}</p>
     </section>
     <section className="grid gap-1.5">
+      <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">PromptFont</h3>
+      <p className="leading-relaxed">{t.x('The drawings of keys, gamepad buttons and the mouse are PromptFont by Shinmera (Yukari Hafner), licensed under the SIL Open Font License 1.1. {site}', { site: <a href="https://shinmera.com/promptfont" {...ext} className={link}>shinmera.com/promptfont</a> })}</p>
+    </section>
+    <section className="grid gap-1.5">
       <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('AI coding assistants')}</h3>
       <p className="leading-relaxed">{t.x('Code written with the help of {claude} (Anthropic), {chatgpt} (OpenAI), {gemini} (Google) and {deepseek}.', { claude: <a href="https://claude.ai" {...ext} className={link}>Claude</a>, chatgpt: <a href="https://chatgpt.com" {...ext} className={link}>ChatGPT</a>, gemini: <a href="https://gemini.google.com" {...ext} className={link}>Gemini</a>, deepseek: <a href="https://www.deepseek.com" {...ext} className={link}>DeepSeek</a> })}</p>
     </section>
