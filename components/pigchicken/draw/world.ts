@@ -46,7 +46,7 @@ export function markHover(combat: Combat, key: string) {
   at(combat.hover, combat.hoverSwaps ? MARK_GREY : "#4cc9f0", combat.hoverSwaps ? tr("trocar") : tr("pegar"))
   at(combat.hoverOwned, MARK_GREY, tr("equipar"))
   const near = combat.chestNear
-  if (near && !chestMarks.has(near.chest)) chestMarks.set(near.chest, { key, block: near.block, souls: combat.capturedSouls })
+  if (near && !chestMarks.has(near.chest)) chestMarks.set(near.chest, { key, block: near.block, souls: combat.soulsWorth })
   const seat = combat.seatNear
   if (seat && !seatMarks.has(seat)) seatMarks.set(seat, { key })
 }

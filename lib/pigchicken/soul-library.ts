@@ -3,7 +3,8 @@
 // weapon, a species). What the note was and what killed it do not make new entries: they are traits the player
 // collects inside each one. The collection (what a player has found) lives in this browser.
 //
-// - SOUL_ENTRIES: 8 species x 5 families alive, 7 x 5 dead (the dragon leaves no undead), the chick, the rare ones.
+// - SOUL_ENTRIES: 8 species x 5 families alive, 7 x 5 dead (the dragon leaves no undead), the chick, the
+//   Beija-flor-dourado, the rare ones.
 // - entryOf: the entry a soul is (a rare recipe first, in the list's order; else the one of its species, state and
 //   family). Its look (a shape by the family, colours by the species) and how it flies come from the entry.
 // - recordSoul / mergeCollections: the collection only grows (first capture, how many, notes and weapons seen).
@@ -18,11 +19,11 @@ import DEFAULTS_FILE from '../../data/pigchicken/default-souls.json'
 import { liveDefault, onGameDefault } from '../game-defaults'
 import { guideBird, inspirationOf, isGuideBird } from './bird-guide'
 import { UNDEAD_LOOK } from './birds'
-import { SOUL_ACT_RANGES, SOUL_HELPS, SOUL_HINDERS, soulActBase, type SoulActParams } from './soul-acts'
+import { SOUL_ACT_RANGES, SOUL_HELPS, SOUL_HINDERS, SOUL_HUNTS, soulActBase, type SoulActParams } from './soul-acts'
 import { SOUL_CLASSES, SOUL_FOLLOW_DEFAULTS, SOUL_FOLLOW_RANGES, SOUL_PATTERNS, SOUL_SIDES, soulClassOf, type SoulClassId, type SoulFollowParams } from './soul-follow'
-import { CHICK_SOUL_COLOR, originOf, soulRarity, type SoulNote, type SoulOrigin, type SoulRarity, type SoulShot, type SoulSpecies, type SoulState, type SoulWeapon } from './souls'
+import { CHICK_SOUL_COLOR, GOLD_SOUL_COLOR, isLoneSpecies, originOf, soulRarity, type SoulNote, type SoulOrigin, type SoulRarity, type SoulShot, type SoulSpecies, type SoulState, type SoulWeapon } from './souls'
 
-export const SOUL_SPECIES_ORDER: readonly SoulSpecies[] = ['horde', 'jelly', 'lantern', 'shell', 'twin', 'mini', 'drum', 'dragon', 'chick']
+export const SOUL_SPECIES_ORDER: readonly SoulSpecies[] = ['horde', 'jelly', 'lantern', 'shell', 'twin', 'mini', 'drum', 'dragon', 'chick', 'gold']
 export const SOUL_SHOT_ORDER: readonly SoulShot[] = ['wind', 'strings', 'keys', 'percussion', 'rebate']
 export const SOUL_NOTE_ORDER: readonly SoulNote[] = ['tonic', 'consonant', 'tension', 'leading', 'outside']
 export const SOUL_WEAPON_ORDER: readonly SoulWeapon[] = ['blast', 'bullet', 'arrow', 'impact']
@@ -37,6 +38,7 @@ export const SOUL_SPECIES: Record<SoulSpecies, { name: string; of: string; color
   drum: { name: msg("Tambor"), of: 'de Tambor', color: '#c1121f' },
   dragon: { name: msg("Dragão"), of: 'de Dragão', color: '#ffb703' },
   chick: { name: msg("Pintinho"), of: 'de Pintinho', color: CHICK_SOUL_COLOR },
+  gold: { name: msg("Beija-flor-dourado"), of: 'de Beija-flor-dourado', color: GOLD_SOUL_COLOR },
 }
 export const SOUL_STATES: Record<SoulState, string> = { alive: msg("Viva"), dead: msg("Morta") }
 // alive / dead: what a soul of that family is called
@@ -47,9 +49,9 @@ export const SOUL_SHOTS: Record<SoulShot, { name: string; alive: string; dead: s
   percussion: { name: msg("Percussão"), alive: 'Batuque', dead: 'Chocalho' },
   rebate: { name: msg("Rebate"), alive: 'Eco', dead: 'Assombro' },
 }
-// the drawing of a soul: one for each family (the pixel art is in components/pigchicken/draw/souls.ts) and the chick's.
-// pixel: the size of one pixel of it (px); flap: wing beats a second
-export type SoulShape = SoulShot | 'chick'
+// the drawing of a soul: one for each family (the pixel art is in components/pigchicken/draw/souls.ts), the chick's
+// and the hummingbird's. pixel: the size of one pixel of it (px); flap: wing beats a second
+export type SoulShape = SoulShot | 'chick' | 'hummer'
 export const SOUL_SHAPES: Record<SoulShape, { name: string; pixel: number; flap: number }> = {
   wind: { name: msg("Rabo comprido"), pixel: 3, flap: 12 },
   strings: { name: msg("Topete"), pixel: 4, flap: 7 },
@@ -57,6 +59,7 @@ export const SOUL_SHAPES: Record<SoulShape, { name: string; pixel: number; flap:
   percussion: { name: msg("Gorducha"), pixel: 4, flap: 9 },
   rebate: { name: msg("Coruja"), pixel: 5, flap: 5 },
   chick: { name: msg("Pintinho"), pixel: 3, flap: 10 },
+  hummer: { name: msg("Beija-flor"), pixel: 3, flap: 26 },
 }
 export const SOUL_NOTES: Record<SoulNote, string> = { tonic: msg("Tônica"), consonant: msg("Consonante"), tension: msg("Tensão"), leading: msg("Sensível"), outside: msg("Fora da escala") }
 export const SOUL_WEAPONS: Record<SoulWeapon, string> = { blast: msg("Explosão"), bullet: msg("Bala"), arrow: msg("Flecha"), impact: msg("Impacto") }
@@ -128,6 +131,7 @@ function cleanAct(raw: unknown): Partial<SoulActParams> | undefined {
   }
   if (has(SOUL_HELPS, r.help)) out.help = r.help
   if (has(SOUL_HINDERS, r.hinder)) out.hinder = r.hinder
+  if (has(SOUL_HUNTS, r.hunt)) out.hunt = r.hunt
   if (typeof r.poopSpare === 'boolean') out.poopSpare = r.poopSpare
   return Object.keys(out).length ? out : undefined
 }
@@ -139,7 +143,7 @@ function some<T extends string>(raw: unknown, order: readonly T[]): T[] | undefi
 // a recipe as the catalogue keeps it: each axis in its order; one that asks for a weapon asks for a dead soul
 export function cleanRecipe(raw: unknown): SoulRecipe {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out: SoulRecipe = {}
-  const species = some(r.species, SOUL_SPECIES_ORDER.filter(x => x !== 'chick')), weapon = some(r.weapon, SOUL_WEAPON_ORDER)
+  const species = some(r.species, SOUL_SPECIES_ORDER.filter(x => !isLoneSpecies(x))), weapon = some(r.weapon, SOUL_WEAPON_ORDER)
   const shot = some(r.shot, SOUL_SHOT_ORDER), note = some(r.note, SOUL_NOTE_ORDER)
   if (species) out.species = species
   if (weapon) out.state = 'dead'; else if (r.state === 'alive' || r.state === 'dead') out.state = r.state
@@ -150,7 +154,7 @@ export function cleanRecipe(raw: unknown): SoulRecipe {
 }
 
 // ---------- the catalogue ----------
-const baseId = (species: SoulSpecies, state: SoulState, shot: SoulShot | null) => (species === 'chick' ? 'chick' : `${species}.${state}.${shot ?? 'wind'}`)
+const baseId = (species: SoulSpecies, state: SoulState, shot: SoulShot | null) => (isLoneSpecies(species) ? species : `${species}.${state}.${shot ?? 'wind'}`)
 // the names of the catalogue's base souls (what the soul is called, then whose it is), one by one so each one translates
 const BASE_NAMES: Record<string, string> = {
   'horde.alive.wind': msg("Assobio da Horda"), 'horde.alive.strings': msg("Acorde da Horda"), 'horde.alive.keys': msg("Tecla da Horda"), 'horde.alive.percussion': msg("Batuque da Horda"), 'horde.alive.rebate': msg("Eco da Horda"), 'horde.dead.wind': msg("Suspiro da Horda"), 'horde.dead.strings': msg("Lamento da Horda"), 'horde.dead.keys': msg("Réquiem da Horda"), 'horde.dead.percussion': msg("Chocalho da Horda"), 'horde.dead.rebate': msg("Assombro da Horda"),
@@ -205,11 +209,17 @@ export const RARE_SOULS: readonly SoulEntry[] = [
 ]
 // the ones the rule makes: their ids, species, states and families never change
 const BASE_SOULS: readonly SoulEntry[] = [
-  ...SOUL_SPECIES_ORDER.filter(s => s !== 'chick').flatMap(species => [
+  ...SOUL_SPECIES_ORDER.filter(s => !isLoneSpecies(s)).flatMap(species => [
     ...SOUL_SHOT_ORDER.map(shot => baseEntry(species, 'alive', shot)),
     ...(species === 'dragon' ? [] : SOUL_SHOT_ORDER.map(shot => baseEntry(species, 'dead', shot))),
   ]),
   { id: 'chick', name: msg("Pintinho"), species: 'chick', state: 'alive', shot: null, rarity: 'common', cls: 'chick', look: baseLook('chick', 'alive', 'chick'), bird: inspirationOf({ id: 'chick', species: 'chick', state: 'alive', shot: null }) },
+  // the Beija-flor-dourado (lib/pigchicken/gold-bird.ts): gold all over, with a glowing eye; a hunter of souls
+  {
+    id: 'gold', name: msg("Beija-flor-dourado"), species: 'gold', state: 'alive', shot: null, rarity: 'legendary', cls: 'hummer',
+    look: { shape: 'hummer', pixel: SOUL_SHAPES.hummer.pixel, body: GOLD_SOUL_COLOR, wing: '#fff1a8', belly: '#fff7d6', beak: '#5a3d0a', eye: '#fffbe0', halo: true },
+    bird: inspirationOf({ id: 'gold', species: 'gold', state: 'alive', shot: null }),
+  },
 ]
 export const CODE_SOUL_ENTRIES: readonly SoulEntry[] = [...BASE_SOULS, ...RARE_SOULS]
 
@@ -307,7 +317,7 @@ const fits = (r: SoulRecipe, o: SoulOrigin) =>
 // the entry a soul is. One nobody saw the instrument of counts as a wind one (it flies like one); a dead dragon
 // (there is none) would be the living one.
 export function entryOf(o: SoulOrigin, entries: readonly SoulEntry[] = live): SoulEntry {
-  const found = o.species === 'chick' ? null : entries.find(e => e.recipe && fits(e.recipe, o))
+  const found = isLoneSpecies(o.species) ? null : entries.find(e => e.recipe && fits(e.recipe, o))
   if (found) return found
   const want = baseId(o.species, o.state, o.shot)
   return entries.find(e => e.id === want) ?? entries.find(e => e.id === baseId(o.species, 'alive', o.shot)) ?? entries[0]
@@ -319,7 +329,8 @@ const CODE_LOOKS = new Map(CODE_SOUL_ENTRIES.map(e => [e.id, e.look]))
 /** How a soul of this entry looks in the world. A rare one is its sheet. One of the rule wears the alien it was (a
  * living one its colour, a dead one the colour of the note in its eye), except in what its sheet painted over the code's. */
 export function entryLookFor(e: SoulEntry, color: string): SoulLook {
-  if (e.recipe) return e.look
+  // (the Beija-flor-dourado was no alien: it wears its own sheet too)
+  if (e.recipe || e.species === 'gold') return e.look
   const code = CODE_LOOKS.get(e.id) ?? e.look, worn: Partial<SoulLook> = e.state === 'dead' ? { eye: color } : soulPalette(color)
   const out = { ...e.look }
   for (const k of SOUL_LOOK_COLOURS) { const v = worn[k]; if (v && e.look[k] === code[k]) out[k] = v }
@@ -338,7 +349,7 @@ function traitTable(entries: readonly SoulEntry[]) {
   if (table) return table
   const seen = new Map<string, { notes: Set<SoulNote>; weapons: Set<SoulWeapon> }>()
   for (const species of SOUL_SPECIES_ORDER) for (const state of ['alive', 'dead'] as const) {
-    if (species === 'chick' || (species === 'dragon' && state === 'dead')) continue
+    if (isLoneSpecies(species) || (species === 'dragon' && state === 'dead')) continue
     for (const shot of SOUL_SHOT_ORDER) for (const note of SOUL_NOTE_ORDER) for (const weapon of state === 'dead' ? SOUL_WEAPON_ORDER : [null]) {
       const e = entryOf({ species, state, shot, note, weapon }, entries)
       const at = seen.get(e.id) ?? { notes: new Set(), weapons: new Set() }
@@ -363,6 +374,7 @@ const RECIPE_NOTES: Record<SoulNote, string> = { tonic: msg("a tônica"), conson
  * family of instrument and, for a rare one, on which note. */
 export function recipeText(e: SoulEntry): string {
   if (e.species === 'chick') return tr('Capture um pintinho com o Passaguá.')
+  if (e.species === 'gold') return tr('Capture o Beija-flor-dourado com o Passaguá. Ele foge de quem chega perto: canse-o ou cerque-o.')
   const r: SoulRecipe = e.recipe ?? { species: e.species ? [e.species] : undefined, state: e.state, shot: e.shot ? [e.shot] : undefined }
   const who = r.species?.length ? tr('um alien {species}', { species: or(r.species.map(s => tr(SOUL_SPECIES[s].name))) }) : tr('um alien qualquer')
   const play = r.shot?.length ? or(r.shot.map(s => tr(RECIPE_SHOTS[s]))) : tr('qualquer instrumento')

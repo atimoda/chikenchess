@@ -7,8 +7,11 @@
 import type { BirdId } from './birds'
 import type { CageState } from './cages'
 import { lookSpecies } from './enemies'
+import type { SoulActParams } from './soul-acts'
 
-export type SoulSpecies = 'horde' | 'jelly' | 'lantern' | 'shell' | 'twin' | 'mini' | 'drum' | 'dragon' | 'chick'
+// (chick: a chick that followed a chicken; gold: the Beija-flor-dourado, lib/pigchicken/gold-bird.ts. Neither was an
+// alien: each is one soul of its own, with no state, instrument or note)
+export type SoulSpecies = 'horde' | 'jelly' | 'lantern' | 'shell' | 'twin' | 'mini' | 'drum' | 'dragon' | 'chick' | 'gold'
 export type SoulState = 'alive' | 'dead'
 // the family of the instrument whose note finished it (rebate: an alien's note sent back by a blow)
 export type SoulShot = 'wind' | 'strings' | 'keys' | 'percussion' | 'rebate'
@@ -24,17 +27,25 @@ export type SoulOrigin = { species: SoulSpecies; state: SoulState; shot: SoulSho
 export type SoulMark = { shot?: SoulShot | null; note?: SoulNote | null; weapon?: SoulWeapon | null }
 // color: the alien's (alive), the note's that brought it back (dead); bird: the drawing it flies as (null: a chick)
 // chick: a chick's style (lib/chicken/chick-art.ts), so it is the same chick when it is let out
-export type Soul = SoulOrigin & { id: number; rarity: SoulRarity; color: string; bird: BirdId | null; chick?: number }
+// worth: the souls it counts as in a Gaiola (a Beija-flor-dourado's, from its flower's params; missing: 1)
+// act: what it does let out, over its entry's in the library (a Beija-flor-dourado's hunt, from its flower's params)
+export type Soul = SoulOrigin & { id: number; rarity: SoulRarity; color: string; bird: BirdId | null; chick?: number; worth?: number; act?: Partial<SoulActParams> }
 
-const SPECIES: readonly SoulSpecies[] = ['horde', 'jelly', 'lantern', 'shell', 'twin', 'mini', 'drum', 'dragon', 'chick']
+const SPECIES: readonly SoulSpecies[] = ['horde', 'jelly', 'lantern', 'shell', 'twin', 'mini', 'drum', 'dragon', 'chick', 'gold']
 export const CHICK_SOUL_COLOR = '#ffd23f'
+export const GOLD_SOUL_COLOR = '#ffc21a'
+export const GOLD_WORTH_MAX = 99
+// the species that are one soul each: no alien, no instrument family, no recipes
+export const isLoneSpecies = (s: SoulSpecies | null | undefined): s is 'chick' | 'gold' => s === 'chick' || s === 'gold'
+// how many souls one counts as (a Baú de Merecimento, a match's score)
+export const soulWorth = (s: Pick<Soul, 'worth'>) => Math.max(1, Math.min(GOLD_WORTH_MAX, Math.round(s.worth ?? 1)))
 
 // the species of an alien by its data (the temple's and the songs' carry theirs; the rows' aliens are the horde)
 export function soulSpecies(data: unknown): SoulSpecies {
   const sp = lookSpecies(data)
   if (!sp) return 'horde'
   if (sp === 'dragonHead') return 'dragon'
-  return (SPECIES as readonly string[]).includes(sp) && sp !== 'chick' ? sp as SoulSpecies : 'horde'
+  return (SPECIES as readonly string[]).includes(sp) && !isLoneSpecies(sp as SoulSpecies) ? sp as SoulSpecies : 'horde'
 }
 
 const ITEM_SHOT: Record<string, SoulShot> = {
@@ -71,7 +82,7 @@ export function originOf(species: SoulSpecies, state: SoulState, mark?: SoulMark
 
 // rarity: every axis adds points
 export const RARITY_POINTS = {
-  species: { dragon: 3, lantern: 1, twin: 1 } as Partial<Record<SoulSpecies, number>>,
+  species: { dragon: 3, lantern: 1, twin: 1, gold: 5 } as Partial<Record<SoulSpecies, number>>,
   note: { tension: 1, leading: 2, outside: 3 } as Partial<Record<SoulNote, number>>,
   dead: 1,
 }
@@ -83,6 +94,8 @@ export function soulRarity(o: SoulOrigin): SoulRarity {
 }
 
 export const newSoul = (id: number, origin: SoulOrigin, color: string, bird: BirdId | null): Soul => ({ ...origin, id, rarity: soulRarity(origin), color, bird })
+/** a Beija-flor-dourado caught: a soul of its own species that counts as `worth` souls */
+export const goldSoul = (id: number, worth: number, act?: Partial<SoulActParams>): Soul => ({ ...newSoul(id, originOf('gold', 'alive'), GOLD_SOUL_COLOR, null), worth: soulWorth({ worth }), ...(act ? { act } : {}) })
 
 // ---------- abduction: a caught soul flies to its owner's Gaiola, and counts when it gets there ----------
 export const ABDUCT_TIME = 0.55

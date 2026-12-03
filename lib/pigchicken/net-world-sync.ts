@@ -6,7 +6,7 @@
 // (lib/pigchicken/net-mine-sync.ts). ParquinhoPlay calls frame() once a frame, before the combat's step.
 import { getNetState, netCan, onNetWorld, remoteChicken, sendNetCages, sendNetChests, sendNetFoes, sendNetGive, sendNetHits, sendNetHouses, sendNetMine, sendNetShare, sendNetShots, sendNetSouls, sendNetSpawn, sendNetTake, type NetWorldMsg } from '../chicken/online-room'
 import { stateName } from '../chicken/net-protocol'
-import type { Combat, ShotRoom } from './combat'
+import type { Combat, NetBody, ShotRoom } from './combat'
 import { cleanNetHouses } from './house-rooms'
 import { clearNetHouseRooms, houseRoomsStore, setNetHouseRooms } from './house-rooms-store'
 import { DEFAULT_ITEMS } from './items'
@@ -21,6 +21,8 @@ import { cleanDrops, cleanGives, cleanIds, cleanItems, dropOut, exportItems, own
 import { cleanDummies, type NetShareMsg } from './net-share'
 import { cleanStageAct, netStageStore, STAGE_ACT_MS, type NetStageAct } from './net-stages'
 import { chessNetOut, receiveChessNet, setChessRole } from './chess-table-store'
+import { goldNetOut, receiveGoldNet, setGoldRole } from './gold-bird-store'
+import { matchNetOut, receiveMatchNet, setMatchRole } from './soul-match-store'
 
 const FOES_MS = 100 // the owner's enemies: 10 times a second
 const FULL_MS = 2000 // and everything about them (also right after someone joins)
@@ -68,6 +70,8 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
   let lastStages = 0
   // the Mesas de chickenchess (lib/pigchicken/chess-table-store.ts): when they last went out, and to whom
   let lastChess = 0, lastChessFull = 0, chessOthers = ''
+  // the Beija-flores-dourados (lib/pigchicken/gold-bird-store.ts): when the owner last said where they are
+  let lastGold = 0
 
   function become(next: NetRole) {
     if (next === 'follower') { combat.yieldShared(); combat.setNetFollower(h => { if (hitsOut.length < 256) hitsOut.push(h) }) }
@@ -102,17 +106,22 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       if (next !== role) become(next)
       // the Mesas de chickenchess: decided by the owner, only through a server that relays it (else each browser its own)
       setChessRole(role === 'off' || !netCan('share') ? 'local' : role, role === 'off' ? -1 : s.myPid!)
+      // the Beija-flores-dourados: flown by the owner, the same way
+      setGoldRole(role === 'off' || !netCan('share') ? 'local' : role)
+      // the Pátio's match: decided by the owner, the same way
+      setMatchRole(role === 'off' || !netCan('share') ? 'local' : role, role === 'off' ? -1 : s.myPid!)
       if (role === 'off') { mine.become('off', -1); return [] }
       const others = s.info!.players.filter(p => p.pid !== s.myPid)
       mine.become(netCan('mine') ? role : 'off', s.myPid!)
 
       // the other browsers' chickens: the zombies go for the nearest one; the ones sitting at a fixed instrument (the
       // Harpa) hold its seat here too (two that sat at the same time: the browser that comes first keeps it)
-      const bodies: { x: number; y: number; pid: number }[] = [], sitting: { x: number; y: number; first: boolean }[] = []
+      const bodies: NetBody[] = [], sitting: { x: number; y: number; first: boolean }[] = []
       for (const p of others) for (let slot = 0; slot < p.chickens; slot++) {
         const c = remoteChicken(p.pid, slot, now)
         if (!c) continue
-        bodies.push({ x: c.x, y: c.y, pid: p.pid })
+        // (slot, souls: whose Gaiolas a hunter of this browser's may go for, lib/pigchicken/soul-acts.ts)
+        bodies.push({ x: c.x, y: c.y, pid: p.pid, slot, souls: cageMirrors.get(`${p.pid}:${slot}`)?.reduce((n, k) => n + k.n, 0) ?? 0 })
         if (stateName(c.state) === 'seat') sitting.push({ x: c.x, y: c.y, first: p.pid < s.myPid! })
       }
       combat.setNetBodies(bodies)
@@ -135,7 +144,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
           // a soul this browser flies, one of its chicks, or (the owner) one of its undead birds: it goes to whoever
           // asked first
           const c = cleanTake(m.take)
-          const who = c && (c.k !== 'f' || role === 'owner') && others.some(p => p.pid === m.pid) ? combat.giveNetTake(c, s.myPid!) : null
+          const who = c && (c.k !== 'f' || role === 'owner') && others.some(p => p.pid === m.pid) ? combat.giveNetTake(c, s.myPid!, localPlayers()) : null
           if (c && who) sendNetGive(m.pid, { ...c, soul: who })
         }
         // only from the browser that had it: the one in the soul's or the chick's id, or the lobby's owner for its
@@ -163,6 +172,8 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
           const sh = m.share as NetShareMsg | null
           if (!sh || typeof sh !== 'object' || !others.some(p => p.pid === m.pid)) continue
           if (sh.ct) receiveChessNet(m.pid, sh.ct, m.pid === s.info!.ownerPid)
+          if (sh.gb) receiveGoldNet(sh.gb, m.pid === s.info!.ownerPid)
+          if (sh.sm) receiveMatchNet(m.pid, sh.sm, m.pid === s.info!.ownerPid)
           if (role === 'follower' && m.pid === s.info!.ownerPid) {
             // the owner's items and dummies; the items it gave this browser's players, the ones already gone
             if (sh.items?.l) combat.importNetItems(cleanItems(sh.items.l, DEFAULT_ITEMS))
@@ -222,7 +233,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
         if (out.length) sendNetShots(out)
         else if (!others.length) combat.netShots.length = 0
         if (hitsOut.length) sendNetHits(hitsOut.splice(0, 64))
-        for (const t of combat.netTakes.splice(0, 8)) { const to = t.k === 'f' ? s.info!.ownerPid : t.pid; if (to != null && to !== s.myPid) sendNetTake(to, { k: t.k, id: t.id }) }
+        for (const t of combat.netTakes.splice(0, 8)) { const to = t.k === 'f' ? s.info!.ownerPid : t.pid; if (to != null && to !== s.myPid) sendNetTake(to, { k: t.k, id: t.id, ...(t.r ? { r: 1 as const } : {}) }) }
         combat.netTakes.length = 0
       }
       // the souls this browser's players let out, as often as the enemies; nobody else in the lobby shows none
@@ -295,6 +306,15 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
         if (full) { chessOthers = key; lastChessFull = now }
         const ct = chessNetOut(full, now)
         if (ct) sendNetShare({ ct })
+        // the Pátio's match, with them: a follower's requests, the owner's match when it changes and whole now and then
+        const sm = matchNetOut(full)
+        if (sm) sendNetShare({ sm })
+      }
+      // the Beija-flores-dourados: where the owner's are, ~10 times a second
+      if (role === 'owner' && netCan('share') && others.length && now - lastGold >= FOES_MS) {
+        lastGold = now
+        const gb = goldNetOut()
+        if (gb) sendNetShare({ gb })
       }
       mine.frame(now, others.map(p => p.pid))
       if (role === 'owner' && others.length && now - lastFoes >= FOES_MS) {
@@ -308,7 +328,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       }
       return spawns
     },
-    dispose() { off(); mine.dispose(); if (role !== 'off') become('off'); setChessRole('local', -1) },
+    dispose() { off(); mine.dispose(); if (role !== 'off') become('off'); setChessRole('local', -1); setGoldRole('local'); setMatchRole('local', -1) },
   }
 }
 export type NetWorldSync = ReturnType<typeof createNetWorldSync>

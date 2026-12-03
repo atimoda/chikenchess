@@ -24,6 +24,8 @@ import { defaultPower, normalizeDepth, normalizePower, type PowerParams } from '
 import { BACKDROP_DEPTH, isBackdropLayer, type BackdropLayerId } from './backdrop-layers'
 import { MINE_ACTIVATOR_BOX, defaultMineActivator, normalizeMineActivator, type MineActivatorParams } from './mine-activator'
 import { CHESS_TABLE_BOX, chessTop, defaultChessTable, normalizeChessTable, type ChessTableParams } from './chess-table'
+import { GOLD_BIRD_BOX, defaultGoldBird, normalizeGoldBird, type GoldBirdParams } from './gold-bird'
+import { MATCH_BUTTON_BOX, MATCH_MANAGER_BOX, SOUL_NEST_BOX, TEAM_SIGN_BOX, defaultMatchRules, isMatchTeam, normalizeElementTeam, normalizeMatchAction, normalizeMatchRules, type ElementTeam, type MatchAction, type MatchRules } from './soul-match'
 import { GONG_BOX, JUKEBOX_BOX, RESET_STONE_BOX, TEMPLE_SPOTS, VITROLA_BOX, defaultGong, defaultPlayer, normalizeGong, normalizePlayer, type GongParams, type PlayerParams } from './gong'
 import { BALUSTRADE_FLOOR, BALUSTRADE_SIZE, BUILDING_SIZE, buildingSurfaces, defaultBalustrade, defaultBuilding, normalizeBalustrade, normalizeBuilding, type BalustradeParams, type BuildingParams } from './buildings'
 import { defaultChalkboard, normalizeChalkboard, type ChalkboardParams } from './chalkboard'
@@ -68,7 +70,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -109,6 +111,12 @@ export type ElementParams = {
   chest?: ChestParams // Baú: what opens it, what is inside, its rarity
   mineActivator?: MineActivatorParams // Ativador de grid de campo minado: the music and the damage that fill it
   chessTable?: ChessTableParams // Mesa de chickenchess: the year and city of its matches, how far its music is heard
+  goldBird?: GoldBirdParams // Beija-flor-dourado: how it flies and runs loose, and what it is worth and hunts once caught
+  match?: MatchRules // Gerenciador de partida: all the rules of the Pátio's match (lib/pigchicken/soul-match.ts)
+  matchAction?: MatchAction // Botão de partida: what Usar on it does
+  // Placa de time and Ninho de almas: their team (a Ninho's -1: anyone's). Portal de nascimento: the team born at it
+  // (unset: who has no team)
+  team?: ElementTeam
 }
 
 export type LayoutElement = {
@@ -201,9 +209,19 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   mineactivator: { label: msg('Ativador de grid de campo minado'), group: 'Grade de blocos', ...MINE_ACTIVATOR_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: MINE_ACTIVATOR_BOX.w, minH: MINE_ACTIVATOR_BOX.h },
   // a little table with a chickenchess board and a stool at each side: a match over the Pátio (lib/pigchicken/chess-table.ts)
   chesstable: { label: msg('Mesa de chickenchess'), group: 'Jogos', ...CHESS_TABLE_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: CHESS_TABLE_BOX.w, minH: CHESS_TABLE_BOX.h },
+  // a golden flower where a Beija-flor-dourado is born: it flies loose and runs from the players (lib/pigchicken/gold-bird.ts)
+  goldbird: { label: msg('Beija-flor-dourado'), group: 'Almas', ...GOLD_BIRD_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: GOLD_BIRD_BOX.w, minH: GOLD_BIRD_BOX.h },
+  // the match of the Pátio (lib/pigchicken/soul-match.ts): the totem that keeps its rules, the button that starts and
+  // ends it, the sign where a team is picked and the nest where the souls become points
+  matchmanager: { label: msg('Gerenciador de partida'), group: 'Partida', ...MATCH_MANAGER_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: MATCH_MANAGER_BOX.w, minH: MATCH_MANAGER_BOX.h },
+  matchbutton: { label: msg('Botão de partida'), group: 'Partida', ...MATCH_BUTTON_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: MATCH_BUTTON_BOX.w, minH: MATCH_BUTTON_BOX.h },
+  teamsign: { label: msg('Placa de time'), group: 'Partida', ...TEAM_SIGN_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: TEAM_SIGN_BOX.w, minH: TEAM_SIGN_BOX.h },
+  soulnest: { label: msg('Ninho de almas'), group: 'Partida', ...SOUL_NEST_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: SOUL_NEST_BOX.w, minH: SOUL_NEST_BOX.h },
 }
+// the elements of the Pátio's match (lib/pigchicken/soul-match.ts)
+export const isMatchElement = (kind: ElementKind): kind is 'matchmanager' | 'matchbutton' | 'teamsign' | 'soulnest' => kind === 'matchmanager' || kind === 'matchbutton' || kind === 'teamsign' || kind === 'soulnest'
 // the Gongo, the Jukebox and the Baú keep their art's size
-const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || isFixedKind(kind)
+const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || isMatchElement(kind) || isFixedKind(kind)
 // Postes and Torres: their wires join the next one of the same model and line (lib/pigchicken/power-lines.ts)
 export const isPowerElement = (kind: ElementKind): kind is 'pole' | 'tower' => kind === 'pole' || kind === 'tower'
 // what may stand in a parallax depth of its own: the scenery (not the game's things, the music or the entry)
@@ -269,6 +287,10 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'chest') return { chest: defaultChest() }
   if (kind === 'mineactivator') return { mineActivator: defaultMineActivator() }
   if (kind === 'chesstable') return { chessTable: defaultChessTable() }
+  if (kind === 'goldbird') return { goldBird: defaultGoldBird() }
+  if (kind === 'matchmanager') return { match: defaultMatchRules() }
+  if (kind === 'matchbutton') return { matchAction: 'start' }
+  if (kind === 'teamsign' || kind === 'soulnest') return { team: 0 }
   if (isFixedKind(kind)) return { flip: false }
   return {}
 }
@@ -587,6 +609,7 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
   } else if (kind === 'entry' || kind === 'spawn') {
     if (typeof p.spawnChance === 'number' && Number.isFinite(p.spawnChance)) params.spawnChance = Math.round(clamp(p.spawnChance, 0, 100))
     if (typeof p.freeBlock === 'boolean') params.freeBlock = p.freeBlock
+    if (kind === 'spawn' && isMatchTeam(p.team)) params.team = p.team
   } else if (kind === 'pine' || kind === 'blossom') {
     params.seed = Math.floor(clamp(num(p.seed, 1), 0, 2 ** 31))
     params.flip = !!p.flip
@@ -610,6 +633,16 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.mineActivator = normalizeMineActivator(p.mineActivator)
   } else if (kind === 'chesstable') {
     params.chessTable = normalizeChessTable(p.chessTable)
+  } else if (kind === 'goldbird') {
+    params.goldBird = normalizeGoldBird(p.goldBird)
+  } else if (kind === 'matchmanager') {
+    params.match = normalizeMatchRules(p.match)
+  } else if (kind === 'matchbutton') {
+    params.matchAction = normalizeMatchAction(p.matchAction)
+  } else if (kind === 'teamsign') {
+    params.team = isMatchTeam(p.team) ? p.team : 0
+  } else if (kind === 'soulnest') {
+    params.team = normalizeElementTeam(p.team, 0)
   } else if (isFixedKind(kind)) {
     params.flip = !!p.flip
   }

@@ -61,6 +61,12 @@ test('what keeps a Baú shut: a key for the key lock, enough souls in the Bag of
   assert.equal(C.chestBlock({lock:'key',souls:5},{keys:1,souls:0}),null)
   assert.equal(C.chestBlock({lock:'souls',souls:5},{keys:3,souls:4}),'souls')
   assert.equal(C.chestBlock({lock:'souls',souls:5},{keys:0,souls:5}),null)
+  // the Chave de ouro lock: only a Chave de ouro opens it, a plain key does not (and the other way round)
+  assert.equal(C.chestBlock({lock:'chesskey',souls:5},{keys:9,souls:99}),'chesskey')
+  assert.equal(C.chestBlock({lock:'chesskey',souls:5},{keys:9,souls:99,chessKeys:0}),'chesskey')
+  assert.equal(C.chestBlock({lock:'chesskey',souls:5},{keys:0,souls:0,chessKeys:1}),null)
+  assert.equal(C.chestBlock({lock:'key',souls:5},{keys:0,souls:0,chessKeys:3}),'key')
+  assert.equal(C.normalizeChest({lock:'chesskey'}).lock,'chesskey')
 })
 
 test('Pegar next to a free Baú opens it once and its items jump out as pickups',()=>{
@@ -93,6 +99,22 @@ test('too far away or an item offered first: the Baú stays shut',()=>{
   assert.equal(c.chests[0].open,false,'the item at her feet is taken first')
   assert.equal(c.inventory[0].item,'bat')
   step(c,{grab:true}); assert.equal(c.chests[0].open,true,'the next press opens it')
+})
+
+test('a Chave de ouro lock asks for the key of the Mesa de chickenchess and uses one up; a plain key does not open it',()=>{
+  const {c}=withChest({rarity:'legendary',lock:'chesskey',souls:5,reopen:0,loot:[{pick:'sax',chance:100}]})
+  c.give('key')
+  step(c); assert.equal(c.chestNear.block,'chesskey')
+  step(c,{grab:true})
+  assert.equal(c.chests[0].open,false); assert.ok(c.chests[0].shake>0,'it shivers')
+  assert.ok(c.texts.some(t=>t.text==='Precisa de uma Chave de ouro'))
+  c.grant('chesskey'); c.grant('chesskey')
+  step(c); assert.equal(c.chestNear.block,null)
+  step(c,{grab:true})
+  assert.equal(c.chests[0].open,true)
+  assert.equal(c.count('chesskey'),1,'one Chave de ouro used')
+  assert.equal(c.keys,1,'the plain key stays')
+  assert.deepEqual(c.pickups.map(p=>p.owned.item),['sax'])
 })
 
 test('a key lock asks for a Chave and uses one up; merit asks for souls in the Bag of souls and keeps them',()=>{
