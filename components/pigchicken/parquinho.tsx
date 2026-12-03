@@ -65,6 +65,10 @@ import { defaultMineActivator } from "@/lib/pigchicken/mine-activator"
 import { drawMineActivators } from "./draw/mine-activator"
 import { chessCityOrder, drawChessTables } from "./draw/chess-table"
 import { bindChessTablePlay } from "./chess-table-play"
+import { bindGoldBirdPlay } from "./gold-bird-play"
+import { drawGoldBirds, drawGoldFlowers } from "./draw/gold-bird"
+import { defaultGoldBird, goldNest } from "@/lib/pigchicken/gold-bird"
+import { setGoldNests } from "@/lib/pigchicken/gold-bird-store"
 import { setChessCities, setChessTables } from "@/lib/pigchicken/chess-table-store"
 import { defaultChessTable } from "@/lib/pigchicken/chess-table"
 import { mineZoneBoxes } from "@/lib/pigchicken/mine-zones"
@@ -934,6 +938,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       present: pid => { const info = getNetState().info; return !info || info.players.some(p => p.pid === pid) },
     })
     setChessCities(chessCityOrder())
+    // the Beija-flores-dourados (gold-bird-play.ts): online, the lobby's owner flies them
+    const goldPlay = bindGoldBirdPlay(combat, { ownerPid: () => getNetState().info?.ownerPid ?? null })
     const header = document.querySelector("main header")
     let drawnCamX = NaN, drawnCamY = NaN, drawnZoom = NaN, drawnW = NaN, drawnH = NaN
     // the header's foot on the stage (0 with the Modo editor docked at the top: the header is above the stage)
@@ -987,6 +993,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         setMineActivators(shown.filter(el => el.kind === "mineactivator").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.mineActivator ?? defaultMineActivator() })))
         // the Mesas de chickenchess (chess-table-store.ts)
         setChessTables(shown.filter(el => el.kind === "chesstable").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.chessTable ?? defaultChessTable() })))
+        // the flowers of the Beija-flores-dourados (gold-bird-store.ts)
+        setGoldNests(shown.filter(el => el.kind === "goldbird").map(el => ({ id: el.id, ...goldNest(el), params: el.params.goldBird ?? defaultGoldBird() })))
         gongSet.clear()
         for (const el of syncedElements) if (el.kind === "gong" && el.params.gong && !el.params.gong.temple) gongSet.set(el.id, el.params.gong)
         playerSet.clear()
@@ -1514,6 +1522,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       })
       netChicksSeen.forEach((p, key) => { if (!netSeen.has(key) && !netChicks?.current?.has(key)) combat.puff(p.x, p.y) })
       netChicksSeen = netSeen
+      // the Beija-flores-dourados loose in the Pátio run from every chicken (this screen's and the other browsers')
+      // and are caught like the chicks
+      catchables.push(...goldPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER, t: topRef.current + LIMIT_BORDER, b: G }, [{ x: body.x, y: body.y - 90 * st.scale }, ...[...(extras?.current?.values() ?? [])].map(e => { const s = e.getMotionState(); return { x: s.x + camX, y: s.y - camY - 90 * s.scale } }), ...combat.netBodies.map(b => ({ x: b.x, y: b.y - 90 }))]))
       combat.setCatchables(catchables)
       // the air the souls flying free keep inside: the world's walls and the top of what the camera shows
       combat.setSoulAir({ l: walls.lo + camX, r: walls.hi + camX, top: Math.max(walls.top, zoomedView(viewW, st.height, zoom, viewTop).y) - camY })
@@ -2031,9 +2042,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       drawWorld(ctx, combat, camX, view, itemGlowRef.current)
       drawMineActivators(ctx, camX, view, { blue: mineStore.params?.blue ?? "#4d9bff", red: mineStore.params?.red ?? "#ff5a5a" })
       drawChessTables(ctx, camX, view, { names: namesRef.current, colors: colorsRef.current })
+      drawGoldFlowers(ctx, camX, view)
       // online, the other browsers' souls wear a ring in their browser's colour
       const netPlayers = combat.netSouls.length ? getNetState().info?.players : null
       drawFreedSouls(ctx, combat, camX, view, extraList.length ? colorsRef.current : null, netPlayers ? pid => { const p = netPlayers.find(q => q.pid === pid); return p ? PLAYER_COLORS[p.color % PLAYER_COLORS.length] : undefined } : undefined)
+      drawGoldBirds(ctx, camX, view)
       drawPoops(ctx, combat, camX, view)
       drawTempleShots(ctx, temple, camX, view)
       for (const st of stages.all) drawStageFan(ctx, st, combat.noteShots, camX, combat.music.time, st.clock?.beatPhase ?? combat.music.beatPhase)
@@ -2360,6 +2373,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       minePlay.dispose()
       setMineActivators([])
       setChessTables([])
+      setGoldNests([])
       dropScaleStage(combat.music)
       templeDraw.gongs.clear()
       headerObserver.disconnect()

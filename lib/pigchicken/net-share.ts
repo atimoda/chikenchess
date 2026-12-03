@@ -7,7 +7,8 @@ import type { NetItemsMsg } from './net-items'
 // dm: the dummies, by the layout element's id: from the owner, the life of each; from another browser, how much its
 // hits took (−) or gave (+) since it last said
 // ct: the Mesas de chickenchess (lib/pigchicken/chess-table-store.ts): a follower's requests, the owner's tables
-export type NetShareMsg = { items?: NetItemsMsg; dm?: [string, number][]; ct?: unknown }
+// gb: the Beija-flores-dourados (lib/pigchicken/gold-bird-store.ts): where the owner's are
+export type NetShareMsg = { items?: NetItemsMsg; dm?: [string, number][]; ct?: unknown; gb?: unknown }
 
 const DUMMIES_MAX = 64
 /** the dummies' list as it arrived: [key, number] pairs with a short key and a number in range */

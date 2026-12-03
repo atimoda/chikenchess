@@ -7,8 +7,26 @@ const RECENT = [
   {
     version: '2.23.0',
     date: '03/12/2026',
-    title: 'Ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
+    title: 'Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
     groups: [
+      { title: 'Pátio: Beija-flor-dourado', items: [
+        'Novo elemento no Modo editor, no grupo Almas da paleta: a flor do Beija-flor-dourado. O pássaro nasce sobre a flor e passeia pelo Pátio pairando de ponto em ponto.',
+        'Ele é dificílimo de pegar: quando um player chega perto, foge bem mais rápido do que a galinha corre, escolhendo a saída mais longe de todos, por cima se for preciso. Só o Passaguá, com lugar numa Gaiola, o captura.',
+        'Depois de fugir sem parar por um tempo ele cansa e fica alguns instantes quase parado, sem fugir: é a hora de pegá-lo. Cercar com dois players também funciona.',
+        'Tudo isso se regula no Editar da flor, em “Solto no Pátio”: velocidade de passeio e de fuga, distância de alerta, tempo de reação, pausa pairando, raio de passeio (ou o Pátio inteiro), fôlego, descanso, altura mínima e depois de quanto tempo outro nasce na flor.',
+        'Capturado, ele é uma alma lendária nova da Biblioteca e vale por várias almas no Merecimento dos Baús (“Vale por”, 25 por padrão), ocupando um lugar só na gaiola.',
+        'No Pátio online, todos veem o mesmo pássaro e o primeiro Passaguá que o alcança leva.',
+      ] },
+      { title: 'Pátio: almas caçadoras', items: [
+        'Solto da gaiola, o Beija-flor-dourado caça almas para o dono: voa até a presa, e ela vai para a Gaiola de quem o soltou.',
+        'O que ele caça se escolhe no Editar da flor, em “Capturado”: Captura almas livres (os pássaros soltos no Pátio); Captura almas capturadas (as dos outros players, voando com eles ou dentro das gaiolas deles); Liberta almas capturadas, sem capturar (elas voltam a ser pássaros soltos); Captura almas capturadas e depois as livres; ou Captura almas livres e depois as capturadas.',
+        'Também se regulam a Velocidade da caça, o Intervalo entre capturas e o Alcance da caça. Para capturar, o dono precisa ter lugar numa Gaiola; para libertar, não.',
+        'A mesma ajuda, “Caçar almas”, com as mesmas opções, está no editor de fichas da Biblioteca de almas, para qualquer outra alma.',
+      ] },
+      { title: 'Pátio: Chave de ouro', items: [
+        'Mesa de chickenchess: novo campo “Chave de ouro para” no Editar, com “Quem vence” (como era) ou “Quem perde”. Com “Quem perde”, a chave vai para quem toma o xeque-mate, e a mesa mostra uma etiqueta dourada avisando. Desistir ou sair não dá chave a ninguém.',
+        'Baú: nova opção “Chave de ouro” em “Abre com”. Só a Chave de ouro abre esse baú (e ela é gasta); a Chave comum não. O cadeado dele é dourado, com uma coroa.',
+      ] },
       { title: 'Pátio online: conexão com o servidor', items: [
         'Novo ícone de sinal no lado esquerdo do botão Lobby/Local do cabeçalho. Online, acendem 3 arcos com a conexão boa (ping até 100 ms), 2 instável (até 200 ms) e 1 ruim (acima disso), em verde, amarelo e vermelho; perder pings também apaga arcos. Conectando, os arcos pulsam.',
         'No modo Local (ou quando o servidor não responde), o ícone aparece cortado por uma barra.',

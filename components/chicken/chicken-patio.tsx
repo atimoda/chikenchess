@@ -88,6 +88,7 @@ import { activatedMineGrid, defaultMineActivator, nextMineActivatorOption } from
 import { mineActivatorStore, onMineActivatorSlam, resetMineActivators, setMineActivatorSaved } from "@/lib/pigchicken/mine-activator-store"
 import { MineActivatorOverlay } from "@/components/pigchicken/mine-activator-overlay"
 import { resetChessTables } from "@/lib/pigchicken/chess-table-store"
+import { resetGoldBirds } from "@/lib/pigchicken/gold-bird-store"
 import { PatioChess } from "@/components/pigchicken/patio-chess"
 import { mineStore } from "@/lib/pigchicken/mine-grid-store"
 import { patioGround, patioItemGlow, patioInventoryLimit, patioPvp, patioMineGrid, patioSceneMusic, patioScreens, patioTemple, patioWorldTop, patioZoom } from "@/lib/pigchicken/patio-settings"
@@ -863,6 +864,7 @@ export function ChickenPatio() {
   useEffect(() => { resetMineActivators() }, [patioKey])
   // the Mesas de chickenchess: no queue nor match of the last Pátio stays
   useEffect(() => { resetChessTables() }, [patioKey])
+  useEffect(() => { resetGoldBirds() }, [patioKey])
   const mine = useMineGrid({ patioKey, params: mineParams, width: screens * SCENE_W, top: worldTop, ground: WORLD_GROUND_Y, portals: spawnPortals })
   // the layout plus the platforms and items the blocks were born with ("Spawn de itens"), for the game alone
   const gameElements = useMineItems(patio?.layout.elements ?? NO_ELEMENTS, mineParams, mine.grid?.geo)

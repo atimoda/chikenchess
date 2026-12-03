@@ -9,11 +9,11 @@ import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule,
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdPhrase, birdsFor, pickBird, type BirdId, type BirdType, type UndeadMode } from './birds'
 import { birdPerchParams, perchEnd, perchSeekIn, perchSit, perchStart, perchStep, type PerchState, type PerchWorld } from './bird-perch'
-import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, newSoul, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
+import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
 import { SOUL_FLIGHT, createSoulBrain, soulErrandStep, soulFollowStep, spreadSouls, type SoulAir, type SoulBrain, type SoulFollowParams } from './soul-follow'
 import { newSoulRoam, roamLift, soulFleeStep, soulRoamStep, type SoulRoam } from './soul-roam'
 import { POOP, newPoop, poopFall, poopHits, poopKnock, poopUnder, poopWait, type Poop } from './poop'
-import { SOUL_ACT, actClockStep, actDone, actLerp, hinderOf, newActClock, songDue, type SoulActClock, type SoulActParams, type SoulHinder } from './soul-acts'
+import { SOUL_ACT, actClockStep, actDone, actLerp, hinderOf, huntOrder, newActClock, songDue, type SoulActClock, type SoulActParams, type SoulHinder } from './soul-acts'
 import { birdClips, guideBird } from './bird-guide'
 import { entryActParams, entryFollowParams, entryOf } from './soul-library'
 import { crossedTop, landing } from './box-tops'
@@ -21,7 +21,7 @@ import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, ne
 import { NOTE_GOOD, NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, type NoteShot, type NoteShotEvent } from './note-shots'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
-import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
+import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
 import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, isCage, isKey, isMineItem, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
 import type { WeaponSound } from './sfx'
@@ -120,7 +120,8 @@ export type NoteInfo = { midi: number; color: string; sym: string; wave: number;
 // the number this browser's chick goes by in the lobby; net: another browser's chick (pid: whose, id: its id in
 // the lobby), which is asked of that browser (catch: it hides here meanwhile)
 // push: shoves it (a Passaguá whose player carries no Gaiola); style: the chick's look, kept by its soul
-export type Catchable = { x: number; y: number; r: number; catch: () => void; id?: number; net?: { pid: number; id: number }; push?: (vx: number, vy: number) => void; style?: number }
+// soul: what it is as a soul (missing: a chick's; a Beija-flor-dourado gives its own, lib/pigchicken/gold-bird.ts)
+export type Catchable = { x: number; y: number; r: number; catch: () => void; id?: number; net?: { pid: number; id: number }; push?: (vx: number, vy: number) => void; style?: number; soul?: (id: number) => Soul }
 
 // a converted enemy leaving the scene: aliens become birds, zombies become happy people
 // birds: their type, where they circle or perch, their next whistle and when they leave
@@ -156,8 +157,15 @@ export type SoulPortal = { mode: 'enter' | 'arrive'; x: number; y: number; k: nu
 // out of the portal with them)
 export type WorldCarry = Record<string, { inv: Owned[]; cur: number; cages: { item: ItemId; cap: number; souls: Soul[] }[]; loose: Soul[] }>
 // an errand of a soul: fetching an item (fetch: on its way to it; carry: bringing it), a step under its owner's feet,
-// or something against her. t: s on it; item: the one it goes for or carries; side: the side of her it comes from
-export type SoulJob = { kind: 'fetch' | 'carry' | 'step' | Exclude<SoulHinder, 'own' | 'none' | 'detune'>; t: number; item?: Pickup; side?: 1 | -1 }
+// a hunt (hunt: on its way to its prey), or something against her. t: s on it; item: the one it goes for or carries;
+// side: the side of her it comes from; prey: what it hunts
+export type SoulJob = { kind: 'fetch' | 'carry' | 'step' | 'hunt' | Exclude<SoulHinder, 'own' | 'none' | 'detune'>; t: number; item?: Pickup; side?: 1 | -1; prey?: HuntPrey }
+// what a hunter goes for ("Caçar almas", lib/pigchicken/soul-acts.ts). Loose in the Pátio: a bird (critter) or an
+// undead bird (target). Somebody else's: a soul flying free with them (soul; online, another browser's: mirror) or
+// the souls in their Gaiolas (cage: a player of this browser; net: another browser's chicken)
+export type HuntPrey = { critter: Critter } | { target: Target } | { soul: FreeSoul } | { mirror: SoulMirror } | { cage: string } | { net: { pid: number; slot: number } }
+// another browser's chicken, online: slot: which of its browser's; souls: how many its Gaiolas keep
+export type NetBody = { x: number; y: number; pid?: number; slot?: number; souls?: number }
 export const FIRE_DENY = 0.3 // s the reticle shakes when Atirar is pressed while the weapon reloads
 export const CALLBACK_GAP = 0.2 // s between two souls called back
 export const CALLBACK_GUARD = 0.5 // s after letting one out before a press on the Gaiola can call them back
@@ -811,7 +819,7 @@ export function createCombat() {
   let stepOrigin = { x: 0, y: 0 }
   const stopRemoteBeam = (key: string) => { remoteBeams.get(key)?.held?.stop(); remoteBeams.delete(key) }
   // the other browsers' chickens (world units): the zombies go for the nearest chicken, local or not
-  let netBodies: { x: number; y: number; pid?: number }[] = []
+  let netBodies: NetBody[] = []
 
   // sitting at a fixed instrument: it is what she holds (never in the inventory), until she gets up
   let seated: { seat: Seat; owned: Owned } | null = null
@@ -837,7 +845,7 @@ export function createCombat() {
   // the keys (Chave) in her inventory, and using one up (the stack goes when it is the last)
   const keyCount = () => inv.reduce((n, o) => n + (isKey(o.item) ? o.ammo : 0), 0)
   // what she has to open a Baú with: her keys, her Chaves de ouro and the souls in her Gaiolas
-  const chestHas = () => ({ keys: keyCount(), chessKeys: inv.reduce((n, o) => n + (o.item === 'chesskey' ? o.ammo : 0), 0), souls: cageSouls(cages) })
+  const chestHas = () => ({ keys: keyCount(), chessKeys: inv.reduce((n, o) => n + (o.item === 'chesskey' ? o.ammo : 0), 0), souls: cageWorth(cages) })
   // one less of a stack (a key, a Chave dourada, a Bomba); the last one takes the item away
   const spend = (fits: (item: ItemId) => boolean) => {
     const i = inv.findIndex(o => fits(o.item) && o.ammo > 0)
@@ -1666,7 +1674,7 @@ export function createCombat() {
     if (block) {
       c.shake = 0.35
       sound('locked', null)
-      addText(c.x, top - 16, block === 'key' ? tr('Precisa de uma chave') : block === 'chesskey' ? tr('Precisa de uma Chave de ouro') : tr('Almas nas gaiolas: {n}/{max}', { n: cageSouls(cages), max: c.params.souls }), '#ffb4a8')
+      addText(c.x, top - 16, block === 'key' ? tr('Precisa de uma chave') : block === 'chesskey' ? tr('Precisa de uma Chave de ouro') : tr('Almas nas gaiolas: {n}/{max}', { n: cageWorth(cages), max: c.params.souls }), '#ffb4a8')
       return
     }
     if (c.params.lock === 'key') useKey()
@@ -2889,7 +2897,7 @@ export function createCombat() {
         c.catch()
         // online, another browser's chick: it is asked of that browser
         if (c.net) askFor({ k: 'c', id: c.net.id, pid: c.net.pid }, c.x, c.y)
-        else caught.push({ x: c.x, y: c.y, wild: true, soul: { ...newSoul(nextId++, originOf('chick', 'alive'), CHICK_SOUL_COLOR, null), ...(c.style !== undefined ? { chick: c.style } : {}) } })
+        else caught.push({ x: c.x, y: c.y, wild: true, soul: c.soul ? c.soul(nextId++) : { ...newSoul(nextId++, originOf('chick', 'alive'), CHICK_SOUL_COLOR, null), ...(c.style !== undefined ? { chick: c.style } : {}) } })
         return false
       })
       if (caught.length) {
@@ -3219,9 +3227,9 @@ export function createCombat() {
   const cloud = (x: number, y: number) => puffs.push({ x, y, t: 0, life: PUFF_LIFE, seed: Math.random(), color: '#cceef0' })
   // online: this player's Passaguá went over something another browser decides. A little cloud now; the soul flies
   // to their Gaiola when that browser gives it
-  function askFor(take: NetTake & { pid?: number }, x: number, y: number) {
+  function askFor(take: NetTake & { pid?: number }, x: number, y: number, owner = active) {
     cloud(x, y); sound('puff', null)
-    asked.set(take.k + take.id, { owner: active, x, y, t: 0 })
+    asked.set(take.k + take.id, { owner, x, y, t: 0 })
     netTakes.push(take)
   }
   // a soul stops what it was off doing: what it carried falls from where it is
@@ -3373,6 +3381,125 @@ export function createCombat() {
     f.job = { kind: 'step', t: 0 }
     return true
   }
+  // ---------- "Caçar almas" (a hunter: the Beija-flor-dourado; lib/pigchicken/soul-acts.ts) ----------
+  // how many more souls `owner`'s cages take, with the ones on their way, the ones asked of other browsers and the
+  // ones her other hunters are after
+  const huntRoom = (owner: string) => {
+    let n = cagesOf(owner).reduce((m, o) => m + (o.cage ? cageRoom(o.cage, reserved(o.cage)) : 0), 0)
+    asked.forEach(a => { if (a.owner === owner) n-- })
+    for (const o of freed) if (o.owner === owner && o.job?.kind === 'hunt' && o.act.hunt !== 'release') n--
+    return n
+  }
+  const undeadBird = (t: Target) => { const u = t.data as UndeadState | undefined; return t.kind === 'undead' && t.deadT <= 0 && !!u?.bird && (u.phase === 'bird' || u.phase === 'leave') }
+  // the owner's undead bird shown on another browser: it can only be asked for (through a server that relays it)
+  const askedOfOwner = (t: Target) => !!t.mirror && !!reportHit && netAsks && t.net !== undefined
+  // a soul a hunter that only sets them loose leaves alone: the chicks and the Beija-flores-dourados are no birds
+  const looses = (s: Soul) => !isLoneSpecies(s.species)
+  // the soul a hunter takes out of a player's cages: the last one of the cage in front that has one
+  function cagedPrey(id: string, frees: boolean): { cage: CageState; i: number } | null {
+    for (const o of cagesOf(id)) {
+      const list = o.cage?.souls ?? NO_SOULS
+      for (let i = list.length - 1; i >= 0; i--) if (!frees || looses(list[i])) return { cage: o.cage!, i }
+    }
+    return null
+  }
+  // where its prey is now (null: it is gone, or somebody had it first)
+  function preyAt(prey: HuntPrey): { x: number; y: number } | null {
+    if ('critter' in prey) return critters.includes(prey.critter) ? prey.critter : null
+    if ('target' in prey) return targets.includes(prey.target) && undeadBird(prey.target) ? { x: prey.target.x, y: prey.target.y - prey.target.h / 2 } : null
+    if ('soul' in prey) return freed.includes(prey.soul) && !prey.soul.portal && prey.soul.away === null ? prey.soul : null
+    if ('mirror' in prey) return soulMirrors.includes(prey.mirror) && prey.mirror.asked === null ? prey.mirror : null
+    if ('cage' in prey) { const b = bodyOf(prey.cage); return b && cagedPrey(prey.cage, false) ? { x: b.x, y: b.y - 90 * b.scale } : null }
+    const b = netBodies.find(o => o.pid === prey.net.pid && o.slot === prey.net.slot)
+    return b && (b.souls ?? 0) > 0 ? { x: b.x, y: b.y - 90 } : null
+  }
+  const samePrey = (a: HuntPrey, b: HuntPrey) => ('critter' in a && 'critter' in b && a.critter === b.critter) || ('target' in a && 'target' in b && a.target === b.target) || ('soul' in a && 'soul' in b && a.soul === b.soul) ||
+    ('mirror' in a && 'mirror' in b && a.mirror === b.mirror) || ('cage' in a && 'cage' in b && a.cage === b.cage) || ('net' in a && 'net' in b && a.net.pid === b.net.pid && a.net.slot === b.net.slot)
+  // the nearest prey of one kind within its sight that no other hunter is after. free: the birds loose in the Pátio;
+  // caged: the other players' souls, flying with them or in their Gaiolas (frees: only the ones it can set loose)
+  function huntPrey(f: FreeSoul, kind: 'free' | 'caged', frees: boolean): HuntPrey | null {
+    let best: HuntPrey | null = null, near = f.act.range
+    const see = (prey: HuntPrey, x: number, y: number) => {
+      const d = Math.hypot(x - f.x, y - f.y)
+      if (d >= near || freed.some(o => o !== f && o.job?.prey && samePrey(o.job.prey, prey))) return
+      near = d; best = prey
+    }
+    if (kind === 'free') {
+      for (const c of critters) if (c.kind === 'bird') see({ critter: c }, c.x, c.y)
+      for (const t of targets) if (undeadBird(t) && (!t.mirror || !askedOfOwner(t) || !takenFoes.has(t.net!))) see({ target: t }, t.x, t.y - t.h / 2)
+      return best
+    }
+    for (const o of freed) if (o.owner !== f.owner && !o.portal && o.away === null && (!frees || looses(o.soul))) see({ soul: o }, o.x, o.y)
+    for (const id of [active, ...loadouts.keys()]) {
+      const b = id !== f.owner ? bodyOf(id) : null
+      if (b && cagedPrey(id, frees)) see({ cage: id }, b.x, b.y - 90 * b.scale)
+    }
+    if (netAsks) {
+      for (const m of soulMirrors) if (m.asked === null && (!frees || looses(m.soul))) see({ mirror: m }, m.x, m.y)
+      for (const b of netBodies) if (b.pid !== undefined && b.slot !== undefined && (b.souls ?? 0) > 0 && !asked.has('g' + netIdFor(b.pid, b.slot))) see({ net: { pid: b.pid, slot: b.slot } }, b.x, b.y - 90)
+    }
+    return best
+  }
+  // its clock came round: it leaves for the nearest prey of what it hunts, in its order. What it catches needs a
+  // place in its owner's cages; setting souls loose needs none
+  function soulHunts(f: FreeSoul) {
+    const frees = f.act.hunt === 'release'
+    if (!frees && huntRoom(f.owner) <= 0) return false
+    for (const kind of huntOrder(f.act.hunt)) {
+      const prey = huntPrey(f, kind, frees)
+      if (prey) { f.job = { kind: 'hunt', t: 0, prey }; return true }
+    }
+    return false
+  }
+  // a soul that was somebody's is a bird of the Pátio again: it flies off from where it was
+  function setWild(soul: Soul, x: number, y: number) {
+    const type = BIRDS[soul.bird ?? pickBird(birdsFor(music.zone.id, zoneBirds))], side = Math.random() < 0.5 ? -1 : 1
+    critters.push({ kind: 'bird', x, y, vx: side * rand(90, 160), vy: -rand(140, 220), t: 0, color: soul.color, face: side, groundY: 0, bird: type.id, homeX: x, homeY: y - 60, whistleIn: whistleTime(type),
+      soul: { species: soul.species, state: soul.state, shot: soul.shot, note: soul.note, weapon: soul.weapon } })
+    cloud(x, y); burst(x, y, 10, soul.color, 200, 3); sound('puff', null)
+  }
+  // it got to its prey: the soul flies to its owner's Gaiola (or, a hunter that only sets them loose, off as a bird)
+  function huntCatch(f: FreeSoul, prey: HuntPrey) {
+    const frees = f.act.hunt === 'release', owner = f.owner
+    const keep = (soul: Soul, x: number, y: number, wild: boolean) => {
+      if (frees) { setWild(soul, x, y); return }
+      cloud(x, y); sound('puff', null)
+      abductions.push({ soul, owner, x, y, t: 0, cage: cageFor(owner) })
+      if (wild) soulNews.push({ soul, owner, x, y })
+    }
+    if ('critter' in prey) {
+      const c = prey.critter
+      if (c.perch && perchWorld) perchEnd(perchWorld, c.perch)
+      critters.splice(critters.indexOf(c), 1)
+      keep(newSoul(nextId++, c.soul ?? originOf('horde', 'alive'), c.color, c.bird ?? null), c.x, c.y, true)
+    } else if ('target' in prey) {
+      const t = prey.target, u = t.data as UndeadState, x = t.x, y = t.y - t.h / 2
+      targets.splice(targets.indexOf(t), 1)
+      if (askedOfOwner(t)) { takenFoes.set(t.net!, TAKE_WAIT); askFor({ k: 'f', id: t.net! }, x, y, owner); return }
+      if (u.perch && perchWorld) perchEnd(perchWorld, u.perch)
+      keep(newSoul(nextId++, originOf(soulSpecies(u.look), 'dead', t.soul), u.eye, u.bird!), x, y, true)
+    } else if ('soul' in prey) {
+      const o = prey.soul
+      letGo(o); freed.splice(freed.indexOf(o), 1)
+      keep(o.soul, o.x, o.y, false)
+    } else if ('mirror' in prey) {
+      const m = prey.mirror
+      m.asked = 0
+      if (frees) { cloud(m.x, m.y); sound('puff', null); netTakes.push({ k: 's', id: m.net, pid: m.pid, r: 1 }) }
+      else askFor({ k: 's', id: m.net, pid: m.pid }, m.x, m.y, owner)
+    } else if ('cage' in prey) {
+      const from = cagedPrey(prey.cage, frees), b = bodyOf(prey.cage)
+      if (!from || !b) return
+      const [soul] = from.cage.souls.splice(from.i, 1)
+      flashCage(from.cage, 'lose')
+      keep(soul, b.x, b.y - 90 * b.scale, false)
+    } else {
+      const b = netBodies.find(o => o.pid === prey.net.pid && o.slot === prey.net.slot), id = netIdFor(prey.net.pid, prey.net.slot)
+      if (!b) return
+      if (frees) { cloud(b.x, b.y - 90); sound('puff', null); netTakes.push({ k: 'g', id, pid: prey.net.pid, r: 1 }) }
+      else askFor({ k: 'g', id, pid: prey.net.pid }, b.x, b.y - 90, owner)
+    }
+  }
   // against her: out of tune at once, from where it is; the others, it flies at her first
   function soulHinders(f: FreeSoul, her: Body) {
     const kind = hinderOf(f.act, f.soul)
@@ -3398,6 +3525,20 @@ export function createCombat() {
     } else if (job.kind === 'step') {
       if (her.grounded || !fall) return false
       to = { x: her.x, y: her.y + 12 }; speed = Math.max(speed, fall.vy + SOUL_ACT.step.chase); time = SOUL_ACT.step.time
+    } else if (job.kind === 'hunt') {
+      // (its prey left, somebody had it first, or her cages filled up meanwhile: the wait starts again)
+      const at = job.prey ? preyAt(job.prey) : null
+      if (!at || job.t > SOUL_ACT.hunt.time) { actDone(f.clock, f.act); return false }
+      const left = soulErrandStep(f.brain, f, at, f.act.huntSpeed, dt)
+      if (Math.random() < dt * 50) sparks.push({ x: f.x, y: f.y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: f.soul.color, size: 2 })
+      if (left > SOUL_ACT.hunt.reach) return true
+      huntCatch(f, job.prey!)
+      const v = soulVoice(f)
+      out.note(v, chordNote(0, 24), 0, 0.07, 0.45); out.note(v, chordNote(2, 24), 0.08, 0.1, 0.45)
+      burst(f.x, f.y, 10, f.soul.color, 220, 3)
+      // the time to its next hunt counts from this catch
+      actDone(f.clock, f.act)
+      return false
     } else if (job.kind === 'push') to = { x: her.x + (job.side ?? 1) * SOUL_ACT.push.beside * s, y: her.y - 80 * s }
     else if (job.kind === 'bounce') to = { x: her.x, y: her.y - 14 * s }
     else if (job.kind === 'aim') to = { x: her.x + her.face * 60 * s, y: her.y - 150 * s }
@@ -3446,14 +3587,15 @@ export function createCombat() {
     if (actClockStep(f.clock, f.act, f.soul, dt)) { soulHinders(f, her); return }
     if (!f.clock.ready) return
     const h = f.act.help
-    const did = h === 'sing' ? soulSings(f, false) : h === 'beat' ? onBeat && soulSings(f, true) : h === 'fetch' ? soulFetches(f, her) : h === 'warn' ? soulWarns(f, her) : h === 'step' ? soulSteps(f, her) : false
+    const did = h === 'sing' ? soulSings(f, false) : h === 'beat' ? onBeat && soulSings(f, true) : h === 'fetch' ? soulFetches(f, her) : h === 'warn' ? soulWarns(f, her) : h === 'step' ? soulSteps(f, her) : h === 'hunt' ? soulHunts(f) : false
     if (did) { actDone(f.clock, f.act); f.acts++ }
   }
 
   // a soul out of a cage (or with no cage to go to): it flies free with `owner` from (x, y)
   function flyFree(soul: Soul, owner: string, x: number, y: number) {
-    // how it flies and what it does are its entry's in the library (the class of its family, or a rare one's own)
-    const entry = entryOf(soul), params = entryFollowParams(entry), act = entryActParams(entry), brain = createSoulBrain(x, y, params)
+    // how it flies and what it does are its entry's in the library (the class of its family, or a rare one's own);
+    // a Beija-flor-dourado hunts the way its flower said (soul.act)
+    const entry = entryOf(soul), params = entryFollowParams(entry), act = { ...entryActParams(entry), ...soul.act }, brain = createSoulBrain(x, y, params)
     // it pops out, down and to one side
     brain.vx = rand(-160, 160); brain.vy = rand(80, 180)
     freed.push({ soul, owner, x, y, face: brain.vx >= 0 ? 1 : -1, t: 0, brain, params, roam: newSoulRoam(params), poopIn: poopWait(act.poopEvery, Math.random, true), recallIn: null, away: null, act, clock: newActClock(act), job: null, acts: 0, warned: null, bird: entry.bird, sang: -Infinity })
@@ -3512,6 +3654,8 @@ export function createCombat() {
     get cages() { return cages as readonly Owned[] },
     cagesOf(id: string) { return cagesOf(id) as readonly Owned[] },
     get capturedSouls() { return cageSouls(cages) },
+    /** what her souls count as for a Baú de Merecimento (a Beija-flor-dourado is worth many) */
+    get soulsWorth() { return cageWorth(cages) },
     get bagOfSouls() { return cages[0]?.cage?.souls ?? NO_SOULS },
     get cageDeny() { return cageDeny / CAGE_DENY },
     // the next cage comes to the front (the bind), or the one at `i` swaps places with the one in front (a press on it)
@@ -3618,7 +3762,7 @@ export function createCombat() {
         if (id === active) { inv.splice(0, inv.length, ...l.inv); cur = l.cur; cages = l.cages } else loadouts.set(id, l)
         for (const soul of [...c.cages.flatMap(k => k.souls), ...c.loose]) nextId = Math.max(nextId, soul.id + 1)
         for (const soul of c.loose) {
-          const entry = entryOf(soul), params = entryFollowParams(entry), act = entryActParams(entry)
+          const entry = entryOf(soul), params = entryFollowParams(entry), act = { ...entryActParams(entry), ...soul.act }
           freed.push({ soul, owner: id, x: 0, y: 0, face: 1, t: 0, brain: createSoulBrain(0, 0, params), params, roam: newSoulRoam(params), poopIn: poopWait(act.poopEvery, Math.random, true), recallIn: null, away: null, act, clock: newActClock(act), job: null, acts: 0, warned: null, bird: entry.bird, sang: -Infinity, portal: { x: 0, y: 0 }, k: 0 })
         }
       }
@@ -3947,7 +4091,9 @@ export function createCombat() {
     },
     /** the other browsers' violins' beams now (drawn like one's own) */
     get remoteBeams() { return [...remoteBeams.values()].map(r => r.beam) },
-    setNetBodies(list: { x: number; y: number; pid?: number }[]) { netBodies = list },
+    setNetBodies(list: NetBody[]) { netBodies = list },
+    /** the other browsers' chickens, where they stand (world px, their feet) */
+    get netBodies(): readonly NetBody[] { return netBodies },
     addRemoteShots,
     // the owner applies another browser's hit on one of its enemies, as if it were its own
     applyNetHit(h: NetHit) {
@@ -3985,20 +4131,33 @@ export function createCombat() {
     // another browser's Passaguá went over a soul this browser flies or a chick of its own (pid: this browser's) or,
     // on the lobby's owner, over one of its undead birds: it leaves here and what it is goes back (null: it is not
     // here any more)
-    giveNetTake(take: NetTake, pid: number): NetSoulWho | null {
+    giveNetTake(take: NetTake, pid: number, locals: readonly string[] = [active]): NetSoulWho | null {
+      // (take.r: a hunter that only sets souls loose: it is a bird of the Pátio again here, and nothing goes back)
       if (take.k === 's') {
         const i = freed.findIndex(f => !f.portal && netIdFor(pid, f.soul.id) === take.id)
-        if (i < 0) return null
+        if (i < 0 || (take.r && !looses(freed[i].soul))) return null
         const [f] = freed.splice(i, 1)
-        letGo(f); cloud(f.x, f.y); sound('puff', null)
+        letGo(f)
+        if (take.r) { setWild(f.soul, f.x, f.y); return null }
+        cloud(f.x, f.y); sound('puff', null)
         return soulWho(f.soul)
+      }
+      // a hunter of another browser's got to one of this browser's players: a soul leaves her Gaiolas
+      if (take.k === 'g') {
+        const who = locals.find((_, slot) => netIdFor(pid, slot) === take.id), from = who ? cagedPrey(who, !!take.r) : null, b = who ? bodyOf(who) : null
+        if (!from || !b) return null
+        const [soul] = from.cage.souls.splice(from.i, 1)
+        flashCage(from.cage, 'lose')
+        if (take.r) { setWild(soul, b.x, b.y - 90 * b.scale); return null }
+        cloud(b.x, b.y - 90 * b.scale); sound('puff', null)
+        return soulWho(soul)
       }
       if (take.k === 'c') {
         const i = catchables.findIndex(c => c.id !== undefined && netIdFor(pid, c.id) === take.id)
         if (i < 0) return null
         const [c] = catchables.splice(i, 1)
         c.catch(); cloud(c.x, c.y); sound('puff', null)
-        return soulWho({ ...newSoul(0, originOf('chick', 'alive'), CHICK_SOUL_COLOR, null), ...(c.style !== undefined ? { chick: c.style } : {}) })
+        return soulWho(c.soul ? c.soul(0) : { ...newSoul(0, originOf('chick', 'alive'), CHICK_SOUL_COLOR, null), ...(c.style !== undefined ? { chick: c.style } : {}) })
       }
       const i = targets.findIndex(t => t.net === take.id && !t.mirror && t.kind === 'undead' && t.deadT <= 0)
       const t = targets[i], u = t?.data as UndeadState | undefined

@@ -17,7 +17,7 @@ Todo pássaro capturado pelo Passaguá vira uma alma (`Soul`) que guarda de onde
 | Arma da morte (só Morta) | Explosão (qualquer explosão), Bala (Pistola, SMG, Rifle, Escopeta, Sniper), Flecha (Arco), Impacto (Taco, golpe de qualquer item, Asa, Bicada, item arremessado) | O golpe que zerou a vida do alien (`weaponClass`); desconhecida conta como Impacto |
 
 - **Sem origem conhecida:** pintinhos não têm classe de projétil nem tipo de nota. Um pássaro que nasceu sem esses dados (por exemplo vindo de outro navegador) fica com eles vazios e a espécie Horda.
-- **Raridade** (`soulRarity`): cada eixo soma pontos (Dragão 3, Lanterna 1, Gêmeos 1; Tensão 1, Sensível 2, Fora da escala 3; Morta 1). 0 comum, 1 incomum, 2 a 4 rara, 5 ou mais lendária. Os pesos ficam em `RARITY_POINTS`/`RARITY_AT`.
+- **Raridade** (`soulRarity`): cada eixo soma pontos (Dragão 3, Lanterna 1, Gêmeos 1; Tensão 1, Sensível 2, Fora da escala 3; Morta 1). 0 comum, 1 incomum, 2 a 4 rara, 5 ou mais lendária. O Beija-flor-dourado (espécie própria, 5 pontos) é sempre lendário e guarda ainda quantas almas vale e o que caça ([gold-bird.md](gold-bird.md)). Os pesos ficam em `RARITY_POINTS`/`RARITY_AT`.
 - **Cor:** a alma viva guarda a cor do alien; a morta, a cor da nota que a ressuscitou (a dos olhos); o pintinho, amarelo. Ela guarda também o tipo de pássaro em que voava, mas depois de capturada é desenhada como a sua entrada da biblioteca.
 
 ## Gaiolas (15/11, v2.11.0; antes Bag of souls)
@@ -112,9 +112,10 @@ A alma solta age pelo dono, e às vezes contra ele (`lib/pigchicken/soul-acts.ts
 
 | Parâmetro | Faixa | Padrão |
 | --- | --- | --- |
-| Ajuda | Nenhuma, Cantar nas harmonias, Cantar no tempo, Buscar item, Avisar perigo, Degrau no ar | A da classe |
+| Ajuda | Nenhuma, Cantar nas harmonias, Cantar no tempo, Buscar item, Avisar perigo, Degrau no ar, Caçar almas | A da classe |
 | A cada | 1 a 30 s | 6 s |
-| Alcance | 50 a 800 px | 300 px |
+| Alcance | 50 a 2000 px (até 02/12, 800) | 300 px |
+| O que caça, Velocidade da caça (só com Caçar almas; 03/12, v2.23.0) | 5 opções; 100 a 1500 px/s | Captura almas livres; 700 |
 | Força da ajuda | 0 a 1 | 0,5 |
 | Atrapalho | O da própria alma, Nenhum, Empurrar, Quicar, Desviar a mira, Bicar, Desafinar | O da própria alma |
 | Chance de atrapalhar | 0 a 1 | Viva 0; Morta pela raridade |
@@ -141,6 +142,7 @@ A alma solta age pelo dono, e às vezes contra ele (`lib/pigchicken/soul-acts.ts
 - **Buscar item:** com um item solto no chão (arremessado, ou largado numa troca; os dos cavaletes não) a até Alcance da alma, a mais de 110 px do dono, que o dono não carrega e para o qual tem lugar (ou consumível que ainda cabe na pilha), ela voa até ele, pega, leva até 50 px acima da cabeça do dono e solta. O item vai pendurado embaixo dela e ninguém o pega no ar; solto, cai aos pés do dono, que pega com Pegar. Duas almas não vão ao mesmo item; se alguém o pegar antes, ela desiste.
 - **Avisar perigo:** com um inimigo (alien, zumbi ou morto-vivo de pé) a até Alcance do dono e do lado para o qual ele está de costas, ela dá dois pios curtos e um “!” vermelho aparece sobre ela e sobre o inimigo mais perto. Não repete o mesmo inimigo antes de 3 intervalos.
 - **Degrau no ar:** com o dono no ar há 0,3 s ou mais, caindo a 220 px/s ou mais, a 150 px ou mais do chão embaixo dele, e a alma a até Alcance dele, ela mergulha até debaixo dos pés (500 px/s mais rápida que a queda). Ao chegar, a queda zera e ele sai para cima a 520 a 980 px/s conforme a Força da ajuda (750 no padrão, pouco mais que um pulo), com faíscas e duas notas. Se ele pousar antes, ela desiste e só fica pronta na volta seguinte.
+- **Caçar almas (03/12, v2.23.0):** a alma voa até pássaros soltos ou até as almas dos outros players e as captura para o dono, ou as liberta, conforme “O que caça”. É a ajuda da classe Beija-flor (a do Beija-flor-dourado). Regras em [gold-bird.md](gold-bird.md#caçar-almas-0312-v2230).
 
 ### Atrapalhos
 
@@ -170,6 +172,7 @@ A alma solta age pelo dono, e às vezes contra ele (`lib/pigchicken/soul-acts.ts
 - **Pintinho de outro navegador:** os bandos de todos aparecem em todos ([pintinhos](../chicken/chicks.md#no-pátio-online-11112026-v280)). O Passaguá sobre o pintinho de outro navegador esconde a cópia e faz o mesmo pedido ao navegador dono (`take` do tipo `c`), que tira o pintinho do seu bando e responde com a alma Pintinho.
 - **Servidor:** só repassa, conferindo tamanho, quantidade e ritmo (`souls` para os outros; `take` e `give` só para o navegador indicado). Ele avisa em `hello.caps.souls` que conhece essas mensagens; com um servidor antigo o navegador não as envia (uma mensagem desconhecida derruba a conexão) e as almas ficam locais.
 - **Gaiolas:** os contadores de cada player vão para todos ([cages.md](cages.md#no-pátio-online)). **Não enviado:** o voo da alma até a gaiola dos outros.
+- **Caçadoras (03/12, v2.23.0):** a alma que caça pede as almas dos outros navegadores do mesmo jeito (`take` dos tipos `s` e `f`), e as das gaiolas com o tipo `g`; `r: 1` no pedido liberta em vez de capturar. Em [gold-bird.md](gold-bird.md#no-pátio-online).
 
 ## Ainda não implementado
 
