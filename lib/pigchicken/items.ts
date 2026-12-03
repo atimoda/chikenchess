@@ -769,7 +769,8 @@ const CODE_ITEMS: Record<ItemId, ItemDef> = {
 }
 export const WEAPON_IDS: ItemId[] = ['pistol', 'smg', 'rifle', 'pump', 'sniper', 'launcher', 'grenade', 'bow']
 export const INSTRUMENT_IDS: ItemId[] = ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'tripleflute', 'marimbula', 'horn']
-// each instrument is built on a weapon family's sheet: switching its scale makes that weapon's reload sound
+// each instrument is built on a weapon family's sheet: equipping it makes that weapon's draw sound (softer) and
+// switching its scale that weapon's reload sound
 export const INSTRUMENT_WEAPON: Partial<Record<ItemId, ItemId>> = {
   flute: 'pistol', sax: 'smg', trumpet: 'rifle', guitar: 'pump', violin: 'sniper', keys: 'launcher', tambourine: 'grenade', harp: 'bow', hangdrum: 'pistol', tripleflute: 'pistol', marimbula: 'pistol', horn: 'rifle',
 }
