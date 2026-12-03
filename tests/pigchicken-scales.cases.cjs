@@ -130,6 +130,22 @@ test('the arpeggiator: a glyph per option tracing its pattern; a click goes roun
   assert.ok(!pizzicato(DEFAULT_ITEMS.flute))
 })
 
+test('equipping an instrument readies its weapon family (the draw sound) instead of playing a note; guns keep their own', () => {
+  const { createCombat } = loadTs('lib/pigchicken/combat.ts')
+  for (const id of INSTRUMENT_IDS) {
+    const c = createCombat(), notes = []
+    c.setMusicOut({ note: (voice, midi) => notes.push({ voice, midi }), hold: () => null, drum() {} })
+    c.give(id)
+    assert.deepEqual(c.sounds, [{ kind: 'draw', item: INSTRUMENT_WEAPON[id] }], id)
+    assert.deepEqual(notes, [], id)
+  }
+  // back to it from another item: the same sound
+  const c = createCombat()
+  c.setMusicOut({ note() {}, hold: () => null, drum() {} })
+  c.give('guitar'); c.give('pistol')
+  assert.deepEqual(c.sounds.splice(0), [{ kind: 'draw', item: 'pump' }, { kind: 'equip', item: 'pistol' }])
+})
+
 test('instruments start with every scale and a weapon for the reload sound; lists are cleaned', () => {
   for (const id of INSTRUMENT_IDS) {
     // the Hangdrum plays on its own scale (the hang's ding and rows), the Flauta tripla and the Marimbula on their own

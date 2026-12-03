@@ -444,7 +444,10 @@ export function createCombat() {
     // instruments make musical sounds instead of the mechanical ones
     if (d?.instrument) {
       const root = music.noteFor(-Math.PI / 2, 'chord', d.octave, 0.5)
-      // equipping: a very soft two-note sigh (low velocity, slow fade-in), well under the played notes
+      // equipping: its weapon family being readied, softer than the gun's own (the 'draw' sound)
+      const weapon = kind === 'equip' ? INSTRUMENT_WEAPON[item!] : undefined
+      if (weapon) { sounds.push({ kind: 'draw', item: weapon }); return }
+      // sitting at a fixed instrument (no weapon family): a very soft two-note sigh (low velocity, slow fade-in)
       if (d.voice === 'kit') { if (kind === 'equip') out.note('kit', 42, 0, 0.1, 0.2); return }
       if (kind === 'equip') { out.note(d.voice, root, 0, 0.14, 0.12, 0.06); out.note(d.voice, music.walk(root, 2, 'chord'), 0.1, 0.2, 0.1, 0.08) }
       else if (kind === 'reloadDone' || kind === 'shell') out.note(d.voice, music.walk(root, 1, 'chord'), 0, 0.1, 0.35)

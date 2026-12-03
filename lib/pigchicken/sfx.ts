@@ -1,8 +1,9 @@
 // PigChicKen weapon sounds, synthesized with Web Audio (no files, nothing from the ChickenChess music engine).
-// Each item has its own shot; equipping, dry fire, aiming, reloading and explosions share a few recipes.
+// Each item has its own shot; equipping, dry fire, aiming, reloading and explosions share a few recipes. Instruments
+// equip with their weapon family's draw sound.
 import type { ItemId } from './items'
 
-export type WeaponSound = 'equip' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat'
+export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -64,6 +65,33 @@ const SHOTS: Partial<Record<ItemId, (a: AudioContext) => void>> = {
   bow: a => { tone(a, { gain: 0.3, decay: 0.25 }, 'triangle', 240, 200); hiss(a, { gain: 0.2, decay: 0.08 }, 'bandpass', 1500, 600, 1.5) },
 }
 
+// an instrument equipped: its weapon family being readied. The same kind of clicks and slides as the guns, each
+// family with its own gesture, all of them quieter (DRAW_SOFT) and a little duller (DRAW_DULL) than the guns' own
+const DRAW_SOFT = 0.6, DRAW_DULL = 0.8
+function draw(a: AudioContext, weapon: ItemId | null) {
+  const snap = (at: number, gain: number, freq: number) => click(a, at, gain * DRAW_SOFT, freq * DRAW_DULL)
+  const slide = (at: number, gain: number, decay: number, from: number, to: number) => hiss(a, { at, gain: gain * DRAW_SOFT, decay }, 'bandpass', from * DRAW_DULL, to * DRAW_DULL, 2)
+  const thunk = (at: number, gain: number, freq: number, to: number) => tone(a, { at, gain: gain * DRAW_SOFT, decay: 0.07 }, 'triangle', freq, to)
+  switch (weapon) {
+    // the string drawn a little (a creak) and the arrow nocked
+    case 'bow': tone(a, { gain: 0.08 * DRAW_SOFT, attack: 0.03, decay: 0.15 }, 'sawtooth', 110, 90); snap(0.05, 0.08, 1500); break
+    // the pin and the lever: two small bright clicks
+    case 'grenade': snap(0, 0.12, 4500); snap(0.05, 0.08, 6000); break
+    // the fore-end pulled back and pushed home
+    case 'pump': slide(0, 0.18, 0.07, 1200, 700); snap(0.09, 0.14, 1500); slide(0.14, 0.16, 0.06, 800, 1300); snap(0.22, 0.24, 1800); break
+    // the bolt: lifted, drawn back, pushed forward and locked down
+    case 'sniper': snap(0, 0.16, 2400); slide(0.05, 0.12, 0.13, 1000, 1800); slide(0.23, 0.12, 0.11, 1800, 1000); snap(0.36, 0.26, 1700); thunk(0.36, 0.06, 260, 170); break
+    // the heavy tube shouldered and its latch closed
+    case 'launcher': thunk(0, 0.14, 170, 90); slide(0.03, 0.12, 0.16, 500, 900); snap(0.22, 0.24, 1300); thunk(0.22, 0.08, 220, 130); break
+    // the charging handle pulled all the way and let go
+    case 'rifle': snap(0, 0.2, 2200); slide(0.03, 0.13, 0.12, 1100, 2200); slide(0.16, 0.1, 0.05, 2000, 1200); snap(0.21, 0.26, 1800); break
+    // a light, quick bolt and the stock snapping open
+    case 'smg': snap(0, 0.16, 3200); slide(0.02, 0.1, 0.07, 1700, 2600); snap(0.08, 0.2, 2600); snap(0.13, 0.12, 3400); break
+    // the pistol's slide racked
+    default: snap(0, 0.2, 2600); slide(0.03, 0.12, 0.08, 1400, 2600); snap(0.1, 0.25, 2000)
+  }
+}
+
 export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
   const a = audio()
   if (!a || !master || volume <= 0) return
@@ -93,6 +121,7 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
       else if (item === 'grenade') { click(a, 0, 0.12, 4500); click(a, 0.05, 0.08, 6000) }
       else if (item) { click(a, 0, 0.2, 2600); hiss(a, { at: 0.03, gain: 0.12, decay: 0.08 }, 'bandpass', 1400, 2600, 2); click(a, 0.1, 0.25, 2000) }
       break
+    case 'draw': draw(a, item); break
     // aiming in (some weapons): a soft zoom for the sniper, a click for rifles and launchers, a creak for the bow
     case 'aim':
       if (item === 'sniper') { tone(a, { gain: 0.05, attack: 0.03, decay: 0.18 }, 'sine', 500, 1100); click(a, 0.16, 0.06, 4000) }

@@ -86,6 +86,10 @@ const RECENT = [
         'No modo Local (ou quando o servidor não responde), o ícone aparece cortado por uma barra.',
         'Passe o mouse sobre o ícone para ver a qualidade, o Ping, o Jitter, a Perda de pacotes e quantas atualizações de posição dos outros chegam por segundo.',
       ] },
+      { title: 'Pátio: som de equipar dos instrumentos', items: [
+        'Equipar um instrumento não toca mais uma nota dele: toca o barulho da arma correspondente sendo preparada, um pouco mais baixo e mais abafado que o das armas. Flauta, Hangdrum, Flauta tripla e Marimbula soam como a Pistola; Sax, a Submetralhadora; Trompete e Trompa, o Rifle; Violão, a Escopeta; Violino, o Sniper; Teclado, o Lança-foguetes; Pandeiro, a Granada; Harpa, o Arco.',
+        'Sentar na Harpa de pedal, no Piano de cauda ou na Bateria continua com o som suave do próprio instrumento.',
+      ] },
       { title: 'Point and click: boneco agarrado na parede', items: [
         'Corrigido: com o boneco agarrado numa parede (ou pendurado num teto), clicar no cenário não fazia nada. Agora o clique vale também ali.',
         'Clique na parede em que ele está, ou bem ao lado dela: ele sobe ou desce pela parede até a altura do clique e fica ali, agarrado.',
