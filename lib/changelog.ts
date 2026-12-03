@@ -7,8 +7,13 @@ const RECENT = [
   {
     version: '2.23.0',
     date: '03/12/2026',
-    title: 'Partida no Pátio: Gerenciador de partida com times, Ninho de almas para depositar e placar, tudo editável, e lobbies e bases prontos para arrastar, e o Pátio de exemplo Avenida das Almas; Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
+    title: 'Partida no Pátio: Gerenciador de partida com times, Ninho de almas para depositar e placar, tudo editável, e lobbies e bases prontos para arrastar, e o Pátio de exemplo Avenida das Almas; Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse; segurar Correr com o boneco parado agacha',
     groups: [
+      { title: 'Movimento: Correr parado agacha', items: [
+        'Segurar Correr com o boneco parado no chão agora o deixa agachado, em vez de em pé. Ao apertar uma direção ele levanta e sai correndo como antes; com Agachar segurado junto, anda/corre agachado.',
+        'Soltar a direção com Correr segurado: ele agacha assim que parar. Chocando, em slide, no ar ou agarrado nada muda, e o pulo a partir dali é o pulo comum.',
+        'Vale para todos os bonecos, no globo e no Pátio. Na escala Estrela, tocar parado com Correr segurado passa a soar na dinâmica de agachado (p).',
+      ] },
       { title: 'Pátio: partida com times', items: [
         'Novo grupo Partida na paleta do Modo editor, com quatro elementos: Gerenciador de partida, Botão de partida, Placa de time e Ninho de almas. Um Pátio com um Gerenciador passa a ter partida; sem ele, nada muda.',
         'A partida tem quatro fases: espera, contagem regressiva, valendo e resultado. No topo da tela aparecem o relógio e os pontos de cada time (ou os três melhores, em Cada um por si).',
