@@ -18,7 +18,7 @@
 | Piano roll, seções e slides | [Editor](docs/mechanics/editor.md) e [Arranjo global](docs/mechanics/arrangement.md) |
 | Globo, cidades e popups | [Mapa](docs/mechanics/map.md) |
 | Galinha: movimento, pulo, shocking jump, portais do globo | [Movimento da galinha](docs/mechanics/chicken/movement.md) |
-| Galinha: point and click (andar até o ponto clicado, escalando ou descendo conforme a altura do clique) | [Point and click](docs/mechanics/chicken/point-and-click.md) |
+| Galinha: point and click (andar até o ponto clicado, escalando ou descendo conforme a altura do clique, também agarrada na parede) | [Point and click](docs/mechanics/chicken/point-and-click.md) |
 | Galinha: paredes, teto e limites escaláveis, plataformas e fios por baixo, trocar e inverter de lado, Chocar agarrada, cair do grab por dano | [Paredes, teto e fios](docs/mechanics/chicken/climbing.md) |
 | Galinha: controles, teclado, gamepad e Ajustes | [Controles da galinha](docs/mechanics/chicken/controls.md) |
 | Galinha: analógicos (zona morta, ímãs, caminhada lenta, profundidade da mira pelo analógico de movimento) | [Analógicos](docs/mechanics/chicken/analog.md) |
@@ -110,7 +110,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Galinha: analógicos](docs/mechanics/chicken/analog.md) | 4 KB |
 | [Galinha: controles de toque](docs/mechanics/chicken/touch.md) | 12 KB |
 | [Galinha: movimento, globo e portais](docs/mechanics/chicken/movement.md) | 27 KB |
-| [Galinha: point and click](docs/mechanics/chicken/point-and-click.md) | 5 KB |
+| [Galinha: point and click](docs/mechanics/chicken/point-and-click.md) | 8 KB |
 | [Galinha: paredes, teto, plataformas por baixo e fios](docs/mechanics/chicken/climbing.md) | 17 KB |
 | [Pintinhos: espécie, estilos, IA de seguir, captura e online](docs/mechanics/chicken/chicks.md) | 6 KB |
 | [Personagens: Pig e Ken](docs/mechanics/chicken/characters.md) | 23 KB |

@@ -25,6 +25,7 @@ import { clingAnim, clingSpeedLimit } from './cling-brood'
 import { autoWalkArrived, autoWalkGrabs, autoWalkHeldStill, autoWalkHold, cancelsAutoWalk, type AutoWalkHold } from './auto-walk'
 import { crossDirection, crossFloor, hangSwitch, standSwitch, wallSwitch } from './side-switch'
 import { crossingBranch } from './line-crossing'
+import { autoWalkAirCoast, autoWalkAtHeight, autoWalkFromWall } from './auto-walk'
 import { shockingAirLegPose } from './shocking-pose'
 import { magnetVector } from './analog-magnet'
 import { createThrowTransition } from './throw-transition'
@@ -709,7 +710,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // Crouch, Run and Brood only change how she walks there (auto-walk.ts). A scene click holds Up (clicked above her
     // feet) or Crouch (at or below them) for her all the way there; grabbed on the way, she keeps going on the surface
     if (goal && (Lh || Rh || J || Uin || S.held || (S.cl && !goal.hold))) goal = null
-    const U = Uin || goal?.hold === 'up', C = Cin || goal?.hold === 'down'
+    let U = Uin || goal?.hold === 'up', C = Cin || goal?.hold === 'down'
     let jumpPressed = (J && !prevJump) || (tapped('jump') && !(J && prevJump))
     const crouchPressed = tapped('crouch') || (C && !S.prevCrouch)
     const downPressed = (Dk && !S.prevD) || tapped('down')
@@ -788,10 +789,17 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     let dir = inputDir
     // (a Crouch she holds herself on the way can keep her still on purpose; the click's never does)
     const auto = !!goal && goalStep(dt, autoWalkHeldStill(S.grounded && !S.cl, D, R.broodWalk, Cin, R.crouchSpeed))
+    // the walk ended in this step: the click's Up or Crouch ends with it (still held, Up would grab a wall right
+    // past the spot she arrived at)
+    if (!goal) { U = Uin; C = Cin }
     if (auto && !game.throwHeld) dir = Math.sign(goal!.x - (S.cl ? S.cl.px : S.x))
+    // (in the air she stops pushing when the air's braking covers what is left, and comes down on the spot)
+    if (auto && dir !== 0 && !S.grounded && !S.cl && autoWalkAirCoast(goal!.x - S.x, S.vx, R.deceleration * R.airControl)) dir = 0
+    // (a click near the wall she was grabbed on: only the Up or Crouch it holds moves her, straight along the wall)
+    if (auto && S.cl && goal!.along === S.cl.id) dir = 0
     // on the way to a clicked spot she goes up and down walls, never along a ceiling (round a box's bottom corner, or
-    // up a room's wall): she lets go of it and drops
-    if (auto && S.cl && S.cl.n[1] > 0.7 && !S.held) letGo(0, 0)
+    // up a room's wall): she lets go of it and drops; a click above her, away from the wall she was grabbed on, too
+    if (auto && S.cl && (S.cl.n[1] > 0.7 || goal!.drop) && !S.held) { goal!.drop = false; letGo(0, 0) }
     buildSegs(); heldDir = dir
     S.clCool = Math.max(0, (S.clCool || 0) - dt); S.dropT = Math.max(0, (S.dropT || 0) - dt);
     // a direction pressed against where she looks (on the screen): for a moment, Jump switches her to the other
@@ -1812,8 +1820,10 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // ---------- point-and-click: a click or tap sends her walking to that spot ----------
   // She gives up (back to idle) on arriving under it, when something stops her, or on any input of her own.
   // (hold: what a scene click holds for her on the way, see autoWalkHold; checkY and seen: where she was at the last
-  // stuck check, and the surfaces she was on, for a walk that climbs; onWall: on a wall in the last step)
-  let goal: { x: number; y: number; checkT: number; checkX: number; checkY?: number; portalId?: string; hold?: AutoWalkHold; seen?: string[]; onWall?: boolean } | null = null
+  // stuck check, and the surfaces she was on, for a walk that climbs; onWall: on a wall in the last step; along: the
+  // wall she was grabbed on at the click, when the click was near it: she goes to its height on that wall; drop: the
+  // click told her to let go of the wall she was grabbed on)
+  let goal: { x: number; y: number; checkT: number; checkX: number; checkY?: number; portalId?: string; hold?: AutoWalkHold; seen?: string[]; onWall?: boolean; along?: string; drop?: boolean } | null = null
   let tap: { id: number; x: number; y: number; t: number } | null = null
   const canPointAndClick = () => !game.gameMode && !remote && !portalEntry && (!devices || devices.includes('mouse'))
   // The portal button's walk is not the scene's point-and-click: it works in game mode too, for the mouse or touch owner.
@@ -1829,9 +1839,21 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const onTapUp = (e: PointerEvent) => {
     if (!tap || tap.id !== e.pointerId) return
     const t = tap; tap = null
-    if (Math.hypot(e.clientX - t.x, stageY(e.clientY) - t.y) > 8 || performance.now() - t.t > 600 || S.held || S.cl) return
-    const m = 40 * R.scale, y = stageY(e.clientY)
-    goal = { x: clamp(e.clientX, m, W - m), y, checkT: 0.3, checkX: S.x, checkY: S.y, hold: autoWalkHold(y, S.y), seen: [] }
+    if (Math.hypot(e.clientX - t.x, stageY(e.clientY) - t.y) > 8 || performance.now() - t.t > 600 || S.held) return
+    sceneGoal(e.clientX, stageY(e.clientY))
+  }
+  // A scene click's walk (the globe's tap, the Pátio's walkTo). Grabbed on a surface, the walk starts from where she
+  // is on it: on a wall, autoWalkFromWall says whether she goes along it to the click's height, lets go of it, or
+  // goes on like on a wall grabbed on the way; hanging from a ceiling she lets go and walks (both in step()).
+  function sceneGoal(px: number, py: number) {
+    const m = 40 * R.scale, c = S.cl, x = c ? c.px : S.x, y = c ? c.py : S.y
+    const hold = autoWalkHold(py, y)
+    goal = { x: clamp(px, m, W - m), y: py, checkT: 0.3, checkX: x, checkY: y, hold, seen: c ? [c.id] : [] }
+    if (c && c.n[1] <= 0.7) {
+      const way = autoWalkFromWall({ dx: px - x, out: Math.abs(c.n[0]) > 0.5 ? Math.sign(c.n[0]) : 0, hold, body: HEAD_TOP * R.scale, near: 60 * R.scale })
+      if (way === 'along') goal.along = c.id
+      else if (way === 'drop') goal.drop = true
+    }
     if (R.broodStandOnMove) S.broodLatch = false
   }
   window.addEventListener('pointerdown', onTapDown, true)
@@ -1844,8 +1866,10 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const g = goal!, c = S.cl, x = c ? c.px : S.x, y = c ? c.py : S.y
     const onWall = !!c && c.n[1] <= 0.7
     if (c && !g.seen?.includes(c.id)) g.seen?.push(c.id)
-    if (g.onWall && !c && Math.abs(g.x - x) < 40 * R.scale) { goal = null; return false }
+    // (a click near the wall she was grabbed on: she is there at its height, still grabbed, or where the wall ends)
+    if (g.onWall && !c && (g.along || Math.abs(g.x - x) < 40 * R.scale)) { goal = null; return false }
     g.onWall = onWall
+    if (c && g.along === c.id && autoWalkAtHeight(y, g.y, g.hold!, S.vx, R.acceleration)) { goal = null; return false }
     if (!onWall && autoWalkArrived(g.x - x, c ? 0 : S.vx, S.sliding ? R.slideFriction : R.deceleration, 6 * R.scale, S.grounded && !c)) { goal = null; return false }
     if (still) { g.checkT = 0.3; g.checkX = x; g.checkY = y }
     else if (S.grounded) {
@@ -2717,10 +2741,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     takeLandSlam() { const s = landSlam; landSlam = null; return s },
     diving() { return !S.grounded && S.vy > 0 && stepD && !S.held },
     walkTo(point) {
-      if (remote || portalEntry || S.held || S.cl) return
-      const p = local(point.x, point.y), m = 40 * R.scale
-      goal = { x: clamp(p.x, m, W - m), y: p.y, checkT: .3, checkX: S.x, checkY: S.y, hold: autoWalkHold(p.y, S.y), seen: [] }
-      if (R.broodStandOnMove) S.broodLatch = false
+      if (remote || portalEntry || S.held) return
+      const p = local(point.x, point.y)
+      sceneGoal(p.x, p.y)
     },
     isWalking: () => !!goal && !goal.portalId,
     stopWalk() { if (goal && !goal.portalId) goal = null },

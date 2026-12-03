@@ -14,6 +14,15 @@ const RECENT = [
         'No modo Local (ou quando o servidor não responde), o ícone aparece cortado por uma barra.',
         'Passe o mouse sobre o ícone para ver a qualidade, o Ping, o Jitter, a Perda de pacotes e quantas atualizações de posição dos outros chegam por segundo.',
       ] },
+      { title: 'Point and click: boneco agarrado na parede', items: [
+        'Corrigido: com o boneco agarrado numa parede (ou pendurado num teto), clicar no cenário não fazia nada. Agora o clique vale também ali.',
+        'Clique na parede em que ele está, ou bem ao lado dela: ele sobe ou desce pela parede até a altura do clique e fica ali, agarrado.',
+        'Clique no chão ou abaixo dele: ele desce pela parede e anda até o ponto. Clique do outro lado da parede e acima: ele sobe, passa por cima e segue.',
+        'Clique acima e longe, do lado em que ele está: ele solta a parede e vai até o ponto. Pendurado num teto, solta e anda.',
+        'Caindo a caminho do ponto, ele freia no ar e pousa em cima do ponto, em vez de passar dele.',
+        'Corrigido: às vezes a caminhada terminava com ele agarrado numa parede logo depois do ponto clicado.',
+        'Vale no Pátio (inclusive no andar do clique direito do Golpe) e no globo.',
+      ] },
     ],
   },
   {
