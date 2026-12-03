@@ -355,6 +355,9 @@ export function ChickenPatio() {
   const [rejoin, setRejoin] = useState(0)
   // the Pátio the address's ?room= belongs to (undefined: not known yet, the link's own)
   const roomFor = useRef<string | null | undefined>(undefined)
+  // the rooms this browser has been in (one of them gone when Online is turned on again is no news)
+  const roomsSeen = useRef(new Set<string>())
+  if (net.info?.roomId) roomsSeen.current.add(net.info.roomId)
   useEffect(() => {
     if (mode !== "online" || !patioKey) { void leavePatioOnline(); return }
     let alive = true
@@ -370,11 +373,21 @@ export function ChickenPatio() {
       if (urlRoom && !roomId) { setRoomInUrl(null); roomFor.current = null }
       // the default Pátio goes as "default", never left out: a join without patioId is matched by the game server
       // (filterBy patioId) to the oldest public room of any Pátio, and that room's live map came into this one
-      const r = await joinPatioOnline({
-        patioId: j.patio?.id ?? "default", roomId, token, name: j.name, chickens: j.chickens, looks: j.looks,
+      const join = (room: string | null) => joinPatioOnline({
+        patioId: j.patio?.id ?? "default", roomId: room, token, name: j.name, chickens: j.chickens, looks: j.looks,
         claimed: { name: j.patio?.name ?? null, creatorId: j.patio?.creatorId ?? null, godparentId: j.patio?.godparentId ?? null },
       })
+      let r = await join(roomId)
       if (!alive) return
+      // the address's room closed (everyone left: this browser went Local, or the link is old): it leaves the address
+      // and Online joins this Pátio's own lobby, a new one when there is none. Only a room never entered is news.
+      if (!r.ok && r.missing && roomId) {
+        setRoomInUrl(null); roomFor.current = null
+        r = await join(null)
+        if (!alive) return
+        if (r.ok && !roomsSeen.current.has(roomId)) setToast(t("Esse lobby não existe mais. Você entrou em outro lobby deste Pátio."))
+        if (r.ok) return
+      }
       if (!r.ok) { setToast(r.reason); changeLobby(s => ({ ...s, mode: "local" })) }
       if (!r.ok || !roomId) return
       // a room link of another Pátio: once the room says which, that Pátio opens (and joins this room again)

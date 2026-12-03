@@ -7,8 +7,17 @@ const RECENT = [
   {
     version: '2.23.0',
     date: '03/12/2026',
-    title: 'Ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
+    title: 'Ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse; lista de amigos ocultados e bolinha de online/offline na frente do nick; voltar de Local para Online cria um lobby novo',
     groups: [
+      { title: 'Amigos', items: [
+        'Nova seção “Amigos ocultados” no fim da lista de amigos (no globo, no Pátio e na partida): clique no título para abrir e em Mostrar para o amigo voltar à lista. Digitar o código ou o e-mail dele em Adicionar continua funcionando.',
+        'Bolinha na frente do nick de cada amigo: verde quando ele está com o jogo aberto, cinza quando não. Atualiza a cada minuto; quem fecha ou esconde a aba fica cinza em até 2 minutos e meio.',
+      ] },
+      { title: 'Pátio: lobby', items: [
+        'Corrigido: depois de entrar num lobby por convite (ou pelas setas de lobby), passar para Local e voltar para Online mostrava “Esse lobby não existe mais” e ficava preso no Local. Agora, se aquele lobby fechou, o Online entra no lobby do Pátio, criando um novo quando não há nenhum.',
+        'Quem abre um link de convite de um lobby que já fechou também entra no lobby do Pátio, com o aviso de que aquele não existe mais.',
+        'No painel Players, “Convidar dos meus amigos” e “Copiar link de convite” viraram linhas próprias abaixo de “Adicionar player local”, cada uma com o “+” na frente.',
+      ] },
       { title: 'Pátio online: conexão com o servidor', items: [
         'Novo ícone de sinal no lado esquerdo do botão Lobby/Local do cabeçalho. Online, acendem 3 arcos com a conexão boa (ping até 100 ms), 2 instável (até 200 ms) e 1 ruim (acima disso), em verde, amarelo e vermelho; perder pings também apaga arcos. Conectando, os arcos pulsam.',
         'No modo Local (ou quando o servidor não responde), o ícone aparece cortado por uma barra.',
