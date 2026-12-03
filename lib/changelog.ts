@@ -7,8 +7,14 @@ const RECENT = [
   {
     version: '2.23.0',
     date: '03/12/2026',
-    title: 'Ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
+    title: 'Ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse; teclas e botões desenhados no painel Controles e nas lousas',
     groups: [
+      { title: 'Teclas e botões desenhados', items: [
+        'O painel Controles mostra cada tecla e cada botão do gamepad como um desenho, no lugar do nome; passe o mouse no desenho para ver o nome. Vale também para a Harpa, a Bateria, o mouse (botões e roda) e a Câmera do Pátio. Com um gamepad PlayStation, os botões são os dele.',
+        'Quadro de lousa: o texto aceita marcas como [A], [SPACE], [pad:A] ou [mouse:L], que aparecem desenhadas em giz. No Editar da lousa, uma paleta de teclas, botões e mouse escreve a marca no lugar do cursor.',
+        'As lousas dos movimentos e as do Training room trocaram as palavras (“ESPAÇO”, “Controle: LT + A”) pelos desenhos, em todos os idiomas. Lousas já salvas com o texto antigo, sem edição, mudam sozinhas.',
+        'Os desenhos são da fonte PromptFont, de Shinmera (About → Credits).',
+      ] },
       { title: 'Pátio online: conexão com o servidor', items: [
         'Novo ícone de sinal no lado esquerdo do botão Lobby/Local do cabeçalho. Online, acendem 3 arcos com a conexão boa (ping até 100 ms), 2 instável (até 200 ms) e 1 ruim (acima disso), em verde, amarelo e vermelho; perder pings também apaga arcos. Conectando, os arcos pulsam.',
         'No modo Local (ou quando o servidor não responde), o ícone aparece cortado por uma barra.',

@@ -49,6 +49,9 @@ import { TreePanel } from "./tree-panel"
 import { SurfacePoints } from "./surface-points"
 import { GROUND_BIOMES, SURFACE_STYLE_LABELS, WALL_STYLES, defaultSurface, surfaceStyles, type SurfaceParams } from "@/lib/pigchicken/surfaces"
 import { usePatioPlacement, type PatioPlacementHandlers } from "./use-patio-placement"
+import { MARK_PALETTE, markGlyph } from "@/lib/input-glyphs"
+import { InputGlyph } from "@/components/ui/input-glyph"
+import { usePadStyle } from "@/hooks/use-pad-style"
 import { CHALK_TEXT_MAX, DEMO_IDS, GHOST_OFFSET, GHOST_REACH, TRAINING_DEMOS, chalkboardForDemo, type ChalkboardParams, type DemoId } from "@/lib/pigchicken/chalkboard"
 import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_OPTIONS, MINE_ACTIVATOR_STEPS, defaultMineActivator, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
 import { CHESS_RADII, CHESS_RANDOM, chessRadiusLabel, defaultChessTable, type ChessTableParams } from "@/lib/pigchicken/chess-table"
@@ -909,13 +912,33 @@ function ChalkboardFields({ board, onChange }: { board: ChalkboardParams; onChan
   const tr = useT()
   const gesture = useRef(0)
   const end = () => { gesture.current++ }
+  const padStyle = usePadStyle()
+  const area = useRef<HTMLTextAreaElement>(null)
+  // a key or button drawn on the board: its mark goes where the caret is (over the selection)
+  const insert = (mark: string) => {
+    const el = area.current
+    const [from, to] = el ? [el.selectionStart, el.selectionEnd] : [board.text.length, board.text.length]
+    const text = `${board.text.slice(0, from)}[${mark}]${board.text.slice(to)}`
+    if (text.length > CHALK_TEXT_MAX) return
+    onChange({ ...board, text }, "chalk-text")
+    const caret = from + mark.length + 2
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(caret, caret) })
+  }
   return <>
     <label className="grid gap-1">
       <span>{tr("Texto da lousa")}</span>
-      <textarea aria-label={tr("Texto da lousa")} value={board.text} maxLength={CHALK_TEXT_MAX} rows={6}
+      <textarea ref={area} aria-label={tr("Texto da lousa")} value={board.text} maxLength={CHALK_TEXT_MAX} rows={6}
         onChange={e => onChange({ ...board, text: e.target.value }, "chalk-text")}
         className="resize-y rounded-md border border-white/15 bg-[#0b110e] p-2 text-[#dfe8df] outline-none focus:border-primary" />
     </label>
+    <div role="group" aria-label={tr("Teclas e botões")} className="grid gap-1">
+      {MARK_PALETTE.map(({ device, marks }) => <div key={device} className="flex flex-wrap gap-0.5">
+        {marks.map(mark => <button key={mark} type="button" title={`[${mark}]`} onMouseDown={e => e.preventDefault()} onClick={() => insert(mark)}
+          className="flex h-7 w-7 items-center justify-center rounded bg-black/30 text-[#dfe8df] hover:bg-primary/25">
+          <InputGlyph char={markGlyph(mark, padStyle) ?? mark} name={mark} className="text-[24px]" />
+        </button>)}
+      </div>)}
+    </div>
     <label className="grid gap-1">
       <span>{tr("Fantasma")}</span>
       <StepSelect aria-label={tr("Movimento do fantasma")} value={board.demo} onChange={e => onChange(chalkboardForDemo(board, e.target.value as DemoId | ""))} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">

@@ -4,6 +4,8 @@ const { loadTs } = require('./helpers/music.cjs')
 const world = loadTs('lib/pigchicken/world.ts')
 const L = loadTs('lib/pigchicken/layout.ts')
 const C = loadTs('lib/pigchicken/chalkboard.ts')
+const LEGACY = loadTs('lib/pigchicken/chalkboard-legacy.ts')
+const G = loadTs('lib/input-glyphs.ts')
 const PS = loadTs('lib/pigchicken/patio-settings.ts')
 const T = loadTs('lib/pigchicken/example-training.ts')
 const SEED = loadTs('lib/pigchicken/example-seed.ts')
@@ -52,10 +54,37 @@ test('a move\'s script holds its actions for each stretch and nothing past its e
   }
 })
 
+test('the boards of the moves draw their keys and buttons, and a board saved with the old words gets them', () => {
+  const texts = [...C.DEMO_IDS.map(id => C.TRAINING_DEMOS[id].text), ...T.ITEMS_BOARDS.map(b => b.text)]
+  for (const text of texts) {
+    const parts = text.split('\n').flatMap(line => G.glyphParts(line))
+    // every mark is a known one (none is left in brackets), the gamepad's line starts with the gamepad itself
+    assert.ok(parts.some(p => typeof p !== 'string'), text)
+    assert.ok(parts.every(p => typeof p !== 'string' || !/[[\]]/.test(p)), text)
+    assert.ok(text.includes('\n[pad]  '), text)
+    assert.ok(text.length <= C.CHALK_TEXT_MAX, text)
+  }
+  // every old text leads to one of today's, and every one of today's has its old one
+  assert.deepEqual([...LEGACY.LEGACY_CHALK_TEXTS.values()].sort(), [...texts].sort())
+  const was = 'PULAR\nESPAÇO  pular\nno ar, ESPAÇO de novo:\npulo duplo\nControle: A'
+  assert.equal(C.normalizeChalkboard({ text: was }).text, C.TRAINING_DEMOS.jump.text)
+  assert.equal(C.normalizeChalkboard({ text: `2 · ${was}` }).text, `2 · ${C.TRAINING_DEMOS.jump.text}`)
+  // a text someone wrote stays as written, even one close to an old one
+  assert.equal(C.normalizeChalkboard({ text: `${was}!` }).text, `${was}!`)
+  // the Training room is born with today's texts
+  const boards = T.trainingLayout().elements.filter(e => e.kind === 'chalkboard').map(e => e.params.chalkboard.text)
+  assert.ok(boards.every(text => !/Controle: /.test(text)))
+  assert.equal(boards.filter(text => text.includes('[pad]')).length, texts.length)
+})
+
 test('the chalk text fits the board and the ghost shows only near it', () => {
   const small = C.chalkFit('A\nB', 420, 260), long = C.chalkFit('uma linha bem comprida '.repeat(4), 420, 260)
   assert.ok(small.size > long.size)
   assert.ok(long.size * 0.5 * 92 <= 420)
+  // a glyph counts as wider than a letter and makes its line taller: the text shrinks to keep fitting
+  assert.ok(C.chalkFit('[A][D][S][W][E][Q][R][F][A][D][S][W][E][Q][R][F]', 420, 260).size < C.chalkFit('ADSWEQRFADSWEQRF', 420, 260).size)
+  assert.ok(C.chalkFit('[A]\n[D]\n[S]\n[W]\n[E]\n[Q]', 420, 260).size < C.chalkFit('A\nD\nS\nW\nE\nQ', 420, 260).size)
+  assert.equal(C.chalkFit('[nada] x', 420, 260).size, C.chalkFit('.nada. x', 420, 260).size)
   const board = { x: 1000, y: 400, w: 400, h: 200 }
   const params = { reach: 300, ghostY: 250 }
   assert.equal(C.nearBoard(board, params, 1200, 930), true)

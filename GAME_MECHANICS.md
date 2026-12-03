@@ -21,6 +21,7 @@
 | Galinha: point and click (andar até o ponto clicado, escalando ou descendo conforme a altura do clique) | [Point and click](docs/mechanics/chicken/point-and-click.md) |
 | Galinha: paredes, teto e limites escaláveis, plataformas e fios por baixo, trocar e inverter de lado, Chocar agarrada, cair do grab por dano | [Paredes, teto e fios](docs/mechanics/chicken/climbing.md) |
 | Galinha: controles, teclado, gamepad e Ajustes | [Controles da galinha](docs/mechanics/chicken/controls.md) |
+| Símbolos de teclas, botões do gamepad e mouse (fonte PromptFont): painel Controles, marcas `[A]` / `[pad:A]` no texto do Quadro de lousa | [Símbolos de teclas e botões](docs/mechanics/input-glyphs.md) |
 | Galinha: analógicos (zona morta, ímãs, caminhada lenta, profundidade da mira pelo analógico de movimento) | [Analógicos](docs/mechanics/chicken/analog.md) |
 | Galinha: controles de toque no celular (posição dos botões, deslizar entre botões, Correr e Pular com analógico, Throw ao soltar, avatar no canto, tela como mira, analógico de mira) | [Controles de toque](docs/mechanics/chicken/touch.md) |
 | Pintinhos: espécie de ave menor, estilos de cor, bots que seguem a galinha, captura como almas e Pátio online | [Pintinhos](docs/mechanics/chicken/chicks.md) |
@@ -107,6 +108,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Admin e catálogos locais](docs/mechanics/admin.md) | 4 KB |
 | [Arranjo global e atribuições por peça](docs/mechanics/arrangement.md) | 18 KB |
 | [Galinha: controles, teclado, gamepad e ajustes](docs/mechanics/chicken/controls.md) | 29 KB |
+| [Símbolos de teclas e botões](docs/mechanics/input-glyphs.md) | 5 KB |
 | [Galinha: analógicos](docs/mechanics/chicken/analog.md) | 4 KB |
 | [Galinha: controles de toque](docs/mechanics/chicken/touch.md) | 12 KB |
 | [Galinha: movimento, globo e portais](docs/mechanics/chicken/movement.md) | 27 KB |
