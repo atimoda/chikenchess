@@ -7,8 +7,24 @@ const RECENT = [
   {
     version: '2.23.0',
     date: '03/12/2026',
-    title: 'Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
+    title: 'Partida no Pátio: Gerenciador de partida com times, Ninho de almas para depositar e placar, tudo editável, e lobbies e bases prontos para arrastar; Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
     groups: [
+      { title: 'Pátio: partida com times', items: [
+        'Novo grupo Partida na paleta do Modo editor, com quatro elementos: Gerenciador de partida, Botão de partida, Placa de time e Ninho de almas. Um Pátio com um Gerenciador passa a ter partida; sem ele, nada muda.',
+        'A partida tem quatro fases: espera, contagem regressiva, valendo e resultado. No topo da tela aparecem o relógio e os pontos de cada time (ou os três melhores, em Cada um por si).',
+        'Pontua quem deposita: parado no Ninho de almas do seu time, as almas saem das Gaiolas uma a uma e viram pontos. O Beija-flor-dourado vale os pontos do “Vale por” dele.',
+        'O Editar do Gerenciador tem todas as regras: times ou cada um por si, 2 a 4 times, times escolhidos nas Placas, pelo portal de nascimento ou sorteados, times equilibrados, começar sozinha ou por botão, jogadores necessários, contagem, duração, meta de pontos, morte súbita no empate, Beija-flor-dourado depositado encerra a partida, tempo do resultado, o que acontece com quem chega no meio e dano entre jogadores só com a partida valendo.',
+        'Portal de nascimento ganhou o campo Time. Quem chega nasce nos portais sem time (o lobby); ao começar, cada jogador pode ser levado ao portal do time dele e, depois do resultado, de volta ao lobby.',
+        'Colegas de time não se machucam (dá para ligar o dano entre colegas) e as almas caçadoras não roubam as almas de colegas. Uma flâmula da cor do time aparece sobre cada galinha.',
+        'Botão de partida: Usar nele começa a partida, cancela a contagem, encerra ou fecha o resultado, conforme a Ação escolhida. Ele acende em verde ou vermelho quando faz alguma coisa.',
+        'No Pátio online o dono do lobby decide a partida e todos veem o mesmo placar.',
+      ] },
+      { title: 'Pátio: lobbies e bases prontos', items: [
+        'Novo grupo “Lobbies e bases prontos” na paleta: um arraste põe vários elementos de uma vez, já nos lugares e com as regras certas.',
+        'Sete lobbies, um por tipo de jogo: Caça às Almas (2 times, 5 minutos), Corrida de almas (primeiro time a 30), Beija-flor-dourado (o dourado depositado encerra), Quatro times, Cada um por si, Partida rápida (começa sozinha com 2 jogadores e recomeça) e Contra o relógio (para jogar só).',
+        'Cada lobby é uma sala fechada de pedra com o Portal de nascimento, o Gerenciador já regulado, o Botão de partida e as Placas de time que aquele jogo usa. Quem chega ao Pátio passa a nascer dentro do lobby.',
+        'Quatro bases, uma por time: o Portal de nascimento do time, o Ninho de almas dele e uma Gaiola. Ponha uma base de cada time na arena.',
+      ] },
       { title: 'Pátio: Beija-flor-dourado', items: [
         'Novo elemento no Modo editor, no grupo Almas da paleta: a flor do Beija-flor-dourado. O pássaro nasce sobre a flor e passeia pelo Pátio pairando de ponto em ponto.',
         'Ele é dificílimo de pegar: quando um player chega perto, foge bem mais rápido do que a galinha corre, escolhendo a saída mais longe de todos, por cima se for preciso. Só o Passaguá, com lugar numa Gaiola, o captura.',

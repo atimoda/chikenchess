@@ -22,6 +22,7 @@ import { cleanDummies, type NetShareMsg } from './net-share'
 import { cleanStageAct, netStageStore, STAGE_ACT_MS, type NetStageAct } from './net-stages'
 import { chessNetOut, receiveChessNet, setChessRole } from './chess-table-store'
 import { goldNetOut, receiveGoldNet, setGoldRole } from './gold-bird-store'
+import { matchNetOut, receiveMatchNet, setMatchRole } from './soul-match-store'
 
 const FOES_MS = 100 // the owner's enemies: 10 times a second
 const FULL_MS = 2000 // and everything about them (also right after someone joins)
@@ -107,6 +108,8 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       setChessRole(role === 'off' || !netCan('share') ? 'local' : role, role === 'off' ? -1 : s.myPid!)
       // the Beija-flores-dourados: flown by the owner, the same way
       setGoldRole(role === 'off' || !netCan('share') ? 'local' : role)
+      // the Pátio's match: decided by the owner, the same way
+      setMatchRole(role === 'off' || !netCan('share') ? 'local' : role, role === 'off' ? -1 : s.myPid!)
       if (role === 'off') { mine.become('off', -1); return [] }
       const others = s.info!.players.filter(p => p.pid !== s.myPid)
       mine.become(netCan('mine') ? role : 'off', s.myPid!)
@@ -170,6 +173,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
           if (!sh || typeof sh !== 'object' || !others.some(p => p.pid === m.pid)) continue
           if (sh.ct) receiveChessNet(m.pid, sh.ct, m.pid === s.info!.ownerPid)
           if (sh.gb) receiveGoldNet(sh.gb, m.pid === s.info!.ownerPid)
+          if (sh.sm) receiveMatchNet(m.pid, sh.sm, m.pid === s.info!.ownerPid)
           if (role === 'follower' && m.pid === s.info!.ownerPid) {
             // the owner's items and dummies; the items it gave this browser's players, the ones already gone
             if (sh.items?.l) combat.importNetItems(cleanItems(sh.items.l, DEFAULT_ITEMS))
@@ -302,6 +306,9 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
         if (full) { chessOthers = key; lastChessFull = now }
         const ct = chessNetOut(full, now)
         if (ct) sendNetShare({ ct })
+        // the Pátio's match, with them: a follower's requests, the owner's match when it changes and whole now and then
+        const sm = matchNetOut(full)
+        if (sm) sendNetShare({ sm })
       }
       // the Beija-flores-dourados: where the owner's are, ~10 times a second
       if (role === 'owner' && netCan('share') && others.length && now - lastGold >= FOES_MS) {
@@ -321,7 +328,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       }
       return spawns
     },
-    dispose() { off(); mine.dispose(); if (role !== 'off') become('off'); setChessRole('local', -1); setGoldRole('local') },
+    dispose() { off(); mine.dispose(); if (role !== 'off') become('off'); setChessRole('local', -1); setGoldRole('local'); setMatchRole('local', -1) },
   }
 }
 export type NetWorldSync = ReturnType<typeof createNetWorldSync>

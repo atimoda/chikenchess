@@ -57,6 +57,7 @@
 | Pátio: Gaiolas (modelos e limite de almas, até três por player, captura, negação, espanto sem gaiola, soltar e trocar, contadores e avatares dos players, binds, Pátio online) | [Gaiolas](docs/mechanics/patio/cages.md) |
 | Pátio: pássaros e almas que exploram o mapa, lugares de pouso (árvores, plataformas, telhados, objetos), fuga das almas soltas dos outros players, poder de cagar | [Pássaros e almas que exploram](docs/mechanics/patio/birds-explore.md) |
 | Pátio: Beija-flor-dourado (flor do Modo editor, pássaro fujão com IA editável, alma que vale por várias) e almas caçadoras (“Caçar almas”: capturar almas livres, capturar ou libertar as dos rivais, velocidade e intervalo, Pátio online) | [Beija-flor-dourado e caçadoras](docs/mechanics/patio/gold-bird.md) |
+| Pátio: Partida (Gerenciador de partida e suas regras, Botão de partida, Placa de time, Ninho de almas, Portal de nascimento com Time, fases, times, depósito de almas, placar, colegas de time, Pátio online) e Lobbies e bases prontos de arrastar | [Partida](docs/mechanics/patio/soul-match.md) |
 | Pátio: biblioteca de almas (catálogo fixo, receitas raras, desenho de cada alma, coleção no navegador e na conta, painel com Receita, Inspiration e som, editor de fichas para admin) | [Biblioteca de almas](docs/mechanics/patio/soul-library.md) |
 | Pátio: Guia de pássaros (aves reais, a ave que inspira cada alma, cantos gravados e créditos, canto real das almas soltas) | [Guia de pássaros](docs/mechanics/patio/bird-guide.md) |
 | Pátio: como a galinha segura itens: eixo de giro, boca, mãos das asas, Arco e Flecha e editor de pontos | [Itens na asa](docs/mechanics/patio/held-items.md) |
@@ -163,6 +164,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Gaiolas](docs/mechanics/patio/cages.md) | 9 KB |
 | [Pátio: pássaros e almas que exploram, fuga, cagar](docs/mechanics/patio/birds-explore.md) | 10 KB |
 | [Pátio: Beija-flor-dourado e almas caçadoras](docs/mechanics/patio/gold-bird.md) | 9 KB |
+| [Pátio: Partida e lobbies prontos](docs/mechanics/patio/soul-match.md) | 13 KB |
 | [Pátio: biblioteca de almas](docs/mechanics/patio/soul-library.md) | 14 KB |
 | [Pátio: Guia de pássaros](docs/mechanics/patio/bird-guide.md) | 6 KB |
 | [Pátio: escalas dos instrumentos](docs/mechanics/patio/instrument-scales.md) | 28 KB |

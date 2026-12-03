@@ -194,6 +194,7 @@ export type Bullet = {
   ghost?: boolean // goes through walls and floating platforms (instruments' notes)
   bounces?: number // times it bounced off a "Rebate notas" surface
   remote?: boolean // another browser's shot (online): it flies and shows, never damages
+  pid?: number // that browser
   by?: string // the local player who fired it (the Grade de blocos counts whose note or shot it was)
   room?: ShotRoom // fired inside a house: it stops at that room's walls and touches nothing outside
   orbit?: Spin // a note spinning on one of the Hangdrum's balls (lib/pigchicken/note-orbit.ts)
@@ -227,7 +228,7 @@ export type Bolt = { x1: number; y1: number; x2: number; y2: number; t: number; 
 // hits: who it already hit on this leg. remote: another browser's (it only shows, back to where it left from: home)
 export type Flight = {
   x: number; y: number; vx: number; vy: number; angle: number; spin: number; owned: Owned; owner: string; back: boolean; left: number; speed: number
-  damage: number; push: number; hits: Set<number>; remote?: boolean; home?: { x: number; y: number }
+  damage: number; push: number; hits: Set<number>; remote?: boolean; pid?: number; home?: { x: number; y: number }
   // its curve (lib/pigchicken/return-flight.ts). dir: where it heads; launch: where it was thrown to; reach: how long
   // the way out is; aim: where its owner aims now; side: the side it bends to; bend: how much it bends now (radians
   // over a leg, with the side's sign; it follows the aim softly); far: how far it was when it turned back
@@ -252,7 +253,7 @@ export type Hook = {
   pull: number; damage: number; t: number; best: number; stall: number; scale: number; flew?: boolean; room?: ShotRoom; remote?: boolean; latched?: boolean; home?: { x: number; y: number }
 }
 // by: the local player who threw it (Dano entre jogadores leaves her out)
-export type Thrown = { x: number; y: number; vx: number; vy: number; spin: number; angle: number; owned: Owned; damage: number; hit: boolean; remote?: boolean; room?: ShotRoom; by?: string }
+export type Thrown = { x: number; y: number; vx: number; vy: number; spin: number; angle: number; owned: Owned; damage: number; hit: boolean; remote?: boolean; pid?: number; room?: ShotRoom; by?: string }
 // x: centre, y: bottom. dummy targets break in stages and stay wrecked until notes mend them; aliens and zombies are removed; buttons never fall
 // undead: what an alien leaves when its life runs out (lib/pigchicken/undead.ts); data is its UndeadState
 export type TargetKind = 'dummy' | 'alien' | 'zombie' | 'button' | 'undead'
@@ -813,7 +814,7 @@ export function createCombat() {
   // the other browsers' blows and pecks that reach this browser's players (Dano entre jogadores): each lands once, when
   // its time comes (t: s since it arrived), on the players here in its sector (a peck: along its cone, stopped by the
   // ground and the walls)
-  type RemoteBlow = { peck: boolean; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
+  type RemoteBlow = { pid?: number; peck: boolean; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
   const remoteBlows: RemoteBlow[] = []
   // where the current player's step leaves from (her shoulder): a blow that starts in it tells the others
   let stepOrigin = { x: 0, y: 0 }
@@ -875,6 +876,10 @@ export function createCombat() {
   // browser's shots and throws hurt the players here (its item's damage stands for it, as for its explosions). The
   // health and what zero does (the Filhote) are the engine's
   let pvp = false
+  // the players that do not hurt each other, nor hunt each other's souls: team mates of the Pátio's match
+  // (components/pigchicken/soul-match-play.ts). `alliedNet`: a player here and another browser's chickens
+  let allied: (a: string, b: string) => boolean = () => false
+  let alliedNet: (local: string, pid: number) => boolean = () => false
   // who each shot, blow or staff in the air already hurt (one hit on each player)
   const pvpHits = new WeakMap<object, Set<string>>()
   const firstPvpHit = (o: object, id: string) => {
@@ -884,8 +889,9 @@ export function createCombat() {
     s.add(id); return true
   }
   // the local player (not `skip`) whose body is at (x, y), `pad` px around it included
-  const playerAt = (x: number, y: number, pad = 0, skip?: string) =>
-    blastActors.find(a => a.id && a.id !== skip && x >= a.box.l - pad && x <= a.box.r + pad && y >= a.box.t - pad && y <= a.box.b + pad)
+  // (`pid`: the browser whose shot or blow it is: its team mates here are skipped too)
+  const playerAt = (x: number, y: number, pad = 0, skip?: string, pid?: number) =>
+    blastActors.find(a => a.id && a.id !== skip && !(skip !== undefined && allied(skip, a.id)) && !(pid !== undefined && alliedNet(a.id, pid)) && x >= a.box.l - pad && x <= a.box.r + pad && y >= a.box.t - pad && y <= a.box.b + pad)
   // another browser's chicken at (x, y): a shot from here stops there (that browser decides what it does)
   const netBodyHit = (x: number, y: number, pad = 0) => netBodies.find(c => x >= c.x - 45 - pad && x <= c.x + 45 + pad && y >= c.y - 200 - pad && y <= c.y + pad)
   const netBodyAt = (x: number, y: number, pad = 0) => !!netBodyHit(x, y, pad)
@@ -907,14 +913,14 @@ export function createCombat() {
         for (let r = 0; r <= b.reach; r += 3) {
           const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r
           if (y > ctx.groundY || boxAt(ctx.boxes, x, y)) break
-          const pal = playerAt(x, y, 0)
+          const pal = playerAt(x, y, 0, undefined, b.pid)
           if (pal?.id && !hit.has(pal.id)) { hit.add(pal.id); hurtPlayer(pal, b.damage, Math.cos(b.angle) * b.push, x, y) }
         }
       }
       return
     }
     for (const a of blastActors) {
-      if (!a.id) continue
+      if (!a.id || (b.pid !== undefined && alliedNet(a.id, b.pid))) continue
       const cx = (a.box.l + a.box.r) / 2, cy = (a.box.t + a.box.b) / 2, half = (a.box.r - a.box.l) / 2
       const dx = cx - b.x, dy = cy - b.y, dist = Math.hypot(dx, dy) - half
       let diff = Math.atan2(dy, dx) - b.angle
@@ -1120,7 +1126,7 @@ export function createCombat() {
     const a = actorOf(hit.id)
     if (!a) { k.phase = 'back'; return }
     k.ox = k.x - (a.box.l + a.box.r) / 2; k.oy = k.y - (a.box.t + a.box.b) / 2
-    if (pvp) hurtPlayer(a, k.damage, 0, k.x, k.y)
+    if (pvp && !allied(k.owner, hit.id)) hurtPlayer(a, k.damage, 0, k.x, k.y)
   }
   // the pull is over: a pulled player keeps a part of her speed, a pulled target falls from where it is (a zombie or
   // an undead stays there; an alien goes back to its row and a dummy to its post, as after a blast)
@@ -1160,7 +1166,7 @@ export function createCombat() {
               k.phase = 'pull'; k.t = 0; k.best = Infinity; k.stall = 0; k.hit = { kind: 'player', id: a.id }
               k.ox = k.x - (a.box.l + a.box.r) / 2; k.oy = k.y - (a.box.t + a.box.b) / 2
               burst(k.x, k.y, 6, '#9d9ca8', 150, 2); sound('block', null)
-              if (pvp) hurtPlayer(a, k.damage, 0, k.x, k.y)
+              if (pvp && !allied(k.owner, a.id)) hurtPlayer(a, k.damage, 0, k.x, k.y)
               continue
             }
             if (k.left <= 0) { k.phase = k.latched ? 'pull' : 'back'; k.t = 0 }
@@ -2203,7 +2209,7 @@ export function createCombat() {
         continue
       }
       if (s.k === 'hm') {
-        flights.push({ x: s.x, y: s.y, vx: Math.cos(s.a) * s.sp, vy: Math.sin(s.a) * s.sp, angle: s.a, spin: (Math.cos(s.a) >= 0 ? 1 : -1) * 24, owned: fresh(s.i), owner: '', back: false, left: s.rg, speed: s.sp, damage: 0, push: 0, hits: new Set(), remote: true, home: { x: s.x, y: s.y }, dir: launchDir(s.a, items[s.i].returnCurveMin), launch: s.a, reach: s.rg, side: curveSide(s.a), bend: curveSide(s.a) * Math.max(0, items[s.i].returnCurveMin) * DEG })
+        flights.push({ x: s.x, y: s.y, vx: Math.cos(s.a) * s.sp, vy: Math.sin(s.a) * s.sp, angle: s.a, spin: (Math.cos(s.a) >= 0 ? 1 : -1) * 24, owned: fresh(s.i), owner: '', back: false, left: s.rg, speed: s.sp, damage: 0, push: 0, hits: new Set(), remote: true, pid, home: { x: s.x, y: s.y }, dir: launchDir(s.a, items[s.i].returnCurveMin), launch: s.a, reach: s.rg, side: curveSide(s.a), bend: curveSide(s.a) * Math.max(0, items[s.i].returnCurveMin) * DEG })
         if (near && heard++ < 4) sounds.push({ kind: 'throw', item: null })
         continue
       }
@@ -2213,18 +2219,18 @@ export function createCombat() {
         if (pvp && !d.instrument && !room) {
           const n = Math.max(1, Math.ceil(Math.hypot(s.x2 - s.x1, s.y2 - s.y1) / 8))
           for (let k = 0; k <= n; k++) {
-            const x = s.x1 + (s.x2 - s.x1) * k / n, y = s.y1 + (s.y2 - s.y1) * k / n, a = playerAt(x, y, d.size)
+            const x = s.x1 + (s.x2 - s.x1) * k / n, y = s.y1 + (s.y2 - s.y1) * k / n, a = playerAt(x, y, d.size, undefined, pid)
             if (a) { hurtPlayer(a, d.damage, Math.sign(s.x2 - s.x1) * 120, x, y); break }
           }
         }
       }
       else if (s.k === 'th') {
-        thrown.push({ x: s.x, y: s.y, vx: s.vx, vy: s.vy, spin: s.sp, angle: s.a, owned: fresh(s.i), damage: 0, hit: false, remote: true, room })
+        thrown.push({ x: s.x, y: s.y, vx: s.vx, vy: s.vy, spin: s.sp, angle: s.a, owned: fresh(s.i), damage: 0, hit: false, remote: true, pid, room })
       } else {
         const note = s.n ? { midi: s.n.m, color: s.n.c, sym: s.n.s, wave: s.n.w, phase: rand(0, Math.PI * 2), voice: s.n.v as VoiceId } : undefined
         bullets.push({
           x: s.x, y: s.y, vx: s.vx, vy: s.vy, dist: 0, damage: 0, pierce: s.pi, hits: new Set(), size: s.sz, drop: s.dr, range: s.rg, item: s.i, t: 0,
-          explode: s.ex, explodeDamage: 0, explodePush: s.ep, fuse: s.fu, bounce: s.bo, note, ring: s.rn, ghost: s.gh, remote: true, room,
+          explode: s.ex, explodeDamage: 0, explodePush: s.ep, fuse: s.fu, bounce: s.bo, note, ring: s.rn, ghost: s.gh, remote: true, pid, room,
           ...(s.ob && pid !== undefined ? { orbit: remoteOrbit(s.ob, pid, s) } : {}),
         })
         // its note, softer than one's own (a sustained note let go flies silent: its sound ended when it was let go)
@@ -2500,7 +2506,7 @@ export function createCombat() {
     if (pvp && !b.note && !b.room && !b.float) {
       for (let k = 1; k <= steps; k++) {
         const x = px + (b.x - px) * k / steps, y = py + (b.y - py) * k / steps
-        const a = playerAt(x, y, b.size, b.remote ? undefined : b.by)
+        const a = playerAt(x, y, b.size, b.remote ? undefined : b.by, b.pid)
         if (a?.id) {
           if (pvpHits.get(b)?.has(a.id)) continue
           if (b.explode > 0 || dry) { b.x = x; b.y = y; return gone(x, y) }
@@ -2933,7 +2939,7 @@ export function createCombat() {
     })
     // Dano entre jogadores: the other players here in the blow's sector
     if (pvp && sw.damage > 0) for (const a of blastActors) {
-      if (!a.id || a.id === active || pvpHits.get(blow)?.has(a.id)) continue
+      if (!a.id || a.id === active || allied(active, a.id) || pvpHits.get(blow)?.has(a.id)) continue
       const cx = (a.box.l + a.box.r) / 2, cy = (a.box.t + a.box.b) / 2, half = (a.box.r - a.box.l) / 2
       const dx = cx - origin.x, dy = cy - origin.y, dist = Math.hypot(dx, dy) - half
       let diff = Math.atan2(dy, dx) - sw.angle
@@ -3429,14 +3435,14 @@ export function createCombat() {
       for (const t of targets) if (undeadBird(t) && (!t.mirror || !askedOfOwner(t) || !takenFoes.has(t.net!))) see({ target: t }, t.x, t.y - t.h / 2)
       return best
     }
-    for (const o of freed) if (o.owner !== f.owner && !o.portal && o.away === null && (!frees || looses(o.soul))) see({ soul: o }, o.x, o.y)
+    for (const o of freed) if (o.owner !== f.owner && !allied(f.owner, o.owner) && !o.portal && o.away === null && (!frees || looses(o.soul))) see({ soul: o }, o.x, o.y)
     for (const id of [active, ...loadouts.keys()]) {
-      const b = id !== f.owner ? bodyOf(id) : null
+      const b = id !== f.owner && !allied(f.owner, id) ? bodyOf(id) : null
       if (b && cagedPrey(id, frees)) see({ cage: id }, b.x, b.y - 90 * b.scale)
     }
     if (netAsks) {
-      for (const m of soulMirrors) if (m.asked === null && (!frees || looses(m.soul))) see({ mirror: m }, m.x, m.y)
-      for (const b of netBodies) if (b.pid !== undefined && b.slot !== undefined && (b.souls ?? 0) > 0 && !asked.has('g' + netIdFor(b.pid, b.slot))) see({ net: { pid: b.pid, slot: b.slot } }, b.x, b.y - 90)
+      for (const m of soulMirrors) if (m.asked === null && !alliedNet(f.owner, m.pid) && (!frees || looses(m.soul))) see({ mirror: m }, m.x, m.y)
+      for (const b of netBodies) if (b.pid !== undefined && b.slot !== undefined && !alliedNet(f.owner, b.pid) && (b.souls ?? 0) > 0 && !asked.has('g' + netIdFor(b.pid, b.slot))) see({ net: { pid: b.pid, slot: b.slot } }, b.x, b.y - 90)
     }
     return best
   }
@@ -3623,6 +3629,8 @@ export function createCombat() {
     setHurt(fn: ((amount: number, fromX: number) => void) | null) { hurtSelf = fn },
     // Configurações do Pátio → Dano entre jogadores
     setPvp(on: boolean) { pvp = on },
+    /** who does not hurt whom, nor hunts whose souls: two players here, and a player here with another browser's */
+    setAllies(local: (a: string, b: string) => boolean, net: (local: string, pid: number) => boolean = () => false) { allied = local; alliedNet = net },
     /** The Filhotes the notes can reach: each note that does fills a share of its music bar. */
     setBabies(list: { by?: string; box: BlastBox; fill: () => void }[]) { babies = list },
     /** Whether the local player `id` is a Filhote (what it can carry and do). */
@@ -3665,6 +3673,8 @@ export function createCombat() {
       flashCage(from.cage, 'lose')
       return soul
     },
+    /** the active player's Gaiolas lose every soul (a match begins) */
+    emptyCages() { for (const o of cagesOf(active)) if (o.cage?.souls.length) { o.cage.souls.length = 0; flashCage(o.cage, 'lose') } },
     get bagOfSouls() { return cages[0]?.cage?.souls ?? NO_SOULS },
     get cageDeny() { return cageDeny / CAGE_DENY },
     // the next cage comes to the front (the bind), or the one at `i` swaps places with the one in front (a press on it)
@@ -4091,8 +4101,8 @@ export function createCombat() {
         if (a.k !== 'pk' && a.k !== 'sw') continue
         // with its place and damage, it may reach the players here (Dano entre jogadores); a few at a time at most
         if (a.ox !== undefined && a.oy !== undefined && a.dm && remoteBlows.length < 32) {
-          if (a.k === 'pk') remoteBlows.push({ peck: true, t: 0, at: a.tm * PECK_CONTACT, x: a.ox, y: a.oy, angle: a.a, arc: a.ar ?? 0, reach: a.r, damage: a.dm, push: a.pu ?? 0 })
-          else remoteBlows.push({ peck: false, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
+          if (a.k === 'pk') remoteBlows.push({ pid, peck: true, t: 0, at: a.tm * PECK_CONTACT, x: a.ox, y: a.oy, angle: a.a, arc: a.ar ?? 0, reach: a.r, damage: a.dm, push: a.pu ?? 0 })
+          else remoteBlows.push({ pid, peck: false, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
         }
         const at = netBodies.find(b => b.pid === pid)
         if (at && at.x > view.l - 200 && at.x < view.r + 200 && heard++ < 2) sounds.push({ kind: 'swing', item: null })
@@ -4776,7 +4786,7 @@ export function createCombat() {
         }
         // Dano entre jogadores: it hits the other players here once (another browser's, with its item's damage)
         if (pvp && !t.hit && !t.room) {
-          const a = playerAt(t.x, t.y, 10, t.remote ? undefined : t.by)
+          const a = playerAt(t.x, t.y, 10, t.remote ? undefined : t.by, t.pid)
           if (a) { hurtPlayer(a, t.remote ? items[t.owned.item].throwDamage : t.damage, Math.sign(t.vx) * 220, t.x, t.y); t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200) }
         }
         const top = landing(tBoxes, t.x, py, t.y, b => b.solid !== false)
@@ -4807,7 +4817,7 @@ export function createCombat() {
             if (g.kind !== 'button') zap({ x: f.x, y: f.y }, [g], fd, false, f.owned)
           }
           // Dano entre jogadores: the other players here it crosses (another browser's, with its item's numbers)
-          const a = pvp ? playerAt(f.x, f.y, 16, f.remote ? undefined : f.owner) : undefined
+          const a = pvp ? playerAt(f.x, f.y, 16, f.remote ? undefined : f.owner, f.pid) : undefined
           if (a?.id && firstPvpHit(f, a.id)) hurtPlayer(a, f.remote ? fd.returnDamage : f.damage, Math.sign(f.vx || 1) * (f.remote ? fd.returnPush : f.push), f.x, f.y)
         }
         // it bends to the side she turned the aim to since the throw; the bend follows the aim in about a tenth of a

@@ -83,8 +83,11 @@ Ajuda nova das almas (`help: 'hunt'`), escolhida na ficha de qualquer alma pelo 
 - **Caça:** almas voando com players de outro navegador são pedidas a ele (tipo `s`, como o Passaguá). Almas nas gaiolas de uma galinha de outro navegador são pedidas com o tipo novo `g` (identificado pelo navegador e pelo lugar da galinha); a caçadora só vai até galinhas cujos contadores de gaiola mostram almas. Libertando, o pedido leva `r: 1`: o navegador do rival solta o pássaro lá e nada volta. Sem servidor que repasse os pedidos, a caçadora só caça o que é deste navegador.
 - Os pássaros soltos (aliens convertidos) são de cada navegador, então a caça de almas livres vale para os que este navegador mostra; os mortos-vivos do dono do lobby são pedidos a ele (tipo `f`).
 
+## Na partida do Pátio (03/12, v2.23.0)
+
+- **Times:** com uma partida de times no Pátio ([soul-match.md](soul-match.md)), “rival” é só quem é de outro time: a caçadora não rouba nem liberta as almas de colegas de time (salvo com “Dano entre colegas de time” ligado no Gerenciador). Sem partida, ou em Cada um por si, todo outro player é rival, como antes.
+- **Pontos:** depositado num Ninho de almas, o Beija-flor-dourado vale os pontos do “Vale por” dele e, com “Beija-flor-dourado depositado encerra a partida” ligado no Gerenciador, termina a partida.
+
 ## Ainda não implementado
 
-- Times: quando a moldura de partida existir, “rival” passa a ser só quem é de outro time.
 - Gaviões e águias com a mesma configuração de caça.
-- Regra de partida para o Beija-flor-dourado (por exemplo, encerrar a rodada ou valer pontos).

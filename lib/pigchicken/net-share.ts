@@ -8,7 +8,8 @@ import type { NetItemsMsg } from './net-items'
 // hits took (−) or gave (+) since it last said
 // ct: the Mesas de chickenchess (lib/pigchicken/chess-table-store.ts): a follower's requests, the owner's tables
 // gb: the Beija-flores-dourados (lib/pigchicken/gold-bird-store.ts): where the owner's are
-export type NetShareMsg = { items?: NetItemsMsg; dm?: [string, number][]; ct?: unknown; gb?: unknown }
+// sm: the Pátio's match (lib/pigchicken/soul-match-store.ts): a follower's requests, the owner's match
+export type NetShareMsg = { items?: NetItemsMsg; dm?: [string, number][]; ct?: unknown; gb?: unknown; sm?: unknown }
 
 const DUMMIES_MAX = 64
 /** the dummies' list as it arrived: [key, number] pairs with a short key and a number in range */
