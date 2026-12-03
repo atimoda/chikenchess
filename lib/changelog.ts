@@ -7,8 +7,13 @@ const RECENT = [
   {
     version: '2.23.0',
     date: '03/12/2026',
-    title: 'Ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
+    title: 'Ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse; segurar Correr com o boneco parado agacha',
     groups: [
+      { title: 'Movimento: Correr parado agacha', items: [
+        'Segurar Correr com o boneco parado no chão agora o deixa agachado, em vez de em pé. Ao apertar uma direção ele levanta e sai correndo como antes; com Agachar segurado junto, anda/corre agachado.',
+        'Soltar a direção com Correr segurado: ele agacha assim que parar. Chocando, em slide, no ar ou agarrado nada muda, e o pulo a partir dali é o pulo comum.',
+        'Vale para todos os bonecos, no globo e no Pátio. Na escala Estrela, tocar parado com Correr segurado passa a soar na dinâmica de agachado (p).',
+      ] },
       { title: 'Pátio online: conexão com o servidor', items: [
         'Novo ícone de sinal no lado esquerdo do botão Lobby/Local do cabeçalho. Online, acendem 3 arcos com a conexão boa (ping até 100 ms), 2 instável (até 200 ms) e 1 ruim (acima disso), em verde, amarelo e vermelho; perder pings também apaga arcos. Conectando, os arcos pulsam.',
         'No modo Local (ou quando o servidor não responde), o ícone aparece cortado por uma barra.',

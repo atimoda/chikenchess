@@ -22,6 +22,7 @@ import { CHICKEN_ACTIONS, isChickenControlsListening, readTouchMoveStick, touchM
 import { advanceShockingAirCharge, directionalJumpImpulse, shockingAirMultiplier } from './jump-impulse'
 import { grabDamageStep } from './grab-damage'
 import { clingAnim, clingSpeedLimit } from './cling-brood'
+import { motionState as groundOrAirState, runCrouches, type AirMode } from './motion-state'
 import { autoWalkArrived, autoWalkGrabs, autoWalkHeldStill, autoWalkHold, cancelsAutoWalk, type AutoWalkHold } from './auto-walk'
 import { crossDirection, crossFloor, hangSwitch, standSwitch, wallSwitch } from './side-switch'
 import { crossingBranch } from './line-crossing'
@@ -977,7 +978,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     }
 
     // vertical
-    let mode: string | null = null
+    let mode: AirMode | null = null
     if (!S.grounded) {
       let g = R.gravity * zoneGravity, term = R.terminalVelocity
       if (D) { g *= R.fastFall; term *= R.fastFall; mode = 'fastFall' }
@@ -1022,14 +1023,11 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // walking to a clicked spot never grabs the screen walls; holding Up for it, only the walls on the way (autoWalkGrabs)
     if (!S.shocking && tryCling(auto ? 0 : dir, U, upPressed, auto && goal?.hold === 'up' ? dir : 0)) return
     const speed = Math.abs(S.vx) * movementFactor()
-    let st: string
-    if (!S.grounded) st = mode || 'jump'
-    else if (brooding && !C) st = 'brood'
-    else if (S.sliding) st = 'slide'
-    else if (crouching) st = 'crouch'
-    else if (speed > 5) st = (RUN && speed > R.walkSpeed * 1.1) ? 'run' : 'walk'
-    else if (U) st = 'lookUp'
-    else st = 'idle'
+    // Correr held standing still crouches her too (motion-state.ts): only her state, by the speed she ends the frame
+    // with. Nothing above goes by it: a direction gets her up into the run with its own start impulse, and getting up
+    // from it is not the boost of standing up
+    const runCrouch = runCrouches({ run: RUN, dir, speed, grounded: !!S.grounded, brooding, sliding: !!S.sliding })
+    const st = groundOrAirState({ grounded: !!S.grounded, air: mode, brooding, crouchKey: C, sliding: !!S.sliding, crouching: crouching || runCrouch, run: RUN, up: U, speed, walkSpeed: R.walkSpeed })
     if (st !== S.prevState) sfx('st_' + st)
     S.prevState = st
     S.state = S.shocking ? 'shockingPrepare' : st
