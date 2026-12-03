@@ -7,8 +7,19 @@ const RECENT = [
   {
     version: '2.23.0',
     date: '03/12/2026',
-    title: 'Ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
+    title: 'Dinâmica pelo estado do boneco: o volume das notas de todo instrumento muda de Pianississimo a Fortississimo conforme ela choca, agacha, anda, corre, pula, voa, plana ou desliza, com tabela editável por instrumento; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
     groups: [
+      { title: 'Pátio: dinâmica pelo estado do boneco', items: [
+        'O que o boneco está fazendo agora muda o volume das notas de todo instrumento que ele carrega (antes só valia na escala Estrela do Piano de cauda): Chocando Pianississimo, Agachado Pianissimo, Agachado andando Mezzo-piano, Agachado correndo Pianissimo, Planando Piano, Parado e Andando Mezzo-piano, Correndo Mezzo-forte, Pulando Forte, Voando Fortissimo e Slide Fortississimo.',
+        'Voando é Pular segurado enquanto ele sobe; Planando é Pular segurado enquanto desce devagar; Pulando é estar no ar sem segurar Pular.',
+        'Forte é o volume que os instrumentos tinham até aqui: parado ou andando as notas ficam mais baixas que antes, e voando ou em slide ficam mais altas.',
+        'A dinâmica soma com o Volume pela distância da mira (e com a posição na corda, a profundidade do gatilho e a força na Bateria), sem substituir nenhum deles.',
+        'Nota segurada (Trompete, Trompa e o arco do violino): o volume acompanha o corpo enquanto a nota soa. Pular no meio da nota faz crescendo; agachar, diminuendo.',
+        'Em volta da mira, o disco de volume agora mostra o volume final e aparece em todo instrumento, com a marca da dinâmica atual (ppp a fff) embaixo.',
+        'Itens → nova seção “Dinâmica pelo estado” em cada instrumento: escolha a dinâmica de cada estado e, no +, acrescente parâmetros que mudam só naquele estado (notas simultâneas, rasgueado, duração da nota, oitava, velocidade do arpejo, vibrato, tremolo, velocidade da nota, harmonia, entre outros).',
+        'Violão: Chocando toca 4 notas simultâneas e Agachado 3 (nos outros estados, 2), como exemplo editável.',
+        'Piano de cauda: sentado, as binds continuam valendo como estados, agora pela tabela do próprio piano; Agachar passou de Piano para Pianissimo e existe o Fortississimo.',
+      ] },
       { title: 'Pátio online: conexão com o servidor', items: [
         'Novo ícone de sinal no lado esquerdo do botão Lobby/Local do cabeçalho. Online, acendem 3 arcos com a conexão boa (ping até 100 ms), 2 instável (até 200 ms) e 1 ruim (acima disso), em verde, amarelo e vermelho; perder pings também apaga arcos. Conectando, os arcos pulsam.',
         'No modo Local (ou quando o servidor não responde), o ícone aparece cortado por uma barra.',

@@ -68,6 +68,7 @@
 | Pátio: Trompa (instrumento de Metais com gravações reais de trompa, nota sustentada no clique ligada, notas seguradas em loop, síntese até as gravações chegarem) | [Trompa](docs/mechanics/patio/horn.md) |
 | Pátio: nota sustentada no clique do Trompete (a nota segue soando e sai devagar com rastro enquanto Atirar está apertado, volume pelo ponto de partida, slide de até 1 tom ao longo da célula, troca de célula começa outra nota, online) | [Nota sustentada](docs/mechanics/patio/sustain-note.md) |
 | Pátio: escala Estrela (12 notas numa estrela de hexágonos, eixo do trítono, realce da escala da zona, toque e arraste, RT analógico, dinâmica pelo movimento, acumulador no Correr: rajada, cascata, tercinas) | [Escala Estrela](docs/mechanics/patio/star-scale.md) |
+| Pátio: dinâmica pelo estado do boneco (chocando, agachado, planando, parado, correndo, pulando, voando, slide: volume das notas de Pianississimo a Fortississimo somado ao Volume pela distância, parâmetros do instrumento por estado, tabela por instrumento no painel Itens) | [Dinâmica pelo estado](docs/mechanics/patio/stance-dynamics.md) |
 | Pátio: Próxima variação (escala, tambor), os checkboxes “Incluir variações” das trocas de item, tambores e pentes das armas (na mira e em volta), a mira espacial dos instrumentos e itens e a Granada de pente infinito | [Variações dos itens](docs/mechanics/patio/item-variations.md) |
 | Pátio: bicada, mira, arremesso e bonecos de treino | [Combate](docs/mechanics/patio/combat.md) |
 | Pátio: Dano entre jogadores (chave por Pátio; tiros, golpes, arremessos e gancho de um player tiram vida dos outros; online) | [Dano entre jogadores](docs/mechanics/patio/pvp.md) |
@@ -171,6 +172,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Trompa](docs/mechanics/patio/horn.md) | 4 KB |
 | [Pátio: nota sustentada no clique do Trompete](docs/mechanics/patio/sustain-note.md) | 4 KB |
 | [Pátio: escala Estrela](docs/mechanics/patio/star-scale.md) | 7 KB |
+| [Pátio: dinâmica pelo estado do boneco](docs/mechanics/patio/stance-dynamics.md) | 6 KB |
 | [Pátio: Próxima variação, variações nas trocas e tambores](docs/mechanics/patio/item-variations.md) | 7 KB |
 | [Pátio: players, lobby, chat e online](docs/mechanics/patio/players-and-online.md) | 27 KB |
 | [Pátio online: itens e bonecos compartilhados](docs/mechanics/patio/online-share.md) | 4 KB |
