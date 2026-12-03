@@ -10,9 +10,9 @@ const box=(id='t1',x=0)=>({id,x,y:810,w:T.CHESS_TABLE_BOX.w,h:T.CHESS_TABLE_BOX.
 const near=()=>true
 
 test('Mesa de chickenchess: params, shape and the options a slam on the top steps through',()=>{
-  assert.deepEqual(T.defaultChessTable(),{city:'random',radius:1200})
-  assert.deepEqual(T.normalizeChessTable({city:'Leipzig!',radius:999}),{city:'random',radius:1200})
-  assert.deepEqual(T.normalizeChessTable({city:'leipzig',radius:0}),{city:'leipzig',radius:0})
+  assert.deepEqual(T.defaultChessTable(),{city:'random',radius:1200,prize:'winner'})
+  assert.deepEqual(T.normalizeChessTable({city:'Leipzig!',radius:999,prize:'both'}),{city:'random',radius:1200,prize:'winner'})
+  assert.deepEqual(T.normalizeChessTable({city:'leipzig',radius:0,prize:'loser'}),{city:'leipzig',radius:0,prize:'loser'})
   const el={x:100,y:810,w:440,h:190}
   const top=T.chessTop(el), left=T.chessStool(el,0), right=T.chessStool(el,1)
   assert.equal(top.top,1000-92)
@@ -35,7 +35,7 @@ test('Mesa de chickenchess: params, shape and the options a slam on the top step
   // the element of the editor: fixed size, its options kept, a solid top
   const e=L.normalizeElement({id:'c',kind:'chesstable',x:0,y:0,w:10,h:10,params:{chessTable:{city:'leipzig',radius:400}}})
   assert.equal(e.w,440); assert.equal(e.h,190)
-  assert.deepEqual(e.params.chessTable,{city:'leipzig',radius:400})
+  assert.deepEqual(e.params.chessTable,{city:'leipzig',radius:400,prize:'winner'})
   assert.equal(L.ELEMENT_DEFS.chesstable.group,'Jogos')
 })
 
@@ -70,6 +70,28 @@ test('Mesa de chickenchess: the queue, the bot and the bot\'s place',()=>{
   // the winner: the player of the winning side, none for a draw or the bot
   assert.equal(T.chessWinner(pair,'w'),'p1'); assert.equal(T.chessWinner(pair,'b'),'p2')
   assert.equal(T.chessWinner(pair,'draw'),null); assert.equal(T.chessWinner(bot,'b'),null)
+})
+
+test('Mesa de chickenchess: the Chave de ouro goes to whoever wins, or to whoever is checkmated',()=>{
+  const start={serial:1,city:'random'}
+  let s=T.chessTick(T.chessStart(T.chessUse(T.chessUse(T.idleChessTable(),0,'1:p1',0),1,'2:p1',10),20,start),20+T.CHESS_COUNTDOWN_MS)
+  const mate=T.chessResultOf(s,1,1,'w')
+  assert.equal(mate.match.end,'board')
+  // "Quem vence" (the default): the winning side
+  assert.equal(T.chessPrized(mate,'w'),'1:p1'); assert.equal(T.chessPrized(mate,'w','winner'),'1:p1')
+  // "Quem perde": the checkmated side; a draw gives nothing
+  assert.equal(T.chessPrized(mate,'w','loser'),'2:p1'); assert.equal(T.chessPrized(mate,'draw','loser'),null)
+  // giving up or leaving is no way to lose: nobody gets the key (the winner would, with "Quem vence")
+  const quit=T.chessQuit(s,'2:p1',30)
+  assert.equal(quit.match.result,'w')
+  assert.equal(T.chessPrized(quit,'w','loser'),null); assert.equal(T.chessPrized(quit,'w','winner'),'1:p1')
+  const left=T.chessQuit(s,'1:p1',30,'left')
+  assert.equal(T.chessPrized(left,'b','loser'),null)
+  // against the bot: checkmated by it, she gets the key; beating it gives nothing
+  let b=T.chessTick(T.chessStart(T.chessUse(T.chessUse(T.idleChessTable(),0,'1:p1',0),1,'1:p1',10),20,start),20+T.CHESS_COUNTDOWN_MS)
+  assert.equal(T.chessPrized(T.chessResultOf(b,1,1,'b'),'b','loser'),'1:p1')
+  assert.equal(T.chessPrized(T.chessResultOf(b,1,1,'w'),'w','loser'),null)
+  assert.equal(T.chessPrized(T.chessResultOf(b,1,1,'b'),'b','winner'),null)
 })
 
 test('Mesa de chickenchess: its music fades out to nothing at the radius, and 0 turns it off',()=>{

@@ -3,7 +3,7 @@
 // Players and lobby of the Pátio: the panel (local / online switch, one row per player with the input devices as
 // columns, Edit mode permission and Remove), the other local players' chickens and the lobby switcher of the header.
 import { useEffect, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, Crown, Link2, Plus, UserPlus, Users, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Crown, Plus, Users, X } from "lucide-react"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
 import { LOOK_ART, type ChickenLook } from "@/lib/chicken/look-art"
 import { connectedPads, inputDeviceLabel, inputDeviceText, sortDevices, type InputDeviceId } from "@/lib/chicken/input-devices"
@@ -275,22 +275,9 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
                 </tr>
               )
             })}
-            <tr className="border-t border-white/5">
-              <td className="px-3 py-1.5">
-                <button type="button" onClick={onAdd} disabled={full} aria-label={t("Add local player")} className="relative flex h-10 w-10 items-center justify-center rounded-full border-2 border-dashed border-white/25 text-[#93a79a] hover:border-primary hover:text-white disabled:opacity-40">
-                  <Plus className="h-5 w-5" />
-                </button>
-              </td>
-              <td colSpan={columns.length + 3} className="px-2 py-1.5">
-                <div className="flex flex-wrap items-center gap-x-1 text-[#b9c7b9]">
-                  <button type="button" onClick={onAdd} disabled={full} className="hover:text-white disabled:opacity-40">{t("Add local player")}</button>
-                  <span className="text-white/25">/</span>
-                  <button type="button" onClick={onInviteFriend} className="inline-flex items-center gap-1 hover:text-white"><UserPlus className="h-3.5 w-3.5" />{t("Invite friend")}</button>
-                  <span className="text-white/25">/</span>
-                  <button type="button" onClick={() => void copyLink()} className="inline-flex items-center gap-1 hover:text-white"><Link2 className="h-3.5 w-3.5" />{t("Copy link")}</button>
-                </div>
-              </td>
-            </tr>
+            <AddRow span={columns.length + 3} label={t("Add local player")} onClick={onAdd} disabled={full} />
+            <AddRow span={columns.length + 3} label={t("Invite from my friends")} onClick={onInviteFriend} />
+            <AddRow span={columns.length + 3} label={t("Copy invite link")} onClick={() => void copyLink()} />
           </tbody>
         </table>
       </div>
@@ -300,6 +287,22 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
         </p>
       )}
     </FloatingPanel>
+  )
+}
+
+// a way to bring someone in, as a row under the players: the dashed "+" where their avatar would be
+function AddRow({ span, label, onClick, disabled }: { span: number; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <tr className="border-t border-white/5">
+      <td className="px-3 py-1.5">
+        <button type="button" onClick={onClick} disabled={disabled} aria-label={label} className="relative flex h-10 w-10 items-center justify-center rounded-full border-2 border-dashed border-white/25 text-[#93a79a] hover:border-primary hover:text-white disabled:opacity-40">
+          <Plus className="h-5 w-5" />
+        </button>
+      </td>
+      <td colSpan={span} className="px-2 py-1.5">
+        <button type="button" onClick={onClick} disabled={disabled} className="text-[#b9c7b9] hover:text-white disabled:opacity-40">{label}</button>
+      </td>
+    </tr>
   )
 }
 

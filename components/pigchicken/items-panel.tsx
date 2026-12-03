@@ -25,6 +25,7 @@ import { useTuningVersion } from "@/hooks/use-game-defaults"
 import { saveDefaultItems } from "@/lib/admin/game-defaults-client"
 import { ItemPointsEditor } from "./item-points-editor"
 import { StaffPoseEditor } from "./staff-pose-editor"
+import { StanceEditor } from "./stance-editor"
 import { INSTRUMENT_SCALES, INSTRUMENT_SCALE_IDS } from "@/lib/pigchicken/instrument-scales"
 
 const FIRE_MODES: { value: FireMode; label: string }[] = [
@@ -37,11 +38,15 @@ const FIRE_MODES: { value: FireMode; label: string }[] = [
 
 // what each item uses; the wing has no ammo, projectile or throw; a consumable has its effect (and its doses), a slap and a
 // throw; the taco has no shots, but its blows are its ammo (Munição)
+// Dinâmica pelo estado do boneco (lib/pigchicken/stance-dynamics.ts): its own section, right after Música, for the
+// instruments she carries and the Piano de cauda (sitting at the Harpa or the Bateria her binds are theirs: no stance)
+const STANCE_GROUP = msg("Dinâmica pelo estado")
+const GROUPS = ITEM_PARAM_GROUPS.flatMap(g => (g === "Música" ? [g, STANCE_GROUP] : [g]))
 const CONSUMABLE_HIDES = ["Disparo", "Munição", "Projétil", "Espalhamento", "Manuseio", "Desenho", "Pontos", "Explosão", "Música", "Rebate"]
 const HIDDEN: Partial<Record<ItemId, string[]>> = {
   // a fixed instrument is never carried, thrown nor swung: only its notes (Projétil) and its music
-  pedalharp: ["Disparo", "Munição", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate"],
-  drumkit: ["Disparo", "Munição", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate"],
+  pedalharp: ["Disparo", "Munição", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate", STANCE_GROUP],
+  drumkit: ["Disparo", "Munição", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate", STANCE_GROUP],
   grandpiano: ["Disparo", "Munição", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate"],
   peck: ["Disparo", "Munição", "Projétil", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate"],
   bat: ["Disparo", "Projétil", "Espalhamento", "Explosão", "Efeito"],
@@ -168,7 +173,7 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
       <LockedFieldset>
-        {cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : ITEM_PARAM_GROUPS.filter(g => g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && (g !== "Música" || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && (g !== "Golpe forte" || ((isStaff(it) || sel === "chainBlow" || sel === "tailBlow") && !it.returnThrow && !it.grapple)) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => (
+        {cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : GROUPS.filter(g => g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && ((g !== "Música" && g !== STANCE_GROUP) || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && (g !== "Golpe forte" || ((isStaff(it) || sel === "chainBlow" || sel === "tailBlow") && !it.returnThrow && !it.grapple)) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => (
           <details key={g} open={!!open[g]} onToggle={e => { const v = (e.currentTarget as HTMLDetailsElement).open; setOpen(o => ({ ...o, [g]: v })) }} className="border-b border-white/10">
             <summary className="cursor-pointer px-4 py-3 text-[11px] font-semibold uppercase tracking-widest text-[#ffd166] hover:text-white">{g === "Golpe" && isStaff(it) ? t("Golpe rápido") : t(g)}</summary>
             <div className="grid gap-field px-4 pb-4">
@@ -271,6 +276,7 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
                     onReset={() => update(d => { d.volMin = DEFAULT_ITEMS[d.id].volMin; d.volMax = DEFAULT_ITEMS[d.id].volMax })} />
                 </>
               )}
+              {g === STANCE_GROUP && <StanceEditor item={it} base={base.stances} onChange={fn => update(d => fn(d.stances))} />}
               {g === "Hangdrum" && (
                 <label className="flex items-center justify-between gap-3" title={t("O timbre do hangdrum; a batida entre as notas é sempre a mesma")}>
                   <span>{t("Tipo de som")}</span>

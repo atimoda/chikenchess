@@ -30,7 +30,7 @@ As Gaiolas substituem a Bag of souls: as almas que o Passaguá captura ficam den
 - **No chão:** a gaiola guarda as almas. Quem pega leva as almas junto; elas passam a ser dele sem contar como captura nova na Biblioteca.
 - **Trocar de Pátio:** as gaiolas atravessam com o player, na mesma ordem e com as almas dentro ([Troca de mundo](editor.md)); as do chão ficam no Pátio anterior.
 - **Sair do jogo:** as gaiolas de um player local que sai caem onde ele estava, com o que têm dentro. Valem só durante a sessão; não são salvas.
-- **Merecimento do Baú:** conta as almas de todas as gaiolas de quem abre ([chests.md](chests.md)).
+- **Merecimento do Baú:** soma as almas de todas as gaiolas de quem abre ([chests.md](chests.md)). Cada alma conta 1; o Beija-flor-dourado conta o “Vale por” da flor dele (03/12, v2.23.0; `cageWorth`, [gold-bird.md](gold-bird.md)), ocupando um lugar só na gaiola.
 
 ## Na tela
 

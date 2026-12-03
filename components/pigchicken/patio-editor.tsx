@@ -18,8 +18,7 @@ import { isFreeBlock, isSpawnPortal, rebalanceSpawnPortals, setSpawnChance, spaw
 import { cn } from "@/lib/utils"
 import {
   ELEMENT_DEFS, HARD_KINDS, HORDE_BUTTONS, canHaveDepth, isMusicElement, isPowerElement, isSurfaceElement, defaultParams, HORDE_BUTTON_LABELS, LAYERS, LAYER_HINTS, LAYER_LABELS, createElement, elementBounds, elementsInWorld, layoutFloorBelow, occludesColliders,
-  looseFromRack, newElementId, normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, duplicatePortalPair, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout,
-} from "@/lib/pigchicken/layout"
+  looseFromRack, newElementId, normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, duplicatePortalPair, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout, isMatchElement } from "@/lib/pigchicken/layout"
 import { isFixedKind } from "@/lib/pigchicken/fixed-instruments"
 import { DUMMY_HP_RANGE } from "@/lib/pigchicken/dummies"
 import { TRAMPOLINE_ANGLE, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline"
@@ -54,7 +53,12 @@ import { InputGlyph } from "@/components/ui/input-glyph"
 import { usePadStyle } from "@/hooks/use-pad-style"
 import { CHALK_TEXT_MAX, DEMO_IDS, GHOST_OFFSET, GHOST_REACH, TRAINING_DEMOS, chalkboardForDemo, type ChalkboardParams, type DemoId } from "@/lib/pigchicken/chalkboard"
 import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_OPTIONS, MINE_ACTIVATOR_STEPS, defaultMineActivator, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
-import { CHESS_RADII, CHESS_RANDOM, chessRadiusLabel, defaultChessTable, type ChessTableParams } from "@/lib/pigchicken/chess-table"
+import { defaultGoldBird } from "@/lib/pigchicken/gold-bird"
+import { GoldBirdFields, GoldBirdThumb } from "./gold-bird-fields"
+import { KitThumb, MatchActionField, MatchManagerFields, MatchThumb, TeamField } from "./soul-match-fields"
+import { MATCH_TEAMS, defaultMatchRules } from "@/lib/pigchicken/soul-match"
+import { BASE_KITS, BASE_KIT_HINT, BASE_KIT_LABEL, LOBBY_KITS, LOBBY_KIT_DEFS, lobbyTakesBirths, matchKit, matchKitBox, type MatchKit } from "@/lib/pigchicken/match-kits"
+import { CHESS_PRIZES, CHESS_RADII, CHESS_RANDOM, chessRadiusLabel, defaultChessTable, type ChessPrize, type ChessTableParams } from "@/lib/pigchicken/chess-table"
 import { chessCityLabel, chessCityOrder } from "./draw/chess-table"
 import { GONG_FORGET, GONG_HITS, PLAYER_ACCURACY, PLAYER_HEARTS, defaultGong, defaultPlayer, type GongParams, type PlayerParams } from "@/lib/pigchicken/gong"
 import { BUILDING_COLUMNS, BUILDING_LANTERNS, BUILDING_ROOFS, defaultBuilding, type BuildingParams } from "@/lib/pigchicken/buildings"
@@ -194,14 +198,14 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     const left = dropLinks(layoutRef.current.elements.filter(e => e.id !== id && e.id !== partner?.id), id)
     commit({ ...layoutRef.current, elements: el.kind === 'spawn' ? rebalanceSpawnPortals(layoutRef.current.elements, left) : left }); select(null)
   }, [commit, select])
-  const append = useCallback((elements: LayoutElement[], worldPosition = true) => {
+  const append = useCallback((elements: LayoutElement[], worldPosition = true, then?: (elements: LayoutElement[]) => LayoutElement[]) => {
     const current = layoutRef.current
     if (current.elements.length + elements.length > LAYOUT_MAX_ELEMENTS) return false
     const added = elements.map(el => normalizeElement(worldPosition ? storeElementPosition(el, screens) : el)!)
     // a new Portal de nascimento takes an equal part of the chance of being born
-    const next = [...current.elements, ...added]
-    commit({ ...current, elements: added.some(isSpawnPortal) ? rebalanceSpawnPortals(current.elements, next) : next })
-    select(added[0].id)
+    const next = [...current.elements, ...added], shared = added.some(isSpawnPortal) ? rebalanceSpawnPortals(current.elements, next) : next
+    commit({ ...current, elements: then ? then(shared) : shared })
+    select((added.find(el => el.kind === 'matchmanager') ?? added[0]).id)
     return true
   }, [commit, screens, select])
   const duplicate = useCallback((el: LayoutElement) => {
@@ -233,6 +237,11 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
   const add = useCallback((el: LayoutElement) => {
     // "Par de portais" makes two; "Portal para outro Pátio" stands on its own
     append(el.kind === 'portal' && el.params.portalTarget === undefined ? createPortalPair(el.x + el.w / 2, el.y + el.h / 2) : [el])
+  }, [append])
+  // a lobby or a base of the match (match-kits.ts), all at once: who arrives is born in a lobby's portal
+  const addKit = useCallback((elements: LayoutElement[]) => {
+    const portal = elements.some(el => el.kind === 'matchmanager') ? elements.find(el => el.kind === 'spawn') : undefined
+    append(elements, true, portal ? next => lobbyTakesBirths(next, portal.id) : undefined)
   }, [append])
 
   const placement = usePatioPlacement((el, clientX, clientY) => {
@@ -426,7 +435,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
         : selectedTree
           ? <TreePanel key={sel.id} tree={selectedTree} dimensions={sel} worldX={sel.x + sel.w / 2} legacy={sel.kind === "tree" ? undefined : <ElementArt el={sel} />}
             onChange={(tree, step) => update({ ...sel, kind: "tree", params: { tree } }, step && `${sel.id}:${step}`)} onClose={() => setPanel("")} />
-          : <EditPanel key={sel.id} el={sel} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove(sel.id)} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} backdropScene={backdropScene}
+          : <EditPanel key={sel.id} el={sel} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove(sel.id)} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} backdropScene={backdropScene} matchOn={layout.elements.some(e => e.kind === "matchmanager")}
             portal={sel.kind === "portal" ? { hasPartner: !!portalPartner(sel, layout.elements), me, signedIn } : undefined}
             spawn={isSpawnPortal(sel) && spawnPortals.length > 1 ? {
               chance: spawnChances(spawnPortals)[spawnPortals.findIndex(p => p.id === sel.id)] ?? 0,
@@ -496,7 +505,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
         onZone={(el, zone, step) => { if (!el.locked) update({ ...el, params: { ...el.params, zone } }, step) }} onOpenZone={edit}
         onScene={setSceneZone} onSlam={setSceneZone} onOpenScene={s => { select(null); setScenePanel(s) }} />}
       {!inDock && sceneZonePanel}
-      {palette && <Palette active={active} onActive={onActive} onAdd={add} hidden={!!draft} draggingScenery={!!placement.ghost}
+      {palette && <Palette active={active} onActive={onActive} onAdd={add} onAddKit={addKit} hidden={!!draft} draggingScenery={!!placement.ghost}
         bindHouse={house => placement.bind(() => randomHouseElement(house.style), () => openDraft({ kind: "house", value: house }))}
         bindTree={tree => placement.bind(() => {
           const next = randomTree(tree.style)
@@ -739,7 +748,7 @@ function LayersPanel({ el, onChange, onClose }: { el: LayoutElement; onChange: (
 }
 
 // the Edit panel for elements that do not have their own customizer
-function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene }: { spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene }) {
+function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn }: { matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene }) {
   const tr = useT()
   const set = (p: ElementParams, step?: string) => onChange({ ...el, params: { ...el.params, ...p } }, step)
   const [msg, setMsg] = useState(el.params.message ?? "")
@@ -865,6 +874,12 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
         </label>
       )}
       {el.kind === "chesstable" && <ChessTableFields table={el.params.chessTable ?? defaultChessTable()} onChange={chessTable => set({ chessTable })} />}
+      {el.kind === "goldbird" && <GoldBirdFields bird={el.params.goldBird ?? defaultGoldBird()} onEnd={endSlider} onChange={(goldBird, step) => set({ goldBird }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "matchmanager" && <MatchManagerFields rules={el.params.match ?? defaultMatchRules()} onEnd={endSlider} onChange={(match, step) => set({ match }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "matchbutton" && <MatchActionField action={el.params.matchAction ?? "start"} onChange={matchAction => set({ matchAction })} />}
+      {el.kind === "teamsign" && <TeamField team={el.params.team ?? 0} onChange={team => set({ team })} />}
+      {el.kind === "soulnest" && <TeamField team={el.params.team ?? 0} free={tr("De qualquer um")} onChange={team => set({ team })} />}
+      {el.kind === "spawn" && matchOn && <TeamField team={el.params.team ?? -1} free={tr("Sem time")} onChange={team => set({ team: team === -1 ? undefined : team })} />}
       {el.kind === "mineactivator" && <MineActivatorFields activator={el.params.mineActivator ?? defaultMineActivator()} onChange={(mineActivator, step) => set({ mineActivator }, step && `${step}:${el.id}`)} />}
       {el.kind === "gong" && el.params.gong && <GongFields gong={el.params.gong} onChange={(gong, step) => set({ gong }, step && `${step}:${el.id}`)} />}
       {(el.kind === "jukebox" || el.kind === "vitrola") && <PlayerFields player={el.params.player ?? defaultPlayer()} onChange={(player, step) => set({ player }, step && `${step}:${el.id}`)} />}
@@ -1012,6 +1027,12 @@ function ChessTableFields({ table: t, onChange }: { table: ChessTableParams; onC
         {CHESS_RADII.map(r => <option key={r} value={r}>{chessRadiusLabel(r)}</option>)}
       </StepSelect>
     </label>
+    <label className="grid gap-1" title={tr("Quem recebe a Chave de ouro da partida. Com “Quem perde”, só leva a chave quem toma o xeque-mate: desistir ou sair não dá chave a ninguém.")}>
+      <span>{tr("Chave de ouro para")}</span>
+      <StepSelect aria-label={tr("Chave de ouro para")} value={t.prize} onChange={e => onChange({ ...t, prize: e.target.value as ChessPrize })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+        {CHESS_PRIZES.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
+      </StepSelect>
+    </label>
   </div>
 }
 
@@ -1069,7 +1090,8 @@ function SurfaceFields({ el, surface, onChange }: { el: LayoutElement; surface: 
 }
 
 // ---------- the palette: drag an element onto the Pátio ----------
-type Entry = { key: string; kind: ElementKind; label: string; params?: ElementParams; size?: { w: number; h: number }; fmt?: [string, Record<string, string>] }
+// (`kit`: a lobby or a base of the match, many elements in one drag; `hint`: what the card's title says)
+type Entry = { key: string; kind: ElementKind; label: string; params?: ElementParams; size?: { w: number; h: number }; fmt?: [string, Record<string, string>]; kit?: MatchKit; hint?: string }
 const pf = (key: string, vars: Record<string, string>): [string, Record<string, string>] => [key, vars]
 // a palette card's name in the current language: composed ones translate their parts, then the sentence
 const entryLabel = (entry: Entry, tr: (key: string, vars?: Record<string, string | number>) => string) =>
@@ -1088,6 +1110,12 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Alvos"), items: [{ key: "dummy", kind: "dummy", label: ELEMENT_DEFS.dummy.label }] },
   { group: msg("Treino"), items: [{ key: "chalkboard", kind: "chalkboard", label: ELEMENT_DEFS.chalkboard.label }] },
   { group: msg("Jogos"), items: [{ key: "chesstable", kind: "chesstable", label: ELEMENT_DEFS.chesstable.label }] },
+  { group: msg("Almas"), items: [{ key: "goldbird", kind: "goldbird", label: ELEMENT_DEFS.goldbird.label }] },
+  { group: msg("Partida"), items: (["matchmanager", "matchbutton", "teamsign", "soulnest"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
+  { group: msg("Lobbies e bases prontos"), items: [
+    ...LOBBY_KITS.map(kit => ({ key: `kit-${kit}`, kind: "matchmanager" as ElementKind, label: LOBBY_KIT_DEFS[kit].label, kit, hint: LOBBY_KIT_DEFS[kit].hint })),
+    ...BASE_KITS.map((kit, i) => ({ key: `kit-${kit}`, kind: "spawn" as ElementKind, label: `Base do time ${MATCH_TEAMS[i].name}`, fmt: pf(BASE_KIT_LABEL, { team: MATCH_TEAMS[i].name }), kit, hint: BASE_KIT_HINT })),
+  ] },
   { group: msg("Música"), items: (["zone", "lanes", "gong", "jukebox", "vitrola", "resetstone", "pedalharp", "drumkit", "grandpiano"] as const).map(k => ({ key: k, kind: k, label: ELEMENT_DEFS[k].label })) },
   // the Templo do Gongo's pieces: its halls and its gong
   { group: msg("Templo"), items: [
@@ -1109,6 +1137,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
 
 function Thumb({ entry }: { entry: Entry }) {
   const d = ELEMENT_DEFS[entry.kind]
+  if (entry.kit) return <KitThumb kit={entry.kit} />
   // the item's own art (an SVG fragment in its box; the instruments are drawings placed inside it)
   const item = entry.kind === "rack" ? entry.params?.item : undefined
   if (item && ITEM_SVG[item] && ITEM_BOX[item]) {
@@ -1128,6 +1157,8 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "chest") return <ChestThumb rarity={entry.params?.chest?.rarity ?? "simple"} />
   if (entry.kind === "spawn") return <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#7cc4ff] bg-blue-950/60 shadow-[0_0_6px_#408cff]"><span className="h-2 w-2 rounded-full bg-[#ffd166]" /></span>
   if (entry.kind === "chalkboard") return <span aria-hidden="true" className="block h-7 w-11 rounded-[3px] border-[3px] border-[#7a4f27] bg-[#2f5b3f]" />
+  if (entry.kind === "goldbird") return <GoldBirdThumb />
+  if (entry.kind === "matchmanager" || entry.kind === "matchbutton" || entry.kind === "teamsign" || entry.kind === "soulnest") return <MatchThumb kind={entry.kind} />
   if (entry.kind === "chesstable") return <span aria-hidden="true" className="relative block h-8 w-12">
     <span className="absolute left-[10px] right-[10px] top-[9px] h-1 bg-[repeating-linear-gradient(90deg,#e9dcc4_0_3px,#3b2b22_3px_6px)]" />
     <span className="absolute left-[8px] right-[8px] top-[13px] h-1.5 rounded-sm bg-[#8d5a36]" />
@@ -1251,9 +1282,9 @@ const DOCK_SIDES: { side: DockSide; label: string; Icon: LucideIcon }[] = [
   { side: "right", label: msg("à direita"), Icon: PanelRight },
 ]
 
-function Palette({ active, onActive, onAdd, bindHouse, bindTree, canAddScenery, hidden, draggingScenery, soundLayer, onSoundLayer, onSoundLevel, shortcuts, extraTab, floorBelow, chestAt, onInsert, onClose, undo, redo, canUndo, canRedo }: {
+function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAddScenery, hidden, draggingScenery, soundLayer, onSoundLayer, onSoundLevel, shortcuts, extraTab, floorBelow, chestAt, onInsert, onClose, undo, redo, canUndo, canRedo }: {
   active: boolean; onActive?: (on: boolean) => void
-  onAdd: (el: LayoutElement) => void; bindHouse: (house: HouseParams) => PatioPlacementHandlers
+  onAdd: (el: LayoutElement) => void; onAddKit: (elements: LayoutElement[]) => void; bindHouse: (house: HouseParams) => PatioPlacementHandlers
   bindTree: (tree: TreeParams) => PatioPlacementHandlers
   canAddScenery: boolean; hidden: boolean; draggingScenery: boolean
   soundLayer: number; onSoundLayer: () => void; onSoundLevel?: (percent: number) => void
@@ -1317,12 +1348,16 @@ function Palette({ active, onActive, onAdd, bindHouse, bindTree, canAddScenery, 
     const over = document.elementsFromPoint(e.clientX, e.clientY).some(n => n.closest?.("aside, header"))
     const chest = over ? null : chestUnder({ ...drag, x: e.clientX, y: e.clientY })
     if (chest) onInsert(chest, drag.entry.params!.item!)
-    else if (!over) {
+    else if (!over && drag.entry.kit) {
+      // a lobby or a base: on the floor right under it, or (none near) where it was dropped, its foot at the pointer
+      const p = screenToWorld(e.clientX, e.clientY), floor = floorBelow(p.x, p.y)
+      onAddKit(matchKit(drag.entry.kit, p.x, floor - p.y <= KIT_SNAP ? floor : p.y))
+    } else if (!over) {
       const p = screenToWorld(e.clientX, e.clientY)
       const el = createElement(drag.entry.kind, p.x, p.y, drag.entry.params)
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
-      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
+      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)
       // postes and torres in their model's proportions, planted on the floor under where they were dropped
       if (el.params.power) {
@@ -1340,7 +1375,7 @@ function Palette({ active, onActive, onAdd, bindHouse, bindTree, canAddScenery, 
   const entryGroup = (g: (typeof ENTRIES)[number]) => (
     <PaletteSection key={g.group} title={tr(g.group)}>
       {g.items.map(entry => (
-        <button key={entry.key} type="button" title={tr("Arraste para o Pátio: {label}", { label: entryLabel(entry, tr) })} className={PALETTE_CARD}
+        <button key={entry.key} type="button" title={entry.hint ? tr(entry.hint) : tr("Arraste para o Pátio: {label}", { label: entryLabel(entry, tr) })} className={PALETTE_CARD}
           onPointerDown={start(entry)} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)}>
           <span className="flex h-9 items-center justify-center"><Thumb entry={entry} /></span>
           <span>{entryLabel(entry, tr)}</span>
@@ -1422,13 +1457,21 @@ function Palette({ active, onActive, onAdd, bindHouse, bindTree, canAddScenery, 
         : <FloatingPanel id="patio-palette" aria-label={tr("Elementos do Pátio")} initial={(vw, vh) => ({ x: 12, y: 64, w: Math.min(260, vw - 24), h: vw < 640 ? Math.min(300, vh * 0.38) : Math.min(560, vh - 80) })} minW={180} minH={140} className={cn("rounded-xl border border-[#ffd166]/40 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]", hidden && "hidden", draggingScenery && "pointer-events-none opacity-0")}>{body}</FloatingPanel>}
       {/* what is being dragged, at its real size in the world */}
       {drag && into && <InsertHint chest={into} entry={drag.entry} x={drag.x} y={drag.y} />}
-      {drag && d && !into && (
+      {drag?.entry.kit && <KitGhost kit={drag.entry.kit} x={drag.x} y={drag.y} />}
+      {drag && d && !into && !drag.entry.kit && (
         <div aria-hidden="true" className="pointer-events-none fixed z-[250] outline outline-2 outline-dashed outline-[#ffd166]" style={{ left: drag.x - d.w / 2, top: stageY(drag.y) - d.h / 2, width: d.w, height: d.h, opacity: 0.75 }}>
           {d.entity ? <div className="absolute inset-0 flex items-center justify-center bg-[#ffd166]/15"><Thumb entry={drag.entry} /></div> : <ElementArt el={{ kind: drag.entry.kind, params: previewParams(drag.entry), w: d.w, h: d.h }} editing />}
         </div>
       )}
     </>
   )
+}
+
+// a lobby or a base being dragged: the room it takes in the world, its foot at the pointer
+const KIT_SNAP = 160
+function KitGhost({ kit, x, y }: { kit: MatchKit; x: number; y: number }) {
+  const box = matchKitBox(kit), z = liveCamera.zoom
+  return <div aria-hidden="true" className="pointer-events-none fixed z-[250] flex items-center justify-center bg-[#ffd166]/10 outline outline-2 outline-dashed outline-[#ffd166]" style={{ left: x - (box.w * z) / 2, top: stageY(y) - box.h * z, width: box.w * z, height: box.h * z, opacity: 0.75 }}><KitThumb kit={kit} /></div>
 }
 
 // an item dragged over a Baú: the Baú lit in its rarity's colour and, at the pointer, the item with the "insert" mark

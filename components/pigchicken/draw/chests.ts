@@ -8,7 +8,7 @@ import { t as tr } from "@/lib/i18n"
 
 // the hint over the Baú a local player is next to (set every frame): the first player next to one shows theirs
 // key: the grab bind's name; block: what keeps it shut for them; souls: how many they have in their Gaiolas
-export const chestMarks = new Map<Chest, { key: string; block: "key" | "souls" | null; souls: number }>()
+export const chestMarks = new Map<Chest, { key: string; block: "key" | "chesskey" | "souls" | null; souls: number }>()
 
 const W = 84, BODY = 44, LID = 24
 
@@ -73,6 +73,14 @@ export function drawChest(ctx: Ctx, c: Chest, x: number, now: number) {
       ctx.fillStyle = trim; ctx.fillRect(lx - 8, ly + 2, 16, 13)
       ctx.strokeStyle = trimDark; ctx.lineWidth = 1; ctx.strokeRect(lx - 7.5, ly + 2.5, 15, 12)
       ctx.fillStyle = "#2a1d08"; ctx.beginPath(); ctx.arc(lx, ly + 7, 2, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(lx - 0.8, ly + 7, 1.6, 5)
+    } else if (c.params.lock === "chesskey") {
+      // a golden padlock with a crown on it: the Chave de ouro of the Mesa de chickenchess
+      ctx.strokeStyle = "#a8780f"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(lx, ly + 2, 5.5, Math.PI, 0); ctx.stroke()
+      ctx.fillStyle = "#ffd34a"; ctx.fillRect(lx - 8, ly + 2, 16, 13)
+      ctx.strokeStyle = "#a8780f"; ctx.lineWidth = 1; ctx.strokeRect(lx - 7.5, ly + 2.5, 15, 12)
+      ctx.fillStyle = "#6b4a06"; ctx.beginPath()
+      ctx.moveTo(lx - 5, ly + 12); ctx.lineTo(lx - 5, ly + 6); ctx.lineTo(lx - 2.5, ly + 9); ctx.lineTo(lx, ly + 5); ctx.lineTo(lx + 2.5, ly + 9); ctx.lineTo(lx + 5, ly + 6); ctx.lineTo(lx + 5, ly + 12)
+      ctx.closePath(); ctx.fill()
     } else if (c.params.lock === "souls") {
       // a round seal with the souls it asks for
       ctx.fillStyle = "rgba(10,18,15,0.92)"; ctx.beginPath(); ctx.arc(lx, ly + 9, 10, 0, Math.PI * 2); ctx.fill()
@@ -89,7 +97,7 @@ export function drawChest(ctx: Ctx, c: Chest, x: number, now: number) {
   // a local player is next to it: the bind to open it, or what it still asks of them
   const mark = chestMarks.get(c)
   if (mark && !c.open) {
-    const text = mark.block === "key" ? tr("precisa de chave") : mark.block === "souls" ? tr("almas nas gaiolas {have}/{need}", { have: mark.souls, need: c.params.souls }) : mark.key ? tr("{key}: abrir", { key: mark.key }) : tr("abrir")
+    const text = mark.block === "key" ? tr("precisa de chave") : mark.block === "chesskey" ? tr("precisa de Chave de ouro") : mark.block === "souls" ? tr("almas nas gaiolas {have}/{need}", { have: mark.souls, need: c.params.souls }) : mark.key ? tr("{key}: abrir", { key: mark.key }) : tr("abrir")
     ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"
     // under it, like the items' hint (over it the chicken would hide it)
     ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.7)"; ctx.strokeText(text, x, floor + 16)

@@ -9,19 +9,19 @@ import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule,
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdPhrase, birdsFor, pickBird, type BirdId, type BirdType, type UndeadMode } from './birds'
 import { birdPerchParams, perchEnd, perchSeekIn, perchSit, perchStart, perchStep, type PerchState, type PerchWorld } from './bird-perch'
-import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, newSoul, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
+import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
 import { SOUL_FLIGHT, createSoulBrain, soulErrandStep, soulFollowStep, spreadSouls, type SoulAir, type SoulBrain, type SoulFollowParams } from './soul-follow'
 import { newSoulRoam, roamLift, soulFleeStep, soulRoamStep, type SoulRoam } from './soul-roam'
 import { POOP, newPoop, poopFall, poopHits, poopKnock, poopUnder, poopWait, type Poop } from './poop'
-import { SOUL_ACT, actClockStep, actDone, actLerp, hinderOf, newActClock, songDue, type SoulActClock, type SoulActParams, type SoulHinder } from './soul-acts'
+import { SOUL_ACT, actClockStep, actDone, actLerp, hinderOf, huntOrder, newActClock, songDue, type SoulActClock, type SoulActParams, type SoulHinder } from './soul-acts'
 import { birdClips, guideBird } from './bird-guide'
 import { entryActParams, entryFollowParams, entryOf } from './soul-library'
 import { crossedTop, landing } from './box-tops'
 import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, newUndead, stepUndead, type UndeadParams, type UndeadState } from './undead'
 import { NOTE_GOOD, NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, type NoteShot, type NoteShotEvent } from './note-shots'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
-import { chestBlock, rollLoot, type ChestParams } from './chests'
-import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
+import { chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
+import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
 import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, isCage, isKey, isMineItem, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
 import type { WeaponSound } from './sfx'
@@ -43,7 +43,8 @@ import { SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, pushTrail, r
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
 import { starPath, starPoint, starCellAt } from './star-grid'
-import { DYNAMIC_VEL, NO_MOVES, bindDynamic, bodyDynamic, newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type Dynamic, type MoveBinds, type StarHand, type StarRun } from './star-play'
+import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type StarHand, type StarRun } from './star-play'
+import { DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
@@ -59,10 +60,9 @@ export type AimKind = 'point' | 'stick' | 'none'
 type StringNote = { held: Held | null; bullet: Bullet | null; base: number; from: number; r0: number; bend: number }
 // `late`: the plucks that wait their time (the front hand's, after the back hand's: "Atraso entre as mãos")
 // `star`: the Estrela's own (lib/pigchicken/star-play.ts): her hands over it, the run of Correr, when each cell was last
-// played (s of its `t`), the dynamic now, how long Pular has been held sitting and whether Atirar (or a trigger's
-// least push) was held last frame
-type StarPlay = { hands: StarHand[]; run: StarRun; struck: Map<number, number>; dyn: Dynamic; jumpFor: number; fireWas: boolean; t: number }
-const newStarPlay = (): StarPlay => ({ hands: [newStarHand(), newStarHand()], run: newStarRun(), struck: new Map(), dyn: 'mp', jumpFor: 0, fireWas: false, t: 0 })
+// played (s of its `t`), the dynamic now and whether Atirar (or a trigger's least push) was held last frame
+type StarPlay = { hands: StarHand[]; run: StarRun; struck: Map<number, number>; dyn: Dynamic; fireWas: boolean; t: number }
+const newStarPlay = (): StarPlay => ({ hands: [newStarHand(), newStarHand()], run: newStarRun(), struck: new Map(), dyn: 'mp', fireWas: false, t: 0 })
 type HarpState = { hands: StringHand[]; notes: Map<number, StringNote>; plucked: Map<number, number>; late: { index: number; r: number; due: number; bonus: number }[]; t: number; star: StarPlay }
 const newHarp = (): HarpState => ({ hands: [newStringHand(), newStringHand()], notes: new Map(), plucked: new Map(), late: [], t: 0, star: newStarPlay() })
 /**
@@ -120,7 +120,8 @@ export type NoteInfo = { midi: number; color: string; sym: string; wave: number;
 // the number this browser's chick goes by in the lobby; net: another browser's chick (pid: whose, id: its id in
 // the lobby), which is asked of that browser (catch: it hides here meanwhile)
 // push: shoves it (a Passaguá whose player carries no Gaiola); style: the chick's look, kept by its soul
-export type Catchable = { x: number; y: number; r: number; catch: () => void; id?: number; net?: { pid: number; id: number }; push?: (vx: number, vy: number) => void; style?: number }
+// soul: what it is as a soul (missing: a chick's; a Beija-flor-dourado gives its own, lib/pigchicken/gold-bird.ts)
+export type Catchable = { x: number; y: number; r: number; catch: () => void; id?: number; net?: { pid: number; id: number }; push?: (vx: number, vy: number) => void; style?: number; soul?: (id: number) => Soul }
 
 // a converted enemy leaving the scene: aliens become birds, zombies become happy people
 // birds: their type, where they circle or perch, their next whistle and when they leave
@@ -156,8 +157,15 @@ export type SoulPortal = { mode: 'enter' | 'arrive'; x: number; y: number; k: nu
 // out of the portal with them)
 export type WorldCarry = Record<string, { inv: Owned[]; cur: number; cages: { item: ItemId; cap: number; souls: Soul[] }[]; loose: Soul[] }>
 // an errand of a soul: fetching an item (fetch: on its way to it; carry: bringing it), a step under its owner's feet,
-// or something against her. t: s on it; item: the one it goes for or carries; side: the side of her it comes from
-export type SoulJob = { kind: 'fetch' | 'carry' | 'step' | Exclude<SoulHinder, 'own' | 'none' | 'detune'>; t: number; item?: Pickup; side?: 1 | -1 }
+// a hunt (hunt: on its way to its prey), or something against her. t: s on it; item: the one it goes for or carries;
+// side: the side of her it comes from; prey: what it hunts
+export type SoulJob = { kind: 'fetch' | 'carry' | 'step' | 'hunt' | Exclude<SoulHinder, 'own' | 'none' | 'detune'>; t: number; item?: Pickup; side?: 1 | -1; prey?: HuntPrey }
+// what a hunter goes for ("Caçar almas", lib/pigchicken/soul-acts.ts). Loose in the Pátio: a bird (critter) or an
+// undead bird (target). Somebody else's: a soul flying free with them (soul; online, another browser's: mirror) or
+// the souls in their Gaiolas (cage: a player of this browser; net: another browser's chicken)
+export type HuntPrey = { critter: Critter } | { target: Target } | { soul: FreeSoul } | { mirror: SoulMirror } | { cage: string } | { net: { pid: number; slot: number } }
+// another browser's chicken, online: slot: which of its browser's; souls: how many its Gaiolas keep
+export type NetBody = { x: number; y: number; pid?: number; slot?: number; souls?: number }
 export const FIRE_DENY = 0.3 // s the reticle shakes when Atirar is pressed while the weapon reloads
 export const CALLBACK_GAP = 0.2 // s between two souls called back
 export const CALLBACK_GUARD = 0.5 // s after letting one out before a press on the Gaiola can call them back
@@ -186,6 +194,7 @@ export type Bullet = {
   ghost?: boolean // goes through walls and floating platforms (instruments' notes)
   bounces?: number // times it bounced off a "Rebate notas" surface
   remote?: boolean // another browser's shot (online): it flies and shows, never damages
+  pid?: number // that browser
   by?: string // the local player who fired it (the Grade de blocos counts whose note or shot it was)
   room?: ShotRoom // fired inside a house: it stops at that room's walls and touches nothing outside
   orbit?: Spin // a note spinning on one of the Hangdrum's balls (lib/pigchicken/note-orbit.ts)
@@ -219,7 +228,7 @@ export type Bolt = { x1: number; y1: number; x2: number; y2: number; t: number; 
 // hits: who it already hit on this leg. remote: another browser's (it only shows, back to where it left from: home)
 export type Flight = {
   x: number; y: number; vx: number; vy: number; angle: number; spin: number; owned: Owned; owner: string; back: boolean; left: number; speed: number
-  damage: number; push: number; hits: Set<number>; remote?: boolean; home?: { x: number; y: number }
+  damage: number; push: number; hits: Set<number>; remote?: boolean; pid?: number; home?: { x: number; y: number }
   // its curve (lib/pigchicken/return-flight.ts). dir: where it heads; launch: where it was thrown to; reach: how long
   // the way out is; aim: where its owner aims now; side: the side it bends to; bend: how much it bends now (radians
   // over a leg, with the side's sign; it follows the aim softly); far: how far it was when it turned back
@@ -244,7 +253,7 @@ export type Hook = {
   pull: number; damage: number; t: number; best: number; stall: number; scale: number; flew?: boolean; room?: ShotRoom; remote?: boolean; latched?: boolean; home?: { x: number; y: number }
 }
 // by: the local player who threw it (Dano entre jogadores leaves her out)
-export type Thrown = { x: number; y: number; vx: number; vy: number; spin: number; angle: number; owned: Owned; damage: number; hit: boolean; remote?: boolean; room?: ShotRoom; by?: string }
+export type Thrown = { x: number; y: number; vx: number; vy: number; spin: number; angle: number; owned: Owned; damage: number; hit: boolean; remote?: boolean; pid?: number; room?: ShotRoom; by?: string }
 // x: centre, y: bottom. dummy targets break in stages and stay wrecked until notes mend them; aliens and zombies are removed; buttons never fall
 // undead: what an alien leaves when its life runs out (lib/pigchicken/undead.ts); data is its UndeadState
 export type TargetKind = 'dummy' | 'alien' | 'zombie' | 'button' | 'undead'
@@ -295,7 +304,7 @@ export type Pickup = { id: number; owned: Owned; x: number; y: number; vy: numbe
 // room: the house it stands in (only whoever is in there opens it)
 export type Chest = { id: string; x: number; y: number; params: ChestParams; open: boolean; lid: number; t: number; shake: number; room?: string }
 // what a player sees of the nearest closed Baú in reach: whether Pegar opens it, and what keeps it shut
-export type ChestNear = { chest: Chest; block: 'key' | 'souls' | null }
+export type ChestNear = { chest: Chest; block: ChestBlock | null }
 export type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number }
 // a peck's defence: while the beak is out, damaging notes and projectiles in its cone vanish in a little cloud
 export type ParryZone = { x: number; y: number; angle: number; reach: number; arc: number }
@@ -308,7 +317,8 @@ export type { Swing } from './swing'
 // species: her class's species ('pig', 'fox'): an empty hand of theirs hits with the chain or the tail
 // invLimits: the most items of each category she carries (instruments, weapons, utilities; Personagem → Inventário)
 // angle: the surface she clings to turned (radians, a wall or a ceiling she hangs from upside down); 0 standing
-export type Body = { x: number; y: number; face: number; scale: number; grounded: boolean; state: string; vx: number; angle?: number; species?: string; invLimits?: readonly number[] }
+// vy: her vertical speed (px/s, down positive; none: 0): flying up or gliding down (lib/pigchicken/stance-dynamics.ts)
+export type Body = { x: number; y: number; face: number; scale: number; grounded: boolean; state: string; vx: number; vy?: number; angle?: number; species?: string; invLimits?: readonly number[] }
 export type FrameInput = {
   fire: boolean; firePressed: boolean; melee: boolean; throwHeld: boolean; throwReleased: boolean
   // with melee: the Golpe desenhado let go in this frame (the move the wing makes); none: a plain blow of the combo
@@ -336,8 +346,9 @@ export type FrameInput = {
   // how deep the gamepad's Atirar (an analog trigger, RT) is pressed, 0..1 (0: not at all or no gamepad; a button that
   // only says on and off gives 1). The Estrela plays with its least push and is as loud as it is deep
   fireDepth?: number
-  // the movement binds held (Correr, Agachar, Chocar, Pular, Esquerda / Direita): the Estrela's accumulator, and its
-  // dynamics while she sits at a fixed instrument (lib/pigchicken/star-play.ts)
+  // the movement binds held (Correr, Agachar, Chocar, Pular, Esquerda / Direita): the Estrela's accumulator, Correr
+  // held for the stance of her body, and the stance itself while she sits at a fixed instrument
+  // (lib/pigchicken/stance-dynamics.ts)
   moves?: MoveBinds
 }
 
@@ -539,7 +550,22 @@ export function createCombat() {
   let kit: KitState = newKit()
   // where the reticle is, in world px (null: unknown, only the aim's angle): a deck's card flies there
   let aimPoint: { x: number; y: number } | null = null
-  const noteVol = (d: ItemDef) => aimVolume(d.volMin, d.volMax, aimReach)
+  // Dinâmica pelo estado do boneco (lib/pigchicken/stance-dynamics.ts): what her body is doing right now (null:
+  // sitting at a fixed instrument whose binds are its own, so the plain instrument plays), and for how long Pular has
+  // been held sitting
+  let stance: Stance | null = 'idle', seatJump = 0
+  const stanceDefs = new WeakMap<ItemDef, Partial<Record<Stance, ItemDef>>>()
+  // an instrument as it plays in her stance: its numbers with the stance's over them (the item itself when none change)
+  const staged = (d: ItemDef): ItemDef => {
+    if (!stance || !d.instrument) return d
+    let by = stanceDefs.get(d)
+    if (!by) stanceDefs.set(d, by = {})
+    return by[stance] ??= stanceItem(d, stance)
+  }
+  // what the stance's dynamic does to the loudness of an instrument's notes (1: Forte, or no stance)
+  const dynGain = (d: ItemDef) => (stance && d.instrument ? dynamicGain(d.stances[stance].dyn) : 1)
+  // an instrument's loudness right now: the aim's distance (Volume pela distância) times the stance's dynamic
+  const noteVol = (d: ItemDef) => aimVolume(d.volMin, d.volMax, aimReach) * dynGain(d)
   // the held instrument's scale (lib/pigchicken/instrument-scales.ts) and its notes for the aim right now
   const scaleOf = (h: Owned | null | undefined, d: ItemDef): InstrumentScale => scaleAt(d.instrument ? d.scales : undefined, h?.scale)
   // where along the Cordas soltas the aim is, in the aim's reach: the pointer's own place; a stick's push, from her
@@ -640,7 +666,8 @@ export function createCombat() {
   // ---------- Nota sustentada no clique (lib/pigchicken/sustain-note.ts) ----------
   // each player's note held now: the cell it began in, its sound (and the note under each sound, to slide it), its
   // notes in flight, the aim's reach when it began, the item's speed to let them go at and when it was last held
-  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; speed: number; seen: number }
+  // gain0, gain: what her stance's dynamic did to its loudness when it started and does now (the sound follows it)
+  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; speed: number; seen: number; gain0: number; gain: number }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
   // the held note let go: its sound fades, its trail stops and it flies off at the item's speed (cancel: it is gone
@@ -671,11 +698,14 @@ export function createCombat() {
       s.seen = clock
       const bend = slideBend(s.r0, aimReach) + tremBend + detuneNow()
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
+      // her stance changed while it rings: it swells or fades to the new dynamic
+      const gain = dynGain(d)
+      if (Math.abs(gain - s.gain) > 1e-3) { s.gain = gain; for (const v of s.voices) v.held?.setVolume?.(gain / s.gain0) }
       return
     }
     if (!s && !input.firePressed) return
     endSustain(active)
-    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, speed: d.speed, seen: clock }
+    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, speed: d.speed, seen: clock, gain0: dynGain(d), gain: dynGain(d) }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload) startReload() } return }
@@ -805,13 +835,13 @@ export function createCombat() {
   // the other browsers' blows and pecks that reach this browser's players (Dano entre jogadores): each lands once, when
   // its time comes (t: s since it arrived), on the players here in its sector (a peck: along its cone, stopped by the
   // ground and the walls)
-  type RemoteBlow = { peck: boolean; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
+  type RemoteBlow = { pid?: number; peck: boolean; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
   const remoteBlows: RemoteBlow[] = []
   // where the current player's step leaves from (her shoulder): a blow that starts in it tells the others
   let stepOrigin = { x: 0, y: 0 }
   const stopRemoteBeam = (key: string) => { remoteBeams.get(key)?.held?.stop(); remoteBeams.delete(key) }
   // the other browsers' chickens (world units): the zombies go for the nearest chicken, local or not
-  let netBodies: { x: number; y: number; pid?: number }[] = []
+  let netBodies: NetBody[] = []
 
   // sitting at a fixed instrument: it is what she holds (never in the inventory), until she gets up
   let seated: { seat: Seat; owned: Owned } | null = null
@@ -836,6 +866,8 @@ export function createCombat() {
   const removeHeld = () => { inv.splice(cur, 1); cur = inv.length }
   // the keys (Chave) in her inventory, and using one up (the stack goes when it is the last)
   const keyCount = () => inv.reduce((n, o) => n + (isKey(o.item) ? o.ammo : 0), 0)
+  // what she has to open a Baú with: her keys, her Chaves de ouro and the souls in her Gaiolas
+  const chestHas = () => ({ keys: keyCount(), chessKeys: inv.reduce((n, o) => n + (o.item === 'chesskey' ? o.ammo : 0), 0), souls: cageWorth(cages) })
   // one less of a stack (a key, a Chave dourada, a Bomba); the last one takes the item away
   const spend = (fits: (item: ItemId) => boolean) => {
     const i = inv.findIndex(o => fits(o.item) && o.ammo > 0)
@@ -849,7 +881,7 @@ export function createCombat() {
   const bareDef = (): ItemDef => lastBody?.species === 'pig' ? items.chainBlow : lastBody?.species === 'fox' ? items.tailBlow : items.wing
   // the strong blow charged with an empty hand (Pig, Ken) has no item: this stands in for it
   const BARE: Owned = { item: 'wing', ammo: 0, durability: 0 }
-  const def = (): ItemDef => { const h = held(); return h ? items[h.item] : bareDef() }
+  const def = (): ItemDef => { const h = held(); return h ? staged(items[h.item]) : bareDef() }
   // a Gaiola is born empty with its model's limit (cap: this one's own, a rack's or a loose item's)
   const fresh = (item: ItemId, cap?: number): Owned => ({ item, ammo: items[item].consumable ? Math.max(1, Math.min(CONSUMABLE_LIMITS[item] ?? 1, items[item].mag)) : items[item].mag, durability: items[item].durability, ...(items[item].cageSouls > 0 ? { cage: newCage(cageCap(cap, items[item].cageSouls)) } : {}) })
 
@@ -865,6 +897,10 @@ export function createCombat() {
   // browser's shots and throws hurt the players here (its item's damage stands for it, as for its explosions). The
   // health and what zero does (the Filhote) are the engine's
   let pvp = false
+  // the players that do not hurt each other, nor hunt each other's souls: team mates of the Pátio's match
+  // (components/pigchicken/soul-match-play.ts). `alliedNet`: a player here and another browser's chickens
+  let allied: (a: string, b: string) => boolean = () => false
+  let alliedNet: (local: string, pid: number) => boolean = () => false
   // who each shot, blow or staff in the air already hurt (one hit on each player)
   const pvpHits = new WeakMap<object, Set<string>>()
   const firstPvpHit = (o: object, id: string) => {
@@ -874,8 +910,9 @@ export function createCombat() {
     s.add(id); return true
   }
   // the local player (not `skip`) whose body is at (x, y), `pad` px around it included
-  const playerAt = (x: number, y: number, pad = 0, skip?: string) =>
-    blastActors.find(a => a.id && a.id !== skip && x >= a.box.l - pad && x <= a.box.r + pad && y >= a.box.t - pad && y <= a.box.b + pad)
+  // (`pid`: the browser whose shot or blow it is: its team mates here are skipped too)
+  const playerAt = (x: number, y: number, pad = 0, skip?: string, pid?: number) =>
+    blastActors.find(a => a.id && a.id !== skip && !(skip !== undefined && allied(skip, a.id)) && !(pid !== undefined && alliedNet(a.id, pid)) && x >= a.box.l - pad && x <= a.box.r + pad && y >= a.box.t - pad && y <= a.box.b + pad)
   // another browser's chicken at (x, y): a shot from here stops there (that browser decides what it does)
   const netBodyHit = (x: number, y: number, pad = 0) => netBodies.find(c => x >= c.x - 45 - pad && x <= c.x + 45 + pad && y >= c.y - 200 - pad && y <= c.y + pad)
   const netBodyAt = (x: number, y: number, pad = 0) => !!netBodyHit(x, y, pad)
@@ -897,14 +934,14 @@ export function createCombat() {
         for (let r = 0; r <= b.reach; r += 3) {
           const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r
           if (y > ctx.groundY || boxAt(ctx.boxes, x, y)) break
-          const pal = playerAt(x, y, 0)
+          const pal = playerAt(x, y, 0, undefined, b.pid)
           if (pal?.id && !hit.has(pal.id)) { hit.add(pal.id); hurtPlayer(pal, b.damage, Math.cos(b.angle) * b.push, x, y) }
         }
       }
       return
     }
     for (const a of blastActors) {
-      if (!a.id) continue
+      if (!a.id || (b.pid !== undefined && alliedNet(a.id, b.pid))) continue
       const cx = (a.box.l + a.box.r) / 2, cy = (a.box.t + a.box.b) / 2, half = (a.box.r - a.box.l) / 2
       const dx = cx - b.x, dy = cy - b.y, dist = Math.hypot(dx, dy) - half
       let diff = Math.atan2(dy, dx) - b.angle
@@ -1110,7 +1147,7 @@ export function createCombat() {
     const a = actorOf(hit.id)
     if (!a) { k.phase = 'back'; return }
     k.ox = k.x - (a.box.l + a.box.r) / 2; k.oy = k.y - (a.box.t + a.box.b) / 2
-    if (pvp) hurtPlayer(a, k.damage, 0, k.x, k.y)
+    if (pvp && !allied(k.owner, hit.id)) hurtPlayer(a, k.damage, 0, k.x, k.y)
   }
   // the pull is over: a pulled player keeps a part of her speed, a pulled target falls from where it is (a zombie or
   // an undead stays there; an alien goes back to its row and a dummy to its post, as after a blast)
@@ -1150,7 +1187,7 @@ export function createCombat() {
               k.phase = 'pull'; k.t = 0; k.best = Infinity; k.stall = 0; k.hit = { kind: 'player', id: a.id }
               k.ox = k.x - (a.box.l + a.box.r) / 2; k.oy = k.y - (a.box.t + a.box.b) / 2
               burst(k.x, k.y, 6, '#9d9ca8', 150, 2); sound('block', null)
-              if (pvp) hurtPlayer(a, k.damage, 0, k.x, k.y)
+              if (pvp && !allied(k.owner, a.id)) hurtPlayer(a, k.damage, 0, k.x, k.y)
               continue
             }
             if (k.left <= 0) { k.phase = k.latched ? 'pull' : 'back'; k.t = 0 }
@@ -1477,7 +1514,7 @@ export function createCombat() {
     throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; aimAngle: number; pumpT: number; swing: Swing | null; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
     beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null; beamHeld: Held | null; beamMidi: number; arpStep: number; arpIdle: number; phraseBase: number
     glissLast: number; glissSteps: number; hover: Pickup | null; hoverOwned: Pickup | null; lastBody: Body | null; consumption: Consumption; effects: Effect[]; cages: Owned[]; cageDeny: number; cageArm: number | null; fireDeny: number
-    trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
+    trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; stance: Stance | null; seatJump: number; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
   }
   const loadouts = new Map<string, Loadout>()
   let active = 'p1'
@@ -1531,18 +1568,18 @@ export function createCombat() {
   let soulAir: SoulAir | null = null
   const save = (): Loadout => ({
     peck, peckPrep, peckCool, inv: inv.slice(), cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, swingCombo, swingGap, heavyItem, heavyT,
-    beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, harp, stringAims, kit, seated, aimPoint,
+    beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint,
   })
   const blank = (): Loadout => ({
     peck: null, peckPrep: 0, peckCool: 0, inv: [], cur: 0, cooldown: 0, burstLeft: 0, reloadT: 0, bloom: 0, meleeCool: 0, kick: 0, throwT: 0, throwAngle: 0, throwItem: null, throwVoid: false, chargeT: 0, prevFire: false, fireHeldItem: null, fireResume: null, aimAngle: 0, pumpT: 0, swing: null, swingCombo: 0, swingGap: Infinity, heavyItem: null, heavyT: 0,
-    beam: null, beamHeld: null, beamMidi: 0, arpStep: 0, arpIdle: 0, phraseBase: 0, glissLast: 0, glissSteps: 0, hover: null, hoverOwned: null, lastBody: null, consumption: null, effects: [], cages: [], cageDeny: 0, cageArm: null, fireDeny: 0, trem: newTremolo(), tremBend: 0, tremReach: null, aimReach: 1, aimKind: 'none', harp: newHarp(), stringAims: null, kit: newKit(), seated: null, aimPoint: null,
+    beam: null, beamHeld: null, beamMidi: 0, arpStep: 0, arpIdle: 0, phraseBase: 0, glissLast: 0, glissSteps: 0, hover: null, hoverOwned: null, lastBody: null, consumption: null, effects: [], cages: [], cageDeny: 0, cageArm: null, fireDeny: 0, trem: newTremolo(), tremBend: 0, tremReach: null, aimReach: 1, aimKind: 'none', stance: 'idle', seatJump: 0, harp: newHarp(), stringAims: null, kit: newKit(), seated: null, aimPoint: null,
   })
   function useLoadout(id: string) {
     if (id === active) return
     loadouts.set(active, save())
     const l = loadouts.get(id) ?? blank()
     inv.splice(0, inv.length, ...l.inv)
-    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, harp, stringAims, kit, seated, aimPoint } = l)
+    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint } = l)
     active = id
   }
 
@@ -1656,18 +1693,19 @@ export function createCombat() {
     sound(legend ? 'chestLegend' : 'chest', null)
     burst(c.x, c.y - 50, legend ? 34 : 18, legend ? '#7cc4ff' : '#ffd76a', legend ? 320 : 220, 3)
   }
-  // Pegar at a Baú: shut for her (no key, not enough souls in her Gaiolas), it shivers and says why; otherwise
-  // it opens (a key is used up) and its items jump out, each line of the loot drawn by its chance
+  // Pegar at a Baú: shut for her (no key, no Chave de ouro, not enough souls in her Gaiolas), it shivers and says
+  // why; otherwise it opens (a key or a Chave de ouro is used up) and its items jump out, each line of the loot drawn by its chance
   function openChest(c: Chest) {
-    const block = chestBlock(c.params, { keys: keyCount(), souls: cageSouls(cages) })
+    const block = chestBlock(c.params, chestHas())
     const top = c.y - 70
     if (block) {
       c.shake = 0.35
       sound('locked', null)
-      addText(c.x, top - 16, block === 'key' ? tr('Precisa de uma chave') : tr('Almas nas gaiolas: {n}/{max}', { n: cageSouls(cages), max: c.params.souls }), '#ffb4a8')
+      addText(c.x, top - 16, block === 'key' ? tr('Precisa de uma chave') : block === 'chesskey' ? tr('Precisa de uma Chave de ouro') : tr('Almas nas gaiolas: {n}/{max}', { n: cageWorth(cages), max: c.params.souls }), '#ffb4a8')
       return
     }
     if (c.params.lock === 'key') useKey()
+    else if (c.params.lock === 'chesskey') spend(id => id === 'chesskey')
     openChestFx(c)
     if (netOn && chestOpens.length < 16) chestOpens.push(c.id)
     const loot = rollLoot(c.params.loot)
@@ -1799,7 +1837,7 @@ export function createCombat() {
       return
     }
     const open = hit.piece === 'hat' && hit.open !== undefined, piece: DrumPiece = open ? 'hatOpen' : hit.piece
-    const info = drumPiece(piece), vel = Math.max(0.05, Math.min(1, hit.vel))
+    const info = drumPiece(piece), vel = Math.max(0.05, Math.min(1, hit.vel * dynGain(d)))
     // (a Chimbal hit, open or closed, stops the open one still ringing)
     if (hit.piece === 'hat') { kit.hat?.stop(0.02); kit.hat = null }
     const sound = out.kit ? out.kit(piece, 0, vel, open ? hit.open : undefined, hit.roll) : (out.note('kit', info.gm, 0, d.noteLen, vel), null)
@@ -1873,7 +1911,7 @@ export function createCombat() {
       if (old.bullet) { const i = bullets.indexOf(old.bullet); if (i >= 0) bullets.splice(i, 1) }
     }
     const midi = base + from + detuneNow(), voice: VoiceId = zone === 'harmonic' ? 'harpHarmonic' : d.voice
-    const vel = 0.75 * aimVolume(d.volMin, d.volMax, stringAlong(r, sh.stringStart, sh.stringEnd))
+    const vel = 0.75 * aimVolume(d.volMin, d.volMax, stringAlong(r, sh.stringStart, sh.stringEnd)) * dynGain(d)
     let sound: Held | null = null
     if (out.pluck) sound = out.pluck(voice, midi, at, d.noteLen, vel, vibOf(d))
     else out.note(voice, midi, at, d.noteLen, vel, undefined, vibOf(d))
@@ -1970,13 +2008,12 @@ export function createCombat() {
   }
   // one frame of the Estrela: each hand plays the cell it presses and, held, every cell it is dragged into (a stick
   // walks the cells with its push and plays them only with Atirar, a trigger at any depth, as loud as it is deep);
-  // the loudness is her body's dynamic (sitting: the binds' as if she moved); Correr's run keeps what is played and
+  // the loudness is the dynamic of her stance in the instrument's table (sitting: the binds' as if she moved); Correr's run keeps what is played and
   // lets it out when Correr is let go (a burst, a cascade or triplets)
   function stepStar(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, body: Body, dt: number) {
     const st = harp.star, sc = STAR_SCALE, g = sc.grid, moves = input.moves ?? NO_MOVES
     st.t += dt
-    st.jumpFor = moves.jump ? st.jumpFor + dt : 0
-    st.dyn = seated ? bindDynamic(moves, st.jumpFor) : bodyDynamic(body.state, body.vx)
+    st.dyn = stance ? d.stances[stance].dyn : 'mp'
     const beat = music.secondsPerBeat()
     // (a release left waiting while she held something else is let go, not played all at once)
     st.run.queue = st.run.queue.filter(q => q.due >= st.t - 0.25)
@@ -2016,7 +2053,7 @@ export function createCombat() {
   // and speed of its first shot
   // sustained: a Nota sustentada no clique (its notes ring until let go and fly slowly with a trail; sent online then)
   function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
-    const h = held()!, d = items[h.item]
+    const h = held()!, d = staged(items[h.item])
     const mx = muzzle.x, my = muzzle.y
     const n = Math.max(1, Math.round(d.pellets))
     // instruments: the sound waits for the next sixteenth (within the window), and a shot on the beat converts more
@@ -2192,7 +2229,7 @@ export function createCombat() {
         continue
       }
       if (s.k === 'hm') {
-        flights.push({ x: s.x, y: s.y, vx: Math.cos(s.a) * s.sp, vy: Math.sin(s.a) * s.sp, angle: s.a, spin: (Math.cos(s.a) >= 0 ? 1 : -1) * 24, owned: fresh(s.i), owner: '', back: false, left: s.rg, speed: s.sp, damage: 0, push: 0, hits: new Set(), remote: true, home: { x: s.x, y: s.y }, dir: launchDir(s.a, items[s.i].returnCurveMin), launch: s.a, reach: s.rg, side: curveSide(s.a), bend: curveSide(s.a) * Math.max(0, items[s.i].returnCurveMin) * DEG })
+        flights.push({ x: s.x, y: s.y, vx: Math.cos(s.a) * s.sp, vy: Math.sin(s.a) * s.sp, angle: s.a, spin: (Math.cos(s.a) >= 0 ? 1 : -1) * 24, owned: fresh(s.i), owner: '', back: false, left: s.rg, speed: s.sp, damage: 0, push: 0, hits: new Set(), remote: true, pid, home: { x: s.x, y: s.y }, dir: launchDir(s.a, items[s.i].returnCurveMin), launch: s.a, reach: s.rg, side: curveSide(s.a), bend: curveSide(s.a) * Math.max(0, items[s.i].returnCurveMin) * DEG })
         if (near && heard++ < 4) sounds.push({ kind: 'throw', item: null })
         continue
       }
@@ -2202,18 +2239,18 @@ export function createCombat() {
         if (pvp && !d.instrument && !room) {
           const n = Math.max(1, Math.ceil(Math.hypot(s.x2 - s.x1, s.y2 - s.y1) / 8))
           for (let k = 0; k <= n; k++) {
-            const x = s.x1 + (s.x2 - s.x1) * k / n, y = s.y1 + (s.y2 - s.y1) * k / n, a = playerAt(x, y, d.size)
+            const x = s.x1 + (s.x2 - s.x1) * k / n, y = s.y1 + (s.y2 - s.y1) * k / n, a = playerAt(x, y, d.size, undefined, pid)
             if (a) { hurtPlayer(a, d.damage, Math.sign(s.x2 - s.x1) * 120, x, y); break }
           }
         }
       }
       else if (s.k === 'th') {
-        thrown.push({ x: s.x, y: s.y, vx: s.vx, vy: s.vy, spin: s.sp, angle: s.a, owned: fresh(s.i), damage: 0, hit: false, remote: true, room })
+        thrown.push({ x: s.x, y: s.y, vx: s.vx, vy: s.vy, spin: s.sp, angle: s.a, owned: fresh(s.i), damage: 0, hit: false, remote: true, pid, room })
       } else {
         const note = s.n ? { midi: s.n.m, color: s.n.c, sym: s.n.s, wave: s.n.w, phase: rand(0, Math.PI * 2), voice: s.n.v as VoiceId } : undefined
         bullets.push({
           x: s.x, y: s.y, vx: s.vx, vy: s.vy, dist: 0, damage: 0, pierce: s.pi, hits: new Set(), size: s.sz, drop: s.dr, range: s.rg, item: s.i, t: 0,
-          explode: s.ex, explodeDamage: 0, explodePush: s.ep, fuse: s.fu, bounce: s.bo, note, ring: s.rn, ghost: s.gh, remote: true, room,
+          explode: s.ex, explodeDamage: 0, explodePush: s.ep, fuse: s.fu, bounce: s.bo, note, ring: s.rn, ghost: s.gh, remote: true, pid, room,
           ...(s.ob && pid !== undefined ? { orbit: remoteOrbit(s.ob, pid, s) } : {}),
         })
         // its note, softer than one's own (a sustained note let go flies silent: its sound ended when it was let go)
@@ -2489,7 +2526,7 @@ export function createCombat() {
     if (pvp && !b.note && !b.room && !b.float) {
       for (let k = 1; k <= steps; k++) {
         const x = px + (b.x - px) * k / steps, y = py + (b.y - py) * k / steps
-        const a = playerAt(x, y, b.size, b.remote ? undefined : b.by)
+        const a = playerAt(x, y, b.size, b.remote ? undefined : b.by, b.pid)
         if (a?.id) {
           if (pvpHits.get(b)?.has(a.id)) continue
           if (b.explode > 0 || dry) { b.x = x; b.y = y; return gone(x, y) }
@@ -2886,7 +2923,7 @@ export function createCombat() {
         c.catch()
         // online, another browser's chick: it is asked of that browser
         if (c.net) askFor({ k: 'c', id: c.net.id, pid: c.net.pid }, c.x, c.y)
-        else caught.push({ x: c.x, y: c.y, wild: true, soul: { ...newSoul(nextId++, originOf('chick', 'alive'), CHICK_SOUL_COLOR, null), ...(c.style !== undefined ? { chick: c.style } : {}) } })
+        else caught.push({ x: c.x, y: c.y, wild: true, soul: c.soul ? c.soul(nextId++) : { ...newSoul(nextId++, originOf('chick', 'alive'), CHICK_SOUL_COLOR, null), ...(c.style !== undefined ? { chick: c.style } : {}) } })
         return false
       })
       if (caught.length) {
@@ -2922,7 +2959,7 @@ export function createCombat() {
     })
     // Dano entre jogadores: the other players here in the blow's sector
     if (pvp && sw.damage > 0) for (const a of blastActors) {
-      if (!a.id || a.id === active || pvpHits.get(blow)?.has(a.id)) continue
+      if (!a.id || a.id === active || allied(active, a.id) || pvpHits.get(blow)?.has(a.id)) continue
       const cx = (a.box.l + a.box.r) / 2, cy = (a.box.t + a.box.b) / 2, half = (a.box.r - a.box.l) / 2
       const dx = cx - origin.x, dy = cy - origin.y, dist = Math.hypot(dx, dy) - half
       let diff = Math.atan2(dy, dx) - sw.angle
@@ -3216,9 +3253,9 @@ export function createCombat() {
   const cloud = (x: number, y: number) => puffs.push({ x, y, t: 0, life: PUFF_LIFE, seed: Math.random(), color: '#cceef0' })
   // online: this player's Passaguá went over something another browser decides. A little cloud now; the soul flies
   // to their Gaiola when that browser gives it
-  function askFor(take: NetTake & { pid?: number }, x: number, y: number) {
+  function askFor(take: NetTake & { pid?: number }, x: number, y: number, owner = active) {
     cloud(x, y); sound('puff', null)
-    asked.set(take.k + take.id, { owner: active, x, y, t: 0 })
+    asked.set(take.k + take.id, { owner, x, y, t: 0 })
     netTakes.push(take)
   }
   // a soul stops what it was off doing: what it carried falls from where it is
@@ -3370,6 +3407,125 @@ export function createCombat() {
     f.job = { kind: 'step', t: 0 }
     return true
   }
+  // ---------- "Caçar almas" (a hunter: the Beija-flor-dourado; lib/pigchicken/soul-acts.ts) ----------
+  // how many more souls `owner`'s cages take, with the ones on their way, the ones asked of other browsers and the
+  // ones her other hunters are after
+  const huntRoom = (owner: string) => {
+    let n = cagesOf(owner).reduce((m, o) => m + (o.cage ? cageRoom(o.cage, reserved(o.cage)) : 0), 0)
+    asked.forEach(a => { if (a.owner === owner) n-- })
+    for (const o of freed) if (o.owner === owner && o.job?.kind === 'hunt' && o.act.hunt !== 'release') n--
+    return n
+  }
+  const undeadBird = (t: Target) => { const u = t.data as UndeadState | undefined; return t.kind === 'undead' && t.deadT <= 0 && !!u?.bird && (u.phase === 'bird' || u.phase === 'leave') }
+  // the owner's undead bird shown on another browser: it can only be asked for (through a server that relays it)
+  const askedOfOwner = (t: Target) => !!t.mirror && !!reportHit && netAsks && t.net !== undefined
+  // a soul a hunter that only sets them loose leaves alone: the chicks and the Beija-flores-dourados are no birds
+  const looses = (s: Soul) => !isLoneSpecies(s.species)
+  // the soul a hunter takes out of a player's cages: the last one of the cage in front that has one
+  function cagedPrey(id: string, frees: boolean): { cage: CageState; i: number } | null {
+    for (const o of cagesOf(id)) {
+      const list = o.cage?.souls ?? NO_SOULS
+      for (let i = list.length - 1; i >= 0; i--) if (!frees || looses(list[i])) return { cage: o.cage!, i }
+    }
+    return null
+  }
+  // where its prey is now (null: it is gone, or somebody had it first)
+  function preyAt(prey: HuntPrey): { x: number; y: number } | null {
+    if ('critter' in prey) return critters.includes(prey.critter) ? prey.critter : null
+    if ('target' in prey) return targets.includes(prey.target) && undeadBird(prey.target) ? { x: prey.target.x, y: prey.target.y - prey.target.h / 2 } : null
+    if ('soul' in prey) return freed.includes(prey.soul) && !prey.soul.portal && prey.soul.away === null ? prey.soul : null
+    if ('mirror' in prey) return soulMirrors.includes(prey.mirror) && prey.mirror.asked === null ? prey.mirror : null
+    if ('cage' in prey) { const b = bodyOf(prey.cage); return b && cagedPrey(prey.cage, false) ? { x: b.x, y: b.y - 90 * b.scale } : null }
+    const b = netBodies.find(o => o.pid === prey.net.pid && o.slot === prey.net.slot)
+    return b && (b.souls ?? 0) > 0 ? { x: b.x, y: b.y - 90 } : null
+  }
+  const samePrey = (a: HuntPrey, b: HuntPrey) => ('critter' in a && 'critter' in b && a.critter === b.critter) || ('target' in a && 'target' in b && a.target === b.target) || ('soul' in a && 'soul' in b && a.soul === b.soul) ||
+    ('mirror' in a && 'mirror' in b && a.mirror === b.mirror) || ('cage' in a && 'cage' in b && a.cage === b.cage) || ('net' in a && 'net' in b && a.net.pid === b.net.pid && a.net.slot === b.net.slot)
+  // the nearest prey of one kind within its sight that no other hunter is after. free: the birds loose in the Pátio;
+  // caged: the other players' souls, flying with them or in their Gaiolas (frees: only the ones it can set loose)
+  function huntPrey(f: FreeSoul, kind: 'free' | 'caged', frees: boolean): HuntPrey | null {
+    let best: HuntPrey | null = null, near = f.act.range
+    const see = (prey: HuntPrey, x: number, y: number) => {
+      const d = Math.hypot(x - f.x, y - f.y)
+      if (d >= near || freed.some(o => o !== f && o.job?.prey && samePrey(o.job.prey, prey))) return
+      near = d; best = prey
+    }
+    if (kind === 'free') {
+      for (const c of critters) if (c.kind === 'bird') see({ critter: c }, c.x, c.y)
+      for (const t of targets) if (undeadBird(t) && (!t.mirror || !askedOfOwner(t) || !takenFoes.has(t.net!))) see({ target: t }, t.x, t.y - t.h / 2)
+      return best
+    }
+    for (const o of freed) if (o.owner !== f.owner && !allied(f.owner, o.owner) && !o.portal && o.away === null && (!frees || looses(o.soul))) see({ soul: o }, o.x, o.y)
+    for (const id of [active, ...loadouts.keys()]) {
+      const b = id !== f.owner && !allied(f.owner, id) ? bodyOf(id) : null
+      if (b && cagedPrey(id, frees)) see({ cage: id }, b.x, b.y - 90 * b.scale)
+    }
+    if (netAsks) {
+      for (const m of soulMirrors) if (m.asked === null && !alliedNet(f.owner, m.pid) && (!frees || looses(m.soul))) see({ mirror: m }, m.x, m.y)
+      for (const b of netBodies) if (b.pid !== undefined && b.slot !== undefined && !alliedNet(f.owner, b.pid) && (b.souls ?? 0) > 0 && !asked.has('g' + netIdFor(b.pid, b.slot))) see({ net: { pid: b.pid, slot: b.slot } }, b.x, b.y - 90)
+    }
+    return best
+  }
+  // its clock came round: it leaves for the nearest prey of what it hunts, in its order. What it catches needs a
+  // place in its owner's cages; setting souls loose needs none
+  function soulHunts(f: FreeSoul) {
+    const frees = f.act.hunt === 'release'
+    if (!frees && huntRoom(f.owner) <= 0) return false
+    for (const kind of huntOrder(f.act.hunt)) {
+      const prey = huntPrey(f, kind, frees)
+      if (prey) { f.job = { kind: 'hunt', t: 0, prey }; return true }
+    }
+    return false
+  }
+  // a soul that was somebody's is a bird of the Pátio again: it flies off from where it was
+  function setWild(soul: Soul, x: number, y: number) {
+    const type = BIRDS[soul.bird ?? pickBird(birdsFor(music.zone.id, zoneBirds))], side = Math.random() < 0.5 ? -1 : 1
+    critters.push({ kind: 'bird', x, y, vx: side * rand(90, 160), vy: -rand(140, 220), t: 0, color: soul.color, face: side, groundY: 0, bird: type.id, homeX: x, homeY: y - 60, whistleIn: whistleTime(type),
+      soul: { species: soul.species, state: soul.state, shot: soul.shot, note: soul.note, weapon: soul.weapon } })
+    cloud(x, y); burst(x, y, 10, soul.color, 200, 3); sound('puff', null)
+  }
+  // it got to its prey: the soul flies to its owner's Gaiola (or, a hunter that only sets them loose, off as a bird)
+  function huntCatch(f: FreeSoul, prey: HuntPrey) {
+    const frees = f.act.hunt === 'release', owner = f.owner
+    const keep = (soul: Soul, x: number, y: number, wild: boolean) => {
+      if (frees) { setWild(soul, x, y); return }
+      cloud(x, y); sound('puff', null)
+      abductions.push({ soul, owner, x, y, t: 0, cage: cageFor(owner) })
+      if (wild) soulNews.push({ soul, owner, x, y })
+    }
+    if ('critter' in prey) {
+      const c = prey.critter
+      if (c.perch && perchWorld) perchEnd(perchWorld, c.perch)
+      critters.splice(critters.indexOf(c), 1)
+      keep(newSoul(nextId++, c.soul ?? originOf('horde', 'alive'), c.color, c.bird ?? null), c.x, c.y, true)
+    } else if ('target' in prey) {
+      const t = prey.target, u = t.data as UndeadState, x = t.x, y = t.y - t.h / 2
+      targets.splice(targets.indexOf(t), 1)
+      if (askedOfOwner(t)) { takenFoes.set(t.net!, TAKE_WAIT); askFor({ k: 'f', id: t.net! }, x, y, owner); return }
+      if (u.perch && perchWorld) perchEnd(perchWorld, u.perch)
+      keep(newSoul(nextId++, originOf(soulSpecies(u.look), 'dead', t.soul), u.eye, u.bird!), x, y, true)
+    } else if ('soul' in prey) {
+      const o = prey.soul
+      letGo(o); freed.splice(freed.indexOf(o), 1)
+      keep(o.soul, o.x, o.y, false)
+    } else if ('mirror' in prey) {
+      const m = prey.mirror
+      m.asked = 0
+      if (frees) { cloud(m.x, m.y); sound('puff', null); netTakes.push({ k: 's', id: m.net, pid: m.pid, r: 1 }) }
+      else askFor({ k: 's', id: m.net, pid: m.pid }, m.x, m.y, owner)
+    } else if ('cage' in prey) {
+      const from = cagedPrey(prey.cage, frees), b = bodyOf(prey.cage)
+      if (!from || !b) return
+      const [soul] = from.cage.souls.splice(from.i, 1)
+      flashCage(from.cage, 'lose')
+      keep(soul, b.x, b.y - 90 * b.scale, false)
+    } else {
+      const b = netBodies.find(o => o.pid === prey.net.pid && o.slot === prey.net.slot), id = netIdFor(prey.net.pid, prey.net.slot)
+      if (!b) return
+      if (frees) { cloud(b.x, b.y - 90); sound('puff', null); netTakes.push({ k: 'g', id, pid: prey.net.pid, r: 1 }) }
+      else askFor({ k: 'g', id, pid: prey.net.pid }, b.x, b.y - 90, owner)
+    }
+  }
   // against her: out of tune at once, from where it is; the others, it flies at her first
   function soulHinders(f: FreeSoul, her: Body) {
     const kind = hinderOf(f.act, f.soul)
@@ -3395,6 +3551,20 @@ export function createCombat() {
     } else if (job.kind === 'step') {
       if (her.grounded || !fall) return false
       to = { x: her.x, y: her.y + 12 }; speed = Math.max(speed, fall.vy + SOUL_ACT.step.chase); time = SOUL_ACT.step.time
+    } else if (job.kind === 'hunt') {
+      // (its prey left, somebody had it first, or her cages filled up meanwhile: the wait starts again)
+      const at = job.prey ? preyAt(job.prey) : null
+      if (!at || job.t > SOUL_ACT.hunt.time) { actDone(f.clock, f.act); return false }
+      const left = soulErrandStep(f.brain, f, at, f.act.huntSpeed, dt)
+      if (Math.random() < dt * 50) sparks.push({ x: f.x, y: f.y, vx: 0, vy: 0, life: 0.3, max: 0.3, color: f.soul.color, size: 2 })
+      if (left > SOUL_ACT.hunt.reach) return true
+      huntCatch(f, job.prey!)
+      const v = soulVoice(f)
+      out.note(v, chordNote(0, 24), 0, 0.07, 0.45); out.note(v, chordNote(2, 24), 0.08, 0.1, 0.45)
+      burst(f.x, f.y, 10, f.soul.color, 220, 3)
+      // the time to its next hunt counts from this catch
+      actDone(f.clock, f.act)
+      return false
     } else if (job.kind === 'push') to = { x: her.x + (job.side ?? 1) * SOUL_ACT.push.beside * s, y: her.y - 80 * s }
     else if (job.kind === 'bounce') to = { x: her.x, y: her.y - 14 * s }
     else if (job.kind === 'aim') to = { x: her.x + her.face * 60 * s, y: her.y - 150 * s }
@@ -3443,14 +3613,15 @@ export function createCombat() {
     if (actClockStep(f.clock, f.act, f.soul, dt)) { soulHinders(f, her); return }
     if (!f.clock.ready) return
     const h = f.act.help
-    const did = h === 'sing' ? soulSings(f, false) : h === 'beat' ? onBeat && soulSings(f, true) : h === 'fetch' ? soulFetches(f, her) : h === 'warn' ? soulWarns(f, her) : h === 'step' ? soulSteps(f, her) : false
+    const did = h === 'sing' ? soulSings(f, false) : h === 'beat' ? onBeat && soulSings(f, true) : h === 'fetch' ? soulFetches(f, her) : h === 'warn' ? soulWarns(f, her) : h === 'step' ? soulSteps(f, her) : h === 'hunt' ? soulHunts(f) : false
     if (did) { actDone(f.clock, f.act); f.acts++ }
   }
 
   // a soul out of a cage (or with no cage to go to): it flies free with `owner` from (x, y)
   function flyFree(soul: Soul, owner: string, x: number, y: number) {
-    // how it flies and what it does are its entry's in the library (the class of its family, or a rare one's own)
-    const entry = entryOf(soul), params = entryFollowParams(entry), act = entryActParams(entry), brain = createSoulBrain(x, y, params)
+    // how it flies and what it does are its entry's in the library (the class of its family, or a rare one's own);
+    // a Beija-flor-dourado hunts the way its flower said (soul.act)
+    const entry = entryOf(soul), params = entryFollowParams(entry), act = { ...entryActParams(entry), ...soul.act }, brain = createSoulBrain(x, y, params)
     // it pops out, down and to one side
     brain.vx = rand(-160, 160); brain.vy = rand(80, 180)
     freed.push({ soul, owner, x, y, face: brain.vx >= 0 ? 1 : -1, t: 0, brain, params, roam: newSoulRoam(params), poopIn: poopWait(act.poopEvery, Math.random, true), recallIn: null, away: null, act, clock: newActClock(act), job: null, acts: 0, warned: null, bird: entry.bird, sang: -Infinity })
@@ -3478,6 +3649,8 @@ export function createCombat() {
     setHurt(fn: ((amount: number, fromX: number) => void) | null) { hurtSelf = fn },
     // Configurações do Pátio → Dano entre jogadores
     setPvp(on: boolean) { pvp = on },
+    /** who does not hurt whom, nor hunts whose souls: two players here, and a player here with another browser's */
+    setAllies(local: (a: string, b: string) => boolean, net: (local: string, pid: number) => boolean = () => false) { allied = local; alliedNet = net },
     /** The Filhotes the notes can reach: each note that does fills a share of its music bar. */
     setBabies(list: { by?: string; box: BlastBox; fill: () => void }[]) { babies = list },
     /** Whether the local player `id` is a Filhote (what it can carry and do). */
@@ -3509,6 +3682,19 @@ export function createCombat() {
     get cages() { return cages as readonly Owned[] },
     cagesOf(id: string) { return cagesOf(id) as readonly Owned[] },
     get capturedSouls() { return cageSouls(cages) },
+    /** what her souls count as for a Baú de Merecimento (a Beija-flor-dourado is worth many) */
+    get soulsWorth() { return cageWorth(cages) },
+    /** the active player's last soul leaves her Gaiolas for her team's Ninho (components/pigchicken/soul-match-play.ts);
+     * null: she has none */
+    bankSoul(): Soul | null {
+      const from = cagedPrey(active, false)
+      if (!from) return null
+      const [soul] = from.cage.souls.splice(from.i, 1)
+      flashCage(from.cage, 'lose')
+      return soul
+    },
+    /** the active player's Gaiolas lose every soul (a match begins) */
+    emptyCages() { for (const o of cagesOf(active)) if (o.cage?.souls.length) { o.cage.souls.length = 0; flashCage(o.cage, 'lose') } },
     get bagOfSouls() { return cages[0]?.cage?.souls ?? NO_SOULS },
     get cageDeny() { return cageDeny / CAGE_DENY },
     // the next cage comes to the front (the bind), or the one at `i` swaps places with the one in front (a press on it)
@@ -3615,7 +3801,7 @@ export function createCombat() {
         if (id === active) { inv.splice(0, inv.length, ...l.inv); cur = l.cur; cages = l.cages } else loadouts.set(id, l)
         for (const soul of [...c.cages.flatMap(k => k.souls), ...c.loose]) nextId = Math.max(nextId, soul.id + 1)
         for (const soul of c.loose) {
-          const entry = entryOf(soul), params = entryFollowParams(entry), act = entryActParams(entry)
+          const entry = entryOf(soul), params = entryFollowParams(entry), act = { ...entryActParams(entry), ...soul.act }
           freed.push({ soul, owner: id, x: 0, y: 0, face: 1, t: 0, brain: createSoulBrain(0, 0, params), params, roam: newSoulRoam(params), poopIn: poopWait(act.poopEvery, Math.random, true), recallIn: null, away: null, act, clock: newActClock(act), job: null, acts: 0, warned: null, bird: entry.bird, sang: -Infinity, portal: { x: 0, y: 0 }, k: 0 })
         }
       }
@@ -3765,6 +3951,10 @@ export function createCombat() {
     // the held instrument's scale now (the primary one for anything else)
     get scale() { return scaleOf(held(), def()) },
     get aimVolume() { return noteVol(def()) },
+    /** Dinâmica pelo estado do boneco: her stance now (null: sitting at an instrument with binds of its own) and the
+     * dynamic it gives the instrument she holds (null: no instrument, or no stance). */
+    get stance() { return stance },
+    get dynamic(): Dynamic | null { const h = held(); return h && stance && items[h.item].instrument ? items[h.item].stances[stance].dyn : null },
     get throwAngle() { return throwAngle },
     // a throw called off (she switched items while charging): nothing happens until the button is let go
     get throwVoid() { return throwVoid },
@@ -3935,8 +4125,8 @@ export function createCombat() {
         if (a.k !== 'pk' && a.k !== 'sw') continue
         // with its place and damage, it may reach the players here (Dano entre jogadores); a few at a time at most
         if (a.ox !== undefined && a.oy !== undefined && a.dm && remoteBlows.length < 32) {
-          if (a.k === 'pk') remoteBlows.push({ peck: true, t: 0, at: a.tm * PECK_CONTACT, x: a.ox, y: a.oy, angle: a.a, arc: a.ar ?? 0, reach: a.r, damage: a.dm, push: a.pu ?? 0 })
-          else remoteBlows.push({ peck: false, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
+          if (a.k === 'pk') remoteBlows.push({ pid, peck: true, t: 0, at: a.tm * PECK_CONTACT, x: a.ox, y: a.oy, angle: a.a, arc: a.ar ?? 0, reach: a.r, damage: a.dm, push: a.pu ?? 0 })
+          else remoteBlows.push({ pid, peck: false, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
         }
         const at = netBodies.find(b => b.pid === pid)
         if (at && at.x > view.l - 200 && at.x < view.r + 200 && heard++ < 2) sounds.push({ kind: 'swing', item: null })
@@ -3944,7 +4134,9 @@ export function createCombat() {
     },
     /** the other browsers' violins' beams now (drawn like one's own) */
     get remoteBeams() { return [...remoteBeams.values()].map(r => r.beam) },
-    setNetBodies(list: { x: number; y: number; pid?: number }[]) { netBodies = list },
+    setNetBodies(list: NetBody[]) { netBodies = list },
+    /** the other browsers' chickens, where they stand (world px, their feet) */
+    get netBodies(): readonly NetBody[] { return netBodies },
     addRemoteShots,
     // the owner applies another browser's hit on one of its enemies, as if it were its own
     applyNetHit(h: NetHit) {
@@ -3982,20 +4174,33 @@ export function createCombat() {
     // another browser's Passaguá went over a soul this browser flies or a chick of its own (pid: this browser's) or,
     // on the lobby's owner, over one of its undead birds: it leaves here and what it is goes back (null: it is not
     // here any more)
-    giveNetTake(take: NetTake, pid: number): NetSoulWho | null {
+    giveNetTake(take: NetTake, pid: number, locals: readonly string[] = [active]): NetSoulWho | null {
+      // (take.r: a hunter that only sets souls loose: it is a bird of the Pátio again here, and nothing goes back)
       if (take.k === 's') {
         const i = freed.findIndex(f => !f.portal && netIdFor(pid, f.soul.id) === take.id)
-        if (i < 0) return null
+        if (i < 0 || (take.r && !looses(freed[i].soul))) return null
         const [f] = freed.splice(i, 1)
-        letGo(f); cloud(f.x, f.y); sound('puff', null)
+        letGo(f)
+        if (take.r) { setWild(f.soul, f.x, f.y); return null }
+        cloud(f.x, f.y); sound('puff', null)
         return soulWho(f.soul)
+      }
+      // a hunter of another browser's got to one of this browser's players: a soul leaves her Gaiolas
+      if (take.k === 'g') {
+        const who = locals.find((_, slot) => netIdFor(pid, slot) === take.id), from = who ? cagedPrey(who, !!take.r) : null, b = who ? bodyOf(who) : null
+        if (!from || !b) return null
+        const [soul] = from.cage.souls.splice(from.i, 1)
+        flashCage(from.cage, 'lose')
+        if (take.r) { setWild(soul, b.x, b.y - 90 * b.scale); return null }
+        cloud(b.x, b.y - 90 * b.scale); sound('puff', null)
+        return soulWho(soul)
       }
       if (take.k === 'c') {
         const i = catchables.findIndex(c => c.id !== undefined && netIdFor(pid, c.id) === take.id)
         if (i < 0) return null
         const [c] = catchables.splice(i, 1)
         c.catch(); cloud(c.x, c.y); sound('puff', null)
-        return soulWho({ ...newSoul(0, originOf('chick', 'alive'), CHICK_SOUL_COLOR, null), ...(c.style !== undefined ? { chick: c.style } : {}) })
+        return soulWho(c.soul ? c.soul(0) : { ...newSoul(0, originOf('chick', 'alive'), CHICK_SOUL_COLOR, null), ...(c.style !== undefined ? { chick: c.style } : {}) })
       }
       const i = targets.findIndex(t => t.net === take.id && !t.mirror && t.kind === 'undead' && t.deadT <= 0)
       const t = targets[i], u = t?.data as UndeadState | undefined
@@ -4184,6 +4389,13 @@ export function createCombat() {
       if (held()?.flying && items[held()!.item].grapple && input.firePressed) releaseHooks(active)
       if (held()?.flying) input = { ...input, fire: false, firePressed: false, melee: false, throwHeld: false, throwReleased: false }
       else if (held()?.out) input = { ...input, throwHeld: false, throwReleased: false }
+      // her stance: her body's; sitting, the binds' as if she moved when the instrument plays the Estrela (the Piano de
+      // cauda), and none at the others (their binds are their own: the Harpa's sustenido, the Bateria's pieces)
+      {
+        const moves = input.moves ?? NO_MOVES, hs = held()
+        seatJump = seated && moves.jump ? seatJump + frameDt : 0
+        stance = !seated ? stanceOf(body, moves.run) : hs && scaleOf(hs, items[hs.item]).id === 'star' ? bindStance(moves, seatJump) : null
+      }
       const d = def()
       if (consumption) {
         consumption.left -= dt
@@ -4457,19 +4669,19 @@ export function createCombat() {
         if (beam) stopBeam()
         chargeT = 0; burstLeft = 0
         if (input.cancelFire) { kit.hat?.stop(0.05); kit.hat = null; kit.st = newDrumState(); kit.input = null }
-        else stepKit(h, items[h.item], muzzle, dt)
+        else stepKit(h, staged(items[h.item]), muzzle, dt)
       } else if (items[h.item].instrument && scaleOf(h, items[h.item]).id === 'star') {
         // an instrument on the Estrela: the hands play its cells (no magazine, no charge, no reload)
         if (beam) stopBeam()
         chargeT = 0; burstLeft = 0
-        stepStar(h, items[h.item], input, muzzle, body, dt)
+        stepStar(h, staged(items[h.item]), input, muzzle, body, dt)
       } else if (items[h.item].instrument && scaleOf(h, items[h.item]).id === 'strings') {
         // an instrument on the Cordas soltas: Atirar plucks the strings (no magazine, no charge, no reload)
         if (beam) stopBeam()
         chargeT = 0; burstLeft = 0
         harp.t += dt
         if (input.cancelFire) harp.hands.forEach(hand => { hand.on = -1 })
-        else stepStrings(h, items[h.item], input, muzzle)
+        else stepStrings(h, staged(items[h.item]), input, muzzle)
       } else if (d.meleeOnly || d.mag === 0) {
         // an item with no shots: Atirar swings it too
         if (input.firePressed && meleeCool <= 0 && canSwing(false)) melee(false, body.scale)
@@ -4605,7 +4817,7 @@ export function createCombat() {
         }
         // Dano entre jogadores: it hits the other players here once (another browser's, with its item's damage)
         if (pvp && !t.hit && !t.room) {
-          const a = playerAt(t.x, t.y, 10, t.remote ? undefined : t.by)
+          const a = playerAt(t.x, t.y, 10, t.remote ? undefined : t.by, t.pid)
           if (a) { hurtPlayer(a, t.remote ? items[t.owned.item].throwDamage : t.damage, Math.sign(t.vx) * 220, t.x, t.y); t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200) }
         }
         const top = landing(tBoxes, t.x, py, t.y, b => b.solid !== false)
@@ -4636,7 +4848,7 @@ export function createCombat() {
             if (g.kind !== 'button') zap({ x: f.x, y: f.y }, [g], fd, false, f.owned)
           }
           // Dano entre jogadores: the other players here it crosses (another browser's, with its item's numbers)
-          const a = pvp ? playerAt(f.x, f.y, 16, f.remote ? undefined : f.owner) : undefined
+          const a = pvp ? playerAt(f.x, f.y, 16, f.remote ? undefined : f.owner, f.pid) : undefined
           if (a?.id && firstPvpHit(f, a.id)) hurtPlayer(a, f.remote ? fd.returnDamage : f.damage, Math.sign(f.vx || 1) * (f.remote ? fd.returnPush : f.push), f.x, f.y)
         }
         // it bends to the side she turned the aim to since the throw; the bend follows the aim in about a tenth of a
@@ -4765,7 +4977,7 @@ export function createCombat() {
         if (!nearChest || Math.abs(c.x - body.x) < Math.abs(nearChest.x - body.x)) nearChest = c
       }
       // (an item offered at her feet hides its hint: Pegar takes the item first)
-      if (nearChest && !itemOffered) chestNear.set(active, { chest: nearChest, block: chestBlock(nearChest.params, { keys: keyCount(), souls: cageSouls(cages) }) })
+      if (nearChest && !itemOffered) chestNear.set(active, { chest: nearChest, block: chestBlock(nearChest.params, chestHas()) })
       else chestNear.delete(active)
       if (nearChest && input.grab && !itemOffered) openChest(nearChest)
       // the nearest free fixed instrument in her reach: Pegar sits at it (Correr's shared key too), when no item

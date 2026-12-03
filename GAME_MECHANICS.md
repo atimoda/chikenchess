@@ -18,7 +18,7 @@
 | Piano roll, seções e slides | [Editor](docs/mechanics/editor.md) e [Arranjo global](docs/mechanics/arrangement.md) |
 | Globo, cidades e popups | [Mapa](docs/mechanics/map.md) |
 | Galinha: movimento, pulo, shocking jump, portais do globo | [Movimento da galinha](docs/mechanics/chicken/movement.md) |
-| Galinha: point and click (andar até o ponto clicado, escalando ou descendo conforme a altura do clique) | [Point and click](docs/mechanics/chicken/point-and-click.md) |
+| Galinha: point and click (andar até o ponto clicado, escalando ou descendo conforme a altura do clique, também agarrada na parede) | [Point and click](docs/mechanics/chicken/point-and-click.md) |
 | Galinha: paredes, teto e limites escaláveis, plataformas e fios por baixo, trocar e inverter de lado, Chocar agarrada, cair do grab por dano | [Paredes, teto e fios](docs/mechanics/chicken/climbing.md) |
 | Galinha: controles, teclado, gamepad e Ajustes | [Controles da galinha](docs/mechanics/chicken/controls.md) |
 | Símbolos de teclas, botões do gamepad e mouse (fonte PromptFont): painel Controles, marcas `[A]` / `[pad:A]` no texto do Quadro de lousa | [Símbolos de teclas e botões](docs/mechanics/input-glyphs.md) |
@@ -44,12 +44,14 @@
 | Pátio: Quadro de lousa, fantasma de treino e o Pátio Training room | [Treino](docs/mechanics/patio/training.md) |
 | Pátio: Mesa de chickenchess (fila nos banquinhos, partida contra bot ou entre dois players sobre o Pátio, online pelo dono do lobby, quem assiste, trocar o bot, Minimizar/Encerrar, peças da mesa, opções por slam no tampo, raio do som, Chave de ouro) | [Mesa de chickenchess](docs/mechanics/patio/chess-table.md) |
 | Pátio: Arquipélago das Almas (Pátio de exemplo de faixas, inspirado em Deadlock: bases, três faixas de ilhas e fios, centro com prêmios e Baús de chave) | [Arquipélago das Almas](docs/mechanics/patio/arquipelago.md) |
+| Pátio: Avenida das Almas (Pátio de exemplo com partida de Caça às Almas: lobby fechado no céu, duas bases com Ninho de almas, três avenidas de fios, selva e centro) | [Avenida das Almas](docs/mechanics/patio/avenida.md) |
 | Pátio: céu e luz (hora, degradê, Randomize, contraluz), profundidade de cenário, postes e torres com fios, presos às camadas do fundo, pássaros nos fios, Pátio de exemplo | [Céu, postes e torres](docs/mechanics/patio/sky-and-power.md) |
 | Pátio: aurora no céu (Configurações do Pátio → Aurora) | [Aurora](docs/mechanics/patio/aurora.md) |
 | Pátio: brilho dos itens caídos no chão (Configurações do Pátio → Brilho dos itens: coluna de luz, contorno aceso, cor) | [Brilho dos itens](docs/mechanics/patio/item-glow.md) |
 | Pátio: mata do fundo (Configurações do Pátio → Mata: Mata ao longe e Mata perto) | [Mata](docs/mechanics/patio/forest.md) |
 | Pátio: prédios do fundo (Configurações do Pátio → Prédios: fileiras, modelos, data-centers) | [Prédios](docs/mechanics/patio/skyline.md) |
 | Pátio: players, lobby, cores, chat e Pátio online | [Players e online](docs/mechanics/patio/players-and-online.md) |
+| Pátio: painel Friends (chamar um amigo para o lobby), Perfil e Amigos no Vestiário | [Friends](docs/mechanics/patio/friends.md) |
 | Pátio online: itens no chão e bonecos de treino compartilhados (dono do lobby, pedir, largar) | [Itens e bonecos compartilhados](docs/mechanics/patio/online-share.md) |
 | Pátio: itens, inventário, roda, consumíveis e explosões | [Itens](docs/mechanics/patio/items.md) |
 | Pátio: pegar itens do chão (botão Pegar, Pegar segurando, Correr guarda sem equipar, alcance, Golpe e Bicada que coletam) | [Pegar itens do chão](docs/mechanics/patio/pickup.md) |
@@ -57,6 +59,8 @@
 | Pátio: almas capturadas (identidade, raridade, abdução, soltar, bot amigo, Callback, ajudas e atrapalhos, Pátio online) | [Almas](docs/mechanics/patio/souls.md) |
 | Pátio: Gaiolas (modelos e limite de almas, até três por player, captura, negação, espanto sem gaiola, soltar e trocar, contadores e avatares dos players, binds, Pátio online) | [Gaiolas](docs/mechanics/patio/cages.md) |
 | Pátio: pássaros e almas que exploram o mapa, lugares de pouso (árvores, plataformas, telhados, objetos), fuga das almas soltas dos outros players, poder de cagar | [Pássaros e almas que exploram](docs/mechanics/patio/birds-explore.md) |
+| Pátio: Beija-flor-dourado (flor do Modo editor, pássaro fujão com IA editável, alma que vale por várias) e almas caçadoras (“Caçar almas”: capturar almas livres, capturar ou libertar as dos rivais, velocidade e intervalo, Pátio online) | [Beija-flor-dourado e caçadoras](docs/mechanics/patio/gold-bird.md) |
+| Pátio: Partida (Gerenciador de partida e suas regras, Botão de partida, Placa de time, Ninho de almas, Portal de nascimento com Time, fases, times, depósito de almas, placar, colegas de time, Pátio online) e Lobbies e bases prontos de arrastar | [Partida](docs/mechanics/patio/soul-match.md) |
 | Pátio: biblioteca de almas (catálogo fixo, receitas raras, desenho de cada alma, coleção no navegador e na conta, painel com Receita, Inspiration e som, editor de fichas para admin) | [Biblioteca de almas](docs/mechanics/patio/soul-library.md) |
 | Pátio: Guia de pássaros (aves reais, a ave que inspira cada alma, cantos gravados e créditos, canto real das almas soltas) | [Guia de pássaros](docs/mechanics/patio/bird-guide.md) |
 | Pátio: como a galinha segura itens: eixo de giro, boca, mãos das asas, Arco e Flecha e editor de pontos | [Itens na asa](docs/mechanics/patio/held-items.md) |
@@ -69,6 +73,7 @@
 | Pátio: Trompa (instrumento de Metais com gravações reais de trompa, nota sustentada no clique ligada, notas seguradas em loop, síntese até as gravações chegarem) | [Trompa](docs/mechanics/patio/horn.md) |
 | Pátio: nota sustentada no clique do Trompete (a nota segue soando e sai devagar com rastro enquanto Atirar está apertado, volume pelo ponto de partida, slide de até 1 tom ao longo da célula, troca de célula começa outra nota, online) | [Nota sustentada](docs/mechanics/patio/sustain-note.md) |
 | Pátio: escala Estrela (12 notas numa estrela de hexágonos, eixo do trítono, realce da escala da zona, toque e arraste, RT analógico, dinâmica pelo movimento, acumulador no Correr: rajada, cascata, tercinas) | [Escala Estrela](docs/mechanics/patio/star-scale.md) |
+| Pátio: dinâmica pelo estado do boneco (chocando, agachado, planando, parado, correndo, pulando, voando, slide: volume das notas de Pianississimo a Fortississimo somado ao Volume pela distância, parâmetros do instrumento por estado, tabela por instrumento no painel Itens) | [Dinâmica pelo estado](docs/mechanics/patio/stance-dynamics.md) |
 | Pátio: Próxima variação (escala, tambor), os checkboxes “Incluir variações” das trocas de item, tambores e pentes das armas (na mira e em volta), a mira espacial dos instrumentos e itens e a Granada de pente infinito | [Variações dos itens](docs/mechanics/patio/item-variations.md) |
 | Pátio: bicada, mira, arremesso e bonecos de treino | [Combate](docs/mechanics/patio/combat.md) |
 | Pátio: Dano entre jogadores (chave por Pátio; tiros, golpes, arremessos e gancho de um player tiram vida dos outros; online) | [Dano entre jogadores](docs/mechanics/patio/pvp.md) |
@@ -112,7 +117,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Galinha: analógicos](docs/mechanics/chicken/analog.md) | 4 KB |
 | [Galinha: controles de toque](docs/mechanics/chicken/touch.md) | 12 KB |
 | [Galinha: movimento, globo e portais](docs/mechanics/chicken/movement.md) | 27 KB |
-| [Galinha: point and click](docs/mechanics/chicken/point-and-click.md) | 5 KB |
+| [Galinha: point and click](docs/mechanics/chicken/point-and-click.md) | 8 KB |
 | [Galinha: paredes, teto, plataformas por baixo e fios](docs/mechanics/chicken/climbing.md) | 17 KB |
 | [Pintinhos: espécie, estilos, IA de seguir, captura e online](docs/mechanics/chicken/chicks.md) | 6 KB |
 | [Personagens: Pig e Ken](docs/mechanics/chicken/characters.md) | 23 KB |
@@ -131,7 +136,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Histórico completo da partida (Match log)](docs/mechanics/match-log.md) | 5 KB |
 | [MIDI-only e persistência](docs/mechanics/midi-persistence.md) | 5 KB |
 | [Mixer DJ na partida](docs/mechanics/mixer.md) | 7 KB |
-| [Online 1v1: contas, perfil, amigos e nomes](docs/mechanics/online/accounts.md) | 9 KB |
+| [Online 1v1: contas, perfil, amigos e nomes](docs/mechanics/online/accounts.md) | 15 KB |
 | [Online 1v1: partidas simultâneas, globo, salas recentes e indisponibilidade](docs/mechanics/online/globe-and-recovery.md) | 8 KB |
 | [Online 1v1: salas, lobby, convites e popup](docs/mechanics/online/lobby.md) | 14 KB |
 | [Online 1v1: partida, confirmação, análise, áudio e rede](docs/mechanics/online/match.md) | 14 KB |
@@ -154,6 +159,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: instrumentos fixos](docs/mechanics/patio/fixed-instruments.md) | 22 KB |
 | [Pátio: Quadro de lousa, fantasma e Training room](docs/mechanics/patio/training.md) | 4 KB |
 | [Pátio: Arquipélago das Almas](docs/mechanics/patio/arquipelago.md) | 6 KB |
+| [Pátio: Avenida das Almas](docs/mechanics/patio/avenida.md) | 7 KB |
 | [Pátio: padrões do jogo e painéis de configuração](docs/mechanics/patio/game-defaults.md) | 7 KB |
 | [Pátio: brilho dos itens](docs/mechanics/patio/item-glow.md) | 2 KB |
 | [Pátio: luneta da Sniper](docs/mechanics/patio/scope.md) | 4 KB |
@@ -163,6 +169,8 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: almas capturadas](docs/mechanics/patio/souls.md) | 23 KB |
 | [Pátio: Gaiolas](docs/mechanics/patio/cages.md) | 9 KB |
 | [Pátio: pássaros e almas que exploram, fuga, cagar](docs/mechanics/patio/birds-explore.md) | 10 KB |
+| [Pátio: Beija-flor-dourado e almas caçadoras](docs/mechanics/patio/gold-bird.md) | 9 KB |
+| [Pátio: Partida e lobbies prontos](docs/mechanics/patio/soul-match.md) | 14 KB |
 | [Pátio: biblioteca de almas](docs/mechanics/patio/soul-library.md) | 14 KB |
 | [Pátio: Guia de pássaros](docs/mechanics/patio/bird-guide.md) | 6 KB |
 | [Pátio: escalas dos instrumentos](docs/mechanics/patio/instrument-scales.md) | 28 KB |
@@ -173,8 +181,10 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Trompa](docs/mechanics/patio/horn.md) | 4 KB |
 | [Pátio: nota sustentada no clique do Trompete](docs/mechanics/patio/sustain-note.md) | 4 KB |
 | [Pátio: escala Estrela](docs/mechanics/patio/star-scale.md) | 7 KB |
+| [Pátio: dinâmica pelo estado do boneco](docs/mechanics/patio/stance-dynamics.md) | 6 KB |
 | [Pátio: Próxima variação, variações nas trocas e tambores](docs/mechanics/patio/item-variations.md) | 7 KB |
 | [Pátio: players, lobby, chat e online](docs/mechanics/patio/players-and-online.md) | 27 KB |
+| [Pátio: Friends, Perfil e Amigos no Vestiário](docs/mechanics/patio/friends.md) | 3 KB |
 | [Pátio online: itens e bonecos compartilhados](docs/mechanics/patio/online-share.md) | 4 KB |
 | [Pátio: rebate, zonas sonoras, jukebox e músicas](docs/mechanics/patio/songs.md) | 20 KB |
 | [Pátio: músicas de Exemplo, fundo por estilo e timbre do rebate](docs/mechanics/patio/example-songs.md) | 6 KB |

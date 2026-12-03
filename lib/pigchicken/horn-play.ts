@@ -7,7 +7,7 @@
 // setPitch slides it (the slide of the Nota sustentada), setVolume and stop like the synthesized voices.
 import { sampleUrl } from '@/lib/music/sample-format'
 import { HORN_ONSET, hornFiles, hornSampleOf } from './horn-samples'
-import { noteBus, type Held, type Vibrato } from './synth'
+import { HELD_VOLUME_MAX, noteBus, type Held, type Vibrato } from './synth'
 
 // the recordings' level on the bus (their sustain is levelled to the same loudness on every note), and how long a
 // note that is not held takes to die away once its length is over
@@ -86,7 +86,7 @@ export function playHornSample(midi: number, opts: { at?: number; dur?: number; 
       const now = a.currentTime, d = (m - s.midi) * 100 - s.cents
       src.detune.cancelScheduledValues(now); src.detune.setValueAtTime(src.detune.value, now); src.detune.linearRampToValueAtTime(d, now + 0.06)
     },
-    setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(1, x)), a.currentTime, 0.03) },
+    setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(HELD_VOLUME_MAX, x)), a.currentTime, 0.03) },
     stop(fade = 0.25) {
       const now = a.currentTime, d = Math.max(0.02, fade)
       v.end = now

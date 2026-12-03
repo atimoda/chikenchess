@@ -12,23 +12,27 @@
 // - so are the chicks that follow another browser's chicken (lib/chicken/net-chicks.ts): asked of that browser.
 import { BIRDS, type BirdId } from './birds'
 import { netIdFor } from './net-world'
-import { newSoul, type Soul, type SoulNote, type SoulOrigin, type SoulShot, type SoulSpecies, type SoulWeapon } from './souls'
+import { SOUL_ACT_DEFAULTS, SOUL_ACT_RANGES, SOUL_HUNT_ORDER } from './soul-acts'
+import { goldSoul, newSoul, type Soul, type SoulNote, type SoulOrigin, type SoulShot, type SoulSpecies, type SoulWeapon } from './souls'
 
 // what a soul is, without its id: [species, state, shot, note, weapon, color, bird]
-// (the last one: its bird; a chick's is its look, its place in CHICK_STYLES)
-export type NetSoulWho = [string, string, string | null, string | null, string | null, string, string | number | null]
+// (the last one: its bird; a chick's is its look, its place in CHICK_STYLES; a Beija-flor-dourado's, the souls it
+// counts as)
+export type NetSoulWho = [string, string, string | null, string | null, string | null, string, string | number | number[] | null]
 // a soul flying free: [id, x, y, face, who?, k?] (who: only until the others have it, and with everything now and
 // then; k: how big it is drawn while a portal sucks it in with its owner, 1 .. 0; missing: its own size)
 export type NetSoul = [number, number, number, number, (NetSoulWho | null)?, number?]
 // s: a soul flying free (id: its id in the lobby); f: an undead bird of the lobby owner's (id: the enemy's);
-// c: a chick of another browser's (id: its number there behind that browser's pid, like a soul's)
-export type NetTake = { k: 's' | 'f' | 'c'; id: number }
+// c: a chick of another browser's (id: its number there behind that browser's pid, like a soul's);
+// g: a soul in the Gaiolas of another browser's chicken, taken by a hunter ("Caçar almas"; id: that chicken's slot
+// behind its browser's pid). r: the hunter only sets it loose: it is a bird again over there, and nothing comes back
+export type NetTake = { k: 's' | 'f' | 'c' | 'g'; id: number; r?: 1 }
 export type NetGive = NetTake & { soul: NetSoulWho }
 
 export const NET_SOULS_MAX = 64 // souls of one browser in a message
 export const TAKE_WAIT = 1.5 // s a soul asked for stays hidden waiting for the answer
 
-const SPECIES: Record<SoulSpecies, 1> = { horde: 1, jelly: 1, lantern: 1, shell: 1, twin: 1, mini: 1, drum: 1, dragon: 1, chick: 1 }
+const SPECIES: Record<SoulSpecies, 1> = { horde: 1, jelly: 1, lantern: 1, shell: 1, twin: 1, mini: 1, drum: 1, dragon: 1, chick: 1, gold: 1 }
 const SHOTS: Record<SoulShot, 1> = { wind: 1, strings: 1, keys: 1, percussion: 1, rebate: 1 }
 const NOTES: Record<SoulNote, 1> = { tonic: 1, consonant: 1, tension: 1, leading: 1, outside: 1 }
 const WEAPONS: Record<SoulWeapon, 1> = { blast: 1, bullet: 1, arrow: 1, impact: 1 }
@@ -40,7 +44,17 @@ const PID = 10_000_000 // netIdFor: the browser's pid in front of its own id
 /** the browser a soul or a chick is asked of, from its id (an undead bird's is the lobby's owner, not in its id) */
 export const takeOwner = (id: number) => Math.floor(id / PID)
 
-export const soulWho = (s: Soul): NetSoulWho => [s.species, s.state, s.shot, s.note, s.weapon, s.color, s.species === 'chick' ? s.chick ?? null : s.bird]
+// a Beija-flor-dourado: [the souls it counts as, what it hunts (its place in SOUL_HUNT_ORDER), huntSpeed, every, range]
+const goldWho = (s: Soul): number[] => {
+  const a = s.act
+  return a?.hunt ? [s.worth ?? 1, SOUL_HUNT_ORDER.indexOf(a.hunt), a.huntSpeed ?? SOUL_ACT_DEFAULTS.huntSpeed, a.every ?? SOUL_ACT_DEFAULTS.every, a.range ?? SOUL_ACT_DEFAULTS.range] : [s.worth ?? 1]
+}
+function goldFromWho(id: number, raw: unknown): Soul {
+  const l = Array.isArray(raw) ? raw : [raw], hunt = SOUL_HUNT_ORDER[l[1] as number]
+  const lim = (v: unknown, k: 'huntSpeed' | 'every' | 'range') => { const r = SOUL_ACT_RANGES[k]; return num(v) ? Math.max(r.min, Math.min(r.max, v)) : SOUL_ACT_DEFAULTS[k] }
+  return goldSoul(id, num(l[0]) ? l[0] : 1, hunt ? { help: 'hunt', hunt, huntSpeed: lim(l[2], 'huntSpeed'), every: lim(l[3], 'every'), range: lim(l[4], 'range') } : undefined)
+}
+export const soulWho = (s: Soul): NetSoulWho => [s.species, s.state, s.shot, s.note, s.weapon, s.color, s.species === 'chick' ? s.chick ?? null : s.species === 'gold' ? goldWho(s) : s.bird]
 
 /** a soul from what another browser says it is (null: not a soul); its rarity is worked out here */
 export function soulFromWho(who: unknown, id: number): Soul | null {
@@ -49,6 +63,7 @@ export function soulFromWho(who: unknown, id: number): Soul | null {
   if (!species || !state || typeof color !== 'string' || !/^[#a-z0-9(),.% -]{1,40}$/i.test(color)) return null
   const origin: SoulOrigin = { species, state, shot: one(SHOTS, who[2]), note: one(NOTES, who[3]), weapon: state === 'dead' ? one(WEAPONS, who[4]) ?? 'impact' : null }
   if (species === 'chick') return { ...newSoul(id, origin, color, null), ...(Number.isInteger(who[6]) && who[6] >= 0 && who[6] < 256 ? { chick: who[6] as number } : {}) }
+  if (species === 'gold') return goldFromWho(id, who[6])
   return newSoul(id, origin, color, one(BIRDS, who[6]) as BirdId | null)
 }
 
@@ -119,7 +134,7 @@ export function glideSoulMirror(m: SoulMirror, dt: number) {
 // ---------- incoming messages, checked (they come from other browsers through the server) ----------
 export function cleanTake(t: unknown): NetTake | null {
   const o = t as NetTake | null
-  return o && typeof o === 'object' && (o.k === 's' || o.k === 'f' || o.k === 'c') && num(o.id) && o.id >= 0 ? { k: o.k, id: o.id } : null
+  return o && typeof o === 'object' && (o.k === 's' || o.k === 'f' || o.k === 'c' || o.k === 'g') && num(o.id) && o.id >= 0 ? { k: o.k, id: o.id, ...(o.r === 1 ? { r: 1 as const } : {}) } : null
 }
 export function cleanGive(g: unknown): NetGive | null {
   const o = g as NetGive | null, take = cleanTake(o)

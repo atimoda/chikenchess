@@ -131,6 +131,26 @@ export const SOUL_FRAMES: Record<SoulShape, readonly [readonly string[], readonl
     ".....####....",
     "......#.#....",
   ]],
+  // a hummingbird: small, a long thin beak, a forked tail, wings a blur over and under it
+  hummer: [[
+    "....www......",
+    "....wwww.....",
+    ".....www.....",
+    "b.....##.....",
+    ".bb.#####o>>>",
+    "...######....",
+    ".....bbb.....",
+    ".............",
+  ], [
+    ".............",
+    ".............",
+    "b.....##.....",
+    ".bb.#####o>>>",
+    "...##www#....",
+    "....wwww.....",
+    ".............",
+    ".............",
+  ]],
 }
 // The same birds resting (in a cage, or sitting on a wire, a tree, a platform or an object): the body of the
 // wings-down flap with the wing folded on its side, inside its outline, instead of open behind it
@@ -142,6 +162,7 @@ export const SOUL_REST: Record<SoulShape, readonly string[]> = {
   percussion: rest("percussion", ["..#wwwwbbbb#.", "...#wwwbb#..."]),
   rebate: rest("rebate", ["...#wwwwbbb#.", "....#wwwb#..."]),
   chick: rest("chick", ["...#wwbbbbb#.", "....#wbbb#..."]),
+  hummer: rest("hummer", ["...#wwww#....", ".....bbb....."]),
 }
 const BLACK_KEY = "#14141c"
 export const SOUL_SHADOW = "#000000"

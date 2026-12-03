@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
-import { ArrowLeft, Bot, Check, ChevronRight, Copy, DoorOpen, Dice5, EyeOff, Gamepad2, Globe2, Loader2, LogIn, MoreVertical, Music2, Plus, RefreshCw, Shuffle, Shirt, Trash2, UserPlus, Users, UserRound } from 'lucide-react'
+import { ArrowLeft, Bot, Check, ChevronRight, Copy, DoorOpen, Dice5, Eye, EyeOff, Gamepad2, Globe2, Loader2, LogIn, MoreVertical, Music2, Plus, RefreshCw, Shuffle, Shirt, Trash2, UserPlus, Users, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -15,6 +15,7 @@ import type { MatchPower } from '@/lib/chess-powers'
 import type { CreativeSession } from '@/lib/music/creative'
 import { replayMatch } from '@/lib/online/domain'
 import { isHiddenFriend, migrateHiddenFriendKeys, profileCodeMatches } from '@/lib/online/profile-code'
+import { useFriendPresence } from '@/hooks/use-friend-presence'
 import { sendInvite } from '@/lib/online/invites'
 import { Chess } from 'chess.js'
 import { cn, stableHtml } from '@/lib/utils'
@@ -510,6 +511,9 @@ export function FriendsPane({ onCreateGame, friendAction }: { onCreateGame?: (fr
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [hidden, setHidden] = useState<Set<string>>(() => getHiddenFriends(user?.id))
+  const [hiddenOpen, setHiddenOpen] = useState(false)
+  // which accepted friends have the game open now (null: not known, no dot)
+  const presence = useFriendPresence(user?.id)
 
   useEffect(() => {
     setHidden(getHiddenFriends(user?.id))
@@ -597,8 +601,17 @@ export function FriendsPane({ onCreateGame, friendAction }: { onCreateGame?: (fr
     void action('request')
   }
 
-  const visibleAccepted = friends.filter(
-    (friend) => friend.status === 'accepted' && !isHiddenFriend(hidden, friend.profile)
+  const accepted = friends.filter((friend) => friend.status === 'accepted')
+  const visibleAccepted = accepted.filter((friend) => !isHiddenFriend(hidden, friend.profile))
+  const hiddenAccepted = accepted.filter((friend) => isHiddenFriend(hidden, friend.profile))
+  const identity = (friend: OnlineFriend, withPresence: boolean) => (
+    <div className="min-w-0">
+      <p className="flex items-center gap-1.5 break-words text-sm font-medium">
+        {withPresence && presence && <PresenceDot online={presence.has(friend.profile.id)} />}
+        {friend.profile.display_name}
+      </p>
+      <p className="font-mono text-[11px] text-white/45">{friend.profile.code}</p>
+    </div>
   )
 
   const groups = [
@@ -647,10 +660,7 @@ export function FriendsPane({ onCreateGame, friendAction }: { onCreateGame?: (fr
                 key={friend.id}
                 className="relative flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/15 bg-black/20 p-3 pr-10"
               >
-                <div>
-                  <p className="break-words text-sm font-medium">{friend.profile.display_name}</p>
-                  <p className="font-mono text-[11px] text-white/45">{friend.profile.code}</p>
-                </div>
+                {identity(friend, group.isAccepted)}
                 {group.isAccepted ? (
                   <>
                     <div className="flex flex-wrap items-center gap-2">
@@ -731,10 +741,36 @@ export function FriendsPane({ onCreateGame, friendAction }: { onCreateGame?: (fr
           ) : null}
         </section>
       ))}
+      {hiddenAccepted.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="text-sm font-medium text-white/80">
+            <button type="button" aria-expanded={hiddenOpen} onClick={() => setHiddenOpen((open) => !open)} className="inline-flex items-center gap-1 hover:text-white">
+              <ChevronRight aria-hidden="true" className={cn('size-3.5 transition-transform motion-reduce:transition-none', hiddenOpen && 'rotate-90')} />
+              {t('Hidden friends')} <span className="text-white/40">{hiddenAccepted.length}</span>
+            </button>
+          </h3>
+          {hiddenOpen && hiddenAccepted.map((friend) => (
+            <div key={friend.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/15 bg-black/20 p-3">
+              {identity(friend, true)}
+              <Button size="sm" variant="ghost" onClick={() => { setNotice(null); unhideFriend(friend) }}>
+                <Eye className="size-3.5" />
+                {t('Show')}
+              </Button>
+            </div>
+          ))}
+        </section>
+      )}
       {(error || actionError) && <p role="alert" className="text-sm text-rose-200">{actionError || error}</p>}
       {notice && <p role="status" className="text-xs text-primary">{t(notice)}</p>}
     </div>
   )
+}
+
+/** Before a friend's nick: green while they have the game open, gray otherwise. */
+function PresenceDot({ online }: { online: boolean }) {
+  const t = useT()
+  const label = online ? t('Online') : t('Offline')
+  return <span role="img" aria-label={label} title={label} className={cn('size-2 shrink-0 rounded-full', online ? 'bg-emerald-400' : 'bg-white/30')} />
 }
 
 export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, open, onOpenChange, initialTab, showLaunchers = true, launcherContainer, showMapRooms = false, createRequest, onCreateRequestHandled }: OnlineHubProps) {
