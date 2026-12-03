@@ -17,7 +17,7 @@
     "build:online": "node scripts/build-online.mjs",
     "version:set": "node scripts/set-version.mjs",
     "build:powered-analysis": "node scripts/build-powered-analysis.mjs",
-    "test:online": "node --test tests/online.cases.cjs tests/online-profile.cases.cjs tests/online-params.cases.cjs tests/online-auth.cases.cjs tests/online-lobby.cases.cjs tests/online-pending-move.cases.cjs tests/online-invites.cases.cjs",
+    "test:online": "node --test tests/online.cases.cjs tests/online-profile.cases.cjs tests/online-params.cases.cjs tests/online-auth.cases.cjs tests/online-lobby.cases.cjs tests/online-pending-move.cases.cjs tests/online-invites.cases.cjs tests/online-presence.cases.cjs",
     "admin:dev": "node scripts/admin/dev.mjs",
     "admin:check": "node scripts/admin/catalog-cli.mjs",
     "admin:names": "node scripts/admin/catalog-cli.mjs --names",

@@ -119,8 +119,15 @@ export type JoinOptions = {
   claimed?: { name?: string | null; creatorId?: string | null; godparentId?: string | null }
 }
 
-export async function joinPatioOnline(opts: JoinOptions): Promise<{ ok: true } | { ok: false; reason: string }> {
-  if (!GAME_SERVER_URL) return { ok: false, reason: tr(ONLINE_OFF) }
+/** why a join failed, from the game server's error: `missing` is a room (joined by id) that is not there anymore */
+export function joinFailure(message: string): { reason: string; missing: boolean } {
+  if (/full|locked/i.test(message)) return { reason: tr('Este lobby já tem {max} navegadores.', { max: NET_MAX_BROWSERS }), missing: false }
+  if (/not found/i.test(message)) return { reason: tr('Esse lobby não existe mais.'), missing: true }
+  return { reason: tr('Não foi possível entrar no modo online agora.'), missing: false }
+}
+
+export async function joinPatioOnline(opts: JoinOptions): Promise<{ ok: true } | { ok: false; reason: string; missing: boolean }> {
+  if (!GAME_SERVER_URL) return { ok: false, reason: tr(ONLINE_OFF), missing: false }
   await leavePatioOnline()
   set({ status: 'connecting', notice: null })
   const options = {
@@ -134,8 +141,7 @@ export async function joinPatioOnline(opts: JoinOptions): Promise<{ ok: true } |
     return { ok: true }
   } catch (e) {
     set({ status: 'off', info: null, myPid: null })
-    const m = e instanceof Error ? e.message : String(e ?? '')
-    return { ok: false, reason: /full|locked/i.test(m) ? tr('Este lobby já tem {max} navegadores.', { max: NET_MAX_BROWSERS }) : /not found/i.test(m) ? tr('Esse lobby não existe mais.') : tr('Não foi possível entrar no modo online agora.') }
+    return { ok: false, ...joinFailure(e instanceof Error ? e.message : String(e ?? '')) }
   }
 }
 

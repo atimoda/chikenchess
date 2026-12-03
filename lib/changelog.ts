@@ -7,8 +7,17 @@ const RECENT = [
   {
     version: '2.23.0',
     date: '03/12/2026',
-    title: 'Dinâmica pelo estado do boneco: o volume das notas de todo instrumento muda de Pianississimo a Fortississimo conforme ela choca, agacha, anda, corre, pula, voa, plana ou desliza, com tabela editável por instrumento; Partida no Pátio: Gerenciador de partida com times, Ninho de almas para depositar e placar, tudo editável, e lobbies e bases prontos para arrastar, e o Pátio de exemplo Avenida das Almas; Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse; segurar Correr com o boneco parado agacha',
+    title: 'Dinâmica pelo estado do boneco: o volume das notas de todo instrumento muda de Pianississimo a Fortississimo conforme ela choca, agacha, anda, corre, pula, voa, plana ou desliza, com tabela editável por instrumento; Partida no Pátio: Gerenciador de partida com times, Ninho de almas para depositar e placar, tudo editável, e lobbies e bases prontos para arrastar, e o Pátio de exemplo Avenida das Almas; Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse; segurar Correr com o boneco parado agacha; lista de amigos ocultados e bolinha de online/offline na frente do nick; voltar de Local para Online cria um lobby novo',
     groups: [
+      { title: 'Amigos', items: [
+        'Nova seção “Amigos ocultados” no fim da lista de amigos (no globo, no Pátio e na partida): clique no título para abrir e em Mostrar para o amigo voltar à lista. Digitar o código ou o e-mail dele em Adicionar continua funcionando.',
+        'Bolinha na frente do nick de cada amigo: verde quando ele está com o jogo aberto, cinza quando não. Atualiza a cada minuto; quem fecha ou esconde a aba fica cinza em até 2 minutos e meio.',
+      ] },
+      { title: 'Pátio: lobby', items: [
+        'Corrigido: depois de entrar num lobby por convite (ou pelas setas de lobby), passar para Local e voltar para Online mostrava “Esse lobby não existe mais” e ficava preso no Local. Agora, se aquele lobby fechou, o Online entra no lobby do Pátio, criando um novo quando não há nenhum.',
+        'Quem abre um link de convite de um lobby que já fechou também entra no lobby do Pátio, com o aviso de que aquele não existe mais.',
+        'No painel Players, “Convidar dos meus amigos” e “Copiar link de convite” viraram linhas próprias abaixo de “Adicionar player local”, cada uma com o “+” na frente.',
+      ] },
       { title: 'Pátio: dinâmica pelo estado do boneco', items: [
         'O que o boneco está fazendo agora muda o volume das notas de todo instrumento que ele carrega (antes só valia na escala Estrela do Piano de cauda): Chocando Pianississimo, Agachado Pianissimo, Agachado andando Mezzo-piano, Agachado correndo Pianissimo, Planando Piano, Parado e Andando Mezzo-piano, Correndo Mezzo-forte, Pulando Forte, Voando Fortissimo e Slide Fortississimo.',
         'Voando é Pular segurado enquanto ele sobe; Planando é Pular segurado enquanto desce devagar; Pulando é estar no ar sem segurar Pular.',
