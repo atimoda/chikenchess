@@ -3656,6 +3656,15 @@ export function createCombat() {
     get capturedSouls() { return cageSouls(cages) },
     /** what her souls count as for a Baú de Merecimento (a Beija-flor-dourado is worth many) */
     get soulsWorth() { return cageWorth(cages) },
+    /** the active player's last soul leaves her Gaiolas for her team's Ninho (components/pigchicken/soul-match-play.ts);
+     * null: she has none */
+    bankSoul(): Soul | null {
+      const from = cagedPrey(active, false)
+      if (!from) return null
+      const [soul] = from.cage.souls.splice(from.i, 1)
+      flashCage(from.cage, 'lose')
+      return soul
+    },
     get bagOfSouls() { return cages[0]?.cage?.souls ?? NO_SOULS },
     get cageDeny() { return cageDeny / CAGE_DENY },
     // the next cage comes to the front (the bind), or the one at `i` swaps places with the one in front (a press on it)
