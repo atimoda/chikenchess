@@ -5,6 +5,18 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
+    version: '2.23.0',
+    date: '03/12/2026',
+    title: 'Ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse',
+    groups: [
+      { title: 'Pátio online: conexão com o servidor', items: [
+        'Novo ícone de sinal no lado esquerdo do botão Lobby/Local do cabeçalho. Online, acendem 3 arcos com a conexão boa (ping até 100 ms), 2 instável (até 200 ms) e 1 ruim (acima disso), em verde, amarelo e vermelho; perder pings também apaga arcos. Conectando, os arcos pulsam.',
+        'No modo Local (ou quando o servidor não responde), o ícone aparece cortado por uma barra.',
+        'Passe o mouse sobre o ícone para ver a qualidade, o Ping, o Jitter, a Perda de pacotes e quantas atualizações de posição dos outros chegam por segundo.',
+      ] },
+    ],
+  },
+  {
     version: '2.22.0',
     date: '02/12/2026',
     title: 'Novos instrumentos: Marimbula, de madeirinhas em volta do boneco e som percussivo de madeira, e Trompa, com trompa gravada e nota sustentada no clique; Mesa de chickenchess online: dois players de navegadores diferentes jogam, quem passa assiste e pode entrar no lugar do bot; 4 músicas de Exemplo com banda de aliens; Gongo, Jukebox e Vitrola só com golpe, e um X para encerrar a música; itens e portais dentro das casas; point and click que escala ou desce conforme a altura do clique',
@@ -106,35 +118,6 @@ const RECENT = [
       ] },
       { title: 'Pátio: célula da escala sob a mira', items: [
         'O Trompete (e qualquer item que mira pela linha da boca) agora toca a célula da escala que está exatamente sob o centro da mira, como a Flauta. Antes ele acendia e tocava a célula vizinha.',
-      ] },
-    ],
-  },
-  {
-    version: '2.20.0',
-    date: '27/11/2026',
-    title: 'Pátio online: itens no chão compartilhados, bonecos de treino com a mesma vida para todos, fases de notas e Templo do Gongo visíveis para todos, golpes e gancho entre navegadores, pose do item na mão, Filhote e pássaros que assobiam para todos',
-    groups: [
-      { title: 'Pátio online: itens no chão', items: [
-        'Os itens no chão agora são os mesmos para todos no lobby: os do Pátio, os dos suportes, o que sai de um Baú ou de um prêmio, o que alguém larga, arremessa ou troca. Cada item que alguém pega some para todos.',
-        'Dois players que pegam o mesmo item ao mesmo tempo: fica com quem pediu primeiro; para o outro ele só some.',
-        'Uma Gaiola no chão leva junto as almas que tem dentro.',
-      ] },
-      { title: 'Pátio online: bonecos de treino', items: [
-        'Os bonecos de treino do Pátio têm a mesma vida para todos: o dano e o conserto com notas de qualquer navegador quebram e consertam o boneco em todas as telas, com o som e as lascas.',
-      ] },
-      { title: 'Pátio online: Templo do Gongo e fases de notas', items: [
-        'Quando alguém toca uma música numa Jukebox, Vitrola ou Gongo, ou joga a campanha do Templo do Gongo, os outros veem a fase dele: o anel, os aliens, as notas e as bombas voando, e um painel com o nome de quem toca, a música, os corações, os pontos, o combo e a afinação.',
-        'As notas que ele rebate tocam baixinho para quem está na cena.',
-        'Enquanto a fase de alguém toca numa zona, ninguém começa outra música ali: a Jukebox, a Vitrola e o Gongo recusam com o som abafado.',
-      ] },
-      { title: 'Pátio online: golpes, Bicada e gancho', items: [
-        'Com Dano entre jogadores ligado, os golpes e a Bicada de outro navegador agora também machucam e empurram os players daqui.',
-        'A Corrente-gancho prende e puxa o player de outro navegador, e o gancho dele puxa os players daqui.',
-      ] },
-      { title: 'Pátio online: aparência dos outros', items: [
-        'O item na mão de outro navegador mostra como está sendo segurado: carregando o arremesso ou o tiro, o arco puxado, o golpe forte carregando, comendo, recarregando, o bastão longe (arremessado) e o par de Boomerangs.',
-        'O Filhote de outro navegador aparece como Filhote, com a barra de música.',
-        'Os pássaros mortos-vivos assobiam notas e fazem cocô nos players de todos os navegadores, não só nos do dono do lobby.',
       ] },
     ],
   },
