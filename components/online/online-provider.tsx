@@ -8,6 +8,7 @@ import { cacheLocalProfile, cacheOnlineProfile, getOnlineClient, onlineConfigure
 import { AUTH_CALLBACK_CHANNEL, authCallbackMessage, completeAuthCallback, readAuthCallback } from '@/lib/online/auth-callback'
 import { LoginDialog } from './login-dialog'
 import { useOnlineNotifications, type NotifyOptions } from '@/hooks/use-online-notifications'
+import { usePresenceBeat } from '@/hooks/use-friend-presence'
 import { X } from 'lucide-react'
 import { msg, useT } from '@/lib/i18n'
 
@@ -62,6 +63,7 @@ export function OnlineProvider({ children }: { children: ReactNode }) {
   const t = useT()
   const [user, setUser] = useState<User | null>(null)
   const { notices, notify, dismiss } = useOnlineNotifications(user?.id || null)
+  usePresenceBeat(user?.id || null)
   const [profile, setProfile] = useState<OnlineProfile | null>(null)
   const [loading, setLoading] = useState(onlineConfigured)
   const [error, setError] = useState<string | null>(null)

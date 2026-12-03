@@ -153,7 +153,9 @@ function pianoRing(f: number, dur: number) {
   return Math.max(0.5, Math.min(14, 7 * Math.pow(220 / f, 0.55) * Math.max(0.35, Math.min(2.5, dur / 1.5))))
 }
 
-// stop: fades the note out (in `fade` s; 0.25 by default)
+// stop: fades the note out (in `fade` s; 0.25 by default); setVolume: its loudness over the one it started with (1),
+// up to HELD_VOLUME_MAX (a note started pianississimo that swells to fortississimo: lib/pigchicken/stance-dynamics.ts)
+export const HELD_VOLUME_MAX = 8
 export type Held = { setPitch: (midi: number) => void; setVolume?: (v: number) => void; stop: (fade?: number) => void }
 
 // plays one note; `at` is a delay in seconds (to land on the grid), `dur` how long it is held; `fade` (seconds)
@@ -482,7 +484,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const now = a.currentTime, nf = midiHz(m)
       freqs.forEach((p, i) => { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.exponentialRampToValueAtTime(nf * ratios[i], now + 0.06) })
     },
-    setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(1, x)), a.currentTime, 0.03) },
+    setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(HELD_VOLUME_MAX, x)), a.currentTime, 0.03) },
     // (it holds the loudness the envelope has now and fades from there: reading `gain.value` instead gives the last
     // value set by hand on some browsers, a jump that sounds like a second attack)
     stop(fade = 0.25) {

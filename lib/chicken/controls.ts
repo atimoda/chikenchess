@@ -5,6 +5,7 @@
 import DEFAULTS_FILE from '../../data/chicken/default-controls.json'
 import { gameDefault } from '../game-defaults'
 import { msg, t as tr } from '../i18n'
+import { bindGlyph, type PadStyle } from '../input-glyphs'
 
 export type ChickenAction = 'left' | 'right' | 'up' | 'down' | 'crouch' | 'jump' | 'run'
   // items (PigChicKen weapons and instruments); only the Parquinho acts on them for now
@@ -506,7 +507,7 @@ const KEY_NAMES: Record<string, string> = { CapsLock: 'Caps Lock', AltLeft: msg(
 // The binds are stored by the standard gamepad layout (Pad:b0 = bottom face button ...), named after the Xbox pad by
 // default; a PlayStation pad (Sony vendor 054c, or a DualShock / DualSense / PlayStation name in the browser's id)
 // shows the same buttons with its own names. LS / RS are the left / right sticks for both.
-export type PadStyle = 'xbox' | 'playstation'
+export type { PadStyle }
 const PAD_BUTTONS: Record<PadStyle, string[]> = {
   xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', msg('Dir. ↑'), msg('Dir. ↓'), msg('Dir. ←'), msg('Dir. →'), 'Home'],
   playstation: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', msg('Dir. ↑'), msg('Dir. ↓'), msg('Dir. ←'), msg('Dir. →'), 'PS', 'Touchpad'],
@@ -548,6 +549,16 @@ export function chickenBindName(token: string | null, padStyle?: PadStyle) {
   if (value.startsWith('Key')) return value.slice(3)
   if (value.startsWith('Digit')) return value.slice(5)
   return value
+}
+
+// The drawing of a bind (a PromptFont character, lib/input-glyphs.ts), shown with components/ui/input-glyph.tsx;
+// null when it has none (an unbound slot, a button past the standard ones): its name is shown instead
+export function chickenBindGlyph(token: string | null, padStyle?: PadStyle) {
+  if (!token) return null
+  if (token.startsWith('Pad:')) return bindGlyph(token, padStyle ?? padStyleAt())
+  // a punctuation key shows what this keyboard's layout prints on it, like its name
+  const value = token.slice(token.indexOf(':') + 1)
+  return bindGlyph(token, 'xbox', value.startsWith('Key') || value.startsWith('Digit') ? null : layoutNames?.get(value))
 }
 
 // Every pressed button / pushed stick direction of the first connected gamepad, as tokens (Pad:b0, Pad:a1+ ...)

@@ -66,8 +66,8 @@ export const TRAINING_STATIONS: Record<DemoId, { w: number; start: [x: number, f
 export const ITEMS_SECTION = { name: msg('COMBATE E ITENS'), title: msg('Combate e itens') }
 export const ITEMS_RACKS: ItemId[] = ['flute', 'pistol']
 export const ITEMS_BOARDS: { w: number; text: string }[] = [
-  { w: 520, text: msg('COMBATE E ITENS\nE  pega o item do suporte\nTAB  instrumentos · F  utilitários\nQ  variação · T  roda dos itens\nB  guarda o item\nControle: X, LB, B') },
-  { w: 560, text: msg('USAR O ITEM\nV  atira ou toca\nR  recarrega · mouse  mira\nC  golpe (4 seguidos: combo)\nsegure G e solte: arremessa\nControle: RT, Y, R3\ne a mira no analógico direito') },
+  { w: 520, text: msg('COMBATE E ITENS\n[E]  pega o item do suporte\n[TAB]  instrumentos · [F]  utilitários\n[Q]  variação · [T]  roda dos itens\n[B]  guarda o item\n[pad]  [pad:X] [pad:LB] [pad:B]') },
+  { w: 560, text: msg('USAR O ITEM\n[V]  atira ou toca\n[R]  recarrega · [mouse]  mira\n[C]  golpe (4 seguidos: combo)\nsegure [G] e solte: arremessa\n[pad]  [pad:RT] [pad:Y] [pad:R3] · [pad:RS]  mira') },
 ]
 
 // where each station starts (world x), section by section, where the Combate e itens boards start and where the
