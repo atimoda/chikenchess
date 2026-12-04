@@ -1,6 +1,6 @@
 # Boneco humanoide (classe Humano)
 
-Comportamento atual (04/12, v2.24.0), etapas 1 a 3. Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local e para os players remotos. Código em `lib/chicken/humanoid.ts` (puro) e no modo humano de `lib/chicken/engine.ts`.
+Comportamento atual (04/12, v2.24.0), etapas 1 a 4. Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local e para os players remotos. Código em `lib/chicken/humanoid.ts` (puro) e no modo humano de `lib/chicken/engine.ts`.
 
 ## O que existe
 
@@ -109,6 +109,17 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 - O rosto só é redesenhado quando humor, olhos ou boca mudam.
 - Escopo: todos os modos; em players remotos valem as situações que o motor remoto conhece (movimentos, golpes, item na mão), não o dano.
 
+## Editor Humanoide (admin)
+
+- **Onde:** Vestiário → botão **Humanoide** no cabeçalho, ao lado de Hit-area, só para a conta admin. Aberto, toma o lugar das abas do Vestiário (como o Hit-area; só um dos dois fica aberto) e a Prévia mostra uma pessoa de verdade do jogo naquele movimento (`components/chicken/humanoid-editor.tsx`).
+- **Esqueleto:** Adulto ou Criança, com as 18 medidas de `HUMAN_SKEL` (alturas, comprimentos dos ossos, espessuras, pé). A Altura do quadril é a de pé: coxa e canela maiores que ela dobram o joelho.
+- **Movimentos:** Caminhada, Corrida, Agachado andando, Andar chocando e Caminhada zumbi, com os 21 valores de cada passo (`HUMAN_GAITS`), mais a Troca de movimento e a saída do pouso do pulo correndo. A Prévia anda no lugar, no ritmo do próprio passo; a Caminhada zumbi mostra um zumbi.
+- **Expressões:** uma linha por situação da tabela acima, com o rosto, o humor, a boca (0 a 1) e a permanência (0 a 3 s); clicar no rosto ou na linha mostra o rosto grande na Prévia. Mais o tempo da queda longa e o limite da vida baixa. A ordem (prioridade) das situações não é editável.
+- **Efeito:** cada mudança vale na hora para todas as pessoas na tela (rascunho do Personagem). Valor diferente do salvo fica amarelo, com a setinha de voltar; nas Expressões, duplo clique no nome da situação volta a linha.
+- **Fim do painel:** **Reverter para o padrão** volta tudo do Humanoide ao que está salvo no game, e **Salvar no game** é o do Personagem: abre a confirmação com a lista do que muda (“Humanoide › Caminhada › Comprimento do passo”) e grava a configuração central inteira (`chicken_config_save`), que vale para todo mundo na hora. Reverter para o padrão e Desfazer do Personagem também cobrem esses valores, e o Salvar no Pátio do Personagem os guarda no Pátio.
+- **Onde ficam:** `humanoid` na configuração central (`lib/chicken/config.ts`, `normalizeHumanTuning`): só valores conhecidos e dentro da faixa; o que falta numa versão salva antiga vale o do código. `setHumanTuning` põe os valores em uso no lugar (`HUMAN_SKEL`, `HUMAN_GAITS`, `HUMAN_EXPRESSIONS`, `HUMAN_FEEL`) e o motor redesenha a pessoa.
+- **Fora do editor por enquanto:** as poses fixas dos estados, as poses do pulo correndo, a perna arrastada do zumbi e as artes.
+
 ## Limites conhecidos
 
 - Raio-X: a pessoa fica escura com o brilho, sem ossos.
@@ -119,5 +130,4 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 
 - Poses próprias dos demais estados e golpes diferentes para zumbis.
 - Expressão por acertar ou derrotar um inimigo (o combate ainda não diz ao boneco de quem foi o golpe).
-- Etapa 4: editor do humanoide (esqueleto, movimentos e expressões) no Vestiário, para admin.
 - Etapa 5: variações de peças e sorteio para hordas de zumbis.

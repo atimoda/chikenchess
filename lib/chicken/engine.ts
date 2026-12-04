@@ -15,7 +15,7 @@ import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
 import { speciesParams, type BirdSpecies } from './species'
 import { variantClass } from './beast-art'
 import { armMarkup, type ArmsSpec } from './arm-rig'
-import { HUMAN_SKEL, humanBlend, humanCueStep, humanCues, humanExpression, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanHeight, humanIdle, humanLeapPose, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, humanTalk, type HumanCueClock, type HumanJoints, type HumanMood, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
+import { HUMAN_SKEL, humanBlend, humanCueStep, humanCues, humanExpression, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanHeight, humanIdle, humanLeapPose, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, humanTalk, humanTuningRev, HUMAN_FEEL, type HumanCueClock, type HumanJoints, type HumanMood, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
 import { CHICKEN_CLUCKS, CHICKEN_PARAMS, CHICKEN_PX_PARAMS, CHICKEN_VOICES, SCALE_BASE, chickenClucks, type ChickenParams } from './params'
 import { getChickenConfig, subscribeChickenConfig, type ChickenConfig } from './config'
 import { barPoint, bodyHeight, poseOf } from './body-frame'
@@ -437,6 +437,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // grip, gripA: how far out of the shoulder an item held by its handle is carried (0..1), and the aim it goes along
   let human: HumanSpec | null = null, humNodes: HumanNode[] = []
   const humEls = new Map<string, Element>()
+  let humRev = humanTuningRev()
   const hum = { p: 0, key: '', from: null as HumanPose | null, mix: 1, mixTime: 0.14, leap: false, air: false, pose: null as HumanPose | null, hold: 0, holdB: 0, grip: 0, gripA: 0, gripOut: 0, face: '', cues: {} as HumanCueClock, hurt: false, fallT: 0, sayT: 0, sayFor: 0, mood: 'neutral' as HumanMood, talk: 0, J: null as HumanJoints | null, shift: [0, 0] as [number, number] }
   const tailBlow = () => !!swingNow?.bare && (species ?? lookSpecies) === 'fox'
   // Pig and Ken (not the chicken, not a chick): they move like mammals
@@ -509,6 +510,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // the person's pieces, drawn once: each frame only what a pose changes is set on them (humanRender)
   function paintHuman() {
     humEls.clear()
+    humRev = humanTuningRev()
     hum.pose = null; hum.from = null; hum.J = null; hum.face = ''; hum.cues = {}; hum.mood = 'neutral'; hum.talk = 0
     if (!human) { humNodes = []; el.humBack.innerHTML = ''; el.humFront.innerHTML = ''; return }
     humNodes = humanNodes(human)
@@ -723,7 +725,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const lookChanged = JSON.stringify(next.look) !== JSON.stringify(config.look)
     config = next
     resize()
-    if (lookChanged && !ownLook) paintLook(next.look)
+    // a person is drawn from her skeleton (humanoid.ts): with other values, she is drawn again
+    const humanChanged = !!human && humanTuningRev() !== humRev
+    if ((lookChanged && !ownLook) || humanChanged) paintLook(ownLook ?? next.look)
   })
   window.addEventListener('resize', resize)
 
@@ -2229,9 +2233,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // the Bicada is a headbutt: the body goes back while it is pulled and forward when it goes
     if (peckNow) target = { ...target, lean: target.lean - clamp(peckNow.pull / NECK_LEN, 0, 1) * 12 + peckNow.thrust * 26, head: target.head + peckNow.thrust * 10 }
     const key = hum.leap && state !== 'fastFall' ? 'leap' : gait ?? state
-    if (key !== hum.key) { hum.key = key; hum.from = hum.pose; hum.mix = hum.pose ? 0 : 1; hum.mixTime = 0.14 }
+    if (key !== hum.key) { hum.key = key; hum.from = hum.pose; hum.mix = hum.pose ? 0 : 1; hum.mixTime = HUMAN_FEEL.mix }
     // landing from the leap on her feet, she gathers first: the next movement comes out of that crouch
-    if (landed && S.grounded && !S.cl) { const absorb = humanLeapPose(v, 'absorb'); hum.from = hum.pose ? humanBlend(hum.pose, absorb, 0.75) : absorb; hum.mix = 0; hum.mixTime = 0.26 }
+    if (landed && S.grounded && !S.cl) { const absorb = humanLeapPose(v, 'absorb'); hum.from = hum.pose ? humanBlend(hum.pose, absorb, 0.75) : absorb; hum.mix = 0; hum.mixTime = HUMAN_FEEL.landMix }
     hum.mix = Math.min(1, hum.mix + dt / hum.mixTime)
     hum.pose = hum.mix < 1 && hum.from ? humanBlend(hum.from, target, smooth(hum.mix)) : target
     // her face follows what happens to her (humanoid.ts: the cues, in priority order)

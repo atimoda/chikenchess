@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.24.0',
     date: '04/12/2026',
-    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo, soco e expressões; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa',
+    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo, soco, expressões e editor Humanoide; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa',
     groups: [
       { title: 'Boneco humanoide', items: [
         'Vestiário → Raças ganhou as seções Humanos, Zumbis e Crianças, com oito bonecos da nova classe Humano, todos liberados: Mulher, Homem, Menina e Menino, e o zumbi de cada um.',
@@ -20,6 +20,7 @@ const RECENT = [
         'Soco: de mão vazia, Golpe dá o soco rápido, no combo, e Atirar segurado carrega o soco forte, que sai ao soltar. Editável em Itens → Soco (Humano sem item).',
         'Expressões: o rosto muda conforme a situação. Chocado ao levar dano, assustado numa queda longa ou arremessado por explosão, bravo no golpe (de boca aberta no golpe forte), determinado correndo, carregando ou atirando, feliz no pulo correndo, comendo ou sentado tocando, triste com a vida baixa e convencido andando agachado ou chocando. Zumbis só ficam bravos, determinados ou chocados.',
         'Ao enviar uma mensagem no chat, a boca da pessoa mexe enquanto ela fala, e o balão fica acima da cabeça dela.',
+        'Editor Humanoide (admin): novo botão Humanoide no cabeçalho do Vestiário, com as abas Esqueleto (medidas do adulto e da criança), Movimentos (os valores de cada caminhada, com a pessoa andando na prévia) e Expressões (o humor, a boca e a permanência de cada situação). Termina com Reverter para o padrão e Salvar no game.',
         'Itens → Pontos ganhou a aba Hum: cada item pode ter os pontos de mão próprios da classe Humano. Sem eles, valem os do Chi.',
         'Cabeça, Braços, Corpo e Pernas misturam as peças entre as pessoas: cabelo e chapéu, rosto e pele, mangas, roupa, pernas e sapatos. A roupa define se é adulto ou criança e o porte de zumbi.',
         'Kids: uma pessoa que vira Kid vira a criança do mesmo tipo (a zumbi, a criança zumbi).',

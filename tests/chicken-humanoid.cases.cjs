@@ -185,7 +185,7 @@ test('her face follows the situation: the first cue in priority order, lingering
   assert.equal(face({ state: 'jump', gait: null, leap: true }).mood, 'happy')
   assert.equal(face({ state: 'crouch', gait: 'crouch' }).mood, 'smug'); assert.equal(face({ state: 'brood', gait: 'brood' }).mood, 'smug')
   assert.equal(face({ state: 'fastFall', leap: true, fallT: 2 }).cue, 'dive')
-  assert.equal(face({ state: 'jump', fallT: H.HUMAN_FALL_SCARE - 0.01 }).cue, null); assert.equal(face({ state: 'jump', fallT: H.HUMAN_FALL_SCARE }).mood, 'scared')
+  assert.equal(face({ state: 'jump', fallT: H.HUMAN_FEEL.fallScare - 0.01 }).cue, null); assert.equal(face({ state: 'jump', fallT: H.HUMAN_FEEL.fallScare }).mood, 'scared')
   assert.equal(face({ state: 'shock' }).cue, 'slam')
   // the fight comes before the movement, and damage before all
   assert.deepEqual(face({ state: 'run', gait: 'run', swing: true }), { cue: 'swing', mood: 'angry', talk: 0 })
@@ -193,7 +193,7 @@ test('her face follows the situation: the first cue in priority order, lingering
   assert.equal(face({ charge: 0.4 }).mood, 'determined'); assert.equal(face({ charge: 1 }).mood, 'angry'); assert.equal(face({ charge: null }).cue, null)
   assert.equal(face({ fire: true }).cue, 'fire'); assert.equal(face({ blast: true, fallT: 1 }).cue, 'blast')
   assert.equal(face({ swing: true, heavy: true, hurt: true, hp: 0.1 }).mood, 'shocked')
-  assert.equal(face({ hp: H.HUMAN_WEAK_HP - 0.01 }).mood, 'sad'); assert.equal(face({ hp: H.HUMAN_WEAK_HP }).cue, null)
+  assert.equal(face({ hp: H.HUMAN_FEEL.weakHp - 0.01 }).mood, 'sad'); assert.equal(face({ hp: H.HUMAN_FEEL.weakHp }).cue, null)
   assert.equal(face({ eat: true }).talk, 0.8); assert.equal(face({ calm: true }).mood, 'happy'); assert.equal(face({ fizz: true }).mood, 'happy'); assert.equal(face({ seat: true }).mood, 'happy')
   // a blow's face stays a moment after it, then what she is doing shows again
   const clock = {}
@@ -224,4 +224,37 @@ test('a zombie shows only the faces of a fight; speaking opens and closes the mo
   const spec = { skin: '#dba06f', ink: '#2b1a14', zombieFace: false }
   const arts = new Set(Object.keys(H.HUMAN_MOODS).flatMap(mood => [H.humanFaceArt(spec, { mood }), H.humanFaceArt(spec, { mood, blink: 1 }), H.humanFaceArt(spec, { mood, talk: 1 })]))
   assert.equal(arts.size, Object.keys(H.HUMAN_MOODS).length * 3)
+})
+
+test('the Humanoide editor\'s values: one shape, within range, set in place for everything that draws a person', () => {
+  const def = H.defaultHumanTuning()
+  // nothing saved, or something broken: the code's values, always in the same shape
+  assert.deepEqual(H.normalizeHumanTuning(null), def); assert.deepEqual(H.normalizeHumanTuning({ skel: 3, gaits: [], faces: 'x', feel: null }), def)
+  assert.equal(JSON.stringify(H.normalizeHumanTuning(JSON.parse(JSON.stringify(def)))), JSON.stringify(def))
+  // every key the editor shows has a default inside its range
+  for (const id of ['adult', 'child']) for (const k of H.HUMAN_SKEL_KEYS) assert.ok(def.skel[id][k.key] >= k.min && def.skel[id][k.key] <= k.max, `${id} ${k.key}`)
+  for (const id of Object.keys(def.gaits)) for (const k of H.HUMAN_GAIT_KEYS) { const v = def.gaits[id][k.key] ?? 0; assert.ok(v >= k.min && v <= k.max, `${id} ${k.key}`) }
+  for (const k of H.HUMAN_FEEL_KEYS) assert.ok(def.feel[k.key] >= k.min && def.feel[k.key] <= k.max, k.key)
+  assert.deepEqual(Object.keys(H.HUMAN_CUE_LABEL).sort(), [...H.HUMAN_CUES].sort())
+  // out of range is clamped, unknown moods and keys are dropped, a zero that the code does not have is not kept
+  const n = H.normalizeHumanTuning({ skel: { adult: { thigh: 999, bogus: 1 } }, gaits: { walk: { stride: -5, wide: 0, flap: 12 } }, faces: { run: { mood: 'sleepy', talk: 2 }, hurt: { mood: 'sad', linger: 0 } }, feel: { weakHp: 5 } })
+  assert.equal(n.skel.adult.thigh, 100); assert.ok(!('bogus' in n.skel.adult)); assert.equal(n.skel.child.thigh, def.skel.child.thigh)
+  assert.equal(n.gaits.walk.stride, 5); assert.ok(!('wide' in n.gaits.walk)); assert.equal(n.gaits.walk.flap, 12); assert.deepEqual(n.gaits.zombie.legB, def.gaits.zombie.legB)
+  assert.deepEqual(n.faces.run, { mood: 'determined', talk: 1 }); assert.deepEqual(n.faces.hurt, { mood: 'sad' }); assert.equal(n.feel.weakHp, 0.9)
+  // set in place: the skeleton, the walk and the faces in use follow, and going back to the code's undoes it
+  const rev = H.humanTuningRev(), tall = H.humanHeight(H.HUMAN_SKEL.adult), stride = H.humanGaitDistance('walk', H.HUMAN_SKEL.adult)
+  assert.equal(H.setHumanTuning(def), false); assert.equal(H.humanTuningRev(), rev)
+  const next = H.defaultHumanTuning()
+  next.skel.adult.torso += 20; next.gaits.walk.stride = 100; next.faces.run.mood = 'scared'; next.feel.fallScare = 1
+  assert.equal(H.setHumanTuning(next), true); assert.equal(H.humanTuningRev(), rev + 1)
+  assert.ok(near(H.humanHeight(H.HUMAN_SKEL.adult), tall + 20, 1e-9)); assert.ok(H.humanGaitDistance('walk', H.HUMAN_SKEL.adult) > stride)
+  const face = sit => H.humanExpression(H.humanCueStep({}, H.humanCues({ state: 'idle', gait: null, ...sit }), 0.016), { zombieFace: false })
+  assert.equal(face({ state: 'run', gait: 'run' }).mood, 'scared'); assert.equal(face({ fallT: 0.8 }).cue, null); assert.equal(face({ fallT: 1 }).cue, 'fall')
+  assert.equal(H.setHumanTuning(null), true)
+  assert.deepEqual({ skel: H.HUMAN_SKEL, gaits: H.HUMAN_GAITS, faces: H.HUMAN_EXPRESSIONS, feel: H.HUMAN_FEEL }, def)
+  // the central configuration carries them: a version saved before they existed gets the code's
+  const C = loadTs('lib/chicken/config.ts')
+  assert.deepEqual(C.normalizeChickenConfig({ params: {} }).humanoid, def)
+  assert.equal(C.normalizeChickenConfig({ humanoid: { feel: { mix: 0.3 } } }).humanoid.feel.mix, 0.3)
+  assert.ok(!C.sameChickenConfig(C.normalizeChickenConfig(null), C.normalizeChickenConfig({ humanoid: { gaits: { run: { lean: 20 } } } })))
 })

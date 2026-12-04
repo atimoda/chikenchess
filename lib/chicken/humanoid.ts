@@ -160,10 +160,11 @@ export const HUMAN_EXPRESSIONS: Record<HumanCue, HumanCueDef> = {
   run: { mood: 'determined' },
   sneak: { mood: 'smug' },
 }
-/** A long fall: how long she has been coming down before she gets scared (seconds). */
-export const HUMAN_FALL_SCARE = 0.55
-/** Low health: the share of her health under which she looks sad. */
-export const HUMAN_WEAK_HP = 0.3
+// fallScare: how long she has been coming down before a long fall scares her (seconds); weakHp: the share of her
+// health under which she looks sad; mix: how long a change of movement blends (seconds); landMix: how long she takes
+// to come out of the crouch that absorbs the running leap's landing
+export type HumanFeel = { fallScare: number; weakHp: number; mix: number; landMix: number }
+export const HUMAN_FEEL: HumanFeel = { fallScare: 0.55, weakHp: 0.3, mix: 0.14, landMix: 0.26 }
 // what the engine knows of her this frame
 export type HumanSituation = {
   state: string; gait: HumanGaitId | null; leap?: boolean
@@ -193,8 +194,8 @@ export function humanCues(s: HumanSituation): HumanCue[] {
   if (s.fire) on.push('fire')
   if (s.state === 'shock') on.push('slam')
   if (s.state === 'fastFall') on.push('dive')
-  else if ((s.fallT ?? 0) >= HUMAN_FALL_SCARE) on.push('fall')
-  if ((s.hp ?? 1) < HUMAN_WEAK_HP) on.push('weak')
+  else if ((s.fallT ?? 0) >= HUMAN_FEEL.fallScare) on.push('fall')
+  if ((s.hp ?? 1) < HUMAN_FEEL.weakHp) on.push('weak')
   if (s.eat) on.push('eat')
   if (s.calm) on.push('calm')
   if (s.fizz) on.push('fizz')
@@ -613,4 +614,82 @@ export function humanView(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, slot?: Chic
   if (slot === 'wing') return box((J.shoulderF[0] + J.wristF[0]) / 2, (J.shoulderF[1] + J.wristF[1]) / 2, (sk.upper + sk.fore) * 1.3)
   if (slot === 'legs') return box(J.pelvis[0], J.pelvis[1] / 2, sk.hip * 1.25)
   return `${r2(J.pelvis[0] - 100)} ${r2(-top - 22)} 200 ${r2(top + 40)}`
+}
+
+// ---------- tuning: what the Vestiário's Humanoide editor changes (admin) ----------
+// The skeletons, the gaits, the faces of each situation and the times above are the game's values: the central
+// configuration (config.ts) holds them and sets them here in place, so everything that draws a person follows.
+export type HumanTuning = { skel: Record<HumanSkelId, HumanSkel>; gaits: Record<HumanGaitId, HumanGait>; faces: Record<HumanCue, HumanCueDef>; feel: HumanFeel }
+type Key<T> = { key: keyof T & string; label: string; min: number; max: number; step: number }
+export const HUMAN_SKEL_KEYS: Key<HumanSkel>[] = [
+  { key: 'hip', label: msg('Altura do quadril'), min: 20, max: 200, step: 0.5 }, { key: 'thigh', label: msg('Coxa'), min: 10, max: 100, step: 0.5 }, { key: 'shin', label: msg('Canela'), min: 10, max: 100, step: 0.5 },
+  { key: 'ankle', label: msg('Altura do tornozelo'), min: 0, max: 20, step: 0.5 }, { key: 'torso', label: msg('Tronco'), min: 15, max: 130, step: 0.5 }, { key: 'neck', label: msg('Pescoço'), min: 0, max: 30, step: 0.5 },
+  { key: 'headR', label: msg('Raio da cabeça'), min: 10, max: 60, step: 0.5 }, { key: 'shoulderDrop', label: msg('Ombro abaixo do pescoço'), min: 0, max: 30, step: 0.5 },
+  { key: 'upper', label: msg('Braço'), min: 8, max: 80, step: 0.5 }, { key: 'fore', label: msg('Antebraço'), min: 8, max: 80, step: 0.5 }, { key: 'handR', label: msg('Raio da mão'), min: 2, max: 16, step: 0.5 },
+  { key: 'legW', label: msg('Espessura da perna'), min: 3, max: 30, step: 0.5 }, { key: 'armW', label: msg('Espessura do braço'), min: 3, max: 30, step: 0.5 },
+  { key: 'hipSep', label: msg('Distância entre os quadris'), min: 0, max: 20, step: 0.5 }, { key: 'shoulderSep', label: msg('Distância entre os ombros'), min: 0, max: 20, step: 0.5 },
+  { key: 'footBack', label: msg('Pé: calcanhar'), min: 0, max: 30, step: 0.5 }, { key: 'footFront', label: msg('Pé: ponta'), min: 4, max: 40, step: 0.5 }, { key: 'footH', label: msg('Pé: altura'), min: 3, max: 25, step: 0.5 },
+]
+export const HUMAN_GAIT_KEYS: Key<HumanGait>[] = [
+  { key: 'stride', label: msg('Comprimento do passo'), min: 5, max: 220, step: 1 }, { key: 'duty', label: msg('Tempo do pé no chão'), min: 0.25, max: 0.9, step: 0.01 },
+  { key: 'lift', label: msg('Altura do pé no ar'), min: 0, max: 90, step: 0.5 }, { key: 'liftSkew', label: msg('Pico da subida do pé'), min: 0.3, max: 1.6, step: 0.01 },
+  { key: 'swingIn', label: msg('Arranque da perna no ar'), min: 0.5, max: 3, step: 0.05 }, { key: 'heel', label: msg('Calcanhar ao pisar'), min: 0, max: 45, step: 1 },
+  { key: 'toe', label: msg('Ponta do pé ao sair'), min: 0, max: 70, step: 1 }, { key: 'kick', label: msg('Chute do pé no ar'), min: 0, max: 90, step: 1 },
+  { key: 'hipDrop', label: msg('Quadril abaixado'), min: 0, max: 70, step: 0.5 }, { key: 'bob', label: msg('Sobe e desce do quadril'), min: 0, max: 20, step: 0.5 },
+  { key: 'bobShift', label: msg('Atraso do sobe e desce'), min: 0, max: 0.5, step: 0.01 }, { key: 'lean', label: msg('Inclinação do tronco'), min: -30, max: 60, step: 1 },
+  { key: 'head', label: msg('Cabeça baixa ou erguida'), min: -40, max: 40, step: 1 }, { key: 'rock', label: msg('Balanço do tronco'), min: -30, max: 30, step: 1 },
+  { key: 'shift', label: msg('Quadril de um lado ao outro'), min: -30, max: 30, step: 0.5 }, { key: 'wide', label: msg('Abertura das pernas'), min: 0, max: 60, step: 0.5 },
+  { key: 'arm', label: msg('Balanço dos braços'), min: 0, max: 90, step: 1 }, { key: 'armBase', label: msg('Braços à frente'), min: -90, max: 90, step: 1 },
+  { key: 'elbow', label: msg('Cotovelo dobrado'), min: 0, max: 150, step: 1 }, { key: 'elbowSwing', label: msg('Balanço do cotovelo'), min: 0, max: 60, step: 1 },
+  { key: 'flap', label: msg('Cotovelo abre com o pé no ar'), min: 0, max: 40, step: 1 },
+]
+export const HUMAN_FEEL_KEYS: Key<HumanFeel>[] = [
+  { key: 'mix', label: msg('Troca de movimento (s)'), min: 0.02, max: 0.6, step: 0.01 }, { key: 'landMix', label: msg('Sair do pouso do pulo correndo (s)'), min: 0.05, max: 0.8, step: 0.01 },
+  { key: 'fallScare', label: msg('Queda longa: tempo até o susto (s)'), min: 0.1, max: 3, step: 0.05 }, { key: 'weakHp', label: msg('Vida baixa: abaixo de'), min: 0, max: 0.9, step: 0.05 },
+]
+export const HUMAN_SKEL_LABEL: Record<HumanSkelId, string> = { adult: msg('Adulto'), child: msg('Criança') }
+export const HUMAN_GAIT_LABEL: Record<HumanGaitId, string> = { walk: msg('Caminhada'), run: msg('Corrida'), crouch: msg('Agachado andando'), brood: msg('Andar chocando'), zombie: msg('Caminhada zumbi') }
+export const HUMAN_CUE_LABEL: Record<HumanCue, string> = {
+  hurt: msg('Levou dano'), blast: msg('Arremessado por explosão'), heavy: msg('Golpe forte'), swing: msg('Golpe'), charged: msg('Carga completa'), charge: msg('Carregando'),
+  fire: msg('Atirando'), slam: msg('Pulo chocante'), dive: msg('Mergulho'), fall: msg('Queda longa'), weak: msg('Vida baixa'), eat: msg('Comendo ou bebendo'), calm: msg('Estado buda'),
+  fizz: msg('Efeito do refrigerante'), seat: msg('Sentado tocando'), leap: msg('Pulo correndo'), run: msg('Correndo'), sneak: msg('Andando agachado ou chocando'),
+}
+const copy = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+// the values written in this file, before any saved version is set over them
+const CODE_TUNING: HumanTuning = copy({ skel: HUMAN_SKEL, gaits: HUMAN_GAITS, faces: HUMAN_EXPRESSIONS, feel: HUMAN_FEEL })
+export const defaultHumanTuning = (): HumanTuning => copy(CODE_TUNING)
+const num = (v: unknown, def: number, min: number, max: number) => typeof v === 'number' && Number.isFinite(v) ? clamp(v, min, max) : def
+const rec = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+/** Keeps only the known values, each within its range; whatever is missing or broken is the code's. */
+export function normalizeHumanTuning(raw: unknown): HumanTuning {
+  const out = defaultHumanTuning(), src = rec(raw)
+  for (const id of Object.keys(out.skel) as HumanSkelId[]) { const from = rec(rec(src.skel)[id]); for (const k of HUMAN_SKEL_KEYS) out.skel[id][k.key] = num(from[k.key], out.skel[id][k.key], k.min, k.max) }
+  for (const id of Object.keys(out.gaits) as HumanGaitId[]) {
+    const from = rec(rec(src.gaits)[id]), g = out.gaits[id] as Record<string, unknown>
+    for (const k of HUMAN_GAIT_KEYS) { const v = num(from[k.key], (g[k.key] as number | undefined) ?? 0, k.min, k.max); if (v !== 0 || g[k.key] !== undefined) g[k.key] = v }
+  }
+  for (const c of HUMAN_CUES) {
+    const from = rec(rec(src.faces)[c]), d = out.faces[c]
+    if (typeof from.mood === 'string' && from.mood in HUMAN_MOODS) d.mood = from.mood as HumanMood
+    const talk = num(from.talk, d.talk ?? 0, 0, 1), linger = num(from.linger, d.linger ?? 0, 0, 3)
+    if (talk > 0) d.talk = talk; else delete d.talk
+    if (linger > 0) d.linger = linger; else delete d.linger
+  }
+  for (const k of HUMAN_FEEL_KEYS) out.feel[k.key] = num(rec(src.feel)[k.key], out.feel[k.key], k.min, k.max)
+  return out
+}
+let tuningRev = 0
+/** Counts every change of the values in use: who keeps something drawn from them compares it. */
+export const humanTuningRev = () => tuningRev
+/** Sets the values in use (null: the code's). Says whether anything changed. */
+export function setHumanTuning(t: HumanTuning | null) {
+  const next = normalizeHumanTuning(t)
+  if (JSON.stringify(next) === JSON.stringify({ skel: HUMAN_SKEL, gaits: HUMAN_GAITS, faces: HUMAN_EXPRESSIONS, feel: HUMAN_FEEL })) return false
+  const put = (to: object, from: object) => { for (const k of Object.keys(to)) delete (to as Record<string, unknown>)[k]; Object.assign(to, from) }
+  for (const id of Object.keys(next.skel) as HumanSkelId[]) put(HUMAN_SKEL[id], next.skel[id])
+  for (const id of Object.keys(next.gaits) as HumanGaitId[]) put(HUMAN_GAITS[id], next.gaits[id])
+  for (const c of HUMAN_CUES) put(HUMAN_EXPRESSIONS[c], next.faces[c])
+  put(HUMAN_FEEL, next.feel)
+  tuningRev++
+  return true
 }

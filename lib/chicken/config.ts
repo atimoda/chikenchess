@@ -8,19 +8,21 @@ import { LOOK_ART, type ChickenLook, type ChickenSlot } from './look-art'
 import { CHICKEN_CLUCKS, CHICKEN_PARAMS, SCALE_BASE, type ChickenParams } from './params'
 import { defaultClasses, normalizeClasses, type ClassesTuning } from './species'
 import { defaultFrames, normalizeFrames, type BodyFrames } from './body-frame'
+import { defaultHumanTuning, normalizeHumanTuning, setHumanTuning, type HumanTuning } from './humanoid'
 import { onlineConfigured, requireOnlineClient } from '@/lib/online/client'
 import { announceGameDefault } from '../game-defaults'
 
 /* global process, fetch */
 // classes: Pig's and Ken's factors over these params (species.ts), edited in the same panel; frames: each class's
-// hit-area and health bar (body-frame.ts), edited in the Vestiário
-export type ChickenConfig = { params: ChickenParams; look: ChickenLook; classes: ClassesTuning; frames: BodyFrames }
+// hit-area and health bar (body-frame.ts), edited in the Vestiário; humanoid: the people's skeletons, gaits and faces
+// (humanoid.ts), edited in the Vestiário's Humanoide
+export type ChickenConfig = { params: ChickenParams; look: ChickenLook; classes: ClassesTuning; frames: BodyFrames; humanoid: HumanTuning }
 export type SavedChickenConfig = { config: ChickenConfig; revision: number; updatedAt: string | null }
 
 const CACHE = 'chickenchess:chicken-config:v1'
 const REFRESH_AFTER_MS = 60_000
 
-export const defaultChickenConfig = (): ChickenConfig => ({ params: { ...CHICKEN_PARAMS }, look: LOOK_ART.breedLook('caipira'), classes: defaultClasses(), frames: defaultFrames() })
+export const defaultChickenConfig = (): ChickenConfig => ({ params: { ...CHICKEN_PARAMS }, look: LOOK_ART.breedLook('caipira'), classes: defaultClasses(), frames: defaultFrames(), humanoid: defaultHumanTuning() })
 
 const SFX_VALUES = new Set(['', 'all', ...Object.keys(CHICKEN_CLUCKS)])
 
@@ -42,7 +44,7 @@ function storedBackpedal() {
 /** Keeps only known settings with the right type; anything missing or broken falls back to the default. */
 export function normalizeChickenConfig(raw: unknown): ChickenConfig {
   const out = defaultChickenConfig()
-  const src = (raw && typeof raw === 'object' ? raw : {}) as { params?: Record<string, unknown>; look?: Record<string, unknown>; classes?: unknown; frames?: unknown }
+  const src = (raw && typeof raw === 'object' ? raw : {}) as { params?: Record<string, unknown>; look?: Record<string, unknown>; classes?: unknown; frames?: unknown; humanoid?: unknown }
   const params = src.params && typeof src.params === 'object' ? src.params : {}
   const target = out.params as Record<string, unknown>
   if (params.backpedal === undefined) out.params.backpedal = storedBackpedal() ?? legacyBackpedal() ?? out.params.backpedal
@@ -63,6 +65,7 @@ export function normalizeChickenConfig(raw: unknown): ChickenConfig {
   out.params.scaleBase = SCALE_BASE
   out.classes = normalizeClasses(src.classes)
   out.frames = normalizeFrames(src.frames)
+  out.humanoid = normalizeHumanTuning(src.humanoid)
   const look = src.look && typeof src.look === 'object' ? src.look : {}
   for (const slot of Object.keys(out.look) as ChickenSlot[]) {
     const v = look[slot]
@@ -107,8 +110,14 @@ const listeners = new Set<(config: ChickenConfig) => void>()
 const savedNow = () => (typeof window === 'undefined' ? readCache() : (saved ??= readCache()))
 const publish = () => { const c = getChickenConfig(); listeners.forEach(fn => fn(c)) }
 
+// the people's values in use (humanoid.ts keeps them in place) are always those of the configuration last read
+let humanoidInUse: HumanTuning | null = null
 /** What the chickens on screen use: the Pátio's draft while it is open, otherwise the saved version. */
-export const getChickenConfig = (): ChickenConfig => preview ?? savedNow().config
+export const getChickenConfig = (): ChickenConfig => {
+  const c = preview ?? savedNow().config
+  if (c.humanoid !== humanoidInUse) { humanoidInUse = c.humanoid; setHumanTuning(c.humanoid) }
+  return c
+}
 export const getSavedChickenConfig = (): SavedChickenConfig => savedNow()
 
 export function subscribeChickenConfig(onChange: (config: ChickenConfig) => void) {
