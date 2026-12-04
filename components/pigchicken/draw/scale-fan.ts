@@ -7,7 +7,7 @@
 import type { Combat } from "@/lib/pigchicken/combat"
 import { DEGREE_COLORS, NOTE_NAMES, SCALES, type Conductor, type PitchSet } from "@/lib/pigchicken/music"
 import { HangScale, HarmonicFieldScale, INSTRUMENT_SCALES, SpiralScale, StringsScale, fieldHouses, fieldTurn, houseAt, sectorEdges, spiralAngle, spiralGap, spiralRadius, type InstrumentScale, type HangLayout, type HangShape, type HarpString, type ScaleShape, type StringTouch, type ScaleRegion, type SpiralLayout } from "@/lib/pigchicken/instrument-scales"
-import { hangOf, pitchOctave } from "@/lib/pigchicken/items"
+import { hangOf, pitchOctave, registersOf } from "@/lib/pigchicken/items"
 import { tonicNote } from "@/lib/pigchicken/vuvuzela"
 import { GLISS_RUNGS, rungAt, rungEdge } from "@/lib/pigchicken/gliss-float"
 import { DrumsScale } from "@/lib/pigchicken/instrument-scales"
@@ -16,6 +16,7 @@ import { drumBindName } from "@/lib/pigchicken/drum-input"
 import { drawDrumChart, drumFrame, drumHints } from "./drum-chart"
 import { StarScale, TRIPLE_HOLES, TripleFluteScale, tripleHarmony, type TripleLayout } from "@/lib/pigchicken/instrument-scales"
 import { MarimbulaScale, TINE_BASE, type MarimbulaTine } from "@/lib/pigchicken/instrument-scales"
+import { RegistersScale, type RegisterLayout, type RegisterShape } from "@/lib/pigchicken/instrument-scales"
 import { drawStar, starSeatFrame } from "./star-grid"
 
 
@@ -62,7 +63,7 @@ export function drawScaleFan(ctx: CanvasRenderingContext2D, combat: Combat, cx: 
     return
   }
   drawScaleShape(ctx, chart, combat.music, {
-    ...src, descending: d.spiralDescending, hang: hangOf(d), aim, reach: combat.aimReach, fade, unit: scale, rungs: d.instrument && d.gliss,
+    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), aim, reach: combat.aimReach, fade, unit: scale, rungs: d.instrument && d.gliss,
     hands: chart instanceof StringsScale ? combat.stringHands.flatMap(h => h ? [chart.touch(h.angle, h.r)] : []) : undefined,
     stringAge: i => combat.stringAge(i),
   }, cx, cy, SCALE_FAN_R * size * scale, alpha, lines, alphaOn)
@@ -76,7 +77,7 @@ export function drawScaleFan(ctx: CanvasRenderingContext2D, combat: Combat, cx: 
  * still: the Campo harmônico's wheel already at its key, without easing round (the preview).
  */
 export type ScaleDraw = {
-  set: PitchSet; octave: number; span: number; descending?: boolean; hang?: HangShape
+  set: PitchSet; octave: number; span: number; descending?: boolean; hang?: HangShape; registers?: RegisterShape
   aim: number | null; reach: number
   hands?: StringTouch[]; stringAge?: (i: number) => number
   fade?: number; unit?: number; still?: boolean
@@ -105,6 +106,11 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   }
   if (chart instanceof TripleFluteScale) {
     drawTriple(ctx, chart, chart.layout(music, { octave: q.octave }), music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn)
+    return
+  }
+  if (chart instanceof RegistersScale) {
+    const lay = chart.layout(music, { octave: q.octave, registers: q.registers })
+    drawRegisters(ctx, chart, lay, music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn, q.unit ?? 1)
     return
   }
   if (chart instanceof MarimbulaScale) {
@@ -488,6 +494,63 @@ function drawMarimbula(ctx: CanvasRenderingContext2D, tines: MarimbulaTine[], no
     ctx.font = `${Math.round(font * 0.7)}px monospace`
     ctx.fillText(String(k.degree), x, y - font * 0.55)
     ctx.globalAlpha = 1
+  }
+  ctx.restore()
+}
+
+// The Registros (Chave de registro): the leque of one octave, its leaves cut in bands by the aim's reach, the low
+// register near her and the ones the register key opens farther out (a brighter line between two bands). Each leaf
+// takes its note's degree colour; the leaf she aims at, in the band she aims at, is lit on both sides, and the notes
+// are written on the side she aims at: the note (small above it, its degree) in every band.
+function drawRegisters(ctx: CanvasRenderingContext2D, chart: RegistersScale, lay: RegisterLayout, music: Conductor, aim: number | null, reach: number, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number, unit: number) {
+  const n = lay.lanes, nb = lay.bands.length
+  if (!n || !nb) return
+  const rIn = Math.min(rOut * 0.3, 34 * unit)
+  const radius = (k: number) => (k <= 0 ? rIn : k >= nb ? rOut : Math.max(rIn, Math.min(rOut, chart.bandEdges(k, nb)[0] * rOut)))
+  const upOf = (a: number) => Math.max(-1, Math.min(1, -Math.sin(a)))
+  const edge = (i: number) => (n === 1 ? (i <= 0 ? -1 : 1) : Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1)))
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
+  const right = aim === null || Math.cos(aim) >= 0
+  const lane = aim === null ? -1 : chart.laneAt(aim, n), band = aim === null ? -1 : chart.bandAt(reach, nb)
+  const font = Math.max(8, Math.min(14, rOut * 0.065))
+  ctx.save()
+  ctx.lineWidth = 1
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  for (let i = 0; i < n; i++) {
+    const lo = edge(i), hi = edge(i + 1)
+    for (let k = 0; k < nb; k++) {
+      const m = lay.bands[k].notes[i], deg = music.degreeOf(m), color = DEGREE_COLORS[deg % DEGREE_COLORS.length]
+      const r0 = radius(k), r1 = radius(k + 1), on = i === lane && k === band
+      for (const side of [true, false]) {
+        const a0 = angle(lo, side), a1 = angle(hi, side), s0 = Math.min(a0, a1), s1 = Math.max(a0, a1)
+        ctx.beginPath()
+        ctx.arc(cx, cy, r1, s0, s1)
+        ctx.arc(cx, cy, r0, s1, s0, true)
+        ctx.closePath()
+        ctx.fillStyle = hexA(color, on ? alphaOn * 0.45 : alpha * (0.1 + 0.04 * k))
+        ctx.fill()
+        if (lines > 0) { ctx.strokeStyle = hexA(color, alpha * 0.5 * lines); ctx.stroke() }
+      }
+      const mid = angle((lo + hi) / 2, right), r = (r0 + r1) / 2, px = cx + Math.cos(mid) * r, py = cy + Math.sin(mid) * r
+      const fs = Math.min(font, Math.max(7, (r1 - r0) * 0.42))
+      ctx.fillStyle = color
+      ctx.globalAlpha = on ? alphaOn : alpha * 0.8
+      ctx.font = `${on ? "bold " : ""}${Math.round(fs)}px monospace`
+      ctx.fillText(noteName(m), px, py + fs * 0.3)
+      ctx.font = `${Math.round(fs * 0.7)}px monospace`
+      ctx.fillText(String(deg + 1), px, py - fs * 0.6)
+      ctx.globalAlpha = 1
+    }
+  }
+  // the register key's lines: where each band above the first starts
+  if (lines > 0) {
+    ctx.lineWidth = 2
+    ctx.strokeStyle = hexA("#ffffff", alpha * 0.55 * lines)
+    for (let k = 1; k < nb; k++) {
+      const r = radius(k)
+      for (const side of [true, false]) { const a0 = angle(-1, side), a1 = angle(1, side); ctx.beginPath(); ctx.arc(cx, cy, r, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke() }
+    }
   }
   ctx.restore()
 }

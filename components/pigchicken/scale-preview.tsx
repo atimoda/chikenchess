@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react"
 import { useT } from "@/lib/i18n"
 import { drawScaleShape } from "@/components/pigchicken/draw/scale-fan"
 import { INSTRUMENT_SCALES, type InstrumentScaleId } from "@/lib/pigchicken/instrument-scales"
-import { DEFAULT_ITEMS, currentHeldItem, hangOf, loadItems, pitchOctave, subscribeItems, type ItemDef, type ItemId } from "@/lib/pigchicken/items"
+import { DEFAULT_ITEMS, currentHeldItem, hangOf, loadItems, pitchOctave, registersOf, subscribeItems, type ItemDef, type ItemId } from "@/lib/pigchicken/items"
 import { previewInstrument, scaleStage } from "@/lib/pigchicken/scale-preview"
 import type { ScaleParams } from "@/lib/pigchicken/scale-params"
 
@@ -47,7 +47,7 @@ export function ScalePreview({ scale, params, className }: { scale: InstrumentSc
       ctx.clearRect(0, 0, w, h)
       if (!d) return
       drawScaleShape(ctx, INSTRUMENT_SCALES[scale], music, {
-        set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), tonic: d.tonicOnly,
+        set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tonic: d.tonicOnly,
         aim: a ? a.angle : null, reach: a ? a.reach : 1, fade: 0, still: true,
       }, w / 2, h / 2, Math.max(1, Math.min(w, h) / 2 - pad(scale)), 1, 1, 1)
     }

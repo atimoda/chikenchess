@@ -355,6 +355,54 @@ const ART: Partial<Record<ItemId, Art>> = {
     <path d="M-15 -7 L-21 -14 M-8.5 -11 L-12 -19 M-1.5 -12.6 L-3 -21" stroke="#8a5207" stroke-width="1.6" stroke-linecap="round"/>
     <g fill="#d9d4c7" stroke="#8a5207" stroke-width="0.5"><circle cx="-21" cy="-14" r="1.6"/><circle cx="-12" cy="-19" r="1.6"/><circle cx="-3" cy="-21" r="1.6"/></g>`,
   },
+  // Fagote: a bassoon lying forward, its long maple body (the boot at the back, the long joint to the bell) with the
+  // silver crook (the bocal) curling from the reed at her mouth into the wing joint, the ferrules, a row of keys and
+  // the ivory ring at the top of the bell
+  bassoon: {
+    box: [-54, -18, 120, 30],
+    svg: `<path d="M-53 -12.6 L-47 -11.8 L-47 -10.2 L-53 -9.4 Z" fill="#d9b77a" stroke="#8a6a32" stroke-width="0.5"/>
+    <path d="M-47 -11 C-38 -11 -36 -16 -30 -16 C-25 -16 -24 -10 -22 -6" fill="none" stroke="#8d877a" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M-47 -11 C-38 -11 -36 -16 -30 -16 C-25 -16 -24 -10 -22 -6" fill="none" stroke="#e6e2d8" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M-30 -6 L60 -9 L60 3 L-30 6 Q-38 6 -38 0 Q-38 -6 -30 -6 Z" fill="#8b3a1a" stroke="#4a1c08" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M-30 -4 L58 -7" stroke="#c0683a" stroke-width="1.2" opacity="0.7"/>
+    <path d="M-36 2 L-6 1" stroke="#4a1c08" stroke-width="0.8" opacity="0.8"/>
+    ${[-14, 18].map(x => `<rect x="${x}" y="${(-6.4 - (x + 30) / 30).toFixed(2)}" width="3" height="12.8" rx="0.8" fill="#2b2b2b"/>`).join('')}
+    <rect x="57" y="-10.5" width="6" height="15" rx="1.5" fill="#efe6cf" stroke="#9c8f6c" stroke-width="0.7"/>
+    <g fill="#e6e2d8" stroke="#8d877a" stroke-width="0.5">${[-26, -20, -8, -2, 4, 26, 34, 42].map((x, i) => `<circle cx="${x}" cy="${i % 2 ? 2.4 : -1.6}" r="1.3"/>`).join('')}</g>
+    <path d="M-26 -1.6 L-2 -1.6 M26 -1.6 L42 -1.6" stroke="#bdb8ac" stroke-width="0.7"/>`,
+  },
+  // Oboé: a slender black oboe, the double reed (cane, bound with thread) at her mouth, the silver ferrules of its three
+  // joints, the keywork along it and the small flared bell
+  oboe: {
+    box: [-52, -10, 112, 20],
+    svg: `<path d="M-51 -1.6 L-45 -1 L-45 1 L-51 1.6 Z" fill="#d9b77a" stroke="#8a6a32" stroke-width="0.5"/>
+    <rect x="-45" y="-1.6" width="5" height="3.2" rx="0.6" fill="#b5473a"/>
+    <path d="M-40 -2.4 L46 -3.6 L46 3.6 L-40 2.4 Z" fill="#1d1a1a" stroke="#000" stroke-width="0.6"/>
+    <path d="M46 -3.6 C52 -4 55 -7 58 -8.5 L58 8.5 C55 7 52 4 46 3.6 Z" fill="#1d1a1a" stroke="#000" stroke-width="0.6"/>
+    <ellipse cx="58" cy="0" rx="1.2" ry="8.4" fill="#3a3434"/>
+    <path d="M-38 -1.4 L44 -2.4" stroke="#4a4444" stroke-width="0.8"/>
+    ${[-40, -8, 26, 45].map(x => `<rect x="${x - 1.2}" y="${-3.6 - x * 0.007}" width="2.4" height="${7.2 + x * 0.014}" rx="0.6" fill="#d8d8d8" stroke="#8a8a8a" stroke-width="0.4"/>`).join('')}
+    <g fill="#d8d8d8" stroke="#8a8a8a" stroke-width="0.4">${[-30, -24, -18, -2, 4, 10, 32, 38].map((x, i) => `<circle cx="${x}" cy="${i % 3 === 2 ? 1.2 : -0.4}" r="1.1"/>`).join('')}</g>
+    <path d="M-31 1.8 L-17 1.6 M-3 1.6 L11 1.4 M31 1.3 L39 1.2" stroke="#d8d8d8" stroke-width="0.7"/>`,
+  },
+  // Clarinete: a black clarinet, the mouthpiece with its reed and silver ligature at her mouth, the barrel, the two
+  // joints with their silver rings, the ring keys and the wide bell at the front
+  clarinet: {
+    box: [-52, -10, 114, 20],
+    svg: `<path d="M-51 -2 L-42 -3 L-42 3 L-51 1.2 Z" fill="#141212" stroke="#000" stroke-width="0.5"/>
+    <path d="M-50 1.6 L-40 3.4" stroke="#d9b77a" stroke-width="1.3"/>
+    <rect x="-44" y="-3.6" width="3" height="7.4" rx="0.7" fill="#d8d8d8" stroke="#8a8a8a" stroke-width="0.4"/>
+    <rect x="-41" y="-3.8" width="9" height="7.6" rx="1.6" fill="#1d1a1a" stroke="#000" stroke-width="0.6"/>
+    <rect x="-32" y="-3.2" width="76" height="6.4" fill="#1d1a1a" stroke="#000" stroke-width="0.6"/>
+    <path d="M44 -3.2 C51 -3.6 55 -6.5 60 -9.5 L60 9.5 C55 6.5 51 3.6 44 3.2 Z" fill="#1d1a1a" stroke="#000" stroke-width="0.6"/>
+    <ellipse cx="60" cy="0" rx="1.3" ry="9.4" fill="#3a3434"/>
+    <path d="M-31 -1.8 L43 -1.8" stroke="#4a4444" stroke-width="0.8"/>
+    ${[-33, -1, 5, 43].map(x => `<rect x="${x - 1.2}" y="-3.8" width="2.4" height="7.6" rx="0.6" fill="#d8d8d8" stroke="#8a8a8a" stroke-width="0.4"/>`).join('')}
+    <g fill="none" stroke="#d8d8d8" stroke-width="0.8">${[-24, -17, -10, 13, 20, 27].map(x => `<circle cx="${x}" cy="0" r="1.6"/>`).join('')}</g>
+    <g fill="#2a2525">${[-24, -17, -10, 13, 20, 27].map(x => `<circle cx="${x}" cy="0" r="0.9"/>`).join('')}</g>
+    <path d="M-24 2.4 L-10 2.4 M13 2.4 L36 2.4" stroke="#d8d8d8" stroke-width="0.7"/>
+    <g fill="#d8d8d8" stroke="#8a8a8a" stroke-width="0.4"><circle cx="34" cy="0.6" r="1.3"/><circle cx="38" cy="-0.6" r="1.3"/></g>`,
+  },
   // Tuba Iberian: a big C contrabass tuba from the side, upright, the bell opening up over her head. The mouthpiece at
   // the mouth, the lead pipe into the four rotary valves (silver discs) on the back branch, the wide bottom bow and the
   // body widening up into the big bell, a coil of tube between them

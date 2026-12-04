@@ -59,6 +59,14 @@
     "tines": 9,
     "tineShort": 0.45
   },
+  "registers": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33,
+    "registerFrom": 0.45,
+    "registerFrom2": 0.75
+  },
   "strings": {
     "standbyAfter": 0.5,
     "fadeTime": 1.5,

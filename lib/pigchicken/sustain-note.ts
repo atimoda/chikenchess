@@ -4,7 +4,8 @@
 // sound stops, the trail stops growing and fades, and the note flies off at the item's own speed. Where the aim is
 // when the note starts sets its loudness (Volume pela distância); moving the aim out towards the scale's edge, inside
 // the same cell, slides the note up to the item's Slide máximo (slideMax, SUSTAIN_BEND by default) in semitones, and
-// in towards her down as much, without touching its loudness.
+// in towards her down as much, without touching its loudness (on the Registros, inside the note's band: its edges are
+// the slide's ends).
 // Ligadura (ItemDef.legato): with Atirar still held, the next cell's note is tied to the one let go: it comes in with
 // no attack (faded in on its sustain) while the other fades as long. Letting go and pressing again attacks.
 // Fôlego (ItemDef.breath, s; 0 = off): the magazine becomes seconds of breath. The note held spends it (starting one
@@ -49,12 +50,14 @@ export function breathSpend(mag: number, breath: number, dyn: Dynamic | null | u
 /**
  * The slide, in semitones, for the aim's reach now (`r`, 0 at her … 1 at the scale's edge) when the note started at
  * `r0`: from there to the edge it rises to `range`, from there to her it falls to −`range`, in a straight line.
- * A note started on the edge has no room to rise, one started on her none to fall.
+ * A note started on the edge has no room to rise, one started on her none to fall. `lo` … `hi`: the stretch of reach
+ * the note's cell has (the Registros' band: its whole slide inside it), the whole radius by default.
  */
-export function slideBend(r0: number, r: number, range = SUSTAIN_BEND): number {
-  const a = clamp01(r0), b = clamp01(r)
-  if (b > a) return a >= 1 ? 0 : range * (b - a) / (1 - a)
-  if (b < a) return a <= 0 ? 0 : -range * (a - b) / a
+export function slideBend(r0: number, r: number, range = SUSTAIN_BEND, lo = 0, hi = 1): number {
+  const l = clamp01(lo), h = Math.max(l, clamp01(hi))
+  const a = Math.max(l, Math.min(h, clamp01(r0))), b = Math.max(l, Math.min(h, clamp01(r)))
+  if (b > a) return a >= h ? 0 : range * (b - a) / (h - a)
+  if (b < a) return a <= l ? 0 : -range * (a - b) / (a - l)
   return 0
 }
 

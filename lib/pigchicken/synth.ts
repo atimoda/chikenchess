@@ -11,11 +11,11 @@ import { LEGATO_FADE } from './sustain-note'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
   hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'),
-  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'),
+  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
 // the hangdrum's kinds of sound (its "Tipo de som"): each one a voice below
@@ -258,6 +258,42 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const bg = a.createGain(); env(a, bg, t, 0.04 * vel, 0.02, 0, 0.12); br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, o3, br, vibrato(a, [o1.frequency, o2.frequency, o3.frequency], f, 0.003, t, 0.4))
       end = env(a, out, t, 0.08 * vel, 0.05, Math.max(0, dur - 0.05), 0.18); break
+    }
+    // the woodwinds, synthesized (until their recorded notes arrive). The Fagote: a double reed's buzz low down, a saw
+    // and a square a hair apart through the bassoon's two formants (about 500 Hz and 1150 Hz), darker when soft; the
+    // reed's little puff at the start
+    case 'bassoon': {
+      const o1 = osc(a, 'sawtooth', f, t), o2 = osc(a, 'square', f * 1.002, t), g2 = a.createGain(); g2.gain.value = 0.35
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.7; lp.frequency.value = Math.min(4000, 900 + 2200 * vel)
+      const f1 = a.createBiquadFilter(); f1.type = 'peaking'; f1.frequency.value = 500; f1.gain.value = 8; f1.Q.value = 1.4
+      const f2 = a.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 1150; f2.gain.value = 5; f2.Q.value = 2
+      o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(f1); f1.connect(f2); f2.connect(out); track(o1.frequency, 1); track(o2.frequency, 1.002)
+      const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 1200; bf.Q.value = 1.2
+      const bg = a.createGain(); env(a, bg, t, 0.03 * vel, 0.015, 0, 0.08); br.connect(bf); bf.connect(bg); bg.connect(out)
+      sources.push(o1, o2, br, vibrato(a, [o1.frequency, o2.frequency], f, 0.003, t, 0.3))
+      end = env(a, out, t, 0.11 * vel, 0.035, Math.max(0, dur - 0.035), 0.12); break
+    }
+    // the Oboé: a bright, nasal double reed, a saw through a strong formant around 1.4 kHz and a narrow one near 3 kHz
+    case 'oboe': {
+      const o1 = osc(a, 'sawtooth', f, t)
+      const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = Math.max(200, f * 0.8); hp.Q.value = 0.5
+      const f1 = a.createBiquadFilter(); f1.type = 'peaking'; f1.frequency.value = 1400; f1.gain.value = 10; f1.Q.value = 1.6
+      const f2 = a.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 3000; f2.gain.value = 5; f2.Q.value = 3
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, 3500 + 3500 * vel); lp.Q.value = 0.5
+      o1.connect(hp); hp.connect(f1); f1.connect(f2); f2.connect(lp); lp.connect(out); track(o1.frequency, 1)
+      sources.push(o1, vibrato(a, [o1.frequency], f, 0.006, t, 0.4))
+      end = env(a, out, t, 0.08 * vel, 0.03, Math.max(0, dur - 0.03), 0.1); break
+    }
+    // the Clarinete: a cylinder closed at the reed, so its odd harmonics: a square (and a triangle under it) darkened by
+    // a low-pass that opens with the note's strength, the breath around the reed all along, quietly
+    case 'clarinet': {
+      const o1 = osc(a, 'square', f, t), o2 = osc(a, 'triangle', f, t), g2 = a.createGain(); g2.gain.value = 0.8
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8; lp.frequency.value = Math.min(6000, f * (2 + 5 * vel))
+      o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(out); track(o1.frequency, 1); track(o2.frequency, 1)
+      const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(6000, f * 3); bf.Q.value = 1
+      const bg = a.createGain(); bg.gain.value = 0.012 * vel; br.connect(bf); bf.connect(bg); bg.connect(out)
+      sources.push(o1, o2, br)
+      end = env(a, out, t, 0.1 * vel, 0.04, Math.max(0, dur - 0.04), 0.1); break
     }
     // the tubas and the Cimbasso, synthesized (until their recorded notes arrive): low brass. Two saws a hair apart and
     // a sine on the fundamental (the tuba's weight), the note scooping up into tune, a low-pass that opens with the
