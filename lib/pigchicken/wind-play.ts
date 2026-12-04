@@ -1,6 +1,7 @@
 // Sopro gravado em camadas: the recorded wind instruments (lib/pigchicken/wind-samples.ts chooses the recordings), on
 // the notes' bus of PigChicKen's synth (lib/pigchicken/synth.ts). A voice with a bank here (WIND_BANKS: the Trompa's
-// `horn`, the Fagote's `bassoon`, the Oboé's `oboe`, the Clarinete's `clarinet`) plays its recordings; its files are fetched the first time one of its notes is played or the instrument is
+// `horn`, the tubas' `tubaC` and `tubaEb` on the same tuba, the Cimbasso's bass trombone, the Fagote's `bassoon`, the
+// Oboé's `oboe`, the Clarinete's `clarinet`) plays its recordings; its files are fetched the first time one of its notes is played or the instrument is
 // in the hand, and until they are ready (or where they cannot be loaded) playNote plays the voice synthesized.
 // A note: the layer (or the two neighbouring layers, crossfaded) for its loudness, each the nearest recording tuned to
 // it; a held note (the Nota sustentada no clique) loops the recording's sustain until it is let go. A note softer than
@@ -13,12 +14,15 @@ import { HORN_BANK } from './horn-samples'
 import { BASSOON_BANK } from './bassoon-samples'
 import { OBOE_BANK } from './oboe-samples'
 import { CLARINET_BANK } from './clarinet-samples'
+import { TUBA_BANK } from './tuba-samples'
+import { BASSTROMBONE_BANK } from './basstrombone-samples'
 import { windCutoff, windFiles, windPick, type WindBank } from './wind-samples'
 import { HELD_VOLUME_MAX, noteBus, type Held, type Vibrato } from './synth'
 import { LEGATO_FADE } from './sustain-note'
 
-// the recorded banks, by voice
-const WIND_BANKS: Record<string, WindBank> = { horn: HORN_BANK, bassoon: BASSOON_BANK, oboe: OBOE_BANK, clarinet: CLARINET_BANK }
+// the recorded banks, by voice (two voices may share one bank's files: the Tuba em Dó plays the tuba darker, the
+// Tuba em Mi♭ as recorded)
+const WIND_BANKS: Record<string, WindBank> = { horn: HORN_BANK, tubaC: { ...TUBA_BANK, tone: 0.55 }, tubaEb: TUBA_BANK, cimbasso: BASSTROMBONE_BANK, bassoon: BASSOON_BANK, oboe: OBOE_BANK, clarinet: CLARINET_BANK }
 /** The recorded bank of a voice (null: it is only synthesized). */
 export const windBankOf = (voice: string): WindBank | null => WIND_BANKS[voice] ?? null
 
@@ -27,10 +31,11 @@ export const windBankOf = (voice: string): WindBank | null => WIND_BANKS[voice] 
 const WIND_LEVEL = 0.62, RELEASE = 0.18
 type Loaded = { buffer: AudioBuffer; shift: number }
 const buffers = new Map<string, Loaded | 'loading' | 'failed'>()
-const asked = new Set<WindBank>()
+// (by folder: the voices sharing a bank fetch its files once)
+const asked = new Set<string>()
 function loadBank(a: BaseAudioContext, bank: WindBank) {
-  if (asked.has(bank)) return
-  asked.add(bank)
+  if (asked.has(bank.folder)) return
+  asked.add(bank.folder)
   for (const file of windFiles(bank)) {
     buffers.set(file, 'loading')
     fetch(sampleUrl(`/samples/${file}.ogg`))
@@ -71,7 +76,8 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
   if (parts.length < pick.parts.length) parts.forEach(p => { p.gain = 1 })
   const { a, bus } = b
   const t = a.currentTime + Math.max(0, opts.at ?? 0)
-  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = windCutoff(pick.tone)
+  const open = bank.tone ?? 1
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = windCutoff(pick.tone * open)
   const g = a.createGain(), level = a.createGain(), peak = WIND_LEVEL * (0.35 + 0.65 * vel)
   const fade = Math.max(0.008, opts.legato ? Math.max(LEGATO_FADE, opts.fade ?? 0) : opts.fade ?? 0)
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + fade)
@@ -116,7 +122,7 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
       const k = Math.max(0, Math.min(HELD_VOLUME_MAX, x)), now = a.currentTime
       level.gain.setTargetAtTime(k, now, 0.03)
       // louder than it started, brighter (up to the layer as recorded); softer, darker
-      lp.frequency.setTargetAtTime(windCutoff(Math.min(1, pick.tone * Math.max(0.2, k))), now, 0.05)
+      lp.frequency.setTargetAtTime(windCutoff(Math.min(1, pick.tone * Math.max(0.2, k)) * open), now, 0.05)
     },
     stop(fade = 0.25) {
       const now = a.currentTime, d = Math.max(0.02, fade)

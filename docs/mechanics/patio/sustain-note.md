@@ -52,3 +52,9 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 - Analógico: o quanto o analógico está empurrado dá o volume ao começar; empurrar mais sobe, soltar um pouco desce.
 - Teclas: sem distância, a nota começa sempre no volume máximo e não tem slide; trocar de célula girando a mira continua começando notas novas (emendadas, com a Ligadura).
 - Ligadura, Fôlego e Slide máximo valem para todos os players locais, em qualquer mira, no Parquinho, Templo e Vila. Online, a nota liberada continua indo aos outros como antes; o ar e a emenda são só do som local.
+
+## 03/12, v2.23.0: tubas e Vuvuzela
+
+- A Tuba Iberian, a Tuba Elgar, o Cimbasso e a Vuvuzela vêm com a Nota sustentada ligada ([tubas.md](tubas.md)). Ligadura: desligada na Iberian (cada nota com ataque), ligada nas outras três. Slide máximo de 1 semitom nas tubas e de meio na Vuvuzela; Fôlego de 4, 5, 3 e 3 s.
+- Com **Nota única** (Vuvuzela) a célula é a nota da tônica: mexer a mira nunca começa outra nota; só uma mudança de registro pelo estado do boneco (Voando e Slide, uma oitava acima) começa a nota nova, ligada pela Ligadura. Um sopro com várias notas no cone segura um som só.
+- **Desafinação de fábrica** soma o desvio do exemplar ao som da nota segurada e ao do slide ([tubas.md](tubas.md)).

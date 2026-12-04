@@ -41,7 +41,7 @@ Todos na ficha do Rifle (troca de escala com o som de recarga do Rifle), um aper
   - Clarinete: Ré3 a Si6, 45 gravações, 0,82 MB (faltam Sol♯6 e Si6 em pp e Sol♯6 em ff).
   - Baixados uma vez, quando o instrumento chega na mão de alguém ou na primeira nota da voz; até lá, a voz sintetizada.
 - **Vozes sintetizadas** (reserva, escolhíveis em qualquer instrumento em Itens → Música → Voz): Fagote (serra e quadrada, ressonâncias em 500 e 1150 Hz), Oboé (serra aberta, ressonâncias em 1400 e 3000 Hz), Clarinete (quadrada e triângulo fechados, com sopro).
-- **Limite do inventário:** de 35 para 38 itens ([items.md](items.md)).
+- **Limite do inventário:** de 39 para 42 itens (35 + as tubas e a Vuvuzela + os três) ([items.md](items.md)).
 - **Online:** as notas chegam aos outros como notas comuns de instrumento, tocadas pela voz de cada um no navegador de cada um.
 - Vale para todos os players locais no Parquinho, Templo e Vila. Conferidos nos testes e num desenho de teste do leque; timbre e equilíbrio das camadas não foram ouvidos em aparelho físico.
 

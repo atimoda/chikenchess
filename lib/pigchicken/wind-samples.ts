@@ -18,8 +18,10 @@
 export const WIND_LAYERS = ['pp', 'mf', 'ff'] as const
 export type WindLayer = (typeof WIND_LAYERS)[number]
 export type WindSample = { midi: number; cents: number; loopStart: number; loopEnd: number }
-// folder: the bank's folder under public/samples; prefix: its files' (`<prefix>-<layer>-<midi>`)
-export type WindBank = { folder: string; prefix: string; onset: number; layers: Partial<Record<WindLayer, WindSample[]>> }
+// folder: the bank's folder under public/samples; prefix: its files' (`<prefix>-<layer>-<midi>`); tone: how open its
+// low-pass is at most (1, or missing: the recordings as they are; less: darker, a voice playing a bank of another
+// one's colour, the Tuba Iberian's)
+export type WindBank = { folder: string; prefix: string; onset: number; layers: Partial<Record<WindLayer, WindSample[]>>; tone?: number }
 
 // the note loudness (vel, 0..1) each layer stands for: a Forte with the aim far (0.75) is ff, standing still (mp) mf,
 // brooding (ppp) pp

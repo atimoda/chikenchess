@@ -11,10 +11,11 @@ import { LEGATO_FADE } from './sustain-note'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'bassoon' | 'oboe' | 'clarinet' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
-  hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'),
+  hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'),
+  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
 // the hangdrum's kinds of sound (its "Tipo de som"): each one a voice below
@@ -293,6 +294,43 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const bg = a.createGain(); bg.gain.value = 0.012 * vel; br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, br)
       end = env(a, out, t, 0.1 * vel, 0.04, Math.max(0, dur - 0.04), 0.1); break
+    }
+    // the tubas and the Cimbasso, synthesized (until their recorded notes arrive): low brass. Two saws a hair apart and
+    // a sine on the fundamental (the tuba's weight), the note scooping up into tune, a low-pass that opens with the
+    // lips' buzz at the attack and settles, and a body: the Tuba em Dó dark and round, the Tuba em Mi♭ a little
+    // brighter, the Cimbasso's narrow bore and forward bell bright and edgy (a strong body in the upper mids)
+    case 'tubaC': case 'tubaEb': case 'cimbasso': {
+      const edge = voice === 'cimbasso' ? 1 : voice === 'tubaEb' ? 0.45 : 0.2, bright = edge * (0.5 + 0.5 * vel)
+      const o1 = osc(a, 'sawtooth', f * 0.96, t), o2 = osc(a, 'sawtooth', f * 1.002 * 0.96, t), o3 = osc(a, 'sine', f * 0.96, t)
+      for (const [o, r] of [[o1, 1], [o2, 1.002], [o3, 1]] as const) { o.frequency.exponentialRampToValueAtTime(f * r, t + 0.07); track(o.frequency, r) }
+      const g3 = a.createGain(); g3.gain.value = 1.2 - 0.6 * edge
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8 + edge
+      lp.frequency.setValueAtTime(Math.max(120, f * 1.5), t); lp.frequency.exponentialRampToValueAtTime(Math.min(4500, f * (4 + 10 * bright)), t + 0.07); lp.frequency.exponentialRampToValueAtTime(Math.min(3000, f * (3 + 6 * bright)), t + 0.4)
+      const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 250 + 550 * edge; pk.gain.value = 4 + 3 * edge; pk.Q.value = 1.1
+      o1.connect(lp); o2.connect(lp); o3.connect(g3); g3.connect(lp); lp.connect(pk); pk.connect(out)
+      const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(3000, f * 4); bf.Q.value = 0.9
+      const bg = a.createGain(); env(a, bg, t, 0.035 * vel, 0.03, 0, 0.14); br.connect(bf); bf.connect(bg); bg.connect(out)
+      sources.push(o1, o2, o3, br, vibrato(a, [o1.frequency, o2.frequency, o3.frequency], f, 0.002, t, 0.45))
+      end = env(a, out, t, 0.11 * vel, 0.06, Math.max(0, dur - 0.06), 0.2); break
+    }
+    // the Vuvuzela: a plastic stadium horn of one note. The lips buzz hard into a straight cone: a square and a saw a
+    // hair apart (rough, all harmonics), the note scooping up from a little flat as the buzz catches, two nasal
+    // bumps in the mids (the cone's resonances), the low end cut and the breath rasping through it all along, with
+    // the lips' small wobble
+    case 'vuvuzela': {
+      const o1 = osc(a, 'square', f * 0.94, t), o2 = osc(a, 'sawtooth', f * 1.004 * 0.94, t), g2 = a.createGain(); g2.gain.value = 0.8
+      for (const [o, r] of [[o1, 1], [o2, 1.004]] as const) { o.frequency.exponentialRampToValueAtTime(f * r, t + 0.09); track(o.frequency, r) }
+      const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = Math.max(80, f * 0.7); hp.Q.value = 0.7
+      const p1 = a.createBiquadFilter(); p1.type = 'peaking'; p1.frequency.value = 1100; p1.gain.value = 9; p1.Q.value = 2
+      const p2 = a.createBiquadFilter(); p2.type = 'peaking'; p2.frequency.value = 2600; p2.gain.value = 6; p2.Q.value = 2.5
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000; lp.Q.value = 0.5
+      o1.connect(hp); o2.connect(g2); g2.connect(hp); hp.connect(p1); p1.connect(p2); p2.connect(lp); lp.connect(out)
+      const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 1800; bf.Q.value = 0.8
+      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.05 * vel, t + 0.05); bg.gain.exponentialRampToValueAtTime(0.02 * vel, t + 0.3)
+      br.connect(bf); bf.connect(bg); bg.connect(out)
+      const wob = osc(a, 'sine', 6.5, t), wg = a.createGain(); wg.gain.value = f * 0.004; wob.connect(wg); wg.connect(o1.frequency); wg.connect(o2.frequency)
+      sources.push(o1, o2, br, wob)
+      end = env(a, out, t, 0.09 * vel, 0.05, Math.max(0, dur - 0.05), 0.12); break
     }
     case 'sax': {
       const o1 = osc(a, 'sawtooth', f, t), o2 = osc(a, 'square', f, t), g2 = a.createGain(); g2.gain.value = 0.25

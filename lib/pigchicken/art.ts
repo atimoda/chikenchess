@@ -73,6 +73,26 @@ const HOOK_CUFF = `<rect x="-5" y="-8.5" width="10" height="17" rx="3.2" fill="$
 // on the canvas (components/pigchicken/draw/hook.ts)
 export const HOOK_CUFF_SVG = HOOK_CUFF + chainSvg(7, 1)
 
+// a tuba seen from the side, upright, its bell opening up (the Tuba Iberian at scale 1, the compact Tuba Elgar
+// smaller): the mouthpiece at (-40, -6) × k, the lead pipe into the valves on the back branch (rotary discs or
+// pistons with their finger buttons), the bottom bow, a coil of tube and the body widening up into the bell
+function tubaBody(k: number, valves: 'rotor' | 'piston') {
+  const n = (v: number) => +(v * k).toFixed(2)
+  const tube = (d: string, w: number) => `<path d="${d}" fill="none" stroke="#c4780c" stroke-width="${n(w + 1.8)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#f2a31b" stroke-width="${n(w)}" stroke-linecap="round" stroke-linejoin="round"/>`
+  const valve = valves === 'rotor'
+    ? [-14, -5, 4, 13].map(y => `<circle cx="${n(6)}" cy="${n(y)}" r="${n(4)}" fill="#d9d4c7" stroke="#8a5207" stroke-width="0.6"/><circle cx="${n(6)}" cy="${n(y)}" r="${n(1.2)}" fill="#8d877a"/>`).join('')
+    : [-2, 4, 10, 16].map(x => `<rect x="${n(x - 2.2)}" y="${n(-20)}" width="${n(4.4)}" height="${n(22)}" rx="${n(1.4)}" fill="#d9d4c7" stroke="#8a5207" stroke-width="0.6"/><rect x="${n(x - 1)}" y="${n(-26)}" width="${n(2)}" height="${n(6)}" fill="#8d877a"/><ellipse cx="${n(x)}" cy="${n(-27)}" rx="${n(2.8)}" ry="${n(1.4)}" fill="#f4efe0" stroke="#8d877a" stroke-width="0.5"/>`).join('')
+  return `${tube(`M${n(-30)} ${n(-6)} L${n(-6)} ${n(-6)} Q${n(2)} ${n(-6)} ${n(4)} ${n(-14)}`, 2.4)}
+    <path d="M${n(-43)} ${n(-8.4)} L${n(-37)} ${n(-7)} L${n(-30)} ${n(-6.8)} L${n(-30)} ${n(-5.2)} L${n(-37)} ${n(-5)} L${n(-43)} ${n(-3.6)} Z" fill="#d9d4c7" stroke="#8d877a" stroke-width="0.6"/>
+    ${tube(`M${n(6)} ${n(-22)} L${n(6)} ${n(22)} Q${n(6)} ${n(36)} ${n(20)} ${n(36)} L${n(28)} ${n(36)} Q${n(40)} ${n(36)} ${n(40)} ${n(24)}`, 6)}
+    ${tube(`M${n(14)} ${n(-18)} m${n(-9)} 0 a${n(9)} ${n(9)} 0 1 0 ${n(18)} 0 a${n(9)} ${n(9)} 0 1 0 ${n(-18)} 0`, 3)}
+    <path d="M${n(30)} ${n(30)} L${n(30)} ${n(-14)} C${n(30)} ${n(-30)} ${n(20)} ${n(-38)} ${n(14)} ${n(-50)} L${n(56)} ${n(-50)} C${n(50)} ${n(-38)} ${n(42)} ${n(-30)} ${n(42)} ${n(-14)} L${n(42)} ${n(30)} Z" fill="#f2a31b" stroke="#c4780c" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M${n(33)} ${n(26)} L${n(33)} ${n(-14)} C${n(33)} ${n(-28)} ${n(25)} ${n(-36)} ${n(20)} ${n(-46)}" fill="none" stroke="#ffd98a" stroke-width="1.1" stroke-linecap="round"/>
+    <ellipse cx="${n(35)}" cy="${n(-50)}" rx="${n(21)}" ry="${n(3.2)}" fill="#a85f08"/>
+    <ellipse cx="${n(35)}" cy="${n(-50.4)}" rx="${n(18)}" ry="${n(1.8)}" fill="#6b3a05"/>
+    ${valve}`
+}
+
 const ART: Partial<Record<ItemId, Art>> = {
   // Corrente-gancho: the shackle at the grip, the chain hanging from it and the hook at its end
   hook: {
@@ -382,6 +402,51 @@ const ART: Partial<Record<ItemId, Art>> = {
     <g fill="#2a2525">${[-24, -17, -10, 13, 20, 27].map(x => `<circle cx="${x}" cy="0" r="0.9"/>`).join('')}</g>
     <path d="M-24 2.4 L-10 2.4 M13 2.4 L36 2.4" stroke="#d8d8d8" stroke-width="0.7"/>
     <g fill="#d8d8d8" stroke="#8a8a8a" stroke-width="0.4"><circle cx="34" cy="0.6" r="1.3"/><circle cx="38" cy="-0.6" r="1.3"/></g>`,
+  },
+  // Tuba Iberian: a big C contrabass tuba from the side, upright, the bell opening up over her head. The mouthpiece at
+  // the mouth, the lead pipe into the four rotary valves (silver discs) on the back branch, the wide bottom bow and the
+  // body widening up into the big bell, a coil of tube between them
+  iberian: {
+    box: [-44, -54, 102, 96],
+    svg: `${tubaBody(1, 'rotor')}`,
+  },
+  // Tuba Elgar: a compact E♭ bass tuba, the same shape smaller, upright with the bell up, its four piston valves
+  // standing in a row with their finger buttons on top
+  elgar: {
+    box: [-36, -44, 82, 78],
+    svg: `${tubaBody(0.78, 'piston')}`,
+  },
+  // Cimbasso: a contrabass trombone with valves from the side, lying along the aim: the mouthpiece at the mouth, the
+  // long straight tubes of a trombone, the compact block of four rotary valves under them and the bell pointing
+  // straight forward
+  cimbasso: {
+    box: [-50, -22, 140, 40],
+    svg: `<path d="M-38 -6 L-24 -6" stroke="#c4780c" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M-38 -6 L-24 -6" stroke="#f2a31b" stroke-width="2" stroke-linecap="round"/>
+    <path d="M-49 -8 L-44 -7 L-38 -6.8 L-38 -5.2 L-44 -5 L-49 -4 Z" fill="#d9d4c7" stroke="#8d877a" stroke-width="0.6"/>
+    <path d="M-24 -6 L56 -6 Q64 -6 64 2 Q64 9 56 9 L-6 9" fill="none" stroke="#c4780c" stroke-width="5.4" stroke-linecap="round"/>
+    <path d="M-24 -6 L56 -6 Q64 -6 64 2 Q64 9 56 9 L-6 9" fill="none" stroke="#f2a31b" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M-20 -7.2 L55 -7.2" stroke="#ffd98a" stroke-width="0.9" stroke-linecap="round"/>
+    <path d="M-6 9 Q-14 9 -14 2 L-14 -1" fill="none" stroke="#c4780c" stroke-width="5" stroke-linecap="round"/>
+    <path d="M-6 9 Q-14 9 -14 2 L-14 -1" fill="none" stroke="#f2a31b" stroke-width="3.2" stroke-linecap="round"/>
+    <rect x="2" y="4" width="34" height="10" rx="2.5" fill="#e08e12" stroke="#8a5207" stroke-width="0.9"/>
+    <g fill="#d9d4c7" stroke="#8a5207" stroke-width="0.6">${[8, 15, 22, 29].map(x => `<circle cx="${x}" cy="9" r="3.6"/>`).join('')}</g>
+    <g fill="#8d877a">${[8, 15, 22, 29].map(x => `<circle cx="${x}" cy="9" r="1.1"/>`).join('')}</g>
+    <path d="M64 -6 L70 -6 C78 -6 82 -10 87 -19 L90 -19 L90 13 L87 13 C82 4 78 1 70 1 L64 1 Z" fill="#f2a31b" stroke="#c4780c" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M68 -4.6 C77 -4.8 81 -9 85 -15" fill="none" stroke="#ffd98a" stroke-width="1" stroke-linecap="round"/>
+    <ellipse cx="88.6" cy="-3" rx="2.4" ry="15.6" fill="#a85f08"/>
+    <ellipse cx="89.2" cy="-3" rx="1.3" ry="12.8" fill="#6b3a05"/>`,
+  },
+  // Vuvuzela: the stadium horn from the side along the aim, one long straight plastic cone from the narrow mouthpiece
+  // at the mouth to the wide bell, bright yellow with a green ring
+  vuvuzela: {
+    box: [-72, -16, 148, 32],
+    svg: `<path d="M-71 -2.6 L-62 -2.6 L60 -11 Q68 -12 72 -14 L72 14 Q68 12 60 11 L-62 2.6 L-71 2.6 Z" fill="#ffd21f" stroke="#a88600" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M-60 -1.6 L58 -9.6" stroke="#fff1a6" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M38 -9.6 L46 -10.2 L46 10.2 L38 9.6 Z" fill="#1f9e4a" opacity="0.9"/>
+    <path d="M-71 -2.6 L-66 -2.6 L-66 2.6 L-71 2.6 Z" fill="#e0b400"/>
+    <ellipse cx="72" cy="0" rx="2.4" ry="14" fill="#c9a000"/>
+    <ellipse cx="72.6" cy="0" rx="1.3" ry="11.6" fill="#5a4600"/>`,
   },
   // Balalaika: the Russian triangle seen from the front, pointing forward. The flat spruce top with its dark rim and
   // the ribs of the back peeking out, the small round sound hole with its rosette, the bridge with the three strings
