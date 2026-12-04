@@ -1490,6 +1490,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // the enemies move inside the scene she is in: the same for every screen size (and every player)
       const sceneL = Math.min(sceneAt(body.x), worldScenes(S.screens) - 1) * SCENE_W
       combat.setView(sceneL, sceneL + SCENE_W)
+      combat.setBirdSky(0, worldW, topRef.current)
       // enemies are made by the lobby's owner (online): here, or asked of it
       const spawnEnemies = (s: NetSpawn) => {
         if (net.follower) { net.requestSpawn(s); return }

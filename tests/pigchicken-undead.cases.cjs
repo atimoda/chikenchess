@@ -145,6 +145,42 @@ test('notes bring an undead back as an undead bird, eyes in the note\'s colour, 
   assert.equal(w.c.targets.filter(t => t.kind === 'undead').length, 0, 'gone from memory')
 })
 
+test('a bird flying away is gone only once it is out of the Pátio, not off the view nor with the time', () => {
+  const sky = { l: 0, r: 5000, t: -3000 }
+  assert.equal(birds.birdOut(2500, -2990, sky), false, 'under the ceiling')
+  assert.equal(birds.birdOut(2500, -3000 - birds.BIRD_OUT - 1, sky), true, 'whole above it')
+  assert.equal(birds.birdOut(-birds.BIRD_OUT + 1, 0, sky), false, 'still showing at the wall')
+  assert.equal(birds.birdOut(-birds.BIRD_OUT - 1, 0, sky), true)
+  assert.equal(birds.birdOut(5000 + birds.BIRD_OUT + 1, 0, sky), true)
+  // in the combat: the scene on screen moves far from it and a long time passes, and it is still there
+  const w = world()
+  w.c.setBirdSky(0, 5000, -3000)
+  const bird = { kind: 'bird', bird: 'pardal', x: 300, y: -200, vx: 0, vy: 0, t: 0, color: '#9be7ff', face: 1, groundY: 0, homeX: 300, homeY: -200, perch: null, whistleIn: Infinity }
+  w.c.critters.push(bird)
+  w.c.setView(3000, 4280)
+  wait(w.c, 1)
+  assert.ok(w.c.critters.includes(bird), 'far off the scene on screen')
+  assert.ok(bird.y < -200, 'it climbs')
+  bird.t = 60; bird.y = -2900
+  wait(w.c, 0.1)
+  assert.ok(w.c.critters.includes(bird), 'long after it left, high above the screen')
+  bird.y = -3000 - birds.BIRD_OUT
+  wait(w.c, 0.1)
+  assert.ok(!w.c.critters.includes(bird), 'gone past the ceiling')
+  const side = { ...bird, x: 5000 + birds.BIRD_OUT + 5, y: -200, t: 0 }
+  w.c.critters.push(side)
+  wait(w.c, 0.05)
+  assert.ok(!w.c.critters.includes(side), 'gone past the side wall')
+  // an undead bird leaving: the same (without the Pátio given, off the view as before)
+  const leaving = () => { const u = ud.newUndead({}, 0, 0, ud.UNDEAD_DEFAULTS, 0, () => 0.5); u.bird = 'pardal'; u.phase = 'leave'; u.dir = 1; return u }
+  const b = body(250, 0)
+  assert.equal(run(b, leaving(), 3, env({ viewL: -300, viewR: 300, sky })), true, 'past the view, inside the Pátio')
+  assert.ok(b.x > 500)
+  assert.equal(run(b, leaving(), 60, env({ viewL: -300, viewR: 300, sky })), false, 'out of the Pátio')
+  assert.ok(b.x > 5000 || b.y - b.h / 2 < -3000)
+  assert.equal(run(body(250, 0), leaving(), 3, env({ viewL: -300, viewR: 300 })), false)
+})
+
 test('a converted alien becomes a bird of the place that whistles notes she can rebate', () => {
   const w = world('flute')
   alien(w.c, 1, 200)
