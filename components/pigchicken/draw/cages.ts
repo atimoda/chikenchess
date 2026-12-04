@@ -172,10 +172,11 @@ export function drawHangingCages(ctx: Ctx, hud: CageHud, cages: readonly CageLik
     // it comes in from outside the top left corner, swinging
     const enter = cageEnter(cage.enterT), angle = sway.a + enter.swing
     const ax = v.x - (1 - enter.k) * (v.x + art.w * v.s) + shake, ay = opts.top - 6 - (1 - enter.k) * art.h * v.s * 0.6
-    // a pendulum: the string turns around where it is tied, the cage with it
+    // a pendulum: the cage swings around a point just above the play area, and its string goes on up to the top of
+    // the screen, behind the header
     const len = v.len + 6, hx = ax - Math.sin(angle) * len, hy = ay + Math.cos(angle) * len
     ctx.strokeStyle = "#1b1d22"; ctx.lineWidth = Math.max(1.2, 2 * v.s); ctx.lineCap = "round"
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(hx, hy); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(ax, Math.min(ay, -4)); ctx.lineTo(hx, hy); ctx.stroke()
     drawCage(ctx, o.item, cage, hx, hy, v.s, angle * 1.1)
     const bodyH = (art.h - art.hang[1]) * v.s, w = art.w * v.s
     v.cx = hx + (art.birds[0] + art.birds[2] / 2 - art.hang[0]) * v.s; v.cy = hy + (art.birds[1] + art.birds[3] / 2 - art.hang[1]) * v.s

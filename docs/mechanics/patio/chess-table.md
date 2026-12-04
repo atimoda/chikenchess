@@ -60,7 +60,7 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as p
 
 - **Gatilho**: nesta tela, a partida da mesa está em jogo (depois da contagem 3, 2, 1), com o tabuleiro aberto, e um player desta tela joga nela (`chessMode` em `lib/pigchicken/chess-table.ts`, `chessTableStore.mode()`). Quem só assiste não entra no modo.
 - **Efeitos**:
-  - O fundo atrás do tabuleiro escurece com 50% de preto, do pé do cabeçalho do Pátio para baixo (o cabeçalho continua claro e clicável), entrando e saindo em 0,5 s. Não bloqueia cliques.
+  - O fundo atrás do tabuleiro escurece com 50% de preto na tela inteira, do topo da janela para baixo, entrando e saindo em 0,5 s. Atrás do cabeçalho do Pátio o cenário também escurece, uma camada abaixo dele: os botões e o título do cabeçalho continuam claros e clicáveis. Não bloqueia cliques.
   - A barra de inventário dos players desta tela que estão na partida some, junto com a área clicável dela (`chessTableStore.modeFor`). Num navegador com mais players locais, a de quem não joga continua.
 - **Retorno**: quando a partida é decidida (xeque-mate, empate, desistência ou a saída do outro), ao Encerrar partida ou enquanto ela está minimizada, o fundo volta ao normal e o inventário reaparece. Reabrir uma partida ainda em jogo liga o modo de novo.
 - **Cartas de super-poderes**: sobre o Pátio a partida mostra sempre o modo de cartas, qualquer que seja a preferência salva de botões ou cartas (que continua valendo na campanha e no online, e não é alterada).
