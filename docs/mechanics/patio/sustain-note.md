@@ -1,6 +1,6 @@
-# Nota sustentada no clique (Trompete) — 01/12, v2.21.0
+# Nota sustentada no clique (Trompete) — 01/12, v2.21.0; Ligadura, Fôlego e Slide máximo — 03/12, v2.23.0
 
-Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pigchicken/sustain-note.ts`; aplicação em `lib/pigchicken/combat.ts` (`stepSustain`, `endSustain`, `shoot(…, sustained)`, `Bullet.hold`, rastro em `stepBullet`); som segurado por `MusicOut.hold` (com o volume) em `components/pigchicken/parquinho.tsx` → `playNote(…, { sustain })` de `lib/pigchicken/synth.ts`; desenho do rastro em `drawHoldTrail` de `components/pigchicken/draw/effects.ts` (chamado por `drawWorld`). Testes em `tests/pigchicken-sustain-note.cases.cjs`.
+Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pigchicken/sustain-note.ts` (slide, rastro, `breathOn`/`breathCost`/`breathSpend` do Fôlego, `LEGATO_FADE` da Ligadura); aplicação em `lib/pigchicken/combat.ts` (`stepSustain`, `endSustain(…, tied)`, `spendBreath`, `shoot(…, sustained, tied)`, `Bullet.hold`, rastro em `stepBullet`); som segurado por `MusicOut.hold` (com o volume e `legato`) em `components/pigchicken/parquinho.tsx` → `playNote(…, { sustain })` de `lib/pigchicken/synth.ts`; desenho do rastro em `drawHoldTrail` de `components/pigchicken/draw/effects.ts` (chamado por `drawWorld`). Testes em `tests/pigchicken-sustain-note.cases.cjs`.
 
 ## Escopo
 
@@ -10,14 +10,28 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 
 ## Apertar Atirar
 
-- Começa a nota da célula sob a mira (uma por projétil do item), sem esperar a semicolcheia do No ritmo; no tempo, ganha o bônus de sempre. Gasta uma nota do pente como um tiro; sem notas ou recarregando, não começa (som de vazio).
+- Começa a nota da célula sob a mira (uma por projétil do item), sem esperar a semicolcheia do No ritmo; no tempo, ganha o bônus de sempre. Gasta uma nota do pente como um tiro (com Fôlego, não gasta: o sopro é gasto enquanto ela soa, abaixo); sem notas ou recarregando, não começa (som de vazio).
 - **Volume:** o Volume pela distância do item, pela distância da mira **no momento em que a nota começa** (perto dela baixo, na borda da escala alto); a mira não muda mais o volume depois. Desde 03/12 (v2.23.0) a dinâmica do estado do boneco multiplica esse volume e acompanha o corpo enquanto a nota soa ([Dinâmica pelo estado](stance-dynamics.md)): pular com a nota segurada faz crescendo.
 - **Voo:** a nota sai da boca do instrumento na direção da mira a 12% da velocidade do item (no Trompete, ~156 px/s) e vai deixando um rastro na cor dela: uma faixa que ondula, fina e apagada na ponta de trás, larga e acesa perto da nota (um ponto a cada 10 px, no máximo 90). Voando assim ela acerta normalmente.
 
 ## Segurando Atirar
 
-- **Slide na mesma célula:** levar a mira para fora (rumo à borda da escala) sobe a nota até 1 tom inteiro ao chegar na borda; para dentro (rumo a ela) desce até 1 tom ao chegar nela. É linear a partir do ponto onde a nota começou, então quem começa perto da borda tem pouco espaço para subir e quem começa perto dela tem pouco para descer. O Tremolo do item continua somando por cima.
-- **Outra célula:** quando a mira entra em outra célula da escala, a nota atual é liberada (como se tivesse soltado) e começa a nota da nova célula, com o volume e o ponto de partida do slide de onde a mira está agora. Na Escala primária a célula é a folha do leque; nas quintas e na tensão, setor e anel; na espiral, a peça; no campo harmônico, a casa.
+- **Slide na mesma célula:** levar a mira para fora (rumo à borda da escala) sobe a nota até o **Slide máximo** do item ao chegar na borda; para dentro (rumo a ela) desce o mesmo tanto ao chegar nela. Desde 03/12 o Slide máximo é número do item (Itens → Música, de 0 a 3 semitons em passos de 0,25; 0 = sem slide; padrão 2, um tom, no Trompete e na Trompa); antes era fixo em 1 tom. É linear a partir do ponto onde a nota começou, então quem começa perto da borda tem pouco espaço para subir e quem começa perto dela tem pouco para descer. O Tremolo do item continua somando por cima.
+- **Outra célula:** quando a mira entra em outra célula da escala, a nota atual é liberada (como se tivesse soltado) e começa a nota da nova célula, com o volume e o ponto de partida do slide de onde a mira está agora. Com a **Ligadura** ligada (padrão no Trompete e na Trompa), a nova nota vem emendada: sem ataque (a gravação entra já na sustentação; as vozes sintetizadas entram num fade de 0,07 s) enquanto a anterior some no mesmo 0,07 s. Sem Ligadura, a anterior some em 0,12 s e a nova tem ataque. Cada célula continua sendo uma nota própria no ar. Na Escala primária a célula é a folha do leque; nas quintas e na tensão, setor e anel; na espiral, a peça; no campo harmônico, a casa.
+
+## Ligadura (03/12)
+
+- Checkbox **Ligadura** do item (Itens → Música, logo abaixo de Nota sustentada no clique, só aparece com ela ligada). Ligada no Trompete e na Trompa; desligada nos outros.
+- Emenda só a troca de célula com Atirar segurado e uma nota soando. A primeira nota de cada aperto sempre tem ataque: soltar e apertar de novo dá o ataque. Uma nota que começa depois do fim do fôlego ou da recarga também ataca.
+- Sem efeito no pente: sem Fôlego, cada nota nova (emendada ou não) gasta uma nota do pente.
+
+## Fôlego (03/12)
+
+- Número **Fôlego** do item (Itens → Música, segundos, de 0 a 20; 0 = desligado; só aparece com a Nota sustentada ligada). Padrões: Trompete 6 s, Trompa 7 s; os outros 0.
+- Ligado, o pente vira segundos de sopro: começar uma nota não gasta nada; a nota segurada gasta o pente inteiro em Fôlego segundos na dinâmica Mezzo-piano, um quarto a mais por degrau acima (Fortississimo gasta o dobro) e um quarto a menos por degrau abaixo (Pianississimo gasta um quarto). A dinâmica é a do estado do boneco naquele momento ([Dinâmica pelo estado](stance-dynamics.md)); a distância da mira não conta. O anel do pente esvazia junto.
+- Sem ar, a nota é liberada como ao soltar e ela respira: a recarga do item (Recarga, 0,2 s no Trompete e 0,3 s na Trompa), com um som de inspirar no lugar do som de recarga e sem o clique do fim. Segurar Atirar não volta a tocar: é preciso apertar de novo. Apertar sem ar também respira, mesmo com “Recarrega sozinho” desligado.
+- Entre as notas o ar volta pela recarga automática gradual do item (no Trompete, 1 a cada 0,25 s sem tocar; na Trompa, 1 a cada 0,35 s); enquanto a nota soa nada volta.
+- Desligado (0), o pente conta notas como antes: uma por nota começada.
 
 ## Soltar Atirar (ou trocar de célula)
 
@@ -36,4 +50,5 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 
 - Mouse e toque: a distância do ponteiro (ou do dedo) dá o volume e o slide.
 - Analógico: o quanto o analógico está empurrado dá o volume ao começar; empurrar mais sobe, soltar um pouco desce.
-- Teclas: sem distância, a nota começa sempre no volume máximo e não tem slide; trocar de célula girando a mira continua começando notas novas.
+- Teclas: sem distância, a nota começa sempre no volume máximo e não tem slide; trocar de célula girando a mira continua começando notas novas (emendadas, com a Ligadura).
+- Ligadura, Fôlego e Slide máximo valem para todos os players locais, em qualquer mira, no Parquinho, Templo e Vila. Online, a nota liberada continua indo aos outros como antes; o ar e a emenda são só do som local.

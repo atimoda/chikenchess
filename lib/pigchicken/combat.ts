@@ -39,7 +39,7 @@ import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouche
 import { HangScale, STAR_SCALE, STRINGS_SCALE, scaleAt, stringShift, type InstrumentScale } from './instrument-scales'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
-import { SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, pushTrail, releaseVelocity, slideBend, sustainOn } from './sustain-note'
+import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, breathOn, breathSpend, pushTrail, releaseVelocity, slideBend, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
 import { starPath, starPoint, starCellAt } from './star-grid'
@@ -84,8 +84,9 @@ export type MusicOut = {
   // vib: the item's "Vibrato natural" (the note's whole vibrato; missing = the voice's own)
   // (it may give back the note, so it can be cut short: the Hangdrum's "Cada nota interrompe a anterior")
   note: (voice: VoiceId, midi: number, at: number, dur: number, vel: number, fade?: number, vib?: Vibrato) => Held | null | void
-  // (vel: its loudness, 0.8 when missing; the Nota sustentada no clique's comes from where the aim started it)
-  hold: (voice: VoiceId, midi: number, vib?: Vibrato, vel?: number) => Held | null
+  // (vel: its loudness, 0.8 when missing; the Nota sustentada no clique's comes from where the aim started it;
+  // legato: tied to the note before it, the Ligadura: no attack)
+  hold: (voice: VoiceId, midi: number, vib?: Vibrato, vel?: number, legato?: boolean) => Held | null
   // a note that can still be slid or cut short after it starts (the Cordas soltas' strings); without it, `note`
   pluck?: (voice: VoiceId, midi: number, at: number, dur: number, vel: number, vib?: Vibrato) => Held | null
   drum: (kind: Drum, at: number, vel?: number) => void
@@ -454,7 +455,8 @@ export function createCombat() {
       else if (kind === 'reloadDone' || kind === 'shell') out.note(d.voice, music.walk(root, 1, 'chord'), 0, 0.1, 0.35)
       else if (kind === 'dry') out.note('chip', root - 24, 0, 0.05, 0.25)
       else if (kind === 'bounce') out.drum('jingle', 0)
-      else if (kind === 'throw' || kind === 'swing' || kind === 'button' || kind === 'bite' || kind === 'alienDie' || kind === 'zombieDie' || kind === 'explode') sounds.push({ kind, item })
+      // (a wind instrument's Fôlego: breathing in is its own sound)
+      else if (kind === 'throw' || kind === 'swing' || kind === 'button' || kind === 'bite' || kind === 'alienDie' || kind === 'zombieDie' || kind === 'explode' || kind === 'breath') sounds.push({ kind, item })
       return
     }
     sounds.push({ kind, item })
@@ -680,12 +682,12 @@ export function createCombat() {
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
   // the held note let go: its sound fades, its trail stops and it flies off at the item's speed (cancel: it is gone
-  // in a puff instead, silent)
-  function endSustain(id: string, cancel = false) {
+  // in a puff instead, silent; tied: the next note comes in legato over its fade, the Ligadura)
+  function endSustain(id: string, cancel = false, tied = false) {
     const s = sustains.get(id)
     if (!s) return
     sustains.delete(id)
-    for (const v of s.voices) v.held?.stop(cancel ? 0.05 : SUSTAIN_RELEASE)
+    for (const v of s.voices) v.held?.stop(cancel ? 0.05 : tied ? LEGATO_FADE : SUSTAIN_RELEASE)
     for (const b of s.bullets) {
       const i = bullets.indexOf(b)
       if (i < 0 || !b.hold?.on) continue
@@ -697,29 +699,42 @@ export function createCombat() {
     }
   }
   // Atirar on an instrument that sustains its notes: a press starts a note, holding keeps it (the aim along the cell
-  // slides it), the aim going into another cell lets it go and starts the next one, letting go lets it go
-  function stepSustain(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, spreadDeg: number, ctx: StepCtx) {
+  // slides it), the aim going into another cell lets it go and starts the next one (tied to it with the Ligadura),
+  // letting go lets it go. With Fôlego, the note held spends the magazine as breath
+  function stepSustain(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, spreadDeg: number, ctx: StepCtx, dt: number) {
     sustainSeen = true
     const s = sustains.get(active)
     if (!input.fire || input.cancelFire) { endSustain(active, !!input.cancelFire); return }
     const t = tones(d), cell = t.cell()
     if (s && s.cell === cell) {
       s.seen = clock
-      const bend = slideBend(s.r0, aimReach) + tremBend + detuneNow()
+      const bend = slideBend(s.r0, aimReach, d.slideMax) + tremBend + detuneNow()
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
       // her stance changed while it rings: it swells or fades to the new dynamic
       const gain = dynGain(d)
       if (Math.abs(gain - s.gain) > 1e-3) { s.gain = gain; for (const v of s.voices) v.held?.setVolume?.(gain / s.gain0) }
+      if (s.voices.length && breathOn(d)) spendBreath(h, d, dt)
       return
     }
     if (!s && !input.firePressed) return
-    endSustain(active)
+    // Ligadura: a note sounding, Atirar still held, ties the next cell's note to it (no attack)
+    const tied = d.legato && !!s?.voices.length && !input.firePressed
+    endSustain(active, false, tied)
     const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, speed: d.speed, seen: clock, gain0: dynGain(d), gain: dynGain(d) }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
-    if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload) startReload() } return }
-    const shot = shoot(muzzle, spreadDeg, 1, ctx, SUSTAIN_SPEED, true)
+    if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload || breathOn(d)) startReload() } return }
+    const shot = shoot(muzzle, spreadDeg, 1, ctx, SUSTAIN_SPEED, true, false, tied)
     next.voices = shot.voices; next.bullets = shot.bullets
+  }
+  // Fôlego: the note held spends breath (louder dynamics faster); with none left it is let go and she breathes in
+  // (the reload), and Atirar has to be pressed again
+  function spendBreath(h: Owned, d: ItemDef, dt: number) {
+    h.ammo = Math.max(0, h.ammo - breathSpend(d.mag, d.breath, stance ? d.stances[stance].dyn : null, dt))
+    if (h.refill) h.refill = 0
+    if (h.ammo > 0) return
+    endSustain(active)
+    startReload()
   }
   // at most ORBIT_MAX notes spinning per player: the oldest one goes
   function spinCap(id: string) {
@@ -1786,7 +1801,8 @@ export function createCombat() {
     const h = held(); if (!h) return
     const d = items[h.item]
     if (d.consumable || d.infiniteAmmo) return
-    if (d.mag > 0 && h.ammo < d.mag && reloadT <= 0) { reloadT = d.reloadTime; sound('reload') }
+    // (with Fôlego the reload is a breath in)
+    if (d.mag > 0 && h.ammo < d.mag && reloadT <= 0) { reloadT = d.reloadTime; sound(breathOn(d) ? 'breath' : 'reload') }
   }
 
   // one shot: `power` (0..1) scales speed in charge mode; pellets spread evenly across the cone
@@ -2066,7 +2082,8 @@ export function createCombat() {
   // sustained: a Nota sustentada no clique (its notes ring until let go and fly slowly with a trail; sent online then)
   // roll: a strum of the Tremolo de rasgueado after the press's (not pulled to the grid: the tremolo keeps its own
   // pace; it damps the last strum's notes)
-  function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false, roll = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
+  // tied: the sustained note comes in legato (Ligadura), with no attack
+  function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false, roll = false, tied = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
     const h = held()!, d = staged(items[h.item])
     const mx = muzzle.x, my = muzzle.y
     const n = Math.max(1, Math.round(d.pellets))
@@ -2103,7 +2120,7 @@ export function createCombat() {
         bonus = d.beatBonus
         if (bonusTextT <= 0 && bonus > 1) { texts.push({ x: mx, y: my - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
       }
-      if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow(); voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d)) }) })
+      if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow(); voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d), tied) }) })
       else {
         notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow(), at + i * d.strum, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
         pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
@@ -2175,7 +2192,7 @@ export function createCombat() {
     if (d.instrument) burst(mx, my, 2 + n + pipes.length, tones(d).color(notes[0]), 110, 3)
     else { burst(mx, my, 3 + n, '#fff3b0', 140, 2); sound('shot', h.item) }
     if (d.shellReload && h.ammo > 1) pumpT = Math.min(0.3, 0.6 / d.rate)
-    if (d.infiniteAmmo) { /* the Granada: never runs out */ } else if (pz) h.ammo = Math.max(0, h.ammo - d.rate / pzRate); else h.ammo--
+    if (d.infiniteAmmo) { /* the Granada: never runs out */ } else if (pz) h.ammo = Math.max(0, h.ammo - d.rate / pzRate); else if (sustained && breathOn(d)) { /* Fôlego: spent while it is held */ } else h.ammo--
     if (h.refill) h.refill = 0; bloom = Math.min(d.spreadMax, bloom + d.spreadShot); cooldown = 1 / (pz ? pzRate : d.rate); kick = d.recoilKick
     // (a charged shot pushes as much as it was charged)
     pushBack(d, aimAngle, power)
@@ -4549,7 +4566,7 @@ export function createCombat() {
         if (reloadT <= 0) {
           const h = held()
           if (h && d.shellReload) { h.ammo = Math.min(d.mag, h.ammo + 1); reloadT = h.ammo < d.mag ? d.reloadTime : 0; sound(reloadT ? 'shell' : 'reloadDone') }
-          else { if (h) { h.ammo = items[h.item].mag; sound('reloadDone') } reloadT = 0 }
+          else { if (h) { h.ammo = items[h.item].mag; if (!breathOn(items[h.item])) sound('reloadDone') } reloadT = 0 }
         }
       }
       if (input.reload) startReload()
@@ -4720,7 +4737,7 @@ export function createCombat() {
           else if (input.fire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx)
         }
         // Nota sustentada no clique: Atirar held keeps the note under the aim (its own reload and empty checks)
-        else if (sustainOn(d)) stepSustain(h, d, input, muzzle, spreadDeg, ctx)
+        else if (sustainOn(d)) stepSustain(h, d, input, muzzle, spreadDeg, ctx, dt)
         else if (reloadT > 0) { if (input.firePressed) reloadingDry() }
         else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload) startReload(); else addText(origin.x, origin.y - 40, tr('vazio'), '#aaaaaa') } }
         // Tremolo de rasgueado: Atirar held strums again at the Cadência (Velocidade do tremolo)

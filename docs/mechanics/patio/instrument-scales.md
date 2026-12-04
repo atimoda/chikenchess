@@ -2,7 +2,7 @@
 
 Parte do [índice de mecânica](../../../GAME_MECHANICS.md). Código: `lib/pigchicken/instrument-scales.ts` (classes), `lib/pigchicken/combat.ts` (`tones`, `switchScale`), `lib/pigchicken/inventory.ts` (`scaleStep`, `arrivalScale`), desenho em `components/pigchicken/draw/scale-fan.ts` (gráficos e espiral) e `components/pigchicken/draw/hud.ts` (arpejador no inventário); clique do arpejador em `components/pigchicken/parquinho.tsx` (`onArpDown`). Testes: `tests/pigchicken-scales.cases.cjs` e o último caso de `tests/pigchicken-inventory.cases.cjs`.
 
-Nota sustentada no clique (Trompete; nota que segue soando com rastro e slide de até 1 tom na célula): [sustain-note.md](sustain-note.md).
+Nota sustentada no clique (Trompete; nota que segue soando com rastro e slide na célula, Ligadura e Fôlego): [sustain-note.md](sustain-note.md).
 
 **Célula sob a mira (01/12):** em qualquer escala, a nota é a da célula em que o centro da mira está no desenho, que fica em volta do ombro: o ângulo conta do ombro até a mira, mesmo nos itens que giram para a linha da boca passar pelo cursor (Trompete e qualquer item com altura da boca ou do eixo, com o mouse). O projétil continua saindo na direção da boca. Antes, esses itens escolhiam a célula pelo ângulo da boca e acendiam a vizinha (`setScaleAimOffset` e `noteAngle` em `combat.ts`, ligados por `parquinho.tsx`).
 

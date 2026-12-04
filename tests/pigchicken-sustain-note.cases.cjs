@@ -12,6 +12,7 @@ const press = (c, angle = 0) => go(c, true, true, angle)
 const hold = (c, angle = 0) => go(c, true, false, angle)
 const letGo = (c, angle = 0) => go(c, false, false, angle)
 const DEG = Math.PI / 180
+const wait = (c, seconds, angle = 0) => { for (let k = 0; k < Math.round(seconds / 0.016); k++) hold(c, angle) }
 const speedOf = b => Math.hypot(b.vx, b.vy)
 
 // the Trompete in hand (patch: its numbers), the sounds it holds and the notes it plays
@@ -21,8 +22,8 @@ function trumpet(patch = {}) {
   c.give('trumpet')
   c.setMusicOut({
     note: (voice, midi, at, len, vel) => { played.push({ voice, midi, vel }) },
-    hold: (voice, midi, vib, vel) => {
-      const h = { voice, midi, vel, pitches: [], stopped: null, volumes: [] }
+    hold: (voice, midi, vib, vel, legato) => {
+      const h = { voice, midi, vel, legato: !!legato, pitches: [], stopped: null, volumes: [] }
       held.push(h)
       return { setPitch: m => h.pitches.push(m), setVolume: v => h.volumes.push(v), stop: f => { h.stopped = f ?? 0.25 } }
     },
@@ -207,4 +208,106 @@ test('letting go plays no second note: not here, not on the other browsers', () 
   there.c.addRemoteShots([clean], undefined, 2)
   assert.equal(there.played.length, heard, 'the sustained note let go makes no sound over there')
   assert.equal(there.c.bullets.filter(b => b.remote).length, 2, 'but it flies')
+})
+
+test('Slide máximo: the item says how far the slide goes (the Trompete and the Trompa a tone)', () => {
+  assert.equal(DEFAULT_ITEMS.trumpet.slideMax, 2)
+  assert.equal(DEFAULT_ITEMS.horn.slideMax, 2)
+  assert.equal(sn.slideBend(0.5, 1, 3), 3)
+  assert.equal(sn.slideBend(0.5, 0, 0.5), -0.5)
+  for (const [max, up] of [[1, 1], [3, 3], [0, 0]]) {
+    const { c, held } = trumpet({ slideMax: max })
+    press(c)
+    const base = held[0].midi
+    c.setAimReach(1, 'point'); hold(c)
+    const last = held[0].pitches.at(-1) ?? base
+    assert.ok(Math.abs(last - (base + up)) < 1e-6, `Slide máximo ${max}: up ${last - base}`)
+  }
+})
+
+// the aim turned until a new note starts in another cell (or nothing changes for a while)
+function nextCell(c, held, angle = 0) {
+  let a = angle
+  while (held.length < 2 && a > -170) { a -= 2; hold(c, a * DEG) }
+  return a
+}
+
+test('Ligadura: Atirar held, the next cell\'s note is tied to the one before it (no attack); pressed again, it attacks', () => {
+  assert.equal(DEFAULT_ITEMS.trumpet.legato, true)
+  assert.equal(DEFAULT_ITEMS.horn.legato, true)
+  assert.equal(DEFAULT_ITEMS.flute.legato, false)
+  const { c, held } = trumpet()
+  press(c)
+  assert.equal(held[0].legato, false, 'the first note attacks')
+  for (let k = 0; k < 5; k++) hold(c)
+  const a = nextCell(c, held)
+  assert.equal(held.length, 2)
+  assert.equal(held[1].legato, true, 'tied: no attack')
+  assert.equal(held[0].stopped, sn.LEGATO_FADE, 'the one before fades as long as the tied one comes in')
+  assert.equal(notes(c).length, 2, 'each cell still its own note in the air')
+  letGo(c, a * DEG)
+  press(c, a * DEG)
+  assert.equal(held.length, 3)
+  assert.equal(held[2].legato, false, 'let go and pressed again: an attack')
+
+  const off = trumpet({ legato: false })
+  press(off.c)
+  for (let k = 0; k < 5; k++) hold(off.c)
+  nextCell(off.c, off.held)
+  assert.equal(off.held[1].legato, false, 'without the Ligadura every note attacks')
+  assert.equal(off.held[0].stopped, sn.SUSTAIN_RELEASE)
+})
+
+test('Fôlego: the cost of breath by dynamic (Mezzo-piano 1×, Fortississimo 2×)', () => {
+  assert.equal(sn.breathCost('mp'), 1)
+  assert.equal(sn.breathCost('fff'), 2)
+  assert.equal(sn.breathCost('ppp'), 0.25)
+  assert.equal(sn.breathCost('mf'), 1.25)
+  assert.equal(sn.breathCost(null), 1)
+  assert.equal(sn.breathSpend(24, 6, 'mp', 1), 4)
+  assert.equal(sn.breathSpend(24, 6, 'fff', 1), 8)
+  assert.equal(sn.breathSpend(24, 0, 'fff', 1), 0, '0 = off')
+  assert.equal(DEFAULT_ITEMS.trumpet.breath, 6)
+  assert.equal(DEFAULT_ITEMS.horn.breath, 7)
+  assert.equal(DEFAULT_ITEMS.flute.breath, 0)
+  assert.ok(sn.breathOn(DEFAULT_ITEMS.trumpet))
+  assert.ok(!sn.breathOn({ ...DEFAULT_ITEMS.trumpet, sustain: false }), 'only on a sustained note')
+})
+
+test('Fôlego: the note held spends the magazine as seconds of breath; starting one costs nothing more', () => {
+  const mag = DEFAULT_ITEMS.trumpet.mag
+  const { c } = trumpet({ refillTime: 0 })
+  press(c)
+  assert.equal(c.held.ammo, mag, 'the attack spends no note')
+  wait(c, 1.5)
+  // standing still is Mezzo-piano: 6 s of breath spend the magazine at mag / 6 a second
+  const spent = mag - c.held.ammo
+  assert.ok(Math.abs(spent - mag / 6 * 1.5) < mag / 6 * 0.1, `spent ${spent}`)
+  const loud = trumpet({ refillTime: 0, stances: { ...DEFAULT_ITEMS.trumpet.stances, idle: { ...DEFAULT_ITEMS.trumpet.stances.idle, dyn: 'fff' } } })
+  press(loud.c); wait(loud.c, 1.5)
+  assert.ok(Math.abs((mag - loud.c.held.ammo) - 2 * spent) < mag * 0.05, 'Fortississimo spends twice as fast')
+})
+
+test('Fôlego: out of breath the note dies and she breathes in; Atirar has to be pressed again', () => {
+  const { c, held } = trumpet({ refillTime: 0, breath: 1 })
+  press(c)
+  c.sounds.length = 0
+  wait(c, 1.2)
+  assert.ok(held[0].stopped > 0, 'the note died')
+  assert.equal(notes(c)[0].hold.on, false, 'and flew off')
+  assert.ok(c.reloading > 0, 'she is breathing in')
+  assert.ok(c.sounds.some(s => s.kind === 'breath'), 'with the sound of breathing in')
+  wait(c, 1)
+  assert.equal(held.length, 1, 'holding on starts no note')
+  assert.equal(c.held.ammo, DEFAULT_ITEMS.trumpet.mag, 'breath back')
+  letGo(c); press(c)
+  assert.equal(held.length, 2, 'a new press blows again')
+  assert.equal(held[1].legato, false)
+})
+
+test('Fôlego off (0): the magazine counts notes, one per note started', () => {
+  const { c } = trumpet({ refillTime: 0, breath: 0 })
+  press(c)
+  wait(c, 1)
+  assert.equal(c.held.ammo, DEFAULT_ITEMS.trumpet.mag - 1)
 })

@@ -71,9 +71,9 @@
 | Pátio: arpejo ao arrastar a mira da Harpa de Lira (notas que flutuam em volta e saem com a nota principal, degraus nas folhas do leque, velocidade pela distância da mira, bolinhas na mira) | [Arpejo ao arrastar](docs/mechanics/patio/harp-arpeggio.md) |
 | Pátio: Flauta tripla (três tubos soprados juntos: melodia pela altura da mira, bordão e harmonia pelo alcance, notas lado a lado, voz Flauta nativa) | [Flauta tripla](docs/mechanics/patio/triple-flute.md) |
 | Pátio: Marimbula (madeirinhas de comprimentos diferentes em volta do boneco, em ziguezague como numa kalimba; só a direção da mira escolhe; voz Marimbula (madeira), percussiva) | [Marimbula](docs/mechanics/patio/marimbula.md) |
-| Pátio: Trompa (instrumento de Metais com gravações reais de trompa, nota sustentada no clique ligada, notas seguradas em loop, síntese até as gravações chegarem) | [Trompa](docs/mechanics/patio/horn.md) |
+| Pátio: Trompa (instrumento de Metais com gravações reais de trompa em três camadas pp, mf e ff escolhidas pela força da nota, nota sustentada no clique ligada, notas seguradas em loop, síntese até as gravações chegarem) | [Trompa](docs/mechanics/patio/horn.md) |
 | Pátio: Balalaika (Cordas, leque estreito de 3 cordas; Bordão: a nota da mira e duas cordas soltas iguais na quinta da zona; Tremolo de rasgueado segurando Atirar, para baixo e para cima; Velocidade do tremolo por estado) | [Balalaika](docs/mechanics/patio/balalaika.md) |
-| Pátio: nota sustentada no clique do Trompete (a nota segue soando e sai devagar com rastro enquanto Atirar está apertado, volume pelo ponto de partida, slide de até 1 tom ao longo da célula, troca de célula começa outra nota, online) | [Nota sustentada](docs/mechanics/patio/sustain-note.md) |
+| Pátio: nota sustentada no clique do Trompete (a nota segue soando e sai devagar com rastro enquanto Atirar está apertado, volume pelo ponto de partida, Slide máximo ao longo da célula, troca de célula começa outra nota, Ligadura sem ataque, Fôlego que gasta o pente como segundos de sopro, online) | [Nota sustentada](docs/mechanics/patio/sustain-note.md) |
 | Pátio: escala Estrela (12 notas numa estrela de hexágonos, eixo do trítono, realce da escala da zona, toque e arraste, RT analógico, dinâmica pelo movimento, acumulador no Correr: rajada, cascata, tercinas) | [Escala Estrela](docs/mechanics/patio/star-scale.md) |
 | Pátio: dinâmica pelo estado do boneco (chocando, agachado, planando, parado, correndo, pulando, voando, slide: volume das notas de Pianississimo a Fortississimo somado ao Volume pela distância, parâmetros do instrumento por estado, tabela por instrumento no painel Itens) | [Dinâmica pelo estado](docs/mechanics/patio/stance-dynamics.md) |
 | Pátio: Próxima variação (escala, tambor), os checkboxes “Incluir variações” das trocas de item, tambores e pentes das armas (na mira e em volta), a mira espacial dos instrumentos e itens e a Granada de pente infinito | [Variações dos itens](docs/mechanics/patio/item-variations.md) |
@@ -180,9 +180,9 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: arpejo ao arrastar da Harpa de Lira](docs/mechanics/patio/harp-arpeggio.md) | 4 KB |
 | [Pátio: Flauta tripla](docs/mechanics/patio/triple-flute.md) | 5 KB |
 | [Pátio: Marimbula](docs/mechanics/patio/marimbula.md) | 4 KB |
-| [Pátio: Trompa](docs/mechanics/patio/horn.md) | 4 KB |
+| [Pátio: Trompa](docs/mechanics/patio/horn.md) | 7 KB |
 | [Pátio: Balalaika](docs/mechanics/patio/balalaika.md) | 4 KB |
-| [Pátio: nota sustentada no clique do Trompete](docs/mechanics/patio/sustain-note.md) | 4 KB |
+| [Pátio: nota sustentada no clique do Trompete](docs/mechanics/patio/sustain-note.md) | 7 KB |
 | [Pátio: escala Estrela](docs/mechanics/patio/star-scale.md) | 7 KB |
 | [Pátio: dinâmica pelo estado do boneco](docs/mechanics/patio/stance-dynamics.md) | 6 KB |
 | [Pátio: Próxima variação, variações nas trocas e tambores](docs/mechanics/patio/item-variations.md) | 7 KB |

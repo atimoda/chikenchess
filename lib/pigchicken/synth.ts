@@ -6,7 +6,8 @@ import type { BassTone, DroneTone } from './zone-ambience'
 import { RECORD_STOP, recordStopCurve } from './zone-dynamics'
 import { pieceOfMidi } from './drum-kit'
 import { playKit } from './drum-synth'
-import { playHornSample } from './horn-play'
+import { playWindSample, windBankOf } from './wind-play'
+import { LEGATO_FADE } from './sustain-note'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
@@ -159,14 +160,17 @@ export const HELD_VOLUME_MAX = 8
 export type Held = { setPitch: (midi: number) => void; setVolume?: (v: number) => void; stop: (fade?: number) => void }
 
 // plays one note; `at` is a delay in seconds (to land on the grid), `dur` how long it is held; `fade` (seconds)
-// adds a gentle fade-in on top of the voice's own attack, so even plucked voices start without a click
-export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?: number; vel?: number; sustain?: boolean; fade?: number; vib?: Vibrato } = {}): Held | null {
+// adds a gentle fade-in on top of the voice's own attack, so even plucked voices start without a click; `legato`: the
+// note is tied to the one before it (no attack: a recorded wind starts on its sustain, the others fade in LEGATO_FADE)
+export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?: number; vel?: number; sustain?: boolean; fade?: number; vib?: Vibrato; legato?: boolean } = {}): Held | null {
   // the Bateria: the note's number is the piece's on the General MIDI drum map
   if (voice === 'kit') return playKit(pieceOfMidi(midi), { at: opts.at, vel: opts.vel })
   const a = ctx()
   if (!a || !bus || noteVol <= 0) return null
-  // the Trompa: its recorded horn once the files are ready (lib/pigchicken/horn-play.ts); the one below until then
-  if (voice === 'horn') { const h = playHornSample(midi, opts); if (h) return h }
+  // a recorded wind (the Trompa): its recordings once the files are ready (lib/pigchicken/wind-play.ts); the voice
+  // below until then
+  const bank = windBankOf(voice)
+  if (bank) { const h = playWindSample(bank, midi, opts); if (h) return h }
   ownVibrato = !opts.vib
   const t = a.currentTime + Math.max(0, opts.at ?? 0)
   const vel = Math.max(0.05, Math.min(1, opts.vel ?? 0.8))
@@ -177,7 +181,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   // a held note's loudness on top of its envelope (setVolume: the aim's distance on the violin's beam)
   const level = a.createGain()
   out.connect(level)
-  const fade = Math.max(0, opts.fade ?? 0)
+  const fade = Math.max(opts.legato ? LEGATO_FADE : 0, opts.fade ?? 0)
   if (fade > 0) {
     const fg = a.createGain(); fg.gain.setValueAtTime(0, t); fg.gain.linearRampToValueAtTime(1, t + fade)
     level.connect(fg); fg.connect(bus)
