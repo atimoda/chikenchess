@@ -27,7 +27,8 @@ import { DEFAULT_ITEMS, VIOLIN_BOW_X, bowed, type ItemId } from "@/lib/pigchicke
 import { netActStore, type NetAct } from "@/lib/pigchicken/net-acts"
 import { readNetBaby } from "@/lib/chicken/net-baby"
 import { babyArt } from "@/lib/chicken/baby"
-import { heldItemPose } from "@/lib/pigchicken/held-pose"
+import { chessHandPose, heldItemPose } from "@/lib/pigchicken/held-pose"
+import { chessTableStore } from "@/lib/pigchicken/chess-table-store"
 import type { Combat } from "@/lib/pigchicken/combat"
 import type { Swing } from "@/lib/pigchicken/swing"
 import { rigSwing } from "@/components/pigchicken/draw/effects"
@@ -173,10 +174,11 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
           }
           // her violin while it plays: the bow goes back and forth, a stroke every BOW_MS
           const bow = entry.bowing && def && bowed(def) ? { x: VIOLIN_BOW_X, stroke: ph < 1 ? ph : 2 - ph } : null
-          engine.setHeld(heldItemPose(seen as unknown as Combat, now, bow, c.face))
-          engine.setGame({ lookAngle: entry.aim })
           // in a portal: the same animation as on her browser, into (or out of) the portal's centre on this screen
           const state = stateName(c.state)
+          // (sitting on her stool of a Mesa de chickenchess she holds the hand of power cards instead, as on her browser)
+          engine.setHeld(state === "seat" && chessTableStore.holdsCards(entry.pid, c.x, c.y) ? chessHandPose(c.face) : heldItemPose(seen as unknown as Combat, now, bow, c.face))
+          engine.setGame({ lookAngle: entry.aim })
           if (state === "portal" || state === "portalArrival") {
             const centre = { x: c.x - liveCamera.x, y: c.y + liveCamera.y - 80 * engine.getMotionState().scale, durationMs: PORTAL_TRANSITION_MS }
             if (entry.portal !== state) {

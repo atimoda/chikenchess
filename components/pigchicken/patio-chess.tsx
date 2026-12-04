@@ -6,14 +6,18 @@
 // table like a window out of the Dock. Anyone near the table sees it; its players play it, each on their screen
 // (moves go through the table). Each screen can drag it by its title and minimize it back into the table (its music
 // stops there); its players can end it. Its music is heard as loud as the table's Raio do som says where the first
-// player is (off outside it).
+// player is (off outside it), times the Pátio's volume for these matches (lib/pigchicken/mixer.ts, which its sound
+// effects follow too). While this screen plays it with the board open it is in the "modo chickenchess"
+// (lib/pigchicken/chess-table.ts): the Pátio behind the board is darkened by half.
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { getCityById } from "@/lib/cities-data"
 import { CHESS_COUNTDOWN_MS, chessTop, chessVolume } from "@/lib/pigchicken/chess-table"
 import { chessMatchAct, chessMatchOf, chessMatchQuit, chessMatchResult, chessMinimize, chessTableStore, type ChessView } from "@/lib/pigchicken/chess-table-store"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
+import { mixGain, subscribeMix } from "@/lib/pigchicken/mixer"
 import { stageHeight, stageTop, stageWidth } from "@/lib/stage-size"
+import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import { MATCH_HEADER_BUTTON_CLASS } from "@/components/match/match-view-controls"
@@ -31,9 +35,32 @@ const OFFSET_KEY = "chickenchess:patio-chess-offset:v1"
 export function PatioChess() {
   useSyncExternalStore(chessTableStore.subscribe, chessTableStore.version, chessTableStore.version)
   const view = chessTableStore.view
-  if (!view) return null
-  if (view.phase === "countdown") return view.side ? <Countdown key={view.key} since={view.since} /> : null
-  return <Match key={view.key} view={view} />
+  return <>
+    <Dim on={chessTableStore.mode()} />
+    {!view ? null : view.phase === "countdown" ? (view.side ? <Countdown key={view.key} since={view.since} /> : null) : <Match key={view.key} view={view} />}
+  </>
+}
+
+// where the Pátio's header ends (px from the top of the window): the match and its dark background sit under it, so
+// its buttons stay reachable
+function useHeaderBottom() {
+  const [top, setTop] = useState(56)
+  useEffect(() => {
+    const header = document.querySelector("main header")
+    const measure = () => setTop(Math.max(0, header?.getBoundingClientRect().bottom ?? 56))
+    measure()
+    const ro = header ? new ResizeObserver(measure) : null
+    if (header) ro!.observe(header)
+    window.addEventListener("resize", measure)
+    return () => { ro?.disconnect(); window.removeEventListener("resize", measure) }
+  }, [])
+  return top
+}
+
+// the modo chickenchess: the Pátio behind the board half black (it fades in and out), so the eyes stay on the match
+function Dim({ on }: { on: boolean }) {
+  const top = useHeaderBottom()
+  return <div aria-hidden="true" className={cn("pointer-events-none fixed inset-x-0 bottom-0 z-[206] bg-black/50 transition-opacity duration-500", on ? "opacity-100" : "opacity-0")} style={{ top }} />
 }
 
 // 3, 2, 1: big, in the middle of the screen, in the grid's numbers' style
@@ -78,18 +105,14 @@ function Match({ view }: { view: ChessView }) {
   // the match starts again from the table's acts when this screen's copy went astray
   const [round, setRound] = useState(0)
   // under the Pátio's header (its buttons stay reachable)
-  const [top, setTop] = useState(56)
+  const top = useHeaderBottom()
   useEffect(() => {
-    const header = document.querySelector("main header")
-    const measure = () => setTop(Math.max(0, header?.getBoundingClientRect().bottom ?? 56))
-    measure()
-    const ro = header ? new ResizeObserver(measure) : null
-    if (header) ro!.observe(header)
-    window.addEventListener("resize", measure)
     // the match's menus open over the Pátio (globals.css)
     document.body.classList.add("patio-chess")
-    return () => { ro?.disconnect(); window.removeEventListener("resize", measure); document.body.classList.remove("patio-chess") }
+    return () => { document.body.classList.remove("patio-chess") }
   }, [])
+  // the Pátio's volume for these matches (Volume geral × Partidas de ChickenChess; nothing while muted)
+  const mix = useSyncExternalStore(subscribeMix, () => mixGain("chess"), () => 1)
   // how loud, from where the first player is
   const [volume, setVolume] = useState(1)
   const [audible, setAudible] = useState(true)
@@ -181,26 +204,27 @@ function Match({ view }: { view: ChessView }) {
   const playing = view.side !== null
   // Minimizar: whoever watches, and the players of a match between two people; Encerrar: its players
   const canMinimize = !playing || view.hotseat
-  return <>{!view.minimized && <div className="fixed left-4 z-[208] flex items-center gap-2 md:left-6" style={{ top: top + 10, "--city-neon": city.color } as React.CSSProperties}>
-    {/* Encerrar partida (its players) and Minimizar partida (into the table), where the campaign has its globe */}
+  // Encerrar partida (its players) and Minimizar partida (into the table), right of the match's Harmonia dropdown
+  const buttons = <>
     {playing && <Button variant="outline" size="icon" onClick={() => chessMatchQuit(view.tableId, view.serial)} aria-label={t("Encerrar partida")} title={t("Encerrar partida")} className={MATCH_HEADER_BUTTON_CLASS}>
       <X className="w-4 h-4" />
     </Button>}
     {canMinimize && <Button variant="outline" size="icon" onClick={() => chessMinimize(true)} aria-label={t("Minimizar partida")} title={t("Minimizar partida")} className={MATCH_HEADER_BUTTON_CLASS}>
       <Minimize2 className="w-4 h-4" />
     </Button>}
-  </div>}
-  <div ref={outer} className="fixed inset-x-0 bottom-0 z-[207]" style={{ top }}>
+  </>
+  return <div ref={outer} className="fixed inset-x-0 bottom-0 z-[207]" style={{ top, "--patio-chess-top": `${top}px` } as React.CSSProperties}>
     <div ref={inner} className="h-full w-full">
       <ChessGame key={`${view.key}:${round}`} city={city} panelsFollowPlayerTurn={false}
         onBack={() => chessMatchQuit(view.tableId, view.serial)}
         embed={{
           hotseat: view.hotseat, side: view.side, botHere: view.botHere, acts: match.acts,
-          volume: params.radius > 0 ? volume : 0, audible: params.radius > 0 && audible && !view.minimized,
+          volume: params.radius > 0 ? volume * mix : 0, audible: params.radius > 0 && audible && !view.minimized,
+          sfxVolume: mix, headerEnd: buttons,
           onAct: (act, n, fen) => chessMatchAct(view.tableId, view.serial, n, act, fen),
           onResult: result => { if (playing) chessMatchResult(view.tableId, view.serial, result) },
           onDesync: () => setRound(r => r + 1),
         }} />
     </div>
-  </div></>
+  </div>
 }

@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.24.0',
     date: '04/12/2026',
-    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo, soco e expressões; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa',
+    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo, soco e expressões; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa; Modo chickenchess nas partidas da Mesa do Pátio: fundo escurecido, inventário escondido, cartas de super-poderes e leque de cartas na mão de quem joga; botão Minimizar em todos os widgets da partida; volume das partidas do Pátio pelo painel Volume',
     groups: [
       { title: 'Boneco humanoide', items: [
         'Vestiário → Raças ganhou as seções Humanos, Zumbis e Crianças, com oito bonecos da nova classe Humano, todos liberados: Mulher, Homem, Menina e Menino, e o zumbi de cada um.',
@@ -33,6 +33,18 @@ const RECENT = [
         'Soprar gasta o fôlego (5 s) e empurra para trás no ar; puxar devolve o fôlego e puxa para a frente. Alternando os dois ela não fica sem ar, e sem ar ainda dá para puxar.',
         'Chocando, três furos vizinhos soam juntos; agachada, dois: o acorde ritmado de trem. Nos outros estados, um furo. Tudo isso fica na tabela Dinâmica pelo estado.',
         'Escalas → Gaita: onde começa o anel do sopro. Fora da prateleira do Pátio padrão: entra por Suporte no Modo editor (Instrumentos), Baú (Um instrumento) ou Item solto. O limite do inventário passou de 42 para 43.',
+      ] },
+      { title: 'Pátio: Modo chickenchess', items: [
+        'Ao começar uma partida na Mesa de chickenchess, a tela de quem joga entra no Modo chickenchess: o fundo atrás do tabuleiro escurece 50% e a barra de inventário some. Quando a partida termina (ou é encerrada ou minimizada), o fundo volta ao normal e o inventário reaparece.',
+        'As partidas da Mesa mostram sempre as cartas de super-poderes, no lugar dos botões.',
+        'Quem está sentado no banquinho jogando segura um leque de cinco cartinhas de super-poderes na mão, visto por todos no Pátio.',
+        'O kit, o tom, a escala e a harmonia ficam logo acima do tabuleiro, e os botões Encerrar partida e Minimizar partida passaram para a direita do seletor de Harmonia.',
+        'Saíram das partidas da Mesa os botões Ver código / Debug, Preferências e Desligar música.',
+        'O Volume geral do Pátio agora vale também para o som das partidas da Mesa, e o painel Volume ganhou o slider Partidas de ChickenChess, logo abaixo dele, só para elas.',
+      ] },
+      { title: 'Widgets da partida', items: [
+        'Todo widget ganhou o botão Minimizar, à direita do botão de ligar/desligar: recolhe o widget e deixa só a faixa do título; clicar de novo o restaura. Vale na campanha, no online e nas partidas do Pátio.',
+        'Nas partidas da Mesa de chickenchess do Pátio os widgets começam minimizados.',
       ] },
     ],
   },

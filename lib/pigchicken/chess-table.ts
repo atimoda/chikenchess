@@ -253,6 +253,28 @@ export function importChessTable(raw: unknown, now: number): ChessTableState | n
   return { seats: [seat(raw[0]), seat(raw[1])], phase: phase === 'idle' || match ? phase : 'idle', since: now - age, match: phase === 'idle' ? null : match }
 }
 
+// ---------- the "modo chickenchess" ----------
+
+// A screen is in the modo chickenchess while it plays a match whose board is open there: from the end of the count
+// until the match is decided (checkmate, draw, someone quit) or closed; not while it only watches, nor with the board
+// minimized. Its players' inventories are hidden and the Pátio behind the board is darkened
+// (components/pigchicken/patio-chess.tsx, parquinho.tsx).
+export const chessMode = (v: { phase: 'countdown' | 'playing'; side: 'w' | 'b' | 'both' | null; minimized: boolean } | null | undefined, s: ChessTableState | null | undefined) =>
+  !!v && v.phase === 'playing' && v.side !== null && !v.minimized && !!s?.match && !s.match.result
+
+// how far from a stool's seat (its middle, the floor) a body still counts as sitting on it (world units)
+const CHESS_SEAT_REACH = { x: 40, y: 70 }
+// Whether the body at (x, y) of the browser `pid`, in the seated pose, is one of a table's players on her stool,
+// from the count on: she holds the hand of power cards (the bot has no body)
+export function chessHoldsCards(el: { x: number; y: number; w: number; h: number }, s: ChessTableState, pid: number, x: number, y: number) {
+  if (s.phase === 'idle') return false
+  return ([0, 1] as const).some(side => {
+    if (pidOfSeat(s.seats[side]) !== pid) return false
+    const stool = chessStool(el, side)
+    return Math.abs(x - stool.cx) <= CHESS_SEAT_REACH.x && Math.abs(y - stool.floor) <= CHESS_SEAT_REACH.y
+  })
+}
+
 // ---------- its music ----------
 
 // how loud the match's music is for whoever listens at distance d from the table's middle: full inside half the

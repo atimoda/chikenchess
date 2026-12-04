@@ -10,6 +10,7 @@ import { Draggable } from "@/components/ui/draggable"
 import { Resizable } from "re-resizable"
 import { msg, useT } from "@/lib/i18n"
 import { useWidgetResize } from "@/hooks/use-widget-resize"
+import { WIDGET_MINIMIZED_CLASS, WidgetMinimizeAnchor, WidgetTitleStrip } from "./widget-minimize"
 import { MusicPlaybackViewport } from "./music-playback"
 import { KnobPanelTitle, NoteParamsHostContext, type NoteParamsSelection } from "./music-note-params"
 import type { DuckSource } from "./music-sound-design"
@@ -37,6 +38,9 @@ interface SynthControlPanelProps extends Omit<React.HTMLAttributes<HTMLDivElemen
   togglePortalized?: boolean
   isOn: boolean
   onToggle: () => void
+  /** Folded down to its title strip (components/widget-minimize.tsx). */
+  minimized?: boolean
+  onMinimize?: () => void
   /** Deselects the piece, back to the Song & Instruments list. */
   onDeselect?: () => void
   playback?: React.ReactNode
@@ -77,6 +81,8 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
   togglePortalized = false,
   isOn,
   onToggle,
+  minimized = false,
+  onMinimize,
   onDeselect,
   playback,
   instrument,
@@ -102,6 +108,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
   const resize = useWidgetResize({
     isStatic,
     left: false,
+    minimized,
     position,
     onPositionChange,
     handleStyles: { bottom: { zIndex: 90, height: 10, bottom: 0, cursor: 'ns-resize' }, right: { zIndex: 90, width: 10, right: -5, cursor: 'ew-resize' }, bottomRight: { zIndex: 90, width: 16, height: 16, right: -6, bottom: -6, cursor: 'nwse-resize' } },
@@ -127,7 +134,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
 
   useEffect(() => {
     // The song list renders its own editors; only the Piece Params editor is watched here.
-    if (isStatic || !isOn || songMode) {
+    if (isStatic || !isOn || songMode || minimized) {
       setMidiVisualUpdatesEnabled(true)
       return
     }
@@ -144,7 +151,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
     }, { root: viewport, threshold: 0 })
     if (editor) observer.observe(editor)
     return () => observer.disconnect()
-  }, [isStatic, isOn, selectedSquare, selectedPiece?.id, instrument?.pianoRolls.length, playback !== undefined, songMode])
+  }, [isStatic, isOn, selectedSquare, selectedPiece?.id, instrument?.pianoRolls.length, playback !== undefined, songMode, minimized])
 
   const subscribeMonitor = useCallback((listener: () => void) => monitor?.subscribe(listener) ?? (() => {}), [monitor])
   const readMonitorValues = useCallback(() => monitor && monitorId
@@ -184,8 +191,8 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
         maxHeight={isStatic ? undefined : '90vh'}
         {...resize}
         handleWrapperStyle={{ zIndex: 90 }}
-        handleComponent={{ bottom: <div className="pointer-events-none absolute bottom-1 left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-white/35" />, right: <div data-no-drag="true" className="h-full w-full" />, bottomRight: <div data-no-drag="true" className="h-full w-full" />, top: <div data-no-drag="true" className="h-full w-full" />, topRight: <div data-no-drag="true" className="h-full w-full" /> }}
-        className={cn('relative', isStatic && 'w-full')}
+        handleComponent={{ bottom: minimized ? undefined : <div className="pointer-events-none absolute bottom-1 left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-white/35" />, right: <div data-no-drag="true" className="h-full w-full" />, bottomRight: <div data-no-drag="true" className="h-full w-full" />, top: <div data-no-drag="true" className="h-full w-full" />, topRight: <div data-no-drag="true" className="h-full w-full" /> }}
+        className={cn('relative', isStatic && 'w-full', minimized && WIDGET_MINIMIZED_CLASS)}
       >
       {/* Widget Background/Box - z-50 */}
       <div 
@@ -229,13 +236,17 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
         <Power className={cn("w-4 h-4", isOn ? "drop-shadow-[0_0_8px_currentColor]" : "")} />
       </button>
 
+      {onMinimize && <WidgetMinimizeAnchor name="Piece Params" minimized={minimized} onToggle={onMinimize} isOn={isOn} portalized={togglePortalized} />}
+
       {/* Invisible Drag Handle Header - z-60 */}
       <div 
         ref={effectiveHandleRef}
         className="absolute inset-x-0 top-0 h-8 z-60"
       />
 
-      {isOn && songMode && songMidi && <button
+      {minimized && <WidgetTitleStrip dimmed={!isOn}>{songMode ? t('Song & Instruments') : selectedSquare ? selectedPieceInfo ?? t('Instrumento') : t('Piece Params')}</WidgetTitleStrip>}
+
+      {!minimized && isOn && songMode && songMidi && <button
         type="button"
         aria-pressed={songMidi.on}
         aria-label={songMidi.on ? t('Hide the MIDI of the active pieces') : t('Show the MIDI of the active pieces')}
@@ -247,7 +258,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
         }}
       >{songMidi.on ? <Eye className="h-3.5 w-3.5" aria-hidden="true" /> : <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}{t('midi')}</button>}
 
-      {isOn && selectedSquare && !songMode && onDeselect && <button
+      {!minimized && isOn && selectedSquare && !songMode && onDeselect && <button
         type="button"
         aria-label={t('Back to Song & Instruments')}
         title={t('Back to the instrument list')}
@@ -259,7 +270,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
       ><svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" /></svg></button>}
 
       {/* Main Content - z-50 */}
-      <div ref={contentViewportRef} inert={readOnly} aria-disabled={readOnly || undefined} className={cn("relative z-50 max-w-full px-2.5", isStatic ? "w-full max-h-none overflow-visible py-2.5" : "h-full w-full min-h-0 overflow-hidden pt-2.5 pb-0", !isOn && "opacity-50 grayscale")} style={panelStyle}>
+      {!minimized && <div ref={contentViewportRef} inert={readOnly} aria-disabled={readOnly || undefined} className={cn("relative z-50 max-w-full px-2.5", isStatic ? "w-full max-h-none overflow-visible py-2.5" : "h-full w-full min-h-0 overflow-hidden pt-2.5 pb-0", !isOn && "opacity-50 grayscale")} style={panelStyle}>
         <div className={cn("flex flex-col gap-3", !isStatic && "scrollbar-hide h-full min-h-0 overflow-y-auto pb-2.5")}>
           <style jsx global>{`
             .scrollbar-hide::-webkit-scrollbar {
@@ -312,8 +323,8 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
             </div>
           </section>}
         </div>
-      </div>
-      {isOn && readOnly && <div className={cn("absolute inset-0 z-[65] flex items-center justify-center rounded-md bg-black/35", isStatic ? "touch-pan-y" : "touch-none")}>
+      </div>}
+      {!minimized && isOn && readOnly && <div className={cn("absolute inset-0 z-[65] flex items-center justify-center rounded-md bg-black/35", isStatic ? "touch-pan-y" : "touch-none")}>
         <div className="pointer-events-none flex items-center gap-2 rounded-lg border border-white/20 bg-black/90 p-4 text-sm text-white">
           <LockKeyhole className="h-5 w-5" />{t(readOnlyMessage)}
         </div>

@@ -11,6 +11,7 @@ import type { CityData } from "@/lib/cities-data"
 
 import { Resizable } from "re-resizable"
 import { useWidgetResize } from "@/hooks/use-widget-resize"
+import { WIDGET_MINIMIZED_CLASS, WidgetMinimizeAnchor, WidgetTitleStrip } from "./widget-minimize"
 
 interface LiveCodeWidgetProps extends React.HTMLAttributes<HTMLDivElement> {
   pattern: string
@@ -23,6 +24,9 @@ interface LiveCodeWidgetProps extends React.HTMLAttributes<HTMLDivElement> {
   togglePortalized?: boolean
   isOn: boolean
   onToggle: () => void
+  /** Folded down to its title strip (components/widget-minimize.tsx). */
+  minimized?: boolean
+  onMinimize?: () => void
   isPlaying: boolean
   playback?: React.ReactNode
   stockfishDebugOn: boolean
@@ -50,6 +54,8 @@ export const LiveCodeWidget = forwardRef<HTMLDivElement, LiveCodeWidgetProps>(({
   togglePortalized = false,
   isOn,
   onToggle,
+  minimized = false,
+  onMinimize,
   isPlaying: _isPlaying,
   playback,
   stockfishDebugOn,
@@ -92,7 +98,7 @@ export const LiveCodeWidget = forwardRef<HTMLDivElement, LiveCodeWidgetProps>(({
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const resize = useWidgetResize({ isStatic: props.style?.position === 'static', left: true, position, onPositionChange })
+  const resize = useWidgetResize({ isStatic: props.style?.position === 'static', left: true, minimized, position, onPositionChange })
 
   return (
     <Draggable
@@ -121,7 +127,7 @@ export const LiveCodeWidget = forwardRef<HTMLDivElement, LiveCodeWidgetProps>(({
         minWidth={150}
         minHeight={200}
         {...resize}
-        className="relative"
+        className={cn("relative", minimized && WIDGET_MINIMIZED_CLASS)}
       >
       {/* Widget Background/Box - z-50 */}
       <div 
@@ -165,12 +171,14 @@ export const LiveCodeWidget = forwardRef<HTMLDivElement, LiveCodeWidgetProps>(({
         <Power className={cn("w-4 h-4", isOn ? "drop-shadow-[0_0_8px_currentColor]" : "")} />
       </button>
 
+      {onMinimize && <WidgetMinimizeAnchor name="Debug" minimized={minimized} onToggle={onMinimize} isOn={isOn} portalized={togglePortalized} />}
+
       {/* Copy Button - Top Right - z-80 (Higher than Handle) */}
       <button
         aria-label={t('Copy Strudel code')}
         className={cn(
           "absolute top-1.5 right-2 p-1 rounded-md transition-all z-[80] group hover:bg-white/10",
-          !isOn && "pointer-events-none opacity-0"
+          (!isOn || minimized) && "pointer-events-none opacity-0"
         )}
         onClick={(e) => {
           e.stopPropagation()
@@ -198,7 +206,7 @@ export const LiveCodeWidget = forwardRef<HTMLDivElement, LiveCodeWidgetProps>(({
       />
 
       {/* Main Content - z-50 */}
-      <div className={cn("relative z-50 px-2.5 py-2.5 w-full h-full min-h-0 flex flex-col overflow-hidden", !isOn && "opacity-50 grayscale")}>
+      {minimized ? <WidgetTitleStrip dimmed={!isOn}>DEBUG</WidgetTitleStrip> : <div className={cn("relative z-50 px-2.5 py-2.5 w-full h-full min-h-0 flex flex-col overflow-hidden", !isOn && "opacity-50 grayscale")}>
         <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
           <div className="flex items-center justify-center mb-2 px-1 h-4 relative w-full shrink-0">
              <span className={cn(
@@ -255,7 +263,7 @@ export const LiveCodeWidget = forwardRef<HTMLDivElement, LiveCodeWidgetProps>(({
           {playback && <div className="debug-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden space-y-1 pr-1 font-mono text-[10px] [&_*]:!font-mono [&_*]:!text-[10px]">{playback}</div>}
 
         </div>
-      </div>
+      </div>}
       <style jsx global>{`
         .debug-scroll { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.5) transparent; }
         .debug-scroll::-webkit-scrollbar { width: 6px; }

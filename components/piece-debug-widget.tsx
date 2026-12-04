@@ -6,6 +6,7 @@ import { Power } from "lucide-react"
 import { Draggable } from "@/components/ui/draggable"
 import { Resizable } from "re-resizable"
 import { useWidgetResize } from "@/hooks/use-widget-resize"
+import { WIDGET_MINIMIZED_CLASS, WidgetMinimizeAnchor, WidgetTitleStrip } from "./widget-minimize"
 import { cn } from "@/lib/utils"
 import type { Instrument, MovementMapping, MusicPiece } from "@/lib/music/model"
 import { DEFAULT_MOVEMENT } from "@/lib/music/model"
@@ -27,6 +28,9 @@ interface PieceDebugWidgetProps extends Omit<React.HTMLAttributes<HTMLDivElement
   toggleRef?: React.RefObject<HTMLButtonElement | null>
   togglePortalized?: boolean
   isStatic?: boolean
+  /** Folded down to its title strip (components/widget-minimize.tsx). */
+  minimized?: boolean
+  onMinimize?: () => void
   onToggle: () => void
 }
 
@@ -109,13 +113,15 @@ export const PieceDebugWidget = forwardRef<HTMLDivElement, PieceDebugWidgetProps
   togglePortalized = false,
   isStatic = false,
   onToggle,
+  minimized = false,
+  onMinimize,
   ...props
 }, ref) => {
   const t = useT()
   const localHandleRef = useRef<HTMLDivElement>(null)
   const effectiveHandleRef = handleRef || localHandleRef
   const pieceDebugTop = Math.max(0, position?.y ?? 0)
-  const resize = useWidgetResize({ isStatic, left: false, position, onPositionChange, handleStyles: { bottom: { zIndex: 90, height: 10, bottom: 0, cursor: 'ns-resize' } } })
+  const resize = useWidgetResize({ isStatic, left: false, minimized, position, onPositionChange, handleStyles: { bottom: { zIndex: 90, height: 10, bottom: 0, cursor: 'ns-resize' } } })
 
   return <Draggable
     data-widget="piece-debug"
@@ -137,8 +143,8 @@ export const PieceDebugWidget = forwardRef<HTMLDivElement, PieceDebugWidgetProps
       maxHeight={isStatic ? undefined : `max(160px, min(90vh, calc(100vh - ${pieceDebugTop + 12}px)))`}
       {...resize}
       handleWrapperStyle={{ zIndex: 90 }}
-      handleComponent={{ bottom: <div className="pointer-events-none absolute bottom-1 left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-white/35" /> }}
-      className={cn('relative', isStatic && 'w-full')}
+      handleComponent={{ bottom: minimized ? undefined : <div className="pointer-events-none absolute bottom-1 left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-white/35" /> }}
+      className={cn('relative', isStatic && 'w-full', minimized && WIDGET_MINIMIZED_CLASS)}
     >
       <div className="absolute inset-0 z-50 rounded-md border border-white/30 bg-black/80 opacity-100 backdrop-blur-md" style={{ boxShadow: selectedSquare ? `0 0 20px ${cityColor}40` : 'none' }} />
       <button
@@ -151,15 +157,16 @@ export const PieceDebugWidget = forwardRef<HTMLDivElement, PieceDebugWidgetProps
         className={cn('absolute -left-2 -top-1 z-[70] flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-background text-[var(--city-neon)] shadow-md transition-colors hover:text-[#60a5fa]', togglePortalized && 'invisible pointer-events-none')}
         onClick={event => { event.stopPropagation(); onToggle() }}
       ><Power className="h-4 w-4" /></button>
+      {onMinimize && <WidgetMinimizeAnchor name="Piece Debug" minimized={minimized} onToggle={onMinimize} portalized={togglePortalized} />}
       <div ref={effectiveHandleRef} data-drag-handle="true" className="absolute inset-x-0 top-0 z-[60] h-8" />
-      <section aria-label={t("Piece debug")} className="relative z-50 flex h-full min-h-0 flex-col overflow-hidden px-2.5 pb-3 pt-2.5 font-mono text-[10px] leading-[1.4] text-white/75">
+      {minimized ? <WidgetTitleStrip>{t("PIECE DEBUG")}</WidgetTitleStrip> : <section aria-label={t("Piece debug")} className="relative z-50 flex h-full min-h-0 flex-col overflow-hidden px-2.5 pb-3 pt-2.5 font-mono text-[10px] leading-[1.4] text-white/75">
         <h2 className="mb-3 h-4 shrink-0 text-center text-xs font-bold tracking-wider text-white/90">{t("PIECE DEBUG")}</h2>
         <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-color:rgba(255,255,255,.5)_transparent] [scrollbar-width:thin]">
           {instrument && selectedPiece
             ? <PieceConfigurationSummary instrument={instrument} piece={selectedPiece} movementMapping={movementMapping} arrangement={arrangement} sectionOverride={sectionOverride} />
             : <p className="text-white/55">{t("Selecione uma peça com voz musical para ver as configurações adicionais.")}</p>}
         </div>
-      </section>
+      </section>}
     </Resizable>
   </Draggable>
 })
