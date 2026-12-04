@@ -20,7 +20,7 @@ export type PathShow = 'off' | 'hold' | 'holdAim' | 'always'
 export const PATH_SHOWS: { value: PathShow; label: string }[] = [
   { value: 'off', label: msg("Escondido") }, { value: 'hold', label: msg("Com o tiro segurado") }, { value: 'holdAim', label: msg("Tiro segurado ou mira travada") }, { value: 'always', label: msg("Sempre") },
 ]
-export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
+export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punchBlow' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
   | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'pedalharp' | 'drumkit' | 'grandpiano'
   | 'maryjane' | 'cok' | 'passagua' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
@@ -505,6 +505,14 @@ const TAIL_BLOW: ItemDef = {
   trailWidth: 26, trailColor: '#fae4c8', trailWisps: 5,
   heavyDamage: 28, heavyRange: 104, heavyArc: 300, heavyTime: 0.36, heavyPush: 520, heavyTrailWidth: 38,
 }
+// A person's fist (Soco): the empty hand of the class Humano (lib/chicken/humanoid.ts), on the same pattern. Short and
+// quick, in narrow arcs; the strong one is a wound-up punch
+const PUNCH_BLOW: ItemDef = {
+  ...WING, id: 'punchBlow', name: msg("Soco"), mag: 0, length: 0,
+  meleeDamage: 9, meleeRange: 84, meleeArc: 110, combo: swingCombo(110, 110, 150), meleeTime: 0.14, meleePush: 300,
+  trailWidth: 14, trailColor: '#f6efe2', trailWisps: 3,
+  heavyDamage: 26, heavyRange: 96, heavyArc: 150, heavyTime: 0.34, heavyPush: 640, heavyTrailWidth: 24,
+}
 
 // Taco: only for hitting (no shots). A baseball bat: a wide arc, a quick blow, a long reach; a rebate goes off
 // faster with a wooden "tok", and its chain keeps the note and only accents it (the neutral taco). It has 8 blows
@@ -911,7 +919,7 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
-  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, bat: BAT, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
+  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, bat: BAT, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
   flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
@@ -953,7 +961,7 @@ export const MELEE_IDS: ItemId[] = [...SPORTS_IDS, ...MAGIC_IDS]
 export const FIXED_IDS: ItemId[] = ['pedalharp', 'drumkit', 'grandpiano']
 // the items a rack can hold
 export const RACK_ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...MINE_ITEM_IDS, ...CAGE_IDS]
-export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...TROPHY_IDS, ...CAGE_IDS, ...FIXED_IDS, 'wing', 'peck', 'piu', 'chainBlow', 'tailBlow']
+export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...TROPHY_IDS, ...CAGE_IDS, ...FIXED_IDS, 'wing', 'peck', 'piu', 'chainBlow', 'tailBlow', 'punchBlow']
 // the multiplier of the effect's speed-up curve (1 = linear)
 export const curvePower = (c: AccelCurve) => ACCEL_CURVES.find(o => o.value === c)?.power ?? 1
 // the voices an instrument can use (checked when loading)
@@ -1144,23 +1152,24 @@ export const ITEM_PARAM_META: Meta[] = [
 ]
 export const ITEM_PARAM_GROUPS = [...new Set(ITEM_PARAM_META.map(m => m.group))]
 
-// ---------- Pontos per class (Chi, Pig, Ken) ----------
+// ---------- Pontos per class (Chi, Pig, Ken, Hum) ----------
 // How an item sits in the hands depends on the body: Pig and Ken can each have their own Pontos (the numbers of the
-// Pontos group and the choices of the points editors); with none, the other one's, and with neither, Chi's
-export type PointClass = 'chi' | 'pig' | 'fox'
-export const POINT_CLASSES = ['pig', 'fox'] as const
+// Pontos group and the choices of the points editors); with none, the other one's, and with neither, Chi's. A person
+// (the class Humano) has her own too; with none, Chi's (the engine then finds where her hand can hold the item)
+export type PointClass = 'chi' | 'pig' | 'fox' | 'hum'
+export const POINT_CLASSES = ['pig', 'fox', 'hum'] as const
 const POINT_NUM_META = ITEM_PARAM_META.filter(m => m.group === 'Pontos')
 const POINT_BOOL_KEYS = ['handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip'] as const
 export const POINT_KEYS = [...POINT_NUM_META.map(m => m.key), ...POINT_BOOL_KEYS, 'pivotAt'] as (keyof ItemDef)[]
 export type PointSet = Partial<ItemDef>
 export type ClassPoints = Partial<Record<(typeof POINT_CLASSES)[number], PointSet>>
 export const pointsOf = (d: ItemDef): PointSet => Object.fromEntries(POINT_KEYS.map(k => [k, d[k]])) as PointSet
-/** The point class of a body's species ('pig', 'fox'; anything else is Chi's). */
-export const pointClassOf = (species: string | null | undefined): PointClass => species === 'pig' ? 'pig' : species === 'fox' ? 'fox' : 'chi'
+/** The point class of a body's species ('pig', 'fox', 'human'; anything else is Chi's). */
+export const pointClassOf = (species: string | null | undefined): PointClass => species === 'pig' ? 'pig' : species === 'fox' ? 'fox' : species === 'human' ? 'hum' : 'chi'
 /** The item as a body of this class holds it: its own Pontos for Pig or Ken when it has them; with none, the other
  * one's (both have arms, and hold things almost the same way); with neither, Chi's (the item's own). */
 export function classItem(d: ItemDef, cls: PointClass): ItemDef {
-  const own = cls === 'chi' ? undefined : d.classPoints?.[cls] ?? d.classPoints?.[cls === 'pig' ? 'fox' : 'pig']
+  const own = cls === 'chi' ? undefined : cls === 'hum' ? d.classPoints?.hum : d.classPoints?.[cls] ?? d.classPoints?.[cls === 'pig' ? 'fox' : 'pig']
   return own ? { ...d, ...own } : d
 }
 

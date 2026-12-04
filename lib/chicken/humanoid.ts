@@ -376,10 +376,34 @@ export function humanGait(id: HumanGaitId, p: number, v: Pick<HumanSpec, 'skel' 
   return pose
 }
 
+// The running leap (walk cycle #09 of the catalogue): a jump that leaves the ground from a run. Its poses go with the
+// jump the engine makes, not with a clock: the front leg kicked out as she rises, the legs split at the top, the
+// front foot reaching for the ground as she comes down; landing, she gathers (absorb) before the run takes over.
+// Feet from the root, which is in the air with her: [x, y, pitch]; arms: [a, b]
+type LeapKey = { hipDrop: number; lean: number; head: number; footF: [number, number, number]; footB: [number, number, number]; armF: [number, number]; armB: [number, number] }
+export type HumanLeapKey = 'kick' | 'fly' | 'land' | 'absorb'
+export const HUMAN_LEAP: Record<HumanLeapKey, LeapKey> = {
+  kick: { hipDrop: 0, lean: -14, head: 6, footF: [88, 56, -22], footB: [-34, 0, 34], armF: [-62, 18], armB: [82, 24] },
+  fly: { hipDrop: 0, lean: -8, head: 4, footF: [86, 24, -10], footB: [-56, 20, 62], armF: [-40, 20], armB: [112, 16] },
+  land: { hipDrop: 4, lean: 8, head: 0, footF: [46, 0, -12], footB: [-52, 42, 66], armF: [36, 30], armB: [-30, 26] },
+  absorb: { hipDrop: 42, lean: 30, head: -14, footF: [16, 0, 0], footB: [-30, 14, 40], armF: [58, 44], armB: [34, 46] },
+}
+/** One pose of the running leap (a zombie keeps its arms out). */
+export function humanLeapPose(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, key: HumanLeapKey): HumanPose {
+  const K = HUMAN_LEAP[key], k = lenK(HUMAN_SKEL[v.skel]), f = (a: [number, number, number]) => foot(a[0] * k, a[1] * k, a[2])
+  return { rootLift: 0, hipDx: 0, hipDrop: K.hipDrop * k, lean: K.lean + (v.zombiePose ? 8 : 0), head: K.head + (v.zombiePose ? ZPOSE.head : 0), footF: f(K.footF), footB: f(K.footB),
+    armF: v.zombiePose ? { ...ZPOSE.armF } : { a: K.armF[0], b: K.armF[1] }, armB: v.zombiePose ? { ...ZPOSE.armB } : { a: K.armB[0], b: K.armB[1] } }
+}
+/** The running leap at a vertical speed (px/s, up is negative): kick, the top, reaching down. */
+export function humanLeap(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, vy: number): HumanPose {
+  const s = clamp(vy / 420, -1, 1)
+  return humanBlend(humanLeapPose(v, 'fly'), humanLeapPose(v, s < 0 ? 'kick' : 'land'), smooth(Math.abs(s)))
+}
+
 // What the engine's state asks of the body. state: the engine's (motion-state.ts, plus 'cling', 'seat', 'held' and
 // 'shock', the shocking jump's preparation); moving: over the standing speed; vy: px/s, up is negative; tilt: the
-// lean a grab on a wall asks for (degrees); p: the gait's phase; t: seconds
-export type HumanMotion = { state: string; moving: boolean; vy: number; tilt: number; p: number; t: number }
+// lean a grab on a wall asks for (degrees); p: the gait's phase; t: seconds; leap: this jump left the ground from a run
+export type HumanMotion = { state: string; moving: boolean; vy: number; tilt: number; p: number; t: number; leap?: boolean }
 /** The gait a state walks with, if it walks. */
 export function humanGaitOf(v: Pick<HumanSpec, 'zombiePose'>, state: string, moving: boolean): HumanGaitId | null {
   if (state === 'run') return 'run'
@@ -405,6 +429,7 @@ export function humanStatePose(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, m: Hum
     case 'held': return P({ rootLift: 0, hipDrop: 0, lean: 0, head: 8, footF: foot(-2 * k, 6 * k, 30), footB: foot(6 * k, 8 * k, 34), ...arms([150, 10], [164, 8]) })
     case 'fastFall': return P({ hipDrop: 0, lean: 4, head: 10, footF: foot(0, 8 * k, 38), footB: foot(6 * k, 10 * k, 40), ...arms([168, 6], [176, 4]) })
     case 'jump': case 'fly': {
+      if (m.leap) return humanLeap(v, m.vy)
       // rising: knees up, arms thrown up; falling: legs reaching down, arms out
       const up = clamp(-m.vy / 500, -1, 1), u = (up + 1) / 2
       return P({ hipDrop: 0, lean: lerp(-4, 8, u), head: lerp(8, -6, u),

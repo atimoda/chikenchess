@@ -15,7 +15,7 @@ import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
 import { speciesParams, type BirdSpecies } from './species'
 import { variantClass } from './beast-art'
 import { armMarkup, type ArmsSpec } from './arm-rig'
-import { HUMAN_SKEL, humanBlend, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanIdle, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, type HumanJoints, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
+import { HUMAN_SKEL, humanBlend, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanIdle, humanLeapPose, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, type HumanJoints, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
 import { CHICKEN_CLUCKS, CHICKEN_PARAMS, CHICKEN_PX_PARAMS, CHICKEN_VOICES, SCALE_BASE, chickenClucks, type ChickenParams } from './params'
 import { getChickenConfig, subscribeChickenConfig, type ChickenConfig } from './config'
 import { barPoint, bodyHeight, poseOf } from './body-frame'
@@ -430,11 +430,12 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let backOffset: [number, number] = [-4, -2], bareCharge: number | null = null
   // a person (humanoid.ts): the figure is drawn on its own skeleton, in two layers around the chicken's body, which
   // stays undrawn to carry the held item and to say where the hands go. p: the walk's phase; key, from, mix: the
-  // movement on screen and the blend from the pose the last one left; hold, holdB: how much each hand follows the item;
+  // movement on screen and the blend from the pose the last one left (in mixTime seconds); leap: this jump left the
+  // ground from a run (the running leap), air: she was in the air last frame; hold, holdB: how much each hand follows the item;
   // grip, gripA: how far out of the shoulder an item held by its handle is carried (0..1), and the aim it goes along
   let human: HumanSpec | null = null, humNodes: HumanNode[] = []
   const humEls = new Map<string, Element>()
-  const hum = { p: 0, key: '', from: null as HumanPose | null, mix: 1, pose: null as HumanPose | null, hold: 0, holdB: 0, grip: 0, gripA: 0, gripOut: 0, blink: false, J: null as HumanJoints | null, shift: [0, 0] as [number, number] }
+  const hum = { p: 0, key: '', from: null as HumanPose | null, mix: 1, mixTime: 0.14, leap: false, air: false, pose: null as HumanPose | null, hold: 0, holdB: 0, grip: 0, gripA: 0, gripOut: 0, blink: false, J: null as HumanJoints | null, shift: [0, 0] as [number, number] }
   const tailBlow = () => !!swingNow?.bare && (species ?? lookSpecies) === 'fox'
   // Pig and Ken (not the chicken, not a chick): they move like mammals
   // (their Filhotes too: the leitão and the raposinha draw their own eyes, the chick does not)
@@ -2215,13 +2216,21 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const wall = state === 'cling' && moving
     const gait = wall ? 'crouch' : humanGaitOf(v, state, moving)
     if (gait) hum.p = (((hum.p + (S.vx * S.face < 0 ? -1 : 1) * speed * dt / Math.max(1, humanGaitDistance(gait, sk) * R.scale)) % 1) + 1) % 1
-    let target = wall ? humanGait('crouch', hum.p, v) : humanStatePose(v, { state, moving, vy: S.vy, tilt: S.cl?.tilt ?? 0, p: hum.p, t: frameNow / 1000 })
+    // a jump out of a run is the running leap, until she lands
+    const air = state === 'jump' || state === 'fly' || state === 'fastFall'
+    const landed = hum.leap && !air
+    if (air && !hum.air) hum.leap = hum.key === 'run'
+    if (!air) hum.leap = false
+    hum.air = air
+    let target = wall ? humanGait('crouch', hum.p, v) : humanStatePose(v, { state, moving, vy: S.vy, tilt: S.cl?.tilt ?? 0, p: hum.p, t: frameNow / 1000, leap: hum.leap })
     if (wall) target = { ...target, lean: target.lean + clamp(S.cl?.tilt ?? 0, -70, 70) }
     // the Bicada is a headbutt: the body goes back while it is pulled and forward when it goes
     if (peckNow) target = { ...target, lean: target.lean - clamp(peckNow.pull / NECK_LEN, 0, 1) * 12 + peckNow.thrust * 26, head: target.head + peckNow.thrust * 10 }
-    const key = gait ?? state
-    if (key !== hum.key) { hum.key = key; hum.from = hum.pose; hum.mix = hum.pose ? 0 : 1 }
-    hum.mix = Math.min(1, hum.mix + dt / 0.14)
+    const key = hum.leap && state !== 'fastFall' ? 'leap' : gait ?? state
+    if (key !== hum.key) { hum.key = key; hum.from = hum.pose; hum.mix = hum.pose ? 0 : 1; hum.mixTime = 0.14 }
+    // landing from the leap on her feet, she gathers first: the next movement comes out of that crouch
+    if (landed && S.grounded && !S.cl) { const absorb = humanLeapPose(v, 'absorb'); hum.from = hum.pose ? humanBlend(hum.pose, absorb, 0.75) : absorb; hum.mix = 0; hum.mixTime = 0.26 }
+    hum.mix = Math.min(1, hum.mix + dt / hum.mixTime)
     hum.pose = hum.mix < 1 && hum.from ? humanBlend(hum.from, target, smooth(hum.mix)) : target
   }
 
@@ -2429,9 +2438,10 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       }
     }
     // charging the strong Correntada: the arm with the chain goes back and up, shaking when full
-    if (bareCharge !== null && !heldItem && !swingNow && (species ?? lookSpecies) === 'pig') {
+    // (and a person's strong Soco: the fist goes back the same way)
+    if (bareCharge !== null && !heldItem && !swingNow && ((species ?? lookSpecies) === 'pig' || human)) {
       const c = smooth(bareCharge), shake = bareCharge >= 1 ? Math.sin(frameNow / 30) * 3 : 0
-      el.wing.setAttribute('transform', rot('wing', 105 * c + shake))
+      el.wing.setAttribute('transform', rot('wing', (human ? 125 : 105) * c + shake))
     }
     if (rig?.back) { const h = onItem(rig.back.x, rig.back.y); wingTo(el.wingBack, h.x, h.y) }
     else el.wingBack.setAttribute('transform', rot('wing', pose.wingBack * 0.9) + ` translate(${backOffset[0]} ${backOffset[1]})`)

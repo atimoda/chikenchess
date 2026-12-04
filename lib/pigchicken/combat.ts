@@ -916,7 +916,7 @@ export function createCombat() {
   }
   const useKey = () => { spend(isKey) }
   // an empty hand: the wing, or Pig's chain (Correntada) and Ken's tail (Rabada)
-  const bareDef = (): ItemDef => lastBody?.species === 'pig' ? items.chainBlow : lastBody?.species === 'fox' ? items.tailBlow : items.wing
+  const bareDef = (): ItemDef => lastBody?.species === 'pig' ? items.chainBlow : lastBody?.species === 'fox' ? items.tailBlow : lastBody?.species === 'human' ? items.punchBlow : items.wing
   // the strong blow charged with an empty hand (Pig, Ken) has no item: this stands in for it
   const BARE: Owned = { item: 'wing', ammo: 0, durability: 0 }
   const def = (): ItemDef => { const h = held(); return h ? staged(items[h.item]) : bareDef() }
@@ -4677,7 +4677,7 @@ export function createCombat() {
           piuCool = 1 / Math.max(0.2, items.piu.rate)
         }
       } else if (!h && bareDef() !== items.wing) {
-        // Pig and Ken with empty hands: Atirar is the strong blow of the chain or the tail, like a staff's
+        // Pig, Ken and a person with empty hands: Atirar is the strong blow of the chain, the tail or the fist, like a staff's
         const bd = bareDef()
         if (input.cancelFire || body.state === 'held' || body.state.startsWith('portal')) { heavyItem = null; heavyT = 0 }
         else if (input.firePressed && !heavyCancel && !input.melee && !input.throwHeld) { heavyItem = BARE; heavyT = 0 }

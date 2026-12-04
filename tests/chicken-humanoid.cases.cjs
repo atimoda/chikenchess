@@ -139,3 +139,39 @@ test('a person\'s class, body frame and Kid', () => {
   assert.equal(LOOK_ART.composeSet(kid), LOOK_ART.compose(LOOK_ART.breedLook('humano-menina')))
   assert.equal(H.humanSpec(B.babyArt(woman, 'sem-esta-skin')).skel, 'child')
 })
+
+test('the running leap: the front leg kicked out rising, the legs split at the top, a foot reaching down falling', () => {
+  const v = { skel: 'adult', zombiePose: false }
+  const up = H.humanLeap(v, -600), top = H.humanLeap(v, 0), down = H.humanLeap(v, 600)
+  assert.deepEqual(up, H.humanLeapPose(v, 'kick')); assert.deepEqual(top, H.humanLeapPose(v, 'fly')); assert.deepEqual(down, H.humanLeapPose(v, 'land'))
+  assert.ok(up.footF.x > 60 && up.footF.y > 40 && up.footB.y === 0)
+  assert.ok(top.footF.x - top.footB.x > 120, 'split')
+  assert.ok(down.footF.y === 0 && down.footB.y > 30)
+  // between two speeds it is between two poses, and it is the jump's pose only when the jump left from a run
+  const mid = H.humanLeap(v, 210)
+  assert.ok(mid.footB.y > top.footB.y && mid.footB.y < down.footB.y)
+  const m = { state: 'jump', moving: true, vy: -600, tilt: 0, p: 0, t: 0 }
+  assert.deepEqual(H.humanStatePose(v, { ...m, leap: true }), up)
+  assert.notDeepEqual(H.humanStatePose(v, m), up)
+  // landing she gathers: the hips come down
+  assert.ok(H.humanLeapPose(v, 'absorb').hipDrop > 35)
+  // a child's leap is shorter with its legs; a zombie keeps its arms out
+  assert.ok(near(H.humanLeapPose({ skel: 'child', zombiePose: false }, 'fly').footF.x, top.footF.x * 0.6, 1e-6))
+  assert.ok(H.humanLeapPose({ skel: 'adult', zombiePose: true }, 'fly').armF.a > 60)
+  for (const key of ['kick', 'fly', 'land', 'absorb']) for (const n of Object.values(H.humanSolve(H.HUMAN_SKEL.adult, H.humanLeapPose(v, key))).flat()) assert.ok(Number.isFinite(n), key)
+})
+
+test('a person holds items by her own Pontos (Hum); with none, by Chi\'s', () => {
+  const I = loadTs('lib/pigchicken/items.ts')
+  assert.equal(I.pointClassOf('human'), 'hum'); assert.equal(I.pointClassOf('chick'), 'chi')
+  assert.deepEqual([...I.POINT_CLASSES], ['pig', 'fox', 'hum'])
+  const pistol = I.DEFAULT_ITEMS.pistol
+  assert.equal(I.classItem(pistol, 'hum'), pistol)
+  // Pig's Pontos are not a person's (her arms are others): she keeps Chi's until she has her own
+  const withPig = { ...pistol, classPoints: { pig: { ...I.pointsOf(pistol), handX: 33 } } }
+  assert.equal(I.classItem(withPig, 'hum').handX, pistol.handX); assert.equal(I.classItem(withPig, 'fox').handX, 33)
+  const withHum = { ...withPig, classPoints: { ...withPig.classPoints, hum: { ...I.pointsOf(pistol), handX: 4, handOn: true } } }
+  assert.equal(I.classItem(withHum, 'hum').handX, 4); assert.equal(I.classItem(withHum, 'pig').handX, 33); assert.equal(I.classItem(withHum, 'chi').handX, pistol.handX)
+  // the Soco is hers alone: a blow like the chain's and the tail's, never an item to carry
+  assert.ok(I.ITEM_IDS.includes('punchBlow')); assert.equal(I.DEFAULT_ITEMS.punchBlow.mag, 0)
+})

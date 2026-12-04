@@ -7,15 +7,18 @@ const RECENT = [
   {
     version: '2.24.0',
     date: '04/12/2026',
-    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio e caminhadas de pessoa',
+    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo e soco',
     groups: [
-      { title: 'Boneco humanoide (etapa 1)', items: [
+      { title: 'Boneco humanoide', items: [
         'Vestiário → Raças ganhou as seções Humanos, Zumbis e Crianças, com oito bonecos da nova classe Humano, todos liberados: Mulher, Homem, Menina e Menino, e o zumbi de cada um.',
         'São desenhados num esqueleto próprio de 15 ossos, com cabeça redonda grande, corpo de túnica e braços e pernas soltos. O adulto fica cerca de 25% mais alto que a galinha; a criança é menor.',
         'Movimentos de pessoa: parado respirando, caminhada, corrida com fase de voo, agachado andando e o andar de pernas abertas ao Chocar andando. O pé não escorrega: o passo acompanha a distância percorrida.',
         'Zumbi: a mesma pessoa com a roupa desbotada e rasgada, pele esverdeada e o porte curvado com os braços estendidos. Anda mancando, arrastando uma perna.',
-        'Os demais estados (pular, cair, deslizar, sentar, agarrar na parede, olhar para cima) têm poses fixas por enquanto.',
-        'Itens: a mão da frente segura o item e acompanha a mira, a outra pega o segundo ponto quando o item tem. A Bicada vira uma cabeçada. Humanos não batem asas (um pulo no ar) e ainda não têm voz.',
+        'Pulo para a frente correndo: pular no meio da corrida vira um salto com a perna da frente chutada, as pernas abertas no alto e o pouso agachando para amortecer.',
+        'Os demais estados (pular parado, cair, deslizar, sentar, agarrar na parede, olhar para cima) têm poses fixas por enquanto.',
+        'Itens: a mão da frente segura o item e acompanha a mira, a outra pega o segundo ponto quando o item tem. Humanos não batem asas (um pulo no ar) e ainda não têm voz.',
+        'Soco: de mão vazia, Golpe dá o soco rápido, no combo, e Atirar segurado carrega o soco forte, que sai ao soltar. Editável em Itens → Soco (Humano sem item).',
+        'Itens → Pontos ganhou a aba Hum: cada item pode ter os pontos de mão próprios da classe Humano. Sem eles, valem os do Chi.',
         'Cabeça, Braços, Corpo e Pernas misturam as peças entre as pessoas: cabelo e chapéu, rosto e pele, mangas, roupa, pernas e sapatos. A roupa define se é adulto ou criança e o porte de zumbi.',
         'Kids: uma pessoa que vira Kid vira a criança do mesmo tipo (a zumbi, a criança zumbi).',
         'Personagem ganhou a coluna Hum, com os fatores da classe Humano, e o editor Hit-area do Vestiário ganhou a classe Hum.',
