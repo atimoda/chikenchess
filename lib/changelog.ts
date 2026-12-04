@@ -5,6 +5,25 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
+    version: '2.24.0',
+    date: '04/12/2026',
+    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio e caminhadas de pessoa',
+    groups: [
+      { title: 'Boneco humanoide (etapa 1)', items: [
+        'Vestiário → Raças ganhou as seções Humanos, Zumbis e Crianças, com oito bonecos da nova classe Humano, todos liberados: Mulher, Homem, Menina e Menino, e o zumbi de cada um.',
+        'São desenhados num esqueleto próprio de 15 ossos, com cabeça redonda grande, corpo de túnica e braços e pernas soltos. O adulto fica cerca de 25% mais alto que a galinha; a criança é menor.',
+        'Movimentos de pessoa: parado respirando, caminhada, corrida com fase de voo, agachado andando e o andar de pernas abertas ao Chocar andando. O pé não escorrega: o passo acompanha a distância percorrida.',
+        'Zumbi: a mesma pessoa com a roupa desbotada e rasgada, pele esverdeada e o porte curvado com os braços estendidos. Anda mancando, arrastando uma perna.',
+        'Os demais estados (pular, cair, deslizar, sentar, agarrar na parede, olhar para cima) têm poses fixas por enquanto.',
+        'Itens: a mão da frente segura o item e acompanha a mira, a outra pega o segundo ponto quando o item tem. A Bicada vira uma cabeçada. Humanos não batem asas (um pulo no ar) e ainda não têm voz.',
+        'Cabeça, Braços, Corpo e Pernas misturam as peças entre as pessoas: cabelo e chapéu, rosto e pele, mangas, roupa, pernas e sapatos. A roupa define se é adulto ou criança e o porte de zumbi.',
+        'Kids: uma pessoa que vira Kid vira a criança do mesmo tipo (a zumbi, a criança zumbi).',
+        'Personagem ganhou a coluna Hum, com os fatores da classe Humano, e o editor Hit-area do Vestiário ganhou a classe Hum.',
+        'Vale no globo e em todos os modos do Pátio, também para os players online.',
+      ] },
+    ],
+  },
+  {
     version: '2.23.0',
     date: '03/12/2026',
     title: 'Teclas e botões desenhados no painel Controles e nas lousas; Dinâmica pelo estado do boneco: o volume das notas de todo instrumento muda de Pianississimo a Fortississimo conforme ela choca, agacha, anda, corre, pula, voa, plana ou desliza, com tabela editável por instrumento; Partida no Pátio: Gerenciador de partida com times, Ninho de almas para depositar e placar, tudo editável, e lobbies e bases prontos para arrastar, e o Pátio de exemplo Avenida das Almas; Beija-flor-dourado: um pássaro fujão para o Modo editor, com IA de fuga editável, que capturado vale por várias almas e caça almas para o dono; Mesa de chickenchess pode dar a Chave de ouro a quem perde, e Baú que só abre com ela; ícone de conexão no botão Lobby/Local do Pátio, com ping, jitter e perda de pacotes ao passar o mouse; novo instrumento Balalaika, com bordão nas duas cordas iguais e tremolo de rasgueado segurando Atirar; segurar Correr com o boneco parado agacha; lista de amigos ocultados e bolinha de online/offline na frente do nick; voltar de Local para Online cria um lobby novo; quatro raças novas de galinha no Vestiário: Sedosa, Polonesa, Sebright e Ayam Cemani; sopros: Trompete e Trompa com Ligadura, Fôlego e Slide máximo, e a Trompa gravada em três camadas (pp, mf e ff); quatro instrumentos novos de Metais: as tubas Iberian e Elgar e o Cimbasso, com som gravado, e a Vuvuzela, numa nota só; novos Fagote, Oboé e Clarinete, gravados em três camadas, com a escala Registros (o alcance da mira troca de registro); Sala de armas e instrumentos com todos os instrumentos novos',
@@ -207,45 +226,6 @@ const RECENT = [
         'Nota sustentada no clique vem ligada: segurando Atirar, a nota continua soando pelo tempo que for, sai devagar com rastro e voa ao soltar. Sem a opção, cada aperto toca uma nota.',
         'Toca no registro em que a trompa canta (de Mi3 a Lá4) com as cinco escalas dos instrumentos, e a nova voz Trompa pode ser escolhida em qualquer instrumento.',
         'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor. O limite do inventário passou de 32 para 34 itens, para caber todos os itens.',
-      ] },
-    ],
-  },
-  {
-    version: '2.21.0',
-    date: '01/12/2026',
-    title: 'Bots com tipo e dificuldade separados: Xadrez Puro (ganso) e ChickenBot (peru) em Fácil, Médio, Difícil, Especialista e Jedi; avatares em pixel art nos contadores de ovos, com painel do bot e do perfil; Trompete com nota sustentada no clique; Pátio: Flauta tripla, três flautas sopradas juntas, com escala própria',
-    groups: [
-      { title: 'Partida: tipo e dificuldade do bot', items: [
-        'O bot agora se escolhe em duas partes: o tipo (Xadrez Puro ou ChickenBot) e a dificuldade (Fácil, Médio, Difícil, Especialista ou Jedi). O botão do cabeçalho mostra os dois, por exemplo “ChickenBot · Fácil”, e o menu tem um grupo para cada.',
-        'O ChickenBot ganhou as dificuldades Médio e Difícil, entre o Fácil e o Especialista: usa mais poderes e escolhe lances melhores a cada nível.',
-      ] },
-      { title: 'Partida: avatares nos contadores de ovos', items: [
-        'Cada bot tem um avatar em pixel art: o Xadrez Puro é um ganso e o ChickenBot é um peru. Cada dificuldade pinta o avatar com cores próprias, do natural no Fácil ao verde brilhante no Jedi.',
-        'Os contadores de ovos mostram o avatar de cada jogador: no de cima, à esquerda do ovo; no de baixo, à direita. O seu é a cabeça da sua galinha; online, o adversário aparece com a inicial do nome.',
-        'Os contadores agora mostram “ovo × número”.',
-        'Contra o Xadrez Puro, que não usa ovos, o contador de cima mostra só o avatar.',
-        'Clicar no seu avatar abre o seu perfil. Clicar no avatar do bot abre o painel dele, com o nome, a dificuldade e dois dropdowns para trocar o tipo e a dificuldade no meio da partida, também no celular. Online, o avatar do adversário abre o cartão dele.',
-      ] },
-      { title: 'Pátio: Flauta tripla', items: [
-        'Novo instrumento: a Flauta tripla, três tubos de madeira lado a lado no estilo das flautas nativas: um bordão, a melodia e um tubo de harmonia, que tocam ao mesmo tempo.',
-        'Escala própria (Flauta tripla): a altura da mira escolhe o furo da melodia, na pentatônica da tônica da zona (menor numa zona menor, maior numa zona maior); o alcance da mira escolhe quantos tubos soam: perto, só a melodia; no meio, com o bordão; longe (analógico esticado ou teclas), os três.',
-        'O tubo de harmonia acompanha a melodia: fica na tônica com as notas graves e sobe para a terça e a quinta conforme a melodia sobe.',
-        'Cada toque solta uma nota por tubo, voando lado a lado: a da melodia no meio, as do bordão e da harmonia dos lados, com metade do dano cada.',
-        'Nova voz Flauta nativa, com o sopro do bloco e a nota entrando um pouco abaixo, escolhível em qualquer instrumento.',
-        'A camada Escalas mostra o leque das notas da melodia dividido nas três faixas de alcance, com a nota da harmonia na faixa de fora; no painel Escalas, “Bordão entra a partir de” e “Harmonia entra a partir de” ajustam as faixas.',
-        'Ela não fica na prateleira do Pátio padrão: entra por Suporte, Baú ou Item solto no Modo editor. Qualquer instrumento pode ligar a escala Flauta tripla em Itens → Música → Escalas.',
-        'O limite do inventário passou de 30 para 32 itens, para caber todos os itens que dá para carregar.',
-      ] },
-      { title: 'Pátio: Trompete com nota sustentada', items: [
-        'No Trompete, apertar Atirar começa uma nota que não termina enquanto o botão estiver apertado: ela sai devagar da boca do trompete deixando um rastro na cor dela. Ao soltar, o rastro para, o som some e a nota voa rápido para fora.',
-        'O volume vem de onde a nota começou: perto da galinha, baixo; na borda da escala, alto. Ele não muda depois.',
-        'Com a nota soando, levar a mira para fora na mesma célula sobe a nota até 1 tom ao chegar na borda da escala, e para perto da galinha desce até 1 tom.',
-        'Arrastar a mira para outra célula solta a nota atual e começa a nota da nova célula.',
-        'A opção é o checkbox Nota sustentada no clique em Itens → Música, e qualquer instrumento pode ligá-la. Desligada, o Trompete volta à frase de 3 notas.',
-        'Online, os outros veem a nota a partir do momento em que ela é solta.',
-      ] },
-      { title: 'Pátio: célula da escala sob a mira', items: [
-        'O Trompete (e qualquer item que mira pela linha da boca) agora toca a célula da escala que está exatamente sob o centro da mira, como a Flauta. Antes ele acendia e tocava a célula vizinha.',
       ] },
     ],
   },

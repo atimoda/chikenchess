@@ -152,7 +152,7 @@ export function ChickenPatio() {
   const [tuningOpen, setTuningOpen] = useState(false)
   // the character your boneco is now (its column is lit in Personagem): a Kid, or the class of its look
   const babyOn = useSyncExternalStore(subscribeBaby, () => getBaby().on, () => false)
-  const myClass = babyOn ? "chick" : ({ porco: "pig", raposa: "fox" } as const)[variantClass(draft.look.torso) as "porco" | "raposa"] ?? "chi"
+  const myClass = babyOn ? "chick" : ({ porco: "pig", raposa: "fox", humano: "human" } as const)[variantClass(draft.look.torso) as "porco" | "raposa" | "humano"] ?? "chi"
   const [controlsOpen, setControlsOpen] = useState(false)
   // the Camadas panel: the header's eye and the Modo editor palette's button
   const [layersOpen, setLayersOpen] = useState(false)
@@ -1223,10 +1223,10 @@ export function ChickenPatio() {
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {/* the class columns: the chicken's value on the left, Pig's, Ken's and the Filhote's factors over it on the right */}
+            {/* the class columns: the chicken's value on the left, Pig's, Ken's, the people's (Hum) and the Filhote's factors over it on the right */}
             {/* the column of the character you are now is lit: its values are the ones your boneco uses */}
             <div className={cn(ROW, "sticky top-0 z-30 border-b border-white/10 bg-[#101713] px-4 py-1.5 text-center text-[10px] uppercase tracking-wider text-[#8a9a8a]")}>
-              {(["chi", "pig", "fox", "chick"] as const).map(k => (
+              {(["chi", "pig", "fox", "human", "chick"] as const).map(k => (
                 <span key={k} title={k === "chick" ? t("Kids (e os pintinhos que seguem a galinha)") : undefined} className={cn(k === "chi" && "text-left", k === myClass && "font-bold text-white")}>{k === "chi" ? "Chi" : t(CLASS_NAME[k])}</span>
               ))}
             </div>
@@ -1288,9 +1288,9 @@ function chickenChangeLabel([part, a, b, c, d]: string[]) {
   return [part, a, b, c].filter(Boolean).join(" › ")
 }
 
-// a row of the Personagem panel: the chicken's value, then Pig's, Ken's and the Filhote's
-const ROW = "grid grid-cols-[minmax(0,1fr)_40px_40px_40px] items-center gap-2"
-const CLASS_NAME: Record<ClassId, string> = { pig: "Pig", fox: "Ken", chick: msg("Kids") }
+// a row of the Personagem panel: the chicken's value, then Pig's, Ken's, the people's and the Filhote's
+const ROW = "grid grid-cols-[minmax(0,1fr)_40px_40px_40px_40px] items-center gap-2"
+const CLASS_NAME: Record<ClassId, string> = { pig: "Pig", fox: "Ken", human: "Hum", chick: msg("Kids") }
 
 function ParamRow({ meta, draft, saved, onChange, onClass, onResetRow }: { meta: ChickenParamMeta; draft: ChickenConfig; saved: ChickenConfig; onChange: (key: ChickenParamKey, value: unknown) => void; onClass: (id: ClassId, key: ChickenParamKey, value: number) => void; onResetRow: (key: ChickenParamKey) => void }) {
   const t = useT()

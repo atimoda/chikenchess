@@ -7,6 +7,7 @@ import { variantClass } from './beast-art'
 import { CHICK_STYLES, chickArt, chickStyle } from './chick-art'
 import { KIT_STYLES, PIGLET_STYLES, kitArt, pigletArt } from './baby-art'
 import type { ChickenArtSet, ChickenLook } from './look-art'
+import { HUMAN_BREEDS, humanArtSet, humanKidOf } from './humanoid'
 
 export type BabyState = { on: boolean; skin: string | null; bar: number }
 const KEY = 'chickenchess:baby:v1'
@@ -43,12 +44,14 @@ export function feedBaby(notes: number): boolean {
   return false
 }
 
-export type BabyClass = 'galinha' | 'porco' | 'raposa'
+// (a person's Kid is a child: one of the people's children, humanoid.ts, by its breed id)
+export type BabyClass = 'galinha' | 'porco' | 'raposa' | 'humano'
 export const babyClassOf = (look: ChickenLook): BabyClass => variantClass(look.torso)
 // the baby skins of each class, the ones the Vestiário offers while she is a Filhote
 export function babySkins(klass: BabyClass): { id: string; label: string }[] {
   if (klass === 'porco') return PIGLET_STYLES.map(s => ({ id: s.id, label: s.label }))
   if (klass === 'raposa') return KIT_STYLES.map(s => ({ id: s.id, label: s.label }))
+  if (klass === 'humano') return HUMAN_BREEDS.filter(b => b.child).map(b => ({ id: b.id, label: b.label }))
   return CHICK_STYLES.filter(s => s.kind === 'realista').map(s => ({ id: s.id, label: s.label }))
 }
 // the skin a baby starts with: the one closest to the adult's look
@@ -58,11 +61,13 @@ export function defaultBabySkin(look: ChickenLook): string {
   const k = babyClassOf(look)
   if (k === 'porco') return PIG_BABY[look.torso] ?? 'rosa'
   if (k === 'raposa') { const id = look.torso.replace('raposa-', ''); return KIT_STYLES.some(s => s.id === id) ? id : 'vermelha' }
+  if (k === 'humano') return humanKidOf(look.torso)
   return CHICK_BABY[look.torso] ?? 'amarelo'
 }
 export function babyArt(look: ChickenLook, skin: string | null): ChickenArtSet {
   const k = babyClassOf(look), id = skin ?? defaultBabySkin(look)
   if (k === 'porco') return pigletArt(PIGLET_STYLES.find(s => s.id === id) ?? PIGLET_STYLES[0])
   if (k === 'raposa') return kitArt(KIT_STYLES.find(s => s.id === id) ?? KIT_STYLES[0])
+  if (k === 'humano') return (humanArtSet(id) ?? humanArtSet(humanKidOf(look.torso)))!
   return chickArt(chickStyle(id))
 }

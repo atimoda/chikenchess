@@ -8,6 +8,7 @@ import { Lock, X } from "lucide-react"
 import { LOOK_ART, type ChickenLook, type ChickenSlot } from "@/lib/chicken/look-art"
 import { variantClass } from "@/lib/chicken/beast-art"
 import { babyArt, babyClassOf, babySkins, defaultBabySkin, getBaby, setBaby, subscribeBaby, type BabyState } from "@/lib/chicken/baby"
+import { HUMAN_BREEDS, HUMAN_SLOT_LABEL, humanView } from "@/lib/chicken/humanoid"
 
 const NO_BABY: BabyState = { on: false, skin: null, bar: 0 }
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, breedRarity, itemRarity, type Rarity } from "@/lib/chicken/rarity"
@@ -20,27 +21,31 @@ import type { BodyFrames, FrameClass, FramePose } from "@/lib/chicken/body-frame
 /** The admin's Hit-area editor: the central configuration's frames (draft and saved) and its Salvar no game. */
 export type FramesEdit = { value: BodyFrames; saved: BodyFrames; onChange: (f: BodyFrames) => void; onSave: () => void; saving: boolean; note: string | null }
 // the look each class shows in the editor when the current look is of another class
-const CLASS_LOOK: Record<Exclude<FrameClass, "baby">, string> = { chi: "caipira", pig: "porco-rosa", ken: "raposa-vermelha" }
-const lookFrame = (l: ChickenLook): FrameClass => { const k = variantClass(l.torso); return k === "porco" ? "pig" : k === "raposa" ? "ken" : "chi" }
+const CLASS_LOOK: Record<Exclude<FrameClass, "baby">, string> = { chi: "caipira", pig: "porco-rosa", ken: "raposa-vermelha", hum: "humano-mulher" }
+const lookFrame = (l: ChickenLook): FrameClass => { const k = variantClass(l.torso); return k === "porco" ? "pig" : k === "raposa" ? "ken" : k === "humano" ? "hum" : "chi" }
 
 const UNLOCK = "chickenchess:chicken-vest-unlock-all:v1"
 type Src = "green" | "gold" | "red"
 // where each variant comes from: Caipira items come with the player; the others are earned (gold) or bought (red)
 const SRC: Record<string, Src> = { caipira: "green", none: "green", angola: "gold", onagadori: "red", sedosa: "gold", polonesa: "gold", sebright: "gold", cemani: "red", "porco-rosa": "green", "raposa-vermelha": "green" }
-// the other pigs and foxes are earned
-const srcOf = (id: string): Src => SRC[id] ?? (variantClass(id) === "galinha" ? "green" : "gold")
+// the other pigs and foxes are earned; the people all come with the player for now
+const srcOf = (id: string): Src => SRC[id] ?? (variantClass(id) === "galinha" || variantClass(id) === "humano" ? "green" : "gold")
 const SRC_LABEL: Record<Src, string> = { green: msg("liberado"), gold: msg("conquista"), red: msg("loja") }
 // the cards' border: a neutral gray, so it never reads as a player's color (players are told apart by color)
 const CARD_BORDER = "#3a3e42"
 const SRC_COLOR: Record<Src, string> = { green: "#1fd39a", gold: "#f2c14e", red: "#ef4b4b" }
 // the three protagonists come with the player: Chi (the Caipira), Pig and Ken
-const OWNED = new Set(["caipira", "none", "porco-rosa", "raposa-vermelha"])
+const OWNED = new Set(["caipira", "none", "porco-rosa", "raposa-vermelha", ...HUMAN_BREEDS.map(b => b.id)])
 // the species class of each breed: it sets the movement; the breed only the look
-const KLASS: Record<string, string> = { galinha: msg("Galinha"), porco: msg("Porco"), raposa: msg("Raposa") }
+const KLASS: Record<string, string> = { galinha: msg("Galinha"), porco: msg("Porco"), raposa: msg("Raposa"), humano: msg("Humano") }
 const TABS = [{ id: "racas", label: msg("Raças") }, { id: "cabeca", label: msg("Cabeça") }, { id: "penas", label: msg("Penas") }, { id: "corpo", label: msg("Corpo") }, { id: "pernas", label: msg("Pernas") }, { id: "acessorios", label: msg("Acessórios") }]
 
 const sameLook = (a: ChickenLook, b: ChickenLook) => LOOK_ART.SLOTS.every(s => a[s.id] === b[s.id])
-const fullView = (look: ChickenLook) => (look.tail === "onagadori" ? "-350 -246 440 270" : "-110 -246 200 270")
+// a person (humanoid.ts) of a look, if its body is one; its frames are its own skeleton's (an adult is taller than a hen)
+const personOf = (look: ChickenLook) => LOOK_ART.person(look)
+const fullView = (look: ChickenLook) => { const p = personOf(look); return p ? humanView(p) : look.tail === "onagadori" ? "-350 -246 440 270" : "-110 -246 200 270" }
+// a Kid's frame: a child's own, or the babies'
+const kidView = (look: ChickenLook) => (variantClass(look.torso) === "humano" ? "-100 -189 200 207" : "-90 -210 180 220")
 
 export function ChickenHeadIcon({ look }: { look: ChickenLook }) {
   return <svg viewBox="12 -232 70 70" aria-hidden="true" className="h-full w-full" dangerouslySetInnerHTML={{ __html: LOOK_ART.headSvg(look) }} />
@@ -58,7 +63,7 @@ export function ChickenBodyIcon({ look, className, outline = false }: { look: Ch
     const f = `ol${id}`
     return `<defs><filter id="${f}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="9" result="grown"/><feComposite in="grown" in2="SourceAlpha" operator="out" result="ring"/><feFlood flood-color="currentColor"/><feComposite in2="ring" operator="in"/></filter></defs><g filter="url(#${f})">${art}</g>`
   }, [look, skin, outline, id])
-  return <svg viewBox={skin ? "-90 -210 180 220" : "-110 -246 200 270"} aria-hidden="true" className={className} dangerouslySetInnerHTML={{ __html: html }} />
+  return <svg viewBox={skin ? kidView(look) : fullView({ ...look, tail: "" })} aria-hidden="true" className={className} dangerouslySetInnerHTML={{ __html: html }} />
 }
 
 // profile / friends: the Perfil and Amigos tabs of the title, beside Vestiário; each swaps the whole panel for that
@@ -80,7 +85,9 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
   const baby = useSyncExternalStore(subscribeBaby, getBaby, () => NO_BABY)
   const babySkin = baby.skin ?? defaultBabySkin(look)
   const cur = baby.on && !admin ? "filhote" : !baby.on && tab === "filhote" ? "racas" : tab
-  const tabs = baby.on ? [{ id: "filhote", label: msg("Kids") }, ...(admin ? TABS : [])] : TABS
+  // (a person has arms where the hens have feathers)
+  const lookTabs = variantClass(look.torso) === "humano" ? TABS.map(t => (t.id === "penas" ? { ...t, label: msg("Braços") } : t)) : TABS
+  const tabs = baby.on ? [{ id: "filhote", label: msg("Kids") }, ...(admin ? lookTabs : [])] : lookTabs
   const pick = (l: ChickenLook) => { if (baby.on) setBaby({ on: false }); onChange(l) }
   // the Hit-area editor (admin): the class it edits starts as the one on screen
   const [editFrames, setEditFrames] = useState(false)
@@ -123,12 +130,12 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
       <section className="grid gap-3 border-b border-white/10 px-4 py-3.5">
         <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#93a79a]">{tr("Kids")}</h3>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2.5">
-          {babySkins(klass).map(k => card(k.id, "green", "comum", false, babySkin === k.id, svg("-90 -210 180 220", LOOK_ART.composeSet(babyArt(look, k.id))), tr(k.label), `${tr("Kids")}: ${tr(k.label)}`, () => setBaby({ skin: k.id })))}
+          {babySkins(klass).map(k => card(k.id, "green", "comum", false, babySkin === k.id, svg(kidView(look), LOOK_ART.composeSet(babyArt(look, k.id))), tr(k.label), `${tr("Kids")}: ${tr(k.label)}`, () => setBaby({ skin: k.id })))}
         </div>
       </section>
     )
   } else if (cur === "racas") {
-    body = ([["galinhas", tr("Galinhas")], ["galos", tr("Galos")], ["porcos", tr("Porcos")], ["raposas", tr("Raposas")]] as const).map(([cat, title]) => {
+    body = ([["galinhas", tr("Galinhas")], ["galos", tr("Galos")], ["porcos", tr("Porcos")], ["raposas", tr("Raposas")], ["humanos", tr("Humanos")], ["zumbis", tr("Zumbis")], ["criancas", tr("Crianças")]] as const).map(([cat, title]) => {
       const list = LOOK_ART.BREEDS.filter(b => b.cat === cat)
       return (
         <section key={cat} className="grid gap-3 border-b border-white/10 px-4 py-3.5">
@@ -155,16 +162,19 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
     )
   } else {
     // parts of the same species class as the current look only: a fox's head never goes on a chicken
-    const klass = variantClass(look.torso)
+    // (a person's parts have their own names and frames: hair, clothes, sleeves)
+    const klass = variantClass(look.torso), person = klass === "humano" ? personOf(look) : null
+    const slotLabel = (id: ChickenSlot, label: string) => (person && HUMAN_SLOT_LABEL[id]) || label
     body = LOOK_ART.SLOTS.filter(s => s.tab === cur).map(slot => ({ slot, list: Object.entries(LOOK_ART.art[slot.id]).filter(([v]) => v === "none" ? klass === "galinha" : variantClass(v) === klass) })).filter(({ list }) => list.length > 1 || klass === "galinha").map(({ slot, list }) => (
       <section key={slot.id} className="grid gap-3 border-b border-white/10 px-4 py-3.5">
-        <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#93a79a]">{tr(slot.label)}</h3>
+        <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#93a79a]">{tr(slotLabel(slot.id, slot.label))}</h3>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2.5">
           {list.map(([v, it]) => {
             const l = { ...look, [slot.id]: v }
-            const view = slot.id === "tail" && LOOK_ART.TAIL_VIEW[v] ? LOOK_ART.TAIL_VIEW[v] : LOOK_ART.VIEW[slot.id]
+            const lp = person ? personOf(l) : null
+            const view = lp ? humanView(lp, slot.id) : slot.id === "tail" && LOOK_ART.TAIL_VIEW[v] ? LOOK_ART.TAIL_VIEW[v] : LOOK_ART.VIEW[slot.id]
             const art = slot.id === "tail" ? svg(view, it.svg ?? "") : svg(view, LOOK_ART.compose(l))
-            return card(v, srcOf(v), itemRarity(slot.id, v), !owned(v), look[slot.id] === v, art, tr(it.label), `${tr(slot.label)}: ${tr(it.label)}`, () => pick({ ...look, [slot.id as ChickenSlot]: v }))
+            return card(v, srcOf(v), itemRarity(slot.id, v), !owned(v), look[slot.id] === v, art, tr(it.label), `${tr(slotLabel(slot.id, slot.label))}: ${tr(it.label)}`, () => pick({ ...look, [slot.id as ChickenSlot]: v }))
           })}
         </div>
       </section>
@@ -191,7 +201,7 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
           <p className="absolute left-3.5 top-2.5 text-[10px] uppercase tracking-wider text-[#93a79a]">{tr("Prévia")}</p>
           {frameEdit
             ? <div className="absolute inset-x-0 bottom-0 top-7"><PosePreview cls={fc} pose={fpose} look={frameLook} art={kidArt} frames={frameEdit.value} onChange={frameEdit.onChange} /></div>
-            : <div className="absolute inset-x-3 bottom-8 top-8">{baby.on ? svg("-90 -210 180 220", LOOK_ART.composeSet(babyArt(look, babySkin))) : svg(fullView(look), LOOK_ART.compose(look))}</div>}
+            : <div className="absolute inset-x-3 bottom-8 top-8">{baby.on ? svg(kidView(look), LOOK_ART.composeSet(babyArt(look, babySkin))) : svg(fullView(look), LOOK_ART.compose(look))}</div>}
           {!frameEdit && <div className="absolute inset-x-0 bottom-8 h-0.5 bg-primary/55" />}
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
