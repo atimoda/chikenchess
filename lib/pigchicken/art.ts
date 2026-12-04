@@ -335,6 +335,26 @@ const ART: Partial<Record<ItemId, Art>> = {
     <path d="M-15 -7 L-21 -14 M-8.5 -11 L-12 -19 M-1.5 -12.6 L-3 -21" stroke="#8a5207" stroke-width="1.6" stroke-linecap="round"/>
     <g fill="#d9d4c7" stroke="#8a5207" stroke-width="0.5"><circle cx="-21" cy="-14" r="1.6"/><circle cx="-12" cy="-19" r="1.6"/><circle cx="-3" cy="-21" r="1.6"/></g>`,
   },
+  // Balalaika: the Russian triangle seen from the front, pointing forward. The flat spruce top with its dark rim and
+  // the ribs of the back peeking out, the small round sound hole with its rosette, the bridge with the three strings
+  // (two tuned alike, the third the melody's) running up the long fretted neck to the bent head with its three pegs
+  balalaika: {
+    box: [-38, -27, 120, 54],
+    svg: `<path d="M-36 -25 Q-38 0 -36 25 L10 3 Q12 0 10 -3 Z" fill="#7a3f17" stroke="#3b1d08" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M-33.5 -21 Q-35.4 0 -33.5 21 L7 2.2 Q8.6 0 7 -2.2 Z" fill="#e8c27a" stroke="#b88a42" stroke-width="0.6" stroke-linejoin="round"/>
+    <path d="M-33.5 -21 L7 -2.2 M-33.5 21 L7 2.2" stroke="#2a1405" stroke-width="0.9" opacity="0.7"/>
+    <circle cx="-10" cy="0" r="5.2" fill="#d9a85a" stroke="#6b3a12" stroke-width="0.9"/>
+    <g fill="none" stroke="#3b7a3a" stroke-width="0.7"><circle cx="-10" cy="0" r="4.4"/></g>
+    <g fill="#a3301f"><circle cx="-10" cy="-4.4" r="0.7"/><circle cx="-10" cy="4.4" r="0.7"/><circle cx="-14.4" cy="0" r="0.7"/><circle cx="-5.6" cy="0" r="0.7"/></g>
+    <circle cx="-10" cy="0" r="3.2" fill="#2a1405"/>
+    <rect x="-27" y="-4.6" width="2.4" height="9.2" rx="0.6" fill="#3b1d08"/>
+    <rect x="4" y="-2.9" width="62" height="5.8" rx="1" fill="#3b2414"/>
+    ${[12, 19, 25.5, 31.5, 37, 42, 46.5, 50.5, 54, 57.5].map(x => `<rect x="${x}" y="-2.9" width="0.7" height="5.8" fill="#cfc6b0"/>`).join('')}
+    <path d="M65 -3.2 L79 -5.2 L80.5 5.2 L65 3.2 Z" fill="#7a3f17" stroke="#3b1d08" stroke-width="0.9" stroke-linejoin="round"/>
+    <rect x="65" y="-3.2" width="1.6" height="6.4" fill="#e9e4d0"/>
+    <g fill="#e9e4d0" stroke="#6b3a12" stroke-width="0.5"><circle cx="70" cy="-6.6" r="1.8"/><circle cx="75.5" cy="-7.4" r="1.8"/><circle cx="72.8" cy="7.2" r="1.8"/></g>
+    <g stroke="#f4efe0" stroke-width="0.45"><path d="M-25.8 -2.2 L66 -2.2"/><path d="M-25.8 -0.5 L66 -0.5"/><path d="M-25.8 2 L66 2"/></g>`,
+  },
   // Hangdrum: the hang seen from the side, two steel domes joined at the rim, the ding on top and dents of notes
   hangdrum: {
     box: [-2, -15, 64, 26],
