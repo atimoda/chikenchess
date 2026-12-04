@@ -1,9 +1,11 @@
 // The example Pátio "Sala de armas e instrumentos": a white room without end (the "construct"), with every item of
-// the game on shelves to pick up and try. One shelf unit per group (weapons, instruments, sports and magic, the
-// special ones and the keys, the cages), three racks on each of its three levels, every rack giving the item back
-// a second after it is taken. Then the fixed instruments (Harpa, Bateria, Piano de cauda) on the floor and, at the
-// far end, a range of training dummies on the ground and on platforms. A portal at each end leads back to the
-// default Pátio (the Praça dos Portais).
+// the game on shelves to pick up and try. One shelf unit per group (weapons; the winds; the brass; strings, keys and
+// percussion; sports and magic; the special ones and the keys; the cages), three racks on each of its three levels
+// (a group too big for one unit takes the next one too), every rack giving the item back a second after it is
+// taken. Then the fixed instruments (Harpa, Bateria, Piano de cauda) on the floor and, at the far end, a range of
+// training dummies on the ground and on platforms. A portal at each end leads back to the default Pátio (the Praça
+// dos Portais). The database keeps its own copy: after a change here, `node scripts/example-layout-migration.cjs
+// <AAAAMMDDNNNN> 'Sala de armas e instrumentos'` writes the migration that puts this layout in it.
 import { DEFAULT_PATIO_TARGET, ELEMENT_DEFS, LAYOUT_VERSION, createElement, entryPortalElement, normalizeElement, storeElementPosition, type ElementKind, type LayoutElement, type PatioLayout } from './layout'
 import { CAGE_IDS, CONSUMABLE_IDS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, type ItemId } from './items'
 import { DRUMKIT_BOX, GRANDPIANO_BOX, HARP_BOX } from './fixed-instruments'
@@ -14,8 +16,8 @@ import { MOUNTAINS_DEFAULT } from './mountains'
 import { MENU_NAME, patioPortal } from './example-menu'
 
 const G = WORLD_GROUND_Y
-// two Parquinho scenes (the world has two more after them: 7680 wide in all)
-export const ARSENAL_SCREENS = 2
+// three Parquinho scenes (the world has two more after them: 9600 wide in all)
+export const ARSENAL_SCREENS = 3
 export const ARSENAL_HEIGHT = 1400
 // the construct: an even white, a pale sun, no clouds, no contraluz
 export const ARSENAL_SKY: SkyParams = {
@@ -23,18 +25,27 @@ export const ARSENAL_SKY: SkyParams = {
   sunSize: 25, glow: 0, clouds: 0, texture: 0, haze: 0, silhouette: 0, light: 100, forest: false, sunColor: '#ffffff', glowColor: '#ffffff',
 }
 
+// the instruments in three units: the winds, the brass and the rest (strings, keys, percussion, and any new one)
+const WIND_IDS: ItemId[] = ['flute', 'tripleflute', 'sax', 'clarinet', 'oboe', 'bassoon']
+const BRASS_IDS: ItemId[] = ['trumpet', 'horn', 'iberian', 'elgar', 'cimbasso', 'vuvuzela']
+const pick = (ids: ItemId[]) => ids.filter(id => INSTRUMENT_IDS.includes(id))
+const OTHER_INSTRUMENT_IDS = INSTRUMENT_IDS.filter(id => !WIND_IDS.includes(id) && !BRASS_IDS.includes(id))
+const SHELF_W = 470, RACK_GAP = 150, PER_LEVEL = 3, LEVELS = 3
+// a group bigger than one unit holds goes on as many units as it takes
+const units = (ids: ItemId[]) => Array.from({ length: Math.ceil(ids.length / (PER_LEVEL * LEVELS)) }, (_, i) => ids.slice(i * PER_LEVEL * LEVELS, (i + 1) * PER_LEVEL * LEVELS))
 // the shelf units, left to right: every item a rack can hold, once
 export const ARSENAL_SHELVES: ItemId[][] = [
   WEAPON_IDS,
-  INSTRUMENT_IDS,
+  pick(WIND_IDS),
+  pick(BRASS_IDS),
+  OTHER_INSTRUMENT_IDS,
   [...SPORTS_IDS, ...MAGIC_IDS],
   [...CONSUMABLE_IDS, ...KEY_IDS, ...MINE_ITEM_IDS],
   CAGE_IDS,
-]
+].flatMap(units)
 export const SHELF_FIRST = 700
 export const SHELF_STEP = 720
 export const SHELF_LEVEL = 240 // between two levels of a unit
-const SHELF_W = 470, RACK_GAP = 150, PER_LEVEL = 3
 
 export function arsenalLayout(): PatioLayout {
   let n = 0

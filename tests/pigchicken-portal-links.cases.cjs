@@ -114,6 +114,11 @@ test('Praça dos Portais, Sala de armas e Grid com loot: valid example Pátios w
   const racks = room.filter(e => e.kind === 'rack')
   assert.deepEqual(racks.map(r => r.params.item).sort(), [...items.RACK_ITEM_IDS].sort())
   assert.ok(racks.every(r => r.params.respawnDelay === 1))
+  // three racks a level, three levels a unit at most, all below the room's height
+  const arsenal = loadTs('lib/pigchicken/example-arsenal.ts')
+  assert.ok(arsenal.ARSENAL_SHELVES.every(u => u.length > 0 && u.length <= 9))
+  const world = loadTs('lib/pigchicken/world.ts'), sala = byName('Sala de armas e instrumentos').layout()
+  assert.ok(racks.every(r => r.y >= world.WORLD_GROUND_Y - sala.settings.height), 'racks below the height')
   assert.deepEqual(['pedalharp', 'drumkit', 'grandpiano'].map(k => room.filter(e => e.kind === k).length), [1, 1, 1])
   // the examples lead back to the default Pátio
   for (const name of ['Sala de armas e instrumentos', 'Grid com loot']) {
