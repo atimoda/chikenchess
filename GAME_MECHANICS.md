@@ -89,7 +89,7 @@
 | Pátio: Martelo de Thor e Cajado de Odin: choque em cadeia, estado de choque (raio-x), especial com intervalo no slot, arremesso que volta | [Armas de raio](docs/mechanics/patio/lightning.md) |
 | Pátio: Boomerang (dois de uma vez) e baralhos de cartas explosivas (vermelho: dano físico; azul: nota guardada e harmonia): ordem, estacionar, estouro, cadeia, retorno | [Boomerang e baralhos](docs/mechanics/patio/boomerangs.md) |
 | Pátio: Corrente-gancho (girar a corrente na carga, bolinha laranja de onde gruda, puxar a si até o cenário ou puxar alguém até você) | [Corrente-gancho](docs/mechanics/patio/hook.md) |
-| Pátio: zumbis (perseguição, mordida e ronda quando a galinha está fora de alcance) | [Zumbis e hordas](docs/mechanics/patio/enemies.md) |
+| Pátio: zumbis (humanoides sorteados, adultos e crianças; perseguição, mordida e ronda quando a galinha está fora de alcance) | [Zumbis e hordas](docs/mechanics/patio/enemies.md) |
 | Pátio: Templo do Gongo, fase de notas, mortes, pássaros e catálogo de aliens | [Templo](docs/mechanics/patio/temple.md) |
 | Pátio: rebate, transformações, zonas sonoras, jukebox, editor de músicas, MIDI | [Músicas](docs/mechanics/patio/songs.md) |
 | Pátio: músicas de Exemplo (Disco, Samba, Rock, Jazz), fundo da música por estilo, Timbre do rebate dos aliens | [Músicas de Exemplo](docs/mechanics/patio/example-songs.md) |
@@ -127,7 +127,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Galinha: paredes, teto, plataformas por baixo e fios](docs/mechanics/chicken/climbing.md) | 17 KB |
 | [Pintinhos: espécie, estilos, IA de seguir, captura e online](docs/mechanics/chicken/chicks.md) | 6 KB |
 | [Personagens: Pig e Ken](docs/mechanics/chicken/characters.md) | 23 KB |
-| [Boneco humanoide (classe Humano)](docs/mechanics/chicken/humanoid.md) | 8 KB |
+| [Boneco humanoide (classe Humano)](docs/mechanics/chicken/humanoid.md) | 14 KB |
 | [Criativo e persistência](docs/mechanics/creative.md) | 14 KB |
 | [Editor de variações](docs/mechanics/editor.md) | 15 KB |
 | [Kits: revisões e reconstruções por campanha](docs/mechanics/kit-revisions.md) | 29 KB |
@@ -154,7 +154,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: armas de bastão](docs/mechanics/patio/staffs.md) | 7 KB |
 | [Pátio: armas de raio e estado de choque](docs/mechanics/patio/lightning.md) | 9 KB |
 | [Pátio: Boomerang e baralhos de cartas](docs/mechanics/patio/boomerangs.md) | 8 KB |
-| [Pátio: zumbis e hordas](docs/mechanics/patio/enemies.md) | 2 KB |
+| [Pátio: zumbis e hordas](docs/mechanics/patio/enemies.md) | 9 KB |
 | [Pátio: modo editor e layout](docs/mechanics/patio/editor.md) | 21 KB |
 | [Pátio: Portais de nascimento](docs/mechanics/patio/spawn-portals.md) | 4 KB |
 | [Pátio: Grade de blocos](docs/mechanics/patio/mine-grid.md) | 24 KB |

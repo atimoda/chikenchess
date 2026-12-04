@@ -300,3 +300,91 @@ test('more parts for the people, each with its zombie version, and random people
   const count = (zombie, child) => H.HUMAN_SLOTS.reduce((n, slot) => n * H.HUMAN_PARTS.filter(p => p.slot === slot && p.zombie === zombie && (slot !== 'torso' || !!p.child === child)).length, 1)
   assert.equal(count(true, false), 10 * 4 * 5 * 7 * 7); assert.equal(count(true, true), 9800); assert.equal(count(false, false), 9800)
 })
+
+// ---------- the horde's zombies (lib/chicken/humanoid-horde.ts) ----------
+const Z = loadTs('lib/chicken/humanoid-horde.ts')
+const TIMES = { attack: 0.7, bite: 0.45, hurt: 0.35, dead: 1.2 }
+const round = v => JSON.parse(JSON.stringify(v, (k, n) => (typeof n === 'number' ? Math.round(n * 1000) / 1000 : n)))
+
+test('a horde zombie is a person drawn by its number: the same everywhere, adult or child, and the person it was', () => {
+  const en = loadTs('lib/pigchicken/enemies.ts')
+  const targets = []
+  for (let i = 0; i < 300; i++) en.spawnZombieAt(targets, i * 10, 500)
+  const kids = targets.filter(t => t.data.child)
+  assert.ok(kids.length > 40 && kids.length < 110, `about a quarter are children: ${kids.length}`)
+  assert.ok(new Set(targets.map(t => t.data.look)).size > 290, 'each has a number of its own')
+  for (const t of targets) {
+    const b = Z.hordeBody(t.data, t.id), v = Z.hordeZombie(b), size = Z.hordeSize(b.child)
+    assert.equal(b.look, t.data.look); assert.equal(b.child, !!t.data.child)
+    assert.deepEqual([t.w, t.h], [size.w, size.h])
+    assert.equal(v.skel, b.child ? 'child' : 'adult'); assert.ok(v.zombieFace && v.zombiePose)
+    // its box is about what it stands, hunched
+    const top = -H.humanSolve(H.HUMAN_SKEL[v.skel], H.humanIdle(v, 0)).head[1] * Z.HORDE_SCALE
+    assert.ok(Math.abs(top + H.HUMAN_SKEL[v.skel].headR * Z.HORDE_SCALE - t.h) < 16, `${t.h} for ${Math.round(top)}`)
+  }
+  // children are slower
+  const mean = list => list.reduce((n, t) => n + t.data.speed, 0) / list.length
+  assert.ok(mean(kids) < mean(targets.filter(t => !t.data.child)) * 0.8)
+  // the same number draws the same zombie; the person it becomes wears the same parts, alive
+  const b = { look: 123456, child: false }
+  assert.deepEqual(Z.hordeLook(b), Z.hordeLook({ ...b })); assert.notDeepEqual(Z.hordeLook(b), Z.hordeLook({ look: 123457, child: false }))
+  const z = Z.hordeZombie(b), p = Z.hordePerson(b)
+  assert.equal(p.zombieFace, false); assert.equal(p.zombiePose, false); assert.equal(p.skel, z.skel)
+  assert.equal(p.hair.style, z.hair.style); assert.equal(p.top.hem, z.top.hem); assert.equal(!!p.top.torn, false); assert.equal(p.legs.type, z.legs.type)
+  // one that carries no number (an older owner's) is still someone, by its id; junk is not a number
+  assert.deepEqual(Z.hordeBody({ kind: 'zombie' }, 31), Z.hordeBody(undefined, 31)); assert.notEqual(Z.hordeBody(null, 31).look, Z.hordeBody(null, 32).look)
+  assert.equal(Z.hordeBody({ look: 'x', child: 'yes' }, 5).child, false); assert.ok(Z.hordeZombie(Z.hordeBody({ look: NaN }, 5)))
+})
+
+test('a horde zombie walks with the ground, lunges to bite, recoils and ends on its back', () => {
+  for (const body of [{ look: 9, child: false }, { look: 9, child: true }]) {
+    const v = Z.hordeZombie(body), sk = H.HUMAN_SKEL[v.skel], J = (state, t, speed = 70) => H.humanSolve(sk, Z.hordeZombieFrame(v, state, t, speed, TIMES).pose)
+    const idle = H.humanSolve(sk, H.humanIdle(v, 0))
+    // nothing breaks or sinks into the ground in any state
+    for (const state of ['walk', 'idle', 'attack', 'hurt', 'dead']) for (let t = 0; t <= 2; t += 0.02) {
+      const j = J(state, t)
+      for (const k of Object.keys(j)) for (const n of [].concat(j[k])) assert.ok(Number.isFinite(n), `${state} ${t} ${k}`)
+      for (const k of ['ankleF', 'ankleB', 'kneeF', 'kneeB', 'pelvis', 'neck']) assert.ok(j[k][1] <= 0.5, `${state} ${t.toFixed(2)} ${k} ${j[k][1]}`)
+      assert.ok(j.head[1] + sk.headR <= 2, `${state} ${t.toFixed(2)} head ${j.head[1]}`)
+    }
+    // the walk: one cycle in the time it takes to go one step's length, whatever its speed
+    for (const speed of [40, 85]) {
+      const cycle = Z.hordeStep(v) / speed
+      assert.deepEqual(round(J('walk', 1, speed)), round(J('walk', 1 + cycle, speed)))
+      assert.notDeepEqual(round(J('walk', 1, speed)), round(J('walk', 1 + cycle / 2, speed)))
+    }
+    assert.ok(Z.hordeStep(v) > H.humanGaitDistance('zombie', sk) * Z.HORDE_SCALE, 'longer steps than the Vestiário walk')
+    // the bite: it leans in the most when the bite lands, mouth open on the way and shut on her; then stands again
+    const lean = t => Z.hordeZombieFrame(v, 'attack', t, 70, TIMES).pose.lean
+    assert.ok(lean(TIMES.bite) > lean(0) + 20); assert.ok(lean(TIMES.bite * 0.5) < lean(0), 'winds up first')
+    assert.equal(Z.hordeZombieFrame(v, 'attack', TIMES.bite * 0.7, 70, TIMES).face.talk, 1); assert.equal(Z.hordeZombieFrame(v, 'attack', TIMES.bite + 0.02, 70, TIMES).face.talk, 0)
+    assert.ok(near(lean(TIMES.attack), lean(0)))
+    // hurt: thrown back at once, standing again at the end
+    assert.ok(J('hurt', 0).head[0] < idle.head[0] - 5); assert.ok(near(J('hurt', TIMES.hurt).head[0], idle.head[0]))
+    assert.equal(Z.hordeZombieFrame(v, 'hurt', 0.1, 70, TIMES).face.mood, 'shocked')
+    // dead: on its back, behind where it stood, and it stays there while it fades
+    const down = J('dead', TIMES.dead)
+    assert.ok(-down.head[1] < -idle.head[1] * 0.35, `lying: ${down.head[1]}`); assert.ok(down.head[0] < -sk.torso * 0.6)
+    assert.deepEqual(J('dead', TIMES.dead + 0.5), down)
+    // the person it becomes runs, happy
+    const p = Z.hordePerson(body), run = Z.hordePersonFrame(p, 0.3, -260)
+    assert.equal(run.face.mood, 'happy'); assert.deepEqual(run.pose, Z.hordePersonFrame(p, 0.3, 260).pose)
+  }
+})
+
+test('online, the other browsers get the zombie’s number and draw the same one; turned, it leaves as the person it was', () => {
+  const { createCombat } = loadTs('lib/pigchicken/combat.ts')
+  const N = loadTs('lib/pigchicken/net-world.ts')
+  const owner = createCombat(), follower = createCombat()
+  for (let i = 0; i < 12; i++) owner.addTrainingZombie(100 + i * 60, 1000)
+  N.importFoes(follower.targets, N.exportFoes(owner.targets, 3, N.newFoeCache(), true), new Map())
+  const mine = owner.targets.filter(t => t.kind === 'zombie'), theirs = follower.targets.filter(t => t.kind === 'zombie')
+  assert.equal(theirs.length, 12)
+  mine.forEach((t, i) => {
+    assert.deepEqual(Z.hordeBody(theirs[i].data, theirs[i].id), Z.hordeBody(t.data, t.id))
+    assert.deepEqual([theirs[i].w, theirs[i].h], [t.w, t.h])
+  })
+  follower.netChange(theirs[0], 'convert')
+  const person = follower.critters.find(c => c.kind === 'person')
+  assert.deepEqual(person.look, Z.hordeBody(mine[0].data, mine[0].id))
+})

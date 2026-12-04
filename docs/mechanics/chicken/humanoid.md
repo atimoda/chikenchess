@@ -114,7 +114,7 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 - **Peças que não são de nenhuma raça** (`HUMAN_EXTRA_PARTS`, registradas no catálogo do Vestiário por `look-art.ts`): 6 de Cabelo e chapéu (Careca, Black power, Cabelo longo ruivo, Moicano rosa, Chapéu de palha, Gorro verde), 6 de Roupa (três de adulto e três de criança), 3 de Mangas (Sem mangas, compridas brancas, curtas escuras) e 3 de Pernas e sapatos. Cada uma tem a versão zumbi (desbotada, rasgada, cabelo desgrenhado): 36 peças. Aparecem nas abas Cabeça, Braços, Corpo e Pernas quando o visual é de pessoa, todas liberadas; as de zumbi são incomuns.
 - **Sortear** (rodapé do Vestiário, só com visual de pessoa): troca cabelo, rosto, roupa, mangas e pernas por peças sorteadas do mesmo tipo da pessoa atual (adulto ou criança, zumbi ou não). É uma mudança de visual como as outras (rascunho, Desfazer).
 - **`randomHumanLook(rand, { zombie, child })`:** sorteia uma peça por parte entre todas as do tipo pedido (as das oito pessoas e as novas) e devolve os ids, como um visual os guarda. São 9.800 combinações de cada tipo (10 cabelos × 4 rostos × 5 roupas × 7 mangas × 7 pernas). `humanRandom(seed)` dá uma fonte fixa a partir de um número inteiro: a mesma semente sorteia as mesmas pessoas em toda tela, para as hordas.
-- **Ainda não ligado às hordas:** os zumbis das hordas do Pátio continuam os de sprite (`drawZombie`); o sorteio é a base para trocá-los.
+- **Hordas:** os zumbis das hordas do Pátio são pessoas sorteadas assim, cada uma pelo próprio número, com poses próprias de morder, levar dano e cair; curados, viram a mesma pessoa viva. Regras em [Zumbis e hordas](../patio/enemies.md) (`lib/chicken/humanoid-horde.ts`).
 
 ## Editor Humanoide (admin)
 
@@ -137,4 +137,3 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 
 - Poses próprias dos demais estados e golpes diferentes para zumbis.
 - Expressão por acertar ou derrotar um inimigo (o combate ainda não diz ao boneco de quem foi o golpe).
-- Hordas de zumbis com o boneco humanoide (hoje são os zumbis de sprite).

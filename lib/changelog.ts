@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.24.0',
     date: '04/12/2026',
-    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo, soco, expressões, editor Humanoide, mais peças e sorteio; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa',
+    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo, soco, expressões, editor Humanoide, mais peças, sorteio e zumbis humanoides nas hordas; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa',
     groups: [
       { title: 'Boneco humanoide', items: [
         'Vestiário → Raças ganhou as seções Humanos, Zumbis e Crianças, com oito bonecos da nova classe Humano, todos liberados: Mulher, Homem, Menina e Menino, e o zumbi de cada um.',
@@ -23,6 +23,8 @@ const RECENT = [
         'Editor Humanoide (admin): novo botão Humanoide no cabeçalho do Vestiário, com as abas Esqueleto (medidas do adulto e da criança), Movimentos (os valores de cada caminhada, com a pessoa andando na prévia) e Expressões (o humor, a boca e a permanência de cada situação). Termina com Reverter para o padrão e Salvar no game.',
         'Mais peças para as pessoas, todas liberadas: Careca, Black power, Cabelo longo ruivo, Moicano rosa, Chapéu de palha e Gorro verde; seis roupas novas (três de adulto, três de criança); Sem mangas, mangas compridas brancas e curtas escuras; calça azul, bermuda vermelha e botas. Cada uma tem a versão zumbi.',
         'Vestiário: com visual de pessoa, o botão Sortear troca as peças por outras do mesmo tipo (adulto ou criança, zumbi ou não). São 9.800 combinações de cada tipo, a base para as hordas de zumbis variados.',
+        'Hordas de zumbis: os zumbis do Pátio agora são bonecos humanoides sorteados, cada um com cabelo, rosto, roupa, mangas e pernas próprios, adultos e crianças (as crianças são menores e mais lentas). Os zumbis antigos, de sprite, saíram.',
+        'Os zumbis andam mancando, levantam os braços e se jogam de boca aberta para morder, são jogados para trás ao levar dano e caem de costas ao morrer. Curado pela música, cada um vira a pessoa que era, com as mesmas roupas, e sai correndo feliz. No online todos veem os mesmos zumbis.',
         'Itens → Pontos ganhou a aba Hum: cada item pode ter os pontos de mão próprios da classe Humano. Sem eles, valem os do Chi.',
         'Cabeça, Braços, Corpo e Pernas misturam as peças entre as pessoas: cabelo e chapéu, rosto e pele, mangas, roupa, pernas e sapatos. A roupa define se é adulto ou criança e o porte de zumbi.',
         'Kids: uma pessoa que vira Kid vira a criança do mesmo tipo (a zumbi, a criança zumbi).',

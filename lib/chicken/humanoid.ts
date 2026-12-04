@@ -470,9 +470,9 @@ export const HUMAN_GAITS: Record<HumanGaitId, HumanGait> = {
 }
 /** How far (rig units) a skeleton goes in one cycle of a gait: the phase runs with the ground, so feet do not slide. */
 export const humanGaitDistance = (id: HumanGaitId, sk: HumanSkel) => HUMAN_GAITS[id].stride / HUMAN_GAITS[id].duty * lenK(sk)
-/** The pose of a gait at phase p (0 to 1). */
-export function humanGait(id: HumanGaitId, p: number, v: Pick<HumanSpec, 'skel' | 'zombiePose'>): HumanPose {
-  const G = HUMAN_GAITS[id], k = lenK(HUMAN_SKEL[v.skel])
+/** The pose of a gait (one of the table's, or its numbers) at phase p (0 to 1). */
+export function humanGait(id: HumanGaitId | HumanGait, p: number, v: Pick<HumanSpec, 'skel' | 'zombiePose'>): HumanPose {
+  const G = typeof id === 'string' ? HUMAN_GAITS[id] : id, k = lenK(HUMAN_SKEL[v.skel])
   const legAt = (ph: number, c: number, L?: HumanGait['legB']) => {
     const duty = L?.duty ?? G.duty, stride = (L?.stride ?? G.stride) * k, lift = (L?.lift ?? G.lift) * k
     ph = ((ph % 1) + 1) % 1
