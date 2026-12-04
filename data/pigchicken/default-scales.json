@@ -67,6 +67,13 @@
     "registerFrom": 0.45,
     "registerFrom2": 0.75
   },
+  "harmonica": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33,
+    "blowFrom": 0.5
+  },
   "strings": {
     "standbyAfter": 0.5,
     "fadeTime": 1.5,

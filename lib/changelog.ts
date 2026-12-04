@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.24.0',
     date: '04/12/2026',
-    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio e caminhadas de pessoa',
+    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio e caminhadas de pessoa; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa',
     groups: [
       { title: 'Boneco humanoide (etapa 1)', items: [
         'Vestiário → Raças ganhou as seções Humanos, Zumbis e Crianças, com oito bonecos da nova classe Humano, todos liberados: Mulher, Homem, Menina e Menino, e o zumbi de cada um.',
@@ -20,6 +20,14 @@ const RECENT = [
         'Kids: uma pessoa que vira Kid vira a criança do mesmo tipo (a zumbi, a criança zumbi).',
         'Personagem ganhou a coluna Hum, com os fatores da classe Humano, e o editor Hit-area do Vestiário ganhou a classe Hum.',
         'Vale no globo e em todos os modos do Pátio, também para os players online.',
+      ] },
+      { title: 'Pátio: Harmônica', items: [
+        'Nova Harmônica, uma gaita de dez furos afinada na tônica da zona, com som de gaita de verdade gravada (soprando suave e normal). Segurar Atirar segura a nota, com Ligadura.',
+        'Nova escala Gaita: os dez furos num leque pela altura da mira e dois anéis pelo alcance. Mirar longe sopra (a tônica, a terça e a quinta da zona); mirar perto puxa (as outras notas da escala), como numa gaita de verdade.',
+        'A nota puxada segurada só entorta para baixo, até um tom, mexendo a mira ao longo do furo; a soprada não entorta.',
+        'Soprar gasta o fôlego (5 s) e empurra para trás no ar; puxar devolve o fôlego e puxa para a frente. Alternando os dois ela não fica sem ar, e sem ar ainda dá para puxar.',
+        'Chocando, três furos vizinhos soam juntos; agachada, dois: o acorde ritmado de trem. Nos outros estados, um furo. Tudo isso fica na tabela Dinâmica pelo estado.',
+        'Escalas → Gaita: onde começa o anel do sopro. Fora da prateleira do Pátio padrão: entra por Suporte no Modo editor (Instrumentos), Baú (Um instrumento) ou Item solto. O limite do inventário passou de 42 para 43.',
       ] },
     ],
   },

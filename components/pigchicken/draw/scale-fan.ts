@@ -17,6 +17,7 @@ import { drawDrumChart, drumFrame, drumHints } from "./drum-chart"
 import { StarScale, TRIPLE_HOLES, TripleFluteScale, tripleHarmony, type TripleLayout } from "@/lib/pigchicken/instrument-scales"
 import { MarimbulaScale, TINE_BASE, type MarimbulaTine } from "@/lib/pigchicken/instrument-scales"
 import { RegistersScale, type RegisterLayout, type RegisterShape } from "@/lib/pigchicken/instrument-scales"
+import { HARMONICA_HOLES, HarmonicaScale, type HarmonicaLayout } from "@/lib/pigchicken/instrument-scales"
 import { drawStar, starSeatFrame } from "./star-grid"
 
 
@@ -111,6 +112,10 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   if (chart instanceof RegistersScale) {
     const lay = chart.layout(music, { octave: q.octave, registers: q.registers })
     drawRegisters(ctx, chart, lay, music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn, q.unit ?? 1)
+    return
+  }
+  if (chart instanceof HarmonicaScale) {
+    drawHarmonica(ctx, chart, chart.layout(music, { octave: q.octave }), music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn, q.unit ?? 1)
     return
   }
   if (chart instanceof MarimbulaScale) {
@@ -551,6 +556,61 @@ function drawRegisters(ctx: CanvasRenderingContext2D, chart: RegistersScale, lay
       const r = radius(k)
       for (const side of [true, false]) { const a0 = angle(-1, side), a1 = angle(1, side); ctx.beginPath(); ctx.arc(cx, cy, r, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke() }
     }
+  }
+  ctx.restore()
+}
+
+// The Gaita: the ten holes in a leque (the first pointing down, the tenth up), each cut in two by the aim's reach: the
+// draw notes near her, the blow notes farther out (a brighter line where the blow starts). Each cell takes its note's
+// degree colour, the blow ring a little stronger; the cell she aims at is lit on both sides, and the notes are written
+// on the side she aims at (small above each, its degree).
+function drawHarmonica(ctx: CanvasRenderingContext2D, chart: HarmonicaScale, lay: HarmonicaLayout, music: Conductor, aim: number | null, reach: number, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number, unit: number) {
+  const n = HARMONICA_HOLES
+  const rIn = Math.min(rOut * 0.3, 34 * unit), rMid = Math.max(rIn, Math.min(rOut, chart.blowFrom * rOut))
+  const edge = (i: number) => Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1))
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
+  const right = aim === null || Math.cos(aim) >= 0
+  const hole = aim === null ? -1 : chart.holeAt(aim), drawing = chart.drawAt(reach)
+  const font = Math.max(8, Math.min(14, rOut * 0.065))
+  ctx.save()
+  ctx.lineWidth = 1
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  for (let i = 0; i < n; i++) {
+    const lo = edge(i), hi = edge(i + 1)
+    for (const draw of [true, false]) {
+      const m = draw ? lay.holes[i].draw : lay.holes[i].blow, deg = music.degreeOf(m), color = DEGREE_COLORS[deg % DEGREE_COLORS.length]
+      const r0 = draw ? rIn : rMid, r1 = draw ? rMid : rOut, on = i === hole && draw === drawing
+      if (r1 - r0 < 1) continue
+      for (const side of [true, false]) {
+        const a0 = angle(lo, side), a1 = angle(hi, side), s0 = Math.min(a0, a1), s1 = Math.max(a0, a1)
+        ctx.beginPath()
+        ctx.arc(cx, cy, r1, s0, s1)
+        ctx.arc(cx, cy, r0, s1, s0, true)
+        ctx.closePath()
+        ctx.fillStyle = hexA(color, on ? alphaOn * 0.45 : alpha * (draw ? 0.1 : 0.16))
+        ctx.fill()
+        if (lines > 0) { ctx.strokeStyle = hexA(color, alpha * 0.5 * lines); ctx.stroke() }
+      }
+      // (the label as big as its cell lets it: the middle holes are the narrowest, and the draw ring is near her)
+      const mid = angle((lo + hi) / 2, right), r = r0 + (r1 - r0) * (draw ? 0.6 : 0.5), px = cx + Math.cos(mid) * r, py = cy + Math.sin(mid) * r
+      const arc = r * Math.abs(Math.asin(hi) - Math.asin(lo))
+      const fs = Math.min(font, (r1 - r0) * 0.42, arc * 0.62)
+      if (fs < 5) continue
+      const small = fs < 9
+      ctx.fillStyle = color
+      ctx.globalAlpha = on ? alphaOn : alpha * 0.8
+      ctx.font = `${on ? "bold " : ""}${Math.round(fs)}px monospace`
+      ctx.fillText(noteName(m), px, small ? py : py + fs * 0.3)
+      if (!small) { ctx.font = `${Math.round(fs * 0.7)}px monospace`; ctx.fillText(String(deg + 1), px, py - fs * 0.6) }
+      ctx.globalAlpha = 1
+    }
+  }
+  // where the blow starts
+  if (lines > 0 && rMid > rIn && rMid < rOut) {
+    ctx.lineWidth = 2
+    ctx.strokeStyle = hexA("#ffffff", alpha * 0.55 * lines)
+    for (const side of [true, false]) { const a0 = angle(-1, side), a1 = angle(1, side); ctx.beginPath(); ctx.arc(cx, cy, rMid, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke() }
   }
   ctx.restore()
 }

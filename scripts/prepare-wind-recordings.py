@@ -1,8 +1,9 @@
-"""Prepare a recorded wind bank of the Pátio (pp, mf and ff layers) from the University of Iowa Musical Instrument Samples.
+"""Prepare a recorded wind bank of the Pátio (pp, mf and ff layers) from the University of Iowa Musical Instrument Samples
+(and the Harmônica's from the Versilian Community Sample Library, VCSL, CC0).
 
 Run: python3 scripts/prepare-wind-recordings.py horn            (requires ffmpeg and numpy), then
      node scripts/encode-samples.mjs public/samples/chicken-horn-v1
-     (the same for tuba → chicken-tuba-v1, basstrombone → chicken-basstrombone-v1, bassoon, oboe and clarinet)
+     (the same for tuba → chicken-tuba-v1, basstrombone → chicken-basstrombone-v1, bassoon, oboe, clarinet and harmonica)
 Pass layers or stems to prepare only those: python3 scripts/prepare-wind-recordings.py horn pp mf   or   horn horn-ff-48
 Source: University of Iowa Electronic Music Studios, Musical Instrument Samples (MIS): "freely available ... and may be
 downloaded and used for any projects, without restrictions" (https://theremin.music.uiowa.edu/MIS.html). Two kinds of
@@ -11,6 +12,9 @@ source file:
   runs: one file per octave with the notes one after the other, a short silence between them (the pre-2012 recordings,
     `Horn.pp.C4B4.aiff`, in a zip per dynamic or each on its own, `dir`): the file is cut at its deepest dips into as many notes as its name says, and
     each note's measured pitch must be its own (within 60 cents) or nothing is written.
+An instrument from elsewhere names its `site`, `source` and `terms` (the Harmônica: the VCSL's Hohner Special 20 in C,
+one note per file, named an octave under the MIDI convention used here: `shift`; a layer's `missing` notes are not
+asked for).
 Each note: summed to mono at 32 kHz, cut a few milliseconds before the attack, its sustain levelled (the same loudness
 on every note and every layer: the game makes a layer loud or soft, the layer gives the colour) and made loopable: a held
 note in the game loops `loop_start` … `loop_end` (seconds from the file's start), and the last LOOP_FADE seconds before
@@ -44,6 +48,10 @@ LAYERS = ["pp", "mf", "ff"]
 PRE = 0.003  # seconds kept before the attack
 LOOP_FADE = 0.1
 LEVEL = 0.16  # the sustain's RMS on every note
+
+IOWA = {"site": SITE, "source": "University of Iowa Electronic Music Studios, Musical Instrument Samples",
+        "terms": "freely available and may be downloaded and used for any projects, without restrictions"}
+VCSL_HARMONICA = "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/"
 
 # Each instrument: its bank folder and file prefix, its page, and per layer where its notes come from. `notes`: the
 # notes to keep (one every minor third, so no note of the game is played more than a semitone and a half from a
@@ -117,6 +125,20 @@ INSTRUMENTS = {
             for layer in LAYERS
         },
     },
+    # the Harmônica: a Hohner Special 20 in C (a ten-hole diatonic) from the VCSL, its ten blow notes (C4 E4 G4 … C7,
+    # holes 1 to 10) played soft and normal: pp and mf (no loud take; mf plays the loud notes too). Normal has no G4
+    "harmonica": {
+        "bank": "chicken-harmonica-v1", "prefix": "harmonica",
+        "site": "https://raw.githubusercontent.com/sgossner/VCSL/master/",
+        "source": "Versilian Community Sample Library (VCSL), Hohner Special 20 in C",
+        "terms": "CC0 1.0 (public domain)",
+        "pages": ["https://versilian-studios.com/vcsl/", "https://github.com/sgossner/VCSL"],
+        "notes": [60, 64, 67, 72, 76, 79, 84, 88, 91, 96],
+        "layers": {
+            "pp": {"note": VCSL_HARMONICA + "Soft/Hohner-Special20_Soft_{name}.wav", "shift": -12},
+            "mf": {"note": VCSL_HARMONICA + "Normal/Hohner-Special20_Normal_{name}.wav", "shift": -12, "missing": [67]},
+        },
+    },
 }
 
 
@@ -160,9 +182,9 @@ def cents_off(x, midi):
     return round(1200 * np.log2((RATE / period) / f), 1)
 
 
-def fetch(path):
+def fetch(path, site=SITE):
     """A source file (kept in $WIND_SOURCE_CACHE when it is set, so a second run does not download it again)."""
-    url = SITE + path
+    url = site + path
     folder = os.environ.get("WIND_SOURCE_CACHE") or os.environ.get("HORN_SOURCE_CACHE")
     cache = pathlib.Path(folder) / url.rsplit("/", 1)[1] if folder else None
     if cache and cache.exists():
@@ -356,11 +378,13 @@ def write(dest, stem, y):
                     str(dest / f"{stem}.wav")], input=pcm, check=True)
 
 
-def sources(layer, spec, keep):
+def sources(layer, spec, keep, site=SITE):
     """(midi, url, the source's bytes, the note's samples) for each note of the layer in `keep`."""
     if "note" in spec:
         for midi in keep:
-            url, data = fetch(spec["note"].format(name=name(midi)))
+            if midi in spec.get("missing", ()):
+                continue
+            url, data = fetch(spec["note"].format(name=name(midi + spec.get("shift", 0))), site)
             yield midi, url, data, decode(data)
         return
     if "dir" in spec:
@@ -370,12 +394,12 @@ def sources(layer, spec, keep):
             wanted = [m for m in keep if lo <= m <= hi]
             if not wanted:
                 continue
-            url, raw = fetch(spec["dir"] + file)
+            url, raw = fetch(spec["dir"] + file, site)
             for midi, x in split_runs(decode(raw), lo, hi, spec.get("pitch", False)):
                 if midi in wanted:
                     yield midi, url, raw, x
         return
-    url, data = fetch(spec["zip"])
+    url, data = fetch(spec["zip"], site)
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         for file in spec["runs"]:
             lo, hi = run_range(file)
@@ -401,7 +425,7 @@ def prepare(inst, chosen):
         if not spec:
             continue
         keep = [m for m in cfg["notes"] if not chosen or layer in chosen or f"{cfg['prefix']}-{layer}-{m}" in chosen]
-        for midi, url, data, x in sources(layer, spec, keep):
+        for midi, url, data, x in sources(layer, spec, keep, cfg.get("site", SITE)):
             stem = f"{cfg['prefix']}-{layer}-{midi}"
             try:
                 y, cents, loop_start, loop_end, how_alike = loopable(x, midi)
@@ -423,8 +447,7 @@ def prepare(inst, chosen):
             done[record["file"]] = record
     order = {layer: i for i, layer in enumerate(LAYERS)}
     recordings = sorted(done.values(), key=lambda r: (order[r["layer"]], r["midi"]))
-    manifest = {"source": "University of Iowa Electronic Music Studios, Musical Instrument Samples",
-                "terms": "freely available and may be downloaded and used for any projects, without restrictions",
+    manifest = {"source": cfg.get("source", IOWA["source"]), "terms": cfg.get("terms", IOWA["terms"]),
                 "pages": cfg["pages"], "layers": [layer for layer in LAYERS if any(r["layer"] == layer for r in recordings)],
                 "recordings": recordings}
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")

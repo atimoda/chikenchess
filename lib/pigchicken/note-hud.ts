@@ -26,6 +26,7 @@ const STYLES: Partial<Record<ItemId, { style: NoteStyle; color: string }>> = {
   bassoon: { style: 'dots', color: NOTE_CYAN },
   oboe: { style: 'dots', color: NOTE_CYAN },
   clarinet: { style: 'dots', color: NOTE_CYAN },
+  harmonica: { style: 'dots', color: NOTE_CYAN },
   balalaika: { style: 'trios', color: NOTE_CYAN },
   iberian: { style: 'dots', color: NOTE_CYAN },
   elgar: { style: 'dots', color: NOTE_CYAN },
