@@ -17,6 +17,8 @@ export const BREED_RARITY: Record<string, Rarity> = {
   'raposa-vermelha': 'comum', 'raposa-cinzenta': 'incomum', 'raposa-corsac': 'incomum', 'raposa-deserto': 'incomum',
   'raposa-prateada': 'rara', 'raposa-artico': 'rara', 'raposa-tibetana': 'rara',
   'raposa-marmorizada': 'epica', 'raposa-feneco': 'epica', 'raposa-morcego': 'epica',
+  'humano-mulher': 'comum', 'humano-homem': 'comum', 'humano-menina': 'comum', 'humano-menino': 'comum',
+  'humano-mulher-zumbi': 'incomum', 'humano-homem-zumbi': 'incomum', 'humano-menina-zumbi': 'incomum', 'humano-menino-zumbi': 'incomum',
 }
 // exceptions per part (slot:variant)
 export const ITEM_RARITY: Partial<Record<`${ChickenSlot}:${string}`, Rarity>> = {

@@ -15,6 +15,7 @@ import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
 import { speciesParams, type BirdSpecies } from './species'
 import { variantClass } from './beast-art'
 import { armMarkup, type ArmsSpec } from './arm-rig'
+import { HUMAN_SKEL, humanBlend, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanIdle, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, type HumanJoints, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
 import { CHICKEN_CLUCKS, CHICKEN_PARAMS, CHICKEN_PX_PARAMS, CHICKEN_VOICES, SCALE_BASE, chickenClucks, type ChickenParams } from './params'
 import { getChickenConfig, subscribeChickenConfig, type ChickenConfig } from './config'
 import { barPoint, bodyHeight, poseOf } from './body-frame'
@@ -326,6 +327,7 @@ const SVG_MARKUP = `
   <g data-part="root" style="pointer-events: visiblePainted; cursor: grab; touch-action: none">
     ${AURA_MARKUP}
     ${legMarkup('Back', -26)}${legMarkup('Front', -14)}
+    <g data-part="humBack"></g>
     <g data-part="body">
       <g data-part="wingBack"><g data-part="artWingBack"></g><g data-part="heldOff" style="display:none"></g></g>
       <g data-part="tail"><g data-part="artTail"></g></g>
@@ -345,6 +347,7 @@ const SVG_MARKUP = `
       <g data-part="heldPivot" transform="translate(14 -120)"><g data-part="held"><path data-part="heldString" fill="none" stroke="#e8e2d0" stroke-width="1.2" stroke-linejoin="round" style="display:none"/><g data-part="heldArrow" style="display:none"></g><g data-part="heldArt"></g><g data-part="heldBow" style="display:none">${BOW_MARKUP}</g></g></g>
       ${XRAY_BODY}
     </g>
+    <g data-part="humFront"></g>
   </g>`
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
@@ -389,7 +392,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   host.appendChild(svg)
   const part = (name: string) => svg.querySelector(`[data-part="${name}"]`) as SVGGraphicsElement
   const el: Record<string, SVGGraphicsElement> = {}
-  ;['shadow', 'hpBar', 'hpFill', 'root', 'body', 'wingBack', 'tail', 'neck', 'artNeck', 'head', 'wing', 'sclera', 'pupil', 'lid', 'heldPivot', 'held', 'heldString', 'heldArrow', 'heldArt', 'heldOff', 'heldBow', 'aura', 'fizz', 'halo', 'bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead', 'xraySocket', 'artWingBack', 'artTail', 'artTorso', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artWing', 'armF', 'armB'].forEach(n => { el[n] = part(n) })
+  ;['shadow', 'hpBar', 'hpFill', 'root', 'body', 'wingBack', 'tail', 'neck', 'artNeck', 'head', 'wing', 'sclera', 'pupil', 'lid', 'heldPivot', 'held', 'heldString', 'heldArrow', 'heldArt', 'heldOff', 'heldBow', 'aura', 'fizz', 'halo', 'bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead', 'xraySocket', 'artWingBack', 'artTail', 'artTorso', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artWing', 'armF', 'armB', 'humBack', 'humFront'].forEach(n => { el[n] = part(n) })
   ;(['F', 'B'] as const).forEach(k => {
     const n = k === 'F' ? 'Front' : 'Back'
     el['leg' + k] = part('leg' + n); el['tib' + k] = part('tib' + n); el['shin' + k] = part('shin' + n); el['toe' + k] = part('toe' + n); el['wrap' + k] = part('leg' + n + 'Wrap')
@@ -425,10 +428,17 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let heldBase: [number, number] = [PIV.wing[0], PIV.wing[1]], otherHand = 0
   // where the other arm (the back wing) rests, from the near one; the strong blow's charge with an empty hand (0..1)
   let backOffset: [number, number] = [-4, -2], bareCharge: number | null = null
+  // a person (humanoid.ts): the figure is drawn on its own skeleton, in two layers around the chicken's body, which
+  // stays undrawn to carry the held item and to say where the hands go. p: the walk's phase; key, from, mix: the
+  // movement on screen and the blend from the pose the last one left; hold, holdB: how much each hand follows the item;
+  // grip, gripA: how far out of the shoulder an item held by its handle is carried (0..1), and the aim it goes along
+  let human: HumanSpec | null = null, humNodes: HumanNode[] = []
+  const humEls = new Map<string, Element>()
+  const hum = { p: 0, key: '', from: null as HumanPose | null, mix: 1, pose: null as HumanPose | null, hold: 0, holdB: 0, grip: 0, gripA: 0, gripOut: 0, blink: false, J: null as HumanJoints | null, shift: [0, 0] as [number, number] }
   const tailBlow = () => !!swingNow?.bare && (species ?? lookSpecies) === 'fox'
   // Pig and Ken (not the chicken, not a chick): they move like mammals
   // (their Filhotes too: the leitão and the raposinha draw their own eyes, the chick does not)
-  const beast = () => { const sp = species ?? lookSpecies; return sp === 'pig' || sp === 'fox' || ownEyes }
+  const beast = () => { const sp = species ?? lookSpecies; return sp === 'pig' || sp === 'fox' || sp === 'human' || ownEyes }
   // each leg moved along her body (rig units) by legs.shape
   const legDx = { F: 0, B: 0 }
   // her voice: the breed of her beak, if that breed has clucks of its own (params.ts CHICKEN_VOICES)
@@ -436,11 +446,15 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   function paintLook(look: ChickenLook) {
     voice = look.beak
     const A = ownArt ?? lookArt(look)
-    const set = (name: string, html: string | undefined) => { part(name).innerHTML = html ?? '' }
+    // a person's body: none of the chicken's parts is drawn (the parts a person has not, a beak, a tail, are another's)
+    const person = humanSpec(A), wasHuman = !!human
+    human = person
+    const set = (name: string, html: string | undefined) => { part(name).innerHTML = person ? '' : html ?? '' }
     set('artComb', A.comb.svg); set('artFace', A.face.svg); set('artBeak', A.beak.svg); set('artWattle', A.wattle.svg)
     set('artNeck', A.neck.svg); set('artTorso', A.torso.svg); set('artTail', A.tail.svg); set('artWing', A.wing.svg)
     set('artWingBack', A.wing.arms ? '' : A.wing.backSvg ?? `<path d="${A.wing.backPath ?? LOOK_ART.WING}" fill="${A.wing.back}"/>`)
-    arms = A.wing.arms ?? null
+    paintHuman()
+    arms = person ? null : A.wing.arms ?? null
     if (!arms) { el.armF.innerHTML = ''; el.armB.innerHTML = '' }
     // Pig's and Ken's other arm is drawn in front of the body, a little behind the near one (both arms show)
     backOffset = A.wing.backOffset ?? [-4, -2]
@@ -452,20 +466,26 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     el.xraySocket.setAttribute('cx', String(eyeAt.x)); el.xraySocket.setAttribute('cy', String(eyeAt.y))
     const legs = A.legs
     ;([['wrapF', legs.front], ['wrapB', legs.back]] as const).forEach(([w, c]) => {
+      // (a person's legs are the humanoid's own: the chicken's are hidden)
+      el[w].style.display = person ? 'none' : ''
+      if (!c) return
       el[w].querySelectorAll('.c-drum').forEach(p => p.setAttribute('stroke', c.drum))
       el[w].querySelectorAll('.c-shank').forEach(p => p.setAttribute('stroke', c.shank))
     })
     el.lid.setAttribute('fill', A.face.lid ?? '#f7b21b')
     tailSwing = A.tail.swing ?? 1
-    const h = A.wing.hand ?? [CHICKEN_HAND.x, CHICKEN_HAND.y]
+    // (a person's hand hangs from the shoulder by her own arm's length)
+    const h = person ? [PIV.wing[0], PIV.wing[1] + (HUMAN_SKEL[person.skel].upper + HUMAN_SKEL[person.skel].fore) * 0.97] : A.wing.hand ?? [CHICKEN_HAND.x, CHICKEN_HAND.y]
     armTip.x = h[0]; armTip.y = h[1]; armTip.dx = h[0] - PIV.wing[0]; armTip.dy = h[1] - PIV.wing[1]
     armTip.deg = Math.atan2(armTip.dy, armTip.dx) * 180 / Math.PI; armTip.len = Math.hypot(armTip.dx, armTip.dy)
-    ownEyes = !!A.face.ownEyes
-    heldBase = [PIV.wing[0], PIV.wing[1] + (A.wing.holdDrop ?? 0)]
+    ownEyes = !!person || !!A.face.ownEyes
+    // (a person carries things at her chest, under the big head)
+    heldBase = [PIV.wing[0], PIV.wing[1] + (person ? HUMAN_SKEL[person.skel].headR * 0.4 : A.wing.holdDrop ?? 0)]
     el.heldPivot.setAttribute('transform', `translate(${heldBase[0]} ${heldBase[1]})`)
     const klass = ownArt ? 'galinha' : variantClass(look.torso)
-    const nextSpecies: BirdSpecies | undefined = klass === 'porco' ? 'pig' : klass === 'raposa' ? 'fox' : undefined
-    if (nextSpecies !== lookSpecies) { lookSpecies = nextSpecies; if (paramsReady) resize() }
+    const nextSpecies: BirdSpecies | undefined = klass === 'porco' ? 'pig' : klass === 'raposa' ? 'fox' : klass === 'humano' && person ? 'human' : undefined
+    // (a child as a Kid keeps a person's size: resize reads it)
+    if (nextSpecies !== lookSpecies || wasHuman !== !!person) { lookSpecies = nextSpecies; if (paramsReady) { resize(); paintXray(xrayOn) } }
     ;['sclera', 'pupil', 'lid'].forEach(n => { el[n].style.display = ownEyes ? 'none' : '' })
     // legs drawn their own way: thicker strokes, a foot (hoof, paw) in place of the toes, each leg moved along the body
     ;([['wrapF', 'F', legs.front], ['wrapB', 'B', legs.back]] as const).forEach(([w, k, c]) => {
@@ -477,11 +497,21 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const own = toe.querySelector('[data-foot]')
       if (own) own.remove()
       ;(shanks[1] as SVGElement | undefined)?.style.setProperty('display', sh?.foot ? 'none' : '')
-      if (sh?.foot) toe.insertAdjacentHTML('beforeend', `<g data-foot transform="translate(${PIV['toe' + k][0]} ${PIV['toe' + k][1]})">${sh.foot.replaceAll('FILL', c.shank)}</g>`)
+      if (sh?.foot && c) toe.insertAdjacentHTML('beforeend', `<g data-foot transform="translate(${PIV['toe' + k][0]} ${PIV['toe' + k][1]})">${sh.foot.replaceAll('FILL', c.shank)}</g>`)
       legDx[k] = (k === 'F' ? sh?.dxFront : sh?.dxBack) ?? 0
     })
-    const m = A.beak.mouth
+    const m = person ? undefined : A.beak.mouth
     mouthAt = m ? { x: m[0], y: m[1] } : CHICKEN_MOUTH
+  }
+  // the person's pieces, drawn once: each frame only what a pose changes is set on them (humanRender)
+  function paintHuman() {
+    humEls.clear()
+    hum.pose = null; hum.from = null; hum.J = null; hum.blink = false
+    if (!human) { humNodes = []; el.humBack.innerHTML = ''; el.humFront.innerHTML = ''; return }
+    humNodes = humanNodes(human)
+    const J = humanSolve(HUMAN_SKEL[human.skel], humanIdle(human, 0))
+    el.humBack.innerHTML = humanMarkup(humNodes, J, 'back'); el.humFront.innerHTML = humanMarkup(humNodes, J, 'front')
+    ;[el.humBack, el.humFront].forEach(g => g.querySelectorAll('[data-h]').forEach(n => humEls.set(n.getAttribute('data-h')!, n)))
   }
   // central configuration (config.ts): params and look follow it live, including the Pátio's draft
   let config: ChickenConfig = getChickenConfig()
@@ -536,6 +566,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     Object.assign(R, P)
     CHICKEN_PX_PARAMS.forEach(k => { (R as any)[k] = (P as any)[k] * vf })
     R.scale = P.scale * SCALE_BASE * vf
+    // a child as a Kid moves like every Kid, and is drawn the size of a person (its own skeleton is already small)
+    if (human && species === 'chick') R.scale = (config.params.scale ?? CHICKEN_PARAMS.scale) * (config.classes.human?.factors.scale ?? 1) * SCALE_BASE * vf
     if (S.grounded && !S.plat && !S.cl) S.y = groundY
     // clinging, S.x is her distance along the surface (the limits' walls can be taller than the screen)
     if (!S.cl) S.x = clamp(S.x, 40 * R.scale, W - 40 * R.scale)
@@ -616,7 +648,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   function sfx(ev: string) {
     const v = (R as any)['sfx_' + ev] as string | undefined
     actx = sharedAudio.ctx
-    if (!v || !actx || !controls.sound || R.volume <= 0 || opts.ghost) return
+    if (!v || !actx || !controls.sound || R.volume <= 0 || opts.ghost || human) return
     const cats = v === 'all' ? Object.keys(CHICKEN_CLUCKS).filter(c => (R as any)['snd_' + c]) : [v]
     const ready = (c: string) => chickenClucks(voice, c).filter(n => buffers[n])
     // byType: draw the type first, so every type has the same chance however many samples it has
@@ -1894,7 +1926,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     ;(['wrapF', 'wrapB'] as const).forEach(n => (on ? el[n].setAttribute('filter', 'url(#chk-xrayBone)') : el[n].removeAttribute('filter')))
     // one glow around her whole shape (the bones' too), like the shocked ones' on the canvas
     if (on) el.root.setAttribute('filter', 'url(#chk-xrayGlow)'); else el.root.removeAttribute('filter')
-    ;['bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead'].forEach(n => { el[n].style.display = on ? '' : 'none' })
+    // (a person has no chicken's bones: only the dark shape and the glow)
+    ;['bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead'].forEach(n => { el[n].style.display = on && !human ? '' : 'none' })
+    ;(['humBack', 'humFront'] as const).forEach(n => (on ? el[n].setAttribute('filter', 'url(#chk-xray)') : el[n].removeAttribute('filter')))
     ;['sclera', 'pupil', 'lid'].forEach(n => { el[n].style.visibility = on ? 'hidden' : '' })
   }
   const local = (x: number, y: number) => camZoom === 1 ? { x, y } : { x: W / 2 + (x - W / 2) / camZoom, y: H / 2 + (y - H / 2) / camZoom }
@@ -2169,7 +2203,26 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (game.buddha > 0) lid = Math.max(lid, 0.45)
     pose.lid = lid
     pose.shiftY = shiftY
+    if (human) humanAnimate(dt, st, speed)
     render()
+  }
+  // A person's pose for the engine's state (humanoid.ts): the walks run with the ground she covers, so the feet do
+  // not slide; a change of movement blends from the pose the last one left
+  function humanAnimate(dt: number, st: string, speed: number) {
+    const v = human!, sk = HUMAN_SKEL[v.skel]
+    const state = S.shocking || S.cl?.shock ? 'shock' : st, moving = speed > 5
+    // along a wall or a ceiling she goes crouched, leaning as the grab asks
+    const wall = state === 'cling' && moving
+    const gait = wall ? 'crouch' : humanGaitOf(v, state, moving)
+    if (gait) hum.p = (((hum.p + (S.vx * S.face < 0 ? -1 : 1) * speed * dt / Math.max(1, humanGaitDistance(gait, sk) * R.scale)) % 1) + 1) % 1
+    let target = wall ? humanGait('crouch', hum.p, v) : humanStatePose(v, { state, moving, vy: S.vy, tilt: S.cl?.tilt ?? 0, p: hum.p, t: frameNow / 1000 })
+    if (wall) target = { ...target, lean: target.lean + clamp(S.cl?.tilt ?? 0, -70, 70) }
+    // the Bicada is a headbutt: the body goes back while it is pulled and forward when it goes
+    if (peckNow) target = { ...target, lean: target.lean - clamp(peckNow.pull / NECK_LEN, 0, 1) * 12 + peckNow.thrust * 26, head: target.head + peckNow.thrust * 10 }
+    const key = gait ?? state
+    if (key !== hum.key) { hum.key = key; hum.from = hum.pose; hum.mix = hum.pose ? 0 : 1 }
+    hum.mix = Math.min(1, hum.mix + dt / 0.14)
+    hum.pose = hum.mix < 1 && hum.from ? humanBlend(hum.from, target, smooth(hum.mix)) : target
   }
 
   // grabbing / letting go a wall swings the drawing from the old pose into the new one
@@ -2208,7 +2261,17 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     el.neck.setAttribute('transform', rot('neck', pose.neck))
     el.head.setAttribute('transform', rot('head', pose.head))
     el.artNeck.removeAttribute('transform')
-    if (peckNow) {
+    // a person: the chicken's body (undrawn) rides on her near shoulder and its head on her mouth, so a held item and
+    // an instrument at the mouth sit where they should
+    if (human) {
+      const J = hum.J = humanSolve(HUMAN_SKEL[human.skel], hum.pose ?? humanIdle(human, 0))
+      const tx = J.shoulderF[0] - PIV.wing[0], ty = J.shoulderF[1] - PIV.wing[1]
+      hum.shift = [tx, ty]
+      el.body.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)})`)
+      el.neck.removeAttribute('transform')
+      el.head.setAttribute('transform', `translate(${(J.mouth[0] - tx - mouthAt.x).toFixed(2)} ${(J.mouth[1] - ty - mouthAt.y).toFixed(2)})`)
+    }
+    if (peckNow && !human) {
       // Compress the neck toward its base on press; on release extend the same
       // chain along the screen aim. The head keeps its size and turns with the beak.
       const p = peckNow, a = rigAngle(p.angle * DEG), u = p.thrust
@@ -2387,17 +2450,35 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       el.heldOff.setAttribute('transform', `translate(${armTip.x} ${armTip.y}) rotate(${off.angle.toFixed(1)}) translate(${(-off.gripX).toFixed(2)} ${(-off.gripY).toFixed(2)})`)
     }
     // Ken's Rabada: the tail sweeps down and forward, under her, and back
-    if (arms) {
+    if (arms || human) {
       // the strong blow (charging and swinging) goes with the other hand: with an item, or Pig's chain (Ken's own
       // strong blow is the tail). The wing and the item move to that arm's shoulder, so the blow turns around it
-      const heavy = !!swingNow?.heavy || !!heldItem?.charging || (bareCharge !== null && !heldItem)
-      const handBlow = heavy && !(!heldItem && (species ?? lookSpecies) === 'fox')
-      otherHand += ((handBlow ? 1 : 0) - otherHand) * Math.min(1, frameDt * 14)
-      if (otherHand < 0.002) otherHand = 0
+      // (a person keeps the item in the same hand)
+      let handBlow = false, humFar = false
+      if (arms) {
+        const heavy = !!swingNow?.heavy || !!heldItem?.charging || (bareCharge !== null && !heldItem)
+        handBlow = heavy && !(!heldItem && (species ?? lookSpecies) === 'fox')
+        otherHand += ((handBlow ? 1 : 0) - otherHand) * Math.min(1, frameDt * 14)
+        if (otherHand < 0.002) otherHand = 0
+        const sx = (arms.back.shoulder[0] - arms.front.shoulder[0]) * otherHand, sy = (arms.back.shoulder[1] - arms.front.shoulder[1]) * otherHand
+        el.heldPivot.setAttribute('transform', `translate(${(heldBase[0] + sx).toFixed(2)} ${(heldBase[1] + sy).toFixed(2)})`)
+        if (otherHand > 0) el.wing.setAttribute('transform', `translate(${sx.toFixed(2)} ${sy.toFixed(2)}) ${el.wing.getAttribute('transform') ?? ''}`)
+      } else if (human) {
+        // an item the chicken carries on her shoulder under the wing (a pistol, a rifle): a person holds it out in her
+        // hand, along the aim. So does one whose hand point is the wing's and out of an arm's reach (humFar). The
+        // blow's wing goes with it, so the item stays in the hand as it leaves for a swing
+        const sk = HUMAN_SKEL[human.skel], arm = sk.upper + sk.fore
+        humFar = !!rig?.hand && rig.at !== 'mouth' && Math.hypot(rig.hand.x - pivX, rig.hand.y - pivY) > arm
+        const plain = !!heldItem && !swingNow && !heldItem.back && (!rig || (humFar && rig.at !== 'mouth')) && !staff && !heldItem.atHand && !consumable && !bow && !heldItem.throwing
+        if (plain) { hum.gripA = heldA / DEG; hum.gripOut = Math.max(0, arm * 0.66 - Math.hypot(pivX, pivY)) }
+        hum.grip += ((plain ? 1 : 0) - hum.grip) * Math.min(1, frameDt * 14)
+        if (hum.grip < 0.002) hum.grip = 0
+        const out = hum.gripOut * hum.grip
+        const sx = Math.cos(hum.gripA) * out, sy = Math.sin(hum.gripA) * out
+        el.heldPivot.setAttribute('transform', `translate(${(heldBase[0] + sx).toFixed(2)} ${(heldBase[1] + sy).toFixed(2)})`)
+        if (hum.grip > 0) el.wing.setAttribute('transform', `translate(${sx.toFixed(2)} ${sy.toFixed(2)}) ${el.wing.getAttribute('transform') ?? ''}`)
+      }
       const backHolds = !!heldItem?.swap !== handBlow
-      const sx = (arms.back.shoulder[0] - arms.front.shoulder[0]) * otherHand, sy = (arms.back.shoulder[1] - arms.front.shoulder[1]) * otherHand
-      el.heldPivot.setAttribute('transform', `translate(${(heldBase[0] + sx).toFixed(2)} ${(heldBase[1] + sy).toFixed(2)})`)
-      if (otherHand > 0) el.wing.setAttribute('transform', `translate(${sx.toFixed(2)} ${sy.toFixed(2)}) ${el.wing.getAttribute('transform') ?? ''}`)
       const map = (node: SVGGraphicsElement, x: number, y: number): [number, number] => {
         const m = node.transform.baseVal.consolidate()?.matrix
         return m ? [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] : [x, y]
@@ -2418,12 +2499,22 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const second = onHeld && rig?.back ? itemPt(rig.back.x, rig.back.y)
         : heldItem?.back ? tipOf(el.wingBack)
         : onHeld && staff?.grip2 ? itemPt(staff.grip2.x, staff.grip2.y) : null
-      // "Segurar com a outra mão": the back arm takes the item and the front one is the second hand (the strong blow
-      // turns it round once more)
-      const f = backHolds ? second ?? arms.front.rest : main
-      const b = backHolds ? main : second ?? arms.back.rest
-      el.armF.innerHTML = armMarkup(arms.front, f[0], f[1])
-      el.armB.innerHTML = armMarkup(arms.back, b[0], b[1])
+      if (arms) {
+        // "Segurar com a outra mão": the back arm takes the item and the front one is the second hand (the strong blow
+        // turns it round once more)
+        const f = backHolds ? second ?? arms.front.rest : main
+        const b = backHolds ? main : second ?? arms.back.rest
+        el.armF.innerHTML = armMarkup(arms.front, f[0], f[1])
+        el.armB.innerHTML = armMarkup(arms.back, b[0], b[1])
+      } else {
+        // a person: a hand with something to hold or a blow to give goes there (the elbow bends to reach it); with
+        // nothing, the arms are the movement's own. The second staff rides in the far hand
+        const busy = !!heldItem || !!swingNow || bareCharge !== null
+        const far = second ?? (off ? tipOf(el.wingBack) : null)
+        // (the item held by its handle: the hand on it, going back with its kick)
+        const near = onHeld && !swingNow && (humFar || (!rig && hum.grip > 0.5)) ? itemPt(0, 0) : main
+        humanRender(busy ? (backHolds ? far : near) : null, busy ? (backHolds ? near : far) : null)
+      }
     }
     // Ken's Planagem (gliding, Jump held in the air): the tail raised and spinning like a rotor
     const rotor = (species ?? lookSpecies) === 'fox' && S.state === 'fly'
@@ -2466,6 +2557,31 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     el.shadow.setAttribute('rx', (58 * s * shrink).toFixed(1)); el.shadow.setAttribute('ry', (6 * s * shrink).toFixed(1))
   }
 
+  const humLast: { F: [number, number] | null; B: [number, number] | null } = { F: null, B: null }
+  // The person on screen: her joints in this frame's pose, each hand going to its point (the chicken's body frame;
+  // null: the arm is the movement's own), and only what changed set on her pieces
+  function humanRender(toF: [number, number] | null, toB: [number, number] | null) {
+    const v = human!, sk = HUMAN_SKEL[v.skel], base = hum.pose ?? humanIdle(v, 0), J0 = hum.J ?? humanSolve(sk, base)
+    const k = Math.min(1, frameDt * 14)
+    hum.hold += ((toF ? 1 : 0) - hum.hold) * k; hum.holdB += ((toB ? 1 : 0) - hum.holdB) * k
+    const [tx, ty] = hum.shift
+    // a hand leaving its point goes back to the arm's own pose from where it was
+    if (toF) humLast.F = [toF[0] + tx, toF[1] + ty]
+    if (toB) humLast.B = [toB[0] + tx, toB[1] + ty]
+    const reach = (w: number, wrist: [number, number], at: [number, number] | null): [number, number] | null =>
+      w < 0.01 || !at ? null : [wrist[0] + (at[0] - wrist[0]) * w, wrist[1] + (at[1] - wrist[1]) * w]
+    const f = reach(hum.hold, J0.wristF, humLast.F), b = reach(hum.holdB, J0.wristB, humLast.B)
+    const J = f || b ? humanSolve(sk, { ...base, armF: { ...base.armF, to: f }, armB: { ...base.armB, to: b } }) : J0
+    for (const n of humNodes) {
+      const e = humEls.get(n.key)
+      if (!e) continue
+      const attrs = n.dyn(J)
+      for (const a in attrs) e.setAttribute(a, attrs[a])
+    }
+    // the eyes close with the chicken's (blinking, brooding)
+    const closed = pose.lid > 0.5
+    if (closed !== hum.blink) { hum.blink = closed; const face = humEls.get('face'); if (face) face.innerHTML = humanFaceArt(v, { blink: closed ? 1 : 0 }) }
+  }
   let last = performance.now(), raf = 0, tagT = 0
   // ---------- remote (an online player's chicken) ----------
   let remote: (() => ChickenRemote | null) | null = null

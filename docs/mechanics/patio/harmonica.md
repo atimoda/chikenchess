@@ -2,7 +2,7 @@
 
 Parte do [índice de mecânica](../../../GAME_MECHANICS.md) e das [escalas dos instrumentos](instrument-scales.md). Código: item `harmonica` em `lib/pigchicken/items.ts`, escala `HarmonicaScale` e `harmonicaLayout` em `lib/pigchicken/instrument-scales.ts` (número da forma `blowFrom` em `scale-params.ts`, desenho `drawHarmonica` em `components/pigchicken/draw/scale-fan.ts`), `slideTo` e `breathStep` em `lib/pigchicken/sustain-note.ts`, ligação em `combat.ts` (`tones(d).way/inhale/cluster`, `Sustain.way/inhale`, `spendBreath`, `shotNotes`, `pushBack` em `shoot`), voz `harmonica` em `lib/pigchicken/synth.ts` (síntese de reserva) e o tocador de sopros gravados `lib/pigchicken/wind-play.ts` ([horn.md](horn.md)), números do banco em `lib/pigchicken/harmonica-samples.ts`, banco `public/samples/chicken-harmonica-v1` (preparado por `scripts/prepare-wind-recordings.py harmonica`), arte em `lib/pigchicken/art.ts`. Testes em `tests/pigchicken-harmonica.cases.cjs`.
 
-## 03/12, v2.23.0
+## 04/12, v2.24.0
 
 ### Escala Gaita
 
@@ -27,7 +27,7 @@ Uma gaita diatônica de dez furos (afinação Richter, como a Hohner Special 20)
 
 - Família Palhetas livres, ficha da Pistola (som de equipar e de troca de escala da Pistola), escala Gaita como única escala, notas da escala da zona, arpejador desligado, nota de 0,3 s, 8 por segundo, pente de 20 notas que voltam sozinhas, projétil dano 12, velocidade 900. **Nota sustentada no clique** e **Ligadura** ligadas, Fôlego 5 s, Slide máximo 2 semitons, sem vibrato, sem Volume pela distância (1 a 1: o alcance escolhe soprar ou puxar, a força vem do estado).
 - **Dinâmica pelo estado:** regra geral. Notas simultâneas: 3 furos Chocando, 2 Agachado, 1 nos outros estados (o acorde ritmado de trem agachando). Editável em Itens → Dinâmica pelo estado ([stance-dynamics.md](stance-dynamics.md)).
-- Segura na boca, as duas asas em concha em volta. Mira espacial: anel de pontos. Almas: conta como sopro (item e voz). Rebate: as notas do acorde. Não tem suporte no Pátio padrão: entra por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto.
+- Segura na boca, as duas asas em concha em volta. Mira espacial: anel de pontos. Almas: conta como sopro (item e voz). Rebate: as notas do acorde. Não tem suporte no Pátio padrão: entra por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto. Na Sala de armas e instrumentos fica na estante dos sopros (migração `202612040003_example_layouts.sql`; [lobbies.md](lobbies.md)).
 - **Som gravado** (Versilian Community Sample Library, VCSL, CC0; detalhes em `public/samples/README.md`): uma Hohner Special 20 em Dó, os dez furos soprados (Dó4 a Dó7) tocados suave (pp, 10 gravações) e normal (mf, 9, sem Sol4), 0,47 MB. Não há gravação forte: uma nota forte toca a normal, mais aberta. As puxadas e as outras tonalidades tocam a gravação soprada mais perto, afinada para a nota. Loop da sustentação na nota segurada. Baixado uma vez, quando a Harmônica chega na mão de alguém ou na primeira nota da voz; até lá, a voz sintetizada.
 - **Voz sintetizada** (reserva, escolhível em qualquer instrumento em Itens → Música → Voz): Harmônica (serra e quadrada pela concha das mãos, ressonância perto de 1,6 kHz, um pouco de sopro no começo).
 - **Limite do inventário:** de 42 para 43 itens ([items.md](items.md)).

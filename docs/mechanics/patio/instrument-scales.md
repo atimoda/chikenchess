@@ -89,7 +89,7 @@ Escala **Marimbula** (`marimbula`) e o instrumento do mesmo nome: madeirinhas em
 
 Escala **Registros** (`registers`): uma oitava da escala da zona num leque de folhas maiores, cortado em faixas pelo alcance da mira; cada faixa toca um registro acima, sem sair da escala. Escala do Fagote, Oboé e Clarinete; regras em [woodwinds.md](woodwinds.md).
 
-## Gaita — 03/12, v2.23.0
+## Gaita — 04/12, v2.24.0
 
 Escala **Gaita** (`harmonica`): os dez furos de uma gaita diatônica num leque pela altura da mira, cada um em dois anéis pelo alcance: longe sopra (o acorde da tônica da zona), perto puxa (as outras notas da escala). A puxada segurada só entorta para baixo; soprar empurra para trás e gasta o fôlego, puxar puxa para a frente e devolve; furos vizinhos pelas Notas simultâneas. Escala da Harmônica; regras em [harmonica.md](harmonica.md).
 

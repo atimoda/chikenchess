@@ -190,7 +190,7 @@ test('the Filhote has its own column (the chick class): factors, one of each inv
   const { speciesParams, defaultClasses, CHICK_FACTORS, CLASS_IDS } = loadTs('lib/chicken/species.ts')
   const { CHICKEN_PARAMS } = loadTs('lib/chicken/params.ts')
   const { normalizeChickenConfig } = loadTs('lib/chicken/config.ts')
-  assert.deepEqual(CLASS_IDS, ['pig', 'fox', 'chick'])
+  assert.deepEqual(CLASS_IDS, ['pig', 'fox', 'human', 'chick'])
   const d = defaultClasses()
   assert.equal(d.chick.factors.scale, CHICK_FACTORS.scale); assert.equal(d.chick.factors.maxHp, 1)
   assert.deepEqual([d.chick.invInstruments, d.chick.invWeapons, d.chick.invUtilities], [3, 3, 3])
