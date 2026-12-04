@@ -2,6 +2,7 @@
 // from the screen's sides. They live in the combat's target list (so every weapon hits them); this moves them.
 import { msg } from '../i18n'
 import type { Target } from './combat'
+import { HORDE_CHILD_SPEED, hordeSize, rollHordeBody } from '../chicken/humanoid-horde'
 
 // Original pixel aliens: a one-eyed jelly with two tentacle frames. '#' body, 'w' eye, 'o' pupil.
 export const ALIEN_FRAMES = [
@@ -52,7 +53,8 @@ export function lookSpecies(data: unknown): string | undefined {
 type Formation = { x: number; y: number; dir: number; targetY: number; speed: number; cols: number; gap: number; total: number; l?: number; r?: number }
 export type EnemyData =
   | { kind: 'alien'; f: Formation; col: number; row: number; color: string; species?: string }
-  | { kind: 'zombie'; speed: number; bit: boolean; race: string; hue: number }
+  // look, child: who it is, the person its number draws (lib/chicken/humanoid-horde.ts)
+  | { kind: 'zombie'; speed: number; bit: boolean; look: number; child?: boolean }
   // the temple's aliens (lib/pigchicken/temple.ts moves them; here they only blink and die)
   | { kind: 'temple'; species: string; color: string }
 
@@ -67,16 +69,6 @@ export type EnemyEnv = {
 
 let nextId = 1_000_000
 
-// One sprite set supports several zombie races through distinct color mutations.
-export const ZOMBIE_RACES = [
-  { id: 'moss', label: msg("Musgo"), hue: 55 },
-  { id: 'violet', label: msg("Violeta"), hue: 245 },
-  { id: 'ice', label: msg("Gelo"), hue: 170 },
-  { id: 'rust', label: msg("Ferrugem"), hue: 330 },
-  { id: 'sickly', label: msg("Amarelado"), hue: 85 },
-] as const
-
-function zombieRace() { return ZOMBIE_RACES[Math.floor(Math.random() * ZOMBIE_RACES.length)] }
 
 export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPatternDef = HORDE_ROW) {
   const { cols, gap, rows } = pattern
@@ -90,24 +82,25 @@ export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPa
   })
 }
 
+// A new zombie: a person drawn from the Vestiário's zombie parts by a number of its own (the lobby shares the number,
+// so every browser draws the same zombie), adult or child (smaller and slower).
+function newZombie(x: number, groundY: number, home: number, face: number): Target {
+  const body = rollHordeBody(), speed = (55 + Math.random() * 30) * (body.child ? HORDE_CHILD_SPEED : 1)
+  return {
+    id: nextId++, kind: 'zombie', home, x, y: groundY, ...hordeSize(body.child), hp: 60, maxHp: 60, flash: 0, wobble: 0, vx: 0, deadT: 0,
+    face, state: 'walk', animT: Math.random(), data: { kind: 'zombie', speed, bit: false, look: body.look, ...(body.child ? { child: true } : {}) },
+  }
+}
 export function spawnZombies(targets: Target[], env: EnemyEnv, count: number) {
   for (let i = 0; i < count; i++) {
     const left = i % 2 === 0
     const x = left ? env.viewL - 60 - Math.floor(i / 2) * 90 : env.viewR + 60 + Math.floor(i / 2) * 90
-    const race = zombieRace()
-    targets.push({
-      id: nextId++, kind: 'zombie', home: 0, x, y: env.groundY, w: 56, h: 160, hp: 60, maxHp: 60, flash: 0, wobble: 0, vx: 0, deadT: 0,
-      face: left ? 1 : -1, state: 'walk', animT: Math.random(), data: { kind: 'zombie', speed: 55 + Math.random() * 30, bit: false, race: race.id, hue: race.hue },
-    })
+    targets.push(newZombie(x, env.groundY, 0, left ? 1 : -1))
   }
 }
 
 export function spawnZombieAt(targets: Target[], x: number, groundY: number) {
-  const race = zombieRace()
-  targets.push({
-    id: nextId++, kind: 'zombie', home: x, x, y: groundY, w: 56, h: 160, hp: 60, maxHp: 60, flash: 0, wobble: 0, vx: 0, deadT: 0,
-    face: Math.random() < 0.5 ? 1 : -1, state: 'walk', animT: Math.random(), data: { kind: 'zombie', speed: 55 + Math.random() * 30, bit: false, race: race.id, hue: race.hue },
-  })
+  targets.push(newZombie(x, groundY, x, Math.random() < 0.5 ? 1 : -1))
 }
 
 export const ZOMBIE_TIMES = { attack: 0.7, bite: 0.45, hurt: 0.35, dead: 1.2, fade: 0.6 }

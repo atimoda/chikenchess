@@ -6,7 +6,7 @@ import { BEAST_BREEDS } from './beast-art'
 import { HEN_BREEDS } from './hen-breeds'
 import { msg } from '../i18n'
 import { armMarkup, type ArmsSpec } from './arm-rig'
-import { HUMAN_BREEDS, humanFigure, humanHead, humanSpec, type HumanPart } from './humanoid'
+import { HUMAN_BREEDS, HUMAN_EXTRA_PARTS, humanFigure, humanHead, humanSpec, type HumanPart } from './humanoid'
 export type LegColors = { drum: string; shank: string }
 // One variant of a part. Extra fields per slot: face.lid (eyelid color), wing.back (far wing color), beak.mouth (the mouth point),
 // tail.swing (how much the tail follows the body), legs.front/back (leg stroke colors), wing.backPath (the far wing's
@@ -97,6 +97,8 @@ export const LOOK_ART = (() => {
   // the other chickens (hen-breeds.ts), Pig and Ken (beast-art.ts) are breeds too: every part of theirs joins the catalog under the breed's id
   // (and the people, humanoid.ts: only the parts a person has)
   [...HEN_BREEDS, ...BEAST_BREEDS, ...HUMAN_BREEDS].forEach(b => { (Object.keys(b.parts) as ChickenSlot[]).forEach(sl => { art[sl][b.id] = (b.parts as Record<ChickenSlot, ChickenArtVariant>)[sl]; }); });
+  // the people's parts that are no breed's (more hair, clothes, sleeves and legs)
+  HUMAN_EXTRA_PARTS.forEach(p => { art[p.slot][p.id] = p.variant; });
   const BREEDS: { id: string; label: string; cat: string; klass: string }[] = [
     { id: 'caipira', label: msg('Caipira'), cat: 'galinhas', klass: 'galinha' },
     { id: 'angola', label: msg("Galinha-d'angola"), cat: 'galinhas', klass: 'galinha' },

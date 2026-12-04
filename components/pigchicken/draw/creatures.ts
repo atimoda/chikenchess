@@ -8,7 +8,9 @@ import { ALIEN_FRAMES, ALIEN_PIXEL, ZOMBIE_TIMES, lookSpecies, type EnemyData } 
 import { drawTempleAlien } from "@/components/pigchicken/temple-draw"
 import { BIRDS, UNDEAD_EYE, birdColors, type BirdType } from "@/lib/pigchicken/birds"
 import { undeadSize, type UndeadState } from "@/lib/pigchicken/undead"
+import { HORDE_SCALE, hordeBody, hordeHeadX, hordePerson, hordePersonFrame, hordeZombie, hordeZombieFrame, type HordeState } from "@/lib/chicken/humanoid-horde"
 import { type Ctx } from "./shared"
+import { drawHumanFigure, warmHumanFigure } from "./human-figure"
 import { pixelSprite, stampPixels } from "./pixel-sprite"
 
 // where the characters are (world coordinates, at their heads), set every frame: the aliens' eyes follow the
@@ -128,16 +130,12 @@ export function syncRiders(host: HTMLElement, undead: Combat["targets"]) {
   riderEls.forEach((el, id) => { if (!seen.has(id)) { el.remove(); riderEls.delete(id) } })
 }
 
-// the person a zombie becomes (the zombie art with its colour back), running away happy
-export const PERSON_RUN = { w: 182, h: 208, n: 10, ax: 91 }
-export let personImg: HTMLImageElement | null = null
+// the person a zombie becomes: the same parts alive again, running away happy
 export function drawPerson(ctx: Ctx, c: Combat["critters"][number], x: number) {
-  if (!personImg) { personImg = new Image(); personImg.src = "/pigchicken/person/run.webp" }
-  if (!personImg.complete || !personImg.naturalWidth) return
-  const f = Math.floor(c.t / 0.06) % PERSON_RUN.n, k = ZOMBIE_HEIGHT / ZOMBIE_SHEETS.walk.h
-  ctx.save(); ctx.translate(x, c.y); ctx.scale(c.face < 0 ? -k : k, k)
-  ctx.drawImage(personImg, f * PERSON_RUN.w, 0, PERSON_RUN.w, PERSON_RUN.h, -PERSON_RUN.ax, -PERSON_RUN.h, PERSON_RUN.w, PERSON_RUN.h)
-  ctx.restore()
+  const body = c.look ?? hordeBody(null), v = hordePerson(body)
+  if (!v) return
+  const f = hordePersonFrame(v, c.t, c.vx, c.y < c.groundY - 0.5 ? c.vy : null)
+  drawHumanFigure(ctx, `p${body.look}${body.child ? "c" : ""}`, v, f.pose, f.face, x, c.y, c.face, HORDE_SCALE)
 }
 
 // the harmony bar (instruments fill it; full converts)
@@ -191,53 +189,31 @@ export function drawAlien(ctx: Ctx, g: Combat["targets"][number], x: number) {
   if (g.deadT <= 0) harmonyBar(ctx, g, x, top - 9, g.w)
 }
 
-// the zombie sprite sheets (Craftpix free zombie pack), one strip per animation
-export const ZOMBIE_SHEETS = { walk: { w: 123, h: 206, n: 6, ax: 61.6 }, attack: { w: 130, h: 192, n: 6, ax: 36.2 }, hurt: { w: 152, h: 201, n: 5, ax: 55.6 }, dead: { w: 238, h: 193, n: 8, ax: 55 }, idle: { w: 123, h: 197, n: 4, ax: 77.8 } }
-export type ZombieAnim = keyof typeof ZOMBIE_SHEETS
-export const zombieImages: Partial<Record<ZombieAnim, HTMLImageElement>> = {}
-export function zombieImage(a: ZombieAnim) {
-  let img = zombieImages[a]
-  if (!img) { img = new Image(); img.src = `/pigchicken/zombie1/${a}.webp`; zombieImages[a] = img }
-  return img.complete && img.naturalWidth ? img : null
+// A horde zombie is a humanoid (lib/chicken/humanoid-horde.ts): who it is and how it stands right now
+const HORDE_STATES: readonly string[] = ["walk", "idle", "attack", "hurt", "dead"]
+function hordeNow(g: Combat["targets"][number]) {
+  const body = hordeBody(g.data, g.id), v = hordeZombie(body)
+  if (!v) return null
+  const state = (HORDE_STATES.includes(g.state) ? g.state : "walk") as HordeState
+  return { id: `z${body.look}${body.child ? "c" : ""}`, v, frame: hordeZombieFrame(v, state, g.animT, (g.data as { speed?: number } | undefined)?.speed ?? 60, ZOMBIE_TIMES) }
 }
-export const ZOMBIE_HEIGHT = 175 // px on screen for the walk frame
-// where its head and its feet are in each frame (sheet px from the anchor, towards where it faces): the frames lean
-// and sway, and the skeleton of a shocked one follows them (draw/shock.ts)
-const ZOMBIE_SPINE: Partial<Record<ZombieAnim, [number, number][]>> = {
-  walk: [[-15, -6], [5, -2], [21, 19], [-1, -16], [-15, -25], [-22, 1]],
-  attack: [[34, -1], [37, -1], [40, -1], [39, -1], [46, -1], [22, -1]],
-  hurt: [[-13, -2], [25, 4], [55, 11], [28, -12], [4, -1]],
-  idle: [[-33, -2], [-32, 3], [-31, 7], [-30, 8]],
-}
-// the sheet and the frame it shows right now
-function zombieFrame(g: Combat["targets"][number]) {
-  const a: ZombieAnim = g.state === "attack" ? "attack" : g.state === "hurt" ? "hurt" : g.state === "dead" ? "dead" : g.state === "idle" ? "idle" : "walk"
-  const n = ZOMBIE_SHEETS[a].n
-  const dur = a === "attack" ? ZOMBIE_TIMES.attack : a === "hurt" ? ZOMBIE_TIMES.hurt : a === "dead" ? ZOMBIE_TIMES.dead : a === "idle" ? 0.9 : 0.8
-  const f = a === "walk" || a === "idle" ? Math.floor((g.animT / dur) * n) % n : Math.min(n - 1, Math.floor((g.animT / dur) * n))
-  return { a, f }
-}
+// the faces it shows: painted when it first appears, so none arrives late in the middle of a bite
+const HORDE_FACES = [{}, { mood: "angry" as const }, { mood: "angry" as const, talk: 1 }, { mood: "shocked" as const }, { mood: "shocked" as const, blink: 1 }]
+const warmed = new Set<string>()
 /** where a zombie's head and feet are on screen right now, from its place (px, already turned to its side) */
 export function zombieSpine(g: Combat["targets"][number]) {
-  const { a, f } = zombieFrame(g), [head, feet] = ZOMBIE_SPINE[a]?.[f] ?? [0, 0]
-  const k = (ZOMBIE_HEIGHT / ZOMBIE_SHEETS.walk.h) * (g.face < 0 ? -1 : 1)
-  return { head: head * k, feet: feet * k }
+  const h = hordeNow(g)
+  return { head: h ? hordeHeadX(h.v, h.frame.pose) * (g.face < 0 ? -1 : 1) : 0, feet: 0 }
 }
 export function drawZombie(ctx: Ctx, g: Combat["targets"][number], x: number) {
-  const { a, f } = zombieFrame(g)
-  const sheet = ZOMBIE_SHEETS[a], img = zombieImage(a)
-  if (!img) return
-  const k = ZOMBIE_HEIGHT / ZOMBIE_SHEETS.walk.h
-  const hue = (g.data as { hue?: number } | undefined)?.hue ?? 0
+  const h = hordeNow(g)
+  if (!h) return
+  if (!warmed.has(h.id)) { if (warmed.size > 400) warmed.clear(); warmed.add(h.id); warmHumanFigure(h.id, h.v, HORDE_FACES) }
   ctx.save()
-  ctx.translate(x, g.y)
-  ctx.scale(g.face < 0 ? -k : k, k)
   if (g.state === "dead") ctx.globalAlpha = Math.min(1, g.deadT / ZOMBIE_TIMES.fade)
-  const filters = hue ? [`hue-rotate(${hue}deg)`, "saturate(1.25)"] : []
-  if (g.flash > 0) filters.push(g.tint ? `drop-shadow(0 0 10px ${g.tint})` : "brightness(2.2)", ...(g.tint ? ["brightness(1.5)"] : []))
-  else if ((g.stun ?? 0) > 0 && g.tint) filters.push(`drop-shadow(0 0 6px ${g.tint})`)
-  if (filters.length) ctx.filter = filters.join(" ")
-  ctx.drawImage(img, f * sheet.w, 0, sheet.w, sheet.h, -sheet.ax, -sheet.h, sheet.w, sheet.h)
+  if (g.flash > 0) ctx.filter = g.tint ? `drop-shadow(0 0 10px ${g.tint}) brightness(1.5)` : "brightness(2.2)"
+  else if ((g.stun ?? 0) > 0 && g.tint) ctx.filter = `drop-shadow(0 0 6px ${g.tint})`
+  drawHumanFigure(ctx, h.id, h.v, h.frame.pose, h.frame.face, x, g.y, g.face, HORDE_SCALE)
   ctx.restore()
   if (g.state !== "dead" && g.hp < g.maxHp) {
     ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x - 22, g.y - g.h - 16, 44, 5)

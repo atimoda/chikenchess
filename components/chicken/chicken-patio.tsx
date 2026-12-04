@@ -52,6 +52,8 @@ import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { HouseDoors } from "@/components/pigchicken/house-doors"
 import { checkPatioTarget, MISSING_PATIO_TEXT, OFFLINE_PATIO_TEXT, targetLobbyId } from "@/lib/pigchicken/portal-links"
 import { ChickenBodyIcon, ChickenHeadIcon, ChickenVestiario, type FramesEdit } from "./chicken-vestiario"
+import type { HumanoidEdit } from "./humanoid-editor"
+import { HUMAN_CUE_LABEL, HUMAN_FEEL_KEYS, HUMAN_GAIT_KEYS, HUMAN_GAIT_LABEL, HUMAN_SKEL_KEYS, HUMAN_SKEL_LABEL, type HumanCue, type HumanGaitId, type HumanSkelId } from "@/lib/chicken/humanoid"
 import { FRAME_KEYS, FRAME_LABEL, POSE_LABEL, effectiveFrames, type FrameClass, type FramePose } from "@/lib/chicken/body-frame"
 import { cn } from "@/lib/utils"
 import { msg, t as tr, useT } from "@/lib/i18n"
@@ -820,6 +822,8 @@ export function ChickenPatio() {
 
   // the Vestiário's Hit-area editor (admin): each class's frame in the same draft, saved by the same Salvar no game
   const framesEdit: FramesEdit | undefined = isAdmin ? { value: draft.frames, saved: saved.config.frames, onChange: f => update(c => { c.frames = f }, "frames"), onSave: () => void save(), saving, note: status?.text ?? null } : undefined
+  // the Vestiário's Humanoide editor (admin): the people's skeletons, gaits and faces, in the same draft and save
+  const humanoidEdit: HumanoidEdit | undefined = isAdmin ? { value: draft.humanoid, saved: saved.config.humanoid, onChange: h => update(c => { c.humanoid = h }, "humanoid"), onSave: () => void save(), saving, note: status?.text ?? null } : undefined
 
   const patioName = patio?.name ?? (patio?.id ? t("Pátio sem nome") : t("Pátio da Galinha"))
   // the Pátio's limits (the Sun panel): its width in scenes (a Pátio saved before it had one keeps this browser's
@@ -1186,8 +1190,8 @@ export function ChickenPatio() {
       {/* the confirmation of the central configuration's Salvar no game (Personagem and the Vestiário's Hit-area) */}
       {saveConfirmation}
       {vestOpen && (vestPlayer?.look
-        ? <ChickenVestiario key={vestPlayer.id} look={vestPlayer.look} savedLook={vestPlayer.look} onChange={(look: ChickenLook) => changeLobby(s => setPlayerLook(s, vestPlayer.id, look))} onClose={() => setVestOpen(false)} admin={isAdmin} frames={framesEdit} profile={vestProfile} friends={vestFriends} />
-        : <ChickenVestiario look={draft.look} savedLook={saved.config.look} onChange={look => update(c => { c.look = look }, "look")} onClose={() => setVestOpen(false)} admin={isAdmin} frames={framesEdit} profile={vestProfile} friends={vestFriends} />)}
+        ? <ChickenVestiario key={vestPlayer.id} look={vestPlayer.look} savedLook={vestPlayer.look} onChange={(look: ChickenLook) => changeLobby(s => setPlayerLook(s, vestPlayer.id, look))} onClose={() => setVestOpen(false)} admin={isAdmin} frames={framesEdit} humanoid={humanoidEdit} profile={vestProfile} friends={vestFriends} />
+        : <ChickenVestiario look={draft.look} savedLook={saved.config.look} onChange={look => update(c => { c.look = look }, "look")} onClose={() => setVestOpen(false)} admin={isAdmin} frames={framesEdit} humanoid={humanoidEdit} profile={vestProfile} friends={vestFriends} />)}
 
       {playersOpen && lobby && (
         <PlayersPanel
@@ -1284,6 +1288,14 @@ function chickenChangeLabel([part, a, b, c, d]: string[]) {
   if (part === "frames") {
     const key = (k: string) => tr(FRAME_KEYS.find(f => f.key === k)?.label ?? k)
     return b === "poses" ? `${tr("Hit-area")} › ${tr(FRAME_LABEL[a as FrameClass] ?? a)} › ${c ? tr(POSE_LABEL[c as FramePose] ?? c) : "poses"}${d ? ` › ${key(d)}` : ""}` : `${tr("Hit-area")} › ${tr(FRAME_LABEL[a as FrameClass] ?? a)} › ${tr(POSE_LABEL.stand)} › ${key(b)}`
+  }
+  if (part === "humanoid") {
+    const key = (keys: { key: string; label: string }[], k: string) => tr(keys.find(f => f.key === k)?.label ?? k)
+    const head = tr("Humanoide")
+    if (a === "skel") return `${head} › ${tr(HUMAN_SKEL_LABEL[b as HumanSkelId] ?? b)} › ${key(HUMAN_SKEL_KEYS, c)}`
+    if (a === "gaits") return `${head} › ${tr(HUMAN_GAIT_LABEL[b as HumanGaitId] ?? b)} › ${key(HUMAN_GAIT_KEYS, c)}`
+    if (a === "faces") return `${head} › ${tr(HUMAN_CUE_LABEL[b as HumanCue] ?? b)} › ${c === "mood" ? tr("Humor") : c === "talk" ? tr("Boca") : tr("Fica (s)")}`
+    if (a === "feel") return `${head} › ${key(HUMAN_FEEL_KEYS, b)}`
   }
   return [part, a, b, c].filter(Boolean).join(" › ")
 }
