@@ -5,9 +5,9 @@
 import type { BirdSpecies } from './species'
 import { msg } from '../i18n'
 
-export type FrameClass = 'chi' | 'pig' | 'ken' | 'baby'
-export const FRAME_CLASSES: FrameClass[] = ['chi', 'pig', 'ken', 'baby']
-export const FRAME_LABEL: Record<FrameClass, string> = { chi: 'Chi', pig: 'Pig', ken: 'Ken', baby: 'Kids' }
+export type FrameClass = 'chi' | 'pig' | 'ken' | 'hum' | 'baby'
+export const FRAME_CLASSES: FrameClass[] = ['chi', 'pig', 'ken', 'hum', 'baby']
+export const FRAME_LABEL: Record<FrameClass, string> = { chi: 'Chi', pig: 'Pig', ken: 'Ken', hum: 'Hum', baby: 'Kids' }
 /** w: width; h: height (up from the feet); x: forward shift of the box's middle; y: lift of its bottom; bar: height of the health bar over the feet. */
 export type BodyFrame = { w: number; h: number; x: number; y: number; bar: number }
 // the poses that change the body's shape; a class's frame is its standing one, and each other pose may have its own
@@ -20,7 +20,8 @@ export type BodyFrames = Record<FrameClass, ClassFrame>
 
 // the boxes the game always used (90 × 200, the bar 240 over the feet); the Filhote's notes used 80 wide
 const BASE: BodyFrame = { w: 90, h: 200, x: 0, y: 0, bar: 240 }
-export const defaultFrames = (): BodyFrames => ({ chi: { ...BASE }, pig: { ...BASE }, ken: { ...BASE }, baby: { ...BASE, w: 80 } })
+// a person (humanoid.ts) stands narrower and taller: 239 rig units to the top of the head
+export const defaultFrames = (): BodyFrames => ({ chi: { ...BASE }, pig: { ...BASE }, ken: { ...BASE }, hum: { w: 70, h: 236, x: 0, y: 0, bar: 276 }, baby: { ...BASE, w: 80 } })
 
 export const FRAME_KEYS: { key: keyof BodyFrame; label: string; min: number; max: number }[] = [
   { key: 'w', label: msg('Largura'), min: 10, max: 400 },
@@ -80,7 +81,7 @@ export function poseOf(state: string, grounded: boolean, angle = 0): FramePose {
   return 'stand'
 }
 
-export const frameClassOf = (species: BirdSpecies | undefined): FrameClass => species === 'pig' ? 'pig' : species === 'fox' ? 'ken' : species === 'chick' ? 'baby' : 'chi'
+export const frameClassOf = (species: BirdSpecies | undefined): FrameClass => species === 'pig' ? 'pig' : species === 'fox' ? 'ken' : species === 'human' ? 'hum' : species === 'chick' ? 'baby' : 'chi'
 
 /** The box of a body with its feet at (x, y) (screen units, y down), facing `face` (1 right, -1 left), in `pose`; on a
  * surface turned `angle` (radians, a wall or the ceiling) the frame turns with her and the box holds it. */

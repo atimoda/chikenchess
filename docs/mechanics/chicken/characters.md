@@ -19,6 +19,8 @@ Comportamento atual (18/11, v2.14.0). Vale no globo e em todos os modos do Páti
 
 ## Painéis Personagem e Ajustes — 18/11, v2.14.0
 
+Desde 04/12 (v2.24.0) o painel Personagem tem também a coluna **Hum**, da classe Humano ([Boneco humanoide](humanoid.md)), entre Ken e Kids, e o editor Hit-area a classe **Hum**.
+
 Código: `components/chicken/chicken-patio.tsx` (botões do cabeçalho e os dois painéis), `ChickenBodyIcon` em `components/chicken/chicken-vestiario.tsx`. Vale em todos os modos do Pátio (local, online, Templo, Campo minado, Modo editor).
 
 - **Botão Itens (25/11, v2.18.0; `HeldItemIcon` em `components/pigchicken/held-item-icon.tsx`):** fica logo à esquerda do Personagem e mostra o contorno do item que o player 1 segura (arma, instrumento, consumível, esportivo, magia), na cor do botão, como o Personagem mostra o boneco. Acompanha a troca de item na hora (`announceHeldItem`/`subscribeHeldItem`). De asas vazias, antes de o Pátio rodar ou com um golpe sem desenho (corrente do Pig, cauda do Ken, piu do Filhote), mostra o ícone das espadas. O clique continua abrindo o painel Itens.

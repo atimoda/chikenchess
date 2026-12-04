@@ -261,7 +261,7 @@ export const BEAST_BREEDS = [
   ...PIG_STYLES.map(s => ({ id: `porco-${s.id}`, get label() { return s.id === 'rosa' ? 'Pig' : tr('Pig {style}', { style: tr(s.label) }) }, cat: 'porcos', klass: 'porco' as BeastClass, parts: pigParts(s) })),
   ...FOX_STYLES.map(s => ({ id: `raposa-${s.id}`, get label() { return s.id === 'vermelha' ? 'Ken' : tr('Ken {style}', { style: tr(FOX_SHORT[s.id] ?? s.label) }) }, cat: 'raposas', klass: 'raposa' as BeastClass, parts: foxParts(s) })),
 ]
-/** The species class of a breed or part variant id: the chickens' are 'galinha'. */
-export function variantClass(id: string): 'galinha' | BeastClass {
-  return id.startsWith('porco-') ? 'porco' : id.startsWith('raposa-') ? 'raposa' : 'galinha'
+/** The species class of a breed or part variant id: the chickens' are 'galinha', the people's (humanoid.ts) 'humano'. */
+export function variantClass(id: string): 'galinha' | 'humano' | BeastClass {
+  return id.startsWith('porco-') ? 'porco' : id.startsWith('raposa-') ? 'raposa' : id.startsWith('humano-') ? 'humano' : 'galinha'
 }

@@ -8,7 +8,8 @@ import { CHICKEN_PARAMS, type ChickenParams } from './params'
 
 // 'pig' (Pig, the tank) and 'fox' (Ken, the assassin): the species classes of the Vestiário's pigs and foxes
 // (beast-art.ts). Every skin of a class moves the same way; the chickens all use the configured chicken (the Caipira).
-export type BirdSpecies = 'chicken' | 'chick' | 'pig' | 'fox'
+// 'human': the people of the Vestiário (humanoid.ts), on a skeleton of their own.
+export type BirdSpecies = 'chicken' | 'chick' | 'pig' | 'fox' | 'human'
 
 type NumKey = { [K in keyof ChickenParams]: ChickenParams[K] extends number ? K : never }[keyof ChickenParams]
 
@@ -83,13 +84,19 @@ export const FOX_FACTORS: Partial<Record<NumKey, number>> = {
   knockbackTaken: 0.8,
   runHeadTilt: 0.25, runLean: 0.7, broodDepth: 0.55,
 }
+// Humano: a little taller than the chicken, no wings (nothing slows the fall, no flaps), one jump in the air, climbs
+// like her; the body leans and sinks by its own skeleton's poses (humanoid.ts), so the chicken's lean numbers stay low
+export const HUMAN_FACTORS: Partial<Record<NumKey, number>> = {
+  scale: 1.2, jumpHeight: 1.1, knockbackTaken: 0.9,
+  runHeadTilt: 0.25, runLean: 0.5, broodDepth: 0.5,
+}
 // Pig's and Ken's tuning, edited in the Ajustes panel (the Pig and Ken columns) and saved with the central
 // configuration: a factor over the chicken's value for every number, and the jumps in the air set outright (the
 // chicken's 99 means no limit). Factor 0 turns a thing off: Pig's toes, climbing and flaps; the health is a factor
 // of Chi's 100 (Ken 200, Pig 300)
-// 'chick': the Filhote's column (and the chicks that follow her: the same species)
-export type ClassId = 'pig' | 'fox' | 'chick'
-export const CLASS_IDS: ClassId[] = ['pig', 'fox', 'chick']
+// 'chick': the Filhote's column (and the chicks that follow her: the same species); 'human': the people's
+export type ClassId = 'pig' | 'fox' | 'human' | 'chick'
+export const CLASS_IDS: ClassId[] = ['pig', 'fox', 'human', 'chick']
 // the counts each class sets outright instead of by a factor (the jumps in the air, the inventory's limits per
 // category), with their own top
 export const CLASS_COUNT_KEYS = ['airJumps', 'invInstruments', 'invWeapons', 'invUtilities'] as const
@@ -105,10 +112,11 @@ export const CLASS_FACTOR_KEYS = (Object.keys(CHICKEN_PARAMS) as (keyof ChickenP
 const CODE_CLASS: Record<ClassId, { factors: Partial<Record<NumKey, number>> } & Partial<Record<ClassCountKey, number>>> = {
   pig: { factors: { ...PIG_FACTORS, toeCurl: 0, maxHp: 3, climbSpeed: 0, jumpFlaps: 0, broodJumpFlaps: 0, flyFallDivisor: 0, flyUpFallAtten: 0, flyDownFallAtten: 0 }, airJumps: 0 },
   fox: { factors: { ...FOX_FACTORS, toeCurl: 0, maxHp: 2, jumpFlaps: 0, broodJumpFlaps: 0 }, airJumps: 1 },
+  human: { factors: { ...HUMAN_FACTORS, toeCurl: 0, jumpFlaps: 0, broodJumpFlaps: 0, flyFallDivisor: 0, flyUpFallAtten: 0, flyDownFallAtten: 0 }, airJumps: 1 },
   // Kids carry three instruments, three weapons and three utilities
   chick: { factors: CHICK_FACTORS, invInstruments: 3, invWeapons: 3, invUtilities: 3 },
 }
-/** Pig's, Ken's and the Filhote's tuning as it comes in the code (a count not set: the chicken's). */
+/** Pig's, Ken's, the people's and the Filhote's tuning as it comes in the code (a count not set: the chicken's). */
 export function defaultClasses(): ClassesTuning {
   const out = {} as ClassesTuning
   for (const id of CLASS_IDS) {
@@ -142,7 +150,7 @@ export function normalizeClasses(raw: unknown): ClassesTuning {
 export function speciesParams(species: BirdSpecies | undefined, base: ChickenParams, classes: ClassesTuning = DEFAULT_CLASSES): ChickenParams {
   if (!species || species === 'chicken') return base
   const out = { ...base } as ChickenParams
-  if (species === 'pig' || species === 'fox') {
+  if (species === 'pig' || species === 'fox' || species === 'human') {
     const c = classes[species] ?? DEFAULT_CLASSES[species]
     for (const k of CLASS_FACTOR_KEYS) (out as any)[k] = (base[k] as number) * (c.factors[k] ?? 1)
     for (const k of CLASS_COUNT_KEYS) out[k] = c[k] ?? base[k]
