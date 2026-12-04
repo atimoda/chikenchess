@@ -37,6 +37,14 @@
 //     degrees as the scale has notes, the rest the nearest number of degrees (a fifth is 4 of 7, 3 of 5). The Fagote
 //     and the Oboé jump an octave; the Clarinete, which overblows to its odd harmonics, an octave and a fifth, then a
 //     sixth more. How high the aim points picks the note, like the leque.
+//   Gaita: a ten-hole diatonic harmonica (Richter tuning, like a Hohner Special 20) tuned to the zone's tonic. How
+//     high the aim points picks the hole (the lowest pointing down, like the leque); its reach picks the breath: far
+//     from her (from the scale's Sopro a partir de) she blows, near she draws. Blowing plays the zone's tonic chord
+//     (tonic, third and fifth, three holes an octave: 1 3 5 1 3 5 1 3 5 1); drawing the other notes of the zone's
+//     scale, where the real harmonica has its draw notes (2 4 7 · 2 4 6 · 7 2 4 6: the nearest note of the scale that
+//     is not in the chord). Several notes at once (Notas simultâneas) are neighbouring holes on the same breath; a
+//     held draw note bends only down, a blow note not at all (slideWay); blowing pushes her back and spends breath,
+//     drawing pulls her forward and gives it back (inhale).
 //   Cordas soltas: a harp's open strings going out of her shoulder in every direction, one note each (16 to 48 of
 //     them, 22 by default). The aim's direction picks the string (each owns an equal slice of the circle, the lowest
 //     pointing down, going up clockwise) and its reach says where along the string it is: under the string's start
@@ -57,8 +65,8 @@ import { SCALES, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone }
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 
-export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'strings' | 'star' | 'drums'
-export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'strings', 'star', 'drums']
+export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'strings' | 'star' | 'drums'
+export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'strings', 'star', 'drums']
 
 export const SECTORS = 12
 // reach below it: the inner ring ("a mira pela metade"); from it on: the outer ring ("a mira esticada inteira")
@@ -123,16 +131,21 @@ export const TINES_DEFAULT = { tines: 9, tineShort: 0.45 }
 export const TINE_BASE = 0.18, TINE_TIP = 0.95
 // Registros: the aim's reach (fractions of the scale's radius) from which the second band starts, and the third
 export const REGISTER_FROM_DEFAULT = { registerFrom: 0.45, registerFrom2: 0.75 }
+// Gaita: the aim's reach (fraction of the scale's radius) from which she blows; nearer, she draws
+export const HARMONICA_DEFAULT = { blowFrom: 0.5 }
 // what the Escalas editor changes in a scale's shape (lib/pigchicken/scale-params.ts): where the round charts' inner ring
 // ends (it decides the ring the aim plays), the empty middle of the charts and of the Campo harmônico (drawing only)
 // and the Cordas soltas' strings; the Estrela's arms (long steps from its middle to a tip); where the Flauta tripla's
-// drone and harmony pipe join the melody; the Marimbula's tongues; where the Registros' bands start
-export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number; registerFrom: number; registerFrom2: number }
+// drone and harmony pipe join the melody; the Marimbula's tongues; where the Registros' bands start; where the
+// Gaita's blow ring starts
+export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number; registerFrom: number; registerFrom2: number; blowFrom: number }
 
+// how a held note may slide (lib/pigchicken/sustain-note.ts, slideTo)
+export type SlideWay = 'both' | 'down' | 'off'
 export abstract class InstrumentScale {
   abstract readonly id: InstrumentScaleId
   abstract readonly label: string
-  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT, ...TINES_DEFAULT, ...REGISTER_FROM_DEFAULT }
+  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT, ...TINES_DEFAULT, ...REGISTER_FROM_DEFAULT, ...HARMONICA_DEFAULT }
   // the chart's regions (empty for the primary scale, which keeps the leque)
   regions(): ScaleRegion[] { return [] }
   regionAt(_angle: number, _reach: number): ScaleRegion | null { return null }
@@ -153,6 +166,15 @@ export abstract class InstrumentScale {
   // the stretch of the aim's reach the cell under it covers, for a held note's slide (the whole radius but on the
   // Registros, where the reach picks the band)
   reachSpan(_music: Conductor, _q: ToneQuery): [number, number] { return [0, 1] }
+  // which way a held note on the cell under the aim may slide (Nota sustentada no clique): both ways on every scale
+  // but the Gaita's (a draw note bends only down, a blow note not at all)
+  slideWay(_music: Conductor, _q: ToneQuery): SlideWay { return 'both' }
+  // whether the cell under the aim is played breathing in (the Gaita's draw notes): its note pulls her forward instead
+  // of pushing her back, and a held one gives her breath back instead of spending it
+  inhale(_music: Conductor, _q: ToneQuery): boolean { return false }
+  // `n` notes sounding together on neighbouring cells, the highest first (the Gaita's neighbouring holes on the same
+  // breath); null: the scale has none, and they are the chord's notes around the aim's
+  cluster(_music: Conductor, _q: ToneQuery, _n: number): number[] | null { return null }
   // the cell of the drawing the aim is on (the one the layer lights): two aims in the same cell give the same key.
   // The Aim Assist compares an enemy's place with the aim's. Empty: the scale has no cells the aim picks
   cellAt(music: Conductor, q: ToneQuery): string { return `n${this.noteFor(music, q)}${this.isSlap(music, q) ? 's' : ''}` }
@@ -644,6 +666,73 @@ export class RegistersScale extends InstrumentScale {
   degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
 }
 
+// Gaita: a ten-hole diatonic harmonica (see the top of the file). A hole: its blow note and its draw note
+export const HARMONICA_HOLES = 10
+// the Richter tuning of a harmonica in C, in semitones over its first hole's blow note: blow C E G · C E G · C E G · C;
+// draw D F B · D F A · B D F A (the real one draws G on hole 2: a note of the chord, so here the fourth, the F, as the
+// other draw notes are the scale's notes out of the chord)
+export const RICHTER_BLOW = [0, 4, 7, 12, 16, 19, 24, 28, 31, 36]
+export const RICHTER_DRAW = [2, 5, 11, 14, 17, 21, 23, 26, 29, 33]
+export type HarmonicaHole = { blow: number; draw: number }
+export type HarmonicaLayout = { tonic: number; holes: HarmonicaHole[] }
+/**
+ * The ten holes in the zone's key: the tonic nearest the item's centre (C4 for octave 0, like a harmonica in C; G3
+ * in G), the blow notes on its tonic chord (the zone's chord scale's I, its own third), each draw note the zone's
+ * scale's note out of that chord nearest to where the C harmonica has it (a lower one on a tie).
+ */
+export function harmonicaLayout(zone: Pick<Zone, 'root' | 'scale' | 'chordScale'>, octave: number): HarmonicaLayout {
+  const center = 60 + 12 * octave, tonic = center - 6 + pc(zone.root - (center - 6))
+  const steps = (SCALES[zone.chordScale] ?? SCALES.major).steps
+  const third = steps[2] ?? 4, fifth = steps[4] ?? 7
+  const chord = [0, third, fifth]
+  const inChord = new Set(chord.map(c => pc(tonic + c)))
+  const scale = scaleNotes(zone.root, SCALES[zone.scale] ? zone.scale : 'major', tonic - 2, tonic + 48)
+  const out = scale.filter(m => !inChord.has(pc(m)))
+  const pool = out.length ? out : scale
+  const near = (target: number) => pool.reduce((best, m) => (Math.abs(m - target) < Math.abs(best - target) ? m : best), pool[0])
+  const holes = RICHTER_BLOW.map((_, i) => ({
+    blow: tonic + 12 * Math.floor(i / 3) + chord[i % 3],
+    draw: near(tonic + RICHTER_DRAW[i]),
+  }))
+  return { tonic, holes }
+}
+export class HarmonicaScale extends InstrumentScale {
+  readonly id = 'harmonica' as const
+  readonly label = msg('Gaita')
+  layout(music: Conductor, q: Pick<ToneQuery, 'octave'>): HarmonicaLayout { return harmonicaLayout(music.zone, q.octave) }
+  // the hole: how high the aim points, like the leque (pointing down: the first, the lowest)
+  holeAt(angle: number) {
+    const up = Math.max(-1, Math.min(1, -Math.sin(angle)))
+    return Math.max(0, Math.min(HARMONICA_HOLES - 1, Math.round(((up + 1) / 2) * (HARMONICA_HOLES - 1))))
+  }
+  // the breath for the aim's reach: near her she draws, from Sopro a partir de on she blows
+  drawAt(reach: number) { return reach < this.blowFrom }
+  get blowFrom() { const b = this.shape.blowFrom; return Number.isFinite(b) ? Math.max(0, Math.min(1, b)) : HARMONICA_DEFAULT.blowFrom }
+  private notesOf(lay: HarmonicaLayout, draw: boolean) { return lay.holes.map(h => (draw ? h.draw : h.blow)) }
+  pool(music: Conductor, q: ToneQuery) { return this.notesOf(this.layout(music, q), this.drawAt(q.reach)) }
+  noteFor(music: Conductor, q: ToneQuery) { return this.pool(music, q)[this.holeAt(q.angle)] }
+  cellAt(_music: Conductor, q: ToneQuery) { return `h${this.holeAt(q.angle)}${this.drawAt(q.reach) ? 'd' : 'b'}` }
+  reachSpan(_music: Conductor, q: ToneQuery): [number, number] { return this.drawAt(q.reach) ? [0, this.blowFrom] : [this.blowFrom, 1] }
+  slideWay(_music: Conductor, q: ToneQuery): SlideWay { return this.drawAt(q.reach) ? 'down' : 'off' }
+  inhale(_music: Conductor, q: ToneQuery) { return this.drawAt(q.reach) }
+  // the aimed hole and its neighbours on the same breath (two: it and the one over it; three: one on each side),
+  // pushed back inside the ten at the ends
+  cluster(music: Conductor, q: ToneQuery, n: number) {
+    const notes = this.pool(music, q), k = Math.max(1, Math.min(HARMONICA_HOLES, Math.round(n)))
+    const from = Math.max(0, Math.min(HARMONICA_HOLES - k, this.holeAt(q.angle) - Math.floor((k - 1) / 2)))
+    return notes.slice(from, from + k).reverse()
+  }
+  // arpeggios and phrases walk the holes of the breath the aim is on, low to high
+  walk(music: Conductor, from: number, n: number, set: PitchSet, _angle: number, _reach: number, q?: ToneQuery) {
+    if (!q) return music.walk(from, n, set)
+    const pool = this.pool(music, q)
+    let i = pool.findIndex(m => m >= from)
+    if (i < 0) i = pool.length - 1
+    return pool[Math.max(0, Math.min(pool.length - 1, i + n))] ?? from
+  }
+  degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
+}
+
 // Cordas soltas: a harp's open strings around her shoulder (see the top of the file)
 const NATURALS = [0, 2, 4, 5, 7, 9, 11] // C D E F G A B
 const LETTER_OF_PC = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6] // the letter LETTERS spells each pitch class with
@@ -757,7 +846,7 @@ export const STRINGS_SCALE = new StringsScale()
 // the Estrela itself (its grid, layout and touch)
 export const STAR_SCALE = new StarScale()
 export const INSTRUMENT_SCALES: Record<InstrumentScaleId, InstrumentScale> = {
-  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
+  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
 }
 export const isInstrumentScaleId = (v: unknown): v is InstrumentScaleId => typeof v === 'string' && (INSTRUMENT_SCALE_IDS as string[]).includes(v)
 

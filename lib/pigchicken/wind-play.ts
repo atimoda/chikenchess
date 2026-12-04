@@ -1,7 +1,7 @@
 // Sopro gravado em camadas: the recorded wind instruments (lib/pigchicken/wind-samples.ts chooses the recordings), on
 // the notes' bus of PigChicKen's synth (lib/pigchicken/synth.ts). A voice with a bank here (WIND_BANKS: the Trompa's
 // `horn`, the tubas' `tubaC` and `tubaEb` on the same tuba, the Cimbasso's bass trombone, the Fagote's `bassoon`, the
-// Oboé's `oboe`, the Clarinete's `clarinet`) plays its recordings; its files are fetched the first time one of its notes is played or the instrument is
+// Oboé's `oboe`, the Clarinete's `clarinet`, the Harmônica's `harmonica`) plays its recordings; its files are fetched the first time one of its notes is played or the instrument is
 // in the hand, and until they are ready (or where they cannot be loaded) playNote plays the voice synthesized.
 // A note: the layer (or the two neighbouring layers, crossfaded) for its loudness, each the nearest recording tuned to
 // it; a held note (the Nota sustentada no clique) loops the recording's sustain until it is let go. A note softer than
@@ -16,13 +16,14 @@ import { OBOE_BANK } from './oboe-samples'
 import { CLARINET_BANK } from './clarinet-samples'
 import { TUBA_BANK } from './tuba-samples'
 import { BASSTROMBONE_BANK } from './basstrombone-samples'
+import { HARMONICA_BANK } from './harmonica-samples'
 import { windCutoff, windFiles, windPick, type WindBank } from './wind-samples'
 import { HELD_VOLUME_MAX, noteBus, type Held, type Vibrato } from './synth'
 import { LEGATO_FADE } from './sustain-note'
 
 // the recorded banks, by voice (two voices may share one bank's files: the Tuba em Dó plays the tuba darker, the
 // Tuba em Mi♭ as recorded)
-const WIND_BANKS: Record<string, WindBank> = { horn: HORN_BANK, tubaC: { ...TUBA_BANK, tone: 0.55 }, tubaEb: TUBA_BANK, cimbasso: BASSTROMBONE_BANK, bassoon: BASSOON_BANK, oboe: OBOE_BANK, clarinet: CLARINET_BANK }
+const WIND_BANKS: Record<string, WindBank> = { horn: HORN_BANK, tubaC: { ...TUBA_BANK, tone: 0.55 }, tubaEb: TUBA_BANK, cimbasso: BASSTROMBONE_BANK, bassoon: BASSOON_BANK, oboe: OBOE_BANK, clarinet: CLARINET_BANK, harmonica: HARMONICA_BANK }
 /** The recorded bank of a voice (null: it is only synthesized). */
 export const windBankOf = (voice: string): WindBank | null => WIND_BANKS[voice] ?? null
 

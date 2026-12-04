@@ -150,7 +150,7 @@ test('instruments start with every scale and a weapon for the reload sound; list
   for (const id of INSTRUMENT_IDS) {
     // the Hangdrum plays on its own scale (the hang's ding and rows), the Flauta tripla and the Marimbula on their own;
     // the Vuvuzela has one note (Nota única), on the leque only; the woodwinds of the orchestra on the Registros (the register key)
-    const own = { hangdrum: ['hang'], tripleflute: ['triple'], marimbula: ['marimbula'], vuvuzela: ['primary'], bassoon: ['registers'], oboe: ['registers'], clarinet: ['registers'] }[id]
+    const own = { hangdrum: ['hang'], tripleflute: ['triple'], marimbula: ['marimbula'], vuvuzela: ['primary'], harmonica: ['harmonica'], bassoon: ['registers'], oboe: ['registers'], clarinet: ['registers'] }[id]
     assert.deepEqual(DEFAULT_ITEMS[id].scales, own ?? ['primary', 'fifths', 'tension', 'spiral', 'harmonic'])
     assert.equal(DEFAULT_ITEMS[id].spiralDescending, false)
     assert.ok(INSTRUMENT_WEAPON[id] && !DEFAULT_ITEMS[INSTRUMENT_WEAPON[id]].instrument)
