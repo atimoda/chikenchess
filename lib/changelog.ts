@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.24.0',
     date: '04/12/2026',
-    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo, soco e expressões; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa',
+    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo, soco, expressões, editor Humanoide, mais peças, sorteio e zumbis humanoides nas hordas; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa; pássaros que vão embora só somem ao sair do Pátio; Modo chickenchess nas partidas da Mesa do Pátio: fundo escurecido, inventário escondido, cartas de super-poderes e leque de cartas na mão de quem joga; botão Minimizar em todos os widgets da partida; volume das partidas do Pátio pelo painel Volume',
     groups: [
       { title: 'Boneco humanoide', items: [
         'Vestiário → Raças ganhou as seções Humanos, Zumbis e Crianças, com oito bonecos da nova classe Humano, todos liberados: Mulher, Homem, Menina e Menino, e o zumbi de cada um.',
@@ -20,6 +20,11 @@ const RECENT = [
         'Soco: de mão vazia, Golpe dá o soco rápido, no combo, e Atirar segurado carrega o soco forte, que sai ao soltar. Editável em Itens → Soco (Humano sem item).',
         'Expressões: o rosto muda conforme a situação. Chocado ao levar dano, assustado numa queda longa ou arremessado por explosão, bravo no golpe (de boca aberta no golpe forte), determinado correndo, carregando ou atirando, feliz no pulo correndo, comendo ou sentado tocando, triste com a vida baixa e convencido andando agachado ou chocando. Zumbis só ficam bravos, determinados ou chocados.',
         'Ao enviar uma mensagem no chat, a boca da pessoa mexe enquanto ela fala, e o balão fica acima da cabeça dela.',
+        'Editor Humanoide (admin): novo botão Humanoide no cabeçalho do Vestiário, com as abas Esqueleto (medidas do adulto e da criança), Movimentos (os valores de cada caminhada, com a pessoa andando na prévia) e Expressões (o humor, a boca e a permanência de cada situação). Termina com Reverter para o padrão e Salvar no game.',
+        'Mais peças para as pessoas, todas liberadas: Careca, Black power, Cabelo longo ruivo, Moicano rosa, Chapéu de palha e Gorro verde; seis roupas novas (três de adulto, três de criança); Sem mangas, mangas compridas brancas e curtas escuras; calça azul, bermuda vermelha e botas. Cada uma tem a versão zumbi.',
+        'Vestiário: com visual de pessoa, o botão Sortear troca as peças por outras do mesmo tipo (adulto ou criança, zumbi ou não). São 9.800 combinações de cada tipo, a base para as hordas de zumbis variados.',
+        'Hordas de zumbis: os zumbis do Pátio agora são bonecos humanoides sorteados, cada um com cabelo, rosto, roupa, mangas e pernas próprios, adultos e crianças (as crianças são menores e mais lentas). Os zumbis antigos, de sprite, saíram.',
+        'Os zumbis andam mancando, levantam os braços e se jogam de boca aberta para morder, são jogados para trás ao levar dano e caem de costas ao morrer. Curado pela música, cada um vira a pessoa que era, com as mesmas roupas, e sai correndo feliz. No online todos veem os mesmos zumbis.',
         'Itens → Pontos ganhou a aba Hum: cada item pode ter os pontos de mão próprios da classe Humano. Sem eles, valem os do Chi.',
         'Cabeça, Braços, Corpo e Pernas misturam as peças entre as pessoas: cabelo e chapéu, rosto e pele, mangas, roupa, pernas e sapatos. A roupa define se é adulto ou criança e o porte de zumbi.',
         'Kids: uma pessoa que vira Kid vira a criança do mesmo tipo (a zumbi, a criança zumbi).',
@@ -33,6 +38,25 @@ const RECENT = [
         'Soprar gasta o fôlego (5 s) e empurra para trás no ar; puxar devolve o fôlego e puxa para a frente. Alternando os dois ela não fica sem ar, e sem ar ainda dá para puxar.',
         'Chocando, três furos vizinhos soam juntos; agachada, dois: o acorde ritmado de trem. Nos outros estados, um furo. Tudo isso fica na tabela Dinâmica pelo estado.',
         'Escalas → Gaita: onde começa o anel do sopro. Fora da prateleira do Pátio padrão: entra por Suporte no Modo editor (Instrumentos), Baú (Um instrumento) ou Item solto. O limite do inventário passou de 42 para 43.',
+      ] },
+      { title: 'Pátio: pássaros', items: [
+        'Os pássaros que vão embora (aliens convertidos, almas libertadas e pássaros mortos-vivos) não somem mais de repente: continuam voando e só desaparecem ao sair do Pátio, pelo teto ou pelas laterais.',
+        'Antes sumiam poucos segundos depois de partir ou ao se afastar da cena do player, mesmo ainda à vista com a câmera no alto, com zoom afastado ou ao trocar de cena.',
+      ] },
+      { title: 'Pátio: Modo chickenchess', items: [
+        'Ao começar uma partida na Mesa de chickenchess, a tela de quem joga entra no Modo chickenchess: o fundo atrás do tabuleiro escurece 50%, na tela inteira (inclusive atrás do cabeçalho do Pátio, que continua com os botões acesos), e a barra de inventário some. Quando a partida termina (ou é encerrada ou minimizada), o fundo volta ao normal e o inventário reaparece.',
+        'As partidas da Mesa mostram sempre as cartas de super-poderes, no lugar dos botões.',
+        'Quem está sentado no banquinho jogando segura um leque de cinco cartinhas de super-poderes na mão, visto por todos no Pátio.',
+        'O kit, o tom, a escala e a harmonia ficam logo acima do tabuleiro, e os botões Encerrar partida e Minimizar partida passaram para a direita do seletor de Harmonia.',
+        'Saíram das partidas da Mesa os botões Ver código / Debug, Preferências e Desligar música.',
+        'O Volume geral do Pátio agora vale também para o som das partidas da Mesa, e o painel Volume ganhou o slider Partidas de ChickenChess, logo abaixo dele, só para elas.',
+      ] },
+      { title: 'Widgets da partida', items: [
+        'Todo widget ganhou o botão Minimizar, à direita do botão de ligar/desligar: recolhe o widget e deixa só a faixa do título; clicar de novo o restaura. Vale na campanha, no online e nas partidas do Pátio.',
+        'Nas partidas da Mesa de chickenchess do Pátio os widgets começam minimizados.',
+      ] },
+      { title: 'Pátio: Gaiolas', items: [
+        'As cordinhas das Gaiolas penduradas no canto superior esquerdo agora sobem até o topo da tela, por trás do cabeçalho.',
       ] },
     ],
   },

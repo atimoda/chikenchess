@@ -27,6 +27,7 @@ export const ITEM_RARITY: Partial<Record<`${ChickenSlot}:${string}`, Rarity>> = 
   'legs:onagadori': 'epica',
 }
 
-export const breedRarity = (breed: string): Rarity => BREED_RARITY[breed] ?? 'comum'
+// (a person's part that is no breed's: a zombie one is uncommon like the zombies)
+export const breedRarity = (breed: string): Rarity => BREED_RARITY[breed] ?? (/^humano-.*-zumbi$/.test(breed) ? 'incomum' : 'comum')
 export const itemRarity = (slot: ChickenSlot, variant: string): Rarity =>
   ITEM_RARITY[`${slot}:${variant}`] ?? (variant === 'none' ? 'comum' : breedRarity(variant))

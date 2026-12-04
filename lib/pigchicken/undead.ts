@@ -7,7 +7,7 @@
 // each one leaves after its own time (or stays for good).
 import type { Drum, VoiceId } from './synth'
 import type { NoteOut } from './transforms'
-import type { BirdId, UndeadMode } from './birds'
+import { birdOut, type BirdId, type BirdSky, type UndeadMode } from './birds'
 import type { PerchState } from './bird-perch'
 import { boxTops } from './box-tops'
 import { lookSpecies } from './enemies'
@@ -87,7 +87,8 @@ export type UndeadState = {
 type Box = { l: number; t: number; r: number; b: number; solid?: boolean; occludedAt?: (x: number, y: number) => boolean; topsAt?: (x: number) => number[] }
 export type UndeadBody = { x: number; y: number; w: number; h: number; hp: number; deadT: number; flash: number; face: number }
 // gravity: the factor of the Zona at a point (zone-physics.ts; absent: the Earth's)
-export type UndeadEnv = { boxes: Box[]; groundY: number; viewL: number; viewR: number; playing: boolean; rand: () => number; gravity?: (x: number, y: number) => number }
+// sky: the Pátio (its sides and its ceiling): given, a bird leaving is gone only once out of it, not off the view
+export type UndeadEnv = { boxes: Box[]; groundY: number; viewL: number; viewR: number; playing: boolean; rand: () => number; gravity?: (x: number, y: number) => number; sky?: BirdSky }
 
 const solidBox = (b: Box) => b.solid !== false
 const between = (rand: () => number, a: number, b: number) => (Number.isFinite(b) ? a + rand() * Math.max(0, b - a) : Infinity)
@@ -115,7 +116,7 @@ export function floorUnder(env: Pick<UndeadEnv, 'boxes' | 'groundY'>, x: number,
 }
 const wallAt = (env: UndeadEnv, x: number, y: number) => env.boxes.some(b => solidBox(b) && x > b.l && x < b.r && y > b.t + 2 && y < b.b && !b.occludedAt?.(x, y))
 
-// one step of an undead; false when it is gone (destroyed, or left the view)
+// one step of an undead; false when it is gone (destroyed, or left the view; a bird: left the Pátio)
 export function stepUndead(b: UndeadBody, u: UndeadState, dt: number, env: UndeadEnv): boolean {
   u.t += dt
   b.flash = Math.max(0, b.flash - dt)
@@ -131,7 +132,7 @@ export function stepUndead(b: UndeadBody, u: UndeadState, dt: number, env: Undea
 
   // a bird: circles where it came back, flapping; leaving, it flies up and away
   if (u.bird) {
-    if (u.phase === 'leave') { b.x += u.dir * 170 * dt; b.y -= 110 * dt; b.face = u.dir; return !gone }
+    if (u.phase === 'leave') { b.x += u.dir * 170 * dt; b.y -= 110 * dt; b.face = u.dir; return !(env.sky ? birdOut(b.x, b.y - b.h / 2, env.sky) : gone) }
     const a = u.t * 1.3
     const nx = u.homeX + Math.cos(a) * 70, ny = u.homeY + Math.sin(a * 2) * 18
     b.face = nx >= b.x ? 1 : -1

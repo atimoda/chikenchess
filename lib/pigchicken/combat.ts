@@ -7,7 +7,7 @@ import { importItems, ITEM_TAKE_WAIT, ownedIn, type NetItemIn, type cleanDrops }
 import { DRAWN_RECOVER, SWING_PHASES, announceComboBlow, blowKind, nextCombo, pathAngle, pathAngles, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, type Swing, type SwingPath } from './swing'
 import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule, type Transform } from './transforms'
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
-import { BIRDS, birdPhrase, birdsFor, pickBird, type BirdId, type BirdType, type UndeadMode } from './birds'
+import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
 import { birdPerchParams, perchEnd, perchSeekIn, perchSit, perchStart, perchStep, type PerchState, type PerchWorld } from './bird-perch'
 import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
 import { SOUL_FLIGHT, createSoulBrain, soulErrandStep, soulFollowStep, spreadSouls, type SoulAir, type SoulBrain, type SoulFollowParams } from './soul-follow'
@@ -17,6 +17,7 @@ import { SOUL_ACT, actClockStep, actDone, actLerp, hinderOf, huntOrder, newActCl
 import { birdClips, guideBird } from './bird-guide'
 import { entryActParams, entryFollowParams, entryOf } from './soul-library'
 import { crossedTop, landing } from './box-tops'
+import { WORLD_TOP } from './world'
 import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, newUndead, stepUndead, type UndeadParams, type UndeadState } from './undead'
 import { NOTE_GOOD, NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, type NoteShot, type NoteShotEvent } from './note-shots'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
@@ -30,6 +31,7 @@ import type { WeaponSound } from './sfx'
 import { RACK_ITEM_START, rackRefillLimit, rackRespawnDelay } from './racks'
 import { glideMirror, isSharedTarget, netIdFor, type NetHit, type NetShot } from './net-world'
 import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type NetGive, type NetSoulWho, type NetTake, type SoulMirror } from './net-souls'
+import { hordeBody, type HordeBody } from '../chicken/humanoid-horde'
 import { ALIEN_DEATH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
 import { newTremolo, stepTremolo, type TremoloState } from './tremolo'
 import { aimVolume } from './aim-volume'
@@ -131,6 +133,7 @@ export type Catchable = { x: number; y: number; r: number; catch: () => void; id
 // birds: their type, where they circle or perch, their next whistle and when they leave
 export type Critter = {
   kind: 'bird' | 'person'; x: number; y: number; vx: number; vy: number; t: number; color: string; face: number; groundY: number
+  look?: HordeBody // a person: the zombie it was (lib/chicken/humanoid-horde.ts)
   bird?: BirdId; homeX?: number; homeY?: number; whistleIn?: number
   soul?: SoulOrigin // a bird: the alien it was and how it became one (lib/pigchicken/souls.ts)
   perch?: PerchState | null // resting on a wire (lib/pigchicken/bird-perch.ts); null: it already tried
@@ -469,6 +472,8 @@ export function createCombat() {
   const pressed: string[] = []
   const kills = { aliens: 0, zombies: 0, bites: 0, undead: 0 }
   let view = { l: 0, r: 1280 }
+  // the Pátio (its sides and its ceiling): the birds flying away are gone only once out of it (the Parquinho says it)
+  let birdSky: BirdSky = { l: -Infinity, r: Infinity, t: WORLD_TOP }
   const bullets: Bullet[] = [], thrown: Thrown[] = [], targets: Target[] = [], pickups: Pickup[] = [], sparks: Spark[] = [], texts: FloatText[] = []
   // the lightning weapons: the bolts showing, the staffs thrown that are coming back, the world's clock (the
   // specials' cooldowns count on it) and how bright the sky still is from a special (1 right at the thunder)
@@ -1469,7 +1474,7 @@ export function createCombat() {
       playNotes(deathNotes(deathSoundsFor(t.data).musical, chord, music.secondsPerBeat()).map(o => (o.voice === 'bird' ? { ...o, voice: type.voice } : o)), type.voice)
       burst(t.x, top, 16, color, 200, 4)
     } else {
-      critters.push({ kind: 'person', x: t.x, y: t.y, vx: away * rand(230, 290) + (t.blast?.vx ?? 0), vy: t.blast?.vy ?? 0, t: 0, color: '#ff6b9a', face: away, groundY: t.y })
+      critters.push({ kind: 'person', x: t.x, y: t.y, vx: away * rand(230, 290) + (t.blast?.vx ?? 0), vy: t.blast?.vy ?? 0, t: 0, color: '#ff6b9a', face: away, groundY: t.y, look: hordeBody(t.data, t.id) })
       conv.people++
       chord.concat(chord[0] + 12).forEach((m, i) => out.note('keys', m, i * 0.08, 0.25, 0.6))
       texts.push({ x: t.x, y: top - 40, text: '♥', life: 1.2, color: '#ff6b9a', size: 26 })
@@ -4132,6 +4137,8 @@ export function createCombat() {
     addButton(x: number, y: number, id: string, w = 40, h = 40) { targets.push({ id: nextId++, kind: 'button', home: x, x, y, w, h, hp: 1, maxHp: 1, flash: 0, wobble: 0, vx: 0, deadT: 0, face: 1, state: 'idle', animT: 0, label: id }) },
     // the part of the world on screen (enemies enter from its sides)
     setView(l: number, r: number) { view = { l, r } },
+    // the Pátio's sides and ceiling (world px): where the birds flying away leave the world
+    setBirdSky(l: number, r: number, t: number) { birdSky = { l, r, t } },
     pressed, kills,
     // bounds: the scene the horde is for (by default the one on screen here); the aliens keep to it
     // pattern: which aliens, in how many rows and columns (lib/pigchicken/alien-patterns.ts; the Fileira by default)
@@ -5138,7 +5145,7 @@ export function createCombat() {
             }
           }
         }
-        if (!stepUndead(t, u, dt, { boxes, groundY, viewL: view.l, viewR: view.r, playing, rand: Math.random, gravity: gravityAt })) { targets.splice(i, 1); continue }
+        if (!stepUndead(t, u, dt, { boxes, groundY, viewL: view.l, viewR: view.r, playing, rand: Math.random, gravity: gravityAt, sky: birdSky })) { targets.splice(i, 1); continue }
         if (u.bird && u.phase === 'bird' && t.deadT <= 0) {
           const type = BIRDS[u.bird]
           u.whistleIn -= dt
@@ -5209,9 +5216,11 @@ export function createCombat() {
           if (c.whistleIn <= 0) { c.whistleIn = whistleTime(type); whistle(c.x, c.y, type, null) }
         }
         else { c.x += c.vx * dt; c.vy += 1600 * dt; c.y += c.vy * dt; if (c.y >= c.groundY) { c.y = c.groundY; c.vy = Math.random() < 0.02 ? -380 : 0 } }
-        if (c.t > 1.2 && c.kind === 'person' && Math.random() < dt * 1.5) texts.push({ x: c.x, y: c.y - 190, text: Math.random() < 0.5 ? '♥' : '♪', life: 0.9, color: '#ff6b9a', size: 18 })
+        if (c.t > 1.2 && c.kind === 'person' && Math.random() < dt * 1.5) texts.push({ x: c.x, y: c.y - (c.look?.child ? 135 : 180), text: Math.random() < 0.5 ? '♥' : '♪', life: 0.9, color: '#ff6b9a', size: 18 })
         const stay = c.bird ? BIRDS[c.bird].stay : 0
-        if (c.t > stay && (c.y < -120 || c.t > 9 + stay || c.x < view.l - 500 || c.x > view.r + 500)) critters.splice(i, 1)
+        // a bird is gone only once it is out of the Pátio, however far from the players and however long it takes
+        // (it always climbs, so it gets there); the people still go with the time or off the scene
+        if (c.kind === 'bird' ? birdOut(c.x, c.y, birdSky) : c.t > stay && (c.y < -120 || c.t > 9 + stay || c.x < view.l - 500 || c.x > view.r + 500)) critters.splice(i, 1)
       }
       // the souls flying free: each one flies with its owner; called back, it leaves for their Gaiola in its turn
       soulClock += dt

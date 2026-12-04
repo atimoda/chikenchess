@@ -90,6 +90,7 @@ import { SpectrogramWidget } from "../spectrogram-widget";
 import { LiveCodeWidget } from "../live-code-widget";
 import { PieceDebugWidget } from "../piece-debug-widget";
 import { WidgetToggleLayer } from "../widget-toggle-layer";
+import { useWidgetMinimize } from "../widget-minimize";
 import { VersionChangelog } from "../version-changelog";
 import { Button } from "../ui/button";
 import {
@@ -328,6 +329,8 @@ export function OnlineMatchBoard({
   const [pieceDebugOn, setPieceDebugOn] = useState(false);
   const [activeWidgetOrder, setActiveWidgetOrder] = useState<string[]>([]);
   const [widgetTogglesReady, setWidgetTogglesReady] = useState(false);
+  // Minimizar: each widget folds down to its title strip
+  const widgetMinimize = useWidgetMinimize();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const tickerRef = useRef<HTMLDivElement | null>(null);
   const knobsRef = useRef<HTMLDivElement | null>(null);
@@ -1024,6 +1027,8 @@ export function OnlineMatchBoard({
     ...item,
     cityColor: city.color,
     onDragStart: () => bringToFront(item.id),
+    minimized: widgetMinimize.is(item.id),
+    onMinimize: () => widgetMinimize.toggle(item.id),
   }));
   const widgetsContent = (mobile: boolean) => {
     const panelStyle = (id: string): React.CSSProperties =>
@@ -1049,6 +1054,8 @@ export function OnlineMatchBoard({
             cityColor={city.color}
             isOn={spectrogramOn}
             onToggle={() => toggleWidget("spectrogram", setSpectrogramOn)}
+            minimized={widgetMinimize.is("spectrogram")}
+            onMinimize={() => widgetMinimize.toggle("spectrogram")}
             isPlaying={engineOn && (playing || !!music.preview)}
             topColor={opponent.color}
             getTeamFrequencyData={music.getTeamFrequencyData}
@@ -1079,6 +1086,8 @@ export function OnlineMatchBoard({
           cityColor={city.color}
           isOn={paramsOn}
           onToggle={() => toggleWidget("knobs", setParamsOn)}
+          minimized={widgetMinimize.is("knobs")}
+          onMinimize={() => widgetMinimize.toggle("knobs")}
           position={mobile ? undefined : (knobsPosition ?? { x: 0, y: 0 })}
           onPositionChange={setKnobsPosition}
           style={panelStyle("knobs")}
@@ -1231,6 +1240,8 @@ export function OnlineMatchBoard({
             }
             onPositionChange={setPieceDebugPosition}
             onToggle={() => toggleWidget("pieceDebug", setPieceDebugOn)}
+            minimized={widgetMinimize.is("pieceDebug")}
+            onMinimize={() => widgetMinimize.toggle("pieceDebug")}
             className={mobile ? "w-full" : undefined}
             style={panelStyle("pieceDebug")}
             onClickCapture={() => bringToFront("pieceDebug")}
@@ -1257,6 +1268,8 @@ export function OnlineMatchBoard({
           sessionId={match.id}
           isOn={mixerOn}
           onToggle={() => toggleWidget("mixer", setMixerOn)}
+          minimized={widgetMinimize.is("mixer")}
+          onMinimize={() => widgetMinimize.toggle("mixer")}
           crossfaderSync={crossfaderSync}
           isPlaying={engineOn && (playing || !!music.preview)}
           onTogglePlay={() => { if (engineOn && !result) setPlaying((p) => !p) }}
@@ -1283,6 +1296,8 @@ export function OnlineMatchBoard({
             isPlaying={engineOn && playing}
             isOn={liveCodeOn}
             onToggle={() => toggleWidget("liveCode", setLiveCodeOn)}
+            minimized={widgetMinimize.is("liveCode")}
+            onMinimize={() => widgetMinimize.toggle("liveCode")}
             position={mobile ? undefined : (liveCodePosition ?? { x: 0, y: 0 })}
             onPositionChange={setLiveCodePosition}
             style={panelStyle("liveCode")}

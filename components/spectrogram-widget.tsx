@@ -12,6 +12,7 @@ import { getSfxEngine } from "@/lib/sfx-engine"
 import { Resizable } from "re-resizable"
 import { useT } from "@/lib/i18n"
 import { useWidgetResize } from "@/hooks/use-widget-resize"
+import { WIDGET_MINIMIZED_CLASS, WidgetMinimizeAnchor, WidgetTitleStrip } from "./widget-minimize"
 
 interface SpectrogramWidgetProps extends React.HTMLAttributes<HTMLDivElement> {
   cityColor: string
@@ -22,6 +23,9 @@ interface SpectrogramWidgetProps extends React.HTMLAttributes<HTMLDivElement> {
   togglePortalized?: boolean
   isOn: boolean
   onToggle: () => void
+  /** Folded down to its title strip (components/widget-minimize.tsx). */
+  minimized?: boolean
+  onMinimize?: () => void
   isPlaying: boolean
   getFrequencyData?: (data: Uint8Array<ArrayBuffer>) => void
   topColor?: 'w' | 'b'
@@ -168,6 +172,8 @@ export const SpectrogramWidget = forwardRef<HTMLDivElement, SpectrogramWidgetPro
   togglePortalized = false,
   isOn,
   onToggle,
+  minimized = false,
+  onMinimize,
   isPlaying,
   getFrequencyData,
   topColor = 'b',
@@ -189,7 +195,7 @@ export const SpectrogramWidget = forwardRef<HTMLDivElement, SpectrogramWidgetPro
     ? "rgba(255,255,255,0.1)" 
     : "rgba(255,255,255,0.3)"
 
-  const resize = useWidgetResize({ isStatic: props.style?.position === 'static', left: true, position, onPositionChange })
+  const resize = useWidgetResize({ isStatic: props.style?.position === 'static', left: true, minimized, position, onPositionChange })
 
   return (
     <Draggable
@@ -218,7 +224,7 @@ export const SpectrogramWidget = forwardRef<HTMLDivElement, SpectrogramWidgetPro
         minWidth={156}
         minHeight={100}
         {...resize}
-        className="relative"
+        className={cn("relative", minimized && WIDGET_MINIMIZED_CLASS)}
     >
       {/* Widget Background/Box - z-50 */}
       <div 
@@ -262,6 +268,8 @@ export const SpectrogramWidget = forwardRef<HTMLDivElement, SpectrogramWidgetPro
         <Power className={cn("w-4 h-4", isOn ? "drop-shadow-[0_0_8px_currentColor]" : "")} />
       </button>
 
+      {onMinimize && <WidgetMinimizeAnchor name="Spectrogram" minimized={minimized} onToggle={onMinimize} isOn={isOn} portalized={togglePortalized} />}
+
       {/* Invisible Drag Handle Header - z-60 */}
       <div 
         ref={effectiveHandleRef}
@@ -269,7 +277,7 @@ export const SpectrogramWidget = forwardRef<HTMLDivElement, SpectrogramWidgetPro
       />
 
       {/* Main Content - z-50 */}
-      <div className={cn("relative z-50 px-2.5 py-2.5 w-full h-full flex flex-col", !isOn && "opacity-50 grayscale")}>
+      {minimized ? <WidgetTitleStrip dimmed={!isOn}>{t('SPECTROGRAM')}</WidgetTitleStrip> : <div className={cn("relative z-50 px-2.5 py-2.5 w-full h-full flex flex-col", !isOn && "opacity-50 grayscale")}>
         <div className="flex flex-col flex-1 h-full">
           <div className="flex items-center justify-center px-1 h-4 relative shrink-0">
              <span className={cn(
@@ -303,7 +311,7 @@ export const SpectrogramWidget = forwardRef<HTMLDivElement, SpectrogramWidgetPro
           </div>
 
         </div>
-      </div>
+      </div>}
       {!isOn && <div className={cn("absolute inset-0 z-[65]", props.style?.position === 'static' ? "touch-pan-y" : "touch-none")} aria-hidden="true" />}
       </Resizable>
     </Draggable>

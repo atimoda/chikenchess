@@ -185,7 +185,7 @@ test('her face follows the situation: the first cue in priority order, lingering
   assert.equal(face({ state: 'jump', gait: null, leap: true }).mood, 'happy')
   assert.equal(face({ state: 'crouch', gait: 'crouch' }).mood, 'smug'); assert.equal(face({ state: 'brood', gait: 'brood' }).mood, 'smug')
   assert.equal(face({ state: 'fastFall', leap: true, fallT: 2 }).cue, 'dive')
-  assert.equal(face({ state: 'jump', fallT: H.HUMAN_FALL_SCARE - 0.01 }).cue, null); assert.equal(face({ state: 'jump', fallT: H.HUMAN_FALL_SCARE }).mood, 'scared')
+  assert.equal(face({ state: 'jump', fallT: H.HUMAN_FEEL.fallScare - 0.01 }).cue, null); assert.equal(face({ state: 'jump', fallT: H.HUMAN_FEEL.fallScare }).mood, 'scared')
   assert.equal(face({ state: 'shock' }).cue, 'slam')
   // the fight comes before the movement, and damage before all
   assert.deepEqual(face({ state: 'run', gait: 'run', swing: true }), { cue: 'swing', mood: 'angry', talk: 0 })
@@ -193,7 +193,7 @@ test('her face follows the situation: the first cue in priority order, lingering
   assert.equal(face({ charge: 0.4 }).mood, 'determined'); assert.equal(face({ charge: 1 }).mood, 'angry'); assert.equal(face({ charge: null }).cue, null)
   assert.equal(face({ fire: true }).cue, 'fire'); assert.equal(face({ blast: true, fallT: 1 }).cue, 'blast')
   assert.equal(face({ swing: true, heavy: true, hurt: true, hp: 0.1 }).mood, 'shocked')
-  assert.equal(face({ hp: H.HUMAN_WEAK_HP - 0.01 }).mood, 'sad'); assert.equal(face({ hp: H.HUMAN_WEAK_HP }).cue, null)
+  assert.equal(face({ hp: H.HUMAN_FEEL.weakHp - 0.01 }).mood, 'sad'); assert.equal(face({ hp: H.HUMAN_FEEL.weakHp }).cue, null)
   assert.equal(face({ eat: true }).talk, 0.8); assert.equal(face({ calm: true }).mood, 'happy'); assert.equal(face({ fizz: true }).mood, 'happy'); assert.equal(face({ seat: true }).mood, 'happy')
   // a blow's face stays a moment after it, then what she is doing shows again
   const clock = {}
@@ -224,4 +224,167 @@ test('a zombie shows only the faces of a fight; speaking opens and closes the mo
   const spec = { skin: '#dba06f', ink: '#2b1a14', zombieFace: false }
   const arts = new Set(Object.keys(H.HUMAN_MOODS).flatMap(mood => [H.humanFaceArt(spec, { mood }), H.humanFaceArt(spec, { mood, blink: 1 }), H.humanFaceArt(spec, { mood, talk: 1 })]))
   assert.equal(arts.size, Object.keys(H.HUMAN_MOODS).length * 3)
+})
+
+test('the Humanoide editor\'s values: one shape, within range, set in place for everything that draws a person', () => {
+  const def = H.defaultHumanTuning()
+  // nothing saved, or something broken: the code's values, always in the same shape
+  assert.deepEqual(H.normalizeHumanTuning(null), def); assert.deepEqual(H.normalizeHumanTuning({ skel: 3, gaits: [], faces: 'x', feel: null }), def)
+  assert.equal(JSON.stringify(H.normalizeHumanTuning(JSON.parse(JSON.stringify(def)))), JSON.stringify(def))
+  // every key the editor shows has a default inside its range
+  for (const id of ['adult', 'child']) for (const k of H.HUMAN_SKEL_KEYS) assert.ok(def.skel[id][k.key] >= k.min && def.skel[id][k.key] <= k.max, `${id} ${k.key}`)
+  for (const id of Object.keys(def.gaits)) for (const k of H.HUMAN_GAIT_KEYS) { const v = def.gaits[id][k.key] ?? 0; assert.ok(v >= k.min && v <= k.max, `${id} ${k.key}`) }
+  for (const k of H.HUMAN_FEEL_KEYS) assert.ok(def.feel[k.key] >= k.min && def.feel[k.key] <= k.max, k.key)
+  assert.deepEqual(Object.keys(H.HUMAN_CUE_LABEL).sort(), [...H.HUMAN_CUES].sort())
+  // out of range is clamped, unknown moods and keys are dropped, a zero that the code does not have is not kept
+  const n = H.normalizeHumanTuning({ skel: { adult: { thigh: 999, bogus: 1 } }, gaits: { walk: { stride: -5, wide: 0, flap: 12 } }, faces: { run: { mood: 'sleepy', talk: 2 }, hurt: { mood: 'sad', linger: 0 } }, feel: { weakHp: 5 } })
+  assert.equal(n.skel.adult.thigh, 100); assert.ok(!('bogus' in n.skel.adult)); assert.equal(n.skel.child.thigh, def.skel.child.thigh)
+  assert.equal(n.gaits.walk.stride, 5); assert.ok(!('wide' in n.gaits.walk)); assert.equal(n.gaits.walk.flap, 12); assert.deepEqual(n.gaits.zombie.legB, def.gaits.zombie.legB)
+  assert.deepEqual(n.faces.run, { mood: 'determined', talk: 1 }); assert.deepEqual(n.faces.hurt, { mood: 'sad' }); assert.equal(n.feel.weakHp, 0.9)
+  // set in place: the skeleton, the walk and the faces in use follow, and going back to the code's undoes it
+  const rev = H.humanTuningRev(), tall = H.humanHeight(H.HUMAN_SKEL.adult), stride = H.humanGaitDistance('walk', H.HUMAN_SKEL.adult)
+  assert.equal(H.setHumanTuning(def), false); assert.equal(H.humanTuningRev(), rev)
+  const next = H.defaultHumanTuning()
+  next.skel.adult.torso += 20; next.gaits.walk.stride = 100; next.faces.run.mood = 'scared'; next.feel.fallScare = 1
+  assert.equal(H.setHumanTuning(next), true); assert.equal(H.humanTuningRev(), rev + 1)
+  assert.ok(near(H.humanHeight(H.HUMAN_SKEL.adult), tall + 20, 1e-9)); assert.ok(H.humanGaitDistance('walk', H.HUMAN_SKEL.adult) > stride)
+  const face = sit => H.humanExpression(H.humanCueStep({}, H.humanCues({ state: 'idle', gait: null, ...sit }), 0.016), { zombieFace: false })
+  assert.equal(face({ state: 'run', gait: 'run' }).mood, 'scared'); assert.equal(face({ fallT: 0.8 }).cue, null); assert.equal(face({ fallT: 1 }).cue, 'fall')
+  assert.equal(H.setHumanTuning(null), true)
+  assert.deepEqual({ skel: H.HUMAN_SKEL, gaits: H.HUMAN_GAITS, faces: H.HUMAN_EXPRESSIONS, feel: H.HUMAN_FEEL }, def)
+  // the central configuration carries them: a version saved before they existed gets the code's
+  const C = loadTs('lib/chicken/config.ts')
+  assert.deepEqual(C.normalizeChickenConfig({ params: {} }).humanoid, def)
+  assert.equal(C.normalizeChickenConfig({ humanoid: { feel: { mix: 0.3 } } }).humanoid.feel.mix, 0.3)
+  assert.ok(!C.sameChickenConfig(C.normalizeChickenConfig(null), C.normalizeChickenConfig({ humanoid: { gaits: { run: { lean: 20 } } } })))
+})
+
+test('more parts for the people, each with its zombie version, and random people drawn from all of them', () => {
+  const { itemRarity } = loadTs('lib/chicken/rarity.ts')
+  // every extra part is in its slot of the Vestiário's catalogue, of class Humano, and no breed's
+  assert.equal(H.HUMAN_EXTRA_PARTS.length, 36)
+  for (const p of H.HUMAN_EXTRA_PARTS) {
+    assert.equal(LOOK_ART.art[p.slot][p.id], p.variant, p.id); assert.equal(variantClass(p.id), 'humano')
+    assert.ok(!LOOK_ART.BREEDS.some(b => b.id === p.id), p.id)
+    assert.equal(p.id.endsWith('-zumbi'), p.zombie); assert.equal(itemRarity(p.slot, p.id), p.zombie ? 'incomum' : 'comum')
+    for (const other of H.HUMAN_SLOTS) if (other !== p.slot) assert.ok(!LOOK_ART.art[other][p.id], `${p.id} only in ${p.slot}`)
+  }
+  assert.equal(new Set(H.HUMAN_PARTS.map(p => `${p.slot}:${p.id}`)).size, H.HUMAN_PARTS.length)
+  assert.equal(new Set(H.HUMAN_EXTRA_PARTS.map(p => p.variant.label)).size, 36)
+  // on a person, each draws something of its own (hair, clothes, sleeves, legs)
+  const base = LOOK_ART.breedLook('humano-homem'), plain = LOOK_ART.compose(base)
+  for (const p of H.HUMAN_EXTRA_PARTS.filter(x => !x.zombie)) assert.notEqual(LOOK_ART.compose({ ...base, [p.slot]: p.id }), plain, p.id)
+  // a zombie version is the same part faded and torn
+  const hat = id => LOOK_ART.art.comb[id].human.hair
+  assert.equal(hat('humano-cabelo-palha-zumbi').messy, true); assert.notEqual(hat('humano-cabelo-palha-zumbi').cap, hat('humano-cabelo-palha').cap)
+  assert.equal(LOOK_ART.art.torso['humano-roupa-tunica-roxa-zumbi'].human.zombiePose, true); assert.equal(LOOK_ART.art.torso['humano-roupa-tunica-rosa'].human.skel, 'child')
+  assert.equal(LOOK_ART.art.legs['humano-pernas-botas-zumbi'].human.legs.torn, true); assert.equal(LOOK_ART.art.wing['humano-mangas-sem'].human.sleeve, 0)
+  // a random person is of the kind asked, whatever the draw
+  for (const kind of [{}, { child: true }, { zombie: true }, { zombie: true, child: true }]) {
+    const rand = H.humanRandom(42)
+    const seen = new Set()
+    for (let i = 0; i < 200; i++) {
+      const parts = H.randomHumanLook(rand, kind), v = LOOK_ART.person({ ...base, ...parts })
+      assert.ok(v, JSON.stringify(parts))
+      assert.equal(v.skel, kind.child ? 'child' : 'adult'); assert.equal(v.zombiePose, !!kind.zombie); assert.equal(v.zombieFace, !!kind.zombie)
+      assert.equal(!!v.hair.messy, !!kind.zombie); assert.equal(!!v.legs.torn, !!kind.zombie); assert.equal(v.tornSleeve, !!kind.zombie)
+      seen.add(JSON.stringify(parts))
+    }
+    assert.ok(seen.size > 150, `variety: ${seen.size}`)
+  }
+  // the same seed draws the same people, another seed others; the ends of the range stay inside the lists
+  const draw = seed => { const r = H.humanRandom(seed); return [0, 1, 2].map(() => H.randomHumanLook(r, { zombie: true })) }
+  assert.deepEqual(draw(7), draw(7)); assert.notDeepEqual(draw(7), draw(8))
+  assert.ok(LOOK_ART.person({ ...base, ...H.randomHumanLook(() => 0) })); assert.ok(LOOK_ART.person({ ...base, ...H.randomHumanLook(() => 1) }))
+  // how many different zombies a horde can have
+  const count = (zombie, child) => H.HUMAN_SLOTS.reduce((n, slot) => n * H.HUMAN_PARTS.filter(p => p.slot === slot && p.zombie === zombie && (slot !== 'torso' || !!p.child === child)).length, 1)
+  assert.equal(count(true, false), 10 * 4 * 5 * 7 * 7); assert.equal(count(true, true), 9800); assert.equal(count(false, false), 9800)
+})
+
+// ---------- the horde's zombies (lib/chicken/humanoid-horde.ts) ----------
+const Z = loadTs('lib/chicken/humanoid-horde.ts')
+const TIMES = { attack: 0.7, bite: 0.45, hurt: 0.35, dead: 1.2 }
+const round = v => JSON.parse(JSON.stringify(v, (k, n) => (typeof n === 'number' ? Math.round(n * 1000) / 1000 : n)))
+
+test('a horde zombie is a person drawn by its number: the same everywhere, adult or child, and the person it was', () => {
+  const en = loadTs('lib/pigchicken/enemies.ts')
+  const targets = []
+  for (let i = 0; i < 300; i++) en.spawnZombieAt(targets, i * 10, 500)
+  const kids = targets.filter(t => t.data.child)
+  assert.ok(kids.length > 40 && kids.length < 110, `about a quarter are children: ${kids.length}`)
+  assert.ok(new Set(targets.map(t => t.data.look)).size > 290, 'each has a number of its own')
+  for (const t of targets) {
+    const b = Z.hordeBody(t.data, t.id), v = Z.hordeZombie(b), size = Z.hordeSize(b.child)
+    assert.equal(b.look, t.data.look); assert.equal(b.child, !!t.data.child)
+    assert.deepEqual([t.w, t.h], [size.w, size.h])
+    assert.equal(v.skel, b.child ? 'child' : 'adult'); assert.ok(v.zombieFace && v.zombiePose)
+    // its box is about what it stands, hunched
+    const top = -H.humanSolve(H.HUMAN_SKEL[v.skel], H.humanIdle(v, 0)).head[1] * Z.HORDE_SCALE
+    assert.ok(Math.abs(top + H.HUMAN_SKEL[v.skel].headR * Z.HORDE_SCALE - t.h) < 16, `${t.h} for ${Math.round(top)}`)
+  }
+  // children are slower
+  const mean = list => list.reduce((n, t) => n + t.data.speed, 0) / list.length
+  assert.ok(mean(kids) < mean(targets.filter(t => !t.data.child)) * 0.8)
+  // the same number draws the same zombie; the person it becomes wears the same parts, alive
+  const b = { look: 123456, child: false }
+  assert.deepEqual(Z.hordeLook(b), Z.hordeLook({ ...b })); assert.notDeepEqual(Z.hordeLook(b), Z.hordeLook({ look: 123457, child: false }))
+  const z = Z.hordeZombie(b), p = Z.hordePerson(b)
+  assert.equal(p.zombieFace, false); assert.equal(p.zombiePose, false); assert.equal(p.skel, z.skel)
+  assert.equal(p.hair.style, z.hair.style); assert.equal(p.top.hem, z.top.hem); assert.equal(!!p.top.torn, false); assert.equal(p.legs.type, z.legs.type)
+  // one that carries no number (an older owner's) is still someone, by its id; junk is not a number
+  assert.deepEqual(Z.hordeBody({ kind: 'zombie' }, 31), Z.hordeBody(undefined, 31)); assert.notEqual(Z.hordeBody(null, 31).look, Z.hordeBody(null, 32).look)
+  assert.equal(Z.hordeBody({ look: 'x', child: 'yes' }, 5).child, false); assert.ok(Z.hordeZombie(Z.hordeBody({ look: NaN }, 5)))
+})
+
+test('a horde zombie walks with the ground, lunges to bite, recoils and ends on its back', () => {
+  for (const body of [{ look: 9, child: false }, { look: 9, child: true }]) {
+    const v = Z.hordeZombie(body), sk = H.HUMAN_SKEL[v.skel], J = (state, t, speed = 70) => H.humanSolve(sk, Z.hordeZombieFrame(v, state, t, speed, TIMES).pose)
+    const idle = H.humanSolve(sk, H.humanIdle(v, 0))
+    // nothing breaks or sinks into the ground in any state
+    for (const state of ['walk', 'idle', 'attack', 'hurt', 'dead']) for (let t = 0; t <= 2; t += 0.02) {
+      const j = J(state, t)
+      for (const k of Object.keys(j)) for (const n of [].concat(j[k])) assert.ok(Number.isFinite(n), `${state} ${t} ${k}`)
+      for (const k of ['ankleF', 'ankleB', 'kneeF', 'kneeB', 'pelvis', 'neck']) assert.ok(j[k][1] <= 0.5, `${state} ${t.toFixed(2)} ${k} ${j[k][1]}`)
+      assert.ok(j.head[1] + sk.headR <= 2, `${state} ${t.toFixed(2)} head ${j.head[1]}`)
+    }
+    // the walk: one cycle in the time it takes to go one step's length, whatever its speed
+    for (const speed of [40, 85]) {
+      const cycle = Z.hordeStep(v) / speed
+      assert.deepEqual(round(J('walk', 1, speed)), round(J('walk', 1 + cycle, speed)))
+      assert.notDeepEqual(round(J('walk', 1, speed)), round(J('walk', 1 + cycle / 2, speed)))
+    }
+    assert.ok(Z.hordeStep(v) > H.humanGaitDistance('zombie', sk) * Z.HORDE_SCALE, 'longer steps than the Vestiário walk')
+    // the bite: it leans in the most when the bite lands, mouth open on the way and shut on her; then stands again
+    const lean = t => Z.hordeZombieFrame(v, 'attack', t, 70, TIMES).pose.lean
+    assert.ok(lean(TIMES.bite) > lean(0) + 20); assert.ok(lean(TIMES.bite * 0.5) < lean(0), 'winds up first')
+    assert.equal(Z.hordeZombieFrame(v, 'attack', TIMES.bite * 0.7, 70, TIMES).face.talk, 1); assert.equal(Z.hordeZombieFrame(v, 'attack', TIMES.bite + 0.02, 70, TIMES).face.talk, 0)
+    assert.ok(near(lean(TIMES.attack), lean(0)))
+    // hurt: thrown back at once, standing again at the end
+    assert.ok(J('hurt', 0).head[0] < idle.head[0] - 5); assert.ok(near(J('hurt', TIMES.hurt).head[0], idle.head[0]))
+    assert.equal(Z.hordeZombieFrame(v, 'hurt', 0.1, 70, TIMES).face.mood, 'shocked')
+    // dead: on its back, behind where it stood, and it stays there while it fades
+    const down = J('dead', TIMES.dead)
+    assert.ok(-down.head[1] < -idle.head[1] * 0.35, `lying: ${down.head[1]}`); assert.ok(down.head[0] < -sk.torso * 0.6)
+    assert.deepEqual(J('dead', TIMES.dead + 0.5), down)
+    // the person it becomes runs, happy
+    const p = Z.hordePerson(body), run = Z.hordePersonFrame(p, 0.3, -260)
+    assert.equal(run.face.mood, 'happy'); assert.deepEqual(run.pose, Z.hordePersonFrame(p, 0.3, 260).pose)
+  }
+})
+
+test('online, the other browsers get the zombie’s number and draw the same one; turned, it leaves as the person it was', () => {
+  const { createCombat } = loadTs('lib/pigchicken/combat.ts')
+  const N = loadTs('lib/pigchicken/net-world.ts')
+  const owner = createCombat(), follower = createCombat()
+  for (let i = 0; i < 12; i++) owner.addTrainingZombie(100 + i * 60, 1000)
+  N.importFoes(follower.targets, N.exportFoes(owner.targets, 3, N.newFoeCache(), true), new Map())
+  const mine = owner.targets.filter(t => t.kind === 'zombie'), theirs = follower.targets.filter(t => t.kind === 'zombie')
+  assert.equal(theirs.length, 12)
+  mine.forEach((t, i) => {
+    assert.deepEqual(Z.hordeBody(theirs[i].data, theirs[i].id), Z.hordeBody(t.data, t.id))
+    assert.deepEqual([theirs[i].w, theirs[i].h], [t.w, t.h])
+  })
+  follower.netChange(theirs[0], 'convert')
+  const person = follower.critters.find(c => c.kind === 'person')
+  assert.deepEqual(person.look, Z.hordeBody(mine[0].data, mine[0].id))
 })

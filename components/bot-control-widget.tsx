@@ -6,6 +6,7 @@ import { Power, Save } from "lucide-react"
 import { Draggable } from "@/components/ui/draggable"
 import { Resizable } from "re-resizable"
 import { useWidgetResize } from "@/hooks/use-widget-resize"
+import { WIDGET_MINIMIZED_CLASS, WidgetMinimizeAnchor } from "./widget-minimize"
 import { cn } from "@/lib/utils"
 import { BOT_KIND_NAMES, BOT_LEVEL_NAMES, botLevelOf, type BotConfigParams, type BotProfile } from "@/lib/chess-bots"
 import { StepperButton, stepValue } from "@/components/compact-number-input"
@@ -25,6 +26,9 @@ interface BotControlWidgetProps extends Omit<React.HTMLAttributes<HTMLDivElement
   toggleRef?: React.RefObject<HTMLButtonElement | null>
   togglePortalized?: boolean
   isStatic?: boolean
+  /** Folded down to its title strip (components/widget-minimize.tsx). */
+  minimized?: boolean
+  onMinimize?: () => void
   onToggle: () => void
 }
 
@@ -104,6 +108,8 @@ export const BotControlWidget = forwardRef<HTMLDivElement, BotControlWidgetProps
   togglePortalized = false,
   isStatic = false,
   onToggle,
+  minimized = false,
+  onMinimize,
   ...props
 }, ref) => {
   const t = useT()
@@ -112,6 +118,7 @@ export const BotControlWidget = forwardRef<HTMLDivElement, BotControlWidgetProps
   const resize = useWidgetResize({
     isStatic,
     left: true,
+    minimized,
     position,
     onPositionChange,
     handleStyles: {
@@ -146,7 +153,7 @@ export const BotControlWidget = forwardRef<HTMLDivElement, BotControlWidgetProps
         {...resize}
         handleWrapperStyle={{ zIndex: 90 }}
         handleComponent={{
-          bottom: (
+          bottom: minimized ? undefined : (
             <div data-no-drag="true" className="group flex h-full w-full items-center justify-center">
               <div className="h-1 w-8 rounded-full bg-white/25 transition-colors group-hover:bg-white/60" />
             </div>
@@ -158,7 +165,7 @@ export const BotControlWidget = forwardRef<HTMLDivElement, BotControlWidgetProps
           top: <div data-no-drag="true" className="h-full w-full" />,
           topRight: <div data-no-drag="true" className="h-full w-full" />,
         }}
-        className="relative flex flex-col"
+        className={cn("relative flex flex-col", minimized && WIDGET_MINIMIZED_CLASS)}
       >
         <div
           className="absolute inset-0 z-0 rounded-md border bg-black/85 backdrop-blur-md transition-all duration-300"
@@ -191,14 +198,15 @@ export const BotControlWidget = forwardRef<HTMLDivElement, BotControlWidgetProps
         >
           <Power className="h-4 w-4 drop-shadow-[0_0_8px_currentColor]" />
         </button>
+        {onMinimize && <WidgetMinimizeAnchor name="Bot Control" minimized={minimized} onToggle={onMinimize} portalized={togglePortalized} className="!z-30" />}
 
-        <div ref={effectiveHandleRef} className="relative z-10 flex h-9 shrink-0 items-center justify-center px-8">
+        <div ref={effectiveHandleRef} className={cn("relative z-10 flex shrink-0 items-center justify-center", minimized ? "h-8 pl-16 pr-3" : "h-9 px-8")}>
           <span className="truncate text-center font-mono text-xs font-bold uppercase tracking-wider text-white">
             {t("BOT CONTROL")}
           </span>
         </div>
 
-        <div className="debug-scroll relative z-10 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5 py-1.5 font-mono text-[10px] leading-tight text-white/80">
+        {!minimized && <div className="debug-scroll relative z-10 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5 py-1.5 font-mono text-[10px] leading-tight text-white/80">
           <div className="mb-1 flex items-center justify-between gap-2 rounded bg-white/[0.04] px-2 py-1">
             <span className="truncate font-bold text-white">{t(BOT_KIND_NAMES[bot.kind])} · {t(BOT_LEVEL_NAMES[botLevelOf(bot)])}</span>
             <span className={cn(
@@ -363,7 +371,7 @@ export const BotControlWidget = forwardRef<HTMLDivElement, BotControlWidgetProps
               </button>
             </div>
           )}
-        </div>
+        </div>}
       </Resizable>
     </Draggable>
   )

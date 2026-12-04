@@ -13,7 +13,7 @@
 // chess-table-play.ts); the match over the Pátio reads the match this screen shows, plays its moves here and says
 // how it ended (components/pigchicken/patio-chess.tsx).
 import {
-  CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessKeep, chessLeave, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessWho,
+  CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessHoldsCards, chessKeep, chessLeave, chessMode, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessWho,
   chessWhoParts, chessPrized, exportChessTable, idleChessTable, importChessTable, isBot, nextChessOption, normalizeChessTable, whoOf,
   type ChessOption, type ChessResult, type ChessSide, type ChessTableParams, type ChessTableState, type NetChessTable,
 } from './chess-table'
@@ -78,6 +78,12 @@ export const chessTableStore = {
   // the Parquinho id of a seat's player when she is of this screen
   local: (who: string | null) => (mine(who) ? chessWhoParts(who!).local : null),
   isMinimized: (key: string) => minimized.has(key),
+  // this screen is in the modo chickenchess (lib/pigchicken/chess-table.ts); `modeFor`: and that player of this
+  // screen is one of the match's (her inventory is hidden)
+  mode: () => chessMode(view, view && states.get(view.tableId)),
+  modeFor: (local: string) => chessTableStore.mode() && !!states.get(view!.tableId)?.seats.some(o => whoOf(o) === chessWho(myPid, local)),
+  // a seated body of another browser, at (x, y) in the world, holds a match's hand of cards
+  holdsCards: (pid: number, x: number, y: number) => boxes.some(b => { const s = states.get(b.id); return !!s && chessHoldsCards(b, s, pid, x, y) }),
 }
 
 // the cities a table goes through (the map's, in its order) and a random one of them

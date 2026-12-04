@@ -8,13 +8,14 @@ import { Lock, X } from "lucide-react"
 import { LOOK_ART, type ChickenLook, type ChickenSlot } from "@/lib/chicken/look-art"
 import { variantClass } from "@/lib/chicken/beast-art"
 import { babyArt, babyClassOf, babySkins, defaultBabySkin, getBaby, setBaby, subscribeBaby, type BabyState } from "@/lib/chicken/baby"
-import { HUMAN_BREEDS, HUMAN_SLOT_LABEL, humanView } from "@/lib/chicken/humanoid"
+import { HUMAN_SLOT_LABEL, humanView, randomHumanLook } from "@/lib/chicken/humanoid"
 
 const NO_BABY: BabyState = { on: false, skin: null, bar: 0 }
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, breedRarity, itemRarity, type Rarity } from "@/lib/chicken/rarity"
 import { cn } from "@/lib/utils"
 import { FloatingPanel } from "@/components/ui/floating-panel"
 import { FrameControls, PosePreview } from "./frame-editor"
+import { HUMANOID_VIEW, HumanoidControls, HumanoidPreview, type HumanoidEdit } from "./humanoid-editor"
 import { msg, useT } from "@/lib/i18n"
 import type { BodyFrames, FrameClass, FramePose } from "@/lib/chicken/body-frame"
 
@@ -35,7 +36,7 @@ const SRC_LABEL: Record<Src, string> = { green: msg("liberado"), gold: msg("conq
 const CARD_BORDER = "#3a3e42"
 const SRC_COLOR: Record<Src, string> = { green: "#1fd39a", gold: "#f2c14e", red: "#ef4b4b" }
 // the three protagonists come with the player: Chi (the Caipira), Pig and Ken
-const OWNED = new Set(["caipira", "none", "porco-rosa", "raposa-vermelha", ...HUMAN_BREEDS.map(b => b.id)])
+const OWNED = new Set(["caipira", "none", "porco-rosa", "raposa-vermelha"])
 // the species class of each breed: it sets the movement; the breed only the look
 const KLASS: Record<string, string> = { galinha: msg("Galinha"), porco: msg("Porco"), raposa: msg("Raposa"), humano: msg("Humano") }
 const TABS = [{ id: "racas", label: msg("Raças") }, { id: "cabeca", label: msg("Cabeça") }, { id: "penas", label: msg("Penas") }, { id: "corpo", label: msg("Corpo") }, { id: "pernas", label: msg("Pernas") }, { id: "acessorios", label: msg("Acessórios") }]
@@ -69,7 +70,7 @@ export function ChickenBodyIcon({ look, className, outline = false }: { look: Ch
 // profile / friends: the Perfil and Amigos tabs of the title, beside Vestiário; each swaps the whole panel for that
 // content, rendered only while its tab is open (left out: no tab)
 type Page = "vestiario" | "perfil" | "amigos"
-export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = false, frames, profile, friends }: { look: ChickenLook; savedLook: ChickenLook; onChange: (look: ChickenLook) => void; onClose: () => void; admin?: boolean; frames?: FramesEdit; profile?: () => React.ReactNode; friends?: () => React.ReactNode }) {
+export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = false, frames, humanoid, profile, friends }: { look: ChickenLook; savedLook: ChickenLook; onChange: (look: ChickenLook) => void; onClose: () => void; admin?: boolean; frames?: FramesEdit; humanoid?: HumanoidEdit; profile?: () => React.ReactNode; friends?: () => React.ReactNode }) {
   const tr = useT()
   const [page, setPage] = useState<Page>("vestiario")
   const pages = ([["vestiario", tr("Vestiário"), true], ["perfil", tr("Perfil"), !!profile], ["amigos", tr("Amigos"), !!friends]] as const).filter(p => p[2])
@@ -78,7 +79,8 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
   const [unlockAll, setUnlockAll] = useState(false)
   useEffect(() => { try { setUnlockAll(window.localStorage.getItem(UNLOCK) === "1") } catch { /* storage unavailable */ } }, [])
   const toggleUnlock = (v: boolean) => { setUnlockAll(v); try { window.localStorage.setItem(UNLOCK, v ? "1" : "0") } catch { /* ignore */ } }
-  const owned = (v: string) => unlockAll || OWNED.has(v)
+  // (the people and all their parts come with the player for now)
+  const owned = (v: string) => unlockAll || OWNED.has(v) || variantClass(v) === "humano"
   const dirty = !sameLook(look, savedLook)
   // a Filhote only changes to another baby of its class (lib/chicken/baby.ts); the admin is never stuck in it:
   // the other tabs stay, and picking a breed or a part makes it an adult with that look
@@ -93,7 +95,11 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
   const [editFrames, setEditFrames] = useState(false)
   const [fc, setFc] = useState<FrameClass>(() => baby.on ? "baby" : lookFrame(look))
   const [fpose, setFpose] = useState<FramePose>("stand")
-  const frameEdit = admin && frames && editFrames ? frames : null
+  // the Humanoide editor (admin) takes the Vestiário's place like the Hit-area one; only one of them is open
+  const [editHuman, setEditHuman] = useState(false)
+  const [editView, setEditView] = useState(HUMANOID_VIEW)
+  const humanEdit = admin && humanoid && editHuman ? humanoid : null
+  const frameEdit = admin && frames && editFrames && !humanEdit ? frames : null
   const frameLook = fc === "baby" || lookFrame(look) === fc ? look : LOOK_ART.breedLook(CLASS_LOOK[fc])
   const kidArt = useMemo(() => (fc === "baby" ? babyArt(look, babySkin) : null), [fc, look, babySkin])
 
@@ -189,7 +195,8 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
               {pages.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={page === id} onClick={() => setPage(id)} className={cn("whitespace-nowrap", page === id ? "text-white" : "text-[#93a79a] hover:text-white")}>{label}</button>)}
             </nav>
           : <h2 className="flex-1 text-sm text-white">{tr("Vestiário")}</h2>}
-        {vest && admin && frames && <button type="button" aria-pressed={editFrames} onClick={() => setEditFrames(v => !v)} className={cn("h-8 rounded-md border px-3", editFrames ? "border-[#4cc9f0] text-[#4cc9f0]" : "border-white/15 text-[#93a79a] hover:border-primary hover:text-white")}>{tr("Hit-area")}</button>}
+        {vest && admin && humanoid && <button type="button" aria-pressed={editHuman} onClick={() => { setEditHuman(v => !v); setEditFrames(false) }} className={cn("h-8 rounded-md border px-3", editHuman ? "border-[#4cc9f0] text-[#4cc9f0]" : "border-white/15 text-[#93a79a] hover:border-primary hover:text-white")}>{tr("Humanoide")}</button>}
+        {vest && admin && frames && <button type="button" aria-pressed={editFrames && !editHuman} onClick={() => { setEditFrames(v => !v || editHuman); setEditHuman(false) }} className={cn("h-8 rounded-md border px-3", editFrames && !editHuman ? "border-[#4cc9f0] text-[#4cc9f0]" : "border-white/15 text-[#93a79a] hover:border-primary hover:text-white")}>{tr("Hit-area")}</button>}
         {vest && dirty && <span className="rounded-full border border-amber-300/50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-300">{tr("rascunho")}</span>}
         <button type="button" aria-label={tr("Fechar vestiário")} onClick={onClose} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
       </div>
@@ -199,13 +206,15 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
       <div className="flex min-h-0 flex-1 flex-col @xl:flex-row">
         <div className="relative h-56 shrink-0 border-b border-primary/30 bg-[radial-gradient(120%_70%_at_50%_85%,rgba(31,211,154,0.09),transparent_70%)] @xl:h-auto @xl:w-[260px] @xl:border-b-0 @xl:border-r">
           <p className="absolute left-3.5 top-2.5 text-[10px] uppercase tracking-wider text-[#93a79a]">{tr("Prévia")}</p>
-          {frameEdit
+          {humanEdit
+            ? <div className="absolute inset-x-0 bottom-0 top-7"><HumanoidPreview look={look} view={editView} tuning={humanEdit.value} /></div>
+            : frameEdit
             ? <div className="absolute inset-x-0 bottom-0 top-7"><PosePreview cls={fc} pose={fpose} look={frameLook} art={kidArt} frames={frameEdit.value} onChange={frameEdit.onChange} /></div>
             : <div className="absolute inset-x-3 bottom-8 top-8">{baby.on ? svg(kidView(look), LOOK_ART.composeSet(babyArt(look, babySkin))) : svg(fullView(look), LOOK_ART.compose(look))}</div>}
-          {!frameEdit && <div className="absolute inset-x-0 bottom-8 h-0.5 bg-primary/55" />}
+          {!frameEdit && !humanEdit && <div className="absolute inset-x-0 bottom-8 h-0.5 bg-primary/55" />}
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {frameEdit ? <div className="min-h-0 flex-1 overflow-y-auto"><FrameControls cls={fc} onClass={setFc} pose={fpose} onPose={setFpose} frames={frameEdit.value} saved={frameEdit.saved} onChange={frameEdit.onChange} onSave={frameEdit.onSave} saving={frameEdit.saving} note={frameEdit.note} /></div> : <>
+          {humanEdit ? <HumanoidControls edit={humanEdit} view={editView} onView={setEditView} look={look} /> : frameEdit ? <div className="min-h-0 flex-1 overflow-y-auto"><FrameControls cls={fc} onClass={setFc} pose={fpose} onPose={setFpose} frames={frameEdit.value} saved={frameEdit.saved} onChange={frameEdit.onChange} onSave={frameEdit.onSave} saving={frameEdit.saving} note={frameEdit.note} /></div> : <>
           <nav role="tablist" className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/10 px-2.5 py-2">
             {tabs.map(t => (
               <button key={t.id} type="button" role="tab" aria-selected={cur === t.id} onClick={() => setTab(t.id)} className={cn("h-[34px] whitespace-nowrap rounded-md px-3 font-semibold", cur === t.id ? "bg-[#22302a] text-white shadow-[inset_0_0_0_1px_rgba(31,211,154,0.6)]" : "text-[#93a79a] hover:text-white")}>{tr(t.label)}</button>
@@ -220,11 +229,14 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
             </section>
           </div>
           </>}
-          <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 px-4 py-2.5">
+          {/* the Humanoide editor ends with its own Reverter para o padrão and Salvar no game */}
+          {!humanEdit && <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 px-4 py-2.5">
             <p className="flex-1 text-[#93a79a]">{dirty ? tr("Visual alterado. “Salvar no game” em Personagem grava para todas as telas.") : tr("Visual igual ao salvo.")}</p>
             <label className="flex items-center gap-2 text-[11px] text-[#93a79a]"><input type="checkbox" checked={unlockAll} onChange={e => toggleUnlock(e.target.checked)} className="accent-[var(--primary)]" />{tr("Tudo liberado (dev)")}</label>
+            {/* a person: other parts of the same kind (adult or child, zombie or not), drawn at random */}
+            {personOf(look) && <button type="button" onClick={() => { const v = personOf(look)!; pick({ ...look, ...randomHumanLook(Math.random, { zombie: v.zombiePose, child: v.skel === "child" }) }) }} className="h-8 rounded-md border border-white/20 px-3 hover:border-primary">{tr("Sortear")}</button>}
             <button type="button" disabled={!dirty} onClick={() => onChange(savedLook)} className="h-8 rounded-md border border-white/20 px-3 hover:border-primary disabled:opacity-45">{tr("Desfazer")}</button>
-          </footer>
+          </footer>}
         </div>
       </div>
       </div>}
