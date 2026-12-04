@@ -35,7 +35,7 @@ const RECENT = [
         'Escalas → Gaita: onde começa o anel do sopro. Fora da prateleira do Pátio padrão: entra por Suporte no Modo editor (Instrumentos), Baú (Um instrumento) ou Item solto. O limite do inventário passou de 42 para 43.',
       ] },
       { title: 'Pátio: Modo chickenchess', items: [
-        'Ao começar uma partida na Mesa de chickenchess, a tela de quem joga entra no Modo chickenchess: o fundo atrás do tabuleiro escurece 50% e a barra de inventário some. Quando a partida termina (ou é encerrada ou minimizada), o fundo volta ao normal e o inventário reaparece.',
+        'Ao começar uma partida na Mesa de chickenchess, a tela de quem joga entra no Modo chickenchess: o fundo atrás do tabuleiro escurece 50%, na tela inteira (inclusive atrás do cabeçalho do Pátio, que continua com os botões acesos), e a barra de inventário some. Quando a partida termina (ou é encerrada ou minimizada), o fundo volta ao normal e o inventário reaparece.',
         'As partidas da Mesa mostram sempre as cartas de super-poderes, no lugar dos botões.',
         'Quem está sentado no banquinho jogando segura um leque de cinco cartinhas de super-poderes na mão, visto por todos no Pátio.',
         'O kit, o tom, a escala e a harmonia ficam logo acima do tabuleiro, e os botões Encerrar partida e Minimizar partida passaram para a direita do seletor de Harmonia.',
@@ -45,6 +45,9 @@ const RECENT = [
       { title: 'Widgets da partida', items: [
         'Todo widget ganhou o botão Minimizar, à direita do botão de ligar/desligar: recolhe o widget e deixa só a faixa do título; clicar de novo o restaura. Vale na campanha, no online e nas partidas do Pátio.',
         'Nas partidas da Mesa de chickenchess do Pátio os widgets começam minimizados.',
+      ] },
+      { title: 'Pátio: Gaiolas', items: [
+        'As cordinhas das Gaiolas penduradas no canto superior esquerdo agora sobem até o topo da tela, por trás do cabeçalho.',
       ] },
     ],
   },

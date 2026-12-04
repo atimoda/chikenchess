@@ -57,10 +57,16 @@ function useHeaderBottom() {
   return top
 }
 
-// the modo chickenchess: the Pátio behind the board half black (it fades in and out), so the eyes stay on the match
+// the modo chickenchess: the Pátio behind the board half black (it fades in and out), so the eyes stay on the match.
+// Two pieces that meet at the header's foot: the scene behind the Pátio's header darkens too, from the top of the
+// window, but one layer lower, so the header's own buttons stay lit
 function Dim({ on }: { on: boolean }) {
-  const top = useHeaderBottom()
-  return <div aria-hidden="true" className={cn("pointer-events-none fixed inset-x-0 bottom-0 z-[206] bg-black/50 transition-opacity duration-500", on ? "opacity-100" : "opacity-0")} style={{ top }} />
+  const top = Math.ceil(useHeaderBottom())
+  const look = cn("pointer-events-none fixed inset-x-0 bg-black/50 transition-opacity duration-500", on ? "opacity-100" : "opacity-0")
+  return <>
+    <div aria-hidden="true" className={cn(look, "top-0 z-[205]")} style={{ height: top }} />
+    <div aria-hidden="true" className={cn(look, "bottom-0 z-[206]")} style={{ top }} />
+  </>
 }
 
 // 3, 2, 1: big, in the middle of the screen, in the grid's numbers' style
