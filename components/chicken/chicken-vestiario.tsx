@@ -26,7 +26,7 @@ const lookFrame = (l: ChickenLook): FrameClass => { const k = variantClass(l.tor
 const UNLOCK = "chickenchess:chicken-vest-unlock-all:v1"
 type Src = "green" | "gold" | "red"
 // where each variant comes from: Caipira items come with the player; the others are earned (gold) or bought (red)
-const SRC: Record<string, Src> = { caipira: "green", none: "green", angola: "gold", onagadori: "red", "porco-rosa": "green", "raposa-vermelha": "green" }
+const SRC: Record<string, Src> = { caipira: "green", none: "green", angola: "gold", onagadori: "red", sedosa: "gold", polonesa: "gold", sebright: "gold", cemani: "red", "porco-rosa": "green", "raposa-vermelha": "green" }
 // the other pigs and foxes are earned
 const srcOf = (id: string): Src => SRC[id] ?? (variantClass(id) === "galinha" ? "green" : "gold")
 const SRC_LABEL: Record<Src, string> = { green: msg("liberado"), gold: msg("conquista"), red: msg("loja") }

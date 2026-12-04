@@ -3,6 +3,7 @@
 export type ChickenSlot = 'comb' | 'face' | 'beak' | 'wattle' | 'neck' | 'torso' | 'wing' | 'tail' | 'legs'
 export type ChickenLook = Record<ChickenSlot, string>
 import { BEAST_BREEDS } from './beast-art'
+import { HEN_BREEDS } from './hen-breeds'
 import { msg } from '../i18n'
 import { armMarkup, type ArmsSpec } from './arm-rig'
 export type LegColors = { drum: string; shank: string }
@@ -90,12 +91,13 @@ export const LOOK_ART = (() => {
     { id: 'torso', label: msg('Corpo'), tab: 'corpo' },
     { id: 'legs', label: msg('Pernas e pés'), tab: 'pernas' }
   ];
-  // Pig and Ken (beast-art.ts) are breeds too: every part of theirs joins the catalog under the breed's id
-  BEAST_BREEDS.forEach(b => { (Object.keys(b.parts) as ChickenSlot[]).forEach(sl => { art[sl][b.id] = b.parts[sl]; }); });
+  // the other chickens (hen-breeds.ts), Pig and Ken (beast-art.ts) are breeds too: every part of theirs joins the catalog under the breed's id
+  [...HEN_BREEDS, ...BEAST_BREEDS].forEach(b => { (Object.keys(b.parts) as ChickenSlot[]).forEach(sl => { art[sl][b.id] = b.parts[sl]; }); });
   const BREEDS: { id: string; label: string; cat: string; klass: string }[] = [
     { id: 'caipira', label: msg('Caipira'), cat: 'galinhas', klass: 'galinha' },
     { id: 'angola', label: msg("Galinha-d'angola"), cat: 'galinhas', klass: 'galinha' },
     { id: 'onagadori', label: msg('Onagadori'), cat: 'galos', klass: 'galinha' },
+    ...HEN_BREEDS.map(b => ({ id: b.id, label: b.label, cat: b.cat, klass: 'galinha' })),
     ...BEAST_BREEDS.map(b => ({ id: b.id, get label() { return b.label }, cat: b.cat, klass: b.klass }))
   ];
   const breedLook = (id: string): ChickenLook => { const l = {} as ChickenLook; SLOTS.forEach(s => { l[s.id] = art[s.id][id] ? id : Object.keys(art[s.id])[0]; }); return l; };
