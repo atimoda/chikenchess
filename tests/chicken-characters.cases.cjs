@@ -27,8 +27,26 @@ test('the species class of breeds and part variants', () => {
   assert.ok(LOOK_ART.BREEDS.filter(b => b.klass === 'galinha').length >= 3)
 })
 
+test('Sedosa, Polonesa, Sebright and Ayam Cemani are chicken breeds with every part, a rarity and a chick', () => {
+  const { HEN_BREEDS } = loadTs('lib/chicken/hen-breeds.ts')
+  const { BREED_RARITY } = loadTs('lib/chicken/rarity.ts')
+  const { defaultBabySkin } = loadTs('lib/chicken/baby.ts')
+  assert.deepEqual(HEN_BREEDS.map(b => b.id), ['sedosa', 'polonesa', 'sebright', 'cemani'])
+  for (const b of HEN_BREEDS) {
+    assert.ok(LOOK_ART.BREEDS.some(x => x.id === b.id && x.klass === 'galinha'), b.id)
+    assert.equal(variantClass(b.id), 'galinha')
+    assert.ok(BREED_RARITY[b.id], `${b.id} rarity`)
+    const look = LOOK_ART.breedLook(b.id)
+    for (const s of LOOK_ART.SLOTS) assert.equal(look[s.id], b.id, `${b.id} ${s.id}`)
+    assert.ok(LOOK_ART.art.legs[b.id].front.shank && LOOK_ART.art.wing[b.id].back, b.id)
+    assert.ok(LOOK_ART.compose(look).length > 1000)
+  }
+  assert.equal(defaultBabySkin(LOOK_ART.breedLook('cemani')), 'preto')
+  assert.equal(defaultBabySkin(LOOK_ART.breedLook('caipira')), 'amarelo')
+})
+
 test('the chickens keep their own eyes, wing tip and bird legs', () => {
-  for (const id of ['caipira', 'angola', 'onagadori']) {
+  for (const id of ['caipira', 'angola', 'onagadori', 'sedosa', 'polonesa', 'sebright', 'cemani']) {
     assert.ok(!LOOK_ART.art.face[id].ownEyes)
     assert.equal(LOOK_ART.art.wing[id].hand, undefined)
     assert.equal(LOOK_ART.art.legs[id].shape, undefined)

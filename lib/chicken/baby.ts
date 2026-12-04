@@ -53,11 +53,12 @@ export function babySkins(klass: BabyClass): { id: string; label: string }[] {
 }
 // the skin a baby starts with: the one closest to the adult's look
 const PIG_BABY: Record<string, string> = { 'porco-rosa': 'rosa', 'porco-hampshire': 'preto', 'porco-mangalica': 'caramelo' }
+const CHICK_BABY: Record<string, string> = { sedosa: 'creme', polonesa: 'preto', sebright: 'caramelo', cemani: 'preto' }
 export function defaultBabySkin(look: ChickenLook): string {
   const k = babyClassOf(look)
   if (k === 'porco') return PIG_BABY[look.torso] ?? 'rosa'
   if (k === 'raposa') { const id = look.torso.replace('raposa-', ''); return KIT_STYLES.some(s => s.id === id) ? id : 'vermelha' }
-  return 'amarelo'
+  return CHICK_BABY[look.torso] ?? 'amarelo'
 }
 export function babyArt(look: ChickenLook, skin: string | null): ChickenArtSet {
   const k = babyClassOf(look), id = skin ?? defaultBabySkin(look)
