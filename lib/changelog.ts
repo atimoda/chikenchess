@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.24.0',
     date: '04/12/2026',
-    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo, soco e expressões; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa',
+    title: 'Boneco humanoide: mulher, homem, menina, menino e o zumbi de cada um no Vestiário, com esqueleto próprio, caminhadas de pessoa, pulo correndo, soco e expressões; nova Harmônica, gravada, com a escala Gaita: mirar longe sopra, mirar perto puxa; pássaros que vão embora só somem ao sair do Pátio',
     groups: [
       { title: 'Boneco humanoide', items: [
         'Vestiário → Raças ganhou as seções Humanos, Zumbis e Crianças, com oito bonecos da nova classe Humano, todos liberados: Mulher, Homem, Menina e Menino, e o zumbi de cada um.',
@@ -33,6 +33,10 @@ const RECENT = [
         'Soprar gasta o fôlego (5 s) e empurra para trás no ar; puxar devolve o fôlego e puxa para a frente. Alternando os dois ela não fica sem ar, e sem ar ainda dá para puxar.',
         'Chocando, três furos vizinhos soam juntos; agachada, dois: o acorde ritmado de trem. Nos outros estados, um furo. Tudo isso fica na tabela Dinâmica pelo estado.',
         'Escalas → Gaita: onde começa o anel do sopro. Fora da prateleira do Pátio padrão: entra por Suporte no Modo editor (Instrumentos), Baú (Um instrumento) ou Item solto. O limite do inventário passou de 42 para 43.',
+      ] },
+      { title: 'Pátio: pássaros', items: [
+        'Os pássaros que vão embora (aliens convertidos, almas libertadas e pássaros mortos-vivos) não somem mais de repente: continuam voando e só desaparecem ao sair do Pátio, pelo teto ou pelas laterais.',
+        'Antes sumiam poucos segundos depois de partir ou ao se afastar da cena do player, mesmo ainda à vista com a câmera no alto, com zoom afastado ou ao trocar de cena.',
       ] },
     ],
   },

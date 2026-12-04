@@ -32,6 +32,12 @@ export type BirdType = {
   poop?: PoopParams
 }
 
+// A bird flying away is only gone once it is out of the Pátio: its whole body past a side wall or the ceiling
+// (l, r: the Pátio's sides; t: its ceiling; world px). Neither the time nor the screen takes it away before that
+export type BirdSky = { l: number; r: number; t: number }
+export const BIRD_OUT = 60
+export const birdOut = (x: number, y: number, sky: BirdSky) => x < sky.l - BIRD_OUT || x > sky.r + BIRD_OUT || y < sky.t - BIRD_OUT
+
 export const BIRDS: Record<BirdId, BirdType> = {
   pardal: { id: 'pardal', name: msg("Pardal"), pixel: 4, body: '#a47148', wing: '#6f4a2f', belly: '#e8d5b5', beak: '#ffb347', flap: 9, voice: 'pizz', guide: 'passer-domesticus', phrase: { steps: [0, 0, 2], beats: [0.25, 0.25, 0.5] }, flight: 'leave', stay: 0, whistle: { min: 3, max: 6 }, shot: { size: 8, speed: 300 }, perch: { perchChance: 0.7, perchTime: 12, alert: 150, flee: 0.45, platforms: 0.7, objects: 0.6 }, poop: { every: 10, damage: 1 } },
   bemtevi: { id: 'bemtevi', name: msg("Bem-te-vi"), pixel: 4, body: '#7a5c3a', wing: '#5a4128', belly: '#ffd23f', beak: '#2b2b2b', flap: 8, voice: 'bells', guide: 'pitangus-sulphuratus', phrase: { steps: [0, 2, 4], beats: [0.25, 0.25, 0.75] }, flight: 'circle', stay: 6, whistle: { min: 2.5, max: 5 }, shot: { size: 9, speed: 320 }, perch: { perchChance: 0.6, perchTime: 10, alert: 170, flee: 0.55, fleeSpeed: 0.65 }, poop: { every: 12, damage: 2 } },
