@@ -10,10 +10,10 @@ import { playHornSample } from './horn-play'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
-  hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'),
+  hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
 // the hangdrum's kinds of sound (its "Tipo de som"): each one a voice below
@@ -277,6 +277,22 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       o1.connect(lp); o2.connect(lp); lp.connect(out); track(o1.frequency, 1); track(o2.frequency, 1.003)
       sources.push(o1, o2)
       end = env(a, out, t, 0.22 * vel, 0.003, 0, Math.max(0.6, dur * 3)); break
+    }
+    // the Balalaika, made from the Violão's voice: a gut string struck by the fingernail over a small triangular box.
+    // Each string a hair out of tune of its own (the two strings tuned alike beat a little), a bright saw and a
+    // triangle whose low-pass closes fast (the short sustain of a small body), the box's resonance high in the mids
+    // and the nail's click at the attack. Shorter than the guitar's note: the tremolo strikes the strings again
+    case 'balalaika': {
+      const off = 1 + (Math.random() - 0.5) * 0.004
+      const o1 = osc(a, 'sawtooth', f * off, t), o2 = osc(a, 'triangle', f * off * 1.004, t)
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.2
+      lp.frequency.setValueAtTime(Math.min(14000, f * 14), t); lp.frequency.exponentialRampToValueAtTime(Math.min(4000, f * 1.6), t + 0.35)
+      const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 900; pk.gain.value = 5; pk.Q.value = 1.4
+      o1.connect(lp); o2.connect(lp); lp.connect(pk); pk.connect(out); track(o1.frequency, off); track(o2.frequency, off * 1.004)
+      const nail = noise(a), bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 1.5
+      const ng = a.createGain(); env(a, ng, t, 0.08 * vel, 0.001, 0, 0.018); nail.connect(bp); bp.connect(ng); ng.connect(out)
+      sources.push(o1, o2, nail)
+      end = env(a, out, t, 0.2 * vel, 0.002, 0, Math.max(0.35, dur * 1.6)); break
     }
     case 'violin': {
       const o1 = osc(a, 'sawtooth', f * 1.002, t), o2 = osc(a, 'sawtooth', f * 0.998, t)
