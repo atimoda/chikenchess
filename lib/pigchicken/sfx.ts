@@ -3,7 +3,7 @@
 // equip with their weapon family's draw sound.
 import type { ItemId } from './items'
 
-export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat'
+export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -134,6 +134,8 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
       break
     case 'reload': click(a, 0, 0.18, 1800); hiss(a, { at: 0.04, gain: 0.1, decay: 0.12 }, 'bandpass', 900, 2200, 2); break
     case 'reloadDone': click(a, 0, 0.25, 2200); click(a, 0.07, 0.2, 3000); break
+    // a wind instrument's Fôlego refilled (its reload): a breath in through the mouth, air rising and swelling
+    case 'breath': hiss(a, { gain: 0.14, attack: 0.16, decay: 0.12 }, 'bandpass', 650, 1500, 1.1); hiss(a, { at: 0.03, gain: 0.05, attack: 0.12, decay: 0.1 }, 'highpass', 3000, undefined, 0.6); break
     // an instrument's scale switched: its weapon family reloading a round (item: that weapon). The pump racks a
     // shell, the bow creaks, the grenade's pin clicks; the others drop the magazine in and lock it
     case 'scale':

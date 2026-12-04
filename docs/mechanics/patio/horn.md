@@ -1,6 +1,6 @@
 # Pátio: Trompa
 
-Parte do [índice de mecânica](../../../GAME_MECHANICS.md) e das [escalas dos instrumentos](instrument-scales.md). Código: item `horn` em `lib/pigchicken/items.ts`, voz `horn` em `lib/pigchicken/synth.ts` (síntese de reserva) e `lib/pigchicken/horn-play.ts` (gravações), escolha da gravação e loops em `lib/pigchicken/horn-samples.ts`, banco `public/samples/chicken-horn-v1` (preparado por `scripts/prepare-horn-recordings.py`), arte em `lib/pigchicken/art.ts`. Testes em `tests/pigchicken-horn.cases.cjs`.
+Parte do [índice de mecânica](../../../GAME_MECHANICS.md) e das [escalas dos instrumentos](instrument-scales.md). Código: item `horn` em `lib/pigchicken/items.ts`, voz `horn` em `lib/pigchicken/synth.ts` (síntese de reserva) e o tocador de sopros gravados `lib/pigchicken/wind-play.ts`, escolha das gravações em `lib/pigchicken/wind-samples.ts`, números do banco em `lib/pigchicken/horn-samples.ts`, banco `public/samples/chicken-horn-v1` (preparado por `scripts/prepare-wind-recordings.py horn`), arte em `lib/pigchicken/art.ts`. Testes em `tests/pigchicken-horn.cases.cjs`.
 
 ## 02/12, v2.22.0
 
@@ -21,7 +21,19 @@ Primeira versão: a trompa (trompa em Fá, a "french horn"), o metal redondo e e
 - **Online:** as notas chegam aos outros como notas comuns de instrumento, tocadas pela voz Trompa no navegador de cada um.
 - Vale para todos os players locais no Parquinho, Templo e Vila. Volume da gravação nivelado pelo do Trompete numa renderização de teste; não ouvido em aparelho físico.
 
+## 03/12, v2.23.0: sopro gravado em camadas, Ligadura, Fôlego e Slide máximo
+
+- **Sopro gravado em camadas** (o tocador da Trompa virou o de qualquer sopro gravado, `wind-play.ts`; hoje só a voz Trompa tem banco): a trompa agora tem três gravações por nota quando a fonte tem, pp, mf e ff, e a força final da nota escolhe a camada. Força final = Volume pela distância × dinâmica do estado do boneco ([Dinâmica pelo estado](stance-dynamics.md)), a mesma que dá o volume.
+  - Cada camada vale para uma força: pp 0,2, mf 0,45, ff 0,75 (numa escala de 0 a 1; Forte com a mira longe dá 0,75, Mezzo-piano parado com a mira no meio fica perto de 0,35, Chocando fica abaixo de 0,1). Entre duas camadas as duas tocam juntas, misturadas em potência igual (mais da camada de cima quanto mais forte); a menos de 5% de uma delas, só ela toca. Abaixo da camada mais fraca ou acima da mais forte, só ela.
+  - Todas as gravações têm a sustentação no mesmo nível: a camada dá a cor (pp escuro e macio, ff brilhante e metálico) e o volume continua vindo do jogo.
+  - Uma camada só conta para uma nota se tiver gravação a até 2 semitons dela; sem nenhuma, toca sozinha a camada com a gravação mais próxima.
+  - Abaixo da camada mais fraca que toca, a nota também escurece (o filtro que fecha com a força, como a Trompa só ff fazia). Na nota segurada o filtro acompanha a dinâmica: pular no meio da nota (crescendo) abre o som, agachar fecha.
+  - Banco da Trompa (University of Iowa Musical Instrument Samples, uso livre): ff são as 14 gravações de antes (trompa de 2012, uma a cada terça menor de C2 a Eb5); mf e pp vêm da trompa da coleção anterior a 2012, que não tem todas as oitavas: mf de C2 a A2 e de C4 a Eb5 (10 gravações), pp de C4 a Eb5 (6 gravações). Do Si♭2 ao Si3 (a região mais grave da Trompa no jogo) só existe ff, que toca sozinho e escurece nas notas fracas.
+  - 30 arquivos, 0,78 MB em Opus (o M4A só baixa onde o Opus não toca), baixados uma vez com a Trompa na mão ou na primeira nota da voz Trompa; enquanto uma camada não chegou, a que já chegou toca sozinha; sem nenhuma, a Trompa sintetizada. Arquivos renomeados para `horn-<camada>-<nota>`.
+- **Ligadura, Fôlego e Slide máximo** (regras em [sustain-note.md](sustain-note.md)): Ligadura ligada, Fôlego de 7 s, Slide máximo de 2 semitons (um tom, o mesmo de antes). Na Ligadura a gravação da nota nova entra já na sustentação, sem o ataque gravado.
+- Conferido no Chromium: as 30 gravações carregam e tocam nas três camadas, com loop na nota segurada e a entrada ligada sem erro. Timbre e equilíbrio entre as camadas não foram ouvidos em aparelho físico.
+
 ## Ideias para depois (não implementadas)
 
-- Uma segunda camada gravada (mf ou p) para as notas fracas, em vez do filtro.
+- Gravações pp e mf da região Si♭2 a Si3 (outra fonte, ou outra sessão da Iowa se aparecer).
 - Mão na campana: a asa de trás na campana abafando a nota (som "bouché").

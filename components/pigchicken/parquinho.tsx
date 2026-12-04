@@ -137,7 +137,7 @@ import { seatMarks } from "@/components/pigchicken/draw/harp"
 import { FIXED_INSTRUMENTS, HARP_BOX, seatKeepsJump, seatSpot } from "@/lib/pigchicken/fixed-instruments"
 import { drumKit, type DrumDrag } from "@/lib/pigchicken/drum-kit"
 import { playKit, playKnock, preloadDrumKit } from "@/lib/pigchicken/drum-synth"
-import { preloadHorn } from "@/lib/pigchicken/horn-play"
+import { preloadWind } from "@/lib/pigchicken/wind-play"
 import { drumFrame, setDrumScreen } from "@/components/pigchicken/draw/drum-chart"
 import { drumBindLevels, drumKeyTokens } from "@/lib/pigchicken/drum-input"
 import { stageHeight, stageTop, stageWidth, stageY } from "@/lib/stage-size"
@@ -841,7 +841,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     // instruments, the enemies' answers and the zone's ambience play on PigChicKen's own synth
     combat.setMusicOut({
       note: (voice, midi, at, dur, vel, fade, vib) => playNote(voice, midi, { at, dur, vel, fade, vib }),
-      hold: (voice, midi, vib, vel) => playNote(voice, midi, { sustain: true, vel: vel ?? 0.8, vib }),
+      hold: (voice, midi, vib, vel, legato) => playNote(voice, midi, { sustain: true, vel: vel ?? 0.8, vib, legato }),
       pluck: (voice, midi, at, dur, vel, vib) => playNote(voice, midi, { at, dur, vel, vib }),
       drum: (kind, at, vel) => playDrum(kind, at, vel ?? 1),
       kit: (piece, at, vel, open, light) => playKit(piece, { at, vel, open, light }),
@@ -1687,8 +1687,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       announceHeldScale(combat.held && combat.def().instrument ? combat.scale.id : null)
       // (and its preview is in this Pátio's key)
       setScaleStage(combat.music)
-      // (the Trompa's recorded horn, fetched once it is in the hand: its first notes sound recorded already)
-      if (combat.held && combat.def().voice === "horn") preloadHorn()
+      // (a recorded wind, the Trompa's horn, fetched once it is in the hand: its first notes sound recorded already)
+      if (combat.held) preloadWind(combat.def().voice)
       scalePlaying.set("p1", input.fire || input.melee)
       if (input.variation) ammoWake.set("p1", true)
       // the items each local player stands on: a blue (take / swap) or grey (equip) outline with that player's grab key

@@ -3,12 +3,21 @@
 // held; letting go (or the aim going into another cell of the scale, which starts the next note) lets it go: the
 // sound stops, the trail stops growing and fades, and the note flies off at the item's own speed. Where the aim is
 // when the note starts sets its loudness (Volume pela distância); moving the aim out towards the scale's edge, inside
-// the same cell, slides the note up to SUSTAIN_BEND semitones, and in towards her down as much, without touching its
-// loudness. Pure maths: no sound, no drawing, no combat state.
+// the same cell, slides the note up to the item's Slide máximo (slideMax, SUSTAIN_BEND by default) in semitones, and
+// in towards her down as much, without touching its loudness.
+// Ligadura (ItemDef.legato): with Atirar still held, the next cell's note is tied to the one let go: it comes in with
+// no attack (faded in on its sustain) while the other fades as long. Letting go and pressing again attacks.
+// Fôlego (ItemDef.breath, s; 0 = off): the magazine becomes seconds of breath. The note held spends it (starting one
+// costs nothing more), faster the louder her stance's dynamic (breathCost: Mezzo-piano 1×, Fortississimo 2×); with no
+// breath left the note is let go and she breathes in (the item's reload, with the sound of breathing in).
+// Pure maths: no sound, no drawing, no combat state.
+import { DYNAMICS, type Dynamic } from './stance-dynamics'
 
 export const SUSTAIN_SPEED = 0.12 // the held note's speed, of the item's (the Trompete's 1300 px/s: about 156 px/s)
-export const SUSTAIN_BEND = 2 // semitones the slide goes at most each way (a whole tone)
+export const SUSTAIN_BEND = 2 // semitones the slide goes at most each way by default (a whole tone): the items' slideMax
 export const SUSTAIN_RELEASE = 0.12 // s the sound takes to fade out once let go
+// s a legato note (Ligadura) takes to fade in instead of attacking, and the note it is tied to to fade out
+export const LEGATO_FADE = 0.07
 export const TRAIL_GAP = 10 // px between two points of the trail
 export const TRAIL_MAX = 90 // points the trail keeps at most (the oldest go first)
 export const TRAIL_FADE = 0.6 // s the trail takes to fade once the note is let go
@@ -17,6 +26,24 @@ export const SUSTAIN_STALE = 0.25 // s without anyone holding it before a held n
 /** Whether an item plays its notes this way (the violin's beam has its own held note). */
 export function sustainOn(d: { sustain?: boolean; instrument?: boolean; beam?: boolean }): boolean {
   return !!d.sustain && !!d.instrument && !d.beam
+}
+
+/** Whether a sustained note spends the item's Fôlego (its magazine is seconds of breath). */
+export function breathOn(d: { sustain?: boolean; instrument?: boolean; beam?: boolean; breath?: number }): boolean {
+  return sustainOn(d) && (d.breath ?? 0) > 0
+}
+
+/** How fast a held note spends breath at a dynamic, Mezzo-piano's being 1: a quarter more per step, 2× at
+ * Fortississimo, a quarter at Pianississimo. */
+export function breathCost(dyn: Dynamic | null | undefined): number {
+  const i = dyn ? DYNAMICS.indexOf(dyn) : -1
+  return i < 0 ? 1 : 1 + (i - DYNAMICS.indexOf('mp')) / 4
+}
+
+/** The magazine a held note spends in `dt` s: the whole of it (`mag`) in `breath` s at Mezzo-piano. */
+export function breathSpend(mag: number, breath: number, dyn: Dynamic | null | undefined, dt: number): number {
+  if (!(breath > 0) || !(mag > 0) || !(dt > 0)) return 0
+  return dt * mag / breath * breathCost(dyn)
 }
 
 /**

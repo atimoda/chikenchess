@@ -1,11 +1,243 @@
 {
   "source": "University of Iowa Electronic Music Studios, Musical Instrument Samples",
   "terms": "freely available and may be downloaded and used for any projects, without restrictions",
-  "page": "https://theremin.music.uiowa.edu/MIS-Pitches-2012/MISHorn2012.html",
-  "dynamic": "ff",
+  "pages": [
+    "https://theremin.music.uiowa.edu/MIS-Pitches-2012/MISHorn2012.html",
+    "https://theremin.music.uiowa.edu/MISFrenchhorn.html"
+  ],
+  "layers": [
+    "pp",
+    "mf",
+    "ff"
+  ],
   "recordings": [
     {
-      "file": "horn-36.wav",
+      "file": "horn-pp-60.wav",
+      "layer": "pp",
+      "note": "C4",
+      "midi": 60,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.pp.zip#Horn.pp.C4B4.aiff",
+      "source_sha256": "8ad2790b8852ca3b39d58853a9bf0e1218bfe2b0543b9d98e6663211fc3bc48b",
+      "cents": -12.0,
+      "loop_start": 1.3,
+      "loop_end": 2.093437,
+      "seconds": 2.293,
+      "onset": 0.003,
+      "alike": 0.998
+    },
+    {
+      "file": "horn-pp-63.wav",
+      "layer": "pp",
+      "note": "Eb4",
+      "midi": 63,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.pp.zip#Horn.pp.C4B4.aiff",
+      "source_sha256": "8ad2790b8852ca3b39d58853a9bf0e1218bfe2b0543b9d98e6663211fc3bc48b",
+      "cents": 2.5,
+      "loop_start": 0.95,
+      "loop_end": 1.4475,
+      "seconds": 1.647,
+      "onset": 0.002969,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-pp-66.wav",
+      "layer": "pp",
+      "note": "Gb4",
+      "midi": 66,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.pp.zip#Horn.pp.C4B4.aiff",
+      "source_sha256": "8ad2790b8852ca3b39d58853a9bf0e1218bfe2b0543b9d98e6663211fc3bc48b",
+      "cents": -8.3,
+      "loop_start": 1.2,
+      "loop_end": 1.691594,
+      "seconds": 1.892,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-pp-69.wav",
+      "layer": "pp",
+      "note": "A4",
+      "midi": 69,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.pp.zip#Horn.pp.C4B4.aiff",
+      "source_sha256": "8ad2790b8852ca3b39d58853a9bf0e1218bfe2b0543b9d98e6663211fc3bc48b",
+      "cents": -12.6,
+      "loop_start": 0.7,
+      "loop_end": 1.473781,
+      "seconds": 1.674,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-pp-72.wav",
+      "layer": "pp",
+      "note": "C5",
+      "midi": 72,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.pp.zip#Horn.pp.C5F5.aiff",
+      "source_sha256": "1d95a7babf52367c75e6125babcb64cb51576240209b18371f918f8bd3ed21c0",
+      "cents": -4.7,
+      "loop_start": 0.8,
+      "loop_end": 1.599344,
+      "seconds": 1.799,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-pp-75.wav",
+      "layer": "pp",
+      "note": "Eb5",
+      "midi": 75,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.pp.zip#Horn.pp.C5F5.aiff",
+      "source_sha256": "1d95a7babf52367c75e6125babcb64cb51576240209b18371f918f8bd3ed21c0",
+      "cents": -6.2,
+      "loop_start": 0.8,
+      "loop_end": 1.570719,
+      "seconds": 1.771,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-mf-36.wav",
+      "layer": "mf",
+      "note": "C2",
+      "midi": 36,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.mf.zip#Horn.mf.C2B2.aiff",
+      "source_sha256": "335ab710851e5962d7dbd80f3d6f0ef88cc81cd72f3b40415300de15e1900c0f",
+      "cents": -18.6,
+      "loop_start": 1.45,
+      "loop_end": 2.237625,
+      "seconds": 2.438,
+      "onset": 0.003,
+      "alike": 0.994
+    },
+    {
+      "file": "horn-mf-39.wav",
+      "layer": "mf",
+      "note": "Eb2",
+      "midi": 39,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.mf.zip#Horn.mf.C2B2.aiff",
+      "source_sha256": "335ab710851e5962d7dbd80f3d6f0ef88cc81cd72f3b40415300de15e1900c0f",
+      "cents": -6.7,
+      "loop_start": 1.55,
+      "loop_end": 2.324469,
+      "seconds": 2.524,
+      "onset": 0.003,
+      "alike": 0.997
+    },
+    {
+      "file": "horn-mf-42.wav",
+      "layer": "mf",
+      "note": "Gb2",
+      "midi": 42,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.mf.zip#Horn.mf.C2B2.aiff",
+      "source_sha256": "335ab710851e5962d7dbd80f3d6f0ef88cc81cd72f3b40415300de15e1900c0f",
+      "cents": 25.3,
+      "loop_start": 1.35,
+      "loop_end": 2.149375,
+      "seconds": 2.349,
+      "onset": 0.003,
+      "alike": 0.997
+    },
+    {
+      "file": "horn-mf-45.wav",
+      "layer": "mf",
+      "note": "A2",
+      "midi": 45,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.mf.zip#Horn.mf.C2B2.aiff",
+      "source_sha256": "335ab710851e5962d7dbd80f3d6f0ef88cc81cd72f3b40415300de15e1900c0f",
+      "cents": 15.7,
+      "loop_start": 1.05,
+      "loop_end": 1.833937,
+      "seconds": 2.034,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-mf-60.wav",
+      "layer": "mf",
+      "note": "C4",
+      "midi": 60,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.mf.zip#Horn.mf.C4B4.aiff",
+      "source_sha256": "8fb0230cab13b8b189e6cea559e47104eb64426eec20b0dc258ce8c8d489d4a0",
+      "cents": -0.1,
+      "loop_start": 0.95,
+      "loop_end": 1.435437,
+      "seconds": 1.635,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-mf-63.wav",
+      "layer": "mf",
+      "note": "Eb4",
+      "midi": 63,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.mf.zip#Horn.mf.C4B4.aiff",
+      "source_sha256": "8fb0230cab13b8b189e6cea559e47104eb64426eec20b0dc258ce8c8d489d4a0",
+      "cents": -2.9,
+      "loop_start": 1.4,
+      "loop_end": 2.175937,
+      "seconds": 2.376,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-mf-66.wav",
+      "layer": "mf",
+      "note": "Gb4",
+      "midi": 66,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.mf.zip#Horn.mf.C4B4.aiff",
+      "source_sha256": "8fb0230cab13b8b189e6cea559e47104eb64426eec20b0dc258ce8c8d489d4a0",
+      "cents": 7.1,
+      "loop_start": 1.45,
+      "loop_end": 1.948094,
+      "seconds": 2.148,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-mf-69.wav",
+      "layer": "mf",
+      "note": "A4",
+      "midi": 69,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.mf.zip#Horn.mf.C4B4.aiff",
+      "source_sha256": "8fb0230cab13b8b189e6cea559e47104eb64426eec20b0dc258ce8c8d489d4a0",
+      "cents": 1.5,
+      "loop_start": 1.65,
+      "loop_end": 2.126906,
+      "seconds": 2.327,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-mf-72.wav",
+      "layer": "mf",
+      "note": "C5",
+      "midi": 72,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.mf.zip#Horn.mf.C5F5.aiff",
+      "source_sha256": "b1ff8bda23e4e4afb61cd8820d65bc142e29e239407846c920291305405cee63",
+      "cents": 0.5,
+      "loop_start": 0.6,
+      "loop_end": 1.376031,
+      "seconds": 1.576,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-mf-75.wav",
+      "layer": "mf",
+      "note": "Eb5",
+      "midi": 75,
+      "url": "https://theremin.music.uiowa.edu/sound files/MIS/Brass/frenchhorn/Horn.mf.zip#Horn.mf.C5F5.aiff",
+      "source_sha256": "b1ff8bda23e4e4afb61cd8820d65bc142e29e239407846c920291305405cee63",
+      "cents": -4.2,
+      "loop_start": 0.65,
+      "loop_end": 1.847938,
+      "seconds": 2.048,
+      "onset": 0.003,
+      "alike": 0.999
+    },
+    {
+      "file": "horn-ff-36.wav",
+      "layer": "ff",
       "note": "C2",
       "midi": 36,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.C2.stereo.aif",
@@ -18,7 +250,8 @@
       "alike": 0.988
     },
     {
-      "file": "horn-39.wav",
+      "file": "horn-ff-39.wav",
+      "layer": "ff",
       "note": "Eb2",
       "midi": 39,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.Eb2.stereo.aif",
@@ -31,7 +264,8 @@
       "alike": 0.99
     },
     {
-      "file": "horn-42.wav",
+      "file": "horn-ff-42.wav",
+      "layer": "ff",
       "note": "Gb2",
       "midi": 42,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.Gb2.stereo.aif",
@@ -44,7 +278,8 @@
       "alike": 0.993
     },
     {
-      "file": "horn-45.wav",
+      "file": "horn-ff-45.wav",
+      "layer": "ff",
       "note": "A2",
       "midi": 45,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.A2.stereo.aif",
@@ -57,7 +292,8 @@
       "alike": 0.993
     },
     {
-      "file": "horn-48.wav",
+      "file": "horn-ff-48.wav",
+      "layer": "ff",
       "note": "C3",
       "midi": 48,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.C3.stereo.aif",
@@ -70,7 +306,8 @@
       "alike": 0.995
     },
     {
-      "file": "horn-51.wav",
+      "file": "horn-ff-51.wav",
+      "layer": "ff",
       "note": "Eb3",
       "midi": 51,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.Eb3.stereo.aif",
@@ -83,7 +320,8 @@
       "alike": 0.998
     },
     {
-      "file": "horn-54.wav",
+      "file": "horn-ff-54.wav",
+      "layer": "ff",
       "note": "Gb3",
       "midi": 54,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.Gb3.stereo.aif",
@@ -96,7 +334,8 @@
       "alike": 0.998
     },
     {
-      "file": "horn-57.wav",
+      "file": "horn-ff-57.wav",
+      "layer": "ff",
       "note": "A3",
       "midi": 57,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.A3.stereo.aif",
@@ -109,7 +348,8 @@
       "alike": 0.998
     },
     {
-      "file": "horn-60.wav",
+      "file": "horn-ff-60.wav",
+      "layer": "ff",
       "note": "C4",
       "midi": 60,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.C4.stereo.aif",
@@ -122,7 +362,8 @@
       "alike": 0.998
     },
     {
-      "file": "horn-63.wav",
+      "file": "horn-ff-63.wav",
+      "layer": "ff",
       "note": "Eb4",
       "midi": 63,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.Eb4.stereo.aif",
@@ -135,7 +376,8 @@
       "alike": 0.998
     },
     {
-      "file": "horn-66.wav",
+      "file": "horn-ff-66.wav",
+      "layer": "ff",
       "note": "Gb4",
       "midi": 66,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.Gb4.stereo.aif",
@@ -148,7 +390,8 @@
       "alike": 0.999
     },
     {
-      "file": "horn-69.wav",
+      "file": "horn-ff-69.wav",
+      "layer": "ff",
       "note": "A4",
       "midi": 69,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.A4.stereo.aif",
@@ -161,7 +404,8 @@
       "alike": 0.999
     },
     {
-      "file": "horn-72.wav",
+      "file": "horn-ff-72.wav",
+      "layer": "ff",
       "note": "C5",
       "midi": 72,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.C5.stereo.aif",
@@ -174,7 +418,8 @@
       "alike": 0.999
     },
     {
-      "file": "horn-75.wav",
+      "file": "horn-ff-75.wav",
+      "layer": "ff",
       "note": "Eb5",
       "midi": 75,
       "url": "https://theremin.music.uiowa.edu/sound files/MIS Pitches - 2014/Brass/Horn/Horn.ff.Eb5.stereo.aif",
