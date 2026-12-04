@@ -30,6 +30,13 @@
 //     scale from its tonic in a zig-zag like a kalimba's: the lowest and longest pointing straight down, then one on
 //     each side, shorter and higher, up to the shortest and highest at the top. Only the aim's direction counts: it
 //     picks the nearest tongue.
+//   Registros (Chave de registro): the leque of one octave only (the zone's scale around the item's centre, so its
+//     leaves are bigger), cut in bands by the aim's reach (2 or 3, the item's Faixas): near her the low register,
+//     farther the registers the register key opens. Each band adds the item's jump to the one under it (Salto da 2ª
+//     faixa, da 3ª), counted in degrees of the zone's scale so the note stays in key: a whole octave is as many
+//     degrees as the scale has notes, the rest the nearest number of degrees (a fifth is 4 of 7, 3 of 5). The Fagote
+//     and the Oboé jump an octave; the Clarinete, which overblows to its odd harmonics, an octave and a fifth, then a
+//     sixth more. How high the aim points picks the note, like the leque.
 //   Cordas soltas: a harp's open strings going out of her shoulder in every direction, one note each (16 to 48 of
 //     them, 22 by default). The aim's direction picks the string (each owns an equal slice of the circle, the lowest
 //     pointing down, going up clockwise) and its reach says where along the string it is: under the string's start
@@ -50,8 +57,8 @@ import { SCALES, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone }
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 
-export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'strings' | 'star' | 'drums'
-export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'strings', 'star', 'drums']
+export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'strings' | 'star' | 'drums'
+export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'strings', 'star', 'drums']
 
 export const SECTORS = 12
 // reach below it: the inner ring ("a mira pela metade"); from it on: the outer ring ("a mira esticada inteira")
@@ -89,7 +96,8 @@ export type ScaleRegion = {
 // what the combat asks: the notes for the aim, with the item's pitch set, octave and span (descending: the spiral
 // turned around, the item's `spiralDescending`)
 // hang: the Hangdrum's rows around the ding (1 or 2) and the notes in each (the item's hangRows / hangNotes / hangNotes2)
-export type ToneQuery = { angle: number; reach: number; set: PitchSet; octave: number; span: number; descending?: boolean; hang?: HangShape }
+// registers: the Registros' bands and jumps (the item's registerBands / registerJump / registerJump2)
+export type ToneQuery = { angle: number; reach: number; set: PitchSet; octave: number; span: number; descending?: boolean; hang?: HangShape; registers?: RegisterShape }
 
 // the notes in letters (cifra)
 export const LETTERS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
@@ -113,16 +121,18 @@ export const TINES_MIN = 5, TINES_MAX = 17
 export const TINES_DEFAULT = { tines: 9, tineShort: 0.45 }
 // where the tongues start (the bridge holding them) and where the longest ends, in fractions of the scale's radius
 export const TINE_BASE = 0.18, TINE_TIP = 0.95
+// Registros: the aim's reach (fractions of the scale's radius) from which the second band starts, and the third
+export const REGISTER_FROM_DEFAULT = { registerFrom: 0.45, registerFrom2: 0.75 }
 // what the Escalas editor changes in a scale's shape (lib/pigchicken/scale-params.ts): where the round charts' inner ring
 // ends (it decides the ring the aim plays), the empty middle of the charts and of the Campo harmônico (drawing only)
 // and the Cordas soltas' strings; the Estrela's arms (long steps from its middle to a tip); where the Flauta tripla's
-// drone and harmony pipe join the melody; the Marimbula's tongues
-export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number }
+// drone and harmony pipe join the melody; the Marimbula's tongues; where the Registros' bands start
+export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number; registerFrom: number; registerFrom2: number }
 
 export abstract class InstrumentScale {
   abstract readonly id: InstrumentScaleId
   abstract readonly label: string
-  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT, ...TINES_DEFAULT }
+  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT, ...TINES_DEFAULT, ...REGISTER_FROM_DEFAULT }
   // the chart's regions (empty for the primary scale, which keeps the leque)
   regions(): ScaleRegion[] { return [] }
   regionAt(_angle: number, _reach: number): ScaleRegion | null { return null }
@@ -140,6 +150,9 @@ export abstract class InstrumentScale {
   isSlap(_music: Conductor, _q: ToneQuery): boolean { return false }
   // the other notes sounding together with `melody` (the Flauta tripla's drone and harmony pipe); none on the others
   voices(_music: Conductor, _q: ToneQuery, _melody: number): number[] { return [] }
+  // the stretch of the aim's reach the cell under it covers, for a held note's slide (the whole radius but on the
+  // Registros, where the reach picks the band)
+  reachSpan(_music: Conductor, _q: ToneQuery): [number, number] { return [0, 1] }
   // the cell of the drawing the aim is on (the one the layer lights): two aims in the same cell give the same key.
   // The Aim Assist compares an enemy's place with the aim's. Empty: the scale has no cells the aim picks
   cellAt(music: Conductor, q: ToneQuery): string { return `n${this.noteFor(music, q)}${this.isSlap(music, q) ? 's' : ''}` }
@@ -563,6 +576,74 @@ export class MarimbulaScale extends InstrumentScale {
   degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
 }
 
+// Registros (Chave de registro): the leque of one octave in bands by the aim's reach (see the top of the file).
+// bands: how many (1 to 3); jump, jump2: semitones the second band goes over the first and the third over the second
+export type RegisterShape = { bands: number; jump: number; jump2: number }
+export const REGISTER_DEFAULT: RegisterShape = { bands: 2, jump: 12, jump2: 12 }
+export const REGISTER_BANDS_MAX = 3, REGISTER_JUMP_MAX = 24
+export function cleanRegisters(r: Partial<RegisterShape> | undefined): RegisterShape {
+  return {
+    bands: clampInt(r?.bands ?? REGISTER_DEFAULT.bands, 1, REGISTER_BANDS_MAX, REGISTER_DEFAULT.bands),
+    jump: clampInt(r?.jump ?? REGISTER_DEFAULT.jump, 1, REGISTER_JUMP_MAX, REGISTER_DEFAULT.jump),
+    jump2: clampInt(r?.jump2 ?? REGISTER_DEFAULT.jump2, 1, REGISTER_JUMP_MAX, REGISTER_DEFAULT.jump2),
+  }
+}
+/** A jump of `semis` semitones in degrees of a scale with `n` notes an octave: n per whole octave, and the rest the
+ * nearest number of degrees (a fifth: 4 in a 7-note scale, 3 in a pentatonic; a sixth: 5 and 4). */
+export const registerSteps = (semis: number, n: number) => Math.floor(semis / 12) * n + Math.round(((semis % 12) * n) / 12)
+// the notes of one band (low to high, one per leaf) and the degrees it went up from the first
+export type RegisterBand = { notes: number[]; steps: number }
+export type RegisterLayout = { lanes: number; bands: RegisterBand[] }
+export class RegistersScale extends InstrumentScale {
+  readonly id = 'registers' as const
+  readonly label = msg('Registros')
+  // the first band: the zone's scale over one octave around the item's centre (the leque's lanes with a span of one
+  // octave: G3 to F4 in C major for octave 0); each band over it the same leaves, its jump higher in the scale
+  layout(music: Conductor, q: Pick<ToneQuery, 'octave' | 'registers'>): RegisterLayout {
+    const z = music.zone, id = SCALES[z.scale] ? z.scale : 'major', n = SCALES[id].steps.length
+    const center = 60 + 12 * q.octave, sh = cleanRegisters(q.registers)
+    const base = scaleNotes(z.root, id, center - 5, center + 6)
+    const all = scaleNotes(z.root, id, base[0], base[0] + 12 * 5)
+    const jumps = [0, sh.jump, sh.jump2].slice(0, sh.bands)
+    let steps = 0
+    const bands = jumps.map(j => {
+      steps += registerSteps(j, n)
+      return { steps, notes: base.map((_, i) => all[i + steps] ?? all[all.length - 1]) }
+    })
+    return { lanes: base.length, bands }
+  }
+  // the band for the aim's reach: under registerFrom the first, then the second, from registerFrom2 the third
+  bandAt(reach: number, bands: number) {
+    const { registerFrom: a, registerFrom2: b } = this.shape
+    if (bands >= 3 && reach >= Math.max(a, b)) return 2
+    return bands >= 2 && reach >= a ? 1 : 0
+  }
+  // the stretch of reach a band has ([from, to]: the slide of a held note goes from end to end of it)
+  bandEdges(band: number, bands: number): [number, number] {
+    const { registerFrom: a, registerFrom2: b } = this.shape, top = Math.max(a, b)
+    if (bands < 2) return [0, 1]
+    if (band <= 0) return [0, a]
+    return bands >= 3 ? (band === 1 ? [a, top] : [top, 1]) : [a, 1]
+  }
+  // the leaf: how high the aim points, like the leque (pointing down: the lowest)
+  laneAt(angle: number, lanes: number) {
+    const up = Math.max(-1, Math.min(1, -Math.sin(angle)))
+    return Math.max(0, Math.min(lanes - 1, Math.round(((up + 1) / 2) * (lanes - 1))))
+  }
+  touch(music: Conductor, q: ToneQuery) {
+    const lay = this.layout(music, q)
+    return { lay, lane: this.laneAt(q.angle, lay.lanes), band: this.bandAt(q.reach, lay.bands.length) }
+  }
+  reachSpan(music: Conductor, q: ToneQuery) { const t = this.touch(music, q); return this.bandEdges(t.band, t.lay.bands.length) }
+  pool(music: Conductor, q: ToneQuery) { const t = this.touch(music, q); return t.lay.bands[t.band].notes }
+  noteFor(music: Conductor, q: ToneQuery) { const t = this.touch(music, q); return t.lay.bands[t.band].notes[t.lane] }
+  // a leaf of a band: going into another band (with the Ligadura, Atirar held) jumps register, tied
+  cellAt(music: Conductor, q: ToneQuery) { const t = this.touch(music, q); return `g${t.lane}:${t.band}` }
+  // arpeggios and phrases walk the zone's scale or chord, as on the leque
+  walk(music: Conductor, from: number, n: number, set: PitchSet) { return music.walk(from, n, set) }
+  degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
+}
+
 // Cordas soltas: a harp's open strings around her shoulder (see the top of the file)
 const NATURALS = [0, 2, 4, 5, 7, 9, 11] // C D E F G A B
 const LETTER_OF_PC = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6] // the letter LETTERS spells each pitch class with
@@ -676,7 +757,7 @@ export const STRINGS_SCALE = new StringsScale()
 // the Estrela itself (its grid, layout and touch)
 export const STAR_SCALE = new StarScale()
 export const INSTRUMENT_SCALES: Record<InstrumentScaleId, InstrumentScale> = {
-  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
+  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
 }
 export const isInstrumentScaleId = (v: unknown): v is InstrumentScaleId => typeof v === 'string' && (INSTRUMENT_SCALE_IDS as string[]).includes(v)
 

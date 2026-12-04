@@ -22,7 +22,7 @@ import { NOTE_GOOD, NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSect
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
-import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, isCage, isKey, isMineItem, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
+import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isKey, isMineItem, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
 import type { WeaponSound } from './sfx'
 import { RACK_ITEM_START, rackRefillLimit, rackRespawnDelay } from './racks'
@@ -593,7 +593,7 @@ export function createCombat() {
   const noteAngle = () => aimAngle + (scaleOffsets.get(active) ?? 0)
   function tones(d: ItemDef, angle = noteAngle()) {
     const sc = scaleOf(held(), d), reach = sc.id === 'strings' ? stringReach() : aimReach
-    const q = { angle, reach, set: d.pitchSet, octave: d.octave, span: d.span, descending: d.spiralDescending, hang: hangOf(d) }
+    const q = { angle, reach, set: d.pitchSet, octave: d.octave, span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d) }
     // Arpejo ao arrastar a mira on the leque: the rung under the aim walks the lane's note up its arpeggio
     const rung = d.gliss && d.instrument && sc.id === 'primary' ? rungStep(reach) : 0
     return {
@@ -608,6 +608,8 @@ export function createCombat() {
       pool: () => sc.pool(music, q),
       // the cell of the scale under the aim (a Nota sustentada no clique starts a new note when it changes)
       cell: () => sc.cellAt(music, q),
+      // the stretch of reach that cell covers (a held note slides from end to end of it)
+      span: () => sc.reachSpan(music, q),
       walk: (from: number, n: number, set: PitchSet) => sc.walk(music, from, n, set, angle, reach, q),
       color: (m: number) => DEGREE_COLORS[sc.degreeOf(music, m, angle, reach) % DEGREE_COLORS.length],
     }
@@ -678,7 +680,8 @@ export function createCombat() {
   // each player's note held now: the cell it began in, its sound (and the note under each sound, to slide it), its
   // notes in flight, the aim's reach when it began, the item's speed to let them go at and when it was last held
   // gain0, gain: what her stance's dynamic did to its loudness when it started and does now (the sound follows it)
-  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; speed: number; seen: number; gain0: number; gain: number }
+  // span: the stretch of the aim's reach its cell covers (the slide's ends)
+  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; speed: number; seen: number; gain0: number; gain: number }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
   // the held note let go: its sound fades, its trail stops and it flies off at the item's speed (cancel: it is gone
@@ -708,7 +711,7 @@ export function createCombat() {
     const t = tones(d), cell = t.cell()
     if (s && s.cell === cell) {
       s.seen = clock
-      const bend = slideBend(s.r0, aimReach, d.slideMax) + tremBend + detuneNow()
+      const bend = slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1]) + tremBend + detuneNow()
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
       // her stance changed while it rings: it swells or fades to the new dynamic
       const gain = dynGain(d)
@@ -720,7 +723,7 @@ export function createCombat() {
     // Ligadura: a note sounding, Atirar still held, ties the next cell's note to it (no attack)
     const tied = d.legato && !!s?.voices.length && !input.firePressed
     endSustain(active, false, tied)
-    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, speed: d.speed, seen: clock, gain0: dynGain(d), gain: dynGain(d) }
+    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, span: t.span(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: dynGain(d) }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload || breathOn(d)) startReload() } return }
@@ -776,7 +779,7 @@ export function createCombat() {
     const p = d.instrument ? Math.max(0, Math.min(1, (d.aimAssist ?? 0) / 100)) : 0
     if (!(p > 0)) return { angle, p: 0 }
     const sc = scaleOf(held(), d)
-    const q = (a: number, r: number) => ({ angle: a, reach: r, set: d.pitchSet, octave: d.octave, span: d.span, descending: d.spiralDescending, hang: hangOf(d) })
+    const q = (a: number, r: number) => ({ angle: a, reach: r, set: d.pitchSet, octave: d.octave, span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d) })
     const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach)))
     if (!cell) return { angle, p: 0 }
     const fan = scaleFans.get(active) ?? { x: from.x, y: from.y, r: 0 }

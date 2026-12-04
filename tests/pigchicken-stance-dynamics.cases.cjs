@@ -67,8 +67,10 @@ test('the general rule is every instrument\'s table; the Violão plays fuller ch
   assert.deepEqual({ ...S.DEFAULT_STANCE_DYNAMICS }, {
     brood: 'ppp', crouch: 'pp', crouchWalk: 'mp', crouchRun: 'pp', glide: 'p', idle: 'mp', walk: 'mp', run: 'mf', jump: 'f', fly: 'ff', slide: 'fff',
   })
+  // (but the Oboé, which cannot whisper: brooding it plays Pianissimo)
+  const own = { oboe: { brood: 'pp' } }
   for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS]) {
-    for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS[id].stances[s].dyn, S.DEFAULT_STANCE_DYNAMICS[s], `${id} ${s}`)
+    for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS[id].stances[s].dyn, own[id]?.[s] ?? S.DEFAULT_STANCE_DYNAMICS[s], `${id} ${s}`)
   }
   assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 4 }])
   assert.deepEqual(DEFAULT_ITEMS.guitar.stances.crouch.set, [{ key: 'pellets', value: 3 }])

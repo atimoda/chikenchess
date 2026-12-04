@@ -20,7 +20,7 @@ export const PATH_SHOWS: { value: PathShow; label: string }[] = [
   { value: 'off', label: msg("Escondido") }, { value: 'hold', label: msg("Com o tiro segurado") }, { value: 'holdAim', label: msg("Tiro segurado ou mira travada") }, { value: 'always', label: msg("Sempre") },
 ]
 export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
-  | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'pedalharp' | 'drumkit' | 'grandpiano'
+  | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'bassoon' | 'oboe' | 'clarinet' | 'pedalharp' | 'drumkit' | 'grandpiano'
   | 'maryjane' | 'cok' | 'passagua' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
   | 'goldkey' | 'minebomb' | 'hook' | 'chesskey'
@@ -208,6 +208,11 @@ export type ItemDef = {
   hangRows: number
   hangNotes: number
   hangNotes2: number
+  // the Registros scale (Chave de registro): how many bands the aim's reach has (1 to 3) and how many semitones the
+  // second goes over the first and the third over the second (counted in the zone's scale's degrees)
+  registerBands: number
+  registerJump: number
+  registerJump2: number
   // (its Notas giratórias belong to the scale, for every instrument on it: lib/pigchicken/scale-params.ts)
   // consumables (Fire uses one dose; `mag` is the doses per pickup; stacks have a per-item limit). One effect at a time:
   // a new one replaces the one running
@@ -359,7 +364,7 @@ export const TRAIL_CREAM = '#fff4dc'
 const NO_MUSIC = {
   peckPull: 38, instrument: false, voice: 'flute' as VoiceId, pitchSet: 'chord' as PitchSet, octave: 0, span: 2, arp: 'off' as Arp, arpRate: 10, noteLen: 0.25, wave: 6,
   aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, strum: 0.018, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, breath: 0, slideMax: SUSTAIN_BEND, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), meleeNotes: 3, fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
-  hangRows: 1, hangNotes: 8, hangNotes2: 7,
+  hangRows: 1, hangNotes: 8, hangNotes2: 7, registerBands: 2, registerJump: 12, registerJump2: 12,
   consumable: false, cageSouls: 0, consumeKind: 'food' as const, effectTime: 0, effectSpeed: 1, effectAccel: 1, effectCurve: 'linear' as AccelCurve, effectRamp: 0.5, effectLook: 'none' as EffectLook,
   pivotAt: 'shoulder' as PivotPart, pivotX: 0, pivotY: 0, handOn: false, handX: 0, handY: 0, backOn: false, backX: 0, backY: 0, swapHands: false, grip2On: false, grip2X: 0, grip2Y: 0, classPoints: {}, wingFlip: false, archery: false, drawLen: 30,
   gripX: 0, gripY: 0, staffX: 38, staffY: 34, staffAngle: -135, windX: -34, windY: -44, windAngle: -205,
@@ -722,6 +727,48 @@ const BALALAIKA: ItemDef = {
   handOn: true, handX: 40, handY: 0, backOn: true, backX: -14, backY: 0,
   rebateChain: chain(['voices', 'triad'], ['arpeggio', 'down', 0.08]),
 }
+// the woodwinds of the orchestra (Palhetas, rifle's sheet like the Trompa): Atirar held sustains the note (Nota sustentada
+// no clique) and the aim's reach changes register (the Registros scale: lib/pigchicken/instrument-scales.ts); their
+// voices are recordings in three layers (lib/pigchicken/wind-play.ts). Held at the mouth, the wing on the keys
+const WOODWIND = {
+  ...RIFLE, ...MUSIC_MELEE, reticle: 'cross' as Reticle, fireMode: 'semi' as FireMode, rate: 6, mag: 20, reloadTime: 0.3, refillTime: 0.35, turnRate: 0,
+  instrument: true, pitchSet: 'scale' as PitchSet, octave: 0, span: 1, arp: 'off' as Arp, noteLen: 0.35, wave: 4, tremolo: 0.2,
+  sustain: true, legato: true, scales: ['registers'] as InstrumentScaleId[], pivotAt: 'mouth' as PivotPart, handOn: true, backOn: true, wingFlip: true,
+}
+// Fagote: the bassoon, the bass of the woodwinds, known for its bouncing staccato and its big leaps: a short press is
+// staccato, holding a long note; two registers an octave apart, a slide of only half a semitone, an octave under
+// the Trompa. Heavy notes, a little slower and bigger
+const BASSOON: ItemDef = {
+  ...WOODWIND, id: 'bassoon', name: msg("Fagote"), family: msg("Palhetas duplas"),
+  speed: 950, damage: 15, size: 13, pierce: 1, range: 1300, recoilKick: 2, recoilPush: 180, muzzleX: 62, muzzleY: -3, length: 66,
+  voice: 'bassoon', vibratoDepth: 5, vibratoDelay: 0.3, octave: -1, volMin: 0.5, breath: 6, slideMax: 0.5, registerBands: 2, registerJump: 12,
+  pivotX: -52, pivotY: -12, handX: 10, handY: -3, backX: -24, backY: 6,
+  stances: defaultStances(), rebateChain: chain(['octave', 'fixed', 1]),
+}
+// Oboé: a double reed with a nasal sound that cuts through the orchestra; it sings slow melodies on very little air
+// and cannot whisper (brooding it plays Pianissimo, not Pianississimo). An octave over the centre, two registers, a
+// vibrato that comes in late and grows on the long note; the longest breath of all. Its notes fly fast and go through
+// two enemies
+const OBOE_STANCES = defaultStances()
+OBOE_STANCES.brood.dyn = 'pp'
+const OBOE: ItemDef = {
+  ...WOODWIND, id: 'oboe', name: msg("Oboé"), family: msg("Palhetas duplas"),
+  speed: 1250, damage: 12, size: 10, pierce: 2, range: 1500, recoilKick: 1, recoilPush: 120, muzzleX: 58, muzzleY: 0, length: 60,
+  voice: 'oboe', vibratoDepth: 12, vibratoDelay: 0.4, octave: 1, volMin: 0.6, breath: 10, slideMax: 0.5, registerBands: 2, registerJump: 12,
+  pivotX: -50, pivotY: 0, handX: 14, handY: 0, backX: -16, backY: 2,
+  stances: OBOE_STANCES, rebateChain: chain(['transpose', 'degree', 2]),
+}
+// Clarinete: a single reed, the widest dynamics of the winds (from almost nothing to a shout) and three registers of
+// very different colours: it overblows to its odd harmonics, so the second band is an octave and a fifth over the
+// first and the third a sixth more. The orchestra's famous glissando: a slide of 3 semitones. A straight tone, no
+// vibrato, as it is played in the orchestra
+const CLARINET: ItemDef = {
+  ...WOODWIND, id: 'clarinet', name: msg("Clarinete"), family: msg("Palhetas"),
+  speed: 1100, damage: 13, size: 11, pierce: 1, range: 1400, recoilKick: 2, recoilPush: 140, muzzleX: 60, muzzleY: 0, length: 62,
+  voice: 'clarinet', vibratoDepth: 0, octave: 0, volMin: 0.3, breath: 8, slideMax: 3, registerBands: 3, registerJump: 19, registerJump2: 9,
+  pivotX: -50, pivotY: 0, handX: 12, handY: 0, backX: -18, backY: 2,
+  stances: defaultStances(), rebateChain: chain(['gliss', 'up', 3]),
+}
 // Harpa (Harpas, instrumento fixo: lib/pigchicken/fixed-instruments.ts): a pedal harp standing in the Pátio. Nobody
 // carries it: a player sits at it and plays its strings (the Cordas soltas, its only scale). The pistol's sheet only
 // for the notes that fly off the strings; no magazine, no reload, no blow
@@ -794,7 +841,7 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
   wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, bat: BAT, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
-  flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
+  flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
   goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY,
@@ -802,11 +849,11 @@ const CODE_ITEMS: Record<ItemId, ItemDef> = {
 // (each item its own table: the ones that take the general rule would share one object otherwise)
 Object.values(CODE_ITEMS).forEach(d => { d.stances = structuredClone(d.stances) })
 export const WEAPON_IDS: ItemId[] = ['pistol', 'smg', 'rifle', 'pump', 'sniper', 'launcher', 'grenade', 'bow']
-export const INSTRUMENT_IDS: ItemId[] = ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'tripleflute', 'marimbula', 'horn', 'balalaika']
+export const INSTRUMENT_IDS: ItemId[] = ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'tripleflute', 'marimbula', 'horn', 'balalaika', 'bassoon', 'oboe', 'clarinet']
 // each instrument is built on a weapon family's sheet: equipping it makes that weapon's draw sound (softer) and
 // switching its scale that weapon's reload sound
 export const INSTRUMENT_WEAPON: Partial<Record<ItemId, ItemId>> = {
-  flute: 'pistol', sax: 'smg', trumpet: 'rifle', guitar: 'pump', violin: 'sniper', keys: 'launcher', tambourine: 'grenade', harp: 'bow', hangdrum: 'pistol', tripleflute: 'pistol', marimbula: 'pistol', horn: 'rifle', balalaika: 'pump',
+  flute: 'pistol', sax: 'smg', trumpet: 'rifle', guitar: 'pump', violin: 'sniper', keys: 'launcher', tambourine: 'grenade', harp: 'bow', hangdrum: 'pistol', tripleflute: 'pistol', marimbula: 'pistol', horn: 'rifle', balalaika: 'pump', bassoon: 'rifle', oboe: 'rifle', clarinet: 'rifle',
 }
 export const CONSUMABLE_LIMITS: Partial<Record<ItemId, number>> = { maryjane: 13, cok: 3, key: 9, goldkey: 9, minebomb: 10, chesskey: 9 }
 export const CONSUMABLE_IDS: ItemId[] = ['maryjane', 'cok']
@@ -839,7 +886,7 @@ export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_I
 // the multiplier of the effect's speed-up curve (1 = linear)
 export const curvePower = (c: AccelCurve) => ACCEL_CURVES.find(o => o.value === c)?.power ?? 1
 // the voices an instrument can use (checked when loading)
-const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, horn: true, balalaika: true, pedalHarp: true, kit: true, grandPiano: true }
+const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, horn: true, balalaika: true, bassoon: true, oboe: true, clarinet: true, pedalHarp: true, kit: true, grandPiano: true }
 // the violin (a beam instrument) bows its held note with the arpeggiator off; with it on, it plucks the arpeggio
 // (pizzicato: short notes, the bow's seconds spent note by note)
 export const bowed = (d: ItemDef) => d.beam && d.arp === 'off'
@@ -848,6 +895,8 @@ export const VIOLIN_BOW_X = -23
 export const pizzicato = (d: ItemDef) => d.beam && d.arp !== 'off'
 // the shape of an item's Hangdrum scale (lib/pigchicken/instrument-scales.ts)
 export const hangOf = (d: ItemDef) => ({ rows: d.hangRows, notes: d.hangNotes, notes2: d.hangNotes2 })
+// the shape of an item's Registros scale (Chave de registro)
+export const registersOf = (d: ItemDef) => ({ bands: d.registerBands, jump: d.registerJump, jump2: d.registerJump2 })
 // the arpeggiator's glyph over an instrument's slot in the inventory: one dot per column, its height (0 low … 3 high)
 // the note the pattern plays there; null leaves a gap. Off: one held line; Frase: two short climbing groups
 export const ARP_GLYPHS: Record<Arp, (number | null)[]> = {
@@ -1008,6 +1057,9 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'hangRows', label: msg("Fileiras"), min: 1, max: 2, step: 1, group: msg("Hangdrum"), hint: msg("Fileiras de notas em volta da nota central (ding)") },
   { key: 'hangNotes', label: msg("Notas da 1ª fileira"), min: 5, max: 9, step: 1, group: msg("Hangdrum") },
   { key: 'hangNotes2', label: msg("Notas da 2ª fileira"), min: 5, max: 9, step: 1, group: msg("Hangdrum") },
+  { key: 'registerBands', label: msg("Faixas"), min: 1, max: 3, step: 1, group: msg("Chave de registro"), hint: msg("Quantos registros o alcance da mira tem: perto o grave, longe os de cima") },
+  { key: 'registerJump', label: msg("Salto da 2ª faixa"), min: 1, max: 24, step: 1, unit: msg("semitons"), group: msg("Chave de registro"), hint: msg("Quanto a 2ª faixa sobe sobre a 1ª, contado em graus da escala da zona para a nota ficar no tom (12 = uma oitava; 19 = uma oitava e uma quinta)") },
+  { key: 'registerJump2', label: msg("Salto da 3ª faixa"), min: 1, max: 24, step: 1, unit: msg("semitons"), group: msg("Chave de registro"), hint: msg("Quanto a 3ª faixa sobe sobre a 2ª (9 = uma sexta)") },
   { key: 'effectTime', label: msg("Duração do efeito"), min: 1, max: 120, step: 1, unit: 's', group: msg("Efeito"), hint: msg("Doses acumulam: cada uma tem o seu tempo e os multiplicadores se multiplicam") },
   { key: 'effectSpeed', label: msg("Velocidade final"), min: 0.3, max: 2.5, step: 0.01, unit: '×', group: msg("Efeito"), hint: '1,33 = +33%; 0,78 = −22%' },
   { key: 'effectAccel', label: msg("Aceleração"), min: 0.3, max: 3, step: 0.01, unit: '×', group: msg("Efeito"), hint: '1,33 = +33%' },

@@ -8,7 +8,7 @@ downloaded and used for any projects, without restrictions" (https://theremin.mu
 source file:
   note: one note per file (the post-2012 recordings, `Horn.ff.C4.stereo.aif`);
   runs: one file per octave with the notes one after the other, a short silence between them (the pre-2012 recordings,
-    `Horn.pp.C4B4.aiff`, a zip per dynamic): the file is cut at its deepest dips into as many notes as its name says, and
+    `Horn.pp.C4B4.aiff`, in a zip per dynamic or each on its own, `dir`): the file is cut at its deepest dips into as many notes as its name says, and
     each note's measured pitch must be its own (within 60 cents) or nothing is written.
 Each note: summed to mono at 32 kHz, cut a few milliseconds before the attack, its sustain levelled (the same loudness
 on every note and every layer: the game makes a layer loud or soft, the layer gives the colour) and made loopable: a held
@@ -58,6 +58,37 @@ INSTRUMENTS = {
             # the older horn: pp has no notes from C2 to B3, mf none from C3 to B3 (those notes play the nearest layer)
             "mf": {"zip": "sound files/MIS/Brass/frenchhorn/Horn.mf.zip", "runs": ["Horn.mf.C2B2.aiff", "Horn.mf.C4B4.aiff", "Horn.mf.C5F5.aiff"]},
             "pp": {"zip": "sound files/MIS/Brass/frenchhorn/Horn.pp.zip", "runs": ["Horn.pp.C4B4.aiff", "Horn.pp.C5F5.aiff"]},
+        },
+    },
+    # the Fagote: the bassoon (pre-2012), every layer from Bb1 to D5, one runs file per octave
+    "bassoon": {
+        "bank": "chicken-bassoon-v1", "prefix": "bassoon",
+        "pages": ["https://theremin.music.uiowa.edu/MISbassoon.html"],
+        "notes": list(range(34, 75, 3)),  # Bb1 … Db5
+        "layers": {
+            layer: {"dir": "sound files/MIS/Woodwinds/bassoon/", "runs": [f"Bassoon.{layer}.{span}.aiff" for span in
+                                                                          ("Bb1B1", "C2B2", "C3Bb3" if layer == "ff" else "C3B3", "C4B4", "C5D5")]}
+            for layer in LAYERS
+        },
+    },
+    # the Oboé: the oboe (pre-2012), every layer from Bb3 to Ab6
+    "oboe": {
+        "bank": "chicken-oboe-v1", "prefix": "oboe",
+        "pages": ["https://theremin.music.uiowa.edu/MISoboe.html"],
+        "notes": list(range(58, 92, 3)),  # Bb3 … G6
+        "layers": {
+            layer: {"dir": "sound files/MIS/Woodwinds/oboe/", "runs": [f"Oboe.{layer}.{span}.aiff" for span in ("Bb3B3", "C4B4", "C5B5", "C6Ab6")]}
+            for layer in LAYERS
+        },
+    },
+    # the Clarinete: the B♭ clarinet (pre-2012), every layer from D3 to B6 (ff to B6, the others too)
+    "clarinet": {
+        "bank": "chicken-clarinet-v1", "prefix": "clarinet",
+        "pages": ["https://theremin.music.uiowa.edu/MISBbClarinet.html"],
+        "notes": list(range(50, 96, 3)),  # D3 … B6
+        "layers": {
+            layer: {"dir": "sound files/MIS/Woodwinds/Bbclarinet/", "runs": [f"BbClar.{layer}.{span}.aiff" for span in ("D3B3", "C4B4", "C5B5", "C6B6")]}
+            for layer in LAYERS
         },
     },
 }
@@ -124,11 +155,73 @@ def fetch(path):
     return url, data
 
 
-def split_runs(x, count):
-    """A runs file cut into its `count` notes: at the deepest dips of its loudness, at least 0.8 s apart."""
+def pitch_in(x, lo, hi):
+    """The note (MIDI) a stretch plays, from `lo` … `hi`: the shortest period whose normalized autocorrelation is
+    within 15% of the best one (so a period twice as long, an octave under it, does not win). None: not a steady
+    note (a click, a breath: nothing in it repeats well)."""
+    n = int(RATE * .4)
+    p0, p1 = int(RATE / (440 * 2 ** ((hi + .6 - 69) / 12))), int(RATE / (440 * 2 ** ((lo - .6 - 69) / 12))) + 1
+    if len(x) < n + p1 + 1:
+        return None
+    seg = x[:n + p1 + 1] - np.mean(x[:n + p1 + 1])
+    a = seg[:n]
+    r = np.array([np.dot(a, seg[k:k + n]) / (np.linalg.norm(a) * np.linalg.norm(seg[k:k + n]) + 1e-12) for k in range(p0, p1 + 1)])
+    top = r.max()
+    if top < .7:
+        return None
+    for i in range(1, len(r) - 1):
+        if r[i] >= r[i - 1] and r[i] >= r[i + 1] and r[i] >= top * .85:
+            return int(round(69 + 12 * np.log2(RATE / (p0 + i) / 440)))
+    return int(round(69 + 12 * np.log2(RATE / (p0 + int(np.argmax(r))) / 440)))
+
+
+def split_runs(x, lo, hi):
+    """A runs file cut into its notes, `lo` … `hi` (MIDI): [(midi, samples)]. With silences between the notes (the
+    woodwinds' runs, a note every few seconds): each stretch louder than a threshold over the file's floor is a note,
+    named by the pitch measured on it (pitch_in), in order (a run that lacks a note just has none for it; a stretch
+    with no steady pitch, a click or a breath, is left out). Without (played nearly legato, as the bassoon's): cut at
+    the deepest dips of its loudness, at least 0.8 s apart, into as many notes as the name says."""
+    count = hi - lo + 1
     hop = int(RATE * .01)
     env = np.array([rms(x[i:i + hop]) for i in range(0, len(x) - hop, hop)])
-    db = 20 * np.log10(env / env.max() + 1e-9)
+    db = np.maximum(20 * np.log10(env / env.max() + 1e-9), -100)
+    floor = float(np.percentile(db, 10))
+    # the thresholds tried, from near the floor up (a file in digital silence between its notes: the first one already)
+    for k in (.25, .4, .5, .6):
+        on = db > floor * (1 - k)
+        notes, i = [], 0
+        while i < len(on):
+            if not on[i]:
+                i += 1
+                continue
+            j = i
+            while j < len(on) and on[j]:
+                j += 1
+            if notes and i - notes[-1][1] < 25:
+                notes[-1][1] = j
+            else:
+                notes.append([i, j])
+            i = j
+        notes = [n for n in notes if n[1] - n[0] >= 30]
+        if not count - 3 <= len(notes) <= count + 3:
+            continue
+        out, last = [], lo - 1
+        for a, b in notes:
+            # (from a fifth of a second before its loudness first reaches a third of its most: the attack, without a
+            # click or the room's noise before it; its pitch measured a quarter second after that)
+            start = max(a * hop, (a + int(np.argmax(env[a:b] > env[a:b].max() / 3))) * hop - int(RATE * .2))
+            seg = x[start:b * hop]
+            midi = pitch_in(seg[int(RATE * .45):], lo, hi)
+            if midi is None:
+                continue
+            if midi <= last:
+                # (a repeated note or a cut inside one: left out)
+                print(f"skipped a stretch heard as {name(midi)} after {name(last)}")
+                continue
+            out.append((midi, seg))
+            last = midi
+        if len(out) >= count - 3:
+            return out
     dips = [i for i in range(50, len(db) - 50) if db[i] <= db[i - 1] and db[i] <= db[i + 1]]
     cuts = []
     for i in sorted(dips, key=lambda i: db[i]):
@@ -139,7 +232,7 @@ def split_runs(x, count):
     if len(cuts) != count - 1:
         raise SystemExit(f"found {len(cuts) + 1} notes, expected {count}")
     edges = [0] + sorted(c * hop for c in cuts) + [len(x)]
-    return [x[edges[k]:edges[k + 1]] for k in range(count)]
+    return [(lo + k, x[edges[k]:edges[k + 1]]) for k in range(count)]
 
 
 def loopable(x, midi):
@@ -150,7 +243,7 @@ def loopable(x, midi):
     # the envelope in 20 ms steps; the sustain ends where it falls 4 dB under its level after the attack
     hop = int(RATE * .02)
     env = np.array([rms(x[i:i + hop]) for i in range(0, len(x) - hop, hop)])
-    held = np.median(env[int(.3 / .02):int(1.2 / .02)])
+    held = np.median(env[int(.3 / .02):int(1.2 / .02)] if len(env) > int(.4 / .02) else env)
     last = max(i for i, e in enumerate(env) if e > held * 10 ** (-4 / 20)) * hop
     # the loop: among starts from 0.6 s on and lengths of 0.5 to 1.2 s inside the sustain, the pair whose last
     # LOOP_FADE seconds before the end best match those before the start (the most alike in shape over the whole
@@ -178,6 +271,12 @@ def loopable(x, midi):
     found = []
     for b in range(int(RATE * .6), stop - int(RATE * .5), int(RATE * .05)):
         for length in (int(RATE * .5), int(RATE * .8), int(RATE * 1.2)):
+            got = best_end(b, length)
+            if got:
+                found.append((got[1], b, got[0]))
+    # (a short note, like the oboe's soft ones: a shorter loop, from 0.35 s on)
+    for b in range(int(RATE * .35), stop - int(RATE * .3), int(RATE * .05)) if not found else ():
+        for length in (int(RATE * .3), int(RATE * .4)):
             got = best_end(b, length)
             if got:
                 found.append((got[1], b, got[0]))
@@ -213,6 +312,18 @@ def sources(layer, spec, keep):
             url, data = fetch(spec["note"].format(name=name(midi)))
             yield midi, url, data, decode(data)
         return
+    if "dir" in spec:
+        # (each runs file on its own, next to the others)
+        for file in spec["runs"]:
+            lo, hi = run_range(file)
+            wanted = [m for m in keep if lo <= m <= hi]
+            if not wanted:
+                continue
+            url, raw = fetch(spec["dir"] + file)
+            for midi, x in split_runs(decode(raw), lo, hi):
+                if midi in wanted:
+                    yield midi, url, raw, x
+        return
     url, data = fetch(spec["zip"])
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         for file in spec["runs"]:
@@ -221,7 +332,7 @@ def sources(layer, spec, keep):
             if not wanted:
                 continue
             raw = z.read(file)
-            for midi, x in zip(range(lo, hi + 1), split_runs(decode(raw), hi - lo + 1)):
+            for midi, x in split_runs(decode(raw), lo, hi):
                 if midi in wanted:
                     yield midi, f"{url}#{file}", raw, x
 
@@ -241,9 +352,16 @@ def prepare(inst, chosen):
         keep = [m for m in cfg["notes"] if not chosen or layer in chosen or f"{cfg['prefix']}-{layer}-{m}" in chosen]
         for midi, url, data, x in sources(layer, spec, keep):
             stem = f"{cfg['prefix']}-{layer}-{midi}"
-            y, cents, loop_start, loop_end, how_alike = loopable(x, midi)
+            try:
+                y, cents, loop_start, loop_end, how_alike = loopable(x, midi)
+            except (SystemExit, ValueError) as e:
+                # (too short to loop: the layer goes without this note, its neighbours play it)
+                print(f"{stem}: left out ({e or 'too short'})")
+                continue
             if abs(cents) > 60:
-                raise SystemExit(f"{stem}: measured {cents:+.1f} cents off {name(midi)}: the notes were not cut right")
+                # (the stretch was not that note alone, two notes run together: left out, like a note too short)
+                print(f"{stem}: left out (measured {cents:+.1f} cents off {name(midi)}: not cut right)")
+                continue
             write(dest, stem, y)
             record = {"file": f"{stem}.wav", "layer": layer, "note": name(midi), "midi": midi, "url": url,
                       "source_sha256": hashlib.sha256(data).hexdigest(), "cents": cents,
