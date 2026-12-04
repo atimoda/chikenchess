@@ -1,6 +1,6 @@
 # Boneco humanoide (classe Humano)
 
-Comportamento atual (04/12, v2.24.0), etapas 1 e 2. Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local e para os players remotos. Código em `lib/chicken/humanoid.ts` (puro) e no modo humano de `lib/chicken/engine.ts`.
+Comportamento atual (04/12, v2.24.0), etapas 1 a 3. Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local e para os players remotos. Código em `lib/chicken/humanoid.ts` (puro) e no modo humano de `lib/chicken/engine.ts`.
 
 ## O que existe
 
@@ -78,7 +78,36 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 
 ## Expressões
 
-`humanFaceArt` desenha o rosto com três controles separados: humor (neutro, feliz, bravo, assustado, convencido, chocado, triste, determinado), piscar e falar. Nesta etapa o jogo usa só o neutro e o piscar.
+`humanFaceArt` desenha o rosto com três controles separados: humor (neutro, feliz, bravo, assustado, convencido, chocado, triste, determinado), piscar e falar.
+
+**Humor pela situação.** A cada quadro o motor diz o que está acontecendo com o boneco (`humanCues`) e o rosto é o da primeira situação da lista abaixo que está ativa, ou que acabou há menos tempo que a sua permanência (`humanExpression`, tabela `HUMAN_EXPRESSIONS`). Sem nenhuma, o rosto é o neutro. A ordem é a prioridade: dano vem antes de tudo, a luta antes do movimento.
+
+| Situação (gatilho) | Humor | Permanência |
+| --- | --- | --- |
+| Levou dano | chocado | 0,45 s |
+| Arremessado por explosão, enquanto está no ar | assustado | |
+| Golpe forte acontecendo | bravo, de boca aberta | 0,3 s |
+| Golpe acontecendo (Golpe, cajados, Soco, cabeçada) | bravo | 0,3 s |
+| Carga do golpe forte completa | bravo | |
+| Carregando golpe forte, arremesso ou arco | determinado | |
+| Tiro saindo (o item dá coice) | determinado | 0,4 s |
+| Pulo chocante (preparo e descida) | determinado | |
+| Mergulho (queda rápida) | determinado | |
+| Queda longa: caindo há 0,55 s ou mais | assustado | |
+| Vida abaixo de 30% | triste | |
+| Comendo ou bebendo um consumível | feliz, de boca aberta | |
+| Estado buda | feliz | |
+| Efeito do refrigerante | feliz | |
+| Sentado em instrumento fixo | feliz | |
+| Pulo correndo | feliz | |
+| Correndo | determinado | |
+| Andando agachado ou chocando | convencido | |
+
+- **Zumbis** não sentem medo, tristeza nem alegria: só mostram bravo, determinado e chocado. Nas outras situações ficam com o rosto de zumbi, e a situação seguinte da lista continua valendo.
+- **Piscar:** os olhos fecham junto com os da galinha (piscada, Chocar parado), em qualquer humor.
+- **Falar:** ao enviar uma mensagem no chat, a boca abre e fecha em três aberturas por 0,07 s por caractere (mínimo 0,6 s, máximo 4 s), por cima do humor do momento (`engine.say`, chamado pelo balão em `components/chicken/chicken-chat.tsx`). Vale também para os players remotos. O balão fica acima da cabeça da pessoa (`headTop` no estado do motor).
+- O rosto só é redesenhado quando humor, olhos ou boca mudam.
+- Escopo: todos os modos; em players remotos valem as situações que o motor remoto conhece (movimentos, golpes, item na mão), não o dano.
 
 ## Limites conhecidos
 
@@ -89,6 +118,6 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 ## Ainda não implementado
 
 - Poses próprias dos demais estados e golpes diferentes para zumbis.
-- Etapa 3: expressões ligadas às situações de jogo e aos movimentos.
+- Expressão por acertar ou derrotar um inimigo (o combate ainda não diz ao boneco de quem foi o golpe).
 - Etapa 4: editor do humanoide (esqueleto, movimentos e expressões) no Vestiário, para admin.
 - Etapa 5: variações de peças e sorteio para hordas de zumbis.

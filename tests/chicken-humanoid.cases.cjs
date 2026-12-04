@@ -175,3 +175,53 @@ test('a person holds items by her own Pontos (Hum); with none, by Chi\'s', () =>
   // the Soco is hers alone: a blow like the chain's and the tail's, never an item to carry
   assert.ok(I.ITEM_IDS.includes('punchBlow')); assert.equal(I.DEFAULT_ITEMS.punchBlow.mag, 0)
 })
+
+test('her face follows the situation: the first cue in priority order, lingering blows, and a neutral face with none', () => {
+  const v = { zombieFace: false }
+  const face = (sit, clock = {}, dt = 0.016) => H.humanExpression(H.humanCueStep(clock, H.humanCues({ state: 'idle', gait: null, ...sit }), dt), v)
+  assert.deepEqual(face({}), { cue: null, mood: 'neutral', talk: 0 })
+  // movements
+  assert.equal(face({ state: 'run', gait: 'run' }).mood, 'determined')
+  assert.equal(face({ state: 'jump', gait: null, leap: true }).mood, 'happy')
+  assert.equal(face({ state: 'crouch', gait: 'crouch' }).mood, 'smug'); assert.equal(face({ state: 'brood', gait: 'brood' }).mood, 'smug')
+  assert.equal(face({ state: 'fastFall', leap: true, fallT: 2 }).cue, 'dive')
+  assert.equal(face({ state: 'jump', fallT: H.HUMAN_FALL_SCARE - 0.01 }).cue, null); assert.equal(face({ state: 'jump', fallT: H.HUMAN_FALL_SCARE }).mood, 'scared')
+  assert.equal(face({ state: 'shock' }).cue, 'slam')
+  // the fight comes before the movement, and damage before all
+  assert.deepEqual(face({ state: 'run', gait: 'run', swing: true }), { cue: 'swing', mood: 'angry', talk: 0 })
+  assert.deepEqual(face({ swing: true, heavy: true }), { cue: 'heavy', mood: 'angry', talk: 1 })
+  assert.equal(face({ charge: 0.4 }).mood, 'determined'); assert.equal(face({ charge: 1 }).mood, 'angry'); assert.equal(face({ charge: null }).cue, null)
+  assert.equal(face({ fire: true }).cue, 'fire'); assert.equal(face({ blast: true, fallT: 1 }).cue, 'blast')
+  assert.equal(face({ swing: true, heavy: true, hurt: true, hp: 0.1 }).mood, 'shocked')
+  assert.equal(face({ hp: H.HUMAN_WEAK_HP - 0.01 }).mood, 'sad'); assert.equal(face({ hp: H.HUMAN_WEAK_HP }).cue, null)
+  assert.equal(face({ eat: true }).talk, 0.8); assert.equal(face({ calm: true }).mood, 'happy'); assert.equal(face({ fizz: true }).mood, 'happy'); assert.equal(face({ seat: true }).mood, 'happy')
+  // a blow's face stays a moment after it, then what she is doing shows again
+  const clock = {}
+  assert.equal(face({ swing: true }, clock).cue, 'swing')
+  assert.equal(face({ state: 'run', gait: 'run' }, clock, 0.2).cue, 'swing')
+  assert.equal(face({ state: 'run', gait: 'run' }, clock, 0.2).cue, 'run')
+  // damage: shocked for a moment, then (low on health) sad
+  const hit = {}
+  assert.equal(face({ hurt: true, hp: 0.2 }, hit).cue, 'hurt'); assert.equal(face({ hp: 0.2 }, hit, 0.3).cue, 'hurt'); assert.equal(face({ hp: 0.2 }, hit, 0.3).cue, 'weak')
+  // every cue has a mood that exists, and the priority list holds them all once
+  assert.deepEqual([...H.HUMAN_CUES].sort(), Object.keys(H.HUMAN_EXPRESSIONS).sort())
+  for (const c of H.HUMAN_CUES) assert.ok(H.HUMAN_MOODS[H.HUMAN_EXPRESSIONS[c].mood], c)
+})
+
+test('a zombie shows only the faces of a fight; speaking opens and closes the mouth in steps', () => {
+  const z = { zombieFace: true }
+  const face = sit => H.humanExpression(H.humanCueStep({}, H.humanCues({ state: 'idle', gait: null, ...sit }), 0.016), z)
+  for (const sit of [{ leap: true }, { hp: 0.1 }, { fallT: 3 }, { blast: true }, { gait: 'brood', state: 'brood' }, { eat: true }]) assert.equal(face(sit).mood, 'neutral')
+  assert.equal(face({ swing: true }).mood, 'angry'); assert.equal(face({ hurt: true }).mood, 'shocked'); assert.equal(face({ gait: 'run', state: 'run' }).mood, 'determined')
+  // what it does not feel does not hide what comes next in the list
+  assert.equal(face({ hp: 0.1, gait: 'run', state: 'run' }).cue, 'run')
+  // the mouth of who speaks
+  const steps = new Set()
+  for (let t = 0; t < 2; t += 1 / 60) steps.add(H.humanTalk(t))
+  assert.deepEqual([...steps].sort(), [0, 0.5, 1])
+  assert.equal(H.humanTalkTime(1), 0.6); assert.ok(near(H.humanTalkTime(20), 1.4, 1e-9)); assert.equal(H.humanTalkTime(140), 4)
+  // each mood, blink and talk draws a face of its own
+  const spec = { skin: '#dba06f', ink: '#2b1a14', zombieFace: false }
+  const arts = new Set(Object.keys(H.HUMAN_MOODS).flatMap(mood => [H.humanFaceArt(spec, { mood }), H.humanFaceArt(spec, { mood, blink: 1 }), H.humanFaceArt(spec, { mood, talk: 1 })]))
+  assert.equal(arts.size, Object.keys(H.HUMAN_MOODS).length * 3)
+})
