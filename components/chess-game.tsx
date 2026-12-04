@@ -45,6 +45,7 @@ import { SpectrogramWidget } from "./spectrogram-widget"
 import { isConstrainedDevice } from "@/lib/performance"
 import { ChessEvaluationQueue, STOCKFISH_WORKER_URL, rankedMoveRewardDetails, rememberMoveSuggestions, squareEggTargets, squareMoveRewardDetails, type ShownMoveSuggestions, type ChessMoveAnalysis, type StockfishTrace } from "@/lib/chess-evaluation"
 import { WidgetToggleLayer } from "./widget-toggle-layer"
+import { useWidgetMinimize } from "./widget-minimize"
 import { OpponentMoveTimer } from "@/lib/opponent-move-timer"
 import { advanceMatchPowers, canUseMatchPower, createMatchPower, hasUsedPowerThisTurn, permittedPowerMoves, permitsPowerMove, shieldCaptureBlockMessage, type MatchPower, type MatchPowerKind } from "@/lib/chess-powers"
 import { clonePoweredChess, freezeApplicationError, makePoweredChess, setPoweredChessPowers, stockfishSupportsPosition, syncPoweredMoveSan } from "@/lib/powered-chess"
@@ -85,8 +86,13 @@ import {
 export interface ChessEmbed {
   /** Black is played by a second person at this screen instead of the bot. */
   hotseat: boolean
-  /** How loud the music is where the Pátio's player stands (the table's Raio do som), 0 to 1. */
+  /** How loud the music is where the Pátio's player stands (the table's Raio do som) times the Pátio's own volume
+   * for these matches, 0 to 1. */
   volume: number
+  /** The Pátio's volume for these matches alone (lib/pigchicken/mixer.ts), 0 to 1: the match's sound effects. */
+  sfxVolume?: number
+  /** Shown right of the Harmonia dropdown, over the board (the Pátio's Encerrar and Minimizar partida). */
+  headerEnd?: React.ReactNode
   /** Whether the music engine runs at all (off outside the table's radius, to save the device). */
   audible: boolean
   /** The match ended on the board: checkmate for one side, or a draw. */
@@ -114,6 +120,9 @@ interface ChessGameProps {
   /** Over the Pátio: no intro text nor city background, the board comes in at once, no campaign progress. */
   embed?: ChessEmbed
 }
+
+// the height the Pátio's header takes from a match over it (set by components/pigchicken/patio-chess.tsx)
+const EMBED_TOP = "var(--patio-chess-top, 56px)"
 
 const { BEST_MOVE_MESSAGES, BEST_MOVES_WITH_WORST_SCORES_MESSAGES, OTHER_PIECE_BEST_MESSAGES, OTHER_PIECE_WORST_MESSAGES, WORST_MOVE_MESSAGES, BEST_STREAK_MESSAGES, WORST_STREAK_MESSAGES, BEST_STREAK_6_PLUS_MESSAGES, WORST_STREAK_6_PLUS_MESSAGES, SINGLE_LEGAL_MOVE_MESSAGES } = moveMessages
 
@@ -194,7 +203,9 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const t = useT()
   const boardOrientation: "white" | "black" = netSide === 'b' ? "black" : "white"
   const [game, setGame] = useState(() => makePoweredChess(new Chess()))
-  const [powerDisplay, setPowerDisplay] = usePowerDisplay()
+  // over the Pátio the powers are always the hand of cards (the match has no Preferências there)
+  const [savedPowerDisplay, setPowerDisplay] = usePowerDisplay()
+  const powerDisplay = embed ? "cards" : savedPowerDisplay
   const online = useOnline()
   const isAdmin = isAdminUser(online.user)
   const [chancePosition, setChancePosition] = useChancePosition()
@@ -409,6 +420,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
   const [activeWidgetOrder, setActiveWidgetOrder] = useState<string[]>([])
   const [widgetTogglesReady, setWidgetTogglesReady] = useState(false)
+  // Minimizar: each widget folds down to its title strip; over the Pátio they all begin folded
+  const widgetMinimize = useWidgetMinimize(!!embed)
   const [musicEngineOn, setMusicEngineOn] = useState(true)
 
   const [isBackgroundDark, setIsBackgroundDark] = useState(false)
@@ -610,16 +623,23 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     setGlobalEffects(current => current.bpm === kitBpm && current.volume === kitVolume ? current : { ...current, bpm: kitBpm, volume: kitVolume ?? current.volume })
   }, [city.id, music.kitBpm, music.kitVolume])
 
+  const sfxScale = embed ? embed.sfxVolume ?? 1 : 1
+  const sfxScaleRef = useRef(sfxScale)
+  sfxScaleRef.current = sfxScale
   // Global Effects Handlers
   const handleGlobalEffectChange = useCallback((effect: keyof GlobalEffects, value: number) => {
     setGlobalEffects(prev => {
         const next = { ...prev, [effect]: value }
         
-        if (effect === "volume") engineRef.current?.setGlobalVolume(value)
+        if (effect === "volume") engineRef.current?.setGlobalVolume(value * sfxScaleRef.current)
         
         return next
     })
   }, [engineRef])
+  // over the Pátio its volume for these matches scales the match's sound effects too
+  useEffect(() => {
+    if (embedRef.current) engineRef.current?.setGlobalVolume(globalEffects.volume * sfxScale)
+  }, [engineRef, globalEffects.volume, sfxScale])
 
   // Keep ref in sync
   useEffect(() => {
@@ -1968,14 +1988,14 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
   const markWidgetToggleLayerReady = useCallback(() => setWidgetTogglesReady(true), [])
   const widgetToggleItems = useMemo(() => [
-    ...(spectrogramMode === 'widget' ? [{ id: 'spectrogram', label: msg('Spectrogram'), ref: spectrogramToggleRef, isOn: spectrogramOn, cityColor: city.color, onToggle: () => toggleWidget('spectrogram', setSpectrogramOn), position: spectrogramPosition ?? { x: 0, y: 0 }, onPositionChange: setSpectrogramPosition, onDragStart: () => handleWidgetHeaderClick('spectrogram') }] : []),
-    { id: 'knobs', label: msg('Piece Params'), ref: knobsToggleRef, isOn: knobsOn, cityColor: city.color, onToggle: () => togglePlayerTurnPanel('knobs', knobsOn, setKnobsOn, knobsManuallyClosedRef), position: knobsPosition ?? { x: 0, y: 0 }, onPositionChange: setKnobsPosition, onDragStart: () => handleWidgetHeaderClick('knobs') },
-    { id: 'pieceDebug', label: msg('Piece Debug'), ref: pieceDebugToggleRef, isOn: pieceDebugOn, cityColor: city.color, onToggle: () => toggleWidget('pieceDebug', setPieceDebugOn), position: pieceDebugPosition ?? { x: 0, y: 0 }, onPositionChange: setPieceDebugPosition, onDragStart: () => handleWidgetHeaderClick('pieceDebug') },
-    { id: 'globalPanel', label: msg('Board Params'), ref: globalPanelToggleRef, isOn: globalPanelOn, cityColor: city.color, onToggle: () => toggleWidget('globalPanel', setGlobalPanelOn), position: globalPanelPosition ?? { x: 0, y: 0 }, onPositionChange: setGlobalPanelPosition, onDragStart: () => handleWidgetHeaderClick('globalPanel') },
-    { id: 'mixer', label: 'Mixer', ref: mixerToggleRef, isOn: mixerOn, cityColor: city.color, onToggle: () => togglePlayerTurnPanel('mixer', mixerOn, setMixerOn, mixerManuallyClosedRef), position: mixerPosition ?? { x: 0, y: 0 }, onPositionChange: setMixerPosition, onDragStart: () => handleWidgetHeaderClick('mixer') },
-    { id: 'liveCode', label: msg('Debug'), ref: liveCodeToggleRef, isOn: liveCodeOn, cityColor: city.color, onToggle: () => toggleWidget('liveCode', setLiveCodeOn), position: liveCodePosition ?? { x: 0, y: 0 }, onPositionChange: setLiveCodePosition, onDragStart: () => handleWidgetHeaderClick('liveCode') },
-    { id: 'botControl', label: msg('Bot Control'), ref: botControlToggleRef, isOn: botControlOn && codeBackdropOn, cityColor: city.color, onToggle: toggleBotControl, position: botControlPosition ?? { x: 0, y: 0 }, onPositionChange: setBotControlPosition, onDragStart: () => handleWidgetHeaderClick('botControl') },
-  ], [botControlOn, botControlPosition, city.color, codeBackdropOn, globalPanelOn, globalPanelPosition, handleWidgetHeaderClick, knobsOn, knobsPosition, pieceDebugOn, pieceDebugPosition, liveCodePosition, liveCodeOn, mixerOn, mixerPosition, spectrogramMode, spectrogramOn, spectrogramPosition, resizeTick, toggleBotControl, togglePlayerTurnPanel, toggleWidget])
+    ...(spectrogramMode === 'widget' ? [{ id: 'spectrogram', label: msg('Spectrogram'), ref: spectrogramToggleRef, isOn: spectrogramOn, cityColor: city.color, onToggle: () => toggleWidget('spectrogram', setSpectrogramOn), position: spectrogramPosition ?? { x: 0, y: 0 }, onPositionChange: setSpectrogramPosition, onDragStart: () => handleWidgetHeaderClick('spectrogram'), minimized: widgetMinimize.is('spectrogram'), onMinimize: () => widgetMinimize.toggle('spectrogram') }] : []),
+    { id: 'knobs', label: msg('Piece Params'), ref: knobsToggleRef, isOn: knobsOn, cityColor: city.color, onToggle: () => togglePlayerTurnPanel('knobs', knobsOn, setKnobsOn, knobsManuallyClosedRef), position: knobsPosition ?? { x: 0, y: 0 }, onPositionChange: setKnobsPosition, onDragStart: () => handleWidgetHeaderClick('knobs'), minimized: widgetMinimize.is('knobs'), onMinimize: () => widgetMinimize.toggle('knobs') },
+    { id: 'pieceDebug', label: msg('Piece Debug'), ref: pieceDebugToggleRef, isOn: pieceDebugOn, cityColor: city.color, onToggle: () => toggleWidget('pieceDebug', setPieceDebugOn), position: pieceDebugPosition ?? { x: 0, y: 0 }, onPositionChange: setPieceDebugPosition, onDragStart: () => handleWidgetHeaderClick('pieceDebug'), minimized: widgetMinimize.is('pieceDebug'), onMinimize: () => widgetMinimize.toggle('pieceDebug') },
+    { id: 'globalPanel', label: msg('Board Params'), ref: globalPanelToggleRef, isOn: globalPanelOn, cityColor: city.color, onToggle: () => toggleWidget('globalPanel', setGlobalPanelOn), position: globalPanelPosition ?? { x: 0, y: 0 }, onPositionChange: setGlobalPanelPosition, onDragStart: () => handleWidgetHeaderClick('globalPanel'), minimized: widgetMinimize.is('globalPanel'), onMinimize: () => widgetMinimize.toggle('globalPanel') },
+    { id: 'mixer', label: 'Mixer', ref: mixerToggleRef, isOn: mixerOn, cityColor: city.color, onToggle: () => togglePlayerTurnPanel('mixer', mixerOn, setMixerOn, mixerManuallyClosedRef), position: mixerPosition ?? { x: 0, y: 0 }, onPositionChange: setMixerPosition, onDragStart: () => handleWidgetHeaderClick('mixer'), minimized: widgetMinimize.is('mixer'), onMinimize: () => widgetMinimize.toggle('mixer') },
+    { id: 'liveCode', label: msg('Debug'), ref: liveCodeToggleRef, isOn: liveCodeOn, cityColor: city.color, onToggle: () => toggleWidget('liveCode', setLiveCodeOn), position: liveCodePosition ?? { x: 0, y: 0 }, onPositionChange: setLiveCodePosition, onDragStart: () => handleWidgetHeaderClick('liveCode'), minimized: widgetMinimize.is('liveCode'), onMinimize: () => widgetMinimize.toggle('liveCode') },
+    { id: 'botControl', label: msg('Bot Control'), ref: botControlToggleRef, isOn: botControlOn && codeBackdropOn, cityColor: city.color, onToggle: toggleBotControl, position: botControlPosition ?? { x: 0, y: 0 }, onPositionChange: setBotControlPosition, onDragStart: () => handleWidgetHeaderClick('botControl'), minimized: widgetMinimize.is('botControl'), onMinimize: () => widgetMinimize.toggle('botControl') },
+  ], [botControlOn, botControlPosition, city.color, codeBackdropOn, globalPanelOn, globalPanelPosition, handleWidgetHeaderClick, knobsOn, knobsPosition, pieceDebugOn, pieceDebugPosition, liveCodePosition, liveCodeOn, mixerOn, mixerPosition, spectrogramMode, spectrogramOn, spectrogramPosition, resizeTick, toggleBotControl, togglePlayerTurnPanel, toggleWidget, widgetMinimize])
 
   // The on/off dot of the Song & Instruments list and of Piece Params.
   const toggleSongPiece = (square: Square) => {
@@ -2008,6 +2028,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 togglePortalized={togglePortalized}
                 isOn={spectrogramOn}
                 onToggle={() => toggleWidget('spectrogram', setSpectrogramOn)}
+                minimized={widgetMinimize.is('spectrogram')}
+                onMinimize={() => widgetMinimize.toggle('spectrogram')}
                 isPlaying={music.engineActive && (isPlaying || !!music.preview)}
                 cityColor={city.color}
                 position={mobileMode ? undefined : (spectrogramPosition || undefined)}
@@ -2075,6 +2097,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 handleRef={knobsHandleRef}
                 isOn={knobsOn}
                 onToggle={() => togglePlayerTurnPanel("knobs", knobsOn, setKnobsOn, knobsManuallyClosedRef)}
+                minimized={widgetMinimize.is('knobs')}
+                onMinimize={() => widgetMinimize.toggle('knobs')}
                 onClick={(e) => { e.stopPropagation(); handleWidgetHeaderClick('knobs') }}
                 onMouseDown={(e) => e.stopPropagation()}
                 style={mobileMode ? commonStyle : { zIndex: activeWidgetOrder.indexOf('knobs') + 10 }}
@@ -2096,6 +2120,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
               position={mobileMode ? undefined : pieceDebugPosition ?? { x: knobsPosition?.x ?? 0, y: (knobsPosition?.y ?? 0) + (knobsRef.current?.offsetHeight ?? 520) + 12 }}
               onPositionChange={setPieceDebugPosition}
               onToggle={() => toggleWidget('pieceDebug', setPieceDebugOn)}
+              minimized={widgetMinimize.is('pieceDebug')}
+              onMinimize={() => widgetMinimize.toggle('pieceDebug')}
               className={mobileMode ? 'w-full' : undefined}
               style={mobileMode ? commonStyle : { zIndex: activeWidgetOrder.indexOf('pieceDebug') + 10 }}
               onClickCapture={() => handleWidgetHeaderClick('pieceDebug')}
@@ -2121,6 +2147,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 onPositionChange={setMixerPosition}
                 isOn={mixerOn}
                 onToggle={() => togglePlayerTurnPanel("mixer", mixerOn, setMixerOn, mixerManuallyClosedRef)}
+                minimized={widgetMinimize.is('mixer')}
+                onMinimize={() => widgetMinimize.toggle('mixer')}
                 crossfaderSync={crossfaderSync}
                 isPlaying={music.engineActive && (isPlaying || !!music.preview)}
                 onTogglePlay={handleTogglePlay}
@@ -2167,6 +2195,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 onPositionChange={(pos) => setLiveCodePosition(pos)}
                 isOn={liveCodeOn}
                 onToggle={() => toggleWidget('liveCode', setLiveCodeOn)}
+                minimized={widgetMinimize.is('liveCode')}
+                onMinimize={() => widgetMinimize.toggle('liveCode')}
                 style={mobileMode ? commonStyle : { zIndex: activeWidgetOrder.indexOf('liveCode') + 10 }}
                 onClickCapture={() => handleWidgetHeaderClick('liveCode')}
             />}
@@ -2187,6 +2217,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
               position={mobileMode ? undefined : botControlPosition ?? { x: liveCodePosition?.x ?? 24, y: (liveCodePosition?.y ?? 80) + (liveCodeRef.current?.offsetHeight ?? 360) + 12 }}
               onPositionChange={setBotControlPosition}
               onToggle={toggleBotControl}
+              minimized={widgetMinimize.is('botControl')}
+              onMinimize={() => widgetMinimize.toggle('botControl')}
               className={mobileMode ? 'w-full' : undefined}
               style={mobileMode ? commonStyle : { zIndex: activeWidgetOrder.indexOf('botControl') + 10 }}
               onClickCapture={() => handleWidgetHeaderClick('botControl')}
@@ -2194,6 +2226,15 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
           </>
       )
   }
+
+  // the match's title (year and city; over the Pátio it drags the whole match) and its key, scale and harmony
+  const BOARD_TITLE_STYLE: React.CSSProperties = { color: city.color, fontFamily: '"Bitcount Prop Single", sans-serif', fontVariantNumeric: 'tabular-nums' }
+  const boardTitle = <>
+    <h1 aria-label={`${city.year} ${city.name.toUpperCase()}`} data-embed-drag={embed ? "" : undefined} className={cn(BOARD_HEADER_CHIP_CLASS, "min-w-0", embed && "cursor-grab touch-none select-none active:cursor-grabbing")}>
+      <span className="truncate">{city.year} {city.name.toUpperCase()}</span>
+    </h1>
+    {music.tonality && music.baseTonality && music.harmony ? <BoardMusicSelectors cityColor={city.color} tonality={music.tonality} baseTonality={music.baseTonality} currentScaleLabel={music.currentScaleLabel} onTonalityChange={music.setTonality} harmony={music.harmony} onHarmonyChange={music.setHarmony} openDropdown={openDropdown} setOpenDropdown={setOpenDropdown} /> : null}
+  </>
 
   return (
     <div
@@ -2312,8 +2353,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
           </div>
       )}
 
-      {/* Header */}
-      <header
+      {/* Header (over the Pátio the title and the selectors sit right over the board instead, below) */}
+      {!embed && <header
         className={cn(
           "top-0 left-0 w-full flex flex-col border-b border-transparent bg-transparent transition-opacity duration-1000 pointer-events-none",
           introPhase < 3 ? "z-[110] opacity-100" : "z-[130] opacity-100",
@@ -2322,8 +2363,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
         style={{ "--city-neon": city.color } as React.CSSProperties}
       >
         <div className="w-full grid grid-cols-[auto_1fr] md:flex md:flex-wrap items-center md:justify-between gap-x-3 gap-y-1.5 px-4 md:px-6 py-2.5 md:py-3">
-          {/* over the Pátio its own buttons end and minimize the match (components/pigchicken/patio-chess.tsx) */}
-          {!embed && <Button
+          <Button
             variant="outline"
             size="icon"
             onClick={onBack}
@@ -2335,31 +2375,25 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
             )}
           >
             <GlobeGridIcon maskId="campaign" />
-          </Button>}
+          </Button>
 
           <div
             className={cn(
               "col-span-2 row-start-2 md:col-auto md:row-auto flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-[11px] font-semibold leading-none tracking-[0.025em] sm:text-xs md:text-sm pointer-events-auto transition-opacity duration-500",
-              // over the Pátio the city, the key and the harmony sit centred over the board
-              embed && "justify-center md:absolute md:left-1/2 md:top-3 md:-translate-x-1/2",
               introPhase < 3 ? "opacity-0 pointer-events-none" : "opacity-100"
             )}
-            style={{ color: city.color, fontFamily: '"Bitcount Prop Single", sans-serif', fontVariantNumeric: 'tabular-nums' }}
+            style={BOARD_TITLE_STYLE}
           >
-            <h1 aria-label={`${city.year} ${city.name.toUpperCase()}`} data-embed-drag={embed ? "" : undefined} className={cn(BOARD_HEADER_CHIP_CLASS, "min-w-0", embed && "cursor-grab touch-none select-none active:cursor-grabbing")}>
-              <span className="truncate">{city.year} {city.name.toUpperCase()}</span>
-            </h1>
-            {music.tonality && music.baseTonality && music.harmony ? <BoardMusicSelectors cityColor={city.color} tonality={music.tonality} baseTonality={music.baseTonality} currentScaleLabel={music.currentScaleLabel} onTonalityChange={music.setTonality} harmony={music.harmony} onHarmonyChange={music.setHarmony} openDropdown={openDropdown} setOpenDropdown={setOpenDropdown} /> : null}
+            {boardTitle}
           </div>
 
           <div className="col-start-2 row-start-1 justify-self-end md:col-auto md:row-auto md:ml-auto flex shrink-0 items-center gap-2 md:gap-3 pointer-events-auto">
 
             <div className={cn("flex items-center gap-2 md:gap-3 transition-opacity duration-500", introPhase < 3 ? "opacity-0 pointer-events-none" : "opacity-100")}>
-              {/* over the Pátio the friends come by its own lobby */}
-              {!embed && <InviteFriendButton cityId={city.id} cityColor={city.color} />}
+              <InviteFriendButton cityId={city.id} cityColor={city.color} />
 
-              {/* Settings (over the Pátio the bot is picked on its avatar) */}
-              {!embed && <DropdownMenu open={openDropdown === "difficulty"} onOpenChange={open => setOpenDropdown(current => open ? "difficulty" : current === "difficulty" ? null : current)}>
+              {/* Settings */}
+              <DropdownMenu open={openDropdown === "difficulty"} onOpenChange={open => setOpenDropdown(current => open ? "difficulty" : current === "difficulty" ? null : current)}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="outline"
@@ -2403,13 +2437,12 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                     </React.Fragment>
                   ))}
                 </DropdownMenuContent>
-              </DropdownMenu>}
+              </DropdownMenu>
 
               {/* Audio toggle */}
               <div className="flex gap-3">
 
                 <MatchViewControls
-                  fullscreen={!embed}
                   codeOn={codeBackdropOn}
                   onToggleCode={toggleCodeBackdrop}
                   musicOn={musicEngineOn}
@@ -2420,13 +2453,14 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
             </div>
           </div>
         </div>
-      </header>
+      </header>}
 
       <div className={cn("relative z-10 w-full flex flex-col lg:block justify-start pointer-events-none", isMobile ? "shrink-0 min-h-full pb-16 pt-4" : "h-full pt-4 lg:pt-0")}
         style={{
-          "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
+          // (over the Pátio the match has the window less the Pátio's header: `--patio-chess-top`, patio-chess.tsx)
+          "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
           // The cards keep their own size: resizing the board never resizes them.
-          "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : "min(90vw,calc(100dvh - 350px),512px)",
+          "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : "min(90vw,calc(100dvh - 350px),512px)",
         } as React.CSSProperties}>
         
         {/* Main Game Area (Board Container) stays in place while its squares fade in. */}
@@ -2435,13 +2469,30 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
             "flex flex-col items-center justify-start w-full mx-auto relative z-10 px-2 pointer-events-none lg:pt-6"
             )}
             style={{
-                marginTop: !isMobile ? 'max(90px, calc(50vh - 350px))' : '0px'
+                // over the Pátio only the title's row needs room over the board
+                marginTop: isMobile ? '0px' : embed ? `max(48px, calc(50vh - 350px - ${EMBED_TOP}))` : 'max(90px, calc(50vh - 350px))'
             }}
         >
           <div
             className="w-full max-w-full flex flex-col items-center relative pointer-events-none"
             ref={centerContainerRef}
           >
+
+            {/* over the Pátio: the city, the key, the scale and the harmony right over the board (they go with it when it
+                is moved or resized), then the Pátio's own buttons; no Code, Preferências nor music button there */}
+            {embed && <div className={cn("pointer-events-none w-[var(--game-board-width)]", isMobile ? "mb-1.5" : "relative h-0")} style={{ translate: boardPan.translate }}>
+              <div
+                className={cn(
+                  "flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-[11px] font-semibold leading-none tracking-[0.025em] sm:text-xs md:text-sm transition-opacity duration-500",
+                  !isMobile && "absolute bottom-1 left-1/2 w-max max-w-[min(96vw,760px)] -translate-x-1/2",
+                  introPhase < 3 ? "opacity-0 pointer-events-none" : "opacity-100"
+                )}
+                style={{ ...BOARD_TITLE_STYLE, "--city-neon": city.color } as React.CSSProperties}
+              >
+                {boardTitle}
+                {embed.headerEnd && <div className="pointer-events-auto flex items-center gap-1 pl-1 font-sans">{embed.headerEnd}</div>}
+              </div>
+            </div>}
 
             <div className="relative min-h-[2rem] h-8 w-[var(--game-board-width)] pointer-events-none mb-2 sm:mb-3 flex items-center justify-between gap-1.5" style={{ translate: boardPan.translate }}>
               {statusPlacement === "top" && <MatchStatus placement="top" text={statusText} color={statusColor} pulse={statusAlert} className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />}

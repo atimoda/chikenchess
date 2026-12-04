@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Power } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
+import { WIDGET_MINIMIZE_OFFSET_PX, WidgetMinimizeButton } from "./widget-minimize"
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
@@ -18,6 +19,9 @@ export interface WidgetToggleItem {
   position: { x: number; y: number }
   onPositionChange: (position: { x: number; y: number }) => void
   onDragStart: () => void
+  /** Minimizar, right of the power button (components/widget-minimize.tsx). */
+  minimized?: boolean
+  onMinimize?: () => void
 }
 
 interface WidgetToggleLayerProps {
@@ -82,8 +86,7 @@ export function WidgetToggleLayer({ items, onReady }: WidgetToggleLayerProps) {
         const position = positions[item.id]
         if (!position) return null
         const borderColor = item.isOn ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.1)"
-        return <button
-          key={item.id}
+        return <Fragment key={item.id}><button
           type="button"
           aria-label={t(item.isOn ? "Desligar {name}" : "Ligar {name}", { name: t(item.label) })}
           aria-pressed={item.isOn}
@@ -141,6 +144,9 @@ export function WidgetToggleLayer({ items, onReady }: WidgetToggleLayerProps) {
         >
           <Power className={cn("h-4 w-4", item.isOn && "drop-shadow-[0_0_8px_currentColor]")} />
         </button>
+        {item.onMinimize && <WidgetMinimizeButton name={item.label} minimized={!!item.minimized} onToggle={item.onMinimize} isOn={item.isOn}
+          className="pointer-events-auto fixed z-[120]" style={{ left: position.left + WIDGET_MINIMIZE_OFFSET_PX, top: position.top }} />}
+        </Fragment>
       })}
     </div>,
     document.body,

@@ -8,10 +8,12 @@ import DEFAULTS_FILE from '../../data/pigchicken/default-patio.json'
 import { liveDefault, onGameDefault } from '../game-defaults'
 import { deepDiff, effectiveTuning, keepLocalTuning, setLocalTuning, subscribeTuning, tuningLocked } from './patio-tuning'
 
-export type MixLayer = 'notes' | 'ambience' | 'weapons' | 'effects' | 'chicken'
+export type MixLayer = 'chess' | 'notes' | 'ambience' | 'weapons' | 'effects' | 'chicken'
 export type Mix = { master: number } & Record<MixLayer, number>
 
 export const MIX_LAYERS: { key: MixLayer; label: string; hint: string }[] = [
+  // the matches at the Mesas de chickenchess (components/pigchicken/patio-chess.tsx): their music and their sounds
+  { key: 'chess', label: msg('Partidas de ChickenChess'), hint: msg('A música e os sons das partidas nas Mesas de chickenchess') },
   { key: 'notes', label: msg('Instrumentos'), hint: msg('As notas que ela toca e as respostas dos inimigos') },
   { key: 'ambience', label: msg('Ambiente'), hint: msg('Percussão e drone de cada zona (0 desliga)') },
   { key: 'weapons', label: msg('Armas'), hint: msg('Tiros, recarga, golpes, explosões e inimigos morrendo') },
@@ -19,7 +21,7 @@ export const MIX_LAYERS: { key: MixLayer; label: string; hint: string }[] = [
   { key: 'chicken', label: msg('Galinha'), hint: msg('Os cacarejos dela (em todas as telas)') },
 ]
 
-const CODE_MIX: Mix = { master: 1, notes: 0.7, ambience: 0.35, weapons: 0.6, effects: 0.6, chicken: 1 }
+const CODE_MIX: Mix = { master: 1, chess: 1, notes: 0.7, ambience: 0.35, weapons: 0.6, effects: 0.6, chicken: 1 }
 
 const STORE = 'pigchicken-mixer-v1'
 // before the mixer, three of these volumes lived in the Parquinho settings

@@ -199,6 +199,46 @@ test('Mesa de chickenchess: the store decides offline, gives the key once and fr
   S.resetChessTables()
 })
 
+test('Modo chickenchess: on while this screen plays with the board open, until the match is decided',()=>{
+  const playing={phase:'playing',since:0,seats:[{who:'-1:p1'},{bot:true}],match:{serial:1,city:'leipzig',acts:[],fen:T.CHESS_START_FEN,result:null,end:null}}
+  const view={phase:'playing',side:'w',minimized:false}
+  assert.equal(T.chessMode(view,playing),true)
+  // not during the count, not for whoever only watches, not with the board minimized, not once it is decided
+  assert.equal(T.chessMode({...view,phase:'countdown'},playing),false)
+  assert.equal(T.chessMode({...view,side:null},playing),false)
+  assert.equal(T.chessMode({...view,minimized:true},playing),false)
+  assert.equal(T.chessMode(view,{...playing,match:{...playing.match,result:'w',end:'board'}}),false)
+  assert.equal(T.chessMode(null,playing),false); assert.equal(T.chessMode(view,null),false)
+  // the hand of power cards: a table's player, seated on her own stool, from the count on (never the bot's stool)
+  const el=box('t1'), left=T.chessStool(el,0), right=T.chessStool(el,1)
+  assert.equal(T.chessHoldsCards(el,playing,-1,left.cx,left.floor),true)
+  assert.equal(T.chessHoldsCards(el,{...playing,phase:'countdown'},-1,left.cx,left.floor-40),true)
+  assert.equal(T.chessHoldsCards(el,playing,-1,right.cx,right.floor),false)
+  assert.equal(T.chessHoldsCards(el,playing,7,left.cx,left.floor),false)
+  assert.equal(T.chessHoldsCards(el,playing,-1,left.cx+200,left.floor),false)
+  assert.equal(T.chessHoldsCards(el,{...playing,phase:'idle'},-1,left.cx,left.floor),false)
+  // the store: the mode of this screen and of each of its players
+  S.resetChessTables(); S.setChessRole('local',-1); S.setChessCities(['leipzig'])
+  S.setChessTables([box('t1')]); S.setChessListener(220,1000)
+  S.chessTableUse('t1',0,'p1',0); S.chessTableUse('t1',1,'p1',10)
+  assert.equal(S.chessTableStore.state('t1').phase,'countdown')
+  assert.equal(S.chessTableStore.mode(),false)
+  S.stepChessTables(10+T.CHESS_COUNTDOWN_MS,near)
+  assert.equal(S.chessTableStore.mode(),true)
+  assert.equal(S.chessTableStore.modeFor('p1'),true); assert.equal(S.chessTableStore.modeFor('p2'),false)
+  assert.equal(S.chessTableStore.holdsCards(-1,left.cx,left.floor),true)
+  assert.equal(S.chessTableStore.holdsCards(-1,right.cx,right.floor),false)
+  S.chessMinimize(true); assert.equal(S.chessTableStore.mode(),false)
+  S.chessMinimize(false); assert.equal(S.chessTableStore.mode(),true)
+  // checkmate: the mode ends with the match, even with the board still open
+  const serial=S.chessMatchOf('t1').serial
+  S.chessMatchResult('t1',serial,'b')
+  assert.equal(S.chessTableStore.view.minimized,false); assert.equal(S.chessTableStore.mode(),false)
+  S.chessMatchQuit('t1',serial)
+  assert.equal(S.chessTableStore.mode(),false); assert.equal(S.chessTableStore.modeFor('p1'),false)
+  S.resetChessTables()
+})
+
 test('Mesa de chickenchess online: a follower asks the owner, the owner sends the tables to everyone',()=>{
   // two browsers in one process: what one sends reaches the other as the server relays it
   const wire=v=>JSON.parse(JSON.stringify(v))

@@ -185,6 +185,12 @@ test('Pátio defaults: the file validates, feeds new empty Pátios, Camadas and 
   mixer.setMuted(false)
   assert.equal(mixer.mixGain('notes'), 0.4)
   mixer.setMix(mixer.DEFAULT_MIX)
+  // the matches at the Mesas de chickenchess have their own layer, right under the master, which scales it too
+  assert.equal(mixer.MIX_LAYERS[0].key, 'chess')
+  assert.equal(mixer.DEFAULT_MIX.chess, 1)
+  mixer.setMix({ chess: 0.4 })
+  assert.equal(mixer.mixGain('chess'), mixer.getMix().master * 0.4)
+  mixer.setMix(mixer.DEFAULT_MIX)
   // what each panel writes is accepted
   const settings = PS.patioSettingsDefaultsFile({ ground: 160, temple: false, sky: sky.SKY_DEFAULT, sceneZones: { 0: {} }, layers: file.layers }, 3)
   assert.deepEqual(Object.keys(settings).sort(), ['ground', 'height', 'inventory', 'screens', 'sky', 'temple'])

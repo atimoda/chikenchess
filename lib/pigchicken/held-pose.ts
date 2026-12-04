@@ -1,7 +1,7 @@
 // One pose contract for every local player: Throw and proportional Fire share the pullback.
 import type { Combat } from './combat'
 import type { ChickenEngine } from '../chicken/engine'
-import { ARCHERY_ART, HOOK_CUFF_SVG, ITEM_SVG } from './art'
+import { ARCHERY_ART, CHESS_HAND_SVG, HOOK_CUFF_SVG, ITEM_SVG } from './art'
 import { classItem, isStaff, itemRig, pointClassOf } from './items'
 import { aimElevation, staffPose } from './staff-pose'
 export function heldItemPose(combat: Combat, now: number, bow?: { x: number; stroke: number } | null, faceHint?: number): Parameters<ChickenEngine['setHeld']>[0] {
@@ -55,3 +55,10 @@ export function heldItemPose(combat: Combat, now: number, bow?: { x: number; str
     charging: !swinging && combat.heavyCharging && combat.heavyCharge > 0,
   }
 }
+
+// A player of a Mesa de chickenchess on her stool (docs/mechanics/patio/chess-table.md): instead of her item she
+// holds the hand of five power cards, upright in her hand like a consumable, turned the way she faces. It is not an
+// item: nothing of her inventory changes, and her own item is back in her hand when she gets up.
+const chessHand = (face: 1 | -1): NonNullable<Parameters<ChickenEngine['setHeld']>[0]> => ({ svg: CHESS_HAND_SVG, itemKey: 'chesshand', angle: face < 0 ? Math.PI : 0, kick: 0, atHand: true, consumable: { upright: -90 } })
+const CHESS_HANDS = { right: chessHand(1), left: chessHand(-1) }
+export const chessHandPose = (face: number) => (face < 0 ? CHESS_HANDS.left : CHESS_HANDS.right)

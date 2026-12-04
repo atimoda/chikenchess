@@ -6,6 +6,7 @@ import { Power, Play, Pause } from "lucide-react"
 import { Draggable } from "./ui/draggable"
 import { Resizable } from "re-resizable"
 import { useWidgetResize } from "@/hooks/use-widget-resize"
+import { WIDGET_MINIMIZED_CLASS, WidgetMinimizeAnchor, WidgetTitleStrip } from "./widget-minimize"
 import { Knob } from "./knob"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
@@ -34,6 +35,9 @@ interface MixerWidgetProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "o
   togglePortalized?: boolean
   isOn: boolean
   onToggle: () => void
+  /** Folded down to its title strip (components/widget-minimize.tsx). */
+  minimized?: boolean
+  onMinimize?: () => void
   evalScore?: number | null
   evalMate?: number | null
   turn?: 'w' | 'b'
@@ -191,7 +195,7 @@ function GlobalPlaybackControls({ effects, monitor, onEffectChange, isOn, cityCo
 
 export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
   teamMixes, effects, monitor, onEffectChange, topColor, onTeamMixChange, cityColor, position, onPositionChange,
-  sessionId, handleRef, toggleRef, togglePortalized = false, isOn, onToggle,
+  sessionId, handleRef, toggleRef, togglePortalized = false, isOn, onToggle, minimized = false, onMinimize,
   evalScore, evalMate, turn, crossfaderSync = true,
   isPlaying = false, onTogglePlay, spectrogramMode = "crossfader", getTeamFrequencyData, getFrequencyData, ...props
 }, ref) => {
@@ -294,6 +298,7 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
   const resize = useWidgetResize({
     isStatic: props.style?.position === 'static',
     left: true,
+    minimized,
     position,
     onPositionChange,
     handleStyles: { right: { zIndex: 80 }, bottom: { zIndex: 80 }, left: { zIndex: 80 }, bottomRight: { zIndex: 80 }, bottomLeft: { zIndex: 80 } },
@@ -320,7 +325,7 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
       minWidth={156}
       minHeight={420}
       {...resize}
-      className="relative"
+      className={cn("relative", minimized && WIDGET_MINIMIZED_CLASS)}
     >
     <div className={cn("absolute inset-0 z-50 rounded-md border backdrop-blur-md transition-all duration-300", isOn ? "bg-black/80" : "bg-black/60 opacity-60")}
       style={{ borderColor, boxShadow: isOn ? `0 0 20px ${cityColor}40` : "none" }} />
@@ -330,8 +335,9 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
       onClick={event => { event.stopPropagation(); onToggle() }}>
       <Power className="w-4 h-4" />
     </button>
+    {onMinimize && <WidgetMinimizeAnchor name="Mixer" minimized={minimized} onToggle={onMinimize} isOn={isOn} portalized={togglePortalized} />}
     <div ref={effectiveHandleRef} className="absolute inset-x-0 top-0 h-8 z-60" />
-    <div className={cn("relative z-50 w-full h-full min-h-0 overflow-hidden px-2.5 pt-2.5 pb-3", !isOn && "opacity-50 grayscale")}
+    {minimized ? <WidgetTitleStrip dimmed={!isOn}>MIXER</WidgetTitleStrip> : <div className={cn("relative z-50 w-full h-full min-h-0 overflow-hidden px-2.5 pt-2.5 pb-3", !isOn && "opacity-50 grayscale")}
       style={{ "--city-neon": cityColor } as React.CSSProperties}>
       <div className="h-4 text-center text-xs font-mono font-bold tracking-wider text-white">MIXER</div>
       <div className="mt-3">
@@ -420,7 +426,7 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
           />
         </div>
       </fieldset>
-    </div>
+    </div>}
     {!isOn && <div className={cn("absolute inset-0 z-[65]", props.style?.position === 'static' ? "touch-pan-y" : "touch-none")} aria-hidden="true" />}
     </Resizable>
   </Draggable>

@@ -9,7 +9,7 @@ import { feedBaby, getBaby } from "@/lib/chicken/baby"
 import { getChickenConfig } from "@/lib/chicken/config"
 import { bodyBox, poseOf } from "@/lib/chicken/body-frame"
 import { Search } from "lucide-react"
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react"
 import { createCollisionOcclusion } from "@/lib/chicken/collision-occlusion"
 import type { ChickenEngine, ChickenGame } from "@/lib/chicken/engine"
 import { stickAimDepth } from "@/lib/chicken/analog-walk"
@@ -23,7 +23,7 @@ import { lensAt, leanWithin, scopeLean, scopeOn, scopeReachAt, scopeStep, scopeZ
 import { PATIO_ZOOM, type PatioZoom } from "@/lib/pigchicken/patio-settings"
 import { type ItemGlow } from "@/lib/pigchicken/item-glow"
 import { CONSUMABLE_LIMITS } from "@/lib/pigchicken/items"
-import { heldItemPose } from "@/lib/pigchicken/held-pose"
+import { chessHandPose, heldItemPose } from "@/lib/pigchicken/held-pose"
 import { createCombat, lookDoses, type Box, type Catchable, type Effect, type ShotRoom, type SoulPortal, type StringAim, type WorldCarry } from "@/lib/pigchicken/combat"
 import { createNetWorldSync } from "@/lib/pigchicken/net-world-sync"
 import { getNetState, remoteChicken } from "@/lib/chicken/online-room"
@@ -73,7 +73,7 @@ import { bindSoulMatchPlay } from "./soul-match-play"
 import { drawMatchHud, drawSoulMatch, drawTeamMark } from "./draw/soul-match"
 import { defaultMatchRules, type ElementTeam } from "@/lib/pigchicken/soul-match"
 import { setMatchBoxes, soulMatchStore } from "@/lib/pigchicken/soul-match-store"
-import { setChessCities, setChessTables } from "@/lib/pigchicken/chess-table-store"
+import { chessTableStore, setChessCities, setChessTables } from "@/lib/pigchicken/chess-table-store"
 import { defaultChessTable } from "@/lib/pigchicken/chess-table"
 import { mineZoneBoxes } from "@/lib/pigchicken/mine-zones"
 import { drawScaleFan, SCALE_FAN_R, seatedFanSize } from "@/components/pigchicken/draw/scale-fan"
@@ -392,6 +392,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
   const [invKey, setInvKey] = useState("2:0:0")
   const invGroups = useMemo(() => invKey.split(":")[0].split("").map(Number), [invKey])
   const invCur = Number(invKey.split(":")[1] ?? 0), invEmpty = invKey.split(":")[2] === "0"
+  // the modo chickenchess hides the first player's bar (its click layer too) while she plays a match at a table
+  const chessHidesBar = useSyncExternalStore(chessTableStore.subscribe, () => chessTableStore.modeFor("p1"), () => false)
   // which of those slots hold an item (the empty one does not drag)
   const barItems = useRef<boolean[]>([false])
   // a slot dragged on the first player's bar (null: none) and a drop waiting for the next frame
@@ -946,6 +948,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       present: pid => { const info = getNetState().info; return !info || info.players.some(p => p.pid === pid) },
     })
     setChessCities(chessCityOrder())
+    // the players of this screen held on a stool of a match (the way each one faces; 0: not seated there): they hold
+    // the hand of power cards, and in the modo chickenchess their inventories are hidden
+    const chessSeats = new Map<string, number>()
     // the Pátio's match (soul-match-play.ts): online, the lobby's owner decides it
     const matchPlay = bindSoulMatchPlay(combat, {
       engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])],
@@ -1679,7 +1684,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       engine.setBareCharge(!combat.held && combat.heavyCharging ? combat.heavyCharge : null)
       combat.step(dt, body, worldOrigin, { x: m0.x + camX, y: m0.y - camY }, aim.angle, input, boxes, G, (vx, vy) => engine.impulse(vx, vy), { peckOrigin: (() => { const p = engine.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = engine.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = engine.heldPoint(aim.angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
       // (she stays where its stool is, in the seated pose, until she gets up)
-      { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) document.body.classList.toggle("pigchicken-seated", !!seat); p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : null }) }
+      { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) document.body.classList.toggle("pigchicken-seated", !!seat); p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); chessSeats.set("p1", cs ? cs.face : 0); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : null }) }
       engine.setGame({ throwCharging: !!combat.held && !wh.open && (combat.throwCharge > 0 || (d.reticle === 'grenade' && d.fireMode === 'charge' && combat.fireCharge > 0)) })
       // the Itens panel follows the item the main player holds
       // (empty-handed, Pig and Ken hit with the chain and the tail: the panel opens on them)
@@ -1763,12 +1768,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         markHover(combat, grabLabel(controls, devs))
         scalePlaying.set(id, xin.fire || xin.melee)
         if (xin.variation) ammoWake.set(id, true)
-        { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : null }) }
+        { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs ? cs.face : 0); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : null }) }
         eng.setGame({ throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && !!combat.held && !combat.throwVoid, aimFace: xa.throw && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys ? angle : null, ...effectGame(combat.effect, xd.weight, combat.effects) })
         const xsw = combat.swing
         eng.setPeck(combat.peck)
         eng.setSwing(rigSwing(xsw))
-        eng.setHeld(heldItemPose(combat, now, null, xbody.face))
+        eng.setHeld(chessSeats.get(id) ? chessHandPose(chessSeats.get(id)!) : heldItemPose(combat, now, null, xbody.face))
       })
       extraPrev.forEach((_, id) => { if (!extras?.current?.has(id)) { extraPrev.delete(id); extraQuickSwitch.delete(id); extraGroupSwitch.delete(id); extraAim.delete(id); cageHolds.delete(id); extraKit.delete(id); combat.drop(id) } })
       combat.use("p1")
@@ -2124,7 +2129,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       bowing.travel = 0
       engine.setPeck(combat.peck)
       engine.setSwing(rigSwing(sw))
-      engine.setHeld(heldItemPose(combat, now, h && bowed(d) ? { x: VIOLIN_BOW_X, stroke: bowing.stroke } : null, body.face))
+      engine.setHeld(chessSeats.get("p1") ? chessHandPose(chessSeats.get("p1")!) : heldItemPose(combat, now, h && bowed(d) ? { x: VIOLIN_BOW_X, stroke: bowing.stroke } : null, body.face))
       const muzzle = muzzleAt(ang)
       // Keep the delayed reticle on the cursor's radius around the grip, not a
       // distance measured from a muzzle that is still pointing the other way.
@@ -2301,7 +2306,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       const offsets = getTouchLayout().offsets
       const drag = barDrag.current?.active ? barDrag.current : null
       arpBoxes.length = 0
-      arpBoxes.push(...drawInventory(hud, combat, 0, barBottom, null, now, offsets[barBottom ? "inventoryBar" : "inventory"], drag, barLabels(controls, devicesRef.current, !barBottom), controls.inventory.align))
+      // (in the modo chickenchess the inventories of the match's players are hidden: lib/pigchicken/chess-table.ts)
+      if (!chessTableStore.modeFor("p1")) arpBoxes.push(...drawInventory(hud, combat, 0, barBottom, null, now, offsets[barBottom ? "inventoryBar" : "inventory"], drag, barLabels(controls, devicesRef.current, !barBottom), controls.inventory.align))
       cageBoxes.length = 0
       const cam = { x: camX, y: camY, zoom }
       // the first player's Gaiolas hang in the top left corner, under the header, and swing with the camera
@@ -2317,7 +2323,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         combat.use(id)
         const counts = cageCounts(combat.cages), h = 24, color = tints?.[id] ?? "#7bd88f"
         const rowW = counts.reduce((n, c) => n + cageCounterWidth(c.item, h) + 3, 0)
-        arpBoxes.push(...drawInventory(hud, combat, i + 1, false, tints?.[id] ?? null, now, { x: (offsets.inventory?.x ?? 0) - Math.max(0, rowW - INV_SIZE), y: offsets.inventory?.y ?? 0 }))
+        if (!chessTableStore.modeFor(id)) arpBoxes.push(...drawInventory(hud, combat, i + 1, false, tints?.[id] ?? null, now, { x: (offsets.inventory?.x ?? 0) - Math.max(0, rowW - INV_SIZE), y: offsets.inventory?.y ?? 0 }))
         const on = (counts[0]?.n ?? 0) > 0 || combat.looseSouls > 0
         const right = stageWidth() - INV_STACK.right - INV_SIZE - INV_STACK.avatarGap + (soulsAt?.x ?? 0), top = invRowY(i + 1) + (soulsAt?.y ?? 0) + (INV_SIZE - h) / 2
         for (const b of drawCageCounters(hud, counts, right, top, h, color, "right", 0)) cageBoxes.push({ id, ...b, cx: b.x + b.w / 2, cy: b.y + b.h / 2, on: b.i > 0 || on })
@@ -2503,7 +2509,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
             className="pointer-events-none fixed z-[190]"
             style={lifted ? { left: g.x, top: invRowY(0), width: g.w, height: g.size } : { left: g.x, bottom: BAR.bottom + BAR.tab, width: g.w, height: g.size }}
           >
-            {!editing && !invEmpty && (
+            {!editing && !invEmpty && !chessHidesBar && (
               <div data-chicken-ignore role="toolbar" aria-label={t("Inventário: clique para equipar, arraste para mudar a ordem")} className="relative h-full w-full">
                 {g.xs.map((x, i) => (
                   <button

@@ -29,6 +29,7 @@
   },
   "volume": {
     "master": 1,
+    "chess": 1,
     "notes": 0.7,
     "ambience": 0.35,
     "weapons": 0.6,

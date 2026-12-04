@@ -518,6 +518,15 @@ export const ARCHERY_ART: Partial<Record<ItemId, { body: string; arrow: string; 
 // the Gaiolas: each model's whole drawing (lib/pigchicken/cage-art.ts)
 for (const id of Object.keys(CAGE_ART) as ItemId[]) ART[id] = cageItemArt(id)
 
+// The hand of power cards a player of a Mesa de chickenchess holds on her stool (lib/pigchicken/held-pose.ts): five
+// miniatures of the match's cards (Best, Worst, Mulligan, Freeze, Shield, in the colours of components/
+// power-card-hand.tsx), fanned out from the hand like the Baralhos. Not an item: only this art.
+const CHESS_HAND_COLORS = ['#39ff72', '#ff454e', '#cf65ff', '#36dcff', '#ffc337']
+export const CHESS_HAND_SVG = CHESS_HAND_COLORS.map((color, i) => `<g transform="rotate(${(i - 2) * 17})">
+<rect x="4" y="-13" width="40" height="26" rx="3.4" fill="#0b0f12" stroke="${color}" stroke-width="2"/>
+<rect x="18" y="-9" width="22" height="18" rx="2.4" fill="${color}" opacity="0.9"/>
+<path d="M11 -7.5 L11 7.5" stroke="#fff9e7" stroke-width="2.4" stroke-linecap="round" opacity="0.9"/></g>`).join('')
+
 export const ITEM_SVG: Partial<Record<ItemId, string>> = Object.fromEntries(Object.entries(ART).map(([k, a]) => [k, a!.svg]))
 // each item's art box [x, y, width, height]: the viewBox to show ITEM_SVG inside an <svg>
 export const ITEM_BOX: Partial<Record<ItemId, Art['box']>> = Object.fromEntries(Object.entries(ART).map(([k, a]) => [k, a!.box]))
