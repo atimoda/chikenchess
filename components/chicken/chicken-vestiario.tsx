@@ -8,7 +8,7 @@ import { Lock, X } from "lucide-react"
 import { LOOK_ART, type ChickenLook, type ChickenSlot } from "@/lib/chicken/look-art"
 import { variantClass } from "@/lib/chicken/beast-art"
 import { babyArt, babyClassOf, babySkins, defaultBabySkin, getBaby, setBaby, subscribeBaby, type BabyState } from "@/lib/chicken/baby"
-import { HUMAN_BREEDS, HUMAN_SLOT_LABEL, humanView } from "@/lib/chicken/humanoid"
+import { HUMAN_SLOT_LABEL, humanView, randomHumanLook } from "@/lib/chicken/humanoid"
 
 const NO_BABY: BabyState = { on: false, skin: null, bar: 0 }
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, breedRarity, itemRarity, type Rarity } from "@/lib/chicken/rarity"
@@ -36,7 +36,7 @@ const SRC_LABEL: Record<Src, string> = { green: msg("liberado"), gold: msg("conq
 const CARD_BORDER = "#3a3e42"
 const SRC_COLOR: Record<Src, string> = { green: "#1fd39a", gold: "#f2c14e", red: "#ef4b4b" }
 // the three protagonists come with the player: Chi (the Caipira), Pig and Ken
-const OWNED = new Set(["caipira", "none", "porco-rosa", "raposa-vermelha", ...HUMAN_BREEDS.map(b => b.id)])
+const OWNED = new Set(["caipira", "none", "porco-rosa", "raposa-vermelha"])
 // the species class of each breed: it sets the movement; the breed only the look
 const KLASS: Record<string, string> = { galinha: msg("Galinha"), porco: msg("Porco"), raposa: msg("Raposa"), humano: msg("Humano") }
 const TABS = [{ id: "racas", label: msg("Raças") }, { id: "cabeca", label: msg("Cabeça") }, { id: "penas", label: msg("Penas") }, { id: "corpo", label: msg("Corpo") }, { id: "pernas", label: msg("Pernas") }, { id: "acessorios", label: msg("Acessórios") }]
@@ -79,7 +79,8 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
   const [unlockAll, setUnlockAll] = useState(false)
   useEffect(() => { try { setUnlockAll(window.localStorage.getItem(UNLOCK) === "1") } catch { /* storage unavailable */ } }, [])
   const toggleUnlock = (v: boolean) => { setUnlockAll(v); try { window.localStorage.setItem(UNLOCK, v ? "1" : "0") } catch { /* ignore */ } }
-  const owned = (v: string) => unlockAll || OWNED.has(v)
+  // (the people and all their parts come with the player for now)
+  const owned = (v: string) => unlockAll || OWNED.has(v) || variantClass(v) === "humano"
   const dirty = !sameLook(look, savedLook)
   // a Filhote only changes to another baby of its class (lib/chicken/baby.ts); the admin is never stuck in it:
   // the other tabs stay, and picking a breed or a part makes it an adult with that look
@@ -232,6 +233,8 @@ export function ChickenVestiario({ look, savedLook, onChange, onClose, admin = f
           {!humanEdit && <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 px-4 py-2.5">
             <p className="flex-1 text-[#93a79a]">{dirty ? tr("Visual alterado. “Salvar no game” em Personagem grava para todas as telas.") : tr("Visual igual ao salvo.")}</p>
             <label className="flex items-center gap-2 text-[11px] text-[#93a79a]"><input type="checkbox" checked={unlockAll} onChange={e => toggleUnlock(e.target.checked)} className="accent-[var(--primary)]" />{tr("Tudo liberado (dev)")}</label>
+            {/* a person: other parts of the same kind (adult or child, zombie or not), drawn at random */}
+            {personOf(look) && <button type="button" onClick={() => { const v = personOf(look)!; pick({ ...look, ...randomHumanLook(Math.random, { zombie: v.zombiePose, child: v.skel === "child" }) }) }} className="h-8 rounded-md border border-white/20 px-3 hover:border-primary">{tr("Sortear")}</button>}
             <button type="button" disabled={!dirty} onClick={() => onChange(savedLook)} className="h-8 rounded-md border border-white/20 px-3 hover:border-primary disabled:opacity-45">{tr("Desfazer")}</button>
           </footer>}
         </div>

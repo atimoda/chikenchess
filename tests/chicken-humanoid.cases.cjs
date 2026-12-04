@@ -258,3 +258,45 @@ test('the Humanoide editor\'s values: one shape, within range, set in place for 
   assert.equal(C.normalizeChickenConfig({ humanoid: { feel: { mix: 0.3 } } }).humanoid.feel.mix, 0.3)
   assert.ok(!C.sameChickenConfig(C.normalizeChickenConfig(null), C.normalizeChickenConfig({ humanoid: { gaits: { run: { lean: 20 } } } })))
 })
+
+test('more parts for the people, each with its zombie version, and random people drawn from all of them', () => {
+  const { itemRarity } = loadTs('lib/chicken/rarity.ts')
+  // every extra part is in its slot of the Vestiário's catalogue, of class Humano, and no breed's
+  assert.equal(H.HUMAN_EXTRA_PARTS.length, 36)
+  for (const p of H.HUMAN_EXTRA_PARTS) {
+    assert.equal(LOOK_ART.art[p.slot][p.id], p.variant, p.id); assert.equal(variantClass(p.id), 'humano')
+    assert.ok(!LOOK_ART.BREEDS.some(b => b.id === p.id), p.id)
+    assert.equal(p.id.endsWith('-zumbi'), p.zombie); assert.equal(itemRarity(p.slot, p.id), p.zombie ? 'incomum' : 'comum')
+    for (const other of H.HUMAN_SLOTS) if (other !== p.slot) assert.ok(!LOOK_ART.art[other][p.id], `${p.id} only in ${p.slot}`)
+  }
+  assert.equal(new Set(H.HUMAN_PARTS.map(p => `${p.slot}:${p.id}`)).size, H.HUMAN_PARTS.length)
+  assert.equal(new Set(H.HUMAN_EXTRA_PARTS.map(p => p.variant.label)).size, 36)
+  // on a person, each draws something of its own (hair, clothes, sleeves, legs)
+  const base = LOOK_ART.breedLook('humano-homem'), plain = LOOK_ART.compose(base)
+  for (const p of H.HUMAN_EXTRA_PARTS.filter(x => !x.zombie)) assert.notEqual(LOOK_ART.compose({ ...base, [p.slot]: p.id }), plain, p.id)
+  // a zombie version is the same part faded and torn
+  const hat = id => LOOK_ART.art.comb[id].human.hair
+  assert.equal(hat('humano-cabelo-palha-zumbi').messy, true); assert.notEqual(hat('humano-cabelo-palha-zumbi').cap, hat('humano-cabelo-palha').cap)
+  assert.equal(LOOK_ART.art.torso['humano-roupa-tunica-roxa-zumbi'].human.zombiePose, true); assert.equal(LOOK_ART.art.torso['humano-roupa-tunica-rosa'].human.skel, 'child')
+  assert.equal(LOOK_ART.art.legs['humano-pernas-botas-zumbi'].human.legs.torn, true); assert.equal(LOOK_ART.art.wing['humano-mangas-sem'].human.sleeve, 0)
+  // a random person is of the kind asked, whatever the draw
+  for (const kind of [{}, { child: true }, { zombie: true }, { zombie: true, child: true }]) {
+    const rand = H.humanRandom(42)
+    const seen = new Set()
+    for (let i = 0; i < 200; i++) {
+      const parts = H.randomHumanLook(rand, kind), v = LOOK_ART.person({ ...base, ...parts })
+      assert.ok(v, JSON.stringify(parts))
+      assert.equal(v.skel, kind.child ? 'child' : 'adult'); assert.equal(v.zombiePose, !!kind.zombie); assert.equal(v.zombieFace, !!kind.zombie)
+      assert.equal(!!v.hair.messy, !!kind.zombie); assert.equal(!!v.legs.torn, !!kind.zombie); assert.equal(v.tornSleeve, !!kind.zombie)
+      seen.add(JSON.stringify(parts))
+    }
+    assert.ok(seen.size > 150, `variety: ${seen.size}`)
+  }
+  // the same seed draws the same people, another seed others; the ends of the range stay inside the lists
+  const draw = seed => { const r = H.humanRandom(seed); return [0, 1, 2].map(() => H.randomHumanLook(r, { zombie: true })) }
+  assert.deepEqual(draw(7), draw(7)); assert.notDeepEqual(draw(7), draw(8))
+  assert.ok(LOOK_ART.person({ ...base, ...H.randomHumanLook(() => 0) })); assert.ok(LOOK_ART.person({ ...base, ...H.randomHumanLook(() => 1) }))
+  // how many different zombies a horde can have
+  const count = (zombie, child) => H.HUMAN_SLOTS.reduce((n, slot) => n * H.HUMAN_PARTS.filter(p => p.slot === slot && p.zombie === zombie && (slot !== 'torso' || !!p.child === child)).length, 1)
+  assert.equal(count(true, false), 10 * 4 * 5 * 7 * 7); assert.equal(count(true, true), 9800); assert.equal(count(false, false), 9800)
+})

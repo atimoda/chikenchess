@@ -40,7 +40,8 @@ export const humanHeight = (sk: HumanSkel) => sk.hip + sk.torso + sk.neck + sk.h
 const lenK = (sk: HumanSkel) => sk.thigh / 50
 
 // ---------- what a person is made of ----------
-export type HumanHair = { style: 'curto' | 'rabo' | 'coques' | 'bone'; color: string; tie?: string; cap?: string; messy?: boolean }
+// cap: the hat's color (bone, chapeu, gorro); tie: a hair tie, a hat's band or a beanie's cuff
+export type HumanHair = { style: 'curto' | 'rabo' | 'coques' | 'bone' | 'careca' | 'black' | 'longo' | 'moicano' | 'chapeu' | 'gorro'; color: string; tie?: string; cap?: string; messy?: boolean }
 export type HumanTop = { color: string; hem: number; wt: number; wb: number; pattern?: 'grid' | 'stripes' | 'dots'; pat?: string; band?: string; torn?: boolean }
 export type HumanLegs = { type: 'full' | 'shorts' | 'bare'; color?: string; shoes: string; torn?: boolean }
 // what one Vestiário part brings (ChickenArtVariant.human): comb: the hair or hat; face: the skin and the face;
@@ -250,7 +251,28 @@ function hairArt(h: HumanHair) {
     front = `<path d="M-1.03 0.16 A 1.04 1.04 0 0 1 -0.7 -0.77 L -0.3 -0.3 Q -0.44 0 -0.56 0.18 Q -0.8 0.26 -1.03 0.16 Z" fill="${c}"/>` +
       `<g transform="rotate(${z ? -14 : 0})"><path d="M0.7 -0.63 Q 1.3 -0.68 1.68 -0.42 Q 1.2 -0.45 0.84 -0.4 Z" fill="${shade(cap, 0.22)}"/><path d="M-1.06 -0.22 A 1.083 1.083 0 0 1 0.92 -0.57 Z" fill="${cap}"/><circle cx="-0.2" cy="-1.07" r="0.09" fill="${shade(cap, 0.22)}"/></g>`
   }
-  if (z) front += `<path d="M-0.5 -0.95 l-0.22 -0.36 l0.36 0.2 Z M-0.86 -0.62 l-0.4 -0.14 l0.3 0.3 Z M0.1 -1.03 l0.1 -0.34 l0.16 0.3 Z" fill="${c}"/>`
+  // bald: a zombie keeps a few strands
+  if (h.style === 'careca' && z) front = `<path d="M-0.55 -0.86 q -0.3 -0.5 -0.62 -0.2 M-0.2 -0.99 q 0 -0.5 -0.34 -0.36 M0.15 -1 q 0.24 -0.4 0.46 -0.1" stroke="${c}" stroke-width="0.07" stroke-linecap="round" fill="none"/>`
+  if (h.style === 'black') {
+    back = `<circle cx="-0.3" cy="-0.42" r="${z ? 1.2 : 1.3}" fill="${c}"/>`
+    front = `<path d="M-1.035 0.1 A 1.04 1.04 0 0 1 0.86 -0.56 Q 0.5 -0.62 0.2 -0.56 Q -0.28 -0.5 -0.42 -0.16 Q -0.48 0.02 -0.56 0.14 Q -0.8 0.24 -1.035 0.1 Z" fill="${c}"/>`
+  }
+  if (h.style === 'longo') {
+    back = `<path d="M-0.72 -0.78 C -1.5 -0.5 -1.62 0.9 -1.3 ${z ? 1.5 : 1.85} L -0.92 ${z ? 1.3 : 1.62} L -0.7 ${z ? 1.62 : 1.9} L -0.34 1.5 C -0.5 0.9 -0.5 0.2 -0.3 -0.4 Z" fill="${c}"/>`
+    front = `<path d="M-1.03 0.34 A 1.07 1.07 0 0 1 0.84 -0.66 Q 0.5 -0.34 0.06 -0.46 Q -0.3 -0.5 -0.42 -0.06 Q -0.48 0.3 -0.6 0.56 Q -0.84 0.56 -1.03 0.34 Z" fill="${c}"/>`
+  }
+  if (h.style === 'moicano') front = `<path d="M0.62 -0.8 L 0.5 -1.42 L 0.26 -0.98 L 0.06 -1.62 L -0.2 -1.03 L -0.46 -1.56 L -0.64 -0.94 L -0.98 -1.22 L -0.92 -0.5 Q -0.2 -1.12 0.62 -0.8 Z" fill="${c}"/>`
+  if (h.style === 'chapeu') {
+    const cap = h.cap ?? '#e3c26b'
+    front = `<path d="M-1.03 0.2 A 1.04 1.04 0 0 1 -0.86 -0.56 L -0.36 -0.3 Q -0.46 0.04 -0.58 0.22 Q -0.82 0.3 -1.03 0.2 Z" fill="${c}"/>` +
+      `<g transform="rotate(${z ? -11 : -5})"><ellipse cx="-0.02" cy="-0.6" rx="1.62" ry="0.27" fill="${shade(cap, 0.14)}"/><path d="M-0.84 -0.64 Q -0.86 -1.52 -0.04 -1.52 Q 0.78 -1.52 0.76 -0.64 Q -0.04 -0.5 -0.84 -0.64 Z" fill="${cap}"/><path d="M-0.84 -0.8 Q -0.04 -0.66 0.76 -0.8 L 0.76 -0.64 Q -0.04 -0.5 -0.84 -0.64 Z" fill="${h.tie ?? shade(cap, 0.3)}"/></g>`
+  }
+  if (h.style === 'gorro') {
+    const cap = h.cap ?? '#27a35a'
+    front = `<path d="M-1.02 0.24 A 1.04 1.04 0 0 1 -0.92 -0.4 L -0.4 -0.26 Q -0.48 0.06 -0.6 0.26 Q -0.82 0.32 -1.02 0.24 Z" fill="${c}"/>` +
+      `<g transform="rotate(${z ? -9 : 0})"><path d="M-1.07 -0.2 A 1.085 1.085 0 0 1 0.96 -0.52 L 0.9 -0.3 Q 0 -0.62 -1.05 0.04 Z" fill="${cap}"/><path d="M-1.1 -0.16 Q 0 -0.86 0.98 -0.56 L 0.92 -0.28 Q 0 -0.56 -1.06 0.1 Z" fill="${h.tie ?? shade(cap, -0.3)}"/><circle cx="-0.22" cy="-1.14" r="0.19" fill="${h.tie ?? shade(cap, -0.3)}"/></g>`
+  }
+  if (z && h.style !== 'careca' && h.style !== 'chapeu' && h.style !== 'gorro') front += `<path d="M-0.5 -0.95 l-0.22 -0.36 l0.36 0.2 Z M-0.86 -0.62 l-0.4 -0.14 l0.3 0.3 Z M0.1 -1.03 l0.1 -0.34 l0.16 0.3 Z" fill="${c}"/>`
   return { back, front }
 }
 
@@ -369,7 +391,9 @@ export function humanNodes(v: HumanSpec, face: HumanFace = {}): HumanNode[] {
     const far = k === 'B', layer = far ? 'back' as const : 'front' as const, cloth = shade(v.sleeveColor, far ? 0.2 : 0.09), skin = far ? shade(v.skin, 0.16) : v.skin
     const sleeve = v.tornSleeve && !far ? Math.min(v.sleeve, 0.55) : v.sleeve
     const d = (upTo: number) => (J: HumanJoints) => ({ d: limbD(J[`shoulder${k}`], J[`elbow${k}`], J[`wrist${k}`], upTo) })
-    if (sleeve < 1) nodes.push({ key: `arm${k}Skin`, tag: 'path', layer, fixed: stroke(skin, sk.armW * 0.86), dyn: d(1) }, { key: `arm${k}`, tag: 'path', layer, fixed: stroke(cloth, sk.armW + 1.5), dyn: d(sleeve) })
+    // (no sleeve at all: the bare arm)
+    if (sleeve < 0.05) nodes.push({ key: `arm${k}Skin`, tag: 'path', layer, fixed: stroke(skin, sk.armW * 0.86), dyn: d(1) })
+    else if (sleeve < 1) nodes.push({ key: `arm${k}Skin`, tag: 'path', layer, fixed: stroke(skin, sk.armW * 0.86), dyn: d(1) }, { key: `arm${k}`, tag: 'path', layer, fixed: stroke(cloth, sk.armW + 1.5), dyn: d(sleeve) })
     else nodes.push({ key: `arm${k}`, tag: 'path', layer, fixed: stroke(cloth, sk.armW), dyn: d(1) })
     // the hand: round; a limp one hangs from the wrist
     nodes.push(v.limpHands
@@ -566,9 +590,7 @@ const ROT = '#7d8468'
 const rot = (c: string) => mix(c, ROT, 0.5)
 const zombieOf = (p: Person): Person => ({
   ...p, id: `${p.id}-zumbi`,
-  hair: { ...p.hair, color: mix(p.hair.color, '#4a4f3c', 0.45), messy: true, ...(p.hair.tie ? { tie: rot(p.hair.tie) } : {}), ...(p.hair.cap ? { cap: rot(p.hair.cap) } : {}) },
-  top: { ...p.top, color: rot(p.top.color), torn: true, ...(p.top.pat ? { pat: rot(p.top.pat) } : {}), ...(p.top.band ? { band: rot(p.top.band) } : {}) },
-  legs: { ...p.legs, shoes: rot(p.legs.shoes), torn: true, ...(p.legs.color ? { color: rot(p.legs.color) } : {}) },
+  hair: zHair(p.hair), top: zTop(p.top), legs: zLegs(p.legs),
 })
 const ZOMBIE_LABEL: Record<string, string> = { mulher: msg('Mulher zumbi'), homem: msg('Homem zumbi'), menina: msg('Menina zumbi'), menino: msg('Menino zumbi') }
 const PREFIX = 'humano-'
@@ -584,6 +606,51 @@ function parts(p: Person, zombie: boolean): Partial<Record<ChickenSlot, ChickenA
     legs: { label: who, human: { legs: q.legs } },
   }
 }
+
+// ---------- more parts for the same people ----------
+// Parts that are no one's whole look: they show in the Vestiário's part tabs (Cabeça, Braços, Corpo, Pernas) and are
+// what the random people draw from. Each has its zombie version (faded, torn, messy), like the eight people's.
+const HAIRS: { id: string; label: string; zlabel: string; hair: HumanHair }[] = [
+  { id: 'careca', label: msg('Careca'), zlabel: msg('Careca zumbi'), hair: { style: 'careca', color: '#2a1d1a' } },
+  { id: 'black', label: msg('Black power'), zlabel: msg('Black power zumbi'), hair: { style: 'black', color: '#1f1512' } },
+  { id: 'longo', label: msg('Cabelo longo ruivo'), zlabel: msg('Cabelo longo ruivo zumbi'), hair: { style: 'longo', color: '#c4622a' } },
+  { id: 'moicano', label: msg('Moicano rosa'), zlabel: msg('Moicano rosa zumbi'), hair: { style: 'moicano', color: '#d6336c' } },
+  { id: 'palha', label: msg('Chapéu de palha'), zlabel: msg('Chapéu de palha zumbi'), hair: { style: 'chapeu', color: '#3d2418', cap: '#e3c26b', tie: C.red } },
+  { id: 'gorro', label: msg('Gorro verde'), zlabel: msg('Gorro verde zumbi'), hair: { style: 'gorro', color: '#d9b65a', cap: C.green, tie: C.cream } },
+]
+const TOPS: { id: string; label: string; zlabel: string; skel: HumanSkelId; top: HumanTop }[] = [
+  { id: 'vestido-verde', label: msg('Vestido verde de bolinhas'), zlabel: msg('Vestido verde de bolinhas zumbi'), skel: 'adult', top: { color: C.green, hem: 30, wt: 34, wb: 70, pattern: 'dots', pat: C.cream } },
+  { id: 'camisa-listrada', label: msg('Camisa listrada'), zlabel: msg('Camisa listrada zumbi'), skel: 'adult', top: { color: C.cream, hem: 6, wt: 42, wb: 50, pattern: 'stripes', pat: C.red } },
+  { id: 'tunica-roxa', label: msg('Túnica roxa'), zlabel: msg('Túnica roxa zumbi'), skel: 'adult', top: { color: '#7b4bb5', hem: 20, wt: 38, wb: 60, band: C.yellow } },
+  { id: 'vestido-xadrez', label: msg('Vestido azul xadrez (criança)'), zlabel: msg('Vestido azul xadrez zumbi (criança)'), skel: 'child', top: { color: C.blue, hem: 20, wt: 30, wb: 60, pattern: 'grid', pat: '#22408c', band: C.cream } },
+  { id: 'camiseta-laranja', label: msg('Camiseta laranja (criança)'), zlabel: msg('Camiseta laranja zumbi (criança)'), skel: 'child', top: { color: '#f08a24', hem: 6, wt: 34, wb: 42 } },
+  { id: 'tunica-rosa', label: msg('Túnica rosa de bolinhas (criança)'), zlabel: msg('Túnica rosa de bolinhas zumbi (criança)'), skel: 'child', top: { color: '#ef7fa8', hem: 14, wt: 32, wb: 52, pattern: 'dots', pat: C.cream } },
+]
+const SLEEVES: { id: string; label: string; zlabel: string; sleeve: number; color?: string }[] = [
+  { id: 'sem', label: msg('Sem mangas'), zlabel: msg('Sem mangas zumbi'), sleeve: 0 },
+  { id: 'brancas', label: msg('Mangas compridas brancas'), zlabel: msg('Mangas compridas brancas zumbi'), sleeve: 1, color: C.cream },
+  { id: 'pretas', label: msg('Mangas curtas escuras'), zlabel: msg('Mangas curtas escuras zumbi'), sleeve: 0.42, color: C.navy },
+]
+const LEGS: { id: string; label: string; zlabel: string; legs: HumanLegs }[] = [
+  { id: 'calca-azul', label: msg('Calça azul e tênis brancos'), zlabel: msg('Calça azul e tênis brancos zumbi'), legs: { type: 'full', color: '#3b6fb5', shoes: C.cream } },
+  { id: 'bermuda-vermelha', label: msg('Bermuda vermelha e tênis'), zlabel: msg('Bermuda vermelha e tênis zumbi'), legs: { type: 'shorts', color: C.red, shoes: C.navy } },
+  { id: 'botas', label: msg('Pernas de fora e botas'), zlabel: msg('Pernas de fora e botas zumbi'), legs: { type: 'bare', shoes: '#3a2a22' } },
+]
+const zHair = (h: HumanHair): HumanHair => ({ ...h, color: mix(h.color, '#4a4f3c', 0.45), messy: true, ...(h.tie ? { tie: rot(h.tie) } : {}), ...(h.cap ? { cap: rot(h.cap) } : {}) })
+const zTop = (t: HumanTop): HumanTop => ({ ...t, color: rot(t.color), torn: true, ...(t.pat ? { pat: rot(t.pat) } : {}), ...(t.band ? { band: rot(t.band) } : {}) })
+const zLegs = (l: HumanLegs): HumanLegs => ({ ...l, shoes: rot(l.shoes), torn: true, ...(l.color ? { color: rot(l.color) } : {}) })
+export type HumanSlot = 'comb' | 'face' | 'torso' | 'wing' | 'legs'
+export type HumanPartEntry = { id: string; slot: HumanSlot; zombie: boolean; child?: boolean; variant: ChickenArtVariant }
+/** The parts that belong to no breed, with the id each has in its slot of the Vestiário's catalogue. */
+export const HUMAN_EXTRA_PARTS: HumanPartEntry[] = [false, true].flatMap(zombie => {
+  const z = zombie ? '-zumbi' : ''
+  return [
+    ...HAIRS.map(h => ({ id: `${PREFIX}cabelo-${h.id}${z}`, slot: 'comb' as const, zombie, variant: { label: zombie ? h.zlabel : h.label, human: { hair: zombie ? zHair(h.hair) : h.hair } } })),
+    ...TOPS.map(t => ({ id: `${PREFIX}roupa-${t.id}${z}`, slot: 'torso' as const, zombie, child: t.skel === 'child', variant: { label: zombie ? t.zlabel : t.label, human: { skel: t.skel, top: zombie ? zTop(t.top) : t.top, zombiePose: zombie } } })),
+    ...SLEEVES.map(a => ({ id: `${PREFIX}mangas-${a.id}${z}`, slot: 'wing' as const, zombie, variant: { label: zombie ? a.zlabel : a.label, hand: restHand(HUMAN_SKEL.adult), human: { sleeve: a.sleeve, ...(a.color ? { sleeveColor: zombie ? rot(a.color) : a.color } : {}), tornSleeve: zombie, limpHands: zombie } } })),
+    ...LEGS.map(l => ({ id: `${PREFIX}pernas-${l.id}${z}`, slot: 'legs' as const, zombie, variant: { label: zombie ? l.zlabel : l.label, human: { legs: zombie ? zLegs(l.legs) : l.legs } } })),
+  ]
+})
 export type HumanCat = 'humanos' | 'zumbis' | 'criancas'
 // the Vestiário's order: the two adults, their zombies, the two children, their zombies
 export const HUMAN_BREEDS = [false, true].flatMap(child => [false, true].flatMap(zombie => PEOPLE.filter(p => (p.skel === 'child') === child).map(p => ({
@@ -591,6 +658,29 @@ export const HUMAN_BREEDS = [false, true].flatMap(child => [false, true].flatMap
   cat: (zombie ? 'zumbis' : child ? 'criancas' : 'humanos') as HumanCat, klass: 'humano' as const, child, zombie, parts: parts(p, zombie),
 }))))
 export const isHumanId = (id: string) => id.startsWith(PREFIX)
+/** Every part a person can wear, the eight people's and the others: what a random person draws from. */
+export const HUMAN_PARTS: HumanPartEntry[] = [
+  ...HUMAN_BREEDS.flatMap(b => (Object.keys(b.parts) as HumanSlot[]).map(slot => ({ id: b.id, slot, zombie: b.zombie, ...(slot === 'torso' ? { child: b.child } : {}), variant: b.parts[slot]! }))),
+  ...HUMAN_EXTRA_PARTS,
+]
+export const HUMAN_SLOTS: HumanSlot[] = ['comb', 'face', 'torso', 'wing', 'legs']
+/**
+ * A random person of a kind (adult or child, zombie or not): one part per slot, drawn with `rand` (0 to 1, as
+ * Math.random; a seeded one gives the same person everywhere). The parts' ids, as a look holds them.
+ */
+export function randomHumanLook(rand: () => number, kind: { zombie?: boolean; child?: boolean } = {}): Record<HumanSlot, string> {
+  const zombie = !!kind.zombie, child = !!kind.child, out = {} as Record<HumanSlot, string>
+  for (const slot of HUMAN_SLOTS) {
+    const list = HUMAN_PARTS.filter(p => p.slot === slot && p.zombie === zombie && (slot !== 'torso' || !!p.child === child))
+    out[slot] = list[Math.min(list.length - 1, Math.floor(rand() * list.length))].id
+  }
+  return out
+}
+/** A steady random source from a whole number (mulberry32): the same seed draws the same people on every screen. */
+export function humanRandom(seed: number) {
+  let a = seed >>> 0
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
 // the names of the parts when the body is a person's (the Vestiário's sections)
 export const HUMAN_SLOT_LABEL: Partial<Record<ChickenSlot, string>> = { comb: msg('Cabelo e chapéu'), face: msg('Rosto e pele'), torso: msg('Roupa'), wing: msg('Mangas'), legs: msg('Pernas e sapatos') }
 /** The child a person turns into as a Kid (and the child itself for a child): the same kind, zombie or not. */

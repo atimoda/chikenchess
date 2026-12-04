@@ -1,6 +1,6 @@
 # Boneco humanoide (classe Humano)
 
-Comportamento atual (04/12, v2.24.0), etapas 1 a 4. Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local e para os players remotos. Código em `lib/chicken/humanoid.ts` (puro) e no modo humano de `lib/chicken/engine.ts`.
+Comportamento atual (04/12, v2.24.0), etapas 1 a 5. Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local e para os players remotos. Código em `lib/chicken/humanoid.ts` (puro) e no modo humano de `lib/chicken/engine.ts`.
 
 ## O que existe
 
@@ -109,6 +109,13 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 - O rosto só é redesenhado quando humor, olhos ou boca mudam.
 - Escopo: todos os modos; em players remotos valem as situações que o motor remoto conhece (movimentos, golpes, item na mão), não o dano.
 
+## Mais peças e pessoas sorteadas
+
+- **Peças que não são de nenhuma raça** (`HUMAN_EXTRA_PARTS`, registradas no catálogo do Vestiário por `look-art.ts`): 6 de Cabelo e chapéu (Careca, Black power, Cabelo longo ruivo, Moicano rosa, Chapéu de palha, Gorro verde), 6 de Roupa (três de adulto e três de criança), 3 de Mangas (Sem mangas, compridas brancas, curtas escuras) e 3 de Pernas e sapatos. Cada uma tem a versão zumbi (desbotada, rasgada, cabelo desgrenhado): 36 peças. Aparecem nas abas Cabeça, Braços, Corpo e Pernas quando o visual é de pessoa, todas liberadas; as de zumbi são incomuns.
+- **Sortear** (rodapé do Vestiário, só com visual de pessoa): troca cabelo, rosto, roupa, mangas e pernas por peças sorteadas do mesmo tipo da pessoa atual (adulto ou criança, zumbi ou não). É uma mudança de visual como as outras (rascunho, Desfazer).
+- **`randomHumanLook(rand, { zombie, child })`:** sorteia uma peça por parte entre todas as do tipo pedido (as das oito pessoas e as novas) e devolve os ids, como um visual os guarda. São 9.800 combinações de cada tipo (10 cabelos × 4 rostos × 5 roupas × 7 mangas × 7 pernas). `humanRandom(seed)` dá uma fonte fixa a partir de um número inteiro: a mesma semente sorteia as mesmas pessoas em toda tela, para as hordas.
+- **Ainda não ligado às hordas:** os zumbis das hordas do Pátio continuam os de sprite (`drawZombie`); o sorteio é a base para trocá-los.
+
 ## Editor Humanoide (admin)
 
 - **Onde:** Vestiário → botão **Humanoide** no cabeçalho, ao lado de Hit-area, só para a conta admin. Aberto, toma o lugar das abas do Vestiário (como o Hit-area; só um dos dois fica aberto) e a Prévia mostra uma pessoa de verdade do jogo naquele movimento (`components/chicken/humanoid-editor.tsx`).
@@ -130,4 +137,4 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 
 - Poses próprias dos demais estados e golpes diferentes para zumbis.
 - Expressão por acertar ou derrotar um inimigo (o combate ainda não diz ao boneco de quem foi o golpe).
-- Etapa 5: variações de peças e sorteio para hordas de zumbis.
+- Hordas de zumbis com o boneco humanoide (hoje são os zumbis de sprite).
