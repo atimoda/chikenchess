@@ -14,6 +14,7 @@ Código: `lib/pigchicken/example-songs.ts` (as faixas de cada música e o montad
   - **Café Jazz:** Jazz (Swing com baixo caminhando), 88 bpm, Fá maior (Gm7 C7 F F). Piano, Sax, Pizzicato e Chimbal. 40 compassos, cerca de 1:50.
 - **Como são escritas:** uma faixa por instrumento, que começa num compasso e tem um padrão por compasso; as notas que se seguem viram um alien da variação daquele instrumento, com até 8 notas (um descanso maior que o da faixa começa outro). Os instrumentos se revezam: nunca há duas notas a menos de meio tempo uma da outra, então nunca chegam duas juntas. As notas são faixas do leque de sempre (duas oitavas da escala), quase sempre notas do acorde do compasso.
 - **Aliens que passam:** um alien com menos de 5 notas passa voando (movimento Passante) e não encosta nela; os de 5 notas ou mais usam o movimento da variação (os que vêm até ela tiram coração se não virarem passarinho antes).
+- **Músicas das contas apagadas (04/12):** a migração `supabase/migrations/202612040001_clear_pigchicken_songs.sql` apaga todas as músicas guardadas nas contas, para a jukebox começar só com as do código. Cada navegador que já tinha sincronizado uma delas a tira também na próxima sincronização; uma música que nunca foi para a conta continua no navegador onde está e sobe na próxima sincronização.
 - **Dificuldade:** média, de 1,2 (Café Jazz) a 2 notas por segundo (Disco e Rock). Meta e corações são os do sequenciador que pede, como em qualquer música.
 
 ## Fundo da música por estilo (02/12, v2.22.0)
