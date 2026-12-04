@@ -2,6 +2,7 @@
 
 Run: python3 scripts/prepare-wind-recordings.py horn            (requires ffmpeg and numpy), then
      node scripts/encode-samples.mjs public/samples/chicken-horn-v1
+     (the same for tuba → chicken-tuba-v1 and basstrombone → chicken-basstrombone-v1)
 Pass layers or stems to prepare only those: python3 scripts/prepare-wind-recordings.py horn pp mf   or   horn horn-ff-48
 Source: University of Iowa Electronic Music Studios, Musical Instrument Samples (MIS): "freely available ... and may be
 downloaded and used for any projects, without restrictions" (https://theremin.music.uiowa.edu/MIS.html). Two kinds of
@@ -60,6 +61,31 @@ INSTRUMENTS = {
             "pp": {"zip": "sound files/MIS/Brass/frenchhorn/Horn.pp.zip", "runs": ["Horn.pp.C4B4.aiff", "Horn.pp.C5F5.aiff"]},
         },
     },
+    # the tubas' tuba (the Iberian low in it, the Elgar higher up, lib/pigchicken/tuba-samples.ts)
+    "tuba": {
+        "bank": "chicken-tuba-v1", "prefix": "tuba",
+        "pages": ["https://theremin.music.uiowa.edu/MIStuba.html"],
+        "notes": list(range(28, 59, 3)),  # E1 … Bb3 (the ff Eb1 is most of a semitone sharp)
+        "layers": {
+            # the three layers from the same older tuba, its runs a file per octave (the 2012 tuba's ff Eb1 is most of
+            # a semitone sharp)
+            "ff": {"zip": "sound files/MIS/Brass/tuba/tuba.ff.zip", "runs": ["tuba.ff.C1B1.aiff", "tuba.ff.C2B2.aiff", "tuba.ff.C3C4.aiff"]},
+            "mf": {"zip": "sound files/MIS/Brass/tuba/tuba.mf.zip", "runs": ["tuba.mf.C1B1.aiff", "tuba.mf.C2B2.aiff", "tuba.mf.C3C4.aiff"]},
+            "pp": {"zip": "sound files/MIS/Brass/tuba/tuba.pp.zip", "runs": ["tuba.pp.C1B1.aiff", "tuba.pp.C2B2.aiff", "tuba.pp.C3C4.aiff"]},
+        },
+    },
+    # the Cimbasso's voice: the bass trombone (lib/pigchicken/basstrombone-samples.ts), the three layers from the same
+    # older runs (the 2012 one stops at Eb3)
+    "basstrombone": {
+        "bank": "chicken-basstrombone-v1", "prefix": "basstrombone",
+        "pages": ["https://theremin.music.uiowa.edu/MISbasstrombone.html"],
+        "notes": list(range(33, 61, 3)),  # A1 … C4
+        "layers": {
+            "ff": {"zip": "sound files/MIS/Brass/basstrombone/BassTrombone.ff.zip", "runs": ["BassTrombone.ff. Db1B1.aiff", "BassTrombone.ff.C2B2.aiff", "BassTrombone.ff.C3B3.aiff", "BassTrombone.ff.C4F4.aiff"]},
+            "mf": {"zip": "sound files/MIS/Brass/basstrombone/BassTrombone.mf.zip", "runs": ["BassTrombone.mf. Db1B1.aiff", "BassTrombone.mf.C2B2.aiff", "BassTrombone.mf.C3B3.aiff", "BassTrombone.mf.C4G4.aiff"]},
+            "pp": {"zip": "sound files/MIS/Brass/basstrombone/BassTrombone.pp.zip", "runs": ["BassTrombone.pp.C1B1.aiff", "BassTrombone.pp.C2B2.aiff", "BassTrombone.pp.C3B3.aiff", "BassTrombone.pp.C4Bb4.aiff"]},
+        },
+    },
 }
 
 
@@ -73,8 +99,9 @@ def midi_of(note):
 
 
 def run_range(file):
-    """The notes of a runs file from its name: `Horn.pp.C4B4.aiff` → 60 … 71."""
-    span = file.rsplit(".", 1)[0].rsplit(".", 1)[1]
+    """The notes of a runs file from its name: `Horn.pp.C4B4.aiff` → 60 … 71 (a stray space before the notes, as in
+    `BassTrombone.ff. Db1B1.aiff`, is ignored)."""
+    span = file.rsplit(".", 1)[0].rsplit(".", 1)[1].strip()
     cut = next(i for i in range(1, len(span)) if span[i].isupper())
     return midi_of(span[:cut]), midi_of(span[cut:])
 
@@ -125,10 +152,29 @@ def fetch(path):
 
 
 def split_runs(x, count):
-    """A runs file cut into its `count` notes: at the deepest dips of its loudness, at least 0.8 s apart."""
+    """A runs file cut into its `count` notes: in the middle of the silences between them (stretches at least 0.25 s
+    long within 4 dB of the file's noise floor, the longest ones if there are more); when those do not give as many
+    notes, at the deepest dips of its loudness, at least 0.8 s apart (a noisy recording, the tuba's pp, has dips all
+    over its silences)."""
     hop = int(RATE * .01)
     env = np.array([rms(x[i:i + hop]) for i in range(0, len(x) - hop, hop)])
     db = 20 * np.log10(env / env.max() + 1e-9)
+    quiet = db < np.percentile(db, 10) + 4
+    gaps, i = [], 0
+    while i < len(quiet):
+        if not quiet[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(quiet) and quiet[j]:
+            j += 1
+        if i > 0 and j < len(quiet) and j - i >= 25:
+            gaps.append((j - i, (i + j) // 2))
+        i = j
+    if len(gaps) >= count - 1:
+        cuts = sorted(c for _, c in sorted(gaps, reverse=True)[:count - 1])
+        edges = [0] + [c * hop for c in cuts] + [len(x)]
+        return [x[edges[k]:edges[k + 1]] for k in range(count)]
     dips = [i for i in range(50, len(db) - 50) if db[i] <= db[i - 1] and db[i] <= db[i + 1]]
     cuts = []
     for i in sorted(dips, key=lambda i: db[i]):
@@ -142,16 +188,18 @@ def split_runs(x, count):
     return [x[edges[k]:edges[k + 1]] for k in range(count)]
 
 
-def loopable(x, midi):
-    """A note made ready: cut before its attack, levelled and looped (as the module's docstring says)."""
+def loopable(x, midi, drop=4):
+    """A note made ready: cut before its attack, levelled and looped (as the module's docstring says). `drop`: how many
+    dB under its level the sustain may fall before it counts as over (a note that dies away fast, a loud tuba's,
+    is tried again with more)."""
     x = x - np.mean(x)
     onset = int(np.argmax(np.abs(x) > np.abs(x).max() * .05))
     x = x[max(0, onset - int(RATE * PRE)):]
-    # the envelope in 20 ms steps; the sustain ends where it falls 4 dB under its level after the attack
+    # the envelope in 20 ms steps; the sustain ends where it falls `drop` dB under its level after the attack
     hop = int(RATE * .02)
     env = np.array([rms(x[i:i + hop]) for i in range(0, len(x) - hop, hop)])
     held = np.median(env[int(.3 / .02):int(1.2 / .02)])
-    last = max(i for i, e in enumerate(env) if e > held * 10 ** (-4 / 20)) * hop
+    last = max(i for i, e in enumerate(env) if e > held * 10 ** (-drop / 20)) * hop
     # the loop: among starts from 0.6 s on and lengths of 0.5 to 1.2 s inside the sustain, the pair whose last
     # LOOP_FADE seconds before the end best match those before the start (the most alike in shape over the whole
     # crossfade, so the two neither cancel each other nor beat while it lasts)
@@ -182,6 +230,8 @@ def loopable(x, midi):
             if got:
                 found.append((got[1], b, got[0]))
     if not found:
+        if drop < 8:
+            return loopable(x, midi, 8)
         raise SystemExit(f"{name(midi)}: sustain too short to loop ({last / RATE:.2f} s)")
     _, loop_start, loop_end = max(found)
     sustain = x[loop_start:loop_end]

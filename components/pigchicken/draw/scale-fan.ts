@@ -7,7 +7,8 @@
 import type { Combat } from "@/lib/pigchicken/combat"
 import { DEGREE_COLORS, NOTE_NAMES, SCALES, type Conductor, type PitchSet } from "@/lib/pigchicken/music"
 import { HangScale, HarmonicFieldScale, INSTRUMENT_SCALES, SpiralScale, StringsScale, fieldHouses, fieldTurn, houseAt, sectorEdges, spiralAngle, spiralGap, spiralRadius, type InstrumentScale, type HangLayout, type HangShape, type HarpString, type ScaleShape, type StringTouch, type ScaleRegion, type SpiralLayout } from "@/lib/pigchicken/instrument-scales"
-import { hangOf } from "@/lib/pigchicken/items"
+import { hangOf, pitchOctave } from "@/lib/pigchicken/items"
+import { tonicNote } from "@/lib/pigchicken/vuvuzela"
 import { GLISS_RUNGS, rungAt, rungEdge } from "@/lib/pigchicken/gliss-float"
 import { DrumsScale } from "@/lib/pigchicken/instrument-scales"
 import { drumKit } from "@/lib/pigchicken/drum-kit"
@@ -20,11 +21,12 @@ import { drawStar, starSeatFrame } from "./star-grid"
 
 const noteName = (m: number) => `${NOTE_NAMES[((m % 12) + 12) % 12]}${Math.floor(m / 12) - 1}`
 
-// what the held item's aim plays: its pitch set, octave and span (null: its note does not follow the aim)
-function aimSource(combat: Combat): { set: PitchSet; octave: number; span: number } | null {
+// what the held item's aim plays: its pitch set, octave (with its Transposição) and span, and whether it has one note
+// only (Nota única) (null: its note does not follow the aim)
+function aimSource(combat: Combat): { set: PitchSet; octave: number; span: number; tonic?: boolean } | null {
   if (!combat.held) return null
   const d = combat.def()
-  if (d.instrument) return { set: d.pitchSet, octave: d.octave, span: d.span }
+  if (d.instrument) return { set: d.pitchSet, octave: pitchOctave(d), span: d.span, tonic: d.tonicOnly }
   const by = d.rebateChain?.find(t => t.kind === "byAngle")
   return by ? { set: "scale", octave: by.n, span: 2 } : null
 }
@@ -56,7 +58,7 @@ export function drawScaleFan(ctx: CanvasRenderingContext2D, combat: Combat, cx: 
   if (chart instanceof StarScale) {
     // (sitting at the Piano de cauda it fits the screen, like the Bateria)
     const r = SCALE_FAN_R * size * scale, at = combat.seated ? starSeatFrame(cx, cy, r) : { x: cx, y: cy, r }
-    drawStar(ctx, chart.layout(combat.music, { octave: d.octave }), chart.grid, { hands: combat.starHands, age: i => combat.starAge(i), run: combat.starRun, dyn: combat.starDynamic, opacity: chart.shape.starOpacity / 100, offScale: chart.shape.starOffScale / 100 }, at.x, at.y, at.r, alpha, lines, alphaOn)
+    drawStar(ctx, chart.layout(combat.music, { octave: pitchOctave(d) }), chart.grid, { hands: combat.starHands, age: i => combat.starAge(i), run: combat.starRun, dyn: combat.starDynamic, opacity: chart.shape.starOpacity / 100, offScale: chart.shape.starOffScale / 100 }, at.x, at.y, at.r, alpha, lines, alphaOn)
     return
   }
   drawScaleShape(ctx, chart, combat.music, {
@@ -79,6 +81,7 @@ export type ScaleDraw = {
   hands?: StringTouch[]; stringAge?: (i: number) => number
   fade?: number; unit?: number; still?: boolean
   rungs?: boolean // Arpejo ao arrastar a mira: the leque's lanes cut in rungs (lib/pigchicken/gliss-float.ts)
+  tonic?: boolean // Nota única: the leque is one lane, the zone's tonic (lib/pigchicken/vuvuzela.ts)
 }
 
 /**
@@ -125,7 +128,7 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
     return
   }
   const zone = music.zone
-  const pool = music.aimPool(q.set, q.octave, q.span)
+  const pool = q.tonic ? [tonicNote(zone.root, 60 + 12 * q.octave)] : music.aimPool(q.set, q.octave, q.span)
   const n = pool.length
   if (!n) return
   const steps = SCALES[zone.scale].steps

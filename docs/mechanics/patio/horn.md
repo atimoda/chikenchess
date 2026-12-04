@@ -23,7 +23,7 @@ Primeira versão: a trompa (trompa em Fá, a "french horn"), o metal redondo e e
 
 ## 03/12, v2.23.0: sopro gravado em camadas, Ligadura, Fôlego e Slide máximo
 
-- **Sopro gravado em camadas** (o tocador da Trompa virou o de qualquer sopro gravado, `wind-play.ts`; hoje só a voz Trompa tem banco): a trompa agora tem três gravações por nota quando a fonte tem, pp, mf e ff, e a força final da nota escolhe a camada. Força final = Volume pela distância × dinâmica do estado do boneco ([Dinâmica pelo estado](stance-dynamics.md)), a mesma que dá o volume.
+- **Sopro gravado em camadas** (o tocador da Trompa virou o de qualquer sopro gravado, `wind-play.ts`; desde as tubas, também as vozes Tuba em Dó, Tuba em Mi♭ e Cimbasso têm banco, [tubas.md](tubas.md)): a trompa agora tem três gravações por nota quando a fonte tem, pp, mf e ff, e a força final da nota escolhe a camada. Força final = Volume pela distância × dinâmica do estado do boneco ([Dinâmica pelo estado](stance-dynamics.md)), a mesma que dá o volume.
   - Cada camada vale para uma força: pp 0,2, mf 0,45, ff 0,75 (numa escala de 0 a 1; Forte com a mira longe dá 0,75, Mezzo-piano parado com a mira no meio fica perto de 0,35, Chocando fica abaixo de 0,1). Entre duas camadas as duas tocam juntas, misturadas em potência igual (mais da camada de cima quanto mais forte); a menos de 5% de uma delas, só ela toca. Abaixo da camada mais fraca ou acima da mais forte, só ela.
   - Todas as gravações têm a sustentação no mesmo nível: a camada dá a cor (pp escuro e macio, ff brilhante e metálico) e o volume continua vindo do jogo.
   - Uma camada só conta para uma nota se tiver gravação a até 2 semitons dela; sem nenhuma, toca sozinha a camada com a gravação mais próxima.

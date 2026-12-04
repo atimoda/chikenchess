@@ -73,6 +73,7 @@
 | Pátio: Marimbula (madeirinhas de comprimentos diferentes em volta do boneco, em ziguezague como numa kalimba; só a direção da mira escolhe; voz Marimbula (madeira), percussiva) | [Marimbula](docs/mechanics/patio/marimbula.md) |
 | Pátio: Trompa (instrumento de Metais com gravações reais de trompa em três camadas pp, mf e ff escolhidas pela força da nota, nota sustentada no clique ligada, notas seguradas em loop, síntese até as gravações chegarem) | [Trompa](docs/mechanics/patio/horn.md) |
 | Pátio: Balalaika (Cordas, leque estreito de 3 cordas; Bordão: a nota da mira e duas cordas soltas iguais na quinta da zona; Tremolo de rasgueado segurando Atirar, para baixo e para cima; Velocidade do tremolo por estado) | [Balalaika](docs/mechanics/patio/balalaika.md) |
+| Pátio: Tubas e Vuvuzela (Metais: Tuba Iberian grave e pesada, Tuba Elgar ágil e ligada, Cimbasso rasgado e reto, sobre a mesma base de Nota sustentada, som gravado em camadas e Fôlego curto; Transposição do registro; Vuvuzela numa nota só, a tônica da zona, em cone que paralisa, com Desafinação de fábrica e nunca abaixo de mf) | [Tubas e Vuvuzela](docs/mechanics/patio/tubas.md) |
 | Pátio: nota sustentada no clique do Trompete (a nota segue soando e sai devagar com rastro enquanto Atirar está apertado, volume pelo ponto de partida, Slide máximo ao longo da célula, troca de célula começa outra nota, Ligadura sem ataque, Fôlego que gasta o pente como segundos de sopro, online) | [Nota sustentada](docs/mechanics/patio/sustain-note.md) |
 | Pátio: escala Estrela (12 notas numa estrela de hexágonos, eixo do trítono, realce da escala da zona, toque e arraste, RT analógico, dinâmica pelo movimento, acumulador no Correr: rajada, cascata, tercinas) | [Escala Estrela](docs/mechanics/patio/star-scale.md) |
 | Pátio: dinâmica pelo estado do boneco (chocando, agachado, planando, parado, correndo, pulando, voando, slide: volume das notas de Pianississimo a Fortississimo somado ao Volume pela distância, parâmetros do instrumento por estado, tabela por instrumento no painel Itens) | [Dinâmica pelo estado](docs/mechanics/patio/stance-dynamics.md) |
@@ -182,6 +183,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Marimbula](docs/mechanics/patio/marimbula.md) | 4 KB |
 | [Pátio: Trompa](docs/mechanics/patio/horn.md) | 7 KB |
 | [Pátio: Balalaika](docs/mechanics/patio/balalaika.md) | 4 KB |
+| [Pátio: Tubas e Vuvuzela](docs/mechanics/patio/tubas.md) | 8 KB |
 | [Pátio: nota sustentada no clique do Trompete](docs/mechanics/patio/sustain-note.md) | 7 KB |
 | [Pátio: escala Estrela](docs/mechanics/patio/star-scale.md) | 7 KB |
 | [Pátio: dinâmica pelo estado do boneco](docs/mechanics/patio/stance-dynamics.md) | 6 KB |
