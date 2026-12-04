@@ -34,7 +34,7 @@ test('weapon and instrument defaults match the live PigChicken tuning', () => {
 })
 
 test('every weapon and instrument pushes her back in the air; the wind instruments push the hardest', () => {
-  const wind = ['flute', 'sax', 'trumpet', 'tripleflute', 'horn']
+  const wind = ['flute', 'sax', 'trumpet', 'tripleflute', 'horn', 'iberian', 'elgar', 'cimbasso', 'vuvuzela']
   for (const id of [...WEAPON_IDS, ...INSTRUMENT_IDS]) assert.ok(DEFAULT_ITEMS[id].recoilPush > 0, id)
   const weakestWind = Math.min(...wind.map(id => DEFAULT_ITEMS[id].recoilPush))
   for (const id of [...WEAPON_IDS, ...INSTRUMENT_IDS].filter(id => !wind.includes(id))) assert.ok(DEFAULT_ITEMS[id].recoilPush < weakestWind, id)

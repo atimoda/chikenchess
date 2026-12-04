@@ -23,6 +23,8 @@ import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } fr
 import { chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
 import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, isCage, isKey, isMineItem, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
+import { pitchOctave } from './items'
+import { factoryTune, tonicNote, tuneSemis } from './vuvuzela'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
 import type { WeaponSound } from './sfx'
 import { RACK_ITEM_START, rackRefillLimit, rackRespawnDelay } from './racks'
@@ -187,7 +189,8 @@ export const boxContains = (box: Box, x: number, y: number) =>
 // next: a deck's card of the order that its next throw starts looking from (lib/pigchicken/cards.ts)
 // back: of two (the Boomerangs), the one in hand is in the back wing (the front one went first)
 // cage: a Gaiola's limit and the souls in it (lib/pigchicken/cages.ts); it goes with the item wherever it is
-export type Owned = { item: ItemId; ammo: number; durability: number; refill?: number; group?: ItemGroup; scale?: number; out?: number; flying?: boolean; back?: boolean; next?: number; specialAt?: number; cage?: CageState }
+// tune: how far this one was born out of tune, a fraction (-1..1) of its item's Desafinação de fábrica (lib/pigchicken/vuvuzela.ts)
+export type Owned = { item: ItemId; ammo: number; durability: number; refill?: number; group?: ItemGroup; scale?: number; out?: number; flying?: boolean; back?: boolean; next?: number; specialAt?: number; cage?: CageState; tune?: number }
 export type Bullet = {
   x: number; y: number; vx: number; vy: number; dist: number; damage: number; pierce: number; hits: Set<number>; size: number; drop: number; range: number
   item: ItemId; t: number; explode: number; explodeDamage: number; fuse: number; bounce: number
@@ -445,7 +448,7 @@ export function createCombat() {
     const d = item ? items[item] : null
     // instruments make musical sounds instead of the mechanical ones
     if (d?.instrument) {
-      const root = music.noteFor(-Math.PI / 2, 'chord', d.octave, 0.5)
+      const root = music.noteFor(-Math.PI / 2, 'chord', pitchOctave(d), 0.5)
       // equipping: its weapon family being readied, softer than the gun's own (the 'draw' sound)
       const weapon = kind === 'equip' ? INSTRUMENT_WEAPON[item!] : undefined
       if (weapon) { sounds.push({ kind: 'draw', item: weapon }); return }
@@ -593,9 +596,17 @@ export function createCombat() {
   const noteAngle = () => aimAngle + (scaleOffsets.get(active) ?? 0)
   function tones(d: ItemDef, angle = noteAngle()) {
     const sc = scaleOf(held(), d), reach = sc.id === 'strings' ? stringReach() : aimReach
-    const q = { angle, reach, set: d.pitchSet, octave: d.octave, span: d.span, descending: d.spiralDescending, hang: hangOf(d) }
+    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d) }
     // Arpejo ao arrastar a mira on the leque: the rung under the aim walks the lane's note up its arpeggio
     const rung = d.gliss && d.instrument && sc.id === 'primary' ? rungStep(reach) : 0
+    // Nota única (the Vuvuzela): the zone's tonic in its register, wherever the aim is; one cell (a new one when the
+    // register changes: her stance blowing it an octave up starts the note again, tied with the Ligadura)
+    const tonic = d.instrument && d.tonicOnly ? tonicNote(music.zone.root, 60 + 12 * q.octave) : null
+    if (tonic !== null) return {
+      scale: sc, note: () => tonic, slap: () => false, voices: (_m: number) => [] as number[], hang: () => null, pool: () => [tonic],
+      cell: () => `tonic${tonic}`, walk: (_from: number, _n: number, _set: PitchSet) => tonic,
+      color: (_m: number) => DEGREE_COLORS[0],
+    }
     return {
       scale: sc,
       note: () => { const m = sc.noteFor(music, q); return rung ? sc.walk(music, m, rung, d.pitchSet, angle, reach, q) : m },
@@ -708,7 +719,7 @@ export function createCombat() {
     const t = tones(d), cell = t.cell()
     if (s && s.cell === cell) {
       s.seen = clock
-      const bend = slideBend(s.r0, aimReach, d.slideMax) + tremBend + detuneNow()
+      const bend = slideBend(s.r0, aimReach, d.slideMax) + tremBend + detuneNow() + tuneOf(h, d)
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
       // her stance changed while it rings: it swells or fades to the new dynamic
       const gain = dynGain(d)
@@ -776,7 +787,7 @@ export function createCombat() {
     const p = d.instrument ? Math.max(0, Math.min(1, (d.aimAssist ?? 0) / 100)) : 0
     if (!(p > 0)) return { angle, p: 0 }
     const sc = scaleOf(held(), d)
-    const q = (a: number, r: number) => ({ angle: a, reach: r, set: d.pitchSet, octave: d.octave, span: d.span, descending: d.spiralDescending, hang: hangOf(d) })
+    const q = (a: number, r: number) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d) })
     const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach)))
     if (!cell) return { angle, p: 0 }
     const fan = scaleFans.get(active) ?? { x: from.x, y: from.y, r: 0 }
@@ -1811,8 +1822,10 @@ export function createCombat() {
   // (Tremolo de rasgueado: an up strum plays the chord's notes the other way round)
   function shotNotes(d: ItemDef, n: number, up = false) {
     const t = tones(d), base = t.note()
+    // Nota única: one note, however many fly (they all carry it)
+    if (d.tonicOnly) return [base]
     // Bordão: the aim's note and the open strings on the zone's fifth (down: the open strings first)
-    if (n > 1 && d.drone) return droneStrum(base, droneNote(music.zone.root, d.octave), n, up)
+    if (n > 1 && d.drone) return droneStrum(base, droneNote(music.zone.root, pitchOctave(d)), n, up)
     if (n > 1) { const chord = Array.from({ length: n }, (_, i) => t.walk(base, Math.floor(n / 2) - i, 'chord')); return up ? chord.reverse() : chord }
     if (d.gliss) return [base] // the glissando's notes already played while the aim was dragged
     if (sustainOn(d)) return [base] // a sustained note: the one under the aim, held
@@ -1929,7 +1942,7 @@ export function createCombat() {
   // string was sounding stops and its note in flight goes away) and flies off along the string
   function pluckString(h: Owned, d: ItemDef, index: number, r: number, at: number, muzzle: { x: number; y: number }, bonus: number) {
     const sc = STRINGS_SCALE, sh = sc.shape
-    const str = sc.layout(music, { octave: d.octave })[index]
+    const str = sc.layout(music, { octave: pitchOctave(d) })[index]
     if (!str) return
     const zone = sc.touch(str.angle, r).zone
     const from = zone === 'flat' ? -1 : zone === 'sharp' ? 1 : 0, base = str.midi + (zone === 'harmonic' ? stringShift(zone) : 0)
@@ -2018,7 +2031,7 @@ export function createCombat() {
   function playStar(h: Owned, d: ItemDef, index: number, vel: number, at: number, muzzle: { x: number; y: number }, bonus: number) {
     const sc = STAR_SCALE, cell = sc.grid.cells[index]
     if (!cell) return
-    const midi = sc.axisOf(d.octave) + cell.semis + detuneNow()
+    const midi = sc.axisOf(pitchOctave(d)) + cell.semis + detuneNow()
     out.note(d.voice, midi, at, d.noteLen, Math.max(0.05, Math.min(1, vel)), undefined, vibOf(d))
     const color = DEGREE_COLORS[music.degreeOf(midi) % DEGREE_COLORS.length]
     const way = assistAim(d, muzzle, d.speed, Math.atan2(cell.y, cell.x), Math.hypot(cell.x, cell.y)).angle
@@ -2067,7 +2080,7 @@ export function createCombat() {
       bonus = d.beatBonus
       if (bonusTextT <= 0 && bonus > 1) { texts.push({ x: muzzle.x, y: muzzle.y - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
     }
-    const axis = sc.axisOf(d.octave)
+    const axis = sc.axisOf(pitchOctave(d))
     played.forEach(n => {
       playStar(h, d, n.index, n.vel, n.at, muzzle, bonus)
       recordRun(st.run, { index: n.index, midi: axis + g.cells[n.index].semis, vel: n.vel })
@@ -2120,9 +2133,10 @@ export function createCombat() {
         bonus = d.beatBonus
         if (bonusTextT <= 0 && bonus > 1) { texts.push({ x: mx, y: my - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
       }
-      if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow(); voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d), tied) }) })
+      const tune = tuneOf(h, d)
+      if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow() + tune; voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d), tied) }) })
       else {
-        notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow(), at + i * d.strum, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
+        notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow() + tune, at + i * d.strum, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
         pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
       }
     }
@@ -3260,6 +3274,13 @@ export function createCombat() {
   const detunes = new Map<string, { semis: number; left: number }>()
   const locks = new Map<string, number>()
   const detuneNow = () => detunes.get(active)?.semis ?? 0
+  // Desafinação de fábrica: how far this one of the item sounds out of tune (semitones; its fraction drawn the first
+  // time it plays and kept with it)
+  function tuneOf(h: Owned | null | undefined, d: ItemDef) {
+    if (!h || !(d.outTune > 0)) return 0
+    if (h.tune === undefined) h.tune = factoryTune()
+    return tuneSemis(h.tune, d.outTune)
+  }
   let actGround: StepCtx = { boxes: [], groundY: 0 }, actBeat = NaN
   const bodyOf = (id: string) => (id === active ? lastBody : loadouts.get(id)?.lastBody) ?? null
   const invOf = (id: string): readonly Owned[] => (id === active ? inv : loadouts.get(id)?.inv ?? [])
@@ -4462,10 +4483,10 @@ export function createCombat() {
         }
       } else if (d.instrument && d.tremolo > 0 && d.tremoloAxis !== 'along' && scaleOf(held(), d).id === 'primary') {
         tremReach = null
-        const pool = music.aimPool(d.pitchSet, d.octave, d.span)
+        const pool = music.aimPool(d.pitchSet, pitchOctave(d), d.span)
         const playing = input.fire && (!bowed(d) || !!beamHeld)
         const lane = stepTremolo(trem, pool, -Math.sin(noteAngle()), dt, d.tremolo, d.fretless, playing, d.tremoloRange)
-        tremBend = pool.length ? lane - music.noteFor(noteAngle(), d.pitchSet, d.octave, d.span) : 0
+        tremBend = pool.length ? lane - music.noteFor(noteAngle(), d.pitchSet, pitchOctave(d), d.span) : 0
       } else { if (tremBend || Number.isFinite(trem.slow)) trem = newTremolo(); tremBend = 0; tremReach = null }
 
       lastBody = body

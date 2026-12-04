@@ -67,7 +67,8 @@ test('the general rule is every instrument\'s table; the Violão plays fuller ch
   assert.deepEqual({ ...S.DEFAULT_STANCE_DYNAMICS }, {
     brood: 'ppp', crouch: 'pp', crouchWalk: 'mp', crouchRun: 'pp', glide: 'p', idle: 'mp', walk: 'mp', run: 'mf', jump: 'f', fly: 'ff', slide: 'fff',
   })
-  for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS]) {
+  // (but the Cimbasso, with a floor in Piano, and the Vuvuzela, never under Mezzo-forte: tests/pigchicken-tubas.cases.cjs)
+  for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS].filter(id => id !== 'cimbasso' && id !== 'vuvuzela')) {
     for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS[id].stances[s].dyn, S.DEFAULT_STANCE_DYNAMICS[s], `${id} ${s}`)
   }
   assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 4 }])
