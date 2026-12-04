@@ -387,6 +387,18 @@ const ART: Partial<Record<ItemId, Art>> = {
   },
   // Clarinete: a black clarinet, the mouthpiece with its reed and silver ligature at her mouth, the barrel, the two
   // joints with their silver rings, the ring keys and the wide bell at the front
+  // Harmônica: a ten-hole diatonic harmonica seen from the front, its holes at her beak: the two chrome cover plates
+  // (a pressed rim along each, the rounded ends folded over the comb) and the black comb between them with its ten
+  // square holes
+  harmonica: {
+    box: [-17, -8, 34, 16],
+    svg: `<rect x="-16" y="-7.4" width="32" height="14.8" rx="2.6" fill="#c9ccd1" stroke="#6b7079" stroke-width="0.9"/>
+    <rect x="-16" y="-2.2" width="32" height="4.4" fill="#1f1d1d"/>
+    <path d="M-13.6 -5.2 L13.6 -5.2 M-13.6 5.2 L13.6 5.2" stroke="#f4f6f8" stroke-width="1" stroke-linecap="round"/>
+    <path d="M-15 -3 L15 -3 M-15 3 L15 3" stroke="#8a9099" stroke-width="0.6"/>
+    <g fill="#5a3c22">${Array.from({ length: 10 }, (_, i) => `<rect x="${(-14.2 + i * 2.95).toFixed(2)}" y="-1.3" width="1.9" height="2.6" rx="0.3"/>`).join('')}</g>
+    <path d="M-16 -2.2 L-16 2.2 M16 -2.2 L16 2.2" stroke="#6b7079" stroke-width="0.9"/>`,
+  },
   clarinet: {
     box: [-52, -10, 114, 20],
     svg: `<path d="M-51 -2 L-42 -3 L-42 3 L-51 1.2 Z" fill="#141212" stroke="#000" stroke-width="0.5"/>

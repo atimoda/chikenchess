@@ -5,12 +5,14 @@
 // when the note starts sets its loudness (Volume pela distância); moving the aim out towards the scale's edge, inside
 // the same cell, slides the note up to the item's Slide máximo (slideMax, SUSTAIN_BEND by default) in semitones, and
 // in towards her down as much, without touching its loudness (on the Registros, inside the note's band: its edges are
-// the slide's ends).
+// the slide's ends). On the Gaita (slideWay) a draw note bends only down, whichever way the aim moves along its hole,
+// and a blow note does not slide.
 // Ligadura (ItemDef.legato): with Atirar still held, the next cell's note is tied to the one let go: it comes in with
 // no attack (faded in on its sustain) while the other fades as long. Letting go and pressing again attacks.
 // Fôlego (ItemDef.breath, s; 0 = off): the magazine becomes seconds of breath. The note held spends it (starting one
 // costs nothing more), faster the louder her stance's dynamic (breathCost: Mezzo-piano 1×, Fortississimo 2×); with no
-// breath left the note is let go and she breathes in (the item's reload, with the sound of breathing in).
+// breath left the note is let go and she breathes in (the item's reload, with the sound of breathing in). The Gaita's
+// draw notes are played breathing in: a held one gives the breath back as fast as a blow note spends it (breathStep).
 // Pure maths: no sound, no drawing, no combat state.
 import { DYNAMICS, type Dynamic } from './stance-dynamics'
 
@@ -59,6 +61,19 @@ export function slideBend(r0: number, r: number, range = SUSTAIN_BEND, lo = 0, h
   if (b > a) return a >= h ? 0 : range * (b - a) / (h - a)
   if (b < a) return a <= l ? 0 : -range * (a - b) / (a - l)
   return 0
+}
+
+/** The slide as the cell lets it go (SlideWay of lib/pigchicken/instrument-scales.ts): `down` bends only down, as far
+ * as the aim moved either way; `off` not at all. */
+export function slideTo(way: 'both' | 'down' | 'off', bend: number): number {
+  return way === 'off' ? 0 : way === 'down' ? -Math.abs(bend) : bend
+}
+
+/** The breath (the magazine) after `dt` s of a held note: spent (breathSpend), or given back up to `mag` when the note
+ * is played breathing in (`inhale`, the Gaita's draw notes). */
+export function breathStep(ammo: number, mag: number, breath: number, dyn: Dynamic | null | undefined, dt: number, inhale = false): number {
+  const k = breathSpend(mag, breath, dyn, dt)
+  return inhale ? Math.min(Math.max(mag, ammo), ammo + k) : Math.max(0, ammo - k)
 }
 
 /** Adds the note's place to its trail (flat x, y pairs) once it is TRAIL_GAP px from the last; keeps TRAIL_MAX. */

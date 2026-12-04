@@ -26,7 +26,7 @@ export const ARSENAL_SKY: SkyParams = {
 }
 
 // the instruments in three units: the winds, the brass and the rest (strings, keys, percussion, and any new one)
-const WIND_IDS: ItemId[] = ['flute', 'tripleflute', 'sax', 'clarinet', 'oboe', 'bassoon']
+const WIND_IDS: ItemId[] = ['flute', 'tripleflute', 'sax', 'clarinet', 'oboe', 'bassoon', 'harmonica']
 const BRASS_IDS: ItemId[] = ['trumpet', 'horn', 'iberian', 'elgar', 'cimbasso', 'vuvuzela']
 const pick = (ids: ItemId[]) => ids.filter(id => INSTRUMENT_IDS.includes(id))
 const OTHER_INSTRUMENT_IDS = INSTRUMENT_IDS.filter(id => !WIND_IDS.includes(id) && !BRASS_IDS.includes(id))

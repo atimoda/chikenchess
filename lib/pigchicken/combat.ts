@@ -38,10 +38,10 @@ import { BOLT_HOP, BOLT_LIFE, BOLT_LIFE_SPECIAL, SHOCK_POWER, addShock, shockCha
 import { curveSide, launchDir, outPath, steerCurve } from './return-flight'
 import { HOOK_ARRIVE, HOOK_ARRIVE_TARGET, HOOK_KEEP, HOOK_REEL, HOOK_STEP, hookCast, hookPullSpeed, pullDelta, pullStep, spinRate, type HookHit } from './grapple'
 import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouches, nextCard, type CardPhase } from './cards'
-import { HangScale, STAR_SCALE, STRINGS_SCALE, scaleAt, stringShift, type InstrumentScale } from './instrument-scales'
+import { HangScale, STAR_SCALE, STRINGS_SCALE, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
-import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, breathOn, breathSpend, pushTrail, releaseVelocity, slideBend, sustainOn } from './sustain-note'
+import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
 import { starPath, starPoint, starCellAt } from './star-grid'
@@ -605,6 +605,7 @@ export function createCombat() {
     if (tonic !== null) return {
       scale: sc, note: () => tonic, slap: () => false, voices: (_m: number) => [] as number[], hang: () => null, pool: () => [tonic],
       cell: () => `tonic${tonic}`, span: (): [number, number] => [0, 1], walk: (_from: number, _n: number, _set: PitchSet) => tonic,
+      way: (): SlideWay => 'both', inhale: () => false, cluster: (_n: number): number[] | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
     }
     return {
@@ -621,6 +622,11 @@ export function createCombat() {
       cell: () => sc.cellAt(music, q),
       // the stretch of reach that cell covers (a held note slides from end to end of it)
       span: () => sc.reachSpan(music, q),
+      // which way a held note there may slide, and whether it is played breathing in (the Gaita's draw notes)
+      way: () => sc.slideWay(music, q),
+      inhale: () => sc.inhale(music, q),
+      // `n` notes on neighbouring cells (the Gaita's holes on one breath); null: the chord's notes around the aim's
+      cluster: (n: number) => sc.cluster(music, q, n),
       walk: (from: number, n: number, set: PitchSet) => sc.walk(music, from, n, set, angle, reach, q),
       color: (m: number) => DEGREE_COLORS[sc.degreeOf(music, m, angle, reach) % DEGREE_COLORS.length],
     }
@@ -692,7 +698,8 @@ export function createCombat() {
   // notes in flight, the aim's reach when it began, the item's speed to let them go at and when it was last held
   // gain0, gain: what her stance's dynamic did to its loudness when it started and does now (the sound follows it)
   // span: the stretch of the aim's reach its cell covers (the slide's ends)
-  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; speed: number; seen: number; gain0: number; gain: number }
+  // way: which way it may slide; inhale: played breathing in (the Gaita's draw: it gives breath back)
+  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
   // the held note let go: its sound fades, its trail stops and it flies off at the item's speed (cancel: it is gone
@@ -722,31 +729,32 @@ export function createCombat() {
     const t = tones(d), cell = t.cell()
     if (s && s.cell === cell) {
       s.seen = clock
-      const bend = slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1]) + tremBend + detuneNow() + tuneOf(h, d)
+      const bend = slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1])) + tremBend + detuneNow() + tuneOf(h, d)
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
       // her stance changed while it rings: it swells or fades to the new dynamic
       const gain = dynGain(d)
       if (Math.abs(gain - s.gain) > 1e-3) { s.gain = gain; for (const v of s.voices) v.held?.setVolume?.(gain / s.gain0) }
-      if (s.voices.length && breathOn(d)) spendBreath(h, d, dt)
+      if (s.voices.length && breathOn(d)) spendBreath(h, d, dt, s.inhale)
       return
     }
     if (!s && !input.firePressed) return
     // Ligadura: a note sounding, Atirar still held, ties the next cell's note to it (no attack)
     const tied = d.legato && !!s?.voices.length && !input.firePressed
     endSustain(active, false, tied)
-    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, span: t.span(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: dynGain(d) }
+    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: dynGain(d) }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
-    if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload || breathOn(d)) startReload() } return }
+    // (out of breath she can still draw on the Gaita: that is breathing in)
+    if (h.ammo <= 0 && !(next.inhale && breathOn(d))) { if (input.firePressed) { sound('dry'); if (d.autoReload || breathOn(d)) startReload() } return }
     const shot = shoot(muzzle, spreadDeg, 1, ctx, SUSTAIN_SPEED, true, false, tied)
     next.voices = shot.voices; next.bullets = shot.bullets
   }
   // Fôlego: the note held spends breath (louder dynamics faster); with none left it is let go and she breathes in
-  // (the reload), and Atirar has to be pressed again
-  function spendBreath(h: Owned, d: ItemDef, dt: number) {
-    h.ammo = Math.max(0, h.ammo - breathSpend(d.mag, d.breath, stance ? d.stances[stance].dyn : null, dt))
+  // (the reload), and Atirar has to be pressed again. A note played breathing in (the Gaita's draw) gives it back
+  function spendBreath(h: Owned, d: ItemDef, dt: number, inhale = false) {
+    h.ammo = breathStep(h.ammo, d.mag, d.breath, stance ? d.stances[stance].dyn : null, dt, inhale)
     if (h.refill) h.refill = 0
-    if (h.ammo > 0) return
+    if (inhale || h.ammo > 0) return
     endSustain(active)
     startReload()
   }
@@ -1829,6 +1837,9 @@ export function createCombat() {
     if (d.tonicOnly) return [base]
     // Bordão: the aim's note and the open strings on the zone's fifth (down: the open strings first)
     if (n > 1 && d.drone) return droneStrum(base, droneNote(music.zone.root, pitchOctave(d)), n, up)
+    // the Gaita: neighbouring holes on the same breath
+    const near = n > 1 ? t.cluster(n) : null
+    if (near) return up ? near.reverse() : near
     if (n > 1) { const chord = Array.from({ length: n }, (_, i) => t.walk(base, Math.floor(n / 2) - i, 'chord')); return up ? chord.reverse() : chord }
     if (d.gliss) return [base] // the glissando's notes already played while the aim was dragged
     if (sustainOn(d)) return [base] // a sustained note: the one under the aim, held
@@ -2211,8 +2222,9 @@ export function createCombat() {
     if (d.shellReload && h.ammo > 1) pumpT = Math.min(0.3, 0.6 / d.rate)
     if (d.infiniteAmmo) { /* the Granada: never runs out */ } else if (pz) h.ammo = Math.max(0, h.ammo - d.rate / pzRate); else if (sustained && breathOn(d)) { /* Fôlego: spent while it is held */ } else h.ammo--
     if (h.refill) h.refill = 0; bloom = Math.min(d.spreadMax, bloom + d.spreadShot); cooldown = 1 / (pz ? pzRate : d.rate); kick = d.recoilKick
-    // (a charged shot pushes as much as it was charged)
-    pushBack(d, aimAngle, power)
+    // (a charged shot pushes as much as it was charged; a note played breathing in, the Gaita's draw, pulls her
+    // forward as much)
+    pushBack(d, aimAngle, d.instrument && !pz && tones(d).inhale() ? -power : power)
     if (h.ammo <= 0 && d.autoReload) startReload()
     return { angle: first, speed, bullets: made, voices }
   }

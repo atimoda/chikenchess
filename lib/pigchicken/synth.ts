@@ -11,11 +11,11 @@ import { LEGATO_FADE } from './sustain-note'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
   hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'),
-  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'),
+  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'), harmonica: msg('Harmônica'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
 // the hangdrum's kinds of sound (its "Tipo de som"): each one a voice below
@@ -294,6 +294,19 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const bg = a.createGain(); bg.gain.value = 0.012 * vel; br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, br)
       end = env(a, out, t, 0.1 * vel, 0.04, Math.max(0, dur - 0.04), 0.1); break
+    }
+    // the Harmônica, synthesized (until its recorded notes arrive): a free metal reed, buzzy and bright: a saw and a
+    // square through the cupped hands (a low-pass that opens with the note's strength) and the reed plate's nasal body
+    // around 1.6 kHz; the reed takes a moment to speak, with a little breath at the start
+    case 'harmonica': {
+      const o1 = osc(a, 'sawtooth', f, t), o2 = osc(a, 'square', f * 1.001, t), g2 = a.createGain(); g2.gain.value = 0.4
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.9; lp.frequency.value = Math.min(7000, 1400 + 3600 * vel)
+      const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1600; pk.gain.value = 6; pk.Q.value = 1.3
+      o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(pk); pk.connect(out); track(o1.frequency, 1); track(o2.frequency, 1.001)
+      const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 2500; bf.Q.value = 0.9
+      const bg = a.createGain(); env(a, bg, t, 0.02 * vel, 0.03, 0, 0.1); br.connect(bf); bf.connect(bg); bg.connect(out)
+      sources.push(o1, o2, br)
+      end = env(a, out, t, 0.07 * vel, 0.05, Math.max(0, dur - 0.05), 0.12); break
     }
     // the tubas and the Cimbasso, synthesized (until their recorded notes arrive): low brass. Two saws a hair apart and
     // a sine on the fundamental (the tuba's weight), the note scooping up into tune, a low-pass that opens with the
