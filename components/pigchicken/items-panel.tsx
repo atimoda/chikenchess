@@ -66,6 +66,7 @@ const HIDDEN: Partial<Record<ItemId, string[]>> = {
   piu: ["Disparo", "Munição", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Golpe", "Golpe forte", "Combo", "Rebate", "Bicada", "Música"],
   chainBlow: ["Disparo", "Munição", "Projétil", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Música"],
   tailBlow: ["Disparo", "Munição", "Projétil", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Música"],
+  punchBlow: ["Disparo", "Munição", "Projétil", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Música"],
   ...Object.fromEntries(CONSUMABLE_IDS.map(id => [id, CONSUMABLE_HIDES])),
   // a key only opens Baús: it has no effect, just its slap and its throw
   ...Object.fromEntries([...KEY_IDS, ...TROPHY_IDS].map(id => [id, [...CONSUMABLE_HIDES, "Efeito"]])),
@@ -76,11 +77,11 @@ const HIDDEN: Partial<Record<ItemId, string[]>> = {
 const HEAVY_SHOCK: (keyof ItemDef)[] = ["heavyShockRange", "heavyShockTime"]
 // what a deck does not use: its cards fly straight to the reticle with no charge and only burst (no fuse)
 const DECK_UNUSED: (keyof ItemDef)[] = ["returnDamage", "returnMin", "returnCharge", "returnPush", "returnCurveMin", "returnCurveMax", "fuse", "bounce"]
-// what Pig and Ken hit with when empty-handed (lib/pigchicken/combat.ts bareDef)
-const BARE_BLOWS: ItemId[] = ["chainBlow", "tailBlow"]
+// what Pig, Ken and a person hit with when empty-handed (lib/pigchicken/combat.ts bareDef)
+const BARE_BLOWS: ItemId[] = ["chainBlow", "tailBlow", "punchBlow"]
 // what the Filhote's piu note has of a projectile
 const PIU_KEYS: (keyof ItemDef)[] = ["speed", "drop", "damage", "range", "size"]
-const CLASS_LABEL: Record<PointClass, string> = { chi: "Chi", pig: "Pig", fox: "Ken" }
+const CLASS_LABEL: Record<PointClass, string> = { chi: "Chi", pig: "Pig", fox: "Ken", hum: "Hum" }
 const STAFF_POINTS: (keyof ItemDef)[] = ["gripX", "gripY", "grip2X", "grip2Y", "staffX", "staffY", "staffAngle", "windX", "windY", "windAngle"]
 // the arc a combo blow of this kind starts with: another blow of the same kind, the code's, or 150°
 const comboArc = (combo: ComboStep[], base: ItemDef, kind: BlowKind) =>
@@ -119,7 +120,7 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
   }, [])
   // the main player equips an item while the panel is open: the dropdown jumps to it
   useEffect(() => subscribeHeldItem(id => { if (id) setSel(id) }), [])
-  // Pontos: one version per class (Chi, Pig, Ken), on the class of the main player's body
+  // Pontos: one version per class (Chi, Pig, Ken, Hum), on the class of the main player's body
   const [pcls, setPcls] = useState<PointClass>(currentPlayerClass)
   useEffect(() => subscribePlayerClass(setPcls), [])
   // re-render when the open Pátio's values or who may save into it change
@@ -138,7 +139,7 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
     setItems(next)
   }
   const update = (fn: (d: ItemDef) => void) => edit(all => fn(all[sel]))
-  // an edit of the Pontos goes to the class shown: Chi's are the item's own; Pig's or Ken's become a whole set of
+  // an edit of the Pontos goes to the class shown: Chi's are the item's own; Pig's, Ken's or a person's become a whole set of
   // their own (from Chi's, the first time). Anything else the edit touches is the item's
   const updatePoints = (fn: (d: ItemDef) => void) => pcls === "chi" ? update(fn) : update(d => {
     const v = classItem(d, pcls)
@@ -157,6 +158,7 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
             <option value="piu">{t(items.piu.name)} {t("(kid sem item)")}</option>
             <option value="chainBlow">{t(items.chainBlow.name)} {t("(Pig sem item)")}</option>
             <option value="tailBlow">{t(items.tailBlow.name)} {t("(Ken sem item)")}</option>
+            <option value="punchBlow">{t(items.punchBlow.name)} {t("(Humano sem item)")}</option>
           </optgroup>
           <optgroup label={t("Esportivos")}>{SPORTS_IDS.map(id => <option key={id} value={id}>{t(items[id].name)}</option>)}</optgroup>
           <optgroup label={t("Armas")}>{WEAPON_IDS.map(id => <option key={id} value={id}>{t(items[id].name)}</option>)}</optgroup>
@@ -307,8 +309,8 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
                 </>
               )}
               {g === "Pontos" && (
-                <div role="radiogroup" aria-label={t("Classe")} className="grid grid-cols-3 overflow-hidden rounded-md border border-white/15">
-                  {(["chi", "pig", "fox"] as const).map(c => (
+                <div role="radiogroup" aria-label={t("Classe")} className="grid grid-cols-4 overflow-hidden rounded-md border border-white/15">
+                  {(["chi", "pig", "fox", "hum"] as const).map(c => (
                     <button key={c} type="button" role="radio" aria-checked={pcls === c} onClick={() => setPcls(c)}
                       className={cn("h-8", pcls === c ? "bg-primary/25 text-white" : "text-[#93a79a] hover:text-white")}>{CLASS_LABEL[c]}</button>
                   ))}

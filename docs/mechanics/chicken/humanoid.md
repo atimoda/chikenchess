@@ -1,6 +1,6 @@
 # Boneco humanoide (classe Humano)
 
-Comportamento atual (04/12, v2.24.0), etapa 1. Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local e para os players remotos. Código em `lib/chicken/humanoid.ts` (puro) e no modo humano de `lib/chicken/engine.ts`.
+Comportamento atual (04/12, v2.24.0), etapas 1 a 3. Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local e para os players remotos. Código em `lib/chicken/humanoid.ts` (puro) e no modo humano de `lib/chicken/engine.ts`.
 
 ## O que existe
 
@@ -41,29 +41,32 @@ O motor continua o mesmo da galinha (física, estados, colisão, itens). Em modo
 | `run` | Corrida, com fase de voo | #05 |
 | `crouch` andando, e andando na parede ou no teto (`cling`) | Agachada andando | #24 |
 | `brood` andando | Andando de pernas abertas, balançando de um lado para o outro | #30 |
-| `crouch`, `brood`, `lookUp`, `slide`, `seat`, `cling`, `held`, `fastFall`, `jump` / `fly`, preparo do Pulo chocante | Poses fixas (o pulo muda da subida para a queda pela velocidade vertical) | |
+| `jump` / `fly` saindo de uma corrida | Pulo para a frente correndo: chuta a perna da frente ao subir, abre as pernas no alto, estica o pé da frente para o chão ao descer e amortece agachando ao pousar | #09 |
+| `crouch`, `brood`, `lookUp`, `slide`, `seat`, `cling`, `held`, `fastFall`, os outros `jump` / `fly`, preparo do Pulo chocante | Poses fixas (o pulo muda da subida para a queda pela velocidade vertical) | |
 
 - **Fase pelo chão:** a fase da caminhada avança pela distância percorrida (`humanGaitDistance`: passada dividida pela fração do ciclo em que o pé fica no chão), então o pé não escorrega. Andando de costas, a fase volta.
 - **Criança:** os comprimentos dos passos escalam com a perna (60% do adulto).
 - **Troca de movimento:** mistura de 0,14 s a partir da pose em que estava.
+- **Pulo correndo:** vale quando o pulo sai do chão com o boneco no estado de corrida, e dura até pousar (o segundo pulo no ar continua nele). As poses acompanham a velocidade vertical do pulo de verdade, sem relógio próprio. Ao pousar no chão, o próximo movimento sai da pose agachada de amortecer, em 0,26 s. Não muda a física do pulo.
 - **Olhos:** fecham junto com os da galinha (piscar, Chocar).
-- **Bicada:** vira uma cabeçada (o corpo recua no preparo e vai à frente no golpe). O alcance e o dano são os da Bicada.
+- **Bicada:** a pessoa de mão vazia não bica (Atirar é o soco forte). Quando uma Bicada chega por outro caminho (um boneco remoto de versão antiga), ela aparece como uma cabeçada.
 - **Voz:** nenhuma por enquanto (sem cacarejo).
 
 ## Itens e golpes
 
 O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é ele que carrega o item e diz onde vão as mãos, como em Pig e Ken. O item é desenhado entre o corpo e o braço da frente.
 
-- A mão da frente vai ao ponto de mão do item (Itens → Pontos, os da Chi) e a de trás ao segundo ponto, quando existe; sem item, os braços são os do movimento.
-- Item sem pontos (rifle, submetralhadora) ou com o ponto de mão fora do alcance do braço (a pistola, ajustada para a asa): a pessoa segura pelo punho do item, com o braço estendido na direção da mira.
-- Golpe de mão vazia: o da Chi (Asada), com o braço.
+- A mão da frente vai ao ponto de mão do item e a de trás ao segundo ponto, quando existe; sem item, os braços são os do movimento.
+- **Pontos Hum:** Itens → Pontos tem a aba **Hum**, com os Pontos do item para a classe Humano ([Itens na mão](../patio/held-items.md)). Sem Pontos próprios valem os do Chi.
+- Item sem pontos (rifle, submetralhadora) ou com o ponto de mão fora do alcance do braço (a pistola com os Pontos do Chi, ajustados para a asa): a pessoa segura pelo punho do item, com o braço estendido na direção da mira.
+- **Soco:** com a mão vazia, Golpe e Atirar deixam de ser asa e Bicada, como em Pig e Ken. **Golpe** dá o soco rápido, no combo; **Atirar** arma o soco forte, que carrega enquanto o botão fica apertado (o punho vai para trás e treme na carga cheia) e sai ao soltar. Os números são a ficha virtual `punchBlow` (Itens → Soco, “Humano sem item”): dano 9, alcance 84, arcos 110/110/150, forte 26 de dano e alcance 96. Zumbis e crianças usam o mesmo Soco; o Kid de uma pessoa segue as regras dos Kids.
 - Os itens ficam na altura do peito (0,4 raio de cabeça abaixo do ombro).
 
 ## Classe e ajustes
 
 - **Espécie `human`** (`lib/chicken/species.ts`): fatores sobre a galinha, editáveis na coluna **Hum** do painel Personagem (entra no Reverter para o padrão e no Salvar no game do painel). Padrão do código: escala 1,2, Pulo 1,1, empurrão recebido 0,9, sem bater asas (sem pulos extras de asa nem freio na queda), 1 pulo no ar, escala paredes como a galinha, vida igual à da Chi.
 - **Hit-area:** classe **Hum** no editor do Vestiário (padrão 70 × 236, barra de vida a 276), com as mesmas poses das outras classes.
-- **Pontos dos itens:** usa os da Chi.
+- **Pontos dos itens:** classe própria (aba Hum); sem Pontos próprios, os da Chi.
 - **Kids:** uma pessoa que vira Kid vira criança do mesmo tipo (mulher: menina; homem: menino; zumbi: criança zumbi). A aba Kids oferece as quatro crianças. O Kid se move com os ajustes da coluna Kids e é desenhado no tamanho de pessoa (escala da coluna Hum).
 
 ## Vestiário
@@ -75,7 +78,36 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 
 ## Expressões
 
-`humanFaceArt` desenha o rosto com três controles separados: humor (neutro, feliz, bravo, assustado, convencido, chocado, triste, determinado), piscar e falar. Nesta etapa o jogo usa só o neutro e o piscar.
+`humanFaceArt` desenha o rosto com três controles separados: humor (neutro, feliz, bravo, assustado, convencido, chocado, triste, determinado), piscar e falar.
+
+**Humor pela situação.** A cada quadro o motor diz o que está acontecendo com o boneco (`humanCues`) e o rosto é o da primeira situação da lista abaixo que está ativa, ou que acabou há menos tempo que a sua permanência (`humanExpression`, tabela `HUMAN_EXPRESSIONS`). Sem nenhuma, o rosto é o neutro. A ordem é a prioridade: dano vem antes de tudo, a luta antes do movimento.
+
+| Situação (gatilho) | Humor | Permanência |
+| --- | --- | --- |
+| Levou dano | chocado | 0,45 s |
+| Arremessado por explosão, enquanto está no ar | assustado | |
+| Golpe forte acontecendo | bravo, de boca aberta | 0,3 s |
+| Golpe acontecendo (Golpe, cajados, Soco, cabeçada) | bravo | 0,3 s |
+| Carga do golpe forte completa | bravo | |
+| Carregando golpe forte, arremesso ou arco | determinado | |
+| Tiro saindo (o item dá coice) | determinado | 0,4 s |
+| Pulo chocante (preparo e descida) | determinado | |
+| Mergulho (queda rápida) | determinado | |
+| Queda longa: caindo há 0,55 s ou mais | assustado | |
+| Vida abaixo de 30% | triste | |
+| Comendo ou bebendo um consumível | feliz, de boca aberta | |
+| Estado buda | feliz | |
+| Efeito do refrigerante | feliz | |
+| Sentado em instrumento fixo | feliz | |
+| Pulo correndo | feliz | |
+| Correndo | determinado | |
+| Andando agachado ou chocando | convencido | |
+
+- **Zumbis** não sentem medo, tristeza nem alegria: só mostram bravo, determinado e chocado. Nas outras situações ficam com o rosto de zumbi, e a situação seguinte da lista continua valendo.
+- **Piscar:** os olhos fecham junto com os da galinha (piscada, Chocar parado), em qualquer humor.
+- **Falar:** ao enviar uma mensagem no chat, a boca abre e fecha em três aberturas por 0,07 s por caractere (mínimo 0,6 s, máximo 4 s), por cima do humor do momento (`engine.say`, chamado pelo balão em `components/chicken/chicken-chat.tsx`). Vale também para os players remotos. O balão fica acima da cabeça da pessoa (`headTop` no estado do motor).
+- O rosto só é redesenhado quando humor, olhos ou boca mudam.
+- Escopo: todos os modos; em players remotos valem as situações que o motor remoto conhece (movimentos, golpes, item na mão), não o dano.
 
 ## Limites conhecidos
 
@@ -85,7 +117,7 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 
 ## Ainda não implementado
 
-- Etapa 2: pulo para a frente correndo (#09), poses próprias dos demais estados, pontos de mão dos itens por classe (coluna Hum em Itens) e golpes.
-- Etapa 3: expressões ligadas às situações de jogo e aos movimentos.
+- Poses próprias dos demais estados e golpes diferentes para zumbis.
+- Expressão por acertar ou derrotar um inimigo (o combate ainda não diz ao boneco de quem foi o golpe).
 - Etapa 4: editor do humanoide (esqueleto, movimentos e expressões) no Vestiário, para admin.
 - Etapa 5: variações de peças e sorteio para hordas de zumbis.

@@ -45,3 +45,23 @@ test('Ken with empty hands hits with the tail; the chicken keeps the wing and th
   hen.step({ fire: true, firePressed: true })
   assert.equal(hen.c.heavyCharging, false, 'the chicken has no strong blow with empty hands')
 })
+
+test('a person with empty hands: Golpe is the quick Soco, Atirar charges the strong one (no peck)', () => {
+  const { c, step, run } = make('human')
+  step({ melee: true })
+  assert.ok(c.swing, 'Golpe swings')
+  assert.equal(c.swing.damage, DEFAULT_ITEMS.punchBlow.meleeDamage)
+  assert.equal(c.swing.wing, true, 'a bare blow (the engine moves the arm)')
+  run(1)
+  step({ fire: true, firePressed: true })
+  assert.equal(c.heavyCharging, true, 'Atirar arms the strong blow')
+  assert.equal(c.peck, null, 'no peck')
+  run(0.5, { fire: true })
+  step()
+  assert.ok(c.swing && c.swing.heavy, 'letting go hits')
+  assert.equal(c.swing.damage, DEFAULT_ITEMS.punchBlow.heavyDamage)
+  // a Kid of a person is a Kid like the others: its species is the chick's, not the person's
+  const kid = make('chick')
+  kid.step({ melee: true })
+  assert.notEqual(kid.c.swing?.damage, DEFAULT_ITEMS.punchBlow.meleeDamage)
+})

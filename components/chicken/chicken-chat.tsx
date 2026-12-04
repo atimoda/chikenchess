@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { GripVertical, MessageCircle, Send } from "lucide-react"
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { isChickenControlsListening } from "@/lib/chicken/controls"
+import { humanTalkTime } from "@/lib/chicken/humanoid"
 import { CHAT_MAX, LOCAL_CHAT_PLAYER, getChickenChatHistory, getChickenChats, sendChickenChat, subscribeChickenChat, type ChickenChatMessage } from "@/lib/chicken/chat"
 import { cn } from "@/lib/utils"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
@@ -244,6 +245,8 @@ function ChatHistory({ bottom, open }: { bottom: number; open: boolean }) {
 function ChatBubble({ msg, engine }: { msg: ChickenChatMessage; engine: ChickenEngine | null }) {
   const ref = useRef<HTMLDivElement>(null)
   const tailRef = useRef<HTMLDivElement>(null)
+  // who has a mouth for it speaks the message (a person: lib/chicken/humanoid.ts)
+  useEffect(() => { engine?.say(humanTalkTime([...msg.text].length)) }, [engine, msg.id, msg.text])
   useEffect(() => {
     if (!engine) return
     let raf = 0
@@ -252,7 +255,7 @@ function ChatBubble({ msg, engine }: { msg: ChickenChatMessage; engine: ChickenE
       const box = ref.current, tail = tailRef.current
       if (!box || !tail) return
       const s = engine.getMotionState()
-      const h = HEAD_TOP * s.scale
+      const h = (s.headTop ?? HEAD_TOP) * s.scale
       // the head's top, turned with her when she clings to a slope or wall
       const fwd = s.face * HEAD_FWD * s.scale
       const ux = s.x + Math.sin(s.angle) * h + Math.cos(s.angle) * fwd, uy = s.y - Math.cos(s.angle) * h + Math.sin(s.angle) * fwd

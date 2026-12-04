@@ -43,7 +43,7 @@ export async function withSaveConfirm<T>(confirm: ConfirmSave, run: () => Promis
 
 // how each file is compared (as the game reads it, so keys a file lacks are not news) and its changes named
 const ITEM_KEY_LABEL: Record<string, string> = Object.fromEntries(ITEM_PARAM_META.map(m => [m.key, m.label]))
-const CLASS_WORD: Record<string, string> = { pig: 'Pig', fox: 'Ken' }
+const CLASS_WORD: Record<string, string> = { pig: 'Pig', fox: 'Ken', hum: 'Humano' }
 const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unknown; label?: (path: string[]) => string }>> = {
   items: {
     read: file => itemsDefaultsFile(itemsOver(file)),

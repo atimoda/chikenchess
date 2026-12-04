@@ -139,3 +139,89 @@ test('a person\'s class, body frame and Kid', () => {
   assert.equal(LOOK_ART.composeSet(kid), LOOK_ART.compose(LOOK_ART.breedLook('humano-menina')))
   assert.equal(H.humanSpec(B.babyArt(woman, 'sem-esta-skin')).skel, 'child')
 })
+
+test('the running leap: the front leg kicked out rising, the legs split at the top, a foot reaching down falling', () => {
+  const v = { skel: 'adult', zombiePose: false }
+  const up = H.humanLeap(v, -600), top = H.humanLeap(v, 0), down = H.humanLeap(v, 600)
+  assert.deepEqual(up, H.humanLeapPose(v, 'kick')); assert.deepEqual(top, H.humanLeapPose(v, 'fly')); assert.deepEqual(down, H.humanLeapPose(v, 'land'))
+  assert.ok(up.footF.x > 60 && up.footF.y > 40 && up.footB.y === 0)
+  assert.ok(top.footF.x - top.footB.x > 120, 'split')
+  assert.ok(down.footF.y === 0 && down.footB.y > 30)
+  // between two speeds it is between two poses, and it is the jump's pose only when the jump left from a run
+  const mid = H.humanLeap(v, 210)
+  assert.ok(mid.footB.y > top.footB.y && mid.footB.y < down.footB.y)
+  const m = { state: 'jump', moving: true, vy: -600, tilt: 0, p: 0, t: 0 }
+  assert.deepEqual(H.humanStatePose(v, { ...m, leap: true }), up)
+  assert.notDeepEqual(H.humanStatePose(v, m), up)
+  // landing she gathers: the hips come down
+  assert.ok(H.humanLeapPose(v, 'absorb').hipDrop > 35)
+  // a child's leap is shorter with its legs; a zombie keeps its arms out
+  assert.ok(near(H.humanLeapPose({ skel: 'child', zombiePose: false }, 'fly').footF.x, top.footF.x * 0.6, 1e-6))
+  assert.ok(H.humanLeapPose({ skel: 'adult', zombiePose: true }, 'fly').armF.a > 60)
+  for (const key of ['kick', 'fly', 'land', 'absorb']) for (const n of Object.values(H.humanSolve(H.HUMAN_SKEL.adult, H.humanLeapPose(v, key))).flat()) assert.ok(Number.isFinite(n), key)
+})
+
+test('a person holds items by her own Pontos (Hum); with none, by Chi\'s', () => {
+  const I = loadTs('lib/pigchicken/items.ts')
+  assert.equal(I.pointClassOf('human'), 'hum'); assert.equal(I.pointClassOf('chick'), 'chi')
+  assert.deepEqual([...I.POINT_CLASSES], ['pig', 'fox', 'hum'])
+  const pistol = I.DEFAULT_ITEMS.pistol
+  assert.equal(I.classItem(pistol, 'hum'), pistol)
+  // Pig's Pontos are not a person's (her arms are others): she keeps Chi's until she has her own
+  const withPig = { ...pistol, classPoints: { pig: { ...I.pointsOf(pistol), handX: 33 } } }
+  assert.equal(I.classItem(withPig, 'hum').handX, pistol.handX); assert.equal(I.classItem(withPig, 'fox').handX, 33)
+  const withHum = { ...withPig, classPoints: { ...withPig.classPoints, hum: { ...I.pointsOf(pistol), handX: 4, handOn: true } } }
+  assert.equal(I.classItem(withHum, 'hum').handX, 4); assert.equal(I.classItem(withHum, 'pig').handX, 33); assert.equal(I.classItem(withHum, 'chi').handX, pistol.handX)
+  // the Soco is hers alone: a blow like the chain's and the tail's, never an item to carry
+  assert.ok(I.ITEM_IDS.includes('punchBlow')); assert.equal(I.DEFAULT_ITEMS.punchBlow.mag, 0)
+})
+
+test('her face follows the situation: the first cue in priority order, lingering blows, and a neutral face with none', () => {
+  const v = { zombieFace: false }
+  const face = (sit, clock = {}, dt = 0.016) => H.humanExpression(H.humanCueStep(clock, H.humanCues({ state: 'idle', gait: null, ...sit }), dt), v)
+  assert.deepEqual(face({}), { cue: null, mood: 'neutral', talk: 0 })
+  // movements
+  assert.equal(face({ state: 'run', gait: 'run' }).mood, 'determined')
+  assert.equal(face({ state: 'jump', gait: null, leap: true }).mood, 'happy')
+  assert.equal(face({ state: 'crouch', gait: 'crouch' }).mood, 'smug'); assert.equal(face({ state: 'brood', gait: 'brood' }).mood, 'smug')
+  assert.equal(face({ state: 'fastFall', leap: true, fallT: 2 }).cue, 'dive')
+  assert.equal(face({ state: 'jump', fallT: H.HUMAN_FALL_SCARE - 0.01 }).cue, null); assert.equal(face({ state: 'jump', fallT: H.HUMAN_FALL_SCARE }).mood, 'scared')
+  assert.equal(face({ state: 'shock' }).cue, 'slam')
+  // the fight comes before the movement, and damage before all
+  assert.deepEqual(face({ state: 'run', gait: 'run', swing: true }), { cue: 'swing', mood: 'angry', talk: 0 })
+  assert.deepEqual(face({ swing: true, heavy: true }), { cue: 'heavy', mood: 'angry', talk: 1 })
+  assert.equal(face({ charge: 0.4 }).mood, 'determined'); assert.equal(face({ charge: 1 }).mood, 'angry'); assert.equal(face({ charge: null }).cue, null)
+  assert.equal(face({ fire: true }).cue, 'fire'); assert.equal(face({ blast: true, fallT: 1 }).cue, 'blast')
+  assert.equal(face({ swing: true, heavy: true, hurt: true, hp: 0.1 }).mood, 'shocked')
+  assert.equal(face({ hp: H.HUMAN_WEAK_HP - 0.01 }).mood, 'sad'); assert.equal(face({ hp: H.HUMAN_WEAK_HP }).cue, null)
+  assert.equal(face({ eat: true }).talk, 0.8); assert.equal(face({ calm: true }).mood, 'happy'); assert.equal(face({ fizz: true }).mood, 'happy'); assert.equal(face({ seat: true }).mood, 'happy')
+  // a blow's face stays a moment after it, then what she is doing shows again
+  const clock = {}
+  assert.equal(face({ swing: true }, clock).cue, 'swing')
+  assert.equal(face({ state: 'run', gait: 'run' }, clock, 0.2).cue, 'swing')
+  assert.equal(face({ state: 'run', gait: 'run' }, clock, 0.2).cue, 'run')
+  // damage: shocked for a moment, then (low on health) sad
+  const hit = {}
+  assert.equal(face({ hurt: true, hp: 0.2 }, hit).cue, 'hurt'); assert.equal(face({ hp: 0.2 }, hit, 0.3).cue, 'hurt'); assert.equal(face({ hp: 0.2 }, hit, 0.3).cue, 'weak')
+  // every cue has a mood that exists, and the priority list holds them all once
+  assert.deepEqual([...H.HUMAN_CUES].sort(), Object.keys(H.HUMAN_EXPRESSIONS).sort())
+  for (const c of H.HUMAN_CUES) assert.ok(H.HUMAN_MOODS[H.HUMAN_EXPRESSIONS[c].mood], c)
+})
+
+test('a zombie shows only the faces of a fight; speaking opens and closes the mouth in steps', () => {
+  const z = { zombieFace: true }
+  const face = sit => H.humanExpression(H.humanCueStep({}, H.humanCues({ state: 'idle', gait: null, ...sit }), 0.016), z)
+  for (const sit of [{ leap: true }, { hp: 0.1 }, { fallT: 3 }, { blast: true }, { gait: 'brood', state: 'brood' }, { eat: true }]) assert.equal(face(sit).mood, 'neutral')
+  assert.equal(face({ swing: true }).mood, 'angry'); assert.equal(face({ hurt: true }).mood, 'shocked'); assert.equal(face({ gait: 'run', state: 'run' }).mood, 'determined')
+  // what it does not feel does not hide what comes next in the list
+  assert.equal(face({ hp: 0.1, gait: 'run', state: 'run' }).cue, 'run')
+  // the mouth of who speaks
+  const steps = new Set()
+  for (let t = 0; t < 2; t += 1 / 60) steps.add(H.humanTalk(t))
+  assert.deepEqual([...steps].sort(), [0, 0.5, 1])
+  assert.equal(H.humanTalkTime(1), 0.6); assert.ok(near(H.humanTalkTime(20), 1.4, 1e-9)); assert.equal(H.humanTalkTime(140), 4)
+  // each mood, blink and talk draws a face of its own
+  const spec = { skin: '#dba06f', ink: '#2b1a14', zombieFace: false }
+  const arts = new Set(Object.keys(H.HUMAN_MOODS).flatMap(mood => [H.humanFaceArt(spec, { mood }), H.humanFaceArt(spec, { mood, blink: 1 }), H.humanFaceArt(spec, { mood, talk: 1 })]))
+  assert.equal(arts.size, Object.keys(H.HUMAN_MOODS).length * 3)
+})

@@ -134,6 +134,103 @@ export function humanFaceArt(v: Pick<HumanSpec, 'skin' | 'ink' | 'zombieFace'>, 
   return s + `<g transform="translate(${MOUTH[0]} ${MOUTH[1]})">${mouth}</g>`
 }
 
+// ---------- expressions by situation ----------
+// What happens to her in the game picks her mood. The cues are in priority order: the first one that is on (or was
+// until `linger` seconds ago) gives the face; with none, the neutral one. `talk` opens the mouth with the mood.
+export type HumanCue = 'hurt' | 'blast' | 'heavy' | 'swing' | 'charged' | 'charge' | 'fire' | 'slam' | 'dive' | 'fall' | 'weak' | 'eat' | 'calm' | 'fizz' | 'seat' | 'leap' | 'run' | 'sneak'
+export type HumanCueDef = { mood: HumanMood; talk?: number; linger?: number }
+export const HUMAN_CUES: HumanCue[] = ['hurt', 'blast', 'heavy', 'swing', 'charged', 'charge', 'fire', 'slam', 'dive', 'fall', 'weak', 'eat', 'calm', 'fizz', 'seat', 'leap', 'run', 'sneak']
+export const HUMAN_EXPRESSIONS: Record<HumanCue, HumanCueDef> = {
+  hurt: { mood: 'shocked', linger: 0.45 },
+  blast: { mood: 'scared' },
+  heavy: { mood: 'angry', talk: 1, linger: 0.3 },
+  swing: { mood: 'angry', linger: 0.3 },
+  charged: { mood: 'angry' },
+  charge: { mood: 'determined' },
+  fire: { mood: 'determined', linger: 0.4 },
+  slam: { mood: 'determined' },
+  dive: { mood: 'determined' },
+  fall: { mood: 'scared' },
+  weak: { mood: 'sad' },
+  eat: { mood: 'happy', talk: 0.8 },
+  calm: { mood: 'happy' },
+  fizz: { mood: 'happy' },
+  seat: { mood: 'happy' },
+  leap: { mood: 'happy' },
+  run: { mood: 'determined' },
+  sneak: { mood: 'smug' },
+}
+/** A long fall: how long she has been coming down before she gets scared (seconds). */
+export const HUMAN_FALL_SCARE = 0.55
+/** Low health: the share of her health under which she looks sad. */
+export const HUMAN_WEAK_HP = 0.3
+// what the engine knows of her this frame
+export type HumanSituation = {
+  state: string; gait: HumanGaitId | null; leap?: boolean
+  /** she took damage in this frame */
+  hurt?: boolean
+  /** thrown by a blast, still in the air */
+  blast?: boolean
+  /** a blow going (Golpe, a staff's, the Soco), and whether it is the strong one */
+  swing?: boolean; heavy?: boolean
+  /** a strong blow, a throw or a bow being charged: 0..1, or null with none */
+  charge?: number | null
+  /** a shot going off (the held item kicking back) */
+  fire?: boolean
+  /** seconds she has been falling */
+  fallT?: number
+  /** her health left, 0..1 */
+  hp?: number
+  eat?: boolean; calm?: boolean; fizz?: boolean; seat?: boolean
+}
+/** The cues that are on in this situation. */
+export function humanCues(s: HumanSituation): HumanCue[] {
+  const on: HumanCue[] = []
+  if (s.hurt) on.push('hurt')
+  if (s.blast) on.push('blast')
+  if (s.swing) on.push(s.heavy ? 'heavy' : 'swing')
+  if (s.charge != null) on.push(s.charge >= 1 ? 'charged' : 'charge')
+  if (s.fire) on.push('fire')
+  if (s.state === 'shock') on.push('slam')
+  if (s.state === 'fastFall') on.push('dive')
+  else if ((s.fallT ?? 0) >= HUMAN_FALL_SCARE) on.push('fall')
+  if ((s.hp ?? 1) < HUMAN_WEAK_HP) on.push('weak')
+  if (s.eat) on.push('eat')
+  if (s.calm) on.push('calm')
+  if (s.fizz) on.push('fizz')
+  if (s.seat) on.push('seat')
+  if (s.leap && s.state !== 'fastFall') on.push('leap')
+  if (s.gait === 'run') on.push('run')
+  if (s.gait === 'crouch' || s.gait === 'brood') on.push('sneak')
+  return on
+}
+/** Seconds since each cue was last on (0: on now), stepped by `dt` with the cues on in this frame. */
+export type HumanCueClock = Partial<Record<HumanCue, number>>
+export function humanCueStep(clock: HumanCueClock, on: HumanCue[], dt: number) {
+  for (const c of HUMAN_CUES) { const ago = clock[c]; if (ago !== undefined) clock[c] = ago + dt }
+  for (const c of on) clock[c] = 0
+  return clock
+}
+// a zombie feels no fear, sadness or joy: only the faces of a fight show on it
+const ZOMBIE_MOODS: HumanMood[] = ['angry', 'determined', 'shocked']
+/** The face of this moment: the first cue in priority order that is on or still lingering. */
+export function humanExpression(clock: HumanCueClock, v: Pick<HumanSpec, 'zombieFace'>, table: Record<HumanCue, HumanCueDef> = HUMAN_EXPRESSIONS): { cue: HumanCue | null; mood: HumanMood; talk: number } {
+  for (const c of HUMAN_CUES) {
+    const ago = clock[c], d = table[c]
+    if (ago === undefined || ago > (d.linger ?? 0)) continue
+    if (v.zombieFace && !ZOMBIE_MOODS.includes(d.mood)) continue
+    return { cue: c, mood: d.mood, talk: d.talk ?? 0 }
+  }
+  return { cue: null, mood: 'neutral', talk: 0 }
+}
+/** Speaking (a chat message): how open the mouth is `t` seconds into it, in three steps so the face is redrawn little. */
+export function humanTalk(t: number) {
+  const w = Math.sin(t * Math.PI * 2 * 4.5) * 0.6 + Math.sin(t * Math.PI * 2 * 7.3) * 0.4
+  return w > 0.35 ? 1 : w > -0.25 ? 0.5 : 0
+}
+/** How long she speaks a message of `chars` characters (seconds). */
+export const humanTalkTime = (chars: number) => Math.min(4, Math.max(0.6, chars * 0.07))
+
 // hair and hats, in head units; back: behind the head, front: over it
 function hairArt(h: HumanHair) {
   const c = h.color, z = !!h.messy
@@ -376,10 +473,34 @@ export function humanGait(id: HumanGaitId, p: number, v: Pick<HumanSpec, 'skel' 
   return pose
 }
 
+// The running leap (walk cycle #09 of the catalogue): a jump that leaves the ground from a run. Its poses go with the
+// jump the engine makes, not with a clock: the front leg kicked out as she rises, the legs split at the top, the
+// front foot reaching for the ground as she comes down; landing, she gathers (absorb) before the run takes over.
+// Feet from the root, which is in the air with her: [x, y, pitch]; arms: [a, b]
+type LeapKey = { hipDrop: number; lean: number; head: number; footF: [number, number, number]; footB: [number, number, number]; armF: [number, number]; armB: [number, number] }
+export type HumanLeapKey = 'kick' | 'fly' | 'land' | 'absorb'
+export const HUMAN_LEAP: Record<HumanLeapKey, LeapKey> = {
+  kick: { hipDrop: 0, lean: -14, head: 6, footF: [88, 56, -22], footB: [-34, 0, 34], armF: [-62, 18], armB: [82, 24] },
+  fly: { hipDrop: 0, lean: -8, head: 4, footF: [86, 24, -10], footB: [-56, 20, 62], armF: [-40, 20], armB: [112, 16] },
+  land: { hipDrop: 4, lean: 8, head: 0, footF: [46, 0, -12], footB: [-52, 42, 66], armF: [36, 30], armB: [-30, 26] },
+  absorb: { hipDrop: 42, lean: 30, head: -14, footF: [16, 0, 0], footB: [-30, 14, 40], armF: [58, 44], armB: [34, 46] },
+}
+/** One pose of the running leap (a zombie keeps its arms out). */
+export function humanLeapPose(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, key: HumanLeapKey): HumanPose {
+  const K = HUMAN_LEAP[key], k = lenK(HUMAN_SKEL[v.skel]), f = (a: [number, number, number]) => foot(a[0] * k, a[1] * k, a[2])
+  return { rootLift: 0, hipDx: 0, hipDrop: K.hipDrop * k, lean: K.lean + (v.zombiePose ? 8 : 0), head: K.head + (v.zombiePose ? ZPOSE.head : 0), footF: f(K.footF), footB: f(K.footB),
+    armF: v.zombiePose ? { ...ZPOSE.armF } : { a: K.armF[0], b: K.armF[1] }, armB: v.zombiePose ? { ...ZPOSE.armB } : { a: K.armB[0], b: K.armB[1] } }
+}
+/** The running leap at a vertical speed (px/s, up is negative): kick, the top, reaching down. */
+export function humanLeap(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, vy: number): HumanPose {
+  const s = clamp(vy / 420, -1, 1)
+  return humanBlend(humanLeapPose(v, 'fly'), humanLeapPose(v, s < 0 ? 'kick' : 'land'), smooth(Math.abs(s)))
+}
+
 // What the engine's state asks of the body. state: the engine's (motion-state.ts, plus 'cling', 'seat', 'held' and
 // 'shock', the shocking jump's preparation); moving: over the standing speed; vy: px/s, up is negative; tilt: the
-// lean a grab on a wall asks for (degrees); p: the gait's phase; t: seconds
-export type HumanMotion = { state: string; moving: boolean; vy: number; tilt: number; p: number; t: number }
+// lean a grab on a wall asks for (degrees); p: the gait's phase; t: seconds; leap: this jump left the ground from a run
+export type HumanMotion = { state: string; moving: boolean; vy: number; tilt: number; p: number; t: number; leap?: boolean }
 /** The gait a state walks with, if it walks. */
 export function humanGaitOf(v: Pick<HumanSpec, 'zombiePose'>, state: string, moving: boolean): HumanGaitId | null {
   if (state === 'run') return 'run'
@@ -405,6 +526,7 @@ export function humanStatePose(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, m: Hum
     case 'held': return P({ rootLift: 0, hipDrop: 0, lean: 0, head: 8, footF: foot(-2 * k, 6 * k, 30), footB: foot(6 * k, 8 * k, 34), ...arms([150, 10], [164, 8]) })
     case 'fastFall': return P({ hipDrop: 0, lean: 4, head: 10, footF: foot(0, 8 * k, 38), footB: foot(6 * k, 10 * k, 40), ...arms([168, 6], [176, 4]) })
     case 'jump': case 'fly': {
+      if (m.leap) return humanLeap(v, m.vy)
       // rising: knees up, arms thrown up; falling: legs reaching down, arms out
       const up = clamp(-m.vy / 500, -1, 1), u = (up + 1) / 2
       return P({ hipDrop: 0, lean: lerp(-4, 8, u), head: lerp(8, -6, u),
