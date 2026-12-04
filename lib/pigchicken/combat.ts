@@ -46,6 +46,7 @@ import { starPath, starPoint, starCellAt } from './star-grid'
 import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type StarHand, type StarRun } from './star-play'
 import { DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
+import { droneNote, droneStrum } from './balalaika'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
 import { chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type PitchSet } from './music'
@@ -627,6 +628,11 @@ export function createCombat() {
     for (const b of last.bullets) if (b.orbit) b.orbit.left = 0
     hangBalls.get(id)!.delete(ball)
   }
+  // ---------- Tremolo de rasgueado (lib/pigchicken/balalaika.ts) ----------
+  // each player's next strum (up: true) and the notes of its last one still ringing, which the next strum of the
+  // tremolo damps (the same strings struck again)
+  const strumUps = new Map<string, boolean>()
+  const strumRings = new Map<string, Held[]>()
   // ---------- Notas do glissando (lib/pigchicken/gliss-float.ts) ----------
   // each player's notes floating round her while the charge goes on
   const glissFloats = new Map<string, Bullet[]>()
@@ -718,7 +724,7 @@ export function createCombat() {
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload || breathOn(d)) startReload() } return }
-    const shot = shoot(muzzle, spreadDeg, 1, ctx, SUSTAIN_SPEED, true, tied)
+    const shot = shoot(muzzle, spreadDeg, 1, ctx, SUSTAIN_SPEED, true, false, tied)
     next.voices = shot.voices; next.bullets = shot.bullets
   }
   // Fôlego: the note held spends breath (louder dynamics faster); with none left it is let go and she breathes in
@@ -1802,9 +1808,12 @@ export function createCombat() {
   // one shot: `power` (0..1) scales speed in charge mode; pellets spread evenly across the cone
   // the notes of one shot: the aim picks the note inside the chord (or scale); the arpeggiator, the phrase,
   // the strum and the glissando walk from there
-  function shotNotes(d: ItemDef, n: number) {
+  // (Tremolo de rasgueado: an up strum plays the chord's notes the other way round)
+  function shotNotes(d: ItemDef, n: number, up = false) {
     const t = tones(d), base = t.note()
-    if (n > 1) return Array.from({ length: n }, (_, i) => t.walk(base, Math.floor(n / 2) - i, 'chord'))
+    // Bordão: the aim's note and the open strings on the zone's fifth (down: the open strings first)
+    if (n > 1 && d.drone) return droneStrum(base, droneNote(music.zone.root, d.octave), n, up)
+    if (n > 1) { const chord = Array.from({ length: n }, (_, i) => t.walk(base, Math.floor(n / 2) - i, 'chord')); return up ? chord.reverse() : chord }
     if (d.gliss) return [base] // the glissando's notes already played while the aim was dragged
     if (sustainOn(d)) return [base] // a sustained note: the one under the aim, held
     let off = 0
@@ -2071,8 +2080,10 @@ export function createCombat() {
   // speedPower: the speed's own factor (Carga em glissando: the aim's reach), otherwise `power`. Returns the direction
   // and speed of its first shot
   // sustained: a Nota sustentada no clique (its notes ring until let go and fly slowly with a trail; sent online then)
+  // roll: a strum of the Tremolo de rasgueado after the press's (not pulled to the grid: the tremolo keeps its own
+  // pace; it damps the last strum's notes)
   // tied: the sustained note comes in legato (Ligadura), with no attack
-  function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false, tied = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
+  function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false, roll = false, tied = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
     const h = held()!, d = staged(items[h.item])
     const mx = muzzle.x, my = muzzle.y
     const n = Math.max(1, Math.round(d.pellets))
@@ -2093,11 +2104,18 @@ export function createCombat() {
     if (ball >= 0 && hp.hangChoke) cutBall(active, ball)
     // the Flauta tripla's other pipes (the drone, the harmony pipe) sounding with the melody: all blown together
     let pipes: number[] = []
+    // Tremolo de rasgueado: this strum's direction (a press is always down, then by turns)
+    const strummed = d.instrument && d.strumRoll && !pz && !sustained
+    const up = strummed && roll && !!strumUps.get(active)
+    if (strummed) {
+      strumUps.set(active, !up)
+      if (roll) for (const h of strumRings.get(active) ?? []) h.stop(0.03)
+    }
     if (d.instrument) {
-      notes = shotNotes(d, n)
+      notes = shotNotes(d, n, up)
       pipes = n === 1 && !pz && !sustained ? tones(d).voices(notes[0]) : []
       const g = music.toGrid()
-      at = !sustained && d.quantize && quantizeAll && g * 1000 <= d.quantWindow ? g : 0
+      at = !sustained && !roll && d.quantize && quantizeAll && g * 1000 <= d.quantWindow ? g : 0
       if (music.offBeat() < 0.07) {
         bonus = d.beatBonus
         if (bonusTextT <= 0 && bonus > 1) { texts.push({ x: mx, y: my - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
@@ -2108,6 +2126,7 @@ export function createCombat() {
         pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
       }
     }
+    if (strummed) strumRings.set(active, rung.slice())
     const lead: Bullet[] = [] // the melody's note in the air (the other pipes' fly beside it)
     const rang = ball >= 0 ? { held: rung, bullets: [] as Bullet[] } : null
     if (rang) ballsOf(active).set(ball, rang)
@@ -3783,7 +3802,7 @@ export function createCombat() {
       }
       loadouts.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
       // (her spinning notes go with her)
-      hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); endSustain(id, true)
+      hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); endSustain(id, true)
       for (const f of freed) if (f.owner === id && f.away === null) { letGo(f); f.away = 0 }
     },
     // the players in a portal this frame (by player; world px), for their souls flying free
@@ -4721,6 +4740,8 @@ export function createCombat() {
         else if (sustainOn(d)) stepSustain(h, d, input, muzzle, spreadDeg, ctx, dt)
         else if (reloadT > 0) { if (input.firePressed) reloadingDry() }
         else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload) startReload(); else addText(origin.x, origin.y - 40, tr('vazio'), '#aaaaaa') } }
+        // Tremolo de rasgueado: Atirar held strums again at the Cadência (Velocidade do tremolo)
+        else if (d.fireMode === 'semi' && d.instrument && d.strumRoll) { if (input.fire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx, undefined, false, !input.firePressed && prevFire) }
         else if (d.fireMode === 'semi') { if (input.firePressed && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }
         // on release: aim with the button held, the shot leaves when it is let go
         else if (d.fireMode === 'release') { if (!input.fire && prevFire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }

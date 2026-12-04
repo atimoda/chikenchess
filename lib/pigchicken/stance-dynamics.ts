@@ -76,11 +76,12 @@ export function bindStance(b: MoveBinds, jumpFor: number): Stance {
 
 // ---------- an instrument's table ----------
 // the numbers of an instrument a stance may change (keys of ItemDef; limits and units are the Itens panel's own)
-export const STANCE_PARAMS = ['pellets', 'strum', 'noteLen', 'octave', 'arpRate', 'meleeNotes', 'ringNotes', 'vibratoDepth', 'vibratoRate', 'tremolo', 'speed', 'damage', 'stun', 'recoilPush'] as const
+export const STANCE_PARAMS = ['pellets', 'strum', 'rate', 'noteLen', 'octave', 'arpRate', 'meleeNotes', 'ringNotes', 'vibratoDepth', 'vibratoRate', 'tremolo', 'speed', 'damage', 'stun', 'recoilPush'] as const
 export type StanceParam = (typeof STANCE_PARAMS)[number]
 export const isStanceParam = (v: unknown): v is StanceParam => typeof v === 'string' && (STANCE_PARAMS as readonly string[]).includes(v)
-// the names that differ from the Itens panel's when the item is an instrument
-export const STANCE_PARAM_LABELS: Partial<Record<StanceParam, string>> = { pellets: msg('Notas simultâneas'), speed: msg('Velocidade da nota') }
+// the names that differ from the Itens panel's when the item is an instrument (the Cadência is the Tremolo de
+// rasgueado's speed: strums per second while Atirar is held)
+export const STANCE_PARAM_LABELS: Partial<Record<StanceParam, string>> = { pellets: msg('Notas simultâneas'), speed: msg('Velocidade da nota'), rate: msg('Velocidade do tremolo') }
 // one stance of an instrument: the dynamic of its notes and the numbers it changes while she is in it (a list, in
 // the order of STANCE_PARAMS, one entry per number: the panels' saved levels keep a list whole, lib/pigchicken/
 // patio-tuning.ts)
