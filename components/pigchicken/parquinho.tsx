@@ -50,7 +50,7 @@ import { playBirdSong } from "@/lib/pigchicken/bird-song"
 import { songVolume } from "@/lib/pigchicken/soul-acts"
 import { ZONES, chordName, droneOf, zoneLabel, type Zone } from "@/lib/pigchicken/music"
 import { Movable, useTouchControls, useTouchLayout } from "@/components/chicken/chicken-layer"
-import { getTouchLayout } from "@/lib/chicken/touch-layout"
+import { getTouchLayout, touchOffset } from "@/lib/chicken/touch-layout"
 import { zoneFall, zoneSlam } from "@/lib/pigchicken/zone-slam"
 import { SCENE_W, WORLD_GROUND_Y, WORLD_TOP, cameraYRange, cameraYStep, sceneAt, templeScene, villageScene, worldScenes } from "@/lib/pigchicken/world"
 import { LIMIT_BORDER, LIMIT_BORDER_COLOR } from "@/lib/chicken/limits"
@@ -94,6 +94,7 @@ import { holdLayer, liveCamera, moveLiveCamera, setCameraRestY, worldTransform }
 import { FollowLayer, LayoutColliders, LayoutLayerView, PatioTreeStyles } from "@/components/pigchicken/patio-layout"
 import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
+import { atPortal } from "@/lib/chicken/portal"
 import { HouseDusk, useHouseDuskFilter } from "@/components/pigchicken/house-dusk"
 import { GONG_X, STAGES as TEMPLE_STAGES, createTemple, type TempleIO } from "@/lib/pigchicken/temple"
 import { TEMPLE_IDLE, playNoteStageSound, playsTempleMusic, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
@@ -423,7 +424,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
   const showTouch = useTouchControls(controls?.touch ?? "auto")
   const showTouchRef = useRef(showTouch)
   showTouchRef.current = showTouch
-  const { editing } = useTouchLayout()
+  const { editing, offsets: touchOffsets } = useTouchLayout()
 
   useEffect(() => {
     if (!engine) return
@@ -1051,8 +1052,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         playZones = allZones()
       }
       // the button stays while Pegar is held, so holding it while walking keeps taking items
-      // (next to a free Harpa it sits her at it; sitting, it gets her up)
-      const offer: GrabOffer = p1Seated ? "stand" : combat.hover ? "take" : combat.hoverOwned ? "equip" : combat.seatNear ? "sit" : offerShown && offerShown !== "stand" && engine.peekActions().grab ? offerShown : ""
+      // (next to a free Harpa it sits her at it; sitting, it gets her up; in a portal or at a house's door, Usar is the
+      // same command: it takes her through)
+      const offer: GrabOffer = p1Seated ? "stand" : combat.hover ? "take" : combat.hoverOwned ? "equip" : combat.seatNear ? "sit" : atPortal(engine) ? "portal" : houseRoomsStore.doorOf("p1") ? "door" : offerShown && offerShown !== "stand" && engine.peekActions().grab ? offerShown : ""
       if (offer !== offerShown) { offerShown = offer; setGrabOffer(offer) }
       // where what Pegar offers sits on the screen (a click or a tap on it is Pegar): the item at her feet (or the one she
       // carries), else the fixed instrument next to her, else the Baú in reach. World px around its foot, like the camera
@@ -2492,7 +2494,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
           In edit mode the Movable's drag handle covers it, so moving the bar never equips. */}
       {engine && (() => {
         const labels = barLabels(controls, devices, lifted)
-        const g = invGeom(0, invGroups, !lifted, undefined, undefined, undefined, !!labels?.some(Boolean), invCur, controls?.inventory.align)
+        // the same place as the drawing: where the player dragged the bar to, kept on the screen (invGeom). The Movable
+        // adds the saved offset itself, so its own place goes without it
+        const barId = lifted ? "inventory" : "inventoryBar", moved = touchOffset(touchOffsets, barId)
+        const g = invGeom(0, invGroups, !lifted, moved, undefined, undefined, !!labels?.some(Boolean), invCur, controls?.inventory.align)
+        const left = g.x - (moved?.x ?? 0)
         // the pointer's place along the bar (px from its left end), from any slot's button
         const slotAt = (e: ReactPointerEvent<HTMLButtonElement>) => barSlotAt(g.xs, g.size, e.clientX - (e.currentTarget.parentElement?.getBoundingClientRect().left ?? 0))
         const end = (e: ReactPointerEvent<HTMLButtonElement>, drop: boolean) => {
@@ -2505,9 +2511,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         }
         return (
           <Movable
-            id={lifted ? "inventory" : "inventoryBar"}
+            id={barId}
             className="pointer-events-none fixed z-[190]"
-            style={lifted ? { left: g.x, top: invRowY(0), width: g.w, height: g.size } : { left: g.x, bottom: BAR.bottom + BAR.tab, width: g.w, height: g.size }}
+            style={lifted ? { left, top: invRowY(0), width: g.w, height: g.size } : { left, bottom: BAR.bottom + BAR.tab, width: g.w, height: g.size }}
           >
             {!editing && !invEmpty && !chessHidesBar && (
               <div data-chicken-ignore role="toolbar" aria-label={t("Inventário: clique para equipar, arraste para mudar a ordem")} className="relative h-full w-full">
@@ -2566,8 +2572,8 @@ const STICK = 112, KNOB = 48, STICK_BOTTOM = 64 + 112 + 24, FIRE_AT = 0.85
 
 // what the on-screen Pegar button offers now: take the item at her feet, equip the one she already carries, sit at
 // the Harpa next to her, or get up from it
-type GrabOffer = "" | "take" | "equip" | "sit" | "stand"
-const GRAB_LABELS: Record<Exclude<GrabOffer, "">, string> = { take: msg("Pegar"), equip: msg("Equipar"), sit: msg("Tocar"), stand: msg("Sair") }
+type GrabOffer = "" | "take" | "equip" | "sit" | "stand" | "portal" | "door"
+const GRAB_LABELS: Record<Exclude<GrabOffer, "">, string> = { take: msg("Pegar"), equip: msg("Equipar"), sit: msg("Tocar"), stand: msg("Sair"), portal: msg("Portal"), door: msg("Porta") }
 
 function TouchAimStick({ engine, aimRef, throwAimRef, punchRef, tapRef, jogRef, bottom, grabOffer, showStick }: { engine: ChickenEngine; aimRef: React.MutableRefObject<Stick | null>; throwAimRef: React.MutableRefObject<Stick | null>; punchRef: PunchDraw; tapRef: React.MutableRefObject<number>; jogRef: React.MutableRefObject<Stick | null>; bottom: number; grabOffer: GrabOffer; showStick: boolean }) {
   const t = useT()
@@ -2643,7 +2649,8 @@ function TouchAimStick({ engine, aimRef, throwAimRef, punchRef, tapRef, jogRef, 
   return (
     <div data-chicken-ignore className="pointer-events-none fixed inset-0 z-[206] select-none" style={{ touchAction: "none" }}>
       <div className="absolute flex items-center gap-3" style={{ right: 20, bottom, height: STICK }}>
-        {/* standing on an item: grab it (blue) or equip the one she already carries (grey) */}
+        {/* standing on an item: grab it (blue) or equip the one she already carries (grey); in a portal or at a
+            house's door: go through it */}
         {(grabOffer || editing) && <Movable id="grab" className="absolute" style={{ right: 184, top: (STICK - 48) / 2 }}>{button(t(GRAB_LABELS[grabOffer || "take"]), "grab", grabOffer === "equip" ? "border-[#9aa0a8] bg-[#9aa0a8]/20 text-white" : "border-[#4cc9f0] bg-[#4cc9f0]/20 text-white")}</Movable>}
         <div className="relative flex flex-col gap-2">
           <Movable id="melee" className="relative"><TouchPunchButton engine={engine} drawRef={punchRef} /></Movable>

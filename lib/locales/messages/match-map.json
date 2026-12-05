@@ -249,6 +249,7 @@
  "Pegar": {"pt": "Pegar", "en": "Pick up", "es": "Recoger", "zh": "拾取", "hi": "उठाएँ", "ja": "拾う", "ru": "Подобрать", "fr": "Ramasser"},
  "Equipar": {"pt": "Equipar", "en": "Equip", "es": "Equipar", "zh": "装备", "hi": "लैस करें", "ja": "装備", "ru": "Экипировать", "fr": "Équiper"},
  "Sair": {"pt": "Sair", "en": "Leave", "es": "Salir", "zh": "离开", "hi": "बाहर निकलें", "ja": "降りる", "ru": "Встать", "fr": "Quitter"},
+ "Portal": {"pt": "Portal", "en": "Portal", "es": "Portal", "zh": "传送门", "hi": "पोर्टल", "ja": "ポータル", "ru": "Портал", "fr": "Portail"},
  "Analógico de mira": {"pt": "Analógico de mira", "en": "Aim stick", "es": "Palanca de puntería", "zh": "瞄准摇杆", "hi": "एम स्टिक", "ja": "エイムスティック", "ru": "Стик прицеливания", "fr": "Stick de visée"},
  "Roda": {"pt": "Roda", "en": "Wheel", "es": "Rueda", "zh": "轮盘", "hi": "व्हील", "ja": "ホイール", "ru": "Колесо", "fr": "Roue"},
  "Punch": {"pt": "Golpe", "en": "Punch", "es": "Puñetazo", "zh": "出拳", "hi": "मुक्का", "ja": "パンチ", "ru": "Удар", "fr": "Coup de poing"},

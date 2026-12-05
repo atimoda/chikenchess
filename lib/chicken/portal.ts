@@ -18,11 +18,17 @@ export function touchesPortal(body: PortalBody, circle: PortalCircle, alreadyTou
   return Math.abs(dx) < circle.r * .55 * k && Math.abs(dy) < circle.r * .95 * k && Math.hypot(dx, dy) < circle.r
 }
 
+const OFFER_FRESH_MS = 500
+const clock = () => (typeof performance === 'undefined' ? Date.now() : performance.now())
+
 export function createPortalGate() {
-  let blocked = false, touching = false, wasUsing = false
+  let blocked = false, touching = false, wasUsing = false, seenAt = -Infinity
   return {
     block() { blocked = true; touching = false },
+    // Usar would take her in now (a portal that left the page stops counting once its updates stop)
+    offers: (now: number) => touching && now - seenAt < OFFER_FRESH_MS,
     update(body: PortalBody, circle: PortalCircle, using: boolean, enabled = true, walkingHere = false) {
+      seenAt = clock()
       const transiting = body.state === 'portal' || body.state === 'portalArrival'
       const overlaps = overlapsPortal(body, circle)
       if (transiting && overlaps) blocked = true
@@ -43,6 +49,12 @@ export function portalGate(actor: object, id: string) {
   let gate = entries.get(id)
   if (!gate) { gate = createPortalGate(); entries.set(id, gate) }
   return gate
+}
+// She stands in a portal that Usar would take her into: what the on-screen Usar button offers (touch)
+export function atPortal(actor: object, now = clock()) {
+  const entries = gates.get(actor)
+  if (entries) for (const gate of entries.values()) if (gate.offers(now)) return true
+  return false
 }
 
 export function markPortalArrival(destination: string) {

@@ -48,7 +48,7 @@ export function HouseDoors({ engine, extras, elements, screens, editing }: {
       const { rooms, portals, editing } = live.current
       if (mapped !== rooms) { mapped = rooms; byId = new Map(rooms.map(room => [room.id, room])) }
       const actors: [string, ChickenEngine][] = [["p1", engine], ...extras.current.entries()]
-      const doors: string[] = []
+      const doors = new Map<string, string>()
       for (const [who, eng] of actors) {
         const st = eng.getMotionState()
         const body = { x: st.x + liveCamera.x, y: st.y - liveCamera.y, scale: st.scale }
@@ -68,7 +68,7 @@ export function HouseDoors({ engine, extras, elements, screens, editing }: {
         let gate = gates.get(who)
         if (!gate) { gate = createDoorGate(); gates.set(who, gate) }
         if (gate.update(at?.id ?? null, eng.peekUse(now)) && at) setHouseRoom(who, cur ? null : at.id)
-        if (at) doors.push(at.id)
+        if (at) doors.set(who, at.id)
         const want = houseRoomsStore.roomOf(who)
         if (want !== (applied.get(eng) ?? null)) {
           // going in waits for the room's floors and walls to be in the page
