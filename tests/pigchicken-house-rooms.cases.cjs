@@ -180,11 +180,14 @@ test('who is where: a house opens with one of this screen inside, and hides the 
   setHouseRoom('p1', null); assert.equal(houseRoomsStore.netHidden(7, 0), true); assert.ok(!houseRoomsStore.isOpen('a'))
   setNetHouseRooms(7, ['', '']); assert.equal(houseRoomsStore.netRoom(7, 0), null)
   setNetHouseRooms(7, ['a']); setNetHouseRooms(7, null); assert.equal(houseRoomsStore.netHidden(7, 0), false)
-  setHouseDoors(['a']); assert.ok(houseRoomsStore.atDoor('a'))
+  setHouseDoors(new Map([['p1', 'a']])); assert.ok(houseRoomsStore.atDoor('a'))
+  assert.equal(houseRoomsStore.doorOf('p1'), 'a', 'her door: what the on-screen Usar button offers'); assert.equal(houseRoomsStore.doorOf('p2'), null)
   const before = told
-  setHouseDoors(['a']); assert.equal(told, before, 'the same doors')
+  setHouseDoors(new Map([['p1', 'a']])); assert.equal(told, before, 'the same doors')
+  setHouseDoors(new Map([['p2', 'a']])); assert.equal(told, before + 1, 'another player at the same door')
+  assert.equal(houseRoomsStore.doorOf('p1'), null); assert.ok(houseRoomsStore.atDoor('a'))
   clearHouseRooms(); clearNetHouseRooms()
-  assert.equal(houseRoomsStore.roomOf('p2'), null); assert.ok(!houseRoomsStore.atDoor('a')); assert.equal(houseRoomsStore.open.size, 0)
+  assert.equal(houseRoomsStore.roomOf('p2'), null); assert.ok(!houseRoomsStore.atDoor('a')); assert.equal(houseRoomsStore.doorOf('p2'), null); assert.equal(houseRoomsStore.open.size, 0)
   off()
 })
 

@@ -191,6 +191,19 @@ export const desktopPointer = typeof window !== "undefined" ? window.matchMedia(
 // small windows show none
 export const SMALL_SCREEN_W = 768
 export const showKeyHints = () => (desktopPointer?.matches ?? true) && (typeof window === "undefined" || stageWidth() >= SMALL_SCREEN_W)
+// A bar the player moved (dx, the saved offset) stays on the screen, between lo and hi. split: the first slot of the
+// right half of a bar whose halves sit apart (span px from the left half's start to the right half's end; -1: one
+// row). The halves move together and each stops at its own edge of the screen; where they would meet, the bar is one
+// row again, at the half the offset did not push against an edge. apart: the halves are still apart
+function placeBar(xs: number[], w: number, size: number, lead: number, x: number, split: number, span: number, dx: number, lo: number, hi: number) {
+  const within = (v: number, width: number) => Math.min(Math.max(hi - width, lo), Math.max(lo, v))
+  if (!dx) return { x, xs: split > 0 ? xs.map((sx, i) => i >= split ? sx + span - w : sx) : xs, w: split > 0 ? span : w, apart: split > 0 }
+  if (split <= 0) return { x: within(x + dx, w), xs, w, apart: false }
+  const wL = xs[split - 1] + size, startR = xs[split] - lead, wR = w - startR
+  const aL = within(x + dx, wL), aR = within(x + span - wR + dx, wR), shift = aR - aL - startR
+  if (shift < 0) return { x: within(dx < 0 ? aR + wR - w : aL, w), xs, w, apart: false }
+  return { x: aL, xs: xs.map((sx, i) => i >= split ? sx + shift : sx), w: aR + wR - aL, apart: true }
+}
 // where a player's bar sits. bottom: the first player's big bar at the bottom of the screen (desktop and tablet).
 // Otherwise the small row to the left of that player's avatar, in the stack at the top right (every local player
 // but the first on desktop and tablet; everyone on a phone held upright). The small rows end left of the avatar and
@@ -202,23 +215,23 @@ export const showKeyHints = () => (desktopPointer?.matches ?? true) && (typeof w
 // screen); center, centred on the screen; left / right, against that edge. The groups keep their order: the
 // instruments, then the weapons, then the utilities (xs are from the bar's left end). When it does not fit even with
 // the smallest slots, it slides so the held slot (cur) sits as near the centre as the bar's ends allow.
+// offset: where the player dragged the bar to (the touch controls' edit mode). A bar that fits the screen never
+// leaves it: see placeBar.
 // rest: where the circles of the effects whose item has left the bar start, and which way they go (-1 left, 1 right)
 export function invGeom(row: number, groups: readonly number[], bottom: boolean, offset?: { x: number; y: number }, W = stageWidth(), H = stageHeight(), labels = false, cur = 0, align?: InventoryAlign) {
   if (!bottom) {
     const a = align ?? "right", end = W - invRight, room = end - ROW.margin
     const size = fitSize(groups, room, INV_SIZE, ROW.minSize, ROW.gap, ROW.groupGap)
-    let { xs, w } = barSlots(groups, size, ROW.gap, ROW.groupGap)
+    const slots = barSlots(groups, size, ROW.gap, ROW.groupGap)
     // split: the instruments at the left margin, the weapons and the utilities against the avatar's end
-    const right = a === "split" ? groups.findIndex(g => g !== 0) : -1, fits = w <= room
+    const right = a === "split" ? groups.findIndex(g => g !== 0) : -1, fits = slots.w <= room
     const atLeft = fits && (a === "left" || (a === "split" && right !== 0))
-    let x = !fits || a === "right" || (a === "split" && right === 0) ? end - w : atLeft ? ROW.margin : ROW.margin + (room - w) / 2
-    if (fits && right > 0) {
-      const shift = room - w
-      xs = xs.map((sx, i) => i >= right ? sx + shift : sx); w = room; x = ROW.margin
-    }
-    x = Math.round(x + (offset?.x ?? 0))
+    const at = !fits || a === "right" || (a === "split" && right === 0) ? end - slots.w : atLeft ? ROW.margin : ROW.margin + (room - slots.w) / 2
+    const dx = offset?.x ?? 0
+    const placed = fits ? placeBar(slots.xs, slots.w, size, 0, at, right > 0 ? right : -1, room, dx, ROW.margin, W - ROW.margin) : { x: at + dx, xs: slots.xs, w: slots.w, apart: false }
+    const { xs, w } = placed, x = Math.round(placed.x)
     const last = xs.length - 1
-    const rest = fits && right > 0 ? { x: x + xs[right], dir: -1 as const }
+    const rest = placed.apart ? { x: x + xs[right], dir: -1 as const }
       : atLeft && last >= 0 ? { x: x + xs[last] + size, dir: 1 as const }
       : { x: x + (xs[0] ?? 0), dir: -1 as const }
     return { x, y: invRowY(row) + (offset?.y ?? 0), size, gap: ROW.gap, groupGap: ROW.groupGap, xs, w, tabs: false, lead: 0, rest }
@@ -226,26 +239,23 @@ export function invGeom(row: number, groups: readonly number[], bottom: boolean,
   align ??= "center"
   const lead = labels ? BAR.label : 0, room = W - BAR.side * 2
   const size = fitSize(groups, room, BAR.size, BAR.minSize, BAR.gap, BAR.groupGap, lead)
-  let { xs, w } = barSlots(groups, size, BAR.gap, BAR.groupGap, lead)
-  let x = align === "left" ? BAR.side : align === "right" ? W - BAR.side - w : (W - w) / 2
+  const slots = barSlots(groups, size, BAR.gap, BAR.groupGap, lead), fits = slots.w <= room
+  let x = align === "left" ? BAR.side : align === "right" ? W - BAR.side - slots.w : (W - slots.w) / 2
   // split: the instruments stay at the left edge and the rest goes to the right one (both halves present only)
   const right = align === "split" ? groups.findIndex(g => g !== 0) : -1
-  if (w > room) {
-    const at = xs[Math.max(0, Math.min(cur, xs.length - 1))] ?? 0
-    x = Math.min(BAR.side, Math.max(W - BAR.side - w, W / 2 - at - size / 2))
-  } else if (align === "split") {
-    x = right === 0 ? W - BAR.side - w : BAR.side
-    if (right > 0) {
-      const shift = room - w
-      xs = xs.map((sx, i) => i >= right ? sx + shift : sx); w = room
-    }
-  }
+  if (!fits) {
+    const at = slots.xs[Math.max(0, Math.min(cur, slots.xs.length - 1))] ?? 0
+    x = Math.min(BAR.side, Math.max(W - BAR.side - slots.w, W / 2 - at - size / 2))
+  } else if (align === "split") x = right === 0 ? W - BAR.side - slots.w : BAR.side
+  const dx = offset?.x ?? 0
+  const placed = fits ? placeBar(slots.xs, slots.w, size, lead, x, right > 0 ? right : -1, room, dx, BAR.side, W - BAR.side) : { x: x + dx, xs: slots.xs, w: slots.w, apart: false }
+  const { xs, w } = placed
   const y = H - BAR.bottom - BAR.tab - size
-  const bx = Math.round(x + (offset?.x ?? 0)), last = xs.length - 1
+  const bx = Math.round(placed.x), last = xs.length - 1
   // the effects' circles: left of the first group's key; with the bar against the left edge, right of its end; split,
   // left of the weapons' half
   const atLeft = align === "left" || (align === "split" && right !== 0)
-  const rest = right > 0 && w <= room ? { x: bx + xs[right] - lead, dir: -1 as const }
+  const rest = placed.apart ? { x: bx + xs[right] - lead, dir: -1 as const }
     : atLeft && last >= 0 ? { x: bx + xs[last] + size, dir: 1 as const }
     : { x: bx + (xs[0] ?? 0) - lead, dir: -1 as const }
   return { x: bx, y: Math.round(y + (offset?.y ?? 0)), size, gap: BAR.gap, groupGap: BAR.groupGap, xs, w, tabs: true, lead, rest }

@@ -787,6 +787,47 @@ test('the big bar and the first player\'s row on a phone held upright line up sp
   assert.equal(invGeom(0, [0, 0], false, undefined, pw, H, false, 0, 'split').x, margin, 'only instruments: all at the left margin')
 })
 
+test('a bar the player moved (the touch controls\' edit mode) never leaves the screen: split halves stop at their own edges', () => {
+  const was = globalThis.window
+  globalThis.window = { innerHeight: 800, matchMedia: () => ({ matches: true }) }
+  const { invGeom, BAR, invRight } = loadTs('components/pigchicken/draw/hud.ts')
+  globalThis.window = was
+  const H = 800, pw = 360, margin = 12, ends = g => g.xs.map(x => g.x + x)
+  // the report: only weapons, dragged down and to the left; then an instrument comes in
+  const off = { x: -89, y: 430 }
+  const before = invGeom(0, [1, 2], false, off, pw, H, false, 0, 'split')
+  assert.equal(before.x + before.w, pw - invRight - 89, 'no instruments: the whole row where she left it')
+  const after = invGeom(0, [0, 1, 2], false, off, pw, H, false, 0, 'split'), xs = ends(after)
+  assert.equal(xs[0], margin, 'the instrument stays on the screen, at the left margin')
+  assert.deepEqual(xs.slice(1), ends(before), 'weapons and utilities do not move')
+  assert.equal(after.w, xs[2] + after.size - xs[0])
+  assert.equal(after.rest.x, xs[1], 'effects left of the weapons half')
+  assert.equal(after.y, before.y)
+  // so many instruments that the halves meet: one row, still inside the screen
+  const full = invGeom(0, [0, 0, 0, 0, 0, 0, 1, 2], false, off, pw, H, false, 0, 'split'), fx = ends(full)
+  assert.ok(fx[0] >= margin && fx[7] + full.size <= pw - margin)
+  assert.ok(fx.every((x, i) => !i || x >= fx[i - 1] + full.size), 'no slot over another')
+  // dragged to the right: the weapons stop at the right edge, the instruments follow the drag
+  const toRight = invGeom(0, [0, 1, 2], false, { x: 500, y: 0 }, pw, H, false, 0, 'split'), rx = ends(toRight)
+  assert.equal(rx[2] + toRight.size, pw - margin)
+  assert.ok(rx[0] + toRight.size <= rx[1], 'the halves never overlap')
+  // one row (any other alignment, the other players' rows): held inside the screen as a whole
+  for (const align of ['left', 'center', 'right', undefined]) {
+    const far = invGeom(0, [0, 1, 2], false, { x: -900, y: 0 }, pw, H, false, 0, align)
+    assert.equal(far.x, margin, String(align))
+    assert.deepEqual(far.xs, invGeom(0, [0, 1, 2], false, undefined, pw, H, false, 0, align).xs)
+  }
+  // no offset, or only up and down: exactly the alignment's place
+  assert.deepEqual(invGeom(0, [0, 1, 2], false, { x: 0, y: 40 }, pw, H, false, 0, 'split').xs, invGeom(0, [0, 1, 2], false, undefined, pw, H, false, 0, 'split').xs)
+  // the big bar (tablet with the on-screen controls) follows the same rule
+  const W = 1000
+  const big = invGeom(0, [0, 1, 2], true, { x: -400, y: 0 }, W, H, false, 0, 'split'), bx = ends(big)
+  assert.equal(bx[0], BAR.side)
+  assert.equal(bx[2] + big.size, W - BAR.side - 400)
+  const bigRow = invGeom(0, [0, 1, 2], true, { x: 5000, y: 0 }, W, H, false, 0, 'center')
+  assert.equal(bigRow.x + bigRow.w, W - BAR.side)
+})
+
 test('each category has its own limit, from her class (Personagem → Inventário): over it nothing new comes in', () => {
   const c = createCombat()
   const feet = { x: 0, y: 1000, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0, invLimits: [1, 2, 30] }

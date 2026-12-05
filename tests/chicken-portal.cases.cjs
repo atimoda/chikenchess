@@ -1,10 +1,27 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { loadTs } = require('./helpers/music.cjs')
-const { createPortalGate, takePortalArrival, markPortalArrival, overlapsPortal, createPortalShut, stepPortalShut, portalOpenness, PORTAL_CLOSE_MS, PORTAL_OPEN_MS } = loadTs('lib/chicken/portal.ts')
+const { createPortalGate, portalGate, atPortal, takePortalArrival, markPortalArrival, overlapsPortal, createPortalShut, stepPortalShut, portalOpenness, PORTAL_CLOSE_MS, PORTAL_OPEN_MS } = loadTs('lib/chicken/portal.ts')
 const circle = { x: 100, y: 100, r: 75 }
 const body = { x: 100, y: 144, scale: .55, state: 'walk' }
 const outside = { ...body, x: 350 }
+
+test('the on-screen Usar button is offered while she stands in a usable portal, and stops with a portal that is gone', () => {
+  const actor = {}
+  assert.equal(atPortal(actor), false, 'no portal seen yet')
+  const gate = portalGate(actor, 'a')
+  gate.update(outside, circle, false)
+  assert.equal(atPortal(actor), false, 'outside the ring')
+  gate.update(body, circle, false)
+  assert.equal(atPortal(actor), true)
+  assert.equal(atPortal({}), false, 'another character')
+  assert.equal(atPortal(actor, performance.now() + 2000), false, 'the portal left the page: its last word gets old')
+  gate.update(body, circle, false, false)
+  assert.equal(atPortal(actor), false, 'a portal that cannot be used')
+  gate.update(body, circle, false)
+  gate.block()
+  assert.equal(atPortal(actor), false, 'going through it')
+})
 
 test('running through without Use never confirms entry', () => {
   const gate = createPortalGate()

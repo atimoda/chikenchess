@@ -48,6 +48,7 @@ Código: `lib/pigchicken/house-rooms.ts` (regras puras), `lib/pigchicken/house-r
 - O mesmo gesto, de dentro, sai. Só a porta é passagem: não há outro jeito de entrar ou sair andando.
 - Com duas portas ao alcance, vale a mais próxima do corpo.
 - Enquanto um player desta tela está em frente a uma porta (por fora ou por dentro), o contorno da porta acende. Não há texto de instrução.
+- **Controles de toque (05/12, v2.24.1):** enquanto o 1º player está em frente a uma porta, por fora ou por dentro, o botão de Usar aparece na tela com o rótulo **Porta** (`houseRoomsStore.doorOf("p1")`, oferta `door` em `components/pigchicken/parquinho.tsx`); o toque é o mesmo comando Usar, com as mesmas regras do aperto. Um item no chão, um item já carregado ou um instrumento fixo ao alcance têm prioridade no rótulo (Pegar, Equipar, Tocar), e o portal vem antes da porta; o aperto continua valendo para tudo o que Usar faria ali.
 - **Saída forçada:** quem está dentro volta para fora, sem animação, quando é levado para longe do cômodo (portal, viagem de Pátio), quando a casa some, perde a porta ou deixa de ser enterável, e quando o Modo editor liga. Trocar de Pátio começa com todos fora.
 
 ### O cômodo

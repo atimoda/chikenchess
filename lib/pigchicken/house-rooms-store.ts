@@ -4,8 +4,9 @@
 // while one of this browser's players is in it; whoever is inside a closed one is hidden behind its façade.
 const inside = new Map<string, string>()
 const net = new Map<string, string>()
-// the doors a player of this browser stands at (the door shows it)
+// the doors a player of this browser stands at (the door shows it), and whose door each one is
 let doors: ReadonlySet<string> = new Set()
+let doorBy: ReadonlyMap<string, string> = new Map()
 let open: ReadonlySet<string> = new Set()
 // the Modo editor is on: everything inside every house shows
 let editing = false
@@ -29,6 +30,8 @@ export const houseRoomsStore = {
   inRoom: (who: string, room: string | null | undefined) => (inside.get(who) ?? null) === (room || null),
   get editing() { return editing },
   atDoor: (house: string) => doors.has(house),
+  /** the door this browser's player `who` stands at, where Usar takes her in or out (none: null) */
+  doorOf: (who: string) => doorBy.get(who) ?? null,
   /** this browser's players in their houses, by player */
   get inside(): ReadonlyMap<string, string> { return inside },
   /** another browser's player is out of sight: inside a house that is closed on this screen */
@@ -42,9 +45,10 @@ export function setHouseRoom(who: string, house: string | null) {
   changed()
 }
 
-export function setHouseDoors(houses: readonly string[]) {
-  if (houses.length === doors.size && houses.every(h => doors.has(h))) return
-  doors = new Set(houses)
+/** the door each of this browser's players stands at, by player */
+export function setHouseDoors(at: ReadonlyMap<string, string>) {
+  if (at.size === doorBy.size && [...at].every(([who, house]) => doorBy.get(who) === house)) return
+  doorBy = new Map(at); doors = new Set(at.values())
   listeners.forEach(fn => fn())
 }
 
@@ -57,7 +61,7 @@ export function setHouseEditing(on: boolean) {
 /** everyone of this browser is outside again (another Pátio, the Modo editor) */
 export function clearHouseRooms() {
   if (!inside.size && !doors.size) return
-  inside.clear(); doors = new Set()
+  inside.clear(); doors = new Set(); doorBy = new Map()
   changed()
 }
 
