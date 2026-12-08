@@ -19,6 +19,8 @@ export const JUKEBOX_BOX = { w: 112, h: 214 }
 export const VITROLA_BOX = { w: 150, h: 190 }
 // the Recomeçar stone (Pedra Recomeçar): the stele on its plinth
 export const RESET_STONE_BOX = { w: 92, h: 124 }
+// the Fogueira da Miração (lib/pigchicken/entity.ts): the fire and the pixel body of its Entity hovering over it
+export const MIRACAO_BOX = { w: 150, h: 250 }
 // where the Templo do Gongo had its gong, jukebox and stone (x from the scene's left edge): its campaign's scene is
 // placed so the Gongo do Templo stands at TEMPLE_SPOTS.gong in it
 export const TEMPLE_SPOTS = { gong: 560, jukebox: 1640, reset: 1770 }

@@ -3942,6 +3942,8 @@ export function createCombat() {
     setPlaying(on: boolean) { playing = on },
     setZoneBirds(list: BirdId[] | null) { zoneBirds = list?.length ? list : null },
     get undead() { return targets.filter(t => t.kind === 'undead' && t.deadT <= 0) },
+    // one note leaves the world: whoever it reached swallowed it (an Entity's part or echo, lib/pigchicken/entity.ts)
+    takeNoteShot(id: number) { const i = noteShots.findIndex(n => n.id === id); if (i >= 0) noteShots.splice(i, 1) },
     clearNoteShots(source?: string) { for (let i = noteShots.length - 1; i >= 0; i--) if (!source || noteShots[i].source === source) noteShots.splice(i, 1) },
     get peck(): PeckPose | null {
       if (held()) return null

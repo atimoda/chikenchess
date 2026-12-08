@@ -1,6 +1,7 @@
 // The world pass: everything drawn in world coordinates each frame, and the per-frame state it reads.
 // Split out of parquinho.tsx; the component there owns the loop and calls these each frame.
 import { chickenBindName, padStyleAt, type ChickenAction, type ChickenControls } from "@/lib/chicken/controls"
+import { isEntityLabel } from "@/lib/pigchicken/entity"
 import { type InputDeviceId } from "@/lib/chicken/input-devices"
 import { type Combat, type Pickup } from "@/lib/pigchicken/combat"
 import { type Catalog } from "@/lib/pigchicken/alien-catalog"
@@ -130,6 +131,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     if (g.kind === "alien" && lookSpecies(g.data)) { drawTempleAlien(ctx, g, x, combat.music.beatPhase, templeDraw.charges.get(g.id) ?? 0, combat.music.beat, nearestPoint({ x: g.x, y: g.y - g.h / 2 }, lookTargets)); return }
     if (g.kind === "alien") { drawAlien(ctx, g, x); return }
     if (g.kind === "button" && g.label === "gong") { if (templeDraw.temple) drawGong(ctx, g, x, templeDraw.temple); return }
+    if (g.kind === "button" && isEntityLabel(g.label)) return
     if (g.kind === "button" && g.label === "reset") { if (templeDraw.temple) drawResetStone(ctx, g, x, templeDraw.temple); return }
     if (g.kind === "button" && g.label?.startsWith("gong:")) { const look = templeDraw.gongs.get(g.label); if (look) drawGongTotem(ctx, g, x, look); return }
     if (g.kind === "button" && (g.label === "jukebox" || g.label?.startsWith("jukebox:") || g.label?.startsWith("vitrola:"))) {

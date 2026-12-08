@@ -1014,5 +1014,7 @@
  "Eucalipto Centurião": {"pt": "Eucalipto Centurião", "en": "Centurion eucalyptus", "es": "Eucalipto Centurión", "zh": "百夫长桉树", "hi": "सेंचुरियन यूकेलिप्टस", "ja": "センチュリオン・ユーカリ", "ru": "Эвкалипт «Центурион»", "fr": "Eucalyptus Centurion"},
  "Árvore de Tule": {"pt": "Árvore de Tule", "en": "Tule Tree", "es": "Árbol del Tule", "zh": "图莱树", "hi": "आर्बोल डेल तुले", "ja": "トゥーレの木", "ru": "Дерево Туле", "fr": "Arbre du Tule"},
  "Moita": {"pt": "Moita", "en": "Bush", "es": "Matorral", "zh": "灌木丛", "hi": "झाड़ी", "ja": "茂み", "ru": "Кустарник", "fr": "Buisson"},
- "Forte@@blend": {"pt": "Forte", "en": "Strong", "es": "Fuerte", "zh": "强", "hi": "तेज़", "ja": "強", "ru": "Сильный", "fr": "Fort"}
+ "Forte@@blend": {"pt": "Forte", "en": "Strong", "es": "Fuerte", "zh": "强", "hi": "तेज़", "ja": "強", "ru": "Сильный", "fr": "Fort"},
+ "Fogueira da Miração": {"pt": "Fogueira da Miração", "en": "Vision Bonfire", "es": "Hoguera de la Visión", "zh": "幻视篝火", "hi": "दर्शन अलाव", "ja": "幻視の焚き火", "ru": "Костёр Видения", "fr": "Feu de la Vision"},
+ "A Vigia": {"pt": "A Vigia", "en": "The Watcher", "es": "La Vigía", "zh": "守望者", "hi": "प्रहरी", "ja": "見張り", "ru": "Страж", "fr": "La Vigie"}
 }
