@@ -1,6 +1,7 @@
 // Note shots (tiros-nota): little balls of light a note spawner (an alien) fires so they reach her at the moment the
 // song wants that note. Any melee blow rebates them (its sector during the golpe and the continuação); the peck
-// cancels them; one that reaches her (or is late) is a missed note. The rebate is judged against the arrival time,
+// cancels them; one that reaches her (or is late) is a missed note. A rebated one that meets another sticks to it in a
+// ball that grows (lib/pigchicken/note-fuse.ts); a physical shot pops a ball or an incoming note and lets its notes out. The rebate is judged against the arrival time,
 // with the temple's windows. Combat keeps them (they work in every mode); the song decides what they play.
 
 import type { NoteOut, RebateRule, Transform } from './transforms'
@@ -25,8 +26,8 @@ export type NoteShot = {
   size: number // radius (px)
   glow: number // 0..1
   arriveAt: number // conductor time (s) when it should reach her
-  state: 'incoming' | 'rebated' | 'missed'
-  t: number // s in its current state
+  state: 'incoming' | 'rebated' | 'missed' | 'fused'
+  t: number // s in its current state (a fused ball: since the last one it swallowed)
   source: string // who fired it (the stage, an alien kind…)
   rule?: RebateRule // whose transformations count when it is rebated (default: the taco's, then the ambience's)
   // from its alien's variation: how long its trail is (0..1), the scale its rebate fits (instead of the song's), a
@@ -36,12 +37,22 @@ export type NoteShot = {
   // once rebated: the chain and voice of the item that hit it (a surface that delegates to the taco plays them) and
   // how many times it bounced off "Rebate notas" surfaces
   chain?: Transform[]; voice?: VoiceId; bounces?: number
+  by?: string // the player who rebated it
+  // a fused ball (lib/pigchicken/note-fuse.ts): the notes it keeps, in the order they came; the ball it swallowed
+  // last (where it was from the centre, its radius and colour) and the way that one came in, for the jelly
+  parts?: FusedNote[]; gulp?: { dx: number; dy: number; r: number; color: string }; squash?: number
+  freed?: boolean // let out of a ball or a shot that was popped: it flies like a rebated one and never fuses again
 }
+// a note kept inside a fused ball: what it takes to let it out again as it was
+export type FusedNote = Pick<NoteShot, 'midi' | 'color' | 'size' | 'glow' | 'source' | 'rule' | 'trail' | 'scale' | 'drum' | 'timbre' | 'chain' | 'voice'>
 export type NoteShotEvent =
   | { kind: 'rebate'; shot: NoteShot; grade: NoteGrade; off: number; player: string; midi: number; notes: NoteOut[] }
   | { kind: 'miss'; shot: NoteShot }
   | { kind: 'parry'; shot: NoteShot; player: string }
   | { kind: 'bounce'; shot: NoteShot; midi: number; notes: NoteOut[] }
+  // one note shot stuck to another (shot is gone, into is the ball); a physical shot or blast popped one (its notes)
+  | { kind: 'fuse'; shot: NoteShot; into: NoteShot }
+  | { kind: 'pop'; shot: NoteShot; player: string; notes: NoteOut[] }
 
 export function judgeNote(off: number): NoteGrade {
   const a = Math.abs(off)

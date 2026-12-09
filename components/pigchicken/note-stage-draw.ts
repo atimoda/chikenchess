@@ -8,6 +8,7 @@ import { SCALES } from "@/lib/pigchicken/music"
 import { fanLanes } from "@/lib/pigchicken/fan"
 import { ARRIVE_R, accuracy, type NoteStage, type StageTalk } from "@/lib/pigchicken/note-stage"
 import type { NoteShot } from "@/lib/pigchicken/note-shots"
+import { FUSE_FADE, FUSE_LIFE, fuseAlpha, gulpAt, jellyStretch } from "@/lib/pigchicken/note-fuse"
 import { multOf } from "@/lib/pigchicken/temple"
 import { drawBanner } from "@/components/pigchicken/temple-draw"
 import { stageWidth } from "@/lib/stage-size"
@@ -69,10 +70,11 @@ export function drawStageFan(ctx: Ctx, stage: NoteStage, shots: readonly NoteSho
 }
 
 // the note shots: balls of light with a short trail; rebated ones shine brighter and leave a longer trail; a
-// missed one goes grey and fades
+// missed one goes grey and fades; a fused ball is a jelly (drawFusedBall)
 export function drawNoteShots(ctx: Ctx, shots: readonly NoteShot[], camX: number, view: ViewRect) {
   ctx.save()
   shots.forEach(n => {
+    if (n.state === "fused") { drawFusedBall(ctx, n, camX, view); return }
     // its trail: seconds of its path behind it (the alien's variation sets how long; 0.3 = the usual)
     const own = 0.02 + (n.trail ?? 0.3) * 0.1
     const trail = n.state === "rebated" ? Math.max(0.09, own + 0.04) : own
@@ -97,6 +99,57 @@ export function drawNoteShots(ctx: Ctx, shots: readonly NoteShot[], camX: number
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, n.y, r, 0, Math.PI * 2); ctx.fill()
     ctx.fillStyle = "#fffdf5"; ctx.beginPath(); ctx.arc(x - r * 0.15, n.y - r * 0.15, r * 0.45, 0, Math.PI * 2); ctx.fill()
   })
+  ctx.restore()
+}
+
+// a fused ball (lib/pigchicken/note-fuse.ts): a see-through jelly with the notes it keeps floating inside, each in
+// its colour. The one it just swallowed sinks in from where it touched, and the ball stretches and wobbles along
+// that way before it settles; it always breathes a little. Its last moments, it trembles and fades
+function drawFusedBall(ctx: Ctx, n: NoteShot, camX: number, view: ViewRect) {
+  const r = n.size, g = n.gulp
+  const reach = r * 2.2 + (g ? Math.hypot(g.dx, g.dy) + g.r : 0)
+  if (!intersectsView({ x: n.x - reach, y: n.y - reach, w: reach * 2, h: reach * 2 }, view)) return
+  const now = performance.now() / 1000, alpha = fuseAlpha(n.t)
+  const fading = n.t > FUSE_LIFE - FUSE_FADE * 2
+  const x = n.x - camX + (fading ? Math.sin(now * 61 + n.id) * 1.5 : 0), y = n.y + (fading ? Math.cos(now * 53 + n.id) * 1.5 : 0)
+  ctx.save()
+  ctx.translate(x, y)
+  // the glow
+  const glow = r * (1.5 + 0.9 * n.glow)
+  const halo = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, glow)
+  halo.addColorStop(0, n.color); halo.addColorStop(1, "rgba(0,0,0,0)")
+  ctx.globalAlpha = 0.4 * alpha; ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, glow, 0, Math.PI * 2); ctx.fill()
+  // the one going in: a lobe joined to the ball by a neck, sinking to the centre
+  const e = g ? gulpAt(n.t) : 1
+  if (g && e < 1) {
+    const k = 1 - e * e, lx = g.dx * k, ly = g.dy * k, lr = g.r * (1 - 0.3 * e)
+    ctx.globalAlpha = 0.62 * alpha; ctx.strokeStyle = n.color; ctx.lineCap = "round"; ctx.lineWidth = lr * 1.5
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(lx, ly); ctx.stroke()
+    ctx.globalAlpha = Math.min(1, (1 - e) * 3) * alpha
+    ctx.fillStyle = g.color; ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = "#fffdf5"; ctx.beginPath(); ctx.arc(lx - lr * 0.15, ly - lr * 0.15, lr * 0.45, 0, Math.PI * 2); ctx.fill()
+  }
+  // the body: stretched along the way the last one came in, then breathing
+  const breathe = 1 + 0.035 * Math.sin(now * 3.1 + n.id)
+  const stretch = jellyStretch(n.t) * breathe
+  ctx.save()
+  ctx.rotate(n.squash ?? 0); ctx.scale(stretch, 1 / stretch)
+  ctx.globalAlpha = 0.62 * alpha; ctx.fillStyle = n.color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill()
+  ctx.globalAlpha = 0.9 * alpha; ctx.strokeStyle = "#fffdf5"; ctx.lineWidth = Math.max(1.5, r * 0.07); ctx.beginPath(); ctx.arc(0, 0, r - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.stroke()
+  // the notes inside, drifting round
+  const parts = n.parts ?? []
+  const shown = Math.min(parts.length, 16), dot = Math.max(2.5, Math.min(6, r * 0.17))
+  for (let i = 0; i < shown; i++) {
+    const p = parts[parts.length - 1 - i]
+    const a = i * 2.39996 + now * (0.5 + (i % 3) * 0.2) + n.id, d = (r - dot * 1.6) * Math.sqrt((i + 0.5) / shown)
+    const px = Math.cos(a) * d, py = Math.sin(a) * d
+    ctx.globalAlpha = alpha; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(px, py, dot, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = "#fffdf5"; ctx.beginPath(); ctx.arc(px - dot * 0.2, py - dot * 0.2, dot * 0.42, 0, Math.PI * 2); ctx.fill()
+  }
+  ctx.restore()
+  // the shine
+  ctx.globalAlpha = 0.5 * alpha; ctx.fillStyle = "#ffffff"
+  ctx.beginPath(); ctx.ellipse(-r * 0.36, -r * 0.42, r * 0.26, r * 0.13, -0.6, 0, Math.PI * 2); ctx.fill()
   ctx.restore()
 }
 
