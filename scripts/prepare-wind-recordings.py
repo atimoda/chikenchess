@@ -1,9 +1,10 @@
 """Prepare a recorded wind bank of the Pátio (pp, mf and ff layers) from the University of Iowa Musical Instrument Samples
-(and the Harmônica's from the Versilian Community Sample Library, VCSL, CC0).
+(and the Harmônica's and the Didgeridoo's from the Versilian Community Sample Library, VCSL, CC0).
 
 Run: python3 scripts/prepare-wind-recordings.py horn            (requires ffmpeg and numpy), then
      node scripts/encode-samples.mjs public/samples/chicken-horn-v1
-     (the same for tuba → chicken-tuba-v1, basstrombone → chicken-basstrombone-v1, bassoon, oboe, clarinet and harmonica)
+     (the same for tuba → chicken-tuba-v1, basstrombone → chicken-basstrombone-v1, bassoon, oboe, clarinet, harmonica
+     and didgeridoo)
 Pass layers or stems to prepare only those: python3 scripts/prepare-wind-recordings.py horn pp mf   or   horn horn-ff-48
 Source: University of Iowa Electronic Music Studios, Musical Instrument Samples (MIS): "freely available ... and may be
 downloaded and used for any projects, without restrictions" (https://theremin.music.uiowa.edu/MIS.html). Two kinds of
@@ -14,7 +15,10 @@ source file:
     each note's measured pitch must be its own (within 60 cents) or nothing is written.
 An instrument from elsewhere names its `site`, `source` and `terms` (the Harmônica: the VCSL's Hohner Special 20 in C,
 one note per file, named an octave under the MIDI convention used here: `shift`; a layer's `missing` notes are not
-asked for).
+asked for). The Didgeridoo (the VCSL's, one instrument of one note, near C#2) has one long sustain per layer (`file`:
+that take is the layer's only note, whatever the tube's own tuning, which `cents` records), looped over seconds
+(`loop`: the loop's lengths and how far into the file it may reach), and `shots`: takes played once, not looped (a
+bark, a short stab), cut before the attack and levelled by their peak.
 Each note: summed to mono at 32 kHz, cut a few milliseconds before the attack, its sustain levelled (the same loudness
 on every note and every layer: the game makes a layer loud or soft, the layer gives the colour) and made loopable: a held
 note in the game loops `loop_start` … `loop_end` (seconds from the file's start), and the last LOOP_FADE seconds before
@@ -52,6 +56,8 @@ LEVEL = 0.16  # the sustain's RMS on every note
 IOWA = {"site": SITE, "source": "University of Iowa Electronic Music Studios, Musical Instrument Samples",
         "terms": "freely available and may be downloaded and used for any projects, without restrictions"}
 VCSL_HARMONICA = "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/"
+VCSL_DIDGERIDOO = "Aerophones/Lip Aerophones/Didgeridoo/"
+SHOT_PEAK = 0.8  # a one-shot's peak
 
 # Each instrument: its bank folder and file prefix, its page, and per layer where its notes come from. `notes`: the
 # notes to keep (one every minor third, so no note of the game is played more than a semitone and a half from a
@@ -137,6 +143,28 @@ INSTRUMENTS = {
         "layers": {
             "pp": {"note": VCSL_HARMONICA + "Soft/Hohner-Special20_Soft_{name}.wav", "shift": -12},
             "mf": {"note": VCSL_HARMONICA + "Normal/Hohner-Special20_Normal_{name}.wav", "shift": -12, "missing": [67]},
+        },
+    },
+    # the Didgeridoo: the VCSL's (one tube, its drone a little over C#2), three long sustains as the three layers, the
+    # darkest take soft and the brightest loud, each looped over a few seconds (a drone that moves, not a frozen wave);
+    # its barks and its short stab as one-shots. The game tunes the drone to the zone's tonic
+    "didgeridoo": {
+        "bank": "chicken-didgeridoo-v1", "prefix": "didgeridoo",
+        "site": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/",
+        "source": "Versilian Community Sample Library (VCSL), Didgeridoo",
+        "terms": "CC0 1.0 (public domain)",
+        "pages": ["https://versilian-studios.com/vcsl/", "https://github.com/sgossner/VCSL"],
+        "notes": [37],
+        "loop": {"lengths": (2.0, 3.0, 4.0), "reach": 9.0},
+        "layers": {
+            "pp": {"file": VCSL_DIDGERIDOO + "Didgeridoo1_Sus2_Main.wav"},
+            "mf": {"file": VCSL_DIDGERIDOO + "Didgeridoo1_Sus3_Main.wav"},
+            "ff": {"file": VCSL_DIDGERIDOO + "Didgeridoo1_Sus8_Main.wav"},
+        },
+        "shots": {
+            "bark": VCSL_DIDGERIDOO + "Didgeridoo1_Bark1_Main_rr3.wav",
+            "barkdown": VCSL_DIDGERIDOO + "Didgeridoo1_BarkDown2_Main.wav",
+            "short": VCSL_DIDGERIDOO + "Didgeridoo1_Short1_Main_rr2.wav",
         },
     },
 }
@@ -304,10 +332,11 @@ def split_runs(x, lo, hi, by_pitch=False):
     return [(lo + k, x[edges[k]:edges[k + 1]]) for k in range(count)]
 
 
-def loopable(x, midi, drop=4):
+def loopable(x, midi, drop=4, lengths=(.5, .8, 1.2), reach=2.4):
     """A note made ready: cut before its attack, levelled and looped (as the module's docstring says). `drop`: how many
     dB under its level the sustain may fall before it counts as over (a note that dies away fast, a loud tuba's,
-    is tried again with more)."""
+    is tried again with more). `lengths`: the loop's lengths tried (s); `reach`: how far into the note the loop may
+    end (s). The Didgeridoo's are seconds long."""
     x = x - np.mean(x)
     onset = int(np.argmax(np.abs(x) > np.abs(x).max() * .05))
     x = x[max(0, onset - int(RATE * PRE)):]
@@ -320,7 +349,7 @@ def loopable(x, midi, drop=4):
     # LOOP_FADE seconds before the end best match those before the start (the most alike in shape over the whole
     # crossfade, so the two neither cancel each other nor beat while it lasts)
     n = int(RATE * LOOP_FADE)
-    stop = min(last - int(RATE * .05), int(RATE * 2.4))
+    stop = min(last - int(RATE * .05), int(RATE * reach))
 
     def alike(e, b):
         seg, ref = x[e - n:e], x[b - n:b]
@@ -341,7 +370,7 @@ def loopable(x, midi, drop=4):
 
     found = []
     for b in range(int(RATE * .6), stop - int(RATE * .5), int(RATE * .05)):
-        for length in (int(RATE * .5), int(RATE * .8), int(RATE * 1.2)):
+        for length in (int(RATE * seconds) for seconds in lengths):
             got = best_end(b, length)
             if got:
                 found.append((got[1], b, got[0]))
@@ -353,7 +382,7 @@ def loopable(x, midi, drop=4):
                 found.append((got[1], b, got[0]))
     if not found:
         if drop < 8:
-            return loopable(x, midi, 8)
+            return loopable(x, midi, 8, lengths, reach)
         raise SystemExit(f"{name(midi)}: sustain too short to loop ({last / RATE:.2f} s)")
     _, loop_start, loop_end = max(found)
     sustain = x[loop_start:loop_end]
@@ -380,6 +409,12 @@ def write(dest, stem, y):
 
 def sources(layer, spec, keep, site=SITE):
     """(midi, url, the source's bytes, the note's samples) for each note of the layer in `keep`."""
+    if "file" in spec:
+        # (one take is the layer's only note)
+        for midi in keep:
+            url, data = fetch(spec["file"], site)
+            yield midi, url, data, decode(data)
+        return
     if "note" in spec:
         for midi in keep:
             if midi in spec.get("missing", ()):
@@ -412,6 +447,17 @@ def sources(layer, spec, keep, site=SITE):
                     yield midi, f"{url}#{file}", raw, x
 
 
+def shot(x):
+    """A one-shot made ready: cut a few milliseconds before its attack, its peak at SHOT_PEAK, its last 30 ms faded."""
+    x = x - np.mean(x)
+    onset = int(np.argmax(np.abs(x) > np.abs(x).max() * .05))
+    y = x[max(0, onset - int(RATE * PRE)):].copy()
+    y *= SHOT_PEAK / np.abs(y).max()
+    fade = min(len(y), int(RATE * .03))
+    y[-fade:] *= np.linspace(1, 0, fade)
+    return y
+
+
 def prepare(inst, chosen):
     cfg = INSTRUMENTS[inst]
     dest = ROOT / "public/samples" / cfg["bank"]
@@ -428,7 +474,7 @@ def prepare(inst, chosen):
         for midi, url, data, x in sources(layer, spec, keep, cfg.get("site", SITE)):
             stem = f"{cfg['prefix']}-{layer}-{midi}"
             try:
-                y, cents, loop_start, loop_end, how_alike = loopable(x, midi)
+                y, cents, loop_start, loop_end, how_alike = loopable(x, midi, **cfg.get("loop", {}))
             except (SystemExit, ValueError) as e:
                 # (too short to loop: the layer goes without this note, its neighbours play it)
                 print(f"{stem}: left out ({e or 'too short'})")
@@ -450,6 +496,23 @@ def prepare(inst, chosen):
     manifest = {"source": cfg.get("source", IOWA["source"]), "terms": cfg.get("terms", IOWA["terms"]),
                 "pages": cfg["pages"], "layers": [layer for layer in LAYERS if any(r["layer"] == layer for r in recordings)],
                 "recordings": recordings}
+    # the one-shots (played once, never looped): their pitch measured where there is one
+    shots = []
+    for key, path in cfg.get("shots", {}).items() if not chosen else ():
+        url, data = fetch(path, cfg.get("site", SITE))
+        y = shot(decode(data))
+        stem = f"{cfg['prefix']}-{key}"
+        write(dest, stem, y)
+        midi = pitch_in(y[int(RATE * .02):], 24, 60)
+        shots.append({"file": f"{stem}.wav", "shot": key, "url": url, "source_sha256": hashlib.sha256(data).hexdigest(),
+                      "seconds": round(len(y) / RATE, 3), "midi": midi})
+        print(f"{stem}: {shots[-1]['seconds']} s, heard as {name(midi) if midi is not None else 'no steady note'}")
+    if shots:
+        manifest["shots"] = shots
+    elif chosen and manifest_path.exists():
+        manifest["shots"] = json.loads(manifest_path.read_text()).get("shots", [])
+        if not manifest["shots"]:
+            del manifest["shots"]
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     # the numbers the game's bank carries (paste into the instrument's file in lib/pigchicken)
     for layer in manifest["layers"]:

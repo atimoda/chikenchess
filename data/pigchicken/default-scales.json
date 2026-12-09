@@ -74,6 +74,21 @@
     "aimedVis": 33,
     "blowFrom": 0.5
   },
+  "didge": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33,
+    "voiceUntil": 0.45
+  },
+  "harpejji": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33,
+    "boardStrings": 12,
+    "boardFrets": 4
+  },
   "strings": {
     "standbyAfter": 0.5,
     "fadeTime": 1.5,

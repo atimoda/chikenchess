@@ -20,8 +20,12 @@ export type WindLayer = (typeof WIND_LAYERS)[number]
 export type WindSample = { midi: number; cents: number; loopStart: number; loopEnd: number }
 // folder: the bank's folder under public/samples; prefix: its files' (`<prefix>-<layer>-<midi>`); tone: how open its
 // low-pass is at most (1, or missing: the recordings as they are; less: darker, a voice playing a bank of another
-// one's colour, the Tuba Iberian's)
-export type WindBank = { folder: string; prefix: string; onset: number; layers: Partial<Record<WindLayer, WindSample[]>>; tone?: number }
+// one's colour, the Tuba Iberian's); reach: semitones a recording may be tuned before its layer gives way (LAYER_REACH
+// when missing; a bank of one note, the Didgeridoo's, tunes it half an octave); mouth: its held notes have a mouth
+// over them (lib/pigchicken/drone-mouth.ts); shots: recordings played once, never looped (`<prefix>-<key>`), each
+// with the note it was played on
+export type WindShot = { midi: number }
+export type WindBank = { folder: string; prefix: string; onset: number; layers: Partial<Record<WindLayer, WindSample[]>>; tone?: number; reach?: number; mouth?: boolean; shots?: Record<string, WindShot> }
 
 // the note loudness (vel, 0..1) each layer stands for: a Forte with the aim far (0.75) is ff, standing still (mp) mf,
 // brooding (ppp) pp
@@ -33,8 +37,10 @@ const LAYER_MIN = 0.05
 
 /** The file of one recording (no extension), under public/samples. */
 export const windFile = (bank: WindBank, layer: WindLayer, midi: number) => `${bank.folder}/${bank.prefix}-${layer}-${midi}`
+/** The file of one of a bank's one-shots (no extension), under public/samples. */
+export const windShotFile = (bank: WindBank, key: string) => `${bank.folder}/${bank.prefix}-${key}`
 /** Every file of a bank (what to load). */
-export const windFiles = (bank: WindBank) => WIND_LAYERS.flatMap(l => (bank.layers[l] ?? []).map(s => windFile(bank, l, s.midi)))
+export const windFiles = (bank: WindBank) => [...WIND_LAYERS.flatMap(l => (bank.layers[l] ?? []).map(s => windFile(bank, l, s.midi))), ...Object.keys(bank.shots ?? {}).map(k => windShotFile(bank, k))]
 
 export type WindPart = { layer: WindLayer; sample: WindSample; file: string; detune: number; gain: number }
 
@@ -55,7 +61,8 @@ export function windPick(bank: WindBank, midi: number, vel: number): { parts: Wi
   const v = Number.isFinite(vel) ? Math.max(0, Math.min(1, vel)) : 0.8
   const all = WIND_LAYERS.map(l => windSampleOf(bank, l, midi)).filter((p): p is Omit<WindPart, 'gain'> => !!p)
   if (!all.length) return { parts: [], tone: 1 }
-  let usable = all.filter(p => Math.abs(midi - p.sample.midi) <= LAYER_REACH)
+  const reach = bank.reach ?? LAYER_REACH
+  let usable = all.filter(p => Math.abs(midi - p.sample.midi) <= reach)
   if (!usable.length) {
     const near = Math.min(...all.map(p => Math.abs(midi - p.sample.midi)))
     usable = [all.filter(p => Math.abs(midi - p.sample.midi) === near).pop()!]

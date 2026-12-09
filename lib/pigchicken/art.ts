@@ -76,6 +76,13 @@ export const HOOK_CUFF_SVG = HOOK_CUFF + chainSvg(7, 1)
 // a tuba seen from the side, upright, its bell opening up (the Tuba Iberian at scale 1, the compact Tuba Elgar
 // smaller): the mouthpiece at (-40, -6) × k, the lead pipe into the valves on the back branch (rotary discs or
 // pistons with their finger buttons), the bottom bow, a coil of tube and the body widening up into the bell
+// a painted band round the Didgeridoo, from x0 to x1 along it (the tube is a little wider at each end of it), a
+// thin white line at each side
+function didgeBand(x0: number, x1: number, fill: string) {
+  const half = (x: number) => 3.45 + (x + 80) * 0.0272
+  const h0 = half(x0).toFixed(2), h1 = half(x1).toFixed(2)
+  return `<path d="M${x0} -${h0} L${x1} -${h1} L${x1} ${h1} L${x0} ${h0} Z" fill="${fill}"/><path d="M${x0} -${h0} L${x0} ${h0} M${x1} -${h1} L${x1} ${h1}" stroke="#f3ead8" stroke-width="0.9"/>`
+}
 function tubaBody(k: number, valves: 'rotor' | 'piston') {
   const n = (v: number) => +(v * k).toFixed(2)
   const tube = (d: string, w: number) => `<path d="${d}" fill="none" stroke="#c4780c" stroke-width="${n(w + 1.8)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#f2a31b" stroke-width="${n(w)}" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -399,6 +406,19 @@ const ART: Partial<Record<ItemId, Art>> = {
     <g fill="#5a3c22">${Array.from({ length: 10 }, (_, i) => `<rect x="${(-14.2 + i * 2.95).toFixed(2)}" y="-1.3" width="1.9" height="2.6" rx="0.3"/>`).join('')}</g>
     <path d="M-16 -2.2 L-16 2.2 M16 -2.2 L16 2.2" stroke="#6b7079" stroke-width="0.9"/>`,
   },
+  // Synth de mão: a pocket synth seen from above, held by its two ends: a dark slab with three orange knobs, a small
+  // green screen drawing a sawtooth and a red light on its panel, and twelve white keys with their black ones below
+  handsynth: {
+    box: [-24, -11, 48, 22],
+    svg: `<rect x="-23" y="-10" width="46" height="20" rx="3" fill="#2a2d3e" stroke="#12131c" stroke-width="1"/>
+    <rect x="-21" y="-8.2" width="42" height="7.6" rx="1.6" fill="#3a3f58"/>
+    ${[-17, -11.2, -5.4].map((x, i) => `<circle cx="${x}" cy="-4.4" r="2.1" fill="#f2a541" stroke="#12131c" stroke-width="0.5"/><path d="M${x} -4.4 l${[-1.2, 0, 1.3][i]} ${[-1.3, -1.8, -1.2][i]}" stroke="#12131c" stroke-width="0.7" stroke-linecap="round"/>`).join('')}
+    <rect x="0.4" y="-7.3" width="13.6" height="5.8" rx="1" fill="#0d2b2a" stroke="#12131c" stroke-width="0.5"/>
+    <path d="M1.8 -3 L4.8 -6 L4.8 -3 L7.8 -6 L7.8 -3 L10.8 -6 L10.8 -3 L12.8 -5" fill="none" stroke="#5ff2c8" stroke-width="0.7" stroke-linejoin="round"/>
+    <circle cx="17.6" cy="-4.4" r="1.2" fill="#ff5d73" stroke="#12131c" stroke-width="0.4"/>
+    <g fill="#f4f1e8" stroke="#12131c" stroke-width="0.4">${Array.from({ length: 12 }, (_, i) => `<rect x="${(-21 + i * 3.5).toFixed(1)}" y="1" width="3.5" height="7.6" rx="0.5"/>`).join('')}</g>
+    <g fill="#12131c">${[0, 1, 3, 4, 5, 7, 8, 10].map(i => `<rect x="${(-21 + (i + 1) * 3.5 - 1).toFixed(1)}" y="1" width="2" height="4.6" rx="0.3"/>`).join('')}</g>`,
+  },
   clarinet: {
     box: [-52, -10, 114, 20],
     svg: `<path d="M-51 -2 L-42 -3 L-42 3 L-51 1.2 Z" fill="#141212" stroke="#000" stroke-width="0.5"/>
@@ -449,6 +469,20 @@ const ART: Partial<Record<ItemId, Art>> = {
     <ellipse cx="88.6" cy="-3" rx="2.4" ry="15.6" fill="#a85f08"/>
     <ellipse cx="89.2" cy="-3" rx="1.3" ry="12.8" fill="#6b3a05"/>`,
   },
+  // Didgeridoo: the long eucalyptus tube from the side along the aim, a little wider towards the bell: the dark
+  // beeswax ring of the mouthpiece at her mouth, the bare wood with a lighter grain, and three painted bands (red
+  // ochre, black with white dots, yellow ochre, each between thin white lines: generic bands, no clan's design)
+  didgeridoo: {
+    box: [-88, -12, 178, 24],
+    svg: `<path d="M-84 -3.2 L-80 -3.4 C-40 -3.9 20 -5.5 60 -7.2 Q76 -8 85 -9.6 L85 9.6 Q76 8 60 7.2 C20 5.5 -40 3.9 -80 3.4 L-84 3.2 Z" fill="#8a5a2b" stroke="#4a2c10" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M-76 -2 C-40 -2.5 20 -3.9 80 -6.8" fill="none" stroke="#b98347" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M-70 1.6 C-30 2 30 3.4 78 5.6" fill="none" stroke="#6e4520" stroke-width="0.8" stroke-linecap="round"/>
+    ${didgeBand(-58, -46, '#a3381c')}${didgeBand(-8, 12, '#1c1612')}${didgeBand(40, 54, '#d99a2b')}
+    <g fill="#f3ead8">${[-5, -1, 3, 7, 11].map((x, i) => `<circle cx="${x - 2}" cy="${i % 2 ? 2.2 : -2.2}" r="0.9"/>`).join('')}</g>
+    <path d="M-87 -3.9 L-81 -4.1 L-81 4.1 L-87 3.9 Q-88.4 0 -87 -3.9 Z" fill="#2b2118" stroke="#15100b" stroke-width="0.6"/>
+    <ellipse cx="85" cy="0" rx="2.2" ry="9.6" fill="#5a3a1a"/>
+    <ellipse cx="85.6" cy="0" rx="1.2" ry="7.6" fill="#1d130a"/>`,
+  },
   // Vuvuzela: the stadium horn from the side along the aim, one long straight plastic cone from the narrow mouthpiece
   // at the mouth to the wide bell, bright yellow with a green ring
   vuvuzela: {
@@ -459,6 +493,22 @@ const ART: Partial<Record<ItemId, Art>> = {
     <path d="M-71 -2.6 L-66 -2.6 L-66 2.6 L-71 2.6 Z" fill="#e0b400"/>
     <ellipse cx="72" cy="0" rx="2.4" ry="14" fill="#c9a000"/>
     <ellipse cx="72.6" cy="0" rx="1.3" ry="11.6" fill="#5a4600"/>`,
+  },
+  // Harpejji: the tapping board seen from above, pointing forward. A long body of light wood with rounded ends, the
+  // dark fretboard over most of it with its frets across and its strings along, the light markers under the strings
+  // that draw the piano's white keys in slanting rows, the nut and the row of tuners at her end and the bridge with
+  // its pickups at the far one
+  harpejji: {
+    box: [-34, -17, 114, 34],
+    svg: `<rect x="-33" y="-16" width="112" height="32" rx="6" fill="#d7a15c" stroke="#6b4318" stroke-width="1.3"/>
+    <path d="M-27 -13 L73 -13 M-27 13 L73 13" stroke="#f0cf96" stroke-width="0.8" opacity="0.7"/>
+    <rect x="-20" y="-12" width="86" height="24" rx="1.2" fill="#2b1d14"/>
+    <g fill="#efe6d2" opacity="0.9">${Array.from({ length: 8 }, (_, st) => Array.from({ length: 10 }, (_, fr) => ([0, 2, 4, 5, 7, 9, 11].includes((2 * st + fr) % 12) ? `<rect x="${(-18.6 + fr * 8.6).toFixed(1)}" y="${(-11.2 + st * 3).toFixed(1)}" width="5.8" height="1.4" rx="0.5"/>` : '')).join('')).join('')}</g>
+    <g stroke="#8a7a66" stroke-width="0.5">${Array.from({ length: 9 }, (_, fr) => `<path d="M${(-11.4 + fr * 8.6).toFixed(1)} -12 L${(-11.4 + fr * 8.6).toFixed(1)} 12"/>`).join('')}</g>
+    <rect x="-21.5" y="-12.6" width="1.8" height="25.2" rx="0.6" fill="#f4efe0"/>
+    <rect x="66.5" y="-13" width="4.6" height="26" rx="1" fill="#3a3d44" stroke="#15171b" stroke-width="0.6"/>
+    <g stroke="#e9edf2" stroke-width="0.4">${Array.from({ length: 8 }, (_, st) => `<path d="M-28 ${(-10.5 + st * 3).toFixed(1)} L69 ${(-10.5 + st * 3).toFixed(1)}"/>`).join('')}</g>
+    <g fill="#c9ccd1" stroke="#6b7079" stroke-width="0.4">${Array.from({ length: 8 }, (_, st) => `<circle cx="-28.4" cy="${(-10.5 + st * 3).toFixed(1)}" r="1.1"/>`).join('')}</g>`,
   },
   // Balalaika: the Russian triangle seen from the front, pointing forward. The flat spruce top with its dark rim and
   // the ribs of the back peeking out, the small round sound hole with its rosette, the bridge with the three strings

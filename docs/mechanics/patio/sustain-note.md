@@ -33,6 +33,7 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 - Entre as notas o ar volta pela recarga automática gradual do item (no Trompete, 1 a cada 0,25 s sem tocar; na Trompa, 1 a cada 0,35 s); enquanto a nota soa nada volta.
 - Desligado (0), o pente conta notas como antes: uma por nota começada.
 - Na escala Gaita ([harmonica.md](harmonica.md)) a nota puxada segurada devolve o ar na mesma velocidade em que a soprada gasta, até o pente cheio, e começa mesmo sem ar; a soprada gasta como qualquer nota. Harmônica: Fôlego 5 s.
+- **Respiração circular** (09/12; caixa em Itens → Música, só aparece com Fôlego; padrão só no Didgeridoo, [didgeridoo.md](didgeridoo.md)): sem ar a nota não é solta, ela inspira sozinha na próxima semicolcheia e recupera um terço do pente; Recarregar com a nota soando inspira sem parar a nota (no tempo, o pente inteiro; fora dele, 60%). Durante a inspiração (0,2 s) o som cai a 55% e nada é gasto.
 
 ## Soltar Atirar (ou trocar de célula)
 
@@ -59,3 +60,10 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 - A Tuba Iberian, a Tuba Elgar, o Cimbasso e a Vuvuzela vêm com a Nota sustentada ligada ([tubas.md](tubas.md)). Ligadura: desligada na Iberian (cada nota com ataque), ligada nas outras três. Slide máximo de 1 semitom nas tubas e de meio na Vuvuzela; Fôlego de 4, 5, 3 e 3 s.
 - Com **Nota única** (Vuvuzela) a célula é a nota da tônica: mexer a mira nunca começa outra nota; só uma mudança de registro pelo estado do boneco (Voando e Slide, uma oitava acima) começa a nota nova, ligada pela Ligadura. Um sopro com várias notas no cone segura um som só.
 - **Desafinação de fábrica** soma o desvio do exemplar ao som da nota segurada e ao do slide ([tubas.md](tubas.md)).
+
+## Harpejji — 09/12, v2.26.0
+
+- Uma escala pode dizer quando a Ligadura vale e trocar o slide por outro gesto (`ties` e `bendWidth` de `InstrumentScale`; neutros nas outras escalas).
+- Na escala Harpejji a Ligadura só emenda notas da **mesma corda** (mudar de traste); outra corda é um toque novo, com ataque.
+- Nela o Slide máximo não é ao longo da célula: girar a mira para o lado, dentro da corda, só **sobe** a nota (zona morta de 15% de meia fatia, inteiro a meia fatia de onde o toque começou; `sideBend` em `lib/pigchicken/harpejji.ts`, `Sustain.a0` em `combat.ts`).
+- Com as Notas cromáticas do instrumento desligadas, a nota segurada é a da escala da zona mais próxima. Regras em [harpejji.md](harpejji.md).

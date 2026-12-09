@@ -18,6 +18,8 @@ import { StarScale, TRIPLE_HOLES, TripleFluteScale, tripleHarmony, type TripleLa
 import { MarimbulaScale, TINE_BASE, type MarimbulaTine } from "@/lib/pigchicken/instrument-scales"
 import { RegistersScale, type RegisterLayout, type RegisterShape } from "@/lib/pigchicken/instrument-scales"
 import { HARMONICA_HOLES, HarmonicaScale, type HarmonicaLayout } from "@/lib/pigchicken/instrument-scales"
+import { DidgeScale, type DidgeLayout } from "@/lib/pigchicken/instrument-scales"
+import { HarpejjiScale, LETTERS, type HarpejjiLayout } from "@/lib/pigchicken/instrument-scales"
 import { drawStar, starSeatFrame } from "./star-grid"
 
 
@@ -35,6 +37,9 @@ function aimSource(combat: Combat): { set: PitchSet; octave: number; span: numbe
 
 // the fan's radius at size 1x (the layers menu's "Escalas (Tamanho)" goes from 0.1x to 3x; 0.3x by default)
 export const SCALE_FAN_R = 390
+// the Estrela's notes outside the zone's scale while the instrument's Notas cromáticas are off: this much of their
+// own strength (they play the scale's nearest note)
+export const STAR_SNAP_FADE = 0.35
 // sitting at a fixed instrument (the Harpa), its strings show at least this big (in SCALE_FAN_R), whatever the
 // layer's "Escalas (Tamanho)" says: they are what she plays on
 export const SEATED_FAN_MIN = 0.9
@@ -57,14 +62,16 @@ export function drawScaleFan(ctx: CanvasRenderingContext2D, combat: Combat, cx: 
     return
   }
   const d = combat.def()
+  // her instrument's Notas cromáticas are off now (her stance may open them): the notes outside the zone's scale step back
+  const snap = d.instrument && !(d.chromatic > 0)
   if (chart instanceof StarScale) {
     // (sitting at the Piano de cauda it fits the screen, like the Bateria)
     const r = SCALE_FAN_R * size * scale, at = combat.seated ? starSeatFrame(cx, cy, r) : { x: cx, y: cy, r }
-    drawStar(ctx, chart.layout(combat.music, { octave: pitchOctave(d) }), chart.grid, { hands: combat.starHands, age: i => combat.starAge(i), run: combat.starRun, dyn: combat.starDynamic, opacity: chart.shape.starOpacity / 100, offScale: chart.shape.starOffScale / 100 }, at.x, at.y, at.r, alpha, lines, alphaOn)
+    drawStar(ctx, chart.layout(combat.music, { octave: pitchOctave(d) }), chart.grid, { hands: combat.starHands, age: i => combat.starAge(i), run: combat.starRun, dyn: combat.starDynamic, opacity: chart.shape.starOpacity / 100, offScale: (chart.shape.starOffScale / 100) * (snap ? STAR_SNAP_FADE : 1) }, at.x, at.y, at.r, alpha, lines, alphaOn)
     return
   }
   drawScaleShape(ctx, chart, combat.music, {
-    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), aim, reach: combat.aimReach, fade, unit: scale, rungs: d.instrument && d.gliss,
+    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), aim, reach: combat.aimReach, free: combat.aimFree, chord: d.pellets, snap, fade, unit: scale, rungs: d.instrument && d.gliss,
     hands: chart instanceof StringsScale ? combat.stringHands.flatMap(h => h ? [chart.touch(h.angle, h.r)] : []) : undefined,
     stringAge: i => combat.stringAge(i),
   }, cx, cy, SCALE_FAN_R * size * scale, alpha, lines, alphaOn)
@@ -84,6 +91,9 @@ export type ScaleDraw = {
   fade?: number; unit?: number; still?: boolean
   rungs?: boolean // Arpejo ao arrastar a mira: the leque's lanes cut in rungs (lib/pigchicken/gliss-float.ts)
   tonic?: boolean // Nota única: the leque is one lane, the zone's tonic (lib/pigchicken/vuvuzela.ts)
+  free?: boolean // the aim has no distance (the keys): the Harpejji takes the string's lowest fret in the scale
+  chord?: number // Notas simultâneas: the Harpejji lights the cells of the chord's shape
+  snap?: boolean // Notas cromáticas off: the cells outside the zone's scale play the nearest note in it (they step back)
 }
 
 /**
@@ -118,12 +128,21 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
     drawHarmonica(ctx, chart, chart.layout(music, { octave: q.octave }), music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn, q.unit ?? 1)
     return
   }
+  if (chart instanceof DidgeScale) {
+    drawDidge(ctx, chart, chart.layout(music, { octave: q.octave }), music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn, q.unit ?? 1)
+    return
+  }
+  if (chart instanceof HarpejjiScale) {
+    const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, free: q.free, snap: q.snap }
+    drawHarpejji(ctx, chart, chart.layout(music, { octave: q.octave }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1), music, !!q.snap, cx, cy, rOut, alpha, lines, alphaOn)
+    return
+  }
   if (chart instanceof MarimbulaScale) {
     drawMarimbula(ctx, chart.layout(music, { octave: q.octave }), aim === null ? -1 : chart.tineAt(aim), cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof StarScale) {
-    drawStar(ctx, chart.layout(music, { octave: q.octave }), chart.grid, { hands: aim === null ? [] : [chart.touch(aim, q.reach)], opacity: chart.shape.starOpacity / 100, offScale: chart.shape.starOffScale / 100 }, cx, cy, rOut, alpha, lines, alphaOn)
+    drawStar(ctx, chart.layout(music, { octave: q.octave }), chart.grid, { hands: aim === null ? [] : [chart.touch(aim, q.reach)], opacity: chart.shape.starOpacity / 100, offScale: (chart.shape.starOffScale / 100) * (q.snap ? STAR_SNAP_FADE : 1) }, cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof StringsScale) {
@@ -612,6 +631,128 @@ function drawHarmonica(ctx: CanvasRenderingContext2D, chart: HarmonicaScale, lay
     ctx.strokeStyle = hexA("#ffffff", alpha * 0.55 * lines)
     for (const side of [true, false]) { const a0 = angle(-1, side), a1 = angle(1, side); ctx.beginPath(); ctx.arc(cx, cy, rMid, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke() }
   }
+  ctx.restore()
+}
+
+// The Didgeridoo: the drone in the middle (a disc with its note, the one note the tube has) and two rings round it,
+// cut like the leque by how high the aim points: near her the Voz (the notes she sings into the tube), farther out
+// the Boca (the drone's harmonics the mouth brings out), a brighter line where the Boca starts. Each cell takes its
+// note's degree colour; the cell she aims at is lit on both sides, and the notes are written on the side she aims at.
+function drawDidge(ctx: CanvasRenderingContext2D, chart: DidgeScale, lay: DidgeLayout, music: Conductor, aim: number | null, reach: number, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number, unit: number) {
+  const rIn = Math.min(rOut * 0.3, 34 * unit), rMid = Math.max(rIn, Math.min(rOut, chart.voiceUntil * rOut))
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
+  const right = aim === null || Math.cos(aim) >= 0
+  const ringOn = aim === null ? null : chart.ringAt(reach)
+  const font = Math.max(8, Math.min(14, rOut * 0.065))
+  ctx.save()
+  ctx.lineWidth = 1
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  for (const ring of ["voice", "mouth"] as const) {
+    const notes = ring === "voice" ? lay.voices : lay.harmonics.map(c => c.midi), n = notes.length
+    const r0 = ring === "voice" ? rIn : rMid, r1 = ring === "voice" ? rMid : rOut
+    if (r1 - r0 < 1 || !n) continue
+    const edge = (i: number) => (n < 2 ? (i ? 1 : -1) : Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1)))
+    const at = aim !== null && ring === ringOn ? chart.indexAt(aim, n) : -1
+    notes.forEach((m, i) => {
+      const lo = edge(i), hi = edge(i + 1), deg = music.degreeOf(m), color = DEGREE_COLORS[deg % DEGREE_COLORS.length], on = i === at
+      for (const side of [true, false]) {
+        const a0 = angle(lo, side), a1 = angle(hi, side), s0 = Math.min(a0, a1), s1 = Math.max(a0, a1)
+        ctx.beginPath()
+        ctx.arc(cx, cy, r1, s0, s1)
+        ctx.arc(cx, cy, r0, s1, s0, true)
+        ctx.closePath()
+        ctx.fillStyle = hexA(color, on ? alphaOn * 0.45 : alpha * (ring === "voice" ? 0.1 : 0.16))
+        ctx.fill()
+        if (lines > 0) { ctx.strokeStyle = hexA(color, alpha * 0.5 * lines); ctx.stroke() }
+      }
+      const mid = angle((lo + hi) / 2, right), r = r0 + (r1 - r0) * 0.5, px = cx + Math.cos(mid) * r, py = cy + Math.sin(mid) * r
+      const arc = r * Math.abs(Math.asin(hi) - Math.asin(lo))
+      const fs = Math.min(font, (r1 - r0) * 0.42, arc * 0.62)
+      if (fs < 5) return
+      const small = fs < 9
+      ctx.fillStyle = color
+      ctx.globalAlpha = on ? alphaOn : alpha * 0.8
+      ctx.font = `${on ? "bold " : ""}${Math.round(fs)}px monospace`
+      ctx.fillText(noteName(m), px, small ? py : py + fs * 0.3)
+      if (!small) { ctx.font = `${Math.round(fs * 0.7)}px monospace`; ctx.fillText(String(deg + 1), px, py - fs * 0.6) }
+      ctx.globalAlpha = 1
+    })
+  }
+  // the drone: the one note under everything
+  const tonic = DEGREE_COLORS[music.degreeOf(lay.drone) % DEGREE_COLORS.length]
+  ctx.beginPath()
+  ctx.arc(cx, cy, rIn, 0, Math.PI * 2)
+  ctx.fillStyle = hexA(tonic, alpha * 0.22)
+  ctx.fill()
+  if (lines > 0) { ctx.strokeStyle = hexA(tonic, alpha * 0.5 * lines); ctx.stroke() }
+  const fd = Math.min(font, rIn * 0.5)
+  if (fd >= 5) {
+    ctx.fillStyle = tonic
+    ctx.globalAlpha = alpha * 0.9
+    ctx.font = `bold ${Math.round(fd)}px monospace`
+    ctx.fillText(noteName(lay.drone), cx, cy)
+    ctx.globalAlpha = 1
+  }
+  // where the Boca starts
+  if (lines > 0 && rMid > rIn && rMid < rOut) {
+    ctx.lineWidth = 2
+    ctx.strokeStyle = hexA("#ffffff", alpha * 0.55 * lines)
+    for (const side of [true, false]) { const a0 = angle(-1, side), a1 = angle(1, side); ctx.beginPath(); ctx.arc(cx, cy, rMid, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke() }
+  }
+  ctx.restore()
+}
+
+// The Harpejji: its board around her. Each string is a slice of the circle (the lowest starts straight down, going up
+// clockwise) with a thin line down its middle, cut by the frets into cells, one ring each. A cell whose note is in
+// the zone's scale has its degree's colour, with its note and degree written in it; the others stay dark, their note
+// faint. lit: the cells of the chord's shape under the hand, the aimed one first (a white outline, the aimed one's
+// the strongest). snap (the instrument's Notas cromáticas are off): the cells outside the scale are empty, and the
+// one aimed at shows the scale's note it plays instead.
+function drawHarpejji(ctx: CanvasRenderingContext2D, chart: HarpejjiScale, lay: HarpejjiLayout, lit: number[], music: Conductor, snap: boolean, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number) {
+  const w = (Math.PI * 2) / lay.strings
+  const font = Math.max(8, Math.min(14, rOut * 0.065))
+  const sector = (a0: number, a1: number, r0: number, r1: number) => { ctx.beginPath(); ctx.arc(cx, cy, r1, a0, a1); ctx.arc(cx, cy, r0, a1, a0, true); ctx.closePath() }
+  ctx.save()
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  for (const c of lay.cells) {
+    const a0 = Math.PI / 2 + c.string * w, a1 = a0 + w, [f0, f1] = chart.ringOf(c.fret), r0 = f0 * rOut, r1 = f1 * rOut
+    const on = lit.includes(c.index), color = c.inScale ? DEGREE_COLORS[(c.degree - 1) % DEGREE_COLORS.length] : "#ffffff"
+    sector(a0, a1, r0, r1)
+    ctx.fillStyle = on ? hexA(color, alphaOn * (c.inScale ? 0.5 : 0.28)) : hexA(color, alpha * (c.inScale ? 0.16 : 0.03))
+    ctx.fill()
+    if (lines > 0) { ctx.lineWidth = 1; ctx.strokeStyle = hexA(color, alpha * (c.inScale ? 0.4 : 0.14) * lines); ctx.stroke() }
+    // (the label as big as its cell lets it: the cells near her are the narrowest)
+    const rm = (r0 + r1) / 2, am = a0 + w / 2, fs = Math.min(font, (r1 - r0) * 0.42, rm * w * 0.46)
+    const muted = snap && !c.inScale
+    if (fs < 5 || (muted && !on)) continue
+    const px = cx + Math.cos(am) * rm, py = cy + Math.sin(am) * rm, two = c.inScale && fs >= 9
+    ctx.fillStyle = color
+    ctx.globalAlpha = on ? alphaOn : alpha * (c.inScale ? 0.85 : 0.45)
+    ctx.font = `${on ? "bold " : ""}${Math.round(fs)}px monospace`
+    ctx.fillText(muted ? LETTERS[((music.snap(c.midi) % 12) + 12) % 12] : c.name, px, two ? py + fs * 0.3 : py)
+    if (two) { ctx.font = `${Math.round(fs * 0.7)}px monospace`; ctx.fillText(String(c.degree), px, py - fs * 0.6) }
+    ctx.globalAlpha = 1
+  }
+  // the strings
+  const [nut] = chart.ringOf(0)
+  ctx.lineWidth = 1
+  ctx.strokeStyle = hexA("#ffffff", alpha * 0.3)
+  for (let i = 0; i < lay.strings; i++) {
+    const a = chart.angleOf(i)
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * nut * rOut, cy + Math.sin(a) * nut * rOut); ctx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut); ctx.stroke()
+  }
+  // the hand: the chord's cells outlined, the aimed one the strongest
+  lit.forEach((index, k) => {
+    const c = lay.cells[index]
+    if (!c) return
+    const a0 = Math.PI / 2 + c.string * w, [f0, f1] = chart.ringOf(c.fret)
+    sector(a0, a0 + w, f0 * rOut, f1 * rOut)
+    ctx.lineWidth = k === 0 ? 2 : 1.5
+    ctx.strokeStyle = hexA("#ffffff", alphaOn * (k === 0 ? 0.9 : 0.6))
+    ctx.stroke()
+  })
   ctx.restore()
 }
 

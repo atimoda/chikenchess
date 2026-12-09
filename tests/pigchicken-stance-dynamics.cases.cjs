@@ -70,7 +70,8 @@ test('the general rule is every instrument\'s table; the Violão plays fuller ch
   // (but the Cimbasso, with a floor in Piano, and the Vuvuzela, never under Mezzo-forte: tests/pigchicken-tubas.cases.cjs;
   // and the Oboé, which cannot whisper: brooding it plays Pianissimo)
   const own = { oboe: { brood: 'pp' } }
-  for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS].filter(id => id !== 'cimbasso' && id !== 'vuvuzela')) {
+  // (nor the Synth de mão, whose stances shape its sound and all play Forte: tests/pigchicken-hand-synth.cases.cjs)
+  for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS].filter(id => id !== 'cimbasso' && id !== 'vuvuzela' && id !== 'handsynth')) {
     for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS[id].stances[s].dyn, own[id]?.[s] ?? S.DEFAULT_STANCE_DYNAMICS[s], `${id} ${s}`)
   }
   assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 4 }])

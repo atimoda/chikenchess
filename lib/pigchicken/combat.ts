@@ -44,12 +44,15 @@ import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouche
 import { HangScale, STAR_SCALE, STRINGS_SCALE, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
+import { BREATH_DIP, BREATH_TIME, CELL_NOTE, DRONE_NOTE, MOUTH_SHUT, TOOT_DYNAMIC, TOOT_NOTE, breathIn, breathKind, droneDamage, type BreathKind, type Mouth, type NotePart } from './didgeridoo'
+import { sideBend } from './harpejji'
+import { SYNTH_VOICE, synthOpen, synthPatch } from './hand-synth'
 import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
 import { starPath, starPoint, starCellAt } from './star-grid'
 import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type StarHand, type StarRun } from './star-play'
-import { DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
+import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
@@ -100,7 +103,6 @@ export type MusicOut = {
   // a knock on the Bateria's hardware (a click between its pieces); without it, the ambience's woodblock
   knock?: (kind: DrumKnock, vel: number) => void
 }
-const vibOf = (d: ItemDef): Vibrato => ({ depth: d.vibratoDepth, rate: d.vibratoRate, delay: d.vibratoDelay })
 // the ambience where a note is rebated (the song tells it): what it forces, the scale it fits, whose rule counts
 export type NoteEnvFn = (shot: NoteShot, angle: number) => (Partial<NoteEnv> & { rule?: RebateRule; combo?: number }) | null
 // what a point of the map plays (the layout's Zonas sonoras and Faixas fixas)
@@ -366,6 +368,8 @@ export const SLOTS = INVENTORY_MAX
 const PVP_MIN_PUSH = 90, PVP_LIFT = 0.35
 // the inputs that switch items, cleared when something blocks switching
 const NO_SWITCH = { pick: 0, slot: 0, groupPick: null }
+// s from a beat a breath in or a drone's note still counts as on it
+const BEAT_WINDOW = 0.07
 const THROW_GRAVITY = 1500
 const ITEM_GRAVITY = 1800
 // a card of a deck: half its size (px), for the bursts that reach it; s another browser's card floats here at most
@@ -544,6 +548,13 @@ export function createCombat() {
   let swingCombo = 0, swingGap = Infinity
   // music: the beat and the harmony, the instruments' sound, the arpeggio's place, the violin's beam, the harp's glissando
   const music = createConductor()
+  // a note's expression: the item's "Vibrato natural" and, on an instrument whose voice is the Synth, its patch
+  // (lib/pigchicken/hand-synth.ts: the item's Synth numbers, the stance's over them, at the zone's tempo)
+  const vibOf = (d: ItemDef): Vibrato => {
+    const vib: Vibrato = { depth: d.vibratoDepth, rate: d.vibratoRate, delay: d.vibratoDelay }
+    if (d.voice === SYNTH_VOICE) vib.synth = synthPatch(d, music.secondsPerBeat())
+    return vib
+  }
   let out: MusicOut = SILENT
   let arpStep = 0, arpIdle = 0, phraseBase = 0, glissLast = 0, glissSteps = 0, bonusTextT = 0
   let beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null = null
@@ -577,10 +588,25 @@ export function createCombat() {
     if (!by) stanceDefs.set(d, by = {})
     return by[stance] ??= stanceItem(d, stance)
   }
+  // a held note of the Synth follows her stance: when it changes, the note glides to the new stance's patch (`d`: the
+  // instrument as it plays now)
+  const patchedIn = new WeakMap<Held, Stance | null>()
+  function followPatch(h: Held | null | undefined, d: ItemDef) {
+    if (!h?.setPatch || d.voice !== SYNTH_VOICE || patchedIn.get(h) === stance) return
+    patchedIn.set(h, stance)
+    h.setPatch(synthPatch(d, music.secondsPerBeat()))
+  }
   // what the stance's dynamic does to the loudness of an instrument's notes (1: Forte, or no stance)
   const dynGain = (d: ItemDef) => (stance && d.instrument ? dynamicGain(d.stances[stance].dyn) : 1)
   // an instrument's loudness right now: the aim's distance (Volume pela distância) times the stance's dynamic
   const noteVol = (d: ItemDef) => aimVolume(d.volMin, d.volMax, aimReach) * dynGain(d)
+  // the dynamic a held note plays at (and spends breath at): her stance's; a drone's toot never softer than
+  // TOOT_DYNAMIC (lib/pigchicken/didgeridoo.ts)
+  const heldDyn = (d: ItemDef, toot = false): Dynamic | null => {
+    const dyn = stance && d.instrument ? d.stances[stance].dyn : null
+    return toot && (!dyn || DYNAMICS.indexOf(dyn) < DYNAMICS.indexOf(TOOT_DYNAMIC)) ? TOOT_DYNAMIC : dyn
+  }
+  const heldGain = (d: ItemDef, toot = false) => { const dyn = heldDyn(d, toot); return dyn ? dynamicGain(dyn) : 1 }
   // the held instrument's scale (lib/pigchicken/instrument-scales.ts) and its notes for the aim right now
   const scaleOf = (h: Owned | null | undefined, d: ItemDef): InstrumentScale => scaleAt(d.instrument ? d.scales : undefined, h?.scale)
   // where along the Cordas soltas the aim is, in the aim's reach: the pointer's own place; a stick's push, from her
@@ -600,9 +626,13 @@ export function createCombat() {
   // through its muzzle instead, like the Trompete's) plus what the page says it is off by (setScaleAimOffset)
   const scaleOffsets = new Map<string, number>()
   const noteAngle = () => aimAngle + (scaleOffsets.get(active) ?? 0)
+  // an instrument whose Notas cromáticas are off (in her stance): it only plays the zone's scale
+  const chromaticOff = (d: ItemDef) => !!d.instrument && !(d.chromatic > 0)
   function tones(d: ItemDef, angle = noteAngle()) {
     const sc = scaleOf(held(), d), reach = sc.id === 'strings' ? stringReach() : aimReach
-    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d) }
+    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), free: aimKind === 'none', snap: chromaticOff(d) }
+    // without its Notas cromáticas, a note outside the zone's scale plays the nearest one in it
+    const fit = q.snap ? (m: number) => music.snap(m) : (m: number) => m
     // Arpejo ao arrastar a mira on the leque: the rung under the aim walks the lane's note up its arpeggio
     const rung = d.gliss && d.instrument && sc.id === 'primary' ? rungStep(reach) : 0
     // Nota única (the Vuvuzela): the zone's tonic in its register, wherever the aim is; one cell (a new one when the
@@ -612,11 +642,13 @@ export function createCombat() {
       scale: sc, note: () => tonic, slap: () => false, voices: (_m: number) => [] as number[], hang: () => null, pool: () => [tonic],
       cell: () => `tonic${tonic}`, span: (): [number, number] => [0, 1], walk: (_from: number, _n: number, _set: PitchSet) => tonic,
       way: (): SlideWay => 'both', inhale: () => false, cluster: (_n: number): number[] | null => null,
+      ties: (_from: string) => true, side: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
+      drone: (): number | null => null, mouth: (): Mouth | null => null, toot: (_n: number): number | null => null,
     }
     return {
       scale: sc,
-      note: () => { const m = sc.noteFor(music, q); return rung ? sc.walk(music, m, rung, d.pitchSet, angle, reach, q) : m },
+      note: () => { const m = fit(sc.noteFor(music, q)); return rung ? sc.walk(music, m, rung, d.pitchSet, angle, reach, q) : m },
       // the aim between the Hangdrum's notes: a percussive slap instead of the clean note
       slap: () => sc.isSlap(music, q),
       // the other pipes sounding with a melody note (the Flauta tripla's drone and harmony pipe; none on the others)
@@ -633,8 +665,17 @@ export function createCombat() {
       inhale: () => sc.inhale(music, q),
       // `n` notes on neighbouring cells (the Gaita's holes on one breath); null: the chord's notes around the aim's
       cluster: (n: number) => sc.cluster(music, q, n),
+      // whether a held note in the cell `from` is tied to this one (the Harpejji: only along its string), and half
+      // the stretch of direction a held note bends across (the Harpejji's string pushed sideways; null: by reach)
+      ties: (from: string) => sc.ties(music, q, from),
+      side: () => sc.bendWidth(),
       walk: (from: number, n: number, set: PitchSet) => sc.walk(music, from, n, set, angle, reach, q),
       color: (m: number) => DEGREE_COLORS[sc.degreeOf(music, m, angle, reach) % DEGREE_COLORS.length],
+      // the Didgeridoo's scale: its drone (null: a scale with none), the mouth's shape for the aim and the note blown
+      // harder (the toot `n`; null: none)
+      drone: () => sc.droneOf(music, q),
+      mouth: () => sc.mouthAt(music, q),
+      toot: (n: number) => sc.tootAt(music, q, n),
     }
   }
   // ---------- Aim Assist (lib/pigchicken/aim-assist.ts) ----------
@@ -702,27 +743,41 @@ export function createCombat() {
   // ---------- Nota sustentada no clique (lib/pigchicken/sustain-note.ts) ----------
   // each player's note held now: the cell it began in, its sound (and the note under each sound, to slide it), its
   // notes in flight, the aim's reach when it began, the item's speed to let them go at and when it was last held
-  // gain0, gain: what her stance's dynamic did to its loudness when it started and does now (the sound follows it)
+  // gain0, gain: what her stance's dynamic did to its loudness when it started and its loudness now, of that (the
+  // sound follows her stance's dynamic, and the breath in of the Respiração circular)
   // span: the stretch of the aim's reach its cell covers (the slide's ends)
   // way: which way it may slide; inhale: played breathing in (the Gaita's draw: it gives breath back)
-  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number }
+  // drone: a drone's note (the Didgeridoo's scale): whether it is the toot, when its note in flight began, the cell
+  // the mouth is shaped for and whether it is closed (breathing in)
+  // a0: the aim's direction when it began (the Harpejji's bend: the string pushed sideways from there)
+  type Sustain = { a0: number; cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number; drone?: { toot: boolean; t0: number; mouth: string; shut: boolean } }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
+  // Respiração circular (lib/pigchicken/didgeridoo.ts): each player's breath in while the note goes on: the one asked
+  // for (kind, at: the clock it happens at) and how long the one going on still lasts (t)
+  const breaths = new Map<string, { kind: BreathKind | null; at: number; t: number }>()
+  // a held note in flight let go: its trail stops and it flies off at `speed`
+  function freeNote(b: Bullet, speed: number) {
+    if (!b.hold?.on || !bullets.includes(b)) return
+    const v = releaseVelocity(b.vx, b.vy, speed)
+    b.vx = v.vx; b.vy = v.vy; b.dist = 0
+    b.hold.on = false; b.hold.fade = TRAIL_FADE
+    if (netOn) netShots.push(shotOf(b))
+  }
   // the held note let go: its sound fades, its trail stops and it flies off at the item's speed (cancel: it is gone
   // in a puff instead, silent; tied: the next note comes in legato over its fade, the Ligadura)
   function endSustain(id: string, cancel = false, tied = false) {
     const s = sustains.get(id)
     if (!s) return
     sustains.delete(id)
+    // (a breath in asked for goes with the note, unless the next one is tied to it)
+    if (!tied) breaths.delete(id)
     for (const v of s.voices) v.held?.stop(cancel ? 0.05 : tied ? LEGATO_FADE : SUSTAIN_RELEASE)
     for (const b of s.bullets) {
       const i = bullets.indexOf(b)
       if (i < 0 || !b.hold?.on) continue
       if (cancel) { bullets.splice(i, 1); burst(b.x, b.y, 3, b.note?.color ?? '#ffffff', 60, 2); continue }
-      const v = releaseVelocity(b.vx, b.vy, s.speed)
-      b.vx = v.vx; b.vy = v.vy; b.dist = 0
-      b.hold.on = false; b.hold.fade = TRAIL_FADE
-      if (netOn) netShots.push(shotOf(b))
+      freeNote(b, s.speed)
     }
   }
   // Atirar on an instrument that sustains its notes: a press starts a note, holding keeps it (the aim along the cell
@@ -732,37 +787,168 @@ export function createCombat() {
     sustainSeen = true
     const s = sustains.get(active)
     if (!input.fire || input.cancelFire) { endSustain(active, !!input.cancelFire); return }
-    const t = tones(d), cell = t.cell()
+    const t = tones(d), drone = t.drone()
+    // a scale with a drone (the Didgeridoo's): one note that the aim only shapes
+    if (drone !== null) { stepDrone(h, d, t, drone, input, muzzle, spreadDeg, dt); return }
+    const cell = t.cell()
     if (s && s.cell === cell) {
       s.seen = clock
-      const bend = slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1])) + tremBend + detuneNow() + tuneOf(h, d)
+      const side = t.side()
+      const bend = (side === null ? slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1])) : d.slideMax * sideBend(s.a0, noteAngle(), side)) + tremBend + detuneNow() + tuneOf(h, d)
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
-      // her stance changed while it rings: it swells or fades to the new dynamic
-      const gain = dynGain(d)
-      if (Math.abs(gain - s.gain) > 1e-3) { s.gain = gain; for (const v of s.voices) v.held?.setVolume?.(gain / s.gain0) }
-      if (s.voices.length && breathOn(d)) spendBreath(h, d, dt, s.inhale)
+      if (s.voices.length && breathOn(d)) blow(h, d, s, dt)
+      // her stance changed while it rings: it swells or fades to the new dynamic (and dips while she breathes in)
+      // and on the Synth its sound goes to the new stance's
+      for (const v of s.voices) followPatch(v.held, d)
+      if (sustains.get(active) === s) swell(d, s)
       return
     }
     if (!s && !input.firePressed) return
     // Ligadura: a note sounding, Atirar still held, ties the next cell's note to it (no attack)
-    const tied = d.legato && !!s?.voices.length && !input.firePressed
+    // (on the Harpejji only along the string: a hammer-on or a pull-off; another string is tapped anew)
+    const tied = d.legato && !!s?.voices.length && !input.firePressed && t.ties(s.cell)
     endSustain(active, false, tied)
-    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: dynGain(d) }
+    const next: Sustain = { a0: noteAngle(), cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: 1 }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
-    // (out of breath she can still draw on the Gaita: that is breathing in)
-    if (h.ammo <= 0 && !(next.inhale && breathOn(d))) { if (input.firePressed) { sound('dry'); if (d.autoReload || breathOn(d)) startReload() } return }
+    // (out of breath she can still draw on the Gaita: that is breathing in; with the Respiração circular she plays
+    // on and breathes in by herself)
+    if (h.ammo <= 0 && !(breathOn(d) && (next.inhale || d.circular))) { if (input.firePressed) { sound('dry'); if (d.autoReload || breathOn(d)) startReload() } return }
     const shot = shoot(muzzle, spreadDeg, 1, ctx, SUSTAIN_SPEED, true, false, tied)
     next.voices = shot.voices; next.bullets = shot.bullets
   }
+  // the held note's loudness follows her stance's dynamic, and dips while she breathes in (Respiração circular)
+  function swell(d: ItemDef, s: Sustain) {
+    const gain = heldGain(d, s.drone?.toot) / s.gain0 * ((breaths.get(active)?.t ?? 0) > 0 ? BREATH_DIP : 1)
+    if (Math.abs(gain - s.gain) > 1e-3) { s.gain = gain; for (const v of s.voices) v.held?.setVolume?.(gain) }
+  }
   // Fôlego: the note held spends breath (louder dynamics faster); with none left it is let go and she breathes in
   // (the reload), and Atirar has to be pressed again. A note played breathing in (the Gaita's draw) gives it back
-  function spendBreath(h: Owned, d: ItemDef, dt: number, inhale = false) {
-    h.ammo = breathStep(h.ammo, d.mag, d.breath, stance ? d.stances[stance].dyn : null, dt, inhale)
+  function spendBreath(h: Owned, d: ItemDef, dt: number, inhale = false, toot = false) {
+    h.ammo = breathStep(h.ammo, d.mag, d.breath, heldDyn(d, toot), dt, inhale)
     if (h.refill) h.refill = 0
     if (inhale || h.ammo > 0) return
     endSustain(active)
     startReload()
+  }
+  // the held note's breath for this frame. Respiração circular (ItemDef.circular): out of air the note goes on and
+  // she breathes in by herself on the next sixteenth; a breath in asked for (Recarregar: askBreath) happens when its
+  // time comes. The kind of the breath in that began in this frame (null: none)
+  function blow(h: Owned, d: ItemDef, s: Sustain, dt: number): BreathKind | null {
+    if (!d.circular || s.inhale) { spendBreath(h, d, dt, s.inhale, s.drone?.toot); return null }
+    let br = breaths.get(active)
+    if (!br) breaths.set(active, br = { kind: null, at: 0, t: 0 })
+    // (breathing in: nothing is spent)
+    if (br.t > 0) { br.t = Math.max(0, br.t - dt); return null }
+    h.ammo = breathStep(h.ammo, d.mag, d.breath, heldDyn(d, s.drone?.toot), dt)
+    if (h.refill) h.refill = 0
+    if (!br.kind && h.ammo <= 0) { br.kind = 'auto'; br.at = clock + music.toGrid() }
+    if (!br.kind || clock < br.at) return null
+    const kind = br.kind
+    br.kind = null; br.t = BREATH_TIME
+    h.ammo = breathIn(h.ammo, d.mag, kind)
+    sound('breath')
+    if (kind === 'beat' && lastBody && bonusTextT <= 0) { addText(lastBody.x, lastBody.y - 120 * lastBody.scale, tr('no tempo!'), '#ffd166'); bonusTextT = 0.6 }
+    return kind
+  }
+  // Recarregar with a note of the Respiração circular sounding: a breath in that does not stop it, now when the
+  // press is on the beat (all her breath back), on the next sixteenth otherwise (less of it). False: no such note
+  function askBreath(d: ItemDef): boolean {
+    const s = sustains.get(active)
+    if (!d.circular || !breathOn(d) || !s || s.inhale) return false
+    let br = breaths.get(active)
+    if (!br) breaths.set(active, br = { kind: null, at: 0, t: 0 })
+    if (br.t > 0 || (br.kind && br.kind !== 'auto')) return true
+    br.kind = breathKind(music.offBeat(), BEAT_WINDOW)
+    br.at = br.kind === 'beat' ? clock : clock + music.toGrid()
+    return true
+  }
+  // a note of a drone leaves the instrument: `part` of the item's size, speed and harmony; held: it goes out slowly,
+  // drawing its trail, until it is let go (freeNote, endSustain)
+  function droneShot(h: Owned, d: ItemDef, t: ReturnType<typeof tones>, muzzle: { x: number; y: number }, midi: number, voice: VoiceId, part: NotePart, hold: boolean, spreadDeg = 0, bonus = 1): Bullet {
+    const speed = d.speed * part.speed, aim = assistAim(d, muzzle, speed)
+    const a = aim.angle + rand(-0.5, 0.5) * spreadDeg * (1 - aim.p) * DEG, v = speed * (hold ? SUSTAIN_SPEED : 1)
+    const color = t.color(midi)
+    const b: Bullet = {
+      x: muzzle.x, y: muzzle.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dist: 0, damage: d.damage * part.damage * bonus, pierce: part.pierce ?? d.pierce, hits: new Set(), size: d.size * part.size, drop: d.drop, range: d.range,
+      item: h.item, t: 0, explode: 0, explodeDamage: 0, explodePush: 0, fuse: 0, bounce: d.bounce, room: shotRooms.get(active), ghost: true, by: active,
+      note: { midi: midi + detuneNow(), color, sym: NOTE_SYMBOLS[midi % NOTE_SYMBOLS.length], wave: part.wave ?? d.wave, phase: rand(0, Math.PI * 2), voice },
+    }
+    b.ring = d.ringNotes
+    if (hold) b.hold = { on: true, trail: [muzzle.x, muzzle.y], fade: 0 }
+    bullets.push(b)
+    if (netOn && !hold) netShots.push(shotOf(b))
+    burst(muzzle.x, muzzle.y, 3, color, 110, 3)
+    return b
+  }
+  // a note on the beat harmonizes more (the item's Bônus no tempo), like a shot's
+  function onBeat(d: ItemDef, muzzle: { x: number; y: number }): number {
+    if (!(music.offBeat() < BEAT_WINDOW)) return 1
+    if (bonusTextT <= 0 && d.beatBonus > 1) { texts.push({ x: muzzle.x, y: muzzle.y - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
+    return d.beatBonus
+  }
+  // The Didgeridoo's scale (lib/pigchicken/didgeridoo.ts): Atirar held keeps the drone, and nothing the aim does
+  // starts it again: each cell the aim goes into shapes the mouth (the sound) and sends a small note of its own, at
+  // most at the item's Cadência. Correr held plays the toot (the item's Toot) instead of the drone, which comes back
+  // tied when it is let go. With the Respiração circular each breath in lets the drone's note in flight go (the
+  // longer it sounded, the more it harmonizes) and starts the next one
+  function stepDrone(h: Owned, d: ItemDef, t: ReturnType<typeof tones>, drone: number, input: FrameInput, muzzle: { x: number; y: number }, spreadDeg: number, dt: number) {
+    const s = sustains.get(active)
+    const tootMidi = input.moves?.run ? t.toot(d.toot) : null, toot = tootMidi !== null
+    const midi = tootMidi ?? drone, key = `${toot ? 't' : 'd'}${midi}`, mouthAt = t.cell()
+    // (between the drone and the toot at most at the Cadência: Correr hammered does not send a note per frame)
+    if (s && (s.cell === key || (s.voices.length > 0 && cooldown > 0))) {
+      s.seen = clock
+      const run = s.drone
+      if (!s.voices.length || !run) return
+      const bend = tremBend + detuneNow() + tuneOf(h, d)
+      for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
+      const breath = breathOn(d) ? blow(h, d, s, dt) : null
+      // (Fôlego without the Respiração circular: out of air the note was let go)
+      if (sustains.get(active) !== s) return
+      swell(d, s)
+      const shut = (breaths.get(active)?.t ?? 0) > 0, moved = mouthAt !== run.mouth
+      if (!run.toot && (moved || shut !== run.shut)) for (const v of s.voices) v.held?.setMouth?.({ ...(t.mouth() ?? MOUTH_SHUT), closed: shut })
+      run.shut = shut; run.mouth = mouthAt
+      if (run.toot) return
+      const lead = s.bullets[0]
+      if (lead?.hold?.on) lead.damage = d.damage * DRONE_NOTE.damage * droneDamage(clock - run.t0, d.breath)
+      // the breath in: the drone's note in flight is let go (on the beat it harmonizes more) and the next one begins
+      if (breath) {
+        if (lead?.hold?.on) { if (breath === 'beat') lead.damage *= d.beatBonus; freeNote(lead, s.speed) }
+        s.bullets = [droneShot(h, d, t, muzzle, s.voices[0].base, d.voice, DRONE_NOTE, true)]
+        run.t0 = clock
+      }
+      // the aim in another cell: the mouth's new shape is heard (a voice with no mouth plays the cell's note), and
+      // a small note leaves
+      if (moved && cooldown <= 0) {
+        const m = t.note(), sung = s.voices.some(v => v.held?.setMouth)
+        if (!sung) out.note(d.voice, m + bend, 0, Math.min(0.3, d.noteLen), 0.5 * noteVol(d), undefined, vibOf(d))
+        droneShot(h, d, t, muzzle, m, d.voice === 'didgeridoo' ? 'didgeToot' : d.voice, CELL_NOTE, false, spreadDeg, onBeat(d, muzzle))
+        cooldown = 1 / Math.max(1, d.rate)
+      }
+      return
+    }
+    if (!s && !input.firePressed) return
+    // Ligadura: the drone and the toot are tied to each other while Atirar stays held
+    const tied = d.legato && !!s?.voices.length && !input.firePressed
+    endSustain(active, false, tied)
+    const part = toot ? TOOT_NOTE : DRONE_NOTE
+    const next: Sustain = { a0: noteAngle(), cell: key, voices: [], bullets: [], r0: aimReach, span: [0, 1], way: 'off', inhale: false, speed: d.speed * part.speed, seen: clock, gain0: heldGain(d, toot), gain: 1, drone: { toot, t0: clock, mouth: mouthAt, shut: false } }
+    sustains.set(active, next)
+    if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
+    // (out of air with the Respiração circular she plays on and breathes in by herself)
+    if (h.ammo <= 0 && !(d.circular && breathOn(d))) { if (input.firePressed) { sound('dry'); if (d.autoReload || breathOn(d)) startReload() } return }
+    const voice: VoiceId = toot && d.voice === 'didgeridoo' ? 'didgeToot' : d.voice
+    const bend = tremBend + detuneNow() + tuneOf(h, d)
+    const held = out.hold(voice, midi + bend, vibOf(d), 0.75 * aimVolume(d.volMin, d.volMax, aimReach) * heldGain(d, toot), tied)
+    if (!toot) held?.setMouth?.(t.mouth() ?? MOUTH_SHUT)
+    next.voices = [{ base: midi, bend, held }]
+    next.bullets = [droneShot(h, d, t, muzzle, midi, voice, part, true, 0, toot ? onBeat(d, muzzle) : 1)]
+    if (h.refill) h.refill = 0
+    cooldown = 1 / Math.max(1, d.rate); kick = d.recoilKick
+    // (the attack and the toot push her back; the drone coming back tied does not)
+    if (toot || !tied) pushBack(d, aimAngle, 1)
   }
   // at most ORBIT_MAX notes spinning per player: the oldest one goes
   function spinCap(id: string) {
@@ -804,8 +990,8 @@ export function createCombat() {
     const p = d.instrument ? Math.max(0, Math.min(1, (d.aimAssist ?? 0) / 100)) : 0
     if (!(p > 0)) return { angle, p: 0 }
     const sc = scaleOf(held(), d)
-    const q = (a: number, r: number) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d) })
-    const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach)))
+    const q = (a: number, r: number, free = false) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), free, snap: chromaticOff(d) })
+    const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach), reach === undefined && aimKind === 'none'))
     if (!cell) return { angle, p: 0 }
     const fan = scaleFans.get(active) ?? { x: from.x, y: from.y, r: 0 }
     const list: { x: number; y: number }[] = []
@@ -1829,6 +2015,8 @@ export function createCombat() {
     const h = held(); if (!h) return
     const d = items[h.item]
     if (d.consumable || d.infiniteAmmo) return
+    // Respiração circular: with the note sounding, the breath in does not stop it
+    if (askBreath(d)) return
     // (with Fôlego the reload is a breath in)
     if (d.mag > 0 && h.ammo < d.mag && reloadT <= 0) { reloadT = d.reloadTime; sound(breathOn(d) ? 'breath' : 'reload') }
   }
@@ -1971,7 +2159,7 @@ export function createCombat() {
       old.held?.stop(0.04)
       if (old.bullet) { const i = bullets.indexOf(old.bullet); if (i >= 0) bullets.splice(i, 1) }
     }
-    const midi = base + from + detuneNow(), voice: VoiceId = zone === 'harmonic' ? 'harpHarmonic' : d.voice
+    const midi = (chromaticOff(d) ? music.snap(base + from) : base + from) + detuneNow(), voice: VoiceId = zone === 'harmonic' ? 'harpHarmonic' : d.voice
     const vel = 0.75 * aimVolume(d.volMin, d.volMax, stringAlong(r, sh.stringStart, sh.stringEnd)) * dynGain(d)
     let sound: Held | null = null
     if (out.pluck) sound = out.pluck(voice, midi, at, d.noteLen, vel, vibOf(d))
@@ -2051,7 +2239,8 @@ export function createCombat() {
   function playStar(h: Owned, d: ItemDef, index: number, vel: number, at: number, muzzle: { x: number; y: number }, bonus: number) {
     const sc = STAR_SCALE, cell = sc.grid.cells[index]
     if (!cell) return
-    const midi = sc.axisOf(pitchOctave(d)) + cell.semis + detuneNow()
+    // (without the Notas cromáticas a key outside the zone's scale plays the nearest one in it)
+    const key = sc.axisOf(pitchOctave(d)) + cell.semis, midi = (chromaticOff(d) ? music.snap(key) : key) + detuneNow()
     out.note(d.voice, midi, at, d.noteLen, Math.max(0.05, Math.min(1, vel)), undefined, vibOf(d))
     const color = DEGREE_COLORS[music.degreeOf(midi) % DEGREE_COLORS.length]
     const way = assistAim(d, muzzle, d.speed, Math.atan2(cell.y, cell.x), Math.hypot(cell.x, cell.y)).angle
@@ -2795,6 +2984,9 @@ export function createCombat() {
   // shot would play there) and climbs the chord `meleeNotes` notes. The note it started at
   function strum(d: ItemDef, angle = noteAngle()) {
     const t = tones(d, angle), base = t.note()
+    // the Didgeridoo's blow barks on its drone (the recorded bark, lib/pigchicken/wind-play.ts)
+    const drone = d.voice === 'didgeridoo' ? t.drone() : null
+    if (drone !== null) { out.note('didgeBark', drone, 0, 0.3, 0.5 * noteVol(d)); return base }
     const n = Math.max(1, Math.min(4, Math.round(d.meleeNotes)))
     for (let i = 0; i < n; i++) out.note(d.voice, (i ? t.walk(base, i, 'chord') : base) + tremBend, i * 0.02, 0.15, 0.5 * noteVol(d), undefined, vibOf(d))
     // (the Flauta tripla's other pipes blow with the first note)
@@ -3330,6 +3522,7 @@ export function createCombat() {
     if (!beamHeld) { beamHeld = out.hold(d.voice, pitch, vibOf(d)); beamMidi = pitch }
     else if (Math.abs(pitch - beamMidi) > 0.005) { beamHeld.setPitch(pitch); beamMidi = pitch }
     beamHeld?.setVolume?.(noteVol(d))
+    followPatch(beamHeld, d)
     // bend: semitones the aim's tremolo is bending it right now; vib: its "Vibrato natural" depth in cents (the beam's wave shows both)
     // on a block's wall it counts as a note there every sixteenth (the first one at once), as the notes it plays
     // would (one the zone leaves out only glances off)
@@ -4107,13 +4300,17 @@ export function createCombat() {
     // where the current player's reticle is, in world px (a deck's card is thrown there); null: only the aim's angle
     setAimPoint(p: { x: number; y: number } | null) { aimPoint = p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y } : null },
     get aimReach() { return aimReach },
+    // the aim has no distance (the keys): the Harpejji takes each string's lowest fret in the zone's scale
+    get aimFree() { return aimKind === 'none' },
     // the held instrument's scale now (the primary one for anything else)
     get scale() { return scaleOf(held(), def()) },
     get aimVolume() { return noteVol(def()) },
+    /** On an instrument whose voice is the Synth, how open its filter is in her stance now (0 to 1); null: another. */
+    get synthOpen(): number | null { const d = def(); return d.instrument && d.voice === SYNTH_VOICE ? synthOpen(d) : null },
     /** Dinâmica pelo estado do boneco: her stance now (null: sitting at an instrument with binds of its own) and the
      * dynamic it gives the instrument she holds (null: no instrument, or no stance). */
     get stance() { return stance },
-    get dynamic(): Dynamic | null { const h = held(); return h && stance && items[h.item].instrument ? items[h.item].stances[stance].dyn : null },
+    get dynamic(): Dynamic | null { const h = held(); return h && stance && items[h.item].instrument ? heldDyn(items[h.item], !!sustains.get(active)?.drone?.toot) : null },
     get throwAngle() { return throwAngle },
     // a throw called off (she switched items while charging): nothing happens until the button is let go
     get throwVoid() { return throwVoid },
