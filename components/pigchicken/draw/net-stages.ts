@@ -15,7 +15,7 @@ import { stageWidth } from "@/lib/stage-size"
 
 type Ctx = CanvasRenderingContext2D
 type Target = Combat["targets"][number]
-const STATES: NoteShot["state"][] = ["incoming", "rebated", "missed"]
+const STATES: NoteShot["state"][] = ["incoming", "rebated", "missed", "fused"]
 
 export function drawRemoteStages(ctx: Ctx, list: readonly RemoteStage[], camX: number, view: ViewRect, beatPhase: number, beat: number, now: number) {
   for (const { act, at } of list) {
@@ -33,7 +33,7 @@ export function drawRemoteStages(ctx: Ctx, list: readonly RemoteStage[], camX: n
       const g: Target = { id: 0, kind: "alien", home: 0, x, y, w, h, hp: 1, maxHp: 1, flash: 0, wobble: 0, vx: 0, deadT: dying ? 0.2 : 0, face: 1, state: "fly", animT: 0, data: { species, color, size } }
       drawTempleAlien(ctx, g, x - camX, beatPhase, 0, beat, { x: act.x, y: act.y })
     }
-    const shots: NoteShot[] = act.q.map(([id, x, y, vx, vy, c, r, st, midi]) => ({ id, x: x + vx * dt, y: y + vy * dt, vx, vy, midi, color: c, size: r, glow: 0.7, arriveAt: 0, state: STATES[st], t: 0, source: "net" }))
+    const shots: NoteShot[] = act.q.map(([id, x, y, vx, vy, c, r, st, midi]) => ({ id, x: x + vx * dt, y: y + vy * dt, vx, vy, midi, color: c, size: r, glow: 0.7, arriveAt: 0, state: STATES[st], t: st === 3 ? 1 : 0, source: "net" }))
     drawNoteShots(ctx, shots, camX, view)
   }
 }

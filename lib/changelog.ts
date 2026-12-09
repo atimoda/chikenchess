@@ -7,8 +7,19 @@ const RECENT = [
   {
     version: '2.26.0',
     date: '09/12/2026',
-    title: 'Didgeridoo: um drone contínuo na tônica da zona, moldado pela boca e pela voz, com respiração circular e toot no Correr',
+    title: 'Pátio: as bolinhas musicais dos aliens se fundem quando uma rebatida bate em outra, viram bolas de geleia que crescem e guardam as notas, e um tiro de arma as estoura soltando tudo; Didgeridoo: um drone contínuo na tônica da zona, moldado pela boca e pela voz, com respiração circular e toot no Correr',
     groups: [
+      { title: 'Pátio: bolas de notas', items: [
+        'Uma nota rebatida que bate em outra bolinha musical (uma que ainda vem do alien, outra rebatida ou uma bola já formada) gruda nela: as duas viram uma bola maior, com um efeito de geleia enquanto uma afunda na outra.',
+        'A bola passa a vagar devagar na direção da soma dos dois movimentos. De frente uma para a outra, ela quase para.',
+        'É cumulativo: cada nota rebatida na bola aumenta o tamanho dela, muda o rumo e fica guardada lá dentro, à vista, na cor da nota. Quanto maior, mais devagar. Duas bolas que se encontram também viram uma.',
+        'A bola flutua sem afundar no chão e some 12 s depois da última nota que recebeu; nos últimos instantes ela treme e desbota.',
+        'Tiros de armas de dano físico e explosões estouram a bola: as notas guardadas tocam uma depois da outra e saem voando em roda, a primeira na direção do tiro. Cada uma vale como uma nota rebatida (enche metade da harmonia do alien ou zumbi que acertar, afina a voz da Entidade).',
+        'O mesmo tiro estoura a bolinha que o alien acabou de atirar: ela é anulada e a nota dela segue voando para onde o tiro ia.',
+        'As notas soltas por um estouro não grudam de novo. Notas de instrumentos não estouram nada.',
+        'Nas fases de notas, a bolinha que foi engolida por uma bola ou estourada por um tiro conta como anulada: sem pontos e sem perder o combo.',
+        'Vale em todos os modos do Pátio (nas fases de notas, inclusive as do Templo, nas Entidades e nas notas dos pássaros) e para todos os players locais. No Pátio online, os outros veem a bola da fase crescer.',
+      ] },
       { title: 'Pátio: Didgeridoo', items: [
         'Novo Didgeridoo, o tubo australiano de eucalipto, com som de didgeridoo de verdade gravado (três intensidades). Ele tem uma nota só, o drone: a tônica da zona, bem grave (de Lá1 a Sol♯2).',
         'Segurar Atirar mantém o drone, e nada que a mira faça ataca a nota de novo: a mira só muda o timbre. Nova escala Didgeridoo, com o drone no meio e dois anéis: longe, a Boca realça um harmônico do drone (só os que são notas da escala da zona); perto, a Voz canta dentro do tubo uma nota do acorde da tônica, que bate contra o drone.',

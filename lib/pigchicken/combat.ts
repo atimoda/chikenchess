@@ -20,6 +20,7 @@ import { crossedTop, landing } from './box-tops'
 import { WORLD_TOP } from './world'
 import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, newUndead, stepUndead, type UndeadParams, type UndeadState } from './undead'
 import { NOTE_GOOD, NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, type NoteShot, type NoteShotEvent } from './note-shots'
+import { FUSE_LIFE, POP_SPEED, fuseInto, fuseKeeps, noteParts, popAngles, popGap, stickable, sticks, touches } from './note-fuse'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
@@ -2525,6 +2526,8 @@ export function createCombat() {
     burst(x, y, 26, '#ffb347', 380, 4); burst(x, y, 14, '#fff3b0', 220, 3)
     if (b?.remote || b?.room) return
     if (!mineQuiet) mine?.blast(x, y, r, damage, b?.by ?? active)
+    // the note shots in the blast pop, their notes thrown away from its centre
+    for (const n of [...noteShots]) if (poppable(n) && Math.hypot(n.x - x, n.y - y) <= r + n.size) popNoteShot(n, Math.atan2(n.y - y, n.x - x), b?.by ?? active)
     targets.forEach(t => {
       if (t.deadT > 0) return
       const cx = Math.max(t.x - t.w / 2, Math.min(x, t.x + t.w / 2)), cy = Math.max(t.y - t.h, Math.min(y, t.y))
@@ -2728,6 +2731,20 @@ export function createCombat() {
       for (let k = 1; k <= steps; k++) {
         const x = px + (b.x - px) * k / steps, y = py + (b.y - py) * k / steps, baby = babyAt(x, y, b.size, b.by)
         if (baby) { baby.fill(); burst(x, y, 6, b.note.color, 140, 2); return true }
+      }
+    }
+    // a shot of a physical weapon pops the note shots it meets (an alien's incoming note, a fused ball): their notes
+    // fly out, the first one the way the shot went; it counts as one of the things the shot may go through
+    if (!b.note && !b.remote && !b.room && !dry && !spin && (b.damage > 0 || b.explode > 0)) {
+      for (let k = 1; k <= steps; k++) {
+        const x = px + (b.x - px) * k / steps, y = py + (b.y - py) * k / steps
+        const n = noteShots.find(o => poppable(o) && !b.hits.has(o.id) && Math.hypot(o.x - x, o.y - y) <= o.size + b.size)
+        if (!n) continue
+        // (an explosive: its blast pops what is around)
+        if (b.explode > 0) { b.x = x; b.y = y; return gone(x, y) }
+        popNoteShot(n, Math.atan2(b.vy, b.vx), b.by ?? active)
+        b.hits.add(n.id)
+        if (b.hits.size > b.pierce) { b.x = x; b.y = y; return true }
       }
     }
     // swept test against targets: points along the step's segment inside the target's box
@@ -3259,7 +3276,7 @@ export function createCombat() {
       const dir = snapAngle(n.x, n.y, aimAngle, d.rebateSnap * DEG, d.rebateSnapForce, origin)
       const speed = Math.max(REBATE_SPEED, Math.hypot(n.vx, n.vy) * 1.6) * Math.max(0.1, d.rebateSpeed)
       n.vx = Math.cos(dir) * speed; n.vy = Math.sin(dir) * speed
-      n.state = 'rebated'; n.t = 0; n.grade = grade; n.midi = main; n.chain = d.rebateChain; n.voice = voice; n.bounces = 0
+      n.state = 'rebated'; n.t = 0; n.grade = grade; n.midi = main; n.chain = d.rebateChain; n.voice = voice; n.bounces = 0; n.by = active
       n.color = DEGREE_COLORS[music.degreeOf(main) % DEGREE_COLORS.length]
       burst(n.x, n.y, grade === 'perfect' ? 12 : 6, n.color, grade === 'perfect' ? 260 : 160, 3)
       noteEvents.push({ kind: 'rebate', shot: n, grade, off, player: active, midi: main, notes })
@@ -3354,6 +3371,12 @@ export function createCombat() {
         continue
       }
       if (n.state === 'missed') { if (n.t > 0.6) noteShots.splice(i, 1); continue }
+      // a fused ball drifts: it floats off the ground and fades a while after the last one it swallowed
+      if (n.state === 'fused') {
+        if (n.y + n.size > ctx.groundY) { n.y = ctx.groundY - n.size; if (n.vy > 0) n.vy = -n.vy }
+        if (n.t > FUSE_LIFE) noteShots.splice(i, 1)
+        continue
+      }
       // a "Rebate notas" surface: it bounces back and plays again (a few times at most)
       const wall = (n.bounces ?? 0) < SURFACE_BOUNCES ? surfaceHit(ctx.boxes, px, py, n.x, n.y) : null
       const zw = wall || (n.bounces ?? 0) >= SURFACE_BOUNCES ? null : zoneWalls?.(px, py, n.x, n.y, true) ?? null
@@ -3390,6 +3413,60 @@ export function createCombat() {
       }
       if (n.t > REBATE_LIFE) noteShots.splice(i, 1)
     }
+    fuseNoteShots(dt)
+  }
+  // a rebated note (or a ball) that meets another note shot sticks to it: one bigger ball with the notes of both,
+  // drifting slowly along the sum of the two velocities (lib/pigchicken/note-fuse.ts). An incoming note taken this
+  // way never arrives: it counts as cancelled
+  function fuseNoteShots(dt: number) {
+    const gone = new Set<NoteShot>()
+    for (const a of noteShots) {
+      if (gone.has(a) || !sticks(a)) continue
+      for (const b of noteShots) {
+        if (b === a || gone.has(b) || !stickable(b)) continue
+        // (two notes a blow sent off together fly side by side: they are not meeting)
+        if (a.state === 'rebated' && b.state === 'rebated' && Math.hypot(a.vx - b.vx, a.vy - b.vy) < 80) continue
+        if (!touches(a, a.x - a.vx * dt, a.y - a.vy * dt, b)) continue
+        const keep = fuseKeeps(a, b), other = keep === a ? b : a
+        const player = a.by ?? b.by ?? ''
+        for (const o of [a, b]) if (o.state === 'incoming') noteEvents.push({ kind: 'parry', shot: o, player })
+        fuseInto(keep, other); keep.by = player
+        gone.add(other)
+        noteEvents.push({ kind: 'fuse', shot: other, into: keep })
+        const g = keep.gulp!
+        burst(keep.x + g.dx, keep.y + g.dy, 6, other.color, 130, 2)
+        // the one swallowed is heard going in: its note, low and soft
+        if (!other.drum) playNotes([{ midi: other.midi - 12, at: 0, dur: 0.18, vel: 0.22 }], other.voice ?? other.timbre ?? 'bells')
+        if (keep !== a) break
+      }
+    }
+    if (gone.size) for (let i = noteShots.length - 1; i >= 0; i--) if (gone.has(noteShots[i])) noteShots.splice(i, 1)
+  }
+  // what a physical shot or a blast pops: an alien's note still coming and a fused ball
+  const poppable = (n: NoteShot) => n.state === 'incoming' || n.state === 'fused'
+  // a note shot popped: it is gone, the notes it kept sound one after the other (on the grid) and fly out all round
+  // like rebated ones, the first along `dir` (a single note: along it). They never stick again
+  function popNoteShot(n: NoteShot, dir: number, player: string) {
+    const i = noteShots.indexOf(n)
+    if (i < 0) return
+    noteShots.splice(i, 1)
+    const parts = noteParts(n), gap = popGap(parts.length, music.secondsPerBeat())
+    const notes: NoteOut[] = parts.map((p, k) => (p.drum
+      ? { midi: p.midi, at: k * gap, dur: 0.2, vel: 0.6, drum: p.drum }
+      : { midi: p.midi, at: k * gap, dur: 0.4, vel: 0.6, voice: p.voice ?? p.timbre ?? 'bells' }))
+    playNotes(notes, 'bells')
+    const off = parts.length > 1 ? n.size * 0.5 : 0
+    popAngles(parts.length, dir).forEach((a, k) => {
+      const p = parts[k]
+      noteShots.push({
+        ...p, id: nextId++, x: n.x + Math.cos(a) * off, y: n.y + Math.sin(a) * off, vx: Math.cos(a) * POP_SPEED, vy: Math.sin(a) * POP_SPEED,
+        arriveAt: 0, state: 'rebated', t: 0, freed: true, by: player, voice: p.voice ?? p.timbre ?? 'bells', bounces: 0,
+      })
+    })
+    if (n.state === 'incoming') noteEvents.push({ kind: 'parry', shot: n, player })
+    noteEvents.push({ kind: 'pop', shot: n, player, notes })
+    booms.push({ x: n.x, y: n.y, r: n.size * 2.5, life: 0.3, color: n.color })
+    burst(n.x, n.y, Math.min(40, 8 + parts.length * 4), n.color, 280, 3)
   }
 
   // the violin: a held note in a beam from the muzzle to the first thing it meets; its pitch follows the aim and the chord
