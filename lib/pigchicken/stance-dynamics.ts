@@ -76,7 +76,7 @@ export function bindStance(b: MoveBinds, jumpFor: number): Stance {
 
 // ---------- an instrument's table ----------
 // the numbers of an instrument a stance may change (keys of ItemDef; limits and units are the Itens panel's own)
-export const STANCE_PARAMS = ['pellets', 'strum', 'rate', 'noteLen', 'octave', 'arpRate', 'meleeNotes', 'ringNotes', 'vibratoDepth', 'vibratoRate', 'tremolo', 'speed', 'damage', 'stun', 'recoilPush'] as const
+export const STANCE_PARAMS = ['pellets', 'strum', 'rate', 'noteLen', 'octave', 'arpRate', 'meleeNotes', 'ringNotes', 'vibratoDepth', 'vibratoRate', 'tremolo', 'speed', 'damage', 'stun', 'recoilPush', 'chromatic'] as const
 export type StanceParam = (typeof STANCE_PARAMS)[number]
 export const isStanceParam = (v: unknown): v is StanceParam => typeof v === 'string' && (STANCE_PARAMS as readonly string[]).includes(v)
 // the names that differ from the Itens panel's when the item is an instrument (the Cadência is the Tremolo de

@@ -75,6 +75,7 @@
 | Pátio: Trompa (instrumento de Metais com gravações reais de trompa em três camadas pp, mf e ff escolhidas pela força da nota, nota sustentada no clique ligada, notas seguradas em loop, síntese até as gravações chegarem) | [Trompa](docs/mechanics/patio/horn.md) |
 | Pátio: Fagote, Oboé e Clarinete (madeiras com gravações reais em pp, mf e ff, nota sustentada e ligadura) e a escala Registros (leque de uma oitava em faixas pelo alcance da mira, cada uma um registro acima, na escala da zona) | [Fagote, Oboé e Clarinete](docs/mechanics/patio/woodwinds.md) |
 | Pátio: Harmônica (gaita de dez furos gravada, afinada na tônica da zona) e a escala Gaita (furo pela altura da mira; longe sopra o acorde da tônica, perto puxa as outras notas da escala; puxada segurada só entorta para baixo; soprar empurra para trás e gasta fôlego, puxar puxa para a frente e devolve; furos vizinhos por estado) | [Harmônica](docs/mechanics/patio/harmonica.md) |
+| Pátio: Harpejji (Cordas tocadas por toque, som sintetizado) e a escala Harpejji (braço em volta dela: corda pela direção da mira, um tom inteiro por corda; traste pelo alcance, um semitom por anel; ligadura só na mesma corda, bend só para cima empurrando a corda para o lado, desenhos de acorde por estado); Notas cromáticas de qualquer instrumento, por estado (desligado: nota fora da escala da zona vira a mais próxima; Harpejji só Chocando e Planando, Piano de cauda só Chocando) | [Harpejji](docs/mechanics/patio/harpejji.md) |
 | Pátio: Balalaika (Cordas, leque estreito de 3 cordas; Bordão: a nota da mira e duas cordas soltas iguais na quinta da zona; Tremolo de rasgueado segurando Atirar, para baixo e para cima; Velocidade do tremolo por estado) | [Balalaika](docs/mechanics/patio/balalaika.md) |
 | Pátio: Tubas e Vuvuzela (Metais: Tuba Iberian grave e pesada, Tuba Elgar ágil e ligada, Cimbasso rasgado e reto, sobre a mesma base de Nota sustentada, som gravado em camadas e Fôlego curto; Transposição do registro; Vuvuzela numa nota só, a tônica da zona, em cone que paralisa, com Desafinação de fábrica e nunca abaixo de mf) | [Tubas e Vuvuzela](docs/mechanics/patio/tubas.md) |
 | Pátio: nota sustentada no clique do Trompete (a nota segue soando e sai devagar com rastro enquanto Atirar está apertado, volume pelo ponto de partida, Slide máximo ao longo da célula, troca de célula começa outra nota, Ligadura sem ataque, Fôlego que gasta o pente como segundos de sopro, online) | [Nota sustentada](docs/mechanics/patio/sustain-note.md) |
@@ -189,6 +190,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Trompa](docs/mechanics/patio/horn.md) | 7 KB |
 | [Pátio: Fagote, Oboé e Clarinete; escala Registros](docs/mechanics/patio/woodwinds.md) | 7 KB |
 | [Pátio: Harmônica; escala Gaita](docs/mechanics/patio/harmonica.md) | 7 KB |
+| [Pátio: Harpejji; escala Harpejji; Notas cromáticas](docs/mechanics/patio/harpejji.md) | 8 KB |
 | [Pátio: Balalaika](docs/mechanics/patio/balalaika.md) | 4 KB |
 | [Pátio: Tubas e Vuvuzela](docs/mechanics/patio/tubas.md) | 8 KB |
 | [Pátio: nota sustentada no clique do Trompete](docs/mechanics/patio/sustain-note.md) | 7 KB |

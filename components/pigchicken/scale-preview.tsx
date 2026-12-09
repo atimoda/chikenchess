@@ -48,7 +48,7 @@ export function ScalePreview({ scale, params, className }: { scale: InstrumentSc
       if (!d) return
       drawScaleShape(ctx, INSTRUMENT_SCALES[scale], music, {
         set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tonic: d.tonicOnly,
-        aim: a ? a.angle : null, reach: a ? a.reach : 1, fade: 0, still: true,
+        aim: a ? a.angle : null, reach: a ? a.reach : 1, chord: d.pellets, snap: !(d.chromatic > 0), fade: 0, still: true,
       }, w / 2, h / 2, Math.max(1, Math.min(w, h) / 2 - pad(scale)), 1, 1, 1)
     }
     raf = requestAnimationFrame(frame)

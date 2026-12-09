@@ -43,6 +43,7 @@ import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouche
 import { HangScale, STAR_SCALE, STRINGS_SCALE, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
+import { sideBend } from './harpejji'
 import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
@@ -599,9 +600,13 @@ export function createCombat() {
   // through its muzzle instead, like the Trompete's) plus what the page says it is off by (setScaleAimOffset)
   const scaleOffsets = new Map<string, number>()
   const noteAngle = () => aimAngle + (scaleOffsets.get(active) ?? 0)
+  // an instrument whose Notas cromáticas are off (in her stance): it only plays the zone's scale
+  const chromaticOff = (d: ItemDef) => !!d.instrument && !(d.chromatic > 0)
   function tones(d: ItemDef, angle = noteAngle()) {
     const sc = scaleOf(held(), d), reach = sc.id === 'strings' ? stringReach() : aimReach
-    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d) }
+    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), free: aimKind === 'none', snap: chromaticOff(d) }
+    // without its Notas cromáticas, a note outside the zone's scale plays the nearest one in it
+    const fit = q.snap ? (m: number) => music.snap(m) : (m: number) => m
     // Arpejo ao arrastar a mira on the leque: the rung under the aim walks the lane's note up its arpeggio
     const rung = d.gliss && d.instrument && sc.id === 'primary' ? rungStep(reach) : 0
     // Nota única (the Vuvuzela): the zone's tonic in its register, wherever the aim is; one cell (a new one when the
@@ -611,11 +616,12 @@ export function createCombat() {
       scale: sc, note: () => tonic, slap: () => false, voices: (_m: number) => [] as number[], hang: () => null, pool: () => [tonic],
       cell: () => `tonic${tonic}`, span: (): [number, number] => [0, 1], walk: (_from: number, _n: number, _set: PitchSet) => tonic,
       way: (): SlideWay => 'both', inhale: () => false, cluster: (_n: number): number[] | null => null,
+      ties: (_from: string) => true, side: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
     }
     return {
       scale: sc,
-      note: () => { const m = sc.noteFor(music, q); return rung ? sc.walk(music, m, rung, d.pitchSet, angle, reach, q) : m },
+      note: () => { const m = fit(sc.noteFor(music, q)); return rung ? sc.walk(music, m, rung, d.pitchSet, angle, reach, q) : m },
       // the aim between the Hangdrum's notes: a percussive slap instead of the clean note
       slap: () => sc.isSlap(music, q),
       // the other pipes sounding with a melody note (the Flauta tripla's drone and harmony pipe; none on the others)
@@ -632,6 +638,10 @@ export function createCombat() {
       inhale: () => sc.inhale(music, q),
       // `n` notes on neighbouring cells (the Gaita's holes on one breath); null: the chord's notes around the aim's
       cluster: (n: number) => sc.cluster(music, q, n),
+      // whether a held note in the cell `from` is tied to this one (the Harpejji: only along its string), and half
+      // the stretch of direction a held note bends across (the Harpejji's string pushed sideways; null: by reach)
+      ties: (from: string) => sc.ties(music, q, from),
+      side: () => sc.bendWidth(),
       walk: (from: number, n: number, set: PitchSet) => sc.walk(music, from, n, set, angle, reach, q),
       color: (m: number) => DEGREE_COLORS[sc.degreeOf(music, m, angle, reach) % DEGREE_COLORS.length],
     }
@@ -704,7 +714,8 @@ export function createCombat() {
   // gain0, gain: what her stance's dynamic did to its loudness when it started and does now (the sound follows it)
   // span: the stretch of the aim's reach its cell covers (the slide's ends)
   // way: which way it may slide; inhale: played breathing in (the Gaita's draw: it gives breath back)
-  type Sustain = { cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number }
+  // a0: the aim's direction when it began (the Harpejji's bend: the string pushed sideways from there)
+  type Sustain = { a0: number; cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
   // the held note let go: its sound fades, its trail stops and it flies off at the item's speed (cancel: it is gone
@@ -734,7 +745,8 @@ export function createCombat() {
     const t = tones(d), cell = t.cell()
     if (s && s.cell === cell) {
       s.seen = clock
-      const bend = slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1])) + tremBend + detuneNow() + tuneOf(h, d)
+      const side = t.side()
+      const bend = (side === null ? slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1])) : d.slideMax * sideBend(s.a0, noteAngle(), side)) + tremBend + detuneNow() + tuneOf(h, d)
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
       // her stance changed while it rings: it swells or fades to the new dynamic
       const gain = dynGain(d)
@@ -744,9 +756,10 @@ export function createCombat() {
     }
     if (!s && !input.firePressed) return
     // Ligadura: a note sounding, Atirar still held, ties the next cell's note to it (no attack)
-    const tied = d.legato && !!s?.voices.length && !input.firePressed
+    // (on the Harpejji only along the string: a hammer-on or a pull-off; another string is tapped anew)
+    const tied = d.legato && !!s?.voices.length && !input.firePressed && t.ties(s.cell)
     endSustain(active, false, tied)
-    const next: Sustain = { cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: dynGain(d) }
+    const next: Sustain = { a0: noteAngle(), cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: dynGain(d) }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     // (out of breath she can still draw on the Gaita: that is breathing in)
@@ -803,8 +816,8 @@ export function createCombat() {
     const p = d.instrument ? Math.max(0, Math.min(1, (d.aimAssist ?? 0) / 100)) : 0
     if (!(p > 0)) return { angle, p: 0 }
     const sc = scaleOf(held(), d)
-    const q = (a: number, r: number) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d) })
-    const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach)))
+    const q = (a: number, r: number, free = false) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), free, snap: chromaticOff(d) })
+    const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach), reach === undefined && aimKind === 'none'))
     if (!cell) return { angle, p: 0 }
     const fan = scaleFans.get(active) ?? { x: from.x, y: from.y, r: 0 }
     const list: { x: number; y: number }[] = []
@@ -1970,7 +1983,7 @@ export function createCombat() {
       old.held?.stop(0.04)
       if (old.bullet) { const i = bullets.indexOf(old.bullet); if (i >= 0) bullets.splice(i, 1) }
     }
-    const midi = base + from + detuneNow(), voice: VoiceId = zone === 'harmonic' ? 'harpHarmonic' : d.voice
+    const midi = (chromaticOff(d) ? music.snap(base + from) : base + from) + detuneNow(), voice: VoiceId = zone === 'harmonic' ? 'harpHarmonic' : d.voice
     const vel = 0.75 * aimVolume(d.volMin, d.volMax, stringAlong(r, sh.stringStart, sh.stringEnd)) * dynGain(d)
     let sound: Held | null = null
     if (out.pluck) sound = out.pluck(voice, midi, at, d.noteLen, vel, vibOf(d))
@@ -2050,7 +2063,8 @@ export function createCombat() {
   function playStar(h: Owned, d: ItemDef, index: number, vel: number, at: number, muzzle: { x: number; y: number }, bonus: number) {
     const sc = STAR_SCALE, cell = sc.grid.cells[index]
     if (!cell) return
-    const midi = sc.axisOf(pitchOctave(d)) + cell.semis + detuneNow()
+    // (without the Notas cromáticas a key outside the zone's scale plays the nearest one in it)
+    const key = sc.axisOf(pitchOctave(d)) + cell.semis, midi = (chromaticOff(d) ? music.snap(key) : key) + detuneNow()
     out.note(d.voice, midi, at, d.noteLen, Math.max(0.05, Math.min(1, vel)), undefined, vibOf(d))
     const color = DEGREE_COLORS[music.degreeOf(midi) % DEGREE_COLORS.length]
     const way = assistAim(d, muzzle, d.speed, Math.atan2(cell.y, cell.x), Math.hypot(cell.x, cell.y)).angle
@@ -4030,6 +4044,8 @@ export function createCombat() {
     // where the current player's reticle is, in world px (a deck's card is thrown there); null: only the aim's angle
     setAimPoint(p: { x: number; y: number } | null) { aimPoint = p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y } : null },
     get aimReach() { return aimReach },
+    // the aim has no distance (the keys): the Harpejji takes each string's lowest fret in the zone's scale
+    get aimFree() { return aimKind === 'none' },
     // the held instrument's scale now (the primary one for anything else)
     get scale() { return scaleOf(held(), def()) },
     get aimVolume() { return noteVol(def()) },

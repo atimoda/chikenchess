@@ -169,10 +169,18 @@ test('Piano de cauda: sits on the Estrela; a click plays, Pular keeps her seated
   const before = c.bullets.length
   notes.length = 0
   step({ fire: true, firePressed: true, moves: { ...S.NO_MOVES } })
-  assert.deepEqual(notes.map(n => [n.voice, Math.round(n.midi)]), [['grandPiano', 65]])
+  // (the key is an F: outside the zone's scale, C major pentatonic, so without Chocar the E under it plays)
+  assert.deepEqual(notes.map(n => [n.voice, Math.round(n.midi)]), [['grandPiano', 64]])
   assert.ok(Math.abs(notes[0].vel - S.DYNAMIC_VEL.mp) < 1e-9)
   assert.equal(c.bullets.length, before + 1)
   assert.ok(c.starAge(cell.index) < 0.1)
+  // Chocar held opens the notes outside the scale (Notas cromáticas): the key's own F
+  step({ moves: { ...S.NO_MOVES, brood: true } })
+  notes.length = 0
+  step({ fire: true, firePressed: true, moves: { ...S.NO_MOVES, brood: true } })
+  assert.deepEqual(notes.map(n => [n.voice, Math.round(n.midi)]), [['grandPiano', 65]])
+  assert.ok(Math.abs(notes[0].vel - S.DYNAMIC_VEL.ppp) < 1e-9)
+  step({ moves: { ...S.NO_MOVES } })
   // a gamepad trigger at a quarter: it plays, softer
   notes.length = 0
   step({ moves: { ...S.NO_MOVES } })

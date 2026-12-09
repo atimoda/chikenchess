@@ -74,6 +74,14 @@
     "aimedVis": 33,
     "blowFrom": 0.5
   },
+  "harpejji": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33,
+    "boardStrings": 12,
+    "boardFrets": 4
+  },
   "strings": {
     "standbyAfter": 0.5,
     "fadeTime": 1.5,

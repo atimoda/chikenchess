@@ -227,6 +227,14 @@ export function createConductor() {
       if (zone.inKey === 'chord') return this.chord(true).some(c => pc(c) === pc(m))
       return SCALES[zone.chordScale].steps.includes(pc(m - zone.root))
     },
+    // the note of the zone's scale nearest to `m`: itself when it is one of them, the one under it on a tie (an
+    // instrument without its Notas cromáticas plays it instead of a note outside the scale)
+    snap(m: number) {
+      const steps = SCALES[zone.scale].steps
+      const has = (n: number) => steps.includes((((n - zone.root) % 12) + 12) % 12)
+      for (let d = 0; d < 12; d++) { if (has(m - d)) return m - d; if (has(m + d)) return m + d }
+      return m
+    },
     degreeOf(m: number) {
       const steps = SCALES[zone.scale].steps
       const pc = (((m - zone.root) % 12) + 12) % 12

@@ -2,7 +2,7 @@
 // Width: how many scenes of the Parquinho come before the Templo and the Vila (the world's right wall follows).
 // Height: from the ground up to the world's ceiling, in world units (the camera stops there and she climbs it).
 // Ground: how much ground shows below the floor at the foot of the screen, in px (room for the inventory bar).
-// Inventory: how many items each player may carry here (1 to 43).
+// Inventory: how many items each player may carry here (1 to 44).
 // New empty Pátios start from data/pigchicken/default-patio.json (its `settings`, written by "Salvar no game").
 import { WORLD_GROUND_Y, WORLD_TOP } from './world'
 import { INVENTORY_MAX, INVENTORY_MIN } from './inventory'
