@@ -543,7 +543,7 @@ export function defaultLayout(trees: TreeSeed[] = defaultTrees(LAYOUT_MAX_SCREEN
   // the weapons' racks on the floor of the first scene, the instruments on the long shelf above them
   const rack = ELEMENT_DEFS.rack
   WEAPON_IDS.forEach((id, i) => { const cx = SCENE_W * (0.14 + i * 0.105); out.push(base('rack', `rack-${id}`, cx - rack.w / 2, G - rack.h, rack.w, rack.h, { item: id })) })
-  INSTRUMENT_IDS.filter(id => id !== 'hangdrum' && id !== 'tripleflute' && id !== 'marimbula' && id !== 'horn' && id !== 'balalaika' && !(['iberian', 'elgar', 'cimbasso', 'vuvuzela', 'bassoon', 'oboe', 'clarinet', 'harmonica', 'didgeridoo'] as ItemId[]).includes(id)).forEach((id, i) => { const cx = SCENE_W * (0.14 + i * 0.105); out.push(base('rack', `rack-${id}`, cx - rack.w / 2, SHELF_TOP - rack.h, rack.w, rack.h, { item: id })) })
+  INSTRUMENT_IDS.filter(id => id !== 'hangdrum' && id !== 'tripleflute' && id !== 'marimbula' && id !== 'horn' && id !== 'balalaika' && !(['iberian', 'elgar', 'cimbasso', 'vuvuzela', 'bassoon', 'oboe', 'clarinet', 'harmonica', 'didgeridoo', 'harpejji'] as ItemId[]).includes(id)).forEach((id, i) => { const cx = SCENE_W * (0.14 + i * 0.105); out.push(base('rack', `rack-${id}`, cx - rack.w / 2, SHELF_TOP - rack.h, rack.w, rack.h, { item: id })) })
   out.push(hangdrumRack(), ...consumableRacks(), cageRack(), ...harpIsland())
   // the horde buttons on the second scene
   HORDE_BUTTONS.forEach((id, i) => { const cx = SCENE_W * (1.06 + i * 0.09); out.push(base('button', `btn-${id}`, cx - 20, G - 46 - 40, 40, 40, { action: id })) })

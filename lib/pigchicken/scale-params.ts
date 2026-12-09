@@ -13,17 +13,19 @@
 // how many tongues (`tines`) and how long the shortest is next to the longest (`tineShort`). The Registros have the
 // aim's reach from which its second band starts (`registerFrom`) and its third (`registerFrom2`). The Gaita has the aim's
 // reach from which she blows instead of drawing (`blowFrom`). The Didgeridoo has the aim's reach up to which she sings
-// into the tube (`voiceUntil`: the Voz ring; farther, the Boca ring).
+// into the tube (`voiceUntil`: the Voz ring; farther, the Boca ring). The Harpejji has how many strings go around her
+// (`boardStrings`) and how many frets each has (`boardFrets`).
 // Saved in this browser (like the Itens panel); "Salvar no game" writes data/pigchicken/default-scales.json.
 import { msg, t } from '../i18n'
 import DEFAULTS_FILE from '../../data/pigchicken/default-scales.json'
 import { liveDefault, onGameDefault } from '../game-defaults'
 import { deepDiff, effectiveTuning, keepLocalTuning, setLocalTuning, subscribeTuning, tuningLocked } from './patio-tuning'
 import { CHART_HOLE, INSTRUMENT_SCALES, INSTRUMENT_SCALE_IDS, RING_SPLIT, STRINGS_DEFAULT, STRINGS_MAX, STRINGS_MIN, REGISTER_FROM_DEFAULT, HARMONICA_DEFAULT, DIDGE_DEFAULT, TINES_DEFAULT, TINES_MAX, TINES_MIN, TRIPLE_DEFAULT, type InstrumentScaleId } from './instrument-scales'
+import { HARPEJJI_DEFAULT, HARPEJJI_FRETS_MAX, HARPEJJI_FRETS_MIN, HARPEJJI_STRINGS_MAX, HARPEJJI_STRINGS_MIN } from './harpejji'
 import { SPIN_FOREVER, SPIN_NOTE, spinLabel } from './note-orbit'
 import { STAR_ARM_DEFAULT, STAR_ARM_MAX, STAR_ARM_MIN, STAR_OFF_SCALE, STAR_OPACITY } from './star-grid'
 
-export type ScaleParams = { standbyAfter: number; fadeTime: number; standbyVis: number; aimedVis: number; ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; hangSpin: number; hangTravel: number; hangChoke: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number; registerFrom: number; registerFrom2: number; blowFrom: number; voiceUntil: number }
+export type ScaleParams = { standbyAfter: number; fadeTime: number; standbyVis: number; aimedVis: number; ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; hangSpin: number; hangTravel: number; hangChoke: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number; registerFrom: number; registerFrom2: number; blowFrom: number; voiceUntil: number; boardStrings: number; boardFrets: number }
 export type ScaleParamKey = keyof ScaleParams
 export type ScaleParamMeta = { key: ScaleParamKey; label: string; min: number; max: number; step: number; unit: string; group: string; hint?: string; only?: InstrumentScaleId[]
   // toggle: a switch (0 = off, 1 = on); format: how the slider writes its value; shown: false hides it for now
@@ -55,11 +57,13 @@ export const SCALE_PARAM_META: ScaleParamMeta[] = [
   { key: 'registerFrom2', label: msg('3ª faixa a partir de'), min: 0.1, max: 1, step: 0.05, unit: '', group: msg('Forma'), hint: msg('Alcance da mira a partir do qual a nota sobe para o terceiro registro (só nos instrumentos com 3 faixas, como o Clarinete)'), only: ['registers'] },
   { key: 'blowFrom', label: msg('Sopro a partir de'), min: 0.1, max: 0.9, step: 0.05, unit: '', group: msg('Forma'), hint: msg('Alcance da mira (fração do raio) a partir do qual a gaita sopra (o acorde da tônica); mais perto, ela puxa (as outras notas da escala)'), only: ['harmonica'] },
   { key: 'voiceUntil', label: msg('Voz até'), min: 0.1, max: 0.9, step: 0.05, unit: '', group: msg('Forma'), hint: msg('Alcance da mira (fração do raio) até onde ela canta dentro do tubo (o anel Voz); mais longe, a boca molda o drone (o anel Boca, os harmônicos)'), only: ['didge'] },
+  { key: 'boardStrings', label: msg('Cordas'), min: HARPEJJI_STRINGS_MIN, max: HARPEJJI_STRINGS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas cordas saem em volta dela, cada uma um tom inteiro acima da anterior (6 cordas são uma oitava; 12 como no modelo U12, 16 no G16, 24 no K24)'), only: ['harpejji'] },
+  { key: 'boardFrets', label: msg('Trastes'), min: HARPEJJI_FRETS_MIN, max: HARPEJJI_FRETS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantos trastes cada corda tem, um semitom cada, do mais perto dela ao mais longe; mais trastes = mais notas e casas mais estreitas'), only: ['harpejji'] },
   { key: 'harmonicWidth', label: msg('Largura do harmônico'), min: 0.02, max: 0.2, step: 0.01, unit: '', group: msg('Forma'), hint: msg('Tamanho do ponto no meio da corda onde o toque sai como harmônico (fração do raio)'), only: ['strings'] },
 ]
 export const scaleParamApplies = (m: ScaleParamMeta, id: InstrumentScaleId) => !m.only || m.only.includes(id)
 
-const BASE: ScaleParams = { standbyAfter: 0.5, fadeTime: 1.5, standbyVis: 0, aimedVis: 33, ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, hangSpin: SPIN_NOTE, hangTravel: 1, hangChoke: 1, ...TRIPLE_DEFAULT, ...TINES_DEFAULT, ...REGISTER_FROM_DEFAULT, ...HARMONICA_DEFAULT, ...DIDGE_DEFAULT }
+const BASE: ScaleParams = { standbyAfter: 0.5, fadeTime: 1.5, standbyVis: 0, aimedVis: 33, ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, hangSpin: SPIN_NOTE, hangTravel: 1, hangChoke: 1, ...TRIPLE_DEFAULT, ...TINES_DEFAULT, ...REGISTER_FROM_DEFAULT, ...HARMONICA_DEFAULT, ...DIDGE_DEFAULT, ...HARPEJJI_DEFAULT }
 const CODE_SCALES = Object.fromEntries(INSTRUMENT_SCALE_IDS.map(id => [id, { ...BASE }])) as Record<InstrumentScaleId, ScaleParams>
 
 const decimals = (step: number) => (String(step).split('.')[1] ?? '').length
@@ -100,7 +104,7 @@ export function scalesFileProblem(value: unknown): string | null {
 
 // the shape numbers go to the scales themselves (the charts' ring split decides which ring the aim plays)
 function apply(scales: Record<InstrumentScaleId, ScaleParams>) {
-  INSTRUMENT_SCALE_IDS.forEach(id => { const p = scales[id]; INSTRUMENT_SCALES[id].shape = { ringSplit: p.ringSplit, hole: p.hole, strings: p.strings, stringStart: p.stringStart, stringEnd: p.stringEnd, harmonicWidth: p.harmonicWidth, starArm: p.starArm, starOpacity: p.starOpacity, starOffScale: p.starOffScale, droneFrom: p.droneFrom, harmonyFrom: p.harmonyFrom, tines: p.tines, tineShort: p.tineShort, registerFrom: p.registerFrom, registerFrom2: p.registerFrom2, blowFrom: p.blowFrom, voiceUntil: p.voiceUntil } })
+  INSTRUMENT_SCALE_IDS.forEach(id => { const p = scales[id]; INSTRUMENT_SCALES[id].shape = { ringSplit: p.ringSplit, hole: p.hole, strings: p.strings, stringStart: p.stringStart, stringEnd: p.stringEnd, harmonicWidth: p.harmonicWidth, starArm: p.starArm, starOpacity: p.starOpacity, starOffScale: p.starOffScale, droneFrom: p.droneFrom, harmonyFrom: p.harmonyFrom, tines: p.tines, tineShort: p.tineShort, registerFrom: p.registerFrom, registerFrom2: p.registerFrom2, blowFrom: p.blowFrom, voiceUntil: p.voiceUntil, boardStrings: p.boardStrings, boardFrets: p.boardFrets } })
 }
 
 const STORE = 'pigchicken-scales-v1'

@@ -60,3 +60,10 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 - A Tuba Iberian, a Tuba Elgar, o Cimbasso e a Vuvuzela vêm com a Nota sustentada ligada ([tubas.md](tubas.md)). Ligadura: desligada na Iberian (cada nota com ataque), ligada nas outras três. Slide máximo de 1 semitom nas tubas e de meio na Vuvuzela; Fôlego de 4, 5, 3 e 3 s.
 - Com **Nota única** (Vuvuzela) a célula é a nota da tônica: mexer a mira nunca começa outra nota; só uma mudança de registro pelo estado do boneco (Voando e Slide, uma oitava acima) começa a nota nova, ligada pela Ligadura. Um sopro com várias notas no cone segura um som só.
 - **Desafinação de fábrica** soma o desvio do exemplar ao som da nota segurada e ao do slide ([tubas.md](tubas.md)).
+
+## Harpejji — 09/12, v2.26.0
+
+- Uma escala pode dizer quando a Ligadura vale e trocar o slide por outro gesto (`ties` e `bendWidth` de `InstrumentScale`; neutros nas outras escalas).
+- Na escala Harpejji a Ligadura só emenda notas da **mesma corda** (mudar de traste); outra corda é um toque novo, com ataque.
+- Nela o Slide máximo não é ao longo da célula: girar a mira para o lado, dentro da corda, só **sobe** a nota (zona morta de 15% de meia fatia, inteiro a meia fatia de onde o toque começou; `sideBend` em `lib/pigchicken/harpejji.ts`, `Sustain.a0` em `combat.ts`).
+- Com as Notas cromáticas do instrumento desligadas, a nota segurada é a da escala da zona mais próxima. Regras em [harpejji.md](harpejji.md).

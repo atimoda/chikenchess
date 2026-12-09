@@ -97,6 +97,10 @@ Escala **Gaita** (`harmonica`): os dez furos de uma gaita diatônica num leque p
 
 Escala **Didgeridoo** (`didge`): uma nota só, o drone na tônica da zona, que a mira molda sem atacar de novo. Dois anéis pelo alcance: longe a Boca (os harmônicos do drone que são notas da escala da zona), perto a Voz (o acorde da tônica cantado dentro do tubo); cada célula nova solta uma nota pequena. Correr toca o toot. Escala do Didgeridoo; regras em [didgeridoo.md](didgeridoo.md).
 
+## Harpejji — 09/12, v2.26.0
+
+Escala **Harpejji** (`harpejji`): um braço de cordas em volta dela. A direção da mira é a corda (um tom inteiro por corda), o alcance é o traste (um semitom por anel); cromática, com as casas da escala da zona acesas. Ligadura só na mesma corda, bend só para cima empurrando a corda para o lado, desenhos de acorde pelas Notas simultâneas. Com ela veio **Notas cromáticas**, de qualquer instrumento e por estado: desligado, nota fora da escala da zona vira a mais próxima. Regras em [harpejji.md](harpejji.md).
+
 ## Estrela — 20/11, v2.15.0
 
 Escala **Estrela** (`star`): as 12 notas numa estrela de seis pontas de hexágonos, com o eixo do trítono no meio, teclas pretas escuras e o realce da escala da zona; toque, arraste, gatilho analógico, dinâmica pelo movimento e o acumulador no Correr. Regras em [star-scale.md](star-scale.md). É a escala do Piano de cauda ([fixed-instruments.md](fixed-instruments.md)); qualquer instrumento pode ligá-la.

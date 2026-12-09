@@ -51,7 +51,7 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
               return (
                 <div key={k} className="flex items-center gap-1 pl-3">
                   <div className="min-w-0 flex-1">
-                    <PatioRange label={t(paramLabel(k, item))} min={m.min} max={m.max} step={m.step} value={v} display={`${v}${m.unit ? ` ${t(m.unit)}` : ""}`}
+                    <PatioRange label={t(paramLabel(k, item))} min={m.min} max={m.max} step={m.step} value={v} display={k === "chromatic" ? (v > 0 ? t("ligadas") : t("desligadas")) : `${v}${m.unit ? ` ${t(m.unit)}` : ""}`}
                       onChange={n => onChange(table => { table[s].set = withStanceSet(table[s].set, k, n) })} />
                   </div>
                   <button type="button" aria-label={t("Remover {label}", { label: t(paramLabel(k, item)) })} title={t("Remover")} onClick={() => onChange(table => { table[s].set = withStanceSet(table[s].set, k, undefined) })}

@@ -32,6 +32,21 @@ const RECENT = [
         'Fora da prateleira do Pátio padrão: entra por Suporte no Modo editor (Instrumentos), Baú (Um instrumento) ou Item solto, e fica na estante dos metais da Sala de armas e instrumentos. O limite do inventário passou de 43 para 44 itens.',
         'Vale em todos os modos do Pátio e para todos os players locais.',
       ] },
+      { title: 'Pátio: Harpejji', items: [
+        'Novo instrumento de Cordas, o Harpejji, com som próprio de corda elétrica tocada por toque.',
+        'Escala nova, Harpejji: um braço de cordas em volta dela. A direção da mira escolhe a corda (cada corda um tom inteiro acima da vizinha, no sentido horário a partir de baixo) e a distância da mira escolhe o traste (cada anel para fora, um semitom acima). São 12 cordas e 4 trastes, com todas as 12 notas; as casas da escala da zona aparecem coloridas pelo grau.',
+        'Segurar Atirar deixa a nota soando. Mudar de traste na mesma corda emenda a nota sem ataque (ligadura); passar para outra corda é um toque novo.',
+        'Bend: com a nota segurada, girar a mira para o lado, sem sair da corda, sobe a nota até um semitom.',
+        'Acordes pelo estado: Chocando toca três notas e Agachado duas, num desenho de acorde montado a partir da casa da mira, dentro do tom da zona.',
+        'Parada, andando, correndo ou pulando, ela só toca notas da escala da zona: a casa de fora toca a nota da escala mais próxima. Chocando ou Planando (no ar segurando o pulo), todas as notas cromáticas ficam liberadas.',
+        'O Harpejji entra por Suporte (Modo editor → Instrumentos), Baú ou Item solto, e já está na Sala de armas e instrumentos. Cordas e Trastes do braço ficam em Escalas → Harpejji → Forma. O limite do inventário passou de 43 para 44 itens.',
+      ] },
+      { title: 'Pátio: Notas cromáticas', items: [
+        'Novo ajuste em Itens → Música, para qualquer instrumento: Notas cromáticas. Desligado, uma nota fora da escala da zona toca a nota da escala mais próxima. Ligado, o instrumento toca tudo o que a escala dele tem, como antes.',
+        'O ajuste também pode mudar por estado em Itens → Dinâmica pelo estado (por exemplo, ligado só Chocando).',
+        'Piano de cauda: as notas de fora da escala agora só tocam com Chocar apertado. Nos outros estados, a casa de fora toca a nota da escala mais próxima e aparece mais apagada na estrela.',
+        'Os outros instrumentos continuam como estavam, com as Notas cromáticas ligadas.',
+      ] },
     ],
   },
   {

@@ -481,6 +481,22 @@ const ART: Partial<Record<ItemId, Art>> = {
     <ellipse cx="72" cy="0" rx="2.4" ry="14" fill="#c9a000"/>
     <ellipse cx="72.6" cy="0" rx="1.3" ry="11.6" fill="#5a4600"/>`,
   },
+  // Harpejji: the tapping board seen from above, pointing forward. A long body of light wood with rounded ends, the
+  // dark fretboard over most of it with its frets across and its strings along, the light markers under the strings
+  // that draw the piano's white keys in slanting rows, the nut and the row of tuners at her end and the bridge with
+  // its pickups at the far one
+  harpejji: {
+    box: [-34, -17, 114, 34],
+    svg: `<rect x="-33" y="-16" width="112" height="32" rx="6" fill="#d7a15c" stroke="#6b4318" stroke-width="1.3"/>
+    <path d="M-27 -13 L73 -13 M-27 13 L73 13" stroke="#f0cf96" stroke-width="0.8" opacity="0.7"/>
+    <rect x="-20" y="-12" width="86" height="24" rx="1.2" fill="#2b1d14"/>
+    <g fill="#efe6d2" opacity="0.9">${Array.from({ length: 8 }, (_, st) => Array.from({ length: 10 }, (_, fr) => ([0, 2, 4, 5, 7, 9, 11].includes((2 * st + fr) % 12) ? `<rect x="${(-18.6 + fr * 8.6).toFixed(1)}" y="${(-11.2 + st * 3).toFixed(1)}" width="5.8" height="1.4" rx="0.5"/>` : '')).join('')).join('')}</g>
+    <g stroke="#8a7a66" stroke-width="0.5">${Array.from({ length: 9 }, (_, fr) => `<path d="M${(-11.4 + fr * 8.6).toFixed(1)} -12 L${(-11.4 + fr * 8.6).toFixed(1)} 12"/>`).join('')}</g>
+    <rect x="-21.5" y="-12.6" width="1.8" height="25.2" rx="0.6" fill="#f4efe0"/>
+    <rect x="66.5" y="-13" width="4.6" height="26" rx="1" fill="#3a3d44" stroke="#15171b" stroke-width="0.6"/>
+    <g stroke="#e9edf2" stroke-width="0.4">${Array.from({ length: 8 }, (_, st) => `<path d="M-28 ${(-10.5 + st * 3).toFixed(1)} L69 ${(-10.5 + st * 3).toFixed(1)}"/>`).join('')}</g>
+    <g fill="#c9ccd1" stroke="#6b7079" stroke-width="0.4">${Array.from({ length: 8 }, (_, st) => `<circle cx="-28.4" cy="${(-10.5 + st * 3).toFixed(1)}" r="1.1"/>`).join('')}</g>`,
+  },
   // Balalaika: the Russian triangle seen from the front, pointing forward. The flat spruce top with its dark rim and
   // the ribs of the back peeking out, the small round sound hole with its rosette, the bridge with the three strings
   // (two tuned alike, the third the melody's) running up the long fretted neck to the bent head with its three pegs

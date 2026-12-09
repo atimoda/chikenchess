@@ -13,11 +13,11 @@ import { LEGATO_FADE } from './sustain-note'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'didgeToot' | 'didgeBark' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'didgeToot' | 'didgeBark' | 'harpejji' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
   hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'),
-  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'), harmonica: msg('Harmônica'),
+  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'), harmonica: msg('Harmônica'), harpejji: msg('Harpejji'),
   didgeridoo: msg('Didgeridoo'), didgeToot: msg('Didgeridoo (toot)'), didgeBark: msg('Didgeridoo (latido)'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
@@ -156,6 +156,12 @@ function woodRing(f: number, dur: number) {
 // bottom, under 1 s at the top), `dur` (the item's Duração da nota, 1.5 s by default) stretching or shortening it
 function pianoRing(f: number, dur: number) {
   return Math.max(0.5, Math.min(14, 7 * Math.pow(220 / f, 0.55) * Math.max(0.35, Math.min(2.5, dur / 1.5))))
+}
+
+// seconds a Harpejji's string takes to die away: an electric string rings long (about 6 s at A3, low strings longer),
+// `dur` (the item's Duração da nota, 1.5 s on the Harpejji) stretching or shortening it
+function tapRing(f: number, dur: number) {
+  return Math.max(0.8, Math.min(12, 6 * Math.pow(220 / f, 0.4) * Math.max(0.35, Math.min(2.5, dur / 1.5))))
 }
 
 // stop: fades the note out (in `fade` s; 0.25 by default); setVolume: its loudness over the one it started with (1),
@@ -443,6 +449,37 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const ng = a.createGain(); env(a, ng, t, 0.08 * vel, 0.001, 0, 0.018); nail.connect(bp); bp.connect(ng); ng.connect(out)
       sources.push(o1, o2, nail)
       end = env(a, out, t, 0.2 * vel, 0.002, 0, Math.max(0.35, dur * 1.6)); break
+    }
+    // the Harpejji: an electric string tapped onto a fret, heard clean through its pickup. No pluck: the finger's tap
+    // is a short knock of the string on the fret, then the note blooms a hair late and rings for seconds, round and a
+    // little glassy (a strong fundamental, two of them a hair apart for the slow shimmer, and soft overtones a stiff
+    // string keeps a little sharp, each gone sooner than the one under it). A harder tap is brighter. Held, it rings
+    // on like the real one (a note with no length of its own takes the item's 1.5 s as its measure)
+    case 'harpejji': {
+      const ring = tapRing(f, opts.dur ?? 1.5), bright = 0.4 + 0.6 * vel
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6
+      const open = Math.min(12000, f * (4 + 9 * vel))
+      lp.frequency.setValueAtTime(open, t); lp.frequency.exponentialRampToValueAtTime(Math.max(f * 1.6, Math.min(open, f * 3.5)), t + ring * 0.5)
+      lp.connect(out)
+      const B = 0.00012
+      for (const [r, peak, part] of [[1, 0.5, 1], [2, 0.2, 0.6], [3, 0.11, 0.4], [4, 0.05, 0.25], [5, 0.025, 0.16]] as const) {
+        if (f * r > 16000) continue
+        const fr = f * r * Math.sqrt(1 + B * r * r), k = r === 1 ? 1 : bright ** (r - 1)
+        const g = a.createGain()
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak * k * 0.7, t + 0.004); g.gain.exponentialRampToValueAtTime(peak * k, t + 0.03)
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03 + ring * part)
+        g.connect(lp)
+        for (const d of r === 1 ? [0.9994, 1.0006] : [1]) {
+          const o = osc(a, r === 1 ? 'triangle' : 'sine', fr * d, t)
+          o.connect(g); track(o.frequency, r * Math.sqrt(1 + B * r * r) * d); sources.push(o)
+        }
+      }
+      const tap = noise(a), bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = Math.min(4200, 1200 + f * 2.5); bp.Q.value = 1.1
+      const tg = a.createGain(); env(a, tg, t, 0.09 * vel, 0.001, 0, 0.022); tap.connect(bp); bp.connect(tg); tg.connect(out)
+      const knock = osc(a, 'sine', f * 5.4, t), kg = a.createGain(); env(a, kg, t, 0.03 * vel, 0.001, 0, 0.03); knock.connect(kg); kg.connect(out)
+      sources.push(tap, knock)
+      out.gain.setValueAtTime(0.4 * vel, t)
+      end = t + 0.03 + ring; break
     }
     case 'violin': {
       const o1 = osc(a, 'sawtooth', f * 1.002, t), o2 = osc(a, 'sawtooth', f * 0.998, t)
