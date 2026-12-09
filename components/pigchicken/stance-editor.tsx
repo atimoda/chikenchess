@@ -3,6 +3,7 @@
 // Itens → Dinâmica pelo estado: an instrument's table of what her body is doing (lib/pigchicken/stance-dynamics.ts).
 // One row per stance: the dynamic of the notes played in it (Pianississimo … Fortississimo) and, with the + at its
 // right, the numbers of the instrument that change while she is in it (each one a slider, with an × to take it out).
+// On an instrument whose Som is the Synth the + also offers the Synth's numbers (lib/pigchicken/hand-synth.ts).
 import { X } from "lucide-react"
 import { msg, useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -10,6 +11,7 @@ import { StepSelect } from "@/components/ui/step-select"
 import { PatioRange } from "@/components/ui/patio-range"
 import { ResetArrow } from "@/components/ui/reset-arrow"
 import { stanceParamMeta, type ItemDef } from "@/lib/pigchicken/items"
+import { SYNTH_VOICE, isSynthKey } from "@/lib/pigchicken/hand-synth"
 import { DYNAMICS, DYNAMIC_NAMES, STANCES, STANCE_LABELS, STANCE_PARAMS, STANCE_PARAM_LABELS, type Dynamic, type Stance, type StanceParam, type StanceTable, withStanceSet } from "@/lib/pigchicken/stance-dynamics"
 
 // a number's name here: the instrument's own (a projectile is a note, its damage is harmony; the Cadência is the
@@ -21,11 +23,13 @@ const BOX = "h-8 rounded-md border border-white/15 bg-[#0b110e]"
 /** item: the instrument (a new number starts at its own value); base: the game's table, for what counts as changed. */
 export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: StanceTable; onChange: (fn: (table: StanceTable) => void) => void }) {
   const t = useT()
+  // the Synth's numbers are offered only on an instrument that plays through it
+  const synth = item.voice === SYNTH_VOICE
   const same = (s: Stance) => JSON.stringify(item.stances[s]) === JSON.stringify(base[s])
   return (
     <>
       {STANCES.map(s => {
-        const rule = item.stances[s], changed = !same(s), free = STANCE_PARAMS.filter(k => !rule.set.some(e => e.key === k))
+        const rule = item.stances[s], changed = !same(s), free = STANCE_PARAMS.filter(k => !rule.set.some(e => e.key === k) && (!isSynthKey(k) || synth))
         return (
           <div key={s} className="grid gap-1">
             <div className="flex items-center justify-between gap-2">

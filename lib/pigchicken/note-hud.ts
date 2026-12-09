@@ -29,6 +29,7 @@ const STYLES: Partial<Record<ItemId, { style: NoteStyle; color: string }>> = {
   harmonica: { style: 'dots', color: NOTE_CYAN },
   didgeridoo: { style: 'dots', color: NOTE_CYAN },
   harpejji: { style: 'bars', color: NOTE_CYAN },
+  handsynth: { style: 'keys', color: NOTE_CYAN },
   balalaika: { style: 'trios', color: NOTE_CYAN },
   iberian: { style: 'dots', color: NOTE_CYAN },
   elgar: { style: 'dots', color: NOTE_CYAN },

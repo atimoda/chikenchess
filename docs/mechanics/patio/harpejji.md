@@ -41,7 +41,7 @@ O Harpejji de verdade é um instrumento de cordas tocado por toque (tapping), co
 - **Som:** sintetizado (voz `harpejji`): corda elétrica limpa tocada por toque, com o estalo do dedo no traste e um corpo que escurece enquanto soa. Não há banco gravado.
 - **Dinâmica pelo estado:** regra geral. Notas simultâneas: 3 Chocando, 2 Agachado, 1 nos outros estados. Notas cromáticas: ligadas Chocando e Planando.
 - Segura com as duas asas. Mira espacial: ponto. Anel de notas: barras. Almas: conta como cordas (item e voz). Rebate: as notas do acorde. Não tem suporte no Pátio padrão: entra por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto. Na Sala de armas e instrumentos fica na estante dos outros instrumentos (migração `202612090001_example_layouts.sql`; [lobbies.md](lobbies.md)).
-- **Limite do inventário:** de 43 para 44 itens ([items.md](items.md)).
+- **Limite do inventário:** de 43 para 46 itens, com os três instrumentos de 09/12, o Didgeridoo, o Harpejji e o Synth de mão ([items.md](items.md)).
 
 ### Escopo
 

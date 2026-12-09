@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.26.0',
     date: '09/12/2026',
-    title: 'Pátio: as bolinhas musicais dos aliens se fundem quando uma rebatida bate em outra, viram bolas de geleia que crescem e guardam as notas, e um tiro de arma as estoura soltando tudo; Didgeridoo: um drone contínuo na tônica da zona, moldado pela boca e pela voz, com respiração circular e toot no Correr',
+    title: 'Pátio: três instrumentos novos, o Didgeridoo (um drone contínuo moldado pela boca e pela voz), o Harpejji (cordas tocadas por toque num braço em volta dela) e o Synth de mão (o estado do boneco muda o timbre em vez do volume); Notas cromáticas por estado em qualquer instrumento; e as bolinhas musicais dos aliens se fundem em bolas de geleia que um tiro de arma estoura',
     groups: [
       { title: 'Pátio: bolas de notas', items: [
         'Uma nota rebatida que bate em outra bolinha musical (uma que ainda vem do alien, outra rebatida ou uma bola já formada) gruda nela: as duas viram uma bola maior, com um efeito de geleia enquanto uma afunda na outra.',
@@ -29,7 +29,7 @@ const RECENT = [
         'Toot: segurar Correr com a nota soando troca o drone pela nota soprada mais forte, uma décima acima, fina e veloz. Soltar Correr devolve o drone, ligado. Pulo e mira não mudam a nota, e o toot nunca soa abaixo de Forte.',
         'O Golpe com o Didgeridoo late (gravação de um latido no tubo).',
         'Itens → Música ganhou Respiração circular (para qualquer nota sustentada com Fôlego) e Toot; Escalas → Didgeridoo ganhou Voz até, onde termina o anel da voz.',
-        'Fora da prateleira do Pátio padrão: entra por Suporte no Modo editor (Instrumentos), Baú (Um instrumento) ou Item solto, e fica na estante dos metais da Sala de armas e instrumentos. O limite do inventário passou de 43 para 44 itens.',
+        'Fora da prateleira do Pátio padrão: entra por Suporte no Modo editor (Instrumentos), Baú (Um instrumento) ou Item solto, e fica na estante dos metais da Sala de armas e instrumentos. O limite do inventário passou de 43 para 46 itens, com o Didgeridoo, o Harpejji e o Synth de mão.',
         'Vale em todos os modos do Pátio e para todos os players locais.',
       ] },
       { title: 'Pátio: Harpejji', items: [
@@ -39,13 +39,26 @@ const RECENT = [
         'Bend: com a nota segurada, girar a mira para o lado, sem sair da corda, sobe a nota até um semitom.',
         'Acordes pelo estado: Chocando toca três notas e Agachado duas, num desenho de acorde montado a partir da casa da mira, dentro do tom da zona.',
         'Parada, andando, correndo ou pulando, ela só toca notas da escala da zona: a casa de fora toca a nota da escala mais próxima. Chocando ou Planando (no ar segurando o pulo), todas as notas cromáticas ficam liberadas.',
-        'O Harpejji entra por Suporte (Modo editor → Instrumentos), Baú ou Item solto, e já está na Sala de armas e instrumentos. Cordas e Trastes do braço ficam em Escalas → Harpejji → Forma. O limite do inventário passou de 43 para 44 itens.',
+        'O Harpejji entra por Suporte (Modo editor → Instrumentos), Baú ou Item solto, e já está na Sala de armas e instrumentos. Cordas e Trastes do braço ficam em Escalas → Harpejji → Forma.',
       ] },
       { title: 'Pátio: Notas cromáticas', items: [
         'Novo ajuste em Itens → Música, para qualquer instrumento: Notas cromáticas. Desligado, uma nota fora da escala da zona toca a nota da escala mais próxima. Ligado, o instrumento toca tudo o que a escala dele tem, como antes.',
         'O ajuste também pode mudar por estado em Itens → Dinâmica pelo estado (por exemplo, ligado só Chocando).',
         'Piano de cauda: as notas de fora da escala agora só tocam com Chocar apertado. Nos outros estados, a casa de fora toca a nota da escala mais próxima e aparece mais apagada na estrela.',
         'Os outros instrumentos continuam como estavam, com as Notas cromáticas ligadas.',
+      ] },
+      { title: 'Pátio: Synth de mão', items: [
+        'Instrumento novo, da família Sintetizadores: um synth de bolso segurado nas duas asas. Segurar Atirar segura a nota, com Ligadura ao passar para outra célula da escala.',
+        'Nele o que o boneco está fazendo muda o timbre, não o volume: todos os estados tocam no mesmo volume.',
+        'Chocando o filtro fica quase fechado sobre o sub-grave; agachado o som é escuro e ressonante; andando ou correndo agachado o LFO abre e fecha o filtro no tempo da música (o wah).',
+        'Parado é o som do próprio instrumento; andando e correndo o filtro abre e o LFO entra; pulando cada nota estala; planando e voando os osciladores se abrem e a nota vai para o eco; no slide tudo aberto com distorção.',
+        'Uma nota segurada acompanha o boneco: segure a nota e pule, agache ou deslize para ouvir o som se transformar sem tocar de novo.',
+        'O LFO e o eco seguem o andamento da zona: o LFO em ciclos por tempo e o eco a cada três quartos de tempo.',
+        'Itens → Synth tem os nove números do som (corte, ressonância e envelope do filtro, profundidade e velocidade do LFO, desafinação dos osciladores, sub-oscilador, distorção e eco). Em Dinâmica pelo estado, o + de cada estado oferece esses números. Tudo entra no Salvar no game, no Salvar no Pátio e no Reverter para o padrão.',
+        'Qualquer instrumento pode usar esse som: escolha Synth em Itens → Música → Som e os mesmos números aparecem para ele.',
+        'Na mira, o disco em volta da retícula mostra o quanto o filtro está aberto no lugar do volume.',
+        'O Synth de mão entra por Suporte (Modo editor → Instrumentos), Baú ou Item solto, e já está na estante da Sala de armas e instrumentos.',
+        'Vale para todos os players locais no Parquinho, Templo e Vila. No online, os outros ouvem as notas com o som padrão do Synth.',
       ] },
     ],
   },
