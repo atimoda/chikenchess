@@ -8,14 +8,16 @@ import { pieceOfMidi } from './drum-kit'
 import { playKit } from './drum-synth'
 import { playWindSample, windBankOf } from './wind-play'
 import { LEGATO_FADE } from './sustain-note'
+import { SYNTH_PATCH, type SynthPatch } from './hand-synth'
+import { buildHandSynth } from './hand-synth-voice'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'handSynth' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
   hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'),
-  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'), harmonica: msg('Harmônica'),
+  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'), harmonica: msg('Harmônica'), handSynth: msg('Synth'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
 // the hangdrum's kinds of sound (its "Tipo de som"): each one a voice below
@@ -102,7 +104,8 @@ function osc(a: AudioContext, type: OscillatorType, f: number, t: number) { cons
 // A note's vibrato, said outright (the items' "Vibrato natural"): how far the pitch sways each way (cents), how
 // many times a second, and how long after the start it begins to come in (it takes 0.15 s more to be whole).
 // A note played with one (playNote's opts.vib) uses exactly it on any voice; without one, the voice's own below.
-export type Vibrato = { depth: number; rate: number; delay: number }
+// synth: with it comes the patch of a note of the Synth (lib/pigchicken/hand-synth.ts); without one, SYNTH_PATCH
+export type Vibrato = { depth: number; rate: number; delay: number; synth?: SynthPatch }
 // the voices' own vibrato, for notes that bring none (ambience, songs, previews): silent when the note brings its own
 let ownVibrato = true
 function vibrato(a: AudioContext, targets: AudioParam[], f: number, depth: number, t: number, delay: number) {
@@ -157,8 +160,9 @@ function pianoRing(f: number, dur: number) {
 
 // stop: fades the note out (in `fade` s; 0.25 by default); setVolume: its loudness over the one it started with (1),
 // up to HELD_VOLUME_MAX (a note started pianississimo that swells to fortississimo: lib/pigchicken/stance-dynamics.ts)
+// setPatch: a note of the Synth glides to another patch while it sounds (her stance changed)
 export const HELD_VOLUME_MAX = 8
-export type Held = { setPitch: (midi: number) => void; setVolume?: (v: number) => void; stop: (fade?: number) => void }
+export type Held = { setPitch: (midi: number) => void; setVolume?: (v: number) => void; setPatch?: (p: SynthPatch) => void; stop: (fade?: number) => void }
 
 // plays one note; `at` is a delay in seconds (to land on the grid), `dur` how long it is held; `fade` (seconds)
 // adds a gentle fade-in on top of the voice's own attack, so even plucked voices start without a click; `legato`: the
@@ -193,6 +197,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   const track = (p: AudioParam, r: number) => { freqs.push(p); ratios.push(r) }
   let end = t + dur
   const sustain = !!opts.sustain
+  let patchTo: ((p: SynthPatch, at: number) => void) | null = null
 
   switch (voice) {
     case 'flute': {
@@ -344,6 +349,13 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const wob = osc(a, 'sine', 6.5, t), wg = a.createGain(); wg.gain.value = f * 0.004; wob.connect(wg); wg.connect(o1.frequency); wg.connect(o2.frequency)
       sources.push(o1, o2, br, wob)
       end = env(a, out, t, 0.09 * vel, 0.05, Math.max(0, dur - 0.05), 0.12); break
+    }
+    // the Synth de mão (lib/pigchicken/hand-synth-voice.ts): two sawtooths and a lower square through a drive and a
+    // resonant filter with its envelope and LFO, and an echo; the patch comes with the note (her stance's)
+    case 'handSynth': {
+      const hs = buildHandSynth(a, { out, tap: level, dest: bus }, f, t, opts.vib?.synth ?? SYNTH_PATCH)
+      hs.pitched.forEach(([p, r]) => track(p, r)); sources.push(...hs.sources); patchTo = hs.setPatch
+      end = env(a, out, t, 0.85 * vel, 0.008, Math.max(0, dur - 0.008), 0.14); break
     }
     case 'sax': {
       const o1 = osc(a, 'sawtooth', f, t), o2 = osc(a, 'square', f, t), g2 = a.createGain(); g2.gain.value = 0.25
@@ -592,6 +604,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       freqs.forEach((p, i) => { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.exponentialRampToValueAtTime(nf * ratios[i], now + 0.06) })
     },
     setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(HELD_VOLUME_MAX, x)), a.currentTime, 0.03) },
+    ...(patchTo ? { setPatch: (p: SynthPatch) => patchTo!(p, a.currentTime) } : null),
     // (it holds the loudness the envelope has now and fades from there: reading `gain.value` instead gives the last
     // value set by hand on some browsers, a jump that sounds like a second attack)
     stop(fade = 0.25) {

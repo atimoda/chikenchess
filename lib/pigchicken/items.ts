@@ -9,6 +9,7 @@ import type { VoiceId } from './synth'
 import { cleanStances, defaultStances, type StanceParam, type StanceTable } from './stance-dynamics'
 import { DEFAULT_STANCE_DYNAMICS, DYNAMIC_VEL, STANCES, type Dynamic, type Stance } from './stance-dynamics'
 import { SUSTAIN_BEND } from './sustain-note'
+import { SYNTH_DEFAULT, type SynthNumbers } from './hand-synth'
 import DEFAULTS_FILE from '../../data/pigchicken/default-items.json'
 import { liveDefault, onGameDefault } from '../game-defaults'
 import { deepDiff, effectiveTuning, keepLocalTuning, setLocalTuning, subscribeTuning, tuningLocked } from './patio-tuning'
@@ -21,7 +22,7 @@ export const PATH_SHOWS: { value: PathShow; label: string }[] = [
   { value: 'off', label: msg("Escondido") }, { value: 'hold', label: msg("Com o tiro segurado") }, { value: 'holdAim', label: msg("Tiro segurado ou mira travada") }, { value: 'always', label: msg("Sempre") },
 ]
 export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punchBlow' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
-  | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'pedalharp' | 'drumkit' | 'grandpiano'
+  | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'handsynth' | 'pedalharp' | 'drumkit' | 'grandpiano'
   | 'maryjane' | 'cok' | 'passagua' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
   | 'goldkey' | 'minebomb' | 'hook' | 'chesskey'
@@ -189,6 +190,17 @@ export type ItemDef = {
   // Desafinação de fábrica (cents): each one of this item is born this much out of tune at most, up or down, and keeps
   // it (several Vuvuzelas together beat like a stadium); 0 = in tune
   outTune: number
+  // the Synth's numbers (lib/pigchicken/hand-synth.ts): the sound of an instrument whose voice is the Synth; her
+  // stances may change each of them (the Synth de mão's table)
+  synthCutoff: number
+  synthReso: number
+  synthEnv: number
+  synthLfoDepth: number
+  synthLfoRate: number
+  synthDetune: number
+  synthSub: number
+  synthDrive: number
+  synthDelay: number
   gliss: boolean // Carga em glissando (harp): dragging the aim while charging plays each note it goes into, floating round her until the main note flies with them; the aim's reach sets the main note's speed
   tremolo: number // 0..1: shaking the aim inside a lane of the fan bends the note (lib/pigchicken/tremolo.ts); 0 = off
   tremoloRange: number // semitones the tremolo can bend a note each way
@@ -373,7 +385,7 @@ export const TRAIL_CREAM = '#fff4dc'
 // defaults that keep weapons out of the music block
 const NO_MUSIC = {
   peckPull: 38, instrument: false, voice: 'flute' as VoiceId, pitchSet: 'chord' as PitchSet, octave: 0, span: 2, arp: 'off' as Arp, arpRate: 10, noteLen: 0.25, wave: 6,
-  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, strum: 0.018, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, breath: 0, slideMax: SUSTAIN_BEND, transpose: 0, tonicOnly: false, outTune: 0, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), meleeNotes: 3, fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
+  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, strum: 0.018, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, breath: 0, slideMax: SUSTAIN_BEND, transpose: 0, tonicOnly: false, outTune: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), meleeNotes: 3, fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
   hangRows: 1, hangNotes: 8, hangNotes2: 7, registerBands: 2, registerJump: 12, registerJump2: 12,
   consumable: false, cageSouls: 0, consumeKind: 'food' as const, effectTime: 0, effectSpeed: 1, effectAccel: 1, effectCurve: 'linear' as AccelCurve, effectRamp: 0.5, effectLook: 'none' as EffectLook,
   pivotAt: 'shoulder' as PivotPart, pivotX: 0, pivotY: 0, handOn: false, handX: 0, handY: 0, backOn: false, backX: 0, backY: 0, swapHands: false, grip2On: false, grip2X: 0, grip2Y: 0, classPoints: {}, wingFlip: false, archery: false, drawLen: 30,
@@ -804,6 +816,35 @@ const HARMONICA: ItemDef = {
   pivotAt: 'mouth', pivotX: -15, pivotY: 0, handOn: true, handX: 2, handY: 4, backOn: true, backX: -6, backY: 5, wingFlip: true,
   scales: ['harmonica'], throwCharge: 0.3, rebateChain: chain(['voices', 'triad']),
 }
+// Sintetizadores → pistol: a pocket synth held in both wings. On it what her body is doing shapes the sound instead of
+// its loudness (every stance plays Forte: lib/pigchicken/stance-dynamics.ts): its table changes the Synth's numbers
+// (lib/pigchicken/hand-synth.ts). Brooding the filter is nearly shut over the lower square; crouched it is dark and
+// resonant, and moving crouched the LFO opens and closes it (the wah, faster running); standing still is the item's
+// own sound; walking and running open the filter and bring the LFO in; jumping snaps (the envelope); gliding and
+// flying spread the oscillators into the echo; the slide is everything open through the drive. Atirar held sustains
+// the note with the Ligadura (Nota sustentada no clique), and a held note follows her from one stance to the next
+const SYNTH_STANCES: Partial<Record<Stance, Partial<SynthNumbers>>> = {
+  brood: { synthCutoff: 12, synthReso: 10, synthEnv: 0, synthSub: 70, synthDelay: 0 },
+  crouch: { synthCutoff: 22, synthReso: 60, synthEnv: 10, synthSub: 50 },
+  crouchWalk: { synthCutoff: 25, synthReso: 65, synthEnv: 10, synthLfoDepth: 35, synthLfoRate: 2, synthSub: 50 },
+  crouchRun: { synthCutoff: 25, synthReso: 70, synthEnv: 10, synthLfoDepth: 50, synthLfoRate: 4, synthSub: 50 },
+  glide: { synthCutoff: 45, synthEnv: 0, synthDetune: 18, synthDelay: 55 },
+  walk: { synthCutoff: 60, synthLfoDepth: 12, synthLfoRate: 1 },
+  run: { synthCutoff: 70, synthReso: 35, synthLfoDepth: 30, synthLfoRate: 4 },
+  jump: { synthCutoff: 80, synthReso: 55, synthEnv: 70 },
+  fly: { synthCutoff: 90, synthLfoDepth: 10, synthDetune: 28, synthDelay: 40 },
+  slide: { synthCutoff: 100, synthReso: 45, synthLfoDepth: 40, synthLfoRate: 8, synthDetune: 35, synthDrive: 70 },
+}
+const HANDSYNTH: ItemDef = {
+  ...PISTOL, ...MUSIC_MELEE, id: 'handsynth', name: msg("Synth de mão"), family: msg("Sintetizadores"), reticle: 'dot',
+  fireMode: 'semi', rate: 8, mag: 24, reloadTime: 0.4, refillTime: 0.3, speed: 950, damage: 12, size: 10, range: 1000, spreadBase: 1, spreadShot: 0.5,
+  recoilKick: 1, recoilPush: 60, muzzleX: 30, muzzleY: -2, length: 34,
+  instrument: true, voice: 'handSynth', vibratoDepth: 0, vibratoDelay: 0.2, pitchSet: 'scale', octave: 0, span: 2, arp: 'off', noteLen: 0.3, wave: 6, tremolo: 0.3, volMin: 1, volMax: 1,
+  sustain: true, legato: true, breath: 0, slideMax: 2,
+  stances: withDynamics(defaultStances(SYNTH_STANCES), Object.fromEntries(STANCES.map(st => [st, 'f' as Dynamic]))),
+  handOn: true, handX: 20, handY: 3, backOn: true, backX: -20, backY: 3,
+  throwCharge: 0.3, rebateChain: chain(['echo', 'dotted', 2]),
+}
 // a stance table with some of its dynamics set (the others the general rule's)
 function withDynamics(t: StanceTable, dyn: Partial<Record<Stance, Dynamic>>): StanceTable {
   for (const st of STANCES) if (dyn[st]) t[st].dyn = dyn[st]!
@@ -937,7 +978,7 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
   wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, bat: BAT, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
-  flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
+  flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, handsynth: HANDSYNTH, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
   goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY,
@@ -945,11 +986,11 @@ const CODE_ITEMS: Record<ItemId, ItemDef> = {
 // (each item its own table: the ones that take the general rule would share one object otherwise)
 Object.values(CODE_ITEMS).forEach(d => { d.stances = structuredClone(d.stances) })
 export const WEAPON_IDS: ItemId[] = ['pistol', 'smg', 'rifle', 'pump', 'sniper', 'launcher', 'grenade', 'bow']
-export const INSTRUMENT_IDS: ItemId[] = ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'tripleflute', 'marimbula', 'horn', 'balalaika', 'iberian', 'elgar', 'cimbasso', 'vuvuzela', 'bassoon', 'oboe', 'clarinet', 'harmonica']
+export const INSTRUMENT_IDS: ItemId[] = ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'tripleflute', 'marimbula', 'horn', 'balalaika', 'iberian', 'elgar', 'cimbasso', 'vuvuzela', 'bassoon', 'oboe', 'clarinet', 'harmonica', 'handsynth']
 // each instrument is built on a weapon family's sheet: equipping it makes that weapon's draw sound (softer) and
 // switching its scale that weapon's reload sound
 export const INSTRUMENT_WEAPON: Partial<Record<ItemId, ItemId>> = {
-  flute: 'pistol', sax: 'smg', trumpet: 'rifle', guitar: 'pump', violin: 'sniper', keys: 'launcher', tambourine: 'grenade', harp: 'bow', hangdrum: 'pistol', tripleflute: 'pistol', marimbula: 'pistol', horn: 'rifle', balalaika: 'pump', iberian: 'rifle', elgar: 'rifle', cimbasso: 'rifle', vuvuzela: 'pump', bassoon: 'rifle', oboe: 'rifle', clarinet: 'rifle', harmonica: 'pistol',
+  flute: 'pistol', sax: 'smg', trumpet: 'rifle', guitar: 'pump', violin: 'sniper', keys: 'launcher', tambourine: 'grenade', harp: 'bow', hangdrum: 'pistol', tripleflute: 'pistol', marimbula: 'pistol', horn: 'rifle', balalaika: 'pump', iberian: 'rifle', elgar: 'rifle', cimbasso: 'rifle', vuvuzela: 'pump', bassoon: 'rifle', oboe: 'rifle', clarinet: 'rifle', harmonica: 'pistol', handsynth: 'pistol',
 }
 export const CONSUMABLE_LIMITS: Partial<Record<ItemId, number>> = { maryjane: 13, cok: 3, key: 9, goldkey: 9, minebomb: 10, chesskey: 9 }
 export const CONSUMABLE_IDS: ItemId[] = ['maryjane', 'cok']
@@ -982,7 +1023,7 @@ export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_I
 // the multiplier of the effect's speed-up curve (1 = linear)
 export const curvePower = (c: AccelCurve) => ACCEL_CURVES.find(o => o.value === c)?.power ?? 1
 // the voices an instrument can use (checked when loading)
-const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, horn: true, balalaika: true, tubaC: true, tubaEb: true, cimbasso: true, vuvuzela: true, bassoon: true, oboe: true, clarinet: true, harmonica: true, pedalHarp: true, kit: true, grandPiano: true }
+const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, horn: true, balalaika: true, tubaC: true, tubaEb: true, cimbasso: true, vuvuzela: true, bassoon: true, oboe: true, clarinet: true, harmonica: true, handSynth: true, pedalHarp: true, kit: true, grandPiano: true }
 // the violin (a beam instrument) bows its held note with the arpeggiator off; with it on, it plucks the arpeggio
 // (pizzicato: short notes, the bow's seconds spent note by note)
 export const bowed = (d: ItemDef) => d.beam && d.arp === 'off'
@@ -1161,6 +1202,15 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'registerBands', label: msg("Faixas"), min: 1, max: 3, step: 1, group: msg("Chave de registro"), hint: msg("Quantos registros o alcance da mira tem: perto o grave, longe os de cima") },
   { key: 'registerJump', label: msg("Salto da 2ª faixa"), min: 1, max: 24, step: 1, unit: msg("semitons"), group: msg("Chave de registro"), hint: msg("Quanto a 2ª faixa sobe sobre a 1ª, contado em graus da escala da zona para a nota ficar no tom (12 = uma oitava; 19 = uma oitava e uma quinta)") },
   { key: 'registerJump2', label: msg("Salto da 3ª faixa"), min: 1, max: 24, step: 1, unit: msg("semitons"), group: msg("Chave de registro"), hint: msg("Quanto a 3ª faixa sobe sobre a 2ª (9 = uma sexta)") },
+  { key: 'synthCutoff', label: msg("Filtro: corte"), min: 0, max: 100, step: 1, unit: '%', group: msg("Synth"), hint: msg("Quanto do brilho o filtro deixa passar acima da nota: 0 = só o grave da nota, 100 = tudo") },
+  { key: 'synthReso', label: msg("Filtro: ressonância"), min: 0, max: 100, step: 1, unit: '%', group: msg("Synth"), hint: msg("Reforça o som na altura do corte; no alto o filtro canta") },
+  { key: 'synthEnv', label: msg("Filtro: envelope"), min: 0, max: 100, step: 1, unit: '%', group: msg("Synth"), hint: msg("No começo de cada nota o filtro abre até isto acima do corte e fecha rápido (o estalo da nota); 0 = sem") },
+  { key: 'synthLfoDepth', label: msg("LFO: profundidade"), min: 0, max: 100, step: 1, unit: '%', group: msg("Synth"), hint: msg("Quanto o LFO abre e fecha o filtro sozinho (o wah); 0 = filtro parado") },
+  { key: 'synthLfoRate', label: msg("LFO: velocidade"), min: 0.25, max: 8, step: 0.25, unit: msg("por tempo"), group: msg("Synth"), hint: msg("Ciclos do LFO por tempo da música da zona (1 = semínimas, 4 = semicolcheias)") },
+  { key: 'synthDetune', label: msg("Desafinação dos osciladores"), min: 0, max: 50, step: 1, unit: 'cents', group: msg("Synth"), hint: msg("Os dois osciladores se afastam isto da nota, um para cima e um para baixo: o som bate e alarga; 0 = juntos") },
+  { key: 'synthSub', label: msg("Sub-oscilador"), min: 0, max: 100, step: 1, unit: '%', group: msg("Synth"), hint: msg("Uma onda quadrada uma oitava abaixo da nota") },
+  { key: 'synthDrive', label: msg("Distorção"), min: 0, max: 100, step: 1, unit: '%', group: msg("Synth") },
+  { key: 'synthDelay', label: msg("Eco"), min: 0, max: 100, step: 1, unit: '%', group: msg("Synth"), hint: msg("Quanto da nota vai para o eco, que repete a cada três quartos de tempo da música da zona") },
   { key: 'effectTime', label: msg("Duração do efeito"), min: 1, max: 120, step: 1, unit: 's', group: msg("Efeito"), hint: msg("Doses acumulam: cada uma tem o seu tempo e os multiplicadores se multiplicam") },
   { key: 'effectSpeed', label: msg("Velocidade final"), min: 0.3, max: 2.5, step: 0.01, unit: '×', group: msg("Efeito"), hint: '1,33 = +33%; 0,78 = −22%' },
   { key: 'effectAccel', label: msg("Aceleração"), min: 0.3, max: 3, step: 0.01, unit: '×', group: msg("Efeito"), hint: '1,33 = +33%' },

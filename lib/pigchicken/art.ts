@@ -399,6 +399,19 @@ const ART: Partial<Record<ItemId, Art>> = {
     <g fill="#5a3c22">${Array.from({ length: 10 }, (_, i) => `<rect x="${(-14.2 + i * 2.95).toFixed(2)}" y="-1.3" width="1.9" height="2.6" rx="0.3"/>`).join('')}</g>
     <path d="M-16 -2.2 L-16 2.2 M16 -2.2 L16 2.2" stroke="#6b7079" stroke-width="0.9"/>`,
   },
+  // Synth de mão: a pocket synth seen from above, held by its two ends: a dark slab with three orange knobs, a small
+  // green screen drawing a sawtooth and a red light on its panel, and twelve white keys with their black ones below
+  handsynth: {
+    box: [-24, -11, 48, 22],
+    svg: `<rect x="-23" y="-10" width="46" height="20" rx="3" fill="#2a2d3e" stroke="#12131c" stroke-width="1"/>
+    <rect x="-21" y="-8.2" width="42" height="7.6" rx="1.6" fill="#3a3f58"/>
+    ${[-17, -11.2, -5.4].map((x, i) => `<circle cx="${x}" cy="-4.4" r="2.1" fill="#f2a541" stroke="#12131c" stroke-width="0.5"/><path d="M${x} -4.4 l${[-1.2, 0, 1.3][i]} ${[-1.3, -1.8, -1.2][i]}" stroke="#12131c" stroke-width="0.7" stroke-linecap="round"/>`).join('')}
+    <rect x="0.4" y="-7.3" width="13.6" height="5.8" rx="1" fill="#0d2b2a" stroke="#12131c" stroke-width="0.5"/>
+    <path d="M1.8 -3 L4.8 -6 L4.8 -3 L7.8 -6 L7.8 -3 L10.8 -6 L10.8 -3 L12.8 -5" fill="none" stroke="#5ff2c8" stroke-width="0.7" stroke-linejoin="round"/>
+    <circle cx="17.6" cy="-4.4" r="1.2" fill="#ff5d73" stroke="#12131c" stroke-width="0.4"/>
+    <g fill="#f4f1e8" stroke="#12131c" stroke-width="0.4">${Array.from({ length: 12 }, (_, i) => `<rect x="${(-21 + i * 3.5).toFixed(1)}" y="1" width="3.5" height="7.6" rx="0.5"/>`).join('')}</g>
+    <g fill="#12131c">${[0, 1, 3, 4, 5, 7, 8, 10].map(i => `<rect x="${(-21 + (i + 1) * 3.5 - 1).toFixed(1)}" y="1" width="2" height="4.6" rx="0.3"/>`).join('')}</g>`,
+  },
   clarinet: {
     box: [-52, -10, 114, 20],
     svg: `<path d="M-51 -2 L-42 -3 L-42 3 L-51 1.2 Z" fill="#141212" stroke="#000" stroke-width="0.5"/>

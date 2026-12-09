@@ -5,6 +5,7 @@
 //   the dynamic multiplies the note's loudness on top of what already changes it (Volume pela distância, the depth
 //   of a trigger): Forte is the loudness an instrument had before the dynamics, the others are softer or louder.
 import { msg } from '../i18n'
+import { SYNTH_KEYS } from './hand-synth'
 
 // ---------- the dynamics ----------
 export const DYNAMICS = ['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff'] as const
@@ -76,7 +77,8 @@ export function bindStance(b: MoveBinds, jumpFor: number): Stance {
 
 // ---------- an instrument's table ----------
 // the numbers of an instrument a stance may change (keys of ItemDef; limits and units are the Itens panel's own)
-export const STANCE_PARAMS = ['pellets', 'strum', 'rate', 'noteLen', 'octave', 'arpRate', 'meleeNotes', 'ringNotes', 'vibratoDepth', 'vibratoRate', 'tremolo', 'speed', 'damage', 'stun', 'recoilPush'] as const
+// (the last ones are the Synth's: lib/pigchicken/hand-synth.ts; only an instrument with that voice lists them)
+export const STANCE_PARAMS = ['pellets', 'strum', 'rate', 'noteLen', 'octave', 'arpRate', 'meleeNotes', 'ringNotes', 'vibratoDepth', 'vibratoRate', 'tremolo', 'speed', 'damage', 'stun', 'recoilPush', ...SYNTH_KEYS] as const
 export type StanceParam = (typeof STANCE_PARAMS)[number]
 export const isStanceParam = (v: unknown): v is StanceParam => typeof v === 'string' && (STANCE_PARAMS as readonly string[]).includes(v)
 // the names that differ from the Itens panel's when the item is an instrument (the Cadência is the Tremolo de

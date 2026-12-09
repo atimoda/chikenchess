@@ -43,6 +43,7 @@ import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouche
 import { HangScale, STAR_SCALE, STRINGS_SCALE, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
+import { SYNTH_VOICE, synthOpen, synthPatch } from './hand-synth'
 import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
@@ -99,7 +100,6 @@ export type MusicOut = {
   // a knock on the Bateria's hardware (a click between its pieces); without it, the ambience's woodblock
   knock?: (kind: DrumKnock, vel: number) => void
 }
-const vibOf = (d: ItemDef): Vibrato => ({ depth: d.vibratoDepth, rate: d.vibratoRate, delay: d.vibratoDelay })
 // the ambience where a note is rebated (the song tells it): what it forces, the scale it fits, whose rule counts
 export type NoteEnvFn = (shot: NoteShot, angle: number) => (Partial<NoteEnv> & { rule?: RebateRule; combo?: number }) | null
 // what a point of the map plays (the layout's Zonas sonoras and Faixas fixas)
@@ -543,6 +543,13 @@ export function createCombat() {
   let swingCombo = 0, swingGap = Infinity
   // music: the beat and the harmony, the instruments' sound, the arpeggio's place, the violin's beam, the harp's glissando
   const music = createConductor()
+  // a note's expression: the item's "Vibrato natural" and, on an instrument whose voice is the Synth, its patch
+  // (lib/pigchicken/hand-synth.ts: the item's Synth numbers, the stance's over them, at the zone's tempo)
+  const vibOf = (d: ItemDef): Vibrato => {
+    const vib: Vibrato = { depth: d.vibratoDepth, rate: d.vibratoRate, delay: d.vibratoDelay }
+    if (d.voice === SYNTH_VOICE) vib.synth = synthPatch(d, music.secondsPerBeat())
+    return vib
+  }
   let out: MusicOut = SILENT
   let arpStep = 0, arpIdle = 0, phraseBase = 0, glissLast = 0, glissSteps = 0, bonusTextT = 0
   let beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null = null
@@ -575,6 +582,14 @@ export function createCombat() {
     let by = stanceDefs.get(d)
     if (!by) stanceDefs.set(d, by = {})
     return by[stance] ??= stanceItem(d, stance)
+  }
+  // a held note of the Synth follows her stance: when it changes, the note glides to the new stance's patch (`d`: the
+  // instrument as it plays now)
+  const patchedIn = new WeakMap<Held, Stance | null>()
+  function followPatch(h: Held | null | undefined, d: ItemDef) {
+    if (!h?.setPatch || d.voice !== SYNTH_VOICE || patchedIn.get(h) === stance) return
+    patchedIn.set(h, stance)
+    h.setPatch(synthPatch(d, music.secondsPerBeat()))
   }
   // what the stance's dynamic does to the loudness of an instrument's notes (1: Forte, or no stance)
   const dynGain = (d: ItemDef) => (stance && d.instrument ? dynamicGain(d.stances[stance].dyn) : 1)
@@ -739,6 +754,8 @@ export function createCombat() {
       // her stance changed while it rings: it swells or fades to the new dynamic
       const gain = dynGain(d)
       if (Math.abs(gain - s.gain) > 1e-3) { s.gain = gain; for (const v of s.voices) v.held?.setVolume?.(gain / s.gain0) }
+      // and on the Synth its sound goes to the new stance's
+      for (const v of s.voices) followPatch(v.held, d)
       if (s.voices.length && breathOn(d)) spendBreath(h, d, dt, s.inhale)
       return
     }
@@ -3253,6 +3270,7 @@ export function createCombat() {
     if (!beamHeld) { beamHeld = out.hold(d.voice, pitch, vibOf(d)); beamMidi = pitch }
     else if (Math.abs(pitch - beamMidi) > 0.005) { beamHeld.setPitch(pitch); beamMidi = pitch }
     beamHeld?.setVolume?.(noteVol(d))
+    followPatch(beamHeld, d)
     // bend: semitones the aim's tremolo is bending it right now; vib: its "Vibrato natural" depth in cents (the beam's wave shows both)
     // on a block's wall it counts as a note there every sixteenth (the first one at once), as the notes it plays
     // would (one the zone leaves out only glances off)
@@ -4033,6 +4051,8 @@ export function createCombat() {
     // the held instrument's scale now (the primary one for anything else)
     get scale() { return scaleOf(held(), def()) },
     get aimVolume() { return noteVol(def()) },
+    /** On an instrument whose voice is the Synth, how open its filter is in her stance now (0 to 1); null: another. */
+    get synthOpen(): number | null { const d = def(); return d.instrument && d.voice === SYNTH_VOICE ? synthOpen(d) : null },
     /** Dinâmica pelo estado do boneco: her stance now (null: sitting at an instrument with binds of its own) and the
      * dynamic it gives the instrument she holds (null: no instrument, or no stance). */
     get stance() { return stance },

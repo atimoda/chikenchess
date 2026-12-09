@@ -3,6 +3,8 @@
 // from the dynamic of what her body is doing (lib/pigchicken/stance-dynamics.ts), whose mark (ppp … fff) sits under
 // the disc. Nothing shows without an instrument in the hand, on the Estrela (which shows its own dynamic and has no
 // volume by distance) or when neither changes the loudness (sitting at the Bateria).
+// On an instrument whose voice is the Synth (lib/pigchicken/hand-synth.ts) her stance shapes the sound: the disc is
+// how open its filter is, and the dynamic's mark shows only when the stance changes the loudness too (not Forte).
 import type { Combat } from "@/lib/pigchicken/combat"
 
 const R0 = 6, R1 = 46 // px of the disc at volume 0 and 1 (Forte, the aim at the item's loudest)
@@ -11,9 +13,10 @@ export function drawVolumeRing(ctx: CanvasRenderingContext2D, combat: Combat, rx
   if (!combat.held) return
   const d = combat.def()
   if (!d.instrument || combat.scale.id === "star") return
-  const dyn = combat.dynamic, far = Math.abs(d.volMax - d.volMin) >= 1e-6
-  if (!far && !dyn) return
-  const r = R0 + (R1 - R0) * combat.aimVolume
+  const open = combat.synthOpen, far = open === null && Math.abs(d.volMax - d.volMin) >= 1e-6
+  const dyn = open !== null && combat.dynamic === "f" ? null : combat.dynamic
+  if (!far && !dyn && open === null) return
+  const r = R0 + (R1 - R0) * (open ?? combat.aimVolume)
   ctx.save()
   ctx.fillStyle = tint; ctx.strokeStyle = tint
   ctx.globalAlpha = 0.14
