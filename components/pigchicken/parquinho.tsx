@@ -100,6 +100,9 @@ import { GONG_X, STAGES as TEMPLE_STAGES, createTemple, type TempleIO } from "@/
 import { TEMPLE_IDLE, playNoteStageSound, playsTempleMusic, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
 import { GOAL_DEFAULT, type NoteStage, type NoteStageIO, type NoteStageSound, type StageBy, type StageRequest } from "@/lib/pigchicken/note-stage"
 import { createNoteStages } from "@/lib/pigchicken/note-stages"
+import { createEntity, isEntityLabel, type Entity, type EntitySound } from "@/lib/pigchicken/entity"
+import { VIGIA } from "@/lib/pigchicken/entity-vigia"
+import { drawEntities } from "@/components/pigchicken/draw/entity"
 import { rollLoot } from "@/lib/pigchicken/chests"
 import { drawNoteShots, drawNoteStageHud, drawStageDebug, drawStageFan, drawStageTalk } from "@/components/pigchicken/note-stage-draw"
 import { CAMPAIGN_ID, loadLibrary, nowPlaying, onPlayDraft, onPlaySong, onStopSong, openJukebox, pickOf, recordScore, subscribeLibrary, type DraftRequest } from "@/lib/pigchicken/song-library"
@@ -852,6 +855,20 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     })
     // the temple's mini-game (its state is plain data, stepped with the beats: ready to be shared in multiplayer)
     const temple = createTemple(Math.floor(Math.random() * 2 ** 31))
+    // the Entities (lib/pigchicken/entity.ts): one over each Fogueira da Miração of the layout, by its target's label
+    const entities = new Map<string, Entity>()
+    const entitySounds: EntitySound[] = []
+    // every note of an Entity's own, whichever voice fired it
+    const clearEntityShots = (src: string) => { for (const n of [...combat.noteShots]) if (n.source.startsWith(src)) combat.takeNoteShot(n.id) }
+    const playEntitySound = (e: EntitySound, volume: number) => {
+      if (e.kind === "fire") playNoteStageSound({ kind: "fire", midi: e.midi, voice: e.voice, vel: 0.07 }, volume)
+      else if (e.kind === "hit") playNoteStageSound({ kind: "fire", midi: e.midi, voice: "bells", vel: 0.35 }, volume)
+      else if (e.kind === "tuned") { playNoteStageSound({ kind: "fire", midi: e.midi, voice: "bells", vel: 0.5 }, volume); playNoteStageSound({ kind: "bird" }, volume) }
+      else if (e.kind === "wake" || e.kind === "done") playNoteStageSound({ kind: "start", root: e.root }, volume)
+      else if (e.kind === "knock" || e.kind === "sleep") playNoteStageSound({ kind: "dull" }, volume)
+      else if (e.kind === "pop") playNoteStageSound({ kind: "contact" }, volume)
+      else playNoteStageSound({ kind: "miss" }, volume)
+    }
     templeDraw.temple = temple
     // the fases de notas (the guitar hero mode): each one asked for by a Jukebox or a Vitrola (its Tocar, or the Gongo
     // of its zone), the song editor or a bomb, bound to the zone where it began; several play at once in different
@@ -1515,9 +1532,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       for (const request of trainingSpawns?.current.splice(0) ?? []) spawnEnemies({ what: request.kind === "alien" ? "alien" : "zombie", x: request.x, y: request.y, ...scene })
       let gongHit = false, resetHit = false
       const gongStrikes: string[] = [], sequencerHits: string[] = []
+      const entityKnocks = new Map<string, number>()
       combat.pressed.splice(0).forEach(id => {
         if (id === "gong") gongHit = true
         else if (id === "reset") resetHit = true
+        else if (isEntityLabel(id)) entityKnocks.set(id, (entityKnocks.get(id) ?? 0) + 1)
         else if (isSequencerLabel(id)) sequencerHits.push(id)
         else if (id.startsWith("gong:")) gongStrikes.push(id.slice(5))
         else if (id === "aliens") spawnEnemies({ what: "aliens", x: body.x, y: body.y, p: horde.pattern, ...scene })
@@ -1963,6 +1982,21 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         parry: (x, y, r, color) => combat.parry(x, y, r, color),
       }
       temple.step(dt, io)
+      // ---------- the Entities: one over each Fogueira da Miração in the world ----------
+      const fires = combat.targets.filter(t => t.kind === "button" && isEntityLabel(t.label) && t.x > -1e5)
+      for (const [label, ent] of entities) if (!fires.some(t => t.label === label)) { ent.stop({ clear: clearEntityShots }); entities.delete(label) }
+      for (const f of fires) {
+        let ent = entities.get(f.label!)
+        if (!ent) { ent = createEntity(VIGIA, f.label!.slice(f.label!.indexOf(":") + 1), f.x, f.y); entities.set(f.label!, ent) }
+        ent.place(f.x, f.y)
+        ent.step(dt, {
+          music: combat.music, bodies: [...bodies.values()], knocks: entityKnocks.get(f.label!) ?? 0, events: noteEvents, shots: combat.noteShots,
+          fire: n => { combat.fireNoteShot(n) }, take: id => combat.takeNoteShot(id),
+          clear: clearEntityShots,
+          fx: { burst: combat.burst, text: combat.addText }, sound: e => entitySounds.push(e),
+        })
+      }
+      entitySounds.splice(0).forEach(e => playEntitySound(e, mixGain("effects")))
       templeSounds.splice(0).forEach(e => playTempleSound(e, mixGain("effects")))
       const tp = temple.state.phase
       nowPlaying.campaign = tp === "intro" || tp === "playing"
@@ -2097,6 +2131,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       drawGoldBirds(ctx, camX, view)
       drawPoops(ctx, combat, camX, view)
       drawTempleShots(ctx, temple, camX, view)
+      drawEntities(ctx, entities.values(), camX, view)
       for (const st of stages.all) drawStageFan(ctx, st, combat.noteShots, camX, combat.music.time, st.clock?.beatPhase ?? combat.music.beatPhase)
       drawNoteShots(ctx, combat.noteShots, camX, view)
       const remoteStages = netStageStore.size ? netStageStore.list(performance.now()) : []

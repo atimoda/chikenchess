@@ -1116,7 +1116,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     ...LOBBY_KITS.map(kit => ({ key: `kit-${kit}`, kind: "matchmanager" as ElementKind, label: LOBBY_KIT_DEFS[kit].label, kit, hint: LOBBY_KIT_DEFS[kit].hint })),
     ...BASE_KITS.map((kit, i) => ({ key: `kit-${kit}`, kind: "spawn" as ElementKind, label: `Base do time ${MATCH_TEAMS[i].name}`, fmt: pf(BASE_KIT_LABEL, { team: MATCH_TEAMS[i].name }), kit, hint: BASE_KIT_HINT })),
   ] },
-  { group: msg("Música"), items: (["zone", "lanes", "gong", "jukebox", "vitrola", "resetstone", "pedalharp", "drumkit", "grandpiano"] as const).map(k => ({ key: k, kind: k, label: ELEMENT_DEFS[k].label })) },
+  { group: msg("Música"), items: (["zone", "lanes", "gong", "jukebox", "vitrola", "resetstone", "miracao", "pedalharp", "drumkit", "grandpiano"] as const).map(k => ({ key: k, kind: k, label: ELEMENT_DEFS[k].label })) },
   // the Templo do Gongo's pieces: its halls and its gong
   { group: msg("Templo"), items: [
     { key: "building-hall", kind: "building", label: msg("Prédio: salão"), params: { building: defaultBuilding() } },
@@ -1147,6 +1147,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "zone") return <span className="flex h-7 w-10 items-center justify-center rounded-md border-2 border-dashed border-[#7b8cff] bg-[#7b8cff]/20 text-[13px] text-[#7b8cff]">♫</span>
   if (entry.kind === "gong") return <span aria-hidden="true" className="relative block h-8 w-9"><span className="absolute inset-x-0 top-0 h-1 rounded-sm bg-[#b3261e]" /><span className="absolute bottom-0 left-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute bottom-0 right-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute left-1/2 top-2 h-5 w-5 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,#f2c46d,#c58b2e_55%,#7a4f12)]" /></span>
   if (entry.kind === "building") { const s = entry.size ?? ELEMENT_DEFS.building; return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><BuildingArt building={entry.params?.building ?? defaultBuilding()} w={s.w} h={s.h} /></span> }
+  if (entry.kind === "miracao") return <span aria-hidden="true" className="relative block h-9 w-7"><span className="absolute left-1/2 top-0 h-4 w-4 -translate-x-1/2 bg-[conic-gradient(#ff4d6d,#ffd166,#7bd88f,#4cc9f0,#c77dff,#ff4d6d)] [image-rendering:pixelated]" /><span className="absolute bottom-1 left-1/2 h-3 w-2 -translate-x-1/2 rounded-t-full bg-[#ffb347]" /><span className="absolute inset-x-0.5 bottom-0 h-1.5 rounded-full bg-[#4a3f52]" /></span>
   if (entry.kind === "resetstone") return <span aria-hidden="true" className="relative block h-9 w-7"><span className="absolute inset-x-1 bottom-1 top-0 rounded-t-full bg-[#7c8892]" /><span className="absolute left-1/2 top-2.5 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-[#7bdff2]" /><span className="absolute inset-x-0 bottom-0 h-1.5 rounded-sm bg-[#6f695f]" /></span>
   if (entry.kind === "mineactivator") return <span aria-hidden="true" className="relative mx-auto block h-8 w-8 border-2 border-b-black/40 border-l-white/60 border-r-black/40 border-t-white/60 bg-[radial-gradient(circle,#ff8a6a,#e0141c_60%,#8e0a12)] shadow-[0_0_8px_#ff2a1a]"><span className="absolute inset-[7px] rounded-full bg-[radial-gradient(circle_at_32%_30%,#f4f4f4,#34373c_45%,#16181b)]" /></span>
   if (entry.kind === "jukebox") return <span aria-hidden="true" className="relative block h-9 w-6 rounded-t-full border-2 border-[#39ff88] bg-[#0f2a1e]"><span className="absolute inset-x-1 top-2 h-2 rounded-sm bg-[#7b8cff]" /><span className="absolute inset-x-1 bottom-1 h-3 rounded-sm bg-[repeating-linear-gradient(45deg,#ff4d6d_0_2px,#ffd166_2px_4px)]" /></span>
@@ -1357,7 +1358,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       const el = createElement(drag.entry.kind, p.x, p.y, drag.entry.params)
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
-      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
+      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)
       // postes and torres in their model's proportions, planted on the floor under where they were dropped
       if (el.params.power) {
