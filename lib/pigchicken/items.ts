@@ -21,7 +21,7 @@ export const PATH_SHOWS: { value: PathShow; label: string }[] = [
   { value: 'off', label: msg("Escondido") }, { value: 'hold', label: msg("Com o tiro segurado") }, { value: 'holdAim', label: msg("Tiro segurado ou mira travada") }, { value: 'always', label: msg("Sempre") },
 ]
 export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punchBlow' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
-  | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'pedalharp' | 'drumkit' | 'grandpiano'
+  | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'pedalharp' | 'drumkit' | 'grandpiano'
   | 'maryjane' | 'cok' | 'passagua' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
   | 'goldkey' | 'minebomb' | 'hook' | 'chesskey'
@@ -180,6 +180,13 @@ export type ItemDef = {
   legato: boolean
   breath: number
   slideMax: number
+  // Respiração circular (with Fôlego; lib/pigchicken/didgeridoo.ts): a breath in does not stop the held note.
+  // Recarregar with the note sounding breathes in on the next sixteenth (the note goes on, softer and closed, for a
+  // moment): all her breath back on the beat, less off it; out of air she breathes in by herself and gets a third
+  circular: boolean
+  // Toot: the note blown harder on a scale with a drone (the Didgeridoo's), which Correr held plays instead of the
+  // drone: 0 none (Correr does nothing to the note), 1 the 1st toot, 2 the 2nd
+  toot: number
   // Transposição (semitones): moves the register's centre (`octave`) up or down, the notes still the zone's (the Tuba
   // Elgar a fourth over the Iberian); pitchOctave gives the two together
   transpose: number
@@ -373,7 +380,7 @@ export const TRAIL_CREAM = '#fff4dc'
 // defaults that keep weapons out of the music block
 const NO_MUSIC = {
   peckPull: 38, instrument: false, voice: 'flute' as VoiceId, pitchSet: 'chord' as PitchSet, octave: 0, span: 2, arp: 'off' as Arp, arpRate: 10, noteLen: 0.25, wave: 6,
-  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, strum: 0.018, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, breath: 0, slideMax: SUSTAIN_BEND, transpose: 0, tonicOnly: false, outTune: 0, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), meleeNotes: 3, fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
+  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, strum: 0.018, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, breath: 0, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), meleeNotes: 3, fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
   hangRows: 1, hangNotes: 8, hangNotes2: 7, registerBands: 2, registerJump: 12, registerJump2: 12,
   consumable: false, cageSouls: 0, consumeKind: 'food' as const, effectTime: 0, effectSpeed: 1, effectAccel: 1, effectCurve: 'linear' as AccelCurve, effectRamp: 0.5, effectLook: 'none' as EffectLook,
   pivotAt: 'shoulder' as PivotPart, pivotX: 0, pivotY: 0, handOn: false, handX: 0, handY: 0, backOn: false, backX: 0, backY: 0, swapHands: false, grip2On: false, grip2X: 0, grip2Y: 0, classPoints: {}, wingFlip: false, archery: false, drawLen: 30,
@@ -804,6 +811,23 @@ const HARMONICA: ItemDef = {
   pivotAt: 'mouth', pivotX: -15, pivotY: 0, handOn: true, handX: 2, handY: 4, backOn: true, backX: -6, backY: 5, wingFlip: true,
   scales: ['harmonica'], throwCharge: 0.3, rebateChain: chain(['voices', 'triad']),
 }
+// Metais → rifle: the Didgeridoo (the Yolŋu's yidaki), a long eucalyptus tube played with the lips: one note, the
+// drone, on the zone's tonic (A1 to G♯2: octave −2, Transposição +3), on its own scale, the Didgeridoo
+// (lib/pigchicken/instrument-scales.ts, lib/pigchicken/didgeridoo.ts). Atirar held keeps the drone and nothing starts
+// it again: the aim only shapes it (far from her the mouth brings out one of its harmonics, near she sings into the
+// tube), and each cell the aim goes into sends a small note of its own. Respiração circular: a breath in (Recarregar,
+// or by herself out of air) does not stop it. Correr held blows the toot (Toot: the 1st) instead of the drone, which
+// comes back tied when Correr is let go. Its voice is a recorded didgeridoo in three layers (lib/pigchicken/wind-play.ts) with the mouth over
+// it; its Golpe barks. Held at the mouth, the wing half way along the tube
+const DIDGERIDOO: ItemDef = {
+  ...RIFLE, ...MUSIC_MELEE, id: 'didgeridoo', name: msg("Didgeridoo"), family: msg("Metais"), reticle: 'cross',
+  fireMode: 'semi', rate: 8, mag: 16, reloadTime: 0.5, refillTime: 0.35, speed: 600, damage: 18, size: 20, pierce: 2, range: 1100,
+  recoilKick: 2, recoilPush: 240, turnRate: 0, muzzleX: 84, muzzleY: 0, length: 86,
+  instrument: true, voice: 'didgeridoo', vibratoDepth: 0, vibratoDelay: 0.4, pitchSet: 'scale', octave: -2, transpose: 3, span: 1, arp: 'off', noteLen: 0.4, wave: 3, tremolo: 0, volMin: 1, volMax: 1,
+  sustain: true, legato: true, breath: 6, slideMax: 0, circular: true, toot: 1, meleeNotes: 1,
+  pivotAt: 'mouth', pivotX: -84, pivotY: 0, handOn: true, handX: -24, handY: 3, backOn: false, wingFlip: true,
+  scales: ['didge'], rebateChain: chain(['octave', 'fixed', 1]),
+}
 // a stance table with some of its dynamics set (the others the general rule's)
 function withDynamics(t: StanceTable, dyn: Partial<Record<Stance, Dynamic>>): StanceTable {
   for (const st of STANCES) if (dyn[st]) t[st].dyn = dyn[st]!
@@ -937,7 +961,7 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
   wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, bat: BAT, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
-  flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
+  flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, didgeridoo: DIDGERIDOO, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
   goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY,
@@ -945,11 +969,11 @@ const CODE_ITEMS: Record<ItemId, ItemDef> = {
 // (each item its own table: the ones that take the general rule would share one object otherwise)
 Object.values(CODE_ITEMS).forEach(d => { d.stances = structuredClone(d.stances) })
 export const WEAPON_IDS: ItemId[] = ['pistol', 'smg', 'rifle', 'pump', 'sniper', 'launcher', 'grenade', 'bow']
-export const INSTRUMENT_IDS: ItemId[] = ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'tripleflute', 'marimbula', 'horn', 'balalaika', 'iberian', 'elgar', 'cimbasso', 'vuvuzela', 'bassoon', 'oboe', 'clarinet', 'harmonica']
+export const INSTRUMENT_IDS: ItemId[] = ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'tripleflute', 'marimbula', 'horn', 'balalaika', 'iberian', 'elgar', 'cimbasso', 'vuvuzela', 'bassoon', 'oboe', 'clarinet', 'harmonica', 'didgeridoo']
 // each instrument is built on a weapon family's sheet: equipping it makes that weapon's draw sound (softer) and
 // switching its scale that weapon's reload sound
 export const INSTRUMENT_WEAPON: Partial<Record<ItemId, ItemId>> = {
-  flute: 'pistol', sax: 'smg', trumpet: 'rifle', guitar: 'pump', violin: 'sniper', keys: 'launcher', tambourine: 'grenade', harp: 'bow', hangdrum: 'pistol', tripleflute: 'pistol', marimbula: 'pistol', horn: 'rifle', balalaika: 'pump', iberian: 'rifle', elgar: 'rifle', cimbasso: 'rifle', vuvuzela: 'pump', bassoon: 'rifle', oboe: 'rifle', clarinet: 'rifle', harmonica: 'pistol',
+  flute: 'pistol', sax: 'smg', trumpet: 'rifle', guitar: 'pump', violin: 'sniper', keys: 'launcher', tambourine: 'grenade', harp: 'bow', hangdrum: 'pistol', tripleflute: 'pistol', marimbula: 'pistol', horn: 'rifle', balalaika: 'pump', iberian: 'rifle', elgar: 'rifle', cimbasso: 'rifle', vuvuzela: 'pump', bassoon: 'rifle', oboe: 'rifle', clarinet: 'rifle', harmonica: 'pistol', didgeridoo: 'rifle',
 }
 export const CONSUMABLE_LIMITS: Partial<Record<ItemId, number>> = { maryjane: 13, cok: 3, key: 9, goldkey: 9, minebomb: 10, chesskey: 9 }
 export const CONSUMABLE_IDS: ItemId[] = ['maryjane', 'cok']
@@ -982,7 +1006,7 @@ export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_I
 // the multiplier of the effect's speed-up curve (1 = linear)
 export const curvePower = (c: AccelCurve) => ACCEL_CURVES.find(o => o.value === c)?.power ?? 1
 // the voices an instrument can use (checked when loading)
-const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, horn: true, balalaika: true, tubaC: true, tubaEb: true, cimbasso: true, vuvuzela: true, bassoon: true, oboe: true, clarinet: true, harmonica: true, pedalHarp: true, kit: true, grandPiano: true }
+const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, horn: true, balalaika: true, tubaC: true, tubaEb: true, cimbasso: true, vuvuzela: true, bassoon: true, oboe: true, clarinet: true, harmonica: true, didgeridoo: true, didgeToot: true, pedalHarp: true, kit: true, grandPiano: true }
 // the violin (a beam instrument) bows its held note with the arpeggiator off; with it on, it plucks the arpeggio
 // (pizzicato: short notes, the bow's seconds spent note by note)
 export const bowed = (d: ItemDef) => d.beam && d.arp === 'off'
@@ -1152,6 +1176,7 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'slideMax', label: msg("Slide máximo"), min: 0, max: 3, step: 0.25, unit: msg("semitons"), group: msg("Música"), hint: msg("Nota sustentada no clique: levar a mira para fora ou para dentro da célula sobe ou desce a nota até isto; 0 = sem slide") },
   { key: 'outTune', label: msg("Desafinação de fábrica"), min: 0, max: 100, step: 1, unit: 'cents', group: msg("Música"), hint: msg("Cada um deste item nasce desafinado até isto, para cima ou para baixo, e fica assim; vários juntos batem como num estádio. 0 = afinado") },
   { key: 'breath', label: msg("Fôlego"), min: 0, max: 20, step: 0.5, unit: 's', group: msg("Música"), hint: msg("Nota sustentada no clique: o pente vira segundos de sopro, e Fortississimo gasta o dobro de Mezzo-piano. Sem ar a nota morre e ela respira; 0 = desligado") },
+  { key: 'toot', label: msg("Toot"), min: 0, max: 2, step: 1, group: msg("Música"), hint: msg("Numa escala com drone (Didgeridoo): a nota soprada mais forte que Correr segurado toca no lugar do drone. 1 = uma décima acima do drone, 2 = duas oitavas acima, 0 = Correr não muda a nota") },
   { key: 'tremoloRange', label: msg("Tremolo: limite"), min: 0.05, max: 3, step: 0.05, unit: msg("semitons"), group: msg("Música"), hint: msg("Até quanto a nota sobe ou desce para cada lado") },
   { key: 'meleeNotes', label: msg("Notas do golpe"), min: 1, max: 4, step: 1, group: msg("Música"), hint: msg("O golpe toca a nota da faixa do leque para onde a mira aponta e sobe o acorde a partir dela") },
   { key: 'ringNotes', label: msg("Notas ao estourar"), min: 0, max: 16, step: 1, group: msg("Música"), hint: msg("Saem em círculo") },
@@ -1232,7 +1257,7 @@ function applySavedItem(out: Record<ItemId, ItemDef>, id: ItemId, s: any, v: num
   // saved before the grenade showed its blast only with Fire held (v3): it takes the new default
   if (PATH_SHOWS.some(o => o.value === s.landShow) && !(id === 'grenade' && !(v >= 3))) out[id].landShow = s.landShow
   if (PIVOT_PARTS.some(o => o.value === s.pivotAt)) out[id].pivotAt = s.pivotAt
-  ;(['autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize', 'beam', 'gliss', 'sustain', 'legato', 'tonicOnly', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'rebateTok', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'spiralDescending', 'scope'] as const).forEach(k => { if (typeof s[k] === 'boolean') out[id][k] = s[k] })
+  ;(['autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize', 'beam', 'gliss', 'sustain', 'legato', 'circular', 'tonicOnly', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'rebateTok', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'spiralDescending', 'scope'] as const).forEach(k => { if (typeof s[k] === 'boolean') out[id][k] = s[k] })
   // saved before "Arco e Flecha" (v11): a bow whose points were never touched takes the new ones (both wings on it)
   if (id === 'bow' && !(v >= 11) && !s.handOn && !s.backOn && !s.pivotX && !s.pivotY) (['pivotX', 'handOn', 'handX', 'handY', 'backOn', 'backX', 'backY'] as const).forEach(k => { (out.bow as Record<string, unknown>)[k] = DEFAULT_ITEMS.bow[k] })
   if (ARPS.some(a => a.value === s.arp)) out[id].arp = s.arp
@@ -1293,7 +1318,7 @@ const ITEMS_VERSION = 12
 // what the defaults file (and "Salvar no game") keeps of each item: every number and choice the Itens panel edits
 const ITEM_FILE_KEYS: (keyof ItemDef)[] = [...new Set<keyof ItemDef>([
   ...ITEM_PARAM_META.map(m => m.key), 'fireMode', 'pathShow', 'landShow', 'autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize', 'beam',
-  'gliss', 'sustain', 'legato', 'tonicOnly', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
+  'gliss', 'sustain', 'legato', 'circular', 'tonicOnly', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
 ])]
 /** The items a defaults file gives (the code's, with the file over them). */
 export function itemsOver(file: unknown): Record<ItemId, ItemDef> {

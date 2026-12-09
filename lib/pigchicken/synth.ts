@@ -6,16 +6,19 @@ import type { BassTone, DroneTone } from './zone-ambience'
 import { RECORD_STOP, recordStopCurve } from './zone-dynamics'
 import { pieceOfMidi } from './drum-kit'
 import { playKit } from './drum-synth'
-import { playWindSample, windBankOf } from './wind-play'
+import { playWindSample, playWindShot, windBankOf } from './wind-play'
+import { mouthChain } from './drone-mouth'
+import type { Mouth } from './didgeridoo'
 import { LEGATO_FADE } from './sustain-note'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'didgeToot' | 'didgeBark' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
   hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'),
   tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'), harmonica: msg('Harmônica'),
+  didgeridoo: msg('Didgeridoo'), didgeToot: msg('Didgeridoo (toot)'), didgeBark: msg('Didgeridoo (latido)'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
 // the hangdrum's kinds of sound (its "Tipo de som"): each one a voice below
@@ -158,7 +161,8 @@ function pianoRing(f: number, dur: number) {
 // stop: fades the note out (in `fade` s; 0.25 by default); setVolume: its loudness over the one it started with (1),
 // up to HELD_VOLUME_MAX (a note started pianississimo that swells to fortississimo: lib/pigchicken/stance-dynamics.ts)
 export const HELD_VOLUME_MAX = 8
-export type Held = { setPitch: (midi: number) => void; setVolume?: (v: number) => void; stop: (fade?: number) => void }
+// setMouth: the mouth over a held drone (the Didgeridoo's voices only: lib/pigchicken/drone-mouth.ts)
+export type Held = { setPitch: (midi: number) => void; setVolume?: (v: number) => void; setMouth?: (m: Mouth) => void; stop: (fade?: number) => void }
 
 // plays one note; `at` is a delay in seconds (to land on the grid), `dur` how long it is held; `fade` (seconds)
 // adds a gentle fade-in on top of the voice's own attack, so even plucked voices start without a click; `legato`: the
@@ -172,6 +176,8 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   // below until then
   const bank = windBankOf(voice)
   if (bank) { const h = playWindSample(bank, midi, opts); if (h) return h }
+  // the Didgeridoo's bark: its recording, once the files are ready
+  if (voice === 'didgeBark') { const h = playWindShot('didgeridoo', 'bark', midi, opts); if (h) return h }
   ownVibrato = !opts.vib
   const t = a.currentTime + Math.max(0, opts.at ?? 0)
   const vel = Math.max(0.05, Math.min(1, opts.vel ?? 0.8))
@@ -193,6 +199,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   const track = (p: AudioParam, r: number) => { freqs.push(p); ratios.push(r) }
   let end = t + dur
   const sustain = !!opts.sustain
+  let setMouth: Held['setMouth']
 
   switch (voice) {
     case 'flute': {
@@ -344,6 +351,58 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const wob = osc(a, 'sine', 6.5, t), wg = a.createGain(); wg.gain.value = f * 0.004; wob.connect(wg); wg.connect(o1.frequency); wg.connect(o2.frequency)
       sources.push(o1, o2, br, wob)
       end = env(a, out, t, 0.09 * vel, 0.05, Math.max(0, dur - 0.05), 0.12); break
+    }
+    // the Didgeridoo (the reserve of its recorded drone): the lips buzzing on the tube's lowest resonance, shut for
+    // part of each cycle (a wave rich in harmonics), sliding up into the note; the tube's and the throat's own
+    // resonances, the breath all along, a slow drift in its colour, and the mouth over it all (setMouth). A held one
+    // does not end by itself: the Respiração circular keeps it for as long as Atirar is held
+    case 'didgeridoo': {
+      const o1 = osc(a, 'sawtooth', f * 0.96, t), o2 = osc(a, 'square', f * 0.96 * 1.003, t), g2 = a.createGain(); g2.gain.value = 0.45
+      for (const [o, r] of [[o1, 1], [o2, 1.003]] as const) { o.frequency.exponentialRampToValueAtTime(f * r, t + 0.1); track(o.frequency, r) }
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6
+      lp.frequency.setValueAtTime(Math.min(3000, f * 10), t); lp.frequency.exponentialRampToValueAtTime(Math.min(5200, f * 36), t + 0.12)
+      const b1 = a.createBiquadFilter(); b1.type = 'peaking'; b1.frequency.value = 380; b1.gain.value = 7; b1.Q.value = 1.4
+      const b2 = a.createBiquadFilter(); b2.type = 'peaking'; b2.frequency.value = 1500; b2.gain.value = 5; b2.Q.value = 1.2
+      const mouth = mouthChain(a, t)
+      o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(b1); b1.connect(b2); b2.connect(mouth.input); mouth.output.connect(out)
+      const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 700; bf.Q.value = 0.7
+      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.05 * vel, t + 0.04); bg.gain.exponentialRampToValueAtTime(0.02 * vel, t + 0.3)
+      br.connect(bf); bf.connect(bg); bg.connect(out)
+      const drift = osc(a, 'sine', 0.6, t), dg = a.createGain(); dg.gain.value = f * 5; drift.connect(dg); dg.connect(lp.frequency)
+      sources.push(o1, o2, br, drift, ...mouth.sources)
+      setMouth = mouth.set
+      if (sustain && opts.dur === undefined) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.2 * vel, t + 0.06); end = t + 600 }
+      else end = env(a, out, t, 0.2 * vel, 0.06, Math.max(0, dur - 0.06), 0.18)
+      break
+    }
+    // the Didgeridoo blown harder (the toot): the lips jump to the tube's next resonance, a hard, narrow trumpet
+    // note with a rough edge, sliding up into it, a puff of breath at its start
+    case 'didgeToot': {
+      const o1 = osc(a, 'sawtooth', f * 0.9, t), o2 = osc(a, 'square', f * 0.9 * 1.002, t), g2 = a.createGain(); g2.gain.value = 0.3
+      for (const [o, r] of [[o1, 1], [o2, 1.002]] as const) { o.frequency.exponentialRampToValueAtTime(f * r, t + 0.04); track(o.frequency, r) }
+      const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = Math.min(4000, f * 3); pk.gain.value = 8; pk.Q.value = 2
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.2
+      lp.frequency.setValueAtTime(Math.min(6000, f * 3), t); lp.frequency.exponentialRampToValueAtTime(Math.min(8000, f * 8), t + 0.03)
+      o1.connect(pk); o2.connect(g2); g2.connect(pk); pk.connect(lp); lp.connect(out)
+      const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(5000, f * 2); bf.Q.value = 0.9
+      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.07 * vel, t + 0.015); bg.gain.exponentialRampToValueAtTime(0.012 * vel, t + 0.12)
+      br.connect(bf); bf.connect(bg); bg.connect(out)
+      sources.push(o1, o2, br)
+      end = env(a, out, t, 0.14 * vel, 0.02, Math.max(0, dur - 0.02), 0.1); break
+    }
+    // the Didgeridoo's bark (the reserve of its recorded one): a shout into the tube, her voice over an octave above
+    // the note falling fast and shaking a buzz on the tube's note, through the tube's resonances; short
+    case 'didgeBark': {
+      const o1 = osc(a, 'sawtooth', f * 2.7, t); o1.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.16)
+      const o2 = osc(a, 'square', f, t), shake = a.createGain(), sg = a.createGain(); shake.gain.value = 0.6; sg.gain.value = 0.5
+      o1.connect(sg); sg.connect(shake.gain); o2.connect(shake)
+      const g1 = a.createGain(); g1.gain.value = 0.5
+      const b1 = a.createBiquadFilter(); b1.type = 'peaking'; b1.frequency.value = 650; b1.gain.value = 10; b1.Q.value = 1.6
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.7
+      o1.connect(g1); g1.connect(b1); shake.connect(b1); b1.connect(lp); lp.connect(out)
+      track(o2.frequency, 1)
+      sources.push(o1, o2)
+      end = env(a, out, t, 0.26 * vel, 0.008, 0.05, 0.22); break
     }
     case 'sax': {
       const o1 = osc(a, 'sawtooth', f, t), o2 = osc(a, 'square', f, t), g2 = a.createGain(); g2.gain.value = 0.25
@@ -592,6 +651,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       freqs.forEach((p, i) => { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.exponentialRampToValueAtTime(nf * ratios[i], now + 0.06) })
     },
     setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(HELD_VOLUME_MAX, x)), a.currentTime, 0.03) },
+    setMouth,
     // (it holds the loudness the envelope has now and fades from there: reading `gain.value` instead gives the last
     // value set by hand on some browsers, a jump that sounds like a second attack)
     stop(fade = 0.25) {

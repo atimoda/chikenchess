@@ -8,7 +8,9 @@
 // its softest layer is darker (a low-pass that closes with it), and the low-pass follows setVolume (the stance's
 // crescendo on a held note opens it). A legato note (Ligadura) starts inside the sustain, faded in, with no attack.
 // The note's vibrato (the item's Vibrato natural) sways the recordings' tuning; setPitch slides it (the slide of the
-// Nota sustentada), setVolume and stop like the synthesized voices.
+// Nota sustentada), setVolume and stop like the synthesized voices. A bank with a mouth (the Didgeridoo's) puts it
+// between the recordings and the note's envelope (lib/pigchicken/drone-mouth.ts: setMouth). A bank's one-shots
+// (playWindShot: the Didgeridoo's bark) play once, tuned to the note asked for.
 import { sampleUrl } from '@/lib/music/sample-format'
 import { HORN_BANK } from './horn-samples'
 import { BASSOON_BANK } from './bassoon-samples'
@@ -17,13 +19,15 @@ import { CLARINET_BANK } from './clarinet-samples'
 import { TUBA_BANK } from './tuba-samples'
 import { BASSTROMBONE_BANK } from './basstrombone-samples'
 import { HARMONICA_BANK } from './harmonica-samples'
-import { windCutoff, windFiles, windPick, type WindBank } from './wind-samples'
+import { DIDGERIDOO_BANK } from './didgeridoo-samples'
+import { windCutoff, windFiles, windPick, windShotFile, type WindBank } from './wind-samples'
+import { mouthChain } from './drone-mouth'
 import { HELD_VOLUME_MAX, noteBus, type Held, type Vibrato } from './synth'
 import { LEGATO_FADE } from './sustain-note'
 
 // the recorded banks, by voice (two voices may share one bank's files: the Tuba em Dó plays the tuba darker, the
 // Tuba em Mi♭ as recorded)
-const WIND_BANKS: Record<string, WindBank> = { horn: HORN_BANK, tubaC: { ...TUBA_BANK, tone: 0.55 }, tubaEb: TUBA_BANK, cimbasso: BASSTROMBONE_BANK, bassoon: BASSOON_BANK, oboe: OBOE_BANK, clarinet: CLARINET_BANK, harmonica: HARMONICA_BANK }
+const WIND_BANKS: Record<string, WindBank> = { horn: HORN_BANK, tubaC: { ...TUBA_BANK, tone: 0.55 }, tubaEb: TUBA_BANK, cimbasso: BASSTROMBONE_BANK, bassoon: BASSOON_BANK, oboe: OBOE_BANK, clarinet: CLARINET_BANK, harmonica: HARMONICA_BANK, didgeridoo: DIDGERIDOO_BANK }
 /** The recorded bank of a voice (null: it is only synthesized). */
 export const windBankOf = (voice: string): WindBank | null => WIND_BANKS[voice] ?? null
 
@@ -82,7 +86,10 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
   const g = a.createGain(), level = a.createGain(), peak = WIND_LEVEL * (0.35 + 0.65 * vel)
   const fade = Math.max(0.008, opts.legato ? Math.max(LEGATO_FADE, opts.fade ?? 0) : opts.fade ?? 0)
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + fade)
-  lp.connect(g); g.connect(level); level.connect(bus)
+  // (the Didgeridoo's mouth, over the recordings)
+  const mouth = bank.mouth ? mouthChain(a, t) : null
+  if (mouth) { lp.connect(mouth.input); mouth.output.connect(g) } else lp.connect(g)
+  g.connect(level); level.connect(bus)
   const held = !!opts.sustain && opts.dur === undefined
   let end = t + 600
   if (!held) {
@@ -90,7 +97,7 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
     g.gain.setValueAtTime(peak, off); g.gain.setTargetAtTime(0, off, RELEASE / 4)
     end = off + RELEASE
   }
-  const sources: AudioScheduledSourceNode[] = []
+  const sources: AudioScheduledSourceNode[] = mouth ? [...mouth.sources] : []
   const srcs = parts.map(p => {
     const s = p.sample, src = a.createBufferSource(); src.buffer = p.got.buffer
     src.loop = true; src.loopStart = s.loopStart + p.got.shift; src.loopEnd = s.loopEnd + p.got.shift
@@ -131,5 +138,35 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
       g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.setTargetAtTime(0, now, d / 5)
       sources.forEach(o => { try { o.stop(now + d + 0.05) } catch { /* already stopped */ } })
     },
+    ...(mouth ? { setMouth: mouth.set } : {}),
+  }
+}
+
+// the one-shots' level on the bus (each file's peak is the same)
+const SHOT_LEVEL = 0.5
+/**
+ * One of a bank's one-shots (the Didgeridoo's `bark`), played once and tuned to `midi` (null: no sound now, or the
+ * file is not ready: the synthesized voice plays instead). `at` s from now, `vel` how loud (0..1).
+ */
+export function playWindShot(voice: string, key: string, midi: number, opts: { at?: number; vel?: number } = {}): Held | null {
+  const bank = windBankOf(voice), shot = bank?.shots?.[key], b = noteBus()
+  if (!bank || !shot || !b) return null
+  loadBank(b.a, bank)
+  const got = buffers.get(windShotFile(bank, key))
+  if (!got || typeof got === 'string') return null
+  const { a, bus } = b
+  const t = a.currentTime + Math.max(0, opts.at ?? 0), vel = Math.max(0.05, Math.min(1, opts.vel ?? 0.8))
+  const src = a.createBufferSource(); src.buffer = got.buffer
+  src.detune.setValueAtTime((midi - shot.midi) * 100, t)
+  const g = a.createGain(); g.gain.setValueAtTime(SHOT_LEVEL * (0.35 + 0.65 * vel), t)
+  src.connect(g); g.connect(bus)
+  src.start(t)
+  const long = got.buffer.duration * 2 ** ((shot.midi - midi) / 12)
+  const v = { end: t + long, kill: (at: number) => { g.gain.cancelScheduledValues(at); g.gain.setValueAtTime(g.gain.value, at); g.gain.linearRampToValueAtTime(0, at + 0.05); try { src.stop(at + 0.08) } catch { /* already stopped */ } } }
+  b.admit(v)
+  return {
+    setPitch(m: number) { src.detune.setTargetAtTime((m - shot.midi) * 100, a.currentTime, 0.02) },
+    setVolume(x: number) { g.gain.setTargetAtTime(SHOT_LEVEL * (0.35 + 0.65 * vel) * Math.max(0, Math.min(HELD_VOLUME_MAX, x)), a.currentTime, 0.03) },
+    stop(fade = 0.25) { const now = a.currentTime, d = Math.max(0.02, fade); v.end = now; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.setTargetAtTime(0, now, d / 5); try { src.stop(now + d + 0.05) } catch { /* already stopped */ } },
   }
 }

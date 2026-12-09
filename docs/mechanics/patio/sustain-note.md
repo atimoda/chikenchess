@@ -33,6 +33,7 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 - Entre as notas o ar volta pela recarga automática gradual do item (no Trompete, 1 a cada 0,25 s sem tocar; na Trompa, 1 a cada 0,35 s); enquanto a nota soa nada volta.
 - Desligado (0), o pente conta notas como antes: uma por nota começada.
 - Na escala Gaita ([harmonica.md](harmonica.md)) a nota puxada segurada devolve o ar na mesma velocidade em que a soprada gasta, até o pente cheio, e começa mesmo sem ar; a soprada gasta como qualquer nota. Harmônica: Fôlego 5 s.
+- **Respiração circular** (09/12; caixa em Itens → Música, só aparece com Fôlego; padrão só no Didgeridoo, [didgeridoo.md](didgeridoo.md)): sem ar a nota não é solta, ela inspira sozinha na próxima semicolcheia e recupera um terço do pente; Recarregar com a nota soando inspira sem parar a nota (no tempo, o pente inteiro; fora dele, 60%). Durante a inspiração (0,2 s) o som cai a 55% e nada é gasto.
 
 ## Soltar Atirar (ou trocar de célula)
 

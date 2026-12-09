@@ -18,6 +18,7 @@ import { StarScale, TRIPLE_HOLES, TripleFluteScale, tripleHarmony, type TripleLa
 import { MarimbulaScale, TINE_BASE, type MarimbulaTine } from "@/lib/pigchicken/instrument-scales"
 import { RegistersScale, type RegisterLayout, type RegisterShape } from "@/lib/pigchicken/instrument-scales"
 import { HARMONICA_HOLES, HarmonicaScale, type HarmonicaLayout } from "@/lib/pigchicken/instrument-scales"
+import { DidgeScale, type DidgeLayout } from "@/lib/pigchicken/instrument-scales"
 import { drawStar, starSeatFrame } from "./star-grid"
 
 
@@ -116,6 +117,10 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   }
   if (chart instanceof HarmonicaScale) {
     drawHarmonica(ctx, chart, chart.layout(music, { octave: q.octave }), music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn, q.unit ?? 1)
+    return
+  }
+  if (chart instanceof DidgeScale) {
+    drawDidge(ctx, chart, chart.layout(music, { octave: q.octave }), music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn, q.unit ?? 1)
     return
   }
   if (chart instanceof MarimbulaScale) {
@@ -607,6 +612,75 @@ function drawHarmonica(ctx: CanvasRenderingContext2D, chart: HarmonicaScale, lay
     }
   }
   // where the blow starts
+  if (lines > 0 && rMid > rIn && rMid < rOut) {
+    ctx.lineWidth = 2
+    ctx.strokeStyle = hexA("#ffffff", alpha * 0.55 * lines)
+    for (const side of [true, false]) { const a0 = angle(-1, side), a1 = angle(1, side); ctx.beginPath(); ctx.arc(cx, cy, rMid, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke() }
+  }
+  ctx.restore()
+}
+
+// The Didgeridoo: the drone in the middle (a disc with its note, the one note the tube has) and two rings round it,
+// cut like the leque by how high the aim points: near her the Voz (the notes she sings into the tube), farther out
+// the Boca (the drone's harmonics the mouth brings out), a brighter line where the Boca starts. Each cell takes its
+// note's degree colour; the cell she aims at is lit on both sides, and the notes are written on the side she aims at.
+function drawDidge(ctx: CanvasRenderingContext2D, chart: DidgeScale, lay: DidgeLayout, music: Conductor, aim: number | null, reach: number, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number, unit: number) {
+  const rIn = Math.min(rOut * 0.3, 34 * unit), rMid = Math.max(rIn, Math.min(rOut, chart.voiceUntil * rOut))
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
+  const right = aim === null || Math.cos(aim) >= 0
+  const ringOn = aim === null ? null : chart.ringAt(reach)
+  const font = Math.max(8, Math.min(14, rOut * 0.065))
+  ctx.save()
+  ctx.lineWidth = 1
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  for (const ring of ["voice", "mouth"] as const) {
+    const notes = ring === "voice" ? lay.voices : lay.harmonics.map(c => c.midi), n = notes.length
+    const r0 = ring === "voice" ? rIn : rMid, r1 = ring === "voice" ? rMid : rOut
+    if (r1 - r0 < 1 || !n) continue
+    const edge = (i: number) => (n < 2 ? (i ? 1 : -1) : Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1)))
+    const at = aim !== null && ring === ringOn ? chart.indexAt(aim, n) : -1
+    notes.forEach((m, i) => {
+      const lo = edge(i), hi = edge(i + 1), deg = music.degreeOf(m), color = DEGREE_COLORS[deg % DEGREE_COLORS.length], on = i === at
+      for (const side of [true, false]) {
+        const a0 = angle(lo, side), a1 = angle(hi, side), s0 = Math.min(a0, a1), s1 = Math.max(a0, a1)
+        ctx.beginPath()
+        ctx.arc(cx, cy, r1, s0, s1)
+        ctx.arc(cx, cy, r0, s1, s0, true)
+        ctx.closePath()
+        ctx.fillStyle = hexA(color, on ? alphaOn * 0.45 : alpha * (ring === "voice" ? 0.1 : 0.16))
+        ctx.fill()
+        if (lines > 0) { ctx.strokeStyle = hexA(color, alpha * 0.5 * lines); ctx.stroke() }
+      }
+      const mid = angle((lo + hi) / 2, right), r = r0 + (r1 - r0) * 0.5, px = cx + Math.cos(mid) * r, py = cy + Math.sin(mid) * r
+      const arc = r * Math.abs(Math.asin(hi) - Math.asin(lo))
+      const fs = Math.min(font, (r1 - r0) * 0.42, arc * 0.62)
+      if (fs < 5) return
+      const small = fs < 9
+      ctx.fillStyle = color
+      ctx.globalAlpha = on ? alphaOn : alpha * 0.8
+      ctx.font = `${on ? "bold " : ""}${Math.round(fs)}px monospace`
+      ctx.fillText(noteName(m), px, small ? py : py + fs * 0.3)
+      if (!small) { ctx.font = `${Math.round(fs * 0.7)}px monospace`; ctx.fillText(String(deg + 1), px, py - fs * 0.6) }
+      ctx.globalAlpha = 1
+    })
+  }
+  // the drone: the one note under everything
+  const tonic = DEGREE_COLORS[music.degreeOf(lay.drone) % DEGREE_COLORS.length]
+  ctx.beginPath()
+  ctx.arc(cx, cy, rIn, 0, Math.PI * 2)
+  ctx.fillStyle = hexA(tonic, alpha * 0.22)
+  ctx.fill()
+  if (lines > 0) { ctx.strokeStyle = hexA(tonic, alpha * 0.5 * lines); ctx.stroke() }
+  const fd = Math.min(font, rIn * 0.5)
+  if (fd >= 5) {
+    ctx.fillStyle = tonic
+    ctx.globalAlpha = alpha * 0.9
+    ctx.font = `bold ${Math.round(fd)}px monospace`
+    ctx.fillText(noteName(lay.drone), cx, cy)
+    ctx.globalAlpha = 1
+  }
+  // where the Boca starts
   if (lines > 0 && rMid > rIn && rMid < rOut) {
     ctx.lineWidth = 2
     ctx.strokeStyle = hexA("#ffffff", alpha * 0.55 * lines)

@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.26.0',
     date: '09/12/2026',
-    title: 'Pátio: as bolinhas musicais dos aliens se fundem quando uma rebatida bate em outra, viram bolas de geleia que crescem e guardam as notas, e um tiro de arma as estoura soltando tudo',
+    title: 'Pátio: as bolinhas musicais dos aliens se fundem quando uma rebatida bate em outra, viram bolas de geleia que crescem e guardam as notas, e um tiro de arma as estoura soltando tudo; Didgeridoo: um drone contínuo na tônica da zona, moldado pela boca e pela voz, com respiração circular e toot no Correr',
     groups: [
       { title: 'Pátio: bolas de notas', items: [
         'Uma nota rebatida que bate em outra bolinha musical (uma que ainda vem do alien, outra rebatida ou uma bola já formada) gruda nela: as duas viram uma bola maior, com um efeito de geleia enquanto uma afunda na outra.',
@@ -19,6 +19,18 @@ const RECENT = [
         'As notas soltas por um estouro não grudam de novo. Notas de instrumentos não estouram nada.',
         'Nas fases de notas, a bolinha que foi engolida por uma bola ou estourada por um tiro conta como anulada: sem pontos e sem perder o combo.',
         'Vale em todos os modos do Pátio (nas fases de notas, inclusive as do Templo, nas Entidades e nas notas dos pássaros) e para todos os players locais. No Pátio online, os outros veem a bola da fase crescer.',
+      ] },
+      { title: 'Pátio: Didgeridoo', items: [
+        'Novo Didgeridoo, o tubo australiano de eucalipto, com som de didgeridoo de verdade gravado (três intensidades). Ele tem uma nota só, o drone: a tônica da zona, bem grave (de Lá1 a Sol♯2).',
+        'Segurar Atirar mantém o drone, e nada que a mira faça ataca a nota de novo: a mira só muda o timbre. Nova escala Didgeridoo, com o drone no meio e dois anéis: longe, a Boca realça um harmônico do drone (só os que são notas da escala da zona); perto, a Voz canta dentro do tubo uma nota do acorde da tônica, que bate contra o drone.',
+        'Cada célula em que a mira entra solta uma nota pequena e rápida daquela altura, no máximo 8 por segundo. Girar a mira pelo anel vira ritmo.',
+        'Respiração circular: inspirar não para o drone. Recarregar com a nota soando inspira (o som fica mais baixo e fechado por um instante): no tempo, o fôlego volta inteiro; fora do tempo, 60%. Sem ar ela inspira sozinha e recupera só um terço.',
+        'A cada inspiração a nota grande do drone é solta e outra começa. Quanto mais tempo ela soou, mais harmoniza (de 40% a 100% em um fôlego de 6 s), e solta no tempo ganha o bônus do tempo.',
+        'Toot: segurar Correr com a nota soando troca o drone pela nota soprada mais forte, uma décima acima, fina e veloz. Soltar Correr devolve o drone, ligado. Pulo e mira não mudam a nota, e o toot nunca soa abaixo de Forte.',
+        'O Golpe com o Didgeridoo late (gravação de um latido no tubo).',
+        'Itens → Música ganhou Respiração circular (para qualquer nota sustentada com Fôlego) e Toot; Escalas → Didgeridoo ganhou Voz até, onde termina o anel da voz.',
+        'Fora da prateleira do Pátio padrão: entra por Suporte no Modo editor (Instrumentos), Baú (Um instrumento) ou Item solto, e fica na estante dos metais da Sala de armas e instrumentos. O limite do inventário passou de 43 para 44 itens.',
+        'Vale em todos os modos do Pátio e para todos os players locais.',
       ] },
     ],
   },
