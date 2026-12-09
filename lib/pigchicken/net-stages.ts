@@ -8,7 +8,7 @@ import { SPECIES, type Species } from './temple'
 
 // an alien: x, y (its feet), w, h, species, colour, size, 1 dying
 export type NetStageAlien = [number, number, number, number, Species, string, number, number]
-// a note shot: its id, x, y, vx, vy, colour, radius, state (0 coming, 1 rebated, 2 missed), the note
+// a note shot: its id, x, y, vx, vy, colour, radius, state (0 coming, 1 rebated, 2 missed, 3 a fused ball), the note
 export type NetStageShot = [number, number, number, number, number, string, number, number, number]
 // s: the slot of the player (in her browser) whose fan it is; z: the zone it is bound to; n: the song's name; c: its
 // colour; sc, cb: score and combo; h, hm: hearts left and given; af: afinação (0..1); x, y: her fan's centre.
@@ -31,7 +31,7 @@ type StageLike = {
   source: string; state: { score: number; combo: number; hearts: number; afina: number; center: { x: number; y: number }; aliens: readonly { id: number }[] }
 }
 type TargetLike = { id: number; x: number; y: number; w: number; h: number; deadT: number; data?: unknown }
-type ShotLike = { id: number; x: number; y: number; vx: number; vy: number; color: string; size: number; state: 'incoming' | 'rebated' | 'missed'; midi: number; source: string }
+type ShotLike = { id: number; x: number; y: number; vx: number; vy: number; color: string; size: number; state: 'incoming' | 'rebated' | 'missed' | 'fused'; midi: number; source: string }
 
 /** what a stage playing here looks like to the others (slot: its player's, in this browser) */
 export function stageAct(st: StageLike, slot: number, targets: readonly TargetLike[], shots: readonly ShotLike[]): NetStageAct {
@@ -46,7 +46,7 @@ export function stageAct(st: StageLike, slot: number, targets: readonly TargetLi
   const q: NetStageShot[] = []
   for (const n of shots) {
     if (n.source !== st.source || q.length >= STAGE_SHOTS_MAX) continue
-    q.push([n.id, Math.round(n.x), Math.round(n.y), Math.round(n.vx), Math.round(n.vy), n.color, r1(n.size), n.state === 'incoming' ? 0 : n.state === 'rebated' ? 1 : 2, r1(n.midi)])
+    q.push([n.id, Math.round(n.x), Math.round(n.y), Math.round(n.vx), Math.round(n.vy), n.color, r1(n.size), n.state === 'incoming' ? 0 : n.state === 'rebated' ? 1 : n.state === 'fused' ? 3 : 2, r1(n.midi)])
   }
   const s = st.state
   return {
@@ -81,7 +81,7 @@ export function cleanStageAct(o: unknown): NetStageAct | null {
   const q: NetStageShot[] = []
   for (const e of v.q.slice(0, STAGE_SHOTS_MAX)) {
     if (!Array.isArray(e) || e.length < 9 || !num(e[0]) || !pos(e[1]) || !pos(e[2]) || !num(e[3]) || !num(e[4]) || !num(e[6]) || !num(e[8])) continue
-    q.push([e[0], e[1], e[2], cap(e[3], -5000, 5000), cap(e[4], -5000, 5000), color(e[5], '#ffffff'), cap(e[6], 1, 60), e[7] === 1 ? 1 : e[7] === 2 ? 2 : 0, cap(e[8], 0, 127)])
+    q.push([e[0], e[1], e[2], cap(e[3], -5000, 5000), cap(e[4], -5000, 5000), color(e[5], '#ffffff'), cap(e[6], 1, 90), e[7] === 1 ? 1 : e[7] === 2 ? 2 : e[7] === 3 ? 3 : 0, cap(e[8], 0, 127)])
   }
   return {
     k: 'ns', s: Math.round(v.s), z: v.z, n: v.n.slice(0, 60), c: color(v.c, '#ffd166'), sc: cap(v.sc as number, 0, 1e9), cb: cap(Math.round(v.cb as number), 0, 1e6),

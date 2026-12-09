@@ -146,6 +146,194 @@ test('a rebated note that hits an alien fills its harmony: two of them turn it i
   assert.equal(a.state, 'converted')
 })
 
+// ---------- fused balls (lib/pigchicken/note-fuse.ts) ----------
+const fuse = loadTs('lib/pigchicken/note-fuse.ts')
+const netStages = loadTs('lib/pigchicken/net-stages.ts')
+// a note still coming (it arrives far in the future) and one already rebated, flying at (vx, vy)
+const coming = (c, x, y, vx = 0, vy = 0, midi = 62, extra = {}) => c.fireNoteShot({ x, y, vx, vy, midi, color: '#4cc9f0', size: 10, glow: 0.5, arriveAt: c.music.time + 99, source: 'test', ...extra })
+const rebated = (c, x, y, vx, vy, midi = 66, extra = {}) => Object.assign(coming(c, x, y, vx, vy, midi, extra), { state: 'rebated', by: 'p1', voice: 'bells', color: '#ffd166' })
+const bullet = (x, y, vx, vy, extra = {}) => ({ x, y, vx, vy, dist: 0, damage: 10, pierce: 0, hits: new Set(), size: 4, drop: 0, range: 9999, item: 'pistol', t: 0, explode: 0, explodeDamage: 0, explodePush: 0, fuse: 0, bounce: 0, by: 'p1', ...extra })
+
+test('fused balls: areas add up, the ball drifts along the sum of the two velocities, slower the bigger it is', () => {
+  assert.ok(near(fuse.fuseRadius(10, 10), Math.hypot(10, 10)))
+  assert.equal(fuse.fuseRadius(80, 80), fuse.FUSE_MAX_R, 'never bigger than the limit')
+  assert.ok(fuse.fuseSpeed(2) === fuse.FUSE_SPEED && fuse.fuseSpeed(8) < fuse.fuseSpeed(3) && fuse.fuseSpeed(500) === fuse.FUSE_MIN_SPEED)
+  // one going right and one going up at the same speed: the ball goes up and right, at the drift speed
+  const v = fuse.fuseVelocity({ vx: 600, vy: 0 }, { vx: 0, vy: -600 }, 2)
+  assert.ok(near(v.vx, -v.vy) && v.vx > 0)
+  assert.ok(near(Math.hypot(v.vx, v.vy), fuse.FUSE_SPEED))
+  // head-on at the same speed they cancel out; nearly so, the ball barely moves
+  assert.deepEqual(fuse.fuseVelocity({ vx: 300, vy: 0 }, { vx: -300, vy: 0 }, 2), { vx: 0, vy: 0 })
+  const slow = fuse.fuseVelocity({ vx: 300, vy: 0 }, { vx: -270, vy: 0 }, 2)
+  assert.ok(slow.vx > 0 && slow.vx < fuse.FUSE_SPEED * 0.2)
+  // a popped ball lets its notes out evenly round, the first along the shot; a single note goes along it
+  assert.deepEqual(fuse.popAngles(1, 0.7), [0.7])
+  const round = fuse.popAngles(4, 0)
+  assert.ok(near(round[1], Math.PI / 2) && near(round[2], Math.PI) && near(round[3], Math.PI * 1.5))
+  assert.equal(fuse.popGap(1, 0.5), 0)
+  assert.ok(near(fuse.popGap(4, 0.5), 0.125) && near(fuse.popGap(40, 0.5), 0.025), 'semiquavers, squeezed into two beats when many')
+  // the jelly settles and the ball fades at the end of its life
+  assert.ok(fuse.jellyStretch(0) > 1.2 && fuse.jellyStretch(fuse.FUSE_WOBBLE) === 1)
+  assert.ok(fuse.gulpAt(0) === 0 && fuse.gulpAt(fuse.FUSE_GULP) === 1)
+  assert.ok(fuse.fuseAlpha(0) === 1 && fuse.fuseAlpha(fuse.FUSE_LIFE) === 0)
+})
+
+test('a rebated note that meets another note shot sticks to it: one bigger, slower ball with the notes of both', () => {
+  const c = createCombat()
+  const a = rebated(c, 300, -300, 600, 0)
+  const b = coming(c, 340, -300, 0, 240, 62)
+  run(c, 0.1)
+  assert.equal(c.noteShots.length, 1)
+  const ball = c.noteShots[0]
+  assert.equal(ball.state, 'fused')
+  assert.ok(ball === a || ball === b)
+  assert.ok(near(ball.size, Math.hypot(10, 10)))
+  assert.deepEqual(ball.parts.map(p => p.midi).sort(), [62, 66])
+  // along the sum of the two (right and down), slowly
+  assert.ok(ball.vx > 0 && ball.vy > 0 && ball.vx > ball.vy)
+  assert.ok(Math.hypot(ball.vx, ball.vy) <= fuse.FUSE_SPEED + 1e-6)
+  const kinds = c.noteEvents.map(e => e.kind)
+  assert.deepEqual(kinds, ['parry', 'fuse'], 'the incoming one counts as cancelled, by who rebated the other')
+  assert.equal(c.noteEvents[0].player, 'p1')
+  assert.equal(c.noteEvents[1].into, ball)
+})
+
+test('fusing is cumulative: every rebated note that reaches the ball makes it bigger and adds its note', () => {
+  const c = createCombat()
+  rebated(c, 300, -300, 600, 0, 66)
+  coming(c, 340, -300, 0, 0, 62)
+  run(c, 0.1)
+  const ball = c.noteShots[0]
+  let size = ball.size
+  for (const midi of [69, 71, 74]) {
+    rebated(c, ball.x - 60, ball.y, 600, 0, midi)
+    run(c, 0.2)
+    assert.equal(c.noteShots.length, 1, 'still one ball')
+    assert.ok(ball.size > size, 'bigger')
+    size = ball.size
+  }
+  assert.deepEqual(ball.parts.map(p => p.midi).slice(2), [69, 71, 74], 'in the order they came')
+  assert.deepEqual(ball.parts.map(p => p.midi).sort(), [62, 66, 69, 71, 74])
+  assert.ok(Math.hypot(ball.vx, ball.vy) <= fuse.fuseSpeed(5) + 1e-6, 'slower as it grows')
+  // two balls that meet become one
+  const other = Object.assign(coming(c, ball.x + 200, ball.y, 0, 0, 60), { state: 'fused', size: 14, parts: [{ midi: 60, color: '#fff', size: 10, glow: 0.5, source: 'test' }, { midi: 64, color: '#fff', size: 10, glow: 0.5, source: 'test' }] })
+  other.x = ball.x + ball.size + 10; other.y = ball.y
+  run(c, 0.05)
+  assert.equal(c.noteShots.length, 1)
+  assert.equal(c.noteShots[0].parts.length, 7)
+})
+
+test('two notes one blow sent off side by side do not fuse; a missed note sticks to nothing', () => {
+  const c = createCombat()
+  rebated(c, 300, -300, 600, 0)
+  rebated(c, 305, -300, 600, 0)
+  Object.assign(coming(c, 420, -300), { state: 'missed' })
+  run(c, 0.3)
+  assert.ok(c.noteShots.every(n => n.state !== 'fused'))
+})
+
+test('a ball floats off the ground and fades a while after the last note it swallowed', () => {
+  const c = createCombat()
+  rebated(c, 300, 960, 0, 600)
+  coming(c, 300, 985, 0, 0)
+  run(c, 0.1)
+  const ball = c.noteShots[0]
+  assert.equal(ball.state, 'fused')
+  run(c, 1)
+  assert.ok(ball.y + ball.size <= 1000 + 1e-6 && ball.vy <= 0, 'it does not sink into the ground')
+  run(c, fuse.FUSE_LIFE)
+  assert.equal(c.noteShots.length, 0)
+})
+
+test('a shot of a physical weapon pops a ball: its notes sound and fly out all round, and never stick again', () => {
+  const c = createCombat()
+  const heard = []
+  c.setMusicOut({ note: (voice, midi, at) => heard.push([midi, at]), drum: () => {} })
+  rebated(c, 300, -300, 600, 0, 66)
+  coming(c, 340, -300, 0, 0, 62)
+  run(c, 0.1)
+  const ball = c.noteShots[0]
+  rebated(c, ball.x - 60, ball.y, 600, 0, 69)
+  run(c, 0.2)
+  assert.equal(ball.parts.length, 3)
+  heard.length = 0; c.noteEvents.length = 0
+  c.bullets.push(bullet(ball.x - 40, ball.y, 900, 0))
+  run(c, 0.05)
+  assert.ok(!c.noteShots.includes(ball), 'the ball is gone')
+  assert.equal(c.bullets.length, 0, 'the shot stops there')
+  const freed = c.noteShots
+  assert.equal(freed.length, 3)
+  assert.ok(freed.every(n => n.state === 'rebated' && n.freed && n.size === 10))
+  assert.deepEqual(freed.map(n => n.midi).sort(), [62, 66, 69])
+  // the first flies the way the shot went, the others evenly round
+  const angles = freed.map(n => Math.atan2(n.vy, n.vx)).map(a => Math.round(((a + Math.PI * 2) % (Math.PI * 2)) / DEG) % 360).sort((x, y) => x - y)
+  assert.deepEqual(angles, [0, 120, 240])
+  assert.deepEqual(heard.map(h => h[0]).sort(), [62, 66, 69], 'each note it kept is heard')
+  assert.ok(new Set(heard.map(h => h[1])).size === 3, 'one after the other')
+  const pop = c.noteEvents.find(e => e.kind === 'pop')
+  assert.ok(pop && pop.player === 'p1' && pop.notes.length === 3)
+  // freed notes cross each other and anything coming without sticking
+  coming(c, freed[0].x + 20, freed[0].y, 0, 0)
+  run(c, 0.2)
+  assert.ok(c.noteShots.every(n => n.state !== 'fused'))
+})
+
+test("a physical shot pops an alien's incoming note too: it is cancelled and its note flies on where the shot went", () => {
+  const c = createCombat()
+  const n = coming(c, 300, -300, -200, 0, 62, { timbre: 'sax' })
+  c.bullets.push(bullet(260, -300, 900, 0, { by: 'p2' }))
+  run(c, 0.05)
+  assert.deepEqual(c.noteEvents.map(e => [e.kind, e.player]), [['parry', 'p2'], ['pop', 'p2']])
+  assert.equal(c.noteShots.length, 1)
+  const f = c.noteShots[0]
+  assert.ok(f !== n && f.freed && f.state === 'rebated' && f.midi === 62 && f.voice === 'sax')
+  assert.ok(f.vx >= shots.REBATE_SPEED - 1e-6 && Math.abs(f.vy) < 1e-6)
+})
+
+test("an instrument's note and another browser's shot pop nothing; a shot that pierces goes on", () => {
+  const c = createCombat()
+  coming(c, 300, -300)
+  const note = { midi: 60, color: '#fff', sym: '♪', wave: 0, phase: 0, voice: 'bells' }
+  c.bullets.push(bullet(280, -300, 900, 0, { item: 'flute', note, ghost: true }))
+  c.bullets.push(bullet(280, -300, 900, 0, { remote: true }))
+  run(c, 0.05)
+  assert.equal(c.noteShots[0].state, 'incoming')
+  assert.equal(c.noteEvents.length, 0)
+  const d = createCombat()
+  coming(d, 300, -300); coming(d, 360, -300)
+  d.bullets.push(bullet(280, -300, 900, 0, { pierce: 1 }))
+  run(d, 0.2)
+  assert.equal(d.noteEvents.filter(e => e.kind === 'pop').length, 2)
+})
+
+test('a blast pops the note shots in it, their notes thrown away from its centre', () => {
+  const c = createCombat()
+  coming(c, 300, -300); coming(c, 900, -300)
+  c.boom(260, -300, 120, 40, 0)
+  assert.equal(c.noteEvents.filter(e => e.kind === 'pop').length, 1)
+  const f = c.noteShots.find(n => n.freed)
+  assert.ok(f && f.vx > 0, 'away from the blast')
+  assert.ok(c.noteShots.some(n => n.state === 'incoming'), 'the one out of reach is still coming')
+})
+
+test('a note let out of a popped ball fills the harmony of the alien it hits, like a rebated one', () => {
+  const c = createCombat()
+  c.targets.push({ id: 99, kind: 'alien', home: 0, x: 400, y: -280, w: 48, h: 40, hp: 30, maxHp: 30, flash: 0, wobble: 0, vx: 0, deadT: 0, face: 1, state: 'fly', animT: 0, data: { kind: 'temple', species: 'jelly', color: '#c77dff' } })
+  coming(c, 300, -300)
+  c.bullets.push(bullet(280, -300, 900, 0))
+  run(c, 0.3)
+  assert.ok(near(c.targets[0].harmony, 30 * shots.REBATE_HARMONY))
+})
+
+test('online, a fused ball goes to the other browsers as a state of its own, with its size', () => {
+  const st = { zone: 'z', song: { name: 's', music: { zone: { color: '#fff' } } }, request: null, source: 'stage:1', state: { score: 0, combo: 0, hearts: 0, afina: 0, center: { x: 0, y: 0 }, aliens: [] } }
+  const act = netStages.stageAct(st, 0, [], [{ id: 5, x: 10, y: 20, vx: 30, vy: 0, color: '#ffd166', size: 70, state: 'fused', midi: 62, source: 'stage:1' }])
+  assert.equal(act.q[0][7], 3)
+  const clean = netStages.cleanStageAct(JSON.parse(JSON.stringify(act)))
+  assert.equal(clean.q[0][7], 3)
+  assert.equal(clean.q[0][6], 70)
+})
+
 // ---------- the note stage ----------
 const { createNoteStage, TEST_SONG, pathAt, spawnBeat, CONTACT_R, ARRIVE_R, noteCount, accuracy } = stageLib
 
