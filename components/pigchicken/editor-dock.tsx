@@ -3,7 +3,8 @@
 // The Modo editor's panel docked at a side of the screen: at the right (top to bottom), at the top (under the header's
 // strip, which stays above it, the whole width) or at the bottom (the whole width). The Pátio (header, world, game and
 // its floating panels) shrinks to the space left, as if the screen ended there, and the divider between the two
-// resizes it. Whether it is docked, the side and its width/height are remembered in this browser.
+// resizes it. Whether it is docked, the side and its width/height are remembered in this browser. Until someone
+// chooses, it opens docked (at the right) on a desktop and floating on a phone or tablet.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { setStageDock } from "@/lib/stage-size"
@@ -26,9 +27,14 @@ type DockPref = { on: boolean; w: number; side: DockSide; h: number }
 let pref: DockPref | null = null
 const listeners = new Set<() => void>()
 const SIDES: DockSide[] = ["right", "top", "bottom"]
+/** A desktop: a window at least 768px wide whose main pointer is not a finger. */
+const isDesktop = () => !window.matchMedia("(max-width: 767px), (pointer: coarse)").matches
 function readPref(): DockPref {
   if (pref) return pref
-  pref = { on: false, w: DOCK_DEFAULT_W, side: "right", h: DOCK_DEFAULT_H }
+  // nothing chosen yet: docked on a desktop, floating on a phone or tablet
+  let on = false
+  try { on = isDesktop() } catch { /* ignore */ }
+  pref = { on, w: DOCK_DEFAULT_W, side: "right", h: DOCK_DEFAULT_H }
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) || "null")
     if (saved && typeof saved.on === "boolean" && Number.isFinite(saved.w)) pref = {
