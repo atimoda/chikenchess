@@ -141,7 +141,7 @@ test('the item: a brass instrument on the Didgeridoo scale, with Fôlego, Ligadu
   for (const v of ['didgeridoo', 'didgeToot', 'didgeBark']) assert.equal(shotClass(null, v), 'wind')
   // (the Iberian's is still the biggest note: the drone's is as big)
   assert.equal(d.size, DEFAULT_ITEMS.iberian.size)
-  assert.equal(INVENTORY_MAX, 44)
+  assert.equal(INVENTORY_MAX, 46)
 })
 
 test('the recorded bank: one tube in three layers and its barks, all on disk', () => {
