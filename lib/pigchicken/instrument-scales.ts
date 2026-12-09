@@ -45,6 +45,12 @@
 //     is not in the chord). Several notes at once (Notas simultâneas) are neighbouring holes on the same breath; a
 //     held draw note bends only down, a blow note not at all (slideWay); blowing pushes her back and spends breath,
 //     drawing pulls her forward and gives it back (inhale).
+//   Didgeridoo: one note, the drone (the zone's tonic in the tube's register), which Atirar held keeps without ever
+//     starting it again; the aim only shapes it (lib/pigchicken/didgeridoo.ts). Far from her (the Boca ring) how high
+//     it points picks the harmonic of the drone her mouth brings out (the drone's harmonics 4 to 12 that are notes of
+//     the zone's scale, the lowest pointing down); near her (the Voz ring, under the scale's Voz até) the note she
+//     sings into the tube (the zone's tonic chord in the octave over the drone). `droneOf` gives the drone, `mouthAt`
+//     the mouth's shape for the aim, `tootAt` the notes blown harder (the tube's next resonances).
 //   Cordas soltas: a harp's open strings going out of her shoulder in every direction, one note each (16 to 48 of
 //     them, 22 by default). The aim's direction picks the string (each owns an equal slice of the circle, the lowest
 //     pointing down, going up clockwise) and its reach says where along the string it is: under the string's start
@@ -64,9 +70,11 @@ import { msg } from '../i18n'
 import { SCALES, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
+import { droneHarmonics, droneVoices, harmonicHz, tootNote, tootOf, type DroneHarmonic, type Mouth } from './didgeridoo'
+import { tonicNote } from './vuvuzela'
 
-export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'strings' | 'star' | 'drums'
-export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'strings', 'star', 'drums']
+export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'strings' | 'star' | 'drums'
+export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'strings', 'star', 'drums']
 
 export const SECTORS = 12
 // reach below it: the inner ring ("a mira pela metade"); from it on: the outer ring ("a mira esticada inteira")
@@ -133,19 +141,22 @@ export const TINE_BASE = 0.18, TINE_TIP = 0.95
 export const REGISTER_FROM_DEFAULT = { registerFrom: 0.45, registerFrom2: 0.75 }
 // Gaita: the aim's reach (fraction of the scale's radius) from which she blows; nearer, she draws
 export const HARMONICA_DEFAULT = { blowFrom: 0.5 }
+// Didgeridoo: the aim's reach (fraction of the scale's radius) up to which she sings into the tube (the Voz ring);
+// farther, her mouth shapes the drone (the Boca ring)
+export const DIDGE_DEFAULT = { voiceUntil: 0.45 }
 // what the Escalas editor changes in a scale's shape (lib/pigchicken/scale-params.ts): where the round charts' inner ring
 // ends (it decides the ring the aim plays), the empty middle of the charts and of the Campo harmônico (drawing only)
 // and the Cordas soltas' strings; the Estrela's arms (long steps from its middle to a tip); where the Flauta tripla's
 // drone and harmony pipe join the melody; the Marimbula's tongues; where the Registros' bands start; where the
-// Gaita's blow ring starts
-export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number; registerFrom: number; registerFrom2: number; blowFrom: number }
+// Gaita's blow ring starts; where the Didgeridoo's Voz ring ends
+export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number; registerFrom: number; registerFrom2: number; blowFrom: number; voiceUntil: number }
 
 // how a held note may slide (lib/pigchicken/sustain-note.ts, slideTo)
 export type SlideWay = 'both' | 'down' | 'off'
 export abstract class InstrumentScale {
   abstract readonly id: InstrumentScaleId
   abstract readonly label: string
-  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT, ...TINES_DEFAULT, ...REGISTER_FROM_DEFAULT, ...HARMONICA_DEFAULT }
+  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT, ...TINES_DEFAULT, ...REGISTER_FROM_DEFAULT, ...HARMONICA_DEFAULT, ...DIDGE_DEFAULT }
   // the chart's regions (empty for the primary scale, which keeps the leque)
   regions(): ScaleRegion[] { return [] }
   regionAt(_angle: number, _reach: number): ScaleRegion | null { return null }
@@ -175,6 +186,13 @@ export abstract class InstrumentScale {
   // `n` notes sounding together on neighbouring cells, the highest first (the Gaita's neighbouring holes on the same
   // breath); null: the scale has none, and they are the chord's notes around the aim's
   cluster(_music: Conductor, _q: ToneQuery, _n: number): number[] | null { return null }
+  // the drone under everything the aim plays (the Didgeridoo's: the zone's tonic in the tube's register): a Nota
+  // sustentada on a scale with one holds it and never starts it again, whatever cell the aim goes into; null: none
+  droneOf(_music: Conductor, _q: ToneQuery): number | null { return null }
+  // the mouth's shape over the drone for the aim (what its sound follows); null: the scale has no drone
+  mouthAt(_music: Conductor, _q: ToneQuery): Mouth | null { return null }
+  // the note blown harder over the drone (`n`: the 1st toot, the 2nd); null: none (no drone, or `n` asks for none)
+  tootAt(_music: Conductor, _q: ToneQuery, _n: number): number | null { return null }
   // the cell of the drawing the aim is on (the one the layer lights): two aims in the same cell give the same key.
   // The Aim Assist compares an enemy's place with the aim's. Empty: the scale has no cells the aim picks
   cellAt(music: Conductor, q: ToneQuery): string { return `n${this.noteFor(music, q)}${this.isSlap(music, q) ? 's' : ''}` }
@@ -733,6 +751,63 @@ export class HarmonicaScale extends InstrumentScale {
   degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
 }
 
+// Didgeridoo: the drone and the two rings that shape it (see the top of the file and lib/pigchicken/didgeridoo.ts)
+// drone: the zone's tonic in the tube's register; third, fifth: the zone's tonic chord over it (semitones);
+// harmonics: the Boca ring's cells, low to high; voices: the Voz ring's sung notes, low to high
+export type DidgeLayout = { drone: number; third: number; fifth: number; harmonics: DroneHarmonic[]; voices: number[] }
+export type DidgeRing = 'voice' | 'mouth'
+/**
+ * The Didgeridoo in the zone's key: the drone on the zone's tonic nearest the item's centre (from half an octave
+ * under it: A1 … G♯2 with the Didgeridoo's octave −2 and Transposição +3), its harmonics that are notes of the zone's
+ * scale and the sung notes on the zone's tonic chord (the chord scale's I, its own third).
+ */
+export function didgeLayout(zone: Pick<Zone, 'root' | 'scale' | 'chordScale'>, octave: number): DidgeLayout {
+  const drone = tonicNote(zone.root, Math.round(60 + 12 * octave))
+  const chord = (SCALES[zone.chordScale] ?? SCALES.major).steps
+  const third = chord[2] ?? 4, fifth = chord[4] ?? 7
+  const scale = (SCALES[zone.scale] ?? SCALES.major).steps.map(st => zone.root + st)
+  return { drone, third, fifth, harmonics: droneHarmonics(drone, scale), voices: droneVoices(drone, third, fifth) }
+}
+export class DidgeScale extends InstrumentScale {
+  readonly id = 'didge' as const
+  readonly label = msg('Didgeridoo')
+  layout(music: Conductor, q: Pick<ToneQuery, 'octave'>): DidgeLayout { return didgeLayout(music.zone, q.octave) }
+  get voiceUntil() { const v = this.shape.voiceUntil; return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : DIDGE_DEFAULT.voiceUntil }
+  // the ring for the aim's reach: near her the Voz, from Voz até on the Boca
+  ringAt(reach: number): DidgeRing { return reach < this.voiceUntil ? 'voice' : 'mouth' }
+  // the cell of a ring of `n`: how high the aim points, like the leque (pointing down: the first, the lowest)
+  indexAt(angle: number, n: number) {
+    const up = Math.max(-1, Math.min(1, -Math.sin(angle)))
+    return Math.max(0, Math.min(n - 1, Math.round(((up + 1) / 2) * (n - 1))))
+  }
+  private notesOf(lay: DidgeLayout, ring: DidgeRing) { return ring === 'voice' ? lay.voices : lay.harmonics.map(c => c.midi) }
+  pool(music: Conductor, q: ToneQuery) { return this.notesOf(this.layout(music, q), this.ringAt(q.reach)) }
+  noteFor(music: Conductor, q: ToneQuery) { const pool = this.pool(music, q); return pool[this.indexAt(q.angle, pool.length)] }
+  cellAt(music: Conductor, q: ToneQuery) { const ring = this.ringAt(q.reach); return `d${ring === 'voice' ? 'v' : 'm'}${this.indexAt(q.angle, this.pool(music, q).length)}` }
+  reachSpan(_music: Conductor, q: ToneQuery): [number, number] { return this.ringAt(q.reach) === 'voice' ? [0, this.voiceUntil] : [this.voiceUntil, 1] }
+  // a tube has one note: nothing slides
+  slideWay(): SlideWay { return 'off' }
+  droneOf(music: Conductor, q: ToneQuery) { return this.layout(music, q).drone }
+  mouthAt(music: Conductor, q: ToneQuery): Mouth {
+    const lay = this.layout(music, q)
+    if (this.ringAt(q.reach) === 'voice') return { formant: 0, sing: lay.voices[this.indexAt(q.angle, lay.voices.length)] }
+    return { formant: harmonicHz(lay.drone, lay.harmonics[this.indexAt(q.angle, lay.harmonics.length)].h), sing: null }
+  }
+  tootAt(music: Conductor, q: ToneQuery, n: number) {
+    const lay = this.layout(music, q), toot = tootOf(n)
+    return toot ? tootNote(lay.drone, lay.third, toot) : null
+  }
+  // arpeggios and phrases walk the cells of the ring the aim is on, low to high
+  walk(music: Conductor, from: number, n: number, set: PitchSet, _angle: number, _reach: number, q?: ToneQuery) {
+    if (!q) return music.walk(from, n, set)
+    const pool = this.pool(music, q)
+    let i = pool.findIndex(m => m >= from)
+    if (i < 0) i = pool.length - 1
+    return pool[Math.max(0, Math.min(pool.length - 1, i + n))] ?? from
+  }
+  degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
+}
+
 // Cordas soltas: a harp's open strings around her shoulder (see the top of the file)
 const NATURALS = [0, 2, 4, 5, 7, 9, 11] // C D E F G A B
 const LETTER_OF_PC = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6] // the letter LETTERS spells each pitch class with
@@ -846,7 +921,7 @@ export const STRINGS_SCALE = new StringsScale()
 // the Estrela itself (its grid, layout and touch)
 export const STAR_SCALE = new StarScale()
 export const INSTRUMENT_SCALES: Record<InstrumentScaleId, InstrumentScale> = {
-  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
+  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
 }
 export const isInstrumentScaleId = (v: unknown): v is InstrumentScaleId => typeof v === 'string' && (INSTRUMENT_SCALE_IDS as string[]).includes(v)
 

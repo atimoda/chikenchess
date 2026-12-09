@@ -76,6 +76,13 @@ export const HOOK_CUFF_SVG = HOOK_CUFF + chainSvg(7, 1)
 // a tuba seen from the side, upright, its bell opening up (the Tuba Iberian at scale 1, the compact Tuba Elgar
 // smaller): the mouthpiece at (-40, -6) × k, the lead pipe into the valves on the back branch (rotary discs or
 // pistons with their finger buttons), the bottom bow, a coil of tube and the body widening up into the bell
+// a painted band round the Didgeridoo, from x0 to x1 along it (the tube is a little wider at each end of it), a
+// thin white line at each side
+function didgeBand(x0: number, x1: number, fill: string) {
+  const half = (x: number) => 3.45 + (x + 80) * 0.0272
+  const h0 = half(x0).toFixed(2), h1 = half(x1).toFixed(2)
+  return `<path d="M${x0} -${h0} L${x1} -${h1} L${x1} ${h1} L${x0} ${h0} Z" fill="${fill}"/><path d="M${x0} -${h0} L${x0} ${h0} M${x1} -${h1} L${x1} ${h1}" stroke="#f3ead8" stroke-width="0.9"/>`
+}
 function tubaBody(k: number, valves: 'rotor' | 'piston') {
   const n = (v: number) => +(v * k).toFixed(2)
   const tube = (d: string, w: number) => `<path d="${d}" fill="none" stroke="#c4780c" stroke-width="${n(w + 1.8)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#f2a31b" stroke-width="${n(w)}" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -448,6 +455,20 @@ const ART: Partial<Record<ItemId, Art>> = {
     <path d="M68 -4.6 C77 -4.8 81 -9 85 -15" fill="none" stroke="#ffd98a" stroke-width="1" stroke-linecap="round"/>
     <ellipse cx="88.6" cy="-3" rx="2.4" ry="15.6" fill="#a85f08"/>
     <ellipse cx="89.2" cy="-3" rx="1.3" ry="12.8" fill="#6b3a05"/>`,
+  },
+  // Didgeridoo: the long eucalyptus tube from the side along the aim, a little wider towards the bell: the dark
+  // beeswax ring of the mouthpiece at her mouth, the bare wood with a lighter grain, and three painted bands (red
+  // ochre, black with white dots, yellow ochre, each between thin white lines: generic bands, no clan's design)
+  didgeridoo: {
+    box: [-88, -12, 178, 24],
+    svg: `<path d="M-84 -3.2 L-80 -3.4 C-40 -3.9 20 -5.5 60 -7.2 Q76 -8 85 -9.6 L85 9.6 Q76 8 60 7.2 C20 5.5 -40 3.9 -80 3.4 L-84 3.2 Z" fill="#8a5a2b" stroke="#4a2c10" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M-76 -2 C-40 -2.5 20 -3.9 80 -6.8" fill="none" stroke="#b98347" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M-70 1.6 C-30 2 30 3.4 78 5.6" fill="none" stroke="#6e4520" stroke-width="0.8" stroke-linecap="round"/>
+    ${didgeBand(-58, -46, '#a3381c')}${didgeBand(-8, 12, '#1c1612')}${didgeBand(40, 54, '#d99a2b')}
+    <g fill="#f3ead8">${[-5, -1, 3, 7, 11].map((x, i) => `<circle cx="${x - 2}" cy="${i % 2 ? 2.2 : -2.2}" r="0.9"/>`).join('')}</g>
+    <path d="M-87 -3.9 L-81 -4.1 L-81 4.1 L-87 3.9 Q-88.4 0 -87 -3.9 Z" fill="#2b2118" stroke="#15100b" stroke-width="0.6"/>
+    <ellipse cx="85" cy="0" rx="2.2" ry="9.6" fill="#5a3a1a"/>
+    <ellipse cx="85.6" cy="0" rx="1.2" ry="7.6" fill="#1d130a"/>`,
   },
   // Vuvuzela: the stadium horn from the side along the aim, one long straight plastic cone from the narrow mouthpiece
   // at the mouth to the wide bell, bright yellow with a green ring
