@@ -1739,6 +1739,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
 
       // ---------- the other local players: their own items (a loadout each), in the same world ----------
       const extraList = extras?.current ? [...extras.current.entries()] : []
+      // the ones in sight: while the screen looks into a house (the first player is inside one), whoever is outside
+      // is not drawn, nor what is drawn round her (lib/pigchicken/house-rooms-store.ts)
+      const seenExtras = houseRoomsStore.indoors ? extraList.filter(([id]) => !houseRoomsStore.localHidden(id)) : extraList
       extraList.forEach(([id, eng]) => {
         const xs = eng.getMotionState(), xa = xs.held ? onlyThrow(eng.getActions()) : eng.getActions(), xp = extraPrev.get(id) ?? {}
         combat.use(id)
@@ -2168,8 +2171,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // the pennant of her team over each player, here and of the other browsers
       if (soulMatchStore.on) {
         drawTeamMark(ctx, body.x - camX, body.y - 215 * st.scale, soulMatchStore.markOf(soulMatchStore.who("p1")), st.scale)
-        for (const [id, eng] of extraList) { const es = eng.getMotionState(); drawTeamMark(ctx, es.x, es.y - camY - 215 * es.scale, soulMatchStore.markOf(soulMatchStore.who(id)), es.scale) }
-        for (const nb of combat.netBodies) if (nb.pid !== undefined && nb.slot !== undefined) drawTeamMark(ctx, nb.x - camX, nb.y - 215, soulMatchStore.markOf(`${nb.pid}:p${nb.slot + 1}`))
+        for (const [id, eng] of seenExtras) { const es = eng.getMotionState(); drawTeamMark(ctx, es.x, es.y - camY - 215 * es.scale, soulMatchStore.markOf(soulMatchStore.who(id)), es.scale) }
+        for (const nb of combat.netBodies) if (nb.pid !== undefined && nb.slot !== undefined && !houseRoomsStore.netHidden(nb.pid, nb.slot)) drawTeamMark(ctx, nb.x - camX, nb.y - 215, soulMatchStore.markOf(`${nb.pid}:p${nb.slot + 1}`))
       }
       // online, the other browsers' souls wear a ring in their browser's colour
       const netPlayers = combat.netSouls.length ? getNetState().info?.players : null
@@ -2240,7 +2243,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // online: the other browsers' violins and blows
       for (const b of combat.remoteBeams) drawBeamLine(ctx, b, camX, view)
       ctx.restore()
-      extraList.forEach(([id, eng]) => { combat.use(id); drawSwing(ctx, combat, eng.getState().shoulder, "back", screenView) })
+      seenExtras.forEach(([id, eng]) => { combat.use(id); drawSwing(ctx, combat, eng.getState().shoulder, "back", screenView) })
       combat.use("p1")
       const netSwings = netActStore.size ? netActStore.swings() : []
       for (const n of netSwings) drawSwingOf(ctx, n.swing, n.origin, "back", screenView)
@@ -2286,7 +2289,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         }
         const o = engine.getState().shoulder
         if (!st.held) fan("p1", o.x, o.y, combat.noteAngle)
-        extraList.forEach(([id, eng]) => {
+        seenExtras.forEach(([id, eng]) => {
           const at = extraAim.get(id)
           if (!at || eng.getMotionState().held) return
           combat.use(id)
@@ -2330,7 +2333,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         if (pts) drawThrowPath(ctx, pts.map(p => ({ x: p.x - camX, y: p.y + camY })))
       }
       returnPath(engine)
-      extraList.forEach(([id, eng]) => { combat.use(id); returnPath(eng) })
+      seenExtras.forEach(([id, eng]) => { combat.use(id); returnPath(eng) })
       combat.use("p1")
       // the Corrente-gancho in each local player's wing: the chain spinning in her hand while Atirar charges, and the
       // orange dot where the hook would latch if thrown now
@@ -2342,10 +2345,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         if (at) drawHookDot(ctx, { x: at.x - camX, y: at.y + camY })
       }
       hookAim(engine)
-      extraList.forEach(([id, eng]) => { combat.use(id); hookAim(eng) })
+      seenExtras.forEach(([id, eng]) => { combat.use(id); hookAim(eng) })
       combat.use("p1")
       // the other local players' reticles, each in their own color, where their item points
-      extraList.forEach(([id, eng]) => {
+      seenExtras.forEach(([id, eng]) => {
         const at = extraAim.get(id)
         if (!at) return
         combat.use(id)
@@ -2447,7 +2450,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         if (p.pid === lobby.myPid) continue
         for (let slot = 0; slot < p.chickens; slot++) {
           const c = remoteChicken(p.pid, slot, now)
-          if (c) drawPlayerTag(ctx, scx + (c.x - camX - scx) * zoom, scy + (c.y + camY - 244 - scy) * zoom, tagBox, PLAYER_COLORS[p.color % PLAYER_COLORS.length], p.looks[slot], net.cagesOf(p.pid, slot))
+          if (c && !houseRoomsStore.netHidden(p.pid, slot)) drawPlayerTag(ctx, scx + (c.x - camX - scx) * zoom, scy + (c.y + camY - 244 - scy) * zoom, tagBox, PLAYER_COLORS[p.color % PLAYER_COLORS.length], p.looks[slot], net.cagesOf(p.pid, slot))
         }
       }
       // the souls just caught, flying to the cage of whoever caught them that takes each one; and the scared birds
@@ -2462,7 +2465,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // over her: the front half of a horizontal blow, the stain of a dropping, and the item wheel
       const fronts: [string, { x: number; y: number }][] = []
       if (combat.swing?.kind === "flat") fronts.push(["p1", origin])
-      extraList.forEach(([id, eng]) => { combat.use(id); if (combat.swing?.kind === "flat") fronts.push([id, eng.getState().shoulder]) })
+      seenExtras.forEach(([id, eng]) => { combat.use(id); if (combat.swing?.kind === "flat") fronts.push([id, eng.getState().shoulder]) })
       combat.use("p1")
       const netFronts = netSwings.filter(n => n.swing.kind === "flat")
       const stained = combat.poopStains.length > 0

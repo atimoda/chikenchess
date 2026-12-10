@@ -63,7 +63,7 @@ export const useNet = () => useSyncExternalStore(subscribeNet, getNetState, getN
 
 // aim: the angle she is drawn pointing at, eased toward the latest one (the packets come 20 times a second)
 // portal: the portal animation she is in on this screen (as her browser says), and the camera it was last drawn with
-// housed: out of sight, inside a house that is closed on this screen
+// housed: out of sight, inside a house that is closed on this screen, or outside while this screen looks into a house
 // bowing: her violin plays (its bow goes back and forth across the strings); hold: how she holds her item (net-acts
 // "hp"); swing: her blow now
 type Remote = { engine: ChickenEngine; wrap: HTMLDivElement; tag: HTMLDivElement; pid: number; slot: number; seen: boolean; housed: boolean; item: number; aim: number | null; at: number; portal: "portal" | "portalArrival" | null; camX: number; camY: number; color: string; dress: string; look: ChickenLook | null; baby: { skin: string | null; bar: number } | null; bowing: boolean; hold: NetHold | null; swing: Swing | null }
@@ -265,7 +265,8 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
           else { r.engine.setSpecies(undefined); r.engine.setArt(null) }
         }
         r.engine.setMeter(r.baby && !small ? r.baby.bar : null)
-        // inside a house no one of this screen is in: the façade hides her and her name
+        // inside a house no one of this screen is in: the façade hides her and her name. Outside while the first
+        // player of this screen is inside a house: out of sight too (houseRoomsStore.netHidden)
         const housed = houseRoomsStore.netHidden(r.pid, r.slot)
         if (housed !== r.housed) { r.housed = housed; r.wrap.style.visibility = r.tag.style.visibility = housed ? "hidden" : "visible" }
         r.engine.setCameraZoom(liveCamera.zoom)
