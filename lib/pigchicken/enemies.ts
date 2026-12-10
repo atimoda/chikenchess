@@ -70,12 +70,14 @@ export type EnemyEnv = {
 let nextId = 1_000_000
 
 
-export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPatternDef = HORDE_ROW) {
+// count: only that many of its slots, row by row from the top (a horde button in Modo switch); none: all of them
+export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPatternDef = HORDE_ROW, count?: number) {
   const { cols, gap, rows } = pattern
   const width = (cols - 1) * gap
-  const f: Formation = { x: (env.viewL + env.viewR) / 2 - width / 2, y: -rows.length * gap - 40, dir: 1, targetY: 130, speed: 80, cols, gap, total: cols * rows.length, l: env.viewL, r: env.viewR }
+  const all = cols * rows.length, total = count === undefined ? all : Math.max(0, Math.min(all, Math.round(count)))
+  const f: Formation = { x: (env.viewL + env.viewR) / 2 - width / 2, y: -rows.length * gap - 40, dir: 1, targetY: 130, speed: 80, cols, gap, total, l: env.viewL, r: env.viewR }
   rows.forEach((row, r) => {
-    for (let c = 0; c < cols; c++) targets.push({
+    for (let c = 0; c < cols && r * cols + c < total; c++) targets.push({
       id: nextId++, kind: 'alien', home: 0, x: f.x + c * gap, y: f.y + r * gap, w: row.w, h: row.h, hp: row.hp, maxHp: row.hp, flash: 0, wobble: 0, vx: 0, deadT: 0,
       face: 1, state: 'fly', animT: Math.random(), data: { kind: 'alien', f, col: c, row: r, color: row.color, ...(row.species ? { species: row.species } : {}) },
     })

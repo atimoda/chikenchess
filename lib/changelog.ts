@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.27.0',
     date: '10/12/2026',
-    title: 'Pátio: o Violão ganha a sua escala (seis leques de cada lado, um por corda, com 7 degraus de trastes), afinações alternativas e dedilhado no ar; Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda',
+    title: 'Pátio: o Violão ganha a sua escala (seis leques de cada lado, um por corda, com 7 degraus de trastes), afinações alternativas e dedilhado no ar; Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; raça nova no Vestiário, o Porco capitalista, que já vem de cartola, monóculo, charuto e terno, com peças que servem em qualquer porco; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda; e os botões Aliens e Zumbis ganham o Modo switch, que liga e desliga com golpe e chama a horda sozinho',
     groups: [
       { title: 'Pátio: Violão', items: [
         'Escala nova, só dele: seis leques de cada lado dela, um para cada corda do violão. A altura para onde a mira aponta escolhe a corda (a mais grave para baixo, a mais aguda para cima) e os dois lados são iguais.',
@@ -30,10 +30,25 @@ const RECENT = [
         'Quando o boneco morre (vira Filhote), o saco rasga e todos os Piks saem voando por trás dele para o alto e caem devagar para todo lado: uma nota por Pik, até 60 notas.',
         'No ar, qualquer outro boneco pega as notas com Golpe ou Usar. No chão elas ficam paradas e qualquer um pega, inclusive quem morreu; notas que pousam juntas viram um bolo só.',
         'Recompensas em Piks, com valor padrão e ajustável: Baú (25 no simples, 150 no lendário), música vencida na Jukebox ou Vitrola (100), Entidade afinada (500), Mesa de chickenchess (200), cada título do Campo minado (50) e vitória na Partida (300 para cada player do time vencedor). Zero desliga.',
-        'No Modo editor: grupo Dinheiro na paleta (bolo solto), “Piks” como item de cavalete e de item solto com o valor do bolo, e o campo Piks no Baú, na Jukebox, na Vitrola, na Fogueira da Miração, na Mesa de chickenchess e no Gerenciador de partida. O Campo minado fica em Configurações do Pátio → Piks.',
+        'No Modo editor: grupo Dinheiro na aba Itens (bolo solto), “Piks” como item de cavalete e de item solto com o valor do bolo, e o campo Piks no Baú, na Jukebox, na Vitrola, na Fogueira da Miração, na Mesa de chickenchess e no Gerenciador de partida. Zumbi, alien e Campo minado ficam em Configurações do Pátio → Piks.',
         'Zumbis e aliens: por padrão 20% deles deixam Piks ao serem derrubados, de 1 a 10 por vez. Configurações do Pátio → Piks ajusta a chance, o mínimo e o máximo sorteados e se os que viram almas musicais (zumbi curado, alien harmonizado) também deixam; por padrão, só os derrubados por dano.',
         'O painel Itens ganhou a entrada Piks, com a nota em detalhe, os bolos e o saco.',
         'Os Piks só acumulam por enquanto (não há loja) e duram a sessão, como as gaiolas. Vale em todos os Pátios e modos, local e online.',
+      ] },
+      { title: 'Pátio: Modo editor', items: [
+        'Aba nova Itens, à direita de Elementos, com todos os itens que se pegam no Pátio: Esportivos, Armas, Instrumentos, Habilidades especiais, Magia, Chaves, os itens da Grade de blocos (Chave dourada e Bomba), Gaiolas e Dinheiro (Piks). A aba Elementos fica só com o resto e ficou bem mais curta.',
+        'Os cartões da aba Itens funcionam como antes: arrastar para o Pátio põe o item num cavalete (os Piks como bolo solto) e arrastar sobre um Baú põe o item dentro dele.',
+        'Com a edição desligada, Elementos e Itens continuam alternando os cartões à mostra.',
+        'Vale em todos os Pátios, nos modos local e online.',
+      ] },
+      { title: 'Vestiário: Porco capitalista', items: [
+        'Raça nova de porco, o Porco capitalista (o banqueiro da nota de Piks): um porco rosa-claro de cara fechada que já vem vestido de cartola com fita dourada, monóculo de ouro, charuto, terno risca de giz com gravata verde, mangas com abotoaduras e calça social com sapatos de verniz. Lendária, da loja; fica na seção Porcos da aba Raças e se move como os outros porcos.',
+        'No lugar da corrente das algemas, ele segura um relógio de bolso de ouro pela corrente; a Correntada sai com ele.',
+        'As roupas não mostram pele, então servem em qualquer porco: com Pig, Pig Hampshire ou Pig Mangalica, escolha o terno em Corpo, as mangas em Braços e rabo e a calça em Pernas.',
+        'Na aba Cabeça, os porcos ganham três seções: Chapéu (Sem chapéu ou Cartola), Óculos (Sem óculos ou Monóculo de ouro) e Boca (Sem charuto ou Charuto). Dá para tirar ou pôr cada um em qualquer porco.',
+        'Com um porco ou uma raposa, a aba Penas passa a se chamar Braços e rabo, e as seções Asas e Cauda, Braços e Rabo.',
+        'Correção: as miniaturas das peças de porco e de raposa no Vestiário e os avatares deles (no Pátio, na lista de players e na partida) mostravam só um pedaço da cabeça; agora enquadram a cabeça inteira, com o chapéu.',
+        'Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local.',
       ] },
       { title: 'Pátio: casas', items: [
         'Enquanto o 1º player (o que a câmera segue) está dentro de uma casa, os bonecos que estão do lado de fora deixam de ser desenhados: os outros players locais, os bots e os players de outros navegadores. Antes eles continuavam à vista, por cima do interior.',
@@ -41,6 +56,14 @@ const RECENT = [
         'Some junto o que é desenhado em volta de quem está escondido: nome, avatar sobre a cabeça ou na borda da tela (players de outros navegadores), mira, leque da escala, pente da arma e o arco do Golpe.',
         'Com o 1º player fora, nada muda: a casa em que outro player local entrou continua aberta e todos os bonecos aparecem.',
         'Vale em todos os Pátios, nos modos local e online.',
+      ] },
+      { title: 'Pátio: botões da horda', items: [
+        'Os botões Aliens e Zumbis ganharam o Modo switch (Modo editor → Editar do botão). Ligado, o botão vira um interruptor: só golpes corpo a corpo (Golpe, golpes de cajado, Bicada) o ligam e desligam; tiros e arremessos não fazem nada.',
+        'Ligado, ele fica afundado na base e azul brilhante; desligado, fica para fora e branquinho.',
+        'Enquanto está ligado, chama a horda sozinho: a Quantidade de bichos (1 a 24, padrão 6) a cada X tempo (de 1 s a 5 min, padrão 10 s), os primeiros assim que é ligado. Eles aparecem na cena onde o player está, como num aperto.',
+        'Limite na tela (1 a 60 ou sem limite, padrão 24): com essa quantidade de aliens e zumbis vivos, ele não chama nenhum; com espaço para menos, chama só os que cabem.',
+        'No Aliens, a Quantidade é de aliens: a formação do padrão escolhido vem só com esse número, fileira por fileira de cima para baixo.',
+        'Sem o Modo switch, os botões continuam como antes. Vale em todos os Pátios, nos modos local e online.',
       ] },
       { title: 'Pátio: avatares', items: [
         'Qualquer parte do boneco aparecendo na tela já conta como na tela, e o avatar dele fica no canto superior direito. Antes contava o meio do corpo, e um boneco no alto da tela, atrás dos botões do cabeçalho, ficava com o avatar flutuando embaixo dele como se estivesse fora.',

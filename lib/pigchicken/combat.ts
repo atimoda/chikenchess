@@ -63,6 +63,7 @@ import { chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type Pit
 import type { Drum, Held, Vibrato, VoiceId } from './synth'
 import { cleanDummyParams, dummyAnswerMidi, dummyStage, DUMMY_STAGE_MAX, type DummyParams } from './dummies'
 import { canPress, press as pressButton, stepPress, type ButtonPress } from './button-limit'
+import { stepSwitch, toggleSwitch, type HordeSwitch } from './horde-switch'
 import { meleeOnlyLabel } from './gong'
 
 export type AimKind = 'point' | 'stick' | 'none'
@@ -278,6 +279,8 @@ export type Target = {
   harmony?: number; stun?: number; answerCool?: number; tint?: string
   // a horde button with a limit (lib/pigchicken/button-limit.ts): its presses and the gap between them
   press?: ButtonPress
+  // a horde button in Modo switch (lib/pigchicken/horde-switch.ts): on or off, and when it calls the next ones
+  hordeSwitch?: HordeSwitch
   // the share of each hit it blocks (1 = immune right now): the temple's drums between beats, the dragon's head
   shield?: number
   // training dummies: their own params, the stage they are in, how long the tip bubble shows, the crack's jolt
@@ -479,6 +482,8 @@ export function createCombat() {
   let pumpT = 0
   // buttons hit this frame, bites she took, enemies down
   const pressed: string[] = []
+  // what the horde buttons in Modo switch call in this step (the Pátio calls them where the player is, like a press)
+  const autoSpawns: { what: 'aliens' | 'zombies'; n: number }[] = []
   const kills = { aliens: 0, zombies: 0, bites: 0, undead: 0 }
   let view = { l: 0, r: 1280 }
   // the Pátio (its sides and its ceiling): the birds flying away are gone only once out of it (the Parquinho says it)
@@ -1235,7 +1240,9 @@ export function createCombat() {
     if (t.deadT > 0 || damage <= 0) return
     // a button: any hit presses it (the Gongos and the sequencers, only a melee one)
     if (t.kind === 'button') {
-      if (!buttonFree(t) || (!melee && meleeOnlyLabel(t.label))) return
+      if (!buttonFree(t) || (!melee && (meleeOnlyLabel(t.label) || t.hordeSwitch))) return
+      // in Modo switch: a melee hit turns it on or off (it calls the horde by itself while on)
+      if (t.hordeSwitch) { toggleSwitch(t.hordeSwitch); t.flash = 0.3; burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null); return }
       // with a limit: pressed down for a moment, then greyed out for the rest of its gap
       if (t.press) { pressButton(t.press); t.flash = Math.min(0.12, t.press.gap) } else t.flash = 0.3
       pressed.push(t.label ?? ''); burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null)
@@ -4545,10 +4552,11 @@ export function createCombat() {
     setView(l: number, r: number) { view = { l, r } },
     // the Pátio's sides and ceiling (world px): where the birds flying away leave the world
     setBirdSky(l: number, r: number, t: number) { birdSky = { l, r, t } },
-    pressed, kills,
+    pressed, autoSpawns, kills,
     // bounds: the scene the horde is for (by default the one on screen here); the aliens keep to it
     // pattern: which aliens, in how many rows and columns (lib/pigchicken/alien-patterns.ts; the Fileira by default)
-    spawnAliens(groundY: number, playerX: number, bounds?: { l: number; r: number }, pattern?: AlienPatternDef) { spawnAlienRow(targets, env(groundY, playerX, 0, bounds), pattern) },
+    // count: only that many of the formation (a horde button in Modo switch); none: all of it
+    spawnAliens(groundY: number, playerX: number, bounds?: { l: number; r: number }, pattern?: AlienPatternDef, count?: number) { spawnAlienRow(targets, env(groundY, playerX, 0, bounds), pattern, count) },
     spawnZombies(groundY: number, playerX: number, count: number, bounds?: { l: number; r: number }) { spawnZombies(targets, env(groundY, playerX, 0, bounds), count) },
     // ---------- online (lib/pigchicken/net-world-sync.ts) ----------
     // follower: report hits on the owner's enemies to fn instead of applying them (null: this browser decides)
@@ -5568,11 +5576,18 @@ export function createCombat() {
           if (type.poop) undeadPoops(t, u, type.poop, dt)
         }
       }
+      // the creatures alive in the world, for the switches' limit (counted once, only when one is on)
+      let alive = -1
+      const aliveNow = () => alive >= 0 ? alive : (alive = targets.filter(g => (g.kind === 'alien' || g.kind === 'zombie') && g.deadT <= 0 && g.state !== 'dead').length)
       targets.forEach(t => {
         if (t.kind !== 'dummy' && t.kind !== 'button') return
         const dt = tdt(t)
         t.flash = Math.max(0, t.flash - dt)
         if (t.press) stepPress(t.press, dt)
+        if (t.hordeSwitch?.on && (t.label === 'aliens' || t.label === 'zombies')) {
+          const n = stepSwitch(t.hordeSwitch, dt, aliveNow())
+          if (n > 0) { autoSpawns.push({ what: t.label, n }); alive += n }
+        }
         if (t.kind === 'button') return
         t.wobble *= Math.pow(0.02, dt)
         t.x += t.vx * dt; t.vx *= Math.pow(0.004, dt)
