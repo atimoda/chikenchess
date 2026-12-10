@@ -10,6 +10,7 @@ import { cageCap } from './cages'
 import { entitySource } from './entity'
 import type { Chest, Combat, Target } from './combat'
 import { isFixedKind, type Seat } from './fixed-instruments'
+import { isPiks } from './items'
 import { DUMMY_DEFAULTS } from './dummies'
 import { worldEnd, type LayoutElement } from './layout'
 import { elementRoom, houseRooms } from './house-rooms'
@@ -49,6 +50,10 @@ export function createLayoutSync(combat: Combat) {
   const activePickup = (id: number | undefined) => (id === undefined ? undefined : combat.pickups.find(p => p.id === id))
   // a Gaiola waiting in the world takes the limit its place gives it (none: its model's); the souls in it stay
   const setCageLimit = (p: ReturnType<typeof activePickup>, limit: number | undefined) => { const c = p?.owned.cage; if (p && c) c.cap = cageCap(limit, combat.item(p.owned.item).cageSouls) }
+  // what its place gives the item: a Gaiola its limit of souls, a bolo de Piks its value
+  const capOf = (el: LayoutElement) => isPiks(el.params.item!) ? el.params.piks : el.params.cageSouls
+  // a bolo de Piks waiting in the world takes the value its place gives it now
+  const setPiks = (p: ReturnType<typeof activePickup>, el: LayoutElement) => { if (p && isPiks(p.owned.item) && el.params.piks) p.owned.ammo = el.params.piks }
   const dropPickup = (id: number | undefined) => { const p = activePickup(id); if (p) combat.pickups.splice(combat.pickups.indexOf(p), 1) }
 
   function sync(elements: LayoutElement[], screens: number) {
@@ -88,14 +93,14 @@ export function createLayoutSync(combat: Combat) {
         }
         if (!l || l.item !== item) {
           if (l) dropPickup(l.pickupId)
-          l = { pickupId: combat.addPickup(x, item, y, el.params.cageSouls, room), x, y, item, room }
+          l = { pickupId: combat.addPickup(x, item, y, capOf(el), room), x, y, item, room }
           looses.set(el.id, l)
         } else if (l.x !== x || l.y !== y || l.room !== room) {
           const p = activePickup(l.pickupId)
           if (p) { p.x = x; p.y = y; p.vy = 0; p.resting = false; if (room) p.room = room; else delete p.room }
           l.x = x; l.y = y; l.room = room
         }
-        setCageLimit(activePickup(l.pickupId), el.params.cageSouls)
+        setCageLimit(activePickup(l.pickupId), el.params.cageSouls); setPiks(activePickup(l.pickupId), el)
         continue
       }
       if (el.kind === 'rack') {
@@ -103,7 +108,7 @@ export function createLayoutSync(combat: Combat) {
         const item = el.params.item!
         if (!r || r.item !== item) {
           if (r) combat.racks.splice(combat.racks.indexOf(r), 1)
-          combat.addRack(cx, item, bottom, el.params.respawnDelay, el.params.cageSouls, el.params.refillLimit)
+          combat.addRack(cx, item, bottom, el.params.respawnDelay, capOf(el), el.params.refillLimit)
           r = combat.racks[combat.racks.length - 1]
           racks.set(el.id, r)
           // the loose item it was (undone delete): it holds that item again
@@ -118,7 +123,7 @@ export function createLayoutSync(combat: Combat) {
         r.respawnDelay = rackRespawnDelay(item, el.params.respawnDelay)
         r.refillLimit = rackRefillLimit(el.params.refillLimit)
         // a Gaiola's limit here: the next ones come with it, and the one waiting takes it now
-        r.cageSouls = el.params.cageSouls; setCageLimit(activePickup(r.pickupId), el.params.cageSouls)
+        r.cageSouls = capOf(el); setCageLimit(activePickup(r.pickupId), el.params.cageSouls); setPiks(activePickup(r.pickupId), el)
         continue
       }
       let t = targets.get(el.id)

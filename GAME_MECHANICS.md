@@ -60,6 +60,7 @@
 | Pátio: pegar itens do chão (botão Pegar, Pegar segurando, Correr guarda sem equipar, alcance, Golpe e Bicada que coletam) | [Pegar itens do chão](docs/mechanics/patio/pickup.md) |
 | Pátio: alinhamento da barra do inventário (Separado, Centralizado, Esquerda, Direita), trocas de item que repetem enquanto segura e roda do inventário | [Barra do inventário](docs/mechanics/patio/inventory-bar.md) |
 | Pátio: almas capturadas (identidade, raridade, abdução, soltar, bot amigo, Callback, ajudas e atrapalhos, Pátio online) | [Almas](docs/mechanics/patio/souls.md) |
+| Pátio: Piks, o dinheiro (nota do Porco, bolo de notas pelo valor, saco pendurado abaixo das Gaiolas, morte com notas voando, recompensas configuráveis, Pátio online) | [Piks e saco de dinheiro](docs/mechanics/patio/piks.md) |
 | Pátio: Gaiolas (modelos e limite de almas, até três por player, captura, negação, espanto sem gaiola, soltar e trocar, contadores e avatares dos players, binds, Pátio online) | [Gaiolas](docs/mechanics/patio/cages.md) |
 | Pátio: pássaros e almas que exploram o mapa, lugares de pouso (árvores, plataformas, telhados, objetos), fuga das almas soltas dos outros players, poder de cagar | [Pássaros e almas que exploram](docs/mechanics/patio/birds-explore.md) |
 | Pátio: Beija-flor-dourado (flor do Modo editor, pássaro fujão com IA editável, alma que vale por várias) e almas caçadoras (“Caçar almas”: capturar almas livres, capturar ou libertar as dos rivais, velocidade e intervalo, Pátio online) | [Beija-flor-dourado e caçadoras](docs/mechanics/patio/gold-bird.md) |
@@ -182,6 +183,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: barra do inventário e trocas que repetem](docs/mechanics/patio/inventory-bar.md) | 7 KB |
 | [Pátio: almas capturadas](docs/mechanics/patio/souls.md) | 23 KB |
 | [Pátio: Gaiolas](docs/mechanics/patio/cages.md) | 9 KB |
+| [Pátio: Piks e saco de dinheiro](docs/mechanics/patio/piks.md) | 8 KB |
 | [Pátio: pássaros e almas que exploram, fuga, cagar](docs/mechanics/patio/birds-explore.md) | 10 KB |
 | [Pátio: Beija-flor-dourado e almas caçadoras](docs/mechanics/patio/gold-bird.md) | 9 KB |
 | [Pátio: Partida e lobbies prontos](docs/mechanics/patio/soul-match.md) | 14 KB |

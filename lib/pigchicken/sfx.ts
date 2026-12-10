@@ -3,7 +3,7 @@
 // equip with their weapon family's draw sound.
 import type { ItemId } from './items'
 
-export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat'
+export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -180,6 +180,10 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
     }
     // a Baú that stays shut: the lock rattles
     case 'locked': click(a, 0, 0.2, 1800); click(a, 0.06, 0.16, 1500); tone(a, { gain: 0.05, decay: 0.08 }, 'square', 180, 140); break
+    // Piks into the bag: paper rustling and a small bright "cha-ching"
+    case 'piks': hiss(a, { gain: 0.07, attack: 0.005, decay: 0.07 }, 'highpass', 3200, undefined, 0.7); tone(a, { at: 0.03, gain: 0.06, decay: 0.09 }, 'triangle', 1568); tone(a, { at: 0.09, gain: 0.07, decay: 0.22 }, 'triangle', 2093); break
+    // the money bag tears: cloth ripping, then the bills' flutter
+    case 'tear': hiss(a, { gain: 0.22, attack: 0.01, decay: 0.3 }, 'bandpass', 900, 2600, 1.4); click(a, 0.02, 0.2, 1200); hiss(a, { at: 0.2, gain: 0.08, attack: 0.1, decay: 0.7 }, 'highpass', 4200, undefined, 0.6); break
     // a thrown staff back in the wing: a short metallic clap
     case 'catch': click(a, 0, 0.22, 1700); tone(a, { gain: 0.1, decay: 0.09 }, 'triangle', 520, 300); break
     // a shock: a short electric crackle (buzzing squares and a few bright snaps)

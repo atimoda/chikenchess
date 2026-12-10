@@ -43,6 +43,8 @@ As Gaiolas substituem a Bag of souls: as almas que o Passaguá captura ficam den
 - **Celular em pé:** o grupo fica na metade esquerda da tela.
 - **Outros players locais:** à esquerda do lugar do avatar de cada um (canto superior direito; ficam ali mesmo quando o avatar vai para a borda), um contador por gaiola: a silhueta simplificada do modelo com o número de almas, a da frente acesa. Os mesmos brilhos azul e vermelho.
 
+- **Saco de dinheiro (10/12, v2.27.0):** o saco de Piks do primeiro player fica pendurado abaixo das Gaiolas, centrado sob a da frente, com o fio passando por trás delas; sem Gaiolas ele fica no lugar delas. Os outros players locais mostram um saquinho com o valor à esquerda dos contadores ([piks.md](piks.md)).
+
 ## Capturar
 
 - **Gatilho:** Passaguá sobre pássaro vivo, pássaro morto-vivo, alma solta ou pintinho, com ao menos uma gaiola.
@@ -79,7 +81,7 @@ Detalhes e migração em [../chicken/controls.md](../chicken/controls.md).
 
 Cada boneco tem um único avatar na tela.
 
-### Players locais (09/12; visibilidade e pilha sem buraco em 10/12, v2.26.1)
+### Players locais (09/12; visibilidade e pilha sem buraco em 10/12, v2.27.0)
 
 Código: `lib/pigchicken/avatar-anchor.ts` (puro: boneco fora da tela, lugar na borda, ordem da pilha do canto, folga e deslize), `components/pigchicken/avatar-follow.ts` (move o botão do avatar), passo por quadro em `parquinho.tsx`; o botão é da página (`chicken-patio.tsx`). Testes: `tests/pigchicken-avatar-anchor.cases.cjs`.
 

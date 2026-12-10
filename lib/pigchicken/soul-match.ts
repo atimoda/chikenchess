@@ -11,6 +11,7 @@
 // Pure: the params, the state and its steps; who decides (online: the lobby's owner) is in soul-match-store.ts, the
 // frame in components/pigchicken/soul-match-play.ts and the drawing in components/pigchicken/draw/soul-match.ts.
 import { msg } from '../i18n'
+import { PIKS_REWARD } from './piks'
 
 // ---------- teams ----------
 
@@ -52,6 +53,7 @@ export type MatchRules = {
   suddenDeath: boolean // a tie when the time is up: the next soul wins
   goldEnds: boolean // a Beija-flor-dourado banked ends the match
   // after it
+  winPiks: number // Piks each player of the winning team gets (each for herself: the winner); 0: none
   resultTime: number // s the result stays
   toLobby: boolean // then everyone goes back to a portal without a team
   // players
@@ -61,18 +63,18 @@ export type MatchRules = {
   // look
   show: boolean // the totem in the game
 }
-export type MatchNumber = 'teamCount' | 'need' | 'countdown' | 'duration' | 'goal' | 'bankEvery' | 'resultTime'
+export type MatchNumber = 'teamCount' | 'need' | 'countdown' | 'duration' | 'goal' | 'bankEvery' | 'winPiks' | 'resultTime'
 export type MatchFlag = 'balanced' | 'swap' | 'keepTeams' | 'ownerOnly' | 'toBase' | 'emptyCages' | 'suddenDeath' | 'goldEnds' | 'toLobby' | 'friendlyFire' | 'show'
 export const MATCH_DEFAULTS: MatchRules = {
   format: 'teams', teamCount: 2, pick: 'draw', balanced: true, swap: false, keepTeams: true,
   start: 'button', need: 2, ownerOnly: false, countdown: 3, toBase: true, emptyCages: true,
   duration: 300, goal: 0, bankEvery: 0.2, suddenDeath: false, goldEnds: false,
-  resultTime: 10, toLobby: false,
+  winPiks: PIKS_REWARD.matchWin, resultTime: 10, toLobby: false,
   late: 'join', pvp: 'patio', friendlyFire: false, show: true,
 }
 export const MATCH_RANGES: Record<MatchNumber, { min: number; max: number; step: number }> = {
   teamCount: { min: 2, max: 4, step: 1 }, need: { min: 1, max: 16, step: 1 }, countdown: { min: 0, max: 10, step: 1 }, duration: { min: 0, max: 1800, step: 30 },
-  goal: { min: 0, max: 500, step: 5 }, bankEvery: { min: 0.05, max: 2, step: 0.05 }, resultTime: { min: 3, max: 60, step: 1 },
+  goal: { min: 0, max: 500, step: 5 }, bankEvery: { min: 0.05, max: 2, step: 0.05 }, winPiks: { min: 0, max: 2000, step: 50 }, resultTime: { min: 3, max: 60, step: 1 },
 }
 export const MATCH_NUMBER_LABELS: Record<MatchNumber, { label: string; hint: string }> = {
   teamCount: { label: msg('Número de times'), hint: msg('Quantos times a partida tem.') },
@@ -81,6 +83,7 @@ export const MATCH_NUMBER_LABELS: Record<MatchNumber, { label: string; hint: str
   duration: { label: msg('Duração'), hint: msg('Quanto tempo a partida dura. No começo da barra: sem tempo.') },
   goal: { label: msg('Meta de pontos'), hint: msg('Quem chegar a estes pontos vence na hora. No começo da barra: sem meta.') },
   bankEvery: { label: msg('Tempo para depositar cada alma'), hint: msg('Quanto tempo cada alma leva para sair da Gaiola e virar ponto, com o jogador parado no Ninho.') },
+  winPiks: { label: msg('Piks para quem vence'), hint: msg('Quantos Piks cada jogador do time vencedor ganha no fim da partida. Em cada um por si, só quem venceu. Zero: nenhum.') },
   resultTime: { label: msg('Tempo do resultado'), hint: msg('Quanto tempo o resultado fica na tela antes de a partida voltar para a espera.') },
 }
 export const MATCH_FLAG_LABELS: Record<MatchFlag, { label: string; hint: string }> = {

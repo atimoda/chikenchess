@@ -43,6 +43,8 @@ Código: pedido, resultado, meta e corações em `lib/pigchicken/note-stage.ts` 
 - **Gongo:** não tem música própria. O Editar perdeu Música e Título (18/11) e Batidas para parar (02/12); ficaram Batidas para começar, Esquecer as batidas, Gongo do Templo e Lâmpadas. Sem texto acima dele: só a contagem “0/5”, sempre visível na trave de cima. Ao completar as batidas, aperta Tocar na Jukebox ou Vitrola mais perto dele na zona dele (senão, na zona da cena dele), com o dono sendo o player mais perto; sem sequenciador, som abafado. Enquanto a zona dele toca uma fase, as batidas soam abafadas e não contam (até 01/12 elas contavam para parar a música).
 - **Gongo do Templo:** continua (com ele ligado, as batidas começam a campanha dos aliens ou a música escolhida no sequenciador da zona dele, como no [Templo](temple.md)).
 
+- **Piks ao vencer (10/12, v2.27.0):** a Jukebox e a Vitrola têm o campo **Piks** (`PlayerParams.piks`, padrão 100, zero desliga; as salvas antes passam a dar 100). Vencida a música, os Piks pulam do topo do sequenciador junto com o prêmio, mesmo sem itens de prêmio ([piks.md](piks.md)).
+
 ## No Pátio online (27/11, v2.20.0)
 
 Código: `lib/pigchicken/net-stages.ts` (pacote `ns`, limpeza e o que cada navegador guarda dos outros), envio na lista de `shots` em `lib/pigchicken/net-world-sync.ts` (`stageActs`), desenho em `components/pigchicken/draw/net-stages.ts`, ligação em `components/pigchicken/parquinho.tsx`; testes em `tests/pigchicken-net-stages.cases.cjs`.

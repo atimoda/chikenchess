@@ -74,6 +74,12 @@ export function bindSoulMatchPlay(combat: Combat, o: {
           const w = s.winner, mine = s.winnerWho !== null && soulMatchStore.local(s.winnerWho) !== null
           if (s.rules.format === "ffa") say(w === "draw" ? tr("Empate!") : mine ? tr("Vitória!") : tr("Fim da partida"), "#ffffff")
           else say(typeof w === "number" ? tr("Time {team} venceu!", { team: tr(MATCH_TEAMS[w].name) }) : tr("Empate!"), typeof w === "number" ? MATCH_TEAMS[w].color : "#ffffff")
+          // the winners' Piks: each player of the winning team on this screen (each for herself: the one who won)
+          if (s.rules.winPiks > 0 && w !== "draw" && w !== null) {
+            const ffaWinner = s.rules.format === "ffa" ? (s.winnerWho !== null ? soulMatchStore.local(s.winnerWho) : null) : undefined
+            for (const [id] of engines) if (ffaWinner === undefined ? soulMatchStore.teamOf(id) === w : ffaWinner === id) { combat.use(id); combat.grantPiks(s.rules.winPiks) }
+            combat.use("p1")
+          }
         }
         // the result is gone: back to the lobby
         if (phase === "over" && s.phase === "idle" && last?.toLobby) for (const [id] of engines) o.move?.(id, -1)

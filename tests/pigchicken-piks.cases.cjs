@@ -1,0 +1,304 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { loadTs } = require('./helpers/music.cjs')
+const P = loadTs('lib/pigchicken/piks.ts')
+const A = loadTs('lib/pigchicken/piks-art.ts')
+const I = loadTs('lib/pigchicken/items.ts')
+const L = loadTs('lib/pigchicken/layout.ts')
+const C = loadTs('lib/pigchicken/chests.ts')
+const N = loadTs('lib/pigchicken/net-items.ts')
+const S = loadTs('lib/pigchicken/patio-settings.ts')
+const { ITEM_SVG, ITEM_BOX } = loadTs('lib/pigchicken/art.ts')
+const { rackRespawnDelay } = loadTs('lib/pigchicken/racks.ts')
+const { defaultPlayer, normalizePlayer } = loadTs('lib/pigchicken/gong.ts')
+const { defaultChessTable, normalizeChessTable } = loadTs('lib/pigchicken/chess-table.ts')
+const M = loadTs('lib/pigchicken/soul-match.ts')
+const { createCombat } = loadTs('lib/pigchicken/combat.ts')
+const { createLayoutSync } = loadTs('lib/pigchicken/layout-sync.ts')
+
+const sum = l => l.reduce((n, v) => n + v, 0)
+const seq = (...v) => { let i = 0; return () => v[i++ % v.length] }
+
+// ---------- the rules by themselves ----------
+test('Piks are an item of the floor only: placed loose or on a rack, never in a Baú line or the inventory', () => {
+  assert.ok(I.isPiks('piks') && !I.isPiks('pistol'))
+  assert.ok(I.ITEM_IDS.includes('piks') && I.PLACED_ITEM_IDS.includes('piks'))
+  assert.ok(!I.RACK_ITEM_IDS.includes('piks'), 'no loot group draws money as an item')
+  assert.equal(I.DEFAULT_ITEMS.piks.name, 'Piks')
+  assert.ok(ITEM_SVG.piks && ITEM_BOX.piks, 'its art: one bill')
+  assert.equal(rackRespawnDelay('piks'), 30)
+})
+
+test('amounts are whole and bounded; a pile gets thicker with its value, a bag fuller', () => {
+  assert.deepEqual([P.cleanPiks(12.6, 5), P.cleanPiks(-3, 5), P.cleanPiks('x', 5), P.cleanPiks(1e9, 5)], [13, 0, 5, P.PIKS_PILE_MAX])
+  assert.equal(P.pileLayers(1), 0, 'one loose bill is one Pik')
+  const layers = [2, 10, 100, 1000, 9999].map(P.pileLayers)
+  layers.forEach((n, i) => assert.ok(n >= 1 && (i === 0 || n > layers[i - 1]), `thicker: ${layers}`))
+  assert.ok(A.pileRise(P.pileLayers(1000)) > A.pileRise(P.pileLayers(10)))
+  assert.deepEqual([P.bagFill(0), P.bagFill(P.PIKS_BAG_FULL), P.bagFill(1e6)], [0, 1, 1])
+  assert.deepEqual([0, 1, 6].map(P.bagBills), [0, 1, 6], 'the first ones show one by one')
+  let last = 0
+  for (const v of [7, 50, 200, 600, P.PIKS_BAG_FULL]) { const n = P.bagBills(v); assert.ok(n >= last && n <= P.BAG_BILLS_MAX); last = n }
+  assert.equal(P.bagBills(P.PIKS_BAG_FULL), P.BAG_BILLS_MAX)
+})
+
+test('what leaves a torn bag and what a reward pops add up to the amount', () => {
+  assert.deepEqual(P.burstBills(0), [])
+  assert.deepEqual(P.burstBills(7), [1, 1, 1, 1, 1, 1, 1], 'a bill for each Pik')
+  for (const total of [60, 61, 500, 123456]) {
+    const bills = P.burstBills(total)
+    assert.equal(bills.length, P.PIKS_BURST_MAX); assert.equal(sum(bills), total)
+    assert.ok(Math.max(...bills) - Math.min(...bills) <= 1)
+  }
+  for (const total of [1, 3, 25, 150, 500, 9999]) { const piles = P.rewardPiles(total); assert.equal(sum(piles), total); assert.ok(piles.length >= 1 && piles.length <= 5) }
+  assert.deepEqual(P.rewardPiles(0), [])
+})
+
+test('a purse gets its bag with the first Piks, loses all when it tears and keeps its owner off the bills for a while', () => {
+  const p = P.newPurse()
+  assert.equal(p.bag, null)
+  assert.equal(P.addPiks(p, 10), 10)
+  assert.deepEqual([p.piks, p.bag.enterT, p.bag.torn], [10, 0, -1])
+  assert.equal(P.bagEnter(0).k, 0); assert.equal(P.bagEnter(P.BAG_ENTER).k, 1)
+  p.piks = P.PIKS_MAX - 4
+  assert.equal(P.addPiks(p, 10), 4, 'only what fits')
+  assert.equal(P.tearBag(p), P.PIKS_MAX)
+  assert.deepEqual([p.piks, p.bag.torn, p.guard], [0, 0, P.PIKS_LOST_GUARD])
+  assert.equal(P.tearBag(p), 0, 'nothing in it: nothing leaves')
+  P.stepPurse(p, P.BAG_TORN_TIME / 2); assert.ok(p.bag && p.guard > 0)
+  P.stepPurse(p, P.BAG_TORN_TIME); assert.equal(p.bag, null, 'the torn bag fell away')
+  P.stepPurse(p, P.PIKS_LOST_GUARD); assert.equal(p.guard, 0)
+  P.addPiks(p, 1); assert.equal(p.bag.torn, -1, 'the next Piks bring a new bag')
+})
+
+test('a bill leaves upwards and floats down slowly, swaying; the bag swings within its limit', () => {
+  const b = P.launchBill(seq(0.5, 0.9, 0.1))
+  assert.ok(b.vy < 0 && Math.abs(b.fly.vx) <= P.BILL_FLY.side)
+  const p = { x: 0, y: 0, vy: b.vy, fly: b.fly }
+  let top = 0, maxFall = 0
+  const xs = []
+  for (let i = 0; i < 600; i++) { P.stepBillFly(p, 1 / 60); top = Math.min(top, p.y); maxFall = Math.max(maxFall, p.vy); xs.push(p.x) }
+  assert.ok(top < -150, `it rose (${Math.round(top)})`)
+  assert.ok(p.y > top && maxFall <= P.BILL_FLY.fall * 1.36, `slow on the way down (${Math.round(maxFall)} px/s)`)
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 60, 'to both sides')
+  const pose = P.billPose(p.fly)
+  assert.ok(Math.abs(pose.bend) <= 1 && Math.abs(pose.angle) < 2)
+  const s = { a: 0, v: 0 }
+  for (let i = 0; i < 300; i++) P.bagSwayStep(s, i < 30 ? 1600 : 0, 1 / 60)
+  assert.ok(Math.abs(s.a) <= P.BAG_SWAY.max)
+  const flights = [{ owner: 'p1', x: 0, y: 0, t: 0, value: 40, seed: 1 }]
+  assert.equal(P.stepPikFlights(flights, P.PIK_FLIGHT / 2).length, 0)
+  assert.equal(P.stepPikFlights(flights, P.PIK_FLIGHT).length, 1); assert.equal(flights.length, 0)
+  const end = P.pikFlightPoint({ x: 0, y: 0 }, { x: 100, y: 50 }, 1)
+  assert.deepEqual([Math.round(end.x), Math.round(end.y)], [100, 50])
+})
+
+test('the art: the bill with the Porco, the piles and the bag seen through its cloth', () => {
+  const note = A.pikNoteSvg(1)
+  assert.ok(note.startsWith('<svg') && note.includes('PIKS'))
+  assert.ok(A.pikPileSvg(8).length > A.pikPileSvg(0).length)
+  assert.ok(A.pikBagSvg(P.BAG_BILLS_MAX).length > A.pikBagSvg(3).length)
+  assert.ok(A.pikBagSvg(10).startsWith(A.pikBagSvg(3).slice(0, 200)), 'a fuller bag only adds bills on top')
+  assert.ok(A.pikBagTornSvg().includes('path'))
+  assert.equal(A.BAG.sil.length, 3)
+})
+
+// ---------- in the combat ----------
+const body = { x: 0, y: 1000, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }
+const input = { fire: false, firePressed: false, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }
+const step = (c, over = {}, b = body) => c.step(1 / 60, b, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, { ...input, ...over }, [], 1000, () => {}, { world: true })
+const settle = (c, n = 90, b = body) => { for (let i = 0; i < n; i++) step(c, {}, b) }
+const piksOnFloor = c => sum(c.pickups.filter(p => I.isPiks(p.owned.item)).map(p => p.owned.ammo))
+
+test('Usar takes a pile into the bag, which comes with the first Piks; nothing goes to the inventory', () => {
+  const c = createCombat()
+  c.addPickup(10, 'piks', 990, 25)
+  settle(c, 30)
+  assert.deepEqual([c.piks, c.purse.bag], [0, null])
+  assert.equal(c.pickups[0].owned.ammo, 25)
+  step(c, { grab: true })
+  assert.equal(c.piks, 25)
+  assert.equal(c.pickups.length, 0)
+  assert.ok(c.purse.bag && c.purse.bag.torn === -1 && c.purse.bag.enterT < 0.1, 'the bag comes in')
+  assert.ok(!c.inventory.some(o => o), 'not an inventory item')
+  c.give('piks'); c.grant('piks', 5)
+  assert.equal(c.piks, 25 + P.PIKS_REWARD.loose + 5, 'given: into the bag as well')
+  assert.ok(!c.inventory.some(o => o))
+  assert.equal(c.pikFlights.length, 1, 'seen flying to the bag')
+  settle(c, 60); assert.equal(c.pikFlights.length, 0)
+  // a second pile adds up; a pile with no amount given is the default one
+  c.addPickup(10, 'piks', 990)
+  settle(c, 30); step(c, { grab: true })
+  assert.equal(c.piks, 25 + P.PIKS_REWARD.loose * 2 + 5)
+})
+
+test('a blow takes the pile at her body too', () => {
+  const c = createCombat()
+  c.addPickup(6, 'piks', 995, 40)
+  settle(c, 30)
+  for (let i = 0; i < 40 && c.piks === 0; i++) step(c, { melee: i === 0 })
+  assert.equal(c.piks, 40)
+})
+
+test('dying tears the bag: every Pik leaves as bills in the air, the others catch them, she cannot for a while', () => {
+  const c = createCombat()
+  step(c)
+  assert.equal(c.grantPiks(200), 200)
+  c.dropAll(100)
+  assert.equal(c.piks, 0)
+  assert.equal(c.purse.bag.torn, 0)
+  const bills = c.pickups.filter(p => I.isPiks(p.owned.item))
+  assert.equal(bills.length, P.PIKS_BURST_MAX)
+  assert.equal(piksOnFloor(c), 200)
+  assert.ok(bills.every(p => p.fly && p.vy < 0 && p.y < 1000), 'upwards, from behind her')
+  // a moment later they are still in the air, spread around
+  settle(c, 60)
+  const flying = c.pickups.filter(p => p.fly)
+  assert.ok(flying.length > 40, `${flying.length} still fly`)
+  assert.ok(Math.max(...flying.map(p => p.x)) - Math.min(...flying.map(p => p.x)) > 200, 'all around')
+  // one right at her: she is kept off it while another player takes it in the air
+  const b = flying[0]; Object.assign(b, { x: 5, y: 960, noPick: 0 })
+  const before = c.pickups.length
+  step(c, { grab: true })
+  assert.equal(c.piks, 0, 'her own bills are not hers again in the air')
+  Object.assign(b, { x: 5, y: 960 })
+  c.use('p2'); step(c, { grab: true })
+  assert.equal(c.piks, b.owned.ammo, 'the other one caught it')
+  assert.equal(c.pickups.length, before - 1)
+  c.use('p1')
+  // on the floor they lie still, as piles anyone picks; nothing was lost on the way
+  for (let i = 0; i < 60 * 14 && c.pickups.some(p => p.fly); i++) step(c)
+  assert.ok(c.pickups.every(p => !p.fly && p.resting))
+  assert.equal(piksOnFloor(c) + c.purseOf('p2').piks, 200)
+  assert.equal(c.purse.bag, null, 'the torn bag is gone')
+  const near = c.pickups.find(p => I.isPiks(p.owned.item))
+  Object.assign(near, { x: 5 })
+  step(c, { grab: true })
+  assert.ok(c.piks > 0, 'she picks them again from the floor')
+  assert.equal(piksOnFloor(c) + c.piks + c.purseOf('p2').piks, 200)
+})
+
+test('bills that land side by side become one thicker pile', () => {
+  const c = createCombat()
+  step(c)
+  c.grantPiks(30)
+  c.dropAll(0)
+  for (const p of c.pickups) { p.x = 300; p.fly.vx = 0 }
+  for (let i = 0; i < 60 * 14 && c.pickups.some(p => p.fly); i++) { for (const p of c.pickups) if (p.fly) p.x = 300; step(c) }
+  assert.equal(c.pickups.length, 1)
+  assert.equal(c.pickups[0].owned.ammo, 30)
+})
+
+test('a Baú pays its Piks with its loot; an old one takes the value of its rarity', () => {
+  assert.deepEqual([C.defaultChest('simple').piks, C.defaultChest('legendary').piks], [P.PIKS_REWARD.chest.simple, P.PIKS_REWARD.chest.legendary])
+  assert.equal(C.normalizeChest({ rarity: 'legendary', loot: [] }).piks, P.PIKS_REWARD.chest.legendary)
+  assert.equal(C.normalizeChest({ rarity: 'simple', piks: 0 }).piks, 0)
+  assert.equal(C.normalizeChest({ rarity: 'simple', piks: 77.4 }).piks, 77)
+  const c = createCombat(), sync = createLayoutSync(c)
+  sync.sync([L.normalizeElement({ kind: 'chest', id: 'chest-1', x: -46, y: 930, params: { chest: { ...C.defaultChest('simple'), lock: 'free', loot: [], piks: 80 } } })], 8)
+  step(c); step(c, { grab: true })
+  assert.equal(c.chests[0].open, true)
+  assert.equal(piksOnFloor(c), 80)
+})
+
+test('a beaten zombie leaves the Piks the Pátio says', () => {
+  const c = createCombat()
+  step(c)
+  const kill = x => {
+    c.addTrainingZombie(x, 1000)
+    const z = c.targets.filter(t => t.kind === 'zombie').pop()
+    z.net = 9000 + x; z.hp = 1
+    assert.equal(c.applyNetHit({ id: z.net, d: 50, px: 0, x: z.x, y: z.y - 40 }), true)
+  }
+  kill(300)
+  assert.equal(piksOnFloor(c), P.PIKS_REWARD.zombie)
+  c.setEnemyPiks({ zombie: 0, alien: 0 })
+  kill(500)
+  assert.equal(piksOnFloor(c), P.PIKS_REWARD.zombie, 'zero: nothing')
+})
+
+test('a prize jumps out as piles; a grant goes straight into the bag; what she carries goes with her', () => {
+  const c = createCombat()
+  step(c)
+  c.payPiks(100, 900, 500)
+  assert.equal(piksOnFloor(c), 500)
+  assert.ok(c.pickups.length > 1 && c.pickups.every(p => !p.fly))
+  c.popPrize(100, 900, [], 100)
+  assert.equal(piksOnFloor(c), 600, 'a won song with Piks and no item')
+  c.grantPiks(42)
+  const carry = JSON.parse(JSON.stringify(c.exportCarry()))
+  assert.equal(carry.p1.piks, 42)
+  const d = createCombat()
+  d.importCarry(carry)
+  assert.equal(d.piks, 42)
+  assert.ok(d.purse.bag && P.bagEnter(d.purse.bag.enterT).k === 1, 'already hanging')
+})
+
+// ---------- where the amounts are set ----------
+test('the layout: a pile loose or on a rack with its value, the Fogueira with its reward', () => {
+  const loose = L.normalizeElement({ kind: 'loose', id: 'l1', x: 0, y: 900, params: { item: 'piks', piks: 75 } })
+  assert.deepEqual([loose.params.item, loose.params.piks], ['piks', 75])
+  assert.equal(L.normalizeElement({ kind: 'loose', params: { item: 'piks' } }).params.piks, P.PIKS_REWARD.loose)
+  assert.equal(L.normalizeElement({ kind: 'rack', params: { item: 'piks', piks: 0 } }).params.piks, 1, 'a pile is worth at least 1')
+  assert.equal(L.normalizeElement({ kind: 'loose', params: { item: 'pistol', piks: 75 } }).params.piks, undefined)
+  assert.equal(L.createElement('miracao', 0, 0).params.piks, P.PIKS_REWARD.entity)
+  assert.equal(L.normalizeElement({ kind: 'miracao', params: { piks: 0 } }).params.piks, 0)
+  assert.equal(L.ELEMENT_DEFS.miracao.editable, true)
+  const c = createCombat(), sync = createLayoutSync(c)
+  sync.sync([loose], 8)
+  assert.equal(c.pickups[0].owned.ammo, 75)
+  sync.sync([{ ...loose, params: { ...loose.params, piks: 120 } }], 8)
+  assert.equal(c.pickups[0].owned.ammo, 120, 'the pile waiting takes the new value')
+})
+
+test('the Pátio: what zombies, aliens and the titles give; all default is nothing saved, and Salvar no game takes it', () => {
+  assert.equal(S.normalizePatioPiks(undefined), undefined)
+  assert.equal(S.normalizePatioPiks({ zombie: P.PIKS_REWARD.zombie, alien: P.PIKS_REWARD.alien, mineTitle: P.PIKS_REWARD.mineTitle }), undefined)
+  assert.deepEqual(S.normalizePatioPiks({ zombie: 500, alien: -2, mineTitle: 'x' }), { zombie: S.PATIO_PIKS.zombie.max, alien: 0, mineTitle: P.PIKS_REWARD.mineTitle })
+  assert.deepEqual(S.patioPiks(undefined), { zombie: P.PIKS_REWARD.zombie, alien: P.PIKS_REWARD.alien, mineTitle: P.PIKS_REWARD.mineTitle })
+  assert.deepEqual(S.normalizePatioSettings({ piks: { zombie: 9 } }).piks, { zombie: 9, alien: P.PIKS_REWARD.alien, mineTitle: P.PIKS_REWARD.mineTitle })
+  assert.ok(S.PATIO_DEFAULT_KEYS.includes('piks'))
+  assert.deepEqual(S.patioSettingsDefaultsFile({ piks: { zombie: 9, alien: 1, mineTitle: 50 } }, 8).piks, { zombie: 9, alien: 1, mineTitle: 50 })
+})
+
+test('a won song, a Mesa de chickenchess and a Partida have their Piks, with defaults for the ones saved before', () => {
+  assert.equal(defaultPlayer().piks, P.PIKS_REWARD.song)
+  assert.equal(normalizePlayer({ hearts: 5 }).piks, P.PIKS_REWARD.song)
+  assert.equal(normalizePlayer({ piks: 0 }).piks, 0)
+  assert.equal(defaultChessTable().piks, P.PIKS_REWARD.chessTable)
+  assert.equal(normalizeChessTable({ piks: 33 }).piks, 33)
+  assert.equal(M.defaultMatchRules().winPiks, P.PIKS_REWARD.matchWin)
+  assert.equal(M.normalizeMatchRules({ winPiks: 5000 }).winPiks, M.MATCH_RANGES.winPiks.max)
+  assert.equal(M.normalizeMatchRules({ winPiks: 0 }).winPiks, 0)
+})
+
+// ---------- online ----------
+test('online: a bill in the air goes with its flutter, in the list and in a drop; a pile keeps its whole value', () => {
+  const wire = v => JSON.parse(JSON.stringify(v))
+  const fly = { vx: 120.4, t: 1.234, seed: 2.5 }
+  const pickups = [
+    { id: 1, owned: { item: 'piks', ammo: 3, durability: 0 }, x: 10, y: 20, vy: 40, resting: false, noPick: 0, fly },
+    { id: 2, owned: { item: 'piks', ammo: 250000, durability: 0 }, x: 30, y: 40, vy: 0, resting: true, noPick: 0, room: 'house-1' },
+  ]
+  const list = N.cleanItems(wire(N.exportItems(pickups)), I.DEFAULT_ITEMS)
+  assert.deepEqual(list[0].fly, { vx: 120, t: 1.23, seed: 2.5 })
+  assert.equal(list[0].room, undefined)
+  assert.deepEqual([list[1].fly, list[1].room], [undefined, 'house-1'])
+  const mine = []
+  let id = 100
+  N.importItems(mine, list, new Set(), () => id++, raw => N.ownedIn(raw, I.DEFAULT_ITEMS, () => id++))
+  assert.deepEqual(mine.map(p => [p.owned.ammo, !!p.fly]), [[3, true], [250000, false]])
+  N.importItems(mine, [{ ...list[0], resting: true, fly: undefined }, list[1]], new Set(), () => id++, raw => N.ownedIn(raw, I.DEFAULT_ITEMS, () => id++))
+  assert.equal(mine[0].fly, undefined, 'it landed there: a pile here too')
+  const drops = N.cleanDrops(wire([N.dropOut(pickups[0]), N.dropOut(pickups[1])]), I.DEFAULT_ITEMS, () => id++)
+  assert.deepEqual(drops.map(d => [d.owned.ammo, d.fly?.vx, d.room]), [[3, 120, undefined], [250000, undefined, 'house-1']])
+  // a follower's torn bag is handed to the owner, which lets the bills fly for everyone
+  const owner = createCombat(), follower = createCombat()
+  owner.setShareRole('owner'); follower.setShareRole('follower')
+  step(follower); follower.grantPiks(90); follower.dropAll(50)
+  assert.equal(follower.pickups.length, 0)
+  assert.equal(follower.itemDrops.length, P.PIKS_BURST_MAX)
+  owner.addNetDrops(N.cleanDrops(wire(follower.itemDrops.splice(0, 32).map(N.dropOut)), I.DEFAULT_ITEMS, owner.nextNetId))
+  assert.equal(owner.pickups.length, 32)
+  assert.ok(owner.pickups.every(p => p.fly))
+})

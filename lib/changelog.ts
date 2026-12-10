@@ -5,10 +5,22 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
-    version: '2.26.1',
+    version: '2.27.0',
     date: '10/12/2026',
-    title: 'Pátio: dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda',
+    title: 'Pátio: Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda',
     groups: [
+      { title: 'Pátio: Piks, o dinheiro', items: [
+        'Item novo de pegar: Piks, o dinheiro do Pátio. São notas verdes com o Porco, “o Capitalista”, desenhado como presidente; na nota pequena do jogo, o símbolo do meio é um focinho de porco com o cifrão.',
+        'Uma nota solta vale 1 Pik. Valores maiores ficam no chão como um bolo de notas, mais grosso quanto mais vale.',
+        'Pega-se como qualquer item: Usar/Pegar, Golpe ou Bicada. Os Piks não ocupam o inventário.',
+        'Com os primeiros Piks o player ganha um saco de dinheiro, pendurado por um fio no canto superior esquerdo, abaixo das gaiolas. Ele balança com a câmera, é translúcido (dá para ver as notas bagunçadas enchendo o saco) e mostra o valor embaixo. Os outros players locais mostram um saquinho com o valor ao lado do avatar.',
+        'Quando o boneco morre (vira Filhote), o saco rasga e todos os Piks saem voando por trás dele para o alto e caem devagar para todo lado: uma nota por Pik, até 60 notas.',
+        'No ar, qualquer outro boneco pega as notas com Golpe ou Usar. No chão elas ficam paradas e qualquer um pega, inclusive quem morreu; notas que pousam juntas viram um bolo só.',
+        'Recompensas em Piks, com valor padrão e ajustável: Baú (25 no simples, 150 no lendário), música vencida na Jukebox ou Vitrola (100), Entidade afinada (500), Mesa de chickenchess (200), zumbi (3) e alien (1) derrotados, cada título do Campo minado (50) e vitória na Partida (300 para cada player do time vencedor). Zero desliga.',
+        'No Modo editor: grupo Dinheiro na paleta (bolo solto), “Piks” como item de cavalete e de item solto com o valor do bolo, e o campo Piks no Baú, na Jukebox, na Vitrola, na Fogueira da Miração, na Mesa de chickenchess e no Gerenciador de partida. Zumbi, alien e Campo minado ficam em Configurações do Pátio → Piks.',
+        'O painel Itens ganhou a entrada Piks, com a nota em detalhe, os bolos e o saco.',
+        'Os Piks só acumulam por enquanto (não há loja) e duram a sessão, como as gaiolas. Vale em todos os Pátios e modos, local e online.',
+      ] },
       { title: 'Pátio: casas', items: [
         'Enquanto o 1º player (o que a câmera segue) está dentro de uma casa, os bonecos que estão do lado de fora deixam de ser desenhados: os outros players locais, os bots e os players de outros navegadores. Antes eles continuavam à vista, por cima do interior.',
         'Continuam aparecendo os bonecos que estão dentro da mesma casa ou de outra casa aberta nesta tela. Ao sair pela porta, todos voltam a aparecer na hora.',

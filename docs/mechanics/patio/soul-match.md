@@ -52,6 +52,8 @@ O botão **Reiniciar partida** do Editar volta a partida para a espera com o pla
 
 Mudar uma regra com a partida na espera vale na hora. Uma partida que já começou (contagem, valendo ou resultado) segue com as regras com que começou.
 
+- **Piks para quem vence (10/12, v2.27.0):** regra `winPiks` (0 a 2.000 em passos de 50, padrão 300), no grupo “Depois do fim”. No fim da partida, cada player do time vencedor recebe o valor direto no saco; em cada um por si, só quem venceu. Empate não paga. Cada navegador paga os seus players ([piks.md](piks.md)).
+
 ## As fases
 
 Espera → Contagem → Valendo → Resultado → Espera.

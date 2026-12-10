@@ -2,6 +2,7 @@
 // what comes out of it (a list of items or groups of items, each one with its own chance) and how it shines (its
 // rarity). Pure: the layout keeps the params, combat.ts opens it and spawns the items, components/pigchicken/draw/
 // chests.ts draws it.
+import { PIKS_REWARD, cleanPiks } from './piks'
 import { CAGE_IDS, CONSUMABLE_IDS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, RACK_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, type ItemId } from './items'
 import { msg } from '../i18n'
 
@@ -55,6 +56,8 @@ export type ChestParams = {
   // Pátio opens again
   reopen: number
   loot: LootEntry[]
+  // the Piks that jump out with the items (lib/pigchicken/piks.ts); 0: none
+  piks: number
 }
 
 export const CHEST_LOOT_MAX = 12
@@ -71,6 +74,7 @@ export function defaultChest(rarity: ChestRarity = 'simple'): ChestParams {
     loot: rarity === 'legendary'
       ? [{ pick: 'weapons', chance: 100 }, { pick: 'instruments', chance: 100 }, { pick: 'magic', chance: 50 }]
       : [{ pick: 'any', chance: 100 }],
+    piks: PIKS_REWARD.chest[rarity],
   }
 }
 
@@ -105,6 +109,8 @@ export function normalizeChest(raw: unknown): ChestParams {
     souls: Math.round(clamp(num(r.souls, 5), CHEST_SOULS.min, CHEST_SOULS.max)),
     reopen: Math.round(clamp(num(r.reopen, 0), 0, CHEST_REOPEN_MAX) * 10) / 10,
     loot,
+    // (a Baú saved before the Piks gives its rarity's amount)
+    piks: cleanPiks(r.piks, PIKS_REWARD.chest[rarity]),
   }
 }
 

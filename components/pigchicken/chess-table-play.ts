@@ -51,10 +51,11 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
       const p1 = engines.get("p1")
       if (p1) { const b = bodyOf(p1); setChessListener(b.x, b.y) }
       stepChessTables(now, near, o.present)
-      for (const who of takeChessRewards()) {
+      for (const { who, piks } of takeChessRewards()) {
         if (!engines.has(who)) continue
         combat.use(who)
         combat.grant("chesskey")
+        combat.grantPiks(piks)
         const e = engines.get(who)!, b = bodyOf(e)
         combat.addText(b.x, b.y - 180, tr("Chave de ouro!"), "#ffd34a", 22)
         combat.burst(b.x, b.y - 120, 28, "#ffd34a", 260, 3)
