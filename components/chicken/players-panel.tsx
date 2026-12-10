@@ -1,7 +1,8 @@
 "use client"
 
-// Players and lobby of the Pátio: the panel (local / online switch, one row per player with the input devices as
-// columns, Edit mode permission and Remove), the other local players' chickens and the lobby switcher of the header.
+// Players and lobby of the Pátio: the panel (local / online switch, the Amigos tab, one row per player with the input
+// devices as columns, Edit mode permission and Remove), the other local players' chickens and the lobby switcher of
+// the header.
 import { useEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Crown, Music, Plus, Users, X } from "lucide-react"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
@@ -99,7 +100,7 @@ export function LocalChickens({ players, lead, groundHeight, engines }: {
 }
 
 // ---------- header: the lobby switcher ----------
-// The "Local (n)" / "Lobby (n)" button (n: the players in this lobby) opens and closes the Players panel; beside it,
+// The "Local (n)" / "Online (n)" button (n: the players in this lobby) opens and closes the Players panel; beside it,
 // two buttons of their own go back / forward through the public lobbies on the game server, in the order they opened;
 // going to another one leaves this lobby, and every local player of this computer goes along (onSwitch)
 export function LobbySwitcher({ mode, status, browsers, roomId, players, open, onToggle, onStatus, onSwitch }: { mode: LobbyMode; status: NetStatus; browsers: number; roomId: string | null; players: number; open: boolean; onToggle: () => void; onStatus: (text: string) => void; onSwitch: (lobby: NetLobby) => void }) {
@@ -123,7 +124,7 @@ export function LobbySwitcher({ mode, status, browsers, roomId, players, open, o
       <button type="button" aria-label={t("Lobby anterior")} title={t("Lobby anterior: {hint}", { hint })} onClick={() => void go(-1)} className={arrow}><ChevronLeft className="h-4 w-4" /></button>
       <button type="button" aria-label={t("Players e lobby")} aria-pressed={open} title={onIcon ? undefined : t("Players e lobby")} onClick={onToggle} className={cn("inline-flex h-9 shrink-0 items-center rounded-md border px-2.5 font-mono text-[10px] uppercase tracking-wider transition-colors hover:border-primary hover:text-white", open ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
         <NetSignal status={status} online={online} browsers={browsers} onHover={setOnIcon} />
-        {online ? t("Lobby") : t("Local")} ({players})
+        {online ? t("Online") : t("Local")} ({players})
       </button>
       <button type="button" aria-label={t("Próximo lobby")} title={t("Próximo lobby: {hint}", { hint })} onClick={() => void go(1)} className={arrow}><ChevronRight className="h-4 w-4" /></button>
     </>
@@ -131,7 +132,7 @@ export function LobbySwitcher({ mode, status, browsers, roomId, players, open, o
 }
 
 // ---------- the panel ----------
-export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices, meName, meLook, onClose, onMode, onAdd, onAddBot, onBot, onBotLevel, onInviteFriend, onRemove, onAssign, onEditor, onRename, onAvatar }: {
+export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices, meName, meLook, onClose, onMode, onAdd, onAddBot, onBot, onBotLevel, friends, onRemove, onAssign, onEditor, onRename, onAvatar }: {
   lobby: LobbyState
   // the invite link: this Pátio and, online, its room
   link: string
@@ -155,8 +156,8 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
   // the Bot column's click: off → follow → musical → damage → off; and the level beside it, 1 to 5 and round
   onBot: (playerId: string) => void
   onBotLevel: (playerId: string) => void
-  // opens the Friends panel, where each friend is called into this lobby
-  onInviteFriend: () => void
+  // the Amigos tab: the Friends list, where each friend is called into this lobby; rendered only while it is open
+  friends: () => React.ReactNode
   onRemove: (playerId: string) => void
   onAssign: (device: InputDeviceId, playerId: string) => void
   onEditor: (playerId: string, on: boolean) => void
@@ -171,6 +172,8 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
   const present = new Set(devices)
   const full = localPlayers(lobby).length >= LOCAL_MAX
   const [note, setNote] = useState<string | null>(null)
+  // the Amigos tab takes the place of the players' list; the panel always opens on the players
+  const [friendsTab, setFriendsTab] = useState(false)
   const nameOf = (p: LobbyPlayer) => (p.id === me?.id && meName ? meName : p.name)
 
   const copyLink = async () => {
@@ -194,19 +197,15 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
         {/* the controls wrap onto another line when they do not fit; the close button never leaves the corner */}
         <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-3">
           <ModeSwitch mode={lobby.mode} onChange={onMode} />
-          {seats && (
-            <label className={cn("flex items-center gap-1.5 text-[#b9c7b9]", !iOwn && "opacity-50")} title={iOwn ? t("Público: aparece para todos. Privado: só por convite.") : t("Só o dono do lobby abre ou fecha")}>
-              <input type="checkbox" checked={lobby.visibility !== "private"} disabled={!iOwn} onChange={e => onPublic(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
-              {t("Público")}
-            </label>
-          )}
+          <button type="button" aria-pressed={friendsTab} onClick={() => setFriendsTab(v => !v)} className={cn("h-[30px] rounded-md border px-3 transition-colors hover:border-primary hover:text-white", friendsTab ? "border-primary bg-primary/15 text-white" : "border-white/15 text-[#b9c7b9]")}>{t("Amigos")}</button>
           <span className="ml-auto text-[#93a79a]" title={seats ? t("Navegadores no lobby") : t("Players locais neste computador")}>{seats ? `${seats.used}/${seats.max}` : `${localPlayers(lobby).length}/${LOCAL_MAX}`}</span>
         </div>
         <button type="button" aria-label={t("Fechar")} onClick={onClose} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
       </div>
       {connecting && <p className="shrink-0 border-b border-amber-300/20 bg-amber-300/5 px-4 py-2 text-amber-200">{t("Conectando ao modo online…")}</p>}
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      {friendsTab && <div className="min-h-0 flex-1 overflow-auto p-4 font-sans text-base text-white">{friends()}</div>}
+      <div className={cn("min-h-0 flex-1 overflow-auto", friendsTab && "hidden")}>
         <table className="w-full border-separate border-spacing-0 text-left">
           <thead className="sticky top-0 z-10 bg-[#101713] text-[10px] uppercase tracking-wider text-[#93a79a]">
             <tr>
@@ -298,12 +297,25 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
             })}
             <AddRow span={columns.length + 4} label={t("Add local player")} onClick={onAdd} disabled={full} />
             <AddRow span={columns.length + 4} label={t("Add bot")} onClick={onAddBot} disabled={full} />
-            <AddRow span={columns.length + 4} label={t("Invite from my friends")} onClick={onInviteFriend} />
+            <AddRow span={columns.length + 4} label={t("Invite from my friends")} onClick={() => setFriendsTab(true)} />
             <AddRow span={columns.length + 4} label={t("Copy invite link")} onClick={() => void copyLink()} />
+            {/* online: the owner lists the lobby for everyone or keeps it for invites only */}
+            {seats && (
+              <tr className="border-t border-white/5" title={iOwn ? t("Público: aparece para todos. Privado: só por convite.") : t("Só o dono do lobby abre ou fecha")}>
+                <td className="px-3 py-1.5">
+                  <span className="flex h-10 w-10 items-center justify-center">
+                    <input id="patio-lobby-public" type="checkbox" checked={lobby.visibility !== "private"} disabled={!iOwn} onChange={e => onPublic(e.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--primary)] disabled:cursor-default disabled:opacity-50" />
+                  </span>
+                </td>
+                <td colSpan={columns.length + 4} className="px-2 py-1.5">
+                  <label htmlFor="patio-lobby-public" className={cn("text-[#b9c7b9]", iOwn ? "cursor-pointer hover:text-white" : "opacity-50")}>{t("Público")}</label>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
-      {(note || full) && (
+      {!friendsTab && (note || full) && (
         <p className="shrink-0 border-t border-white/10 px-4 py-2 text-[10px] leading-relaxed text-[#93a79a]">
           {note ?? t("Até {max} players locais neste computador.", { max: LOCAL_MAX })}
         </p>

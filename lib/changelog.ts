@@ -89,7 +89,10 @@ const RECENT = [
       ] },
       { title: 'Pátio: painel do lobby', items: [
         'No celular, o botão de fechar (X) do painel do lobby aparece sempre, no canto direito; antes ficava cortado para fora do painel.',
-        'O título “Players” saiu do topo do painel. Em telas ainda mais estreitas, os controles do topo (Local / Online, Público e o contador) passam para a linha de baixo, e o X continua no canto.',
+        'O título “Players” saiu do topo do painel. Em telas ainda mais estreitas, os controles do topo (Local / Online, Amigos e o contador) passam para a linha de baixo, e o X continua no canto.',
+        'Amigos agora é uma aba dentro do painel do lobby: o botão “Amigos”, ao lado de Local / Online, troca a lista de players pela de amigos (adicionar, aceitar e chamar para o lobby) e volta com outro clique. O botão de amigos do cabeçalho do Pátio e o painel separado saíram.',
+        '“Público” passou para o fim da lista do painel, depois de “Copiar link de convite” (só no online, e só o dono do lobby muda).',
+        'No online, o botão do lobby no cabeçalho mostra “Online (X)”, com X sendo o número de players no lobby. No local, o ícone do botão “Local” é uma bolinha cinza, no lugar do símbolo de wifi riscado.',
       ] },
       { title: 'Pátio: Modo editor', items: [
         'No celular e no tablet, os cartões do painel do Modo editor (casas, árvores e todos os elementos) só são arrastados pela miniatura. Tocar no nome ou no resto do cartão e deslizar rola a lista, que antes só rolava pelo espaço estreito entre os cartões.',
