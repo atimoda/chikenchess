@@ -59,6 +59,14 @@
 //     shapes where they were. Several notes at once (Notas simultâneas) are the chord's shape from the cell aimed at
 //     (cluster); a held note is tied to the next only along its string (ties: a hammer-on, a pull-off) and bends up
 //     when the aim pushes the string sideways (bendWidth).
+//   Violão: a guitar's neck (lib/pigchicken/guitar.ts): six strings, each one a small fan on each side of her (how
+//     high the aim points picks the string, the lowest pointing down, the two sides alike), cut in rungs by the aim's
+//     reach, one per fret (the first the open string, seven by default). The frets walk the zone's own scale, a
+//     degree each; from a string to the next the notes go up the interval the real strings have between them in the
+//     instrument's tuning (its Afinação: the query's `tuning`), counted in degrees of the zone's scale, the tuning's
+//     own tonic on the zone's. Several notes at once (Notas simultâneas) are the chord a guitar voices from the rung
+//     aimed at, low to high (cluster: root, fifth, octave, tenth); a held note is tied only along its string and
+//     bends up when the aim pushes the string sideways, like the Harpejji's.
 //   Cordas soltas: a harp's open strings going out of her shoulder in every direction, one note each (16 to 48 of
 //     them, 22 by default). The aim's direction picks the string (each owns an equal slice of the circle, the lowest
 //     pointing down, going up clockwise) and its reach says where along the string it is: under the string's start
@@ -77,13 +85,14 @@
 import { msg } from '../i18n'
 import { SCALES, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
+import { GUITAR_DEFAULT, GUITAR_NUT, GUITAR_STRINGS, fitNeck, guitarChord, guitarFrets, guitarNote, guitarStringAt, guitarTonic, stringDegrees, tuningAt, type GuitarTuning } from './guitar'
 import { HARPEJJI_DEFAULT, boardFrets, boardLow, boardNote, boardStrings, cellNear, chordShape, fitBoard, fretAt, fretRing, openFret, stringAngle, stringAt } from './harpejji'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 import { droneHarmonics, droneVoices, harmonicHz, tootNote, tootOf, type DroneHarmonic, type Mouth } from './didgeridoo'
 import { tonicNote } from './vuvuzela'
 
-export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'harpejji' | 'strings' | 'star' | 'drums'
-export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'harpejji', 'strings', 'star', 'drums']
+export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'harpejji' | 'guitar' | 'strings' | 'star' | 'drums'
+export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'harpejji', 'guitar', 'strings', 'star', 'drums']
 
 export const SECTORS = 12
 // reach below it: the inner ring ("a mira pela metade"); from it on: the outer ring ("a mira esticada inteira")
@@ -122,10 +131,11 @@ export type ScaleRegion = {
 // turned around, the item's `spiralDescending`)
 // hang: the Hangdrum's rows around the ding (1 or 2) and the notes in each (the item's hangRows / hangNotes / hangNotes2)
 // registers: the Registros' bands and jumps (the item's registerBands / registerJump / registerJump2)
-// free: the aim has no distance (the keys): only the Harpejji asks, its reach picking the fret
+// tuning: the Violão's Afinação (the item's `tuning`, a number of lib/pigchicken/guitar.ts GUITAR_TUNINGS)
+// free: the aim has no distance (the keys): the Harpejji and the Violão ask, their reach picking the fret
 // snap: the instrument's Notas cromáticas are off: a note outside the zone's scale plays the nearest one in it (the
 // combat does it for every scale; the Harpejji also builds its chord on that note)
-export type ToneQuery = { angle: number; reach: number; set: PitchSet; octave: number; span: number; descending?: boolean; hang?: HangShape; registers?: RegisterShape; free?: boolean; snap?: boolean }
+export type ToneQuery = { angle: number; reach: number; set: PitchSet; octave: number; span: number; descending?: boolean; hang?: HangShape; registers?: RegisterShape; tuning?: number; free?: boolean; snap?: boolean }
 
 // the notes in letters (cifra)
 export const LETTERS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
@@ -160,15 +170,16 @@ export const DIDGE_DEFAULT = { voiceUntil: 0.45 }
 // ends (it decides the ring the aim plays), the empty middle of the charts and of the Campo harmônico (drawing only)
 // and the Cordas soltas' strings; the Estrela's arms (long steps from its middle to a tip); where the Flauta tripla's
 // drone and harmony pipe join the melody; the Marimbula's tongues; where the Registros' bands start; where the
-// Gaita's blow ring starts; where the Didgeridoo's Voz ring ends; the Harpejji's strings and frets
-export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number; registerFrom: number; registerFrom2: number; blowFrom: number; voiceUntil: number; boardStrings: number; boardFrets: number }
+// Gaita's blow ring starts; where the Didgeridoo's Voz ring ends; the Harpejji's strings and frets; the Violão's
+// rungs a string
+export type ScaleShape = { ringSplit: number; hole: number; strings: number; stringStart: number; stringEnd: number; harmonicWidth: number; starArm: number; starOpacity: number; starOffScale: number; droneFrom: number; harmonyFrom: number; tines: number; tineShort: number; registerFrom: number; registerFrom2: number; blowFrom: number; voiceUntil: number; boardStrings: number; boardFrets: number; guitarFrets: number }
 
 // how a held note may slide (lib/pigchicken/sustain-note.ts, slideTo)
 export type SlideWay = 'both' | 'down' | 'off'
 export abstract class InstrumentScale {
   abstract readonly id: InstrumentScaleId
   abstract readonly label: string
-  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT, ...TINES_DEFAULT, ...REGISTER_FROM_DEFAULT, ...HARMONICA_DEFAULT, ...DIDGE_DEFAULT, ...HARPEJJI_DEFAULT }
+  shape: ScaleShape = { ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, ...TRIPLE_DEFAULT, ...TINES_DEFAULT, ...REGISTER_FROM_DEFAULT, ...HARMONICA_DEFAULT, ...DIDGE_DEFAULT, ...HARPEJJI_DEFAULT, ...GUITAR_DEFAULT }
   // the chart's regions (empty for the primary scale, which keeps the leque)
   regions(): ScaleRegion[] { return [] }
   regionAt(_angle: number, _reach: number): ScaleRegion | null { return null }
@@ -896,6 +907,75 @@ export class HarpejjiScale extends InstrumentScale {
   degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
 }
 
+// Violão: a guitar's neck around her (see the top of the file and lib/pigchicken/guitar.ts).
+// A rung: its string and fret (0: the open string), its note, its name and its degree in the zone's scale
+export type GuitarCell = { index: number; string: number; fret: number; midi: number; name: string; degree: number }
+// the neck: the tonic its strings are counted from, its tuning, each open string in degrees over that tonic and its
+// rungs, string by string (index = string × frets + fret)
+export type GuitarLayout = { tonic: number; strings: number; frets: number; tuning: GuitarTuning; degrees: number[]; cells: GuitarCell[] }
+export class GuitarScale extends InstrumentScale {
+  readonly id = 'guitar' as const
+  readonly label = msg('Violão')
+  get frets() { return guitarFrets(this.shape.guitarFrets) }
+  // the zone's own scale (what the frets walk), the tuning's strings in its degrees and the tonic they start from
+  private neck(music: Conductor, q: Pick<ToneQuery, 'octave' | 'tuning'>) {
+    const steps = SCALES[music.zone.scale]?.steps ?? SCALES.major.steps, tuning = tuningAt(q.tuning), degrees = stringDegrees(tuning, steps)
+    return { steps, tuning, degrees, tonic: guitarTonic(music.zone.root, 60 + 12 * q.octave, degrees, steps) }
+  }
+  layout(music: Conductor, q: Pick<ToneQuery, 'octave' | 'tuning'>): GuitarLayout {
+    const { steps, tuning, degrees, tonic } = this.neck(music, q), frets = this.frets
+    const cells: GuitarCell[] = []
+    for (let s = 0; s < GUITAR_STRINGS; s++) for (let f = 0; f < frets; f++) {
+      const midi = guitarNote(tonic, steps, degrees, s, f)
+      cells.push({ index: s * frets + f, string: s, fret: f, midi, name: LETTERS[pc(midi)], degree: music.degreeOf(midi) + 1 })
+    }
+    return { tonic, strings: GUITAR_STRINGS, frets, tuning, degrees, cells }
+  }
+  // the ring of reach a rung covers (the drawing)
+  ringOf(fret: number) { return fretRing(fret, this.frets, GUITAR_NUT) }
+  /** The rung under the aim: the string of how high it points and the fret of its reach; with no distance (`free`,
+   * the keys), the open string. */
+  touch(q: Pick<ToneQuery, 'angle' | 'reach' | 'free'>) {
+    const string = guitarStringAt(q.angle), fret = q.free ? 0 : fretAt(q.reach, this.frets, GUITAR_NUT)
+    return { string, fret, index: string * this.frets + fret }
+  }
+  pool(music: Conductor, q: ToneQuery) { return [...new Set(this.layout(music, q).cells.map(c => c.midi))].sort((a, b) => a - b) }
+  noteFor(music: Conductor, q: ToneQuery) { const n = this.neck(music, q), t = this.touch(q); return guitarNote(n.tonic, n.steps, n.degrees, t.string, t.fret) }
+  cellAt(_music: Conductor, q: ToneQuery) { const t = this.touch(q); return `g${t.string}:${t.fret}` }
+  reachSpan(_music: Conductor, q: ToneQuery): [number, number] { return this.ringOf(this.touch(q).fret) }
+  // frets: the aim along the string does not slide a held note (it is the next rung's); the string pushed sideways
+  // does, and only a note on the same string is tied (the Harpejji's rules: lib/pigchicken/harpejji.ts)
+  slideWay(): SlideWay { return 'off' }
+  bendWidth() { return Math.PI / (2 * GUITAR_STRINGS) }
+  ties(_music: Conductor, q: ToneQuery, from: string) { return from.startsWith(`g${this.touch(q).string}:`) }
+  // the chord on the note aimed at, as the zone's key has it and a guitar voices it (lib/pigchicken/guitar.ts,
+  // guitarChord), kept under the neck's highest note; low to high, the order the fingers pick it
+  chord(music: Conductor, q: ToneQuery, n: number) {
+    const zone = music.zone, neck = this.neck(music, q), root = this.noteFor(music, q)
+    const top = Math.max(...neck.degrees.map((_, s) => guitarNote(neck.tonic, neck.steps, neck.degrees, s, this.frets - 1)))
+    return fitNeck(guitarChord((SCALES[zone.chordScale] ?? SCALES.major).steps, zone.root, root, n).map(o => root + o), top)
+  }
+  cluster(music: Conductor, q: ToneQuery, n: number) { return this.chord(music, q, n) }
+  /** The rungs of the chord under the hand (their indexes in the layout), the aimed one first: each other note on
+   * the string its turn in the chord asks for (the next one up, then the next), the fewest frets away. */
+  shapeCells(music: Conductor, q: ToneQuery, n: number): number[] {
+    const t = this.touch(q), lay = this.layout(music, q), out = [t.index]
+    this.chord(music, q, n).slice(1).forEach((m, k) => {
+      let best = -1, score = Infinity
+      for (const c of lay.cells) {
+        if (c.midi !== m || out.includes(c.index)) continue
+        const d = Math.abs(c.fret - t.fret) * 10 + Math.abs(c.string - (t.string + k + 1))
+        if (d < score) { score = d; best = c.index }
+      }
+      if (best >= 0) out.push(best)
+    })
+    return out
+  }
+  // arpeggios and phrases walk the zone's chord or scale, like the leque
+  walk(music: Conductor, from: number, n: number, set: PitchSet) { return music.walk(from, n, set) }
+  degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
+}
+
 // Cordas soltas: a harp's open strings around her shoulder (see the top of the file)
 const NATURALS = [0, 2, 4, 5, 7, 9, 11] // C D E F G A B
 const LETTER_OF_PC = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6] // the letter LETTERS spells each pitch class with
@@ -1009,7 +1089,7 @@ export const STRINGS_SCALE = new StringsScale()
 // the Estrela itself (its grid, layout and touch)
 export const STAR_SCALE = new StarScale()
 export const INSTRUMENT_SCALES: Record<InstrumentScaleId, InstrumentScale> = {
-  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), harpejji: new HarpejjiScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
+  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), harpejji: new HarpejjiScale(), guitar: new GuitarScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
 }
 export const isInstrumentScaleId = (v: unknown): v is InstrumentScaleId => typeof v === 'string' && (INSTRUMENT_SCALE_IDS as string[]).includes(v)
 

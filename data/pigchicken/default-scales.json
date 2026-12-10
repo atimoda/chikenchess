@@ -89,6 +89,13 @@
     "boardStrings": 12,
     "boardFrets": 4
   },
+  "guitar": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33,
+    "guitarFrets": 7
+  },
   "strings": {
     "standbyAfter": 0.5,
     "fadeTime": 1.5,

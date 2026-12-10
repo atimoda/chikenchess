@@ -69,6 +69,7 @@
 | Pátio: como a galinha segura itens: eixo de giro, boca, mãos das asas, Arco e Flecha e editor de pontos | [Itens na asa](docs/mechanics/patio/held-items.md) |
 | Pátio: luneta da Sniper (mirar com Atirar segurado: câmera avança e afasta, retícula mais longe, lupa na ponta da mira; números por arma) | [Luneta](docs/mechanics/patio/scope.md) |
 | Pátio: escalas dos instrumentos (primária, ciclo de quintas, tensão e resolução, Cordas soltas da harpa), troca de escala no inventário, editor de escalas e standby | [Escalas dos instrumentos](docs/mechanics/patio/instrument-scales.md) |
+| Pátio: Aim Assist dos instrumentos (o tiro vira para o inimigo na mesma célula da escala que a mira) | [Aim Assist](docs/mechanics/patio/aim-assist.md) |
 | Pátio: notas giratórias do Hangdrum (nota que vai até a bola e gira nela, Giro na bola, viagem até a região, cada nota interrompe a anterior da mesma bola, online) | [Notas giratórias](docs/mechanics/patio/hang-spin.md) |
 | Pátio: arpejo ao arrastar a mira da Harpa de Lira (notas que flutuam em volta e saem com a nota principal, degraus nas folhas do leque, velocidade pela distância da mira, bolinhas na mira) | [Arpejo ao arrastar](docs/mechanics/patio/harp-arpeggio.md) |
 | Pátio: Flauta tripla (três tubos soprados juntos: melodia pela altura da mira, bordão e harmonia pelo alcance, notas lado a lado, voz Flauta nativa) | [Flauta tripla](docs/mechanics/patio/triple-flute.md) |
@@ -78,6 +79,7 @@
 | Pátio: Harmônica (gaita de dez furos gravada, afinada na tônica da zona) e a escala Gaita (furo pela altura da mira; longe sopra o acorde da tônica, perto puxa as outras notas da escala; puxada segurada só entorta para baixo; soprar empurra para trás e gasta fôlego, puxar puxa para a frente e devolve; furos vizinhos por estado) | [Harmônica](docs/mechanics/patio/harmonica.md) |
 | Pátio: Didgeridoo (drone contínuo na tônica da zona, com som gravado) e a escala Didgeridoo (a mira molda o timbre: longe a Boca realça harmônicos do drone, perto a Voz canta dentro do tubo; cada célula solta uma nota pequena; toot no Correr; respiração circular no Recarregar, cheia no tempo; latido no Golpe) | [Didgeridoo](docs/mechanics/patio/didgeridoo.md) |
 | Pátio: Harpejji (Cordas tocadas por toque, som sintetizado) e a escala Harpejji (braço em volta dela: corda pela direção da mira, um tom inteiro por corda; traste pelo alcance, um semitom por anel; ligadura só na mesma corda, bend só para cima empurrando a corda para o lado, desenhos de acorde por estado); Notas cromáticas de qualquer instrumento, por estado (desligado: nota fora da escala da zona vira a mais próxima; Harpejji só Chocando e Planando, Piano de cauda só Chocando) | [Harpejji](docs/mechanics/patio/harpejji.md) |
+| Pátio: Violão (escala Violão: seis leques de cada lado, um por corda, pela altura da mira; 7 degraus por corda pelo alcance, um grau da escala da zona cada; de uma corda para a outra o intervalo da Afinação em graus), afinações (Padrão, Drop D, Double drop D, DADGAD, Open D, Open G, Open C, Quartas; pela ficha, por estado ou por evento), notas pelo estado (1 de pé, 2 agachado, 3 chocando, 4 dedilhadas no ar, 4 juntas no Slide, sem diferença de volume) e o Dedilhado de qualquer instrumento (intervalo no andamento da zona; Correr deixa pela metade) | [Violão](docs/mechanics/patio/guitar.md) |
 | Pátio: Synth de mão (sintetizador de bolso; o estado do boneco muda o timbre no lugar do volume: corte, ressonância e envelope do filtro, LFO no tempo da zona, desafinação dos osciladores, sub-oscilador, distorção e eco; nota segurada acompanha o estado; números em Itens → Synth; Som Synth em qualquer instrumento) | [Synth de mão](docs/mechanics/patio/hand-synth.md) |
 | Pátio: Balalaika (Cordas, leque estreito de 3 cordas; Bordão: a nota da mira e duas cordas soltas iguais na quinta da zona; Tremolo de rasgueado segurando Atirar, para baixo e para cima; Velocidade do tremolo por estado) | [Balalaika](docs/mechanics/patio/balalaika.md) |
 | Pátio: Tubas e Vuvuzela (Metais: Tuba Iberian grave e pesada, Tuba Elgar ágil e ligada, Cimbasso rasgado e reto, sobre a mesma base de Nota sustentada, som gravado em camadas e Fôlego curto; Transposição do registro; Vuvuzela numa nota só, a tônica da zona, em cone que paralisa, com Desafinação de fábrica e nunca abaixo de mf) | [Tubas e Vuvuzela](docs/mechanics/patio/tubas.md) |
@@ -187,7 +189,8 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Partida e lobbies prontos](docs/mechanics/patio/soul-match.md) | 14 KB |
 | [Pátio: biblioteca de almas](docs/mechanics/patio/soul-library.md) | 14 KB |
 | [Pátio: Guia de pássaros](docs/mechanics/patio/bird-guide.md) | 6 KB |
-| [Pátio: escalas dos instrumentos](docs/mechanics/patio/instrument-scales.md) | 28 KB |
+| [Pátio: escalas dos instrumentos](docs/mechanics/patio/instrument-scales.md) | 30 KB |
+| [Pátio: Aim Assist](docs/mechanics/patio/aim-assist.md) | 2 KB |
 | [Pátio: notas giratórias do Hangdrum](docs/mechanics/patio/hang-spin.md) | 4 KB |
 | [Pátio: arpejo ao arrastar da Harpa de Lira](docs/mechanics/patio/harp-arpeggio.md) | 4 KB |
 | [Pátio: Flauta tripla](docs/mechanics/patio/triple-flute.md) | 5 KB |
@@ -197,6 +200,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Harmônica; escala Gaita](docs/mechanics/patio/harmonica.md) | 7 KB |
 | [Pátio: Didgeridoo; escala Didgeridoo](docs/mechanics/patio/didgeridoo.md) | 8 KB |
 | [Pátio: Harpejji; escala Harpejji; Notas cromáticas](docs/mechanics/patio/harpejji.md) | 8 KB |
+| [Pátio: Violão; escala Violão; afinações; Dedilhado](docs/mechanics/patio/guitar.md) | 9 KB |
 | [Pátio: Synth de mão](docs/mechanics/patio/hand-synth.md) | 7 KB |
 | [Pátio: Balalaika](docs/mechanics/patio/balalaika.md) | 4 KB |
 | [Pátio: Tubas e Vuvuzela](docs/mechanics/patio/tubas.md) | 8 KB |

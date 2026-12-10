@@ -55,6 +55,7 @@ import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type Sta
 import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
+import { pickGap, tuningNow } from './guitar'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
 import { chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type PitchSet } from './music'
@@ -581,6 +582,8 @@ export function createCombat() {
   // sitting at a fixed instrument whose binds are its own, so the plain instrument plays), and for how long Pular has
   // been held sitting
   let stance: Stance | null = 'idle', seatJump = 0
+  // Correr held in this frame (the Dedilhado picks faster with it)
+  let runHeld = false
   const stanceDefs = new WeakMap<ItemDef, Partial<Record<Stance, ItemDef>>>()
   // an instrument as it plays in her stance: its numbers with the stance's over them (the item itself when none change)
   const staged = (d: ItemDef): ItemDef => {
@@ -631,7 +634,7 @@ export function createCombat() {
   const chromaticOff = (d: ItemDef) => !!d.instrument && !(d.chromatic > 0)
   function tones(d: ItemDef, angle = noteAngle()) {
     const sc = scaleOf(held(), d), reach = sc.id === 'strings' ? stringReach() : aimReach
-    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), free: aimKind === 'none', snap: chromaticOff(d) }
+    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), free: aimKind === 'none', snap: chromaticOff(d) }
     // without its Notas cromáticas, a note outside the zone's scale plays the nearest one in it
     const fit = q.snap ? (m: number) => music.snap(m) : (m: number) => m
     // Arpejo ao arrastar a mira on the leque: the rung under the aim walks the lane's note up its arpeggio
@@ -694,6 +697,26 @@ export function createCombat() {
     for (const h of last.held) h.stop(0.04)
     for (const b of last.bullets) if (b.orbit) b.orbit.left = 0
     hangBalls.get(id)!.delete(ball)
+  }
+  // ---------- Dedilhado (lib/pigchicken/guitar.ts) ----------
+  // each player's picked notes still to leave the instrument: the note as it will fly, the seconds until it does (its
+  // sound was already scheduled for then) and how far from the aim it goes (its place in the fan)
+  const picks = new Map<string, { b: Bullet; left: number; off: number }[]>()
+  // one frame of them: a note whose time came leaves from where the instrument is now, toward where she aims now
+  function stepPicks(dt: number, muzzle: { x: number; y: number }) {
+    const list = picks.get(active)
+    if (!list?.length) return
+    for (const p of list) {
+      p.left -= dt
+      if (p.left > 0) continue
+      const b = p.b, speed = Math.hypot(b.vx, b.vy), a = aimAngle + p.off
+      b.x = muzzle.x; b.y = muzzle.y; b.vx = Math.cos(a) * speed; b.vy = Math.sin(a) * speed; b.room = shotRooms.get(active)
+      bullets.push(b)
+      if (netOn) netShots.push(shotOf(b))
+      if (b.note) burst(muzzle.x, muzzle.y, 2, b.note.color, 110, 3)
+    }
+    const left = list.filter(p => p.left > 0)
+    if (left.length) picks.set(active, left); else picks.delete(active)
   }
   // ---------- Tremolo de rasgueado (lib/pigchicken/balalaika.ts) ----------
   // each player's next strum (up: true) and the notes of its last one still ringing, which the next strum of the
@@ -991,7 +1014,7 @@ export function createCombat() {
     const p = d.instrument ? Math.max(0, Math.min(1, (d.aimAssist ?? 0) / 100)) : 0
     if (!(p > 0)) return { angle, p: 0 }
     const sc = scaleOf(held(), d)
-    const q = (a: number, r: number, free = false) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), free, snap: chromaticOff(d) })
+    const q = (a: number, r: number, free = false) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), free, snap: chromaticOff(d) })
     const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach), reach === undefined && aimKind === 'none'))
     if (!cell) return { angle, p: 0 }
     const fan = scaleFans.get(active) ?? { x: from.x, y: from.y, r: 0 }
@@ -2315,6 +2338,8 @@ export function createCombat() {
     // the violin's pizzicato: plucked notes at the arpeggio's speed, each one a slice of the bow's seconds and of
     // its harmony per second
     const pz = pizzicato(d), pzRate = Math.max(1, d.arpRate)
+    // Dedilhado: the chord's notes one after the other, this many seconds apart (0: strummed, all leaving at once)
+    const gap = d.instrument && d.pick > 0 && n > 1 && !sustained && !pz && !d.hitscan ? pickGap(d.pick, music.secondsPerBeat(), runHeld) : 0
     // the Hangdrum's aim between its notes: the hit is a percussive slap (its voice), ringing the nearest note
     const voice: VoiceId = pz ? 'pizz' : d.instrument && tones(d).slap() ? 'hangSlap' : d.voice
     // the Hangdrum scale's ball under the aim (none: another scale, or the gap between them), on any instrument: its
@@ -2346,7 +2371,7 @@ export function createCombat() {
       const tune = tuneOf(h, d)
       if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow() + tune; voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d), tied) }) })
       else {
-        notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow() + tune, at + i * d.strum, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
+        notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow() + tune, at + i * (gap || d.strum), pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
         pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
       }
     }
@@ -2362,13 +2387,16 @@ export function createCombat() {
       const u = n === 1 ? rand(-0.5, 0.5) : i / (n - 1) - 0.5 + rand(-0.3, 0.3) / n
       const a = aim.angle + u * spreadDeg * (1 - aim.p) * DEG
       if (i === 0) first = a
+      // the note's turn in the chord (a picked chord with fewer notes than strings lets out no more than it has)
+      const turn = n === 1 ? 0 : n - 1 - i
+      if (gap > 0 && turn >= notes.length) continue
       const b: Bullet = {
         x: mx, y: my, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dist: 0, damage: damage * bonus, pierce: d.pierce, hits: new Set(), size: d.size, drop: d.drop, range: d.range,
         item: h.item, t: 0, explode: d.explodeRadius, explodeDamage: d.explodeDamage * bonus, explodePush: d.explodePush, fuse: d.fuse, bounce: d.bounce,
         room: shotRooms.get(active),
       }
       if (d.instrument) {
-        const m = notes[Math.min(notes.length - 1, n === 1 ? 0 : n - 1 - i)]
+        const m = notes[Math.min(notes.length - 1, turn)]
         // (a soul singing out of tune near her: the note itself goes off, not only its sound)
         b.note = { midi: m + detuneNow(), color: tones(d).color(m), sym: NOTE_SYMBOLS[(m + i) % NOTE_SYMBOLS.length], wave: d.wave, phase: rand(0, Math.PI * 2), voice }
         b.ring = d.ringNotes; b.ghost = true
@@ -2397,6 +2425,8 @@ export function createCombat() {
         line(b.x, b.y)
       } else {
         if (sustained) b.hold = { on: true, trail: [mx, my], fade: 0 }
+        // (a picked note after the first leaves when it sounds: stepPicks)
+        if (gap > 0 && turn > 0) { const list = picks.get(active) ?? []; list.push({ b, left: turn * gap, off: a - aimAngle }); picks.set(active, list); continue }
         bullets.push(b); made.push(b)
         if (netOn && !sustained) netShots.push(shotOf(b))
         if (i === 0) lead.push(b)
@@ -4114,7 +4144,7 @@ export function createCombat() {
       }
       loadouts.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
       // (her spinning notes go with her)
-      hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); endSustain(id, true)
+      hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); picks.delete(id); endSustain(id, true)
       for (const f of freed) if (f.owner === id && f.away === null) { letGo(f); f.away = 0 }
     },
     // the players in a portal this frame (by player; world px), for their souls flying free
@@ -4754,6 +4784,7 @@ export function createCombat() {
       // cauda), and none at the others (their binds are their own: the Harpa's sustenido, the Bateria's pieces)
       {
         const moves = input.moves ?? NO_MOVES, hs = held()
+        runHeld = moves.run
         seatJump = seated && moves.jump ? seatJump + frameDt : 0
         stance = !seated ? stanceOf(body, moves.run) : hs && scaleOf(hs, items[hs.item]).id === 'star' ? bindStance(moves, seatJump) : null
       }
@@ -4966,6 +4997,8 @@ export function createCombat() {
       }
       const canFire = body.state !== 'slide' || d.slideFire
       sustainSeen = false
+      // (the Dedilhado's notes still to leave: on the frame's time, like their sound)
+      stepPicks(frameDt, muzzle)
       if (effects.length) { effects.forEach(e => { e.left -= dt }); effects = effects.filter(e => e.left > 0) }
       piuCool = Math.max(0, piuCool - dt)
       if (!h && isBabyNow() && babyRules.piu) {

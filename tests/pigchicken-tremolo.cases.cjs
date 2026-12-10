@@ -105,9 +105,11 @@ test('volume by distance: min close, max far, no change with both points togethe
   assert.equal(vol.aimReach({ px: 60, radius: 120 }), 0.5)
   assert.equal(vol.aimReach({ px: 300, radius: 120 }), 1)
   assert.equal(vol.aimReach({}), 1)
-  for (const id of ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp']) {
+  for (const id of ['flute', 'sax', 'trumpet', 'violin', 'keys', 'tambourine', 'harp']) {
     assert.ok(DEFAULT_ITEMS[id].volMin < DEFAULT_ITEMS[id].volMax, id)
   }
+  // the Violão's reach picks the fret of its string, not the volume (tests/pigchicken-guitar.cases.cjs)
+  assert.equal(DEFAULT_ITEMS.guitar.volMin, DEFAULT_ITEMS.guitar.volMax)
   assert.equal(DEFAULT_ITEMS.pistol.volMin, DEFAULT_ITEMS.pistol.volMax)
 })
 

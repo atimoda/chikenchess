@@ -37,7 +37,7 @@ export function ScalePreview({ scale, params, className }: { scale: InstrumentSc
       // drawn again only when something it shows changed: the size, the key, the bar's chord, the instrument or the aim
       const dpr = window.devicePixelRatio || 1
       const z = music.zone
-      const key = [w, h, dpr, z.id, z.root, z.scale, z.chordScale, music.degree, d?.id, a?.angle, a?.reach].join("|")
+      const key = [w, h, dpr, z.id, z.root, z.scale, z.chordScale, music.degree, d?.id, d?.tuning, d?.pellets, a?.angle, a?.reach].join("|")
       if (key === last) return
       last = key
       if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr) }
@@ -47,7 +47,7 @@ export function ScalePreview({ scale, params, className }: { scale: InstrumentSc
       ctx.clearRect(0, 0, w, h)
       if (!d) return
       drawScaleShape(ctx, INSTRUMENT_SCALES[scale], music, {
-        set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tonic: d.tonicOnly,
+        set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: d.tuning, tonic: d.tonicOnly,
         aim: a ? a.angle : null, reach: a ? a.reach : 1, chord: d.pellets, snap: !(d.chromatic > 0), fade: 0, still: true,
       }, w / 2, h / 2, Math.max(1, Math.min(w, h) / 2 - pad(scale)), 1, 1, 1)
     }
