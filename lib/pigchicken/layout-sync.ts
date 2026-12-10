@@ -12,10 +12,11 @@ import type { Chest, Combat, Target } from './combat'
 import { isFixedKind, type Seat } from './fixed-instruments'
 import { isPiks } from './items'
 import { DUMMY_DEFAULTS } from './dummies'
-import { worldEnd, type LayoutElement } from './layout'
+import { isSpawnButton, worldEnd, type LayoutElement } from './layout'
 import { elementRoom, houseRooms } from './house-rooms'
 import { rackRefillLimit, rackRespawnDelay } from './racks'
 import { pressRules, withPressRules } from './button-limit'
+import { switchRules, withSwitchRules } from './horde-switch'
 
 type Rack = Combat['racks'][number]
 const AWAY = -1e6
@@ -139,7 +140,10 @@ export function createLayoutSync(combat: Combat) {
         if (!t) { combat.addButton(cx, bottom, el.params.action!, el.w, el.h); t = combat.targets[combat.targets.length - 1]; targets.set(el.id, t) }
         t.label = el.params.action
         // the Aliens button's limit (the others press as before)
-        t.press = el.params.action === 'aliens' ? withPressRules(t.press, pressRules(el.params)) : undefined
+        // in Modo switch (Aliens and Zumbis): on or off by a melee hit, no limit of presses
+        const sw = !!el.params.hordeSwitch && isSpawnButton(el.params.action)
+        t.hordeSwitch = sw ? withSwitchRules(t.hordeSwitch, switchRules(el.params)) : undefined
+        t.press = el.params.action === 'aliens' && !sw ? withPressRules(t.press, pressRules(el.params)) : undefined
       } else {
         const params = { message: el.params.message ?? '', maxHp: el.params.maxHp ?? DUMMY_DEFAULTS.maxHp }
         const key = JSON.stringify(params)
