@@ -41,7 +41,7 @@ As Gaiolas substituem a Bag of souls: as almas que o Passaguá captura ficam den
 - **Dentro:** cada alma é um desenho parado. Os pássaros ficam em pose de descanso, com a asa recolhida junto ao corpo (16/11, v2.11.1: `SOUL_REST` em `components/pigchicken/draw/soul-art.ts`, a mesma pose das almas pousadas pelo mapa; antes apareciam de asas abertas para cima), espalhados pela gaiola, cada um sempre no mesmo lugar (definido pelo id da alma); os mortos-vivos, cinza com o olho na cor. Os pintinhos ficam na base, com a aparência do pintinho capturado. A gaiola inteira com as almas é um bitmap refeito só quando o conteúdo muda.
 - **No chão e no cavalete:** a mesma arte, menor, com “almas/limite” em cima.
 - **Celular em pé:** o grupo fica na metade esquerda da tela.
-- **Outros players locais:** à esquerda do avatar de cada um (canto superior direito), um contador por gaiola: a silhueta simplificada do modelo com o número de almas, a da frente acesa. Os mesmos brilhos azul e vermelho.
+- **Outros players locais:** à esquerda do lugar do avatar de cada um (canto superior direito; ficam ali mesmo quando o avatar vai para a borda), um contador por gaiola: a silhueta simplificada do modelo com o número de almas, a da frente acesa. Os mesmos brilhos azul e vermelho.
 
 ## Capturar
 
@@ -75,11 +75,26 @@ As Gaiolas substituem a Bag of souls: as almas que o Passaguá captura ficam den
 
 Detalhes e migração em [../chicken/controls.md](../chicken/controls.md).
 
-## Avatares dos outros players
+## Avatares dos players
 
-- **Na tela:** sobre a cabeça de cada outro player (local ou de outro navegador) que carrega gaiola, o avatar dele com os contadores em silhueta ao lado.
+Cada boneco tem um único avatar na tela.
+
+### Players locais (09/12)
+
+Código: `lib/pigchicken/avatar-anchor.ts` (puro: lugar, folga e deslize), `components/pigchicken/avatar-follow.ts` (move o botão do avatar), passo por quadro em `parquinho.tsx`; o botão é da página (`chicken-patio.tsx`). Testes: `tests/pigchicken-avatar-anchor.cases.cjs`.
+
+- **Lugar padrão:** o canto superior direito, um por player local (o mesmo botão que abre o Vestiário), na ponta da fileira de inventário de cada um.
+- **Gatilho:** o boneco sai da tela (o meio do corpo passa de uma borda, ou fica atrás do cabeçalho). Vale para todos os players locais, inclusive o primeiro quando a câmera é levada para longe dele (tecla da câmera e arrastar, ou analógico).
+- **Efeito:** o avatar desliza do canto até a borda da tela do lado onde o boneco está, na altura (ou na posição horizontal) dele, com uma seta na cor do player apontando para o boneco, e acompanha o boneco ao longo da borda. O lugar dele no canto fica vazio. Continua sendo o botão do Vestiário.
+- **Retorno:** quando o boneco volta para a tela, o avatar desliza de volta ao canto e a seta some. Para não piscar na beirada, ele só volta com o boneco 14 px para dentro da borda (`AVATAR_FOLLOW.back`).
+- **Deslize:** cerca de um quarto de segundo (`AVATAR_FOLLOW.rate`). Ao entrar no Pátio o avatar já começa no lugar certo, sem deslizar.
+- **O que fica no canto:** a fileira de inventário e os contadores das gaiolas do player não saem do lugar (antes de 09/12 havia um segundo avatar desenhado na borda, com os contadores ao lado, enquanto o do canto continuava lá).
+
+### Players de outros navegadores
+
+- **Na tela:** sobre a cabeça de cada um que carrega gaiola, o avatar dele com os contadores em silhueta ao lado.
 - **Fora da tela:** o avatar fica na borda da tela na direção onde o boneco está, com uma seta, tenha gaiola ou não; os contadores ficam do lado de dentro.
-- **Players locais** (2 a 4) só ganham o avatar de borda; na tela, os contadores deles já estão ao lado do avatar do canto.
+- Eles não têm avatar no canto: o da cabeça e o da borda são o mesmo desenho, um de cada vez.
 
 ## No Pátio online
 
