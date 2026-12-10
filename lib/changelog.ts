@@ -107,6 +107,10 @@ const RECENT = [
         'Em frente à porta de uma casa, o botão de Usar aparece na tela com o rótulo Porta: um toque entra, e de dentro, sai.',
         'Dentro do anel de um portal, o mesmo botão aparece com o rótulo Portal e leva o boneco pelo portal. O aviso sobre o anel continua valendo.',
       ] },
+      { title: 'Pátio: painel do lobby', items: [
+        'No celular, o botão de fechar (X) do painel do lobby aparece sempre, no canto direito; antes ficava cortado para fora do painel.',
+        'O título “Players” saiu do topo do painel. Em telas ainda mais estreitas, os controles do topo (Local / Online, Público e o contador) passam para a linha de baixo, e o X continua no canto.',
+      ] },
     ],
   },
 ]

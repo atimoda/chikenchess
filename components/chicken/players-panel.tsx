@@ -190,17 +190,19 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
       minW={300}
       className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
     >
-      <div data-drag-handle className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
-        <h2 className="text-sm text-white">{t("Players")}</h2>
-        <ModeSwitch mode={lobby.mode} onChange={onMode} />
-        {seats && (
-          <label className={cn("flex items-center gap-1.5 text-[#b9c7b9]", !iOwn && "opacity-50")} title={iOwn ? t("Público: aparece para todos. Privado: só por convite.") : t("Só o dono do lobby abre ou fecha")}>
-            <input type="checkbox" checked={lobby.visibility !== "private"} disabled={!iOwn} onChange={e => onPublic(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
-            {t("Público")}
-          </label>
-        )}
-        <span className="ml-auto text-[#93a79a]" title={seats ? t("Navegadores no lobby") : t("Players locais neste computador")}>{seats ? `${seats.used}/${seats.max}` : `${localPlayers(lobby).length}/${LOCAL_MAX}`}</span>
-        <button type="button" aria-label={t("Fechar")} onClick={onClose} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
+      <div data-drag-handle className="flex shrink-0 items-start gap-2 border-b border-white/10 px-3 py-2.5 sm:gap-3 sm:px-4">
+        {/* the controls wrap onto another line when they do not fit; the close button never leaves the corner */}
+        <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-3">
+          <ModeSwitch mode={lobby.mode} onChange={onMode} />
+          {seats && (
+            <label className={cn("flex items-center gap-1.5 text-[#b9c7b9]", !iOwn && "opacity-50")} title={iOwn ? t("Público: aparece para todos. Privado: só por convite.") : t("Só o dono do lobby abre ou fecha")}>
+              <input type="checkbox" checked={lobby.visibility !== "private"} disabled={!iOwn} onChange={e => onPublic(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
+              {t("Público")}
+            </label>
+          )}
+          <span className="ml-auto text-[#93a79a]" title={seats ? t("Navegadores no lobby") : t("Players locais neste computador")}>{seats ? `${seats.used}/${seats.max}` : `${localPlayers(lobby).length}/${LOCAL_MAX}`}</span>
+        </div>
+        <button type="button" aria-label={t("Fechar")} onClick={onClose} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
       </div>
       {connecting && <p className="shrink-0 border-b border-amber-300/20 bg-amber-300/5 px-4 py-2 text-amber-200">{t("Conectando ao modo online…")}</p>}
 
