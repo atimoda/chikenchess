@@ -60,6 +60,10 @@ const RECENT = [
         'O Synth de mão entra por Suporte (Modo editor → Instrumentos), Baú ou Item solto, e já está na estante da Sala de armas e instrumentos.',
         'Vale para todos os players locais no Parquinho, Templo e Vila. No online, os outros ouvem as notas com o som padrão do Synth.',
       ] },
+      { title: 'Pátio: Modo editor', items: [
+        'No celular e no tablet, os cartões do painel do Modo editor (casas, árvores e todos os elementos) só são arrastados pela miniatura. Tocar no nome ou no resto do cartão e deslizar rola a lista, que antes só rolava pelo espaço estreito entre os cartões.',
+        'Um toque em qualquer parte do cartão de uma casa ou árvore continua abrindo o criador. Com o mouse, o cartão inteiro continua arrastando.',
+      ] },
     ],
   },
   {
