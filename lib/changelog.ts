@@ -5,6 +5,20 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
+    version: '2.26.1',
+    date: '10/12/2026',
+    title: 'Pátio: dentro de uma casa, a tela mostra só quem está dentro',
+    groups: [
+      { title: 'Pátio: casas', items: [
+        'Enquanto o 1º player (o que a câmera segue) está dentro de uma casa, os bonecos que estão do lado de fora deixam de ser desenhados: os outros players locais, os bots e os players de outros navegadores. Antes eles continuavam à vista, por cima do interior.',
+        'Continuam aparecendo os bonecos que estão dentro da mesma casa ou de outra casa aberta nesta tela. Ao sair pela porta, todos voltam a aparecer na hora.',
+        'Some junto o que é desenhado em volta de quem está escondido: nome, avatar sobre a cabeça ou na borda da tela (players de outros navegadores), mira, leque da escala, pente da arma e o arco do Golpe.',
+        'Com o 1º player fora, nada muda: a casa em que outro player local entrou continua aberta e todos os bonecos aparecem.',
+        'Vale em todos os Pátios, nos modos local e online.',
+      ] },
+    ],
+  },
+  {
     version: '2.26.0',
     date: '09/12/2026',
     title: 'Pátio: três instrumentos novos, o Didgeridoo (um drone contínuo moldado pela boca e pela voz), o Harpejji (cordas tocadas por toque num braço em volta dela) e o Synth de mão (o estado do boneco muda o timbre em vez do volume); Notas cromáticas por estado em qualquer instrumento; as bolinhas musicais dos aliens se fundem em bolas de geleia que um tiro de arma estoura; bots com IA no lobby (seguir, musical e danoso, do nível 1 ao 5); e o Modo editor não tira mais ninguém de dentro das casas',
@@ -126,19 +140,6 @@ const RECENT = [
       { title: 'Pátio: Modo editor', items: [
         'No computador, o painel do Modo editor agora abre fixo à direita da tela por padrão, com o Pátio ocupando o espaço ao lado. No celular e no tablet ele continua abrindo flutuante.',
         'Quem já escolheu fixar ou soltar o painel neste navegador continua com a sua escolha; os botões de Fixar no título do painel seguem valendo.',
-      ] },
-    ],
-  },
-  {
-    version: '2.24.1',
-    date: '05/12/2026',
-    title: 'Pátio no celular: o inventário movido não esconde mais os instrumentos fora da tela, e o botão de Usar aparece na porta das casas e nos portais',
-    groups: [
-      { title: 'Pátio: controles de toque', items: [
-        'Inventário: uma barra ou fileira que você arrastou no modo de edição dos controles de toque nunca mais sai da tela. No alinhamento Separado, os instrumentos param na borda esquerda e as armas e os utilitários ficam onde você os deixou; antes, ao pegar um instrumento, ele ia parar fora da tela.',
-        'Quando as duas metades se encontrariam, a barra volta a ser uma fileira só, inteira dentro da tela. Tocar e arrastar as casas continua valendo no lugar em que elas aparecem.',
-        'Em frente à porta de uma casa, o botão de Usar aparece na tela com o rótulo Porta: um toque entra, e de dentro, sai.',
-        'Dentro do anel de um portal, o mesmo botão aparece com o rótulo Portal e leva o boneco pelo portal. O aviso sobre o anel continua valendo.',
       ] },
     ],
   },
