@@ -24,6 +24,7 @@ import { ChalkboardArt } from "./chalkboard-art"
 import { BalustradeArt, BuildingArt } from "./building-art"
 import { BALUSTRADE_FLOOR, buildingSurfaces, normalizeBalustrade, normalizeBuilding } from "@/lib/pigchicken/buildings"
 import { chessStool, chessTop } from "@/lib/pigchicken/chess-table"
+import { tractorColliders } from "@/lib/pigchicken/tractor"
 import { mineActivatorTile } from "@/lib/pigchicken/mine-activator"
 import { mineActivatorStore } from "@/lib/pigchicken/mine-activator-store"
 
@@ -164,6 +165,20 @@ function ChessTableCollider({ el, depth }: { el: LayoutElement; depth: number })
   </>
 }
 
+// a Trator com caçamba (lib/pigchicken/tractor.ts): the trailer one hard outline (its floor between the walls, the
+// walls keep the riders in), the hood and the cab's roof one-way floors. Drawn at its place; while it drives,
+// components/pigchicken/tractor-play.ts moves their boxes (`data-tractor`) to where it is each frame
+function TractorCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const flip = !!el.params.tractor?.flip
+  const { trailer, floors } = useMemo(() => tractorColliders(flip), [flip])
+  return <>
+    <div data-tractor={el.id} data-tractor-part="trailer" data-chicken-id={`${el.id}:trailer`} data-chicken-depth={depth} data-chicken-world-box={`${el.x + trailer.x},${el.y + trailer.y},${trailer.w},${trailer.h}`}
+      data-chicken-shape={trailer.poly.map(([x, y]) => `${x},${y}`).join(" ")} data-chicken-hard data-chicken-nearby className="absolute" />
+    <div data-tractor={el.id} data-tractor-part="floors" data-chicken-id={`${el.id}:cab`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
+      data-chicken-line={floors.map(line => line.map(([x, y]) => `${x},${y}`).join(" ")).join("|")} data-chicken-nearby className="absolute" />
+  </>
+}
+
 // An Ativador de grid de campo minado: its tile is a solid block while it can be filled (small and untouchable while
 // it waits, it is none), so a player stands on it and slams its options
 function MineActivatorCollider({ el, depth }: { el: LayoutElement; depth: number }) {
@@ -209,6 +224,7 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         // a Mesa de chickenchess: the table is hard (a slam with Chocar lands on its top), the stools are platforms
         if (el.kind === "chesstable") return <ChessTableCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "mineactivator") return <MineActivatorCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "tractor") return <TractorCollider key={el.id} el={el} depth={depth} />
         // a Suporte de item's table: a platform to stand on and climb
         // (inside a house, only whoever is in there stands on it)
         if (el.kind === "rack") {
