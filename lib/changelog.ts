@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.26.0',
     date: '09/12/2026',
-    title: 'Pátio: três instrumentos novos, o Didgeridoo (um drone contínuo moldado pela boca e pela voz), o Harpejji (cordas tocadas por toque num braço em volta dela) e o Synth de mão (o estado do boneco muda o timbre em vez do volume); Notas cromáticas por estado em qualquer instrumento; as bolinhas musicais dos aliens se fundem em bolas de geleia que um tiro de arma estoura; e bots com IA no lobby (seguir, musical e danoso, do nível 1 ao 5)',
+    title: 'Pátio: três instrumentos novos, o Didgeridoo (um drone contínuo moldado pela boca e pela voz), o Harpejji (cordas tocadas por toque num braço em volta dela) e o Synth de mão (o estado do boneco muda o timbre em vez do volume); Notas cromáticas por estado em qualquer instrumento; as bolinhas musicais dos aliens se fundem em bolas de geleia que um tiro de arma estoura; bots com IA no lobby (seguir, musical e danoso, do nível 1 ao 5); e o Modo editor não tira mais ninguém de dentro das casas',
     groups: [
       { title: 'Pátio: bolas de notas', items: [
         'Uma nota rebatida que bate em outra bolinha musical (uma que ainda vem do alien, outra rebatida ou uma bola já formada) gruda nela: as duas viram uma bola maior, com um efeito de geleia enquanto uma afunda na outra.',
@@ -70,6 +70,15 @@ const RECENT = [
         'Danoso: além de seguir, vai até as armas de fogo por perto (Pistola, Submetralhadora, Rifle, Escopeta, Sniper, Lança-foguetes), pega, equipa e atira em aliens, zumbis e mortos-vivos que ele vê; recarrega sozinho.',
         'Vale em qualquer Pátio, no Local e no Online (lá os outros veem o bot como uma das galinhas deste computador).',
       ] },
+      { title: 'Pátio: Modo editor dentro das casas', items: [
+        'Ligar o Modo editor não tira mais ninguém de dentro da casa: quem está no interior continua lá, com a casa aberta, e dá para arrastar um Suporte, Item solto, Baú ou portal direto para dentro dela.',
+        'Com o Modo editor ligado, a porta continua funcionando: Usar em frente a ela entra e sai da casa.',
+        'Vale em todos os Pátios, para todos os players locais e no online.',
+      ] },
+      { title: 'Pátio: painel do lobby', items: [
+        'No celular, o botão de fechar (X) do painel do lobby aparece sempre, no canto direito; antes ficava cortado para fora do painel.',
+        'O título “Players” saiu do topo do painel. Em telas ainda mais estreitas, os controles do topo (Local / Online, Público e o contador) passam para a linha de baixo, e o X continua no canto.',
+      ] },
     ],
   },
   {
@@ -106,10 +115,6 @@ const RECENT = [
         'Quando as duas metades se encontrariam, a barra volta a ser uma fileira só, inteira dentro da tela. Tocar e arrastar as casas continua valendo no lugar em que elas aparecem.',
         'Em frente à porta de uma casa, o botão de Usar aparece na tela com o rótulo Porta: um toque entra, e de dentro, sai.',
         'Dentro do anel de um portal, o mesmo botão aparece com o rótulo Portal e leva o boneco pelo portal. O aviso sobre o anel continua valendo.',
-      ] },
-      { title: 'Pátio: painel do lobby', items: [
-        'No celular, o botão de fechar (X) do painel do lobby aparece sempre, no canto direito; antes ficava cortado para fora do painel.',
-        'O título “Players” saiu do topo do painel. Em telas ainda mais estreitas, os controles do topo (Local / Online, Público e o contador) passam para a linha de baixo, e o X continua no canto.',
       ] },
     ],
   },

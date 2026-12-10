@@ -58,7 +58,7 @@ export function setHouseEditing(on: boolean) {
   listeners.forEach(fn => fn())
 }
 
-/** everyone of this browser is outside again (another Pátio, the Modo editor) */
+/** everyone of this browser is outside again (another Pátio) */
 export function clearHouseRooms() {
   if (!inside.size && !doors.size) return
   inside.clear(); doors = new Set(); doorBy = new Map()
