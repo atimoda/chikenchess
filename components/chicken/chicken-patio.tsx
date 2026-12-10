@@ -250,6 +250,7 @@ export function ChickenPatio() {
     return out
   })
   // this browser's lobby (its local players and their devices), or a new one; the globe's portal says local or online
+  // (online while nothing was chosen there, with a game server to join)
   useEffect(() => {
     // an invite into a live room (?room=) enters online
     const entry = new URLSearchParams(window.location.search).get("room") ? "online" : loadEntryMode()
@@ -314,6 +315,14 @@ export function ChickenPatio() {
     setEditActive(editorOn)
   }, [editorOn])
   const [editHint, setEditHint] = useState(false)
+  // the Globe button asks "Voltar ao globo?" before leaving the Pátio
+  const [globeAsk, setGlobeAsk] = useState(false)
+  useEffect(() => {
+    if (!globeAsk) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setGlobeAsk(false) }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [globeAsk])
   const [saveOpen, setSaveOpen] = useState(false)
   const [openOpen, setOpenOpen] = useState(false)
   const [person, setPerson] = useState<PatioPersonCard | null>(null)
@@ -986,19 +995,25 @@ export function ChickenPatio() {
     <main data-disable-text-selection className="fixed inset-0 overflow-hidden bg-[#05060c] text-[#dfe8df]" style={mainStyle}>
       {/* the header's strip, behind the world: a press between its buttons is not a shot. The buttons themselves are
           in front of everything the world draws over the characters (front elements, the Grade de blocos' faces) */}
-      <div aria-hidden="true" data-chicken-ignore className="absolute inset-x-0 top-0 z-[120] h-14" style={headerTop} />
-      <header className={cn("pointer-events-none @container absolute inset-x-0 top-0 z-[206] flex items-center gap-2 bg-transparent px-4 py-2.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] [&>*]:pointer-events-auto", dock.top > 0 && "h-14 bg-[#05060c]")} style={{ "--city-neon": "var(--primary)", ...headerTop } as React.CSSProperties}>
+      <div aria-hidden="true" data-chicken-ignore className={cn("absolute inset-x-0 top-0 z-[120] h-14", !dock.top && "mobile:h-11")} style={headerTop} />
+      <header className={cn("pointer-events-none @container absolute inset-x-0 top-0 z-[206] flex items-center gap-(--header-gap) bg-transparent px-4 py-2.5 [--header-gap:0.5rem] mobile:p-1 mobile:[--header-gap:0.25rem] [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] [&>*]:pointer-events-auto", dock.top > 0 && "h-14 bg-[#05060c]")} style={{ "--city-neon": "var(--primary)", ...headerTop } as React.CSSProperties}>
+        {/* on a phone or tablet (the mobile variant) the buttons are 4px apart, and 4px from the screen's edges */}
         {/* on a wide screen (the header's own width, so the docked Modo editor counts) three groups: this one, the
             centered one (Editar to Grade de blocos) and the rest; on a narrower one, the same row as on a phone */}
-        <div className="contents pointer-events-none! [&>*]:pointer-events-auto @min-[1100px]:flex @min-[1100px]:min-w-0 @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:gap-2">
-        {/* the same Globe button as the chess matches' header */}
+        <div className="contents pointer-events-none! [&>*]:pointer-events-auto @min-[1100px]:flex @min-[1100px]:min-w-0 @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:gap-(--header-gap)">
+        {/* the same Globe button as the chess matches' header; here it asks before leaving */}
         <Button
-          asChild
+          type="button"
           variant="outline"
           size="icon"
+          aria-label={t("Voltar ao globo")}
+          aria-haspopup="dialog"
+          aria-expanded={globeAsk}
+          title={t("Voltar ao globo")}
+          onClick={() => setGlobeAsk(v => !v)}
           className="shrink-0 text-[var(--city-neon)] hover:text-white hover:bg-[var(--city-neon)] hover:border-[var(--city-neon)] hover:shadow-[0_0_10px_var(--city-neon)] active:bg-black/70 active:text-[var(--city-neon)] active:border-[var(--city-neon)] focus-visible:text-[var(--city-neon)] transition-all"
         >
-          <Link href="/" aria-label={t("Voltar ao globo")} title={t("Voltar ao globo")}><GlobeGridIcon maskId="patio" /></Link>
+          <GlobeGridIcon maskId="patio" />
         </Button>
         <button type="button" aria-label={t("Playgrounds")} aria-pressed={openOpen} title={t("Playgrounds")} onClick={() => setOpenOpen(v => !v)} className={cn("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", openOpen ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
           <FolderOpen className="h-4 w-4" />
@@ -1022,9 +1037,9 @@ export function ChickenPatio() {
         }} />
         </div>
         {/* on a phone the buttons scroll sideways instead of pushing the avatar off screen */}
-        <div className="ml-auto flex min-w-0 items-center gap-2 overflow-x-auto [&>*]:shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @min-[1100px]:contents">
+        <div className="ml-auto flex min-w-0 items-center gap-(--header-gap) overflow-x-auto [&>*]:shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @min-[1100px]:contents">
         {/* centered on the screen; when it does not fit, one button's room from the rest */}
-        <div className="contents [&>*]:shrink-0 @min-[1100px]:mx-7 @min-[1100px]:flex @min-[1100px]:shrink-0 @min-[1100px]:items-center @min-[1100px]:gap-2">
+        <div className="contents [&>*]:shrink-0 @min-[1100px]:mx-7 @min-[1100px]:flex @min-[1100px]:shrink-0 @min-[1100px]:items-center @min-[1100px]:gap-(--header-gap)">
         <div className="relative">
           <button
             type="button"
@@ -1060,7 +1075,7 @@ export function ChickenPatio() {
           <Grid3x3 className="h-4 w-4" />
         </button>}
         </div>
-        <div className="contents [&>*]:shrink-0 [&>*]:pointer-events-auto @min-[1100px]:pointer-events-none! @min-[1100px]:flex @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:justify-end @min-[1100px]:gap-2">
+        <div className="contents [&>*]:shrink-0 [&>*]:pointer-events-auto @min-[1100px]:pointer-events-none! @min-[1100px]:flex @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:justify-end @min-[1100px]:gap-(--header-gap)">
         <button type="button" aria-label={t("Escalas")} aria-pressed={scalesOpen} title={t("Escalas dos instrumentos")} onClick={() => { setScalesOpen(v => !v); setItemsOpen(false); setPqOpen(false); setCatalogOpen(false) }} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", scalesOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
           <Music className="h-4 w-4" />
         </button>
@@ -1102,6 +1117,19 @@ export function ChickenPatio() {
           )
         })}
       </div>
+      {globeAsk && (
+        <>
+          {/* a press outside closes it, and is not a shot */}
+          <div aria-hidden="true" data-chicken-ignore className="fixed inset-0 z-[329]" onClick={() => setGlobeAsk(false)} />
+          <div role="dialog" aria-label={t("Back to the globe?")} className="fixed left-1/2 top-1/2 z-[330] w-[min(16rem,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-primary/50 bg-[#101713] p-4 text-center font-mono text-[11px] text-[#dfe8df] shadow-lg">
+            <p className="text-sm font-bold text-white">{t("Back to the globe?")}</p>
+            <div className="mt-3 flex justify-center gap-2">
+              <Link href="/" autoFocus className="inline-flex h-8 items-center rounded-md border border-primary bg-primary px-4 font-bold text-[#05060c]">{t("Sim")}</Link>
+              <button type="button" onClick={() => setGlobeAsk(false)} className="h-8 rounded-md border border-white/20 px-4">{t("Não")}</button>
+            </div>
+          </div>
+        </>
+      )}
       {toast && (
         <div role="status" className="pointer-events-none fixed left-1/2 top-16 z-[330] max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg border border-amber-300/40 bg-black/80 px-4 py-2 text-center font-mono text-xs text-amber-100 backdrop-blur animate-in fade-in">
           {toast}

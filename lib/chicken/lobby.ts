@@ -7,6 +7,7 @@
 import type { ChickenLook } from './look-art'
 import { t as tr } from '../i18n'
 import { sortDevices, isPadDevice, type InputDeviceId } from './input-devices'
+import { gameServerAvailable } from './game-server'
 
 // an online lobby holds 13 browsers; each computer has at most 4 local players (in Local mode too)
 export const LOBBY_MAX = 13
@@ -313,9 +314,14 @@ export function saveLobby(s: LobbyState) {
   try { window.localStorage.setItem(STORE, JSON.stringify(s)) } catch { /* storage unavailable */ }
 }
 
-// how the globe's portal sends her to the Pátio: a local lobby (default) or the open online one
+// how she enters the Pátio: the open online lobby or a local one. The globe's portal keeps the choice; while nothing
+// was chosen it is online, wherever there is a game server to join, and local where there is none
+export const defaultEntryMode = (): LobbyMode => (gameServerAvailable() ? 'online' : 'local')
 export function loadEntryMode(): LobbyMode {
-  try { return window.localStorage.getItem(MODE_STORE) === 'online' ? 'online' : 'local' } catch { return 'local' }
+  try {
+    const saved = window.localStorage.getItem(MODE_STORE)
+    return saved === 'online' || saved === 'local' ? saved : defaultEntryMode()
+  } catch { return defaultEntryMode() }
 }
 export function saveEntryMode(mode: LobbyMode) {
   try { window.localStorage.setItem(MODE_STORE, mode) } catch { /* storage unavailable */ }
