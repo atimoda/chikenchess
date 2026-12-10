@@ -41,6 +41,11 @@ const RECENT = [
         'Parada, andando, correndo ou pulando, ela só toca notas da escala da zona: a casa de fora toca a nota da escala mais próxima. Chocando ou Planando (no ar segurando o pulo), todas as notas cromáticas ficam liberadas.',
         'O Harpejji entra por Suporte (Modo editor → Instrumentos), Baú ou Item solto, e já está na Sala de armas e instrumentos. Cordas e Trastes do braço ficam em Escalas → Harpejji → Forma.',
       ] },
+      { title: 'Pátio: painel do Modo editor', items: [
+        'O painel do Modo editor agora abre fixo em qualquer aparelho: embaixo nas telas em pé (celular e tablet na vertical, janela estreita) e à direita nas telas largas (desktop, celular e tablet deitados). Antes, no celular e no tablet ele abria flutuante.',
+        'Girar o aparelho com o painel aberto leva o painel para o lado da nova orientação. Escolher outro lado nos botões do título vale só para a orientação em que você está; soltar o painel (flutuante) vale nas duas.',
+        'Quem já fixou, soltou ou redimensionou o painel neste navegador continua com o que escolheu. Vale nos modos local e online.',
+      ] },
       { title: 'Pátio: Notas cromáticas', items: [
         'Novo ajuste em Itens → Música, para qualquer instrumento: Notas cromáticas. Desligado, uma nota fora da escala da zona toca a nota da escala mais próxima. Ligado, o instrumento toca tudo o que a escala dele tem, como antes.',
         'O ajuste também pode mudar por estado em Itens → Dinâmica pelo estado (por exemplo, ligado só Chocando).',

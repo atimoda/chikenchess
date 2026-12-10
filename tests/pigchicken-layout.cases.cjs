@@ -734,3 +734,47 @@ test('Baixíssima leaves out only the scenery that is decoration', () => {
     assert.equal(L.isDecorOnly(el(kind)), false, kind)
   assert.equal(L.isDecorOnly(el('pole', { depth: 0.5 })), false, 'Postes keep their wires, which are floors')
 })
+
+// the Modo editor's docked panel: where it opens and what is remembered
+const D = loadTs('lib/pigchicken/editor-dock-pref.ts')
+
+test('nothing chosen: docked, at the right of a wide screen and at the bottom of an upright one', () => {
+  for (const saved of [null, undefined, 'x', {}, { on: 'yes', w: 300 }, { on: true }]) assert.deepEqual(D.parseDockPref(saved), D.DEFAULT_DOCK_PREF)
+  const p = D.DEFAULT_DOCK_PREF
+  assert.equal(p.on, true)
+  // a desktop window, a phone lying down, a square window
+  assert.equal(D.dockSideOf(p, D.tallScreen(1440, 900)), 'right')
+  assert.equal(D.dockSideOf(p, D.tallScreen(844, 390)), 'right')
+  assert.equal(D.dockSideOf(p, D.tallScreen(800, 800)), 'right')
+  // a phone and a tablet held upright, a narrow desktop window
+  assert.equal(D.dockSideOf(p, D.tallScreen(390, 844)), 'bottom')
+  assert.equal(D.dockSideOf(p, D.tallScreen(820, 1180)), 'bottom')
+  assert.equal(D.dockSideOf(p, D.tallScreen(700, 900)), 'bottom')
+})
+
+test('what was saved wins, floating included; an older save gets its side for the upright screen', () => {
+  assert.deepEqual(D.parseDockPref({ on: false, w: 340, side: 'top', h: 200, tall: 'right' }), { on: false, w: 340, side: 'top', h: 200, tall: 'right' })
+  // saved before the upright screen had a side of its own
+  assert.deepEqual(D.parseDockPref({ on: true, w: 340, side: 'right', h: 200 }), { on: true, w: 340, side: 'right', h: 200, tall: 'bottom' })
+  assert.deepEqual(D.parseDockPref({ on: true, w: 340, side: 'top', h: 200 }), { on: true, w: 340, side: 'top', h: 200, tall: 'top' })
+  assert.deepEqual(D.parseDockPref({ on: false, w: 340, side: 'bottom' }), { on: false, w: 340, side: 'bottom', h: 260, tall: 'bottom' })
+  // a side that doesn't exist
+  assert.deepEqual(D.parseDockPref({ on: true, w: 300, side: 'left', h: 260, tall: 'up' }), D.DEFAULT_DOCK_PREF)
+})
+
+test("a side's button: its own side undocks, another one docks there, for this way of holding the screen only", () => {
+  let p = D.DEFAULT_DOCK_PREF
+  // upright: to the top; the wide screen keeps the right
+  p = D.chooseDockSide(p, true, 'top')
+  assert.deepEqual([p.on, D.dockSideOf(p, true), D.dockSideOf(p, false)], [true, 'top', 'right'])
+  // wide: to the bottom; the upright screen keeps the top
+  p = D.chooseDockSide(p, false, 'bottom')
+  assert.deepEqual([p.on, D.dockSideOf(p, true), D.dockSideOf(p, false)], [true, 'top', 'bottom'])
+  // the side it is at lets it go, and the sides stay as they were
+  p = D.chooseDockSide(p, false, 'bottom')
+  assert.deepEqual([p.on, D.dockSideOf(p, true), D.dockSideOf(p, false)], [false, 'top', 'bottom'])
+  // floating: the button docks it again
+  p = D.chooseDockSide(p, true, 'top')
+  assert.deepEqual([p.on, D.dockSideOf(p, true), D.dockSideOf(p, false)], [true, 'top', 'bottom'])
+  assert.deepEqual(D.DEFAULT_DOCK_PREF, { on: true, w: 300, side: 'right', h: 260, tall: 'bottom' })
+})
