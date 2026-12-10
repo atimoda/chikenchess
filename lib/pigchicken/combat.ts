@@ -184,7 +184,8 @@ export const CALLBACK_GUARD = 0.5 // s after letting one out before a press on t
 // beam stop at it (default yes); notes: the instruments' notes stop at it (default no, they go through); rebate: the
 // notes (rebated ones and the instruments') bounce off it and play
 // topsAt: a shaped one's tops at x (the lines of its outline that face up), where the falling things land (box-tops.ts)
-export type Box = { l: number; t: number; r: number; b: number; solid?: boolean; shots?: boolean; notes?: boolean; rebate?: SurfaceRebate; occludedAt?: (x: number, y: number) => boolean; topsAt?: (x: number) => number[] }
+// hard: an Objeto duro, which the characters cannot pass through from any side (a bot goes round it)
+export type Box = { l: number; t: number; r: number; b: number; solid?: boolean; hard?: boolean; shots?: boolean; notes?: boolean; rebate?: SurfaceRebate; occludedAt?: (x: number, y: number) => boolean; topsAt?: (x: number) => number[] }
 export const boxContains = (box: Box, x: number, y: number) =>
   x >= box.l && x <= box.r && y >= box.t && y <= box.b && !box.occludedAt?.(x, y)
 // refill: seconds the gradual auto reload has counted toward the next shots coming back (reset whenever it is used).
@@ -4224,6 +4225,8 @@ export function createCombat() {
     get peckZone() { return peck && !held() ? { angle: peck.angle, reach: peck.reach, arc: Math.min(160, Math.max(0, items.peck.meleeArc)) * DEG, hit: peck.hit } : null },
     // the item she stands on that grab would take (drawn with a blue outline)
     get hover() { return hover },
+    // whether the active player may take this item from the ground now (not theirs yet, in their room, not just dropped): a bot's choice
+    takeable(p: Pickup) { return canTake(p) },
     get hoverOwned() { return hoverOwned },
     // grab on the hovered item swaps (inventory full) instead of taking it into a free slot
     get hoverSwaps() { return hover?.owned.cage ? cages.length >= CAGES_MAX : !(hover ? roomFor(hover.owned.item) : room()) && !inv.some(o => o.item === hover?.owned.item) },

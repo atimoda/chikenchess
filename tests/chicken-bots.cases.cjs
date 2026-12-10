@@ -1,0 +1,283 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { loadTs } = require('./helpers/music.cjs')
+const L = loadTs('lib/chicken/lobby.ts')
+const B = loadTs('lib/chicken/bot-brain.ts')
+const S = loadTs('lib/pigchicken/bot-sense.ts')
+const { DEFAULT_ITEMS } = loadTs('lib/pigchicken/items.ts')
+
+const start = (devices = ['kb1', 'kb2', 'mouse', 'pad0']) => L.createLobby({ name: 'Titi' }, devices, 1000)
+const ok = r => { assert.equal(r.ok, true, r.reason); return r.state }
+// a fixed "random": always the middle of every range
+const mid = () => 0.5
+const body = (x, y = 500, extra = {}) => ({ x, y, vx: 0, grounded: true, ...extra })
+const sense = (extra = {}) => ({ me: body(0), leader: body(0), ground: 500, items: [], foes: [], armed: false, empty: false, origin: { x: 0, y: 440 }, range: 1000, minHold: 0, ...extra })
+// runs the brain for a while and gathers what it pressed
+function run(mode, level, s, seconds, rand = mid, brain = B.createBotBrain(rand)) {
+  const dt = 1 / 60, seen = { left: 0, right: 0, run: 0, jump: 0, fire: 0, grab: 0, reload: 0, crouch: 0, presses: 0 }, aims = []
+  let was = false, lost = false
+  for (let t = 0; t < seconds; t += dt) {
+    const out = B.botStep(brain, typeof s === 'function' ? s(t) : s, mode, level, dt, rand)
+    for (const k of Object.keys(seen)) if (out.actions[k]) seen[k]++
+    if (out.actions.fire && !was) { seen.presses++; aims.push(out.aim) }
+    was = !!out.actions.fire
+    lost = lost || out.lost
+  }
+  return { seen, aims, lost, brain }
+}
+
+test('Add bot brings a local player that is a bot: following, at the starting level, with no device', () => {
+  let s = start()
+  const r = L.addBotPlayer(s, 2000); s = ok(r)
+  assert.equal(r.player.kind, 'local')
+  assert.equal(r.player.name, 'Bot 1')
+  assert.deepEqual(r.player.inputs, [])
+  assert.deepEqual(L.activeBot(r.player), { mode: 'follow', level: L.BOT_LEVEL_START })
+  // the first player keeps every device, and still owns the lobby
+  assert.deepEqual(s.players[0].inputs, ['kb1', 'kb2', 'mouse', 'pad0'])
+  assert.equal(s.ownerId, s.players[0].id)
+  // bots count among the local players of this computer
+  s = ok(L.addBotPlayer(s, 3000)); s = ok(L.addBotPlayer(s, 4000))
+  assert.equal(L.localPlayers(s).length, L.LOCAL_MAX)
+  assert.equal(L.addBotPlayer(s, 5000).ok, false)
+  assert.equal(L.addLocalPlayer(s, 5000).ok, false)
+  assert.deepEqual(L.localPlayers(s).slice(1).map(p => p.name), ['Bot 1', 'Bot 2', 'Bot 3'])
+})
+
+test('the Bot column cycles a local player: off, follow, musical, damage, off; its devices go back to the first player', () => {
+  let s = start()
+  const r = L.addLocalPlayer(s, 2000); s = ok(r)
+  const id = r.player.id
+  assert.deepEqual(r.player.inputs, ['pad0'])
+  assert.equal(L.activeBot(r.player), null)
+  s = ok(L.setEditor(s, s.ownerId, id, true))
+  const modes = []
+  for (let i = 0; i < 4; i++) { s = ok(L.cycleBot(s, id)); modes.push(L.activeBot(s.players[1])?.mode ?? 'off') }
+  assert.deepEqual(modes, ['follow', 'musical', 'damage', 'off'])
+  // as a bot it gave its gamepad back and lost Edit mode; off again it has none until one is given
+  assert.deepEqual(s.players[1].inputs, [])
+  assert.deepEqual(s.players[0].inputs, ['kb1', 'kb2', 'mouse', 'pad0'])
+  assert.equal(L.canEditPatio(s, id), false)
+  s = ok(L.assignDevice(s, 'pad0', id))
+  assert.deepEqual(s.players[1].inputs, ['pad0'])
+  // the first player is never a bot
+  assert.equal(L.cycleBot(s, s.players[0].id).ok, false)
+})
+
+test('a bot takes no device and no Edit mode, and a new device never goes to it', () => {
+  let s = start(['kb1', 'mouse'])
+  const r = L.addBotPlayer(s, 2000); s = ok(r)
+  const id = r.player.id
+  assert.equal(L.assignDevice(s, 'mouse', id).ok, false)
+  assert.equal(L.setEditor(s, s.ownerId, id, true).ok, false)
+  s = L.adoptDevices(s, ['kb1', 'mouse', 'pad0'])
+  assert.deepEqual(s.players[1].inputs, [])
+  assert.ok(s.players[0].inputs.includes('pad0'))
+  // the owner removes it like any player
+  s = ok(L.removePlayer(s, s.ownerId, id))
+  assert.equal(s.players.length, 1)
+})
+
+test('the level beside the icon goes 1 to 5 and round, and is kept while the bot is off', () => {
+  let s = start()
+  const r = L.addBotPlayer(s, 2000); s = ok(r)
+  const id = r.player.id, seen = []
+  for (let i = 0; i < 5; i++) { s = L.cycleBotLevel(s, id); seen.push(L.activeBot(s.players[1]).level) }
+  assert.deepEqual(seen, [4, 5, 1, 2, 3])
+  s = L.cycleBotLevel(s, id)
+  for (let i = 0; i < 3; i++) s = ok(L.cycleBot(s, id)) // musical, damage, off
+  assert.equal(L.activeBot(s.players[1]), null)
+  // off: the number does nothing
+  assert.equal(L.cycleBotLevel(s, id).players[1].bot.level, 4)
+  s = ok(L.cycleBot(s, id))
+  assert.deepEqual(L.activeBot(s.players[1]), { mode: 'follow', level: 4 })
+})
+
+test('which items each mode goes for: instruments for the musical one, firearms for the damaging one', () => {
+  const kind = id => S.botItemKind(id, DEFAULT_ITEMS[id])
+  const firearms = Object.keys(DEFAULT_ITEMS).filter(id => kind(id) === 'firearm').sort()
+  assert.deepEqual(firearms, ['launcher', 'pistol', 'pump', 'rifle', 'smg', 'sniper'])
+  for (const id of ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'hangdrum', 'harmonica']) assert.equal(kind(id), 'instrument', id)
+  for (const id of ['bat', 'passagua', 'bow', 'grenade', 'cage', 'key', 'mjolnir', 'boomerang', 'cardsRed', 'cardsBlue', 'hook', 'maryjane', 'peck']) assert.equal(kind(id), null, id)
+  assert.equal(S.botWants('follow'), null)
+  assert.equal(S.botWants('musical'), 'instrument')
+  assert.equal(S.botWants('damage'), 'firearm')
+})
+
+test('the enemies a bot shoots: aliens, zombies and the undead that got up; never dummies, the dead or the converted', () => {
+  const t = (kind, extra = {}) => ({ kind, deadT: 0, state: 'walk', hp: 10, ...extra })
+  assert.equal(S.botFoe(t('alien')), true)
+  assert.equal(S.botFoe(t('zombie')), true)
+  assert.equal(S.botFoe(t('undead', { data: { phase: 'walk' } })), true)
+  assert.equal(S.botFoe(t('undead', { data: { phase: 'down' } })), false)
+  assert.equal(S.botFoe(t('dummy')), false)
+  assert.equal(S.botFoe(t('button')), false)
+  assert.equal(S.botFoe(t('alien', { deadT: 0.2 })), false)
+  assert.equal(S.botFoe(t('alien', { state: 'converted' })), false)
+  assert.equal(S.botFoe(t('alien', { shield: 1 })), false)
+})
+
+test('a wall between the bot and an enemy stops its shots; a note only stops at what stops notes', () => {
+  const wall = { l: 90, r: 110, t: 0, b: 200 }
+  assert.equal(S.shotBlocked([wall], 0, 100, 300, 100, false), true)
+  assert.equal(S.shotBlocked([wall], 0, 100, 80, 100, false), false)
+  assert.equal(S.shotBlocked([wall], 0, 300, 300, 300, false), false)
+  assert.equal(S.shotBlocked([{ ...wall, shots: false }], 0, 100, 300, 100, false), false)
+  assert.equal(S.shotBlocked([wall], 0, 100, 300, 100, true), false)
+  assert.equal(S.shotBlocked([{ ...wall, notes: true }], 0, 100, 300, 100, true), true)
+  // straight up through a floor
+  assert.equal(S.shotBlocked([{ l: -50, r: 50, t: 40, b: 60 }], 0, 100, 0, 0, false), true)
+})
+
+test('following: it rests near the player, goes after them once they leave its gap, and keeps more distance than a chick', () => {
+  assert.ok(B.BOT_FOLLOW.gap[0] > 100 && B.BOT_FOLLOW.offset > 70)
+  // beside the player: no walking toward anything (a step of its own does not count as running)
+  const near = run('follow', 3, sense({ leader: body(60) }), 3)
+  assert.equal(near.seen.run, 0)
+  // the player far to the right: it walks right, and runs (far beyond level 3's running distance)
+  const far = run('follow', 3, sense({ leader: body(1200) }), 3)
+  assert.ok(far.seen.right > 60 && far.seen.left === 0)
+  assert.ok(far.seen.run > 60)
+  assert.equal(far.seen.fire + far.seen.grab, 0)
+  // level 1 takes it easy: at the same distance it only walks
+  const calm = run('follow', 1, sense({ leader: body(700) }), 3)
+  const quick = run('follow', 5, sense({ leader: body(700) }), 3)
+  assert.equal(calm.seen.run, 0)
+  assert.ok(quick.seen.run > 60)
+})
+
+test('following: it jumps, again and again in the air, to get up to where the player is, and drops through the floor to get down', () => {
+  let grounded = true
+  // the player on a platform above: jumps (presses with gaps between them: each one a new jump or wing beat)
+  const up = run('follow', 4, t => sense({ me: body(0, 500, { grounded: t < 0.5 || (grounded = false) }), leader: body(120, 200) }), 4)
+  assert.ok(up.seen.jump > 30)
+  // the player below, the bot on a floating floor: Agachar + Pular with no direction
+  const down = run('follow', 4, sense({ me: body(0, 200), leader: body(60, 500) }), 5)
+  assert.ok(down.seen.crouch > 0 && down.seen.jump > 0)
+  // on the main ground there is nothing to drop through
+  const flat = run('follow', 4, sense({ me: body(0, 500), leader: body(60, 700) }), 5)
+  assert.equal(flat.seen.crouch, 0)
+})
+
+test('lost: far away for a while, the caller drops it beside the player', () => {
+  assert.equal(run('follow', 3, sense({ leader: body(4000) }), 2).lost, false)
+  assert.equal(run('follow', 3, sense({ leader: body(4000) }), 4).lost, true)
+})
+
+test('musical: it goes for an instrument on the ground, takes it once offered, and then plays phrases of notes', () => {
+  // an instrument to the left, the player to the right: the instrument first
+  const go = run('musical', 3, sense({ leader: body(900), items: [{ x: -300, y: 500, offered: false }] }), 1.5)
+  assert.ok(go.seen.left > 60 && go.seen.right === 0 && go.seen.grab === 0)
+  // standing on it: Pegar, in presses
+  const take = run('musical', 3, sense({ items: [{ x: 2, y: 500, offered: true }] }), 1.5)
+  assert.ok(take.seen.grab > 0 && take.seen.grab < 60)
+  // on the table over it (the item just below, out of reach): it gets down; under the one it lies on: it jumps up
+  const over = run('musical', 3, sense({ me: body(0, 444), items: [{ x: 2, y: 500, offered: false }] }), 4)
+  assert.ok(over.seen.crouch > 0 && over.seen.grab === 0)
+  const under = run('musical', 3, sense({ items: [{ x: 2, y: 444, offered: false }] }), 4)
+  assert.ok(under.seen.jump > 0)
+  // too far for its level: it stays with the player
+  const ignore = run('musical', 1, sense({ leader: body(900), items: [{ x: -600, y: 500, offered: false }] }), 3)
+  assert.ok(ignore.seen.right > 0 && ignore.seen.left === 0)
+  // a follow bot never goes for items
+  assert.equal(run('follow', 5, sense({ items: [{ x: 2, y: 500, offered: true }] }), 2).seen.grab, 0)
+  // with the instrument in the hand: notes, aimed in the upper half, each one a step away from the last
+  let n = 0
+  const rand = () => (n = (n * 9301 + 49297) % 233280) / 233280
+  const play = run('musical', 3, sense({ armed: true }), 20, rand, B.createBotBrain(rand))
+  assert.ok(play.seen.presses >= 10)
+  assert.ok(play.aims.every(a => a !== null && a <= 0.31 && a >= -Math.PI - 0.31 || a > Math.PI - 0.31))
+  assert.ok(new Set(play.aims.map(a => a.toFixed(2))).size > 5)
+  // with an enemy in sight the notes go at it
+  const at = run('musical', 3, sense({ armed: true, foes: [{ id: 7, x: 400, y: 440, clear: true }] }), 10)
+  assert.ok(at.aims.length > 3 && at.aims.every(a => Math.abs(a) < 0.3))
+})
+
+test('damage: it goes for a firearm, and with it shoots the nearest enemy it can hit', () => {
+  const take = run('damage', 3, sense({ items: [{ x: 2, y: 500, offered: true }] }), 1.5)
+  assert.ok(take.seen.grab > 0)
+  // nothing to shoot at: not a shot
+  assert.equal(run('damage', 5, sense({ armed: true }), 5).seen.fire, 0)
+  // an enemy to the left, at the height of its item: the aim turns there, then shots
+  const foe = { id: 3, x: -500, y: 440, clear: true }
+  const shoot = run('damage', 3, sense({ armed: true, foes: [foe] }), 6)
+  assert.ok(shoot.seen.presses >= 3)
+  assert.ok(shoot.aims.every(a => Math.abs(Math.abs(a) - Math.PI) < 0.2))
+  // behind a wall, out of its sight or beyond the item's range: no shot
+  assert.equal(run('damage', 3, sense({ armed: true, foes: [{ ...foe, clear: false }] }), 6).seen.fire, 0)
+  assert.equal(run('damage', 1, sense({ armed: true, foes: [{ ...foe, x: -900 }] }), 6).seen.fire, 0)
+  assert.equal(run('damage', 5, sense({ armed: true, range: 300, foes: [foe] }), 6).seen.fire, 0)
+  // a weapon that shoots once per press: taps, many more of them than the long holds of an automatic one
+  const taps = run('damage', 5, sense({ armed: true, auto: false, foes: [foe] }), 6), holds = run('damage', 5, sense({ armed: true, auto: true, foes: [foe] }), 6)
+  assert.ok(taps.seen.presses > holds.seen.presses * 2 && taps.seen.presses > 25, `${taps.seen.presses} ${holds.seen.presses}`)
+  // out of shots: Recarregar, no firing
+  const dry = run('damage', 3, sense({ armed: true, empty: true, foes: [foe] }), 3)
+  assert.ok(dry.seen.reload >= 1 && dry.seen.fire === 0)
+  // a follow bot never shoots
+  assert.equal(run('follow', 5, sense({ armed: true, foes: [foe] }), 5).seen.fire, 0)
+})
+
+test('the levels: each one reacts sooner, shoots more and aims better than the one before', () => {
+  const foe = { id: 3, x: 400, y: 440, clear: true }
+  const shots = [1, 2, 3, 4, 5].map(level => run('damage', level, sense({ armed: true, foes: [foe] }), 12).seen.fire)
+  for (let i = 1; i < shots.length; i++) assert.ok(shots[i] > shots[i - 1], `level ${i + 1}: ${shots}`)
+  const notes = [1, 2, 3, 4, 5].map(level => run('musical', level, sense({ armed: true }), 20).seen.presses)
+  for (let i = 1; i < notes.length; i++) assert.ok(notes[i] > notes[i - 1], `level ${i + 1}: ${notes}`)
+  // level 1 gives few shots; level 5 is on the trigger most of the time
+  assert.ok(shots[0] < 12 * 60 * 0.08 && shots[4] > 12 * 60 * 0.7, String(shots))
+  const levels = B.BOT_LEVELS
+  assert.equal(levels.length, L.BOT_LEVEL_MAX)
+  for (let i = 1; i < levels.length; i++) {
+    assert.ok(levels[i].react[1] < levels[i - 1].react[1] && levels[i].runFar < levels[i - 1].runFar)
+    assert.ok(levels[i].aimErr < levels[i - 1].aimErr && levels[i].sight > levels[i - 1].sight && levels[i].seek > levels[i - 1].seek)
+    assert.ok(levels[i].shotRest[1] < levels[i - 1].shotRest[1] && levels[i].noteRest[1] < levels[i - 1].noteRest[1])
+  }
+})
+
+test('only an Objeto duro is in a bot\'s way up or down: its whole stretch, side by side pieces joined', () => {
+  const boxes = [
+    { l: 100, r: 300, t: 300, b: 320, hard: true }, { l: 300, r: 520, t: 300, b: 320, hard: true },
+    { l: 600, r: 800, t: 300, b: 320, solid: true }, // a floor that lets her through
+    { l: 0, r: 2000, t: 100, b: 120, hard: true }, // above where it is going
+  ]
+  assert.deepEqual(S.roofOver(boxes, 200, 440, 300), { l: 100, r: 520 })
+  assert.equal(S.roofOver(boxes, 700, 440, 300), null)
+  assert.equal(S.roofOver(boxes, 60, 440, 300), null)
+  // the one over the place it goes to is not in the way
+  assert.equal(S.roofOver(boxes, 200, 280, 200), null)
+  assert.deepEqual(S.floorUnder(boxes, 400, 300), { l: 100, r: 520 })
+  assert.equal(S.floorUnder(boxes, 700, 300), null)
+  assert.equal(S.floorUnder(boxes, 400, 500), null)
+})
+
+test('in the air it beats its wings as it starts to fall, in short presses', () => {
+  const up = vy => run('follow', 4, sense({ me: body(0, 400, { grounded: false, vy }), leader: body(100, 100) }), 0.8).seen.jump
+  // still going up fast: a beat now would only cut the jump short
+  assert.equal(up(-400), 0)
+  const falling = up(60)
+  assert.ok(falling > 8 && falling < 40, String(falling))
+})
+
+test('under an Objeto duro it walks past its nearer end, goes straight up there and only then over to the place', () => {
+  const roof = { l: -200, r: 600 }
+  const brain = B.createBotBrain(mid)
+  const base = { leader: body(100, 200), roofOver: (x, from, to) => (x >= roof.l && x <= roof.r && to <= 300 && from >= 300 ? roof : null) }
+  // under it: toward the left end (the nearer one), no jumping on the way
+  const a = run('follow', 4, sense({ ...base, me: body(0) }), 1, mid, brain)
+  assert.ok(a.seen.left > 40 && a.seen.right === 0 && a.seen.jump === 0)
+  assert.equal(brain.route.x, roof.l - B.BOT_FOLLOW.edge)
+  // past the end: up, with no walking back under it
+  const b = run('follow', 4, sense({ ...base, me: body(roof.l - B.BOT_FOLLOW.edge) }), 1, mid, brain)
+  assert.ok(brain.rise && b.seen.jump > 0 && b.seen.right === 0)
+  // above the place: over to it
+  const c = run('follow', 4, sense({ ...base, me: body(roof.l - B.BOT_FOLLOW.edge, 150, { grounded: false, vy: 50 }) }), 1, mid, brain)
+  assert.ok(!brain.rise && c.seen.right > 0)
+})
+
+test('jumping from the same height again and again, it walks aside before the next try', () => {
+  const brain = B.createBotBrain(mid)
+  const out = run('follow', 5, sense({ leader: body(100, 200) }), 6, mid, brain)
+  // (level 5 jumps at once each time it lands: after the tries, a walk aside)
+  assert.ok(out.seen.jump > 0 && out.seen.left + out.seen.right > 20)
+  assert.ok(brain.search.n >= 1)
+})

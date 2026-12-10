@@ -1,6 +1,8 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { loadTs } = require('./helpers/music.cjs')
+const { loadTs, memoryStorage } = require('./helpers/music.cjs')
+// a game server to join (read once, when lib/chicken/game-server.ts loads)
+process.env.NEXT_PUBLIC_GAME_SERVER_URL = 'wss://game.test'
 const L = loadTs('lib/chicken/lobby.ts')
 const D = loadTs('lib/chicken/input-devices.ts')
 const { defaultChickenControls } = loadTs('lib/chicken/controls.ts')
@@ -200,4 +202,23 @@ test('each player gets a color of their own, kept while they stay; a newcomer ta
   const next = L.moveLocalsTo(s, { id: 'x', createdAt: 5, roster: [host] }, 9000)
   assert.equal(new Set(next.players.map(p => p.color)).size, next.players.length)
   assert.equal(next.players[0].color, L.PLAYER_COLORS[0])
+})
+
+test('she enters the Pátio online until the switch of the portal says otherwise', () => {
+  assert.equal(L.defaultEntryMode(), 'online')
+  // no browser storage at all
+  assert.equal(L.loadEntryMode(), 'online')
+  const memory = new Map(), previous = globalThis.window
+  globalThis.window = { localStorage: memoryStorage(memory) }
+  try {
+    assert.equal(L.loadEntryMode(), 'online')
+    L.saveEntryMode('local')
+    assert.equal(L.loadEntryMode(), 'local')
+    L.saveEntryMode('online')
+    assert.equal(L.loadEntryMode(), 'online')
+    memory.set([...memory.keys()][0], 'anything else')
+    assert.equal(L.loadEntryMode(), 'online')
+  } finally {
+    if (previous === undefined) delete globalThis.window; else globalThis.window = previous
+  }
 })
