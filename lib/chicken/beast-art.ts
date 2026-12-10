@@ -50,7 +50,8 @@ const scaled = (f: Frame, inner: string) => `<g transform="scale(${f.s})">${inne
 
 // ---------- the chain on Pig's cuffs ----------
 const CHAIN = { ring: '#6b6a75', edge: '#4c4b55', hi: '#9d9ca8', cuff: '#3d3b45', cuffHi: '#55535f', rivet: '#a3a1ad' }
-function chainLinks(path: P[], link = 34, scale = 1.35) {
+// (whole: the last link is closed, not the broken one of Pig's cuffs)
+function chainLinks(path: P[], link = 34, scale = 1.35, c: { ring: string; edge: string; hi: string } = CHAIN, whole = false) {
   const pts: P[] = [path[0]]
   let acc = 0
   for (let i = 1; i < path.length; i++) {
@@ -62,16 +63,16 @@ function chainLinks(path: P[], link = 34, scale = 1.35) {
   }
   let out = ''
   for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i], b = pts[i + 1], m = lerp(a, b, 0.5), g = ang(a, b), last = i === pts.length - 2
+    const a = pts[i], b = pts[i + 1], m = lerp(a, b, 0.5), g = ang(a, b), last = !whole && i === pts.length - 2
     if (i % 2 === 0) {
       const rx = link * 0.68, ry = link * 0.4
       const arc = `M${fx(rx * 0.55)} ${fx(-ry * 0.95)} A ${fx(rx)} ${fx(ry)} 0 1 0 ${fx(rx * 0.8)} ${fx(ry * 0.7)}`
       out += last
-        ? at(m, g, `<path d="${arc}" stroke="${CHAIN.edge}" stroke-width="${8 * scale}" fill="none" stroke-linecap="round"/><path d="${arc}" stroke="${CHAIN.ring}" stroke-width="${4.4 * scale}" fill="none" stroke-linecap="round"/>`)
-        : at(m, g, `<ellipse rx="${fx(rx)}" ry="${fx(ry)}" stroke="${CHAIN.edge}" stroke-width="${8 * scale}" fill="none"/><ellipse rx="${fx(rx)}" ry="${fx(ry)}" stroke="${CHAIN.ring}" stroke-width="${4.4 * scale}" fill="none"/>`)
+        ? at(m, g, `<path d="${arc}" stroke="${c.edge}" stroke-width="${8 * scale}" fill="none" stroke-linecap="round"/><path d="${arc}" stroke="${c.ring}" stroke-width="${4.4 * scale}" fill="none" stroke-linecap="round"/>`)
+        : at(m, g, `<ellipse rx="${fx(rx)}" ry="${fx(ry)}" stroke="${c.edge}" stroke-width="${8 * scale}" fill="none"/><ellipse rx="${fx(rx)}" ry="${fx(ry)}" stroke="${c.ring}" stroke-width="${4.4 * scale}" fill="none"/>`)
     } else {
       const h = link * 0.62
-      out += at(m, g, `<path d="M${fx(-h)} 0 L ${fx(h)} 0" stroke="${CHAIN.edge}" stroke-width="${9 * scale}" stroke-linecap="round"/><path d="M${fx(-h * 0.7)} ${fx(-1.6 * scale)} L ${fx(h * 0.7)} ${fx(-1.6 * scale)}" stroke="${CHAIN.hi}" stroke-width="${2 * scale}" stroke-linecap="round"/>`)
+      out += at(m, g, `<path d="M${fx(-h)} 0 L ${fx(h)} 0" stroke="${c.edge}" stroke-width="${9 * scale}" stroke-linecap="round"/><path d="M${fx(-h * 0.7)} ${fx(-1.6 * scale)} L ${fx(h * 0.7)} ${fx(-1.6 * scale)}" stroke="${c.hi}" stroke-width="${2 * scale}" stroke-linecap="round"/>`)
     }
   }
   return out
@@ -80,11 +81,13 @@ const cuff = (p: P, deg: number, w = 40, h = 84) => at(p, deg, `<rect x="${-w / 
   [-0.3, 0, 0.3].map(f => `<circle cx="${fx(w * 0.12)}" cy="${fx(f * h)}" r="4.6" fill="${CHAIN.rivet}"/>`).join(''))
 
 // ---------- Pig ----------
-type PigStyle = { id: string; label: string; skin: string; snout: string; inner: string; cheek: string; vest: string; hoof: string; nostril: string; white: string; pupil: string; brow: string; mouth: string; tongue: string; belt?: string; wool?: string; flop?: boolean }
+type PigStyle = { id: string; label: string; skin: string; snout: string; inner: string; cheek: string; vest: string; hoof: string; nostril: string; white: string; pupil: string; brow: string; mouth: string; tongue: string; belt?: string; wool?: string; flop?: boolean; name?: string; banker?: boolean }
 export const PIG_STYLES: PigStyle[] = [
   { id: 'rosa', label: msg('Rosa'), skin: '#f4917f', snout: '#f9c2a4', inner: '#e86c5b', cheek: '#ec6467', vest: '#d93d1d', hoof: '#5a2b28', nostril: '#8a3437', white: '#fbe9cf', pupil: '#2e1613', brow: '#5b2a22', mouth: '#7b1e27', tongue: '#df5a5e' },
   { id: 'hampshire', label: msg('Hampshire'), skin: '#2e2d34', snout: '#4a4851', inner: '#45434c', cheek: '#6d4c58', vest: '#d93d1d', hoof: '#1d1c21', nostril: '#141317', white: '#fbe9cf', pupil: '#1a1517', brow: '#141317', mouth: '#4a1218', tongue: '#c9545a', belt: '#efe8dc' },
   { id: 'mangalica', label: msg('Mangalica'), skin: '#ecd19c', snout: '#4f3832', inner: '#d9b578', cheek: '#e7a27f', vest: '#d93d1d', hoof: '#33231f', nostril: '#1f1412', white: '#fbf1dc', pupil: '#2e1613', brow: '#7a5a3a', mouth: '#6e2a24', tongue: '#d4625a', wool: '#cfac6a', flop: true },
+  // the Porco capitalista: a paler pig that comes dressed as a banker (BANKER below); his clothes fit every pig
+  { id: 'capitalista', label: msg('Capitalista'), name: msg('Porco capitalista'), skin: '#f9b3a8', snout: '#fdd6c6', inner: '#ee8d84', cheek: '#f0868a', vest: '#d93d1d', hoof: '#4a2622', nostril: '#8a3437', white: '#fbe9cf', pupil: '#2e1613', brow: '#4a2019', mouth: '#7b1e27', tongue: '#df5a5e', banker: true },
 ]
 const PIG = {
   head: 'M300 40 C 395 38, 462 100, 470 190 C 476 282, 410 346, 300 348 C 196 350, 124 290, 128 205 C 130 115, 200 42, 300 40 Z',
@@ -107,14 +110,26 @@ const woolOf = (s: PigStyle) => {
 }
 function pigHead(s: PigStyle) {
   const { defs, wool } = woolOf(s)
+  // the banker looks down on everyone: heavy lids, brows drawn to the snout, a closed smirk and a jowl
+  const lid = shade(s.skin, 0.07), eN = s.banker ? uidOf('ln') : '', eF = s.banker ? uidOf('lf') : ''
+  const lids = s.banker
+    ? `<clipPath id="${eN}"><ellipse cx="306" cy="170" rx="36" ry="39"/></clipPath><path d="M262 124 L 350 124 L 350 166 L 262 142 Z" fill="${lid}" clip-path="url(#${eN})"/>` +
+      `<clipPath id="${eF}"><ellipse cx="394" cy="144" rx="22" ry="30"/></clipPath><path d="M366 108 L 420 108 L 420 126 L 366 140 Z" fill="${lid}" clip-path="url(#${eF})"/>`
+    : ''
+  const brows = s.banker
+    ? `<path d="M256 112 C 284 110, 312 122, 340 142" stroke="${s.brow}" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M368 126 C 380 112, 398 104, 416 104" stroke="${s.brow}" stroke-width="9" fill="none" stroke-linecap="round"/>`
+    : `<path d="M262 100 C 270 88, 284 84, 298 88" stroke="${s.brow}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M360 86 C 370 78, 384 80, 394 90" stroke="${s.brow}" stroke-width="7" fill="none" stroke-linecap="round"/>`
+  const mouth = s.banker
+    ? `<path d="M214 298 C 262 334, 330 340, 392 324" stroke="${shade(s.skin, 0.12)}" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.75"/>` +
+      `<path d="M296 252 C 310 284, 348 298, 384 284" stroke="${s.mouth}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M292 244 C 288 252, 292 260, 300 262" stroke="${s.mouth}" stroke-width="5" fill="none" stroke-linecap="round"/>`
+    : `<path d="M316 246 C 332 254, 352 262, 374 266 C 380 288, 370 306, 350 307 C 330 307, 318 282, 316 246 Z" fill="${s.mouth}"/><path d="M328 286 C 340 278, 360 280, 370 293 C 362 305, 344 310, 334 301 Z" fill="${s.tongue}"/>`
   return defs + `<path d="${PIG.head}" fill="${s.skin}"/>${wool('M300 40 C 395 38, 462 100, 470 190 L 300 190 L 128 205 C 130 115, 200 42, 300 40 Z')}` +
     `<path d="M282 56 C 278 38, 290 26, 304 28 C 298 36, 298 46, 302 54 Z M300 52 C 304 34, 318 22, 332 26 C 322 34, 318 44, 318 54 Z" fill="${s.skin}"/>` +
     `<path d="${PIG.earFar}" fill="${s.skin}"/>${wool(PIG.earFar)}<path d="${PIG.earFarIn}" stroke="${s.inner}" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.7"/>` +
     `<ellipse cx="254" cy="234" rx="33" ry="16" fill="${s.cheek}" opacity="0.85"/>` +
     `<ellipse cx="306" cy="170" rx="36" ry="39" fill="${s.white}"/><ellipse cx="322" cy="176" rx="13" ry="17" fill="${s.pupil}"/><circle cx="317" cy="168" r="4.2" fill="#fff"/>` +
     `<ellipse cx="394" cy="144" rx="22" ry="30" fill="${s.white}"/><ellipse cx="401" cy="151" rx="9" ry="14" fill="${s.pupil}"/><circle cx="398" cy="144" r="3" fill="#fff"/>` +
-    `<path d="M262 100 C 270 88, 284 84, 298 88" stroke="${s.brow}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M360 86 C 370 78, 384 80, 394 90" stroke="${s.brow}" stroke-width="7" fill="none" stroke-linecap="round"/>` +
-    `<path d="M316 246 C 332 254, 352 262, 374 266 C 380 288, 370 306, 350 307 C 330 307, 318 282, 316 246 Z" fill="${s.mouth}"/><path d="M328 286 C 340 278, 360 280, 370 293 C 362 305, 344 310, 334 301 Z" fill="${s.tongue}"/>` +
+    lids + brows + mouth +
     `<ellipse cx="420" cy="222" rx="58" ry="50" fill="${s.snout}"/><ellipse cx="398" cy="226" rx="10" ry="17" transform="rotate(-8 398 226)" fill="${s.nostril}"/><ellipse cx="441" cy="220" rx="10" ry="17" transform="rotate(-8 441 220)" fill="${s.nostril}"/>` +
     (s.flop ? `<path d="${PIG.earNearFlop}" fill="${s.skin}"/>${wool(PIG.earNearFlop)}` : `<path d="${PIG.earNear}" fill="${s.skin}"/><path d="${PIG.earNearIn}" fill="${s.inner}"/>`)
 }
@@ -133,22 +148,86 @@ function pigArms(s: PigStyle) {
     back: armFrom(f, PIG_REST, 56, shade(s.belt ?? s.skin, 0.06), hoof(shade(s.hoof, 0.06)), 22, cuffArt, chain),
   }
 }
+// ---------- the banker's clothes (the Porco capitalista comes in them; they cover the skin, so every pig can wear them) ----------
+const BANKER = { cloth: '#272b3d', stripe: '#4b5170', lapel: '#363b54', dark: '#1a1d2a', shirt: '#f6f3ea', fold: '#dcd7c9', tie: '#2f9e52', tieDark: '#1f7a3c', hat: '#1b1d28', hatHi: '#33374a', hoof: '#3b2422', shoe: '#14151c', cigar: '#7a4a2a', leaf: '#5c351c', ash: '#c2bdb5', ember: '#ff7a2e' }
+const GOLD = { ring: '#e3b23c', edge: '#9c6c10', hi: '#ffe59a' }
+const BANKER_BODY = {
+  hem: 'M40 618 C 180 664, 380 668, 540 610 L 540 780 L 40 780 Z',
+  shirt: 'M274 346 L 398 332 L 381 548 Z',
+  lapelL: 'M274 346 L 230 362 L 246 408 L 216 422 L 381 548 Z',
+  lapelR: 'M398 332 L 432 344 L 426 388 L 452 396 L 381 548 Z',
+  collarL: 'M284 344 L 334 350 L 320 394 Z',
+  collarR: 'M394 332 L 350 348 L 368 390 Z',
+  knot: 'M330 350 L 358 346 L 362 378 L 336 382 Z',
+  blade: 'M338 380 L 361 376 L 396 488 L 378 520 L 350 494 Z',
+  front: 'M381 548 C 388 592, 398 624, 408 652',
+  pocket: 'M194 430 L 202 400 L 214 418 L 224 396 L 236 426 Z',
+}
+function bankerTorso() {
+  const pin = uidOf('pin'), body = uidOf('bk'), tie = uidOf('tie'), B = BANKER, Y = BANKER_BODY
+  return `<defs><pattern id="${pin}" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(7)"><path d="M13 0 L 13 26" stroke="${B.stripe}" stroke-width="2.6"/></pattern>` +
+    `<clipPath id="${body}"><path d="${PIG.body}"/></clipPath><clipPath id="${tie}"><path d="${Y.blade}"/></clipPath></defs>` +
+    `<path d="${PIG.body}" fill="${B.cloth}"/><path d="${PIG.body}" fill="url(#${pin})"/>` +
+    `<path d="${Y.hem}" fill="${B.dark}" clip-path="url(#${body})"/>` +
+    `<path d="${Y.shirt}" fill="${B.shirt}"/><g clip-path="url(#${body})"><path d="${Y.lapelL}" fill="${B.lapel}"/><path d="${Y.lapelR}" fill="${B.lapel}"/></g>` +
+    `<path d="${Y.blade}" fill="${B.tie}"/><g clip-path="url(#${tie})"><path d="M330 420 L 400 392 M336 462 L 406 434 M344 504 L 414 476" stroke="${B.tieDark}" stroke-width="12"/></g>` +
+    `<path d="${Y.knot}" fill="${B.tieDark}"/><path d="${Y.collarL}" fill="${B.shirt}"/><path d="${Y.collarR}" fill="${B.fold}"/>` +
+    `<path d="M352 440 L 382 432" stroke="${GOLD.ring}" stroke-width="7" stroke-linecap="round"/>` +
+    `<path d="${Y.front}" stroke="${B.dark}" stroke-width="5" fill="none" stroke-linecap="round"/>` +
+    [[378, 574], [386, 616]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="${GOLD.edge}"/><circle cx="${x - 1.5}" cy="${y - 1.5}" r="7.5" fill="${GOLD.ring}"/>`).join('') +
+    `<path d="M190 432 L 240 426" stroke="${B.dark}" stroke-width="5" stroke-linecap="round"/><path d="${Y.pocket}" fill="${B.shirt}"/>`
+}
+// the sleeves: a shirt cuff with a gold link at each wrist; the near hoof holds a pocket watch by its chain
+function bankerArms() {
+  const f = PIG_FRAME, B = BANKER, hoof = (c: string) => scaled(f, `<path d="${PIG.handHoof}" fill="${c}"/>`)
+  const cuffArt = scaled(f, `<rect x="-24" y="-30" width="26" height="60" rx="7" fill="${B.shirt}"/><circle cx="-11" cy="13" r="6.5" fill="${GOLD.edge}"/><circle cx="-12" cy="12" r="4.6" fill="${GOLD.ring}"/>`)
+  const watch = scaled(f, chainLinks([[0, 0], [-10, 36], [-8, 76], [4, 112]], 19, 0.72, GOLD, true) +
+    `<g transform="translate(10 146)"><rect x="-7" y="-40" width="14" height="14" rx="4" fill="${GOLD.edge}"/><circle r="31" fill="${GOLD.edge}"/><circle r="27" fill="${GOLD.ring}"/><circle r="20" fill="#fffaf0"/><path d="M0 -13 L 0 0 L 9 6" stroke="${B.dark}" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`)
+  return {
+    front: armFrom(f, PIG_FRONT, 52, B.cloth, hoof(B.hoof), 22, cuffArt, watch),
+    back: armFrom(f, PIG_REST, 56, shade(B.cloth, 0.08), hoof(shade(B.hoof, 0.06)), 22, cuffArt),
+  }
+}
+// a top hat, worn tilted back over the head (drawn over the face: the ears come out from under its brim)
+const bankerHat = () => `<g transform="translate(300 52) rotate(-8) scale(1.1) translate(-292 -50)"><ellipse cx="292" cy="50" rx="134" ry="22" fill="${BANKER.hat}"/>` +
+  `<path d="M212 46 C 210 6, 206 -26, 200 -52 C 250 -66, 334 -66, 384 -52 C 378 -26, 374 6, 372 46 Q 292 66 212 46 Z" fill="${BANKER.hat}"/>` +
+  `<path d="M212 46 Q 292 66 372 46 L 374 14 Q 292 34 210 14 Z" fill="${GOLD.ring}"/><ellipse cx="292" cy="-52" rx="92" ry="13" fill="${BANKER.hatHi}"/>` +
+  `<path d="M228 -32 C 230 -4, 232 6, 233 12" stroke="${BANKER.hatHi}" stroke-width="9" fill="none" stroke-linecap="round"/></g>`
+// a gold monocle over the big eye, its chain hanging down to the collar
+const bankerMonocle = () => `<path d="M272 202 C 244 248, 254 312, 296 352" stroke="${GOLD.ring}" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="1 9"/>` +
+  `<circle cx="306" cy="170" r="44" fill="#cfeeff" opacity="0.22"/><circle cx="306" cy="170" r="44" stroke="${GOLD.edge}" stroke-width="11" fill="none"/><circle cx="306" cy="170" r="44" stroke="${GOLD.ring}" stroke-width="6.5" fill="none"/>` +
+  `<path d="M282 150 C 288 140, 298 134, 308 132" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.75"/>`
+// a lit cigar at the corner of the mouth
+const bankerCigar = () => at([338, 288], 13, `<rect x="0" y="-12" width="112" height="24" rx="11" fill="${BANKER.cigar}"/><path d="M14 -12 L 14 12 M62 -12 L 62 12 M84 -12 L 84 12" stroke="${BANKER.leaf}" stroke-width="3"/>` +
+  `<rect x="30" y="-12" width="17" height="24" fill="${GOLD.ring}"/><rect x="36" y="-12" width="5" height="24" fill="#c2301f"/>` +
+  `<path d="M98 -12 L 104 -12 A 11 12 0 0 1 104 12 L 98 12 Z" fill="${BANKER.ash}"/><rect x="94" y="-12" width="6" height="24" fill="${BANKER.ember}"/>`)
+
 function pigParts(s: PigStyle): Record<ChickenSlot, ChickenArtVariant> {
   const f = PIG_FRAME, { defs, wool } = woolOf(s), back = shade(s.belt ?? s.skin, 0.18)
-  const hand = toRig(f, PIG_FRONT[2]), shoulder = toRig(f, PIG_ARM[0])
+  const hand = toRig(f, PIG_FRONT[2]), shoulder = toRig(f, PIG_ARM[0]), mouth = toRig(f, [345, 284])
+  const b = !!s.banker, cloth = BANKER.dark
   return {
-    comb: { label: msg('Sem crista'), svg: '' },
-    wattle: { label: msg('Sem barbela'), svg: '' },
-    beak: { label: msg('Focinho'), svg: '', mouth: toRig(f, [345, 284]) },
+    comb: b ? { label: msg('Cartola'), svg: '', over: inFrame(f, bankerHat()) } : { label: msg('Sem chapéu'), svg: '' },
+    wattle: b ? { label: msg('Monóculo de ouro'), svg: inFrame(f, bankerMonocle()) } : { label: msg('Sem óculos'), svg: '' },
+    beak: b ? { label: msg('Charuto'), svg: inFrame(f, bankerCigar()), mouth } : { label: msg('Sem charuto'), svg: '', mouth },
     neck: { label: msg('Sem pescoço'), svg: '' },
     face: { get label() { return tr('Cabeça de porco {style}', { style: tr(s.label).toLowerCase() }) }, ownEyes: true, svg: inFrame(f, pigHead(s)) },
-    torso: { get label() { return tr('Corpo de porco {style} com colete', { style: tr(s.label).toLowerCase() }) }, svg: inFrame(f, defs + `<path d="${PIG.body}" fill="${s.skin}"/>${wool(PIG.body)}` + (s.belt ? `<path d="${PIG.belt}" fill="${s.belt}"/>` : '') + `<path d="${PIG.vestL}" fill="${s.vest}"/><path d="${PIG.vestR}" fill="${s.vest}"/>`) },
-    wing: { label: msg('Braços com algemas'), back, backPath: capsule(shoulder, hand, 7.5), arms: pigArms(s), hand, holdDrop: 16, svg: '' },
+    torso: b
+      ? { label: msg('Terno risca de giz com gravata'), svg: inFrame(f, bankerTorso()) }
+      : { get label() { return tr('Corpo de porco {style} com colete', { style: tr(s.label).toLowerCase() }) }, svg: inFrame(f, defs + `<path d="${PIG.body}" fill="${s.skin}"/>${wool(PIG.body)}` + (s.belt ? `<path d="${PIG.belt}" fill="${s.belt}"/>` : '') + `<path d="${PIG.vestL}" fill="${s.vest}"/><path d="${PIG.vestR}" fill="${s.vest}"/>`) },
+    wing: b
+      ? { label: msg('Mangas de terno com relógio de bolso'), back: shade(BANKER.cloth, 0.18), backPath: capsule(shoulder, hand, 7.5), arms: bankerArms(), hand, holdDrop: 16, svg: '' }
+      : { label: msg('Braços com algemas'), back, backPath: capsule(shoulder, hand, 7.5), arms: pigArms(s), hand, holdDrop: 16, svg: '' },
     tail: { label: msg('Rabinho enrolado'), swing: 0.6, svg: inFrame(f, `<path d="${PIG.tail}" stroke="${s.skin}" stroke-width="15" fill="none" stroke-linecap="round"/>`) },
-    legs: {
-      label: msg('Pernas de porco'), front: { drum: s.skin, shank: s.skin }, back: { drum: shade(s.skin, 0.12), shank: shade(s.skin, 0.12) },
-      shape: { thigh: 18, tib: 18, shin: 17, dxFront: 1, dxBack: -36, foot: `<path d="M-9 -2 C -8 -6, 9 -6, 10 -2 L 11 6 L 2 6 L 0.5 2 L -1 6 L -10 6 Z" fill="${s.hoof}"/>` },
-    },
+    legs: b
+      ? {
+        label: msg('Calça social e sapatos de verniz'), front: { drum: cloth, shank: cloth }, back: { drum: shade(cloth, 0.2), shank: shade(cloth, 0.2) },
+        shape: { thigh: 18, tib: 18, shin: 17, dxFront: 1, dxBack: -36, foot: `<path d="M-10 -3 C -9 -7, 5 -8, 11 -4 C 17 -2, 20 2, 19 6 L -10 6 Z" fill="${BANKER.shoe}"/><path d="M5 -3 C 10 -2, 14 0, 16 3" stroke="#5b6078" stroke-width="1.6" fill="none" stroke-linecap="round"/><rect x="-10" y="4.6" width="29" height="1.6" rx="0.8" fill="#6b4a2a"/>` },
+      }
+      : {
+        label: msg('Pernas de porco'), front: { drum: s.skin, shank: s.skin }, back: { drum: shade(s.skin, 0.12), shank: shade(s.skin, 0.12) },
+        shape: { thigh: 18, tib: 18, shin: 17, dxFront: 1, dxBack: -36, foot: `<path d="M-9 -2 C -8 -6, 9 -6, 10 -2 L 11 6 L 2 6 L 0.5 2 L -1 6 L -10 6 Z" fill="${s.hoof}"/>` },
+      },
   }
 }
 
@@ -258,9 +337,19 @@ const FOX_SHORT: Record<string, string> = {
 // ---------- the breeds ----------
 export type BeastClass = 'porco' | 'raposa'
 export const BEAST_BREEDS = [
-  ...PIG_STYLES.map(s => ({ id: `porco-${s.id}`, get label() { return s.id === 'rosa' ? 'Pig' : tr('Pig {style}', { style: tr(s.label) }) }, cat: 'porcos', klass: 'porco' as BeastClass, parts: pigParts(s) })),
+  ...PIG_STYLES.map(s => ({ id: `porco-${s.id}`, get label() { return s.id === 'rosa' ? 'Pig' : s.name ? tr(s.name) : tr('Pig {style}', { style: tr(s.label) }) }, cat: 'porcos', klass: 'porco' as BeastClass, parts: pigParts(s) })),
   ...FOX_STYLES.map(s => ({ id: `raposa-${s.id}`, get label() { return s.id === 'vermelha' ? 'Ken' : tr('Ken {style}', { style: tr(FOX_SHORT[s.id] ?? s.label) }) }, cat: 'raposas', klass: 'raposa' as BeastClass, parts: foxParts(s) })),
 ]
+// the Vestiário's names for a pig's or a fox's parts (the chicken's comb, wattle and beak hold a pig's hat, glasses and
+// cigar) and where each part sits in rest pose, for its cropped thumbnail (`hat`: the head with a hat on)
+export const BEAST_SLOT_LABEL: Record<BeastClass, Partial<Record<ChickenSlot, string>>> = {
+  porco: { comb: msg('Chapéu'), wattle: msg('Óculos'), beak: msg('Boca'), wing: msg('Braços'), tail: msg('Rabo') },
+  raposa: { wing: msg('Braços'), tail: msg('Rabo') },
+}
+export const BEAST_VIEW: Record<BeastClass, Partial<Record<ChickenSlot, string>> & { head: string; hat: string }> = {
+  porco: { head: '-84 -226 116 116', hat: '-90 -254 130 130', comb: '-90 -254 130 130', face: '-84 -226 116 116', wattle: '-66 -218 80 80', beak: '-50 -184 84 84', wing: '-104 -152 152 152', torso: '-100 -152 144 144', tail: '-126 -94 52 52', legs: '-98 -104 110 110' },
+  raposa: { head: '-58 -234 104 104', hat: '-58 -234 104 104', face: '-58 -234 104 104', wing: '-52 -150 100 100', torso: '-54 -152 106 106', tail: '-114 -152 118 118', legs: '-46 -100 80 106' },
+}
 /** The species class of a breed or part variant id: the chickens' are 'galinha', the people's (humanoid.ts) 'humano'. */
 export function variantClass(id: string): 'galinha' | 'humano' | BeastClass {
   return id.startsWith('porco-') ? 'porco' : id.startsWith('raposa-') ? 'raposa' : id.startsWith('humano-') ? 'humano' : 'galinha'

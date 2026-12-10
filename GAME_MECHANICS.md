@@ -27,6 +27,7 @@
 | Pintinhos: espécie de ave menor, estilos de cor, bots que seguem a galinha, captura como almas e Pátio online | [Pintinhos](docs/mechanics/chicken/chicks.md) |
 | Raças de galinha do Vestiário (Caipira, Galinha-d'angola, Onagadori, Sedosa, Polonesa, Sebright, Ayam Cemani): peças, raridade, origem e pintinho de cada uma | [Raças de galinha](docs/mechanics/chicken/breeds.md) |
 | Personagens Pig (porco) e Ken (raposa): raças do Vestiário, estilos, classe da espécie, desenho no esqueleto da galinha; painéis Personagem e Ajustes; limites do inventário por categoria | [Personagens](docs/mechanics/chicken/characters.md) |
+| Porco capitalista (raça de porco que já vem de cartola, monóculo, charuto e terno) e roupas que servem em qualquer porco; nomes das seções e miniaturas do Vestiário com porco ou raposa; avatar de cabeça por classe | [Porco capitalista](docs/mechanics/chicken/pig-banker.md) |
 | Boneco humanoide (classe Humano): mulher, homem, crianças e zumbis no Vestiário, esqueleto próprio, caminhadas, pulo correndo, expressões por situação e fala no chat, editor Humanoide (admin), peças avulsas e pessoas sorteadas, itens na mão e Pontos Hum, Soco, Kids, coluna Hum e Hit-area | [Boneco humanoide](docs/mechanics/chicken/humanoid.md) |
 | Pátio: mundo, limites e botão Sol, parallax, portais, árvores, trampolim, volume e desempenho | [Mundo do Pátio](docs/mechanics/patio/world.md) |
 | Pátio: Vila dos Telhados, criador de casas, pisos das fachadas, entrar nas casas pela porta (cômodo, andares, fachada que esconde quem está dentro, tiros que ficam no cômodo) | [Vila e casas](docs/mechanics/patio/houses.md) |
@@ -135,7 +136,8 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Galinha: point and click](docs/mechanics/chicken/point-and-click.md) | 8 KB |
 | [Galinha: paredes, teto, plataformas por baixo e fios](docs/mechanics/chicken/climbing.md) | 17 KB |
 | [Pintinhos: espécie, estilos, IA de seguir, captura e online](docs/mechanics/chicken/chicks.md) | 6 KB |
-| [Personagens: Pig e Ken](docs/mechanics/chicken/characters.md) | 23 KB |
+| [Personagens: Pig e Ken](docs/mechanics/chicken/characters.md) | 29 KB |
+| [Porco capitalista e as roupas dos porcos](docs/mechanics/chicken/pig-banker.md) | 5 KB |
 | [Boneco humanoide (classe Humano)](docs/mechanics/chicken/humanoid.md) | 14 KB |
 | [Criativo e persistência](docs/mechanics/creative.md) | 14 KB |
 | [Editor de variações](docs/mechanics/editor.md) | 15 KB |

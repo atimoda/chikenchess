@@ -55,7 +55,7 @@ export function babySkins(klass: BabyClass): { id: string; label: string }[] {
   return CHICK_STYLES.filter(s => s.kind === 'realista').map(s => ({ id: s.id, label: s.label }))
 }
 // the skin a baby starts with: the one closest to the adult's look
-const PIG_BABY: Record<string, string> = { 'porco-rosa': 'rosa', 'porco-hampshire': 'preto', 'porco-mangalica': 'caramelo' }
+const PIG_BABY: Record<string, string> = { 'porco-rosa': 'rosa', 'porco-hampshire': 'preto', 'porco-mangalica': 'caramelo', 'porco-capitalista': 'rosa' }
 const CHICK_BABY: Record<string, string> = { sedosa: 'creme', polonesa: 'preto', sebright: 'caramelo', cemani: 'preto' }
 export function defaultBabySkin(look: ChickenLook): string {
   const k = babyClassOf(look)
