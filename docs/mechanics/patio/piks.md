@@ -42,7 +42,7 @@ Cada coisa tem o seu valor, que quem edita o Pátio pode mudar. Zero desliga.
 
 | O que | Onde se ajusta | Padrão |
 | --- | --- | --- |
-| Bolo solto ou de cavalete | Modo editor: paleta “Dinheiro” (item solto) ou item “Piks” de um cavalete/item solto, campo **Piks** (1 a 9.999) | 10 |
+| Bolo solto ou de cavalete | Modo editor: aba Itens da paleta, grupo “Dinheiro” (item solto) ou item “Piks” de um cavalete/item solto, campo **Piks** (1 a 9.999) | 10 |
 | Baú simples / lendário | Modo editor: campo **Piks** do Baú | 25 / 150 |
 | Música vencida numa Jukebox ou Vitrola | Modo editor: campo **Piks** do sequenciador | 100 |
 | Entidade A Vigia afinada | Modo editor: campo **Piks** da Fogueira da Miração | 500 |
