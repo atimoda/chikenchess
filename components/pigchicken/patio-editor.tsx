@@ -47,7 +47,7 @@ import { CustomTreeArt } from "./tree-art"
 import { TreePanel } from "./tree-panel"
 import { SurfacePoints } from "./surface-points"
 import { GROUND_BIOMES, SURFACE_STYLE_LABELS, WALL_STYLES, defaultSurface, surfaceStyles, type SurfaceParams } from "@/lib/pigchicken/surfaces"
-import { usePatioPlacement, type PatioPlacementHandlers } from "./use-patio-placement"
+import { offPaletteThumb, usePatioPlacement, type PatioPlacementHandlers } from "./use-patio-placement"
 import { MARK_PALETTE, markGlyph } from "@/lib/input-glyphs"
 import { InputGlyph } from "@/components/ui/input-glyph"
 import { usePadStyle } from "@/hooks/use-pad-style"
@@ -1265,7 +1265,9 @@ const previewParams = (entry: Entry): ElementParams =>
 // how far around a Baú (world units) a dragged item still goes inside it
 const CHEST_DROP_MARGIN = 10
 
-const PALETTE_CARD = "flex min-h-16 cursor-grab touch-none flex-col items-center justify-center gap-1 rounded-md border border-white/10 bg-[#0b110e] px-1 py-1.5 text-center text-[10px] leading-tight hover:border-[#ffd166] active:cursor-grabbing disabled:opacity-50"
+// the thumbnail is where a finger drags the card from (offPaletteThumb): at least a fingertip wide, and it never scrolls
+const PALETTE_THUMB = "flex min-w-11 max-w-full touch-none items-center justify-center"
+const PALETTE_CARD = "flex min-h-16 cursor-grab flex-col items-center justify-center gap-1 rounded-md border border-white/10 bg-[#0b110e] px-1 py-1.5 text-center text-[10px] leading-tight hover:border-[#ffd166] active:cursor-grabbing disabled:opacity-50"
 
 function PaletteSection({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(true)
@@ -1335,7 +1337,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
     ...(extraTab ? [{ key: extraTab.key, label: extraTab.label, title: extraTab.label, icon: Pencil, on: tab === extraTab.key }] : []),
   ]
   const start = (entry: Entry) => (e: React.PointerEvent) => {
-    if (e.button !== 0) return
+    if (e.button !== 0 || offPaletteThumb(e)) return
     e.preventDefault(); e.stopPropagation()
     ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
     setDrag({ entry, x: e.clientX, y: e.clientY, pointer: e.pointerId })
@@ -1378,7 +1380,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       {g.items.map(entry => (
         <button key={entry.key} type="button" title={entry.hint ? tr(entry.hint) : tr("Arraste para o Pátio: {label}", { label: entryLabel(entry, tr) })} className={PALETTE_CARD}
           onPointerDown={start(entry)} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)}>
-          <span className="flex h-9 items-center justify-center"><Thumb entry={entry} /></span>
+          <span data-palette-thumb className={cn(PALETTE_THUMB, "h-9")}><Thumb entry={entry} /></span>
           <span>{entryLabel(entry, tr)}</span>
         </button>
       ))}
@@ -1428,8 +1430,10 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
               const size = houseDraftSize(house)
               return <button key={house.style} type="button" title={tr("Clique para abrir no criador ou arraste para sortear uma casa")}
                 {...bindHouse(house)} disabled={!canAddScenery} className={PALETTE_CARD}>
-                <span className="relative h-12" style={{ aspectRatio: `${size.w} / ${size.h}` }}>
-                  <ElementArt el={{ kind: 'house', params: { house }, ...size }} />
+                <span data-palette-thumb className={PALETTE_THUMB}>
+                  <span className="relative h-12" style={{ aspectRatio: `${size.w} / ${size.h}` }}>
+                    <ElementArt el={{ kind: 'house', params: { house }, ...size }} />
+                  </span>
                 </span>
                 <span>{tr(HOUSE_STYLE_LABELS[house.style])}</span>
               </button>
@@ -1439,8 +1443,10 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
             {treePreviews.map(({ tree, w, h }) => (
               <button key={tree.style} type="button" title={tr("Clique para editar ou arraste para sortear uma árvore")}
                 {...bindTree(tree)} disabled={!canAddScenery} className={PALETTE_CARD}>
-                <span className="relative h-12 max-w-full" style={{ aspectRatio: `${w} / ${h}` }}>
-                  <CustomTreeArt tree={tree} animate={false} />
+                <span data-palette-thumb className={PALETTE_THUMB}>
+                  <span className="relative h-12 max-w-full" style={{ aspectRatio: `${w} / ${h}` }}>
+                    <CustomTreeArt tree={tree} animate={false} />
+                  </span>
                 </span>
                 <span>{tr(TREE_STYLES[tree.style].label)}</span>
               </button>

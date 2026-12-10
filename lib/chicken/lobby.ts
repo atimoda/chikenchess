@@ -7,12 +7,21 @@
 import type { ChickenLook } from './look-art'
 import { t as tr } from '../i18n'
 import { sortDevices, isPadDevice, type InputDeviceId } from './input-devices'
+import { gameServerAvailable } from './game-server'
 
 // an online lobby holds 13 browsers; each computer has at most 4 local players (in Local mode too)
 export const LOBBY_MAX = 13
 export const LOCAL_MAX = 4
 export type LobbyMode = 'local' | 'online'
 export type LobbyPlayerKind = 'local' | 'online' | 'bot'
+
+// A local player handed to the bot AI (lib/chicken/bot-brain.ts): what it does and how sharp it is. off keeps its
+// level for the next time it is turned on.
+export type BotMode = 'follow' | 'musical' | 'damage'
+export const BOT_MODES: readonly BotMode[] = ['follow', 'musical', 'damage']
+export const BOT_LEVEL_MAX = 5
+export const BOT_LEVEL_START = 3
+export type LobbyBot = { mode: BotMode | 'off'; level: number }
 
 export type LobbyPlayer = {
   id: string
@@ -30,7 +39,16 @@ export type LobbyPlayer = {
   userId?: string
   // a temporary color of their own while in this lobby: their avatar's border and their reticle
   color?: string
+  // local players after the first: driven by the bot AI instead of this computer's devices
+  bot?: LobbyBot
 }
+
+// the bot driving this player right now (null: a person's, or a bot turned off)
+export function activeBot(p: LobbyPlayer | null | undefined): { mode: BotMode; level: number } | null {
+  const b = p?.kind === 'local' ? p.bot : undefined
+  return b && b.mode !== 'off' ? { mode: b.mode, level: botLevel(b.level) } : null
+}
+const botLevel = (n: unknown) => Math.max(1, Math.min(BOT_LEVEL_MAX, Math.round(Number(n)) || BOT_LEVEL_START))
 
 // Pátio and lobby are the same thing: one world with its players.
 // public: listed for others (the lobby switcher); online: someone is playing in it right now. When the last
@@ -65,7 +83,7 @@ export function createLobby(me: { name: string; userId?: string }, devices: Inpu
 
 // the oldest player present who is not a bot
 export function lobbyOwner(players: LobbyPlayer[]) {
-  return players.filter(p => p.kind !== 'bot').reduce<LobbyPlayer | null>((best, p) => (!best || p.joinedAt < best.joinedAt ? p : best), null)
+  return players.filter(p => p.kind !== 'bot' && !activeBot(p)).reduce<LobbyPlayer | null>((best, p) => (!best || p.joinedAt < best.joinedAt ? p : best), null)
 }
 
 // One color per player in the lobby (13, as many as the players), bright and far apart from each other, so
@@ -144,6 +162,38 @@ export function addLocalPlayer(s: LobbyState, now = Date.now(), look?: ChickenLo
   return { ok: true, state: reconcileOwner({ ...s, players: [...players, player] }), player }
 }
 
+// "Add bot": a local player of this computer that arrives as a bot (following, at the starting level). It counts
+// among the local players and takes no device from anyone.
+export function addBotPlayer(s: LobbyState, now = Date.now(), look?: ChickenLook): LobbyResult {
+  if (localPlayers(s).length >= LOCAL_MAX) return { ok: false, state: s, reason: tr('Até {max} players locais neste computador.', { max: LOCAL_MAX }) }
+  const used = new Set(s.players.map(p => p.name))
+  let k = 1
+  while (used.has(`Bot ${k}`)) k++
+  const player: LobbyPlayer = { id: newId('p'), kind: 'local', name: `Bot ${k}`, joinedAt: Math.max(now, ...s.players.map(p => p.joinedAt + 1)), inputs: [], look, bot: { mode: 'follow', level: BOT_LEVEL_START } }
+  return { ok: true, state: reconcileOwner({ ...s, players: [...s.players, player] }), player }
+}
+
+// The Bot column's click on a local player after the first: off → follow → musical → damage → off. Turned on, the
+// devices it held go back to the first local player (a bot listens to none); turned off, it waits for a device.
+export function cycleBot(s: LobbyState, playerId: string): LobbyResult {
+  const target = s.players.find(p => p.id === playerId)
+  const first = firstLocal(s)
+  if (!target || target.kind !== 'local' || target.id === first?.id) return { ok: false, state: s, reason: tr('Só players locais além do primeiro viram bot.') }
+  const at = target.bot && target.bot.mode !== 'off' ? BOT_MODES.indexOf(target.bot.mode) : -1
+  const mode: BotMode | 'off' = at + 1 < BOT_MODES.length ? BOT_MODES[at + 1] : 'off'
+  const freed = mode !== 'off' ? target.inputs : []
+  const players = s.players.map(p => {
+    if (p.id === playerId) return { ...p, inputs: mode !== 'off' ? [] : p.inputs, bot: { mode, level: botLevel(target.bot?.level) } }
+    return freed.length && p.id === first?.id ? { ...p, inputs: sortDevices([...p.inputs, ...freed]) } : p
+  })
+  return { ok: true, state: reconcileOwner({ ...s, players, editors: mode !== 'off' ? s.editors.filter(id => id !== playerId) : s.editors }) }
+}
+
+// The number beside the bot's icon: its level, 1 to 5 and round to 1 again.
+export function cycleBotLevel(s: LobbyState, playerId: string): LobbyState {
+  return { ...s, players: s.players.map(p => (p.id === playerId && activeBot(p) ? { ...p, bot: { mode: p.bot!.mode, level: botLevel(p.bot!.level) % BOT_LEVEL_MAX + 1 } } : p)) }
+}
+
 // the Pátio's creator and padrinho stay, whoever owns the lobby at the moment
 export const isProtectedPlayer = (s: LobbyState, p: LobbyPlayer) => !!p.userId && (p.userId === s.creatorId || p.userId === s.godparentId)
 
@@ -192,6 +242,7 @@ export function setEditor(s: LobbyState, actorId: string, targetId: string, on: 
   if (!isOwner(s, actorId)) return { ok: false, state: s, reason: tr('Só o dono do lobby muda quem edita.') }
   if (targetId === s.ownerId) return { ok: true, state: s }
   if (!s.players.some(p => p.id === targetId)) return { ok: false, state: s, reason: tr('Player não está no lobby.') }
+  if (on && activeBot(s.players.find(p => p.id === targetId))) return { ok: false, state: s, reason: tr('Um bot não edita o Pátio.') }
   const editors = on ? [...new Set([...s.editors, targetId])] : s.editors.filter(id => id !== targetId)
   return { ok: true, state: { ...s, editors } }
 }
@@ -200,6 +251,7 @@ export function setEditor(s: LobbyState, actorId: string, targetId: string, on: 
 export function assignDevice(s: LobbyState, device: InputDeviceId, playerId: string): LobbyResult {
   const target = s.players.find(p => p.id === playerId)
   if (!target || target.kind !== 'local') return { ok: false, state: s, reason: tr('Só players locais recebem inputs deste computador.') }
+  if (activeBot(target)) return { ok: false, state: s, reason: tr('Um bot não usa os inputs deste computador.') }
   const players = s.players.map(p => {
     if (p.kind !== 'local') return p
     const rest = p.inputs.filter(d => d !== device)
@@ -219,7 +271,7 @@ export function adoptDevices(s: LobbyState, present: InputDeviceId[]): LobbyStat
   let state = s
   for (const d of fresh) {
     const now = localPlayers(state)
-    const idle = now.find(p => p.inputs.length === 0 && p !== now[0])
+    const idle = now.find(p => p.inputs.length === 0 && p !== now[0] && !activeBot(p))
     state = assignDevice(state, d, (idle ?? now[0]).id).state
   }
   return state
@@ -246,6 +298,12 @@ export function loadLobby(): LobbyState | null {
     // online players and bots of a past visit are gone: only this computer's players come back
     const players = s.players.filter(p => p && p.kind === 'local' && typeof p.id === 'string').slice(0, LOBBY_MAX)
       .map(p => ({ ...p, inputs: Array.isArray(p.inputs) ? sortDevices(p.inputs.filter(d => typeof d === 'string') as InputDeviceId[]) : [] }))
+      // (a bot saved by an older or broken copy: its mode and level made valid; the first player is never one)
+      .map((p, i) => {
+        const { bot, ...rest } = p
+        const mode = bot && (bot.mode === 'off' || BOT_MODES.includes(bot.mode)) ? bot.mode : null
+        return i > 0 && mode ? { ...rest, inputs: mode === 'off' ? rest.inputs : [], bot: { mode, level: botLevel(bot!.level) } } : rest
+      })
     if (!players.length) return null
     return reconcileOwner({ ...s, mode: s.mode === 'online' ? 'online' : 'local', editors: Array.isArray(s.editors) ? s.editors : [], players })
   } catch {
@@ -256,9 +314,14 @@ export function saveLobby(s: LobbyState) {
   try { window.localStorage.setItem(STORE, JSON.stringify(s)) } catch { /* storage unavailable */ }
 }
 
-// how the globe's portal sends her to the Pátio: a local lobby (default) or the open online one
+// how she enters the Pátio: the open online lobby or a local one. The globe's portal keeps the choice; while nothing
+// was chosen it is online, wherever there is a game server to join, and local where there is none
+export const defaultEntryMode = (): LobbyMode => (gameServerAvailable() ? 'online' : 'local')
 export function loadEntryMode(): LobbyMode {
-  try { return window.localStorage.getItem(MODE_STORE) === 'online' ? 'online' : 'local' } catch { return 'local' }
+  try {
+    const saved = window.localStorage.getItem(MODE_STORE)
+    return saved === 'online' || saved === 'local' ? saved : defaultEntryMode()
+  } catch { return defaultEntryMode() }
 }
 export function saveEntryMode(mode: LobbyMode) {
   try { window.localStorage.setItem(MODE_STORE, mode) } catch { /* storage unavailable */ }

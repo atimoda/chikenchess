@@ -3,20 +3,20 @@
 // Players and lobby of the Pátio: the panel (local / online switch, one row per player with the input devices as
 // columns, Edit mode permission and Remove), the other local players' chickens and the lobby switcher of the header.
 import { useEffect, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, Crown, Plus, Users, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Crown, Music, Plus, Users, X } from "lucide-react"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
 import { LOOK_ART, type ChickenLook } from "@/lib/chicken/look-art"
 import { connectedPads, inputDeviceLabel, inputDeviceText, sortDevices, type InputDeviceId } from "@/lib/chicken/input-devices"
 import {
-  LOCAL_MAX, canEditPatio, isProtectedPlayer, firstLocal, isOwner, localPlayers, neighbourLobby,
-  type LobbyMode, type LobbyPlayer, type LobbyState,
+  LOCAL_MAX, activeBot, canEditPatio, isProtectedPlayer, firstLocal, isOwner, localPlayers, neighbourLobby,
+  type BotMode, type LobbyMode, type LobbyPlayer, type LobbyState,
 } from "@/lib/chicken/lobby"
 import { ONLINE_OFF, listNetLobbies, type NetLobby, type NetStatus } from "@/lib/chicken/online-room"
 import { FloatingPanel } from "@/components/ui/floating-panel"
 import { ChickenHeadIcon } from "./chicken-vestiario"
 import { NetSignal } from "./net-signal"
 import { cn } from "@/lib/utils"
-import { useT } from "@/lib/i18n"
+import { msg, useT } from "@/lib/i18n"
 
 // ---------- the input devices this computer has ----------
 // Keyboards can not be detected: a computer with a fine pointer (or one that typed a key) has both of them.
@@ -131,7 +131,7 @@ export function LobbySwitcher({ mode, status, browsers, roomId, players, open, o
 }
 
 // ---------- the panel ----------
-export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices, meName, meLook, onClose, onMode, onAdd, onInviteFriend, onRemove, onAssign, onEditor, onRename, onAvatar }: {
+export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices, meName, meLook, onClose, onMode, onAdd, onAddBot, onBot, onBotLevel, onInviteFriend, onRemove, onAssign, onEditor, onRename, onAvatar }: {
   lobby: LobbyState
   // the invite link: this Pátio and, online, its room
   link: string
@@ -150,6 +150,11 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
   onClose: () => void
   onMode: (mode: LobbyMode) => void
   onAdd: () => void
+  // a new local player that arrives as a bot
+  onAddBot: () => void
+  // the Bot column's click: off → follow → musical → damage → off; and the level beside it, 1 to 5 and round
+  onBot: (playerId: string) => void
+  onBotLevel: (playerId: string) => void
   // opens the Friends panel, where each friend is called into this lobby
   onInviteFriend: () => void
   onRemove: (playerId: string) => void
@@ -185,17 +190,19 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
       minW={300}
       className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
     >
-      <div data-drag-handle className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
-        <h2 className="text-sm text-white">{t("Players")}</h2>
-        <ModeSwitch mode={lobby.mode} onChange={onMode} />
-        {seats && (
-          <label className={cn("flex items-center gap-1.5 text-[#b9c7b9]", !iOwn && "opacity-50")} title={iOwn ? t("Público: aparece para todos. Privado: só por convite.") : t("Só o dono do lobby abre ou fecha")}>
-            <input type="checkbox" checked={lobby.visibility !== "private"} disabled={!iOwn} onChange={e => onPublic(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
-            {t("Público")}
-          </label>
-        )}
-        <span className="ml-auto text-[#93a79a]" title={seats ? t("Navegadores no lobby") : t("Players locais neste computador")}>{seats ? `${seats.used}/${seats.max}` : `${localPlayers(lobby).length}/${LOCAL_MAX}`}</span>
-        <button type="button" aria-label={t("Fechar")} onClick={onClose} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
+      <div data-drag-handle className="flex shrink-0 items-start gap-2 border-b border-white/10 px-3 py-2.5 sm:gap-3 sm:px-4">
+        {/* the controls wrap onto another line when they do not fit; the close button never leaves the corner */}
+        <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-3">
+          <ModeSwitch mode={lobby.mode} onChange={onMode} />
+          {seats && (
+            <label className={cn("flex items-center gap-1.5 text-[#b9c7b9]", !iOwn && "opacity-50")} title={iOwn ? t("Público: aparece para todos. Privado: só por convite.") : t("Só o dono do lobby abre ou fecha")}>
+              <input type="checkbox" checked={lobby.visibility !== "private"} disabled={!iOwn} onChange={e => onPublic(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
+              {t("Público")}
+            </label>
+          )}
+          <span className="ml-auto text-[#93a79a]" title={seats ? t("Navegadores no lobby") : t("Players locais neste computador")}>{seats ? `${seats.used}/${seats.max}` : `${localPlayers(lobby).length}/${LOCAL_MAX}`}</span>
+        </div>
+        <button type="button" aria-label={t("Fechar")} onClick={onClose} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
       </div>
       {connecting && <p className="shrink-0 border-b border-amber-300/20 bg-amber-300/5 px-4 py-2 text-amber-200">{t("Conectando ao modo online…")}</p>}
 
@@ -205,6 +212,7 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
             <tr>
               <th className="w-12 px-3 py-2" />
               <th className="px-2 py-2">{t("Player")}</th>
+              <th className="whitespace-nowrap px-2 py-2 text-center leading-tight" title={t("A IA joga com esse boneco: seguir, musical ou danoso, do nível 1 ao 5")}>{t("Bot / Level")}</th>
               {columns.map(d => (
                 <th key={d} className={cn("px-2 py-2 text-center leading-tight", !present.has(d) && "opacity-50")} title={present.has(d) ? undefined : t("Desconectado")}>{inputDeviceText(d)}</th>
               ))}
@@ -214,7 +222,7 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
           </thead>
           <tbody>
             {lobby.players.map(p => {
-              const local = p.kind === "local", owner = lobby.ownerId === p.id
+              const local = p.kind === "local", owner = lobby.ownerId === p.id, bot = activeBot(p)
               return (
                 <tr key={p.id} className="border-t border-white/5 hover:bg-white/[0.03]">
                   <td className="px-3 py-1.5">
@@ -239,6 +247,18 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
                       {!local && <span className="text-[10px] text-[#93a79a]">{p.kind === "bot" ? t("bot") : t("online")}</span>}
                     </div>
                   </td>
+                  <td className="px-2 py-1.5 text-center">
+                    {local && p.id !== me?.id && (bot ? (
+                      <span className="inline-flex items-center gap-1">
+                        <button type="button" onClick={() => onBot(p.id)} title={t(BOT_LABEL[bot.mode])} aria-label={t("Bot de {name}: {mode}", { name: nameOf(p), mode: t(BOT_LABEL[bot.mode]) })} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-primary/60 text-primary hover:border-primary">
+                          <BotIcon mode={bot.mode} />
+                        </button>
+                        <button type="button" onClick={() => onBotLevel(p.id)} title={t("Nível do bot")} aria-label={t("Nível do bot de {name}: {level}", { name: nameOf(p), level: bot.level })} className="inline-flex h-7 w-5 items-center justify-center rounded text-sm font-bold tabular-nums text-white hover:text-primary">{bot.level}</button>
+                      </span>
+                    ) : (
+                      <input type="checkbox" aria-label={t("{name} é bot", { name: nameOf(p) })} checked={false} onChange={() => onBot(p.id)} className="h-4 w-4 cursor-pointer accent-[var(--primary)]" />
+                    ))}
+                  </td>
                   {columns.map(d => (
                     <td key={d} className="px-2 py-1.5 text-center">
                       {local ? (
@@ -247,8 +267,9 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
                           name={`device-${d}`}
                           aria-label={t("{device} para {name}", { device: inputDeviceText(d), name: nameOf(p) })}
                           checked={p.inputs.includes(d)}
+                          disabled={!!bot}
                           onChange={() => onAssign(d, p.id)}
-                          className="h-4 w-4 cursor-pointer accent-[var(--primary)]"
+                          className="h-4 w-4 cursor-pointer accent-[var(--primary)] disabled:cursor-default disabled:opacity-30"
                         />
                       ) : (
                         // online players: only which kind of input they use, not changeable from here
@@ -261,10 +282,10 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
                       type="checkbox"
                       aria-label={`${nameOf(p)} pode editar`}
                       checked={canEditPatio(lobby, p.id)}
-                      disabled={!iOwn || owner || p.kind === "bot"}
+                      disabled={!iOwn || owner || p.kind === "bot" || !!bot}
                       onChange={e => onEditor(p.id, e.target.checked)}
                       title={iOwn ? undefined : t("Só o dono do lobby muda quem edita")}
-                      className="h-4 w-4 cursor-pointer accent-[var(--primary)] disabled:cursor-default"
+                      className={cn("h-4 w-4 cursor-pointer accent-[var(--primary)] disabled:cursor-default", bot && "opacity-30")}
                     />
                   </td>
                   <td className="px-3 py-1.5 text-center">
@@ -275,9 +296,10 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
                 </tr>
               )
             })}
-            <AddRow span={columns.length + 3} label={t("Add local player")} onClick={onAdd} disabled={full} />
-            <AddRow span={columns.length + 3} label={t("Invite from my friends")} onClick={onInviteFriend} />
-            <AddRow span={columns.length + 3} label={t("Copy invite link")} onClick={() => void copyLink()} />
+            <AddRow span={columns.length + 4} label={t("Add local player")} onClick={onAdd} disabled={full} />
+            <AddRow span={columns.length + 4} label={t("Add bot")} onClick={onAddBot} disabled={full} />
+            <AddRow span={columns.length + 4} label={t("Invite from my friends")} onClick={onInviteFriend} />
+            <AddRow span={columns.length + 4} label={t("Copy invite link")} onClick={() => void copyLink()} />
           </tbody>
         </table>
       </div>
@@ -287,6 +309,25 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
         </p>
       )}
     </FloatingPanel>
+  )
+}
+
+// what each bot mode is called (the icon's hint)
+const BOT_LABEL: Record<BotMode, string> = { follow: msg("Seguir"), musical: msg("Musical"), damage: msg("Danoso") }
+
+// the bot's mode, in the place of its checkbox: little legs (follow), a note (musical), a pistol (damage)
+function BotIcon({ mode }: { mode: BotMode }) {
+  if (mode === "musical") return <Music className="h-4 w-4" />
+  if (mode === "damage") return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
+      <path d="M2 6.5h17.5a1.5 1.5 0 0 1 1.5 1.5v2.5a1 1 0 0 1-1 1h-6.2l-.5 1.6a2 2 0 0 1-1.9 1.4H10l-1.3 5.2a1.5 1.5 0 0 1-1.45 1.1H4.6a1.2 1.2 0 0 1-1.16-1.5L5.2 11.5H3a1 1 0 0 1-1-1v-4Zm9 5-.45 1.5h.85a.5.5 0 0 0 .48-.36l.34-1.14H11Z" />
+    </svg>
+  )
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M8.5 2.5v6l-2 6.5M6.5 15 3 18.5M6.5 15l.3 4.5M6.5 15l4 2.5" />
+      <path d="M15 2.5l1 6 3.5 4.5M19.5 13l-3.2 2.4M19.5 13l1 4M19.5 13l3 .8" />
+    </svg>
   )
 }
 

@@ -53,6 +53,7 @@
 | Pátio: mata do fundo (Configurações do Pátio → Mata: Mata ao longe e Mata perto) | [Mata](docs/mechanics/patio/forest.md) |
 | Pátio: prédios do fundo (Configurações do Pátio → Prédios: fileiras, modelos, data-centers) | [Prédios](docs/mechanics/patio/skyline.md) |
 | Pátio: players, lobby, cores, chat e Pátio online | [Players e online](docs/mechanics/patio/players-and-online.md) |
+| Pátio: bots com IA (Adicionar bot e coluna Bot / Level do painel Players; modos seguir, musical e danoso; níveis 1 a 5) | [Bots](docs/mechanics/patio/bots.md) |
 | Pátio: painel Friends (chamar um amigo para o lobby), Perfil e Amigos no Vestiário | [Friends](docs/mechanics/patio/friends.md) |
 | Pátio online: itens no chão e bonecos de treino compartilhados (dono do lobby, pedir, largar) | [Itens e bonecos compartilhados](docs/mechanics/patio/online-share.md) |
 | Pátio: itens, inventário, roda, consumíveis e explosões | [Itens](docs/mechanics/patio/items.md) |
@@ -154,6 +155,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Online 1v1: partida, confirmação, análise, áudio e rede](docs/mechanics/online/match.md) | 14 KB |
 | [Pátio: combate, mira, bicada e arremesso](docs/mechanics/patio/combat.md) | 24 KB |
 | [Pátio: Dano entre jogadores](docs/mechanics/patio/pvp.md) | 4 KB |
+| [Pátio: bots com IA](docs/mechanics/patio/bots.md) | 8 KB |
 | [Pátio: recuo no ar ao atirar](docs/mechanics/patio/recoil.md) | 2 KB |
 | [Pátio: golpe e combo](docs/mechanics/patio/melee.md) | 11 KB |
 | [Pátio: armas de bastão](docs/mechanics/patio/staffs.md) | 7 KB |

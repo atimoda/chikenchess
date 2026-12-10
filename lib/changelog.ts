@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.26.0',
     date: '09/12/2026',
-    title: 'Pátio: três instrumentos novos, o Didgeridoo (um drone contínuo moldado pela boca e pela voz), o Harpejji (cordas tocadas por toque num braço em volta dela) e o Synth de mão (o estado do boneco muda o timbre em vez do volume); Notas cromáticas por estado em qualquer instrumento; e as bolinhas musicais dos aliens se fundem em bolas de geleia que um tiro de arma estoura',
+    title: 'Pátio: três instrumentos novos, o Didgeridoo (um drone contínuo moldado pela boca e pela voz), o Harpejji (cordas tocadas por toque num braço em volta dela) e o Synth de mão (o estado do boneco muda o timbre em vez do volume); Notas cromáticas por estado em qualquer instrumento; as bolinhas musicais dos aliens se fundem em bolas de geleia que um tiro de arma estoura; bots com IA no lobby (seguir, musical e danoso, do nível 1 ao 5); e o Modo editor não tira mais ninguém de dentro das casas',
     groups: [
       { title: 'Pátio: bolas de notas', items: [
         'Uma nota rebatida que bate em outra bolinha musical (uma que ainda vem do alien, outra rebatida ou uma bola já formada) gruda nela: as duas viram uma bola maior, com um efeito de geleia enquanto uma afunda na outra.',
@@ -19,6 +19,12 @@ const RECENT = [
         'As notas soltas por um estouro não grudam de novo. Notas de instrumentos não estouram nada.',
         'Nas fases de notas, a bolinha que foi engolida por uma bola ou estourada por um tiro conta como anulada: sem pontos e sem perder o combo.',
         'Vale em todos os modos do Pátio (nas fases de notas, inclusive as do Templo, nas Entidades e nas notas dos pássaros) e para todos os players locais. No Pátio online, os outros veem a bola da fase crescer.',
+      ] },
+      { title: 'Pátio: cabeçalho e entrada', items: [
+        'No celular e no tablet, os botões do cabeçalho ficam mais juntos: 4 px entre eles (antes 8) e os mesmos 4 px até as bordas da tela, dos lados e em cima.',
+        'O Pátio agora abre no modo Online por padrão. Quem já escolheu Local no switch do portal do globo continua entrando em Local.',
+        'O botão do globo pergunta “Voltar ao globo?” antes de sair do Pátio, com Sim e Não.',
+        'Vale em todos os Pátios, nos modos local e online.',
       ] },
       { title: 'Pátio: Didgeridoo', items: [
         'Novo Didgeridoo, o tubo australiano de eucalipto, com som de didgeridoo de verdade gravado (três intensidades). Ele tem uma nota só, o drone: a tônica da zona, bem grave (de Lá1 a Sol♯2).',
@@ -64,6 +70,29 @@ const RECENT = [
         'Na mira, o disco em volta da retícula mostra o quanto o filtro está aberto no lugar do volume.',
         'O Synth de mão entra por Suporte (Modo editor → Instrumentos), Baú ou Item solto, e já está na estante da Sala de armas e instrumentos.',
         'Vale para todos os players locais no Parquinho, Templo e Vila. No online, os outros ouvem as notas com o som padrão do Synth.',
+      ] },
+      { title: 'Pátio: bots com IA no lobby', items: [
+        'O painel do lobby ganhou a linha “Adicionar bot”: chega um player local que a IA controla, com a própria galinha, o próprio inventário e os próprios itens. Conta entre os até 4 players locais do computador.',
+        'Nova coluna Bot / Level, à esquerda de Primary keyboard, em cada player local depois do primeiro. O checkbox liga o bot; ligado, vira o ícone do modo, e cada clique passa ao próximo: seguir (perninhas), musical (nota), danoso (pistola) e desligado.',
+        'O número ao lado do ícone é o nível, de 1 a 5: cada clique sobe um e, depois do 5, volta ao 1. No 1 o bot faz tudo com calma e dá poucos tiros; do 2 ao 4 fica mais ligeiro e atira mais; no 5 reage quase na hora, corre sempre e atira rápido e com mira certeira.',
+        'Enquanto é bot, os inputs daquela linha ficam desativados (os que ele tinha voltam para o Player 1) e ele não recebe Edit mode.',
+        'Seguir: fica por perto do Player 1 como os pintinhos, mas com mais distância e mais acaso (passos sozinho, um pulinho à toa), e pula e bate asas para chegar onde ele está, descendo pelos pisos quando ele está embaixo.',
+        'Musical: além de seguir, vai até os instrumentos que encontra por perto, pega, equipa e toca frases de notas; com um alien ou zumbi à vista, as notas vão nele.',
+        'Danoso: além de seguir, vai até as armas de fogo por perto (Pistola, Submetralhadora, Rifle, Escopeta, Sniper, Lança-foguetes), pega, equipa e atira em aliens, zumbis e mortos-vivos que ele vê; recarrega sozinho.',
+        'Vale em qualquer Pátio, no Local e no Online (lá os outros veem o bot como uma das galinhas deste computador).',
+      ] },
+      { title: 'Pátio: Modo editor dentro das casas', items: [
+        'Ligar o Modo editor não tira mais ninguém de dentro da casa: quem está no interior continua lá, com a casa aberta, e dá para arrastar um Suporte, Item solto, Baú ou portal direto para dentro dela.',
+        'Com o Modo editor ligado, a porta continua funcionando: Usar em frente a ela entra e sai da casa.',
+        'Vale em todos os Pátios, para todos os players locais e no online.',
+      ] },
+      { title: 'Pátio: painel do lobby', items: [
+        'No celular, o botão de fechar (X) do painel do lobby aparece sempre, no canto direito; antes ficava cortado para fora do painel.',
+        'O título “Players” saiu do topo do painel. Em telas ainda mais estreitas, os controles do topo (Local / Online, Público e o contador) passam para a linha de baixo, e o X continua no canto.',
+      ] },
+      { title: 'Pátio: Modo editor', items: [
+        'No celular e no tablet, os cartões do painel do Modo editor (casas, árvores e todos os elementos) só são arrastados pela miniatura. Tocar no nome ou no resto do cartão e deslizar rola a lista, que antes só rolava pelo espaço estreito entre os cartões.',
+        'Um toque em qualquer parte do cartão de uma casa ou árvore continua abrindo o criador. Com o mouse, o cartão inteiro continua arrastando.',
       ] },
     ],
   },

@@ -32,7 +32,9 @@ import { releaseChick } from "@/lib/chicken/chick-release"
 import { CAGE_HOLD } from "@/lib/pigchicken/cages"
 import { cageCounterWidth, cageCounts, cageHudSpot, drawCageCounters, drawHangingCages, drawPlayerTag, newCageHud, stepCageHud } from "@/components/pigchicken/draw/cages"
 import type { NetChickMirror } from "@/components/chicken/online-chickens"
-import { PLAYER_COLORS } from "@/lib/chicken/lobby"
+import { PLAYER_COLORS, type BotMode } from "@/lib/chicken/lobby"
+import { botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/chicken/bot-brain"
+import { botFoe, botItemKind, botWants, floorUnder, roofOver, shotBlocked } from "@/lib/pigchicken/bot-sense"
 import type { NetSpawn } from "@/lib/pigchicken/net-world"
 import { GROUP_SWITCHES, INVENTORY_MAX, groupSwitchStep, inventorySlotFromCode, newGroupSwitchRepeat, newQuickSwitchRepeat, quickSwitchStep, wheelSliceAt, wrapSlot, type GroupSwitchRepeat, type ItemGroup, type QuickSwitchRepeat } from "@/lib/pigchicken/inventory"
 import { announceHeldItem, announcePlayerClass, bowed, VIOLIN_BOW_X, classItem, pointClassOf, curvePower, loadItems, nextArp, saveItems, subscribeItems, type ItemId } from "@/lib/pigchicken/items"
@@ -301,7 +303,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, lifted = false, spawnX, fgRef, devices = null, extras, chicks, netChicks, colors, names, looks, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
@@ -366,6 +368,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
   // each local player's lobby color (p1: the first one, the others by their id): their reticle's color
   const colorsRef = useRef(colors)
   colorsRef.current = colors
+  // the local players handed to the bot AI (the Players panel's Bot / Level column): their mode and level
+  const botsRef = useRef(bots)
+  botsRef.current = bots
   const namesRef = useRef(names)
   namesRef.current = names
   // each local player's look, for the avatar that says where they are when they leave the screen
@@ -767,6 +772,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     const extraPrev = new Map<string, Partial<Record<ChickenAction, boolean>>>()
     const extraQuickSwitch = new Map<string, QuickSwitchRepeat>(), extraGroupSwitch = new Map<string, GroupSwitchRepeat>()
     const extraAim = new Map<string, { muzzle: { x: number; y: number }; angle: number; reach: number }>()
+    // the local players the bot AI drives (lib/chicken/bot-brain.ts): each one's brain, the actions it holds (its
+    // engine reads them in the place of the devices) and where it aims
+    const botRun = new Map<string, { brain: BotBrain; actions: BotActions; aim: number | null }>()
+    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenBots: botRun })
     // the Escalas layer's standby, per player: whether they played this frame and how far their scale has faded
     const scalePlaying = new Map<string, boolean>()
     const scaleStandby = new Map<string, StandbyState>()
@@ -1727,6 +1736,37 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       extraList.forEach(([id, eng]) => {
         const xs = eng.getMotionState(), xa = xs.held ? onlyThrow(eng.getActions()) : eng.getActions(), xp = extraPrev.get(id) ?? {}
         combat.use(id)
+        // a bot: its brain sees the Pátio and holds its actions for the next step; it aims where the brain says
+        // and equips the item of its mode that it carries
+        const botSetup = botsRef.current?.[id]
+        let botNow = botRun.get(id), botSlot = 0
+        if (botSetup && !botNow) { const run = { brain: createBotBrain(), actions: {} as BotActions, aim: null as number | null }; botNow = run; botRun.set(id, run); eng.setBot(() => run.actions) }
+        else if (!botSetup && botNow) { botRun.delete(id); eng.setBot(null); botNow = undefined }
+        if (botNow && botSetup) {
+          if (xs.held || xs.state.startsWith("portal")) { botNow.actions = {}; botNow.aim = null }
+          else {
+            const kind = botWants(botSetup.mode), bd = combat.def(), bh = combat.held
+            const armed = !!kind && !!bh && botItemKind(bh.item, bd) === kind
+            if (kind && !armed) botSlot = combat.inventory.findIndex(o => !!o && botItemKind(o.item, combat.item(o.item)) === kind) + 1
+            const mx = xs.x + camX, my = xs.y - camY
+            const bo = eng.getState().shoulder, bx = bo.x + camX, by = bo.y - camY
+            const offered = combat.hover
+            const items = kind && !armed && !botSlot ? combat.pickups.filter(p => combat.takeable(p) && botItemKind(p.owned.item, combat.item(p.owned.item)) === kind).map(p => ({ x: p.x, y: p.y, offered: p === offered })) : []
+            // (the nearest enemies; whether a shot reaches them is asked only of the first few)
+            const foes = botSetup.mode === "follow" ? [] : combat.targets.filter(botFoe).map(t => ({ id: t.id, x: t.x, y: t.y - t.h / 2, d: Math.hypot(t.x - mx, t.y - t.h / 2 - my) })).filter(f => f.d < 1400).sort((a, b) => a.d - b.d)
+              .map((f, i) => ({ id: f.id, x: f.x, y: f.y, clear: i < 5 && !shotBlocked(boxes, bx, by, f.x, f.y, kind === "instrument") }))
+            const out = botStep(botNow.brain, {
+              me: { x: mx, y: my, vx: xs.vx, vy: xs.vy, grounded: xs.grounded }, leader: { x: body.x, y: body.y, vx: body.vx, grounded: body.grounded }, ground: G,
+              items, foes, armed, empty: armed && bd.mag > 0 && bh!.ammo <= 0, origin: { x: bx, y: by }, range: bd.range,
+              minHold: bd.fireMode === "charge" ? bd.chargeTime * Math.max(0.5, bd.chargeMin) + 0.05 : 0,
+              auto: bd.fireMode === "auto",
+              roofOver: (x, from, to) => roofOver(boxes, x, from, to), floorUnder: (x, y) => floorUnder(boxes, x, y),
+            }, botSetup.mode, botSetup.level, dt)
+            botNow.actions = out.actions; botNow.aim = out.aim
+            if (out.lost) eng.dropAt(engine.getMotionState().x + (Math.random() * 2 - 1) * 120)
+          }
+        }
+        const botAim = botNow?.aim ?? null
         const xd = combat.def(), xArmed = !!combat.held
         // aim: their gamepad's right stick; else the left stick (every way, up and down included); else, without the mouse, their movement keys (8 directions); else ahead
         const devs = eng.getDevices()
@@ -1736,7 +1776,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         const xkb = keysAimFor(devs)
         const xkx = xkb ? (xa.right ? 1 : 0) - (xa.left ? 1 : 0) : 0, xky = xkb ? (xa.crouch ? 1 : 0) - (xa.up ? 1 : 0) : 0
         const xKeys = xkx !== 0 || xky !== 0
-        const angle = (aimStick ? magnetAngle(Math.atan2(aimStick.y, aimStick.x), an.aimMagnetDeg) : xKeys ? Math.atan2(xky, xkx) : ahead) + combat.aimSkew
+        const angle = (botAim !== null ? botAim : aimStick ? magnetAngle(Math.atan2(aimStick.y, aimStick.x), an.aimMagnetDeg) : xKeys ? Math.atan2(xky, xkx) : ahead) + combat.aimSkew
         const xo = eng.getState().shoulder
         const xm = xArmed ? eng.heldPoint(xd.turnRate > 0 ? combat.aimAngle : angle, xd.muzzleX, xd.muzzleY) : xo
         const xrepeat = extraQuickSwitch.get(id) ?? newQuickSwitchRepeat()
@@ -1749,7 +1789,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
           deselect: xa.deselectItem && !xp.deselectItem,
           cancelFire: cancelPecks || document.hidden || xs.held || xs.state.startsWith('portal'),
           fire: xa.fire, firePressed: xa.fire && !xp.fire, melee: xa.melee && !xp.melee,
-          throwHeld: xa.throw, throwReleased: !xa.throw && !!xp.throw, reload: xa.reload && !xp.reload, pick: xpick, slot: 0, grab: xa.grab && !xp.grab, grabReleased: !xa.grab && !!xp.grab, grabRun: eng.grabIsRun(), runPressed: xa.run && !xp.run && eng.runStores(),
+          throwHeld: xa.throw, throwReleased: !xa.throw && !!xp.throw, reload: xa.reload && !xp.reload, pick: xpick, slot: botSlot, grab: xa.grab && !xp.grab, grabReleased: !xa.grab && !!xp.grab, grabRun: eng.grabIsRun(), runPressed: xa.run && !xp.run && eng.runStores(),
           grabKeep: !!combat.seated && grabIsSeatBind(controls, devs, drumKeys, padButtonValues(devs), seatTokens(seatBindsOf(combat.seated.kind), controls, devs, drumKit())),
           fireDepth: fireDepth(controls, devs, padButtonValues(devs)), moves: movesOf(xa),
           groupPick: xgroup, pickVariations: pickVariations(controls, xa), groupVariations: groupVariations(controls, xgroup),
@@ -1790,13 +1830,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         scalePlaying.set(id, xin.fire || xin.melee)
         if (xin.variation) ammoWake.set(id, true)
         { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs ? cs.face : 0); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : null }) }
-        eng.setGame({ throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && !!combat.held && !combat.throwVoid, aimFace: xa.throw && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys ? angle : null, ...effectGame(combat.effect, xd.weight, combat.effects) })
+        eng.setGame({ throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && !!combat.held && !combat.throwVoid, aimFace: xa.throw && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys || botAim !== null ? angle : null, ...effectGame(combat.effect, xd.weight, combat.effects) })
         const xsw = combat.swing
         eng.setPeck(combat.peck)
         eng.setSwing(rigSwing(xsw))
         eng.setHeld(chessSeats.get(id) ? chessHandPose(chessSeats.get(id)!) : heldItemPose(combat, now, null, xbody.face))
       })
-      extraPrev.forEach((_, id) => { if (!extras?.current?.has(id)) { extraPrev.delete(id); extraQuickSwitch.delete(id); extraGroupSwitch.delete(id); extraAim.delete(id); cageHolds.delete(id); extraKit.delete(id); combat.drop(id) } })
+      extraPrev.forEach((_, id) => { if (!extras?.current?.has(id)) { extraPrev.delete(id); extraQuickSwitch.delete(id); extraGroupSwitch.delete(id); extraAim.delete(id); cageHolds.delete(id); extraKit.delete(id); botRun.delete(id); combat.drop(id) } })
       combat.use("p1")
 
       // ---------- the temple's mini-game ----------
@@ -2463,6 +2503,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       templeDraw.gongs.clear()
       headerObserver.disconnect()
       cancelGameFrame(raf)
+      // the bots' chickens go back to their devices (their brains stop with this loop)
+      botRun.forEach((_, id) => extras?.current?.get(id)?.setBot(null))
       ghosts?.dispose()
       net.dispose()
       unsub()
