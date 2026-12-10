@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.26.0',
     date: '09/12/2026',
-    title: 'Pátio: três instrumentos novos, o Didgeridoo (um drone contínuo moldado pela boca e pela voz), o Harpejji (cordas tocadas por toque num braço em volta dela) e o Synth de mão (o estado do boneco muda o timbre em vez do volume); Notas cromáticas por estado em qualquer instrumento; e as bolinhas musicais dos aliens se fundem em bolas de geleia que um tiro de arma estoura',
+    title: 'Pátio: três instrumentos novos, o Didgeridoo (um drone contínuo moldado pela boca e pela voz), o Harpejji (cordas tocadas por toque num braço em volta dela) e o Synth de mão (o estado do boneco muda o timbre em vez do volume); Notas cromáticas por estado em qualquer instrumento; as bolinhas musicais dos aliens se fundem em bolas de geleia que um tiro de arma estoura; e o Modo editor não tira mais ninguém de dentro das casas',
     groups: [
       { title: 'Pátio: bolas de notas', items: [
         'Uma nota rebatida que bate em outra bolinha musical (uma que ainda vem do alien, outra rebatida ou uma bola já formada) gruda nela: as duas viram uma bola maior, com um efeito de geleia enquanto uma afunda na outra.',
@@ -59,6 +59,11 @@ const RECENT = [
         'Na mira, o disco em volta da retícula mostra o quanto o filtro está aberto no lugar do volume.',
         'O Synth de mão entra por Suporte (Modo editor → Instrumentos), Baú ou Item solto, e já está na estante da Sala de armas e instrumentos.',
         'Vale para todos os players locais no Parquinho, Templo e Vila. No online, os outros ouvem as notas com o som padrão do Synth.',
+      ] },
+      { title: 'Pátio: Modo editor dentro das casas', items: [
+        'Ligar o Modo editor não tira mais ninguém de dentro da casa: quem está no interior continua lá, com a casa aberta, e dá para arrastar um Suporte, Item solto, Baú ou portal direto para dentro dela.',
+        'Com o Modo editor ligado, a porta continua funcionando: Usar em frente a ela entra e sai da casa.',
+        'Vale em todos os Pátios, para todos os players locais e no online.',
       ] },
     ],
   },
