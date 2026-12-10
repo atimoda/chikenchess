@@ -4,11 +4,13 @@ import type { AvatarAt, Spot } from "@/lib/pigchicken/avatar-anchor"
 
 const px = (n: number) => Math.round(n * 10) / 10
 
-/** Puts the avatar at `at`: its layout place is `home` (in the corner), so at rest nothing is written. */
-export function placeAvatar(el: HTMLElement, at: AvatarAt, home: Spot) {
+/** Puts the avatar at `at`. `layout` is where the page lays it out (its own row of the corner's stack): resting
+ * there, nothing is written. */
+export function placeAvatar(el: HTMLElement, at: AvatarAt, layout: Spot) {
   const arrow = el.firstElementChild as HTMLElement | null
-  if (at.rest) { releaseAvatar(el); return }
-  el.style.transform = `translate(${px(at.x - home.x)}px,${px(at.y - home.y)}px)`
+  const dx = px(at.x - layout.x), dy = px(at.y - layout.y)
+  if (at.rest && !dx && !dy) { releaseAvatar(el); return }
+  el.style.transform = `translate(${dx}px,${dy}px)`
   if (arrow) { arrow.style.opacity = at.arrow.toFixed(2); arrow.style.transform = `rotate(${at.angle.toFixed(3)}rad)` }
 }
 

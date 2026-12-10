@@ -79,16 +79,18 @@ Detalhes e migração em [../chicken/controls.md](../chicken/controls.md).
 
 Cada boneco tem um único avatar na tela.
 
-### Players locais (09/12)
+### Players locais (09/12; visibilidade e pilha sem buraco em 10/12, v2.26.1)
 
-Código: `lib/pigchicken/avatar-anchor.ts` (puro: lugar, folga e deslize), `components/pigchicken/avatar-follow.ts` (move o botão do avatar), passo por quadro em `parquinho.tsx`; o botão é da página (`chicken-patio.tsx`). Testes: `tests/pigchicken-avatar-anchor.cases.cjs`.
+Código: `lib/pigchicken/avatar-anchor.ts` (puro: boneco fora da tela, lugar na borda, ordem da pilha do canto, folga e deslize), `components/pigchicken/avatar-follow.ts` (move o botão do avatar), passo por quadro em `parquinho.tsx`; o botão é da página (`chicken-patio.tsx`). Testes: `tests/pigchicken-avatar-anchor.cases.cjs`.
 
 - **Lugar padrão:** o canto superior direito, um por player local (o mesmo botão que abre o Vestiário), na ponta da fileira de inventário de cada um.
-- **Gatilho:** o boneco sai da tela (o meio do corpo passa de uma borda, ou fica atrás do cabeçalho). Vale para todos os players locais, inclusive o primeiro quando a câmera é levada para longe dele (tecla da câmera e arrastar, ou analógico).
-- **Efeito:** o avatar desliza do canto até a borda da tela do lado onde o boneco está, na altura (ou na posição horizontal) dele, com uma seta na cor do player apontando para o boneco, e acompanha o boneco ao longo da borda. O lugar dele no canto fica vazio. Continua sendo o botão do Vestiário.
-- **Retorno:** quando o boneco volta para a tela, o avatar desliza de volta ao canto e a seta some. Para não piscar na beirada, ele só volta com o boneco 14 px para dentro da borda (`AVATAR_FOLLOW.back`).
+- **Gatilho:** o boneco inteiro sai da tela. Qualquer parte dele aparecendo conta como na tela, inclusive atrás dos botões do cabeçalho: a medida é a caixa do corpo (`bodyBox`, a mesma dos acertos) com 16 px de folga para a crista e o rabo, contra a tela inteira. Antes de 10/12 contava o meio do corpo e a área abaixo do cabeçalho, e um boneco no alto da tela ficava com o avatar flutuando embaixo dele. Vale para todos os players locais, inclusive o primeiro quando a câmera é levada para longe dele (tecla da câmera e arrastar, ou analógico).
+- **Efeito:** o avatar desliza do canto até a borda da tela do lado onde o boneco está, na altura (ou na posição horizontal) dele, com uma seta na cor do player apontando para o boneco, e acompanha o boneco ao longo da borda. Continua sendo o botão do Vestiário. Na borda de cima ele fica abaixo do cabeçalho.
+- **Retorno:** assim que a primeira parte do boneco reaparece, o avatar desliza de volta ao canto e a seta some. Para não piscar na beirada, depois de voltar ele só sai de novo com o boneco inteiro 10 px além da borda (`AVATAR_FOLLOW.away`).
+- **Pilha do canto sem buraco (10/12):** os avatares que estão no canto ficam juntos. Quando um vai para a borda, os de baixo sobem para o lugar dele, cada um com a sua fileira (avatar, contadores das gaiolas e inventário pequeno), deslizando; a fileira de quem saiu (contadores e inventário, sem o avatar) passa para baixo das outras, na ordem dos players (`stackSlots`). Quando o boneco volta, tudo retorna à ordem dos players.
+- **Primeiro player:** no desktop e no celular deitado ele não tem fileira na pilha (o inventário dele é a barra de baixo), e com o avatar na borda os outros sobem para o topo. No celular em pé a fileira dele está na pilha e fica sempre no alto: só o avatar sai.
 - **Deslize:** cerca de um quarto de segundo (`AVATAR_FOLLOW.rate`). Ao entrar no Pátio o avatar já começa no lugar certo, sem deslizar.
-- **O que fica no canto:** a fileira de inventário e os contadores das gaiolas do player não saem do lugar (antes de 09/12 havia um segundo avatar desenhado na borda, com os contadores ao lado, enquanto o do canto continuava lá).
+- **O que fica no canto:** a fileira de inventário e os contadores das gaiolas do player continuam no canto, na pilha (antes de 09/12 havia um segundo avatar desenhado na borda, com os contadores ao lado, enquanto o do canto continuava lá).
 
 ### Players de outros navegadores
 

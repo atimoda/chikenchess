@@ -31,7 +31,7 @@ import { chickNumber, chickStyleOf } from "@/lib/chicken/net-chicks"
 import { releaseChick } from "@/lib/chicken/chick-release"
 import { CAGE_HOLD } from "@/lib/pigchicken/cages"
 import { cageCounterWidth, cageCounts, cageHudSpot, drawCageCounters, drawHangingCages, drawPlayerTag, newCageHud, stepCageHud } from "@/components/pigchicken/draw/cages"
-import { stepAvatar, type AvatarAt } from "@/lib/pigchicken/avatar-anchor"
+import { avatarAway, easeSlot, stackSlots, stepAvatar, type AvatarAt } from "@/lib/pigchicken/avatar-anchor"
 import { placeAvatar, releaseAvatar } from "@/components/pigchicken/avatar-follow"
 import type { NetChickMirror } from "@/components/chicken/online-chickens"
 import { PLAYER_COLORS, type BotMode } from "@/lib/chicken/lobby"
@@ -605,6 +605,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     const cageHud = newCageHud()
     // where each local player's avatar is: in the corner, or at the screen's edge while their character is off it
     const avatarAt = new Map<string, AvatarAt>()
+    // each local player's place in the corner's stack (in rows, gliding): the avatars in the corner stay together
+    const slotAt = new Map<string, number>()
     let swayCamX: number | null = null
     // each player's "Soltar alma" bind: s it has been held (-1: the hold already turned the cages)
     const cageHolds = new Map<string, number>()
@@ -2400,35 +2402,46 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // starts left of those. With the on-screen controls (phones) the avatars and counters stay in the top right
       // corner, wherever the inventory row was moved to
       const soulsAt = showTouchRef.current ? undefined : offsets.inventory
+      // where the local players are. Each one has one avatar: the page's, in the corner while any part of their
+      // character shows on the screen (behind the header too); with the whole character off the screen it goes to
+      // the screen's edge on their side, and comes back when the character returns. The avatars in the corner stay
+      // together: each player's row of the stack (avatar, cages' counters, inventory) moves up into the place of one
+      // whose avatar left, whose own row goes under the others
+      const screenBox = { l: 0, r: stageWidth(), t: 0, b: stageHeight() }
+      const tagBox = { l: 0, r: stageWidth(), t: viewTop, b: stageHeight() }
+      const scx = stageWidth() / 2, scy = stageHeight() / 2
+      const bodyFrames = getChickenConfig().frames
+      const locals = [["p1", engine] as const, ...extraList].map(([id, eng]) => {
+        // (her comb and tail stick out of the body's box)
+        const s = eng.getMotionState(), b = bodyBox(bodyFrames, s.species, s.x, s.y, s.scale, s.face, poseOf(s.state, s.grounded, s.angle), s.angle), pad = 16 * s.scale
+        const body = { l: scx + (b.l - pad - scx) * zoom, r: scx + (b.r + pad - scx) * zoom, t: scy + (b.t - pad - scy) * zoom, b: scy + (b.b + pad - scy) * zoom }
+        const el = avatars?.current?.get(id)
+        return { id, body, el, away: !!el && avatarAway(avatarAt.get(id), body, screenBox) }
+      })
+      const stackOrder = stackSlots(locals.map(p => p.away), !barBottom)
+      const slotOf = locals.map((p, i) => { const v = easeSlot(slotAt.get(p.id), stackOrder[i], dt); slotAt.set(p.id, v); return v })
       extraList.forEach(([id], i) => {
         combat.use(id)
         const counts = cageCounts(combat.cages), h = 24, color = tints?.[id] ?? "#7bd88f"
         const rowW = counts.reduce((n, c) => n + cageCounterWidth(c.item, h) + 3, 0)
-        if (!chessTableStore.modeFor(id)) arpBoxes.push(...drawInventory(hud, combat, i + 1, false, tints?.[id] ?? null, now, { x: (offsets.inventory?.x ?? 0) - Math.max(0, rowW - INV_SIZE), y: offsets.inventory?.y ?? 0 }))
+        if (!chessTableStore.modeFor(id)) arpBoxes.push(...drawInventory(hud, combat, i + 1, false, tints?.[id] ?? null, now, { x: (offsets.inventory?.x ?? 0) - Math.max(0, rowW - INV_SIZE), y: (offsets.inventory?.y ?? 0) + invRowY(slotOf[i + 1]) - invRowY(i + 1) }))
         const on = (counts[0]?.n ?? 0) > 0 || combat.looseSouls > 0
-        const right = stageWidth() - INV_STACK.right - INV_SIZE - INV_STACK.avatarGap + (soulsAt?.x ?? 0), top = invRowY(i + 1) + (soulsAt?.y ?? 0) + (INV_SIZE - h) / 2
+        const right = stageWidth() - INV_STACK.right - INV_SIZE - INV_STACK.avatarGap + (soulsAt?.x ?? 0), top = invRowY(slotOf[i + 1]) + (soulsAt?.y ?? 0) + (INV_SIZE - h) / 2
         for (const b of drawCageCounters(hud, counts, right, top, h, color, "right", 0)) cageBoxes.push({ id, ...b, cx: b.x + b.w / 2, cy: b.y + b.h / 2, on: b.i > 0 || on })
       })
       // the Gaiola under the pointer stopped being a button (its last soul left): the reticle comes back
       if (cageHover && !cageBoxes.some(b => b.id === cageHover!.id && b.i === cageHover!.i && b.on)) { hoverCage(null); mouseOverUi = false }
-      // where the players are. Each local player has one avatar: the page's, in the corner, which goes to the
-      // screen's edge on their side while their character is off the screen and comes back when it returns (their
-      // cages' counters stay in the corner). The players of other browsers have theirs drawn here, with their cages'
-      // counters: over them or, off the screen, at its edge on their side
-      const tagBox = { l: 0, r: stageWidth(), t: viewTop, b: stageHeight() }
-      const scx = stageWidth() / 2, scy = stageHeight() / 2
-      const avatarHomeX = stageWidth() - INV_STACK.right - INV_SIZE / 2 + (soulsAt?.x ?? 0);
-      ([["p1", engine] as const, ...extraList]).forEach(([id, eng], row) => {
-        const s = eng.getMotionState(), at = { x: scx + (s.x - scx) * zoom, y: scy + (s.y - 100 * s.scale - scy) * zoom }
-        const el = avatars?.current?.get(id)
+      const avatarHomeX = stageWidth() - INV_STACK.right - INV_SIZE / 2 + (soulsAt?.x ?? 0), avatarY = (row: number) => invRowY(row) + (soulsAt?.y ?? 0) + INV_SIZE / 2
+      locals.forEach(({ id, body, el }, row) => {
         if (el) {
-          const home = { x: avatarHomeX, y: invRowY(row) + (soulsAt?.y ?? 0) + INV_SIZE / 2 }
-          const next = stepAvatar(avatarAt.get(id), home, at, tagBox, INV_SIZE / 2, dt)
+          const next = stepAvatar(avatarAt.get(id), { x: avatarHomeX, y: avatarY(slotOf[row]) }, body, screenBox, tagBox, INV_SIZE / 2, dt)
           avatarAt.set(id, next)
-          placeAvatar(el, next, home)
-        } else if (row > 0 && !(at.x >= tagBox.l && at.x <= tagBox.r && at.y >= tagBox.t && at.y <= tagBox.b)) drawPlayerTag(ctx, at.x, at.y, tagBox, tints?.[id] ?? "#7bd88f", looksRef.current?.[id], cageCounts(combat.cagesOf(id)))
+          placeAvatar(el, next, { x: avatarHomeX, y: avatarY(row) })
+        } else if (row > 0 && avatarAway(undefined, body, screenBox)) drawPlayerTag(ctx, (body.l + body.r) / 2, (body.t + body.b) / 2, tagBox, tints?.[id] ?? "#7bd88f", looksRef.current?.[id], cageCounts(combat.cagesOf(id)))
       })
-      if (avatarAt.size > extraList.length + 1) for (const id of [...avatarAt.keys()]) if (id !== "p1" && !extras?.current?.has(id)) avatarAt.delete(id)
+      if (avatarAt.size > locals.length || slotAt.size > locals.length) for (const id of [...slotAt.keys()]) if (id !== "p1" && !extras?.current?.has(id)) { avatarAt.delete(id); slotAt.delete(id) }
+      // the players of other browsers have their avatar drawn here, with their cages' counters: over them or, off the
+      // screen, at its edge on their side
       const lobby = getNetState()
       if (lobby.status === "online" && lobby.info) for (const p of lobby.info.players) {
         if (p.pid === lobby.myPid) continue
