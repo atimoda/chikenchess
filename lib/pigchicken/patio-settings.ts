@@ -6,7 +6,7 @@
 // New empty Pátios start from data/pigchicken/default-patio.json (its `settings`, written by "Salvar no game").
 import { WORLD_GROUND_Y, WORLD_TOP } from './world'
 import { INVENTORY_MAX, INVENTORY_MIN } from './inventory'
-import { PIKS_REWARD } from './piks'
+import { ENEMY_PIKS_MAX, PIKS_REWARD, cleanEnemyPiks, type EnemyPiks } from './piks'
 import { normalizeSceneEdges, normalizeSceneZones, type SceneEdges, type SceneZones } from './sound-zones'
 import { LAYERS_DEFAULT, normalizePatioLayers, type PatioLayers } from './patio-layers'
 import { normalizeSky, type SkyParams } from './sky'
@@ -58,22 +58,24 @@ export const PATIO_LOWEST_TOP = WORLD_GROUND_Y - PATIO_HEIGHT.max - 1000
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
-// the Piks (lib/pigchicken/piks.ts) the Pátio itself gives: for each zombie and each alien brought down (by damage
-// or by harmony) and for each title of a Campo minado round
-export type PatioPiks = { zombie: number; alien: number; mineTitle: number }
+// the Piks (lib/pigchicken/piks.ts) the Pátio itself gives. Zombies and aliens share one rule: `chance` in 100 of
+// them leave Piks, a whole amount drawn from `min` to `max`, when brought down by damage; `converted` also takes
+// the ones turned into musical souls by full harmony. And `mineTitle` for each title of a Campo minado round
+export type PatioPiks = EnemyPiks & { mineTitle: number }
 export const PATIO_PIKS = {
-  zombie: { min: 0, max: 100, step: 1, default: PIKS_REWARD.zombie },
-  alien: { min: 0, max: 100, step: 1, default: PIKS_REWARD.alien },
+  chance: { min: 0, max: 100, step: 5, default: PIKS_REWARD.enemy.chance },
+  amount: { min: 1, max: ENEMY_PIKS_MAX, step: 1 },
   mineTitle: { min: 0, max: 1000, step: 10, default: PIKS_REWARD.mineTitle },
 } as const
-const PIKS_DEFAULT: PatioPiks = { zombie: PATIO_PIKS.zombie.default, alien: PATIO_PIKS.alien.default, mineTitle: PATIO_PIKS.mineTitle.default }
+const PIKS_DEFAULT: PatioPiks = { ...PIKS_REWARD.enemy, mineTitle: PATIO_PIKS.mineTitle.default }
 /** what was saved, cleaned; undefined when it is all at the default (nothing to keep) */
 export function normalizePatioPiks(raw: unknown): PatioPiks | undefined {
   if (!raw || typeof raw !== 'object') return undefined
   const r = raw as Record<string, unknown>
-  const one = (k: keyof PatioPiks) => (typeof r[k] === 'number' && Number.isFinite(r[k]) ? Math.round(clamp(r[k] as number, PATIO_PIKS[k].min, PATIO_PIKS[k].max)) : PIKS_DEFAULT[k])
-  const out: PatioPiks = { zombie: one('zombie'), alien: one('alien'), mineTitle: one('mineTitle') }
-  return out.zombie === PIKS_DEFAULT.zombie && out.alien === PIKS_DEFAULT.alien && out.mineTitle === PIKS_DEFAULT.mineTitle ? undefined : out
+  const mineTitle = typeof r.mineTitle === 'number' && Number.isFinite(r.mineTitle) ? Math.round(clamp(r.mineTitle, PATIO_PIKS.mineTitle.min, PATIO_PIKS.mineTitle.max)) : PIKS_DEFAULT.mineTitle
+  const enemy = cleanEnemyPiks(r)
+  const out: PatioPiks = { ...enemy, chance: Math.round(enemy.chance), mineTitle }
+  return (Object.keys(PIKS_DEFAULT) as (keyof PatioPiks)[]).every(k => out[k] === PIKS_DEFAULT[k]) ? undefined : out
 }
 // what this Pátio gives in Piks (Configurações do Pátio → Piks)
 export const patioPiks = (settings: PatioSettings | undefined): PatioPiks => settings?.piks ?? PIKS_DEFAULT

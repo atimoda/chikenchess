@@ -201,20 +201,52 @@ test('a Baú pays its Piks with its loot; an old one takes the value of its rari
   assert.equal(piksOnFloor(c), 80)
 })
 
-test('a beaten zombie leaves the Piks the Pátio says', () => {
+test('the enemies\' rule: a chance, an amount from min to max, and the converted ones only when it says so', () => {
+  const seq = (...v) => { let i = 0; return () => v[i++ % v.length] }
+  const rule = { chance: 20, min: 1, max: 10, converted: false }
+  assert.deepEqual(P.PIKS_REWARD.enemy, rule, 'the default: 20% of them, 1 to 10, only the ones brought down')
+  assert.equal(P.enemyDrop(rule, 'killed', seq(0.2)), 0, 'out of the chance')
+  assert.equal(P.enemyDrop(rule, 'killed', seq(0.19, 0)), 1)
+  assert.equal(P.enemyDrop(rule, 'killed', seq(0.19, 0.999)), 10)
+  assert.equal(P.enemyDrop(rule, 'killed', seq(0, 1)), 10, 'never past the max')
+  assert.equal(P.enemyDrop(rule, 'converted', seq(0)), 0)
+  assert.equal(P.enemyDrop({ ...rule, converted: true }, 'converted', seq(0, 0.5)), 6)
+  assert.equal(P.enemyDrop({ ...rule, chance: 0 }, 'killed', seq(0)), 0)
+  assert.equal(P.enemyDrop({ ...rule, chance: 100, min: 7, max: 7 }, 'killed', seq(0.999)), 7)
+  // about one in five over many, every amount inside the range
+  let n = 0
+  for (let i = 0; i < 4000; i++) { const v = P.enemyDrop(rule, 'killed'); if (v) { n++; assert.ok(Number.isInteger(v) && v >= 1 && v <= 10) } }
+  assert.ok(n > 600 && n < 1000, `${n} of 4000`)
+  assert.deepEqual(P.cleanEnemyPiks(undefined), rule)
+  assert.deepEqual(P.cleanEnemyPiks({ chance: 250, min: 30, max: 4, converted: 1 }), { chance: 100, min: 30, max: 30, converted: false })
+  assert.deepEqual(P.cleanEnemyPiks({ chance: -3, min: 0, max: 5000, converted: true }), { chance: 0, min: 1, max: P.ENEMY_PIKS_MAX, converted: true })
+})
+
+test('a beaten zombie leaves the Piks the Pátio says; a converted one only when the Pátio takes those too', () => {
   const c = createCombat()
   step(c)
-  const kill = x => {
+  const zombie = x => {
     c.addTrainingZombie(x, 1000)
     const z = c.targets.filter(t => t.kind === 'zombie').pop()
-    z.net = 9000 + x; z.hp = 1
-    assert.equal(c.applyNetHit({ id: z.net, d: 50, px: 0, x: z.x, y: z.y - 40 }), true)
+    z.net = 9000 + x
+    return z
   }
+  const kill = x => { const z = zombie(x); z.hp = 1; assert.equal(c.applyNetHit({ id: z.net, d: 50, px: 0, x: z.x, y: z.y - 40 }), true) }
+  c.setEnemyPiks({ chance: 100, min: 4, max: 4, converted: false })
   kill(300)
-  assert.equal(piksOnFloor(c), P.PIKS_REWARD.zombie)
-  c.setEnemyPiks({ zombie: 0, alien: 0 })
+  assert.equal(piksOnFloor(c), 4)
+  c.netChange(zombie(400), 'convert')
+  assert.equal(piksOnFloor(c), 4, 'converted: nothing, only the ones brought down')
+  c.setEnemyPiks({ chance: 100, min: 4, max: 4, converted: true })
+  c.netChange(zombie(450), 'convert')
+  assert.equal(piksOnFloor(c), 8, 'converted, and the Pátio takes those too')
+  const mirror = zombie(480)
+  mirror.mirror = true
+  c.netChange(mirror, 'convert')
+  assert.equal(piksOnFloor(c), 8, 'another browser\'s enemy: its owner drops them')
+  c.setEnemyPiks({ chance: 0, min: 4, max: 4, converted: true })
   kill(500)
-  assert.equal(piksOnFloor(c), P.PIKS_REWARD.zombie, 'zero: nothing')
+  assert.equal(piksOnFloor(c), 8, 'no chance: nothing')
 })
 
 test('a prize jumps out as piles; a grant goes straight into the bag; what she carries goes with her', () => {
@@ -251,14 +283,20 @@ test('the layout: a pile loose or on a rack with its value, the Fogueira with it
   assert.equal(c.pickups[0].owned.ammo, 120, 'the pile waiting takes the new value')
 })
 
-test('the Pátio: what zombies, aliens and the titles give; all default is nothing saved, and Salvar no game takes it', () => {
+test('the Pátio: the enemies\' rule and what the titles give; all default is nothing saved, and Salvar no game takes it', () => {
+  const base = { ...P.PIKS_REWARD.enemy, mineTitle: P.PIKS_REWARD.mineTitle }
+  assert.deepEqual(base, { chance: 20, min: 1, max: 10, converted: false, mineTitle: 50 })
   assert.equal(S.normalizePatioPiks(undefined), undefined)
-  assert.equal(S.normalizePatioPiks({ zombie: P.PIKS_REWARD.zombie, alien: P.PIKS_REWARD.alien, mineTitle: P.PIKS_REWARD.mineTitle }), undefined)
-  assert.deepEqual(S.normalizePatioPiks({ zombie: 500, alien: -2, mineTitle: 'x' }), { zombie: S.PATIO_PIKS.zombie.max, alien: 0, mineTitle: P.PIKS_REWARD.mineTitle })
-  assert.deepEqual(S.patioPiks(undefined), { zombie: P.PIKS_REWARD.zombie, alien: P.PIKS_REWARD.alien, mineTitle: P.PIKS_REWARD.mineTitle })
-  assert.deepEqual(S.normalizePatioSettings({ piks: { zombie: 9 } }).piks, { zombie: 9, alien: P.PIKS_REWARD.alien, mineTitle: P.PIKS_REWARD.mineTitle })
+  assert.equal(S.normalizePatioPiks(base), undefined)
+  assert.equal(S.normalizePatioPiks({ zombie: 9, alien: 4 }), undefined, 'the fixed values of before this rule are not read')
+  assert.deepEqual(S.normalizePatioPiks({ chance: 500, min: -2, max: 'x', mineTitle: 5000 }), { ...base, chance: 100, mineTitle: S.PATIO_PIKS.mineTitle.max })
+  assert.deepEqual(S.normalizePatioPiks({ min: 40, max: 12 }), { ...base, min: 40, max: 40 }, 'the max is never under the min')
+  assert.deepEqual(S.normalizePatioPiks({ chance: 33.4 }), { ...base, chance: 33 })
+  assert.deepEqual(S.patioPiks(undefined), base)
+  assert.deepEqual(S.normalizePatioSettings({ piks: { converted: true } }).piks, { ...base, converted: true })
   assert.ok(S.PATIO_DEFAULT_KEYS.includes('piks'))
-  assert.deepEqual(S.patioSettingsDefaultsFile({ piks: { zombie: 9, alien: 1, mineTitle: 50 } }, 8).piks, { zombie: 9, alien: 1, mineTitle: 50 })
+  const saved = { ...base, chance: 50, max: 25 }
+  assert.deepEqual(S.patioSettingsDefaultsFile({ piks: saved }, 8).piks, saved)
 })
 
 test('a won song, a Mesa de chickenchess and a Partida have their Piks, with defaults for the ones saved before', () => {

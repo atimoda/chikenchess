@@ -60,7 +60,7 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
     onChange({ ...layout, settings: amount > 0 || !sameItemGlowColors(colors) ? { ...rest, itemGlow: { amount, colors } } : rest })
   }
   const set = (next: PatioSettings) => onChange({ ...layout, settings: { ...layout.settings, ...next } })
-  // Piks: all three at the default take it out of the Pátio's settings
+  // Piks: all of it at the default takes it out of the Pátio's settings
   const piks = patioPiks(layout.settings), basePiks = patioPiks(DEFAULT_PATIO_SETTINGS)
   const setPiks = (patch: Partial<typeof piks>) => {
     const { piks: _old, ...rest } = layout.settings ?? {}
@@ -144,12 +144,19 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
           </label>
           </div>
           {group(msg("Piks"), <div className="grid gap-field px-4 pb-4">
-            <PatioRange label={t("Por zumbi")} min={PATIO_PIKS.zombie.min} max={PATIO_PIKS.zombie.max} step={PATIO_PIKS.zombie.step} value={piks.zombie}
-              onChange={zombie => setPiks({ zombie })} onReset={() => setPiks({ zombie: basePiks.zombie })}
-              hint={t("Piks que caem de cada zumbi derrubado ou curado neste Pátio. Zero: nenhum.")} />
-            <PatioRange label={t("Por alien")} min={PATIO_PIKS.alien.min} max={PATIO_PIKS.alien.max} step={PATIO_PIKS.alien.step} value={piks.alien}
-              onChange={alien => setPiks({ alien })} onReset={() => setPiks({ alien: basePiks.alien })}
-              hint={t("Piks que caem de cada alien derrubado ou harmonizado neste Pátio. Zero: nenhum.")} />
+            <PatioRange label={t("Zumbis e aliens que deixam Piks")} min={PATIO_PIKS.chance.min} max={PATIO_PIKS.chance.max} step={PATIO_PIKS.chance.step} value={piks.chance} display={`${piks.chance}%`}
+              onChange={chance => setPiks({ chance })} onReset={() => setPiks({ chance: basePiks.chance })}
+              hint={t("De cada 100 zumbis e aliens derrubados neste Pátio, quantos deixam Piks. Zero: nenhum.")} />
+            <PatioRange label={t("Mínimo de Piks de cada um")} min={PATIO_PIKS.amount.min} max={PATIO_PIKS.amount.max} step={PATIO_PIKS.amount.step} value={piks.min}
+              onChange={min => setPiks({ min, max: Math.max(min, piks.max) })} onReset={() => setPiks({ min: basePiks.min, max: Math.max(basePiks.min, piks.max) })}
+              hint={t("Quanto deixa cada zumbi ou alien que deixa Piks: um valor sorteado do mínimo ao máximo.")} />
+            <PatioRange label={t("Máximo de Piks de cada um")} min={PATIO_PIKS.amount.min} max={PATIO_PIKS.amount.max} step={PATIO_PIKS.amount.step} value={piks.max}
+              onChange={max => setPiks({ max, min: Math.min(max, piks.min) })} onReset={() => setPiks({ max: basePiks.max, min: Math.min(basePiks.max, piks.min) })}
+              hint={t("Quanto deixa cada zumbi ou alien que deixa Piks: um valor sorteado do mínimo ao máximo.")} />
+            <label className="flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3" title={t("Ligado, zumbis curados e aliens harmonizados pelas notas também deixam Piks. Desligado, só os derrubados por dano.")}>
+              <span>{t("Também ao virar alma musical")}</span>
+              <input type="checkbox" checked={piks.converted} onChange={e => setPiks({ converted: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+            </label>
             <PatioRange label={t("Por título do Campo minado")} min={PATIO_PIKS.mineTitle.min} max={PATIO_PIKS.mineTitle.max} step={PATIO_PIKS.mineTitle.step} value={piks.mineTitle}
               onChange={mineTitle => setPiks({ mineTitle })} onReset={() => setPiks({ mineTitle: basePiks.mineTitle })}
               hint={t("Piks que cada título do fim da rodada dá a quem o ganhou. Zero: nenhum.")} />
