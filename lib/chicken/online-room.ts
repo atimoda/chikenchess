@@ -19,11 +19,9 @@ import { importChicks, keepChicks, type NetChick, type RemoteChick } from './net
 import { refreshGameDefaults, setGameDefaultsAnnouncer } from '../game-defaults'
 import { refreshChickenConfig } from './config'
 import { createNetMeter } from './net-quality'
+import { GAME_SERVER_URL, gameServerAvailable } from './game-server'
 
-/* global process */
-// ws(s)://host[:port] of the game server; in development it defaults to the one `cd server && npm start` runs
-export const GAME_SERVER_URL = (process.env.NEXT_PUBLIC_GAME_SERVER_URL?.trim() || (process.env.NODE_ENV === 'development' ? 'ws://localhost:2567' : '')).replace(/\/$/, '')
-export const gameServerAvailable = () => !!GAME_SERVER_URL
+export { GAME_SERVER_URL, gameServerAvailable }
 export const ONLINE_OFF = msg('O servidor do modo online ainda não está no ar. Por enquanto, só players locais.')
 
 export type NetPlayer = {
