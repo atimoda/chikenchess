@@ -24,7 +24,7 @@ import { FUSE_LIFE, POP_SPEED, fuseInto, fuseKeeps, noteParts, popAngles, popGap
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
-import { BILL_FLY, PIKS_PILE_MAX, PIKS_REWARD, addPiks, burstBills, cleanPiks, launchBill, newPurse, rewardPiles, stepBillFly, stepPikFlights, stepPurse, tearBag, type BillFly, type PikFlight, type Purse } from './piks'
+import { BILL_FLY, PIKS_PILE_MAX, PIKS_REWARD, addPiks, burstBills, cleanEnemyPiks, cleanPiks, enemyDrop, launchBill, newPurse, rewardPiles, stepBillFly, stepPikFlights, stepPurse, tearBag, type BillFly, type EnemyPiks, type PikFlight, type Purse } from './piks'
 import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isKey, isMineItem, isPiks, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
 import { pitchOctave } from './items'
 import { factoryTune, tonicNote, tuneSemis } from './vuvuzela'
@@ -1258,7 +1258,7 @@ export function createCombat() {
     burst(x, y, 5, t.kind === 'zombie' ? '#7a9a3a' : '#ffd166', 160, 2)
     if (t.kind === 'zombie' && t.hp > 0 && t.state !== 'attack') { t.state = 'hurt'; t.animT = 0 }
     if (t.hp > 0) return
-    leavePiks(t)
+    leavePiks(t, 'killed')
     if (t.kind === 'alien') {
       const color = (t.data as { color?: string } | undefined)?.color ?? '#ffffff'
       t.deadT = ALIEN_DEATH; burst(t.x, t.y - t.h / 2, 24, color, 260, 5); kills.aliens++; sound('alienDie', null)
@@ -1684,7 +1684,7 @@ export function createCombat() {
     const chord = music.chord(true)
     const top = t.y - t.h / 2
     t.state = 'converted'; t.deadT = 0.001
-    leavePiks(t)
+    leavePiks(t, 'converted')
     const away = Math.sign(t.x - (lastBody?.x ?? t.x)) || 1
     if (t.kind === 'alien') {
       const color = (t.data as { color?: string } | undefined)?.color ?? '#ffffff'
@@ -1925,11 +1925,13 @@ export function createCombat() {
     addText(p.x, p.y - 30, `+${got} Piks`, '#8fe07a')
     return true
   }
-  // what an enemy leaves when it is beaten, by a weapon or by full harmony (the Pátio's own values, 0: nothing)
-  let enemyPiks: { zombie: number; alien: number } = { zombie: PIKS_REWARD.zombie, alien: PIKS_REWARD.alien }
-  function leavePiks(t: Target) {
-    const value = t.kind === 'zombie' ? enemyPiks.zombie : t.kind === 'alien' ? enemyPiks.alien : 0
-    if (value > 0 && !t.mirror) dropItem({ id: nextId++, owned: pikPile(value), x: t.x + rand(-8, 8), y: t.y - t.h / 2, vy: -rand(240, 380), resting: false, noPick: 0.35 }, null)
+  // what a zombie or an alien leaves when it is beaten: the Pátio's own rule (a chance, an amount drawn from min to
+  // max, and whether the ones converted by full harmony leave it too: lib/pigchicken/piks.ts → enemyDrop)
+  let enemyPiks: EnemyPiks = { ...PIKS_REWARD.enemy }
+  function leavePiks(t: Target, how: 'killed' | 'converted') {
+    if (t.mirror || (t.kind !== 'zombie' && t.kind !== 'alien')) return
+    const value = enemyDrop(enemyPiks, how)
+    if (value > 0) dropItem({ id: nextId++, owned: pikPile(value), x: t.x + rand(-8, 8), y: t.y - t.h / 2, vy: -rand(240, 380), resting: false, noPick: 0.35 }, null)
   }
   // Piks jump out of (x, top) as piles side by side and fall to the floor around it (a Baú's, a prize's)
   function popPiks(x: number, top: number, amount: number, room: string | null, spread = 26) {
@@ -4137,7 +4139,7 @@ export function createCombat() {
     pikFlights: pikFlights as readonly PikFlight[],
     /** a reward of `amount` Piks jumps out of (x, top) as piles that fall around it (room: the house it is in) */
     /** what a zombie and an alien leave when beaten in this Pátio */
-    setEnemyPiks(v: { zombie: number; alien: number }) { enemyPiks = { zombie: cleanPiks(v.zombie, 0), alien: cleanPiks(v.alien, 0) } },
+    setEnemyPiks(v: EnemyPiks) { enemyPiks = cleanEnemyPiks(v) },
     payPiks(x: number, top: number, amount: number, room: string | null = null) { popPiks(x, top, cleanPiks(amount, 0), room) },
     /** `amount` Piks straight into the active player's bag (a prize with no place in the world to jump out of) */
     grantPiks(amount: number) {

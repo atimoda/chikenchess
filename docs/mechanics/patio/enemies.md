@@ -29,4 +29,4 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAM
 
 ## Piks (10/12, v2.27.0)
 
-Um zumbi ou um alien derrotado deixa um bolo de Piks onde estava, tanto derrubado por arma quanto curado ou harmonizado por notas (`leavePiks` em `combat.ts`). O valor é do Pátio: Configurações do Pátio → Piks, padrão 3 por zumbi e 1 por alien, zero desliga. Mortos-vivos não dão Piks. No Pátio online o bolo nasce no navegador do dono do lobby. Detalhes em [piks.md](piks.md).
+Um zumbi ou um alien derrubado por dano pode deixar um bolo de Piks onde estava (`leavePiks` em `combat.ts`). A regra é do Pátio, em Configurações do Pátio → Piks, e vale igual para os dois: chance (padrão 20% deles), valor sorteado do mínimo ao máximo (padrão 1 a 10) e a opção **Também ao virar alma musical** (padrão desligada), que inclui no sorteio o zumbi curado e o alien harmonizado por notas. Chance zero desliga. Mortos-vivos não dão Piks. No Pátio online o bolo nasce no navegador do dono do lobby. Detalhes em [piks.md](piks.md).

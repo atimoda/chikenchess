@@ -17,8 +17,9 @@ export const PIKS_REWARD = {
   song: 100, // a won song of a Jukebox or a Vitrola
   entity: 500, // an Entidade tuned
   chessTable: 200, // a match won at a Mesa de chickenchess
-  zombie: 3,
-  alien: 1,
+  // a zombie or an alien: `chance` in 100 of them leave Piks, from `min` to `max`; `converted`: also the ones
+  // turned into musical souls by full harmony (off: only the ones brought down by damage)
+  enemy: { chance: 20, min: 1, max: 10, converted: false },
   mineTitle: 50, // each title of a Campo minado round
   matchWin: 300, // each player of the team that won a Partida
 } as const
@@ -26,6 +27,22 @@ export const PIKS_REWARD = {
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
 /** an amount of Piks that came from storage, the database or another browser: whole, from 0 to `max` */
 export const cleanPiks = (v: unknown, fallback: number, max = PIKS_PILE_MAX) => Math.round(Math.max(0, Math.min(max, num(v, fallback))))
+
+export type EnemyPiks = { chance: number; min: number; max: number; converted: boolean }
+export const ENEMY_PIKS_MAX = 100 // the most one zombie or alien can leave
+/** the enemies' rule, cleaned: a chance from 0 to 100, whole amounts from 1 to ENEMY_PIKS_MAX with min ≤ max */
+export function cleanEnemyPiks(v: Partial<Record<keyof EnemyPiks, unknown>> | undefined): EnemyPiks {
+  const d = PIKS_REWARD.enemy
+  const amount = (x: unknown, f: number) => Math.max(1, cleanPiks(x, f, ENEMY_PIKS_MAX))
+  const min = amount(v?.min, d.min)
+  return { chance: Math.max(0, Math.min(100, num(v?.chance, d.chance))), min, max: Math.max(min, amount(v?.max, d.max)), converted: typeof v?.converted === 'boolean' ? v.converted : d.converted }
+}
+/** the Piks one enemy leaves: 0 for most of them (the chance), and for the converted ones unless the rule takes them too */
+export function enemyDrop(rule: EnemyPiks, how: 'killed' | 'converted', rng: () => number = Math.random): number {
+  if (how === 'converted' && !rule.converted) return 0
+  if (rng() * 100 >= rule.chance) return 0
+  return rule.min + Math.min(rule.max - rule.min, Math.floor(rng() * (rule.max - rule.min + 1)))
+}
 
 /** how many bills show under the top one of a pile worth `value`: none for a loose bill, then it thickens slowly */
 export const pileLayers = (value: number) => (value <= 1 ? 0 : Math.max(1, Math.round(4.4 * Math.log10(value))))
