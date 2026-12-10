@@ -277,7 +277,10 @@ export function ChickenPatio() {
     others.forEach(p => { out[p.id] = p.name })
     return out
   }, [meName, me, others])
-  // each local player's look: the avatar the Parquinho draws at the screen's edge when one of them leaves it
+  // each local player's avatar on the page ("p1" the first player's): the Parquinho takes it to the screen's edge
+  // while that player's character is off the screen (lib/pigchicken/avatar-anchor.ts)
+  const avatarEls = useRef(new Map<string, HTMLElement>())
+  // each local player's look
   const playerLooks = useMemo(() => {
     const out: Record<string, Record<string, string> | null> = { p1: draft.look }
     others.forEach(p => { out[p.id] = p.look ?? draft.look })
@@ -1106,14 +1109,21 @@ export function ChickenPatio() {
       </header>
       {/* the FPS counter (Camadas → Contador de FPS) */}
       <FpsCounter />
-      {/* the avatars: one per local player, at the right end of that player's inventory (drawn by the Parquinho) */}
+      {/* the avatars: one per local player, at the right end of that player's inventory (drawn by the Parquinho).
+          While a player's character is off the screen, the Parquinho moves their avatar to the screen's edge on that
+          side and turns the arrow (the wrapper's first child) towards the character */}
       <div data-chicken-ignore className="pointer-events-none fixed z-[206] flex flex-col" style={{ top: INV_STACK.top + (invOffset?.y ?? 0), right: INV_STACK.right - (invOffset?.x ?? 0), gap: INV_STACK.rowGap }}>
         {[{ id: null as string | null, look: draft.look, name: meName ?? "Player 1", color: colors.p1 }, ...others.map(p => ({ id: p.id as string | null, look: p.look ?? draft.look, name: p.name, color: colors[p.id] ?? PLAYER_COLORS[0] }))].map(row => {
           const on = vestOpen && vestFor === row.id
           return (
-            <button key={row.id ?? "me"} type="button" aria-label={t("Vestiário · {name}", { name: row.name })} aria-pressed={on} title={t("Vestiário · {name}", { name: row.name })} onClick={() => { if (on) setVestOpen(false); else openVestiario(row.id) }} className={cn("pointer-events-auto shrink-0 overflow-hidden rounded-full border-[3px] bg-[#101713] transition-shadow", on && "ring-2 ring-white/80 ring-offset-1 ring-offset-black")} style={{ width: INV_STACK.size, height: INV_STACK.size, borderColor: row.color }}>
-              <ChickenHeadIcon look={row.look} />
-            </button>
+            <div key={row.id ?? "me"} ref={el => { if (el) avatarEls.current.set(row.id ?? "p1", el); else avatarEls.current.delete(row.id ?? "p1") }} className="relative shrink-0" style={{ width: INV_STACK.size, height: INV_STACK.size }}>
+              <span aria-hidden="true" className="absolute left-1/2 top-1/2 h-0 w-0 opacity-0">
+                <svg width="8" height="12" viewBox="0 0 8 12" className="absolute -top-1.5" style={{ left: INV_STACK.size / 2 + 1 }}><path d="M0 0L8 6L0 12Z" fill={row.color} /></svg>
+              </span>
+              <button type="button" aria-label={t("Vestiário · {name}", { name: row.name })} aria-pressed={on} title={t("Vestiário · {name}", { name: row.name })} onClick={() => { if (on) setVestOpen(false); else openVestiario(row.id) }} className={cn("pointer-events-auto block h-full w-full overflow-hidden rounded-full border-[3px] bg-[#101713] transition-shadow", on && "ring-2 ring-white/80 ring-offset-1 ring-offset-black")} style={{ borderColor: row.color }}>
+                <ChickenHeadIcon look={row.look} />
+              </button>
+            </div>
           )
         })}
       </div>
@@ -1150,7 +1160,7 @@ export function ChickenPatio() {
       <HouseDoors engine={engine} extras={extraEngines} elements={patio?.layout.elements ?? NO_ELEMENTS} screens={screens} editing={editing} />
       <LocalChickens players={others} lead={engine} groundHeight={groundHeight} engines={extraEngines} />
       {mode === "online" && <OnlineChickens own={() => (engine ? [engine, ...others.map(p => extraEngines.current.get(p.id)).filter((e): e is ChickenEngine => !!e)] : [])} groundHeight={groundHeight} onSpeakers={setSpeakers} chicks={chickEngines} netChicks={netChicks} />}
-      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} elements={gameElements} trainingSpawns={trainingSpawns} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} />
+      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} trainingSpawns={trainingSpawns} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} />
       {/* the trees in front of her (half see-through) */}
       <ParquinhoForeground screens={screens} fgRef={fgRef} elements={patio?.layout.elements ?? NO_ELEMENTS} editing={editing} sky={patio?.layout.settings?.sky} />
       {(editorOn || editActive) && patio && access.canEdit && <PatioEditor palette={editorOn} layout={patio.layout} screens={screens} onChange={changeLayout} onClose={() => setEditorOn(false)} active={editActive} onActive={setEditActive} onSpawnEnemy={(kind, x, y) => trainingSpawns.current.push({ kind, x, y })}

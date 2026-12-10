@@ -47,6 +47,12 @@ const RECENT = [
         'Parada, andando, correndo ou pulando, ela só toca notas da escala da zona: a casa de fora toca a nota da escala mais próxima. Chocando ou Planando (no ar segurando o pulo), todas as notas cromáticas ficam liberadas.',
         'O Harpejji entra por Suporte (Modo editor → Instrumentos), Baú ou Item solto, e já está na Sala de armas e instrumentos. Cordas e Trastes do braço ficam em Escalas → Harpejji → Forma.',
       ] },
+      { title: 'Pátio: avatares', items: [
+        'Cada boneco tem um avatar só na tela. Quando o boneco de um player local sai da tela, o avatar dele desliza do canto superior direito até a borda da tela do lado onde o boneco está, com uma seta apontando para ele, e acompanha o boneco ao longo da borda.',
+        'Quando o boneco volta para a tela, o avatar desliza de volta ao canto. Antes aparecia um segundo avatar na borda enquanto o do canto continuava lá.',
+        'Vale também para o primeiro player, quando a câmera é levada para longe dele. O inventário e os contadores das gaiolas continuam no canto.',
+        'Vale em todos os Pátios e modos (local, online, Templo, Campo minado). Os players de outros navegadores continuam com o avatar sobre a cabeça ou na borda, um de cada vez.',
+      ] },
       { title: 'Pátio: Notas cromáticas', items: [
         'Novo ajuste em Itens → Música, para qualquer instrumento: Notas cromáticas. Desligado, uma nota fora da escala da zona toca a nota da escala mais próxima. Ligado, o instrumento toca tudo o que a escala dele tem, como antes.',
         'O ajuste também pode mudar por estado em Itens → Dinâmica pelo estado (por exemplo, ligado só Chocando).',

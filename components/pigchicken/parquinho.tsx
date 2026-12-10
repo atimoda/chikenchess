@@ -31,6 +31,8 @@ import { chickNumber, chickStyleOf } from "@/lib/chicken/net-chicks"
 import { releaseChick } from "@/lib/chicken/chick-release"
 import { CAGE_HOLD } from "@/lib/pigchicken/cages"
 import { cageCounterWidth, cageCounts, cageHudSpot, drawCageCounters, drawHangingCages, drawPlayerTag, newCageHud, stepCageHud } from "@/components/pigchicken/draw/cages"
+import { stepAvatar, type AvatarAt } from "@/lib/pigchicken/avatar-anchor"
+import { placeAvatar, releaseAvatar } from "@/components/pigchicken/avatar-follow"
 import type { NetChickMirror } from "@/components/chicken/online-chickens"
 import { PLAYER_COLORS, type BotMode } from "@/lib/chicken/lobby"
 import { botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/chicken/bot-brain"
@@ -303,7 +305,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
@@ -373,7 +375,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
   botsRef.current = bots
   const namesRef = useRef(names)
   namesRef.current = names
-  // each local player's look, for the avatar that says where they are when they leave the screen
+  // each local player's look, for the avatar drawn at the screen's edge when the page shows none to move there
   const looksRef = useRef(looks)
   looksRef.current = looks
   // where the page keeps the ground on the screen (raised above the touch controls on a phone held upright)
@@ -601,6 +603,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     const cageTaps: { id: string; i: number }[] = []
     let cageHover: { id: string; i: number } | null = null
     const cageHud = newCageHud()
+    // where each local player's avatar is: in the corner, or at the screen's edge while their character is off it
+    const avatarAt = new Map<string, AvatarAt>()
     let swayCamX: number | null = null
     // each player's "Soltar alma" bind: s it has been held (-1: the hold already turned the cages)
     const cageHolds = new Map<string, number>()
@@ -2407,15 +2411,24 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       })
       // the Gaiola under the pointer stopped being a button (its last soul left): the reticle comes back
       if (cageHover && !cageBoxes.some(b => b.id === cageHover!.id && b.i === cageHover!.i && b.on)) { hoverCage(null); mouseOverUi = false }
-      // where the other players are: their avatar with their cages' counters, over them or, off the screen, at its
-      // edge on their side. The local ones only off the screen (their counters are by their avatars)
+      // where the players are. Each local player has one avatar: the page's, in the corner, which goes to the
+      // screen's edge on their side while their character is off the screen and comes back when it returns (their
+      // cages' counters stay in the corner). The players of other browsers have theirs drawn here, with their cages'
+      // counters: over them or, off the screen, at its edge on their side
       const tagBox = { l: 0, r: stageWidth(), t: viewTop, b: stageHeight() }
       const scx = stageWidth() / 2, scy = stageHeight() / 2
-      extraList.forEach(([id, eng]) => {
-        const s = eng.getMotionState(), sx = scx + (s.x - scx) * zoom, sy = scy + (s.y - 100 * s.scale - scy) * zoom
-        if (sx >= tagBox.l && sx <= tagBox.r && sy >= tagBox.t && sy <= tagBox.b) return
-        drawPlayerTag(ctx, sx, sy, tagBox, tints?.[id] ?? "#7bd88f", looksRef.current?.[id], cageCounts(combat.cagesOf(id)))
+      const avatarHomeX = stageWidth() - INV_STACK.right - INV_SIZE / 2 + (soulsAt?.x ?? 0);
+      ([["p1", engine] as const, ...extraList]).forEach(([id, eng], row) => {
+        const s = eng.getMotionState(), at = { x: scx + (s.x - scx) * zoom, y: scy + (s.y - 100 * s.scale - scy) * zoom }
+        const el = avatars?.current?.get(id)
+        if (el) {
+          const home = { x: avatarHomeX, y: invRowY(row) + (soulsAt?.y ?? 0) + INV_SIZE / 2 }
+          const next = stepAvatar(avatarAt.get(id), home, at, tagBox, INV_SIZE / 2, dt)
+          avatarAt.set(id, next)
+          placeAvatar(el, next, home)
+        } else if (row > 0 && !(at.x >= tagBox.l && at.x <= tagBox.r && at.y >= tagBox.t && at.y <= tagBox.b)) drawPlayerTag(ctx, at.x, at.y, tagBox, tints?.[id] ?? "#7bd88f", looksRef.current?.[id], cageCounts(combat.cagesOf(id)))
       })
+      if (avatarAt.size > extraList.length + 1) for (const id of [...avatarAt.keys()]) if (id !== "p1" && !extras?.current?.has(id)) avatarAt.delete(id)
       const lobby = getNetState()
       if (lobby.status === "online" && lobby.info) for (const p of lobby.info.players) {
         if (p.pid === lobby.myPid) continue
@@ -2502,6 +2515,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       dropScaleStage(combat.music)
       templeDraw.gongs.clear()
       headerObserver.disconnect()
+      avatars?.current?.forEach(releaseAvatar)
       cancelGameFrame(raf)
       // the bots' chickens go back to their devices (their brains stop with this loop)
       botRun.forEach((_, id) => extras?.current?.get(id)?.setBot(null))
