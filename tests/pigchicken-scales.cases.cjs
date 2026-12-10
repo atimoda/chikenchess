@@ -149,8 +149,8 @@ test('equipping an instrument readies its weapon family (the draw sound) instead
 test('instruments start with every scale and a weapon for the reload sound; lists are cleaned', () => {
   for (const id of INSTRUMENT_IDS) {
     // the Hangdrum plays on its own scale (the hang's ding and rows), the Flauta tripla and the Marimbula on their own;
-    // the Vuvuzela has one note (Nota única), on the leque only; the Harmônica and the Didgeridoo on their own; the woodwinds of the orchestra on the Registros (the register key)
-    const own = { hangdrum: ['hang'], tripleflute: ['triple'], marimbula: ['marimbula'], vuvuzela: ['primary'], harmonica: ['harmonica'], didgeridoo: ['didge'], harpejji: ['harpejji'], bassoon: ['registers'], oboe: ['registers'], clarinet: ['registers'] }[id]
+    // the Vuvuzela has one note (Nota única), on the leque only; the Harmônica, the Didgeridoo, the Harpejji and the Violão on their own; the woodwinds of the orchestra on the Registros (the register key)
+    const own = { hangdrum: ['hang'], tripleflute: ['triple'], marimbula: ['marimbula'], vuvuzela: ['primary'], harmonica: ['harmonica'], didgeridoo: ['didge'], harpejji: ['harpejji'], guitar: ['guitar'], bassoon: ['registers'], oboe: ['registers'], clarinet: ['registers'] }[id]
     assert.deepEqual(DEFAULT_ITEMS[id].scales, own ?? ['primary', 'fifths', 'tension', 'spiral', 'harmonic'])
     assert.equal(DEFAULT_ITEMS[id].spiralDescending, false)
     assert.ok(INSTRUMENT_WEAPON[id] && !DEFAULT_ITEMS[INSTRUMENT_WEAPON[id]].instrument)
@@ -761,8 +761,9 @@ test('Escalas panel preview: the held instrument when it plays the scale, else t
   const { previewInstrument, scaleStage, setScaleStage, dropScaleStage } = loadTs('lib/pigchicken/scale-preview.ts')
   assert.equal(previewInstrument(DEFAULT_ITEMS, 'primary', null).id, INSTRUMENT_IDS[0])
   // a held instrument on that scale wins; one that does not play it (or a weapon) does not
-  assert.equal(previewInstrument(DEFAULT_ITEMS, 'spiral', 'guitar').id, 'guitar')
-  assert.equal(previewInstrument(DEFAULT_ITEMS, 'hang', 'guitar').id, 'hangdrum')
+  assert.equal(previewInstrument(DEFAULT_ITEMS, 'spiral', 'sax').id, 'sax')
+  assert.equal(previewInstrument(DEFAULT_ITEMS, 'hang', 'sax').id, 'hangdrum')
+  assert.equal(previewInstrument(DEFAULT_ITEMS, 'guitar', null).id, 'guitar')
   assert.equal(previewInstrument(DEFAULT_ITEMS, 'primary', 'pistol').id, INSTRUMENT_IDS[0])
   assert.equal(previewInstrument(DEFAULT_ITEMS, 'strings', null).scales.includes('strings'), true)
   // no Pátio: a conductor of its own; a Pátio's while it runs, and gone only when that same Pátio closes

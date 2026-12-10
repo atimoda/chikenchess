@@ -20,6 +20,8 @@ import { RegistersScale, type RegisterLayout, type RegisterShape } from "@/lib/p
 import { HARMONICA_HOLES, HarmonicaScale, type HarmonicaLayout } from "@/lib/pigchicken/instrument-scales"
 import { DidgeScale, type DidgeLayout } from "@/lib/pigchicken/instrument-scales"
 import { HarpejjiScale, LETTERS, type HarpejjiLayout } from "@/lib/pigchicken/instrument-scales"
+import { GuitarScale, type GuitarLayout } from "@/lib/pigchicken/instrument-scales"
+import { sideAngle, stringSpan, tuningNow } from "@/lib/pigchicken/guitar"
 import { drawStar, starSeatFrame } from "./star-grid"
 
 
@@ -71,7 +73,7 @@ export function drawScaleFan(ctx: CanvasRenderingContext2D, combat: Combat, cx: 
     return
   }
   drawScaleShape(ctx, chart, combat.music, {
-    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), aim, reach: combat.aimReach, free: combat.aimFree, chord: d.pellets, snap, fade, unit: scale, rungs: d.instrument && d.gliss,
+    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), aim, reach: combat.aimReach, free: combat.aimFree, chord: d.pellets, snap, fade, unit: scale, rungs: d.instrument && d.gliss,
     hands: chart instanceof StringsScale ? combat.stringHands.flatMap(h => h ? [chart.touch(h.angle, h.r)] : []) : undefined,
     stringAge: i => combat.stringAge(i),
   }, cx, cy, SCALE_FAN_R * size * scale, alpha, lines, alphaOn)
@@ -91,8 +93,9 @@ export type ScaleDraw = {
   fade?: number; unit?: number; still?: boolean
   rungs?: boolean // Arpejo ao arrastar a mira: the leque's lanes cut in rungs (lib/pigchicken/gliss-float.ts)
   tonic?: boolean // Nota única: the leque is one lane, the zone's tonic (lib/pigchicken/vuvuzela.ts)
-  free?: boolean // the aim has no distance (the keys): the Harpejji takes the string's lowest fret in the scale
-  chord?: number // Notas simultâneas: the Harpejji lights the cells of the chord's shape
+  free?: boolean // the aim has no distance (the keys): the Harpejji takes the string's lowest fret in the scale, the Violão the open string
+  chord?: number // Notas simultâneas: the Harpejji and the Violão light the cells of the chord's shape
+  tuning?: number // the Violão's Afinação (lib/pigchicken/guitar.ts)
   snap?: boolean // Notas cromáticas off: the cells outside the zone's scale play the nearest note in it (they step back)
 }
 
@@ -135,6 +138,11 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   if (chart instanceof HarpejjiScale) {
     const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, free: q.free, snap: q.snap }
     drawHarpejji(ctx, chart, chart.layout(music, { octave: q.octave }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1), music, !!q.snap, cx, cy, rOut, alpha, lines, alphaOn)
+    return
+  }
+  if (chart instanceof GuitarScale) {
+    const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, tuning: q.tuning, free: q.free }
+    drawGuitar(ctx, chart, chart.layout(music, { octave: q.octave, tuning: q.tuning }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1), aim, cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof MarimbulaScale) {
@@ -531,7 +539,6 @@ function drawRegisters(ctx: CanvasRenderingContext2D, chart: RegistersScale, lay
   if (!n || !nb) return
   const rIn = Math.min(rOut * 0.3, 34 * unit)
   const radius = (k: number) => (k <= 0 ? rIn : k >= nb ? rOut : Math.max(rIn, Math.min(rOut, chart.bandEdges(k, nb)[0] * rOut)))
-  const upOf = (a: number) => Math.max(-1, Math.min(1, -Math.sin(a)))
   const edge = (i: number) => (n === 1 ? (i <= 0 ? -1 : 1) : Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1)))
   const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
   const right = aim === null || Math.cos(aim) >= 0
@@ -749,6 +756,60 @@ function drawHarpejji(ctx: CanvasRenderingContext2D, chart: HarpejjiScale, lay: 
     if (!c) return
     const a0 = Math.PI / 2 + c.string * w, [f0, f1] = chart.ringOf(c.fret)
     sector(a0, a0 + w, f0 * rOut, f1 * rOut)
+    ctx.lineWidth = k === 0 ? 2 : 1.5
+    ctx.strokeStyle = hexA("#ffffff", alphaOn * (k === 0 ? 0.9 : 0.6))
+    ctx.stroke()
+  })
+  ctx.restore()
+}
+
+// The Violão: its neck as six small fans on each side of her, one per string (the lowest pointing down, the two sides
+// alike), each cut by the frets into rungs, one ring each (the first is the open string, a little stronger). Every
+// rung is a note of the zone's scale: its degree's colour, with its note written in it on the side she aims at. A
+// line down the middle of each fan is the string, thicker on the low ones. lit: the rungs of the chord under the
+// hand, the aimed one first: lit on both sides and outlined in white (the aimed one the strongest) on her side.
+function drawGuitar(ctx: CanvasRenderingContext2D, chart: GuitarScale, lay: GuitarLayout, lit: number[], aim: number | null, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number) {
+  const right = aim === null || Math.cos(aim) >= 0
+  const font = Math.max(8, Math.min(14, rOut * 0.065))
+  const fan = (string: number, side: boolean): [number, number] => { const [e0, e1] = stringSpan(string, lay.strings), a0 = sideAngle(e0, side), a1 = sideAngle(e1, side); return [Math.min(a0, a1), Math.max(a0, a1)] }
+  const sector = (a0: number, a1: number, r0: number, r1: number) => { ctx.beginPath(); ctx.arc(cx, cy, r1, a0, a1); ctx.arc(cx, cy, r0, a1, a0, true); ctx.closePath() }
+  ctx.save()
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  for (const c of lay.cells) {
+    const [f0, f1] = chart.ringOf(c.fret), r0 = f0 * rOut, r1 = f1 * rOut
+    const on = lit.includes(c.index), color = DEGREE_COLORS[(c.degree - 1) % DEGREE_COLORS.length]
+    for (const side of [true, false]) {
+      const [a0, a1] = fan(c.string, side)
+      sector(a0, a1, r0, r1)
+      ctx.fillStyle = on ? hexA(color, alphaOn * 0.5) : hexA(color, alpha * (c.fret === 0 ? 0.26 : 0.14))
+      ctx.fill()
+      if (lines > 0) { ctx.lineWidth = 1; ctx.strokeStyle = hexA(color, alpha * 0.4 * lines); ctx.stroke() }
+    }
+    // (the label as big as its rung lets it: the ones near her are the narrowest; the aimed one always readable)
+    const [a0, a1] = fan(c.string, right), rm = (r0 + r1) / 2, aimed = lit[0] === c.index
+    const fs = aimed ? Math.max(font, 9) : Math.min(font, (r1 - r0) * 0.6, rm * (a1 - a0) * 0.46)
+    if (fs < 5) continue
+    ctx.fillStyle = color
+    ctx.globalAlpha = on ? alphaOn : alpha * 0.85
+    ctx.font = `${on ? "bold " : ""}${Math.round(fs)}px monospace`
+    ctx.fillText(c.name, cx + Math.cos((a0 + a1) / 2) * rm, cy + Math.sin((a0 + a1) / 2) * rm)
+    ctx.globalAlpha = 1
+  }
+  // the strings
+  const [nut] = chart.ringOf(0)
+  ctx.strokeStyle = hexA("#ffffff", alpha * 0.3)
+  for (let i = 0; i < lay.strings; i++) for (const side of [true, false]) {
+    const [a0, a1] = fan(i, side), a = (a0 + a1) / 2
+    ctx.lineWidth = 0.6 + (lay.strings - 1 - i) * 0.25
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * nut * rOut, cy + Math.sin(a) * nut * rOut); ctx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut); ctx.stroke()
+  }
+  // the hand: the chord's rungs outlined, the aimed one the strongest
+  lit.forEach((index, k) => {
+    const c = lay.cells[index]
+    if (!c) return
+    const [a0, a1] = fan(c.string, right), [f0, f1] = chart.ringOf(c.fret)
+    sector(a0, a1, f0 * rOut, f1 * rOut)
     ctx.lineWidth = k === 0 ? 2 : 1.5
     ctx.strokeStyle = hexA("#ffffff", alphaOn * (k === 0 ? 0.9 : 0.6))
     ctx.stroke()

@@ -79,7 +79,7 @@ Detalhes e migração em [../chicken/controls.md](../chicken/controls.md).
 
 Cada boneco tem um único avatar na tela.
 
-### Players locais (09/12; visibilidade e pilha sem buraco em 10/12, v2.26.1)
+### Players locais (09/12; visibilidade e pilha sem buraco em 10/12, v2.27.0)
 
 Código: `lib/pigchicken/avatar-anchor.ts` (puro: boneco fora da tela, lugar na borda, ordem da pilha do canto, folga e deslize), `components/pigchicken/avatar-follow.ts` (move o botão do avatar), passo por quadro em `parquinho.tsx`; o botão é da página (`chicken-patio.tsx`). Testes: `tests/pigchicken-avatar-anchor.cases.cjs`.
 

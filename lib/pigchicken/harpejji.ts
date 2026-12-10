@@ -49,16 +49,17 @@ export function stringAt(angle: number, strings: number): number {
   return Math.min(strings - 1, Math.floor((a / TAU) * strings))
 }
 
-/** The stretch of the aim's reach a fret's ring covers. */
-export function fretRing(fret: number, frets: number): [number, number] {
-  const w = (1 - BOARD_NUT) / frets
-  return [BOARD_NUT + fret * w, BOARD_NUT + (fret + 1) * w]
+/** The stretch of the aim's reach a fret's ring covers (`nut`: where the first one starts; the Violão's neck,
+ * lib/pigchicken/guitar.ts, has its own). */
+export function fretRing(fret: number, frets: number, nut = BOARD_NUT): [number, number] {
+  const w = (1 - nut) / frets
+  return [nut + fret * w, nut + (fret + 1) * w]
 }
 
 /** The fret under a reach: before the first one it is still the first, past the last one the last. */
-export function fretAt(reach: number, frets: number): number {
+export function fretAt(reach: number, frets: number, nut = BOARD_NUT): number {
   const r = Number.isFinite(reach) ? reach : 1
-  return Math.max(0, Math.min(frets - 1, Math.floor(((r - BOARD_NUT) / (1 - BOARD_NUT)) * frets)))
+  return Math.max(0, Math.min(frets - 1, Math.floor(((r - nut) / (1 - nut)) * frets)))
 }
 
 /** An aim with no distance (the keys): the string's lowest fret whose note is in the scale (`inScale` by pitch
