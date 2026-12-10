@@ -10,20 +10,21 @@ import { StepSelect } from "@/components/ui/step-select"
 import { PatioDisclosure } from "@/components/ui/patio-disclosure"
 import { PatioRange } from "@/components/ui/patio-range"
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
-import { ArrowDownToLine, Copy, Ghost, Layers, Lock, LockOpen, Music, PackagePlus, PanelBottom, PanelRight, PanelTop, Pencil, Redo2, RotateCw, Shapes, Skull, Trash2, Undo2, X, type LucideIcon } from "lucide-react"
+import { ArrowDownToLine, Backpack, Copy, Ghost, Layers, Lock, LockOpen, Music, PackagePlus, PanelBottom, PanelRight, PanelTop, Pencil, Redo2, RotateCw, Shapes, Skull, Trash2, Undo2, X, type LucideIcon } from "lucide-react"
 import { FloatingPanel, PanelInline } from "@/components/ui/floating-panel"
 import { stageY } from "@/lib/stage-size"
 import { PortalTargetFields } from "./portal-target-fields"
 import { isFreeBlock, isSpawnPortal, rebalanceSpawnPortals, setSpawnChance, spawnChances, spawnPortalsOf } from "@/lib/pigchicken/spawn-portals"
 import { cn } from "@/lib/utils"
 import {
-  ELEMENT_DEFS, HARD_KINDS, HORDE_BUTTONS, canHaveDepth, isMusicElement, isPowerElement, isSurfaceElement, defaultParams, HORDE_BUTTON_LABELS, LAYERS, LAYER_HINTS, LAYER_LABELS, createElement, elementBounds, elementsInWorld, layoutFloorBelow, occludesColliders,
+  ELEMENT_DEFS, HARD_KINDS, HORDE_BUTTONS, canHaveDepth, isMusicElement, isPowerElement, isSurfaceElement, defaultParams, HORDE_BUTTON_LABELS, isSpawnButton, LAYERS, LAYER_HINTS, LAYER_LABELS, createElement, elementBounds, elementsInWorld, layoutFloorBelow, occludesColliders,
   looseFromRack, newElementId, normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, duplicatePortalPair, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout, isMatchElement } from "@/lib/pigchicken/layout"
 import { isFixedKind } from "@/lib/pigchicken/fixed-instruments"
 import { DUMMY_HP_RANGE } from "@/lib/pigchicken/dummies"
 import { TRAMPOLINE_ANGLE, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline"
 import { rackRespawnDelay, RACK_DELAY_STEPS, RACK_REFILL_MAX } from "@/lib/pigchicken/racks"
 import { pressRules, PRESS_GAP, PRESS_LIMIT_MAX, PRESS_WINDOW_STEPS } from "@/lib/pigchicken/button-limit"
+import { switchRules, SWITCH_COUNT_MAX, SWITCH_EVERY_STEPS, SWITCH_MAX_LIMIT } from "@/lib/pigchicken/horde-switch"
 import { CAGE_IDS, CAGE_SOULS_MAX, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, isCage, isPiks, loadItems, type ItemId } from "@/lib/pigchicken/items"
 import { PIKS_MAX, PIKS_REWARD } from "@/lib/pigchicken/piks"
 import { addChestItem, CHEST_GLOW, CHEST_RARITIES, defaultChest, type ChestRarity } from "@/lib/pigchicken/chests"
@@ -905,7 +906,32 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
           </StepSelect>
         </label>
       )}
-      {el.kind === "button" && el.params.action === "aliens" && (() => {
+      {el.kind === "button" && isSpawnButton(el.params.action) && (
+        <label className="flex items-center justify-between gap-3" title={tr("Um golpe corpo a corpo liga ou desliga o botão; ligado, ele chama a horda sozinho.")}>
+          <span>{tr("Modo switch")}</span>
+          <input type="checkbox" checked={!!el.params.hordeSwitch} onChange={e => set({ hordeSwitch: e.target.checked || undefined })} className="h-5 w-5 accent-[var(--primary)]" />
+        </label>
+      )}
+      {el.kind === "button" && isSpawnButton(el.params.action) && el.params.hordeSwitch && (() => {
+        // what it calls while on (lib/pigchicken/horde-switch.ts); double click: the default
+        const rules = switchRules(el.params)
+        const at = SWITCH_EVERY_STEPS.reduce((best, v, i) => Math.abs(v - rules.every) < Math.abs(SWITCH_EVERY_STEPS[best] - rules.every) ? i : best, 0)
+        return <>
+          <PatioRange label={tr("Quantidade")} min={1} max={SWITCH_COUNT_MAX} value={rules.count}
+            display={rules.count} onEnd={endSlider} onReset={() => set({ autoCount: undefined })}
+            hint={tr("Quantos bichos ele chama de cada vez enquanto está ligado.")}
+            onChange={v => set({ autoCount: v }, `auto-count:${editSession}:${sliderGesture.current}`)} />
+          <PatioRange label={tr("A cada")} min={0} max={SWITCH_EVERY_STEPS.length - 1} value={at}
+            display={rules.every >= 60 ? tr("{v} min", { v: (rules.every / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) }) : `${rules.every} s`}
+            onEnd={endSlider} onReset={() => set({ autoEvery: undefined })}
+            onChange={i => set({ autoEvery: SWITCH_EVERY_STEPS[i] }, `auto-every:${editSession}:${sliderGesture.current}`)} />
+          <PatioRange label={tr("Limite na tela")} min={1} max={SWITCH_MAX_LIMIT + 1} value={rules.max || SWITCH_MAX_LIMIT + 1}
+            display={rules.max || "∞"} onEnd={endSlider} onReset={() => set({ autoMax: undefined })}
+            hint={tr("Com essa quantidade de aliens e zumbis vivos, ele não chama mais nenhum. No fim da barra: sem limite.")}
+            onChange={v => set({ autoMax: v > SWITCH_MAX_LIMIT ? 0 : v }, `auto-max:${editSession}:${sliderGesture.current}`)} />
+        </>
+      })()}
+      {el.kind === "button" && el.params.action === "aliens" && !el.params.hordeSwitch && (() => {
         // how often it can be pressed (lib/pigchicken/button-limit.ts); double click: the default
         const rules = pressRules(el.params)
         const at = PRESS_WINDOW_STEPS.reduce((best, v, i) => Math.abs(v - rules.window) < Math.abs(PRESS_WINDOW_STEPS[best] - rules.window) ? i : best, 0)
@@ -1133,16 +1159,23 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     { key: "gong-temple", kind: "gong", label: msg("Gongo do Templo"), params: { gong: { ...defaultGong(), temple: true } } },
   ] },
   { group: msg("Botões da horda"), items: HORDE_BUTTONS.map(a => ({ key: `btn-${a}`, kind: "button" as ElementKind, label: HORDE_BUTTON_LABELS[a], params: { action: a } })) },
-  { group: msg("Esportivos"), items: SPORTS_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Armas"), items: WEAPON_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Instrumentos"), items: INSTRUMENT_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Habilidades especiais"), items: CONSUMABLE_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Magia"), items: MAGIC_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Chaves"), items: KEY_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Grade de blocos"), items: [{ key: "mineactivator", kind: "mineactivator" as ElementKind, label: ELEMENT_DEFS.mineactivator.label }, ...MINE_ITEM_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } }))] },
-  { group: msg("Gaiolas"), items: CAGE_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Dinheiro"), items: [{ key: "loose-piks", kind: "loose" as ElementKind, label: DEFAULT_ITEMS.piks.name, params: { item: "piks" as ItemId, piks: PIKS_REWARD.loose } }] },
+  { group: msg("Grade de blocos"), items: [{ key: "mineactivator", kind: "mineactivator" as ElementKind, label: ELEMENT_DEFS.mineactivator.label }] },
   { group: msg("Baús"), items: CHEST_RARITIES.map(r => ({ key: `chest-${r.value}`, kind: "chest" as ElementKind, label: `Baú ${r.label.toLowerCase()}`, fmt: pf("Baú {rarity}", { rarity: r.label }), params: { chest: defaultChest(r.value) } })) },
+]
+
+// the Itens tab: what a player picks up, each card a suporte with the item (or, the Piks, a loose bolo), also dragged
+// into a Baú; the Elementos tab keeps the rest
+const rackEntry = (id: ItemId): Entry => ({ key: `rack-${id}`, kind: "rack", label: DEFAULT_ITEMS[id].name, params: { item: id } })
+const ITEM_ENTRIES: { group: string; items: Entry[] }[] = [
+  { group: msg("Esportivos"), items: SPORTS_IDS.map(rackEntry) },
+  { group: msg("Armas"), items: WEAPON_IDS.map(rackEntry) },
+  { group: msg("Instrumentos"), items: INSTRUMENT_IDS.map(rackEntry) },
+  { group: msg("Habilidades especiais"), items: CONSUMABLE_IDS.map(rackEntry) },
+  { group: msg("Magia"), items: MAGIC_IDS.map(rackEntry) },
+  { group: msg("Chaves"), items: KEY_IDS.map(rackEntry) },
+  { group: msg("Grade de blocos"), items: MINE_ITEM_IDS.map(rackEntry) },
+  { group: msg("Gaiolas"), items: CAGE_IDS.map(rackEntry) },
+  { group: msg("Dinheiro"), items: [{ key: "loose-piks", kind: "loose" as ElementKind, label: DEFAULT_ITEMS.piks.name, params: { item: "piks" as ItemId, piks: PIKS_REWARD.loose } }] },
 ]
 
 function Thumb({ entry }: { entry: Entry }) {
@@ -1310,8 +1343,9 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
   const [housePreviews] = useState(() => (Object.keys(HOUSE_STYLE_LABELS) as HouseStyle[]).map(style => randomHouse(style).house))
   const [treePreviews] = useState(() => (Object.keys(TREE_STYLES) as TreeParams["style"][]).map(style => randomTree(style)))
   const [drag, setDrag] = useState<{ entry: Entry; x: number; y: number; pointer: number } | null>(null)
-  // the tabs: with the editing on, the chosen one shows below them (Elementos: the cards; the others: their panel in
-  // place, the floating one closed); with it off, the cards always show and the tabs work as the header's buttons
+  // the tabs: with the editing on, the chosen one shows below them (Elementos and Itens: their cards; the others: their
+  // panel in place, the floating one closed); with it off, the cards of Elementos or Itens always show and the other
+  // tabs work as the header's buttons
   const [tab, setTab] = useState("elements")
   const inTabs = active
   const current = inTabs ? shortcuts.find(t => t.key === tab) : undefined
@@ -1327,10 +1361,12 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       return t.startsWith("x:") ? before.current : t
     })
   }, [extraKey])
-  const shown = inTabs ? tab : "elements"
+  // Elementos or Itens: the cards on show when no other tab is (the editing off, the last of the two chosen)
+  const cards = tab === "items" ? "items" : "elements"
+  const shown = inTabs ? tab : cards
   const choose = (key: string) => {
     if (extraTab && key !== extraTab.key) extraTab.onClose()
-    if (inTabs) {
+    if (inTabs || key === "elements" || key === "items") {
       shortcuts.find(t => t.key === key)?.setOpen(false)
       if (key === "zones" && soundLayer === 0) onSoundLevel?.(33)
       setTab(key)
@@ -1342,6 +1378,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
   }
   const tabs = [
     { key: "elements", label: msg("Elementos"), title: msg("Elementos para arrastar até o Pátio"), icon: Shapes, on: shown === "elements" },
+    { key: "items", label: msg("Itens"), title: msg("Itens para arrastar até o Pátio ou para dentro de um Baú"), icon: Backpack, on: shown === "items" },
     { key: "zones", label: msg("Zonas"), title: msg("Mostra as zonas, a zona de cada cena, as superfícies que rebatem notas e as notas das faixas fixas"), icon: Music, on: inTabs ? tab === "zones" : soundLayer > 0 },
     ...shortcuts.map(t => ({ key: t.key, label: t.label, title: t.title, icon: t.icon, on: inTabs ? tab === t.key : t.open })),
     ...(extraTab ? [{ key: extraTab.key, label: extraTab.label, title: extraTab.label, icon: Pencil, on: tab === extraTab.key }] : []),
@@ -1464,6 +1501,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
           </PaletteSection>
           {ENTRIES.map(entryGroup)}
           </>}
+          {shown === "items" && ITEM_ENTRIES.map(entryGroup)}
         </div>
     </>
   )

@@ -151,14 +151,20 @@ export function harmonyBar(ctx: Ctx, g: Combat["targets"][number], x: number, y:
 // the horde buttons' labels (set every frame from the horde settings)
 export const buttonLabels: Record<string, string> = {}
 export function drawButton(ctx: Ctx, g: Combat["targets"][number], x: number) {
-  const ground = g.y + 46, cy = g.y - g.h / 2, on = g.flash > 0
+  const ground = g.y + 46, cy = g.y - g.h / 2, sw = g.hordeSwitch
+  // in Modo switch (lib/pigchicken/horde-switch.ts) it shows only its state: on, sunk into the base and bright blue;
+  // off, raised and white. Otherwise a press sinks it, yellow, for a moment
+  const on = sw ? sw.on : g.flash > 0
   // held by its limit (lib/pigchicken/button-limit.ts): grey, and while the limit holds it, the time left under it
   const off = !on && !!g.press && !canPress(g.press)
   ctx.fillStyle = "#3a3f4a"; ctx.fillRect(x - 4, g.y, 8, ground - g.y)
   ctx.fillStyle = "#23262d"; ctx.beginPath(); ctx.ellipse(x, cy + 6, 24, 12, 0, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = on ? "#ffd166" : off ? "#6b7079" : g.label === "aliens" || g.label === "zombies" ? "#d6453d" : "#4cc9f0"
+  ctx.fillStyle = sw ? (on ? "#38b6ff" : "#f4f4ef") : on ? "#ffd166" : off ? "#6b7079" : g.label === "aliens" || g.label === "zombies" ? "#d6453d" : "#4cc9f0"
+  ctx.save()
+  if (sw && on) { ctx.shadowColor = "#38b6ff"; ctx.shadowBlur = 14 }
   ctx.beginPath(); ctx.ellipse(x, cy + (on ? 4 : 0), 19, 10, 0, 0, Math.PI * 2); ctx.fill()
   ctx.fillRect(x - 19, cy + (on ? 4 : 0), 38, on ? 2 : 6)
+  ctx.restore()
   ctx.font = "bold 10px ui-monospace, monospace"; ctx.textAlign = "center"
   ctx.fillStyle = "rgba(0,0,0,0.55)"; const label = buttonLabels[g.label ?? ""] ?? ""; const w = ctx.measureText(label).width + 10
   ctx.fillRect(x - w / 2, cy - 34, w, 15)

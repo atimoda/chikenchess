@@ -14,6 +14,7 @@ import type { Box } from './combat'
 import { outlineTops } from './box-tops'
 import { RACK_TABLE, rackRefillLimit, rackRespawnDelay } from './racks'
 import { pressGapParam, pressLimitParam, pressWindowParam } from './button-limit'
+import { switchCountParam, switchEveryParam, switchMaxParam } from './horde-switch'
 import { HOUSE_SIZE, housePreset, houseRoof, houseWallPolygon, newHouseSeed, normalizeHouse, type HouseParams } from './houses'
 import { elementRoom, houseRooms } from './house-rooms'
 import { createCollisionOcclusion, type CollisionMask } from '../chicken/collision-occlusion'
@@ -75,6 +76,8 @@ export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom'
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
+// the buttons that call a horde (the others set it up)
+export const isSpawnButton = (action: HordeButton | undefined) => action === 'aliens' || action === 'zombies'
 export const HORDE_BUTTON_LABELS: Record<HordeButton, string> = { aliens: msg('Aliens'), pattern: msg('Padrão dos aliens'), zombies: msg('Zumbis'), zcount: msg('Quantidade de zumbis') }
 
 export type ElementParams = {
@@ -88,6 +91,9 @@ export type ElementParams = {
   // the Aliens button: at most pressLimit presses (0: no limit) in any pressWindow seconds, pressGap seconds apart
   // (none: 10, 60 and 0.3; lib/pigchicken/button-limit.ts)
   pressLimit?: number; pressWindow?: number; pressGap?: number
+  // the Aliens and Zumbis buttons as an on/off switch (lib/pigchicken/horde-switch.ts): turned on by a melee hit, it
+  // calls autoCount creatures every autoEvery seconds while fewer than autoMax (0: no limit) are alive (none: 6, 10, 24)
+  hordeSwitch?: boolean; autoCount?: number; autoEvery?: number; autoMax?: number
   seed?: number; flip?: boolean // trees; a fixed instrument (the Harpa) turned the other way: its player on its right
   house?: HouseParams
   tree?: TreeParams
@@ -596,6 +602,11 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     if (limit !== undefined) params.pressLimit = limit
     if (every !== undefined) params.pressWindow = every
     if (gap !== undefined) params.pressGap = gap
+    if (p.hordeSwitch === true && isSpawnButton(params.action)) params.hordeSwitch = true
+    const count = switchCountParam(p.autoCount), autoEvery = switchEveryParam(p.autoEvery), max = switchMaxParam(p.autoMax)
+    if (count !== undefined) params.autoCount = count
+    if (autoEvery !== undefined) params.autoEvery = autoEvery
+    if (max !== undefined) params.autoMax = max
   } else if (kind === 'house') {
     params.house = normalizeHouse(p.house)
   } else if (kind === 'building') {
