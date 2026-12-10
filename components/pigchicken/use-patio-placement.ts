@@ -19,10 +19,17 @@ function moveGhost(node: HTMLDivElement | null, drag: Drag) {
   node.style.transform = `translate3d(${drag.x}px,${stageY(drag.y)}px,0) scale(${liveCamera.zoom})`
 }
 
+// A card of the palette marks its thumbnail with data-palette-thumb. A finger or a pen only drags from the thumbnail:
+// anywhere else on the card the touch is left to the browser, so it scrolls the list. A mouse drags from the whole card.
+export const offPaletteThumb = (e: { pointerType: string; target: EventTarget; currentTarget: Element }) =>
+  e.pointerType !== 'mouse' && !!e.currentTarget.querySelector('[data-palette-thumb]') && !(e.target as Element).closest?.('[data-palette-thumb]')
+
 export function usePatioPlacement(place: (el: LayoutElement, x: number, y: number) => void) {
   const active = useRef<Drag | null>(null)
   const [ghost, setGhost] = useState<LayoutElement | null>(null)
   const ghostNode = useRef<HTMLDivElement>(null)
+  // the last press was a touch off the thumbnail: no drag, but its click still counts as the card's tap
+  const loose = useRef(false)
   const ghostRef = useCallback((node: HTMLDivElement | null) => {
     ghostNode.current = node
     if (active.current) moveGhost(node, active.current)
@@ -36,6 +43,8 @@ export function usePatioPlacement(place: (el: LayoutElement, x: number, y: numbe
   const bind = (make: () => LayoutElement, tap?: () => void): PatioPlacementHandlers => ({
     onPointerDown(e) {
       if (e.button !== 0 || !e.isPrimary) return
+      loose.current = offPaletteThumb(e)
+      if (loose.current) return
       e.preventDefault()
       e.stopPropagation()
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -70,7 +79,10 @@ export function usePatioPlacement(place: (el: LayoutElement, x: number, y: numbe
     },
     onClick(e) {
       // Pointer gestures finish on pointer up. Keyboard activation has no pointer coordinates.
-      if (e.detail !== 0) return
+      if (e.detail !== 0) {
+        if (loose.current) { loose.current = false; tap?.() }
+        return
+      }
       if (tap) tap()
       else place(make(), stageWidth() / 2, stageTop() + stageHeight() / 2)
     },

@@ -79,6 +79,10 @@ const RECENT = [
         'No celular, o botão de fechar (X) do painel do lobby aparece sempre, no canto direito; antes ficava cortado para fora do painel.',
         'O título “Players” saiu do topo do painel. Em telas ainda mais estreitas, os controles do topo (Local / Online, Público e o contador) passam para a linha de baixo, e o X continua no canto.',
       ] },
+      { title: 'Pátio: Modo editor', items: [
+        'No celular e no tablet, os cartões do painel do Modo editor (casas, árvores e todos os elementos) só são arrastados pela miniatura. Tocar no nome ou no resto do cartão e deslizar rola a lista, que antes só rolava pelo espaço estreito entre os cartões.',
+        'Um toque em qualquer parte do cartão de uma casa ou árvore continua abrindo o criador. Com o mouse, o cartão inteiro continua arrastando.',
+      ] },
     ],
   },
   {
