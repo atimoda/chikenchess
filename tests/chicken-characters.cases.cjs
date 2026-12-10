@@ -4,10 +4,10 @@ const { loadTs } = require('./helpers/music.cjs')
 const { LOOK_ART } = loadTs('lib/chicken/look-art.ts')
 const { BEAST_BREEDS, variantClass, PIG_STYLES, FOX_STYLES } = loadTs('lib/chicken/beast-art.ts')
 
-test('Pig has 3 styles and Ken 10 fox species, each a Vestiário breed with every part', () => {
-  assert.equal(PIG_STYLES.length, 3)
+test('Pig has 4 styles and Ken 10 fox species, each a Vestiário breed with every part', () => {
+  assert.equal(PIG_STYLES.length, 4)
   assert.equal(FOX_STYLES.length, 10)
-  assert.equal(BEAST_BREEDS.length, 13)
+  assert.equal(BEAST_BREEDS.length, 14)
   for (const b of BEAST_BREEDS) {
     assert.ok(LOOK_ART.BREEDS.some(x => x.id === b.id && x.klass === b.klass), b.id)
     const look = LOOK_ART.breedLook(b.id)
@@ -17,6 +17,47 @@ test('Pig has 3 styles and Ken 10 fox species, each a Vestiário breed with ever
     assert.ok(LOOK_ART.art.legs[b.id].shape.thigh > 6)
     assert.ok(LOOK_ART.compose(look).length > 1000)
   }
+})
+
+test('the Porco capitalista comes dressed as a banker, and his clothes fit every pig', () => {
+  const { BREED_RARITY } = loadTs('lib/chicken/rarity.ts')
+  const { defaultBabySkin } = loadTs('lib/chicken/baby.ts')
+  const id = 'porco-capitalista', art = LOOK_ART.art, banker = PIG_STYLES.find(s => s.id === 'capitalista')
+  assert.equal(LOOK_ART.BREEDS.find(b => b.id === id).cat, 'porcos')
+  assert.equal(variantClass(id), 'porco')
+  assert.equal(BREED_RARITY[id], 'lendaria')
+  assert.equal(defaultBabySkin(LOOK_ART.breedLook(id)), 'rosa')
+  // a hat over the head, a monocle and a cigar, where the other pigs have nothing
+  assert.ok(art.comb[id].over.length > 100 && !art.comb[id].svg)
+  assert.ok(art.wattle[id].svg.length > 100 && art.beak[id].svg.length > 100)
+  assert.deepEqual(art.beak[id].mouth, art.beak['porco-rosa'].mouth)
+  for (const other of ['porco-rosa', 'porco-hampshire', 'porco-mangalica']) for (const slot of ['comb', 'wattle', 'beak']) assert.ok(!art[slot][other].svg && !art[slot][other].over, `${other} ${slot}`)
+  // the clothes show no skin, so they go on a pig of any colour
+  const skin = c => String(c).toLowerCase() === banker.skin
+  assert.ok(!art.torso[id].svg.toLowerCase().includes(banker.skin))
+  assert.ok(!skin(art.wing[id].arms.front.color) && !skin(art.wing[id].arms.back.color))
+  assert.ok(!skin(art.legs[id].front.drum) && !skin(art.legs[id].front.shank) && !skin(art.legs[id].back.drum))
+  assert.ok(art.wing[id].arms.front.hang && !art.wing[id].arms.back.hang, 'the near hoof holds the pocket watch')
+  // only his head and his tail are his own skin
+  assert.ok(art.face[id].svg.toLowerCase().includes(banker.skin) && art.tail[id].svg.toLowerCase().includes(banker.skin))
+  // on another pig: its head, his clothes
+  const mixed = { ...LOOK_ART.breedLook('porco-hampshire'), comb: id, torso: id, wing: id, legs: id }
+  const whole = LOOK_ART.compose(mixed)
+  assert.ok(whole.includes(art.comb[id].over) && whole.includes(art.torso[id].svg) && whole.includes(art.face['porco-hampshire'].svg))
+  // the hat is drawn after the rest of the head
+  const head = LOOK_ART.headSvg(LOOK_ART.breedLook(id))
+  assert.ok(head.endsWith(art.comb[id].over) && head.indexOf(art.face[id].svg) < head.indexOf(art.comb[id].over))
+})
+
+test('the avatar frames a pig\'s and a fox\'s head where it is drawn, with room for a hat', () => {
+  assert.equal(LOOK_ART.headView(LOOK_ART.breedLook('caipira')), '12 -232 70 70')
+  const pig = LOOK_ART.headView(LOOK_ART.breedLook('porco-rosa')), hat = LOOK_ART.headView(LOOK_ART.breedLook('porco-capitalista')), fox = LOOK_ART.headView(LOOK_ART.breedLook('raposa-vermelha'))
+  const box = v => v.split(' ').map(Number)
+  // (the pig's head is left of the chicken's, around x -77..28 and y -215..-127)
+  assert.ok(box(pig)[0] <= -77 && box(pig)[0] + box(pig)[2] >= 28 && box(pig)[1] <= -215)
+  assert.ok(box(hat)[1] < box(pig)[1], 'more room above for the hat')
+  assert.ok(box(fox)[0] <= -50 && box(fox)[0] + box(fox)[2] >= 40)
+  assert.equal(LOOK_ART.headView({ ...LOOK_ART.breedLook('porco-rosa'), comb: 'porco-capitalista' }), hat)
 })
 
 test('the species class of breeds and part variants', () => {

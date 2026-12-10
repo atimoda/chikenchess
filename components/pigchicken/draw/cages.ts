@@ -235,7 +235,7 @@ function headPic(look: Record<string, string> | null | undefined) {
   const key = JSON.stringify(look)
   let img = heads.get(key)
   if (img === undefined) {
-    try { img = svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="12 -232 70 70">${LOOK_ART.headSvg(look as ChickenLook)}</svg>`) } catch { img = null }
+    try { img = svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="${LOOK_ART.headView(look as ChickenLook)}">${LOOK_ART.headSvg(look as ChickenLook)}</svg>`) } catch { img = null }
     if (heads.size > 64) heads.delete(heads.keys().next().value!)
     heads.set(key, img)
   }

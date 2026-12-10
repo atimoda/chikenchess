@@ -2,7 +2,7 @@
 // so any part can be combined with any other. Flat folk style: no outlines.
 export type ChickenSlot = 'comb' | 'face' | 'beak' | 'wattle' | 'neck' | 'torso' | 'wing' | 'tail' | 'legs'
 export type ChickenLook = Record<ChickenSlot, string>
-import { BEAST_BREEDS } from './beast-art'
+import { BEAST_BREEDS, BEAST_VIEW, variantClass } from './beast-art'
 import { HEN_BREEDS } from './hen-breeds'
 import { msg } from '../i18n'
 import { armMarkup, type ArmsSpec } from './arm-rig'
@@ -16,12 +16,13 @@ export type LegColors = { drum: string; shank: string }
 // one, and drawn in front of the body (Pig, Ken);
 // wing.holdDrop: how much lower than the chicken's shoulder held items sit (Pig and Ken have their heads lower);
 // face.ownEyes: the face draws its own eyes (the engine's eye, pupil and blinking lid are hidden);
+// comb.over: drawn over the whole head, after every other part of it (a hat);
 // legs.shape: legs drawn another way (Pig, Ken): stroke widths of thigh, lower leg and shin, a foot drawn at the toe
 // joint in place of the toes ('FILL' is replaced by the shank color), and each leg moved along the body.
 // human: the part is a person's (humanoid.ts), drawn on the humanoid's own skeleton and not from `svg`: a body (torso)
 // with it makes the whole figure a person, and the chicken's own parts are left out.
 export type LegShape = { thigh: number; tib: number; shin: number; foot?: string; dxFront?: number; dxBack?: number }
-export type ChickenArtVariant = { label: string; svg?: string; lid?: string; back?: any; swing?: number; front?: LegColors; mouth?: [number, number]; backPath?: string; eye?: string; pupil?: string; eyeAt?: [number, number]; hand?: [number, number]; holdDrop?: number; arms?: ArmsSpec; backSvg?: string; backOffset?: [number, number]; backFront?: boolean; ownEyes?: boolean; shape?: LegShape; human?: HumanPart }
+export type ChickenArtVariant = { label: string; svg?: string; lid?: string; back?: any; swing?: number; front?: LegColors; mouth?: [number, number]; backPath?: string; eye?: string; pupil?: string; eyeAt?: [number, number]; hand?: [number, number]; holdDrop?: number; arms?: ArmsSpec; backSvg?: string; backOffset?: [number, number]; backFront?: boolean; ownEyes?: boolean; shape?: LegShape; human?: HumanPart; over?: string }
 // a whole set of parts, one variant per slot (a bird drawn apart from the chickens' catalog, such as a chick)
 export type ChickenArtSet = Record<ChickenSlot, ChickenArtVariant>
 
@@ -129,9 +130,11 @@ export const LOOK_ART = (() => {
     const h = humanSpec(A);
     if (h) return '<g transform="translate(45 -196) scale(25)">' + humanHead(h) + '</g>';
     return (A.comb.svg ?? '') + (A.face.svg ?? '') + (A.beak.svg ?? '') + (A.wattle.svg ?? '') +
-      (A.face.ownEyes ? '' : A.face.eyeAt ? '<circle cx="' + A.face.eyeAt[0] + '" cy="' + A.face.eyeAt[1] + '" r="4.6" fill="' + (A.face.eye ?? '#fff8e1') + '"></circle>' : '<circle cx="51" cy="-192" r="4.6" fill="#fff8e1"></circle><circle cx="52.5" cy="-192" r="2.8" fill="#1f1a17"></circle>');
+      (A.face.ownEyes ? '' : A.face.eyeAt ? '<circle cx="' + A.face.eyeAt[0] + '" cy="' + A.face.eyeAt[1] + '" r="4.6" fill="' + (A.face.eye ?? '#fff8e1') + '"></circle>' : '<circle cx="51" cy="-192" r="4.6" fill="#fff8e1"></circle><circle cx="52.5" cy="-192" r="2.8" fill="#1f1a17"></circle>') + (A.comb.over ?? '');
   }
   const headSvg = (look: ChickenLook) => headOf(resolve(look));
+  // the frame of a look's head, for the avatars: a pig's and a fox's heads sit elsewhere, and a hat needs more room
+  const headView = (look: ChickenLook) => { const k = variantClass(look.face); return k === 'porco' || k === 'raposa' ? BEAST_VIEW[k][art.comb[look.comb]?.over ? 'hat' : 'head'] : '12 -232 70 70'; };
   // the person a look makes (humanoid.ts), if its body is one
   const person = (look: ChickenLook) => humanSpec(resolve(look));
   const backOf = (wing: ChickenArtVariant) => '<g transform="translate(' + (wing.backOffset ?? [-4, -2]).join(' ') + ')">' + (wing.backSvg ?? '<path d="' + (wing.backPath ?? WING) + '" fill="' + wing.back + '"></path>') + '</g>';
@@ -154,5 +157,5 @@ export const LOOK_ART = (() => {
   // where each part sits in rest pose, for cropped thumbnails
   const VIEW: Record<ChickenSlot, string> = { comb: '14 -238 70 70', face: '22 -214 50 50', beak: '40 -210 44 44', wattle: '34 -200 44 58', neck: '-10 -196 76 104', wing: '-56 -136 102 80', tail: '-120 -180 120 120', torso: '-76 -160 140 110', legs: '-50 -100 80 106' };
   const TAIL_VIEW: Record<string, string> = { onagadori: '-350 -180 360 190' };
-  return { art, SLOTS, BREEDS, breedLook, compose, composeSet, layers, headSvg, person, VIEW, TAIL_VIEW, WING };
+  return { art, SLOTS, BREEDS, breedLook, compose, composeSet, layers, headSvg, headView, person, VIEW, TAIL_VIEW, WING };
 })()

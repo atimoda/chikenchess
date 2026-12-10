@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.27.0',
     date: '10/12/2026',
-    title: 'Pátio: o Violão ganha a sua escala (seis leques de cada lado, um por corda, com 7 degraus de trastes), afinações alternativas e dedilhado no ar; Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda; e os botões Aliens e Zumbis ganham o Modo switch, que liga e desliga com golpe e chama a horda sozinho',
+    title: 'Pátio: o Violão ganha a sua escala (seis leques de cada lado, um por corda, com 7 degraus de trastes), afinações alternativas e dedilhado no ar; Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; raça nova no Vestiário, o Porco capitalista, que já vem de cartola, monóculo, charuto e terno, com peças que servem em qualquer porco; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda; e os botões Aliens e Zumbis ganham o Modo switch, que liga e desliga com golpe e chama a horda sozinho',
     groups: [
       { title: 'Pátio: Violão', items: [
         'Escala nova, só dele: seis leques de cada lado dela, um para cada corda do violão. A altura para onde a mira aponta escolhe a corda (a mais grave para baixo, a mais aguda para cima) e os dois lados são iguais.',
@@ -39,6 +39,15 @@ const RECENT = [
         'Os cartões da aba Itens funcionam como antes: arrastar para o Pátio põe o item num cavalete (os Piks como bolo solto) e arrastar sobre um Baú põe o item dentro dele.',
         'Com a edição desligada, Elementos e Itens continuam alternando os cartões à mostra.',
         'Vale em todos os Pátios, nos modos local e online.',
+      ] },
+      { title: 'Vestiário: Porco capitalista', items: [
+        'Raça nova de porco, o Porco capitalista (o banqueiro da nota de Piks): um porco rosa-claro de cara fechada que já vem vestido de cartola com fita dourada, monóculo de ouro, charuto, terno risca de giz com gravata verde, mangas com abotoaduras e calça social com sapatos de verniz. Lendária, da loja; fica na seção Porcos da aba Raças e se move como os outros porcos.',
+        'No lugar da corrente das algemas, ele segura um relógio de bolso de ouro pela corrente; a Correntada sai com ele.',
+        'As roupas não mostram pele, então servem em qualquer porco: com Pig, Pig Hampshire ou Pig Mangalica, escolha o terno em Corpo, as mangas em Braços e rabo e a calça em Pernas.',
+        'Na aba Cabeça, os porcos ganham três seções: Chapéu (Sem chapéu ou Cartola), Óculos (Sem óculos ou Monóculo de ouro) e Boca (Sem charuto ou Charuto). Dá para tirar ou pôr cada um em qualquer porco.',
+        'Com um porco ou uma raposa, a aba Penas passa a se chamar Braços e rabo, e as seções Asas e Cauda, Braços e Rabo.',
+        'Correção: as miniaturas das peças de porco e de raposa no Vestiário e os avatares deles (no Pátio, na lista de players e na partida) mostravam só um pedaço da cabeça; agora enquadram a cabeça inteira, com o chapéu.',
+        'Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local.',
       ] },
       { title: 'Pátio: casas', items: [
         'Enquanto o 1º player (o que a câmera segue) está dentro de uma casa, os bonecos que estão do lado de fora deixam de ser desenhados: os outros players locais, os bots e os players de outros navegadores. Antes eles continuavam à vista, por cima do interior.',

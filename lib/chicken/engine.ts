@@ -340,6 +340,7 @@ const SVG_MARKUP = `
           <circle data-part="sclera" cx="51" cy="-192" r="4.6" fill="#fff8e1"/>
           <circle data-part="pupil" cx="52.5" cy="-192" r="2.8" fill="#1f1a17"/>
           <ellipse data-part="lid" cx="51" cy="-197.4" rx="5.4" ry="0" fill="#f7b21b"/>
+          <g data-part="artOver"></g>
           ${XRAY_HEAD}
         </g>
         ${XRAY_NECK}
@@ -394,7 +395,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   host.appendChild(svg)
   const part = (name: string) => svg.querySelector(`[data-part="${name}"]`) as SVGGraphicsElement
   const el: Record<string, SVGGraphicsElement> = {}
-  ;['shadow', 'hpBar', 'hpFill', 'root', 'body', 'wingBack', 'tail', 'neck', 'artNeck', 'head', 'wing', 'sclera', 'pupil', 'lid', 'heldPivot', 'held', 'heldString', 'heldArrow', 'heldArt', 'heldOff', 'heldBow', 'aura', 'fizz', 'halo', 'bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead', 'xraySocket', 'artWingBack', 'artTail', 'artTorso', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artWing', 'armF', 'armB', 'humBack', 'humFront'].forEach(n => { el[n] = part(n) })
+  ;['shadow', 'hpBar', 'hpFill', 'root', 'body', 'wingBack', 'tail', 'neck', 'artNeck', 'head', 'wing', 'sclera', 'pupil', 'lid', 'heldPivot', 'held', 'heldString', 'heldArrow', 'heldArt', 'heldOff', 'heldBow', 'aura', 'fizz', 'halo', 'bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead', 'xraySocket', 'artWingBack', 'artTail', 'artTorso', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artOver', 'artWing', 'armF', 'armB', 'humBack', 'humFront'].forEach(n => { el[n] = part(n) })
   ;(['F', 'B'] as const).forEach(k => {
     const n = k === 'F' ? 'Front' : 'Back'
     el['leg' + k] = part('leg' + n); el['tib' + k] = part('tib' + n); el['shin' + k] = part('shin' + n); el['toe' + k] = part('toe' + n); el['wrap' + k] = part('leg' + n + 'Wrap')
@@ -454,7 +455,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const person = humanSpec(A), wasHuman = !!human
     human = person
     const set = (name: string, html: string | undefined) => { part(name).innerHTML = person ? '' : html ?? '' }
-    set('artComb', A.comb.svg); set('artFace', A.face.svg); set('artBeak', A.beak.svg); set('artWattle', A.wattle.svg)
+    set('artComb', A.comb.svg); set('artFace', A.face.svg); set('artBeak', A.beak.svg); set('artWattle', A.wattle.svg); set('artOver', A.comb.over)
     set('artNeck', A.neck.svg); set('artTorso', A.torso.svg); set('artTail', A.tail.svg); set('artWing', A.wing.svg)
     set('artWingBack', A.wing.arms ? '' : A.wing.backSvg ?? `<path d="${A.wing.backPath ?? LOOK_ART.WING}" fill="${A.wing.back}"/>`)
     paintHuman()
@@ -1927,7 +1928,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // what the Zona where she stands does to her (lib/pigchicken/zone-physics.ts): the factor on her gravity (her jump
   // keeps the Earth's push, so a lighter gravity takes her higher) and the x-ray look
   let zoneGravity = 1, zoneTime = 1, xrayOn = false
-  const XRAY_DARK = ['artWingBack', 'artTail', 'artTorso', 'artNeck', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artWing']
+  const XRAY_DARK = ['artWingBack', 'artTail', 'artTorso', 'artNeck', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artOver', 'artWing']
   function paintXray(on: boolean) {
     XRAY_DARK.forEach(n => (on ? el[n].setAttribute('filter', 'url(#chk-xray)') : el[n].removeAttribute('filter')))
     ;(['wrapF', 'wrapB'] as const).forEach(n => (on ? el[n].setAttribute('filter', 'url(#chk-xrayBone)') : el[n].removeAttribute('filter')))
