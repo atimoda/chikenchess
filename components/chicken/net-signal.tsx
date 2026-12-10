@@ -1,9 +1,9 @@
 "use client"
 
-// The connection icon inside the header's Lobby / Local button: the arcs of a signal (1 to 3 lit by the ping and the
-// loss, lib/chicken/net-quality.ts) while the Pátio is online, the same arcs crossed out in Local. Hovering it shows
-// the numbers of the connection.
-import { useId, useState, useSyncExternalStore } from "react"
+// The connection icon inside the header's Online / Local button: the arcs of a signal (1 to 3 lit by the ping and the
+// loss, lib/chicken/net-quality.ts) while the Pátio is online, a grey dot in Local. Hovering it shows the numbers of
+// the connection.
+import { useState, useSyncExternalStore } from "react"
 import { netMeter, type NetStatus } from "@/lib/chicken/online-room"
 import type { NetQuality } from "@/lib/chicken/net-quality"
 import { cn } from "@/lib/utils"
@@ -21,32 +21,21 @@ const LIT = ["", "text-[#ff6b5e]", "text-[#ffc24a]", "text-[#6fdc8c]"]
 export type SignalState = "local" | "connecting" | "online"
 
 export function SignalIcon({ state, bars, className }: { state: SignalState; bars: NetQuality["bars"]; className?: string }) {
-  const off = state === "local"
-  const cut = `net-signal-cut${useId().replace(/:/g, "")}`
+  // Local: no signal to show, only a grey dot
+  if (state === "local") return <span aria-hidden className={cn("mx-[3px] h-2 w-2 shrink-0 rounded-full bg-[#7f8a83]", className)} />
   return (
     <svg viewBox="-1 0 28 20" aria-hidden className={cn("h-3 w-[17px] shrink-0", state === "connecting" && "animate-pulse", className)}>
-      {off && (
-        <defs>
-          <mask id={cut}>
-            <rect x="-1" y="0" width="28" height="20" fill="white" />
-            <path d="M22.5 2.5 L5.5 19.5" stroke="black" strokeWidth="4.6" strokeLinecap="round" />
-          </mask>
-        </defs>
-      )}
-      <g mask={off ? `url(#${cut})` : undefined}>
-        {ARCS.map((d, i) => {
-          const lit = !off && state === "online" && i < bars
-          return <path key={i} d={d} fill="currentColor" className={lit ? LIT[bars] : undefined} opacity={off || lit ? 1 : 0.28} />
-        })}
-      </g>
-      {off && <path d="M22.5 2.5 L5.5 19.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
+      {ARCS.map((d, i) => {
+        const lit = state === "online" && i < bars
+        return <path key={i} d={d} fill="currentColor" className={lit ? LIT[bars] : undefined} opacity={lit ? 1 : 0.28} />
+      })}
     </svg>
   )
 }
 
 const ms = (v: number | null) => (v === null ? "—" : `${v} ms`)
 
-/** the icon of the Lobby / Local button, with the connection's numbers on hover */
+/** the icon of the Online / Local button, with the connection's numbers on hover */
 export function NetSignal({ status, online, browsers, onHover }: { status: NetStatus; online: boolean; browsers: number; onHover?: (on: boolean) => void }) {
   const t = useT()
   const q = useSyncExternalStore(netMeter.subscribe, netMeter.read, netMeter.read)

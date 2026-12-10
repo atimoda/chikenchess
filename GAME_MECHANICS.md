@@ -54,7 +54,7 @@
 | Pátio: prédios do fundo (Configurações do Pátio → Prédios: fileiras, modelos, data-centers) | [Prédios](docs/mechanics/patio/skyline.md) |
 | Pátio: players, lobby, cores, chat e Pátio online | [Players e online](docs/mechanics/patio/players-and-online.md) |
 | Pátio: bots com IA (Adicionar bot e coluna Bot / Level do painel Players; modos seguir, musical e danoso; níveis 1 a 5) | [Bots](docs/mechanics/patio/bots.md) |
-| Pátio: painel Friends (chamar um amigo para o lobby), Perfil e Amigos no Vestiário | [Friends](docs/mechanics/patio/friends.md) |
+| Pátio: aba Amigos do painel de lobby (chamar um amigo para o lobby), Perfil e Amigos no Vestiário | [Amigos](docs/mechanics/patio/friends.md) |
 | Pátio online: itens no chão e bonecos de treino compartilhados (dono do lobby, pedir, largar) | [Itens e bonecos compartilhados](docs/mechanics/patio/online-share.md) |
 | Pátio: itens, inventário, roda, consumíveis e explosões | [Itens](docs/mechanics/patio/items.md) |
 | Pátio: pegar itens do chão (botão Pegar, Pegar segurando, Correr guarda sem equipar, alcance, Golpe e Bicada que coletam) | [Pegar itens do chão](docs/mechanics/patio/pickup.md) |
@@ -205,7 +205,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: dinâmica pelo estado do boneco](docs/mechanics/patio/stance-dynamics.md) | 6 KB |
 | [Pátio: Próxima variação, variações nas trocas e tambores](docs/mechanics/patio/item-variations.md) | 7 KB |
 | [Pátio: players, lobby, chat e online](docs/mechanics/patio/players-and-online.md) | 27 KB |
-| [Pátio: Friends, Perfil e Amigos no Vestiário](docs/mechanics/patio/friends.md) | 3 KB |
+| [Pátio: Amigos (aba do lobby), Perfil e Amigos no Vestiário](docs/mechanics/patio/friends.md) | 4 KB |
 | [Pátio online: itens e bonecos compartilhados](docs/mechanics/patio/online-share.md) | 4 KB |
 | [Pátio: rebate, zonas sonoras, jukebox e músicas](docs/mechanics/patio/songs.md) | 20 KB |
 | [Pátio: músicas de Exemplo, fundo por estilo e timbre do rebate](docs/mechanics/patio/example-songs.md) | 6 KB |

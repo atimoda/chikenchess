@@ -13,7 +13,7 @@ import { withNetBaby } from "@/lib/chicken/net-baby"
 import { variantClass } from "@/lib/chicken/beast-art"
 import Link from "next/link"
 import dynamic from "next/dynamic"
-import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Music, Pencil, Save, SlidersHorizontal, Sun, Swords, Undo2, UserPlus, X } from "lucide-react"
+import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Music, Pencil, Save, SlidersHorizontal, Sun, Swords, Undo2, X } from "lucide-react"
 import { useOnline } from "@/components/online/online-provider"
 import { isAdminUser } from "@/lib/admin/access"
 import {
@@ -135,9 +135,8 @@ function migrateDraft(saved: ChickenConfig) {
 
 const fmt = (v: number, step: number) => (step >= 1 ? String(Math.round(v)) : v.toFixed(Math.min(3, String(step).split(".")[1]?.length ?? 2)))
 
-// the Friends panel brings the globe's Friends list (and the online hub's code): loaded only when it opens
-const PatioFriendsPanel = dynamic(() => import("./patio-friends-panel").then(m => m.PatioFriendsPanel), { ssr: false })
-// the Vestiário's Perfil and Amigos tabs: the globe's Profile tab and Friends list, loaded only when the tab opens
+// the Vestiário's Perfil and Amigos tabs and the lobby panel's Amigos tab: the globe's Profile tab and Friends list,
+// loaded only when the tab opens
 const PatioProfile = dynamic(() => import("./patio-profile-panel").then(m => m.PatioProfile), { ssr: false })
 const FriendsPane = dynamic(() => import("@/components/online/online-hub").then(m => m.FriendsPane), { ssr: false })
 
@@ -221,7 +220,6 @@ export function ChickenPatio() {
   const devices = useInputDevices()
   const [lobby, setLobby] = useState<LobbyState | null>(null)
   const [playersOpen, setPlayersOpen] = useState(false)
-  const [friendsOpen, setFriendsOpen] = useState(false)
   // whose look the vestiário edits: null the first player (the central configuration's draft), else a local player
   const [vestFor, setVestFor] = useState<string | null>(null)
   const extraEngines = useRef(new Map<string, ChickenEngine>())
@@ -451,7 +449,8 @@ export function ChickenPatio() {
     await sendInvite(friend.profile.id, { kind: "patio", patioId: patioLinkId, roomId: live?.roomId ?? null })
     return live ? t("Convite enviado para {name}.", { name: friend.profile.display_name }) : t("Convite enviado para {name}. O modo online não conectou: o convite leva só a este Pátio.", { name: friend.profile.display_name })
   }
-  // the Vestiário's Perfil and Amigos tabs (Sign in closes the Vestiário before the login opens)
+  // the Vestiário's Perfil and Amigos tabs (Sign in closes the Vestiário before the login opens); the lobby panel's
+  // Amigos tab shows the same list
   const vestProfile = () => <PatioProfile onSignIn={() => setVestOpen(false)} />
   const vestFriends = () => <FriendsPane friendAction={{ label: t("Invite"), run: inviteFriend }} />
   // name, chickens and looks reach the others as they change
@@ -1063,9 +1062,6 @@ export function ChickenPatio() {
           )}
         </div>
         <LayerEyes {...patioLayers} open={layersOpen} onOpenChange={setLayersOpen} onSave={saveLayers} />
-        <button type="button" aria-label={t("Friends")} aria-pressed={friendsOpen} title={t("Friends: chamar um amigo para este lobby")} onClick={() => setFriendsOpen(v => !v)} className={cn("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", friendsOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
-          <UserPlus className="h-4 w-4" />
-        </button>
         <ChickenChatButton open={chatOpen} onToggle={() => setChatOpen(v => !v)} />
         <button type="button" aria-label={t("Configurações do Pátio")} aria-pressed={settingsOpen} title={t("Configurações do Pátio")} onClick={() => setSettingsOpen(v => !v)} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", settingsOpen ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
           <Sun className="h-4 w-4" />
@@ -1245,7 +1241,7 @@ export function ChickenPatio() {
           onAddBot={addBot}
           onBot={id => changeLobby(s => cycleBot(s, id))}
           onBotLevel={id => changeLobby(s => cycleBotLevel(s, id))}
-          onInviteFriend={() => setFriendsOpen(true)}
+          friends={vestFriends}
           onRemove={removeFromLobby}
           onAssign={(d, id) => changeLobby(s => assignDevice(s, d, id))}
           onEditor={editorInLobby}
@@ -1254,7 +1250,6 @@ export function ChickenPatio() {
         />
       )}
 
-      {friendsOpen && <PatioFriendsPanel onClose={() => setFriendsOpen(false)} onInvite={inviteFriend} />}
 
       {panelOpen && (
         <FloatingPanel id="chicken-tuning" aria-label={t("Personagem")} initial={(vw, vh) => { const w = Math.min(530, vw - 24); return { x: vw - w - 12, y: 64, w, h: vh - 104 } }} minW={380} className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
