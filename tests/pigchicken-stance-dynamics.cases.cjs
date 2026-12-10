@@ -63,19 +63,20 @@ test('sitting, the binds say the stance as if she moved', () => {
   assert.equal(S.bindStance(b({ jump: true, brood: true }), S.SEATED_FLY_AFTER), 'fly')
 })
 
-test('the general rule is every instrument\'s table; the Violão plays fuller chords brooding and crouched', () => {
+test('the general rule is every instrument\'s table; the Violão plays more notes brooding and crouched', () => {
   assert.deepEqual({ ...S.DEFAULT_STANCE_DYNAMICS }, {
     brood: 'ppp', crouch: 'pp', crouchWalk: 'mp', crouchRun: 'pp', glide: 'p', idle: 'mp', walk: 'mp', run: 'mf', jump: 'f', fly: 'ff', slide: 'fff',
   })
   // (but the Cimbasso, with a floor in Piano, and the Vuvuzela, never under Mezzo-forte: tests/pigchicken-tubas.cases.cjs;
   // and the Oboé, which cannot whisper: brooding it plays Pianissimo)
   const own = { oboe: { brood: 'pp' } }
-  // (nor the Synth de mão, whose stances shape its sound and all play Forte: tests/pigchicken-hand-synth.cases.cjs)
-  for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS].filter(id => id !== 'cimbasso' && id !== 'vuvuzela' && id !== 'handsynth')) {
+  // (nor the Synth de mão, whose stances shape its sound and all play Forte: tests/pigchicken-hand-synth.cases.cjs;
+  // nor the Violão, whose stances say how many notes sound and all play Forte: tests/pigchicken-guitar.cases.cjs)
+  for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS].filter(id => id !== 'cimbasso' && id !== 'vuvuzela' && id !== 'handsynth' && id !== 'guitar')) {
     for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS[id].stances[s].dyn, own[id]?.[s] ?? S.DEFAULT_STANCE_DYNAMICS[s], `${id} ${s}`)
   }
-  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 4 }])
-  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.crouch.set, [{ key: 'pellets', value: 3 }])
+  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 3 }])
+  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.crouch.set, [{ key: 'pellets', value: 2 }])
   assert.deepEqual(DEFAULT_ITEMS.flute.stances.brood.set, [])
   // each item has a table of its own
   assert.notEqual(DEFAULT_ITEMS.flute.stances, DEFAULT_ITEMS.sax.stances)
@@ -87,7 +88,7 @@ test('the general rule is every instrument\'s table; the Violão plays fuller ch
 test('a stance\'s numbers go over the instrument\'s own', () => {
   const g = DEFAULT_ITEMS.guitar
   assert.equal(S.stanceItem(g, 'idle'), g, 'none: the item itself')
-  assert.equal(S.stanceItem(g, 'brood').pellets, 4)
+  assert.equal(S.stanceItem(g, 'brood').pellets, 3)
   assert.equal(S.stanceItem(g, 'brood').strum, g.strum)
   let set = S.withStanceSet([], 'noteLen', 0.2)
   set = S.withStanceSet(set, 'pellets', 3)
@@ -125,7 +126,7 @@ test('the panels\' saved levels keep a number added to a stance and one taken ou
   const back = I.itemsOver(deepOver(base, diff))
   assert.deepEqual(back.flute.stances.jump, { dyn: 'fff', set: [{ key: 'pellets', value: 3 }] })
   assert.deepEqual(back.guitar.stances.brood.set, [])
-  assert.deepEqual(back.guitar.stances.crouch.set, [{ key: 'pellets', value: 3 }])
+  assert.deepEqual(back.guitar.stances.crouch.set, [{ key: 'pellets', value: 2 }])
 })
 
 // ---------- in the combat ----------
@@ -201,11 +202,11 @@ test('combat: an instrument\'s own table, and the numbers a stance changes', () 
   assert.equal(running.length, 3, 'three notes at once running')
   near(running[0].vel, 0.75 * S.dynamicGain('ppp'))
   assert.equal(flute.c.def().pellets, 3, 'the item she holds is the stance\'s')
-  // the Violão of the game: two notes standing, three crouched, four brooding
+  // the Violão of the game: one note standing, two crouched, three brooding (tests/pigchicken-guitar.cases.cjs)
   const guitar = rig('guitar')
-  assert.equal(guitar.shot({ state: 'idle' }).length, 2)
-  assert.equal(guitar.shot({ state: 'crouch' }).length, 3)
-  assert.equal(guitar.shot({ state: 'brood' }).length, 4)
+  assert.equal(guitar.shot({ state: 'idle' }).length, 1)
+  assert.equal(guitar.shot({ state: 'crouch' }).length, 2)
+  assert.equal(guitar.shot({ state: 'brood' }).length, 3)
   // a weapon has no dynamics
   const pistol = rig('pistol')
   pistol.step({ state: 'slide', vx: 400 }, true)

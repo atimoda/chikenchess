@@ -7,8 +7,21 @@ const RECENT = [
   {
     version: '2.27.0',
     date: '10/12/2026',
-    title: 'Pátio: Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda',
+    title: 'Pátio: o Violão ganha a sua escala (seis leques de cada lado, um por corda, com 7 degraus de trastes), afinações alternativas e dedilhado no ar; Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda',
     groups: [
+      { title: 'Pátio: Violão', items: [
+        'Escala nova, só dele: seis leques de cada lado dela, um para cada corda do violão. A altura para onde a mira aponta escolhe a corda (a mais grave para baixo, a mais aguda para cima) e os dois lados são iguais.',
+        'Dentro de cada leque há 7 degraus, os trastes, escolhidos pela distância da mira: o mais perto é a corda solta e cada degrau para fora sobe uma nota da escala da música da zona. Toda nota do braço é do tom.',
+        'De uma corda para a seguinte sobe o mesmo intervalo que as cordas do violão têm entre si. Numa zona em Mi menor, a afinação padrão dá as cordas de verdade: Mi, Lá, Ré, Sol, Si, Mi.',
+        'Afinação: em Itens → Música dá para trocar a afinação do instrumento entre Padrão, Drop D, Double drop D, DADGAD, Open D / Open E, Open G / Open A, Open C e Quartas. A relação entre os leques muda junto. Também pode mudar por estado do boneco, em Dinâmica pelo estado.',
+        'Notas por estado: de pé toca 1 nota; agachado, 2; chocando, 3; pulando, voando ou planando, 4 notas dedilhadas; no Slide, 4 notas ao mesmo tempo. O volume é o mesmo em todos os estados e não muda mais com a distância da mira.',
+        'Dedilhado: no ar as 4 notas saem uma depois da outra, com uma semicolcheia entre elas no andamento da música da zona. Segurar Correr deixa o intervalo pela metade.',
+        'Com mais de uma nota, elas formam o acorde da nota mirada dentro do tom, com o baixo primeiro (fundamental, quinta, oitava e terça acima), como num violão.',
+        'O Dedilhado é uma opção de qualquer instrumento (Itens → Música → Dedilhado, ou por estado): Fusa, Semicolcheia, Colcheia ou Semínima.',
+        'Em Escalas → Violão → Forma dá para mudar quantos degraus cada corda tem (4 a 12). Qualquer instrumento pode usar a escala Violão, e o Violão ainda pode ligar as outras escalas em Itens → Música → Escalas.',
+        'Um Violão com a ficha salva antes passa sozinho para a escala e os estados novos; os outros números dele ficam como estavam.',
+        'Vale em todos os Pátios, nos modos local e online.',
+      ] },
       { title: 'Pátio: Piks, o dinheiro', items: [
         'Item novo de pegar: Piks, o dinheiro do Pátio. São notas verdes com o Porco, “o Capitalista”, desenhado como presidente; na nota pequena do jogo, o símbolo do meio é um focinho de porco com o cifrão.',
         'Uma nota solta vale 1 Pik. Valores maiores ficam no chão como um bolo de notas, mais grosso quanto mais vale.',
