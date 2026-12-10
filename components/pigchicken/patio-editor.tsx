@@ -17,13 +17,14 @@ import { PortalTargetFields } from "./portal-target-fields"
 import { isFreeBlock, isSpawnPortal, rebalanceSpawnPortals, setSpawnChance, spawnChances, spawnPortalsOf } from "@/lib/pigchicken/spawn-portals"
 import { cn } from "@/lib/utils"
 import {
-  ELEMENT_DEFS, HARD_KINDS, HORDE_BUTTONS, canHaveDepth, isMusicElement, isPowerElement, isSurfaceElement, defaultParams, HORDE_BUTTON_LABELS, LAYERS, LAYER_HINTS, LAYER_LABELS, createElement, elementBounds, elementsInWorld, layoutFloorBelow, occludesColliders,
+  ELEMENT_DEFS, HARD_KINDS, HORDE_BUTTONS, canHaveDepth, isMusicElement, isPowerElement, isSurfaceElement, defaultParams, HORDE_BUTTON_LABELS, isSpawnButton, LAYERS, LAYER_HINTS, LAYER_LABELS, createElement, elementBounds, elementsInWorld, layoutFloorBelow, occludesColliders,
   looseFromRack, newElementId, normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, duplicatePortalPair, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout, isMatchElement } from "@/lib/pigchicken/layout"
 import { isFixedKind } from "@/lib/pigchicken/fixed-instruments"
 import { DUMMY_HP_RANGE } from "@/lib/pigchicken/dummies"
 import { TRAMPOLINE_ANGLE, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline"
 import { rackRespawnDelay, RACK_DELAY_STEPS, RACK_REFILL_MAX } from "@/lib/pigchicken/racks"
 import { pressRules, PRESS_GAP, PRESS_LIMIT_MAX, PRESS_WINDOW_STEPS } from "@/lib/pigchicken/button-limit"
+import { switchRules, SWITCH_COUNT_MAX, SWITCH_EVERY_STEPS, SWITCH_MAX_LIMIT } from "@/lib/pigchicken/horde-switch"
 import { CAGE_IDS, CAGE_SOULS_MAX, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, isCage, isPiks, loadItems, type ItemId } from "@/lib/pigchicken/items"
 import { PIKS_MAX, PIKS_REWARD } from "@/lib/pigchicken/piks"
 import { addChestItem, CHEST_GLOW, CHEST_RARITIES, defaultChest, type ChestRarity } from "@/lib/pigchicken/chests"
@@ -905,7 +906,32 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
           </StepSelect>
         </label>
       )}
-      {el.kind === "button" && el.params.action === "aliens" && (() => {
+      {el.kind === "button" && isSpawnButton(el.params.action) && (
+        <label className="flex items-center justify-between gap-3" title={tr("Um golpe corpo a corpo liga ou desliga o botão; ligado, ele chama a horda sozinho.")}>
+          <span>{tr("Modo switch")}</span>
+          <input type="checkbox" checked={!!el.params.hordeSwitch} onChange={e => set({ hordeSwitch: e.target.checked || undefined })} className="h-5 w-5 accent-[var(--primary)]" />
+        </label>
+      )}
+      {el.kind === "button" && isSpawnButton(el.params.action) && el.params.hordeSwitch && (() => {
+        // what it calls while on (lib/pigchicken/horde-switch.ts); double click: the default
+        const rules = switchRules(el.params)
+        const at = SWITCH_EVERY_STEPS.reduce((best, v, i) => Math.abs(v - rules.every) < Math.abs(SWITCH_EVERY_STEPS[best] - rules.every) ? i : best, 0)
+        return <>
+          <PatioRange label={tr("Quantidade")} min={1} max={SWITCH_COUNT_MAX} value={rules.count}
+            display={rules.count} onEnd={endSlider} onReset={() => set({ autoCount: undefined })}
+            hint={tr("Quantos bichos ele chama de cada vez enquanto está ligado.")}
+            onChange={v => set({ autoCount: v }, `auto-count:${editSession}:${sliderGesture.current}`)} />
+          <PatioRange label={tr("A cada")} min={0} max={SWITCH_EVERY_STEPS.length - 1} value={at}
+            display={rules.every >= 60 ? tr("{v} min", { v: (rules.every / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) }) : `${rules.every} s`}
+            onEnd={endSlider} onReset={() => set({ autoEvery: undefined })}
+            onChange={i => set({ autoEvery: SWITCH_EVERY_STEPS[i] }, `auto-every:${editSession}:${sliderGesture.current}`)} />
+          <PatioRange label={tr("Limite na tela")} min={1} max={SWITCH_MAX_LIMIT + 1} value={rules.max || SWITCH_MAX_LIMIT + 1}
+            display={rules.max || "∞"} onEnd={endSlider} onReset={() => set({ autoMax: undefined })}
+            hint={tr("Com essa quantidade de aliens e zumbis vivos, ele não chama mais nenhum. No fim da barra: sem limite.")}
+            onChange={v => set({ autoMax: v > SWITCH_MAX_LIMIT ? 0 : v }, `auto-max:${editSession}:${sliderGesture.current}`)} />
+        </>
+      })()}
+      {el.kind === "button" && el.params.action === "aliens" && !el.params.hordeSwitch && (() => {
         // how often it can be pressed (lib/pigchicken/button-limit.ts); double click: the default
         const rules = pressRules(el.params)
         const at = PRESS_WINDOW_STEPS.reduce((best, v, i) => Math.abs(v - rules.window) < Math.abs(PRESS_WINDOW_STEPS[best] - rules.window) ? i : best, 0)

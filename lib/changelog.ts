@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.27.0',
     date: '10/12/2026',
-    title: 'Pátio: o Violão ganha a sua escala (seis leques de cada lado, um por corda, com 7 degraus de trastes), afinações alternativas e dedilhado no ar; Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda',
+    title: 'Pátio: o Violão ganha a sua escala (seis leques de cada lado, um por corda, com 7 degraus de trastes), afinações alternativas e dedilhado no ar; Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda; e os botões Aliens e Zumbis ganham o Modo switch, que liga e desliga com golpe e chama a horda sozinho',
     groups: [
       { title: 'Pátio: Violão', items: [
         'Escala nova, só dele: seis leques de cada lado dela, um para cada corda do violão. A altura para onde a mira aponta escolhe a corda (a mais grave para baixo, a mais aguda para cima) e os dois lados são iguais.',
@@ -46,6 +46,14 @@ const RECENT = [
         'Some junto o que é desenhado em volta de quem está escondido: nome, avatar sobre a cabeça ou na borda da tela (players de outros navegadores), mira, leque da escala, pente da arma e o arco do Golpe.',
         'Com o 1º player fora, nada muda: a casa em que outro player local entrou continua aberta e todos os bonecos aparecem.',
         'Vale em todos os Pátios, nos modos local e online.',
+      ] },
+      { title: 'Pátio: botões da horda', items: [
+        'Os botões Aliens e Zumbis ganharam o Modo switch (Modo editor → Editar do botão). Ligado, o botão vira um interruptor: só golpes corpo a corpo (Golpe, golpes de cajado, Bicada) o ligam e desligam; tiros e arremessos não fazem nada.',
+        'Ligado, ele fica afundado na base e azul brilhante; desligado, fica para fora e branquinho.',
+        'Enquanto está ligado, chama a horda sozinho: a Quantidade de bichos (1 a 24, padrão 6) a cada X tempo (de 1 s a 5 min, padrão 10 s), os primeiros assim que é ligado. Eles aparecem na cena onde o player está, como num aperto.',
+        'Limite na tela (1 a 60 ou sem limite, padrão 24): com essa quantidade de aliens e zumbis vivos, ele não chama nenhum; com espaço para menos, chama só os que cabem.',
+        'No Aliens, a Quantidade é de aliens: a formação do padrão escolhido vem só com esse número, fileira por fileira de cima para baixo.',
+        'Sem o Modo switch, os botões continuam como antes. Vale em todos os Pátios, nos modos local e online.',
       ] },
       { title: 'Pátio: avatares', items: [
         'Qualquer parte do boneco aparecendo na tela já conta como na tela, e o avatar dele fica no canto superior direito. Antes contava o meio do corpo, e um boneco no alto da tela, atrás dos botões do cabeçalho, ficava com o avatar flutuando embaixo dele como se estivesse fora.',
