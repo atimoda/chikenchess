@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.27.0',
     date: '10/12/2026',
-    title: 'Pátio: o Violão ganha a sua escala (seis leques de cada lado, um por corda, com 7 degraus de trastes), afinações alternativas e dedilhado no ar; Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; raça nova no Vestiário, o Porco capitalista, que já vem de cartola, monóculo, charuto e terno, com peças que servem em qualquer porco; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda; e os botões Aliens e Zumbis ganham o Modo switch, que liga e desliga com golpe e chama a horda sozinho',
+    title: 'Pátio: o Violão ganha a sua escala (seis leques de cada lado, um por corda, com 7 degraus de trastes), afinações alternativas e dedilhado no ar; Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; raça nova no Vestiário, o Porco capitalista, que já vem de cartola, monóculo, charuto e terno, com peças que servem em qualquer porco; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda; os botões Aliens e Zumbis ganham o Modo switch, que liga e desliga com golpe e chama a horda sozinho; e o Trator com caçamba, que leva os players na caçamba, anda sozinho por evento do Pátio e pode ser dirigido',
     groups: [
       { title: 'Pátio: Violão', items: [
         'Escala nova, só dele: seis leques de cada lado dela, um para cada corda do violão. A altura para onde a mira aponta escolhe a corda (a mais grave para baixo, a mais aguda para cima) e os dois lados são iguais.',
@@ -34,6 +34,15 @@ const RECENT = [
         'Zumbis e aliens: por padrão 20% deles deixam Piks ao serem derrubados, de 1 a 10 por vez. Configurações do Pátio → Piks ajusta a chance, o mínimo e o máximo sorteados e se os que viram almas musicais (zumbi curado, alien harmonizado) também deixam; por padrão, só os derrubados por dano.',
         'O painel Itens ganhou a entrada Piks, com a nota em detalhe, os bolos e o saco.',
         'Os Piks só acumulam por enquanto (não há loja) e duram a sessão, como as gaiolas. Vale em todos os Pátios e modos, local e online.',
+      ] },
+      { title: 'Pátio: Trator com caçamba', items: [
+        'Elemento novo no Modo editor, grupo Veículos: um trator amarelo puxando uma caçamba verde aberta em cima, com laterais de ripas. Solto da paleta, cai no chão; dá para virar para a esquerda.',
+        'Os bonecos sobem na caçamba e andam junto com o trator. As laterais seguram quem está dentro: para sair, é pular por cima delas. O capô e o teto da cabine também são pisos.',
+        'Modos: Desligado (parado e quieto), Ligado (fumacinha saindo do escapamento e uma leve tremidinha), Andando automático (acelera, anda e freia sozinho, com mais fumaça e as rodas girando) e Dirigido.',
+        'Andar automático por evento do Pátio, escolhido no Editar: Ao abrir o Pátio, No início da partida (quando a partida do Gerenciador fica valendo) ou Quando alguém sobe na caçamba. Também no Editar: espera antes de andar, velocidade, distância do percurso (ou até o fim do Pátio) e o que faz no fim (para ligado, para e desliga ou volta ao lugar).',
+        'Estilo battle royale: com “Põe os jogadores na caçamba”, quando a partida começa os jogadores dela vão para dentro da caçamba, o trator sai andando no Valendo! e cada um pula onde quiser.',
+        'Dirigido: parado junto da cabine, Usar entra e senta na direção (aparece pelo vidro e a câmera acompanha). Esquerda e direita dirigem; Usar ou Pular sai por cima da cabine. O trator fica ligado onde parou.',
+        'Vale em todos os Pátios e modos, local e online: online o dono do lobby move o trator, e quem está dirigindo move o que dirige.',
       ] },
       { title: 'Pátio: Modo editor', items: [
         'Aba nova Itens, à direita de Elementos, com todos os itens que se pegam no Pátio: Esportivos, Armas, Instrumentos, Habilidades especiais, Magia, Chaves, os itens da Grade de blocos (Chave dourada e Bomba), Gaiolas e Dinheiro (Piks). A aba Elementos fica só com o resto e ficou bem mais curta.',
