@@ -944,6 +944,7 @@ export function layoutBoxes(elements: LayoutElement[]): Box[] {
     const top = e.kind === 'balustrade' ? b.y + BALUSTRADE_FLOOR : b.y
     const box: Box = { l: b.x, t: top, r: b.x + b.w, b: Math.min(b.y + b.h, G), solid, shots: e.shots, notes: e.notes }
     if (e.rebate) box.rebate = e.rebate
+    if (isHard(e)) box.hard = true
     const occluded = occlusion?.forBox(layoutCollisionDepth(e, index), box)
     // a shaped one (Chão, Parede) only meets what is inside its outline
     const outline = elementOutline(e)

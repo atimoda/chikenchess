@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.26.0',
     date: '09/12/2026',
-    title: 'Pátio: três instrumentos novos, o Didgeridoo (um drone contínuo moldado pela boca e pela voz), o Harpejji (cordas tocadas por toque num braço em volta dela) e o Synth de mão (o estado do boneco muda o timbre em vez do volume); Notas cromáticas por estado em qualquer instrumento; e as bolinhas musicais dos aliens se fundem em bolas de geleia que um tiro de arma estoura',
+    title: 'Pátio: três instrumentos novos, o Didgeridoo (um drone contínuo moldado pela boca e pela voz), o Harpejji (cordas tocadas por toque num braço em volta dela) e o Synth de mão (o estado do boneco muda o timbre em vez do volume); Notas cromáticas por estado em qualquer instrumento; as bolinhas musicais dos aliens se fundem em bolas de geleia que um tiro de arma estoura; e bots com IA no lobby (seguir, musical e danoso, do nível 1 ao 5)',
     groups: [
       { title: 'Pátio: bolas de notas', items: [
         'Uma nota rebatida que bate em outra bolinha musical (uma que ainda vem do alien, outra rebatida ou uma bola já formada) gruda nela: as duas viram uma bola maior, com um efeito de geleia enquanto uma afunda na outra.',
@@ -59,6 +59,16 @@ const RECENT = [
         'Na mira, o disco em volta da retícula mostra o quanto o filtro está aberto no lugar do volume.',
         'O Synth de mão entra por Suporte (Modo editor → Instrumentos), Baú ou Item solto, e já está na estante da Sala de armas e instrumentos.',
         'Vale para todos os players locais no Parquinho, Templo e Vila. No online, os outros ouvem as notas com o som padrão do Synth.',
+      ] },
+      { title: 'Pátio: bots com IA no lobby', items: [
+        'O painel do lobby ganhou a linha “Adicionar bot”: chega um player local que a IA controla, com a própria galinha, o próprio inventário e os próprios itens. Conta entre os até 4 players locais do computador.',
+        'Nova coluna Bot / Level, à esquerda de Primary keyboard, em cada player local depois do primeiro. O checkbox liga o bot; ligado, vira o ícone do modo, e cada clique passa ao próximo: seguir (perninhas), musical (nota), danoso (pistola) e desligado.',
+        'O número ao lado do ícone é o nível, de 1 a 5: cada clique sobe um e, depois do 5, volta ao 1. No 1 o bot faz tudo com calma e dá poucos tiros; do 2 ao 4 fica mais ligeiro e atira mais; no 5 reage quase na hora, corre sempre e atira rápido e com mira certeira.',
+        'Enquanto é bot, os inputs daquela linha ficam desativados (os que ele tinha voltam para o Player 1) e ele não recebe Edit mode.',
+        'Seguir: fica por perto do Player 1 como os pintinhos, mas com mais distância e mais acaso (passos sozinho, um pulinho à toa), e pula e bate asas para chegar onde ele está, descendo pelos pisos quando ele está embaixo.',
+        'Musical: além de seguir, vai até os instrumentos que encontra por perto, pega, equipa e toca frases de notas; com um alien ou zumbi à vista, as notas vão nele.',
+        'Danoso: além de seguir, vai até as armas de fogo por perto (Pistola, Submetralhadora, Rifle, Escopeta, Sniper, Lança-foguetes), pega, equipa e atira em aliens, zumbis e mortos-vivos que ele vê; recarrega sozinho.',
+        'Vale em qualquer Pátio, no Local e no Online (lá os outros veem o bot como uma das galinhas deste computador).',
       ] },
     ],
   },

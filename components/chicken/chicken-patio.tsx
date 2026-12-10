@@ -106,8 +106,8 @@ import { setPatioLiveCounts } from "@/lib/pigchicken/patio-live"
 import { PatioOpenPanel, PatioPersonPanel, PatioSavePanel, type PatioPersonCard } from "@/components/pigchicken/patio-lobby-panels"
 import { AIM_RELEASE_MAX, DEFAULT_PARQUINHO, KEYS_AIM_RELEASE_MAX, loadParquinho, parquinhoDefaultsFile, saveParquinho, type ParquinhoSettings } from "@/lib/pigchicken/settings"
 import {
-  LOBBY_MAX, PLAYER_COLORS, addLocalPlayer, adoptDevices, assignDevice, createLobby, firstLocal, loadEntryMode, loadLobby, localPlayers, removePlayer,
-  renameLocalPlayer, saveLobby, setEditor, setPlayerLook, type LobbyMode, type LobbyPlayer, type LobbyResult, type LobbyState,
+  LOBBY_MAX, PLAYER_COLORS, activeBot, addBotPlayer, addLocalPlayer, cycleBot, cycleBotLevel, adoptDevices, assignDevice, createLobby, firstLocal, loadEntryMode, loadLobby, localPlayers, removePlayer,
+  renameLocalPlayer, saveLobby, setEditor, setPlayerLook, type BotMode, type LobbyMode, type LobbyPlayer, type LobbyResult, type LobbyState,
 } from "@/lib/chicken/lobby"
 import type { ChickenLook } from "@/lib/chicken/look-art"
 import { LobbySwitcher, LocalChickens, PlayersPanel, lookForNewPlayer, useInputDevices } from "./players-panel"
@@ -282,14 +282,22 @@ export function ChickenPatio() {
     others.forEach(p => { out[p.id] = p.look ?? draft.look })
     return out
   }, [draft.look, others])
-  // alone, she listens to everything (as on the globe); with more local players, only to her own devices
+  // the local players the bot AI drives (the Bot / Level column): their mode and level, for the Parquinho
+  const playerBots = useMemo(() => {
+    const out: Record<string, { mode: BotMode; level: number }> = {}
+    others.forEach(p => { const b = activeBot(p); if (b) out[p.id] = b })
+    return out
+  }, [others])
+  // alone, she listens to everything (as on the globe); with more local players, only to her own devices (bots hold
+  // none: with only bots beside her she is still alone at this computer)
   const myDevices = useMemo(() => {
     const first = lobby ? firstLocal(lobby) : null
-    return lobby && first && localPlayers(lobby).length > 1 ? first.inputs : null
+    return lobby && first && localPlayers(lobby).some(p => p !== first && !activeBot(p)) ? first.inputs : null
   }, [lobby])
   useEffect(() => { engine?.setDevices(myDevices) }, [engine, myDevices])
   const setMode = (mode: LobbyMode) => changeLobby(s => ({ ...s, mode }))
   const addPlayer = () => changeLobby(s => addLocalPlayer(s, Date.now(), lookForNewPlayer([draft.look, ...localPlayers(s).flatMap(p => (p.look ? [p.look] : []))])))
+  const addBot = () => changeLobby(s => addBotPlayer(s, Date.now(), lookForNewPlayer([draft.look, ...localPlayers(s).flatMap(p => (p.look ? [p.look] : []))])))
   const vestPlayer = lobby && vestFor ? lobby.players.find(p => p.id === vestFor) ?? null : null
   const openVestiario = (playerId: string | null) => { setVestFor(playerId && playerId !== me?.id ? playerId : null); setVestOpen(true) }
 
@@ -1114,7 +1122,7 @@ export function ChickenPatio() {
       <HouseDoors engine={engine} extras={extraEngines} elements={patio?.layout.elements ?? NO_ELEMENTS} screens={screens} editing={editing} />
       <LocalChickens players={others} lead={engine} groundHeight={groundHeight} engines={extraEngines} />
       {mode === "online" && <OnlineChickens own={() => (engine ? [engine, ...others.map(p => extraEngines.current.get(p.id)).filter((e): e is ChickenEngine => !!e)] : [])} groundHeight={groundHeight} onSpeakers={setSpeakers} chicks={chickEngines} netChicks={netChicks} />}
-      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} elements={gameElements} trainingSpawns={trainingSpawns} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} />
+      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} elements={gameElements} trainingSpawns={trainingSpawns} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} />
       {/* the trees in front of her (half see-through) */}
       <ParquinhoForeground screens={screens} fgRef={fgRef} elements={patio?.layout.elements ?? NO_ELEMENTS} editing={editing} sky={patio?.layout.settings?.sky} />
       {(editorOn || editActive) && patio && access.canEdit && <PatioEditor palette={editorOn} layout={patio.layout} screens={screens} onChange={changeLayout} onClose={() => setEditorOn(false)} active={editActive} onActive={setEditActive} onSpawnEnemy={(kind, x, y) => trainingSpawns.current.push({ kind, x, y })}
@@ -1206,6 +1214,9 @@ export function ChickenPatio() {
           onClose={() => setPlayersOpen(false)}
           onMode={setMode}
           onAdd={addPlayer}
+          onAddBot={addBot}
+          onBot={id => changeLobby(s => cycleBot(s, id))}
+          onBotLevel={id => changeLobby(s => cycleBotLevel(s, id))}
           onInviteFriend={() => setFriendsOpen(true)}
           onRemove={removeFromLobby}
           onAssign={(d, id) => changeLobby(s => assignDevice(s, d, id))}
