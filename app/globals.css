@@ -3,6 +3,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* A phone or tablet: a narrow window or a finger as the main pointer (the same rule as isDesktop in editor-dock.tsx). */
+@custom-variant mobile {
+  @media (max-width: 767px), (pointer: coarse) {
+    @slot;
+  }
+}
+
 /* Distância entre controles consecutivos (sliders, seletores, caixas de marcar...) nos painéis do PigChicKen. */
 @utility gap-field {
   gap: 2px;

@@ -20,6 +20,12 @@ const RECENT = [
         'Nas fases de notas, a bolinha que foi engolida por uma bola ou estourada por um tiro conta como anulada: sem pontos e sem perder o combo.',
         'Vale em todos os modos do Pátio (nas fases de notas, inclusive as do Templo, nas Entidades e nas notas dos pássaros) e para todos os players locais. No Pátio online, os outros veem a bola da fase crescer.',
       ] },
+      { title: 'Pátio: cabeçalho e entrada', items: [
+        'No celular e no tablet, os botões do cabeçalho ficam mais juntos: 4 px entre eles (antes 8) e os mesmos 4 px até as bordas da tela, dos lados e em cima.',
+        'O Pátio agora abre no modo Online por padrão. Quem já escolheu Local no switch do portal do globo continua entrando em Local.',
+        'O botão do globo pergunta “Voltar ao globo?” antes de sair do Pátio, com Sim e Não.',
+        'Vale em todos os Pátios, nos modos local e online.',
+      ] },
       { title: 'Pátio: Didgeridoo', items: [
         'Novo Didgeridoo, o tubo australiano de eucalipto, com som de didgeridoo de verdade gravado (três intensidades). Ele tem uma nota só, o drone: a tônica da zona, bem grave (de Lá1 a Sol♯2).',
         'Segurar Atirar mantém o drone, e nada que a mira faça ataca a nota de novo: a mira só muda o timbre. Nova escala Didgeridoo, com o drone no meio e dois anéis: longe, a Boca realça um harmônico do drone (só os que são notas da escala da zona); perto, a Voz canta dentro do tubo uma nota do acorde da tônica, que bate contra o drone.',

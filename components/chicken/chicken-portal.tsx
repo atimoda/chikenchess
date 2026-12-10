@@ -18,7 +18,7 @@ import { useRouter } from "next/navigation"
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { CHICKEN_GROUND_H } from "./chicken-layer"
 import { graphicsQuality } from "@/lib/quality"
-import { loadEntryMode, saveEntryMode, type LobbyMode } from "@/lib/chicken/lobby"
+import { defaultEntryMode, loadEntryMode, saveEntryMode, type LobbyMode } from "@/lib/chicken/lobby"
 import { mixGain } from "@/lib/pigchicken/mixer"
 import { markPortalArrival, takePortalArrival, portalGate, touchesPortal, overlapsPortal, PORTAL_TRANSITION_MS, PORTAL_CLOSE_MS, createPortalShut, stepPortalShut, portalOpenness, type PortalShut } from "@/lib/chicken/portal"
 import { stageHeight, stageTop, stageWidth, stageY } from "@/lib/stage-size"
@@ -280,7 +280,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
   const [buttonW, setButtonW] = useState(170)
   // the button (and the switch under it): the animation keeps it over the ring
   const buttonRef = useRef<HTMLDivElement>(null)
-  const [entryMode, setEntryMode] = useState<LobbyMode>("local")
+  const [entryMode, setEntryMode] = useState<LobbyMode>(defaultEntryMode)
   useEffect(() => { if (modeSwitch) setEntryMode(loadEntryMode()) }, [modeSwitch])
   const pickMode = (mode: LobbyMode) => { setEntryMode(mode); saveEntryMode(mode) }
   // the ring's centre on the screen, kept up to date by the animation (the button and the flash follow it)
