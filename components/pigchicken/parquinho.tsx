@@ -20,7 +20,7 @@ import { createMouseOwner, keysAimAfterMouse, keysAimFor, magnetAngle, reticleAt
 import { cameraBounds, cameraStep, cameraXRange, leadStep, wholeWorldZoom, zoomLimits } from "@/lib/pigchicken/camera"
 import { drawLens } from "./draw/lens"
 import { lensAt, leanWithin, scopeLean, scopeOn, scopeReachAt, scopeStep, scopeZoom, type ScopeParams } from "@/lib/pigchicken/scope"
-import { PATIO_ZOOM, type PatioZoom } from "@/lib/pigchicken/patio-settings"
+import { PATIO_ZOOM, patioPiks, type PatioPiks, type PatioZoom } from "@/lib/pigchicken/patio-settings"
 import { type ItemGlow } from "@/lib/pigchicken/item-glow"
 import { CONSUMABLE_LIMITS } from "@/lib/pigchicken/items"
 import { chessHandPose, heldItemPose } from "@/lib/pigchicken/held-pose"
@@ -104,7 +104,8 @@ import { GONG_X, STAGES as TEMPLE_STAGES, createTemple, type TempleIO } from "@/
 import { TEMPLE_IDLE, playNoteStageSound, playsTempleMusic, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
 import { GOAL_DEFAULT, type NoteStage, type NoteStageIO, type NoteStageSound, type StageBy, type StageRequest } from "@/lib/pigchicken/note-stage"
 import { createNoteStages } from "@/lib/pigchicken/note-stages"
-import { createEntity, isEntityLabel, type Entity, type EntitySound } from "@/lib/pigchicken/entity"
+import { createEntity, entitySource, isEntityLabel, type Entity, type EntitySound } from "@/lib/pigchicken/entity"
+import { PIKS_REWARD } from "@/lib/pigchicken/piks"
 import { VIGIA } from "@/lib/pigchicken/entity-vigia"
 import { drawEntities } from "@/components/pigchicken/draw/entity"
 import { rollLoot } from "@/lib/pigchicken/chests"
@@ -138,6 +139,7 @@ import { drawVolumeRing } from "@/components/pigchicken/draw/volume-ring"
 import { drawHookDot, drawHookSpin } from "@/components/pigchicken/draw/hook"
 import { drawReticle, drawThrowPath, INV_SIZE, INV_TOP, INV_STACK, invRowY, BAR, invGeom, barSlotAt, showKeyHints, drawInventory, wheelGeom, drawWheel, type BarDrag } from "@/components/pigchicken/draw/hud"
 import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares } from "@/components/pigchicken/draw/souls"
+import { bagHudSpot, drawHangingBag, drawPikCounter, drawPikFlights, newBagHud, pikCounterWidth, stepBagHud } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
 import { templeDraw, pickupMarks, markHover, grabLabel, groupBindLabels, drawWorld } from "@/components/pigchicken/draw/world"
 import { chestMarks } from "@/components/pigchicken/draw/chests"
@@ -305,7 +307,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
@@ -362,6 +364,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
   // Configurações do Pátio → Brilho dos itens
   const itemGlowRef = useRef(itemGlow)
   itemGlowRef.current = itemGlow
+  // what this Pátio gives in Piks (enemies beaten, the Campo minado's titles)
+  const piksRef = useRef(piksRewards ?? patioPiks(undefined))
+  piksRef.current = piksRewards ?? patioPiks(undefined)
   // Configurações do Pátio → Dano entre jogadores
   const pvpRef = useRef(pvp)
   pvpRef.current = pvp
@@ -603,6 +608,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     const cageTaps: { id: string; i: number }[] = []
     let cageHover: { id: string; i: number } | null = null
     const cageHud = newCageHud()
+    // the first player's money bag, hanging under them; where each other local player's little bag is (screen px)
+    const bagHud = newBagHud()
+    const pikSpots = new Map<string, { x: number; y: number }>()
     // where each local player's avatar is: in the corner, or at the screen's edge while their character is off it
     const avatarAt = new Map<string, AvatarAt>()
     // each local player's place in the corner's stack (in rows, gliding): the avatars in the corner stay together
@@ -909,6 +917,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     const gongSet = new Map<string, GongParams>(), gongRuns = new Map<string, GongRun>()
     // the Jukeboxes and Vitrolas of the layout (by their button's label): the goal of the songs they play
     const playerSet = new Map<string, PlayerParams>()
+    // the Fogueiras da Miração (by their target's label): the Piks its Entidade gives when tuned
+    const entityPiks = new Map<string, number>()
     // the song editor's "Tocar daqui" and "Parar"; the Gongo do Templo asking for the song of its zone
     let draftRequest: DraftRequest | null = null, templeSongAsked = false
     const unsubDraft = onPlayDraft(r => { draftRequest = r })
@@ -973,7 +983,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       fellFrom.set(e, { x, y })
       if (was && e.diving()) zoneFall(was.x, was.y, x, y)
     }
-    const minePlay = bindMinePlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], color: who => colorsRef.current?.[who] })
+    const minePlay = bindMinePlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], color: who => colorsRef.current?.[who], titlePiks: () => piksRef.current.mineTitle })
     // the Mesas de chickenchess: their queues, slams, seats and Chaves de ouro (chess-table-play.ts)
     const chessPlay = bindChessTablePlay(combat, {
       engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])],
@@ -1067,6 +1077,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         for (const el of syncedElements) if (el.kind === "gong" && el.params.gong && !el.params.gong.temple) gongSet.set(el.id, el.params.gong)
         playerSet.clear()
         for (const el of syncedElements) if (el.kind === "jukebox" || el.kind === "vitrola") playerSet.set(deviceLabel(el.kind, el.id), el.params.player ?? defaultPlayer())
+        entityPiks.clear()
+        for (const el of syncedElements) if (el.kind === "miracao") entityPiks.set(entitySource(el.id), el.params.piks ?? PIKS_REWARD.entity)
         for (const id of [...gongRuns.keys()]) if (!gongSet.has(id)) { gongRuns.delete(id); templeDraw.gongs.delete(`gong:${id}`) }
         const nextBoxes = layoutBoxes(shown)
         shotRooms = new Map(houseRooms(shown).map(room => [room.id, { id: room.id, ...roomShotWalls(room), rect: room.room }]))
@@ -1298,6 +1310,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // letting go of the button closes it and equips the item pointed at; fire, jump or run pressed with an item
       // pointed at equips it and closes the wheel too
       combat.setInventoryLimit(inventoryLimitRef.current)
+      combat.setEnemyPiks(piksRef.current)
       const slots = combat.inventory, nSlots = slots.length
       const slotsKey = `${combat.inventoryGroups.join("")}:${combat.current}:${slots.some(Boolean) ? 1 : 0}`
       if (slotsKey !== slotsShown) { slotsShown = slotsKey; setInvKey(slotsKey) }
@@ -2001,9 +2014,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // a new record: the song's best score is kept (and the banner says so)
       for (const r of stages.takeResults()) {
         // a won song of a Jukebox or a Vitrola with a prize: its items jump out of it (in this browser, like a Baú's)
-        const prize = r.ok && r.request.device ? playerSet.get(r.request.device)?.prize : undefined
-        const dev = prize?.length ? combat.targets.find(t => t.label === r.request.device) : undefined
-        if (prize && dev) combat.popPrize(dev.x, dev.y - dev.h, rollLoot(prize))
+        // and its Piks with them
+        const won = r.ok && r.request.device ? playerSet.get(r.request.device) : undefined
+        const dev = won && (won.prize.length || won.piks) ? combat.targets.find(t => t.label === r.request.device) : undefined
+        if (won && dev) combat.popPrize(dev.x, dev.y - dev.h, rollLoot(won.prize), won.piks)
         if (!r.ok || !r.request.record) continue
         const st = stages.all.find(x => x.request === r.request)
         if (recordScore(r.request.song.id, r.score, r.accuracy) && st?.state.banner) st.state.banner.title += ` · ${tr("novo recorde!")}`
@@ -2042,7 +2056,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
           music: combat.music, bodies: [...bodies.values()], knocks: entityKnocks.get(f.label!) ?? 0, events: noteEvents, shots: combat.noteShots,
           fire: n => { combat.fireNoteShot(n) }, take: id => combat.takeNoteShot(id),
           clear: clearEntityShots,
-          fx: { burst: combat.burst, text: combat.addText }, sound: e => entitySounds.push(e),
+          fx: { burst: combat.burst, text: combat.addText },
+          // every voice tuned: its Piks jump out of the Fogueira
+          sound: e => { entitySounds.push(e); if (e.kind === "done") combat.payPiks(f.x, f.y - f.h, entityPiks.get(f.label!) ?? 0) },
         })
       }
       entitySounds.splice(0).forEach(e => playEntitySound(e, mixGain("effects")))
@@ -2394,10 +2410,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       arpBoxes.length = 0
       // (in the modo chickenchess the inventories of the match's players are hidden: lib/pigchicken/chess-table.ts)
       if (!chessTableStore.modeFor("p1")) arpBoxes.push(...drawInventory(hud, combat, 0, barBottom, null, now, offsets[barBottom ? "inventoryBar" : "inventory"], drag, barLabels(controls, devicesRef.current, !barBottom), controls.inventory.align))
+      // (where her Gaiolas hung last frame: the money bag hangs under them, drawn first so its string passes behind)
+      const hung = cageBoxes.filter(b => b.id === "p1"), hungFront = hung.find(b => b.i === 0)
+      const underCages = hungFront ? { x: hungFront.x + hungFront.w / 2, bottom: Math.max(...hung.map(b => b.y + b.h)) } : null
       cageBoxes.length = 0
       const cam = { x: camX, y: camY, zoom }
       // the first player's Gaiolas hang in the top left corner, under the header, and swing with the camera
       combat.use("p1")
+      { const camV = swayCamX === null || dt <= 0 ? 0 : (camX - swayCamX) / dt; stepBagHud(bagHud, camV, dt); drawHangingBag(hud, bagHud, combat.purse, { top: viewTop, under: underCages, dt }) }
       stepCageHud(cageHud, swayCamX === null || dt <= 0 ? 0 : (camX - swayCamX) / dt, dt); swayCamX = camX
       const callback = !combat.bagOfSouls.length && combat.looseSouls > 0, front = combat.bagOfSouls.length > 0 || callback
       for (const b of drawHangingCages(hud, cageHud, combat.cages, { top: viewTop, color: tints?.p1 ?? "#7bd88f", deny: combat.cageDeny, now, dt, callback, hover: cageHover?.id === "p1" ? cageHover.i : null })) cageBoxes.push({ id: "p1", ...b, on: b.i > 0 || front })
@@ -2426,11 +2446,15 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       extraList.forEach(([id], i) => {
         combat.use(id)
         const counts = cageCounts(combat.cages), h = 24, color = tints?.[id] ?? "#7bd88f"
-        const rowW = counts.reduce((n, c) => n + cageCounterWidth(c.item, h) + 3, 0)
+        // (her Piks: a little bag with the amount, left of the cages' counters)
+        const purse = combat.purse, piksW = pikCounterWidth(hud, purse, h), cagesW = counts.reduce((n, c) => n + cageCounterWidth(c.item, h) + 3, 0)
+        const rowW = cagesW + (piksW ? piksW + 6 : 0)
         if (!chessTableStore.modeFor(id)) arpBoxes.push(...drawInventory(hud, combat, i + 1, false, tints?.[id] ?? null, now, { x: (offsets.inventory?.x ?? 0) - Math.max(0, rowW - INV_SIZE), y: (offsets.inventory?.y ?? 0) + invRowY(slotOf[i + 1]) - invRowY(i + 1) }))
         const on = (counts[0]?.n ?? 0) > 0 || combat.looseSouls > 0
         const right = stageWidth() - INV_STACK.right - INV_SIZE - INV_STACK.avatarGap + (soulsAt?.x ?? 0), top = invRowY(slotOf[i + 1]) + (soulsAt?.y ?? 0) + (INV_SIZE - h) / 2
         for (const b of drawCageCounters(hud, counts, right, top, h, color, "right", 0)) cageBoxes.push({ id, ...b, cx: b.x + b.w / 2, cy: b.y + b.h / 2, on: b.i > 0 || on })
+        const spot = drawPikCounter(hud, purse, right - cagesW - (cagesW ? 3 : 0), top, h)
+        if (spot) pikSpots.set(id, spot); else pikSpots.delete(id)
       })
       // the Gaiola under the pointer stopped being a button (its last soul left): the reticle comes back
       if (cageHover && !cageBoxes.some(b => b.id === cageHover!.id && b.i === cageHover!.i && b.on)) { hoverCage(null); mouseOverUi = false }
@@ -2461,6 +2485,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         return at ? { x: at.cx, y: at.cy } : { x: stageWidth() - 60, y: viewTop + 40 }
       }, cam)
       if (combat.scares.length) drawScares(ctx, combat, cam)
+      // the Piks just picked, flying to the bag of whoever picked them
+      if (combat.pikFlights.length) drawPikFlights(hud, combat.pikFlights, f => (f.owner === "p1" ? bagHudSpot(bagHud) ?? { x: 60, y: viewTop + 120 } : pikSpots.get(f.owner) ?? { x: stageWidth() - 60, y: viewTop + 40 }), cam)
       combat.use("p1")
       // over her: the front half of a horizontal blow, the stain of a dropping, and the item wheel
       const fronts: [string, { x: number; y: number }][] = []

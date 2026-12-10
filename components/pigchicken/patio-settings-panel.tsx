@@ -9,7 +9,7 @@ import { FloatingPanel } from "@/components/ui/floating-panel"
 import { PatioRange } from "@/components/ui/patio-range"
 import { PatioDualRange } from "@/components/ui/patio-dual-range"
 import type { PatioLayout } from "@/lib/pigchicken/layout"
-import { DEFAULT_PATIO_SETTINGS, PATIO_GROUND, PATIO_HEIGHT, PATIO_INVENTORY, PATIO_SCREENS, PATIO_ZOOM, patioGround, patioHeight, patioInventoryLimit, patioItemGlow, patioPvp, patioSceneMusic, patioSettingsAtDefault, patioTemple, patioZoom, type PatioSettings, type PatioZoom } from "@/lib/pigchicken/patio-settings"
+import { DEFAULT_PATIO_SETTINGS, PATIO_GROUND, PATIO_HEIGHT, PATIO_INVENTORY, PATIO_SCREENS, PATIO_ZOOM, PATIO_PIKS, normalizePatioPiks, patioGround, patioHeight, patioInventoryLimit, patioItemGlow, patioPiks, patioPvp, patioSceneMusic, patioSettingsAtDefault, patioTemple, patioZoom, type PatioSettings, type PatioZoom } from "@/lib/pigchicken/patio-settings"
 import { saveDefaultPatioSettings } from "@/lib/admin/game-defaults-client"
 import { SaveToGameButton } from "@/components/admin/save-to-game-button"
 import { SCENE_W, worldScenes } from "@/lib/pigchicken/world"
@@ -60,6 +60,13 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
     onChange({ ...layout, settings: amount > 0 || !sameItemGlowColors(colors) ? { ...rest, itemGlow: { amount, colors } } : rest })
   }
   const set = (next: PatioSettings) => onChange({ ...layout, settings: { ...layout.settings, ...next } })
+  // Piks: all three at the default take it out of the Pátio's settings
+  const piks = patioPiks(layout.settings), basePiks = patioPiks(DEFAULT_PATIO_SETTINGS)
+  const setPiks = (patch: Partial<typeof piks>) => {
+    const { piks: _old, ...rest } = layout.settings ?? {}
+    const next = normalizePatioPiks({ ...piks, ...patch })
+    onChange({ ...layout, settings: next ? { ...rest, piks: next } : rest })
+  }
   const width = worldScenes(screens) * SCENE_W
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const group = (title: string, children: React.ReactNode) => (
@@ -136,6 +143,17 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
             }} className="h-5 w-5 accent-[var(--primary)]" />
           </label>
           </div>
+          {group(msg("Piks"), <div className="grid gap-field px-4 pb-4">
+            <PatioRange label={t("Por zumbi")} min={PATIO_PIKS.zombie.min} max={PATIO_PIKS.zombie.max} step={PATIO_PIKS.zombie.step} value={piks.zombie}
+              onChange={zombie => setPiks({ zombie })} onReset={() => setPiks({ zombie: basePiks.zombie })}
+              hint={t("Piks que caem de cada zumbi derrubado ou curado neste Pátio. Zero: nenhum.")} />
+            <PatioRange label={t("Por alien")} min={PATIO_PIKS.alien.min} max={PATIO_PIKS.alien.max} step={PATIO_PIKS.alien.step} value={piks.alien}
+              onChange={alien => setPiks({ alien })} onReset={() => setPiks({ alien: basePiks.alien })}
+              hint={t("Piks que caem de cada alien derrubado ou harmonizado neste Pátio. Zero: nenhum.")} />
+            <PatioRange label={t("Por título do Campo minado")} min={PATIO_PIKS.mineTitle.min} max={PATIO_PIKS.mineTitle.max} step={PATIO_PIKS.mineTitle.step} value={piks.mineTitle}
+              onChange={mineTitle => setPiks({ mineTitle })} onReset={() => setPiks({ mineTitle: basePiks.mineTitle })}
+              hint={t("Piks que cada título do fim da rodada dá a quem o ganhou. Zero: nenhum.")} />
+          </div>)}
           {group(msg("Céu e luz"), <SkyFields sky={layout.settings?.sky} onChange={sky => {
             const { sky: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: sky ? { ...rest, sky } : rest })

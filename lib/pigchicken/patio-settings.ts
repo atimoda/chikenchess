@@ -6,6 +6,7 @@
 // New empty Pátios start from data/pigchicken/default-patio.json (its `settings`, written by "Salvar no game").
 import { WORLD_GROUND_Y, WORLD_TOP } from './world'
 import { INVENTORY_MAX, INVENTORY_MIN } from './inventory'
+import { PIKS_REWARD } from './piks'
 import { normalizeSceneEdges, normalizeSceneZones, type SceneEdges, type SceneZones } from './sound-zones'
 import { LAYERS_DEFAULT, normalizePatioLayers, type PatioLayers } from './patio-layers'
 import { normalizeSky, type SkyParams } from './sky'
@@ -40,8 +41,9 @@ import { deepDiff, normalizePatioTuning, type PatioTuning } from './patio-tuning
 // tuning: what this Pátio personalized of Câmera de Mira, Volume, Itens, Escalas and Personagem ("Salvar no Pátio",
 // lib/pigchicken/patio-tuning.ts), only the values that differ from the game's default
 // locked: Lock, whoever may not edit the Pátio changes none of its panels (characters, items, scales, camera, layers, volumes)
+// piks: what the enemies and the Campo minado give in Piks here (Configurações do Pátio → Piks); without it, PATIO_PIKS's defaults
 // pvp: Dano entre jogadores, the players' shots, blows and throws hurt the other players (lib/pigchicken/combat.ts); without it, off
-export type PatioSettings = { pvp?: true; screens?: number; height?: number; ground?: number; inventory?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; layers?: PatioLayers; sky?: SkyParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; aurora?: AuroraParams; temple?: boolean; sceneMusic?: boolean; mineGrid?: MineGridParams; zoom?: PatioZoom; itemGlow?: ItemGlow; tuning?: PatioTuning; locked?: boolean }
+export type PatioSettings = { pvp?: true; screens?: number; height?: number; ground?: number; inventory?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; layers?: PatioLayers; sky?: SkyParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; aurora?: AuroraParams; temple?: boolean; sceneMusic?: boolean; mineGrid?: MineGridParams; zoom?: PatioZoom; itemGlow?: ItemGlow; tuning?: PatioTuning; locked?: boolean; piks?: PatioPiks }
 
 export const PATIO_SCREENS = { min: 1, max: 8, step: 1 } as const
 export const PATIO_HEIGHT = { min: 400, max: 8000, step: 10, default: WORLD_GROUND_Y - WORLD_TOP } as const
@@ -55,6 +57,26 @@ export const PATIO_INVENTORY = { min: INVENTORY_MIN, max: INVENTORY_MAX, step: 1
 export const PATIO_LOWEST_TOP = WORLD_GROUND_Y - PATIO_HEIGHT.max - 1000
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+
+// the Piks (lib/pigchicken/piks.ts) the Pátio itself gives: for each zombie and each alien brought down (by damage
+// or by harmony) and for each title of a Campo minado round
+export type PatioPiks = { zombie: number; alien: number; mineTitle: number }
+export const PATIO_PIKS = {
+  zombie: { min: 0, max: 100, step: 1, default: PIKS_REWARD.zombie },
+  alien: { min: 0, max: 100, step: 1, default: PIKS_REWARD.alien },
+  mineTitle: { min: 0, max: 1000, step: 10, default: PIKS_REWARD.mineTitle },
+} as const
+const PIKS_DEFAULT: PatioPiks = { zombie: PATIO_PIKS.zombie.default, alien: PATIO_PIKS.alien.default, mineTitle: PATIO_PIKS.mineTitle.default }
+/** what was saved, cleaned; undefined when it is all at the default (nothing to keep) */
+export function normalizePatioPiks(raw: unknown): PatioPiks | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const r = raw as Record<string, unknown>
+  const one = (k: keyof PatioPiks) => (typeof r[k] === 'number' && Number.isFinite(r[k]) ? Math.round(clamp(r[k] as number, PATIO_PIKS[k].min, PATIO_PIKS[k].max)) : PIKS_DEFAULT[k])
+  const out: PatioPiks = { zombie: one('zombie'), alien: one('alien'), mineTitle: one('mineTitle') }
+  return out.zombie === PIKS_DEFAULT.zombie && out.alien === PIKS_DEFAULT.alien && out.mineTitle === PIKS_DEFAULT.mineTitle ? undefined : out
+}
+// what this Pátio gives in Piks (Configurações do Pátio → Piks)
+export const patioPiks = (settings: PatioSettings | undefined): PatioPiks => settings?.piks ?? PIKS_DEFAULT
 
 export function normalizePatioSettings(raw: unknown): PatioSettings | undefined {
   if (!raw || typeof raw !== 'object') return undefined
@@ -99,6 +121,8 @@ export function normalizePatioSettings(raw: unknown): PatioSettings | undefined 
   if (tuning) out.tuning = tuning
   if (r.locked === true) out.locked = true
   if (r.pvp === true) out.pvp = true
+  const piks = normalizePatioPiks((r as { piks?: unknown }).piks)
+  if (piks) out.piks = piks
   return Object.keys(out).length ? out : undefined
 }
 
@@ -155,7 +179,7 @@ export const patioPvp = (settings: PatioSettings | undefined) => settings?.pvp =
 
 // ---------- the game's defaults for a new empty Pátio (data/pigchicken/default-patio.json → settings) ----------
 // what Configurações do Pátio edits, and so what the file keeps (not the scenes' zones nor the layers)
-export const PATIO_DEFAULT_KEYS = ['screens', 'height', 'ground', 'inventory', 'sceneMusic', 'temple', 'sky', 'mountains', 'forest', 'skyline', 'clouds', 'snowfall', 'aurora', 'zoom', 'itemGlow', 'pvp'] as const
+export const PATIO_DEFAULT_KEYS = ['screens', 'height', 'ground', 'inventory', 'sceneMusic', 'temple', 'sky', 'mountains', 'forest', 'skyline', 'clouds', 'snowfall', 'aurora', 'zoom', 'itemGlow', 'pvp', 'piks'] as const
 
 /** The defaults file's `settings` for a Pátio (what "Salvar no game" writes): `screens` is its width as shown. */
 export function patioSettingsDefaultsFile(settings: PatioSettings | undefined, screens: number): PatioSettings {
@@ -173,6 +197,7 @@ export function patioSettingsDefaultsFile(settings: PatioSettings | undefined, s
   if (s.zoom) out.zoom = s.zoom
   if (s.itemGlow) out.itemGlow = s.itemGlow
   if (s.pvp) out.pvp = true
+  if (s.piks) out.piks = s.piks
   return out
 }
 /** What a defaults file's `settings` gives a new Pátio: only the keys above, as the game reads them. */

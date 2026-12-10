@@ -17,6 +17,8 @@ Código: pacotes e cópias em `lib/pigchicken/net-items.ts` (itens) e `lib/pigch
 - **Pegar:** Pegar, Correr, Golpe, Bicada e Pegar segurado andando sobre uma cópia fazem o mesmo pedido: a cópia some desta tela e o dono é chamado (até 16 pedidos a cada 50 ms). O dono dá o item a quem pediu primeiro, se ainda está lá e já pode ser pego; quem pediu recebe como o aperto teria feito (equipar, guardar sem trocar o da asa, trocar com o da asa quando não há lugar, a Gaiola na frente ou atrás das outras). Para quem pediu depois, o dono diz que o item já foi e ele não volta. Sem resposta em 1,5 s, a cópia volta a aparecer se o dono ainda a tem; uma resposta que chega depois de 10 s cai de novo no chão, junto de quem pediu.
 - **Largar:** o que cai num navegador que não é o dono vai para o dono (até 32 itens a cada 50 ms, com posição, velocidade e o tempo em que ninguém pega) e aparece no chão de todos pela lista dele. Sobra de um monte que não coube na asa volta ao chão do mesmo jeito.
 
+- **Piks (10/12, v2.27.0):** bolos e notas são itens como os outros. Uma nota no ar leva o seu voo no fim do item e da entrega (`NetFly`: velocidade lateral, tempo, semente), e o valor de um bolo viaja inteiro (até 999.999). A fila de entregas de quem não é o dono cresceu para 160, por causa do saco rasgado (até 60 notas de uma vez). Ver [piks.md](piks.md).
+
 ## Bonecos de treino
 
 - **Quem é quem:** cada boneco do layout é reconhecido em todos os navegadores pelo id do elemento.

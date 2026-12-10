@@ -24,9 +24,10 @@ import { DUMMY_HP_RANGE } from "@/lib/pigchicken/dummies"
 import { TRAMPOLINE_ANGLE, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline"
 import { rackRespawnDelay, RACK_DELAY_STEPS, RACK_REFILL_MAX } from "@/lib/pigchicken/racks"
 import { pressRules, PRESS_GAP, PRESS_LIMIT_MAX, PRESS_WINDOW_STEPS } from "@/lib/pigchicken/button-limit"
-import { CAGE_IDS, CAGE_SOULS_MAX, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, isCage, loadItems, type ItemId } from "@/lib/pigchicken/items"
+import { CAGE_IDS, CAGE_SOULS_MAX, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, isCage, isPiks, loadItems, type ItemId } from "@/lib/pigchicken/items"
+import { PIKS_MAX, PIKS_REWARD } from "@/lib/pigchicken/piks"
 import { addChestItem, CHEST_GLOW, CHEST_RARITIES, defaultChest, type ChestRarity } from "@/lib/pigchicken/chests"
-import { ChestFields, ItemOptGroups, LootList } from "./chest-fields"
+import { ChestFields, ItemOptGroups, LootList, PiksField } from "./chest-fields"
 import { ITEM_BOX, ITEM_SVG } from "@/lib/pigchicken/art"
 import { depthOffset, followCamera, liveCamera, onCameraMove, screenToWorld, worldToScreen } from "@/lib/pigchicken/live-camera"
 import { moveToDepth } from "@/lib/pigchicken/backdrop-layers"
@@ -828,7 +829,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
         <label className="grid gap-1">
           <span>{tr("Item")}</span>
           <StepSelect aria-label={tr("Item solto")} value={el.params.item} onChange={e => set({ item: e.target.value as ItemId })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
-            <ItemOptGroups />
+            <ItemOptGroups money />
           </StepSelect>
         </label>
       )}
@@ -836,7 +837,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
         <label className="grid gap-1">
           <span>{tr("Item do suporte")}</span>
           <StepSelect aria-label={tr("Item do suporte")} value={el.params.item} onChange={e => { const item = e.target.value as ItemId; set({ item, respawnDelay: rackRespawnDelay(item) }) }} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
-            <ItemOptGroups />
+            <ItemOptGroups money />
           </StepSelect>
         </label>
         {(() => {
@@ -860,6 +861,12 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
           <span>{tr("Limite de almas")}</span>
           <input aria-label={tr("Limite de almas da gaiola")} type="number" min={1} max={CAGE_SOULS_MAX} step={1} placeholder={String(loadItems()[el.params.item].cageSouls)} value={el.params.cageSouls ?? ""} onChange={e => set({ cageSouls: e.target.value === "" ? undefined : Math.max(1, Math.min(CAGE_SOULS_MAX, Math.round(Number(e.target.value)))) }, `cage-souls:${el.id}`)} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2" />
         </label>
+      )}
+      {(el.kind === "rack" || el.kind === "loose") && el.params.item && isPiks(el.params.item) && (
+        <PiksField min={1} value={el.params.piks ?? PIKS_REWARD.loose} onChange={piks => set({ piks }, `piks:${el.id}`)} title={tr("Quanto vale este bolo de notas. Quanto mais vale, mais grosso.")} />
+      )}
+      {el.kind === "miracao" && (
+        <PiksField value={el.params.piks ?? PIKS_REWARD.entity} max={PIKS_MAX} onChange={piks => set({ piks }, `piks:${el.id}`)} title={tr("Piks que a Entidade solta quando todas as vozes ficam afinadas. Zero: nenhum.")} />
       )}
       {isPowerElement(el.kind) && el.params.power && <PowerFields el={el} power={el.params.power} onChange={onChange} linking={linking} onLinking={onLinking} backdropScene={backdropScene} />}
       {isSurfaceElement(el.kind) && el.params.surface && <SurfaceFields el={el} surface={el.params.surface} onChange={surface => set({ surface })} />}
@@ -1033,6 +1040,7 @@ function ChessTableFields({ table: t, onChange }: { table: ChessTableParams; onC
         {CHESS_PRIZES.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
       </StepSelect>
     </label>
+    <PiksField value={t.piks} onChange={piks => onChange({ ...t, piks })} title={tr("Piks que vão com a Chave de ouro. Zero: nenhum.")} />
   </div>
 }
 
@@ -1044,6 +1052,7 @@ function PlayerFields({ player, onChange }: { player: PlayerParams; onChange: (p
     <PatioRange label={tr("Precisão mínima")} min={PLAYER_ACCURACY.min} max={PLAYER_ACCURACY.max} step={5} value={player.minAccuracy} display={player.minAccuracy ? `${player.minAccuracy}%` : tr("Nenhuma")} onChange={minAccuracy => set({ minAccuracy }, "player-accuracy")} />
     <PatioRange label={tr("Corações")} min={PLAYER_HEARTS.min} max={PLAYER_HEARTS.max} value={player.hearts} onChange={hearts => set({ hearts }, "player-hearts")} />
     <LootList label={tr("Prêmio ao vencer")} groupLabel={tr("Prêmio ao vencer a música")} loot={player.prize} onChange={(prize, step) => set({ prize }, step && `player-${step}`)} />
+    <PiksField value={player.piks} onChange={piks => set({ piks }, "player-piks")} title={tr("Piks que saem ao vencer a música. Zero: nenhum.")} />
   </div>
 }
 
@@ -1132,6 +1141,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Chaves"), items: KEY_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
   { group: msg("Grade de blocos"), items: [{ key: "mineactivator", kind: "mineactivator" as ElementKind, label: ELEMENT_DEFS.mineactivator.label }, ...MINE_ITEM_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } }))] },
   { group: msg("Gaiolas"), items: CAGE_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
+  { group: msg("Dinheiro"), items: [{ key: "loose-piks", kind: "loose" as ElementKind, label: DEFAULT_ITEMS.piks.name, params: { item: "piks" as ItemId, piks: PIKS_REWARD.loose } }] },
   { group: msg("Baús"), items: CHEST_RARITIES.map(r => ({ key: `chest-${r.value}`, kind: "chest" as ElementKind, label: `Baú ${r.label.toLowerCase()}`, fmt: pf("Baú {rarity}", { rarity: r.label }), params: { chest: defaultChest(r.value) } })) },
 ]
 
@@ -1139,7 +1149,7 @@ function Thumb({ entry }: { entry: Entry }) {
   const d = ELEMENT_DEFS[entry.kind]
   if (entry.kit) return <KitThumb kit={entry.kit} />
   // the item's own art (an SVG fragment in its box; the instruments are drawings placed inside it)
-  const item = entry.kind === "rack" ? entry.params?.item : undefined
+  const item = entry.kind === "rack" || entry.kind === "loose" ? entry.params?.item : undefined
   if (item && ITEM_SVG[item] && ITEM_BOX[item]) {
     return <svg aria-hidden="true" viewBox={ITEM_BOX[item]!.join(" ")} className="h-8 w-12" preserveAspectRatio="xMidYMid meet" dangerouslySetInnerHTML={{ __html: ITEM_SVG[item]! }} />
   }

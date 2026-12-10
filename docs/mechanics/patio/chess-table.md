@@ -79,6 +79,8 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as p
 
 - Item `chesskey` (“Chave de ouro”), grupo Chaves: consumível em pilha até 9 no grupo Utilitário do inventário, ajustável no painel Itens (grupo Chaves). Só se ganha na mesa (vencendo ou, conforme a mesa, perdendo): não está nos suportes, no Item solto nem nos Baús. Não abre um Baú de Chave (não é uma Chave). Abre o [Ativador de grid](mine-activator.md) trancado (junto de um, Usar gasta uma Chave de ouro e liga a grade do Campo minado para todos) e, desde 03/12 (v2.23.0), o Baú com “Abre com: Chave de ouro” ([chests.md](chests.md)).
 
+- **Piks (10/12, v2.27.0):** a mesa tem o campo **Piks** (`ChessTableParams.piks`, padrão 200, zero desliga). Quem recebe a Chave de ouro recebe também esses Piks, direto no saco ([piks.md](piks.md)).
+
 ## No Arquipélago das Almas
 
 - A mesa fica no meio da Arena das Almas (chão do centro), com a Jukebox à esquerda e o Gongo e o Baú à direita. No banco, a migração `202611260001_arquipelago_chess_table.sql` acrescenta a mesa ao layout salvo (uma vez) e só afasta a Jukebox, o Gongo e o Baú se ainda estiverem onde o exemplo os pôs.

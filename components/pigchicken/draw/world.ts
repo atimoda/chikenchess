@@ -25,6 +25,8 @@ import { drawHarp, seatMarks } from "./harp"
 import { drawDrumKit } from "./drumkit"
 import { drawGrandPiano } from "./grandpiano"
 import { CAGE_WORLD_SCALE, drawCageOnFloor } from "./cages"
+import { drawPikFlying, drawPikPile, pikPileHeight } from "./piks"
+import { isPiks } from "@/lib/pigchicken/items"
 import { cageArt } from "@/lib/pigchicken/cage-art"
 import { drawBolts, drawFlights, drawShocked, drawSkyFlash, drawXray } from "./shock"
 import { drawCards } from "./cards"
@@ -90,7 +92,18 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     if (!visible(p.x, p.y + 40, 160, glowLook ? glowLook.beamH + 40 : 240) || !shows(p.room)) return
     const x = X(p.x), y = p.y - 14 - Math.sin(t * 3 + p.id) * 3
     // its column of light (behind it), breathing a little
-    if (glowLook) drawItemBeam(ctx, x, p.y, glowLook, itemGlowColor(glow, p.owned.item), 0.92 + 0.08 * Math.sin(t * 2.2 + p.id * 1.7))
+    if (glowLook && !p.fly) drawItemBeam(ctx, x, p.y, glowLook, itemGlowColor(glow, p.owned.item), 0.92 + 0.08 * Math.sin(t * 2.2 + p.id * 1.7))
+    // Piks: a bill fluttering in the air, or a pile lying still, thicker the more it is worth (./piks.ts)
+    if (isPiks(p.owned.item)) {
+      const mark = pickupMarks.get(p)
+      ctx.save()
+      if (mark) ctx.filter = `drop-shadow(2px 0 0 ${mark.c}) drop-shadow(-2px 0 0 ${mark.c}) drop-shadow(0 2px 0 ${mark.c}) drop-shadow(0 -2px 0 ${mark.c})`
+      if (p.fly) drawPikFlying(ctx, p.fly, x, p.y - 12); else drawPikPile(ctx, p.owned.ammo, x, p.y)
+      ctx.filter = "none"
+      if (mark) { ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = mark.c; ctx.fillText(mark.t, x, p.y - (p.fly ? 34 : pikPileHeight(p.owned.ammo) + 7)) }
+      ctx.restore()
+      return
+    }
     // a Gaiola stands on the floor with whoever is in it (its own image: ./cages.ts)
     const cage = p.owned.cage
     if (cage) {

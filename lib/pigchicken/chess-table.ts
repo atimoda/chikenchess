@@ -7,6 +7,7 @@
 // components/pigchicken/draw/chess-table.ts and the match over the Pátio in components/pigchicken/patio-chess.tsx.
 
 import { msg, t } from '../i18n'
+import { PIKS_REWARD, cleanPiks } from './piks'
 
 // ---------- params ----------
 
@@ -22,13 +23,14 @@ export const CHESS_PRIZES: { value: ChessPrize; label: string }[] = [
   { value: 'winner', label: msg('Quem vence') },
   { value: 'loser', label: msg('Quem perde') },
 ]
-export type ChessTableParams = { city: string; radius: number; prize: ChessPrize }
-export const defaultChessTable = (): ChessTableParams => ({ city: CHESS_RANDOM, radius: CHESS_RADIUS_DEFAULT, prize: 'winner' })
+// piks: the Piks the match gives with its Chave de ouro, to the same player (lib/pigchicken/piks.ts; 0: none)
+export type ChessTableParams = { city: string; radius: number; prize: ChessPrize; piks: number }
+export const defaultChessTable = (): ChessTableParams => ({ city: CHESS_RANDOM, radius: CHESS_RADIUS_DEFAULT, prize: 'winner', piks: PIKS_REWARD.chessTable })
 export function normalizeChessTable(raw: unknown): ChessTableParams {
   const p = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const city = typeof p.city === 'string' && /^[a-z0-9-]{1,60}$/.test(p.city) ? p.city : CHESS_RANDOM
   const radius = typeof p.radius === 'number' && (CHESS_RADII as readonly number[]).includes(p.radius) ? p.radius : CHESS_RADIUS_DEFAULT
-  return { city, radius, prize: p.prize === 'loser' ? 'loser' : 'winner' }
+  return { city, radius, prize: p.prize === 'loser' ? 'loser' : 'winner', piks: cleanPiks(p.piks, PIKS_REWARD.chessTable) }
 }
 
 // ---------- shape (element units, the box's top left at 0,0; its bottom stands on the floor) ----------

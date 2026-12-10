@@ -17,6 +17,7 @@ import { COMBO_COOLDOWNS, COMBO_MAX, COMBO_REACHES, COMBO_TIMES, SWING_KINDS, co
 import { AngleKnob, ComboWindowBar } from "./combo-controls"
 import { ChainEditor } from "./chain-editor"
 import { CagesView } from "./cages-view"
+import { PiksView } from "./piks-view"
 import { SaveToGameButton } from "@/components/admin/save-to-game-button"
 import { ResetArrow } from "@/components/ui/reset-arrow"
 import { patioSaveOf, tuningLocked } from "@/lib/pigchicken/patio-tuning"
@@ -171,13 +172,14 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
           <optgroup label={t("Chaves")}>{[...KEY_IDS, ...TROPHY_IDS].map(id => <option key={id} value={id}>{t(items[id].name)}</option>)}</optgroup>
           <optgroup label={t("Grade de blocos")}>{MINE_ITEM_IDS.map(id => <option key={id} value={id}>{t(items[id].name)}</option>)}</optgroup>
           <option value={CAGE_IDS[0]}>{t("Gaiolas")}</option>
+          <option value="piks">{t(items.piks.name)}</option>
         </StepSelect>
         <button type="button" onClick={() => edit(all => (cages ? CAGE_IDS : [sel]).forEach(id => { all[id] = structuredClone(DEFAULT_ITEMS[id]) }))} title={cages ? t("Volta as gaiolas para os valores do código") : t("Volta este item para os valores do código")} className="h-8 rounded-md border border-white/20 px-2 hover:border-primary">{t("Padrão")}</button>
         <button type="button" aria-label={t("Fechar itens")} onClick={onClose} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
       <LockedFieldset>
-        {cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : GROUPS.filter(g => g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && ((g !== "Música" && g !== STANCE_GROUP) || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Chave de registro" || (it.instrument && it.scales.includes("registers"))) && (g !== "Synth" || (it.instrument && it.voice === SYNTH_VOICE)) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && (g !== "Golpe forte" || ((isStaff(it) || sel === "chainBlow" || sel === "tailBlow") && !it.returnThrow && !it.grapple)) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => (
+        {sel === "piks" ? <PiksView /> : cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : GROUPS.filter(g => g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && ((g !== "Música" && g !== STANCE_GROUP) || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Chave de registro" || (it.instrument && it.scales.includes("registers"))) && (g !== "Synth" || (it.instrument && it.voice === SYNTH_VOICE)) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && (g !== "Golpe forte" || ((isStaff(it) || sel === "chainBlow" || sel === "tailBlow") && !it.returnThrow && !it.grapple)) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => (
           <details key={g} open={!!open[g]} onToggle={e => { const v = (e.currentTarget as HTMLDetailsElement).open; setOpen(o => ({ ...o, [g]: v })) }} className="border-b border-white/10">
             <summary className="cursor-pointer px-4 py-3 text-[11px] font-semibold uppercase tracking-widest text-[#ffd166] hover:text-white">{g === "Golpe" && isStaff(it) ? t("Golpe rápido") : t(g)}</summary>
             <div className="grid gap-field px-4 pb-4">

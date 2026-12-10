@@ -5,7 +5,8 @@
 // An element is a box (x, y = its top-left corner before turning; w, h) turned by `rot` degrees around its centre.
 // The game's things (dummy, rack, button) are drawn by the game itself (canvas) and never turn; for them the box's
 // bottom middle is where they stand.
-import { CAGE_SOULS_MAX, CONSUMABLE_IDS, INSTRUMENT_IDS, RACK_ITEM_IDS, WEAPON_IDS, isCage, type ItemId } from './items'
+import { CAGE_SOULS_MAX, CONSUMABLE_IDS, INSTRUMENT_IDS, PLACED_ITEM_IDS, WEAPON_IDS, isCage, isPiks, type ItemId } from './items'
+import { PIKS_REWARD, cleanPiks } from './piks'
 import { DUMMY_DEFAULTS, DUMMY_HP_RANGE, dummyTip } from './dummies'
 import { SCENE_PLATFORMS, SCENE_W, SHELF_TOP, WORLD_GROUND_Y, templeScene, villageScene, worldScenes } from './world'
 import { DEFAULT_PATIO_SETTINGS, PATIO_LOWEST_TOP, PATIO_SCREENS, compactPatioSettings, normalizePatioSettings, type PatioSettings } from './patio-settings'
@@ -81,6 +82,8 @@ export type ElementParams = {
   item?: ItemId; respawnDelay?: number // rack (and loose: its item), seconds after pickup
   refillLimit?: number // rack: how many times it puts the item back after the first one (none: no limit)
   cageSouls?: number // rack and loose holding a Gaiola: how many souls fit in that one (none: the model's own)
+  // rack and loose holding Piks: what the pile is worth; Fogueira da Miração: what tuning its Entidade gives (lib/pigchicken/piks.ts)
+  piks?: number
   action?: HordeButton // button
   // the Aliens button: at most pressLimit presses (0: no limit) in any pressWindow seconds, pressGap seconds apart
   // (none: 10, 60 and 0.3; lib/pigchicken/button-limit.ts)
@@ -199,7 +202,7 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   resetstone: { label: msg('Pedra Recomeçar'), group: 'Música', ...RESET_STONE_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: false, minW: RESET_STONE_BOX.w, minH: RESET_STONE_BOX.h },
   // the Fogueira da Miração: the pixel body of an Entity hovers over it; struck awake, it expands into the face of
   // loose parts and its musical battle starts (lib/pigchicken/entity.ts)
-  miracao: { label: msg('Fogueira da Miração'), group: 'Música', ...MIRACAO_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: false, minW: MIRACAO_BOX.w, minH: MIRACAO_BOX.h },
+  miracao: { label: msg('Fogueira da Miração'), group: 'Música', ...MIRACAO_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: MIRACAO_BOX.w, minH: MIRACAO_BOX.h },
   // a chest the players open with Pegar (lib/pigchicken/chests.ts): free, with a key or by merit (the souls in their Gaiolas)
   chest: { label: msg('Baú'), group: 'Baús', ...CHEST_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: CHEST_BOX.w, minH: CHEST_BOX.h },
   // a fixed instrument (lib/pigchicken/fixed-instruments.ts): the pedal harp and its stool; a player sits at it with Pegar
@@ -294,6 +297,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'matchmanager') return { match: defaultMatchRules() }
   if (kind === 'matchbutton') return { matchAction: 'start' }
   if (kind === 'teamsign' || kind === 'soulnest') return { team: 0 }
+  if (kind === 'miracao') return { piks: PIKS_REWARD.entity }
   if (isFixedKind(kind)) return { flip: false }
   return {}
 }
@@ -576,10 +580,12 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.message = String(p.message ?? '').trim().slice(0, 280)
     params.maxHp = Math.round(clamp(num(p.maxHp, DUMMY_DEFAULTS.maxHp), DUMMY_HP_RANGE.min, DUMMY_HP_RANGE.max))
   } else if (kind === 'loose') {
-    params.item = RACK_ITEM_IDS.includes(p.item as ItemId) ? (p.item as ItemId) : WEAPON_IDS[0]
+    params.item = PLACED_ITEM_IDS.includes(p.item as ItemId) ? (p.item as ItemId) : WEAPON_IDS[0]
+    if (isPiks(params.item)) params.piks = Math.max(1, cleanPiks(p.piks, PIKS_REWARD.loose))
     if (isCage(params.item) && typeof p.cageSouls === 'number' && Number.isFinite(p.cageSouls)) params.cageSouls = Math.round(clamp(p.cageSouls, 1, CAGE_SOULS_MAX))
   } else if (kind === 'rack') {
-    params.item = RACK_ITEM_IDS.includes(p.item as ItemId) ? (p.item as ItemId) : WEAPON_IDS[0]
+    params.item = PLACED_ITEM_IDS.includes(p.item as ItemId) ? (p.item as ItemId) : WEAPON_IDS[0]
+    if (isPiks(params.item)) params.piks = Math.max(1, cleanPiks(p.piks, PIKS_REWARD.loose))
     params.respawnDelay = rackRespawnDelay(params.item, typeof p.respawnDelay === 'number' ? p.respawnDelay : undefined)
     const refill = rackRefillLimit(p.refillLimit)
     if (refill !== undefined) params.refillLimit = refill
@@ -646,6 +652,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.team = isMatchTeam(p.team) ? p.team : 0
   } else if (kind === 'soulnest') {
     params.team = normalizeElementTeam(p.team, 0)
+  } else if (kind === 'miracao') {
+    params.piks = cleanPiks(p.piks, PIKS_REWARD.entity)
   } else if (isFixedKind(kind)) {
     params.flip = !!p.flip
   }

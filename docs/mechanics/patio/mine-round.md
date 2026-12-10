@@ -47,6 +47,8 @@ Código: `lib/pigchicken/mine-round.ts` (puro: regras e contagem), `lib/pigchick
   - *Prateleira*: acima da linha do chão, todo bloco com portal, suporte ou Baú tem uma plataforma no lugar da parede de baixo. Os itens dos suportes pousam nela, e ela é o que sobra para pisar quando o bloco abre.
 - **Escopo.** Todos os players locais, em todos os modos do Pátio.
 
+- **Piks por título (10/12, v2.27.0):** além do prêmio de cada título, cada um (Sapador, Minador, Desbravador, Guardião) dá Piks direto no saco de quem o ganhou. O valor é do Pátio: Configurações do Pátio → Piks → **Por título do Campo minado**, padrão 50, zero desliga ([piks.md](piks.md)).
+
 ## Ainda não existe
 
 - No online: um jeito de quem não é o dono da sala pedir o Resetar grade, e a previsão local da barra (hoje ela espera a resposta do dono).

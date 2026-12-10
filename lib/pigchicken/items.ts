@@ -26,7 +26,7 @@ export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punch
   | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'harpejji' | 'handsynth' | 'pedalharp' | 'drumkit' | 'grandpiano'
   | 'maryjane' | 'cok' | 'passagua' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
-  | 'goldkey' | 'minebomb' | 'hook' | 'chesskey'
+  | 'goldkey' | 'minebomb' | 'hook' | 'chesskey' | 'piks'
 // how an instrument walks through the notes shot after shot (off: the aim alone picks the note)
 export type Arp = 'off' | 'up' | 'down' | 'updown' | 'random' | 'phrase'
 // what an instrument's tremolo follows: the aim turning, or the aim moving along the string (nearer / farther)
@@ -1034,6 +1034,9 @@ const MINE_BOMB: ItemDef = { ...CONSUMABLE, id: 'minebomb', name: msg('Bomba'), 
 // Chave de ouro: the prize of a match won at a Mesa de chickenchess (lib/pigchicken/chess-table.ts); kept in a stack,
 // Atirar does nothing with it and it opens no Baú
 const CHESS_KEY: ItemDef = { ...CONSUMABLE, id: 'chesskey', name: msg('Chave de ouro'), family: msg('Chaves') }
+// Piks: the Pátio's money (lib/pigchicken/piks.ts). Never carried in the inventory: what is picked goes into the
+// player's money bag. Lying in the world it is a pile of bills, and its `ammo` is what the pile is worth
+const PIKS: ItemDef = { ...CONSUMABLE, consumable: false, id: 'piks', name: msg('Piks'), family: msg('Dinheiro'), mag: 0 }
 
 // ---------- Gaiolas (lib/pigchicken/cages.ts): where the souls a Passaguá catches are kept. Not carried in the
 // inventory: a player hangs up to three of them. Each model has its own art (lib/pigchicken/cage-art.ts) and limit ----------
@@ -1050,7 +1053,7 @@ const CODE_ITEMS: Record<ItemId, ItemDef> = {
   flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, didgeridoo: DIDGERIDOO, harpejji: HARPEJJI, handsynth: HANDSYNTH, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
-  goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY,
+  goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY, piks: PIKS,
 }
 // (each item its own table: the ones that take the general rule would share one object otherwise)
 Object.values(CODE_ITEMS).forEach(d => { d.stances = structuredClone(d.stances) })
@@ -1083,12 +1086,18 @@ export const isMineItem = (id: ItemId) => MINE_ITEM_IDS.includes(id)
 export const CAGE_IDS: ItemId[] = ['cage', 'cageWire', 'cageConcorde', 'cageWood', 'cageArch', 'cageFlight']
 export const isCage = (id: ItemId) => CAGE_IDS.includes(id)
 export const CAGE_SOULS_MAX = 99
+// the money (lib/pigchicken/piks.ts): a suporte or an Item solto can give it; no Baú line does (a Baú has its own
+// amount of Piks)
+export const MONEY_IDS: ItemId[] = ['piks']
+export const isPiks = (id: ItemId) => id === 'piks'
 export const MELEE_IDS: ItemId[] = [...SPORTS_IDS, ...MAGIC_IDS]
 // the instruments that stand in the Pátio and are never carried (lib/pigchicken/fixed-instruments.ts)
 export const FIXED_IDS: ItemId[] = ['pedalharp', 'drumkit', 'grandpiano']
 // the items a rack can hold
 export const RACK_ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...MINE_ITEM_IDS, ...CAGE_IDS]
-export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...TROPHY_IDS, ...CAGE_IDS, ...FIXED_IDS, 'wing', 'peck', 'piu', 'chainBlow', 'tailBlow', 'punchBlow']
+// what a suporte or an Item solto of the layout can be: those and the money
+export const PLACED_ITEM_IDS: ItemId[] = [...RACK_ITEM_IDS, ...MONEY_IDS]
+export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...TROPHY_IDS, ...MONEY_IDS, ...CAGE_IDS, ...FIXED_IDS, 'wing', 'peck', 'piu', 'chainBlow', 'tailBlow', 'punchBlow']
 // the multiplier of the effect's speed-up curve (1 = linear)
 export const curvePower = (c: AccelCurve) => ACCEL_CURVES.find(o => o.value === c)?.power ?? 1
 // the voices an instrument can use (checked when loading)

@@ -10,9 +10,9 @@ const box=(id='t1',x=0)=>({id,x,y:810,w:T.CHESS_TABLE_BOX.w,h:T.CHESS_TABLE_BOX.
 const near=()=>true
 
 test('Mesa de chickenchess: params, shape and the options a slam on the top steps through',()=>{
-  assert.deepEqual(T.defaultChessTable(),{city:'random',radius:1200,prize:'winner'})
-  assert.deepEqual(T.normalizeChessTable({city:'Leipzig!',radius:999,prize:'both'}),{city:'random',radius:1200,prize:'winner'})
-  assert.deepEqual(T.normalizeChessTable({city:'leipzig',radius:0,prize:'loser'}),{city:'leipzig',radius:0,prize:'loser'})
+  assert.deepEqual(T.defaultChessTable(),{city:'random',radius:1200,prize:'winner',piks:200})
+  assert.deepEqual(T.normalizeChessTable({city:'Leipzig!',radius:999,prize:'both'}),{city:'random',radius:1200,prize:'winner',piks:200})
+  assert.deepEqual(T.normalizeChessTable({city:'leipzig',radius:0,prize:'loser',piks:0}),{city:'leipzig',radius:0,prize:'loser',piks:0})
   const el={x:100,y:810,w:440,h:190}
   const top=T.chessTop(el), left=T.chessStool(el,0), right=T.chessStool(el,1)
   assert.equal(top.top,1000-92)
@@ -35,7 +35,7 @@ test('Mesa de chickenchess: params, shape and the options a slam on the top step
   // the element of the editor: fixed size, its options kept, a solid top
   const e=L.normalizeElement({id:'c',kind:'chesstable',x:0,y:0,w:10,h:10,params:{chessTable:{city:'leipzig',radius:400}}})
   assert.equal(e.w,440); assert.equal(e.h,190)
-  assert.deepEqual(e.params.chessTable,{city:'leipzig',radius:400,prize:'winner'})
+  assert.deepEqual(e.params.chessTable,{city:'leipzig',radius:400,prize:'winner',piks:200})
   assert.equal(L.ELEMENT_DEFS.chesstable.group,'Jogos')
 })
 
@@ -182,7 +182,7 @@ test('Mesa de chickenchess: the store decides offline, gives the key once and fr
   assert.equal(S.chessTableStore.view.minimized,false)
   // checkmate: the key once, to the winner of this screen
   S.chessMatchResult('t2',serial,'w'); S.chessMatchResult('t2',serial,'b')
-  assert.deepEqual([...S.takeChessRewards()],['p1'])
+  assert.deepEqual([...S.takeChessRewards()],[{who:'p1',piks:200}])
   assert.deepEqual([...S.takeChessRewards()],[])
   // Encerrar partida: the table is free; the pair waiting at the other one starts
   S.chessMatchQuit('t2',serial)
@@ -273,7 +273,7 @@ test('Mesa de chickenchess online: a follower asks the owner, the owner sends th
   // a browser that leaves: its player quits, the owner's wins and gets the key
   S.stepChessTables(5000,near,pid=>pid!==2)
   assert.equal(S.chessTableStore.state('t1').match.result,'w')
-  assert.deepEqual([...S.takeChessRewards()],['p1'])
+  assert.deepEqual([...S.takeChessRewards()],[{who:'p1',piks:200}])
   S.setChessRole('local',-1); S.resetChessTables()
   void ownerTables
 })

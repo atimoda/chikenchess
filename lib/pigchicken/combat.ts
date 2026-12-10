@@ -24,7 +24,8 @@ import { FUSE_LIFE, POP_SPEED, fuseInto, fuseKeeps, noteParts, popAngles, popGap
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
-import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isKey, isMineItem, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
+import { BILL_FLY, PIKS_PILE_MAX, PIKS_REWARD, addPiks, burstBills, cleanPiks, launchBill, newPurse, rewardPiles, stepBillFly, stepPikFlights, stepPurse, tearBag, type BillFly, type PikFlight, type Purse } from './piks'
+import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isKey, isMineItem, isPiks, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
 import { pitchOctave } from './items'
 import { factoryTune, tonicNote, tuneSemis } from './vuvuzela'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
@@ -166,7 +167,7 @@ export type SoulPortal = { mode: 'enter' | 'arrive'; x: number; y: number; k: nu
 // what goes with the players from one Pátio to the next (each local player's): the inventory and the item in hand, the
 // Gaiolas (the first one in front) with the souls in each, and the souls that were flying free with them (they come
 // out of the portal with them)
-export type WorldCarry = Record<string, { inv: Owned[]; cur: number; cages: { item: ItemId; cap: number; souls: Soul[] }[]; loose: Soul[] }>
+export type WorldCarry = Record<string, { inv: Owned[]; cur: number; cages: { item: ItemId; cap: number; souls: Soul[] }[]; loose: Soul[]; piks?: number }>
 // an errand of a soul: fetching an item (fetch: on its way to it; carry: bringing it), a step under its owner's feet,
 // a hunt (hunt: on its way to its prey), or something against her. t: s on it; item: the one it goes for or carries;
 // side: the side of her it comes from; prey: what it hunts
@@ -311,7 +312,8 @@ export function combineEffects(list: readonly Effect[]): Effect | null {
 // mirror: online, on a browser that does not own the lobby, the owner's id for it (lib/pigchicken/net-items.ts)
 // room: the house it lies in (lib/pigchicken/house-rooms.ts): it rests on that room's floors and only whoever is in
 // there sees it and takes it
-export type Pickup = { id: number; owned: Owned; x: number; y: number; vy: number; resting: boolean; noPick: number; mirror?: number; room?: string }
+// fly: a bill of Piks in the air (lib/pigchicken/piks.ts): it floats down instead of falling
+export type Pickup = { id: number; owned: Owned; x: number; y: number; vy: number; resting: boolean; noPick: number; mirror?: number; room?: string; fly?: BillFly }
 // a Baú of the layout (lib/pigchicken/chests.ts): x is its middle, y the floor it stands on. lid: 0 shut … 1 open
 // (eased by the world's step); t: s since it opened; shake: s left of the shiver of a press that could not open it
 // room: the house it stands in (only whoever is in there opens it)
@@ -1089,7 +1091,8 @@ export function createCombat() {
   function dropItem(p: Pickup, room: string | null = shotRooms.get(active)?.id ?? null) {
     if (room) p.room = room; else delete p.room
     if (shareRole !== 'follower') pickups.push(p)
-    else if (itemDrops.length < 64) itemDrops.push(p)
+    // (a torn bag hands over up to PIKS_BURST_MAX bills at once, after what she carried)
+    else if (itemDrops.length < 160) itemDrops.push(p)
   }
   // the other browsers' violins playing (by pid and slot): the beam drawn and its note held here, softer, while they
   // keep saying it (left: s until it stops without a word)
@@ -1129,6 +1132,13 @@ export function createCombat() {
   // the keys (Chave) in her inventory, and using one up (the stack goes when it is the last)
   const keyCount = () => inv.reduce((n, o) => n + (isKey(o.item) ? o.ammo : 0), 0)
   // what she has to open a Baú with: her keys, her Chaves de ouro and the souls in her Gaiolas
+  // ---------- Piks (lib/pigchicken/piks.ts): each player's money and bag, by player (not part of the loadouts: the
+  // inventory never carries it) ----------
+  const purses = new Map<string, Purse>()
+  const purseOf = (id: string) => { let q = purses.get(id); if (!q) { q = newPurse(); purses.set(id, q) } return q }
+  // what was picked flies to the bag: only what is seen, it already counts
+  const pikFlights: PikFlight[] = []
+  const pikPile = (value: number): Owned => ({ item: 'piks', ammo: Math.max(1, Math.min(PIKS_PILE_MAX, Math.round(value))), durability: 1 })
   const chestHas = () => ({ keys: keyCount(), chessKeys: inv.reduce((n, o) => n + (o.item === 'chesskey' ? o.ammo : 0), 0), souls: cageWorth(cages) })
   // one less of a stack (a key, a Chave dourada, a Bomba); the last one takes the item away
   const spend = (fits: (item: ItemId) => boolean) => {
@@ -1145,7 +1155,8 @@ export function createCombat() {
   const BARE: Owned = { item: 'wing', ammo: 0, durability: 0 }
   const def = (): ItemDef => { const h = held(); return h ? staged(items[h.item]) : bareDef() }
   // a Gaiola is born empty with its model's limit (cap: this one's own, a rack's or a loose item's)
-  const fresh = (item: ItemId, cap?: number): Owned => ({ item, ammo: items[item].consumable ? Math.max(1, Math.min(CONSUMABLE_LIMITS[item] ?? 1, items[item].mag)) : items[item].mag, durability: items[item].durability, ...(items[item].cageSouls > 0 ? { cage: newCage(cageCap(cap, items[item].cageSouls)) } : {}) })
+  // cap: a Gaiola's limit of souls, or what a pile of Piks is worth
+  const fresh = (item: ItemId, cap?: number): Owned => isPiks(item) ? pikPile(cleanPiks(cap, PIKS_REWARD.loose) || 1) : ({ item, ammo: items[item].consumable ? Math.max(1, Math.min(CONSUMABLE_LIMITS[item] ?? 1, items[item].mag)) : items[item].mag, durability: items[item].durability, ...(items[item].cageSouls > 0 ? { cage: newCage(cageCap(cap, items[item].cageSouls)) } : {}) })
 
   function addText(x: number, y: number, text: string, color = '#ffffff') { texts.push({ x, y, text, life: 0.9, color }) }
   function burst(x: number, y: number, n: number, color: string, speed = 220, size = 3) {
@@ -1247,6 +1258,7 @@ export function createCombat() {
     burst(x, y, 5, t.kind === 'zombie' ? '#7a9a3a' : '#ffd166', 160, 2)
     if (t.kind === 'zombie' && t.hp > 0 && t.state !== 'attack') { t.state = 'hurt'; t.animT = 0 }
     if (t.hp > 0) return
+    leavePiks(t)
     if (t.kind === 'alien') {
       const color = (t.data as { color?: string } | undefined)?.color ?? '#ffffff'
       t.deadT = ALIEN_DEATH; burst(t.x, t.y - t.h / 2, 24, color, 260, 5); kills.aliens++; sound('alienDie', null)
@@ -1672,6 +1684,7 @@ export function createCombat() {
     const chord = music.chord(true)
     const top = t.y - t.h / 2
     t.state = 'converted'; t.deadT = 0.001
+    leavePiks(t)
     const away = Math.sign(t.x - (lastBody?.x ?? t.x)) || 1
     if (t.kind === 'alien') {
       const color = (t.data as { color?: string } | undefined)?.color ?? '#ffffff'
@@ -1857,7 +1870,8 @@ export function createCombat() {
   const babyRefuses = (item: ItemId) => isBabyNow() && babyRules.noStaffs && !isCage(item) && (isStaff(items[item]) || (ownGroup(item) === 1 && items[item].mag <= 0))
   // a Filhote with its category full: the new one takes the place of the one it had of it, which falls
   const babySwaps = (item: ItemId) => { const g = ownGroup(item); return isBabyNow() && inv.some(o => ownGroup(o.item) === g) && countIn(inv, g) >= capOf(lastBody, g) }
-  const canTake = (p: Pickup) => p.noPick <= 0 && inHerRoom(p.room) && !babyRefuses(p.owned.item) && (!!p.owned.cage || !inv.some(o => o.item === p.owned.item) || inv.some(o => o.item === p.owned.item && o.ammo < (CONSUMABLE_LIMITS[o.item] ?? 0)))
+  // Piks are always taken (they go to the bag); a bill still in the air, not by whoever just lost her own
+  const canTake = (p: Pickup) => p.noPick <= 0 && inHerRoom(p.room) && (isPiks(p.owned.item) ? !(p.fly && purseOf(active).guard > 0) : !babyRefuses(p.owned.item)) && (isPiks(p.owned.item) || !!p.owned.cage || !inv.some(o => o.item === p.owned.item) || inv.some(o => o.item === p.owned.item && o.ammo < (CONSUMABLE_LIMITS[o.item] ?? 0)))
   // when the Filhote's piu can sound again
   let piuCool = 0
 
@@ -1900,10 +1914,58 @@ export function createCombat() {
     return true
   }
 
+  // Piks picked (a pile on the floor, a bill in the air): they go into her bag, which she gets with her first ones.
+  // What does not fit in a full bag stays where it was
+  function takePiks(p: Pickup) {
+    const q = purseOf(active), got = addPiks(q, p.owned.ammo)
+    if (!got) return false
+    if (got < p.owned.ammo) dropItem({ ...p, id: nextId++, owned: pikPile(p.owned.ammo - got) })
+    pikFlights.push({ owner: active, x: p.x, y: p.y - 14, t: 0, value: got, seed: Math.random() * 6.283 })
+    sound('piks', null)
+    addText(p.x, p.y - 30, `+${got} Piks`, '#8fe07a')
+    return true
+  }
+  // what an enemy leaves when it is beaten, by a weapon or by full harmony (the Pátio's own values, 0: nothing)
+  let enemyPiks: { zombie: number; alien: number } = { zombie: PIKS_REWARD.zombie, alien: PIKS_REWARD.alien }
+  function leavePiks(t: Target) {
+    const value = t.kind === 'zombie' ? enemyPiks.zombie : t.kind === 'alien' ? enemyPiks.alien : 0
+    if (value > 0 && !t.mirror) dropItem({ id: nextId++, owned: pikPile(value), x: t.x + rand(-8, 8), y: t.y - t.h / 2, vy: -rand(240, 380), resting: false, noPick: 0.35 }, null)
+  }
+  // Piks jump out of (x, top) as piles side by side and fall to the floor around it (a Baú's, a prize's)
+  function popPiks(x: number, top: number, amount: number, room: string | null, spread = 26) {
+    const piles = rewardPiles(amount)
+    piles.forEach((value, i) => {
+      const off = (i - (piles.length - 1) / 2) * spread + rand(-6, 6)
+      dropItem({ id: nextId++, owned: pikPile(value), x: x + off, y: top + 10, vy: -rand(380, 600), resting: false, noPick: 0.45 }, room)
+    })
+  }
+  // she died with Piks: the bag tears and they all leave it as bills, from behind her upwards, to float down all
+  // around; the others catch them in the air (Golpe, Usar) and anyone picks the ones that reach the floor
+  function burstPiks(at: { x: number; y: number }) {
+    const lost = tearBag(purseOf(active))
+    if (!lost) return
+    sound('tear', null)
+    for (const value of burstBills(lost)) {
+      const b = launchBill()
+      dropItem({ id: nextId++, owned: pikPile(value), x: at.x + rand(-18, 18), y: at.y - rand(50, 110), vy: b.vy, resting: false, noPick: BILL_FLY.noPick, fly: b.fly })
+    }
+  }
+  // a bill that reached the floor beside a pile lying there joins it (the pile gets thicker)
+  function joinPile(p: Pickup) {
+    for (const o of pickups) {
+      if (o === p || !o.resting || o.fly || o.mirror !== undefined || !isPiks(o.owned.item) || o.room !== p.room || Math.abs(o.x - p.x) > 16 || Math.abs(o.y - p.y) > 3 || o.owned.ammo + p.owned.ammo > PIKS_PILE_MAX) continue
+      if (racks.some(r => r.pickupId === o.id)) continue
+      o.owned.ammo += p.owned.ammo
+      return true
+    }
+    return false
+  }
+
   // Usar/Pegar equips a new item; Golpe can store it without changing the item she already holds.
   // replace: a Filhote with its category full drops the one it had for it (Correr's store never replaces)
   function pickUp(p: Pickup, equip = true, replace = true) {
     if (!canTake(p)) return false
+    if (isPiks(p.owned.item)) return takePiks(p)
     if (p.owned.cage) return takeCage(p, equip && replace)
     const stack = inv.find(o => o.item === p.owned.item)
     if (stack) {
@@ -1941,6 +2003,8 @@ export function createCombat() {
 
   // grab with no free slot: the item takes the place of the held one, which falls to the floor
   function swapIn(p: Pickup) {
+    // (Piks never go to the hand: with a full bag they stay on the floor)
+    if (isPiks(p.owned.item)) { dropItem(p); return }
     const old = held()
     stopBeam()
     if (old) { dropItem({ id: nextId++, owned: old, x: p.x + (Math.random() < 0.5 ? -24 : 24), y: p.y - 20, vy: -260, resting: false, noPick: 1.2 }); inv.splice(cur, 1) }
@@ -1971,9 +2035,10 @@ export function createCombat() {
     openChestFx(c)
     if (netOn && chestOpens.length < 16) chestOpens.push(c.id)
     const loot = rollLoot(c.params.loot)
-    if (!loot.length) { addText(c.x, top - 16, tr('Vazio'), '#c9ced6'); return }
+    if (!loot.length && !c.params.piks) { addText(c.x, top - 16, tr('Vazio'), '#c9ced6'); return }
     // they jump out of the lid side by side and fall to the floor around it (in its house, when it stands in one)
     popItems(c.x, top, loot, c.room ?? null)
+    popPiks(c.x, top, c.params.piks, c.room ?? null)
   }
   // items jump out of (x, top) side by side and fall to the floor around it (a Baú's loot, a won song's prize)
   function popItems(x: number, top: number, loot: ItemId[], room: string | null) {
@@ -2993,6 +3058,7 @@ export function createCombat() {
     let near: Pickup | null = null
     for (const p of pickups) if (inReach(box, p.x, p.y) && canTake(p) && (!near || Math.abs(p.x - body.x) < Math.abs(near.x - body.x))) near = p
     if (!near) return false
+    if (isPiks(near.owned.item)) return true
     if (near.owned.cage) return cages.length < (isBabyNow() && babyRules.oneCage ? 1 : CAGES_MAX)
     return inv.some(o => o.item === near!.owned.item) || babySwaps(near.owned.item) || roomFor(near.owned.item)
   }
@@ -3753,7 +3819,7 @@ export function createCombat() {
     const hers = invOf(f.owner)
     let best: Pickup | null = null, near = f.act.range
     for (const p of pickups) {
-      if (p.owned.cage || p.mirror !== undefined || p.room || !p.resting || p.noPick > 0 || Math.hypot(p.x - her.x, p.y - her.y) < SOUL_ACT.fetch.near * her.scale || racks.some(r => r.pickupId === p.id) || freed.some(o => o.job?.item === p)) continue
+      if (p.owned.cage || isPiks(p.owned.item) || p.mirror !== undefined || p.room || !p.resting || p.noPick > 0 || Math.hypot(p.x - her.x, p.y - her.y) < SOUL_ACT.fetch.near * her.scale || racks.some(r => r.pickupId === p.id) || freed.some(o => o.job?.item === p)) continue
       const has = hers.find(o => o.item === p.owned.item)
       const g = ownGroup(p.owned.item)
       if (has ? has.ammo >= (CONSUMABLE_LIMITS[has.item] ?? 0) : hers.length >= limit || countIn(hers, g) >= capOf(f.owner === active ? lastBody : loadouts.get(f.owner)?.lastBody, g)) continue
@@ -4046,6 +4112,7 @@ export function createCombat() {
       const fling = (o: Owned) => dropItem({ id: nextId++, owned: o, x: at.x + rand(-spread, spread), y: at.y - 40, vy: -rand(260, 460), resting: false, noPick: 1 })
       inv.splice(0).forEach(fling); cur = 0
       for (const o of cages.splice(0)) { o.cage!.enterT = Infinity; fling(o) }
+      burstPiks(at)
     },
     setCatchables(list: Catchable[]) { catchables = list },
     /** a little cloud where something left (another browser's chick that is no longer there) */
@@ -4061,6 +4128,23 @@ export function createCombat() {
     // them; bagOfSouls: the ones in the cage in front (the last one caught on top; none without a cage); cageDeny:
     // how much of the shake of a catch that did not fit is left (1 right then, 0 at rest)
     get cages() { return cages as readonly Owned[] },
+    // ---------- Piks (lib/pigchicken/piks.ts) ----------
+    /** the active player's Piks, and her purse (its bag: null until her first ones) */
+    get piks() { return purseOf(active).piks },
+    get purse() { return purseOf(active) as Readonly<Purse> },
+    purseOf(id: string) { return purseOf(id) as Readonly<Purse> },
+    /** what was picked and is seen flying to a bag (it already counts) */
+    pikFlights: pikFlights as readonly PikFlight[],
+    /** a reward of `amount` Piks jumps out of (x, top) as piles that fall around it (room: the house it is in) */
+    /** what a zombie and an alien leave when beaten in this Pátio */
+    setEnemyPiks(v: { zombie: number; alien: number }) { enemyPiks = { zombie: cleanPiks(v.zombie, 0), alien: cleanPiks(v.alien, 0) } },
+    payPiks(x: number, top: number, amount: number, room: string | null = null) { popPiks(x, top, cleanPiks(amount, 0), room) },
+    /** `amount` Piks straight into the active player's bag (a prize with no place in the world to jump out of) */
+    grantPiks(amount: number) {
+      const got = addPiks(purseOf(active), cleanPiks(amount, 0, 999999))
+      if (got && lastBody) { pikFlights.push({ owner: active, x: lastBody.x, y: lastBody.y - 60, t: 0, value: got, seed: Math.random() * 6.283 }); addText(lastBody.x, lastBody.y - 150, `+${got} Piks`, '#8fe07a'); sound('piks', null) }
+      return got
+    },
     cagesOf(id: string) { return cagesOf(id) as readonly Owned[] },
     get capturedSouls() { return cageSouls(cages) },
     /** what her souls count as for a Baú de Merecimento (a Beija-flor-dourado is worth many) */
@@ -4142,6 +4226,10 @@ export function createCombat() {
         o.cage!.enterT = Infinity
         dropItem({ id: nextId++, owned: o, x: (l.lastBody?.x ?? 0) + rand(-50, 50), y: (l.lastBody?.y ?? floorY) - 40, vy: -220, resting: false, noPick: 0.6 }, shotRooms.get(id)?.id ?? null)
       }
+      // (their Piks stay where they were, as one pile)
+      const left = purses.get(id)
+      if (left && left.piks > 0) dropItem({ id: nextId++, owned: pikPile(left.piks), x: l?.lastBody?.x ?? 0, y: (l?.lastBody?.y ?? floorY) - 40, vy: -220, resting: false, noPick: 0.6 }, shotRooms.get(id)?.id ?? null)
+      purses.delete(id)
       loadouts.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
       // (her spinning notes go with her)
       hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); picks.delete(id); endSustain(id, true)
@@ -4169,6 +4257,8 @@ export function createCombat() {
           // (the Boomerangs and a deck's cards too; the deck goes on from the card it was at)
           inv: l.inv.map(({ item, ammo, durability, refill, group, scale, next }) => ({ item, ammo, durability, refill, group, scale, ...(next !== undefined ? { next } : {}) })),
           cur: l.cur, cages: kept, loose,
+          // her Piks go along (the ones still flying to the bag already count)
+          ...(purses.get(id)?.piks ? { piks: purses.get(id)!.piks } : {}),
         }
       })
       return out
@@ -4180,6 +4270,8 @@ export function createCombat() {
         const hung = c.cages.slice(0, CAGES_MAX).map(k => { const o = fresh(k.item, k.cap); o.cage!.souls.push(...k.souls.slice(0, o.cage!.cap)); return o })
         const l: Loadout = { ...blank(), inv: c.inv.map(o => ({ ...o })), cur: Math.max(0, Math.min(c.cur, c.inv.length)), cages: hung }
         if (id === active) { inv.splice(0, inv.length, ...l.inv); cur = l.cur; cages = l.cages } else loadouts.set(id, l)
+        // (the bag hangs already: it does not come in swinging again)
+        if (c.piks) { const q = purseOf(id); addPiks(q, cleanPiks(c.piks, 0, 999999)); q.flash = 0; if (q.bag) q.bag.enterT = Infinity }
         for (const soul of [...c.cages.flatMap(k => k.souls), ...c.loose]) nextId = Math.max(nextId, soul.id + 1)
         for (const soul of c.loose) {
           const entry = entryOf(soul), params = entryFollowParams(entry), act = { ...entryActParams(entry), ...soul.act }
@@ -4259,7 +4351,7 @@ export function createCombat() {
     takeable(p: Pickup) { return canTake(p) },
     get hoverOwned() { return hoverOwned },
     // grab on the hovered item swaps (inventory full) instead of taking it into a free slot
-    get hoverSwaps() { return hover?.owned.cage ? cages.length >= CAGES_MAX : !(hover ? roomFor(hover.owned.item) : room()) && !inv.some(o => o.item === hover?.owned.item) },
+    get hoverSwaps() { return hover && isPiks(hover.owned.item) ? false : hover?.owned.cage ? cages.length >= CAGES_MAX : !(hover ? roomFor(hover.owned.item) : room()) && !inv.some(o => o.item === hover?.owned.item) },
     // the strong blow being charged with the staff in the wing: whether it is armed and how full the charge is (0..1)
     // the class of the body it last stepped (Pig's and Ken's items have their own Pontos)
     get species() { return lastBody?.species },
@@ -4392,6 +4484,8 @@ export function createCombat() {
     spend(item: ItemId) { return spend(id => id === item) },
     // n of a stacked item straight into the current player's inventory, without taking it in the wing
     grant(item: ItemId, n = 1) {
+      // (Piks go to the bag, never to the inventory)
+      if (isPiks(item)) { addPiks(purseOf(active), n); return }
       for (let k = 0; k < n; k++) {
         const stack = inv.find(o => o.item === item)
         if (stack) { stack.ammo = Math.min(CONSUMABLE_LIMITS[item] ?? 1, stack.ammo + 1); continue }
@@ -4407,6 +4501,7 @@ export function createCombat() {
     // creative mode / tests: put an item straight into the inventory (in its group's place) and hold it
     give(item: ItemId) {
       if (item === 'peck' || item === 'wing') return
+      if (isPiks(item)) { addPiks(purseOf(active), PIKS_REWARD.loose); return }
       // a Gaiola hangs with the others (not in the inventory)
       if (isCage(item)) { if (cages.length < CAGES_MAX) { const o = fresh(item); o.cage!.enterT = 0; cages.push(o); sound('equip', item) } return }
       peck = null; peckPrep = 0
@@ -4685,7 +4780,7 @@ export function createCombat() {
     },
     /** owner: what fell in another browser lies here now, for everyone */
     addNetDrops(list: ReturnType<typeof cleanDrops>) {
-      for (const d of list) pickups.push({ id: nextId++, owned: d.owned, x: d.x, y: d.y, vy: d.vy, resting: false, noPick: d.noPick, ...(d.room ? { room: d.room } : {}) })
+      for (const d of list) pickups.push({ id: nextId++, owned: d.owned, x: d.x, y: d.y, vy: d.vy, resting: false, noPick: d.noPick, ...(d.room ? { room: d.room } : {}), ...(d.fly ? { fly: d.fly } : {}) })
     },
     /** what new souls in a Gaiola that came from another browser take as their ids */
     nextNetId: () => nextId++,
@@ -4720,12 +4815,14 @@ export function createCombat() {
     closeNetChest(id: string) { const c = chests.find(o => o.id === id); if (c?.open) { c.open = false; c.t = 0 } },
     // a Baú of the layout (x: its middle, y: its floor); the layout sync keeps its place and params up to date
     // a won song's prize (the Jukebox's or Vitrola's): its items jump out of the sequencer's top, with a glint
-    popPrize(x: number, top: number, loot: ItemId[]) {
-      if (!loot.length) return
+    // and its Piks with them
+    popPrize(x: number, top: number, loot: ItemId[], piks = 0) {
+      if (!loot.length && !piks) return
       sound('chest', null)
       burst(x, top + 20, 18, '#ffd76a', 220, 3)
       addText(x, top - 16, tr('Prêmio!'), '#ffd76a')
       popItems(x, top, loot, null)
+      popPiks(x, top, cleanPiks(piks, 0), null)
     },
     addChest(id: string, x: number, y: number, params: ChestParams): Chest { const c: Chest = { id, x, y, params, open: false, lid: 0, t: 0, shake: 0 }; chests.push(c); return c },
     // cageSouls: a Gaiola's limit of souls on this rack (none: the item's own)
@@ -5298,7 +5395,9 @@ export function createCombat() {
         if (world) p.noPick = Math.max(0, p.noPick - dt)
         if (world && !p.resting) {
           const py = p.y
-          p.vy += ITEM_GRAVITY * gravityAt(p.x, p.y) * dt; p.y += p.vy * dt
+          // (a bill of Piks in the air floats down: lib/pigchicken/piks.ts)
+          if (p.fly) stepBillFly(p, dt, gravityAt(p.x, p.y))
+          else { p.vy += ITEM_GRAVITY * gravityAt(p.x, p.y) * dt; p.y += p.vy * dt }
           const home = p.room ? houseRooms.get(p.room) : undefined
           if (home) {
             // in a house: the first floor of its room it falls through, else its ground floor
@@ -5309,6 +5408,8 @@ export function createCombat() {
             if (top) { p.y = top.y; p.resting = true; p.vy = 0 }
             if (p.y >= groundY) { p.y = groundY; p.resting = true; p.vy = 0 }
           }
+          // on the floor a bill is a pile like any other, and joins one lying right there
+          if (p.resting && p.fly) { delete p.fly; if (p.mirror === undefined && joinPile(p)) { pickups.splice(i, 1); continue } }
         }
         if (inReach(reachBox, p.x, p.y) && canTake(p)) {
           if (!hover || Math.abs(p.x - body.x) < Math.abs(hover.x - body.x)) hover = p
@@ -5339,7 +5440,7 @@ export function createCombat() {
       const keeps = meleePickup || runStore // stored without changing the item in her hand
       // an item offered at her body (to take or to equip) goes before a Baú
       const itemOffered = !!hover || !!hoverOwned
-      if (grabNow && hover && pickups.includes(hover) && (!!hover.owned.cage || roomFor(hover.owned.item) || swapFits(hover.owned.item) || babySwaps(hover.owned.item) || inv.some(o => o.item === hover!.owned.item))) {
+      if (grabNow && hover && pickups.includes(hover) && (!!hover.owned.cage || isPiks(hover.owned.item) || roomFor(hover.owned.item) || swapFits(hover.owned.item) || babySwaps(hover.owned.item) || inv.some(o => o.item === hover!.owned.item))) {
         const g = hover, firstNew = nextId, at = pickups.indexOf(g)
         // (the owner's, online: asked of it, taken as this press would when it answers)
         if (g.mirror !== undefined) { askItem(g, !keeps, !runStore, !keeps); hover = null; heldTaken.add(g.id) }
@@ -5355,7 +5456,7 @@ export function createCombat() {
         }
       }
       // no room in its category and nothing of it in her wing to trade: a word over it says why it stays
-      else if (usarGrab && hover && !hover.owned.cage && !hoverOwned && room()) addText(hover.x, hover.y - 30, tr(CATEGORY_FULL[ownGroup(hover.owned.item)]), '#c9ced6')
+      else if (usarGrab && hover && !hover.owned.cage && !isPiks(hover.owned.item) && !hoverOwned && room()) addText(hover.x, hover.y - 30, tr(CATEGORY_FULL[ownGroup(hover.owned.item)]), '#c9ced6')
       else if (usarGrab && hoverOwned) {
         // the same item is in her inventory: grab equips it (the one on the floor stays);
         // not when the press is Correr's own key, so running over her items never swaps the one in her hand
@@ -5607,6 +5708,9 @@ export function createCombat() {
       }
       // the scared birds land where they were going
       stepScares(scares, dt)
+      // the Piks on their way to a bag, and every bag (its way in, a torn one's last moments)
+      stepPikFlights(pikFlights, dt)
+      purses.forEach(q => stepPurse(q, dt))
       // every cage's glow and way in (the ones lying in the world keep still), and the shake of a catch that did not fit
       cageDeny = Math.max(0, cageDeny - dt); fireDeny = Math.max(0, fireDeny - dt)
       for (const o of cages) stepCage(o.cage!, dt)

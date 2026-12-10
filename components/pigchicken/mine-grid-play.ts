@@ -51,7 +51,7 @@ function childHands(combat: Combat, input: FrameInput) {
   if (p.babyNoMelee) input.melee = false
 }
 
-export function bindMinePlay(combat: Combat, o: { engines: () => [string, ChickenEngine][]; color?: (who: string) => string | undefined }) {
+export function bindMinePlay(combat: Combat, o: { engines: () => [string, ChickenEngine][]; color?: (who: string) => string | undefined; titlePiks?: () => number }) {
   // the Ativadores de grid de campo minado come first: they stand anywhere, with or without the grid
   combat.setMine({
     note(px, py, x, y, by) {
@@ -193,11 +193,14 @@ export function bindMinePlay(combat: Combat, o: { engines: () => [string, Chicke
       }
       if (!prizes) return
       // the titles' prizes, for the tools of the next round: the Sapador a Chave dourada, the Minador a bomb, the
-      // Desbravador and the Guardião something out of a simple Baú
+      // Desbravador and the Guardião something out of a simple Baú; and each title its Piks (the Pátio's value)
       const titles = mineTitles(prizes.stats)
       prizes = null
+      const perTitle = o.titlePiks?.() ?? 0
       for (const [who] of o.engines()) {
         combat.use(who)
+        const won = [titles.sapper, titles.miner, titles.explorer, titles.guardian].filter(t => t.includes(who)).length
+        if (won && perTitle > 0) combat.grantPiks(won * perTitle)
         if (titles.sapper.includes(who)) combat.grant("goldkey")
         if (titles.miner.includes(who)) combat.grant("minebomb")
         for (const t of [titles.explorer, titles.guardian]) if (t.includes(who)) rollLoot(defaultChest("simple").loot).forEach(item => combat.give(item))

@@ -63,6 +63,7 @@ export function MatchManagerFields({ rules, onChange, onEnd }: { rules: MatchRul
     {rules.duration > 0 && flag("suddenDeath")}
     {flag("goldEnds")}
     <span className={HEAD}>{t("Depois do fim")}</span>
+    {bar("winPiks")}
     {bar("resultTime")}
     {flag("toLobby")}
     <span className={HEAD}>{t("Jogadores")}</span>

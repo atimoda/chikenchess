@@ -6,13 +6,15 @@
 import { StepSelect } from "@/components/ui/step-select"
 import { Plus, X } from "lucide-react"
 import { CHEST_LOCKS, CHEST_LOOT_MAX, CHEST_RARITIES, CHEST_REOPEN_MAX, CHEST_SOULS, LOOT_GROUPS, type ChestLock, type ChestParams, type ChestRarity, type LootEntry } from "@/lib/pigchicken/chests"
-import { CAGE_IDS, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, SPORTS_IDS, WEAPON_IDS } from "@/lib/pigchicken/items"
+import { CAGE_IDS, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, MONEY_IDS, SPORTS_IDS, WEAPON_IDS } from "@/lib/pigchicken/items"
+import { PIKS_PILE_MAX } from "@/lib/pigchicken/piks"
 import { msg, useT } from "@/lib/i18n"
 
 const FIELD = "h-9 rounded-md border border-white/15 bg-[#0b110e] px-2"
 
-// the items a rack, a loose item or a Baú can hold, by group
-export function ItemOptGroups() {
+// the items a rack, a loose item or a Baú can hold, by group; money: the Piks too (a rack's or a loose item's: a Baú
+// and a prize have their own amount of Piks)
+export function ItemOptGroups({ money = false }: { money?: boolean }) {
   const t = useT()
   const group = (label: string, ids: typeof WEAPON_IDS) => <optgroup label={t(label)}>{ids.map(id => <option key={id} value={id}>{t(DEFAULT_ITEMS[id].name)}</option>)}</optgroup>
   return <>
@@ -24,7 +26,17 @@ export function ItemOptGroups() {
     {group(msg("Chaves"), KEY_IDS)}
     {group(msg("Grade de blocos"), MINE_ITEM_IDS)}
     {group(msg("Gaiolas"), CAGE_IDS)}
+    {money && group(msg("Dinheiro"), MONEY_IDS)}
   </>
+}
+
+// an amount of Piks something gives (lib/pigchicken/piks.ts): a whole number from `min` to `max`
+export function PiksField({ value, onChange, label = "Piks", title, min = 0, max = PIKS_PILE_MAX }: { value: number; onChange: (piks: number) => void; label?: string; title?: string; min?: number; max?: number }) {
+  return <label className="grid gap-1" title={title}>
+    <span>{label}</span>
+    <input aria-label={label} type="number" min={min} max={max} step={1} value={value}
+      onChange={e => { if (e.target.value !== "") onChange(Math.round(Math.max(min, Math.min(max, Number(e.target.value))))) }} className={FIELD} />
+  </label>
 }
 
 export function ChestFields({ chest, onChange }: { chest: ChestParams; onChange: (chest: ChestParams, step?: string) => void }) {
@@ -54,6 +66,7 @@ export function ChestFields({ chest, onChange }: { chest: ChestParams; onChange:
         onChange={e => { if (e.target.value !== "") set({ reopen: Math.max(0, Math.min(CHEST_REOPEN_MAX, Number(e.target.value))) }, "chest-reopen") }} className={FIELD} />
     </label>
     <LootList label={t("Itens")} groupLabel={t("Itens do baú")} loot={chest.loot} onChange={(loot, step) => set({ loot }, step)} />
+    <PiksField value={chest.piks} onChange={piks => set({ piks }, "chest-piks")} />
   </>
 }
 
