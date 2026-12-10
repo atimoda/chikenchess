@@ -10,7 +10,7 @@ import { StepSelect } from "@/components/ui/step-select"
 import { PatioDisclosure } from "@/components/ui/patio-disclosure"
 import { PatioRange } from "@/components/ui/patio-range"
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
-import { ArrowDownToLine, Copy, Ghost, Layers, Lock, LockOpen, Music, PackagePlus, PanelBottom, PanelRight, PanelTop, Pencil, Redo2, RotateCw, Shapes, Skull, Trash2, Undo2, X, type LucideIcon } from "lucide-react"
+import { ArrowDownToLine, Backpack, Copy, Ghost, Layers, Lock, LockOpen, Music, PackagePlus, PanelBottom, PanelRight, PanelTop, Pencil, Redo2, RotateCw, Shapes, Skull, Trash2, Undo2, X, type LucideIcon } from "lucide-react"
 import { FloatingPanel, PanelInline } from "@/components/ui/floating-panel"
 import { stageY } from "@/lib/stage-size"
 import { PortalTargetFields } from "./portal-target-fields"
@@ -1159,16 +1159,23 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     { key: "gong-temple", kind: "gong", label: msg("Gongo do Templo"), params: { gong: { ...defaultGong(), temple: true } } },
   ] },
   { group: msg("Botões da horda"), items: HORDE_BUTTONS.map(a => ({ key: `btn-${a}`, kind: "button" as ElementKind, label: HORDE_BUTTON_LABELS[a], params: { action: a } })) },
-  { group: msg("Esportivos"), items: SPORTS_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Armas"), items: WEAPON_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Instrumentos"), items: INSTRUMENT_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Habilidades especiais"), items: CONSUMABLE_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Magia"), items: MAGIC_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Chaves"), items: KEY_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Grade de blocos"), items: [{ key: "mineactivator", kind: "mineactivator" as ElementKind, label: ELEMENT_DEFS.mineactivator.label }, ...MINE_ITEM_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } }))] },
-  { group: msg("Gaiolas"), items: CAGE_IDS.map(id => ({ key: `rack-${id}`, kind: "rack" as ElementKind, label: DEFAULT_ITEMS[id].name, params: { item: id } })) },
-  { group: msg("Dinheiro"), items: [{ key: "loose-piks", kind: "loose" as ElementKind, label: DEFAULT_ITEMS.piks.name, params: { item: "piks" as ItemId, piks: PIKS_REWARD.loose } }] },
+  { group: msg("Grade de blocos"), items: [{ key: "mineactivator", kind: "mineactivator" as ElementKind, label: ELEMENT_DEFS.mineactivator.label }] },
   { group: msg("Baús"), items: CHEST_RARITIES.map(r => ({ key: `chest-${r.value}`, kind: "chest" as ElementKind, label: `Baú ${r.label.toLowerCase()}`, fmt: pf("Baú {rarity}", { rarity: r.label }), params: { chest: defaultChest(r.value) } })) },
+]
+
+// the Itens tab: what a player picks up, each card a suporte with the item (or, the Piks, a loose bolo), also dragged
+// into a Baú; the Elementos tab keeps the rest
+const rackEntry = (id: ItemId): Entry => ({ key: `rack-${id}`, kind: "rack", label: DEFAULT_ITEMS[id].name, params: { item: id } })
+const ITEM_ENTRIES: { group: string; items: Entry[] }[] = [
+  { group: msg("Esportivos"), items: SPORTS_IDS.map(rackEntry) },
+  { group: msg("Armas"), items: WEAPON_IDS.map(rackEntry) },
+  { group: msg("Instrumentos"), items: INSTRUMENT_IDS.map(rackEntry) },
+  { group: msg("Habilidades especiais"), items: CONSUMABLE_IDS.map(rackEntry) },
+  { group: msg("Magia"), items: MAGIC_IDS.map(rackEntry) },
+  { group: msg("Chaves"), items: KEY_IDS.map(rackEntry) },
+  { group: msg("Grade de blocos"), items: MINE_ITEM_IDS.map(rackEntry) },
+  { group: msg("Gaiolas"), items: CAGE_IDS.map(rackEntry) },
+  { group: msg("Dinheiro"), items: [{ key: "loose-piks", kind: "loose" as ElementKind, label: DEFAULT_ITEMS.piks.name, params: { item: "piks" as ItemId, piks: PIKS_REWARD.loose } }] },
 ]
 
 function Thumb({ entry }: { entry: Entry }) {
@@ -1336,8 +1343,9 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
   const [housePreviews] = useState(() => (Object.keys(HOUSE_STYLE_LABELS) as HouseStyle[]).map(style => randomHouse(style).house))
   const [treePreviews] = useState(() => (Object.keys(TREE_STYLES) as TreeParams["style"][]).map(style => randomTree(style)))
   const [drag, setDrag] = useState<{ entry: Entry; x: number; y: number; pointer: number } | null>(null)
-  // the tabs: with the editing on, the chosen one shows below them (Elementos: the cards; the others: their panel in
-  // place, the floating one closed); with it off, the cards always show and the tabs work as the header's buttons
+  // the tabs: with the editing on, the chosen one shows below them (Elementos and Itens: their cards; the others: their
+  // panel in place, the floating one closed); with it off, the cards of Elementos or Itens always show and the other
+  // tabs work as the header's buttons
   const [tab, setTab] = useState("elements")
   const inTabs = active
   const current = inTabs ? shortcuts.find(t => t.key === tab) : undefined
@@ -1353,10 +1361,12 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       return t.startsWith("x:") ? before.current : t
     })
   }, [extraKey])
-  const shown = inTabs ? tab : "elements"
+  // Elementos or Itens: the cards on show when no other tab is (the editing off, the last of the two chosen)
+  const cards = tab === "items" ? "items" : "elements"
+  const shown = inTabs ? tab : cards
   const choose = (key: string) => {
     if (extraTab && key !== extraTab.key) extraTab.onClose()
-    if (inTabs) {
+    if (inTabs || key === "elements" || key === "items") {
       shortcuts.find(t => t.key === key)?.setOpen(false)
       if (key === "zones" && soundLayer === 0) onSoundLevel?.(33)
       setTab(key)
@@ -1368,6 +1378,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
   }
   const tabs = [
     { key: "elements", label: msg("Elementos"), title: msg("Elementos para arrastar até o Pátio"), icon: Shapes, on: shown === "elements" },
+    { key: "items", label: msg("Itens"), title: msg("Itens para arrastar até o Pátio ou para dentro de um Baú"), icon: Backpack, on: shown === "items" },
     { key: "zones", label: msg("Zonas"), title: msg("Mostra as zonas, a zona de cada cena, as superfícies que rebatem notas e as notas das faixas fixas"), icon: Music, on: inTabs ? tab === "zones" : soundLayer > 0 },
     ...shortcuts.map(t => ({ key: t.key, label: t.label, title: t.title, icon: t.icon, on: inTabs ? tab === t.key : t.open })),
     ...(extraTab ? [{ key: extraTab.key, label: extraTab.label, title: extraTab.label, icon: Pencil, on: tab === extraTab.key }] : []),
@@ -1490,6 +1501,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
           </PaletteSection>
           {ENTRIES.map(entryGroup)}
           </>}
+          {shown === "items" && ITEM_ENTRIES.map(entryGroup)}
         </div>
     </>
   )
