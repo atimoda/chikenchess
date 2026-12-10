@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.26.1',
     date: '10/12/2026',
-    title: 'Pátio: dentro de uma casa, a tela mostra só quem está dentro',
+    title: 'Pátio: dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda',
     groups: [
       { title: 'Pátio: casas', items: [
         'Enquanto o 1º player (o que a câmera segue) está dentro de uma casa, os bonecos que estão do lado de fora deixam de ser desenhados: os outros players locais, os bots e os players de outros navegadores. Antes eles continuavam à vista, por cima do interior.',
@@ -15,6 +15,13 @@ const RECENT = [
         'Some junto o que é desenhado em volta de quem está escondido: nome, avatar sobre a cabeça ou na borda da tela (players de outros navegadores), mira, leque da escala, pente da arma e o arco do Golpe.',
         'Com o 1º player fora, nada muda: a casa em que outro player local entrou continua aberta e todos os bonecos aparecem.',
         'Vale em todos os Pátios, nos modos local e online.',
+      ] },
+      { title: 'Pátio: avatares', items: [
+        'Qualquer parte do boneco aparecendo na tela já conta como na tela, e o avatar dele fica no canto superior direito. Antes contava o meio do corpo, e um boneco no alto da tela, atrás dos botões do cabeçalho, ficava com o avatar flutuando embaixo dele como se estivesse fora.',
+        'O avatar só vai para a borda quando o boneco inteiro saiu da tela, e volta ao canto assim que a primeira parte dele reaparece.',
+        'Os avatares do canto ficam sempre juntos: quando um vai para a borda, os de baixo sobem para o lugar dele, cada um com a sua fileira de inventário e os contadores das gaiolas. A fileira de quem saiu continua aparecendo, embaixo das outras, e volta ao lugar junto com o avatar.',
+        'No celular em pé, a fileira do primeiro player continua no alto mesmo quando o avatar dele vai para a borda.',
+        'Vale em todos os Pátios e modos (local, online, Templo, Campo minado) e para os bots.',
       ] },
     ],
   },
