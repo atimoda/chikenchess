@@ -1,7 +1,10 @@
 // Who is inside which house, on this browser (the rules are in lib/pigchicken/house-rooms.ts). `inside`: this
 // browser's players ('p1', 'p2'…) by the house they are in; `net`: the other browsers' players (`pid:slot`), as each
 // browser says (lib/chicken/online-room.ts). A house is open on this screen, its façade gone and its inside shown,
-// while one of this browser's players is in it; whoever is inside a closed one is hidden behind its façade.
+// while one of this browser's players is in it; whoever is inside a closed one is hidden behind its façade. While the
+// first player, whom the camera follows, is inside a house, the screen looks into the houses: whoever is not in a
+// house open here (outside, or in a closed one) is out of sight, this browser's other players included.
+const FIRST = 'p1'
 const inside = new Map<string, string>()
 const net = new Map<string, string>()
 // the doors a player of this browser stands at (the door shows it), and whose door each one is
@@ -34,8 +37,13 @@ export const houseRoomsStore = {
   doorOf: (who: string) => doorBy.get(who) ?? null,
   /** this browser's players in their houses, by player */
   get inside(): ReadonlyMap<string, string> { return inside },
-  /** another browser's player is out of sight: inside a house that is closed on this screen */
-  netHidden(pid: number, slot: number) { const house = net.get(`${pid}:${slot}`); return !!house && !open.has(house) },
+  /** the screen looks into the houses: its first player is inside one */
+  get indoors() { return inside.has(FIRST) },
+  /** this browser's player `who` is out of sight: outside while the screen looks into the houses */
+  localHidden: (who: string) => inside.has(FIRST) && !inside.has(who),
+  /** another browser's player is out of sight: inside a house that is closed on this screen, or outside while the
+   * screen looks into the houses */
+  netHidden(pid: number, slot: number) { const house = net.get(`${pid}:${slot}`); return house ? !open.has(house) : inside.has(FIRST) },
   netRoom: (pid: number, slot: number) => net.get(`${pid}:${slot}`) ?? null,
 }
 

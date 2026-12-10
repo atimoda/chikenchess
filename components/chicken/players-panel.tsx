@@ -13,6 +13,7 @@ import {
   type BotMode, type LobbyMode, type LobbyPlayer, type LobbyState,
 } from "@/lib/chicken/lobby"
 import { ONLINE_OFF, listNetLobbies, type NetLobby, type NetStatus } from "@/lib/chicken/online-room"
+import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { FloatingPanel } from "@/components/ui/floating-panel"
 import { ChickenHeadIcon } from "./chicken-vestiario"
 import { NetSignal } from "./net-signal"
@@ -72,15 +73,22 @@ export function LocalChickens({ players, lead, groundHeight, engines }: {
   const hostRef = useRef<HTMLDivElement>(null)
   const groundRef = useRef(groundHeight)
   groundRef.current = groundHeight
+  // each one's own element in the page: hidden while she is outside and the screen looks into a house (the first
+  // player is inside one: docs/mechanics/patio/houses.md)
+  const wraps = useRef(new Map<string, HTMLDivElement>())
   useEffect(() => {
     const host = hostRef.current, map = engines.current
     if (!host || !lead) return
     const ids = new Set(players.map(p => p.id))
-    map.forEach((eng, id) => { if (!ids.has(id)) { eng.destroy(); map.delete(id) } })
+    map.forEach((eng, id) => { if (!ids.has(id)) { eng.destroy(); map.delete(id); wraps.current.get(id)?.remove(); wraps.current.delete(id) } })
     players.forEach((p, i) => {
       let eng = map.get(p.id)
       if (!eng) {
-        eng = createChickenEngine(host, { groundHeight: groundRef.current, fixedScale: true, look: p.look })
+        const wrap = document.createElement("div")
+        if (houseRoomsStore.localHidden(p.id)) wrap.style.visibility = "hidden"
+        host.appendChild(wrap)
+        wraps.current.set(p.id, wrap)
+        eng = createChickenEngine(wrap, { groundHeight: groundRef.current, fixedScale: true, look: p.look })
         eng.setGame({ gameMode: true })
         const st = lead.getMotionState()
         // next to the nearest player (for now: the first one), alternating sides
@@ -91,10 +99,13 @@ export function LocalChickens({ players, lead, groundHeight, engines }: {
       eng.setLook(p.look ?? null)
     })
   }, [players, lead, engines])
+  useEffect(() => houseRoomsStore.subscribe(() => {
+    wraps.current.forEach((wrap, id) => { wrap.style.visibility = houseRoomsStore.localHidden(id) ? "hidden" : "" })
+  }), [])
   // all of them go when the Pátio closes (or the first player's chicken is remade)
   useEffect(() => {
-    const map = engines.current
-    return () => { map.forEach(eng => eng.destroy()); map.clear() }
+    const map = engines.current, els = wraps.current
+    return () => { map.forEach(eng => eng.destroy()); map.clear(); els.forEach(el => el.remove()); els.clear() }
   }, [engines, lead])
   return <div ref={hostRef} className="pointer-events-none fixed inset-0 z-[200]" />
 }
