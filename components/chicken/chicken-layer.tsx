@@ -12,6 +12,7 @@ import { loadChickenControls, setTouchMoveStick, subscribeChickenControls, type 
 import { magnetVector } from "@/lib/chicken/analog-magnet"
 import { LIMIT_BORDER, LIMIT_BORDER_COLOR } from "@/lib/chicken/limits"
 import { clampDelta, finishTouchLayoutEdit, getServerTouchLayout, getTouchLayout, resetTouchLayout, setTouchOffset, subscribeTouchLayout, touchOffset, type TouchControlId } from "@/lib/chicken/touch-layout"
+import { ArcadeButton, ArcadeStickVisual, arcadeStickContainerClass } from "./touch-arcade"
 import { stageHeight, stageTop, stageWidth } from "@/lib/stage-size"
 import { useT } from "@/lib/i18n"
 
@@ -239,7 +240,8 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
   // who moves the stick now: its own finger, or the finger dragging from Correr (its pointer id)
   const stickBy = useRef<"stick" | number | null>(null)
   const movementMagnet = useRef(loadChickenControls().analog.magnetDeg)
-  useEffect(() => subscribeChickenControls(c => { movementMagnet.current = c.analog.magnetDeg }), [])
+  const [translucent, setTranslucent] = useState(() => loadChickenControls().touchTranslucent)
+  useEffect(() => subscribeChickenControls(c => { movementMagnet.current = c.analog.magnetDeg; setTranslucent(c.touchTranslucent) }), [])
   const buttons = useRef<Partial<Record<PadAction, HTMLButtonElement | null>>>({})
   const touches = useRef(new Map<number, PadTouch>())
   const held = useRef(new Set<PadAction>())
@@ -325,10 +327,12 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
 
   const pad = (action: PadAction, label: string, size: number, icon: ReactNode) => (
     <Movable id={action} className="relative">
-      <TouchButton
+      <ArcadeButton
         label={label}
         size={size}
+        tone={action}
         down={shown.has(action)}
+        translucent={translucent}
         buttonRef={el => { buttons.current[action] = el }}
         onPointerDown={padDown(action)}
         onPointerMove={padMove}
@@ -337,7 +341,7 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
         onLostPointerCapture={padUp}
       >
         {icon}
-      </TouchButton>
+      </ArcadeButton>
     </Movable>
   )
 
@@ -347,7 +351,7 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
       <div
         ref={stickRef}
         aria-label={t("Analógico")}
-        className="pointer-events-auto absolute inset-0 rounded-full border-2 border-white/30 bg-white/10 backdrop-blur-[2px]"
+        className={`absolute inset-0 ${arcadeStickContainerClass("move", translucent)}`}
         style={{ touchAction: "none" }}
         onPointerDown={e => { pointerId.current = e.pointerId; stickBy.current = "stick"; e.currentTarget.setPointerCapture(e.pointerId); move(e) }}
         onPointerMove={e => { if (pointerId.current === e.pointerId) move(e) }}
@@ -355,10 +359,7 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
         onPointerCancel={release}
         onLostPointerCapture={release}
       >
-        <div
-          className="absolute rounded-full border-2 border-white/50 bg-white/30"
-          style={{ width: KNOB, height: KNOB, left: (STICK - KNOB) / 2 + knob.x, top: (STICK - KNOB) / 2 + knob.y }}
-        />
+        <ArcadeStickVisual knob={knob} tone="move" translucent={translucent} size={STICK} knobSize={KNOB} />
       </div>
       </Movable>
       {/* buttons in one row, centred on the stick's vertical centre */}
@@ -368,27 +369,5 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
         {pad("jump", t("Pular"), 68, <ChevronsUp className="h-8 w-8" />)}
       </div>
     </div>
-  )
-}
-
-type PadHandler = (e: ReactPointerEvent<HTMLButtonElement>) => void
-function TouchButton({ label, size, down, buttonRef, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, children }: { label: string; size: number; down: boolean; buttonRef: (el: HTMLButtonElement | null) => void; onPointerDown: PadHandler; onPointerMove: PadHandler; onPointerUp: PadHandler; onPointerCancel: PadHandler; onLostPointerCapture: PadHandler; children: ReactNode }) {
-  return (
-    <button
-      ref={buttonRef}
-      type="button"
-      aria-label={label}
-      aria-pressed={down}
-      className={`pointer-events-auto relative flex shrink-0 items-center justify-center rounded-full border-2 text-white/80 backdrop-blur-[2px] transition-colors ${down ? "border-white/70 bg-white/35" : "border-white/30 bg-white/12"}`}
-      style={{ width: size, height: size, touchAction: "none" }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
-      onLostPointerCapture={onLostPointerCapture}
-      onContextMenu={e => e.preventDefault()}
-    >
-      {children}
-    </button>
   )
 }

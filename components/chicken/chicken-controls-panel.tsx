@@ -415,6 +415,10 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false }:
             <input type="checkbox" checked={controls.touchAimStick} onChange={e => { const v = e.target.checked; update(c => { c.touchAimStick = v }) }} className="accent-[var(--primary)]" />
             {tr("Exibir analógico touch de mira")}
           </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={controls.touchTranslucent} onChange={e => { const v = e.target.checked; update(c => { c.touchTranslucent = v }) }} className="accent-[var(--primary)]" />
+            {tr("Transluscent buttons")}
+          </label>
           {editLayout && (
             <>
               <button type="button" onClick={() => { startTouchLayoutEdit(); onOpenChange(false) }} className="h-8 justify-self-start rounded border border-primary/60 bg-primary/10 px-3 text-xs transition-colors hover:bg-primary/25">{tr("Editar posição dos botões")}</button>

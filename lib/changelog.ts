@@ -5,6 +5,19 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
+    version: '2.28.0',
+    date: '11/12/2026',
+    title: 'Controles mobile estilo fightstick: botões físicos com borda fina e efeito de afundar ao apertar, manetes de movimentação e de Atirar (à direita, ligada por padrão) com base compacta e haste metálica visível, e opção “Transluscent buttons” para voltar ao visual translúcido',
+    groups: [
+      { title: 'Controles de toque', items: [
+        'Novo visual padrão dos controles na tela (globo e todas as cenas do Pátio), inspirado em controle arcade de luta: botões coloridos com aro escuro fino e tampa abaulada que afunda para dentro enquanto apertados.',
+        'Manete de movimentação à esquerda com base compacta, anel deslizante e haste metálica cromada visível que inclina e acompanha o arraste da bola vermelha.',
+        'Manete de mira/Atirar à direita ligada por padrão no Pátio, no mesmo estilo fightstick com bola dourada e anel de disparo (pode ser ocultada em Controles → Touch Controls → Exibir analógico touch de mira).',
+        'Nova opção “Transluscent buttons” em Controles → Touch Controls (desligada por padrão, salva no navegador e nos padrões do jogo) para voltar instantaneamente à aparência translúcida anterior.',
+      ] },
+    ],
+  },
+  {
     version: '2.27.0',
     date: '10/12/2026',
     title: 'Pátio: o Violão ganha a sua escala (seis leques de cada lado, um por corda, com 7 degraus de trastes), afinações alternativas e dedilhado no ar; Piks, o dinheiro do jogo: notas verdes com o Porco, um saco de dinheiro pendurado abaixo das gaiolas, notas que saem voando quando o boneco morre e recompensas em Piks configuráveis; raça nova no Vestiário, o Porco capitalista, que já vem de cartola, monóculo, charuto e terno, com peças que servem em qualquer porco; dentro de uma casa, a tela mostra só quem está dentro; o avatar fica no canto enquanto qualquer parte do boneco aparece na tela, e os avatares do canto ficam juntos, sem buraco, quando um deles vai para a borda; os botões Aliens e Zumbis ganham o Modo switch, que liga e desliga com golpe e chama a horda sozinho; e o Trator com caçamba, que leva os players na caçamba, anda sozinho por evento do Pátio e pode ser dirigido',
@@ -181,30 +194,6 @@ const RECENT = [
       { title: 'Pátio: Modo editor', items: [
         'No celular e no tablet, os cartões do painel do Modo editor (casas, árvores e todos os elementos) só são arrastados pela miniatura. Tocar no nome ou no resto do cartão e deslizar rola a lista, que antes só rolava pelo espaço estreito entre os cartões.',
         'Um toque em qualquer parte do cartão de uma casa ou árvore continua abrindo o criador. Com o mouse, o cartão inteiro continua arrastando.',
-      ] },
-    ],
-  },
-  {
-    version: '2.25.0',
-    date: '08/12/2026',
-    title: 'Primeira Entidade no Pátio: A Vigia, um rosto gigante de 35 partes soltas que dorme em pixel sobre a Fogueira da Miração e, acordada, é afinada com as próprias notas rebatidas de volta; Modo editor do Pátio: no computador, o painel já abre fixo à direita',
-    groups: [
-      { title: 'Pátio: Entidades', items: [
-        'Novo elemento Fogueira da Miração (Modo editor → Música): sobre ela flutua A Vigia na forma pixel, pequena, balançando no tempo da música.',
-        'Três golpes na forma pixel a acordam: na Expansão os pixels se espalham e as 35 partes do rosto chegam voando até montarem o rosto gigante, feito a partir da ilustração da artista.',
-        'Cada parte tem vida própria: flutua no seu ritmo, pulsa na batida, as folhas balançam como pêndulos, os olhos piscam e as faixas do capuz giram em volta da cabeça.',
-        'A Vigia não morre, é afinada. Sete partes são vozes (olhos, boca, nariz, bochechas e o terceiro olho): elas se revezam atirando notas que chegam em você no tempo da música.',
-        'Rebata as notas com qualquer golpe e mire na parte que canta: cada nota dela que volta enche o anel de harmonia da parte. Anel cheio, a parte fica afinada, brilha e para de atirar. Só as notas da própria Entidade contam.',
-        'A cada parte afinada o compasso fica mais cheio de notas. O terceiro olho só abre quando as outras seis vozes estão afinadas.',
-        'Ecos: três cópias pequenas em pixel circulam o rosto e engolem a nota rebatida que encontram. O eco atingido some e volta dois compassos depois.',
-        'Nota perdida: a voz que atirou perde metade de uma nota de harmonia e o rosto se abre por um instante, mostrando o vazio atrás das partes.',
-        'Todas as vozes afinadas: fogos, o rosto se desmancha e volta à forma pixel, agora com brilho dourado. Dá para acordá-la de novo.',
-        'Se ninguém ficar por perto por 5 s, ela se recolhe na forma pixel e perde a afinação.',
-        'Vale em todos os modos do Pátio e para todos os players locais. No online, por enquanto, cada navegador vê e joga a sua própria Vigia.',
-      ] },
-      { title: 'Pátio: Modo editor', items: [
-        'No computador, o painel do Modo editor agora abre fixo à direita da tela por padrão, com o Pátio ocupando o espaço ao lado. No celular e no tablet ele continua abrindo flutuante.',
-        'Quem já escolheu fixar ou soltar o painel neste navegador continua com a sua escolha; os botões de Fixar no título do painel seguem valendo.',
       ] },
     ],
   },

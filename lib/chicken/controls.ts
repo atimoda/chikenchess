@@ -78,6 +78,7 @@ export type ChickenControls = {
   // tap on what Pegar offers takes it (Tela serve como mira); and whether the on-screen aim stick shows
   touchScreenAim: boolean
   touchAimStick: boolean
+  touchTranslucent: boolean
   sound: boolean
   analog: ChickenAnalog
   inventory: ChickenInventoryControls
@@ -160,7 +161,7 @@ function codeDefaultChickenControls(): ChickenControls {
   const keys = {} as ChickenControls['keys'], keys2 = {} as ChickenControls['keys2'], pad = {} as ChickenControls['pad']
   CHICKEN_ACTIONS.forEach(a => { keys[a.key] = a.keys.slice(); keys2[a.key] = a.keys2.slice(); pad[a.key] = a.pad.slice() })
   const harp = Object.fromEntries(CHICKEN_INPUT_TYPES.map(t => [t.id, Object.fromEntries(HARP_ACTIONS.map(a => [a.key, a[t.id].slice()]))])) as ChickenControls['harp']
-  return { keys, keys2, pad, touch: 'auto', touchRunGrab: true, touchScreenAim: true, touchAimStick: false, sound: true, analog: { ...DEFAULT_ANALOG }, inventory: { ...DEFAULT_INVENTORY }, wheel: { ...DEFAULT_WHEEL }, harp, variations: { ...DEFAULT_VARIATIONS } }
+  return { keys, keys2, pad, touch: 'auto', touchRunGrab: true, touchScreenAim: true, touchAimStick: true, touchTranslucent: false, sound: true, analog: { ...DEFAULT_ANALOG }, inventory: { ...DEFAULT_INVENTORY }, wheel: { ...DEFAULT_WHEEL }, harp, variations: { ...DEFAULT_VARIATIONS } }
 }
 
 /** The game's default controls: the defaults file over the code fallback (a missing or invalid field keeps the code's). */
@@ -177,6 +178,7 @@ export function defaultChickenControls(): ChickenControls {
   if (typeof file?.touchRunGrab === 'boolean') base.touchRunGrab = file.touchRunGrab
   if (typeof file?.touchScreenAim === 'boolean') base.touchScreenAim = file.touchScreenAim
   if (typeof file?.touchAimStick === 'boolean') base.touchAimStick = file.touchAimStick
+  if (typeof file?.touchTranslucent === 'boolean') base.touchTranslucent = file.touchTranslucent
   if (typeof file?.sound === 'boolean') base.sound = file.sound
   const an = (file?.analog ?? {}) as Partial<ChickenAnalog>, d = base.analog
   const magnetDeg = num(an.magnetDeg, 0, 22.5, d.magnetDeg)
@@ -194,7 +196,7 @@ export function defaultChickenControls(): ChickenControls {
 /** The defaults file's content for a set of controls (what "Salvar no game" writes). */
 export function chickenControlsDefaultsFile(c: ChickenControls) {
   const pick = (type: ChickenInputType) => Object.fromEntries(CHICKEN_ACTIONS.map(a => [a.key, c[type][a.key].slice()]))
-  return { keys: pick('keys'), keys2: pick('keys2'), pad: pick('pad'), touch: c.touch, touchRunGrab: c.touchRunGrab, touchScreenAim: c.touchScreenAim, touchAimStick: c.touchAimStick, sound: c.sound, analog: { ...c.analog }, inventory: { ...c.inventory }, wheel: { ...c.wheel }, harp: harpOf(c.harp, c.harp), variations: { ...c.variations } }
+  return { keys: pick('keys'), keys2: pick('keys2'), pad: pick('pad'), touch: c.touch, touchRunGrab: c.touchRunGrab, touchScreenAim: c.touchScreenAim, touchAimStick: c.touchAimStick, touchTranslucent: c.touchTranslucent, sound: c.sound, analog: { ...c.analog }, inventory: { ...c.inventory }, wheel: { ...c.wheel }, harp: harpOf(c.harp, c.harp), variations: { ...c.variations } }
 }
 
 // The binds of one action on one input type (the players panel reads a player's inputs through this)
@@ -236,6 +238,7 @@ export function loadChickenControls(): ChickenControls {
     if (typeof saved?.touchRunGrab === 'boolean') base.touchRunGrab = saved.touchRunGrab
     if (typeof saved?.touchScreenAim === 'boolean') base.touchScreenAim = saved.touchScreenAim
     if (typeof saved?.touchAimStick === 'boolean') base.touchAimStick = saved.touchAimStick
+    if (typeof saved?.touchTranslucent === 'boolean') base.touchTranslucent = saved.touchTranslucent
     if (typeof saved?.sound === 'boolean') base.sound = saved.sound
     base.wheel = wheelOf(saved?.wheel, base.wheel)
     base.harp = harpOf(saved?.harp, base.harp)

@@ -54,6 +54,7 @@ import { playBirdSong } from "@/lib/pigchicken/bird-song"
 import { songVolume } from "@/lib/pigchicken/soul-acts"
 import { ZONES, chordName, droneOf, zoneLabel, type Zone } from "@/lib/pigchicken/music"
 import { Movable, useTouchControls, useTouchLayout } from "@/components/chicken/chicken-layer"
+import { ArcadeButton, ArcadeStickVisual, arcadeStickContainerClass } from "@/components/chicken/touch-arcade"
 import { getTouchLayout, touchOffset } from "@/lib/chicken/touch-layout"
 import { zoneFall, zoneSlam } from "@/lib/pigchicken/zone-slam"
 import { SCENE_W, WORLD_GROUND_Y, WORLD_TOP, cameraYRange, cameraYStep, sceneAt, templeScene, villageScene, worldScenes } from "@/lib/pigchicken/world"
@@ -2720,7 +2721,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
           onContextMenu={e => e.preventDefault()}
         />
       )}
-      {showTouch && engine && <TouchAimStick engine={engine} aimRef={touchAim} throwAimRef={throwAim} punchRef={punchDraw} tapRef={tapShot} jogRef={wheelJog} bottom={lifted ? 16 + STICK + 12 : STICK_BOTTOM} grabOffer={grabOffer} showStick={controls?.touchAimStick ?? false} />}
+      {showTouch && engine && <TouchAimStick engine={engine} aimRef={touchAim} throwAimRef={throwAim} punchRef={punchDraw} tapRef={tapShot} jogRef={wheelJog} bottom={lifted ? 16 + STICK + 12 : STICK_BOTTOM} grabOffer={grabOffer} showStick={controls?.touchAimStick ?? true} translucent={controls?.touchTranslucent ?? false} />}
     </>
   )
 }
@@ -2734,11 +2735,12 @@ const STICK = 112, KNOB = 48, STICK_BOTTOM = 64 + 112 + 24, FIRE_AT = 0.85
 type GrabOffer = "" | "take" | "equip" | "sit" | "stand" | "portal" | "door"
 const GRAB_LABELS: Record<Exclude<GrabOffer, "">, string> = { take: msg("Pegar"), equip: msg("Equipar"), sit: msg("Tocar"), stand: msg("Sair"), portal: msg("Portal"), door: msg("Porta") }
 
-function TouchAimStick({ engine, aimRef, throwAimRef, punchRef, tapRef, jogRef, bottom, grabOffer, showStick }: { engine: ChickenEngine; aimRef: React.MutableRefObject<Stick | null>; throwAimRef: React.MutableRefObject<Stick | null>; punchRef: PunchDraw; tapRef: React.MutableRefObject<number>; jogRef: React.MutableRefObject<Stick | null>; bottom: number; grabOffer: GrabOffer; showStick: boolean }) {
+function TouchAimStick({ engine, aimRef, throwAimRef, punchRef, tapRef, jogRef, bottom, grabOffer, showStick, translucent }: { engine: ChickenEngine; aimRef: React.MutableRefObject<Stick | null>; throwAimRef: React.MutableRefObject<Stick | null>; punchRef: PunchDraw; tapRef: React.MutableRefObject<number>; jogRef: React.MutableRefObject<Stick | null>; bottom: number; grabOffer: GrabOffer; showStick: boolean; translucent: boolean }) {
   const t = useT()
   const { editing } = useTouchLayout()
+  const [grabDown, setGrabDown] = useState(false)
   useEffect(() => {
-    if (editing) ["melee", "throw", "itemWheel", "grab", "fire"].forEach(a => engine.setVirtual(a as ChickenAction, false))
+    if (editing) { setGrabDown(false); ["melee", "throw", "itemWheel", "grab", "fire"].forEach(a => engine.setVirtual(a as ChickenAction, false)) }
     return () => { ["melee", "throw", "itemWheel", "grab", "fire"].forEach(a => engine.setVirtual(a as ChickenAction, false)) }
   }, [editing, engine])
   const press = useRef<{ t: number; x: number; y: number; far: boolean } | null>(null)
@@ -2790,37 +2792,40 @@ function TouchAimStick({ engine, aimRef, throwAimRef, punchRef, tapRef, jogRef, 
   }
   useEffect(() => { if (editing) release() }, [editing])
   useEffect(() => () => { aimRef.current = null; if (firing.current) engine.setVirtual("fire", false) }, [engine, aimRef])
-  const button = (label: string, action: ChickenAction, tone = "border-white/30 bg-white/10 text-white/80") => (
-    <button
-      type="button"
-      aria-label={label}
-      className={`pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full border-2 font-mono text-[9px] uppercase active:bg-white/35 ${tone}`}
-      style={{ touchAction: "none" }}
-      onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); engine.setVirtual(action, true) }}
-      onPointerUp={() => engine.setVirtual(action, false)}
-      onPointerCancel={() => engine.setVirtual(action, false)}
-      onLostPointerCapture={() => engine.setVirtual(action, false)}
-      onContextMenu={e => e.preventDefault()}
-    >
-      {label}
-    </button>
-  )
+  const grabUp = () => { setGrabDown(false); engine.setVirtual("grab", false) }
   return (
     <div data-chicken-ignore className="pointer-events-none fixed inset-0 z-[206] select-none" style={{ touchAction: "none" }}>
       <div className="absolute flex items-center gap-3" style={{ right: 20, bottom, height: STICK }}>
-        {/* standing on an item: grab it (blue) or equip the one she already carries (grey); in a portal or at a
+        {/* standing on an item: grab it (cyan) or equip the one she already carries (steel grey); in a portal or at a
             house's door: go through it */}
-        {(grabOffer || editing) && <Movable id="grab" className="absolute" style={{ right: 184, top: (STICK - 48) / 2 }}>{button(t(GRAB_LABELS[grabOffer || "take"]), "grab", grabOffer === "equip" ? "border-[#9aa0a8] bg-[#9aa0a8]/20 text-white" : "border-[#4cc9f0] bg-[#4cc9f0]/20 text-white")}</Movable>}
+        {(grabOffer || editing) && (
+          <Movable id="grab" className="absolute" style={{ right: 184, top: (STICK - 48) / 2 }}>
+            <ArcadeButton
+              label={t(GRAB_LABELS[grabOffer || "take"])}
+              size={48}
+              tone={grabOffer === "equip" ? "equip" : "grab"}
+              down={grabDown}
+              translucent={translucent}
+              textButton
+              onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setGrabDown(true); engine.setVirtual("grab", true) }}
+              onPointerUp={grabUp}
+              onPointerCancel={grabUp}
+              onLostPointerCapture={grabUp}
+            >
+              {t(GRAB_LABELS[grabOffer || "take"])}
+            </ArcadeButton>
+          </Movable>
+        )}
         <div className="relative flex flex-col gap-2">
-          <Movable id="melee" className="relative"><TouchPunchButton engine={engine} drawRef={punchRef} /></Movable>
-          <Movable id="throw" className="relative"><TouchThrowButton engine={engine} aimRef={throwAimRef} /></Movable>
-          <Movable id="itemWheel" className="relative"><TouchWheelButton engine={engine} jogRef={jogRef} /></Movable>
+          <Movable id="melee" className="relative"><TouchPunchButton engine={engine} drawRef={punchRef} translucent={translucent} /></Movable>
+          <Movable id="throw" className="relative"><TouchThrowButton engine={engine} aimRef={throwAimRef} translucent={translucent} /></Movable>
+          <Movable id="itemWheel" className="relative"><TouchWheelButton engine={engine} jogRef={jogRef} translucent={translucent} /></Movable>
         </div>
         {showStick ? <Movable id="aim" className="relative">
         <div
           ref={ref}
           aria-label={t("Analógico de mira")}
-          className="pointer-events-auto relative rounded-full border-2 border-[#ffd166]/50 bg-white/10 backdrop-blur-[2px]"
+          className={`relative ${arcadeStickContainerClass("aim", translucent)}`}
           style={{ width: STICK, height: STICK, touchAction: "none" }}
           onPointerDown={e => { shotTurn.current++; lastDir.current = null; pid.current = e.pointerId; press.current = { t: performance.now(), x: e.clientX, y: e.clientY, far: false }; e.currentTarget.setPointerCapture(e.pointerId); move(e) }}
           onPointerMove={e => { if (pid.current === e.pointerId) move(e) }}
@@ -2828,8 +2833,7 @@ function TouchAimStick({ engine, aimRef, throwAimRef, punchRef, tapRef, jogRef, 
           onPointerCancel={release}
           onLostPointerCapture={release}
         >
-          <div className="absolute rounded-full border-2 border-white/40" style={{ inset: (STICK - STICK * FIRE_AT) / 2 - 4, opacity: 0.35 }} />
-          <div className="absolute rounded-full border-2 border-white/50 bg-white/30" style={{ width: KNOB, height: KNOB, left: (STICK - KNOB) / 2 + knob.x, top: (STICK - KNOB) / 2 + knob.y }} />
+          <ArcadeStickVisual knob={knob} tone="aim" translucent={translucent} size={STICK} knobSize={KNOB} fireAt={FIRE_AT} />
         </div>
         </Movable> : <div aria-hidden="true" style={{ width: STICK, height: STICK }} />}
       </div>
@@ -2843,7 +2847,7 @@ function TouchAimStick({ engine, aimRef, throwAimRef, punchRef, tapRef, jogRef, 
 // equips the slice pointed at and closes the wheel; the button stays held two game frames more, so a quick flick
 // is still seen by the frame that picks the slice.
 const JOG_PX = 14
-function TouchWheelButton({ engine, jogRef }: { engine: ChickenEngine; jogRef: React.MutableRefObject<Stick | null> }) {
+function TouchWheelButton({ engine, jogRef, translucent }: { engine: ChickenEngine; jogRef: React.MutableRefObject<Stick | null>; translucent: boolean }) {
   const t = useT()
   const { editing } = useTouchLayout()
   const press = useRef<{ pid: number; cx: number; cy: number } | null>(null)
@@ -2866,12 +2870,13 @@ function TouchWheelButton({ engine, jogRef }: { engine: ChickenEngine; jogRef: R
     afterFrames(2, () => { if (turn.current !== t) return; engine.setVirtual("itemWheel", false); afterFrames(1, () => { if (turn.current === t) jogRef.current = null }) })
   }
   return (
-    <button
-      type="button"
-      aria-label={t("Roda")}
-      aria-pressed={down}
-      className={`pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full border-2 font-mono text-[9px] uppercase text-white/80 ${down ? "border-white/70 bg-white/35" : "border-white/30 bg-white/10"}`}
-      style={{ touchAction: "none" }}
+    <ArcadeButton
+      label={t("Roda")}
+      size={48}
+      tone="wheel"
+      down={down}
+      translucent={translucent}
+      textButton
       onPointerDown={e => {
         e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId)
         const r = e.currentTarget.getBoundingClientRect()
@@ -2883,10 +2888,9 @@ function TouchWheelButton({ engine, jogRef }: { engine: ChickenEngine; jogRef: R
       onPointerUp={lift}
       onPointerCancel={lift}
       onLostPointerCapture={lift}
-      onContextMenu={e => e.preventDefault()}
     >
       {t("Roda")}
-    </button>
+    </ArcadeButton>
   )
 }
 
@@ -2896,7 +2900,7 @@ function TouchWheelButton({ engine, jogRef }: { engine: ChickenEngine; jogRef: R
 // middle, it holds); it comes out when the finger lifts, wherever it is.
 type PunchDrawing = { turn: number | null; up: boolean; dx: number; dy: number }
 type PunchDraw = React.MutableRefObject<PunchDrawing | null>
-function TouchPunchButton({ engine, drawRef }: { engine: ChickenEngine; drawRef: PunchDraw }) {
+function TouchPunchButton({ engine, drawRef, translucent }: { engine: ChickenEngine; drawRef: PunchDraw; translucent: boolean }) {
   const t = useT()
   const { editing } = useTouchLayout()
   const press = useRef<{ pid: number; cx: number; cy: number; r: number; out: boolean; last: number | null; turn: number } | null>(null)
@@ -2928,12 +2932,13 @@ function TouchPunchButton({ engine, drawRef }: { engine: ChickenEngine; drawRef:
     afterFrames(2, () => { if (turn.current === t) engine.setVirtual("melee", false) })
   }
   return (
-    <button
-      type="button"
-      aria-label={t("Punch")}
-      aria-pressed={down}
-      className={`pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full border-2 font-mono text-[9px] uppercase text-white/80 ${down ? "border-white/70 bg-white/35" : "border-white/30 bg-white/10"}`}
-      style={{ touchAction: "none" }}
+    <ArcadeButton
+      label={t("Punch")}
+      size={48}
+      tone="melee"
+      down={down}
+      translucent={translucent}
+      textButton
       onPointerDown={e => {
         e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId)
         const r = e.currentTarget.getBoundingClientRect()
@@ -2944,10 +2949,9 @@ function TouchPunchButton({ engine, drawRef }: { engine: ChickenEngine; drawRef:
       onPointerUp={lift}
       onPointerCancel={lift}
       onLostPointerCapture={lift}
-      onContextMenu={e => e.preventDefault()}
     >
       {t("Punch")}
-    </button>
+    </ArcadeButton>
   )
 }
 
@@ -2957,7 +2961,7 @@ function TouchPunchButton({ engine, drawRef }: { engine: ChickenEngine; drawRef:
 // throw leaves when the finger lifts, wherever it is.
 const afterFrames = (n: number, fn: () => void) => { if (n <= 0) fn(); else requestGameFrame(() => afterFrames(n - 1, fn)) }
 
-function TouchThrowButton({ engine, aimRef }: { engine: ChickenEngine; aimRef: React.MutableRefObject<Stick | null> }) {
+function TouchThrowButton({ engine, aimRef, translucent }: { engine: ChickenEngine; aimRef: React.MutableRefObject<Stick | null>; translucent: boolean }) {
   const t = useT()
   const { editing } = useTouchLayout()
   const press = useRef<{ pid: number; cx: number; cy: number; r: number; out: boolean } | null>(null)
@@ -2994,12 +2998,13 @@ function TouchThrowButton({ engine, aimRef }: { engine: ChickenEngine; aimRef: R
     afterFrames(2, () => { if (turn.current !== t) return; engine.setVirtual("throw", false); clearAim(2) })
   }
   return (
-    <button
-      type="button"
-      aria-label={t("Throw")}
-      aria-pressed={down}
-      className={`pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full border-2 font-mono text-[9px] uppercase text-white/80 ${down ? "border-white/70 bg-white/35" : "border-white/30 bg-white/10"}`}
-      style={{ touchAction: "none" }}
+    <ArcadeButton
+      label={t("Throw")}
+      size={48}
+      tone="throw"
+      down={down}
+      translucent={translucent}
+      textButton
       onPointerDown={e => {
         e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId)
         const r = e.currentTarget.getBoundingClientRect()
@@ -3010,10 +3015,9 @@ function TouchThrowButton({ engine, aimRef }: { engine: ChickenEngine; aimRef: R
       onPointerUp={lift}
       onPointerCancel={lift}
       onLostPointerCapture={lift}
-      onContextMenu={e => e.preventDefault()}
     >
       {t("Throw")}
-    </button>
+    </ArcadeButton>
   )
 }
 

@@ -850,22 +850,23 @@ test('Shift esq. leaves Pegar (20/11): only the previous default E + Shift esq. 
   } finally { if (previous === undefined) delete globalThis.window; else globalThis.window = previous }
 })
 
-test('Tela serve como mira starts on and the aim stick hidden; both are saved and in the defaults file', () => {
+test('Tela serve como mira and aim stick start on, Transluscent buttons starts off; all are saved and in the defaults file', () => {
   const previous = globalThis.window
   try {
     const d = controls.defaultChickenControls()
     assert.equal(d.touchScreenAim, true)
-    assert.equal(d.touchAimStick, false)
+    assert.equal(d.touchAimStick, true)
+    assert.equal(d.touchTranslucent, false)
     const file = controls.chickenControlsDefaultsFile(d)
-    assert.equal(file.touchScreenAim, true); assert.equal(file.touchAimStick, false)
-    let raw = JSON.stringify({ touchScreenAim: false, touchAimStick: true })
+    assert.equal(file.touchScreenAim, true); assert.equal(file.touchAimStick, true); assert.equal(file.touchTranslucent, false)
+    let raw = JSON.stringify({ touchScreenAim: false, touchAimStick: false, touchTranslucent: true })
     globalThis.window = { localStorage: { getItem: () => raw } }
     const c = controls.loadChickenControls()
-    assert.equal(c.touchScreenAim, false); assert.equal(c.touchAimStick, true)
+    assert.equal(c.touchScreenAim, false); assert.equal(c.touchAimStick, false); assert.equal(c.touchTranslucent, true)
     // a save from before them: the defaults
     raw = JSON.stringify({ touch: 'on' })
     const old = controls.loadChickenControls()
-    assert.equal(old.touchScreenAim, true); assert.equal(old.touchAimStick, false)
+    assert.equal(old.touchScreenAim, true); assert.equal(old.touchAimStick, true); assert.equal(old.touchTranslucent, false)
   } finally { if (previous === undefined) delete globalThis.window; else globalThis.window = previous }
 })
 
