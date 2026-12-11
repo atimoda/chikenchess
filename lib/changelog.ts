@@ -10,14 +10,14 @@ const RECENT = [
     title: 'Controles mobile estilo fightstick: botões físicos com borda fina e efeito de afundar ao apertar, manetes de movimentação e de Atirar (à direita, ligada por padrão) com base compacta e haste metálica visível, e opção “Transluscent buttons”; cabeçalho do Pátio mais limpo: botão do globo dentro de Playgrounds, botão Online/Local com texto branco, setas de trocar lobby ocultas por enquanto e Escalas agora como aba do Modo editor junto de Camadas, Grade, Pátio e Câmera',
     groups: [
       { title: 'Controles de toque', items: [
-        'Novo visual padrão dos controles na tela (globo e todas as cenas do Pátio), inspirado em controle arcade de luta: botões coloridos com aro escuro fino e tampa abaulada que afunda para dentro enquanto apertados.',
+        'Novo visual padrão dos controles na tela (globo e todas as cenas do Pátio), inspirado em controle arcade de luta: botões coloridos com aro escuro fino, rótulo textual (Correr, Sentar, Pular, Punch, Throw, Roda, Pegar) e tampa abaulada que afunda para dentro enquanto apertados.',
         'Manete de movimentação à esquerda com base compacta, anel deslizante e haste metálica cromada visível que inclina e acompanha o arraste da bola vermelha.',
         'Manete de mira/Atirar à direita ligada por padrão no Pátio, no mesmo estilo fightstick com bola dourada e anel de disparo (pode ser ocultada em Controles → Touch Controls → Exibir analógico touch de mira).',
         'Nova opção “Transluscent buttons” em Controles → Touch Controls (desligada por padrão, salva no navegador e nos padrões do jogo) para voltar instantaneamente à aparência translúcida anterior.',
       ] },
       { title: 'Pátio: cabeçalho e Modo editor', items: [
         'Botão Voltar ao globo saiu do cabeçalho e foi para o topo do painel Playgrounds, à esquerda do botão de fechar, com ícone do globo branco.',
-        'Botão do lobby (Online/Local) agora usa fonte branca sem transparência, e os botões de Lobby anterior e Próximo lobby ficam ocultos por enquanto.',
+        'Botão do lobby (Online/Local) agora usa fonte branca sem transparência e fica na primeira posição (à esquerda de Playgrounds); os botões de Editar e Chat passam para a direita do título do Pátio, e as setas de Lobby anterior e Próximo lobby ficam ocultas por enquanto.',
         'Os botões de Camadas, Grade, Configurações do Pátio, Câmera de Mira e Escalas saíram do cabeçalho; Escalas passou a fazer parte das abas do painel Modo editor, no mesmo formato dos demais painéis.',
       ] },
     ],

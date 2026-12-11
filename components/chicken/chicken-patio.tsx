@@ -1001,9 +1001,18 @@ export function ChickenPatio() {
       <div aria-hidden="true" data-chicken-ignore className={cn("absolute inset-x-0 top-0 z-[120] h-14", !dock.top && "mobile:h-11")} style={headerTop} />
       <header className={cn("pointer-events-none @container absolute inset-x-0 top-0 z-[206] flex items-center gap-(--header-gap) bg-transparent px-4 py-2.5 [--header-gap:0.5rem] mobile:p-1 mobile:[--header-gap:0.25rem] [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] [&>*]:pointer-events-auto", dock.top > 0 && "h-14 bg-[#05060c]")} style={{ "--city-neon": "var(--primary)", ...headerTop } as React.CSSProperties}>
         {/* on a phone or tablet (the mobile variant) the buttons are 4px apart, and 4px from the screen's edges */}
-        {/* on a wide screen (the header's own width, so the docked Modo editor counts) three groups: this one, the
-            centered one (Editar to Grade de blocos) and the rest; on a narrower one, the same row as on a phone */}
+        {/* on a wide screen (the header's own width, so the docked Modo editor counts) two groups: left (Lobby,
+            Playgrounds, Salvar, título, Editar, Chat) and right (Catálogo to Tela cheia) */}
         <div className="contents pointer-events-none! [&>*]:pointer-events-auto @min-[1100px]:flex @min-[1100px]:min-w-0 @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:gap-(--header-gap)">
+        {/* the lobby switcher and the players, first on the left */}
+        <LobbySwitcher mode={lobby?.mode ?? "local"} status={net.status} browsers={net.info?.players.length ?? 0} roomId={net.info?.roomId ?? null} players={playersHere} open={playersOpen} onToggle={() => setPlayersOpen(v => !v)} onStatus={setToast} onSwitch={target => {
+          // the other lobby's Pátio opens, and its room is the one joined
+          setRoomInUrl(target.roomId)
+          roomFor.current = target.patioId
+          void leavePatioOnline()
+          if ((patio?.id ?? "default") === target.patioId) void joinPatioOnline({ roomId: target.roomId, name: myName, chickens: localCount, looks: myLooks }).then(r => { if (!r.ok) setToast(r.reason) })
+          else openPatioLobby(target.patioId === "default" ? null : target.patioId)
+        }} />
         <button type="button" aria-label={t("Playgrounds")} aria-pressed={openOpen} title={t("Playgrounds")} onClick={() => setOpenOpen(v => !v)} className={cn("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", openOpen ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
           <FolderOpen className="h-4 w-4" />
         </button>
@@ -1015,21 +1024,7 @@ export function ChickenPatio() {
           <span className="truncate" title={patioName}>{patioName}</span>
           {patio?.dirty && <span className="shrink-0 text-[11px] font-normal text-[#93a79a]"> {t("(não salvo)")}</span>}
         </h1>
-        {/* the lobby switcher and the players, right after the Pátio's name */}
-        <LobbySwitcher mode={lobby?.mode ?? "local"} status={net.status} browsers={net.info?.players.length ?? 0} roomId={net.info?.roomId ?? null} players={playersHere} open={playersOpen} onToggle={() => setPlayersOpen(v => !v)} onStatus={setToast} onSwitch={target => {
-          // the other lobby's Pátio opens, and its room is the one joined
-          setRoomInUrl(target.roomId)
-          roomFor.current = target.patioId
-          void leavePatioOnline()
-          if ((patio?.id ?? "default") === target.patioId) void joinPatioOnline({ roomId: target.roomId, name: myName, chickens: localCount, looks: myLooks }).then(r => { if (!r.ok) setToast(r.reason) })
-          else openPatioLobby(target.patioId === "default" ? null : target.patioId)
-        }} />
-        </div>
-        {/* on a phone the buttons scroll sideways instead of pushing the avatar off screen */}
-        <div className="ml-auto flex min-w-0 items-center gap-(--header-gap) overflow-x-auto [&>*]:shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @min-[1100px]:contents">
-        {/* centered on the screen; when it does not fit, one button's room from the rest */}
-        <div className="contents [&>*]:shrink-0 @min-[1100px]:mx-7 @min-[1100px]:flex @min-[1100px]:shrink-0 @min-[1100px]:items-center @min-[1100px]:gap-(--header-gap)">
-        <div className="relative">
+        <div className="relative shrink-0">
           <button
             type="button"
             aria-label={t("Modo editor")}
@@ -1053,6 +1048,8 @@ export function ChickenPatio() {
         </div>
         <ChickenChatButton open={chatOpen} onToggle={() => setChatOpen(v => !v)} />
         </div>
+        {/* on a phone the buttons scroll sideways instead of pushing the avatar off screen */}
+        <div className="ml-auto flex min-w-0 items-center gap-(--header-gap) overflow-x-auto [&>*]:shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @min-[1100px]:contents">
         <div className="contents [&>*]:shrink-0 [&>*]:pointer-events-auto @min-[1100px]:pointer-events-none! @min-[1100px]:flex @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:justify-end @min-[1100px]:gap-(--header-gap)">
         <button type="button" aria-label={t("Catálogo")} aria-pressed={catalogOpen} title={t("Catálogo: aliens, almas e pássaros")} onClick={() => { setCatalogOpen(v => !v); setItemsOpen(false); setPqOpen(false); setScalesOpen(false) }} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", catalogOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
           <BookOpen className="h-4 w-4" />

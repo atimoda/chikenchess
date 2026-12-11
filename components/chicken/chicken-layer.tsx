@@ -3,7 +3,7 @@
 // Player chicken layer: mounts the chicken engine above everything on the screen and, on touch
 // devices, the on-screen controls (stick on the left, round jump / brood / run buttons on the right).
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
-import { ChevronsUp, Egg, Footprints, Gamepad2 } from "lucide-react"
+import { Gamepad2 } from "lucide-react"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
 import { ChickFlock } from "./chick-flock"
 import { getChickenConfig, refreshChickenConfig, subscribeChickenConfig } from "@/lib/chicken/config"
@@ -325,7 +325,7 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
   useEffect(() => { if (editing) { padReset(); set("run", false); set("down", false); set("jump", false); pointerId.current = null; centre() } }, [editing])
   useEffect(() => () => { apply({}); setTouchMoveStick(null); PAD_ACTIONS.forEach(a => set(a, false)) }, [])
 
-  const pad = (action: PadAction, label: string, size: number, icon: ReactNode) => (
+  const pad = (action: PadAction, label: string, size: number) => (
     <Movable id={action} className="relative">
       <ArcadeButton
         label={label}
@@ -333,6 +333,7 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
         tone={action}
         down={shown.has(action)}
         translucent={translucent}
+        textButton
         buttonRef={el => { buttons.current[action] = el }}
         onPointerDown={padDown(action)}
         onPointerMove={padMove}
@@ -340,7 +341,7 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
         onPointerCancel={padUp}
         onLostPointerCapture={padUp}
       >
-        {icon}
+        {label}
       </ArcadeButton>
     </Movable>
   )
@@ -364,9 +365,9 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
       </Movable>
       {/* buttons in one row, centred on the stick's vertical centre */}
       <div className="absolute flex items-center gap-3" style={{ right: 20, bottom, height: STICK }}>
-        {pad("run", t("Correr"), 54, <Footprints className="h-6 w-6" />)}
-        {pad("down", t("Chocar"), 54, <Egg className="h-6 w-6" />)}
-        {pad("jump", t("Pular"), 68, <ChevronsUp className="h-8 w-8" />)}
+        {pad("run", t("Correr"), 54)}
+        {pad("down", t("Sentar"), 54)}
+        {pad("jump", t("Pular"), 68)}
       </div>
     </div>
   )
