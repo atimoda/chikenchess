@@ -60,8 +60,6 @@ import { msg, t as tr, useT } from "@/lib/i18n"
 import { stageDockSnapshot, subscribeStageInset } from "@/lib/stage-size"
 import { worldPointOnStage } from "@/lib/pigchicken/live-camera"
 import { isChickenControlsListening, loadChickenControls } from "@/lib/chicken/controls"
-import { Button } from "@/components/ui/button"
-import { GlobeGridIcon } from "@/components/game-presentation"
 import { FpsCounter } from "@/components/fps-preferences"
 import { clearSceneryWind } from "@/lib/pigchicken/scenery-wind"
 import type { ChickenEngine } from "@/lib/chicken/engine"
@@ -80,7 +78,7 @@ import { VolumeButton } from "@/components/pigchicken/volume-panel"
 import { FloatingPanel } from "@/components/ui/floating-panel"
 import { CAMERA_MODES } from "@/lib/pigchicken/camera"
 import { PatioEditor, type PanelShortcut } from "@/components/pigchicken/patio-editor"
-import { LayerEyes, LayersPanel, usePatioLayers } from "@/components/pigchicken/layer-eyes"
+import { LayersPanel, usePatioLayers } from "@/components/pigchicken/layer-eyes"
 import type { PatioLayers } from "@/lib/pigchicken/patio-layers"
 import { MusicZonesLayer } from "@/components/pigchicken/music-zones-layer"
 import { withSceneZone } from "@/lib/pigchicken/sound-zones"
@@ -993,6 +991,8 @@ export function ChickenPatio() {
     { key: "patio", label: t("Pátio"), title: t("Configurações do Pátio"), icon: Sun, open: settingsOpen, setOpen: setSettingsOpen,
       panel: <PatioSettingsPanel layout={patio.layout} screens={screens} canEdit={access.canEdit} onChange={changeLayout} onClose={() => setSettingsOpen(false)} /> },
     { key: "camera", label: t("Câmera"), title: t("Câmera de Mira"), icon: Crosshair, open: pqOpen, setOpen: setPqOpen, panel: cameraPanel },
+    { key: "scales", label: t("Escalas"), title: t("Escalas dos instrumentos"), icon: Music, open: scalesOpen, setOpen: setScalesOpen,
+      panel: <ScalesPanel onClose={() => setScalesOpen(false)} /> },
   ]
   return (
     <main data-disable-text-selection className="fixed inset-0 overflow-hidden bg-[#05060c] text-[#dfe8df]" style={mainStyle}>
@@ -1004,20 +1004,6 @@ export function ChickenPatio() {
         {/* on a wide screen (the header's own width, so the docked Modo editor counts) three groups: this one, the
             centered one (Editar to Grade de blocos) and the rest; on a narrower one, the same row as on a phone */}
         <div className="contents pointer-events-none! [&>*]:pointer-events-auto @min-[1100px]:flex @min-[1100px]:min-w-0 @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:gap-(--header-gap)">
-        {/* the same Globe button as the chess matches' header; here it asks before leaving */}
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label={t("Voltar ao globo")}
-          aria-haspopup="dialog"
-          aria-expanded={globeAsk}
-          title={t("Voltar ao globo")}
-          onClick={() => setGlobeAsk(v => !v)}
-          className="shrink-0 text-[var(--city-neon)] hover:text-white hover:bg-[var(--city-neon)] hover:border-[var(--city-neon)] hover:shadow-[0_0_10px_var(--city-neon)] active:bg-black/70 active:text-[var(--city-neon)] active:border-[var(--city-neon)] focus-visible:text-[var(--city-neon)] transition-all"
-        >
-          <GlobeGridIcon maskId="patio" />
-        </Button>
         <button type="button" aria-label={t("Playgrounds")} aria-pressed={openOpen} title={t("Playgrounds")} onClick={() => setOpenOpen(v => !v)} className={cn("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", openOpen ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
           <FolderOpen className="h-4 w-4" />
         </button>
@@ -1065,25 +1051,11 @@ export function ChickenPatio() {
             </div>
           )}
         </div>
-        <LayerEyes {...patioLayers} open={layersOpen} onOpenChange={setLayersOpen} onSave={saveLayers} />
         <ChickenChatButton open={chatOpen} onToggle={() => setChatOpen(v => !v)} />
-        <button type="button" aria-label={t("Configurações do Pátio")} aria-pressed={settingsOpen} title={t("Configurações do Pátio")} onClick={() => setSettingsOpen(v => !v)} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", settingsOpen ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
-          <Sun className="h-4 w-4" />
-        </button>
-        {/* the Grade de blocos: for whoever may change it and, while it is on, for everyone (the grid lit: it is on) */}
-        {(access.canEdit || !!mineParams) && <button type="button" aria-label={t("Grade de blocos")} aria-pressed={gridOpen} title={t("Grade de blocos")} onClick={() => setGridOpen(v => !v)} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", gridOpen ? "border-[#ffd166]" : "border-white/15", mineParams ? "text-[#ffd166]" : gridOpen ? "text-white" : "text-[#b9c7b9]")}>
-          <Grid3x3 className="h-4 w-4" />
-        </button>}
         </div>
         <div className="contents [&>*]:shrink-0 [&>*]:pointer-events-auto @min-[1100px]:pointer-events-none! @min-[1100px]:flex @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:justify-end @min-[1100px]:gap-(--header-gap)">
-        <button type="button" aria-label={t("Escalas")} aria-pressed={scalesOpen} title={t("Escalas dos instrumentos")} onClick={() => { setScalesOpen(v => !v); setItemsOpen(false); setPqOpen(false); setCatalogOpen(false) }} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", scalesOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
-          <Music className="h-4 w-4" />
-        </button>
         <button type="button" aria-label={t("Catálogo")} aria-pressed={catalogOpen} title={t("Catálogo: aliens, almas e pássaros")} onClick={() => { setCatalogOpen(v => !v); setItemsOpen(false); setPqOpen(false); setScalesOpen(false) }} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", catalogOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
           <BookOpen className="h-4 w-4" />
-        </button>
-        <button type="button" aria-label={t("Câmera de Mira")} aria-pressed={pqOpen} title={t("Câmera de Mira")} onClick={() => { setPqOpen(v => !v); setItemsOpen(false); setCatalogOpen(false); setScalesOpen(false) }} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", pqOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
-          <Crosshair className="h-4 w-4" />
         </button>
         <button type="button" aria-label={t("Controles")} title={t("Controles")} onClick={() => setControlsOpen(v => !v)} className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-[#b9c7b9] transition-colors hover:border-primary hover:text-white">
           <Gamepad2 className="h-4 w-4" />
@@ -1194,9 +1166,11 @@ export function ChickenPatio() {
           onOpen={switchLobby} onNew={startNewPatio} onLogin={online.openLogin}
           onDeleted={async id => { if (id === patio?.id) await switchLobby(null, false); forgetPatio(id) }}
           onFavoriteCurrent={pl.favorite} refreshKey={listRefresh}
+          onGlobe={() => setGlobeAsk(v => !v)} globeOpen={globeAsk}
           onClose={() => setOpenOpen(false)}
         />
       )}
+      {layersOpen && <LayersPanel {...patioLayers} onSave={saveLayers} onClose={() => setLayersOpen(false)} />}
       {mineParams && <MineRoundEnd players={[{ id: "p1", name: meName ?? "Player 1", color: colors.p1 }, ...others.map(p => ({ id: p.id as string, name: p.name, color: colors[p.id] ?? PLAYER_COLORS[0] })), ...mineNetPlayers]} onReset={canResetGrid ? mine.reset : undefined} />}
       {settingsOpen && patio && <PatioSettingsPanel layout={patio.layout} screens={screens} canEdit={access.canEdit} onChange={changeLayout} onClose={() => setSettingsOpen(false)} />}
       {gridOpen && patio && <MineGridPanel layout={patio.layout} canEdit={access.canEdit} canGrid={canGrid} onResetGrid={mineParams && canResetGrid ? mine.reset : undefined} onChange={changeLayout} onClose={() => setGridOpen(false)} />}

@@ -114,7 +114,7 @@ export function LocalChickens({ players, lead, groundHeight, engines }: {
 // The "Local (n)" / "Online (n)" button (n: the players in this lobby) opens and closes the Players panel; beside it,
 // two buttons of their own go back / forward through the public lobbies on the game server, in the order they opened;
 // going to another one leaves this lobby, and every local player of this computer goes along (onSwitch)
-export function LobbySwitcher({ mode, status, browsers, roomId, players, open, onToggle, onStatus, onSwitch }: { mode: LobbyMode; status: NetStatus; browsers: number; roomId: string | null; players: number; open: boolean; onToggle: () => void; onStatus: (text: string) => void; onSwitch: (lobby: NetLobby) => void }) {
+export function LobbySwitcher({ mode, status, browsers, roomId, players, open, onToggle, onStatus, onSwitch, showArrows = false }: { mode: LobbyMode; status: NetStatus; browsers: number; roomId: string | null; players: number; open: boolean; onToggle: () => void; onStatus: (text: string) => void; onSwitch: (lobby: NetLobby) => void; showArrows?: boolean }) {
   const t = useT()
   // the connection icon's numbers show on its hover, without the button's title over them
   const [onIcon, setOnIcon] = useState(false)
@@ -132,12 +132,12 @@ export function LobbySwitcher({ mode, status, browsers, roomId, players, open, o
   const hint = online ? t("lobbies públicos em ordem de abertura") : t("só no modo online")
   return (
     <>
-      <button type="button" aria-label={t("Lobby anterior")} title={t("Lobby anterior: {hint}", { hint })} onClick={() => void go(-1)} className={arrow}><ChevronLeft className="h-4 w-4" /></button>
-      <button type="button" aria-label={t("Players e lobby")} aria-pressed={open} title={onIcon ? undefined : t("Players e lobby")} onClick={onToggle} className={cn("inline-flex h-9 shrink-0 items-center rounded-md border px-2.5 font-mono text-[10px] uppercase tracking-wider transition-colors hover:border-primary hover:text-white", open ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
+      {showArrows && <button type="button" aria-label={t("Lobby anterior")} title={t("Lobby anterior: {hint}", { hint })} onClick={() => void go(-1)} className={arrow}><ChevronLeft className="h-4 w-4" /></button>}
+      <button type="button" aria-label={t("Players e lobby")} aria-pressed={open} title={onIcon ? undefined : t("Players e lobby")} onClick={onToggle} className={cn("inline-flex h-9 shrink-0 items-center rounded-md border px-2.5 font-mono text-[10px] uppercase tracking-wider text-white transition-colors hover:border-primary", open ? "border-primary" : "border-white/15")}>
         <NetSignal status={status} online={online} browsers={browsers} onHover={setOnIcon} />
         {online ? t("Online") : t("Local")} ({players})
       </button>
-      <button type="button" aria-label={t("Próximo lobby")} title={t("Próximo lobby: {hint}", { hint })} onClick={() => void go(1)} className={arrow}><ChevronRight className="h-4 w-4" /></button>
+      {showArrows && <button type="button" aria-label={t("Próximo lobby")} title={t("Próximo lobby: {hint}", { hint })} onClick={() => void go(1)} className={arrow}><ChevronRight className="h-4 w-4" /></button>}
     </>
   )
 }

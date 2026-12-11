@@ -9,8 +9,8 @@ import { StepSelect } from "@/components/ui/step-select"
 import { PatioRange } from "@/components/ui/patio-range"
 import { ResetArrow } from "@/components/ui/reset-arrow"
 import { cn } from "@/lib/utils"
-import { FloatingPanel } from "@/components/ui/floating-panel"
-import { useEffect, useState } from "react"
+import { FloatingPanel, PanelInline } from "@/components/ui/floating-panel"
+import { useContext, useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { SaveToGameButton } from "@/components/admin/save-to-game-button"
 import { saveDefaultScales } from "@/lib/admin/game-defaults-client"
@@ -25,6 +25,7 @@ import { useTuningVersion } from "@/hooks/use-game-defaults"
 
 export function ScalesPanel({ onClose }: { onClose: () => void }) {
   const t = useT()
+  const inline = Boolean(useContext(PanelInline))
   const [scales, setScales] = useState<Record<InstrumentScaleId, ScaleParams>>(DEFAULT_SCALES)
   const [sel, setSel] = useState<InstrumentScaleId>("primary")
   const [open, setOpen] = useState<Record<string, boolean>>({ Standby: true, Forma: true, "Notas giratórias": true })
@@ -46,16 +47,16 @@ export function ScalesPanel({ onClose }: { onClose: () => void }) {
   const metas = SCALE_PARAM_META.filter(m => scaleParamApplies(m, sel))
   return (
     <FloatingPanel id="pigchicken-scales" aria-label={t("Escalas")} initial={(vw, vh) => ({ x: 12, y: 64, w: Math.min(360, vw - 24), h: Math.min(560, vh - 104) })} minW={260} className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
-      <div data-drag-handle className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
+      <div data-drag-handle={inline ? undefined : ""} className={cn("flex items-center gap-2 border-b border-white/10", inline ? "pb-2.5" : "px-4 py-2.5")}>
         <StepSelect aria-label={t("Escala")} value={sel} onChange={e => setSel(e.target.value as InstrumentScaleId)} className="h-8 min-w-0 flex-1 rounded-md border border-white/15 bg-[#0b110e] px-2 text-sm text-white">
           {INSTRUMENT_SCALE_IDS.map(id => <option key={id} value={id}>{t(INSTRUMENT_SCALES[id].label)}</option>)}
         </StepSelect>
         <button type="button" onClick={() => { { const next = structuredClone(scales); next[sel] = structuredClone(base); saveScaleParams(next); setScales(next) }; if (sel === "drums") saveDrumKit(structuredClone(DEFAULT_KIT)) }} title={t("Volta esta escala para os valores padrão")} className="h-8 rounded-md border border-white/20 px-2 hover:border-primary">{t("Padrão")}</button>
-        <button type="button" aria-label={t("Fechar escalas")} onClick={onClose} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
+        {!inline && <button type="button" aria-label={t("Fechar escalas")} onClick={onClose} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>}
       </div>
       {/* the scale's drawing, above the numbers and out of their scroll */}
-      {sel !== "drums" && <ScalePreview scale={sel} params={sc} className="max-h-[340px] min-h-[200px] w-full shrink-0 basis-1/2 touch-none border-b border-white/10 bg-black/30" />}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {sel !== "drums" && <ScalePreview scale={sel} params={sc} className={cn("w-full shrink-0 touch-none border-b border-white/10 bg-black/30", inline ? "h-[210px]" : "max-h-[340px] min-h-[200px] basis-1/2")} />}
+      <div className={inline ? "min-h-0 flex-1" : "min-h-0 flex-1 overflow-y-auto"}>
       <LockedFieldset>
         {/* the Bateria's setup: where each piece sits and its shortcuts */}
         {sel === "drums" && (

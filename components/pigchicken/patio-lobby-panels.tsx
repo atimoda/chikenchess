@@ -10,6 +10,7 @@
 import { StepSelect } from "@/components/ui/step-select"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Award, Copy, Crown, FolderOpen, Home, Loader2, Plus, Save, Star, Trash2, X } from "lucide-react"
+import { GlobeGridIcon } from "@/components/game-presentation"
 import { FloatingPanel } from "@/components/ui/floating-panel"
 import { PatioDisclosure } from "@/components/ui/patio-disclosure"
 import { cn } from "@/lib/utils"
@@ -33,12 +34,13 @@ const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR"
 export type PatioRole = "Criador" | "Padrinho" | "Editou" | "Jogou"
 export type PatioPersonCard = PatioPerson & { roles: PatioRole[] }
 
-function PanelHead({ title, icon, onClose }: { title: string; icon: React.ReactNode; onClose: () => void }) {
+function PanelHead({ title, icon, extra, onClose }: { title: string; icon: React.ReactNode; extra?: React.ReactNode; onClose: () => void }) {
   const tr = useT()
   return (
     <div data-drag-handle className="flex shrink-0 items-center gap-2">
       {icon}
       <h2 className="flex-1 text-sm text-white">{title}</h2>
+      {extra}
       <button type="button" aria-label={tr("Fechar")} onClick={onClose} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
     </div>
   )
@@ -223,7 +225,7 @@ function sortRows(rows: PatioLobbyInfo[], sort: Sort, live: PatioLiveCounts) {
   return [...rows].sort(by[sort])
 }
 
-export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNew, onLogin, onDeleted, onFavoriteCurrent, onClose, refreshKey = 0 }: {
+export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNew, onLogin, onDeleted, onFavoriteCurrent, onGlobe, globeOpen = false, onClose, refreshKey = 0 }: {
   currentId: string | null
   // changes when the open Pátio reaches the database for the first time or gets a name: the lists are read again
   // (only while this panel is open: closed, it is not mounted and asks nothing)
@@ -237,6 +239,8 @@ export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNe
   onDeleted: (id: string) => void | Promise<void>
   // the star on the open Pátio's row goes through its own state, so the Salvar panel shows it too
   onFavoriteCurrent: (on: boolean) => Promise<void>
+  onGlobe?: () => void
+  globeOpen?: boolean
   onClose: () => void
 }) {
   const tr = useT()
@@ -321,7 +325,24 @@ export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNe
 
   return (
     <FloatingPanel id="patio-open" aria-label={tr("Playgrounds")} initial={(vw, vh) => ({ x: Math.max(12, vw - Math.min(580, vw - 24) - 12), y: 64, w: Math.min(580, vw - 24), h: Math.min(720, vh - 80) })} bodyClassName={panelBody} className={panelCls}>
-      <PanelHead title={tr("Playgrounds")} icon={<FolderOpen className="h-4 w-4 text-[#ffd166]" />} onClose={onClose} />
+      <PanelHead
+        title={tr("Playgrounds")}
+        icon={<FolderOpen className="h-4 w-4 text-[#ffd166]" />}
+        extra={onGlobe && (
+          <button
+            type="button"
+            aria-label={tr("Voltar ao globo")}
+            aria-haspopup="dialog"
+            aria-expanded={globeOpen}
+            title={tr("Voltar ao globo")}
+            onClick={onGlobe}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 text-white transition-colors hover:border-primary hover:bg-primary/15"
+          >
+            <GlobeGridIcon maskId="patio" className="h-4 w-4" />
+          </button>
+        )}
+        onClose={onClose}
+      />
       <div className="flex shrink-0 gap-2">
         <button type="button" aria-expanded={generator} onClick={() => setGenerator(v => !v)} className={cn(btn, "h-9 flex-1 justify-start border-[#ffd166] text-[#ffd166]", generator && "bg-[#ffd166]/15")}><Plus className="h-4 w-4" /> {tr("Novo Pátio")}</button>
       </div>
