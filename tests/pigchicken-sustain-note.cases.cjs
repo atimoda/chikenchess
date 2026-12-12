@@ -311,3 +311,58 @@ test('Fôlego off (0): the magazine counts notes, one per note started', () => {
   wait(c, 1)
   assert.equal(c.held.ammo, DEFAULT_ITEMS.trumpet.mag - 1)
 })
+
+test('bendVelocity: bending up curves upward on both sides, down curves downward, keeping speed and capping angle', () => {
+  const same = sn.bendVelocity(150, 0, 0)
+  assert.deepEqual(same, { vx: 150, vy: 0 })
+  // shooting right: +bend curves up (vy < 0), -bend curves down (vy > 0)
+  const rUp = sn.bendVelocity(150, 0, 2)
+  assert.ok(rUp.vy < -50 && Math.abs(Math.hypot(rUp.vx, rUp.vy) - 150) < 1e-6)
+  const rDown = sn.bendVelocity(150, 0, -2)
+  assert.ok(rDown.vy > 50 && Math.abs(Math.hypot(rDown.vx, rDown.vy) - 150) < 1e-6)
+  // shooting left: +bend still curves up (vy < 0), -bend curves down (vy > 0)
+  const lUp = sn.bendVelocity(-150, 0, 2)
+  assert.ok(lUp.vy < -50 && lUp.vx < 0 && Math.abs(Math.hypot(lUp.vx, lUp.vy) - 150) < 1e-6)
+  const lDown = sn.bendVelocity(-150, 0, -2)
+  assert.ok(lDown.vy > 50 && lDown.vx < 0 && Math.abs(Math.hypot(lDown.vx, lDown.vy) - 150) < 1e-6)
+  // extreme bend is capped at BEND_MAX_DEG
+  const cap = sn.bendVelocity(150, 0, 10)
+  const deg = Math.abs(Math.atan2(cap.vy, cap.vx) * 180 / Math.PI)
+  assert.ok(Math.abs(deg - sn.BEND_MAX_DEG) < 1e-6)
+})
+
+test('bend steers the held note projectile inside the same cell, then moves to the new note on cell change', () => {
+  const { c, held } = trumpet({ spreadBase: 0 })
+  c.setAimReach(0.5, 'point')
+  press(c, 0)
+  const [first] = notes(c)
+  const vy0 = first.vy
+  // bend pitch up inside the same cell -> projectile curves upward
+  c.setAimReach(1, 'point')
+  hold(c, 0)
+  assert.ok(first.vy < vy0 - 20, `bending up curves trajectory up (vy ${first.vy} vs ${vy0})`)
+  // bend pitch down inside the same cell -> projectile curves downward
+  c.setAimReach(0, 'point')
+  hold(c, 0)
+  assert.ok(first.vy > vy0 + 20, `bending down curves trajectory down (vy ${first.vy} vs ${vy0})`)
+  const dirBeforeSwitch = Math.atan2(first.vy, first.vx)
+
+  // enter another cell while bent down: first note is released keeping its bent direction, and a second note starts
+  let ang = 0
+  while (held.length < 2 && ang > -1.4) { ang -= 0.08; hold(c, ang) }
+  assert.equal(held.length, 2, 'entered a new cell')
+  assert.equal(first.hold.on, false, 'first note was released')
+  const releasedDir = Math.atan2(first.vy, first.vx)
+  assert.ok(Math.abs(releasedDir - dirBeforeSwitch) < 0.05, 'first note kept its bent trajectory on release')
+
+  const second = notes(c).find(b => b !== first)
+  assert.ok(second?.hold?.on, 'second note is held')
+  const secondVy0 = second.vy
+  // bending now steers ONLY the second note, leaving the first note's velocity untouched
+  const firstVx = first.vx, firstVy = first.vy
+  c.setAimReach(1, 'point')
+  hold(c, ang)
+  assert.equal(first.vx, firstVx)
+  assert.equal(first.vy, firstVy)
+  assert.ok(second.vy < secondVy0 - 20, `bend now curves the new note (vy ${second.vy} vs ${secondVy0})`)
+})

@@ -48,7 +48,7 @@ import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpe
 import { BREATH_DIP, BREATH_TIME, CELL_NOTE, DRONE_NOTE, MOUTH_SHUT, TOOT_DYNAMIC, TOOT_NOTE, breathIn, breathKind, droneDamage, type BreathKind, type Mouth, type NotePart } from './didgeridoo'
 import { sideBend } from './harpejji'
 import { SYNTH_VOICE, synthOpen, synthPatch } from './hand-synth'
-import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
+import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, bendVelocity, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
 import { starPath, starPoint, starCellAt } from './star-grid'
@@ -218,7 +218,7 @@ export type Bullet = {
   float?: { f: GlissFloat; owner: string; ax: number; ay: number; scale: number }
   // a note of the Nota sustentada no clique (lib/pigchicken/sustain-note.ts): on while Atirar holds it (slow, its
   // trail growing); let go, the trail (flat x, y pairs) fades in `fade` s
-  hold?: { on: boolean; trail: number[]; fade: number }
+  hold?: { on: boolean; trail: number[]; fade: number; vx0: number; vy0: number }
 }
 // a spinning note: its orbit, whose it is (the local player) and its number (online, to tell the others it ended).
 // net: another browser's (pid), its ball's middle from that browser's chicken (dx, dy), its orbit's radius and where
@@ -825,8 +825,16 @@ export function createCombat() {
     if (s && s.cell === cell) {
       s.seen = clock
       const side = t.side()
-      const bend = (side === null ? slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1])) : d.slideMax * sideBend(s.a0, noteAngle(), side)) + tremBend + detuneNow() + tuneOf(h, d)
+      const pitchBend = (side === null ? slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1])) : d.slideMax * sideBend(s.a0, noteAngle(), side)) + tremBend
+      const bend = pitchBend + detuneNow() + tuneOf(h, d)
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
+      // the bend curves the held note's own projectile(s) while in the same cell; once the aim moves to another cell,
+      // endSustain frees them along their current bent heading and the bend steers the newly fired note instead
+      for (const b of s.bullets) {
+        if (!b.hold?.on || !bullets.includes(b)) continue
+        const v = bendVelocity(b.hold.vx0, b.hold.vy0, pitchBend)
+        b.vx = v.vx; b.vy = v.vy
+      }
       if (s.voices.length && breathOn(d)) blow(h, d, s, dt)
       // her stance changed while it rings: it swells or fades to the new dynamic (and dips while she breathes in)
       // and on the Synth its sound goes to the new stance's
@@ -906,7 +914,7 @@ export function createCombat() {
       note: { midi: midi + detuneNow(), color, sym: NOTE_SYMBOLS[midi % NOTE_SYMBOLS.length], wave: part.wave ?? d.wave, phase: rand(0, Math.PI * 2), voice },
     }
     b.ring = d.ringNotes
-    if (hold) b.hold = { on: true, trail: [muzzle.x, muzzle.y], fade: 0 }
+    if (hold) b.hold = { on: true, trail: [muzzle.x, muzzle.y], fade: 0, vx0: b.vx, vy0: b.vy }
     bullets.push(b)
     if (netOn && !hold) netShots.push(shotOf(b))
     burst(muzzle.x, muzzle.y, 3, color, 110, 3)
@@ -2498,7 +2506,7 @@ export function createCombat() {
         }
         line(b.x, b.y)
       } else {
-        if (sustained) b.hold = { on: true, trail: [mx, my], fade: 0 }
+        if (sustained) b.hold = { on: true, trail: [mx, my], fade: 0, vx0: b.vx, vy0: b.vy }
         // (a picked note after the first leaves when it sounds: stepPicks)
         if (gap > 0 && turn > 0) { const list = picks.get(active) ?? []; list.push({ b, left: turn * gap, off: a - aimAngle }); picks.set(active, list); continue }
         bullets.push(b); made.push(b)

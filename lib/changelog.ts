@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.28.0',
     date: '11/12/2026',
-    title: 'Controles mobile estilo fightstick: botões físicos com borda fina e efeito de afundar ao apertar, manetes de movimentação e de Atirar (à direita, ligada por padrão) com base compacta e haste metálica visível, e opção “Transluscent buttons”; cabeçalho do Pátio mais limpo: botão do globo dentro de Playgrounds, botão Online/Local com texto branco, setas de trocar lobby ocultas por enquanto e Escalas agora como aba do Modo editor junto de Camadas, Grade, Pátio e Câmera; escala primária invertida verticalmente do lado esquerdo (graves no alto, agudas embaixo)',
+    title: 'Controles mobile estilo fightstick: botões físicos com borda fina e efeito de afundar ao apertar, manetes de movimentação e de Atirar (à direita, ligada por padrão) com base compacta e haste metálica visível, e opção “Transluscent buttons”; cabeçalho do Pátio mais limpo: botão do globo dentro de Playgrounds, botão Online/Local com texto branco, setas de trocar lobby ocultas por enquanto e Escalas agora como aba do Modo editor junto de Camadas, Grade, Pátio e Câmera; escala primária invertida verticalmente do lado esquerdo (graves no alto, agudas embaixo); bend de notas seguradas agora também curva a trajetória do projétil',
     groups: [
       { title: 'Controles de toque', items: [
         'Novo visual padrão dos controles na tela (globo e todas as cenas do Pátio), inspirado em controle arcade de luta: botões coloridos com aro escuro fino, rótulo textual (Correr, Sentar, Pular, Punch, Throw, Roda, Pegar) e tampa abaulada que afunda para dentro enquanto apertados.',
@@ -20,8 +20,9 @@ const RECENT = [
         'Botão do lobby (Online/Local) agora usa fonte branca sem transparência e fica na primeira posição (à esquerda de Playgrounds); os botões de Editar e Chat passam para a direita do título do Pátio, e as setas de Lobby anterior e Próximo lobby ficam ocultas por enquanto.',
         'Os botões de Camadas, Grade, Configurações do Pátio, Câmera de Mira e Escalas saíram do cabeçalho; Escalas passou a fazer parte das abas do painel Modo editor, no mesmo formato dos demais painéis.',
       ] },
-      { title: 'Pátio: Escala primária', items: [
+      { title: 'Pátio: Escala primária e bend', items: [
         'O lado esquerdo do leque da Escala primária agora é invertido verticalmente: notas mais graves no alto e mais agudas embaixo. O lado direito continua igual (graves embaixo, agudas em cima).',
+        'O bend de uma nota segurada (que altera o pitch) agora também curva a trajetória do projétil dela enquanto a mira permanece na mesma célula (subir o pitch curva para cima, descer curva para baixo). Ao passar para outra célula, a nota anterior segue na direção em que estava e o bend passa a guiar a nova nota disparada.',
       ] },
     ],
   },
