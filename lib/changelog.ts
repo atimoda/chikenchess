@@ -14,7 +14,7 @@ const RECENT = [
         'Tanto o Quadro de lousa quanto o Texto agora podem ser colocados dentro das casas (inteiros entre as paredes e abaixo do teto do cômodo): ficam escondidos com a casa fechada, aparecem sobre o interior quando alguém entra na casa (e sempre no Modo editor), e o fantasma de treino respeita o cômodo.',
       ] },
       { title: 'Pátio: point-and-click nos golpes melee', items: [
-        'O movimento de point-and-click dos golpes melee (botão direito do mouse com “Clique direito: point and click”, clique esquerdo de mãos vazias e toque na tela fora do anel de Golpe desenhado com mãos vazias ou item só de golpe melee) agora começa imediatamente ao apertar/tocar (mouse/touch down), em vez de esperar soltar o botão ou o dedo.',
+        'O movimento de point-and-click dos golpes melee (botão direito do mouse com “Clique direito: point and click”, clique esquerdo de mãos vazias e toque na tela fora do anel de Golpe desenhado com mãos vazias ou item só de golpe melee) agora começa imediatamente ao apertar/tocar (mouse/touch down) e continua andando em direção ao ponteiro/dedo enquanto o clique ou toque permanecer segurado.',
         'O golpe em si (Golpe do combo ou Golpe desenhado) continua saindo ao soltar, como antes. Vale em todos os Pátios e modos, local e online.',
       ] },
       { title: 'Pátio: botão de horda de aliens', items: [

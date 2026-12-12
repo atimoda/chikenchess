@@ -532,7 +532,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     // left button there. It aims at the finger and fires (pecks with empty hands) from the next frame on, for two frames
     // at least, following the finger while it stays down; a quick tap (the walk's rule) also sends her walking there, any
     // item in her wing. Her movement stick and keys stop that walk (the engine drops it on any movement input)
-    let screenFinger: { id: number; x: number; y: number; frames: number; up: boolean } | null = null
+    let screenFinger: { id: number; x: number; y: number; frames: number; up: boolean; walk?: boolean } | null = null
     // a click or a tap on what Pegar offers now (the item at her feet, the one she already carries, the fixed instrument
     // or the Baú next to her) is Pegar for one frame instead of a shot or a walk; grabSpot: that thing on the screen,
     // measured by the last frame
@@ -566,15 +566,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       if (!canScreenAim(e) || takeGrabTap(e) || onChicken(e.target)) return
       const pt = { x: e.clientX, y: stageY(e.clientY) }
       const inRing = !screenDraw && !!ring && Math.hypot(pt.x - ring.x, pt.y - ring.y) <= ring.r
-      // melee point-and-click starts walking on touch down when outside the Golpe desenhado ring
-      if (!inRing && !wh.open && isMeleeTouch()) engine.walkTo(pt)
+      const meleeWalk = !inRing && !wh.open && isMeleeTouch()
+      // melee point-and-click starts walking on touch down when outside the Golpe desenhado ring and keeps walking while held
+      if (meleeWalk) engine.walkTo(pt)
       else walkTap = { id: e.pointerId, x: pt.x, y: pt.y, t: performance.now() }
       if (screenFinger && !screenFinger.up) return
       if (inRing) {
         screenDraw = { id: e.pointerId, x: pt.x, y: pt.y, x0: pt.x, y0: pt.y, moved: false, up: false }
         return
       }
-      if (!screenDraw) screenFinger = { id: e.pointerId, x: pt.x, y: pt.y, frames: 0, up: false }
+      if (!screenDraw) screenFinger = { id: e.pointerId, x: pt.x, y: pt.y, frames: 0, up: false, walk: meleeWalk }
     }
     const onScreenMove = (e: PointerEvent) => {
       if (screenFinger && !screenFinger.up && screenFinger.id === e.pointerId) { screenFinger.x = e.clientX; screenFinger.y = stageY(e.clientY) }
@@ -597,11 +598,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       if (Math.hypot(e.clientX - t.x, stageY(e.clientY) - t.y) <= 8 && performance.now() - t.t <= 600) engine.walkTo({ x: e.clientX, y: stageY(e.clientY) })
     }
     // Golpe desenhado with the mouse (the right button): the press starts the drawing (and with the item's
-    // point-and-click (pc), starts walking her on mouse down when the clicked point is out of the blow's reach), the
-    // frame records the pointer's angle around her while it is held, and the blow comes out when it is let go (up:
-    // where). A click that drew nothing is a blow of the combo there
-    let rDown: { pc: boolean; at: { x: number; y: number }; walked: boolean } | null = null
+    // point-and-click (pc), starts walking her on mouse down and keeps walking toward the pointer while held whenever
+    // it is out of the blow's reach), the frame records the pointer's angle around her while it is held, and the blow
+    // comes out when it is let go (up: where). A click that drew nothing is a blow of the combo there
+    let rDown: { pc: boolean; at: { x: number; y: number } } | null = null
     let rUp: { x: number; y: number } | null = null
+    // empty-hand left-button point-and-click held: keeps walking toward the mouse while the peck is held
+    let lWalk = false
     // the Golpe desenhado being drawn (mouse or touch Punch): the angle around her shoulder, frame by frame (t in s),
     // and where the pointer was (x, y) from her shoulder when the drawing started, for its miniature preview
     let drawing: { t: number; a: number; x: number; y: number }[] = []
@@ -705,10 +708,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // a click on what Pegar offers does it (nothing fires, nobody walks, she is not picked up)
       if (e.button === 0 && !p1Seated && !engine.getMotionState().held && takeGrabTap(e)) return
       if (e.button === 0 && onChicken(e.target) && !p1Seated) return
-      // empty hands: the left button pecks as always and starts walking there on mouse down
-      if (e.button === 0 && canWalkTap(e)) engine.walkTo({ x: e.clientX, y: stageY(e.clientY) })
+      // empty hands: the left button pecks as always and walks toward the pointer from mouse down while held
+      if (e.button === 0 && canWalkTap(e)) { lWalk = true; engine.walkTo({ x: e.clientX, y: stageY(e.clientY) }) }
       if (e.button === 0) mouseBtn.fire = true
-      if (e.button === 2) { rDown = { pc: canPointClick(e), at: { x: e.clientX, y: stageY(e.clientY) }, walked: false }; rUp = null }
+      if (e.button === 2) { rDown = { pc: canPointClick(e), at: { x: e.clientX, y: stageY(e.clientY) } }; rUp = null }
       if (e.button === 0 && p1Kit) { clicks.push({ x: e.clientX, y: stageY(e.clientY) }); kitPress = { from: { x: e.clientX, y: stageY(e.clientY) } } }
     }
     const onUp = (e: PointerEvent) => {
@@ -719,7 +722,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         document.body.classList.remove('pigchicken-camera-dragging')
         e.preventDefault(); e.stopPropagation()
       }
-      if (e.button === 0) { mouseBtn.fire = false; kitPress = null }
+      if (e.button === 0) { mouseBtn.fire = false; lWalk = false; kitPress = null }
       if (e.button === 2 && rDown) rUp = { x: e.clientX, y: stageY(e.clientY) }
     }
     const onMenu = (e: MouseEvent) => { if (!isUi(e.target)) e.preventDefault() }
@@ -748,7 +751,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         if ((p1Kit || extraKit.size > 0) && drumKeyTokens(drumKit(), controls, null).has("Key:" + e.code)) e.preventDefault()
       }
       if (e.code === "Backquote") {
-        e.preventDefault(); cameraKey = true; mouseBtn.fire = false; rDown = null; rUp = null
+        e.preventDefault(); cameraKey = true; mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null
         showCameraMode(true)
       }
       const slot = inventorySlotFromCode(e.code)
@@ -832,7 +835,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     let cancelPecks = false
     const cancelPeckInput = () => {
       drumKeys.clear()
-      cancelPecks = true; mouseBtn.fire = false; kitPress = null; cameraKey = false; panPointer = null
+      cancelPecks = true; mouseBtn.fire = false; lWalk = false; kitPress = null; cameraKey = false; panPointer = null
       screenFinger = null; walkTap = null; grabTap = false; screenDraw = null
       panInterrupted = false; wasPanHeld = false; panDeltaX = 0; panDeltaY = 0
       document.body.classList.remove('pigchicken-camera-dragging'); showCameraMode(false)
@@ -1357,10 +1360,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // a click or a tap on what Pegar offers: Pegar pressed for this frame (let go on the next)
       const act = grabTap && !dragged ? { ...actNow, grab: true } : actNow
       grabTap = false
-      if (dragged) { mouseBtn.fire = false; rDown = null; rUp = null; slotPick = 0; slotTap.current = 0; barMove.current = null; wheel = 0 }
+      if (dragged) { mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null; slotPick = 0; slotTap.current = 0; barMove.current = null; wheel = 0 }
       const an = controls.analog
       const devs = devicesRef.current
-      if (noMouse() && (mouse || mouseBtn.fire || rDown)) { mouse = null; mouseBtn.fire = false; rDown = null; rUp = null }
+      if (noMouse() && (mouse || mouseBtn.fire || rDown)) { mouse = null; mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null }
       const rightStickForAim = stickFor(devs, 1, an.deadzoneR), leftStick = stickFor(devs, 0, an.deadzoneL) ?? readTouchMoveStick(an.deadzoneL)
 
       // ---------- the inventory wheel: open while its button is held; point at an item (mouse, right stick, touch) ----------
@@ -1523,13 +1526,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
           drawing.push({ t: now / 1000, a: punchFrom + pd.turn, x: pd.dx * c - pd.dy * s, y: pd.dx * s + pd.dy * c })
         }
         const blocked = p1Seated || wh.open || st.held
-        if (rDown && !rDown.walked) {
-          rDown.walked = true
-          if (!blocked && rDown.pc) {
-            const at = toStage(rDown.at), wo = { x: origin.x + camX, y: origin.y - camY }, goal = { x: at.x + camX, y: at.y - camY }
-            const reach = combat.pointClickReach(st.scale)
-            if (reach !== null && Math.hypot(goal.x - wo.x, goal.y - wo.y) > reach) engine.walkTo(rDown.at)
-          }
+        const manualWalk = act.left || act.right || act.up || act.jump
+        if (rDown && !blocked && rDown.pc && !manualWalk) {
+          const pt = rUp ? rDown.at : (mouse ?? rDown.at)
+          const at = toStage(pt), wo = { x: origin.x + camX, y: origin.y - camY }, goal = { x: at.x + camX, y: at.y - camY }
+          const reach = combat.pointClickReach(st.scale)
+          if (reach !== null && Math.hypot(goal.x - wo.x, goal.y - wo.y) > reach) engine.walkTo(pt)
+        }
+        if (lWalk && mouse && !blocked && !combat.held && !manualWalk) engine.walkTo(mouse)
+        if (screenFinger && !screenFinger.up && screenFinger.walk && !blocked && isMeleeTouch() && !manualWalk) {
+          engine.walkTo({ x: screenFinger.x, y: screenFinger.y })
         }
         if (rDown && rUp) {
           const up = rUp, path = blocked ? null : drawnPath(drawing)
