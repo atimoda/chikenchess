@@ -59,7 +59,7 @@ import { droneNote, droneStrum } from './balalaika'
 import { pickGap, tuningNow } from './guitar'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
-import { chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type PitchSet } from './music'
+import { aimUp, chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type PitchSet } from './music'
 import type { Drum, Held, Vibrato, VoiceId } from './synth'
 import { cleanDummyParams, dummyAnswerMidi, dummyStage, DUMMY_STAGE_MAX, type DummyParams } from './dummies'
 import { canPress, press as pressButton, stepPress, type ButtonPress } from './button-limit'
@@ -4924,7 +4924,7 @@ export function createCombat() {
         tremReach = null
         const pool = music.aimPool(d.pitchSet, pitchOctave(d), d.span)
         const playing = input.fire && (!bowed(d) || !!beamHeld)
-        const lane = stepTremolo(trem, pool, -Math.sin(noteAngle()), dt, d.tremolo, d.fretless, playing, d.tremoloRange)
+        const lane = stepTremolo(trem, pool, aimUp(noteAngle()), dt, d.tremolo, d.fretless, playing, d.tremoloRange)
         tremBend = pool.length ? lane - music.noteFor(noteAngle(), d.pitchSet, pitchOctave(d), d.span) : 0
       } else { if (tremBend || Number.isFinite(trem.slow)) trem = newTremolo(); tremBend = 0; tremReach = null }
 

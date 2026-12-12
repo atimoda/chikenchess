@@ -5,7 +5,7 @@
 // "Pelo ângulo do golpe" (the scale, that step's octave). The note only depends on how high the aim points, so the
 // lanes are the same on both sides; the labels go on the side she aims at.
 import type { Combat } from "@/lib/pigchicken/combat"
-import { DEGREE_COLORS, NOTE_NAMES, SCALES, type Conductor, type PitchSet } from "@/lib/pigchicken/music"
+import { aimUp, DEGREE_COLORS, NOTE_NAMES, SCALES, type Conductor, type PitchSet } from "@/lib/pigchicken/music"
 import { HangScale, HarmonicFieldScale, INSTRUMENT_SCALES, SpiralScale, StringsScale, fieldHouses, fieldTurn, houseAt, sectorEdges, spiralAngle, spiralGap, spiralRadius, type InstrumentScale, type HangLayout, type HangShape, type HarpString, type ScaleShape, type StringTouch, type ScaleRegion, type SpiralLayout } from "@/lib/pigchicken/instrument-scales"
 import { hangOf, pitchOctave, registersOf } from "@/lib/pigchicken/items"
 import { tonicNote } from "@/lib/pigchicken/vuvuzela"
@@ -170,13 +170,12 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   const n = pool.length
   if (!n) return
   const steps = SCALES[zone.scale].steps
-  const upOf = (a: number) => Math.max(-1, Math.min(1, -Math.sin(a)))
-  // lane i covers "up" (-1 down … 1 up) from edge(i) to edge(i + 1)
+  // lane i covers "up" (-1 lowest … 1 highest) from edge(i) to edge(i + 1)
   const edge = (i: number) => (n === 1 ? (i <= 0 ? -1 : 1) : Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1)))
   const right = aim === null || Math.cos(aim) >= 0
-  // the angle on a side for a height of the aim
-  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
-  const now = aim === null ? -1 : Math.round(((upOf(aim) + 1) / 2) * (n - 1))
+  // the angle on a side for a lane height: right side low-bottom to high-top, left side inverted (low-top to high-bottom)
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI - Math.asin(up))
+  const now = aim === null ? -1 : Math.round(((aimUp(aim) + 1) / 2) * (n - 1))
   const rIn = Math.min(rOut * 0.3, 34 * (q.unit ?? 1))
   // fading from the centre to nothing at the circle (solid when fade is 0)
   const power = fade <= 0.5 ? fade * 2 : 1 + (fade - 0.5) * 6

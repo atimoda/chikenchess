@@ -100,6 +100,13 @@ export function chordNotes(chord: number[], lo: number, hi: number) {
 
 export type PitchSet = 'chord' | 'scale'
 
+// Height of the aim in the primary scale (-1 lowest … 1 highest):
+// right side (cos >= 0) goes low at bottom to high at top; left side (cos < 0) is vertically inverted (low at top, high at bottom).
+export function aimUp(angle: number) {
+  const raw = Math.cos(angle) < 0 ? Math.sin(angle) : -Math.sin(angle)
+  return Math.max(-1, Math.min(1, raw))
+}
+
 export function createConductor() {
   // family: the zone the map asked for; zone: what plays, the family itself or its current variation block
   let family = ZONES[0], zone = family, next: Zone | null = null
@@ -200,10 +207,10 @@ export function createConductor() {
       family = s.family; zone = s.zone; next = s.next; time = s.time; beatPos = s.beatPos; block = s.block; pass = s.pass; passStart = s.passStart
       lastBar = Math.floor(beatPos / 4); lastBeat = Math.floor(beatPos); lastStep = Math.floor(beatPos * 4)
     },
-    // the note the aim plays: pointing higher plays higher, always inside the chord (or the scale)
+    // the note the aim plays: right side low-bottom to high-top, left side vertically inverted (low-top to high-bottom)
     noteFor(angle: number, set: PitchSet, octave: number, span = 2) {
       const pool = this.aimPool(set, octave, span)
-      const up = Math.max(-1, Math.min(1, -Math.sin(angle))) // -1 down … 1 up
+      const up = aimUp(angle) // -1 lowest … 1 highest
       const i = Math.round(((up + 1) / 2) * (pool.length - 1))
       return pool[Math.max(0, Math.min(pool.length - 1, i))]
     },

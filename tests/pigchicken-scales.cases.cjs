@@ -57,11 +57,19 @@ test('Tensão e resolução: dissonant chords in the middle, their resolution in
   assert.equal(romanOf(2, 0, true, 'ø7'), 'iiø7')
 })
 
-test('the primary scale is the conductor, untouched', () => {
+test('the primary scale is the conductor: right side low-bottom to high-top, left side vertically inverted', () => {
   const music = createConductor(), s = INSTRUMENT_SCALES.primary
   const q = { angle: -1, reach: 0.2, set: 'scale', octave: 0, span: 2 }
   assert.equal(s.noteFor(music, q), music.noteFor(-1, 'scale', 0, 2))
-  assert.deepEqual(s.pool(music, q), music.aimPool('scale', 0, 2))
+  const pool = s.pool(music, q)
+  assert.deepEqual(pool, music.aimPool('scale', 0, 2))
+  // right side (cos >= 0): down is lowest, up is highest
+  assert.equal(s.noteFor(music, { ...q, angle: Math.PI / 2 - 0.05 }), pool[0])
+  assert.equal(s.noteFor(music, { ...q, angle: -Math.PI / 2 + 0.05 }), pool[pool.length - 1])
+  // left side (cos < 0): up is lowest, down is highest
+  assert.equal(s.noteFor(music, { ...q, angle: -Math.PI / 2 - 0.05 }), pool[0])
+  assert.equal(s.noteFor(music, { ...q, angle: Math.PI / 2 + 0.05 }), pool[pool.length - 1])
+  assert.ok(s.noteFor(music, { ...q, angle: -3 * Math.PI / 4 }) < s.noteFor(music, { ...q, angle: 3 * Math.PI / 4 }))
 })
 
 test('the wheel goes through an instrument’s scales before the next item', () => {
