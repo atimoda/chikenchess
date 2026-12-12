@@ -75,7 +75,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'text', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -87,6 +87,7 @@ export type ElementParams = {
   message?: string; maxHp?: number // dummy
   item?: ItemId; respawnDelay?: number // rack (and loose: its item), seconds after pickup
   refillLimit?: number // rack: how many times it puts the item back after the first one (none: no limit)
+  showTable?: boolean // rack: draw the wooden table graphic (off by default; label, item and countdown stay)
   cageSouls?: number // rack and loose holding a Gaiola: how many souls fit in that one (none: the model's own)
   // rack and loose holding Piks: what the pile is worth; Fogueira da Miração: what tuning its Entidade gives (lib/pigchicken/piks.ts)
   piks?: number
@@ -210,6 +211,8 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   gong: { label: msg('Gongo'), group: 'Música', ...GONG_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: GONG_BOX.w, minH: GONG_BOX.h },
   // a green chalkboard with a text in chalk; its ghost chicken shows a move while a player is near (chalkboard.ts)
   chalkboard: { label: msg('Quadro de lousa'), group: 'Treino', w: 420, h: 260, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 120, minH: 80 },
+  // the same text in chalk (and optional ghost chicken), with no wooden frame or board behind it
+  text: { label: msg('Texto'), group: 'Treino', w: 420, h: 260, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 120, minH: 80 },
   jukebox: { label: msg('Jukebox'), group: 'Música', ...JUKEBOX_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: JUKEBOX_BOX.w, minH: JUKEBOX_BOX.h },
   vitrola: { label: msg('Vitrola toca-discos'), group: 'Música', ...VITROLA_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: VITROLA_BOX.w, minH: VITROLA_BOX.h },
   // the Recomeçar stone: strikes end the Templo's campaign (or the song playing) and clear its points
@@ -258,12 +261,14 @@ export const isSurfaceElement = (kind: ElementKind): kind is SurfaceKind => kind
 // the elements whose collisions offer "Objeto duro" (on by default only on grounds and walls)
 export const HARD_KINDS: readonly ElementKind[] = ['platform', 'terrace', 'pillar', 'ground', 'wall']
 export const isHard = (el: Pick<LayoutElement, 'kind' | 'hard' | 'solid'>) => el.solid && HARD_KINDS.includes(el.kind) && !!el.hard
+// the Quadro de lousa and the frameless Texto share parameters, fitting and ghost demos (chalkboard.ts)
+export const isChalkElement = (kind: ElementKind): kind is 'chalkboard' | 'text' => kind === 'chalkboard' || kind === 'text'
 // Scenery that is only decoration ("Qualidade e efeitos gráficos" Baixíssima leaves it out, outside the Modo editor):
 // nothing stands on it, nor do shots, notes or items meet it — the Árvores without Escalar tronco/Andar nos
 // galhos/Andar na copa, the Pinheiros and Ameixeiras, and any scenery in a parallax depth of its own. Postes and
-// Torres stay (their wires are floors), as do the game's things, the music, the Lousa and whatever collides.
+// Torres stay (their wires are floors), as do the game's things, the music, the Lousa/Texto and whatever collides.
 export function isDecorOnly(el: Pick<LayoutElement, 'kind' | 'solid' | 'shots' | 'notes' | 'rebate' | 'depth' | 'params'>) {
-  if (ELEMENT_DEFS[el.kind].entity || isPowerElement(el.kind) || isMusicElement(el.kind) || el.kind === 'chalkboard') return false
+  if (ELEMENT_DEFS[el.kind].entity || isPowerElement(el.kind) || isMusicElement(el.kind) || isChalkElement(el.kind)) return false
   if (el.solid || el.shots || el.notes || el.rebate) return false
   if (el.depth) return true
   if (el.kind === 'pine' || el.kind === 'blossom') return true
@@ -307,7 +312,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (isPowerElement(kind)) return { power: defaultPower(kind) }
   if (kind === 'gong') return { gong: defaultGong() }
   if (kind === 'jukebox' || kind === 'vitrola') return { player: defaultPlayer() }
-  if (kind === 'chalkboard') return { chalkboard: defaultChalkboard() }
+  if (isChalkElement(kind)) return { chalkboard: defaultChalkboard() }
   if (kind === 'chest') return { chest: defaultChest() }
   if (kind === 'mineactivator') return { mineActivator: defaultMineActivator() }
   if (kind === 'chesstable') return { chessTable: defaultChessTable() }
@@ -609,6 +614,7 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.respawnDelay = rackRespawnDelay(params.item, typeof p.respawnDelay === 'number' ? p.respawnDelay : undefined)
     const refill = rackRefillLimit(p.refillLimit)
     if (refill !== undefined) params.refillLimit = refill
+    if (p.showTable === true) params.showTable = true
     if (isCage(params.item) && typeof p.cageSouls === 'number' && Number.isFinite(p.cageSouls)) params.cageSouls = Math.round(clamp(p.cageSouls, 1, CAGE_SOULS_MAX))
   } else if (kind === 'button') {
     params.action = HORDE_BUTTONS.includes(p.action as HordeButton) ? (p.action as HordeButton) : 'aliens'
@@ -663,7 +669,7 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.gong = normalizeGong(p.gong)
   } else if (kind === 'jukebox' || kind === 'vitrola') {
     params.player = normalizePlayer(p.player)
-  } else if (kind === 'chalkboard') {
+  } else if (isChalkElement(kind)) {
     params.chalkboard = normalizeChalkboard(p.chalkboard)
   } else if (kind === 'chest') {
     params.chest = normalizeChest(p.chest)

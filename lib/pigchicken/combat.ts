@@ -486,10 +486,10 @@ export function createCombat() {
   let pumpT = 0
   // buttons hit this frame, bites she took, enemies down
   const pressed: string[] = []
-  // parallel to 'aliens' entries in pressed: each button's own horde settings (undefined when default)
-  const pressedAliens: (AlienHordeConfig | undefined)[] = []
+  // parallel to 'aliens' entries in pressed: each button's own horde settings and world Y
+  const pressedAliens: { cfg?: AlienHordeConfig; y: number }[] = []
   // what the horde buttons in Modo switch call in this step (the Pátio calls them where the player is, like a press)
-  const autoSpawns: { what: 'aliens' | 'zombies'; n: number; cfg?: AlienHordeConfig }[] = []
+  const autoSpawns: { what: 'aliens' | 'zombies'; n: number; cfg?: AlienHordeConfig; y?: number }[] = []
   const kills = { aliens: 0, zombies: 0, bites: 0, undead: 0 }
   let view = { l: 0, r: 1280 }
   // the Pátio (its sides and its ceiling): the birds flying away are gone only once out of it (the Parquinho says it)
@@ -509,7 +509,7 @@ export function createCombat() {
   let clock = 0, skyFlash = 0
   // y: the floor the rack stands on (a platform's top), or the ground when unset; room: the house it stands in (its
   // items lie in there)
-  const racks: { x: number; item: ItemId; t: number; label: string; y?: number; respawnDelay: number; pickupId?: number; spawnX?: number; spawnY?: number; cageSouls?: number; refillLimit?: number; given: number; room?: string }[] = []
+  const racks: { x: number; item: ItemId; t: number; label: string; y?: number; respawnDelay: number; pickupId?: number; spawnX?: number; spawnY?: number; cageSouls?: number; refillLimit?: number; showTable?: boolean; given: number; room?: string }[] = []
   // the Baús of the layout (the layout sync adds, moves and removes them) and the one each local player is next to
   const chests: Chest[] = []
   const chestNear = new Map<string, ChestNear>()
@@ -1260,7 +1260,7 @@ export function createCombat() {
       // with a limit: pressed down for a moment, then greyed out for the rest of its gap
       if (t.press) { pressButton(t.press); t.flash = Math.min(0.12, t.press.gap) } else t.flash = 0.3
       pressed.push(t.label ?? '')
-      if (t.label === 'aliens') pressedAliens.push(t.hordeAliens)
+      if (t.label === 'aliens') pressedAliens.push({ ...(t.hordeAliens ? { cfg: t.hordeAliens } : {}), y: t.y })
       burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null)
       return
     }
@@ -4576,10 +4576,10 @@ export function createCombat() {
     // pattern: which aliens, in how many rows and columns (lib/pigchicken/alien-patterns.ts; the Fileira by default)
     // count: only that many of the formation (a horde button in Modo switch); none: all of it
     // cfg: the Aliens button's own settings (lib/pigchicken/horde-aliens.ts)
-    spawnAliens(groundY: number, playerX: number, bounds?: { l: number; r: number }, pattern?: AlienPatternDef, count?: number, cfg?: AlienHordeConfig) {
+    // anchorY: world Y of the button that spawned this horde (height is measured above it)
+    spawnAliens(groundY: number, playerX: number, bounds?: { l: number; r: number }, pattern?: AlienPatternDef, count?: number, cfg?: AlienHordeConfig, anchorY?: number) {
       const e = env(groundY, playerX, 0, bounds)
-      if (cfg) spawnAlienRow(targets, e, pattern, count, resolveAlienHorde(cfg, pattern, count, e.rand))
-      else spawnAlienRow(targets, e, pattern, count)
+      spawnAlienRow(targets, e, pattern, count, resolveAlienHorde(cfg, pattern, count, e.rand), anchorY)
     },
     spawnZombies(groundY: number, playerX: number, count: number, bounds?: { l: number; r: number }) { spawnZombies(targets, env(groundY, playerX, 0, bounds), count) },
     // ---------- online (lib/pigchicken/net-world-sync.ts) ----------
@@ -4861,7 +4861,7 @@ export function createCombat() {
     addChest(id: string, x: number, y: number, params: ChestParams): Chest { const c: Chest = { id, x, y, params, open: false, lid: 0, t: 0, shake: 0 }; chests.push(c); return c },
     // cageSouls: a Gaiola's limit of souls on this rack (none: the item's own)
     // (a Gaiola's rack waits longer between one cage and the next, but its first one is there from the start)
-    addRack(x: number, item: ItemId, y?: number, respawnDelay?: number, cageSouls?: number, refillLimit?: number) { const delay = rackRespawnDelay(item, respawnDelay); racks.push({ x, item, t: isCage(item) ? delay : 0, label: items[item].name.toUpperCase(), y, respawnDelay: delay, cageSouls, refillLimit: rackRefillLimit(refillLimit), given: 0 }) },
+    addRack(x: number, item: ItemId, y?: number, respawnDelay?: number, cageSouls?: number, refillLimit?: number, showTable?: boolean) { const delay = rackRespawnDelay(item, respawnDelay); racks.push({ x, item, t: isCage(item) ? delay : 0, label: items[item].name.toUpperCase(), y, respawnDelay: delay, cageSouls, refillLimit: rackRefillLimit(refillLimit), showTable: !!showTable, given: 0 }) },
     // the spread right now, in degrees (the reticle draws it)
     spread(body: Body) {
       const d = def()
@@ -5610,7 +5610,7 @@ export function createCombat() {
         if (t.press) stepPress(t.press, dt)
         if (t.hordeSwitch?.on && (t.label === 'aliens' || t.label === 'zombies')) {
           const n = stepSwitch(t.hordeSwitch, dt, aliveNow())
-          if (n > 0) { autoSpawns.push({ what: t.label, n, ...(t.label === 'aliens' && t.hordeAliens ? { cfg: t.hordeAliens } : {}) }); alive += n }
+          if (n > 0) { autoSpawns.push({ what: t.label, n, ...(t.label === 'aliens' ? { ...(t.hordeAliens ? { cfg: t.hordeAliens } : {}), y: t.y } : {}) }); alive += n }
         }
         if (t.kind === 'button') return
         t.wobble *= Math.pow(0.02, dt)

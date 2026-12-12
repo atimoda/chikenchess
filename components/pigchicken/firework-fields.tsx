@@ -82,7 +82,7 @@ export function FireworkFields({
             max={FIREWORK_LIMITS.duration.max}
             step={FIREWORK_LIMITS.duration.step}
             value={value.duration}
-            display={value.duration === 0 ? t("Juntos") : `${value.duration.toFixed(1)} s`}
+            display={value.duration === 0 ? t("Juntos") : `${Number.isInteger(value.duration) ? value.duration : value.duration.toFixed(1)} s`}
             onChange={duration => set({ duration }, "fw-dur")}
             onEnd={onEnd}
           />

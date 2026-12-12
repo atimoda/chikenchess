@@ -4,7 +4,7 @@
 // invisible floors and walls the chicken's engine reads (`data-chicken-platforms`). The game's own things
 // (dummies, racks, buttons) are drawn on the game's canvas (parquinho.tsx) and only placed from here.
 import { memo, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
-import { ELEMENT_DEFS, elementBounds, elementCorners, elementFloorLine, elementOutline, isDecorOnly, isHard, layoutCollisionDepth, rackTable, treeWorldSurfaces, type LayoutElement, type LayoutLayer } from "@/lib/pigchicken/layout"
+import { ELEMENT_DEFS, elementBounds, elementCorners, elementFloorLine, elementOutline, isChalkElement, isDecorOnly, isHard, layoutCollisionDepth, rackTable, treeWorldSurfaces, type LayoutElement, type LayoutLayer } from "@/lib/pigchicken/layout"
 import { houseSurfaces, normalizeHouse } from "@/lib/pigchicken/houses"
 import { TRAMPOLINE_DEFAULTS, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
@@ -34,7 +34,7 @@ export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed
   if ((el.kind === "pole" || el.kind === "tower") && el.params.power) return <PowerArt kind={el.kind} power={el.params.power} w={el.w} depth={el.depth} />
   if (el.kind === "zone") return el.params.zone ? <ZoneArt zone={el.params.zone} /> : null
   if (el.kind === "lanes") return el.params.lanes ? <LanesArt lanes={el.params.lanes} w={el.w} h={el.h} editing={editing} /> : null
-  if (el.kind === "chalkboard") return el.params.chalkboard ? <ChalkboardArt board={el.params.chalkboard} w={el.w} h={el.h} /> : null
+  if (isChalkElement(el.kind)) return el.params.chalkboard ? <ChalkboardArt board={el.params.chalkboard} w={el.w} h={el.h} frameless={el.kind === "text"} /> : null
   if (el.kind === "house") return placed && el.id ? <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} /> : <HouseArt house={el.params.house ?? normalizeHouse(null)} />
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
   if (el.kind === "balustrade") return <BalustradeArt balustrade={el.params.balustrade ?? normalizeBalustrade(null)} w={el.w} h={el.h} />
@@ -76,6 +76,7 @@ export function DepthLayer({ depth, pinned = false, children, className = "point
 export const LayoutLayerView = memo(function LayoutLayerView({ elements, layer, editing, power }: { elements: LayoutElement[]; layer: LayoutLayer; editing: boolean; power?: boolean }) {
   // Baixíssima: the scenery that is only decoration is left out (never in the Modo editor)
   const bare = useBareScenery() && !editing
+  const rooms = useMemo(() => houseRooms(elements), [elements])
   return (
     <>
       {elements.map(el => {
@@ -83,6 +84,8 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, layer, 
         if (power !== undefined && power !== (el.kind === "pole" || el.kind === "tower")) return null
         if (el.hidden && !editing) return null
         if (bare && isDecorOnly(el)) return null
+        // a Quadro de lousa or Texto inside a house is drawn over the room's interior by HouseRoomArt
+        if (isChalkElement(el.kind) && elementRoom(rooms, el)) return null
         const art = (
           <SceneryRegion
             depth={el.depth}

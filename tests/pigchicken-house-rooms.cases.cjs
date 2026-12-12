@@ -210,16 +210,19 @@ const { elementRoom, ROOM_KINDS, roomShotWalls: walls } = loadTs('lib/pigchicken
 const { roomLanding } = loadTs('lib/pigchicken/combat.ts')
 const { exportItems, cleanItems, importItems, dropOut, cleanDrops } = loadTs('lib/pigchicken/net-items.ts')
 const { DEFAULT_ITEMS } = loadTs('lib/pigchicken/items.ts')
-const at = (kind, cx, bottom, extra = {}) => { const d = { rack: [76, 62], loose: [64, 62], chest: [92, 70], portal: [150, 150], dummy: [46, 112] }[kind] ?? [80, 80]; return normalizeElement({ id: `${kind}-${cx}`, kind, x: cx - d[0] / 2, y: bottom - d[1], ...extra }) }
+const at = (kind, cx, bottom, extra = {}) => { const d = { rack: [76, 62], loose: [64, 62], chest: [92, 70], portal: [150, 150], dummy: [46, 112], chalkboard: [200, 120], text: [200, 120] }[kind] ?? [80, 80]; return normalizeElement({ id: `${kind}-${cx}`, kind, x: cx - d[0] / 2, y: bottom - d[1], w: d[0], h: d[1], ...extra }) }
 
-test('a rack, a loose item, a Baú or a portal wholly between the walls belongs to the room; the rest stays outside', () => {
+test('a rack, a loose item, a Baú, a portal, a Quadro de lousa or a Texto wholly between the walls belongs to the room; the rest stays outside', () => {
   const room = houseRoom(house()), rooms = [room]
   assert.equal(elementRoom(rooms, at('rack', 1200, room.room.t - 10)), null, 'on the roof')
-  for (const kind of ['rack', 'loose', 'chest', 'portal']) {
+  for (const kind of ['rack', 'loose', 'chest', 'portal', 'chalkboard', 'text']) {
     assert.ok(ROOM_KINDS.includes(kind))
     assert.equal(elementRoom(rooms, at(kind, 1200, 930)), 'house-1', kind)
     assert.equal(elementRoom(rooms, at(kind, 1700, 930)), null, `${kind} beside it`)
   }
+  assert.equal(elementRoom(rooms, at('chalkboard', 1200, 930, { depth: 0.4 })), null, 'parallax chalkboard stays outside')
+  assert.equal(elementRoom(rooms, at('text', 1200, 930, { depth: 0.4 })), null, 'parallax text stays outside')
+  assert.equal(elementRoom(rooms, at('chalkboard', 1200, 930, { w: 420 })), null, 'wider than the room: stays outside')
   assert.equal(elementRoom(rooms, at('dummy', 1200, 930)), null, 'a dummy is not part of the inside')
   assert.equal(elementRoom(rooms, at('rack', room.room.l + 20, 930)), null, 'across the wall: outside')
   assert.equal(elementRoom(rooms, at('rack', room.room.l + 40, 930)), 'house-1', 'just inside the wall')

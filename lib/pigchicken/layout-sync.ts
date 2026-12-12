@@ -112,7 +112,7 @@ export function createLayoutSync(combat: Combat) {
         const item = el.params.item!
         if (!r || r.item !== item) {
           if (r) combat.racks.splice(combat.racks.indexOf(r), 1)
-          combat.addRack(cx, item, bottom, el.params.respawnDelay, capOf(el), el.params.refillLimit)
+          combat.addRack(cx, item, bottom, el.params.respawnDelay, capOf(el), el.params.refillLimit, el.params.showTable)
           r = combat.racks[combat.racks.length - 1]
           racks.set(el.id, r)
           // the loose item it was (undone delete): it holds that item again
@@ -126,6 +126,7 @@ export function createLayoutSync(combat: Combat) {
         r.x = inside ? cx : AWAY; r.y = bottom; r.room = room
         r.respawnDelay = rackRespawnDelay(item, el.params.respawnDelay)
         r.refillLimit = rackRefillLimit(el.params.refillLimit)
+        r.showTable = !!el.params.showTable
         // a Gaiola's limit here: the next ones come with it, and the one waiting takes it now
         r.cageSouls = capOf(el); setCageLimit(activePickup(r.pickupId), el.params.cageSouls); setPiks(activePickup(r.pickupId), el)
         continue

@@ -211,33 +211,223 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
   }
 }
 
-// Fireworks (lib/pigchicken/fireworks.ts): soft rising hiss/whistle, deep crack-and-boom burst with a distant echo,
-// and dry crisp crackles for brocade/crackle shells.
-export function playFireworkSound(kind: 'launch' | 'burst' | 'crackle', gain = 1, power = 1) {
+// ---------- Realistic stereo fireworks synth (lib/pigchicken/fireworks.ts) ----------
+// Uses pink/brown noise buffers, soft-clipping shockwave saturation, a procedural open-air valley stereo reverb,
+// stereo panning and a protective bus compressor so 60-rocket finales stay lush and punchy without clipping.
+type FireworkAudioBus = {
+  dry: GainNode
+  wet: GainNode
+  pink: AudioBuffer
+  brown: AudioBuffer
+  shaperCurve: Float32Array<ArrayBuffer>
+}
+let fwBus: FireworkAudioBus | null = null
+
+function getFireworkBus(a: AudioContext): FireworkAudioBus {
+  if (fwBus) return fwBus
+  const sr = a.sampleRate
+  // Pink-ish noise (Paul Kellet filter) — natural propellant hiss and sky roar
+  const pink = a.createBuffer(1, sr * 2, sr)
+  const pd = pink.getChannelData(0)
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0
+  for (let i = 0; i < pd.length; i++) {
+    const w = Math.random() * 2 - 1
+    b0 = 0.99886 * b0 + w * 0.0555179
+    b1 = 0.99332 * b1 + w * 0.0750759
+    b2 = 0.96900 * b2 + w * 0.1538520
+    b3 = 0.86650 * b3 + w * 0.3104856
+    b4 = 0.55000 * b4 + w * 0.5329522
+    b5 = -0.7616 * b5 - w * 0.0168980
+    pd[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11))
+    b6 = w * 0.115926
+  }
+  // Brown noise — deep rolling thunder / gunpowder pressure body
+  const brown = a.createBuffer(1, sr * 2, sr)
+  const bd = brown.getChannelData(0)
+  let last = 0
+  for (let i = 0; i < bd.length; i++) {
+    last = (last + 0.035 * (Math.random() * 2 - 1)) / 1.035
+    bd[i] = Math.max(-1, Math.min(1, last * 4.5))
+  }
+  // Open-air valley stereo impulse response (~1.9 s, progressively darker as sound travels)
+  const irLen = Math.floor(sr * 1.9)
+  const ir = a.createBuffer(2, irLen, sr)
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch)
+    let lp = 0
+    for (let i = 0; i < irLen; i++) {
+      const u = i / irLen
+      // slight pre-delay (35 ms) + smooth exponential open-sky decay
+      const env = u < 0.018 ? u / 0.018 * 0.35 : Math.pow(1 - u, 2.7)
+      const cut = 0.05 + 0.25 * (1 - u) * (1 - u)
+      lp += cut * ((Math.random() * 2 - 1) - lp)
+      // subtle distant hillside slapback echo around 0.24 s and 0.48 s
+      const echo = (Math.abs(u - 0.126) < 0.008 ? 0.55 : 0) + (Math.abs(u - 0.25) < 0.012 ? 0.28 : 0)
+      d[i] = lp * (env + echo * env)
+    }
+  }
+  const conv = a.createConvolver()
+  conv.buffer = ir
+
+  // Soft-clipping curve for crisp shockwave cracks
+  const shaperCurve = new Float32Array(256)
+  for (let i = 0; i < 256; i++) {
+    const x = (i / 127.5) - 1
+    shaperCurve[i] = Math.tanh(x * 2.4)
+  }
+
+  const comp = a.createDynamicsCompressor()
+  comp.threshold.value = -10
+  comp.knee.value = 14
+  comp.ratio.value = 5
+  comp.attack.value = 0.004
+  comp.release.value = 0.18
+
+  const dry = a.createGain(); dry.gain.value = 0.92
+  const wet = a.createGain(); wet.gain.value = 0.52
+  const wetLp = a.createBiquadFilter(); wetLp.type = 'lowpass'; wetLp.frequency.value = 1650
+
+  dry.connect(comp)
+  wet.connect(conv); conv.connect(wetLp); wetLp.connect(comp)
+  comp.connect(master!)
+  fwBus = { dry, wet, pink, brown, shaperCurve }
+  return fwBus
+}
+
+export function playFireworkSound(
+  kind: 'launch' | 'burst' | 'crackle' | 'pop',
+  gain = 1,
+  power = 1,
+  opts?: { pan?: number; whistle?: boolean; heavy?: boolean },
+) {
   const a = audio()
   if (!a || !master || volume <= 0 || gain <= 0.01) return
-  const g = Math.max(0, Math.min(1.5, gain))
+  const bus = getFireworkBus(a)
+  const g = Math.max(0, Math.min(1.6, gain))
   const p = Math.max(0.5, Math.min(2, power))
+  const pan = Math.max(-0.9, Math.min(0.9, opts?.pan ?? 0))
+
+  // Route through stereo panner into dry + reverb bus
+  const route = (wetAmt: number, panOverride?: number): AudioNode => {
+    const out = a.createGain(); out.gain.value = 1
+    const pv = Math.max(-0.95, Math.min(0.95, panOverride ?? pan))
+    let target: AudioNode = out
+    if (typeof a.createStereoPanner === 'function') {
+      const pn = a.createStereoPanner(); pn.pan.value = pv
+      out.connect(pn); target = pn
+    }
+    target.connect(bus.dry)
+    if (wetAmt > 0.01) {
+      const wg = a.createGain(); wg.gain.value = wetAmt
+      target.connect(wg); wg.connect(bus.wet)
+    }
+    return out
+  }
+
+  const playBuf = (
+    buf: AudioBuffer, dest: AudioNode, at: number, dur: number, amp: number,
+    ftype: BiquadFilterType, f0: number, f1?: number, q = 0.9, attack = 0.003,
+  ) => {
+    const t = a.currentTime + at
+    const src = a.createBufferSource(); src.buffer = buf; src.loop = true
+    const flt = a.createBiquadFilter(); flt.type = ftype; flt.frequency.setValueAtTime(f0, t); flt.Q.value = q
+    if (f1) flt.frequency.exponentialRampToValueAtTime(Math.max(25, f1), t + attack + dur)
+    const gn = a.createGain()
+    gn.gain.setValueAtTime(0.0001, t)
+    gn.gain.exponentialRampToValueAtTime(Math.max(0.0002, amp), t + attack)
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + attack + dur)
+    src.connect(flt); flt.connect(gn); gn.connect(dest)
+    src.start(t, Math.random() * 1.2)
+    src.stop(t + attack + dur + 0.06)
+  }
+
+  const playOsc = (
+    dest: AudioNode, at: number, dur: number, amp: number,
+    type: OscillatorType, f0: number, f1: number, attack = 0.003,
+  ) => {
+    const t = a.currentTime + at
+    const o = a.createOscillator(); o.type = type
+    o.frequency.setValueAtTime(f0, t)
+    o.frequency.exponentialRampToValueAtTime(Math.max(18, f1), t + attack + dur)
+    const gn = a.createGain()
+    gn.gain.setValueAtTime(0.0001, t)
+    gn.gain.exponentialRampToValueAtTime(Math.max(0.0002, amp), t + attack)
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + attack + dur)
+    o.connect(gn); gn.connect(dest)
+    o.start(t); o.stop(t + attack + dur + 0.05)
+  }
+
   if (kind === 'launch') {
-    hiss(a, { gain: 0.11 * g, attack: 0.02, decay: 0.38 }, 'bandpass', 720, 2600, 1.8)
-    if (p >= 1.05 && Math.random() < 0.45) {
-      tone(a, { gain: 0.025 * g, attack: 0.04, decay: 0.32 }, 'sine', 1350 + Math.random() * 350, 2400 + Math.random() * 500)
+    const out = route(0.32)
+    // 1. Hollow mortar tube thump ("POOMP!")
+    playOsc(out, 0, 0.13, 0.28 * g * Math.min(1.25, p), 'sine', 165, 52, 0.004)
+    playBuf(bus.brown, out, 0, 0.12, 0.24 * g, 'bandpass', 240, 110, 1.5, 0.003)
+    // 2. Granular rising propellant whoosh
+    playBuf(bus.pink, out, 0.01, 0.44 + 0.1 * p, 0.16 * g, 'bandpass', 620, 2500, 1.4, 0.03)
+    playBuf(noise!, out, 0.02, 0.36, 0.055 * g, 'highpass', 3800, 5600, 0.7, 0.02)
+    // 3. Optional helical screamer/whistle with quick vibrato
+    if (opts?.whistle) {
+      const t = a.currentTime + 0.02
+      const dur = 0.42 + Math.random() * 0.16
+      const o = a.createOscillator(); o.type = 'sine'
+      const baseF = 1150 + Math.random() * 380
+      o.frequency.setValueAtTime(baseF, t)
+      o.frequency.exponentialRampToValueAtTime(baseF * 2.1, t + dur * 0.78)
+      o.frequency.exponentialRampToValueAtTime(baseF * 1.75, t + dur)
+      const lfo = a.createOscillator(); lfo.frequency.value = 26 + Math.random() * 10
+      const lfoG = a.createGain(); lfoG.gain.value = 65
+      lfo.connect(lfoG); lfoG.connect(o.frequency)
+      const gn = a.createGain()
+      gn.gain.setValueAtTime(0.0001, t)
+      gn.gain.exponentialRampToValueAtTime(0.042 * g, t + 0.06)
+      gn.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      o.connect(gn); gn.connect(out)
+      o.start(t); lfo.start(t)
+      o.stop(t + dur + 0.04); lfo.stop(t + dur + 0.04)
     }
     return
   }
+
   if (kind === 'burst') {
-    // sharp initial crack + deep gunpowder thump + rolling sky echo
-    hiss(a, { gain: 0.26 * g * Math.min(1.3, p), attack: 0.002, decay: 0.07 }, 'highpass', 2100, undefined, 0.55)
-    tone(a, { gain: 0.34 * g * Math.min(1.35, p), attack: 0.004, decay: 0.24 + 0.08 * p }, 'sine', 96 / Math.sqrt(p), 28)
-    hiss(a, { at: 0.006, gain: 0.42 * g * Math.min(1.3, p), attack: 0.008, decay: 0.48 + 0.16 * p }, 'lowpass', 1450, 170)
-    // subtle sky echo
-    hiss(a, { at: 0.16, gain: 0.13 * g, attack: 0.05, decay: 0.55 }, 'lowpass', 520, 95)
+    const heavy = !!opts?.heavy
+    const out = route(heavy ? 0.78 : 0.62)
+    const scaleG = g * Math.min(1.38, 0.8 + 0.35 * p)
+    // 1. Shockwave crack (saturated crisp snap)
+    const crackDest = a.createWaveShaper(); crackDest.curve = bus.shaperCurve
+    crackDest.connect(out)
+    playBuf(noise!, crackDest, 0, 0.045, 0.38 * scaleG, 'highpass', 1800, 620, 0.65, 0.001)
+    playBuf(bus.pink, crackDest, 0, 0.09, 0.42 * scaleG, 'bandpass', 1100, 320, 0.9, 0.001)
+    // 2. Deep chest pressure boom (sub-bass pitch drop)
+    const pitchBase = (heavy ? 92 : 112) / Math.pow(p, 0.35)
+    playOsc(out, 0, (heavy ? 0.44 : 0.32) * Math.sqrt(p), (heavy ? 0.56 : 0.42) * scaleG, 'sine', pitchBase, 24, 0.003)
+    playOsc(out, 0.005, 0.26 * Math.sqrt(p), 0.22 * scaleG, 'triangle', pitchBase * 0.72, 22, 0.004)
+    // 3. Rolling gunpowder roar (brown + pink noise closing smoothly)
+    playBuf(bus.brown, out, 0.006, (heavy ? 1.15 : 0.78) * Math.sqrt(p), (heavy ? 0.78 : 0.58) * scaleG, 'lowpass', 1500, 125, 0.75, 0.008)
+    playBuf(bus.pink, out, 0.012, (heavy ? 0.85 : 0.58) * Math.sqrt(p), 0.32 * scaleG, 'lowpass', 2400, 260, 0.8, 0.01)
+    // 4. Sparkling star ignition sizzle
+    playBuf(noise!, out, 0.03, 0.42, 0.075 * scaleG, 'highpass', 5200, 2800, 0.6, 0.02)
     return
   }
-  // crisp dry crackles scattered over ~0.26 s
-  const snaps = 4 + Math.floor(Math.random() * 4)
+
+  if (kind === 'pop') {
+    // Crisp hollow crossette split pop
+    const out = route(0.45)
+    playOsc(out, 0, 0.065, 0.22 * g, 'sine', 340 + Math.random() * 90, 88, 0.001)
+    playBuf(noise!, out, 0, 0.05, 0.24 * g, 'bandpass', 1800 + Math.random() * 700, 600, 1.3, 0.001)
+    return
+  }
+
+  // Dragon-egg crackling shower: 14-22 crisp stereo-spread dry snaps in an organic burst envelope
+  const snaps = 14 + Math.floor(Math.random() * 9)
   for (let i = 0; i < snaps; i++) {
-    const at = Math.random() * 0.26
-    hiss(a, { at, gain: (0.07 + Math.random() * 0.07) * g, attack: 0.001, decay: 0.022 }, 'bandpass', 3000 + Math.random() * 3600, undefined, 1.4)
+    // clustered in the middle, tapering cleanly
+    const u = (Math.random() + Math.random()) * 0.5
+    const at = u * 0.48
+    const snapPan = pan + (Math.random() - 0.5) * 0.65
+    const out = route(0.28, snapPan)
+    const freq = 2400 + Math.random() * 4400
+    const amp = (0.09 + Math.random() * 0.13) * g * (1 - u * 0.4)
+    playBuf(noise!, out, at, 0.014 + Math.random() * 0.012, amp, 'bandpass', freq, freq * 0.55, 1.6, 0.001)
+    if (i % 3 === 0) playOsc(out, at, 0.016, amp * 0.45, 'triangle', 1200 + Math.random() * 900, 280, 0.001)
   }
 }

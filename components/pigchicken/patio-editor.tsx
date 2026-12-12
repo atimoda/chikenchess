@@ -17,7 +17,7 @@ import { PortalTargetFields } from "./portal-target-fields"
 import { isFreeBlock, isSpawnPortal, rebalanceSpawnPortals, setSpawnChance, spawnChances, spawnPortalsOf } from "@/lib/pigchicken/spawn-portals"
 import { cn } from "@/lib/utils"
 import {
-  ELEMENT_DEFS, HARD_KINDS, HORDE_BUTTONS, canHaveDepth, isMusicElement, isPowerElement, isSurfaceElement, defaultParams, HORDE_BUTTON_LABELS, isSpawnButton, LAYERS, LAYER_HINTS, LAYER_LABELS, createElement, elementBounds, elementsInWorld, layoutFloorBelow, occludesColliders,
+  ELEMENT_DEFS, HARD_KINDS, HORDE_BUTTONS, canHaveDepth, isChalkElement, isMusicElement, isPowerElement, isSurfaceElement, defaultParams, HORDE_BUTTON_LABELS, isSpawnButton, LAYERS, LAYER_HINTS, LAYER_LABELS, createElement, elementBounds, elementsInWorld, layoutFloorBelow, occludesColliders,
   looseFromRack, newElementId, normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, duplicatePortalPair, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout, isMatchElement } from "@/lib/pigchicken/layout"
 import { isFixedKind } from "@/lib/pigchicken/fixed-instruments"
 import { DUMMY_HP_RANGE } from "@/lib/pigchicken/dummies"
@@ -26,7 +26,7 @@ import { rackRespawnDelay, RACK_DELAY_STEPS, RACK_REFILL_MAX } from "@/lib/pigch
 import { pressRules, PRESS_GAP, PRESS_LIMIT_MAX, PRESS_WINDOW_STEPS } from "@/lib/pigchicken/button-limit"
 import { switchRules, SWITCH_COUNT_MAX, SWITCH_EVERY_STEPS, SWITCH_MAX_LIMIT } from "@/lib/pigchicken/horde-switch"
 import {
-  ALIEN_HORDE_COUNT_MAX, ALIEN_HORDE_HP, ALIEN_HORDE_MOVES, ALIEN_HORDE_PATTERNS, ALIEN_HORDE_SHAPES, ALIEN_HORDE_SPEED,
+  ALIEN_HORDE_COUNT_MAX, ALIEN_HORDE_HEIGHT, ALIEN_HORDE_HP, ALIEN_HORDE_MOVES, ALIEN_HORDE_PATTERNS, ALIEN_HORDE_SHAPES, ALIEN_HORDE_SPEED,
   alienHordeRules, cleanAlienHorde, type AlienHordeConfig, type AlienHordeMove, type AlienHordePattern, type AlienHordeShape,
 } from "@/lib/pigchicken/horde-aliens"
 import { CAGE_IDS, CAGE_SOULS_MAX, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, isCage, isPiks, loadItems, type ItemId } from "@/lib/pigchicken/items"
@@ -865,6 +865,10 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
               onChange={v => set({ refillLimit: v > RACK_REFILL_MAX ? undefined : v }, `rack-refill:${editSession}:${sliderGesture.current}`)} />
           </>
         })()}
+        <label className="flex items-center justify-between gap-3">
+          <span>{tr("Exibir mesa")}</span>
+          <input type="checkbox" checked={!!el.params.showTable} onChange={e => set({ showTable: e.target.checked || undefined })} className="h-5 w-5 accent-[var(--primary)]" />
+        </label>
       </>}
       {(el.kind === "rack" || el.kind === "loose") && el.params.item && isCage(el.params.item) && (
         <label className="grid gap-1" title={tr("Quantas almas cabem nesta gaiola. Vazio: o limite do modelo (painel Itens).")}>
@@ -890,7 +894,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
       {isSurfaceElement(el.kind) && el.params.surface && <SurfaceFields el={el} surface={el.params.surface} onChange={surface => set({ surface })} />}
       {el.kind === "zone" && el.params.zone && <SoundZoneFields zone={el.params.zone} onChange={(zone, step) => set({ zone }, step && `${step}:${el.id}`)} />}
       {el.kind === "lanes" && el.params.lanes && <LanesFields lanes={el.params.lanes} w={el.w} h={el.h} onChange={(lanes, step) => set({ lanes }, step && `${step}:${el.id}`)} />}
-      {el.kind === "chalkboard" && el.params.chalkboard && <ChalkboardFields board={el.params.chalkboard} onChange={(chalkboard, step) => set({ chalkboard }, step && `${step}:${el.id}`)} />}
+      {isChalkElement(el.kind) && el.params.chalkboard && <ChalkboardFields kind={el.kind} board={el.params.chalkboard} onChange={(chalkboard, step) => set({ chalkboard }, step && `${step}:${el.id}`)} />}
       {el.kind === "chest" && el.params.chest && (
         <ChestFields
           chest={el.params.chest}
@@ -980,6 +984,9 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
               {ALIEN_HORDE_MOVES.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
             </StepSelect>
           </label>
+          <PatioRange label={tr("Altura")} min={ALIEN_HORDE_HEIGHT.min} max={ALIEN_HORDE_HEIGHT.max} step={ALIEN_HORDE_HEIGHT.step} value={horde.height}
+            display={`${horde.height} px`} onEnd={endSlider} onReset={() => setHorde({ height: undefined })}
+            onChange={v => setHorde({ height: v }, `alien-height:${editSession}:${sliderGesture.current}`)} />
           <PatioRange label={tr("Velocidade")} min={ALIEN_HORDE_SPEED.min * 10} max={ALIEN_HORDE_SPEED.max * 10} value={Math.round(horde.speed * 10)}
             display={`${horde.speed.toLocaleString("pt-BR")}×`} onEnd={endSlider} onReset={() => setHorde({ speed: undefined })}
             onChange={v => setHorde({ speed: v / 10 }, `alien-speed:${editSession}:${sliderGesture.current}`)} />
@@ -1043,13 +1050,14 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
   )
 }
 
-// a Quadro de lousa: its text (in chalk) and the move its ghost does while a player is near
-function ChalkboardFields({ board, onChange }: { board: ChalkboardParams; onChange: (board: ChalkboardParams, step?: string) => void }) {
+// a Quadro de lousa or frameless Texto: its text (in chalk) and the move its ghost does while a player is near
+function ChalkboardFields({ kind, board, onChange }: { kind: "chalkboard" | "text"; board: ChalkboardParams; onChange: (board: ChalkboardParams, step?: string) => void }) {
   const tr = useT()
   const gesture = useRef(0)
   const end = () => { gesture.current++ }
   const padStyle = usePadStyle()
   const area = useRef<HTMLTextAreaElement>(null)
+  const label = kind === "text" ? tr("Texto") : tr("Texto da lousa")
   // a key or button drawn on the board: its mark goes where the caret is (over the selection)
   const insert = (mark: string) => {
     const el = area.current
@@ -1062,8 +1070,8 @@ function ChalkboardFields({ board, onChange }: { board: ChalkboardParams; onChan
   }
   return <>
     <label className="grid gap-1">
-      <span>{tr("Texto da lousa")}</span>
-      <textarea ref={area} aria-label={tr("Texto da lousa")} value={board.text} maxLength={CHALK_TEXT_MAX} rows={6}
+      <span>{label}</span>
+      <textarea ref={area} aria-label={label} value={board.text} maxLength={CHALK_TEXT_MAX} rows={6}
         onChange={e => onChange({ ...board, text: e.target.value }, "chalk-text")}
         className="resize-y rounded-md border border-white/15 bg-[#0b110e] p-2 text-[#dfe8df] outline-none focus:border-primary" />
     </label>
@@ -1233,7 +1241,10 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     return { key: `power-${id}`, kind: m.kind as ElementKind, label: `${m.kind === "pole" ? "Poste" : "Torre"} · ${m.label}`, fmt: pf(m.kind === "pole" ? "Poste · {model}" : "Torre · {model}", { model: m.label }), params: { power: { ...defaultPower(m.kind), model: id, links: [] } } }
   }) },
   { group: msg("Alvos"), items: [{ key: "dummy", kind: "dummy", label: ELEMENT_DEFS.dummy.label }] },
-  { group: msg("Treino"), items: [{ key: "chalkboard", kind: "chalkboard", label: ELEMENT_DEFS.chalkboard.label }] },
+  { group: msg("Treino"), items: [
+    { key: "chalkboard", kind: "chalkboard", label: ELEMENT_DEFS.chalkboard.label },
+    { key: "text", kind: "text", label: ELEMENT_DEFS.text.label },
+  ] },
   { group: msg("Jogos"), items: [{ key: "chesstable", kind: "chesstable", label: ELEMENT_DEFS.chesstable.label }] },
   { group: msg("Almas"), items: [{ key: "goldbird", kind: "goldbird", label: ELEMENT_DEFS.goldbird.label }] },
   { group: msg("Veículos"), items: [{ key: "tractor", kind: "tractor", label: ELEMENT_DEFS.tractor.label }] },
@@ -1293,6 +1304,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "chest") return <ChestThumb rarity={entry.params?.chest?.rarity ?? "simple"} />
   if (entry.kind === "spawn") return <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#7cc4ff] bg-blue-950/60 shadow-[0_0_6px_#408cff]"><span className="h-2 w-2 rounded-full bg-[#ffd166]" /></span>
   if (entry.kind === "chalkboard") return <span aria-hidden="true" className="block h-7 w-11 rounded-[3px] border-[3px] border-[#7a4f27] bg-[#2f5b3f]" />
+  if (entry.kind === "text") return <span aria-hidden="true" className="flex h-7 w-11 items-center justify-center font-bold text-[15px] tracking-tight text-[#f4f1e6]">Aa</span>
   if (entry.kind === "goldbird") return <GoldBirdThumb />
   if (entry.kind === "tractor") return <TractorThumb />
   if (entry.kind === "firework") return <FireworkThumb />

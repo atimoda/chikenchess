@@ -44,7 +44,7 @@
 | Pátio: salvar/abrir, Playgrounds, Destaques, Pátios de exemplo | [Lobbies do Pátio](docs/mechanics/patio/lobbies.md) |
 | Pátio: instrumentos fixos (Harpa de pedais: sentar, tocar parada, duas mãos, dedos na tela, levantar; Bateria: peças, baquetas, atalhos, pedal do chimbal, rufo, editor do kit; Piano de cauda: Estrela sentada, dinâmica pelas binds, levantar com Golpe) | [Instrumentos fixos](docs/mechanics/patio/fixed-instruments.md) |
 | Pátio: Baú do Modo editor (abrir por chave ou merecimento, itens com chance, raridade, Pátio online) e item Chave | [Baú e Chave](docs/mechanics/patio/chests.md) |
-| Pátio: Quadro de lousa, fantasma de treino e o Pátio Training room | [Treino](docs/mechanics/patio/training.md) |
+| Pátio: Quadro de lousa, Texto (sem moldura), fantasma de treino e o Pátio Training room | [Treino](docs/mechanics/patio/training.md) |
 | Pátio: Mesa de chickenchess (fila nos banquinhos, partida contra bot ou entre dois players sobre o Pátio, online pelo dono do lobby, quem assiste, trocar o bot, Minimizar/Encerrar, peças da mesa, opções por slam no tampo, raio do som, Chave de ouro) | [Mesa de chickenchess](docs/mechanics/patio/chess-table.md) |
 | Pátio: Arquipélago das Almas (Pátio de exemplo de faixas, inspirado em Deadlock: bases, três faixas de ilhas e fios, centro com prêmios e Baús de chave) | [Arquipélago das Almas](docs/mechanics/patio/arquipelago.md) |
 | Pátio: Avenida das Almas (Pátio de exemplo com partida de Caça às Almas: lobby fechado no céu, duas bases com Ninho de almas, três avenidas de fios, selva e centro) | [Avenida das Almas](docs/mechanics/patio/avenida.md) |

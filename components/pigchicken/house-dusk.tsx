@@ -4,12 +4,14 @@
 // goes dark: a veil over the whole world, with the open houses drawn again over it, and the layers in front of the
 // characters dimmed by the same amount. The characters, the items and what is fired keep their colours, as with the
 // hour's light.
-import { useEffect, useState, useSyncExternalStore } from "react"
-import { HOUSE_DUSK, houseDuskFilter } from "@/lib/pigchicken/house-rooms"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { elementRoom, HOUSE_DUSK, houseDuskFilter, houseRooms } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { normalizeHouse } from "@/lib/pigchicken/houses"
-import type { LayoutElement } from "@/lib/pigchicken/layout"
+import { elementBounds, isChalkElement, type LayoutElement } from "@/lib/pigchicken/layout"
 import { PlacedHouseArt } from "./house-art"
+import { ElementArt } from "./patio-layout"
+import { SceneryRegion } from "./scenery-region"
 
 const FADE_MS = 280
 export const HOUSE_DUSK_FADE = `${FADE_MS}ms ease`
@@ -38,5 +40,46 @@ export function HouseDusk({ elements, lit }: { elements: LayoutElement[]; lit?: 
     {elements.map(el => el.kind === "house" && open.has(el.id) && <div key={el.id} className="absolute" style={{ left: el.x, top: el.y, width: el.w, height: el.h, opacity: el.opacity, ...lit }}>
       <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} />
     </div>)}
+  </div>
+}
+
+// Quadros de lousa and Textos placed inside a house: hidden behind the closed façade, drawn over the open house's
+// interior (un-dimmed by HouseDusk) when someone is inside, and always shown while the Modo editor is on.
+export function HouseRoomArt({ elements, editing, lit }: { elements: LayoutElement[]; editing: boolean; lit?: React.CSSProperties }) {
+  const open = useOpenHouses()
+  const items = useMemo(() => {
+    const rooms = houseRooms(elements)
+    if (!rooms.length) return []
+    const out: { el: LayoutElement; room: string }[] = []
+    for (const el of elements) {
+      if (!isChalkElement(el.kind)) continue
+      const room = elementRoom(rooms, el)
+      if (room) out.push({ el, room })
+    }
+    return out
+  }, [elements])
+  const visible = items.filter(({ el, room }) => (!el.hidden || editing) && (editing || open.has(room)))
+  if (!visible.length) return null
+  return <div aria-hidden="true" data-house-room-art className="pointer-events-none absolute inset-0" style={{ zIndex: 2 }}>
+    {visible.map(({ el }) => {
+      const baseOpacity = el.layer === "frontGhost" ? el.opacity * 0.55 : el.opacity
+      return (
+        <SceneryRegion
+          key={el.id}
+          bounds={elementBounds(el)}
+          aria-hidden="true"
+          data-patio-el={el.id}
+          className="absolute"
+          style={{
+            left: el.x, top: el.y, width: el.w, height: el.h,
+            opacity: el.hidden ? 0.35 * baseOpacity : baseOpacity,
+            outline: el.hidden ? "2px dashed rgba(255,255,255,0.5)" : undefined,
+            ...lit,
+          }}
+        >
+          <ElementArt el={el} editing={editing} placed />
+        </SceneryRegion>
+      )
+    })}
   </div>
 }

@@ -1,8 +1,8 @@
 // Configuration of an Aliens horde button (Modo editor → Editar do botão Aliens):
 // lets each button choose which alien types (pattern, mixed, catalogue or random every spawn),
 // which geometric formation shape, which movement style (including random every spawn),
-// plus speed, HP multiplier and count. Everything defaults to the classic behaviour so existing
-// buttons without these fields behave unchanged.
+// plus speed, HP multiplier and count. Pattern, shape and movement default to 'random' so every
+// Aliens button varies each spawn unless configured otherwise.
 import { msg } from '../i18n'
 import { ALIEN_COLORS, ALIEN_FRAMES, ALIEN_PIXEL, HORDE_ROW, type AlienPatternDef, type AlienRowDef } from './enemies'
 import { ALIEN_PATTERNS } from './alien-patterns'
@@ -24,27 +24,30 @@ export type AlienHordeConfig = {
   pattern?: AlienHordePattern
   shape?: AlienHordeShape
   move?: AlienHordeMove
+  height?: number // pixels above the generator button (default 750)
   speed?: number // multiplier: 0.5..2.5 (default 1)
   hp?: number // multiplier: 0.5..3 (default 1)
   count?: number // 0: pattern default, 1..24: fixed count (ignored when Modo switch sets its own count)
 }
 
 export const ALIEN_HORDE_DEFAULTS: Required<AlienHordeConfig> = {
-  pattern: 'follow',
-  shape: 'grid',
-  move: 'march',
+  pattern: 'random',
+  shape: 'random',
+  move: 'random',
+  height: 750,
   speed: 1,
   hp: 1,
   count: 0,
 }
 
+export const ALIEN_HORDE_HEIGHT = { min: 100, max: 2000, step: 25 }
 export const ALIEN_HORDE_SPEED = { min: 0.5, max: 2.5 }
 export const ALIEN_HORDE_HP = { min: 0.5, max: 3 }
 export const ALIEN_HORDE_COUNT_MAX = 24
 
 export const ALIEN_HORDE_PATTERNS: { value: AlienHordePattern; label: string }[] = [
-  { value: 'follow', label: msg('Do botão Padrão') },
   { value: 'random', label: msg('Aleatório (a cada geração)') },
+  { value: 'follow', label: msg('Do botão Padrão') },
   { value: 'mixed', label: msg('Misturado (aleatório)') },
   { value: 'catalog', label: msg('Catálogo (aleatório)') },
   { value: 'row', label: msg('Fileira') },
@@ -60,15 +63,16 @@ export const ALIEN_HORDE_PATTERNS: { value: AlienHordePattern; label: string }[]
 ]
 
 export const ALIEN_HORDE_SHAPES: { value: AlienHordeShape; label: string }[] = [
+  { value: 'random', label: msg('Aleatório (a cada geração)') },
   { value: 'grid', label: msg('Grade') },
   { value: 'v', label: msg('Em V') },
   { value: 'diamond', label: msg('Losango') },
   { value: 'circle', label: msg('Círculo') },
   { value: 'scatter', label: msg('Espalhado') },
-  { value: 'random', label: msg('Aleatório (a cada geração)') },
 ]
 
 export const ALIEN_HORDE_MOVES: { value: AlienHordeMove; label: string }[] = [
+  { value: 'random', label: msg('Aleatório (a cada geração)') },
   { value: 'march', label: msg('Marcha') },
   { value: 'wave', label: msg('Onda') },
   { value: 'swoop', label: msg('Mergulho') },
@@ -76,7 +80,6 @@ export const ALIEN_HORDE_MOVES: { value: AlienHordeMove; label: string }[] = [
   { value: 'chase', label: msg('Perseguir') },
   { value: 'bounce', label: msg('Quicar') },
   { value: 'still', label: msg('Parado') },
-  { value: 'random', label: msg('Aleatório (a cada geração)') },
 ]
 
 const PATTERN_SET = new Set<string>(ALIEN_HORDE_PATTERNS.map(o => o.value))
@@ -106,6 +109,10 @@ export function cleanAlienHorde(v: unknown): AlienHordeConfig | undefined {
   }
   if (typeof o.move === 'string' && MOVE_SET.has(o.move) && o.move !== ALIEN_HORDE_DEFAULTS.move) {
     out.move = o.move as AlienHordeMove
+  }
+  if (num(o.height)) {
+    const ht = Math.max(ALIEN_HORDE_HEIGHT.min, Math.min(ALIEN_HORDE_HEIGHT.max, Math.round(o.height)))
+    if (ht !== ALIEN_HORDE_DEFAULTS.height) out.height = ht
   }
   if (num(o.speed)) {
     const s = round1(Math.max(ALIEN_HORDE_SPEED.min, Math.min(ALIEN_HORDE_SPEED.max, o.speed)))
@@ -167,6 +174,7 @@ export type ResolvedAlienHorde = {
   patternId: string
   shape: ConcreteAlienShape
   move: ConcreteAlienMove
+  height: number
   speed: number
   cols: number
   rows: number
@@ -359,5 +367,5 @@ export function resolveAlienHorde(
     : defs.map(d => ({ ...d, hp: Math.max(5, Math.round(d.hp * rules.hp)) }))
 
   const { slots, rows } = layoutSlots(scaledDefs, cols, gap, shape, rand)
-  return { patternId, shape, move, speed: rules.speed, cols, rows, gap, slots }
+  return { patternId, shape, move, height: rules.height, speed: rules.speed, cols, rows, gap, slots }
 }

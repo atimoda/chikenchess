@@ -8,26 +8,26 @@ Vale em todos os modos do Pátio (offline, tela dividida e online).
 
 ## Efeitos e física (11/12, v2.28.0)
 
-- **Subida:** cada foguete sobe do ponto de lançamento até a altura configurada com leve oscilação lateral, desacelerando pela gravidade e soltando rastro de faíscas douradas de pólvora.
-- **Explosão:** flash radial aditivo, fumaça sutil iluminada pela cor do estouro e estrelas com arrasto aerodinâmico exponencial, queda por gravidade, caudas que afinam e desbotam, núcleo branco incandescente e cintilação no fim da vida.
-- **Grand finale:** em salvas com 4 ou mais foguetes e duração de pelo menos 0,6 s, os últimos foguetes sobem quase juntos e um pouco maiores.
+- **Subida:** disparo com clarão na boca do morteiro e cone de faíscas; cada foguete sobe até a altura configurada com oscilação ou hélice orgânica, desacelerando pela gravidade até quase pausar no ápice, deixando rastro quente em duas camadas e chuva de faíscas de pólvora.
+- **Explosão e renderização:** sprites offscreen de bloom óptico em blending aditivo (`lighter`), brilho ambiente que ilumina o céu ao redor, starburst de difração no instante do estouro, nuvens de fumaça multi-tufo iluminadas tanto pelo próprio estouro quanto por estouros vizinhos, transição térmica/química de cor ao longo do voo, caudas duplas com glitter de carvão e cintilação/estroboscópio no fim da vida.
+- **Coreografia e Grand finale:** em salvas mais longas, alterna foguetes solo, pares e trios sincronizados em leque, fechando com um *grand finale* crescente nos últimos ~14% da duração.
 - **Estilos:**
   - **Desligado:** não dispara.
-  - **Show variado (`auto`):** alterna entre os sete estilos abaixo.
-  - **Crisântemo (`chrysanthemum`):** esfera 3D simétrica com caudas longas e miolo interno de cor contrastante.
-  - **Peônia (`peony`):** esfera 3D densa e vibrante com caudas curtas.
-  - **Salgueiro (`willow`):** caudas muito longas, queda lenta e cintilação suave.
-  - **Palmeira (`palm`):** ramos grossos em arco que soltam faíscas ao cair, com núcleo central.
-  - **Anel duplo (`ring`):** dois anéis concêntricos projetados em 3D com inclinação aleatória.
-  - **Estalo (`crackle`):** estrelas que se partem em micro-estalos cintilantes com som de crepitação ao apagar.
-  - **Crossette (`crossette`):** estrelas grossas que se dividem em 4 sub-estrelas perpendiculares no meio do trajeto.
+  - **Show variado (`auto`):** alterna entre os sete estilos abaixo em coreografia de solos, leques e finale.
+  - **Crisântemo (`chrysanthemum`):** casca dupla 3D (pistil interno + esfera externa) com transição de cor no voo, caudas longas e glitter dourado.
+  - **Peônia (`peony`):** esfera 3D densa em três camadas concêntricas com pontas estroboscópicas no terço final.
+  - **Salgueiro (`willow`):** estilo *Kamuro* dourado com caudas muito longas, queda lenta, miolo colorido e cortina de micro-faíscas cintilantes.
+  - **Palmeira (`palm`):** subida com cauda pesada dourada e ramos grossos em arco soltando brasas e pequenos estalos nas pontas, com miolo central.
+  - **Anel duplo (`ring`):** casca estilo Saturno em 3D (globo central + dois anéis inclinados em perspectiva real).
+  - **Estalo (`crackle`):** coroa brocada que explode em cascata de micro-estalos cintilantes com crepitação estéreo.
+  - **Crossette (`crossette`):** estrelas grossas que se partem em 4 sub-estrelas perpendiculares no meio do trajeto com mini-flash e estalo seco (`pop`).
 - **Paletas:** Festivo, Dourado e prata, Neon, Pôr do sol, Gelo e safira, Arco-íris e **Cor do evento** (usa a cor da raridade do Baú, a cor do time vencedor na Partida, o dourado na Mesa de chickenchess ou as cores dos graus da escala no Boss e nas músicas).
-- **Áudio:** lançamento (chiado filtrado ascendente), estouro (estalo + grave + eco no céu) e crepitação, seguindo o volume de Efeitos com atenuação pela distância horizontal da câmera. Pode ser desligado por configuração (**Som dos fogos**).
-- **Qualidade gráfica:** acompanha a qualidade configurada em Camadas (`Alta`, `Média`, `Baixa`, `Baixíssima`), reduzindo densidade, comprimento da cauda e limite simultâneo de estrelas para manter fluidez.
+- **Áudio:** síntese estéreo (`StereoPannerNode`) com ruído rosa/marrom, saturação suave de onda de choque, reverberação procedural de céu aberto (`ConvolverNode`) e compressor no bus de fogos: *thump* oco de morteiro + chiado de propelente + assobio helicoidal opcional no lançamento, estalo + sub-grave + trovão de pólvora + chiado de ignição no estouro, *pops* no Crossette e chuva estéreo de estalos na crepitação. Segue o volume de Efeitos com atenuação pela distância horizontal da câmera e pode ser desligado por configuração (**Som dos fogos**).
+- **Qualidade gráfica:** acompanha a qualidade configurada em Camadas (`Alta`, `Média`, `Baixa`, `Baixíssima`), reduzindo densidade, comprimento da cauda e limite simultâneo de estrelas e faíscas para manter fluidez.
 
 ## Eventos configuráveis
 
-Os campos de Fogos (**Estilo**, **Cores dos fogos**, **Foguetes** 1–20, **Duração** 0–10 s, **Altura** 120–900 px, **Tamanho** 50%–200%, **Som dos fogos** e botão **Testar**) aparecem diretamente no Editar de:
+Os campos de Fogos (**Estilo**, **Cores dos fogos**, **Foguetes** 1–60, **Duração** 0–60 s, **Altura** 120–900 px, **Tamanho** 50%–200%, **Som dos fogos** e botão **Testar**) aparecem diretamente no Editar de:
 
 | Elemento | Evento | Padrão |
 | --- | --- | --- |

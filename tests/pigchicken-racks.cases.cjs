@@ -239,3 +239,31 @@ test('a rack with gravity falling onto another rack stops on its table; a palett
   assert.equal(away.y+away.h,G)
   assert.equal(L.layoutFloorBelow([low],low.x+10,0),top)
 })
+
+test('Exibir mesa (showTable) defaults to off, persists when on, and updates live without resetting the rack',()=>{
+  const off=L.createElement('rack',100,200,{item:'pistol'})
+  assert.equal(off.params.showTable,undefined)
+  const on=L.createElement('rack',100,200,{item:'pistol',showTable:true})
+  assert.equal(on.params.showTable,true)
+  const out=L.normalizeLayout(JSON.parse(JSON.stringify({v:L.LAYOUT_VERSION,elements:[
+    off,
+    on,
+    {...off,id:'rack-false',params:{item:'pistol',showTable:false}},
+    {...off,id:'rack-bad',params:{item:'pistol',showTable:'yes'}},
+  ]})))
+  assert.equal(out.elements[0].params.showTable,undefined)
+  assert.equal(out.elements[1].params.showTable,true)
+  assert.equal(out.elements[2].params.showTable,undefined)
+  assert.equal(out.elements[3].params.showTable,undefined)
+  const c=createCombat(),sync=createLayoutSync(c)
+  sync.sync([off],1);step(c,2.1)
+  assert.equal(c.racks[0].showTable,false)
+  const pickupId=c.racks[0].pickupId
+  assert.notEqual(pickupId,undefined)
+  sync.sync([{...off,params:{...off.params,showTable:true}}],1)
+  assert.equal(c.racks[0].showTable,true)
+  assert.equal(c.racks[0].pickupId,pickupId)
+  sync.sync([{...off,params:{...off.params,showTable:undefined}}],1)
+  assert.equal(c.racks[0].showTable,false)
+  assert.equal(c.racks[0].pickupId,pickupId)
+})

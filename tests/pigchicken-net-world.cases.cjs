@@ -20,7 +20,7 @@ function lobby() {
   owner.setNetOn(true); follower.setNetOn(true)
   const hits = []
   follower.setNetFollower(h => hits.push(h))
-  owner.spawnAliens(G, 640)
+  owner.spawnAliens(G, 640, undefined, undefined, undefined, { pattern: 'follow', shape: 'grid', move: 'march' })
   const cache = N.newFoeCache(), formations = new Map(), changes = []
   const sync = (full = false) => N.importFoes(follower.targets, N.exportFoes(owner.targets, 3, cache, full), formations, (t, ch) => { changes.push(ch); follower.netChange(t, ch) })
   return { owner, follower, hits, sync, changes, formations }
@@ -195,7 +195,7 @@ test('the Padrão button goes through the Fileira and every formation of the tem
   const owner = createCombat(), follower = createCombat()
   owner.setView(0, 1280); follower.setView(0, 1280)
   owner.setNetOn(true); follower.setNetOn(true); follower.setNetFollower(() => {})
-  owner.spawnAliens(G, 640, undefined, lanterns)
+  owner.spawnAliens(G, 640, undefined, lanterns, undefined, { pattern: 'follow', shape: 'grid', move: 'march' })
   const horde = aliens(owner)
   assert.equal(horde.length, lanterns.cols * lanterns.rows.length)
   assert.deepEqual([...new Set(horde.map(t => t.data.species))].sort(), ['jelly', 'lantern'])

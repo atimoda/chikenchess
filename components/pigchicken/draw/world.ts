@@ -78,8 +78,10 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   combat.racks.forEach(r => {
     const x = X(r.x), groundY = r.y ?? floorY
     if (!visible(r.x, groundY) || !shows(r.room)) return
-    ctx.fillStyle = "#5b4630"; ctx.fillRect(x - 34, groundY - 52, 6, 52); ctx.fillRect(x + 28, groundY - 52, 6, 52)
-    ctx.fillStyle = "#7a5f40"; ctx.fillRect(x - 38, groundY - 56, 76, 7)
+    if (r.showTable) {
+      ctx.fillStyle = "#5b4630"; ctx.fillRect(x - 34, groundY - 52, 6, 52); ctx.fillRect(x + 28, groundY - 52, 6, 52)
+      ctx.fillStyle = "#7a5f40"; ctx.fillRect(x - 38, groundY - 56, 76, 7)
+    }
     ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillText(tr(combat.item(r.item).name).toUpperCase(), x, groundY - 62)
     // waiting to put its item back: the time left, where the item appears
     const left = rackCountdown(r)

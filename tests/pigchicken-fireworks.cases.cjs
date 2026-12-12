@@ -28,15 +28,19 @@ test('firework config and launcher normalization clamp bounds and preserve valid
   const fb = Fw.FIREWORK_PRESETS.boss()
   assert.deepEqual(Fw.normalizeFireworkConfig(null, fb), fb)
   const clamped = Fw.normalizeFireworkConfig({
-    style: 'willow', palette: 'gold', shots: 99, duration: -2, height: 5000, scale: 9, sound: false,
+    style: 'willow', palette: 'gold', shots: 99, duration: 120, height: 5000, scale: 9, sound: false,
   }, fb)
   assert.equal(clamped.style, 'willow')
   assert.equal(clamped.palette, 'gold')
-  assert.equal(clamped.shots, Fw.FIREWORK_LIMITS.shots.max)
-  assert.equal(clamped.duration, Fw.FIREWORK_LIMITS.duration.min)
+  assert.equal(clamped.shots, 60)
+  assert.equal(clamped.duration, 60)
   assert.equal(clamped.height, Fw.FIREWORK_LIMITS.height.max)
   assert.equal(clamped.scale, Fw.FIREWORK_LIMITS.scale.max)
   assert.equal(clamped.sound, false)
+
+  const neg = Fw.normalizeFireworkConfig({ shots: 0, duration: -5 }, fb)
+  assert.equal(neg.shots, 1)
+  assert.equal(neg.duration, 0)
 
   const bad = Fw.normalizeFireworkLauncher({ trigger: 'invalid', delay: 99, style: 'nope' })
   assert.equal(bad.trigger, 'hit')
@@ -87,18 +91,36 @@ test('rocket ascends to target apex, emits launch/burst sounds, creates stars an
   assert.equal(sys.active, false, 'system should return to idle once all particles burn out')
 })
 
-test('all active firework styles burst properly including crossette splits and crackle sub-bursts', () => {
+test('all active firework styles burst properly including crossette splits/pops and crackle sub-bursts', () => {
   for (const style of Fw.ACTIVE_FIREWORK_STYLES) {
     const sys = Fw.createFireworkSystem(mulberry32(101))
     sys.launchShow(400, 600, Fw.defaultFireworkConfig(style, { shots: 1, duration: 0, height: 300 }))
-    let peakStars = 0, crackles = 0
-    for (let i = 0; i < 300; i++) {
-      for (const e of sys.step(1 / 60)) if (e.kind === 'crackle') crackles++
+    let peakStars = 0, crackles = 0, pops = 0, peakSparks = 0
+    for (let i = 0; i < 360; i++) {
+      for (const e of sys.step(1 / 60)) {
+        if (e.kind === 'crackle') crackles++
+        if (e.kind === 'pop') pops++
+      }
       peakStars = Math.max(peakStars, sys.stars.length)
+      peakSparks = Math.max(peakSparks, sys.sparks.length)
     }
     assert.ok(peakStars >= 10, `${style} should emit stars (got ${peakStars})`)
+    assert.ok(peakSparks >= 4, `${style} should emit muzzle/glitter sparks`)
     if (style === 'crackle') assert.ok(crackles >= 1, 'crackle style should emit crackle audio events')
+    if (style === 'crossette') assert.ok(pops >= 1, 'crossette style should emit pop audio events on split')
   }
+})
+
+test('60-rocket 60-second show queues all 60 rockets with finale choreography', () => {
+  const sys = Fw.createFireworkSystem(mulberry32(55))
+  sys.launchShow(500, 600, Fw.defaultFireworkConfig('auto', { shots: 60, duration: 60, height: 420 }))
+  assert.equal(sys.queued, 60)
+  // Step 30s in 50ms chunks: roughly half should have launched, remainder still queued
+  for (let i = 0; i < 600; i++) sys.step(0.05)
+  assert.ok(sys.queued > 10 && sys.queued < 45, `expected mid-show queue, got ${sys.queued}`)
+  // Step past 60s + burnout: queue drains completely
+  for (let i = 0; i < 800; i++) sys.step(0.05)
+  assert.equal(sys.queued, 0)
 })
 
 test('quality budget reduces star count on lower tiers and style=off emits nothing', () => {

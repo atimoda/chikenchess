@@ -40,7 +40,7 @@ export type AlienRowDef = { species?: string; hp: number; w: number; h: number; 
 export type AlienPatternDef = { id: string; label: string; cols: number; gap: number; rows: AlienRowDef[] }
 export type AlienMoveMode = 'march' | 'wave' | 'swoop' | 'orbit' | 'chase' | 'bounce' | 'still'
 export type AlienSpawnSlot = { col: number; row: number; ox: number; oy: number; species?: string; hp: number; w: number; h: number; color: string }
-export type AlienSpawnPlan = { move: AlienMoveMode; speed: number; cols: number; gap: number; slots: AlienSpawnSlot[] }
+export type AlienSpawnPlan = { move: AlienMoveMode; height?: number; speed: number; cols: number; gap: number; slots: AlienSpawnSlot[] }
 export const HORDE_ROW: AlienPatternDef = {
   id: 'row', label: msg("Fileira"), cols: 6, gap: 70,
   rows: [0, 1, 2].map(r => ({ hp: 30, w: ALIEN_FRAMES[0][0].length * ALIEN_PIXEL, h: ALIEN_FRAMES[0].length * ALIEN_PIXEL, color: ALIEN_COLORS[r % ALIEN_COLORS.length] })),
@@ -56,6 +56,8 @@ export function lookSpecies(data: unknown): string | undefined {
 type Formation = {
   x: number; y: number; dir: number; targetY: number; speed: number; cols: number; gap: number; total: number
   l?: number; r?: number
+  // button y this formation was spawned relative to (so sky-island buttons keep vertical bounds near them)
+  baseY?: number
   move?: AlienMoveMode; speedMul?: number; t?: number
   cx?: number; cy?: number // centre offset for orbit
   diveT?: number; diveId?: number; diveU?: number; diveDur?: number; diveTx?: number; diveTy?: number; diveSide?: number
@@ -85,9 +87,11 @@ let nextId = 1_000_000
 
 
 // count: only that many of its slots, row by row from the top (a horde button in Modo switch); none: all of them
-// plan: custom pattern, shape and movement resolved from an Aliens button's configuration (lib/pigchicken/horde-aliens.ts)
-export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPatternDef = HORDE_ROW, count?: number, plan?: AlienSpawnPlan) {
+// plan: custom pattern, shape, height and movement resolved from an Aliens button's configuration (lib/pigchicken/horde-aliens.ts)
+// anchorY: world Y of the button that spawned this horde (height is measured above it; defaults to ground button height)
+export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPatternDef = HORDE_ROW, count?: number, plan?: AlienSpawnPlan, anchorY?: number) {
   const rand = env.rand ?? Math.random
+  const baseY = anchorY !== undefined && Number.isFinite(anchorY) ? anchorY : env.groundY - 46
   if (plan) {
     const { slots, cols, gap, move, speed } = plan
     if (!slots.length) return
@@ -95,10 +99,11 @@ export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPa
     for (const s of slots) { minX = Math.min(minX, s.ox); maxX = Math.max(maxX, s.ox); minY = Math.min(minY, s.oy); maxY = Math.max(maxY, s.oy) }
     const width = Math.max(0, maxX - minX), height = Math.max(0, maxY - minY)
     const startX = (env.viewL + env.viewR) / 2 - width / 2 - minX
-    const startY = -height - 60 - minY
+    const targetY = baseY - (plan.height ?? 750)
+    const startY = targetY - height - 190 - minY
     const f: Formation = {
-      x: startX, y: startY, dir: 1, targetY: 130, speed: 80 * speed, cols, gap, total: slots.length,
-      l: env.viewL, r: env.viewR, move, speedMul: speed, t: 0,
+      x: startX, y: startY, dir: 1, targetY, speed: 80 * speed, cols, gap, total: slots.length,
+      l: env.viewL, r: env.viewR, baseY, move, speedMul: speed, t: 0,
       cx: (minX + maxX) / 2, cy: (minY + maxY) / 2,
       diveT: 1.4 / Math.max(0.4, speed),
     }
@@ -291,10 +296,12 @@ export function stepFormations(targets: Target[], frameDt: number, env: EnemyEnv
     const leftEdge = (f.l ?? env.viewL) + 30
     const rightEdge = (f.r ?? env.viewR) - 30
 
-    // entering: come down from above the screen first
+    const refFloor = f.baseY !== undefined ? f.baseY + 46 : env.groundY
+
+    // entering: come down from above targetY first
     if (f.y < f.targetY - 1) {
       f.y = Math.min(f.targetY, f.y + 160 * Math.max(0.7, mul) * dt)
-      if (f.y < 0) return
+      if (f.y < f.targetY - 130) return
     } else if (f.y < f.targetY) {
       f.y = f.targetY
     }
@@ -302,8 +309,8 @@ export function stepFormations(targets: Target[], frameDt: number, env: EnemyEnv
     if (move === 'still') return
 
     if (move === 'chase' || move === 'bounce') {
-      const ceilY = 70
-      const floorY = Math.max(ceilY + 80, env.groundY - 110)
+      const ceilY = Math.min(f.targetY - 60, refFloor - 220)
+      const floorY = Math.max(ceilY + 120, refFloor - 110)
       list.forEach(t => {
         const d = t.data as EnemyData & { kind: 'alien' }
         const ox = d.ox ?? d.col * f.gap, oy = d.oy ?? d.row * f.gap
@@ -372,7 +379,9 @@ export function stepFormations(targets: Target[], frameDt: number, env: EnemyEnv
           f.diveU = 0
           f.diveDur = Math.max(1.1, 2.3 / Math.max(0.5, mul))
           f.diveTx = Math.max(leftEdge, Math.min(rightEdge, her.x))
-          f.diveTy = Math.max(160, Math.min(env.groundY - 90, her.y - 40))
+          const diveMin = f.targetY + 30
+          const diveMax = Math.max(diveMin + 80, refFloor - 90)
+          f.diveTy = Math.max(diveMin, Math.min(diveMax, her.y - 40))
           f.diveSide = rand() < 0.5 ? -1 : 1
         }
       }
@@ -390,7 +399,7 @@ export function stepFormations(targets: Target[], frameDt: number, env: EnemyEnv
 
     // march and wave: sideways, a step down at the scene's sides, faster as fewer remain
     f.x += f.dir * f.speed * dt
-    const floor = env.groundY - 230 - (maxOy + f.gap)
+    const floor = Math.max(f.targetY, refFloor - 230 - (maxOy + f.gap))
     if ((f.dir > 0 && hi >= rightEdge) || (f.dir < 0 && lo <= leftEdge)) {
       f.dir = -f.dir
       f.x += f.dir * f.speed * dt * 2

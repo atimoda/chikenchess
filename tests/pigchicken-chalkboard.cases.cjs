@@ -26,6 +26,26 @@ test('a Quadro de lousa keeps its text, its move and the ghost\'s place through 
   assert.equal(L.normalizeElement({ ...raw, params: { chalkboard: { demo: 'teleport' } } }).params.chalkboard.demo, '')
 })
 
+test('Texto shares Quadro de lousa parameters, limits and non-decor behaviour without a frame', () => {
+  const el = L.createElement('text', 500, 400)
+  assert.equal(el.kind, 'text')
+  assert.equal(el.layer, 'back')
+  assert.equal(el.solid, false)
+  assert.equal(L.isChalkElement(el.kind), true)
+  assert.equal(L.isChalkElement('chalkboard'), true)
+  assert.equal(L.isChalkElement('house'), false)
+  assert.equal(L.isDecorOnly(el), false)
+  assert.deepEqual(el.params.chalkboard, C.defaultChalkboard())
+  const raw = { ...el, params: { chalkboard: { text: 'Olá [SPACE]', demo: 'jump', ghostX: 40, ghostY: -20, reach: 600 } } }
+  const back = L.normalizeElement(JSON.parse(JSON.stringify(raw)))
+  assert.equal(back.kind, 'text')
+  assert.equal(back.params.chalkboard.text, 'Olá [SPACE]')
+  assert.equal(back.params.chalkboard.demo, 'jump')
+  assert.equal(back.params.chalkboard.ghostX, 40)
+  assert.equal(back.params.chalkboard.ghostY, -20)
+  assert.equal(back.params.chalkboard.reach, 600)
+})
+
 test('picking a move writes its buttons on a board that has no text of its own', () => {
   const fresh = C.chalkboardForDemo(C.defaultChalkboard(), 'jump')
   assert.equal(fresh.text, C.TRAINING_DEMOS.jump.text)

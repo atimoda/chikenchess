@@ -61,12 +61,12 @@ test('in the world: only a melee hit toggles it, and it calls its kind while on'
 })
 
 test('a partial alien formation: only that many, row by row',()=>{
-  const c=createCombat()
-  c.spawnAliens(1000,0,{l:0,r:1000},undefined,8)
+  const c=createCombat(), classic={pattern:'follow',shape:'grid',move:'march'}
+  c.spawnAliens(1000,0,{l:0,r:1000},undefined,8,classic)
   const al=c.targets.filter(t=>t.kind==='alien')
   assert.equal(al.length,8)
   assert.equal(al[0].data.f.total,8)
   assert.deepEqual(al.map(t=>t.data.row),[0,0,0,0,0,0,1,1])
-  c.spawnAliens(1000,0,{l:0,r:1000})
+  c.spawnAliens(1000,0,{l:0,r:1000},undefined,undefined,classic)
   assert.equal(c.targets.filter(t=>t.kind==='alien').length,26)
 })

@@ -108,7 +108,7 @@ import { FollowLayer, LayoutColliders, LayoutLayerView, PatioTreeStyles } from "
 import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { atPortal } from "@/lib/chicken/portal"
-import { HouseDusk, useHouseDuskFilter } from "@/components/pigchicken/house-dusk"
+import { HouseDusk, HouseRoomArt, useHouseDuskFilter } from "@/components/pigchicken/house-dusk"
 import { GONG_X, STAGES as TEMPLE_STAGES, createTemple, type TempleIO } from "@/lib/pigchicken/temple"
 import { TEMPLE_IDLE, playNoteStageSound, playsTempleMusic, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
 import { GOAL_DEFAULT, type NoteStage, type NoteStageIO, type NoteStageSound, type StageBy, type StageRequest } from "@/lib/pigchicken/note-stage"
@@ -259,6 +259,7 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
       <LayoutColliders elements={shown} />
       {/* someone of this screen is inside a house: the rest of the scenery goes dark */}
       <HouseDusk elements={shown} lit={lit} />
+      <HouseRoomArt elements={shown} editing={editing} lit={lit} />
       <WorldLimits width={width} top={worldTop} bottom={WORLD_GROUND_Y + Math.max(LIMIT_BORDER, groundHeight)} />
     </div>
   )
@@ -525,7 +526,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     const onChicken = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('[data-part="root"]')
     // point-and-click with empty hands: a click or a tap on the scene sends her walking there (like on the globe)
     let walkTap: { id: number; x: number; y: number; t: number } | null = null
-    const canWalkTap = (e: PointerEvent) => e.button === 0 && !cameraKey && !isUi(e.target) && !onChicken(e.target) &&
+    const canWalkTap = (e: PointerEvent) => e.button === 0 && !cameraKey && !p1Seated && !wh.open && !isUi(e.target) && !onChicken(e.target) &&
       !(e.target as Element | null)?.closest?.("[data-patio-editor]") && !combat.held && !engine.getMotionState().held
     // Tela serve como mira (Controles → Touch, on by default): on a touch screen one finger on the scene is the mouse's
     // left button there. It aims at the finger and fires (pecks with empty hands) from the next frame on, for two frames
@@ -554,17 +555,26 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     let ring: { x: number; y: number; r: number } | null = null
     let screenDraw: { id: number; x: number; y: number; x0: number; y0: number; moved: boolean; up: boolean } | null = null
     const DRAW_PX = 10
+    const isMeleeTouch = () => {
+      if (!combat.held) return true
+      const d = combat.def()
+      return !d.consumable && !d.instrument && (d.meleeOnly || d.mag === 0)
+    }
     const onTouchDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse") return
       walkTap = null
       if (!canScreenAim(e) || takeGrabTap(e) || onChicken(e.target)) return
-      walkTap = { id: e.pointerId, x: e.clientX, y: stageY(e.clientY), t: performance.now() }
+      const pt = { x: e.clientX, y: stageY(e.clientY) }
+      const inRing = !screenDraw && !!ring && Math.hypot(pt.x - ring.x, pt.y - ring.y) <= ring.r
+      // melee point-and-click starts walking on touch down when outside the Golpe desenhado ring
+      if (!inRing && !wh.open && isMeleeTouch()) engine.walkTo(pt)
+      else walkTap = { id: e.pointerId, x: pt.x, y: pt.y, t: performance.now() }
       if (screenFinger && !screenFinger.up) return
-      if (!screenDraw && ring && Math.hypot(e.clientX - ring.x, stageY(e.clientY) - ring.y) <= ring.r) {
-        screenDraw = { id: e.pointerId, x: e.clientX, y: stageY(e.clientY), x0: e.clientX, y0: stageY(e.clientY), moved: false, up: false }
+      if (inRing) {
+        screenDraw = { id: e.pointerId, x: pt.x, y: pt.y, x0: pt.x, y0: pt.y, moved: false, up: false }
         return
       }
-      if (!screenDraw) screenFinger = { id: e.pointerId, x: e.clientX, y: stageY(e.clientY), frames: 0, up: false }
+      if (!screenDraw) screenFinger = { id: e.pointerId, x: pt.x, y: pt.y, frames: 0, up: false }
     }
     const onScreenMove = (e: PointerEvent) => {
       if (screenFinger && !screenFinger.up && screenFinger.id === e.pointerId) { screenFinger.x = e.clientX; screenFinger.y = stageY(e.clientY) }
@@ -586,11 +596,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       walkTap = null
       if (Math.hypot(e.clientX - t.x, stageY(e.clientY) - t.y) <= 8 && performance.now() - t.t <= 600) engine.walkTo({ x: e.clientX, y: stageY(e.clientY) })
     }
-    // Golpe desenhado with the mouse (the right button): the press starts the drawing, the frame records the pointer's
-    // angle around her while it is held, and the blow comes out when it is let go (up: where). A click that drew
-    // nothing is a blow of the combo there; with the item's point-and-click (pc) it also walks her toward a point out
-    // of the blow's reach
-    let rDown: { pc: boolean } | null = null
+    // Golpe desenhado with the mouse (the right button): the press starts the drawing (and with the item's
+    // point-and-click (pc), starts walking her on mouse down when the clicked point is out of the blow's reach), the
+    // frame records the pointer's angle around her while it is held, and the blow comes out when it is let go (up:
+    // where). A click that drew nothing is a blow of the combo there
+    let rDown: { pc: boolean; at: { x: number; y: number }; walked: boolean } | null = null
     let rUp: { x: number; y: number } | null = null
     // the Golpe desenhado being drawn (mouse or touch Punch): the angle around her shoulder, frame by frame (t in s),
     // and where the pointer was (x, y) from her shoulder when the drawing started, for its miniature preview
@@ -695,10 +705,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       // a click on what Pegar offers does it (nothing fires, nobody walks, she is not picked up)
       if (e.button === 0 && !p1Seated && !engine.getMotionState().held && takeGrabTap(e)) return
       if (e.button === 0 && onChicken(e.target) && !p1Seated) return
-      // empty hands: the left button pecks as always and, on a quick click, also walks there
-      if (e.button === 0 && canWalkTap(e)) walkTap = { id: e.pointerId, x: e.clientX, y: stageY(e.clientY), t: performance.now() }
+      // empty hands: the left button pecks as always and starts walking there on mouse down
+      if (e.button === 0 && canWalkTap(e)) engine.walkTo({ x: e.clientX, y: stageY(e.clientY) })
       if (e.button === 0) mouseBtn.fire = true
-      if (e.button === 2) { rDown = { pc: canPointClick(e) }; rUp = null }
+      if (e.button === 2) { rDown = { pc: canPointClick(e), at: { x: e.clientX, y: stageY(e.clientY) }, walked: false }; rUp = null }
       if (e.button === 0 && p1Kit) { clicks.push({ x: e.clientX, y: stageY(e.clientY) }); kitPress = { from: { x: e.clientX, y: stageY(e.clientY) } } }
     }
     const onUp = (e: PointerEvent) => {
@@ -1311,7 +1321,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       extras?.current?.forEach((o, id) => { if (houseRoomsStore.roomOf(id)) o.setBounds(wallsOf(id)) })
       ghosts?.frame({
         elements: ghostElements, camX, camY, zoom, dt, walls,
-        players: [st, ...[...(extras?.current?.values() ?? [])].map(o => o.getMotionState())].map(os => ({ x: os.x + camX, y: os.y - camY })),
+        players: [
+          { id: "p1", os: st },
+          ...[...(extras?.current?.entries() ?? [])].map(([id, o]) => ({ id, os: o.getMotionState() })),
+        ].map(({ id, os }) => ({ x: os.x + camX, y: os.y - camY, room: houseRoomsStore.roomOf(id) })),
       })
       // the zoom pivots on the stage's centre, so a new stage size (the editor's dock) also redraws it
       if (worldRef.current && (camX !== drawnCamX || camY !== drawnCamY || zoom !== drawnZoom || stageWidth() !== drawnW || stageHeight() !== drawnH)) {
@@ -1510,8 +1523,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
           drawing.push({ t: now / 1000, a: punchFrom + pd.turn, x: pd.dx * c - pd.dy * s, y: pd.dx * s + pd.dy * c })
         }
         const blocked = p1Seated || wh.open || st.held
+        if (rDown && !rDown.walked) {
+          rDown.walked = true
+          if (!blocked && rDown.pc) {
+            const at = toStage(rDown.at), wo = { x: origin.x + camX, y: origin.y - camY }, goal = { x: at.x + camX, y: at.y - camY }
+            const reach = combat.pointClickReach(st.scale)
+            if (reach !== null && Math.hypot(goal.x - wo.x, goal.y - wo.y) > reach) engine.walkTo(rDown.at)
+          }
+        }
         if (rDown && rUp) {
-          const press = rDown, up = rUp, path = blocked ? null : drawnPath(drawing)
+          const up = rUp, path = blocked ? null : drawnPath(drawing)
           rDown = null; rUp = null; drawing = []
           if (path) meleePath = path
           else if (!blocked) {
@@ -1519,8 +1540,6 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
             const at = toStage(up), wo = { x: origin.x + camX, y: origin.y - camY }, goal = { x: at.x + camX, y: at.y - camY }
             const a = Math.atan2(goal.y - wo.y, goal.x - wo.x)
             aim = { ...aim, angle: a, dx: Math.cos(a), dy: Math.sin(a) }
-            const reach = press.pc ? combat.pointClickReach(st.scale) : null
-            if (reach !== null && Math.hypot(goal.x - wo.x, goal.y - wo.y) > reach) engine.walkTo(up)
           }
         } else if (sd?.up || pd?.up) {
           // (a drag too short to be a move is a blow of the combo, like a tap)
@@ -1591,7 +1610,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       const spawnEnemies = (s: NetSpawn) => {
         if (net.follower) { net.requestSpawn(s); return }
         const bounds = { l: s.l, r: s.r }
-        if (s.what === "aliens") combat.spawnAliens(G, s.x, bounds, alienPattern(s.p), s.n, s.cfg)
+        if (s.what === "aliens") combat.spawnAliens(G, s.x, bounds, alienPattern(s.p), s.n, s.cfg, s.y)
         else if (s.what === "zombies") combat.spawnZombies(G, s.x, s.n ?? horde.zombies, bounds)
         else if (s.what === "alien") {
           const species = CATALOG_SPECIES[Math.floor(Math.random() * CATALOG_SPECIES.length)]
@@ -1616,8 +1635,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         else if (isSequencerLabel(id)) sequencerHits.push(id)
         else if (id.startsWith("gong:")) gongStrikes.push(id.slice(5))
         else if (id === "aliens") {
-          const cfg = combat.pressedAliens.shift()
-          spawnEnemies({ what: "aliens", x: body.x, y: body.y, p: horde.pattern, ...(cfg ? { cfg } : {}), ...scene })
+          const press = combat.pressedAliens.shift()
+          spawnEnemies({ what: "aliens", x: body.x, y: press?.y ?? body.y, p: horde.pattern, ...(press?.cfg ? { cfg: press.cfg } : {}), ...scene })
         }
         else if (id === "zombies") spawnEnemies({ what: "zombies", x: body.x, y: body.y, n: horde.zombies, ...scene })
         else if (id === "zcount") horde.zombies = ZOMBIE_COUNTS[(ZOMBIE_COUNTS.indexOf(horde.zombies) + 1) % ZOMBIE_COUNTS.length]
@@ -1625,7 +1644,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       })
       combat.pressedAliens.length = 0
       // the horde buttons in Modo switch: what they call by themselves while on, where she is (like a press)
-      combat.autoSpawns.splice(0).forEach(a => spawnEnemies(a.what === "aliens" ? { what: "aliens", x: body.x, y: body.y, n: a.n, p: horde.pattern, ...(a.cfg ? { cfg: a.cfg } : {}), ...scene } : { what: "zombies", x: body.x, y: body.y, n: a.n, ...scene }))
+      combat.autoSpawns.splice(0).forEach(a => spawnEnemies(a.what === "aliens" ? { what: "aliens", x: body.x, y: a.y ?? body.y, n: a.n, p: horde.pattern, ...(a.cfg ? { cfg: a.cfg } : {}), ...scene } : { what: "zombies", x: body.x, y: body.y, n: a.n, ...scene }))
       buttonLabels.aliens = tr("ALIENS"); buttonLabels.pattern = tr("PADRÃO: {name}", { name: tr(alienPattern(horde.pattern).label).toUpperCase() })
       buttonLabels.zombies = tr("ZUMBIS"); buttonLabels.zcount = tr("ZUMBIS: {n}", { n: horde.zombies })
       // Register every local player before the shared projectile update, including its owner.
@@ -2152,11 +2171,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       for (const req of takeFireworkBursts()) fireworks.launchShow(req.x, req.y, req.config, { accent: req.accent, delay: req.delay, spreadX: req.spreadX })
       for (const ev of takeFireworkEvents()) triggerLaunchers(ev.trigger, ev.accent)
       {
-        const fxGain = mixGain("effects"), camMid = camX + stageWidth() / 2
+        const fxGain = mixGain("effects"), halfW = Math.max(300, stageWidth() / 2), camMid = camX + halfW
         for (const ev of fireworks.step(dt)) {
-          const dist = Math.abs(ev.x - camMid)
-          const att = dist <= 700 ? 1 : Math.max(0, 1 - (dist - 700) / 1400)
-          if (att > 0.02 && fxGain > 0.01) playFireworkSound(ev.kind, fxGain * att, ev.power)
+          const dx = ev.x - camMid
+          const dist = Math.abs(dx)
+          const att = dist <= 750 ? 1 : Math.max(0, 1 - (dist - 750) / 1600)
+          const pan = Math.max(-0.85, Math.min(0.85, dx / (halfW * 1.1)))
+          if (att > 0.02 && fxGain > 0.01) playFireworkSound(ev.kind, fxGain * att, ev.power, { pan, whistle: ev.whistle, heavy: ev.heavy })
         }
       }
       templeDraw.charges.clear()
