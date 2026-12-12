@@ -1,7 +1,9 @@
 "use client"
 
-// The art of the Chãos (7 biomes) and Paredes (3 styles): the element's outline filled with its texture, shaded
-// towards the back, and the walkable top (the edges facing up) drawn with the biome's cap.
+// The art of the Chãos (8 biomes, including Avatar-style Ilha flutuante) and Paredes (3 styles): the element's outline
+// filled with its texture, shaded towards the back, and the walkable top (the edges facing up) drawn with the biome's
+// cap. Floating islands add sculpted cliff facets, sunlit grass tufts & golden flowers, optional animated waterfall,
+// hanging crimson-gold banners and bobbing satellite rocks.
 import { memo, useId, useMemo } from "react"
 import { surfaceTopEdges, type SurfaceParams, type SurfacePoint } from "@/lib/pigchicken/surfaces"
 
@@ -71,6 +73,21 @@ const LOOKS: Record<SurfaceParams["style"], Look> = {
       <circle cx="14" cy="66" r="2.2" fill="#5a2212" opacity=".6" /><circle cx="104" cy="40" r="1.8" fill="#5a2212" opacity=".6" />
     </> },
   },
+  island: {
+    fill: "#7c7582", shade: "#2c2b42", outline: "#2d2a3a",
+    cap: [[22, "#243d1a"], [16, "#468928"], [9, "#88cf3d"], [3.5, "#d8f56a"]],
+    pattern: { w: 120, h: 140, body: <>
+      {/* Sculpted vertical cliff strata & sunlit faces */}
+      <path d="M0 0h28l-6 140H0Z" fill="#9a8f88" opacity=".28" />
+      <path d="M46 0h24l-5 140H40Z" fill="#464256" opacity=".38" />
+      <path d="M88 0h22l-8 140H82Z" fill="#b4a496" opacity=".22" />
+      <path d="M22 0l-4 46 6 38-5 56M68 0l-5 52 4 42-6 46M104 0l-6 60 5 80" fill="none" stroke="#2d293b" strokeWidth="2.2" opacity=".55" />
+      <path d="M25 6l-3 36m46 10-4 34m38-18-4 42" fill="none" stroke="#d4c4b2" strokeWidth="1.8" opacity=".38" />
+      <path d="M0 44l34 5 28-7 34 6 24-4M0 98l26-6 36 8 30-5 28 4" fill="none" stroke="#363247" strokeWidth="1.6" opacity=".4" />
+      {/* Subtle cliff moss crevices */}
+      <path d="M18 44q6 6 12 1M64 96q8 7 15 0" fill="none" stroke="#4d7a32" strokeWidth="2.4" strokeLinecap="round" opacity=".45" />
+    </> },
+  },
   brick: {
     fill: "#9c4f3a", shade: "#4c2219", outline: "#3b2019", cap: [[6, "#3b2019"], [3, "#d9a789"]],
     pattern: { w: 48, h: 32, body: <>
@@ -95,29 +112,248 @@ const LOOKS: Record<SurfaceParams["style"], Look> = {
   },
 }
 
+// Finds the y coordinate of the highest walkable top edge at a given x (in SVG units), or null if none spans x
+function topEdgeYAt(edges: [SurfacePoint, SurfacePoint][], x: number): number | null {
+  let best: number | null = null
+  for (const [a, b] of edges) {
+    const minX = Math.min(a[0], b[0]), maxX = Math.max(a[0], b[0])
+    if (x < minX || x > maxX || maxX - minX < 1e-3) continue
+    const t = (x - a[0]) / (b[0] - a[0])
+    const y = a[1] + (b[1] - a[1]) * t
+    if (best === null || y < best) best = y
+  }
+  return best
+}
+
+// Sample points along the top edges for grass overhangs & golden wildflowers
+function sampleTopFeatures(edges: [SurfacePoint, SurfacePoint][], w: number) {
+  const tufts: { x: number; y: number; s: number; flower: boolean }[] = []
+  const step = Math.max(22, Math.min(44, w / 12))
+  let acc = step * 0.45, idx = 0
+  for (const [a, b] of edges) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (len < 6) continue
+    let d = acc
+    while (d < len - 6) {
+      const t = d / len
+      idx++
+      tufts.push({
+        x: a[0] + (b[0] - a[0]) * t,
+        y: a[1] + (b[1] - a[1]) * t,
+        s: 0.75 + ((idx * 37) % 10) * 0.055,
+        flower: idx % 3 === 1,
+      })
+      d += step
+    }
+    acc = Math.max(4, d - len)
+  }
+  return tufts
+}
+
 export const SurfaceArt = memo(function SurfaceArt({ surface, w, h }: { surface: SurfaceParams; w: number; h: number }) {
   const id = useId()
   const look = LOOKS[surface.style] ?? LOOKS.village
-  const { points, cap } = useMemo(() => {
+  const isIsland = surface.style === "island"
+  const { points, cap, topEdges, tufts } = useMemo(() => {
     const poly: SurfacePoint[] = surface.points.map(([x, y]) => [(x * w) / 100, (y * h) / 100])
+    const edges = surfaceTopEdges(poly)
     return {
       points: poly.map(p => p.join(",")).join(" "),
-      cap: surfaceTopEdges(poly).map(([a, b]) => `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`).join(""),
+      cap: edges.map(([a, b]) => `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`).join(""),
+      topEdges: edges,
+      tufts: isIsland ? sampleTopFeatures(edges, w) : [],
     }
-  }, [surface.points, w, h])
+  }, [surface.points, w, h, isIsland])
+
+  // Island-specific anchors derived from the actual editable outline
+  const islandExtras = useMemo(() => {
+    if (!isIsland) return null
+    const wfX = w * 0.56
+    const wfTop = topEdgeYAt(topEdges, wfX)
+    const wfW = Math.max(18, Math.min(54, w * 0.11))
+    const bannerA = { x: w * 0.25, y: topEdgeYAt(topEdges, w * 0.25) }
+    const bannerB = { x: w * 0.84, y: topEdgeYAt(topEdges, w * 0.84) }
+    const bannerW = Math.max(12, Math.min(26, w * 0.052))
+    const bannerH = Math.max(58, Math.min(160, h * 0.36))
+    return { wfX, wfTop, wfW, bannerA, bannerB, bannerW, bannerH }
+  }, [isIsland, topEdges, w, h])
+
   return (
     <svg aria-hidden="true" data-surface-style={surface.style} width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="absolute inset-0 overflow-visible">
       <defs>
         <pattern id={`${id}p`} patternUnits="userSpaceOnUse" width={look.pattern.w} height={look.pattern.h}>{look.pattern.body}</pattern>
         <linearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={look.shade} stopOpacity="0" />
-          <stop offset="1" stopColor={look.shade} stopOpacity=".55" />
+          <stop offset="1" stopColor={look.shade} stopOpacity={isIsland ? ".72" : ".55"} />
         </linearGradient>
+        {isIsland && (
+          <>
+            <clipPath id={`${id}clip`}><polygon points={points} /></clipPath>
+            <linearGradient id={`${id}sun`} x1="0" y1="0" x2="1" y2="0.8">
+              <stop offset="0" stopColor="#fff0cf" stopOpacity=".28" />
+              <stop offset="0.45" stopColor="#fff0cf" stopOpacity=".04" />
+              <stop offset="1" stopColor="#1e2238" stopOpacity=".35" />
+            </linearGradient>
+            <linearGradient id={`${id}wf`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#ffffff" stopOpacity=".95" />
+              <stop offset="0.22" stopColor="#ccf0ff" stopOpacity=".88" />
+              <stop offset="0.78" stopColor="#92d8f8" stopOpacity=".74" />
+              <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id={`${id}bn`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#d95232" />
+              <stop offset="1" stopColor="#9e2c18" />
+            </linearGradient>
+            <radialGradient id={`${id}mist`} cx="50%" cy="50%" r="50%">
+              <stop offset="0" stopColor="#ffffff" stopOpacity=".8" />
+              <stop offset="0.55" stopColor="#dcf4ff" stopOpacity=".35" />
+              <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+            </radialGradient>
+          </>
+        )}
       </defs>
+
+      {/* Satellite floating mini-rocks (Avatar style) */}
+      {isIsland && surface.floatRocks !== false && (
+        <g>
+          <g className="patio-island-bob-a">
+            <g transform={`translate(${-w * 0.08} ${h * 0.52})`}>
+              <polygon points="0,4 16,0 32,5 25,28 15,44 6,24" fill="#6f6a7a" stroke="#2d2a3a" strokeWidth="2" strokeLinejoin="round" />
+              <path d="M1 4l15-4 15 5" fill="none" stroke="#6db338" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M3 3l13-3 13 4" fill="none" stroke="#c3ee62" strokeWidth="2" strokeLinecap="round" />
+            </g>
+          </g>
+          <g className="patio-island-bob-b">
+            <g transform={`translate(${w * 0.16} ${h * 0.84})`}>
+              <polygon points="0,3 11,0 22,4 16,20 10,32 4,18" fill="#5b576a" stroke="#2d2a3a" strokeWidth="1.8" strokeLinejoin="round" />
+              <path d="M1 3l10-3 10 4" fill="none" stroke="#5b9c30" strokeWidth="4" strokeLinecap="round" />
+            </g>
+          </g>
+          <g className="patio-island-bob-c">
+            <g transform={`translate(${w * 0.94} ${h * 0.42})`}>
+              <polygon points="0,4 13,0 26,4 20,24 12,38 5,20" fill="#686375" stroke="#2d2a3a" strokeWidth="1.8" strokeLinejoin="round" />
+              <path d="M1 4l12-4 12 4" fill="none" stroke="#6cb337" strokeWidth="4.5" strokeLinecap="round" />
+            </g>
+          </g>
+        </g>
+      )}
+
+      {/* Main rock polygon */}
       <polygon points={points} fill={look.fill} />
       <polygon points={points} fill={`url(#${id}p)`} />
+      {isIsland && <polygon points={points} fill={`url(#${id}sun)`} />}
       <polygon points={points} fill={`url(#${id}g)`} stroke={look.outline} strokeWidth="3" strokeLinejoin="round" />
+
+      {/* Hanging vines & roots clinging under the island cliff */}
+      {isIsland && (
+        <g clipPath={`url(#${id}clip)`} opacity=".62">
+          <path d={`M${w * 0.19} ${h * 0.14}q-4 ${h * 0.14} 3 ${h * 0.28}M${w * 0.41} ${h * 0.12}q5 ${h * 0.18} -2 ${h * 0.36}M${w * 0.74} ${h * 0.14}q-4 ${h * 0.16} 4 ${h * 0.32}`}
+            fill="none" stroke="#3c5e28" strokeWidth="2.4" strokeLinecap="round" />
+        </g>
+      )}
+
+      {/* Animated waterfall cascading down the cliff face */}
+      {isIsland && surface.waterfall !== false && islandExtras && islandExtras.wfTop !== null && (() => {
+        const { wfX, wfTop, wfW } = islandExtras
+        const topY = wfTop + 2
+        const botY = h * 1.08
+        const hw = wfW / 2
+        return (
+          <g>
+            {/* Soft blue-white water column */}
+            <path d={`M${wfX - hw * 0.72} ${topY} Q${wfX - hw} ${(topY + botY) * 0.5} ${wfX - hw * 1.25} ${botY} L${wfX + hw * 1.25} ${botY} Q${wfX + hw} ${(topY + botY) * 0.5} ${wfX + hw * 0.72} ${topY} Z`}
+              fill={`url(#${id}wf)`} />
+            {/* Animated shimmering vertical water streams */}
+            <g className="patio-island-fall" stroke="#ffffff" strokeLinecap="round" fill="none">
+              <path d={`M${wfX - hw * 0.35} ${topY + 4} L${wfX - hw * 0.5} ${botY - 12}`} strokeWidth={Math.max(2, wfW * 0.14)} strokeDasharray="16 14" opacity=".8" />
+              <path d={`M${wfX + hw * 0.05} ${topY + 2} L${wfX + hw * 0.08} ${botY - 6}`} strokeWidth={Math.max(2.5, wfW * 0.18)} strokeDasharray="22 12" opacity=".92" />
+              <path d={`M${wfX + hw * 0.42} ${topY + 6} L${wfX + hw * 0.56} ${botY - 16}`} strokeWidth={Math.max(1.8, wfW * 0.11)} strokeDasharray="12 16" opacity=".72" />
+            </g>
+            {/* Crested foam where water spills over the grass ledge */}
+            <ellipse cx={wfX} cy={topY + 3} rx={hw * 0.92} ry={5.5} fill="#ffffff" opacity=".92" />
+            <ellipse cx={wfX - hw * 0.3} cy={topY + 7} rx={hw * 0.42} ry={3.5} fill="#e6f7ff" opacity=".82" />
+            <ellipse cx={wfX + hw * 0.32} cy={topY + 6} rx={hw * 0.38} ry={3.2} fill="#ffffff" opacity=".85" />
+            {/* Billowing mist clouds at the base */}
+            <ellipse cx={wfX} cy={botY - 10} rx={hw * 2.4} ry={22} fill={`url(#${id}mist)`} />
+            <ellipse cx={wfX - hw * 1.1} cy={botY - 4} rx={hw * 1.5} ry={16} fill={`url(#${id}mist)`} />
+            <ellipse cx={wfX + hw * 1.1} cy={botY - 6} rx={hw * 1.6} ry={17} fill={`url(#${id}mist)`} />
+          </g>
+        )
+      })()}
+
+      {/* Hanging crimson & gold banners along the cliff rim (as in the Avatar-style reference) */}
+      {isIsland && surface.banners !== false && islandExtras && (
+        <g>
+          {[
+            { pt: islandExtras.bannerA, cls: "patio-island-banner-a", scale: 1 },
+            { pt: islandExtras.bannerB, cls: "patio-island-banner-b", scale: 0.88 },
+          ].map(({ pt, cls, scale }, idx) => {
+            if (pt.y === null) return null
+            const bw = islandExtras.bannerW * scale
+            const bh = islandExtras.bannerH * scale
+            const y0 = pt.y + 8
+            return (
+              <g key={idx} transform={`translate(${pt.x} ${y0})`}>
+                {/* Small wooden crossbar mounting the banner to the cliff */}
+                <line x1={-bw * 0.72} y1={0} x2={bw * 0.72} y2={0} stroke="#5c3b20" strokeWidth="3.2" strokeLinecap="round" />
+                <circle cx={-bw * 0.72} cy={0} r="2.2" fill="#e6b84c" />
+                <circle cx={bw * 0.72} cy={0} r="2.2" fill="#e6b84c" />
+                <g className={cls}>
+                  {/* Banner cloth with slanted swallowtail tip */}
+                  <polygon points={`${-bw / 2},1 ${bw / 2},1 ${bw / 2},${bh * 0.82} ${-bw / 2},${bh}`} fill={`url(#${id}bn)`} stroke="#691c0e" strokeWidth="1.2" />
+                  {/* Diagonal golden stripe & warm edge trim */}
+                  <polygon points={`${-bw / 2},${bh * 0.58} ${bw / 2},${bh * 0.44} ${bw / 2},${bh * 0.51} ${-bw / 2},${bh * 0.65}`} fill="#f5c542" opacity=".92" />
+                  <line x1={-bw / 2 + 2.2} y1={2} x2={-bw / 2 + 2.2} y2={bh * 0.94} stroke="#f5c542" strokeWidth="1" opacity=".45" />
+                  <line x1={bw / 2 - 2.2} y1={2} x2={bw / 2 - 2.2} y2={bh * 0.8} stroke="#f5c542" strokeWidth="1" opacity=".45" />
+                </g>
+              </g>
+            )
+          })}
+        </g>
+      )}
+
+      {/* Walkable top cap */}
       {cap && look.cap.map(([width, color], i) => <path key={i} d={cap} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />)}
+
+      {/* Sunlit grass overhangs & golden flowers on floating island top */}
+      {isIsland && tufts.length > 0 && (
+        <g>
+          {tufts.map((t, i) => (
+            <g key={i} transform={`translate(${t.x} ${t.y})`}>
+              {/* Little hanging grass tuft */}
+              <path d={`M${-6 * t.s} 3 Q${-2 * t.s} ${13 * t.s} ${1 * t.s} ${11 * t.s} Q${4 * t.s} ${15 * t.s} ${7 * t.s} 3 Z`} fill="#468928" />
+              <path d={`M${-4 * t.s} 1 Q0 ${8 * t.s} ${4 * t.s} 1`} fill="none" stroke="#9be048" strokeWidth="2.2" strokeLinecap="round" />
+              {t.flower && (
+                <>
+                  <circle cx={-3 * t.s} cy={-5 * t.s} r={2.8 * t.s} fill="#ffd94a" />
+                  <circle cx={2.5 * t.s} cy={-6.5 * t.s} r={2.2 * t.s} fill="#ffe97d" />
+                  <circle cx={-3 * t.s} cy={-5 * t.s} r={1.1 * t.s} fill="#fff7cc" />
+                </>
+              )}
+            </g>
+          ))}
+        </g>
+      )}
     </svg>
   )
 })
+
+// Lightweight GPU/CSS animations for floating-island waterfall, banners and bobbing satellite rocks
+export function IslandStyles() {
+  return (
+    <style>{`
+      @keyframes patio-island-fall { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -68; } }
+      @keyframes patio-island-bob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-9px); } }
+      @keyframes patio-island-banner { 0%, 100% { transform: skewX(0deg) rotate(0deg); } 50% { transform: skewX(3.5deg) rotate(-2.2deg); } }
+      .patio-island-fall { animation: patio-island-fall 1.15s linear infinite; }
+      .patio-island-bob-a { animation: patio-island-bob 5.4s ease-in-out infinite; }
+      .patio-island-bob-b { animation: patio-island-bob 6.8s ease-in-out -2.1s infinite; }
+      .patio-island-bob-c { animation: patio-island-bob 6.1s ease-in-out -3.7s infinite; }
+      .patio-island-banner-a { transform-origin: 0px 0px; animation: patio-island-banner 4.2s ease-in-out infinite; }
+      .patio-island-banner-b { transform-origin: 0px 0px; animation: patio-island-banner 4.9s ease-in-out -1.8s infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .patio-island-fall, .patio-island-bob-a, .patio-island-bob-b, .patio-island-bob-c, .patio-island-banner-a, .patio-island-banner-b { animation: none; }
+      }
+    `}</style>
+  )
+}

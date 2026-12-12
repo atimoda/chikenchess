@@ -19,7 +19,9 @@ import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { CustomTreeArt, CustomTreeStyles } from "./tree-art"
 import { SceneryWindStyles } from "./scenery-wind-bend"
 import { LanesArt, ZoneArt } from "./sound-zone-art"
-import { SurfaceArt } from "./surface-art"
+import { IslandStyles, SurfaceArt } from "./surface-art"
+import { WindmillArt, WindmillStyles } from "./windmill-art"
+import { defaultWindmill } from "@/lib/pigchicken/windmill"
 import { ChalkboardArt } from "./chalkboard-art"
 import { BalustradeArt, BuildingArt } from "./building-art"
 import { BALUSTRADE_FLOOR, buildingSurfaces, normalizeBalustrade, normalizeBuilding } from "@/lib/pigchicken/buildings"
@@ -37,6 +39,7 @@ export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed
   if (isChalkElement(el.kind)) return el.params.chalkboard ? <ChalkboardArt board={el.params.chalkboard} w={el.w} h={el.h} frameless={el.kind === "text"} /> : null
   if (el.kind === "house") return placed && el.id ? <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} /> : <HouseArt house={el.params.house ?? normalizeHouse(null)} />
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
+  if (el.kind === "windmill") return <WindmillArt windmill={el.params.windmill ?? defaultWindmill()} />
   if (el.kind === "balustrade") return <BalustradeArt balustrade={el.params.balustrade ?? normalizeBalustrade(null)} w={el.w} h={el.h} />
   if ((el.kind === "ground" || el.kind === "wall") && el.params.surface) return <SurfaceArt surface={el.params.surface} w={el.w} h={el.h} />
   if (el.kind === "tree" && el.params.tree) return <CustomTreeArt tree={el.params.tree} worldX={worldX} />
@@ -270,4 +273,4 @@ export function FollowLayer({ z, opacity = 1, width, filter = "none", children }
   )
 }
 
-export function PatioTreeStyles() { return <><TreeStyles /><CustomTreeStyles /><SceneryWindStyles /></> }
+export function PatioTreeStyles() { return <><TreeStyles /><CustomTreeStyles /><SceneryWindStyles /><IslandStyles /><WindmillStyles /></> }

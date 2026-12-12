@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.29.0',
     date: '12/12/2026',
-    title: 'Novo elemento Texto no Modo editor (igual ao Quadro de lousa, só que sem moldura), e tanto o Quadro de lousa quanto o Texto agora podem ser inseridos dentro das casas; movimento de point-and-click nos golpes melee agora dispara no aperto (mouse/touch down); botões de horda de aliens agora vêm com Aleatório (a cada geração) por padrão para padrão, formação e movimentação, e com altura configurável relativa ao próprio botão; e opção “Exibir mesa” nos Suportes de item (desligada por padrão)',
+    title: 'Novo elemento Texto no Modo editor (igual ao Quadro de lousa, só que sem moldura), e tanto o Quadro de lousa quanto o Texto agora podem ser inseridos dentro das casas; movimento de point-and-click nos golpes melee agora dispara no aperto (mouse/touch down); botões de horda de aliens agora vêm com Aleatório (a cada geração) por padrão para padrão, formação e movimentação, e com altura configurável relativa ao próprio botão; opção “Exibir mesa” nos Suportes de item (desligada por padrão); novo bioma de chão Ilha flutuante (estilo Avatar, com cachoeira, flâmulas e pedras flutuantes) e novo elemento Catavento solar no Modo editor; e melhorias cinematográficas de visual, áudio estéreo e limites de até 60s / 60 foguetes nos Fireworks',
     groups: [
       { title: 'Pátio: elemento Texto e lousas dentro das casas', items: [
         'Novo elemento Texto no grupo Treino do Modo editor: funciona como o Quadro de lousa (mesmo texto em giz com símbolos de teclas e botões, ajuste automático de tamanho e fantasma de treino opcional), mas sem a moldura nem a lousa atrás.',
@@ -25,6 +25,15 @@ const RECENT = [
       { title: 'Pátio: Suportes de item', items: [
         'Novo checkbox “Exibir mesa” na configuração do Suporte de item no Modo editor, desligado por padrão.',
         'A opção esconde ou mostra somente o gráfico da mesa em si; o nome do item, o item e o contador de tempo da próxima geração continuam aparecendo normalmente (em todos os Pátios e modos, local e online).',
+      ] },
+      { title: 'Pátio: Ilha flutuante e Catavento', items: [
+        'Novo bioma de chão “Ilha flutuante” (Chãos e paredes, inspirado nas ilhas de Avatar): contorno editável em forma de penhasco cônico, grama iluminada com florzinhas douradas e opções configuráveis de Cachoeira animada, Flâmulas balançando e Pedras flutuantes ao redor.',
+        'Novo elemento “Catavento” (grupo Cenário): torre cônica com cintas metálicas e pás em formato de folha translúcida nervurada que giram no vento, com opções de cor das pás, material da torre, número de pás (2 a 6) e velocidade/sentido de giro (funciona também em camadas de profundidade/parallax).',
+      ] },
+      { title: 'Pátio: Fireworks aprimorados', items: [
+        'Efeitos visuais de fogos reformulados com bloom óptico suave, transição de cor durante o voo, brilho ambiente no céu, caudas duplas com glitter de carvão, fumaça iluminada por estouros vizinhos e coreografia com leques sincronizados e Grand Finale.',
+        'Áudio estéreo dos fogos aprimorado com thump de morteiro, ruído marrom/rosa, reverberação procedural de céu aberto, assobio helicoidal, pops de Crossette e crepitação espacializada.',
+        'Sliders de Fireworks ampliados para até 60 foguetes e até 60 segundos de duração.',
       ] },
     ],
   },

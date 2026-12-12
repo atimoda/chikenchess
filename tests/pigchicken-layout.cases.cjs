@@ -465,9 +465,9 @@ test('the old Chão da Vila becomes the first ground element, keeping an edited 
   assert.equal(L.defaultLayout().elements[0].id, 'village-ground')
 })
 
-test('grounds and walls: seven biomes, three walls, hard by default and an outline that survives storage', () => {
+test('grounds and walls: eight biomes (including Ilha flutuante), three walls, hard by default and an outline that survives storage', () => {
   const S = loadTs('lib/pigchicken/surfaces.ts')
-  assert.equal(S.GROUND_BIOMES.length, 7)
+  assert.equal(S.GROUND_BIOMES.length, 8)
   assert.equal(S.WALL_STYLES.length, 3)
   for (const style of S.GROUND_BIOMES) {
     const el = L.createElement('ground', 400, 600, { surface: S.defaultSurface('ground', style) })
@@ -476,6 +476,15 @@ test('grounds and walls: seven biomes, three walls, hard by default and an outli
     assert.equal(el.solid, true)
     assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(el))), el)
   }
+  const island = S.defaultSurface('ground', 'island')
+  assert.equal(island.waterfall, true)
+  assert.equal(island.banners, true)
+  assert.equal(island.floatRocks, true)
+  assert.ok(island.points.length >= 12, 'floating island starts with a tapered cliff polygon')
+  const customIsland = S.normalizeSurface('ground', { style: 'island', points: island.points, waterfall: false, banners: false, floatRocks: true })
+  assert.equal(customIsland.waterfall, false)
+  assert.equal(customIsland.banners, false)
+  assert.equal(customIsland.floatRocks, true)
   for (const style of S.WALL_STYLES) assert.equal(L.createElement('wall', 0, 0, { surface: { style } }).params.surface.style, style)
   // a wrong style takes the kind's first one; a broken outline, the default one
   assert.equal(L.normalizeElement({ kind: 'wall', params: { surface: { style: 'meadow' } } }).params.surface.style, 'brick')
@@ -491,6 +500,21 @@ test('grounds and walls: seven biomes, three walls, hard by default and an outli
   assert.equal(box.occludedAt(10, 10), true)
   assert.equal(box.occludedAt(90, 10), false)
   assert.equal(L.layoutFloorBelow([hill], 0, -50), 50)
+})
+
+test('Catavento (windmill): defaults, clamping, styles, parallax depth support and layout round-trip', () => {
+  const W = loadTs('lib/pigchicken/windmill.ts')
+  const d = W.defaultWindmill()
+  assert.deepEqual(d, { blades: 3, speed: 18, bladeStyle: 'gold', towerStyle: 'ivory' })
+  const clamped = W.normalizeWindmill({ blades: 99, speed: -999, bladeStyle: 'nope', towerStyle: 'bad' })
+  assert.deepEqual(clamped, { blades: 6, speed: -60, bladeStyle: 'gold', towerStyle: 'ivory' })
+  const custom = W.normalizeWindmill({ blades: 4, speed: -24, bladeStyle: 'emerald', towerStyle: 'stone' })
+  assert.deepEqual(custom, { blades: 4, speed: -24, bladeStyle: 'emerald', towerStyle: 'stone' })
+  const el = L.createElement('windmill', 500, 500)
+  assert.equal(el.w, W.WINDMILL_SIZE.w)
+  assert.equal(el.h, W.WINDMILL_SIZE.h)
+  assert.equal(L.canHaveDepth('windmill'), true)
+  assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(el))), el)
 })
 
 test('editing an outline: insert on the nearest line, remove down to three, refit the box around it', () => {

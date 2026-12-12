@@ -9,15 +9,22 @@ import { VILLAGE_RIDGE, type RidgePoint } from './village'
 import { msg } from '../i18n'
 
 export type SurfacePoint = [x: number, y: number]
-export const GROUND_BIOMES = ['village', 'meadow', 'desert', 'snow', 'volcanic', 'moon', 'mars'] as const
+export const GROUND_BIOMES = ['village', 'meadow', 'desert', 'snow', 'volcanic', 'moon', 'mars', 'island'] as const
 export type GroundBiome = (typeof GROUND_BIOMES)[number]
 export const WALL_STYLES = ['brick', 'stone', 'wood'] as const
 export type WallStyle = (typeof WALL_STYLES)[number]
 export type SurfaceKind = 'ground' | 'wall'
-export type SurfaceParams = { style: GroundBiome | WallStyle; points: SurfacePoint[] }
+export type SurfaceParams = {
+  style: GroundBiome | WallStyle
+  points: SurfacePoint[]
+  // Floating-island extras (only used when style === 'island')
+  waterfall?: boolean
+  banners?: boolean
+  floatRocks?: boolean
+}
 
 export const SURFACE_STYLE_LABELS: Record<GroundBiome | WallStyle, string> = {
-  village: msg('Rocha da Vila'), meadow: msg('Campo'), desert: msg('Deserto'), snow: msg('Neve'), volcanic: msg('Vulcânico'), moon: msg('Lua'), mars: msg('Marte'),
+  village: msg('Rocha da Vila'), meadow: msg('Campo'), desert: msg('Deserto'), snow: msg('Neve'), volcanic: msg('Vulcânico'), moon: msg('Lua'), mars: msg('Marte'), island: msg('Ilha flutuante'),
   brick: msg('Tijolos'), stone: msg('Pedra'), wood: msg('Madeira'),
 }
 
@@ -26,31 +33,53 @@ export const SURFACE_MAX_POINTS = 64
 
 // a gentle hill: the top rises and falls, the sides and the back close it
 const GROUND_SHAPE: SurfacePoint[] = [[0, 12], [28, 0], [62, 8], [100, 2], [100, 100], [0, 100]]
+// floating island (Avatar / Hallelujah Mountain style): broad sunlit meadow top tapering into stepped rocky crags
+export const ISLAND_SHAPE: SurfacePoint[] = [
+  [3, 9], [22, 4], [48, 5], [76, 2], [97, 8],
+  [99, 21], [89, 28], [86, 47], [76, 60], [72, 76], [61, 88], [52, 100],
+  [43, 89], [31, 74], [24, 57], [14, 42], [11, 27], [1, 20],
+]
+export const ISLAND_DEFAULT_SIZE = { w: 460, h: 380 } as const
 const WALL_SHAPE: SurfacePoint[] = [[0, 0], [100, 0], [100, 100], [0, 100]]
 
 export const surfaceStyles = (kind: SurfaceKind): readonly (GroundBiome | WallStyle)[] => kind === 'ground' ? GROUND_BIOMES : WALL_STYLES
 
 export function defaultSurface(kind: SurfaceKind, style?: string): SurfaceParams {
   const styles = surfaceStyles(kind)
-  return {
-    style: styles.includes(style as GroundBiome & WallStyle) ? style as GroundBiome | WallStyle : styles[0],
-    points: (kind === 'ground' ? GROUND_SHAPE : WALL_SHAPE).map(p => [...p] as SurfacePoint),
+  const resolved = styles.includes(style as GroundBiome & WallStyle) ? style as GroundBiome | WallStyle : styles[0]
+  const shape = kind === 'wall' ? WALL_SHAPE : resolved === 'island' ? ISLAND_SHAPE : GROUND_SHAPE
+  const out: SurfaceParams = {
+    style: resolved,
+    points: shape.map(p => [...p] as SurfacePoint),
   }
+  if (resolved === 'island') {
+    out.waterfall = true
+    out.banners = true
+    out.floatRocks = true
+  }
+  return out
 }
 
 const pct = (v: number) => Math.round(Math.max(0, Math.min(100, v)) * 1000) / 1000
 
 export function normalizeSurface(kind: SurfaceKind, raw: unknown): SurfaceParams {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as { style?: unknown; points?: unknown }
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { style?: unknown; points?: unknown; waterfall?: unknown; banners?: unknown; floatRocks?: unknown }
   const base = defaultSurface(kind, typeof r.style === 'string' ? r.style : undefined)
   const list = r.points
-  if (!Array.isArray(list) || list.length < SURFACE_MIN_POINTS || list.length > SURFACE_MAX_POINTS) return base
+  const extras = base.style === 'island'
+    ? {
+        waterfall: typeof r.waterfall === 'boolean' ? r.waterfall : true,
+        banners: typeof r.banners === 'boolean' ? r.banners : true,
+        floatRocks: typeof r.floatRocks === 'boolean' ? r.floatRocks : true,
+      }
+    : null
+  if (!Array.isArray(list) || list.length < SURFACE_MIN_POINTS || list.length > SURFACE_MAX_POINTS) return extras ? { ...base, ...extras } : base
   const points: SurfacePoint[] = []
   for (const p of list) {
-    if (!Array.isArray(p) || p.length !== 2 || !p.every(n => typeof n === 'number' && Number.isFinite(n))) return base
+    if (!Array.isArray(p) || p.length !== 2 || !p.every(n => typeof n === 'number' && Number.isFinite(n))) return extras ? { ...base, ...extras } : base
     points.push([pct(p[0]), pct(p[1])])
   }
-  return { style: base.style, points }
+  return extras ? { style: base.style, points, ...extras } : { style: base.style, points }
 }
 
 type Box = { x: number; y: number; w: number; h: number }

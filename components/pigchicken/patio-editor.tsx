@@ -52,7 +52,9 @@ import { TREE_STYLES, randomTree, treeDraftSize, treePreset, type TreeParams } f
 import { CustomTreeArt } from "./tree-art"
 import { TreePanel } from "./tree-panel"
 import { SurfacePoints } from "./surface-points"
-import { GROUND_BIOMES, SURFACE_STYLE_LABELS, WALL_STYLES, defaultSurface, surfaceStyles, type SurfaceParams } from "@/lib/pigchicken/surfaces"
+import { GROUND_BIOMES, ISLAND_DEFAULT_SIZE, ISLAND_SHAPE, SURFACE_STYLE_LABELS, WALL_STYLES, defaultSurface, surfaceStyles, type SurfaceParams } from "@/lib/pigchicken/surfaces"
+import { WINDMILL_BLADE_LABELS, WINDMILL_BLADE_STYLES, WINDMILL_LIMITS, WINDMILL_TOWER_LABELS, WINDMILL_TOWER_STYLES, defaultWindmill, type WindmillBladeStyle, type WindmillParams, type WindmillTowerStyle } from "@/lib/pigchicken/windmill"
+import { WindmillArt } from "./windmill-art"
 import { offPaletteThumb, usePatioPlacement, type PatioPlacementHandlers } from "./use-patio-placement"
 import { MARK_PALETTE, markGlyph } from "@/lib/input-glyphs"
 import { InputGlyph } from "@/components/ui/input-glyph"
@@ -947,6 +949,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
         />
       )}
       {el.kind === "building" && el.params.building && <BuildingFields building={el.params.building} onChange={(building, step) => set({ building }, step && `${step}:${el.id}`)} />}
+      {el.kind === "windmill" && <WindmillFields windmill={el.params.windmill ?? defaultWindmill()} onEnd={endSlider} onChange={(windmill, step) => set({ windmill }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "balustrade" && el.params.balustrade && (
         <label className="flex items-center justify-between gap-3" title={tr("O piso de pedra do pátio, embaixo do muro")}>
           <span>{tr("Piso de pedra")}</span>
@@ -1208,18 +1211,79 @@ function BuildingFields({ building: b, onChange }: { building: BuildingParams; o
 function SurfaceFields({ el, surface, onChange }: { el: LayoutElement; surface: SurfaceParams; onChange: (surface: SurfaceParams) => void }) {
   const tr = useT()
   const ground = el.kind === "ground"
+  const isIsland = ground && surface.style === "island"
   return <>
     <div className="grid h-28 shrink-0 place-items-center rounded-md border border-white/10 bg-[#0b110e] p-2" aria-label={tr("Prévia")}>
       <div className="relative" style={{ height: 96, aspectRatio: `${el.w} / ${el.h}`, maxWidth: "100%" }}><ElementArt el={el} /></div>
     </div>
     <label className="grid gap-1">
       <span>{ground ? tr("Bioma") : tr("Tipo de parede")}</span>
-      <StepSelect aria-label={ground ? tr("Bioma do chão") : tr("Tipo de parede")} value={surface.style} onChange={e => onChange({ ...surface, style: e.target.value as SurfaceParams["style"] })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+      <StepSelect aria-label={ground ? tr("Bioma do chão") : tr("Tipo de parede")} value={surface.style} onChange={e => {
+        const nextStyle = e.target.value as SurfaceParams["style"]
+        if (nextStyle === "island") {
+          onChange({ ...surface, style: nextStyle, waterfall: surface.waterfall ?? true, banners: surface.banners ?? true, floatRocks: surface.floatRocks ?? true })
+        } else {
+          onChange({ style: nextStyle, points: surface.points })
+        }
+      }} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
         {surfaceStyles(ground ? "ground" : "wall").map(style => <option key={style} value={style}>{tr(SURFACE_STYLE_LABELS[style])}</option>)}
       </StepSelect>
     </label>
+    {isIsland && (
+      <div className="grid gap-field">
+        <label className="flex items-center justify-between gap-3">
+          <span>{tr("Cachoeira")}</span>
+          <input type="checkbox" checked={surface.waterfall !== false} onChange={e => onChange({ ...surface, waterfall: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+        </label>
+        <label className="flex items-center justify-between gap-3">
+          <span>{tr("Flâmulas")}</span>
+          <input type="checkbox" checked={surface.banners !== false} onChange={e => onChange({ ...surface, banners: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+        </label>
+        <label className="flex items-center justify-between gap-3">
+          <span>{tr("Pedras flutuantes")}</span>
+          <input type="checkbox" checked={surface.floatRocks !== false} onChange={e => onChange({ ...surface, floatRocks: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+        </label>
+        <button type="button" onClick={() => onChange({ ...surface, points: ISLAND_SHAPE.map(p => [...p]) })} className="h-8 rounded-md border border-white/15 bg-[#0b110e] px-2 text-xs hover:border-primary hover:text-white">
+          {tr("Aplicar forma de ilha")}
+        </button>
+      </div>
+    )}
     <p className="text-[#93a79a]">{tr("Contorno com {n} pontos, em volta do objeto inteiro. Com ele selecionado, clique numa linha da borda para criar um ponto, arraste os pontos e dê dois cliques num ponto para removê-lo (mínimo 3). O contorno é o desenho e a colisão; “Objeto duro” fica em Camada e colisões.", { n: surface.points.length })}</p>
   </>
+}
+
+// a Catavento solar: blades, speed, blade tint and tower material
+function WindmillFields({ windmill: wm, onChange, onEnd }: { windmill: WindmillParams; onChange: (wm: WindmillParams, step?: string) => void; onEnd?: () => void }) {
+  const tr = useT()
+  const set = (patch: Partial<WindmillParams>, step?: string) => onChange({ ...wm, ...patch }, step)
+  return <div className="grid gap-field">
+    <div className="grid h-32 shrink-0 place-items-center rounded-md border border-white/10 bg-[#0b110e] p-2" aria-label={tr("Prévia")}>
+      <div className="relative h-28 w-24"><WindmillArt windmill={wm} /></div>
+    </div>
+    <label className="grid gap-1">
+      <span>{tr("Cor das pás")}</span>
+      <StepSelect aria-label={tr("Cor das pás")} value={wm.bladeStyle} onChange={e => set({ bladeStyle: e.target.value as WindmillBladeStyle })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+        {WINDMILL_BLADE_STYLES.map(s => <option key={s} value={s}>{tr(WINDMILL_BLADE_LABELS[s])}</option>)}
+      </StepSelect>
+    </label>
+    <label className="grid gap-1">
+      <span>{tr("Torre")}</span>
+      <StepSelect aria-label={tr("Material da torre")} value={wm.towerStyle} onChange={e => set({ towerStyle: e.target.value as WindmillTowerStyle })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+        {WINDMILL_TOWER_STYLES.map(s => <option key={s} value={s}>{tr(WINDMILL_TOWER_LABELS[s])}</option>)}
+      </StepSelect>
+    </label>
+    <PatioRange label={tr("Pás")} min={WINDMILL_LIMITS.blades.min} max={WINDMILL_LIMITS.blades.max} step={WINDMILL_LIMITS.blades.step} value={wm.blades} onChange={blades => set({ blades }, "wm-blades")} onEnd={onEnd} />
+    <PatioRange
+      label={tr("Velocidade")}
+      min={WINDMILL_LIMITS.speed.min}
+      max={WINDMILL_LIMITS.speed.max}
+      step={WINDMILL_LIMITS.speed.step}
+      value={wm.speed}
+      display={wm.speed === 0 ? tr("Parado") : `${wm.speed > 0 ? "+" : ""}${wm.speed}°/s`}
+      onChange={speed => set({ speed }, "wm-speed")}
+      onEnd={onEnd}
+    />
+  </div>
 }
 
 // ---------- the palette: drag an element onto the Pátio ----------
@@ -1233,9 +1297,10 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Portais"), items: [{ key: "portal", kind: "portal", label: msg("Par de portais") }, { key: "portal-patio", kind: "portal", label: msg("Portal para outro Pátio"), params: { portalPairId: "", portalTarget: "" } }, { key: "spawn", kind: "spawn", label: ELEMENT_DEFS.spawn.label }] },
   { group: msg("Plataformas"), items: (["platform", "terrace", "balustrade", "pillar", "trampoline"] as const).map(k => ({ key: k, kind: k, label: ELEMENT_DEFS[k].label })) },
   { group: msg("Chãos e paredes"), items: [
-    ...GROUND_BIOMES.map(style => ({ key: `ground-${style}`, kind: "ground" as ElementKind, label: `Chão · ${SURFACE_STYLE_LABELS[style]}`, fmt: pf("Chão · {style}", { style: SURFACE_STYLE_LABELS[style] }), params: { surface: defaultSurface("ground", style) } })),
+    ...GROUND_BIOMES.map(style => ({ key: `ground-${style}`, kind: "ground" as ElementKind, label: `Chão · ${SURFACE_STYLE_LABELS[style]}`, fmt: pf("Chão · {style}", { style: SURFACE_STYLE_LABELS[style] }), params: { surface: defaultSurface("ground", style) }, ...(style === "island" ? { size: { ...ISLAND_DEFAULT_SIZE } } : {}) })),
     ...WALL_STYLES.map(style => ({ key: `wall-${style}`, kind: "wall" as ElementKind, label: `Parede · ${SURFACE_STYLE_LABELS[style]}`, fmt: pf("Parede · {style}", { style: SURFACE_STYLE_LABELS[style] }), params: { surface: defaultSurface("wall", style) } })),
   ] },
+  { group: msg("Cenário"), items: [{ key: "windmill", kind: "windmill", label: ELEMENT_DEFS.windmill.label }] },
   { group: msg("Energia"), items: [...POLE_MODELS, ...TOWER_MODELS].map(id => {
     const m = POWER_MODELS[id]
     return { key: `power-${id}`, kind: m.kind as ElementKind, label: `${m.kind === "pole" ? "Poste" : "Torre"} · ${m.label}`, fmt: pf(m.kind === "pole" ? "Poste · {model}" : "Torre · {model}", { model: m.label }), params: { power: { ...defaultPower(m.kind), model: id, links: [] } } }
@@ -1293,6 +1358,11 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "zone") return <span className="flex h-7 w-10 items-center justify-center rounded-md border-2 border-dashed border-[#7b8cff] bg-[#7b8cff]/20 text-[13px] text-[#7b8cff]">♫</span>
   if (entry.kind === "gong") return <span aria-hidden="true" className="relative block h-8 w-9"><span className="absolute inset-x-0 top-0 h-1 rounded-sm bg-[#b3261e]" /><span className="absolute bottom-0 left-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute bottom-0 right-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute left-1/2 top-2 h-5 w-5 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,#f2c46d,#c58b2e_55%,#7a4f12)]" /></span>
   if (entry.kind === "building") { const s = entry.size ?? ELEMENT_DEFS.building; return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><BuildingArt building={entry.params?.building ?? defaultBuilding()} w={s.w} h={s.h} /></span> }
+  if (entry.kind === "windmill") return <span className="relative block h-9 w-8"><WindmillArt windmill={entry.params?.windmill ?? defaultWindmill()} still /></span>
+  if (entry.kind === "ground" && entry.params?.surface?.style === "island") {
+    const s = entry.size ?? ISLAND_DEFAULT_SIZE
+    return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><ElementArt el={{ kind: "ground", params: entry.params, w: s.w, h: s.h }} editing /></span>
+  }
   if (entry.kind === "miracao") return <span aria-hidden="true" className="relative block h-9 w-7"><span className="absolute left-1/2 top-0 h-4 w-4 -translate-x-1/2 bg-[conic-gradient(#ff4d6d,#ffd166,#7bd88f,#4cc9f0,#c77dff,#ff4d6d)] [image-rendering:pixelated]" /><span className="absolute bottom-1 left-1/2 h-3 w-2 -translate-x-1/2 rounded-t-full bg-[#ffb347]" /><span className="absolute inset-x-0.5 bottom-0 h-1.5 rounded-full bg-[#4a3f52]" /></span>
   if (entry.kind === "resetstone") return <span aria-hidden="true" className="relative block h-9 w-7"><span className="absolute inset-x-1 bottom-1 top-0 rounded-t-full bg-[#7c8892]" /><span className="absolute left-1/2 top-2.5 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-[#7bdff2]" /><span className="absolute inset-x-0 bottom-0 h-1.5 rounded-sm bg-[#6f695f]" /></span>
   if (entry.kind === "mineactivator") return <span aria-hidden="true" className="relative mx-auto block h-8 w-8 border-2 border-b-black/40 border-l-white/60 border-r-black/40 border-t-white/60 bg-[radial-gradient(circle,#ff8a6a,#e0141c_60%,#8e0a12)] shadow-[0_0_8px_#ff2a1a]"><span className="absolute inset-[7px] rounded-full bg-[radial-gradient(circle_at_32%_30%,#f4f4f4,#34373c_45%,#16181b)]" /></span>
@@ -1514,6 +1584,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
       if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "tractor" || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
+      if (el.kind === "windmill") el.y = floorBelow(p.x, p.y) - el.h + 4
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)
       // postes and torres in their model's proportions, planted on the floor under where they were dropped
       if (el.params.power) {
