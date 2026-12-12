@@ -42,7 +42,11 @@ import { GROUP_SWITCHES, INVENTORY_MAX, groupSwitchStep, inventorySlotFromCode, 
 import { announceHeldItem, announcePlayerClass, bowed, VIOLIN_BOW_X, classItem, pointClassOf, curvePower, loadItems, nextArp, saveItems, subscribeItems, type ItemId } from "@/lib/pigchicken/items"
 import { CATALOG_SPECIES, loadCatalog, subscribeCatalog, variantData, variantFor, variantSize } from "@/lib/pigchicken/alien-catalog"
 import type { TrainingSpawnRequest } from "@/lib/pigchicken/training-spawn"
-import { playWeaponSound, setWeaponVolume } from "@/lib/pigchicken/sfx"
+import { playFireworkSound, playWeaponSound, setWeaponVolume } from "@/lib/pigchicken/sfx"
+import { createFireworkSystem, FIREWORK_PRESETS, type FireworkConfig, type FireworkLauncherParams, type FireworkTrigger } from "@/lib/pigchicken/fireworks"
+import { clearFireworkBus, takeFireworkBursts, takeFireworkEvents } from "@/lib/pigchicken/firework-bus"
+import { drawFireworkLauncher, drawFireworks } from "./draw/fireworks"
+import { DEGREE_COLORS } from "@/lib/pigchicken/music"
 import { ALIEN_PATTERNS, alienPattern } from "@/lib/pigchicken/alien-patterns"
 import type { ParquinhoSettings } from "@/lib/pigchicken/settings"
 import { audioTime, createDrone, playBass, playDrum, playNote, setMusicVolumes, stopZoneAmbience } from "@/lib/pigchicken/synth"
@@ -922,8 +926,22 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     const gongSet = new Map<string, GongParams>(), gongRuns = new Map<string, GongRun>()
     // the Jukeboxes and Vitrolas of the layout (by their button's label): the goal of the songs they play
     const playerSet = new Map<string, PlayerParams>()
-    // the Fogueiras da Miração (by their target's label): the Piks its Entidade gives when tuned
+    // the Fogueiras da Miração (by their target's label): the Piks and fireworks its Entidade gives when tuned
     const entityPiks = new Map<string, number>()
+    const entityFireworks = new Map<string, FireworkConfig>()
+    // realistic fireworks engine + Lançadores de fogos placed in the layout
+    const fireworks = createFireworkSystem()
+    fireworks.setQuality(graphicsQuality())
+    type LiveLauncher = { id: string; x: number; y: number; w: number; h: number; params: FireworkLauncherParams; firedUntil: number }
+    const fireworkLaunchers: LiveLauncher[] = []
+    let fwOpened = false, fwWasEditing = editingRef.current, lastTemplePhase = ""
+    const launchFromLauncher = (l: LiveLauncher, accent?: string | readonly string[], extraDelay = 0) => {
+      fireworks.launchShow(l.x + l.w / 2, l.y, l.params, { accent, delay: l.params.delay + extraDelay })
+      l.firedUntil = Math.max(l.firedUntil, performance.now() / 1000 + l.params.delay + extraDelay + l.params.duration + 0.35)
+    }
+    const triggerLaunchers = (trigger: FireworkTrigger, accent?: string | readonly string[]) => {
+      for (const l of fireworkLaunchers) if (l.params.trigger === trigger) launchFromLauncher(l, accent)
+    }
     // the song editor's "Tocar daqui" and "Parar"; the Gongo do Templo asking for the song of its zone
     let draftRequest: DraftRequest | null = null, templeSongAsked = false
     const unsubDraft = onPlayDraft(r => { draftRequest = r })
@@ -1045,7 +1063,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
     fit()
     window.addEventListener("resize", fit)
     // a new graphics level changes the canvases' pixel ratio
-    const unsubscribeQuality = subscribeQuality(fit)
+    const unsubscribeQuality = subscribeQuality(() => { fit(); fireworks.setQuality(graphicsQuality()) })
 
     const frame = (now: number) => {
       // never below 0: the first frame's time can come before the moment this loop was set up (a slow load), and a
@@ -1095,7 +1113,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         playerSet.clear()
         for (const el of syncedElements) if (el.kind === "jukebox" || el.kind === "vitrola") playerSet.set(deviceLabel(el.kind, el.id), el.params.player ?? defaultPlayer())
         entityPiks.clear()
-        for (const el of syncedElements) if (el.kind === "miracao") entityPiks.set(entitySource(el.id), el.params.piks ?? PIKS_REWARD.entity)
+        entityFireworks.clear()
+        for (const el of syncedElements) if (el.kind === "miracao") {
+          entityPiks.set(entitySource(el.id), el.params.piks ?? PIKS_REWARD.entity)
+          entityFireworks.set(entitySource(el.id), el.params.fireworks ?? FIREWORK_PRESETS.boss())
+        }
+        const prevFired = new Map(fireworkLaunchers.map(l => [l.id, l.firedUntil]))
+        fireworkLaunchers.length = 0
+        for (const el of shown) if (el.kind === "firework") {
+          fireworkLaunchers.push({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.firework ?? FIREWORK_PRESETS.launcher(), firedUntil: prevFired.get(el.id) ?? 0 })
+        }
         for (const id of [...gongRuns.keys()]) if (!gongSet.has(id)) { gongRuns.delete(id); templeDraw.gongs.delete(`gong:${id}`) }
         const nextBoxes = layoutBoxes(shown)
         shotRooms = new Map(houseRooms(shown).map(room => [room.id, { id: room.id, ...roomShotWalls(room), rect: room.room }]))
@@ -1564,7 +1591,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       const spawnEnemies = (s: NetSpawn) => {
         if (net.follower) { net.requestSpawn(s); return }
         const bounds = { l: s.l, r: s.r }
-        if (s.what === "aliens") combat.spawnAliens(G, s.x, bounds, alienPattern(s.p), s.n)
+        if (s.what === "aliens") combat.spawnAliens(G, s.x, bounds, alienPattern(s.p), s.n, s.cfg)
         else if (s.what === "zombies") combat.spawnZombies(G, s.x, s.n ?? horde.zombies, bounds)
         else if (s.what === "alien") {
           const species = CATALOG_SPECIES[Math.floor(Math.random() * CATALOG_SPECIES.length)]
@@ -1582,15 +1609,23 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         if (id === "gong") gongHit = true
         else if (id === "reset") resetHit = true
         else if (isEntityLabel(id)) entityKnocks.set(id, (entityKnocks.get(id) ?? 0) + 1)
+        else if (id.startsWith("firework:")) {
+          const lid = id.slice(9), l = fireworkLaunchers.find(o => o.id === lid)
+          if (l && l.params.trigger === "hit") launchFromLauncher(l)
+        }
         else if (isSequencerLabel(id)) sequencerHits.push(id)
         else if (id.startsWith("gong:")) gongStrikes.push(id.slice(5))
-        else if (id === "aliens") spawnEnemies({ what: "aliens", x: body.x, y: body.y, p: horde.pattern, ...scene })
+        else if (id === "aliens") {
+          const cfg = combat.pressedAliens.shift()
+          spawnEnemies({ what: "aliens", x: body.x, y: body.y, p: horde.pattern, ...(cfg ? { cfg } : {}), ...scene })
+        }
         else if (id === "zombies") spawnEnemies({ what: "zombies", x: body.x, y: body.y, n: horde.zombies, ...scene })
         else if (id === "zcount") horde.zombies = ZOMBIE_COUNTS[(ZOMBIE_COUNTS.indexOf(horde.zombies) + 1) % ZOMBIE_COUNTS.length]
         else if (id === "pattern") horde.pattern = (horde.pattern + 1) % ALIEN_PATTERNS.length
       })
+      combat.pressedAliens.length = 0
       // the horde buttons in Modo switch: what they call by themselves while on, where she is (like a press)
-      combat.autoSpawns.splice(0).forEach(a => spawnEnemies(a.what === "aliens" ? { what: "aliens", x: body.x, y: body.y, n: a.n, p: horde.pattern, ...scene } : { what: "zombies", x: body.x, y: body.y, n: a.n, ...scene }))
+      combat.autoSpawns.splice(0).forEach(a => spawnEnemies(a.what === "aliens" ? { what: "aliens", x: body.x, y: body.y, n: a.n, p: horde.pattern, ...(a.cfg ? { cfg: a.cfg } : {}), ...scene } : { what: "zombies", x: body.x, y: body.y, n: a.n, ...scene }))
       buttonLabels.aliens = tr("ALIENS"); buttonLabels.pattern = tr("PADRÃO: {name}", { name: tr(alienPattern(horde.pattern).label).toUpperCase() })
       buttonLabels.zombies = tr("ZUMBIS"); buttonLabels.zcount = tr("ZUMBIS: {n}", { n: horde.zombies })
       // Register every local player before the shared projectile update, including its owner.
@@ -2038,8 +2073,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         // a won song of a Jukebox or a Vitrola with a prize: its items jump out of it (in this browser, like a Baú's)
         // and its Piks with them
         const won = r.ok && r.request.device ? playerSet.get(r.request.device) : undefined
-        const dev = won && (won.prize.length || won.piks) ? combat.targets.find(t => t.label === r.request.device) : undefined
-        if (won && dev) combat.popPrize(dev.x, dev.y - dev.h, rollLoot(won.prize), won.piks)
+        const dev = won ? combat.targets.find(t => t.label === r.request.device) : undefined
+        if (won && dev && (won.prize.length || won.piks)) combat.popPrize(dev.x, dev.y - dev.h, rollLoot(won.prize), won.piks)
+        if (won && dev && won.fireworks.style !== "off") fireworks.launchShow(dev.x, dev.y - dev.h, won.fireworks, { accent: DEGREE_COLORS })
+        if (r.ok) triggerLaunchers("songWin", DEGREE_COLORS)
         if (!r.ok || !r.request.record) continue
         const st = stages.all.find(x => x.request === r.request)
         if (recordScore(r.request.song.id, r.score, r.accuracy) && st?.state.banner) st.state.banner.title += ` · ${tr("novo recorde!")}`
@@ -2079,8 +2116,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
           fire: n => { combat.fireNoteShot(n) }, take: id => combat.takeNoteShot(id),
           clear: clearEntityShots,
           fx: { burst: combat.burst, text: combat.addText },
-          // every voice tuned: its Piks jump out of the Fogueira
-          sound: e => { entitySounds.push(e); if (e.kind === "done") combat.payPiks(f.x, f.y - f.h, entityPiks.get(f.label!) ?? 0) },
+          // every voice tuned: its Piks jump out of the Fogueira and fireworks celebrate
+          sound: e => {
+            entitySounds.push(e)
+            if (e.kind === "done") {
+              combat.payPiks(f.x, f.y - f.h, entityPiks.get(f.label!) ?? 0)
+              const fw = entityFireworks.get(f.label!) ?? FIREWORK_PRESETS.boss()
+              if (fw.style !== "off") fireworks.launchShow(f.x, f.y - f.h, fw, { accent: DEGREE_COLORS })
+              triggerLaunchers("bossDone", DEGREE_COLORS)
+            }
+          },
         })
       }
       entitySounds.splice(0).forEach(e => playEntitySound(e, mixGain("effects")))
@@ -2092,10 +2137,27 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       combat.setPlaying(stages.any || tp === "intro" || tp === "playing")
       const riders = worldRef.current?.querySelector<HTMLElement>("[data-undead-riders]")
       if (riders) syncRiders(riders, combat.undead)
-      // a cleared stage: fireworks over the temple
-      if ((tp === "cleared" || tp === "victory") && temple.state.t < (tp === "victory" ? 5 : 2.6) && Math.random() < dt * (tp === "victory" ? 9 : 6)) {
-        const colors = ["#ffd166", "#ff4d6d", "#7bdff2", "#7bd88f", "#c77dff"]
-        combat.burst(tL + 200 + Math.random() * (SCENE_W - 400), 140 + Math.random() * 320, 34, colors[Math.floor(Math.random() * colors.length)], 320, 4)
+      // a cleared stage or campaign victory: realistic fireworks over the temple
+      if (tp !== lastTemplePhase) {
+        if (tp === "cleared") fireworks.launchShow(tL + SCENE_W / 2, G - 40, FIREWORK_PRESETS.templeStage(), { spreadX: SCENE_W * 0.36 })
+        else if (tp === "victory") fireworks.launchShow(tL + SCENE_W / 2, G - 40, FIREWORK_PRESETS.templeVictory(), { spreadX: SCENE_W * 0.42 })
+        lastTemplePhase = tp
+      }
+      // patioOpen launchers fire once when the Pátio opens (and again when leaving Modo editor)
+      if (!editingRef.current && (!fwOpened || fwWasEditing)) {
+        fwOpened = true
+        triggerLaunchers("patioOpen")
+      }
+      fwWasEditing = editingRef.current
+      for (const req of takeFireworkBursts()) fireworks.launchShow(req.x, req.y, req.config, { accent: req.accent, delay: req.delay, spreadX: req.spreadX })
+      for (const ev of takeFireworkEvents()) triggerLaunchers(ev.trigger, ev.accent)
+      {
+        const fxGain = mixGain("effects"), camMid = camX + stageWidth() / 2
+        for (const ev of fireworks.step(dt)) {
+          const dist = Math.abs(ev.x - camMid)
+          const att = dist <= 700 ? 1 : Math.max(0, 1 - (dist - 700) / 1400)
+          if (att > 0.02 && fxGain > 0.01) playFireworkSound(ev.kind, fxGain * att, ev.power)
+        }
       }
       templeDraw.charges.clear()
       temple.state.aliens.forEach(a => { if (a.charge > 0) templeDraw.charges.set(a.id, a.charge) })
@@ -2205,6 +2267,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       drawMineActivators(ctx, camX, view, { blue: mineStore.params?.blue ?? "#4d9bff", red: mineStore.params?.red ?? "#ff5a5a" })
       drawChessTables(ctx, camX, view, { names: namesRef.current, colors: colorsRef.current })
       drawGoldFlowers(ctx, camX, view)
+      for (const l of fireworkLaunchers) {
+        if (l.x + l.w < view.x - 40 || l.x > view.x + view.w + 40) continue
+        drawFireworkLauncher(ctx, l.x - camX, l.y, l.w, l.h, now / 1000 < l.firedUntil, now / 1000)
+      }
       drawTractorsBack(ctx, camX, view)
       drawSoulMatch(ctx, camX, view, editingRef.current)
       // the pennant of her team over each player, here and of the other browsers
@@ -2225,6 +2291,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       const remoteStages = netStageStore.size ? netStageStore.list(performance.now()) : []
       if (remoteStages.length) drawRemoteStages(ctx, remoteStages, camX, view, combat.music.beatPhase, combat.music.beat, performance.now())
       for (const st of stages.all) drawStageTalk(ctx, st, camX)
+      drawFireworks(ctx, fireworks, camX, view, now / 1000)
       ctx.restore()
       const ang = combat.aimAngle, adx = Math.cos(ang), ady = Math.sin(ang)
       // the luneta (Atirar held with an item that has one): it eases in and out; the camera follows it next frame
@@ -2619,6 +2686,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       window.removeEventListener("keyup", onKeyUp)
       window.removeEventListener("resize", fit)
       unsubscribeQuality()
+      fireworks.clear()
+      clearFireworkBus()
       engine.setGame({ gameMode: false, throwCharging: false, throwHeld: false, aimFace: null, lookAngle: null, ...effectGame(null, 1) })
       engine.setHeld(null)
       engine.setSwing(null)

@@ -9,6 +9,7 @@ import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { MATCH_REACH, MATCH_TEAMS, matchPvp, sameTeam, teamOf, type ButtonPrompt, type ElementTeam, type MatchPhase, type MatchRules } from "@/lib/pigchicken/soul-match"
 import { matchBankSoul, matchPickTeam, matchUseButton, soulMatchStore, stepSoulMatch } from "@/lib/pigchicken/soul-match-store"
 import { soulWorth } from "@/lib/pigchicken/souls"
+import { emitFireworkEvent, queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 
 // what Usar would do on each Botão or Placa a player of this screen stands at now, with that player's key
 // (`join`: pick that Placa's team)
@@ -69,11 +70,22 @@ export function bindSoulMatchPlay(combat: Combat, o: {
         had.set(id, team)
       }
       if (s.phase !== phase) {
-        if (s.phase === "playing") say(tr("Valendo!"), "#ffd34a")
+        if (s.phase === "playing") {
+          say(tr("Valendo!"), "#ffd34a")
+          emitFireworkEvent("matchStart", "#ffd34a")
+        }
         if (s.phase === "over") {
           const w = s.winner, mine = s.winnerWho !== null && soulMatchStore.local(s.winnerWho) !== null
+          const winColor = typeof w === "number" ? MATCH_TEAMS[w].color : "#ffd34a"
           if (s.rules.format === "ffa") say(w === "draw" ? tr("Empate!") : mine ? tr("Vitória!") : tr("Fim da partida"), "#ffffff")
           else say(typeof w === "number" ? tr("Time {team} venceu!", { team: tr(MATCH_TEAMS[w].name) }) : tr("Empate!"), typeof w === "number" ? MATCH_TEAMS[w].color : "#ffffff")
+          if (w !== "draw" && w !== null) {
+            if (s.rules.fireworks.style !== "off" && engines.length) {
+              const b = bodyOf(engines[0][1])
+              queueFireworkBurst({ x: b.x, y: b.y - 80, config: s.rules.fireworks, accent: winColor, spreadX: 380 })
+            }
+            emitFireworkEvent("matchWin", winColor)
+          }
           // the winners' Piks: each player of the winning team on this screen (each for herself: the one who won)
           if (s.rules.winPiks > 0 && w !== "draw" && w !== null) {
             const ffaWinner = s.rules.format === "ffa" ? (s.winnerWho !== null ? soulMatchStore.local(s.winnerWho) : null) : undefined

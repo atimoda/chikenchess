@@ -3,6 +3,7 @@
 // rarity). Pure: the layout keeps the params, combat.ts opens it and spawns the items, components/pigchicken/draw/
 // chests.ts draws it.
 import { PIKS_REWARD, cleanPiks } from './piks'
+import { FIREWORK_PRESETS, normalizeFireworkConfig, type FireworkConfig } from './fireworks'
 import { CAGE_IDS, CONSUMABLE_IDS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, RACK_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, type ItemId } from './items'
 import { msg } from '../i18n'
 
@@ -58,6 +59,8 @@ export type ChestParams = {
   loot: LootEntry[]
   // the Piks that jump out with the items (lib/pigchicken/piks.ts); 0: none
   piks: number
+  // fireworks launched when this chest opens (lib/pigchicken/fireworks.ts)
+  fireworks: FireworkConfig
 }
 
 export const CHEST_LOOT_MAX = 12
@@ -75,6 +78,7 @@ export function defaultChest(rarity: ChestRarity = 'simple'): ChestParams {
       ? [{ pick: 'weapons', chance: 100 }, { pick: 'instruments', chance: 100 }, { pick: 'magic', chance: 50 }]
       : [{ pick: 'any', chance: 100 }],
     piks: PIKS_REWARD.chest[rarity],
+    fireworks: rarity === 'legendary' ? FIREWORK_PRESETS.chestLegendary() : FIREWORK_PRESETS.chestSimple(),
   }
 }
 
@@ -111,6 +115,7 @@ export function normalizeChest(raw: unknown): ChestParams {
     loot,
     // (a Baú saved before the Piks gives its rarity's amount)
     piks: cleanPiks(r.piks, PIKS_REWARD.chest[rarity]),
+    fireworks: normalizeFireworkConfig(r.fireworks, rarity === 'legendary' ? FIREWORK_PRESETS.chestLegendary() : FIREWORK_PRESETS.chestSimple()),
   }
 }
 

@@ -16,6 +16,7 @@ import { isSpawnButton, worldEnd, type LayoutElement } from './layout'
 import { elementRoom, houseRooms } from './house-rooms'
 import { rackRefillLimit, rackRespawnDelay } from './racks'
 import { pressRules, withPressRules } from './button-limit'
+import { cleanAlienHorde } from './horde-aliens'
 import { switchRules, withSwitchRules } from './horde-switch'
 
 type Rack = Combat['racks'][number]
@@ -29,14 +30,16 @@ const DEVICES = {
   vitrola: { w: 130, h: 180, lift: 4 },
   resetstone: { w: 80, h: 110, lift: 4 },
   miracao: { w: 130, h: 240, lift: 0 },
+  firework: { w: 46, h: 64, lift: 0 },
 } as const
 export type DeviceKind = 'gong' | 'jukebox' | 'vitrola'
 export const deviceLabel = (kind: DeviceKind, id: string) => `${kind}:${id}`
+export const fireworkLabel = (id: string) => `firework:${id}`
 // a sequencer's button: a Jukebox or a Vitrola toca-discos
 export const isSequencerLabel = (label: string | undefined) => !!label && (label === 'jukebox' || label.startsWith('jukebox:') || label.startsWith('vitrola:'))
 // the label of a Gongo, a Jukebox, a Vitrola or a Recomeçar stone: the Gongo do Templo and the stone answer to the
 // temple's own labels ("gong", "reset"), the others to their element
-const labelOf = (el: LayoutElement) => el.kind === 'miracao' ? entitySource(el.id) : el.kind === 'resetstone' ? 'reset' : el.kind === 'gong' && el.params.gong?.temple ? 'gong' : deviceLabel(el.kind === 'gong' ? 'gong' : el.kind === 'vitrola' ? 'vitrola' : 'jukebox', el.id)
+const labelOf = (el: LayoutElement) => el.kind === 'firework' ? fireworkLabel(el.id) : el.kind === 'miracao' ? entitySource(el.id) : el.kind === 'resetstone' ? 'reset' : el.kind === 'gong' && el.params.gong?.temple ? 'gong' : deviceLabel(el.kind === 'gong' ? 'gong' : el.kind === 'vitrola' ? 'vitrola' : 'jukebox', el.id)
 
 export function createLayoutSync(combat: Combat) {
   const targets = new Map<string, Target>()
@@ -62,7 +65,7 @@ export function createLayoutSync(combat: Combat) {
     const seen = new Set<string>()
     const rooms = houseRooms(elements.filter(el => el.depth || el.x + el.w / 2 < end))
     for (const el of elements) {
-      if (el.kind !== 'dummy' && el.kind !== 'rack' && el.kind !== 'loose' && el.kind !== 'button' && el.kind !== 'gong' && el.kind !== 'jukebox' && el.kind !== 'vitrola' && el.kind !== 'resetstone' && el.kind !== 'miracao' && el.kind !== 'chest' && !isFixedKind(el.kind)) continue
+      if (el.kind !== 'dummy' && el.kind !== 'rack' && el.kind !== 'loose' && el.kind !== 'button' && el.kind !== 'gong' && el.kind !== 'jukebox' && el.kind !== 'vitrola' && el.kind !== 'resetstone' && el.kind !== 'miracao' && el.kind !== 'firework' && el.kind !== 'chest' && !isFixedKind(el.kind)) continue
       seen.add(el.id)
       const cx = el.x + el.w / 2, bottom = el.y + el.h
       const inside = cx < end
@@ -128,7 +131,7 @@ export function createLayoutSync(combat: Combat) {
         continue
       }
       let t = targets.get(el.id)
-      if (el.kind === 'gong' || el.kind === 'jukebox' || el.kind === 'vitrola' || el.kind === 'resetstone' || el.kind === 'miracao') {
+      if (el.kind === 'gong' || el.kind === 'jukebox' || el.kind === 'vitrola' || el.kind === 'resetstone' || el.kind === 'miracao' || el.kind === 'firework') {
         const dev = DEVICES[el.kind]
         if (!t) { combat.addButton(cx, bottom - dev.lift, labelOf(el), dev.w, dev.h); t = combat.targets[combat.targets.length - 1]; targets.set(el.id, t) }
         t.w = dev.w; t.h = dev.h; t.y = bottom - dev.lift; t.label = labelOf(el)
@@ -144,6 +147,7 @@ export function createLayoutSync(combat: Combat) {
         const sw = !!el.params.hordeSwitch && isSpawnButton(el.params.action)
         t.hordeSwitch = sw ? withSwitchRules(t.hordeSwitch, switchRules(el.params)) : undefined
         t.press = el.params.action === 'aliens' && !sw ? withPressRules(t.press, pressRules(el.params)) : undefined
+        t.hordeAliens = el.params.action === 'aliens' ? cleanAlienHorde(el.params.alienHorde) : undefined
       } else {
         const params = { message: el.params.message ?? '', maxHp: el.params.maxHp ?? DUMMY_DEFAULTS.maxHp }
         const key = JSON.stringify(params)

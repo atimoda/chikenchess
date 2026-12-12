@@ -249,8 +249,7 @@ export function createEntity(def: EntityDef, id: string, x: number, y: number) {
       } else if (s.phase === 'expanding') { if (s.phaseT >= EXPAND_TIME) enter('battle') }
       else if (s.phase === 'battle') battle(dt, io)
       else if (s.phase === 'tuned') {
-        // every voice sings with her for a while: fireworks, then it folds back into pixel
-        if (Math.random() < dt * 7) { const m = faceMiddle(def, s); io.fx.burst(m.x + (Math.random() - 0.5) * def.w * def.scale, m.y + (Math.random() - 0.5) * def.h * def.scale, 26, DEGREE_COLORS[Math.floor(Math.random() * DEGREE_COLORS.length)], 300, 4) }
+        // every voice sings with her for a while (realistic fireworks are launched by parquinho.tsx), then it folds back into pixel
         if (s.phaseT >= TUNED_TIME) sleep(io, true)
       } else if (s.phase === 'collapsing') { if (s.phaseT >= COLLAPSE_TIME) enter('pixel') }
     },

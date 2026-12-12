@@ -11,12 +11,13 @@ import {
 } from "@/lib/pigchicken/soul-match"
 import { matchAskRestart } from "@/lib/pigchicken/soul-match-store"
 import { lobbyRules, type LobbyKit, type MatchKit } from "@/lib/pigchicken/match-kits"
+import { FireworkFields } from "./firework-fields"
 import { useT } from "@/lib/i18n"
 
 const SELECT = "h-9 rounded-md border border-white/15 bg-[#0b110e] px-2"
 const HEAD = "pt-1 text-[11px] uppercase tracking-wide text-[#93a79a]"
 
-export function MatchManagerFields({ rules, onChange, onEnd }: { rules: MatchRules; onChange: (rules: MatchRules, step?: string) => void; onEnd?: () => void }) {
+export function MatchManagerFields({ rules, onChange, onEnd, onTestFireworks }: { rules: MatchRules; onChange: (rules: MatchRules, step?: string) => void; onEnd?: () => void; onTestFireworks?: () => void }) {
   const t = useT()
   const teams = rules.format === "teams"
   const bar = (k: MatchNumber) => {
@@ -64,6 +65,7 @@ export function MatchManagerFields({ rules, onChange, onEnd }: { rules: MatchRul
     {flag("goldEnds")}
     <span className={HEAD}>{t("Depois do fim")}</span>
     {bar("winPiks")}
+    <FireworkFields value={rules.fireworks} onChange={(fireworks, step) => onChange({ ...rules, fireworks }, step && `match-${step}`)} onEnd={onEnd} onTest={onTestFireworks} />
     {bar("resultTime")}
     {flag("toLobby")}
     <span className={HEAD}>{t("Jogadores")}</span>

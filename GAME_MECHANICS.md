@@ -66,6 +66,7 @@
 | Pátio: pássaros e almas que exploram o mapa, lugares de pouso (árvores, plataformas, telhados, objetos), fuga das almas soltas dos outros players, poder de cagar | [Pássaros e almas que exploram](docs/mechanics/patio/birds-explore.md) |
 | Pátio: Beija-flor-dourado (flor do Modo editor, pássaro fujão com IA editável, alma que vale por várias) e almas caçadoras (“Caçar almas”: capturar almas livres, capturar ou libertar as dos rivais, velocidade e intervalo, Pátio online) | [Beija-flor-dourado e caçadoras](docs/mechanics/patio/gold-bird.md) |
 | Pátio: Trator com caçamba (elemento do Modo editor; modos Desligado, Ligado, Andando automático e Dirigido; caçamba que leva os players; eventos: abrir o Pátio, início da partida, alguém na caçamba; pôr os players da partida na caçamba; Usar para dirigir; Pátio online) | [Trator com caçamba](docs/mechanics/patio/tractor.md) |
+| Pátio: Fogos de artifício (motor físico realista com 7 estilos, paletas, som e qualidade gráfica; configuráveis no Baú, Fogueira da Miração, Jukebox/Vitrola, Gerenciador de partida, Mesa de chickenchess e elemento Lançador de fogos por evento) | [Fogos de artifício](docs/mechanics/patio/fireworks.md) |
 | Pátio: Partida (Gerenciador de partida e suas regras, Botão de partida, Placa de time, Ninho de almas, Portal de nascimento com Time, fases, times, depósito de almas, placar, colegas de time, Pátio online) e Lobbies e bases prontos de arrastar | [Partida](docs/mechanics/patio/soul-match.md) |
 | Pátio: biblioteca de almas (catálogo fixo, receitas raras, desenho de cada alma, coleção no navegador e na conta, painel com Receita, Inspiration e som, editor de fichas para admin) | [Biblioteca de almas](docs/mechanics/patio/soul-library.md) |
 | Pátio: Guia de pássaros (aves reais, a ave que inspira cada alma, cantos gravados e créditos, canto real das almas soltas) | [Guia de pássaros](docs/mechanics/patio/bird-guide.md) |
@@ -193,6 +194,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Beija-flor-dourado e almas caçadoras](docs/mechanics/patio/gold-bird.md) | 9 KB |
 | [Pátio: Partida e lobbies prontos](docs/mechanics/patio/soul-match.md) | 14 KB |
 | [Pátio: Trator com caçamba](docs/mechanics/patio/tractor.md) | 7 KB |
+| [Pátio: Fogos de artifício](docs/mechanics/patio/fireworks.md) | 4 KB |
 | [Pátio: biblioteca de almas](docs/mechanics/patio/soul-library.md) | 14 KB |
 | [Pátio: Guia de pássaros](docs/mechanics/patio/bird-guide.md) | 6 KB |
 | [Pátio: escalas dos instrumentos](docs/mechanics/patio/instrument-scales.md) | 30 KB |

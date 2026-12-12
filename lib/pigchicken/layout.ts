@@ -14,6 +14,7 @@ import type { Box } from './combat'
 import { outlineTops } from './box-tops'
 import { RACK_TABLE, rackRefillLimit, rackRespawnDelay } from './racks'
 import { pressGapParam, pressLimitParam, pressWindowParam } from './button-limit'
+import { cleanAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { switchCountParam, switchEveryParam, switchMaxParam } from './horde-switch'
 import { HOUSE_SIZE, housePreset, houseRoof, houseWallPolygon, newHouseSeed, normalizeHouse, type HouseParams } from './houses'
 import { elementRoom, houseRooms } from './house-rooms'
@@ -28,6 +29,7 @@ import { MINE_ACTIVATOR_BOX, defaultMineActivator, normalizeMineActivator, type 
 import { CHESS_TABLE_BOX, chessTop, defaultChessTable, normalizeChessTable, type ChessTableParams } from './chess-table'
 import { GOLD_BIRD_BOX, defaultGoldBird, normalizeGoldBird, type GoldBirdParams } from './gold-bird'
 import { TRACTOR_BOX, defaultTractor, normalizeTractor, type TractorParams } from './tractor'
+import { FIREWORK_LAUNCHER_BOX, FIREWORK_PRESETS, normalizeFireworkConfig, normalizeFireworkLauncher, type FireworkConfig, type FireworkLauncherParams } from './fireworks'
 import { MATCH_BUTTON_BOX, MATCH_MANAGER_BOX, SOUL_NEST_BOX, TEAM_SIGN_BOX, defaultMatchRules, isMatchTeam, normalizeElementTeam, normalizeMatchAction, normalizeMatchRules, type ElementTeam, type MatchAction, type MatchRules } from './soul-match'
 import { GONG_BOX, JUKEBOX_BOX, MIRACAO_BOX, RESET_STONE_BOX, TEMPLE_SPOTS, VITROLA_BOX, defaultGong, defaultPlayer, normalizeGong, normalizePlayer, type GongParams, type PlayerParams } from './gong'
 import { BALUSTRADE_FLOOR, BALUSTRADE_SIZE, BUILDING_SIZE, buildingSurfaces, defaultBalustrade, defaultBuilding, normalizeBalustrade, normalizeBuilding, type BalustradeParams, type BuildingParams } from './buildings'
@@ -73,7 +75,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -95,6 +97,8 @@ export type ElementParams = {
   // the Aliens and Zumbis buttons as an on/off switch (lib/pigchicken/horde-switch.ts): turned on by a melee hit, it
   // calls autoCount creatures every autoEvery seconds while fewer than autoMax (0: no limit) are alive (none: 6, 10, 24)
   hordeSwitch?: boolean; autoCount?: number; autoEvery?: number; autoMax?: number
+  // the Aliens button's own horde settings (pattern/random/mixed, formation shape, movement, speed, hp, count)
+  alienHorde?: AlienHordeConfig
   seed?: number; flip?: boolean // trees; a fixed instrument (the Harpa) turned the other way: its player on its right
   house?: HouseParams
   tree?: TreeParams
@@ -123,6 +127,8 @@ export type ElementParams = {
   chessTable?: ChessTableParams // Mesa de chickenchess: the year and city of its matches, how far its music is heard
   goldBird?: GoldBirdParams // Beija-flor-dourado: how it flies and runs loose, and what it is worth and hunts once caught
   tractor?: TractorParams // Trator com caçamba: how it starts, what makes it drive by itself and whether a player drives it
+  firework?: FireworkLauncherParams // Lançador de fogos: event trigger, delay and fireworks show config
+  fireworks?: FireworkConfig // Fogueira da Miração: fireworks launched when the Entity is tuned
   match?: MatchRules // Gerenciador de partida: all the rules of the Pátio's match (lib/pigchicken/soul-match.ts)
   matchAction?: MatchAction // Botão de partida: what Usar on it does
   // Placa de time and Ninho de almas: their team (a Ninho's -1: anyone's). Portal de nascimento: the team born at it
@@ -227,6 +233,8 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   goldbird: { label: msg('Beija-flor-dourado'), group: 'Almas', ...GOLD_BIRD_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: GOLD_BIRD_BOX.w, minH: GOLD_BIRD_BOX.h },
   // a yellow tractor pulling a green open-top trailer: the players ride in the trailer and jump out (lib/pigchicken/tractor.ts)
   tractor: { label: msg('Trator com caçamba'), group: 'Veículos', ...TRACTOR_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: TRACTOR_BOX.w, minH: TRACTOR_BOX.h },
+  // a mortar tube that launches realistic fireworks on a configured game event or when hit (lib/pigchicken/fireworks.ts)
+  firework: { label: msg('Lançador de fogos'), group: 'Efeitos', ...FIREWORK_LAUNCHER_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: FIREWORK_LAUNCHER_BOX.w, minH: FIREWORK_LAUNCHER_BOX.h },
   // the match of the Pátio (lib/pigchicken/soul-match.ts): the totem that keeps its rules, the button that starts and
   // ends it, the sign where a team is picked and the nest where the souls become points
   matchmanager: { label: msg('Gerenciador de partida'), group: 'Partida', ...MATCH_MANAGER_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: MATCH_MANAGER_BOX.w, minH: MATCH_MANAGER_BOX.h },
@@ -237,7 +245,7 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
 // the elements of the Pátio's match (lib/pigchicken/soul-match.ts)
 export const isMatchElement = (kind: ElementKind): kind is 'matchmanager' | 'matchbutton' | 'teamsign' | 'soulnest' => kind === 'matchmanager' || kind === 'matchbutton' || kind === 'teamsign' || kind === 'soulnest'
 // the Gongo, the Jukebox and the Baú keep their art's size
-const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'miracao' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || kind === 'tractor' || isMatchElement(kind) || isFixedKind(kind)
+const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'miracao' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || kind === 'tractor' || kind === 'firework' || isMatchElement(kind) || isFixedKind(kind)
 // Postes and Torres: their wires join the next one of the same model and line (lib/pigchicken/power-lines.ts)
 export const isPowerElement = (kind: ElementKind): kind is 'pole' | 'tower' => kind === 'pole' || kind === 'tower'
 // what may stand in a parallax depth of its own: the scenery (not the game's things, the music or the entry)
@@ -305,10 +313,11 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'chesstable') return { chessTable: defaultChessTable() }
   if (kind === 'goldbird') return { goldBird: defaultGoldBird() }
   if (kind === 'tractor') return { tractor: defaultTractor() }
+  if (kind === 'firework') return { firework: FIREWORK_PRESETS.launcher() }
   if (kind === 'matchmanager') return { match: defaultMatchRules() }
   if (kind === 'matchbutton') return { matchAction: 'start' }
   if (kind === 'teamsign' || kind === 'soulnest') return { team: 0 }
-  if (kind === 'miracao') return { piks: PIKS_REWARD.entity }
+  if (kind === 'miracao') return { piks: PIKS_REWARD.entity, fireworks: FIREWORK_PRESETS.boss() }
   if (isFixedKind(kind)) return { flip: false }
   return {}
 }
@@ -612,6 +621,10 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     if (count !== undefined) params.autoCount = count
     if (autoEvery !== undefined) params.autoEvery = autoEvery
     if (max !== undefined) params.autoMax = max
+    if (params.action === 'aliens') {
+      const ah = cleanAlienHorde(p.alienHorde)
+      if (ah) params.alienHorde = ah
+    }
   } else if (kind === 'house') {
     params.house = normalizeHouse(p.house)
   } else if (kind === 'building') {
@@ -662,6 +675,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.goldBird = normalizeGoldBird(p.goldBird)
   } else if (kind === 'tractor') {
     params.tractor = normalizeTractor(p.tractor)
+  } else if (kind === 'firework') {
+    params.firework = normalizeFireworkLauncher(p.firework)
   } else if (kind === 'matchmanager') {
     params.match = normalizeMatchRules(p.match)
   } else if (kind === 'matchbutton') {
@@ -672,6 +687,7 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.team = normalizeElementTeam(p.team, 0)
   } else if (kind === 'miracao') {
     params.piks = cleanPiks(p.piks, PIKS_REWARD.entity)
+    params.fireworks = normalizeFireworkConfig(p.fireworks, FIREWORK_PRESETS.boss())
   } else if (isFixedKind(kind)) {
     params.flip = !!p.flip
   }

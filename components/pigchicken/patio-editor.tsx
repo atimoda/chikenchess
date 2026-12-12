@@ -25,6 +25,10 @@ import { TRAMPOLINE_ANGLE, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline
 import { rackRespawnDelay, RACK_DELAY_STEPS, RACK_REFILL_MAX } from "@/lib/pigchicken/racks"
 import { pressRules, PRESS_GAP, PRESS_LIMIT_MAX, PRESS_WINDOW_STEPS } from "@/lib/pigchicken/button-limit"
 import { switchRules, SWITCH_COUNT_MAX, SWITCH_EVERY_STEPS, SWITCH_MAX_LIMIT } from "@/lib/pigchicken/horde-switch"
+import {
+  ALIEN_HORDE_COUNT_MAX, ALIEN_HORDE_HP, ALIEN_HORDE_MOVES, ALIEN_HORDE_PATTERNS, ALIEN_HORDE_SHAPES, ALIEN_HORDE_SPEED,
+  alienHordeRules, cleanAlienHorde, type AlienHordeConfig, type AlienHordeMove, type AlienHordePattern, type AlienHordeShape,
+} from "@/lib/pigchicken/horde-aliens"
 import { CAGE_IDS, CAGE_SOULS_MAX, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, isCage, isPiks, loadItems, type ItemId } from "@/lib/pigchicken/items"
 import { PIKS_MAX, PIKS_REWARD } from "@/lib/pigchicken/piks"
 import { addChestItem, CHEST_GLOW, CHEST_RARITIES, defaultChest, type ChestRarity } from "@/lib/pigchicken/chests"
@@ -58,6 +62,9 @@ import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_OPTIONS, MI
 import { defaultGoldBird } from "@/lib/pigchicken/gold-bird"
 import { GoldBirdFields, GoldBirdThumb } from "./gold-bird-fields"
 import { TractorFields, TractorThumb } from "./tractor-fields"
+import { FireworkFields, FireworkLauncherFields, FireworkThumb } from "./firework-fields"
+import { FIREWORK_PRESETS } from "@/lib/pigchicken/fireworks"
+import { queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 import { defaultTractor } from "@/lib/pigchicken/tractor"
 import { KitThumb, MatchActionField, MatchManagerFields, MatchThumb, TeamField } from "./soul-match-fields"
 import { MATCH_TEAMS, defaultMatchRules } from "@/lib/pigchicken/soul-match"
@@ -869,31 +876,72 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
         <PiksField min={1} value={el.params.piks ?? PIKS_REWARD.loose} onChange={piks => set({ piks }, `piks:${el.id}`)} title={tr("Quanto vale este bolo de notas. Quanto mais vale, mais grosso.")} />
       )}
       {el.kind === "miracao" && (
-        <PiksField value={el.params.piks ?? PIKS_REWARD.entity} max={PIKS_MAX} onChange={piks => set({ piks }, `piks:${el.id}`)} title={tr("Piks que a Entidade solta quando todas as vozes ficam afinadas. Zero: nenhum.")} />
+        <div className="grid gap-field">
+          <PiksField value={el.params.piks ?? PIKS_REWARD.entity} max={PIKS_MAX} onChange={piks => set({ piks }, `piks:${el.id}`)} title={tr("Piks que a Entidade solta quando todas as vozes ficam afinadas. Zero: nenhum.")} />
+          <FireworkFields
+            value={el.params.fireworks ?? FIREWORK_PRESETS.boss()}
+            onChange={(fireworks, step) => set({ fireworks }, step && `miracao-${step}:${el.id}`)}
+            onEnd={endSlider}
+            onTest={() => queueFireworkBurst({ x: el.x + el.w / 2, y: el.y, config: el.params.fireworks ?? FIREWORK_PRESETS.boss() })}
+          />
+        </div>
       )}
       {isPowerElement(el.kind) && el.params.power && <PowerFields el={el} power={el.params.power} onChange={onChange} linking={linking} onLinking={onLinking} backdropScene={backdropScene} />}
       {isSurfaceElement(el.kind) && el.params.surface && <SurfaceFields el={el} surface={el.params.surface} onChange={surface => set({ surface })} />}
       {el.kind === "zone" && el.params.zone && <SoundZoneFields zone={el.params.zone} onChange={(zone, step) => set({ zone }, step && `${step}:${el.id}`)} />}
       {el.kind === "lanes" && el.params.lanes && <LanesFields lanes={el.params.lanes} w={el.w} h={el.h} onChange={(lanes, step) => set({ lanes }, step && `${step}:${el.id}`)} />}
       {el.kind === "chalkboard" && el.params.chalkboard && <ChalkboardFields board={el.params.chalkboard} onChange={(chalkboard, step) => set({ chalkboard }, step && `${step}:${el.id}`)} />}
-      {el.kind === "chest" && el.params.chest && <ChestFields chest={el.params.chest} onChange={(chest, step) => set({ chest }, step && `${step}:${el.id}`)} />}
+      {el.kind === "chest" && el.params.chest && (
+        <ChestFields
+          chest={el.params.chest}
+          onChange={(chest, step) => set({ chest }, step && `${step}:${el.id}`)}
+          onTestFireworks={() => queueFireworkBurst({ x: el.x + el.w / 2, y: el.y, config: el.params.chest!.fireworks, accent: CHEST_GLOW[el.params.chest!.rarity].color })}
+        />
+      )}
       {isFixedKind(el.kind) && (
         <label className="flex items-center justify-between gap-3" title={tr("Desligado: quem toca senta à esquerda do instrumento, olhando para a direita")}>
           <span>{tr("Virar para o outro lado")}</span>
           <input type="checkbox" checked={!!el.params.flip} onChange={e => set({ flip: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
         </label>
       )}
-      {el.kind === "chesstable" && <ChessTableFields table={el.params.chessTable ?? defaultChessTable()} onChange={chessTable => set({ chessTable })} />}
+      {el.kind === "chesstable" && (
+        <ChessTableFields
+          table={el.params.chessTable ?? defaultChessTable()}
+          onChange={(chessTable, step) => set({ chessTable }, step && `${step}:${el.id}`)}
+          onTestFireworks={() => queueFireworkBurst({ x: el.x + el.w / 2, y: el.y, config: (el.params.chessTable ?? defaultChessTable()).fireworks, accent: "#ffd34a" })}
+        />
+      )}
       {el.kind === "tractor" && <TractorFields tractor={el.params.tractor ?? defaultTractor()} onEnd={endSlider} onChange={(tractor, step) => set({ tractor }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "firework" && (
+        <FireworkLauncherFields
+          launcher={el.params.firework ?? FIREWORK_PRESETS.launcher()}
+          onEnd={endSlider}
+          onChange={(firework, step) => set({ firework }, step && `${step}:${editSession}:${sliderGesture.current}`)}
+          onTest={() => queueFireworkBurst({ x: el.x + el.w / 2, y: el.y, config: el.params.firework ?? FIREWORK_PRESETS.launcher() })}
+        />
+      )}
       {el.kind === "goldbird" && <GoldBirdFields bird={el.params.goldBird ?? defaultGoldBird()} onEnd={endSlider} onChange={(goldBird, step) => set({ goldBird }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
-      {el.kind === "matchmanager" && <MatchManagerFields rules={el.params.match ?? defaultMatchRules()} onEnd={endSlider} onChange={(match, step) => set({ match }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "matchmanager" && (
+        <MatchManagerFields
+          rules={el.params.match ?? defaultMatchRules()}
+          onEnd={endSlider}
+          onChange={(match, step) => set({ match }, step && `${step}:${editSession}:${sliderGesture.current}`)}
+          onTestFireworks={() => queueFireworkBurst({ x: el.x + el.w / 2, y: el.y, config: (el.params.match ?? defaultMatchRules()).fireworks })}
+        />
+      )}
       {el.kind === "matchbutton" && <MatchActionField action={el.params.matchAction ?? "start"} onChange={matchAction => set({ matchAction })} />}
       {el.kind === "teamsign" && <TeamField team={el.params.team ?? 0} onChange={team => set({ team })} />}
       {el.kind === "soulnest" && <TeamField team={el.params.team ?? 0} free={tr("De qualquer um")} onChange={team => set({ team })} />}
       {el.kind === "spawn" && matchOn && <TeamField team={el.params.team ?? -1} free={tr("Sem time")} onChange={team => set({ team: team === -1 ? undefined : team })} />}
       {el.kind === "mineactivator" && <MineActivatorFields activator={el.params.mineActivator ?? defaultMineActivator()} onChange={(mineActivator, step) => set({ mineActivator }, step && `${step}:${el.id}`)} />}
       {el.kind === "gong" && el.params.gong && <GongFields gong={el.params.gong} onChange={(gong, step) => set({ gong }, step && `${step}:${el.id}`)} />}
-      {(el.kind === "jukebox" || el.kind === "vitrola") && <PlayerFields player={el.params.player ?? defaultPlayer()} onChange={(player, step) => set({ player }, step && `${step}:${el.id}`)} />}
+      {(el.kind === "jukebox" || el.kind === "vitrola") && (
+        <PlayerFields
+          player={el.params.player ?? defaultPlayer()}
+          onChange={(player, step) => set({ player }, step && `${step}:${el.id}`)}
+          onTestFireworks={() => queueFireworkBurst({ x: el.x + el.w / 2, y: el.y, config: (el.params.player ?? defaultPlayer()).fireworks })}
+        />
+      )}
       {el.kind === "building" && el.params.building && <BuildingFields building={el.params.building} onChange={(building, step) => set({ building }, step && `${step}:${el.id}`)} />}
       {el.kind === "balustrade" && el.params.balustrade && (
         <label className="flex items-center justify-between gap-3" title={tr("O piso de pedra do pátio, embaixo do muro")}>
@@ -909,6 +957,43 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
           </StepSelect>
         </label>
       )}
+      {el.kind === "button" && el.params.action === "aliens" && (() => {
+        const horde = alienHordeRules(el.params.alienHorde)
+        const setHorde = (patch: Partial<AlienHordeConfig>, step?: string) =>
+          set({ alienHorde: cleanAlienHorde({ ...el.params.alienHorde, ...patch }) }, step)
+        return <>
+          <label className="grid gap-1">
+            <span>{tr("Padrão de aliens")}</span>
+            <StepSelect value={horde.pattern} onChange={e => setHorde({ pattern: e.target.value as AlienHordePattern })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+              {ALIEN_HORDE_PATTERNS.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
+            </StepSelect>
+          </label>
+          <label className="grid gap-1">
+            <span>{tr("Formação")}</span>
+            <StepSelect value={horde.shape} onChange={e => setHorde({ shape: e.target.value as AlienHordeShape })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+              {ALIEN_HORDE_SHAPES.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
+            </StepSelect>
+          </label>
+          <label className="grid gap-1">
+            <span>{tr("Movimentação")}</span>
+            <StepSelect value={horde.move} onChange={e => setHorde({ move: e.target.value as AlienHordeMove })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+              {ALIEN_HORDE_MOVES.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
+            </StepSelect>
+          </label>
+          <PatioRange label={tr("Velocidade")} min={ALIEN_HORDE_SPEED.min * 10} max={ALIEN_HORDE_SPEED.max * 10} value={Math.round(horde.speed * 10)}
+            display={`${horde.speed.toLocaleString("pt-BR")}×`} onEnd={endSlider} onReset={() => setHorde({ speed: undefined })}
+            onChange={v => setHorde({ speed: v / 10 }, `alien-speed:${editSession}:${sliderGesture.current}`)} />
+          <PatioRange label={tr("Vida")} min={ALIEN_HORDE_HP.min * 10} max={ALIEN_HORDE_HP.max * 10} value={Math.round(horde.hp * 10)}
+            display={`${horde.hp.toLocaleString("pt-BR")}×`} onEnd={endSlider} onReset={() => setHorde({ hp: undefined })}
+            onChange={v => setHorde({ hp: v / 10 }, `alien-hp:${editSession}:${sliderGesture.current}`)} />
+          {!el.params.hordeSwitch && (
+            <PatioRange label={tr("Quantidade")} min={0} max={ALIEN_HORDE_COUNT_MAX} value={horde.count}
+              display={horde.count || tr("Padrão")} onEnd={endSlider} onReset={() => setHorde({ count: undefined })}
+              hint={tr("Quantos aliens nascem por aperto. No início da barra: usa a quantidade do padrão.")}
+              onChange={v => setHorde({ count: v }, `alien-count:${editSession}:${sliderGesture.current}`)} />
+          )}
+        </>
+      })()}
       {el.kind === "button" && isSpawnButton(el.params.action) && (
         <label className="flex items-center justify-between gap-3" title={tr("Um golpe corpo a corpo liga ou desliga o botão; ligado, ele chama a horda sozinho.")}>
           <span>{tr("Modo switch")}</span>
@@ -1048,7 +1133,7 @@ function MineActivatorFields({ activator: a, onChange }: { activator: MineActiva
 }
 
 // a Mesa de chickenchess: the options its matches start with (a slam on its top changes them while the Pátio is open)
-function ChessTableFields({ table: t, onChange }: { table: ChessTableParams; onChange: (table: ChessTableParams) => void }) {
+function ChessTableFields({ table: t, onChange, onTestFireworks }: { table: ChessTableParams; onChange: (table: ChessTableParams, step?: string) => void; onTestFireworks?: () => void }) {
   const tr = useT()
   return <div className="grid gap-field">
     <label className="grid gap-1">
@@ -1070,11 +1155,12 @@ function ChessTableFields({ table: t, onChange }: { table: ChessTableParams; onC
       </StepSelect>
     </label>
     <PiksField value={t.piks} onChange={piks => onChange({ ...t, piks })} title={tr("Piks que vão com a Chave de ouro. Zero: nenhum.")} />
+    <FireworkFields value={t.fireworks} onChange={(fireworks, step) => onChange({ ...t, fireworks }, step && `chess-${step}`)} onTest={onTestFireworks} />
   </div>
 }
 
 // a Jukebox or a Vitrola toca-discos: what its songs ask (the least accuracy at the end, the hearts)
-function PlayerFields({ player, onChange }: { player: PlayerParams; onChange: (player: PlayerParams, step?: string) => void }) {
+function PlayerFields({ player, onChange, onTestFireworks }: { player: PlayerParams; onChange: (player: PlayerParams, step?: string) => void; onTestFireworks?: () => void }) {
   const tr = useT()
   const set = (patch: Partial<PlayerParams>, step?: string) => onChange({ ...player, ...patch }, step)
   return <div className="grid gap-field">
@@ -1082,6 +1168,7 @@ function PlayerFields({ player, onChange }: { player: PlayerParams; onChange: (p
     <PatioRange label={tr("Corações")} min={PLAYER_HEARTS.min} max={PLAYER_HEARTS.max} value={player.hearts} onChange={hearts => set({ hearts }, "player-hearts")} />
     <LootList label={tr("Prêmio ao vencer")} groupLabel={tr("Prêmio ao vencer a música")} loot={player.prize} onChange={(prize, step) => set({ prize }, step && `player-${step}`)} />
     <PiksField value={player.piks} onChange={piks => set({ piks }, "player-piks")} title={tr("Piks que saem ao vencer a música. Zero: nenhum.")} />
+    <FireworkFields value={player.fireworks} onChange={(fireworks, step) => set({ fireworks }, step && `player-${step}`)} onTest={onTestFireworks} />
   </div>
 }
 
@@ -1150,6 +1237,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Jogos"), items: [{ key: "chesstable", kind: "chesstable", label: ELEMENT_DEFS.chesstable.label }] },
   { group: msg("Almas"), items: [{ key: "goldbird", kind: "goldbird", label: ELEMENT_DEFS.goldbird.label }] },
   { group: msg("Veículos"), items: [{ key: "tractor", kind: "tractor", label: ELEMENT_DEFS.tractor.label }] },
+  { group: msg("Efeitos"), items: [{ key: "firework", kind: "firework", label: ELEMENT_DEFS.firework.label }] },
   { group: msg("Partida"), items: (["matchmanager", "matchbutton", "teamsign", "soulnest"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
   { group: msg("Lobbies e bases prontos"), items: [
     ...LOBBY_KITS.map(kit => ({ key: `kit-${kit}`, kind: "matchmanager" as ElementKind, label: LOBBY_KIT_DEFS[kit].label, kit, hint: LOBBY_KIT_DEFS[kit].hint })),
@@ -1207,6 +1295,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "chalkboard") return <span aria-hidden="true" className="block h-7 w-11 rounded-[3px] border-[3px] border-[#7a4f27] bg-[#2f5b3f]" />
   if (entry.kind === "goldbird") return <GoldBirdThumb />
   if (entry.kind === "tractor") return <TractorThumb />
+  if (entry.kind === "firework") return <FireworkThumb />
   if (entry.kind === "matchmanager" || entry.kind === "matchbutton" || entry.kind === "teamsign" || entry.kind === "soulnest") return <MatchThumb kind={entry.kind} />
   if (entry.kind === "chesstable") return <span aria-hidden="true" className="relative block h-8 w-12">
     <span className="absolute left-[10px] right-[10px] top-[9px] h-1 bg-[repeating-linear-gradient(90deg,#e9dcc4_0_3px,#3b2b22_3px_6px)]" />
@@ -1412,7 +1501,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       const el = createElement(drag.entry.kind, p.x, p.y, drag.entry.params)
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
-      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "tractor" || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
+      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "tractor" || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)
       // postes and torres in their model's proportions, planted on the floor under where they were dropped
       if (el.params.power) {

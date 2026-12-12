@@ -47,7 +47,7 @@ Cada coisa tem o seu valor, que quem edita o Pátio pode mudar. Zero desliga.
 | Música vencida numa Jukebox ou Vitrola | Modo editor: campo **Piks** do sequenciador | 100 |
 | Entidade A Vigia afinada | Modo editor: campo **Piks** da Fogueira da Miração | 500 |
 | Mesa de chickenchess | Modo editor: campo **Piks** da mesa | 200 |
-| Zumbi / alien derrubado | Configurações do Pátio → Piks | 20% deles, de 1 a 10 |
+| Zumbi / alien derrubado | Configurações do Pátio → Piks | 3% deles, de 1 a 10 |
 | Cada título do Campo minado | Configurações do Pátio → Piks | 50 |
 | Partida de almas, para quem vence | Gerenciador de partida: **Piks para quem vence** | 300 |
 
@@ -57,7 +57,7 @@ Cada coisa tem o seu valor, que quem edita o Pátio pode mudar. Zero desliga.
 - **Entidade:** no instante em que todas as vozes ficam afinadas, os Piks pulam da Fogueira. A Fogueira passou a ter o lápis de editar só para este campo.
 - **Mesa de chickenchess:** vão direto para o saco de quem recebe a Chave de ouro (quem vence ou quem perde, conforme a mesa).
 - **Zumbi e alien** (uma regra só para os dois, em Configurações do Pátio → Piks; `enemyDrop` em `piks.ts`, `leavePiks` em `combat.ts`):
-  - **Zumbis e aliens que deixam Piks** (0 a 100%, passo 5, padrão 20%): a chance de cada um deixar um bolo ao ser derrubado. Sorteada por inimigo; zero desliga.
+  - **Zumbis e aliens que deixam Piks** (0 a 100%, passo 1, padrão 3%): a chance de cada um deixar um bolo ao ser derrubado. Sorteada por inimigo; zero desliga.
   - **Mínimo de Piks de cada um** e **Máximo de Piks de cada um** (de 1 a 100, padrão 1 e 10): o valor do bolo é um inteiro sorteado do mínimo ao máximo, os dois incluídos. Um empurra o outro: o mínimo nunca passa do máximo. Os dois iguais dão valor fixo.
   - **Também ao virar alma musical** (padrão desligado): desligado, só deixa Piks quem é derrubado por dano; ligado, o zumbi curado e o alien harmonizado pelas notas também entram no mesmo sorteio.
   - Mortos-vivos não dão Piks. Os valores fixos por zumbi e por alien que existiam antes (mesma versão, 10/12) deixaram de ser lidos.

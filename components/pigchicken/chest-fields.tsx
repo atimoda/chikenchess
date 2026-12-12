@@ -8,6 +8,7 @@ import { Plus, X } from "lucide-react"
 import { CHEST_LOCKS, CHEST_LOOT_MAX, CHEST_RARITIES, CHEST_REOPEN_MAX, CHEST_SOULS, LOOT_GROUPS, type ChestLock, type ChestParams, type ChestRarity, type LootEntry } from "@/lib/pigchicken/chests"
 import { CAGE_IDS, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, MONEY_IDS, SPORTS_IDS, WEAPON_IDS } from "@/lib/pigchicken/items"
 import { PIKS_PILE_MAX } from "@/lib/pigchicken/piks"
+import { FireworkFields } from "./firework-fields"
 import { msg, useT } from "@/lib/i18n"
 
 const FIELD = "h-9 rounded-md border border-white/15 bg-[#0b110e] px-2"
@@ -39,7 +40,7 @@ export function PiksField({ value, onChange, label = "Piks", title, min = 0, max
   </label>
 }
 
-export function ChestFields({ chest, onChange }: { chest: ChestParams; onChange: (chest: ChestParams, step?: string) => void }) {
+export function ChestFields({ chest, onChange, onTestFireworks }: { chest: ChestParams; onChange: (chest: ChestParams, step?: string) => void; onTestFireworks?: () => void }) {
   const t = useT()
   const set = (patch: Partial<ChestParams>, step?: string) => onChange({ ...chest, ...patch }, step)
   return <>
@@ -67,6 +68,7 @@ export function ChestFields({ chest, onChange }: { chest: ChestParams; onChange:
     </label>
     <LootList label={t("Itens")} groupLabel={t("Itens do baú")} loot={chest.loot} onChange={(loot, step) => set({ loot }, step)} />
     <PiksField value={chest.piks} onChange={piks => set({ piks }, "chest-piks")} />
+    <FireworkFields value={chest.fireworks} onChange={(fireworks, step) => set({ fireworks }, step && `chest-${step}`)} onTest={onTestFireworks} />
   </>
 }
 

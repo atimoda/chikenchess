@@ -210,3 +210,34 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
       break
   }
 }
+
+// Fireworks (lib/pigchicken/fireworks.ts): soft rising hiss/whistle, deep crack-and-boom burst with a distant echo,
+// and dry crisp crackles for brocade/crackle shells.
+export function playFireworkSound(kind: 'launch' | 'burst' | 'crackle', gain = 1, power = 1) {
+  const a = audio()
+  if (!a || !master || volume <= 0 || gain <= 0.01) return
+  const g = Math.max(0, Math.min(1.5, gain))
+  const p = Math.max(0.5, Math.min(2, power))
+  if (kind === 'launch') {
+    hiss(a, { gain: 0.11 * g, attack: 0.02, decay: 0.38 }, 'bandpass', 720, 2600, 1.8)
+    if (p >= 1.05 && Math.random() < 0.45) {
+      tone(a, { gain: 0.025 * g, attack: 0.04, decay: 0.32 }, 'sine', 1350 + Math.random() * 350, 2400 + Math.random() * 500)
+    }
+    return
+  }
+  if (kind === 'burst') {
+    // sharp initial crack + deep gunpowder thump + rolling sky echo
+    hiss(a, { gain: 0.26 * g * Math.min(1.3, p), attack: 0.002, decay: 0.07 }, 'highpass', 2100, undefined, 0.55)
+    tone(a, { gain: 0.34 * g * Math.min(1.35, p), attack: 0.004, decay: 0.24 + 0.08 * p }, 'sine', 96 / Math.sqrt(p), 28)
+    hiss(a, { at: 0.006, gain: 0.42 * g * Math.min(1.3, p), attack: 0.008, decay: 0.48 + 0.16 * p }, 'lowpass', 1450, 170)
+    // subtle sky echo
+    hiss(a, { at: 0.16, gain: 0.13 * g, attack: 0.05, decay: 0.55 }, 'lowpass', 520, 95)
+    return
+  }
+  // crisp dry crackles scattered over ~0.26 s
+  const snaps = 4 + Math.floor(Math.random() * 4)
+  for (let i = 0; i < snaps; i++) {
+    const at = Math.random() * 0.26
+    hiss(a, { at, gain: (0.07 + Math.random() * 0.07) * g, attack: 0.001, decay: 0.022 }, 'bandpass', 3000 + Math.random() * 3600, undefined, 1.4)
+  }
+}

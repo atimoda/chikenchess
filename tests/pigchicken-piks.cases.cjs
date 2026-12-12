@@ -203,20 +203,20 @@ test('a Baú pays its Piks with its loot; an old one takes the value of its rari
 
 test('the enemies\' rule: a chance, an amount from min to max, and the converted ones only when it says so', () => {
   const seq = (...v) => { let i = 0; return () => v[i++ % v.length] }
-  const rule = { chance: 20, min: 1, max: 10, converted: false }
-  assert.deepEqual(P.PIKS_REWARD.enemy, rule, 'the default: 20% of them, 1 to 10, only the ones brought down')
-  assert.equal(P.enemyDrop(rule, 'killed', seq(0.2)), 0, 'out of the chance')
-  assert.equal(P.enemyDrop(rule, 'killed', seq(0.19, 0)), 1)
-  assert.equal(P.enemyDrop(rule, 'killed', seq(0.19, 0.999)), 10)
+  const rule = { chance: 3, min: 1, max: 10, converted: false }
+  assert.deepEqual(P.PIKS_REWARD.enemy, rule, 'the default: 3% of them, 1 to 10, only the ones brought down')
+  assert.equal(P.enemyDrop(rule, 'killed', seq(0.03)), 0, 'out of the chance')
+  assert.equal(P.enemyDrop(rule, 'killed', seq(0.029, 0)), 1)
+  assert.equal(P.enemyDrop(rule, 'killed', seq(0.029, 0.999)), 10)
   assert.equal(P.enemyDrop(rule, 'killed', seq(0, 1)), 10, 'never past the max')
   assert.equal(P.enemyDrop(rule, 'converted', seq(0)), 0)
   assert.equal(P.enemyDrop({ ...rule, converted: true }, 'converted', seq(0, 0.5)), 6)
   assert.equal(P.enemyDrop({ ...rule, chance: 0 }, 'killed', seq(0)), 0)
   assert.equal(P.enemyDrop({ ...rule, chance: 100, min: 7, max: 7 }, 'killed', seq(0.999)), 7)
-  // about one in five over many, every amount inside the range
+  // about three in a hundred over many, every amount inside the range
   let n = 0
   for (let i = 0; i < 4000; i++) { const v = P.enemyDrop(rule, 'killed'); if (v) { n++; assert.ok(Number.isInteger(v) && v >= 1 && v <= 10) } }
-  assert.ok(n > 600 && n < 1000, `${n} of 4000`)
+  assert.ok(n > 60 && n < 200, `${n} of 4000`)
   assert.deepEqual(P.cleanEnemyPiks(undefined), rule)
   assert.deepEqual(P.cleanEnemyPiks({ chance: 250, min: 30, max: 4, converted: 1 }), { chance: 100, min: 30, max: 30, converted: false })
   assert.deepEqual(P.cleanEnemyPiks({ chance: -3, min: 0, max: 5000, converted: true }), { chance: 0, min: 1, max: P.ENEMY_PIKS_MAX, converted: true })
@@ -285,7 +285,8 @@ test('the layout: a pile loose or on a rack with its value, the Fogueira with it
 
 test('the Pátio: the enemies\' rule and what the titles give; all default is nothing saved, and Salvar no game takes it', () => {
   const base = { ...P.PIKS_REWARD.enemy, mineTitle: P.PIKS_REWARD.mineTitle }
-  assert.deepEqual(base, { chance: 20, min: 1, max: 10, converted: false, mineTitle: 50 })
+  assert.deepEqual(base, { chance: 3, min: 1, max: 10, converted: false, mineTitle: 50 })
+  assert.equal(S.PATIO_PIKS.chance.step, 1)
   assert.equal(S.normalizePatioPiks(undefined), undefined)
   assert.equal(S.normalizePatioPiks(base), undefined)
   assert.equal(S.normalizePatioPiks({ zombie: 9, alien: 4 }), undefined, 'the fixed values of before this rule are not read')

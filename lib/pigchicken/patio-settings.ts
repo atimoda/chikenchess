@@ -63,7 +63,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 // the ones turned into musical souls by full harmony. And `mineTitle` for each title of a Campo minado round
 export type PatioPiks = EnemyPiks & { mineTitle: number }
 export const PATIO_PIKS = {
-  chance: { min: 0, max: 100, step: 5, default: PIKS_REWARD.enemy.chance },
+  chance: { min: 0, max: 100, step: 1, default: PIKS_REWARD.enemy.chance },
   amount: { min: 1, max: ENEMY_PIKS_MAX, step: 1 },
   mineTitle: { min: 0, max: 1000, step: 10, default: PIKS_REWARD.mineTitle },
 } as const

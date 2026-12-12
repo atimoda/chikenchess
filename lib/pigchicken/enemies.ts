@@ -38,6 +38,9 @@ export const ALIEN_COLORS = ['#c77dff', '#4cc9f0', '#f72585', '#ffd166', '#7bd88
 // lists them for the Padrão button). species: drawn as that alien of the temple (else the horde's pixel alien)
 export type AlienRowDef = { species?: string; hp: number; w: number; h: number; color: string }
 export type AlienPatternDef = { id: string; label: string; cols: number; gap: number; rows: AlienRowDef[] }
+export type AlienMoveMode = 'march' | 'wave' | 'swoop' | 'orbit' | 'chase' | 'bounce' | 'still'
+export type AlienSpawnSlot = { col: number; row: number; ox: number; oy: number; species?: string; hp: number; w: number; h: number; color: string }
+export type AlienSpawnPlan = { move: AlienMoveMode; speed: number; cols: number; gap: number; slots: AlienSpawnSlot[] }
 export const HORDE_ROW: AlienPatternDef = {
   id: 'row', label: msg("Fileira"), cols: 6, gap: 70,
   rows: [0, 1, 2].map(r => ({ hp: 30, w: ALIEN_FRAMES[0][0].length * ALIEN_PIXEL, h: ALIEN_FRAMES[0].length * ALIEN_PIXEL, color: ALIEN_COLORS[r % ALIEN_COLORS.length] })),
@@ -50,9 +53,20 @@ export function lookSpecies(data: unknown): string | undefined {
 
 // a formation: every alien of a horde keeps its slot in it
 // l, r: the scene it keeps to (where it was called); without them, the part of the world on screen
-type Formation = { x: number; y: number; dir: number; targetY: number; speed: number; cols: number; gap: number; total: number; l?: number; r?: number }
+type Formation = {
+  x: number; y: number; dir: number; targetY: number; speed: number; cols: number; gap: number; total: number
+  l?: number; r?: number
+  move?: AlienMoveMode; speedMul?: number; t?: number
+  cx?: number; cy?: number // centre offset for orbit
+  diveT?: number; diveId?: number; diveU?: number; diveDur?: number; diveTx?: number; diveTy?: number; diveSide?: number
+}
 export type EnemyData =
-  | { kind: 'alien'; f: Formation; col: number; row: number; color: string; species?: string }
+  | {
+    kind: 'alien'; f: Formation; col: number; row: number; color: string; species?: string
+    // custom slot offset (shapes other than grid) and free-flight state (chase / bounce)
+    ox?: number; oy?: number; phase?: number
+    free?: { x: number; y: number; vx: number; vy: number; on: boolean }
+  }
   // look, child: who it is, the person its number draws (lib/chicken/humanoid-horde.ts)
   | { kind: 'zombie'; speed: number; bit: boolean; look: number; child?: boolean }
   // the temple's aliens (lib/pigchicken/temple.ts moves them; here they only blink and die)
@@ -71,7 +85,41 @@ let nextId = 1_000_000
 
 
 // count: only that many of its slots, row by row from the top (a horde button in Modo switch); none: all of them
-export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPatternDef = HORDE_ROW, count?: number) {
+// plan: custom pattern, shape and movement resolved from an Aliens button's configuration (lib/pigchicken/horde-aliens.ts)
+export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPatternDef = HORDE_ROW, count?: number, plan?: AlienSpawnPlan) {
+  const rand = env.rand ?? Math.random
+  if (plan) {
+    const { slots, cols, gap, move, speed } = plan
+    if (!slots.length) return
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+    for (const s of slots) { minX = Math.min(minX, s.ox); maxX = Math.max(maxX, s.ox); minY = Math.min(minY, s.oy); maxY = Math.max(maxY, s.oy) }
+    const width = Math.max(0, maxX - minX), height = Math.max(0, maxY - minY)
+    const startX = (env.viewL + env.viewR) / 2 - width / 2 - minX
+    const startY = -height - 60 - minY
+    const f: Formation = {
+      x: startX, y: startY, dir: 1, targetY: 130, speed: 80 * speed, cols, gap, total: slots.length,
+      l: env.viewL, r: env.viewR, move, speedMul: speed, t: 0,
+      cx: (minX + maxX) / 2, cy: (minY + maxY) / 2,
+      diveT: 1.4 / Math.max(0.4, speed),
+    }
+    const isFree = move === 'chase' || move === 'bounce'
+    slots.forEach((s, idx) => {
+      const ang = rand() * Math.PI * 2
+      const bSpeed = (110 + rand() * 75) * speed
+      const x = f.x + s.ox, y = f.y + s.oy
+      targets.push({
+        id: nextId++, kind: 'alien', home: 0, x, y, w: s.w, h: s.h, hp: s.hp, maxHp: s.hp, flash: 0, wobble: 0, vx: 0, deadT: 0,
+        face: 1, state: 'fly', animT: rand(),
+        data: {
+          kind: 'alien', f, col: s.col, row: s.row, color: s.color,
+          ...(s.species ? { species: s.species } : {}),
+          ox: s.ox, oy: s.oy, phase: idx * 0.65 + rand() * 0.4,
+          ...(isFree ? { free: { x, y, vx: Math.cos(ang) * bSpeed, vy: Math.abs(Math.sin(ang)) * bSpeed * 0.7 + 45 * speed, on: false } } : {}),
+        },
+      })
+    })
+    return
+  }
   const { cols, gap, rows } = pattern
   const width = (cols - 1) * gap
   const all = cols * rows.length, total = count === undefined ? all : Math.max(0, Math.min(all, Math.round(count)))
@@ -79,7 +127,7 @@ export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPa
   rows.forEach((row, r) => {
     for (let c = 0; c < cols && r * cols + c < total; c++) targets.push({
       id: nextId++, kind: 'alien', home: 0, x: f.x + c * gap, y: f.y + r * gap, w: row.w, h: row.h, hp: row.hp, maxHp: row.hp, flash: 0, wobble: 0, vx: 0, deadT: 0,
-      face: 1, state: 'fly', animT: Math.random(), data: { kind: 'alien', f, col: c, row: r, color: row.color, ...(row.species ? { species: row.species } : {}) },
+      face: 1, state: 'fly', animT: rand(), data: { kind: 'alien', f, col: c, row: r, color: row.color, ...(row.species ? { species: row.species } : {}) },
     })
   })
 }
@@ -139,8 +187,40 @@ export function stepEnemy(t: Target, dt: number, env: EnemyEnv): boolean {
   }
   if (d.kind === 'alien') {
     if (t.deadT > 0) { t.deadT -= dt; return t.deadT > 0 }
-    t.x = d.f.x + d.col * d.f.gap + t.vx * 0.05
-    t.y = d.f.y + d.row * d.f.gap + t.h
+    const f = d.f
+    const move = f.move ?? 'march'
+    const mul = f.speedMul ?? 1
+    const ox = d.ox ?? d.col * f.gap
+    const oy = d.oy ?? d.row * f.gap
+    if (d.free?.on) {
+      t.x = d.free.x + t.vx * 0.05
+      t.y = d.free.y + t.h
+    } else if (move === 'orbit') {
+      const cx = f.cx ?? 0, cy = f.cy ?? 0
+      const a = (f.t ?? 0) * 1.15 * mul
+      const rx = ox - cx, ry = oy - cy
+      const cos = Math.cos(a), sin = Math.sin(a)
+      t.x = f.x + cx + rx * cos - ry * sin + t.vx * 0.05
+      t.y = f.y + cy + rx * sin + ry * cos + t.h
+    } else if (move === 'swoop' && f.diveId === t.id && f.diveU !== undefined) {
+      const hx = f.x + ox, hy = f.y + oy
+      const u = f.diveU, s = Math.sin(u * Math.PI)
+      const tx = f.diveTx ?? hx, ty = f.diveTy ?? (hy + 220)
+      const side = (f.diveSide ?? 1) * Math.sin(u * Math.PI * 2) * 90
+      t.x = hx + (tx - hx) * s + side + t.vx * 0.05
+      t.y = hy + (ty - hy) * s + t.h
+    } else if (move === 'wave') {
+      const bob = Math.sin((f.t ?? 0) * 3.2 * mul + (d.phase ?? d.col * 0.7 + d.row * 0.5)) * 28
+      t.x = f.x + ox + t.vx * 0.05
+      t.y = f.y + oy + bob + t.h
+    } else if (move === 'still') {
+      const bob = Math.sin((f.t ?? 0) * 1.8 * mul + (d.phase ?? d.col * 0.5)) * 6
+      t.x = f.x + ox + t.vx * 0.05
+      t.y = f.y + oy + bob + t.h
+    } else {
+      t.x = f.x + ox + t.vx * 0.05
+      t.y = f.y + oy + t.h
+    }
     t.vx *= Math.pow(0.01, dt)
     return true
   }
@@ -196,26 +276,127 @@ function roam(t: Target, d: EnemyData & { kind: 'zombie' }, r: Roam, dx: number,
 }
 
 // the formations move once per frame (not once per alien): sideways, a step down at the screen's sides
+// (or wave, swoop, orbit, chase, bounce, still according to f.move).
 // timeAt: the share of the frame a point of the map lives (a Zona's slow motion, zone-physics.ts); a formation moves
 // on the time of where its first alien is
 export function stepFormations(targets: Target[], frameDt: number, env: EnemyEnv, timeAt?: (x: number, y: number) => number) {
   const groups = new Map<Formation, Target[]>()
   targets.forEach(t => { const d = t.data as EnemyData | undefined; if (d?.kind === 'alien' && t.deadT <= 0) { const g = groups.get(d.f) ?? []; g.push(t); groups.set(d.f, g) } })
+  const rand = env.rand ?? Math.random
   groups.forEach((list, f) => {
     const dt = frameDt * (timeAt?.(list[0].x, list[0].y - list[0].h / 2) ?? 1)
+    const move = f.move ?? 'march'
+    const mul = f.speedMul ?? 1
+    f.t = (f.t ?? 0) + dt
+    const leftEdge = (f.l ?? env.viewL) + 30
+    const rightEdge = (f.r ?? env.viewR) - 30
+
     // entering: come down from above the screen first
-    if (f.y < f.targetY - 1) { f.y = Math.min(f.targetY, f.y + 160 * dt); if (f.y < 0) return }
-    else if (f.y < f.targetY) f.y = f.targetY
-    let lo = Infinity, hi = -Infinity
-    list.forEach(t => { const d = t.data as EnemyData & { kind: 'alien' }; const x = f.x + d.col * f.gap; lo = Math.min(lo, x - t.w / 2); hi = Math.max(hi, x + t.w / 2) })
+    if (f.y < f.targetY - 1) {
+      f.y = Math.min(f.targetY, f.y + 160 * Math.max(0.7, mul) * dt)
+      if (f.y < 0) return
+    } else if (f.y < f.targetY) {
+      f.y = f.targetY
+    }
+
+    if (move === 'still') return
+
+    if (move === 'chase' || move === 'bounce') {
+      const ceilY = 70
+      const floorY = Math.max(ceilY + 80, env.groundY - 110)
+      list.forEach(t => {
+        const d = t.data as EnemyData & { kind: 'alien' }
+        const ox = d.ox ?? d.col * f.gap, oy = d.oy ?? d.row * f.gap
+        if (!d.free) d.free = { x: f.x + ox, y: f.y + oy, vx: 100 * mul, vy: 80 * mul, on: false }
+        if (!d.free.on) {
+          d.free.x = f.x + ox; d.free.y = f.y + oy
+          if (f.y >= f.targetY - 2) d.free.on = true
+          return
+        }
+        if (move === 'bounce') {
+          d.free.x += d.free.vx * dt
+          d.free.y += d.free.vy * dt
+          if (d.free.x - t.w / 2 < leftEdge) { d.free.x = leftEdge + t.w / 2; d.free.vx = Math.abs(d.free.vx) }
+          else if (d.free.x + t.w / 2 > rightEdge) { d.free.x = rightEdge - t.w / 2; d.free.vx = -Math.abs(d.free.vx) }
+          if (d.free.y < ceilY) { d.free.y = ceilY; d.free.vy = Math.abs(d.free.vy) }
+          else if (d.free.y > floorY) { d.free.y = floorY; d.free.vy = -Math.abs(d.free.vy) }
+        } else {
+          // chase: gently steer toward the nearest chicken with soft hover and zigzag
+          const her = env.nearest ? env.nearest(d.free.x, d.free.y) : { x: env.playerX, y: env.playerY }
+          const ph = d.phase ?? 0
+          const tx = her.x + Math.sin(f.t! * 1.7 + ph) * 110
+          const ty = Math.min(floorY, Math.max(ceilY, her.y - 120 + Math.cos(f.t! * 1.3 + ph) * 55))
+          const dx = tx - d.free.x, dy = ty - d.free.y
+          const dist = Math.hypot(dx, dy) || 1
+          const maxSp = 125 * mul
+          const desiredVx = (dx / dist) * maxSp, desiredVy = (dy / dist) * maxSp
+          const k = Math.min(1, dt * 2.6)
+          d.free.vx += (desiredVx - d.free.vx) * k
+          d.free.vy += (desiredVy - d.free.vy) * k
+          d.free.x = Math.max(leftEdge, Math.min(rightEdge, d.free.x + d.free.vx * dt))
+          d.free.y = Math.max(ceilY, Math.min(floorY, d.free.y + d.free.vy * dt))
+        }
+      })
+      return
+    }
+
+    // compute current horizontal bounds
+    let lo = Infinity, hi = -Infinity, maxOy = 0
+    list.forEach(t => {
+      const d = t.data as EnemyData & { kind: 'alien' }
+      const ox = d.ox ?? d.col * f.gap, oy = d.oy ?? d.row * f.gap
+      maxOy = Math.max(maxOy, oy)
+      const x = move === 'orbit' ? t.x : f.x + ox
+      lo = Math.min(lo, x - t.w / 2); hi = Math.max(hi, x + t.w / 2)
+    })
+
+    if (move === 'swoop') {
+      f.x += f.dir * (f.speed * 0.65) * dt
+      if ((f.dir > 0 && hi >= rightEdge) || (f.dir < 0 && lo <= leftEdge)) {
+        f.dir = -f.dir
+        f.x += f.dir * (f.speed * 0.65) * dt * 2
+      }
+      if (f.diveId !== undefined && f.diveU !== undefined) {
+        const dur = f.diveDur ?? 2.2
+        f.diveU += dt / dur
+        if (f.diveU >= 1 || !list.some(t => t.id === f.diveId)) {
+          f.diveId = undefined; f.diveU = undefined
+          f.diveT = Math.max(0.6, (1.8 + rand() * 1.0) / Math.max(0.4, mul))
+        }
+      } else {
+        f.diveT = (f.diveT ?? 1.5) - dt
+        if (f.diveT <= 0 && list.length) {
+          const diver = list[Math.floor(rand() * list.length)]
+          const her = env.nearest ? env.nearest(diver.x, diver.y) : { x: env.playerX, y: env.playerY }
+          f.diveId = diver.id
+          f.diveU = 0
+          f.diveDur = Math.max(1.1, 2.3 / Math.max(0.5, mul))
+          f.diveTx = Math.max(leftEdge, Math.min(rightEdge, her.x))
+          f.diveTy = Math.max(160, Math.min(env.groundY - 90, her.y - 40))
+          f.diveSide = rand() < 0.5 ? -1 : 1
+        }
+      }
+      return
+    }
+
+    if (move === 'orbit') {
+      f.x += f.dir * (f.speed * 0.7) * dt
+      if ((f.dir > 0 && hi >= rightEdge) || (f.dir < 0 && lo <= leftEdge)) {
+        f.dir = -f.dir
+        f.x += f.dir * (f.speed * 0.7) * dt * 2
+      }
+      return
+    }
+
+    // march and wave: sideways, a step down at the scene's sides, faster as fewer remain
     f.x += f.dir * f.speed * dt
-    const floor = env.groundY - 230 - (Math.max(...list.map(t => (t.data as EnemyData & { kind: 'alien' }).row)) + 1) * f.gap
-    if ((f.dir > 0 && hi >= (f.r ?? env.viewR) - 30) || (f.dir < 0 && lo <= (f.l ?? env.viewL) + 30)) {
+    const floor = env.groundY - 230 - (maxOy + f.gap)
+    if ((f.dir > 0 && hi >= rightEdge) || (f.dir < 0 && lo <= leftEdge)) {
       f.dir = -f.dir
       f.x += f.dir * f.speed * dt * 2
       if (f.targetY < floor) f.targetY = Math.min(floor, f.targetY + 36)
       // fewer aliens left: the rest speed up
-      f.speed = 80 + (f.total - list.length) * 6
+      f.speed = (80 + (f.total - list.length) * 6) * mul
     }
   })
 }

@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.28.0',
     date: '11/12/2026',
-    title: 'Controles mobile estilo fightstick: botões físicos com borda fina e efeito de afundar ao apertar, manetes de movimentação e de Atirar (à direita, ligada por padrão) com base compacta e haste metálica visível, e opção “Transluscent buttons”; cabeçalho do Pátio mais limpo: botão do globo dentro de Playgrounds, botão Online/Local com texto branco, setas de trocar lobby ocultas por enquanto e Escalas agora como aba do Modo editor junto de Camadas, Grade, Pátio e Câmera; escala primária invertida verticalmente do lado esquerdo (graves no alto, agudas embaixo); bend de notas seguradas agora também curva a trajetória do projétil',
+    title: 'Controles mobile estilo fightstick: botões físicos com borda fina e efeito de afundar ao apertar, manetes de movimentação e de Atirar (à direita, ligada por padrão) com base compacta e haste metálica visível, e opção “Transluscent buttons”; cabeçalho do Pátio mais limpo: botão do globo dentro de Playgrounds, botão Online/Local com texto branco, setas de trocar lobby ocultas por enquanto e Escalas agora como aba do Modo editor junto de Camadas, Grade, Pátio e Câmera; escala primária invertida verticalmente do lado esquerdo (graves no alto, agudas embaixo); bend de notas seguradas agora também curva a trajetória do projétil; fogos de artifício realistas configuráveis em eventos do Pátio; e novas configurações no botão de horda de aliens (padrões de espécies, formações, movimentações, velocidade, vida, quantidade e modos aleatórios a cada geração)',
     groups: [
       { title: 'Controles de toque', items: [
         'Novo visual padrão dos controles na tela (globo e todas as cenas do Pátio), inspirado em controle arcade de luta: botões coloridos com aro escuro fino, rótulo textual (Correr, Sentar, Pular, Punch, Throw, Roda, Pegar) e tampa abaulada que afunda para dentro enquanto apertados.',
@@ -19,10 +19,23 @@ const RECENT = [
         'Botão Voltar ao globo saiu do cabeçalho e foi para o topo do painel Playgrounds, à esquerda do botão de fechar, com ícone do globo branco.',
         'Botão do lobby (Online/Local) agora usa fonte branca sem transparência e fica na primeira posição (à esquerda de Playgrounds); os botões de Editar e Chat passam para a direita do título do Pátio, e as setas de Lobby anterior e Próximo lobby ficam ocultas por enquanto.',
         'Os botões de Camadas, Grade, Configurações do Pátio, Câmera de Mira e Escalas saíram do cabeçalho; Escalas passou a fazer parte das abas do painel Modo editor, no mesmo formato dos demais painéis.',
+        'Em Configurações do Pátio → Piks, o controle “Zumbis e aliens que deixam Piks” agora varia de 1 em 1% (antes era de 5 em 5%) e vem com padrão de 3% (antes era 20%).',
       ] },
       { title: 'Pátio: Escala primária e bend', items: [
         'O lado esquerdo do leque da Escala primária agora é invertido verticalmente: notas mais graves no alto e mais agudas embaixo. O lado direito continua igual (graves embaixo, agudas em cima).',
         'O bend de uma nota segurada (que altera o pitch) agora também curva a trajetória do projétil dela enquanto a mira permanece na mesma célula (subir o pitch curva para cima, descer curva para baixo). Ao passar para outra célula, a nota anterior segue na direção em que estava e o bend passa a guiar a nova nota disparada.',
+      ] },
+      { title: 'Pátio: Fogos de artifício', items: [
+        'Novo sistema de fogos de artifício realistas com foguetes que sobem soltando faíscas, estouros em 3D com sete estilos (Crisântemo, Peônia, Salgueiro, Palmeira, Anel duplo, Estalo e Crossette), caudas brilhantes, flash, fumaça iluminada e som sintetizado.',
+        'Configurável diretamente no Editar de Baús (abertura), Fogueira da Miração (completude da Entidade/Boss), Jukebox e Vitrola (vitória nas fases de notas), Gerenciador de partida (vitória) e Mesa de chickenchess, com botão Testar para prévia ao vivo no Pátio; também dispara na Campanha do Templo e no fim do Campo minado.',
+        'Novo elemento Lançador de fogos no Modo editor (grupo Efeitos) para posicionar morteiros pelo cenário e disparar shows coreografados com espera em qualquer evento do Pátio ou ao ser acertado.',
+      ] },
+      { title: 'Pátio: botão de horda de aliens', items: [
+        'Novas configurações no Editar do botão Aliens (Modo editor), funcionando tanto no aperto normal quanto no Modo switch, para personalizar cada botão de horda separadamente.',
+        'Padrão de aliens: Do botão Padrão, Aleatório (sorteia um padrão diferente a cada geração), Misturado (sorteia espécies e cores por alien), Catálogo (sorteia variações do Catálogo), além dos padrões fixos (Fileira, Despertar, Lanternas, Couraça, Gêmeos, Tambores, Enxame de Minis, Muralha de Cascos, Dragões e Todas as espécies).',
+        'Formação geométrica: Grade, Em V, Losango, Círculo, Espalhado ou Aleatório (a cada geração).',
+        'Movimentação: Marcha, Onda, Mergulho (aliens mergulham periodicamente em direção à galinha), Órbita, Perseguir, Quicar, Parado ou Aleatório (a cada geração).',
+        'Ajustes de Velocidade (0,5× a 2,5×), Vida (0,5× a 3×) e Quantidade por aperto (fora do Modo switch, 1 a 24 ou Padrão). Vale em todos os Pátios e modos, local e online.',
       ] },
     ],
   },

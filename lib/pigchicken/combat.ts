@@ -22,7 +22,8 @@ import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, ne
 import { NOTE_GOOD, NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, type NoteShot, type NoteShotEvent } from './note-shots'
 import { FUSE_LIFE, POP_SPEED, fuseInto, fuseKeeps, noteParts, popAngles, popGap, stickable, sticks, touches } from './note-fuse'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
-import { chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
+import { CHEST_BOX, CHEST_GLOW, chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
+import { emitFireworkEvent, queueFireworkBurst } from './firework-bus'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
 import { BILL_FLY, PIKS_PILE_MAX, PIKS_REWARD, addPiks, burstBills, cleanEnemyPiks, cleanPiks, enemyDrop, launchBill, newPurse, rewardPiles, stepBillFly, stepPikFlights, stepPurse, tearBag, type BillFly, type EnemyPiks, type PikFlight, type Purse } from './piks'
 import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isKey, isMineItem, isPiks, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
@@ -35,6 +36,7 @@ import { glideMirror, isSharedTarget, netIdFor, type NetHit, type NetShot } from
 import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type NetGive, type NetSoulWho, type NetTake, type SoulMirror } from './net-souls'
 import { hordeBody, type HordeBody } from '../chicken/humanoid-horde'
 import { ALIEN_DEATH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
+import { resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { newTremolo, stepTremolo, type TremoloState } from './tremolo'
 import { aimVolume } from './aim-volume'
 import { arcAngle, assistPick, blendAngle, magnetSteer, type Magnet } from './aim-assist'
@@ -281,6 +283,8 @@ export type Target = {
   press?: ButtonPress
   // a horde button in Modo switch (lib/pigchicken/horde-switch.ts): on or off, and when it calls the next ones
   hordeSwitch?: HordeSwitch
+  // an Aliens button's own horde settings (lib/pigchicken/horde-aliens.ts)
+  hordeAliens?: AlienHordeConfig
   // the share of each hit it blocks (1 = immune right now): the temple's drums between beats, the dragon's head
   shield?: number
   // training dummies: their own params, the stage they are in, how long the tip bubble shows, the crack's jolt
@@ -482,8 +486,10 @@ export function createCombat() {
   let pumpT = 0
   // buttons hit this frame, bites she took, enemies down
   const pressed: string[] = []
+  // parallel to 'aliens' entries in pressed: each button's own horde settings (undefined when default)
+  const pressedAliens: (AlienHordeConfig | undefined)[] = []
   // what the horde buttons in Modo switch call in this step (the Pátio calls them where the player is, like a press)
-  const autoSpawns: { what: 'aliens' | 'zombies'; n: number }[] = []
+  const autoSpawns: { what: 'aliens' | 'zombies'; n: number; cfg?: AlienHordeConfig }[] = []
   const kills = { aliens: 0, zombies: 0, bites: 0, undead: 0 }
   let view = { l: 0, r: 1280 }
   // the Pátio (its sides and its ceiling): the birds flying away are gone only once out of it (the Parquinho says it)
@@ -1253,7 +1259,9 @@ export function createCombat() {
       if (t.hordeSwitch) { toggleSwitch(t.hordeSwitch); t.flash = 0.3; burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null); return }
       // with a limit: pressed down for a moment, then greyed out for the rest of its gap
       if (t.press) { pressButton(t.press); t.flash = Math.min(0.12, t.press.gap) } else t.flash = 0.3
-      pressed.push(t.label ?? ''); burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null)
+      pressed.push(t.label ?? '')
+      if (t.label === 'aliens') pressedAliens.push(t.hordeAliens)
+      burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null)
       return
     }
     // the owner's enemy: it shows the hit here and the owner decides what it does
@@ -2035,6 +2043,9 @@ export function createCombat() {
     const legend = c.params.rarity === 'legendary'
     sound(legend ? 'chestLegend' : 'chest', null)
     burst(c.x, c.y - 50, legend ? 34 : 18, legend ? '#7cc4ff' : '#ffd76a', legend ? 320 : 220, 3)
+    const accent = CHEST_GLOW[c.params.rarity].color
+    if (c.params.fireworks.style !== 'off') queueFireworkBurst({ x: c.x, y: c.y - CHEST_BOX.h, config: c.params.fireworks, accent })
+    emitFireworkEvent('chestOpen', accent)
   }
   // Pegar at a Baú: shut for her (no key, no Chave de ouro, not enough souls in her Gaiolas), it shivers and says
   // why; otherwise it opens (a key or a Chave de ouro is used up) and its items jump out, each line of the loot drawn by its chance
@@ -4560,11 +4571,16 @@ export function createCombat() {
     setView(l: number, r: number) { view = { l, r } },
     // the Pátio's sides and ceiling (world px): where the birds flying away leave the world
     setBirdSky(l: number, r: number, t: number) { birdSky = { l, r, t } },
-    pressed, autoSpawns, kills,
+    pressed, pressedAliens, autoSpawns, kills,
     // bounds: the scene the horde is for (by default the one on screen here); the aliens keep to it
     // pattern: which aliens, in how many rows and columns (lib/pigchicken/alien-patterns.ts; the Fileira by default)
     // count: only that many of the formation (a horde button in Modo switch); none: all of it
-    spawnAliens(groundY: number, playerX: number, bounds?: { l: number; r: number }, pattern?: AlienPatternDef, count?: number) { spawnAlienRow(targets, env(groundY, playerX, 0, bounds), pattern, count) },
+    // cfg: the Aliens button's own settings (lib/pigchicken/horde-aliens.ts)
+    spawnAliens(groundY: number, playerX: number, bounds?: { l: number; r: number }, pattern?: AlienPatternDef, count?: number, cfg?: AlienHordeConfig) {
+      const e = env(groundY, playerX, 0, bounds)
+      if (cfg) spawnAlienRow(targets, e, pattern, count, resolveAlienHorde(cfg, pattern, count, e.rand))
+      else spawnAlienRow(targets, e, pattern, count)
+    },
     spawnZombies(groundY: number, playerX: number, count: number, bounds?: { l: number; r: number }) { spawnZombies(targets, env(groundY, playerX, 0, bounds), count) },
     // ---------- online (lib/pigchicken/net-world-sync.ts) ----------
     // follower: report hits on the owner's enemies to fn instead of applying them (null: this browser decides)
@@ -5594,7 +5610,7 @@ export function createCombat() {
         if (t.press) stepPress(t.press, dt)
         if (t.hordeSwitch?.on && (t.label === 'aliens' || t.label === 'zombies')) {
           const n = stepSwitch(t.hordeSwitch, dt, aliveNow())
-          if (n > 0) { autoSpawns.push({ what: t.label, n }); alive += n }
+          if (n > 0) { autoSpawns.push({ what: t.label, n, ...(t.label === 'aliens' && t.hordeAliens ? { cfg: t.hordeAliens } : {}) }); alive += n }
         }
         if (t.kind === 'button') return
         t.wobble *= Math.pow(0.02, dt)

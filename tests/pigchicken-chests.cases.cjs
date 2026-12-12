@@ -28,7 +28,7 @@ test('a Baú is an element of the layout: fixed size, its params cleaned, a pale
   assert.equal(L.ELEMENT_DEFS.chest.label,'Baú')
   const odd=L.normalizeElement({kind:'chest',w:999,h:999,params:{chest:{rarity:'legendary',lock:'souls',souls:5000,reopen:-3,loot:[{pick:'pistol',chance:150},{pick:'nope',chance:10},{pick:'magic',chance:-4},{pick:'key'}]}}})
   assert.deepEqual({w:odd.w,h:odd.h},C.CHEST_BOX)
-  assert.deepEqual(odd.params.chest,{rarity:'legendary',lock:'souls',souls:999,reopen:0,loot:[{pick:'pistol',chance:100},{pick:'magic',chance:0},{pick:'key',chance:100}],piks:150})
+  assert.deepEqual(odd.params.chest,{rarity:'legendary',lock:'souls',souls:999,reopen:0,loot:[{pick:'pistol',chance:100},{pick:'magic',chance:0},{pick:'key',chance:100}],piks:150,fireworks:C.defaultChest('legendary').fireworks})
   assert.equal(C.normalizeChest(null).lock,'free')
   assert.equal(C.defaultChest('legendary').loot.length,3)
   const back=L.normalizeLayout(JSON.parse(JSON.stringify({v:L.LAYOUT_VERSION,elements:[odd]})))

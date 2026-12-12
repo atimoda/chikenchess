@@ -8,6 +8,7 @@
 
 import { msg, t } from '../i18n'
 import { PIKS_REWARD, cleanPiks } from './piks'
+import { FIREWORK_PRESETS, normalizeFireworkConfig, type FireworkConfig } from './fireworks'
 
 // ---------- params ----------
 
@@ -24,13 +25,13 @@ export const CHESS_PRIZES: { value: ChessPrize; label: string }[] = [
   { value: 'loser', label: msg('Quem perde') },
 ]
 // piks: the Piks the match gives with its Chave de ouro, to the same player (lib/pigchicken/piks.ts; 0: none)
-export type ChessTableParams = { city: string; radius: number; prize: ChessPrize; piks: number }
-export const defaultChessTable = (): ChessTableParams => ({ city: CHESS_RANDOM, radius: CHESS_RADIUS_DEFAULT, prize: 'winner', piks: PIKS_REWARD.chessTable })
+export type ChessTableParams = { city: string; radius: number; prize: ChessPrize; piks: number; fireworks: FireworkConfig }
+export const defaultChessTable = (): ChessTableParams => ({ city: CHESS_RANDOM, radius: CHESS_RADIUS_DEFAULT, prize: 'winner', piks: PIKS_REWARD.chessTable, fireworks: FIREWORK_PRESETS.chess() })
 export function normalizeChessTable(raw: unknown): ChessTableParams {
   const p = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const city = typeof p.city === 'string' && /^[a-z0-9-]{1,60}$/.test(p.city) ? p.city : CHESS_RANDOM
   const radius = typeof p.radius === 'number' && (CHESS_RADII as readonly number[]).includes(p.radius) ? p.radius : CHESS_RADIUS_DEFAULT
-  return { city, radius, prize: p.prize === 'loser' ? 'loser' : 'winner', piks: cleanPiks(p.piks, PIKS_REWARD.chessTable) }
+  return { city, radius, prize: p.prize === 'loser' ? 'loser' : 'winner', piks: cleanPiks(p.piks, PIKS_REWARD.chessTable), fireworks: normalizeFireworkConfig(p.fireworks, FIREWORK_PRESETS.chess()) }
 }
 
 // ---------- shape (element units, the box's top left at 0,0; its bottom stands on the floor) ----------

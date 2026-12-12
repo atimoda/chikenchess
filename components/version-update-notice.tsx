@@ -73,7 +73,7 @@ export function VersionUpdateNotice() {
           event.preventDefault()
           window.location.reload()
         }}
-        className="shrink-0 font-bold text-neutral-950 underline underline-offset-4 transition-colors hover:text-emerald-700"
+        className="shrink-0 cursor-pointer font-bold text-neutral-950 underline underline-offset-4 transition-colors hover:cursor-pointer hover:text-emerald-700"
       >
         {t('Atualizar')}
       </a>

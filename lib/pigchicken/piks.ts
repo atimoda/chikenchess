@@ -19,7 +19,7 @@ export const PIKS_REWARD = {
   chessTable: 200, // a match won at a Mesa de chickenchess
   // a zombie or an alien: `chance` in 100 of them leave Piks, from `min` to `max`; `converted`: also the ones
   // turned into musical souls by full harmony (off: only the ones brought down by damage)
-  enemy: { chance: 20, min: 1, max: 10, converted: false },
+  enemy: { chance: 3, min: 1, max: 10, converted: false },
   mineTitle: 50, // each title of a Campo minado round
   matchWin: 300, // each player of the team that won a Partida
 } as const

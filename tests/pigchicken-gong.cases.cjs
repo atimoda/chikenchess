@@ -18,9 +18,10 @@ test('a Gongo saved comes back the same; odd values are cleaned and clamped', ()
 })
 
 test("the sequencers' goal: no least accuracy, 3 hearts, no item prize and 100 Piks by default, clamped", () => {
-  assert.deepEqual(gong.defaultPlayer(), { minAccuracy: 0, hearts: 3, prize: [], piks: 100 })
-  assert.deepEqual(gong.normalizePlayer({ minAccuracy: 70, hearts: 5 }), { minAccuracy: 70, hearts: 5, prize: [], piks: 100 })
-  assert.deepEqual(gong.normalizePlayer({ minAccuracy: 140, hearts: 0 }), { minAccuracy: 100, hearts: 1, prize: [], piks: 100 })
+  const fw = gong.defaultPlayer().fireworks
+  assert.deepEqual(gong.defaultPlayer(), { minAccuracy: 0, hearts: 3, prize: [], piks: 100, fireworks: fw })
+  assert.deepEqual(gong.normalizePlayer({ minAccuracy: 70, hearts: 5 }), { minAccuracy: 70, hearts: 5, prize: [], piks: 100, fireworks: fw })
+  assert.deepEqual(gong.normalizePlayer({ minAccuracy: 140, hearts: 0 }), { minAccuracy: 100, hearts: 1, prize: [], piks: 100, fireworks: fw })
   // the prize for a won song: lines like a Baú's (unknown items leave, chances clamped, at most 12 lines)
   assert.deepEqual(gong.normalizePlayer({ prize: [{ pick: 'key', chance: 100 }, { pick: 'nope', chance: 50 }, { pick: 'magic', chance: 150 }] }).prize, [{ pick: 'key', chance: 100 }, { pick: 'magic', chance: 100 }])
   assert.equal(gong.normalizePlayer({ prize: Array.from({ length: 20 }, () => ({ pick: 'any', chance: 50 })) }).prize.length, 12)

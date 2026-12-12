@@ -13,7 +13,7 @@
 // chess-table-play.ts); the match over the Pátio reads the match this screen shows, plays its moves here and says
 // how it ended (components/pigchicken/patio-chess.tsx).
 import {
-  CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessHoldsCards, chessKeep, chessLeave, chessMode, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessWho,
+  CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessHoldsCards, chessKeep, chessLeave, chessMode, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessWho, defaultChessTable,
   chessWhoParts, chessPrized, exportChessTable, idleChessTable, importChessTable, isBot, nextChessOption, normalizeChessTable, whoOf,
   type ChessOption, type ChessResult, type ChessSide, type ChessTableParams, type ChessTableState, type NetChessTable,
 } from './chess-table'
@@ -42,7 +42,7 @@ const minimized = new Set<string>()
 const dismissed = new Set<string>()
 // the players of this screen who won a Chave de ouro and still have to get it (with the Piks of its table); the
 // matches that already gave one
-export type ChessReward = { who: string; piks: number }
+export type ChessReward = { who: string; piks: number; tableId: string }
 const rewards: ChessReward[] = []
 const rewarded = new Set<string>()
 // where the one who listens is (the first player's body, world units): how loud the match's music is
@@ -72,7 +72,7 @@ export const chessTableStore = {
   // (who the key goes to is the element's alone: no slam changes it, so an edit of it counts over the slams)
   params: (id: string): ChessTableParams => {
     const saved = boxes.find(b => b.id === id)?.params, p = picked.get(id)
-    return p ? { ...p, prize: saved?.prize ?? p.prize, piks: saved?.piks ?? p.piks } : saved ?? { city: CHESS_RANDOM, radius: 0, prize: 'winner', piks: 0 }
+    return p ? { ...p, prize: saved?.prize ?? p.prize, piks: saved?.piks ?? p.piks, fireworks: saved?.fireworks ?? p.fireworks } : saved ?? { ...defaultChessTable(), radius: 0, piks: 0 }
   },
   changedAt: (id: string, option: ChessOption) => changedAt.get(`${id}:${option}`) ?? -Infinity,
   // a player of this screen by her Parquinho id, as the tables know her
@@ -181,7 +181,7 @@ function afterChange() {
     if (!m?.result) continue
     const params = chessTableStore.params(id)
     const key = keyOf(id, m.serial), prized = chessPrized(s, m.result, params.prize)
-    if (prized && mine(prized) && !rewarded.has(key)) { rewarded.add(key); rewards.push({ who: chessWhoParts(prized).local, piks: params.piks }) }
+    if (prized && mine(prized) && !rewarded.has(key)) { rewarded.add(key); rewards.push({ who: chessWhoParts(prized).local, piks: params.piks, tableId: id }) }
   }
   refreshView()
 }

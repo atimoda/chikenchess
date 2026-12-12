@@ -8,6 +8,7 @@ import type { Combat, FrameInput } from "@/lib/pigchicken/combat"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { CHESS_QUEUE_REACH, chessPrompt, chessSlamOption, chessStool, chessTop, onChessTop, whoOf, type ChessPrompt, type ChessSide } from "@/lib/pigchicken/chess-table"
 import { chessTableSlam, chessTableStore, chessTableUse, setChessListener, stepChessTables, takeChessRewards, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
+import { emitFireworkEvent, queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 
 // what Usar would do on each stool a player of this screen stands on now, with that player's key (`${table}:${side}`)
 export const chessHints = new Map<string, { prompt: ChessPrompt; key: string }>()
@@ -51,7 +52,7 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
       const p1 = engines.get("p1")
       if (p1) { const b = bodyOf(p1); setChessListener(b.x, b.y) }
       stepChessTables(now, near, o.present)
-      for (const { who, piks } of takeChessRewards()) {
+      for (const { who, piks, tableId } of takeChessRewards()) {
         if (!engines.has(who)) continue
         combat.use(who)
         combat.grant("chesskey")
@@ -59,6 +60,12 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
         const e = engines.get(who)!, b = bodyOf(e)
         combat.addText(b.x, b.y - 180, tr("Chave de ouro!"), "#ffd34a", 22)
         combat.burst(b.x, b.y - 120, 28, "#ffd34a", 260, 3)
+        const tbl = chessTableStore.boxes.find(o => o.id === tableId)
+        const fx = tbl ? tbl.x + tbl.w / 2 : b.x
+        const fy = tbl ? tbl.y : b.y - 120
+        const fw = chessTableStore.params(tableId).fireworks
+        if (fw.style !== "off") queueFireworkBurst({ x: fx, y: fy, config: fw, accent: "#ffd34a" })
+        emitFireworkEvent("chessWin", "#ffd34a")
       }
       combat.use("p1")
     },

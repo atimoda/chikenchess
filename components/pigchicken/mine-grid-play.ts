@@ -15,6 +15,8 @@ import { mineAct, mineStore, mineTouched, setMineChick, stepMine, watchMine } fr
 import { mineActivatorBlastHit, mineActivatorBlowHit, mineActivatorNote, mineActivatorShot, mineActivatorStore, openMineActivator, takeMineActivatorFlashes } from "@/lib/pigchicken/mine-activator-store"
 import { playWeaponSound } from "@/lib/pigchicken/sfx"
 import { getChickenConfig } from "@/lib/chicken/config"
+import { FIREWORK_PRESETS } from "@/lib/pigchicken/fireworks"
+import { emitFireworkEvent, queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 
 // how far from the bomb, at the middle of its block, her body may be to use it (world units)
 const BOMB_REACH = 130
@@ -194,8 +196,14 @@ export function bindMinePlay(combat: Combat, o: { engines: () => [string, Chicke
       if (!prizes) return
       // the titles' prizes, for the tools of the next round: the Sapador a Chave dourada, the Minador a bomb, the
       // Desbravador and the Guardião something out of a simple Baú; and each title its Piks (the Pátio's value)
-      const titles = mineTitles(prizes.stats)
+      const ended = prizes
+      const titles = mineTitles(ended.stats)
       prizes = null
+      const geo = ended.grid.geo, first = mineCellRect(geo, 0, 0)
+      const fx = first.x + (geo.cols * geo.cell) / 2
+      const fy = first.y + 40
+      queueFireworkBurst({ x: fx, y: fy, config: FIREWORK_PRESETS.mine(), spreadX: Math.min(520, geo.cols * geo.cell * 0.45) })
+      emitFireworkEvent("mineWin")
       const perTitle = o.titlePiks?.() ?? 0
       for (const [who] of o.engines()) {
         combat.use(who)

@@ -12,6 +12,7 @@
 // frame in components/pigchicken/soul-match-play.ts and the drawing in components/pigchicken/draw/soul-match.ts.
 import { msg } from '../i18n'
 import { PIKS_REWARD } from './piks'
+import { FIREWORK_PRESETS, normalizeFireworkConfig, type FireworkConfig } from './fireworks'
 
 // ---------- teams ----------
 
@@ -62,6 +63,8 @@ export type MatchRules = {
   friendlyFire: boolean // damage between players of the same team
   // look
   show: boolean // the totem in the game
+  // fireworks launched when a match is won (lib/pigchicken/fireworks.ts)
+  fireworks: FireworkConfig
 }
 export type MatchNumber = 'teamCount' | 'need' | 'countdown' | 'duration' | 'goal' | 'bankEvery' | 'winPiks' | 'resultTime'
 export type MatchFlag = 'balanced' | 'swap' | 'keepTeams' | 'ownerOnly' | 'toBase' | 'emptyCages' | 'suddenDeath' | 'goldEnds' | 'toLobby' | 'friendlyFire' | 'show'
@@ -71,6 +74,7 @@ export const MATCH_DEFAULTS: MatchRules = {
   duration: 300, goal: 0, bankEvery: 0.2, suddenDeath: false, goldEnds: false,
   winPiks: PIKS_REWARD.matchWin, resultTime: 10, toLobby: false,
   late: 'join', pvp: 'patio', friendlyFire: false, show: true,
+  fireworks: FIREWORK_PRESETS.match(),
 }
 export const MATCH_RANGES: Record<MatchNumber, { min: number; max: number; step: number }> = {
   teamCount: { min: 2, max: 4, step: 1 }, need: { min: 1, max: 16, step: 1 }, countdown: { min: 0, max: 10, step: 1 }, duration: { min: 0, max: 1800, step: 30 },
@@ -106,7 +110,7 @@ export const LATE_JOINS: Record<LateJoin, string> = { join: msg('Entra na partid
 export const MATCH_PVPS: Record<MatchPvp, string> = { patio: msg('Segue o Pátio'), match: msg('Só com a partida valendo') }
 const MATCH_NUMBERS = Object.keys(MATCH_RANGES) as MatchNumber[]
 const MATCH_FLAGS = Object.keys(MATCH_FLAG_LABELS) as MatchFlag[]
-export const defaultMatchRules = (): MatchRules => ({ ...MATCH_DEFAULTS })
+export const defaultMatchRules = (): MatchRules => ({ ...MATCH_DEFAULTS, fireworks: FIREWORK_PRESETS.match() })
 const snap = (v: number, r: { min: number; max: number; step: number }) => Math.max(r.min, Math.min(r.max, Math.round(Math.round(v / r.step) * r.step * 100) / 100))
 const oneOf = <T extends string>(v: unknown, all: Record<T, string>, fallback: T): T => (typeof v === 'string' && v in all ? (v as T) : fallback)
 /** what comes from storage, the database or another player, cleaned (a missing field: the default) */
@@ -119,6 +123,7 @@ export function normalizeMatchRules(raw: unknown): MatchRules {
   out.start = oneOf(r.start, MATCH_STARTS, out.start)
   out.late = oneOf(r.late, LATE_JOINS, out.late)
   out.pvp = oneOf(r.pvp, MATCH_PVPS, out.pvp)
+  out.fireworks = normalizeFireworkConfig(r.fireworks, FIREWORK_PRESETS.match())
   return out
 }
 

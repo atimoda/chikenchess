@@ -4,6 +4,7 @@
 // sequencer of its zone. Pure: the params, their limits and the strikes' count.
 import { normalizeLoot, type LootEntry } from './chests'
 import { PIKS_REWARD, cleanPiks } from './piks'
+import { FIREWORK_PRESETS, normalizeFireworkConfig, type FireworkConfig } from './fireworks'
 export type GongParams = {
   hits: number // strikes to start it
   lamps: boolean // the little lamps of the strikes so far
@@ -70,13 +71,19 @@ export const meleeOnlyLabel = (label: string | undefined) => !!label && (label =
 // what a Jukebox or a Vitrola asks of its songs: the least accuracy at the end (%, 0 = none) and the hearts; and
 // what it gives for a won song: its prize, lines of items or groups with a chance each, like a Baú's (empty: none),
 // and its Piks (lib/pigchicken/piks.ts; 0: none)
-export type PlayerParams = { minAccuracy: number; hearts: number; prize: LootEntry[]; piks: number }
+export type PlayerParams = { minAccuracy: number; hearts: number; prize: LootEntry[]; piks: number; fireworks: FireworkConfig }
 export const PLAYER_ACCURACY = { min: 0, max: 100 }
 export const PLAYER_HEARTS = { min: 1, max: 9 }
-export const defaultPlayer = (): PlayerParams => ({ minAccuracy: 0, hearts: 3, prize: [], piks: PIKS_REWARD.song })
+export const defaultPlayer = (): PlayerParams => ({ minAccuracy: 0, hearts: 3, prize: [], piks: PIKS_REWARD.song, fireworks: FIREWORK_PRESETS.song() })
 export function normalizePlayer(raw: unknown): PlayerParams {
   const d = defaultPlayer()
   if (!raw || typeof raw !== 'object') return d
   const p = raw as Record<string, unknown>
-  return { minAccuracy: int(p.minAccuracy, d.minAccuracy, PLAYER_ACCURACY.min, PLAYER_ACCURACY.max), hearts: int(p.hearts, d.hearts, PLAYER_HEARTS.min, PLAYER_HEARTS.max), prize: normalizeLoot(p.prize, d.prize), piks: cleanPiks(p.piks, d.piks) }
+  return {
+    minAccuracy: int(p.minAccuracy, d.minAccuracy, PLAYER_ACCURACY.min, PLAYER_ACCURACY.max),
+    hearts: int(p.hearts, d.hearts, PLAYER_HEARTS.min, PLAYER_HEARTS.max),
+    prize: normalizeLoot(p.prize, d.prize),
+    piks: cleanPiks(p.piks, d.piks),
+    fireworks: normalizeFireworkConfig(p.fireworks, d.fireworks),
+  }
 }

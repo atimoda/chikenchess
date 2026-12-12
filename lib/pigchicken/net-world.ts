@@ -11,6 +11,7 @@
 // The temple's mini-game and the training dummies stay local to each browser.
 import type { ItemId } from './items'
 import type { Target } from './combat'
+import { cleanAlienHorde, type AlienHordeConfig } from './horde-aliens'
 
 // a hit on a shared enemy, from the browser that shot it to the owner (id: the enemy's network id)
 export type NetHit = {
@@ -47,7 +48,8 @@ export type NetShot =
 // what spawns are asked of the owner (the horde buttons and the editor's training enemies), with the scene they are
 // for: the horde moves inside it whoever is watching
 // n: how many zombies; p: the horde's pattern (its place in ALIEN_PATTERNS, lib/pigchicken/alien-patterns.ts)
-export type NetSpawn = { what: 'aliens' | 'zombies' | 'alien' | 'zombie'; x: number; y: number; l: number; r: number; n?: number; p?: number }
+// cfg: custom settings of the Aliens button that triggered the spawn (lib/pigchicken/horde-aliens.ts)
+export type NetSpawn = { what: 'aliens' | 'zombies' | 'alien' | 'zombie'; x: number; y: number; l: number; r: number; n?: number; p?: number; cfg?: AlienHordeConfig }
 
 // one enemy per entry: [id, kind, x, y, w, h, hp, maxHp, face, state, animT, deadT, harmony, stun, tint, flash, angle, data?, shock?]
 // data: only when it changed (0 holds its place when only the shock follows); shock: [left, total, power] while shocked
@@ -265,5 +267,11 @@ export function cleanShot(s: unknown, items: Record<string, unknown>): NetShot |
 export function cleanSpawn(s: unknown): NetSpawn | null {
   const o = s as NetSpawn | null
   if (!o || typeof o !== 'object' || !['aliens', 'zombies', 'alien', 'zombie'].includes(o.what) || ![o.x, o.y, o.l, o.r].every(num)) return null
-  return { what: o.what, x: o.x, y: o.y, l: o.l, r: Math.max(o.l + 100, o.r), n: num(o.n) ? Math.max(1, Math.min(24, Math.round(o.n!))) : undefined, p: num(o.p) ? Math.max(0, Math.min(31, Math.round(o.p!))) : undefined }
+  const cfg = o.what === 'aliens' ? cleanAlienHorde(o.cfg) : undefined
+  return {
+    what: o.what, x: o.x, y: o.y, l: o.l, r: Math.max(o.l + 100, o.r),
+    n: num(o.n) ? Math.max(1, Math.min(24, Math.round(o.n!))) : undefined,
+    p: num(o.p) ? Math.max(0, Math.min(31, Math.round(o.p!))) : undefined,
+    ...(cfg ? { cfg } : {}),
+  }
 }
