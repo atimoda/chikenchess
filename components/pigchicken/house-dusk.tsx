@@ -44,41 +44,45 @@ export function HouseDusk({ elements, lit }: { elements: LayoutElement[]; lit?: 
 }
 
 // Quadros de lousa and Textos placed inside a house: hidden behind the closed façade, drawn over the open house's
-// interior (un-dimmed by HouseDusk) when someone is inside, and always shown while the Modo editor is on.
+// interior (un-dimmed by HouseDusk and clipped to the room's walls/ceiling/floor) when someone is inside, and always
+// shown while the Modo editor is on.
 export function HouseRoomArt({ elements, editing, lit }: { elements: LayoutElement[]; editing: boolean; lit?: React.CSSProperties }) {
   const open = useOpenHouses()
   const items = useMemo(() => {
     const rooms = houseRooms(elements)
     if (!rooms.length) return []
-    const out: { el: LayoutElement; room: string }[] = []
+    const byId = new Map(rooms.map(r => [r.id, r]))
+    const out: { el: LayoutElement; roomId: string; rect: { l: number; t: number; r: number; b: number } }[] = []
     for (const el of elements) {
       if (!isChalkElement(el.kind)) continue
-      const room = elementRoom(rooms, el)
-      if (room) out.push({ el, room })
+      const roomId = elementRoom(rooms, el)
+      const room = roomId ? byId.get(roomId) : undefined
+      if (roomId && room) out.push({ el, roomId, rect: room.room })
     }
     return out
   }, [elements])
-  const visible = items.filter(({ el, room }) => (!el.hidden || editing) && (editing || open.has(room)))
+  const visible = items.filter(({ el, roomId }) => (!el.hidden || editing) && (editing || open.has(roomId)))
   if (!visible.length) return null
   return <div aria-hidden="true" data-house-room-art className="pointer-events-none absolute inset-0" style={{ zIndex: 2 }}>
-    {visible.map(({ el }) => {
+    {visible.map(({ el, rect }) => {
       const baseOpacity = el.layer === "frontGhost" ? el.opacity * 0.55 : el.opacity
       return (
-        <SceneryRegion
-          key={el.id}
-          bounds={elementBounds(el)}
-          aria-hidden="true"
-          data-patio-el={el.id}
-          className="absolute"
-          style={{
-            left: el.x, top: el.y, width: el.w, height: el.h,
-            opacity: el.hidden ? 0.35 * baseOpacity : baseOpacity,
-            outline: el.hidden ? "2px dashed rgba(255,255,255,0.5)" : undefined,
-            ...lit,
-          }}
-        >
-          <ElementArt el={el} editing={editing} placed />
-        </SceneryRegion>
+        <div key={el.id} className="absolute overflow-hidden" style={{ left: rect.l, top: rect.t, width: rect.r - rect.l, height: rect.b - rect.t }}>
+          <SceneryRegion
+            bounds={elementBounds(el)}
+            aria-hidden="true"
+            data-patio-el={el.id}
+            className="absolute"
+            style={{
+              left: el.x - rect.l, top: el.y - rect.t, width: el.w, height: el.h,
+              opacity: el.hidden ? 0.35 * baseOpacity : baseOpacity,
+              outline: el.hidden ? "2px dashed rgba(255,255,255,0.5)" : undefined,
+              ...lit,
+            }}
+          >
+            <ElementArt el={el} editing={editing} placed />
+          </SceneryRegion>
+        </div>
       )
     })}
   </div>

@@ -48,14 +48,19 @@ export function houseRoom(el: HouseElement): HouseRoom | null {
 export const houseRooms = (elements: readonly HouseElement[]) => elements.flatMap(el => houseRoom(el) ?? [])
 
 // what of the layout belongs to the room it is placed in: the item racks, the loose items, the Baús, the portals,
-// the Quadros de lousa and the Textos (seen and used only by whoever is inside, like the rest of the inside), when it
-// stands wholly between the room's walls with its middle under the ceiling (and not in a parallax depth of its own).
-// One across a wall, or in front of the house's edge, stays outside.
+// the Quadros de lousa and the Textos (seen and used only by whoever is inside, like the rest of the inside). Items
+// and portals must stand wholly between the room's walls with their middle under the ceiling; Quadros de lousa and
+// Textos (whose default width can be wider than a house and are clipped to the room) belong to the room when their
+// centre is inside it (and not in a parallax depth of their own).
 export const ROOM_KINDS: readonly LayoutElement['kind'][] = ['rack', 'loose', 'chest', 'portal', 'entry', 'spawn', 'chalkboard', 'text']
 export function elementRoom(rooms: readonly HouseRoom[], el: Pick<LayoutElement, 'kind' | 'x' | 'y' | 'w' | 'h'> & { depth?: number }): string | null {
   if (!ROOM_KINDS.includes(el.kind) || el.depth) return null
-  const cy = el.y + el.h / 2
-  for (const { id, room } of rooms) if (el.x >= room.l && el.x + el.w <= room.r && cy > room.t && cy < room.b) return id
+  const cx = el.x + el.w / 2, cy = el.y + el.h / 2
+  const byCenter = el.kind === 'chalkboard' || el.kind === 'text'
+  for (const { id, room } of rooms) {
+    if (cy <= room.t || cy >= room.b) continue
+    if (byCenter ? cx >= room.l && cx <= room.r : el.x >= room.l && el.x + el.w <= room.r) return id
+  }
   return null
 }
 

@@ -222,7 +222,9 @@ test('a rack, a loose item, a Baú, a portal, a Quadro de lousa or a Texto wholl
   }
   assert.equal(elementRoom(rooms, at('chalkboard', 1200, 930, { depth: 0.4 })), null, 'parallax chalkboard stays outside')
   assert.equal(elementRoom(rooms, at('text', 1200, 930, { depth: 0.4 })), null, 'parallax text stays outside')
-  assert.equal(elementRoom(rooms, at('chalkboard', 1200, 930, { w: 420 })), null, 'wider than the room: stays outside')
+  assert.equal(elementRoom(rooms, at('chalkboard', 1200, 930, { x: 1200 - 210, w: 420 })), 'house-1', 'default-width chalkboard centered in the room belongs to it')
+  assert.equal(elementRoom(rooms, at('text', 1200, 930, { x: 1200 - 210, w: 420 })), 'house-1', 'default-width text centered in the room belongs to it')
+  assert.equal(elementRoom(rooms, at('text', room.room.l - 20, 930)), null, 'text centered outside the wall stays outside')
   assert.equal(elementRoom(rooms, at('dummy', 1200, 930)), null, 'a dummy is not part of the inside')
   assert.equal(elementRoom(rooms, at('rack', room.room.l + 20, 930)), null, 'across the wall: outside')
   assert.equal(elementRoom(rooms, at('rack', room.room.l + 40, 930)), 'house-1', 'just inside the wall')
