@@ -23,8 +23,8 @@ const RECENT = [
         'Três novos biomas de chão no Modo editor (Chãos e paredes): “Guache rosa”, “Guache pêssego” e “Guache laranja”, com contorno ondulado editável, textura de tinta esponjada, transição úmida-sobre-úmida na crista e borda orgânica pintada à mão (vale em todos os Pátios e modos, local e online).',
       ] },
       { title: 'Pátio: câmera vertical e Altura limite', items: [
-        'A câmera vertical agora continua subindo acompanhando o boneco sem travar quando o teto encosta no cabeçalho, mantendo o enquadramento confortável mesmo no topo de mapas verticais.',
-        'No zoom-out total (quando a altura inteira do Pátio cabe na tela), o Pátio permanece encaixado na tela; no panorama manual, o deslocamento para cima vai até o teto no centro da tela sem se perder no preto.',
+        'A câmera vertical agora mantém o boneco sempre centralizado na altura visível em qualquer tamanho de tela e zoom (corrigindo o caso em que, em telas mais baixas, ela parava em y = 0 e prendia o boneco no topo da tela), e continua subindo sem travar quando o teto encosta no cabeçalho.',
+        'No zoom-out total (quando a altura inteira do Pátio cabe na tela), o Pátio permanece encaixado na tela; no panorama manual, o deslocamento para cima vai até o teto passar pelo centro da tela sem se perder no preto.',
         'Liberado o limite máximo de “Altura limite” em Configurações do Pátio (antes travado em 8.000 u): a barra vai até 20.000 u e o campo numérico ao lado aceita qualquer valor a partir de 400 u (vale em todos os Pátios e modos, local e online).',
       ] },
     ],

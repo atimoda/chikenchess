@@ -12,7 +12,10 @@ export const SCENE_W = 1920
 export const WORLD_GROUND_Y = 930
 // how far above y = 0 the world goes: the camera follows her up to here (y = WORLD_TOP, negative is above)
 export const WORLD_TOP = -3000
-// above this world y the camera rises with her on every screen (below it, a tall screen shows the whole ground floor still)
+// Where the vertical follow camera anchors the character's feet between viewTop and groundScreen (62% down keeps the
+// body centred on every screen height and zoom, instead of pinning her to the top edge on shorter viewports).
+export const CAMERA_FEET_ANCHOR = 0.62
+// Legacy constant kept for reference (desktop 960p reference height where rise used to begin)
 export const CAMERA_RISE_Y = 500
 
 export type WorldBox = { x: number; y: number; w: number; h: number }
@@ -75,16 +78,15 @@ export const SHELF_TOP = WORLD_GROUND_Y - SCENE_PLATFORMS[0][0].bottom - SCENE_P
 // the scene a world x is in
 export const sceneAt = (x: number) => Math.max(0, Math.floor(x / SCENE_W))
 
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
-
 // Vertical camera. `oy` is the screen y of world y = 0 (screen = world + oy). The ground never rises above the
 // place the page keeps for it (groundScreen, above the touch controls on a phone). When the whole Pátio's height
 // (ground to `top`) fits between `viewTop` (the header's bottom) and `groundScreen` (a short Pátio, or zoomed out
 // to Full Size), the camera stays put at `lo` so the Pátio stays framed on screen (`fits = true`). Otherwise,
-// follow camera rises with her above CAMERA_RISE_Y without stopping at the ceiling, and `hi` gives manual panorama
-// generous room past the ceiling (up to the vertical centre or the follow camera's height at the ceiling) so
-// dragging cannot drift endlessly into the black void. `above` (sitting at a fixed instrument): this much over her
-// feet has to show under the header (the instrument and its strings around her), so the camera rises for it too.
+// follow camera anchors her feet at CAMERA_FEET_ANCHOR (62%) of the visible height between `viewTop` and
+// `groundScreen` (zoom- and viewport-invariant, never pinning her to the top edge on laptops/phones and never
+// stopping at the ceiling), and `hi` bounds manual panorama up to that same ceiling height so dragging cannot drift
+// endlessly into the black void. `above` (sitting at a fixed instrument): this much over her feet has to show under
+// the header (the instrument and its strings around her), so the camera rises for it too.
 export function cameraYRange(groundScreen: number, top: number = WORLD_TOP, viewTop?: number) {
   const lo = groundScreen - WORLD_GROUND_Y
   const fits = viewTop !== undefined && WORLD_GROUND_Y - top <= groundScreen - viewTop
@@ -92,7 +94,7 @@ export function cameraYRange(groundScreen: number, top: number = WORLD_TOP, view
     ? lo
     : viewTop === undefined
       ? lo + (WORLD_GROUND_Y - top)
-      : Math.max(lo, (viewTop + groundScreen) / 2 - top, lo + Math.max(0, CAMERA_RISE_Y - top))
+      : Math.max(lo, viewTop + (groundScreen - viewTop) * CAMERA_FEET_ANCHOR - top)
   return { lo, hi, fits }
 }
 
@@ -100,14 +102,11 @@ export function cameraYRange(groundScreen: number, top: number = WORLD_TOP, view
 export function cameraYStep(oy: number, o: { worldY: number; groundScreen: number; viewTop: number; dt: number; lag: number; top?: number; above?: number; lift?: number }) {
   const { lo, fits } = cameraYRange(o.groundScreen, o.top ?? WORLD_TOP, o.viewTop)
   if (fits) return lo
-  // short screens: keep her (her feet) a bit below the middle of what is visible between the header and the ground's place,
-  // but never show above y = 0 for that alone
-  const floorHi = Math.max(lo, 0)
-  const want = clamp(o.viewTop + (o.groundScreen - o.viewTop) * 0.62 - o.worldY, lo, floorHi)
-  // climbing above CAMERA_RISE_Y: the camera rises with her on every screen, with no upper ceiling stop
-  const rise = lo + Math.max(0, CAMERA_RISE_Y - o.worldY)
+  // Keep her feet at 62% of the visible height between the header and the ground's place on every screen and zoom,
+  // rising smoothly with her to any height without pausing at y = 0 or stopping at the ceiling.
+  const want = Math.max(lo, o.viewTop + (o.groundScreen - o.viewTop) * CAMERA_FEET_ANCHOR - o.worldY)
   const fit = o.above ? o.viewTop + o.above - o.worldY : lo
-  const target = Math.max(lo, Math.max(want, rise, fit) + (o.lift ?? 0))
+  const target = Math.max(lo, Math.max(want, fit) + (o.lift ?? 0))
   const next = oy + (target - oy) * Math.min(1, o.lag * o.dt)
   return Math.max(lo, Math.abs(target - next) < 0.5 ? target : next)
 }

@@ -13,40 +13,47 @@ test('the world is the same on every screen: platforms are in fixed units', () =
   assert.equal(world.sceneAt(1919), 0); assert.equal(world.sceneAt(1920), 1)
 })
 
-test('vertical camera: still on a tall screen on the ground floor, rises with her above y = 500 without a ceiling stop', () => {
-  // desktop 963 px tall, ground strip 30 px: the ground floor fits, the camera stays while she is below y = 500
+test('vertical camera: anchors feet at 62% of visible height on every screen and rises smoothly without a ceiling stop', () => {
+  // desktop 963 px tall, ground strip 30 px: anchor = 65 + (933 - 65) * 0.62 = 603.16
   const tall = world.cameraYRange(933)
+  const anchor = 65 + (933 - 65) * world.CAMERA_FEET_ANCHOR
   assert.equal(tall.hi - tall.lo, world.WORLD_GROUND_Y - world.WORLD_TOP)
   assert.equal(world.WORLD_TOP, -3000)
-  assert.equal(world.cameraYStep(tall.lo, { worldY: 600, groundScreen: 933, viewTop: 65, dt: 1, lag: 6 }), tall.lo)
-  // above y = 500 the camera keeps her where y = 500 was
-  assert.equal(world.cameraYStep(tall.lo, { worldY: 300, groundScreen: 933, viewTop: 65, dt: 1, lag: 6 }), tall.lo + 200)
+  // near the ground (below anchor - lo = 600.16), the ground stays docked at lo
+  assert.equal(world.cameraYStep(tall.lo, { worldY: 650, groundScreen: 933, viewTop: 65, dt: 1, lag: 6 }), tall.lo)
+  // climbing above the anchor keeps her feet at 62% of the visible height (never pinned to the top edge)
+  assert.equal(world.cameraYStep(tall.lo, { worldY: 300, groundScreen: 933, viewTop: 65, dt: 1, lag: 6 }), anchor - 300)
   // sitting at a fixed instrument: what has to show over her feet fits under the header (never lowering the camera)
-  assert.equal(world.cameraYStep(tall.lo, { worldY: 130, groundScreen: 600, viewTop: 65, dt: 1, lag: 6 }), 40)
-  assert.equal(world.cameraYStep(tall.lo, { worldY: 130, groundScreen: 600, viewTop: 65, dt: 1, lag: 6, above: 270 }), 65 + 270 - 130)
+  const shortAnchor = 65 + (600 - 65) * world.CAMERA_FEET_ANCHOR
+  assert.equal(world.cameraYStep(tall.lo, { worldY: 130, groundScreen: 600, viewTop: 65, dt: 1, lag: 6 }), shortAnchor - 130)
+  assert.equal(world.cameraYStep(tall.lo, { worldY: 130, groundScreen: 600, viewTop: 65, dt: 1, lag: 6, above: 450 }), 65 + 450 - 130)
   assert.equal(world.cameraYStep(tall.lo, { worldY: 930, groundScreen: 933, viewTop: 65, dt: 1, lag: 6, above: 270 }), tall.lo)
-  // follow camera keeps climbing with her at any height (no stop when the ceiling reaches the header)
+  // follow camera keeps climbing with her at any height (no stop at y = 0 or at the ceiling)
   const pan = world.cameraYRange(933, world.WORLD_TOP, 65)
   assert.equal(pan.fits, false)
-  // manual panorama reaches past the ceiling (at least to vertical centre and follow height at ceiling) without going infinite
-  assert.equal(pan.hi, Math.max(pan.lo, (65 + 933) / 2 - world.WORLD_TOP, pan.lo + (world.CAMERA_RISE_Y - world.WORLD_TOP)))
-  assert.equal(world.cameraYStep(tall.lo, { worldY: -5000, groundScreen: 933, viewTop: 65, dt: 1, lag: 6 }), tall.lo + (world.CAMERA_RISE_Y - -5000))
-  // phone held upright: ground kept 578 px from the top; jumping high raises the camera
+  assert.equal(pan.hi, anchor - world.WORLD_TOP)
+  assert.equal(world.cameraYStep(tall.lo, { worldY: -5000, groundScreen: 933, viewTop: 65, dt: 1, lag: 6 }), anchor - -5000)
+  // shorter viewport (laptop 700 px / phone): feet STILL stay at 62% of visible height even far above y = 0
+  const laptopAnchor = 56 + (600 - 56) * world.CAMERA_FEET_ANCHOR
+  const laptopOy = world.cameraYStep(-330, { worldY: -2000, groundScreen: 600, viewTop: 56, dt: 1, lag: 6 })
+  assert.equal(laptopOy, laptopAnchor - -2000)
+  assert.ok(Math.abs((-2000 + laptopOy) - laptopAnchor) < 1e-6)
+  // phone held upright: ground kept 578 px from the top; jumping high raises the camera, ground stays put at floor
   const short = world.cameraYRange(578)
   assert.ok(short.hi > short.lo)
   const up = world.cameraYStep(short.lo, { worldY: 600, groundScreen: 578, viewTop: 65, dt: 1, lag: 6 })
   assert.ok(up > short.lo && up <= short.hi)
-  // standing on the ground: the ground stays at its place
   assert.equal(world.cameraYStep(short.lo, { worldY: world.WORLD_GROUND_Y, groundScreen: 578, viewTop: 65, dt: 1, lag: 6 }), short.lo)
 })
 
 test('vertical camera stays framed when the whole Pátio fits and supports uncapped height limits', () => {
-  // a 1500-unit Pátio taller than the view: follow keeps rising with her; manual pan caps cleanly around the ceiling
+  // a 1500-unit Pátio taller than the view: follow keeps rising with her; manual pan caps cleanly at the ceiling anchor
   const top = world.WORLD_GROUND_Y - 1500
+  const anchor = 65 + (933 - 65) * world.CAMERA_FEET_ANCHOR
   const r = world.cameraYRange(933, top, 65)
   assert.equal(r.fits, false)
-  assert.equal(r.hi, Math.max(r.lo, (65 + 933) / 2 - top, r.lo + (world.CAMERA_RISE_Y - top)))
-  assert.equal(world.cameraYStep(r.lo, { worldY: top, groundScreen: 933, viewTop: 65, dt: 1, lag: 6, top }), r.lo + (world.CAMERA_RISE_Y - top))
+  assert.equal(r.hi, anchor - top)
+  assert.equal(world.cameraYStep(r.lo, { worldY: top, groundScreen: 933, viewTop: 65, dt: 1, lag: 6, top }), anchor - top)
   // lower than the screen (or zoomed out to Full Size where viewH >= worldH): stays framed at lo
   const low = world.cameraYRange(933, world.WORLD_GROUND_Y - 600, 65)
   assert.equal(low.fits, true)
