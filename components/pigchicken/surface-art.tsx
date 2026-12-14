@@ -1,17 +1,20 @@
 "use client"
 
-// The art of the Chãos (8 biomes, including Avatar-style Ilha flutuante) and Paredes (3 styles): the element's outline
-// filled with its texture, shaded towards the back, and the walkable top (the edges facing up) drawn with the biome's
-// cap. Floating islands add sculpted cliff facets, sunlit grass tufts & golden flowers, optional animated waterfall,
-// hanging crimson-gold banners and bobbing satellite rocks.
+// The art of the Chãos (11 biomes, including Avatar-style Ilha flutuante and 3 hand-painted gouache ridges) and
+// Paredes (3 styles): the element's outline filled with its texture, shaded towards the back, and the walkable top
+// (the edges facing up) drawn with the biome's cap. Floating islands add sculpted cliff facets, sunlit grass tufts
+// & golden flowers, optional animated waterfall, hanging crimson-gold banners and bobbing satellite rocks.
+// Gouache biomes add sponged paint dabs, wet-on-wet top ridge transitions and an organic brush-dabbed edge filter.
 import { memo, useId, useMemo } from "react"
-import { surfaceTopEdges, type SurfaceParams, type SurfacePoint } from "@/lib/pigchicken/surfaces"
+import { isGouacheSurface, surfaceTopEdges, type SurfaceParams, type SurfacePoint } from "@/lib/pigchicken/surfaces"
 
 type Look = {
   fill: string; shade: string; outline: string
   // the cap over the walkable top: widths and colours, back to front
   cap: [width: number, color: string][]
   pattern: { w: number; h: number; body: React.ReactNode }
+  // Gouache dabbed top transition palette (highlight, mid-blend, deep accent)
+  gouacheDabs?: [string, string, string]
 }
 
 const LOOKS: Record<SurfaceParams["style"], Look> = {
@@ -88,6 +91,81 @@ const LOOKS: Record<SurfaceParams["style"], Look> = {
       <path d="M18 44q6 6 12 1M64 96q8 7 15 0" fill="none" stroke="#4d7a32" strokeWidth="2.4" strokeLinecap="round" opacity=".45" />
     </> },
   },
+  gouachePink: {
+    fill: "#d63870", shade: "#9c1d4c", outline: "#8f1c47",
+    cap: [[28, "#ea7ca4"], [18, "#f3c7d7"], [9, "#fae6ee"]],
+    gouacheDabs: ["#fae8ef", "#f1b6cb", "#e46090"],
+    pattern: { w: 116, h: 96, body: <>
+      {/* Sponged gouache paint dabs in magenta, rose & soft cotton-pink */}
+      <ellipse cx="16" cy="18" rx="14" ry="8" transform="rotate(-14 16 18)" fill="#e75e90" opacity=".62" />
+      <ellipse cx="58" cy="14" rx="17" ry="9" transform="rotate(11 58 14)" fill="#bd255b" opacity=".52" />
+      <ellipse cx="96" cy="24" rx="15" ry="8.5" transform="rotate(-22 96 24)" fill="#ee81a8" opacity=".5" />
+      <ellipse cx="34" cy="48" rx="18" ry="10" transform="rotate(18 34 48)" fill="#c42a62" opacity=".55" />
+      <ellipse cx="78" cy="54" rx="16" ry="9" transform="rotate(-9 78 54)" fill="#e96494" opacity=".6" />
+      <ellipse cx="12" cy="76" rx="14" ry="8" transform="rotate(15 12 76)" fill="#f2a8c2" opacity=".42" />
+      <ellipse cx="52" cy="82" rx="19" ry="9.5" transform="rotate(-12 52 82)" fill="#e45387" opacity=".58" />
+      <ellipse cx="102" cy="78" rx="15" ry="8" transform="rotate(24 102 78)" fill="#b82257" opacity=".52" />
+      {/* Smaller stippled impasto flecks */}
+      <circle cx="24" cy="30" r="5.5" fill="#f5c9d9" opacity=".42" />
+      <circle cx="72" cy="34" r="6" fill="#f19bbb" opacity=".38" />
+      <circle cx="44" cy="64" r="5" fill="#f7d5e2" opacity=".35" />
+      <circle cx="92" cy="42" r="4.5" fill="#ab1f50" opacity=".45" />
+      <circle cx="64" cy="70" r="5.5" fill="#f3b2c9" opacity=".38" />
+      <circle cx="10" cy="46" r="4" fill="#a81d4e" opacity=".42" />
+      <circle cx="108" cy="56" r="5" fill="#f4bfd2" opacity=".36" />
+      <path d="M6 26q12-7 24 1M64 20q14 6 28-2M22 72q15-5 30 3M76 86q12-6 24 0" fill="none" stroke="#f9dce6" strokeWidth="3.5" strokeLinecap="round" opacity=".28" />
+    </> },
+  },
+  gouachePeach: {
+    fill: "#eaa96f", shade: "#ba6e38", outline: "#a35b2a",
+    cap: [[26, "#e3985b"], [16, "#f4cda2"], [8, "#fcead4"]],
+    gouacheDabs: ["#fcecd8", "#f4c89a", "#de8f52"],
+    pattern: { w: 112, h: 92, body: <>
+      {/* Dense tactile apricot/peach sponge dabs */}
+      <ellipse cx="18" cy="16" rx="15" ry="9" transform="rotate(14 18 16)" fill="#f6cfa6" opacity=".68" />
+      <ellipse cx="60" cy="18" rx="16" ry="8.5" transform="rotate(-16 60 18)" fill="#dc8f52" opacity=".56" />
+      <ellipse cx="98" cy="16" rx="14" ry="8" transform="rotate(20 98 16)" fill="#f9dfc0" opacity=".58" />
+      <ellipse cx="36" cy="44" rx="17" ry="10" transform="rotate(-10 36 44)" fill="#d68547" opacity=".54" />
+      <ellipse cx="80" cy="48" rx="16" ry="9" transform="rotate(16 80 48)" fill="#f4c596" opacity=".64" />
+      <ellipse cx="14" cy="72" rx="15" ry="8.5" transform="rotate(-18 14 72)" fill="#df9356" opacity=".58" />
+      <ellipse cx="56" cy="76" rx="18" ry="9.5" transform="rotate(11 56 76)" fill="#f8d8b5" opacity=".6" />
+      <ellipse cx="96" cy="74" rx="15" ry="8.5" transform="rotate(-14 96 74)" fill="#cf7c40" opacity=".52" />
+      {/* Stippled highlights and warm ochre grains */}
+      <circle cx="28" cy="28" r="5" fill="#fcf0df" opacity=".52" />
+      <circle cx="72" cy="30" r="4.5" fill="#c97438" opacity=".46" />
+      <circle cx="48" cy="56" r="5.5" fill="#fae3c6" opacity=".5" />
+      <circle cx="102" cy="42" r="4.5" fill="#fcebd6" opacity=".48" />
+      <circle cx="22" cy="56" r="4" fill="#c67135" opacity=".44" />
+      <circle cx="84" cy="64" r="5" fill="#f9dfc0" opacity=".46" />
+      <circle cx="40" cy="84" r="4" fill="#c87336" opacity=".42" />
+      <circle cx="68" cy="8" r="4" fill="#fdf2e4" opacity=".48" />
+      <path d="M8 34q11-6 22 2M54 36q12 5 24-3M18 82q14-4 28 2M74 62q10-5 20 1" fill="none" stroke="#fdf0de" strokeWidth="3.2" strokeLinecap="round" opacity=".34" />
+    </> },
+  },
+  gouacheOrange: {
+    fill: "#e85916", shade: "#a83206", outline: "#8f2804",
+    cap: [[28, "#ed7c34"], [17, "#f5ae6d"], [8, "#fad2a4"]],
+    gouacheDabs: ["#fad3a6", "#f49c54", "#d2450b"],
+    pattern: { w: 120, h: 96, body: <>
+      {/* Vivid vermilion-orange gouache brushstrokes & sponge texture */}
+      <ellipse cx="20" cy="18" rx="18" ry="8.5" transform="rotate(-11 20 18)" fill="#f4782e" opacity=".62" />
+      <ellipse cx="68" cy="16" rx="19" ry="9" transform="rotate(14 68 16)" fill="#cd420b" opacity=".56" />
+      <ellipse cx="106" cy="24" rx="15" ry="8" transform="rotate(-19 106 24)" fill="#f6984a" opacity=".48" />
+      <ellipse cx="38" cy="48" rx="20" ry="9.5" transform="rotate(15 38 48)" fill="#f27229" opacity=".58" />
+      <ellipse cx="88" cy="52" rx="18" ry="9" transform="rotate(-13 88 52)" fill="#c93e09" opacity=".54" />
+      <ellipse cx="16" cy="78" rx="17" ry="8.5" transform="rotate(10 16 78)" fill="#f69244" opacity=".5" />
+      <ellipse cx="62" cy="80" rx="20" ry="9.5" transform="rotate(-8 62 80)" fill="#f06c24" opacity=".56" />
+      <ellipse cx="104" cy="78" rx="16" ry="8" transform="rotate(18 104 78)" fill="#bf3907" opacity=".52" />
+      {/* Warm sunlit flecks & deep terracotta dabs */}
+      <circle cx="30" cy="30" r="5" fill="#f9b678" opacity=".42" />
+      <circle cx="80" cy="34" r="5.5" fill="#f58b3c" opacity=".46" />
+      <circle cx="52" cy="62" r="4.5" fill="#f8af6e" opacity=".38" />
+      <circle cx="14" cy="52" r="4.5" fill="#b53306" opacity=".45" />
+      <circle cx="96" cy="38" r="4.5" fill="#f9bd84" opacity=".36" />
+      <circle cx="74" cy="68" r="5" fill="#b83607" opacity=".44" />
+      <path d="M8 28q14-6 28 2M62 24q16 5 30-3M24 70q16-6 32 2M80 86q14-5 26 1" fill="none" stroke="#fbc892" strokeWidth="3.5" strokeLinecap="round" opacity=".28" />
+    </> },
+  },
   brick: {
     fill: "#9c4f3a", shade: "#4c2219", outline: "#3b2019", cap: [[6, "#3b2019"], [3, "#d9a789"]],
     pattern: { w: 48, h: 32, body: <>
@@ -150,11 +228,52 @@ function sampleTopFeatures(edges: [SurfacePoint, SurfacePoint][], w: number) {
   return tufts
 }
 
+// Sample organic sponged gouache dabs along the top walkable edges for wet-on-wet paint transitions
+function sampleGouacheEdgeDabs(edges: [SurfacePoint, SurfacePoint][], w: number) {
+  const dabs: { x: number; y: number; rx: number; ry: number; rot: number; tone: 0 | 1 | 2; o: number }[] = []
+  const step = Math.max(12, Math.min(26, w / 22))
+  let idx = 0
+  for (const [a, b] of edges) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (len < 6) continue
+    const nx = -(b[1] - a[1]) / len
+    const ny = (b[0] - a[0]) / len
+    // Inward direction (down into the painted ridge)
+    const inX = ny >= 0 ? nx : -nx
+    const inY = ny >= 0 ? ny : -ny
+    for (let d = step * 0.35; d < len - 3; d += step) {
+      const t = d / len
+      const bx = a[0] + (b[0] - a[0]) * t
+      const by = a[1] + (b[1] - a[1]) * t
+      for (let k = 0; k < 3; k++) {
+        idx++
+        const h1 = ((idx * 53 + 17) % 100) / 100
+        const h2 = ((idx * 97 + 31) % 100) / 100
+        const depth = k === 0 ? -2 + h1 * 9 : k === 1 ? 7 + h1 * 18 : 18 + h1 * 26
+        const side = (h2 - 0.5) * step * 0.9
+        const rx = (k === 0 ? 9 : k === 1 ? 11 : 10) + h1 * 9
+        const ry = (k === 0 ? 5.5 : k === 1 ? 6.5 : 6) + h2 * 5.5
+        dabs.push({
+          x: bx + inX * depth + (b[0] - a[0]) / len * side,
+          y: by + inY * depth + (b[1] - a[1]) / len * side,
+          rx,
+          ry,
+          rot: Math.round((h2 - 0.5) * 64),
+          tone: k as 0 | 1 | 2,
+          o: k === 0 ? 0.72 + h1 * 0.22 : k === 1 ? 0.56 + h1 * 0.28 : 0.36 + h1 * 0.26,
+        })
+      }
+    }
+  }
+  return dabs
+}
+
 export const SurfaceArt = memo(function SurfaceArt({ surface, w, h }: { surface: SurfaceParams; w: number; h: number }) {
   const id = useId()
   const look = LOOKS[surface.style] ?? LOOKS.village
   const isIsland = surface.style === "island"
-  const { points, cap, topEdges, tufts } = useMemo(() => {
+  const isGouache = isGouacheSurface(surface.style)
+  const { points, cap, topEdges, tufts, edgeDabs } = useMemo(() => {
     const poly: SurfacePoint[] = surface.points.map(([x, y]) => [(x * w) / 100, (y * h) / 100])
     const edges = surfaceTopEdges(poly)
     return {
@@ -162,8 +281,9 @@ export const SurfaceArt = memo(function SurfaceArt({ surface, w, h }: { surface:
       cap: edges.map(([a, b]) => `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`).join(""),
       topEdges: edges,
       tufts: isIsland ? sampleTopFeatures(edges, w) : [],
+      edgeDabs: isGouache ? sampleGouacheEdgeDabs(edges, w) : [],
     }
-  }, [surface.points, w, h, isIsland])
+  }, [surface.points, w, h, isIsland, isGouache])
 
   // Island-specific anchors derived from the actual editable outline
   const islandExtras = useMemo(() => {
@@ -184,8 +304,17 @@ export const SurfaceArt = memo(function SurfaceArt({ surface, w, h }: { surface:
         <pattern id={`${id}p`} patternUnits="userSpaceOnUse" width={look.pattern.w} height={look.pattern.h}>{look.pattern.body}</pattern>
         <linearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={look.shade} stopOpacity="0" />
-          <stop offset="1" stopColor={look.shade} stopOpacity={isIsland ? ".72" : ".55"} />
+          <stop offset="1" stopColor={look.shade} stopOpacity={isIsland ? ".72" : isGouache ? ".34" : ".55"} />
         </linearGradient>
+        {isGouache && (
+          <>
+            <clipPath id={`${id}gclip`}><polygon points={points} /></clipPath>
+            <filter id={`${id}gf`} x="-6%" y="-10%" width="112%" height="120%" colorInterpolationFilters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.065 0.09" numOctaves={3} seed={surface.style.length * 7} result="n" />
+              <feDisplacementMap in="SourceGraphic" in2="n" scale={7} xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+          </>
+        )}
         {isIsland && (
           <>
             <clipPath id={`${id}clip`}><polygon points={points} /></clipPath>
@@ -238,11 +367,28 @@ export const SurfaceArt = memo(function SurfaceArt({ surface, w, h }: { surface:
         </g>
       )}
 
-      {/* Main rock polygon */}
-      <polygon points={points} fill={look.fill} />
-      <polygon points={points} fill={`url(#${id}p)`} />
-      {isIsland && <polygon points={points} fill={`url(#${id}sun)`} />}
-      <polygon points={points} fill={`url(#${id}g)`} stroke={look.outline} strokeWidth="3" strokeLinejoin="round" />
+      {/* Main rock or gouache ridge polygon */}
+      {isGouache ? (
+        <g filter={`url(#${id}gf)`}>
+          <polygon points={points} fill={look.fill} />
+          <polygon points={points} fill={`url(#${id}p)`} />
+          <polygon points={points} fill={`url(#${id}g)`} />
+          {look.gouacheDabs && edgeDabs.length > 0 && (
+            <g clipPath={`url(#${id}gclip)`}>
+              {edgeDabs.map((d, i) => (
+                <ellipse key={i} cx={d.x} cy={d.y} rx={d.rx} ry={d.ry} transform={`rotate(${d.rot} ${d.x} ${d.y})`} fill={look.gouacheDabs![d.tone]} opacity={d.o} />
+              ))}
+            </g>
+          )}
+        </g>
+      ) : (
+        <>
+          <polygon points={points} fill={look.fill} />
+          <polygon points={points} fill={`url(#${id}p)`} />
+          {isIsland && <polygon points={points} fill={`url(#${id}sun)`} />}
+          <polygon points={points} fill={`url(#${id}g)`} stroke={look.outline} strokeWidth="3" strokeLinejoin="round" />
+        </>
+      )}
 
       {/* Hanging vines & roots clinging under the island cliff */}
       {isIsland && (
@@ -313,7 +459,13 @@ export const SurfaceArt = memo(function SurfaceArt({ surface, w, h }: { surface:
       )}
 
       {/* Walkable top cap */}
-      {cap && look.cap.map(([width, color], i) => <path key={i} d={cap} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />)}
+      {cap && (isGouache ? (
+        <g filter={`url(#${id}gf)`}>
+          {look.cap.map(([width, color], i) => <path key={i} d={cap} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" opacity={i === 0 ? 0.85 : 0.94} />)}
+        </g>
+      ) : (
+        look.cap.map(([width, color], i) => <path key={i} d={cap} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />)
+      ))}
 
       {/* Sunlit grass overhangs & golden flowers on floating island top */}
       {isIsland && tufts.length > 0 && (

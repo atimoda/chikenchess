@@ -9,13 +9,14 @@ import { FloatingPanel } from "@/components/ui/floating-panel"
 import { PatioRange } from "@/components/ui/patio-range"
 import { PatioDualRange } from "@/components/ui/patio-dual-range"
 import type { PatioLayout } from "@/lib/pigchicken/layout"
-import { DEFAULT_PATIO_SETTINGS, PATIO_GROUND, PATIO_HEIGHT, PATIO_INVENTORY, PATIO_SCREENS, PATIO_ZOOM, PATIO_PIKS, normalizePatioPiks, patioGround, patioHeight, patioInventoryLimit, patioItemGlow, patioPiks, patioPvp, patioSceneMusic, patioSettingsAtDefault, patioTemple, patioZoom, type PatioSettings, type PatioZoom } from "@/lib/pigchicken/patio-settings"
+import { DEFAULT_PATIO_SETTINGS, PATIO_GROUND, PATIO_HEIGHT, PATIO_INVENTORY, PATIO_SCREENS, PATIO_ZOOM, PATIO_PIKS, normalizePatioPiks, patioFireflies, patioGround, patioHeight, patioInventoryLimit, patioItemGlow, patioPiks, patioPvp, patioSceneMusic, patioSettingsAtDefault, patioTemple, patioZoom, type PatioSettings, type PatioZoom } from "@/lib/pigchicken/patio-settings"
+import { FIREFLIES_LIGHT_RADIUS, FIREFLIES_RANGE, normalizeFireflies, type FirefliesParams } from "@/lib/pigchicken/fireflies"
 import { saveDefaultPatioSettings } from "@/lib/admin/game-defaults-client"
 import { SaveToGameButton } from "@/components/admin/save-to-game-button"
 import { SCENE_W, worldScenes } from "@/lib/pigchicken/world"
 import { DEFAULT_PARQUINHO } from "@/lib/pigchicken/settings"
 import { hourLabel } from "@/lib/pigchicken/sky"
-import { AuroraFields, CloudFields, SnowfallFields, MountainFields, SkyFields, StarFields } from "./sky-fields"
+import { AuroraFields, CloudFields, SeagullFields, SnowfallFields, MountainFields, SkyFields, StarFields } from "./sky-fields"
 import { ForestFields } from "./forest-fields"
 import { SkylineFields } from "./skyline-fields"
 import { backdropLayers } from "@/lib/pigchicken/backdrop-layers"
@@ -43,16 +44,29 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
 }) {
   const t = useT()
   const height = patioHeight(layout.settings)
+  const [heightDraft, setHeightDraft] = useState<string | null>(null)
   const ground = patioGround(layout.settings)
   // each field's own reset: what a new empty Pátio gets (the game's defaults file, the code's values where it has none)
-  const base = { screens: DEFAULT_PATIO_SETTINGS.screens ?? DEFAULT_PARQUINHO.screens, height: patioHeight(DEFAULT_PATIO_SETTINGS), ground: patioGround(DEFAULT_PATIO_SETTINGS), inventory: patioInventoryLimit(DEFAULT_PATIO_SETTINGS), zoom: DEFAULT_PATIO_SETTINGS.zoom }
+  const base = { screens: DEFAULT_PATIO_SETTINGS.screens ?? DEFAULT_PARQUINHO.screens, height: patioHeight(DEFAULT_PATIO_SETTINGS), ground: patioGround(DEFAULT_PATIO_SETTINGS), inventory: patioInventoryLimit(DEFAULT_PATIO_SETTINGS), zoom: DEFAULT_PATIO_SETTINGS.zoom, fireflies: patioFireflies(DEFAULT_PATIO_SETTINGS) }
   // Reverter para o padrão: every field of this panel as a new empty Pátio gets it (the game's defaults file, the
   // code's values where it has none), so a Salvar no game right after it has nothing to write
-  const revert = () => onChange({ ...layout, settings: patioSettingsAtDefault(layout.settings, base.screens) })
+  const revert = () => { setHeightDraft(null); onChange({ ...layout, settings: patioSettingsAtDefault(layout.settings, base.screens) }) }
+  const commitHeight = (raw: string) => {
+    setHeightDraft(null)
+    const n = Number(raw)
+    if (raw.trim() !== "" && Number.isFinite(n)) set({ height: Math.max(PATIO_HEIGHT.min, Math.round(n)) })
+  }
+  const heightHint = t("Do chão até o teto do mundo, escalável. Sem limite máximo: arraste ou digite o valor.")
   const zoom = patioZoom(layout.settings)
   const inventory = patioInventoryLimit(layout.settings)
   const itemsLabel = inventory === 1 ? t("{n} item", { n: inventory }) : t("{n} itens", { n: inventory })
   const glow = patioItemGlow(layout.settings)
+  const fireflies = patioFireflies(layout.settings)
+  const setFireflies = (patch: Partial<FirefliesParams>) => {
+    const { fireflies: _old, ...rest } = layout.settings ?? {}
+    const next = normalizeFireflies({ ...fireflies, ...patch })
+    onChange({ ...layout, settings: next ? { ...rest, fireflies: next } : rest })
+  }
   // Brilho dos itens: 0 with the default colors takes it out of the Pátio's settings (off, as before it existed);
   // the colors of each group stay meanwhile
   const setGlow = (amount: number, colors: ItemGlowColors = glow.colors) => {
@@ -91,9 +105,32 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
           <PatioRange label={t("Largura limite")} min={PATIO_SCREENS.min} max={PATIO_SCREENS.max} step={PATIO_SCREENS.step} value={screens}
             display={screens === 1 ? t("{n} tela", { n: screens }) : t("{n} telas", { n: screens })} onChange={v => set({ screens: v })}
             hint={t("Telas do Parquinho antes do Templo e da Vila. O mundo inteiro tem {v} unidades de largura.", { v: units(width) })} />
-          <PatioRange label={t("Altura limite")} min={PATIO_HEIGHT.min} max={PATIO_HEIGHT.max} step={PATIO_HEIGHT.step} value={height}
-            display={`${units(height)} u`} onChange={v => set({ height: v })} onReset={() => set({ height: base.height })}
-            hint={t("Do chão até o teto do mundo. A câmera para no teto e a galinha pode escalá-lo.")} />
+          <div className="flex gap-1" title={heightHint}>
+            <div className="min-w-0 flex-1">
+              <PatioRange label={t("Altura limite")} min={PATIO_HEIGHT.min} max={Math.max(PATIO_HEIGHT.sliderMax, height)} step={PATIO_HEIGHT.step} value={height}
+                display="" changed={height !== base.height}
+                onChange={v => { setHeightDraft(null); set({ height: v }) }}
+                onReset={() => { setHeightDraft(null); set({ height: base.height }) }}
+                hint={heightHint} />
+            </div>
+            <label className="flex h-10 shrink-0 items-center gap-1 rounded-md bg-[#22302a] px-2.5 focus-within:ring-1 focus-within:ring-primary">
+              <input aria-label={t("Altura limite")} type="number" min={PATIO_HEIGHT.min} step={PATIO_HEIGHT.step}
+                value={heightDraft ?? String(height)}
+                onChange={e => {
+                  const raw = e.target.value
+                  setHeightDraft(raw)
+                  const n = Number(raw)
+                  if (raw.trim() !== "" && Number.isFinite(n) && n >= PATIO_HEIGHT.min) set({ height: Math.round(n) })
+                }}
+                onBlur={e => commitHeight(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") { commitHeight(e.currentTarget.value); e.currentTarget.blur() }
+                  else if (e.key === "Escape") { setHeightDraft(null); e.currentTarget.blur() }
+                }}
+                className={`w-16 bg-transparent text-right font-bold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${height !== base.height ? "text-amber-300" : "text-white"}`} />
+              <span className="text-white/60">u</span>
+            </label>
+          </div>
           <PatioRange label={t("Espaço abaixo do chão")} min={PATIO_GROUND.min} max={PATIO_GROUND.max} step={PATIO_GROUND.step} value={ground}
             display={t("{ground} px", { ground })} onChange={v => set({ ground: v })} onReset={() => set({ ground: base.ground })}
             hint={t("Quanto chão aparece abaixo dos bonecos, no pé da tela, onde fica a barra do inventário. No celular em pé, o espaço é o dos controles de toque.")} />
@@ -120,6 +157,18 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
                 </label>
               ))}
             </div>
+          </div>
+          <div className="space-y-1.5">
+            <PatioRange label={t("Vagalumes")} min={FIREFLIES_RANGE.min} max={FIREFLIES_RANGE.max} step={FIREFLIES_RANGE.step} value={fireflies.amount}
+              display={fireflies.amount ? String(fireflies.amount) : t("Desligado")} changed={fireflies.amount !== base.fireflies.amount}
+              onChange={amount => setFireflies({ amount })} onReset={() => setFireflies({ amount: base.fireflies.amount })}
+              hint={t("Quantidade de vagalumes pelo Pátio (0 a 100). Cada um ilumina suavemente em volta.")} />
+            {fireflies.amount > 0 && (
+              <PatioRange label={t("Raio da luz")} min={FIREFLIES_LIGHT_RADIUS.min} max={FIREFLIES_LIGHT_RADIUS.max} step={FIREFLIES_LIGHT_RADIUS.step} value={fireflies.lightRadius}
+                display={fireflies.lightRadius ? `${fireflies.lightRadius} ${t("px")}` : t("Desligado")} changed={fireflies.lightRadius !== base.fireflies.lightRadius}
+                onChange={lightRadius => setFireflies({ lightRadius })} onReset={() => setFireflies({ lightRadius: base.fireflies.lightRadius })}
+                hint={t("Alcance do brilho gradual que cada vagalume espalha em volta. 0: só o ponto do vagalume.")} />
+            )}
           </div>
           <label className="flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3" title={t("Cada cena toca a sua zona (Campo, Noite, Feira…). Desligado, só as Zonas do mapa tocam; fora delas não há percussão nem drone.")}>
             <span>{t("Zonas das cenas")}</span>
@@ -186,6 +235,10 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
             const { clouds: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: clouds ? { ...rest, clouds } : rest })
           }} />)}
+          {group(msg("Gaivotas"), <SeagullFields seagulls={layout.settings?.seagulls} onChange={seagulls => {
+            const { seagulls: _old, ...rest } = layout.settings ?? {}
+            onChange({ ...layout, settings: seagulls && seagulls.amount > 0 ? { ...rest, seagulls } : rest })
+          }} />)}
           {group(msg("Neve caindo"), <SnowfallFields snowfall={layout.settings?.snowfall} onChange={snowfall => {
             const { snowfall: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: snowfall ? { ...rest, snowfall } : rest })
@@ -199,12 +252,14 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
           <dt>{t("Limite do inventário")}</dt><dd className="font-bold">{itemsLabel}</dd>
           <dt>{t("Zoom")}</dt><dd className="font-bold">{zoomLabel(zoom)}</dd>
           <dt>{t("Brilho dos itens")}</dt><dd className="font-bold">{glow.amount ? `${glow.amount}%` : t("Desligado")}</dd>
+          <dt>{t("Vagalumes")}</dt><dd className="font-bold">{fireflies.amount ? (fireflies.lightRadius ? `${fireflies.amount} · ${fireflies.lightRadius} ${t("px")}` : String(fireflies.amount)) : t("Desligado")}</dd>
           <dt>{t("Zonas das cenas")}</dt><dd className="font-bold">{patioSceneMusic(layout.settings) ? t("Ligadas") : t("Desligadas")}</dd>
           <dt>{t("Céu")}</dt><dd className="font-bold">{layout.settings?.sky ? hourLabel(layout.settings.sky.hour) : t("Clássico")}</dd>
           <dt>{t("Dano entre jogadores")}</dt><dd className="font-bold">{patioPvp(layout.settings) ? t("Ligado") : t("Desligado")}</dd>
           <dt>{t("Fundo da Vila")}</dt><dd className="font-bold">{patioTemple(layout.settings) ? t("Sim") : t("Não")}</dd>
           <dt>{t("Lock")}</dt><dd className="font-bold">{layout.settings?.locked ? t("Travado") : t("Livre")}</dd>
           <dt>{t("Montanhas")}</dt><dd className="font-bold">{layout.settings?.mountains?.show === false ? t("Escondidas") : t("Visíveis")}</dd>
+          <dt>{t("Gaivotas")}</dt><dd className="font-bold">{layout.settings?.seagulls?.amount ? `${layout.settings.seagulls.amount}%` : t("Desligado")}</dd>
         </dl>
       )}
       <SaveToGameButton part="settings" save={() => saveDefaultPatioSettings(layout.settings, screens)} onRevert={canEdit ? revert : undefined} className="justify-end px-4 py-3" />

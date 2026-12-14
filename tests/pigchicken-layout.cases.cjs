@@ -465,10 +465,15 @@ test('the old Chão da Vila becomes the first ground element, keeping an edited 
   assert.equal(L.defaultLayout().elements[0].id, 'village-ground')
 })
 
-test('grounds and walls: eight biomes (including Ilha flutuante), three walls, hard by default and an outline that survives storage', () => {
+test('grounds and walls: eleven biomes (including Ilha flutuante and 3 gouache ridges), three walls, hard by default and an outline that survives storage', () => {
   const S = loadTs('lib/pigchicken/surfaces.ts')
-  assert.equal(S.GROUND_BIOMES.length, 8)
+  assert.equal(S.GROUND_BIOMES.length, 11)
   assert.equal(S.WALL_STYLES.length, 3)
+  for (const gStyle of ['gouachePink', 'gouachePeach', 'gouacheOrange']) {
+    assert.equal(S.isGouacheSurface(gStyle), true)
+    assert.ok(S.defaultSurface('ground', gStyle).points.length >= 6)
+  }
+  assert.equal(S.isGouacheSurface('meadow'), false)
   for (const style of S.GROUND_BIOMES) {
     const el = L.createElement('ground', 400, 600, { surface: S.defaultSurface('ground', style) })
     assert.equal(el.params.surface.style, style)
@@ -514,6 +519,34 @@ test('Catavento (windmill): defaults, clamping, styles, parallax depth support a
   assert.equal(el.w, W.WINDMILL_SIZE.w)
   assert.equal(el.h, W.WINDMILL_SIZE.h)
   assert.equal(L.canHaveDepth('windmill'), true)
+  assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(el))), el)
+})
+
+test('Farol (lighthouse): defaults, clamping, optical metrics, beam reach, parallax depth and layout round-trip', () => {
+  const F = loadTs('lib/pigchicken/lighthouse.ts')
+  const d = F.defaultLighthouse()
+  assert.deepEqual(d, { intensity: 100, speed: 45 })
+  assert.deepEqual(F.normalizeLighthouse(null), d)
+  assert.deepEqual(F.normalizeLighthouse({ intensity: 999, speed: -999 }), { intensity: 200, speed: -180 })
+  assert.deepEqual(F.normalizeLighthouse({ intensity: -20, speed: 500 }), { intensity: 0, speed: 180 })
+  assert.deepEqual(F.normalizeLighthouse({ intensity: 140, speed: -60 }), { intensity: 140, speed: -60 })
+  // optical curve: 0 turns beam off; higher intensity increases opacity and reach smoothly
+  const off = F.lighthouseBeamMetrics(0)
+  const mid = F.lighthouseBeamMetrics(100)
+  const hi = F.lighthouseBeamMetrics(200)
+  assert.equal(off.on, false)
+  assert.equal(off.beamOpacity, 0)
+  assert.equal(F.lighthouseBeamReach(200, 0), 0)
+  assert.equal(mid.on, true)
+  assert.ok(hi.reachScale > mid.reachScale)
+  assert.ok(hi.beamOpacity >= mid.beamOpacity)
+  assert.ok(F.lighthouseBeamReach(200, 200) > F.lighthouseBeamReach(200, 100))
+  const el = L.createElement('lighthouse', 600, 500)
+  assert.equal(el.w, F.LIGHTHOUSE_SIZE.w)
+  assert.equal(el.h, F.LIGHTHOUSE_SIZE.h)
+  assert.equal(L.canHaveDepth('lighthouse'), true)
+  assert.equal(L.isDecorOnly(el), false)
+  assert.equal(L.isDecorOnly({ ...el, depth: 0.5 }), true)
   assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(el))), el)
 })
 
@@ -631,11 +664,12 @@ test('the Pátio settings (Sun panel) travel with the layout and are clamped', (
   const saved = L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [], settings: { screens: 2, height: 1500 } })
   assert.deepEqual(saved.settings, { screens: 2, height: 1500 })
   assert.deepEqual(L.normalizeLayout(JSON.parse(JSON.stringify(saved))).settings, saved.settings)
-  assert.deepEqual(L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [], settings: { screens: 99, height: 99999 } }).settings, { screens: 8, height: 8000 })
+  assert.deepEqual(L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [], settings: { screens: 99, height: 99999 } }).settings, { screens: 8, height: 99999 })
+  assert.deepEqual(L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [], settings: { screens: 0, height: 10 } }).settings, { screens: 1, height: 400 })
   assert.equal(L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [] }).settings, undefined)
-  // things may sit up to the tallest ceiling allowed
-  const high = L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [{ id: 'p', kind: 'platform', x: 100, y: -6000, w: 200, h: 40, rot: 0, layer: 'scene' }] })
-  assert.equal(high.elements[0].y, -6000)
+  // things may sit at tall vertical map heights without being clamped at the old 8000-unit cap
+  const high = L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [{ id: 'p', kind: 'platform', x: 100, y: -25000, w: 200, h: 40, rot: 0, layer: 'scene' }] })
+  assert.equal(high.elements[0].y, -25000)
 })
 
 test('every Pátio has exactly one entry portal: moved and kept, never duplicated, and alone in an empty Pátio', () => {

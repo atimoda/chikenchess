@@ -8,16 +8,18 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { followParallax, holdLayer, onCameraMove, watchCameraRegion } from "@/lib/pigchicken/live-camera"
 import { WORLD_GROUND_Y, WORLD_TOP } from "@/lib/pigchicken/world"
-import { classicLook, mix, skyGradient, skyRadial, type SkyLook } from "@/lib/pigchicken/sky"
+import { classicLook, mix, skyGradient, skyRadial, type SkyLook, type SkyTexStyle } from "@/lib/pigchicken/sky"
 import { FOREST_DEFAULT, forestDraw, type ForestParams } from "@/lib/pigchicken/forest"
 import { trees } from "@/lib/pigchicken/forest-draw"
 import { MOUNTAINS_DEFAULT, MOUNTAIN_LIFT, MOUNTAIN_OUTLINE_PX, type MountainParams } from "@/lib/pigchicken/mountains"
 import { rng, shadeFaces, snowRegion } from "@/lib/pigchicken/mountain-draw"
 import { BACKDROP_BOTTOM, BACKDROP_PAD_L, BACKDROP_PAD_R, CLOUD_DEPTH, backdropLayerTop, FOREST_FAR, FOREST_NEAR, MOUNTAIN_RANGES, SUN_DEPTH, backdropCopies, backdropLayerW, rangeRidge, type BackdropLayerId } from "@/lib/pigchicken/backdrop-layers"
-import { cloudReach, cumulusClouds, softClouds, type CloudShape } from "@/lib/pigchicken/cloud-draw"
+import { cloudReach, cumulusClouds, gouacheClouds, softClouds, type CloudShape } from "@/lib/pigchicken/cloud-draw"
 import { CLOUDS_DEFAULT, type CloudParams } from "@/lib/pigchicken/clouds"
 import type { SnowfallParams } from "@/lib/pigchicken/snowfall"
 import { Snowfall } from "./snowfall"
+import type { SeagullParams } from "@/lib/pigchicken/seagulls"
+import { Seagulls } from "./seagulls"
 import { auroraOpacity, type AuroraParams } from "@/lib/pigchicken/aurora"
 import { AuroraLayer } from "./aurora"
 import { skylineDepth, type SkylineParams, type SkylineRow } from "@/lib/pigchicken/skyline"
@@ -28,13 +30,87 @@ const G = WORLD_GROUND_Y
 const BOTTOM = BACKDROP_BOTTOM, PAD_L = BACKDROP_PAD_L, PAD_R = BACKDROP_PAD_R
 const layerW = backdropLayerW
 
-// the sky's texture: a soft grain with long horizontal streaks, made once per strength, streaks and grain (0.5 is
-// the usual mix) as a small tile
-function useSkyTexture(strength: number, streak = 0.5, grain = 0.5) {
+// the sky's texture: either soft horizontal streaks & grain ('grain'), or seamless swirling gouache brushstrokes &
+// sponged paint dabs ('gouache'), made once per strength, streaks, grain and style as a small tile
+function useSkyTexture(strength: number, streak = 0.5, grain = 0.5, style: SkyTexStyle = "grain") {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     if (strength <= 0) { setUrl(null); return }
     const c = document.createElement("canvas")
+    if (style === "gouache") {
+      const S = 256
+      c.width = S; c.height = S
+      const ctx = c.getContext("2d")
+      if (!ctx) return
+      const r = rng(131)
+      // Neutral mid-grey base so soft-light/overlay/multiply/screen blend cleanly
+      ctx.fillStyle = "rgb(128,128,128)"
+      ctx.fillRect(0, 0, S, S)
+
+      // Helper to paint wrapped across tile borders for seamless repetition
+      const wrapped = (draw: (ox: number, oy: number) => void) => {
+        for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) draw(ox, oy)
+      }
+
+      // 1. Broad curving gouache brushstrokes with visible bristle ridges (controlled by streak)
+      if (streak > 0.01) {
+        const arcCount = Math.round(14 + streak * 26)
+        ctx.lineCap = "round"
+        for (let i = 0; i < arcCount; i++) {
+          const cx = r() * S, cy = r() * S
+          const rad = 28 + r() * 78
+          const a0 = r() * Math.PI * 2
+          const sweep = (0.45 + r() * 1.15) * (r() < 0.5 ? 1 : -1)
+          const bright = r() < 0.58
+          const baseVal = bright ? 215 + Math.round(r() * 40) : 45 + Math.round(r() * 40)
+          const alpha = (0.06 + r() * 0.14) * streak
+          const bristles = 3 + Math.floor(r() * 4)
+          for (let b = 0; b < bristles; b++) {
+            const dr = (b - (bristles - 1) / 2) * (2.6 + r() * 2.2)
+            const lw = 1.6 + r() * 3.4
+            ctx.strokeStyle = `rgba(${baseVal},${baseVal},${baseVal},${(alpha * (0.65 + r() * 0.5)).toFixed(3)})`
+            ctx.lineWidth = lw
+            wrapped((ox, oy) => {
+              ctx.beginPath()
+              ctx.arc(cx + ox, cy + oy, Math.max(6, rad + dr), a0, a0 + sweep, sweep < 0)
+              ctx.stroke()
+            })
+          }
+        }
+      }
+
+      // 2. Sponged / dabbed gouache paint texture & subtle paper tooth (controlled by grain)
+      if (grain > 0.01) {
+        const dabCount = Math.round(65 + grain * 150)
+        for (let i = 0; i < dabCount; i++) {
+          const x = r() * S, y = r() * S
+          const rx = 4 + r() * 15, ry = 3 + r() * 11, rot = r() * Math.PI
+          const v = r() < 0.52 ? 195 + Math.round(r() * 60) : 55 + Math.round(r() * 45)
+          const a = (0.045 + r() * 0.11) * grain
+          ctx.fillStyle = `rgba(${v},${v},${v},${a.toFixed(3)})`
+          wrapped((ox, oy) => {
+            ctx.beginPath()
+            ctx.ellipse(x + ox, y + oy, rx, ry, rot, 0, Math.PI * 2)
+            ctx.fill()
+          })
+        }
+      }
+
+      // 3. Apply overall strength alpha + fine tactile paint grain
+      const img = ctx.getImageData(0, 0, S, S)
+      const alphaScale = Math.min(1, strength) * 0.72
+      const fine = grain * 26
+      for (let i = 0; i < img.data.length; i += 4) {
+        const n = (r() - 0.5) * fine
+        const v = Math.max(0, Math.min(255, img.data[i] + n))
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v
+        img.data[i + 3] = Math.round(255 * alphaScale)
+      }
+      ctx.putImageData(img, 0, 0)
+      setUrl(c.toDataURL())
+      return
+    }
+
     c.width = 256; c.height = 128
     const ctx = c.getContext("2d")
     if (!ctx) return
@@ -55,7 +131,7 @@ function useSkyTexture(strength: number, streak = 0.5, grain = 0.5) {
     }
     ctx.putImageData(img, 0, 0)
     setUrl(c.toDataURL())
-  }, [strength, streak, grain])
+  }, [strength, streak, grain, style])
   return url
 }
 
@@ -104,30 +180,40 @@ function Layer({ p, w, id, top = 0, copies = 0, repeat, children }: { p: number;
 // sun: where the light comes from, in the layer's own units: every puff is lit on that side and shaded on the other.
 // blur: the soft edge, in units. fray: how far a noise pushes the outline around (Desfiado), in units, and grain:
 // that noise's size. wind: the drift's speed (0 holds the cloud still)
-function Cloud({ c, id, lit, shade, wind = 1, sun, blur, fray = 0, grain = 1 }: { c: CloudShape; id: string; lit: string; shade: string; wind?: number; sun: [number, number]; blur: number; fray?: number; grain?: number }) {
+function Cloud({ c, id, lit, shade, wind = 1, sun, blur, fray = 0, grain = 1, gouache = false }: { c: CloudShape; id: string; lit: string; shade: string; wind?: number; sun: [number, number]; blur: number; fray?: number; grain?: number; gouache?: boolean }) {
   const ref = useRef<SVGSVGElement>(null)
-  const reach = cloudReach(c), pad = Math.ceil(blur * 3 + fray * 0.5) + 2
+  const reach = cloudReach(c), pad = Math.ceil(blur * 3 + fray * 0.6 + (gouache ? 14 : 0)) + 2
   const x = c.x + reach.l - pad, y = c.y - c.top - pad, w = reach.r - reach.l + pad * 2, h = c.top + c.bottom + pad * 2
   useEffect(() => ref.current ? watchCameraRegion(ref.current, { x: -PAD_L + x - c.drift, y, w: w + c.drift * 2, h }, CLOUD_DEPTH, true) : undefined, [x, y, w, h, c.drift])
   const dx = sun[0] - c.x, dy = sun[1] - c.y, far = Math.hypot(dx, dy) || 1, lx = dx / far, ly = dy / far
+  const mid = mix(lit, shade, 0.35)
+  const hasFilter = blur > 0 || fray > 0 || gouache
   return <svg ref={ref} className={wind > 0 ? "px-cloud absolute" : "absolute"} viewBox={`${x} ${y} ${w} ${h}`}
     style={{ left: x, top: y, width: w, height: h, opacity: c.o, willChange: wind > 0 ? "transform" : undefined, ["--d" as string]: `${(c.drift / Math.max(wind, 0.05)).toFixed(1)}s`, ["--a" as string]: `${c.drift}px` }}>
     <defs>
-      {(blur > 0 || fray > 0) && <filter id={`${id}-b`} filterUnits="userSpaceOnUse" x={x} y={y} width={w} height={h} colorInterpolationFilters="sRGB">
-        {fray > 0 && <>
+      {hasFilter && <filter id={`${id}-b`} filterUnits="userSpaceOnUse" x={x} y={y} width={w} height={h} colorInterpolationFilters="sRGB">
+        {gouache ? <>
+          <feTurbulence type="fractalNoise" baseFrequency={(0.055 / Math.max(0.5, grain)).toFixed(5)} numOctaves={3} seed={(c.dabs?.length ?? 5) + 17} result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale={Math.max(8, fray * 0.55)} xChannelSelector="R" yChannelSelector="G" />
+        </> : fray > 0 && <>
           <feTurbulence type="fractalNoise" baseFrequency={(0.011 / grain).toFixed(5)} numOctaves={3} seed={c.puffs.length + 3} result="n" />
           <feDisplacementMap in="SourceGraphic" in2="n" scale={fray} xChannelSelector="R" yChannelSelector="G" />
         </>}
-        {blur > 0 && <feGaussianBlur stdDeviation={blur} />}
+        {blur > 0 && <feGaussianBlur stdDeviation={gouache ? blur * 0.45 : blur} />}
       </filter>}
       {/* a puff: its lit face toward the sun, the shade round its far rim */}
       {c.puffs.length > 0 && <radialGradient id={`${id}-p`} cx={0.5 + lx * 0.12} cy={0.5 + ly * 0.12} r={0.68} fx={0.5 + lx * 0.34} fy={0.5 + ly * 0.34}>
         <stop offset="0" stopColor={lit} /><stop offset="0.45" stopColor={mix(lit, shade, 0.38)} /><stop offset="0.9" stopColor={shade} />
       </radialGradient>}
     </defs>
-    <g filter={blur > 0 || fray > 0 ? `url(#${id}-b)` : undefined}>
-      {c.lobes.map((l, k) => <ellipse key={k} cx={c.x + l.dx} cy={c.y + l.dy} rx={l.rx} ry={l.ry} fill={l.shade ? shade : lit} />)}
+    <g filter={hasFilter ? `url(#${id}-b)` : undefined}>
+      {c.lobes.map((l, k) => <ellipse key={k} cx={c.x + l.dx} cy={c.y + l.dy} rx={l.rx} ry={l.ry} fill={l.shade ? shade : lit} opacity={gouache ? 0.55 : undefined} />)}
       {c.puffs.map((p, k) => <circle key={k} cx={c.x + p.dx} cy={c.y + p.dy} r={p.r} fill={`url(#${id}-p)`} />)}
+      {c.dabs?.map((d, k) => (
+        <ellipse key={k} cx={c.x + d.dx} cy={c.y + d.dy} rx={d.rx} ry={d.ry}
+          transform={`rotate(${d.rot} ${c.x + d.dx} ${c.y + d.dy})`}
+          fill={d.tone === 0 ? lit : d.tone === 1 ? mid : shade} opacity={d.o} />
+      ))}
     </g>
   </svg>
 }
@@ -185,14 +271,15 @@ function SkylineArt({ s, row, w, look, id, haze }: { s: SkylineShapes; row: Skyl
   </>
 }
 
-// mountains: Configurações do Pátio → Montanhas (shape, snow, tint); their light and haze come from the sky
-// clouds: Configurações do Pátio → Nuvens (amount, size, height, softness, wind, tint…); snowfall: → Neve caindo;
+// mountains: Configurações do Pátio → Montanhas (shape, snow, tint, gouache); their light and haze come from the sky
+// clouds: Configurações do Pátio → Nuvens (amount, size, height, softness, wind, tint, kind…); snowfall: → Neve caindo;
+// seagulls: → Gaivotas (flocks flapping across the sky);
 // aurora: → Aurora (curtains of light at the sun's depth, behind the clouds); forest: → Mata (each tree line's
 // density, size, pines, shape and tint; Céu e luz → Mata still hides both)
 // skyline: → Prédios (rows of buildings, each at its own depth among the ranges and the tree lines)
 // bare: "Qualidade e efeitos gráficos" Baixíssima (outside the Modo editor): only the sky, without its texture; the sun,
-// stars, moon, aurora, clouds, ranges, buildings, tree lines and snowfall are left out
-export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTop = WORLD_TOP, look = CLASSIC, mountains = MOUNTAINS_DEFAULT, forest = FOREST_DEFAULT, clouds: cloudSet = CLOUDS_DEFAULT, snowfall, aurora, skyline, zoomMin = 0.5, bare = false }: { worldW: number; worldTop?: number; look?: SkyLook; mountains?: MountainParams; forest?: ForestParams; clouds?: CloudParams; snowfall?: SnowfallParams; aurora?: AuroraParams; skyline?: SkylineParams; zoomMin?: number; bare?: boolean }) {
+// stars, moon, aurora, clouds, seagulls, ranges, buildings, tree lines and snowfall are left out
+export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTop = WORLD_TOP, look = CLASSIC, mountains = MOUNTAINS_DEFAULT, forest = FOREST_DEFAULT, clouds: cloudSet = CLOUDS_DEFAULT, snowfall, seagulls, aurora, skyline, zoomMin = 0.5, bare = false }: { worldW: number; worldTop?: number; look?: SkyLook; mountains?: MountainParams; forest?: ForestParams; clouds?: CloudParams; snowfall?: SnowfallParams; seagulls?: SeagullParams; aurora?: AuroraParams; skyline?: SkylineParams; zoomMin?: number; bare?: boolean }) {
   // zoomed out far enough to see the whole world, the layers repeat past their ends
   const copies = (p: number) => backdropCopies(worldW, p, zoomMin)
   const wSun = layerW(worldW, SUN_DEPTH), wCloud = layerW(worldW, CLOUD_DEPTH)
@@ -206,7 +293,9 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
   const { size: cSize, height: cHeight, spread: cSpread, shape: cShape, kind: cKind, puffs: cPuffs, detail: cDetail } = cloudSet
   const cloudList = useMemo(() => cKind === "cumulus"
     ? cumulusClouds(wCloud, 11 + cShape * 131, cSize / 100, cHeight / 100, cSpread / 100, cPuffs / 100, cDetail / 100)
-    : softClouds(wCloud, 11 + cShape * 131, cSize / 100, cHeight / 100, cSpread / 100), [wCloud, cSize, cHeight, cSpread, cShape, cKind, cPuffs, cDetail])
+    : cKind === "gouache"
+      ? gouacheClouds(wCloud, 11 + cShape * 131, cSize / 100, cHeight / 100, cSpread / 100, cPuffs / 100, cDetail / 100)
+      : softClouds(wCloud, 11 + cShape * 131, cSize / 100, cHeight / 100, cSpread / 100), [wCloud, cSize, cHeight, cSpread, cShape, cKind, cPuffs, cDetail])
   const { show, ranges: rangeCount, height, lift, rough, snow, snowEdge, shape, peak, shadeStyle, snowPeaks, snowStyle, snowSide } = mountains
   const ranges = useMemo(() => !show ? [] : RANGES.slice(0, rangeCount).map((r, i) => {
     const w = layerW(worldW, r.p), seed = r.seed + shape * 101, up = lift * MOUNTAIN_LIFT.unit
@@ -226,7 +315,7 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
   const skyShade = cloudSet.tintAmount > 0 ? mix(look.clouds.shade, cloudSet.tint, cloudSet.tintAmount / 200) : look.clouds.shade
   const cloudShade = mix(cloudLit, cloudSet.shadeTintAmount > 0 ? mix(skyShade, cloudSet.shadeTint, cloudSet.shadeTintAmount / 100) : skyShade, cloudSet.volume / 100)
   const cloudAlpha = look.clouds.opacity * cloudSet.opacity / 100
-  const texture = useSkyTexture(bare ? 0 : look.texture, look.textureLook.streak, look.textureLook.grain)
+  const texture = useSkyTexture(bare ? 0 : look.texture, look.textureLook.streak, look.textureLook.grain, look.textureLook.style)
   const { treeFar, treeNear } = shapes
   const amount = cloudSet.amount / 100
   const shownClouds = cloudList.map((c, i) => ({ c, i })).filter(({ i }) => amount >= 1 || ((i * 0.618) % 1) < amount)
@@ -267,8 +356,11 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
     <div aria-hidden="true" className="absolute inset-0">
       {sky}
       {texture && <div className="absolute" style={{
-        left: -PAD_L - 4000, width: worldW + PAD_L + PAD_R + 8000, top: -1600, height: G + 1600,
-        backgroundImage: `url(${texture})`, backgroundSize: `${Math.round(1024 * look.textureLook.scale)}px ${Math.round(256 * look.textureLook.scale)}px`,
+        left: -PAD_L - 4000, width: worldW + PAD_L + PAD_R + 8000, top: Math.min(-1600, worldTop), height: G - Math.min(-1600, worldTop),
+        backgroundImage: `url(${texture})`,
+        backgroundSize: look.textureLook.style === "gouache"
+          ? `${Math.round(512 * look.textureLook.scale)}px ${Math.round(512 * look.textureLook.scale)}px`
+          : `${Math.round(1024 * look.textureLook.scale)}px ${Math.round(256 * look.textureLook.scale)}px`,
         mixBlendMode: look.textureLook.blend as React.CSSProperties["mixBlendMode"],
       }} />}
       <Layer p={SUN_DEPTH} w={wSun} id="sun" top={sunTop} copies={look.stars > 0 && starPath ? copies(SUN_DEPTH) : 0} repeat="px-layer-sun-stars">
@@ -294,6 +386,15 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
             <stop offset="0.5" stopColor={look.horizon} stopOpacity={0.25} />
             <stop offset="1" stopColor={look.horizon} stopOpacity="0" />
           </radialGradient>
+          {look.sun.style === "gouache" && <>
+            <filter id="px-sun-gouache" x="-18%" y="-18%" width="136%" height="136%" colorInterpolationFilters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.048" numOctaves={3} seed={19} result="n" />
+              <feDisplacementMap in="SourceGraphic" in2="n" scale={Math.max(4, look.sun.r * 0.12)} xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+            <clipPath id="px-sun-clip">
+              <circle cx={sunX} cy={look.sun.y} r={look.sun.r * (1 + look.sun.soft * 0.35)} />
+            </clipPath>
+          </>}
         </defs>
         {look.stars > 0 && starPath && <g id="px-layer-sun-stars"><path d={starPath} fill="#f4f1ff" opacity={look.stars * 0.85} /></g>}
         {look.horizonGlow > 0 && <ellipse cx={sunX} cy={860} rx={1700 * look.sun.glowSize} ry={420 * Math.sqrt(look.sun.glowSize)} fill="url(#px-horizon)" opacity={look.horizonGlow} />}
@@ -304,7 +405,22 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
         </>}
         {look.sun.opacity > 0 && <>
           <circle cx={sunX} cy={look.sun.y} r={sunGlowR} fill="url(#px-sun)" opacity={look.sun.opacity} />
-          {look.sun.soft > 0
+          {look.sun.style === "gouache" ? (
+            <g filter="url(#px-sun-gouache)" opacity={0.95 * look.sun.opacity}>
+              {look.sun.soft > 0
+                ? <circle cx={sunX} cy={look.sun.y} r={look.sun.r * (1 + look.sun.soft * 1.4)} fill="url(#px-disc)" />
+                : <circle cx={sunX} cy={look.sun.y} r={look.sun.r} fill={look.sun.color} />}
+              {/* Impasto hand-painted brush strokes across the sun disc */}
+              <g clipPath="url(#px-sun-clip)" fill="none" strokeLinecap="round">
+                <path d={`M${sunX - look.sun.r * 0.78} ${look.sun.y - look.sun.r * 0.25}Q${sunX} ${look.sun.y - look.sun.r * 0.56} ${sunX + look.sun.r * 0.8} ${look.sun.y - look.sun.r * 0.12}`} stroke={mix(look.sun.color, "#ffffff", 0.55)} strokeWidth={look.sun.r * 0.22} opacity="0.55" />
+                <path d={`M${sunX - look.sun.r * 0.82} ${look.sun.y + look.sun.r * 0.28}Q${sunX + look.sun.r * 0.08} ${look.sun.y - look.sun.r * 0.06} ${sunX + look.sun.r * 0.76} ${look.sun.y + look.sun.r * 0.34}`} stroke={mix(look.sun.color, look.stops[0].color, 0.2)} strokeWidth={look.sun.r * 0.18} opacity="0.34" />
+                <path d={`M${sunX - look.sun.r * 0.45} ${look.sun.y - look.sun.r * 0.72}Q${sunX - look.sun.r * 0.1} ${look.sun.y + look.sun.r * 0.05} ${sunX - look.sun.r * 0.52} ${look.sun.y + look.sun.r * 0.7}`} stroke={mix(look.sun.color, "#ffffff", 0.65)} strokeWidth={look.sun.r * 0.16} opacity="0.48" />
+                <path d={`M${sunX + look.sun.r * 0.32} ${look.sun.y - look.sun.r * 0.75}Q${sunX + look.sun.r * 0.52} ${look.sun.y} ${sunX + look.sun.r * 0.22} ${look.sun.y + look.sun.r * 0.75}`} stroke={mix(look.sun.color, look.stops[0].color, 0.18)} strokeWidth={look.sun.r * 0.15} opacity="0.28" />
+                <ellipse cx={sunX - look.sun.r * 0.18} cy={look.sun.y - look.sun.r * 0.14} rx={look.sun.r * 0.46} ry={look.sun.r * 0.26} transform={`rotate(-22 ${sunX} ${look.sun.y})`} fill={mix(look.sun.color, "#ffffff", 0.6)} opacity="0.32" />
+                <circle cx={sunX} cy={look.sun.y} r={look.sun.r * 0.94} stroke={mix(look.sun.color, "#ffffff", 0.7)} strokeWidth={look.sun.r * 0.09} opacity="0.52" />
+              </g>
+            </g>
+          ) : look.sun.soft > 0
             ? <circle cx={sunX} cy={look.sun.y} r={look.sun.r * (1 + look.sun.soft * 1.4)} fill="url(#px-disc)" opacity={0.9 * look.sun.opacity} />
             : <circle cx={sunX} cy={look.sun.y} r={look.sun.r} fill={look.sun.color} opacity={0.9 * look.sun.opacity} />}
         </>}
@@ -318,7 +434,8 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
         `}</style>
         {shownClouds.map(({ c, i }) => <Cloud key={i} id={`px-c${i}`} c={cloudAlpha > 1 ? { ...c, o: Math.min(0.95, c.o * cloudAlpha) } : c} lit={cloudLit} shade={cloudShade} wind={cloudSet.wind / 100}
           sun={[sunX, look.sun.y]} blur={cloudSet.soft * 0.1 * Math.max(0.6, cSize / 100)}
-          fray={cKind === "cumulus" ? cDetail * 0.9 * Math.pow(cSize / 100, 0.8) : 0} grain={Math.sqrt(Math.max(0.3, cSize / 100))} />)}
+          fray={cKind === "cumulus" || cKind === "gouache" ? cDetail * 0.9 * Math.pow(cSize / 100, 0.8) : 0}
+          grain={Math.sqrt(Math.max(0.3, cSize / 100))} gouache={cKind === "gouache"} />)}
       </CloudLayer>}
       {[...ranges.map(r => {
         const fill = rangeFill(r.p)
@@ -326,24 +443,50 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
         const lit = mix(fill, mix("#ffffff", look.clouds.lit, 0.4), 0.8)
         const snowFill = mountains.snowTintAmount > 0 ? mix(lit, mountains.snowTint, mountains.snowTintAmount / 100) : lit
         const g = mountains.gradient / 100
+        const mg = mountains.gouache / 100
+        const dabHi = mix(fill, "#ffffff", 0.34), dabLo = mix(fill, "#000000", 0.22)
         return { p: r.p, node: (
-          <Layer key={r.i} p={r.p} w={r.w} id={`range${r.i}` as BackdropLayerId} copies={copies(r.p)} top={backdropLayerTop(r.top - mountains.outline / 100 * MOUNTAIN_OUTLINE_PX)}>
+          <Layer key={r.i} p={r.p} w={r.w} id={`range${r.i}` as BackdropLayerId} copies={copies(r.p)} top={backdropLayerTop(r.top - mountains.outline / 100 * MOUNTAIN_OUTLINE_PX - mg * 14)}>
            <g opacity={mountains.opacity < 100 ? mountains.opacity / 100 : undefined}>
-            {/* Degradê: darker at the tops, lighter at the feet */}
-            {g > 0 && <defs><linearGradient id={`px-mg${r.i}`} gradientUnits="userSpaceOnUse" x1="0" y1={r.top} x2="0" y2={r.base}>
-              <stop offset="0" stopColor={mix(fill, "#000000", g * 0.3)} /><stop offset="1" stopColor={mix(fill, "#ffffff", g * 0.45)} />
-            </linearGradient></defs>}
-            <path d={r.d} fill={g > 0 ? `url(#px-mg${r.i})` : fill} />
-            {mountains.shade > 0 && r.shade && <path d={r.shade} fill={mix(fill, "#000000", mountains.shade / 100 * 0.4)} opacity={g > 0 ? 0.85 : undefined} />}
-            {r.snow && <>
-              <defs><clipPath id={`px-snow${r.i}`}><path d={r.snow} /></clipPath></defs>
-              <g clipPath={`url(#px-snow${r.i})`}>
-                <path d={r.d} fill={snowFill} />
-                {/* the snow's shaded faces: bluish, toward the range's own colour */}
-                {mountains.snowShade > 0 && r.shade && <path d={r.shade} fill={mix(snowFill, mix(fill, "#6f86c0", 0.5), mountains.snowShade / 100 * 0.6)} />}
-              </g>
-            </>}
-            {mountains.outline > 0 && <path d={r.line} fill="none" stroke={mountains.outlineColor} strokeWidth={mountains.outline / 100 * MOUNTAIN_OUTLINE_PX} strokeLinejoin="round" />}
+            <defs>
+              {/* Degradê: darker at the tops, lighter at the feet */}
+              {g > 0 && <linearGradient id={`px-mg${r.i}`} gradientUnits="userSpaceOnUse" x1="0" y1={r.top} x2="0" y2={r.base}>
+                <stop offset="0" stopColor={mix(fill, "#000000", g * 0.3)} /><stop offset="1" stopColor={mix(fill, "#ffffff", g * 0.45)} />
+              </linearGradient>}
+              {mg > 0 && <>
+                <filter id={`px-mgf${r.i}`} x="-2%" y="-4%" width="104%" height="108%" colorInterpolationFilters="sRGB">
+                  <feTurbulence type="fractalNoise" baseFrequency="0.045 0.065" numOctaves={3} seed={r.i * 19 + 5} result="n" />
+                  <feDisplacementMap in="SourceGraphic" in2="n" scale={4 + mg * 12} xChannelSelector="R" yChannelSelector="G" />
+                </filter>
+                <pattern id={`px-mgp${r.i}`} patternUnits="userSpaceOnUse" width={124} height={104}>
+                  <ellipse cx="20" cy="18" rx="18" ry="9" transform="rotate(-14 20 18)" fill={dabHi} opacity={(0.45 * mg).toFixed(2)} />
+                  <ellipse cx="70" cy="22" rx="19" ry="10" transform="rotate(13 70 22)" fill={dabLo} opacity={(0.38 * mg).toFixed(2)} />
+                  <ellipse cx="108" cy="16" rx="15" ry="8" transform="rotate(-18 108 16)" fill={dabHi} opacity={(0.4 * mg).toFixed(2)} />
+                  <ellipse cx="42" cy="54" rx="20" ry="10" transform="rotate(15 42 54)" fill={dabHi} opacity={(0.42 * mg).toFixed(2)} />
+                  <ellipse cx="92" cy="60" rx="18" ry="9.5" transform="rotate(-10 92 60)" fill={dabLo} opacity={(0.36 * mg).toFixed(2)} />
+                  <ellipse cx="18" cy="86" rx="16" ry="8.5" transform="rotate(12 18 86)" fill={dabLo} opacity={(0.34 * mg).toFixed(2)} />
+                  <ellipse cx="66" cy="88" rx="21" ry="10" transform="rotate(-11 66 88)" fill={dabHi} opacity={(0.4 * mg).toFixed(2)} />
+                  <circle cx="32" cy="34" r="6" fill={dabHi} opacity={(0.35 * mg).toFixed(2)} />
+                  <circle cx="84" cy="38" r="5.5" fill={dabHi} opacity={(0.32 * mg).toFixed(2)} />
+                  <circle cx="54" cy="70" r="5" fill={dabLo} opacity={(0.32 * mg).toFixed(2)} />
+                </pattern>
+              </>}
+            </defs>
+            <g filter={mg > 0 ? `url(#px-mgf${r.i})` : undefined}>
+              <path d={r.d} fill={g > 0 ? `url(#px-mg${r.i})` : fill} />
+              {mg > 0 && <path d={r.d} fill={`url(#px-mgp${r.i})`} />}
+              {mountains.shade > 0 && r.shade && <path d={r.shade} fill={mix(fill, "#000000", mountains.shade / 100 * 0.4)} opacity={g > 0 ? 0.85 : undefined} />}
+              {r.snow && <>
+                <defs><clipPath id={`px-snow${r.i}`}><path d={r.snow} /></clipPath></defs>
+                <g clipPath={`url(#px-snow${r.i})`}>
+                  <path d={r.d} fill={snowFill} />
+                  {mg > 0 && <path d={r.d} fill={`url(#px-mgp${r.i})`} opacity="0.55" />}
+                  {/* the snow's shaded faces: bluish, toward the range's own colour */}
+                  {mountains.snowShade > 0 && r.shade && <path d={r.shade} fill={mix(snowFill, mix(fill, "#6f86c0", 0.5), mountains.snowShade / 100 * 0.6)} />}
+                </g>
+              </>}
+              {mountains.outline > 0 && <path d={r.line} fill="none" stroke={mountains.outlineColor} strokeWidth={mountains.outline / 100 * MOUNTAIN_OUTLINE_PX} strokeLinejoin="round" />}
+            </g>
            </g>
             {haze(r.w, `px-h${r.i + 1}`, r.hazeTop, r.haze)}
           </Layer>
@@ -361,6 +504,7 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
           <path d={treeNear.trunks} fill={treeFill(1)} /><path d={treeNear.crowns} fill={treeFill(1)} />
         </Layer> },
       ] : [])].sort((a, b) => b.p - a.p).map(l => l.node)}
+      {seagulls && seagulls.amount > 0 && <Seagulls seagulls={seagulls} />}
       {snowfall && snowfall.amount > 0 && <Snowfall snow={snowfall} color={mix("#ffffff", look.clouds.lit, 0.25)} />}
     </div>
   )

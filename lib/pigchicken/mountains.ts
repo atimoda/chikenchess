@@ -25,6 +25,7 @@ export type MountainParams = {
   snow: number; snowEdge: number; snowShade: number; tint: string; tintAmount: number; shape: number
   peak: MountainPeakType; opacity: number; outline: number; outlineColor: string; gradient: number; shadeStyle: MountainShadeStyle
   snowPeaks: boolean; snowStyle: MountainSnowStyle; snowSide: number; snowTint: string; snowTintAmount: number
+  gouache: number
 }
 
 export const MOUNTAIN_PEAKS: { id: MountainPeakType; label: string }[] = [{ id: 'wave', label: msg("Ondulado") }, { id: 'sharp', label: msg("Pontudo") }, { id: 'geo', label: msg("Geométrico") }]
@@ -44,7 +45,7 @@ export const MOUNTAIN_SHAPES = 1000
 export const MOUNTAINS_DEFAULT: MountainParams = {
   show: true, ranges: 3, height: 100, lift: 0, rough: 100, shade: 0, snow: 0, snowEdge: 50, snowShade: 50, tint: '#6d7fa6', tintAmount: 0, shape: 0,
   peak: 'wave', opacity: 100, outline: 0, outlineColor: '#1b2433', gradient: 0, shadeStyle: 'slopes',
-  snowPeaks: true, snowStyle: 'tongues', snowSide: 0, snowTint: '#ffffff', snowTintAmount: 0,
+  snowPeaks: true, snowStyle: 'tongues', snowSide: 0, snowTint: '#ffffff', snowTintAmount: 0, gouache: 0,
 }
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -74,5 +75,6 @@ export function normalizeMountains(raw: unknown): MountainParams | undefined {
     snowSide: pct('snowSide'),
     snowTint: typeof r.snowTint === 'string' && HEX.test(r.snowTint) ? r.snowTint.toLowerCase() : d.snowTint,
     snowTintAmount: pct('snowTintAmount'),
+    gouache: pct('gouache'),
   }
 }

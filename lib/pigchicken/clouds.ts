@@ -5,8 +5,9 @@
 // spread: 0 (all at one height) to 100 (scattered up and down). opacity: 0 to 200%. soft: 0 (crisp) to 100 (blurry).
 // volume: 0 (flat) to 100 (the shaded underside). wind: 0 (still) to 300% of the usual drift. tint/tintAmount: a
 // colour mixed into them. shape: which drawing (Sortear forma).
-// kind: soft (flat, faint lobes) or cumulus (tall heaps of lit and shaded puffs); for cumulus, puffs (0 to 100) is
-// how many heaps each cloud has and detail (0 to 100) the small puffs that fray its outline.
+// kind: soft (flat, faint lobes), cumulus (tall heaps of lit and shaded puffs), or gouache (sponged/dabbed paint
+// clouds with organic frayed borders); for cumulus & gouache, puffs (0 to 100) sets how full/dense each cloud is and
+// detail (0 to 100) how frayed/sponged its edges are.
 // shadeTint/shadeTintAmount: the shade's own colour (0: the sky's). The drawing: lib/pigchicken/cloud-draw.ts.
 
 import { msg } from '../i18n'
@@ -15,8 +16,12 @@ export type CloudParams = {
   wind: number; tint: string; tintAmount: number; shape: number
   kind: CloudKind; puffs: number; detail: number; shadeTint: string; shadeTintAmount: number
 }
-export type CloudKind = 'soft' | 'cumulus'
-export const CLOUD_KINDS: { id: CloudKind; label: string }[] = [{ id: 'soft', label: msg("Suaves") }, { id: 'cumulus', label: msg("Cumulus") }]
+export type CloudKind = 'soft' | 'cumulus' | 'gouache'
+export const CLOUD_KINDS: { id: CloudKind; label: string }[] = [
+  { id: 'soft', label: msg("Suaves") },
+  { id: 'cumulus', label: msg("Cumulus") },
+  { id: 'gouache', label: msg("Guache") },
+]
 
 export const CLOUD_PCT = { min: 0, max: 100, step: 1 } as const
 export const CLOUD_SCALE = { min: 30, max: 600, step: 5 } as const

@@ -55,6 +55,8 @@ import { SurfacePoints } from "./surface-points"
 import { GROUND_BIOMES, ISLAND_DEFAULT_SIZE, ISLAND_SHAPE, SURFACE_STYLE_LABELS, WALL_STYLES, defaultSurface, surfaceStyles, type SurfaceParams } from "@/lib/pigchicken/surfaces"
 import { WINDMILL_BLADE_LABELS, WINDMILL_BLADE_STYLES, WINDMILL_LIMITS, WINDMILL_TOWER_LABELS, WINDMILL_TOWER_STYLES, defaultWindmill, type WindmillBladeStyle, type WindmillParams, type WindmillTowerStyle } from "@/lib/pigchicken/windmill"
 import { WindmillArt } from "./windmill-art"
+import { LIGHTHOUSE_LIMITS, defaultLighthouse, type LighthouseParams } from "@/lib/pigchicken/lighthouse"
+import { LighthouseArt } from "./lighthouse-art"
 import { offPaletteThumb, usePatioPlacement, type PatioPlacementHandlers } from "./use-patio-placement"
 import { MARK_PALETTE, markGlyph } from "@/lib/input-glyphs"
 import { InputGlyph } from "@/components/ui/input-glyph"
@@ -950,6 +952,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
       )}
       {el.kind === "building" && el.params.building && <BuildingFields building={el.params.building} onChange={(building, step) => set({ building }, step && `${step}:${el.id}`)} />}
       {el.kind === "windmill" && <WindmillFields windmill={el.params.windmill ?? defaultWindmill()} onEnd={endSlider} onChange={(windmill, step) => set({ windmill }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "lighthouse" && <LighthouseFields lighthouse={el.params.lighthouse ?? defaultLighthouse()} onEnd={endSlider} onChange={(lighthouse, step) => set({ lighthouse }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "balustrade" && el.params.balustrade && (
         <label className="flex items-center justify-between gap-3" title={tr("O piso de pedra do pátio, embaixo do muro")}>
           <span>{tr("Piso de pedra")}</span>
@@ -1286,6 +1289,37 @@ function WindmillFields({ windmill: wm, onChange, onEnd }: { windmill: WindmillP
   </div>
 }
 
+// a Farol (coastal striped lighthouse): light intensity and rotation speed
+function LighthouseFields({ lighthouse: lh, onChange, onEnd }: { lighthouse: LighthouseParams; onChange: (lh: LighthouseParams, step?: string) => void; onEnd?: () => void }) {
+  const tr = useT()
+  const set = (patch: Partial<LighthouseParams>, step?: string) => onChange({ ...lh, ...patch }, step)
+  return <div className="grid gap-field">
+    <div className="grid h-36 shrink-0 place-items-center overflow-hidden rounded-md border border-white/10 bg-gradient-to-b from-[#081326] via-[#0e1f3b] to-[#152947] p-2" aria-label={tr("Prévia")}>
+      <div className="relative h-32 w-[72px]"><LighthouseArt lighthouse={lh} beamScale={0.48} /></div>
+    </div>
+    <PatioRange
+      label={tr("Intensidade da luz")}
+      min={LIGHTHOUSE_LIMITS.intensity.min}
+      max={LIGHTHOUSE_LIMITS.intensity.max}
+      step={LIGHTHOUSE_LIMITS.intensity.step}
+      value={lh.intensity}
+      display={lh.intensity === 0 ? tr("Apagado") : `${lh.intensity}%`}
+      onChange={intensity => set({ intensity }, "lh-intensity")}
+      onEnd={onEnd}
+    />
+    <PatioRange
+      label={tr("Velocidade do giro")}
+      min={LIGHTHOUSE_LIMITS.speed.min}
+      max={LIGHTHOUSE_LIMITS.speed.max}
+      step={LIGHTHOUSE_LIMITS.speed.step}
+      value={lh.speed}
+      display={lh.speed === 0 ? tr("Parado") : `${lh.speed > 0 ? "+" : ""}${lh.speed}°/s`}
+      onChange={speed => set({ speed }, "lh-speed")}
+      onEnd={onEnd}
+    />
+  </div>
+}
+
 // ---------- the palette: drag an element onto the Pátio ----------
 // (`kit`: a lobby or a base of the match, many elements in one drag; `hint`: what the card's title says)
 type Entry = { key: string; kind: ElementKind; label: string; params?: ElementParams; size?: { w: number; h: number }; fmt?: [string, Record<string, string>]; kit?: MatchKit; hint?: string }
@@ -1300,7 +1334,10 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     ...GROUND_BIOMES.map(style => ({ key: `ground-${style}`, kind: "ground" as ElementKind, label: `Chão · ${SURFACE_STYLE_LABELS[style]}`, fmt: pf("Chão · {style}", { style: SURFACE_STYLE_LABELS[style] }), params: { surface: defaultSurface("ground", style) }, ...(style === "island" ? { size: { ...ISLAND_DEFAULT_SIZE } } : {}) })),
     ...WALL_STYLES.map(style => ({ key: `wall-${style}`, kind: "wall" as ElementKind, label: `Parede · ${SURFACE_STYLE_LABELS[style]}`, fmt: pf("Parede · {style}", { style: SURFACE_STYLE_LABELS[style] }), params: { surface: defaultSurface("wall", style) } })),
   ] },
-  { group: msg("Cenário"), items: [{ key: "windmill", kind: "windmill", label: ELEMENT_DEFS.windmill.label }] },
+  { group: msg("Cenário"), items: [
+    { key: "windmill", kind: "windmill", label: ELEMENT_DEFS.windmill.label },
+    { key: "lighthouse", kind: "lighthouse", label: ELEMENT_DEFS.lighthouse.label },
+  ] },
   { group: msg("Energia"), items: [...POLE_MODELS, ...TOWER_MODELS].map(id => {
     const m = POWER_MODELS[id]
     return { key: `power-${id}`, kind: m.kind as ElementKind, label: `${m.kind === "pole" ? "Poste" : "Torre"} · ${m.label}`, fmt: pf(m.kind === "pole" ? "Poste · {model}" : "Torre · {model}", { model: m.label }), params: { power: { ...defaultPower(m.kind), model: id, links: [] } } }
@@ -1359,6 +1396,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "gong") return <span aria-hidden="true" className="relative block h-8 w-9"><span className="absolute inset-x-0 top-0 h-1 rounded-sm bg-[#b3261e]" /><span className="absolute bottom-0 left-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute bottom-0 right-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute left-1/2 top-2 h-5 w-5 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,#f2c46d,#c58b2e_55%,#7a4f12)]" /></span>
   if (entry.kind === "building") { const s = entry.size ?? ELEMENT_DEFS.building; return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><BuildingArt building={entry.params?.building ?? defaultBuilding()} w={s.w} h={s.h} /></span> }
   if (entry.kind === "windmill") return <span className="relative block h-9 w-8"><WindmillArt windmill={entry.params?.windmill ?? defaultWindmill()} still /></span>
+  if (entry.kind === "lighthouse") return <span className="relative flex h-9 w-11 items-end justify-center overflow-hidden"><span className="relative block h-9 w-5"><LighthouseArt lighthouse={entry.params?.lighthouse ?? defaultLighthouse()} still beamScale={0.28} /></span></span>
   if (entry.kind === "ground" && entry.params?.surface?.style === "island") {
     const s = entry.size ?? ISLAND_DEFAULT_SIZE
     return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><ElementArt el={{ kind: "ground", params: entry.params, w: s.w, h: s.h }} editing /></span>
@@ -1584,7 +1622,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
       if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "tractor" || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
-      if (el.kind === "windmill") el.y = floorBelow(p.x, p.y) - el.h + 4
+      if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)
       // postes and torres in their model's proportions, planted on the floor under where they were dropped
       if (el.params.power) {

@@ -104,7 +104,7 @@ import { graphicsQuality, subscribeQuality } from "@/lib/quality"
 import { setPlatformWorldOcclusion, setPlatformWorldOffset } from "@/lib/chicken/platform-geometry"
 import { needsTrajectory, patioPixelRatio, trajectoryVisible, zoomedView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { holdLayer, liveCamera, moveLiveCamera, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
-import { FollowLayer, LayoutColliders, LayoutLayerView, PatioTreeStyles } from "@/components/pigchicken/patio-layout"
+import { FollowLayer, LayoutColliders, LayoutLayerView, LighthouseGlowLayer, PatioTreeStyles } from "@/components/pigchicken/patio-layout"
 import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { atPortal } from "@/lib/chicken/portal"
@@ -131,6 +131,7 @@ import type { ForestParams } from "@/lib/pigchicken/forest"
 import type { SkylineParams } from "@/lib/pigchicken/skyline"
 import { patioClouds, type CloudParams } from "@/lib/pigchicken/clouds"
 import type { SnowfallParams } from "@/lib/pigchicken/snowfall"
+import type { SeagullParams } from "@/lib/pigchicken/seagulls"
 import type { AuroraParams } from "@/lib/pigchicken/aurora"
 import { skyLook, type SkyLook, type SkyParams } from "@/lib/pigchicken/sky"
 import { createPerchWorld, setPerchSpans } from "@/lib/pigchicken/bird-perch"
@@ -200,7 +201,7 @@ function onlyThrow(actions: Record<ChickenAction, boolean>): Record<ChickenActio
 // sky: the Pátio's sky and light (Configurações do Pátio → Céu e luz); without it, the classic dusk
 // mountains: the far ranges' shape (Configurações do Pátio → Montanhas); forest: the tree lines' (→ Mata); clouds: theirs (→ Nuvens); skyline: the buildings (→ Prédios)
 // temple: false leaves out the Vila dos Telhados' fixed backdrop (the Templo do Gongo is made of layout elements)
-export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DEFAULT_ELEMENTS, editing = false, worldTop = WORLD_TOP, groundHeight = 30, backdrop = 1, sky, mountains, forest, skyline, clouds, snowfall, aurora, temple = true, zoomMin = PATIO_ZOOM.min }: { screens: number; worldRef: React.RefObject<HTMLDivElement | null>; debug?: boolean; elements?: LayoutElement[]; editing?: boolean; worldTop?: number; groundHeight?: number; backdrop?: number; sky?: SkyParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; aurora?: AuroraParams; temple?: boolean; zoomMin?: number }) {
+export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DEFAULT_ELEMENTS, editing = false, worldTop = WORLD_TOP, groundHeight = 30, backdrop = 1, sky, mountains, forest, skyline, clouds, snowfall, seagulls, aurora, temple = true, zoomMin = PATIO_ZOOM.min }: { screens: number; worldRef: React.RefObject<HTMLDivElement | null>; debug?: boolean; elements?: LayoutElement[]; editing?: boolean; worldTop?: number; groundHeight?: number; backdrop?: number; sky?: SkyParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; seagulls?: SeagullParams; aurora?: AuroraParams; temple?: boolean; zoomMin?: number }) {
   // The Parquinho, the Templo do Gongo and the Vila dos Telhados share one world.
   const width = worldScenes(screens) * SCENE_W
   const villageLeft = villageScene(screens) * SCENE_W
@@ -223,7 +224,7 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
       {/* the undead she can ride: one thin floor on each, moved every frame (syncRiders) */}
       <div data-chicken-platforms data-undead-riders aria-hidden="true" className="absolute inset-0" />
       {/* the scenery far behind: sky, sun, clouds, mountains and trees, in parallax along the whole world */}
-      {backdrop > 0 && (backdrop >= 1 ? <ParallaxBackdrop worldW={width} worldTop={worldTop} look={look} mountains={mountains} forest={forest} skyline={skyline} clouds={cloudSet} snowfall={snowfall} aurora={aurora} zoomMin={zoomMin} bare={bare} /> : <div className="absolute inset-0" style={{ opacity: backdrop }}><ParallaxBackdrop worldW={width} worldTop={worldTop} look={look} mountains={mountains} forest={forest} skyline={skyline} clouds={cloudSet} snowfall={snowfall} aurora={aurora} zoomMin={zoomMin} bare={bare} /></div>)}
+      {backdrop > 0 && (backdrop >= 1 ? <ParallaxBackdrop worldW={width} worldTop={worldTop} look={look} mountains={mountains} forest={forest} skyline={skyline} clouds={cloudSet} snowfall={snowfall} seagulls={seagulls} aurora={aurora} zoomMin={zoomMin} bare={bare} /> : <div className="absolute inset-0" style={{ opacity: backdrop }}><ParallaxBackdrop worldW={width} worldTop={worldTop} look={look} mountains={mountains} forest={forest} skyline={skyline} clouds={cloudSet} snowfall={snowfall} seagulls={seagulls} aurora={aurora} zoomMin={zoomMin} bare={bare} /></div>)}
       {/* the ground: reaches far past the world's sides and down past any screen's bottom */}
       <div aria-hidden="true" className="absolute" style={{ left: -4000, width: width + 8000, top: WORLD_GROUND_Y, height: 4000, background: GROUND_FILL, boxShadow: "0 -1px 0 rgba(0,0,0,.35)", ...lit }} />
       {debug && Array.from({ length: screens }, (_, s) => (
@@ -252,10 +253,12 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
       <SceneryVisibilityStyles />
       <div className="absolute inset-0" style={lit}><LayoutLayerView elements={shown} layer="back" editing={editing} power={false} /></div>
       <LayoutLayerView elements={shown} layer="back" editing={editing} power />
+      <LighthouseGlowLayer elements={shown} layer="back" editing={editing} />
       <div data-chicken-platforms className="absolute inset-0">
       </div>
       <div className="absolute inset-0" style={lit}><LayoutLayerView elements={shown} layer="scene" editing={editing} power={false} /></div>
       <LayoutLayerView elements={shown} layer="scene" editing={editing} power />
+      <LighthouseGlowLayer elements={shown} layer="scene" editing={editing} />
       <LayoutColliders elements={shown} />
       {/* someone of this screen is inside a house: the rest of the scenery goes dark */}
       <HouseDusk elements={shown} lit={lit} />
@@ -286,7 +289,7 @@ const NO_SCENE_ZONE: Zone = { id: "sem-zona", name: msg("Sem zona"), root: 60, s
 // are its inner edge (ParquinhoPlay).
 const LIMIT_OUTSIDE = 30000
 function WorldLimits({ width, top, bottom }: { width: number; top: number; bottom: number }) {
-  const b = LIMIT_BORDER, o = LIMIT_OUTSIDE, h = bottom - top
+  const b = LIMIT_BORDER, h = bottom - top, o = Math.max(LIMIT_OUTSIDE, h * 3)
   const band = { position: "absolute", background: LIMIT_BORDER_COLOR } as const
   return (
     <div aria-hidden="true" data-patio-limits>
@@ -305,11 +308,16 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
   const width = worldScenes(screens) * SCENE_W
   const shown = useMemo(() => elementsInWorld({ v: 1, elements }, screens), [elements, screens])
   const filter = useHouseDuskFilter(useSkyLook(sky).scenery)
+  const duskOnly = useHouseDuskFilter("none")
+  const hasLight = (layer: "behind" | "front" | "frontGhost") => shown.some(el => el.kind === "lighthouse" && el.layer === layer)
   return (
     <>
       <FollowLayer z={197} width={width} filter={filter}><LayoutLayerView elements={shown} layer="behind" editing={editing} /></FollowLayer>
+      {hasLight("behind") && <FollowLayer z={197} width={width} filter={duskOnly}><LighthouseGlowLayer elements={shown} layer="behind" editing={editing} /></FollowLayer>}
       <FollowLayer z={202} width={width} filter={filter}><LayoutLayerView elements={shown} layer="front" editing={editing} /></FollowLayer>
+      {hasLight("front") && <FollowLayer z={202} width={width} filter={duskOnly}><LighthouseGlowLayer elements={shown} layer="front" editing={editing} /></FollowLayer>}
       <FollowLayer z={202} opacity={0.55} width={width} filter={filter}><LayoutLayerView elements={shown} layer="frontGhost" editing={editing} /></FollowLayer>
+      {hasLight("frontGhost") && <FollowLayer z={202} opacity={0.55} width={width} filter={duskOnly}><LighthouseGlowLayer elements={shown} layer="frontGhost" editing={editing} /></FollowLayer>}
     </>
   )
 }
@@ -1238,7 +1246,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         const feetY = st.y - oy
         const minY = zoomTop + 240 * st.scale - feetY, maxY = zoomGround - feetY
         const visibleY = minY <= maxY ? Math.max(minY, Math.min(maxY, nextOy)) : (minY + maxY) / 2
-        nextOy = Math.max(yr.lo, Math.min(yr.hi, visibleY))
+        nextOy = yr.fits ? yr.lo : Math.max(yr.lo, visibleY)
       }
       const panRange = cameraXRange(viewW, worldW, zoom)
       if (manualView) {

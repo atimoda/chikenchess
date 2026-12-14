@@ -11,9 +11,10 @@
 // where the hour puts it. glow goes to 200 (a halo that covers the sky around the sun).
 // radialSun: the rings' centre is the sun itself (radialX and radialY then move it from there) and radialSize
 // (20 to 300%) is the rings' size: the horizon's colour at the sun, the top's colour at the outer ring.
-// The texture (Textura = how strong): texScale 25 to 400% (the tile's size), texStreak and texGrain 0 to 100 (the
-// long horizontal streaks and the fine grain; 50 is the usual), texBlend how it mixes with the sky ('soft' soft-light,
-// 'overlay', 'multiply' darkens, 'screen' lightens).
+// The texture (Textura = how strong): texStyle ('grain' streaks & grain, or 'gouache' swirling brush strokes & paint
+// dabs), texScale 25 to 400% (the tile's size), texStreak and texGrain 0 to 100 (the streaks/brush strokes and the
+// fine grain/dabs; 50 is the usual), texBlend how it mixes with the sky ('soft' soft-light, 'overlay', 'multiply'
+// darkens, 'screen' lightens). sunStyle ('smooth' crisp/soft disc, or 'gouache' hand-painted impasto disc).
 // starCount, starSize (0/30 to 300%) and starGlow (0 to 200%): how many stars, how big, how bright (the hour still
 // decides when they show, unless starsAlways: then at any hour, as bright as night). The mountains and the clouds have their own settings (mountains.ts, clouds.ts).
 // A Pátio without `sky` keeps the classic dusk the code always drew (classicLook).
@@ -27,11 +28,20 @@ export type SkyParams = {
   sunColor: string; glowSize: number; starCount: number; starSize: number; starGlow: number; starsAlways: boolean
   sunSoft: number; glowColor: string; sunX: number; sunLift: number; radialSun: boolean; radialSize: number
   texScale: number; texStreak: number; texGrain: number; texBlend: SkyBlend
+  texStyle: SkyTexStyle; sunStyle: SunStyle
 }
 export type SkyBlend = 'soft' | 'overlay' | 'multiply' | 'screen'
+export type SkyTexStyle = 'grain' | 'gouache'
+export type SunStyle = 'smooth' | 'gouache'
 export const SKY_BLENDS: { id: SkyBlend; label: string; css: string }[] = [
   { id: 'soft', label: msg("Suave"), css: 'soft-light' }, { id: 'overlay', label: msg("Forte@@blend"), css: 'overlay' },
   { id: 'multiply', label: msg("Escurece"), css: 'multiply' }, { id: 'screen', label: msg("Clareia"), css: 'screen' },
+]
+export const SKY_TEX_STYLES: { id: SkyTexStyle; label: string }[] = [
+  { id: 'grain', label: msg("Estrias") }, { id: 'gouache', label: msg("Guache") },
+]
+export const SUN_STYLES: { id: SunStyle; label: string }[] = [
+  { id: 'smooth', label: msg("Liso") }, { id: 'gouache', label: msg("Guache") },
 ]
 export const SKY_TEX_SCALE = { min: 25, max: 400, step: 5 } as const
 
@@ -107,7 +117,7 @@ export const SKY_DEFAULT: SkyParams = {
   forest: true, radial: 0, radialX: 0, radialY: 0,
   sunColor: '', glowSize: 100, starCount: 100, starSize: 100, starGlow: 100, starsAlways: false,
   sunSoft: 0, glowColor: '', sunX: 0, sunLift: 0, radialSun: false, radialSize: 100,
-  texScale: 100, texStreak: 50, texGrain: 50, texBlend: 'soft',
+  texScale: 100, texStreak: 50, texGrain: 50, texBlend: 'soft', texStyle: 'grain', sunStyle: 'smooth',
 }
 
 // ---------- cleaning ----------
@@ -143,6 +153,41 @@ export function normalizeSky(raw: unknown): SkyParams | undefined {
     texScale: Math.round(num(r.texScale, d.texScale, SKY_TEX_SCALE.min, SKY_TEX_SCALE.max)),
     texStreak: pct(r.texStreak, d.texStreak), texGrain: pct(r.texGrain, d.texGrain),
     texBlend: SKY_BLENDS.some(b => b.id === r.texBlend) ? r.texBlend as SkyBlend : d.texBlend,
+    texStyle: SKY_TEX_STYLES.some(s => s.id === r.texStyle) ? r.texStyle as SkyTexStyle : d.texStyle,
+    sunStyle: SUN_STYLES.some(s => s.id === r.sunStyle) ? r.sunStyle as SunStyle : d.sunStyle,
+  }
+}
+
+/** Gouache painted sky preset: cerulean blue with curved brushstrokes and a hand-painted cream-white sun. */
+export function gouacheSky(keep?: Partial<SkyParams>): SkyParams {
+  return {
+    ...SKY_DEFAULT,
+    ...keep,
+    hour: 11.5,
+    follow: false,
+    stops: [
+      { at: 0, color: '#1a75a8' },
+      { at: 0.45, color: '#2486ba' },
+      { at: 0.85, color: '#2f92c2' },
+      { at: 1, color: '#45a1cc' },
+    ],
+    sunSize: 66,
+    sunColor: '#edf4f5',
+    sunStyle: 'gouache',
+    sunSoft: 0,
+    sunLift: 12,
+    glow: 22,
+    glowSize: 80,
+    texture: 68,
+    texStyle: 'gouache',
+    texScale: 140,
+    texStreak: 72,
+    texGrain: 55,
+    texBlend: 'soft',
+    haze: 15,
+    silhouette: 0,
+    light: 20,
+    forest: false,
   }
 }
 
@@ -180,7 +225,7 @@ export function randomSky(rand: () => number = Math.random, keep?: Partial<SkyPa
 export type SkyLook = {
   stops: SkyStop[]; space: string // the gradient, and the colour far above it
   // x: sideways from its usual place (world units); soft: 0 a crisp disc, 1 a blob; glowColor: the halo's colour
-  sun: { x: number; y: number; r: number; color: string; glowColor: string; soft: number; glow: number; glowSize: number; opacity: number }
+  sun: { x: number; y: number; r: number; color: string; glowColor: string; soft: number; glow: number; glowSize: number; opacity: number; style: SunStyle }
   moon: { y: number; opacity: number }
   horizonGlow: number // 0 to 1: the light along the horizon under the sun
   stars: number; starCount: number; starSize: number // how visible (0 to 1), how many and how big (1 = usual)
@@ -189,8 +234,8 @@ export type SkyLook = {
   // the landscape's far ranges and tree lines, back to front, and the haze at their feet
   ranges: [string, string, string]; trees: [string, string]; haze: string; hazeAmount: number
   texture: number; forest: boolean
-  // the texture's tile size (1 = usual), streaks and grain (0.5 = usual) and CSS blend mode
-  textureLook: { scale: number; streak: number; grain: number; blend: string }
+  // the texture's tile size (1 = usual), streaks and grain (0.5 = usual), CSS blend mode and art style
+  textureLook: { scale: number; streak: number; grain: number; blend: string; style: SkyTexStyle }
   // the bands' curvature (0 straight, 1 round) and where their centre sits: x in sky heights from under the sun,
   // y in sky heights below the horizon; sun: the centre is the sun itself (x and y move it from there); size: the
   // rings' size (1 = usual)
@@ -210,10 +255,10 @@ export function classicLook(): SkyLook {
   return {
     stops: [{ at: 0, color: '#0a0f20' }, { at: 0.27, color: '#121a33' }, { at: 0.54, color: '#222a48' }, { at: 0.75, color: '#3d3f5c' }, { at: 0.88, color: '#5e5468' }, { at: 1, color: '#7a6670' }],
     space: '#04060f',
-    sun: { x: 0, y: 640, r: 54, color: '#f1d8bc', glowColor: '#f1d8bc', soft: 0, glow: 0.82, glowSize: 1, opacity: 1 }, moon: { y: 0, opacity: 0 }, horizonGlow: 0, stars: 0, starCount: 1, starSize: 1, night: 0.6,
+    sun: { x: 0, y: 640, r: 54, color: '#f1d8bc', glowColor: '#f1d8bc', soft: 0, glow: 0.82, glowSize: 1, opacity: 1, style: 'smooth' }, moon: { y: 0, opacity: 0 }, horizonGlow: 0, stars: 0, starCount: 1, starSize: 1, night: 0.6,
     clouds: { amount: 1, lit: '#d9d3e2', shade: '#b79fa6', opacity: 1 },
     ranges: ['#4d4d68', '#3d3f58', '#30344a'], trees: ['#282d41', '#212637'], haze: '#6a5c6c', hazeAmount: 1,
-    texture: 0, forest: true, textureLook: { scale: 1, streak: 0.5, grain: 0.5, blend: 'soft-light' }, radial: { amount: 0, x: 0, y: 0, sun: false, size: 1 }, scenery: 'none', silhouette: '#0b0a12', horizon: '#7a6670',
+    texture: 0, forest: true, textureLook: { scale: 1, streak: 0.5, grain: 0.5, blend: 'soft-light', style: 'grain' }, radial: { amount: 0, x: 0, y: 0, sun: false, size: 1 }, scenery: 'none', silhouette: '#0b0a12', horizon: '#7a6670',
   }
 }
 
@@ -245,7 +290,7 @@ export function skyLook(p: SkyParams | undefined): SkyLook {
   const night = clamp(Math.max(k.stars, clamp(0.35 - luma(top) * 2, 0, 1)) * (p.follow ? 1 : clamp(1 - luma(top) * 4, 0, 1)), 0, 1)
   return {
     stops, space: mix(top, '#000000', 0.65),
-    sun: { x: p.sunX * SKY_SUN_MOVE.x, y: SUN_HORIZON_Y - e * 640 - p.sunLift * SKY_SUN_MOVE.y, r: p.sunSize * 1.4, color: p.sunColor || k.sun, glowColor: p.glowColor || p.sunColor || k.sun, soft: p.sunSoft / 100, glow: p.glow / 100, glowSize: p.glowSize / 100, opacity: sunOn },
+    sun: { x: p.sunX * SKY_SUN_MOVE.x, y: SUN_HORIZON_Y - e * 640 - p.sunLift * SKY_SUN_MOVE.y, r: p.sunSize * 1.4, color: p.sunColor || k.sun, glowColor: p.glowColor || p.sunColor || k.sun, soft: p.sunSoft / 100, glow: p.glow / 100, glowSize: p.glowSize / 100, opacity: sunOn, style: p.sunStyle },
     moon: { y: SUN_HORIZON_Y - sunElevation(p.hour - 12.5) * 560, opacity: clamp((-e - 0.05) * 3, 0, 1) * 0.9 },
     horizonGlow: Math.min(1, p.glow / 100) * clamp(1 - Math.abs(e) * 2.2, 0, 1),
     stars: clamp((p.starsAlways ? 1 : night) * p.starGlow / 100, 0, 1), night,
@@ -253,7 +298,7 @@ export function skyLook(p: SkyParams | undefined): SkyLook {
     clouds: { amount: p.clouds / 100, lit: mix(mix(p.sunColor || k.sun, '#ffffff', 0.35), nearHorizon, 0.35), shade: mix(stopColor(stops, 0.35), silhouette, 0.25), opacity: 1.6 },
     ranges: [scen[0], scen[1], scen[2]], trees: [scen[3], scen[4]], haze: hazeTo, hazeAmount: haze * 1.2,
     texture: p.texture / 100, forest: p.forest,
-    textureLook: { scale: p.texScale / 100, streak: p.texStreak / 100, grain: p.texGrain / 100, blend: SKY_BLENDS.find(b => b.id === p.texBlend)?.css ?? 'soft-light' }, radial: { amount: p.radial / 100, x: p.radialX / 100 * 1.4, y: p.radialY / 100 * 1.2, sun: p.radialSun, size: p.radialSize / 100 }, scenery: filter, silhouette, horizon,
+    textureLook: { scale: p.texScale / 100, streak: p.texStreak / 100, grain: p.texGrain / 100, blend: SKY_BLENDS.find(b => b.id === p.texBlend)?.css ?? 'soft-light', style: p.texStyle }, radial: { amount: p.radial / 100, x: p.radialX / 100 * 1.4, y: p.radialY / 100 * 1.2, sun: p.radialSun, size: p.radialSize / 100 }, scenery: filter, silhouette, horizon,
   }
 }
 

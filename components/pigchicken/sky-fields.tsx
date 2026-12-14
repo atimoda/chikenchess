@@ -7,9 +7,10 @@
 import { Plus, X } from "lucide-react"
 import { PatioRange } from "@/components/ui/patio-range"
 import { cn } from "@/lib/utils"
-import { SKY_DEFAULT, SKY_GLOW, SKY_HOUR, SKY_PCT, SKY_RADIAL_SIZE, SKY_RADIAL_X, SKY_SCALE, SKY_STAR_COUNT, SKY_BLENDS, SKY_STAR_GLOW, SKY_STOPS, SKY_SUN, SKY_TEX_SCALE, hourLabel, hourStops, randomSky, skyGradient, skyLook, skyRadial, stopColor, type SkyParams, type SkyStop } from "@/lib/pigchicken/sky"
+import { SKY_DEFAULT, SKY_GLOW, SKY_HOUR, SKY_PCT, SKY_RADIAL_SIZE, SKY_RADIAL_X, SKY_SCALE, SKY_STAR_COUNT, SKY_BLENDS, SKY_STAR_GLOW, SKY_STOPS, SKY_SUN, SKY_TEX_SCALE, SKY_TEX_STYLES, SUN_STYLES, gouacheSky, hourLabel, hourStops, randomSky, skyGradient, skyLook, skyRadial, stopColor, type SkyParams, type SkyStop } from "@/lib/pigchicken/sky"
 import { MOUNTAINS_DEFAULT, MOUNTAIN_LIFT, MOUNTAIN_OPACITY, MOUNTAIN_PCT, MOUNTAIN_PEAKS, MOUNTAIN_RANGES, MOUNTAIN_SCALE, MOUNTAIN_SHADES, MOUNTAIN_SHAPES, MOUNTAIN_SNOWS, type MountainParams } from "@/lib/pigchicken/mountains"
 import { SNOWFALL_DEFAULT, SNOWFALL_OPACITY, SNOWFALL_PCT, SNOWFALL_SIZE, SNOWFALL_SPEED, SNOWFALL_WIND, type SnowfallParams } from "@/lib/pigchicken/snowfall"
+import { SEAGULLS_DEFAULT, SEAGULL_PCT, SEAGULL_SCALE, SEAGULL_SPEED, SEAGULL_STYLES, type SeagullParams } from "@/lib/pigchicken/seagulls"
 import { AURORA_AMOUNT, AURORA_BANDS, AURORA_DEFAULT, AURORA_PCT, AURORA_SCALE, AURORA_SHAPES, AURORA_SPEED, type AuroraParams } from "@/lib/pigchicken/aurora"
 import { CLOUDS_DEFAULT, CLOUD_KINDS, CLOUD_OPACITY, CLOUD_PCT, CLOUD_SCALE, CLOUD_SHAPES, CLOUD_WIND, type CloudParams } from "@/lib/pigchicken/clouds"
 import { useT, msg } from "@/lib/i18n"
@@ -63,6 +64,7 @@ export function SkyFields({ sky, onChange }: { sky: SkyParams | undefined; onCha
   return (
     <div className="grid gap-field px-4 pb-4">
       <div className="flex items-center justify-end gap-2">
+        <button type="button" className={BTN} onClick={() => onChange(gouacheSky(sky ? { light: s.light } : undefined))} title={t("Céu azul com pinceladas curvas em guache e sol pintado à mão")}>{t("Guache")}</button>
         <button type="button" className={BTN} onClick={() => onChange(randomSky(Math.random, sky ? { light: s.light } : undefined))} title={t("Sorteia hora, faixas de cor, sol, nuvens, textura, névoa e contraluz")}>{t("Randomize")}</button>
         {sky && <button type="button" className={BTN} onClick={() => onChange(undefined)} title={t("Volta ao entardecer clássico do Pátio")}>{t("Clássico")}</button>}
       </div>
@@ -107,6 +109,7 @@ export function SkyFields({ sky, onChange }: { sky: SkyParams | undefined; onCha
         </>}
         <PatioRange label={t("Tamanho do sol")} min={SKY_SUN.min} max={SKY_SUN.max} step={SKY_SUN.step} value={s.sunSize} display={`${s.sunSize}`}
           changed={!!sky && s.sunSize !== SKY_DEFAULT.sunSize} onReset={() => set({ sunSize: SKY_DEFAULT.sunSize })} onChange={sunSize => set({ sunSize })} />
+        <Choice label={t("Estilo do sol")} options={SUN_STYLES} value={s.sunStyle} onChange={sunStyle => set({ sunStyle })} title={t("Liso: disco limpo. Guache: sol pintado à mão com pinceladas e borda orgânica.")} />
         <div className="grid grid-cols-[32px_1fr] items-center gap-1.5">
           <input type="color" aria-label={t("Cor do sol")} value={s.sunColor || look.sun.color} onChange={e => set({ sunColor: e.target.value })} className="h-8 w-8 cursor-pointer rounded border border-white/15 bg-transparent p-0" />
           <button type="button" disabled={!s.sunColor} onClick={() => set({ sunColor: "" })} title={t("O sol volta a ter a cor da hora do dia")} className={cn(BTN, "h-10 text-left disabled:opacity-40")}>{s.sunColor ? t("Cor do sol: voltar à da hora") : t("Cor do sol: a da hora")}</button>
@@ -121,14 +124,15 @@ export function SkyFields({ sky, onChange }: { sky: SkyParams | undefined; onCha
           <input type="color" aria-label={t("Cor do brilho")} value={s.glowColor || look.sun.glowColor} onChange={e => set({ glowColor: e.target.value })} className="h-8 w-8 cursor-pointer rounded border border-white/15 bg-transparent p-0" />
           <button type="button" disabled={!s.glowColor} onClick={() => set({ glowColor: "" })} title={t("O brilho volta a ter a cor do sol")} className={cn(BTN, "h-10 text-left disabled:opacity-40")}>{s.glowColor ? t("Cor do brilho: voltar à do sol") : t("Cor do brilho: a do sol")}</button>
         </div>
-        {pct(msg("Textura"), "texture", msg("Um grão suave com estrias horizontais por cima do céu."))}
+        {pct(msg("Textura"), "texture", msg("Textura pintada por cima do céu: estrias suaves ou pinceladas em guache."))}
         {s.texture > 0 && <>
+          <Choice label={t("Estilo da textura")} options={SKY_TEX_STYLES} value={s.texStyle} onChange={texStyle => set({ texStyle })} title={t("Estrias: faixas horizontais e grão fino. Guache: pinceladas curvas de tinta e batidinhas esponjadas.")} />
           <PatioRange label={t("Tamanho da textura")} min={SKY_TEX_SCALE.min} max={SKY_TEX_SCALE.max} step={SKY_TEX_SCALE.step} value={s.texScale} display={`${s.texScale}%`}
-            changed={s.texScale !== SKY_DEFAULT.texScale} onReset={() => set({ texScale: SKY_DEFAULT.texScale })} onChange={texScale => set({ texScale })} hint={t("O tamanho das estrias e do grão.")} />
-          <PatioRange label={t("Estrias")} min={0} max={100} value={s.texStreak} display={`${s.texStreak}%`}
-            changed={s.texStreak !== SKY_DEFAULT.texStreak} onReset={() => set({ texStreak: SKY_DEFAULT.texStreak })} onChange={texStreak => set({ texStreak })} hint={t("As faixas longas e horizontais, como pinceladas.")} />
-          <PatioRange label={t("Grão")} min={0} max={100} value={s.texGrain} display={`${s.texGrain}%`}
-            changed={s.texGrain !== SKY_DEFAULT.texGrain} onReset={() => set({ texGrain: SKY_DEFAULT.texGrain })} onChange={texGrain => set({ texGrain })} hint={t("O pontilhado fino, como papel.")} />
+            changed={s.texScale !== SKY_DEFAULT.texScale} onReset={() => set({ texScale: SKY_DEFAULT.texScale })} onChange={texScale => set({ texScale })} hint={t("O tamanho das pinceladas, estrias e grão.")} />
+          <PatioRange label={t(s.texStyle === "gouache" ? "Pinceladas" : "Estrias")} min={0} max={100} value={s.texStreak} display={`${s.texStreak}%`}
+            changed={s.texStreak !== SKY_DEFAULT.texStreak} onReset={() => set({ texStreak: SKY_DEFAULT.texStreak })} onChange={texStreak => set({ texStreak })} hint={t(s.texStyle === "gouache" ? "As pinceladas curvas de tinta guache." : "As faixas longas e horizontais, como pinceladas.")} />
+          <PatioRange label={t(s.texStyle === "gouache" ? "Batidinhas" : "Grão")} min={0} max={100} value={s.texGrain} display={`${s.texGrain}%`}
+            changed={s.texGrain !== SKY_DEFAULT.texGrain} onReset={() => set({ texGrain: SKY_DEFAULT.texGrain })} onChange={texGrain => set({ texGrain })} hint={t(s.texStyle === "gouache" ? "As batidinhas esponjadas e granulação da tinta." : "O pontilhado fino, como papel.")} />
           <div role="radiogroup" aria-label={t("Mistura da textura")} className="grid grid-cols-4 gap-field" title={t("Como a textura se mistura às cores do céu")}>
             {SKY_BLENDS.map(b => (
               <button key={b.id} type="button" role="radio" aria-checked={s.texBlend === b.id} onClick={() => set({ texBlend: b.id })}
@@ -182,7 +186,7 @@ export function MountainFields({ mountains, onChange }: { mountains: MountainPar
   const t = useT()
   const m = mountains ?? MOUNTAINS_DEFAULT
   const set = (p: Partial<MountainParams>) => onChange({ ...m, ...p })
-  const pctRange = (label: string, key: "shade" | "snowEdge" | "snowShade" | "gradient" | "snowSide", hint: string) => (
+  const pctRange = (label: string, key: "shade" | "snowEdge" | "snowShade" | "gradient" | "snowSide" | "gouache", hint: string) => (
     <PatioRange label={t(label)} min={MOUNTAIN_PCT.min} max={MOUNTAIN_PCT.max} step={MOUNTAIN_PCT.step} value={m[key]} display={`${m[key]}%`}
       changed={m[key] !== MOUNTAINS_DEFAULT[key]} onReset={() => set({ [key]: MOUNTAINS_DEFAULT[key] })} onChange={v => set({ [key]: v })} hint={t(hint)} />
   )
@@ -209,6 +213,7 @@ export function MountainFields({ mountains, onChange }: { mountains: MountainPar
         {pctRange(msg("Relevo"), "shade", msg("Escurece as faces do lado oposto à luz, como num desenho."))}
         {m.shade > 0 && <Choice label={t("Sombra")} options={MOUNTAIN_SHADES} value={m.shadeStyle} onChange={shadeStyle => set({ shadeStyle })} title={t("Encostas: cada descida à direita. Meio a meio: o pico rachado do topo ao pé. Vincos: cunhas descendo dos picos.")} />}
         {pctRange(msg("Degradê"), "gradient", msg("Mais escuras no alto e mais claras no pé."))}
+        {pctRange(msg("Textura guache"), "gouache", msg("Pinta as cordilheiras com batidinhas de tinta guache e borda esponjada."))}
         <PatioRange label={t("Opacidade")} min={MOUNTAIN_OPACITY.min} max={MOUNTAIN_OPACITY.max} step={MOUNTAIN_OPACITY.step} value={m.opacity} display={`${m.opacity}%`}
           changed={m.opacity !== MOUNTAINS_DEFAULT.opacity} onReset={() => set({ opacity: MOUNTAINS_DEFAULT.opacity })} onChange={opacity => set({ opacity })} hint={t("Abaixo de 100%, uma cordilheira deixa ver a de trás.")} />
         <div className="grid grid-cols-[32px_1fr] items-center gap-1.5">
@@ -259,17 +264,17 @@ export function CloudFields({ clouds, skyClouds, onChange }: { clouds: CloudPara
         <button type="button" className={BTN} onClick={() => set({ shape: (c.shape + 1 + Math.floor(Math.random() * (CLOUD_SHAPES - 1))) % CLOUD_SHAPES })} title={t("Desenha outras nuvens com os mesmos ajustes")}>{t("Sortear forma")}</button>
         {clouds && <button type="button" className={BTN} onClick={() => onChange(undefined)} title={t("Volta às nuvens de sempre")}>{t("Padrão")}</button>}
       </div>
-      <Choice label={t("Tipo de nuvem")} options={CLOUD_KINDS} value={c.kind} onChange={kind => set({ kind })} title={t("Suaves: faixas baixas e transparentes. Cumulus: montes altos de gomos, claros do lado do sol e sombreados do outro.")} />
+      <Choice label={t("Tipo de nuvem")} options={CLOUD_KINDS} value={c.kind} onChange={kind => set({ kind })} title={t("Suaves: faixas baixas e transparentes. Cumulus: montes altos de gomos. Guache: nuvens fofas pintadas com batidinhas de esponja.")} />
       {range(msg("Quantidade"), "amount", CLOUD_PCT, msg("Quantas nuvens. 0 tira todas."))}
       {range(msg("Tamanho"), "size", CLOUD_SCALE, msg("O tamanho de cada nuvem."))}
       {range(msg("Altura no céu"), "height", CLOUD_PCT, msg("Baixas, perto das montanhas, ou altas no céu."))}
       {range(msg("Espalhamento"), "spread", CLOUD_PCT, msg("0: todas na mesma altura. Mais alto: espalhadas para cima e para baixo."))}
       {range(msg("Opacidade"), "opacity", CLOUD_OPACITY, msg("Quão sólidas elas são."))}
       {range(msg("Suavidade"), "soft", CLOUD_PCT, msg("O desfoque das bordas. 0: recortadas."))}
-      {range(msg("Volume"), "volume", CLOUD_PCT, msg("A sombra embaixo de cada nuvem e, nas Cumulus, entre os gomos."))}
-      {c.kind === "cumulus" && <>
-        {range(msg("Gomos"), "puffs", CLOUD_PCT, msg("Quantos montes cada nuvem tem."))}
-        {range(msg("Desfiado"), "detail", CLOUD_PCT, msg("Gomos pequenos pelas bordas, que desmancham o contorno."))}
+      {range(msg("Volume"), "volume", CLOUD_PCT, msg("A sombra embaixo de cada nuvem e, nas Cumulus e Guache, entre os gomos."))}
+      {(c.kind === "cumulus" || c.kind === "gouache") && <>
+        {range(c.kind === "gouache" ? msg("Batidinhas") : msg("Gomos"), "puffs", CLOUD_PCT, c.kind === "gouache" ? msg("Densidade das batidinhas de tinta em cada nuvem.") : msg("Quantos montes cada nuvem tem."))}
+        {range(c.kind === "gouache" ? msg("Esponjado") : msg("Desfiado"), "detail", CLOUD_PCT, c.kind === "gouache" ? msg("Quanto as bordas ficam picotadas de esponja deixando o céu aparecer.") : msg("Gomos pequenos pelas bordas, que desmancham o contorno."))}
       </>}
       <div className="grid grid-cols-[32px_1fr] items-center gap-1.5">
         <input type="color" aria-label={t("Cor da sombra das nuvens")} value={c.shadeTint} onChange={e => set({ shadeTint: e.target.value, shadeTintAmount: c.shadeTintAmount || 60 })} className="h-8 w-8 cursor-pointer rounded border border-white/15 bg-transparent p-0" />
@@ -303,6 +308,39 @@ export function SnowfallFields({ snowfall, onChange }: { snowfall: SnowfallParam
         {range(msg("Velocidade"), "speed", SNOWFALL_SPEED, msg("Quão rápido eles caem. 0: parados no ar."))}
         {range(msg("Vento"), "wind", SNOWFALL_WIND, msg("Para a esquerda (negativo) ou para a direita."), f.wind > 0 ? `+${f.wind}` : String(f.wind))}
         {range(msg("Opacidade"), "opacity", SNOWFALL_OPACITY, msg("Quão visíveis eles são."))}
+      </>}
+    </div>
+  )
+}
+
+// Configurações do Pátio → Gaivotas: flocks of birds flapping across the sky (Quantidade 0 turns them off)
+export function SeagullFields({ seagulls, onChange }: { seagulls: SeagullParams | undefined; onChange: (g: SeagullParams | undefined) => void }) {
+  const t = useT()
+  const g = seagulls ?? SEAGULLS_DEFAULT
+  const set = (p: Partial<SeagullParams>) => onChange({ ...g, ...p })
+  type NumKey = "amount" | "size" | "speed" | "height" | "flock"
+  const range = (label: string, key: NumKey, r: { min: number; max: number; step: number }, hint: string, display?: string) => (
+    <PatioRange label={t(label)} min={r.min} max={r.max} step={r.step} value={g[key]} display={display ?? `${g[key]}%`}
+      changed={g[key] !== SEAGULLS_DEFAULT[key]} onReset={() => set({ [key]: SEAGULLS_DEFAULT[key] })} onChange={v => set({ [key]: v })} hint={t(hint)} />
+  )
+  return (
+    <div className="grid gap-field px-4 pb-4">
+      {seagulls && g.amount > 0 && <div className="flex justify-end">
+        <button type="button" className={BTN} onClick={() => onChange(undefined)} title={t("Tira as gaivotas")}>{t("Padrão")}</button>
+      </div>}
+      {range(msg("Quantidade"), "amount", SEAGULL_PCT, msg("Quantas gaivotas voam pelo céu. 0: nenhuma."), g.amount ? `${g.amount}%` : t("Desligado"))}
+      {g.amount > 0 && <>
+        <Choice label={t("Estilo das gaivotas")} options={SEAGULL_STYLES} value={g.style} onChange={style => set({ style })} title={t("Guache: traço grosso de pincel pintado à mão. Suave: silhueta fina clássica.")} />
+        {range(msg("Tamanho"), "size", SEAGULL_SCALE, msg("A envergadura das asas."))}
+        {range(msg("Velocidade"), "speed", SEAGULL_SPEED, msg("Quão rápido elas cruzam o céu. 0: batem asas no lugar."))}
+        {range(msg("Altura no céu"), "height", SEAGULL_PCT, msg("Mais perto do horizonte ou lá no alto, junto do sol."))}
+        {range(msg("Bando"), "flock", SEAGULL_PCT, msg("0: espalhadas pelo céu. 100: voando juntas em bandos."))}
+        <div className="grid grid-cols-[32px_1fr] items-center gap-1.5">
+          <input type="color" aria-label={t("Cor das gaivotas")} value={g.color} onChange={e => set({ color: e.target.value })} className="h-8 w-8 cursor-pointer rounded border border-white/15 bg-transparent p-0" />
+          <button type="button" disabled={g.color === SEAGULLS_DEFAULT.color} onClick={() => set({ color: SEAGULLS_DEFAULT.color })} className={cn(BTN, "h-10 text-left disabled:opacity-40")}>
+            {g.color !== SEAGULLS_DEFAULT.color ? t("Cor das gaivotas: voltar ao preto") : t("Cor das gaivotas")}
+          </button>
+        </div>
       </>}
     </div>
   )

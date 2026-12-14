@@ -9,8 +9,10 @@ import { VILLAGE_RIDGE, type RidgePoint } from './village'
 import { msg } from '../i18n'
 
 export type SurfacePoint = [x: number, y: number]
-export const GROUND_BIOMES = ['village', 'meadow', 'desert', 'snow', 'volcanic', 'moon', 'mars', 'island'] as const
+export const GROUND_BIOMES = ['village', 'meadow', 'desert', 'snow', 'volcanic', 'moon', 'mars', 'island', 'gouachePink', 'gouachePeach', 'gouacheOrange'] as const
 export type GroundBiome = (typeof GROUND_BIOMES)[number]
+export const GOUACHE_BIOMES = ['gouachePink', 'gouachePeach', 'gouacheOrange'] as const
+export const isGouacheSurface = (style: string): boolean => (GOUACHE_BIOMES as readonly string[]).includes(style)
 export const WALL_STYLES = ['brick', 'stone', 'wood'] as const
 export type WallStyle = (typeof WALL_STYLES)[number]
 export type SurfaceKind = 'ground' | 'wall'
@@ -25,6 +27,7 @@ export type SurfaceParams = {
 
 export const SURFACE_STYLE_LABELS: Record<GroundBiome | WallStyle, string> = {
   village: msg('Rocha da Vila'), meadow: msg('Campo'), desert: msg('Deserto'), snow: msg('Neve'), volcanic: msg('Vulcânico'), moon: msg('Lua'), mars: msg('Marte'), island: msg('Ilha flutuante'),
+  gouachePink: msg('Guache rosa'), gouachePeach: msg('Guache pêssego'), gouacheOrange: msg('Guache laranja'),
   brick: msg('Tijolos'), stone: msg('Pedra'), wood: msg('Madeira'),
 }
 
@@ -33,6 +36,8 @@ export const SURFACE_MAX_POINTS = 64
 
 // a gentle hill: the top rises and falls, the sides and the back close it
 const GROUND_SHAPE: SurfacePoint[] = [[0, 12], [28, 0], [62, 8], [100, 2], [100, 100], [0, 100]]
+// soft rolling gouache ridge inspired by hand-painted horizon bands
+const GOUACHE_SHAPE: SurfacePoint[] = [[0, 20], [18, 11], [38, 4], [58, 0], [79, 9], [100, 14], [100, 100], [0, 100]]
 // floating island (Avatar / Hallelujah Mountain style): broad sunlit meadow top tapering into stepped rocky crags
 export const ISLAND_SHAPE: SurfacePoint[] = [
   [3, 9], [22, 4], [48, 5], [76, 2], [97, 8],
@@ -47,7 +52,7 @@ export const surfaceStyles = (kind: SurfaceKind): readonly (GroundBiome | WallSt
 export function defaultSurface(kind: SurfaceKind, style?: string): SurfaceParams {
   const styles = surfaceStyles(kind)
   const resolved = styles.includes(style as GroundBiome & WallStyle) ? style as GroundBiome | WallStyle : styles[0]
-  const shape = kind === 'wall' ? WALL_SHAPE : resolved === 'island' ? ISLAND_SHAPE : GROUND_SHAPE
+  const shape = kind === 'wall' ? WALL_SHAPE : resolved === 'island' ? ISLAND_SHAPE : isGouacheSurface(resolved) ? GOUACHE_SHAPE : GROUND_SHAPE
   const out: SurfaceParams = {
     style: resolved,
     points: shape.map(p => [...p] as SurfacePoint),

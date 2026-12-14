@@ -260,12 +260,19 @@ test('the empty and the example Pátios have no Templo nor Vila', () => {
   assert.deepEqual(L.normalizeLayout(JSON.parse(JSON.stringify(L.emptyLayout()))).settings, L.emptyLayout().settings)
 })
 
-test('the sky\'s texture: size, streaks, grain and blend', () => {
+test('the sky\'s texture: size, streaks, grain, blend and gouache artstyle', () => {
   const sky = S.normalizeSky({ ...S.SKY_DEFAULT, texScale: 9999, texStreak: 80, texGrain: -4, texBlend: 'multiply' })
-  assert.equal(sky.texScale, 400); assert.equal(sky.texGrain, 0); assert.equal(sky.texBlend, 'multiply')
-  assert.deepEqual(S.skyLook(sky).textureLook, { scale: 4, streak: 0.8, grain: 0, blend: 'multiply' })
-  assert.equal(S.normalizeSky({ texBlend: 'difference' }).texBlend, 'soft')
+  assert.equal(sky.texScale, 400); assert.equal(sky.texGrain, 0); assert.equal(sky.texBlend, 'multiply'); assert.equal(sky.texStyle, 'grain'); assert.equal(sky.sunStyle, 'smooth')
+  assert.deepEqual(S.skyLook(sky).textureLook, { scale: 4, streak: 0.8, grain: 0, blend: 'multiply', style: 'grain' })
+  assert.equal(S.normalizeSky({ texBlend: 'difference', texStyle: 'oil', sunStyle: 'neon' }).texBlend, 'soft')
+  assert.equal(S.normalizeSky({ texStyle: 'oil' }).texStyle, 'grain')
+  assert.equal(S.normalizeSky({ sunStyle: 'neon' }).sunStyle, 'smooth')
   assert.equal(S.skyLook(S.SKY_DEFAULT).textureLook.blend, 'soft-light')
+  // Gouache sky preset & styles
+  const g = S.gouacheSky()
+  assert.equal(g.texStyle, 'gouache'); assert.equal(g.sunStyle, 'gouache'); assert.equal(g.follow, false)
+  const gLook = S.skyLook(g)
+  assert.equal(gLook.textureLook.style, 'gouache'); assert.equal(gLook.sun.style, 'gouache')
 })
 
 test('links: any pole to any other of its kind, whatever the model, line or order', () => {
@@ -311,6 +318,8 @@ test('links survive normalizing, deduplicated and capped', () => {
 const MD = loadTs('lib/pigchicken/mountain-draw.ts')
 const MT = loadTs('lib/pigchicken/mountains.ts')
 const SF = loadTs('lib/pigchicken/snowfall.ts')
+const FF = loadTs('lib/pigchicken/fireflies.ts')
+const SG = loadTs('lib/pigchicken/seagulls.ts')
 
 test('mountains: every peak type draws peaks the snow and the shading can find', () => {
   for (const type of ['wave', 'sharp', 'geo']) {
@@ -333,16 +342,56 @@ test('mountains: snow on every peak gives each peak its own cap; one line leaves
 })
 
 test('mountains and snowfall: the new settings are cleaned and kept with the Pátio', () => {
-  const m = MT.normalizeMountains({ peak: 'geo', shadeStyle: 'split', snowStyle: 'ridge', snowSide: 140, opacity: 5, outline: 30, outlineColor: '#ABCDEF', snowPeaks: false })
-  assert.equal(m.peak, 'geo'); assert.equal(m.shadeStyle, 'split'); assert.equal(m.snowStyle, 'ridge')
+  const m = MT.normalizeMountains({ peak: 'geo', shadeStyle: 'split', snowStyle: 'ridge', snowSide: 140, opacity: 5, outline: 30, outlineColor: '#ABCDEF', snowPeaks: false, gouache: 140 })
+  assert.equal(m.peak, 'geo'); assert.equal(m.shadeStyle, 'split'); assert.equal(m.snowStyle, 'ridge'); assert.equal(m.gouache, 100)
   assert.equal(m.snowSide, 100); assert.equal(m.opacity, MT.MOUNTAIN_OPACITY.min); assert.equal(m.outlineColor, '#abcdef'); assert.equal(m.snowPeaks, false)
   const old = MT.normalizeMountains({ snow: 40 })
-  assert.equal(old.peak, 'wave'); assert.equal(old.snowStyle, 'tongues'); assert.equal(old.snowPeaks, true); assert.equal(old.opacity, 100)
+  assert.equal(old.peak, 'wave'); assert.equal(old.snowStyle, 'tongues'); assert.equal(old.snowPeaks, true); assert.equal(old.opacity, 100); assert.equal(old.gouache, 0)
   assert.equal(MT.normalizeMountains({ peak: 'blob' }).peak, 'wave')
   const f = SF.normalizeSnowfall({ amount: 150, wind: -500, size: 1 })
   assert.deepEqual([f.amount, f.wind, f.size], [100, -100, SF.SNOWFALL_SIZE.min])
   assert.equal(PS.normalizePatioSettings({ snowfall: { amount: 30 } }).snowfall.amount, 30)
   assert.equal(SF.flakeCount(100, 1600, 900), 450)
+})
+
+test('fireflies: normalized amount and lightRadius, omitted when default off, counted and pulsed purely', () => {
+  assert.equal(FF.normalizeFireflies(0), undefined)
+  assert.equal(FF.normalizeFireflies(-10), undefined)
+  assert.equal(FF.normalizeFireflies(null), undefined)
+  assert.equal(FF.normalizeFireflies({ amount: 0, lightRadius: FF.FIREFLIES_DEFAULT.lightRadius }), undefined)
+  assert.deepEqual(FF.normalizeFireflies(42.6), { amount: 43, lightRadius: FF.FIREFLIES_DEFAULT.lightRadius })
+  assert.deepEqual(FF.normalizeFireflies({ amount: 250, lightRadius: 999 }), { amount: 100, lightRadius: FF.FIREFLIES_LIGHT_RADIUS.max })
+  assert.deepEqual(FF.normalizeFireflies({ amount: 30, lightRadius: -20 }), { amount: 30, lightRadius: 0 })
+  assert.equal(PS.normalizePatioSettings({ fireflies: { amount: 0, lightRadius: FF.FIREFLIES_DEFAULT.lightRadius } }), undefined)
+  assert.deepEqual(PS.normalizePatioSettings({ fireflies: { amount: 65, lightRadius: 160 } }).fireflies, { amount: 65, lightRadius: 160 })
+  assert.deepEqual(PS.patioFireflies(undefined), FF.FIREFLIES_DEFAULT)
+  assert.deepEqual(PS.patioFireflies({ fireflies: { amount: 65, lightRadius: 160 } }), { amount: 65, lightRadius: 160 })
+  assert.equal(FF.fireflyCount(0, 1600, 900), 0)
+  assert.equal(FF.fireflyCount(100, 1600, 900), 120)
+  assert.ok(FF.fireflyCount(1, 800, 600) >= 1)
+  assert.ok(FF.fireflyGlow(-Math.PI / 2) < FF.fireflyGlow(Math.PI / 2))
+  assert.ok(FF.fireflyGlow(Math.PI / 2) <= 1 && FF.fireflyGlow(-Math.PI / 2) >= 0)
+  const file = PS.patioSettingsDefaultsFile({ fireflies: { amount: 55, lightRadius: 140 } }, 4)
+  assert.deepEqual(file.fireflies, { amount: 55, lightRadius: 140 })
+  assert.equal(PS.patioSettingsDefaultsFile({ fireflies: { amount: 0, lightRadius: FF.FIREFLIES_DEFAULT.lightRadius } }, 4).fireflies, undefined)
+})
+
+test('seagulls: normalized settings, flock count and wing-flapping pose', () => {
+  assert.equal(SG.normalizeSeagulls(null), undefined)
+  const g = SG.normalizeSeagulls({ amount: 150, size: 10, speed: 500, height: -5, flock: 80, color: '#AABBCC', style: 'clean' })
+  assert.deepEqual(g, { amount: 100, size: SG.SEAGULL_SCALE.min, speed: SG.SEAGULL_SPEED.max, height: 0, flock: 80, color: '#aabbcc', style: 'clean' })
+  assert.equal(SG.normalizeSeagulls({ style: 'unknown', color: 'blue' }).style, 'gouache')
+  assert.equal(SG.normalizeSeagulls({ color: 'blue' }).color, SG.SEAGULLS_DEFAULT.color)
+  assert.equal(PS.normalizePatioSettings({ seagulls: { amount: 25 } }).seagulls.amount, 25)
+  assert.equal(SG.seagullCount(0, 1600, 900), 0)
+  assert.ok(SG.seagullCount(20, 1600, 900) >= 5 && SG.seagullCount(100, 1600, 900) >= 30)
+  // Wing-flapping cycle opens wide mid-flap and closes/lifts at upstroke & downstroke
+  const poses = Array.from({ length: 16 }, (_, i) => SG.seagullWingPose((i / 16) * Math.PI * 2))
+  assert.ok(Math.max(...poses.map(p => p.lift)) > 0.6)
+  assert.ok(Math.min(...poses.map(p => p.lift)) < -0.6)
+  assert.ok(Math.max(...poses.map(p => p.spread)) > Math.min(...poses.map(p => p.spread)) + 0.15)
+  const file = PS.patioSettingsDefaultsFile({ seagulls: { amount: 25, style: 'gouache' } }, 4)
+  assert.equal(file.seagulls.amount, 25)
 })
 
 const CD = loadTs('lib/pigchicken/cloud-draw.ts')
@@ -396,6 +445,14 @@ test('clouds: cumulus heaps of puffs, more of them with Gomos and Desfiado; old 
     const reach = CD.cloudReach(c)
     assert.ok(reach.l < 0 && reach.r > 0 && c.top > 0 && c.bottom > 0)
     assert.ok(c.puffs.every(p => p.r - p.dy <= c.top), 'every puff is inside the cloud\'s box')
+  }
+  // Gouache sponged clouds
+  assert.equal(CL.normalizeClouds({ kind: 'gouache' }).kind, 'gouache')
+  const gClouds = CD.gouacheClouds(6000, 11, 1, 0.5, 0.5, 0.6, 0.7)
+  assert.ok(gClouds.length > 3 && gClouds.every(c => Array.isArray(c.dabs) && c.dabs.length > 30))
+  for (const c of gClouds) {
+    const reach = CD.cloudReach(c)
+    assert.ok(reach.l < 0 && reach.r > 0 && c.top > 0 && c.bottom > 0)
   }
 })
 
