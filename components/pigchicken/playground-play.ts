@@ -1,0 +1,298 @@
+// The Parquinho toys in the world (lib/pigchicken/playground.ts + playground-store.ts):
+// - Updates moving DOM colliders each frame for swing seats and seesaw planks (`data-chicken-line`)
+// - Feeds local players, bots, chicks and online players (with their body weights) into the physics step
+// - Handles Usar (E) on swings (sit/dismount), left/right pumping with inertia + 360° loops, and jump launch
+// - Applies seesaw catapult launches and slide chute acceleration
+// - Triggers subtle jolt feedback when landing on or grabbing Trepa-trepa bars
+import type { ChickenEngine } from "@/lib/chicken/engine"
+import { CHICKEN_PARAMS } from "@/lib/chicken/params"
+import { speciesParams, type BirdSpecies } from "@/lib/chicken/species"
+import type { FrameInput } from "@/lib/pigchicken/combat"
+import { liveCamera } from "@/lib/pigchicken/live-camera"
+import {
+  formatColliderLines, nearSwingSeat, seesawGeometry, seesawPlank, seesawSurfaceY, slideChuteSlopeAt,
+  standingOnSwingSeat, swingGeometry, swingJumpVelocity, swingSeatPose,
+} from "@/lib/pigchicken/playground"
+import {
+  getOffSwing, getOnSwing, joltMonkeyBars, monkeysSeen, pumpSwing, seesawsSeen, slidesSeen,
+  stepPlayground, swingRiddenBy, swingsSeen,
+} from "@/lib/pigchicken/playground-store"
+
+// Minimalist Usar hint shown above an interactive swing seat (`key` = bound Use key, `leave` = seated)
+export const swingHints = new Map<string, { x: number; y: number; key: string; leave: boolean }>()
+
+type WorldActor = {
+  id: string
+  x: number
+  y: number
+  vx: number
+  vy: number
+  weight: number
+  grounded: boolean
+  state: string
+}
+
+const actorOf = (id: string, e: ChickenEngine): WorldActor => {
+  const st = e.getMotionState()
+  return {
+    id,
+    x: st.x + liveCamera.x,
+    y: st.y - liveCamera.y,
+    vx: st.vx,
+    vy: st.vy,
+    weight: st.weight || CHICKEN_PARAMS.weight,
+    grounded: st.grounded,
+    state: st.state,
+  }
+}
+
+export function bindPlaygroundPlay(o: {
+  engines: () => [string, ChickenEngine][]
+  /** Chicks (local flock) — they also have weight on seesaws and stand on swings/slides */
+  chicks?: () => readonly ChickenEngine[]
+  /** Remote online chickens (world coords, vx/vy, species) */
+  others: () => readonly { x: number; y: number; vx?: number; vy?: number; species?: BirdSpecies; state?: string }[]
+  present?: (pid: number) => boolean
+  editing: () => boolean
+}) {
+  const jumped = new Map<string, boolean>()
+  const prevAir = new Map<string, { grounded: boolean; vy: number; cling: boolean }>()
+  const swingNodes = new Map<string, HTMLElement | null>()
+  const seesawNodes = new Map<string, HTMLElement | null>()
+  const said = new Map<HTMLElement, string>()
+  const setLine = (el: HTMLElement | null, val: string) => {
+    if (!el || said.get(el) === val) return
+    if (val) el.dataset.chickenLine = val
+    else delete el.dataset.chickenLine
+    said.set(el, val)
+  }
+
+  return {
+    /** Once per frame, before player input: step swings & seesaws, apply catapults, slide slopes & update colliders. */
+    step(dt: number) {
+      swingHints.clear()
+      const engines = o.engines()
+      const chicks = o.chicks?.() ?? []
+      const editing = o.editing()
+
+      const actors: WorldActor[] = []
+      const engMap = new Map<string, ChickenEngine>()
+      for (const [id, e] of engines) {
+        engMap.set(id, e)
+        actors.push(actorOf(id, e))
+      }
+      chicks.forEach((e, idx) => {
+        const id = `chick:${idx}`
+        engMap.set(id, e)
+        actors.push(actorOf(id, e))
+      })
+      o.others().forEach((r, idx) => {
+        const w = speciesParams(r.species, CHICKEN_PARAMS).weight
+        const st = r.state ?? 'idle'
+        const grounded = !['jump', 'fly', 'fastFall', 'held', 'cling'].includes(st)
+        actors.push({
+          id: `net:${idx}`,
+          x: r.x,
+          y: r.y,
+          vx: r.vx ?? 0,
+          vy: r.vy ?? 0,
+          weight: w,
+          grounded,
+          state: st,
+        })
+      })
+
+      // Detect newly landed impacts (for seesaw slam/catapult and monkeybars jolt)
+      const landImpact = new Map<string, number>()
+      const newContact = new Set<string>()
+      for (const a of actors) {
+        const prev = prevAir.get(a.id)
+        const cling = a.state === 'cling'
+        if (prev) {
+          if (!prev.grounded && a.grounded && prev.vy > 80) {
+            landImpact.set(a.id, prev.vy)
+            newContact.add(a.id)
+          } else if (!prev.cling && cling) {
+            newContact.add(a.id)
+          }
+        }
+        prevAir.set(a.id, { grounded: a.grounded, vy: a.vy, cling })
+      }
+
+      // Subtle jolt when anyone lands on or grabs a Trepa-trepa
+      if (!editing && newContact.size) {
+        for (const m of monkeysSeen()) {
+          for (const a of actors) {
+            if (!newContact.has(a.id)) continue
+            if (a.x >= m.box.x - 16 && a.x <= m.box.x + m.box.w + 16 && a.y >= m.box.y - 20 && a.y <= m.box.y + m.box.h + 10) {
+              joltMonkeyBars(m.box.id, Math.min(1, 0.35 + (landImpact.get(a.id) ?? 160) / 700))
+            }
+          }
+        }
+      }
+
+      const catapults = stepPlayground(dt, {
+        editing,
+        present: o.present,
+        riderWeight: who => {
+          const colon = who.indexOf(':')
+          const local = colon >= 0 ? who.slice(colon + 1) : who
+          return engMap.get(local)?.getMotionState().weight ?? CHICKEN_PARAMS.weight
+        },
+        swingWalkers: (box, idx, seat) => {
+          const g = swingGeometry(box, box.params.count)
+          const pose = swingSeatPose(g.pivots[idx], g.barY, g.rope, g.seatHalf, seat.angle, seat.omega)
+          if (!pose.upright) return []
+          return actors
+            .filter(a => a.state !== 'seat' && standingOnSwingSeat(pose.cx, pose.cy, g.seatHalf, a))
+            .map(a => ({ vx: a.vx, weight: a.weight }))
+        },
+        seesawRiders: seen => {
+          const g = seesawGeometry(seen.box)
+          const out = []
+          for (const a of actors) {
+            if (!a.grounded || a.state === 'seat') continue
+            const sy = seesawSurfaceY(g, seen.angle, a.x, 14)
+            if (sy === null || Math.abs(a.y - sy) > 22) continue
+            out.push({ id: a.id, dx: a.x - g.px, weight: a.weight, landVy: landImpact.get(a.id) })
+          }
+          return out
+        },
+      })
+
+      // Apply seesaw catapult launches to local engines & chicks
+      if (!editing && catapults.length) {
+        for (const c of catapults) {
+          const eng = engMap.get(c.id)
+          if (eng) eng.launch(c.vx, c.vy)
+        }
+      }
+
+      // Apply slide chute slope acceleration to local players and chicks
+      const slideList = slidesSeen()
+      for (const [id, eng] of engMap) {
+        if (editing || !slideList.length) { eng.setGame({ slideSlope: null }); continue }
+        const a = actors.find(x => x.id === id)
+        let slope: { dir: 1 | -1; accel: number; maxSpeed?: number } | null = null
+        if (a && a.grounded && a.state !== 'seat') {
+          for (const sl of slideList) {
+            const hit = slideChuteSlopeAt(sl, sl.params.flip, a)
+            if (hit) { slope = hit; break }
+          }
+        }
+        eng.setGame({ slideSlope: slope })
+      }
+
+      // Update moving DOM colliders for each swing seat
+      for (const sw of swingsSeen()) {
+        const g = swingGeometry(sw.box, sw.box.params.count)
+        sw.seats.forEach((seat, idx) => {
+          const k = `${sw.box.id}:${idx}`
+          let node = swingNodes.get(k) ?? null
+          if (!node || !node.isConnected) {
+            node = document.querySelector<HTMLElement>(`[data-playground-swing="${CSS.escape(sw.box.id)}"][data-playground-seat="${idx}"]`)
+            swingNodes.set(k, node)
+          }
+          const pose = swingSeatPose(g.pivots[idx], g.barY, g.rope, g.seatHalf, seat.angle, seat.omega)
+          // While upright and unoccupied, the seat is a walkable one-way moving platform;
+          // while occupied or swung past ~70°, hide its platform segment so nobody snags upside down
+          if (!editing && !seat.rider && pose.upright) {
+            const ax = pose.ax - sw.box.x, ay = pose.ay - sw.box.y
+            const bx = pose.bx - sw.box.x, by = pose.by - sw.box.y
+            const line: [number, number][] = ax <= bx ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]]
+            setLine(node, formatColliderLines([line]))
+          } else {
+            setLine(node, '')
+          }
+        })
+      }
+
+      // Update moving DOM colliders for each seesaw plank
+      for (const ss of seesawsSeen()) {
+        let node = seesawNodes.get(ss.box.id) ?? null
+        if (!node || !node.isConnected) {
+          node = document.querySelector<HTMLElement>(`[data-playground-seesaw="${CSS.escape(ss.box.id)}"]`)
+          seesawNodes.set(ss.box.id, node)
+        }
+        const g = seesawGeometry(ss.box)
+        const p = seesawPlank(g, ss.angle)
+        const line: [number, number][] = [[p.ax - ss.box.x, p.ay - ss.box.y], [p.bx - ss.box.x, p.by - ss.box.y]]
+        setLine(node, formatColliderLines([line]))
+      }
+    },
+
+    /** Per local player: handle Usar on swing seats, pumping while seated, and jump launch / dismount. */
+    player(local: string, eng: ChickenEngine, input: FrameInput & { grabHeld?: boolean }, key: string) {
+      const take = () => { input.grab = false; input.grabReleased = false; if (input.grabHeld !== undefined) input.grabHeld = false }
+      const a = eng.peekActions(), was = jumped.get(local) ?? false
+      jumped.set(local, a.jump)
+
+      const riding = swingRiddenBy(local)
+      if (riding) {
+        const g = swingGeometry(riding.box, riding.box.params.count)
+        const pose = swingSeatPose(g.pivots[riding.index], g.barY, g.rope, g.seatHalf, riding.seat.angle, riding.seat.omega)
+        const st = eng.getMotionState()
+        const steer = (a.right ? 1 : 0) - (a.left ? 1 : 0)
+        pumpSwing(local, steer, st.weight || CHICKEN_PARAMS.weight)
+        swingHints.set(`${riding.box.id}:${riding.index}`, { x: pose.cx, y: pose.cy - 54, key, leave: true })
+
+        if (a.jump && !was) {
+          const left = getOffSwing(local)
+          if (left) {
+            const v = swingJumpVelocity(g.rope, left.angle, left.omega)
+            eng.setGame({ seat: null })
+            eng.launch(v.vx, v.vy)
+          }
+          take()
+          return
+        }
+        if (input.grab) {
+          const left = getOffSwing(local)
+          if (left) {
+            const p = swingSeatPose(g.pivots[left.index], g.barY, g.rope, g.seatHalf, left.angle, left.omega)
+            eng.setGame({ seat: null })
+            eng.launch(p.vx * 0.45, Math.min(-80, p.vy * 0.45))
+          }
+          take()
+          return
+        }
+        take()
+        return
+      }
+
+      if (o.editing()) return
+      const b = actorOf(local, eng)
+      if (b.state === 'seat') return
+
+      // Find nearest free swing seat within reach
+      let best: { id: string; index: number; dist: number; cx: number; cy: number } | null = null
+      for (const sw of swingsSeen()) {
+        const g = swingGeometry(sw.box, sw.box.params.count)
+        sw.seats.forEach((seat, idx) => {
+          if (seat.rider) return
+          const pose = swingSeatPose(g.pivots[idx], g.barY, g.rope, g.seatHalf, seat.angle, seat.omega)
+          if (!pose.upright || !nearSwingSeat(pose.cx, pose.cy, g.seatHalf, b)) return
+          const d = Math.hypot(b.x - pose.cx, b.y - pose.cy)
+          if (!best || d < best.dist) best = { id: sw.box.id, index: idx, dist: d, cx: pose.cx, cy: pose.cy }
+        })
+      }
+      if (!best) return
+      const pick = best as { id: string; index: number; dist: number; cx: number; cy: number }
+      const hk = `${pick.id}:${pick.index}`
+      if (!swingHints.has(hk)) swingHints.set(hk, { x: pick.cx, y: pick.cy - 44, key, leave: false })
+      if (input.grab) {
+        getOnSwing(pick.id, pick.index, local, eng.getMotionState().face < 0 ? -1 : 1)
+        take()
+      }
+    },
+
+    /** Seat pose for a local player sitting on a swing (world feet + tilt rotation; null if not). */
+    seat(local: string): { x: number; y: number; face: number; rot: number; keepJump: boolean } | null {
+      const r = swingRiddenBy(local)
+      if (!r) return null
+      const g = swingGeometry(r.box, r.box.params.count)
+      const pose = swingSeatPose(g.pivots[r.index], g.barY, g.rope, g.seatHalf, r.seat.angle, r.seat.omega)
+      return { x: pose.footX, y: pose.footY, face: r.seat.face, rot: pose.rot, keepJump: true }
+    },
+  }
+}

@@ -7,6 +7,7 @@
 // ground at y = WORLD_GROUND_Y. The reference is a 1920 x 960 desktop window, where the whole height fits.
 
 // one scene (cena): the width of a desktop screen
+import { LIMIT_BORDER } from '../chicken/limits'
 export const SCENE_W = 1920
 // from the top of the world to the ground
 export const WORLD_GROUND_Y = 930
@@ -78,17 +79,23 @@ export const SHELF_TOP = WORLD_GROUND_Y - SCENE_PLATFORMS[0][0].bottom - SCENE_P
 // the scene a world x is in
 export const sceneAt = (x: number) => Math.max(0, Math.floor(x / SCENE_W))
 
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+
 // Vertical camera. `oy` is the screen y of world y = 0 (screen = world + oy). The ground never rises above the
-// place the page keeps for it (groundScreen, above the touch controls on a phone). When the whole Pátio's height
-// (ground to `top`) fits between `viewTop` (the header's bottom) and `groundScreen` (a short Pátio, or zoomed out
-// to Full Size), the camera stays put at `lo` so the Pátio stays framed on screen (`fits = true`). Otherwise,
-// follow camera anchors her feet at CAMERA_FEET_ANCHOR (62%) of the visible height between `viewTop` and
-// `groundScreen` (zoom- and viewport-invariant, never pinning her to the top edge on laptops/phones and never
-// stopping at the ceiling), and `hi` bounds manual panorama up to that same ceiling height so dragging cannot drift
-// endlessly into the black void. `above` (sitting at a fixed instrument): this much over her feet has to show under
-// the header (the instrument and its strings around her), so the camera rises for it too.
-export function cameraYRange(groundScreen: number, top: number = WORLD_TOP, viewTop?: number) {
+// place the page keeps for it (groundScreen, above the touch controls on a phone). When `ceilingScreen` is given
+// (the zoomed-world y corresponding to the top black border thickness, matching Espaço abaixo do chão), the inner
+// ceiling (`top + LIMIT_BORDER`) stops there so only that much black shows above the Pátio; when the whole Pátio's
+// height fits between `ceilingScreen` (or `viewTop`) and `groundScreen` (short Pátio or Full Size zoom-out), the
+// camera stays put at `lo` (`fits = true`). Otherwise, follow camera anchors her feet at CAMERA_FEET_ANCHOR (62%)
+// of the visible height between `viewTop` and `groundScreen` (zoom- and viewport-invariant) up to `hi`.
+// `above` (sitting at a fixed instrument): this much over her feet has to show under the header, up to `hi`.
+export function cameraYRange(groundScreen: number, top: number = WORLD_TOP, viewTop?: number, ceilingScreen?: number) {
   const lo = groundScreen - WORLD_GROUND_Y
+  if (ceilingScreen !== undefined) {
+    const ceilingHi = ceilingScreen - (top + LIMIT_BORDER)
+    const fits = ceilingHi <= lo
+    return { lo, hi: fits ? lo : ceilingHi, fits }
+  }
   const fits = viewTop !== undefined && WORLD_GROUND_Y - top <= groundScreen - viewTop
   const hi = fits
     ? lo
@@ -99,14 +106,16 @@ export function cameraYRange(groundScreen: number, top: number = WORLD_TOP, view
 }
 
 // lift: px the view rises past where it would be (the luneta leaning toward an aim up; negative goes down)
-export function cameraYStep(oy: number, o: { worldY: number; groundScreen: number; viewTop: number; dt: number; lag: number; top?: number; above?: number; lift?: number }) {
-  const { lo, fits } = cameraYRange(o.groundScreen, o.top ?? WORLD_TOP, o.viewTop)
+export function cameraYStep(oy: number, o: { worldY: number; groundScreen: number; viewTop: number; dt: number; lag: number; top?: number; above?: number; lift?: number; ceilingScreen?: number }) {
+  const { lo, hi, fits } = cameraYRange(o.groundScreen, o.top ?? WORLD_TOP, o.viewTop, o.ceilingScreen)
   if (fits) return lo
   // Keep her feet at 62% of the visible height between the header and the ground's place on every screen and zoom,
-  // rising smoothly with her to any height without pausing at y = 0 or stopping at the ceiling.
+  // rising smoothly with her until the ceiling reaches its configured top margin (or uncapped when ceilingScreen is omitted).
   const want = Math.max(lo, o.viewTop + (o.groundScreen - o.viewTop) * CAMERA_FEET_ANCHOR - o.worldY)
   const fit = o.above ? o.viewTop + o.above - o.worldY : lo
-  const target = Math.max(lo, Math.max(want, fit) + (o.lift ?? 0))
+  const rawTarget = Math.max(lo, Math.max(want, fit) + (o.lift ?? 0))
+  const target = o.ceilingScreen !== undefined ? clamp(rawTarget, lo, hi) : rawTarget
   const next = oy + (target - oy) * Math.min(1, o.lag * o.dt)
-  return Math.max(lo, Math.abs(target - next) < 0.5 ? target : next)
+  const out = Math.abs(target - next) < 0.5 ? target : next
+  return o.ceilingScreen !== undefined ? clamp(out, lo, hi) : Math.max(lo, out)
 }

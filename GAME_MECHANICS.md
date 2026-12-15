@@ -25,10 +25,10 @@
 | Galinha: analógicos (zona morta, ímãs, caminhada lenta, profundidade da mira pelo analógico de movimento) | [Analógicos](docs/mechanics/chicken/analog.md) |
 | Galinha: controles de toque no celular (posição dos botões, deslizar entre botões, Correr e Pular com analógico, Throw ao soltar, avatar no canto, tela como mira, analógico de mira) | [Controles de toque](docs/mechanics/chicken/touch.md) |
 | Pintinhos: espécie de ave menor, estilos de cor, bots que seguem a galinha, captura como almas e Pátio online | [Pintinhos](docs/mechanics/chicken/chicks.md) |
-| Raças de galinha do Vestiário (Caipira, Galinha-d'angola, Onagadori, Sedosa, Polonesa, Sebright, Ayam Cemani): peças, raridade, origem e pintinho de cada uma | [Raças de galinha](docs/mechanics/chicken/breeds.md) |
+| Raças de galinha do Vestiário (Caipira, Galinha-d'angola, Onagadori, Sedosa, Polonesa, Sebright, Ayam Cemani, Risograph, Chi Tech e Chiridescense): peças, raridade, origem e pintinho de cada uma | [Raças de galinha](docs/mechanics/chicken/breeds.md) |
 | Personagens Pig (porco) e Ken (raposa): raças do Vestiário, estilos, classe da espécie, desenho no esqueleto da galinha; painéis Personagem e Ajustes; limites do inventário por categoria | [Personagens](docs/mechanics/chicken/characters.md) |
 | Porco capitalista (raça de porco que já vem de cartola, monóculo, charuto e terno) e roupas que servem em qualquer porco; nomes das seções e miniaturas do Vestiário com porco ou raposa; avatar de cabeça por classe | [Porco capitalista](docs/mechanics/chicken/pig-banker.md) |
-| Boneco humanoide (classe Humano): mulher, homem, crianças e zumbis no Vestiário, esqueleto próprio, caminhadas, pulo correndo, expressões por situação e fala no chat, editor Humanoide (admin), peças avulsas e pessoas sorteadas, itens na mão e Pontos Hum, Soco, Kids, coluna Hum e Hit-area | [Boneco humanoide](docs/mechanics/chicken/humanoid.md) |
+| Boneco humanoide (classe Humano): mulher, homem, crianças e zumbis no Vestiário, esqueleto próprio, caminhadas, pulo correndo, expressões por situação e fala no chat, editor Boneco (admin) e giro da cabeça por classe, peças avulsas e pessoas sorteadas, itens na mão e Pontos Hum, Soco, Kids, coluna Hum e Hit-area | [Boneco humanoide](docs/mechanics/chicken/humanoid.md) |
 | Pátio: mundo, limites e botão Sol, parallax, portais, árvores, trampolim, volume e desempenho | [Mundo do Pátio](docs/mechanics/patio/world.md) |
 | Pátio: Vila dos Telhados, criador de casas, pisos das fachadas, entrar nas casas pela porta (cômodo, andares, fachada que esconde quem está dentro, tiros que ficam no cômodo) | [Vila e casas](docs/mechanics/patio/houses.md) |
 | Pátio: espaço abaixo do chão, Salvar no game (Configurações do Pátio, Camadas, Câmera de Mira, Volume, Ajustes) ícones do cabeçalho dos painéis e botão de próximo item dos dropdowns | [Padrões do jogo](docs/mechanics/patio/game-defaults.md) |
@@ -55,7 +55,7 @@
 | Pátio: prédios do fundo (Configurações do Pátio → Prédios: fileiras, modelos, data-centers) | [Prédios](docs/mechanics/patio/skyline.md) |
 | Pátio: players, lobby, cores, chat e Pátio online | [Players e online](docs/mechanics/patio/players-and-online.md) |
 | Pátio: bots com IA (Adicionar bot e coluna Bot / Level do painel Players; modos seguir, musical e danoso; níveis 1 a 5) | [Bots](docs/mechanics/patio/bots.md) |
-| Pátio: aba Amigos do painel de lobby (chamar um amigo para o lobby), Perfil e Amigos no Vestiário | [Amigos](docs/mechanics/patio/friends.md) |
+| Pátio: painel unificado de Lobby, Amigos, Perfil e Vestiário (chamar um amigo para o lobby, perfil e visual) | [Amigos](docs/mechanics/patio/friends.md) |
 | Pátio online: itens no chão e bonecos de treino compartilhados (dono do lobby, pedir, largar) | [Itens e bonecos compartilhados](docs/mechanics/patio/online-share.md) |
 | Pátio: itens, inventário, roda, consumíveis e explosões | [Itens](docs/mechanics/patio/items.md) |
 | Pátio: pegar itens do chão (botão Pegar, Pegar segurando, Correr guarda sem equipar, alcance, Golpe e Bicada que coletam) | [Pegar itens do chão](docs/mechanics/patio/pickup.md) |
@@ -66,6 +66,7 @@
 | Pátio: pássaros e almas que exploram o mapa, lugares de pouso (árvores, plataformas, telhados, objetos), fuga das almas soltas dos outros players, poder de cagar | [Pássaros e almas que exploram](docs/mechanics/patio/birds-explore.md) |
 | Pátio: Beija-flor-dourado (flor do Modo editor, pássaro fujão com IA editável, alma que vale por várias) e almas caçadoras (“Caçar almas”: capturar almas livres, capturar ou libertar as dos rivais, velocidade e intervalo, Pátio online) | [Beija-flor-dourado e caçadoras](docs/mechanics/patio/gold-bird.md) |
 | Pátio: Trator com caçamba (elemento do Modo editor; modos Desligado, Ligado, Andando automático e Dirigido; caçamba que leva os players; eventos: abrir o Pátio, início da partida, alguém na caçamba; pôr os players da partida na caçamba; Usar para dirigir; Pátio online) | [Trator com caçamba](docs/mechanics/patio/tractor.md) |
+| Pátio: Parquinho (Balanço de 1 a 4 assentos com empurrão em pé, sentar com Usar, embalo com inércia e giro 360°, salto tangencial; Gangorra por peso dos bonecos, repouso caída e catapulta; Escorregador com escada e calha acelerada; Trepa-trepa em Ponte reta, Arco e Escada em pirâmide com barras de dois lados; parâmetro Peso por classe em Ajustes; Pátio online) | [Parquinho e Peso](docs/mechanics/patio/playground.md) |
 | Pátio: Fogos de artifício (motor físico realista com 7 estilos, paletas, som e qualidade gráfica; configuráveis no Baú, Fogueira da Miração, Jukebox/Vitrola, Gerenciador de partida, Mesa de chickenchess e elemento Lançador de fogos por evento) | [Fogos de artifício](docs/mechanics/patio/fireworks.md) |
 | Pátio: Partida (Gerenciador de partida e suas regras, Botão de partida, Placa de time, Ninho de almas, Portal de nascimento com Time, fases, times, depósito de almas, placar, colegas de time, Pátio online) e Lobbies e bases prontos de arrastar | [Partida](docs/mechanics/patio/soul-match.md) |
 | Pátio: biblioteca de almas (catálogo fixo, receitas raras, desenho de cada alma, coleção no navegador e na conta, painel com Receita, Inspiration e som, editor de fichas para admin) | [Biblioteca de almas](docs/mechanics/patio/soul-library.md) |
@@ -194,6 +195,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Beija-flor-dourado e almas caçadoras](docs/mechanics/patio/gold-bird.md) | 9 KB |
 | [Pátio: Partida e lobbies prontos](docs/mechanics/patio/soul-match.md) | 14 KB |
 | [Pátio: Trator com caçamba](docs/mechanics/patio/tractor.md) | 7 KB |
+| [Pátio: Parquinho e Peso](docs/mechanics/patio/playground.md) | 4 KB |
 | [Pátio: Fogos de artifício](docs/mechanics/patio/fireworks.md) | 4 KB |
 | [Pátio: biblioteca de almas](docs/mechanics/patio/soul-library.md) | 14 KB |
 | [Pátio: Guia de pássaros](docs/mechanics/patio/bird-guide.md) | 6 KB |
@@ -217,7 +219,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: dinâmica pelo estado do boneco](docs/mechanics/patio/stance-dynamics.md) | 6 KB |
 | [Pátio: Próxima variação, variações nas trocas e tambores](docs/mechanics/patio/item-variations.md) | 7 KB |
 | [Pátio: players, lobby, chat e online](docs/mechanics/patio/players-and-online.md) | 27 KB |
-| [Pátio: Amigos (aba do lobby), Perfil e Amigos no Vestiário](docs/mechanics/patio/friends.md) | 4 KB |
+| [Pátio: painel unificado de Lobby, Amigos, Perfil e Vestiário](docs/mechanics/patio/friends.md) | 5 KB |
 | [Pátio online: itens e bonecos compartilhados](docs/mechanics/patio/online-share.md) | 4 KB |
 | [Pátio: rebate, zonas sonoras, jukebox e músicas](docs/mechanics/patio/songs.md) | 20 KB |
 | [Pátio: músicas de Exemplo, fundo por estilo e timbre do rebate](docs/mechanics/patio/example-songs.md) | 6 KB |

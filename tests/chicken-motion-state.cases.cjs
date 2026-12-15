@@ -62,3 +62,179 @@ test('her state keeps the order it always had', () => {
   assert.equal(motionState({ ...base, grounded: false, air: 'fly' }), 'fly')
   assert.equal(motionState({ ...base, grounded: false, air: 'fastFall' }), 'fastFall')
 })
+
+// Run the real input, physics and pose loop on a flat floor with a manual frame clock.
+function jumpEngine(t) {
+  const { createChickenEngine } = loadTs('lib/chicken/engine.ts')
+  const frames = loadTs('lib/game-frame.ts')
+  let frame
+  t.mock.method(frames, 'requestGameFrame', cb => { frame = cb; return 1 })
+  t.mock.method(frames, 'cancelGameFrame', () => {})
+  const transforms = {}
+  const node = { style: {}, transform: { baseVal: { consolidate: () => null } }, querySelector(s) {
+    const part = s.match(/^\[data-part="(.*)"\]$/)?.[1]
+    if (!part) return null
+    return { ...node, setAttribute(k, v) { if (k === 'transform') transforms[part] = v },
+      removeAttribute(k) { if (k === 'transform') delete transforms[part] } }
+  }, querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {}, insertAdjacentHTML() {}, setAttribute() {}, removeAttribute() {}, prepend() {}, remove() {} }
+  globalThis.window = Object.assign(new EventTarget(), { innerWidth: 1800, innerHeight: 1000 })
+  globalThis.document = { createElementNS: () => node, querySelectorAll: () => [] }
+  const engine = createChickenEngine({ appendChild() {} }, { groundHeight: 30, fixedScale: true })
+  t.after(() => { engine.destroy(); delete globalThis.document; delete globalThis.window })
+  let now = performance.now() // start after the engine has recorded its own initial timestamp
+  function tick(count = 1) {
+    for (let i = 0; i < count; i++) frame(now += 1000 / 60)
+    return engine.getMotionState()
+  }
+  tick()
+  return { engine, tick, key: engine.setVirtual, transforms }
+}
+
+test('super jump walks while held, launches once on release with fixed force and jumps immediately in mid-air', t => {
+  const { tick, key } = jumpEngine(t)
+  key('crouch', true); key('right', true)
+  const walk = tick(20)
+  key('jump', true)
+  const prep = tick(60)
+  assert.equal(prep.grounded, true)
+  assert.equal(prep.networkAnimation, 'superPrepare')
+  assert.ok(prep.x > walk.x && walk.vx > 0)
+  assert.equal(prep.vx, walk.vx)
+  key('jump', false)
+  const launch = tick()
+  assert.ok(!launch.grounded && launch.vy < 0)
+  assert.equal(launch.networkAnimation, 'shockingAirRelease')
+  key('right', false)
+  assert.equal(tick(20).networkAnimation, undefined)
+  assert.ok(tick(60).grounded)
+  key('jump', true); tick()
+  key('jump', false)
+  const tap = tick()
+  assert.ok(Math.abs(tap.vy - launch.vy) < .01)
+  const air = tick(23)
+  key('jump', true)
+  const next = tick()
+  assert.ok(next.vy < air.vy && next.vy < 0)
+  assert.equal(next.networkAnimation, 'jumpFold')
+  key('jump', false)
+  assert.ok(tick().vy > next.vy)
+  assert.equal(tick(4).networkAnimation, 'shockingAirRelease')
+})
+
+test('brood stops on the ground, cancels on early release and still charges in the air', t => {
+  const { tick, key } = jumpEngine(t)
+  key('right', true)
+  const walk = tick(15)
+  key('down', true); key('jump', true)
+  const prep = tick(30)
+  assert.equal(prep.state, 'shockingPrepare')
+  assert.equal(prep.x, walk.x)
+  assert.equal(prep.vx, 0)
+  key('down', false); tick()
+  key('jump', false); key('right', false)
+  assert.ok(tick().grounded)
+  key('down', true); key('jump', true); tick(12)
+  key('jump', false)
+  const ground = tick()
+  assert.ok(ground.vy < 0)
+  assert.equal(ground.networkAnimation, 'shockingAirRelease')
+  key('jump', true)
+  assert.equal(tick(15).networkAnimation, 'shockingAirPrepare')
+  key('jump', false)
+  assert.ok(tick().vy < ground.vy)
+})
+
+test('the super jump can be cancelled and a tap entirely between frames still launches', t => {
+  const { tick, key, engine } = jumpEngine(t)
+  key('crouch', true); key('jump', true); tick()
+  key('crouch', false); tick()
+  key('jump', false)
+  assert.ok(tick().grounded)
+  key('crouch', true); key('jump', true); tick()
+  window.dispatchEvent(new Event('blur'))
+  assert.ok(tick().grounded)
+  key('crouch', true); engine.tapAction('jump')
+  assert.ok(tick().vy < 0)
+})
+
+test('floating floor: drop on press, keep a directed super jump on release, cancel if the floor disappears', t => {
+  const { engine, tick, key } = jumpEngine(t)
+  const platform = { el: { dataset: { chickenId: 'test' } }, rect: { left: 500, right: 1300, top: 700, bottom: 730, width: 800, height: 30 } }
+  let floors = [platform]
+  t.mock.method(loadTs('lib/chicken/platform-geometry.ts'), 'chickenPlatformRects', () => floors)
+  function land() {
+    key('jump', false); key('crouch', false); key('right', false)
+    engine.placeAt(900, 690)
+    assert.equal(tick(12).y, 700)
+    key('crouch', true)
+  }
+  land()
+  key('jump', true)
+  assert.ok(tick().vy > 0)
+  tick(20) // the floor becomes solid to her again after the 0.3 s drop-through window
+  land()
+  key('right', true); key('jump', true)
+  assert.equal(tick(10).networkAnimation, 'superPrepare')
+  key('right', false); key('jump', false)
+  assert.ok(tick().vy < 0)
+  land()
+  key('right', true); key('jump', true)
+  assert.equal(tick(10).networkAnimation, 'superPrepare')
+  floors = []
+  key('jump', false)
+  assert.ok(tick().vy > 0)
+})
+
+test('ordinary jump stays on press and a grounded super jump can switch to Brood', t => {
+  const { key, tick } = jumpEngine(t)
+  key('jump', true)
+  assert.ok(tick().vy < 0)
+  key('jump', false)
+  assert.ok(tick(60).grounded)
+  key('crouch', true); key('jump', true)
+  assert.equal(tick(5).networkAnimation, 'superPrepare')
+  key('down', true)
+  assert.equal(tick().state, 'shockingPrepare')
+  key('down', false); tick()
+  key('jump', false)
+  assert.ok(tick().grounded)
+})
+
+test('looking up uses each class pivot, follows the draft and releases without changing locomotion', t => {
+  const { engine, key, tick, transforms } = jumpEngine(t)
+  const { defaultChickenConfig, setChickenConfigPreview } = loadTs('lib/chicken/config.ts')
+  const { LOOK_ART } = loadTs('lib/chicken/look-art.ts')
+  const { stateByte, stateName } = loadTs('lib/chicken/net-protocol.ts')
+  const config = defaultChickenConfig()
+  t.after(() => setChickenConfigPreview(null))
+  config.lookUp.pig = { angle: 45, x: 8, y: 7 }
+  setChickenConfigPreview(config)
+  engine.setLook(LOOK_ART.breedLook('porco-rosa'))
+  key('up', true)
+  assert.equal(tick(90).state, 'lookUp')
+  const angle = () => -Number(transforms.head.match(/^rotate\(([^ ]+)/)[1])
+  assert.ok(Math.abs(angle() - 45) < .01)
+  assert.match(transforms.head, / -12 -156\)/)
+  engine.setLook(LOOK_ART.breedLook('raposa-vermelha'))
+  tick(90)
+  assert.ok(Math.abs(angle() - config.lookUp.ken.angle) < .01)
+  assert.match(transforms.head, / -3 -151\)/)
+  key('right', true)
+  const walking = tick(15)
+  assert.equal(walking.state, 'walk')
+  assert.equal(stateName(stateByte(walking.networkAnimation)), 'walkUp')
+  key('up', false)
+  assert.equal(tick(45).networkAnimation, undefined)
+  assert.equal(transforms.artNeck, undefined)
+  let state = 'walkUp'
+  engine.setRemote(() => ({ x: 100, y: 300, vx: 80, vy: 0, face: 1, state }))
+  assert.equal(tick(60).state, 'walk')
+  assert.ok(Math.abs(angle() - config.lookUp.ken.angle * 40 / 52) < .01)
+  state = 'jumpUp'
+  assert.equal(tick().grounded, false)
+  config.lookUp.ken.angle = 0
+  setChickenConfigPreview(config)
+  tick(60)
+  assert.equal(transforms.artNeck, undefined)
+})

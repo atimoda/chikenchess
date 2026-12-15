@@ -68,11 +68,11 @@ test('the species class of breeds and part variants', () => {
   assert.ok(LOOK_ART.BREEDS.filter(b => b.klass === 'galinha').length >= 3)
 })
 
-test('Sedosa, Polonesa, Sebright and Ayam Cemani are chicken breeds with every part, a rarity and a chick', () => {
+test('additional chicken breeds have every part, a rarity and a chick', () => {
   const { HEN_BREEDS } = loadTs('lib/chicken/hen-breeds.ts')
   const { BREED_RARITY } = loadTs('lib/chicken/rarity.ts')
   const { defaultBabySkin } = loadTs('lib/chicken/baby.ts')
-  assert.deepEqual(HEN_BREEDS.map(b => b.id), ['sedosa', 'polonesa', 'sebright', 'cemani'])
+  assert.deepEqual(HEN_BREEDS.map(b => b.id), ['sedosa', 'polonesa', 'sebright', 'cemani', 'riso', 'chi-tech', 'chiridescense', 'chy-gradients', 'asian-chic', 'chigzhel'])
   for (const b of HEN_BREEDS) {
     assert.ok(LOOK_ART.BREEDS.some(x => x.id === b.id && x.klass === 'galinha'), b.id)
     assert.equal(variantClass(b.id), 'galinha')
@@ -84,10 +84,58 @@ test('Sedosa, Polonesa, Sebright and Ayam Cemani are chicken breeds with every p
   }
   assert.equal(defaultBabySkin(LOOK_ART.breedLook('cemani')), 'preto')
   assert.equal(defaultBabySkin(LOOK_ART.breedLook('caipira')), 'amarelo')
+  assert.equal(defaultBabySkin(LOOK_ART.breedLook('riso')), 'amarelo')
+  // Chisograph: self-contained SVG (no external clipPath/pattern url(#...)) and custom riso ink eye colors
+  const risoLook = LOOK_ART.breedLook('riso')
+  const risoWhole = LOOK_ART.compose(risoLook), risoHead = LOOK_ART.headSvg(risoLook)
+  assert.equal(LOOK_ART.BREEDS.find(b => b.id === 'riso').label, 'Chisograph')
+  assert.ok(!risoWhole.includes('url(#'), 'Chisograph art should not depend on external SVG defs')
+  assert.ok(risoHead.includes(LOOK_ART.art.face.riso.eye) && risoHead.includes(LOOK_ART.art.face.riso.pupil), 'headSvg uses riso eye/pupil colors')
+  assert.ok(LOOK_ART.art.wing.riso.backSvg && LOOK_ART.art.wing.riso.back, 'Chisograph defines both back color and backSvg')
+  assert.equal(BREED_RARITY.riso, 'epica')
+})
+
+test('Chi art skins keep their colors and paints as individual pieces, avatars and full looks', () => {
+  const { normalizeChickenConfig } = loadTs('lib/chicken/config.ts')
+  const { defaultBabySkin } = loadTs('lib/chicken/baby.ts')
+  const { breedRarity } = loadTs('lib/chicken/rarity.ts')
+  for (const [id, name, baby] of [
+    ['chi-tech', 'Chi Tech', 'creme'],
+    ['chiridescense', 'Chiridescense', 'prata'],
+    ['chy-gradients', 'Chy Gradients', 'caramelo'],
+    ['asian-chic', 'Asian Chic', 'preto'],
+    ['chigzhel', 'Chigzhel', 'creme'],
+  ]) {
+    assert.ok(LOOK_ART.BREEDS.some(b => b.id === id && b.cat === 'galinhas' && b.label === name))
+    assert.equal(breedRarity(id), 'epica')
+    const look = LOOK_ART.breedLook(id)
+    assert.equal(defaultBabySkin(look), baby)
+    assert.deepEqual(normalizeChickenConfig({ look }).look, look)
+    const head = LOOK_ART.headSvg(look), face = LOOK_ART.art.face[id]
+    assert.ok(head.includes(face.eye) && head.includes(face.pupil))
+    const { body, wing } = LOOK_ART.layers(look)
+    assert.equal(body + wing, LOOK_ART.compose(look))
+    assert.ok(body.includes(LOOK_ART.art.wing[id].backSvg))
+    for (const { id: slot } of LOOK_ART.SLOTS) {
+      const mixed = { ...LOOK_ART.breedLook('caipira'), [slot]: id }
+      assert.deepEqual(normalizeChickenConfig({ look: mixed }).look, mixed)
+      const part = LOOK_ART.art[slot][id]
+      const svg = part.svg ?? ''
+      assert.ok(LOOK_ART.compose(mixed).includes(part.front?.shank ?? svg))
+      for (const [, paint] of svg.matchAll(/url\(#([^)]+)\)/g)) {
+        assert.ok(svg.includes(`id="${paint}"`), `${id} ${slot} must carry its own ${paint}`)
+      }
+      if (part.backSvg) {
+        for (const [, paint] of part.backSvg.matchAll(/url\(#([^)]+)\)/g)) {
+          assert.ok(part.backSvg.includes(`id="${paint}"`), `${id} ${slot}.backSvg must carry its own ${paint}`)
+        }
+      }
+    }
+  }
 })
 
 test('the chickens keep their own eyes, wing tip and bird legs', () => {
-  for (const id of ['caipira', 'angola', 'onagadori', 'sedosa', 'polonesa', 'sebright', 'cemani']) {
+  for (const id of ['caipira', 'angola', 'onagadori', 'sedosa', 'polonesa', 'sebright', 'cemani', 'riso', 'chi-tech', 'chiridescense', 'chy-gradients', 'asian-chic', 'chigzhel']) {
     assert.ok(!LOOK_ART.art.face[id].ownEyes)
     assert.equal(LOOK_ART.art.wing[id].hand, undefined)
     assert.equal(LOOK_ART.art.legs[id].shape, undefined)

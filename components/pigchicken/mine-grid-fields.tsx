@@ -126,7 +126,7 @@ export function MineGridFields({ grid, canEdit, canToggle, onChange, onReset }: 
       <div className="grid grid-cols-3 gap-2 border-b border-white/10 px-4 pb-4">
         <button type="button" aria-pressed={g.on} disabled={!canToggle || !canEdit} onClick={() => set({ on: !g.on })}
           title={canToggle ? tr("Cobre o Pátio com blocos fechados, do chão ao teto. Cada bloco pode esconder uma bomba, e os abertos mostram quantas há em volta.") : tr("Só o criador ou o padrinho deste Pátio ligam e desligam a grade.")}
-          className={`${TOP_BUTTON} ${g.on ? TOP_ON : TOP_OFF}`}><Power className="h-4 w-4 shrink-0" />{g.on ? tr("Desligar") : tr("Ligar")}</button>
+          className={`${TOP_BUTTON} ${g.on ? TOP_ON : TOP_OFF}`}><Power className="h-4 w-4 shrink-0" />{g.on ? tr("Ligado") : tr("Ligar")}</button>
         <button type="button" disabled={!g.on || !onReset} onClick={onReset} title={tr("Fecha todos os blocos e sorteia as bombas de novo")}
           className={`${TOP_BUTTON} ${TOP_OFF}`}><RotateCcw className="h-4 w-4 shrink-0" />{tr("Resetar")}</button>
         <button type="button" aria-pressed={g.on && front} disabled={!g.on} onClick={() => setMineNumbersFront(!front)} title={tr("Conta de novo as bombas em volta de cada bloco aberto e mostra os números na frente de tudo, dos dois lados. Só neste navegador.")}

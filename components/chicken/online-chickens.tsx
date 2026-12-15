@@ -95,13 +95,13 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
     const timer = window.setInterval(() => {
       const list = ownRef.current().slice(0, 4).map((eng, slot) => {
         const s = eng.getMotionState()
-        const clinging = s.state === "cling"
+        const rotated = s.state === "cling" || (s.state === "seat" && Math.abs(s.angle) > 0.01)
         // going into a portal, she is sent where the portal is (her feet, were she standing in its centre): the others
         // draw her being sucked into it
         const into = s.state === "portal" ? eng.getPortalTransit() : null
         return {
           slot, x: (into ? into.x : s.x) + liveCamera.x, y: (into ? into.y + 80 * s.scale : s.y) - liveCamera.y, vx: s.vx, vy: s.vy, face: s.face, state: stateByte(s.networkAnimation ?? s.state), item: itemByte(eng.getHeldItem()),
-          aim: angleByte(eng.getAim()), rot: clinging ? angleByte(s.angle) : 0,
+          aim: angleByte(eng.getAim()), rot: rotated ? angleByte(s.angle) : 0,
         }
       })
       sendOwnChickens(list)

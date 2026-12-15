@@ -180,12 +180,14 @@ test('a rack\'s table is a platform box the size of the drawn table, centered on
   for(const r of L.defaultLayout().elements.filter(e=>e.kind==='rack')){const b=L.rackTable(r);assert.equal(b.y+b.h,r.y+r.h)}
 })
 
-test('items land on a rack\'s table: a stacked rack\'s item on the table below, its own never on its own table',()=>{
+test('items land on a rack\'s table only when showTable is enabled: a stacked rack\'s item on the table below, its own never on its own table',()=>{
   const run=(c,boxes,n=180)=>{for(let i=0;i<n;i++)c.step(1/60,body,{x:0,y:0},{x:0,y:0},0,input,boxes,1000,()=>{},{})}
   // two racks stacked: the upper one's legs stand on the lower one's board
-  const low=L.createElement('rack',100,1000-62,{item:'pistol'})
+  const lowOff=L.createElement('rack',100,1000-62,{item:'pistol'})
+  assert.deepEqual(L.layoutBoxes([lowOff]),[])
+  const low=L.createElement('rack',100,1000-62,{item:'pistol',showTable:true})
   const lowTop=L.rackTable(low).y
-  const high=L.createElement('rack',100,lowTop-62,{item:'rifle'})
+  const high=L.createElement('rack',100,lowTop-62,{item:'rifle',showTable:true})
   const boxes=L.layoutBoxes([low,high])
   assert.equal(boxes.length,2)
   assert.ok(boxes.every(b=>b.solid&&b.shots===false&&b.notes===false&&b.b-b.t===7))
@@ -199,6 +201,9 @@ test('items land on a rack\'s table: a stacked rack\'s item on the table below, 
   // something dropped from above lands on the top table's board
   const d=createCombat();d.addPickup(high.x+high.w/2,'smg',lowTop-200);run(d,boxes)
   assert.equal(d.pickups[0].y,L.rackTable(high).y)
+  // with showTable disabled, a dropped item falls straight to the ground
+  const dOff=createCombat();dOff.addPickup(lowOff.x+lowOff.w/2,'smg',lowTop-200);run(dOff,L.layoutBoxes([lowOff]))
+  assert.equal(dOff.pickups[0].y,1000)
   // in a parallax depth it is only scenery
   assert.deepEqual(L.layoutBoxes([{...low,depth:2}]),[])
 })
@@ -222,11 +227,16 @@ test('a rack waiting to put its item back shows the time left in tenths, rounded
   assert.equal(rackCountdown(c.racks[0]),null)
 })
 
-test('a rack with gravity falling onto another rack stops on its table; a palette drop lands there too',()=>{
+test('a rack with gravity falling onto another rack stops on its table only when showTable is enabled; a palette drop lands there too',()=>{
   const G=loadTs('lib/pigchicken/world.ts').WORLD_GROUND_Y
-  const low=L.createElement('rack',100,G-62,{item:'pistol'})
+  const lowOff=L.createElement('rack',100,G-62,{item:'pistol'})
+  const high={...L.createElement('rack',110,300,{item:'rifle',showTable:true}),id:'high',gravity:true}
+  // without showTable, nothing holds it up
+  assert.equal(L.settleLayout([lowOff,high]).find(e=>e.id==='high').y+high.h,G)
+  assert.equal(L.layoutFloorBelow([lowOff],lowOff.x+10,0),G)
+  // with showTable enabled, it lands on the table
+  const low=L.createElement('rack',100,G-62,{item:'pistol',showTable:true})
   const top=L.rackTable(low).y
-  const high={...L.createElement('rack',110,300,{item:'rifle'}),id:'high',gravity:true}
   const out=L.settleLayout([low,high]).find(e=>e.id==='high')
   assert.equal(out.y+out.h,top)
   // two falling at once: the lower one first, the upper one on it

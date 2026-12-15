@@ -15,10 +15,11 @@ import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
 import { speciesParams, type BirdSpecies } from './species'
 import { variantClass } from './beast-art'
 import { armMarkup, type ArmsSpec } from './arm-rig'
-import { HUMAN_SKEL, humanBlend, humanCueStep, humanCues, humanExpression, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanHeight, humanIdle, humanLeapPose, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, humanTalk, humanTuningRev, HUMAN_FEEL, type HumanCueClock, type HumanJoints, type HumanMood, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
+import { HUMAN_SKEL, humanBlend, humanCueStep, humanCues, humanExpression, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanHeight, humanIdle, humanJumpPose, humanLeapPose, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, humanTalk, humanTuningRev, HUMAN_FEEL, type HumanCueClock, type HumanJoints, type HumanMood, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
 import { CHICKEN_CLUCKS, CHICKEN_PARAMS, CHICKEN_PX_PARAMS, CHICKEN_VOICES, SCALE_BASE, chickenClucks, type ChickenParams } from './params'
 import { getChickenConfig, subscribeChickenConfig, type ChickenConfig } from './config'
-import { barPoint, bodyHeight, poseOf } from './body-frame'
+import { lookUpPivot, turnUp } from './look-up'
+import { barPoint, bodyHeight, frameClassOf, poseOf } from './body-frame'
 import { CHICKEN_ACTIONS, isChickenControlsListening, readTouchMoveStick, touchMoveExtent, loadChickenControls, subscribeChickenControls, type ChickenAction, type ChickenControls } from './controls'
 import { advanceShockingAirCharge, directionalJumpImpulse, shockingAirMultiplier } from './jump-impulse'
 import { grabDamageStep } from './grab-damage'
@@ -28,7 +29,7 @@ import { autoWalkArrived, autoWalkGrabs, autoWalkHeldStill, autoWalkHold, cancel
 import { crossDirection, crossFloor, hangSwitch, standSwitch, wallSwitch } from './side-switch'
 import { crossingBranch } from './line-crossing'
 import { autoWalkAirCoast, autoWalkAtHeight, autoWalkFromWall } from './auto-walk'
-import { shockingAirLegPose } from './shocking-pose'
+import { JUMP_LEGS, JUMP_STRETCH, jumpKick, jumpKickDuration, shockingAirLegPose, type JumpKick } from './shocking-pose'
 import { magnetVector } from './analog-magnet'
 import { createThrowTransition } from './throw-transition'
 import { chickenPlatformElements, chickenPlatformRects, chickenPlatformLines, chickenPlatformWalls, chickenPlatformBounce, chickenPlatformShape, chickenPlatformHard, type PlatformOcclusion } from './platform-geometry'
@@ -40,17 +41,17 @@ import { mixGain } from '../pigchicken/mixer'
 import { LIMIT_BORDER } from './limits'
 import { stageHeight, stageWidth, stageY } from "../stage-size"
 
-export type ChickenState = { x: number; y: number; angle: number; shoulder: { x: number; y: number }; vx: number; vy: number; face: number; scale: number; grounded: boolean; state: string; networkAnimation?: string; held: boolean; width: number; height: number; groundY: number; species?: BirdSpecies; hp?: number; maxHp?: number; /** the top of her head above her feet (rig units) when it is not the chicken's: a person's */ headTop?: number }
+export type ChickenState = { x: number; y: number; angle: number; shoulder: { x: number; y: number }; vx: number; vy: number; face: number; scale: number; weight: number; grounded: boolean; state: string; networkAnimation?: string; held: boolean; width: number; height: number; groundY: number; species?: BirdSpecies; hp?: number; maxHp?: number; /** the top of her head above her feet (rig units) when it is not the chicken's: a person's */ headTop?: number }
 // Game hooks (PigChicKen's Parquinho): the screen walls move with the camera, the camera shifts her, aim can set where she faces
 // accelMult scales her acceleration; accelPower > 1 eases each start (1 linear, 3 "ease-super-in": slow, then fast),
 // reaching full speed in accelRamp seconds; buddha / fizz are how many doses of each consumable look she has
 // (the Pátio): they stack up (more glow, more bubbles) and show together
-export type ChickenGame = { gameMode?: boolean; throwHeld?: boolean; throwCharging?: boolean; aimFace?: number | null; lookAngle?: number | null; speedMult?: number; accelMult?: number; accelPower?: number; accelRamp?: number; buddha?: number; fizz?: number; seat?: ChickenSeat | null }
-// Sitting at a fixed instrument (the Pátio's Harpa: lib/pigchicken/fixed-instruments.ts): her feet stay at (x, y) on
-// the screen, she faces `face` and no movement input counts, in the seated pose. Pular, a blast or being dragged
-// gets her up: takeSeatLeft() says so once, for the game to free the seat. keepJump: Pular does not get her up (the
-// Piano de cauda, where Pular is a dynamic)
-export type ChickenSeat = { x: number; y: number; face: number; keepJump?: boolean }
+export type ChickenGame = { gameMode?: boolean; throwHeld?: boolean; throwCharging?: boolean; aimFace?: number | null; lookAngle?: number | null; speedMult?: number; accelMult?: number; accelPower?: number; accelRamp?: number; buddha?: number; fizz?: number; seat?: ChickenSeat | null; slideSlope?: { dir: 1 | -1; accel: number; maxSpeed?: number } | null }
+// Sitting at a fixed instrument (the Pátio's Harpa: lib/pigchicken/fixed-instruments.ts) or a playground swing:
+// her feet stay at (x, y) on the screen, she faces `face` and no movement input counts, in the seated pose. Pular,
+// a blast or being dragged gets her up: takeSeatLeft() says so once, for the game to free the seat. keepJump: Pular
+// does not get her up (the Piano de cauda, where Pular is a dynamic). rot: body tilt in radians (swing pendulum).
+export type ChickenSeat = { x: number; y: number; face: number; keepJump?: boolean; rot?: number }
 // A chicken driven from outside (an online player's, from the network): where she is on this screen and what she
 // is doing. She follows it smoothly, animates by its state and ignores input, physics and the pointer.
 // cling: the angle (radians) of the surface she holds, turned like hers (null: not clinging); then x/y is the
@@ -60,7 +61,7 @@ export type ChickenRemote = { x: number; y: number; vx: number; vy: number; face
 // one (cling without a surface angle, from an older browser, as a jump)
 // how far her body comes down while she sits on a stool (px at size 1)
 const SEAT_SINK = 16
-const REMOTE_STATE: Record<string, string> = { cling: 'jump', shockingPrepare: 'brood', portal: 'idle', portalArrival: 'idle' }
+const REMOTE_STATE: Record<string, string> = { cling: 'jump', superPrepare: 'crouch', shockingPrepare: 'brood', portal: 'idle', portalArrival: 'idle' }
 const REMOTE_SNAP = 400
 
 export type ChickenEngine = {
@@ -191,6 +192,8 @@ export type ChickenEngine = {
   // puts her at (x, y) (screen px, her feet) facing `face`, still, in the air: she falls onto the floor below
   // (the Quadro de lousa's ghost starting its move again)
   placeAt: (x: number, y: number, face?: 1 | -1) => void
+  // launches her into the air with exact velocity (vx, vy), ignoring knockbackTaken (swing jump, seesaw catapult)
+  launch: (vx: number, vy: number) => void
   // the key she carries for the hard walls that lead to another room (`data-chicken-cross="<key>,<reach>[,<skip>]"`,
   // the Grade de blocos): Brood + Jump on one of them takes her through only while the keys match
   setCrossKey: (key: string | null) => void
@@ -385,7 +388,7 @@ function releaseSharedAudio() {
 }
 
 // species: the bird's tuning over the configured chicken's (lib/chicken/species.ts); art: its own set of parts
-export function createChickenEngine(host: HTMLElement, opts: { groundHeight: number; look?: ChickenLook; dropIn?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; species?: BirdSpecies; art?: ChickenArtSet; ghost?: boolean }): ChickenEngine {
+export function createChickenEngine(host: HTMLElement, opts: { groundHeight: number; look?: ChickenLook; dropIn?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; species?: BirdSpecies; art?: ChickenArtSet; ghost?: boolean; rigPreview?: boolean }): ChickenEngine {
   sharedAudio.users++
   const svg = document.createElementNS(NS, 'svg')
   svg.setAttribute('aria-hidden', 'true')
@@ -565,7 +568,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   function resize() {
     rigMatrices.clear()
     W = stageWidth(); H = stageHeight(); groundY = H - opts.groundHeight
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    if (!opts.rigPreview) svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
     // fixedScale: a world in fixed units (PigChicKen): she is the same size on every screen, like everything else
     const vf = opts.fixedScale ? 1 : clamp(Math.min(W, H) / 800, 0.55, 1)
     const P = speciesParams(species ?? lookSpecies, { ...CHICKEN_PARAMS, ...config.params } as ChickenParams, config.classes)
@@ -574,6 +577,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     R.scale = P.scale * SCALE_BASE * vf
     // a child as a Kid moves like every Kid, and is drawn the size of a person (its own skeleton is already small)
     if (human && species === 'chick') R.scale = (config.params.scale ?? CHICKEN_PARAMS.scale) * (config.classes.human?.factors.scale ?? 1) * SCALE_BASE * vf
+    // Editor overlays and art share one coordinate system, independent of the player scale.
+    if (opts.rigPreview) R.scale = 1
     if (S.grounded && !S.plat && !S.cl) S.y = groundY
     // clinging, S.x is her distance along the surface (the limits' walls can be taller than the screen)
     if (!S.cl) S.x = clamp(S.x, 40 * R.scale, W - 40 * R.scale)
@@ -614,7 +619,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     held.add(tok)
   }
   const onKeyUp = (e: KeyboardEvent) => { held.delete('Key:' + e.code); shifts.delete(e.code) }
-  const onBlur = () => { goal = null; tap = null; held.clear(); shifts.clear(); Object.keys(virt).forEach(k => { virt[k as ChickenAction] = false }) }
+  const onBlur = () => { goal = null; tap = null; superPreparing = false; pressed.clear(); virtTapped.clear(); held.clear(); shifts.clear(); Object.keys(virt).forEach(k => { virt[k as ChickenAction] = false }) }
   let pointer: { x: number; y: number } | null = null
   const onPointerMove = (e: PointerEvent) => { pointer = { x: e.clientX, y: stageY(e.clientY) }; moveDrag(e) }
   window.addEventListener('keydown', onKeyDown)
@@ -691,7 +696,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   }
   const handAimAngle = (angle: number) => heldItem?.consumable && !swingNow && !(heldItem.pull && heldItem.pull > 0) ? clamp(angle, -CONSUMABLE_WING_AIM_LIMIT, CONSUMABLE_WING_AIM_LIMIT) : angle
   let bounds: { lo: number; hi: number; top?: number } | null = null
-  const game: Required<ChickenGame> = { gameMode: false, throwHeld: false, throwCharging: false, aimFace: null, lookAngle: null, speedMult: 1, accelMult: 1, accelPower: 1, accelRamp: 0.5, buddha: 0, fizz: 0, seat: null }
+  const game: Required<ChickenGame> = { gameMode: false, throwHeld: false, throwCharging: false, aimFace: null, lookAngle: null, speedMult: 1, accelMult: 1, accelPower: 1, accelRamp: 0.5, buddha: 0, fizz: 0, seat: null, slideSlope: null }
   let auraShown = ''
   function showAura() {
     const buddha = clamp(Math.floor(game.buddha) || 0, 0, BUDDHA_LAYERS), bubbles = clamp((Math.floor(game.fizz) || 0) * FIZZ_PER_DOSE, 0, FIZZ_BUBBLES.length)
@@ -741,7 +746,13 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let stepD = false
   let shockingAirElapsed = 0
   let shockingAirLimitApplied = false
-  let shockingAirReleaseTime = 0
+  // Ground super jumps keep the normal crouch physics. Only Brood slows the simulation.
+  let superPreparing = false
+  let prepTime = 0, kickTime = 0
+  function resetJumpPose() {
+    superPreparing = false
+    prepTime = kickTime = 0
+  }
   // the damage she took since she grabbed the surface she is on (grab-damage.ts); letting go clears it
   let grabDamage = 0
   function step(dt: number) {
@@ -775,14 +786,17 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // Shocking jump: hold Jump with Brood to prepare, then release Jump to
     // launch. Releasing Brood first cancels; normal jumps still fire on press.
     let airChargeMultiplier = 1
-    let airShockReleased = false
     let groundRelease = false
     let shockLaunch = false
+    if (!S.grounded || S.held || S.cl) superPreparing = false
+    // Adding Brood during the wind-up hands over to its own hold, release and cancellation rules.
+    if (superPreparing && D) { superPreparing = false; S.shocking = true }
+    if (!C && J) superPreparing = false
     if (S.shocking && (!Dk || S.held || S.cl)) S.shocking = false
     S.groundJumpT = (S.groundJumpT ?? Infinity) + dt
     // the plain jump that left the ground a moment ago turns into the preparation (on the ground's terms)
     if (!S.shocking && J && D && !jumpPressed && !S.grounded && !S.cl && !S.held && S.groundJumpT < SHOCKING_GROUND_GRACE && S.vy < 0) {
-      S.shocking = true; S.shockFromGround = true; shockingAirReleaseTime = 0
+      S.shocking = true; S.shockFromGround = true; kickTime = 0
       S.vx -= S.airBoost || 0; S.airBoost = 0; S.vy = 0; S.groundJumpT = Infinity
     }
     if (!S.shocking) S.shockFromGround = false
@@ -798,9 +812,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // takes her down through it, and so does Down + Jump (no super jump there); on a cut corner's slanted floor, to
     // the room on that diagonal (side-switch.ts, crossFloor)
     const crossUnder = jumpPressed && crossFloor({ brood: Dk, crouch: C, up: U, dir: (Rh ? 1 : 0) - (Lh ? 1 : 0) }) && !!flipPlat?.cross && flipPlat.cross.key === crossKey
-    if (jumpPressed && D && !S.cl && !S.held && !flipFace && !flipUnder && !crossUnder) { S.shocking = true; shockingAirReleaseTime = 0; jumpPressed = false }
+    if (jumpPressed && D && !S.cl && !S.held && !flipFace && !flipUnder && !crossUnder) { S.shocking = true; kickTime = 0; jumpPressed = false }
     if (S.shocking && !J) {
-      if (Dk && !S.grounded && !S.shockFromGround) { airShockReleased = true; airChargeMultiplier = shockingAirMultiplier(shockingAirElapsed, R.shockingAirChargeTime, R.shockingAirMaxMultiplier) }
+      if (Dk && !S.grounded && !S.shockFromGround) { airChargeMultiplier = shockingAirMultiplier(shockingAirElapsed, R.shockingAirChargeTime, R.shockingAirMaxMultiplier) }
       S.shocking = false; jumpPressed = Dk; shockLaunch = Dk
       if (S.shockFromGround) { groundRelease = Dk; S.shockFromGround = false }
     }
@@ -887,18 +901,25 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         S.y += dy
       }
     }
+    // Resolve support first. Walking off an edge must never spend an air jump on release.
+    if (!S.grounded) superPreparing = false
+    const superReleased = superPreparing && !J
+    if (superReleased) { superPreparing = false; C = true; jumpPressed = true }
     const motionDt = dt * movementFactor()
     const speed0 = Math.abs(S.vx)
     // (in a narrow passage she got into brooding or crouching she keeps that pose: buildSegs, `squeeze`)
     const brooding = S.grounded && (D || S.squeeze === 'brood')
     // walking while brooding: a share of the walk speed (0 keeps her still)
     const broodWalking = brooding && dir !== 0 && R.broodWalk > 0
-    // slide starts when crouching out of a run
+    // slide starts when crouching out of a run (or automatically on a playground slide chute)
+    const sl = S.grounded && !S.cl && !S.held ? game.slideSlope : null
     if (S.grounded && crouchPressed && !brooding && speed0 > R.walkSpeed * 1.1) S.sliding = true
     // landing from the air with crouch held and at least the slide's minimum speed goes straight into the slide
     if (S.grounded && S.justLanded && C && !brooding && speed0 >= R.slideMinSpeed) S.sliding = true
     S.justLanded = false
-    if (S.sliding && (!C || !S.grounded || speed0 < R.slideMinSpeed || brooding)) S.sliding = false
+    const onChuteSlide = !!sl && dir !== -sl.dir
+    if (onChuteSlide && sl.dir * S.vx >= 55) S.sliding = true
+    if (S.sliding && ((!C && !onChuteSlide) || !S.grounded || (speed0 < R.slideMinSpeed && !onChuteSlide) || (brooding && !onChuteSlide))) S.sliding = false
     // Agachar temporarily overlays the brood pose; a fixed brood latch remains active underneath.
     const crouching = S.grounded && (C || S.squeeze === 'crouch') && !S.sliding
     // run start: initial impulse + cluck
@@ -918,10 +939,22 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (low || !S.grounded || dir !== S.standDir) S.standT = 0
 
     // horizontal
-    if (S.sliding && dir !== 0 && dir * S.vx < 0) {
-      // turning back mid-slide: she kicks off the other way, faster than the slide was going
-      S.vx = dir * Math.min(R.maxSpeed, Math.max(R.walkSpeed, Math.abs(S.vx) * R.slideTurnBoost))
-      S.sliding = false; S.face = dir; S.squash = 0.6; sfx('slideTurn')
+    if (sl && dir !== -sl.dir) {
+      // playground slide chute: gravity pulls smoothly downhill; holding forward or crouch/brood boosts speed
+      const boost = (C || D ? 1.5 : 1) * (dir === sl.dir ? 1.25 : 1)
+      const cap = Math.min(R.maxSpeed, sl.maxSpeed ?? 780)
+      S.vx = clamp(S.vx + sl.dir * sl.accel * boost * motionDt, -cap, cap)
+      if (sl.dir * S.vx >= 55) { S.sliding = true; S.face = sl.dir }
+    } else if (S.sliding && dir !== 0 && dir * S.vx < 0) {
+      if (sl) {
+        // holding against the slide chute brakes smoothly instead of kicking off backwards
+        S.vx = approach(S.vx, 0, Math.max(R.deceleration, R.slideFriction * 2.2) * dt)
+        if (Math.abs(S.vx) < R.slideMinSpeed) S.sliding = false
+      } else {
+        // turning back mid-slide: she kicks off the other way, faster than the slide was going
+        S.vx = dir * Math.min(R.maxSpeed, Math.max(R.walkSpeed, Math.abs(S.vx) * R.slideTurnBoost))
+        S.sliding = false; S.face = dir; S.squash = 0.6; sfx('slideTurn')
+      }
     } else if (S.sliding) {
       S.vx = approach(S.vx, 0, R.slideFriction * dt)
     } else {
@@ -980,11 +1013,14 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       clingPose(dt, U, false); return
     } else if (crossUnder && jumpPressed && plat && crossWall(plat, plat.hardN ?? [0, -1], S.x, S.y)) {
       clingPose(dt, U, false); return
-    } else if (jumpPressed && plat && !plat.solid && !U && (D ? dir !== 0 || C : C && dir === 0)) {
+    } else if (jumpPressed && !superReleased && plat && !plat.solid && !U && (D ? dir !== 0 || C : C && dir === 0)) {
       S.dropId = plat.id; S.dropT = 0.3; S.grounded = false; S.plat = null; S.sliding = false
       S.vy = 60; S.jumpIndex = 0; S.y += 2; plantFeet(); sfx('dropThrough')
     } else if (jumpPressed && plat && !plat.solid && !D && !C && against && hangUnder(plat, face0)) {
       clingPose(dt, U, false); return
+    } else if (jumpPressed && S.grounded && C && !D && J) {
+      // The platform gestures above win on press. A tap already released in this frame goes straight through.
+      superPreparing = true; S.sliding = false
     } else if (jumpPressed && (S.grounded || groundRelease || S.jumpIndex + 1 <= R.airJumps)) {
       const fromGround = S.grounded || groundRelease
       S.jumpIndex = fromGround ? 0 : S.jumpIndex + 1
@@ -1018,7 +1054,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         S.vy += impulse.y
       } else S.airBoost = (dir !== 0 ? dir * R.jumpPush : 0) + hd * boost
       if (!fromGround && D) { S.airBoost *= airChargeMultiplier; S.vy *= airChargeMultiplier }
-      if (!fromGround && airShockReleased) shockingAirReleaseTime = .3
+      kickTime = C || shockLaunch ? jumpKickDuration(prepTime) : 0
       S.vx += S.airBoost
       S.burst = flaps / Math.max(1, R.jumpFlapRate)
       S.groundJumpT = fromGround && !D ? 0 : Infinity
@@ -1075,7 +1111,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // with. Nothing above goes by it: a direction gets her up into the run with its own start impulse, and getting up
     // from it is not the boost of standing up
     const runCrouch = runCrouches({ run: RUN, dir, speed, grounded: !!S.grounded, brooding, sliding: !!S.sliding })
-    const st = groundOrAirState({ grounded: !!S.grounded, air: mode, brooding, crouchKey: C, sliding: !!S.sliding, crouching: crouching || runCrouch, run: RUN, up: U, speed, walkSpeed: R.walkSpeed })
+    const st = groundOrAirState({ grounded: !!S.grounded, air: mode, brooding, crouchKey: C, sliding: !!S.sliding, crouching: crouching || runCrouch || superPreparing, run: RUN, up: U, speed, walkSpeed: R.walkSpeed })
     if (st !== S.prevState) sfx('st_' + st)
     S.prevState = st
     S.state = S.shocking ? 'shockingPrepare' : st
@@ -1087,6 +1123,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let seatLeft = false
   function leaveSeat() { if (game.seat) { game.seat = null; seatLeft = true } }
   function seatStep(dt: number, jumpPressed: boolean) {
+    resetJumpPose()
     const s = game.seat!
     if (jumpPressed && !s.keepJump) { leaveSeat(); S.prevD = false; return }
     if (S.cl) { S.cl = null; startTurn() }
@@ -1365,6 +1402,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     land(y, sg); S.squash = 0.4; headAnchor.x = null
   }
   function fallFrom(x: number, y: number, vx: number, vy: number) {
+    resetJumpPose()
     if (S.cl && !S.held) startTurn()
     if (S.cl) { S.clLast = S.cl.id; S.clCool = 0.35 }
     S.cl = null; S.plat = null; S.grounded = false; S.jumpIndex = 0; S.airBoost = 0; S.shockRise = false
@@ -2005,7 +2043,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   function solveLeg(key: 'F' | 'B', ax: number, ay: number, extraFwd: number) {
     const hx = LEG[key].hx
     const fwd = clamp(R.femurAngle + clamp((ax - hx) * R.femurSwing, -20, 25) + extraFwd + (pose.legSink + R.legBend) * 1.1, 5, 88)
-    const fa = (90 - fwd) / DEG
+    // Bring the hock back below the belly as she gathers. IK keeps the toes on the same spot.
+    const fold = superPreparing ? smooth(Math.min(1, prepTime / .07)) : 0
+    const fa = (90 - fwd + fold * Math.max(0, fwd - 14)) / DEG
     const kx = hx + LF * Math.cos(fa), ky = HIP_Y + LF * Math.sin(fa)
     const [ta, sa] = ik2(kx, ky, ax, ay, LT, LS)
     return [fa * DEG - 90, (ta - fa) * DEG, (sa - ta) * DEG, sa * DEG - 90]
@@ -2027,6 +2067,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     return [fa, mix(1), mix(2), mix(3)]
   }
 
+  let upAngle = 0, lookingUp = false
+  const lookUpSetting = () => config.lookUp[frameClassOf(species ?? lookSpecies)]
   function animate(dt: number, st: string, U: boolean, speed: number) {
     const t: any = { bob: 0, body: 0, neck: 0, head: 0, wing: 0, wingBack: 0, tail: 0, sink: 0, legSink: 0, puff: 1, ik: 1, sway: 0 }
     let k = 16
@@ -2103,7 +2145,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (speed <= 5) { t.neck = -4; t.head = -10 }
       k = Math.max(k, 18)
     } else if (st === 'lookUp') {
-      t.neck = -14; t.head = -38; t.tail = 4
+      t.tail = 4
       k = 14
     } else if (st === 'idle') {
       idle.next -= dt
@@ -2131,8 +2173,18 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (st === 'fastFall') { t.wing = beast() ? 30 : 120; t.wingBack = beast() ? 26 : 110; t.tgtF = [LEG.F.hx + 4, -6]; t.tgtB = [LEG.B.hx + 8, -8]; t.tuck = -10; t.body = 6; t.head = 14; t.tail = -24 }
       k = 18
     }
-    if (U && (st === 'walk' || st === 'run' || st === 'crouch' || !S.grounded)) { t.neck -= 10; t.head -= 30 }
-    if (S.shocking || S.cl?.shock) {
+    lookingUp = st === 'lookUp' || (U && (st === 'walk' || st === 'run' || st === 'crouch' || !S.grounded))
+    const upTarget = lookingUp ? lookUpSetting().angle * (st === 'lookUp' ? 1 : 40 / 52) : 0
+    upAngle = opts.rigPreview ? upTarget : ease(upAngle, upTarget, 14, dt)
+    if (Math.abs(upAngle) < .01) upAngle = 0
+    if (S.held || S.cl || !S.grounded) superPreparing = false
+    const preparing = S.shocking || S.cl?.shock || superPreparing
+    prepTime = preparing ? prepTime + dt : 0
+    if (superPreparing) {
+      // Keep each foot on its walking path, just lower the hips a little more.
+      t.sink = t.legSink = R.crouchDepth + 10
+      t.ik = 1
+    } else if (S.shocking || S.cl?.shock) {
       t.sink = R.broodDepth + R.shockingBodyDepth
       t.legSink = R.broodDepth + R.shockingLegBend
       t.ik = 1; t.tuck = 0
@@ -2140,13 +2192,11 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (!S.grounded) t.ik = 0
     }
 
-    if (S.grounded || S.held || S.cl) shockingAirReleaseTime = 0
-    const legPose = !S.grounded && S.shocking
-      ? shockingAirLegPose(shockingAirElapsed, R.shockingAirChargeTime, R.shockingAirKneeBend, false)
-      : !S.grounded && shockingAirReleaseTime > 0
-        ? shockingAirLegPose(0, R.shockingAirChargeTime, R.shockingAirKneeBend, true) : null
-    if (legPose && !S.shocking) t.ik = 0
-    shockingAirReleaseTime = Math.max(0, shockingAirReleaseTime - dt)
+    if (S.grounded || S.held || S.cl || preparing) kickTime = 0
+    const kick = jumpKick(kickTime)
+    const legPose = kick ? JUMP_LEGS[kick] : !S.grounded && S.shocking
+      ? shockingAirLegPose(shockingAirElapsed, R.shockingAirChargeTime, R.shockingAirKneeBend) : null
+    kickTime = Math.max(0, kickTime - dt)
 
     pose.bob = ease(pose.bob, t.bob, 30, dt)
     pose.sway = ease(pose.sway, t.sway, 20, dt)
@@ -2154,7 +2204,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     pose.neck = ease(pose.neck, t.neck, k, dt)
     pose.head = ease(pose.head, t.head, k, dt)
     pose.tail = ease(pose.tail, t.tail, 12, dt)
-    const sinkK = st === 'brood' ? R.broodSpeed : 12
+    // Exponential blending keeps the short push visible even at 30 fps.
+    const pushK = (preparing || kick) && dt > 0 ? -Math.expm1(-36 * dt) / dt : 0
+    const sinkK = pushK || (st === 'brood' ? R.broodSpeed : 12)
     pose.sink = ease(pose.sink, t.sink, sinkK, dt)
     pose.legSink = ease(pose.legSink, t.legSink, sinkK, dt)
     pose.puff = ease(pose.puff, t.puff, 10, dt)
@@ -2185,7 +2237,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (legPose) {
         const target = key === 'F' ? legPose.front : legPose.back
         fa = 90 + target.leg; ta = fa + target.tib; sa = ta + target.shin; toeW = sa - 90
-        lk = 35
+        lk = pushK
       }
       pose['leg' + key] = ease(pose['leg' + key], fa - 90, lk, dt)
       pose['tib' + key] = ease(pose['tib' + key], ta - fa, lk, dt)
@@ -2211,14 +2263,14 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (game.buddha > 0) lid = Math.max(lid, 0.45)
     pose.lid = lid
     pose.shiftY = shiftY
-    if (human) humanAnimate(dt, st, speed)
+    if (human) humanAnimate(dt, st, speed, kick)
     render()
   }
   // A person's pose for the engine's state (humanoid.ts): the walks run with the ground she covers, so the feet do
   // not slide; a change of movement blends from the pose the last one left
-  function humanAnimate(dt: number, st: string, speed: number) {
+  function humanAnimate(dt: number, st: string, speed: number, kick: JumpKick) {
     const v = human!, sk = HUMAN_SKEL[v.skel]
-    const state = S.shocking || S.cl?.shock ? 'shock' : st, moving = speed > 5
+    const state = S.shocking || S.cl?.shock ? 'shock' : superPreparing ? 'crouch' : st, moving = speed > 5
     // along a wall or a ceiling she goes crouched, leaning as the grab asks
     const wall = state === 'cling' && moving
     const gait = wall ? 'crouch' : humanGaitOf(v, state, moving)
@@ -2229,16 +2281,19 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (air && !hum.air) hum.leap = hum.key === 'run'
     if (!air) hum.leap = false
     hum.air = air
-    let target = wall ? humanGait('crouch', hum.p, v) : humanStatePose(v, { state, moving, vy: S.vy, tilt: S.cl?.tilt ?? 0, p: hum.p, t: frameNow / 1000, leap: hum.leap })
+    let target = wall ? humanGait('crouch', hum.p, v) : humanStatePose(v, { state, moving, vy: S.vy, tilt: S.cl?.tilt ?? 0, p: hum.p, t: opts.rigPreview && lookingUp ? 0 : frameNow / 1000, leap: hum.leap })
+    const jumpPose = kick ?? (superPreparing ? 'superPrepare' : null)
+    if (jumpPose) target = humanJumpPose(sk, target, jumpPose)
     if (wall) target = { ...target, lean: target.lean + clamp(S.cl?.tilt ?? 0, -70, 70) }
     // the Bicada is a headbutt: the body goes back while it is pulled and forward when it goes
     if (peckNow) target = { ...target, lean: target.lean - clamp(peckNow.pull / NECK_LEN, 0, 1) * 12 + peckNow.thrust * 26, head: target.head + peckNow.thrust * 10 }
-    const key = hum.leap && state !== 'fastFall' ? 'leap' : gait ?? state
-    if (key !== hum.key) { hum.key = key; hum.from = hum.pose; hum.mix = hum.pose ? 0 : 1; hum.mixTime = HUMAN_FEEL.mix }
+    const key = jumpPose ?? (hum.leap && state !== 'fastFall' ? 'leap' : gait ?? state)
+    if (key !== hum.key) { hum.key = key; hum.from = hum.pose; hum.mix = hum.pose ? 0 : 1; hum.mixTime = jumpPose || state === 'shock' ? .06 : HUMAN_FEEL.mix }
     // landing from the leap on her feet, she gathers first: the next movement comes out of that crouch
     if (landed && S.grounded && !S.cl) { const absorb = humanLeapPose(v, 'absorb'); hum.from = hum.pose ? humanBlend(hum.pose, absorb, 0.75) : absorb; hum.mix = 0; hum.mixTime = HUMAN_FEEL.landMix }
     hum.mix = Math.min(1, hum.mix + dt / hum.mixTime)
     hum.pose = hum.mix < 1 && hum.from ? humanBlend(hum.from, target, smooth(hum.mix)) : target
+    if (upAngle || hum.pose.lookUp) hum.pose = { ...hum.pose, lookUp: upAngle ? { ...lookUpSetting(), angle: upAngle } : undefined }
     // her face follows what happens to her (humanoid.ts: the cues, in priority order)
     if (S.grounded || S.cl) S.blasted = false
     hum.fallT = !S.grounded && !S.cl && !S.held && S.vy > 0 ? hum.fallT + dt : 0
@@ -2257,6 +2312,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
 
   // grabbing / letting go a wall swings the drawing from the old pose into the new one
   const vis = { x: 0, y: 0, a: 0 }, turn = { t: 1, x: 0, y: 0, a: 0 }
+  let remoteSeatRot = 0
   let frameDt = 1 / 60, frameNow = performance.now()
   function renderPortal(now: number) {
     rigMatrices.clear()
@@ -2279,7 +2335,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     rigMatrices.clear()
     const s = R.scale, sq = S.squash
     const sx = s * (1 + sq * 0.08) * S.face, sy = s * (1 - sq * 0.1)
-    let vx = S.cl ? S.cl.px : S.x, vy = S.cl ? S.cl.py : S.y, va = S.cl ? S.cl.phi * DEG : 0
+    const seatRot = remote ? remoteSeatRot : (game.seat?.rot ?? 0)
+    let vx = S.cl ? S.cl.px : S.x, vy = S.cl ? S.cl.py : S.y, va = S.cl ? S.cl.phi * DEG : seatRot * DEG
     if (turn.t < 1) {
       turn.t = Math.min(1, turn.t + frameDt / Math.max(0.01, R.clingTurnTime))
       const u = smooth(turn.t), da = ((va - turn.a) % 360 + 540) % 360 - 180
@@ -2289,8 +2346,16 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     el.root.setAttribute('transform', `translate(${vx.toFixed(1)} ${vy.toFixed(1)}) rotate(${va.toFixed(1)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`)
     el.body.setAttribute('transform', `translate(${pose.sway.toFixed(2)} ${(pose.bob + pose.sink + R.legBend - 2).toFixed(2)}) ${rot('body', pose.body)} translate(0 -62) scale(${pose.puff.toFixed(3)}) translate(0 62)`)
     el.neck.setAttribute('transform', rot('neck', pose.neck))
-    el.head.setAttribute('transform', rot('head', pose.head))
     el.artNeck.removeAttribute('transform')
+    if (upAngle && !human && !peckNow) {
+      const pivot = lookUpPivot(frameClassOf(species ?? lookSpecies), lookUpSetting())
+      el.head.setAttribute('transform', `rotate(${-upAngle} ${pivot[0]} ${pivot[1]}) ${rot('head', pose.head)}`)
+      // Keep the base of the neck planted and its tip connected to the turning head.
+      const [x, y] = turnUp(PIV.head, pivot, upAngle), [bx, by] = PIV.neck
+      const a = Math.atan2(y - by, x - bx) * DEG
+      const len = Math.hypot(x - bx, y - by) / Math.hypot(PIV.head[0] - bx, PIV.head[1] - by)
+      el.artNeck.setAttribute('transform', `translate(${bx} ${by}) rotate(${a}) scale(${len} 1) rotate(73.5) translate(${-bx} ${-by})`)
+    } else el.head.setAttribute('transform', rot('head', pose.head))
     // a person: the chicken's body (undrawn) rides on her near shoulder and its head on her mouth, so a held item and
     // an instrument at the mouth sit where they should
     if (human) {
@@ -2575,7 +2640,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       let dx = game.lookAngle != null ? Math.cos(game.lookAngle) * 100 : pointer!.x - (r!.left + r!.width / 2)
       const dy = game.lookAngle != null ? Math.sin(game.lookAngle) * 100 : pointer!.y - (stageY(r!.top) + r!.height / 2)
       dx *= S.face
-      const a = -(pose.body + pose.neck + pose.head + va * S.face) / DEG
+      const a = -(pose.body + pose.neck + pose.head - upAngle + va * S.face) / DEG
       const rx = dx * Math.cos(a) - dy * Math.sin(a), ry = dx * Math.sin(a) + dy * Math.cos(a)
       const len = Math.hypot(rx, ry) || 1, m = 2.1 * Math.min(1, len / 24)
       px = rx / len * m; py = ry / len * m
@@ -2583,7 +2648,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     el.pupil.setAttribute('cx', (eyeAt.x + px).toFixed(2)); el.pupil.setAttribute('cy', (eyeAt.y + py).toFixed(2))
     const fy = S.cl ? groundY : floorBelow(S.x, S.y)
     const shrink = Math.max(0.35, 1 - Math.max(0, fy - S.y) / 400)
-    el.shadow.setAttribute('opacity', S.cl ? '0' : '0.35')
+    el.shadow.setAttribute('opacity', S.cl || Math.abs(remote ? remoteSeatRot : (game.seat?.rot ?? 0)) > 0.12 ? '0' : '0.35')
     el.shadow.setAttribute('cx', S.x.toFixed(1)); el.shadow.setAttribute('cy', (fy + 2).toFixed(1))
     el.shadow.setAttribute('rx', (58 * s * shrink).toFixed(1)); el.shadow.setAttribute('ry', (6 * s * shrink).toFixed(1))
   }
@@ -2622,28 +2687,35 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // her browser says she is in a portal (the page started it while answering): the portal draws her from now on
     if (portalEntry) { renderPortal(frameNow); return }
     if (!t) { render(); return }
-    if (t.cling != null) { remoteCling(dt, t); return }
+    if (t.cling != null && t.state !== 'seat') { remoteSeatRot = 0; remoteCling(dt, t); return }
+    if (t.state === 'seat' && t.cling != null) {
+      const da = ((t.cling - remoteSeatRot) % TAU + TAU * 1.5) % TAU - Math.PI
+      remoteSeatRot += da * (1 - Math.exp(-dt * 20))
+    } else remoteSeatRot = 0
     if (S.cl) {
       // she let go: back to an upright frame where she was on the surface
       startTurn(); S.x = S.cl.px; S.y = S.cl.py; S.cl = null; plantFeet()
     }
     const dx = t.x - S.x, dy = t.y - S.y
     // a portal or a late join jumps; otherwise she glides toward the latest position
-    if (Math.hypot(dx, dy) > REMOTE_SNAP * R.scale) { S.x = t.x; S.y = t.y; plantFeet() }
+    if ((opts.rigPreview && (dx || dy)) || Math.hypot(dx, dy) > REMOTE_SNAP * R.scale) { S.x = t.x; S.y = t.y; plantFeet() }
     else { const k = 1 - Math.exp(-dt * 18); S.x += dx * k; S.y += dy * k }
-    S.vx = t.vx / Math.max(0.0001, movementFactor()); S.vy = t.vy
+    S.vx = t.vx; S.vy = t.vy
     if (t.face !== S.face) { S.face = t.face < 0 ? -1 : 1 }
     const airPrepare = t.state === 'shockingAirPrepare', airRelease = t.state === 'shockingAirRelease'
-    const st = airPrepare || airRelease ? 'jump' : REMOTE_STATE[t.state] ?? t.state
-    S.shocking = airPrepare
+    const fold = t.state === 'jumpFold'
+    const up = t.state.endsWith('Up') && t.state !== 'lookUp'
+    const st = airPrepare || airRelease || fold ? 'jump' : up ? t.state.slice(0, -2) : REMOTE_STATE[t.state] ?? t.state
+    superPreparing = t.state === 'superPrepare'
+    S.shocking = airPrepare || t.state === 'shockingPrepare'
     shockingAirElapsed = airPrepare ? shockingAirElapsed + dt : 0
-    shockingAirReleaseTime = airRelease ? .3 : 0
+    kickTime = fold ? jumpKickDuration(0) : airRelease ? JUMP_STRETCH : 0
     S.grounded = !['jump', 'fly', 'fastFall', 'held'].includes(st)
     S.held = st === 'held'
     S.state = st
     const speed = Math.abs(t.vx)
     updateFeet(dt, st, speed)
-    animate(dt, st, st === 'lookUp', speed)
+    animate(dt, st, up || st === 'lookUp', speed)
   }
 
   // Clinging on the other screen: the same rotated frame as a local cling (S.cl: contact point and surface angle;
@@ -2656,7 +2728,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (!c) c = S.cl = { px: t.x, py: t.y, phi, tilt: 0, n: [0, 0] }
     if (turned) startTurn()
     const dx = t.x - c.px, dy = t.y - c.py
-    if (Math.hypot(dx, dy) > REMOTE_SNAP * R.scale) { c.px = t.x; c.py = t.y }
+    if (opts.rigPreview || Math.hypot(dx, dy) > REMOTE_SNAP * R.scale) { c.px = t.x; c.py = t.y }
     else { const k = 1 - Math.exp(-dt * 18); c.px += dx * k; c.py += dy * k }
     c.phi = phi
     c.n = [Math.sin(phi), -Math.cos(phi)]
@@ -2665,7 +2737,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     S.x = c.px * Math.cos(phi) + c.py * Math.sin(phi); S.y = c.py
     if (turned) plantFeet()
     S.vx = t.vx; S.vy = 0
-    S.shocking = false; shockingAirElapsed = 0; shockingAirReleaseTime = 0
+    S.shocking = t.state === 'shockingPrepare'; shockingAirElapsed = 0; resetJumpPose()
     S.grounded = true; S.held = false
     const st = t.state === 'cling' ? 'cling' : REMOTE_STATE[t.state] ?? t.state
     S.state = st
@@ -2712,13 +2784,24 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   }
 
   function movementFactor() {
+    if (remote) return 1 // the sender already applied the preparation and throw factors
     const throwing = (game.throwHeld || game.throwCharging) && !S.cl && !S.held ? clamp(1 - (S.grounded ? R.throwGroundStop : R.throwAirStop) / 100, 0, 1) : 1
     const preparing = S.shocking ? clamp(1 - (S.grounded ? R.shockingGroundStop : R.shockingAirStop) / 100, 0, 1) : 1
     return throwing * preparing
   }
 
+  function networkAnimation() {
+    if (portalEntry || S.held) return undefined
+    if (S.cl) return S.cl.shock ? 'shockingPrepare' : S.clingAnim ?? 'cling'
+    if (superPreparing) return 'superPrepare'
+    if (S.shocking) return S.grounded ? undefined : 'shockingAirPrepare'
+    const kick = jumpKick(kickTime)
+    if (kick) return kick === 'fold' ? 'jumpFold' : 'shockingAirRelease'
+    return lookingUp && S.state !== 'lookUp' ? S.state + 'Up' : undefined
+  }
+
   function motionState(): Omit<ChickenState, 'shoulder'> {
-    return { x: S.cl ? S.cl.px : S.x, y: S.cl ? S.cl.py : S.y, angle: S.cl ? S.cl.phi : 0, vx: S.vx * movementFactor(), vy: S.vy * movementFactor(), face: S.face, scale: R.scale, grounded: !!S.grounded, state: portalEntry ? portalEntry.mode === 'arrive' ? 'portalArrival' : 'portal' : S.state, networkAnimation: !portalEntry && S.cl ? S.clingAnim ?? 'cling' : !portalEntry && !S.held && !S.cl && !S.grounded && S.shocking ? 'shockingAirPrepare' : !portalEntry && !S.held && !S.cl && !S.grounded && shockingAirReleaseTime > 0 ? 'shockingAirRelease' : undefined, held: !!S.held, width: W, height: H, groundY, species: species ?? lookSpecies, hp, maxHp: R.maxHp, headTop: human ? humanHeight(HUMAN_SKEL[human.skel]) + 14 : undefined }
+    return { x: S.cl ? S.cl.px : S.x, y: S.cl ? S.cl.py : S.y, angle: S.cl ? S.cl.phi : (game.seat?.rot ?? 0), vx: S.vx * movementFactor(), vy: S.vy * movementFactor(), face: S.face, scale: R.scale, weight: R.weight, grounded: !!S.grounded, state: portalEntry ? portalEntry.mode === 'arrive' ? 'portalArrival' : 'portal' : S.state, networkAnimation: networkAnimation(), held: !!S.held, width: W, height: H, groundY, species: species ?? lookSpecies, hp, maxHp: R.maxHp, headTop: human ? humanHeight(HUMAN_SKEL[human.skel]) + 14 : undefined }
   }
 
   return {
@@ -2726,7 +2809,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     getAim: () => heldItem ? heldItem.angle : game.lookAngle ?? null,
     setRemote(source) {
       remote = source
-      S.shocking = false; shockingAirElapsed = 0; shockingAirReleaseTime = 0; shockingAirLimitApplied = false
+      S.shocking = false; shockingAirElapsed = 0; resetJumpPose(); shockingAirLimitApplied = false
       // nobody on this screen drags or controls an online player's chicken
       el.root.style.pointerEvents = source ? 'none' : 'visiblePainted'
       if (source) { devices = []; S.cl = null; goal = null }
@@ -2750,7 +2833,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const centre = m ? new DOMPoint(0, -80).matrixTransform(m) : { x: S.x, y: S.y - 80 * R.scale }
       portalEntry = { ...entry, mode: 'enter', start: performance.now(), duration: Math.max(1, entry.durationMs), fromX: centre.x, fromY: centre.y, dx: 0, dy: 0, transform: el.root.getAttribute('transform') || '' }
       S.vx = 0; S.vy = 0; S.airBoost = 0; S.held = false
-      S.shocking = false; shockingAirElapsed = 0; shockingAirReleaseTime = 0; shockingAirLimitApplied = false
+      S.shocking = false; shockingAirElapsed = 0; resetJumpPose(); shockingAirLimitApplied = false
       throwTransition.reset()
       goal = null; tap = null; drag.id = null; drag.on = false
       pressed.clear(); virtTapped.clear(); gameTaps.clear(); actionTaps.clear()
@@ -2765,7 +2848,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     },
     arriveAtPortal(arrival) {
       throwTransition.reset()
-      shockingAirElapsed = 0; shockingAirReleaseTime = 0; shockingAirLimitApplied = false
+      shockingAirElapsed = 0; resetJumpPose(); shockingAirLimitApplied = false
       portalEntry = null
       S.cl = null; S.plat = null; S.held = false; S.grounded = false
       S.x = arrival.x; S.y = arrival.y + 80 * R.scale
@@ -2975,6 +3058,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       goal = null
       devices = next ? [...next] : null
       rebind()
+      superPreparing = false; virtTapped.clear()
       held.clear(); pressed.clear(); gameTaps.clear(); pad = {}
     },
     getDevices: () => devices,
@@ -2983,7 +3067,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       ownArt = next
       paintLook(ownLook ?? config.look)
     },
-    setBot(read) { bot = read; botNow = {}; held.clear(); pressed.clear(); goal = null },
+    setBot(read) { superPreparing = false; bot = read; botNow = {}; held.clear(); pressed.clear(); goal = null },
     setSpecies(next) {
       if ((next ?? 'chicken') === (species ?? 'chicken')) return
       species = next
@@ -3000,6 +3084,13 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       S.broodLatch = false; S.shocking = false; S.sliding = false; S.boostT = 0; S.standT = 0; prevJump = false
       fallFrom(x, y, 0, 0)
       if (face) S.face = face
+    },
+    launch(vx, vy) {
+      if (portalEntry || S.held) return
+      game.seat = null
+      S.broodLatch = false; S.shocking = false; S.sliding = false; S.boostT = 0; S.standT = 0; prevJump = false
+      fallFrom(S.cl ? S.cl.px : S.x, S.cl ? S.cl.py : S.y, vx, vy)
+      S.airBoost = vx; S.squash = -0.35
     },
     setCrossKey(key) { crossKey = key },
     crossings: () => crossCount,

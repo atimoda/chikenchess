@@ -2,6 +2,7 @@
 // scenes stays put and slides a whole screen when she crosses into the next one, fixed never moves.
 
 import { msg } from '../i18n'
+import { LIMIT_BORDER } from '../chicken/limits'
 export type CameraMode = 'follow' | 'scenes' | 'fixed'
 export const CAMERA_MODES: { value: CameraMode; label: string }[] = [
   { value: 'follow', label: msg("Seguir") },
@@ -10,13 +11,25 @@ export const CAMERA_MODES: { value: CameraMode; label: string }[] = [
 ]
 
 // lead: px the follow camera looks ahead of her (toward the side she faces; negative = to the left)
-export type CameraOpts = { mode: CameraMode; worldX: number; viewW: number; worldW: number; dt: number; deadband: number; lag: number; lead?: number; zoom?: number }
+// edgePad: screen px of the black frame visible past the left/right inner walls (same setting as Espaço abaixo do chão)
+export type CameraOpts = { mode: CameraMode; worldX: number; viewW: number; worldW: number; dt: number; deadband: number; lag: number; lead?: number; zoom?: number; edgePad?: number }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
-// zoomed out past the world's width, the world stands in the middle of the screen
-export function cameraXRange(viewW: number, worldW: number, zoom = 1) {
-  const lo = viewW / (2 * zoom) - viewW / 2, hi = worldW - viewW / 2 - viewW / (2 * zoom)
+// zoomed out past the world's width, the world stands in the middle of the screen.
+// With edgePad (screen px), the inner left/right walls (LIMIT_BORDER inside 0 and worldW) stop edgePad px from the
+// screen's edges so the visible black side strips match the bottom margin at any zoom.
+export function cameraXRange(viewW: number, worldW: number, zoom = 1, edgePad?: number) {
+  let lo: number, hi: number
+  if (edgePad === undefined) {
+    lo = viewW / (2 * zoom) - viewW / 2
+    hi = worldW - viewW / 2 - viewW / (2 * zoom)
+  } else {
+    const pad = Math.max(0, Math.min(edgePad, viewW * 0.35))
+    const halfSpan = (viewW / 2 - pad) / zoom
+    lo = halfSpan - viewW / 2 + LIMIT_BORDER
+    hi = worldW - LIMIT_BORDER - viewW / 2 - halfSpan
+  }
   if (hi < lo) { const mid = worldW / 2 - viewW / 2; return { lo: mid, hi: mid } }
   return { lo, hi }
 }
@@ -36,7 +49,7 @@ export function zoomLimits(range: { min: number; max: number }, whole: number) {
 // next camera x (left edge of the view, in world pixels)
 export function cameraStep(camX: number, o: CameraOpts) {
   const zoom = o.zoom ?? 1
-  const { lo: minX, hi: maxX } = cameraXRange(o.viewW, o.worldW, zoom)
+  const { lo: minX, hi: maxX } = cameraXRange(o.viewW, o.worldW, zoom, o.edgePad)
   if (o.mode === 'fixed') return clamp(camX, minX, maxX)
   let target: number
   if (o.mode === 'scenes') {

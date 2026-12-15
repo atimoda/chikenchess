@@ -82,6 +82,10 @@ import { bindTractorPlay } from "./tractor-play"
 import { drawTractorsBack, drawTractorsFront, tractorsInFront } from "./draw/tractor"
 import { defaultTractor } from "@/lib/pigchicken/tractor"
 import { setTractors } from "@/lib/pigchicken/tractor-store"
+import { bindPlaygroundPlay } from "./playground-play"
+import { drawPlaygroundBack, drawPlaygroundFront, playgroundInFront } from "./draw/playground"
+import { defaultMonkeyBars, defaultSeesaw, defaultSlide, defaultSwing } from "@/lib/pigchicken/playground"
+import { setPlaygroundElements } from "@/lib/pigchicken/playground-store"
 import { bindSoulMatchPlay } from "./soul-match-play"
 import { drawMatchHud, drawSoulMatch, drawTeamMark } from "./draw/soul-match"
 import { defaultMatchRules, type ElementTeam } from "@/lib/pigchicken/soul-match"
@@ -325,7 +329,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
@@ -404,6 +408,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
   // where the page keeps the ground on the screen (raised above the touch controls on a phone held upright)
   const groundHRef = useRef(groundHeight)
   groundHRef.current = groundHeight
+  // configured Espaço abaixo do chão: also bounds how much black border shows at the ceiling and side limits
+  const edgePadRef = useRef(edgePad)
+  edgePadRef.current = edgePad
   const liftedRef = useRef(lifted)
   liftedRef.current = lifted
   const touchAim = useRef<Stick | null>(null)
@@ -1063,6 +1070,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       match: () => (soulMatchStore.on ? { phase: soulMatchStore.state.phase, round: soulMatchStore.state.round } : null),
       inMatch: local => soulMatchStore.teamOf(local) !== undefined,
     })
+    // the Parquinho toys (playground-play.ts): swings, seesaws, slides and monkeybars
+    const playgroundPlay = bindPlaygroundPlay({
+      engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])],
+      chicks: () => [...(chicks?.current?.values() ?? [])],
+      others: () => combat.netBodies,
+      present: pid => { const info = getNetState().info; return !info || info.players.some(p => p.pid === pid) },
+      editing: () => editingRef.current,
+    })
     const header = document.querySelector("main header")
     let drawnCamX = NaN, drawnCamY = NaN, drawnZoom = NaN, drawnW = NaN, drawnH = NaN
     // the header's foot on the stage (0 with the Modo editor docked at the top: the header is above the stage)
@@ -1093,9 +1108,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       const S = settingsRef.current
       let st = engine.getMotionState()
       const viewW = st.width, worldW = SCENE_W * worldScenes(S.screens)
+      const groundScreen = st.height - groundHRef.current
+      const sidePad = Math.min(edgePadRef.current, viewW * 0.35)
+      const topPad = Math.min(edgePadRef.current, Math.max(LIMIT_BORDER, groundScreen * 0.4))
       {
         const range = zoomRangeRef.current ?? { min: PATIO_ZOOM.min, max: PATIO_ZOOM.max }
-        const whole = wholeWorldZoom(viewW, worldW + 2 * LIMIT_BORDER, st.height - groundHRef.current - viewTop, WORLD_GROUND_Y - topRef.current + LIMIT_BORDER)
+        const whole = wholeWorldZoom(Math.max(100, viewW - 2 * sidePad), Math.max(1, worldW - 2 * LIMIT_BORDER), Math.max(100, groundScreen - topPad), Math.max(1, WORLD_GROUND_Y - (topRef.current + LIMIT_BORDER)))
         const z = zoomLimits(range, whole)
         zoomLo = z.lo; zoomHi = z.hi; zoomWhole = whole
         viewZoom = clampZoom(viewZoom)
@@ -1120,6 +1138,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         setGoldNests(shown.filter(el => el.kind === "goldbird").map(el => ({ id: el.id, ...goldNest(el), params: el.params.goldBird ?? defaultGoldBird() })))
         // the Tratores com caçamba (tractor-store.ts)
         setTractors(shown.filter(el => el.kind === "tractor").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.tractor ?? defaultTractor() })))
+        // the Parquinho toys (playground-store.ts)
+        setPlaygroundElements({
+          swings: shown.filter(el => el.kind === "swing").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.swing ?? defaultSwing() })),
+          seesaws: shown.filter(el => el.kind === "seesaw").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.seesaw ?? defaultSeesaw() })),
+          slides: shown.filter(el => el.kind === "slide").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.slide ?? defaultSlide() })),
+          monkeys: shown.filter(el => el.kind === "monkeybars").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.monkeybars ?? defaultMonkeyBars() })),
+        })
         // the Pátio's match (soul-match-store.ts): the first Gerenciador is the one that counts
         { const box = (el: LayoutElement) => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h }), manager = shown.find(el => el.kind === "matchmanager")
           setMatchBoxes({
@@ -1221,34 +1246,34 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       const lean = p1Seated || snapToPortal || recenter ? { x: 0, y: 0 } : scopeLean(scopeDef, scopeK.get("p1") ?? 0, scopeAngle)
       const leanHalf = viewW / (2 * zoom) - 90
       const camLead = (snapToPortal || forceFollow) && !lean.x ? 0 : lean.x ? leanWithin(lead / zoom + lean.x + Math.sign(lean.x) * S.deadband / zoom, leanHalf, leanHalf) : lead / zoom
-      let next = manualView || (st.held && !recenter) ? camX : cameraStep(camX, { mode: lean.x ? 'follow' : cameraMode, worldX, viewW, worldW, zoom, dt: snapToPortal || recenter ? 1 : dt, deadband: (snapToPortal || forceFollow || p1Seated) ? 0 : S.deadband / zoom, lag: snapToPortal || recenter ? 1 : forceFollow ? 12 : S.lag, lead: camLead })
+      let next = manualView || (st.held && !recenter) ? camX : cameraStep(camX, { mode: lean.x ? 'follow' : cameraMode, worldX, viewW, worldW, zoom, edgePad: sidePad, dt: snapToPortal || recenter ? 1 : dt, deadband: (snapToPortal || forceFollow || p1Seated) ? 0 : S.deadband / zoom, lag: snapToPortal || recenter ? 1 : forceFollow ? 12 : S.lag, lead: camLead })
       // at a Mesa de chickenchess with its board open: the table in the middle of the screen
       const chessFocus = manualView ? null : chessPlay.focus()
-      if (chessFocus !== null) next = cameraStep(camX, { mode: 'follow', worldX: chessFocus, viewW, worldW, zoom, dt, deadband: 0, lag: 6, lead: 0 })
-      const groundScreen = st.height - groundHRef.current
+      if (chessFocus !== null) next = cameraStep(camX, { mode: 'follow', worldX: chessFocus, viewW, worldW, zoom, edgePad: sidePad, dt, deadband: 0, lag: 6, lead: 0 })
       const worldTop = topRef.current
       const viewCentreY = st.height / 2
       const zoomGround = viewCentreY + (groundScreen - viewCentreY) / zoom
       const zoomTop = viewCentreY + (viewTop - viewCentreY) / zoom
-      const yr = cameraYRange(zoomGround, worldTop, zoomTop)
+      const zoomCeiling = viewCentreY + (topPad - viewCentreY) / zoom
+      const yr = cameraYRange(zoomGround, worldTop, zoomTop, zoomCeiling)
       if (oy === null) oy = yr.lo
       // (sitting at a fixed instrument, it and its strings around her have to fit under the header)
       const seatAbove = p1Star ? FIXED_INSTRUMENTS.grandpiano.box.h + 20 : p1Seated && !p1Kit ? Math.max(HARP_BOX.h + 20, st.y - engine.getState().shoulder.y + SCALE_FAN_R * seatedFanSize(scaleSizeRef.current) * st.scale * 1.12 + 16) : 0
       // (up or down too, as far as her feet and her head stay on the screen where the camera would be without it)
       let lift = 0
       if (lean.y && !manualView && !st.held) {
-        const still = cameraYStep(oy, { worldY: st.y - oy, groundScreen: zoomGround, viewTop: zoomTop, dt: 1, lag: 1, top: worldTop, above: seatAbove })
+        const still = cameraYStep(oy, { worldY: st.y - oy, groundScreen: zoomGround, viewTop: zoomTop, ceilingScreen: zoomCeiling, dt: 1, lag: 1, top: worldTop, above: seatAbove })
         const feet = st.y - oy + still, bottom = viewCentreY + (st.height - viewCentreY) / zoom
         lift = leanWithin(-lean.y, feet - 220 * st.scale - zoomTop - 24, bottom - 24 - feet)
       }
-      let nextOy = manualView || (st.held && !recenter) ? oy : cameraYStep(oy, { worldY: st.y - oy, groundScreen: zoomGround, viewTop: zoomTop, dt: snapToPortal || recenter ? 1 : dt, lag: snapToPortal || recenter ? 1 : forceFollow ? 12 : S.lag, top: worldTop, above: seatAbove, lift })
+      let nextOy = manualView || (st.held && !recenter) ? oy : cameraYStep(oy, { worldY: st.y - oy, groundScreen: zoomGround, viewTop: zoomTop, ceilingScreen: zoomCeiling, dt: snapToPortal || recenter ? 1 : dt, lag: snapToPortal || recenter ? 1 : forceFollow ? 12 : S.lag, top: worldTop, above: seatAbove, lift })
       if (zoom > 1 && !manualView && !st.held) {
         const feetY = st.y - oy
         const minY = zoomTop + 240 * st.scale - feetY, maxY = zoomGround - feetY
         const visibleY = minY <= maxY ? Math.max(minY, Math.min(maxY, nextOy)) : (minY + maxY) / 2
-        nextOy = yr.fits ? yr.lo : Math.max(yr.lo, visibleY)
+        nextOy = yr.fits ? yr.lo : Math.max(yr.lo, Math.min(yr.hi, visibleY))
       }
-      const panRange = cameraXRange(viewW, worldW, zoom)
+      const panRange = cameraXRange(viewW, worldW, zoom, sidePad)
       if (manualView) {
         next = Math.max(panRange.lo, Math.min(panRange.hi, next))
         nextOy = Math.max(yr.lo, Math.min(yr.hi, nextOy))
@@ -1268,8 +1293,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       if (portalCam && portalCam.mode !== into?.mode) portalCam = null
       if (into?.mode === 'enter' && (portalCam || into.k < 1)) {
         if (!portalCam) {
-          const x1 = cameraStep(camX, { mode: 'follow', worldX: into.x + camX, viewW, worldW, zoom, dt: 1, deadband: S.deadband / zoom, lag: 1, lead: 0 })
-          const y1 = cameraYStep(oy, { worldY: into.y + 80 * st.scale - oy, groundScreen: zoomGround, viewTop: zoomTop, dt: 1, lag: 1, top: worldTop })
+          const x1 = cameraStep(camX, { mode: 'follow', worldX: into.x + camX, viewW, worldW, zoom, edgePad: sidePad, dt: 1, deadband: S.deadband / zoom, lag: 1, lead: 0 })
+          const y1 = cameraYStep(oy, { worldY: into.y + 80 * st.scale - oy, groundScreen: zoomGround, viewTop: zoomTop, ceilingScreen: zoomCeiling, dt: 1, lag: 1, top: worldTop })
           portalCam = { mode: 'enter', x0: camX, y0: oy, x1, y1 }
         }
       } else if (into?.mode === 'arrive' && into.glide && (portalCam || snapToPortal)) {
@@ -1800,10 +1825,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       chessPlay.step(now)
       matchPlay.step(dt)
       tractorPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER })
+      playgroundPlay.step(dt)
       // on a Mesa de chickenchess's stool Usar is the stool's (its queue), not Pegar's
       chessPlay.player("p1", engine, input, grabLabel(controls, devs))
       matchPlay.player("p1", engine, input, grabLabel(controls, devs))
       tractorPlay.player("p1", engine, input, grabLabel(controls, devs))
+      playgroundPlay.player("p1", engine, input, grabLabel(controls, devs))
       minePlay.activator("p1", engine, input, grabLabel(controls, devs))
       minePlay.player("p1", engine, input)
       // a Filhote (lib/chicken/baby.ts): with its limits on (Personagem → Filhote), becoming one every item and Gaiola
@@ -1822,7 +1849,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       engine.setBareCharge(!combat.held && combat.heavyCharging ? combat.heavyCharge : null)
       combat.step(dt, body, worldOrigin, { x: m0.x + camX, y: m0.y - camY }, aim.angle, input, boxes, G, (vx, vy) => engine.impulse(vx, vy), { peckOrigin: (() => { const p = engine.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = engine.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = engine.heldPoint(aim.angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
       // (she stays where its stool is, in the seated pose, until she gets up)
-      { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) document.body.classList.toggle("pigchicken-seated", !!seat); p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); chessSeats.set("p1", cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat("p1"); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : null }) }
+      { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) document.body.classList.toggle("pigchicken-seated", !!seat); p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); chessSeats.set("p1", cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat("p1"); const ps = at || cs || ts ? null : playgroundPlay.seat("p1"); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
       engine.setGame({ throwCharging: !!combat.held && !wh.open && (combat.throwCharge > 0 || (d.reticle === 'grenade' && d.fireMode === 'charge' && combat.fireCharge > 0)) })
       // the Itens panel follows the item the main player holds
       // (empty-handed, Pig and Ken hit with the chain and the tail: the panel opens on them)
@@ -1935,13 +1962,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         chessPlay.player(id, eng, xin, grabLabel(controls, devs))
         matchPlay.player(id, eng, xin, grabLabel(controls, devs))
         tractorPlay.player(id, eng, xin, grabLabel(controls, devs))
+        playgroundPlay.player(id, eng, xin, grabLabel(controls, devs))
         minePlay.activator(id, eng, xin, grabLabel(controls, devs))
         minePlay.player(id, eng, xin)
         combat.step(dt, xbody, { x: xo.x + camX, y: xo.y - camY }, { x: xm.x + camX, y: xm.y - camY }, angle, xin, boxes, G, (vx, vy) => eng.impulse(vx, vy), { world: false, peckOrigin: (() => { const p = eng.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = eng.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = eng.heldPoint(angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
         markHover(combat, grabLabel(controls, devs))
         scalePlaying.set(id, xin.fire || xin.melee)
         if (xin.variation) ammoWake.set(id, true)
-        { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : null }) }
+        { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat(id); const ps = at || cs || ts ? null : playgroundPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
         eng.setGame({ throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && !!combat.held && !combat.throwVoid, aimFace: xa.throw && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys || botAim !== null ? angle : null, ...effectGame(combat.effect, xd.weight, combat.effects) })
         const xsw = combat.swing
         eng.setPeck(combat.peck)
@@ -2307,6 +2335,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         drawFireworkLauncher(ctx, l.x - camX, l.y, l.w, l.h, now / 1000 < l.firedUntil, now / 1000)
       }
       drawTractorsBack(ctx, camX, view)
+      drawPlaygroundBack(ctx, camX, view)
       drawSoulMatch(ctx, camX, view, editingRef.current)
       // the pennant of her team over each player, here and of the other browsers
       if (soulMatchStore.on) {
@@ -2622,7 +2651,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
       const stained = combat.poopStains.length > 0
       // the Tratores' near side (the trailer's wall, the cab, the wheels) and their smoke, over the riders
       const tractors = tractorsInFront(camX, view)
-      if (wh.open || fronts.length || netFronts.length || stained || tractors) {
+      const playground = playgroundInFront(camX, view)
+      if (wh.open || fronts.length || netFronts.length || stained || tractors || playground) {
         if (!hudFront) clearFront()
         wctx.save()
         if (zoom !== 1) { wctx.translate(stageWidth() / 2, stageHeight() / 2); wctx.scale(zoom, zoom); wctx.translate(-stageWidth() / 2, -stageHeight() / 2) }
@@ -2631,6 +2661,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, l
         for (const n of netFronts) drawSwingOf(wctx, n.swing, n.origin, "front", screenView)
         // what a dropping left on a chicken, on her
         if (tractors) { wctx.save(); wctx.translate(jx, camY + jy); drawTractorsFront(wctx, camX, view); wctx.restore() }
+        if (playground) { wctx.save(); wctx.translate(jx, camY + jy); drawPlaygroundFront(wctx, camX, view); wctx.restore() }
         if (stained) { wctx.save(); wctx.translate(jx, camY + jy); drawPoopStains(wctx, combat, camX, view); wctx.restore() }
         wctx.restore()
         combat.use("p1")

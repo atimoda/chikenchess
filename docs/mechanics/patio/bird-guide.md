@@ -22,7 +22,7 @@ Código: `lib/pigchicken/bird-guide.ts` (puro: as aves, as gravações e a ave q
 ## Painel (17/11, v2.13.0)
 
 - **Abrir:** aba **Pássaros** do painel Catálogo (desde 25/11, v2.18.0; antes, botão da pena no cabeçalho; ver [Biblioteca de almas](soul-library.md)), ou a linha Inspiration da ficha de uma alma, que passa o Catálogo para esta aba já naquela ave.
-- **Lista:** um cartão por ave, com o desenho, o nome do jogo e o nome popular. Todas as aves aparecem desde o início; não há ave escondida.
+- **Lista:** um cartão por ave, com o desenho, o nome do jogo e o nome popular. Todas as aves aparecem desde o início; não há ave escondida. Desde 15/12 (v2.31.0), passar o mouse (ou focar) sobre o cartão de um pássaro anima o desenho dele (`live` em `SoulCanvas`) e sorteia um dos seus cantos reais para tocar durante o hover (`pickBirdClip` + `playBirdClip`); sair do cartão para a animação e interrompe o som, e clicar na ave abre a ficha normalmente. Nas miniaturas de “Almas inspiradas”, o hover também anima as almas já capturadas.
 - **Clique numa ave:** abre a ficha e toca a primeira gravação dela. Cada clique no desenho da ave aberta toca a gravação seguinte, em roda. Uma gravação nova corta a anterior.
 - **Ficha:** nome popular, nome científico, família, tamanho, onde vive, a curiosidade, “Cantos reais” e “Almas inspiradas”.
 - **Cantos reais:** um botão por gravação (Canto 1, 2, 3, Chamado); o que está tocando fica destacado e um clique nele para. Ao lado, quem gravou e o número XC, com link para a gravação no xeno-canto (a licença e o país aparecem ao passar o mouse).

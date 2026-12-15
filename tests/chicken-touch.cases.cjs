@@ -588,14 +588,15 @@ test('Z moves from the old Throw default to secondary Jump without replacing cus
 })
 
 test('air shocking pose folds from half to full and opens straight on release', () => {
-  const {shockingAirLegPose}=loadTs('lib/chicken/shocking-pose.ts')
-  const early=shockingAirLegPose(0,2,90,false),middle=shockingAirLegPose(1,2,90,false),late=shockingAirLegPose(2,2,90,false),release=shockingAirLegPose(2,2,90,true)
+  const {shockingAirLegPose, JUMP_LEGS}=loadTs('lib/chicken/shocking-pose.ts')
+  const early=shockingAirLegPose(0,2,90),middle=shockingAirLegPose(1,2,90),late=shockingAirLegPose(2,2,90),release=JUMP_LEGS.stretch
   assert.equal(early.front.tib,45);assert.equal(middle.front.tib,67.5);assert.equal(late.front.tib,90)
   assert.ok(early.front.leg > middle.front.leg && middle.front.leg > late.front.leg, 'legs open gradually with the charge')
-  assert.equal(late.back.tib,-90);assert.deepEqual(shockingAirLegPose(8,2,90,false),late)
-  assert.ok(release.front.leg < early.front.leg && release.back.leg > early.back.leg)
+  assert.equal(late.back.tib,-90);assert.deepEqual(shockingAirLegPose(8,2,90),late)
+  assert.ok(Math.abs(early.front.shin) > 110 && Math.abs(early.back.shin) > 110)
+  assert.ok(Math.abs(release.front.leg) < 25 && Math.abs(release.back.leg) < 25)
   assert.equal(release.front.tib,0);assert.equal(release.front.shin,0);assert.equal(release.back.tib,0);assert.equal(release.back.shin,0)
-  assert.equal(shockingAirLegPose(0,2,60,false).front.tib,30)
+  assert.equal(shockingAirLegPose(0,2,60).front.tib,30)
 })
 
 

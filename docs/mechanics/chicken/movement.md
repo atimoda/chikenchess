@@ -2,6 +2,8 @@
 
 Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md).
 
+O giro ao segurar Cima é ajustável em [Boneco → Movimentos](humanoid.md#editor-boneco-admin).
+
 ### Galinha no globo (27/10, v1.9.2; atualizado em 01/11, v1.12.0)
 
 - Quando o globo termina a aproximação inicial (7 s, junto com “Select your stage”), a galinha do jogador cai do céu num ponto horizontal aleatório entre 12% e 88% da largura. Ela é desenhada num SVG próprio em tela cheia (`z-[200]`), acima de popups, diálogos e cabeçalho; só o corpo da galinha recebe ponteiro (pegar, arrastar e soltar), o resto da camada deixa os cliques passarem.
@@ -49,9 +51,12 @@ Ao atingir o tempo enquanto ambos continuam pressionados no ar, `shockingAirAfte
 
 Enquanto a carga aérea está valendo (Chocar + Pulo segurados no ar, a mesma condição que conta o tempo da carga, inclusive depois de completar o tempo), as asas batem a `shockingAirFlapRate` batidas por segundo (Combinações, “Shocking jump no ar: batidas de asa na carga”, 0 a 15/s de 0,5 em 0,5, padrão 4/s). Em 0 fica desligado e as asas continuam recolhidas, como antes. O pintinho bate o dobro do valor da galinha (8/s no padrão), até o teto de 15/s. É só animação: não muda a física, a carga nem os multiplicadores. A preparação no chão e o pulo comum que virou preparação do chão não batem asa. Vale para todas as aves que usam o engine, no globo e no Pátio; no online, a galinha remota em carga aérea bate as asas com o valor configurado em cada tela.
 
-### Pernas no shocking jump aéreo (08/11, v2.3.0)
+### Super pulo e pulo chocando (15/12, v2.31.0)
 
-Durante Chocar + Pulo no ar, `shockingAirKneeBend` (Combinações, padrão 90°, 0–150°) define a dobra máxima dos joelhos: começa na metade e cresce linearmente até o valor inteiro ao longo do mesmo tempo de carga do salto. As pernas também se afastam progressivamente em ângulos opostos, proporcionais ao mesmo controle, sem mudar a física. Ao soltar Pulo com Chocar ainda pressionado, um gesto de 0,3 s abre as pernas e estica joelhos e canelas antes de voltar suavemente à pose aérea normal. Soltar Chocar primeiro cancela sem o gesto; chão, agarrar, ser carregada, nova carga e portal interrompem a pose. Shocking no chão permanece com a pose anterior. Cada galinha local tem seu próprio contador, no globo e no Pátio. No Pátio online, dois estados de animação adicionais viajam no byte de estado existente; o cliente remoto estima a progressão a partir do início recebido e usa seus próprios parâmetros locais, portanto atraso/reentrada e configurações diferentes podem alterar a pose observada. Clientes antigos mostram idle para esses dois estados até atualizarem.
+- **Agachar + Pular no chão** prepara o super pulo. O corpo desce mais 10 unidades do esqueleto e os pés continuam os passos da caminhada agachada, inclusive com Correr. Se vinha deslizando, passa à caminhada agachada. Soltar Pular lança uma vez, com a mesma força para qualquer duração. Direção e Correr na saída mantêm seus impulsos habituais. **No ar**, o super pulo sai ao apertar, dentro do limite de pulos. O pulo comum também sai ao apertar.
+- Soltar Agachar primeiro cancela. Soltar ambos no mesmo quadro lança. Perder o apoio, ser carregado, agarrar, sentar, entrar em portal, perder foco ou trocar os dispositivos cancelam o preparo. Apertar Chocar durante o preparo passa ao pulo chocando. Chocar tem prioridade e mantém a parada no chão por padrão e a carga variável no ar. Descer por plataforma, atravessar para outra sala e trocar de lado continuam tendo prioridade no aperto. Tirar a direção depois de iniciar o super pulo numa plataforma não o transforma em descida.
+- **Animação** nos dois saltos. Os joelhos dobram rapidamente, as pernas se esticam para baixo no impulso (0,14 s) e voltam à pose aérea. No toque curto e no super pulo aéreo, a dobra completa até 0,055 s sem atrasar a física. Pousar, agarrar, ser carregado, entrar em portal ou iniciar outro salto interrompe o gesto. No pulo chocando aéreo, as canelas recolhem logo e a abertura e dobra dos joelhos continuam de metade até o total de `shockingAirKneeBend` (padrão 90°) conforme a carga.
+- Vale por personagem no globo e no Pátio, local e online, inclusive [humanos](humanoid.md). O byte de animação online leva também `superPrepare` e `jumpFold`. A extensão usa `shockingAirRelease` nos dois saltos. Atrasos podem ocultar fases curtas.
 
 ### Limites escaláveis, teto e plataformas por baixo (08/11, v2.3.0)
 

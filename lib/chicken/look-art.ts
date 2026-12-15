@@ -130,7 +130,7 @@ export const LOOK_ART = (() => {
     const h = humanSpec(A);
     if (h) return '<g transform="translate(45 -196) scale(25)">' + humanHead(h) + '</g>';
     return (A.comb.svg ?? '') + (A.face.svg ?? '') + (A.beak.svg ?? '') + (A.wattle.svg ?? '') +
-      (A.face.ownEyes ? '' : A.face.eyeAt ? '<circle cx="' + A.face.eyeAt[0] + '" cy="' + A.face.eyeAt[1] + '" r="4.6" fill="' + (A.face.eye ?? '#fff8e1') + '"></circle>' : '<circle cx="51" cy="-192" r="4.6" fill="#fff8e1"></circle><circle cx="52.5" cy="-192" r="2.8" fill="#1f1a17"></circle>') + (A.comb.over ?? '');
+      (A.face.ownEyes ? '' : A.face.eyeAt ? '<circle cx="' + A.face.eyeAt[0] + '" cy="' + A.face.eyeAt[1] + '" r="4.6" fill="' + (A.face.eye ?? '#fff8e1') + '"></circle>' : '<circle cx="51" cy="-192" r="4.6" fill="' + (A.face.eye ?? '#fff8e1') + '"></circle><circle cx="52.5" cy="-192" r="2.8" fill="' + (A.face.pupil ?? '#1f1a17') + '"></circle>') + (A.comb.over ?? '');
   }
   const headSvg = (look: ChickenLook) => headOf(resolve(look));
   // the frame of a look's head, for the avatars: a pig's and a fox's heads sit elsewhere, and a hat needs more room

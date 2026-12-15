@@ -38,6 +38,7 @@ const RAW: ChickenParamMeta[] = [
   { group: msg('Movimento'), key: 'maxSpeed', label: msg('Velocidade máxima (virada no slide)'), unit: 'px/s', min: 100, max: 5000, step: 25},
   { group: msg('Movimento'), key: 'fallSideSpeed', label: msg('Lateral no ar segurando chocar'), unit: '×', min: 0, max: 1.5, step: 0.05},
   { group: msg('Movimento'), key: 'airControl', label: msg('Controle no ar'), unit: '×', min: 0, max: 1, step: 0.05},
+  { group: msg('Movimento'), key: 'weight', label: msg('Peso'), unit: 'kg', min: 1, max: 200, step: 1, hint: msg('Influencia a força na gangorra e a inércia no balanço. Pig, Ken, Humano e Kids usam o fator da classe.') },
   { group: msg('Arremesso'), key: 'throwAirStop', label: msg('Parada no ar durante o arremesso'), unit: '%', min: 0, max: 100, step: 1, hint: msg('0 = movimento normal; 80 = 20% da velocidade; 100 = fica parada no ar enquanto carrega Throw ou granada.') },
   { group: msg('Arremesso'), key: 'throwGroundStop', label: msg('Parada no chão durante o arremesso'), unit: '%', min: 0, max: 100, step: 1, hint: msg('Reduz caminhada e corrida durante a carga: 0 = normal; 90 = 10% da velocidade; 100 = para totalmente no chão.') },
   { group: msg('Arremesso'), key: 'throwPoseAngle', label: msg('Ângulo de Arremesso'), unit: '°', min: 0, max: 90, step: 1, hint: msg('Inclinação visual para cima do item durante Throw. Não altera a direção de lançamento nem a trajetória; 0 mantém a pose sem inclinação extra.') },

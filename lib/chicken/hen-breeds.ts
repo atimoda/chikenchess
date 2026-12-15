@@ -1,8 +1,9 @@
-// More chicken breeds for the Vestiário (look-art.ts): Sedosa (Silkie), Polonesa (Polish), Sebright and Ayam Cemani.
+// More chicken breeds for the Vestiário (look-art.ts): Sedosa (Silkie), Polonesa (Polish), Sebright, Ayam Cemani and Chisograph, plus the Chi art skins.
 // Same rig, coordinates and flat folk style (no outlines) as the Caipira, so every part mixes with the other chickens'
 // parts and each one shows up in the Vestiário's part tabs. Only colors and shapes: the legs keep the chicken's own.
 import type { ChickenArtVariant, ChickenSlot } from './look-art'
 import { msg } from '../i18n'
+import { asianChic, chigzhel, chiTech, chiridescense, chyGradients } from './chi-skins'
 
 // the chicken's shapes (the same as in look-art.ts; repeated here so this file does not import it back)
 const WING = 'M-34 -124 C -10 -130, 22 -128, 34 -118 C 40 -100, 32 -80, 12 -72 C -10 -66, -36 -74, -44 -92 C -48 -108, -46 -120, -34 -124 Z'
@@ -134,4 +135,138 @@ const cemani: HenBreed = {
   }
 }
 
-export const HEN_BREEDS: HenBreed[] = [sedosa, polonesa, sebright, cemani]
+// Risograph (3-ink screenprint reinterpretation of the Caipira): Sunflower Yellow, Fluorescent Pink and Federal Blue
+// on warm uncoated paper cream, with overprint secondaries (coral-orange, teal-green, indigo-violet), 45° halftone dot
+// screens and subtle plate misregistration. Every path is self-contained (no external clipPath/pattern defs), so it
+// renders identically in the live rig, Vestiário thumbnails and standalone head avatars.
+const RISO_PAPER = '#fbf4e4', RISO_YELLOW = '#ffd919', RISO_PINK = '#ff48b0', RISO_BLUE = '#0078bf'
+const RISO_ORANGE = '#ff5c39', RISO_TEAL = '#00a878', RISO_VIOLET = '#38237a', RISO_INK = '#1e1654'
+const RISO_COMB = 'M28 -200 C 26 -214, 34 -220, 38 -208 C 38 -224, 50 -226, 50 -210 C 54 -222, 66 -218, 60 -202 Z'
+const RISO_BEAK = 'M60 -194 L 76 -188 L 60 -182 Z'
+const RISO_WATTLE = 'M57 -180 C 52 -170, 58 -162, 64 -168 C 66 -174, 63 -180, 57 -180 Z'
+const RISO_TAIL = 'M-52 -96 C -70 -104, -84 -118, -92 -132 C -98 -142, -90 -150, -82 -142 C -88 -156, -80 -166, -70 -156 C -72 -170, -60 -172, -56 -160 C -54 -150, -56 -136, -50 -120 Z'
+// Lower wing flight-feather band and yellow+pink overprint seam matched analytically to the WING cubic beziers
+const RISO_WING_LOW = 'M-45.9 -104.4 C -22 -96, 10 -94, 35.2 -99.0 C 32.9 -87.5, 25 -77.2, 12 -72 C -10 -66, -36 -74, -44 -92 C -45.1 -96.5, -45.8 -100.6, -45.9 -104.4 Z'
+const RISO_WING_OVER = 'M-45.9 -104.4 C -22 -96, 10 -94, 35.2 -99.0 C 34.4 -95.8, 33.4 -92.8, 32.3 -90.3 C 8 -86, -22 -88, -45.0 -96.7 C -45.5 -99.3, -45.7 -101.8, -45.9 -104.4 Z'
+const plate = (dx: number, dy: number, inner: string) => `<g transform="translate(${dx} ${dy})">${inner}</g>`
+const chev = (pts: number[][], fill: string) => `<g fill="${fill}">` + pts.map(([x, y]) => `<path d="M${x} ${y} l3.2 5.2 l3.2 -5.2 l-3.2 2 Z"></path>`).join('') + '</g>'
+// rotated Risograph halftone dot screen clipped to an ellipse, tapering dot radius along (gx, gy)
+function risoHalftone(ell: [number, number, number, number], step: number, deg: number, rMin: number, rMax: number, grad: [number, number], fill: string, skip?: [number, number, number, number]) {
+  const [cx, cy, rx, ry] = ell, a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a)
+  const span = Math.ceil(Math.hypot(rx, ry) / step) + 1
+  const dots: string[] = []
+  for (let i = -span; i <= span; i++) {
+    for (let j = -span; j <= span; j++) {
+      const lx = i * step, ly = j * step
+      const x = cx + lx * ca - ly * sa, y = cy + lx * sa + ly * ca
+      if (!inEll(x, y, ell) || (skip && inEll(x, y, skip))) continue
+      const proj = ((x - cx) / rx * grad[0] + (y - cy) / ry * grad[1] + 1) * 0.5
+      const t = Math.max(0, Math.min(1, proj))
+      const r = rMin + (rMax - rMin) * t
+      if (r < 0.75) continue
+      dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"></circle>`)
+    }
+  }
+  return `<g fill="${fill}">${dots.join('')}</g>`
+}
+
+const riso: HenBreed = {
+  id: 'riso', label: msg('Chisograph'), cat: 'galinhas',
+  parts: {
+    comb: {
+      label: msg('Crista chisograph'),
+      svg: plate(-2.2, 1.4, `<path d="${RISO_COMB}" fill="${RISO_BLUE}"></path>`) +
+        `<path d="${RISO_COMB}" fill="${RISO_PINK}"></path>` +
+        `<path d="M31 -204 C 31 -211, 35 -215, 38 -207 C 39 -219, 48 -221, 49 -209 C 53 -217, 62 -215, 58 -204 C 49 -207, 39 -207, 31 -204 Z" fill="${RISO_ORANGE}"></path>` +
+        `<path d="M30 -201 C 39 -204, 51 -204, 58 -201 C 50 -199, 39 -199, 30 -201 Z" fill="${RISO_VIOLET}"></path>` +
+        puffs([[33, -212, 1.1], [44, -218, 1.3], [56, -214, 1.2]], RISO_PAPER)
+    },
+    face: {
+      label: msg('Rosto chisograph'), lid: RISO_YELLOW, eye: RISO_PAPER, pupil: RISO_INK,
+      // Blue plate shifted back-left on the crown/nape only (never slicing across the yellow throat seam)
+      svg: `<path d="M24 -179 C 20 -193, 29 -208, 43 -208 C 52 -208, 59 -202, 62 -194 C 55 -202, 43 -204, 33 -198 C 27 -194, 24 -187, 24 -179 Z" fill="${RISO_BLUE}"></path>` +
+        HEAD(RISO_YELLOW) +
+        `<path d="M34 -202 C 43 -207, 54 -205, 59 -197 C 53 -202, 43 -203, 34 -202 Z" fill="${RISO_PAPER}"></path>` +
+        risoHalftone([44, -188, 17, 17], 3.8, 45, 0.2, 1.15, [-0.95, 0.3], RISO_TEAL, [50, -190, 12.5, 11.5]) +
+        `<circle cx="38" cy="-182" r="4.8" fill="${RISO_PINK}"></circle>` +
+        `<circle cx="39.3" cy="-181.2" r="3.0" fill="${RISO_ORANGE}"></circle>` +
+        `<circle cx="37.4" cy="-182.6" r="1.6" fill="${RISO_PAPER}"></circle>` +
+        puffs([[32.5, -177.5, 1.0], [31.5, -183, 0.9]], RISO_PINK)
+    },
+    beak: {
+      label: msg('Bico chisograph'), mouth: [68, -188],
+      svg: plate(1.5, 1.5, `<path d="${RISO_BEAK}" fill="${RISO_PINK}"></path>`) +
+        `<path d="${RISO_BEAK}" fill="${RISO_ORANGE}"></path>` +
+        `<path d="M60 -194 L 74 -188.5 L 60 -189 Z" fill="${RISO_YELLOW}"></path>` +
+        `<path d="M61 -192.5 L 70 -189.3" stroke="${RISO_PAPER}" stroke-width="1.3" stroke-linecap="round" fill="none"></path>` +
+        `<path d="M60 -187.8 L 73 -188" stroke="${RISO_VIOLET}" stroke-width="1.2" stroke-linecap="round" fill="none"></path>`
+    },
+    wattle: {
+      label: msg('Barbela chisograph'),
+      svg: plate(-1.8, 1.4, `<path d="${RISO_WATTLE}" fill="${RISO_BLUE}"></path>`) +
+        `<path d="${RISO_WATTLE}" fill="${RISO_PINK}"></path>` +
+        `<path d="M58 -178 C 55 -172, 59 -166, 63 -170 C 64 -174, 62 -178, 58 -178 Z" fill="${RISO_ORANGE}"></path>` +
+        `<circle cx="60.5" cy="-174.5" r="1.3" fill="${RISO_PAPER}"></circle>`
+    },
+    neck: {
+      label: msg('Pescoço chisograph'),
+      // Blue plate offset along the nape only, stopping cleanly above the torso join
+      svg: `<path d="M5.5 -126 C 7.5 -150, 15.5 -170, 25.5 -182 L 32 -181 C 22 -168, 15 -148, 14 -124 Z" fill="${RISO_BLUE}"></path>` +
+        `<path d="${NECK}" fill="${RISO_YELLOW}"></path>` +
+        `<path d="M8 -126 C 10 -150, 18 -170, 28 -182 L 34 -181 C 25 -168, 18.5 -148, 17 -122 C 13 -123, 10 -124, 8 -126 Z" fill="${RISO_TEAL}"></path>` +
+        risoHalftone([28, -146, 16, 24], 4.2, 45, 0.2, 1.15, [-0.95, 0.25], RISO_BLUE, [42, -150, 15, 22]) +
+        chev([[34, -160], [42, -146], [30, -144], [44, -128]], RISO_PINK) +
+        chev([[35.4, -158.9], [43.4, -144.9], [31.4, -142.9], [45.4, -126.9]], RISO_ORANGE) +
+        chev([[40, -168], [38, -136], [28, -128]], RISO_PAPER)
+    },
+    torso: {
+      label: msg('Corpo chisograph'),
+      svg: plate(-3.0, 2.2, `<path d="${TORSO}" fill="${RISO_PINK}"></path>`) +
+        `<path d="${TORSO}" fill="${RISO_YELLOW}"></path>` +
+        `<path d="${BELLY}" fill="${RISO_TEAL}"></path>` +
+        `<path d="M-34 -61 C -8 -55, 32 -59, 46 -76 C 36 -63, 12 -57, -14 -57 C -23 -57, -29 -59, -34 -61 Z" fill="${RISO_BLUE}"></path>` +
+        risoHalftone([-6, -86, 54, 28], 4.6, 45, 0.2, 1.5, [-0.35, 0.95], RISO_BLUE, [14, -118, 34, 24]) +
+        `<path d="M-56 -116 C -42 -124, -24 -122, -12 -119 C -26 -120, -42 -121, -56 -116 Z" fill="${RISO_PAPER}"></path>` +
+        chev([[40, -122], [36, -108], [46, -98], [30, -96]], RISO_PINK) +
+        chev([[41.4, -120.9], [37.4, -106.9], [47.4, -96.9], [31.4, -94.9]], RISO_ORANGE) +
+        chev([[44, -110], [40, -90]], RISO_PAPER) +
+        puffs([[49, -128, 1.2], [52, -114, 1.1], [48, -86, 1.1], [-55, -102, 1.2]], RISO_PAPER)
+    },
+    wing: {
+      label: msg('Asa chisograph'), back: RISO_TEAL,
+      backSvg: plate(-2.2, 2.0, `<path d="${WING}" fill="${RISO_BLUE}"></path>`) +
+        `<path d="${WING}" fill="${RISO_TEAL}"></path>` +
+        `<path d="${RISO_WING_LOW}" fill="${RISO_VIOLET}"></path>`,
+      svg: plate(-2.6, 2.4, `<path d="${WING}" fill="${RISO_BLUE}"></path>`) +
+        `<path d="${WING}" fill="${RISO_PAPER}"></path>` +
+        `<path d="M-34 -124 C -10 -130, 22 -128, 34 -118 C 36.2 -111, 36.6 -104, 35.2 -99 C 10 -94, -22 -96, -45.9 -104.4 C -46.8 -113, -44 -120.8, -34 -124 Z" fill="${RISO_YELLOW}" opacity="0.52"></path>` +
+        `<path d="${RISO_WING_LOW}" fill="${RISO_PINK}"></path>` +
+        `<path d="${RISO_WING_OVER}" fill="${RISO_ORANGE}"></path>` +
+        risoHalftone([-6, -82, 34, 12], 4.2, 45, 0.2, 1.25, [0.05, 1], RISO_VIOLET) +
+        strokes(['M-30 -91 L -33 -81', 'M-16 -90 L -18 -75', 'M-2 -89 L -2 -73', 'M12 -91 L 13.5 -76', 'M23 -93 L 24.5 -83'], RISO_BLUE, 3.0) +
+        strokes(['M-23 -90 L -25.5 -78', 'M-9 -89 L -10 -74', 'M5 -90 L 6 -74', 'M17.5 -92 L 19 -79'], RISO_PAPER, 1.8) +
+        `<path d="M-43 -103 C -20 -95, 10 -93, 33 -98" stroke="${RISO_PAPER}" stroke-width="2.2" stroke-linecap="round" fill="none"></path>` +
+        puffs([[-24.5, -106.8, 2.4], [-10.5, -104.8, 2.4], [3.5, -104.8, 2.4], [17.5, -107.8, 2.4]], RISO_BLUE) +
+        puffs([[-26, -108, 2.8], [-12, -106, 2.8], [2, -106, 2.8], [16, -109, 2.8]], RISO_PINK) +
+        puffs([[-26.7, -108.7, 1.0], [-12.7, -106.7, 1.0], [1.3, -106.7, 1.0], [15.3, -109.7, 1.0]], RISO_PAPER)
+    },
+    tail: {
+      label: msg('Cauda chisograph'), swing: 1,
+      svg: plate(-3.0, 2.2, `<path d="${RISO_TAIL}" fill="${RISO_BLUE}"></path>`) +
+        `<path d="${RISO_TAIL}" fill="${RISO_PINK}"></path>` +
+        `<path d="M-54 -102 C -68 -108, -80 -120, -87 -132 C -78 -128, -68 -120, -54 -108 Z M-54 -110 C -66 -124, -76 -138, -81 -150 C -72 -144, -64 -132, -52 -114 Z M-52 -116 C -60 -134, -66 -148, -66 -160 C -60 -152, -56 -138, -50 -120 Z" fill="${RISO_ORANGE}"></path>` +
+        strokes(['M-56 -110 L -82 -136', 'M-56 -116 L -74 -150', 'M-54 -120 L -62 -156'], RISO_VIOLET, 1.8) +
+        puffs([[-86, -138, 1.4], [-77, -154, 1.4], [-64, -162, 1.3], [-76, -134, 1.1], [-68, -144, 1.1], [-60, -148, 1.0]], RISO_PAPER) +
+        puffs([[-82, -126, 1.4], [-72, -122, 1.3], [-78, -142, 1.3], [-66, -136, 1.2]], RISO_BLUE) +
+        `<path d="M-50 -118 C -62 -112, -70 -104, -60 -94 L -40 -92 Z" fill="${RISO_YELLOW}"></path>` +
+        `<path d="M-50 -118 C -60 -112, -66 -105, -60 -96 C -59 -104, -55 -111, -48 -116 Z" fill="${RISO_TEAL}"></path>`
+    },
+    legs: {
+      label: msg('Pernas chisograph'),
+      front: { drum: RISO_YELLOW, shank: RISO_PINK },
+      back: { drum: RISO_TEAL, shank: RISO_BLUE }
+    }
+  }
+}
+
+export const HEN_BREEDS: HenBreed[] = [sedosa, polonesa, sebright, cemani, riso, chiTech, chiridescense, chyGradients, asianChic, chigzhel]

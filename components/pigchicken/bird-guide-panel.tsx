@@ -9,7 +9,7 @@ import { useT } from "@/lib/i18n"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import { SoulCanvas } from "@/components/pigchicken/draw/soul-card"
-import { GUIDE_BIRDS, birdClips, type BirdClip, type GuideBird } from "@/lib/pigchicken/bird-guide"
+import { GUIDE_BIRDS, birdClips, pickBirdClip, type BirdClip, type GuideBird } from "@/lib/pigchicken/bird-guide"
 import { playBirdClip, stopBirdClip } from "@/lib/pigchicken/bird-song"
 import { loadCollection, loadSoulEntries, subscribeCollection, subscribeSoulEntries, type SoulCollection, type SoulEntry, type SoulLook } from "@/lib/pigchicken/soul-library"
 
@@ -26,11 +26,14 @@ export function BirdGuideBody({ focus, onSoul }: { focus?: { id: string; n: numb
   const [col, setCol] = useState<SoulCollection>(() => loadCollection())
   const [entries, setEntries] = useState<readonly SoulEntry[]>(() => loadSoulEntries())
   const [playing, setPlaying] = useState<string | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
+  const [hoveredSoul, setHoveredSoul] = useState<string | null>(null)
+  const hoverRef = useRef<string | null>(null)
   const next = useRef(0)
   useEffect(() => subscribeCollection(setCol), [])
   useEffect(() => subscribeSoulEntries(setEntries), [])
   useEffect(() => () => stopBirdClip(), [])
-  const play = (clip: BirdClip | undefined) => {
+  const play = (clip: BirdClip | null | undefined) => {
     if (!clip) return
     setPlaying(clip.file)
     playBirdClip(clip, () => setPlaying(now => (now === clip.file ? null : now)))
@@ -38,7 +41,20 @@ export function BirdGuideBody({ focus, onSoul }: { focus?: { id: string; n: numb
   const stop = () => { stopBirdClip(); setPlaying(null) }
   // the bird's next recording, from the first
   const sing = (id: string) => { const clips = birdClips(id); if (clips.length) play(clips[next.current++ % clips.length]) }
-  const pick = (id: string | null) => { next.current = 0; setSel(id); if (id) sing(id); else stop() }
+  // hovering a bird in the grid animates it and plays one of its real recordings at random
+  const hoverBird = (id: string) => {
+    if (hoverRef.current === id) return
+    hoverRef.current = id
+    setHovered(id)
+    play(pickBirdClip(id))
+  }
+  const leaveBird = (id: string) => {
+    if (hoverRef.current !== id) return
+    hoverRef.current = null
+    setHovered(null)
+    stop()
+  }
+  const pick = (id: string | null) => { hoverRef.current = null; setHovered(null); setHoveredSoul(null); next.current = 0; setSel(id); if (id) sing(id); else stop() }
   const asked = focus?.n
   useEffect(() => { if (focus) pick(focus.id) }, [asked]) // (only a new ask opens it)
 
@@ -60,8 +76,11 @@ export function BirdGuideBody({ focus, onSoul }: { focus?: { id: string; n: numb
         {!b && (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(108px,1fr))] gap-2 p-4">
             {GUIDE_BIRDS.map(o => (
-              <button key={o.id} type="button" onClick={() => pick(o.id)} className="grid min-w-0 content-start gap-1 rounded-lg border border-white/10 bg-[#0b110e] p-1.5 text-left hover:border-primary">
-                <SoulCanvas look={lookOf(o)} most={1.2} className={`h-20 w-full ${sky}`} />
+              <button key={o.id} type="button" onClick={() => pick(o.id)}
+                onMouseEnter={() => hoverBird(o.id)} onMouseLeave={() => leaveBird(o.id)}
+                onFocus={() => hoverBird(o.id)} onBlur={() => leaveBird(o.id)}
+                className="grid min-w-0 content-start gap-1 rounded-lg border border-white/10 bg-[#0b110e] p-1.5 text-left hover:border-primary">
+                <SoulCanvas look={lookOf(o)} most={1.2} live={hovered === o.id} className={`h-20 w-full ${sky}`} />
                 <span className="min-h-[30px] px-0.5 text-[12px] leading-[15px] text-white">{t(o.game)}</span>
                 <span className="truncate px-0.5 text-[10px] text-[#93a79a]">{t(o.name)}</span>
               </button>
@@ -99,8 +118,11 @@ export function BirdGuideBody({ focus, onSoul }: { focus?: { id: string; n: numb
                   {souls.map(e => {
                     const shown = !!col[e.id]
                     return (
-                      <button key={e.id} type="button" disabled={!shown} aria-label={shown ? t(e.name) : t("Alma ainda não capturada")} onClick={() => onSoul?.(e.id)} className="grid min-w-0 content-start gap-1 rounded-lg border border-white/10 bg-[#0b110e] p-1.5 text-left enabled:hover:border-primary">
-                        <SoulCanvas look={e.look} found={shown} most={0.9} className="h-14 w-full rounded-md bg-[#1b2531]" />
+                      <button key={e.id} type="button" disabled={!shown} aria-label={shown ? t(e.name) : t("Alma ainda não capturada")} onClick={() => onSoul?.(e.id)}
+                        onMouseEnter={() => { if (shown) setHoveredSoul(e.id) }} onMouseLeave={() => setHoveredSoul(now => (now === e.id ? null : now))}
+                        onFocus={() => { if (shown) setHoveredSoul(e.id) }} onBlur={() => setHoveredSoul(now => (now === e.id ? null : now))}
+                        className="grid min-w-0 content-start gap-1 rounded-lg border border-white/10 bg-[#0b110e] p-1.5 text-left enabled:hover:border-primary">
+                        <SoulCanvas look={e.look} found={shown} most={0.9} live={shown && hoveredSoul === e.id} className="h-14 w-full rounded-md bg-[#1b2531]" />
                         <span className={shown ? "min-h-[26px] px-0.5 text-[11px] leading-[13px] text-white" : "min-h-[26px] px-0.5 text-[11px] leading-[13px] text-white/30"}>{shown ? t(e.name) : "???"}</span>
                       </button>
                     )

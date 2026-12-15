@@ -129,3 +129,39 @@ test('the Pátio zoom range: whole Pátio at the left end, centred when the worl
   assert.deepEqual(settings.patioZoom(undefined), { min: 0.5, max: 2.5 })
   assert.deepEqual(settings.normalizePatioSettings({ zoom: { min: 0, max: 3 } }).zoom, { min: 0, max: 3 })
 })
+
+test('top and side camera limits show at most the configured bottom margin of black border at any zoom', () => {
+  const camera = loadTs('lib/pigchicken/camera.ts')
+  const { LIMIT_BORDER } = loadTs('lib/chicken/limits.ts')
+  const viewW = 1280, worldW = 19200, viewH = 800, pad = 100
+  const groundScreen = viewH - pad, viewTop = 56, worldTop = world.WORLD_GROUND_Y - 5000
+  for (const zoom of [0.5, 1, 2]) {
+    const cx = viewW / 2, cy = viewH / 2
+    // horizontal: inner left wall (LIMIT_BORDER) stops at sx = pad; inner right wall stops at sx = viewW - pad
+    const xr = camera.cameraXRange(viewW, worldW, zoom, pad)
+    const leftSx = cx + (LIMIT_BORDER - xr.lo - cx) * zoom
+    const rightSx = cx + (worldW - LIMIT_BORDER - xr.hi - cx) * zoom
+    assert.ok(Math.abs(leftSx - pad) < 1e-6, `left black strip at zoom ${zoom}: ${leftSx}`)
+    assert.ok(Math.abs(rightSx - (viewW - pad)) < 1e-6, `right black strip at zoom ${zoom}: ${rightSx}`)
+    const camLeft = camera.cameraStep(0, { mode: 'follow', worldX: LIMIT_BORDER, viewW, worldW, zoom, edgePad: pad, dt: 1, deadband: 0, lag: 1 })
+    assert.equal(camLeft, xr.lo)
+    // vertical: inner ceiling (worldTop + LIMIT_BORDER) stops at sy = pad
+    const zoomGround = cy + (groundScreen - cy) / zoom
+    const zoomTop = cy + (viewTop - cy) / zoom
+    const zoomCeiling = cy + (pad - cy) / zoom
+    const yr = world.cameraYRange(zoomGround, worldTop, zoomTop, zoomCeiling)
+    assert.equal(yr.fits, false)
+    const ceilSy = cy + (worldTop + LIMIT_BORDER + yr.hi - cy) * zoom
+    assert.ok(Math.abs(ceilSy - pad) < 1e-6, `top black strip at zoom ${zoom}: ${ceilSy}`)
+    const oyTop = world.cameraYStep(yr.lo, { worldY: worldTop + LIMIT_BORDER, groundScreen: zoomGround, viewTop: zoomTop, ceilingScreen: zoomCeiling, dt: 1, lag: 1, top: worldTop })
+    assert.equal(oyTop, yr.hi)
+  }
+  // Full Size zoom-out: fits inside the configured margins on both axes
+  const whole = camera.wholeWorldZoom(viewW - 2 * pad, worldW - 2 * LIMIT_BORDER, groundScreen - pad, world.WORLD_GROUND_Y - (worldTop + LIMIT_BORDER))
+  const xrFull = camera.cameraXRange(viewW, worldW, whole, pad)
+  assert.equal(xrFull.lo, xrFull.hi)
+  const cy = viewH / 2
+  const yrFull = world.cameraYRange(cy + (groundScreen - cy) / whole, worldTop, cy + (viewTop - cy) / whole, cy + (pad - cy) / whole)
+  assert.equal(yrFull.fits, true)
+  assert.equal(yrFull.hi, yrFull.lo)
+})

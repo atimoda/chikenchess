@@ -133,7 +133,7 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
           </div>
           <PatioRange label={t("Espaço abaixo do chão")} min={PATIO_GROUND.min} max={PATIO_GROUND.max} step={PATIO_GROUND.step} value={ground}
             display={t("{ground} px", { ground })} onChange={v => set({ ground: v })} onReset={() => set({ ground: base.ground })}
-            hint={t("Quanto chão aparece abaixo dos bonecos, no pé da tela, onde fica a barra do inventário. No celular em pé, o espaço é o dos controles de toque.")} />
+            hint={t("Quanto chão aparece abaixo dos bonecos (onde fica o inventário) e quanta borda preta aparece no teto e nas laterais do Pátio. No celular em pé, o fundo reserva espaço para os controles de toque.")} />
           <PatioRange label={t("Limite do inventário")} min={PATIO_INVENTORY.min} max={PATIO_INVENTORY.max} step={PATIO_INVENTORY.step} value={inventory}
             display={itemsLabel} onChange={v => set({ inventory: v })} onReset={() => set({ inventory: base.inventory })}
             hint={t("Quantos itens cada player carrega neste Pátio. Baixar o limite não tira itens de ninguém; só não cabem novos.")} />

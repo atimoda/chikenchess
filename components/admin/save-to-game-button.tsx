@@ -104,7 +104,7 @@ export function SaveToGameButton({ part, save, onRevert, revertDisabled, patio, 
   const [list] = useState(() => () => part ? gameDefaultVersions(part) : Promise.resolve([]))
   if (!admin && !onRevert && !patio) return null
   return (
-    <span className={cn("flex min-w-0 flex-wrap items-center gap-2", className)}>
+    <span className={cn("flex min-w-0 flex-wrap items-center gap-2 border-t border-white/10 pt-3", className)}>
       {state.message && <span role="status" className={cn("min-w-0 text-[11px]", state.error ? "text-red-300" : "text-[#8a9a8a]")}>{state.message}</span>}
       {onRevert && <RevertToDefaultButton onRevert={() => { onRevert(); setState({ busy: false }) }} disabled={revertDisabled || state.busy} />}
       {admin && part && <VersionsButton list={list} disabled={state.busy}

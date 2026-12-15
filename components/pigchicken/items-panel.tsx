@@ -8,8 +8,8 @@ import { StepSelect } from "@/components/ui/step-select"
 import { PatioRange } from "@/components/ui/patio-range"
 import { PatioDualRange } from "@/components/ui/patio-dual-range"
 import { VOLUME_SNAP } from "@/lib/pigchicken/aim-volume"
-import { FloatingPanel } from "@/components/ui/floating-panel"
-import { useEffect, useState } from "react"
+import { FloatingPanel, PanelInline } from "@/components/ui/floating-panel"
+import { useContext, useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { ACCEL_CURVES, ARPS, CAGE_IDS, CONSUMABLE_IDS, EFFECT_LOOKS, PATH_SHOWS, DEFAULT_ITEMS, FIXED_IDS, HAND_DELAYS, INSTRUMENT_IDS, ITEM_PARAM_GROUPS, ITEM_PARAM_META, KEY_IDS, TROPHY_IDS, MINE_ITEM_IDS, MAGIC_IDS, SPECIAL_KINDS, SPORTS_IDS, TREMOLO_AXES, WEAPON_IDS, currentHeldItem, currentPlayerClass, isStaff, itemsDefaultsFile, itemsTuning, loadItems, classItem, pointsOf, POINT_KEYS, saveItems, subscribeHeldItem, subscribeItems, subscribePlayerClass, type PointClass, type AccelCurve, type Arp, type EffectLook, type FireMode, type PathShow, type ItemDef, type ItemId, type SpecialKind, type TremoloAxis } from "@/lib/pigchicken/items"
 import { HANG_VOICES, VOICE_LABELS, type VoiceId } from "@/lib/pigchicken/synth"
@@ -113,6 +113,7 @@ function Named({ label, changed, onReset }: { label: string; changed: boolean; o
 
 export function ItemsPanel({ onClose }: { onClose: () => void }) {
   const t = useT()
+  const inline = Boolean(useContext(PanelInline))
   const [items, setItems] = useState<Record<ItemId, ItemDef>>(DEFAULT_ITEMS)
   // opens on the item the main player holds; empty-handed, on the Bicada (what she attacks with then)
   const [sel, setSel] = useState<ItemId>(() => currentHeldItem() ?? "peck")
@@ -153,7 +154,7 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
   })
   return (
     <FloatingPanel id="pigchicken-items" aria-label={t("Itens")} initial={(vw, vh) => ({ x: 12, y: 64, w: Math.min(380, vw - 24), h: vh - 104 })} minW={280} className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
-      <div data-drag-handle className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
+      <div data-drag-handle={inline ? undefined : ""} className={cn("flex items-center gap-2 border-b border-white/10 px-4", inline ? "pb-2.5" : "py-2.5")}>
         <StepSelect aria-label={t("Item")} value={cages ? CAGE_IDS[0] : sel} onChange={e => setSel(e.target.value as ItemId)} className="h-8 min-w-0 flex-1 rounded-md border border-white/15 bg-[#0b110e] px-2 text-sm text-white">
           <optgroup label={t("Golpes")}>
             <option value="peck">{t(items.peck.name)} {t("(Chi sem item)")}</option>
@@ -175,12 +176,12 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
           <option value="piks">{t(items.piks.name)}</option>
         </StepSelect>
         <button type="button" onClick={() => edit(all => (cages ? CAGE_IDS : [sel]).forEach(id => { all[id] = structuredClone(DEFAULT_ITEMS[id]) }))} title={cages ? t("Volta as gaiolas para os valores do código") : t("Volta este item para os valores do código")} className="h-8 rounded-md border border-white/20 px-2 hover:border-primary">{t("Padrão")}</button>
-        <button type="button" aria-label={t("Fechar itens")} onClick={onClose} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
+        {!inline && <button type="button" aria-label={t("Fechar itens")} onClick={onClose} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className={inline ? "min-h-0 flex-1" : "min-h-0 flex-1 overflow-y-auto"}>
       <LockedFieldset>
         {sel === "piks" ? <PiksView /> : cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : GROUPS.filter(g => g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && ((g !== "Música" && g !== STANCE_GROUP) || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Chave de registro" || (it.instrument && it.scales.includes("registers"))) && (g !== "Synth" || (it.instrument && it.voice === SYNTH_VOICE)) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && (g !== "Golpe forte" || ((isStaff(it) || sel === "chainBlow" || sel === "tailBlow") && !it.returnThrow && !it.grapple)) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => (
-          <details key={g} open={!!open[g]} onToggle={e => { const v = (e.currentTarget as HTMLDetailsElement).open; setOpen(o => ({ ...o, [g]: v })) }} className="border-b border-white/10">
+          <details key={g} open={!!open[g]} onToggle={e => { const v = (e.currentTarget as HTMLDetailsElement).open; setOpen(o => ({ ...o, [g]: v })) }}>
             <summary className="cursor-pointer px-4 py-3 text-[11px] font-semibold uppercase tracking-widest text-[#ffd166] hover:text-white">{g === "Golpe" && isStaff(it) ? t("Golpe rápido") : t(g)}</summary>
             <div className="grid gap-field px-4 pb-4">
               {g === "Disparo" && (

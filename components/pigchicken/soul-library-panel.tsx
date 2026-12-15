@@ -336,7 +336,7 @@ export function SoulLibraryBody({ focus, onBird }: { focus?: { id: string; n: nu
               )}
             </div>
             {editing && GROUPS.filter(g => g !== "Receita" || v.recipe).map(g => (
-              <details key={g} open={!!open[g]} onToggle={e => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen(s => ({ ...s, [g]: o })) }} className="border-t border-white/10">
+              <details key={g} open={!!open[g]} onToggle={e => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen(s => ({ ...s, [g]: o })) }}>
                 <summary className="cursor-pointer px-4 py-3 text-[11px] font-semibold uppercase tracking-widest text-[#93a79a] hover:text-white">{t(g)}</summary>
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-field px-4 pb-4">
                   {g === "Ficha" && (

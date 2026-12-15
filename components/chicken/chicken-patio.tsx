@@ -13,7 +13,7 @@ import { withNetBaby } from "@/lib/chicken/net-baby"
 import { variantClass } from "@/lib/chicken/beast-art"
 import Link from "next/link"
 import dynamic from "next/dynamic"
-import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Music, Pencil, Save, SlidersHorizontal, Sun, Swords, Undo2, X } from "lucide-react"
+import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Music, Pencil, Save, SlidersHorizontal, Sun, Swords, Undo2, User, X } from "lucide-react"
 import { useOnline } from "@/components/online/online-provider"
 import { isAdminUser } from "@/lib/admin/access"
 import {
@@ -51,8 +51,8 @@ import { elementRoom, houseRooms } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { HouseDoors } from "@/components/pigchicken/house-doors"
 import { checkPatioTarget, MISSING_PATIO_TEXT, OFFLINE_PATIO_TEXT, targetLobbyId } from "@/lib/pigchicken/portal-links"
-import { ChickenBodyIcon, ChickenHeadIcon, ChickenVestiario, type FramesEdit } from "./chicken-vestiario"
-import type { HumanoidEdit } from "./humanoid-editor"
+import { ChickenHeadIcon } from "./chicken-vestiario"
+import type { BodyEdit } from "./body-editor"
 import { HUMAN_CUE_LABEL, HUMAN_FEEL_KEYS, HUMAN_GAIT_KEYS, HUMAN_GAIT_LABEL, HUMAN_SKEL_KEYS, HUMAN_SKEL_LABEL, type HumanCue, type HumanGaitId, type HumanSkelId } from "@/lib/chicken/humanoid"
 import { FRAME_KEYS, FRAME_LABEL, POSE_LABEL, effectiveFrames, type FrameClass, type FramePose } from "@/lib/chicken/body-frame"
 import { cn } from "@/lib/utils"
@@ -67,7 +67,6 @@ import { INV_STACK, ParquinhoForeground, ParquinhoPlay, ParquinhoWorld } from "@
 import { ItemsPanel } from "@/components/pigchicken/items-panel"
 import { ScalesPanel } from "@/components/pigchicken/scales-panel"
 import { CatalogPanel } from "@/components/pigchicken/catalog-panel"
-import { HeldItemIcon } from "@/components/pigchicken/held-item-icon"
 import { JukeboxPanel } from "@/components/pigchicken/jukebox-panel"
 import { SongEditorPanel } from "@/components/pigchicken/song-editor-panel"
 import { MidiPanel } from "@/components/pigchicken/midi-panel"
@@ -91,6 +90,7 @@ import { MineActivatorOverlay } from "@/components/pigchicken/mine-activator-ove
 import { resetChessTables } from "@/lib/pigchicken/chess-table-store"
 import { resetGoldBirds } from "@/lib/pigchicken/gold-bird-store"
 import { resetTractors } from "@/lib/pigchicken/tractor-store"
+import { resetPlayground } from "@/lib/pigchicken/playground-store"
 import { resetSoulMatch, setMatchBirthTeam, soulMatchStore } from "@/lib/pigchicken/soul-match-store"
 import type { ElementTeam } from "@/lib/pigchicken/soul-match"
 import { PatioChess } from "@/components/pigchicken/patio-chess"
@@ -110,7 +110,7 @@ import {
   renameLocalPlayer, saveLobby, setEditor, setPlayerLook, type BotMode, type LobbyMode, type LobbyPlayer, type LobbyResult, type LobbyState,
 } from "@/lib/chicken/lobby"
 import type { ChickenLook } from "@/lib/chicken/look-art"
-import { LobbySwitcher, LocalChickens, PlayersPanel, lookForNewPlayer, useInputDevices } from "./players-panel"
+import { LobbySwitcher, LocalChickens, PlayersPanel, lookForNewPlayer, useInputDevices, type LobbyPanelTab } from "./players-panel"
 
 const DRAFT = "chickenchess:chicken-patio-draft:v1"
 // while the open Pátio is still coming from the database: an empty world, never the code's old default one
@@ -135,7 +135,7 @@ function migrateDraft(saved: ChickenConfig) {
 
 const fmt = (v: number, step: number) => (step >= 1 ? String(Math.round(v)) : v.toFixed(Math.min(3, String(step).split(".")[1]?.length ?? 2)))
 
-// the Vestiário's Perfil and Amigos tabs and the lobby panel's Amigos tab: the globe's Profile tab and Friends list,
+// the unified Lobby panel's Perfil and Amigos tabs: the globe's Profile tab and Friends list,
 // loaded only when the tab opens
 const PatioProfile = dynamic(() => import("./patio-profile-panel").then(m => m.PatioProfile), { ssr: false })
 const FriendsPane = dynamic(() => import("@/components/online/online-hub").then(m => m.FriendsPane), { ssr: false })
@@ -172,7 +172,6 @@ export function ChickenPatio() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
     else void document.documentElement.requestFullscreen?.().catch(() => {})
   }
-  const [vestOpen, setVestOpen] = useState(false)
   const [status, setStatus] = useState<{ kind: "info" | "error"; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [engine, setEngine] = useState<ChickenEngine | null>(null)
@@ -219,8 +218,9 @@ export function ChickenPatio() {
   // ---------- players and lobby ----------
   const devices = useInputDevices()
   const [lobby, setLobby] = useState<LobbyState | null>(null)
-  const [playersOpen, setPlayersOpen] = useState(false)
-  // whose look the vestiário edits: null the first player (the central configuration's draft), else a local player
+  // the unified Lobby / Amigos / Perfil / Vestiário panel: null when closed, else the open tab
+  const [hubTab, setHubTab] = useState<LobbyPanelTab | null>(null)
+  // whose look the Vestiário tab edits: null the first player (the central configuration's draft), else a local player
   const [vestFor, setVestFor] = useState<string | null>(null)
   const extraEngines = useRef(new Map<string, ChickenEngine>())
   // the chicks that follow the first player's chicken (bots)
@@ -301,7 +301,8 @@ export function ChickenPatio() {
   const addPlayer = () => changeLobby(s => addLocalPlayer(s, Date.now(), lookForNewPlayer([draft.look, ...localPlayers(s).flatMap(p => (p.look ? [p.look] : []))])))
   const addBot = () => changeLobby(s => addBotPlayer(s, Date.now(), lookForNewPlayer([draft.look, ...localPlayers(s).flatMap(p => (p.look ? [p.look] : []))])))
   const vestPlayer = lobby && vestFor ? lobby.players.find(p => p.id === vestFor) ?? null : null
-  const openVestiario = (playerId: string | null) => { setVestFor(playerId && playerId !== me?.id ? playerId : null); setVestOpen(true) }
+  const closeHub = () => { setHubTab(null); setVestFor(null) }
+  const openVestiario = (playerId: string | null) => { setVestFor(playerId && playerId !== me?.id ? playerId : null); setHubTab("vestiario") }
 
   // ---------- the Pátio open here (a lobby: its layout, who created it, its saving) and the editor mode ----------
   const [editorOn, setEditorOn] = useState(false)
@@ -452,9 +453,8 @@ export function ChickenPatio() {
     await sendInvite(friend.profile.id, { kind: "patio", patioId: patioLinkId, roomId: live?.roomId ?? null })
     return live ? t("Convite enviado para {name}.", { name: friend.profile.display_name }) : t("Convite enviado para {name}. O modo online não conectou: o convite leva só a este Pátio.", { name: friend.profile.display_name })
   }
-  // the Vestiário's Perfil and Amigos tabs (Sign in closes the Vestiário before the login opens); the lobby panel's
-  // Amigos tab shows the same list
-  const vestProfile = () => <PatioProfile onSignIn={() => setVestOpen(false)} />
+  // the unified Lobby panel's Perfil and Amigos tabs (Sign in closes the panel before the login opens)
+  const vestProfile = () => <PatioProfile onSignIn={closeHub} />
   const vestFriends = () => <FriendsPane friendAction={{ label: t("Invite"), run: inviteFriend }} />
   // name, chickens and looks reach the others as they change
   useEffect(() => { if (net.status === "online") sendNetProfile({ name: myName, chickens: localCount, looks: myLooks }) }, [net.status, myName, localCount, myLooks])
@@ -839,10 +839,9 @@ export function ChickenPatio() {
     }
   }
 
-  // the Vestiário's Hit-area editor (admin): each class's frame in the same draft, saved by the same Salvar no game
-  const framesEdit: FramesEdit | undefined = isAdmin ? { value: draft.frames, saved: saved.config.frames, onChange: f => update(c => { c.frames = f }, "frames"), onSave: () => void save(), saving, note: status?.text ?? null } : undefined
-  // the Vestiário's Humanoide editor (admin): the people's skeletons, gaits and faces, in the same draft and save
-  const humanoidEdit: HumanoidEdit | undefined = isAdmin ? { value: draft.humanoid, saved: saved.config.humanoid, onChange: h => update(c => { c.humanoid = h }, "humanoid"), onSave: () => void save(), saving, note: status?.text ?? null } : undefined
+  const bodyEdit: BodyEdit | undefined = isAdmin ? {
+    value: draft, saved: saved.config, update, dirty, onRevert: revertDraft, onSave: () => void save(), saving, note: status?.text ?? null,
+  } : undefined
 
   const patioName = patio?.name ?? (patio?.id ? t("Pátio sem nome") : t("Pátio da Galinha"))
   // the Pátio's limits (the Sun panel): its width in scenes (a Pátio saved before it had one keeps this browser's
@@ -850,8 +849,10 @@ export function ChickenPatio() {
   const screens = patioScreens(patio?.layout.settings, pq.screens)
   const worldTop = patioWorldTop(patio?.layout.settings)
   // on desktop and tablet the world rises so her ground sits above the inventory bar at the bottom, by as much as
-  // the Pátio says (Configurações do Pátio → Espaço abaixo do chão); a phone held upright keeps the touch controls' room
-  const groundHeight = lifted ? 16 + STICK + 12 + STICK + 16 : patioGround(patio?.layout.settings)
+  // the Pátio says (Configurações do Pátio → Espaço abaixo do chão); a phone held upright keeps the touch controls' room.
+  // The same configured value (`edgePad`) sets how much black border shows at the ceiling and side limits.
+  const edgePad = patioGround(patio?.layout.settings)
+  const groundHeight = lifted ? 16 + STICK + 12 + STICK + 16 : edgePad
   const pqWorld = useMemo(() => ({ ...pq, screens }), [pq, screens])
   // the entry portal (to the globe, and where she arrives) as the layout places it
   const spawnPortals = useMemo(() => spawnPortalsIn(elementsInWorld(patio?.layout ?? { v: 0, elements: [] }, screens)), [patio?.layout, screens])
@@ -905,7 +906,7 @@ export function ChickenPatio() {
   useEffect(() => { resetMineActivators() }, [patioKey])
   // the Mesas de chickenchess: no queue nor match of the last Pátio stays
   useEffect(() => { resetChessTables() }, [patioKey])
-  useEffect(() => { resetGoldBirds(); resetTractors() }, [patioKey])
+  useEffect(() => { resetGoldBirds(); resetTractors(); resetPlayground() }, [patioKey])
   // the Pátio's match: nothing of the last Pátio's stays; the team of the portal they were born at (teams by portal)
   const birthTeam = portalTeam(spawn) as ElementTeam
   useEffect(() => { resetSoulMatch(); setMatchBirthTeam(birthTeam) }, [patioKey, birthTeam])
@@ -984,6 +985,48 @@ export function ChickenPatio() {
       </div>
     </FloatingPanel>
   )
+  const characterPanel = (
+    <FloatingPanel id="chicken-tuning" aria-label={t("Personagem")} initial={(vw, vh) => { const w = Math.min(530, vw - 24); return { x: vw - w - 12, y: 64, w, h: vh - 104 } }} minW={380} className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+      <div data-drag-handle className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
+        <h2 className="flex-1 text-sm text-white">{t("Personagem")}</h2>
+        {dirty && <span className="rounded-full border border-amber-300/50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-300">{t("rascunho")}</span>}
+        <button type="button" aria-label={t("Desfazer a última alteração")} title={t("Desfazer a última alteração")} disabled={!dirty} onClick={undo} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary disabled:opacity-45 disabled:hover:border-white/15"><Undo2 className="h-4 w-4" /></button>
+        <button type="button" aria-label={t("Fechar")} onClick={() => setPanelOpen(false)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {/* the class columns: the chicken's value on the left, Pig's, Ken's, the people's (Hum) and the Filhote's factors over it on the right */}
+        {/* the column of the character you are now is lit: its values are the ones your boneco uses */}
+        <div className={cn(ROW, "sticky top-0 z-30 border-b border-white/10 bg-[#101713] px-4 py-1.5 text-center text-[10px] uppercase tracking-wider text-[#8a9a8a]")}>
+          {(["chi", "pig", "fox", "human", "chick"] as const).map(k => (
+            <span key={k} title={k === "chick" ? t("Kids (e os pintinhos que seguem a galinha)") : undefined} className={cn(k === "chi" && "text-left", k === myClass && "font-bold text-white")}>{k === "chi" ? "Chi" : t(CLASS_NAME[k])}</span>
+          ))}
+        </div>
+        <LockedFieldset>
+        <Group title={msg("Visual")} open={!!openGroups.Visual} onToggle={v => setOpenGroups(o => ({ ...o, Visual: v }))}>
+          <button type="button" onClick={() => openVestiario(null)} className="h-8 justify-self-start rounded-md border border-white/20 px-3 hover:border-primary">{t("Abrir o vestiário (raças e partes)")}</button>
+          {CHICKEN_PARAM_META.filter(p => p.group === "Visual").map(p => <ParamRow key={p.key} meta={p} draft={draft} saved={saved.config} onChange={setParam} onClass={setClass} onResetRow={resetRow} />)}
+        </Group>
+        {CHICKEN_PARAM_GROUPS.filter(g => g !== "Visual").map(g => (
+          <Group key={g} title={g} open={!!openGroups[g]} onToggle={v => setOpenGroups(o => ({ ...o, [g]: v }))}>
+            {CHICKEN_PARAM_META.filter(p => p.group === g).map(p => <ParamRow key={p.key} meta={p} draft={draft} saved={saved.config} onChange={setParam} onClass={setClass} onResetRow={resetRow} />)}
+          </Group>
+        ))}
+        {/* Reverter para o padrão: every value (Chi, Pig, Ken, Kids, the look and the hit-areas) as the code has it;
+            admin only, Salvar no game: the draft becomes the central configuration, for every screen and everyone, at once */}
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-white/10 px-4 py-3">
+          {status && <span role="status" className={cn("min-w-0 text-[11px]", status.kind === "error" ? "text-red-300" : "text-[#8a9a8a]")}>{status.text}</span>}
+          <RevertToDefaultButton onRevert={revertDraft} disabled={!dirty} />
+          {isAdmin && <VersionsButton list={listVersions} restore={restoreVersion} disabled={saving} onDone={(text, error) => { if (error) setStatus({ kind: "error", text }) }} />}
+          <SaveToPatioButton patio={patioSaveOf("chicken", normalizeChickenConfig(saved.config), normalizeChickenConfig(draft))} disabled={saving} />
+          {isAdmin && (
+            <button type="button" disabled={!dirty || saving} onClick={() => void save()} title={t("Grava a configuração central da galinha: vale na hora para todas as telas e para todo mundo")} className="h-8 rounded border border-primary/60 bg-primary/10 px-3 text-xs transition-colors hover:bg-primary/25 disabled:opacity-50">{saving ? t("Salvando…") : t("Salvar no game")}</button>
+          )}
+        </div>
+        </LockedFieldset>
+      </div>
+    </FloatingPanel>
+  )
   const editorTabs: PanelShortcut[] = !patio ? [] : [
     { key: "layers", label: t("Camadas"), title: t("Camadas"), icon: Eye, open: layersOpen, setOpen: setLayersOpen,
       panel: <LayersPanel {...patioLayers} onSave={saveLayers} onClose={() => setLayersOpen(false)} /> },
@@ -994,6 +1037,10 @@ export function ChickenPatio() {
     { key: "camera", label: t("Câmera"), title: t("Câmera de Mira"), icon: Crosshair, open: pqOpen, setOpen: setPqOpen, panel: cameraPanel },
     { key: "scales", label: t("Escalas"), title: t("Escalas dos instrumentos"), icon: Music, open: scalesOpen, setOpen: setScalesOpen,
       panel: <ScalesPanel onClose={() => setScalesOpen(false)} /> },
+    { key: "itemsConfig", label: t("Config de Itens"), title: t("Configurações de armas, golpes e instrumentos"), icon: Swords, open: itemsOpen, setOpen: setItemsOpen,
+      panel: <ItemsPanel onClose={() => setItemsOpen(false)} /> },
+    { key: "character", label: t("Personagem"), title: t("Personagem"), icon: User, open: panelOpen, setOpen: setPanelOpen,
+      panel: characterPanel },
   ]
   return (
     <main data-disable-text-selection className="fixed inset-0 overflow-hidden bg-[#05060c] text-[#dfe8df]" style={mainStyle}>
@@ -1003,10 +1050,10 @@ export function ChickenPatio() {
       <header className={cn("pointer-events-none @container absolute inset-x-0 top-0 z-[206] flex items-center gap-(--header-gap) bg-transparent px-4 py-2.5 [--header-gap:0.5rem] mobile:p-1 mobile:[--header-gap:0.25rem] [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] [&>*]:pointer-events-auto", dock.top > 0 && "h-14 bg-[#05060c]")} style={{ "--city-neon": "var(--primary)", ...headerTop } as React.CSSProperties}>
         {/* on a phone or tablet (the mobile variant) the buttons are 4px apart, and 4px from the screen's edges */}
         {/* on a wide screen (the header's own width, so the docked Modo editor counts) two groups: left (Lobby,
-            Playgrounds, Salvar, título, Editar, Chat) and right (Catálogo to Tela cheia) */}
+            Playgrounds, Salvar, Editar, título) and right (Chat, Catálogo to Tela cheia) */}
         <div className="contents pointer-events-none! [&>*]:pointer-events-auto @min-[1100px]:flex @min-[1100px]:min-w-0 @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:gap-(--header-gap)">
         {/* the lobby switcher and the players, first on the left */}
-        <LobbySwitcher mode={lobby?.mode ?? "local"} status={net.status} browsers={net.info?.players.length ?? 0} roomId={net.info?.roomId ?? null} players={playersHere} open={playersOpen} onToggle={() => setPlayersOpen(v => !v)} onStatus={setToast} onSwitch={target => {
+        <LobbySwitcher mode={lobby?.mode ?? "local"} status={net.status} browsers={net.info?.players.length ?? 0} roomId={net.info?.roomId ?? null} players={playersHere} open={hubTab === "lobby"} onToggle={() => { if (hubTab === "lobby") closeHub(); else setHubTab("lobby") }} onStatus={setToast} onSwitch={target => {
           // the other lobby's Pátio opens, and its room is the one joined
           setRoomInUrl(target.roomId)
           roomFor.current = target.patioId
@@ -1014,61 +1061,43 @@ export function ChickenPatio() {
           if ((patio?.id ?? "default") === target.patioId) void joinPatioOnline({ roomId: target.roomId, name: myName, chickens: localCount, looks: myLooks }).then(r => { if (!r.ok) setToast(r.reason) })
           else openPatioLobby(target.patioId === "default" ? null : target.patioId)
         }} />
-        <button type="button" aria-label={t("Playgrounds")} aria-pressed={openOpen} title={t("Playgrounds")} onClick={() => setOpenOpen(v => !v)} className={cn("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", openOpen ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
+        <button type="button" aria-label={t("Playgrounds")} aria-pressed={openOpen} title={t("Playgrounds")} onClick={() => setOpenOpen(v => !v)} className={cn("patio-header-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", openOpen ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
           <FolderOpen className="h-4 w-4" />
         </button>
-        <button type="button" aria-label={t("Salvar Pátio")} aria-pressed={saveOpen} title={patio?.dirty ? t("Salvar Pátio (há mudanças)") : t("Salvar Pátio")} onClick={() => setSaveOpen(v => !v)} className={cn("relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", saveOpen ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
+        <button type="button" aria-label={t("Salvar Pátio")} aria-pressed={saveOpen} title={patio?.dirty ? t("Salvar Pátio (há mudanças)") : t("Salvar Pátio")} onClick={() => setSaveOpen(v => !v)} className={cn("patio-header-btn relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", saveOpen ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
           <Save className="h-4 w-4" />
-          {patio?.dirty && <span aria-hidden="true" className={cn("absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full", pl.save.kind === "conflict" || pl.save.kind === "error" ? "bg-[#ff8a7a]" : "bg-[#ffd166]")} />}
+          {patio?.dirty && <span aria-hidden="true" className={cn("absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full shadow-[1px_1px_0_rgba(0,0,0,0.5)]", pl.save.kind === "conflict" || pl.save.kind === "error" ? "bg-[#ff8a7a]" : "bg-[#ffd166]")} />}
+        </button>
+        <button
+          type="button"
+          aria-label={t("Modo editor")}
+          aria-pressed={editing}
+          title={access.canEdit ? t("Modo editor (=)") : t("Modo editor: este Pátio não é seu")}
+          onClick={toggleEditor}
+          className={cn("patio-header-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", editing ? "border-[#ffd166] bg-[#ffd166]/15 text-white" : "border-white/15 text-[#b9c7b9]", !access.canEdit && "opacity-60")}
+        >
+          <Pencil className="h-4 w-4" />
         </button>
         <h1 className="hidden min-w-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-sm font-bold sm:flex">
           <span className="truncate" title={patioName}>{patioName}</span>
           {patio?.dirty && <span className="shrink-0 text-[11px] font-normal text-[#93a79a]"> {t("(não salvo)")}</span>}
         </h1>
-        <div className="relative shrink-0">
-          <button
-            type="button"
-            aria-label={t("Modo editor")}
-            aria-pressed={editorOn}
-            title={access.canEdit ? t("Modo editor (=)") : t("Modo editor: este Pátio não é seu")}
-            onClick={toggleEditor}
-            className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", editorOn ? "border-[#ffd166] bg-[#ffd166]/15 text-white" : "border-white/15 text-[#b9c7b9]", !access.canEdit && "opacity-60")}
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
-          {editHint && !access.canEdit && (
-            <div role="dialog" aria-label={t("Sem permissão para editar")} className="fixed left-1/2 top-1/2 z-[330] w-[min(20rem,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[#ffd166]/50 bg-[#101713] p-4 text-center font-mono text-[11px] leading-relaxed text-[#dfe8df] shadow-lg [text-shadow:none]">
-              <p className="font-bold text-white">{t("Este Pátio não é seu.")}</p>
-              <p className="mt-1">{t("Crie um Pátio novo para poder editar, ou receba a permissão do dono deste pátio.")}</p>
-              <div className="mt-3 flex justify-center gap-2">
-                <button type="button" onClick={() => startNewPatio()} className="h-8 rounded-md border border-[#ffd166] bg-[#ffd166] px-3 font-bold text-[#05060c]">{t("Criar um Pátio novo")}</button>
-                <button type="button" onClick={() => setEditHint(false)} className="h-8 rounded-md border border-white/20 px-3">{t("Fechar")}</button>
-              </div>
-            </div>
-          )}
-        </div>
-        <ChickenChatButton open={chatOpen} onToggle={() => setChatOpen(v => !v)} />
         </div>
         {/* on a phone the buttons scroll sideways instead of pushing the avatar off screen */}
-        <div className="ml-auto flex min-w-0 items-center gap-(--header-gap) overflow-x-auto [&>*]:shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @min-[1100px]:contents">
+        <div className="ml-auto flex min-w-0 items-center gap-(--header-gap) overflow-x-auto pb-px pr-px -mb-px -mr-px [&>*]:shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @min-[1100px]:contents @min-[1100px]:p-0 @min-[1100px]:m-0">
         <div className="contents [&>*]:shrink-0 [&>*]:pointer-events-auto @min-[1100px]:pointer-events-none! @min-[1100px]:flex @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:justify-end @min-[1100px]:gap-(--header-gap)">
-        <button type="button" aria-label={t("Catálogo")} aria-pressed={catalogOpen} title={t("Catálogo: aliens, almas e pássaros")} onClick={() => { setCatalogOpen(v => !v); setItemsOpen(false); setPqOpen(false); setScalesOpen(false) }} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", catalogOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
+        <ChickenChatButton open={chatOpen} onToggle={() => setChatOpen(v => !v)} />
+        <button type="button" aria-label={t("Catálogo")} aria-pressed={catalogOpen} title={t("Catálogo: aliens, almas e pássaros")} onClick={() => { setCatalogOpen(v => !v); setItemsOpen(false); setPqOpen(false); setScalesOpen(false) }} className={cn("patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", catalogOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
           <BookOpen className="h-4 w-4" />
         </button>
-        <button type="button" aria-label={t("Controles")} title={t("Controles")} onClick={() => setControlsOpen(v => !v)} className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-[#b9c7b9] transition-colors hover:border-primary hover:text-white">
+        <button type="button" aria-label={t("Controles")} title={t("Controles")} onClick={() => setControlsOpen(v => !v)} className="patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-[#b9c7b9] transition-colors hover:border-primary hover:text-white">
           <Gamepad2 className="h-4 w-4" />
         </button>
-        <button type="button" aria-label={t("Itens")} aria-pressed={itemsOpen} title={t("Armas e instrumentos")} onClick={() => { setItemsOpen(v => !v); setPqOpen(false); setCatalogOpen(false); setScalesOpen(false) }} className={cn("inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-md border transition-colors hover:border-primary hover:text-white", itemsOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
-          <HeldItemIcon className="h-8 w-8" fallback={<Swords className="h-4 w-4" />} />
-        </button>
-        <button type="button" aria-label={t("Personagem")} aria-pressed={panelOpen} title={t("Personagem")} onClick={() => setPanelOpen(v => !v)} className={cn("inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-md border transition-colors hover:border-primary hover:text-white", panelOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
-          <ChickenBodyIcon look={draft.look} outline className="h-8 w-8" />
-        </button>
-        <button type="button" aria-label={t("Ajustes")} aria-pressed={tuningOpen} title={t("Ajustes")} onClick={() => setTuningOpen(v => !v)} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", tuningOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
+        <button type="button" aria-label={t("Ajustes")} aria-pressed={tuningOpen} title={t("Ajustes")} onClick={() => setTuningOpen(v => !v)} className={cn("patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", tuningOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
           <SlidersHorizontal className="h-4 w-4" />
         </button>
         <VolumeButton />
-        <button type="button" aria-label={fullscreen ? t("Sair da tela cheia") : t("Tela cheia")} aria-pressed={fullscreen} title={fullscreen ? t("Sair da tela cheia") : t("Tela cheia")} onClick={toggleFullscreen} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", fullscreen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
+        <button type="button" aria-label={fullscreen ? t("Sair da tela cheia") : t("Tela cheia")} aria-pressed={fullscreen} title={fullscreen ? t("Sair da tela cheia") : t("Tela cheia")} onClick={toggleFullscreen} className={cn("patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", fullscreen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
           {fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
         </button>
         </div>
@@ -1081,19 +1110,29 @@ export function ChickenPatio() {
           side and turns the arrow (the wrapper's first child) towards the character */}
       <div data-chicken-ignore className="pointer-events-none fixed z-[206] flex flex-col" style={{ top: INV_STACK.top + (invOffset?.y ?? 0), right: INV_STACK.right - (invOffset?.x ?? 0), gap: INV_STACK.rowGap }}>
         {[{ id: null as string | null, look: draft.look, name: meName ?? "Player 1", color: colors.p1 }, ...others.map(p => ({ id: p.id as string | null, look: p.look ?? draft.look, name: p.name, color: colors[p.id] ?? PLAYER_COLORS[0] }))].map(row => {
-          const on = vestOpen && vestFor === row.id
+          const on = hubTab === "vestiario" && vestFor === row.id
           return (
             <div key={row.id ?? "me"} ref={el => { if (el) avatarEls.current.set(row.id ?? "p1", el); else avatarEls.current.delete(row.id ?? "p1") }} className="relative shrink-0" style={{ width: INV_STACK.size, height: INV_STACK.size }}>
               <span aria-hidden="true" className="absolute left-1/2 top-1/2 h-0 w-0 opacity-0">
                 <svg width="8" height="12" viewBox="0 0 8 12" className="absolute -top-1.5" style={{ left: INV_STACK.size / 2 + 1 }}><path d="M0 0L8 6L0 12Z" fill={row.color} /></svg>
               </span>
-              <button type="button" aria-label={t("Vestiário · {name}", { name: row.name })} aria-pressed={on} title={t("Vestiário · {name}", { name: row.name })} onClick={() => { if (on) setVestOpen(false); else openVestiario(row.id) }} className={cn("pointer-events-auto block h-full w-full overflow-hidden rounded-full border-[3px] bg-[#101713] transition-shadow", on && "ring-2 ring-white/80 ring-offset-1 ring-offset-black")} style={{ borderColor: row.color }}>
+              <button type="button" aria-label={t("Vestiário · {name}", { name: row.name })} aria-pressed={on} title={t("Vestiário · {name}", { name: row.name })} onClick={() => { if (on) closeHub(); else openVestiario(row.id) }} className={cn("pointer-events-auto block h-full w-full overflow-hidden rounded-full border-[3px] bg-[#101713] transition-shadow", on && "ring-2 ring-white/80 ring-offset-1 ring-offset-black")} style={{ borderColor: row.color }}>
                 <ChickenHeadIcon look={row.look} />
               </button>
             </div>
           )
         })}
       </div>
+      {editHint && !access.canEdit && (
+        <div role="dialog" aria-label={t("Sem permissão para editar")} className="fixed left-1/2 top-1/2 z-[330] w-[min(20rem,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[#ffd166]/50 bg-[#101713] p-4 text-center font-mono text-[11px] leading-relaxed text-[#dfe8df] shadow-lg [text-shadow:none]">
+          <p className="font-bold text-white">{t("Este Pátio não é seu.")}</p>
+          <p className="mt-1">{t("Crie um Pátio novo para poder editar, ou receba a permissão do dono deste pátio.")}</p>
+          <div className="mt-3 flex justify-center gap-2">
+            <button type="button" onClick={() => startNewPatio()} className="h-8 rounded-md border border-[#ffd166] bg-[#ffd166] px-3 font-bold text-[#05060c]">{t("Criar um Pátio novo")}</button>
+            <button type="button" onClick={() => setEditHint(false)} className="h-8 rounded-md border border-white/20 px-3">{t("Fechar")}</button>
+          </div>
+        </div>
+      )}
       {globeAsk && (
         <>
           {/* a press outside closes it, and is not a shot */}
@@ -1127,7 +1166,7 @@ export function ChickenPatio() {
       <HouseDoors engine={engine} extras={extraEngines} elements={patio?.layout.elements ?? NO_ELEMENTS} screens={screens} editing={editing} />
       <LocalChickens players={others} lead={engine} groundHeight={groundHeight} engines={extraEngines} />
       {mode === "online" && <OnlineChickens own={() => (engine ? [engine, ...others.map(p => extraEngines.current.get(p.id)).filter((e): e is ChickenEngine => !!e)] : [])} groundHeight={groundHeight} onSpeakers={setSpeakers} chicks={chickEngines} netChicks={netChicks} />}
-      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} trainingSpawns={trainingSpawns} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} />
+      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} edgePad={edgePad} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} trainingSpawns={trainingSpawns} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} />
       {/* the trees in front of her (half see-through) */}
       <ParquinhoForeground screens={screens} fgRef={fgRef} elements={patio?.layout.elements ?? NO_ELEMENTS} editing={editing} sky={patio?.layout.settings?.sky} />
       <Fireflies fireflies={patioFireflies(patio?.layout.settings)} editing={editing} />
@@ -1205,12 +1244,10 @@ export function ChickenPatio() {
 
       {/* the confirmation of the central configuration's Salvar no game (Personagem and the Vestiário's Hit-area) */}
       {saveConfirmation}
-      {vestOpen && (vestPlayer?.look
-        ? <ChickenVestiario key={vestPlayer.id} look={vestPlayer.look} savedLook={vestPlayer.look} onChange={(look: ChickenLook) => changeLobby(s => setPlayerLook(s, vestPlayer.id, look))} onClose={() => setVestOpen(false)} admin={isAdmin} frames={framesEdit} humanoid={humanoidEdit} profile={vestProfile} friends={vestFriends} />
-        : <ChickenVestiario look={draft.look} savedLook={saved.config.look} onChange={look => update(c => { c.look = look }, "look")} onClose={() => setVestOpen(false)} admin={isAdmin} frames={framesEdit} humanoid={humanoidEdit} profile={vestProfile} friends={vestFriends} />)}
-
-      {playersOpen && lobby && (
+      {hubTab && lobby && (
         <PlayersPanel
+          tab={hubTab}
+          onTab={setHubTab}
           lobby={shownLobby ?? lobby}
           link={patioInviteLink(patioLinkId, net.status === "online" ? net.info?.roomId ?? null : null, window.location.origin)}
           seats={net.status === "online" && net.info ? { used: net.info.players.length, max: LOBBY_MAX } : null}
@@ -1219,13 +1256,19 @@ export function ChickenPatio() {
           devices={devices}
           meName={meName}
           meLook={draft.look}
-          onClose={() => setPlayersOpen(false)}
+          onGlobe={() => setGlobeAsk(v => !v)}
+          globeOpen={globeAsk}
+          onClose={closeHub}
           onMode={setMode}
           onAdd={addPlayer}
           onAddBot={addBot}
           onBot={id => changeLobby(s => cycleBot(s, id))}
           onBotLevel={id => changeLobby(s => cycleBotLevel(s, id))}
           friends={vestFriends}
+          profile={vestProfile}
+          vest={vestPlayer?.look
+            ? { key: vestPlayer.id, look: vestPlayer.look, savedLook: vestPlayer.look, onChange: (look: ChickenLook) => changeLobby(s => setPlayerLook(s, vestPlayer.id, look)), admin: isAdmin, editor: bodyEdit }
+            : { key: "me", look: draft.look, savedLook: saved.config.look, onChange: look => update(c => { c.look = look }, "look"), admin: isAdmin, editor: bodyEdit }}
           onRemove={removeFromLobby}
           onAssign={(d, id) => changeLobby(s => assignDevice(s, d, id))}
           onEditor={editorInLobby}
@@ -1235,48 +1278,7 @@ export function ChickenPatio() {
       )}
 
 
-      {panelOpen && (
-        <FloatingPanel id="chicken-tuning" aria-label={t("Personagem")} initial={(vw, vh) => { const w = Math.min(530, vw - 24); return { x: vw - w - 12, y: 64, w, h: vh - 104 } }} minW={380} className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
-          <div data-drag-handle className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
-            <h2 className="flex-1 text-sm text-white">{t("Personagem")}</h2>
-            {dirty && <span className="rounded-full border border-amber-300/50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-300">{t("rascunho")}</span>}
-            <button type="button" aria-label={t("Desfazer a última alteração")} title={t("Desfazer a última alteração")} disabled={!dirty} onClick={undo} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary disabled:opacity-45 disabled:hover:border-white/15"><Undo2 className="h-4 w-4" /></button>
-            <button type="button" aria-label={t("Fechar")} onClick={() => setPanelOpen(false)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {/* the class columns: the chicken's value on the left, Pig's, Ken's, the people's (Hum) and the Filhote's factors over it on the right */}
-            {/* the column of the character you are now is lit: its values are the ones your boneco uses */}
-            <div className={cn(ROW, "sticky top-0 z-30 border-b border-white/10 bg-[#101713] px-4 py-1.5 text-center text-[10px] uppercase tracking-wider text-[#8a9a8a]")}>
-              {(["chi", "pig", "fox", "human", "chick"] as const).map(k => (
-                <span key={k} title={k === "chick" ? t("Kids (e os pintinhos que seguem a galinha)") : undefined} className={cn(k === "chi" && "text-left", k === myClass && "font-bold text-white")}>{k === "chi" ? "Chi" : t(CLASS_NAME[k])}</span>
-              ))}
-            </div>
-            <LockedFieldset>
-            <Group title={msg("Visual")} open={!!openGroups.Visual} onToggle={v => setOpenGroups(o => ({ ...o, Visual: v }))}>
-              <button type="button" onClick={() => setVestOpen(true)} className="h-8 justify-self-start rounded-md border border-white/20 px-3 hover:border-primary">{t("Abrir o vestiário (raças e partes)")}</button>
-              {CHICKEN_PARAM_META.filter(p => p.group === "Visual").map(p => <ParamRow key={p.key} meta={p} draft={draft} saved={saved.config} onChange={setParam} onClass={setClass} onResetRow={resetRow} />)}
-            </Group>
-            {CHICKEN_PARAM_GROUPS.filter(g => g !== "Visual").map(g => (
-              <Group key={g} title={g} open={!!openGroups[g]} onToggle={v => setOpenGroups(o => ({ ...o, [g]: v }))}>
-                {CHICKEN_PARAM_META.filter(p => p.group === g).map(p => <ParamRow key={p.key} meta={p} draft={draft} saved={saved.config} onChange={setParam} onClass={setClass} onResetRow={resetRow} />)}
-              </Group>
-            ))}
-            {/* Reverter para o padrão: every value (Chi, Pig, Ken, Kids, the look and the hit-areas) as the code has it;
-                admin only, Salvar no game: the draft becomes the central configuration, for every screen and everyone, at once */}
-            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 px-4 py-3">
-              {status && <span role="status" className={cn("min-w-0 text-[11px]", status.kind === "error" ? "text-red-300" : "text-[#8a9a8a]")}>{status.text}</span>}
-              <RevertToDefaultButton onRevert={revertDraft} disabled={!dirty} />
-              {isAdmin && <VersionsButton list={listVersions} restore={restoreVersion} disabled={saving} onDone={(text, error) => { if (error) setStatus({ kind: "error", text }) }} />}
-              <SaveToPatioButton patio={patioSaveOf("chicken", normalizeChickenConfig(saved.config), normalizeChickenConfig(draft))} disabled={saving} />
-              {isAdmin && (
-                <button type="button" disabled={!dirty || saving} onClick={() => void save()} title={t("Grava a configuração central da galinha: vale na hora para todas as telas e para todo mundo")} className="h-8 rounded border border-primary/60 bg-primary/10 px-3 text-xs transition-colors hover:bg-primary/25 disabled:opacity-50">{saving ? t("Salvando…") : t("Salvar no game")}</button>
-              )}
-            </div>
-            </LockedFieldset>
-          </div>
-        </FloatingPanel>
-      )}
+      {panelOpen && characterPanel}
       {/* while the Pátio opening is still coming from the database: nothing of the world shows (use-patio-lobby.ts) */}
       {!patio && (
         <div role="status" className="fixed inset-0 z-[900] flex items-center justify-center bg-[#05060c] font-mono text-xs text-[#8a9a8a]">
@@ -1303,6 +1305,10 @@ function chickenChangeLabel([part, a, b, c, d]: string[]) {
   if (part === "params") return paramLabel(a)
   if (part === "classes") return `${tr(CLASS_NAME[a as ClassId] ?? a)} › ${isClassCount(b) ? paramLabel(b) : tr("{label} (fator)", { label: paramLabel(c) })}`
   if (part === "look") return `${tr("Visual")} › ${a}`
+  if (part === "lookUp") {
+    const field = b === "angle" ? tr("Ângulo") : tr("Eixo") + " " + b.toUpperCase()
+    return `${tr("Boneco")} › ${a === "hum" ? tr("Humanoide") : tr(FRAME_LABEL[a as FrameClass])} › ${tr("Olhar para cima")} › ${field}`
+  }
   if (part === "frames") {
     const key = (k: string) => tr(FRAME_KEYS.find(f => f.key === k)?.label ?? k)
     return b === "poses" ? `${tr("Hit-area")} › ${tr(FRAME_LABEL[a as FrameClass] ?? a)} › ${c ? tr(POSE_LABEL[c as FramePose] ?? c) : "poses"}${d ? ` › ${key(d)}` : ""}` : `${tr("Hit-area")} › ${tr(FRAME_LABEL[a as FrameClass] ?? a)} › ${tr(POSE_LABEL.stand)} › ${key(b)}`

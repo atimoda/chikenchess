@@ -23,6 +23,7 @@ import { cleanStageAct, netStageStore, STAGE_ACT_MS, type NetStageAct } from './
 import { chessNetOut, receiveChessNet, setChessRole } from './chess-table-store'
 import { goldNetOut, receiveGoldNet, setGoldRole } from './gold-bird-store'
 import { receiveTractorNet, setTractorRole, tractorNetOut } from './tractor-store'
+import { playgroundNetOut, receivePlaygroundNet, setPlaygroundRole } from './playground-store'
 import { matchNetOut, receiveMatchNet, setMatchRole } from './soul-match-store'
 
 const FOES_MS = 100 // the owner's enemies: 10 times a second
@@ -111,6 +112,8 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       setGoldRole(role === 'off' || !netCan('share') ? 'local' : role)
       // the Tratores: moved by the owner (and by the browser whose player drives one), the same way
       setTractorRole(role === 'off' || !netCan('share') ? 'local' : role, role === 'off' ? -1 : s.myPid!)
+      // the Parquinho toys (swings and seesaws): simulated by the owner (or seated follower per swing seat)
+      setPlaygroundRole(role === 'off' || !netCan('share') ? 'local' : role, role === 'off' ? -1 : s.myPid!)
       // the Pátio's match: decided by the owner, the same way
       setMatchRole(role === 'off' || !netCan('share') ? 'local' : role, role === 'off' ? -1 : s.myPid!)
       if (role === 'off') { mine.become('off', -1); return [] }
@@ -177,6 +180,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
           if (sh.ct) receiveChessNet(m.pid, sh.ct, m.pid === s.info!.ownerPid)
           if (sh.gb) receiveGoldNet(sh.gb, m.pid === s.info!.ownerPid)
           if (sh.tr) receiveTractorNet(m.pid, sh.tr, m.pid === s.info!.ownerPid)
+          if (sh.pg) receivePlaygroundNet(m.pid, sh.pg, m.pid === s.info!.ownerPid)
           if (sh.sm) receiveMatchNet(m.pid, sh.sm, m.pid === s.info!.ownerPid)
           if (role === 'follower' && m.pid === s.info!.ownerPid) {
             // the owner's items and dummies; the items it gave this browser's players, the ones already gone
@@ -318,8 +322,8 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       // and the Tratores with them: the owner's, or the one a follower's player drives (to the owner)
       if (netCan('share') && others.length && now - lastGold >= FOES_MS) {
         lastGold = now
-        const gb = role === 'owner' ? goldNetOut() : null, tr = tractorNetOut()
-        if (gb || tr) sendNetShare({ ...(gb ? { gb } : {}), ...(tr ? { tr } : {}) })
+        const gb = role === 'owner' ? goldNetOut() : null, tr = tractorNetOut(), pg = playgroundNetOut()
+        if (gb || tr || pg) sendNetShare({ ...(gb ? { gb } : {}), ...(tr ? { tr } : {}), ...(pg ? { pg } : {}) })
       }
       mine.frame(now, others.map(p => p.pid))
       if (role === 'owner' && others.length && now - lastFoes >= FOES_MS) {
@@ -333,7 +337,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       }
       return spawns
     },
-    dispose() { off(); mine.dispose(); if (role !== 'off') become('off'); setChessRole('local', -1); setGoldRole('local'); setTractorRole('local', -1); setMatchRole('local', -1) },
+    dispose() { off(); mine.dispose(); if (role !== 'off') become('off'); setChessRole('local', -1); setGoldRole('local'); setTractorRole('local', -1); setPlaygroundRole('local', -1); setMatchRole('local', -1) },
   }
 }
 export type NetWorldSync = ReturnType<typeof createNetWorldSync>

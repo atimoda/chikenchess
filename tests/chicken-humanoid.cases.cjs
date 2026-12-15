@@ -388,3 +388,43 @@ test('online, the other browsers get the zombie’s number and draw the same one
   const person = follower.critters.find(c => c.kind === 'person')
   assert.deepEqual(person.look, Z.hordeBody(mine[0].data, mine[0].id))
 })
+
+test('super preparation lowers the hips without moving the walking feet, then both legs reach full extension', () => {
+  for (const skel of ['adult', 'child']) {
+    const sk = H.HUMAN_SKEL[skel], walk = H.humanGait('crouch', .25, { skel })
+    const prep = H.humanJumpPose(sk, walk, 'superPrepare')
+    assert.ok(prep.hipDrop > walk.hipDrop && prep.hipDrop < walk.hipDrop + sk.thigh / 4)
+    const fold = H.humanSolve(sk, H.humanJumpPose(sk, walk, 'fold'))
+    const push = H.humanSolve(sk, H.humanJumpPose(sk, walk, 'stretch'))
+    for (const side of ['F', 'B']) {
+      assert.deepEqual(prep['foot' + side], walk['foot' + side])
+      const reach = j => Math.hypot(...j['ankle' + side].map((v, i) => v - j['hip' + side][i])) / (sk.thigh + sk.shin)
+      assert.ok(reach(fold) < .5)
+      assert.ok(reach(push) > .99)
+    }
+  }
+})
+
+test('look-up pivots preserve the neck, align the mouth and migrate old character configs', () => {
+  const { normalizeChickenConfig } = loadTs('lib/chicken/config.ts')
+  const { defaultLookUps, lookUpPivot, turnUp } = loadTs('lib/chicken/look-up.ts')
+  assert.deepEqual(normalizeChickenConfig({}).lookUp, defaultLookUps())
+  const raw = { pig: { angle: 112, x: -200, y: 200 }, ken: { angle: NaN }, baby: { angle: 0 } }
+  const tuning = normalizeChickenConfig({ lookUp: raw }).lookUp
+  assert.deepEqual(tuning.pig, { angle: 90, x: -90, y: 90 })
+  assert.deepEqual(tuning.ken, defaultLookUps().ken)
+  assert.equal(tuning.baby.angle, 0)
+  for (const skel of ['adult', 'child']) {
+    const sk = H.HUMAN_SKEL[skel], pose = H.humanIdle({ skel, zombiePose: false }, 0)
+    const neutral = H.humanSolve(sk, pose), lookUp = { angle: 90, x: 8, y: 5 }
+    const up = H.humanSolve(sk, { ...pose, lookUp })
+    assert.deepEqual(up.neck, neutral.neck)
+    assert.deepEqual(up.ankleF, neutral.ankleF)
+    const pivot = lookUpPivot('hum', lookUp, neutral.neck)
+    assert.deepEqual(pivot, [neutral.neck[0] + 8, neutral.neck[1] - 5])
+    assert.deepEqual(up.head, turnUp(neutral.head, pivot, 90))
+    assert.ok(near(up.mouth[0] - up.head[0], neutral.mouth[1] - neutral.head[1]))
+    assert.ok(near(up.mouth[1] - up.head[1], neutral.head[0] - neutral.mouth[0]))
+    assert.equal(up.headDeg, neutral.headDeg - 90)
+  }
+})

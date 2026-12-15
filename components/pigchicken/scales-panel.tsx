@@ -60,13 +60,13 @@ export function ScalesPanel({ onClose }: { onClose: () => void }) {
       <LockedFieldset>
         {/* the Bateria's setup: where each piece sits and its shortcuts */}
         {sel === "drums" && (
-          <details open={open.Kit !== false} onToggle={e => { const v = (e.currentTarget as HTMLDetailsElement).open; setOpen(o => ({ ...o, Kit: v })) }} className="border-b border-white/10">
+          <details open={open.Kit !== false} onToggle={e => { const v = (e.currentTarget as HTMLDetailsElement).open; setOpen(o => ({ ...o, Kit: v })) }}>
             <summary className="cursor-pointer px-4 py-3 text-[11px] font-semibold uppercase tracking-widest text-[#ffd166] hover:text-white">{t("Kit")}</summary>
             <DrumKitEditor />
           </details>
         )}
         {SCALE_PARAM_GROUPS.filter(g => metas.some(m => m.group === g)).map(g => (
-          <details key={g} open={!!open[g]} onToggle={e => { const v = (e.currentTarget as HTMLDetailsElement).open; setOpen(o => ({ ...o, [g]: v })) }} className="border-b border-white/10">
+          <details key={g} open={!!open[g]} onToggle={e => { const v = (e.currentTarget as HTMLDetailsElement).open; setOpen(o => ({ ...o, [g]: v })) }}>
             <summary className="cursor-pointer px-4 py-3 text-[11px] font-semibold uppercase tracking-widest text-[#ffd166] hover:text-white">{t(g)}</summary>
             <div className="grid gap-[3px] px-4 pb-4">
               {metas.filter(m => m.group === g && (!m.shown || m.shown(sc))).map(m => {

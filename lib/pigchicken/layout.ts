@@ -29,6 +29,11 @@ import { MINE_ACTIVATOR_BOX, defaultMineActivator, normalizeMineActivator, type 
 import { CHESS_TABLE_BOX, chessTop, defaultChessTable, normalizeChessTable, type ChessTableParams } from './chess-table'
 import { GOLD_BIRD_BOX, defaultGoldBird, normalizeGoldBird, type GoldBirdParams } from './gold-bird'
 import { TRACTOR_BOX, defaultTractor, normalizeTractor, type TractorParams } from './tractor'
+import {
+  MONKEY_BOX, MONKEY_MIN, SEESAW_BOX, SEESAW_MIN, SLIDE_BOX, SLIDE_MIN, SWING_BOX, SWING_MIN,
+  defaultMonkeyBars, defaultSeesaw, defaultSlide, defaultSwing, normalizeMonkeyBars, normalizeSeesaw,
+  normalizeSlide, normalizeSwing, type MonkeyBarsParams, type SeesawParams, type SlideParams, type SwingParams,
+} from './playground'
 import { FIREWORK_LAUNCHER_BOX, FIREWORK_PRESETS, normalizeFireworkConfig, normalizeFireworkLauncher, type FireworkConfig, type FireworkLauncherParams } from './fireworks'
 import { WINDMILL_SIZE, defaultWindmill, normalizeWindmill, type WindmillParams } from './windmill'
 import { LIGHTHOUSE_SIZE, defaultLighthouse, normalizeLighthouse, type LighthouseParams } from './lighthouse'
@@ -77,7 +82,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'text', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'text', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'swing', 'seesaw', 'slide', 'monkeybars'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -89,7 +94,7 @@ export type ElementParams = {
   message?: string; maxHp?: number // dummy
   item?: ItemId; respawnDelay?: number // rack (and loose: its item), seconds after pickup
   refillLimit?: number // rack: how many times it puts the item back after the first one (none: no limit)
-  showTable?: boolean // rack: draw the wooden table graphic (off by default; label, item and countdown stay)
+  showTable?: boolean // rack: enable the wooden table (visual + collider/surface; off by default; label, item and countdown stay)
   cageSouls?: number // rack and loose holding a Gaiola: how many souls fit in that one (none: the model's own)
   // rack and loose holding Piks: what the pile is worth; Fogueira da Miração: what tuning its Entidade gives (lib/pigchicken/piks.ts)
   piks?: number
@@ -130,6 +135,10 @@ export type ElementParams = {
   chessTable?: ChessTableParams // Mesa de chickenchess: the year and city of its matches, how far its music is heard
   goldBird?: GoldBirdParams // Beija-flor-dourado: how it flies and runs loose, and what it is worth and hunts once caught
   tractor?: TractorParams // Trator com caçamba: how it starts, what makes it drive by itself and whether a player drives it
+  swing?: SwingParams // Balanço: 1..4 swings hanging from an A-frame (lib/pigchicken/playground.ts)
+  seesaw?: SeesawParams // Gangorra: weight-driven pivoting plank (lib/pigchicken/playground.ts)
+  slide?: SlideParams // Escorregador: stairs, top deck and curved slide chute (lib/pigchicken/playground.ts)
+  monkeybars?: MonkeyBarsParams // Trepa-trepa: climbing ladders and two-sided overhead monkey bars (lib/pigchicken/playground.ts)
   firework?: FireworkLauncherParams // Lançador de fogos: event trigger, delay and fireworks show config
   fireworks?: FireworkConfig // Fogueira da Miração: fireworks launched when the Entity is tuned
   windmill?: WindmillParams // Catavento solar: leaf blades, speed and tower style (lib/pigchicken/windmill.ts)
@@ -244,6 +253,11 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   goldbird: { label: msg('Beija-flor-dourado'), group: 'Almas', ...GOLD_BIRD_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: GOLD_BIRD_BOX.w, minH: GOLD_BIRD_BOX.h },
   // a yellow tractor pulling a green open-top trailer: the players ride in the trailer and jump out (lib/pigchicken/tractor.ts)
   tractor: { label: msg('Trator com caçamba'), group: 'Veículos', ...TRACTOR_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: TRACTOR_BOX.w, minH: TRACTOR_BOX.h },
+  // Parquinho dynamic playground toys (lib/pigchicken/playground.ts)
+  swing: { label: msg('Balanço'), group: 'Parquinho', ...SWING_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: SWING_MIN.w, minH: SWING_MIN.h },
+  seesaw: { label: msg('Gangorra'), group: 'Parquinho', ...SEESAW_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: SEESAW_MIN.w, minH: SEESAW_MIN.h },
+  slide: { label: msg('Escorregador'), group: 'Parquinho', ...SLIDE_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: SLIDE_MIN.w, minH: SLIDE_MIN.h },
+  monkeybars: { label: msg('Trepa-trepa'), group: 'Parquinho', ...MONKEY_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: MONKEY_MIN.w, minH: MONKEY_MIN.h },
   // a mortar tube that launches realistic fireworks on a configured game event or when hit (lib/pigchicken/fireworks.ts)
   firework: { label: msg('Lançador de fogos'), group: 'Efeitos', ...FIREWORK_LAUNCHER_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: FIREWORK_LAUNCHER_BOX.w, minH: FIREWORK_LAUNCHER_BOX.h },
   // the match of the Pátio (lib/pigchicken/soul-match.ts): the totem that keeps its rules, the button that starts and
@@ -328,6 +342,10 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'chesstable') return { chessTable: defaultChessTable() }
   if (kind === 'goldbird') return { goldBird: defaultGoldBird() }
   if (kind === 'tractor') return { tractor: defaultTractor() }
+  if (kind === 'swing') return { swing: defaultSwing() }
+  if (kind === 'seesaw') return { seesaw: defaultSeesaw() }
+  if (kind === 'slide') return { slide: defaultSlide() }
+  if (kind === 'monkeybars') return { monkeybars: defaultMonkeyBars() }
   if (kind === 'firework') return { firework: FIREWORK_PRESETS.launcher() }
   if (kind === 'matchmanager') return { match: defaultMatchRules() }
   if (kind === 'matchbutton') return { matchAction: 'start' }
@@ -695,6 +713,14 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.goldBird = normalizeGoldBird(p.goldBird)
   } else if (kind === 'tractor') {
     params.tractor = normalizeTractor(p.tractor)
+  } else if (kind === 'swing') {
+    params.swing = normalizeSwing(p.swing)
+  } else if (kind === 'seesaw') {
+    params.seesaw = normalizeSeesaw(p.seesaw)
+  } else if (kind === 'slide') {
+    params.slide = normalizeSlide(p.slide)
+  } else if (kind === 'monkeybars') {
+    params.monkeybars = normalizeMonkeyBars(p.monkeybars)
   } else if (kind === 'firework') {
     params.firework = normalizeFireworkLauncher(p.firework)
   } else if (kind === 'matchmanager') {
@@ -992,9 +1018,9 @@ export function layoutBoxes(elements: LayoutElement[]): Box[] {
       out.push({ l: t.l, t: t.top, r: t.r, b: Math.min(t.bottom, G), solid: true, shots: false, notes: false })
       return
     }
-    // a Suporte de item's table: what falls lands on its board (only the board, so it is no wall)
+    // a Suporte de item's table: what falls lands on its board (only when the table is enabled; only the board, so it is no wall)
     if (e.kind === 'rack') {
-      if (e.depth || elementRoom(rooms ??= houseRooms(elements), e)) return
+      if (!e.params.showTable || e.depth || elementRoom(rooms ??= houseRooms(elements), e)) return
       const t = rackTable(e)
       out.push({ l: t.x, t: t.y, r: t.x + t.w, b: Math.min(t.y + RACK_TABLE.board, G), solid: true, shots: false, notes: false })
       return
@@ -1032,8 +1058,8 @@ export function layoutMusic(elements: LayoutElement[]): { zones: ZoneBox[]; lane
 export const sameLayout = (a: PatioLayout | null, b: PatioLayout | null) => JSON.stringify(a) === JSON.stringify(b)
 
 // the top of a solid element over the span [l, r]: its highest point there (a ramp's sloped edge, else its top)
-// what holds up another element (gravity, a drop from the palette): the solid ones, and a Suporte de item's table
-const holdsUp = (el: LayoutElement) => (el.solid && !ELEMENT_DEFS[el.kind].entity) || el.kind === 'rack'
+// what holds up another element (gravity, a drop from the palette): the solid ones, and a Suporte de item with its table enabled
+const holdsUp = (el: LayoutElement) => (el.solid && !ELEMENT_DEFS[el.kind].entity) || (el.kind === 'rack' && !!el.params.showTable)
 
 function surfaceTop(el: LayoutElement, l: number, r: number): number {
   if (el.kind === 'rack') return rackTable(el).y

@@ -41,7 +41,7 @@ export function VolumeButton({ className }: { className?: string }) {
 
   return (
     <>
-      <button type="button" aria-label={t("Volume")} aria-pressed={open} title={t("Volume")} onClick={() => setOpen(v => !v)} className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", open ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]", className)}>
+      <button type="button" aria-label={t("Volume")} aria-pressed={open} title={t("Volume")} onClick={() => setOpen(v => !v)} className={cn("patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", open ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]", className)}>
         <Icon className="h-4 w-4" />
       </button>
       {/* in the body: the header is its own stacking context, under the game's canvases */}

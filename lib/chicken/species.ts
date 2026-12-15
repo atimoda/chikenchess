@@ -61,6 +61,7 @@ export const CHICK_FACTORS: Partial<Record<NumKey, number>> = {
   bodyRock: 0.38,
   // a lighter body: falls a little slower at the top speed
   terminalVelocity: 0.85,
+  weight: 0.25,
 }
 
 // Pig: bigger, slow to start and to stop, short heavy jumps, no jump in the air, no climbing, hard to push
@@ -70,6 +71,7 @@ export const PIG_FACTORS: Partial<Record<NumKey, number>> = {
   // Investida (Brood + Jump): a charge along the ground, longer and flat
   broodJumpBoost: 1.6, airBroodJumpBoost: 1.2, broodJumpVerticalBoost: 0.15, runBroodJumpBoost: 1.3,
   knockbackTaken: 0.35,
+  weight: 4,
   // a mammal's body: the head barely tilts running, the body leans less, Chocar sinks less (Guarda)
   runHeadTilt: 0.25, runLean: 0.5, broodDepth: 0.5,
 }
@@ -82,12 +84,13 @@ export const FOX_FACTORS: Partial<Record<NumKey, number>> = {
   // Bote (Brood + Jump): a long, low leap
   broodJumpBoost: 1.5, airBroodJumpBoost: 1.3, broodJumpVerticalBoost: 0.7, runBroodJumpBoost: 1.3,
   knockbackTaken: 0.8,
+  weight: 1.2,
   runHeadTilt: 0.25, runLean: 0.7, broodDepth: 0.55,
 }
 // Humano: a little taller than the chicken, no wings (nothing slows the fall, no flaps), one jump in the air, climbs
 // like her; the body leans and sinks by its own skeleton's poses (humanoid.ts), so the chicken's lean numbers stay low
 export const HUMAN_FACTORS: Partial<Record<NumKey, number>> = {
-  scale: 1.2, jumpHeight: 1.1, knockbackTaken: 0.9,
+  scale: 1.2, jumpHeight: 1.1, knockbackTaken: 0.9, weight: 2.5,
   runHeadTilt: 0.25, runLean: 0.5, broodDepth: 0.5,
 }
 // Pig's and Ken's tuning, edited in the Ajustes panel (the Pig and Ken columns) and saved with the central

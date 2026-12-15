@@ -29,6 +29,7 @@ import { BalustradeArt, BuildingArt } from "./building-art"
 import { BALUSTRADE_FLOOR, buildingSurfaces, normalizeBalustrade, normalizeBuilding } from "@/lib/pigchicken/buildings"
 import { chessStool, chessTop } from "@/lib/pigchicken/chess-table"
 import { tractorColliders } from "@/lib/pigchicken/tractor"
+import { defaultMonkeyBars, defaultSlide, defaultSwing, formatColliderLines, monkeyBarsGeometry, seesawGeometry, seesawPlank, slideGeometry, swingGeometry, swingSeatPose } from "@/lib/pigchicken/playground"
 import { mineActivatorTile } from "@/lib/pigchicken/mine-activator"
 import { mineActivatorStore } from "@/lib/pigchicken/mine-activator-store"
 
@@ -231,6 +232,64 @@ function TractorCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   </>
 }
 
+// Parquinho dynamic colliders (lib/pigchicken/playground.ts):
+// Swing: top beam floor + one moving collider node per seat (updated each frame by playground-play.ts)
+function SwingCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const p = el.params.swing ?? defaultSwing()
+  const g = useMemo(() => swingGeometry(el, p.count), [el.x, el.y, el.w, el.h, p.count])
+  const beamLine = formatColliderLines([[[g.barL - el.x, g.barY - el.y], [g.barR - el.x, g.barY - el.y]]])
+  return <>
+    <div data-chicken-id={`${el.id}:beam`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
+      data-chicken-line={beamLine} data-chicken-nearby className="absolute" />
+    {g.pivots.map((px, idx) => {
+      const pose = swingSeatPose(px, g.barY, g.rope, g.seatHalf, 0)
+      const initLine = formatColliderLines([[[pose.ax - el.x, pose.ay - el.y], [pose.bx - el.x, pose.by - el.y]]])
+      return <div key={idx} data-playground-swing={el.id} data-playground-seat={idx} data-chicken-id={`${el.id}:seat:${idx}`} data-chicken-depth={depth}
+        data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={initLine} data-chicken-nearby className="absolute" />
+    })}
+  </>
+}
+
+// Seesaw: dynamic pivoting plank updated each frame by playground-play.ts
+function SeesawCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const initLine = useMemo(() => {
+    const g = seesawGeometry(el), p = seesawPlank(g, -0.22)
+    return formatColliderLines([[[p.ax - el.x, p.ay - el.y], [p.bx - el.x, p.by - el.y]]])
+  }, [el.x, el.y, el.w, el.h])
+  return <div data-playground-seesaw={el.id} data-chicken-id={`${el.id}:plank`} data-chicken-depth={depth}
+    data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={initLine} data-chicken-nearby className="absolute" />
+}
+
+// Slide: walkable stair ramp, flat top platform and curved chute
+function SlideCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const p = el.params.slide ?? defaultSlide()
+  const lines = useMemo(() => {
+    const g = slideGeometry(el.w, el.h, p.flip)
+    return formatColliderLines([g.stairs, g.platform, g.chute])
+  }, [el.w, el.h, p.flip])
+  return <div data-chicken-id={`${el.id}:slide`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
+    data-chicken-line={lines} data-chicken-nearby className="absolute" />
+}
+
+// Trepa-trepa: overhead/mid two-sided monkey bars (`data-chicken-wire`), step rungs, and climbable vertical poles
+function MonkeyBarsCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const p = el.params.monkeybars ?? defaultMonkeyBars()
+  const { wireLine, rungLine, wallLine } = useMemo(() => {
+    const g = monkeyBarsGeometry(el.w, el.h, p.style)
+    return {
+      wireLine: formatColliderLines(g.wires),
+      rungLine: formatColliderLines(g.rungs),
+      wallLine: formatColliderLines(g.poles),
+    }
+  }, [el.w, el.h, p.style])
+  return <>
+    {wireLine && <div data-chicken-id={`${el.id}:wires`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
+      data-chicken-line={wireLine} data-chicken-wire data-chicken-nearby className="absolute" />}
+    {(rungLine || wallLine) && <div data-chicken-id={`${el.id}:frame`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
+      data-chicken-line={rungLine || undefined} data-chicken-walls={wallLine || undefined} data-chicken-nearby className="absolute" />}
+  </>
+}
+
 // An Ativador de grid de campo minado: its tile is a solid block while it can be filled (small and untouchable while
 // it waits, it is none), so a player stands on it and slams its options
 function MineActivatorCollider({ el, depth }: { el: LayoutElement; depth: number }) {
@@ -277,9 +336,14 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         if (el.kind === "chesstable") return <ChessTableCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "mineactivator") return <MineActivatorCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "tractor") return <TractorCollider key={el.id} el={el} depth={depth} />
-        // a Suporte de item's table: a platform to stand on and climb
+        if (el.kind === "swing") return <SwingCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "seesaw") return <SeesawCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "slide") return <SlideCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "monkeybars") return <MonkeyBarsCollider key={el.id} el={el} depth={depth} />
+        // a Suporte de item's table: a platform to stand on and climb (only while its table is enabled)
         // (inside a house, only whoever is in there stands on it)
         if (el.kind === "rack") {
+          if (!el.params.showTable) return null
           const t = rackTable(el), room = elementRoom(rooms, el)
           return <div key={el.id} data-chicken-id={el.id} data-chicken-room={room ?? undefined} data-chicken-depth={room ? ROOM_DEPTH : depth} data-chicken-world-box={`${t.x},${t.y},${t.w},${t.h}`} className="absolute" style={{ left: t.x, top: t.y, width: t.w, height: t.h }} />
         }

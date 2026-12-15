@@ -12,7 +12,7 @@ export const RARITY_COLOR: Record<Rarity, string> = { comum: '#9aa3ad', incomum:
 // each breed's rarity; its parts are as rare as the breed unless listed in ITEM_RARITY
 export const BREED_RARITY: Record<string, Rarity> = {
   caipira: 'comum', angola: 'rara', onagadori: 'lendaria',
-  sedosa: 'incomum', polonesa: 'rara', sebright: 'epica', cemani: 'lendaria',
+  sedosa: 'incomum', polonesa: 'rara', sebright: 'epica', cemani: 'lendaria', riso: 'epica', 'chi-tech': 'epica', chiridescense: 'epica', 'chy-gradients': 'epica', 'asian-chic': 'epica', chigzhel: 'epica',
   'porco-rosa': 'comum', 'porco-hampshire': 'incomum', 'porco-mangalica': 'rara', 'porco-capitalista': 'lendaria',
   'raposa-vermelha': 'comum', 'raposa-cinzenta': 'incomum', 'raposa-corsac': 'incomum', 'raposa-deserto': 'incomum',
   'raposa-prateada': 'rara', 'raposa-artico': 'rara', 'raposa-tibetana': 'rara',

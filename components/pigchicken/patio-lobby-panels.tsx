@@ -7,12 +7,10 @@
 //   Playgrounds (Abrir): a new Pátio (a copy of the default, or an empty one), then three folding blocks: Destaques
 //   (the default and the Pátios an admin featured), Favoritos and Salvos (mine, or for the admin everyone's), with a
 //   star to favourite, delete, duplicate, "set as default" and the admin's Destaque.
-import { StepSelect } from "@/components/ui/step-select"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Award, Copy, Crown, FolderOpen, Home, Loader2, Plus, Save, Star, Trash2, X } from "lucide-react"
 import { GlobeGridIcon } from "@/components/game-presentation"
 import { FloatingPanel } from "@/components/ui/floating-panel"
-import { PatioDisclosure } from "@/components/ui/patio-disclosure"
 import { cn } from "@/lib/utils"
 import type { NewPatioKind, PatioRecord } from "@/lib/pigchicken/patio-store"
 import { localPatios } from "@/lib/pigchicken/patio-store"
@@ -344,7 +342,7 @@ export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNe
         onClose={onClose}
       />
       <div className="flex shrink-0 gap-2">
-        <button type="button" aria-expanded={generator} onClick={() => setGenerator(v => !v)} className={cn(btn, "h-9 flex-1 justify-start border-[#ffd166] text-[#ffd166]", generator && "bg-[#ffd166]/15")}><Plus className="h-4 w-4" /> {tr("Novo Pátio")}</button>
+        <button type="button" aria-expanded={generator} onClick={() => setGenerator(v => !v)} className={cn(btn, "h-9 border-[#ffd166] text-[#ffd166]", generator && "bg-[#ffd166]/15")}><Plus className="h-4 w-4" /> {tr("Criar novo Playground")}</button>
       </div>
       {generator && <div className="shrink-0"><NewPatioGenerator onCreate={recipe => onNew(recipe)} /></div>}
 
@@ -382,11 +380,11 @@ export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNe
             all={savedAll} onAll={setSavedAll} allHint={isAdmin ? tr("Todos os lobbies de todos, salvos e não salvos") : tr("Todos os Pátios salvos")}
             sort={savedSort} onSort={setSavedSort} loading={rows === null}
             extra={isAdmin && (
-              <StepSelect aria-label={tr("Filtro")} value={filter} onChange={e => setFilter(e.target.value as Filter)} className="h-7 rounded-md border border-white/15 bg-[#0b110e] px-1">
+              <select aria-label={tr("Filtro")} value={filter} onChange={e => setFilter(e.target.value as Filter)} className="h-7 rounded-md border border-white/15 bg-[#0b110e] px-1.5">
                 <option value="all">{tr("Salvos e não salvos")}</option>
                 <option value="saved">{tr("Só salvos")}</option>
                 <option value="unsaved">{tr("Só não salvos")}</option>
-              </StepSelect>
+              </select>
             )}
           >
             {saved.map(r => lobbyRow(r, "saved"))}
@@ -397,13 +395,15 @@ export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNe
       {!!localOnly.length && (
         <div className="flex shrink-0 flex-col gap-1.5">
           <h3 className="text-[11px] text-[#93a79a]">{server ? tr("Só neste navegador (ainda não foram para o servidor)") : tr("Neste navegador")}</h3>
-          {localOnly.map(r => (
-            <Row key={r.id} title={r.name ?? tr("Lobby não salvo")} unsaved={!r.name} current={r.id === currentId} sub={date(r.updatedAt)} playing={playing(r.id)} onOpen={() => onOpen(r.id)} busy={busy === r.id}>
-              {confirmDel === `local-${r.id}`
-                ? <button type="button" disabled={busy === r.id} onClick={() => { setConfirmDel(null); void act(r.id, async () => { await onDeleted(r.id) }) }} className={cn(btn, "h-7 border-[#ff8a7a] text-[#ff8a7a]")}>{tr("Excluir?")}</button>
-                : <IconBtn label={tr("Excluir")} onClick={() => setConfirmDel(`local-${r.id}`)}><Trash2 className="h-3.5 w-3.5" /></IconBtn>}
-            </Row>
-          ))}
+          <ul role="list" className="divide-y divide-white/10">
+            {localOnly.map(r => (
+              <Row key={r.id} title={r.name ?? tr("Lobby não salvo")} unsaved={!r.name} current={r.id === currentId} sub={date(r.updatedAt)} playing={playing(r.id)} onOpen={() => onOpen(r.id)} busy={busy === r.id}>
+                {confirmDel === `local-${r.id}`
+                  ? <button type="button" disabled={busy === r.id} onClick={() => { setConfirmDel(null); void act(r.id, async () => { await onDeleted(r.id) }) }} className={cn(btn, "h-7 border-[#ff8a7a] text-[#ff8a7a]")}>{tr("Excluir?")}</button>
+                  : <IconBtn label={tr("Excluir")} onClick={() => setConfirmDel(`local-${r.id}`)}><Trash2 className="h-3.5 w-3.5" /></IconBtn>}
+              </Row>
+            ))}
+          </ul>
         </div>
       )}
       {!isAccount && server && <p className="text-[10px] text-[#5f6f65]">{tr("Com uma conta, seus Pátios ficam com você em qualquer aparelho.")}</p>}
@@ -411,7 +411,7 @@ export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNe
   )
 }
 
-// one folding block of the Playgrounds panel (the yellow title of the other panels): "Ver todos" and the order on top
+// one folding block of the Playgrounds panel (the yellow title of the other panels): filters sit on the title line while open
 function ListBox({ title, open, onToggle, emptyText, all, onAll, allHint, sort, onSort, loading, extra, children }: {
   title: string; open: boolean; onToggle: (open: boolean) => void; emptyText: string; all?: boolean; onAll?: (v: boolean) => void; allHint?: string
   sort: Sort; onSort: (s: Sort) => void; loading: boolean; extra?: React.ReactNode; children: React.ReactNode
@@ -419,19 +419,41 @@ function ListBox({ title, open, onToggle, emptyText, all, onAll, allHint, sort, 
   const tr = useT()
   const rows = (Array.isArray(children) ? children.flat() : [children]).filter(Boolean)
   return (
-    <PatioDisclosure title={title} open={open} onToggle={onToggle}>
-      <section aria-label={title} className="flex flex-col gap-1.5 px-4 pb-4">
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {onAll && <label className="mr-auto flex items-center gap-1.5 text-[11px]" title={allHint}><input type="checkbox" checked={!!all} onChange={e => onAll(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" /> {tr("Ver todos")}</label>}
-          <StepSelect aria-label={tr("Ordem de {title}", { title })} value={sort} onChange={e => onSort(e.target.value as Sort)} className="h-7 rounded-md border border-white/15 bg-[#0b110e] px-1">
-            {SORTS.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
-          </StepSelect>
-          {extra}
+    <div>
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 px-4 py-1.5">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => onToggle(!open)}
+          className="inline-flex min-h-7 min-w-fit flex-1 cursor-pointer items-center gap-1.5 text-left text-[11px] font-semibold uppercase tracking-widest text-[#ffd166] hover:text-white"
+        >
+          <svg aria-hidden="true" viewBox="0 0 8 8" className={cn("h-2 w-2 shrink-0 fill-current transition-transform motion-reduce:transition-none", open && "rotate-90")}>
+            <path d="M1.5 1l5 3-5 3z" />
+          </svg>
+          {title}
+        </button>
+        {open && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {onAll && (
+              <label className="flex items-center gap-1.5 text-[11px]" title={allHint}>
+                <input type="checkbox" checked={!!all} onChange={e => onAll(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
+                {tr("Ver todos")}
+              </label>
+            )}
+            <select aria-label={tr("Ordem de {title}", { title })} value={sort} onChange={e => onSort(e.target.value as Sort)} className="h-7 rounded-md border border-white/15 bg-[#0b110e] px-1.5">
+              {SORTS.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
+            </select>
+            {extra}
+          </div>
+        )}
+      </div>
+      {open && (
+        <div className="px-4 pb-3 pt-1">
+          {loading ? <p className="flex items-center gap-2 text-[11px] text-[#93a79a]"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {tr("Carregando…")}</p>
+            : rows.length ? <ul role="list" className="divide-y divide-white/10">{rows}</ul> : <p className="text-[11px] text-[#5f6f65]">{emptyText}</p>}
         </div>
-        {loading ? <p className="flex items-center gap-2 text-[11px] text-[#93a79a]"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {tr("Carregando…")}</p>
-          : rows.length ? rows : <p className="text-[11px] text-[#5f6f65]">{emptyText}</p>}
-      </section>
-    </PatioDisclosure>
+      )}
+    </div>
   )
 }
 
@@ -464,7 +486,7 @@ function Row({ title, sub, current, unsaved, favorite, onFavorite, icon, busy, p
 }) {
   const tr = useT()
   return (
-    <div className={cn("flex flex-wrap items-center gap-1.5 rounded-md border p-2", current ? "border-primary/60 bg-primary/10" : "border-white/10")}>
+    <li className="flex flex-wrap items-center gap-1.5 py-2 first:pt-0 last:pb-0">
       {icon}
       {onFavorite && (
         <button type="button" aria-label={tr("Favoritar")} aria-pressed={!!favorite} title={favorite ? tr("Desfavoritar") : tr("Favoritar")} disabled={busy} onClick={onFavorite}
@@ -473,13 +495,13 @@ function Row({ title, sub, current, unsaved, favorite, onFavorite, icon, busy, p
         </button>
       )}
       <div className="min-w-0 flex-1">
-        <p className={cn("truncate", unsaved ? "italic text-[#ffd166]" : "text-white")}>{title}</p>
+        <p className={cn("truncate", unsaved ? "italic text-[#ffd166]" : current ? "text-[#b9e3c6]" : "text-white")}>{title}</p>
         {sub && <p className="truncate text-[10px] text-[#93a79a]">{sub}</p>}
       </div>
       {playing > 0 && <span title={tr("{playing} jogando agora", { playing })} className="inline-flex items-center gap-1 rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] text-[#b9e3c6]"><span className="h-1.5 w-1.5 rounded-full bg-[#5dff9a]" />{playing} {tr("jogando")}</span>}
       {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
       {current ? <span className="px-1 text-[10px] text-[#b9e3c6]">{tr("aberto")}</span> : <button type="button" onClick={onOpen} className={cn(btn, "h-7")}>{tr("Enter")}</button>}
       {children}
-    </div>
+    </li>
   )
 }

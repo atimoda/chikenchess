@@ -1,0 +1,206 @@
+// Parquinho toys (lib/pigchicken/playground.ts, playground-store.ts) and character body weight
+// (lib/chicken/params.ts, species.ts): layout defaults/clamping, swing standing push + seated
+// inertia pumping + 360° loops + jump launch, seesaw weight torque + resting tilt + catapult,
+// slide chute slope, monkeybars geometry and online sync.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { loadTs } = require('./helpers/music.cjs')
+
+const Pg = loadTs('lib/pigchicken/playground.ts')
+const St = loadTs('lib/pigchicken/playground-store.ts')
+const Lay = loadTs('lib/pigchicken/layout.ts')
+const { CHICKEN_PARAMS } = loadTs('lib/chicken/params.ts')
+const { speciesParams, defaultClasses, CLASS_FACTOR_KEYS } = loadTs('lib/chicken/species.ts')
+
+const fresh = () => { St.resetPlayground(); St.setPlaygroundRole('local', -1) }
+
+test('weight parameter scales cleanly across all character classes', () => {
+  assert.ok(CLASS_FACTOR_KEYS.includes('weight'))
+  const classes = defaultClasses()
+  const wChick = speciesParams('chick', CHICKEN_PARAMS, classes).weight
+  const wChi = speciesParams('chicken', CHICKEN_PARAMS, classes).weight
+  const wFox = speciesParams('fox', CHICKEN_PARAMS, classes).weight
+  const wHuman = speciesParams('human', CHICKEN_PARAMS, classes).weight
+  const wPig = speciesParams('pig', CHICKEN_PARAMS, classes).weight
+
+  assert.equal(wChi, 20)
+  assert.ok(wChick < wChi && wChi < wFox && wFox < wHuman && wHuman < wPig,
+    `expected strict weight ordering: ${wChick} < ${wChi} < ${wFox} < ${wHuman} < ${wPig}`)
+  assert.equal(wChick, 5)
+  assert.equal(wPig, 80)
+})
+
+test('playground elements normalize, clamp swing count (1..4, default 2) and create cleanly in layout', () => {
+  const swDef = Pg.defaultSwing()
+  assert.equal(swDef.count, 2)
+  assert.equal(swDef.color, 'classic')
+  assert.equal(Pg.normalizeSwing({ count: 0 }).count, 1)
+  assert.equal(Pg.normalizeSwing({ count: 9 }).count, 4)
+  assert.equal(Pg.normalizeSwing({ count: 3, color: 'ocean' }).count, 3)
+  assert.equal(Pg.normalizeSwing({ count: 3, color: 'invalid' }).color, 'classic')
+
+  for (const kind of ['swing', 'seesaw', 'slide', 'monkeybars']) {
+    const el = Lay.createElement(kind, 500, 500)
+    assert.equal(el.kind, kind)
+    assert.equal(Lay.ELEMENT_DEFS[kind].group, 'Parquinho')
+    assert.equal(Lay.ELEMENT_DEFS[kind].entity, true)
+    assert.equal(Lay.ELEMENT_DEFS[kind].resizable, true)
+    const back = Lay.normalizeElement(el)
+    assert.ok(back && back.kind === kind)
+  }
+
+  const swEl = Lay.normalizeElement({ ...Lay.createElement('swing', 500, 500), params: { swing: { count: 4, color: 'meadow' } } })
+  assert.equal(swEl.params.swing.count, 4)
+  assert.equal(swEl.params.swing.color, 'meadow')
+})
+
+test('swing: standing push moves in walk direction; seated pumping builds gradually to 360° loops while holding one key never loops', () => {
+  const rope = 188
+
+  // 1. Standing push (not seated): walking right swings right; walking left swings left
+  const sWalk = Pg.newSwingSeatRun()
+  assert.equal(sWalk.angle, 0)
+  for (let i = 0; i < 20; i++) Pg.swingSeatStep(sWalk, rope, 1 / 60, { walkers: [{ vx: 260, weight: 20 }] })
+  assert.ok(sWalk.angle > 0.08, 'walking right should push swing to the right')
+  const sWalkLeft = Pg.newSwingSeatRun()
+  for (let i = 0; i < 20; i++) Pg.swingSeatStep(sWalkLeft, rope, 1 / 60, { walkers: [{ vx: -260, weight: 20 }] })
+  assert.ok(sWalkLeft.angle < -0.08, 'walking left should push swing to the left')
+
+  // 2. Seated: holding only Right continuously should NEVER complete a 360° loop
+  const sHold = Pg.newSwingSeatRun()
+  sHold.rider = '0:p1'
+  let maxHold = 0
+  for (let i = 0; i < 60 * 10; i++) {
+    Pg.swingSeatStep(sHold, rope, 1 / 60, { pump: 1, riderWeight: 20 })
+    maxHold = Math.max(maxHold, Math.abs(sHold.angle))
+  }
+  assert.ok(maxHold < Math.PI, `holding one direction should not cross 180°, got ${maxHold}`)
+
+  // 3. Seated: alternating left/right in rhythm builds gradually with inertia and completes 360° loops
+  const sPump = Pg.newSwingSeatRun()
+  sPump.rider = '0:p1'
+  let maxAfter1s = 0
+  let loopedAt = -1
+  for (let i = 0; i < 60 * 12; i++) {
+    // Push in the direction of horizontal motion (cos(angle) * omega)
+    const dir = Math.abs(sPump.omega) < 0.05 ? 1 : (sPump.omega * Math.cos(sPump.angle) >= 0 ? 1 : -1)
+    Pg.swingSeatStep(sPump, rope, 1 / 60, { pump: dir, riderWeight: 20 })
+    if (i < 60) maxAfter1s = Math.max(maxAfter1s, Math.abs(sPump.angle))
+    if (loopedAt < 0 && Math.abs(sPump.angle) >= Math.PI * 2) loopedAt = i / 60
+  }
+  assert.ok(maxAfter1s < Math.PI, 'swing should build up gradually, not loop in the first second')
+  assert.ok(loopedAt > 1.5 && loopedAt < 10, `pumping in rhythm should achieve a full 360° loop, loopedAt=${loopedAt}`)
+
+  // 4. Heavier rider has more inertia (slower initial buildup than a light rider)
+  const sLight = Pg.newSwingSeatRun(), sHeavy = Pg.newSwingSeatRun()
+  sLight.rider = '0:p1'; sHeavy.rider = '0:p2'
+  for (let i = 0; i < 60 * 2; i++) {
+    const d1 = Math.abs(sLight.omega) < 0.05 ? 1 : (sLight.omega * Math.cos(sLight.angle) >= 0 ? 1 : -1)
+    const d2 = Math.abs(sHeavy.omega) < 0.05 ? 1 : (sHeavy.omega * Math.cos(sHeavy.angle) >= 0 ? 1 : -1)
+    Pg.swingSeatStep(sLight, rope, 1 / 60, { pump: d1, riderWeight: 5 })
+    Pg.swingSeatStep(sHeavy, rope, 1 / 60, { pump: d2, riderWeight: 80 })
+  }
+  assert.ok(Math.abs(sLight.omega) + Math.abs(sLight.angle) > Math.abs(sHeavy.omega) + Math.abs(sHeavy.angle))
+
+  // 5. Jump launch preserves tangential velocity (rising right launches up and right)
+  const v = Pg.swingJumpVelocity(rope, Math.PI / 4, 6)
+  assert.ok(v.vx > 400 && v.vy < -500, `expected strong up-right launch, got (${v.vx}, ${v.vy})`)
+})
+
+test('seesaw: tilts toward heavier character, stays tilted when empty, and catapults lighter rider on heavy slam', () => {
+  const box = { x: 1000, y: 500, w: Pg.SEESAW_BOX.w, h: Pg.SEESAW_BOX.h }
+  const g = Pg.seesawGeometry(box)
+
+  // 1. Pig on right easily tips down against Chicken on left
+  const r1 = { angle: -g.maxAngle, omega: 0 }
+  for (let i = 0; i < 60 * 2; i++) {
+    Pg.seesawStep(r1, g, 1 / 60, [
+      { id: 'p1', dx: -g.halfLen * 0.85, weight: 20 },
+      { id: 'p2', dx: g.halfLen * 0.85, weight: 80 },
+    ])
+  }
+  assert.ok(r1.angle > g.maxAngle * 0.9, 'heavier right side (Pig) must push right side down')
+
+  // 2. Weight controls descent speed (Pig tips faster than Kids)
+  const rKids = { angle: -g.maxAngle, omega: 0 }
+  const rPig = { angle: -g.maxAngle, omega: 0 }
+  for (let i = 0; i < 25; i++) {
+    Pg.seesawStep(rKids, g, 1 / 60, [{ id: 'k', dx: g.halfLen * 0.85, weight: 5 }])
+    Pg.seesawStep(rPig, g, 1 / 60, [{ id: 'p', dx: g.halfLen * 0.85, weight: 80 }])
+  }
+  assert.ok(rPig.angle > rKids.angle + 0.08, `Pig should descend faster than Kids (${rPig.angle} vs ${rKids.angle})`)
+
+  // 3. Empty seesaw stays resting on the side it stopped (never springs back to level)
+  const rRest = { angle: g.maxAngle, omega: 0 }
+  for (let i = 0; i < 60 * 3; i++) Pg.seesawStep(rRest, g, 1 / 60, [])
+  assert.ok(Math.abs(rRest.angle - g.maxAngle) < 0.001, 'empty seesaw must remain tilted where it stopped')
+
+  // 4. Heavy slam on raised side catapults lighter character on the opposite side
+  const rCat = { angle: -g.maxAngle, omega: 0 }
+  let launched = []
+  for (let i = 0; i < 60; i++) {
+    const out = Pg.seesawStep(rCat, g, 1 / 60, [
+      { id: 'chick', dx: -g.halfLen * 0.85, weight: 5 },
+      { id: 'pig', dx: g.halfLen * 0.85, weight: 80, landVy: i === 0 ? 750 : 0 },
+    ])
+    if (out.length) { launched = out; break }
+  }
+  assert.ok(launched.some(c => c.id === 'chick' && c.vy < -250), 'heavy slam should catapult lighter opposite rider upward')
+})
+
+test('slide and monkeybars produce valid colliders and slope detection', () => {
+  const slideBox = { x: 200, y: 400, w: Pg.SLIDE_BOX.w, h: Pg.SLIDE_BOX.h }
+  const gR = Pg.slideGeometry(slideBox.w, slideBox.h, false)
+  const gL = Pg.slideGeometry(slideBox.w, slideBox.h, true)
+  assert.equal(gR.chute.length, 9)
+  assert.equal(gL.chute.length, 9)
+  // Standing on mid-chute gives downhill slope in the chute's direction
+  const midR = gR.chute[4]
+  const slopeR = Pg.slideChuteSlopeAt(slideBox, false, { x: slideBox.x + midR[0], y: slideBox.y + midR[1], grounded: true, weight: 20 })
+  assert.ok(slopeR && slopeR.dir === 1 && slopeR.accel > 300)
+  const midL = gL.chute[4]
+  const slopeL = Pg.slideChuteSlopeAt(slideBox, true, { x: slideBox.x + midL[0], y: slideBox.y + midL[1], grounded: true, weight: 20 })
+  assert.ok(slopeL && slopeL.dir === -1 && slopeL.accel > 300)
+  // Airborne character does not get slide boost
+  assert.equal(Pg.slideChuteSlopeAt(slideBox, false, { x: slideBox.x + midR[0], y: slideBox.y + midR[1], grounded: false, weight: 20 }), null)
+
+  for (const style of ['bridge', 'arch', 'pyramid']) {
+    const m = Pg.monkeyBarsGeometry(Pg.MONKEY_BOX.w, Pg.MONKEY_BOX.h, style)
+    assert.ok(m.wires.length >= 2, `${style} should have two-sided monkey bar wires`)
+    assert.ok(m.rungs.length >= 4, `${style} should have step rungs`)
+    assert.ok(m.poles.length >= 4, `${style} should have climbable poles`)
+    const lineStr = Pg.formatColliderLines(m.wires)
+    assert.ok(lineStr.includes('|'), 'multiple polylines use | separator')
+  }
+})
+
+test('playground store online sync: follower requests swing seat from owner and seesaw state replicates', () => {
+  fresh()
+  const swBox = { id: 'sw1', x: 500, y: 400, w: Pg.SWING_BOX.w, h: Pg.SWING_BOX.h, params: { count: 3, color: 'classic' } }
+  const ssBox = { id: 'ss1', x: 1000, y: 500, w: Pg.SEESAW_BOX.w, h: Pg.SEESAW_BOX.h, params: { color: 'ocean' } }
+
+  // Follower requests seat 1 on sw1
+  St.setPlaygroundRole('follower', 2)
+  St.setPlaygroundElements({ swings: [swBox], seesaws: [ssBox], slides: [], monkeys: [] })
+  St.getOnSwing('sw1', 1, 'p1', 1)
+  const askMsg = St.playgroundNetOut()
+  assert.ok(askMsg && Array.isArray(askMsg.u) && askMsg.u.length === 1)
+  assert.deepEqual(askMsg.u[0], ['sw1', 1, '2:p1', 1])
+
+  // Owner receives ask, grants seat, and broadcasts updated state
+  fresh()
+  St.setPlaygroundRole('owner', 1)
+  St.setPlaygroundElements({ swings: [swBox], seesaws: [ssBox], slides: [], monkeys: [] })
+  St.receivePlaygroundNet(2, askMsg, false)
+  assert.equal(St.swingsSeen()[0].seats[1].rider, '2:p1')
+  const ownerMsg = St.playgroundNetOut()
+  assert.ok(ownerMsg && ownerMsg.sw && ownerMsg.sw.length === 3 && ownerMsg.ss && ownerMsg.ss.length === 1)
+
+  // Follower receives owner's grant and now owns seat 1 locally
+  fresh()
+  St.setPlaygroundRole('follower', 2)
+  St.setPlaygroundElements({ swings: [swBox], seesaws: [ssBox], slides: [], monkeys: [] })
+  St.receivePlaygroundNet(1, ownerMsg, true)
+  const ridden = St.swingRiddenBy('p1')
+  assert.ok(ridden && ridden.box.id === 'sw1' && ridden.index === 1)
+})

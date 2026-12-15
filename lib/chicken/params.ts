@@ -109,6 +109,8 @@ export const CHICKEN_PARAMS = {
   airJumps: 99,
   // how much a push (explosion, blow) moves her: 1 = all of it (Pig takes 0.35, Ken 0.8)
   knockbackTaken: 1,
+  // body weight (kg): drives seesaw torque/catapult and swing inertia (scaled per class in species.ts)
+  weight: 20,
   // health: how much she has (Pig 300, Ken 200 by their class), how long without damage until it comes back and how
   // fast (% of the whole per second); Guarda: how much less the damage from the front hurts Pig (%)
   maxHp: 100,

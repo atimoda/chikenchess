@@ -47,6 +47,7 @@ O motor continua o mesmo da galinha (física, estados, colisão, itens). Em modo
 - **Fase pelo chão:** a fase da caminhada avança pela distância percorrida (`humanGaitDistance`: passada dividida pela fração do ciclo em que o pé fica no chão), então o pé não escorrega. Andando de costas, a fase volta.
 - **Criança:** os comprimentos dos passos escalam com a perna (60% do adulto).
 - **Troca de movimento:** mistura de 0,14 s a partir da pose em que estava.
+- **[Super pulo e pulo chocando](movement.md#super-pulo-e-pulo-chocando-1512-v2310)** (15/12, v2.31.0). A pessoa agachada abaixa mais o quadril durante o preparo do super pulo, sem perder os passos. Chocando, dobra mais as pernas e segura a pose. Nos dois saltos, estica os joelhos e aponta os pés para baixo antes de retomar a pose aérea. No toque rápido e no super pulo aéreo, recolhe os pés logo na saída. A amplitude acompanha o tamanho das pernas de adultos e crianças, inclusive zumbis.
 - **Pulo correndo:** vale quando o pulo sai do chão com o boneco no estado de corrida, e dura até pousar (o segundo pulo no ar continua nele). As poses acompanham a velocidade vertical do pulo de verdade, sem relógio próprio. Ao pousar no chão, o próximo movimento sai da pose agachada de amortecer, em 0,26 s. Não muda a física do pulo.
 - **Olhos:** fecham junto com os da galinha (piscar, Chocar).
 - **Bicada:** a pessoa de mão vazia não bica (Atirar é o soco forte). Quando uma Bicada chega por outro caminho (um boneco remoto de versão antiga), ela aparece como uma cabeçada.
@@ -65,7 +66,7 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 ## Classe e ajustes
 
 - **Espécie `human`** (`lib/chicken/species.ts`): fatores sobre a galinha, editáveis na coluna **Hum** do painel Personagem (entra no Reverter para o padrão e no Salvar no game do painel). Padrão do código: escala 1,2, Pulo 1,1, empurrão recebido 0,9, sem bater asas (sem pulos extras de asa nem freio na queda), 1 pulo no ar, escala paredes como a galinha, vida igual à da Chi.
-- **Hit-area:** classe **Hum** no editor do Vestiário (padrão 70 × 236, barra de vida a 276), com as mesmas poses das outras classes.
+- **Hit-area:** classe **Humanoide** no editor Boneco (padrão 70 × 236, barra de vida a 276), com as mesmas poses das outras classes.
 - **Pontos dos itens:** classe própria (aba Hum); sem Pontos próprios, os da Chi.
 - **Kids:** uma pessoa que vira Kid vira criança do mesmo tipo (mulher: menina; homem: menino; zumbi: criança zumbi). A aba Kids oferece as quatro crianças. O Kid se move com os ajustes da coluna Kids e é desenhado no tamanho de pessoa (escala da coluna Hum).
 
@@ -116,15 +117,17 @@ O corpo da galinha continua no boneco, sem desenho, preso ao ombro da frente: é
 - **`randomHumanLook(rand, { zombie, child })`:** sorteia uma peça por parte entre todas as do tipo pedido (as das oito pessoas e as novas) e devolve os ids, como um visual os guarda. São 9.800 combinações de cada tipo (10 cabelos × 4 rostos × 5 roupas × 7 mangas × 7 pernas). `humanRandom(seed)` dá uma fonte fixa a partir de um número inteiro: a mesma semente sorteia as mesmas pessoas em toda tela, para as hordas.
 - **Hordas:** os zumbis das hordas do Pátio são pessoas sorteadas assim, cada uma pelo próprio número, com poses próprias de morder, levar dano e cair; curados, viram a mesma pessoa viva. Regras em [Zumbis e hordas](../patio/enemies.md) (`lib/chicken/humanoid-horde.ts`).
 
-## Editor Humanoide (admin)
+## Editor Boneco (admin)
 
-- **Onde:** Vestiário → botão **Humanoide** no cabeçalho, ao lado de Hit-area, só para a conta admin. Aberto, toma o lugar das abas do Vestiário (como o Hit-area; só um dos dois fica aberto) e a Prévia mostra uma pessoa de verdade do jogo naquele movimento (`components/chicken/humanoid-editor.tsx`).
+- O botão **Boneco** do Vestiário abre e fecha o editor. Escolha **Humanoide, Pig, Chi, Ken ou Kids** e, na linha seguinte, **Esqueleto, Movimentos, Expressões ou [Hit-area](characters.md#hit-area-desde-1811-v2140)**. Abre em Humanoide → Esqueleto. Ao trocar de classe, permanece em Hit-area ou mostra Movimentos → Olhar para cima. Esqueleto, passadas e Expressões pertencem ao Humanoide.
+- **Movimentos → Olhar para cima** ajusta cada classe separadamente. O ângulo vai de 0° a 90°. Arraste o ponto azul na prévia ou ajuste os eixos X e Y de −90 a 90 unidades em relação à articulação da classe. X positivo avança e Y positivo sobe. Nos humanos a referência acompanha a base do pescoço do esqueleto. Kids compartilham um ajuste. Os padrões são 24° no Humanoide, 28° no Pig, 52° na Chi, 32° no Ken e 40° nos Kids.
+- No globo e nos modos local, online e editor do Pátio, segurar Cima parado aplica o giro inteiro. Andando, correndo, agachado ou no ar, o giro adicional é proporcional (40/52 do ângulo). Ao soltar, a cabeça volta suavemente à pose do movimento. A bicada dos animais controla a cabeça durante o golpe. No online, a animação comunica o olhar junto com a locomoção, com prioridade para as fases especiais de salto. O giro preserva a caixa de colisão.
 - **Esqueleto:** Adulto ou Criança, com as 18 medidas de `HUMAN_SKEL` (alturas, comprimentos dos ossos, espessuras, pé). A Altura do quadril é a de pé: coxa e canela maiores que ela dobram o joelho.
 - **Movimentos:** Caminhada, Corrida, Agachado andando, Andar chocando e Caminhada zumbi, com os 21 valores de cada passo (`HUMAN_GAITS`), mais a Troca de movimento e a saída do pouso do pulo correndo. A Prévia anda no lugar, no ritmo do próprio passo; a Caminhada zumbi mostra um zumbi.
 - **Expressões:** uma linha por situação da tabela acima, com o rosto, o humor, a boca (0 a 1) e a permanência (0 a 3 s); clicar no rosto ou na linha mostra o rosto grande na Prévia. Mais o tempo da queda longa e o limite da vida baixa. A ordem (prioridade) das situações não é editável.
 - **Efeito:** cada mudança vale na hora para todas as pessoas na tela (rascunho do Personagem). Valor diferente do salvo fica amarelo, com a setinha de voltar; nas Expressões, duplo clique no nome da situação volta a linha.
-- **Fim do painel:** **Reverter para o padrão** volta tudo do Humanoide ao que está salvo no game, e **Salvar no game** é o do Personagem: abre a confirmação com a lista do que muda (“Humanoide › Caminhada › Comprimento do passo”) e grava a configuração central inteira (`chicken_config_save`), que vale para todo mundo na hora. Reverter para o padrão e Desfazer do Personagem também cobrem esses valores, e o Salvar no Pátio do Personagem os guarda no Pátio.
-- **Onde ficam:** `humanoid` na configuração central (`lib/chicken/config.ts`, `normalizeHumanTuning`): só valores conhecidos e dentro da faixa; o que falta numa versão salva antiga vale o do código. `setHumanTuning` põe os valores em uso no lugar (`HUMAN_SKEL`, `HUMAN_GAITS`, `HUMAN_EXPRESSIONS`, `HUMAN_FEEL`) e o motor redesenha a pessoa.
+- **Reverter para o padrão** restaura todo o rascunho do Personagem ao salvo no game, inclusive visual, Hit-area e giro. **Salvar no game** mostra as mudanças para confirmação antes de gravar a configuração central inteira. Os ajustes também participam de Desfazer e Salvar no Pátio do Personagem.
+- **Onde ficam:** `lookUp` por classe, `frames` por classe e pose e `humanoid` na configuração central (`lib/chicken/config.ts`, `normalizeHumanTuning`): só valores conhecidos e dentro da faixa; o que falta numa versão salva antiga vale o do código. `setHumanTuning` põe os valores em uso no lugar (`HUMAN_SKEL`, `HUMAN_GAITS`, `HUMAN_EXPRESSIONS`, `HUMAN_FEEL`) e o motor redesenha a pessoa.
 - **Fora do editor por enquanto:** as poses fixas dos estados, as poses do pulo correndo, a perna arrastada do zumbi e as artes.
 
 ## Limites conhecidos

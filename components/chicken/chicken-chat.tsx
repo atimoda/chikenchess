@@ -58,7 +58,7 @@ export function ChickenChatButton({ open, onToggle }: { open: boolean; onToggle:
       // keep the focus where it is: the field takes it as it opens
       onPointerDown={e => e.preventDefault()}
       onClick={onToggle}
-      className={cn("inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", open ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}
+      className={cn("patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", open ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}
     >
       <MessageCircle className="h-4 w-4" />
     </button>

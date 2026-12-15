@@ -5,6 +5,50 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
+    version: '2.31.0',
+    date: '15/12/2026',
+    title: 'Seis novas skins artísticas da Chi no Vestiário, novo impulso nos saltos, novos brinquedos dinâmicos de Parquinho com Peso por boneco e borda preta uniforme nos limites do Pátio',
+    groups: [
+      { title: 'Boneco no Vestiário', items: [
+        'O painel Boneco reúne os ajustes de Humanoide, Pig, Chi, Ken e Kids. A Hit-area agora tem controles deslizantes e a prévia continua funcionando ao trocar de classe e pose.',
+        'Em Movimentos → Olhar para cima, ajuste o ângulo da cabeça e arraste o ponto azul para mudar o eixo de giro. Pig e Ken ganharam giros próprios.',
+      ] },
+      { title: 'Super pulo e pulo chocando', items: [
+        'No chão, segure Agachar e aperte Pular para abaixar um pouco mais. Dá para continuar andando. Solte Pular para saltar, sempre com a mesma força. No ar, o super pulo sai assim que você aperta.',
+        'Nos dois saltos, o boneco dobra as pernas rapidamente, estica bem os joelhos no impulso e volta à pose normal no ar.',
+      ] },
+      { title: 'Chi Tech e Chiridescense', items: [
+        'A Chi Tech tem placas de marfim sobre verde-jade, crista de folhas e circuitos luminosos que seguem as nervuras das penas.',
+        'A Chiridescense tem penas peroladas com reflexos holográficos em ciano, lilás e rosa e uma única estrela na bochecha.',
+        'As duas skins épicas já vêm liberadas em Raças → Galinhas. Você pode vestir cada uma inteira ou combinar suas nove peças com as de outras galinhas.',
+      ] },
+      { title: 'Vestiário: Chisograph, Chy Gradients, Asian Chic e Chigzhel', items: [
+        'Chisograph: releitura gráfica da Caipira em impressão risograph de 3 tintas (amarelo girassol, rosa fluorescente e azul cobalto sobre papel creme), com sobreposição de tintas, retículas em 45°, desalinhamento sutil de chapas, olho índigo e pernas bicolor.',
+        'Chy Gradients: inspirada em dirty gradients, misturando verde-ácido, tangerina queimada, rosa-carmim, ameixa e azul-petróleo oxidado com granulação analógica.',
+        'Asian Chic: alta-costura oriental em seda preta obsidiana, laca vermelha imperial, rosto de porcelana com delineado e brinco de jade, gola mandarim, grampo e leque dourado com flor de ameixeira.',
+        'Chigzhel: porcelana russa Gzhel branca esmaltada pintada à mão só em azul-cobalto, com rosa de cinco pétalas na asa, colar de gotas, folhas sombreadas e brilhos de esmalte.',
+        'Todas vêm liberadas (raridade Épica) em Raças → Galinhas, com as nove peças avulsas para combinar livremente no globo e em todos os modos do Pátio (local, online, Modo editor e avatares).',
+      ] },
+      { title: 'Pátio: borda preta, cabeçalho, Modo editor e Catálogo de Pássaros', items: [
+        'No teto e nas laterais do Pátio, a câmera agora limita a faixa preta visível à mesma largura configurada em Configurações do Pátio → Espaço abaixo do chão (em qualquer zoom, inclusive no acompanhamento, na luneta e no panorama manual; vale em todos os Pátios e modos, local e online).',
+        'No cabeçalho do Pátio, o botão Editar (Modo editor) passou para o lado direito do botão Salvar (antes do título) e seu estado visual ativado agora acompanha o estado do Modo editor (e não a visibilidade do painel); o botão Chat passou para o grupo da direita, imediatamente à esquerda do botão Catálogo (em todos os Pátios e modos, local e online).',
+        'Os botões do cabeçalho do Pátio agora têm uma sombra preta chapada de 1 px (50% de opacidade) nas bordas e nos ícones, melhorando o contraste sobre fundos claros ou variados do cenário (local, online e Modo editor).',
+        'Os painéis de Personagem e de golpes/armas/instrumentos (“Config de Itens”) passaram para dentro das abas do painel do Modo editor, saindo do cabeçalho.',
+        'No painel do Modo editor: os três botões de encaixe (em cima, embaixo e à direita) foram agrupados num controle segmentado com divisórias; a barra de rolagem ficou oculta nos painéis do editor; o botão de ligar da Grade agora mostra “Ligado” quando ativo; as linhas divisórias entre títulos recolhíveis foram removidas e uma divisória foi adicionada abaixo do submenu de abas e acima dos botões finais (“Reverter para o padrão” / “Salvar no game”) em todos os painéis.',
+        'No Catálogo de Pássaros, passar o mouse sobre um pássaro agora anima o desenho dele e toca um canto real sorteado da ave durante o hover.',
+        'O painel de Lobby (Players) ganhou o botão Voltar ao globo ao lado esquerdo do botão Fechar, igual ao do painel Playgrounds (nos modos local e online).',
+        'Os painéis de Lobby/Amigos e de Vestiário/Perfil/Amigos foram unificados em um único painel com as abas Local/Online, Amigos, Perfil e Vestiário (em todos os Pátios e modos, local e online): cada aba troca o conteúdo do mesmo painel, e quando outra aba está aberta o switch Local/Online fica mais apagadinho, ganha o mesmo destaque no hover das demais abas e, ao ser clicado, fecha a aba aberta e volta ao lobby.',
+        'No painel Playgrounds, o botão de criação foi renomeado para “Criar novo Playground” com largura ajustada ao rótulo; os filtros das divisórias (Destaques, Favoritos e Salvos) passaram para a mesma linha do título, visíveis apenas quando expandidas e sem o botão verde de próximo item; e a listagem dos Pátios virou uma lista limpa sem caixas/bordas, separada por linhas divisórias.',
+      ] },
+      { title: 'Pátio: Parquinho e Peso dos bonecos', items: [
+        'Novo grupo Parquinho no Modo editor com quatro brinquedos dinâmicos e redimensionáveis: Balanço (configurável de 1 a 4 assentos, padrão 2), Gangorra, Escorregador e Trepa-trepa (formatos Ponte reta, Arco e Escada em pirâmide), todos com escolha de cor e sincronizados em todos os modos do Pátio (local, tela dividida e online).',
+        'No Balanço, subir em pé empurra o assento na direção da caminhada; apertar Usar (E) senta e fixa o boneco para embalar com esquerda e direita — acumulando inércia gradualmente até conseguir dar giros completos de 360° em torno da barra e pular lançado com o embalo.',
+        'Novo parâmetro Peso (kg) por classe de boneco em Ajustes → Movimento (Pintinho/Kids 5 kg, Galinha 20 kg, Raposa 24 kg, Humano 50 kg e Porco 80 kg): na Gangorra, o lado mais pesado desce mais rápido, pode catapultar bonecos mais leves na ponta oposta e permanece caído do lado em que parou quando vazia; no Balanço, altera a inércia e a força do passo.',
+        'No Escorregador, qualquer boneco sobe pela escada e acelera automaticamente pela calha curva em pose de escorregão (com freio ao segurar contra e boost ao agachar/chocar); no Trepa-trepa, dá para subir pelas escadas laterais, andar sobre as barras e se pendurar por baixo delas.',
+      ] },
+    ],
+  },
+  {
     version: '2.30.0',
     date: '14/12/2026',
     title: 'Nova configuração de Pátio para Vagalumes (0 a 100) com raio de iluminação gradual em volta de cada vagalume, novo elemento Farol no Modo editor com controle de intensidade e velocidade do giro da luz, novo estilo artístico Guache para o cenário do Pátio (céu pincelado, sol pintado à mão, nuvens esponjadas, textura nas montanhas, gaivotas animadas voando em bando e três novos biomas de chão Guache), e câmera vertical sem trava no teto com Altura limite liberada para mapas verticais',
@@ -26,6 +70,9 @@ const RECENT = [
         'A câmera vertical agora mantém o boneco sempre centralizado na altura visível em qualquer tamanho de tela e zoom (corrigindo o caso em que, em telas mais baixas, ela parava em y = 0 e prendia o boneco no topo da tela), e continua subindo sem travar quando o teto encosta no cabeçalho.',
         'No zoom-out total (quando a altura inteira do Pátio cabe na tela), o Pátio permanece encaixado na tela; no panorama manual, o deslocamento para cima vai até o teto passar pelo centro da tela sem se perder no preto.',
         'Liberado o limite máximo de “Altura limite” em Configurações do Pátio (antes travado em 8.000 u): a barra vai até 20.000 u e o campo numérico ao lado aceita qualquer valor a partir de 400 u (vale em todos os Pátios e modos, local e online).',
+      ] },
+      { title: 'Pátio: Suportes de item', items: [
+        'Quando “Exibir mesa” está desligado no Suporte de item, a mesa agora é removida por completo — inclusive o colisor de plataforma/escalada, o tampo para pouso de itens e o apoio de gravidade no Modo editor (em todos os Pátios e modos, local e online).',
       ] },
     ],
   },
@@ -59,41 +106,6 @@ const RECENT = [
         'Efeitos visuais de fogos reformulados com bloom óptico suave, transição de cor durante o voo, brilho ambiente no céu, caudas duplas com glitter de carvão, fumaça iluminada por estouros vizinhos e coreografia com leques sincronizados e Grand Finale.',
         'Áudio estéreo dos fogos aprimorado com thump de morteiro, ruído marrom/rosa, reverberação procedural de céu aberto, assobio helicoidal, pops de Crossette e crepitação espacializada.',
         'Sliders de Fireworks ampliados para até 60 foguetes e até 60 segundos de duração.',
-      ] },
-    ],
-  },
-  {
-    version: '2.28.0',
-    date: '11/12/2026',
-    title: 'Controles mobile estilo fightstick: botões físicos com borda fina e efeito de afundar ao apertar, manetes de movimentação e de Atirar (à direita, ligada por padrão) com base compacta e haste metálica visível, e opção “Transluscent buttons”; cabeçalho do Pátio mais limpo: botão do globo dentro de Playgrounds, botão Online/Local com texto branco, setas de trocar lobby ocultas por enquanto e Escalas agora como aba do Modo editor junto de Camadas, Grade, Pátio e Câmera; escala primária invertida verticalmente do lado esquerdo (graves no alto, agudas embaixo); bend de notas seguradas agora também curva a trajetória do projétil; fogos de artifício realistas configuráveis em eventos do Pátio; e novas configurações no botão de horda de aliens (padrões de espécies, formações, movimentações, velocidade, vida, quantidade e modos aleatórios a cada geração)',
-    groups: [
-      { title: 'Controles de toque', items: [
-        'Novo visual padrão dos controles na tela (globo e todas as cenas do Pátio), inspirado em controle arcade de luta: botões coloridos com aro escuro fino, rótulo textual (Correr, Sentar, Pular, Punch, Throw, Roda, Pegar) e tampa abaulada que afunda para dentro enquanto apertados.',
-        'Manete de movimentação à esquerda com base compacta, anel deslizante e haste metálica cromada visível que inclina e acompanha o arraste da bola vermelha.',
-        'Manete de mira/Atirar à direita ligada por padrão no Pátio, no mesmo estilo fightstick com bola dourada e anel de disparo (pode ser ocultada em Controles → Touch Controls → Exibir analógico touch de mira).',
-        'Nova opção “Transluscent buttons” em Controles → Touch Controls (desligada por padrão, salva no navegador e nos padrões do jogo) para voltar instantaneamente à aparência translúcida anterior.',
-      ] },
-      { title: 'Pátio: cabeçalho e Modo editor', items: [
-        'Botão Voltar ao globo saiu do cabeçalho e foi para o topo do painel Playgrounds, à esquerda do botão de fechar, com ícone do globo branco.',
-        'Botão do lobby (Online/Local) agora usa fonte branca sem transparência e fica na primeira posição (à esquerda de Playgrounds); os botões de Editar e Chat passam para a direita do título do Pátio, e as setas de Lobby anterior e Próximo lobby ficam ocultas por enquanto.',
-        'Os botões de Camadas, Grade, Configurações do Pátio, Câmera de Mira e Escalas saíram do cabeçalho; Escalas passou a fazer parte das abas do painel Modo editor, no mesmo formato dos demais painéis.',
-        'Em Configurações do Pátio → Piks, o controle “Zumbis e aliens que deixam Piks” agora varia de 1 em 1% (antes era de 5 em 5%) e vem com padrão de 3% (antes era 20%).',
-      ] },
-      { title: 'Pátio: Escala primária e bend', items: [
-        'O lado esquerdo do leque da Escala primária agora é invertido verticalmente: notas mais graves no alto e mais agudas embaixo. O lado direito continua igual (graves embaixo, agudas em cima).',
-        'O bend de uma nota segurada (que altera o pitch) agora também curva a trajetória do projétil dela enquanto a mira permanece na mesma célula (subir o pitch curva para cima, descer curva para baixo). Ao passar para outra célula, a nota anterior segue na direção em que estava e o bend passa a guiar a nova nota disparada.',
-      ] },
-      { title: 'Pátio: Fogos de artifício', items: [
-        'Novo sistema de fogos de artifício realistas com foguetes que sobem soltando faíscas, estouros em 3D com sete estilos (Crisântemo, Peônia, Salgueiro, Palmeira, Anel duplo, Estalo e Crossette), caudas brilhantes, flash, fumaça iluminada e som sintetizado.',
-        'Configurável diretamente no Editar de Baús (abertura), Fogueira da Miração (completude da Entidade/Boss), Jukebox e Vitrola (vitória nas fases de notas), Gerenciador de partida (vitória) e Mesa de chickenchess, com botão Testar para prévia ao vivo no Pátio; também dispara na Campanha do Templo e no fim do Campo minado.',
-        'Novo elemento Lançador de fogos no Modo editor (grupo Efeitos) para posicionar morteiros pelo cenário e disparar shows coreografados com espera em qualquer evento do Pátio ou ao ser acertado.',
-      ] },
-      { title: 'Pátio: botão de horda de aliens', items: [
-        'Novas configurações no Editar do botão Aliens (Modo editor), funcionando tanto no aperto normal quanto no Modo switch, para personalizar cada botão de horda separadamente.',
-        'Padrão de aliens: Do botão Padrão, Aleatório (sorteia um padrão diferente a cada geração), Misturado (sorteia espécies e cores por alien), Catálogo (sorteia variações do Catálogo), além dos padrões fixos (Fileira, Despertar, Lanternas, Couraça, Gêmeos, Tambores, Enxame de Minis, Muralha de Cascos, Dragões e Todas as espécies).',
-        'Formação geométrica: Grade, Em V, Losango, Círculo, Espalhado ou Aleatório (a cada geração).',
-        'Movimentação: Marcha, Onda, Mergulho (aliens mergulham periodicamente em direção à galinha), Órbita, Perseguir, Quicar, Parado ou Aleatório (a cada geração).',
-        'Ajustes de Velocidade (0,5× a 2,5×), Vida (0,5× a 3×) e Quantidade por aperto (fora do Modo switch, 1 a 24 ou Padrão). Vale em todos os Pátios e modos, local e online.',
       ] },
     ],
   },

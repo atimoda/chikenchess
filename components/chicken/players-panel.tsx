@@ -1,8 +1,8 @@
 "use client"
 
-// Players and lobby of the Pátio: the panel (local / online switch, the Amigos tab, one row per player with the input
-// devices as columns, Edit mode permission and Remove), the other local players' chickens and the lobby switcher of
-// the header.
+// Players, lobby, Amigos, Perfil and Vestiário of the Pátio in a single unified panel (local / online switch as the
+// Lobby tab, followed by Amigos, Perfil and Vestiário tabs), plus the other local players' chickens and the lobby
+// switcher of the header.
 import { useEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Crown, Music, Plus, Users, X } from "lucide-react"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
@@ -15,7 +15,9 @@ import {
 import { ONLINE_OFF, listNetLobbies, type NetLobby, type NetStatus } from "@/lib/chicken/online-room"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { FloatingPanel } from "@/components/ui/floating-panel"
-import { ChickenHeadIcon } from "./chicken-vestiario"
+import { GlobeGridIcon } from "@/components/game-presentation"
+import { ChickenHeadIcon, ChickenVestiarioBody, sameChickenLook } from "./chicken-vestiario"
+import type { BodyEdit } from "./body-editor"
 import { NetSignal } from "./net-signal"
 import { cn } from "@/lib/utils"
 import { msg, useT } from "@/lib/i18n"
@@ -128,12 +130,12 @@ export function LobbySwitcher({ mode, status, browsers, roomId, players, open, o
     onSwitch(next)
   }
   const online = mode === "online"
-  const arrow = cn("hidden h-9 w-9 shrink-0 items-center justify-center rounded-md border text-[#b9c7b9] transition-colors hover:border-primary hover:text-white sm:inline-flex", online ? "border-white/15" : "border-white/10 opacity-60")
+  const arrow = cn("patio-header-btn hidden h-9 w-9 shrink-0 items-center justify-center rounded-md border text-[#b9c7b9] transition-colors hover:border-primary hover:text-white sm:inline-flex", online ? "border-white/15" : "border-white/10 opacity-60")
   const hint = online ? t("lobbies públicos em ordem de abertura") : t("só no modo online")
   return (
     <>
       {showArrows && <button type="button" aria-label={t("Lobby anterior")} title={t("Lobby anterior: {hint}", { hint })} onClick={() => void go(-1)} className={arrow}><ChevronLeft className="h-4 w-4" /></button>}
-      <button type="button" aria-label={t("Players e lobby")} aria-pressed={open} title={onIcon ? undefined : t("Players e lobby")} onClick={onToggle} className={cn("inline-flex h-9 shrink-0 items-center rounded-md border px-2.5 font-mono text-[10px] uppercase tracking-wider text-white transition-colors hover:border-primary", open ? "border-primary" : "border-white/15")}>
+      <button type="button" aria-label={t("Players e lobby")} aria-pressed={open} title={onIcon ? undefined : t("Players e lobby")} onClick={onToggle} className={cn("patio-header-btn inline-flex h-9 shrink-0 items-center rounded-md border px-2.5 font-mono text-[10px] uppercase tracking-wider text-white transition-colors hover:border-primary", open ? "border-primary" : "border-white/15")}>
         <NetSignal status={status} online={online} browsers={browsers} onHover={setOnIcon} />
         {online ? t("Online") : t("Local")} ({players})
       </button>
@@ -142,8 +144,27 @@ export function LobbySwitcher({ mode, status, browsers, roomId, players, open, o
   )
 }
 
-// ---------- the panel ----------
-export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices, meName, meLook, onClose, onMode, onAdd, onAddBot, onBot, onBotLevel, friends, onRemove, onAssign, onEditor, onRename, onAvatar }: {
+// ---------- the unified panel ----------
+export type LobbyPanelTab = "lobby" | "amigos" | "perfil" | "vestiario"
+
+const PANEL_TABS: { id: Exclude<LobbyPanelTab, "lobby">; label: string }[] = [
+  { id: "amigos", label: msg("Amigos") },
+  { id: "perfil", label: msg("Perfil") },
+  { id: "vestiario", label: msg("Vestiário") },
+]
+
+export type VestiarioTabProps = {
+  key: string
+  look: ChickenLook
+  savedLook: ChickenLook
+  onChange: (look: ChickenLook) => void
+  admin?: boolean
+  editor?: BodyEdit
+}
+
+export function PlayersPanel({ tab, onTab, lobby, link, seats, connecting, onPublic, devices, meName, meLook, onGlobe, globeOpen = false, onClose, onMode, onAdd, onAddBot, onBot, onBotLevel, friends, profile, vest, onRemove, onAssign, onEditor, onRename, onAvatar }: {
+  tab: LobbyPanelTab
+  onTab: (tab: LobbyPanelTab) => void
   lobby: LobbyState
   // the invite link: this Pátio and, online, its room
   link: string
@@ -159,6 +180,8 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
   meName: string | null
   // the first local player's look (the vestiário's, from the central configuration's draft)
   meLook: ChickenLook
+  onGlobe?: () => void
+  globeOpen?: boolean
   onClose: () => void
   onMode: (mode: LobbyMode) => void
   onAdd: () => void
@@ -167,8 +190,11 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
   // the Bot column's click: off → follow → musical → damage → off; and the level beside it, 1 to 5 and round
   onBot: (playerId: string) => void
   onBotLevel: (playerId: string) => void
-  // the Amigos tab: the Friends list, where each friend is called into this lobby; rendered only while it is open
+  // the Amigos and Perfil tabs: rendered only while each tab is open
   friends: () => React.ReactNode
+  profile: () => React.ReactNode
+  // the Vestiário tab: edits the selected local player's look inside the same panel
+  vest: VestiarioTabProps
   onRemove: (playerId: string) => void
   onAssign: (device: InputDeviceId, playerId: string) => void
   onEditor: (playerId: string, on: boolean) => void
@@ -183,9 +209,14 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
   const present = new Set(devices)
   const full = localPlayers(lobby).length >= LOCAL_MAX
   const [note, setNote] = useState<string | null>(null)
-  // the Amigos tab takes the place of the players' list; the panel always opens on the players
-  const [friendsTab, setFriendsTab] = useState(false)
+  const [bodyEditing, setBodyEditing] = useState(false)
+  useEffect(() => { setBodyEditing(false) }, [vest.key])
+  const vestDirty = !sameChickenLook(vest.look, vest.savedLook)
   const nameOf = (p: LobbyPlayer) => (p.id === me?.id && meName ? meName : p.name)
+  const pickMode = (m: LobbyMode) => {
+    if (tab !== "lobby") onTab("lobby")
+    if (m !== lobby.mode) onMode(m)
+  }
 
   const copyLink = async () => {
     try {
@@ -196,27 +227,104 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
     }
   }
 
+  const panelLabel = tab === "vestiario" ? t("Vestiário") : tab === "perfil" ? t("Perfil") : tab === "amigos" ? t("Amigos") : t("Players e lobby")
+
   return (
     <FloatingPanel
       id="patio-players"
-      aria-label={t("Players e lobby")}
-      initial={(vw, vh) => { const w = Math.min(720, vw - 24); return { x: Math.max(12, (vw - w) / 2), y: 64, w, h: Math.min(460, vh - 80) } }}
+      aria-label={panelLabel}
+      initial={(vw, vh) => { const w = Math.min(740, vw - 24); return { x: Math.max(12, (vw - w) / 2), y: 64, w, h: Math.min(640, vh - 88) } }}
       minW={300}
+      minH={320}
       className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
     >
-      <div data-drag-handle className="flex shrink-0 items-start gap-2 border-b border-white/10 px-3 py-2.5 sm:gap-3 sm:px-4">
-        {/* the controls wrap onto another line when they do not fit; the close button never leaves the corner */}
-        <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-3">
-          <ModeSwitch mode={lobby.mode} onChange={onMode} />
-          <button type="button" aria-pressed={friendsTab} onClick={() => setFriendsTab(v => !v)} className={cn("h-[30px] rounded-md border px-3 transition-colors hover:border-primary hover:text-white", friendsTab ? "border-primary bg-primary/15 text-white" : "border-white/15 text-[#b9c7b9]")}>{t("Amigos")}</button>
-          <span className="ml-auto text-[#93a79a]" title={seats ? t("Navegadores no lobby") : t("Players locais neste computador")}>{seats ? `${seats.used}/${seats.max}` : `${localPlayers(lobby).length}/${LOCAL_MAX}`}</span>
+      <div data-drag-handle className="flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-2.5 sm:gap-3 sm:px-4">
+        {/* single-row tab strip that scrolls sideways on narrow screens; corner buttons stay pinned */}
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-2">
+          <ModeSwitch mode={lobby.mode} active={tab === "lobby"} onPick={pickMode} />
+          <nav role="tablist" aria-label={t("Painel")} className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {PANEL_TABS.map(({ id, label }) => (
+              <button
+                key={id}
+                id={`patio-hub-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => onTab(id)}
+                className={cn(
+                  "h-8 shrink-0 whitespace-nowrap rounded-md border px-3 transition-colors hover:border-primary hover:text-white",
+                  tab === id ? "border-primary bg-primary/15 text-white" : "border-white/15 text-[#b9c7b9]",
+                )}
+              >
+                {t(label)}
+              </button>
+            ))}
+          </nav>
+          {tab === "lobby" && (
+            <span className="ml-auto shrink-0 pl-1 text-[#93a79a]" title={seats ? t("Navegadores no lobby") : t("Players locais neste computador")}>
+              {seats ? `${seats.used}/${seats.max}` : `${localPlayers(lobby).length}/${LOCAL_MAX}`}
+            </span>
+          )}
+          {tab === "vestiario" && vest.admin && vest.editor && (
+            <button
+              type="button"
+              aria-pressed={bodyEditing}
+              onClick={() => setBodyEditing(v => !v)}
+              className={cn("ml-auto h-8 shrink-0 rounded-md border px-3 transition-colors", bodyEditing ? "border-[#4cc9f0] text-[#4cc9f0]" : "border-white/15 text-[#93a79a] hover:border-primary hover:text-white")}
+            >
+              {t("Boneco")}
+            </button>
+          )}
+          {tab === "vestiario" && vestDirty && (
+            <span className={cn("shrink-0 rounded-full border border-amber-300/50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-300", !(vest.admin && vest.editor) && "ml-auto")}>
+              {t("rascunho")}
+            </span>
+          )}
         </div>
-        <button type="button" aria-label={t("Fechar")} onClick={onClose} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
+        <div className="flex shrink-0 items-center gap-2">
+          {onGlobe && (
+            <button
+              type="button"
+              aria-label={t("Voltar ao globo")}
+              aria-haspopup="dialog"
+              aria-expanded={globeOpen}
+              title={t("Voltar ao globo")}
+              onClick={onGlobe}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 text-white transition-colors hover:border-primary hover:bg-primary/15"
+            >
+              <GlobeGridIcon maskId="patio-lobby" className="h-4 w-4" />
+            </button>
+          )}
+          <button type="button" aria-label={t("Fechar")} onClick={onClose} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
+        </div>
       </div>
       {connecting && <p className="shrink-0 border-b border-amber-300/20 bg-amber-300/5 px-4 py-2 text-amber-200">{t("Conectando ao modo online…")}</p>}
 
-      {friendsTab && <div className="min-h-0 flex-1 overflow-auto p-4 font-sans text-base text-white">{friends()}</div>}
-      <div className={cn("min-h-0 flex-1 overflow-auto", friendsTab && "hidden")}>
+      {tab === "amigos" && (
+        <div role="tabpanel" aria-labelledby="patio-hub-tab-amigos" className="min-h-0 flex-1 overflow-auto p-4 font-sans text-base text-white">
+          {friends()}
+        </div>
+      )}
+      {tab === "perfil" && (
+        <div role="tabpanel" aria-labelledby="patio-hub-tab-perfil" className="min-h-0 flex-1 overflow-auto p-4 font-sans text-base text-white">
+          {profile()}
+        </div>
+      )}
+      {tab === "vestiario" && (
+        <div role="tabpanel" aria-labelledby="patio-hub-tab-vestiario" className="flex min-h-0 flex-1 flex-col">
+          <ChickenVestiarioBody
+            key={vest.key}
+            look={vest.look}
+            savedLook={vest.savedLook}
+            onChange={vest.onChange}
+            admin={vest.admin}
+            editor={vest.editor}
+            editing={bodyEditing}
+          />
+        </div>
+      )}
+      {tab === "lobby" && (
+      <div role="tabpanel" aria-label={t("Lobby")} className="min-h-0 flex-1 overflow-auto">
         <table className="w-full border-separate border-spacing-0 text-left">
           <thead className="sticky top-0 z-10 bg-[#101713] text-[10px] uppercase tracking-wider text-[#93a79a]">
             <tr>
@@ -308,7 +416,7 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
             })}
             <AddRow span={columns.length + 4} label={t("Add local player")} onClick={onAdd} disabled={full} />
             <AddRow span={columns.length + 4} label={t("Add bot")} onClick={onAddBot} disabled={full} />
-            <AddRow span={columns.length + 4} label={t("Invite from my friends")} onClick={() => setFriendsTab(true)} />
+            <AddRow span={columns.length + 4} label={t("Invite from my friends")} onClick={() => onTab("amigos")} />
             <AddRow span={columns.length + 4} label={t("Copy invite link")} onClick={() => void copyLink()} />
             {/* online: the owner lists the lobby for everyone or keeps it for invites only */}
             {seats && (
@@ -326,7 +434,8 @@ export function PlayersPanel({ lobby, link, seats, connecting, onPublic, devices
           </tbody>
         </table>
       </div>
-      {!friendsTab && (note || full) && (
+      )}
+      {tab === "lobby" && (note || full) && (
         <p className="shrink-0 border-t border-white/10 px-4 py-2 text-[10px] leading-relaxed text-[#93a79a]">
           {note ?? t("Até {max} players locais neste computador.", { max: LOCAL_MAX })}
         </p>
@@ -370,13 +479,41 @@ function AddRow({ span, label, onClick, disabled }: { span: number; label: strin
   )
 }
 
-function ModeSwitch({ mode, onChange }: { mode: LobbyMode; onChange: (mode: LobbyMode) => void }) {
+function ModeSwitch({ mode, active, onPick }: { mode: LobbyMode; active: boolean; onPick: (mode: LobbyMode) => void }) {
   const t = useT()
   return (
-    <div role="radiogroup" aria-label={t("Lobby")} className="inline-flex rounded-md border border-white/15 p-0.5">
-      {(["local", "online"] as const).map(m => (
-        <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => onChange(m)} className={cn("h-7 rounded px-3 capitalize", mode === m ? "bg-primary font-bold text-[#05060c]" : "text-[#b9c7b9] hover:text-white")}>{m === "local" ? t("Local") : t("Online")}</button>
-      ))}
+    <div
+      role="radiogroup"
+      aria-label={t("Lobby")}
+      className={cn(
+        "group inline-flex h-8 shrink-0 items-center rounded-md border p-0.5 transition-colors hover:border-primary",
+        active ? "border-primary" : "border-white/15",
+      )}
+    >
+      {(["local", "online"] as const).map(m => {
+        const selected = mode === m
+        return (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onPick(m)}
+            className={cn(
+              "h-full rounded-[4px] px-3 capitalize transition-colors",
+              selected
+                ? active
+                  ? "bg-primary font-bold text-[#05060c]"
+                  : "bg-primary/20 font-bold text-[#b9c7b9] group-hover:text-white"
+                : active
+                  ? "text-[#b9c7b9] hover:text-white"
+                  : "text-[#b9c7b9] group-hover:text-white",
+            )}
+          >
+            {m === "local" ? t("Local") : t("Online")}
+          </button>
+        )
+      })}
     </div>
   )
 }

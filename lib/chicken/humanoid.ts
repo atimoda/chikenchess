@@ -3,6 +3,7 @@
 // one curve through the joint. One skeleton with two tables of measures (adult, child); a zombie is the same person
 // with another base pose and art. Rig units as the chicken's: feet at y = 0, up is negative, facing +x. F is the near
 // limb (drawn in front), B the far one. Pure: the engine (engine.ts) poses and draws it, the Vestiário shows it at rest.
+import { HUMAN_LOOK_UP, lookUpPivot, turnUp, type LookUp } from './look-up'
 import type { ChickenArtVariant, ChickenSlot } from './look-art'
 import { msg } from '../i18n'
 
@@ -282,7 +283,7 @@ export type HumanFoot = { x: number; y: number; pitch: number }
 // arm: `a` from hanging straight down (forward is positive) and the elbow's bend `b` (degrees); or `to`: the point
 // (rig units) its hand goes to, the elbow bending to reach it
 export type HumanArm = { a: number; b: number; to?: P | null }
-export type HumanPose = { rootLift: number; hipDx: number; hipDrop: number; lean: number; head: number; footF: HumanFoot; footB: HumanFoot; armF: HumanArm; armB: HumanArm }
+export type HumanPose = { lookUp?: LookUp; rootLift: number; hipDx: number; hipDrop: number; lean: number; head: number; footF: HumanFoot; footB: HumanFoot; armF: HumanArm; armB: HumanArm }
 export type HumanJoints = {
   pelvis: P; neck: P; head: P; headDeg: number; leanDeg: number; mouth: P
   hipF: P; kneeF: P; ankleF: P; pitchF: number; hipB: P; kneeB: P; ankleB: P; pitchB: number
@@ -320,6 +321,12 @@ export function humanSolve(sk: HumanSkel, pose: HumanPose): HumanJoints {
   const head: P = [neck[0] + Math.sin(hA) * hd + sk.headR * 0.1, neck[1] - Math.cos(hA) * hd]
   const c = Math.cos(hA), s = Math.sin(hA), mx = MOUTH[0] * sk.headR, my = MOUTH[1] * sk.headR
   const J = { pelvis: pel, neck, head, headDeg: hA / RAD, leanDeg: pose.lean, mouth: [head[0] + mx * c - my * s, head[1] + mx * s + my * c] } as HumanJoints
+  if (pose.lookUp?.angle) {
+    const pivot = lookUpPivot('hum', pose.lookUp, neck)
+    J.head = turnUp(J.head, pivot, pose.lookUp.angle)
+    J.mouth = turnUp(J.mouth, pivot, pose.lookUp.angle)
+    J.headDeg -= pose.lookUp.angle
+  }
   const sh: P = [neck[0] - up[0] * sk.shoulderDrop, neck[1] - up[1] * sk.shoulderDrop]
   for (const k of ['F', 'B'] as const) {
     const f = feet[k], hip: P = [pel[0] + hipX[k], pel[1]]
@@ -541,10 +548,10 @@ export function humanStatePose(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, m: Hum
   const arms = (f: [number, number], b: [number, number]) => z ? { armF: base.armF, armB: base.armB } : { armF: { a: f[0], b: f[1] }, armB: { a: b[0], b: b[1] } }
   const P = (o: Partial<HumanPose>): HumanPose => ({ ...base, ...o })
   switch (m.state) {
-    case 'lookUp': return P({ head: base.head - 24, lean: base.lean - 3 })
+    case 'lookUp': return P({ lookUp: HUMAN_LOOK_UP })
     case 'crouch': return P({ hipDrop: 38 * k, lean: 22, head: -10, footF: foot(10 * k), footB: foot(-12 * k), ...arms([24, 58], [34, 56]) })
     case 'brood': return P({ hipDrop: 36 * k, lean: 8, head: -4, footF: foot(33 * k), footB: foot(-33 * k), ...arms([-28, 118], [-28, 118]) })
-    case 'shock': return P({ hipDrop: 46 * k, lean: 26, head: -14, footF: foot(14 * k), footB: foot(-18 * k), ...arms([-50, 30], [-40, 34]) })
+    case 'shock': return P({ hipDrop: 55 * k, lean: 26, head: -14, footF: foot(14 * k), footB: foot(-18 * k), ...arms([-50, 30], [-40, 34]) })
     case 'slide': return P({ hipDrop: 44 * k, lean: -20, head: 12, footF: foot(58 * k, 0, -18), footB: foot(4 * k, 0, 0), ...arms([-40, 20], [60, 30]) })
     case 'seat': return P({ hipDrop: 40 * k, lean: -3, footF: foot(40 * k), footB: foot(32 * k), ...arms([30, 50], [36, 46]) })
     case 'cling': return P({ hipDrop: 36 * k, lean: clamp(m.tilt, -70, 70) + 10, head: -6, footF: foot(12 * k), footB: foot(-14 * k), ...arms([70, 30], [84, 24]) })
@@ -561,6 +568,16 @@ export function humanStatePose(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, m: Hum
   }
   return base
 }
+// Keep the walking feet and arm gestures of the current pose. In the air the ankles can
+// tuck right up or reach the full length of the leg, including on a child's skeleton.
+export function humanJumpPose(sk: HumanSkel, base: HumanPose, phase: 'superPrepare' | 'fold' | 'stretch'): HumanPose {
+  const k = lenK(sk)
+  if (phase === 'superPrepare') return { ...base, hipDrop: base.hipDrop + 10 * k }
+  if (phase === 'fold') return { ...base, hipDrop: 0, footF: foot(12 * k, 65 * k, 40), footB: foot(-18 * k, 58 * k, 55) }
+  const lift = sk.thigh + sk.shin + sk.ankle - sk.hip + 3 * k
+  return { ...base, hipDrop: 0, rootLift: lift, footF: foot(7 * k, 2 * k, 28), footB: foot(-20 * k, 4 * k, 38) }
+}
+
 // a pose as numbers, to ease from one to the next
 const flat = (p: HumanPose) => [p.rootLift, p.hipDx, p.hipDrop, p.lean, p.head, p.footF.x, p.footF.y, p.footF.pitch, p.footB.x, p.footB.y, p.footB.pitch, p.armF.a, p.armF.b, p.armB.a, p.armB.b]
 const unflat = (n: number[]): HumanPose => ({ rootLift: n[0], hipDx: n[1], hipDrop: n[2], lean: n[3], head: n[4], footF: foot(n[5], n[6], n[7]), footB: foot(n[8], n[9], n[10]), armF: { a: n[11], b: n[12] }, armB: { a: n[13], b: n[14] } })

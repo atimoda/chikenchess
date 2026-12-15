@@ -66,10 +66,12 @@ import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_OPTIONS, MI
 import { defaultGoldBird } from "@/lib/pigchicken/gold-bird"
 import { GoldBirdFields, GoldBirdThumb } from "./gold-bird-fields"
 import { TractorFields, TractorThumb } from "./tractor-fields"
+import { MonkeyBarsFields, MonkeyBarsThumb, SeesawFields, SeesawThumb, SlideFields, SlideThumb, SwingFields, SwingThumb } from "./playground-fields"
 import { FireworkFields, FireworkLauncherFields, FireworkThumb } from "./firework-fields"
 import { FIREWORK_PRESETS } from "@/lib/pigchicken/fireworks"
 import { queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 import { defaultTractor } from "@/lib/pigchicken/tractor"
+import { defaultMonkeyBars, defaultSeesaw, defaultSlide, defaultSwing, isPlaygroundElement, swingWidthForCount } from "@/lib/pigchicken/playground"
 import { KitThumb, MatchActionField, MatchManagerFields, MatchThumb, TeamField } from "./soul-match-fields"
 import { MATCH_TEAMS, defaultMatchRules } from "@/lib/pigchicken/soul-match"
 import { BASE_KITS, BASE_KIT_HINT, BASE_KIT_LABEL, LOBBY_KITS, LOBBY_KIT_DEFS, lobbyTakesBirths, matchKit, matchKitBox, type MatchKit } from "@/lib/pigchicken/match-kits"
@@ -722,7 +724,7 @@ function PowerFields({ el, power, onChange, linking = false, onLinking, backdrop
 function LayersPanel({ el, onChange, onClose }: { el: LayoutElement; onChange: (el: LayoutElement) => void; onClose: () => void }) {
   const tr = useT()
   return (
-    <FloatingPanel id="patio-layers" overDock aria-label={tr("Camada e colisões")} initial={vw => ({ x: Math.max(12, vw - 312), y: 64, w: 300, h: 470 })} minW={240} minH={200} bodyClassName="gap-field p-4" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+    <FloatingPanel id="patio-layers" overDock aria-label={tr("Camada e colisões")} initial={vw => ({ x: Math.max(12, vw - 312), y: 64, w: 300, h: 470 })} minW={240} minH={200} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
       <div data-drag-handle className="mb-2.5 flex shrink-0 items-center gap-2">
         <h2 className="flex-1 text-sm text-white">{tr("Camada · {label}", { label: elementLabel(el) })}</h2>
         <button type="button" aria-label={tr("Fechar")} onClick={onClose} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
@@ -772,7 +774,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
   const endSlider = () => { sliderGesture.current++ }
   const bounce = el.params.trampoline
   return (
-    <FloatingPanel id="patio-edit" overDock aria-label={tr("Editar elemento")} initial={vw => ({ x: Math.max(12, vw - 352), y: 64, w: 340, h: 380 })} minW={260} minH={200} bodyClassName="gap-field p-4" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+    <FloatingPanel id="patio-edit" overDock aria-label={tr("Editar elemento")} initial={vw => ({ x: Math.max(12, vw - 352), y: 64, w: 340, h: 380 })} minW={260} minH={200} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
       <div data-drag-handle className="mb-2.5 flex shrink-0 items-center gap-2">
         <h2 className="flex-1 text-sm text-white">{tr("Editar · {label}", { label: elementLabel(el) })}</h2>
         {onDelete && el.kind !== "entry" && !el.locked && <button type="button" aria-label={tr("Excluir")} title={tr("Excluir (Del)")} onClick={onDelete} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 hover:border-red-400 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>}
@@ -920,6 +922,25 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
         />
       )}
       {el.kind === "tractor" && <TractorFields tractor={el.params.tractor ?? defaultTractor()} onEnd={endSlider} onChange={(tractor, step) => set({ tractor }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "swing" && (
+        <SwingFields
+          swing={el.params.swing ?? defaultSwing()}
+          onEnd={endSlider}
+          onChange={(swing, step) => {
+            const prevCount = (el.params.swing ?? defaultSwing()).count
+            if (swing.count !== prevCount) {
+              const nextW = swingWidthForCount(swing.count)
+              const cx = el.x + el.w / 2
+              onChange({ ...el, x: cx - nextW / 2, w: nextW, params: { ...el.params, swing } }, step && `${step}:${editSession}:${sliderGesture.current}`)
+            } else {
+              set({ swing }, step && `${step}:${editSession}:${sliderGesture.current}`)
+            }
+          }}
+        />
+      )}
+      {el.kind === "seesaw" && <SeesawFields seesaw={el.params.seesaw ?? defaultSeesaw()} onChange={seesaw => set({ seesaw })} />}
+      {el.kind === "slide" && <SlideFields slide={el.params.slide ?? defaultSlide()} onChange={slide => set({ slide })} />}
+      {el.kind === "monkeybars" && <MonkeyBarsFields monkeybars={el.params.monkeybars ?? defaultMonkeyBars()} onChange={monkeybars => set({ monkeybars })} />}
       {el.kind === "firework" && (
         <FireworkLauncherFields
           launcher={el.params.firework ?? FIREWORK_PRESETS.launcher()}
@@ -1350,6 +1371,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Jogos"), items: [{ key: "chesstable", kind: "chesstable", label: ELEMENT_DEFS.chesstable.label }] },
   { group: msg("Almas"), items: [{ key: "goldbird", kind: "goldbird", label: ELEMENT_DEFS.goldbird.label }] },
   { group: msg("Veículos"), items: [{ key: "tractor", kind: "tractor", label: ELEMENT_DEFS.tractor.label }] },
+  { group: msg("Parquinho"), items: (["swing", "seesaw", "slide", "monkeybars"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
   { group: msg("Efeitos"), items: [{ key: "firework", kind: "firework", label: ELEMENT_DEFS.firework.label }] },
   { group: msg("Partida"), items: (["matchmanager", "matchbutton", "teamsign", "soulnest"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
   { group: msg("Lobbies e bases prontos"), items: [
@@ -1415,6 +1437,10 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "text") return <span aria-hidden="true" className="flex h-7 w-11 items-center justify-center font-bold text-[15px] tracking-tight text-[#f4f1e6]">Aa</span>
   if (entry.kind === "goldbird") return <GoldBirdThumb />
   if (entry.kind === "tractor") return <TractorThumb />
+  if (entry.kind === "swing") return <SwingThumb />
+  if (entry.kind === "seesaw") return <SeesawThumb />
+  if (entry.kind === "slide") return <SlideThumb />
+  if (entry.kind === "monkeybars") return <MonkeyBarsThumb />
   if (entry.kind === "firework") return <FireworkThumb />
   if (entry.kind === "matchmanager" || entry.kind === "matchbutton" || entry.kind === "teamsign" || entry.kind === "soulnest") return <MatchThumb kind={entry.kind} />
   if (entry.kind === "chesstable") return <span aria-hidden="true" className="relative block h-8 w-12">
@@ -1621,7 +1647,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       const el = createElement(drag.entry.kind, p.x, p.y, drag.entry.params)
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
-      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "tractor" || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
+      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "tractor" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
       if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)
       // postes and torres in their model's proportions, planted on the floor under where they were dropped
@@ -1660,10 +1686,22 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
             <span aria-hidden className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full transition-all", active ? "left-[18px] bg-[#101713]" : "left-0.5 bg-[#b9c7b9]")} />
           </button>
           <span className="flex-1" />
-          {docked ? DOCK_SIDES.map(({ side, label, Icon }) => (
-            <button key={side} type="button" className={cn(TOOL, dockSide === side && "border-[#ffd166] text-white")} onClick={() => setDockSide(side)} aria-pressed={dockSide === side}
-              title={dockSide === side ? tr("Soltar o painel (flutuante)") : tr("Fixar o painel {label}", { label: tr(label) })} aria-label={tr("Fixar o painel {label}", { label: tr(label) })}><Icon className="h-4 w-4" /></button>
-          )) : DOCK_SIDES.filter(d => d.side === dockSide).map(({ side, label, Icon }) => (
+          {docked ? (
+            <div role="group" aria-label={tr("Fixar o painel")} className="inline-flex h-8 shrink-0 items-stretch divide-x divide-white/15 overflow-hidden rounded-md border border-white/15 bg-[#101713]/95">
+              {DOCK_SIDES.map(({ side, label, Icon }) => {
+                const on = dockSide === side
+                return (
+                  <button key={side} type="button"
+                    className={cn("inline-flex w-8 items-center justify-center transition-colors hover:bg-white/5 hover:text-white", on ? "bg-[#ffd166]/15 text-[#ffd166]" : "text-[#dfe8df]")}
+                    onClick={() => setDockSide(side)} aria-pressed={on}
+                    title={on ? tr("Soltar o painel (flutuante)") : tr("Fixar o painel {label}", { label: tr(label) })}
+                    aria-label={tr("Fixar o painel {label}", { label: tr(label) })}>
+                    <Icon className="h-4 w-4" />
+                  </button>
+                )
+              })}
+            </div>
+          ) : DOCK_SIDES.filter(d => d.side === dockSide).map(({ side, label, Icon }) => (
             <button key={side} type="button" className={TOOL} onClick={() => setDockSide(side)} aria-pressed={false}
               title={tr("Fixar o painel {label}", { label: tr(label) })} aria-label={tr("Fixar o painel {label}", { label: tr(label) })}><Icon className="h-4 w-4" /></button>
           ))}
@@ -1671,8 +1709,8 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
           <button type="button" className={TOOL} disabled={!canRedo} onClick={redo} title={tr("Refazer (Ctrl+Shift+Z)")} aria-label={tr("Refazer")}><Redo2 className="h-4 w-4" /></button>
           <button type="button" className={TOOL} onClick={onClose} title={tr("Sair do modo editor (=)")} aria-label={tr("Sair do modo editor")}><X className="h-4 w-4" /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto pb-3 pt-2">
-          <div className="mx-4 flex flex-wrap gap-1.5">
+        <div className="min-h-0 flex-1 overflow-y-auto pb-3 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden">
+          <div className="flex flex-wrap gap-1.5 border-b border-white/10 px-4 pb-2.5">
             {tabs.map(({ key, label, title, icon: Icon, on }) => (
               <button key={key} type="button" className={cn(TOOL, "h-8 w-auto gap-1.5 px-2", on && "border-primary text-primary")} title={tr(title)}
                 aria-pressed={on} onClick={() => choose(key)}><Icon size={16} /> {tr(label)}</button>
@@ -1763,7 +1801,7 @@ function SceneZonePanel({ scene, zones, onChange, onReset, onClose }: { scene: n
   // the fields start over only on Voltar ao padrão (not on the first edit, which would lose what is being typed)
   const [resets, setResets] = useState(0)
   return (
-    <FloatingPanel id="patio-scene-zone" overDock aria-label={tr("Zona da cena {v}", { v: scene + 1 })} initial={vw => ({ x: Math.max(12, vw - 352), y: 64, w: 340, h: 560 })} minW={260} minH={220} bodyClassName="gap-field p-4" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+    <FloatingPanel id="patio-scene-zone" overDock aria-label={tr("Zona da cena {v}", { v: scene + 1 })} initial={vw => ({ x: Math.max(12, vw - 352), y: 64, w: 340, h: 560 })} minW={260} minH={220} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
       <div data-drag-handle className="mb-2.5 flex items-center gap-2">
         <h2 className="flex-1 text-sm text-white">{tr("Zona da cena")} {scene + 1}</h2>
         <button type="button" className={TOOL} onClick={onClose} title={tr("Fechar")} aria-label={tr("Fechar")}><X className="h-4 w-4" /></button>
