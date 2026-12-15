@@ -32,7 +32,8 @@ import { factoryTune, tonicNote, tuneSemis } from './vuvuzela'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
 import type { WeaponSound } from './sfx'
 import { RACK_ITEM_START, rackRefillLimit, rackRespawnDelay } from './racks'
-import { glideMirror, isSharedTarget, netIdFor, type NetHit, type NetShot } from './net-world'
+import { EnemyEffects } from './enemy-effects'
+import { type FoeChange, glideMirror, isSharedTarget, netIdFor, type NetHit, type NetShot } from './net-world'
 import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type NetGive, type NetSoulWho, type NetTake, type SoulMirror } from './net-souls'
 import { hordeBody, type HordeBody } from '../chicken/humanoid-horde'
 import { ALIEN_DEATH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
@@ -490,6 +491,7 @@ export function createCombat() {
   const pressedAliens: { cfg?: AlienHordeConfig; y: number }[] = []
   // what the horde buttons in Modo switch call in this step (the Pátio calls them where the player is, like a press)
   const autoSpawns: { what: 'aliens' | 'zombies'; n: number; cfg?: AlienHordeConfig; y?: number }[] = []
+  const enemyEffects = new EnemyEffects()
   const kills = { aliens: 0, zombies: 0, bites: 0, undead: 0 }
   let view = { l: 0, r: 1280 }
   // the Pátio (its sides and its ceiling): the birds flying away are gone only once out of it (the Parquinho says it)
@@ -1268,7 +1270,7 @@ export function createCombat() {
     if (t.mirror && reportHit && t.net !== undefined) {
       t.flash = 0.12
       addText(x, y - 10, String(Math.round(damage)), t.kind === 'undead' ? '#c9ced6' : '#ffd166')
-      burst(x, y, 5, t.kind === 'zombie' ? '#7a9a3a' : t.kind === 'undead' ? '#9aa0a8' : '#ffd166', 160, 2)
+      if (t.kind !== 'zombie') burst(x, y, 5, t.kind === 'undead' ? '#9aa0a8' : '#ffd166', 160, 2)
       reportHit({ id: t.net, d: damage, px: pushX, x, y })
       return
     }
@@ -1278,7 +1280,8 @@ export function createCombat() {
     damage *= 1 - (t.shield ?? 0)
     t.hp -= damage; t.flash = 0.12; t.wobble = Math.sign(pushX || 1) * 0.35; t.vx += pushX
     addText(x, y - 10, String(Math.round(damage)), '#ffd166')
-    burst(x, y, 5, t.kind === 'zombie' ? '#7a9a3a' : '#ffd166', 160, 2)
+    if (t.kind === 'zombie') enemyEffects.bleed(t, x, y, pushX)
+    else burst(x, y, 5, '#ffd166', 160, 2)
     if (t.kind === 'zombie' && t.hp > 0 && t.state !== 'attack') { t.state = 'hurt'; t.animT = 0 }
     if (t.hp > 0) return
     leavePiks(t, 'killed')
@@ -1289,7 +1292,7 @@ export function createCombat() {
       playNotes(deathNotes(deathSoundsFor(t.data).physical, music.chord(true), music.secondsPerBeat()), 'chip')
       spawnUndead(t, pushX, by)
     } else if (t.kind === 'zombie') {
-      t.state = 'dead'; t.animT = 0; t.deadT = ZOMBIE_TIMES.dead + ZOMBIE_TIMES.fade; kills.zombies++; sound('zombieDie', null)
+      t.state = 'dead'; t.animT = 0; t.deadT = ZOMBIE_TIMES.dead; kills.zombies++; sound('zombieDie', null)
     }
   }
 
@@ -1757,14 +1760,18 @@ export function createCombat() {
     })
   }
   // weapons wear it down; at zero it is gone for good
+  function breakUndead(t: Target) {
+    if ((t.data as UndeadState).bird) burst(t.x, t.y - t.h / 2, 20, '#8d9096', 240, 4)
+    else enemyEffects.shatter(t)
+    sound('alienDie', null)
+  }
   function hurtUndead(t: Target, damage: number, x: number, y: number) {
     t.hp -= damage; t.flash = 0.12
     addText(x, y - 10, String(Math.round(damage)), '#c9ced6')
     burst(x, y, 5, '#9aa0a8', 150, 2)
     if (t.hp > 0) return
     t.deadT = 0.3; kills.undead++
-    burst(t.x, t.y - t.h / 2, 20, '#8d9096', 240, 4)
-    sound('alienDie', null)
+    breakUndead(t)
   }
   // notes fill an undead's bar: full, it comes back as an undead bird with eyes in the note's colour, singing its
   // phrase in minor (or diminished)
@@ -4495,7 +4502,7 @@ export function createCombat() {
     get converted() { return conv },
     setMusicOut(o: MusicOut) { out = o },
     setQuantize(v: boolean) { quantizeAll = v },
-    bullets, thrown, targets, pickups, sparks, texts, racks, chests, seats,
+    bullets, thrown, targets, pickups, sparks, texts, racks, chests, seats, enemyEffects,
     // the fixed instrument the current player sits at (null: none), the free one they are next to, and getting up
     get seated() { return seated?.seat ?? null },
     get seatNear() { return seatNear.get(active) ?? null },
@@ -4669,14 +4676,17 @@ export function createCombat() {
       return true
     },
     // what a follower plays on its own screen when the owner's enemy dies, turns into a bird / a person, comes back
-    netChange(t: Target, change: 'die' | 'convert' | 'zombieDie' | 'undeadDie' | 'bird') {
+    netChange(t: Target, change: FoeChange) {
       if (change === 'die') {
         const color = (t.data as { color?: string } | undefined)?.color ?? '#ffffff'
         burst(t.x, t.y - t.h / 2, 24, color, 260, 5); sound('alienDie', null)
         playNotes(deathNotes(deathSoundsFor(t.data).physical, music.chord(true), music.secondsPerBeat()), 'chip')
       } else if (change === 'convert') convert(t)
-      else if (change === 'zombieDie') sound('zombieDie', null)
-      else if (change === 'undeadDie') { burst(t.x, t.y - t.h / 2, 20, '#8d9096', 240, 4); sound('alienDie', null) }
+      else if (change === 'zombieHit' || change === 'zombieDie') {
+        enemyEffects.bleed(t)
+        if (change === 'zombieDie') sound('zombieDie', null)
+      } else if (change === 'zombieRest') enemyEffects.rest(t)
+      else if (change === 'undeadDie') breakUndead(t)
       else { burst(t.x, t.y - t.h / 2, 16, (t.data as UndeadState | undefined)?.eye ?? '#ffffff', 200, 4); addText(t.x, t.y - t.h - 50, tr('pássaro morto-vivo!'), '#c9ced6') }
     },
     // ---------- online: the souls flying free (lib/pigchicken/net-souls.ts) ----------
@@ -5518,6 +5528,7 @@ export function createCombat() {
       if (nearSeat) seatNear.set(active, nearSeat); else seatNear.delete(active)
       if (nearSeat && input.grab && !stoodUp && body.state !== 'held' && !body.state.startsWith('portal')) sit(nearSeat)
       if (!world) return
+      enemyEffects.step(frameDt, boxes, groundY, gravityAt, timeAt)
       // the Baús: the lid eases open or shut, the shiver fades and one that closes again does so after its time
       for (const c of chests) {
         c.lid = c.open ? Math.min(1, c.lid + dt * 4) : Math.max(0, c.lid - dt * 3)
@@ -5564,7 +5575,13 @@ export function createCombat() {
       stepFormations(targets.some(t => t.mirror) ? targets.filter(t => !t.mirror) : targets, dt, e, (x, y) => timeAt(x, y))
       for (let i = targets.length - 1; i >= 0; i--) {
         const t = targets[i]
-        if ((t.kind === 'alien' || t.kind === 'zombie') && !t.mirror && !stepEnemy(t, tdt(t), e)) targets.splice(i, 1)
+        if ((t.kind === 'alien' || t.kind === 'zombie') && !t.mirror && !stepEnemy(t, tdt(t), e)) {
+          if (t.kind === 'zombie' && t.state === 'dead') {
+            if (t.blast) { t.x += t.blast.x; t.y += t.blast.y }
+            enemyEffects.rest(t)
+          }
+          targets.splice(i, 1)
+        }
       }
       // the undead: fall, lie, get up and wander, fly as birds (and whistle), leave once the music ends
       targets.push(...pendingUndead.splice(0))

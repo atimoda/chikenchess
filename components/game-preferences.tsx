@@ -11,6 +11,7 @@ import { useT } from "@/lib/i18n"
 import { getServerSimultaneousPulses, getSimultaneousPulses, setSimultaneousPulses, subscribeSimultaneousPulses } from "@/lib/music/pulse-preference"
 import type { PowerDisplay } from "@/hooks/use-power-display"
 import type { ChancePosition } from "@/hooks/use-chance-position"
+import type { CrossfaderPosition } from "@/hooks/use-crossfader-position"
 import type { SpectrogramMode } from "@/hooks/use-spectrogram-mode"
 
 export function GamePreferences({
@@ -22,6 +23,8 @@ export function GamePreferences({
   onSpectrogramModeChange,
   crossfaderSync = true,
   onCrossfaderSyncChange,
+  crossfaderPosition = "board",
+  onCrossfaderPositionChange,
   awardAnimations = true,
   onAwardAnimationsChange,
   onCopyMatchLog,
@@ -35,6 +38,8 @@ export function GamePreferences({
   onSpectrogramModeChange?: (value: SpectrogramMode) => void
   crossfaderSync?: boolean
   onCrossfaderSyncChange?: (value: boolean) => void
+  crossfaderPosition?: CrossfaderPosition
+  onCrossfaderPositionChange?: (value: CrossfaderPosition) => void
   /** Flying eggs and the Best/Worst whistle when a move earns golden eggs. */
   awardAnimations?: boolean
   onAwardAnimationsChange?: (value: boolean) => void
@@ -50,6 +55,7 @@ export function GamePreferences({
   const chanceLabelId = useId()
   const spectrogramLabelId = useId()
   const crossfaderLabelId = useId()
+  const crossfaderPositionLabelId = useId()
   const awardLabelId = useId()
   const [matchLogCopy, setMatchLogCopy] = useState<"idle" | "copied" | "failed">("idle")
   const copyMatchLog = async () => {
@@ -112,6 +118,17 @@ export function GamePreferences({
             className="relative h-6 w-11 shrink-0 cursor-pointer rounded-full border border-white/25 transition-colors data-[checked=true]:bg-green-600 bg-zinc-700"
             data-checked={crossfaderSync}>
             <span className="absolute left-0.5 top-0.5 size-[18px] rounded-full bg-white transition-transform" style={{ transform: crossfaderSync ? "translateX(20px)" : undefined }} />
+          </button>
+        </div>
+        <div className="flex items-center justify-between gap-5 px-2 py-2 border-t border-border/40">
+          <div><div className="text-sm font-medium" id={crossfaderPositionLabelId}>{t("Crossfader position")}</div>
+            <div className="text-xs text-muted-foreground">{crossfaderPosition === "board" ? t("Board's side") : t("Mixer")}</div>
+          </div>
+          <button type="button" role="switch" aria-checked={crossfaderPosition === "board"} aria-labelledby={crossfaderPositionLabelId}
+            onClick={() => onCrossfaderPositionChange?.(crossfaderPosition === "board" ? "mixer" : "board")}
+            className="relative h-6 w-11 shrink-0 cursor-pointer rounded-full border border-white/25 transition-colors data-[checked=true]:bg-green-600 bg-zinc-700"
+            data-checked={crossfaderPosition === "board"}>
+            <span className="absolute left-0.5 top-0.5 size-[18px] rounded-full bg-white transition-transform" style={{ transform: crossfaderPosition === "board" ? "translateX(20px)" : undefined }} />
           </button>
         </div>
         <div className="flex items-center justify-between gap-5 px-2 py-2 border-t border-border/40">

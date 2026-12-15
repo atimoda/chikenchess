@@ -37,6 +37,7 @@ export interface SpectrogramCanvasProps extends React.CanvasHTMLAttributes<HTMLC
   isOn: boolean
   isPlaying: boolean
   origin?: 'bottom' | 'center'
+  orientation?: 'horizontal' | 'vertical'
   mirrored?: boolean
   getFrequencyData?: (data: Uint8Array<ArrayBuffer>) => void
 }
@@ -46,6 +47,7 @@ export function SpectrogramCanvas({
   isOn,
   isPlaying,
   origin = 'bottom',
+  orientation = 'horizontal',
   mirrored = false,
   getFrequencyData,
   className,
@@ -96,49 +98,88 @@ export function SpectrogramCanvas({
       ctx.globalCompositeOperation = "source-over"
 
       const isCenter = origin === 'center'
+      const isVertical = orientation === 'vertical'
+      const centerX = Math.floor(width / 2)
       const centerY = Math.floor(height / 2)
 
       if (isPlaying) {
         if (getFrequencyData) getFrequencyData(dataArrayRef.current)
         else getSfxEngine().getFrequencyData(dataArrayRef.current)
 
-        const bars = 16
-        const barWidth = width / bars
+        const bars = isVertical ? 24 : 16
 
-        for (let i = 0; i < bars; i++) {
-          const binIdx = mirrored ? (bars - 1 - i) : i
-          const firstBin = Math.floor(binIdx * (dataArrayRef.current.length / bars))
-          const lastBin = Math.floor((binIdx + 1) * (dataArrayRef.current.length / bars))
-          let value = 0
-          for (let bin = firstBin; bin < lastBin; bin++) {
-            value = Math.max(value, dataArrayRef.current[bin] || 0)
+        if (isVertical) {
+          const barHeight = height / bars
+          for (let i = 0; i < bars; i++) {
+            const binIdx = mirrored ? (bars - 1 - i) : i
+            const firstBin = Math.floor(binIdx * (dataArrayRef.current.length / bars))
+            const lastBin = Math.floor((binIdx + 1) * (dataArrayRef.current.length / bars))
+            let value = 0
+            for (let bin = firstBin; bin < lastBin; bin++) {
+              value = Math.max(value, dataArrayRef.current[bin] || 0)
+            }
+            const percent = value / 255
+
+            ctx.fillStyle = cityColor
+            if (isCenter) {
+              const barWidth = Math.max(1, percent * (width - 2))
+              const x = Math.floor(centerX - barWidth / 2)
+              ctx.fillRect(
+                x,
+                i * barHeight,
+                barWidth,
+                Math.max(1, barHeight - 1)
+              )
+            } else {
+              const barWidth = percent * width
+              ctx.fillRect(
+                0,
+                i * barHeight,
+                barWidth,
+                Math.max(1, barHeight - 1)
+              )
+            }
           }
-          const percent = value / 255
+        } else {
+          const barWidth = width / bars
+          for (let i = 0; i < bars; i++) {
+            const binIdx = mirrored ? (bars - 1 - i) : i
+            const firstBin = Math.floor(binIdx * (dataArrayRef.current.length / bars))
+            const lastBin = Math.floor((binIdx + 1) * (dataArrayRef.current.length / bars))
+            let value = 0
+            for (let bin = firstBin; bin < lastBin; bin++) {
+              value = Math.max(value, dataArrayRef.current[bin] || 0)
+            }
+            const percent = value / 255
 
-          ctx.fillStyle = cityColor
-          if (isCenter) {
-            const barHeight = Math.max(1, percent * (height - 2))
-            const y = Math.floor(centerY - barHeight / 2)
-            ctx.fillRect(
-              i * barWidth,
-              y,
-              Math.max(1, barWidth - 1),
-              barHeight
-            )
-          } else {
-            const barHeight = percent * height
-            ctx.fillRect(
-              i * barWidth,
-              height - barHeight,
-              Math.max(1, barWidth - 1),
-              barHeight
-            )
+            ctx.fillStyle = cityColor
+            if (isCenter) {
+              const barHeight = Math.max(1, percent * (height - 2))
+              const y = Math.floor(centerY - barHeight / 2)
+              ctx.fillRect(
+                i * barWidth,
+                y,
+                Math.max(1, barWidth - 1),
+                barHeight
+              )
+            } else {
+              const barHeight = percent * height
+              ctx.fillRect(
+                i * barWidth,
+                height - barHeight,
+                Math.max(1, barWidth - 1),
+                barHeight
+              )
+            }
           }
         }
       } else {
         // Flat line
         ctx.fillStyle = cityColor
-        if (isCenter) {
+        if (isVertical) {
+          if (isCenter) ctx.fillRect(centerX, 0, 1, height)
+          else ctx.fillRect(0, 0, 1, height)
+        } else if (isCenter) {
           ctx.fillRect(0, centerY, width, 1)
         } else {
           ctx.fillRect(0, height - 1, width, 1)
@@ -151,7 +192,7 @@ export function SpectrogramCanvas({
     return () => {
       if (animationRef.current) cancelGameFrame(animationRef.current)
     }
-  }, [isOn, isPlaying, cityColor, origin, mirrored, getFrequencyData, frameInterval])
+  }, [isOn, isPlaying, cityColor, origin, orientation, mirrored, getFrequencyData, frameInterval])
 
   return (
     <canvas

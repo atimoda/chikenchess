@@ -7,6 +7,7 @@ const { canUseMatchPower, createMatchPower, permitsPowerMove, permittedPowerMove
 const { makePoweredChess, clonePoweredChess, freezeApplicationError, setPoweredChessPowers, syncPoweredMoveSan, poweredChessSnapshot, restorePoweredChess, stockfishSupportsPosition, moveExposesOwnKing } = loadTs('lib/powered-chess.ts')
 const { analyzePoweredMoves } = loadTs('lib/powered-analysis.ts')
 const { releasedPowers, MULLIGAN_ANIMATION_MS, MULLIGAN_PREVIEW_DURATION_MS, mulliganGhostEaseInOut, getOfflineMulliganPreviewMoves, getOnlineMulliganPreviewMoves } = loadTs('lib/power-presentation.ts')
+const { computeMiniPowerCardLayout, MATCH_POWER_CARD_META } = loadTs('lib/power-card-flight.ts')
 
 test('frozen capture feedback agrees with legality for both teams and en passant', () => {
   for (const [color, targetColor, from, to] of [['w', 'b', 'e4', 'd5'], ['b', 'w', 'e5', 'd4']]) {
@@ -764,4 +765,18 @@ test('A move that leaves the own king under attack is told apart from an impossi
   assert.equal(moveExposesOwnKing(king, 'e1', 'f1'), false)
   // Only the side to move is checked.
   assert.equal(moveExposesOwnKing(pinned, 'd8', 'd2'), false)
+})
+
+test('floating Freeze/Shield mini-card shrinks and stays above mouse/touch pointer within viewport', () => {
+  assert.equal(MATCH_POWER_CARD_META.freeze.cost, 3)
+  assert.equal(MATCH_POWER_CARD_META.shield.cost, 3)
+  const mouse = computeMiniPowerCardLayout(500, 400, 'mouse', 90, 135, 1280, 800)
+  assert.ok(mouse.scale < 0.7 && mouse.visualWidth < 90 && mouse.visualHeight < 135, 'card shrinks noticeably')
+  assert.equal(mouse.centerX, 500)
+  assert.ok(mouse.centerY + mouse.visualHeight / 2 <= 400 - 24, 'bottom of mini-card clears pointer and cursor badge')
+  const touch = computeMiniPowerCardLayout(500, 400, 'touch', 90, 135, 1280, 800)
+  assert.ok(touch.centerY < mouse.centerY, 'touch places the mini-card higher above the finger')
+  const topEdge = computeMiniPowerCardLayout(10, 12, 'mouse', 90, 135, 1280, 800)
+  assert.ok(topEdge.centerX - topEdge.visualWidth / 2 >= 4, 'clamps left edge inside viewport')
+  assert.ok(topEdge.centerY - topEdge.visualHeight / 2 >= 4, 'clamps top edge inside viewport')
 })

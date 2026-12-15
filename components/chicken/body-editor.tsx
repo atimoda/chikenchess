@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { useMemo, useRef, useState } from "react"
 import { RevertToDefaultButton } from "@/components/admin/save-to-game-button"
 import { PatioRange } from "@/components/ui/patio-range"
@@ -7,6 +8,7 @@ import { babyArt } from "@/lib/chicken/baby"
 import { variantClass } from "@/lib/chicken/beast-art"
 import { FRAME_LABEL, frameFor, withFrame, type FrameClass, type FramePose } from "@/lib/chicken/body-frame"
 import type { ChickenConfig } from "@/lib/chicken/config"
+import { ENEMY_VISUALS, type EnemyVisuals } from "@/lib/chicken/enemy-visuals"
 import { HUMAN_GAIT_LABEL, humanIdle, humanSolve, humanSpec, type HumanGaitId } from "@/lib/chicken/humanoid"
 import { LOOK_ART, type ChickenArtSet, type ChickenLook } from "@/lib/chicken/look-art"
 import { LOOK_UP_LIMIT, lookUpPivot, type LookUp } from "@/lib/chicken/look-up"
@@ -16,6 +18,8 @@ import { cn } from "@/lib/utils"
 import { FrameControls, PosePreview } from "./frame-editor"
 import { HUMANOID_VIEW, HumanoidControls, HumanoidPreview } from "./humanoid-editor"
 import { RigPreview } from "./rig-preview"
+
+const EnemyPreview = dynamic(() => import("./enemy-preview"), { ssr: false })
 
 export type BodyEdit = {
   value: ChickenConfig; saved: ChickenConfig; dirty: boolean; saving: boolean; note: string | null
@@ -71,9 +75,32 @@ function LookUpPreview({ cls, look, art, config, onChange }: {
   </RigPreview>
 }
 
+function EnemyControls({ edit }: { edit: BodyEdit }) {
+  const t = useT()
+  const slider = (key: keyof EnemyVisuals) => {
+    const { label, max } = ENEMY_VISUALS[key]
+    const value = edit.value.enemyVisuals[key], saved = edit.saved.enemyVisuals[key]
+    const change = (n: number) => edit.update(c => { c.enemyVisuals[key] = n }, "enemyVisuals:" + key)
+    const display = key === "spray" || key === "pool" ? value + "%"
+      : value === 0 ? (key === "debrisSeconds" ? t("Ao parar") : t("Ao cair"))
+      : value < 60 ? value + " s" : Math.floor(value / 60) + " min" + (value % 60 ? " " + value % 60 + " s" : "")
+    return <PatioRange label={t(label)} min={0} max={max} value={value} display={display}
+      changed={value !== saved} onChange={change} onReset={() => change(saved)} />
+  }
+  return <div className="grid gap-1.5 px-4 py-3.5">
+    <h3 className="text-xs font-semibold text-[#93a79a]">{t("Aliens")}</h3>
+    {slider("debrisSeconds")}
+    <h3 className="mt-2 text-xs font-semibold text-[#93a79a]">{t("Zumbis")}</h3>
+    {slider("bodySeconds")}
+    {slider("spray")}
+    {slider("pool")}
+  </div>
+}
+
 export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: ChickenLook; skin: string }) {
   const t = useT()
   const [cls, setCls] = useState<FrameClass>("hum")
+  const [enemies, setEnemies] = useState(false)
   const [view, setView] = useState(HUMANOID_VIEW)
   const [pose, setPose] = useState<FramePose>("stand")
   const [up, setUp] = useState(false)
@@ -99,40 +126,45 @@ export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: Chicken
   return <div className="@container flex min-h-0 flex-1 flex-col">
     <div className="flex min-h-0 flex-1 flex-col @xl:flex-row">
       <div className="relative h-[32%] shrink-0 border-b border-primary/30 @xl:h-auto @xl:w-[260px] @xl:border-b-0 @xl:border-r">
-        {frames ? <PosePreview key={cls} cls={cls} pose={pose} look={shown} art={art} frames={value.frames} onChange={changeFrames} />
+        {enemies ? <EnemyPreview settings={value.enemyVisuals} /> : frames ? <PosePreview key={cls} cls={cls} pose={pose} look={shown} art={art} frames={value.frames} onChange={changeFrames} />
           : showUp ? <LookUpPreview key={cls} cls={cls} look={shown} art={art} config={value} onChange={setUpValue} />
           : <HumanoidPreview look={shown} view={view} tuning={h} />}
       </div>
       <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div role="radiogroup" aria-label={t("Classe")} className="flex gap-1 overflow-x-auto px-2.5 pt-2">
-            {CLASSES.map(c => <button key={c} type="button" role="radio" aria-checked={cls === c}
-              className={seg(cls === c, different(value.frames[c], saved.frames[c]) || different(value.lookUp[c], saved.lookUp[c]) || (c === "hum" && different(h, old)))}
+            {CLASSES.map(c => <button key={c} type="button" role="radio" aria-checked={!enemies && cls === c}
+              className={seg(!enemies && cls === c, different(value.frames[c], saved.frames[c]) || different(value.lookUp[c], saved.lookUp[c]) || (c === "hum" && different(h, old)))}
               onClick={() => {
+                setEnemies(false)
                 if (c === cls) return
                 setCls(c)
                 if (!frames) { setView({ ...view, tab: "moves" }); setUp(true) }
               }}>{c === "hum" ? t("Humanoide") : t(FRAME_LABEL[c])}</button>)}
+            <button type="button" role="radio" aria-checked={enemies} onClick={() => setEnemies(true)}
+              className={seg(enemies, different(value.enemyVisuals, saved.enemyVisuals))}>{t("Inimigos")}</button>
           </div>
-          <nav role="tablist" aria-label={t("Boneco")} className="flex gap-1 overflow-x-auto border-b border-white/10 px-1 py-2 @md:px-2.5">
-            {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={view.tab === id} disabled={!human && (id === "skel" || id === "faces")}
-              onClick={() => setView({ ...view, tab: id })} className={seg(view.tab === id, changed[id])}>{t(label)}</button>)}
-          </nav>
-          {moving && <div role="radiogroup" aria-label={t("Movimento")} className="grid grid-cols-2 gap-1 px-4 pt-3 @lg:grid-cols-3">
-            {human && GAITS.map(id => <button type="button" role="radio" key={id} aria-checked={!up && view.gait === id}
-              className={seg(!up && view.gait === id, different(h.gaits[id], old.gaits[id]))} onClick={() => { setView({ ...view, gait: id }); setUp(false) }}>{t(HUMAN_GAIT_LABEL[id])}</button>)}
-            <button type="button" role="radio" aria-checked={showUp} onClick={() => setUp(true)} className={seg(showUp, different(setting, original))}>{t("Olhar para cima")}</button>
-          </div>}
-          {frames ? <FrameControls cls={cls} pose={pose} onPose={setPose} frames={value.frames} saved={saved.frames} onChange={changeFrames} />
-            : showUp ? <section className="grid gap-1.5 px-4 py-3.5">
-              <PatioRange label={t("Ângulo")} min={0} max={LOOK_UP_LIMIT} value={setting.angle} display={setting.angle + "°"}
-                changed={setting.angle !== original.angle} onChange={angle => setUpValue({ ...setting, angle })} onReset={() => setUpValue({ ...setting, angle: original.angle })} />
-              <div className="grid gap-1.5 @md:grid-cols-2">
-                {(["x", "y"] as const).map(k => <PatioRange key={k} label={t("Eixo") + " " + k.toUpperCase()} min={-LOOK_UP_LIMIT} max={LOOK_UP_LIMIT} value={setting[k]}
-                  changed={setting[k] !== original[k]} onChange={n => setUpValue({ ...setting, [k]: n })} onReset={() => setUpValue({ ...setting, [k]: original[k] })} />)}
-              </div>
-            </section>
-            : <HumanoidControls edit={{ value: h, saved: old, onChange: n => update(c => { c.humanoid = n }, "humanoid") }} view={view} onView={setView} look={shown} />}
+          {enemies ? <EnemyControls edit={edit} /> : <>
+            <nav role="tablist" aria-label={t("Boneco")} className="flex gap-1 overflow-x-auto border-b border-white/10 px-1 py-2 @md:px-2.5">
+              {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={view.tab === id} disabled={!human && (id === "skel" || id === "faces")}
+                onClick={() => setView({ ...view, tab: id })} className={seg(view.tab === id, changed[id])}>{t(label)}</button>)}
+            </nav>
+            {moving && <div role="radiogroup" aria-label={t("Movimento")} className="grid grid-cols-2 gap-1 px-4 pt-3 @lg:grid-cols-3">
+              {human && GAITS.map(id => <button type="button" role="radio" key={id} aria-checked={!up && view.gait === id}
+                className={seg(!up && view.gait === id, different(h.gaits[id], old.gaits[id]))} onClick={() => { setView({ ...view, gait: id }); setUp(false) }}>{t(HUMAN_GAIT_LABEL[id])}</button>)}
+              <button type="button" role="radio" aria-checked={showUp} onClick={() => setUp(true)} className={seg(showUp, different(setting, original))}>{t("Olhar para cima")}</button>
+            </div>}
+            {frames ? <FrameControls cls={cls} pose={pose} onPose={setPose} frames={value.frames} saved={saved.frames} onChange={changeFrames} />
+              : showUp ? <section className="grid gap-1.5 px-4 py-3.5">
+                <PatioRange label={t("Ângulo")} min={0} max={LOOK_UP_LIMIT} value={setting.angle} display={setting.angle + "°"}
+                  changed={setting.angle !== original.angle} onChange={angle => setUpValue({ ...setting, angle })} onReset={() => setUpValue({ ...setting, angle: original.angle })} />
+                <div className="grid gap-1.5 @md:grid-cols-2">
+                  {(["x", "y"] as const).map(k => <PatioRange key={k} label={t("Eixo") + " " + k.toUpperCase()} min={-LOOK_UP_LIMIT} max={LOOK_UP_LIMIT} value={setting[k]}
+                    changed={setting[k] !== original[k]} onChange={n => setUpValue({ ...setting, [k]: n })} onReset={() => setUpValue({ ...setting, [k]: original[k] })} />)}
+                </div>
+              </section>
+              : <HumanoidControls edit={{ value: h, saved: old, onChange: n => update(c => { c.humanoid = n }, "humanoid") }} view={view} onView={setView} look={shown} />}
+          </>}
         </div>
         <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-white/10 px-2 py-2.5 @md:px-4 @max-md:[&>button]:px-2">
           {edit.note && <span role="status" className="min-w-0 flex-1 text-[11px] text-[#8a9a8a]">{edit.note}</span>}

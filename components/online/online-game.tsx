@@ -54,11 +54,15 @@ import {
 } from "../chessground-board";
 import { GamePreferences } from "../game-preferences";
 import { PowerCardHand } from "../power-card-hand";
+import { PowerTargetingOverlay } from "../power-targeting-overlay";
 import { animateInsufficientEggs, getOnlineMulliganPreviewMoves } from "@/lib/power-presentation";
+import { launchPowerCardFlight, measurePowerCardRect, type ScreenRect } from "@/lib/power-card-flight";
 import { usePowerDisplay } from "@/hooks/use-power-display";
 import { useChancePosition } from "@/hooks/use-chance-position";
 import { useSpectrogramMode } from "@/hooks/use-spectrogram-mode";
 import { useCrossfaderSync } from "@/hooks/use-crossfader-sync";
+import { useCrossfaderPosition } from "@/hooks/use-crossfader-position";
+import { useMatchCrossfader } from "@/hooks/use-match-crossfader";
 import { useAwardAnimations } from "@/hooks/use-award-animations";
 import { useCapturedPiecesScale, useMatchViewport } from "@/hooks/use-match-layout";
 import { CapturedPieces } from "../match/captured-pieces";
@@ -67,6 +71,7 @@ import { CounterAvatar, LetterAvatar, OwnChickenAvatar, PlayerProfileDialog } fr
 import { GameplayTipDialog, useGameplayTip } from "../match/gameplay-tip";
 import { MATCH_HEADER_BUTTON_CLASS, MatchViewControls } from "../match/match-view-controls";
 import { MixerWidget } from "../mixer-widget";
+import { BoardCrossfader } from "../crossfader-control";
 import { MusicSongPanel, MusicSongSections, type SongPanelHover } from "../music-song-panel";
 import { SynthControlPanel } from "../synth-control-panel";
 import { MusicVoiceReadout, MusicTransportReadout } from "../music-playback";
@@ -294,6 +299,7 @@ export function OnlineMatchBoard({
   const [chancePosition, setChancePosition] = useChancePosition();
   const [spectrogramMode, setSpectrogramMode] = useSpectrogramMode();
   const [crossfaderSync, setCrossfaderSync] = useCrossfaderSync();
+  const [crossfaderPosition, setCrossfaderPosition] = useCrossfaderPosition();
   const [awardAnimations, setAwardAnimations] = useAwardAnimations();
   const awardAnimationsRef = useRef(awardAnimations);
   awardAnimationsRef.current = awardAnimations;
@@ -376,6 +382,8 @@ export function OnlineMatchBoard({
     order: string[];
   } | null>(null);
   const [armedPower, setArmedPower] = useState<MatchPowerKind | null>(null);
+  const [flyingPowerCard, setFlyingPowerCard] = useState<MatchPowerKind | null>(null);
+  const powerButtonRefs = useRef<Record<MatchPowerKind, HTMLButtonElement | null>>({ freeze: null, shield: null });
   const [global, setGlobal] = useState<GlobalEffects>(() => ({
     ...DEFAULT_GLOBAL_EFFECTS,
     bpm: kit.bpm,
@@ -560,15 +568,19 @@ export function OnlineMatchBoard({
     return false;
   }, [match.state.eggs, color, t]);
   const perform = useCallback(
-    (command: MatchCommand) => {
+    (command: MatchCommand): boolean => {
       if (command.kind === "undo") setMulliganPreviewActive(false);
       const cost = command.kind === "power" ? 3 : command.kind === "undo" ? 2 : command.kind === "suggest" ? 1 : 0;
       if (command.kind === "power" && powerUsedThisTurn(match.state, command.power, color)) {
         setArmedPower(null);
         toast.info(t("{power} can be used once per turn", { power: command.power === "freeze" ? "Freeze" : "Shield" }));
-        return;
+        return false;
       }
-      if (cost && !hasEggsForAction(cost)) return;
+      if (command.kind === "power" && replay.powers.some(p => p.kind === command.power && p.square === command.square)) {
+        toast.info(t("This square already has that power"));
+        return false;
+      }
+      if (cost && !hasEggsForAction(cost)) return false;
       if (command.kind === "power" && command.power === "freeze") {
         const power = createMatchPower(
           command.power,
@@ -580,7 +592,7 @@ export function OnlineMatchBoard({
         if (error) {
           setArmedPower(null);
           toast.error(t(error));
-          return;
+          return false;
         }
       }
       void online
@@ -588,20 +600,48 @@ export function OnlineMatchBoard({
         .catch((e) =>
           toast.error(t(e.message ?? "Could not confirm this action")),
         );
+      return true;
     },
     [online.send, replay.game, replay.powers, match.state, color, hasEggsForAction, t],
+  );
+  const applyPowerTarget = useCallback(
+    (square: Square, power: MatchPowerKind, meta?: { cardRect?: ScreenRect | null }) => {
+      const targetSquareEl = boardRef.current?.querySelector<HTMLElement>(`[data-square="${square}"]`);
+      const cardFromRect = powerDisplay === "cards"
+        ? (meta?.cardRect ?? measurePowerCardRect(powerButtonRefs.current[power]))
+        : null;
+      if (!perform({ kind: "power", power, square })) return;
+      setArmedPower(null);
+      const bounds = (rect: DOMRect) => ({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+      const fromRect = ownEggCounterRef.current ? bounds(ownEggCounterRef.current.getBoundingClientRect()) : undefined;
+      const toRect = targetSquareEl ? bounds(targetSquareEl.getBoundingClientRect()) : undefined;
+      if (fromRect && toRect) {
+        launchEggFlight(
+          { id: ++eggFlightSerialRef.current, amount: 3, direction: "spend", owner: color, from: fromRect, to: toRect },
+          ownEggCounterRef.current,
+          boardRef.current,
+          eggFlightCleanupsRef.current,
+        );
+      }
+      if (powerDisplay === "cards" && targetSquareEl && cardFromRect) {
+        setFlyingPowerCard(power);
+        launchPowerCardFlight(power, cardFromRect, targetSquareEl, eggFlightCleanupsRef.current, {
+          onFinish: () => setFlyingPowerCard((current) => (current === power ? null : current)),
+        });
+      }
+    },
+    [perform, powerDisplay, color],
   );
   const gesture = usePowerTargetingGesture({
     armedPower,
     enabled: !intro && ownTurn && !disabled,
     boardRef,
+    showCard: powerDisplay === "cards",
+    getCardButton: (kind) => powerButtonRefs.current[kind],
     onArm: (kind) => { if (kind) hideCostHint(); setArmedPower(kind); },
     canArm: () => ownTurn && !disabled && hasEggsForAction(3),
     onBegin: () => { music.endAudition(); void getSfxEngine().resume() },
-    onTarget: (square, power) => {
-      perform({ kind: "power", power, square });
-      setArmedPower(null);
-    },
+    onTarget: (square, power, meta) => applyPowerTarget(square, power, meta),
     onHover: (power) => getSfxEngine().playPowerHover(power),
   });
   useEffect(() => {
@@ -695,6 +735,20 @@ export function OnlineMatchBoard({
     // The final move hands over to the victory basket, which flies the counters' eggs itself.
     if (!previous || actions.length !== previous.actions + 1 || match.state.result) return;
     const last = actions.at(-1);
+    if (last?.kind === "power" && last.color !== color) {
+      const targetSquareEl = boardRef.current?.querySelector<HTMLElement>(`[data-square="${last.square}"]`);
+      const counterEl = opponentEggCounterRef.current;
+      if (counterEl && targetSquareEl) {
+        const bounds = (rect: DOMRect) => ({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+        launchEggFlight(
+          { id: ++eggFlightSerialRef.current, amount: 3, direction: "spend", owner: last.color, from: bounds(counterEl.getBoundingClientRect()), to: bounds(targetSquareEl.getBoundingClientRect()) },
+          counterEl,
+          boardRef.current,
+          eggFlightCleanupsRef.current,
+        );
+      }
+      return;
+    }
     if (last?.kind !== "move" || !last.reward) return;
     const owner = last.color;
     const earned = Math.max(0, eggs[owner] - previous.eggs[owner]);
@@ -945,6 +999,16 @@ export function OnlineMatchBoard({
       pieceDebugPosition,
     ],
   );
+  const { crossfader, updateCrossfader } = useMatchCrossfader({
+    sessionId: match.id,
+    topColor: opponent.color,
+    onTeamMixChange: music.updateTeamMix,
+    evalScore: analysis.score,
+    evalMate: analysis.mate,
+    turn: (movePreview?.game ?? replay.game).turn(),
+    crossfaderSync,
+  });
+
   const widgetLayout = useGameWidgetLayout({
     rootRef,
     boardAreaRef: boardRef,
@@ -957,6 +1021,7 @@ export function OnlineMatchBoard({
     introPhase,
     activeWidgetOrder,
     boardOffset: boardPan.offset,
+    boardLeftReserve: crossfaderPosition === "board" ? 68 : 0,
     widgets: widgetDescriptors,
   });
   const toggles = [
@@ -1271,6 +1336,9 @@ export function OnlineMatchBoard({
           minimized={widgetMinimize.is("mixer")}
           onMinimize={() => widgetMinimize.toggle("mixer")}
           crossfaderSync={crossfaderSync}
+          crossfader={crossfader}
+          onCrossfaderChange={updateCrossfader}
+          showCrossfader={crossfaderPosition === "mixer"}
           isPlaying={engineOn && (playing || !!music.preview)}
           onTogglePlay={() => { if (engineOn && !result) setPlaying((p) => !p) }}
           spectrogramMode={spectrogramMode}
@@ -1520,7 +1588,7 @@ export function OnlineMatchBoard({
                 }}
                 musicOn={engineOn}
                 onToggleMusic={toggleEngine}
-                preferences={<GamePreferences display={powerDisplay} onDisplayChange={value => { gesture.cancel(); setPowerDisplay(value) }} chancePosition={chancePosition} onChancePositionChange={setChancePosition} spectrogramMode={spectrogramMode} onSpectrogramModeChange={setSpectrogramMode} crossfaderSync={crossfaderSync} onCrossfaderSyncChange={setCrossfaderSync} awardAnimations={awardAnimations} onAwardAnimationsChange={setAwardAnimations} onCopyMatchLog={copyMatchLogText} className={MATCH_HEADER_BUTTON_CLASS} />}
+                preferences={<GamePreferences display={powerDisplay} onDisplayChange={value => { gesture.cancel(); setPowerDisplay(value) }} chancePosition={chancePosition} onChancePositionChange={setChancePosition} spectrogramMode={spectrogramMode} onSpectrogramModeChange={setSpectrogramMode} crossfaderSync={crossfaderSync} onCrossfaderSyncChange={setCrossfaderSync} crossfaderPosition={crossfaderPosition} onCrossfaderPositionChange={setCrossfaderPosition} awardAnimations={awardAnimations} onAwardAnimationsChange={setAwardAnimations} onCopyMatchLog={copyMatchLogText} className={MATCH_HEADER_BUTTON_CLASS} />}
               />
             </div>
           </div>
@@ -1535,7 +1603,7 @@ export function OnlineMatchBoard({
         style={
           {
             "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile
-              ? "min(calc(100vw - 16px),512px)"
+              ? (crossfaderPosition === "board" ? "min(calc(100vw - 64px),512px)" : "min(calc(100vw - 16px),512px)")
               : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
             // The cards keep their own size: resizing the board never resizes them.
             "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile
@@ -1549,7 +1617,10 @@ export function OnlineMatchBoard({
           style={{ marginTop: !isMobile ? "max(90px, calc(50vh - 350px))" : "0px" }}
         >
           <div
-            className="relative min-h-[2rem] h-8 w-[var(--game-board-width)] flex justify-between items-center mb-2 sm:mb-3 gap-1.5"
+            className={cn(
+              "relative min-h-[2rem] h-8 w-[var(--game-board-width)] flex justify-between items-center mb-2 sm:mb-3 gap-1.5",
+              isMobile && crossfaderPosition === "board" && "ml-[48px]",
+            )}
             style={{ translate: boardPan.translate }}
             aria-label="Peças capturadas do adversário e ovos"
           >
@@ -1569,9 +1640,29 @@ export function OnlineMatchBoard({
           </div>
           <div
             ref={boardRef}
-            className="w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto"
+            className={cn(
+              "w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto",
+              isMobile && crossfaderPosition === "board" && "ml-[48px]",
+            )}
             style={{ visibility: introPhase < 2 ? "hidden" : "visible", translate: boardPan.translate }}
           >
+            {crossfaderPosition === "board" && (
+              <BoardCrossfader
+                visible={!intro}
+                isOn={engineOn}
+                isPlaying={engineOn && (playing || !!music.preview)}
+                onTogglePlay={() => { if (engineOn && !result) setPlaying((p) => !p) }}
+                crossfader={crossfader}
+                onCrossfaderChange={updateCrossfader}
+                topColor={opponent.color}
+                cityColor={city.color}
+                spectrogramMode={spectrogramMode}
+                getTeamFrequencyData={music.getTeamFrequencyData}
+                getFrequencyData={music.getFrequencyData}
+                chancePosition={chancePosition}
+                isMobile={isMobile}
+              />
+            )}
             {chancePosition === "board" && (
               <GameBoardChanceBar
                 visible={!intro}
@@ -1603,8 +1694,7 @@ export function OnlineMatchBoard({
               confirmedPowerState={{ powers: replay.powers, ply: replay.game.history().length }}
               onPowerTarget={(square) => {
                 if (armedPower)
-                  perform({ kind: "power", power: armedPower, square });
-                setArmedPower(null);
+                  applyPowerTarget(square, armedPower, { cardRect: gesture.getFloatingCardRect() });
               }}
               onBoardClick={(square) => {
                 if (!movePreview) music.select(square);
@@ -1648,6 +1738,7 @@ export function OnlineMatchBoard({
           <div
             className={cn(
               "flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none transition-opacity duration-1000",
+              isMobile && crossfaderPosition === "board" && "ml-[48px]",
               intro ? "opacity-0" : "opacity-100",
             )}
             style={{ translate: boardPan.translate }}
@@ -1680,7 +1771,7 @@ export function OnlineMatchBoard({
             style={{ translate: boardPan.translate }}
             className={cn("mb-1 sm:mb-2 transition-opacity duration-1000", intro ? "opacity-0" : "opacity-100")}
           />
-          {powerDisplay === "cards" ? <PowerCardHand visible={!intro} undoAnimationKey={mulliganAnimationKey} rowRef={powerCardsRef} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
+          {powerDisplay === "cards" ? <PowerCardHand visible={!intro} undoAnimationKey={mulliganAnimationKey} rowRef={powerCardsRef} liftedCard={flyingPowerCard ?? (gesture.floatingVisible ? armedPower : null)} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
             best: { disabled: !canShowSuggestions("best"), onClick: () => show("best") },
             worst: { disabled: !canShowSuggestions("worst"), onClick: () => show("worst") },
             undo: {
@@ -1696,11 +1787,13 @@ export function OnlineMatchBoard({
               title: t("Volta 1 jogada · 2 golden eggs")
             },
             freeze: {
+              ref: element => { powerButtonRefs.current.freeze = element; },
               disabled: disabled || !ownTurn || powerUsedThisTurn(match.state, "freeze", color), 'aria-pressed': armedPower === "freeze",
               onPointerDown: event => gesture.onButtonPointerDown("freeze", event), onLostPointerCapture: gesture.onLostPointerCapture,
               onClick: event => gesture.onButtonClick("freeze", event),
             },
             shield: {
+              ref: element => { powerButtonRefs.current.shield = element; },
               disabled: disabled || !ownTurn || powerUsedThisTurn(match.state, "shield", color), 'aria-pressed': armedPower === "shield",
               onPointerDown: event => gesture.onButtonPointerDown("shield", event), onLostPointerCapture: gesture.onLostPointerCapture,
               onClick: event => gesture.onButtonClick("shield", event),
@@ -1792,6 +1885,7 @@ export function OnlineMatchBoard({
               {(["freeze", "shield"] as const).map((kind) => (
                 <button
                   key={kind}
+                  ref={(element) => { powerButtonRefs.current[kind] = element; }}
                   data-match-power-action={kind}
                   {...costEvents(kind)}
                   type="button"
@@ -1812,7 +1906,7 @@ export function OnlineMatchBoard({
                     gesture.onButtonClick(kind, event);
                   }}
                   className={cn(
-                    "pointer-events-auto touch-manipulation cursor-grab active:cursor-grabbing relative flex h-8 w-fit items-center gap-0.5 sm:gap-1 rounded-md border bg-black/55 px-1 sm:px-2 font-mono text-[9px] sm:text-[10px] uppercase tracking-wide transition-colors disabled:opacity-40 disabled:cursor-not-allowed",
+                    "pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing relative flex h-8 w-fit items-center gap-0.5 sm:gap-1 rounded-md border bg-black/55 px-1 sm:px-2 font-mono text-[9px] sm:text-[10px] uppercase tracking-wide transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:touch-manipulation",
                     kind === "freeze"
                       ? "text-cyan-100 border-cyan-300/35 hover:bg-cyan-950/70"
                       : "text-amber-100 border-amber-300/35 hover:bg-amber-950/70",
@@ -1935,19 +2029,13 @@ export function OnlineMatchBoard({
         </>
       )}
 
-      <div
-        ref={gesture.cursorRef}
-        data-power-cursor={armedPower}
-        aria-hidden="true"
-        className="pointer-events-none fixed left-0 top-0 z-[9999] flex h-7 w-7 items-center justify-center rounded-full border border-cyan-100/60 bg-black/75 text-cyan-100 opacity-0"
-        style={{ transform: "translate3d(-100px, -100px, 0)" }}
-      >
-        {armedPower === "freeze" ? (
-          <Snowflake className="h-5 w-5" />
-        ) : (
-          <Shield className="h-5 w-5" />
-        )}
-      </div>
+      <PowerTargetingOverlay
+        armedPower={armedPower}
+        showCard={powerDisplay === "cards"}
+        cursorRef={gesture.cursorRef}
+        cardOuterRef={gesture.cardOuterRef}
+        cardInnerRef={gesture.cardInnerRef}
+      />
       <PlayerProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
       <Dialog open={opponentOpen} onOpenChange={setOpponentOpen}>
         <DialogContent className="z-[140] border-white/20 bg-[#101713] text-white">

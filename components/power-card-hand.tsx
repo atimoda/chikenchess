@@ -36,7 +36,7 @@ export interface PowerCardMove {
  * resizes the cards. `resize` adds the four corner handles of the board to the hand's container, and
  * `move` lets the empty background of the container drag the whole hand.
  */
-export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resize, move, hideCost = false }: { visible: boolean; actions: Record<PowerCardKind, PowerCardAction>; undoAnimationKey?: number; rowRef?: React.Ref<HTMLDivElement>; resize?: PowerCardResize; move?: PowerCardMove; /** Creative cards are free: no egg price. */ hideCost?: boolean }) {
+export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resize, move, hideCost = false, liftedCard = null }: { visible: boolean; actions: Record<PowerCardKind, PowerCardAction>; undoAnimationKey?: number; rowRef?: React.Ref<HTMLDivElement>; resize?: PowerCardResize; move?: PowerCardMove; /** Creative cards are free: no egg price. */ hideCost?: boolean; /** Card currently lifted above the pointer or flying to a board square. */ liftedCard?: PowerCardKind | null }) {
   const t = useT()
   const [active, setActive] = useState<number | null>(null)
   const [angles, setAngles] = useState([-10, -5, 0, 5, 10])
@@ -119,7 +119,8 @@ export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resi
           style={{ "--card-color": card.color, "--angle": `${angles[index]}deg`, "--arc-y": `${[14, 4, 0, 4, 14][index]}px`, "--spread": active === null ? "0%" : index < active ? "-22%" : index > active ? "22%" : "0%", "--lift": focused ? "-12px" : "0px", "--entry-delay": `${index * 55}ms`, "--mulligan-ms": `${MULLIGAN_ANIMATION_MS}ms`, zIndex: mulliganAnimating && card.kind === "undo" ? 20 : focused ? 10 : index + 1 } as React.CSSProperties}
           data-entry-animating={entryAnimating ? "true" : undefined}
           data-visible={visible ? "true" : undefined}
-          data-mulligan-animating={mulliganAnimating && card.kind === "undo" ? "true" : undefined}>
+          data-mulligan-animating={mulliganAnimating && card.kind === "undo" ? "true" : undefined}
+          data-card-lifted={liftedCard === card.kind ? "true" : undefined}>
           <span className={styles.title}>{t(card.name)}</span>
           {!hideCost && <span className={styles.cost} aria-hidden="true">{card.cost}<span className={styles.egg} /></span>}
           <span className={styles.art} aria-hidden="true" style={{ aspectRatio: `${width}/${height}` }}>

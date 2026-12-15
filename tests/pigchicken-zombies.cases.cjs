@@ -58,3 +58,40 @@ test('a short jump does not make them give up the chase', () => {
   run(targets, e, 1)
   assert.notEqual(en.zombieRoamSpot(z), null, 'after a while out of reach it prowls')
 })
+
+test('Boneco keeps the four enemy settings in the shared draft and normalizes old or invalid saves', () => {
+  const { normalizeChickenConfig, defaultChickenConfig, sameChickenConfig } = loadTs('lib/chicken/config.ts')
+  const base = defaultChickenConfig()
+  assert.deepEqual(normalizeChickenConfig({}).enemyVisuals, { debrisSeconds: 30, bodySeconds: 15, spray: 100, pool: 100 })
+  const draft = normalizeChickenConfig({ enemyVisuals: { debrisSeconds: 398, bodySeconds: -4, spray: 210, pool: NaN } })
+  assert.deepEqual(draft.enemyVisuals, { debrisSeconds: 300, bodySeconds: 0, spray: 200, pool: 100 })
+  assert.equal(sameChickenConfig(base, draft), false)
+  draft.enemyVisuals = base.enemyVisuals
+  assert.equal(sameChickenConfig(base, draft), true)
+})
+
+test('the spray, pool and body have independent controls, including zero', () => {
+  const { EnemyEffects } = loadTs('lib/pigchicken/enemy-effects.ts')
+  const fx = new EnemyEffects(), z = zombieAt([], 80)
+  fx.settings.spray = 0
+  fx.bleed(z)
+  assert.equal(fx.drops.length, 0)
+  fx.settings.pool = 0
+  fx.settings.spray = 100
+  fx.bleed(z)
+  const count = fx.drops.length
+  assert.ok(count > 0)
+  fx.step(1, [], GROUND)
+  fx.settings.spray = 200
+  fx.bleed(z)
+  assert.equal(fx.drops.length, count * 2)
+  fx.settings.bodySeconds = 0
+  fx.rest(z)
+  assert.equal(fx.bodies.length, 0)
+  fx.settings.bodySeconds = 300
+  fx.rest(z)
+  fx.step(299.9, [], GROUND)
+  assert.equal(fx.bodies.length, 1)
+  fx.step(0.11, [], GROUND)
+  assert.equal(fx.bodies.length, 0)
+})

@@ -59,7 +59,7 @@ export function launchEggFlight(flight: EggFlight, counterEl: HTMLElement | null
   for (let index = 0; index < flight.amount; index++) {
     const egg = document.createElement('span')
     egg.setAttribute('aria-hidden', 'true')
-    egg.style.cssText = 'position:fixed;left:0;top:0;width:22px;height:28px;border-radius:50% 50% 45% 45% / 60% 60% 40% 40%;background:radial-gradient(circle at 32% 25%,#fff8c4 0%,#facc15 43%,#b45309 100%);box-shadow:0 0 14px #fbbf24;pointer-events:none;z-index:100;will-change:transform;'
+    egg.style.cssText = 'position:fixed;left:0;top:0;width:22px;height:28px;border-radius:50% 50% 45% 45% / 60% 60% 40% 40%;background:radial-gradient(circle at 32% 25%,#fff8c4 0%,#facc15 43%,#b45309 100%);box-shadow:0 0 14px #fbbf24;pointer-events:none;z-index:9995;will-change:transform;'
     document.body.appendChild(egg)
     let frame = 0
     let timer = 0
@@ -167,7 +167,7 @@ function dropGreyEgg(egg: HTMLElement, x: number, y: number, rotation: number, c
 function puffAt(x: number, y: number, cleanups: Set<() => void>) {
   const cloud = document.createElement('span')
   cloud.setAttribute('aria-hidden', 'true')
-  cloud.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:0;height:0;pointer-events:none;z-index:101;`
+  cloud.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:0;height:0;pointer-events:none;z-index:9996;`
   const puffs = 7
   for (let i = 0; i < puffs; i++) {
     const puff = document.createElement('span')
@@ -203,7 +203,7 @@ export function showHistoricPointsLabel(counterEl: HTMLElement | null, amount: n
   label.dataset.historicPointsLabel = `${Math.round(rect.left)}:${Math.round(rect.top)}`
   label.textContent = amount === 1 ? tr('+1 historic point') : tr('+{n} historic points', { n: amount })
   label.setAttribute('role', 'status')
-  label.style.cssText = `position:fixed;left:${rect.left + rect.width / 2}px;top:${rect.bottom + 4}px;transform:translateX(-50%);white-space:nowrap;font:700 10px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;color:#a1a1aa;text-shadow:1px 1px 1px #000;pointer-events:none;z-index:101;`
+  label.style.cssText = `position:fixed;left:${rect.left + rect.width / 2}px;top:${rect.bottom + 4}px;transform:translateX(-50%);white-space:nowrap;font:700 10px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;color:#a1a1aa;text-shadow:1px 1px 1px #000;pointer-events:none;z-index:9996;`
   document.body.appendChild(label)
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!reduced) label.animate([

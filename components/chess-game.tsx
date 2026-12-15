@@ -2,17 +2,20 @@
 
 import { GamePreferences } from "./game-preferences"
 import { PowerCardHand } from "./power-card-hand"
+import { PowerTargetingOverlay } from "./power-targeting-overlay"
 import { animateInsufficientEggs, getOfflineMulliganPreviewMoves } from "@/lib/power-presentation"
+import { launchPowerCardFlight, measurePowerCardRect, type ScreenRect } from "@/lib/power-card-flight"
 import { usePowerDisplay } from "@/hooks/use-power-display"
 import { useChancePosition } from "@/hooks/use-chance-position"
 import { useSpectrogramMode } from "@/hooks/use-spectrogram-mode"
 import { useCrossfaderSync } from "@/hooks/use-crossfader-sync"
+import { useCrossfaderPosition } from "@/hooks/use-crossfader-position"
+import { useMatchCrossfader } from "@/hooks/use-match-crossfader"
 import { useAwardAnimations } from "@/hooks/use-award-animations"
 
 import moveMessages from "@/data/ui/move-messages.json"
 
 import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react"
-import { createPortal } from "react-dom"
 import { Chess, type Move, type Square } from "chess.js"
 import { cn } from "@/lib/utils"
 import type { CityData } from "@/lib/cities-data"
@@ -40,6 +43,7 @@ import { RELEASE_LABEL } from "@/lib/release"
 import { analysisLogSummary, appendMatchLog, copyMatchLog, formatMatchLog, type MatchLogEvent } from "@/lib/match-log"
 import { EGG_REWARDS, cappedMatchEggs, rankedMoveEggsForPosition, rankedMoveStreakKind, rankedStreakDoubles, squareEggsExtraMs } from "@/lib/egg-rewards"
 import { MixerWidget } from "./mixer-widget"
+import { BoardCrossfader } from "./crossfader-control"
 import { BOARD_HEADER_CHIP_CLASS, BoardMusicSelectors, type BoardDropdownId } from "./board-music-selectors"
 import { SpectrogramWidget } from "./spectrogram-widget"
 import { isConstrainedDevice } from "@/lib/performance"
@@ -211,6 +215,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const [chancePosition, setChancePosition] = useChancePosition()
   const [spectrogramMode, setSpectrogramMode] = useSpectrogramMode()
   const [crossfaderSync, setCrossfaderSync] = useCrossfaderSync()
+  const [crossfaderPosition, setCrossfaderPosition] = useCrossfaderPosition()
   // Off: rewarded moves keep their phrases and egg totals, without flying eggs or the Best/Worst whistle.
   const [awardAnimations, setAwardAnimations] = useAwardAnimations()
   const awardAnimationsRef = useRef(awardAnimations)
@@ -335,6 +340,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const [visibleOpponentEggs, setVisibleOpponentEggs] = useState(STARTING_MATCH_GOLDEN_EGGS)
   const eggCounterRef = useRef<HTMLDivElement | null>(null)
   const [armedPower, setArmedPower] = useState<MatchPowerKind | null>(null)
+  const [flyingPowerCard, setFlyingPowerCard] = useState<MatchPowerKind | null>(null)
   const [matchPowers, setMatchPowers] = useState<MatchPower[]>([])
   // Powers, Mulligan and Best/Worst have no trace in the move list, so the music keeps its own log.
   const [reactionLog, setReactionLog] = useState<Occurrence[]>([])
@@ -1031,7 +1037,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     return true
   }
 
-  const spendEggForAction = (button: HTMLButtonElement, amount: number, action: () => void) => {
+  const spendEggForAction = (targetEl: HTMLElement, amount: number, action: () => void) => {
     hideCostHint()
     if (!hasEggsForAction(amount)) return
     const bounds = (rect: DOMRect) => ({ left: rect.left, top: rect.top, width: rect.width, height: rect.height })
@@ -1042,12 +1048,12 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       amount,
       direction: 'spend',
       from: eggCounterRef.current ? bounds(eggCounterRef.current.getBoundingClientRect()) : undefined,
-      to: bounds(button.getBoundingClientRect()),
+      to: bounds(targetEl.getBoundingClientRect()),
     })
     action()
   }
 
-  const targetPower = (square: Square, kind = armedPower) => {
+  const targetPower = (square: Square, kind = armedPower, meta?: { cardRect?: ScreenRect | null }) => {
     if (!kind || introPhase !== 3 || watching || !canUseMatchPower(gameRef.current, powerColor)) return
     if (hasUsedPowerThisTurn(matchPowersRef.current, kind, gameRef.current, powerColor)) {
       setArmedPower(null)
@@ -1060,6 +1066,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     }
     const button = powerButtonRefs.current[kind]
     if (!button) return
+    const targetSquareEl = boardAreaRef.current?.querySelector<HTMLElement>(`[data-square="${square}"]`)
+    const cardFromRect = powerDisplay === "cards" ? (meta?.cardRect ?? measurePowerCardRect(button)) : null
     const power = createMatchPower(kind, square, gameRef.current, ++powerSerialRef.current)
     const freezeError = freezeApplicationError(gameRef.current, matchPowersRef.current, power)
     if (freezeError) {
@@ -1067,7 +1075,13 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       toast.error(freezeError)
       return
     }
-    spendEggForAction(button, 3, () => {
+    spendEggForAction(targetSquareEl ?? button, 3, () => {
+      if (powerDisplay === "cards" && targetSquareEl && cardFromRect) {
+        setFlyingPowerCard(kind)
+        launchPowerCardFlight(kind, cardFromRect, targetSquareEl, flightCleanupsRef.current, {
+          onFinish: () => setFlyingPowerCard(current => current === kind ? null : current),
+        })
+      }
       matchUsageRef.current[kind]++
       recordReaction(kind, powerColor, gameRef.current.history().length)
       matchPowersRef.current = [...matchPowersRef.current, power]
@@ -1093,6 +1107,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     armedPower,
     enabled: introPhase === 3 && !watching && canUseMatchPower(game, powerColor),
     boardRef: boardAreaRef,
+    showCard: powerDisplay === "cards",
+    getCardButton: kind => powerButtonRefs.current[kind],
     onArm: kind => { if (kind) hideCostHint(); setArmedPower(kind) },
     canArm: () => hasEggsForAction(3),
     onBegin: () => { void engineRef.current?.resume() },
@@ -1954,12 +1970,24 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     }
   }, [activeWidgetOrder, knobsOn, mixerOn, musicEngineOn, panelsFollowPlayerTurn, pieceDebugOn, spectrogramOn])
 
+  const topTeamColor: "w" | "b" = boardOrientation === "white" ? "b" : "w"
+  const { crossfader, updateCrossfader } = useMatchCrossfader({
+    sessionId: city.id,
+    topColor: topTeamColor,
+    onTeamMixChange: music.updateTeamMix,
+    evalScore: lastEvalScore,
+    evalMate: lastEvalMate,
+    turn: game.turn(),
+    crossfaderSync,
+  })
+
   const { pieceConnections, chainConnections, hoverConnections, resizeTick } = useGameWidgetLayout({
     // Connections are hidden on portrait phones; skip measuring them after every move.
     rootRef, boardAreaRef, boardScale, musicEngineOn: musicEngineOn && !isPortraitMobile,
     selectedSquare: music.selected?.square ?? null,
     hoveredPiece: knobsOn && (!music.selected || !paramsOpen) ? songHover : null,
     introPhase, activeWidgetOrder, boardOffset: boardPan.offset,
+    boardLeftReserve: crossfaderPosition === "board" ? 68 : 0,
     widgets: {
       knobs: { ref: knobsRef, on: knobsOn, position: knobsPosition, setPosition: setKnobsPosition },
       pieceDebug: { ref: pieceDebugRef, on: pieceDebugOn, position: pieceDebugPosition, setPosition: setPieceDebugPosition },
@@ -2133,7 +2161,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
               effects={{ ...globalEffects, bpm: music.snapshot.bpm, volume: music.snapshot.volume }}
               monitor={music.monitor}
                 onEffectChange={handleGlobalEffectChange}
-                topColor={boardOrientation === "white" ? "b" : "w"}
+                topColor={topTeamColor}
                 onTeamMixChange={music.updateTeamMix}
                 evalScore={lastEvalScore}
                 evalMate={lastEvalMate}
@@ -2150,6 +2178,9 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 minimized={widgetMinimize.is('mixer')}
                 onMinimize={() => widgetMinimize.toggle('mixer')}
                 crossfaderSync={crossfaderSync}
+                crossfader={crossfader}
+                onCrossfaderChange={updateCrossfader}
+                showCrossfader={crossfaderPosition === "mixer"}
                 isPlaying={music.engineActive && (isPlaying || !!music.preview)}
                 onTogglePlay={handleTogglePlay}
                 spectrogramMode={spectrogramMode}
@@ -2447,7 +2478,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   onToggleCode={toggleCodeBackdrop}
                   musicOn={musicEngineOn}
                   onToggleMusic={handleToggleMusicEngine}
-                  preferences={<GamePreferences display={powerDisplay} onDisplayChange={value => { powerTargeting.cancel(); setPowerDisplay(value) }} chancePosition={chancePosition} onChancePositionChange={setChancePosition} spectrogramMode={spectrogramMode} onSpectrogramModeChange={setSpectrogramMode} crossfaderSync={crossfaderSync} onCrossfaderSyncChange={setCrossfaderSync} awardAnimations={awardAnimations} onAwardAnimationsChange={setAwardAnimations} onCopyMatchLog={copyMatchLogText} className={MATCH_HEADER_BUTTON_CLASS} />}
+                  preferences={<GamePreferences display={powerDisplay} onDisplayChange={value => { powerTargeting.cancel(); setPowerDisplay(value) }} chancePosition={chancePosition} onChancePositionChange={setChancePosition} spectrogramMode={spectrogramMode} onSpectrogramModeChange={setSpectrogramMode} crossfaderSync={crossfaderSync} onCrossfaderSyncChange={setCrossfaderSync} crossfaderPosition={crossfaderPosition} onCrossfaderPositionChange={setCrossfaderPosition} awardAnimations={awardAnimations} onAwardAnimationsChange={setAwardAnimations} onCopyMatchLog={copyMatchLogText} className={MATCH_HEADER_BUTTON_CLASS} />}
                 />
               </div>
             </div>
@@ -2458,7 +2489,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       <div className={cn("relative z-10 w-full flex flex-col lg:block justify-start pointer-events-none", isMobile ? "shrink-0 min-h-full pb-16 pt-4" : "h-full pt-4 lg:pt-0")}
         style={{
           // (over the Pátio the match has the window less the Pátio's header: `--patio-chess-top`, patio-chess.tsx)
-          "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
+          "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile ? (crossfaderPosition === "board" ? "min(calc(100vw - 64px),512px)" : "min(calc(100vw - 16px),512px)") : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
           // The cards keep their own size: resizing the board never resizes them.
           "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : "min(90vw,calc(100dvh - 350px),512px)",
         } as React.CSSProperties}>
@@ -2494,7 +2525,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
               </div>
             </div>}
 
-            <div className="relative min-h-[2rem] h-8 w-[var(--game-board-width)] pointer-events-none mb-2 sm:mb-3 flex items-center justify-between gap-1.5" style={{ translate: boardPan.translate }}>
+            <div className={cn("relative min-h-[2rem] h-8 w-[var(--game-board-width)] pointer-events-none mb-2 sm:mb-3 flex items-center justify-between gap-1.5", isMobile && crossfaderPosition === "board" && "ml-[48px]")} style={{ translate: boardPan.translate }}>
               {statusPlacement === "top" && <MatchStatus placement="top" text={statusText} color={statusColor} pulse={statusAlert} className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />}
               <EggCounter
                 ref={opponentEggCounterRef}
@@ -2521,7 +2552,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
             <div className="flex-1 flex flex-col items-center justify-center w-full relative z-20 pointer-events-none">
               {/* Board Area - Moved to Top */}
               <div
-                className="w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto"
+                className={cn("w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto", isMobile && crossfaderPosition === "board" && "ml-[48px]")}
                 ref={boardAreaRef}
                 onClick={(e) => e.stopPropagation()}
                 style={{
@@ -2531,6 +2562,23 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                     visibility: introPhase < 2 ? 'hidden' : 'visible',
                 }}
               >
+                  {crossfaderPosition === "board" && (
+                    <BoardCrossfader
+                      visible={introPhase >= 3}
+                      isOn={musicEngineOn}
+                      isPlaying={music.engineActive && (isPlaying || !!music.preview)}
+                      onTogglePlay={handleTogglePlay}
+                      crossfader={crossfader}
+                      onCrossfaderChange={updateCrossfader}
+                      topColor={topTeamColor}
+                      cityColor={city.color}
+                      spectrogramMode={spectrogramMode}
+                      getTeamFrequencyData={music.engineActive ? music.getTeamFrequencyData : undefined}
+                      getFrequencyData={music.engineActive ? music.getFrequencyData : undefined}
+                      chancePosition={chancePosition}
+                      isMobile={isMobile}
+                    />
+                  )}
                   {chancePosition === "board" && (
                     <GameBoardChanceBar
                       visible={introPhase >= 3}
@@ -2553,7 +2601,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   movesDisabled={watching}
                   onMove={handlePlayerMove} 
                   armedPower={armedPower}
-                  onPowerTarget={targetPower}
+                  onPowerTarget={square => targetPower(square, armedPower, { cardRect: powerTargeting.getFloatingCardRect() })}
                   matchPowers={matchPowers}
                   onFrozenCaptureBlocked={() => toast(tr('Não é possível capturar uma peça congelada.'), { id: 'frozen-capture-blocked', duration: 3000 })}
                   onShieldCaptureBlocked={reason => toast(shieldCaptureBlockMessage(reason), { id: 'shield-capture-blocked', duration: 3000 })}
@@ -2610,7 +2658,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 />}
               </div>
 
-              <div className="flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none" style={{ translate: boardPan.translate }}>
+              <div className={cn("flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none", isMobile && crossfaderPosition === "board" && "ml-[48px]")} style={{ translate: boardPan.translate }}>
                 <CapturedPieces
                   pieces={capturedPieces.white}
                   color="b"
@@ -2636,7 +2684,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
               <MatchStatus placement="bottom" text={statusPlacement === "bottom" ? statusText : ""} color={statusColor} pulse={statusAlert} style={{ translate: boardPan.translate }} className={cn("mb-1 sm:mb-2 transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />
 
-              {powerDisplay === "cards" ? <PowerCardHand visible={introPhase === 3} undoAnimationKey={undoAnimationKey} rowRef={powerCardsRef} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
+              {powerDisplay === "cards" ? <PowerCardHand visible={introPhase === 3} undoAnimationKey={undoAnimationKey} rowRef={powerCardsRef} liftedCard={flyingPowerCard ?? (powerTargeting.floatingVisible ? armedPower : null)} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
                 best: {
                   disabled: playerHasActivePower || !displayedAnalysis?.complete || !!evaluationError || analysisArrows.some(arrow => arrow.tone === 'best'),
                   onClick: event => { if (!matchPowersRef.current.some(p => (p.appliedBy ?? 'w') === 'w')) spendEggForAction(event.currentTarget, 1, () => showAnalysisArrows("best")) },
@@ -2795,7 +2843,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                     onPointerLeave={hideCostHint}
                     onFocus={() => showCostHint('freeze')}
                     onBlur={hideCostHint}
-                    className={cn("pointer-events-auto touch-manipulation cursor-grab active:cursor-grabbing relative flex h-8 w-fit items-center gap-0.5 sm:gap-1 rounded-md border bg-black/55 px-1 sm:px-2 font-mono text-[9px] sm:text-[10px] uppercase tracking-wide text-cyan-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed", armedPower === 'freeze' ? 'border-cyan-300 bg-cyan-900/70 shadow-[0_0_12px_#bcecff88]' : 'border-cyan-300/35 hover:bg-cyan-950/70')}
+                    className={cn("pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing relative flex h-8 w-fit items-center gap-0.5 sm:gap-1 rounded-md border bg-black/55 px-1 sm:px-2 font-mono text-[9px] sm:text-[10px] uppercase tracking-wide text-cyan-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:touch-manipulation", armedPower === 'freeze' ? 'border-cyan-300 bg-cyan-900/70 shadow-[0_0_12px_#bcecff88]' : 'border-cyan-300/35 hover:bg-cyan-950/70')}
                   ><Snowflake className="h-3 w-3 sm:h-4 sm:w-4" />Freeze{costHint('freeze', 3)}</button>
                   <button
                     ref={element => { powerButtonRefs.current.shield = element }}
@@ -2812,7 +2860,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                     onPointerLeave={hideCostHint}
                     onFocus={() => showCostHint('shield')}
                     onBlur={hideCostHint}
-                    className={cn("pointer-events-auto touch-manipulation cursor-grab active:cursor-grabbing relative flex h-8 w-fit items-center gap-0.5 sm:gap-1 rounded-md border bg-black/55 px-1 sm:px-2 font-mono text-[9px] sm:text-[10px] uppercase tracking-wide text-amber-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed", armedPower === 'shield' ? 'border-amber-300 bg-amber-900/70 shadow-[0_0_12px_#bcecff88]' : 'border-amber-300/35 hover:bg-amber-950/70')}
+                    className={cn("pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing relative flex h-8 w-fit items-center gap-0.5 sm:gap-1 rounded-md border bg-black/55 px-1 sm:px-2 font-mono text-[9px] sm:text-[10px] uppercase tracking-wide text-amber-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:touch-manipulation", armedPower === 'shield' ? 'border-amber-300 bg-amber-900/70 shadow-[0_0_12px_#bcecff88]' : 'border-amber-300/35 hover:bg-amber-950/70')}
                   ><Shield className="h-3 w-3 sm:h-4 sm:w-4" />Shield{costHint('shield', 3)}</button>
                 </div>
               </GameActionRow>}
@@ -2881,11 +2929,13 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
         </>
       )}
 
-      {armedPower && createPortal(
-        <div ref={powerTargeting.cursorRef} data-power-cursor={armedPower} aria-hidden="true" className="pointer-events-none fixed left-0 top-0 z-[9999] flex h-7 w-7 items-center justify-center rounded-full border border-cyan-100/60 bg-black/75 text-cyan-100 opacity-0 shadow-[0_0_12px_rgba(165,243,252,.55)]" style={{ transform: 'translate3d(-100px, -100px, 0)' }}>
-          {armedPower === 'freeze' ? <Snowflake className="h-[18px] w-[18px]" /> : <Shield className="h-[18px] w-[18px]" />}
-        </div>, document.body,
-      )}
+      <PowerTargetingOverlay
+        armedPower={armedPower}
+        showCard={powerDisplay === "cards"}
+        cursorRef={powerTargeting.cursorRef}
+        cardOuterRef={powerTargeting.cardOuterRef}
+        cardInnerRef={powerTargeting.cardInnerRef}
+      />
 
     </div>
   )

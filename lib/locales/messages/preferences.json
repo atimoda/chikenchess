@@ -11,6 +11,7 @@
  "Widget": {"pt": "Widget", "en": "Widget", "es": "Widget", "zh": "小组件", "hi": "विजेट", "ja": "ウィジェット", "ru": "Виджет", "fr": "Widget"},
  "as Crossfader background": {"pt": "como fundo do Crossfader", "en": "as Crossfader background", "es": "como fondo del Crossfader", "zh": "作为 Crossfader 背景", "hi": "Crossfader की पृष्ठभूमि में", "ja": "クロスフェーダーの背景として", "ru": "как фон кроссфейдера", "fr": "en fond du Crossfader"},
  "Crossfader": {"pt": "Crossfader", "en": "Crossfader", "es": "Crossfader", "zh": "Crossfader", "hi": "Crossfader", "ja": "クロスフェーダー", "ru": "Кроссфейдер", "fr": "Crossfader"},
+ "Crossfader position": {"pt": "Posição do Crossfader", "en": "Crossfader position", "es": "Posición del Crossfader", "zh": "Crossfader 位置", "hi": "Crossfader की जगह", "ja": "クロスフェーダーの位置", "ru": "Положение кроссфейдера", "fr": "Position du Crossfader"},
  "Sync with player's chance": {"pt": "Acompanha a chance de quem joga", "en": "Sync with player's chance", "es": "Sincronizado con la probabilidad del jugador", "zh": "与玩家的概率同步", "hi": "खिलाड़ी के चांस के साथ", "ja": "プレイヤーのチャンスに連動", "ru": "Синхронно с шансом игрока", "fr": "Synchronisé avec la chance du joueur"},
  "Manual only": {"pt": "Só manual", "en": "Manual only", "es": "Solo manual", "zh": "仅手动", "hi": "केवल मैनुअल", "ja": "手動のみ", "ru": "Только вручную", "fr": "Manuel uniquement"},
  "Award animations": {"pt": "Animações de prêmio", "en": "Award animations", "es": "Animaciones de premio", "zh": "奖励动画", "hi": "इनाम एनिमेशन", "ja": "報酬アニメーション", "ru": "Анимация наград", "fr": "Animations de récompense"},

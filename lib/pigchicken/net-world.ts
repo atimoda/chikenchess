@@ -128,7 +128,7 @@ export function exportFoes(targets: readonly Target[], pid: number, cache: FoeCa
 }
 
 // what changed on a mirror, for the effects the follower plays on its own screen
-export type FoeChange = 'die' | 'convert' | 'zombieDie' | 'undeadDie' | 'bird'
+export type FoeChange = 'die' | 'convert' | 'zombieDie' | 'zombieHit' | 'zombieRest' | 'undeadDie' | 'bird'
 
 /**
  * The follower's side: the owner's enemies become mirrors in the local list (marked `mirror`, by network id). They
@@ -166,7 +166,7 @@ export function importFoes(targets: Target[], msg: NetFoes, formations: Map<numb
       t = { id, net: id, mirror: true, kind, home: 0, x, y, w, h, hp, maxHp, flash: 0, wobble: 0, vx: 0, deadT, face, state, animT, data }
       targets.push(t)
     } else {
-      const was = { deadT: t.deadT, state: t.state }
+      const was = { deadT: t.deadT, state: t.state, hp: t.hp }
       if (data !== undefined) {
         // the undead keep their numbers that only come with the full send
         if (kind === 'undead' && t.data && typeof data === 'object') data = { ...(t.data as AnyData), ...(data as AnyData) }
@@ -177,6 +177,7 @@ export function importFoes(targets: Target[], msg: NetFoes, formations: Map<numb
       if (onChange) {
         if (kind === 'alien' && was.deadT <= 0 && deadT > 0) onChange(t, state === 'converted' ? 'convert' : 'die')
         else if (kind === 'zombie' && was.state !== state && (state === 'dead' || state === 'converted')) onChange(t, state === 'dead' ? 'zombieDie' : 'convert')
+        else if (kind === 'zombie' && hp < was.hp && was.deadT <= 0) onChange(t, 'zombieHit')
         else if (kind === 'undead' && was.deadT <= 0 && deadT > 0) onChange(t, 'undeadDie')
         else if (kind === 'undead' && was.state !== 'bird' && state === 'bird') onChange(t, 'bird')
       }
@@ -194,6 +195,7 @@ export function importFoes(targets: Target[], msg: NetFoes, formations: Map<numb
   for (let i = targets.length - 1; i >= 0; i--) {
     const t = targets[i]
     if (!t.mirror || t.net === undefined || seen.has(t.net)) continue
+    if (t.kind === 'zombie' && t.state === 'dead') onChange?.(t, 'zombieRest')
     // gone while alive: an alien or a zombie only leaves like that when notes turned it (it lasts one frame there)
     if (onChange && t.deadT <= 0 && t.state !== 'dead' && (t.kind === 'alien' || t.kind === 'zombie')) onChange(t, 'convert')
     targets.splice(i, 1)

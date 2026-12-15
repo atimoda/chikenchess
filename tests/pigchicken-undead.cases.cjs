@@ -225,3 +225,51 @@ test('the floor under a point of a shaped floor (Chão) is its outline, not the 
   assert.equal(floorUnder(env, 20, 60), 500)
   assert.equal(floorUnder(env, 120, -50), 500)
 })
+
+test('robot damage is progressive and a lethal hit leaves scattered pixels, never another target', () => {
+  const { robotDamage } = loadTs('lib/pigchicken/enemy-effects.ts')
+  assert.deepEqual([90, 89, 61, 60, 31, 30, 1].map(hp => robotDamage(hp, 90)), [0, 1, 1, 2, 2, 3, 3])
+  const { c } = world()
+  const u = ud.newUndead({ kind: 'alien' }, 0, 0, ud.UNDEAD_DEFAULTS, 0, () => 0.5)
+  u.angle = Math.PI / 2; u.phase = 'down'
+  c.targets.push({ ...body(200, 40), id: 15, net: 15, kind: 'undead', maxHp: 30, data: u, animT: 0, state: 'undead' })
+  const hit = d => c.applyNetHit({ id: 15, d, x: 200, y: 24, px: 0 })
+  hit(10)
+  assert.equal(c.enemyEffects.pieces.length, 0)
+  hit(20); hit(50)
+  assert.equal(c.kills.undead, 1)
+  assert.equal(c.undead.length, 0)
+  const pieces = c.enemyEffects.pieces
+  assert.equal(pieces.length, 36)
+  assert.ok(pieces.some(p => p.vy < 0))
+  wait(c, 2)
+  assert.equal(c.targets.length, 0)
+  assert.ok(pieces.every(p => p.resting && p.y === 40 && p.vx === 0 && p.vy === 0))
+  assert.ok(new Set(pieces.map(p => Math.round(p.x))).size > 12)
+  c.enemyEffects.step(27, [], 40)
+  assert.equal(pieces.length, 36)
+  c.enemyEffects.step(3, [], 40)
+  assert.equal(pieces.length, 0)
+})
+
+test('pieces bounce on shaped floors, zero removes only settled pieces, and birds never leave metal', () => {
+  const { EnemyEffects } = loadTs('lib/pigchicken/enemy-effects.ts')
+  const fx = new EnemyEffects()
+  const t = { ...body(0, 40), id: 123, data: { angle: 0 } }
+  const boxes = [{ l: -500, r: 500, t: 10, b: 60, topsAt: () => [40] }]
+  fx.shatter(t)
+  for (let i = 0; i < 150; i++) fx.step(1 / 60, boxes, 100)
+  assert.ok(fx.pieces.length && fx.pieces.every(p => p.y === 40 && p.resting))
+  fx.settings.debrisSeconds = 0
+  fx.step(1 / 60, boxes, 100)
+  assert.equal(fx.pieces.length, 0)
+  for (const gravity of [1, 27.94]) {
+    fx.shatter(t)
+    fx.step(0.005, boxes, 100, () => gravity)
+    assert.ok(fx.pieces.length > 0)
+    for (let i = 0; i < 120; i++) fx.step(1 / 30, boxes, 100, () => gravity)
+    assert.equal(fx.pieces.length, 0)
+  }
+  fx.shatter({ ...t, data: { bird: 'pardal', angle: 0 } })
+  assert.equal(fx.pieces.length, 0)
+})

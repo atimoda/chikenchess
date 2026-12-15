@@ -17,7 +17,8 @@ import { drawJukebox, drawVitrola } from "@/components/pigchicken/note-stage-dra
 import { coverCanvas } from "@/components/pigchicken/song-cover-draw"
 import { CAMPAIGN, pickOf, type Library } from "@/lib/pigchicken/song-library"
 import { drawGong, drawGongTotem, drawResetStone, drawTempleAlien, type GongLook } from "@/components/pigchicken/temple-draw"
-import { lookTargets, drawBird, drawUndead, drawPerson, drawButton, drawAlien, drawZombie, drawDummy, drawDummyTip } from "./creatures"
+import { drawPieces, drawSpray } from "./enemy-effects"
+import { drawRemains, lookTargets, drawBird, drawUndead, drawPerson, drawButton, drawAlien, drawZombie, drawDummy, drawDummyTip } from "./creatures"
 import { drawHoldTrail, drawNote, drawPuff } from "./effects"
 import { drawItem, type Ctx } from "./shared"
 import { chestMarks, drawChest } from "./chests"
@@ -75,6 +76,8 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   const floorY = combat.targets.find(t => t.kind === "dummy")?.y ?? WORLD_GROUND_Y
   // what lies inside a house shows only while that house is open on this screen (or in the Modo editor)
   const shows = houseRoomsStore.shows
+  drawPieces(ctx, combat.enemyEffects, camX, visible)
+  drawRemains(ctx, combat.enemyEffects, camX, visible)
   combat.racks.forEach(r => {
     const x = X(r.x), groundY = r.y ?? floorY
     if (!visible(r.x, groundY) || !shows(r.room)) return
@@ -165,13 +168,14 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   }
   combat.targets.forEach(g => {
     if (!visible(g.x, g.y + 60, Math.max(320, g.w + 160), g.h + 240)) return
-    if (g.state === "converted") return
+    if (g.state === "converted" || (g.kind === "undead" && g.deadT > 0 && g.state !== "bird")) return
     // shocked by a lightning weapon: it shakes and blinks in x-ray
     if (g.shock && g.kind !== "button") drawShocked(ctx, g, X(g.x), t, (c, x) => drawTarget(c, g, x))
     // standing in a Zona with x-ray: always in x-ray
     else if (g.kind !== "button" && combat.zoneEffectsAt(g.x, g.y - g.h / 2).xray) drawXray(ctx, g, X(g.x), (c, x) => drawTarget(c, g, x))
     else drawTarget(ctx, g, X(g.x))
   })
+  drawSpray(ctx, combat.enemyEffects, camX, visible)
   const pulse = Math.pow(1 - combat.music.beatPhase, 3)
   combat.bullets.forEach(b => {
     if (b.hold) drawHoldTrail(ctx, b, X, t)

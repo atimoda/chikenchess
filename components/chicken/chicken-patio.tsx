@@ -20,6 +20,7 @@ import {
   chickenConfigVersion, chickenConfigVersions, defaultChickenConfig, getSavedChickenConfig, normalizeChickenConfig, refreshChickenConfig, sameChickenConfig, saveChickenConfig,
   setChickenConfigPreview, subscribeChickenConfig, type ChickenConfig, type SavedChickenConfig,
 } from "@/lib/chicken/config"
+import { ENEMY_VISUALS } from "@/lib/chicken/enemy-visuals"
 import { CHICKEN_PARAM_GROUPS, CHICKEN_PARAM_META, CHICKEN_SOUND_TYPES, type ChickenParamKey, type ChickenParamMeta } from "@/lib/chicken/param-meta"
 import { CLASS_COUNT_MAX, CLASS_FACTOR_KEYS, CLASS_FACTOR_MAX, CLASS_IDS, defaultClasses, isClassCount, type ClassId } from "@/lib/chicken/species"
 import { Knob } from "@/components/knob"
@@ -1305,6 +1306,7 @@ function chickenChangeLabel([part, a, b, c, d]: string[]) {
   if (part === "params") return paramLabel(a)
   if (part === "classes") return `${tr(CLASS_NAME[a as ClassId] ?? a)} › ${isClassCount(b) ? paramLabel(b) : tr("{label} (fator)", { label: paramLabel(c) })}`
   if (part === "look") return `${tr("Visual")} › ${a}`
+  if (part === "enemyVisuals") return `${tr("Inimigos")} › ${tr(ENEMY_VISUALS[a as keyof typeof ENEMY_VISUALS].label)}`
   if (part === "lookUp") {
     const field = b === "angle" ? tr("Ângulo") : tr("Eixo") + " " + b.toUpperCase()
     return `${tr("Boneco")} › ${a === "hum" ? tr("Humanoide") : tr(FRAME_LABEL[a as FrameClass])} › ${tr("Olhar para cima")} › ${field}`

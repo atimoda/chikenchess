@@ -2,13 +2,15 @@
 .row[data-movable="true"] { pointer-events: auto; cursor: grab; touch-action: none; }
 .row[data-moving="true"] { cursor: grabbing; }
 .hand { position: relative; display: flex; width: 80%; margin: 0 auto; container-type: inline-size; justify-content: center; align-items: flex-start; }
-.card { position: relative; flex: 0 0 25%; aspect-ratio: 2 / 3; border: 1px solid var(--card-color); border-radius: 7px; background: #080b0d; color: #fff9e7; box-shadow: 0 0 5px var(--card-color), 2px 4px 9px #000a; overflow: hidden; cursor: pointer; pointer-events: auto; transform-origin: 50% 85%; transform: translateX(var(--spread)) translateY(calc(var(--lift) + var(--arc-y))) rotate(var(--angle)); transition: transform 180ms ease, box-shadow 180ms ease; padding: 0; touch-action: manipulation; }
+.card { position: relative; flex: 0 0 25%; aspect-ratio: 2 / 3; border: 1px solid var(--card-color); border-radius: 7px; background: #080b0d; color: #fff9e7; box-shadow: 0 0 5px var(--card-color), 2px 4px 9px #000a; overflow: hidden; cursor: pointer; pointer-events: auto; transform-origin: 50% 85%; transform: translateX(var(--spread)) translateY(calc(var(--lift) + var(--arc-y))) rotate(var(--angle)); transition: transform 180ms ease, box-shadow 180ms ease, opacity 140ms ease; padding: 0; touch-action: manipulation; }
 .card + .card { margin-left: -6.25%; }
 .card:last-child { margin-left: -7.5%; }
 .card[data-entry-animating="true"] { animation: card-enter 460ms cubic-bezier(.2,.8,.2,1) var(--entry-delay) both; }
 .card[data-mulligan-animating="true"] { animation: mulligan-spin var(--mulligan-ms, 360ms) ease-in-out both; }
-.card[data-match-power-action] { cursor: grab; }
+.card[data-match-power-action] { cursor: grab; -webkit-user-select: none; user-select: none; }
+.card[data-match-power-action]:not(:disabled) { touch-action: none; }
 .card[data-match-power-action]:active { cursor: grabbing; }
+.card[data-card-lifted="true"] { opacity: 0; box-shadow: none; transition: none; }
 .card:disabled { cursor: not-allowed; filter: grayscale(100%); border-color: #555; box-shadow: 2px 4px 9px #000a; }
 .card:disabled::after { content: ""; position: absolute; inset: 0; background: #0004; pointer-events: none; }
 .card:disabled .cost { border-color: #555; color: #aaa; }

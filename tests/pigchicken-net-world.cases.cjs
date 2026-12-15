@@ -206,3 +206,41 @@ test('the Padrão button goes through the Fileira and every formation of the tem
   assert.deepEqual(aliens(follower).map(t => t.data.species).sort(), horde.map(t => t.data.species).sort())
   assert.equal(N.cleanSpawn({ what: 'aliens', x: 0, y: 0, l: 0, r: 1280, p: 2.2 }).p, 2)
 })
+
+test('damage and the end of a fall leave local effects once on both screens, without keeping dead targets online', () => {
+  const { owner, follower, sync } = lobby()
+  owner.addTrainingZombie(400, G)
+  sync(true)
+  const z = owner.targets.find(t => t.kind === 'zombie')
+  const hit = d => { owner.applyNetHit({ id: z.net, d, px: 1, x: 400, y: G - 60 }); sync(); sync() }
+  z.shield = 1; hit(20)
+  assert.equal(owner.enemyEffects.drops.length, 0)
+  z.shield = 0; hit(20)
+  const count = owner.enemyEffects.drops.length
+  assert.ok(count > 0)
+  assert.equal(follower.enemyEffects.drops.length, count)
+  hit(40)
+  for (const c of [owner, follower]) {
+    assert.equal(c.enemyEffects.drops.length, count * 2)
+    assert.equal(c.enemyEffects.bodies.length, 0)
+  }
+  for (let i = 0; i < 80; i++) { tick(owner); tick(follower); if (i % 6 === 0) sync() }
+  sync(); sync()
+  for (const c of [owner, follower]) {
+    assert.ok(!c.targets.some(t => t.kind === 'zombie'))
+    assert.equal(c.enemyEffects.bodies.length, 1)
+    assert.equal(c.enemyEffects.bodies[0].body.data.look, z.data.look)
+    c.enemyEffects.step(14, [], G)
+    assert.equal(c.enemyEffects.bodies.length, 1)
+    c.enemyEffects.step(1, [], G)
+    assert.equal(c.enemyEffects.bodies.length, 0)
+  }
+  const a = aliens(owner)[0]
+  owner.applyNetHit({ id: a.net, d: 500, px: 0, x: a.x, y: a.y })
+  tick(owner); sync()
+  const u = owner.undead[0]
+  owner.applyNetHit({ id: u.net, d: 500, px: 0, x: u.x, y: u.y })
+  sync(); sync()
+  assert.equal(owner.enemyEffects.pieces.length, 36)
+  assert.equal(follower.enemyEffects.pieces.length, 36)
+})

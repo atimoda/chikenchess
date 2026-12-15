@@ -1,0 +1,302 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { Pause, Play } from "lucide-react"
+import { Slider } from "@/components/ui/slider"
+import { cn } from "@/lib/utils"
+import type { SpectrogramMode } from "@/hooks/use-spectrogram-mode"
+import type { ChancePosition } from "@/hooks/use-chance-position"
+import { SpectrogramCanvas } from "./spectrogram-widget"
+import styles from "./mixer-widget.module.css"
+
+export interface CrossfaderControlProps {
+  orientation?: "horizontal" | "vertical"
+  crossfader: number
+  onCrossfaderChange: (pos: number) => void
+  topColor: "w" | "b"
+  cityColor: string
+  isOn: boolean
+  isPlaying: boolean
+  onTogglePlay?: () => void
+  spectrogramMode?: SpectrogramMode
+  getTeamFrequencyData?: (color: "w" | "b", data: Uint8Array<ArrayBuffer>) => void
+  getFrequencyData?: (data: Uint8Array<ArrayBuffer>) => void
+  compact?: boolean
+  className?: string
+}
+
+export function CrossfaderControl({
+  orientation = "horizontal",
+  crossfader,
+  onCrossfaderChange,
+  topColor,
+  cityColor,
+  isOn,
+  isPlaying,
+  onTogglePlay,
+  spectrogramMode = "crossfader",
+  getTeamFrequencyData,
+  getFrequencyData,
+  compact = false,
+  className,
+}: CrossfaderControlProps) {
+  const isVertical = orientation === "vertical"
+  const [isDragging, setIsDragging] = useState(false)
+  const [isThumbDragging, setIsThumbDragging] = useState(false)
+  const isDraggingRef = useRef(false)
+  const thumbPointerDownRef = useRef<{ x: number; y: number } | null>(null)
+  const thumbMovedRef = useRef(false)
+  const bottomColor: "w" | "b" = topColor === "w" ? "b" : "w"
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!isOn) return
+    isDraggingRef.current = true
+    setIsDragging(true)
+    const onThumb = !!(event.target instanceof Element && event.target.closest('[data-slot="slider-thumb"]'))
+    if (onThumb) {
+      thumbPointerDownRef.current = { x: event.clientX, y: event.clientY }
+      thumbMovedRef.current = false
+    } else {
+      thumbPointerDownRef.current = null
+      thumbMovedRef.current = true
+      setIsThumbDragging(true)
+    }
+  }
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (thumbPointerDownRef.current && !thumbMovedRef.current) {
+      const dist = Math.hypot(event.clientX - thumbPointerDownRef.current.x, event.clientY - thumbPointerDownRef.current.y)
+      if (dist > 3) {
+        thumbMovedRef.current = true
+        setIsThumbDragging(true)
+      }
+    }
+  }
+
+  const handlePointerUp = () => {
+    if (isOn && thumbPointerDownRef.current && !thumbMovedRef.current) {
+      onTogglePlay?.()
+    }
+    thumbPointerDownRef.current = null
+    thumbMovedRef.current = false
+    isDraggingRef.current = false
+    setIsDragging(false)
+    setIsThumbDragging(false)
+  }
+
+  const handlePointerCancel = () => {
+    thumbPointerDownRef.current = null
+    thumbMovedRef.current = false
+    isDraggingRef.current = false
+    setIsDragging(false)
+    setIsThumbDragging(false)
+  }
+
+  useEffect(() => {
+    if (!isDragging) return
+    const handleGlobalPointerUp = () => {
+      thumbPointerDownRef.current = null
+      thumbMovedRef.current = false
+      isDraggingRef.current = false
+      setIsDragging(false)
+      setIsThumbDragging(false)
+    }
+    window.addEventListener("pointerup", handleGlobalPointerUp)
+    window.addEventListener("pointercancel", handleGlobalPointerUp)
+    return () => {
+      window.removeEventListener("pointerup", handleGlobalPointerUp)
+      window.removeEventListener("pointercancel", handleGlobalPointerUp)
+    }
+  }, [isDragging])
+
+  return (
+    <div
+      className={cn(
+        "relative",
+        isVertical
+          ? cn("h-full w-full", styles.crossfaderVertical, compact && styles.crossfaderVerticalCompact)
+          : cn("mx-auto h-14 w-[calc(100%-20px)]", styles.crossfader),
+        isDragging && styles.isDragging,
+        isDragging && "is-dragging",
+        className,
+      )}
+      style={{ "--city-neon": cityColor } as React.CSSProperties}
+      onDoubleClick={event => {
+        if (!isOn) return
+        if (event.target instanceof Element && event.target.closest('[data-slot="slider-thumb"]')) {
+          onCrossfaderChange(0)
+        }
+      }}
+      onPointerDownCapture={handlePointerDown}
+      onPointerMoveCapture={handlePointerMove}
+      onPointerUpCapture={handlePointerUp}
+      onPointerCancelCapture={handlePointerCancel}
+    >
+      {spectrogramMode === "crossfader" && (
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-0 z-0 flex overflow-hidden rounded opacity-75",
+            isVertical && "flex-col",
+          )}
+        >
+          <div className={cn("relative overflow-hidden", isVertical ? "h-1/2 w-full" : "h-full w-1/2")}>
+            <SpectrogramCanvas
+              cityColor={cityColor}
+              isOn={isOn}
+              isPlaying={isPlaying}
+              origin="center"
+              orientation={orientation}
+              getFrequencyData={getTeamFrequencyData ? (data) => getTeamFrequencyData(topColor, data) : getFrequencyData}
+              className="h-full w-full"
+            />
+          </div>
+          <div className={cn("relative overflow-hidden", isVertical ? "h-1/2 w-full" : "h-full w-1/2")}>
+            <SpectrogramCanvas
+              cityColor={cityColor}
+              isOn={isOn}
+              isPlaying={isPlaying}
+              origin="center"
+              orientation={orientation}
+              mirrored
+              getFrequencyData={getTeamFrequencyData ? (data) => getTeamFrequencyData(bottomColor, data) : getFrequencyData}
+              className="h-full w-full"
+            />
+          </div>
+        </div>
+      )}
+
+      {isVertical ? (
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center justify-between",
+            compact ? "inset-y-[13px]" : "inset-y-[14px]",
+          )}
+        >
+          {Array.from({ length: 9 }, (_, index) => (
+            <span
+              key={index}
+              className={cn(
+                "h-px bg-white/35",
+                index === 4
+                  ? (compact ? "w-7" : "w-8")
+                  : index % 2 === 0
+                    ? (compact ? "w-4" : "w-5")
+                    : (compact ? "w-3" : "w-3.5"),
+              )}
+            />
+          ))}
+        </div>
+      ) : (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex h-10 -translate-y-1/2 items-center justify-between">
+          {Array.from({ length: 9 }, (_, index) => (
+            <span key={index} className={cn("w-px bg-white/35", index === 4 ? "h-9" : index % 2 === 0 ? "h-6" : "h-4")} />
+          ))}
+        </div>
+      )}
+
+      <Slider
+        aria-label="Crossfader"
+        aria-valuetext={`${crossfader > 0 ? "+" : ""}${crossfader.toFixed(2)}`}
+        orientation={orientation}
+        disabled={!isOn}
+        value={[isVertical ? -crossfader : crossfader]}
+        min={-1}
+        max={1}
+        step={0.01}
+        onValueChange={([value]) => {
+          thumbMovedRef.current = true
+          if (!isThumbDragging) setIsThumbDragging(true)
+          const pos = isVertical ? -value : value
+          onCrossfaderChange(Math.abs(pos) < 0.04 ? 0 : pos)
+        }}
+        thumbOffset={isVertical ? 0 : 15}
+        thumbChildren={
+          !isThumbDragging && (
+            isPlaying ? (
+              <Pause className="w-3.5 h-3.5 fill-white text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] pointer-events-none" />
+            ) : (
+              <Play className="w-3.5 h-3.5 fill-white text-white translate-x-[0.5px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] pointer-events-none" />
+            )
+          )
+        }
+        className={cn(
+          "absolute z-20 [&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-thumb]]:hover:ring-0",
+          isVertical
+            ? "inset-y-0 left-1/2 -translate-x-1/2 px-2 [&_[data-slot=slider-track]]:cursor-ns-resize"
+            : "inset-x-0 top-1/2 -translate-y-1/2 py-2 [&_[data-slot=slider-track]]:cursor-ew-resize",
+        )}
+        style={{ "--city-neon": cityColor } as React.CSSProperties}
+      />
+    </div>
+  )
+}
+
+export interface BoardCrossfaderProps {
+  visible: boolean
+  isOn: boolean
+  isPlaying: boolean
+  onTogglePlay?: () => void
+  crossfader: number
+  onCrossfaderChange: (pos: number) => void
+  topColor: "w" | "b"
+  cityColor: string
+  spectrogramMode?: SpectrogramMode
+  getTeamFrequencyData?: (color: "w" | "b", data: Uint8Array<ArrayBuffer>) => void
+  getFrequencyData?: (data: Uint8Array<ArrayBuffer>) => void
+  chancePosition?: ChancePosition
+  isMobile?: boolean
+}
+
+export function BoardCrossfader({
+  visible,
+  isOn,
+  isPlaying,
+  onTogglePlay,
+  crossfader,
+  onCrossfaderChange,
+  topColor,
+  cityColor,
+  spectrogramMode = "crossfader",
+  getTeamFrequencyData,
+  getFrequencyData,
+  chancePosition = "board",
+  isMobile = false,
+}: BoardCrossfaderProps) {
+  const rightOffset = isMobile
+    ? (chancePosition === "board" ? "calc(100% + 12px)" : "calc(100% + 8px)")
+    : (chancePosition === "board" ? "calc(100% + 18px)" : "calc(100% + 14px)")
+
+  return (
+    <div
+      data-board-crossfader
+      className={cn(
+        "absolute inset-y-0 z-30 select-none transition-opacity duration-1000",
+        isMobile ? "w-9" : "w-11",
+        !visible
+          ? "opacity-0 pointer-events-none"
+          : isOn
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-40 grayscale pointer-events-none",
+      )}
+      style={{ right: rightOffset }}
+      onPointerDown={e => e.stopPropagation()}
+      onClick={e => e.stopPropagation()}
+    >
+      <CrossfaderControl
+        orientation="vertical"
+        compact={isMobile}
+        crossfader={crossfader}
+        onCrossfaderChange={onCrossfaderChange}
+        topColor={topColor}
+        cityColor={cityColor}
+        isOn={visible && isOn}
+        isPlaying={visible && isOn && isPlaying}
+        onTogglePlay={onTogglePlay}
+        spectrogramMode={spectrogramMode}
+        getTeamFrequencyData={getTeamFrequencyData}
+        getFrequencyData={getFrequencyData}
+      />
+    </div>
+  )
+}

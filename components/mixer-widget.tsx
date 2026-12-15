@@ -2,7 +2,7 @@
 
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react"
 import { useMonitorSelector } from "@/hooks/use-monitor-selector"
-import { Power, Play, Pause } from "lucide-react"
+import { Power } from "lucide-react"
 import { Draggable } from "./ui/draggable"
 import { Resizable } from "re-resizable"
 import { useWidgetResize } from "@/hooks/use-widget-resize"
@@ -14,9 +14,8 @@ import type { TeamMix, TeamMixes } from "@/lib/music/team-mixer"
 import { filterDialLabel, teamGainsForCrossfader, calculateCrossfaderPosition, TEAM_GAIN_MAX } from "@/lib/music/team-mixer"
 import type { GlobalEffects } from "@/lib/types"
 import type { MusicMonitor } from "@/lib/music/monitor"
-import { SpectrogramCanvas } from "./spectrogram-widget"
 import type { SpectrogramMode } from "@/hooks/use-spectrogram-mode"
-import styles from "./mixer-widget.module.css"
+import { CrossfaderControl } from "./crossfader-control"
 import { useT } from "@/lib/i18n"
 
 interface MixerWidgetProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "onDrag" | "onDragStart" | "onDragEnd"> {
@@ -42,6 +41,11 @@ interface MixerWidgetProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "o
   evalMate?: number | null
   turn?: 'w' | 'b'
   crossfaderSync?: boolean
+  /** Shared crossfader state (-1..1). When provided, the parent owns sync and gain updates. */
+  crossfader?: number
+  onCrossfaderChange?: (pos: number) => void
+  /** False when the crossfader lives on the left side of the board instead of inside the Mixer. */
+  showCrossfader?: boolean
   isPlaying?: boolean
   onTogglePlay?: () => void
   spectrogramMode?: SpectrogramMode
@@ -193,97 +197,45 @@ function GlobalPlaybackControls({ effects, monitor, onEffectChange, isOn, cityCo
   </fieldset>
 }
 
+const MIXER_CROSSFADER_HEIGHT = 88
+const MIXER_HEIGHT_WITH_CROSSFADER = 450
+const MIXER_MIN_HEIGHT_WITH_CROSSFADER = 420
+const MIXER_HEIGHT_WITHOUT_CROSSFADER = MIXER_HEIGHT_WITH_CROSSFADER - MIXER_CROSSFADER_HEIGHT
+const MIXER_MIN_HEIGHT_WITHOUT_CROSSFADER = MIXER_MIN_HEIGHT_WITH_CROSSFADER - MIXER_CROSSFADER_HEIGHT
+
 export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
   teamMixes, effects, monitor, onEffectChange, topColor, onTeamMixChange, cityColor, position, onPositionChange,
   sessionId, handleRef, toggleRef, togglePortalized = false, isOn, onToggle, minimized = false, onMinimize,
-  evalScore, evalMate, turn, crossfaderSync = true,
+  evalScore, evalMate, turn, crossfaderSync = true, crossfader: controlledCrossfader, onCrossfaderChange,
+  showCrossfader = true,
   isPlaying = false, onTogglePlay, spectrogramMode = "crossfader", getTeamFrequencyData, getFrequencyData, ...props
 }, ref) => {
   const t = useT()
   const localHandleRef = useRef<HTMLDivElement>(null)
+  const resizableRef = useRef<Resizable | null>(null)
+  const prevShowCrossfaderRef = useRef(showCrossfader)
   const effectiveHandleRef = handleRef || localHandleRef
   const [compactLayout, setCompactLayout] = useState(true)
-  const [crossfader, setCrossfader] = useState(0)
-  const [isDragging, setIsDragging] = useState(false)
-  const [isThumbDragging, setIsThumbDragging] = useState(false)
-  const isDraggingRef = useRef(false)
-  const thumbPointerDownRef = useRef<{ x: number; y: number; time: number } | null>(null)
-  const thumbMovedRef = useRef(false)
+  const [localCrossfader, setLocalCrossfader] = useState(0)
   const borderColor = isOn ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.1)"
   const leftTeamColor = topColor
   const rightTeamColor = topColor === 'w' ? 'b' : 'w'
+  const controlled = controlledCrossfader !== undefined && onCrossfaderChange !== undefined
+  const crossfader = controlled ? controlledCrossfader : localCrossfader
 
-  const handleCrossfaderPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    isDraggingRef.current = true
-    setIsDragging(true)
-    const onThumb = !!(event.target instanceof Element && event.target.closest('[data-slot="slider-thumb"]'))
-    if (onThumb) {
-      thumbPointerDownRef.current = { x: event.clientX, y: event.clientY, time: performance.now() }
-      thumbMovedRef.current = false
-    } else {
-      thumbPointerDownRef.current = null
-      thumbMovedRef.current = true
-      setIsThumbDragging(true)
-    }
-  }
-
-  const handleCrossfaderPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (thumbPointerDownRef.current && !thumbMovedRef.current) {
-      const dist = Math.hypot(event.clientX - thumbPointerDownRef.current.x, event.clientY - thumbPointerDownRef.current.y)
-      if (dist > 3) {
-        thumbMovedRef.current = true
-        setIsThumbDragging(true)
-      }
-    }
-  }
-
-  const handleCrossfaderPointerUp = () => {
-    if (thumbPointerDownRef.current && !thumbMovedRef.current) {
-      onTogglePlay?.()
-    }
-    thumbPointerDownRef.current = null
-    thumbMovedRef.current = false
-    isDraggingRef.current = false
-    setIsDragging(false)
-    setIsThumbDragging(false)
-  }
-
-  const handleCrossfaderPointerCancel = () => {
-    thumbPointerDownRef.current = null
-    thumbMovedRef.current = false
-    isDraggingRef.current = false
-    setIsDragging(false)
-    setIsThumbDragging(false)
-  }
-
-  useEffect(() => {
-    if (!isDragging) return
-    const handleGlobalPointerUp = () => {
-      thumbPointerDownRef.current = null
-      thumbMovedRef.current = false
-      isDraggingRef.current = false
-      setIsDragging(false)
-      setIsThumbDragging(false)
-    }
-    window.addEventListener('pointerup', handleGlobalPointerUp)
-    window.addEventListener('pointercancel', handleGlobalPointerUp)
-    return () => {
-      window.removeEventListener('pointerup', handleGlobalPointerUp)
-      window.removeEventListener('pointercancel', handleGlobalPointerUp)
-    }
-  }, [isDragging])
-
-  const updateCrossfader = useCallback((pos: number) => {
+  const updateLocalCrossfader = useCallback((pos: number) => {
     const gains = teamGainsForCrossfader(pos)
-    setCrossfader(pos)
+    setLocalCrossfader(pos)
     onTeamMixChange(leftTeamColor, { gain: gains.left })
     onTeamMixChange(rightTeamColor, { gain: gains.right })
   }, [leftTeamColor, rightTeamColor, onTeamMixChange])
 
+  const updateCrossfader = controlled ? onCrossfaderChange : updateLocalCrossfader
+
   useEffect(() => {
-    if (!crossfaderSync) return
+    if (controlled || !crossfaderSync) return
     if (turn === undefined) {
-      updateCrossfader(0)
+      updateLocalCrossfader(0)
       return
     }
     const target = calculateCrossfaderPosition({
@@ -292,8 +244,25 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
       turn,
       topColor,
     })
-    updateCrossfader(target)
-  }, [sessionId, evalScore, evalMate, turn, topColor, updateCrossfader, crossfaderSync])
+    updateLocalCrossfader(target)
+  }, [controlled, sessionId, evalScore, evalMate, turn, topColor, updateLocalCrossfader, crossfaderSync])
+
+  useEffect(() => {
+    if (prevShowCrossfaderRef.current === showCrossfader) return
+    prevShowCrossfaderRef.current = showCrossfader
+    if (props.style?.position === 'static') return
+    const instance = resizableRef.current
+    const el = instance?.resizable
+    if (!instance || !el) return
+    const currentWidth = el.offsetWidth || 180
+    const currentHeight = el.offsetHeight || (showCrossfader ? MIXER_HEIGHT_WITHOUT_CROSSFADER : MIXER_HEIGHT_WITH_CROSSFADER)
+    const nextMin = showCrossfader ? MIXER_MIN_HEIGHT_WITH_CROSSFADER : MIXER_MIN_HEIGHT_WITHOUT_CROSSFADER
+    const nextHeight = Math.max(nextMin, currentHeight + (showCrossfader ? MIXER_CROSSFADER_HEIGHT : -MIXER_CROSSFADER_HEIGHT))
+    instance.updateSize({ width: currentWidth, height: nextHeight })
+  }, [showCrossfader, props.style?.position])
+
+  const defaultHeight = showCrossfader ? MIXER_HEIGHT_WITH_CROSSFADER : MIXER_HEIGHT_WITHOUT_CROSSFADER
+  const minHeight = showCrossfader ? MIXER_MIN_HEIGHT_WITH_CROSSFADER : MIXER_MIN_HEIGHT_WITHOUT_CROSSFADER
 
   const resize = useWidgetResize({
     isStatic: props.style?.position === 'static',
@@ -320,10 +289,11 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
     {...props}
   >
     <Resizable
-      defaultSize={{ width: 180, height: 450 }}
-      size={props.style?.position === 'static' ? { width: '100%', height: 450 } : undefined}
+      ref={resizableRef}
+      defaultSize={{ width: 180, height: defaultHeight }}
+      size={props.style?.position === 'static' ? { width: '100%', height: defaultHeight } : undefined}
       minWidth={156}
-      minHeight={420}
+      minHeight={minHeight}
       {...resize}
       className={cn("relative", minimized && WIDGET_MINIMIZED_CLASS)}
     >
@@ -355,77 +325,27 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
           {['LPF/HPF', 'HI', 'MID', 'LOW', 'GAIN'].map(label => <span key={label} className="flex h-10 w-full items-center justify-center whitespace-nowrap">{label}</span>)}
         </div>
       </fieldset>
-      <fieldset disabled={!isOn} aria-label={t("Crossfader de equipe")} className="mt-4 min-w-0 px-0.5">
-        <legend className="sr-only">{t("Crossfader de equipe")}</legend>
-        <div className={cn("relative mx-auto mb-1 h-3 w-full font-mono font-bold tracking-wide text-muted-foreground", compactLayout ? "text-[8px]" : "text-[9px]")}>
-          <span className="absolute top-0 left-1/2 -translate-x-1/2 text-foreground/70">CROSSFADER</span>
-        </div>
-        <div
-          className={cn("relative mx-auto h-14 w-[calc(100%-20px)]", styles.crossfader, isDragging && styles.isDragging, isDragging && "is-dragging")}
-          onDoubleClick={event => {
-            if (event.target instanceof Element && event.target.closest('[data-slot="slider-thumb"]')) updateCrossfader(0)
-          }}
-          onPointerDownCapture={handleCrossfaderPointerDown}
-          onPointerMoveCapture={handleCrossfaderPointerMove}
-          onPointerUpCapture={handleCrossfaderPointerUp}
-          onPointerCancelCapture={handleCrossfaderPointerCancel}
-        >
-          {spectrogramMode === "crossfader" && (
-            <div className="pointer-events-none absolute inset-0 z-0 flex overflow-hidden rounded opacity-75">
-              <div className="relative h-full w-1/2 overflow-hidden">
-                <SpectrogramCanvas
-                  cityColor={cityColor}
-                  isOn={isOn}
-                  isPlaying={!!isPlaying}
-                  origin="center"
-                  getFrequencyData={getTeamFrequencyData ? (data) => getTeamFrequencyData(leftTeamColor, data) : getFrequencyData}
-                  className="h-full w-full"
-                />
-              </div>
-              <div className="relative h-full w-1/2 overflow-hidden">
-                <SpectrogramCanvas
-                  cityColor={cityColor}
-                  isOn={isOn}
-                  isPlaying={!!isPlaying}
-                  origin="center"
-                  mirrored
-                  getFrequencyData={getTeamFrequencyData ? (data) => getTeamFrequencyData(rightTeamColor, data) : getFrequencyData}
-                  className="h-full w-full"
-                />
-              </div>
-            </div>
-          )}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex h-10 -translate-y-1/2 items-center justify-between">
-            {Array.from({ length: 9 }, (_, index) => <span key={index} className={cn("w-px bg-white/35", index === 4 ? "h-9" : index % 2 === 0 ? "h-6" : "h-4")} />)}
+      {showCrossfader && (
+        <fieldset disabled={!isOn} aria-label={t("Crossfader de equipe")} className="mt-4 min-w-0 px-0.5">
+          <legend className="sr-only">{t("Crossfader de equipe")}</legend>
+          <div className={cn("relative mx-auto mb-1 h-3 w-full font-mono font-bold tracking-wide text-muted-foreground", compactLayout ? "text-[8px]" : "text-[9px]")}>
+            <span className="absolute top-0 left-1/2 -translate-x-1/2 text-foreground/70">CROSSFADER</span>
           </div>
-          <Slider
-            aria-label="Crossfader"
-            aria-valuetext={`${crossfader > 0 ? '+' : ''}${crossfader.toFixed(2)}`}
-            disabled={!isOn}
-            value={[crossfader]}
-            min={-1}
-            max={1}
-            step={0.01}
-            onValueChange={([value]) => {
-              thumbMovedRef.current = true
-              if (!isThumbDragging) setIsThumbDragging(true)
-              updateCrossfader(Math.abs(value) < 0.04 ? 0 : value)
-            }}
-            thumbOffset={15}
-            thumbChildren={
-              !isThumbDragging && (
-                isPlaying ? (
-                  <Pause className="w-3.5 h-3.5 fill-white text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] pointer-events-none" />
-                ) : (
-                  <Play className="w-3.5 h-3.5 fill-white text-white translate-x-[0.5px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] pointer-events-none" />
-                )
-              )
-            }
-            className="absolute inset-x-0 top-1/2 z-20 -translate-y-1/2 py-2 [&_[data-slot=slider-track]]:cursor-ew-resize [&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-thumb]]:hover:ring-0"
-            style={{ "--city-neon": cityColor } as React.CSSProperties}
+          <CrossfaderControl
+            orientation="horizontal"
+            crossfader={crossfader}
+            onCrossfaderChange={updateCrossfader}
+            topColor={topColor}
+            cityColor={cityColor}
+            isOn={isOn}
+            isPlaying={!!isPlaying}
+            onTogglePlay={onTogglePlay}
+            spectrogramMode={spectrogramMode}
+            getTeamFrequencyData={getTeamFrequencyData}
+            getFrequencyData={getFrequencyData}
           />
-        </div>
-      </fieldset>
+        </fieldset>
+      )}
     </div>}
     {!isOn && <div className={cn("absolute inset-0 z-[65]", props.style?.position === 'static' ? "touch-pan-y" : "touch-none")} aria-hidden="true" />}
     </Resizable>

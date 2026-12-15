@@ -158,7 +158,7 @@ export function spawnZombieAt(targets: Target[], x: number, groundY: number) {
   targets.push(newZombie(x, groundY, x, Math.random() < 0.5 ? 1 : -1))
 }
 
-export const ZOMBIE_TIMES = { attack: 0.7, bite: 0.45, hurt: 0.35, dead: 1.2, fade: 0.6 }
+export const ZOMBIE_TIMES = { attack: 0.7, bite: 0.45, hurt: 0.35, dead: 1.2 }
 
 // A zombie that cannot reach her (she is up on a platform, or below one) prowls around her instead of piling up
 // under her: after `lost` seconds out of reach, each one keeps its own spot `near`..`far` from her (to either side,

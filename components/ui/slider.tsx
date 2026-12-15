@@ -24,9 +24,10 @@ function Slider({
           : [min, max],
     [value, defaultValue, min, max],
   )
+  const isVertical = props.orientation === 'vertical'
   const thumbCenterOffsets = _values.map(value => {
     const ratio = max === min ? 0 : Math.max(0, Math.min(1, (value - min) / (max - min)))
-    // Radix keeps the thumb inside the track at both endpoints; offset by its half-width to align its center with the fill edge.
+    // Radix keeps the thumb inside the track at both endpoints; offset by its half-size to align its center with the fill edge.
     return (ratio - 0.5) * thumbOffset * 2
   })
 
@@ -38,7 +39,7 @@ function Slider({
       min={min}
       max={max}
       className={cn(
-        'relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
+        'relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-0 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
         className,
       )}
       {...props}
@@ -61,7 +62,7 @@ function Slider({
           data-slot="slider-thumb"
           key={index}
           className="border-primary ring-ring/50 block size-4 shrink-0 rounded-full border bg-white shadow-sm transition-[color,box-shadow] hover:ring-4 cursor-grab active:cursor-grabbing focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
-          style={{ transform: `translateX(${thumbCenterOffsets[index]}px)` }}
+          style={thumbOffset === 0 ? undefined : { transform: isVertical ? `translateY(${-thumbCenterOffsets[index]}px)` : `translateX(${thumbCenterOffsets[index]}px)` }}
         >
           {thumbChildren}
         </SliderPrimitive.Thumb>

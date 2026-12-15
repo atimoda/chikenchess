@@ -7,8 +7,22 @@ const RECENT = [
   {
     version: '2.31.0',
     date: '15/12/2026',
-    title: 'Seis novas skins artísticas da Chi no Vestiário, novo impulso nos saltos, novos brinquedos dinâmicos de Parquinho com Peso por boneco e borda preta uniforme nos limites do Pátio',
+    title: 'Cartas Freeze e Shield arrastáveis com prévia segurada e voo até a casa escolhida, Crossfader vertical ao lado do tabuleiro por padrão (com opção Posição do Crossfader nas Preferências), seis novas skins artísticas da Chi no Vestiário, novo impulso nos saltos, novos brinquedos dinâmicos de Parquinho com Peso por boneco e borda preta uniforme nos limites do Pátio',
     groups: [
+      { title: 'Partida: cartas Freeze e Shield', items: [
+        'Clicar e segurar uma carta de Freeze ou Shield já levanta e encolhe a cartinha imediatamente para a posição de arraste acima do clique/toque, mesmo sem mover o ponteiro, deixando claro que ela é arrastável.',
+        'Arrastar Freeze ou Shield leva a cartinha junto acima do clique/toque mantendo o efeito do cursor e a prévia nas casas, e soltar em uma casa aplica o poder direto; clicar na carta também mantém a cartinha menor acima do cursor do mouse junto do efeito atual.',
+        'Ao aplicar Freeze ou Shield em uma casa do tabuleiro (campanha, Mesa do Pátio e 1v1 online), a carta voa rapidamente até o centro da casa escolhida e os 3 ovos gastos voam do contador até o centro dessa mesma casa.',
+      ] },
+      { title: 'Partida: Posição do Crossfader', items: [
+        'Nova opção Posição do Crossfader nas Preferências da partida (campanha, online e Mesa de chickenchess no Pátio), escolhendo entre Ao lado do tabuleiro (padrão) e Mixer.',
+        'Em Ao lado do tabuleiro, o crossfader aparece na vertical imediatamente à esquerda da barra de chance ocupando toda a altura do tabuleiro (com espectrograma vertical ao fundo, clique para Play/Pause, duplo clique para centralizar e sincronização pela chance) e deixa de ser exibido dentro do widget Mixer.',
+      ] },
+      { title: 'Pátio · Robôs e zumbis', items: [
+        'Os robôs que ficam depois da queda dos aliens mostram três níveis de estrago. Ao perder a última vida, se desfazem em pixels que quicam, se espalham e ficam no chão por 30 segundos.',
+        'Os zumbis soltam um jorro de sangue a cada dano. Depois da queda, a poça se espalha sob o corpo e ambos ficam no cenário por 15 segundos.',
+        'Em Vestiário → Boneco → Inimigos, o admin pode pré-visualizar os efeitos, ajustar os dois tempos de 0 a 5 minutos e regular ou desligar o jorro e a poça separadamente.',
+      ] },
       { title: 'Boneco no Vestiário', items: [
         'O painel Boneco reúne os ajustes de Humanoide, Pig, Chi, Ken e Kids. A Hit-area agora tem controles deslizantes e a prévia continua funcionando ao trocar de classe e pose.',
         'Em Movimentos → Olhar para cima, ajuste o ângulo da cabeça e arraste o ponto azul para mudar o eixo de giro. Pig e Ken ganharam giros próprios.',

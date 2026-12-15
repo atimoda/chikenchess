@@ -36,6 +36,8 @@ export interface GameWidgetLayoutOptions {
   hoveredPiece?: { square: Square; anchor: HTMLElement } | null
   /** Board pan offset: a pan moves the board without resizing it, so connectors follow it here. */
   boardOffset?: { x: number; y: number }
+  /** Extra horizontal space reserved immediately to the left of the board (e.g. vertical crossfader). */
+  boardLeftReserve?: number
   widgets: Partial<Record<'knobs' | 'pieceDebug' | 'globalPanel' | 'mixer' | 'spectrogram' | 'liveCode' | 'botControl', GameWidgetLayoutItem>>
 }
 
@@ -186,15 +188,17 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
           : (root.height - (panel.ref.current?.offsetHeight || panel.height)) / 2,
       }))
       const jitter = (key: string) => widgetJitterRef.current[key] ??= Math.round(Math.random() * 40 - 20)
+      const leftReserve = latest.current.boardLeftReserve ?? 0
       for (const panel of panels) {
         const width = panel.ref.current?.offsetWidth || panel.width
         const left = board.left - root.left
         const right = board.right - root.left
+        const effectiveLeft = left - leftReserve
         const centered = panel.side === 'left'
-          ? (left - width) / 2 + jitter(`${panel.id}:x`)
+          ? (effectiveLeft - width) / 2 + jitter(`${panel.id}:x`)
           : (right + root.width - width) / 2 + jitter(`${panel.id}:x`)
-        const minimum = panel.side === 'left' ? left - width - 250 : right + 20
-        const maximum = panel.side === 'left' ? left - width - 20 : right + 250
+        const maximum = panel.side === 'left' ? Math.max(8, effectiveLeft - width - 20) : right + 250
+        const minimum = panel.side === 'left' ? Math.min(maximum, effectiveLeft - width - 250) : right + 20
         const anchor = Math.max(minimum, Math.min(centered, maximum))
         const targetY = panel.y + jitter(`${panel.id}:y`)
         next[panel.id] = anchor

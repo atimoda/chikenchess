@@ -7,6 +7,8 @@ import { lookDir, lookRows, nearestPoint } from "@/lib/pigchicken/eyes"
 import { ALIEN_FRAMES, ALIEN_PIXEL, ZOMBIE_TIMES, lookSpecies, type EnemyData } from "@/lib/pigchicken/enemies"
 import { drawTempleAlien } from "@/components/pigchicken/temple-draw"
 import { BIRDS, UNDEAD_EYE, birdColors, type BirdType } from "@/lib/pigchicken/birds"
+import { robotDamage, type EnemyEffects } from "@/lib/pigchicken/enemy-effects"
+import { damageRobot, drawPool } from "./enemy-effects"
 import { undeadSize, type UndeadState } from "@/lib/pigchicken/undead"
 import { HORDE_SCALE, hordeBody, hordeHeadX, hordePerson, hordePersonFrame, hordeZombie, hordeZombieFrame, type HordeState } from "@/lib/chicken/humanoid-horde"
 import { type Ctx } from "./shared"
@@ -67,22 +69,25 @@ export function drawUndead(ctx: Ctx, g: Combat["targets"][number], x: number, be
     ctx.restore()
     return
   }
+  if (g.deadT > 0) return
+  const level = robotDamage(g.hp, g.maxHp)
   const c = Math.abs(Math.cos(u.angle)), sn = Math.abs(Math.sin(u.angle))
   const hb = g.h * c + g.w * sn
   // the alien drawn grey on a small canvas of its own (a filter on the whole scene costs too much per pixel drawn)
   const art = greyArt(Math.ceil(Math.max(g.w, g.h) * 2.4), a => {
-    const proxy = { ...g, kind: "alien" as const, y: g.h / 2, deadT: 0, flash: 0, data: u.look }
+    const proxy = { ...g, kind: "alien" as const, y: g.h / 2, hp: g.maxHp, harmony: 0, deadT: 0, flash: 0, data: u.look }
     if (lookSpecies(u.look)) drawTempleAlien(a, proxy, 0, beatPhase, 0, beat, null)
     else drawAlien(a, proxy, 0)
   }, g.flash > 0 ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.22)")
+  if (level) damageRobot(art, g.w, g.h, level)
   ctx.save()
-  if (g.deadT > 0) ctx.globalAlpha = Math.max(0, g.deadT / 0.3)
   ctx.translate(x, g.y - hb / 2); ctx.rotate(u.angle)
   ctx.drawImage(art, -art.width / 2, -art.height / 2)
   // red eyes, glowing
   ctx.fillStyle = u.eye; ctx.shadowColor = u.eye; ctx.shadowBlur = 8
   const ex = Math.max(4, g.w * 0.15), ey = -g.h * 0.08, r = Math.max(2.5, g.w * 0.055)
-  ctx.beginPath(); ctx.arc(-ex, ey, r, 0, Math.PI * 2); ctx.arc(ex, ey, r, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.arc(-ex, ey, r, 0, Math.PI * 2); ctx.fill()
+  if (level < 3) { ctx.beginPath(); ctx.arc(ex, ey, r, 0, Math.PI * 2); ctx.fill() }
   ctx.restore()
 }
 
@@ -216,7 +221,6 @@ export function drawZombie(ctx: Ctx, g: Combat["targets"][number], x: number) {
   if (!h) return
   if (!warmed.has(h.id)) { if (warmed.size > 400) warmed.clear(); warmed.add(h.id); warmHumanFigure(h.id, h.v, HORDE_FACES) }
   ctx.save()
-  if (g.state === "dead") ctx.globalAlpha = Math.min(1, g.deadT / ZOMBIE_TIMES.fade)
   if (g.flash > 0) ctx.filter = g.tint ? `drop-shadow(0 0 10px ${g.tint}) brightness(1.5)` : "brightness(2.2)"
   else if ((g.stun ?? 0) > 0 && g.tint) ctx.filter = `drop-shadow(0 0 6px ${g.tint})`
   drawHumanFigure(ctx, h.id, h.v, h.frame.pose, h.frame.face, x, g.y, g.face, HORDE_SCALE)
@@ -227,6 +231,19 @@ export function drawZombie(ctx: Ctx, g: Combat["targets"][number], x: number) {
   }
   if (g.state !== "dead") harmonyBar(ctx, g, x, g.y - g.h - 9, 44)
 }
+// The fall is over. These no longer take part in combat or occupy slots in lobby updates.
+export function drawRemains(ctx: Ctx, fx: EnemyEffects, camX: number, visible: (x: number, y: number, w: number, h: number) => boolean) {
+  for (const { body, age } of fx.bodies) {
+    if (!visible(body.x, body.y + 20, 320, 180)) continue
+    const x = body.x - camX
+    ctx.save()
+    ctx.globalAlpha *= Math.min(1, (fx.settings.bodySeconds - age) / 0.45)
+    drawPool(ctx, x - body.face * body.h * 0.24, body.y, body.h / 134, age, fx.settings.pool)
+    drawZombie(ctx, body, x)
+    ctx.restore()
+  }
+}
+
 // a steady pseudo-random number per dummy, so its cracks stay in the same place
 export const seeded = (id: number, i: number) => { const v = Math.sin(id * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v) }
 
