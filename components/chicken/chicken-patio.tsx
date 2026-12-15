@@ -1067,7 +1067,7 @@ export function ChickenPatio() {
         </button>
         <button type="button" aria-label={t("Salvar Pátio")} aria-pressed={saveOpen} title={patio?.dirty ? t("Salvar Pátio (há mudanças)") : t("Salvar Pátio")} onClick={() => setSaveOpen(v => !v)} className={cn("patio-header-btn relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", saveOpen ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
           <Save className="h-4 w-4" />
-          {patio?.dirty && <span aria-hidden="true" className={cn("absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full shadow-[1px_1px_0_rgba(0,0,0,0.5)]", pl.save.kind === "conflict" || pl.save.kind === "error" ? "bg-[#ff8a7a]" : "bg-[#ffd166]")} />}
+          {patio?.dirty && <span aria-hidden="true" className={cn("absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full shadow-[1px_1px_0_rgba(0,0,0,0.3)]", pl.save.kind === "conflict" || pl.save.kind === "error" ? "bg-[#ff8a7a]" : "bg-[#ffd166]")} />}
         </button>
         <button
           type="button"

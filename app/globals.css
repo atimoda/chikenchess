@@ -237,13 +237,13 @@ html[data-power-targeting-cursor="grabbing"] * {
    Pátio's canvas and header, not under them */
 body.patio-chess [data-radix-popper-content-wrapper] { z-index: 260 !important; }
 
-/* Sombra preta chapada de 1 px (50% de opacidade) nas bordas, ícones e rótulos dos botões do cabeçalho do Pátio */
+/* Sombra preta chapada de 1 px (30% de opacidade) nas bordas, ícones e rótulos dos botões do cabeçalho do Pátio */
 .patio-header-btn {
-  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5), inset 1px 1px 0 rgba(0, 0, 0, 0.5);
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5);
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3), inset 1px 1px 0 rgba(0, 0, 0, 0.3);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3);
 }
 .patio-header-btn svg {
-  filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.5));
+  filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.3));
 }
 .patio-header-btn [role="tooltip"] {
   text-shadow: none;

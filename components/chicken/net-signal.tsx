@@ -22,7 +22,7 @@ export type SignalState = "local" | "connecting" | "online"
 
 export function SignalIcon({ state, bars, className }: { state: SignalState; bars: NetQuality["bars"]; className?: string }) {
   // Local: no signal to show, only a grey dot
-  if (state === "local") return <span aria-hidden className={cn("mx-[3px] h-2 w-2 shrink-0 rounded-full bg-[#7f8a83] shadow-[1px_1px_0_rgba(0,0,0,0.5)]", className)} />
+  if (state === "local") return <span aria-hidden className={cn("mx-[3px] h-2 w-2 shrink-0 rounded-full bg-[#7f8a83] shadow-[1px_1px_0_rgba(0,0,0,0.3)]", className)} />
   return (
     <svg viewBox="-1 0 28 20" aria-hidden className={cn("h-3 w-[17px] shrink-0", state === "connecting" && "animate-pulse", className)}>
       {ARCS.map((d, i) => {
