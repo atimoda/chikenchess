@@ -82,11 +82,20 @@ export const creativeSchema = z.object({
   scale: z.enum(SCALE_NAMES),
   arrangement: arrangementSchema,
   pieces: z.array(pieceSchema).length(32),
+  study: z.object({
+    rows: finite(3, 8).int(), columns: finite(3, 8).int(), turn: z.enum(['w', 'b']),
+    castling: z.string().min(1).regex(/^(?:K?Q?k?q?|-)$/).optional(),
+    enPassant: z.string().regex(/^(?:[a-h][36]|-)$/).optional(),
+  }).optional(),
   extras: z.array(extraPieceSchema).max(64).optional(),
   instruments: z.record(instrumentSchema), effects: z.record(effectsSchema), mappings: z.record(mappingSchema),
 }).superRefine((data, ctx) => {
   const initial = piecesFromHistory([])
   const placed = [...data.pieces.filter(p => !p.removed).map(p => p.square), ...(data.extras ?? []).map(p => p.square)]
+  const study = data.study
+  if (study && placed.some(square => square.charCodeAt(0) - 97 >= study.columns || Number(square[1]) > study.rows)) {
+    ctx.addIssue({ code: 'custom', message: 'Piece outside the study board.' })
+  }
   if (new Set(placed).size !== placed.length || new Set(data.pieces.map(p => p.id)).size !== 32) {
     ctx.addIssue({ code: 'custom', message: 'Each piece needs a unique id and square.' })
   }
@@ -200,7 +209,7 @@ export function placeCreativePiece(session: CreativeSession, sourceId: string, s
 
 /** Every kit piece back on its starting square; extras leave the board. */
 export function resetCreativePositions(session: CreativeSession): CreativeSession {
-  return { ...session, pieces: session.pieces.map(({ removed: _removed, ...p }) => ({ ...p, square: p.origin })), extras: [] }
+  return { ...session, study: undefined, pieces: session.pieces.map(({ removed: _removed, ...p }) => ({ ...p, square: p.origin })), extras: [] }
 }
 
 export function parseCreativeSession(text: string): CreativeSession {

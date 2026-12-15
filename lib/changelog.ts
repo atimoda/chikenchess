@@ -7,8 +7,12 @@ const RECENT = [
   {
     version: '2.31.0',
     date: '15/12/2026',
-    title: 'Cartas Freeze e Shield arrastáveis com prévia segurada e voo até a casa escolhida, Crossfader vertical ao lado do tabuleiro por padrão (com opção Posição do Crossfader nas Preferências), seis novas skins artísticas da Chi no Vestiário, novo impulso nos saltos, novos brinquedos dinâmicos de Parquinho com Peso por boneco e borda preta uniforme nos limites do Pátio',
+    title: 'Partidas de estudo no Criativo, cartas Freeze e Shield arrastáveis com prévia segurada e voo até a casa escolhida, Crossfader vertical ao lado do tabuleiro por padrão (com opção Posição do Crossfader nas Preferências), seis novas skins artísticas da Chi no Vestiário, novo impulso nos saltos, novos brinquedos dinâmicos de Parquinho com Peso por boneco e borda preta uniforme nos limites do Pátio',
     groups: [
+      { title: 'Criativo · Partida', items: [
+        'Monte uma posição, escolha de quem é a vez e ligue o bot para jogar. Dá para trocar o tipo e a dificuldade, desligá-lo para voltar à edição ou convidar um amigo por link.',
+        'Escolha de 3 a 8 linhas e colunas de forma independente. Inverter lado gira o tabuleiro e troca as equipes. Redefinir traz de volta o tabuleiro 8×8 com as 32 peças nas casas iniciais.',
+      ] },
       { title: 'Partida: cartas Freeze e Shield', items: [
         'Clicar e segurar uma carta de Freeze ou Shield já levanta e encolhe a cartinha imediatamente para a posição de arraste acima do clique/toque, mesmo sem mover o ponteiro, deixando claro que ela é arrastável.',
         'Arrastar Freeze ou Shield leva a cartinha junto acima do clique/toque mantendo o efeito do cursor e a prévia nas casas, e soltar em uma casa aplica o poder direto; clicar na carta também mantém a cartinha menor acima do cursor do mouse junto do efeito atual.',

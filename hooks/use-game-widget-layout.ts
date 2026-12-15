@@ -49,13 +49,13 @@ const ignorePosition: Dispatch<SetStateAction<GameWidgetPosition | null>> = () =
 type ConnectionRect = { left: number; right: number; top: number; bottom: number; width: number; height: number }
 type ConnectionSide = NonNullable<WidgetConnection['sourceSide']>
 
-function squareRect(square: Square, boardRect: ConnectionRect, orientation: 'white' | 'black'): ConnectionRect | null {
+function squareRect(square: Square, boardRect: ConnectionRect, orientation: 'white' | 'black', { columns, rows } = { columns: 8, rows: 8 }): ConnectionRect | null {
   const fileIndex = 'abcdefgh'.indexOf(square[0])
   const rank = Number.parseInt(square[1], 10)
-  if (fileIndex < 0 || !Number.isFinite(rank)) return null
-  const width = boardRect.width / 8, height = boardRect.height / 8
-  const rowFromTop = orientation === 'black' ? rank - 1 : 8 - rank
-  const column = orientation === 'black' ? 7 - fileIndex : fileIndex
+  if (fileIndex < 0 || fileIndex >= columns || !Number.isFinite(rank) || rank > rows) return null
+  const width = boardRect.width / columns, height = boardRect.height / rows
+  const rowFromTop = orientation === 'black' ? rank - 1 : rows - rank
+  const column = orientation === 'black' ? columns - 1 - fileIndex : fileIndex
   const left = boardRect.left + column * width
   const top = boardRect.top + rowFromTop * height
   return { left, top, right: left + width, bottom: top + height, width, height }

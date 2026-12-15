@@ -1,4 +1,10 @@
 {
+ "Vaga ocupada": {"pt": "Vaga ocupada", "en": "Seat taken", "es": "Plaza ocupada", "zh": "座位已占用", "hi": "सीट भरी है", "ja": "満席です", "ru": "Место занято", "fr": "Place occupée"},
+ "Tipo de bot": {"pt": "Tipo de bot", "en": "Bot type", "es": "Tipo de bot", "zh": "机器人类型", "hi": "बॉट का प्रकार", "ja": "ボットの種類", "ru": "Тип бота", "fr": "Type de bot"},
+ "Linhas": {"pt": "Linhas", "en": "Rows", "es": "Filas", "zh": "行数", "hi": "पंक्तियाँ", "ja": "行数", "ru": "Строки", "fr": "Lignes"},
+ "Quem joga": {"pt": "Quem joga", "en": "Side to move", "es": "Turno", "zh": "行棋方", "hi": "किसकी चाल", "ja": "手番", "ru": "Чей ход", "fr": "Trait aux"},
+ "Inverter lado": {"pt": "Inverter lado", "en": "Switch sides", "es": "Cambiar de lado", "zh": "交换阵营", "hi": "पक्ष बदलें", "ja": "サイドを入れ替える", "ru": "Сменить сторону", "fr": "Changer de camp"},
+ "Redefinir": {"pt": "Redefinir", "en": "Reset", "es": "Restablecer", "zh": "重置", "hi": "रीसेट करें", "ja": "リセット", "ru": "Сбросить", "fr": "Réinitialiser"},
  "Filter resonance": {"pt": "Ressonância do filtro", "en": "Filter resonance", "es": "Resonancia del filtro", "zh": "滤波器共振", "hi": "फ़िल्टर रेज़ोनेंस", "ja": "フィルターレゾナンス", "ru": "Резонанс фильтра", "fr": "Résonance du filtre"},
  "Filter envelope depth": {"pt": "Profundidade do envelope do filtro", "en": "Filter envelope depth", "es": "Profundidad de la envolvente del filtro", "zh": "滤波包络深度", "hi": "फ़िल्टर एनवलप गहराई", "ja": "フィルターエンベロープ量", "ru": "Глубина огибающей фильтра", "fr": "Profondeur de l’enveloppe du filtre"},
  "Filter envelope attack": {"pt": "Ataque do envelope do filtro", "en": "Filter envelope attack", "es": "Ataque de la envolvente del filtro", "zh": "滤波包络起音", "hi": "फ़िल्टर एनवलप अटैक", "ja": "フィルターエンベロープ アタック", "ru": "Атака огибающей фильтра", "fr": "Attaque de l’enveloppe du filtre"},

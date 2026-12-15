@@ -23,6 +23,8 @@ export function powerCardsResizeLimits() {
 interface BoardResizeOptions {
   boardRef: RefObject<HTMLDivElement | null>
   enabled: boolean
+  /** Rectangular Creative boards store the length of the longer edge. */
+  useLongEdge?: boolean
   scale?: number
   constrainToParent?: boolean
   controlHeightRatio?: number
@@ -33,7 +35,7 @@ interface BoardResizeOptions {
 }
 
 /** Session-only square sizing; the existing responsive width remains the default. */
-export function useBoardResize({ boardRef, enabled, scale = 1, constrainToParent = false, controlHeightRatio = 0, reservedHeight, customLimits }: BoardResizeOptions) {
+export function useBoardResize({ boardRef, enabled, useLongEdge = false, scale = 1, constrainToParent = false, controlHeightRatio = 0, reservedHeight, customLimits }: BoardResizeOptions) {
   const [portraitPhone, setPortraitPhone] = useState(false)
   const resizeEnabled = enabled && !portraitPhone
   const [width, setWidth] = useState<number | null>(null)
@@ -121,18 +123,18 @@ export function useBoardResize({ boardRef, enabled, scale = 1, constrainToParent
     if (!rect) return
     event.preventDefault()
     event.stopPropagation()
-    gesture.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, size: rect.width / latest.current.scale, previousWidth: latest.current.width, corner, target: event.currentTarget, ...limits() }
+    gesture.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, size: (useLongEdge ? Math.max(rect.width, rect.height) : rect.width) / latest.current.scale, previousWidth: latest.current.width, corner, target: event.currentTarget, ...limits() }
     event.currentTarget.setPointerCapture(event.pointerId)
     setResizing(true)
-  }, [limits])
+  }, [limits, useLongEdge])
 
   const resizeBy = useCallback((delta: number) => {
     if (!latest.current.enabled) return
     const rect = latest.current.boardRef.current?.getBoundingClientRect()
     if (!rect) return
     const { min, max } = limits()
-    setWidth(Math.round(Math.max(min, Math.min(max, rect.width / latest.current.scale + delta))))
-  }, [limits])
+    setWidth(Math.round(Math.max(min, Math.min(max, (useLongEdge ? Math.max(rect.width, rect.height) : rect.width) / latest.current.scale + delta))))
+  }, [limits, useLongEdge])
 
   return { enabled: resizeEnabled, width: resizeEnabled ? width : null, resizing, startResize, resizeBy, cancelResize: () => finish(true) }
 }

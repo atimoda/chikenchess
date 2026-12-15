@@ -32,7 +32,8 @@ interface ChessInternals {
   _hash: bigint
   _positionCount: Map<bigint, number>
 }
-interface PoweredContext { powers: MatchPower[]; records: Move[] }
+export type BoardSize = { rows: number; columns: number }
+interface PoweredContext { size?: BoardSize; powers: MatchPower[]; records: Move[] }
 const contexts = new WeakMap<Chess, PoweredContext>()
 const original = Chess.prototype as unknown as ChessInternals
 const originalMove = Chess.prototype.move
@@ -90,11 +91,13 @@ export function setPoweredChessPowers(game: Chess, powers: MatchPower[]): void {
   if (context) context.powers = powers.map(power => ({ ...power }))
 }
 
-export function makePoweredChess(game: Chess = new Chess(), powers: MatchPower[] = [], records: Move[] = []): Chess {
+export function makePoweredChess(game: Chess = new Chess(), powers: MatchPower[] = [], records: Move[] = [], size?: BoardSize): Chess {
   if (contexts.has(game)) { setPoweredChessPowers(game, powers); return game }
-  const context: PoweredContext = { powers: powers.map(power => ({ ...power })), records: [...records] }
+  const context: PoweredContext = { size, powers: powers.map(power => ({ ...power })), records: [...records] }
   contexts.set(game, context)
   const variant = game as unknown as ChessInternals
+  // A Creative study may intentionally omit a king or just practise king movement.
+  if (size) game.isInsufficientMaterial = () => false
   variant._attacked = function (this: Chess, color: 'w' | 'b', target: number, verbose = false) {
     const attackers = original._attacked.call(this, color, target, true) as Square[]
     const effective = attackers.filter(from => !context.powers.some(power =>
@@ -109,6 +112,19 @@ export function makePoweredChess(game: Chess = new Chess(), powers: MatchPower[]
   variant._moves = function (this: Chess, options = {}) {
     const moves = original._moves.call(this, options).filter(move => {
       if (move.captured === 'k') return false
+      if (size) {
+        // chess.js uses 0x88 coordinates. The study is anchored at a1.
+        const rank = 8 - (move.to >> 4)
+        if ((move.to & 0x88) || (move.to & 15) >= size.columns || rank > size.rows) return false
+        if (move.piece === 'p') {
+          if (size.rows < 8 && (move.flags & 4)) return false
+          if (move.promotion && move.promotion !== 'q') return false
+          if (move.color === 'w' && rank === size.rows) {
+            move.flags |= 16
+            move.promotion = 'q'
+          }
+        }
+      }
       const flags = `${move.flags & 8 ? 'e' : ''}${move.flags & 32 ? 'k' : ''}${move.flags & 64 ? 'q' : ''}`
       const to = square(move.to)
       return permitsPowerMove({ from: square(move.from), to, color: move.color, flags, captured: move.captured }, context.powers, (this as unknown as ChessInternals)._history.length + 1)
@@ -133,13 +149,13 @@ export function poweredChessSnapshot(game: Chess) {
     _history: source._history, _comments: source._comments, _castling: source._castling,
     _hash: source._hash, _positionCount: source._positionCount,
   }
-  return { fields, records: contexts.get(game)?.records ?? game.history({ verbose: true }) }
+  return { fields, size: contexts.get(game)?.size, records: contexts.get(game)?.records ?? game.history({ verbose: true }) }
 }
 
 export function restorePoweredChess(snapshot: ReturnType<typeof poweredChessSnapshot>, powers: MatchPower[]): Chess {
   const copy = new Chess()
   Object.assign(copy, globalThis.structuredClone(snapshot.fields))
-  return makePoweredChess(copy, powers, snapshot.records)
+  return makePoweredChess(copy, powers, snapshot.records, snapshot.size)
 }
 
 export function clonePoweredChess(game: Chess, powers: MatchPower[]): Chess {

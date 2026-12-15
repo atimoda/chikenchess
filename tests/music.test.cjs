@@ -1,6 +1,7 @@
 // Runner kept stable for npm run test:music. Individual suites use .cases.cjs to avoid auto-discovery.
 require('./music/model.cases.cjs')
 require('./music/creative.cases.cjs')
+require('./music/creative-match.cases.cjs')
 require('./music/arrangement.cases.cjs')
 require('./music/patterns.cases.cjs')
 require('./music/ranges.cases.cjs')

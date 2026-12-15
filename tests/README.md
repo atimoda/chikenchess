@@ -1,10 +1,11 @@
 # Testes por domínio
 
-`npm run test:music` reúne 343 casos, incluindo as regressões do arranjo global, organizados abaixo. Os arquivos `.cases.cjs` evitam descoberta duplicada pelo runner padrão. Helpers em `helpers/music.cjs` compartilham o carregamento TypeScript, os imports JSON dos presets MIDI, o armazenamento em memória e o bundle real do Strudel.
+`npm run test:music` reúne 354 casos, incluindo as regressões do arranjo global, organizados abaixo. Os arquivos `.cases.cjs` evitam descoberta duplicada pelo runner padrão. Helpers em `helpers/music.cjs` compartilham o carregamento TypeScript, os imports JSON dos presets MIDI, o armazenamento em memória e o bundle real do Strudel.
 
 | Arquivo em `tests/music/` | Casos | Responsabilidade |
 | --- | ---: | --- |
 | `model.cases.cjs` | 11 | Identidade, movimentos, captura, ativação, graus e pausa |
+| `creative-match.cases.cjs` | 5 | 36 formatos e orientações, limites no Worker, turnos, captura, en passant, roque, promoção, redefinição, persistência e dez perfis em posições de estudo |
 | `creative.cases.cjs` | 8 | Sessão schema 7, edição, MIDI obrigatório, pausas/acordes, chance de tocar opcional/validada, limites de articulação/bancos/notas/importação de 2 MB e migração v1–v4 com preservação de rolls e seeds para bancos ausentes |
 | `arrangement.cases.cjs` | 17 | Forma global, limites/IDs, fronteiras em diferentes pulsos, reordenação por identidade, bancos de durações distintas, presença/transposição/reinício com prioridade regra > pin > seção, migrações v5/v6, Kit Harmony versus planos sem apagar graus, seek/pausa, fila de seção sem cortar buses/recalcular ao editar/cancelar ao excluir ou pausar, draft contínuo e equivalência de consultas/exportação/monitor |
 | `patterns.cases.cjs` | 16 | Compilação MIDI, chance de tocar com `degradeBy` e nota manual sem probabilidade, acentos explícitos, seções/fase contínua, Solo, swing, oitava, samples, bancos vazios, audição manual e equivalência da exportação |

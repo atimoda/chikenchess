@@ -45,6 +45,7 @@ interface ChessgroundBoardProps {
   cityColor: string
   isThinking: boolean
   orientation?: "white" | "black"
+  dimensions?: { rows: number; columns: number }
   playerColor?: "w" | "b"
   movesDisabled?: boolean
   /** Online waits for a server confirmation before mutating the position. */
@@ -124,20 +125,20 @@ const MULLIGAN_GHOST_EASING = "cubic-bezier(.65, 0, .35, 1)"
 // Pieces glide with a compositor transform: the board is rendered once per move
 // instead of once per frame, so a busy main thread (music scheduling, analysis)
 // no longer makes the movement stutter on phones.
-function GlidingSquare({ startX, startY, targetX, targetY, duration, easing, className, children, ...props }: React.HTMLAttributes<HTMLDivElement> & { startX: number; startY: number; targetX: number; targetY: number; duration: number; easing: string }) {
+function GlidingSquare({ files = 8, ranks = 8, startX, startY, targetX, targetY, duration, easing, className, children, ...props }: React.HTMLAttributes<HTMLDivElement> & { files?: number; ranks?: number; startX: number; startY: number; targetX: number; targetY: number; duration: number; easing: string }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
-    // Percent translations are relative to the square itself (12.5% of the board).
-    const end = `translate(${(targetX - startX) * 8}%, ${(targetY - startY) * 8}%)`
+    // Percent translations are relative to the square itself.
+    const end = `translate(${(targetX - startX) * files}%, ${(targetY - startY) * ranks}%)`
     if (typeof element.animate !== "function") {
       element.style.transform = end
       return
     }
     const animation = element.animate([{ transform: "translate(0, 0)" }, { transform: end }], { duration, easing, fill: "forwards" })
     return () => animation.cancel()
-  }, [startX, startY, targetX, targetY, duration, easing])
+  }, [startX, startY, targetX, targetY, duration, easing, files, ranks])
   return (
     <div ref={ref} className={className} {...props} style={{ ...props.style, left: `${startX}%`, top: `${startY}%`, willChange: "transform" }}>
       {children}
@@ -182,6 +183,7 @@ export function ChessgroundBoard({
   cityColor,
   isThinking,
   orientation = "white",
+  dimensions,
   playerColor = "w",
   movesDisabled = false,
   deferMoves = false,
@@ -215,8 +217,10 @@ export function ChessgroundBoard({
   mulliganPreviewMoves,
   onEmptySquarePointerDown,
 }: ChessgroundBoardProps) {
-  const columns = orientation === "black" ? [...COLUMNS].reverse() : COLUMNS
-  const rows = orientation === "black" ? [...ROWS].reverse() : ROWS
+  const files = dimensions?.columns ?? 8, ranks = dimensions?.rows ?? 8
+  const columns = COLUMNS.slice(0, files), rows = ROWS.slice(-ranks)
+  if (orientation === 'black') { columns.reverse(); rows.reverse() }
+  const squareStyle = { width: `${100 / files}%`, height: `${100 / ranks}%` }
   const boardRef = useRef<HTMLDivElement>(null)
   // Square eggs stay solid, then fade out until the moment they stop paying any piece.
   // The fade is timed from the wall clock so a re-render or remount never restarts it.
@@ -377,8 +381,8 @@ export function ChessgroundBoard({
 
   const getCoords = (sq: Square) => {
     const col = sq.charCodeAt(0) - 97
-    const row = 8 - parseInt(sq[1])
-    return { x: (orientation === "black" ? 7 - col : col) * 12.5, y: (orientation === "black" ? 7 - row : row) * 12.5 }
+    const row = ranks - parseInt(sq[1])
+    return { x: (orientation === "black" ? files - 1 - col : col) * 100 / files, y: (orientation === "black" ? ranks - 1 - row : row) * 100 / ranks }
   }
 
   const animatePieces = useCallback((pieces: PieceAnimationInput[], duration: number, easing = false) => {
@@ -674,7 +678,7 @@ export function ChessgroundBoard({
           const coords = getCoords(frozenAttempt.square)
           const left = rect.left + rect.width * coords.x / 100
           const top = rect.top + rect.height * coords.y / 100
-          if (e.clientX < left || e.clientX >= left + rect.width / 8 || e.clientY < top || e.clientY >= top + rect.height / 8) {
+          if (e.clientX < left || e.clientX >= left + rect.width / files || e.clientY < top || e.clientY >= top + rect.height / ranks) {
             frozenAttempt.notified = true
             tapStartRef.current = null
             lastTapRef.current = null
@@ -714,11 +718,11 @@ export function ChessgroundBoard({
       // Move the ghost without rerendering all 64 squares for every pixel.
       if (dragGhostRef.current) dragGhostRef.current.style.transform = `translate(${x * boardRef.current.offsetWidth / rect.width - 32}px, ${y * boardRef.current.offsetHeight / rect.height - 32}px)`
 
-      const squareSize = rect.width / 8
+      const squareSize = rect.width / files
       const file = Math.floor(x / squareSize)
-      const rank = Math.floor(y / squareSize)
+      const rank = Math.floor(y * ranks / rect.height)
 
-      if (file >= 0 && file < 8 && rank >= 0 && rank < 8) {
+      if (file >= 0 && file < files && rank >= 0 && rank < ranks) {
         const targetSquare = `${columns[file]}${rows[rank]}` as Square
         if (lastHoverSquareRef.current !== targetSquare) {
           lastHoverSquareRef.current = targetSquare
@@ -745,7 +749,7 @@ export function ChessgroundBoard({
         if (dragHighlightRef.current) dragHighlightRef.current.style.opacity = '0'
       }
     },
-    [onDragOverSquare, orientation],
+    [onDragOverSquare, orientation, files, ranks],
   )
 
   const handleDragEnd = useCallback(
@@ -764,12 +768,12 @@ export function ChessgroundBoard({
       const clientX = "changedTouches" in e ? e.changedTouches[0].clientX : e.clientX
       const clientY = "changedTouches" in e ? e.changedTouches[0].clientY : e.clientY
 
-      const squareSize = rect.width / 8
+      const squareSize = rect.width / files
       const file = Math.floor((clientX - rect.left) / squareSize)
-      const rank = Math.floor((clientY - rect.top) / squareSize)
+      const rank = Math.floor((clientY - rect.top) * ranks / rect.height)
 
       let didMove = false
-      if (file >= 0 && file < 8 && rank >= 0 && rank < 8 && freeMode) {
+      if (file >= 0 && file < files && rank >= 0 && rank < ranks && freeMode) {
         const targetSquare = `${columns[file]}${rows[rank]}` as Square
         if (freeMode.mode === 'move' && targetSquare !== dragPiece.from) {
           freeTapRef.current = null
@@ -783,11 +787,11 @@ export function ChessgroundBoard({
             freeMode.onTogglePiece(targetSquare)
           } else freeTapRef.current = { square: targetSquare, time: now }
         }
-      } else if (freeMode?.mode === 'move' && didDrag && freeMode.onDropOutside && (file < 0 || file >= 8 || rank < 0 || rank >= 8)) {
+      } else if (freeMode?.mode === 'move' && didDrag && freeMode.onDropOutside && (file < 0 || file >= files || rank < 0 || rank >= ranks)) {
         freeTapRef.current = null
         freeMode.onDropOutside(dragPiece.from)
         didMove = true
-      } else if (didDrag && file >= 0 && file < 8 && rank >= 0 && rank < 8 && dragPiece.piece.startsWith(playerColor) && game.turn() === playerColor && !movesDisabled && !game.isGameOver()) {
+      } else if (didDrag && file >= 0 && file < files && rank >= 0 && rank < ranks && dragPiece.piece.startsWith(playerColor) && game.turn() === playerColor && !movesDisabled && !game.isGameOver()) {
         const targetSquare = `${columns[file]}${rows[rank]}` as Square
 
         try {
@@ -824,7 +828,7 @@ export function ChessgroundBoard({
         setLegalMoves([])
       }
     },
-    [game, onMove, freeMode, isMoveAllowed, rejectPowerCapture, rejectKingExposure, playerColor, movesDisabled, deferMoves, orientation],
+    [game, onMove, freeMode, isMoveAllowed, rejectPowerCapture, rejectKingExposure, playerColor, movesDisabled, deferMoves, orientation, files, ranks],
   )
 
   useEffect(() => {
@@ -865,7 +869,7 @@ export function ChessgroundBoard({
       }
       setPremove(null)
     }
-  }, [turn, premove, game, onMove, freeMode, isMoveAllowed, rejectPowerCapture, playerColor, movesDisabled, deferMoves, orientation])
+  }, [turn, premove, game, onMove, freeMode, isMoveAllowed, rejectPowerCapture, playerColor, movesDisabled, deferMoves, orientation, files, ranks])
 
   return (
     <div className="relative select-none w-full h-full">
@@ -880,8 +884,10 @@ export function ChessgroundBoard({
 
       <div
         ref={boardRef}
-        className={cn("grid grid-cols-8 overflow-hidden relative fade-transparency w-full h-full", freeMode ? "rounded-none" : "rounded-lg")}
+        className={cn("grid overflow-hidden relative fade-transparency w-full h-full", freeMode ? "rounded-none" : "rounded-lg")}
         style={{
+          gridTemplateColumns: `repeat(${files}, minmax(0,1fr))`,
+          gridTemplateRows: `repeat(${ranks}, minmax(0,1fr))`,
           boxShadow: `inset 0 0 20px ${cityColor}10`,
           touchAction: 'pan-y',
           // @ts-expect-error - CSS variable injection
@@ -943,7 +949,7 @@ export function ChessgroundBoard({
             const piece = game.get(square)
             const hasPiece = !!piece
             const canDragFromSquare = hasPiece || freeMode?.mode === 'play'
-            const isLight = (rowIndex + colIndex) % 2 === 0
+            const isLight = (Number(row) + col.charCodeAt(0)) % 2 === 1
             const isSelected = selectedSquare === square
             const isLegalMove = legalMoves.includes(square)
             const isKingInCheck = kingSquare === square
@@ -1221,7 +1227,7 @@ export function ChessgroundBoard({
                     {row}
                   </span>
                 )}
-                {rowIndex === 7 && (
+                {rowIndex === ranks - 1 && (
                   <span
                     className={cn(
                       "absolute bottom-0.5 right-1 text-[10px] font-mono font-bold text-white/40",
@@ -1238,9 +1244,9 @@ export function ChessgroundBoard({
           ref={dragHighlightRef}
           aria-hidden="true"
           className="absolute left-0 top-0 w-[12.5%] h-[12.5%] pointer-events-none opacity-0"
-          style={{ border: '2px solid #fb923c', transition: 'opacity 1s ease-out, box-shadow 1s ease-out', zIndex: 15 }}
+          style={{ ...squareStyle, border: '2px solid #fb923c', transition: 'opacity 1s ease-out, box-shadow 1s ease-out', zIndex: 15 }}
         />
-        {musicEffectsEnabled && musicPulseMonitor && <MusicPulseOverlay monitor={musicPulseMonitor} orientation={orientation} />}
+        {musicEffectsEnabled && musicPulseMonitor && <MusicPulseOverlay monitor={musicPulseMonitor} orientation={orientation} files={files} ranks={ranks} />}
       </div>
 
       {rankedMoveAnnouncement && (() => {
@@ -1252,7 +1258,7 @@ export function ChessgroundBoard({
           key={rankedMoveAnnouncement.id}
           aria-live="polite"
           className="pointer-events-none absolute z-[100] flex -translate-x-1/2 -translate-y-full flex-col items-center gap-0.5 whitespace-nowrap"
-          style={{ left: `${(fileIndex + .5) * 12.5}%`, top: `${rowIndex * 12.5}%` }}
+          style={{ left: `${(fileIndex + .5) * 100 / files}%`, top: `${rowIndex * 100 / ranks}%` }}
         >
           <span
             className={cn(rewardStyles.rankedRewardHeadline, "font-mono font-bold text-[11px] drop-shadow-[0_1px_5px_rgba(0,0,0,.95)]", rankedMoveAnnouncement.streak && [rewardStyles.rankedRewardHeadlineStreak, "text-[13px]"])}
@@ -1270,7 +1276,7 @@ export function ChessgroundBoard({
         <svg
           aria-label={t("Sugestões de jogadas")}
           className="absolute inset-0 z-30 h-full w-full overflow-visible pointer-events-none"
-          viewBox="0 0 800 800"
+          viewBox={`0 0 ${files * 100} ${ranks * 100}`}
           preserveAspectRatio="none"
         >
           <defs>
@@ -1284,10 +1290,10 @@ export function ChessgroundBoard({
           {analysisArrows.map((arrow, index) => {
             const from = getCoords(arrow.from)
             const to = getCoords(arrow.to)
-            const x1 = from.x * 8 + 50
-            const y1 = from.y * 8 + 50
-            const x2 = to.x * 8 + 50
-            const y2 = to.y * 8 + 50
+            const x1 = from.x * files + 50
+            const y1 = from.y * ranks + 50
+            const x2 = to.x * files + 50
+            const y2 = to.y * ranks + 50
             const dx = x2 - x1
             const dy = y2 - y1
             const length = Math.max(1, Math.hypot(dx, dy))
@@ -1353,6 +1359,7 @@ export function ChessgroundBoard({
         <GlidingSquare
           key={`${animation.piece}-${animation.from}-${animation.to}-${index}`}
           className="absolute pointer-events-none z-40 w-[12.5%] h-[12.5%] flex items-center justify-center"
+          files={files} ranks={ranks} style={squareStyle}
           startX={animation.startX}
           startY={animation.startY}
           targetX={animation.targetX}

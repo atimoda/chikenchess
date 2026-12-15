@@ -14,7 +14,12 @@ import Link from 'next/link'
 import { MusicReactionEditor, ReactionScopeSwitch, type ReactionScope } from './music-reaction-editor'
 import type { ReactionContext } from '@/lib/music/reactions'
 import { createRef, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { Chess, type Square } from 'chess.js'
+import type { Color, Square } from 'chess.js'
+import { InvitedStudy, MatchPanel, StudyStatus, boardShape } from './creative/match-panel'
+import { useCreativeBot } from '@/hooks/use-creative-bot'
+import { invitedStudy, useCreativeRoom } from '@/hooks/use-creative-room'
+import { editedPosition, opposite, orientationFor, playStudyMove, resizeStudy, STANDARD, studyFen, studyGame, studySquare } from '@/lib/creative-match'
+import type { BotKind, BotLevel } from '@/lib/chess-bots'
 import { toast } from 'sonner'
 import { ArrowLeft, Database, Dice5, Download, Pause, Pencil, Play, Power, Save, Upload } from 'lucide-react'
 import { ChessgroundBoard, PiecesSVG, type AnalysisArrow } from './chessground-board'
@@ -77,10 +82,11 @@ function kitFingerprint(kit: CreativeSession) {
   return JSON.stringify({ ...kit, pieces: kit.pieces.map(({ active: _active, ...piece }) => piece), extras: kit.extras?.map(({ active: _active, ...piece }) => piece) })
 }
 
-type CreativeWidgetId = 'kit' | 'transport' | 'reactions' | 'code' | 'instrument' | 'source' | 'band'
+type CreativeWidgetId = 'match' | 'kit' | 'transport' | 'reactions' | 'code' | 'instrument' | 'source' | 'band'
 // Left column works on the kit and the session; right column on the selected piece.
 // `piece` widgets draw their line to the selected piece, the others to the board.
 const CREATIVE_WIDGETS: { id: CreativeWidgetId; title: string; side: 'left' | 'right'; width: number; on: boolean; link: 'board' | 'piece'; autoHeight?: number }[] = [
+  { id: 'match', title: msg('Partida'), side: 'right', width: 380, on: true, link: 'board', autoHeight: 226 },
   { id: 'kit', title: msg('Creative kit'), side: 'left', width: 380, on: true, link: 'board', autoHeight: 280 },
   { id: 'transport', title: msg('Transport'), side: 'left', width: 420, on: true, link: 'board' },
   { id: 'reactions', title: msg('States & Events'), side: 'left', width: 420, on: false, link: 'board' },
@@ -92,23 +98,32 @@ const CREATIVE_WIDGETS: { id: CreativeWidgetId; title: string; side: 'left' | 'r
 const WIDGET_TOP = 76
 const WIDGET_GAP = 10
 const WIDGET_HEADER = 34
-const CREATIVE_BOARD_WIDTH = 'min(90vw, calc(100dvh - 390px), 512px)'
+const CREATIVE_BOARD_WIDTH = 'min(90vw, max(200px, calc((100dvh - 200px) / 1.3)), max(260px, calc(100vw - 880px)), 512px)'
 type WidgetLayout = { positions: Record<CreativeWidgetId, { x: number; y: number }>; sizes: Record<CreativeWidgetId, CreativeWidgetSize> }
 
+function initialWidgets(compact = false) {
+  return Object.fromEntries(CREATIVE_WIDGETS.map(widget => [
+    widget.id, widget.on && !(compact && (widget.id === 'instrument' || widget.id === 'transport')),
+  ])) as Record<CreativeWidgetId, boolean>
+}
+
 /** Columns at both sides of the centered board; open widgets share the height left by the others. */
-function initialWidgetLayout(width: number, height: number): WidgetLayout {
+function initialWidgetLayout(width: number, height: number, open = initialWidgets()): WidgetLayout {
   const positions = {} as WidgetLayout['positions'], sizes = {} as WidgetLayout['sizes']
   for (const side of ['left', 'right'] as const) {
     const column = CREATIVE_WIDGETS.filter(widget => widget.side === side)
-    const flexible = column.filter(widget => widget.on && !widget.autoHeight)
-    const fixed = column.reduce((total, widget) => total + WIDGET_HEADER + WIDGET_GAP + (widget.on ? widget.autoHeight ?? 0 : 0), 0)
-    const share = Math.max(140, Math.floor((height - WIDGET_TOP - 16 - fixed) / Math.max(1, flexible.length)))
+    const flexible = column.filter(widget => open[widget.id] && !widget.autoHeight)
+    const available = height - WIDGET_TOP - 12 - (WIDGET_HEADER + WIDGET_GAP) * column.length
+    const automatic = column.reduce((total, widget) => total + (open[widget.id] ? widget.autoHeight ?? 0 : 0), 0)
+    const share = Math.max(96, Math.floor((available - automatic) / Math.max(1, flexible.length)))
+    const autoLimit = Math.max(96, available - share * flexible.length)
     let y = WIDGET_TOP
     for (const widget of column) {
-      const widgetWidth = Math.min(widget.width, Math.max(260, width - 32))
+      const widgetWidth = Math.min(widget.width, Math.max(260, width / 2 - 154))
       positions[widget.id] = { x: side === 'left' ? 16 : Math.max(16, width - widgetWidth - 16), y }
-      sizes[widget.id] = { width: widgetWidth, height: widget.on && !widget.autoHeight ? share : undefined }
-      y += WIDGET_HEADER + WIDGET_GAP + (widget.on ? widget.autoHeight ?? share : 0)
+      const body = widget.autoHeight ? Math.min(widget.autoHeight, autoLimit) : share
+      sizes[widget.id] = { width: widgetWidth, height: open[widget.id] && body !== widget.autoHeight ? body : undefined }
+      y += WIDGET_HEADER + WIDGET_GAP + (open[widget.id] ? body : 0)
     }
   }
   return { positions, sizes }
@@ -118,16 +133,29 @@ const PALETTE_ORDER = ['p', 'r', 'n', 'b', 'q', 'k']
 const RULED = { borderColor: '#c9a85a', color: '#f0d48e', boxShadow: 'inset 0 0 0 1px #c9a85a55' } as const
 const RULED_TEXT = { color: '#f0d48e' } as const
 export function CreativeStudio() {
+  // An invited tab never mounts the kit editor or writes to the local draft.
+  const [invitation, setInvitation] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    const read = () => setInvitation(invitedStudy())
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+  if (invitation === undefined) return null
+  return invitation ? <InvitedStudy key={invitation} token={invitation} /> : <CreativeEditor />
+}
+
+function CreativeEditor() {
   useLocale()
   const rootRef = useRef<HTMLElement | null>(null)
   const boardRef = useRef<HTMLDivElement | null>(null)
   const powerCardsRef = useRef<HTMLDivElement | null>(null)
-  const [portraitPhone, setPortraitPhone] = useState(false)
-  const boardResize = useBoardResize({ boardRef, enabled: true, reservedHeight: () => (powerCardsRef.current?.offsetWidth ?? 0) * BOARD_CARDS_RESIZE_RATIO })
+  const [stacked, setStacked] = useState(false)
+  const boardResize = useBoardResize({ boardRef, enabled: true, useLongEdge: true, reservedHeight: () => (powerCardsRef.current?.offsetWidth ?? 0) * BOARD_CARDS_RESIZE_RATIO })
   const cardsResize = useBoardResize({ boardRef: powerCardsRef, enabled: true, customLimits: powerCardsResizeLimits })
-  const boardPan = useBoardPan({ boardRef, enabled: !portraitPhone })
-  const cardsPan = useBoardPan({ boardRef: powerCardsRef, enabled: !portraitPhone })
-  const [widgetOn, setWidgetOn] = useState(() => Object.fromEntries(CREATIVE_WIDGETS.map(widget => [widget.id, widget.on])) as Record<CreativeWidgetId, boolean>)
+  const boardPan = useBoardPan({ boardRef, enabled: !stacked })
+  const cardsPan = useBoardPan({ boardRef: powerCardsRef, enabled: !stacked })
+  const [widgetOn, setWidgetOn] = useState(() => initialWidgets())
   const [widgetLayout, setWidgetLayout] = useState<WidgetLayout>(() => initialWidgetLayout(1440, 900))
   const [widgetOrder, setWidgetOrder] = useState<CreativeWidgetId[]>(() => CREATIVE_WIDGETS.map(widget => widget.id))
   const [widgetRefs] = useState(() => Object.fromEntries(CREATIVE_WIDGETS.map(widget => [widget.id, createRef<HTMLDivElement>()])) as Record<CreativeWidgetId, RefObject<HTMLDivElement | null>>)
@@ -138,12 +166,20 @@ export function CreativeStudio() {
   const [analysisArrows, setAnalysisArrows] = useState<AnalysisArrow[]>([])
   const arrowTimerRef = useRef<number | null>(null)
   // Piece positions before each move, for the Mulligan card.
-  const positionHistoryRef = useRef<Pick<CreativeSession, 'pieces' | 'extras'>[]>([])
+  const positionHistoryRef = useRef<Pick<CreativeSession, 'pieces' | 'extras' | 'study'>[]>([])
   const [historyLength, setHistoryLength] = useState(0)
   const [undoAnimationKey, setUndoAnimationKey] = useState(0)
   const [reactionScope, setReactionScope] = useState<ReactionScope>('kit')
   const [songHover, setSongHover] = useState<SongPanelHover | null>(null)
   const [session, setSession] = useState(createCreativeSession)
+  const [side, setSide] = useState<Color>('w')
+  const [bot, setBot] = useState(false)
+  const [kind, setKind] = useState<BotKind>('pure')
+  const [level, setLevel] = useState<BotLevel>('medium')
+  const [token, setToken] = useState<string | null>(null)
+  const study = session.study ?? STANDARD
+  const { rows, columns, turn } = study
+  const orientation = orientationFor(side)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -177,12 +213,15 @@ export function CreativeStudio() {
   const selected = boardPieces.find(p => p.id === selectedId) ?? { ...session.pieces.find(p => p.id === selectedId) ?? session.pieces[0], instrumentId: session.pieces.find(p => p.id === selectedId)?.id ?? session.pieces[0].id }
   const selectedOnBoard = boardPieces.some(p => p.id === selected.id)
   const instrumentId = selected.instrumentId
-  const boardGame = useMemo(() => {
-    const board = new Chess()
-    board.clear()
-    for (const piece of boardPieces) board.put({ type: piece.type, color: piece.color }, piece.square as Square)
-    return board
-  }, [boardPieces])
+  const fen = useMemo(() => studyFen(session), [session])
+  const boardGame = useMemo(() => studyGame(fen, { rows, columns }), [fen, rows, columns])
+  const room = useCreativeRoom(token, { fen, rows, columns, side, move: (from, to) => {
+    if (turn !== side && !busy && token) commitMove(from, to)
+  } })
+  const inMatch = bot || !!token
+  useCreativeBot(bot && ready && !busy && turn !== side, boardGame, study, kind, level, (from, to) => {
+    if (bot && turn !== side && !busy) commitMove(from, to)
+  })
   const boardColor = getCityById(session.cityId ?? '')?.color ?? '#00ffaa'
   const boardActiveSquares = useMemo(() => new Set(boardPieces.filter(piece => piece.active).map(piece => piece.square)), [boardPieces])
   const selectedInstrument = session.instruments[instrumentId]
@@ -355,6 +394,7 @@ export function CreativeStudio() {
     try {
       await validateMusicSnapshot(creativeSnapshot(next, false))
       music.endAudition(); setSoloIds(new Set()); soloMemoryRef.current = null; soloCycleIdsRef.current = new Set(); setSimulation({ply:0,states:[{trigger:'opening',color:'w',ply:0}],events:[]}); setSession(next); setPlaying(autoplay)
+      setBot(false); setToken(null)
       setKitIdentity(identity => identity + 1)
       positionHistoryRef.current = []; setHistoryLength(0)
       savedFingerprint.current = kitFingerprint(next)
@@ -474,14 +514,36 @@ export function CreativeStudio() {
     setNotice(tr('Kit exported with instruments, patterns, positions and settings.'))
   }
 
+  function replacePosition(next: CreativeSession) {
+    music.endAudition()
+    rememberPositions()
+    const remaining = creativeBoardPieces(next)
+    const ids = new Set(remaining.map(piece => piece.id))
+    if (soloIds.size) setSoloIds(new Set([...soloIds].filter(id => ids.has(id))))
+    if (!ids.has(selectedId)) {
+      setSelectedId(selected.instrumentId)
+      setBoardSelected(false)
+    }
+    setSession(next)
+  }
+  function commitMove(from: Square, to: Square) {
+    const next = playStudyMove(session, from, to)
+    if (next === session) return
+    replacePosition(next)
+    const piece = creativeBoardPieces(next).find(item => item.square === to)
+    if (piece) select(piece.id)
+    setPlaying(true)
+  }
+  function resetBoard() { replacePosition(resetCreativePositions(session)) }
   function rememberPositions() {
-    positionHistoryRef.current = [...positionHistoryRef.current.slice(-49), { pieces: session.pieces, extras: session.extras }]
+    positionHistoryRef.current = [...positionHistoryRef.current.slice(-49), { pieces: session.pieces, extras: session.extras, study: session.study }]
     setHistoryLength(positionHistoryRef.current.length)
   }
   function undoPositions() {
     const previous = positionHistoryRef.current.pop()
     setHistoryLength(positionHistoryRef.current.length)
     if (!previous) return
+    setBot(false)
     music.endAudition()
     setUndoAnimationKey(key => key + 1)
     // Positions, removals and extras come back; loops keep their current on/off state where they still exist.
@@ -489,19 +551,17 @@ export function CreativeStudio() {
       const active = new Map(creativeBoardPieces(s).map(piece => [piece.id, piece.active]))
       return {
         ...s,
+        study: previous.study,
         pieces: previous.pieces.map(piece => ({ ...piece, active: active.get(piece.id) ?? piece.active })),
         extras: previous.extras?.map(piece => ({ ...piece, active: active.get(piece.id) ?? piece.active })),
       }
     })
   }
 
-  // Best/Worst read the board from the selected piece's side. In Creative they stay silent and
-  // only draw the arrows: no whistle, no eggs on the squares.
-  const analysisGame = useMemo(() => {
-    const fen = boardGame.fen().split(' ')
-    fen[1] = selected.color; fen[2] = '-'; fen[3] = '-'
-    return new Chess(fen.join(' '), { skipValidation: true })
-  }, [boardGame, selected.color])
+  // In a study the cards follow the turn, in free editing they follow the instrument.
+  const analysisSide = inMatch ? turn : selected.color
+  const analysisFen = inMatch ? fen : `${fen.split(' ')[0]} ${analysisSide} - - 0 1`
+  const analysisGame = useMemo(() => studyGame(analysisFen, { rows, columns }), [analysisFen, rows, columns])
   const analysisFenRef = useRef(analysisGame.fen())
   analysisFenRef.current = analysisGame.fen()
   const clearArrows = useCallback(() => {
@@ -509,17 +569,20 @@ export function CreativeStudio() {
     arrowTimerRef.current = null
     setAnalysisArrows([])
   }, [])
-  useEffect(() => clearArrows, [analysisGame, clearArrows])
+  useEffect(() => {
+    clearArrows()
+    analysis.cancel()
+  }, [analysisGame, clearArrows, analysis.cancel])
   function showRankedMoves(kind: 'best' | 'worst') {
     analysis.analyze(analysisGame, (result, error) => {
       if (!result) { setNotice(tr(kind === 'best' ? 'Best moves unavailable: {error}' : 'Worst moves unavailable: {error}', { error: error ? tr(error) : tr('this position could not be analyzed.') })); return }
       if (result.fen !== analysisFenRef.current) return
       const arrows = arrowsForAnalysis(result, kind)
-      if (!arrows.length) { setNotice(tr(kind === 'best' ? (selected.color === 'w' ? 'No best moves for White in this position.' : 'No best moves for Black in this position.') : (selected.color === 'w' ? 'No worst moves for White in this position.' : 'No worst moves for Black in this position.'))); return }
+      if (!arrows.length) { setNotice(tr(kind === 'best' ? (analysisSide === 'w' ? 'No best moves for White in this position.' : 'No best moves for Black in this position.') : (analysisSide === 'w' ? 'No worst moves for White in this position.' : 'No worst moves for Black in this position.'))); return }
       if (arrowTimerRef.current !== null) window.clearTimeout(arrowTimerRef.current)
       setAnalysisArrows(arrows)
       arrowTimerRef.current = window.setTimeout(() => { arrowTimerRef.current = null; setAnalysisArrows([]) }, 3000)
-    })
+    }, study)
   }
 
   function toggleWidget(id: CreativeWidgetId) {
@@ -527,7 +590,7 @@ export function CreativeStudio() {
     setWidgetOn(current => ({ ...current, [id]: opening }))
     bringToFront(id)
     // A widget opened near the bottom moves up so its body has room to unfold.
-    if (opening && !portraitPhone) setWidgetLayout(layout => {
+    if (opening && !stacked) setWidgetLayout(layout => {
       const position = layout.positions[id], height = layout.sizes[id].height ?? 320
       const top = Math.max(WIDGET_TOP, Math.min(position.y, window.innerHeight - height - WIDGET_HEADER - 16))
       return top === position.y ? layout : { ...layout, positions: { ...layout.positions, [id]: { ...position, y: top } } }
@@ -539,9 +602,11 @@ export function CreativeStudio() {
 
   // First layout uses the real viewport; later viewport changes only keep every title bar reachable.
   useLayoutEffect(() => {
-    setWidgetLayout(initialWidgetLayout(window.innerWidth, window.innerHeight))
-    const media = window.matchMedia('(max-width: 528px) and (orientation: portrait)')
-    const update = () => setPortraitPhone(media.matches)
+    const media = window.matchMedia('(max-width: 980px), (max-height: 485px)')
+    const open = initialWidgets(!media.matches && window.innerHeight < 600)
+    setWidgetOn(open)
+    setWidgetLayout(initialWidgetLayout(window.innerWidth, window.innerHeight, open))
+    const update = () => setStacked(media.matches)
     update()
     const resize = () => {
       setWidgetLayout(layout => {
@@ -559,27 +624,27 @@ export function CreativeStudio() {
   }, [])
 
   useEffect(() => {
-    if (portraitPhone) return
+    if (stacked) return
     const observer = new window.ResizeObserver(() => setLayoutTick(tick => tick + 1))
     if (boardRef.current) observer.observe(boardRef.current)
     for (const widget of CREATIVE_WIDGETS) if (widgetRefs[widget.id].current) observer.observe(widgetRefs[widget.id].current!)
     return () => observer.disconnect()
-  }, [portraitPhone, widgetOn, widgetRefs])
+  }, [stacked, widgetOn, widgetRefs])
 
   // Lines from each open widget to the board, or to the selected piece for the instrument widgets.
-  const selectedSquareForLines = boardSelected ? selected.square : null
+  const selectedSquareForLines = boardSelected && selectedOnBoard ? selected.square : null
   useLayoutEffect(() => {
     // A drag can commit several layouts before paint. Measure only the latest
     // one, without scheduling another synchronous React update from the commit.
     const frame = window.requestAnimationFrame(() => {
       const root = rootRef.current, board = boardRef.current
-      if (portraitPhone || !root || !board) {
+      if (stacked || !root || !board) {
         setConnections(current => current.length ? [] : current)
         setHoverConnections(current => current.length ? [] : current)
         return
       }
       const rootRect = root.getBoundingClientRect(), boardRect = board.getBoundingClientRect()
-      const pieceRect = selectedSquareForLines ? squareRect(selectedSquareForLines as Square, boardRect, 'white') : null
+      const pieceRect = selectedSquareForLines ? squareRect(selectedSquareForLines as Square, boardRect, orientation, study) : null
       const next: WidgetConnection[] = []
       for (const widget of CREATIVE_WIDGETS) {
         const element = widgetRefs[widget.id].current
@@ -588,7 +653,7 @@ export function CreativeStudio() {
       }
       setConnections(next)
       // Hovering a row of 32 voices links its on/off dot to the piece, as in the match.
-      const hoverRect = songHover?.anchor.isConnected && widgetOn.band ? squareRect(songHover.square, boardRect, 'white') : null
+      const hoverRect = songHover?.anchor.isConnected && widgetOn.band ? squareRect(songHover.square, boardRect, orientation, study) : null
       if (hoverRect && songHover) {
         setHoverConnections([connectRects(songHover.anchor.getBoundingClientRect(), hoverRect, rootRect)])
       } else {
@@ -596,7 +661,7 @@ export function CreativeStudio() {
       }
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [portraitPhone, widgetOn, widgetLayout, widgetRefs, boardPan.offset, boardResize.width, cardsResize.width, selectedSquareForLines, layoutTick, songHover])
+  }, [stacked, widgetOn, widgetLayout, widgetRefs, boardPan.offset, boardResize.width, cardsResize.width, selectedSquareForLines, layoutTick, songHover, orientation, study])
 
   const kitWidget = <fieldset disabled={!ready || busy} className={styles.kitHeader} aria-label={tr('Current kit and library')}>
     <div className={styles.kitPick}>
@@ -682,7 +747,7 @@ export function CreativeStudio() {
       onHover={setSongHover}
     /></div>
     <div className={styles.actions}>
-      <button onClick={() => { music.endAudition(); rememberPositions(); setSession(resetCreativePositions) }}>{tr('Reset positions')}</button>
+      <button onClick={resetBoard}>{tr('Reset positions')}</button>
     </div>
   </fieldset>
 
@@ -739,7 +804,17 @@ export function CreativeStudio() {
     <pre>{music.code}</pre>
   </div>
 
-  const widgetContent: Record<CreativeWidgetId, React.ReactNode> = { kit: kitWidget, transport: transportWidget, reactions: reactionsWidget, code: codeWidget, instrument: instrumentWidget, source: sourceWidget, band: bandWidget }
+  const matchWidget = <fieldset className={styles.widgetFieldset} disabled={!ready || busy}>
+    <MatchPanel study={study} bot={bot} kind={kind} level={level} token={token} status={room.status}
+      onKind={setKind} onLevel={setLevel}
+      onBot={() => { music.endAudition(); setToken(null); setBot(!bot) }}
+      onInvite={() => { music.endAudition(); setBot(false); setToken(token ? null : crypto.randomUUID()) }}
+      onResize={(rows, columns) => replacePosition(resizeStudy(session, { rows, columns }))}
+      onTurn={turn => replacePosition({ ...session, study: { ...study, turn, enPassant: '-' } })}
+      onFlip={() => { music.endAudition(); setSide(opposite(side)) }}
+      onReset={resetBoard} />
+  </fieldset>
+  const widgetContent: Record<CreativeWidgetId, React.ReactNode> = { match: matchWidget, kit: kitWidget, transport: transportWidget, reactions: reactionsWidget, code: codeWidget, instrument: instrumentWidget, source: sourceWidget, band: bandWidget }
   const widgetInfo: Partial<Record<CreativeWidgetId, React.ReactNode>> = {
     reactions: <ReactionScopeSwitch scope={reactionScope} onChange={setReactionScope} />,
     code: <InfoTip label={tr('Running code')}>{tr('Generated from the active voices and the preview. To edit it, use the instrument controls.')}</InfoTip>,
@@ -754,8 +829,7 @@ export function CreativeStudio() {
   const squareAt = (clientX: number, clientY: number) => {
     const rect = boardRef.current?.getBoundingClientRect()
     if (!rect) return null
-    const file = Math.floor((clientX - rect.left) / (rect.width / 8)), row = Math.floor((clientY - rect.top) / (rect.height / 8))
-    return file >= 0 && file < 8 && row >= 0 && row < 8 ? `${'abcdefgh'[file]}${8 - row}` as Square : null
+    return studySquare((clientX - rect.left) / rect.width, (clientY - rect.top) / rect.height, study, side)
   }
   // The palette sounds through a copy already on the board; an instrument with no piece placed stays silent.
   const paletteVoice = (sourceId: string) => boardPieces.find(piece => piece.id === sourceId) ?? boardPieces.find(piece => piece.instrumentId === sourceId)
@@ -779,7 +853,7 @@ export function CreativeStudio() {
       if (!square) return
       rememberPositions()
       const placed = placeCreativePiece(session, id, square)
-      setSession(placed.session)
+      setSession(editedPosition(placed.session))
       select(placed.id)
       setPlaying(true)
     }}
@@ -790,14 +864,14 @@ export function CreativeStudio() {
     if (!piece) return
     music.endAudition()
     rememberPositions()
-    setSession(current => removeCreativePiece(current, piece.id))
+    setSession(current => editedPosition(removeCreativePiece(current, piece.id)))
     if (soloIds.has(piece.id)) { const next = new Set(soloIds); next.delete(piece.id); setSoloIds(next) }
     if (selectedId === piece.id && piece.id !== piece.instrumentId) setSelectedId(piece.instrumentId)
   }
 
   const cardActions: Record<PowerCardKind, PowerCardAction> = {
-    best: { disabled: analysis.busy, onClick: () => showRankedMoves('best'), title: tr(selected.color === 'w' ? 'Best moves for White (the selected piece’s side)' : 'Best moves for Black (the selected piece’s side)') },
-    worst: { disabled: analysis.busy, onClick: () => showRankedMoves('worst'), title: tr(selected.color === 'w' ? 'Worst moves for White (the selected piece’s side)' : 'Worst moves for Black (the selected piece’s side)') },
+    best: { disabled: analysis.busy, onClick: () => showRankedMoves('best'), title: inMatch ? tr('Best moves') : tr(selected.color === 'w' ? 'Best moves for White (the selected piece’s side)' : 'Best moves for Black (the selected piece’s side)') },
+    worst: { disabled: analysis.busy, onClick: () => showRankedMoves('worst'), title: inMatch ? tr('Worst moves') : tr(selected.color === 'w' ? 'Worst moves for White (the selected piece’s side)' : 'Worst moves for Black (the selected piece’s side)') },
     undo: { disabled: historyLength === 0, onClick: undoPositions, title: tr('Undo the last piece move') },
     freeze: { disabled: true, title: tr('Freeze only works in matches') },
     shield: { disabled: true, title: tr('Shield only works in matches') },
@@ -817,33 +891,46 @@ export function CreativeStudio() {
     zIndex={30 + widgetOrder.indexOf(widget.id)}
     onFront={() => bringToFront(widget.id)}
     cityColor={boardColor}
-    stacked={portraitPhone}
+    stacked={stacked}
     widgetRef={widgetRefs[widget.id]}
     info={widgetInfo[widget.id]}
   >{widgetContent[widget.id]}</CreativeWidget>)
 
-  return <main className={styles.lab} data-disable-text-selection data-stacked={portraitPhone || undefined} ref={rootRef} style={{ '--game-board-width': boardResize.width === null ? CREATIVE_BOARD_WIDTH : `${boardResize.width}px`, '--power-cards-width': cardsResize.width === null ? CREATIVE_BOARD_WIDTH : `${cardsResize.width}px` } as React.CSSProperties}>
+  const defaultWidth = stacked ? 'min(90vw, 480px)' : CREATIVE_BOARD_WIDTH
+  return <main className={styles.lab} data-disable-text-selection data-stacked={stacked || undefined} ref={rootRef} style={{ '--game-board-width': boardResize.width === null ? defaultWidth : `${boardResize.width}px`, '--power-cards-width': cardsResize.width === null ? defaultWidth : `${cardsResize.width}px` } as React.CSSProperties}>
     <header className={`${styles.studio} ${styles.labHeader}`}>
       <Link href="/" aria-label={tr('Back to the world')} className={styles.back}><ArrowLeft size={18} /></Link>
       <h1 className={styles.labTitle}>Chickenchess Lab<VersionChangelog /></h1>
       <GamePreferences />
     </header>
 
-    {!portraitPhone && <GameWidgetConnections visible pieceConnections={connections} />}
-    {!portraitPhone && <GameWidgetConnections overlay visible pieceConnections={hoverConnections} />}
+    {!stacked && <GameWidgetConnections visible pieceConnections={connections} />}
+    {!stacked && <GameWidgetConnections overlay visible pieceConnections={hoverConnections} />}
 
     <div className={styles.stage}>
       <div className={styles.boardGroup} style={{ translate: boardPan.translate }}>
-        <div className={styles.boardRow}>{palette('b', 'end')}</div>
-        <div ref={boardRef} className={styles.board} role="group" aria-label={tr('Creative board')} aria-busy={!music.auditionReady}>
+        <div className={`${styles.boardRow} ${inMatch ? styles.studyTurn : ''}`}>{inMatch
+          ? token && room.status !== 'connected' ? tr('Waiting for opponent') : <StudyStatus game={boardGame} side={side} bot={bot} />
+          : palette(opposite(side), 'end')}</div>
+        <div ref={boardRef} className={styles.board} style={boardShape(study)} role="group" aria-label={tr('Creative board')} aria-busy={!music.auditionReady}>
           <BoardResizeHandles enabled={boardResize.enabled} onStart={boardResize.startResize} onResizeBy={boardResize.resizeBy} onCancel={boardResize.cancelResize} />
           <fieldset className={styles.boardReadyGate} disabled={!music.auditionReady} onMouseDownCapture={music.unlock}>
           <ChessgroundBoard
+            key={`${side}-${rows}-${columns}-${inMatch ? fen : 'edit'}`}
             game={boardGame}
-            onMove={() => {}}
+            dimensions={study}
+            orientation={orientation}
+            playerColor={side}
+            deferMoves
+            movesDisabled={busy || (!!token && room.status !== 'connected')}
+            onMove={move => { if (inMatch && turn === side) commitMove(move.from, move.to) }}
+            onPieceDoubleTap={square => {
+              const piece = boardPieces.find(item => item.square === square)
+              if (piece) toggleActive(piece.id)
+            }}
             cityColor={boardColor}
             isThinking={false}
-            synthSelectedSquare={boardSelected ? selected.square as Square : null}
+            synthSelectedSquare={boardSelected && selectedOnBoard ? selected.square as Square : null}
             activeSquares={boardActiveSquares}
             musicPulseMonitor={music.pulseMonitor}
             analysisArrows={analysisArrows}
@@ -865,7 +952,7 @@ export function CreativeStudio() {
             }}
             onPieceRelease={music.releaseAudition}
             onPieceCancel={music.endAudition}
-            freeMode={{
+            freeMode={inMatch ? undefined : {
               mode: 'move',
               auditionPiece: { color: selected.color, type: selected.type },
               onMove: (from, to) => {
@@ -874,7 +961,7 @@ export function CreativeStudio() {
                 setPlaying(true)
                 select(piece.id)
                 rememberPositions()
-                setSession(current => moveCreativePiece(current, piece.id, to))
+                setSession(current => editedPosition(moveCreativePiece(current, piece.id, to)))
               },
               onDropOutside: dropOffBoard,
               onTogglePiece: square => {
@@ -891,12 +978,12 @@ export function CreativeStudio() {
           {!music.auditionReady && <div className={styles.boardLoading} role="status">{tr('Preparing kit sounds…')}</div>}
         </div>
         <div className={styles.boardRow}>
-          {palette('w', 'start')}
+          {!inMatch && palette(side, 'start')}
         </div>
       </div>
       <PowerCardHand hideCost visible={ready} undoAnimationKey={undoAnimationKey} rowRef={powerCardsRef} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={cardActions} />
     </div>
 
-    {portraitPhone ? <div className={styles.widgetStack}>{widgets}</div> : widgets}
+    {stacked ? <div className={styles.widgetStack}>{widgets}</div> : widgets}
   </main>
 }

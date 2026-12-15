@@ -48,7 +48,8 @@ export function prepareOfficialCityKit(session: CreativeSession, cityId: string,
     ...session,
     cityId,
     catalogRevision: revision,
-    pieces: session.pieces.map(piece => ({ ...piece, square: piece.origin, active: piece.color === 'w' })),
+    study: undefined, extras: [],
+    pieces: session.pieces.map(({ removed: _removed, ...piece }) => ({ ...piece, square: piece.origin, active: piece.color === 'w' })),
   }))
 }
 
@@ -56,7 +57,8 @@ export function prepareCityKitForCreative(session: CreativeSession, cityId: stri
   return parseCreativeSession(JSON.stringify({
     ...session,
     cityId,
-    pieces: session.pieces.map(piece => ({ ...piece, square: piece.origin, active: piece.color === 'w' })),
+    study: undefined, extras: [],
+    pieces: session.pieces.map(({ removed: _removed, ...piece }) => ({ ...piece, square: piece.origin, active: piece.color === 'w' })),
   }))
 }
 
