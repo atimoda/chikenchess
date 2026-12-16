@@ -5,7 +5,7 @@ import { ResetArrow } from "@/components/ui/reset-arrow"
 import { StepSelect } from "@/components/ui/step-select"
 import type { ChickenArtSet, ChickenLook } from "@/lib/chicken/look-art"
 import { BODY_MOVES, MOVEMENT_SPECIES, MOVE_IDS, movementFields, movementValue, setMovementValue, type AnimalClass, type BodyMove } from "@/lib/chicken/movement-editor"
-import { CLASS_FACTOR_MAX, isClassCount, speciesParams } from "@/lib/chicken/species"
+import { CLASS_FACTOR_MAX, isClassBool, isClassCount, speciesParams } from "@/lib/chicken/species"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import type { BodyEdit } from "./body-editor"
@@ -63,7 +63,7 @@ export function MovementControls(props: Props) {
       if (m.type === "bool") return <div key={key} className="flex items-center gap-1 py-2">
         {changed && <ResetArrow label={label} onReset={() => set(!!saved)} />}
         <label className={cn("flex flex-1 cursor-pointer items-center justify-between gap-2", changed && "text-amber-300")} title={m.hint && t(m.hint)}>
-          <span>{label} · {t("Todas as classes")}</span>
+          <span>{isClassBool(key) ? label : `${label} · ${t("Todas as classes")}`}</span>
           <input type="checkbox" checked={!!value} onChange={e => set(e.target.checked)} className="size-4 accent-[var(--primary)]" />
         </label>
       </div>

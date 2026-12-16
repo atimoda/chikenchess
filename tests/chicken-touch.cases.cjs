@@ -924,3 +924,14 @@ test('the movement stick sets the reticle depth when no aim stick is in use; the
   assert.equal(left.source, 'leftStick')
   assert.ok(Math.abs(stickAimDepth(left.source, left.strength) - (0.45 + 0.55 * 0.3)) < 1e-9)
 })
+
+test('Arremessar item includes the middle mouse (scroll) button as a fixed Mouse bind alongside existing defaults', () => {
+  const { INPUT_GLYPHS } = loadTs('lib/input-glyphs.ts')
+  assert.deepEqual(controls.MOUSE_FIXED_BINDS.fire, { button: 0, glyph: INPUT_GLYPHS.mouseLeft, label: 'Botão esq.' })
+  assert.deepEqual(controls.MOUSE_FIXED_BINDS.melee, { button: 2, glyph: INPUT_GLYPHS.mouseRight, label: 'Botão dir.' })
+  assert.deepEqual(controls.MOUSE_FIXED_BINDS.throw, { button: 1, glyph: INPUT_GLYPHS.mouseMiddle, label: 'Botão do meio' })
+  const d = controls.defaultChickenControls()
+  assert.deepEqual(d.keys.throw, ['Key:KeyG', null, null])
+  assert.deepEqual(d.keys2.throw, ['Key:Backslash', null])
+  assert.deepEqual(d.pad.throw, ['Pad:b11', null, null])
+})

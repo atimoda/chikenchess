@@ -12,8 +12,8 @@ import { useEffect, useMemo, useRef } from "react"
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { refreshChickenPlatforms } from "@/lib/chicken/platform-geometry"
 import { cancelGameFrame, requestGameFrame } from "@/lib/game-frame"
-import { atDoor, createDoorGate, doorAt, elementRoom, houseRooms, withinRoom, type HouseRoom } from "@/lib/pigchicken/house-rooms"
-import { clearHouseRooms, houseRoomsStore, setHouseDoors, setHouseEditing, setHouseRoom } from "@/lib/pigchicken/house-rooms-store"
+import { atDoor, createDoorGate, doorAt, doorIndex, elementRoom, houseRooms, withinRoom, type HouseRoom } from "@/lib/pigchicken/house-rooms"
+import { clearHouseRooms, houseRoomsStore, setHouseDoors, setHouseEditing, setHouseRoom, setVisibleDomes } from "@/lib/pigchicken/house-rooms-store"
 import { elementsInWorld, LAYOUT_VERSION, type LayoutElement } from "@/lib/pigchicken/layout"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 
@@ -34,6 +34,8 @@ export function HouseDoors({ engine, extras, elements, screens, editing }: {
   const live = useRef({ rooms, portals })
   live.current = { rooms, portals }
   useEffect(() => { setHouseEditing(editing) }, [editing])
+  useEffect(() => { setVisibleDomes(rooms.filter(room => room.dome).map(room => room.id)) }, [rooms])
+  useEffect(() => () => setVisibleDomes([]), [])
 
   useEffect(() => {
     if (!engine) return
@@ -49,7 +51,7 @@ export function HouseDoors({ engine, extras, elements, screens, editing }: {
       const { rooms, portals } = live.current
       if (mapped !== rooms) { mapped = rooms; byId = new Map(rooms.map(room => [room.id, room])) }
       const actors: [string, ChickenEngine][] = [["p1", engine], ...extras.current.entries()]
-      const doors = new Map<string, string>()
+      const doors = new Map<string, string>(), indices = new Map<string, number>()
       for (const [who, eng] of actors) {
         const st = eng.getMotionState()
         const body = { x: st.x + liveCamera.x, y: st.y - liveCamera.y, scale: st.scale }
@@ -68,8 +70,9 @@ export function HouseDoors({ engine, extras, elements, screens, editing }: {
         const at = busy || !st.grounded ? null : room ? (atDoor(room, body) ? room : null) : doorAt(rooms, body)
         let gate = gates.get(who)
         if (!gate) { gate = createDoorGate(); gates.set(who, gate) }
-        if (gate.update(at?.id ?? null, eng.peekUse(now)) && at) setHouseRoom(who, cur ? null : at.id)
-        if (at) doors.set(who, at.id)
+        const index = at ? doorIndex(at, body) : null
+        if (gate.update(at && index !== null ? `${at.id}:${index}` : null, eng.peekUse(now)) && at) setHouseRoom(who, cur ? null : at.id)
+        if (at && index !== null) { doors.set(who, at.id); indices.set(who, index) }
         const want = houseRoomsStore.roomOf(who)
         if (want !== (applied.get(eng) ?? null)) {
           // going in waits for the room's floors and walls to be in the page
@@ -79,7 +82,7 @@ export function HouseDoors({ engine, extras, elements, screens, editing }: {
         }
       }
       for (const who of [...houseRoomsStore.inside.keys()]) if (!actors.some(([id]) => id === who)) setHouseRoom(who, null)
-      setHouseDoors(doors)
+      setHouseDoors(doors, indices)
     }
     raf = requestGameFrame(frame)
     return () => {

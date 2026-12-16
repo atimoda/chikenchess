@@ -5,14 +5,14 @@ type Pt = readonly number[]
 
 export type ShapeEdge = { i: number; a: Pt; b: Pt; kind: 'floor' | 'ceil' | 'wall'; n: [number, number] }
 
-export function shapeEdges(points: readonly Pt[]): ShapeEdge[] {
+export function shapeEdges(points: readonly Pt[], inward = false): ShapeEdge[] {
   let area = 0
   for (let i = 0; i < points.length; i++) {
     const a = points[i], b = points[(i + 1) % points.length]
     area += a[0] * b[1] - b[0] * a[1]
   }
   // clockwise on the screen (y down): the outside of an edge (dx, dy) is (dy, -dx)
-  const sign = area >= 0 ? 1 : -1
+  const sign = (area >= 0 ? 1 : -1) * (inward ? -1 : 1)
   const out: ShapeEdge[] = []
   points.forEach((a, i) => {
     const b = points[(i + 1) % points.length]

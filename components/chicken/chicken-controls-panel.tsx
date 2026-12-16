@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react"
 import { ChevronRight, Gamepad2, Keyboard, Mouse, X, type LucideIcon } from "lucide-react"
 import { FloatingPanel } from "@/components/ui/floating-panel"
 import {
-  CHICKEN_ACTIONS, CHICKEN_INPUT_TYPES, HARP_ACTIONS, INVENTORY_ALIGNS, KEYBOARD_INPUT_TYPES, VARIATION_ACTIONS, type HarpAction, PAD_STYLE_LABELS, type PadStyle, chickenBindGlyph, chickenBindName, defaultChickenControls, loadChickenControls, loadKeyboardLayoutNames,
+  CHICKEN_ACTIONS, CHICKEN_INPUT_TYPES, HARP_ACTIONS, INVENTORY_ALIGNS, KEYBOARD_INPUT_TYPES, MOUSE_FIXED_BINDS, VARIATION_ACTIONS, type HarpAction, PAD_STYLE_LABELS, type PadStyle, chickenBindGlyph, chickenBindName, defaultChickenControls, loadChickenControls, loadKeyboardLayoutNames,
   readGamepadTokens, saveChickenControls, setChickenControlsListening, subscribeChickenControls,
   type ChickenAction, type ChickenControls, type ChickenInputType, type ChickenTouchMode,
 } from "@/lib/chicken/controls"
@@ -49,9 +49,9 @@ const DISPLAY_ACTIONS = (() => {
 // the icon above each input type's label in the bind grid (the secondary keyboard's carries a small 2)
 const INPUT_ICONS: Record<ChickenInputType, LucideIcon> = { keys: Keyboard, keys2: Keyboard, pad: Gamepad2 }
 
-// The mouse buttons are fixed (not rebindable): shown in the Mouse column beside the rebindable ones. The wheel's two
-// directions are chips in that column, dragged to another action's row to bind them there (ChickenControls.wheel)
-const MOUSE_BINDS: Partial<Record<ChickenAction, [glyph: string, name: string]>> = { fire: [INPUT_GLYPHS.mouseLeft, msg("Botão esq.")], melee: [INPUT_GLYPHS.mouseRight, msg("Botão dir.")] }
+// The mouse buttons are fixed (not rebindable; MOUSE_FIXED_BINDS in lib/chicken/controls.ts): shown in the Mouse column
+// beside the rebindable ones. The wheel's two directions are chips in that column, dragged to another action's row to
+// bind them there (ChickenControls.wheel)
 const WHEEL_DIRS = [["up", msg("Roda ↑"), INPUT_GLYPHS.wheelUp], ["down", msg("Roda ↓"), INPUT_GLYPHS.wheelDown]] as const
 type WheelDir = (typeof WHEEL_DIRS)[number][0]
 
@@ -261,14 +261,14 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false }:
                   onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setWheelOver(o => o === a.key ? null : o) }}
                   onDrop={e => { e.preventDefault(); const dir = wheelDrag; setWheelDrag(null); setWheelOver(null); if (dir) update(c => { c.wheel[dir] = a.key }) }}
                   className={cn("flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded border px-1 font-mono text-[11px] text-[#8a9a8a] transition-colors", over ? "border-primary bg-primary/20" : "border-transparent hover:border-white/20")}>
-                  {MOUSE_BINDS[a.key] && <span title={tr("Botão do mouse (fixo)")} className="flex"><InputGlyph char={MOUSE_BINDS[a.key]![0]} name={tr(MOUSE_BINDS[a.key]![1])} className={GLYPH} /></span>}
+                  {MOUSE_FIXED_BINDS[a.key] && <span title={tr("Botão do mouse (fixo)")} className="flex"><InputGlyph char={MOUSE_FIXED_BINDS[a.key]!.glyph} name={tr(MOUSE_FIXED_BINDS[a.key]!.label)} className={GLYPH} /></span>}
                   {wheels.map(([dir, label, glyph]) => (
                     <span key={dir} draggable title={tr("Arraste para outra ação")}
                       onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", tr(label)); setWheelDrag(dir) }}
                       onDragEnd={() => { setWheelDrag(null); setWheelOver(null) }}
                       className={cn("flex h-6 cursor-grab items-center rounded bg-black/30 px-1 text-[#dfe8df] hover:bg-primary/20 active:cursor-grabbing", wheelDrag === dir && "opacity-40")}><InputGlyph char={glyph} name={tr(label)} className={GLYPH} /></span>
                   ))}
-                  {!MOUSE_BINDS[a.key] && !wheels.length && "—"}
+                  {!MOUSE_FIXED_BINDS[a.key] && !wheels.length && "—"}
                 </span>
               )
             })()}

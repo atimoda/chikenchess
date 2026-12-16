@@ -112,6 +112,7 @@ import { FollowLayer, LayoutColliders, LayoutLayerView, LighthouseGlowLayer, Pat
 import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { atPortal } from "@/lib/chicken/portal"
+import { DomeFronts } from "@/components/pigchicken/dome-art"
 import { HouseDusk, HouseRoomArt, useHouseDuskFilter } from "@/components/pigchicken/house-dusk"
 import { GONG_X, STAGES as TEMPLE_STAGES, createTemple, type TempleIO } from "@/lib/pigchicken/temple"
 import { TEMPLE_IDLE, playNoteStageSound, playsTempleMusic, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
@@ -124,7 +125,7 @@ import { drawEntities } from "@/components/pigchicken/draw/entity"
 import { rollLoot } from "@/lib/pigchicken/chests"
 import { drawNoteShots, drawNoteStageHud, drawStageDebug, drawStageFan, drawStageTalk } from "@/components/pigchicken/note-stage-draw"
 import { CAMPAIGN_ID, loadLibrary, nowPlaying, onPlayDraft, onPlaySong, onStopSong, openJukebox, pickOf, recordScore, subscribeLibrary, type DraftRequest } from "@/lib/pigchicken/song-library"
-import { defaultPlayer, newGongRun, stepGong, strikeGong, type GongParams, type GongRun, type PlayerParams } from "@/lib/pigchicken/gong"
+import { defaultPlayer, newGongRun, sequencerAt, stepGong, strikeGong, type GongParams, type GongRun, type PlayerParams } from "@/lib/pigchicken/gong"
 import { drawTempleHud, drawTempleShots } from "@/components/pigchicken/temple-draw"
 import type { CloseBox } from "@/components/pigchicken/draw/close-x"
 import { BuildingStyles } from "@/components/pigchicken/building-art"
@@ -316,6 +317,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
   const hasLight = (layer: "behind" | "front" | "frontGhost") => shown.some(el => el.kind === "lighthouse" && el.layer === layer)
   return (
     <>
+      {shown.some(el => el.kind === "dome") && <FollowLayer z={197} width={width} filter={filter}><DomeFronts elements={shown} editing={editing} /></FollowLayer>}
       <FollowLayer z={197} width={width} filter={filter}><LayoutLayerView elements={shown} layer="behind" editing={editing} /></FollowLayer>
       {hasLight("behind") && <FollowLayer z={197} width={width} filter={duskOnly}><LighthouseGlowLayer elements={shown} layer="behind" editing={editing} /></FollowLayer>}
       <FollowLayer z={202} width={width} filter={filter}><LayoutLayerView elements={shown} layer="front" editing={editing} /></FollowLayer>
@@ -483,7 +485,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // the violin's bow: how far it has slid (0 frog .. 1 tip), which way it goes, and the mouse's travel that
     // pushes it (px since the last frame; when the mouse rests, it bows on the beat by itself)
     const bowing = { stroke: 0.5, dir: 1, travel: 0, movedAt: 0 }
-    const mouseBtn = { fire: false }
+    const mouseBtn = { fire: false, throw: false }
     // the main player sits at a fixed instrument (as the last frame left it)
     let p1Seated = false
     // whether P1 was a Filhote last frame (becoming one drops everything)
@@ -528,7 +530,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let wheel = 0, slotPick = 0, escape = false
     let cameraKey = false, panPointer: number | null = null, panDeltaX = 0, panDeltaY = 0
     let resetCamera = false, padResetHeld = false
-    const resetView = () => { viewZoom = 1; resetCamera = true }
+    const resetView = () => { changeViewZoom(() => 1); resetCamera = true }
     let cameraModeShown = false
     const showCameraMode = (on: boolean) => {
       if (on !== cameraModeShown) { cameraModeShown = on; setCameraMode(on) }
@@ -613,10 +615,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       walkTap = null
       if (Math.hypot(e.clientX - t.x, stageY(e.clientY) - t.y) <= 8 && performance.now() - t.t <= 600) engine.walkTo({ x: e.clientX, y: stageY(e.clientY) })
     }
-    // Golpe desenhado with the mouse (the right button): the press starts the drawing (and with the item's
-    // point-and-click (pc), starts walking her on mouse down and keeps walking toward the pointer while held whenever
-    // it is out of the blow's reach), the frame records the pointer's angle around her while it is held, and the blow
-    // comes out when it is let go (up: where). A click that drew nothing is a blow of the combo there
+    // Golpe desenhado with the mouse (the right button): the press starts the drawing, the frame records the pointer's
+    // angle around her while it is held, and the blow comes out when it is let go (up: where). A click that drew
+    // nothing is a blow of the combo there, and with the item's point-and-click (pc) it starts walking her on mouse
+    // up / release when the released point is out of the blow's reach
     let rDown: { pc: boolean; at: { x: number; y: number } } | null = null
     let rUp: { x: number; y: number } | null = null
     // empty-hand left-button point-and-click held: keeps walking toward the mouse while the peck is held
@@ -697,10 +699,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         return
       }
       // a button pressed or let go while another one is held arrives as a pointermove (chorded buttons), not as
-      // pointerdown/up: e.g. the right button (Golpe) while the left one (Atirar) is held
-      if (e.button === 0 || e.button === 2) {
-        if (e.buttons & (e.button === 0 ? 1 : 2)) onDown(e); else onUp(e)
+      // pointerdown/up: e.g. the right button (Golpe) or middle button (Arremessar) while the left one (Atirar) is held
+      if (e.button === 0 || e.button === 1 || e.button === 2) {
+        const bit = e.button === 0 ? 1 : e.button === 1 ? 4 : 2
+        if (e.buttons & bit) onDown(e); else onUp(e)
       }
+      if (mouseBtn.throw && !(e.buttons & 4)) mouseBtn.throw = false
       if (mouse) {
         const moved = Math.hypot(e.clientX - mouse.x, stageY(e.clientY) - mouse.y)
         owner.moved(moved, performance.now())
@@ -733,6 +737,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         fireStart = { x: e.clientX, y: stageY(e.clientY) }
         fireEnd = null
       }
+      if (e.button === 1) { e.preventDefault(); mouseBtn.throw = true }
       if (e.button === 2) { rDown = { pc: canPointClick(e), at: { x: e.clientX, y: stageY(e.clientY) } }; rUp = null }
       if (e.button === 0 && p1Kit) { clicks.push({ x: e.clientX, y: stageY(e.clientY) }); kitPress = { from: { x: e.clientX, y: stageY(e.clientY) } } }
     }
@@ -746,7 +751,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         e.preventDefault(); e.stopPropagation()
       }
       if (e.button === 0) { mouseBtn.fire = false; lWalk = false; kitPress = null }
+      if (e.button === 1) mouseBtn.throw = false
       if (e.button === 2 && rDown) rUp = { x: e.clientX, y: stageY(e.clientY) }
+    }
+    // middle click (scroll button) throws items (or resets the camera with cameraKey): suppress browser autoscroll and
+    // middle-click auxclick over the game area, while keeping normal behavior over UI controls
+    const onMiddleMouse = (e: MouseEvent) => {
+      if (e.button !== 1 || noMouse()) return
+      if (cameraKey ? !blocksCamera(e.target) : !isUi(e.target)) e.preventDefault()
     }
     const onMenu = (e: MouseEvent) => { if (!isUi(e.target)) e.preventDefault() }
     const onCameraClick = (e: MouseEvent) => {
@@ -754,7 +766,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     }
     const onWheel = (e: WheelEvent) => {
       if (noMouse()) return
-      if (cameraKey) { if (!blocksCamera(e.target)) viewZoom = clampZoom(viewZoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); return }
+      if (cameraKey) { if (!blocksCamera(e.target)) changeViewZoom(z => z * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); return }
       if (isUi(e.target) || !e.deltaY) return
       // the open inventory wheel: rolled up, the next slice; down, the one before
       if (wh.open) { wheel -= Math.sign(e.deltaY); return }
@@ -774,7 +786,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if ((p1Kit || extraKit.size > 0) && drumKeyTokens(drumKit(), controls, null).has("Key:" + e.code)) e.preventDefault()
       }
       if (e.code === "Backquote") {
-        e.preventDefault(); cameraKey = true; mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null
+        e.preventDefault(); cameraKey = true; mouseBtn.fire = false; mouseBtn.throw = false; lWalk = false; rDown = null; rUp = null
         showCameraMode(true)
       }
       const slot = inventorySlotFromCode(e.code)
@@ -801,6 +813,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     window.addEventListener("pointerup", onFingerUp, true)
     window.addEventListener("pointercancel", onFingerUp, true)
     window.addEventListener("pointerup", onUp, true)
+    window.addEventListener("mousedown", onMiddleMouse, true)
+    window.addEventListener("auxclick", onMiddleMouse, true)
     window.addEventListener("contextmenu", onMenu)
     window.addEventListener("click", onCameraClick, true)
     window.addEventListener("wheel", onWheel, { passive: true })
@@ -818,13 +832,25 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const extraSeated = new Set<string>()
     // the other local players sitting at a Bateria
     const extraKit = new Set<string>()
-    // viewZoom: the player's own zoom (the camera key, the pad); zoom: the camera's this frame, which aiming through a
-    // luneta pulls farther out (lib/pigchicken/scope.ts)
+    // viewZoom belongs to the exterior and travels to the next Pátio. A dome visit keeps its own view.
     let viewZoom = carryRef.current?.zoom ?? 1, zoom = viewZoom, forceFollow = false, panParked = false, panInterrupted = false, wasPanHeld = false, lastPlayer = { x: 0, y: 0 }, playerSeen = false
     let reloadPendingAt = 0, reloadPending = false, reloadFired = false
     // the zoom's limits this frame: the Pátio's range, never farther out than the whole Pátio on this screen
+    let domeOffset = 0
+    let domeView: { id: string; zoom: number; locked: boolean } | null = null
     let zoomLo: number = PATIO_ZOOM.min, zoomHi: number = PATIO_ZOOM.max
     const clampZoom = (z: number) => Math.max(zoomLo, Math.min(zoomHi, z))
+    const currentViewZoom = () => clampZoom((domeView?.zoom ?? viewZoom) + domeOffset)
+    const changeViewZoom = (change: (z: number) => number) => {
+      if (domeView?.locked) return
+      const next = clampZoom(change(currentViewZoom()))
+      if (domeView) domeView.zoom = next
+      else viewZoom = next
+      domeOffset = 0
+    }
+    const scopedViewZoom = () => domeView?.locked
+      ? currentViewZoom()
+      : scopeZoom(currentViewZoom(), scopeDef, scopeK.get("p1") ?? 0, zoomWhole)
     let prev: Partial<Record<ChickenAction, boolean>> = {}
     const quickSwitch = newQuickSwitchRepeat(), groupSwitch = newGroupSwitchRepeat()
     // the other local players' actions in the last frame (presses are edges)
@@ -858,7 +884,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let cancelPecks = false
     const cancelPeckInput = () => {
       drumKeys.clear()
-      cancelPecks = true; mouseBtn.fire = false; lWalk = false; kitPress = null; cameraKey = false; panPointer = null
+      cancelPecks = true; mouseBtn.fire = false; mouseBtn.throw = false; lWalk = false; kitPress = null; cameraKey = false; panPointer = null
       screenFinger = null; walkTap = null; grabTap = false; screenDraw = null
       panInterrupted = false; wasPanHeld = false; panDeltaX = 0; panDeltaY = 0
       document.body.classList.remove('pigchicken-camera-dragging'); showCameraMode(false)
@@ -891,7 +917,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     combat.setItems(loadItems())
     // online: the lobby's owner moves the enemies, the others mirror them; everyone's shots fly on every screen
     // the rooms of the houses (lib/pigchicken/house-rooms.ts): what is fired inside one stays in it
-    let shotRooms = new Map<string, ShotRoom & { rect: RoomRect }>()
+    let shotRooms = new Map<string, ShotRoom & { rect: RoomRect; dome?: { zoom: number; lockZoom: boolean } }>()
     // the Templo do Gongo's campaign while it plays here: its scene's zone and where player 1 is
     let campaignNet: { zone: string; at: { x: number; y: number } } | null = null
     const localIds = () => ["p1", ...(extras?.current?.keys() ?? [])]
@@ -906,7 +932,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       shotRoom: (pid, x, y) => {
         for (let slot = 0; slot < 4; slot++) {
           const house = houseRoomsStore.netRoom(pid, slot), room = house ? shotRooms.get(house) : undefined
-          if (room && x >= room.rect.l - 40 && x <= room.rect.r + 40 && y >= room.rect.t - 40 && y <= room.rect.b + 40) return houseRoomsStore.isOpen(room.id) ? room : "hidden"
+          if (room && x >= room.rect.l - 40 && x <= room.rect.r + 40 && y >= room.rect.t - 40 && y <= room.rect.b + 40) return houseRoomsStore.visible.has(room.id) ? room : "hidden"
         }
         return null
       },
@@ -1002,6 +1028,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const unsubSouls = subscribeSoulEntries(next => { setSoulEntries(next); combat.refreshSouls() })
     // creative mode: a rack that keeps a pistol to pick up, and target dummies in the first two scenes
     let placed = false, offerShown: GrabOffer = "", wasPortalArrival = false
+    let sequencerForTouch = false
+    let sequencerOpener: { device: string; player: string } | null = null
     const G = WORLD_GROUND_Y
     // the Pátio's own things (dummies, racks, horde buttons) come from its layout and follow its edits
     const layoutSync = createLayoutSync(combat)
@@ -1125,7 +1153,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const z = zoomLimits(range, whole)
         zoomLo = z.lo; zoomHi = z.hi; zoomWhole = whole
         viewZoom = clampZoom(viewZoom)
-        zoom = scopeZoom(viewZoom, scopeDef, scopeK.get("p1") ?? 0, whole)
+        if (domeView) domeView.zoom = clampZoom(domeView.zoom)
+        zoom = scopedViewZoom()
       }
       if (!placed) {
         place()
@@ -1179,7 +1208,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         }
         for (const id of [...gongRuns.keys()]) if (!gongSet.has(id)) { gongRuns.delete(id); templeDraw.gongs.delete(`gong:${id}`) }
         const nextBoxes = layoutBoxes(shown)
-        shotRooms = new Map(houseRooms(shown).map(room => [room.id, { id: room.id, ...roomShotWalls(room), rect: room.room }]))
+        shotRooms = new Map(houseRooms(shown).map(room => [room.id, { id: room.id, ...roomShotWalls(room), rect: room.room, dome: room.dome }]))
         combat.setHouseRooms(shotRooms)
         for (const pickup of combat.pickups) {
           if (!pickup.resting || pickup.y >= G) continue
@@ -1196,7 +1225,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the button stays while Pegar is held, so holding it while walking keeps taking items
       // (next to a free Harpa it sits her at it; sitting, it gets her up; in a portal or at a house's door, Usar is the
       // same command: it takes her through)
-      const offer: GrabOffer = p1Seated ? "stand" : combat.hover ? "take" : combat.hoverOwned ? "equip" : combat.seatNear ? "sit" : atPortal(engine) ? "portal" : houseRoomsStore.doorOf("p1") ? "door" : offerShown && offerShown !== "stand" && engine.peekActions().grab ? offerShown : ""
+      const offer: GrabOffer = p1Seated ? "stand" : combat.hover ? "take" : combat.hoverOwned ? "equip" : combat.seatNear ? "sit" : atPortal(engine) ? "portal" : houseRoomsStore.doorOf("p1") ? "door" : sequencerForTouch ? "sequencer" : offerShown && offerShown !== "stand" && engine.peekActions().grab ? offerShown : ""
       if (offer !== offerShown) { offerShown = offer; setGrabOffer(offer) }
       // where what Pegar offers sits on the screen (a click or a tap on it is Pegar): the item at her feet (or the one she
       // carries), else the fixed instrument next to her, else the Baú in reach. World px around its foot, like the camera
@@ -1223,10 +1252,28 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const padZoom = padButtons.has("Pad:b8")
       const padPan = padButtons.has("Pad:b9") && !!rightStick
       showCameraMode(cameraKey || padZoom || padButtons.has("Pad:b9"))
+      const roomId = houseRoomsStore.roomOf("p1")
+      const dome = roomId ? shotRooms.get(roomId)?.dome : undefined
+      const domeId = dome ? roomId : null
+      const domeChanged = domeId !== (domeView?.id ?? null)
+      if (domeChanged) {
+        const previousZoom = currentViewZoom()
+        domeView = dome && domeId ? { id: domeId, zoom: clampZoom(dome.zoom / 100), locked: dome.lockZoom } : null
+        domeOffset = previousZoom - (domeView?.zoom ?? viewZoom)
+      } else if (dome && domeView) {
+        if (dome.lockZoom) {
+          const configuredZoom = clampZoom(dome.zoom / 100)
+          domeOffset += domeView.zoom - configuredZoom
+          domeView.zoom = configuredZoom
+        }
+        domeView.locked = dome.lockZoom
+      }
       const padReset = padZoom && padButtons.has("Pad:b11")
-      if (padReset) { viewZoom = 1; if (!padResetHeld) resetView() }
-      else if (padZoom && rightStick) viewZoom = clampZoom(viewZoom * Math.exp(-rightStick.y * rightStick.mag * dt * 0.8))
-      zoom = scopeZoom(viewZoom, scopeDef, scopeK.get("p1") ?? 0, zoomWhole)
+      if (padReset) { if (!padResetHeld) resetView() }
+      else if (padZoom && rightStick && rightStick.y !== 0) changeViewZoom(z => z * Math.exp(-rightStick.y * rightStick.mag * dt * 0.8))
+      domeOffset *= Math.exp(-dt * 12)
+      if (Math.abs(domeOffset) < 0.001) domeOffset = 0
+      zoom = scopedViewZoom()
       padResetHeld = padReset
       const mousePan = cameraKey && (panPointer !== null || panDeltaX !== 0 || panDeltaY !== 0)
       const panHeld = mousePan || padPan
@@ -1236,7 +1283,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (panHeld && !wasPanHeld) { panInterrupted = false; forceFollow = false }
       if (!panHeld) panInterrupted = false
       if ((panParked || panHeld) && movingPlayer) { forceFollow = true; panParked = false; if (panHeld) panInterrupted = true }
-      if (snapToPortal) { panParked = false; panInterrupted = panHeld }
+      if (domeChanged) { forceFollow = true; lead = 0 }
+      if (snapToPortal || domeChanged) { panParked = false; panInterrupted = panHeld }
       const recenter = resetCamera
       resetCamera = false
       if (recenter) {
@@ -1354,7 +1402,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // inside a house, its walls and its ceiling are hers
       const wallsOf = (id: string) => {
         const room = shotRooms.get(houseRoomsStore.roomOf(id) ?? "")
-        return room ? { lo: room.rect.l - camX, hi: room.rect.r - camX, top: room.rect.t + camY } : walls
+        return room && !room.dome ? { lo: room.rect.l - camX, hi: room.rect.r - camX, top: room.rect.t + camY } : walls
       }
       engine.setBounds(wallsOf("p1"))
       others.forEach(o => {
@@ -1404,7 +1452,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (dragged) { mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null; slotPick = 0; slotTap.current = 0; barMove.current = null; wheel = 0 }
       const an = controls.analog
       const devs = devicesRef.current
-      if (noMouse() && (mouse || mouseBtn.fire || rDown)) { mouse = null; mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null }
+      if (noMouse() && (mouse || mouseBtn.fire || mouseBtn.throw || rDown)) { mouse = null; mouseBtn.fire = false; mouseBtn.throw = false; lWalk = false; rDown = null; rUp = null }
       const rightStickForAim = stickFor(devs, 1, an.deadzoneR), leftStick = stickFor(devs, 0, an.deadzoneL) ?? readTouchMoveStick(an.deadzoneL)
 
       // ---------- the inventory wheel: open while its button is held; point at an item (mouse, right stick, touch) ----------
@@ -1600,18 +1648,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         }
         fireStart = null; fireEnd = null
         const manualWalk = act.left || act.right || act.up || act.jump
-        if (rDown && !blocked && rDown.pc && !manualWalk) {
-          const pt = rUp ? rDown.at : (mouse ?? rDown.at)
-          const at = toStage(pt), wo = { x: origin.x + camX, y: origin.y - camY }, goal = { x: at.x + camX, y: at.y - camY }
-          const reach = combat.pointClickReach(st.scale)
-          if (reach !== null && Math.hypot(goal.x - wo.x, goal.y - wo.y) > reach) engine.walkTo(pt)
-        }
         if (lWalk && mouse && !blocked && !combat.held && !manualWalk) engine.walkTo(mouse)
         if (screenFinger && !screenFinger.up && screenFinger.walk && !blocked && isMeleeTouch() && !manualWalk) {
           engine.walkTo({ x: screenFinger.x, y: screenFinger.y })
         }
         if (rDown && rUp) {
-          const up = rUp, path = blocked ? null : finishDrawing()
+          const press = rDown, up = rUp, path = blocked ? null : finishDrawing()
           rDown = null; rUp = null; drawing = []
           if (path) meleePath = path
           else if (!blocked) {
@@ -1619,6 +1661,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
             const at = toStage(up), wo = { x: origin.x + camX, y: origin.y - camY }, goal = { x: at.x + camX, y: at.y - camY }
             const a = Math.atan2(goal.y - wo.y, goal.x - wo.x)
             aim = { ...aim, angle: a, dx: Math.cos(a), dy: Math.sin(a) }
+            const reach = press.pc && !manualWalk ? combat.pointClickReach(st.scale) : null
+            if (reach !== null && Math.hypot(goal.x - wo.x, goal.y - wo.y) > reach) engine.walkTo(up)
           }
         } else if (sd?.up || pd?.up) {
           // (a drag too short to be a move is a blow of the combo, like a tap)
@@ -1629,10 +1673,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         } else if (!rDown && !pd && !sd?.moved) drawing = []
       }
       const muzzleAt = (a: number) => armed ? engine.heldPoint(a, d.muzzleX, d.muzzleY) : origin
+      const throwDown = (act.throw || mouseBtn.throw) && engine.canThrow()
       engine.setGame({
         // brooding does not freeze her: "frente + chocar" walks at its own speed (0 keeps her still), aiming with the item;
         // a held Throw uses the bird's ground/air slowdown (switching items cancels it)
-        throwHeld: !wh.open && act.throw && armed && !combat.throwVoid,
+        throwHeld: !wh.open && throwDown && armed && !combat.throwVoid,
         aimFace: aim.secondary && Math.abs(aim.dx) > 0.2 ? Math.sign(aim.dx) : null,
         lookAngle: aim.source === 'rightStick' || aim.source === 'leftStick' || aim.source === 'touch' || aim.source === 'keys' ? aim.angle : null,
         ...effectGame(combat.effect, d.weight, combat.effects),
@@ -1654,7 +1699,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         deselect: act.deselectItem && !prev.deselectItem,
         cancelFire: cancelPecks || wh.open || fireBlock || document.hidden || st.held || st.state.startsWith('portal'),
         fire, firePressed: fire && !prev.fire, melee: melee && !prev.melee, meleePath, heavyPath,
-        throwHeld: act.throw && !wh.open, throwReleased: !act.throw && !!prev.throw && !wh.open,
+        throwHeld: throwDown && !wh.open, throwReleased: !throwDown && !!prev.throw && !wh.open,
         reload: (() => {
           const menuReload = padButtons.has("Pad:b9")
           let pressed = act.reload && !prev.reload
@@ -1677,7 +1722,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // (sitting at a fixed instrument its own binds come first: L3 is the Harpa's sustenido and the Bateria's Ataque
       // there, not Soltar alma)
       cageBinds("p1", p1Seated ? {} : act, p1Seated ? {} : prev)
-      prev = { ...act, fire, melee }
+      prev = { ...act, fire, melee, throw: throwDown }
       const boxes = worldBoxes
       const body = { x: st.x + camX, y: st.y - camY, face: st.face, scale: st.scale, grounded: st.grounded, state: bodyState(st), vx: st.vx, vy: st.vy, angle: st.angle, species: st.species, invLimits: engine.inventoryLimits() }
       const worldOrigin = { x: origin.x + camX, y: origin.y - camY }
@@ -1701,7 +1746,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       for (const asked of net.frame(now)) spawnEnemies(asked)
       for (const request of trainingSpawns?.current.splice(0) ?? []) spawnEnemies({ what: request.kind === "alien" ? "alien" : "zombie", x: request.x, y: request.y, ...scene })
       let gongHit = false, resetHit = false
-      const gongStrikes: string[] = [], sequencerHits: string[] = []
+      const gongStrikes: string[] = []
       const entityKnocks = new Map<string, number>()
       combat.pressed.splice(0).forEach(id => {
         if (id === "gong") gongHit = true
@@ -1711,7 +1756,6 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           const lid = id.slice(9), l = fireworkLaunchers.find(o => o.id === lid)
           if (l && l.params.trigger === "hit") launchFromLauncher(l)
         }
-        else if (isSequencerLabel(id)) sequencerHits.push(id)
         else if (id.startsWith("gong:")) gongStrikes.push(id.slice(5))
         else if (id === "aliens") {
           const press = combat.pressedAliens.shift()
@@ -1867,6 +1911,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       matchPlay.step(dt)
       tractorPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER })
       playgroundPlay.step(dt)
+      const sequencerPresses = new Set<string>()
+      const canUseSequencer = (id: string, eng: ChickenEngine) => {
+        const state = eng.getMotionState()
+        return !state.held && !state.state.startsWith("portal") && !combat.seated && !chessPlay.seat(id) &&
+          !tractorPlay.seat(id) && !playgroundPlay.seat(id) && !combat.hover && !combat.hoverOwned &&
+          !combat.chestNear && !combat.seatNear && !atPortal(eng) && !houseRoomsStore.doorOf(id) &&
+          !houseRoomsStore.roomOf(id) && (id !== "p1" || !wh.open)
+      }
       // on a Mesa de chickenchess's stool Usar is the stool's (its queue), not Pegar's
       chessPlay.player("p1", engine, input, grabLabel(controls, devs))
       matchPlay.player("p1", engine, input, grabLabel(controls, devs))
@@ -1874,6 +1926,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       playgroundPlay.player("p1", engine, input, grabLabel(controls, devs))
       minePlay.activator("p1", engine, input, grabLabel(controls, devs))
       minePlay.player("p1", engine, input)
+      if (input.grab && canUseSequencer("p1", engine)) sequencerPresses.add("p1")
       // a Filhote (lib/chicken/baby.ts): with its limits on (Personagem → Filhote), becoming one every item and Gaiola
       // falls around her, it carries one of each category and one Gaiola, never throws, and its empty hand peeps
       // (combat.ts); the notes that reach it fill its music bar
@@ -1882,8 +1935,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       combat.setBabyRules({ noStaffs: bp.babyNoStaffs, oneCage: bp.babyOneCage, noMelee: bp.babyNoMelee, piu: bp.babyPiu })
       if (babyOn && !p1Baby && bp.babyDropItems) combat.dropAll(bp.babyDropSpread)
       p1Baby = babyOn
+      if (!engine.canThrow()) { input.throwHeld = false; input.throwReleased = false }
       if (babyOn) {
-        if (bp.babyNoThrow) { input.throwHeld = false; input.throwReleased = false }
         combat.setBabies([{ by: "p1", box: bodyBox(getChickenConfig().frames, "chick", body.x, body.y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), fill: () => { feedBaby(getChickenConfig().params.babyNotes) } }])
       } else combat.setBabies([])
       // the strong blow charged with an empty hand (Correntada, Rabada): the arm or the tail winds up
@@ -1973,7 +2026,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           deselect: xa.deselectItem && !xp.deselectItem,
           cancelFire: cancelPecks || document.hidden || xs.held || xs.state.startsWith('portal'),
           fire: xa.fire, firePressed: xa.fire && !xp.fire, melee: xa.melee && !xp.melee,
-          throwHeld: xa.throw, throwReleased: !xa.throw && !!xp.throw, reload: xa.reload && !xp.reload, pick: xpick, slot: botSlot, grab: xa.grab && !xp.grab, grabReleased: !xa.grab && !!xp.grab, grabRun: eng.grabIsRun(), runPressed: xa.run && !xp.run && eng.runStores(),
+          throwHeld: xa.throw && eng.canThrow(), throwReleased: !xa.throw && !!xp.throw && eng.canThrow(), reload: xa.reload && !xp.reload, pick: xpick, slot: botSlot, grab: xa.grab && !xp.grab, grabReleased: !xa.grab && !!xp.grab, grabRun: eng.grabIsRun(), runPressed: xa.run && !xp.run && eng.runStores(),
           grabKeep: !!combat.seated && grabIsSeatBind(controls, devs, drumKeys, padButtonValues(devs), seatTokens(seatBindsOf(combat.seated.kind), controls, devs, drumKit())),
           fireDepth: fireDepth(controls, devs, padButtonValues(devs)), moves: movesOf(xa),
           groupPick: xgroup, pickVariations: pickVariations(controls, xa), groupVariations: groupVariations(controls, xgroup),
@@ -2011,12 +2064,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         playgroundPlay.player(id, eng, xin, grabLabel(controls, devs))
         minePlay.activator(id, eng, xin, grabLabel(controls, devs))
         minePlay.player(id, eng, xin)
+        if (xin.grab && canUseSequencer(id, eng)) sequencerPresses.add(id)
         combat.step(dt, xbody, { x: xo.x + camX, y: xo.y - camY }, { x: xm.x + camX, y: xm.y - camY }, angle, xin, boxes, G, (vx, vy) => eng.impulse(vx, vy), { world: false, peckOrigin: (() => { const p = eng.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = eng.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = eng.heldPoint(angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
         markHover(combat, grabLabel(controls, devs))
         scalePlaying.set(id, xin.fire || xin.melee)
         if (xin.variation) ammoWake.set(id, true)
         { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat(id); const ps = at || cs || ts ? null : playgroundPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
-        eng.setGame({ throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && !!combat.held && !combat.throwVoid, aimFace: xa.throw && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys || botAim !== null ? angle : null, ...effectGame(combat.effect, xd.weight, combat.effects) })
+        eng.setGame({ throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && eng.canThrow() && !!combat.held && !combat.throwVoid, aimFace: xa.throw && eng.canThrow() && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys || botAim !== null ? angle : null, ...effectGame(combat.effect, xd.weight, combat.effects) })
         const xsw = combat.swing
         eng.setPeck(combat.peck)
         eng.setSwing(rigSwing(xsw))
@@ -2079,24 +2133,42 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const song = library.songs.find(x => x.id === songId)
         if (!song) return
         const vitrola = dev.label?.startsWith("vitrola:")
-        const again = by === "gongo" ? tr("Bata no gongo para tocar de novo.") : vitrola ? tr("Bata na vitrola para tocar de novo.") : tr("Bata na jukebox para tocar de novo.")
+        const again = by === "gongo" ? tr("Bata no gongo para tocar de novo.") : tr("Use o aparelho para tocar de novo.")
         const req: StageRequest = { song, owner, zone: z.key, zoneName: z.name, by: vitrola && by === "jukebox" ? "vitrola" : by, device: dev.label, goal: goalOf(dev.label), record: true, again, gongX }
         if (stages.request(req, (campaignOn && z.key === templeKey) || elsewhere(z.key)) === "busy") refuse(dev.label)
       }
-      // a Jukebox or a Vitrola struck: its panel opens, unless a song plays in its zone (here, in another browser, or
-      // the Templo's campaign): then it shakes no until the song ends (or the X beside its panel ends it)
-      for (const id of sequencerHits) {
-        const dev = sequencers.find(t => t.label === id)
-        const z = dev ? zoneOfTarget(dev).key : null
-        if (z && (stages.busy(z) || elsewhere(z) || (campaignOn && z === templeKey))) { refuse(id); continue }
-        templeDraw.jukeLast = id; jukeRing = 0; openJukebox(id)
+      const useHints: { x: number; y: number; text: string }[] = []
+      const availableSequencer = (dev: (typeof sequencers)[number]) => {
+        const { key } = zoneOfTarget(dev)
+        return !stages.busy(key) && !elsewhere(key) && !(campaignOn && key === templeKey)
       }
+      sequencerForTouch = false
+      for (const [id, at] of bodies) {
+        if (houseRoomsStore.localHidden(id)) continue
+        const eng = engineOf(id)
+        combat.use(id)
+        const door = houseRoomsStore.doorOf(id)
+        const dev = !door && canUseSequencer(id, eng)
+          ? sequencerAt(sequencers, { ...at, grounded: eng.getMotionState().grounded }, availableSequencer)
+          : undefined
+        if (id === "p1") sequencerForTouch = !!dev
+        const label = door ? houseRoomsStore.roomOf(id) ? tr("Sair") : tr("Entrar")
+          : dev ? dev.label?.startsWith("vitrola:") ? tr("Vitrola toca-discos") : tr("Jukebox") : null
+        if (label) useHints.push({ x: at.x - camX, y: at.y + camY, text: `${grabLabel(controls, eng.getDevices()) || tr("Usar")} · ${label}` })
+        if (dev?.label && sequencerPresses.has(id)) {
+          templeDraw.jukeLast = dev.label; jukeRing = 0
+          sequencerOpener = { device: dev.label, player: id }
+          openJukebox(dev.label)
+          sequencerPresses.clear()
+        }
+      }
+      combat.use("p1")
       // Tocar, in a sequencer's panel (with no sequencer known: the nearest to her)
       if (playRequest !== null) {
         const r = playRequest
         playRequest = null
         const dev = sequencers.find(t => t.label === r.device) ?? [...sequencers].sort((a, b) => Math.abs(a.x - body.x) - Math.abs(b.x - body.x))[0]
-        if (dev) playOn(dev, r.id, "p1", "jukebox")
+        if (dev) playOn(dev, r.id, sequencerOpener?.device === dev.label && bodies.has(sequencerOpener.player) ? sequencerOpener.player : "p1", "jukebox")
         else if (r.id === CAMPAIGN_ID) startCampaign = !(templeKey && (stages.busy(templeKey) || elsewhere(templeKey)))
       }
       // the X beside a song's panel ends it (beside the campaign's, the campaign)
@@ -2699,7 +2771,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the Tratores' near side (the trailer's wall, the cab, the wheels) and their smoke, over the riders
       const tractors = tractorsInFront(camX, view)
       const playground = playgroundInFront(camX, view)
-      if (wh.open || fronts.length || netFronts.length || stained || tractors || playground) {
+      if (wh.open || useHints.length || fronts.length || netFronts.length || stained || tractors || playground) {
         if (!hudFront) clearFront()
         wctx.save()
         if (zoom !== 1) { wctx.translate(stageWidth() / 2, stageHeight() / 2); wctx.scale(zoom, zoom); wctx.translate(-stageWidth() / 2, -stageHeight() / 2) }
@@ -2712,6 +2784,19 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (stained) { wctx.save(); wctx.translate(jx, camY + jy); drawPoopStains(wctx, combat, camX, view); wctx.restore() }
         wctx.restore()
         combat.use("p1")
+        if (!wh.open && useHints.length) {
+          const cx = stageWidth() / 2, cy = stageHeight() / 2
+          wctx.save()
+          wctx.font = "600 12px monospace"
+          wctx.textAlign = "center"; wctx.textBaseline = "top"
+          wctx.fillStyle = "#fff5d9"; wctx.strokeStyle = "#101713"; wctx.lineWidth = 3
+          wctx.lineJoin = "round"
+          for (const hint of useHints) {
+            const x = cx + (hint.x - cx) * zoom, y = cy + (hint.y - cy) * zoom + 7
+            wctx.strokeText(hint.text, x, y); wctx.fillText(hint.text, x, y)
+          }
+          wctx.restore()
+        }
         if (wh.open) drawWheel(wctx, combat, wh.hover, Math.min(1, (now - wh.at) / 110))
       } else if (wheelDrawn && !hudFront) {
         wheelCanvas.width = 1; wheelCanvas.height = 1
@@ -2792,6 +2877,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       window.removeEventListener("pointerup", onFingerUp, true)
       window.removeEventListener("pointercancel", onFingerUp, true)
       window.removeEventListener("pointerup", onUp, true)
+      window.removeEventListener("mousedown", onMiddleMouse, true)
+      window.removeEventListener("auxclick", onMiddleMouse, true)
       window.removeEventListener("contextmenu", onMenu)
       window.removeEventListener("click", onCameraClick, true)
       window.removeEventListener("wheel", onWheel)
@@ -2915,8 +3002,8 @@ const STICK = 112, KNOB = 48, STICK_BOTTOM = 64 + 112 + 24, FIRE_AT = 0.85
 
 // what the on-screen Pegar button offers now: take the item at her feet, equip the one she already carries, sit at
 // the Harpa next to her, or get up from it
-type GrabOffer = "" | "take" | "equip" | "sit" | "stand" | "portal" | "door"
-const GRAB_LABELS: Record<Exclude<GrabOffer, "">, string> = { take: msg("Pegar"), equip: msg("Equipar"), sit: msg("Tocar"), stand: msg("Sair"), portal: msg("Portal"), door: msg("Porta") }
+type GrabOffer = "" | "take" | "equip" | "sit" | "stand" | "portal" | "door" | "sequencer"
+const GRAB_LABELS: Record<Exclude<GrabOffer, "">, string> = { take: msg("Pegar"), equip: msg("Equipar"), sit: msg("Tocar"), stand: msg("Sair"), portal: msg("Portal"), door: msg("Porta"), sequencer: msg("Usar") }
 
 function TouchAimStick({ engine, aimRef, throwAimRef, punchRef, tapRef, jogRef, bottom, grabOffer, showStick, translucent }: { engine: ChickenEngine; aimRef: React.MutableRefObject<Stick | null>; throwAimRef: React.MutableRefObject<Stick | null>; punchRef: PunchDraw; tapRef: React.MutableRefObject<number>; jogRef: React.MutableRefObject<Stick | null>; bottom: number; grabOffer: GrabOffer; showStick: boolean; translucent: boolean }) {
   const t = useT()

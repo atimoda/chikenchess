@@ -35,7 +35,7 @@ const DEMOS = {
   superJump: {
     label: msg('Super pulo'),
     text: msg('SUPER PULO\nsegure [S]\ne aperte [SPACE]\npula o dobro\n[pad]  [pad:LS↓] + [pad:A]'),
-    steps: [[0.5, ''], [0.4, 'crouch'], [0.2, 'crouch+jump'], [0.4, 'jump'], [0.5, 'right'], [1.0, '']],
+    steps: [[0.5, ''], [0.3, 'crouch'], [0.35, 'crouch+jump'], [0.1, 'crouch'], [0.25, ''], [0.5, 'right'], [1.0, '']],
   },
   fly: {
     label: msg('Voar'),

@@ -64,9 +64,9 @@ export const CHICK_FACTORS: Partial<Record<NumKey, number>> = {
   weight: 0.25,
 }
 
-// Pig: bigger, slow to start and to stop, short heavy jumps, no jump in the air, no climbing, hard to push
+// Pig: bigger, slow to start and to stop, short heavy jumps, no jump in the air, no climbing (clingEnabled: false), hard to push
 export const PIG_FACTORS: Partial<Record<NumKey, number>> = {
-  scale: 1.15, walkSpeed: 0.78, runMultiplier: 0.75, runBoost: 0.37, runBoostTime: 2, acceleration: 0.36, deceleration: 0.56,
+  scale: 1.15, walkSpeed: 0.78, climbSpeed: 0.78, runMultiplier: 0.75, runBoost: 0.37, runBoostTime: 2, acceleration: 0.36, deceleration: 0.56,
   airControl: 0.45, jumpHeight: 0.65, superJump: 0.65, gravity: 1.35, fastFall: 1.5, slideFriction: 2.44, backpedal: 0.9,
   // Investida (Brood + Jump): a charge along the ground, longer and flat
   broodJumpBoost: 1.6, airBroodJumpBoost: 1.2, broodJumpVerticalBoost: 0.15, runBroodJumpBoost: 1.3,
@@ -106,35 +106,43 @@ export const CLASS_COUNT_KEYS = ['airJumps', 'invInstruments', 'invWeapons', 'in
 export type ClassCountKey = (typeof CLASS_COUNT_KEYS)[number]
 export const CLASS_COUNT_MAX: Record<ClassCountKey, number> = { airJumps: 99, invInstruments: 30, invWeapons: 30, invUtilities: 30 }
 export const isClassCount = (k: string): k is ClassCountKey => (CLASS_COUNT_KEYS as readonly string[]).includes(k)
-export type ClassTuning = { factors: Record<NumKey, number> } & Record<ClassCountKey, number>
+// ability toggles each class sets outright (true = enabled, false = disabled)
+export const CLASS_BOOL_KEYS = ['clingEnabled', 'throwEnabled'] as const
+export type ClassBoolKey = (typeof CLASS_BOOL_KEYS)[number]
+export const isClassBool = (k: string): k is ClassBoolKey => (CLASS_BOOL_KEYS as readonly string[]).includes(k)
+export type ClassTuning = { factors: Record<NumKey, number> } & Record<ClassCountKey, number> & Record<ClassBoolKey, boolean>
 export type ClassesTuning = Record<ClassId, ClassTuning>
 export const CLASS_FACTOR_MAX = 5
 // every number a class scales (all the chicken's numbers but the counts and the scale's marker)
 export const CLASS_FACTOR_KEYS = (Object.keys(CHICKEN_PARAMS) as (keyof ChickenParams)[])
   .filter((k): k is NumKey => typeof CHICKEN_PARAMS[k] === 'number' && !isClassCount(k) && k !== 'scaleBase')
-const CODE_CLASS: Record<ClassId, { factors: Partial<Record<NumKey, number>> } & Partial<Record<ClassCountKey, number>>> = {
-  pig: { factors: { ...PIG_FACTORS, toeCurl: 0, maxHp: 3, climbSpeed: 0, jumpFlaps: 0, broodJumpFlaps: 0, flyFallDivisor: 0, flyUpFallAtten: 0, flyDownFallAtten: 0 }, airJumps: 0 },
+const CODE_CLASS: Record<ClassId, { factors: Partial<Record<NumKey, number>> } & Partial<Record<ClassCountKey, number>> & Partial<Record<ClassBoolKey, boolean>>> = {
+  pig: { factors: { ...PIG_FACTORS, toeCurl: 0, maxHp: 3, jumpFlaps: 0, broodJumpFlaps: 0, flyFallDivisor: 0, flyUpFallAtten: 0, flyDownFallAtten: 0 }, airJumps: 0, clingEnabled: false },
   fox: { factors: { ...FOX_FACTORS, toeCurl: 0, maxHp: 2, jumpFlaps: 0, broodJumpFlaps: 0 }, airJumps: 1 },
   human: { factors: { ...HUMAN_FACTORS, toeCurl: 0, jumpFlaps: 0, broodJumpFlaps: 0, flyFallDivisor: 0, flyUpFallAtten: 0, flyDownFallAtten: 0 }, airJumps: 1 },
   // Kids carry three instruments, three weapons and three utilities
   chick: { factors: CHICK_FACTORS, invInstruments: 3, invWeapons: 3, invUtilities: 3 },
 }
-/** Pig's, Ken's, the people's and the Filhote's tuning as it comes in the code (a count not set: the chicken's). */
+/** Pig's, Ken's, the people's and the Filhote's tuning as it comes in the code (a count or toggle not set: the chicken's). */
 export function defaultClasses(): ClassesTuning {
   const out = {} as ClassesTuning
   for (const id of CLASS_IDS) {
     const c = CODE_CLASS[id]
-    out[id] = { factors: Object.fromEntries(CLASS_FACTOR_KEYS.map(k => [k, c.factors[k] ?? 1])) as Record<NumKey, number>, ...Object.fromEntries(CLASS_COUNT_KEYS.map(k => [k, c[k] ?? CHICKEN_PARAMS[k]])) } as ClassTuning
+    out[id] = {
+      factors: Object.fromEntries(CLASS_FACTOR_KEYS.map(k => [k, c.factors[k] ?? 1])) as Record<NumKey, number>,
+      ...Object.fromEntries(CLASS_COUNT_KEYS.map(k => [k, c[k] ?? CHICKEN_PARAMS[k]])),
+      ...Object.fromEntries(CLASS_BOOL_KEYS.map(k => [k, c[k] ?? CHICKEN_PARAMS[k]])),
+    } as ClassTuning
   }
   return out
 }
 const DEFAULT_CLASSES = defaultClasses()
-/** A saved tuning made whole and safe: every factor a number from 0 to CLASS_FACTOR_MAX, every count 0 to its top. */
+/** A saved tuning made whole and safe: every factor a number from 0 to CLASS_FACTOR_MAX, every count 0 to its top, every toggle a boolean. */
 export function normalizeClasses(raw: unknown): ClassesTuning {
   const out = defaultClasses()
   if (!raw || typeof raw !== 'object') return out
   for (const id of CLASS_IDS) {
-    const src = (raw as Record<string, unknown>)[id] as ({ factors?: Record<string, unknown> } & Partial<Record<ClassCountKey, unknown>>) | undefined
+    const src = (raw as Record<string, unknown>)[id] as ({ factors?: Record<string, unknown> } & Partial<Record<ClassCountKey | ClassBoolKey, unknown>>) | undefined
     if (!src || typeof src !== 'object') continue
     const f = src.factors && typeof src.factors === 'object' ? src.factors : {}
     for (const k of CLASS_FACTOR_KEYS) {
@@ -144,6 +152,14 @@ export function normalizeClasses(raw: unknown): ClassesTuning {
     for (const k of CLASS_COUNT_KEYS) {
       const v = src[k]
       if (typeof v === 'number' && Number.isFinite(v)) out[id][k] = Math.round(Math.max(0, Math.min(CLASS_COUNT_MAX[k], v)))
+    }
+    for (const k of CLASS_BOOL_KEYS) {
+      const v = src[k]
+      if (typeof v === 'boolean') out[id][k] = v
+    }
+    // Configs saved before clingEnabled disabled Pig's climbing via climbSpeed = 0; restore its default factor so enabling Agarrar works right away.
+    if (id === 'pig' && src.clingEnabled === undefined && out.pig.factors.climbSpeed === 0) {
+      out.pig.factors.climbSpeed = CODE_CLASS.pig.factors.climbSpeed ?? 1
     }
   }
   return out
@@ -157,6 +173,7 @@ export function speciesParams(species: BirdSpecies | undefined, base: ChickenPar
     const c = classes[species] ?? DEFAULT_CLASSES[species]
     for (const k of CLASS_FACTOR_KEYS) (out as any)[k] = (base[k] as number) * (c.factors[k] ?? 1)
     for (const k of CLASS_COUNT_KEYS) out[k] = c[k] ?? base[k]
+    for (const k of CLASS_BOOL_KEYS) out[k] = c[k] ?? base[k]
     // a fly divisor under 1 would make the flaps speed the fall up (Pig's 0: no slowing at all)
     out.flyFallDivisor = Math.max(1, out.flyFallDivisor)
     return out
@@ -164,6 +181,7 @@ export function speciesParams(species: BirdSpecies | undefined, base: ChickenPar
   const c = classes.chick ?? DEFAULT_CLASSES.chick
   for (const k of CLASS_FACTOR_KEYS) (out as any)[k] = (base[k] as number) * (c.factors[k] ?? 1)
   for (const k of CLASS_COUNT_KEYS) out[k] = c[k] ?? base[k]
+  for (const k of CLASS_BOOL_KEYS) out[k] = c[k] ?? base[k]
   // never fewer than one flap after a jump, never less than one (stable) jump in the air
   out.jumpFlaps = Math.max(1, Math.round(out.jumpFlaps))
   out.broodJumpFlaps = Math.max(1, Math.round(out.broodJumpFlaps))

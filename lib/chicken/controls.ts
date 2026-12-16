@@ -5,7 +5,7 @@
 import DEFAULTS_FILE from '../../data/chicken/default-controls.json'
 import { gameDefault } from '../game-defaults'
 import { msg, t as tr } from '../i18n'
-import { bindGlyph, type PadStyle } from '../input-glyphs'
+import { bindGlyph, INPUT_GLYPHS, type PadStyle } from '../input-glyphs'
 
 export type ChickenAction = 'left' | 'right' | 'up' | 'down' | 'crouch' | 'jump' | 'run'
   // items (PigChicKen weapons and instruments); only the Parquinho acts on them for now
@@ -37,7 +37,7 @@ export const CHICKEN_ACTIONS: { key: ChickenAction; label: string; keys: Slots; 
   { key: 'crouch', label: msg('Agachar / slide / super pulo'), keys: ['Key:KeyS', null, null], keys2: ['Key:PageDown', 'Key:ArrowDown'], pad: ['Pad:a1+', 'Pad:b13', null] },
   { key: 'jump', label: msg('Pular / voar'), keys: ['Key:Space', 'Key:KeyZ', null], keys2: ['Key:PageUp', 'Key:Semicolon'], pad: ['Pad:b0', null, null] },
   { key: 'run', label: msg('Correr'), keys: ['Key:ShiftLeft', null, null], keys2: ['Key:ShiftRight', null], pad: ['Pad:b2', null, null] },
-  // the mouse is fixed: left click fires, right click hits, the mouse wheel cycles items; 1 to 9 pick an item
+  // the mouse is fixed: left click fires, right click hits, middle click (scroll button) throws, the mouse wheel cycles items; 1 to 9 pick an item
   { key: 'fire', label: msg('Atirar'), keys: ['Key:KeyV', null, null], keys2: ['Key:Insert', 'Key:BracketRight'], pad: ['Pad:b7', null, null], group: 'items' },
   { key: 'melee', label: msg('Golpe de perto'), keys: ['Key:KeyC', null, null], keys2: ['Key:BracketLeft', null], pad: ['Pad:b3', null, null], group: 'items' },
   { key: 'throw', label: msg('Arremessar item'), keys: ['Key:KeyG', null, null], keys2: ['Key:Backslash', null], pad: ['Pad:b11', null, null], group: 'items' },
@@ -62,6 +62,14 @@ export const CHICKEN_ACTIONS: { key: ChickenAction; label: string; keys: Slots; 
   { key: 'reload', label: msg('Recarregar'), keys: ['Key:KeyR', null, null], keys2: [null, null], pad: ['Pad:b9', null, null], group: 'items' },
   { key: 'editMode', label: msg('Edição (Modo editor)'), keys: ['Key:AltLeft', 'Key:MetaLeft', null], keys2: [null, null], pad: [null, null, null], group: 'patio' },
 ]
+
+// Fixed mouse buttons (not rebindable): left fires, right hits, middle (scroll button) throws.
+// Shown in the Controles panel's Mouse column and read by the Pátio.
+export const MOUSE_FIXED_BINDS: Partial<Record<ChickenAction, { button: 0 | 1 | 2; glyph: string; label: string }>> = {
+  fire: { button: 0, glyph: INPUT_GLYPHS.mouseLeft, label: msg('Botão esq.') },
+  melee: { button: 2, glyph: INPUT_GLYPHS.mouseRight, label: msg('Botão dir.') },
+  throw: { button: 1, glyph: INPUT_GLYPHS.mouseMiddle, label: msg('Botão do meio') },
+}
 
 // Independent eight-direction magnets for movement and aim; zero disables each.
 // slowWalk: the speed multiplier while the movement stick is pushed less than 80% (lib/chicken/analog-walk.ts)

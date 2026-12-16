@@ -326,3 +326,75 @@ test('what lies in a room shows while its house is open here or in the Modo edit
   setHouseEditing(true); assert.ok(houseRoomsStore.shows('a')); assert.ok(houseRoomsStore.editing)
   setHouseEditing(false); assert.ok(!houseRoomsStore.shows('a'))
 })
+
+test('a saved dome preserves the two side doors and the window selection across reloads', () => {
+  const { DOME_CELLS, defaultDome, domeWindows } = loadTs('lib/pigchicken/dome.ts')
+  const { createElement } = loadTs('lib/pigchicken/layout.ts')
+  const dome = createElement('dome', 800, 440, {
+    dome: { ...defaultDome(), doors: 2, frame: 'metal', cover: 'metal', windowPercent: 37, transparency: -1, zoom: 1000 },
+  })
+  const saved = normalizeElement(JSON.parse(JSON.stringify(dome)))
+  assert.deepEqual(saved, dome)
+  assert.equal(saved.params.dome.transparency, 0)
+  assert.equal(saved.params.dome.zoom, 800)
+  const { lockZoom: _ignored, ...legacy } = saved.params.dome
+  assert.equal(normalizeElement({ ...saved, params: { dome: legacy } }).params.dome.lockZoom, false)
+  assert.equal(normalizeElement({ ...saved, params: { dome: { ...legacy, lockZoom: true } } }).params.dome.lockZoom, true)
+  const room = houseRoom(saved)
+  const left = { x: (room.door.l + room.door.r) / 2, y: room.room.b, scale: 1 }
+  const right = { x: (room.secondDoor.l + room.secondDoor.r) / 2, y: room.room.b, scale: 1 }
+  assert.equal(doorAt([room], left), room)
+  assert.equal(doorAt([room], right), room)
+  assert.equal(doorAt([room], { ...left, x: 800 }), null)
+  const single = houseRoom({ ...saved, params: { dome: { ...saved.params.dome, doors: 1 } } })
+  assert.equal(doorAt([single], right), null)
+  assert.equal(houseRoom({ ...saved, hidden: true }), null)
+  const windows = domeWindows(dome.id, 37)
+  assert.equal(windows.size, Math.round(DOME_CELLS.length * 0.37))
+  assert.deepEqual(domeWindows(saved.id, 37), windows)
+  assert.equal(domeWindows(dome.id, 0).size, 0)
+  assert.equal(domeWindows(dome.id, 100).size, DOME_CELLS.length)
+})
+
+test('dome front editing shares only the boundary with the rear and both faces of the physical shell', () => {
+  const { defaultDome, domeMesh, domeDoors, moveDomeVertex } = loadTs('lib/pigchicken/dome.ts')
+  const { shapeEdges, blockHardWalls } = loadTs('lib/chicken/hard-shapes.ts')
+  const { boxContains } = loadTs('lib/pigchicken/combat.ts')
+  const el = normalizeElement({
+    id: 'custom-dome', kind: 'dome', x: 600, y: 350, w: 1000, h: 580,
+    params: { dome: { ...defaultDome(), doors: 2, doorLeft: 36, doorRight: 63, windows: [2, 11, 2, 1000], color2: '#aaccee' } },
+  })
+  assert.deepEqual(el.params.dome.windows, [2, 11])
+  assert.equal(el.params.dome.color2, '#aaccee')
+  const original = domeMesh(el.params.dome)
+  const inner = original.handles.findIndex(([x, y]) => x === 50 && y === 23)
+  const adjusted = moveDomeVertex(el.params.dome, inner, 28)
+  assert.equal(domeMesh(adjusted).handles[inner][1], 28)
+  assert.equal(domeMesh(adjusted, true).handles[inner][1], 23)
+  const boundary = moveDomeVertex(adjusted, 0, 14)
+  const saved = normalizeElement({ ...el, params: { dome: boundary } })
+  assert.deepEqual(saved.params.dome, boundary)
+  const front = domeMesh(boundary)
+  assert.notDeepEqual(front.outline, original.outline)
+  assert.deepEqual(front.outline, domeMesh(boundary, true).outline)
+  const room = houseRoom(saved)
+  assert.deepEqual(room.outline, front.outline.map(([x, y]) => [600 + x * 10, 350 + y * 5.8]))
+  const [door, second] = domeDoors(boundary)
+  assert.ok(atDoor(room, { x: 600 + (door.l + door.r) * 5, y: 930, scale: 0.5 }))
+  assert.ok(atDoor(room, { x: 600 + (second.l + second.r) * 5, y: 930, scale: 0.5 }))
+  assert.equal(atDoor(room, { x: 835, y: 930, scale: 0.5 }), false, 'the old door position stopped working')
+
+  const outside = shapeEdges(room.outline), inside = shapeEdges(room.outline, true)
+  assert.ok(outside.some(edge => edge.kind === 'wall'))
+  assert.ok(outside.some(edge => edge.kind === 'floor' && inside[edge.i].kind === 'ceil'))
+  for (const [i, edge] of outside.entries()) {
+    assert.deepEqual(inside[i].a, edge.a)
+    assert.deepEqual(inside[i].b, edge.b)
+    inside[i].n.forEach((n, axis) => assert.equal(n + edge.n[axis], 0))
+  }
+  const walls = inside.map(({ a, b, kind, n }) => ({ ax: a[0], ay: a[1], bx: b[0], by: b[1], wall: kind === 'wall', hardN: n }))
+  assert.ok(blockHardWalls(walls, 750, 610, 780, 860, 8) > 620, 'the interior wall stops sideways movement')
+  const [shell] = roomShotWalls(room).boxes
+  assert.equal(boxContains(shell, 1100, 540), false, 'a shot inside the crown keeps going')
+  assert.equal(boxContains(shell, 610, 540), true, 'a shot reaching the slant hits the shell')
+})

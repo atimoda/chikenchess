@@ -16,6 +16,7 @@ import { RACK_TABLE, rackRefillLimit, rackRespawnDelay } from './racks'
 import { pressGapParam, pressLimitParam, pressWindowParam } from './button-limit'
 import { cleanAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { switchCountParam, switchEveryParam, switchMaxParam } from './horde-switch'
+import { DOME_SIZE, defaultDome, normalizeDome, type DomeParams } from './dome'
 import { HOUSE_SIZE, housePreset, houseRoof, houseWallPolygon, newHouseSeed, normalizeHouse, type HouseParams } from './houses'
 import { elementRoom, houseRooms } from './house-rooms'
 import { createCollisionOcclusion, type CollisionMask } from '../chicken/collision-occlusion'
@@ -82,7 +83,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'text', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'swing', 'seesaw', 'slide', 'monkeybars'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'text', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'swing', 'seesaw', 'slide', 'monkeybars'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -109,6 +110,7 @@ export type ElementParams = {
   alienHorde?: AlienHordeConfig
   seed?: number; flip?: boolean // trees; a fixed instrument (the Harpa) turned the other way: its player on its right
   house?: HouseParams
+  dome?: DomeParams
   tree?: TreeParams
   trampoline?: TrampolineParams
   portalPairId?: string; portalLabel?: string; portalInstruction?: 'always' | 'hover'
@@ -205,6 +207,7 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   loose: { label: msg('Item solto'), group: 'Itens', w: 64, h: 62, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: 64, minH: 62 },
   button: { label: msg('Botão da horda'), group: 'Botões', w: 40, h: 40, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: 20, minH: 20 },
   tree: { label: msg('Árvore'), group: 'Árvores', ...TREE_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 100, minH: 100 },
+  dome: { label: msg('Domo geodésico'), group: 'Casas', ...DOME_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 320, minH: 220 },
   house: { label: msg('Casa'), group: 'Casas', ...HOUSE_SIZE, layer: 'scene', solid: true, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 120, minH: 100 },
   // a hall in the Templo do Gongo's style: its roofs are floors (lib/pigchicken/buildings.ts)
   building: { label: msg('Prédio'), group: 'Casas', ...BUILDING_SIZE, layer: 'scene', solid: true, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 120, minH: 120 },
@@ -274,7 +277,7 @@ const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' |
 // Postes and Torres: their wires join the next one of the same model and line (lib/pigchicken/power-lines.ts)
 export const isPowerElement = (kind: ElementKind): kind is 'pole' | 'tower' => kind === 'pole' || kind === 'tower'
 // what may stand in a parallax depth of its own: the scenery (not the game's things, the music or the entry)
-export const canHaveDepth = (kind: ElementKind) => !ELEMENT_DEFS[kind].entity && !isMusicElement(kind)
+export const canHaveDepth = (kind: ElementKind) => kind !== 'dome' && !ELEMENT_DEFS[kind].entity && !isMusicElement(kind)
 export const elementDepth = (el: Pick<LayoutElement, 'depth'>) => el.depth ?? 0
 // the music's elements: no collisions of their own (the zone is never drawn in the game)
 export const isMusicElement = (kind: ElementKind) => kind === 'zone' || kind === 'lanes'
@@ -290,6 +293,7 @@ export const isChalkElement = (kind: ElementKind): kind is 'chalkboard' | 'text'
 // galhos/Andar na copa, the Pinheiros and Ameixeiras, and any scenery in a parallax depth of its own. Postes and
 // Torres stay (their wires are floors), as do the game's things, the music, the Lousa/Texto and whatever collides.
 export function isDecorOnly(el: Pick<LayoutElement, 'kind' | 'solid' | 'shots' | 'notes' | 'rebate' | 'depth' | 'params'>) {
+  if (el.kind === 'dome') return false
   if (ELEMENT_DEFS[el.kind].entity || isPowerElement(el.kind) || isMusicElement(el.kind) || isChalkElement(el.kind)) return false
   if (el.solid || el.shots || el.notes || el.rebate) return false
   if (el.depth) return true
@@ -319,6 +323,7 @@ export function createElement(kind: ElementKind, cx: number, cy: number, params:
 }
 
 export function defaultParams(kind: ElementKind): ElementParams {
+  if (kind === 'dome') return { dome: defaultDome() }
   if (kind === 'house') return { house: housePreset('cliff', newHouseSeed()) }
   if (kind === 'building') return { building: defaultBuilding() }
   if (kind === 'windmill') return { windmill: defaultWindmill() }
@@ -626,7 +631,7 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
   const w = fixedSize(kind) ? d.w : r1(clamp(num(e.w, d.w), d.minW, 20000))
   const h = fixedSize(kind) ? d.h : r1(clamp(num(e.h, d.h), d.minH, 6000))
   const rot = d.rotatable ? ((Math.round(num(e.rot, 0) / 45) * 45) % 360 + 360) % 360 : 0
-  const layer = d.entity ? d.layer : LAYERS.includes(e.layer as LayoutLayer) ? (e.layer as LayoutLayer) : d.layer
+  const layer = d.entity || kind === 'dome' ? d.layer : LAYERS.includes(e.layer as LayoutLayer) ? (e.layer as LayoutLayer) : d.layer
   const p = (e.params && typeof e.params === 'object' ? e.params : {}) as Record<string, unknown>
   const params: ElementParams = {}
   if (kind === 'dummy') {
@@ -659,6 +664,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
       const ah = cleanAlienHorde(p.alienHorde)
       if (ah) params.alienHorde = ah
     }
+  } else if (kind === 'dome') {
+    params.dome = normalizeDome(p.dome)
   } else if (kind === 'house') {
     params.house = normalizeHouse(p.house)
   } else if (kind === 'building') {
@@ -741,7 +748,7 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
   // in a depth of its own it is only scenery: no collisions of any kind
   const backdrop = canHaveDepth(kind) && isBackdropLayer(e.backdrop) ? e.backdrop : undefined
   const depth = backdrop ? BACKDROP_DEPTH[backdrop] : canHaveDepth(kind) ? normalizeDepth(e.depth) : 0
-  const flat = d.entity || music || depth > 0
+  const flat = d.entity || music || depth > 0 || kind === 'dome'
   const rebate = flat ? undefined : normalizeSurfaceRebate(e.rebate)
   const region = depth === 0 && (e.region === 'temple' || e.region === 'village') ? e.region : undefined
   const x = region
@@ -751,11 +758,11 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     id, kind, ...(region ? { region } : {}),
     x, y: r1(clamp(num(e.y, 0), PATIO_LOWEST_TOP, WORLD_GROUND_Y + 200)),
     w, h, rot, layer, locked: !!e.locked,
-    solid: depth > 0 ? false : kind === 'house' || kind === 'trampoline' ? true : kind === 'tree' || d.entity || music ? false : typeof e.solid === 'boolean' ? e.solid : d.solid,
+    solid: depth > 0 ? false : kind === 'house' || kind === 'trampoline' ? true : kind === 'tree' || kind === 'dome' || d.entity || music ? false : typeof e.solid === 'boolean' ? e.solid : d.solid,
     shots: flat ? false : typeof e.shots === 'boolean' ? e.shots : d.shots,
     notes: flat ? false : !!e.notes,
     ...(rebate ? { rebate } : {}),
-    ...(!d.entity && !music && typeof e.occludesColliders === 'boolean' ? { occludesColliders: e.occludesColliders } : {}),
+    ...(kind !== 'dome' && !d.entity && !music && typeof e.occludesColliders === 'boolean' ? { occludesColliders: e.occludesColliders } : {}),
     // kept when on, and always on grounds and walls (where it starts on)
     ...(depth > 0 ? { depth } : {}),
     ...(backdrop ? { backdrop } : {}),

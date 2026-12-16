@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { Code2, Maximize, Minimize, Music2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { RecordButton } from "@/components/record-button"
 import { useFullscreen } from "@/hooks/use-match-layout"
 import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
@@ -35,6 +36,7 @@ export function MatchViewControls({ codeOn, onToggleCode, musicOn, onToggleMusic
     >
       <Code2 className={cn("w-4 h-4", !codeOn && "opacity-60")} />
     </Button>
+    <RecordButton className={MATCH_HEADER_BUTTON_CLASS} />
     {preferences}
     <Button
       variant="outline"

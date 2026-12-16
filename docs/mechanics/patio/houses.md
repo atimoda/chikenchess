@@ -107,6 +107,17 @@ Código: `elementRoom`/`ROOM_KINDS` em `lib/pigchicken/house-rooms.ts`; `room` d
 - As notas da fase de notas (as que vêm para ser rebatidas) ignoram os cômodos.
 - Não há móveis no interior.
 
+## Domo geodésico (16/12, v2.32.0)
+
+- Em **Modo editor → Elementos → Casas**, arraste **Domo geodésico** para apoiar a base no piso abaixo do ponto de soltura. Depois dá para mover, redimensionar ou editar o elemento. As opções são salvas no layout do Pátio.
+- O domo começa com uma porta redonda à esquerda. Em **Editar**, escolha abertura redonda ou de canto arredondado e deslize a posição de cada porta ao longo da base. Com duas portas, o editor mantém espaço entre elas. No térreo, pressione **Usar** diante da abertura para entrar ou sair. É preciso soltar **Usar** antes de apertar de novo. Quem entrou por uma porta pode sair pela outra. Portais seguem as regras das casas. Se o domo sumir ou sair do alcance do boneco, ele volta a ficar fora.
+- A estrutura triangular pode ser de madeira ou metal, com espessura ajustável. A cobertura pode ser de vidro ou metal. Em **Janelas**, selecione na prévia quais células da frente recebem **Cor 2** e **Transparência 2**. As demais usam **Transparência 1**. O percentual volta a aplicar a seleção automática e estável por domo. **Automático** também restaura a seleção pelo percentual. Em ambas as transparências, 0% é opaco e 100% deixa só a estrutura na célula da frente.
+- Em **Ângulos**, selecione um vértice da frente e ajuste sua altura. Isso inclina as arestas que chegam nele, dentro dos limites que mantêm as células válidas. Vértices da borda também alteram o contorno do fundo e os colisores. A base fica fixa.
+- O boneco que passa do lado de fora aparece inteiro na frente, como nas casas. A cobertura fica por cima dos objetos do cômodo. Quando qualquer jogador local entra, a frente some nesta tela, o fundo mostra o contorno das saídas e o cenário externo escurece com a regra das casas. Jogadores remotos dentro aparecem quando o cômodo está aberto na tela local.
+- Por fora, o contorno desenhado oferece chão de mão única nas partes menos inclinadas e escalada nas partes íngremes. Dá para passar no térreo sem entrar. Por dentro, o mesmo contorno é a parede e o teto sólidos, e a base é o piso. A câmera e os golpes continuam respeitando o estado do cômodo. Tiros e notas de dentro encontram as faces inclinadas, e itens de dentro pousam na base.
+- **Zoom interno** começa em 150% e pode ser ajustado no elemento. O jogador 1 pode mudar o zoom depois de entrar. **Travar zoom interno** mantém o percentual do domo durante toda a visita e vem desligado por padrão. Ao sair, volta o zoom de fora. Ver [Câmera do Pátio](camera.md).
+- Vale no Pátio local e online, inclusive com o Modo editor ativo. Os jogadores locais compartilham a vista, e cada navegador abre o domo conforme seus próprios ocupantes.
+
 ## Prédio e Mureta com cerca (17/11, v2.13.0)
 
 `lib/pigchicken/buildings.ts` (parâmetros, geometria e pisos), `components/pigchicken/building-art.tsx` (desenho), `BuildingFields` em `components/pigchicken/patio-editor.tsx`, colisores em `components/pigchicken/patio-layout.tsx`. As peças do [Templo do Gongo](temple.md), para cada um montar o seu.

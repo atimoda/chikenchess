@@ -47,7 +47,7 @@ export function ScalesPanel({ onClose }: { onClose: () => void }) {
   const metas = SCALE_PARAM_META.filter(m => scaleParamApplies(m, sel))
   return (
     <FloatingPanel id="pigchicken-scales" aria-label={t("Escalas")} initial={(vw, vh) => ({ x: 12, y: 64, w: Math.min(360, vw - 24), h: Math.min(560, vh - 104) })} minW={260} className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
-      <div data-drag-handle={inline ? undefined : ""} className={cn("flex items-center gap-2 border-b border-white/10", inline ? "pb-2.5" : "px-4 py-2.5")}>
+      <div data-drag-handle={inline ? undefined : ""} className={cn("flex items-center gap-2 border-b border-white/10 px-4", inline ? "pb-2.5" : "py-2.5")}>
         <StepSelect aria-label={t("Escala")} value={sel} onChange={e => setSel(e.target.value as InstrumentScaleId)} className="h-8 min-w-0 flex-1 rounded-md border border-white/15 bg-[#0b110e] px-2 text-sm text-white">
           {INSTRUMENT_SCALE_IDS.map(id => <option key={id} value={id}>{t(INSTRUMENT_SCALES[id].label)}</option>)}
         </StepSelect>

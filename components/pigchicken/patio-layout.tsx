@@ -13,6 +13,8 @@ import { PowerArt, PowerFloors, PowerLines } from "./power-art"
 import { TreeArt, TreeStyles } from "./patio-trees"
 import { SceneryRegion } from "./scenery-region"
 import { useBareScenery } from "@/hooks/use-reduced-graphics"
+import { defaultDome } from "@/lib/pigchicken/dome"
+import { DomeArt, PlacedDomeArt } from "./dome-art"
 import { HouseArt, PlacedHouseArt } from "./house-art"
 import { elementRoom, houseRooms, roomFloorSlab } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
@@ -40,6 +42,7 @@ export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed
   if (el.kind === "zone") return el.params.zone ? <ZoneArt zone={el.params.zone} /> : null
   if (el.kind === "lanes") return el.params.lanes ? <LanesArt lanes={el.params.lanes} w={el.w} h={el.h} editing={editing} /> : null
   if (isChalkElement(el.kind)) return el.params.chalkboard ? <ChalkboardArt board={el.params.chalkboard} w={el.w} h={el.h} frameless={el.kind === "text"} /> : null
+  if (el.kind === "dome") return placed && el.id ? <PlacedDomeArt el={{ id: el.id, params: el.params }} /> : <DomeArt dome={el.params.dome ?? defaultDome()} id={el.id} />
   if (el.kind === "house") return placed && el.id ? <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} /> : <HouseArt house={el.params.house ?? normalizeHouse(null)} />
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
   if (el.kind === "windmill") return <WindmillArt windmill={el.params.windmill ?? defaultWindmill()} />
@@ -193,7 +196,7 @@ const BuildingCollider = memo(function BuildingCollider({ id, x, y, w, h, buildi
 
 // a closed outline (a Chão or Parede, or any "Objeto duro"): the engine reads its edges as floors (facing up),
 // walls (steep) and ceilings (facing down); `data-chicken-hard` makes all of them solid and blocks walking through
-const ShapeCollider = memo(function ShapeCollider({ id, outline, hard, depth }: { id: string; outline: [number, number][]; hard: boolean; depth: number }) {
+const ShapeCollider = memo(function ShapeCollider({ id, outline, hard, depth, room }: { id: string; outline: [number, number][]; hard: boolean; depth: number; room?: string }) {
   const { box, shape } = useMemo(() => {
     const xs = outline.map(p => p[0]), ys = outline.map(p => p[1])
     const x = Math.min(...xs), y = Math.min(...ys)
@@ -202,7 +205,7 @@ const ShapeCollider = memo(function ShapeCollider({ id, outline, hard, depth }: 
       shape: outline.map(([px, py]) => `${(px - x).toFixed(2)},${(py - y).toFixed(2)}`).join(" "),
     }
   }, [outline])
-  return <div data-chicken-id={id} data-chicken-depth={depth} data-chicken-world-box={box} data-chicken-shape={shape} data-chicken-hard={hard || undefined} data-chicken-nearby className="absolute" />
+  return <div data-chicken-id={id} data-chicken-depth={depth} data-chicken-world-box={box} data-chicken-shape={shape} data-chicken-room={room} data-chicken-hollow={room ? true : undefined} data-chicken-hard={hard || undefined} data-chicken-nearby className="absolute" />
 })
 
 // a Mesa de chickenchess (lib/pigchicken/chess-table.ts): its table a hard block from its top to the floor, each stool
@@ -233,7 +236,8 @@ function TractorCollider({ el, depth }: { el: LayoutElement; depth: number }) {
 }
 
 // Parquinho dynamic colliders (lib/pigchicken/playground.ts):
-// Swing: top beam floor + one moving collider node per seat (updated each frame by playground-play.ts)
+// Swing: top beam floor + one moving collider node per seat (updated each frame by playground-play.ts;
+// `data-chicken-catch-dive` catches Chocar super-falls onto the seats)
 function SwingCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   const p = el.params.swing ?? defaultSwing()
   const g = useMemo(() => swingGeometry(el, p.count), [el.x, el.y, el.w, el.h, p.count])
@@ -245,30 +249,38 @@ function SwingCollider({ el, depth }: { el: LayoutElement; depth: number }) {
       const pose = swingSeatPose(px, g.barY, g.rope, g.seatHalf, 0)
       const initLine = formatColliderLines([[[pose.ax - el.x, pose.ay - el.y], [pose.bx - el.x, pose.by - el.y]]])
       return <div key={idx} data-playground-swing={el.id} data-playground-seat={idx} data-chicken-id={`${el.id}:seat:${idx}`} data-chicken-depth={depth}
-        data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={initLine} data-chicken-nearby className="absolute" />
+        data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={initLine} data-chicken-catch-dive data-chicken-nearby className="absolute" />
     })}
   </>
 }
 
-// Seesaw: dynamic pivoting plank updated each frame by playground-play.ts
+// Seesaw: dynamic pivoting plank updated each frame by playground-play.ts (`data-chicken-catch-dive` catches Chocar super-falls)
 function SeesawCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   const initLine = useMemo(() => {
     const g = seesawGeometry(el), p = seesawPlank(g, -0.22)
     return formatColliderLines([[[p.ax - el.x, p.ay - el.y], [p.bx - el.x, p.by - el.y]]])
   }, [el.x, el.y, el.w, el.h])
   return <div data-playground-seesaw={el.id} data-chicken-id={`${el.id}:plank`} data-chicken-depth={depth}
-    data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={initLine} data-chicken-nearby className="absolute" />
+    data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={initLine} data-chicken-catch-dive data-chicken-nearby className="absolute" />
 }
 
-// Slide: walkable stair ramp, flat top platform and curved chute
+// Slide: walkable stair ramp + individual steps + top platform + curved chute + climbable posts/ladder + two-sided handrail
 function SlideCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   const p = el.params.slide ?? defaultSlide()
-  const lines = useMemo(() => {
+  const { floorLines, railLine, wallLines } = useMemo(() => {
     const g = slideGeometry(el.w, el.h, p.flip)
-    return formatColliderLines([g.stairs, g.platform, g.chute])
+    return {
+      floorLines: formatColliderLines([g.stairs, g.platform, g.chute, ...g.stepLines]),
+      railLine: formatColliderLines([g.handrail]),
+      wallLines: formatColliderLines(g.walls),
+    }
   }, [el.w, el.h, p.flip])
-  return <div data-chicken-id={`${el.id}:slide`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
-    data-chicken-line={lines} data-chicken-nearby className="absolute" />
+  return <>
+    <div data-chicken-id={`${el.id}:slide`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
+      data-chicken-line={floorLines} data-chicken-walls={wallLines} data-chicken-nearby className="absolute" />
+    <div data-chicken-id={`${el.id}:rail`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
+      data-chicken-line={railLine} data-chicken-wire data-chicken-nearby className="absolute" />
+  </>
 }
 
 // Trepa-trepa: overhead/mid two-sided monkey bars (`data-chicken-wire`), step rungs, and climbable vertical poles
@@ -307,6 +319,7 @@ function HouseRoomColliders({ elements }: { elements: LayoutElement[] }) {
   const open = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.open, () => houseRoomsStore.open)
   const rooms = useMemo(() => (open.size ? houseRooms(elements).filter(room => open.has(room.id)) : []), [elements, open])
   return <>{rooms.map(room => {
+    if (room.outline) return <ShapeCollider key={room.id} id={`room:${room.id}:shell`} room={room.id} outline={room.outline} hard depth={ROOM_DEPTH} />
     const { l, t, r, b } = room.room, w = roomFloorSlab(room)
     return [
       <div key={`${room.id}:ground`} data-chicken-room={room.id} data-chicken-id={`room:${room.id}:ground`} data-chicken-depth={ROOM_DEPTH}
@@ -362,6 +375,7 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         const line = elementFloorLine(el)
         return <div key={el.id} data-chicken-id={el.id} data-chicken-depth={depth} data-chicken-world-box={`${b.x},${b.y},${b.w},${b.h}`} data-chicken-line={line ?? undefined} className="absolute" style={{ left: b.x, top: b.y, width: b.w, height: b.h }} />
       })}
+      {rooms.map(room => room.outline && <ShapeCollider key={room.id} id={room.id} outline={room.outline} hard={false} depth={ROOM_DEPTH} />)}
       <PowerFloors elements={elements} />
       <HouseRoomColliders elements={elements} />
     </div>

@@ -165,6 +165,7 @@ export type ChickenEngine = {
   speciesNow: () => BirdSpecies
   // the most items of each category she carries now (instruments, weapons, utilities: Personagem → Inventário, by class)
   inventoryLimits: () => [number, number, number]
+  canThrow: () => boolean
   // a point on the held item's drawing (rig units, x forward from the grip, y down) on the screen when the
   // item points at `angle` (screen radians); her shoulder for (0, 0)
   heldPoint: (angle: number, x: number, y: number) => { x: number; y: number }
@@ -210,7 +211,7 @@ export type HeldRig = { at: 'shoulder' | 'mouth'; x: number; y: number; hand?: {
 // hardN: the outside of an "Objeto duro" edge (its walls stop her, its floors catch her feet)
 // side: a piece of a thin line with two sides (a power wire, `data-chicken-wire`): `top` the floor she walks on,
 // otherwise the ceiling under it she hangs from; `base` names the line, so she can switch to its other side
-type Seg = { id: string; ax: number; ay: number; bx: number; by: number; anchorX: number; clipOffset?: number; topEdge: boolean; len: number; ang: number; wall: boolean; solid: boolean; bounce?: TrampolineParams; ceil?: boolean; hardN?: number[]; side?: { base: string; top: boolean }; cross?: SegCross; fused?: string; join?: string }
+type Seg = { id: string; ax: number; ay: number; bx: number; by: number; anchorX: number; clipOffset?: number; topEdge: boolean; len: number; ang: number; wall: boolean; solid: boolean; bounce?: TrampolineParams; ceil?: boolean; catchDive?: boolean; roomRoof?: boolean; hardN?: number[]; side?: { base: string; top: boolean }; cross?: SegCross; fused?: string; join?: string }
 // a hard wall with a room behind it (`data-chicken-cross="<key>,<reach>[,<skip>]"`): who it lets through, how far
 // behind it the surface she comes out on can be and, on a slanted one, how near behind it nothing counts
 type SegCross = { key: string; reach: number; skip?: number }
@@ -1081,7 +1082,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (S.vy > 0) {
         let best: { sg: Seg; y: number } | null = null
         SEGS.forEach(sg => {
-          if (sg.wall || (S.dropT > 0 && sg.id === S.dropId) || (!sg.solid && (D || C) && !S.shockFromGround)) return
+          if (sg.wall || (S.dropT > 0 && sg.id === S.dropId) || (!sg.solid && ((D && !sg.catchDive) || C) && !S.shockFromGround)) return
           const fy = floorAt(sg, S.x)
           if (fy !== null && fy < groundY && prevY <= fy + 0.5 && S.y >= fy && (!best || fy < best.y)) best = { sg, y: fy }
         })
@@ -1212,14 +1213,14 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const fusedBoxes: FusedBox[] = []
     const joins: JoinedShape[] = []
     let source: Element | undefined, mask: PlatformOcclusion | undefined
-    const add = (id: string, ax: number, ay: number, bx: number, by: number, solid = false, floor = false, climbable = false, bounce?: TrampolineParams, ceil = false, top = false, hardN?: number[], side?: Seg['side'], cross?: SegCross) => {
+    const add = (id: string, ax: number, ay: number, bx: number, by: number, solid = false, floor = false, climbable = false, bounce?: TrampolineParams, ceil = false, top = false, hardN?: number[], side?: Seg['side'], cross?: SegCross, roomRoof = false, catchDive = false) => {
       const len = Math.hypot(bx - ax, by - ay); if (len < 4) return
       const a = ((Math.atan2(by - ay, bx - ax) * DEG) % 180 + 180) % 180
       const wall = climbable || ceil || (!floor && Math.min(a, 180 - a) > 45)
       const topEdge = top || id.endsWith(':top')
       const visible = mask && source && mask.clip(source, id, mask.depth, ax - mask.x, ay - mask.y, bx - mask.x, by - mask.y)
       if (!visible) {
-        out.push({ id, ax, ay, bx, by, anchorX: ax, topEdge, len, ang: a, wall, solid, bounce, ...(ceil ? { ceil } : {}), ...(hardN ? { hardN } : {}), ...(side ? { side } : {}), ...(cross ? { cross } : {}) })
+        out.push({ id, ax, ay, bx, by, anchorX: ax, topEdge, len, ang: a, wall, solid, bounce, ...(ceil ? { ceil } : {}), ...(catchDive ? { catchDive } : {}), ...(roomRoof ? { roomRoof } : {}), ...(hardN ? { hardN } : {}), ...(side ? { side } : {}), ...(cross ? { cross } : {}) })
         return
       }
       const dx = bx - ax, dy = by - ay
@@ -1229,7 +1230,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         out.push({
           id: i === 0 ? id : `${id}~${i}`, ax: ax + dx * from, ay: ay + dy * from,
           bx: ax + dx * to, by: ay + dy * to, anchorX: ax, clipOffset: from * len, topEdge, len: partLen, ang: a, wall, solid, bounce,
-          ...(ceil ? { ceil } : {}), ...(hardN ? { hardN } : {}), ...(side ? { side } : {}), ...(cross ? { cross } : {}),
+          ...(ceil ? { ceil } : {}), ...(catchDive ? { catchDive } : {}), ...(roomRoof ? { roomRoof } : {}), ...(hardN ? { hardN } : {}), ...(side ? { side } : {}), ...(cross ? { cross } : {}),
         })
       })
     }
@@ -1261,14 +1262,17 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const shape = chickenPlatformShape(e)
       if (shape) {
         const hard = chickenPlatformHard(e)
-        if (hard) hardShapes.push({ id, poly: shape.map(([x, y]) => [r.left + x, r.top + y]) })
+        const hollow = node.dataset.chickenHollow !== undefined
+        // The same polygon gives the interior its inward-facing walls and ceiling.
+        if (hollow) mask = undefined
+        if (hard && !hollow) hardShapes.push({ id, poly: shape.map(([x, y]) => [r.left + x, r.top + y]) })
         // a wall between two rooms: its two long faces lead through it
         const [key, reach, skip] = (hard && node.dataset.chickenCross || '').split(',')
         const through: SegCross | undefined = key ? { key, reach: Number(reach), ...(skip ? { skip: Number(skip) } : {}) } : undefined
         // hard boxes built side by side as one solid (`data-chicken-fused="<group>"`): fuseFaces, after the loop
         const fused = hard && node.dataset.chickenFused !== undefined, first = out.length
         if (fused) fusedBoxes.push({ id, group: node.dataset.chickenFused || id, left: r.left, top: r.top, right: r.right, bottom: r.bottom })
-        shapeEdges(shape).forEach(({ i, a, b, kind, n }) => {
+        shapeEdges(shape, hollow).forEach(({ i, a, b, kind, n }) => {
           const hn = hard ? n : undefined
           const ax = r.left + a[0], ay = r.top + a[1], bx = r.left + b[0], by = r.top + b[1]
           if (Math.min(ay, by) >= groundY - 4) return
@@ -1280,7 +1284,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
             if (!hard) add(`${id}:b${i}`, ax, ay, bx, by, false, true)
           } else {
             const part = clipAboveGround([ax, ay], [bx, by], groundY)
-            if (part) add(`${id}:w${i}`, part[0][0], part[0][1], part[1][0], part[1][1], hard, false, true, undefined, false, false, hn, undefined, cross)
+            if (part) add(`${id}:w${i}`, part[0][0], part[0][1], part[1][0], part[1][1], hard, false, true, undefined, false, false, hn, undefined, cross, hollow)
           }
         })
         if (fused) for (let k = first; k < out.length; k++) out[k].fused = id
@@ -1310,13 +1314,14 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         })
         // a wire (`data-chicken-wire`) has two sides: under each floor piece, a ceiling she hangs from
         const wire = node.dataset.chickenWire !== undefined
+        const catchDive = node.dataset.chickenCatchDive !== undefined
         lines?.forEach((line, group) => {
           const base = `${id}:${group}`
           for (let i = 1; i < line.length; i++) {
             const [ax, ay] = line[i - 1], [bx, by] = line[i]
             if (ax !== bx && r.top + Math.max(ay, by) < groundY - 4) {
               const g = group ? `${group}:` : ''
-              add(`${id}:l${g}${i}`, r.left + ax, r.top + ay, r.left + bx, r.top + by, false, true, false, undefined, false, false, undefined, wire ? { base, top: true } : undefined)
+              add(`${id}:l${g}${i}`, r.left + ax, r.top + ay, r.left + bx, r.top + by, false, true, false, undefined, false, false, undefined, wire ? { base, top: true } : undefined, undefined, false, catchDive)
               if (wire) add(`${id}:h${g}${i}`, r.left + ax, r.top + ay, r.left + bx, r.top + by, false, false, false, undefined, true, false, undefined, { base, top: false })
             }
           }
@@ -1416,9 +1421,10 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // air while no movement control is held. Pressing Up (its press, `upPress`) grabs any wall she touches,
   // on the ground or in the air, whatever else is held, like Up held on the ground
   // (`auto`: the direction of a walk to a spot clicked above her feet; she grabs only the walls on her way)
+  const canCling = () => R.clingEnabled && R.climbSpeed > 0
   function tryCling(dir: number, up = false, upPress = false, auto = 0) {
-    // a species that does not climb (Pig) never grabs a wall
-    if (R.climbSpeed <= 0) return false
+    // a species that does not climb (Pig by default, or Agarrar off) never grabs a wall
+    if (!canCling()) return false
     const bodyY = S.y - 40 * R.scale, footY = S.y - 4 * R.scale
     for (const sg of SEGS) {
       if (!sg.wall || sg.ceil || (S.clCool > 0 && sg.id === S.clLast && !upPress)) continue
@@ -1474,7 +1480,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     for (const sg of SEGS) {
       // (a fused box's ceiling reaches the half pixel a hard wall lets her stand past its line, like its floor)
       const pad = sg.fused ? 1 : 0
-      if (!sg.ceil || S.x < Math.min(sg.ax, sg.bx) - pad || S.x > Math.max(sg.ax, sg.bx) + pad) continue
+      if (!(sg.ceil || sg.roomRoof) || S.x < Math.min(sg.ax, sg.bx) - pad || S.x > Math.max(sg.ax, sg.bx) + pad) continue
       const cy = sg.ay + (sg.by - sg.ay) * (S.x - sg.ax) / ((sg.bx - sg.ax) || 1e-6)
       // the first one her head meets on the way up
       if (was >= cy - 0.5 && now < cy && cy > hitY && !crossesFused(FUSED, S.x, S.y - 1, S.x, cy + 1)) { hit = sg; hitY = cy }
@@ -1483,7 +1489,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       else if (sg.fused && was < cy - 0.5 && prevY > cy && prevY > S.y) { S.y = prevY; S.vy = 0 }
     }
     if (!hit) return false
-    if ((up || (hard && hit.solid)) && !(S.clCool > 0 && hit.id === S.clLast)) {
+    if (canCling() && (up || (hard && hit.solid)) && !(S.clCool > 0 && hit.id === S.clLast)) {
       const face = S.face
       attach(hit, S.x, hitY)
       // upside down her rig's forward is the screen's backward: keep looking the same way
@@ -1582,7 +1588,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // standing on a floating box (or a wire): hang upside down from its underside, right below (switching sides)
   // (`under`: another ceiling at her feet instead, the other face of the same line)
   function hangUnder(plat: Seg, look: number, under = underSide(plat)) {
-    if (!under || R.climbSpeed <= 0) return false
+    if (!under || !canCling()) return false
     const y = floorY(under, S.x) ?? under.ay
     // on a sloped wire piece her feet point into the line, square to it
     const ux = (under.bx - under.ax) / under.len, uy = (under.by - under.ay) / under.len
@@ -1596,7 +1602,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // A hard outline's floor ("Objeto duro") does the same with the outline's own walls, on their outside; the other
   // solid walls (the limits) never take her this way.
   function grabEdgeSide(sg: Seg, dir: number, vup: number) {
-    if (R.climbSpeed <= 0) return false
+    if (!canCling()) return false
     const ex = dir > 0 ? Math.max(sg.ax, sg.bx) : Math.min(sg.ax, sg.bx), ey = floorY(sg, ex)
     if (ey === null) return false
     for (const w of SEGS) {
@@ -1687,6 +1693,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     return true
   }
   function clingStep(dt: number, dir: number, U: boolean, Dn: boolean, jumpPressed: boolean, RUN: boolean, against: boolean, broodFlip = false, brood = false) {
+    if (!canCling()) { letGo(0, 0); return }
     const vup = (U ? 1 : 0) - (Dn ? 1 : 0)
     const c = S.cl, sg = segById(c.id)
     if (!sg) { letGo(0, 0); return }
@@ -1823,7 +1830,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // a joined solid's slanted ceiling (a cut corner over the floor she walks on) coming down on her: she stops
     // where her body no longer fits under it
     if (S.grounded && S.x !== prevX) for (const sg of SEGS) {
-      if (!sg.ceil || !sg.join || sg.ay === sg.by || sg.ax === sg.bx) continue
+      if (!(sg.roomRoof || sg.ceil && sg.join) || sg.ay === sg.by || sg.ax === sg.bx) continue
       if (S.x < Math.min(sg.ax, sg.bx) || S.x > Math.max(sg.ax, sg.bx)) continue
       const slope = (sg.by - sg.ay) / (sg.bx - sg.ax), cy = sg.ay + slope * (S.x - sg.ax)
       if (cy < S.y && cy > S.y - Math.min(LOW_CEILING, bodyTop()) * s && slope * (S.x - prevX) > 0) { S.x = prevX; S.vx = 0; break }
@@ -2990,6 +2997,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     setSwing(next) { swingNow = next; if (next) throwTransition.reset() },
     speciesNow: () => species ?? lookSpecies ?? 'chicken',
     inventoryLimits: () => [R.invInstruments, R.invWeapons, R.invUtilities],
+    canThrow: () => R.throwEnabled,
     heldPoint(angle, x, y) {
       // The trajectory and release use the resting hand, not the hand pulled
       // back while charging; otherwise each frame would move the origin again.

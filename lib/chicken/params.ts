@@ -16,6 +16,7 @@ export const CHICKEN_PARAMS = {
   airSpeed: 1.6,
   jumpPush: 0,
   // Agarrar
+  clingEnabled: true,
   climbSpeed: 495,
   clingTilt: 60,
   clingTurnTime: 0.16,
@@ -28,6 +29,7 @@ export const CHICKEN_PARAMS = {
   airControl: 0.55,
   backpedal: 50,
   // Arremesso
+  throwEnabled: true,
   throwAirStop: 80,
   throwGroundStop: 90,
   throwPoseAngle: 45,
@@ -127,13 +129,12 @@ export const CHICKEN_PARAMS = {
   invWeapons: 30,
   invUtilities: 30,
   // the Filhote's limits (lib/chicken/baby.ts), each one on or off: immortal; everything falls when it becomes one;
-  // staffs and melee weapons allowed (off since 24/11: Kids take any item); one Gaiola; no throw; no quick blow (Golpe); the empty hand peeps; no clucks (also the
+  // staffs and melee weapons allowed (off since 24/11: Kids take any item); one Gaiola; no quick blow (Golpe); the empty hand peeps; no clucks (also the
   // chicks that follow her); in the Campo minado only instruments and bombs
   babyImmortal: true,
   babyDropItems: true,
   babyNoStaffs: false,
   babyOneCage: true,
-  babyNoThrow: true,
   babyNoMelee: false,
   babyPiu: true,
   babyMute: true,

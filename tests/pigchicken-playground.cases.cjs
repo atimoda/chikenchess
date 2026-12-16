@@ -146,6 +146,30 @@ test('seesaw: tilts toward heavier character, stays tilted when empty, and catap
     if (out.length) { launched = out; break }
   }
   assert.ok(launched.some(c => c.id === 'chick' && c.vy < -250), 'heavy slam should catapult lighter opposite rider upward')
+
+  // 5. Chocar super-fall scales effective weight proportionally to drop height & lever arm from center
+  assert.ok(Pg.seesawDiveWeightMult(400) > Pg.seesawDiveWeightMult(100) && Pg.seesawDiveWeightMult(100) > 1)
+  const rNear = { angle: 0, omega: 0 }, rFar = { angle: 0, omega: 0 }
+  Pg.seesawStep(rNear, g, 1 / 60, [{ id: 'chi', dx: g.halfLen * 0.2, weight: 20, landVy: 600, diveDropH: 360 }])
+  Pg.seesawStep(rFar, g, 1 / 60, [{ id: 'chi', dx: g.halfLen * 0.85, weight: 20, landVy: 600, diveDropH: 360 }])
+  assert.ok(rFar.omega > rNear.omega * 2.5, `outer lever arm should produce much larger impulse (${rFar.omega} vs ${rNear.omega})`)
+
+  // High Chocar super-fall by light Chi (20 kg) beats heavy Pig (80 kg) on the opposite tip and catapults Pig
+  const rSuper = { angle: -g.maxAngle, omega: 0 }
+  let pigLaunched = []
+  for (let i = 0; i < 60; i++) {
+    const out = Pg.seesawStep(rSuper, g, 1 / 60, [
+      { id: 'pig', dx: -g.halfLen * 0.85, weight: 80 },
+      { id: 'chi', dx: g.halfLen * 0.85, weight: 20, landVy: i === 0 ? 700 : 0, diveDropH: i === 0 ? 480 : 0 },
+    ])
+    if (out.length) { pigLaunched = out; break }
+  }
+  assert.ok(pigLaunched.some(c => c.id === 'pig' && c.vy < -240), 'high Chocar super-fall by Chi should catapult Pig')
+
+  // Super-fall onto a swing seat kicks its angular velocity strongly
+  const swDive = Pg.newSwingSeatRun()
+  Pg.swingSeatStep(swDive, 188, 1 / 60, { walkers: [{ vx: 120, weight: 20, diveDropH: 300, dx: 12 }] })
+  assert.ok(swDive.omega > 2.5, `super-fall onto swing seat should kick omega strongly, got ${swDive.omega}`)
 })
 
 test('slide and monkeybars produce valid colliders and slope detection', () => {
@@ -154,6 +178,11 @@ test('slide and monkeybars produce valid colliders and slope detection', () => {
   const gL = Pg.slideGeometry(slideBox.w, slideBox.h, true)
   assert.equal(gR.chute.length, 9)
   assert.equal(gL.chute.length, 9)
+  // Stairs bottom stays well above `h - 4` so engine.ts never clips it against groundY; steps, handrail and walls exist
+  assert.ok(Math.max(gR.stairs[0][1], gR.stairs[1][1]) < slideBox.h - 6, 'stairs collider must sit above groundY - 4')
+  assert.ok(gR.stepLines.length >= 4 && gR.stepLines.length === gR.steps.length, 'each stair tread has its own collider')
+  assert.equal(gR.handrail.length, 3, 'handrail covers sloped stair rail and top safety rail')
+  assert.ok(gR.walls.length >= 4, 'slide has climbable stair stringer and support post walls')
   // Standing on mid-chute gives downhill slope in the chute's direction
   const midR = gR.chute[4]
   const slopeR = Pg.slideChuteSlopeAt(slideBox, false, { x: slideBox.x + midR[0], y: slideBox.y + midR[1], grounded: true, weight: 20 })

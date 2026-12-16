@@ -151,8 +151,9 @@ test('one movement per species class: Pig is slow, heavy and stays on the ground
   assert.ok(pig.walkSpeed < fox.walkSpeed && fox.walkSpeed < base.walkSpeed)
   assert.ok(pig.walkSpeed * pig.runMultiplier < fox.walkSpeed * fox.runMultiplier && fox.walkSpeed * fox.runMultiplier < base.walkSpeed * base.runMultiplier)
   assert.ok(fox.acceleration > base.acceleration && fox.airControl > base.airControl)
-  assert.equal(pig.airJumps, 0); assert.equal(pig.climbSpeed, 0); assert.equal(pig.flyFallDivisor, 1)
-  assert.equal(fox.airJumps, 1); assert.ok(fox.flyFallDivisor > base.flyFallDivisor)
+  assert.equal(pig.airJumps, 0); assert.equal(pig.clingEnabled, false); assert.ok(pig.climbSpeed > 0); assert.equal(pig.flyFallDivisor, 1)
+  assert.equal(fox.airJumps, 1); assert.equal(fox.clingEnabled, true); assert.ok(fox.flyFallDivisor > base.flyFallDivisor)
+  assert.equal(base.clingEnabled, true); assert.equal(base.throwEnabled, true); assert.equal(pig.throwEnabled, true); assert.equal(fox.throwEnabled, true)
   assert.ok(pig.scale > fox.scale && fox.scale > base.scale)
   assert.equal(base.airJumps, 99)
 })
@@ -292,8 +293,13 @@ test('the Filhote has its own column (the chick class): factors, one of each inv
   const base = { ...CHICKEN_PARAMS, ...c.params, volume: 0.5 }
   const tuned = speciesParams('chick', base, c.classes)
   assert.equal(tuned.walkSpeed, base.walkSpeed * 2); assert.equal(tuned.volume, 0.5, 'clucks with Sem cacarejo off')
-  // the limits' defaults: all on but the quick blow (it came back) and the staffs (24/11: Kids take any item)
-  assert.deepEqual(['babyImmortal', 'babyDropItems', 'babyNoStaffs', 'babyOneCage', 'babyNoThrow', 'babyNoMelee', 'babyPiu', 'babyMute', 'babyMineHands'].map(k => CHICKEN_PARAMS[k]), [true, true, false, true, true, false, true, true, true])
+  // the limits' defaults: all on but the quick blow (it came back) and the staffs (24/11: Kids take any item); throwing moved to Arremesso → Habilidade ativada (on for all species)
+  assert.deepEqual(['babyImmortal', 'babyDropItems', 'babyNoStaffs', 'babyOneCage', 'babyNoMelee', 'babyPiu', 'babyMute', 'babyMineHands'].map(k => CHICKEN_PARAMS[k]), [true, true, false, true, false, true, true, true])
+  assert.equal(chick.throwEnabled, true); assert.equal(chick.clingEnabled, true)
+  // legacy saved Pig config with climbSpeed = 0 and no clingEnabled keeps Agarrar off and restores Pig's climbSpeed factor so enabling Agarrar works right away
+  const legacyPig = normalizeChickenConfig({ params: {}, classes: { pig: { factors: { climbSpeed: 0 } } } })
+  assert.equal(legacyPig.classes.pig.clingEnabled, false)
+  assert.ok(legacyPig.classes.pig.factors.climbSpeed > 0)
 })
 
 test('how far back the head stays walking is a parameter; the Kids lean back much less', () => {

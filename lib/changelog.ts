@@ -7,12 +7,31 @@ const RECENT = [
   {
     version: '2.32.0',
     date: '16/12/2026',
-    title: 'Lobbies com observadores e partidas online contra bot',
+    title: 'Lobbies com observadores, partidas online contra bot, domos geodésicos no Pátio e gravação de vídeo local',
     groups: [
       { title: 'Lobby de ChickenChess', items: [
         'Mais pessoas podem entrar no lobby. O anfitrião escolhe Brancas, Pretas ou Observador na lista e pode remover pessoas ou o bot.',
         'Quem chega encontra uma vaga de jogo ou entra como observador. Se estiverem só o anfitrião e um bot, a primeira pessoa toma a vaga do bot.',
         'Observadores acompanham o tabuleiro e podem ouvir a música da partida ao vivo, inclusive quando uma das vagas é do bot.',
+      ] },
+      { title: 'Pátio · Modo editor', items: [
+        'Monte domos geodésicos com uma ou duas portas redondas ou arredondadas em posições ajustáveis. Na prévia da frente, selecione as janelas para aplicar a segunda cor e transparência ou ajuste os ângulos pelos vértices.',
+        'Passe pela frente ou escale a borda do domo por fora. Use uma porta para entrar: a frente some, as faces inclinadas delimitam o interior e a câmera aplica o zoom definido no editor. Você pode mudar o zoom lá dentro ou travá-lo no valor do domo.',
+        'Os botões do submenu do Modo editor agora mostram apenas ícones (com ícone próprio de piano para Escalas) e o título do painel aberto aparece logo abaixo da barra de ícones; os cartões de Elementos e Itens ficam com fundo e borda transparentes e só aparecem no hover.',
+      ] },
+      { title: 'Pátio · Controles', items: [
+        'Arremessar item agora também pode ser feito apertando o botão do scroll (botão do meio do mouse), listado na coluna Mouse do painel Controles junto das binds padrão existentes.',
+        'Corrigido o fantasma de Super pulo (Quadro de lousa e Texto), que agora prepara agachado e solta Pular mantendo Agachar para executar o super pulo.',
+        'No painel Personagem, Arremesso e Agarrar agora têm o checkbox “Habilidade ativada” por espécie (Chi, Pig, Ken, Hum e Kids), substituindo “Não arremessa” de Kids. Por padrão, Kids passam a arremessar e apenas o Pig começa com Agarrar desligado.',
+        'A força mínima padrão do arremesso aumentou ~20% (330 px/s) e a força inicial da carga em itens/instrumentos de lançamento (Granada, Pandeiro, Arco e Harpa de Lira) foi ajustada para a projeção já sair claramente na direção da mira e ir mais longe ao segurar.',
+      ] },
+      { title: 'Pátio · Parquinho', items: [
+        'Escorregador agora tem colisor completo na escadinha (rampa + cada degrau + hastes escaláveis) e no corrimão (pisável por cima e escalável/pendurável por baixo).',
+        'Cair do ar fazendo super-queda (segurando Chocar) sobre qualquer ponto da Gangorra ou do Balanço agora pousa sem atravessar e aumenta o peso/força proporcionalmente à altura da queda em relação ao centro e ao efeito alavanca — permitindo que bonecos leves derrubem e catapultem bonecos mais pesados.',
+      ] },
+      { title: 'Gravação de vídeo', items: [
+        'Botão de gravar e parar (Rec/Stop com tempo decorrido) no cabeçalho de todos os modos (globo, partida, online, Criativo e Pátio), baixando o vídeo diretamente para o dispositivo ao encerrar.',
+        'Nova seção Gravação de vídeo nas Preferências (e no painel Camadas do Pátio) para escolher qualidade (Alta, Média, Baixa), FPS (30 ou 60), formato (Automático, MP4 ou WebM), áudio do jogo e microfone.',
       ] },
     ],
   },

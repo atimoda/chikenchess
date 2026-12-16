@@ -9,6 +9,7 @@ import { elementRoom, HOUSE_DUSK, houseDuskFilter, houseRooms } from "@/lib/pigc
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { normalizeHouse } from "@/lib/pigchicken/houses"
 import { elementBounds, isChalkElement, type LayoutElement } from "@/lib/pigchicken/layout"
+import { DomeDoorArt } from "./dome-art"
 import { PlacedHouseArt } from "./house-art"
 import { ElementArt } from "./patio-layout"
 import { SceneryRegion } from "./scenery-region"
@@ -37,8 +38,8 @@ export function HouseDusk({ elements, lit }: { elements: LayoutElement[]; lit?: 
   if (!dark && !mounted) return null
   return <div aria-hidden="true" data-house-dusk className="pointer-events-none absolute inset-0" style={{ zIndex: 1 }}>
     <div className="absolute" style={{ left: -4000, right: -4000, top: -6000, bottom: -4000, background: "#05060c", opacity: dark && mounted ? 1 - HOUSE_DUSK : 0, transition: `opacity ${HOUSE_DUSK_FADE}` }} />
-    {elements.map(el => el.kind === "house" && open.has(el.id) && <div key={el.id} className="absolute" style={{ left: el.x, top: el.y, width: el.w, height: el.h, opacity: el.opacity, ...lit }}>
-      <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} />
+    {elements.map(el => (el.kind === "house" || el.kind === "dome") && open.has(el.id) && <div key={el.id} className="absolute" style={{ left: el.x, top: el.y, width: el.w, height: el.h, opacity: el.opacity, ...lit }}>
+      {el.kind === "dome" ? <DomeDoorArt el={el} part="interior" /> : <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} />}
     </div>)}
   </div>
 }
@@ -47,27 +48,31 @@ export function HouseDusk({ elements, lit }: { elements: LayoutElement[]; lit?: 
 // interior (un-dimmed by HouseDusk and clipped to the room's walls/ceiling/floor) when someone is inside, and always
 // shown while the Modo editor is on.
 export function HouseRoomArt({ elements, editing, lit }: { elements: LayoutElement[]; editing: boolean; lit?: React.CSSProperties }) {
-  const open = useOpenHouses()
+  const visibleRooms = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.visible, () => houseRoomsStore.visible)
   const items = useMemo(() => {
     const rooms = houseRooms(elements)
     if (!rooms.length) return []
     const byId = new Map(rooms.map(r => [r.id, r]))
-    const out: { el: LayoutElement; roomId: string; rect: { l: number; t: number; r: number; b: number } }[] = []
+    const out: { el: LayoutElement; roomId: string; rect: { l: number; t: number; r: number; b: number }; clipPath?: string }[] = []
     for (const el of elements) {
       if (!isChalkElement(el.kind)) continue
       const roomId = elementRoom(rooms, el)
       const room = roomId ? byId.get(roomId) : undefined
-      if (roomId && room) out.push({ el, roomId, rect: room.room })
+      if (roomId && room) {
+        const { l, t } = room.room
+        const clipPath = room.outline && `polygon(${room.outline.map(([x, y]) => `${x - l}px ${y - t}px`).join(",")})`
+        out.push({ el, roomId, rect: room.room, clipPath })
+      }
     }
     return out
   }, [elements])
-  const visible = items.filter(({ el, roomId }) => (!el.hidden || editing) && (editing || open.has(roomId)))
+  const visible = items.filter(({ el, roomId }) => (!el.hidden || editing) && (editing || visibleRooms.has(roomId)))
   if (!visible.length) return null
   return <div aria-hidden="true" data-house-room-art className="pointer-events-none absolute inset-0" style={{ zIndex: 2 }}>
-    {visible.map(({ el, rect }) => {
+    {visible.map(({ el, rect, clipPath }) => {
       const baseOpacity = el.layer === "frontGhost" ? el.opacity * 0.55 : el.opacity
       return (
-        <div key={el.id} className="absolute overflow-hidden" style={{ left: rect.l, top: rect.t, width: rect.r - rect.l, height: rect.b - rect.t }}>
+        <div key={el.id} className="absolute overflow-hidden" style={{ left: rect.l, top: rect.t, width: rect.r - rect.l, height: rect.b - rect.t, clipPath }}>
           <SceneryRegion
             bounds={elementBounds(el)}
             aria-hidden="true"

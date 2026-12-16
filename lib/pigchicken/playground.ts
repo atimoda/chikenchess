@@ -172,7 +172,14 @@ const SWING_MAX_OMEGA = 11.5 // rad/s (~1.8 loops/s)
 const SWING_IDLE_DAMP = 0.58 // /s when nobody is seated
 const SWING_SEATED_DAMP = 0.13 // /s when seated
 
-export type SwingWalker = { vx: number; weight: number }
+export type SwingWalker = {
+  vx: number
+  weight: number
+  /** > 0 when landing from a Chocar super-fall onto this swing seat (drop height in px) */
+  diveDropH?: number
+  /** horizontal offset from the seat center (world px) */
+  dx?: number
+}
 export type SwingStepInput = {
   pump?: number // -1 left, +1 right, 0 none (when seated)
   riderWeight?: number // kg (when seated)
@@ -189,6 +196,21 @@ export function swingSeatStep(seat: SwingSeatRun, rope: number, dt: number, env:
 
   const riderW = Math.max(2, env.riderWeight ?? 20)
   const massK = Math.pow(riderW / 20, 0.3)
+
+  // Immediate pendulum impulse when a character lands a Chocar super-fall onto an unoccupied swing seat
+  if (!seat.rider && env.walkers && env.walkers.length) {
+    for (const w of env.walkers) {
+      if (!w.diveDropH || w.diveDropH <= 0) continue
+      const wk = Math.pow(Math.max(2, w.weight) / 20, 0.38)
+      const dir = Math.abs(w.vx) > 20 ? Math.sign(w.vx)
+        : w.dx && Math.abs(w.dx) > 4 ? Math.sign(w.dx)
+        : Math.abs(seat.omega) > 0.1 ? Math.sign(seat.omega)
+        : Math.abs(seat.angle) > 0.05 ? Math.sign(seat.angle)
+        : 1
+      const kick = Math.min(5.8, (1.5 + w.diveDropH / 140) * wk)
+      seat.omega = Math.max(-SWING_MAX_OMEGA, Math.min(SWING_MAX_OMEGA, seat.omega + dir * kick))
+    }
+  }
 
   for (let s = 0; s < steps; s++) {
     const sin = Math.sin(seat.angle), cos = Math.cos(seat.angle)
@@ -325,6 +347,8 @@ export type SeesawRider = {
   dx: number // world x - pivot x
   weight: number // kg
   landVy?: number // > 0 when the character just landed from a fall onto the plank
+  /** > 0 when landing with Chocar held (super-queda): drop height relative to the seesaw center (px) */
+  diveDropH?: number
 }
 
 export type SeesawCatapult = {
@@ -336,9 +360,15 @@ export type SeesawCatapult = {
 const SEESAW_BASE_INERTIA = 16
 const SEESAW_TORQUE_GAIN = 2.75
 
+/** Effective weight multiplier from a Chocar super-fall drop height (px above the seesaw center). */
+export const seesawDiveWeightMult = (diveDropH: number) =>
+  diveDropH > 0 ? 1.5 + Math.min(6.5, diveDropH / 110) : 1
+
 /**
  * Advances seesaw physics by `dt`.
  * Empty seesaws stay tilted on whichever side they stopped (like a real seesaw — no auto-level spring).
+ * Landing with Chocar (super-queda) multiplies effective weight proportionally to the drop height
+ * relative to the center, acting through the plank's lever arm.
  * Returns any riders catapulted off the rising side by a heavy slam on the opposite side.
  */
 export function seesawStep(run: SeesawRun, g: SeesawGeometry, dt: number, riders: readonly SeesawRider[]): SeesawCatapult[] {
@@ -351,9 +381,16 @@ export function seesawStep(run: SeesawRun, g: SeesawGeometry, dt: number, riders
   for (const r of riders) {
     const w = Math.max(0, r.weight)
     const arm = Math.max(-1, Math.min(1, r.dx / Math.max(40, g.halfLen)))
-    torque += w * arm
+    const diveH = Math.max(0, r.diveDropH ?? 0)
+    // Extra leverage boost when diving onto a raised side above the pivot
+    const endLift = diveH > 0 ? Math.max(0, -r.dx * Math.tan(run.angle)) : 0
+    const diveMult = diveH > 0 ? seesawDiveWeightMult(diveH + endLift) : 1
+    const effW = w * diveMult
+    torque += effW * arm
     inertia += w * arm * arm * 0.65
-    if (r.landVy && r.landVy > 140) {
+    if (diveH > 0) {
+      impactImpulse += effW * arm * (1.1 + Math.min(2.6, (r.landVy ?? 420) / 420) * 1.15)
+    } else if (r.landVy && r.landVy > 140) {
       impactImpulse += w * arm * Math.min(2.4, r.landVy / 480) * 1.45
     }
   }
@@ -433,9 +470,12 @@ export function normalizeSlide(raw: unknown): SlideParams {
 }
 
 export type SlideGeometry = {
-  stairs: [number, number][] // local coords [0..w, 0..h]
+  stairs: [number, number][] // walkable stair ramp in local coords [0..w, 0..h]
   platform: [number, number][] // flat top platform
   chute: [number, number][] // curved slide chute (9 points = 8 segments)
+  handrail: [number, number][] // stair handrail + top safety rail (two-sided walkable/hangable wire)
+  stepLines: [number, number][][] // individual horizontal stair treads (one-way floors)
+  walls: [number, number][][] // climbable stair stringer and support posts
   steps: { x1: number; x2: number; y: number }[] // visual stair treads
 }
 
@@ -447,9 +487,16 @@ export function slideGeometry(w: number, h: number, flip: boolean): SlideGeometr
   const stairBotX = 0.05, stairTopX = 0.27, topY = 0.21
   const platEndX = 0.41
   const chuteEndX = 0.96, chuteEndY = 0.93
+  // Keep stair floor bottom well above `h - 4` so engine.ts never drops it against groundY
+  const stairBotY = Math.min(h * 0.94, h - 10)
 
-  const stairs: [number, number][] = [[mx(stairBotX), my(0.99)], [mx(stairTopX), my(topY)]]
+  const stairs: [number, number][] = [[mx(stairBotX), stairBotY], [mx(stairTopX), my(topY)]]
   const platform: [number, number][] = [[mx(stairTopX), my(topY)], [mx(platEndX), my(topY)]]
+  const handrail: [number, number][] = [
+    [mx(stairBotX), my(0.82)],
+    [mx(stairTopX), my(0.06)],
+    [mx(platEndX), my(0.06)],
+  ]
   const chute: [number, number][] = []
   const segs = 8
   for (let i = 0; i <= segs; i++) {
@@ -461,14 +508,25 @@ export function slideGeometry(w: number, h: number, flip: boolean): SlideGeometr
   }
 
   const steps: { x1: number; x2: number; y: number }[] = []
+  const stepLines: [number, number][][] = []
   const nSteps = Math.max(4, Math.min(8, Math.round(h / 36)))
   for (let i = 1; i <= nSteps; i++) {
     const t = i / (nSteps + 1)
     const cx = stairBotX + (stairTopX - stairBotX) * t
-    const cy = 0.99 + (topY - 0.99) * t
+    const y = stairBotY + (my(topY) - stairBotY) * t
     const a = mx(cx - 0.025), b = mx(cx + 0.025)
-    steps.push({ x1: Math.min(a, b), x2: Math.max(a, b), y: my(cy) })
+    const x1 = Math.min(a, b), x2 = Math.max(a, b)
+    steps.push({ x1, x2, y })
+    stepLines.push([[x1 - 4, y - 3], [x2 + 4, y - 3]])
   }
+
+  // Climbable stair stringer + top platform support posts + front safety rail post
+  const walls: [number, number][][] = [
+    [[mx(stairBotX), stairBotY], [mx(stairTopX), my(topY)]],
+    [[mx(0.28), my(0.22)], [mx(0.28), Math.max(my(0.22) + 8, h - 4)]],
+    [[mx(0.40), my(0.22)], [mx(0.40), Math.max(my(0.22) + 8, h - 4)]],
+    [[mx(platEndX), my(0.06)], [mx(platEndX), my(0.22)]],
+  ]
 
   // Ensure monotonic X order for collider lines (left to right)
   const sortLine = (pts: [number, number][]) => (pts[0][0] <= pts[pts.length - 1][0] ? pts : [...pts].reverse())
@@ -476,6 +534,9 @@ export function slideGeometry(w: number, h: number, flip: boolean): SlideGeometr
     stairs: sortLine(stairs),
     platform: sortLine(platform),
     chute: sortLine(chute),
+    handrail: sortLine(handrail),
+    stepLines,
+    walls,
     steps,
   }
 }

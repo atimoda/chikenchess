@@ -1,23 +1,30 @@
 // Who is inside which house, on this browser (the rules are in lib/pigchicken/house-rooms.ts). `inside`: this
 // browser's players ('p1', 'p2'…) by the house they are in; `net`: the other browsers' players (`pid:slot`), as each
 // browser says (lib/chicken/online-room.ts). A house is open on this screen, its façade gone and its inside shown,
-// while one of this browser's players is in it; whoever is inside a closed one is hidden behind its façade. While the
+// while one of this browser's players is in it. Domes also show their contents through their foreground shell. While the
 // first player, whom the camera follows, is inside a house, the screen looks into the houses: whoever is not in a
 // house open here (outside, or in a closed one) is out of sight, this browser's other players included.
 const FIRST = 'p1'
 const inside = new Map<string, string>()
 const net = new Map<string, string>()
 // the doors a player of this browser stands at (the door shows it), and whose door each one is
-let doors: ReadonlySet<string> = new Set()
+let doors: ReadonlyMap<string, number> = new Map()
 let doorBy: ReadonlyMap<string, string> = new Map()
 let open: ReadonlySet<string> = new Set()
+let domes: ReadonlySet<string> = new Set()
+let visible: ReadonlySet<string> = new Set()
 // the Modo editor is on: everything inside every house shows
 let editing = false
 const listeners = new Set<() => void>()
 
+const updateVisible = () => {
+  visible = new Set([...open, ...domes])
+  listeners.forEach(fn => fn())
+}
+
 const changed = () => {
   open = new Set(inside.values())
-  listeners.forEach(fn => fn())
+  updateVisible()
 }
 
 export const houseRoomsStore = {
@@ -26,13 +33,15 @@ export const houseRoomsStore = {
   roomOf: (who: string) => inside.get(who) ?? null,
   /** the houses open on this screen */
   get open() { return open },
+  get visible() { return visible },
   isOpen: (house: string) => open.has(house),
-  /** what lies in this room (none: outside) is seen on this screen: its house is open here, or the Modo editor is on */
-  shows: (room: string | null | undefined) => !room || editing || open.has(room),
+  /** Outside, an open house, a dome whose shell renders over the contents, or a room in the editor. */
+  shows: (room: string | null | undefined) => !room || editing || visible.has(room),
   /** this browser's player `who` is in this room (none: outside), where what lies there is hers to take or use */
   inRoom: (who: string, room: string | null | undefined) => (inside.get(who) ?? null) === (room || null),
   get editing() { return editing },
   atDoor: (house: string) => doors.has(house),
+  doorHighlights: (house: string) => doors.get(house) ?? 0,
   /** the door this browser's player `who` stands at, where Usar takes her in or out (none: null) */
   doorOf: (who: string) => doorBy.get(who) ?? null,
   /** this browser's players in their houses, by player */
@@ -41,10 +50,15 @@ export const houseRoomsStore = {
   get indoors() { return inside.has(FIRST) },
   /** this browser's player `who` is out of sight: outside while the screen looks into the houses */
   localHidden: (who: string) => inside.has(FIRST) && !inside.has(who),
-  /** another browser's player is out of sight: inside a house that is closed on this screen, or outside while the
-   * screen looks into the houses */
+  /** A remote player inside a room appears when this screen opens that room. */
   netHidden(pid: number, slot: number) { const house = net.get(`${pid}:${slot}`); return house ? !open.has(house) : inside.has(FIRST) },
   netRoom: (pid: number, slot: number) => net.get(`${pid}:${slot}`) ?? null,
+}
+
+export function setVisibleDomes(ids: readonly string[]) {
+  if (ids.length === domes.size && ids.every(id => domes.has(id))) return
+  domes = new Set(ids)
+  updateVisible()
 }
 
 export function setHouseRoom(who: string, house: string | null) {
@@ -54,9 +68,12 @@ export function setHouseRoom(who: string, house: string | null) {
 }
 
 /** the door each of this browser's players stands at, by player */
-export function setHouseDoors(at: ReadonlyMap<string, string>) {
-  if (at.size === doorBy.size && [...at].every(([who, house]) => doorBy.get(who) === house)) return
-  doorBy = new Map(at); doors = new Set(at.values())
+export function setHouseDoors(at: ReadonlyMap<string, string>, indices: ReadonlyMap<string, number> = new Map()) {
+  const next = new Map<string, number>()
+  for (const [who, house] of at) next.set(house, (next.get(house) ?? 0) | (1 << (indices.get(who) ?? 0)))
+  if (at.size === doorBy.size && [...at].every(([who, house]) => doorBy.get(who) === house)
+    && next.size === doors.size && [...next].every(([house, mask]) => doors.get(house) === mask)) return
+  doorBy = new Map(at); doors = next
   listeners.forEach(fn => fn())
 }
 
@@ -69,7 +86,7 @@ export function setHouseEditing(on: boolean) {
 /** everyone of this browser is outside again (another Pátio) */
 export function clearHouseRooms() {
   if (!inside.size && !doors.size) return
-  inside.clear(); doors = new Set(); doorBy = new Map()
+  inside.clear(); doors = new Map(); doorBy = new Map()
   changed()
 }
 

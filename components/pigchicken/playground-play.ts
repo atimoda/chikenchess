@@ -29,6 +29,7 @@ type WorldActor = {
   vy: number
   weight: number
   grounded: boolean
+  diving: boolean
   state: string
 }
 
@@ -42,6 +43,7 @@ const actorOf = (id: string, e: ChickenEngine): WorldActor => {
     vy: st.vy,
     weight: st.weight || CHICKEN_PARAMS.weight,
     grounded: st.grounded,
+    diving: e.diving() || st.state === 'fastFall',
     state: st.state,
   }
 }
@@ -56,7 +58,7 @@ export function bindPlaygroundPlay(o: {
   editing: () => boolean
 }) {
   const jumped = new Map<string, boolean>()
-  const prevAir = new Map<string, { grounded: boolean; vy: number; cling: boolean }>()
+  const prevAir = new Map<string, { grounded: boolean; vy: number; cling: boolean; peakY: number; diveT: number }>()
   const swingNodes = new Map<string, HTMLElement | null>()
   const seesawNodes = new Map<string, HTMLElement | null>()
   const said = new Map<HTMLElement, string>()
@@ -98,25 +100,37 @@ export function bindPlaygroundPlay(o: {
           vy: r.vy ?? 0,
           weight: w,
           grounded,
+          diving: st === 'fastFall',
           state: st,
         })
       })
 
-      // Detect newly landed impacts (for seesaw slam/catapult and monkeybars jolt)
+      // Detect newly landed impacts (including Chocar super-fall peak height) for seesaw slam/catapult, swing dive & monkeybars jolt
       const landImpact = new Map<string, number>()
+      const divePeakY = new Map<string, number>()
       const newContact = new Set<string>()
       for (const a of actors) {
         const prev = prevAir.get(a.id)
         const cling = a.state === 'cling'
+        let peakY = a.y
+        let diveT = 0
         if (prev) {
-          if (!prev.grounded && a.grounded && prev.vy > 80) {
-            landImpact.set(a.id, prev.vy)
-            newContact.add(a.id)
-          } else if (!prev.cling && cling) {
-            newContact.add(a.id)
+          if (!a.grounded) {
+            peakY = prev.grounded ? a.y : Math.min(prev.peakY, a.y)
+            diveT = a.diving ? 0.12 : Math.max(0, prev.diveT - dt)
+          } else {
+            if (!prev.grounded && (prev.vy > 80 || prev.diveT > 0)) {
+              landImpact.set(a.id, Math.max(prev.vy, prev.diveT > 0 ? 420 : 0))
+              if (prev.diveT > 0 || a.state === 'brood') {
+                if (prev.diveT > 0) divePeakY.set(a.id, prev.peakY)
+              }
+              newContact.add(a.id)
+            } else if (!prev.cling && cling) {
+              newContact.add(a.id)
+            }
           }
         }
-        prevAir.set(a.id, { grounded: a.grounded, vy: a.vy, cling })
+        prevAir.set(a.id, { grounded: a.grounded, vy: a.vy, cling, peakY, diveT })
       }
 
       // Subtle jolt when anyone lands on or grabs a Trepa-trepa
@@ -145,7 +159,11 @@ export function bindPlaygroundPlay(o: {
           if (!pose.upright) return []
           return actors
             .filter(a => a.state !== 'seat' && standingOnSwingSeat(pose.cx, pose.cy, g.seatHalf, a))
-            .map(a => ({ vx: a.vx, weight: a.weight }))
+            .map(a => {
+              const pk = divePeakY.get(a.id)
+              const diveDropH = pk !== undefined ? Math.max(20, pose.cy - pk) : 0
+              return { vx: a.vx, weight: a.weight, diveDropH, dx: a.x - pose.cx }
+            })
         },
         seesawRiders: seen => {
           const g = seesawGeometry(seen.box)
@@ -154,7 +172,10 @@ export function bindPlaygroundPlay(o: {
             if (!a.grounded || a.state === 'seat') continue
             const sy = seesawSurfaceY(g, seen.angle, a.x, 14)
             if (sy === null || Math.abs(a.y - sy) > 22) continue
-            out.push({ id: a.id, dx: a.x - g.px, weight: a.weight, landVy: landImpact.get(a.id) })
+            const pk = divePeakY.get(a.id)
+            // Height of the super-fall relative to the seesaw center (and at least the actual fall distance)
+            const diveDropH = pk !== undefined ? Math.max(20, g.py - pk, a.y - pk) : 0
+            out.push({ id: a.id, dx: a.x - g.px, weight: a.weight, landVy: landImpact.get(a.id), diveDropH })
           }
           return out
         },

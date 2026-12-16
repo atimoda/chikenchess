@@ -48,6 +48,7 @@ import { MusicTransportReadout, MusicVoiceReadout, MusicVoiceBadge } from './mus
 import { MusicSongPanel, type SongPanelHover } from './music-song-panel'
 import { VersionChangelog } from './version-changelog'
 import { GamePreferences } from './game-preferences'
+import { RecordButton } from './record-button'
 import styles from './creative-studio.module.css'
 import { duckSourceOptions } from '@/lib/music/sound-design'
 import LEGACY_KITS from '@/data/music/legacy-kits.json'
@@ -901,6 +902,7 @@ function CreativeEditor() {
     <header className={`${styles.studio} ${styles.labHeader}`}>
       <Link href="/" aria-label={tr('Back to the world')} className={styles.back}><ArrowLeft size={18} /></Link>
       <h1 className={styles.labTitle}>Chickenchess Lab<VersionChangelog /></h1>
+      <RecordButton />
       <GamePreferences />
     </header>
 

@@ -11,9 +11,8 @@ import { worldPointOnStage } from '@/lib/pigchicken/live-camera'
 import { elementRoom, houseRooms } from '@/lib/pigchicken/house-rooms'
 import { houseRoomsStore } from '@/lib/pigchicken/house-rooms-store'
 
-// the houses' rooms (lib/pigchicken/house-rooms.ts): a portal that stands inside one is seen only while its house is
-// open on this screen and used only by whoever is in there; drawn over the open house
-export const useRoomShown = () => useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.open, () => houseRoomsStore.open)
+// Room portals are used by occupants and drawn over the interior, including behind a closed dome’s front shell.
+export const useRoomShown = () => useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.visible, () => houseRoomsStore.visible)
 export const ROOM_PORTAL_Z = 2
 // this browser's players (p1 and the others by their ids) who are in that room (null: outside), and whoever is
 // going into or coming out of a portal (the ring stays open for her)

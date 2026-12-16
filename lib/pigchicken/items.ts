@@ -429,7 +429,7 @@ function chain(...steps: [TransformKind, string?, number?][]): Transform[] {
 
 const PISTOL: ItemDef = {
   id: 'pistol', name: msg("Pistola"), family: msg("Pistola"), reticle: 'dot', pathShow: 'off', landShow: 'always',
-  fireMode: 'semi', rate: 6, burst: 3, burstHold: true, mag: 12, reloadTime: 1.1, autoReload: true, slideFire: true, shellReload: false, infiniteAmmo: false, refillTime: 0, refillAmount: 1, meleeOnly: false, chargeTime: 0.1, chargeMin: 0.3,
+  fireMode: 'semi', rate: 6, burst: 3, burstHold: true, mag: 12, reloadTime: 1.1, autoReload: true, slideFire: true, shellReload: false, infiniteAmmo: false, refillTime: 0, refillAmount: 1, meleeOnly: false, chargeTime: 0.1, chargeMin: 0.45,
   speed: 1500, drop: 0, damage: 12, pierce: 0, range: 1100, size: 3, pellets: 1, hitscan: false, explodeRadius: 0, explodeDamage: 0, explodePush: 0, fuse: 0, bounce: 0,
   spreadBase: 1.5, spreadShot: 2.2, spreadMax: 9, spreadRecover: 14, spreadMove: 1.5, spreadAir: 3, crouchMult: 0.7, broodMult: 0.5,
   recoilKick: 7, recoilPush: 50, weight: 1, turnRate: 0,
@@ -439,7 +439,7 @@ const PISTOL: ItemDef = {
   combo: swingCombo(110), comboWindow: COMBO_WINDOW, heavyCombo: [] as ComboStep[], heavyComboWindow: COMBO_WINDOW,
   trailWidth: 24, trailColor: TRAIL_CREAM, trailTime: 0.2, trailWisps: 4, trailOpacity: 0.7,
   rebateChain: chain(['dynamics', 'staccato']), rebateSnap: 15, rebateSnapForce: 0.4, rebateSpeed: 1, rebateTok: false,
-  throwDamage: 25, throwMin: 275, throwSpeed: 1100, throwCharge: 1,
+  throwDamage: 25, throwMin: 330, throwSpeed: 1100, throwCharge: 1,
   ...NO_MUSIC,
 }
 
@@ -496,7 +496,7 @@ const LAUNCHER: ItemDef = {
 
 const GRENADE: ItemDef = {
   ...PISTOL, id: 'grenade', name: msg("Granada"), family: msg("Granadas"), reticle: 'grenade', pathShow: 'hold', landShow: 'hold',
-  fireMode: 'charge', rate: 1.5, mag: 3, reloadTime: 2.5, chargeTime: 0.8, chargeMin: 0.3, infiniteAmmo: true,
+  fireMode: 'charge', rate: 1.5, mag: 3, reloadTime: 2.5, chargeTime: 0.8, chargeMin: 0.5, infiniteAmmo: true,
   speed: 1100, drop: 1500, damage: 0, range: 3000, size: 8, explodeRadius: 140, explodeDamage: 90, explodePush: 1250, fuse: 2.5, bounce: 0.45,
   spreadBase: 0, spreadShot: 0, spreadMax: 1, spreadMove: 0.5, spreadAir: 1,
   recoilKick: 0, recoilPush: 30,
@@ -506,7 +506,7 @@ const GRENADE: ItemDef = {
 
 const BOW: ItemDef = {
   ...PISTOL, id: 'bow', name: msg("Arco"), family: msg("Arco"), reticle: 'bow', pathShow: 'hold',
-  fireMode: 'charge', rate: 2, mag: 12, reloadTime: 1.5, chargeTime: 0.9, chargeMin: 0.25,
+  fireMode: 'charge', rate: 2, mag: 12, reloadTime: 1.5, chargeTime: 0.9, chargeMin: 0.4,
   speed: 1700, drop: 900, damage: 40, range: 2500,
   spreadBase: 0.5, spreadShot: 0, spreadMax: 3, spreadMove: 1, spreadAir: 2,
   recoilKick: 0, recoilPush: 40,
@@ -1009,7 +1009,7 @@ const GRANDPIANO: ItemDef = {
 // ---------- consumables (special abilities): Fire uses a dose and puts an effect on her for a while ----------
 const CONSUMABLE = {
   ...WING, reticle: 'dot' as Reticle, fireMode: 'semi' as FireMode, rate: 2, mag: 1, reloadTime: 0.2, autoReload: false,
-  meleeDamage: 4, meleeRange: 70, durability: 0, throwDamage: 4, throwMin: 275, throwSpeed: 900, throwCharge: 0.8,
+  meleeDamage: 4, meleeRange: 70, durability: 0, throwDamage: 4, throwMin: 330, throwSpeed: 900, throwCharge: 0.8,
   muzzleX: 10, muzzleY: -6, length: 0, consumable: true,
   rebateChain: [] as Transform[],
 }
@@ -1255,7 +1255,7 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'rebateSnapForce', label: msg("Snap: força"), min: 0, max: 1, step: 0.05, unit: '×', group: msg("Rebate"), hint: msg("De leve (0) até grudar no alvo (1)") },
   { key: 'rebateSpeed', label: msg("Velocidade da nota rebatida"), min: 0.5, max: 3, step: 0.05, unit: '×', group: msg("Rebate") },
   { key: 'throwDamage', label: msg("Dano do arremesso"), min: 0, max: 100, step: 1, group: msg("Arremesso") },
-  { key: 'throwMin', label: msg("Força mínima"), min: 0, max: 2500, step: 25, unit: 'px/s', group: msg("Arremesso"), hint: msg("Só tocar no botão") },
+  { key: 'throwMin', label: msg("Força mínima"), min: 0, max: 2500, step: 5, unit: 'px/s', group: msg("Arremesso"), hint: msg("Só tocar no botão") },
   { key: 'throwSpeed', label: msg("Força máxima"), min: 200, max: 2500, step: 50, unit: 'px/s', group: msg("Arremesso") },
   { key: 'throwCharge', label: msg("Tempo de carga"), min: 0.1, max: 3, step: 0.1, unit: 's', group: msg("Arremesso") },
   { key: 'aimAssist', label: msg("Aim Assist"), min: 0, max: 100, step: 5, unit: '%', group: msg("Música"), hint: msg("O tiro vai para o inimigo que estiver na mesma célula da escala que a mira (100% exatamente nele); sem inimigo na célula, vai onde a mira está. 0 = desligado") },

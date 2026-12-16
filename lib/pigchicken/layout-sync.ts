@@ -35,8 +35,7 @@ const DEVICES = {
 export type DeviceKind = 'gong' | 'jukebox' | 'vitrola'
 export const deviceLabel = (kind: DeviceKind, id: string) => `${kind}:${id}`
 export const fireworkLabel = (id: string) => `firework:${id}`
-// a sequencer's button: a Jukebox or a Vitrola toca-discos
-export const isSequencerLabel = (label: string | undefined) => !!label && (label === 'jukebox' || label.startsWith('jukebox:') || label.startsWith('vitrola:'))
+export { isSequencerLabel } from './gong'
 // the label of a Gongo, a Jukebox, a Vitrola or a Recomeçar stone: the Gongo do Templo and the stone answer to the
 // temple's own labels ("gong", "reset"), the others to their element
 const labelOf = (el: LayoutElement) => el.kind === 'firework' ? fireworkLabel(el.id) : el.kind === 'miracao' ? entitySource(el.id) : el.kind === 'resetstone' ? 'reset' : el.kind === 'gong' && el.params.gong?.temple ? 'gong' : deviceLabel(el.kind === 'gong' ? 'gong' : el.kind === 'vitrola' ? 'vitrola' : 'jukebox', el.id)

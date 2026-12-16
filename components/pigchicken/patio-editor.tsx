@@ -46,6 +46,8 @@ import { defaultSoundZone, moveSceneEdge, sceneZoneParams, type SceneZones, type
 import { LanesFields, SoundZoneFields, SurfaceRebateFields } from "./sound-zone-panels"
 import { MusicZonesLayer, type ZoneResize } from "./music-zones-layer"
 import { DepthLayer, ElementArt } from "./patio-layout"
+import { defaultDome } from "@/lib/pigchicken/dome"
+import { DomeFields } from "./dome-fields"
 import { HOUSE_STYLE_LABELS, HousePanel } from "./house-panel"
 import { houseDraftSize, randomHouse, type HouseParams, type HouseStyle } from "@/lib/pigchicken/houses"
 import { TREE_STYLES, randomTree, treeDraftSize, treePreset, type TreeParams } from "@/lib/pigchicken/trees"
@@ -129,7 +131,7 @@ const snap45 = (deg: number) => ((Math.round(deg / 45) * 45) % 360 + 360) % 360
 // elements cannot be selected, moved or edited and the Pátio plays as outside the editor
 /** A tab of the palette for one of the Pátio header's panels: with the editing on, the panel is drawn in the tab
  *  (`panel`, in place); with it off, the tab opens and closes that panel floating (`open`/`setOpen`). */
-export type PanelShortcut = { key: string; label: string; title: string; icon: LucideIcon; open: boolean; setOpen: (open: boolean) => void; panel: React.ReactNode }
+export type PanelShortcut = { key: string; label: string; heading?: string; title: string; icon: LucideIcon; open: boolean; setOpen: (open: boolean) => void; panel: React.ReactNode }
 
 /** An element's (or a scene's zone's) panel shown as a tab of its own in the docked palette. */
 type ExtraTab = { key: string; label: string; panel: React.ReactNode; onClose: () => void }
@@ -618,7 +620,7 @@ function Toolbar({ el, panel, setPanel, onLock, onGravity, onRotate, onMove, onU
               <RotateCw className="h-4 w-4" />
             </button>
           )}
-          {!d.entity && (
+          {!d.entity && el.kind !== "dome" && (
             <button type="button" className={cn(TOOL, panel === "layers" && "border-primary text-white")} title={tr("Camada e colisões")} aria-label={tr("Camada e colisões")} aria-pressed={panel === "layers"} onClick={() => setPanel(panel === "layers" ? "" : "layers")}>
               <Layers className="h-4 w-4" />
             </button>
@@ -972,6 +974,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
         />
       )}
       {el.kind === "building" && el.params.building && <BuildingFields building={el.params.building} onChange={(building, step) => set({ building }, step && `${step}:${el.id}`)} />}
+      {el.kind === "dome" && <DomeFields key={el.id} id={el.id} dome={el.params.dome ?? defaultDome()} onEnd={endSlider} onChange={(dome, step) => set({ dome }, step && `dome:${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "windmill" && <WindmillFields windmill={el.params.windmill ?? defaultWindmill()} onEnd={endSlider} onChange={(windmill, step) => set({ windmill }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "lighthouse" && <LighthouseFields lighthouse={el.params.lighthouse ?? defaultLighthouse()} onEnd={endSlider} onChange={(lighthouse, step) => set({ lighthouse }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "balustrade" && el.params.balustrade && (
@@ -1348,6 +1351,7 @@ const pf = (key: string, vars: Record<string, string>): [string, Record<string, 
 // a palette card's name in the current language: composed ones translate their parts, then the sentence
 const entryLabel = (entry: Entry, tr: (key: string, vars?: Record<string, string | number>) => string) =>
   entry.fmt ? tr(entry.fmt[0], Object.fromEntries(Object.entries(entry.fmt[1]).map(([k, v]) => [k, k === "rarity" ? tr(v).toLowerCase() : tr(v)]))) : tr(entry.label)
+const DOME_ENTRY: Entry = { key: "dome", kind: "dome", label: ELEMENT_DEFS.dome.label }
 const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Portais"), items: [{ key: "portal", kind: "portal", label: msg("Par de portais") }, { key: "portal-patio", kind: "portal", label: msg("Portal para outro Pátio"), params: { portalPairId: "", portalTarget: "" } }, { key: "spawn", kind: "spawn", label: ELEMENT_DEFS.spawn.label }] },
   { group: msg("Plataformas"), items: (["platform", "terrace", "balustrade", "pillar", "trampoline"] as const).map(k => ({ key: k, kind: k, label: ELEMENT_DEFS[k].label })) },
@@ -1416,6 +1420,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "dummy") return <span className="relative block h-9 w-6"><span className="absolute inset-x-0 top-0 h-6 rounded-md bg-[#d9cfb8]" /><span className="absolute left-1/2 top-1.5 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-[#d6453d] bg-[#f4f1e8]" /><span className="absolute bottom-0 left-1/2 h-3 w-1 -translate-x-1/2 bg-[#5b4630]" /></span>
   if (entry.kind === "zone") return <span className="flex h-7 w-10 items-center justify-center rounded-md border-2 border-dashed border-[#7b8cff] bg-[#7b8cff]/20 text-[13px] text-[#7b8cff]">♫</span>
   if (entry.kind === "gong") return <span aria-hidden="true" className="relative block h-8 w-9"><span className="absolute inset-x-0 top-0 h-1 rounded-sm bg-[#b3261e]" /><span className="absolute bottom-0 left-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute bottom-0 right-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute left-1/2 top-2 h-5 w-5 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,#f2c46d,#c58b2e_55%,#7a4f12)]" /></span>
+  if (entry.kind === "dome") return <span className="relative block h-9" style={{ aspectRatio: `${d.w} / ${d.h}` }}><ElementArt el={{ kind: "dome", params: {}, w: d.w, h: d.h }} /></span>
   if (entry.kind === "building") { const s = entry.size ?? ELEMENT_DEFS.building; return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><BuildingArt building={entry.params?.building ?? defaultBuilding()} w={s.w} h={s.h} /></span> }
   if (entry.kind === "windmill") return <span className="relative block h-9 w-8"><WindmillArt windmill={entry.params?.windmill ?? defaultWindmill()} still /></span>
   if (entry.kind === "lighthouse") return <span className="relative flex h-9 w-11 items-end justify-center overflow-hidden"><span className="relative block h-9 w-5"><LighthouseArt lighthouse={entry.params?.lighthouse ?? defaultLighthouse()} still beamScale={0.28} /></span></span>
@@ -1550,7 +1555,7 @@ const CHEST_DROP_MARGIN = 10
 
 // the thumbnail is where a finger drags the card from (offPaletteThumb): at least a fingertip wide, and it never scrolls
 const PALETTE_THUMB = "flex min-w-11 max-w-full touch-none items-center justify-center"
-const PALETTE_CARD = "flex min-h-16 cursor-grab flex-col items-center justify-center gap-1 rounded-md border border-white/10 bg-[#0b110e] px-1 py-1.5 text-center text-[10px] leading-tight hover:border-[#ffd166] active:cursor-grabbing disabled:opacity-50"
+const PALETTE_CARD = "flex min-h-16 cursor-grab flex-col items-center justify-center gap-1 rounded-md border border-transparent bg-transparent px-1 py-1.5 text-center text-[10px] leading-tight transition-colors hover:border-[#ffd166] hover:bg-[#0b110e] focus-visible:border-[#ffd166] focus-visible:bg-[#0b110e] active:cursor-grabbing disabled:opacity-50"
 
 function PaletteSection({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(true)
@@ -1617,12 +1622,13 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
     t?.setOpen(!t.open)
   }
   const tabs = [
-    { key: "elements", label: msg("Elementos"), title: msg("Elementos para arrastar até o Pátio"), icon: Shapes, on: shown === "elements" },
-    { key: "items", label: msg("Itens"), title: msg("Itens para arrastar até o Pátio ou para dentro de um Baú"), icon: Backpack, on: shown === "items" },
-    { key: "zones", label: msg("Zonas"), title: msg("Mostra as zonas, a zona de cada cena, as superfícies que rebatem notas e as notas das faixas fixas"), icon: Music, on: inTabs ? tab === "zones" : soundLayer > 0 },
-    ...shortcuts.map(t => ({ key: t.key, label: t.label, title: t.title, icon: t.icon, on: inTabs ? tab === t.key : t.open })),
-    ...(extraTab ? [{ key: extraTab.key, label: extraTab.label, title: extraTab.label, icon: Pencil, on: tab === extraTab.key }] : []),
+    { key: "elements", label: msg("Elementos"), heading: msg("Elementos"), title: msg("Elementos para arrastar até o Pátio"), icon: Shapes, on: shown === "elements" },
+    { key: "items", label: msg("Itens"), heading: msg("Itens"), title: msg("Itens para arrastar até o Pátio ou para dentro de um Baú"), icon: Backpack, on: shown === "items" },
+    { key: "zones", label: msg("Zonas"), heading: msg("Zonas"), title: msg("Mostra as zonas, a zona de cada cena, as superfícies que rebatem notas e as notas das faixas fixas"), icon: Music, on: inTabs ? tab === "zones" : soundLayer > 0 },
+    ...shortcuts.map(t => ({ key: t.key, label: t.label, heading: t.heading ?? t.label, title: t.title, icon: t.icon, on: inTabs ? tab === t.key : t.open })),
+    ...(extraTab ? [{ key: extraTab.key, label: extraTab.label, heading: extraTab.label, title: extraTab.label, icon: Pencil, on: tab === extraTab.key }] : []),
   ]
+  const shownTab = tabs.find(t => t.key === shown)
   const start = (entry: Entry) => (e: React.PointerEvent) => {
     if (e.button !== 0 || offPaletteThumb(e)) return
     e.preventDefault(); e.stopPropagation()
@@ -1648,6 +1654,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
       if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "tractor" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
+      if (el.kind === "dome") el.y = floorBelow(p.x, p.y) - el.h
       if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)
       // postes and torres in their model's proportions, planted on the floor under where they were dropped
@@ -1663,16 +1670,15 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
     setDrag(null)
   }
   const d = drag ? ELEMENT_DEFS[drag.entry.kind] : null
+  const entryCard = (entry: Entry) => (
+    <button key={entry.key} type="button" title={entry.hint ? tr(entry.hint) : tr("Arraste para o Pátio: {label}", { label: entryLabel(entry, tr) })} className={PALETTE_CARD}
+      onPointerDown={start(entry)} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)}>
+      <span data-palette-thumb className={cn(PALETTE_THUMB, "h-9")}><Thumb entry={entry} /></span>
+      <span>{entryLabel(entry, tr)}</span>
+    </button>
+  )
   const entryGroup = (g: (typeof ENTRIES)[number]) => (
-    <PaletteSection key={g.group} title={tr(g.group)}>
-      {g.items.map(entry => (
-        <button key={entry.key} type="button" title={entry.hint ? tr(entry.hint) : tr("Arraste para o Pátio: {label}", { label: entryLabel(entry, tr) })} className={PALETTE_CARD}
-          onPointerDown={start(entry)} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)}>
-          <span data-palette-thumb className={cn(PALETTE_THUMB, "h-9")}><Thumb entry={entry} /></span>
-          <span>{entryLabel(entry, tr)}</span>
-        </button>
-      ))}
-    </PaletteSection>
+    <PaletteSection key={g.group} title={tr(g.group)}>{g.items.map(entryCard)}</PaletteSection>
   )
   const [docked] = useEditorDocked()
   const [dockSide, setDockSide] = useEditorDockSide()
@@ -1712,10 +1718,11 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
         <div className="min-h-0 flex-1 overflow-y-auto pb-3 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden">
           <div className="flex flex-wrap gap-1.5 border-b border-white/10 px-4 pb-2.5">
             {tabs.map(({ key, label, title, icon: Icon, on }) => (
-              <button key={key} type="button" className={cn(TOOL, "h-8 w-auto gap-1.5 px-2", on && "border-primary text-primary")} title={tr(title)}
-                aria-pressed={on} onClick={() => choose(key)}><Icon size={16} /> {tr(label)}</button>
+              <button key={key} type="button" className={cn(TOOL, on && "border-primary bg-primary/10 text-primary")} title={tr(title)}
+                aria-label={tr(label)} aria-pressed={on} onClick={() => choose(key)}><Icon size={16} aria-hidden="true" /></button>
             ))}
           </div>
+          {shownTab && <h3 className="px-4 pt-2.5 text-sm font-medium text-white">{tr(shownTab.heading)}</h3>}
           {shown === "zones" && <>
             <div className="mx-4 mt-2">
               <PatioRange label={tr("Zonas")} min={0} max={100} value={Math.round(soundLayer * 100)} display={`${Math.round(soundLayer * 100)}%`} onChange={v => onSoundLevel?.(v)} />
@@ -1738,6 +1745,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
                 <span>{tr(HOUSE_STYLE_LABELS[house.style])}</span>
               </button>
             })}
+            {entryCard(DOME_ENTRY)}
           </PaletteSection>
           <PaletteSection title={tr("Árvores")}>
             {treePreviews.map(({ tree, w, h }) => (

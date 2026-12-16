@@ -134,5 +134,5 @@ export function glyphParts(text: string, style: PadStyle = 'xbox'): GlyphPart[] 
 export const MARK_PALETTE: { device: 'keys' | 'pad' | 'mouse'; marks: string[] }[] = [
   { device: 'keys', marks: ['W', 'A', 'S', 'D', 'E', 'Q', 'R', 'F', 'SPACE', 'SHIFT', 'CTRL', 'TAB', 'ENTER', '←', '↑', '→', '↓'] },
   { device: 'pad', marks: ['pad', 'pad:A', 'pad:B', 'pad:X', 'pad:Y', 'pad:LB', 'pad:RB', 'pad:LT', 'pad:RT', 'pad:LS', 'pad:RS', 'pad:L3', 'pad:R3', 'pad:DPAD', 'pad:↑', 'pad:↓', 'pad:←', 'pad:→', 'pad:SELECT', 'pad:START'] },
-  { device: 'mouse', marks: ['mouse', 'mouse:L', 'mouse:R', 'mouse:↕', 'mouse:MOVE'] },
+  { device: 'mouse', marks: ['mouse', 'mouse:L', 'mouse:R', 'mouse:M', 'mouse:↕', 'mouse:MOVE'] },
 ]

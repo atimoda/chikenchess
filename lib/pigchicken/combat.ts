@@ -67,7 +67,7 @@ import type { Drum, Held, Vibrato, VoiceId } from './synth'
 import { cleanDummyParams, dummyAnswerMidi, dummyStage, DUMMY_STAGE_MAX, type DummyParams } from './dummies'
 import { canPress, press as pressButton, stepPress, type ButtonPress } from './button-limit'
 import { stepSwitch, toggleSwitch, type HordeSwitch } from './horde-switch'
-import { meleeOnlyLabel } from './gong'
+import { isSequencerLabel, meleeOnlyLabel } from './gong'
 
 export type AimKind = 'point' | 'stick' | 'none'
 // a string sounding on the Cordas soltas: its sound and its note in flight, the string's own note with the octave
@@ -1257,12 +1257,12 @@ export function createCombat() {
       if (b.t >= b.at) { remoteBlows.splice(i, 1); if (!b.path) landRemoteBlow(b, ctx) }
     }
   }
-  // melee: a blow (Golpe, the staffs' blows) or a Bicada, the only hits a Gongo, a Jukebox or a Vitrola answer to
+  // melee: a blow (Golpe, the staffs' blows) or a Bicada, the only hits a Gongo answers to
   function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null, melee = false) {
     if (t.deadT > 0 || damage <= 0) return
-    // a button: any hit presses it (the Gongos and the sequencers, only a melee one)
+    // Sequencers open with Usar. Gongos still accept melee hits.
     if (t.kind === 'button') {
-      if (!buttonFree(t) || (!melee && (meleeOnlyLabel(t.label) || t.hordeSwitch))) return
+      if (isSequencerLabel(t.label) || !buttonFree(t) || (!melee && (meleeOnlyLabel(t.label) || t.hordeSwitch))) return
       // in Modo switch: a melee hit turns it on or off (it calls the horde by itself while on)
       if (t.hordeSwitch) { toggleSwitch(t.hordeSwitch); t.flash = 0.3; burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null); return }
       // with a limit: pressed down for a moment, then greyed out for the rest of its gap

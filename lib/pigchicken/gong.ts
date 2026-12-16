@@ -63,9 +63,8 @@ export function stepGong(run: GongRun, p: GongParams, dt: number) {
   if (p.forget > 0 && run.hits > 0 && run.since > p.forget) run.hits = 0
 }
 
-// the Gongos, the Jukeboxes and the Vitrolas (the temple's too) answer only to a melee blow (Golpe, the staffs'
-// blows, Bicada): shots, notes, throws, blasts and beams leave them alone
-export const meleeOnlyLabel = (label: string | undefined) => !!label && (label === 'gong' || label.startsWith('gong:') || label === 'jukebox' || label.startsWith('jukebox:') || label.startsWith('vitrola:'))
+// Gongos answer only to a melee blow (Golpe, the staffs' blows, Bicada).
+export const meleeOnlyLabel = (label: string | undefined) => !!label && (label === 'gong' || label.startsWith('gong:'))
 
 // ---------- the sequencers' goal ----------
 // what a Jukebox or a Vitrola asks of its songs: the least accuracy at the end (%, 0 = none) and the hearts; and
@@ -86,4 +85,18 @@ export function normalizePlayer(raw: unknown): PlayerParams {
     piks: cleanPiks(p.piks, d.piks),
     fireworks: normalizeFireworkConfig(p.fireworks, d.fireworks),
   }
+}
+
+export const isSequencerLabel = (label: string | undefined): label is string => !!label && (label === 'jukebox' || label.startsWith('jukebox:') || label.startsWith('vitrola:'))
+
+export function sequencerAt<T extends { x: number; y: number; w: number }>(players: readonly T[], body: { x: number; y: number; scale: number; grounded: boolean }, available: (player: T) => boolean): T | undefined {
+  if (!body.grounded) return
+  let nearest: T | undefined, best = Infinity
+  for (const player of players) {
+    const dx = Math.abs(player.x - body.x)
+    if (dx >= best || dx > player.w / 2 + 18 * body.scale || Math.abs(player.y - body.y) > 8 + 26 * body.scale || !available(player)) continue
+    nearest = player
+    best = dx
+  }
+  return nearest
 }

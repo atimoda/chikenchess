@@ -13,7 +13,7 @@ import { withNetBaby } from "@/lib/chicken/net-baby"
 import { variantClass } from "@/lib/chicken/beast-art"
 import Link from "next/link"
 import dynamic from "next/dynamic"
-import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Music, Pencil, Save, SlidersHorizontal, Sun, Swords, Undo2, User, X } from "lucide-react"
+import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Pencil, Piano, Save, SlidersHorizontal, Sun, Swords, Undo2, User, X } from "lucide-react"
 import { useOnline } from "@/components/online/online-provider"
 import { isAdminUser } from "@/lib/admin/access"
 import {
@@ -22,7 +22,7 @@ import {
 } from "@/lib/chicken/config"
 import { ENEMY_VISUALS } from "@/lib/chicken/enemy-visuals"
 import { CHICKEN_PARAM_GROUPS, CHICKEN_PARAM_META, CHICKEN_SOUND_TYPES, type ChickenParamKey, type ChickenParamMeta } from "@/lib/chicken/param-meta"
-import { CLASS_COUNT_MAX, CLASS_FACTOR_KEYS, CLASS_FACTOR_MAX, CLASS_IDS, defaultClasses, isClassCount, type ClassId } from "@/lib/chicken/species"
+import { CLASS_COUNT_MAX, CLASS_FACTOR_KEYS, CLASS_FACTOR_MAX, CLASS_IDS, defaultClasses, isClassBool, isClassCount, type ClassId } from "@/lib/chicken/species"
 import { Knob } from "@/components/knob"
 import { useSaveConfirm } from "@/components/admin/save-confirm"
 import { useGameDefaults, useTuningVersion } from "@/hooks/use-game-defaults"
@@ -62,6 +62,7 @@ import { stageDockSnapshot, subscribeStageInset } from "@/lib/stage-size"
 import { worldPointOnStage } from "@/lib/pigchicken/live-camera"
 import { isChickenControlsListening, loadChickenControls } from "@/lib/chicken/controls"
 import { FpsCounter } from "@/components/fps-preferences"
+import { RecordButton } from "@/components/record-button"
 import { clearSceneryWind } from "@/lib/pigchicken/scenery-wind"
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { INV_STACK, ParquinhoForeground, ParquinhoPlay, ParquinhoWorld } from "@/components/pigchicken/parquinho"
@@ -777,12 +778,13 @@ export function ChickenPatio() {
     putDraft(prev)
   }
   const setParam = (key: ChickenParamKey, value: unknown) => update(c => { (c.params as Record<string, unknown>)[key] = value }, `p:${key}`)
-  // Pig's and Ken's columns: a factor over the chicken's value, or (the jumps in the air, the inventory) the count itself
-  const setClass = (id: ClassId, key: ChickenParamKey, value: number) => update(c => {
+  // Pig's, Ken's, Hum's and Kids' columns: a factor over the chicken's value, a count (jumps in the air, inventory), or a per-class toggle
+  const setClass = (id: ClassId, key: ChickenParamKey, value: number | boolean) => update(c => {
     c.classes ??= defaultClasses()
     c.classes[id] ??= defaultClasses()[id]
-    if (isClassCount(key)) c.classes[id][key] = value
-    else (c.classes[id].factors as Record<string, number>)[key] = value
+    if (isClassCount(key)) c.classes[id][key] = value as number
+    else if (isClassBool(key)) c.classes[id][key] = !!value
+    else (c.classes[id].factors as Record<string, number>)[key] = value as number
   }, `c:${id}:${key}`)
   // the small reset in front of a row: the chicken's value and the classes' cells back to the version saved in the game
   const resetRow = (key: ChickenParamKey) => update(c => {
@@ -792,8 +794,9 @@ export function ChickenPatio() {
       if (was === undefined) continue
       c.classes ??= defaultClasses()
       c.classes[id] ??= defaultClasses()[id]
-      if (isClassCount(key)) c.classes[id][key] = was
-      else (c.classes[id].factors as Record<string, number>)[key] = was
+      if (isClassCount(key)) c.classes[id][key] = was as number
+      else if (isClassBool(key)) c.classes[id][key] = was as boolean
+      else (c.classes[id].factors as Record<string, number>)[key] = was as number
     }
   })
   // Reverter para o padrão: every value as the game has it now (the version saved in the game), so a Salvar no game
@@ -1034,12 +1037,12 @@ export function ChickenPatio() {
   const editorTabs: PanelShortcut[] = !patio ? [] : [
     { key: "layers", label: t("Camadas"), title: t("Camadas"), icon: Eye, open: layersOpen, setOpen: setLayersOpen,
       panel: <LayersPanel {...patioLayers} onSave={saveLayers} onClose={() => setLayersOpen(false)} /> },
-    { key: "grid", label: t("Grade"), title: t("Grade de blocos"), icon: Grid3x3, open: gridOpen, setOpen: setGridOpen,
+    { key: "grid", label: t("Grade"), heading: t("Grade de blocos"), title: t("Grade de blocos"), icon: Grid3x3, open: gridOpen, setOpen: setGridOpen,
       panel: <MineGridPanel layout={patio.layout} canEdit={access.canEdit} canGrid={canGrid} onResetGrid={mineParams && canResetGrid ? mine.reset : undefined} onChange={changeLayout} onClose={() => setGridOpen(false)} /> },
-    { key: "patio", label: t("Pátio"), title: t("Configurações do Pátio"), icon: Sun, open: settingsOpen, setOpen: setSettingsOpen,
+    { key: "patio", label: t("Pátio"), heading: t("Configurações do Pátio"), title: t("Configurações do Pátio"), icon: Sun, open: settingsOpen, setOpen: setSettingsOpen,
       panel: <PatioSettingsPanel layout={patio.layout} screens={screens} canEdit={access.canEdit} onChange={changeLayout} onClose={() => setSettingsOpen(false)} /> },
-    { key: "camera", label: t("Câmera"), title: t("Câmera de Mira"), icon: Crosshair, open: pqOpen, setOpen: setPqOpen, panel: cameraPanel },
-    { key: "scales", label: t("Escalas"), title: t("Escalas dos instrumentos"), icon: Music, open: scalesOpen, setOpen: setScalesOpen,
+    { key: "camera", label: t("Câmera"), heading: t("Câmera de Mira"), title: t("Câmera de Mira"), icon: Crosshair, open: pqOpen, setOpen: setPqOpen, panel: cameraPanel },
+    { key: "scales", label: t("Escalas"), heading: t("Escalas dos instrumentos"), title: t("Escalas dos instrumentos"), icon: Piano, open: scalesOpen, setOpen: setScalesOpen,
       panel: <ScalesPanel onClose={() => setScalesOpen(false)} /> },
     { key: "itemsConfig", label: t("Config de Itens"), title: t("Configurações de armas, golpes e instrumentos"), icon: Swords, open: itemsOpen, setOpen: setItemsOpen,
       panel: <ItemsPanel onEquip={equipSelected} onClose={() => setItemsOpen(false)} /> },
@@ -1101,6 +1104,7 @@ export function ChickenPatio() {
           <SlidersHorizontal className="h-4 w-4" />
         </button>
         <VolumeButton />
+        <RecordButton patio />
         <button type="button" aria-label={fullscreen ? t("Sair da tela cheia") : t("Tela cheia")} aria-pressed={fullscreen} title={fullscreen ? t("Sair da tela cheia") : t("Tela cheia")} onClick={toggleFullscreen} className={cn("patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", fullscreen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
           {fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
         </button>
@@ -1304,10 +1308,11 @@ function Group({ title, open, onToggle, children }: { title: string; open: boole
 
 // a change of the central configuration in words: the setting's label, Pig's and Ken's factors, the look's parts
 const PARAM_LABEL: Record<string, string> = Object.fromEntries(CHICKEN_PARAM_META.map(m => [m.key, m.label]))
-const paramLabel = (k: string) => tr(PARAM_LABEL[k] ?? k)
+const PARAM_GROUP: Record<string, string> = Object.fromEntries(CHICKEN_PARAM_META.map(m => [m.key, m.group]))
+const paramLabel = (k: string) => isClassBool(k) && PARAM_GROUP[k] ? `${tr(PARAM_GROUP[k])} › ${tr(PARAM_LABEL[k] ?? k)}` : tr(PARAM_LABEL[k] ?? k)
 function chickenChangeLabel([part, a, b, c, d]: string[]) {
   if (part === "params") return paramLabel(a)
-  if (part === "classes") return `${tr(CLASS_NAME[a as ClassId] ?? a)} › ${isClassCount(b) ? paramLabel(b) : tr("{label} (fator)", { label: paramLabel(c) })}`
+  if (part === "classes") return `${tr(CLASS_NAME[a as ClassId] ?? a)} › ${isClassCount(b) || isClassBool(b) ? paramLabel(b) : tr("{label} (fator)", { label: paramLabel(c) })}`
   if (part === "look") return `${tr("Visual")} › ${a}`
   if (part === "enemyVisuals") return `${tr("Inimigos")} › ${tr(ENEMY_VISUALS[a as keyof typeof ENEMY_VISUALS].label)}`
   if (part === "lookUp") {
@@ -1333,7 +1338,7 @@ function chickenChangeLabel([part, a, b, c, d]: string[]) {
 const ROW = "grid grid-cols-[minmax(0,1fr)_40px_40px_40px_40px] items-center gap-2"
 const CLASS_NAME: Record<ClassId, string> = { pig: "Pig", fox: "Ken", human: "Hum", chick: msg("Kids") }
 
-function ParamRow({ meta, draft, saved, onChange, onClass, onResetRow }: { meta: ChickenParamMeta; draft: ChickenConfig; saved: ChickenConfig; onChange: (key: ChickenParamKey, value: unknown) => void; onClass: (id: ClassId, key: ChickenParamKey, value: number) => void; onResetRow: (key: ChickenParamKey) => void }) {
+function ParamRow({ meta, draft, saved, onChange, onClass, onResetRow }: { meta: ChickenParamMeta; draft: ChickenConfig; saved: ChickenConfig; onChange: (key: ChickenParamKey, value: unknown) => void; onClass: (id: ClassId, key: ChickenParamKey, value: number | boolean) => void; onResetRow: (key: ChickenParamKey) => void }) {
   const t = useT()
   const value = draft.params[meta.key] ?? defaultChickenConfig().params[meta.key]
   const changed = value !== (saved.params[meta.key] ?? defaultChickenConfig().params[meta.key])
@@ -1341,6 +1346,17 @@ function ParamRow({ meta, draft, saved, onChange, onClass, onResetRow }: { meta:
   const rowChanged = changed || CLASS_IDS.some(id => classValue(draft, id, meta.key) !== classValue(saved, id, meta.key))
   const arrow = rowChanged && <ResetArrow label={t(meta.label)} onReset={() => onResetRow(meta.key)} />
   if (meta.type === "bool") {
+    if (isClassBool(meta.key)) {
+      return (
+        <div className={ROW} title={meta.hint ? t(meta.hint) : undefined}>
+          <label className={cn("flex items-center justify-between gap-3", changed && "text-amber-300")}>
+            <span className="flex min-w-0 items-center gap-1">{arrow}<CombinationLabel meta={meta} /></span>
+            <input type="checkbox" aria-label={`${t(meta.label)}: Chi`} title={`${t(meta.label)}: Chi`} checked={!!value} onChange={e => onChange(meta.key, e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />
+          </label>
+          {CLASS_IDS.map(id => <ClassCell key={id} id={id} meta={meta} draft={draft} saved={saved} onClass={onClass} />)}
+        </div>
+      )
+    }
     return (
       <label className={ROW} title={meta.hint ? t(meta.hint) : undefined}>
         <span className={cn("flex items-center justify-between gap-3", changed && "text-amber-300")}><span className="flex min-w-0 items-center gap-1">{arrow}<CombinationLabel meta={meta} /></span><input type="checkbox" checked={!!value} onChange={e => onChange(meta.key, e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" /></span>
@@ -1372,20 +1388,30 @@ function ParamRow({ meta, draft, saved, onChange, onClass, onResetRow }: { meta:
   )
 }
 
-// a class's value of a param in a configuration: its count or its factor (undefined: the class has none for it)
-function classValue(c: ChickenConfig, id: ClassId, key: ChickenParamKey): number | undefined {
+// a class's value of a param in a configuration: its count, toggle or factor (undefined: the class has none for it)
+function classValue(c: ChickenConfig, id: ClassId, key: ChickenParamKey): number | boolean | undefined {
   const cls = c.classes?.[id] ?? defaultClasses()[id]
   if (isClassCount(key)) return cls[key] ?? defaultClasses()[id][key]
+  if (isClassBool(key)) return cls[key] ?? defaultClasses()[id][key]
   return CLASS_FACTOR_KEYS.includes(key as (typeof CLASS_FACTOR_KEYS)[number]) ? cls.factors[key as (typeof CLASS_FACTOR_KEYS)[number]] : undefined
 }
 
-// Pig's or Ken's cell: a knob with the factor over the chicken's value; the counts (the jumps in the air, the
-// inventory's limits) are a number of their own
-function ClassCell({ id, meta, draft, saved, onClass }: { id: ClassId; meta: ChickenParamMeta; draft: ChickenConfig; saved: ChickenConfig; onClass: (id: ClassId, key: ChickenParamKey, value: number) => void }) {
+// Pig's, Ken's, Hum's and Kids' cell: a knob with the factor over the chicken's value; counts are numbers and ability toggles are checkboxes
+function ClassCell({ id, meta, draft, saved, onClass }: { id: ClassId; meta: ChickenParamMeta; draft: ChickenConfig; saved: ChickenConfig; onClass: (id: ClassId, key: ChickenParamKey, value: number | boolean) => void }) {
   const t = useT()
   const name = `${t(meta.label)}: ${t(CLASS_NAME[id])}`
   // (a draft kept from before the classes were saved with it has none)
   const now = draft.classes?.[id] ?? defaultClasses()[id], before = saved.classes?.[id] ?? defaultClasses()[id]
+  if (isClassBool(meta.key)) {
+    const v = now[meta.key] ?? defaultClasses()[id][meta.key], was = before[meta.key] ?? defaultClasses()[id][meta.key]
+    return (
+      <span className="flex justify-center">
+        <input type="checkbox" aria-label={name} title={name} checked={!!v}
+          onChange={e => onClass(id, meta.key, e.target.checked)}
+          className={cn("h-5 w-5 accent-[var(--primary)]", v !== was && "ring-2 ring-amber-300/80 ring-offset-1 ring-offset-[#101713] rounded-sm")} />
+      </span>
+    )
+  }
   if (isClassCount(meta.key)) {
     const max = CLASS_COUNT_MAX[meta.key], v = now[meta.key] ?? defaultClasses()[id][meta.key], was = before[meta.key] ?? defaultClasses()[id][meta.key]
     return <input type="number" aria-label={name} title={name} min={0} max={max} step={1} value={v}

@@ -4,7 +4,7 @@ import { msg } from '../i18n'
 import type { FrameClass } from './body-frame'
 import type { ChickenConfig } from './config'
 import { CHICKEN_PARAM_META, type ChickenParamKey, type ChickenParamMeta } from './param-meta'
-import { isClassCount } from './species'
+import { isClassBool, isClassCount } from './species'
 
 export type AnimalClass = Exclude<FrameClass, 'hum'>
 export const MOVEMENT_SPECIES = { chi: 'chicken', pig: 'pig', ken: 'fox', baby: 'chick' } as const
@@ -34,10 +34,10 @@ export const BODY_MOVES = {
   airBroodJump: move(msg('Pulo chocando no ar'), 'airBroodJumpBoost', 'airRunBroodJumpBoost', 'broodJumpVerticalBoost', 'shockingAirStop', 'shockingAirMaxMultiplier', 'shockingAirChargeTime', 'shockingAirAfterTimeMultiplier', 'shockingAirKneeBend', 'shockingAirFlapRate', 'broodJumpFlaps', 'airJumps'),
   fly: move(msg('Voo'), 'flyFallDivisor', 'flyUpFallAtten', 'flyDownFallAtten', 'flapRate', 'gravity', ...air),
   fastFall: move(msg('Queda rápida'), 'fastFall', 'fallSideSpeed', 'gravity', ...air),
-  cling: move(msg('Agarrar'), 'climbSpeed', 'clingTilt', 'clingTurnTime', 'clingBend', 'clingDropDamage', 'wallJump', ...walk, ...head),
+  cling: move(msg('Agarrar'), 'clingEnabled', 'climbSpeed', 'clingTilt', 'clingTurnTime', 'clingBend', 'clingDropDamage', 'wallJump', ...walk, ...head),
   seat: move(msg('Sentado'), ...legs),
   held: move(msg('Arrastado'), 'heldFlapRate', 'toeCurl'),
-  throw: move(msg('Arremesso'), 'throwPoseAngle', 'throwPoseSpeed', 'throwGroundStop', 'throwAirStop'),
+  throw: move(msg('Arremesso'), 'throwEnabled', 'throwPoseAngle', 'throwPoseSpeed', 'throwGroundStop', 'throwAirStop'),
   push: move(msg('Empurrão'), 'knockbackTaken', 'weight', 'gravity', 'deceleration'),
 }
 export type BodyMove = keyof typeof BODY_MOVES
@@ -49,12 +49,18 @@ export function movementValue(c: ChickenConfig, cls: AnimalClass, key: ChickenPa
   const species = MOVEMENT_SPECIES[cls]
   if (species === 'chicken' || key === 'broodStandOnMove') return c.params[key]
   const tuning = c.classes[species]
+  if (isClassBool(key)) return tuning[key]
   return isClassCount(key) ? tuning[key] : tuning.factors[key as keyof typeof tuning.factors]
 }
 
 export function setMovementValue(c: ChickenConfig, cls: AnimalClass, key: ChickenParamKey, value: number | boolean) {
   const species = MOVEMENT_SPECIES[cls]
   if (key === 'broodStandOnMove') { c.params.broodStandOnMove = !!value; return }
+  if (isClassBool(key)) {
+    if (species === 'chicken') c.params[key] = !!value
+    else c.classes[species][key] = !!value
+    return
+  }
   if (typeof value !== 'number' || !Number.isFinite(value)) return
   if (species === 'chicken') { (c.params as Record<string, unknown>)[key] = value; return }
   const tuning = c.classes[species]

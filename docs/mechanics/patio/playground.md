@@ -22,7 +22,7 @@ Todos ficam no grupo **Parquinho** da paleta do Modo editor, pousam no chão ao 
 
 ### Balanço (`swing`)
 - **Estrutura:** pórtico em "A" (padrão 400 × 320, mínimo 160 × 180) com barra superior pisável e de **1 a 4 balanços** lado a lado (padrão **2**; alterar a quantidade no Editar ajusta a largura proporcionalmente ao redor do centro).
-- **Em pé no assento (sem sentar):** começa parado na vertical. Cada assento é uma plataforma móvel; quando um boneco sobe e anda para a esquerda ou direita, empurra o balanço na direção da caminhada (ponderado pelo Peso). Sem impulso, volta gradualmente ao repouso.
+- **Em pé no assento (sem sentar):** começa parado na vertical. Cada assento é uma plataforma móvel (`data-chicken-catch-dive`, então cair do ar com **Chocar** pousa no assento em vez de atravessar); quando um boneco sobe e anda para a esquerda ou direita, empurra o balanço na direção da caminhada (ponderado pelo Peso), e cair fazendo **super-queda** (Chocar segurado no ar) aplica um tranco forte proporcional ao Peso e à altura da queda. Sem impulso, volta gradualmente ao repouso.
 - **Sentado (`Usar` / padrão `E`):** em cima ou próximo de um assento livre, aparece a tecla de **Usar**; apertá-la senta e fixa o boneco no assento (1 por balanço), girando o corpo junto com o pêndulo (inclusive no online).
 - **Embalo e giro 360°:** **Esquerda / Direita** bombeia gradualmente com inércia — segurar um único lado não dá volta; alternar frente e trás no ritmo acumula velocidade até cruzar o topo (180°) e dar voltas completas de **360°** em torno da barra superior. Bonecos mais pesados têm mais inércia.
 - **Sair:** **Pular** lança o boneco conservando a velocidade tangencial do arco/giro; **Usar** solta de forma mais suave.
@@ -32,12 +32,12 @@ Todos ficam no grupo **Parquinho** da paleta do Modo editor, pousam no chão ao 
 - **Estrutura:** cavalete central com batentes de borracha nas pontas e prancha dinâmica inclinável (padrão 460 × 150, mínimo 220 × 90).
 - **Mecânica:** qualquer quantidade de bonecos (players, bots, pintinhos, online) pode subir e andar sobre a prancha. Cada um aplica torque `Peso × distância do centro`, descendo o lado mais pesado proporcionalmente à diferença de peso.
 - **Repouso real:** quando ninguém está em cima, a gangorra desacelera e **fica caída do lado em que parou**, sem mola de retorno ao centro.
-- **Catapulta:** aterrissar de cima na ponta levantada soma impulso de queda (`Peso × velocidade vertical`), podendo lançar para o alto um boneco mais leve na ponta oposta.
+- **Catapulta e super-queda com Chocar:** a prancha usa `data-chicken-catch-dive`, então cair do ar segurando **Chocar** (super-queda) pousa em qualquer ponto da gangorra sem atravessar e multiplica o **peso efetivo** proporcionalmente à altura de onde o boneco caiu em relação ao centro (somado ao efeito alavanca da distância até o pivô), permitindo inclusive que um boneco leve derrube e catapulte um mais pesado na ponta oposta. Quedas comuns também somam impulso de impacto.
 - **Editar:** **Cor**.
 
 ### Escorregador (`slide`)
 - **Estrutura:** escada inclinada com degraus, plataforma plana no topo com guarda-corpo e calha côncava (padrão 440 × 260, mínimo 220 × 130).
-- **Mecânica:** qualquer classe sobe pela escada caminhando (inclusive o Porco). Ao entrar na calha, a gravidade da rampa acelera o boneco automaticamente em pose de deslize (`slide`); segurar na direção da descida ou **Agachar/Chocar** aumenta o embalo, segurar na direção contrária freia suavemente e **Pular** sai mantendo a velocidade.
+- **Mecânica:** qualquer classe sobe pela escadinha caminhando (rampa + degraus individuais de mão única, além de haste/pilares escaláveis para quem escala) e pode andar ou se pendurar no **corrimão** (barra de dois lados ao longo da escada e do topo). Ao entrar na calha, a gravidade da rampa acelera o boneco automaticamente em pose de deslize (`slide`); segurar na direção da descida ou **Agachar/Chocar** aumenta o embalo, segurar na direção contrária freia suavemente e **Pular** sai mantendo a velocidade.
 - **Editar:** **Cor** e **Virado para a esquerda** (espelha escada e calha).
 
 ### Trepa-trepa (`monkeybars`)

@@ -288,3 +288,27 @@ test('Boneco demos drive the real movement states and never send the rig outside
     for (const name of expected[id]) assert.ok(seen.has(name), id + ' missing ' + name + ' in ' + [...seen])
   })
 })
+
+test('training ghost superJump demo prepares with crouch+jump and launches a real super jump on jump release', t => {
+  const { TRAINING_DEMOS, demoActionsAt, demoLength } = loadTs('lib/pigchicken/chalkboard.ts')
+  const demo = TRAINING_DEMOS.superJump
+  const { engine, tick } = jumpEngine(t, { ghost: true })
+  let elapsed = 0
+  engine.setBot(() => demoActionsAt(demo, elapsed))
+  const startY = engine.getMotionState().y, startX = engine.getMotionState().x
+  const seen = new Set()
+  let minY = startY, maxX = startX
+  const dt = 1 / 60
+  for (let i = 0; i < Math.ceil(demoLength(demo) / dt); i++) {
+    elapsed = i * dt
+    const s = tick()
+    seen.add(s.state)
+    if (s.networkAnimation) seen.add(s.networkAnimation)
+    if (s.y < minY) minY = s.y
+    if (s.x > maxX) maxX = s.x
+  }
+  assert.ok(seen.has('superPrepare'), 'must enter superPrepare while holding crouch+jump; got ' + [...seen])
+  assert.ok(seen.has('shockingAirRelease'), 'must launch super jump when releasing jump; got ' + [...seen])
+  assert.ok(startY - minY > 220, `super jump height must clear the 220px training box, got ${startY - minY}`)
+  assert.ok(maxX - startX > 100, `must steer right in the air onto the training box, got dx=${maxX - startX}`)
+})

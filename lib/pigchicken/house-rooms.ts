@@ -4,13 +4,15 @@
 // measures come from the façade's own (lib/pigchicken/houses.ts). The art is in components/pigchicken/house-art.tsx,
 // who is where in house-rooms-store.ts, the frame's loop in components/pigchicken/house-doors.tsx.
 import { HOUSE_WALL, houseOpenings, houseRoof, openingGeometry, type HouseParams } from './houses'
+import { domeDoors, domeWorldOutline, type DomeParams } from './dome'
+import { polygonContains } from '../chicken/hard-shapes'
 import type { LayoutElement } from './layout'
 
 export type RoomRect = { l: number; t: number; r: number; b: number }
 // floors: the y of each storey's floor above the ground one, from the top down
 export type HouseInterior = { room: RoomRect; door: RoomRect; floors: number[] }
 // the same in the world's units, with the house's id
-export type HouseRoom = HouseInterior & { id: string }
+export type HouseRoom = HouseInterior & { id: string; secondDoor?: RoomRect; dome?: DomeParams; outline?: [number, number][] }
 
 // the least height of a storey (in % of the house) for it to have a floor of its own
 const STOREY_MIN = 9
@@ -37,11 +39,18 @@ type HouseElement = Pick<LayoutElement, 'id' | 'kind' | 'x' | 'y' | 'w' | 'h' | 
 // a house she can go into: with a door, standing behind the characters, with its floors on and not part of the
 // scenery far away
 export function houseRoom(el: HouseElement): HouseRoom | null {
-  if (el.kind !== 'house' || !el.params.house || el.depth || el.hidden || el.rot || !el.solid) return null
+  if (el.depth || el.hidden || el.rot) return null
   if (el.layer === 'front' || el.layer === 'frontGhost') return null
+  const rect = (r: RoomRect): RoomRect => ({ l: el.x + r.l * el.w / 100, t: el.y + r.t * el.h / 100, r: el.x + r.r * el.w / 100, b: el.y + r.b * el.h / 100 })
+  if (el.kind === 'dome' && el.params.dome) {
+    const [door, second] = domeDoors(el.params.dome)
+    const outline = domeWorldOutline(el.params.dome, el)
+    const room = { l: el.x, t: Math.min(...outline.map(([, y]) => y)), r: el.x + el.w, b: el.y + el.h }
+    return { id: el.id, room, door: rect(door), secondDoor: second && rect(second), floors: [], dome: el.params.dome, outline }
+  }
+  if (el.kind !== 'house' || !el.params.house || !el.solid) return null
   const inside = houseInterior(el.params.house)
   if (!inside) return null
-  const rect = (r: RoomRect): RoomRect => ({ l: el.x + r.l * el.w / 100, t: el.y + r.t * el.h / 100, r: el.x + r.r * el.w / 100, b: el.y + r.b * el.h / 100 })
   return { id: el.id, room: rect(inside.room), door: rect(inside.door), floors: inside.floors.map(y => el.y + y * el.h / 100) }
 }
 
@@ -57,7 +66,12 @@ export function elementRoom(rooms: readonly HouseRoom[], el: Pick<LayoutElement,
   if (!ROOM_KINDS.includes(el.kind) || el.depth) return null
   const cx = el.x + el.w / 2, cy = el.y + el.h / 2
   const byCenter = el.kind === 'chalkboard' || el.kind === 'text'
-  for (const { id, room } of rooms) {
+  for (const { id, room, outline } of rooms) {
+    if (outline) {
+      const points = byCenter ? [cx] : [el.x, el.x + el.w]
+      if (points.every(x => polygonContains(outline, x, cy))) return id
+      continue
+    }
     if (cy <= room.t || cy >= room.b) continue
     if (byCenter ? cx >= room.l && cx <= room.r : el.x >= room.l && el.x + el.w <= room.r) return id
   }
@@ -68,17 +82,30 @@ export function elementRoom(rooms: readonly HouseRoom[], el: Pick<LayoutElement,
 export type RoomBody = { x: number; y: number; scale: number }
 
 // standing at the door: her middle between its sides and her feet on the ground floor (a step above or below it)
-export function atDoor(room: HouseRoom, body: RoomBody) {
+function distanceToDoor(door: RoomRect, body: RoomBody) {
   const reach = 10 * body.scale
-  return body.x >= room.door.l - reach && body.x <= room.door.r + reach && Math.abs(body.y - room.door.b) <= 26 * body.scale + 4
+  return body.x >= door.l - reach && body.x <= door.r + reach && Math.abs(body.y - door.b) <= 26 * body.scale + 4
+    ? Math.abs(body.x - (door.l + door.r) / 2) : Infinity
 }
 
-// the door she is at, when there is more than one the nearest
+export function doorIndex(room: HouseRoom, body: RoomBody): 0 | 1 | null {
+  const first = distanceToDoor(room.door, body)
+  const second = room.secondDoor ? distanceToDoor(room.secondDoor, body) : Infinity
+  return second < first ? 1 : Number.isFinite(first) ? 0 : null
+}
+
+function doorDistance(room: HouseRoom, body: RoomBody) {
+  const index = doorIndex(room, body)
+  return index === null ? Infinity : distanceToDoor(index === 1 ? room.secondDoor! : room.door, body)
+}
+
+export const atDoor = (room: HouseRoom, body: RoomBody) => Number.isFinite(doorDistance(room, body))
+
+// the room of the nearest usable door
 export function doorAt(rooms: readonly HouseRoom[], body: RoomBody): HouseRoom | null {
   let best: HouseRoom | null = null, bestD = Infinity
   for (const room of rooms) {
-    if (!atDoor(room, body)) continue
-    const d = Math.abs(body.x - (room.door.l + room.door.r) / 2)
+    const d = doorDistance(room, body)
     if (d < bestD) { best = room; bestD = d }
   }
   return best
@@ -87,7 +114,11 @@ export function doorAt(rooms: readonly HouseRoom[], body: RoomBody): HouseRoom |
 // still in the room: something else took her away (a portal, being born again, the house moved) when she is not
 export function withinRoom(room: HouseRoom, body: RoomBody) {
   const m = 60 + 40 * body.scale
-  return body.x >= room.room.l - m && body.x <= room.room.r + m && body.y >= room.room.t - m && body.y <= room.room.b + m
+  if (body.x < room.room.l - m || body.x > room.room.r + m || body.y < room.room.t - m || body.y > room.room.b + m) return false
+  if (!room.outline) return true
+  // A clinging actor's anchor sits on the edge, and a moving collider is checked with the same leeway as houses.
+  const x = Math.max(room.room.l + 0.01, Math.min(room.room.r - 0.01, body.x))
+  return polygonContains(room.outline, x, Math.min(room.room.b - 0.01, body.y + m))
 }
 
 // One press of Usar for one character (a rising edge that began while she stood at that door): she goes in, or out
@@ -121,6 +152,11 @@ export function cleanNetHouses(raw: unknown): string[] | null {
 export function roomShotWalls(room: HouseRoom) {
   const { l, t, r, b } = room.room, T = ROOM_WALL
   const wall = (box: RoomRect) => ({ ...box, solid: true, shots: true, notes: true })
+  const outline = room.outline
+  if (outline) {
+    const shell = wall({ l: l - T, t: t - T, r: r + T, b: b + T })
+    return { boxes: [{ ...shell, occludedAt: (x: number, y: number) => polygonContains(outline, x, y), topsAt: () => [] }], groundY: b, floors: room.floors }
+  }
   return { boxes: [wall({ l: l - T, t: t - T, r: l, b: b + T }), wall({ l: r, t: t - T, r: r + T, b: b + T }), wall({ l: l - T, t: t - T, r: r + T, b: t })], groundY: b, floors: room.floors }
 }
 

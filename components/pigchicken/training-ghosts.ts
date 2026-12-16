@@ -72,14 +72,14 @@ export function createTrainingGhosts(host: HTMLElement) {
           const ghost: Ghost = { eng, div, demo: b.demo, key, t: 0, seen: 0, actions: {} }
           eng.setBot(() => ghost.actions)
           eng.setRoom(roomId)
-          eng.setBounds(room ? { lo: room.room.l - f.camX, hi: room.room.r - f.camX, top: room.room.t + f.camY } : f.walls)
+          eng.setBounds(room && !room.outline ? { lo: room.room.l - f.camX, hi: room.room.r - f.camX, top: room.room.t + f.camY } : f.walls)
           eng.setCameraZoom(f.zoom)
           ghosts.set(el.id, ghost)
           start(ghost, el, f, room)
           g = ghost
         } else if (room) {
           g.eng.setRoom(roomId)
-          g.eng.setBounds({ lo: room.room.l - f.camX, hi: room.room.r - f.camX, top: room.room.t + f.camY })
+          g.eng.setBounds(room.outline ? f.walls : { lo: room.room.l - f.camX, hi: room.room.r - f.camX, top: room.room.t + f.camY })
         }
         const demo = TRAINING_DEMOS[g.demo], len = demoLength(demo)
         g.seen = Math.max(0, Math.min(1, g.seen + (near ? 1 : -1) * f.dt / GHOST_FADE))

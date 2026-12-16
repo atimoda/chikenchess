@@ -6,6 +6,7 @@ import { Settings2 } from "lucide-react"
 import { Button } from "./ui/button"
 import { FpsCounter, FpsPreferences } from "./fps-preferences"
 import { QualityPreferences } from "./quality-preferences"
+import { RecordingPreferences } from "./recording-preferences"
 import { LanguageField } from "./language-select"
 import { useT } from "@/lib/i18n"
 import { getServerSimultaneousPulses, getSimultaneousPulses, setSimultaneousPulses, subscribeSimultaneousPulses } from "@/lib/music/pulse-preference"
@@ -156,6 +157,7 @@ export function GamePreferences({
         </label>
         <QualityPreferences />
         <FpsPreferences />
+        <RecordingPreferences />
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root><FpsCounter /></>
