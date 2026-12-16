@@ -69,7 +69,7 @@ export function useOnlineMatch(matchId: string) {
   const activeRequest = useRef(false);
   const settledProfileScope = useRef<string | null>(null);
   useEffect(() => {
-    if (!match?.state.result || !userId) return;
+    if (!match?.state.result || match.observing || !userId) return;
     const scope = `${userId}:${match.id}`;
     if (settledProfileScope.current === scope) return;
     settledProfileScope.current = scope;
@@ -77,7 +77,7 @@ export function useOnlineMatch(matchId: string) {
       settledProfileScope.current = null;
       setError(String(cause.message ?? cause));
     });
-  }, [match?.id, !!match?.state.result, userId, refreshProfile]);
+  }, [match?.id, !!match?.state.result, match?.observing, userId, refreshProfile]);
   const localKey = userId ? `chickenchess:pending:${userId}:${matchId}` : null;
   const requestScope = useRef(localKey);
   requestScope.current = localKey;
@@ -238,7 +238,7 @@ export function useOnlineMatch(matchId: string) {
         if (!patch || typeof patch.piece_id !== "string" || typeof patch.revision !== "number" || !patch.instrument || typeof patch.instrument !== "object") return;
         // Each side only broadcasts its own team; ignore anything else.
         const ownColor = current.current?.members.find((m) => m.user_id === userId)?.color;
-        if (!ownColor || patch.piece_id.startsWith(`${ownColor}:`)) return;
+        if (ownColor && patch.piece_id.startsWith(`${ownColor}:`)) return;
         applyPatch(patch);
       })
       .on("presence", { event: "sync" }, () => {
@@ -254,7 +254,6 @@ export function useOnlineMatch(matchId: string) {
         setConnected(status === "SUBSCRIBED");
         if (status === "SUBSCRIBED") {
           isSubscribed = true;
-          void channel.track({ online: true });
           if (hasSubscribedOnce) void catchUp();
           hasSubscribedOnce = true;
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
@@ -281,6 +280,12 @@ export function useOnlineMatch(matchId: string) {
       window.removeEventListener("online", onOnline);
     };
   }, [userId, ensureGuest, matchId, refresh, storePieces]);
+
+  useEffect(() => {
+    if (connected && match?.id === matchId && match.members.some(member => member.user_id === userId)) {
+      void channelRef.current?.track({ online: true });
+    }
+  }, [connected, match?.id, matchId, userId, match?.observing]);
 
   useEffect(() => {
     current.current = null;
@@ -390,6 +395,7 @@ export function useOnlineMatch(matchId: string) {
       if (pending)
         return Promise.reject(new Error(t("Retry the pending action first")));
       if (!current.current) return Promise.reject(new Error(t("Loading match")));
+      if (current.current.observing) return Promise.reject(new Error("FORBIDDEN"));
       return execute({
         matchId,
         commandId: crypto.randomUUID(),

@@ -41,7 +41,7 @@ export function AngleKnob({ value, label, disabled, onChange }: { value: number;
 
 // The combo window as a thin bar: full while the main player's blow moves (and while its block holds the next one),
 // then it empties for as long as the next blow still carries on the sequence. It only listens while it is on screen
-export function ComboWindowBar() {
+export function ComboWindowBar({ heavy = false }: { heavy?: boolean }) {
   const fill = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let raf = 0, start = 0, blow: ComboBlowEvent | null = null
@@ -51,8 +51,8 @@ export function ComboWindowBar() {
       if (fill.current) fill.current.style.transform = `scaleX(${left})`
       raf = left > 0 ? requestAnimationFrame(tick) : 0
     }
-    const stop = subscribeComboBlow(e => { blow = e; start = performance.now(); if (!raf) raf = requestAnimationFrame(tick) })
+    const stop = subscribeComboBlow(e => { blow = !!e.heavy === heavy ? e : null; start = performance.now(); if (!raf) raf = requestAnimationFrame(tick) })
     return () => { stop(); cancelAnimationFrame(raf) }
-  }, [])
+  }, [heavy])
   return <div data-combo-window-bar aria-hidden className="h-2 overflow-hidden rounded-full bg-[#22302a]"><div ref={fill} className="h-full origin-left bg-primary" style={{ transform: "scaleX(0)" }} /></div>
 }

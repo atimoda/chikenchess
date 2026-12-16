@@ -133,8 +133,8 @@ export class MusicTransport {
       // later than the look-ahead and the attacks in between start late or are skipped.
       const behind=now-this.tempoMap.timeAt(this.lastEnd)
       if(behind>0)this.options.onLate?.(behind)
-      // On a suspended/throttled tab, skip stale attacks instead of bursting a backlog.
-      if(this.tempoMap.timeAt(this.lastEnd)<now-.1)this.lastEnd=Math.min(Math.ceil(this.tempoMap.cycleAt(now)),this.queuedSeek?.at??Infinity)
+      // Skip elapsed attacks only. Rounding up silenced the rest of the bar after a slow render.
+      if(this.tempoMap.timeAt(this.lastEnd)<now-.1)this.lastEnd=Math.min(this.tempoMap.cycleAt(now),this.queuedSeek?.at??Infinity)
       for(let work=0;work<128&&this.tempoMap.timeAt(this.lastEnd)<horizon;work++){
         if(this.queuedSeek&&this.lastEnd>=this.queuedSeek.at-1e-9){
           const jump=this.queuedSeek,old=this.tempoMap,time=old.timeAt(jump.at),bpm=old.bpmAt(jump.at)
@@ -147,7 +147,7 @@ export class MusicTransport {
           this.landing={time,target:jump.target}
           this.lastEnd=jump.target;this.boundary=-1
           jump.commit()
-          if(this.tempoMap.timeAt(this.lastEnd)<now-.1)this.lastEnd=Math.ceil(this.tempoMap.cycleAt(now))
+          if(this.tempoMap.timeAt(this.lastEnd)<now-.1)this.lastEnd=this.tempoMap.cycleAt(now)
         }
         if(Math.abs(this.lastEnd-Math.round(this.lastEnd))<1e-9)this.lastEnd=Math.round(this.lastEnd)
         const begin=this.lastEnd, integer=Math.floor(begin+1e-9)

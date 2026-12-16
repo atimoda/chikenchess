@@ -1,4 +1,4 @@
-import { applyMatchCommand, parseMatchCommand } from './domain.js'
+import { applyLobbyBotTurn, applyMatchCommand, parseMatchCommand } from './domain.js'
 import { authenticate, body, databaseError, failure, HttpError, preflight, respond, uuid } from '../_shared/http.ts'
 
 Deno.serve(async (request: Request) => {
@@ -23,7 +23,13 @@ Deno.serve(async (request: Request) => {
     }
     if (match.version !== input.expectedVersion) throw new HttpError(409, 'VERSION_CONFLICT')
     let next
-    try { next = applyMatchCommand(match.state, member.color, command, Date.now()) }
+    if (command.kind === 'bot-turn' && !match.bot_color) throw new HttpError(403, 'FORBIDDEN')
+    try {
+      const now = Date.now()
+      next = command.kind === 'bot-turn'
+        ? applyLobbyBotTurn(match.state, match.bot_color, now)
+        : applyMatchCommand(match.state, member.color, command, now)
+    }
     catch (error) { throw new HttpError(400, 'RULE_REJECTED', error instanceof Error ? error.message : 'Invalid command') }
     const { data, error } = await admin.rpc('online_commit_match', {
       p_match_id: input.matchId, p_actor: user.id, p_command_id: input.commandId,

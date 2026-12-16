@@ -64,14 +64,14 @@ test('her state keeps the order it always had', () => {
 })
 
 // Run the real input, physics and pose loop on a flat floor with a manual frame clock.
-function jumpEngine(t) {
+function jumpEngine(t, options = {}) {
   const { createChickenEngine } = loadTs('lib/chicken/engine.ts')
   const frames = loadTs('lib/game-frame.ts')
   let frame
   t.mock.method(frames, 'requestGameFrame', cb => { frame = cb; return 1 })
   t.mock.method(frames, 'cancelGameFrame', () => {})
   const transforms = {}
-  const node = { style: {}, transform: { baseVal: { consolidate: () => null } }, querySelector(s) {
+  const node = { style: {}, getCTM: () => null, transform: { baseVal: { consolidate: () => null } }, querySelector(s) {
     const part = s.match(/^\[data-part="(.*)"\]$/)?.[1]
     if (!part) return null
     return { ...node, setAttribute(k, v) { if (k === 'transform') transforms[part] = v },
@@ -80,7 +80,7 @@ function jumpEngine(t) {
     addEventListener() {}, removeEventListener() {}, insertAdjacentHTML() {}, setAttribute() {}, removeAttribute() {}, prepend() {}, remove() {} }
   globalThis.window = Object.assign(new EventTarget(), { innerWidth: 1800, innerHeight: 1000 })
   globalThis.document = { createElementNS: () => node, querySelectorAll: () => [] }
-  const engine = createChickenEngine({ appendChild() {} }, { groundHeight: 30, fixedScale: true })
+  const engine = createChickenEngine({ appendChild() {} }, { groundHeight: 30, fixedScale: true, ...options })
   t.after(() => { engine.destroy(); delete globalThis.document; delete globalThis.window })
   let now = performance.now() // start after the engine has recorded its own initial timestamp
   function tick(count = 1) {
@@ -237,4 +237,54 @@ test('looking up uses each class pivot, follows the draft and releases without c
   setChickenConfigPreview(config)
   tick(60)
   assert.equal(transforms.artNeck, undefined)
+})
+
+test('Boneco exposes every movement setting through the existing class tuning and shared settings', () => {
+  const { defaultChickenConfig, normalizeChickenConfig, sameChickenConfig } = loadTs('lib/chicken/config.ts')
+  const { CHICKEN_PARAM_META } = loadTs('lib/chicken/param-meta.ts')
+  const { MOVE_IDS, movementFields, movementValue, setMovementValue, MOVEMENT_SPECIES } = loadTs('lib/chicken/movement-editor.ts')
+  const { speciesParams } = loadTs('lib/chicken/species.ts')
+  const fields = MOVE_IDS.flatMap(movementFields)
+  const groups = ['Movimento', 'Agarrar', 'Arremesso', 'Corrida', 'Andar (rig das pernas)', 'Andar (corpo e cabeça)', 'Agachar e slide', 'Chocar', 'Pulo e queda', 'Combinações', 'Voo', 'Idle']
+  assert.deepEqual(new Set(fields.map(f => f.key)), new Set(CHICKEN_PARAM_META.filter(f => groups.includes(f.group)).map(f => f.key)))
+  for (const id of MOVE_IDS) assert.equal(new Set(movementFields(id)).size, movementFields(id).length)
+  const saved = defaultChickenConfig(), c = structuredClone(saved)
+  for (const cls of ['chi', 'pig', 'ken', 'baby']) {
+    const effective = () => speciesParams(MOVEMENT_SPECIES[cls], c.params, c.classes)
+    setMovementValue(c, cls, 'walkSpeed', cls === 'chi' ? 200 : 1.25)
+    assert.equal(effective().walkSpeed, cls === 'chi' ? 200 : 255 * 1.25)
+    setMovementValue(c, cls, 'airJumps', 7)
+    assert.equal(effective().airJumps, 7)
+    setMovementValue(c, cls, 'broodStandOnMove', true)
+    assert.equal(c.params.broodStandOnMove, true)
+    assert.ok(sameChickenConfig(normalizeChickenConfig(c), c))
+    for (const k of ['walkSpeed', 'airJumps', 'broodStandOnMove']) setMovementValue(c, cls, k, movementValue(saved, cls, k))
+    assert.deepEqual(c, saved)
+  }
+})
+
+test('Boneco demos drive the real movement states and never send the rig outside its preview', async t => {
+  const { playMovement } = loadTs('lib/chicken/movement-preview.ts')
+  const { MOVE_IDS } = loadTs('lib/chicken/movement-editor.ts')
+  const { CHICKEN_PARAMS } = loadTs('lib/chicken/params.ts')
+  const expected = {
+    walk: ['walk'], run: ['run'], idle: ['idle'], lookUp: ['lookUp'], crouch: ['crouch'], crouchWalk: ['crouch'],
+    slide: ['slide'], brood: ['brood'], broodWalk: ['brood'], jump: ['jump'], airJump: ['jump'],
+    superJump: ['superPrepare', 'shockingAirRelease'], broodJump: ['shockingPrepare', 'shockingAirRelease'],
+    airBroodJump: ['shockingAirPrepare', 'shockingAirRelease'], fly: ['fly'], fastFall: ['fastFall'],
+    cling: ['cling', 'jump'], seat: ['seat'], held: ['held'], throw: ['walk', 'jump'], push: ['jump'],
+  }
+  for (const id of MOVE_IDS) await t.test(id, t => {
+    const { engine, tick, transforms } = jumpEngine(t, { rigPreview: 'motion', ghost: true })
+    playMovement(engine, id, () => CHICKEN_PARAMS)
+    const seen = new Set()
+    for (let i = 0; i < 220; i++) {
+      const s = tick()
+      seen.add(s.state)
+      if (s.networkAnimation) seen.add(s.networkAnimation)
+      assert.match(transforms.root, /^translate\(0\.0 /)
+      assert.ok(!transforms.root.includes('NaN'))
+    }
+    for (const name of expected[id]) assert.ok(seen.has(name), id + ' missing ' + name + ' in ' + [...seen])
+  })
 })

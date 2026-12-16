@@ -75,6 +75,9 @@ test('the drawn Golpe keeps its move (thinned) and a bad act is dropped', () => 
   assert.equal(act.s, 2)
   assert.equal(act.pt[0].length, 48); assert.equal(act.pt[0][47], 1.99)
   assert.equal(A.swingOfAct(act).hitAt, 0)
+  const traced = A.cleanAct(A.swingAct({ ...sw, path: { t, a, r: t.map(x => x / 2) } }, 2), DEFAULT_ITEMS)
+  assert.equal(A.swingOfAct(traced).path.r.length, 48)
+  assert.equal(traced.pt[2][0], 0)
   assert.equal(A.cleanAct({ ...act, s: 4 }, DEFAULT_ITEMS), null, 'no fifth chicken')
   assert.equal(A.cleanAct({ ...act, kd: 'nope' }, DEFAULT_ITEMS), null)
   assert.equal(A.cleanAct({ ...act, tr: [1, 'red', 1, 1, 1] }, DEFAULT_ITEMS), null, 'a colour is #rgb')
@@ -228,4 +231,17 @@ test("the lobby owner's undead bird whistles at this browser's players too (and 
   let none = 0
   for (let i = 0; i < 60 * 8; i++) { worldTick(quiet); none = Math.max(none, quiet.noteShots.filter(n => n.source === 'bird').length) }
   assert.equal(none, 0, 'an undead on the ground does not whistle')
+})
+
+test('a remote sketch reaches a player only on the extended part and hits once', () => {
+  const attacker = online()
+  attacker.give('bat')
+  step(attacker, { melee: true, meleePath: { t: [0, 0.2, 0.4], a: [0, 0, 0], r: [0.1, 0.1, 1] } })
+  const act = A.cleanAct(sent(attacker)[0], DEFAULT_ITEMS)
+  const { c, got } = victim()
+  c.addRemoteActs([{ ...act, ox: -40, oy: 55 }], 5)
+  worldTick(c, 12)
+  assert.equal(got.length, 0)
+  worldTick(c, 30)
+  assert.equal(got.length, 1)
 })

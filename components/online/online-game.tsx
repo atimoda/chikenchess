@@ -106,6 +106,7 @@ import {
   DialogDescription,
 } from "../ui/dialog";
 import { useOnline } from "./online-provider";
+import { OnlineSpectatorBoard } from "./online-spectator-board";
 import { AddFriendButton } from "./online-hub";
 import { duckSourceOptions } from "@/lib/music/sound-design"
 import { msg, t as tr, useT } from "@/lib/i18n";
@@ -128,7 +129,7 @@ export function OnlineGame({
   if (
     !online.match ||
     !user ||
-    !online.match.members.some((m) => m.user_id === user.id)
+    (!online.match.observing && !online.match.members.some((m) => m.user_id === user.id))
   )
     return (
       <main className="grid min-h-dvh place-items-center bg-black text-white">
@@ -141,6 +142,9 @@ export function OnlineGame({
         </div>
       </main>
     );
+  if (online.match.observing) {
+    return <OnlineSpectatorBoard key={matchId} match={online.match} pieces={online.pieces} connected={online.connected} onBack={onBack} />;
+  }
   return (
     <OnlineMatchBoard
       key={matchId}
@@ -184,6 +188,7 @@ function getOnlineMemberDisplayName(
   fallback: string,
   depth?: number,
 ): string {
+  if (member.user_id === "bot") return tr("Bot");
   const name = member.profile?.display_name?.trim() || "";
   const isBot =
     member.user_id.toLowerCase().includes("bot") ||
@@ -211,6 +216,8 @@ export function OnlineMatchBoard({
   const me = match.members.find((m) => m.user_id === viewerId)!;
   const opponent = match.members.find((m) => m.user_id !== viewerId)!;
   const color = me.color;
+  const botOpponent = Boolean(match.bot_color);
+  const opponentConnected = botOpponent || online.opponentConnected;
   const ownEggCounterRef = useRef<HTMLDivElement | null>(null);
   const opponentEggCounterRef = useRef<HTMLDivElement | null>(null);
   const reportedMatchResultRef = useRef(false);
@@ -553,6 +560,16 @@ export function OnlineMatchBoard({
     match.state.result,
   );
   const ownTurn = replay.game.turn() === color && !match.state.result;
+  const botTurn = match.bot_color === replay.game.turn() && !match.state.result;
+  const lastBotRequest = useRef<number | null>(null);
+  useEffect(() => {
+    if (!botTurn || intro || !online.connected || online.busy || online.pending || lastBotRequest.current === match.version) return;
+    const timer = setTimeout(() => {
+      lastBotRequest.current = match.version;
+      void online.send({ kind: "bot-turn" }).catch(() => {});
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [botTurn, intro, match.version, online.connected, online.busy, online.pending, online.send]);
   const disabled =
     online.busy ||
     !!online.pending ||
@@ -1563,17 +1580,17 @@ export function OnlineMatchBoard({
                 "min-w-0 max-w-[calc(100vw-250px)] sm:max-w-60 bg-transparent",
                 MATCH_HEADER_BUTTON_CLASS,
               )}
-              title={`${opponent.profile.display_name} · ${online.opponentConnected ? t("Online") : t("Disconnected")}`}
+              title={`${opponent.profile.display_name} · ${opponentConnected ? t("Online") : t("Disconnected")}`}
             >
               <span
                 className={cn(
                   "h-2 w-2 shrink-0 rounded-full",
-                  online.opponentConnected ? "bg-green-400" : "bg-amber-400",
+                  opponentConnected ? "bg-green-400" : "bg-amber-400",
                 )}
               />
               <span className="truncate">{opponent.profile.display_name}</span>
               <span className="hidden sm:inline text-xs">
-                {online.opponentConnected ? t("Online") : t("Disconnected")}
+                {opponentConnected ? t("Online") : t("Disconnected")}
               </span>
             </Button>
             <div className="flex gap-3">
@@ -2053,12 +2070,12 @@ export function OnlineMatchBoard({
           </p>
           <p>{t("Historical points:")} {opponent.profile.profile.points}</p>
           <p className="text-xs text-white/60">
-            {online.opponentConnected
+            {opponentConnected
               ? t("Connected")
               : t("Disconnected · waiting for reconnection")}
           </p>
-          <AddFriendButton targetCode={opponent.profile.code} />
-          {!result && <Button variant="outline" onClick={() => { setOpponentOpen(false); setExitOpen(true); }}>{t("Desistir ou oferecer empate")}</Button>}
+          {!botOpponent && <AddFriendButton targetCode={opponent.profile.code} />}
+          {!result && <Button variant="outline" onClick={() => { setOpponentOpen(false); setExitOpen(true); }}>{botOpponent ? t("Desistir") : t("Desistir ou oferecer empate")}</Button>}
           <label className="flex items-center gap-3">
             <input
               type="checkbox"
@@ -2077,7 +2094,7 @@ export function OnlineMatchBoard({
           <DialogHeader>
             <DialogTitle>{t("Ações da partida")}</DialogTitle>
             <DialogDescription>
-              {t("Desistir encerra a partida. A oferta de empate precisa ser aceita pelo adversário.")}
+              {botOpponent ? t("Resigning ends the match.") : t("Desistir encerra a partida. A oferta de empate precisa ser aceita pelo adversário.")}
             </DialogDescription>
           </DialogHeader>
           <Button
@@ -2089,7 +2106,7 @@ export function OnlineMatchBoard({
           >
             {t("Desistir")}
           </Button>
-          <Button
+          {!botOpponent && <Button
             variant="outline"
             disabled={disabled}
             onClick={() => {
@@ -2098,7 +2115,7 @@ export function OnlineMatchBoard({
             }}
           >
             {t("Oferecer empate")}
-          </Button>
+          </Button>}
           <Button variant="ghost" onClick={() => setExitOpen(false)}>
             {t("Cancel")}
           </Button>
@@ -2177,8 +2194,10 @@ export function OnlineMatchBoard({
               onClick={() => perform({ kind: "offer-rematch" })}
             >
               <Music2 className="h-4 w-4" />
-              {match.state.rematchOffer === color
-                ? t("Waiting for opponent…")
+              {botOpponent
+                ? t("Nova partida")
+                : match.state.rematchOffer === color
+                  ? t("Waiting for opponent…")
                 : won
                   ? t("Convidar para uma nova partida")
                   : result?.winner

@@ -246,3 +246,50 @@ test('the new numbers are saved with the item and checked in the defaults file',
   assert.notEqual(items.itemsFileProblem({ bat: { heavyReachMax: 0.5 } }), null)
   assert.equal(items.itemsFileProblem({ passagua: { heavyKind: 'flat', windAngle: -200, heavyReachMax: 2 } }), null)
 })
+
+test('a staff replays the sketch with its charge, preserves corners and avoids distant targets on a short leg', () => {
+  const S = loadTs('lib/pigchicken/swing.ts')
+  const path = S.sketchPath([{ t: 0, a: 0, x: 200, y: 0 }, { t: 0.1, a: 0, x: 50, y: 0 }, { t: 0.2, a: Math.PI / 2, x: 0, y: 50 }], 200)
+  assert.deepEqual(path.r, [1, 0.25, 0.25])
+  assert.ok(Math.abs(S.pathPoint(path, 0.15).r - Math.SQRT2 / 8) < 1e-6)
+  const { c, d } = holding('bat')
+  const near = alien(c, 60), far = alien(c, 0)
+  far.y = 160
+  step(c, { fire: true, firePressed: true })
+  run(c, d.heavyCharge, { fire: true })
+  step(c, { heavyPath: path })
+  assert.equal(c.swing.path, path)
+  assert.equal(c.swing.heavy, true)
+  assert.equal(c.swing.size, d.heavySizeMax)
+  assert.equal(c.swing.damage, d.heavyDamage)
+  assert.ok(Math.abs(S.swingPose({ ...c.swing, t: 0.1 }).reach + c.swing.reach - c.swing.range - c.swing.reach / 4) < 1e-6)
+  run(c, 0.24)
+  assert.equal(near.hp, 500 - d.heavyDamage)
+  assert.equal(far.hp, 500)
+})
+
+test('strong combo has its own order, window, timing, reach and persisted settings', () => {
+  const { comboBlow } = loadTs('lib/pigchicken/swing.ts')
+  const { c, d } = holding('bat', b => {
+    b.drawnFollow = false
+    b.heavyCombo = [comboBlow('up', 90), { ...comboBlow('flat', 120), reach: 1.5, time: 2, cooldown: 0.5 }]
+    b.heavyComboWindow = 0.1
+  })
+  step(c, { fire: true, firePressed: true })
+  step(c, { heavyPath: { t: [0, 0.2], a: [1, 2] } })
+  assert.equal(c.swing.kind, 'up')
+  assert.ok(!c.swing.path)
+  run(c, d.heavyTime)
+  charge(c, 0)
+  assert.equal(c.swing.kind, 'flat')
+  assert.equal(c.swing.range, d.heavyRange * 1.5)
+  assert.equal(c.swing.time, d.heavyTime * 2)
+  run(c, d.heavyTime * 2 + 0.2)
+  charge(c, 0)
+  assert.equal(c.swing.kind, 'up')
+  const file = { bat: { heavyCombo: d.heavyCombo, heavyComboWindow: d.heavyComboWindow, drawnFollow: false } }
+  assert.equal(items.itemsFileProblem(file), null)
+  const saved = items.itemsDefaultsFile(items.itemsOver(file)).bat
+  for (const [key, value] of Object.entries(file.bat)) assert.deepEqual(saved[key], value)
+  assert.equal(items.itemsOver({}).bat.drawnFollow, true)
+})

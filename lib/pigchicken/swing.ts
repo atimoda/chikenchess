@@ -89,7 +89,7 @@ export type Swing = {
 // The mouse's right button or the touch Punch dragged around her: while held, the pointer's angle around her is
 // recorded; when let go, the wing makes that same move, at the same speed. t: s from the start; a: radians,
 // unwrapped (a turn and a half is 3π), screen angle (y down)
-export type SwingPath = { t: number[]; a: number[] }
+export type SwingPath = { t: number[]; a: number[]; r?: number[] }
 export const DRAWN_MIN_SWEEP = 20 * DEG // a drawing that covers less than this is a simple click
 export const DRAWN_MAX_TIME = 2 // s: a slower drawing is replayed faster, to fit
 export const DRAWN_MIN_TIME = 0.05 // s: a flick is never quicker than this
@@ -97,9 +97,26 @@ export const DRAWN_STILL = 2 * DEG // the pointer resting before and after the m
 export const DRAWN_RECOVER = 0.15 // s for the wing to go back to rest after the move
 export const DRAWN_EASE = 0.05 // s for the wing to take the blow's pose at the start
 
+// Fit the whole sketch uniformly, so extending outwards preserves its shape within the item's reach.
+// Radii are fractions of the final reach, including any charge gained before release.
+export function sketchPath(samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, grow = false): SwingPath | null {
+  if (samples.length < 2 || reach <= 0) return null
+  const pts = drawnSketch(samples, samples[0].a, reach, grow)
+  const distance = (i: number, j: number) => Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)
+  let lo = 0, hi = pts.length - 1
+  while (lo < hi && distance(lo + 1, 0) <= reach * DRAWN_STILL) lo++
+  while (hi > lo && distance(hi - 1, pts.length - 1) <= reach * DRAWN_STILL) hi--
+  if (hi <= lo || !pts.some((_, i) => distance(i, 0) >= Math.min(10, reach * 0.15))) return null
+  const radii = pts.map(p => Math.hypot(p.x, p.y))
+  const max = Math.max(reach, ...radii)
+  const angles = pts.map((p, i) => ({ t: samples[i].t, a: Math.atan2(p.y, p.x) }))
+  const path = drawnPath(angles, { lo, hi })
+  return path && { ...path, r: radii.slice(lo, hi + 1).map(r => r / max) }
+}
+
 // the samples taken while it was held (t in s, any origin; a in radians, as atan2 gives them): the move, or null
 // when it covers less than DRAWN_MIN_SWEEP (a simple click)
-export function drawnPath(samples: readonly { t: number; a: number }[]): SwingPath | null {
+export function drawnPath(samples: readonly { t: number; a: number }[], bounds?: { lo: number; hi: number }): SwingPath | null {
   if (samples.length < 2) return null
   const a: number[] = [samples[0].a]
   for (let i = 1; i < samples.length; i++) {
@@ -109,13 +126,15 @@ export function drawnPath(samples: readonly { t: number; a: number }[]): SwingPa
   let lo = 0, hi = a.length - 1
   while (lo < hi && Math.abs(a[lo + 1] - a[0]) <= DRAWN_STILL) lo++
   while (hi > lo && Math.abs(a[hi - 1] - a[a.length - 1]) <= DRAWN_STILL) hi--
+  if (bounds) ({ lo, hi } = bounds)
   const as = a.slice(lo, hi + 1), ts = samples.slice(lo, hi + 1).map(s => s.t)
-  if (as.length < 2 || Math.max(...as) - Math.min(...as) < DRAWN_MIN_SWEEP) return null
+  if (as.length < 2 || (!bounds && Math.max(...as) - Math.min(...as) < DRAWN_MIN_SWEEP)) return null
   const span = ts[ts.length - 1] - ts[0]
   const k = span > DRAWN_MAX_TIME ? DRAWN_MAX_TIME / span : span < DRAWN_MIN_TIME ? DRAWN_MIN_TIME / Math.max(1e-6, span) : 1
   // (samples at the same instant are spread a little, so the move always goes forward in time)
   const t: number[] = []
   ts.forEach((v, i) => t.push(Math.max((v - ts[0]) * k, i ? t[i - 1] + 1e-4 : 0)))
+  if (span === 0) t.forEach((_, i) => { t[i] = DRAWN_MIN_TIME * i / (t.length - 1) })
   return { t, a: as }
 }
 export const pathEnd = (p: SwingPath) => p.t[p.t.length - 1]
@@ -132,14 +151,19 @@ export function drawnSketch(pts: readonly { x: number; y: number }[], a0: number
   return pts.map(p => ({ x: sx + (p.x - p0.x) * k, y: sy + (p.y - p0.y) * k }))
 }
 // the drawn angle at t (s from the start), held at the ends
-export function pathAngle(p: SwingPath, t: number) {
-  if (t <= 0) return p.a[0]
+export function pathAngle(p: SwingPath, t: number) { return pathPoint(p, t).a }
+export function pathPoint(p: SwingPath, t: number) {
+  if (t <= 0) return { a: p.a[0], r: p.r?.[0] ?? 1 }
   const n = p.t.length - 1
-  if (t >= p.t[n]) return p.a[n]
+  if (t >= p.t[n]) return { a: p.a[n], r: p.r?.[n] ?? 1 }
   let i = 1
   while (p.t[i] < t) i++
   const k = (t - p.t[i - 1]) / Math.max(1e-6, p.t[i] - p.t[i - 1])
-  return p.a[i - 1] + (p.a[i] - p.a[i - 1]) * k
+  const a = p.a[i - 1] + (p.a[i] - p.a[i - 1]) * k
+  if (!p.r) return { a, r: 1 }
+  const x = Math.cos(p.a[i - 1]) * p.r[i - 1] * (1 - k) + Math.cos(p.a[i]) * p.r[i] * k
+  const y = Math.sin(p.a[i - 1]) * p.r[i - 1] * (1 - k) + Math.sin(p.a[i]) * p.r[i] * k
+  return { a: a + Math.atan2(y * Math.cos(a) - x * Math.sin(a), x * Math.cos(a) + y * Math.sin(a)), r: Math.hypot(x, y) }
 }
 // the lowest and highest angle the move passes between t0 and t1
 export function pathSpan(p: SwingPath, t0: number, t1: number) {
@@ -155,7 +179,14 @@ export function pathTrail(sw: Pick<Swing, 't' | 'trail'> & { path: SwingPath }) 
   if (fade >= 1) return null
   const tail = end * fade * fade
   if (tail >= head) return null
-  return { angles: pathAngles(sw.path, tail, head), fade }
+  const points = sw.path.r ? pathPoints(sw.path, tail, head) : undefined
+  return { angles: points?.map(p => p.a) ?? pathAngles(sw.path, tail, head), radii: points?.map(p => p.r), fade }
+}
+export function pathPoints(p: SwingPath, start: number, end: number) {
+  const out = [pathPoint(p, start)]
+  p.t.forEach((t, i) => { if (t > start && t < end) out.push({ a: p.a[i], r: p.r?.[i] ?? 1 }) })
+  out.push(pathPoint(p, end))
+  return out
 }
 // the drawn angles between two instants, at most `step` radians apart (every turn the drawing made in between too)
 export function pathAngles(p: SwingPath, t0: number, t1: number, step = 0.06) {
@@ -209,13 +240,14 @@ export function swingProgress(t: number, time: number, sweep: number) {
 
 // the wing's pose now: the screen angle it points at, how far it reaches (px), how much of the swing pose the rig
 // takes over the rest pose (0..1) and, for the horizontal blow, whether it passes behind her
-export function swingPose(sw: Pick<Swing, 'angle' | 'arc' | 'dir' | 'kind' | 't' | 'time' | 'range' | 'path'>) {
+export function swingPose(sw: Pick<Swing, 'angle' | 'arc' | 'dir' | 'kind' | 't' | 'time' | 'range' | 'path'> & { reach?: number }) {
   // the Golpe desenhado: the wing on the drawing, taking the pose at once and going back to rest after it
   if (sw.path) {
     const end = pathEnd(sw.path), k = clamp01((sw.t - end) / Math.max(1e-6, sw.time - end))
     const blend = sw.t >= sw.time ? 0 : sw.t <= end ? easeOut(clamp01(sw.t / DRAWN_EASE)) : 1 - easeInOut(k)
     const phase: SwingPhase = sw.t >= sw.time ? 'done' : sw.t <= end ? 'strike' : 'recover'
-    return { angle: pathAngle(sw.path, sw.t), reach: sw.range, blend, phase, behind: false }
+    const point = pathPoint(sw.path, sw.t)
+    return { angle: point.a, reach: sw.range - (sw.reach ?? sw.range) * (1 - point.r), blend, phase, behind: false }
   }
   const sweep = swingSweep(sw.kind, sw.arc)
   const { phase, k } = swingPhase(sw.t, sw.time)
@@ -253,7 +285,7 @@ export function swingLife(time: number, trailTime: number) { return Math.max(tim
 
 // A blow of the main player's combo, told to whoever listens (the Itens panel's combo window bar). Nothing is sent
 // while nobody listens. busy: how long until the window starts counting (the move and the block, s); window: s
-export type ComboBlowEvent = { busy: number; window: number }
+export type ComboBlowEvent = { heavy?: boolean; busy: number; window: number }
 const comboListeners = new Set<(e: ComboBlowEvent) => void>()
 export function announceComboBlow(e: () => ComboBlowEvent) { if (comboListeners.size) { const v = e(); comboListeners.forEach(fn => fn(v)) } }
 export function subscribeComboBlow(fn: (e: ComboBlowEvent) => void) { comboListeners.add(fn); return () => { comboListeners.delete(fn) } }

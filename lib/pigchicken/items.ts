@@ -124,6 +124,7 @@ export type ItemDef = {
   meleeCooldown: number // s
   meleeInterrupt: boolean // a blow pressed while the last one is still going cuts it off and starts at once
   pointClick: boolean // the mouse's right button is point-and-click: a Golpe on a point out of reach walks there first
+  drawnFollow: boolean
   drawnSimple: boolean // "Simplificar raio do golpe": the Golpe desenhado's preview is the angles on the reach (off: a miniature of the drawing)
   meleeTime: number // s the swing takes to sweep its arc
   durability: number // melee hits on a target before it breaks (0 = never)
@@ -131,6 +132,8 @@ export type ItemDef = {
   // the combo: the blows in a row, each with its direction and hit arc (degrees; the spin always 360), and how
   // long after a blow the next still carries it on (s)
   combo: ComboStep[]
+  heavyCombo: ComboStep[]
+  heavyComboWindow: number
   comboWindow: number
   // the blow's air trail: thickness at the tip (px), colour, seconds it takes to dissolve, little curls, opacity
   trailWidth: number
@@ -432,8 +435,8 @@ const PISTOL: ItemDef = {
   recoilKick: 7, recoilPush: 50, weight: 1, turnRate: 0,
   scope: false, scopeTime: 0.3, scopeReach: 2, scopePan: 420, scopeView: 1.3, lensSize: 64, lensZoom: 2.5,
   muzzleX: 54, muzzleY: -7, length: 56,
-  meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
-  combo: swingCombo(110), comboWindow: COMBO_WINDOW,
+  meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnFollow: true, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
+  combo: swingCombo(110), comboWindow: COMBO_WINDOW, heavyCombo: [] as ComboStep[], heavyComboWindow: COMBO_WINDOW,
   trailWidth: 24, trailColor: TRAIL_CREAM, trailTime: 0.2, trailWisps: 4, trailOpacity: 0.7,
   rebateChain: chain(['dynamics', 'staccato']), rebateSnap: 15, rebateSnapForce: 0.4, rebateSpeed: 1, rebateTok: false,
   throwDamage: 25, throwMin: 275, throwSpeed: 1100, throwCharge: 1,
@@ -1097,6 +1100,7 @@ export const FIXED_IDS: ItemId[] = ['pedalharp', 'drumkit', 'grandpiano']
 export const RACK_ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...MINE_ITEM_IDS, ...CAGE_IDS]
 // what a suporte or an Item solto of the layout can be: those and the money
 export const PLACED_ITEM_IDS: ItemId[] = [...RACK_ITEM_IDS, ...MONEY_IDS]
+export const isInventoryItem = (id: ItemId) => (RACK_ITEM_IDS.includes(id) && !isCage(id)) || TROPHY_IDS.includes(id)
 export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...TROPHY_IDS, ...MONEY_IDS, ...CAGE_IDS, ...FIXED_IDS, 'wing', 'peck', 'piu', 'chainBlow', 'tailBlow', 'punchBlow']
 // the multiplier of the effect's speed-up curve (1 = linear)
 export const curvePower = (c: AccelCurve) => ACCEL_CURVES.find(o => o.value === c)?.power ?? 1
@@ -1196,6 +1200,7 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'meleeTime', label: msg("Duração do giro"), min: 0.05, max: 1, step: 0.01, unit: 's', group: msg("Golpe"), hint: msg("Menos = giro mais rápido") },
   { key: 'meleePush', label: msg("Empurrão"), min: 0, max: 800, step: 10, unit: 'px/s', group: msg("Golpe") },
   { key: 'comboWindow', label: msg("Janela do combo"), min: 0, max: 2, step: 0.05, unit: 's', group: msg("Combo"), hint: msg("Até quanto tempo depois do fim de um golpe o próximo continua a sequência; depois disso ela recomeça") },
+  { key: 'heavyComboWindow', label: msg("Janela do combo"), min: 0, max: 2, step: 0.05, unit: 's', group: msg("Combo golpe forte"), hint: msg("Até quanto tempo depois do fim de um golpe o próximo continua a sequência; depois disso ela recomeça") },
   { key: 'heavyDamage', label: msg("Dano do golpe"), min: 0, max: 200, step: 1, group: msg("Golpe forte") },
   { key: 'heavyRange', label: msg("Alcance da asa"), min: 30, max: 250, step: 5, unit: 'px', group: msg("Golpe forte"), hint: msg("Sem carga; a carga estica até o Alcance máximo") },
   { key: 'heavyArc', label: msg("Arco do golpe"), min: 20, max: 360, step: 10, unit: '°', group: msg("Golpe forte") },
@@ -1364,7 +1369,7 @@ function applySavedItem(out: Record<ItemId, ItemDef>, id: ItemId, s: any, v: num
   // saved before the grenade showed its blast only with Fire held (v3): it takes the new default
   if (PATH_SHOWS.some(o => o.value === s.landShow) && !(id === 'grenade' && !(v >= 3))) out[id].landShow = s.landShow
   if (PIVOT_PARTS.some(o => o.value === s.pivotAt)) out[id].pivotAt = s.pivotAt
-  ;(['autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize', 'beam', 'gliss', 'sustain', 'legato', 'circular', 'tonicOnly', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'rebateTok', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'spiralDescending', 'scope'] as const).forEach(k => { if (typeof s[k] === 'boolean') out[id][k] = s[k] })
+  ;(['autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize', 'beam', 'gliss', 'sustain', 'legato', 'circular', 'tonicOnly', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'rebateTok', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'spiralDescending', 'scope'] as const).forEach(k => { if (typeof s[k] === 'boolean') out[id][k] = s[k] })
   // saved before "Arco e Flecha" (v11): a bow whose points were never touched takes the new ones (both wings on it)
   if (id === 'bow' && !(v >= 11) && !s.handOn && !s.backOn && !s.pivotX && !s.pivotY) (['pivotX', 'handOn', 'handX', 'handY', 'backOn', 'backX', 'backY'] as const).forEach(k => { (out.bow as Record<string, unknown>)[k] = DEFAULT_ITEMS.bow[k] })
   if (ARPS.some(a => a.value === s.arp)) out[id].arp = s.arp
@@ -1391,6 +1396,8 @@ function applySavedItem(out: Record<ItemId, ItemDef>, id: ItemId, s: any, v: num
     const arcOf = (kind: BlowKind) => { const a = old[kind]; return typeof a === 'number' && Number.isFinite(a) ? a : out[id].combo.find(c => c.kind === kind)?.arc ?? out[id].meleeArc }
     const combo = cleanCombo(s.combo, arcOf) ?? (v >= 10 ? null : cleanCombo(out[id].combo.map(c => c.kind), arcOf))
     if (combo) out[id].combo = combo
+    const heavy = cleanCombo(s.heavyCombo, () => out[id].heavyArc)
+    if (heavy) out[id].heavyCombo = heavy
   }
   if (Array.isArray(s.rebateChain)) out[id].rebateChain = s.rebateChain.map(cleanTransform).filter((t: Transform | null): t is Transform => !!t).slice(0, CHAIN_MAX)
   { const sc = cleanScales(s.scales); if (sc) out[id].scales = sc }
@@ -1436,7 +1443,7 @@ const ITEMS_VERSION = 12
 // what the defaults file (and "Salvar no game") keeps of each item: every number and choice the Itens panel edits
 const ITEM_FILE_KEYS: (keyof ItemDef)[] = [...new Set<keyof ItemDef>([
   ...ITEM_PARAM_META.map(m => m.key), 'fireMode', 'pathShow', 'landShow', 'autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize', 'beam',
-  'gliss', 'sustain', 'legato', 'circular', 'tonicOnly', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
+  'gliss', 'sustain', 'legato', 'circular', 'tonicOnly', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyCombo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
 ])]
 /** The items a defaults file gives (the code's, with the file over them). */
 export function itemsOver(file: unknown): Record<ItemId, ItemDef> {

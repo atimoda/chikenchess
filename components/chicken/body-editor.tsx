@@ -12,11 +12,13 @@ import { ENEMY_VISUALS, type EnemyVisuals } from "@/lib/chicken/enemy-visuals"
 import { HUMAN_GAIT_LABEL, humanIdle, humanSolve, humanSpec, type HumanGaitId } from "@/lib/chicken/humanoid"
 import { LOOK_ART, type ChickenArtSet, type ChickenLook } from "@/lib/chicken/look-art"
 import { LOOK_UP_LIMIT, lookUpPivot, type LookUp } from "@/lib/chicken/look-up"
+import { MOVE_IDS, MOVEMENT_SPECIES, type BodyMove } from "@/lib/chicken/movement-editor"
 import { speciesParams } from "@/lib/chicken/species"
 import { msg, useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { FrameControls, PosePreview } from "./frame-editor"
 import { HUMANOID_VIEW, HumanoidControls, HumanoidPreview } from "./humanoid-editor"
+import { MovementControls, MovementPicker, MovementPreview, movementChanged } from "./movement-editor"
 import { RigPreview } from "./rig-preview"
 
 const EnemyPreview = dynamic(() => import("./enemy-preview"), { ssr: false })
@@ -46,7 +48,7 @@ function LookUpPreview({ cls, look, art, config, onChange }: {
   const person = art ? humanSpec(art) : LOOK_ART.person(look)
   const neck = person ? humanSolve(config.humanoid.skel[person.skel], humanIdle(person, 0)).neck : undefined
   const [x, y] = lookUpPivot(cls, current, neck)
-  const species = cls === "baby" ? "chick" : cls === "ken" ? "fox" : cls === "pig" ? "pig" : "chicken"
+  const species = cls === "hum" ? "human" : MOVEMENT_SPECIES[cls]
   const shift = person ? 0 : speciesParams(species, config.params, config.classes).legBend - 2
   const drag = useRef<{ start: DOMPoint; value: LookUp } | null>(null)
   const at = (e: React.PointerEvent<SVGGElement>) => new DOMPoint(e.clientX, e.clientY).matrixTransform(e.currentTarget.ownerSVGElement!.getScreenCTM()!.inverse())
@@ -104,8 +106,9 @@ export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: Chicken
   const [view, setView] = useState(HUMANOID_VIEW)
   const [pose, setPose] = useState<FramePose>("stand")
   const [up, setUp] = useState(false)
+  const [move, setMove] = useState<BodyMove>("walk")
   const human = cls === "hum", frames = view.tab === "frames", moving = view.tab === "moves"
-  const showUp = moving && (up || !human)
+  const showUp = moving && (human ? up : move === "lookUp")
   const { value, saved, update } = edit
   const h = value.humanoid, old = saved.humanoid
   const shown = useMemo(() => cls === "baby" || CLASS[variantClass(look.torso)] === cls ? look : LOOK_ART.breedLook(BREED[cls]), [look, cls])
@@ -117,9 +120,12 @@ export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: Chicken
     const inherit = pose !== "stand" && !saved.frames[cls].poses?.[pose] && !different(frameFor(f, cls, pose), frameFor(f, cls, "stand"))
     c.frames = inherit ? withFrame(f, cls, pose, null) : f
   }, "frames:" + cls + ":" + pose)
+  const movesChanged = (c: FrameClass) => c === "hum"
+    ? different(value.lookUp.hum, saved.lookUp.hum) || different([h.gaits, h.feel.mix, h.feel.landMix], [old.gaits, old.feel.mix, old.feel.landMix])
+    : MOVE_IDS.some(id => movementChanged(edit, c, id))
   const changed = {
     skel: human && different(h.skel, old.skel),
-    moves: different(setting, original) || (human && different([h.gaits, h.feel.mix, h.feel.landMix], [old.gaits, old.feel.mix, old.feel.landMix])),
+    moves: movesChanged(cls),
     faces: human && different([h.faces, h.feel.fallScare, h.feel.weakHp], [old.faces, old.feel.fallScare, old.feel.weakHp]),
     frames: different(value.frames[cls], saved.frames[cls]),
   }
@@ -128,18 +134,23 @@ export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: Chicken
       <div className="relative h-[32%] shrink-0 border-b border-primary/30 @xl:h-auto @xl:w-[260px] @xl:border-b-0 @xl:border-r">
         {enemies ? <EnemyPreview settings={value.enemyVisuals} /> : frames ? <PosePreview key={cls} cls={cls} pose={pose} look={shown} art={art} frames={value.frames} onChange={changeFrames} />
           : showUp ? <LookUpPreview key={cls} cls={cls} look={shown} art={art} config={value} onChange={setUpValue} />
+          : !human ? <MovementPreview key={cls} edit={edit} cls={cls} move={move} look={shown} art={art} />
           : <HumanoidPreview look={shown} view={view} tuning={h} />}
       </div>
       <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div role="radiogroup" aria-label={t("Classe")} className="flex gap-1 overflow-x-auto px-2.5 pt-2">
             {CLASSES.map(c => <button key={c} type="button" role="radio" aria-checked={!enemies && cls === c}
-              className={seg(!enemies && cls === c, different(value.frames[c], saved.frames[c]) || different(value.lookUp[c], saved.lookUp[c]) || (c === "hum" && different(h, old)))}
+              className={seg(!enemies && cls === c, different(value.frames[c], saved.frames[c]) || movesChanged(c) || (c === "hum" && different(h, old)))}
               onClick={() => {
                 setEnemies(false)
                 if (c === cls) return
                 setCls(c)
-                if (!frames) { setView({ ...view, tab: "moves" }); setUp(true) }
+                if (!frames) {
+                  setView({ ...view, tab: "moves" })
+                  if (c === "hum") setUp(move === "lookUp")
+                  else if (human && showUp) setMove("lookUp")
+                }
               }}>{c === "hum" ? t("Humanoide") : t(FRAME_LABEL[c])}</button>)}
             <button type="button" role="radio" aria-checked={enemies} onClick={() => setEnemies(true)}
               className={seg(enemies, different(value.enemyVisuals, saved.enemyVisuals))}>{t("Inimigos")}</button>
@@ -149,8 +160,9 @@ export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: Chicken
               {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={view.tab === id} disabled={!human && (id === "skel" || id === "faces")}
                 onClick={() => setView({ ...view, tab: id })} className={seg(view.tab === id, changed[id])}>{t(label)}</button>)}
             </nav>
-            {moving && <div role="radiogroup" aria-label={t("Movimento")} className="grid grid-cols-2 gap-1 px-4 pt-3 @lg:grid-cols-3">
-              {human && GAITS.map(id => <button type="button" role="radio" key={id} aria-checked={!up && view.gait === id}
+            {moving && !human && <MovementPicker edit={edit} cls={cls} move={move} onPick={setMove} />}
+            {moving && human && <div role="radiogroup" aria-label={t("Movimento")} className="grid grid-cols-2 gap-1 px-4 pt-3 @lg:grid-cols-3">
+              {GAITS.map(id => <button type="button" role="radio" key={id} aria-checked={!up && view.gait === id}
                 className={seg(!up && view.gait === id, different(h.gaits[id], old.gaits[id]))} onClick={() => { setView({ ...view, gait: id }); setUp(false) }}>{t(HUMAN_GAIT_LABEL[id])}</button>)}
               <button type="button" role="radio" aria-checked={showUp} onClick={() => setUp(true)} className={seg(showUp, different(setting, original))}>{t("Olhar para cima")}</button>
             </div>}
@@ -163,6 +175,7 @@ export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: Chicken
                     changed={setting[k] !== original[k]} onChange={n => setUpValue({ ...setting, [k]: n })} onReset={() => setUpValue({ ...setting, [k]: original[k] })} />)}
                 </div>
               </section>
+              : !human ? <MovementControls edit={edit} cls={cls} move={move} />
               : <HumanoidControls edit={{ value: h, saved: old, onChange: n => update(c => { c.humanoid = n }, "humanoid") }} view={view} onView={setView} look={shown} />}
           </>}
         </div>

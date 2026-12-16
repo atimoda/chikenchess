@@ -13,6 +13,46 @@ const body = { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx:
 const step = (c, over = {}) => c.step(0.016, body, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, { fire: false, firePressed: false, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0, ...over }, [], 1000, () => {})
 const names = c => c.inventory.map(o => o ? o.item : null)
 
+test('Config de Itens equips the existing stack without refilling or duplicating it', () => {
+  const c = createCombat()
+  step(c)
+  c.grant('maryjane')
+  c.give('pistol')
+  assert.equal(c.equipFromConfig('maryjane'), true)
+  assert.equal(c.held.item, 'maryjane')
+  assert.equal(c.held.ammo, 1)
+  assert.deepEqual(names(c), ['pistol', 'maryjane', null])
+  assert.equal(c.pickups.length, 0)
+})
+
+test('Config de Itens collects a fresh item and swaps the held one at the inventory limit', () => {
+  const c = createCombat()
+  c.setInventoryLimit(1)
+  step(c)
+  assert.equal(c.equipFromConfig('pistol'), true)
+  const pistol = c.held
+  assert.equal(pistol.ammo, ONE_SCALE.pistol.mag)
+  assert.equal(c.pickups.length, 0)
+  assert.equal(c.equipFromConfig('flute'), true)
+  assert.deepEqual(names(c), ['flute'])
+  assert.equal(c.held.item, 'flute')
+  assert.equal(c.pickups.length, 1)
+  assert.equal(c.pickups[0].owned, pistol)
+  assert.ok(c.pickups[0].noPick > 0)
+})
+
+test('Config de Itens respects category limits and leaves non-inventory items alone', () => {
+  const c = createCombat()
+  c.give('pistol')
+  c.step(0.016, { ...body, invLimits: [0, 1, 0] }, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, {
+    fire: false, firePressed: false, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0,
+  }, [], 1000, () => {})
+  for (const item of ['flute', 'peck', 'pedalharp', 'cage', 'piks']) assert.equal(c.equipFromConfig(item), false)
+  assert.equal(c.held.item, 'pistol')
+  assert.deepEqual(names(c), ['pistol', null])
+  assert.equal(c.pickups.length, 0)
+})
+
 test('number-row inventory shortcuts map 0 to the tenth item', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => inv.inventorySlotFromCode(`Digit${n}`)), [1, 2, 3, 4, 5, 6, 7, 8, 9])
   assert.equal(inv.inventorySlotFromCode('Digit0'), 10)

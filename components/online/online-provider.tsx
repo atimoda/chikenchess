@@ -14,6 +14,8 @@ import { msg, useT } from '@/lib/i18n'
 
 /* global Response, CustomEvent, Event, BroadcastChannel */
 
+const noticeActionClass = 'shrink-0 rounded-md border border-primary px-3 py-1 font-medium text-primary hover:bg-primary hover:text-[#05060c] disabled:opacity-50'
+
 export interface MigrationSummary {
   eggs: number
   points: number
@@ -62,7 +64,7 @@ export function useOnline(): OnlineContextValue {
 export function OnlineProvider({ children }: { children: ReactNode }) {
   const t = useT()
   const [user, setUser] = useState<User | null>(null)
-  const { notices, notify, dismiss } = useOnlineNotifications(user?.id || null)
+  const { notices, notify, dismiss, runAction } = useOnlineNotifications(user?.id || null)
   usePresenceBeat(user?.id || null)
   const [profile, setProfile] = useState<OnlineProfile | null>(null)
   const [loading, setLoading] = useState(onlineConfigured)
@@ -478,9 +480,14 @@ export function OnlineProvider({ children }: { children: ReactNode }) {
   return <OnlineContext.Provider value={value}>
     {children}
     <div aria-live="polite" aria-relevant="additions" className="pointer-events-none fixed inset-x-3 top-[max(1rem,env(safe-area-inset-top))] z-[340] mx-auto flex max-w-md flex-col gap-2">
-      {notices.map((notice) => <div key={notice.id} className="pointer-events-auto flex items-start gap-3 rounded-lg border border-primary/50 bg-[#101713] p-4 text-sm text-white shadow-lg">
-        <p className="min-w-0 flex-1 break-words">{notice.message}</p>
-        {notice.action && <a href={notice.action.href} onClick={() => dismiss(notice.id)} className="shrink-0 rounded-md border border-primary px-3 py-1 font-medium text-primary hover:bg-primary hover:text-[#05060c]">{notice.action.label}</a>}
+      {notices.map((notice) => <div key={notice.id} data-online-notice className="pointer-events-auto flex items-start gap-3 rounded-lg border border-primary/50 bg-[#101713] p-4 text-sm text-white shadow-lg">
+        <div className="min-w-0 flex-1 break-words">
+          <p>{notice.message}</p>
+          {notice.error && <p role="alert" className="mt-1 text-xs text-rose-200">{notice.error}</p>}
+        </div>
+        {notice.action && ('href' in notice.action
+          ? <a href={notice.action.href} onClick={() => dismiss(notice.id)} className={noticeActionClass}>{notice.action.label}</a>
+          : <button type="button" disabled={notice.pending} onClick={() => void runAction(notice)} className={noticeActionClass}>{notice.action.label}</button>)}
         <button type="button" aria-label={t('Fechar aviso')} className="shrink-0 text-white/60 hover:text-white" onClick={() => dismiss(notice.id)}><X className="size-4" /></button>
       </div>)}
     </div>

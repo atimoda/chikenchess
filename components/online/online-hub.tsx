@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
-import { ArrowLeft, Bot, Check, ChevronRight, Copy, DoorOpen, Dice5, Eye, EyeOff, Gamepad2, Globe2, Loader2, LogIn, MoreVertical, Music2, Plus, RefreshCw, Shuffle, Shirt, Trash2, UserPlus, Users, UserRound } from 'lucide-react'
+import { ArrowLeft, Bot, Check, ChevronRight, Copy, DoorOpen, Dice5, Eye, EyeOff, Gamepad2, Globe2, Loader2, LogIn, MoreVertical, Music2, Plus, RefreshCw, Shirt, Trash2, UserPlus, Users, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cities, getCityById, type CityData } from '@/lib/cities-data'
 import { isCityUnlocked, type PlayerProfile } from '@/lib/game-progression'
 import { getOnlineClient, ONLINE_CONFIGURATION_MESSAGE, onlineErrorMessage, onlineRpc, requireOnlineClient } from '@/lib/online/client'
-import type { GameAction, OnlineFriend, OnlineMatch, OnlineRoom, PublicRoom, RoomMember, RunningGame } from '@/lib/online/types'
+import type { GameAction, OnlineFriend, OnlineMatch, OnlineRoom, PublicRoom, RoomManagement, RoomMember, RoomRole, RunningGame } from '@/lib/online/types'
 import type { MatchPower } from '@/lib/chess-powers'
 import type { CreativeSession } from '@/lib/music/creative'
 import { replayMatch } from '@/lib/online/domain'
@@ -23,7 +23,7 @@ import { PiecesSVG } from '@/lib/chess-piece-svg'
 import { useOnline } from './online-provider'
 import { disposeLobbyAudio, playLobbyJoinSound, prepareLobbyAudio } from './lobby-audio'
 import styles from './online-hub.module.css'
-import { applyDirectoryChange, isAlreadyInRoom, mapLobbyRooms, roomArrivalNames, roomErrorMessage, startedRoomMatch, type DirectoryChange } from '@/lib/online/lobby-updates'
+import { applyDirectoryChange, isAlreadyInRoom, mapLobbyRooms, roomArrivalNames, roomErrorMessage, roomRoleLabel, roomSeatCount, startedRoomMatch, type DirectoryChange } from '@/lib/online/lobby-updates'
 import { ProfilePane } from './profile-pane'
 import { useRunningGames } from '@/hooks/use-running-games'
 import { useOnlineAvailability } from '@/hooks/use-online-availability'
@@ -196,7 +196,6 @@ export interface OnlineHubProps {
   createRequest?: { id: number; cityId: string } | null
   onCreateRequestHandled?: (id: number) => void
   /** Route the solo bot lobby into the selected campaign city. */
-  onCampaignCity?: (city: CityData) => void
 }
 
 const inputClass = 'h-10 min-w-0 rounded-md border border-white/20 bg-black/30 px-3 text-sm text-white outline-none focus:border-primary focus:ring-1 focus:ring-primary'
@@ -321,7 +320,7 @@ function KitSlide({ children, previous, delay = 0, className }: {
 type KitPreviewData = { cityId: string; kit: CreativeSession }
 
 function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKit, disabled, play, stop, cancelHover, confirmHover }: {
-  member: RoomMember
+  member: Pick<RoomMember, 'user_id' | 'city_id' | 'color'>
   identity: ReactNode
   unlockedCities?: CityData[]
   randomCities: CityData[]
@@ -333,6 +332,7 @@ function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKi
   const [randomExpanded, setRandomExpanded] = useState(false)
   const [preview, setPreview] = useState<(KitPreviewData & { previous?: KitPreviewData; delays: number[] }) | null>(null)
   const kit = preview?.kit
+  const isRandom = member.city_id === DEFAULT_CITY_ID
   const city = getCityById(preview?.cityId ?? member.city_id)
   const previousCity = preview?.previous && getCityById(preview.previous.cityId)
   const changing = Boolean(preview?.previous) || preview?.cityId !== member.city_id
@@ -363,35 +363,29 @@ function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKi
     const timer = window.setTimeout(() => setPreview(current => current === preview ? { ...current, previous: undefined } : current), 520)
     return () => window.clearTimeout(timer)
   }, [preview])
+  const rollChoices = randomCities.filter(candidate => candidate.id !== member.city_id)
+  const rollDisabled = disabled || (!isRandom && changing) || !rollChoices.length
   const rollKit = () => {
-    if (disabled || changing || !onChooseKit) return
-    const choices = randomCities.filter(candidate => candidate.id !== member.city_id)
-    if (choices.length) onChooseKit(choices[Math.floor(Math.random() * choices.length)].id)
+    if (rollDisabled || !onChooseKit) return
+    onChooseKit(rollChoices[Math.floor(Math.random() * rollChoices.length)].id)
   }
-  const rollRandomKit = () => {
-    if (disabled || !onChooseKit || !randomCities.length) return
-    onChooseKit(randomCities[Math.floor(Math.random() * randomCities.length)].id)
-  }
-  if (member.city_id === DEFAULT_CITY_ID) return <div className={styles.kitPreviewContainer}>
-    <div className={styles.kitPreviewTop}>
-      {identity}
-      <div className="ml-auto flex min-w-0 items-center gap-3">
-        <div className="flex min-h-14 min-w-0 flex-col justify-center text-right">
-          <p className="text-sm text-primary">{t('Random')}</p>
-          {unlockedCities && <button type="button" aria-expanded={randomExpanded} onClick={() => setRandomExpanded(value => !value)} className="mt-1 inline-flex items-center justify-end gap-1 text-xs text-white/55 hover:text-white"><ChevronRight aria-hidden="true" className={cn('size-3 transition-transform motion-reduce:transition-none', randomExpanded && 'rotate-90')} />{t('Select a kit')}</button>}
-        </div>
-        <button type="button" aria-label={t('Select a random kit')} title={t('Select a random kit')} disabled={disabled || !onChooseKit || !randomCities.length} onClick={rollRandomKit} className="group flex h-14 w-20 shrink-0 cursor-pointer items-center justify-center rounded border border-primary/30 bg-primary/10 text-primary transition-all hover:border-primary hover:bg-primary/20 hover:text-white hover:shadow-[0_0_10px_var(--primary)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"><Shuffle aria-hidden="true" className="size-6 transition-transform group-hover:rotate-90 motion-reduce:transition-none" /></button>
-      </div>
-    </div>
-    {randomExpanded && unlockedCities && <div className="mt-3 min-w-0 text-xs text-white/55">{unlockedCities.length ? <p className="leading-relaxed">{unlockedCities.map((unlockedCity, index) => <span key={unlockedCity.id}><button type="button" disabled={disabled} className="cursor-pointer text-left underline decoration-white/25 underline-offset-2 hover:text-primary focus-visible:text-primary disabled:cursor-default disabled:no-underline disabled:opacity-60" onClick={() => onChooseKit?.(unlockedCity.id)}>{unlockedCity.year} {unlockedCity.name}{index < unlockedCities.length - 1 ? ',' : ''}</button>{' '}</span>)}</p> : <p>{t('No campaign kits available.')}</p>}</div>}
-  </div>
-  if (!city) return <div className={styles.kitPreviewTop}>{identity}<p className="text-xs text-white/50">{t('Kit {id}', { id: member.city_id })}</p></div>
   return <div className={styles.kitPreviewContainer}>
-   <div className={styles.kitPreviewGrid} data-expanded={expanded}>
+   <div className={styles.kitPreviewGrid} data-expanded={!isRandom && Boolean(city) && expanded}>
     <div className={styles.kitPreviewTop}>
       {identity}
-      <div className="ml-auto flex min-w-0 items-center gap-2">
-        <button type="button" aria-expanded={expanded} onClick={() => { if (expanded) stop(previewOwner); setExpanded(value => !value) }} className={cn(styles.kitPreviewHeading, 'group cursor-pointer text-right')}>
+      <div className="ml-auto grid min-w-0 grid-cols-[minmax(0,1fr)_2rem] items-center gap-2">
+        {isRandom ? <div className={cn(styles.kitPreviewHeading, 'text-right')}>
+          <div className="min-w-0">
+            <p className="text-sm text-primary">{t('Random')}</p>
+            <div className="mt-1 flex min-h-4 justify-end">
+              {unlockedCities && <button type="button" aria-expanded={randomExpanded} onClick={() => setRandomExpanded(value => !value)} className="inline-flex items-center gap-1 text-xs text-white/55 hover:text-white"><ChevronRight aria-hidden="true" className={cn('size-3 shrink-0 transition-transform motion-reduce:transition-none', randomExpanded && 'rotate-90')} />{t('Select a kit')}</button>}
+            </div>
+          </div>
+          <span aria-hidden="true" className="relative grid h-14 w-20 place-items-center overflow-hidden rounded bg-white/10">
+            <img src="/cities/random-kit.jpg" alt="" className="absolute inset-0 size-full scale-110 object-cover brightness-50 blur-sm" />
+            <span className="relative text-2xl font-semibold text-white">?</span>
+          </span>
+        </div> : city ? <button type="button" aria-expanded={expanded} onClick={() => { if (expanded) stop(previewOwner); setExpanded(value => !value) }} className={cn(styles.kitPreviewHeading, 'group cursor-pointer text-right')}>
           <span className="flex min-h-14 min-w-0 flex-col justify-center">
             <KitSlide key={`title:${city.id}`} delay={preview?.delays[0]} previous={previousCity && <span style={{ color: previousCity.color }}>{previousCity.year} {previousCity.name}</span>} className="text-sm">
               <span style={{ color: city.color }}>{city.year} {city.name}</span>
@@ -401,11 +395,12 @@ function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKi
           <KitSlide key={`image:${city.id}`} delay={preview?.delays[2]} className="h-14 w-20 rounded" previous={previousCity && <img src={previousCity.image} alt="" className="h-14 w-20 object-cover" />}>
             <img src={city.image} alt="" className="h-14 w-20 object-cover" />
           </KitSlide>
-        </button>
-        {onChooseKit && <button type="button" aria-label={t('Select Random kit')} title={t('Roll another kit')} disabled={disabled || changing || !randomCities.some(candidate => candidate.id !== member.city_id)} onClick={rollKit} className="flex h-14 w-8 shrink-0 items-center justify-center rounded border border-white/20 text-white/65 hover:border-primary hover:text-primary disabled:opacity-50"><Dice5 aria-hidden="true" className="size-4" /></button>}
+        </button> : <p className="text-right text-xs text-white/50">{t('Kit {id}', { id: member.city_id })}</p>}
+        {onChooseKit && <button type="button" aria-label={t('Select a random kit')} title={t('Select a random kit')} disabled={rollDisabled} onClick={rollKit} className="flex h-14 w-full items-center justify-center rounded border border-white/20 text-white/65 hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary disabled:opacity-50"><Dice5 aria-hidden="true" className="size-4" /></button>}
       </div>
     </div>
-    <div className={styles.kitInstrumentReveal} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}>
+    {isRandom && randomExpanded && unlockedCities && <div className="mt-3 min-w-0 text-xs text-white/55">{unlockedCities.length ? <p className="leading-relaxed">{unlockedCities.map((unlockedCity, index) => <span key={unlockedCity.id}><button type="button" disabled={disabled} className="cursor-pointer text-left underline decoration-white/25 underline-offset-2 hover:text-primary focus-visible:text-primary disabled:cursor-default disabled:no-underline disabled:opacity-60" onClick={() => onChooseKit?.(unlockedCity.id)}>{unlockedCity.year} {unlockedCity.name}{index < unlockedCities.length - 1 ? ',' : ''}</button>{' '}</span>)}</p> : <p>{t('No campaign kits available.')}</p>}</div>}
+    {!isRandom && city && <div className={styles.kitInstrumentReveal} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}>
       <div className={styles.kitInstrumentList}>
         {kit?.pieces.filter(piece => piece.color === member.color).map((piece, index) => <button
           key={piece.origin}
@@ -440,8 +435,33 @@ function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKi
           </KitSlide>
         </button>)}
       </div>
-    </div>
+    </div>}
    </div>
+  </div>
+}
+
+function LobbyRoleControl({ name, role, bot = false, disabled, onChoose, onRemove }: {
+  name: string
+  role: RoomRole
+  bot?: boolean
+  disabled: boolean
+  onChoose: (role: RoomRole) => void
+  onRemove?: () => void
+}) {
+  const t = useT()
+  return <div className="flex flex-wrap items-center gap-2 text-xs">
+    <select
+      aria-label={t('Lobby role for {name}', { name })}
+      className="min-w-0 rounded border border-white/20 bg-[#101713] px-1.5 py-1 text-white/80 focus:border-primary disabled:opacity-50"
+      value={role}
+      disabled={disabled}
+      onChange={event => onChoose(event.currentTarget.value as RoomRole)}
+    >
+      <option value="w">{t('White')}</option>
+      <option value="b">{t('Black')}</option>
+      {!bot && <option value="observer">{t('Observer')}</option>}
+    </select>
+    {onRemove && <button type="button" aria-label={t('Remove {name} from lobby', { name })} className="rounded px-1 py-1 text-white/55 hover:text-rose-200 focus-visible:outline focus-visible:outline-1 disabled:opacity-50" disabled={disabled} onClick={onRemove}>{t('Remove')}</button>}
   </div>
 }
 
@@ -773,7 +793,7 @@ function PresenceDot({ online }: { online: boolean }) {
   return <span role="img" aria-label={label} title={label} className={cn('size-2 shrink-0 rounded-full', online ? 'bg-emerald-400' : 'bg-white/30')} />
 }
 
-export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, open, onOpenChange, initialTab, showLaunchers = true, launcherContainer, showMapRooms = false, createRequest, onCreateRequestHandled }: OnlineHubProps) {
+export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChange, initialTab, showLaunchers = true, launcherContainer, showMapRooms = false, createRequest, onCreateRequestHandled }: OnlineHubProps) {
   const t = useT()
   const { configured, user, ensureGuest, refreshProfile, openLogin, notify } = useOnline()
   const documentVisible = useDocumentVisible()
@@ -788,8 +808,6 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
   const [rooms, setRooms] = useState<PublicRoom[]>([])
   const [refreshingRooms, setRefreshingRooms] = useState(false)
   const [room, setRoom] = useState<OnlineRoom | null>(null)
-  const [botInserted, setBotInserted] = useState(false)
-  const [botReady, setBotReady] = useState(false)
   const [serverKitCatalog, setServerKitCatalog] = useState<string[] | null>(null)
 
   useEffect(() => {
@@ -903,8 +921,6 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
       if (!roomActionPending.current) setBusy(null)
       matched.current = null
       setStartedMatch(null)
-      setBotInserted(false)
-      setBotReady(false)
     }
     identityRef.current = user?.id || null
   }, [user?.id, applyRoom])
@@ -945,15 +961,26 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
     const generation = roomGeneration.current
     const revision = ++roomRefreshRevision.current
     const next = await onlineRpc<OnlineRoom>('online_room', { p_action: 'get', p_code: current.code })
-    if (isCurrent() && revision === roomRefreshRevision.current && generation === roomGeneration.current && roomRef.current?.id === current.id) applyRoom(next)
-  }, [applyRoom])
+    if (!isCurrent() || revision !== roomRefreshRevision.current || generation !== roomGeneration.current || roomRef.current?.id !== current.id) return
+    if (next.status === 'open' && current.members.some(member => member.user_id === identityRef.current) && !next.members.some(member => member.user_id === identityRef.current)) {
+      roomGeneration.current += 1
+      applyRoom(null)
+      setLobbyOpen(false)
+      setTab('rooms')
+      setOpen(true)
+      setError(t('The host removed you from the lobby.'))
+      return
+    }
+    applyRoom(next)
+  }, [applyRoom, setOpen, t])
 
   useEffect(() => {
     if (!configured || !user?.id || inviteCode || roomRef.current) return
     let active = true
     const generation = roomGeneration.current
     void onlineRpc<OnlineRoom | null>('online_room', { p_action: 'get', p_code: null }).then((next) => {
-      if (active && generation === roomGeneration.current && !roomRef.current && next?.status === 'open') applyRoom(next)
+      const observing = next?.status === 'playing' && next.members.some(member => member.user_id === user.id && member.color === null)
+      if (active && generation === roomGeneration.current && !roomRef.current && (next?.status === 'open' || observing)) applyRoom(next)
     }).catch((cause) => { if (active) setError(onlineErrorMessage(cause)) })
     return () => { active = false }
   }, [configured, user?.id, inviteCode, applyRoom])
@@ -1015,6 +1042,7 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
     const update = () => { if (active) void refreshRoom(() => active).catch((cause) => { if (active) setError(onlineErrorMessage(cause)) }) }
     const channel = online.channel(`lobby:${room.id}:${user?.id}:${++roomChannelSequence}`, { config: { postgres_changes_options: { wait: true } } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'online_rooms', filter: `id=eq.${room.id}` }, update)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'online_room_removals', filter: `user_id=eq.${user?.id}` }, update)
       .subscribe((status) => {
         if (!active) return
         if (status === 'SUBSCRIBED') {
@@ -1056,7 +1084,7 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
       let joinError: unknown = null
       const isMember = next.members.some((member) => member.user_id === current.id)
       if (isMember) autoJoinedInvite.current = inviteRoomCode
-      else if (autoJoinedInvite.current !== inviteRoomCode && next.status === 'open' && next.members.length < 2) {
+      else if (autoJoinedInvite.current !== inviteRoomCode && next.status === 'open') {
         try {
           await refreshProfile()
           if (!active || identityRef.current !== current.id || generation !== roomGeneration.current) return
@@ -1075,16 +1103,16 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
       setOpen(false)
       setLobbyOpen(true)
       if (joinError && !next.members.some((member) => member.user_id === current.id)) setError(roomErrorMessage(joinError) || onlineErrorMessage(joinError))
-      else if (!isMember && autoJoinedInvite.current !== inviteRoomCode && next.status === 'open' && next.members.length >= 2) setError(roomErrorMessage(new Error('ROOM_FULL')))
     })().catch((cause) => { if (active) setError(roomErrorMessage(cause) || onlineErrorMessage(cause)) }).finally(() => { if (active) setBusy(null) })
     return () => { active = false }
   }, [inviteCode, configured, user?.id, ensureGuest, refreshProfile, applyRoom])
 
-  const roomAction = useCallback(async (action: 'create' | 'join' | 'leave' | 'kit' | 'ready' | 'cancel-ready' | 'visibility', roomCode?: string, cityId = DEFAULT_CITY_ID, isPublic = true) => {
+  const roomAction = useCallback(async (action: 'create' | 'join' | 'leave' | 'kit' | 'ready' | 'cancel-ready' | 'visibility' | RoomManagement, roomCode?: string, cityId = DEFAULT_CITY_ID, isPublic = true) => {
     if (roomActionPending.current || busy) return false
+    const kind = typeof action === 'string' ? action : 'manage'
     roomActionPending.current = true
-    if (action === 'create' || action === 'join') prepareLobbyAudio()
-    setBusy(action)
+    if (kind === 'create' || kind === 'join') prepareLobbyAudio()
+    setBusy(kind)
     setError(null)
     setNotice(null)
     let actor = identityRef.current
@@ -1108,13 +1136,20 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
       await refreshProfile()
       if (identityRef.current !== actor || generation !== roomGeneration.current) return false
       const code = (roomCode ?? roomRef.current?.code)?.trim().toUpperCase() || null
-      const next = action === 'cancel-ready'
-        ? await onlineRpc<OnlineRoom | null>('online_room_cancel_ready', { p_code: code })
-        : await onlineRpc<OnlineRoom | null>('online_room', { p_action: action, p_code: code, p_public: isPublic, p_city_id: cityId })
+      const next = typeof action !== 'string'
+        ? await onlineRpc<OnlineRoom>('online_room_manage', {
+          p_code: code,
+          p_action: action.action,
+          p_member: 'member' in action ? action.member : null,
+          p_role: 'role' in action ? action.role : null,
+        })
+        : kind === 'cancel-ready'
+          ? await onlineRpc<OnlineRoom | null>('online_room_cancel_ready', { p_code: code })
+          : await onlineRpc<OnlineRoom | null>('online_room', { p_action: action, p_code: code, p_public: isPublic, p_city_id: cityId })
       if (identityRef.current !== actor || generation !== roomGeneration.current) return false
       roomGeneration.current += 1
-      applyRoom(action === 'leave' ? null : next)
-      if (action === 'leave') {
+      applyRoom(kind === 'leave' ? null : next)
+      if (kind === 'leave') {
         setLobbyOpen(false)
         setTab('rooms')
         setShowDirectory(true)
@@ -1127,9 +1162,9 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
       return true
     } catch (cause) {
       if (identityRef.current !== actor || generation !== roomGeneration.current) return false
-      if ((action === 'join' || action === 'create') && roomRef.current) {
+      if ((kind === 'join' || kind === 'create') && roomRef.current) {
         await refreshRoom().catch(() => {})
-      } else if (action === 'create' && isAlreadyInRoom(cause) && configured && actor) {
+      } else if (kind === 'create' && isAlreadyInRoom(cause) && configured && actor) {
         // A map request can arrive before the membership recovery effect.
         // Show the occupied room as well as the server's creation conflict.
         await onlineRpc<OnlineRoom | null>('online_room', { p_action: 'get', p_code: null }).then((existing) => {
@@ -1198,56 +1233,13 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
   const actionError = error && <p role="alert" className="rounded-md border border-rose-400/25 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</p>
   const ownMember = room?.members.find((member) => member.user_id === user?.id)
   const mapLobbies = mapLobbyRooms(rooms, room, user?.id ?? null)
-  const activeBot = Boolean(botInserted && room?.status === 'open' && room.members.length === 1 && ownMember && ownMember.user_id === room.host_id)
-  const canInsertBot = Boolean(onCampaignCity && room?.status === 'open' && room.members.length === 1 && ownMember && ownMember.user_id === room.host_id && !activeBot)
-  useEffect(() => {
-    if (botInserted && (!room || room.status !== 'open' || room.members.length !== 1 || !ownMember || ownMember.user_id !== room.host_id)) setBotInserted(false)
-  }, [botInserted, room, ownMember])
-  useEffect(() => {
-    if (!activeBot) { setBotReady(false); return }
-    setBotReady(false)
-    const timer = window.setTimeout(() => setBotReady(true), 2000)
-    return () => window.clearTimeout(timer)
-  }, [activeBot, room?.id])
-
+  const bot = room?.bot
+  const playingSeats = room ? roomSeatCount(room) : 0
+  const canManageParticipants = Boolean(room?.status === 'open' && ownMember?.user_id === room.host_id)
   const inviteLink = room && typeof window !== 'undefined' ? `${window.location.origin}/?room=${encodeURIComponent(room.code)}` : ''
   const copyInvite = async () => {
     try { await navigator.clipboard.writeText(inviteLink); setNotice(t('Invitation link copied.')) }
     catch { setNotice(t('Could not copy the invitation link in this browser.')) }
-  }
-  const insertBot = () => {
-    if (!canInsertBot) {
-      setError(t('A campaign bot can only be added to an empty room that you host.'))
-      return
-    }
-    setError(null)
-    setNotice(null)
-    setBotReady(false)
-    setBotInserted(true)
-  }
-  const removeBot = () => {
-    setBotInserted(false)
-    setBotReady(false)
-    setError(null)
-  }
-  const readyAction = async () => {
-    if (!ownMember || !room) return
-    if (!activeBot) { void roomAction(ownMember.ready ? 'cancel-ready' : 'ready'); return }
-    if (!botReady) return
-    const city = ownMember.city_id === DEFAULT_CITY_ID
-      ? cities[Math.floor(Math.random() * cities.length)]
-      : getCityById(ownMember.city_id)
-    if (!city || !onCampaignCity) {
-      setError(t('A city kit is required to start the campaign with the bot.'))
-      return
-    }
-    if (await roomAction('leave')) {
-      setBotInserted(false)
-      setBotReady(false)
-      setLobbyOpen(false)
-      setOpen(false)
-      onCampaignCity(city)
-    }
   }
   const tabs: Array<{ id: OnlineHubTab; label: string; icon: typeof Globe2 }> = [
     { id: 'rooms', label: t('Lobbies'), icon: Globe2 },
@@ -1310,7 +1302,7 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
               {t('Public lobbies')}
           </button>
         </h2>
-        {mapLobbies.entries.length > 0 && <div className={styles.mapRoomList}>{mapLobbies.entries.slice(0, 5).map(entry => <button key={entry.code} type="button" aria-label={entry.code === mapLobbies.ownCode ? t('Abrir seu lobby') : t('Entrar na sala de {name}', { name: entry.creator_name })} className={cn(styles.mapButton, styles.mapRoom, styles.mapPublicRoom, entry.code === mapLobbies.ownCode && styles.mapOwnRoom)} disabled={entry.code !== mapLobbies.ownCode && (Boolean(busy) || entry.players >= 2)} onClick={() => { if (entry.code === mapLobbies.ownCode) { setOpen(false); setLobbyOpen(true) } else { setTab('rooms'); setOpen(true); setShowDirectory(false); void roomAction('join', entry.code) } }}>
+        {mapLobbies.entries.length > 0 && <div className={styles.mapRoomList}>{mapLobbies.entries.slice(0, 5).map(entry => <button key={entry.code} type="button" aria-label={entry.code === mapLobbies.ownCode ? t('Abrir seu lobby') : t('Entrar na sala de {name}', { name: entry.creator_name })} className={cn(styles.mapButton, styles.mapRoom, styles.mapPublicRoom, entry.code === mapLobbies.ownCode && styles.mapOwnRoom)} disabled={entry.code !== mapLobbies.ownCode && Boolean(busy)} onClick={() => { if (entry.code === mapLobbies.ownCode) { setOpen(false); setLobbyOpen(true) } else { setTab('rooms'); setOpen(true); setShowDirectory(false); void roomAction('join', entry.code) } }}>
           <span className="flex min-w-0 items-center justify-between gap-2"><span className="min-w-0 flex-1"><span className="block break-words">{entry.creator_name}</span><span className={entry.code === mapLobbies.ownCode ? 'block opacity-70' : 'block text-white/50'}>{t('1v1 casual')} · {entry.players}/2</span></span><LogIn aria-hidden="true" className="size-4 shrink-0" /></span>
         </button>)}</div>}
         {mapLobbies.entries.length > 5 && <button type="button" className={styles.mapButton} onClick={() => launch('rooms')}>{t('Ver todas')}</button>}
@@ -1367,7 +1359,7 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
               {room && <Button variant="ghost" className="h-11 w-full border border-white/20 bg-transparent text-white/65 hover:border-primary hover:!bg-transparent hover:text-primary dark:hover:!bg-transparent" onClick={() => { setOpen(false); setLobbyOpen(true) }}>{t('My lobby')}</Button>}
             </div>
             <div className="flex items-center justify-between text-xs text-white/45"><span>{connected ? t('Live public lobbies') : loading ? t('Loading lobbies…') : t('Reconnecting…')}</span><button type="button" aria-label={t('Refresh lobbies')} aria-busy={refreshingRooms} disabled={refreshingRooms} onClick={refreshRoomsManually}><RefreshCw className={cn('size-3.5', refreshingRooms && 'animate-spin')} /></button></div>
-            <div className="space-y-2 ">{loading && !rooms.length ? <p role="status" className="py-6 text-center text-sm text-white/45">{t('Loading lobbies…')}</p> : rooms.length ? rooms.map((entry) => <div key={entry.code} className="flex items-center justify-between gap-3 rounded-md border border-white/15 bg-black/20 p-3"><div><p className="break-words text-sm">{entry.creator_name}</p><p className="text-xs text-white/45">{t('1v1 casual')} · {entry.players}/2 · <span className="font-mono">{shortRoomCode(entry.code)}</span></p></div><Button size="sm" disabled={Boolean(busy) || entry.players >= 2} onClick={() => void roomAction('join', entry.code)}>{t('Join')}<LogIn aria-hidden="true" className="size-4" /></Button></div>) : <p className="rounded-md border border-dashed border-white/15 py-6 text-center text-sm text-white/45">{t('No public lobbies are open. Create the first one.')}</p>}</div>
+            <div className="space-y-2 ">{loading && !rooms.length ? <p role="status" className="py-6 text-center text-sm text-white/45">{t('Loading lobbies…')}</p> : rooms.length ? rooms.map((entry) => <div key={entry.code} className="flex items-center justify-between gap-3 rounded-md border border-white/15 bg-black/20 p-3"><div><p className="break-words text-sm">{entry.creator_name}</p><p className="text-xs text-white/45">{t('1v1 casual')} · {entry.players}/2 · <span className="font-mono">{shortRoomCode(entry.code)}</span></p></div><Button size="sm" disabled={Boolean(busy)} onClick={() => void roomAction('join', entry.code)}>{t('Join')}<LogIn aria-hidden="true" className="size-4" /></Button></div>) : <p className="rounded-md border border-dashed border-white/15 py-6 text-center text-sm text-white/45">{t('No public lobbies are open. Create the first one.')}</p>}</div>
             {directoryError && <p role="alert" className="text-sm text-rose-200">{directoryError}</p>}
             {actionError}<form className="space-y-2 pt-4" onSubmit={(event) => { event.preventDefault(); void roomAction('join', code) }}><label htmlFor="online-room-code" className="sr-only">{t('Lobby ID')}</label><div className="flex flex-wrap gap-2"><input id="online-room-code" className={`${inputClass} flex-1 font-mono uppercase`} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder={t('Lobby ID')} maxLength={32} required /><Button type="submit" variant="outline" className="border-white/20 bg-transparent" disabled={Boolean(busy) || !code.trim()}>{t('Join by ID')}</Button></div></form>
           </div>}
@@ -1376,7 +1368,9 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
       </DialogContent>}
     </Dialog>
     <Dialog modal={false} open={lobbyOpen && Boolean(room)} onOpenChange={setLobbyOpen}>
-      {lobbyOpen && room && <DialogContent floating closeOnInteractOutside style={{ maxWidth: room.status === 'closed' ? 'calc(100% - 2rem)' : '52rem', width: room.status === 'closed' ? 'fit-content' : undefined }} className={cn('border-primary/30 bg-[#101713] text-[#dfe8df]', styles.responsiveContent, flash && styles.joinFlash, room.status === 'closed' && 'p-0')} closeLabel={t('Close lobby')}>
+      {lobbyOpen && room && <DialogContent floating closeOnInteractOutside onInteractOutside={event => {
+        if (event.target instanceof Element && event.target.closest('[data-online-notice]')) event.preventDefault()
+      }} style={{ maxWidth: room.status === 'closed' ? 'calc(100% - 2rem)' : '52rem', width: room.status === 'closed' ? 'fit-content' : undefined }} className={cn('border-primary/30 bg-[#101713] text-[#dfe8df]', styles.responsiveContent, flash && styles.joinFlash, room.status === 'closed' && 'p-0')} closeLabel={t('Close lobby')}>
         <DialogHeader className={cn(room.status === 'closed' ? 'sr-only' : cn('flex-row items-center gap-2', ownMember ? 'pr-[4.25rem]' : 'pr-10'))}>
           <DialogTitle className="sr-only">{t('Lobby {code}', { code: shortRoomCode(room.code) })}</DialogTitle>
           {room.status !== 'closed' && <>
@@ -1390,25 +1384,85 @@ export function OnlineHub({ playerProfile, onMatch, onCampaignCity, inviteCode, 
           <Button size="sm" variant="link" className="text-white/55" onClick={() => { roomGeneration.current += 1; applyRoom(null); setLobbyOpen(false); setTab('rooms'); setOpen(true) }}><ArrowLeft />{t('Back to lobbies')}</Button>
         </div> : <div className="space-y-4">
           <div className="space-y-3">
-            {room.members.map((member) => <div key={member.user_id} className="space-y-3 border-b border-white/10 py-3 last:border-b-0">
-              <KitPreview key={member.user_id} randomCities={randomCities} member={member} identity={<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2"><div className="flex min-w-0 flex-1 items-start gap-2">{member.user_id !== user?.id && ownMember && <AddFriendButton iconOnly targetCode={member.profile.code} />}<span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-xl leading-none">🐔</span><div className="min-w-0 flex-1"><p className="min-w-0 break-words text-sm font-medium">{member.profile.display_name}{member.user_id === user?.id ? ` ${t('(you)')}` : ''}</p><p className="text-[11px] text-white/45">{member.color === 'w' ? t('White') : t('Black')} · {member.profile.code}</p></div></div>{member.ready && <span className="inline-flex items-center gap-1 text-xs text-primary"><Check aria-hidden="true" className="size-3.5 text-[#39ff14]" />{t('Ready')}</span>}</div>} unlockedCities={member.user_id === user?.id ? unlockedCities : undefined} disabled={Boolean(busy) || room.status !== 'open'} onChooseKit={member.user_id === user?.id && room.status === 'open' ? (cityId) => void roomAction('kit', room.code, cityId) : undefined} play={playKitInstrument} stop={stopKitInstrument} cancelHover={cancelKitHover} confirmHover={confirmKitHover} />
-            </div>)}
-            {activeBot && <div className={cn('space-y-3 rounded-md border p-3', botReady ? 'border-primary/35 bg-primary/15' : 'border-white/15 bg-black/20')}>
-              <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex min-w-0 flex-1 items-start gap-2"><Bot aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" /><div className="min-w-0 flex-1"><p className="min-w-0 break-words text-sm font-medium">{t('Campaign bot')}</p><p className="text-[11px] text-white/45">{t('Uses your kit in the campaign')}</p></div></div><div className="flex items-center gap-2"><button type="button" className="cursor-pointer text-xs text-white/55 underline decoration-white/25 underline-offset-2 hover:text-white disabled:cursor-default disabled:opacity-50" disabled={Boolean(busy)} onClick={removeBot}>{t('Remove')}</button><span role="status" aria-live="polite" className={cn('inline-flex items-center gap-1 text-xs', botReady ? 'text-primary' : 'text-white/40')}>{botReady && <Check aria-hidden="true" className="size-3.5 text-[#39ff14]" />}{botReady ? t('Ready') : t('Choosing a kit')}</span></div></div>
+            {room.members.map(member => {
+              const isOwn = member.user_id === user?.id
+              const identity = <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                {!isOwn && ownMember && <AddFriendButton iconOnly targetCode={member.profile.code} />}
+                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-xl leading-none">🐔</span>
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-medium">{member.profile.display_name}{isOwn ? ` ${t('(you)')}` : ''}</p>
+                  <p className="text-[11px] text-white/45">{!canManageParticipants && `${roomRoleLabel(member.color, t)} · `}{member.profile.code}</p>
+                </div>
+                {canManageParticipants && <LobbyRoleControl
+                  name={member.profile.display_name}
+                  role={member.color ?? 'observer'}
+                  disabled={Boolean(busy)}
+                  onChoose={role => void roomAction({ action: 'role', member: member.user_id, role })}
+                  onRemove={isOwn ? undefined : () => void roomAction({ action: 'remove', member: member.user_id })}
+                />}
+                {member.ready && <span className="inline-flex items-center gap-1 text-xs text-primary"><Check aria-hidden="true" className="size-3.5 text-[#39ff14]" />{t('Ready')}</span>}
+              </div>
+              return <div key={member.user_id} className="border-b border-white/10 py-3 last:border-b-0">
+                {member.color === null ? identity : <KitPreview
+                  member={{ ...member, color: member.color }}
+                  identity={identity}
+                  randomCities={randomCities}
+                  unlockedCities={isOwn ? unlockedCities : undefined}
+                  disabled={Boolean(busy) || room.status !== 'open'}
+                  onChooseKit={isOwn && room.status === 'open' ? cityId => void roomAction('kit', room.code, cityId) : undefined}
+                  play={playKitInstrument}
+                  stop={stopKitInstrument}
+                  cancelHover={cancelKitHover}
+                  confirmHover={confirmKitHover}
+                />}
+              </div>
+            })}
+            {bot && <div className="border-b border-white/10 py-3">
+              <KitPreview
+                member={{ user_id: 'bot', ...bot }}
+                identity={<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                  <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-primary"><Bot className="size-4" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm font-medium">{t('Bot')}</p>
+                    {!canManageParticipants && <p className="text-[11px] text-white/45">{roomRoleLabel(bot.color, t)}</p>}
+                  </div>
+                  {canManageParticipants && <LobbyRoleControl
+                    name={t('Bot')}
+                    role={bot.color}
+                    bot
+                    disabled={Boolean(busy)}
+                    onChoose={role => { if (role !== 'observer') void roomAction({ action: 'bot-role', role }) }}
+                    onRemove={() => void roomAction({ action: 'remove-bot' })}
+                  />}
+                  <span className="inline-flex items-center gap-1 text-xs text-primary"><Check aria-hidden="true" className="size-3.5 text-[#39ff14]" />{t('Ready')}</span>
+                </div>}
+                randomCities={randomCities}
+                play={playKitInstrument}
+                stop={stopKitInstrument}
+                cancelHover={cancelKitHover}
+                confirmHover={confirmKitHover}
+              />
             </div>}
             <div className="space-y-2 rounded-md border border-dashed border-white/15 p-4 text-center">
-              {!activeBot && room.members.length < 2 && <p className="text-sm text-white/40">{t('Waiting for another player')} · {room.members.length}/2</p>}
+              {playingSeats < 2 && <p className="text-sm text-white/40">{t('Waiting for another player')} · {playingSeats}/2</p>}
               <div className="flex flex-wrap items-start justify-center gap-2">
                 <div className="flex flex-col items-center gap-1"><Button size="sm" variant="ghost" className="text-white hover:!bg-blue-950/80 hover:!text-white focus-visible:!bg-blue-950/80 focus-visible:!text-white" onClick={() => void copyInvite()}><Copy aria-hidden="true" />{t('Invite a friend')}</Button>{notice && <p role="status" className="text-xs text-primary">{notice}{notice === t('Invitation link copied.') && <span className="mt-1 block text-primary">{t('Send to your friend')}</span>}</p>}</div>
-                <Button size="sm" variant="ghost" disabled={!canInsertBot} className="text-white hover:!bg-blue-950/80 hover:!text-white focus-visible:!bg-blue-950/80 focus-visible:!text-white" onClick={insertBot}><Bot aria-hidden="true" />{activeBot ? t('Bot inserted') : t('Insert Bot')}</Button>
+                {canManageParticipants && !bot && <Button size="sm" variant="ghost" disabled={Boolean(busy) || playingSeats === 2} className="text-white hover:!bg-blue-950/80 hover:!text-white focus-visible:!bg-blue-950/80 focus-visible:!text-white" onClick={() => void roomAction({ action: 'insert-bot' })}><Bot aria-hidden="true" />{t('Insert Bot')}</Button>}
               </div>
-              {activeBot && ownMember?.city_id === DEFAULT_CITY_ID && <p className="text-xs text-white/40">{t('Random selects the same kit for you and the bot when the campaign starts.')}</p>}
             </div>
           </div>
           {actionError}
           {room.status === 'playing' && <p className="text-sm text-white/60">{t('This lobby is already in a game.')}</p>}
-          {ownMember && room.status === 'playing' && room.match_id && <Button className="w-full" onClick={() => { setLobbyOpen(false); onMatch(room.match_id!) }}><LogIn />{t('Return to game')}</Button>}
-          {ownMember ? room.status === 'open' && <div className="flex items-center justify-between gap-3"><Button size="sm" variant="ghost" disabled={Boolean(busy)} className="text-white/55 hover:text-white" onClick={() => void roomAction('leave')}><ExitRoomIcon />{t('Exit')}</Button><Button variant={ownMember.ready ? 'outline' : 'default'} className={cn('h-11 w-40 shrink-0 justify-center px-2', ownMember.ready && 'border-primary/45 bg-transparent text-primary/75 hover:bg-transparent hover:text-primary')} disabled={Boolean(busy) || (activeBot ? !botReady : room.members.length !== 2)} onClick={() => void readyAction()}>{busy === 'ready' || busy === 'cancel-ready' || busy === 'leave' ? <Loader2 className="animate-spin" /> : <Check />}{ownMember.ready ? t('Cancel ready') : t('I’m ready!')}</Button></div> : <div className="flex items-center justify-between gap-3">{room.status === 'open' && <Button className="h-11 flex-1" disabled={Boolean(busy) || room.members.length >= 2} onClick={() => void roomAction('join', room.code)}><DoorOpen />{t('Join lobby')}</Button>}<Button size="sm" variant="ghost" className="text-white/55" onClick={() => { roomGeneration.current += 1; applyRoom(null); setLobbyOpen(false); setTab('rooms'); setOpen(true) }}><ArrowLeft />{t('Back to lobbies')}</Button></div>}
+          {ownMember ? <div className="flex items-center justify-between gap-3">
+            {(room.status === 'open' || ownMember.color === null) && <Button size="sm" variant="ghost" disabled={Boolean(busy)} className="text-white/55 hover:text-white" onClick={() => void roomAction('leave')}><ExitRoomIcon />{t('Exit')}</Button>}
+            {room.status === 'playing' && room.match_id && <Button className="ml-auto" onClick={() => { setLobbyOpen(false); onMatch(room.match_id!) }}><LogIn />{ownMember.color === null ? t('Watch game') : t('Return to game')}</Button>}
+            {room.status === 'open' && ownMember.color !== null && <Button variant={ownMember.ready ? 'outline' : 'default'} className={cn('h-11 w-40 shrink-0 justify-center px-2', ownMember.ready && 'border-primary/45 bg-transparent text-primary/75 hover:bg-transparent hover:text-primary')} disabled={Boolean(busy) || (!ownMember.ready && playingSeats !== 2)} onClick={() => void roomAction(ownMember.ready ? 'cancel-ready' : 'ready')}>
+              {busy === 'ready' || busy === 'cancel-ready' ? <Loader2 className="animate-spin" /> : <Check />}{ownMember.ready ? t('Cancel ready') : t('I’m ready!')}
+            </Button>}
+          </div> : <div className="flex items-center justify-between gap-3">
+            {room.status === 'open' && <Button className="h-11 flex-1" disabled={Boolean(busy)} onClick={() => void roomAction('join', room.code)}><DoorOpen />{t('Join lobby')}</Button>}
+            <Button size="sm" variant="ghost" className="text-white/55" onClick={() => { roomGeneration.current += 1; applyRoom(null); setLobbyOpen(false); setTab('rooms'); setOpen(true) }}><ArrowLeft />{t('Back to lobbies')}</Button>
+          </div>}
         </div>}
       </DialogContent>}
     </Dialog>

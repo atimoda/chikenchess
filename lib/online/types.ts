@@ -19,6 +19,13 @@ export interface RoomMember {
   ready: boolean;
   profile: OnlineProfile;
 }
+export type RoomRole = OnlineColor | "observer";
+export type RoomParticipant = Omit<RoomMember, "color"> & { color: OnlineColor | null };
+export type RoomManagement =
+  | { action: "role"; member: string; role: RoomRole }
+  | { action: "remove"; member: string }
+  | { action: "bot-role"; role: OnlineColor }
+  | { action: "insert-bot" | "remove-bot" };
 export interface OnlineRoom {
   id: string;
   code: string;
@@ -26,7 +33,8 @@ export interface OnlineRoom {
   status: "open" | "playing" | "closed";
   host_id: string;
   match_id: string | null;
-  members: RoomMember[];
+  members: RoomParticipant[];
+  bot?: { color: OnlineColor; city_id: string } | null;
 }
 export interface PublicRoom {
   /** Missing from older backends, which then only refresh the whole list. */
@@ -123,9 +131,12 @@ export interface OnlineMatch {
   members: RoomMember[];
   rematch_id: string | null;
   context_city_id?: string;
+  bot_color?: OnlineColor | null;
+  observing?: boolean;
 }
 export type MatchCommand =
   | { kind: "board-music"; patch: Partial<BoardMusicSettings> }
+  | { kind: "bot-turn" }
   | {
       kind: "move";
       from: Square;

@@ -149,7 +149,9 @@ test('two blows of the same direction can cover different angles', () => {
 })
 
 test('the default combos keep the arcs the blows had before each one had its own', () => {
-  const arcs = id => DEFAULT_ITEMS[id].combo.map(s => `${s.kind}:${s.arc}`).join()
+  const code = loadTs('lib/pigchicken/items.ts').itemsOver({})
+  assert.deepEqual(DEFAULT_ITEMS.passagua.combo, require('../data/pigchicken/default-items.json').passagua.combo)
+  const arcs = id => code[id].combo.map(s => `${s.kind}:${s.arc}`).join()
   assert.equal(arcs('wing'), 'down:120,up:120,flat:120,spin:360')
   assert.equal(arcs('pistol'), 'down:110,up:110,flat:110,spin:360')
   assert.equal(arcs('bat'), 'down:150,up:150,flat:200,spin:360')
@@ -448,4 +450,16 @@ test('Golpe desenhado: it always strikes, even with a new item at her feet, and 
   step(c, { melee: true, meleePath: swing.drawnPath(drawn(0, 120, 0.2)) }); run(c, 0.5)
   step(c, { melee: true })
   assert.equal(c.swing.combo, 0, 'the combo starts over after a drawn blow')
+})
+
+test('a straight drag towards the shoulder is a sketch, resting or trembling is a click', () => {
+  const draw = x => swing.sketchPath([{ t: 0, a: 0, x: 100, y: 0 }, { t: 0.1, a: 0, x, y: 0 }], 100)
+  assert.equal(draw(99), null)
+  const path = draw(40)
+  assert.deepEqual(path.r, [1, 0.4])
+  assert.equal(swing.pathPoint(path, 0.05).r, 0.7)
+  const c = createCombat()
+  step(c, { melee: true, meleePath: path })
+  assert.equal(c.swing.path, path)
+  assert.equal(swing.pathTrail({ ...c.swing, t: 0.1 }).radii[1], 0.4)
 })

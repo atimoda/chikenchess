@@ -4,7 +4,7 @@ import { msg, t as tr } from '../i18n'
 import { PECK_CONTACT, peckPose, type Peck, type PeckPose } from './peck'
 import { ACT_HOLD_MS, swingAct, type NetAct } from './net-acts'
 import { importItems, ITEM_TAKE_WAIT, ownedIn, type NetItemIn, type cleanDrops } from './net-items'
-import { DRAWN_RECOVER, SWING_PHASES, announceComboBlow, blowKind, nextCombo, pathAngle, pathAngles, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, type Swing, type SwingPath } from './swing'
+import { DRAWN_RECOVER, SWING_PHASES, announceComboBlow, blowKind, nextCombo, comboBlow, pathPoints, pathAngle, pathAngles, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, type Swing, type SwingPath } from './swing'
 import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule, type Transform } from './transforms'
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
@@ -26,7 +26,7 @@ import { CHEST_BOX, CHEST_GLOW, chestBlock, rollLoot, type ChestBlock, type Ches
 import { emitFireworkEvent, queueFireworkBurst } from './firework-bus'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
 import { BILL_FLY, PIKS_PILE_MAX, PIKS_REWARD, addPiks, burstBills, cleanEnemyPiks, cleanPiks, enemyDrop, launchBill, newPurse, rewardPiles, stepBillFly, stepPikFlights, stepPurse, tearBag, type BillFly, type EnemyPiks, type PikFlight, type Purse } from './piks'
-import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isKey, isMineItem, isPiks, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
+import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isInventoryItem, isKey, isMineItem, isPiks, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
 import { pitchOctave } from './items'
 import { factoryTune, tonicNote, tuneSemis } from './vuvuzela'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
@@ -345,6 +345,7 @@ export type Body = { x: number; y: number; face: number; scale: number; grounded
 export type FrameInput = {
   fire: boolean; firePressed: boolean; melee: boolean; throwHeld: boolean; throwReleased: boolean
   // with melee: the Golpe desenhado let go in this frame (the move the wing makes); none: a plain blow of the combo
+  heavyPath?: SwingPath | null
   meleePath?: SwingPath | null
   reload: boolean; pick: number; slot: number // pick: +1 / -1 cycles; slot: 1-based exact slot (keys, bar, wheel), 0 none
   groupPick?: ItemGroup | null // Próximo instrumento / arma / utilitário: the next item of that group
@@ -562,7 +563,7 @@ export function createCombat() {
     return false
   }
   // the combo: which blow of the sequence came last and how long ago the last swing ended (s)
-  let swingCombo = 0, swingGap = Infinity
+  let lastStrong = false, swingCombo = 0, swingGap = Infinity
   // music: the beat and the harmony, the instruments' sound, the arpeggio's place, the violin's beam, the harp's glissando
   const music = createConductor()
   // a note's expression: the item's "Vibrato natural" and, on an instrument whose voice is the Synth, its patch
@@ -1121,7 +1122,7 @@ export function createCombat() {
   // the other browsers' blows and pecks that reach this browser's players (Dano entre jogadores): each lands once, when
   // its time comes (t: s since it arrived), on the players here in its sector (a peck: along its cone, stopped by the
   // ground and the walls)
-  type RemoteBlow = { pid?: number; peck: boolean; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
+  type RemoteBlow = { path?: SwingPath; struck?: Set<string>; pid?: number; peck: boolean; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
   const remoteBlows: RemoteBlow[] = []
   // where the current player's step leaves from (her shoulder): a blow that starts in it tells the others
   let stepOrigin = { x: 0, y: 0 }
@@ -1235,12 +1236,13 @@ export function createCombat() {
       return
     }
     for (const a of blastActors) {
-      if (!a.id || (b.pid !== undefined && alliedNet(a.id, b.pid))) continue
+      if (!a.id || b.struck?.has(a.id) || (b.pid !== undefined && alliedNet(a.id, b.pid))) continue
       const cx = (a.box.l + a.box.r) / 2, cy = (a.box.t + a.box.b) / 2, half = (a.box.r - a.box.l) / 2
       const dx = cx - b.x, dy = cy - b.y, dist = Math.hypot(dx, dy) - half
       let diff = Math.atan2(dy, dx) - b.angle
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
       if (dist > b.reach || (Math.abs(diff) > b.arc / 2 && dist > 10)) continue
+      b.struck?.add(a.id)
       hurtPlayer(a, b.damage, Math.sign(dx || 1) * b.push, cx - Math.sign(dx) * half, cy)
     }
   }
@@ -1248,7 +1250,11 @@ export function createCombat() {
     for (let i = remoteBlows.length - 1; i >= 0; i--) {
       const b = remoteBlows[i]
       b.t += dt
-      if (b.t >= b.at) { remoteBlows.splice(i, 1); landRemoteBlow(b, ctx) }
+      if (b.path) {
+        sweepSketch(b.path, b.t - dt, Math.min(b.t, b.at), b.reach, (angle, arc, reach) =>
+          landRemoteBlow({ ...b, angle, arc: arc + SWEEP_PAD, reach }, ctx))
+      }
+      if (b.t >= b.at) { remoteBlows.splice(i, 1); if (!b.path) landRemoteBlow(b, ctx) }
     }
   }
   // melee: a blow (Golpe, the staffs' blows) or a Bicada, the only hits a Gongo, a Jukebox or a Vitrola answer to
@@ -1816,7 +1822,7 @@ export function createCombat() {
   type Loadout = {
     peck: Peck | null; peckPrep: number; peckCool: number
     inv: Owned[]; cur: number; cooldown: number; burstLeft: number; reloadT: number; bloom: number; meleeCool: number; kick: number
-    throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; aimAngle: number; pumpT: number; swing: Swing | null; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
+    throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; aimAngle: number; pumpT: number; swing: Swing | null; lastStrong: boolean; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
     beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null; beamHeld: Held | null; beamMidi: number; arpStep: number; arpIdle: number; phraseBase: number
     glissLast: number; glissSteps: number; hover: Pickup | null; hoverOwned: Pickup | null; lastBody: Body | null; consumption: Consumption; effects: Effect[]; cages: Owned[]; cageDeny: number; cageArm: number | null; fireDeny: number
     trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; stance: Stance | null; seatJump: number; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
@@ -1872,11 +1878,11 @@ export function createCombat() {
   // the walls of the world and the top of the sky the camera shows (the Parquinho keeps it up to date)
   let soulAir: SoulAir | null = null
   const save = (): Loadout => ({
-    peck, peckPrep, peckCool, inv: inv.slice(), cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, swingCombo, swingGap, heavyItem, heavyT,
+    peck, peckPrep, peckCool, inv: inv.slice(), cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT,
     beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint,
   })
   const blank = (): Loadout => ({
-    peck: null, peckPrep: 0, peckCool: 0, inv: [], cur: 0, cooldown: 0, burstLeft: 0, reloadT: 0, bloom: 0, meleeCool: 0, kick: 0, throwT: 0, throwAngle: 0, throwItem: null, throwVoid: false, chargeT: 0, prevFire: false, fireHeldItem: null, fireResume: null, aimAngle: 0, pumpT: 0, swing: null, swingCombo: 0, swingGap: Infinity, heavyItem: null, heavyT: 0,
+    peck: null, peckPrep: 0, peckCool: 0, inv: [], cur: 0, cooldown: 0, burstLeft: 0, reloadT: 0, bloom: 0, meleeCool: 0, kick: 0, throwT: 0, throwAngle: 0, throwItem: null, throwVoid: false, chargeT: 0, prevFire: false, fireHeldItem: null, fireResume: null, aimAngle: 0, pumpT: 0, swing: null, lastStrong: false, swingCombo: 0, swingGap: Infinity, heavyItem: null, heavyT: 0,
     beam: null, beamHeld: null, beamMidi: 0, arpStep: 0, arpIdle: 0, phraseBase: 0, glissLast: 0, glissSteps: 0, hover: null, hoverOwned: null, lastBody: null, consumption: null, effects: [], cages: [], cageDeny: 0, cageArm: null, fireDeny: 0, trem: newTremolo(), tremBend: 0, tremReach: null, aimReach: 1, aimKind: 'none', stance: 'idle', seatJump: 0, harp: newHarp(), stringAims: null, kit: newKit(), seated: null, aimPoint: null,
   })
   function useLoadout(id: string) {
@@ -1884,7 +1890,7 @@ export function createCombat() {
     loadouts.set(active, save())
     const l = loadouts.get(id) ?? blank()
     inv.splice(0, inv.length, ...l.inv)
-    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint } = l)
+    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint } = l)
     active = id
   }
 
@@ -3101,7 +3107,7 @@ export function createCombat() {
   function foeInBlow(origin: { x: number; y: number }, wing: boolean, scale: number) {
     const d = wing ? bareDef() : def()
     const order = d.combo.length ? d.combo : DEFAULT_COMBO
-    const step = order[Math.max(0, nextCombo(swingCombo, swingGap, d.comboWindow, order.length)) % order.length]
+    const step = order[Math.max(0, nextCombo(lastStrong ? -1 : swingCombo, swingGap, d.comboWindow, order.length)) % order.length]
     const arc = blowKind(step.kind, aimAngle) === 'spin' ? Math.PI * 2 : step.arc * DEG
     const reach = d.meleeRange * step.reach + (wing ? 0 : d.length * scale * step.reach)
     return targets.some(t => {
@@ -3142,26 +3148,24 @@ export function createCombat() {
       const a = path ? pathAngle(path, 0) : aimAngle
       color = tones(d, a).color(path ? tones(d, a).note() : strum(d))
     }
-    if (path) { drawnSwing(d, wing, scale, path, color); return }
     // the strong blow: its own numbers, and the charge stretches its reach and makes the staff and its air bigger
     const far = strong ? 1 + (Math.max(1, d.heavyReachMax) - 1) * heavy : 1, size = strong ? 1 + (Math.max(1, d.heavySizeMax) - 1) * heavy : 1
-    // blows in a row follow the item's combo (by default down, up, horizontal, a full spin), each with its own
-    // arc, duration, block and reach. Down comes clockwise facing right. A blow "relative to the aim" goes up when
-    // she aims above the horizon and down otherwise. The strong blow is always the same move and starts the combo over
-    const order = d.combo.length ? d.combo : DEFAULT_COMBO
-    swingCombo = strong ? -1 : nextCombo(swingCombo, swingGap, d.comboWindow, order.length)
-    const step = order[Math.max(0, swingCombo) % order.length]
-    const kind = blowKind(strong ? d.heavyKind : step.kind, aimAngle)
-    const arc = kind === 'spin' ? Math.PI * 2 : (strong ? d.heavyArc : step.arc) * DEG
+    const order = strong ? (d.heavyCombo.length ? d.heavyCombo : [comboBlow(d.heavyKind, d.heavyArc)]) : d.combo.length ? d.combo : DEFAULT_COMBO
+    const window = strong ? d.heavyComboWindow : d.comboWindow
+    swingCombo = path ? -1 : nextCombo(lastStrong === strong ? swingCombo : -1, swingGap, window, order.length)
+    lastStrong = strong
+    const step = path ? comboBlow('down', 0) : order[swingCombo]
+    const kind = blowKind(step.kind, aimAngle)
+    const arc = kind === 'spin' ? Math.PI * 2 : step.arc * DEG
     const face = Math.cos(aimAngle) >= 0 ? 1 : -1
     // the combo blow's reach multiplies the whole reach (wing and item); the wing stretches by the same share
-    const mult = strong ? 1 : step.reach
+    const mult = step.reach
     const range = (strong ? d.heavyRange : d.meleeRange) * far * mult
     // an item in the wing rides on its tip: the blow reaches its length further
     const reach = range + (wing ? 0 : d.length * scale * size * mult)
     // the item's interval and the blow's own block both hold the next blow, counted from this one's start
-    meleeCool = strong ? d.heavyCooldown : Math.max(d.meleeCooldown, step.cooldown)
-    const time = Math.max(0.02, strong ? d.heavyTime : d.meleeTime * step.time), trailTime = Math.max(0.05, strong ? d.heavyTrailTime : d.trailTime)
+    meleeCool = Math.max(strong ? d.heavyCooldown : d.meleeCooldown, step.cooldown)
+    const time = path ? pathEnd(path) + DRAWN_RECOVER : Math.max(0.02, (strong ? d.heavyTime : d.meleeTime) * step.time), trailTime = Math.max(0.05, strong ? d.heavyTrailTime : d.trailTime)
     swing = {
       angle: aimAngle, arc, range, reach, t: 0, time, wing,
       dir: kind === 'up' ? -face : face, kind, combo: Math.max(0, swingCombo), hitAt: swingHitAt(time), hit: false, hits: 0,
@@ -3172,31 +3176,41 @@ export function createCombat() {
       item: wing ? null : held() ?? null, damage: strong ? d.heavyDamage : d.meleeDamage, push: strong ? d.heavyPush : d.meleePush, durability: d.durability > 0, name: d.name,
       ...(strong ? { heavy: true, charge: heavy, size } : {}),
     }
-    if (netOn) netActs.push({ who: active, act: swingAct(swing, -1, stepOrigin) })
-    swingGap = 0
-    // the Itens panel's combo window bar (only while it is open): the window counts once the move and the block end
-    if (active === 'p1') announceComboBlow(() => ({ busy: Math.max(time, meleeCool), window: strong ? 0 : d.comboWindow }))
-  }
-  // the Golpe desenhado: the wing makes the drawn move at the drawn speed, with the item's own reach and damage, and
-  // hits what it passes when it passes (sweepPath). It is no blow of the combo (the next one starts the combo over)
-  // and holds the next blow by the item's interval
-  function drawnSwing(d: ItemDef, wing: boolean, scale: number, path: SwingPath, color: string) {
-    const range = d.meleeRange, reach = range + (wing ? 0 : d.length * scale)
-    const end = pathEnd(path), time = end + DRAWN_RECOVER, trailTime = Math.max(0.05, d.trailTime)
-    const lo = Math.min(...path.a), hi = Math.max(...path.a)
-    meleeCool = d.meleeCooldown
-    swingCombo = -1
-    swing = {
-      angle: (lo + hi) / 2, arc: Math.min(Math.PI * 2, hi - lo), range, reach, t: 0, time, wing,
-      dir: path.a[path.a.length - 1] >= path.a[0] ? 1 : -1, kind: 'down', combo: 0, hitAt: 0, hit: false, hits: 0,
-      life: Math.max(time, end + trailTime), impacts: [], seed: Math.random(),
-      trail: { width: d.trailWidth, color, time: trailTime, wisps: Math.round(d.trailWisps), opacity: d.trailOpacity },
-      item: wing ? null : held() ?? null, damage: d.meleeDamage, push: d.meleePush, durability: d.durability > 0, name: d.name,
-      path, struck: new Set(), note: null,
+    if (path) {
+      const lo = Math.min(...path.a), hi = Math.max(...path.a)
+      swing.angle = (lo + hi) / 2
+      swing.arc = Math.min(Math.PI * 2, hi - lo)
+      swing.dir = path.a[path.a.length - 1] >= path.a[0] ? 1 : -1
+      swing.hitAt = 0
+      swing.life = Math.max(time, pathEnd(path) + trailTime)
+      swing.path = path
+      swing.struck = new Set()
+      swing.note = null
     }
     if (netOn) netActs.push({ who: active, act: swingAct(swing, -1, stepOrigin) })
     swingGap = 0
-    if (active === 'p1') announceComboBlow(() => ({ busy: Math.max(time, meleeCool), window: 0 }))
+    if (active === 'p1') announceComboBlow(() => ({ busy: Math.max(time, meleeCool), window: path ? 0 : window, ...(strong ? { heavy: true } : {}) }))
+  }
+  // Short sectors along each straight segment keep a folded path from hitting the outside of the fold.
+  function sweepSketch(path: SwingPath, t0: number, t1: number, reach: number, sweep: (angle: number, arc: number, radius: number) => void) {
+    const points = pathPoints(path, t0, t1)
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i]
+      const count = Math.max(1, Math.ceil(Math.abs(b.a - a.a) / 0.08))
+      const x = Math.cos(a.a) * a.r, y = Math.sin(a.a) * a.r
+      const dx = Math.cos(b.a) * b.r - x, dy = Math.sin(b.a) * b.r - y
+      let prev = a.a, radius = a.r
+      for (let j = 1; j <= count; j++) {
+        const u = x + dx * j / count, v = y + dy * j / count
+        const r = Math.hypot(u, v), delta = Math.atan2(v * Math.cos(prev) - u * Math.sin(prev), u * Math.cos(prev) + v * Math.sin(prev))
+        if (Math.abs(delta) > Math.PI / 2) {
+          sweep(prev, 0, reach * radius)
+          sweep(prev + delta, 0, reach * r)
+        } else sweep(prev + delta / 2, Math.abs(delta), reach * Math.max(radius, r))
+        prev += delta
+        radius = r
+      }
+    }
   }
   // the Golpe desenhado from t0 to now: what the wing passed is hit (each thing once), the notes coming in its way are
   // rebated and an instrument plays each note of its fan as the wing reaches it, with the blow's strum. When the move
@@ -3205,9 +3219,13 @@ export function createCombat() {
     const end = pathEnd(path)
     if (sw.hit) return
     const t1 = Math.min(sw.t, end), { lo, hi } = pathSpan(path, t0, t1)
-    const seg = { angle: (lo + hi) / 2, arc: hi - lo + SWEEP_PAD }
-    strike(sw, origin, seg)
-    rebateNotes(sw, origin, seg)
+    const sweep = (angle: number, arc: number, reach: number) => {
+      const seg = { angle, arc: arc + SWEEP_PAD, reach }
+      strike(sw, origin, seg)
+      rebateNotes(sw, origin, seg)
+    }
+    if (path.r) sweepSketch(path, t0, t1, sw.reach, sweep)
+    else sweep((lo + hi) / 2, hi - lo, sw.reach)
     const own = sw.item as Owned | null
     if (own && own === held() && items[own.item].instrument) {
       const d = def()
@@ -4339,7 +4357,7 @@ export function createCombat() {
       const h = held(), d = h ? items[h.item] : bareDef()
       if (!d.pointClick || seated) return null
       const order = d.combo.length ? d.combo : DEFAULT_COMBO
-      const step = order[Math.max(0, nextCombo(swingCombo, swingGap, d.comboWindow, order.length)) % order.length]
+      const step = order[Math.max(0, nextCombo(lastStrong ? -1 : swingCombo, swingGap, d.comboWindow, order.length)) % order.length]
       return d.meleeRange * step.reach + (h ? d.length * scale * step.reach : 0)
     },
     get puffs() { return puffs as readonly Puff[] },
@@ -4533,6 +4551,20 @@ export function createCombat() {
     def,
     // an item's sheet (names and numbers for the bar and the wheel)
     item(id: ItemId): ItemDef { return items[id] },
+    // Equip the carried copy first. A new item follows Pegar without creating a pickup in the shared world.
+    equipFromConfig(item: ItemId) {
+      if (!lastBody || seated || !isInventoryItem(item) || lastBody.state.startsWith('portal')) return false
+      const slot = inv.findIndex(o => o.item === item)
+      if (slot >= 0) { equip(slot); return true }
+      const { x, y } = lastBody
+      const room = shotRooms.get(active)?.id
+      const p: Pickup = { id: nextId++, owned: fresh(item), x, y, resting: true, vy: 0, noPick: 0, room }
+      if (!canTake(p)) return false
+      if (pickUp(p)) return true
+      if (!swapFits(item)) return false
+      swapIn(p)
+      return true
+    },
     // creative mode / tests: put an item straight into the inventory (in its group's place) and hold it
     give(item: ItemId) {
       if (item === 'peck' || item === 'wing') return
@@ -4653,7 +4685,7 @@ export function createCombat() {
         // with its place and damage, it may reach the players here (Dano entre jogadores); a few at a time at most
         if (a.ox !== undefined && a.oy !== undefined && a.dm && remoteBlows.length < 32) {
           if (a.k === 'pk') remoteBlows.push({ pid, peck: true, t: 0, at: a.tm * PECK_CONTACT, x: a.ox, y: a.oy, angle: a.a, arc: a.ar ?? 0, reach: a.r, damage: a.dm, push: a.pu ?? 0 })
-          else remoteBlows.push({ pid, peck: false, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
+          else remoteBlows.push({ pid, ...(a.pt?.[2] ? { path: { t: a.pt[0], a: a.pt[1], r: a.pt[2] }, struck: new Set<string>() } : {}), peck: false, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
         }
         const at = netBodies.find(b => b.pid === pid)
         if (at && at.x > view.l - 200 && at.x < view.r + 200 && heard++ < 2) sounds.push({ kind: 'swing', item: null })
@@ -5155,7 +5187,7 @@ export function createCombat() {
         else if (input.firePressed && !heavyCancel && !input.melee && !input.throwHeld) { heavyItem = BARE; heavyT = 0 }
         else if (heavyItem === BARE && input.fire) { if (meleeCool <= 0) heavyT += dt }
         else if (heavyItem === BARE) {
-          if (meleeCool <= 0 && canSwing(true)) melee(true, body.scale, Math.min(1, heavyT / staffCharge(bd)))
+          if (meleeCool <= 0 && canSwing(true)) melee(true, body.scale, Math.min(1, heavyT / staffCharge(bd)), bd.drawnFollow ? input.heavyPath : null)
           heavyItem = null; heavyT = 0
         }
       } else if (!h) {
@@ -5196,7 +5228,7 @@ export function createCombat() {
           // one that comes back is thrown instead (the Martelo de Thor); the Corrente-gancho throws its hook
           if (sd.grapple) throwHook(h, sd, opts.throwOrigin ?? origin, Math.min(1, heavyT / staffCharge(sd)), { boxes, groundY })
           else if (sd.returnThrow) launch(h, sd, opts.throwOrigin ?? origin, Math.min(1, heavyT / staffCharge(sd)))
-          else if (meleeCool <= 0 && canSwing(false)) { if (!blowsLeft(h, sd)) dryBlow(h, sd); else melee(false, body.scale, Math.min(1, heavyT / staffCharge(sd))) }
+          else if (meleeCool <= 0 && canSwing(false)) { if (!blowsLeft(h, sd)) dryBlow(h, sd); else melee(false, body.scale, Math.min(1, heavyT / staffCharge(sd)), sd.drawnFollow ? input.heavyPath : null) }
           heavyItem = null; heavyT = 0
         }
       } else if (items[h.item].instrument && scaleOf(h, items[h.item]).id === 'drums') {

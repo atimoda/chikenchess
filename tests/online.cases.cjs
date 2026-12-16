@@ -1,8 +1,26 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { loadTs } = require('./helpers/music.cjs')
-const { createMatchState, applyMatchCommand: command, replayMatch, matchPosition, parseMatchCommand } = loadTs('lib/online/domain.ts')
+const { createMatchState, applyMatchCommand: command, applyLobbyBotTurn, replayMatch, matchPosition, parseMatchCommand } = loadTs('lib/online/domain.ts')
 const move = (s, c, from, to, reward) => command(s, c, { kind: 'move', from, to, ...(reward ? { analysis: { position: matchPosition(s), best: [{ uci: from + to, score: reward === 'worst' ? -101 : 0 }], worst: [{ uci: from + to, score: -101 }] } } : {}) })
+
+test('the lobby bot can open as white or respond as black and advances the same powered move history', () => {
+  const original = createMatchState()
+  assert.throws(() => applyLobbyBotTurn(original, 'b', 0), /not the bot/)
+  assert.throws(() => command(original, 'w', { kind: 'bot-turn' }), /chooses its own move/)
+  const white = applyLobbyBotTurn(original, 'w', 0)
+  assert.equal(white.actions[0].color, 'w')
+  assert.equal(replayMatch(white).game.turn(), 'b')
+  assert.deepEqual(original.actions, [])
+
+  let powered = move(original, 'w', 'e2', 'e4')
+  powered.eggs.b = 3
+  powered = command(powered, 'b', { kind: 'power', power: 'shield', square: 'e4' })
+  const next = applyLobbyBotTurn(powered, 'b', 0)
+  assert.equal(next.actions.at(-1).color, 'b')
+  assert.equal(replayMatch(next).game.turn(), 'w')
+  assert.deepEqual(next.actions.slice(0, -1), powered.actions)
+})
 
 test('Either player can change shared root, scale and harmony on either turn without changing the board or economy', () => {
   for (const turn of ['w', 'b']) {

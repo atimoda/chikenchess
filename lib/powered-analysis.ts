@@ -45,6 +45,25 @@ function positionScore(game: Chess, powers: MatchPower[]): number {
 
 function uci(move: Move): string { return `${move.from}${move.to}${move.promotion ?? ''}` }
 
+/** A bounded choice for the online bot using the same powered position scoring. */
+export function pickPoweredBotMove(game: Chess, powers: MatchPower[]): Move | undefined {
+  const side = game.turn() === 'w' ? 1 : -1
+  let best: Move | undefined
+  let bestScore = -Infinity
+  for (const candidate of game.moves({ verbose: true })) {
+    const next = clonePoweredChess(game, powers)
+    const move = next.move(candidate)
+    const remaining = advanceMatchPowers(powers, move, next, next.history().length)
+    setPoweredChessPowers(next, remaining)
+    const score = side * positionScore(next, remaining)
+    if (score > bestScore) {
+      best = candidate
+      bestScore = score
+    }
+  }
+  return best
+}
+
 function continuationScore(game: Chess, powers: MatchPower[], remainingPlies: number, count: () => void, cancelled: () => boolean): number {
   if (cancelled()) { count(); return positionScore(game, powers) }
   const available = availableMoves(game, powers)

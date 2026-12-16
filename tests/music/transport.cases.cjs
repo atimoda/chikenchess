@@ -84,6 +84,20 @@ test('audio tempo map integrates ramps exactly and preserves phase when interrup
  assert.ok(Math.abs(t.cycleAt(t.timeAt(7))-7)<1e-8)
 })
 
+test('after a stalled render the next beat still plays in the same bar', async () => {
+  const { MusicTransport } = loadTs('lib/music/transport.ts'), api = await strudel()
+  let now = 0
+  const notes = []
+  const transport = new MusicTransport({ getTime: () => now, latency: .1, onBoundary() {}, onError(error) { throw error }, onTrigger: hap => notes.push(Number(hap.whole.begin)) })
+  try {
+    await transport.setPattern(api.note('60*4'))
+    await transport.start()
+    now = .97
+    transport.tick()
+    assert.deepEqual(notes, [0, .5])
+  } finally { transport.stop() }
+})
+
 test('seeking preserves Pause, repeats downbeats and carries the remaining BPM ramp', async () => {
  const {MusicTransport}=loadTs('lib/music/transport.ts'),api=await strudel();let now=0
  const attacks=[]

@@ -697,7 +697,7 @@ function CreativeEditor() {
 
   const transportWidget = <fieldset disabled={!ready || busy} className={styles.widgetFieldset}>
     <section className={styles.transport} aria-label={tr('Session controls')}>
-      <button className={styles.primary} onClick={() => { if (playing) stop(); else setPlaying(true) }} aria-pressed={playing}>
+      <button className={styles.primary} onClick={() => { if (playing) stop(); else { music.unlock(); setPlaying(true) } }} aria-pressed={playing}>
         {playing ? <Pause size={17} /> : <Play size={17} />}{playing ? tr('Pause') : tr('Play')}
       </button>
       <div className={styles.transportKnob}><span>{tr('Volume')}</span><Knob label={tr('Volume')} hideLabel value={session.volume} min={0} max={1} step={0.01} onChange={volume => setSession(s => ({ ...s, volume }))} /></div>
@@ -914,7 +914,8 @@ function CreativeEditor() {
           : palette(opposite(side), 'end')}</div>
         <div ref={boardRef} className={styles.board} style={boardShape(study)} role="group" aria-label={tr('Creative board')} aria-busy={!music.auditionReady}>
           <BoardResizeHandles enabled={boardResize.enabled} onStart={boardResize.startResize} onResizeBy={boardResize.resizeBy} onCancel={boardResize.cancelResize} />
-          <fieldset className={styles.boardReadyGate} disabled={!music.auditionReady} onMouseDownCapture={music.unlock}>
+          <fieldset className={styles.boardReadyGate} disabled={!music.auditionReady} onMouseDownCapture={music.unlock}
+            onPointerUpCapture={event => { if (event.pointerType !== 'mouse') music.unlock() }}>
           <ChessgroundBoard
             key={`${side}-${rows}-${columns}-${inMatch ? fen : 'edit'}`}
             game={boardGame}

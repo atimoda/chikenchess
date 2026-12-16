@@ -9,7 +9,15 @@ const RECENT = [
     date: '15/12/2026',
     title: 'Partidas de estudo no Criativo, cartas Freeze e Shield arrastáveis com prévia segurada e voo até a casa escolhida, Crossfader vertical ao lado do tabuleiro por padrão (com opção Posição do Crossfader nas Preferências), seis novas skins artísticas da Chi no Vestiário, novo impulso nos saltos, novos brinquedos dinâmicos de Parquinho com Peso por boneco e borda preta uniforme nos limites do Pátio',
     groups: [
+      { title: 'Lobby · Kits', items: [
+        'As fotos e os títulos dos kits ficam alinhados entre jogadores e bot. Kits em Aleatório mostram uma foto com “?” e o dado de sorteio mantém o mesmo tamanho após a escolha.',
+        'O bot mostra a foto e os instrumentos do kit que vai usar na campanha, com a mesma prévia dos jogadores.',
+      ] },
+      { title: 'Amigos', items: [
+        'Quem recebe um pedido de amizade vê um aviso com o nome de quem enviou e pode aceitar ali mesmo, sem fechar o lobby.',
+      ] },
       { title: 'Criativo · Partida', items: [
+        'O áudio volta na próxima nota disponível quando a interface demora a responder. Play e o toque no tabuleiro também ajudam a liberar o som no navegador.',
         'Monte uma posição, escolha de quem é a vez e ligue o bot para jogar. Dá para trocar o tipo e a dificuldade, desligá-lo para voltar à edição ou convidar um amigo por link.',
         'Escolha de 3 a 8 linhas e colunas de forma independente. Inverter lado gira o tabuleiro e troca as equipes. Redefinir traz de volta o tabuleiro 8×8 com as 32 peças nas casas iniciais.',
       ] },
@@ -22,12 +30,17 @@ const RECENT = [
         'Nova opção Posição do Crossfader nas Preferências da partida (campanha, online e Mesa de chickenchess no Pátio), escolhendo entre Ao lado do tabuleiro (padrão) e Mixer.',
         'Em Ao lado do tabuleiro, o crossfader aparece na vertical imediatamente à esquerda da barra de chance ocupando toda a altura do tabuleiro (com espectrograma vertical ao fundo, clique para Play/Pause, duplo clique para centralizar e sincronização pela chance) e deixa de ser exibido dentro do widget Mixer.',
       ] },
+      { title: 'Pátio · Golpes', items: [
+        'Ao arrastar e soltar, a ponta do item acompanha o desenho, inclusive nos golpes carregados. A opção “Golpe acompanha trajetória desenhada” vem ligada em Itens.',
+        'Configure separadamente o combo de golpes rápidos e o de golpes fortes. Um clique sem arraste usa a sequência do item.',
+      ] },
       { title: 'Pátio · Robôs e zumbis', items: [
         'Os robôs que ficam depois da queda dos aliens mostram três níveis de estrago. Ao perder a última vida, se desfazem em pixels que quicam, se espalham e ficam no chão por 30 segundos.',
         'Os zumbis soltam um jorro de sangue a cada dano. Depois da queda, a poça se espalha sob o corpo e ambos ficam no cenário por 15 segundos.',
         'Em Vestiário → Boneco → Inimigos, o admin pode pré-visualizar os efeitos, ajustar os dois tempos de 0 a 5 minutos e regular ou desligar o jorro e a poça separadamente.',
       ] },
       { title: 'Boneco no Vestiário', items: [
+        'Em Movimentos, Chi, Pig, Ken e Kids têm 21 opções com prévia animada. Dá para ajustar passos, saltos, voo, escalada e outros movimentos pelos mesmos valores do painel Personagem e comparar o resultado entre as classes.',
         'O painel Boneco reúne os ajustes de Humanoide, Pig, Chi, Ken e Kids. A Hit-area agora tem controles deslizantes e a prévia continua funcionando ao trocar de classe e pose.',
         'Em Movimentos → Olhar para cima, ajuste o ângulo da cabeça e arraste o ponto azul para mudar o eixo de giro. Pig e Ken ganharam giros próprios.',
       ] },
@@ -52,6 +65,7 @@ const RECENT = [
         'No cabeçalho do Pátio, o botão Editar (Modo editor) passou para o lado direito do botão Salvar (antes do título) e seu estado visual ativado agora acompanha o estado do Modo editor (e não a visibilidade do painel); o botão Chat passou para o grupo da direita, imediatamente à esquerda do botão Catálogo (em todos os Pátios e modos, local e online).',
         'Os botões do cabeçalho do Pátio agora têm uma sombra preta chapada de 1 px (30% de opacidade) nas bordas e nos ícones, melhorando o contraste sobre fundos claros ou variados do cenário (local, online e Modo editor).',
         'Os painéis de Personagem e de golpes/armas/instrumentos (“Config de Itens”) passaram para dentro das abas do painel do Modo editor, saindo do cabeçalho.',
+        'Em Config de Itens, admins podem equipar o item selecionado no próprio boneco. Se o item ainda não está no inventário, vale a mesma regra de espaço e troca de Pegar.',
         'No painel do Modo editor: os três botões de encaixe (em cima, embaixo e à direita) foram agrupados num controle segmentado com divisórias; a barra de rolagem ficou oculta nos painéis do editor; o botão de ligar da Grade agora mostra “Ligado” quando ativo; as linhas divisórias entre títulos recolhíveis foram removidas e uma divisória foi adicionada abaixo do submenu de abas e acima dos botões finais (“Reverter para o padrão” / “Salvar no game”) em todos os painéis.',
         'No Catálogo de Pássaros, passar o mouse sobre um pássaro agora anima o desenho dele e toca um canto real sorteado da ave durante o hover.',
         'O painel de Lobby (Players) ganhou o botão Voltar ao globo ao lado esquerdo do botão Fechar, igual ao do painel Playgrounds (nos modos local e online).',

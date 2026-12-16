@@ -147,7 +147,7 @@ import { drawBeam, drawBeamLine, drawZoneBanner, rigSwing, drawSwing, drawSwingO
 import { netActStore } from "@/lib/pigchicken/net-acts"
 import { campaignAct, netStageStore, stageAct } from "@/lib/pigchicken/net-stages"
 import { drawRemoteStageHuds, drawRemoteStages } from "@/components/pigchicken/draw/net-stages"
-import { drawnPath, type SwingPath } from "@/lib/pigchicken/swing"
+import { sketchPath, drawnPath, type SwingPath } from "@/lib/pigchicken/swing"
 import { aimReach } from "@/lib/pigchicken/aim-volume"
 import { drawVolumeRing } from "@/components/pigchicken/draw/volume-ring"
 import { drawHookDot, drawHookSpin } from "@/components/pigchicken/draw/hook"
@@ -329,7 +329,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
@@ -440,6 +440,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   // a slot dragged on the first player's bar (null: none) and a drop waiting for the next frame
   const barDrag = useRef<(BarDrag & { pointer: number; x0: number; y0: number; active: boolean }) | null>(null)
   const barMove = useRef<{ from: number; to: number; after: boolean } | null>(null)
+  const equipRequestRef = useRef(equipRequest); equipRequestRef.current = equipRequest
   const inventoryLimitRef = useRef(inventoryLimit)
   inventoryLimitRef.current = inventoryLimit
   // the bar's size follows the window (its slots shrink to fit): lay the invisible slots out again on a resize
@@ -620,11 +621,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let rUp: { x: number; y: number } | null = null
     // empty-hand left-button point-and-click held: keeps walking toward the mouse while the peck is held
     let lWalk = false
+    let fireStart: { x: number; y: number } | null = null, fireEnd: { x: number; y: number } | null = null
     // the Golpe desenhado being drawn (mouse or touch Punch): the angle around her shoulder, frame by frame (t in s),
     // and where the pointer was (x, y) from her shoulder when the drawing started, for its miniature preview
     let drawing: { t: number; a: number; x: number; y: number }[] = []
     // the aim when the touch Punch's drawing started: its turns count from there; the turn that takes the finger's
     // direction from the button to that aim (its miniature starts where she aims)
+    let strongDrawing: typeof drawing = [], strongFrom = { x: 0, y: 0 }, strongStick = false
     let punchFrom = 0, punchRot = 0
     // her shoulder when the mouse's or the finger's drawing started; the drawing is the touch Punch's (its miniature
     // grows to the blow's reach)
@@ -725,11 +728,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (e.button === 0 && onChicken(e.target) && !p1Seated) return
       // empty hands: the left button pecks as always and walks toward the pointer from mouse down while held
       if (e.button === 0 && canWalkTap(e)) { lWalk = true; engine.walkTo({ x: e.clientX, y: stageY(e.clientY) }) }
-      if (e.button === 0) mouseBtn.fire = true
+      if (e.button === 0) {
+        mouseBtn.fire = true
+        fireStart = { x: e.clientX, y: stageY(e.clientY) }
+        fireEnd = null
+      }
       if (e.button === 2) { rDown = { pc: canPointClick(e), at: { x: e.clientX, y: stageY(e.clientY) } }; rUp = null }
       if (e.button === 0 && p1Kit) { clicks.push({ x: e.clientX, y: stageY(e.clientY) }); kitPress = { from: { x: e.clientX, y: stageY(e.clientY) } } }
     }
     const onUp = (e: PointerEvent) => {
+      if (e.button === 0 && mouseBtn.fire) fireEnd = { x: e.clientX, y: stageY(e.clientY) }
       onTapUp(e)
       if (screenFinger?.id === e.pointerId) screenFinger.up = true
       if (panPointer === e.pointerId && e.button === 0) {
@@ -1537,7 +1545,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the Punch's turns from where she aims); let go, the drawing becomes the blow's move. A click that drew less
       // than DRAWN_MIN_SWEEP is a blow of the combo right away, aimed at the clicked point; with the item's
       // point-and-click it also walks her toward that point when it is out of the blow's reach (the blow does not wait)
-      let meleePath: SwingPath | null = null, clickStrike = false
+      let meleePath: SwingPath | null = null, heavyPath: SwingPath | null = null, clickStrike = false
+      const chargeFraction = combat.heavyCharge
+      const strongReach = d.heavyRange * (1 + chargeFraction * (d.heavyReachMax - 1)) + (combat.held ? d.length * st.scale * (1 + chargeFraction * (d.heavySizeMax - 1)) : 0)
+      const finishDrawing = () => d.drawnFollow ? sketchPath(drawing, combat.drawnReach(st.scale), drawGrow) : drawnPath(drawing)
       {
         const toStage = (p: { x: number; y: number }) => zoom !== 1
           ? { x: (p.x - stageWidth() / 2) / zoom + stageWidth() / 2, y: (p.y - stageHeight() / 2) / zoom + stageHeight() / 2 }
@@ -1551,14 +1562,43 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           if (!drawing.length) { drawFrom = { x: origin.x, y: origin.y }; drawGrow = false }
           drawing.push({ t: now / 1000, a: around(p), x: m.x - drawFrom.x, y: m.y - drawFrom.y })
         }
-        if (rDown && mouse) record(mouse)
-        else if (sd?.moved) record(drawing.length ? sd : { x: sd.x0, y: sd.y0 })
+        if (rDown && mouse) {
+          if (!drawing.length) record(rDown.at)
+          record(rUp ?? mouse)
+        }
+        else if (sd?.moved) {
+          if (!drawing.length) record({ x: sd.x0, y: sd.y0 })
+          record(sd)
+        }
         else if (pd && pd.turn !== null) {
           if (!drawing.length) { punchFrom = aim.angle; punchRot = punchFrom - Math.atan2(pd.dy, pd.dx); drawGrow = true }
           const c = Math.cos(punchRot), s = Math.sin(punchRot)
           drawing.push({ t: now / 1000, a: punchFrom + pd.turn, x: pd.dx * c - pd.dy * s, y: pd.dx * s + pd.dy * c })
         }
         const blocked = p1Seated || wh.open || st.held
+        const canDrawStrong = d.drawnFollow && !blocked && !cancelPecks && !fireBlock &&
+          (d.meleeOnly || d.id === "chainBlow" || d.id === "tailBlow" || d.id === "punchBlow") && !d.deck && !d.grapple && !d.returnThrow
+        if (!canDrawStrong || !combat.heavyCharging) strongDrawing = []
+        if (canDrawStrong) {
+          const stick = act.fire ? touchAim.current : null
+          const pointer = screenFire ? screenAt : mouseBtn.fire && mouse ? toStage(mouse) : null
+          const addPoint = (p: { x: number; y: number }) => {
+            const x = p.x - strongFrom.x, y = p.y - strongFrom.y
+            strongDrawing.push({ t: now / 1000, a: Math.atan2(y, x), x, y })
+          }
+          if (pointer || stick) {
+            if (!strongDrawing.length) { strongFrom = { x: origin.x, y: origin.y }; strongStick = !pointer }
+            if (fireStart && mouseBtn.fire) addPoint(toStage(fireStart))
+            if (pointer) addPoint(pointer)
+            else if (stick) addPoint({ x: strongFrom.x + stick.x * stick.mag * 100, y: strongFrom.y + stick.y * stick.mag * 100 })
+          } else if (strongDrawing.length && !act.fire) {
+            if (fireEnd) addPoint(toStage(fireEnd))
+            else if (screenAt) addPoint(screenAt)
+            heavyPath = sketchPath(strongDrawing, strongReach, strongStick)
+            strongDrawing = []
+          }
+        }
+        fireStart = null; fireEnd = null
         const manualWalk = act.left || act.right || act.up || act.jump
         if (rDown && !blocked && rDown.pc && !manualWalk) {
           const pt = rUp ? rDown.at : (mouse ?? rDown.at)
@@ -1571,7 +1611,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           engine.walkTo({ x: screenFinger.x, y: screenFinger.y })
         }
         if (rDown && rUp) {
-          const up = rUp, path = blocked ? null : drawnPath(drawing)
+          const up = rUp, path = blocked ? null : finishDrawing()
           rDown = null; rUp = null; drawing = []
           if (path) meleePath = path
           else if (!blocked) {
@@ -1583,7 +1623,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         } else if (sd?.up || pd?.up) {
           // (a drag too short to be a move is a blow of the combo, like a tap)
           if (sd?.up) screenDraw = null; else punchDraw.current = null
-          meleePath = blocked ? null : drawnPath(drawing)
+          meleePath = blocked ? null : finishDrawing()
           clickStrike = !blocked && !meleePath
           drawing = []
         } else if (!rDown && !pd && !sd?.moved) drawing = []
@@ -1613,7 +1653,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const input = {
         deselect: act.deselectItem && !prev.deselectItem,
         cancelFire: cancelPecks || wh.open || fireBlock || document.hidden || st.held || st.state.startsWith('portal'),
-        fire, firePressed: fire && !prev.fire, melee: melee && !prev.melee, meleePath,
+        fire, firePressed: fire && !prev.fire, melee: melee && !prev.melee, meleePath, heavyPath,
         throwHeld: act.throw && !wh.open, throwReleased: !act.throw && !!prev.throw && !wh.open,
         reload: (() => {
           const menuReload = padButtons.has("Pad:b9")
@@ -1849,6 +1889,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the strong blow charged with an empty hand (Correntada, Rabada): the arm or the tail winds up
       engine.setBareCharge(!combat.held && combat.heavyCharging ? combat.heavyCharge : null)
       combat.step(dt, body, worldOrigin, { x: m0.x + camX, y: m0.y - camY }, aim.angle, input, boxes, G, (vx, vy) => engine.impulse(vx, vy), { peckOrigin: (() => { const p = engine.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = engine.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = engine.heldPoint(aim.angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
+      const configItem = equipRequestRef.current?.current
+      if (configItem && equipRequestRef.current) {
+        equipRequestRef.current.current = null
+        combat.equipFromConfig(configItem)
+      }
       // (she stays where its stool is, in the seated pose, until she gets up)
       { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) document.body.classList.toggle("pigchicken-seated", !!seat); p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); chessSeats.set("p1", cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat("p1"); const ps = at || cs || ts ? null : playgroundPlay.seat("p1"); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
       engine.setGame({ throwCharging: !!combat.held && !wh.open && (combat.throwCharge > 0 || (d.reticle === 'grenade' && d.fireMode === 'charge' && combat.fireCharge > 0)) })
@@ -2369,7 +2414,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (!k) scopeDef = null
       }
       drawSwing(ctx, combat, origin, "back", screenView)
-      if (drawing.length > 1) drawDrawing(ctx, origin, drawing, combat.drawnReach(st.scale), combat.def().drawnSimple, drawGrow)
+      if (drawing.length > 1) drawDrawing(ctx, origin, drawing, combat.drawnReach(st.scale), d.drawnSimple, drawGrow, d.drawnFollow)
+      else if (strongDrawing.length > 1) drawDrawing(ctx, origin, strongDrawing, strongReach, d.drawnSimple, strongStick, true)
       // the item itself is drawn inside her rig, in front of her body and of the wing; in a swing the wing
       // turns with the blow and stretches to its reach, and the item rides on the wing tip
       const h = combat.held, sw = combat.swing
@@ -2755,6 +2801,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       unsubscribeQuality()
       fireworks.clear()
       clearFireworkBus()
+      if (equipRequestRef.current) equipRequestRef.current.current = null
       engine.setGame({ gameMode: false, throwCharging: false, throwHeld: false, aimFace: null, lookAngle: null, ...effectGame(null, 1) })
       engine.setHeld(null)
       engine.setSwing(null)

@@ -49,6 +49,18 @@ test('hiding the match stops its scheduler and suspends the audio context', asyn
   runtime.dispose()
 })
 
+test('late audio gets fresh scheduling room without replaying expired notes', async () => {
+  const starts = [], runtime = new MusicRuntime(() => {}, error => { throw error })
+  runtime.api = { getAudioContext: () => ({ currentTime: 1 }), webaudioOutput: async (_hap, _deadline, _duration, _cps, time) => starts.push(time) }
+  try {
+    await runtime.output({ value: {} }, 0, .2, 1, .97)
+    await runtime.output({ value: {} }, 0, .01, 1, .97)
+    await runtime.output({ value: {} }, 0, 1, 1, .7)
+    await runtime.output({ value: {} }, .1, .2, 1, 1.1)
+    assert.deepEqual(starts, [1.015, 1.1])
+  } finally { runtime.dispose() }
+})
+
 test('distorted playback waits for processor registration and cancels stale notes while dry notes stay immediate', async () => {
   const output = [], runtime = new MusicRuntime(() => {}, error => { throw error })
   runtime.api = { getAudioContext: () => ({ currentTime: 0 }), webaudioOutput: async hap => { output.push(hap.value.distort ?? 'dry') } }

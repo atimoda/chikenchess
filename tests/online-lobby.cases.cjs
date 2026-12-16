@@ -1,7 +1,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { loadTs } = require('./helpers/music.cjs')
-const { acceptedFriendNames, applyDirectoryChange, roomArrivalNames, roomErrorMessage, isAlreadyInRoom, startedRoomMatch, yourTurnGameOpponents } = loadTs('lib/online/lobby-updates.ts')
+const { acceptedFriendNames, applyDirectoryChange, incomingFriendRequests, roomArrivalNames, roomErrorMessage, isAlreadyInRoom, startedRoomMatch, yourTurnGameOpponents } = loadTs('lib/online/lobby-updates.ts')
 
 const member = (id, name) => ({ user_id: id, profile: { display_name: name } })
 const room = (members, id = 'room-a') => ({ id, host_id: 'host', members })
@@ -56,6 +56,17 @@ test('only acceptance of the current sender pending request announces; a new req
   assert.deepEqual(acceptedFriendNames([], [friend('pending')], 'me'), [])
   assert.deepEqual(acceptedFriendNames([friend('pending')], [], 'me'), [])
   assert.deepEqual(acceptedFriendNames([friend('pending')], [friend('accepted', 'me', 'different-request')], 'me'), [])
+})
+
+test('pending friend requests announce only to the recipient on arrival or initial read, without repeats on refetch', () => {
+  const incoming = friend('pending', 'other')
+  const current = [incoming, friend('pending', 'me', 'outgoing'), friend('accepted', 'other', 'old')]
+  assert.deepEqual(incomingFriendRequests(null, current, 'me'), [incoming])
+  assert.deepEqual(incomingFriendRequests([], current, 'me'), [incoming])
+  assert.deepEqual(incomingFriendRequests(current, current, 'me'), [])
+  assert.deepEqual(incomingFriendRequests(current, current.slice(1), 'me'), [])
+  assert.deepEqual(incomingFriendRequests(current.slice(1), current, 'me'), [incoming])
+  assert.deepEqual(incomingFriendRequests([], [incoming], 'other'), [])
 })
 
 test('yourTurnGameOpponents announces only when a game transitions to the player turn and is not currently visible', () => {

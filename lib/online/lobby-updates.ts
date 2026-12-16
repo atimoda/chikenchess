@@ -1,11 +1,19 @@
-import type { OnlineFriend, OnlineRoom, PublicRoom, RunningGame } from './types'
+import type { OnlineFriend, OnlineRoom, PublicRoom, RoomRole, RunningGame } from './types'
 import { t } from '@/lib/i18n'
+
+export function roomSeatCount(room: OnlineRoom) {
+  return room.members.filter(member => member.color != null).length + Number(Boolean(room.bot))
+}
+
+export function roomRoleLabel(role: RoomRole | null, translate = t) {
+  return role === 'w' ? translate('White') : role === 'b' ? translate('Black') : translate('Observer')
+}
 
 /** Keep the occupied lobby accessible even if private, full or absent from the directory. */
 export function mapLobbyRooms(rooms: readonly PublicRoom[], room: OnlineRoom | null, userId: string | null) {
   const member = room?.status !== 'closed' && room?.members.some(item => item.user_id === userId)
   if (!room || !member) return { ownCode: null, entries: [...rooms] }
-  const own: PublicRoom = { room_id: room.id, code: room.code, creator_name: room.members.find(item => item.user_id === room.host_id)?.profile.display_name ?? room.members[0]?.profile.display_name ?? 'Lobby', players: room.members.length }
+  const own: PublicRoom = { room_id: room.id, code: room.code, creator_name: room.members.find(item => item.user_id === room.host_id)?.profile.display_name ?? room.members[0]?.profile.display_name ?? 'Lobby', players: roomSeatCount(room) }
   return { ownCode: room.code, entries: [own, ...rooms.filter(item => item.code !== room.code)] }
 }
 
@@ -26,6 +34,11 @@ export function acceptedFriendNames(previous: OnlineFriend[] | null, next: Onlin
   if (!previous) return []
   const pending = new Set(previous.filter((friend) => friend.sender_id === userId && friend.status === 'pending').map((friend) => friend.id))
   return next.filter((friend) => friend.status === 'accepted' && pending.has(friend.id)).map((friend) => friend.profile.display_name)
+}
+
+export function incomingFriendRequests(previous: OnlineFriend[] | null, next: OnlineFriend[], userId: string): OnlineFriend[] {
+  const seen = new Set(previous?.filter(friend => friend.status === 'pending' && friend.sender_id !== userId).map(friend => friend.id))
+  return next.filter(friend => friend.status === 'pending' && friend.sender_id !== userId && !seen.has(friend.id))
 }
 
 export function yourTurnGameOpponents(previous: RunningGame[] | null, next: RunningGame[], visibleMatchId?: string | null): string[] {
@@ -50,6 +63,7 @@ export function roomErrorMessage(cause: unknown): string | null {
   if (isAlreadyInRoom(cause)) return t('You already have a room. Return to it or join another room to switch automatically.')
   if (raw.includes('ACTIVE_MATCH')) return t('You have a game in progress. Finish or resign before joining another room.')
   if (raw.includes('ROOM_FULL')) return t('This room already has two players. Choose another room or wait for a spot to open.')
+  if (raw.includes('ROOM_NO_FREE_SEAT')) return t('Both playing seats are taken.')
   if (raw.includes('ROOM_CLOSED')) return t('This room has started a game or has been closed.')
   if (raw.includes('ROOM_NOT_FOUND')) return t('Room not found. Check the code or invitation.')
   if (raw.includes('INVALID_KIT')) return t('Selected kit is not available online. Please choose another kit.')

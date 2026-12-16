@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { bindLobbyAudioUnlock, playLobbyJoinSound } from '@/components/online/lobby-audio'
-import { getOnlineClient, onlineRpc } from '@/lib/online/client'
-import { acceptedFriendNames } from '@/lib/online/lobby-updates'
+import { getOnlineClient, onlineErrorMessage, onlineRpc } from '@/lib/online/client'
+import { acceptedFriendNames, incomingFriendRequests } from '@/lib/online/lobby-updates'
 import type { OnlineFriend } from '@/lib/online/types'
 import { INVITE_NOTICE_MS, freshInvites, inviteHref, inviteKey, inviteMessage, inviteMissing, listInvites, loadSeenInvites, saveSeenInvites } from '@/lib/online/invites'
 import { t } from '@/lib/i18n'
 
-// a notice may carry a link (an invite's Entrar) and stay longer than the usual 6 seconds
-export type OnlineNotice = { id: number; message: string; action?: { label: string; href: string } }
+type NoticeAction = { label: string } & ({ href: string } | { run: () => Promise<void> })
+export type OnlineNotice = { id: number; message: string; action?: NoticeAction; pending?: boolean; error?: string }
 export type NotifyOptions = { action?: OnlineNotice['action']; ms?: number }
 // a server without the invites migration is not asked again on this page
 let invitesMissing = false
@@ -29,6 +29,17 @@ export function useOnlineNotifications(userId: string | null) {
     const id = ++sequence.current
     setNotices((current) => [...current, { id, message, action: options?.action }].slice(-3))
     timers.current.set(id, setTimeout(() => dismiss(id), options?.ms ?? 6000))
+    return id
+  }, [dismiss])
+  const runAction = useCallback(async ({ id, action, pending }: OnlineNotice) => {
+    if (!action || 'href' in action || pending) return
+    setNotices(current => current.map(notice => notice.id === id ? { ...notice, pending: true, error: undefined } : notice))
+    try {
+      await action.run()
+      dismiss(id)
+    } catch (cause) {
+      setNotices(current => current.map(notice => notice.id === id ? { ...notice, pending: false, error: onlineErrorMessage(cause) } : notice))
+    }
   }, [dismiss])
 
   useEffect(() => {
@@ -48,19 +59,40 @@ export function useOnlineNotifications(userId: string | null) {
     if (!userId || !online) return
     let active = true
     let revision = 0
-    let hasSubscribedOnce = false
     let isSubscribed = false
     let previous: OnlineFriend[] | null = null
+    const friendNotices = new Map<string, number>()
     const refresh = async () => {
       const request = ++revision
       const { data } = await online.auth.getSession()
       if (!active || data.session?.user.id !== userId) return
-      const next = await onlineRpc<OnlineFriend[]>('online_friends', { p_action: 'list' })
+      const next = await onlineRpc<OnlineFriend[] | null>('online_friends', { p_action: 'list' }) || []
       if (!active || request !== revision) return
-      const accepted = acceptedFriendNames(previous, next || [], userId)
-      if (accepted.length) playLobbyJoinSound()
+      for (const [friendId, noticeId] of friendNotices) {
+        if (next.some(friend => friend.id === friendId && friend.status === 'pending' && friend.sender_id !== userId)) continue
+        dismiss(noticeId)
+        friendNotices.delete(friendId)
+      }
+      const accepted = acceptedFriendNames(previous, next, userId)
+      const incoming = incomingFriendRequests(previous, next, userId)
+      if (accepted.length || incoming.length) playLobbyJoinSound()
       for (const name of accepted) notify(t('{name} aceitou seu pedido de amizade.', { name }))
-      previous = next || []
+      for (const friend of incoming.slice(0, 3)) {
+        const id = notify(t('{name} enviou um pedido de amizade.', { name: friend.profile.display_name }), {
+          ms: 20_000,
+          action: {
+            label: t('Accept'),
+            run: async () => {
+              const { data } = await online.auth.getSession()
+              if (!active || data.session?.user.id !== userId) return
+              await onlineRpc('online_friends', { p_action: 'accept', p_friend_id: friend.id })
+              void refresh().catch(() => {})
+            },
+          },
+        })
+        friendNotices.set(friend.id, id)
+      }
+      previous = next
     }
     // invites from friends: each one announced once on this browser, with a link to their lobby
     const seen = loadSeenInvites(userId)
@@ -78,7 +110,7 @@ export function useOnlineNotifications(userId: string | null) {
       playLobbyJoinSound()
       for (const invite of fresh.slice(0, 3)) notify(inviteMessage(invite), { action: { label: 'Entrar', href: inviteHref(invite, window.location.origin) }, ms: INVITE_NOTICE_MS })
     }
-    // Reconnects compare the same baseline; an initial list never announces old friends.
+    // Re-read after subscribing to catch changes during the first fetch or a reconnect.
     const update = () => { void refresh().catch(() => {}); void refreshInvites().catch(() => {}) }
     update()
     const channel = online.channel(`social-notices:${userId}:${++notificationChannelSequence}`, { config: { postgres_changes_options: { wait: true } } })
@@ -87,8 +119,7 @@ export function useOnlineNotifications(userId: string | null) {
         if (!active) return
         if (status === 'SUBSCRIBED') {
           isSubscribed = true
-          if (hasSubscribedOnce) update()
-          hasSubscribedOnce = true
+          update()
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           isSubscribed = false
         }
@@ -103,6 +134,6 @@ export function useOnlineNotifications(userId: string | null) {
       document.removeEventListener('visibilitychange', onVisible)
       void online.removeChannel(channel)
     }
-  }, [userId, notify])
-  return { notices, notify, dismiss }
+  }, [userId, notify, dismiss])
+  return { notices, notify, dismiss, runAction }
 }

@@ -160,7 +160,7 @@ export type ChickenEngine = {
   // shoulder; a held item rides on the wing tip. `t` 0..1 eases the wing out and back in. `size`: how much bigger
   // the item is drawn at the height of the blow (×, a charged strong blow)
   setPeck: (peck: PeckPose | null) => void
-  setSwing: (swing: { angle: number; reach: number; t: number; size?: number; bare?: boolean; heavy?: boolean } | null) => void
+  setSwing: (swing: { trace?: boolean; angle: number; reach: number; t: number; size?: number; bare?: boolean; heavy?: boolean } | null) => void
   // her species class now ('chicken', 'pig', 'fox', 'chick'): the one set, or the one her look gives
   speciesNow: () => BirdSpecies
   // the most items of each category she carries now (instruments, weapons, utilities: Personagem → Inventário, by class)
@@ -186,7 +186,7 @@ export type ChickenEngine = {
   setArt: (art: ChickenArtSet | null) => void
   // driven by a bot (the chicks' follow brain): read once per step, it replaces every input (keys, gamepad, touch);
   // null gives her back to her devices
-  setBot: (read: (() => Partial<Record<ChickenAction, boolean>>) | null) => void
+  setBot: (read: ((dt: number) => Partial<Record<ChickenAction, boolean>>) | null) => void
   // falls from above the screen at x (screen px): a player arriving in the lobby
   dropAt: (x: number) => void
   // puts her at (x, y) (screen px, her feet) facing `face`, still, in the air: she falls onto the floor below
@@ -388,7 +388,7 @@ function releaseSharedAudio() {
 }
 
 // species: the bird's tuning over the configured chicken's (lib/chicken/species.ts); art: its own set of parts
-export function createChickenEngine(host: HTMLElement, opts: { groundHeight: number; look?: ChickenLook; dropIn?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; species?: BirdSpecies; art?: ChickenArtSet; ghost?: boolean; rigPreview?: boolean }): ChickenEngine {
+export function createChickenEngine(host: HTMLElement, opts: { groundHeight: number; look?: ChickenLook; dropIn?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; species?: BirdSpecies; art?: ChickenArtSet; ghost?: boolean; rigPreview?: boolean | "motion" }): ChickenEngine {
   sharedAudio.users++
   const svg = document.createElementNS(NS, 'svg')
   svg.setAttribute('aria-hidden', 'true')
@@ -577,11 +577,12 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     R.scale = P.scale * SCALE_BASE * vf
     // a child as a Kid moves like every Kid, and is drawn the size of a person (its own skeleton is already small)
     if (human && species === 'chick') R.scale = (config.params.scale ?? CHICKEN_PARAMS.scale) * (config.classes.human?.factors.scale ?? 1) * SCALE_BASE * vf
-    // Editor overlays and art share one coordinate system, independent of the player scale.
-    if (opts.rigPreview) R.scale = 1
+    // Interactive pose overlays use rig units. Movement demos keep the real stride
+    // relative to the size of the character and normalize only the rendered drawing.
+    if (opts.rigPreview) R.scale = opts.rigPreview === 'motion' ? Math.max(.01, R.scale) : 1
     if (S.grounded && !S.plat && !S.cl) S.y = groundY
     // clinging, S.x is her distance along the surface (the limits' walls can be taller than the screen)
-    if (!S.cl) S.x = clamp(S.x, 40 * R.scale, W - 40 * R.scale)
+    if (!S.cl && !opts.rigPreview) S.x = clamp(S.x, 40 * R.scale, W - 40 * R.scale)
   }
 
   // ---------- controls ----------
@@ -601,7 +602,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   rebind()
   const virtOk = () => !devices || devices.includes('touch') || devices.includes('mouse')
   // a bot's actions, read once per step (setBot)
-  let bot: (() => Partial<Record<ChickenAction, boolean>>) | null = null, botNow: Partial<Record<ChickenAction, boolean>> = {}
+  let bot: ((dt: number) => Partial<Record<ChickenAction, boolean>>) | null = null, botNow: Partial<Record<ChickenAction, boolean>> = {}
   const input = (a: ChickenAction) => bot ? !!botNow[a] : keyBinds[a].some(t => held.has(t)) || !!pad[a] || (virtOk() && !!virt[a])
   const tapped = (a: ChickenAction) => !bot && (keyBinds[a].some(t => pressed.has(t)) || (virtOk() && virtTapped.has(a)))
   const usedKey = (tok: string) => usedKeys.has(tok)
@@ -636,7 +637,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     return stick == null ? touch : touch == null ? stick : Math.max(stick, touch)
   }
   function pollPad() {
-    if (bot) { pad = {}; padOwnGrab = false; padDigitalWalk = false; botNow = bot(); return }
+    if (bot) { pad = {}; padOwnGrab = false; padDigitalWalk = false; botNow = bot(frameDt); return }
     const on = padTokensFor(devices, controls.analog.deadzoneL, controls.analog.magnetDeg)
     if (!on.has('Pad:b11')) cameraResetR3 = false
     else if (game.gameMode && on.has('Pad:b8')) cameraResetR3 = true
@@ -686,7 +687,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const throwTransition = createThrowTransition()
   let peckNow: PeckPose | null = null
   // bare: a blow with an empty hand (Ken hits it with the tail instead of the arm)
-  let swingNow: { angle: number; reach: number; t: number; size?: number; bare?: boolean; heavy?: boolean } | null = null
+  let swingNow: { trace?: boolean; angle: number; reach: number; t: number; size?: number; bare?: boolean; heavy?: boolean } | null = null
   // screen angle (degrees) -> her rig: undo the root's turn, the mirror when facing left, and the body's lean
   const rigAngle = (screenDeg: number) => {
     let a = screenDeg - vis.a
@@ -1233,7 +1234,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       })
     }
     let n = 0
-    chickenPlatformRects(frameNow).forEach(({ el: e, rect: r, occlusion }) => {
+    const platforms = opts.rigPreview ? [] : chickenPlatformRects(frameNow)
+    platforms.forEach(({ el: e, rect: r, occlusion }) => {
       source = e; mask = occlusion
       const node = e as HTMLElement
       if (r.width < 8 || r.height < 8) return
@@ -1353,6 +1355,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // elements without an id get one, so standing on a box survives re-ordering of the DOM
   let autoId = 0
   const tagBoxes = () => {
+    if (opts.rigPreview) return
     chickenPlatformElements(performance.now()).forEach(e => {
       const h = e as HTMLElement
       if (!h.dataset.chickenId) h.dataset.chickenId = `chk${autoId++}`
@@ -2333,7 +2336,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   function startTurn() { if (R.clingTurnTime > 0) { turn.t = 0; turn.x = vis.x; turn.y = vis.y; turn.a = vis.a } }
   function render() {
     rigMatrices.clear()
-    const s = R.scale, sq = S.squash
+    const s = opts.rigPreview ? 1 : R.scale, sq = S.squash
     const sx = s * (1 + sq * 0.08) * S.face, sy = s * (1 - sq * 0.1)
     const seatRot = remote ? remoteSeatRot : (game.seat?.rot ?? 0)
     let vx = S.cl ? S.cl.px : S.x, vy = S.cl ? S.cl.py : S.y, va = S.cl ? S.cl.phi * DEG : seatRot * DEG
@@ -2343,6 +2346,12 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       vx = turn.x + (vx - turn.x) * u; vy = turn.y + (vy - turn.y) * u; va = turn.a + da * u
     }
     vis.x = vx; vis.y = vy; vis.a = va
+    // Follow the demo horizontally. Compress the vertical camera travel so even the
+    // strongest jump fits, leaving the real coordinates intact for feet and physics.
+    if (opts.rigPreview && bot) {
+      vx = 0
+      vy = S.cl ? 0 : 120 * Math.tanh((vy - groundY) / 230)
+    }
     el.root.setAttribute('transform', `translate(${vx.toFixed(1)} ${vy.toFixed(1)}) rotate(${va.toFixed(1)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`)
     el.body.setAttribute('transform', `translate(${pose.sway.toFixed(2)} ${(pose.bob + pose.sink + R.legBend - 2).toFixed(2)}) ${rot('body', pose.body)} translate(0 -62) scale(${pose.puff.toFixed(3)}) translate(0 62)`)
     el.neck.setAttribute('transform', rot('neck', pose.neck))
@@ -2473,7 +2482,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const restLen = staff ? Math.max(1, Math.hypot(staff.x, staff.y)) : armTip.len
       const target = rigAngle(swingNow.angle * DEG)
       const b = rest + ((((target - rest) % 360) + 540) % 360 - 180) * e
-      const full = Math.max(armTip.len, swingNow.reach / Math.max(0.01, R.scale * pose.puff))
+      const full = Math.max(swingNow.trace ? -Infinity : armTip.len, swingNow.reach / Math.max(0.01, R.scale * pose.puff))
       wingLen = restLen + (full - restLen) * e
       // an arm (Pig, Ken) does not stretch like a wing: the blow's reach is the chain's or the tail's
       if (beast()) wingLen = Math.min(wingLen, armTip.len * 1.3)

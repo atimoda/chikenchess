@@ -11,7 +11,7 @@ import { VOLUME_SNAP } from "@/lib/pigchicken/aim-volume"
 import { FloatingPanel, PanelInline } from "@/components/ui/floating-panel"
 import { useContext, useEffect, useState } from "react"
 import { X } from "lucide-react"
-import { ACCEL_CURVES, ARPS, CAGE_IDS, CONSUMABLE_IDS, EFFECT_LOOKS, PATH_SHOWS, DEFAULT_ITEMS, FIXED_IDS, HAND_DELAYS, INSTRUMENT_IDS, ITEM_PARAM_GROUPS, ITEM_PARAM_META, KEY_IDS, TROPHY_IDS, MINE_ITEM_IDS, MAGIC_IDS, SPECIAL_KINDS, SPORTS_IDS, TREMOLO_AXES, WEAPON_IDS, currentHeldItem, currentPlayerClass, isStaff, itemsDefaultsFile, itemsTuning, loadItems, classItem, pointsOf, POINT_KEYS, saveItems, subscribeHeldItem, subscribeItems, subscribePlayerClass, type PointClass, type AccelCurve, type Arp, type EffectLook, type FireMode, type PathShow, type ItemDef, type ItemId, type SpecialKind, type TremoloAxis } from "@/lib/pigchicken/items"
+import { ACCEL_CURVES, ARPS, CAGE_IDS, CONSUMABLE_IDS, EFFECT_LOOKS, PATH_SHOWS, DEFAULT_ITEMS, FIXED_IDS, HAND_DELAYS, INSTRUMENT_IDS, ITEM_PARAM_GROUPS, ITEM_PARAM_META, KEY_IDS, TROPHY_IDS, MINE_ITEM_IDS, MAGIC_IDS, SPECIAL_KINDS, SPORTS_IDS, TREMOLO_AXES, WEAPON_IDS, currentHeldItem, currentPlayerClass, isInventoryItem, isStaff, itemsDefaultsFile, itemsTuning, loadItems, classItem, pointsOf, POINT_KEYS, saveItems, subscribeHeldItem, subscribeItems, subscribePlayerClass, type PointClass, type AccelCurve, type Arp, type EffectLook, type FireMode, type PathShow, type ItemDef, type ItemId, type SpecialKind, type TremoloAxis } from "@/lib/pigchicken/items"
 import { HANG_VOICES, VOICE_LABELS, type VoiceId } from "@/lib/pigchicken/synth"
 import { COMBO_COOLDOWNS, COMBO_MAX, COMBO_REACHES, COMBO_TIMES, SWING_KINDS, comboBlow, type BlowKind, type ComboStep } from "@/lib/pigchicken/swing"
 import { AngleKnob, ComboWindowBar } from "./combo-controls"
@@ -87,8 +87,8 @@ const PIU_KEYS: (keyof ItemDef)[] = ["speed", "drop", "damage", "range", "size"]
 const CLASS_LABEL: Record<PointClass, string> = { chi: "Chi", pig: "Pig", fox: "Ken", hum: "Hum" }
 const STAFF_POINTS: (keyof ItemDef)[] = ["gripX", "gripY", "grip2X", "grip2Y", "staffX", "staffY", "staffAngle", "windX", "windY", "windAngle"]
 // the arc a combo blow of this kind starts with: another blow of the same kind, the code's, or 150°
-const comboArc = (combo: ComboStep[], base: ItemDef, kind: BlowKind) =>
-  combo.find(c => c.kind === kind)?.arc ?? base.combo.find(c => c.kind === kind)?.arc ?? 150
+const comboArc = (combo: ComboStep[], base: ComboStep[], kind: BlowKind) =>
+  combo.find(c => c.kind === kind)?.arc ?? base.find(c => c.kind === kind)?.arc ?? 150
 // a combo blow's lists take only the width of what they show (no arrow, and the chosen option's width where the browser can)
 const COMBO_BOX = "h-8 cursor-pointer appearance-none rounded-md border border-white/15 bg-[#0b110e] px-1 hover:border-primary"
 const COMBO_SELECT = `${COMBO_BOX} w-auto [field-sizing:content]`
@@ -111,13 +111,13 @@ function Named({ label, changed, onReset }: { label: string; changed: boolean; o
   return <span className={cn("flex min-w-0 items-center gap-1", changed && "text-amber-300")}>{changed && <ResetArrow label={label} onReset={onReset} />}{label}</span>
 }
 
-export function ItemsPanel({ onClose }: { onClose: () => void }) {
+export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?: (id: ItemId) => void }) {
   const t = useT()
   const inline = Boolean(useContext(PanelInline))
   const [items, setItems] = useState<Record<ItemId, ItemDef>>(DEFAULT_ITEMS)
   // opens on the item the main player holds; empty-handed, on the Bicada (what she attacks with then)
   const [sel, setSel] = useState<ItemId>(() => currentHeldItem() ?? "peck")
-  const [open, setOpen] = useState<Record<string, boolean>>({ Disparo: true, Munição: true, Projétil: true, Efeito: true, Golpe: true, "Golpe forte": true, Combo: true, Bicada: true, Pontos: true, "Arremesso que volta": true, Gancho: true, Choque: true, Especial: true, Luneta: true })
+  const [open, setOpen] = useState<Record<string, boolean>>({ Disparo: true, Munição: true, Projétil: true, Efeito: true, Golpe: true, "Golpe forte": true, Combo: true, "Combo golpe forte": true, Bicada: true, Pontos: true, "Arremesso que volta": true, Gancho: true, Choque: true, Especial: true, Luneta: true })
   useEffect(() => {
     setItems(loadItems())
     return subscribeItems(setItems)
@@ -130,6 +130,7 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
   // re-render when the open Pátio's values or who may save into it change
   useTuningVersion()
   const it = items[sel], base = DEFAULT_ITEMS[sel]
+  const hasStrong = (isStaff(it) || BARE_BLOWS.includes(sel)) && !it.returnThrow && !it.grapple && !it.deck
   const pit = classItem(it, pcls), pbase = classItem(base, pcls)
   // the Gaiolas are one entry of the dropdown: the six models at once (sel is then any of them)
   const cages = CAGE_IDS.includes(sel)
@@ -180,9 +181,17 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
       </div>
       <div className={inline ? "min-h-0 flex-1" : "min-h-0 flex-1 overflow-y-auto"}>
       <LockedFieldset>
-        {sel === "piks" ? <PiksView /> : cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : GROUPS.filter(g => g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && ((g !== "Música" && g !== STANCE_GROUP) || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Chave de registro" || (it.instrument && it.scales.includes("registers"))) && (g !== "Synth" || (it.instrument && it.voice === SYNTH_VOICE)) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && (g !== "Golpe forte" || ((isStaff(it) || sel === "chainBlow" || sel === "tailBlow") && !it.returnThrow && !it.grapple)) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => (
+        {sel === "piks" ? <PiksView /> : cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : GROUPS.filter(g => g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && ((g !== "Música" && g !== STANCE_GROUP) || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Chave de registro" || (it.instrument && it.scales.includes("registers"))) && (g !== "Synth" || (it.instrument && it.voice === SYNTH_VOICE)) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && ((g !== "Golpe forte" && g !== "Combo golpe forte") || hasStrong) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => {
+          const strong = g === "Combo golpe forte"
+          const order = (d: ItemDef) => !strong ? d.combo : d.heavyCombo.length ? d.heavyCombo : [comboBlow(d.heavyKind, d.heavyArc)]
+          const changeOrder = (fn: (steps: ComboStep[]) => void) => update(d => {
+            const steps = order(d)
+            fn(steps)
+            if (strong) d.heavyCombo = steps
+          })
+          return (
           <details key={g} open={!!open[g]} onToggle={e => { const v = (e.currentTarget as HTMLDetailsElement).open; setOpen(o => ({ ...o, [g]: v })) }}>
-            <summary className="cursor-pointer px-4 py-3 text-[11px] font-semibold uppercase tracking-widest text-[#ffd166] hover:text-white">{g === "Golpe" && isStaff(it) ? t("Golpe rápido") : t(g)}</summary>
+            <summary className="cursor-pointer px-4 py-3 text-[11px] font-semibold uppercase tracking-widest text-[#ffd166] hover:text-white">{g === "Combo" ? t("Combo golpe rápido") : g === "Golpe" && hasStrong ? t("Golpe rápido") : t(g)}</summary>
             <div className="grid gap-field px-4 pb-4">
               {g === "Disparo" && (
                 <>
@@ -339,14 +348,6 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
                 </div>
               )}
               {g === "Pontos" && (isStaff(it) ? <StaffPoseEditor id={sel} item={pit} onChange={updatePoints} /> : <ItemPointsEditor id={sel} item={pit} base={pbase} onChange={updatePoints} />)}
-              {g === "Golpe forte" && (
-                <label className="flex items-center justify-between gap-3" title={t("O golpe forte é sempre o mesmo movimento; segure Atirar para carregar e solte para bater")}>
-                  <Named label={t("Movimento")} changed={it.heavyKind !== base.heavyKind} onReset={() => update(d => { d.heavyKind = base.heavyKind })} />
-                  <StepSelect value={it.heavyKind} onChange={e => { const v = e.target.value as BlowKind; update(d => { d.heavyKind = v }) }} className="h-8 w-40 rounded-md border border-white/15 bg-[#0b110e] px-2">
-                    {SWING_KINDS.map(o => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
-                  </StepSelect>
-                </label>
-              )}
               {g === "Especial" && (
                 <label className="flex items-center justify-between gap-3" title={t("Trovão: um raio cai do céu em quem levou o golpe. Raio: arcos longos entre todos")}>
                   <Named label={t("Efeito")} changed={it.specialKind !== base.specialKind} onReset={() => update(d => { d.specialKind = base.specialKind })} />
@@ -355,29 +356,29 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
                   </StepSelect>
                 </label>
               )}
-              {g === "Combo" && (
+              {(g === "Combo" || strong) && (
                 <div className="grid gap-1.5">
                   <span title={t("Golpes seguidos dentro da janela seguem esta ordem e depois recomeçam; cada um com direção, ângulo que cobre, duração, cooldown e alcance")}>{t("Direção / Ângulo / Duração / Cooldown / Alcance")}</span>
-                  {it.combo.map((c, i) => (
+                  {order(it).map((c, i) => (
                     <div key={i} className="flex flex-wrap items-center gap-1">
-                      <StepSelect aria-label={t("Golpe {n} do combo: direção", { n: i + 1 })} value={c.kind} onChange={e => { const v = e.target.value; update(d => { if (v === "") d.combo.splice(i, 1); else d.combo[i] = { ...c, kind: v as BlowKind, arc: v === "spin" ? 360 : c.kind === "spin" ? comboArc(d.combo, base, v as BlowKind) : c.arc } }) }} className={COMBO_KIND}>
+                      <StepSelect aria-label={t("Golpe {n} do combo: direção", { n: i + 1 })} value={c.kind} onChange={e => { const v = e.target.value; changeOrder(steps => { if (v === "") steps.splice(i, 1); else steps[i] = { ...c, kind: v as BlowKind, arc: v === "spin" ? 360 : c.kind === "spin" ? comboArc(steps, order(base), v as BlowKind) : c.arc } }) }} className={COMBO_KIND}>
                         {SWING_KINDS.map(o => <option key={o.value} value={o.value}>{i + 1}. {t(o.label)}</option>)}
-                        {it.combo.length > 1 && <option value="" data-skip>{t("remover")}</option>}
+                        {order(it).length > 1 && <option value="" data-skip>{t("remover")}</option>}
                       </StepSelect>
-                      <AngleKnob label={t("Golpe {n} do combo: ângulo", { n: i + 1 })} value={c.arc} disabled={c.kind === "spin"} onChange={v => update(d => { d.combo[i] = { ...c, arc: v } })} />
+                      <AngleKnob label={t("Golpe {n} do combo: ângulo", { n: i + 1 })} value={c.arc} disabled={c.kind === "spin"} onChange={v => changeOrder(steps => { steps[i] = { ...c, arc: v } })} />
                       {COMBO_LISTS.map(l => (
-                        <select key={l.key} aria-label={t("Golpe {n} do combo: {name}", { n: i + 1, name: t(l.name) })} title={t(l.hint)} value={c[l.key]} onChange={e => { const v = Number(e.target.value); update(d => { d.combo[i] = { ...c, [l.key]: v } }) }} className={COMBO_SELECT}>
+                        <select key={l.key} aria-label={t("Golpe {n} do combo: {name}", { n: i + 1, name: t(l.name) })} title={t(l.hint)} value={c[l.key]} onChange={e => { const v = Number(e.target.value); changeOrder(steps => { steps[i] = { ...c, [l.key]: v } }) }} className={COMBO_SELECT}>
                           {(l.values.includes(c[l.key]) ? l.values : [...l.values, c[l.key]].sort((x, y) => x - y)).map(v => <option key={v} value={v}>{l.show(v)}</option>)}
                         </select>
                       ))}
                     </div>
                   ))}
                   <div className="flex items-center gap-field">
-                    {it.combo.length < COMBO_MAX && (
-                      <button type="button" aria-label={t("Adicionar golpe ao combo")} title={t("Adicionar golpe")} onClick={() => update(d => { d.combo.push(comboBlow("down", comboArc(d.combo, base, "down"))) })} className="h-8 w-8 rounded-md border border-white/20 hover:border-primary">+</button>
+                    {order(it).length < COMBO_MAX && (
+                      <button type="button" aria-label={t("Adicionar golpe ao combo")} title={t("Adicionar golpe")} onClick={() => changeOrder(steps => { steps.push(comboBlow("down", comboArc(steps, order(base), "down"))) })} className="h-8 w-8 rounded-md border border-white/20 hover:border-primary">+</button>
                     )}
-                    {JSON.stringify(it.combo) !== JSON.stringify(base.combo) && (
-                      <button type="button" title={t("Volta os golpes do código")} onClick={() => update(d => { d.combo = structuredClone(base.combo) })} className="h-8 rounded-md border border-white/20 px-2 hover:border-primary">{t("Padrão")}</button>
+                    {JSON.stringify(order(it)) !== JSON.stringify(order(base)) && (
+                      <button type="button" title={t("Volta os golpes do código")} onClick={() => update(d => { if (strong) { d.heavyCombo = structuredClone(base.heavyCombo); d.heavyKind = base.heavyKind; d.heavyArc = base.heavyArc } else d.combo = structuredClone(base.combo) })} className="h-8 rounded-md border border-white/20 px-2 hover:border-primary">{t("Padrão")}</button>
                     )}
                   </div>
                 </div>
@@ -395,6 +396,12 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
                 <label className="flex items-center justify-between gap-3" title={t("Clique direito do mouse num ponto fora do alcance: anda até lá e golpeia ao chegar")}><Named label={t("Clique direito: point and click")} changed={it.pointClick !== base.pointClick} onReset={() => update(d => { d.pointClick = base.pointClick })} /><input type="checkbox" checked={it.pointClick} onChange={e => { const v = e.target.checked; update(d => { d.pointClick = v }) }} className="h-5 w-5 accent-[var(--primary)]" /></label>
               )}
               {g === "Golpe" && sel !== "peck" && (
+                <label className="flex items-center justify-between gap-3">
+                  <Named label={t("Golpe acompanha trajetória desenhada")} changed={it.drawnFollow !== base.drawnFollow} onReset={() => update(d => { d.drawnFollow = base.drawnFollow })} />
+                  <input type="checkbox" checked={it.drawnFollow} onChange={e => { const v = e.target.checked; update(d => { d.drawnFollow = v }) }} className="h-5 w-5 accent-[var(--primary)]" />
+                </label>
+              )}
+              {g === "Golpe" && sel !== "peck" && (
                 <label className="flex items-center justify-between gap-3" title={t("Golpe desenhado: a prévia durante o arraste mostra só os ângulos no raio do golpe, em vez de uma miniatura do desenho")}><Named label={t("Simplificar raio do golpe")} changed={it.drawnSimple !== base.drawnSimple} onReset={() => update(d => { d.drawnSimple = base.drawnSimple })} /><input type="checkbox" checked={it.drawnSimple} onChange={e => { const v = e.target.checked; update(d => { d.drawnSimple = v }) }} className="h-5 w-5 accent-[var(--primary)]" /></label>
               )}
               {g === "Golpe" && sel !== "peck" && (
@@ -404,7 +411,7 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
                 </label>
               )}
               <div className="grid gap-field">
-              {[...(g === "Efeito" ? [DOSES] : []), ...ITEM_PARAM_META.filter(m => m.group === g && (g !== "Luneta" || it.scope) && (g !== "Pontos" || STAFF_POINTS.includes(m.key) === isStaff(it)) && (m.key !== "drawLen" || (it.archery && it.fireMode === "charge")) && !(sel === "peck" && (m.key === "durability" || m.key.startsWith("trail"))) && !(BARE_BLOWS.includes(sel) && m.key === "durability") && !(sel === "piu" && !PIU_KEYS.includes(m.key)) && !(sel !== "peck" && m.key === "meleeArc") && !(m.key === "hangNotes2" && it.hangRows < 2) && !(m.key === "registerJump" && it.registerBands < 2) && !(m.key === "registerJump2" && it.registerBands < 3) && !((m.key === "slideMax" || m.key === "breath") && !it.sustain) && m.key !== "chromatic" && m.key !== "tuning" && m.key !== "pick" && !(m.key === "toot" && !it.scales.includes("didge")) && !(m.key === "aimAssist" && it.scales.every(sc => sc === "drums")) && !(it.returnThrow && HEAVY_SHOCK.includes(m.key)) && !(it.deck && DECK_UNUSED.includes(m.key))).map(m => it.deck && m.key === "returnRange" ? { ...m, hint: msg("Até onde uma carta vai; com a mira mais longe do que isto, ela para aqui") } : it.deck && m.key === "returnCount" ? { ...m, label: msg("Cartas fora ao mesmo tempo"), hint: msg("Quantas cartas do baralho podem estar no cenário de uma vez (o baralho tem 14)") } : BARE_BLOWS.includes(sel) && (m.key === "meleeRange" || m.key === "heavyRange") ? { ...m, label: sel === "chainBlow" ? msg("Alcance da corrente") : msg("Alcance do rabo") } : sel === "peck" ? { ...m, label: m.key === "meleeRange" ? msg("Alcance da bicada") : m.key === "meleeTime" ? msg("Duração da bicada") : m.label, hint: m.key === "meleeTime" ? msg("Avanço rápido e retorno do pescoço") : m.hint } : m)].map(m => {
+              {[...(g === "Efeito" ? [DOSES] : []), ...ITEM_PARAM_META.filter(m => m.group === g && m.key !== "heavyArc" && (g !== "Luneta" || it.scope) && (g !== "Pontos" || STAFF_POINTS.includes(m.key) === isStaff(it)) && (m.key !== "drawLen" || (it.archery && it.fireMode === "charge")) && !(sel === "peck" && (m.key === "durability" || m.key.startsWith("trail"))) && !(BARE_BLOWS.includes(sel) && m.key === "durability") && !(sel === "piu" && !PIU_KEYS.includes(m.key)) && !(sel !== "peck" && m.key === "meleeArc") && !(m.key === "hangNotes2" && it.hangRows < 2) && !(m.key === "registerJump" && it.registerBands < 2) && !(m.key === "registerJump2" && it.registerBands < 3) && !((m.key === "slideMax" || m.key === "breath") && !it.sustain) && m.key !== "chromatic" && m.key !== "tuning" && m.key !== "pick" && !(m.key === "toot" && !it.scales.includes("didge")) && !(m.key === "aimAssist" && it.scales.every(sc => sc === "drums")) && !(it.returnThrow && HEAVY_SHOCK.includes(m.key)) && !(it.deck && DECK_UNUSED.includes(m.key))).map(m => it.deck && m.key === "returnRange" ? { ...m, hint: msg("Até onde uma carta vai; com a mira mais longe do que isto, ela para aqui") } : it.deck && m.key === "returnCount" ? { ...m, label: msg("Cartas fora ao mesmo tempo"), hint: msg("Quantas cartas do baralho podem estar no cenário de uma vez (o baralho tem 14)") } : BARE_BLOWS.includes(sel) && (m.key === "meleeRange" || m.key === "heavyRange") ? { ...m, label: sel === "chainBlow" ? msg("Alcance da corrente") : msg("Alcance do rabo") } : sel === "peck" ? { ...m, label: m.key === "meleeRange" ? msg("Alcance da bicada") : m.key === "meleeTime" ? msg("Duração da bicada") : m.label, hint: m.key === "meleeTime" ? msg("Avanço rápido e retorno do pescoço") : m.hint } : m)].map(m => {
                 const pts = g === "Pontos", src = pts ? pit : it, ref = pts ? pbase : base, up = pts ? updatePoints : update
                 const v = src[m.key] as number, changed = v !== ref[m.key]
                 const label = m === DOSES ? m.label : (it.instrument || sel === "piu") && m.key === "damage" ? msg("Harmonia por nota") : it.instrument && m.key === "explodeDamage" ? msg("Harmonia no estouro") : it.beam && m.key === "mag" ? msg("Arco (segundos)") : it.meleeOnly && m.key === "mag" ? msg("Golpes seguidos") : m.label
@@ -416,12 +423,17 @@ export function ItemsPanel({ onClose }: { onClose: () => void }) {
                   onChange={n => up(d => { (d as Record<string, unknown>)[m.key] = n })}
                   onReset={() => up(d => { (d as Record<string, unknown>)[m.key] = ref[m.key] })} />
                 // under the combo window: its timer bar, listening to the blows only while this section is open
-                return m.key === "comboWindow" && open[g] ? <div key={m.key} className="grid gap-1">{range}<ComboWindowBar /></div> : range
+                return (m.key === "comboWindow" || m.key === "heavyComboWindow") && open[g] ? <div key={m.key} className="grid gap-1">{range}<ComboWindowBar heavy={strong} /></div> : range
               })}
               </div>
             </div>
           </details>
-        ))}
+          )
+        })}
+        {onEquip && <div className="flex justify-end px-4 pb-3">
+          <button type="button" disabled={!isInventoryItem(sel)} onClick={() => onEquip(sel)}
+            className="h-8 rounded border border-white/20 px-3 text-xs hover:border-primary disabled:opacity-45">{t("Equipar")}</button>
+        </div>}
         {/* admins: every item's current numbers become the game's default (data/pigchicken/default-items.json) */}
         {/* Reverter para o padrão: every item (not only the one shown) as the game has it */}
         {/* Salvar no Pátio: the numbers that differ from the game's become the open Pátio's */}

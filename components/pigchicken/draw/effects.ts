@@ -1,7 +1,7 @@
 // Flying notes, beams, zone banners, the melee swing trail and the puff that cancels a note.
 // Split out of parquinho.tsx; the component there owns the loop and calls these each frame.
 import { type Combat, type Swing } from "@/lib/pigchicken/combat"
-import { drawnPath, drawnSketch, ellipsePoint, pathAngles, pathEnd, pathTrail, swingPose, trailSpan, type SwingPath } from "@/lib/pigchicken/swing"
+import { sketchPath, drawnPath, drawnSketch, ellipsePoint, pathAngles, pathEnd, pathTrail, swingPose, trailSpan, type SwingPath } from "@/lib/pigchicken/swing"
 import { zoneLabel, type Zone } from "@/lib/pigchicken/music"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { type Ctx } from "./shared"
@@ -99,7 +99,7 @@ export function drawZoneBanner(ctx: Ctx, zone: Zone, life: number) {
 export function rigSwing(sw: Swing | null) {
   if (!sw || sw.t >= sw.time) return null
   const p = swingPose(sw)
-  return { angle: p.angle, reach: p.reach, t: p.blend, size: sw.size, bare: sw.wing, heavy: !!sw.heavy }
+  return { trace: !!sw.path?.r, angle: p.angle, reach: p.reach, t: p.blend, size: sw.size, bare: sw.wing, heavy: !!sw.heavy }
 }
 
 // the blow's air: a cream crescent along the sweep, thick at the tip and thin at the tail, that appears in a frame or
@@ -202,14 +202,17 @@ function drawPathAir(ctx: Ctx, sw: Swing, path: SwingPath) {
   if (!tr) return
   const R = sw.reach, W = Math.min(sw.trail.width, R * 0.6), n = tr.angles.length - 1
   const alpha = sw.trail.opacity * (1 - tr.fade * tr.fade)
-  const pt = (a: number, r: number) => ({ x: Math.cos(a) * r, y: Math.sin(a) * r })
+  const pt = (a: number, i: number, inset = 0) => {
+    const r = Math.max(0, R * (tr.radii?.[i] ?? 1) - inset)
+    return { x: Math.cos(a) * r, y: Math.sin(a) * r }
+  }
   ctx.beginPath()
-  tr.angles.forEach((a, i) => { const p = pt(a, R); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) })
-  for (let i = n; i >= 0; i--) { const p = pt(tr.angles[i], R - W * (0.12 + 0.88 * Math.pow(i / Math.max(1, n), 0.7))); ctx.lineTo(p.x, p.y) }
+  tr.angles.forEach((a, i) => { const p = pt(a, i); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) })
+  for (let i = n; i >= 0; i--) { const p = pt(tr.angles[i], i, W * (0.12 + 0.88 * Math.pow(i / Math.max(1, n), 0.7))); ctx.lineTo(p.x, p.y) }
   ctx.closePath()
   ctx.globalAlpha = alpha; ctx.fillStyle = sw.trail.color; ctx.fill()
   ctx.beginPath()
-  tr.angles.forEach((a, i) => { const p = pt(a, R); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) })
+  tr.angles.forEach((a, i) => { const p = pt(a, i); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) })
   ctx.globalAlpha = alpha * 0.9; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.stroke()
 }
 
@@ -217,10 +220,10 @@ function drawPathAir(ctx: Ctx, sw: Swing, path: SwingPath) {
 // "Simplificar raio do golpe" (simple) it runs around her shoulder at the blow's reach, along the angles drawn so far;
 // without it, it is a miniature of the drawing itself, starting on the reach where it started (drawnSketch; grow: the
 // touch Punch's). Nothing until the drawing is a move (a click shows nothing)
-export function drawDrawing(ctx: Ctx, origin: { x: number; y: number }, samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, simple: boolean, grow: boolean) {
-  const path = drawnPath(samples)
+export function drawDrawing(ctx: Ctx, origin: { x: number; y: number }, samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, simple: boolean, grow: boolean, follow = false) {
+  const path = follow ? sketchPath(samples, reach, grow) : drawnPath(samples)
   if (!path) return
-  const pts = simple
+  const pts = path.r && !simple ? path.a.map((a, i) => ({ x: origin.x + Math.cos(a) * reach * path.r![i], y: origin.y + Math.sin(a) * reach * path.r![i] })) : simple
     ? pathAngles(path, 0, pathEnd(path)).map(a => ({ x: origin.x + Math.cos(a) * reach, y: origin.y + Math.sin(a) * reach }))
     : drawnSketch(samples, samples[0].a, reach, grow).map(p => ({ x: origin.x + p.x, y: origin.y + p.y }))
   ctx.save()

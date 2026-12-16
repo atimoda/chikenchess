@@ -219,10 +219,14 @@ export class MusicRuntime {
     if (hap.value.distort !== undefined || hap.value.s === 'supersaw') {
       await this.workletsReady
       if (generation !== this.generation || this.disposed || !this.pageVisible || !valid()) return
-      if (this.api!.getAudioContext().currentTime >= time + duration) return
     }
     if (!valid()) return
-    return this.api!.webaudioOutput(hap, deadline, duration, cps, time)
+    // A bar query or processor setup can consume the lead. Superdough checks
+    // the clock again after an async step even when the sample is cached.
+    const now = this.api!.getAudioContext().currentTime
+    if (now >= time + duration || now - time > .1) return
+    const start = Math.max(time, now + .015)
+    return this.api!.webaudioOutput(hap, deadline + (start - time), duration, cps, start)
   }
 
   update(state: MusicSnapshot) {

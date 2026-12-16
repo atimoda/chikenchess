@@ -18,7 +18,7 @@ import type { ItemId } from './items'
 export type NetAct =
   | { k: 'pk'; s: number; a: number; p: number; r: number; tm: number; ox?: number; oy?: number; dm?: number; pu?: number; ar?: number }
   | { k: 'pp'; s: number; a: number; p: number; r: number }
-  | { k: 'sw'; s: number; a: number; ar: number; rg: number; re: number; tm: number; w: number; d: number; kd: SwingKind; tr: [number, string, number, number, number]; h?: number; sz?: number; ch?: number; pt?: [number[], number[]]; ox?: number; oy?: number; dm?: number; pu?: number }
+  | { k: 'sw'; s: number; a: number; ar: number; rg: number; re: number; tm: number; w: number; d: number; kd: SwingKind; tr: [number, string, number, number, number]; h?: number; sz?: number; ch?: number; pt?: [number[], number[], number[]?]; ox?: number; oy?: number; dm?: number; pu?: number }
   | { k: 'vb'; s: number; i: ItemId; x1: number; y1: number; x2: number; y2: number; m: number; c: string; b?: number; v?: number }
   // hp: how the item in her wing is held, while it is more than carried (sent again every batch): a throw charging (tc,
   // and where it aims, ta), a shot charging (fc), a staff winding or the chain spinning (hc), eating (ei, how far: ec),
@@ -50,19 +50,18 @@ export function swingAct(sw: Swing, slot: number, origin?: { x: number; y: numbe
 }
 
 // the drawn move with fewer points (the first and the last always kept)
-function thinPath(p: SwingPath): [number[], number[]] {
+function thinPath(p: SwingPath): [number[], number[], number[]?] {
   const n = p.t.length
-  if (n <= PATH_MAX) return [p.t.map(r2), p.a.map(r2)]
-  const t: number[] = [], a: number[] = []
-  for (let i = 0; i < PATH_MAX; i++) { const j = Math.round(i * (n - 1) / (PATH_MAX - 1)); t.push(r2(p.t[j])); a.push(r2(p.a[j])) }
-  return [t, a]
+  const count = Math.min(n, PATH_MAX)
+  const take = (values: number[]) => Array.from({ length: count }, (_, i) => r2(values[Math.round(i * (n - 1) / (count - 1))]))
+  return p.r ? [take(p.t), take(p.a), take(p.r)] : [take(p.t), take(p.a)]
 }
 
 /** Another browser's Golpe as this one draws it, from the start. */
 export function swingOfAct(act: Extract<NetAct, { k: 'sw' }>): Swing {
   const [width, color, time, wisps, opacity] = act.tr
   const trail = { width, color, time, wisps, opacity }
-  const path = act.pt ? { t: act.pt[0], a: act.pt[1] } : undefined
+  const path = act.pt ? { t: act.pt[0], a: act.pt[1], ...(act.pt[2] ? { r: act.pt[2] } : {}) } : undefined
   const end = path ? pathEnd(path) : 0
   return {
     angle: act.a, arc: act.ar, range: act.rg, reach: act.re, t: 0, time: act.tm, wing: !!act.w, dir: act.d, kind: act.kd, combo: 0,
@@ -92,10 +91,10 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
     }
     if (a.h) { act.h = 1; act.sz = num(a.sz) ? cap(a.sz, 1, 10) : 1; act.ch = num(a.ch) ? cap(a.ch, 0, 1) : 1 }
     Object.assign(act, blow())
-    if (Array.isArray(a.pt) && a.pt.length === 2) {
-      const [pt, pa] = a.pt as unknown[]
+    if (Array.isArray(a.pt) && (a.pt.length === 2 || a.pt.length === 3)) {
+      const [pt, pa, pr] = a.pt as unknown[]
       const ok = (v: unknown): v is number[] => Array.isArray(v) && v.length >= 2 && v.length <= PATH_MAX && v.every(x => num(x) && Math.abs(x) < 1000)
-      if (ok(pt) && ok(pa) && pt.length === pa.length && pt.every((x, i) => i === 0 || x >= pt[i - 1]) && pt[pt.length - 1] <= 10) act.pt = [pt, pa]
+      if (ok(pt) && ok(pa) && pt.length === pa.length && pt.every((x, i) => i === 0 || x >= pt[i - 1]) && pt[pt.length - 1] <= 10) act.pt = ok(pr) && pr.length === pt.length && pr.every(r => r >= 0 && r <= 1) ? [pt, pa, pr] : [pt, pa]
     }
     return act
   }

@@ -16,6 +16,7 @@ import {
   clonePoweredChess,
   freezeApplicationError,
 } from "../powered-chess";
+import { pickPoweredBotMove } from "../powered-analysis";
 import type {
   GameAction,
   MatchState,
@@ -43,6 +44,7 @@ const simpleCommands = [
   "decline-draw",
   "offer-rematch",
   "accept-rematch",
+  "bot-turn",
 ] as const;
 const commandSchema = z.union([
   z
@@ -324,6 +326,7 @@ export function applyMatchCommand(
   now = Date.now(),
 ): MatchState {
   const command = parseMatchCommand(input);
+  if (command.kind === "bot-turn") reject("The bot chooses its own move");
   const state: MatchState = globalThis.structuredClone(original);
   state.usage = {
     freeze: Math.max(0, state.usage?.freeze ?? 0),
@@ -480,6 +483,14 @@ export function applyMatchCommand(
   else if (next.isDraw()) state.result = { winner: null, reason: "draw" };
   if (state.result) clearSuggestions(state);
   return state;
+}
+
+export function applyLobbyBotTurn(original: MatchState, color: OnlineColor, now: number): MatchState {
+  const { game, powers } = replayMatch(original);
+  if (original.result || game.turn() !== color) reject("It is not the bot’s turn");
+  const move = pickPoweredBotMove(game, powers);
+  if (!move) reject("The bot has no legal move");
+  return applyMatchCommand(original, color, { kind: "move", from: move.from, to: move.to, promotion: move.promotion }, now);
 }
 
 /**
