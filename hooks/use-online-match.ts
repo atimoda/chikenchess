@@ -156,7 +156,6 @@ export function useOnlineMatch(matchId: string) {
     }
     const client = getOnlineClient();
     if (!client) return;
-    let hasSubscribedOnce = false;
     let isSubscribed = false;
     void refresh();
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -254,8 +253,7 @@ export function useOnlineMatch(matchId: string) {
         setConnected(status === "SUBSCRIBED");
         if (status === "SUBSCRIBED") {
           isSubscribed = true;
-          if (hasSubscribedOnce) void catchUp();
-          hasSubscribedOnce = true;
+          void catchUp();
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           isSubscribed = false;
           setError(msg("Connection lost. Reconnecting…"));
