@@ -1,13 +1,22 @@
 // The Pátio's camera as it is right now (ParquinhoPlay moves it every frame): x is the world x at the screen's
 // left edge, y the screen y of world y = 0. Layers drawn above the chicken (the foreground, the editor's handles)
 // register their world element here and follow it, so they line up with the world underneath.
-import { intersectsView, zoomedView, type ViewRect } from './viewport'
+import { intersectsView, type ViewRect } from './viewport'
+import { paneView, type CameraPoint } from './split-camera'
 import { stageHeight, stageTop, stageWidth, stageY } from "../stage-size"
 
-export const liveCamera = { x: 0, y: 0, zoom: 1 }
-const followers = new Set<HTMLElement>()
-const parallaxLayers = new Map<HTMLElement | SVGElement, number>()
-const regions = new Set<{ el: HTMLElement | SVGElement; bounds: ViewRect; depth: number; pinned: boolean }>()
+const primary: CameraPoint = { x: 0, y: 0, zoom: 1 }
+const secondary: CameraPoint = { x: 0, y: 0, zoom: 1 }
+export const liveCamera = primary
+let secondaryPane: ViewRect | null = null
+export const cameraFor = (el: Element | null) => el?.closest('[data-patio-secondary]') ? secondary : primary
+export function cameraView(camera: CameraPoint) {
+  const width = stageWidth(), height = stageHeight()
+  return paneView(camera === secondary && secondaryPane ? secondaryPane : { x: 0, y: 0, w: width, h: height }, camera, width, height)
+}
+const followers = new Map<HTMLElement, CameraPoint>()
+const parallaxLayers = new Map<HTMLElement | SVGElement, { depth: number; camera: CameraPoint }>()
+const regions = new Set<{ el: HTMLElement | SVGElement; bounds: ViewRect; depth: number; pinned: boolean; camera: CameraPoint }>()
 // The layers that move with the camera (the world, each parallax layer, the layers in front) carry the hint
 // `will-change: transform` while the zoom is 100%. Without it the browser draws a moved layer again from scratch
 // whenever the fraction of a screen pixel it sits on changes, so a camera moving by fractions redrew the whole visible
@@ -32,19 +41,20 @@ export function worldPointOnStage(box: DOMRect, x: number, y: number) {
   const z = liveCamera.zoom, W = stageWidth(), H = stageHeight()
   return { x: (box.left + x * z - W / 2) / z + W / 2, y: (box.top - stageTop() + y * z - H / 2) / z + H / 2 }
 }
-const cameraTransform = () => worldTransform(liveCamera.x, liveCamera.y, liveCamera.zoom)
-const place = (el: HTMLElement) => { el.style.transformOrigin = '0 0'; el.style.transform = cameraTransform(); holdLayer(el) }
-// A parallax layer lives inside the world element, which already carries the zoom and the camera: it only gives
-// back depth × the camera's travel (x and y alike), never a second zoom.
-const parallaxTransform = (depth: number) => `translate3d(${liveCamera.x * depth}px,${-liveCamera.y * depth}px,0)`
+const place = (camera: CameraPoint, el: HTMLElement) => {
+  el.style.transformOrigin = '0 0'
+  el.style.transform = worldTransform(camera.x, camera.y, camera.zoom)
+  holdLayer(el, camera.zoom)
+}
+// The parent already carries the camera zoom and travel. Give back only the depth's portion of that travel.
+const parallaxTransform = (depth: number, camera: CameraPoint) => `translate3d(${camera.x * depth}px,${-camera.y * depth}px,0)`
 
-function updateRegions() {
-  const screenView = zoomedView(stageWidth(), stageHeight(), liveCamera.zoom)
-  const view = { ...screenView, x: screenView.x + liveCamera.x, y: screenView.y - liveCamera.y }
-  regions.forEach(({ el, bounds, depth, pinned }) => {
-    // where the region is now: its depth slides it on both axes (depthOffset), so a cloud or a far tree is tested
-    // where the screen shows it, also with the camera up high
-    const o = depthOffset(depth, pinned)
+function updateRegions(camera: CameraPoint) {
+  const view = cameraView(camera)
+  regions.forEach(region => {
+    if (region.camera !== camera) return
+    const { el, bounds, depth, pinned } = region
+    const o = depthOffset(depth, pinned, camera)
     const visible = String(intersectsView({ ...bounds, x: bounds.x + o.x, y: bounds.y + o.y }, view, 192))
     if (el.getAttribute('data-patio-visible') !== visible) el.setAttribute('data-patio-visible', visible)
   })
@@ -53,7 +63,7 @@ function updateRegions() {
 // The zoom pivots on the stage's centre: when the stage changes size (window resize, the editor's dock opening or
 // being dragged) with the camera standing still, the followers are placed again (or they drift from the world) and
 // the visible regions are measured again. One listener while anything is registered.
-const onResize = () => { followers.forEach(place); updateRegions() }
+const onResize = () => { followers.forEach(place); updateRegions(primary); if (secondaryPane) updateRegions(secondary) }
 const listening = () => followers.size + regions.size > 0
 function register(add: () => void) {
   const was = listening(); add()
@@ -68,19 +78,21 @@ function unregister(remove: () => void) {
 // depth/pinned: how it slides with the camera, as followDepth (a parallax layer of the backdrop slides like a pinned
 // one: from the camera at 0)
 export function watchCameraRegion(el: HTMLElement | SVGElement, bounds: ViewRect, depth = 0, pinned = false) {
-  const region = { el, bounds, depth, pinned }
-  register(() => regions.add(region)); updateRegions()
+  const camera = cameraFor(el), region = { el, bounds, depth, pinned, camera }
+  register(() => regions.add(region)); updateRegions(camera)
   return () => unregister(() => regions.delete(region))
 }
 
 export function followCamera(el: HTMLElement) {
-  register(() => followers.add(el)); place(el)
+  const camera = cameraFor(el)
+  register(() => followers.set(el, camera)); place(camera, el)
   return () => unregister(() => followers.delete(el))
 }
 
 export function followParallax(el: HTMLElement | SVGElement, depth: number) {
-  parallaxLayers.set(el, depth)
-  el.style.transformOrigin = '0 0'; el.style.transform = parallaxTransform(depth); holdLayer(el)
+  const camera = cameraFor(el)
+  parallaxLayers.set(el, { depth, camera })
+  el.style.transformOrigin = '0 0'; el.style.transform = parallaxTransform(depth, camera); holdLayer(el, camera.zoom)
   return () => { parallaxLayers.delete(el) }
 }
 
@@ -91,11 +103,12 @@ export function followParallax(el: HTMLElement | SVGElement, depth: number) {
 // placed on the horizon stays there on any screen size and only rises when the camera climbs.
 // Pinned to a layer of the scenery far behind (LayoutElement.backdrop), it slides vertically from the camera at 0
 // like that layer, so it keeps its point of the layer on every screen.
-const depthFollowers = new Map<HTMLElement | SVGElement, { depth: number; pinned: boolean }>()
+const depthFollowers = new Map<HTMLElement | SVGElement, { depth: number; pinned: boolean; camera: CameraPoint }>()
 let restY = 0
-const placeDepth = ({ depth, pinned }: { depth: number; pinned: boolean }, el: HTMLElement | SVGElement) => {
-  el.style.transform = depth ? `translate3d(${(liveCamera.x * depth).toFixed(2)}px,${(-(liveCamera.y - (pinned ? 0 : restY)) * depth).toFixed(2)}px,0)` : ''
-  holdLayer(el, depth ? liveCamera.zoom : 0)
+const placeDepth = ({ depth, pinned, camera }: { depth: number; pinned: boolean; camera: CameraPoint }, el: HTMLElement | SVGElement) => {
+  const o = depthOffset(depth, pinned, camera)
+  el.style.transform = depth ? `translate3d(${o.x.toFixed(2)}px,${o.y.toFixed(2)}px,0)` : ''
+  holdLayer(el, depth ? camera.zoom : 0)
 }
 export const cameraRestY = () => restY
 // the camera's y at rest (ParquinhoPlay sets it when the screen or the Pátio's height changes)
@@ -103,34 +116,51 @@ export function setCameraRestY(y: number) {
   if (y === restY) return
   restY = y
   depthFollowers.forEach(placeDepth)
-  updateRegions()
-  cameraListeners.forEach(fn => fn(liveCamera.x, liveCamera.y - restY))
+  updateRegions(primary)
+  if (secondaryPane) updateRegions(secondary)
+  cameraListeners.forEach((camera, fn) => fn(camera.x, camera.y - restY))
 }
 export function followDepth(el: HTMLElement | SVGElement, depth: number, pinned = false) {
-  const f = { depth, pinned }
+  const f = { depth, pinned, camera: cameraFor(el) }
   depthFollowers.set(el, f); placeDepth(f, el)
   return () => { depthFollowers.delete(el) }
 }
 // a world x of something at `depth` under the current camera, and back (for placing and dragging it)
-export const depthOffset = (depth: number, pinned = false) => ({ x: liveCamera.x * depth, y: -(liveCamera.y - (pinned ? 0 : restY)) * depth })
+export const depthOffset = (depth: number, pinned = false, camera = primary) => ({ x: camera.x * depth, y: -(camera.y - (pinned ? 0 : restY)) * depth })
 
 // called with the camera after each move, its y from the resting height (the wires between poles of different
 // depths are redrawn with it)
-const cameraListeners = new Set<(x: number, y: number) => void>()
-export function onCameraMove(fn: (x: number, y: number) => void) {
-  cameraListeners.add(fn); fn(liveCamera.x, liveCamera.y - restY)
+const cameraListeners = new Map<(x: number, y: number) => void, CameraPoint>()
+export function onCameraMove(fn: (x: number, y: number) => void, el: Element | null = null) {
+  const camera = cameraFor(el)
+  cameraListeners.set(fn, camera); fn(camera.x, camera.y - restY)
   return () => { cameraListeners.delete(fn) }
 }
 
-export function moveLiveCamera(x: number, y: number, zoom = liveCamera.zoom) {
-  if (x === liveCamera.x && y === liveCamera.y && zoom === liveCamera.zoom) return
-  liveCamera.x = x; liveCamera.y = y; liveCamera.zoom = zoom
-  depthFollowers.forEach(placeDepth)
-  cameraListeners.forEach(fn => fn(x, y - restY))
-  followers.forEach(place)
-  parallaxLayers.forEach((depth, el) => { el.style.transformOrigin = '0 0'; el.style.transform = parallaxTransform(depth); holdLayer(el) })
-  updateRegions()
+function moveCamera(camera: CameraPoint, x: number, y: number, zoom: number, resize = false) {
+  if (!resize && x === camera.x && y === camera.y && zoom === camera.zoom) return
+  camera.x = x; camera.y = y; camera.zoom = zoom
+  depthFollowers.forEach((f, el) => { if (f.camera === camera) placeDepth(f, el) })
+  cameraListeners.forEach((view, fn) => { if (view === camera) fn(x, y - restY) })
+  followers.forEach((view, el) => { if (view === camera) place(view, el) })
+  parallaxLayers.forEach((f, el) => {
+    if (f.camera !== camera) return
+    el.style.transform = parallaxTransform(f.depth, camera); holdLayer(el, zoom)
+  })
+  updateRegions(camera)
 }
+
+export function moveLiveCamera(x: number, y: number, zoom = liveCamera.zoom) {
+  moveCamera(primary, x, y, zoom)
+}
+
+export function moveSecondaryCamera(view: CameraPoint, pane: ViewRect) {
+  const old = secondaryPane
+  secondaryPane = pane
+  moveCamera(secondary, view.x, view.y, view.zoom, !old || old.x !== pane.x || old.y !== pane.y || old.w !== pane.w || old.h !== pane.h)
+}
+
+export function clearSecondaryCamera() { secondaryPane = null }
 
 // a point on the window (a pointer's clientX/clientY) in world units
 export const screenToWorld = (sx: number, clientY: number) => {

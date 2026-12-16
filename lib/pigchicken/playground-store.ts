@@ -280,9 +280,13 @@ export function stepPlayground(dt: number, env: PlaygroundStepEnv): SeesawCatapu
         swingSeatStep(seat, geom.rope, dt, {
           pump: p?.pump ?? 0,
           riderWeight: p?.weight ?? env.riderWeight?.(seat.rider) ?? 20,
+          stiffness: box.params.stiffness,
         })
       } else {
-        swingSeatStep(seat, geom.rope, dt, { walkers: env.swingWalkers(box, i, seat) })
+        swingSeatStep(seat, geom.rope, dt, {
+          walkers: env.swingWalkers(box, i, seat),
+          stiffness: box.params.stiffness,
+        })
       }
     }
   }
@@ -303,7 +307,7 @@ export function stepPlayground(dt: number, env: PlaygroundStepEnv): SeesawCatapu
       continue
     }
     const riders = env.seesawRiders({ box, angle: run.angle, omega: run.omega })
-    const launched = seesawStep(run, geom, dt, riders)
+    const launched = seesawStep(run, geom, dt, riders, box.params.stiffness)
     if (launched.length) catapults.push(...launched)
   }
 

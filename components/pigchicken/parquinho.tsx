@@ -11,12 +11,12 @@ import { bodyBox, poseOf } from "@/lib/chicken/body-frame"
 import { Search } from "lucide-react"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react"
 import { createCollisionOcclusion } from "@/lib/chicken/collision-occlusion"
-import type { ChickenEngine, ChickenGame } from "@/lib/chicken/engine"
+import { CHICKEN_SHOULDER, type ChickenEngine, type ChickenGame } from "@/lib/chicken/engine"
 import { stickAimDepth } from "@/lib/chicken/analog-walk"
 import { isChickenControlsListening, readTouchMoveStick, loadChickenControls, subscribeChickenControls, type ChickenAction, type ChickenControls } from "@/lib/chicken/controls"
 import { isPadDevice, padButtonValues, padTokensFor, stickFor, type InputDeviceId } from "@/lib/chicken/input-devices"
 import { fireDepth, grabIsSeatBind, harpHeld, movesOf, seatBindsOf, seatTokens } from "@/lib/pigchicken/instrument-binds"
-import { createMouseOwner, keysAimAfterMouse, keysAimFor, magnetAngle, reticleAtAngle, resolveAim, type Aim, type AimSource, type Stick } from "@/lib/pigchicken/aim"
+import { aimFacing, createMouseOwner, keysAimAfterMouse, keysAimFor, magnetAngle, reticleAtAngle, resolveAim, type Aim, type AimSource, type Stick } from "@/lib/pigchicken/aim"
 import { cameraBounds, cameraStep, cameraXRange, leadStep, wholeWorldZoom, zoomLimits } from "@/lib/pigchicken/camera"
 import { drawLens } from "./draw/lens"
 import { lensAt, leanWithin, scopeLean, scopeOn, scopeReachAt, scopeStep, scopeZoom, type ScopeParams } from "@/lib/pigchicken/scope"
@@ -107,7 +107,9 @@ import { SceneryVisibilityStyles } from "./scenery-region"
 import { graphicsQuality, subscribeQuality } from "@/lib/quality"
 import { setPlatformWorldOcclusion, setPlatformWorldOffset } from "@/lib/chicken/platform-geometry"
 import { needsTrajectory, patioPixelRatio, trajectoryVisible, zoomedView, type ViewRect } from "@/lib/pigchicken/viewport"
-import { holdLayer, liveCamera, moveLiveCamera, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
+import { frameGroup, groupBounds, needsSplit, paneCamera, paneView, splitPanes, type CameraPoint } from "@/lib/pigchicken/split-camera"
+import { paneCanvas, projectPane, type SplitView } from "./split-view"
+import { clearSecondaryCamera, holdLayer, liveCamera, moveLiveCamera, moveSecondaryCamera, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
 import { FollowLayer, LayoutColliders, LayoutLayerView, LighthouseGlowLayer, PatioTreeStyles } from "@/components/pigchicken/patio-layout"
 import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
@@ -206,7 +208,7 @@ function onlyThrow(actions: Record<ChickenAction, boolean>): Record<ChickenActio
 // sky: the Pátio's sky and light (Configurações do Pátio → Céu e luz); without it, the classic dusk
 // mountains: the far ranges' shape (Configurações do Pátio → Montanhas); forest: the tree lines' (→ Mata); clouds: theirs (→ Nuvens); skyline: the buildings (→ Prédios)
 // temple: false leaves out the Vila dos Telhados' fixed backdrop (the Templo do Gongo is made of layout elements)
-export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DEFAULT_ELEMENTS, editing = false, worldTop = WORLD_TOP, groundHeight = 30, backdrop = 1, sky, mountains, forest, skyline, clouds, snowfall, seagulls, aurora, temple = true, zoomMin = PATIO_ZOOM.min }: { screens: number; worldRef: React.RefObject<HTMLDivElement | null>; debug?: boolean; elements?: LayoutElement[]; editing?: boolean; worldTop?: number; groundHeight?: number; backdrop?: number; sky?: SkyParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; seagulls?: SeagullParams; aurora?: AuroraParams; temple?: boolean; zoomMin?: number }) {
+export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DEFAULT_ELEMENTS, editing = false, worldTop = WORLD_TOP, groundHeight = 30, backdrop = 1, sky, mountains, forest, skyline, clouds, snowfall, seagulls, aurora, temple = true, zoomMin = PATIO_ZOOM.min, secondary = false }: { screens: number; worldRef: React.RefObject<HTMLDivElement | null>; debug?: boolean; elements?: LayoutElement[]; editing?: boolean; worldTop?: number; groundHeight?: number; backdrop?: number; sky?: SkyParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; seagulls?: SeagullParams; aurora?: AuroraParams; temple?: boolean; zoomMin?: number; secondary?: boolean }) {
   // The Parquinho, the Templo do Gongo and the Vila dos Telhados share one world.
   const width = worldScenes(screens) * SCENE_W
   const villageLeft = villageScene(screens) * SCENE_W
@@ -220,14 +222,14 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
   const lit = look.scenery === "none" ? undefined : { filter: look.scenery }
   useLayoutEffect(() => {
     const world = worldRef.current
-    if (!world) return
+    if (!world || secondary) return
     setPlatformWorldOcclusion(world, occlusion)
     return () => setPlatformWorldOcclusion(world, null)
-  }, [worldRef, occlusion])
+  }, [worldRef, occlusion, secondary])
   return (
-    <div ref={worldRef} data-chicken-world className="pointer-events-none absolute left-0 top-0" style={{ width, height: WORLD_GROUND_Y }}>
+    <div ref={worldRef} data-chicken-world={secondary ? undefined : true} className="pointer-events-none absolute left-0 top-0" style={{ width, height: WORLD_GROUND_Y, transformOrigin: secondary ? "0 0" : undefined }}>
       {/* the undead she can ride: one thin floor on each, moved every frame (syncRiders) */}
-      <div data-chicken-platforms data-undead-riders aria-hidden="true" className="absolute inset-0" />
+      {!secondary && <div data-chicken-platforms data-undead-riders aria-hidden="true" className="absolute inset-0" />}
       {/* the scenery far behind: sky, sun, clouds, mountains and trees, in parallax along the whole world */}
       {backdrop > 0 && (backdrop >= 1 ? <ParallaxBackdrop worldW={width} worldTop={worldTop} look={look} mountains={mountains} forest={forest} skyline={skyline} clouds={cloudSet} snowfall={snowfall} seagulls={seagulls} aurora={aurora} zoomMin={zoomMin} bare={bare} /> : <div className="absolute inset-0" style={{ opacity: backdrop }}><ParallaxBackdrop worldW={width} worldTop={worldTop} look={look} mountains={mountains} forest={forest} skyline={skyline} clouds={cloudSet} snowfall={snowfall} seagulls={seagulls} aurora={aurora} zoomMin={zoomMin} bare={bare} /></div>)}
       {/* the ground: reaches far past the world's sides and down past any screen's bottom */}
@@ -259,12 +261,10 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
       <div className="absolute inset-0" style={lit}><LayoutLayerView elements={shown} layer="back" editing={editing} power={false} /></div>
       <LayoutLayerView elements={shown} layer="back" editing={editing} power />
       <LighthouseGlowLayer elements={shown} layer="back" editing={editing} />
-      <div data-chicken-platforms className="absolute inset-0">
-      </div>
       <div className="absolute inset-0" style={lit}><LayoutLayerView elements={shown} layer="scene" editing={editing} power={false} /></div>
       <LayoutLayerView elements={shown} layer="scene" editing={editing} power />
       <LighthouseGlowLayer elements={shown} layer="scene" editing={editing} />
-      <LayoutColliders elements={shown} />
+      {!secondary && <LayoutColliders elements={shown} />}
       {/* someone of this screen is inside a house: the rest of the scenery goes dark */}
       <HouseDusk elements={shown} lit={lit} />
       <HouseRoomArt elements={shown} editing={editing} lit={lit} />
@@ -331,7 +331,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitView, splitPartner, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; splitView?: SplitView; splitPartner?: string; onSplit?: (id: string | null) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
@@ -373,6 +373,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   const stageDebugRef = useRef(stageDebug)
   stageDebugRef.current = stageDebug
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const splitHudRef = useRef<HTMLCanvasElement>(null)
+  const splitRef = useRef({ view: splitView, partner: splitPartner, change: onSplit })
+  splitRef.current = { view: splitView, partner: splitPartner, change: onSplit }
+
   const ghostHostRef = useRef<HTMLDivElement>(null)
   // the inventory wheel has its own canvas, above the chicken
   const wheelCanvasRef = useRef<HTMLCanvasElement>(null)
@@ -506,7 +510,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let kitPress: { from: { x: number; y: number } | null } | null = null
     const drumKeys = new Set<string>()
     const onFingerDown = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" || !p1Seated || cameraKey || fingers.filter(f => !f.up).length >= (p1Kit ? 6 : 2)) return
+      if (overSecondPane(e) || e.pointerType === "mouse" || !p1Seated || cameraKey || fingers.filter(f => !f.up).length >= (p1Kit ? 6 : 2)) return
       if (isUi(e.target) || (e.target as Element | null)?.closest?.("[data-patio-editor]")) return
       e.preventDefault()
       fingers.push({ id: e.pointerId, x: e.clientX, y: stageY(e.clientY), slot: fingers.some(f => !f.up && f.slot === 0) ? 1 : 0, fresh: true, up: false })
@@ -536,6 +540,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (on !== cameraModeShown) { cameraModeShown = on; setCameraMode(on) }
       document.body.classList.toggle('pigchicken-camera-mode', cameraKey)
     }
+    const overSecondPane = (e: PointerEvent) => !!second && e.clientX >= second.pane.x && stageY(e.clientY) >= second.pane.y
     const isUi = (t: EventTarget | null) => !!(t as Element | null)?.closest?.("header, aside, button, input, select, a, [data-chicken-ignore], [role='dialog']")
     // the camera key's wheel (zoom) and press (pan, reset) also work over the Modo editor's hit areas (an element,
     // selected or not, and its corners): only panels and real controls keep them
@@ -581,7 +586,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const onTouchDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse") return
       walkTap = null
-      if (!canScreenAim(e) || takeGrabTap(e) || onChicken(e.target)) return
+      if (overSecondPane(e) || !canScreenAim(e) || takeGrabTap(e) || onChicken(e.target)) return
       const pt = { x: e.clientX, y: stageY(e.clientY) }
       const inRing = !screenDraw && !!ring && Math.hypot(pt.x - ring.x, pt.y - ring.y) <= ring.r
       const meleeWalk = !inRing && !wh.open && isMeleeTouch()
@@ -684,7 +689,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     }
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || noMouse()) return
-      mouseOverUi = overUi(e.target)
+      mouseOverUi = overUi(e.target) || overSecondPane(e)
       // a Gaiola that can be pressed is a button too: the normal cursor, no reticle (and so is the X of a song)
       hoverCage(mouseOverUi || cameraKey ? null : cageBoxAt(e.clientX, stageY(e.clientY)))
       closeHover = mouseOverUi || cameraKey || cageHover ? null : closeBoxAt(e.clientX, stageY(e.clientY))
@@ -726,6 +731,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         return
       }
       if (isUi(e.target)) return
+      if (overSecondPane(e)) { e.preventDefault(); e.stopPropagation(); return }
       // (sitting at the Harpa she is not picked up: a press on her plucks the strings there)
       // a click on what Pegar offers does it (nothing fires, nobody walks, she is not picked up)
       if (e.button === 0 && !p1Seated && !engine.getMotionState().held && takeGrabTap(e)) return
@@ -825,6 +831,19 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     document.body.classList.add("pigchicken-play")
 
     // camX: world x at the screen's left edge; oy: screen y of world y = 0 (null until the first frame)
+    let splitId: string | null = null
+    let second: { pane: ViewRect; camera: CameraPoint } | null = null
+    let firstPane: ViewRect | null = null
+    const changeSplit = (id: string | null) => {
+      if (splitId === id) return
+      splitId = id
+      splitRef.current.change?.(id)
+      if (!id) {
+        splitRef.current.view?.hide()
+        clearSecondaryCamera()
+        if (splitHudRef.current) splitHudRef.current.style.display = "none"
+      }
+    }
     let camX = 0, oy: number | null = null, last = performance.now(), raf = 0
     // sucked into a portal, or coming out of the other one of a pair: where the camera was when it began and where it
     // ends, with the portal in view
@@ -1362,6 +1381,37 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         next = portalCam.x0 + (portalCam.x1 - portalCam.x0) * u
         nextOy = portalCam.y0 + (portalCam.y1 - portalCam.y0) * u
       }
+      const partnerId = splitRef.current.partner
+      const partner = partnerId ? extras?.current?.get(partnerId)?.getMotionState() : null
+      firstPane = null
+      second = null
+      const roomsDiffer = !!partnerId && !houseRoomsStore.sameRoom("p1", partnerId)
+      if (partner && partnerId && S.splitScreen && !editingRef.current && !portalCam && !snapToPortal && (roomsDiffer || (!manualView && chessFocus === null))) {
+        const stage = { width: viewW, height: st.height, header: viewTop, edge: edgePadRef.current, worldWidth: worldW, worldTop }
+        const a = { ...st, x: worldX, y: st.y - oy }
+        const b = { ...partner, x: partner.x + camX, y: partner.y - oy }
+        const bounds = groupBounds(a, b)
+        if (roomsDiffer || needsSplit(bounds, stage, currentViewZoom(), splitId === partnerId)) {
+          const [left, right] = splitPanes(viewW, st.height)
+          const own = paneCamera(a, left, stage, zoom)
+          const otherRoom = houseRoomsStore.roomOf(partnerId)
+          const otherDome = otherRoom ? shotRooms.get(otherRoom)?.dome : undefined
+          combat.use(partnerId)
+          const otherBase = otherDome ? clampZoom(otherDome.zoom / 100) : viewZoom
+          const otherZoom = otherDome?.lockZoom ? otherBase : scopeZoom(otherBase, combat.def(), scopeK.get(partnerId) ?? 0, zoomWhole)
+          combat.use("p1")
+          firstPane = left
+          second = { pane: right, camera: paneCamera(b, right, stage, otherZoom) }
+          next = own.x
+          nextOy = own.y
+          changeSplit(partnerId)
+        } else {
+          changeSplit(null)
+          const group = frameGroup({ x: next, y: nextOy, zoom }, bounds, stage)
+          next = Math.max(panRange.lo, Math.min(panRange.hi, group.x))
+          nextOy = Math.max(yr.lo, Math.min(yr.hi, group.y))
+        }
+      } else changeSplit(null)
       for (const id of ["p1", ...(extras?.current?.keys() ?? [])]) combat.setPlayerRoom(id, shotRooms.get(houseRoomsStore.roomOf(id) ?? "") ?? null)
       // the other local players' chickens and the chicks that follow her live in the same camera
       const others = [...(extras?.current?.values() ?? []), ...(chicks?.current?.values() ?? []), ...(ghosts?.engines() ?? [])]
@@ -1397,7 +1447,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       setCameraRestY(yr.lo)
       lastPlayer = { x: st.x + camX, y: st.y - camY }; playerSeen = true
       // the limits: walls and ceiling at the inner edge of the black frame (WorldLimits)
-      const edges = cameraBounds(camX, { mode: manualView || forceFollow || zoom > 1 ? 'follow' : S.camera, viewW, worldW })
+      const edges = cameraBounds(camX, { mode: firstPane || (partner && S.splitScreen && !editingRef.current) || manualView || forceFollow || zoom > 1 ? 'follow' : S.camera, viewW, worldW })
       const walls = { lo: edges.lo + LIMIT_BORDER, hi: edges.hi - LIMIT_BORDER, top: worldTop + LIMIT_BORDER + camY }
       // inside a house, its walls and its ceiling are hers
       const wallsOf = (id: string) => {
@@ -1434,6 +1484,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       }
       // the layers above the chicken and the editor's handles follow the same camera
       moveLiveCamera(camX, camY, zoom)
+      if (second && splitId) {
+        moveSecondaryCamera(second.camera, second.pane)
+        splitRef.current.view?.paint(second.pane, second.camera, liveCamera, splitId)
+      }
       engine.setCameraZoom(zoom)
       others.forEach(o => o.setCameraZoom(zoom))
       // the Zona where each chicken stands: its gravity and the x-ray look (zone-physics.ts); the online players'
@@ -1596,7 +1650,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       let meleePath: SwingPath | null = null, heavyPath: SwingPath | null = null, clickStrike = false
       const chargeFraction = combat.heavyCharge
       const strongReach = d.heavyRange * (1 + chargeFraction * (d.heavyReachMax - 1)) + (combat.held ? d.length * st.scale * (1 + chargeFraction * (d.heavySizeMax - 1)) : 0)
-      const finishDrawing = () => d.drawnFollow ? sketchPath(drawing, combat.drawnReach(st.scale), drawGrow) : drawnPath(drawing)
+      const finishDrawing = () => d.drawnFollow ? sketchPath(drawing, combat.drawnReach(st.scale), drawGrow, d.drawnMinArc) : drawnPath(drawing, undefined, d.drawnMinArc)
       {
         const toStage = (p: { x: number; y: number }) => zoom !== 1
           ? { x: (p.x - stageWidth() / 2) / zoom + stageWidth() / 2, y: (p.y - stageHeight() / 2) / zoom + stageHeight() / 2 }
@@ -1642,7 +1696,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           } else if (strongDrawing.length && !act.fire) {
             if (fireEnd) addPoint(toStage(fireEnd))
             else if (screenAt) addPoint(screenAt)
-            heavyPath = sketchPath(strongDrawing, strongReach, strongStick)
+            heavyPath = sketchPath(strongDrawing, strongReach, strongStick, d.drawnMinArc)
             strongDrawing = []
           }
         }
@@ -1678,7 +1732,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         // brooding does not freeze her: "frente + chocar" walks at its own speed (0 keeps her still), aiming with the item;
         // a held Throw uses the bird's ground/air slowdown (switching items cancels it)
         throwHeld: !wh.open && throwDown && armed && !combat.throwVoid,
-        aimFace: aim.secondary && Math.abs(aim.dx) > 0.2 ? Math.sign(aim.dx) : null,
+        aimFace: aimFacing(aim, { x: st.x, y: st.y + CHICKEN_SHOULDER.y * st.scale }, st.scale),
         lookAngle: aim.source === 'rightStick' || aim.source === 'leftStick' || aim.source === 'touch' || aim.source === 'keys' ? aim.angle : null,
         ...effectGame(combat.effect, d.weight, combat.effects),
       })
@@ -1917,7 +1971,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         return !state.held && !state.state.startsWith("portal") && !combat.seated && !chessPlay.seat(id) &&
           !tractorPlay.seat(id) && !playgroundPlay.seat(id) && !combat.hover && !combat.hoverOwned &&
           !combat.chestNear && !combat.seatNear && !atPortal(eng) && !houseRoomsStore.doorOf(id) &&
-          !houseRoomsStore.roomOf(id) && (id !== "p1" || !wh.open)
+          (id !== "p1" || !wh.open)
       }
       // on a Mesa de chickenchess's stool Usar is the stool's (its queue), not Pegar's
       chessPlay.player("p1", engine, input, grabLabel(controls, devs))
@@ -2137,24 +2191,25 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const req: StageRequest = { song, owner, zone: z.key, zoneName: z.name, by: vitrola && by === "jukebox" ? "vitrola" : by, device: dev.label, goal: goalOf(dev.label), record: true, again, gongX }
         if (stages.request(req, (campaignOn && z.key === templeKey) || elsewhere(z.key)) === "busy") refuse(dev.label)
       }
-      const useHints: { x: number; y: number; text: string }[] = []
+      const useHints: { player: string; x: number; y: number; text: string }[] = []
       const availableSequencer = (dev: (typeof sequencers)[number]) => {
         const { key } = zoneOfTarget(dev)
         return !stages.busy(key) && !elsewhere(key) && !(campaignOn && key === templeKey)
       }
       sequencerForTouch = false
       for (const [id, at] of bodies) {
-        if (houseRoomsStore.localHidden(id)) continue
+        if (!splitId && houseRoomsStore.localHidden(id)) continue
         const eng = engineOf(id)
         combat.use(id)
         const door = houseRoomsStore.doorOf(id)
+        const room = houseRoomsStore.roomOf(id)
         const dev = !door && canUseSequencer(id, eng)
-          ? sequencerAt(sequencers, { ...at, grounded: eng.getMotionState().grounded }, availableSequencer)
+          ? sequencerAt(sequencers, { ...at, room, grounded: eng.getMotionState().grounded }, availableSequencer)
           : undefined
         if (id === "p1") sequencerForTouch = !!dev
-        const label = door ? houseRoomsStore.roomOf(id) ? tr("Sair") : tr("Entrar")
+        const label = door ? room ? tr("Sair") : tr("Entrar")
           : dev ? dev.label?.startsWith("vitrola:") ? tr("Vitrola toca-discos") : tr("Jukebox") : null
-        if (label) useHints.push({ x: at.x - camX, y: at.y + camY, text: `${grabLabel(controls, eng.getDevices()) || tr("Usar")} · ${label}` })
+        if (label) useHints.push({ player: id, x: at.x - camX, y: at.y + camY, text: `${grabLabel(controls, eng.getDevices()) || tr("Usar")} · ${label}` })
         if (dev?.label && sequencerPresses.has(id)) {
           templeDraw.jukeLast = dev.label; jukeRing = 0
           sequencerOpener = { device: dev.label, player: id }
@@ -2168,7 +2223,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const r = playRequest
         playRequest = null
         const dev = sequencers.find(t => t.label === r.device) ?? [...sequencers].sort((a, b) => Math.abs(a.x - body.x) - Math.abs(b.x - body.x))[0]
-        if (dev) playOn(dev, r.id, sequencerOpener?.device === dev.label && bodies.has(sequencerOpener.player) ? sequencerOpener.player : "p1", "jukebox")
+        if (dev) playOn(dev, r.id, sequencerOpener && sequencerOpener.device === dev.label && bodies.has(sequencerOpener.player) ? sequencerOpener.player : "p1", "jukebox")
         else if (r.id === CAMPAIGN_ID) startCampaign = !(templeKey && (stages.busy(templeKey) || elsewhere(templeKey)))
       }
       // the X beside a song's panel ends it (beside the campaign's, the campaign)
@@ -2428,53 +2483,24 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       wasLocked = aimLock
 
       // ---------- draw ----------
-      ctx.clearRect(0, 0, stageWidth(), stageHeight())
-      ctx.save()
-      if (zoom !== 1) { ctx.translate(stageWidth() / 2, stageHeight() / 2); ctx.scale(zoom, zoom); ctx.translate(-stageWidth() / 2, -stageHeight() / 2) }
-      // the world's things show up to the top of the screen, behind the see-through header, like the world itself
-      // (viewTop only frames the camera; clipping or culling at it cut tall things in a line under the header)
-      // a blow that lands jolts the world for a moment
+      const fullPane = { x: 0, y: 0, w: viewW, h: st.height }
+      const main = { x: camX, y: camY, zoom }
+      const secondBack = second && paneCanvas(splitRef.current.view?.nodes?.back, second.pane, canvas.width / viewW)
+      const splitDrawn = !!secondBack && !!firstPane
+      const tints = colorsRef.current
+      const netSwings = netActStore.size ? netActStore.swings() : []
+      const netPlayers = combat.netSouls.length ? getNetState().info?.players : null
       let jolt = swingShake(combat.swing)
-      extraList.forEach(([id]) => { combat.use(id); jolt = Math.max(jolt, swingShake(combat.swing)) })
+      extraList.forEach(([id]) => {
+        combat.use(id)
+        jolt = Math.max(jolt, swingShake(combat.swing))
+        const def = combat.def(), on = !extraSeated.has(id) && scopeOn(def, !!combat.held, !!extraPrev.get(id)?.fire)
+        scopeK.set(id, scopeStep(scopeK.get(id) ?? 0, on, def.scopeTime, dt))
+      })
       combat.use("p1")
       const jx = jolt ? (Math.random() * 2 - 1) * jolt : 0, jy = jolt ? (Math.random() * 2 - 1) * jolt : 0
-      const screenView = zoomedView(viewW, st.height, zoom)
-      const view = { ...screenView, x: screenView.x + camX, y: screenView.y - camY }
-      const inWorld = () => { ctx.save(); ctx.beginPath(); ctx.rect(screenView.x, screenView.y, screenView.w, screenView.h); ctx.clip(); ctx.translate(jx, camY + jy) }
       lookTargets.length = 0
       lookTargets.push({ x: body.x, y: body.y - 170 * st.scale })
-      inWorld()
-      drawWorld(ctx, combat, camX, view, itemGlowRef.current)
-      drawMineActivators(ctx, camX, view, { blue: mineStore.params?.blue ?? "#4d9bff", red: mineStore.params?.red ?? "#ff5a5a" })
-      drawChessTables(ctx, camX, view, { names: namesRef.current, colors: colorsRef.current })
-      drawGoldFlowers(ctx, camX, view)
-      for (const l of fireworkLaunchers) {
-        if (l.x + l.w < view.x - 40 || l.x > view.x + view.w + 40) continue
-        drawFireworkLauncher(ctx, l.x - camX, l.y, l.w, l.h, now / 1000 < l.firedUntil, now / 1000)
-      }
-      drawTractorsBack(ctx, camX, view)
-      drawPlaygroundBack(ctx, camX, view)
-      drawSoulMatch(ctx, camX, view, editingRef.current)
-      // the pennant of her team over each player, here and of the other browsers
-      if (soulMatchStore.on) {
-        drawTeamMark(ctx, body.x - camX, body.y - 215 * st.scale, soulMatchStore.markOf(soulMatchStore.who("p1")), st.scale)
-        for (const [id, eng] of seenExtras) { const es = eng.getMotionState(); drawTeamMark(ctx, es.x, es.y - camY - 215 * es.scale, soulMatchStore.markOf(soulMatchStore.who(id)), es.scale) }
-        for (const nb of combat.netBodies) if (nb.pid !== undefined && nb.slot !== undefined && !houseRoomsStore.netHidden(nb.pid, nb.slot)) drawTeamMark(ctx, nb.x - camX, nb.y - 215, soulMatchStore.markOf(`${nb.pid}:p${nb.slot + 1}`))
-      }
-      // online, the other browsers' souls wear a ring in their browser's colour
-      const netPlayers = combat.netSouls.length ? getNetState().info?.players : null
-      drawFreedSouls(ctx, combat, camX, view, extraList.length ? colorsRef.current : null, netPlayers ? pid => { const p = netPlayers.find(q => q.pid === pid); return p ? PLAYER_COLORS[p.color % PLAYER_COLORS.length] : undefined } : undefined)
-      drawGoldBirds(ctx, camX, view)
-      drawPoops(ctx, combat, camX, view)
-      drawTempleShots(ctx, temple, camX, view)
-      drawEntities(ctx, entities.values(), camX, view)
-      for (const st of stages.all) drawStageFan(ctx, st, combat.noteShots, camX, combat.music.time, st.clock?.beatPhase ?? combat.music.beatPhase)
-      drawNoteShots(ctx, combat.noteShots, camX, view)
-      const remoteStages = netStageStore.size ? netStageStore.list(performance.now()) : []
-      if (remoteStages.length) drawRemoteStages(ctx, remoteStages, camX, view, combat.music.beatPhase, combat.music.beat, performance.now())
-      for (const st of stages.all) drawStageTalk(ctx, st, camX)
-      drawFireworks(ctx, fireworks, camX, view, now / 1000)
-      ctx.restore()
       const ang = combat.aimAngle, adx = Math.cos(ang), ady = Math.sin(ang)
       // the luneta (Atirar held with an item that has one): it eases in and out; the camera follows it next frame
       {
@@ -2485,9 +2511,6 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         scopeK.set("p1", k); scopeAngle = ang
         if (!k) scopeDef = null
       }
-      drawSwing(ctx, combat, origin, "back", screenView)
-      if (drawing.length > 1) drawDrawing(ctx, origin, drawing, combat.drawnReach(st.scale), d.drawnSimple, drawGrow, d.drawnFollow)
-      else if (strongDrawing.length > 1) drawDrawing(ctx, origin, strongDrawing, strongReach, d.drawnSimple, strongStick, true)
       // the item itself is drawn inside her rig, in front of her body and of the wing; in a swing the wing
       // turns with the blow and stretches to its reach, and the item rides on the wing tip
       const h = combat.held, sw = combat.swing
@@ -2505,178 +2528,234 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       engine.setPeck(combat.peck)
       engine.setSwing(rigSwing(sw))
       engine.setHeld(chessSeats.get("p1") ? chessHandPose(chessSeats.get("p1")!) : heldItemPose(combat, now, h && bowed(d) ? { x: VIOLIN_BOW_X, stroke: bowing.stroke } : null, body.face))
-      const muzzle = muzzleAt(ang)
-      // Keep the delayed reticle on the cursor's radius around the grip, not a
-      // distance measured from a muzzle that is still pointing the other way.
-      const free = d.turnRate > 0 || !aim.target || shake > 0
-      const stickDistance = S.reticleDist * stickAimDepth(aim.source, aim.strength)
-      const reticle = aim.target
-        ? free ? reticleAtAngle(aim.target, engine.heldPoint(ang, 0, 0), muzzle, ang) : aim.target
-        : { x: muzzle.x + adx * stickDistance, y: muzzle.y + ady * stickDistance }
-      // (aiming through the luneta, a stick's or the keys' reticle goes farther along the aim; the mouse's stays on the cursor)
-      const reach = !aim.target && scopeDef ? scopeReachAt(scopeDef, scopeK.get("p1") ?? 0) : 1
-      const rx = muzzle.x + (reticle.x - muzzle.x) * reach, ry = muzzle.y + (reticle.y - muzzle.y) * reach
-      const dist = aim.target ? Math.hypot(rx - muzzle.x, ry - muzzle.y) : stickDistance * reach
-      // weapons whose reticle shows where the shot lands: the path a shot fired now would take
-      const showPath = armed && trajectoryVisible(d.pathShow, fire, aimLock)
-      const showLand = armed && trajectoryVisible(d.landShow, fire, aimLock)
-      let path: { x: number; y: number }[] | null = null
-      if (armed && needsTrajectory(d.reticle, showPath, showLand)) {
-        const power = d.fireMode === "charge" ? d.chargeMin + (1 - d.chargeMin) * combat.fireCharge : 1
-        path = combat.predict({ x: muzzle.x + camX, y: muzzle.y - camY }, ang, power, { boxes, groundY: G }).points.map(p => ({ x: p.x - camX, y: p.y + camY }))
-      }
-      inWorld()
-      drawBeam(ctx, combat, camX, view)
-      extraList.forEach(([id]) => { combat.use(id); drawBeam(ctx, combat, camX, view) })
-      combat.use("p1")
-      // online: the other browsers' violins and blows
-      for (const b of combat.remoteBeams) drawBeamLine(ctx, b, camX, view)
-      ctx.restore()
-      seenExtras.forEach(([id, eng]) => { combat.use(id); drawSwing(ctx, combat, eng.getState().shoulder, "back", screenView) })
-      combat.use("p1")
-      const netSwings = netActStore.size ? netActStore.swings() : []
-      for (const n of netSwings) drawSwingOf(ctx, n.swing, n.origin, "back", screenView)
-      // the projectile's path shows per item: hidden, with the fire button held, held or aim locked, always
-      const tints = colorsRef.current
-      // over a button or panel the mouse shows its normal cursor instead of the reticle and its volume ring
-      // the luneta's lupa on a reticle: the world drawn again, magnified around it (each player's own beam)
-      const lensWorld = (x: number, y: number) => ({ x: x + camX, y: y - camY })
-      const lensPaint = (lv: ViewRect) => {
-        ctx.translate(0, camY)
-        drawWorld(ctx, combat, camX, lv, itemGlowRef.current)
-        drawPoops(ctx, combat, camX, lv)
-        drawNoteShots(ctx, combat.noteShots, camX, lv)
-        drawBeam(ctx, combat, camX, lv)
-      }
-      if (!(mouseOverUi && aim.source === "mouse")) {
-        const lens = scopeDef ? lensAt(scopeDef, scopeK.get("p1") ?? 0) : null
-        if (lens) drawLens(ctx, rx, ry, { ...lens, r: lens.r / zoom }, lensWorld, lensPaint)
-        drawVolumeRing(ctx, combat, rx, ry, tints?.p1 ?? "#ffffff")
-        drawReticle(ctx, combat, muzzle, rx, ry, dist, combat.spread(body), aimLock, path, showPath, showLand, tints?.p1 ?? "#ffffff")
-        ammoAt.set("p1", { x: rx, y: ry })
-      }
-      if (hitboxesRef.current) {
-        drawHitboxes(ctx, combat, camX, camY, [["p1", engine] as const, ...extraList].map(([id, eng]) => {
-          const ms = eng.getMotionState(), es = eng.getState()
-          return { id, shoulder: es.shoulder, neck: eng.rigPoint("neck"), feet: { x: es.x, y: es.y }, scale: es.scale, angle: ms.angle, box: bodyBox(getChickenConfig().frames, ms.species, ms.x, ms.y, ms.scale, ms.face, poseOf(ms.state, ms.grounded, ms.angle), ms.angle) }
-        }))
-      }
-      // the scale layer hides while a chicken is being dragged by the mouse/touch
-      // each player's scale goes into standby a while after they stop playing it (the Escalas editor's numbers)
-      // (sitting at a fixed instrument, its strings always show, whole and at a size she can play on: they are the
-      // instrument itself, not a hint)
-      if (scaleFanRef.current > 0 || p1Seated || extraList.some(([id]) => extraSeated.has(id))) {
-        const fan = (id: string, x: number, y: number, angle: number) => {
-          const sc = combat.scale, held = combat.held
-          if (combat.seated) { drawScaleFan(ctx, combat, x, y, angle, st.scale, 1, seatedFanSize(scaleSizeRef.current), scaleFadeRef.current, scaleLinesRef.current, 1); return }
-          if (!(scaleFanRef.current > 0)) return
-          let sb = scaleStandby.get(id)
-          if (!sb) scaleStandby.set(id, sb = newStandby())
-          const v = standbyStep(sb, scaleParams()[sc.id], dt, !!scalePlaying.get(id), `${held?.item ?? ""}:${sc.id}`, scaleKeepRef.current)
-          const a = scaleFanRef.current
-          drawScaleFan(ctx, combat, x, y, angle, st.scale, a * v.all, scaleSizeRef.current, scaleFadeRef.current, scaleLinesRef.current, a * v.aimed)
+      const drawnAmmo = new Set<string>()
+      const drawnStandby = new Map<string, ReturnType<typeof standbyStep>>()
+      const extrasInView = (viewer: string | null) => viewer ? extraList.filter(([id]) => houseRoomsStore.sameRoom(viewer, id)) : seenExtras
+      const frameAim = aim
+      const drawScene = (ctx: CanvasRenderingContext2D, camera: CameraPoint, pane: ViewRect, viewer: string | null) => {
+        ctx.save()
+        projectPane(ctx, camera, main, pane)
+        const view = paneView(pane, camera, viewW, st.height)
+        const screenView = { ...view, x: view.x - camX, y: view.y + camY }
+        const seenExtras = extrasInView(viewer)
+        const seePrimary = !viewer || houseRoomsStore.sameRoom(viewer, "p1")
+        const showsRoom = viewer ? (room: string | null | undefined) => houseRoomsStore.showsFrom(viewer, room) : houseRoomsStore.shows
+        const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
+        inWorld()
+        drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom)
+        drawMineActivators(ctx, camX, view, { blue: mineStore.params?.blue ?? "#4d9bff", red: mineStore.params?.red ?? "#ff5a5a" })
+        drawChessTables(ctx, camX, view, { names: namesRef.current, colors: colorsRef.current })
+        drawGoldFlowers(ctx, camX, view)
+        for (const l of fireworkLaunchers) {
+          if (l.x + l.w < view.x - 40 || l.x > view.x + view.w + 40) continue
+          drawFireworkLauncher(ctx, l.x - camX, l.y, l.w, l.h, now / 1000 < l.firedUntil, now / 1000)
         }
-        const o = engine.getState().shoulder
-        if (!st.held) fan("p1", o.x, o.y, combat.noteAngle)
+        drawTractorsBack(ctx, camX, view)
+        drawPlaygroundBack(ctx, camX, view)
+        drawSoulMatch(ctx, camX, view, editingRef.current)
+        // the pennant of her team over each player, here and of the other browsers
+        if (soulMatchStore.on) {
+          if (seePrimary) drawTeamMark(ctx, body.x - camX, body.y - 215 * st.scale, soulMatchStore.markOf(soulMatchStore.who("p1")), st.scale)
+          for (const [id, eng] of seenExtras) { const es = eng.getMotionState(); drawTeamMark(ctx, es.x, es.y - camY - 215 * es.scale, soulMatchStore.markOf(soulMatchStore.who(id)), es.scale) }
+          for (const nb of combat.netBodies) if (nb.pid !== undefined && nb.slot !== undefined && (viewer ? houseRoomsStore.sameNetRoom(viewer, nb.pid, nb.slot) : !houseRoomsStore.netHidden(nb.pid, nb.slot))) drawTeamMark(ctx, nb.x - camX, nb.y - 215, soulMatchStore.markOf(`${nb.pid}:p${nb.slot + 1}`))
+        }
+        // online, the other browsers' souls wear a ring in their browser's colour
+        drawFreedSouls(ctx, combat, camX, view, extraList.length ? colorsRef.current : null, netPlayers ? pid => { const p = netPlayers.find(q => q.pid === pid); return p ? PLAYER_COLORS[p.color % PLAYER_COLORS.length] : undefined } : undefined)
+        drawGoldBirds(ctx, camX, view)
+        drawPoops(ctx, combat, camX, view)
+        drawTempleShots(ctx, temple, camX, view)
+        drawEntities(ctx, entities.values(), camX, view)
+        for (const st of stages.all) drawStageFan(ctx, st, combat.noteShots, camX, combat.music.time, st.clock?.beatPhase ?? combat.music.beatPhase)
+        drawNoteShots(ctx, combat.noteShots, camX, view)
+        const remoteStages = netStageStore.size ? netStageStore.list(performance.now()) : []
+        if (remoteStages.length) drawRemoteStages(ctx, remoteStages, camX, view, combat.music.beatPhase, combat.music.beat, performance.now())
+        for (const st of stages.all) drawStageTalk(ctx, st, camX)
+        drawFireworks(ctx, fireworks, camX, view, now / 1000)
+        ctx.restore()
+        if (seePrimary) drawSwing(ctx, combat, origin, "back", screenView)
+        if (seePrimary && drawing.length > 1) drawDrawing(ctx, origin, drawing, combat.drawnReach(st.scale), d.drawnSimple, drawGrow, d.drawnFollow, d.drawnMinArc)
+        else if (seePrimary && strongDrawing.length > 1) drawDrawing(ctx, origin, strongDrawing, strongReach, d.drawnSimple, strongStick, true, d.drawnMinArc)
+        const muzzle = muzzleAt(ang)
+        // Keep the delayed reticle on the cursor's radius around the grip, not a
+        // distance measured from a muzzle that is still pointing the other way.
+        const free = d.turnRate > 0 || !frameAim.target || shake > 0
+        const stickDistance = S.reticleDist * stickAimDepth(frameAim.source, frameAim.strength)
+        const reticle = frameAim.target
+          ? free ? reticleAtAngle(frameAim.target, engine.heldPoint(ang, 0, 0), muzzle, ang) : frameAim.target
+          : { x: muzzle.x + adx * stickDistance, y: muzzle.y + ady * stickDistance }
+        // (aiming through the luneta, a stick's or the keys' reticle goes farther along the aim; the mouse's stays on the cursor)
+        const reach = !frameAim.target && scopeDef ? scopeReachAt(scopeDef, scopeK.get("p1") ?? 0) : 1
+        const rx = muzzle.x + (reticle.x - muzzle.x) * reach, ry = muzzle.y + (reticle.y - muzzle.y) * reach
+        const dist = frameAim.target ? Math.hypot(rx - muzzle.x, ry - muzzle.y) : stickDistance * reach
+        // weapons whose reticle shows where the shot lands: the path a shot fired now would take
+        const showPath = armed && trajectoryVisible(d.pathShow, fire, aimLock)
+        const showLand = armed && trajectoryVisible(d.landShow, fire, aimLock)
+        let path: { x: number; y: number }[] | null = null
+        if (armed && needsTrajectory(d.reticle, showPath, showLand)) {
+          const power = d.fireMode === "charge" ? d.chargeMin + (1 - d.chargeMin) * combat.fireCharge : 1
+          path = combat.predict({ x: muzzle.x + camX, y: muzzle.y - camY }, ang, power, { boxes, groundY: G }).points.map(p => ({ x: p.x - camX, y: p.y + camY }))
+        }
+        inWorld()
+        if (seePrimary) drawBeam(ctx, combat, camX, view)
+        for (const [id] of viewer ? seenExtras : extraList) { combat.use(id); drawBeam(ctx, combat, camX, view) }
+        combat.use("p1")
+        // online: the other browsers' violins and blows
+        for (const b of combat.remoteBeams) drawBeamLine(ctx, b, camX, view)
+        ctx.restore()
+        seenExtras.forEach(([id, eng]) => { combat.use(id); drawSwing(ctx, combat, eng.getState().shoulder, "back", screenView) })
+        combat.use("p1")
+        for (const n of netSwings) drawSwingOf(ctx, n.swing, n.origin, "back", screenView)
+        // the projectile's path shows per item: hidden, with the fire button held, held or aim locked, always
+        // over a button or panel the mouse shows its normal cursor instead of the reticle and its volume ring
+        // the luneta's lupa on a reticle: the world drawn again, magnified around it (each player's own beam)
+        const lensWorld = (x: number, y: number) => ({ x: x + camX, y: y - camY })
+        const lensPaint = (lv: ViewRect) => {
+          ctx.translate(0, camY)
+          drawWorld(ctx, combat, camX, lv, itemGlowRef.current, showsRoom)
+          drawPoops(ctx, combat, camX, lv)
+          drawNoteShots(ctx, combat.noteShots, camX, lv)
+          drawBeam(ctx, combat, camX, lv)
+        }
+        if (seePrimary && !(mouseOverUi && frameAim.source === "mouse")) {
+          const lens = scopeDef ? lensAt(scopeDef, scopeK.get("p1") ?? 0) : null
+          if (lens) drawLens(ctx, rx, ry, { ...lens, r: lens.r / camera.zoom }, lensWorld, lensPaint)
+          drawVolumeRing(ctx, combat, rx, ry, tints?.p1 ?? "#ffffff")
+          drawReticle(ctx, combat, muzzle, rx, ry, dist, combat.spread(body), aimLock, path, showPath, showLand, tints?.p1 ?? "#ffffff")
+          ammoAt.set("p1", { x: rx, y: ry })
+        }
+        if (hitboxesRef.current) {
+          drawHitboxes(ctx, combat, camX, camY, [...(seePrimary ? [["p1", engine] as const] : []), ...seenExtras].map(([id, eng]) => {
+            const ms = eng.getMotionState(), es = eng.getState()
+            return { id, shoulder: es.shoulder, neck: eng.rigPoint("neck"), feet: { x: es.x, y: es.y }, scale: es.scale, angle: ms.angle, box: bodyBox(getChickenConfig().frames, ms.species, ms.x, ms.y, ms.scale, ms.face, poseOf(ms.state, ms.grounded, ms.angle), ms.angle) }
+          }))
+        }
+        // the scale layer hides while a chicken is being dragged by the mouse/touch
+        // each player's scale goes into standby a while after they stop playing it (the Escalas editor's numbers)
+        // (sitting at a fixed instrument, its strings always show, whole and at a size she can play on: they are the
+        // instrument itself, not a hint)
+        if (scaleFanRef.current > 0 || p1Seated || extraList.some(([id]) => extraSeated.has(id))) {
+          const fan = (id: string, x: number, y: number, angle: number) => {
+            const sc = combat.scale, held = combat.held
+            if (combat.seated) { drawScaleFan(ctx, combat, x, y, angle, st.scale, 1, seatedFanSize(scaleSizeRef.current), scaleFadeRef.current, scaleLinesRef.current, 1); return }
+            if (!(scaleFanRef.current > 0)) return
+            let sb = scaleStandby.get(id)
+            if (!sb) scaleStandby.set(id, sb = newStandby())
+            let v = drawnStandby.get(id)
+            if (!v) {
+              v = standbyStep(sb, scaleParams()[sc.id], dt, !!scalePlaying.get(id), `${held?.item ?? ""}:${sc.id}`, scaleKeepRef.current)
+              drawnStandby.set(id, v)
+            }
+            const a = scaleFanRef.current
+            drawScaleFan(ctx, combat, x, y, angle, st.scale, a * v.all, scaleSizeRef.current, scaleFadeRef.current, scaleLinesRef.current, a * v.aimed)
+          }
+          const o = engine.getState().shoulder
+          if (seePrimary && !st.held) fan("p1", o.x, o.y, combat.noteAngle)
+          seenExtras.forEach(([id, eng]) => {
+            const at = extraAim.get(id)
+            if (!at || eng.getMotionState().held) return
+            combat.use(id)
+            const xo = eng.getState().shoulder
+            fan(id, xo.x, xo.y, at.angle)
+          })
+          combat.use("p1")
+        }
+        // the weapons' tambor / pente: round her shoulder (fading like the Escalas) and next to her reticle
+        const drawAmmo = (id: string, eng: typeof engine) => {
+          const advance = !drawnAmmo.has(id)
+          drawnAmmo.add(id)
+          let v = ammoViews.get(id)
+          if (!v) ammoViews.set(id, v = newAmmoView())
+          const h = combat.held, d = combat.def(), look = h ? ammoLook(h.item, d) : null
+          const at = ammoAt.get(id); ammoAt.delete(id)
+          const es = eng.getState(), o = es.shoulder, sp = scaleParams().primary, reload = combat.reloading
+          const around = S.ammoAround && !eng.getMotionState().held ? { x: o.x, y: o.y, scale: es.scale * AMMO_AROUND_SCALE, alpha: 1, after: sp.standbyAfter, fade: sp.fadeTime } : null
+          const hud = S.ammoHud && at ? { x: at.x, y: at.y, R: AMMO_HUD_R, alpha: 1 } : null
+          if (advance) stepAmmoView(v, { owned: h ?? null, look, ammo: h?.ammo ?? 0, reload, draw: combat.fireCharge, wake: !!ammoWake.get(id), hud, around }, dt)
+          // the instruments and the throwing items: their neon ring at the reticle (lib/pigchicken/note-hud.ts)
+          let nv = noteViews.get(id)
+          if (!nv) noteViews.set(id, nv = newNoteView())
+          const nl = h && !look && S.ammoHud ? noteLook(h.item, d) : null
+          const tone = nl?.deg ? combat.aimTone : null
+          if (advance) stepNoteView(nv, {
+            owned: h ?? null, look: nl, ammo: h?.ammo ?? 0, reload, refill: h && d.refillTime > 0 ? (h.refill ?? 0) / d.refillTime : 0, amount: d.refillAmount,
+            charge: Math.max(combat.fireCharge, combat.heavyCharge), firing: combat.firing, color: tone?.color ?? null, slap: !!tone?.slap, aim: combat.aimAngle,
+            spin: combat.hookSpin, cadence: combat.cadence, away: h && nl?.style === "cards" ? combat.cards.filter(c => c.owned === h).map(c => c.rank) : [],
+            out: h ? h.out ?? 0 : 0, special: h ? combat.special(h) : null, wake: !!ammoWake.get(id), gliss: h ? combat.gliss : null,
+          }, dt)
+          if (advance) ammoWake.delete(id)
+          if (around) drawAmmoAround(ctx, v, o.x, o.y, around.scale, aroundVisibility(v, sp.standbyAfter, sp.fadeTime), reload, d.shellReload)
+          if (hud) drawAmmoHud(ctx, v, hud.x, hud.y, hud.R, 1, reload, d.shellReload)
+          drawAmmoDrops(ctx, v)
+          if (at && nl) { drawNoteHud(ctx, nv, at.x, at.y, NOTE_HUD_R); drawNoteBits(ctx, nv, at.x, at.y, NOTE_HUD_R) }
+        }
+        if (seePrimary) drawAmmo("p1", engine)
+        if (seePrimary && charge > 0) { const from = engine.heldPoint(combat.throwAngle, 0, 0); drawThrowPath(ctx, combat.predictThrow({ x: from.x + camX, y: from.y - camY }, { boxes, groundY: G }).map(p => ({ x: p.x - camX, y: p.y + camY }))) }
+        // a staff that comes back being charged (the Martelo de Thor): the straight line it would fly, each local player's
+        const returnPath = (eng: typeof engine) => {
+          const from = eng.heldPoint(combat.aimAngle, 0, 0), pts = combat.predictReturn({ x: from.x + camX, y: from.y - camY }, { boxes, groundY: G })
+          if (pts) drawThrowPath(ctx, pts.map(p => ({ x: p.x - camX, y: p.y + camY })))
+        }
+        if (seePrimary) returnPath(engine)
+        seenExtras.forEach(([id, eng]) => { combat.use(id); returnPath(eng) })
+        combat.use("p1")
+        // the Corrente-gancho in each local player's wing: the chain spinning in her hand while Atirar charges, and the
+        // orange dot where the hook would latch if thrown now
+        const hookAim = (eng: typeof engine) => {
+          if (!combat.held || !combat.def().grapple) return
+          const ms = eng.getMotionState()
+          if (combat.hookSpinning) drawHookSpin(ctx, eng.rigPoint("hand"), combat.hookSpin, ms.scale, ms.face)
+          const from = eng.heldPoint(combat.aimAngle, 0, 0), at = combat.predictHook({ x: from.x + camX, y: from.y - camY }, { boxes, groundY: G })
+          if (at) drawHookDot(ctx, { x: at.x - camX, y: at.y + camY })
+        }
+        if (seePrimary) hookAim(engine)
+        seenExtras.forEach(([id, eng]) => { combat.use(id); hookAim(eng) })
+        combat.use("p1")
+        // the other local players' reticles, each in their own color, where their item points
         seenExtras.forEach(([id, eng]) => {
           const at = extraAim.get(id)
-          if (!at || eng.getMotionState().held) return
+          if (!at) return
           combat.use(id)
-          const xo = eng.getState().shoulder
-          fan(id, xo.x, xo.y, at.angle)
+          const xd = combat.def(), xs = eng.getMotionState()
+          const xArmed = !!combat.held
+          const xk = scopeK.get(id) ?? 0
+          const xdist = S.reticleDist * at.reach * scopeReachAt(xd, xk)
+          const xrx = at.muzzle.x + Math.cos(at.angle) * xdist, xry = at.muzzle.y + Math.sin(at.angle) * xdist
+          const xFire = !!extraPrev.get(id)?.fire
+          const xShow = xArmed && trajectoryVisible(xd.pathShow, xFire, false)
+          const xLand = xArmed && trajectoryVisible(xd.landShow, xFire, false)
+          let xpath: { x: number; y: number }[] | null = null
+          if (xArmed && needsTrajectory(xd.reticle, xShow, xLand)) {
+            const power = xd.fireMode === "charge" ? xd.chargeMin + (1 - xd.chargeMin) * combat.fireCharge : 1
+            xpath = combat.predict({ x: at.muzzle.x + camX, y: at.muzzle.y - camY }, at.angle, power, { boxes, groundY: G }).points.map(p => ({ x: p.x - camX, y: p.y + camY }))
+          }
+          const xbody = { x: xs.x + camX, y: xs.y - camY, face: xs.face, scale: xs.scale, grounded: xs.grounded, state: bodyState(xs), vx: xs.vx, species: xs.species }
+          const xLens = lensAt(xd, xk)
+          if (xLens) drawLens(ctx, xrx, xry, { ...xLens, r: xLens.r / camera.zoom }, lensWorld, lensPaint)
+          drawVolumeRing(ctx, combat, xrx, xry, tints?.[id] ?? "#ffffff")
+          drawReticle(ctx, combat, at.muzzle, xrx, xry, xdist, combat.spread(xbody), false, xpath, xShow, xLand, tints?.[id] ?? "#ffffff")
+          ammoAt.set(id, { x: xrx, y: xry })
+          drawAmmo(id, eng)
+          if (combat.throwCharge > 0 && combat.held) {
+            const from = eng.heldPoint(combat.throwAngle, 0, 0)
+            drawThrowPath(ctx, combat.predictThrow({ x: from.x + camX, y: from.y - camY }, { boxes, groundY: G }).map(p => ({ x: p.x - camX, y: p.y + camY })))
+          }
         })
         combat.use("p1")
+        if (zoneBanner > 0 && !musicHere) drawZoneBanner(ctx, combat.music.zone, zoneBanner)
+        ctx.restore()
       }
-      // the weapons' tambor / pente: round her shoulder (fading like the Escalas) and next to her reticle
-      const drawAmmo = (id: string, eng: typeof engine) => {
-        let v = ammoViews.get(id)
-        if (!v) ammoViews.set(id, v = newAmmoView())
-        const h = combat.held, d = combat.def(), look = h ? ammoLook(h.item, d) : null
-        const at = ammoAt.get(id); ammoAt.delete(id)
-        const es = eng.getState(), o = es.shoulder, sp = scaleParams().primary, reload = combat.reloading
-        const around = S.ammoAround && !eng.getMotionState().held ? { x: o.x, y: o.y, scale: es.scale * AMMO_AROUND_SCALE, alpha: 1, after: sp.standbyAfter, fade: sp.fadeTime } : null
-        const hud = S.ammoHud && at ? { x: at.x, y: at.y, R: AMMO_HUD_R, alpha: 1 } : null
-        stepAmmoView(v, { owned: h ?? null, look, ammo: h?.ammo ?? 0, reload, draw: combat.fireCharge, wake: !!ammoWake.get(id), hud, around }, dt)
-        // the instruments and the throwing items: their neon ring at the reticle (lib/pigchicken/note-hud.ts)
-        let nv = noteViews.get(id)
-        if (!nv) noteViews.set(id, nv = newNoteView())
-        const nl = h && !look && S.ammoHud ? noteLook(h.item, d) : null
-        const tone = nl?.deg ? combat.aimTone : null
-        stepNoteView(nv, {
-          owned: h ?? null, look: nl, ammo: h?.ammo ?? 0, reload, refill: h && d.refillTime > 0 ? (h.refill ?? 0) / d.refillTime : 0, amount: d.refillAmount,
-          charge: Math.max(combat.fireCharge, combat.heavyCharge), firing: combat.firing, color: tone?.color ?? null, slap: !!tone?.slap, aim: combat.aimAngle,
-          spin: combat.hookSpin, cadence: combat.cadence, away: h && nl?.style === "cards" ? combat.cards.filter(c => c.owned === h).map(c => c.rank) : [],
-          out: h ? h.out ?? 0 : 0, special: h ? combat.special(h) : null, wake: !!ammoWake.get(id), gliss: h ? combat.gliss : null,
-        }, dt)
-        ammoWake.delete(id)
-        if (around) drawAmmoAround(ctx, v, o.x, o.y, around.scale, aroundVisibility(v, sp.standbyAfter, sp.fadeTime), reload, d.shellReload)
-        if (hud) drawAmmoHud(ctx, v, hud.x, hud.y, hud.R, 1, reload, d.shellReload)
-        drawAmmoDrops(ctx, v)
-        if (at && nl) { drawNoteHud(ctx, nv, at.x, at.y, NOTE_HUD_R); drawNoteBits(ctx, nv, at.x, at.y, NOTE_HUD_R) }
-      }
-      drawAmmo("p1", engine)
-      if (charge > 0) { const from = engine.heldPoint(combat.throwAngle, 0, 0); drawThrowPath(ctx, combat.predictThrow({ x: from.x + camX, y: from.y - camY }, { boxes, groundY: G }).map(p => ({ x: p.x - camX, y: p.y + camY }))) }
-      // a staff that comes back being charged (the Martelo de Thor): the straight line it would fly, each local player's
-      const returnPath = (eng: typeof engine) => {
-        const from = eng.heldPoint(combat.aimAngle, 0, 0), pts = combat.predictReturn({ x: from.x + camX, y: from.y - camY }, { boxes, groundY: G })
-        if (pts) drawThrowPath(ctx, pts.map(p => ({ x: p.x - camX, y: p.y + camY })))
-      }
-      returnPath(engine)
-      seenExtras.forEach(([id, eng]) => { combat.use(id); returnPath(eng) })
-      combat.use("p1")
-      // the Corrente-gancho in each local player's wing: the chain spinning in her hand while Atirar charges, and the
-      // orange dot where the hook would latch if thrown now
-      const hookAim = (eng: typeof engine) => {
-        if (!combat.held || !combat.def().grapple) return
-        const ms = eng.getMotionState()
-        if (combat.hookSpinning) drawHookSpin(ctx, eng.rigPoint("hand"), combat.hookSpin, ms.scale, ms.face)
-        const from = eng.heldPoint(combat.aimAngle, 0, 0), at = combat.predictHook({ x: from.x + camX, y: from.y - camY }, { boxes, groundY: G })
-        if (at) drawHookDot(ctx, { x: at.x - camX, y: at.y + camY })
-      }
-      hookAim(engine)
-      seenExtras.forEach(([id, eng]) => { combat.use(id); hookAim(eng) })
-      combat.use("p1")
-      // the other local players' reticles, each in their own color, where their item points
-      seenExtras.forEach(([id, eng]) => {
-        const at = extraAim.get(id)
-        if (!at) return
-        combat.use(id)
-        const xd = combat.def(), xs = eng.getMotionState()
-        const xArmed = !!combat.held
-        // (each player's own luneta: their reticle reaches farther and their lupa rides on it; the camera stays the first player's)
-        const xk = scopeStep(scopeK.get(id) ?? 0, !extraSeated.has(id) && scopeOn(xd, xArmed, !!extraPrev.get(id)?.fire), xd.scopeTime, dt)
-        scopeK.set(id, xk)
-        const xdist = S.reticleDist * at.reach * scopeReachAt(xd, xk)
-        const xrx = at.muzzle.x + Math.cos(at.angle) * xdist, xry = at.muzzle.y + Math.sin(at.angle) * xdist
-        const xFire = !!extraPrev.get(id)?.fire
-        const xShow = xArmed && trajectoryVisible(xd.pathShow, xFire, false)
-        const xLand = xArmed && trajectoryVisible(xd.landShow, xFire, false)
-        let xpath: { x: number; y: number }[] | null = null
-        if (xArmed && needsTrajectory(xd.reticle, xShow, xLand)) {
-          const power = xd.fireMode === "charge" ? xd.chargeMin + (1 - xd.chargeMin) * combat.fireCharge : 1
-          xpath = combat.predict({ x: at.muzzle.x + camX, y: at.muzzle.y - camY }, at.angle, power, { boxes, groundY: G }).points.map(p => ({ x: p.x - camX, y: p.y + camY }))
-        }
-        const xbody = { x: xs.x + camX, y: xs.y - camY, face: xs.face, scale: xs.scale, grounded: xs.grounded, state: bodyState(xs), vx: xs.vx, species: xs.species }
-        const xLens = lensAt(xd, xk)
-        if (xLens) drawLens(ctx, xrx, xry, { ...xLens, r: xLens.r / zoom }, lensWorld, lensPaint)
-        drawVolumeRing(ctx, combat, xrx, xry, tints?.[id] ?? "#ffffff")
-        drawReticle(ctx, combat, at.muzzle, xrx, xry, xdist, combat.spread(xbody), false, xpath, xShow, xLand, tints?.[id] ?? "#ffffff")
-        ammoAt.set(id, { x: xrx, y: xry })
-        drawAmmo(id, eng)
-        if (combat.throwCharge > 0 && combat.held) {
-          const from = eng.heldPoint(combat.throwAngle, 0, 0)
-          drawThrowPath(ctx, combat.predictThrow({ x: from.x + camX, y: from.y - camY }, { boxes, groundY: G }).map(p => ({ x: p.x - camX, y: p.y + camY })))
-        }
-      })
-      combat.use("p1")
-      if (zoneBanner > 0 && !musicHere) drawZoneBanner(ctx, combat.music.zone, zoneBanner)
-      ctx.restore()
+      ctx.clearRect(0, 0, stageWidth(), stageHeight())
+      drawScene(ctx, main, splitDrawn ? firstPane! : fullPane, splitDrawn ? "p1" : null)
+      if (second && secondBack && splitId) drawScene(secondBack, second.camera, second.pane, splitId)
+      const splitHud = splitDrawn ? paneCanvas(splitHudRef.current, fullPane, canvas.width / viewW) : null
+      if (splitHudRef.current) splitHudRef.current.style.display = splitHud ? "" : "none"
+      const overlay = splitHud ?? ctx
       // one inventory per local player: a small row to the left of each player's avatar (top right); on desktop and
       // tablet the first player's is the big bar at the bottom right instead
       const barBottom = !liftedRef.current
       // with the Grade de blocos on, the inventories and the Gaiolas go on the canvas over the characters: the faces
       // of its blocks cover everything under them
-      const hudFront = !!mineStore.round, hud = hudFront ? wctx : ctx
+      const hudFront = !!mineStore.round && !splitHud, hud = hudFront ? wctx : overlay
       if (hudFront) clearFront()
       const offsets = getTouchLayout().offsets
       const drag = barDrag.current?.active ? barDrag.current : null
@@ -2710,7 +2789,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const locals = [["p1", engine] as const, ...extraList].map(([id, eng]) => {
         // (her comb and tail stick out of the body's box)
         const s = eng.getMotionState(), b = bodyBox(bodyFrames, s.species, s.x, s.y, s.scale, s.face, poseOf(s.state, s.grounded, s.angle), s.angle), pad = 16 * s.scale
-        const body = { l: scx + (b.l - pad - scx) * zoom, r: scx + (b.r + pad - scx) * zoom, t: scy + (b.t - pad - scy) * zoom, b: scy + (b.b + pad - scy) * zoom }
+        const camera = id === splitId && second ? second.camera : main, z = camera.zoom
+        const x = scx + (camX - camera.x - scx) * z, y = scy + (camera.y - camY - scy) * z
+        const body = { l: x + (b.l - pad) * z, r: x + (b.r + pad) * z, t: y + (b.t - pad) * z, b: y + (b.b + pad) * z }
         const el = avatars?.current?.get(id)
         return { id, body, el, away: !!el && avatarAway(avatarAt.get(id), body, screenBox) }
       })
@@ -2737,7 +2818,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           const next = stepAvatar(avatarAt.get(id), { x: avatarHomeX, y: avatarY(slotOf[row]) }, body, screenBox, tagBox, INV_SIZE / 2, dt)
           avatarAt.set(id, next)
           placeAvatar(el, next, { x: avatarHomeX, y: avatarY(row) })
-        } else if (row > 0 && avatarAway(undefined, body, screenBox)) drawPlayerTag(ctx, (body.l + body.r) / 2, (body.t + body.b) / 2, tagBox, tints?.[id] ?? "#7bd88f", looksRef.current?.[id], cageCounts(combat.cagesOf(id)))
+        } else if (row > 0 && avatarAway(undefined, body, screenBox)) drawPlayerTag(overlay, (body.l + body.r) / 2, (body.t + body.b) / 2, tagBox, tints?.[id] ?? "#7bd88f", looksRef.current?.[id], cageCounts(combat.cagesOf(id)))
       })
       if (avatarAt.size > locals.length || slotAt.size > locals.length) for (const id of [...slotAt.keys()]) if (id !== "p1" && !extras?.current?.has(id)) { avatarAt.delete(id); slotAt.delete(id) }
       // the players of other browsers have their avatar drawn here, with their cages' counters: over them or, off the
@@ -2747,70 +2828,82 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (p.pid === lobby.myPid) continue
         for (let slot = 0; slot < p.chickens; slot++) {
           const c = remoteChicken(p.pid, slot, now)
-          if (c && !houseRoomsStore.netHidden(p.pid, slot)) drawPlayerTag(ctx, scx + (c.x - camX - scx) * zoom, scy + (c.y + camY - 244 - scy) * zoom, tagBox, PLAYER_COLORS[p.color % PLAYER_COLORS.length], p.looks[slot], net.cagesOf(p.pid, slot))
+          if (c && !houseRoomsStore.netHidden(p.pid, slot)) drawPlayerTag(overlay, scx + (c.x - camX - scx) * zoom, scy + (c.y + camY - 244 - scy) * zoom, tagBox, PLAYER_COLORS[p.color % PLAYER_COLORS.length], p.looks[slot], net.cagesOf(p.pid, slot))
         }
       }
       // the souls just caught, flying to the cage of whoever caught them that takes each one; and the scared birds
-      if (combat.abductions.length) drawAbductions(ctx, combat, a => {
+      if (combat.abductions.length) drawAbductions(overlay, combat, a => {
         const mine = combat.cagesOf(a.owner)
         if (a.owner === "p1") return cageHudSpot(cageHud, a.cage) ?? cageHudSpot(cageHud, mine[0]?.cage) ?? { x: 70, y: viewTop + 80 }
         const at = cageBoxes.find(b => b.id === a.owner && mine[b.i]?.cage === a.cage) ?? cageBoxes.find(b => b.id === a.owner)
         return at ? { x: at.cx, y: at.cy } : { x: stageWidth() - 60, y: viewTop + 40 }
       }, cam)
-      if (combat.scares.length) drawScares(ctx, combat, cam)
+      if (combat.scares.length) drawScares(overlay, combat, cam)
       // the Piks just picked, flying to the bag of whoever picked them
       if (combat.pikFlights.length) drawPikFlights(hud, combat.pikFlights, f => (f.owner === "p1" ? bagHudSpot(bagHud) ?? { x: 60, y: viewTop + 120 } : pikSpots.get(f.owner) ?? { x: stageWidth() - 60, y: viewTop + 40 }), cam)
       combat.use("p1")
-      // over her: the front half of a horizontal blow, the stain of a dropping, and the item wheel
-      const fronts: [string, { x: number; y: number }][] = []
-      if (combat.swing?.kind === "flat") fronts.push(["p1", origin])
-      seenExtras.forEach(([id, eng]) => { combat.use(id); if (combat.swing?.kind === "flat") fronts.push([id, eng.getState().shoulder]) })
-      combat.use("p1")
+      // over her: the front half of a horizontal blow, stains, near scenery, and contextual hints
       const netFronts = netSwings.filter(n => n.swing.kind === "flat")
       const stained = combat.poopStains.length > 0
-      // the Tratores' near side (the trailer's wall, the cab, the wheels) and their smoke, over the riders
-      const tractors = tractorsInFront(camX, view)
-      const playground = playgroundInFront(camX, view)
-      if (wh.open || useHints.length || fronts.length || netFronts.length || stained || tractors || playground) {
-        if (!hudFront) clearFront()
-        wctx.save()
-        if (zoom !== 1) { wctx.translate(stageWidth() / 2, stageHeight() / 2); wctx.scale(zoom, zoom); wctx.translate(-stageWidth() / 2, -stageHeight() / 2) }
-        fronts.forEach(([id, at]) => { combat.use(id); drawSwing(wctx, combat, at, "front", screenView) })
+      const paintFront = (ctx: CanvasRenderingContext2D, camera: CameraPoint, pane: ViewRect, viewer: string | null, clear?: () => void) => {
+        const fronts: [string, { x: number; y: number }][] = []
+        if (combat.swing?.kind === "flat" && (!viewer || houseRoomsStore.sameRoom(viewer, "p1"))) fronts.push(["p1", origin])
+        extrasInView(viewer).forEach(([id, eng]) => { combat.use(id); if (combat.swing?.kind === "flat") fronts.push([id, eng.getState().shoulder]) })
         combat.use("p1")
-        for (const n of netFronts) drawSwingOf(wctx, n.swing, n.origin, "front", screenView)
-        // what a dropping left on a chicken, on her
-        if (tractors) { wctx.save(); wctx.translate(jx, camY + jy); drawTractorsFront(wctx, camX, view); wctx.restore() }
-        if (playground) { wctx.save(); wctx.translate(jx, camY + jy); drawPlaygroundFront(wctx, camX, view); wctx.restore() }
-        if (stained) { wctx.save(); wctx.translate(jx, camY + jy); drawPoopStains(wctx, combat, camX, view); wctx.restore() }
-        wctx.restore()
+        const view = paneView(pane, camera, viewW, st.height), screenView = { ...view, x: view.x - camX, y: view.y + camY }
+        const tractors = tractorsInFront(camX, view)
+        const playground = playgroundInFront(camX, view)
+        if (!wh.open && !useHints.length && !fronts.length && !netFronts.length && !stained && !tractors && !playground) return false
+        clear?.()
+        ctx.save()
+        projectPane(ctx, camera, main, pane)
+        fronts.forEach(([id, at]) => { combat.use(id); drawSwing(ctx, combat, at, "front", screenView) })
         combat.use("p1")
+        for (const n of netFronts) drawSwingOf(ctx, n.swing, n.origin, "front", screenView)
+        ctx.save()
+        ctx.translate(jx, camY + jy)
+        if (tractors) drawTractorsFront(ctx, camX, view)
+        if (playground) drawPlaygroundFront(ctx, camX, view)
+        if (stained) drawPoopStains(ctx, combat, camX, view)
+        ctx.restore()
+        ctx.restore()
         if (!wh.open && useHints.length) {
-          const cx = stageWidth() / 2, cy = stageHeight() / 2
-          wctx.save()
-          wctx.font = "600 12px monospace"
-          wctx.textAlign = "center"; wctx.textBaseline = "top"
-          wctx.fillStyle = "#fff5d9"; wctx.strokeStyle = "#101713"; wctx.lineWidth = 3
-          wctx.lineJoin = "round"
+          const cx = viewW / 2, cy = st.height / 2, z = camera.zoom
+          ctx.save()
+          ctx.beginPath(); ctx.rect(pane.x, pane.y, pane.w, pane.h); ctx.clip()
+          ctx.font = "600 12px monospace"
+          ctx.textAlign = "center"; ctx.textBaseline = "top"
+          ctx.fillStyle = "#fff5d9"; ctx.strokeStyle = "#101713"; ctx.lineWidth = 3
+          ctx.lineJoin = "round"
           for (const hint of useHints) {
-            const x = cx + (hint.x - cx) * zoom, y = cy + (hint.y - cy) * zoom + 7
-            wctx.strokeText(hint.text, x, y); wctx.fillText(hint.text, x, y)
+            if (viewer && !houseRoomsStore.sameRoom(viewer, hint.player)) continue
+            const x = cx + (hint.x + camX - camera.x - cx) * z
+            const y = cy + (hint.y + camera.y - camY - cy) * z + 7
+            ctx.strokeText(hint.text, x, y); ctx.fillText(hint.text, x, y)
           }
-          wctx.restore()
+          ctx.restore()
         }
-        if (wh.open) drawWheel(wctx, combat, wh.hover, Math.min(1, (now - wh.at) / 110))
-      } else if (wheelDrawn && !hudFront) {
+        return true
+      }
+      const frontDrawn = paintFront(wctx, main, splitDrawn ? firstPane! : fullPane, splitDrawn ? "p1" : null, hudFront ? undefined : clearFront)
+      if (second && splitId) {
+        const secondaryFront = paneCanvas(splitRef.current.view?.nodes?.front, second.pane, canvas.width / viewW)
+        if (secondaryFront) paintFront(secondaryFront, second.camera, second.pane, splitId)
+      }
+      if (wh.open) drawWheel(splitHud ?? wctx, combat, wh.hover, Math.min(1, (now - wh.at) / 110))
+      if (!frontDrawn && wheelDrawn && !hudFront) {
         wheelCanvas.width = 1; wheelCanvas.height = 1
         wheelCanvas.style.display = "none"; wheelDrawn = false
       }
       // the Templo's HUD at the top, below the small inventories' rows when other local players show theirs there
       const hudTop = barBottom && !extraList.length ? INV_STACK.top : INV_TOP + INV_SIZE + 12
       closeBoxes.length = 0
-      const campaignClose = drawTempleHud(ctx, temple, combat.music, inTemple && !stages.any, hudTop, closeHover === "campaign")
+      const campaignClose = drawTempleHud(overlay, temple, combat.music, inTemple && !stages.any, hudTop, closeHover === "campaign")
       if (campaignClose) closeBoxes.push({ key: "campaign", box: campaignClose })
       // one panel for each song playing (the ended ones keep their banner a moment), each with its X
-      let stageTop = hudTop + drawMatchHud(ctx, hudTop, matchName)
+      let stageTop = hudTop + drawMatchHud(overlay, hudTop, matchName)
       for (const st of stages.all) {
-        const close = drawNoteStageHud(ctx, st, stageTop, closeHover === st.source)
+        const close = drawNoteStageHud(overlay, st, stageTop, closeHover === st.source)
         if (close) closeBoxes.push({ key: st.source, box: close })
         if (st.active) stageTop += 66
       }
@@ -2819,9 +2912,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the other browsers' songs, each under a small panel with whose it is
       if (netStageStore.size) {
         const people = getNetState().info?.players
-        drawRemoteStageHuds(ctx, netStageStore.list(performance.now()), stageTop, pid => people?.find(p => p.pid === pid)?.name ?? "?")
+        drawRemoteStageHuds(overlay, netStageStore.list(performance.now()), stageTop, pid => people?.find(p => p.pid === pid)?.name ?? "?")
       }
-      if (stageDebugRef.current) drawStageDebug(ctx, stages.all, st.height - groundHRef.current)
+      if (stageDebugRef.current) drawStageDebug(overlay, stages.all, st.height - groundHRef.current)
       if (hudRef.current) hudRef.current.style.display = S.debug ? "" : "none"
       if (hudRef.current && S.debug) {
         const h = combat.held
@@ -2837,6 +2930,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     }
     raf = requestGameFrame(frame)
     return () => {
+      changeSplit(null)
       // what crosses to the next world, if this one closes for another Pátio
       carryRef.current = { carry: combat.exportCarry(), zoom: viewZoom }
       resetZoneLife()
@@ -2914,6 +3008,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     <>
       <style>{`body.pigchicken-play { cursor: none; } body.pigchicken-play.pigchicken-camera-mode { cursor: grab; } body.pigchicken-play.pigchicken-camera-dragging { cursor: grabbing; } body.pigchicken-play.pigchicken-bag-hover { cursor: pointer; } body.pigchicken-play :is(header, aside, [role="dialog"], button, input, select, textarea, a, label, summary, [data-chicken-ignore]) { cursor: auto; } body.pigchicken-play :is(button, a, select, summary, label) { cursor: pointer; } body.pigchicken-seated :is([data-touch-control="move"], [data-touch-control="run"], [data-touch-control="down"], [data-touch-control="jump"], [data-touch-control="aim"], [data-touch-control="melee"], [data-touch-control="throw"], [data-touch-control="itemWheel"]) { visibility: hidden; }`}</style>
       {cameraMode && <div role="img" aria-label={t("Modo zoom e panorama")} className="pointer-events-none fixed left-4 top-16 z-[209] text-white opacity-40"><Search className="h-8 w-8" aria-hidden="true" /></div>}
+      <canvas ref={splitHudRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" style={{ display: "none" }} width={1} height={1} />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[195] h-full w-full" />
       {/* the Quadros de lousa's ghosts, behind the players and the chicks */}
       <div ref={ghostHostRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />

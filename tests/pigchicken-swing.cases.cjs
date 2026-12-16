@@ -463,3 +463,16 @@ test('a straight drag towards the shoulder is a sketch, resting or trembling is 
   assert.equal(c.swing.path, path)
   assert.equal(swing.pathTrail({ ...c.swing, t: 0.1 }).radii[1], 0.4)
 })
+
+test('arco mínimo amplia só arrastes válidos, preserva o centro, a volta e os raios', () => {
+  const rad = Math.PI / 180
+  const samples = [170, -160, 170].map((a, i) => ({ a: a * rad, t: i / 10 }))
+  const draw = min => swing.drawnPath(samples, undefined, min)
+  assert.deepEqual(draw(60).a.map(a => Math.round(a / rad)), [155, 215, 155])
+  assert.deepEqual(draw(25), draw(0))
+  assert.equal(swing.drawnPath([{ a: 0, t: 0 }, { a: 0.01, t: 1 }], undefined, 60), null)
+  const radial = x => swing.sketchPath([{ t: 0, a: 0, x: 100, y: 0 }, { t: 0.1, a: 0, x, y: 0 }], 100, false, 60)
+  assert.equal(radial(99), null)
+  assert.deepEqual(radial(70).r, [1, 0.7])
+  assert.deepEqual(radial(70).a.map(a => Math.round(a / rad)), [-30, 30])
+})

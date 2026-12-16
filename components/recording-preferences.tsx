@@ -1,6 +1,7 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
+import { useId, useSyncExternalStore } from "react"
+import { StepSelect } from "@/components/ui/step-select"
 import { useT } from "@/lib/i18n"
 import {
   getRecordingPreferences,
@@ -20,22 +21,28 @@ import {
 export const useRecordingPreferences = () =>
   useSyncExternalStore(subscribeRecordingPreferences, getRecordingPreferences, getServerRecordingPreferences)
 
-/** Recording settings shared by Preferências (globe, match, online, Creative) and the Pátio's Camadas panel. */
+/** Recording settings shared by Preferências (globe, match, online, Creative) and the Pátio's Ajustes panel. */
 export function RecordingFields({
+  patio = false,
   rowClassName,
   selectClassName,
   checkboxClassName,
 }: {
+  patio?: boolean
   rowClassName: string
   selectClassName: string
   checkboxClassName: string
 }) {
   const prefs = useRecordingPreferences()
   const t = useT()
+  const id = useId()
+  const Select = patio ? StepSelect : "select"
   return <>
-    <label className={rowClassName}>
-      <span>{t("Qualidade do vídeo")}</span>
-      <select
+    <div className={rowClassName}>
+      <label htmlFor={`${id}-quality`}>{t("Qualidade do vídeo")}</label>
+      <Select
+        id={`${id}-quality`}
+        aria-label={t("Qualidade do vídeo")}
         value={prefs.quality}
         onChange={e => setRecordingPreference("quality", e.target.value as RecordingQuality)}
         className={selectClassName}
@@ -43,11 +50,13 @@ export function RecordingFields({
         {RECORDING_QUALITY_LEVELS.map(level => (
           <option key={level} value={level}>{t(RECORDING_QUALITY_LABELS[level])}</option>
         ))}
-      </select>
-    </label>
-    <label className={rowClassName}>
-      <span>{t("FPS do vídeo")}</span>
-      <select
+      </Select>
+    </div>
+    <div className={rowClassName}>
+      <label htmlFor={`${id}-fps`}>{t("FPS do vídeo")}</label>
+      <Select
+        id={`${id}-fps`}
+        aria-label={t("FPS do vídeo")}
         value={prefs.fps}
         onChange={e => setRecordingPreference("fps", Number(e.target.value) as RecordingFps)}
         className={selectClassName}
@@ -55,11 +64,13 @@ export function RecordingFields({
         {RECORDING_FPS_OPTIONS.map(fps => (
           <option key={fps} value={fps}>{t("{n} FPS", { n: fps })}</option>
         ))}
-      </select>
-    </label>
-    <label className={rowClassName}>
-      <span>{t("Formato do vídeo")}</span>
-      <select
+      </Select>
+    </div>
+    <div className={rowClassName}>
+      <label htmlFor={`${id}-format`}>{t("Formato do vídeo")}</label>
+      <Select
+        id={`${id}-format`}
+        aria-label={t("Formato do vídeo")}
         value={prefs.format}
         onChange={e => setRecordingPreference("format", e.target.value as RecordingFormat)}
         className={selectClassName}
@@ -67,8 +78,8 @@ export function RecordingFields({
         {RECORDING_FORMAT_OPTIONS.map(format => (
           <option key={format} value={format}>{format === "auto" ? t(RECORDING_FORMAT_LABELS[format]) : RECORDING_FORMAT_LABELS[format]}</option>
         ))}
-      </select>
-    </label>
+      </Select>
+    </div>
     <label className={rowClassName}>
       <span>{t("Áudio do jogo")}</span>
       <input

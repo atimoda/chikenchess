@@ -4,9 +4,9 @@
 // goes dark: a veil over the whole world, with the open houses drawn again over it, and the layers in front of the
 // characters dimmed by the same amount. The characters, the items and what is fired keep their colours, as with the
 // hour's light.
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { elementRoom, HOUSE_DUSK, houseDuskFilter, houseRooms } from "@/lib/pigchicken/house-rooms"
-import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
+import { useCameraRooms } from "./room-camera"
 import { normalizeHouse } from "@/lib/pigchicken/houses"
 import { elementBounds, isChalkElement, type LayoutElement } from "@/lib/pigchicken/layout"
 import { DomeDoorArt } from "./dome-art"
@@ -17,16 +17,14 @@ import { SceneryRegion } from "./scenery-region"
 const FADE_MS = 280
 export const HOUSE_DUSK_FADE = `${FADE_MS}ms ease`
 
-const useOpenHouses = () => useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.open, () => houseRoomsStore.open)
-
 // the filter of a layer drawn in front of the world (ParquinhoForeground)
 export function useHouseDuskFilter(filter: string) {
-  return houseDuskFilter(filter, useOpenHouses().size > 0)
+  return houseDuskFilter(filter, useCameraRooms().size > 0)
 }
 
 // in the world, over everything of it. lit: the hour's light on the scenery, for the houses drawn again
 export function HouseDusk({ elements, lit }: { elements: LayoutElement[]; lit?: React.CSSProperties }) {
-  const open = useOpenHouses()
+  const open = useCameraRooms()
   const dark = open.size > 0
   // it comes and goes softly: in the page a moment before it darkens and a moment after it clears
   const [mounted, setMounted] = useState(false)
@@ -48,7 +46,7 @@ export function HouseDusk({ elements, lit }: { elements: LayoutElement[]; lit?: 
 // interior (un-dimmed by HouseDusk and clipped to the room's walls/ceiling/floor) when someone is inside, and always
 // shown while the Modo editor is on.
 export function HouseRoomArt({ elements, editing, lit }: { elements: LayoutElement[]; editing: boolean; lit?: React.CSSProperties }) {
-  const visibleRooms = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.visible, () => houseRoomsStore.visible)
+  const visibleRooms = useCameraRooms(true)
   const items = useMemo(() => {
     const rooms = houseRooms(elements)
     if (!rooms.length) return []

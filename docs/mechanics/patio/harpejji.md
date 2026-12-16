@@ -14,7 +14,8 @@ O Harpejji de verdade é um instrumento de cordas tocado por toque (tapping), co
 - **Altura:** o primeiro traste da corda mais grave é a tônica da zona, a que deixa o braço em volta do centro do item. O Registro (oitava) do item move o braço inteiro.
 - **Teclas** (mira sem distância): em cada corda vale o traste mais grave que seja da escala da zona.
 - **Várias notas** (Notas simultâneas, `pellets`): um desenho de acorde a partir da casa da mira, que é a fundamental. As outras notas são terças empilhadas dentro da escala de sete notas dos acordes da zona (em Dó maior: Dó maior no Dó, Ré menor no Ré, Si diminuto no Si). Duas notas: fundamental e quinta. Três: a tríade. Quatro: com a sétima. Fundamental fora do tom: acorde maior, com sétima menor a partir de quatro notas. Nota que passaria do topo do braço desce uma oitava.
-- **Desenho** (camada Escalas, prévia do painel Escalas): as casas em anéis e fatias, as cordas como linhas saindo dela. As casas da escala da zona têm a cor do grau, com o nome e o grau; as outras ficam quase apagadas. A casa da mira e as do acorde ganham contorno branco.
+- **Subdivisão em duas notas por casa (16/12, v2.32.0):** a linha fina da corda no meio de cada fatia divide a casa em duas metades, dobrando as notas que podem ser iniciadas no braço. A metade anterior (sentido anti-horário) toca a nota base da casa; a segunda metade (sentido horário) toca **+1 semitom** com Notas cromáticas ligadas, ou o **próximo grau da escala da zona** quando Notas cromáticas estiver desligado. Cada metade mostra seu próprio nome de nota e acende mais forte sob a mira.
+- **Desenho** (camada Escalas, prévia do painel Escalas): as casas em anéis e fatias, as cordas como linhas saindo dela dividindo cada casa ao meio. Cada metade mostra sua nota e cor do grau (as de fora da escala ficam quase apagadas); a metade da mira ganha contorno branco mais forte e a casa inteira recebe contorno suave indicando o par de slide.
 - **Forma:** **Cordas** (8 a 24) e **Trastes** (2 a 8) ficam em Escalas → Harpejji → Forma, com Salvar no game e Reverter para o padrão.
 - **Escalas:** qualquer instrumento pode ligá-la em Itens → Música → Escalas.
 
@@ -22,8 +23,8 @@ O Harpejji de verdade é um instrumento de cordas tocado por toque (tapping), co
 
 - **Toque:** apertar Atirar toca a casa da mira e a nota fica soando enquanto segura ([sustain-note.md](sustain-note.md)).
 - **Ligadura só na mesma corda:** com Atirar segurado, mudar de traste na mesma corda emenda a nota nova sem ataque (hammer-on para fora, pull-off para dentro). Passar para **outra corda** é um toque novo, com ataque, mesmo com a Ligadura ligada.
-- **Bend para o lado:** com a nota segurada, girar a mira para qualquer um dos dois lados, sem sair da corda, empurra a corda e **só sobe** a nota. Nada acontece nos primeiros 15% de meia fatia; daí sobe em linha reta até o Slide máximo do item (1 semitom no Harpejji) a meia fatia de distância de onde o toque começou. Voltar a mira desce de novo. Mexer a mira ao longo da corda não entorta: muda de traste.
-- **Prioridade:** mudar de casa vale antes do bend (a nota nova começa sem bend, medido a partir da direção em que ela começou).
+- **Slide contínuo entre as duas metades (16/12, v2.32.0):** com a nota segurada dentro da mesma casa, arrastar a mira de uma metade para a outra desliza continuamente o pitch até a nota da outra metade **sem disparar outra nota** — subindo ao ir da primeira para a segunda metade e descendo ao fazer o caminho inverso (ou voltando à nota inicial ao retornar). Nada acontece nos primeiros 15% do trajeto (`BEND_DEAD`); o slide completa no centro da outra metade e estabiliza na nota alvo. Com `Slide máximo = 0` o slide fica desligado. Mexer a mira ao longo da corda continua mudando de traste.
+- **Prioridade:** mudar de casa vale antes do slide (a nota nova começa sem slide, na metade em que a mira entrou).
 
 ### Notas cromáticas (qualquer instrumento)
 

@@ -15,7 +15,6 @@ import { FloatingPanel } from "@/components/ui/floating-panel"
 import { PatioRange } from "@/components/ui/patio-range"
 import { useFramePreferences } from "@/components/fps-preferences"
 import { QualityFields } from "@/components/quality-preferences"
-import { RecordingFields } from "@/components/recording-preferences"
 import { LanguageField } from "@/components/language-select"
 import { msg, useT } from "@/lib/i18n"
 import { GAME_FPS_LIMIT, setFramePreference } from "@/lib/game-frame"
@@ -126,11 +125,6 @@ export function LayersPanel({ layers, set, base, onSave, onClose }: ReturnType<t
         <span>{t("Limitar a {n} FPS", { n: GAME_FPS_LIMIT })}</span>
         <input type="checkbox" checked={fps.limit} onChange={e => setFramePreference("limit", e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />
       </label>
-      <div className="mt-1 grid gap-field border-t border-white/10 pt-2">
-        <span className="text-[11px] text-[#93a79a]">{t("Gravação de vídeo")}</span>
-        <RecordingFields rowClassName="flex items-center justify-between gap-3"
-          selectClassName="rounded-md border border-white/15 bg-[#0c120f] px-2 py-1 text-xs text-[#dfe8df]" checkboxClassName="h-5 w-5 accent-[var(--primary)]" />
-      </div>
       {/* Reverter para o padrão and the small resets: the game's layers. Salvar no Pátio: only whoever may edit it */}
       <SaveToGameButton part="layers" save={() => saveDefaultPatioLayers(layers)} className="mt-1 justify-end"
         onRevert={() => set(structuredClone(LAYERS_DEFAULT))} revertDisabled={sameLayers(layers, LAYERS_DEFAULT) || tuningLocked()}

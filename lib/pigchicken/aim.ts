@@ -68,6 +68,15 @@ export function resolveAim(i: AimInput): Aim {
   return fromVec(i.face || 1, 0, 'facing', 1, false)
 }
 
+export function aimFacing(aim: Aim, center: { x: number; y: number }, scale: number) {
+  if (!aim.secondary) return null
+  if (!aim.target) return Math.abs(aim.dx) > 0.2 ? Math.sign(aim.dx) : null
+  // A mirrored shoulder or muzzle can cross a stationary cursor when the body turns.
+  const dx = aim.target.x - center.x, dy = aim.target.y - center.y
+  const threshold = Math.max(12 * scale, 0.2 * Math.hypot(dx, dy))
+  return Math.abs(dx) > threshold ? Math.sign(dx) : null
+}
+
 // Keep the cursor's radius around the grip while the weapon is still turning.
 // Measuring cursor-to-muzzle distance and reusing it along another angle makes a
 // fast reversal push the reticle away by up to twice the barrel length.

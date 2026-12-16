@@ -141,11 +141,15 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
       let r = map.get(k)
       if (!r) {
         const wrap = document.createElement("div")
+        wrap.dataset.patioPid = String(p.pid)
+        wrap.dataset.patioSlot = String(slot)
         wrap.style.visibility = "hidden"
         host.appendChild(wrap)
         const engine = createChickenEngine(wrap, { groundHeight, fixedScale: true })
         engine.setGame({ gameMode: true })
         const tag = document.createElement("div")
+        tag.dataset.patioPid = String(p.pid)
+        tag.dataset.patioSlot = String(slot)
         tag.className = "pointer-events-none fixed left-0 top-0 z-[203] whitespace-nowrap rounded-full border-2 bg-black/60 px-2 py-0.5 font-mono text-[11px] font-bold text-white"
         host.appendChild(tag)
         const entry: Remote = { engine, wrap, tag, pid: p.pid, slot, seen: false, housed: false, item: 0, aim: null, at: performance.now(), portal: null, camX: 0, camY: 0, color: netColor(p.color), dress: "", look: null, baby: null, bowing: false, hold: null, swing: null }
@@ -265,6 +269,7 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
           else { r.engine.setSpecies(undefined); r.engine.setArt(null) }
         }
         r.engine.setMeter(r.baby && !small ? r.baby.bar : null)
+        r.wrap.dataset.patioReady = r.tag.dataset.patioReady = ""
         // inside a house no one of this screen is in: the façade hides her and her name. Outside while the first
         // player of this screen is inside a house: out of sight too (houseRoomsStore.netHidden)
         const housed = houseRoomsStore.netHidden(r.pid, r.slot)
@@ -295,5 +300,5 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
     }
   }, [mirrors])
 
-  return <div ref={hostRef} className="pointer-events-none fixed inset-0 z-[199]" />
+  return <div ref={hostRef} data-patio-actors className="pointer-events-none fixed inset-0 z-[199]" />
 }

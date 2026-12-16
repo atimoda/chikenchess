@@ -69,13 +69,12 @@ export const grabLabel = (c: ChickenControls, devices: readonly InputDeviceId[] 
 export const groupBindLabels = (c: ChickenControls, devices: readonly InputDeviceId[] | null) =>
   (["nextInstrument", "nextWeapon", "nextUtility"] as const).map(a => bindLabel(c, devices, a).toUpperCase() || null)
 // glow: Configurações do Pátio → Brilho dos itens, over every item lying on the floor (in its group's color)
-export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF) {
+export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, shows = houseRoomsStore.shows) {
   const visible = (x: number, y: number, w = 160, h = 240) => intersectsView({ x: x - w / 2, y: y - h, w, h }, view, 32)
   const X = (x: number) => x - camX
   const t = performance.now() / 1000
   const floorY = combat.targets.find(t => t.kind === "dummy")?.y ?? WORLD_GROUND_Y
   // what lies inside a house shows only while that house is open on this screen (or in the Modo editor)
-  const shows = houseRoomsStore.shows
   drawPieces(ctx, combat.enemyEffects, camX, visible)
   drawRemains(ctx, combat.enemyEffects, camX, visible)
   combat.racks.forEach(r => {

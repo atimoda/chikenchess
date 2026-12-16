@@ -213,7 +213,7 @@ export function ChickenLayer({ dropIn = true, onEngine, groundHeight = CHICKEN_G
     <>
       {showTouch && <TouchControls set={set} bottom={controlsBottom} front={controlsFront} />}
       {editing && <TouchLayoutBar />}
-      <div ref={hostRef} className="pointer-events-none fixed inset-0 z-[200]" />
+      <div ref={hostRef} data-patio-actors data-patio-player="p1" className="pointer-events-none fixed inset-0 z-[200]" />
       <ChickFlock lead={mother} groundHeight={groundHeight} engines={chickEngines ?? ownChicks} fixedScale={fixedScale} spawnKey={chickKey} />
     </>
   )

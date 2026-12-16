@@ -137,12 +137,14 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   }
   if (chart instanceof HarpejjiScale) {
     const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, free: q.free, snap: q.snap }
-    drawHarpejji(ctx, chart, chart.layout(music, { octave: q.octave }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1), music, !!q.snap, cx, cy, rOut, alpha, lines, alphaOn)
+    const aimHalf = aim === null ? null : chart.touch(music, tq).half
+    drawHarpejji(ctx, chart, chart.layout(music, { octave: q.octave, snap: q.snap }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1), aimHalf, music, !!q.snap, cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof GuitarScale) {
-    const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, tuning: q.tuning, free: q.free }
-    drawGuitar(ctx, chart, chart.layout(music, { octave: q.octave, tuning: q.tuning }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1), aim, cx, cy, rOut, alpha, lines, alphaOn)
+    const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, tuning: q.tuning, free: q.free, snap: q.snap }
+    const aimHalf = aim === null ? null : chart.touch(tq).half
+    drawGuitar(ctx, chart, chart.layout(music, { octave: q.octave, tuning: q.tuning, snap: q.snap }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1), aim, aimHalf, cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof MarimbulaScale) {
@@ -710,38 +712,51 @@ function drawDidge(ctx: CanvasRenderingContext2D, chart: DidgeScale, lay: DidgeL
 }
 
 // The Harpejji: its board around her. Each string is a slice of the circle (the lowest starts straight down, going up
-// clockwise) with a thin line down its middle, cut by the frets into cells, one ring each. A cell whose note is in
-// the zone's scale has its degree's colour, with its note and degree written in it; the others stay dark, their note
-// faint. lit: the cells of the chord's shape under the hand, the aimed one first (a white outline, the aimed one's
-// the strongest). snap (the instrument's Notas cromáticas are off): the cells outside the scale are empty, and the
-// one aimed at shows the scale's note it plays instead.
-function drawHarpejji(ctx: CanvasRenderingContext2D, chart: HarpejjiScale, lay: HarpejjiLayout, lit: number[], music: Conductor, snap: boolean, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number) {
-  const w = (Math.PI * 2) / lay.strings
+// clockwise) split down its middle by the string line into two half-cells (half 0 = base note, half 1 = +1 semitone or
+// the next degree of the zone's scale when Notas cromáticas is off), cut by the frets into rings. Each half shows its
+// own note and colour; aiming lights the active half strongest and outlines the cell pair for continuous slide.
+function drawHarpejji(ctx: CanvasRenderingContext2D, chart: HarpejjiScale, lay: HarpejjiLayout, lit: number[], aimHalf: 0 | 1 | null, music: Conductor, snap: boolean, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number) {
+  const w = (Math.PI * 2) / lay.strings, hw = w / 2
   const font = Math.max(8, Math.min(14, rOut * 0.065))
   const sector = (a0: number, a1: number, r0: number, r1: number) => { ctx.beginPath(); ctx.arc(cx, cy, r1, a0, a1); ctx.arc(cx, cy, r0, a1, a0, true); ctx.closePath() }
   ctx.save()
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
   for (const c of lay.cells) {
-    const a0 = Math.PI / 2 + c.string * w, a1 = a0 + w, [f0, f1] = chart.ringOf(c.fret), r0 = f0 * rOut, r1 = f1 * rOut
-    const on = lit.includes(c.index), color = c.inScale ? DEGREE_COLORS[(c.degree - 1) % DEGREE_COLORS.length] : "#ffffff"
-    sector(a0, a1, r0, r1)
-    ctx.fillStyle = on ? hexA(color, alphaOn * (c.inScale ? 0.5 : 0.28)) : hexA(color, alpha * (c.inScale ? 0.16 : 0.03))
-    ctx.fill()
-    if (lines > 0) { ctx.lineWidth = 1; ctx.strokeStyle = hexA(color, alpha * (c.inScale ? 0.4 : 0.14) * lines); ctx.stroke() }
-    // (the label as big as its cell lets it: the cells near her are the narrowest)
-    const rm = (r0 + r1) / 2, am = a0 + w / 2, fs = Math.min(font, (r1 - r0) * 0.42, rm * w * 0.46)
-    const muted = snap && !c.inScale
-    if (fs < 5 || (muted && !on)) continue
-    const px = cx + Math.cos(am) * rm, py = cy + Math.sin(am) * rm, two = c.inScale && fs >= 9
-    ctx.fillStyle = color
-    ctx.globalAlpha = on ? alphaOn : alpha * (c.inScale ? 0.85 : 0.45)
-    ctx.font = `${on ? "bold " : ""}${Math.round(fs)}px monospace`
-    ctx.fillText(muted ? LETTERS[((music.snap(c.midi) % 12) + 12) % 12] : c.name, px, two ? py + fs * 0.3 : py)
-    if (two) { ctx.font = `${Math.round(fs * 0.7)}px monospace`; ctx.fillText(String(c.degree), px, py - fs * 0.6) }
-    ctx.globalAlpha = 1
+    const a0 = Math.PI / 2 + c.string * w, am = a0 + hw, a1 = a0 + w, [f0, f1] = chart.ringOf(c.fret), r0 = f0 * rOut, r1 = f1 * rOut
+    const on = lit.includes(c.index), aimed = lit[0] === c.index, muted = snap && !c.inScale
+    const rm = (r0 + r1) / 2, fs = Math.min(font, (r1 - r0) * 0.42, rm * hw * 0.56)
+    for (const h of [0, 1] as const) {
+      const ha0 = h === 0 ? a0 : am, ha1 = h === 0 ? am : a1
+      const inSc = h === 0 ? c.inScale : c.inScale2
+      const deg = h === 0 ? c.degree : c.degree2
+      const color = !muted && inSc ? DEGREE_COLORS[(deg - 1) % DEGREE_COLORS.length] : "#ffffff"
+      const active = aimed && aimHalf === h
+      sector(ha0, ha1, r0, r1)
+      ctx.fillStyle = active
+        ? hexA(color, alphaOn * (!muted && inSc ? 0.54 : 0.34))
+        : on
+          ? hexA(color, alphaOn * (!muted && inSc ? 0.32 : 0.18))
+          : hexA(color, alpha * (!muted && inSc ? 0.16 : 0.03))
+      ctx.fill()
+      if (fs < 5 || (muted && !on)) continue
+      const ham = (ha0 + ha1) / 2, px = cx + Math.cos(ham) * rm, py = cy + Math.sin(ham) * rm
+      const label = h === 0 ? (muted ? LETTERS[((music.snap(c.midi) % 12) + 12) % 12] : c.name) : c.name2
+      const two = !muted && inSc && fs >= 10
+      ctx.fillStyle = color
+      ctx.globalAlpha = active ? alphaOn : on ? alphaOn * 0.78 : alpha * (!muted && inSc ? 0.85 : 0.45)
+      ctx.font = `${active ? "bold " : ""}${Math.round(fs)}px monospace`
+      ctx.fillText(label, px, two ? py + fs * 0.3 : py)
+      if (two) { ctx.font = `${Math.round(fs * 0.7)}px monospace`; ctx.fillText(String(deg), px, py - fs * 0.6) }
+      ctx.globalAlpha = 1
+    }
+    if (lines > 0) {
+      const borderColor = c.inScale ? DEGREE_COLORS[(c.degree - 1) % DEGREE_COLORS.length] : "#ffffff"
+      sector(a0, a1, r0, r1)
+      ctx.lineWidth = 1; ctx.strokeStyle = hexA(borderColor, alpha * (c.inScale ? 0.4 : 0.14) * lines); ctx.stroke()
+    }
   }
-  // the strings
+  // the strings (divider between each cell's two half-notes)
   const [nut] = chart.ringOf(0)
   ctx.lineWidth = 1
   ctx.strokeStyle = hexA("#ffffff", alpha * 0.3)
@@ -749,53 +764,77 @@ function drawHarpejji(ctx: CanvasRenderingContext2D, chart: HarpejjiScale, lay: 
     const a = chart.angleOf(i)
     ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * nut * rOut, cy + Math.sin(a) * nut * rOut); ctx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut); ctx.stroke()
   }
-  // the hand: the chord's cells outlined, the aimed one the strongest
+  // the hand: the chord's cells outlined, the aimed half the strongest
   lit.forEach((index, k) => {
     const c = lay.cells[index]
     if (!c) return
-    const a0 = Math.PI / 2 + c.string * w, [f0, f1] = chart.ringOf(c.fret)
+    const a0 = Math.PI / 2 + c.string * w, am = a0 + hw, [f0, f1] = chart.ringOf(c.fret)
     sector(a0, a0 + w, f0 * rOut, f1 * rOut)
-    ctx.lineWidth = k === 0 ? 2 : 1.5
-    ctx.strokeStyle = hexA("#ffffff", alphaOn * (k === 0 ? 0.9 : 0.6))
+    ctx.lineWidth = k === 0 ? 1.2 : 1.5
+    ctx.strokeStyle = hexA("#ffffff", alphaOn * (k === 0 ? 0.45 : 0.6))
     ctx.stroke()
+    if (k === 0 && aimHalf !== null) {
+      sector(aimHalf === 0 ? a0 : am, aimHalf === 0 ? am : a0 + w, f0 * rOut, f1 * rOut)
+      ctx.lineWidth = 2
+      ctx.strokeStyle = hexA("#ffffff", alphaOn * 0.95)
+      ctx.stroke()
+    }
   })
   ctx.restore()
 }
 
 // The Violão: its neck as six small fans on each side of her, one per string (the lowest pointing down, the two sides
-// alike), each cut by the frets into rungs, one ring each (the first is the open string, a little stronger). Every
-// rung is a note of the zone's scale: its degree's colour, with its note written in it on the side she aims at. A
-// line down the middle of each fan is the string, thicker on the low ones. lit: the rungs of the chord under the
-// hand, the aimed one first: lit on both sides and outlined in white (the aimed one the strongest) on her side.
-function drawGuitar(ctx: CanvasRenderingContext2D, chart: GuitarScale, lay: GuitarLayout, lit: number[], aim: number | null, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number) {
+// alike), each cut by the frets into rungs and split down its middle by the string line into two halves (half 0 = scale
+// note, half 1 = +1 semitone or next scale degree when Notas cromáticas is off). Each half shows its note on her side.
+function drawGuitar(ctx: CanvasRenderingContext2D, chart: GuitarScale, lay: GuitarLayout, lit: number[], aim: number | null, aimHalf: 0 | 1 | null, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number) {
   const right = aim === null || Math.cos(aim) >= 0
   const font = Math.max(8, Math.min(14, rOut * 0.065))
   const fan = (string: number, side: boolean): [number, number] => { const [e0, e1] = stringSpan(string, lay.strings), a0 = sideAngle(e0, side), a1 = sideAngle(e1, side); return [Math.min(a0, a1), Math.max(a0, a1)] }
+  const halfFan = (string: number, half: 0 | 1, side: boolean): [number, number] => {
+    const [e0, e1] = stringSpan(string, lay.strings), em = (e0 + e1) / 2
+    const a0 = sideAngle(half ? em : e0, side), a1 = sideAngle(half ? e1 : em, side)
+    return [Math.min(a0, a1), Math.max(a0, a1)]
+  }
   const sector = (a0: number, a1: number, r0: number, r1: number) => { ctx.beginPath(); ctx.arc(cx, cy, r1, a0, a1); ctx.arc(cx, cy, r0, a1, a0, true); ctx.closePath() }
   ctx.save()
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
   for (const c of lay.cells) {
-    const [f0, f1] = chart.ringOf(c.fret), r0 = f0 * rOut, r1 = f1 * rOut
-    const on = lit.includes(c.index), color = DEGREE_COLORS[(c.degree - 1) % DEGREE_COLORS.length]
-    for (const side of [true, false]) {
+    const [f0, f1] = chart.ringOf(c.fret), r0 = f0 * rOut, r1 = f1 * rOut, rm = (r0 + r1) / 2
+    const on = lit.includes(c.index), aimed = lit[0] === c.index
+    const baseColor = DEGREE_COLORS[(c.degree - 1) % DEGREE_COLORS.length]
+    for (const h of [0, 1] as const) {
+      const inSc = h === 0 ? true : c.inScale2
+      const deg = h === 0 ? c.degree : c.degree2
+      const color = inSc ? DEGREE_COLORS[(deg - 1) % DEGREE_COLORS.length] : "#ffffff"
+      const active = aimed && aimHalf === h
+      for (const side of [true, false]) {
+        const [a0, a1] = halfFan(c.string, h, side)
+        sector(a0, a1, r0, r1)
+        ctx.fillStyle = active
+          ? hexA(color, alphaOn * (inSc ? 0.54 : 0.34))
+          : on
+            ? hexA(color, alphaOn * (inSc ? 0.32 : 0.18))
+            : hexA(color, alpha * (inSc ? (c.fret === 0 ? 0.26 : 0.14) : 0.05))
+        ctx.fill()
+      }
+      // (the label on her aimed side: active half always readable)
+      const [a0, a1] = halfFan(c.string, h, right)
+      const fs = active ? Math.max(font * 0.85, 8) : Math.min(font, (r1 - r0) * 0.55, rm * (a1 - a0) * 0.56)
+      if (fs < 5) continue
+      ctx.fillStyle = color
+      ctx.globalAlpha = active ? alphaOn : on ? alphaOn * 0.78 : alpha * (inSc ? 0.85 : 0.55)
+      ctx.font = `${active ? "bold " : ""}${Math.round(fs)}px monospace`
+      ctx.fillText(h === 0 ? c.name : c.name2, cx + Math.cos((a0 + a1) / 2) * rm, cy + Math.sin((a0 + a1) / 2) * rm)
+      ctx.globalAlpha = 1
+    }
+    if (lines > 0) for (const side of [true, false]) {
       const [a0, a1] = fan(c.string, side)
       sector(a0, a1, r0, r1)
-      ctx.fillStyle = on ? hexA(color, alphaOn * 0.5) : hexA(color, alpha * (c.fret === 0 ? 0.26 : 0.14))
-      ctx.fill()
-      if (lines > 0) { ctx.lineWidth = 1; ctx.strokeStyle = hexA(color, alpha * 0.4 * lines); ctx.stroke() }
+      ctx.lineWidth = 1; ctx.strokeStyle = hexA(baseColor, alpha * 0.4 * lines); ctx.stroke()
     }
-    // (the label as big as its rung lets it: the ones near her are the narrowest; the aimed one always readable)
-    const [a0, a1] = fan(c.string, right), rm = (r0 + r1) / 2, aimed = lit[0] === c.index
-    const fs = aimed ? Math.max(font, 9) : Math.min(font, (r1 - r0) * 0.6, rm * (a1 - a0) * 0.46)
-    if (fs < 5) continue
-    ctx.fillStyle = color
-    ctx.globalAlpha = on ? alphaOn : alpha * 0.85
-    ctx.font = `${on ? "bold " : ""}${Math.round(fs)}px monospace`
-    ctx.fillText(c.name, cx + Math.cos((a0 + a1) / 2) * rm, cy + Math.sin((a0 + a1) / 2) * rm)
-    ctx.globalAlpha = 1
   }
-  // the strings
+  // the strings (divider between each rung's two half-notes)
   const [nut] = chart.ringOf(0)
   ctx.strokeStyle = hexA("#ffffff", alpha * 0.3)
   for (let i = 0; i < lay.strings; i++) for (const side of [true, false]) {
@@ -803,15 +842,22 @@ function drawGuitar(ctx: CanvasRenderingContext2D, chart: GuitarScale, lay: Guit
     ctx.lineWidth = 0.6 + (lay.strings - 1 - i) * 0.25
     ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * nut * rOut, cy + Math.sin(a) * nut * rOut); ctx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut); ctx.stroke()
   }
-  // the hand: the chord's rungs outlined, the aimed one the strongest
+  // the hand: the chord's rungs outlined, the aimed half the strongest
   lit.forEach((index, k) => {
     const c = lay.cells[index]
     if (!c) return
     const [a0, a1] = fan(c.string, right), [f0, f1] = chart.ringOf(c.fret)
     sector(a0, a1, f0 * rOut, f1 * rOut)
-    ctx.lineWidth = k === 0 ? 2 : 1.5
-    ctx.strokeStyle = hexA("#ffffff", alphaOn * (k === 0 ? 0.9 : 0.6))
+    ctx.lineWidth = k === 0 ? 1.2 : 1.5
+    ctx.strokeStyle = hexA("#ffffff", alphaOn * (k === 0 ? 0.45 : 0.6))
     ctx.stroke()
+    if (k === 0 && aimHalf !== null) {
+      const [ha0, ha1] = halfFan(c.string, aimHalf, right)
+      sector(ha0, ha1, f0 * rOut, f1 * rOut)
+      ctx.lineWidth = 2
+      ctx.strokeStyle = hexA("#ffffff", alphaOn * 0.95)
+      ctx.stroke()
+    }
   })
   ctx.restore()
 }

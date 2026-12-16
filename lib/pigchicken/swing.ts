@@ -89,7 +89,7 @@ export type Swing = {
 // The mouse's right button or the touch Punch dragged around her: while held, the pointer's angle around her is
 // recorded; when let go, the wing makes that same move, at the same speed. t: s from the start; a: radians,
 // unwrapped (a turn and a half is 3π), screen angle (y down)
-export type SwingPath = { t: number[]; a: number[]; r?: number[] }
+export type SwingPath = { t: number[]; a: number[]; r?: number[]; expanded?: boolean }
 export const DRAWN_MIN_SWEEP = 20 * DEG // a drawing that covers less than this is a simple click
 export const DRAWN_MAX_TIME = 2 // s: a slower drawing is replayed faster, to fit
 export const DRAWN_MIN_TIME = 0.05 // s: a flick is never quicker than this
@@ -99,7 +99,7 @@ export const DRAWN_EASE = 0.05 // s for the wing to take the blow's pose at the 
 
 // Fit the whole sketch uniformly, so extending outwards preserves its shape within the item's reach.
 // Radii are fractions of the final reach, including any charge gained before release.
-export function sketchPath(samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, grow = false): SwingPath | null {
+export function sketchPath(samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, grow = false, minArc = 0): SwingPath | null {
   if (samples.length < 2 || reach <= 0) return null
   const pts = drawnSketch(samples, samples[0].a, reach, grow)
   const distance = (i: number, j: number) => Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)
@@ -110,13 +110,13 @@ export function sketchPath(samples: readonly { t: number; a: number; x: number; 
   const radii = pts.map(p => Math.hypot(p.x, p.y))
   const max = Math.max(reach, ...radii)
   const angles = pts.map((p, i) => ({ t: samples[i].t, a: Math.atan2(p.y, p.x) }))
-  const path = drawnPath(angles, { lo, hi })
+  const path = drawnPath(angles, { lo, hi }, minArc)
   return path && { ...path, r: radii.slice(lo, hi + 1).map(r => r / max) }
 }
 
 // the samples taken while it was held (t in s, any origin; a in radians, as atan2 gives them): the move, or null
 // when it covers less than DRAWN_MIN_SWEEP (a simple click)
-export function drawnPath(samples: readonly { t: number; a: number }[], bounds?: { lo: number; hi: number }): SwingPath | null {
+export function drawnPath(samples: readonly { t: number; a: number }[], bounds?: { lo: number; hi: number }, minArc = 0): SwingPath | null {
   if (samples.length < 2) return null
   const a: number[] = [samples[0].a]
   for (let i = 1; i < samples.length; i++) {
@@ -135,6 +135,15 @@ export function drawnPath(samples: readonly { t: number; a: number }[], bounds?:
   const t: number[] = []
   ts.forEach((v, i) => t.push(Math.max((v - ts[0]) * k, i ? t[i - 1] + 1e-4 : 0)))
   if (span === 0) t.forEach((_, i) => { t[i] = DRAWN_MIN_TIME * i / (t.length - 1) })
+  // Expand only accepted gestures, around the midpoint of their unwrapped angular range.
+  const low = Math.min(...as), width = Math.max(...as) - low
+  const target = minArc * Math.PI / 180
+  if (width < target) {
+    const center = low + width / 2
+    // A purely radial drag has no preferred turn. Sweep forward in time.
+    return { t, expanded: true, a: as.map((angle, i) => center + target *
+      (width < 1e-6 ? t[i] / t[t.length - 1] - 0.5 : (angle - center) / width)) }
+  }
   return { t, a: as }
 }
 export const pathEnd = (p: SwingPath) => p.t[p.t.length - 1]

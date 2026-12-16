@@ -940,7 +940,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
           }}
         />
       )}
-      {el.kind === "seesaw" && <SeesawFields seesaw={el.params.seesaw ?? defaultSeesaw()} onChange={seesaw => set({ seesaw })} />}
+      {el.kind === "seesaw" && <SeesawFields seesaw={el.params.seesaw ?? defaultSeesaw()} onEnd={endSlider} onChange={(seesaw, step) => set({ seesaw }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "slide" && <SlideFields slide={el.params.slide ?? defaultSlide()} onChange={slide => set({ slide })} />}
       {el.kind === "monkeybars" && <MonkeyBarsFields monkeybars={el.params.monkeybars ?? defaultMonkeyBars()} onChange={monkeybars => set({ monkeybars })} />}
       {el.kind === "firework" && (

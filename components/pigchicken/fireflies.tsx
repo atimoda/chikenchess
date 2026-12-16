@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react"
 import { graphicsQuality, isLowGraphics } from "@/lib/quality"
 import { useBareScenery } from "@/hooks/use-reduced-graphics"
-import { liveCamera } from "@/lib/pigchicken/live-camera"
+import { cameraFor } from "@/lib/pigchicken/live-camera"
 import { stageHeight, stageTop, stageWidth } from "@/lib/stage-size"
 import { fireflyCount, fireflyGlow, type FirefliesParams } from "@/lib/pigchicken/fireflies"
 
@@ -89,6 +89,7 @@ function FirefliesCanvas({ fireflies }: { fireflies: FirefliesParams }) {
     const coreSprites = TINTS.map(([halo, core]) => makeCoreSprite(halo, core))
     const lightSprites = TINTS.map(([halo, core]) => makeLightSprite(halo, core))
     const bugs: Firefly[] = []
+    const liveCamera = cameraFor(c)
     let raf = 0, last = performance.now(), camX = liveCamera.x, camY = liveCamera.y
     let lastTop = -1, lastW = -1, lastH = -1
 

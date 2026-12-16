@@ -25,6 +25,7 @@ export type RoomManagement =
   | { action: "role"; member: string; role: RoomRole }
   | { action: "remove"; member: string }
   | { action: "bot-role"; role: OnlineColor }
+  | { action: "bot-kit"; cityId: string }
   | { action: "insert-bot" | "remove-bot" };
 export interface OnlineRoom {
   id: string;
@@ -34,7 +35,7 @@ export interface OnlineRoom {
   host_id: string;
   match_id: string | null;
   members: RoomParticipant[];
-  bot?: { color: OnlineColor; city_id: string } | null;
+  bot?: { color: OnlineColor; city_id: string; kit_choice?: string } | null;
 }
 export interface PublicRoom {
   /** Missing from older backends, which then only refresh the whole list. */

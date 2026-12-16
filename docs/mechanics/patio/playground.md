@@ -26,14 +26,14 @@ Todos ficam no grupo **Parquinho** da paleta do Modo editor, pousam no chão ao 
 - **Sentado (`Usar` / padrão `E`):** em cima ou próximo de um assento livre, aparece a tecla de **Usar**; apertá-la senta e fixa o boneco no assento (1 por balanço), girando o corpo junto com o pêndulo (inclusive no online).
 - **Embalo e giro 360°:** **Esquerda / Direita** bombeia gradualmente com inércia — segurar um único lado não dá volta; alternar frente e trás no ritmo acumula velocidade até cruzar o topo (180°) e dar voltas completas de **360°** em torno da barra superior. Bonecos mais pesados têm mais inércia.
 - **Sair:** **Pular** lança o boneco conservando a velocidade tangencial do arco/giro; **Usar** solta de forma mais suave.
-- **Editar:** **Balanços** (1 a 4) e **Cor** (Clássico, Azul e amarelo, Verde e laranja).
+- **Editar:** **Balanços** (1 a 4), **Dureza** (0% a 100%, padrão 50%: quanto maior, mais devagar ganha embalo e mais ciclos exige para dar 360°) e **Cor** (Clássico, Azul e amarelo, Verde e laranja).
 
 ### Gangorra (`seesaw`)
 - **Estrutura:** cavalete central com batentes de borracha nas pontas e prancha dinâmica inclinável (padrão 460 × 150, mínimo 220 × 90).
 - **Mecânica:** qualquer quantidade de bonecos (players, bots, pintinhos, online) pode subir e andar sobre a prancha. Cada um aplica torque `Peso × distância do centro`, descendo o lado mais pesado proporcionalmente à diferença de peso.
 - **Repouso real:** quando ninguém está em cima, a gangorra desacelera e **fica caída do lado em que parou**, sem mola de retorno ao centro.
 - **Catapulta e super-queda com Chocar:** a prancha usa `data-chicken-catch-dive`, então cair do ar segurando **Chocar** (super-queda) pousa em qualquer ponto da gangorra sem atravessar e multiplica o **peso efetivo** proporcionalmente à altura de onde o boneco caiu em relação ao centro (somado ao efeito alavanca da distância até o pivô), permitindo inclusive que um boneco leve derrube e catapulte um mais pesado na ponta oposta. Quedas comuns também somam impulso de impacto.
-- **Editar:** **Cor**.
+- **Editar:** **Dureza** (0% a 100%, padrão 50%: quanto maior, mais resistência para inclinar e virar) e **Cor**.
 
 ### Escorregador (`slide`)
 - **Estrutura:** escada inclinada com degraus, plataforma plana no topo com guarda-corpo e calha côncava (padrão 440 × 260, mínimo 220 × 130).

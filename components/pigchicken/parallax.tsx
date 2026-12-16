@@ -6,7 +6,7 @@
 "use client"
 
 import { memo, useEffect, useMemo, useRef, useState } from "react"
-import { followParallax, holdLayer, onCameraMove, watchCameraRegion } from "@/lib/pigchicken/live-camera"
+import { cameraFor, followParallax, holdLayer, onCameraMove, watchCameraRegion } from "@/lib/pigchicken/live-camera"
 import { WORLD_GROUND_Y, WORLD_TOP } from "@/lib/pigchicken/world"
 import { classicLook, mix, skyGradient, skyRadial, type SkyLook, type SkyTexStyle } from "@/lib/pigchicken/sky"
 import { FOREST_DEFAULT, forestDraw, type ForestParams } from "@/lib/pigchicken/forest"
@@ -151,7 +151,7 @@ const CLASSIC = classicLook()
 // its layer) by a transform only, so moving the camera never repaints the gradient
 function RadialSky({ look, left, width, top, height, cx, spaceY }: { look: SkyLook; left: number; width: number; top: number; height: number; cx: number; spaceY: number }) {
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => onCameraMove(x => { if (ref.current) { ref.current.style.transform = `translate3d(${(x * 0.97).toFixed(2)}px,0,0)`; holdLayer(ref.current) } }), [])
+  useEffect(() => onCameraMove(x => { if (ref.current) { ref.current.style.transform = `translate3d(${(x * 0.97).toFixed(2)}px,0,0)`; holdLayer(ref.current, cameraFor(ref.current).zoom) } }, ref.current), [])
   return <div ref={ref} className="absolute" style={{ left, width, top, height, background: skyRadial(look, top, -200, G - 60, cx - left, undefined, 1, spaceY) ?? undefined }} />
 }
 

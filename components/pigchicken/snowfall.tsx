@@ -5,7 +5,7 @@
 // little against the camera's travel (the near ones more), so they feel among the mountains.
 import { graphicsQuality, isLowGraphics } from "@/lib/quality"
 import { useEffect, useRef } from "react"
-import { liveCamera } from "@/lib/pigchicken/live-camera"
+import { cameraFor } from "@/lib/pigchicken/live-camera"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 import { flakeCount, type SnowfallParams } from "@/lib/pigchicken/snowfall"
 
@@ -23,6 +23,7 @@ export function Snowfall({ snow, color = "#ffffff" }: { snow: SnowfallParams; co
     if (!box || !c || !ctx) return
     const still = (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false) || isLowGraphics(graphicsQuality())
     const flakes: Flake[] = []
+    const liveCamera = cameraFor(box)
     let raf = 0, last = performance.now(), camX = liveCamera.x
     const make = (W: number, H: number, anywhere: boolean): Flake => ({ x: Math.random() * W, y: anywhere ? Math.random() * H : -8, z: 0.3 + Math.random() * 0.7, ph: Math.random() * 6.28 })
     const frame = (t: number) => {

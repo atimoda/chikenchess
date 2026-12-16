@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Close as DialogClose, Trigger as DialogTrigger } from '@radix-ui/react-dialog'
 import Link from 'next/link'
-import { ArrowLeft, Bot, Check, ChevronRight, Copy, DoorOpen, Dice5, Eye, EyeOff, Gamepad2, Globe2, Loader2, LogIn, MoreVertical, Music2, Plus, RefreshCw, Shirt, Trash2, UserPlus, Users, UserRound } from 'lucide-react'
+import { ArrowLeft, Bot, Check, ChevronRight, Copy, DoorOpen, Dice5, Eye, EyeOff, Gamepad2, Globe2, Loader2, LogIn, MoreVertical, Music2, Plus, RefreshCw, Shirt, Trash2, UserPlus, Users, UserRound, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -319,17 +320,19 @@ function KitSlide({ children, previous, delay = 0, className }: {
 
 type KitPreviewData = { cityId: string; kit: CreativeSession }
 
-function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKit, disabled, play, stop, cancelHover, confirmHover }: {
+function KitPreview({ member, identity, randomCities, unlockedCities, botChoice, trailing, onChooseKit, disabled, play, stop, cancelHover, confirmHover }: {
   member: Pick<RoomMember, 'user_id' | 'city_id' | 'color'>
   identity: ReactNode
   unlockedCities?: CityData[]
   randomCities: CityData[]
+  botChoice?: string
+  trailing?: (choosing: boolean) => ReactNode
   onChooseKit?: (cityId: string) => void
   disabled?: boolean
 } & ReturnType<typeof useLobbyKitAudition>) {
   const t = useT()
   const [expanded, setExpanded] = useState(true)
-  const [randomExpanded, setRandomExpanded] = useState(false)
+  const [chooserOpen, setChooserOpen] = useState(false)
   const [preview, setPreview] = useState<(KitPreviewData & { previous?: KitPreviewData; delays: number[] }) | null>(null)
   const kit = preview?.kit
   const isRandom = member.city_id === DEFAULT_CITY_ID
@@ -342,7 +345,6 @@ function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKi
   useEffect(() => {
     let mounted = true
     setExpanded(true)
-    setRandomExpanded(false)
     if (member.city_id === DEFAULT_CITY_ID) {
       setPreview(null)
       return () => { mounted = false }
@@ -358,6 +360,7 @@ function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKi
     }).catch(() => {})
     return () => { mounted = false }
   }, [member.city_id, member.color])
+  useEffect(() => { setChooserOpen(false) }, [botChoice, member.city_id])
   useEffect(() => {
     if (!preview?.previous) return
     const timer = window.setTimeout(() => setPreview(current => current === preview ? { ...current, previous: undefined } : current), 520)
@@ -369,16 +372,29 @@ function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKi
     if (rollDisabled || !onChooseKit) return
     onChooseKit(rollChoices[Math.floor(Math.random() * rollChoices.length)].id)
   }
+  const chooser = onChooseKit && unlockedCities && (isRandom || botChoice !== undefined) && <button
+    type="button" aria-expanded={chooserOpen} disabled={disabled} onClick={() => setChooserOpen(value => !value)}
+    className="inline-flex items-center gap-1 text-xs text-white/55 hover:text-white disabled:opacity-50"
+  >
+    <ChevronRight aria-hidden="true" className={cn('size-3 shrink-0 transition-transform motion-reduce:transition-none', chooserOpen && 'rotate-90')} />{t('Select a kit')}
+  </button>
+  const kitOptions = chooserOpen && chooser && [
+    ...(botChoice === undefined ? [] : [
+      { id: DEFAULT_CITY_ID, label: t('Random') },
+      { id: 'same', label: t('Same as yours') },
+    ]),
+    ...(unlockedCities ?? []).map(city => ({ id: city.id, label: `${city.year} ${city.name}` })),
+  ]
   return <div className={styles.kitPreviewContainer}>
    <div className={styles.kitPreviewGrid} data-expanded={!isRandom && Boolean(city) && expanded}>
     <div className={styles.kitPreviewTop}>
       {identity}
-      <div className="ml-auto grid min-w-0 grid-cols-[minmax(0,1fr)_2rem] items-center gap-2">
+      <div className={styles.kitPreviewActions}>
         {isRandom ? <div className={cn(styles.kitPreviewHeading, 'text-right')}>
           <div className="min-w-0">
-            <p className="text-sm text-primary">{t('Random')}</p>
+            <p className="text-sm text-primary">{botChoice === 'same' ? t('Same as yours') : t('Random')}</p>
             <div className="mt-1 flex min-h-4 justify-end">
-              {unlockedCities && <button type="button" aria-expanded={randomExpanded} onClick={() => setRandomExpanded(value => !value)} className="inline-flex items-center gap-1 text-xs text-white/55 hover:text-white"><ChevronRight aria-hidden="true" className={cn('size-3 shrink-0 transition-transform motion-reduce:transition-none', randomExpanded && 'rotate-90')} />{t('Select a kit')}</button>}
+              {chooser}
             </div>
           </div>
           <span aria-hidden="true" className="relative grid h-14 w-20 place-items-center overflow-hidden rounded bg-white/10">
@@ -396,10 +412,15 @@ function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKi
             <img src={city.image} alt="" className="h-14 w-20 object-cover" />
           </KitSlide>
         </button> : <p className="text-right text-xs text-white/50">{t('Kit {id}', { id: member.city_id })}</p>}
-        {onChooseKit && <button type="button" aria-label={t('Select a random kit')} title={t('Select a random kit')} disabled={rollDisabled} onClick={rollKit} className="flex h-14 w-full items-center justify-center rounded border border-white/20 text-white/65 hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary disabled:opacity-50"><Dice5 aria-hidden="true" className="size-4" /></button>}
+        {trailing ? trailing(chooserOpen) : onChooseKit && <button type="button" aria-label={t('Select a random kit')} title={t('Select a random kit')} disabled={rollDisabled} onClick={rollKit} className="flex h-14 w-full items-center justify-center rounded border border-white/20 text-white/65 hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary disabled:opacity-50"><Dice5 aria-hidden="true" className="size-4" /></button>}
+        {!isRandom && chooser && <div className="justify-self-end">{chooser}</div>}
       </div>
     </div>
-    {isRandom && randomExpanded && unlockedCities && <div className="mt-3 min-w-0 text-xs text-white/55">{unlockedCities.length ? <p className="leading-relaxed">{unlockedCities.map((unlockedCity, index) => <span key={unlockedCity.id}><button type="button" disabled={disabled} className="cursor-pointer text-left underline decoration-white/25 underline-offset-2 hover:text-primary focus-visible:text-primary disabled:cursor-default disabled:no-underline disabled:opacity-60" onClick={() => onChooseKit?.(unlockedCity.id)}>{unlockedCity.year} {unlockedCity.name}{index < unlockedCities.length - 1 ? ',' : ''}</button>{' '}</span>)}</p> : <p>{t('No campaign kits available.')}</p>}</div>}
+    {kitOptions && <div className="mt-3 min-w-0 text-xs text-white/55">{kitOptions.length ? <p className="leading-relaxed">{kitOptions.map(({ id, label }, index) => <span key={id}><button
+      type="button" disabled={disabled} aria-pressed={botChoice === undefined ? undefined : botChoice === id}
+      className="cursor-pointer text-left underline decoration-white/25 underline-offset-2 hover:text-primary focus-visible:text-primary aria-pressed:text-primary disabled:cursor-default disabled:no-underline disabled:opacity-60"
+      onClick={() => { if (botChoice === id) setChooserOpen(false); else onChooseKit?.(id) }}
+    >{label}</button>{index < kitOptions.length - 1 && ', '}</span>)}</p> : <p>{t('No campaign kits available.')}</p>}</div>}
     {!isRandom && city && <div className={styles.kitInstrumentReveal} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}>
       <div className={styles.kitInstrumentList}>
         {kit?.pieces.filter(piece => piece.color === member.color).map((piece, index) => <button
@@ -440,13 +461,12 @@ function KitPreview({ member, identity, randomCities, unlockedCities, onChooseKi
   </div>
 }
 
-function LobbyRoleControl({ name, role, bot = false, disabled, onChoose, onRemove }: {
+function LobbyRoleControl({ name, role, bot = false, disabled, onChoose }: {
   name: string
   role: RoomRole
   bot?: boolean
   disabled: boolean
   onChoose: (role: RoomRole) => void
-  onRemove?: () => void
 }) {
   const t = useT()
   return <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -461,8 +481,43 @@ function LobbyRoleControl({ name, role, bot = false, disabled, onChoose, onRemov
       <option value="b">{t('Black')}</option>
       {!bot && <option value="observer">{t('Observer')}</option>}
     </select>
-    {onRemove && <button type="button" aria-label={t('Remove {name} from lobby', { name })} className="rounded px-1 py-1 text-white/55 hover:text-rose-200 focus-visible:outline focus-visible:outline-1 disabled:opacity-50" disabled={disabled} onClick={onRemove}>{t('Remove')}</button>}
   </div>
+}
+
+function LobbyParticipantStatus({ name, ready, observing, disabled, onRemove, confirmRemoval }: {
+  name: string
+  ready: boolean
+  observing?: boolean
+  disabled?: boolean
+  onRemove?: () => void
+  confirmRemoval?: boolean
+}) {
+  const t = useT()
+  const status = observing ? t('Observer') : ready ? t('Ready') : t('Choosing a kit')
+  const Icon = observing ? Eye : ready ? Check : Music2
+  const className = cn('relative grid h-14 w-8 shrink-0 place-items-center rounded border', ready ? 'border-[#39ff14]/40 bg-[#39ff14]/10 text-[#39ff14]' : 'border-white/20 text-white/55')
+  if (!onRemove) return <span className={className} title={status}><Icon aria-hidden="true" className="size-4" /><span className="sr-only">{status}</span></span>
+
+  const remove = t('Remove {name} from lobby', { name })
+  const trigger = <button type="button" disabled={disabled} aria-label={remove} aria-description={status} title={remove} onClick={confirmRemoval ? undefined : onRemove} className={cn(className, styles.participantRemove, 'hover:border-rose-300/65 focus-visible:border-rose-300/65 focus-visible:outline focus-visible:outline-1 disabled:opacity-50')}>
+    <Icon aria-hidden="true" className={cn('size-4', styles.participantStateIcon)} />
+    <X aria-hidden="true" className={styles.participantRemoveIcon} />
+  </button>
+  if (!confirmRemoval) return trigger
+
+  return <Dialog>
+    <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <DialogContent data-lobby-removal style={{ zIndex: 145 }} className="border-white/20 bg-[#101713] text-[#dfe8df]" closeLabel={t('Cancel')}>
+      <DialogHeader>
+        <DialogTitle>{t('Do you want to remove this player from the lobby?')}</DialogTitle>
+        <DialogDescription className="text-sm text-white/60">{name}</DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-wrap justify-end gap-2">
+        <DialogClose asChild><Button variant="outline">{t('Cancel')}</Button></DialogClose>
+        <DialogClose asChild><Button variant="destructive" onClick={onRemove} disabled={disabled}>{t('Remove')}</Button></DialogClose>
+      </div>
+    </DialogContent>
+  </Dialog>
 }
 
 function RoomVisibility({ value, code, disabled, onChoose }: { value: boolean; code: string; disabled: boolean; onChoose: (isPublic: boolean) => void }) {
@@ -1136,16 +1191,21 @@ export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChan
       await refreshProfile()
       if (identityRef.current !== actor || generation !== roomGeneration.current) return false
       const code = (roomCode ?? roomRef.current?.code)?.trim().toUpperCase() || null
-      const next = typeof action !== 'string'
-        ? await onlineRpc<OnlineRoom>('online_room_manage', {
+      let next: OnlineRoom | null
+      if (typeof action !== 'string') {
+        next = action.action === 'bot-kit'
+          ? await onlineRpc<OnlineRoom>('online_room_bot_kit', { p_code: code, p_city_id: action.cityId })
+          : await onlineRpc<OnlineRoom>('online_room_manage', {
           p_code: code,
           p_action: action.action,
           p_member: 'member' in action ? action.member : null,
           p_role: 'role' in action ? action.role : null,
         })
-        : kind === 'cancel-ready'
+      } else {
+        next = kind === 'cancel-ready'
           ? await onlineRpc<OnlineRoom | null>('online_room_cancel_ready', { p_code: code })
           : await onlineRpc<OnlineRoom | null>('online_room', { p_action: action, p_code: code, p_public: isPublic, p_city_id: cityId })
+      }
       if (identityRef.current !== actor || generation !== roomGeneration.current) return false
       roomGeneration.current += 1
       applyRoom(kind === 'leave' ? null : next)
@@ -1369,7 +1429,7 @@ export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChan
     </Dialog>
     <Dialog modal={false} open={lobbyOpen && Boolean(room)} onOpenChange={setLobbyOpen}>
       {lobbyOpen && room && <DialogContent floating closeOnInteractOutside onInteractOutside={event => {
-        if (event.target instanceof Element && event.target.closest('[data-online-notice]')) event.preventDefault()
+        if (event.target instanceof Element && event.target.closest('[data-online-notice], [data-lobby-removal]')) event.preventDefault()
       }} style={{ maxWidth: room.status === 'closed' ? 'calc(100% - 2rem)' : '52rem', width: room.status === 'closed' ? 'fit-content' : undefined }} className={cn('border-primary/30 bg-[#101713] text-[#dfe8df]', styles.responsiveContent, flash && styles.joinFlash, room.status === 'closed' && 'p-0')} closeLabel={t('Close lobby')}>
         <DialogHeader className={cn(room.status === 'closed' ? 'sr-only' : cn('flex-row items-center gap-2', ownMember ? 'pr-[4.25rem]' : 'pr-10'))}>
           <DialogTitle className="sr-only">{t('Lobby {code}', { code: shortRoomCode(room.code) })}</DialogTitle>
@@ -1398,16 +1458,24 @@ export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChan
                   role={member.color ?? 'observer'}
                   disabled={Boolean(busy)}
                   onChoose={role => void roomAction({ action: 'role', member: member.user_id, role })}
-                  onRemove={isOwn ? undefined : () => void roomAction({ action: 'remove', member: member.user_id })}
                 />}
-                {member.ready && <span className="inline-flex items-center gap-1 text-xs text-primary"><Check aria-hidden="true" className="size-3.5 text-[#39ff14]" />{t('Ready')}</span>}
+                {isOwn && member.ready && room.status === 'open' && <span title={t('Ready')}><Check aria-hidden="true" className="size-4 text-[#39ff14]" /><span className="sr-only">{t('Ready')}</span></span>}
               </div>
+              const status = <LobbyParticipantStatus
+                name={member.profile.display_name}
+                ready={member.ready}
+                observing={member.color === null}
+                disabled={Boolean(busy)}
+                confirmRemoval
+                onRemove={canManageParticipants && !isOwn ? () => void roomAction({ action: 'remove', member: member.user_id }, room.code) : undefined}
+              />
               return <div key={member.user_id} className="border-b border-white/10 py-3 last:border-b-0">
-                {member.color === null ? identity : <KitPreview
+                {member.color === null ? <div className="flex items-center gap-2">{identity}{status}</div> : <KitPreview
                   member={{ ...member, color: member.color }}
                   identity={identity}
                   randomCities={randomCities}
                   unlockedCities={isOwn ? unlockedCities : undefined}
+                  trailing={isOwn && room.status === 'open' ? undefined : () => status}
                   disabled={Boolean(busy) || room.status !== 'open'}
                   onChooseKit={isOwn && room.status === 'open' ? cityId => void roomAction('kit', room.code, cityId) : undefined}
                   play={playKitInstrument}
@@ -1420,6 +1488,16 @@ export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChan
             {bot && <div className="border-b border-white/10 py-3">
               <KitPreview
                 member={{ user_id: 'bot', ...bot }}
+                botChoice={bot.kit_choice ?? 'same'}
+                unlockedCities={canManageParticipants ? randomCities : undefined}
+                onChooseKit={canManageParticipants ? cityId => void roomAction({ action: 'bot-kit', cityId }, room.code) : undefined}
+                disabled={Boolean(busy)}
+                trailing={choosing => <LobbyParticipantStatus
+                  name={t('Bot')}
+                  ready={!choosing}
+                  disabled={Boolean(busy)}
+                  onRemove={canManageParticipants ? () => void roomAction({ action: 'remove-bot' }, room.code) : undefined}
+                />}
                 identity={<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                   <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-primary"><Bot className="size-4" /></span>
                   <div className="min-w-0 flex-1">
@@ -1432,9 +1510,7 @@ export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChan
                     bot
                     disabled={Boolean(busy)}
                     onChoose={role => { if (role !== 'observer') void roomAction({ action: 'bot-role', role }) }}
-                    onRemove={() => void roomAction({ action: 'remove-bot' })}
                   />}
-                  <span className="inline-flex items-center gap-1 text-xs text-primary"><Check aria-hidden="true" className="size-3.5 text-[#39ff14]" />{t('Ready')}</span>
                 </div>}
                 randomCities={randomCities}
                 play={playKitInstrument}

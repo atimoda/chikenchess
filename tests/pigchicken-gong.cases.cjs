@@ -44,8 +44,12 @@ test('strikes: the count starts the song; while a song plays in its zone they ar
   assert.equal(gong.strikeGong(run, p, false), 'count', 'the song over, they count again')
 })
 
-test('only a melee blow presses a Gongo, a Jukebox or a Vitrola (the temple\'s too); other buttons take any hit', () => {
-  for (const label of ['gong', 'gong:a1', 'jukebox', 'jukebox:b2', 'vitrola:c3']) assert.equal(gong.meleeOnlyLabel(label), true, label)
+test('Gongos require melee and sequencers are selected with Usar', () => {
+  for (const label of ['gong', 'gong:a1']) assert.equal(gong.meleeOnlyLabel(label), true, label)
+  for (const label of ['jukebox', 'jukebox:b2', 'vitrola:c3']) {
+    assert.equal(gong.isSequencerLabel(label), true, label)
+    assert.equal(gong.meleeOnlyLabel(label), false, label)
+  }
   for (const label of ['reset', 'aliens', 'zombies', 'pattern', 'zcount', '', undefined]) assert.equal(gong.meleeOnlyLabel(label), false, String(label))
 })
 
@@ -78,4 +82,32 @@ test('in the layout: Gongo, Jukebox and Vitrola keep their size, stand where dro
   assert.equal(targets[0].y, g.y + g.h - 40, 'the gong\'s art stands on the box\'s bottom')
   s.sync([j, v], 8)
   assert.deepEqual(targets.map(t => t.label), [`jukebox:${j.id}`, `vitrola:${v.id}`], 'deleted: its button goes')
+})
+
+test('Usar finds a Jukebox or Vitrola only in the player’s dome or when both are outside', () => {
+  const dome = layout.normalizeElement({ ...layout.createElement('dome', 900, 600), id: 'dome', x: 450, y: 350, w: 900, h: 550 })
+  const jukebox = layout.createElement('jukebox', 750, 900 - gong.JUKEBOX_BOX.h / 2)
+  const vitrola = layout.createElement('vitrola', 1050, 900 - gong.VITROLA_BOX.h / 2)
+  const outsideX = 1600
+  const outside = { ...jukebox, id: 'outside', x: outsideX - jukebox.w / 2 }
+  const targets = []
+  const combat = { targets, addButton(x, y, label, w, h) { targets.push({ kind: 'button', x, home: x, y, w, h, label, vx: 0 }) } }
+  const s = sync.createLayoutSync(combat)
+  s.sync([dome, jukebox, vitrola, outside], 8)
+
+  const body = { y: 900, scale: 1, grounded: true }
+  const find = (x, room, available = () => true) => gong.sequencerAt(targets, { ...body, x, room }, available)
+  for (const [i, x] of [[0, 750], [1, 1050]]) {
+    assert.equal(find(x, dome.id), targets[i])
+    assert.equal(find(x, null), undefined, 'passing in front of the dome')
+    assert.equal(find(x, 'another-dome'), undefined)
+    assert.equal(find(x, dome.id, () => false), undefined, 'the zone is already playing')
+    assert.equal(gong.sequencerAt(targets, { ...body, x, room: dome.id, grounded: false }, () => true), undefined)
+  }
+  assert.equal(find(outsideX, null), targets[2])
+  assert.equal(find(outsideX, dome.id), undefined)
+
+  s.sync([jukebox, vitrola, outside], 8)
+  assert.equal(find(750, dome.id), undefined, 'the dome was removed from the layout')
+  assert.equal(find(750, null), targets[0])
 })

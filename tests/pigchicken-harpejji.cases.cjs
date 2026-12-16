@@ -88,7 +88,7 @@ test('the scale in C major: every cell plays its own note, the scale\'s cells ar
   assert.equal(s.noteFor(cMajor, q(0, 1)), 49)
   assert.equal(s.cellAt(cMajor, q(6, 2)), 'j6:2')
   assert.deepEqual(s.reachSpan(cMajor, q(6, 2)).map(v => +v.toFixed(2)), [0.64, 0.82])
-  assert.deepEqual(s.pool(cMajor, q(0, 0)), Array.from({ length: 26 }, (_, i) => 48 + i))
+  assert.deepEqual(s.pool(cMajor, q(0, 0)), Array.from({ length: 27 }, (_, i) => 48 + i))
   // frets do not slide a note along the string; a string pushed sideways bends it (half a slice wide)
   assert.equal(s.slideWay(), 'off')
   assert.ok(Math.abs(s.bendWidth() - Math.PI / 12) < 1e-12)
@@ -283,23 +283,73 @@ test('in the hands: a tap is held; along the string the next fret is tied, anoth
   assert.ok(held[3].stopped !== null)
 })
 
-test('in the hands: pushing the string sideways bends the held note up, never down', () => {
-  const { held, step } = playing()
+test('subdivided cells: each cell has two halves (+1 semitone, or next scale degree with chromatic off) and continuous slide both ways', () => {
+  const s = S(), penta = zone(60, 'majorPenta', 'major')
+  // chromatic ON: half 0 = base note, half 1 = base + 1 semitone
+  const halfQ = (st, fr, half, more = {}) => { const [a, b] = H.fretRing(fr, 4); return { angle: H.stringHalfAngle(st, half, 12), reach: (a + b) / 2, set: 'scale', octave: 0, span: 2, ...more } }
+  assert.equal(s.noteFor(cMajor, halfQ(6, 0, 0)), 60)
+  assert.equal(s.noteFor(cMajor, halfQ(6, 0, 1)), 61)
+  assert.equal(s.cellAt(cMajor, halfQ(6, 0, 0)), s.cellAt(cMajor, halfQ(6, 0, 1)), 'both halves belong to the same cell')
+  const s0 = s.cellSlide(cMajor, halfQ(6, 0, 0)), s1 = s.cellSlide(cMajor, halfQ(6, 0, 1))
+  assert.equal(s0.half, 0); assert.equal(s0.delta, 1); assert.ok(Math.abs(s0.u - 0.25) < 1e-9)
+  assert.equal(s1.half, 1); assert.equal(s1.delta, 1); assert.ok(Math.abs(s1.u - 0.75) < 1e-9)
+  // chromatic OFF (snap): half 0 = snapped note, half 1 = next degree of the zone's scale
+  assert.equal(s.noteFor(cMajor, halfQ(6, 0, 0, { snap: true })), 60)
+  assert.equal(s.noteFor(cMajor, halfQ(6, 0, 1, { snap: true })), 62, 'C -> D in C major')
+  assert.equal(s.noteFor(cMajor, halfQ(2, 0, 0, { snap: true })), 52)
+  assert.equal(s.noteFor(cMajor, halfQ(2, 0, 1, { snap: true })), 53, 'E -> F in C major')
+  assert.equal(s.noteFor(penta, halfQ(8, 0, 0, { snap: true })), 64)
+  assert.equal(s.noteFor(penta, halfQ(8, 0, 1, { snap: true })), 67, 'E -> G in C major pentatonic')
+  // pure halfSlide math: half 0 -> half 1 slides up to +delta, half 1 -> half 0 slides down to -delta, dead zone in tune
+  assert.equal(H.halfSlide(0.25, 0.25, 0, 2), 0)
+  assert.equal(H.halfSlide(0.25, 0.30, 0, 2), 0, 'dead zone stays in tune')
+  assert.equal(H.halfSlide(0.25, 0.05, 0, 2), 0, 'away from the other half stays at 0')
+  assert.ok(Math.abs(H.halfSlide(0.25, 0.75, 0, 2) - 2) < 1e-9, 'reaches +delta at centre of half 1')
+  assert.equal(H.halfSlide(0.25, 0.95, 0, 2), 2, 'clamps at +delta')
+  assert.equal(H.halfSlide(0.75, 0.75, 1, 2), 0)
+  assert.equal(H.halfSlide(0.75, 0.70, 1, 2), 0, 'dead zone stays in tune from half 1')
+  assert.equal(H.halfSlide(0.75, 0.95, 1, 2), 0, 'away from half 0 stays at 0')
+  assert.ok(Math.abs(H.halfSlide(0.75, 0.25, 1, 2) + 2) < 1e-9, 'reaches -delta at centre of half 0')
+  assert.equal(H.halfSlide(0.75, 0.05, 1, 2), -2, 'clamps at -delta')
+})
+
+test('in the hands: each half starts its own note and slides continuously to the other half and back without retriggering', () => {
   const half = Math.PI / 12
-  step(true, true, 6, 0)
-  step(true, false, 6, 0)
-  assert.deepEqual(held[0].pitch, [], 'a still hand stays in tune')
-  step(true, false, 6, 0, half * 0.6)
-  step(true, false, 6, 0, -half * 0.6)
-  step(true, false, 6, 0, half * 0.9)
-  assert.equal(held.length, 1, 'the same cell: the same note')
-  assert.ok(held[0].pitch.length >= 2)
-  assert.ok(held[0].pitch.every(m => m > 60 && m <= 61), JSON.stringify(held[0].pitch))
+  // idle has chromatic=0 in C major pentatonic: cell (6, 0) has C4 (60) on half 0 and D4 (62) on half 1
+  const p0 = playing('idle')
+  p0.step(true, true, 6, 0, -half * 0.5) // centre of half 0
+  p0.step(true, false, 6, 0, -half * 0.5)
+  assert.equal(p0.held.length, 1)
+  assert.equal(p0.held[0].midi, 60)
+  assert.deepEqual(p0.held[0].pitch, [], 'a still hand stays in tune')
+  p0.step(true, false, 6, 0, 0) // crossing divider
+  p0.step(true, false, 6, 0, half * 0.5) // centre of half 1: reaches D4 (62)
+  p0.step(true, false, 6, 0, -half * 0.5) // back to half 0: returns to C4 (60)
+  assert.equal(p0.held.length, 1, 'same cell: single continuous note')
+  assert.ok(p0.held[0].pitch[0] > 60 && p0.held[0].pitch[0] < 62)
+  assert.ok(Math.abs(p0.held[0].pitch[1] - 62) < 1e-6)
+  assert.ok(Math.abs(p0.held[0].pitch[2] - 60) < 1e-6)
+  // starting in half 1 plays D4 (62) and slides down to C4 (60) and back up to D4 (62)
+  const p1 = playing('idle')
+  p1.step(true, true, 6, 0, half * 0.5) // centre of half 1
+  assert.equal(p1.held.length, 1)
+  assert.equal(p1.held[0].midi, 62)
+  p1.step(true, false, 6, 0, -half * 0.5) // centre of half 0: reaches C4 (60)
+  p1.step(true, false, 6, 0, half * 0.5) // back to half 1: returns to D4 (62)
+  assert.equal(p1.held.length, 1, 'same cell: single continuous note')
+  assert.ok(Math.abs(p1.held[0].pitch[0] - 60) < 1e-6)
+  assert.ok(Math.abs(p1.held[0].pitch[1] - 62) < 1e-6)
+  // gliding has chromatic=1: half 0 = C4 (60), half 1 = C♯4 (61)
+  const pg = playing('fly', 50)
+  pg.step(true, true, 6, 0, half * 0.5)
+  assert.equal(pg.held[0].midi, 61)
+  pg.step(true, false, 6, 0, -half * 0.5)
+  assert.ok(Math.abs(pg.held[0].pitch[0] - 60) < 1e-6)
   // the aim moving along the string inside the cell does not slide it
   const { held: h2, step: s2, c } = playing()
-  s2(true, true, 6, 0)
+  s2(true, true, 6, 0, -half * 0.5)
   const [a, b] = H.fretRing(0, 4)
-  for (const r of [a + 0.01, b - 0.01, a + 0.05]) { c.setAimReach(r, 'point'); c.step(0.016, { x: 0, y: 0, face: 1, scale: 1, grounded: false, state: 'idle', vx: 0, vy: 0 }, { x: 0, y: -40 }, { x: 20, y: -40 }, H.stringAngle(6, 12), { fire: true, firePressed: false, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } }) }
+  for (const r of [a + 0.01, b - 0.01, a + 0.05]) { c.setAimReach(r, 'point'); c.step(0.016, { x: 0, y: 0, face: 1, scale: 1, grounded: false, state: 'idle', vx: 0, vy: 0 }, { x: 0, y: -40 }, { x: 20, y: -40 }, H.stringHalfAngle(6, 0, 12), { fire: true, firePressed: false, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } }) }
   assert.equal(h2.length, 1)
   assert.deepEqual(h2[0].pitch, [])
 })

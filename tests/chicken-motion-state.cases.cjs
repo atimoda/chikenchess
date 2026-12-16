@@ -138,11 +138,45 @@ test('brood stops on the ground, cancels on early release and still charges in t
   key('jump', false)
   const ground = tick()
   assert.ok(ground.vy < 0)
-  assert.equal(ground.networkAnimation, 'shockingAirRelease')
+  assert.equal(ground.networkAnimation, 'shockingSpread')
   key('jump', true)
   assert.equal(tick(15).networkAnimation, 'shockingAirPrepare')
   key('jump', false)
   assert.ok(tick().vy < ground.vy)
+})
+
+test('a short shocking jump folds first, holds the open, straight legs, then returns to the air pose', t => {
+  const { engine, tick, key, transforms } = jumpEngine(t)
+  const angle = part => Number(transforms[part].match(/^rotate\((\S+)/)[1])
+  const isSpread = () => angle('legFront') < -72 && angle('legBack') > 72 &&
+    ['tibFront', 'tibBack', 'shinFront', 'shinBack'].every(part => Math.abs(angle(part)) < 8)
+  engine.placeAt(900, 400, 1)
+  tick()
+  key('down', true); key('jump', true); tick()
+  key('jump', false)
+  assert.equal(tick().networkAnimation, 'jumpFold')
+  assert.ok(angle('tibFront') > 35)
+  assert.equal(tick(9).networkAnimation, 'shockingSpread')
+  assert.ok(isSpread())
+  assert.equal(tick(6).networkAnimation, 'shockingSpread')
+  assert.ok(isSpread())
+  const after = tick(10)
+  assert.ok(!after.grounded)
+  assert.equal(after.networkAnimation, undefined)
+  assert.ok(!isSpread())
+})
+
+test('remote shocking release opens the legs and gives way to the next animation state', t => {
+  const { engine, tick, transforms } = jumpEngine(t)
+  const { stateByte, stateName } = loadTs('lib/chicken/net-protocol.ts')
+  let state = stateByte('shockingSpread')
+  engine.setRemote(() => ({ x: 900, y: 400, vx: 0, vy: -300, face: 1, state: stateName(state) }))
+  assert.equal(tick(10).grounded, false)
+  const angle = part => Number(transforms[part].match(/^rotate\((\S+)/)[1])
+  assert.ok(angle('legFront') < -72 && angle('legBack') > 72)
+  state = stateByte('jump')
+  tick(10)
+  assert.ok(angle('legFront') > -72 && angle('legBack') < 72)
 })
 
 test('the super jump can be cancelled and a tap entirely between frames still launches', t => {
@@ -270,8 +304,8 @@ test('Boneco demos drive the real movement states and never send the rig outside
   const expected = {
     walk: ['walk'], run: ['run'], idle: ['idle'], lookUp: ['lookUp'], crouch: ['crouch'], crouchWalk: ['crouch'],
     slide: ['slide'], brood: ['brood'], broodWalk: ['brood'], jump: ['jump'], airJump: ['jump'],
-    superJump: ['superPrepare', 'shockingAirRelease'], broodJump: ['shockingPrepare', 'shockingAirRelease'],
-    airBroodJump: ['shockingAirPrepare', 'shockingAirRelease'], fly: ['fly'], fastFall: ['fastFall'],
+    superJump: ['superPrepare', 'shockingAirRelease'], broodJump: ['shockingPrepare', 'shockingSpread'],
+    airBroodJump: ['shockingAirPrepare', 'shockingSpread'], fly: ['fly'], fastFall: ['fastFall'],
     cling: ['cling', 'jump'], seat: ['seat'], held: ['held'], throw: ['walk', 'jump'], push: ['jump'],
   }
   for (const id of MOVE_IDS) await t.test(id, t => {

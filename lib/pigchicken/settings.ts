@@ -7,6 +7,7 @@ import { deepDiff, effectiveTuning, keepLocalTuning, setLocalTuning } from './pa
 
 export type ParquinhoSettings = {
   camera: CameraMode
+  splitScreen: boolean
   screens: number // world width in screens
   deadband: number // px the chicken moves from the centre before the follow camera moves
   lag: number // follow camera speed (1/s)
@@ -25,7 +26,7 @@ export type ParquinhoSettings = {
 
 // the settings as written in the code; the game's defaults are these with data/pigchicken/default-patio.json over
 // them (its `camera`, which the Câmera de Mira panel writes with "Salvar no game")
-const CODE_PARQUINHO: ParquinhoSettings = { camera: 'follow', screens: 4, deadband: 80, lag: 6, lookAhead: 140, lookAheadSpeed: 2.5, aimRelease: 0, keysAimRelease: 5, reticleDist: 200, jumpShake: 3, superJumpShake: 8, quantize: true, ammoAround: true, ammoHud: true, debug: false }
+const CODE_PARQUINHO: ParquinhoSettings = { camera: 'follow', splitScreen: true, screens: 4, deadband: 80, lag: 6, lookAhead: 140, lookAheadSpeed: 2.5, aimRelease: 0, keysAimRelease: 5, reticleDist: 200, jumpShake: 3, superJumpShake: 8, quantize: true, ammoAround: true, ammoHud: true, debug: false }
 
 // the aim-release slider: 0..AIM_RELEASE_MAX seconds, and one step past it is "never" (Infinity)
 export const AIM_RELEASE_MAX = 5
@@ -40,6 +41,7 @@ function readParquinho(base: ParquinhoSettings, saved: unknown, file = false): P
   if (!saved || typeof saved !== 'object') return out
   const r = saved as Record<string, unknown>
   if (r.camera === 'follow' || r.camera === 'scenes' || r.camera === 'fixed') out.camera = r.camera
+  if (typeof r.splitScreen === 'boolean') out.splitScreen = r.splitScreen
   const num = (k: keyof ParquinhoSettings, lo: number, hi: number) => {
     const v = r[k]
     if (typeof v === 'number' && Number.isFinite(v)) (out as Record<string, unknown>)[k] = Math.min(hi, Math.max(lo, v))
@@ -67,7 +69,7 @@ export const DEFAULT_PARQUINHO: ParquinhoSettings = liveDefault('camera', DEFAUL
 /** The defaults file's `camera` for these settings (what "Salvar no game" writes): no width (the Pátio's own) nor Debug. */
 export function parquinhoDefaultsFile(s: ParquinhoSettings) {
   return {
-    camera: s.camera, deadband: s.deadband, lag: s.lag, lookAhead: s.lookAhead, lookAheadSpeed: s.lookAheadSpeed,
+    camera: s.camera, splitScreen: s.splitScreen, deadband: s.deadband, lag: s.lag, lookAhead: s.lookAhead, lookAheadSpeed: s.lookAheadSpeed,
     aimRelease: Number.isFinite(s.aimRelease) ? s.aimRelease : null, keysAimRelease: s.keysAimRelease,
     reticleDist: s.reticleDist, jumpShake: s.jumpShake, superJumpShake: s.superJumpShake, quantize: s.quantize,
   }

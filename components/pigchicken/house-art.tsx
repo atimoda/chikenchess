@@ -5,6 +5,7 @@ import {
   HOUSE_BASE, houseOpenings, houseRandom, houseRoof, houseWallPolygon, houseWallTexture, openingGeometry, type HouseParams,
 } from '@/lib/pigchicken/houses'
 import { houseInterior } from '@/lib/pigchicken/house-rooms'
+import { useCameraRooms } from './room-camera'
 import { houseRoomsStore } from '@/lib/pigchicken/house-rooms-store'
 
 type Tile = { w: number; h: number; dark: string; light?: string; stroke?: number }
@@ -272,7 +273,7 @@ export const HouseArt = memo(function HouseArt({ house, open = false, hot = fals
 
 // a house of the Pátio's layout: open while someone of this screen is inside, its door lit while one stands at it
 export function PlacedHouseArt({ id, house }: { id: string; house: HouseParams }) {
-  const open = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.isOpen(id), () => false)
+  const open = useCameraRooms().has(id)
   const hot = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.atDoor(id), () => false)
   return <HouseArt house={house} open={open} hot={hot} />
 }

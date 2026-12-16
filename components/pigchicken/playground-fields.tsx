@@ -5,7 +5,7 @@
 import { PatioRange } from "@/components/ui/patio-range"
 import { StepSelect } from "@/components/ui/step-select"
 import {
-  MONKEY_BARS_STYLES, PLAYGROUND_COLORS, SWING_DEFAULT_COUNT, SWING_MAX_COUNT, SWING_MIN_COUNT,
+  MONKEY_BARS_STYLES, PLAYGROUND_COLORS, PLAYGROUND_STIFFNESS_DEFAULT, SWING_DEFAULT_COUNT, SWING_MAX_COUNT, SWING_MIN_COUNT,
   type MonkeyBarsParams, type MonkeyBarsStyle, type PlaygroundColor, type SeesawParams, type SlideParams,
   type SwingParams,
 } from "@/lib/pigchicken/playground"
@@ -50,14 +50,47 @@ export function SwingFields({
         onReset={() => onChange({ ...swing, count: SWING_DEFAULT_COUNT })}
         onChange={count => onChange({ ...swing, count }, "swing-count")}
       />
+      <PatioRange
+        label={t("Dureza")}
+        hint={t("Quanto mais duro, mais devagar o balanço ganha embalo e mais tempo leva para dar um giro de 360°.")}
+        min={0}
+        max={100}
+        step={5}
+        value={swing.stiffness}
+        display={`${swing.stiffness}%`}
+        changed={swing.stiffness !== PLAYGROUND_STIFFNESS_DEFAULT}
+        onEnd={onEnd}
+        onReset={() => onChange({ ...swing, stiffness: PLAYGROUND_STIFFNESS_DEFAULT })}
+        onChange={stiffness => onChange({ ...swing, stiffness }, "swing-stiffness")}
+      />
       <ColorSelect value={swing.color} onChange={color => onChange({ ...swing, color })} />
     </div>
   )
 }
 
-export function SeesawFields({ seesaw, onChange }: { seesaw: SeesawParams; onChange: (seesaw: SeesawParams) => void }) {
+export function SeesawFields({
+  seesaw, onChange, onEnd,
+}: {
+  seesaw: SeesawParams
+  onChange: (seesaw: SeesawParams, step?: string) => void
+  onEnd?: () => void
+}) {
+  const t = useT()
   return (
     <div className="grid gap-field">
+      <PatioRange
+        label={t("Dureza")}
+        hint={t("Quanto mais dura, mais resistência a gangorra oferece para inclinar e virar.")}
+        min={0}
+        max={100}
+        step={5}
+        value={seesaw.stiffness}
+        display={`${seesaw.stiffness}%`}
+        changed={seesaw.stiffness !== PLAYGROUND_STIFFNESS_DEFAULT}
+        onEnd={onEnd}
+        onReset={() => onChange({ ...seesaw, stiffness: PLAYGROUND_STIFFNESS_DEFAULT })}
+        onChange={stiffness => onChange({ ...seesaw, stiffness }, "seesaw-stiffness")}
+      />
       <ColorSelect value={seesaw.color} onChange={color => onChange({ ...seesaw, color })} />
     </div>
   )

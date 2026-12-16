@@ -138,8 +138,21 @@ test('the scale: the string of how high the aim points (both sides alike), the f
   assert.ok(!s.ties(music, q(2, 3), 'g3:3'))
   assert.equal(s.slideWay(), 'off')
   assert.ok(Math.abs(s.bendWidth() - Math.PI / 12) < 1e-9)
-  assert.deepEqual(s.pool(music, q(0, 0)), [...new Set(lay.cells.map(c => c.midi))].sort((a, b) => a - b))
+  assert.deepEqual(s.pool(music, q(0, 0)), [...new Set(lay.cells.flatMap(c => [c.midi, c.midi2]))].sort((a, b) => a - b))
   assert.equal(s.pool(music, q(0, 0), 0)[0], 40)
+  // subdivided rungs: half 0 = scale note, half 1 = +1 semitone (or next scale degree with snap), on both sides
+  for (const right of [true, false]) {
+    const [r0, r1] = fretRing(0, 7, G.GUITAR_NUT), reach = (r0 + r1) / 2
+    const lo = { angle: G.guitarHalfAngle(0, 0, right), reach, set: 'scale', octave: -1, span: 2 }
+    const hi = { angle: G.guitarHalfAngle(0, 1, right), reach, set: 'scale', octave: -1, span: 2 }
+    assert.equal(s.noteFor(music, lo), 40)
+    assert.equal(s.noteFor(music, hi), 41, '+1 semitone with chromatic on')
+    assert.equal(s.noteFor(music, { ...hi, snap: true }), 42, 'E2 -> F#2 (next scale degree) with chromatic off')
+    assert.equal(s.cellAt(music, lo), s.cellAt(music, hi), 'same rung cell')
+    const s0 = s.cellSlide(music, lo), s1 = s.cellSlide(music, hi)
+    assert.equal(s0.half, 0); assert.equal(s0.delta, 1); assert.ok(Math.abs(s0.u - 0.25) < 1e-9)
+    assert.equal(s1.half, 1); assert.equal(s1.delta, 1); assert.ok(Math.abs(s1.u - 0.75) < 1e-9)
+  }
 })
 
 test('Degraus por corda: the number of rungs is the scale\'s own parameter', () => {
@@ -386,4 +399,37 @@ test('Afinação: the item\'s, a stance\'s, and a game event\'s over both', () =
     assert.equal(G.tuningNow('guitar', 0), 0, 'a tuning that is none: the item\'s own')
   } finally { G.clearTuningEvents() }
   assert.equal(std.shot({ state: 'idle' }, 1, 0)[0].midi, note(std.c, 1, 0, 0))
+})
+
+test('in the hands with Sustain: each half of a rung starts its own note and slides continuously both ways on both sides', () => {
+  for (const right of [true, false]) {
+    const c = createCombat(), held = []
+    c.setItems({ ...DEFAULT_ITEMS, guitar: { ...DEFAULT_ITEMS.guitar, ...QUIET, sustain: true, legato: true, slideMax: 2 } })
+    c.give('guitar')
+    c.setMusicOut({
+      note() {},
+      hold: (voice, midi) => { const h = { voice, midi, pitch: [] }; held.push(h); return { setPitch: m => h.pitch.push(m), setVolume() {}, stop() {} } },
+      drum() {},
+    })
+    const [r0, r1] = fretRing(0, 7, G.GUITAR_NUT), reach = (r0 + r1) / 2
+    const step = (fire, pressed, half) => {
+      c.setAimReach(reach, 'point')
+      c.step(0.016, { x: 0, y: 0, face: right ? 1 : -1, scale: 1, grounded: true, state: 'idle', vx: 0 }, { x: 0, y: -40 }, { x: 20, y: -40 }, G.guitarHalfAngle(0, half, right), { fire, firePressed: pressed, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
+    }
+    // start in half 0, slide up to half 1 (+1 semitone with chromatic=1), then back to half 0
+    step(true, true, 0)
+    const base = held[0].midi
+    step(true, false, 1)
+    step(true, false, 0)
+    assert.equal(held.length, 1, 'same rung: no retrigger')
+    near(held[0].pitch[0], base + 1)
+    near(held[0].pitch[1], base)
+    // release, then start in half 1 (base + 1) and slide down to half 0 (base)
+    step(false, false, 1)
+    step(true, true, 1)
+    assert.equal(held.length, 2)
+    assert.equal(held[1].midi, base + 1)
+    step(true, false, 0)
+    near(held[1].pitch[0], base)
+  }
 })

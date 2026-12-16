@@ -16,6 +16,7 @@
   },
   "camera": {
     "camera": "follow",
+    "splitScreen": true,
     "deadband": 80,
     "lag": 6,
     "lookAhead": 140,

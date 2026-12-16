@@ -58,15 +58,17 @@ export const houseRooms = (elements: readonly HouseElement[]) => elements.flatMa
 
 // what of the layout belongs to the room it is placed in: the item racks, the loose items, the Baús, the portals,
 // the Quadros de lousa and the Textos (seen and used only by whoever is inside, like the rest of the inside). Items
-// and portals must stand wholly between the room's walls with their middle under the ceiling; Quadros de lousa and
-// Textos (whose default width can be wider than a house and are clipped to the room) belong to the room when their
+// and portals must stand wholly between the room's walls with their middle under the ceiling. Sequencers use the
+// same rule for domes. Quadros de lousa and Textos (which are clipped to the room) belong to the room when their
 // centre is inside it (and not in a parallax depth of their own).
-export const ROOM_KINDS: readonly LayoutElement['kind'][] = ['rack', 'loose', 'chest', 'portal', 'entry', 'spawn', 'chalkboard', 'text']
+export const ROOM_KINDS: readonly LayoutElement['kind'][] = ['rack', 'loose', 'chest', 'portal', 'entry', 'spawn', 'chalkboard', 'text', 'jukebox', 'vitrola']
 export function elementRoom(rooms: readonly HouseRoom[], el: Pick<LayoutElement, 'kind' | 'x' | 'y' | 'w' | 'h'> & { depth?: number }): string | null {
   if (!ROOM_KINDS.includes(el.kind) || el.depth) return null
   const cx = el.x + el.w / 2, cy = el.y + el.h / 2
   const byCenter = el.kind === 'chalkboard' || el.kind === 'text'
-  for (const { id, room, outline } of rooms) {
+  const domeOnly = el.kind === 'jukebox' || el.kind === 'vitrola'
+  for (const { id, room, outline, dome } of rooms) {
+    if (domeOnly && !dome) continue
     if (outline) {
       const points = byCenter ? [cx] : [el.x, el.x + el.w]
       if (points.every(x => polygonContains(outline, x, cy))) return id

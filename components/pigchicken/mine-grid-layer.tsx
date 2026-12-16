@@ -11,11 +11,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { requestGameFrame, cancelGameFrame } from "@/lib/game-frame"
-import { liveCamera } from "@/lib/pigchicken/live-camera"
-import { stageHeight, stageWidth } from "@/lib/stage-size"
-import { zoomedView } from "@/lib/pigchicken/viewport"
+import { cameraFor, cameraView } from "@/lib/pigchicken/live-camera"
 import type { LayoutElement } from "@/lib/pigchicken/layout"
-import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { houseWallPolygon } from "@/lib/pigchicken/houses"
 import { isFreeBlock } from "@/lib/pigchicken/spawn-portals"
 import {
@@ -26,6 +23,7 @@ import { mineStore, setMineParams, setMineSide, startMineRound } from "@/lib/pig
 import { BOMB_USE_LABELS, mineHints, mineSpotOf } from "./mine-grid-play"
 import { MINE_BOMB_BOX, mineBombSvg } from "@/lib/pigchicken/mine-bomb-art"
 import { mineItemElements, mineItemSpots } from "@/lib/pigchicken/mine-items"
+import { useCameraRooms } from "./room-camera"
 import { FollowLayer } from "./patio-layout"
 
 // the round of the Pátio open: drawn again when another Pátio opens, when the grid's shape (its blocks' cut corners
@@ -63,7 +61,7 @@ type View = { side: MineSide; c0: number; c1: number; r0: number; r1: number; ne
 
 // what changes as they move: the first local player's side, the blocks on the screen, the blocks around each local
 // chicken (only those keep their walls in the DOM) and what each one could do at a bomb
-function useMineView(grid: MineGrid | null, engine: ChickenEngine | null, extras: React.RefObject<Map<string, ChickenEngine>>) {
+function useMineView(grid: MineGrid | null, engine: ChickenEngine | null, extras: React.RefObject<Map<string, ChickenEngine>>, worldRef: React.RefObject<HTMLDivElement | null>, player?: string) {
   const [view, setView] = useState<View>({ side: "open", c0: 0, c1: -1, r0: 0, r1: -1, near: "", hints: "" })
   useEffect(() => {
     if (!grid || !engine) return
@@ -84,12 +82,14 @@ function useMineView(grid: MineGrid | null, engine: ChickenEngine | null, extras
     }
     const frame = () => {
       raf = requestGameFrame(frame)
-      const me = spot("p1", engine), side = sides.get(engine)?.side ?? "open"
-      const v = zoomedView(stageWidth(), stageHeight(), liveCamera.zoom)
-      const left = v.x + liveCamera.x, topY = v.y - liveCamera.y
+      const local = player ? extras.current.get(player) : engine
+      if (!local) return
+      const near = player ? [] : [spot("p1", engine), ...[...extras.current].map(([id, e]) => spot(id, e))].map(p => { const s = mineNearestCell(g, p.x, p.y); return `${s.c},${s.r}` })
+      const side = player ? mineStore.side(player) : sides.get(engine)?.side ?? "open"
+      const v = cameraView(cameraFor(worldRef.current))
+      const left = v.x, topY = v.y
       const c0 = Math.max(0, Math.floor((left - g.x0) / g.step) - 1), c1 = Math.min(g.cols - 1, Math.floor((left + v.w - g.x0) / g.step) + 1)
       const r1 = Math.min(g.rows - 1, Math.floor((g.ground - topY) / g.step) + 1), r0 = Math.max(0, Math.floor((g.ground - topY - v.h) / g.step) - 1)
-      const near = [me, ...[...(extras.current?.entries() ?? [])].map(([id, e]) => spot(id, e))].map(p => { const s = mineNearestCell(g, p.x, p.y); return `${s.c},${s.r}` })
       const hints = [...mineHints.values()].map(h => `${h.use ? `${h.use.at.c},${h.use.at.r},${h.use.use}` : ""}/${h.install ? `${h.install.c},${h.install.r}` : ""}`).join(";")
       const next = `${side}|${c0}|${c1}|${r0}|${r1}|${[...new Set(near)].sort().join(";")}|${hints}`
       if (next === key) return
@@ -98,7 +98,7 @@ function useMineView(grid: MineGrid | null, engine: ChickenEngine | null, extras
     }
     raf = requestGameFrame(frame)
     return () => { cancelGameFrame(raf); sides.forEach((_, e) => e.setCrossKey(null)); names.forEach(who => setMineSide(who, null)) }
-  }, [grid, engine, extras])
+  }, [grid, engine, extras, worldRef, player])
   return view
 }
 
@@ -168,23 +168,23 @@ function Digit({ x, y, size, count }: { x: number; y: number; size: number; coun
 }
 
 // houses: the Pátio's houses in the world's units (a number shows again inside the ones open on this screen)
-export function MineGridLayer({ pass, engine, extras, worldRef, width, opacity, houses }: {
+export function MineGridLayer({ pass, engine, extras, worldRef, width, opacity, houses, player }: {
   pass: boolean; engine: ChickenEngine | null; extras: React.RefObject<Map<string, ChickenEngine>>
-  worldRef: React.RefObject<HTMLDivElement | null>; width: number; opacity: number; houses?: readonly LayoutElement[]
+  worldRef: React.RefObject<HTMLDivElement | null>; width: number; opacity: number; houses?: readonly LayoutElement[]; player?: string
 }) {
   // the round changes in place: `version` says when to look at it again
   const version = useSyncExternalStore(mineStore.subscribe, mineStore.version, () => 0)
   const grid = mineStore.round?.grid ?? null, p = mineStore.params
-  const view = useMineView(grid, engine, extras)
+  const view = useMineView(grid, engine, extras, worldRef, player)
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   // the world's place for the numbers, behind the Pátio's own elements (ParquinhoWorld)
   const [under, setUnder] = useState<HTMLElement | null>(null)
   // looked for again whenever the round changes, so that a world drawn again never keeps the numbers in a place gone
   // from the page
   useEffect(() => { setHost(worldRef.current); setUnder(worldRef.current?.querySelector<HTMLElement>("[data-mine-numbers]") ?? null) }, [worldRef, grid, version])
-  const openHouses = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.open, () => houseRoomsStore.open)
+  const openHouses = useCameraRooms()
   const walls = useMemo(() => {
-    if (!grid || !pass || !view.near) return []
+    if (player || !grid || !pass || !view.near) return []
     const near = view.near.split(";").map(k => k.split(",").map(Number))
     const close = (c: number, r: number) => near.some(([nc, nr]) => Math.abs(c - nc) <= WALL_REACH && Math.abs(r - nr) <= WALL_REACH)
     // a wall with a closed room behind it lets the closed side through (`data-chicken-cross`, Chocar + Pulo); the
@@ -194,7 +194,7 @@ export function MineGridLayer({ pass, engine, extras, worldRef, width, opacity, 
       ...mineWalls(grid, close).map(w => ({ ...w, fit: undefined as number | undefined, cross: w.cross ? `closed,${w.cross}${w.skip ? `,${w.skip}` : ""}` : undefined })),
       ...minePlugs(grid, close).map(p => ({ ...p, shape: undefined as [number, number][] | undefined, cross: undefined as string | undefined })),
     ]
-  }, [grid, pass, view.near, version])
+  }, [grid, pass, view.near, version, player])
   const cells = useMemo(() => {
     if (!grid) return []
     const out: { c: number; r: number; x: number; y: number; k: MineCell; count: number }[] = []
@@ -253,11 +253,11 @@ export function MineGridLayer({ pass, engine, extras, worldRef, width, opacity, 
         </div>)}
       </div>}
       {/* the walls near the local chickens, for the engine: hard on every side */}
-      <div data-chicken-platforms className="pointer-events-none absolute inset-0">
+      {!player && <div data-chicken-platforms className="pointer-events-none absolute inset-0">
         {walls.map(w => <div key={w.id} data-chicken-id={w.id} data-chicken-depth={0} data-chicken-world-box={`${w.x},${w.y},${w.w},${w.h}`}
           data-chicken-shape={w.shape ? w.shape.map(([x, y]) => `${x},${y}`).join(" ") : `0,0 ${w.w},0 ${w.w},${w.h} 0,${w.h}`} data-chicken-hard=""
           data-chicken-fused={w.shape ? undefined : w.group} data-chicken-join={w.shape ? w.group : undefined} data-chicken-nearby data-chicken-fit={w.fit} data-chicken-cross={w.cross} className="absolute" />)}
-      </div>
+      </div>}
     </>, host)}
     {/* over the characters: the other side's blocks are covered, with whoever is in them; every closed block shows its face */}
     {opacity > 0 && <FollowLayer z={203} width={width}>

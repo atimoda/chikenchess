@@ -34,10 +34,16 @@ test('playground elements normalize, clamp swing count (1..4, default 2) and cre
   const swDef = Pg.defaultSwing()
   assert.equal(swDef.count, 2)
   assert.equal(swDef.color, 'classic')
-  assert.equal(Pg.normalizeSwing({ count: 0 }).count, 1)
-  assert.equal(Pg.normalizeSwing({ count: 9 }).count, 4)
+  assert.equal(swDef.stiffness, 50)
+  assert.equal(Pg.normalizeSwing({ count: 0, stiffness: -10 }).count, 1)
+  assert.equal(Pg.normalizeSwing({ count: 0, stiffness: -10 }).stiffness, 0)
+  assert.equal(Pg.normalizeSwing({ count: 9, stiffness: 140 }).count, 4)
+  assert.equal(Pg.normalizeSwing({ count: 9, stiffness: 140 }).stiffness, 100)
+  assert.equal(Pg.normalizeSwing({ count: 3, color: 'ocean', stiffness: 73 }).stiffness, 75)
   assert.equal(Pg.normalizeSwing({ count: 3, color: 'ocean' }).count, 3)
   assert.equal(Pg.normalizeSwing({ count: 3, color: 'invalid' }).color, 'classic')
+  assert.equal(Pg.defaultSeesaw().stiffness, 50)
+  assert.equal(Pg.normalizeSeesaw({ stiffness: 82 }).stiffness, 80)
 
   for (const kind of ['swing', 'seesaw', 'slide', 'monkeybars']) {
     const el = Lay.createElement(kind, 500, 500)
@@ -102,7 +108,22 @@ test('swing: standing push moves in walk direction; seated pumping builds gradua
   }
   assert.ok(Math.abs(sLight.omega) + Math.abs(sLight.angle) > Math.abs(sHeavy.omega) + Math.abs(sHeavy.angle))
 
-  // 5. Jump launch preserves tangential velocity (rising right launches up and right)
+  // 5. Stiffness (Dureza): stiffer swing takes noticeably longer to build up to a 360° loop (yet still reaches 360°)
+  const timeToLoop = (stiffness) => {
+    const seat = Pg.newSwingSeatRun()
+    seat.rider = '0:p1'
+    for (let i = 0; i < 60 * 35; i++) {
+      const dir = Math.abs(seat.omega) < 0.05 ? 1 : (seat.omega * Math.cos(seat.angle) >= 0 ? 1 : -1)
+      Pg.swingSeatStep(seat, rope, 1 / 60, { pump: dir, riderWeight: 20, stiffness })
+      if (Math.abs(seat.angle) >= Math.PI * 2) return i / 60
+    }
+    return -1
+  }
+  const tLoose = timeToLoop(0), tMid = timeToLoop(50), tStiff = timeToLoop(100)
+  assert.ok(tLoose > 0 && tMid > tLoose && tStiff > tMid + 2,
+    `expected stiffer swing to take longer to loop 360°: loose=${tLoose}s, mid=${tMid}s, stiff=${tStiff}s`)
+
+  // 6. Jump launch preserves tangential velocity (rising right launches up and right)
   const v = Pg.swingJumpVelocity(rope, Math.PI / 4, 6)
   assert.ok(v.vx > 400 && v.vy < -500, `expected strong up-right launch, got (${v.vx}, ${v.vy})`)
 })
@@ -170,6 +191,14 @@ test('seesaw: tilts toward heavier character, stays tilted when empty, and catap
   const swDive = Pg.newSwingSeatRun()
   Pg.swingSeatStep(swDive, 188, 1 / 60, { walkers: [{ vx: 120, weight: 20, diveDropH: 300, dx: 12 }] })
   assert.ok(swDive.omega > 2.5, `super-fall onto swing seat should kick omega strongly, got ${swDive.omega}`)
+
+  // 6. Seesaw stiffness (Dureza): stiffer seesaw tilts noticeably slower under the same weight
+  const rLoose = { angle: -g.maxAngle, omega: 0 }, rStiff = { angle: -g.maxAngle, omega: 0 }
+  for (let i = 0; i < 25; i++) {
+    Pg.seesawStep(rLoose, g, 1 / 60, [{ id: 'chi', dx: g.halfLen * 0.85, weight: 20 }], 0)
+    Pg.seesawStep(rStiff, g, 1 / 60, [{ id: 'chi', dx: g.halfLen * 0.85, weight: 20 }], 100)
+  }
+  assert.ok(rLoose.angle > rStiff.angle + 0.08, `loose seesaw should tilt faster than stiff (${rLoose.angle} vs ${rStiff.angle})`)
 })
 
 test('slide and monkeybars produce valid colliders and slope detection', () => {

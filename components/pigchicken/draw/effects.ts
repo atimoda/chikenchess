@@ -220,10 +220,10 @@ function drawPathAir(ctx: Ctx, sw: Swing, path: SwingPath) {
 // "Simplificar raio do golpe" (simple) it runs around her shoulder at the blow's reach, along the angles drawn so far;
 // without it, it is a miniature of the drawing itself, starting on the reach where it started (drawnSketch; grow: the
 // touch Punch's). Nothing until the drawing is a move (a click shows nothing)
-export function drawDrawing(ctx: Ctx, origin: { x: number; y: number }, samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, simple: boolean, grow: boolean, follow = false) {
-  const path = follow ? sketchPath(samples, reach, grow) : drawnPath(samples)
+export function drawDrawing(ctx: Ctx, origin: { x: number; y: number }, samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, simple: boolean, grow: boolean, follow = false, minArc = 0) {
+  const path = follow ? sketchPath(samples, reach, grow, minArc) : drawnPath(samples, undefined, minArc)
   if (!path) return
-  const pts = path.r && !simple ? path.a.map((a, i) => ({ x: origin.x + Math.cos(a) * reach * path.r![i], y: origin.y + Math.sin(a) * reach * path.r![i] })) : simple
+  const pts = path.r && !simple ? path.a.map((a, i) => ({ x: origin.x + Math.cos(a) * reach * path.r![i], y: origin.y + Math.sin(a) * reach * path.r![i] })) : simple || path.expanded
     ? pathAngles(path, 0, pathEnd(path)).map(a => ({ x: origin.x + Math.cos(a) * reach, y: origin.y + Math.sin(a) * reach }))
     : drawnSketch(samples, samples[0].a, reach, grow).map(p => ({ x: origin.x + p.x, y: origin.y + p.y }))
   ctx.save()

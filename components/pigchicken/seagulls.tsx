@@ -5,7 +5,7 @@
 // every frame so it covers the screen at any zoom, sliding gently in parallax against camera movement.
 import { useEffect, useRef } from "react"
 import { graphicsQuality, isLowGraphics } from "@/lib/quality"
-import { liveCamera } from "@/lib/pigchicken/live-camera"
+import { cameraFor } from "@/lib/pigchicken/live-camera"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 import { seagullCount, seagullWingPose, type SeagullParams, type SeagullStyle } from "@/lib/pigchicken/seagulls"
 
@@ -142,6 +142,7 @@ export function Seagulls({ seagulls }: { seagulls: SeagullParams }) {
       { x: 0.52, y: 0.32, speed: 27, bobPh: 4.1, dir: 1 },
     ]
     const birds: Bird[] = []
+    const liveCamera = cameraFor(box)
     let raf = 0, last = performance.now(), camX = liveCamera.x, camY = liveCamera.y
 
     const makeBird = (index: number): Bird => {

@@ -1,4 +1,7 @@
 {
+ "Choosing a kit": {"pt":"Escolhendo kit","en":"Choosing a kit","es":"Eligiendo un kit","zh":"正在选择音色包","hi":"किट चुन रहे हैं","ja":"キットを選択中","ru":"Выбирает набор","fr":"Choisit un kit"},
+ "Same as yours": {"pt":"Igual ao seu","en":"Same as yours","es":"Igual al tuyo","zh":"与您的相同","hi":"आपके जैसा","ja":"自分と同じ","ru":"Как у вас","fr":"Identique au vôtre"},
+ "Do you want to remove this player from the lobby?": {"pt":"Deseja remover este jogador do lobby?","en":"Do you want to remove this player from the lobby?","es":"¿Quieres quitar a este jugador de la sala?","zh":"要将这位玩家移出房间吗？","hi":"क्या आप इस खिलाड़ी को लॉबी से हटाना चाहते हैं?","ja":"このプレイヤーをロビーから外しますか？","ru":"Удалить этого игрока из лобби?","fr":"Voulez-vous retirer ce joueur du salon ?"},
  "Your move": {"pt": "Sua vez", "en": "Your move", "es": "Tu turno", "zh": "轮到你了", "hi": "आपकी चाल", "ja": "あなたの番", "ru": "Ваш ход", "fr": "À vous de jouer"},
  "Voltar ao mapa": {"pt": "Voltar ao mapa", "en": "Back to the map", "es": "Volver al mapa", "zh": "返回地图", "hi": "मानचित्र पर वापस", "ja": "マップに戻る", "ru": "Назад к карте", "fr": "Retour à la carte"},
  "Undo · 2 golden eggs": {"pt": "Desfazer · 2 ovos de ouro", "en": "Undo · 2 golden eggs", "es": "Deshacer · 2 huevos de oro", "zh": "撤销 · 2 个金蛋", "hi": "पूर्ववत करें · 2 सुनहरे अंडे", "ja": "元に戻す · 金の卵2個", "ru": "Отменить · 2 золотых яйца", "fr": "Annuler · 2 œufs d'or"},

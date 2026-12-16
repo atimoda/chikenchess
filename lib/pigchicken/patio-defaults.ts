@@ -35,7 +35,9 @@ export function patioDefaultsProblem(value: unknown): string | null {
   if (field) return `settings: campo desconhecido ${field}.`
   if (!same(patioSettingsOver(settings), settings)) return 'settings: há valor inválido ou fora dos limites do painel Configurações do Pátio.'
   if (!same(normalizePatioLayers(value.layers), value.layers)) return 'layers: há campo faltando, desconhecido ou fora dos limites do painel Camadas.'
-  if (!same(parquinhoDefaultsFile(parquinhoOver(value.camera)), value.camera)) return 'camera: há campo faltando, desconhecido ou fora dos limites do painel Câmera de Mira.'
+  const camera = value.camera as Record<string, unknown>
+  // Defaults saved before split screen inherit the code default, like older Pátio layouts.
+  if (!same(parquinhoDefaultsFile(parquinhoOver(camera)), { splitScreen: true, ...camera })) return 'camera: há campo faltando, desconhecido ou fora dos limites do painel Câmera de Mira.'
   if (!same(mixOver(value.volume), value.volume)) return 'volume: há campo faltando, desconhecido ou fora de 0 a 1 no painel Volume.'
   if (!same(mineGridDefaultsFile(value.mineGrid), value.mineGrid)) return 'mineGrid: há campo faltando, desconhecido ou fora dos limites do painel Grade de blocos.'
   return null

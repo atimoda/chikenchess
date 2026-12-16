@@ -85,8 +85,8 @@
 import { msg } from '../i18n'
 import { SCALES, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
-import { GUITAR_DEFAULT, GUITAR_NUT, GUITAR_STRINGS, fitNeck, guitarChord, guitarFrets, guitarNote, guitarStringAt, guitarTonic, stringDegrees, tuningAt, type GuitarTuning } from './guitar'
-import { HARPEJJI_DEFAULT, boardFrets, boardLow, boardNote, boardStrings, cellNear, chordShape, fitBoard, fretAt, fretRing, openFret, stringAngle, stringAt } from './harpejji'
+import { GUITAR_DEFAULT, GUITAR_NUT, GUITAR_STRINGS, fitNeck, guitarChord, guitarFrets, guitarNote, guitarStringPos, guitarTonic, stringDegrees, tuningAt, type GuitarTuning } from './guitar'
+import { HARPEJJI_DEFAULT, boardFrets, boardLow, boardNote, boardStrings, cellNear, cellPair, chordShape, fitBoard, fretAt, fretRing, openFret, stringAngle, stringPos } from './harpejji'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 import { droneHarmonics, droneVoices, harmonicHz, tootNote, tootOf, type DroneHarmonic, type Mouth } from './didgeridoo'
 import { tonicNote } from './vuvuzela'
@@ -224,6 +224,10 @@ export abstract class InstrumentScale {
   // Harpejji's strings pushed aside: lib/pigchicken/harpejji.ts, sideBend); null: the note slides along the aim's
   // reach instead (slideWay)
   bendWidth(): number | null { return null }
+  // subdivided cell (Harpejji, Violão): normalized transverse position across the cell (0..1, 0.5 at the divider),
+  // which half the aim is in (0 = low note, 1 = high note), and the semitone gap between the two halves; null on
+  // scales without half-cell continuous slide
+  cellSlide(_music: Conductor, _q: ToneQuery): CellSlide | null { return null }
   // the cell of the drawing the aim is on (the one the layer lights): two aims in the same cell give the same key.
   // The Aim Assist compares an enemy's place with the aim's. Empty: the scale has no cells the aim picks
   cellAt(music: Conductor, q: ToneQuery): string { return `n${this.noteFor(music, q)}${this.isSlap(music, q) ? 's' : ''}` }
@@ -840,8 +844,11 @@ export class DidgeScale extends InstrumentScale {
 }
 
 // Harpejji: a tapping board's strings and frets around her (see the top of the file and lib/pigchicken/harpejji.ts).
-// A cell: its string and fret, its note, its name and its degree in the zone's scale (0 when it is not in it)
-export type HarpejjiCell = { index: number; string: number; fret: number; midi: number; name: string; degree: number; inScale: boolean }
+// Each cell is split by its string line into two halves: half 0 plays `midi` and half 1 plays `midi2` (+1 semitone, or
+// the next degree of the zone's scale when Notas cromáticas is off), with continuous slide between them.
+export type CellSlide = { u: number; half: 0 | 1; delta: number }
+// A cell: its string and fret, its two halves' notes, names and degrees in the zone's scale (0 when not in it)
+export type HarpejjiCell = { index: number; string: number; fret: number; midi: number; name: string; degree: number; inScale: boolean; midi2: number; name2: string; degree2: number; inScale2: boolean }
 // the board: its lowest note and its cells, string by string (index = string × frets + fret)
 export type HarpejjiLayout = { low: number; strings: number; frets: number; cells: HarpejjiCell[] }
 export class HarpejjiScale extends InstrumentScale {
@@ -852,37 +859,58 @@ export class HarpejjiScale extends InstrumentScale {
   lowOf(music: Conductor, octave: number) { return boardLow(music.zone.root, 60 + 12 * octave, this.strings, this.frets) }
   // the pitch classes of the zone's own scale (the cells lit, and the fret an aim with no distance takes)
   private own(zone: Pick<Zone, 'root' | 'scale'>) { return new Set((SCALES[zone.scale]?.steps ?? SCALES.major.steps).map(s => pc(zone.root + s))) }
-  layout(music: Conductor, q: Pick<ToneQuery, 'octave'>): HarpejjiLayout {
+  pairOf(music: Conductor, low: number, string: number, fret: number, snap?: boolean): [number, number] {
+    const base = boardNote(low, string, fret), steps = SCALES[music.zone.scale]?.steps ?? SCALES.major.steps
+    return cellPair(base, !!snap, m => music.snap(m), music.zone.root, steps)
+  }
+  layout(music: Conductor, q: Pick<ToneQuery, 'octave' | 'snap'>): HarpejjiLayout {
     const strings = this.strings, frets = this.frets, low = this.lowOf(music, q.octave), own = this.own(music.zone)
     const cells: HarpejjiCell[] = []
     for (let s = 0; s < strings; s++) for (let f = 0; f < frets; f++) {
       const midi = boardNote(low, s, f), inScale = own.has(pc(midi))
-      cells.push({ index: s * frets + f, string: s, fret: f, midi, name: LETTERS[pc(midi)], degree: inScale ? music.degreeOf(midi) + 1 : 0, inScale })
+      const [, midi2] = this.pairOf(music, low, s, f, q.snap), inScale2 = own.has(pc(midi2))
+      cells.push({
+        index: s * frets + f, string: s, fret: f,
+        midi, name: LETTERS[pc(midi)], degree: inScale ? music.degreeOf(midi) + 1 : 0, inScale,
+        midi2, name2: LETTERS[pc(midi2)], degree2: inScale2 ? music.degreeOf(midi2) + 1 : 0, inScale2,
+      })
     }
     return { low, strings, frets, cells }
   }
   // the direction a string points and the ring of reach a fret covers (the drawing)
   angleOf(string: number) { return stringAngle(string, this.strings) }
   ringOf(fret: number) { return fretRing(fret, this.frets) }
-  /** The cell under the aim: its direction's string and its reach's fret; with no distance (`free`, the keys), the
-   * string's lowest fret in the zone's scale. */
+  /** The cell under the aim: its direction's string, its half (0 = base note, 1 = upper note), its normalized position
+   * across the slice (0..1), and its reach's fret; with no distance (`free`, the keys), the string's lowest fret in
+   * the zone's scale. */
   touch(music: Conductor, q: Pick<ToneQuery, 'angle' | 'reach' | 'octave' | 'free'>) {
-    const strings = this.strings, frets = this.frets, string = stringAt(q.angle, strings)
+    const strings = this.strings, frets = this.frets, p = stringPos(q.angle, strings)
     const own = q.free ? this.own(music.zone) : null
-    const fret = own ? openFret(this.lowOf(music, q.octave), string, frets, p => own.has(p)) : fretAt(q.reach, frets)
-    return { string, fret, index: string * frets + fret }
+    const fret = own ? openFret(this.lowOf(music, q.octave), p.string, frets, pc0 => own.has(pc0)) : fretAt(q.reach, frets)
+    return { string: p.string, fret, half: p.half, u: p.u, index: p.string * frets + fret }
   }
   pool(music: Conductor, q: ToneQuery) {
     const low = this.lowOf(music, q.octave), strings = this.strings, frets = this.frets, out = new Set<number>()
-    for (let s = 0; s < strings; s++) for (let f = 0; f < frets; f++) out.add(boardNote(low, s, f))
+    for (let s = 0; s < strings; s++) for (let f = 0; f < frets; f++) {
+      const [a, b] = this.pairOf(music, low, s, f, q.snap)
+      out.add(a); out.add(b)
+    }
     return [...out].sort((a, b) => a - b)
   }
-  noteFor(music: Conductor, q: ToneQuery) { const t = this.touch(music, q), m = boardNote(this.lowOf(music, q.octave), t.string, t.fret); return q.snap ? music.snap(m) : m }
+  noteFor(music: Conductor, q: ToneQuery) {
+    const t = this.touch(music, q), pair = this.pairOf(music, this.lowOf(music, q.octave), t.string, t.fret, q.snap)
+    return pair[t.half]
+  }
   cellAt(music: Conductor, q: ToneQuery) { const t = this.touch(music, q); return `j${t.string}:${t.fret}` }
   reachSpan(music: Conductor, q: ToneQuery): [number, number] { return this.ringOf(this.touch(music, q).fret) }
-  // frets: the aim along the string does not slide the note (it is the next fret's); the string pushed sideways does
+  // frets: the aim along the string does not slide the note (it is the next fret's); moving sideways across the
+  // divider slides continuously between the cell's two halves
   slideWay(): SlideWay { return 'off' }
   bendWidth() { return Math.PI / this.strings }
+  cellSlide(music: Conductor, q: ToneQuery): CellSlide {
+    const t = this.touch(music, q), pair = this.pairOf(music, this.lowOf(music, q.octave), t.string, t.fret, q.snap)
+    return { u: t.u, half: t.half, delta: pair[1] - pair[0] }
+  }
   ties(music: Conductor, q: ToneQuery, from: string) { return from.startsWith(`j${this.touch(music, q).string}:`) }
   // the chord on the note aimed at, as the zone's key has it (lib/pigchicken/harpejji.ts, chordShape), kept on the
   // board; the highest first
@@ -908,8 +936,10 @@ export class HarpejjiScale extends InstrumentScale {
 }
 
 // Violão: a guitar's neck around her (see the top of the file and lib/pigchicken/guitar.ts).
-// A rung: its string and fret (0: the open string), its note, its name and its degree in the zone's scale
-export type GuitarCell = { index: number; string: number; fret: number; midi: number; name: string; degree: number }
+// Each rung is split by its string line into two halves: half 0 plays `midi` (in the zone's scale) and half 1 plays
+// `midi2` (+1 semitone, or the next degree of the zone's scale when Notas cromáticas is off), with continuous slide
+// between them.
+export type GuitarCell = { index: number; string: number; fret: number; midi: number; name: string; degree: number; midi2: number; name2: string; degree2: number; inScale2: boolean }
 // the neck: the tonic its strings are counted from, its tuning, each open string in degrees over that tonic and its
 // rungs, string by string (index = string × frets + fret)
 export type GuitarLayout = { tonic: number; strings: number; frets: number; tuning: GuitarTuning; degrees: number[]; cells: GuitarCell[] }
@@ -922,31 +952,52 @@ export class GuitarScale extends InstrumentScale {
     const steps = SCALES[music.zone.scale]?.steps ?? SCALES.major.steps, tuning = tuningAt(q.tuning), degrees = stringDegrees(tuning, steps)
     return { steps, tuning, degrees, tonic: guitarTonic(music.zone.root, 60 + 12 * q.octave, degrees, steps) }
   }
-  layout(music: Conductor, q: Pick<ToneQuery, 'octave' | 'tuning'>): GuitarLayout {
-    const { steps, tuning, degrees, tonic } = this.neck(music, q), frets = this.frets
+  pairOf(music: Conductor, neck: { steps: readonly number[]; degrees: readonly number[]; tonic: number }, string: number, fret: number, snap?: boolean): [number, number] {
+    const base = guitarNote(neck.tonic, neck.steps, neck.degrees, string, fret)
+    return cellPair(base, !!snap, m => music.snap(m), music.zone.root, neck.steps)
+  }
+  layout(music: Conductor, q: Pick<ToneQuery, 'octave' | 'tuning' | 'snap'>): GuitarLayout {
+    const neck = this.neck(music, q), { steps, tuning, degrees, tonic } = neck, frets = this.frets
+    const own = new Set(steps.map(s => pc(music.zone.root + s)))
     const cells: GuitarCell[] = []
     for (let s = 0; s < GUITAR_STRINGS; s++) for (let f = 0; f < frets; f++) {
-      const midi = guitarNote(tonic, steps, degrees, s, f)
-      cells.push({ index: s * frets + f, string: s, fret: f, midi, name: LETTERS[pc(midi)], degree: music.degreeOf(midi) + 1 })
+      const [midi, midi2] = this.pairOf(music, neck, s, f, q.snap), inScale2 = own.has(pc(midi2))
+      cells.push({
+        index: s * frets + f, string: s, fret: f,
+        midi, name: LETTERS[pc(midi)], degree: music.degreeOf(midi) + 1,
+        midi2, name2: LETTERS[pc(midi2)], degree2: inScale2 ? music.degreeOf(midi2) + 1 : 0, inScale2,
+      })
     }
     return { tonic, strings: GUITAR_STRINGS, frets, tuning, degrees, cells }
   }
   // the ring of reach a rung covers (the drawing)
   ringOf(fret: number) { return fretRing(fret, this.frets, GUITAR_NUT) }
-  /** The rung under the aim: the string of how high it points and the fret of its reach; with no distance (`free`,
-   * the keys), the open string. */
+  /** The rung under the aim: the string of how high it points, its half (0 = lower/base note, 1 = upper/slide note),
+   * its normalized position across the fan (0..1), and the fret of its reach; with no distance (`free`, the keys), the
+   * open string. */
   touch(q: Pick<ToneQuery, 'angle' | 'reach' | 'free'>) {
-    const string = guitarStringAt(q.angle), fret = q.free ? 0 : fretAt(q.reach, this.frets, GUITAR_NUT)
-    return { string, fret, index: string * this.frets + fret }
+    const p = guitarStringPos(q.angle), fret = q.free ? 0 : fretAt(q.reach, this.frets, GUITAR_NUT)
+    return { string: p.string, fret, half: p.half, u: p.u, index: p.string * this.frets + fret }
   }
-  pool(music: Conductor, q: ToneQuery) { return [...new Set(this.layout(music, q).cells.map(c => c.midi))].sort((a, b) => a - b) }
-  noteFor(music: Conductor, q: ToneQuery) { const n = this.neck(music, q), t = this.touch(q); return guitarNote(n.tonic, n.steps, n.degrees, t.string, t.fret) }
+  pool(music: Conductor, q: ToneQuery) {
+    const out = new Set<number>()
+    for (const c of this.layout(music, q).cells) { out.add(c.midi); out.add(c.midi2) }
+    return [...out].sort((a, b) => a - b)
+  }
+  noteFor(music: Conductor, q: ToneQuery) {
+    const n = this.neck(music, q), t = this.touch(q), pair = this.pairOf(music, n, t.string, t.fret, q.snap)
+    return pair[t.half]
+  }
   cellAt(_music: Conductor, q: ToneQuery) { const t = this.touch(q); return `g${t.string}:${t.fret}` }
   reachSpan(_music: Conductor, q: ToneQuery): [number, number] { return this.ringOf(this.touch(q).fret) }
-  // frets: the aim along the string does not slide a held note (it is the next rung's); the string pushed sideways
-  // does, and only a note on the same string is tied (the Harpejji's rules: lib/pigchicken/harpejji.ts)
+  // frets: the aim along the string does not slide a held note (it is the next rung's); moving sideways across the
+  // divider slides continuously between the rung's two halves, and only a note on the same string is tied
   slideWay(): SlideWay { return 'off' }
   bendWidth() { return Math.PI / (2 * GUITAR_STRINGS) }
+  cellSlide(music: Conductor, q: ToneQuery): CellSlide {
+    const n = this.neck(music, q), t = this.touch(q), pair = this.pairOf(music, n, t.string, t.fret, q.snap)
+    return { u: t.u, half: t.half, delta: pair[1] - pair[0] }
+  }
   ties(_music: Conductor, q: ToneQuery, from: string) { return from.startsWith(`g${this.touch(q).string}:`) }
   // the chord on the note aimed at, as the zone's key has it and a guitar voices it (lib/pigchicken/guitar.ts,
   // guitarChord), kept under the neck's highest note; low to high, the order the fingers pick it
@@ -963,8 +1014,8 @@ export class GuitarScale extends InstrumentScale {
     this.chord(music, q, n).slice(1).forEach((m, k) => {
       let best = -1, score = Infinity
       for (const c of lay.cells) {
-        if (c.midi !== m || out.includes(c.index)) continue
-        const d = Math.abs(c.fret - t.fret) * 10 + Math.abs(c.string - (t.string + k + 1))
+        if ((c.midi !== m && c.midi2 !== m) || out.includes(c.index)) continue
+        const d = Math.abs(c.fret - t.fret) * 10 + Math.abs(c.string - (t.string + k + 1)) + (c.midi === m ? 0 : 100)
         if (d < score) { score = d; best = c.index }
       }
       if (best >= 0) out.push(best)

@@ -87,6 +87,7 @@ export function LocalChickens({ players, lead, groundHeight, engines }: {
       let eng = map.get(p.id)
       if (!eng) {
         const wrap = document.createElement("div")
+        wrap.dataset.patioPlayer = p.id
         if (houseRoomsStore.localHidden(p.id)) wrap.style.visibility = "hidden"
         host.appendChild(wrap)
         wraps.current.set(p.id, wrap)
@@ -109,7 +110,7 @@ export function LocalChickens({ players, lead, groundHeight, engines }: {
     const map = engines.current, els = wraps.current
     return () => { map.forEach(eng => eng.destroy()); map.clear(); els.forEach(el => el.remove()); els.clear() }
   }, [engines, lead])
-  return <div ref={hostRef} className="pointer-events-none fixed inset-0 z-[200]" />
+  return <div ref={hostRef} data-patio-actors className="pointer-events-none fixed inset-0 z-[200]" />
 }
 
 // ---------- header: the lobby switcher ----------

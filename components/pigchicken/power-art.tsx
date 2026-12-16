@@ -103,7 +103,7 @@ function WireGroup({ spans }: { spans: Span[] }) {
     if (!g) return
     if (fixed) return depth ? followDepth(g, depth, pinned) : undefined
     const paths = Array.from(g.querySelectorAll("path"))
-    return onCameraMove((x, y) => { const rest = cameraRestY(); spans.forEach((s, i) => paths[i]?.setAttribute("d", spanPath(s, x, y, rest))) })
+    return onCameraMove((x, y) => { const rest = cameraRestY(); spans.forEach((s, i) => paths[i]?.setAttribute("d", spanPath(s, x, y, rest))) }, g)
   }, [spans, fixed, depth, pinned])
   return <g ref={ref}>
     {spans.map(s => <path key={s.id} d={spanPath(s, 0, 0)} fill="none" stroke={depthColor(s.depth)} strokeWidth={s.wire * (1 - s.depth * 0.6)} strokeLinecap="round" />)}

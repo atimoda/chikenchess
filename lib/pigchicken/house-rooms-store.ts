@@ -34,6 +34,10 @@ export const houseRoomsStore = {
   /** the houses open on this screen */
   get open() { return open },
   get visible() { return visible },
+  get domes() { return domes },
+  showsFrom: (who: string, room: string | null | undefined) => !room || editing || inside.get(who) === room || domes.has(room),
+  sameRoom: (viewer: string, who: string) => inside.get(viewer) === inside.get(who),
+  sameNetRoom: (viewer: string, pid: number, slot: number) => inside.get(viewer) === net.get(`${pid}:${slot}`),
   isOpen: (house: string) => open.has(house),
   /** Outside, an open house, a dome whose shell renders over the contents, or a room in the editor. */
   shows: (room: string | null | undefined) => !room || editing || visible.has(room),

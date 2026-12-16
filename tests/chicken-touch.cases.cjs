@@ -1,11 +1,42 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { loadTs } = require('./helpers/music.cjs')
-const { resolveAim, keysAimFor, keysAimAfterMouse, createMouseOwner } = loadTs('lib/pigchicken/aim.ts')
+const { aimFacing, resolveAim, keysAimFor, keysAimAfterMouse, createMouseOwner } = loadTs('lib/pigchicken/aim.ts')
 const controls = loadTs('lib/chicken/controls.ts')
 const layout = loadTs('lib/chicken/touch-layout.ts')
 
 const base = { rightStick: null, mouse: null, touch: null, leftStick: null, keys: { x: 0, y: 0 }, origin: { x: 0, y: 0 }, face: 1, aimMagnetDeg: 0 }
+
+test('a stationary cursor keeps its side of the body as the shoulder mirrors', () => {
+  const center = { x: 100, y: 200 }
+  for (const scale of [0.5, 1, 2]) {
+    for (const face of [-1, 1]) {
+      const origin = { x: center.x + face * 14 * scale, y: center.y }
+      for (const jitter of [-3, 0, 3]) {
+        const mouse = { x: center.x + jitter * scale, y: center.y }
+        const aim = resolveAim({ ...base, origin, mouse, face })
+        assert.equal(aim.dx, -face)
+        assert.deepEqual(aim.target, mouse)
+        assert.equal(aimFacing(aim, center, scale), null)
+      }
+      for (const side of [-1, 1]) {
+        const mouse = { x: center.x + side * 13 * scale, y: center.y + 10 }
+        const aim = resolveAim({ ...base, origin, mouse, face })
+        assert.equal(aimFacing(aim, center, scale), side)
+        // Muzzle correction and aim shake can change dx without moving the target.
+        assert.equal(aimFacing({ ...aim, dx: -side }, center, scale), side)
+      }
+    }
+  }
+})
+
+test('point aim near vertical leaves facing free and the right stick still takes priority', () => {
+  const mouse = { x: 13, y: -200 }
+  assert.equal(aimFacing(resolveAim({ ...base, mouse }), base.origin, 1), null)
+  const rightStick = { x: -1, y: 0, mag: 1 }
+  assert.equal(aimFacing(resolveAim({ ...base, mouse, rightStick }), base.origin, 1), -1)
+  assert.equal(aimFacing(resolveAim({ ...base, leftStick: rightStick }), base.origin, 1), null)
+})
 
 test('the on-screen left stick aims at any angle, not only the 8 directions', () => {
   globalThis.window = { dispatchEvent() {} }
@@ -589,12 +620,12 @@ test('Z moves from the old Throw default to secondary Jump without replacing cus
 
 test('air shocking pose folds from half to full and opens straight on release', () => {
   const {shockingAirLegPose, JUMP_LEGS}=loadTs('lib/chicken/shocking-pose.ts')
-  const early=shockingAirLegPose(0,2,90),middle=shockingAirLegPose(1,2,90),late=shockingAirLegPose(2,2,90),release=JUMP_LEGS.stretch
+  const early=shockingAirLegPose(0,2,90),middle=shockingAirLegPose(1,2,90),late=shockingAirLegPose(2,2,90),release=JUMP_LEGS.spread
   assert.equal(early.front.tib,45);assert.equal(middle.front.tib,67.5);assert.equal(late.front.tib,90)
   assert.ok(early.front.leg > middle.front.leg && middle.front.leg > late.front.leg, 'legs open gradually with the charge')
   assert.equal(late.back.tib,-90);assert.deepEqual(shockingAirLegPose(8,2,90),late)
   assert.ok(Math.abs(early.front.shin) > 110 && Math.abs(early.back.shin) > 110)
-  assert.ok(Math.abs(release.front.leg) < 25 && Math.abs(release.back.leg) < 25)
+  assert.equal(release.front.leg,-80);assert.equal(release.back.leg,80)
   assert.equal(release.front.tib,0);assert.equal(release.front.shin,0);assert.equal(release.back.tib,0);assert.equal(release.back.shin,0)
   assert.equal(shockingAirLegPose(0,2,60).front.tib,30)
 })

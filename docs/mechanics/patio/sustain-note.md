@@ -62,9 +62,9 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 - Com **Nota única** (Vuvuzela) a célula é a nota da tônica: mexer a mira nunca começa outra nota; só uma mudança de registro pelo estado do boneco (Voando e Slide, uma oitava acima) começa a nota nova, ligada pela Ligadura. Um sopro com várias notas no cone segura um som só.
 - **Desafinação de fábrica** soma o desvio do exemplar ao som da nota segurada e ao do slide ([tubas.md](tubas.md)).
 
-## Harpejji — 09/12, v2.26.0
+## Harpejji e Violão — 09/12, v2.26.0; subdivisão em duas metades — 16/12, v2.32.0
 
-- Uma escala pode dizer quando a Ligadura vale e trocar o slide por outro gesto (`ties` e `bendWidth` de `InstrumentScale`; neutros nas outras escalas).
-- Na escala Harpejji a Ligadura só emenda notas da **mesma corda** (mudar de traste); outra corda é um toque novo, com ataque.
-- Nela o Slide máximo não é ao longo da célula: girar a mira para o lado, dentro da corda, só **sobe** a nota (zona morta de 15% de meia fatia, inteiro a meia fatia de onde o toque começou; `sideBend` em `lib/pigchicken/harpejji.ts`, `Sustain.a0` em `combat.ts`).
-- Com as Notas cromáticas do instrumento desligadas, a nota segurada é a da escala da zona mais próxima. Regras em [harpejji.md](harpejji.md).
+- Uma escala pode dizer quando a Ligadura vale e usar slide contínuo entre duas metades da mesma célula (`ties` e `cellSlide` de `InstrumentScale`; neutros nas outras escalas).
+- Nas escalas Harpejji e Violão a Ligadura só emenda notas da **mesma corda** (mudar de traste/degrau); outra corda é um toque novo, com ataque.
+- Cada casa/degrau é subdividida pela linha da corda em **duas notas**: a primeira metade inicia a nota base e a segunda metade inicia +1 semitom (ou o próximo grau da escala da zona com Notas cromáticas desligadas). Segurando Atirar e arrastando entre as duas metades da mesma célula, o pitch desliza continuamente de uma nota para a outra — subindo ou descendo conforme o sentido — sem disparar outra nota (`halfSlide` em `lib/pigchicken/harpejji.ts`, `Sustain.half` em `combat.ts`; `Slide máximo = 0` desliga o slide).
+- Com as Notas cromáticas do instrumento desligadas, a nota base é a da escala da zona mais próxima e a segunda metade é o próximo grau da escala. Regras em [harpejji.md](harpejji.md) e [guitar.md](guitar.md).

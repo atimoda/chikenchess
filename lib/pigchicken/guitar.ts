@@ -88,16 +88,24 @@ export const guitarNote = (tonic: number, steps: readonly number[], degrees: rea
 
 // how high a direction points, from -π/2 (straight down) to π/2 (straight up), the same on both sides
 const elevation = (angle: number) => Math.asin(Math.max(-1, Math.min(1, -Math.sin(angle))))
-/** The string whose fan holds a direction: equal fans from straight down (the lowest) to straight up (the highest). */
-export function guitarStringAt(angle: number, strings = GUITAR_STRINGS): number {
-  return Math.max(0, Math.min(strings - 1, Math.floor(((elevation(angle) + Math.PI / 2) / Math.PI) * strings)))
+/** The string whose fan holds a direction, the normalized position across it (0..1, 0.5 at the string line, low to
+ * high elevation on both sides), and which half it is in (0 = lower/base note, 1 = upper/slide note). */
+export function guitarStringPos(angle: number, strings = GUITAR_STRINGS): { string: number; u: number; half: 0 | 1 } {
+  const pos = ((elevation(angle) + Math.PI / 2) / Math.PI) * strings
+  const string = Math.max(0, Math.min(strings - 1, Math.floor(pos)))
+  const u = Math.max(0, Math.min(1, pos - string))
+  return { string, u, half: u > 0.5 + 1e-9 ? 1 : 0 }
 }
+/** The string whose fan holds a direction: equal fans from straight down (the lowest) to straight up (the highest). */
+export const guitarStringAt = (angle: number, strings = GUITAR_STRINGS): number => guitarStringPos(angle, strings).string
 /** The stretch of height (elevation, -π/2 … π/2) a string's fan covers. */
 export const stringSpan = (i: number, strings = GUITAR_STRINGS): [number, number] => [-Math.PI / 2 + (i * Math.PI) / strings, -Math.PI / 2 + ((i + 1) * Math.PI) / strings]
 /** A height's direction on a side (the drawing; `right`: her right on the screen). */
 export const sideAngle = (el: number, right: boolean) => (right ? -el : Math.PI + el)
 /** The direction a string points on a side: the middle of its fan. */
 export const guitarStringAngle = (i: number, right = true, strings = GUITAR_STRINGS) => { const [a, b] = stringSpan(i, strings); return sideAngle((a + b) / 2, right) }
+/** The direction the middle of a string's half points on a side (`half`: 0 = low/base note, 1 = high/slide note). */
+export const guitarHalfAngle = (i: number, half: 0 | 1, right = true, strings = GUITAR_STRINGS) => { const [a, b] = stringSpan(i, strings); return sideAngle(a + (b - a) * (half ? 0.75 : 0.25), right) }
 
 // a chord's degrees over its root as a guitar voices it (the E shape of a barre chord: root, fifth, octave, tenth,
 // fifth, root), and which of them sound as it grows: two notes are a power chord, three an open triad (the third on

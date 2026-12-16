@@ -2,6 +2,7 @@
 
 import { memo, useId, useMemo, useSyncExternalStore } from "react"
 import { defaultDome, domeDoorPath, domeDoors, domeMesh, domeWindows, type DomeParams } from "@/lib/pigchicken/dome"
+import { useCameraRooms } from "./room-camera"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { useT } from "@/lib/i18n"
 import type { LayoutElement } from "@/lib/pigchicken/layout"
@@ -75,12 +76,12 @@ export const DomeArt = memo(function DomeArt({ dome, id = "preview", part = "pre
 })
 
 export function PlacedDomeArt({ el }: { el: Pick<LayoutElement, "id" | "params"> }) {
-  const open = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.isOpen(el.id), () => false)
+  const open = useCameraRooms().has(el.id)
   return open ? null : <DomeArt dome={el.params.dome ?? defaultDome()} id={el.id} part="back" />
 }
 
 export function DomeFronts({ elements, editing }: { elements: LayoutElement[]; editing: boolean }) {
-  const open = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.open, () => houseRoomsStore.open)
+  const open = useCameraRooms()
   return elements.map(el => el.kind === "dome" && (!el.hidden || editing) && !open.has(el.id) && (
     <SceneryRegion key={el.id} bounds={el} data-dome-front={el.id} className="absolute" style={{ left: el.x, top: el.y, width: el.w, height: el.h, opacity: el.hidden ? 0.35 * el.opacity : el.opacity }}>
       <DomeDoorArt el={el} part="front" />

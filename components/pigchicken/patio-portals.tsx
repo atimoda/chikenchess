@@ -50,7 +50,7 @@ export function PatioPortals({ engine, extras, worldRef, elements, screens, edit
     const destination = target === undefined ? portalPartner(el, portals) : null
     const room = rooms.get(el.id) ?? null
     return <ChickenPortal key={el.id} id={el.id} engine={engine} actors={actorsIn(room)} visible={editing || houseRoomsStore.shows(room)}
-      world={{ host: worldRef, x: el.x + el.w / 2, groundY: el.y + el.h - 6, d: el.w, z: room ? ROOM_PORTAL_Z : undefined }}
+      world={{ host: worldRef, x: el.x + el.w / 2, groundY: el.y + el.h - 6, d: el.w, room, z: room ? ROOM_PORTAL_Z : undefined }}
       enabled={!editing && (target === undefined ? !!destination : !!target && !!onTravel)}
       label={t(el.params.portalLabel ?? msg('Entrar no portal?'))} instructionMode={el.params.portalInstruction}
       onEnter={actor => {

@@ -56,19 +56,6 @@ export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
 const STORAGE_KEY = 'chickenchess:recording-preferences:v1'
 const IDLE_SNAPSHOT: RecorderSnapshot = { phase: 'idle', startedAt: null }
 
-const MP4_CANDIDATES = [
-  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-  'video/mp4;codecs=h264,aac',
-  'video/mp4',
-]
-
-const WEBM_CANDIDATES = [
-  'video/webm;codecs=vp9,opus',
-  'video/webm;codecs=vp8,opus',
-  'video/webm;codecs=h264,opus',
-  'video/webm',
-]
-
 const isQuality = (value: unknown): value is RecordingQuality =>
   value === 'high' || value === 'medium' || value === 'low'
 
@@ -95,20 +82,19 @@ export function recordingBitrates(quality: RecordingQuality): { videoBitsPerSeco
   return { videoBitsPerSecond: 5_000_000, audioBitsPerSecond: 192_000 }
 }
 
-export function pickRecordingMime(
+export function recordingMimeTypes(
   format: RecordingFormat,
+  hasAudio: boolean,
   isSupported?: (mime: string) => boolean,
-): { mimeType?: string; ext: 'mp4' | 'webm' } {
+): string[] {
   const check = isSupported ?? (mime => typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(mime))
-  const ordered = format === 'webm'
-    ? [...WEBM_CANDIDATES, ...MP4_CANDIDATES]
-    : [...MP4_CANDIDATES, ...WEBM_CANDIDATES]
-  for (const mime of ordered) {
-    if (check(mime)) {
-      return { mimeType: mime, ext: mime.startsWith('video/mp4') ? 'mp4' : 'webm' }
-    }
-  }
-  return { ext: format === 'mp4' ? 'mp4' : 'webm' }
+  const opus = hasAudio ? ',opus' : ''
+  const aac = hasAudio ? ',mp4a.40.2' : ''
+  const webm = [`video/webm;codecs=vp8${opus}`, `video/webm;codecs=vp9${opus}`, 'video/webm']
+  // avc3 carries updated H.264 parameters in the video when tab capture changes resolution.
+  const mp4 = [`video/mp4;codecs=avc3${aac}`, `video/mp4;codecs=avc1${aac}`, 'video/mp4']
+  // Auto favors VP8 for motion on a shared tab. Leave the H.264 profile/level to browsers recording MP4.
+  return (format === 'mp4' ? [...mp4, ...webm] : [...webm, ...mp4]).filter(check)
 }
 
 export function formatRecordingDuration(ms: number): string {
@@ -164,14 +150,21 @@ function publishPreferences(next: RecordingPreferences) {
   prefListeners.forEach(listener => listener())
 }
 
-export function setRecordingPreference<K extends keyof RecordingPreferences>(key: K, value: RecordingPreferences[K]) {
-  const next = normalizeRecordingPreferences({ ...getRecordingPreferences(), [key]: value })
+function savePreferences(next: RecordingPreferences) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
   } catch {
     /* Session preferences still work. */
   }
   publishPreferences(next)
+}
+
+export function setRecordingPreference<K extends keyof RecordingPreferences>(key: K, value: RecordingPreferences[K]) {
+  savePreferences(normalizeRecordingPreferences({ ...getRecordingPreferences(), [key]: value }))
+}
+
+export function resetRecordingPreferences() {
+  savePreferences(DEFAULT_RECORDING_PREFERENCES)
 }
 
 export function subscribeRecordingPreferences(listener: () => void) {
@@ -195,8 +188,6 @@ let activeRecorder: MediaRecorder | null = null
 let activeDisplayStream: MediaStream | null = null
 let activeMicStream: MediaStream | null = null
 let activeMixCtx: AudioContext | null = null
-let activeChunks: Blob[] = []
-let activeExt: 'mp4' | 'webm' = 'webm'
 
 export const getServerRecorderSnapshot = () => IDLE_SNAPSHOT
 export const getRecorderSnapshot = () => snapshot
@@ -223,7 +214,6 @@ function emitError(message: string) {
 
 function cleanupResources() {
   activeRecorder = null
-  activeChunks = []
   if (activeDisplayStream) {
     activeDisplayStream.getTracks().forEach(track => track.stop())
     activeDisplayStream = null
@@ -260,11 +250,15 @@ export async function startRecording(): Promise<RecordingStartResult> {
   const prefs = getRecordingPreferences()
   setSnapshot({ phase: 'starting', startedAt: null })
 
+  const size = prefs.quality === 'low' ? { width: 1280, height: 720 }
+    : prefs.quality === 'medium' ? { width: 1920, height: 1080 }
+    : undefined
   let displayStream: MediaStream
   try {
     const options: DisplayMediaStreamOptions & Record<string, unknown> = {
       video: {
         frameRate: { ideal: prefs.fps, max: prefs.fps },
+        ...(size && { width: { max: size.width }, height: { max: size.height } }),
         displaySurface: 'browser',
       },
       audio: prefs.gameAudio
@@ -290,8 +284,8 @@ export async function startRecording(): Promise<RecordingStartResult> {
     return { ok: false, error: msg('Não foi possível iniciar a gravação.') }
   }
 
-  const videoTracks = displayStream.getVideoTracks()
-  if (videoTracks.length === 0) {
+  const [videoTrack] = displayStream.getVideoTracks()
+  if (!videoTrack) {
     displayStream.getTracks().forEach(track => track.stop())
     setSnapshot(IDLE_SNAPSHOT)
     return { ok: false, error: msg('Não foi possível iniciar a gravação.') }
@@ -341,54 +335,68 @@ export async function startRecording(): Promise<RecordingStartResult> {
     finalAudioTracks = [...displayAudioTracks, ...micAudioTracks]
   }
 
-  const combined = new MediaStream([...videoTracks, ...finalAudioTracks])
-  const picked = pickRecordingMime(prefs.format)
-  const bitrates = recordingBitrates(prefs.quality)
-  const recorderOptions: MediaRecorderOptions = {
-    videoBitsPerSecond: bitrates.videoBitsPerSecond,
-    ...(finalAudioTracks.length > 0 ? { audioBitsPerSecond: bitrates.audioBitsPerSecond } : {}),
-    ...(picked.mimeType ? { mimeType: picked.mimeType } : {}),
-  }
-
-  let recorder: MediaRecorder
-  try {
-    recorder = new MediaRecorder(combined, recorderOptions)
-  } catch {
-    try {
-      recorder = new MediaRecorder(combined)
-    } catch {
-      displayStream.getTracks().forEach(track => track.stop())
-      micStream?.getTracks().forEach(track => track.stop())
-      if (mixCtx && mixCtx.state !== 'closed') void mixCtx.close().catch(() => {})
-      setSnapshot(IDLE_SNAPSHOT)
-      return { ok: false, error: msg('Não foi possível iniciar a gravação.') }
-    }
-  }
-
   activeDisplayStream = displayStream
   activeMicStream = micStream
   activeMixCtx = mixCtx
+  if (videoTrack.readyState === 'ended') {
+    cleanupResources()
+    setSnapshot(IDLE_SNAPSHOT)
+    return { ok: false, cancelled: true }
+  }
+
+  const combined = new MediaStream([videoTrack, ...finalAudioTracks])
+  const hasAudio = finalAudioTracks.length > 0
+  const bitrates = recordingBitrates(prefs.quality)
+  const recorderOptions: MediaRecorderOptions = {
+    videoBitsPerSecond: bitrates.videoBitsPerSecond,
+    ...(hasAudio ? { audioBitsPerSecond: bitrates.audioBitsPerSecond } : {}),
+  }
+
+  let started: { recorder: MediaRecorder; mimeType?: string } | undefined
+  for (const mimeType of [...recordingMimeTypes(prefs.format, hasAudio), undefined]) {
+    try {
+      const recorder = new MediaRecorder(combined, { ...recorderOptions, mimeType })
+      recorder.start(1000)
+      started = { recorder, mimeType }
+      break
+    } catch {
+      // A MIME can be supported in general but fail for the selected tracks or encoder.
+    }
+  }
+  if (!started) {
+    cleanupResources()
+    setSnapshot(IDLE_SNAPSHOT)
+    return { ok: false, error: msg('Não foi possível iniciar a gravação.') }
+  }
+
+  const { recorder, mimeType } = started
   activeRecorder = recorder
-  activeChunks = []
-  activeExt = (recorder.mimeType || picked.mimeType || '').startsWith('video/mp4') ? 'mp4' : picked.ext
+  const chunks: Blob[] = []
+  let recordedMime = ''
 
   recorder.ondataavailable = event => {
-    if (event.data && event.data.size > 0) activeChunks.push(event.data)
+    if (activeRecorder !== recorder || !event.data.size) return
+    recordedMime ||= event.data.type
+    chunks.push(event.data)
   }
 
   recorder.onerror = () => {
+    if (activeRecorder !== recorder) return
     cleanupResources()
     setSnapshot(IDLE_SNAPSHOT)
     emitError(msg('Não foi possível salvar a gravação.'))
   }
 
   recorder.onstop = () => {
-    const chunks = activeChunks
-    const mime = recorder.mimeType || (activeExt === 'mp4' ? 'video/mp4' : 'video/webm')
-    const ext: 'mp4' | 'webm' = mime.startsWith('video/mp4') ? 'mp4' : activeExt
+    if (activeRecorder !== recorder) return
+    const mime = recordedMime || recorder.mimeType || mimeType || 'video/webm'
+    const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm'
     cleanupResources()
     setSnapshot(IDLE_SNAPSHOT)
-    if (chunks.length === 0) return
+    if (chunks.length === 0) {
+      emitError(msg('Não foi possível salvar a gravação.'))
+      return
+    }
     try {
       const blob = new Blob(chunks, { type: mime })
       if (blob.size > 0) triggerDownload(blob, ext)
@@ -398,15 +406,9 @@ export async function startRecording(): Promise<RecordingStartResult> {
   }
 
   // If the user stops sharing from the browser's own floating bar, finalize and download cleanly.
-  videoTracks[0].addEventListener('ended', () => { stopRecording() }, { once: true })
-
-  try {
-    recorder.start(1000)
-  } catch {
-    cleanupResources()
-    setSnapshot(IDLE_SNAPSHOT)
-    return { ok: false, error: msg('Não foi possível iniciar a gravação.') }
-  }
+  videoTrack.addEventListener('ended', () => {
+    if (activeRecorder === recorder) stopRecording()
+  }, { once: true })
 
   setSnapshot({ phase: 'recording', startedAt: Date.now() })
   return { ok: true, warning }
@@ -414,21 +416,15 @@ export async function startRecording(): Promise<RecordingStartResult> {
 
 export function stopRecording() {
   const recorder = activeRecorder
-  if (!recorder) {
+  if (!recorder || snapshot.phase === 'stopping') return
+  setSnapshot({ phase: 'stopping', startedAt: snapshot.startedAt })
+  // An inactive recorder can still be delivering its final data and stop events.
+  if (recorder.state === 'inactive') return
+  try {
+    recorder.stop()
+  } catch {
     cleanupResources()
     setSnapshot(IDLE_SNAPSHOT)
-    return
+    emitError(msg('Não foi possível salvar a gravação.'))
   }
-  if (snapshot.phase === 'stopping') return
-  setSnapshot({ phase: 'stopping', startedAt: snapshot.startedAt })
-  try {
-    if (recorder.state !== 'inactive') {
-      recorder.stop()
-      return
-    }
-  } catch {
-    /* Fall through to cleanup. */
-  }
-  cleanupResources()
-  setSnapshot(IDLE_SNAPSHOT)
 }

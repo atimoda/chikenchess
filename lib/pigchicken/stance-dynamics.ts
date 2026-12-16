@@ -49,7 +49,7 @@ export function stanceOf(body: { state: string; vx: number; vy?: number }, run =
   if (s === 'slide') return 'slide'
   if (s === 'crouch') return moving ? (run ? 'crouchRun' : 'crouchWalk') : 'crouch'
   if (s === 'fly') return (body.vy ?? 0) > 0 ? 'glide' : 'fly'
-  if (s === 'jump' || s === 'fastFall' || s === 'shockingAirPrepare' || s === 'shockingAirRelease') return 'jump'
+  if (s === 'jump' || s === 'fastFall' || s === 'shockingAirPrepare' || s === 'shockingAirRelease' || s === 'shockingSpread') return 'jump'
   if (s === 'run') return 'run'
   if (s === 'walk') return 'walk'
   return 'idle'

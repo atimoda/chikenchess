@@ -29,7 +29,7 @@ import { autoWalkArrived, autoWalkGrabs, autoWalkHeldStill, autoWalkHold, cancel
 import { crossDirection, crossFloor, hangSwitch, standSwitch, wallSwitch } from './side-switch'
 import { crossingBranch } from './line-crossing'
 import { autoWalkAirCoast, autoWalkAtHeight, autoWalkFromWall } from './auto-walk'
-import { JUMP_LEGS, JUMP_STRETCH, jumpKick, jumpKickDuration, shockingAirLegPose, type JumpKick } from './shocking-pose'
+import { JUMP_LEGS, JUMP_EXTENSION_TIME, jumpKick, jumpKickDuration, shockingAirLegPose, type JumpExtension, type JumpKick } from './shocking-pose'
 import { magnetVector } from './analog-magnet'
 import { createThrowTransition } from './throw-transition'
 import { chickenPlatformElements, chickenPlatformRects, chickenPlatformLines, chickenPlatformWalls, chickenPlatformBounce, chickenPlatformShape, chickenPlatformHard, type PlatformOcclusion } from './platform-geometry'
@@ -389,6 +389,7 @@ function releaseSharedAudio() {
 }
 
 // species: the bird's tuning over the configured chicken's (lib/chicken/species.ts); art: its own set of parts
+let nextChickenRigId = 0
 export function createChickenEngine(host: HTMLElement, opts: { groundHeight: number; look?: ChickenLook; dropIn?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; species?: BirdSpecies; art?: ChickenArtSet; ghost?: boolean; rigPreview?: boolean | "motion" }): ChickenEngine {
   sharedAudio.users++
   const svg = document.createElementNS(NS, 'svg')
@@ -396,6 +397,11 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;touch-action:none'
   svg.style.transformOrigin = '50% 50%'
   svg.innerHTML = SVG_MARKUP
+  const drawing = document.createElementNS(NS, 'g')
+  drawing.id = `chicken-rig-${++nextChickenRigId}`
+  drawing.append(...Array.from(svg.children).filter(el => el.localName !== 'defs'))
+  svg.appendChild(drawing)
+  svg.dataset.chickenRig = drawing.id
   host.appendChild(svg)
   const part = (name: string) => svg.querySelector(`[data-part="${name}"]`) as SVGGraphicsElement
   const el: Record<string, SVGGraphicsElement> = {}
@@ -751,6 +757,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // Ground super jumps keep the normal crouch physics. Only Brood slows the simulation.
   let superPreparing = false
   let prepTime = 0, kickTime = 0
+  let kickExtension: JumpExtension = 'stretch'
   function resetJumpPose() {
     superPreparing = false
     prepTime = kickTime = 0
@@ -1056,7 +1063,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         S.vy += impulse.y
       } else S.airBoost = (dir !== 0 ? dir * R.jumpPush : 0) + hd * boost
       if (!fromGround && D) { S.airBoost *= airChargeMultiplier; S.vy *= airChargeMultiplier }
-      kickTime = C || shockLaunch ? jumpKickDuration(prepTime) : 0
+      kickExtension = shockLaunch && !human ? 'spread' : 'stretch'
+      kickTime = C || shockLaunch ? jumpKickDuration(prepTime, kickExtension) : 0
       S.vx += S.airBoost
       S.burst = flaps / Math.max(1, R.jumpFlapRate)
       S.groundJumpT = fromGround && !D ? 0 : Infinity
@@ -2203,7 +2211,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     }
 
     if (S.grounded || S.held || S.cl || preparing) kickTime = 0
-    const kick = jumpKick(kickTime)
+    const kick = jumpKick(kickTime, kickExtension)
     const legPose = kick ? JUMP_LEGS[kick] : !S.grounded && S.shocking
       ? shockingAirLegPose(shockingAirElapsed, R.shockingAirChargeTime, R.shockingAirKneeBend) : null
     kickTime = Math.max(0, kickTime - dt)
@@ -2273,12 +2281,12 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (game.buddha > 0) lid = Math.max(lid, 0.45)
     pose.lid = lid
     pose.shiftY = shiftY
-    if (human) humanAnimate(dt, st, speed, kick)
+    if (human) humanAnimate(dt, st, speed, kick === 'spread' ? 'stretch' : kick)
     render()
   }
   // A person's pose for the engine's state (humanoid.ts): the walks run with the ground she covers, so the feet do
   // not slide; a change of movement blends from the pose the last one left
-  function humanAnimate(dt: number, st: string, speed: number, kick: JumpKick) {
+  function humanAnimate(dt: number, st: string, speed: number, kick: Exclude<JumpKick, 'spread'>) {
     const v = human!, sk = HUMAN_SKEL[v.skel]
     const state = S.shocking || S.cl?.shock ? 'shock' : superPreparing ? 'crouch' : st, moving = speed > 5
     // along a wall or a ceiling she goes crouched, leaning as the grab asks
@@ -2718,14 +2726,16 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     else { const k = 1 - Math.exp(-dt * 18); S.x += dx * k; S.y += dy * k }
     S.vx = t.vx; S.vy = t.vy
     if (t.face !== S.face) { S.face = t.face < 0 ? -1 : 1 }
-    const airPrepare = t.state === 'shockingAirPrepare', airRelease = t.state === 'shockingAirRelease'
+    const airPrepare = t.state === 'shockingAirPrepare', spread = t.state === 'shockingSpread'
+    const release = spread || t.state === 'shockingAirRelease'
     const fold = t.state === 'jumpFold'
     const up = t.state.endsWith('Up') && t.state !== 'lookUp'
-    const st = airPrepare || airRelease || fold ? 'jump' : up ? t.state.slice(0, -2) : REMOTE_STATE[t.state] ?? t.state
+    const st = airPrepare || release || fold ? 'jump' : up ? t.state.slice(0, -2) : REMOTE_STATE[t.state] ?? t.state
     superPreparing = t.state === 'superPrepare'
     S.shocking = airPrepare || t.state === 'shockingPrepare'
     shockingAirElapsed = airPrepare ? shockingAirElapsed + dt : 0
-    kickTime = fold ? jumpKickDuration(0) : airRelease ? JUMP_STRETCH : 0
+    kickExtension = spread ? 'spread' : 'stretch'
+    kickTime = fold ? jumpKickDuration(0, kickExtension) : release ? JUMP_EXTENSION_TIME[kickExtension] : 0
     S.grounded = !['jump', 'fly', 'fastFall', 'held'].includes(st)
     S.held = st === 'held'
     S.state = st
@@ -2811,8 +2821,10 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (S.cl) return S.cl.shock ? 'shockingPrepare' : S.clingAnim ?? 'cling'
     if (superPreparing) return 'superPrepare'
     if (S.shocking) return S.grounded ? undefined : 'shockingAirPrepare'
-    const kick = jumpKick(kickTime)
-    if (kick) return kick === 'fold' ? 'jumpFold' : 'shockingAirRelease'
+    const kick = jumpKick(kickTime, kickExtension)
+    if (kick === 'fold') return 'jumpFold'
+    if (kick === 'spread') return 'shockingSpread'
+    if (kick === 'stretch') return 'shockingAirRelease'
     return lookingUp && S.state !== 'lookUp' ? S.state + 'Up' : undefined
   }
 

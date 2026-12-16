@@ -81,5 +81,5 @@ export function ChickFlock({ lead, groundHeight, engines, count = CHICK_START, f
     }
   }, [lead, engines, count, fixedScale, spawnKey])
   useEffect(() => { engines.current.forEach(eng => eng.setGroundHeight(groundHeight)) }, [engines, groundHeight])
-  return <div ref={hostRef} className="pointer-events-none fixed inset-0 z-[199]" />
+  return <div ref={hostRef} data-patio-actors className="pointer-events-none fixed inset-0 z-[199]" />
 }

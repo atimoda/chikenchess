@@ -43,10 +43,35 @@ export const boardNote = (low: number, string: number, fret: number) => low + ST
  * clockwise, so the seam between the highest and the lowest is at the ground. */
 export const stringAngle = (i: number, strings: number) => Math.PI / 2 + ((i + 0.5) * TAU) / strings
 
-/** The string whose slice holds a direction. */
-export function stringAt(angle: number, strings: number): number {
+/** The direction the middle of a string's half points (`half`: 0 = low/base note, 1 = high/slide note). */
+export const stringHalfAngle = (i: number, half: 0 | 1, strings: number) => Math.PI / 2 + ((i + (half ? 0.75 : 0.25)) * TAU) / strings
+
+/** The string whose slice holds a direction, the normalized position across it (0..1, 0.5 at the string line), and
+ * which half it is in (0 = low note, 1 = high note). */
+export function stringPos(angle: number, strings: number): { string: number; u: number; half: 0 | 1 } {
   const a = (((angle - Math.PI / 2) % TAU) + TAU) % TAU
-  return Math.min(strings - 1, Math.floor((a / TAU) * strings))
+  const pos = (a / TAU) * strings
+  const string = Math.min(strings - 1, Math.floor(pos))
+  const u = Math.max(0, Math.min(1, pos - string))
+  return { string, u, half: u > 0.5 + 1e-9 ? 1 : 0 }
+}
+
+/** The string whose slice holds a direction. */
+export const stringAt = (angle: number, strings: number): number => stringPos(angle, strings).string
+
+/** The lowest note strictly above `midi` whose pitch class belongs to the zone's scale (`steps` over `root`). */
+export function nextScaleNote(midi: number, root: number, steps: readonly number[]): number {
+  for (let d = 1; d <= 12; d++) if (steps.includes(pc(midi + d - root))) return midi + d
+  return midi + 1
+}
+
+/** The two notes of a subdivided cell: `[low, high]`. With `snap` off (Notas cromáticas on), the second half is a
+ * fixed semitone above `base`; with `snap` on, the first half is snapped to the zone's scale and the second is the
+ * next degree of the zone's scale above it. */
+export function cellPair(base: number, snap: boolean, snapFn: (m: number) => number, root: number, steps: readonly number[]): [number, number] {
+  if (!snap) return [base, base + 1]
+  const lo = snapFn(base)
+  return [lo, nextScaleNote(lo, root, steps)]
 }
 
 /** The stretch of the aim's reach a fret's ring covers (`nut`: where the first one starts; the Violão's neck,
@@ -114,6 +139,23 @@ export function cellNear(midi: number, low: number, string: number, fret: number
     if (d < score) { score = d; best = { string: s, fret: f } }
   }
   return best
+}
+
+/**
+ * Continuous slide between the two halves of a subdivided cell, in semitones. `u0` is where the held note began
+ * (0..1 across the slice, 0.5 at the divider), `u` is where the aim is now, `half` is which half it began in (0 = low
+ * note, 1 = high note), and `delta` is the positive semitone gap between the two halves (`high - low`). Dragging from
+ * half 0 toward the centre of half 1 (0.75) slides smoothly up to `+delta`; dragging from half 1 toward the centre of
+ * half 0 (0.25) slides smoothly down to `-delta`; returning slides back to 0.
+ */
+export function halfSlide(u0: number, u: number, half: 0 | 1, delta: number, dead = BEND_DEAD): number {
+  if (!(delta > 0) || !Number.isFinite(u0) || !Number.isFinite(u)) return 0
+  const dir = half === 0 ? 1 : -1
+  const target = half === 0 ? 0.75 : 0.25
+  const span = Math.max(0.25, dir * (target - u0))
+  const progress = (dir * (u - u0)) / span
+  if (progress <= dead) return 0
+  return dir * delta * Math.min(1, (progress - dead) / (1 - dead))
 }
 
 /**

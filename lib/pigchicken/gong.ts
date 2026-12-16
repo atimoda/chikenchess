@@ -89,10 +89,15 @@ export function normalizePlayer(raw: unknown): PlayerParams {
 
 export const isSequencerLabel = (label: string | undefined): label is string => !!label && (label === 'jukebox' || label.startsWith('jukebox:') || label.startsWith('vitrola:'))
 
-export function sequencerAt<T extends { x: number; y: number; w: number }>(players: readonly T[], body: { x: number; y: number; scale: number; grounded: boolean }, available: (player: T) => boolean): T | undefined {
+export function sequencerAt<T extends { x: number; y: number; w: number; room?: string }>(
+  players: readonly T[],
+  body: { x: number; y: number; scale: number; grounded: boolean; room: string | null },
+  available: (player: T) => boolean,
+): T | undefined {
   if (!body.grounded) return
   let nearest: T | undefined, best = Infinity
   for (const player of players) {
+    if ((player.room ?? null) !== body.room) continue
     const dx = Math.abs(player.x - body.x)
     if (dx >= best || dx > player.w / 2 + 18 * body.scale || Math.abs(player.y - body.y) > 8 + 26 * body.scale || !available(player)) continue
     nearest = player

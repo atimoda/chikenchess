@@ -64,16 +64,21 @@ export type Box = { x: number; y: number; w: number; h: number }
 export type SwingParams = {
   count: number // 1..4 swings hung side by side from the top beam (default 2)
   color: PlaygroundColor
+  stiffness: number // 0..100% (default 50): higher = slower acceleration / stiffer swing
 }
 
 export const SWING_MIN_COUNT = 1
 export const SWING_MAX_COUNT = 4
 export const SWING_DEFAULT_COUNT = 2
+export const PLAYGROUND_STIFFNESS_DEFAULT = 50
 export const SWING_BOX = { w: 400, h: 320 } as const
 export const SWING_MIN = { w: 160, h: 180 } as const
 export const swingWidthForCount = (count: number) => 160 + Math.max(SWING_MIN_COUNT, Math.min(SWING_MAX_COUNT, Math.round(count))) * 120
 
-export const defaultSwing = (): SwingParams => ({ count: SWING_DEFAULT_COUNT, color: 'classic' })
+const cleanStiffness = (v: unknown) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v / 5) * 5)) : PLAYGROUND_STIFFNESS_DEFAULT
+
+export const defaultSwing = (): SwingParams => ({ count: SWING_DEFAULT_COUNT, color: 'classic', stiffness: PLAYGROUND_STIFFNESS_DEFAULT })
 export function normalizeSwing(raw: unknown): SwingParams {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const out = defaultSwing()
@@ -81,6 +86,7 @@ export function normalizeSwing(raw: unknown): SwingParams {
     out.count = Math.max(SWING_MIN_COUNT, Math.min(SWING_MAX_COUNT, Math.round(r.count)))
   }
   out.color = pick(r.color, PLAYGROUND_COLORS, out.color)
+  out.stiffness = cleanStiffness(r.stiffness)
   return out
 }
 
@@ -170,7 +176,6 @@ const SWING_GRAVITY = 1480 // px/s²
 const SWING_PUMP_ACCEL = 5.4 // rad/s² base pumping acceleration at 20 kg
 const SWING_MAX_OMEGA = 11.5 // rad/s (~1.8 loops/s)
 const SWING_IDLE_DAMP = 0.58 // /s when nobody is seated
-const SWING_SEATED_DAMP = 0.13 // /s when seated
 
 export type SwingWalker = {
   vx: number
@@ -184,6 +189,7 @@ export type SwingStepInput = {
   pump?: number // -1 left, +1 right, 0 none (when seated)
   riderWeight?: number // kg (when seated)
   walkers?: readonly SwingWalker[] // characters standing on the seat without sitting
+  stiffness?: number // 0..100% (default 50): higher = slower acceleration / more resistance
 }
 
 /** Advances one swing seat's pendulum physics by `dt` seconds. */
@@ -196,6 +202,11 @@ export function swingSeatStep(seat: SwingSeatRun, rope: number, dt: number, env:
 
   const riderW = Math.max(2, env.riderWeight ?? 20)
   const massK = Math.pow(riderW / 20, 0.3)
+  const stiff = Math.max(0, Math.min(1, (env.stiffness ?? PLAYGROUND_STIFFNESS_DEFAULT) / 100))
+  // 0% -> 1.45x (loose/quick), 50% -> 0.90x (gradual), 100% -> 0.35x (very stiff/slow buildup to 360°)
+  const driveMult = 1.45 - 1.1 * stiff
+  const seatedDampBase = 0.08 + 0.14 * stiff
+  const idleDamp = SWING_IDLE_DAMP * (0.7 + 0.75 * stiff)
 
   // Immediate pendulum impulse when a character lands a Chocar super-fall onto an unoccupied swing seat
   if (!seat.rider && env.walkers && env.walkers.length) {
@@ -207,7 +218,7 @@ export function swingSeatStep(seat: SwingSeatRun, rope: number, dt: number, env:
         : Math.abs(seat.omega) > 0.1 ? Math.sign(seat.omega)
         : Math.abs(seat.angle) > 0.05 ? Math.sign(seat.angle)
         : 1
-      const kick = Math.min(5.8, (1.5 + w.diveDropH / 140) * wk)
+      const kick = Math.min(5.8, (1.5 + w.diveDropH / 140) * wk * Math.max(0.45, driveMult))
       seat.omega = Math.max(-SWING_MAX_OMEGA, Math.min(SWING_MAX_OMEGA, seat.omega + dir * kick))
     }
   }
@@ -225,10 +236,10 @@ export function swingSeatStep(seat: SwingSeatRun, rope: number, dt: number, env:
         const proj = pump * cos
         const inPhase = proj * seat.omega > 0.05
         const kick = Math.abs(seat.omega) < 0.7 && cos > 0.7 ? 1.15 : inPhase ? 1.32 : 0.78
-        alpha += (proj * SWING_PUMP_ACCEL * kick) / massK
+        alpha += (proj * SWING_PUMP_ACCEL * driveMult * kick) / massK
       }
       // Seated damping: heavier characters have more inertia and lose speed a bit more slowly
-      const damp = SWING_SEATED_DAMP / Math.sqrt(massK)
+      const damp = seatedDampBase / Math.sqrt(massK)
       seat.omega += alpha * h
       seat.omega *= Math.exp(-damp * h)
     } else {
@@ -238,13 +249,13 @@ export function swingSeatStep(seat: SwingSeatRun, rope: number, dt: number, env:
         for (const w of walkers) {
           if (Math.abs(w.vx) < 8) continue
           const wk = Math.pow(Math.max(2, w.weight) / 20, 0.4)
-          // target sway in the walking direction, scaled by walking speed and character weight
+          // target sway in the walking direction, scaled by walking speed, weight and stiffness
           const push = Math.max(-1.6, Math.min(1.6, w.vx / 260)) * cos
-          alpha += push * 4.4 * wk
+          alpha += push * 4.4 * Math.max(0.4, driveMult) * wk
         }
       }
       seat.omega += alpha * h
-      seat.omega *= Math.exp(-SWING_IDLE_DAMP * h)
+      seat.omega *= Math.exp(-idleDamp * h)
     }
 
     if (seat.omega > SWING_MAX_OMEGA) seat.omega = SWING_MAX_OMEGA
@@ -281,16 +292,18 @@ export function swingJumpVelocity(rope: number, angle: number, omega: number) {
 
 export type SeesawParams = {
   color: PlaygroundColor
+  stiffness: number // 0..100% (default 50): higher = stiffer pivot / slower tilt
 }
 
 export const SEESAW_BOX = { w: 460, h: 150 } as const
 export const SEESAW_MIN = { w: 220, h: 90 } as const
 
-export const defaultSeesaw = (): SeesawParams => ({ color: 'classic' })
+export const defaultSeesaw = (): SeesawParams => ({ color: 'classic', stiffness: PLAYGROUND_STIFFNESS_DEFAULT })
 export function normalizeSeesaw(raw: unknown): SeesawParams {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const out = defaultSeesaw()
   out.color = pick(r.color, PLAYGROUND_COLORS, out.color)
+  out.stiffness = cleanStiffness(r.stiffness)
   return out
 }
 
@@ -371,11 +384,15 @@ export const seesawDiveWeightMult = (diveDropH: number) =>
  * relative to the center, acting through the plank's lever arm.
  * Returns any riders catapulted off the rising side by a heavy slam on the opposite side.
  */
-export function seesawStep(run: SeesawRun, g: SeesawGeometry, dt: number, riders: readonly SeesawRider[]): SeesawCatapult[] {
+export function seesawStep(run: SeesawRun, g: SeesawGeometry, dt: number, riders: readonly SeesawRider[], stiffness = PLAYGROUND_STIFFNESS_DEFAULT): SeesawCatapult[] {
   if (dt <= 0) return []
   const launched: SeesawCatapult[] = []
+  const stiff = Math.max(0, Math.min(1, stiffness / 100))
+  // Centered on 50% (1.0x default): 0% is loose/fast, 100% is stiff/slow
+  const torqueMult = stiff <= 0.5 ? 1.6 - 1.2 * stiff : 1.0 - 1.3 * (stiff - 0.5)
+  const impactMult = stiff <= 0.5 ? 1.4 - 0.8 * stiff : 1.0 - 1.1 * (stiff - 0.5)
   let torque = 0
-  let inertia = SEESAW_BASE_INERTIA
+  let inertia = SEESAW_BASE_INERTIA * (stiff <= 0.5 ? 0.75 + 0.5 * stiff : 1.0 + 1.0 * (stiff - 0.5))
   let impactImpulse = 0
 
   for (const r of riders) {
@@ -389,9 +406,9 @@ export function seesawStep(run: SeesawRun, g: SeesawGeometry, dt: number, riders
     torque += effW * arm
     inertia += w * arm * arm * 0.65
     if (diveH > 0) {
-      impactImpulse += effW * arm * (1.1 + Math.min(2.6, (r.landVy ?? 420) / 420) * 1.15)
+      impactImpulse += effW * arm * (1.1 + Math.min(2.6, (r.landVy ?? 420) / 420) * 1.15) * impactMult
     } else if (r.landVy && r.landVy > 140) {
-      impactImpulse += w * arm * Math.min(2.4, r.landVy / 480) * 1.45
+      impactImpulse += w * arm * Math.min(2.4, r.landVy / 480) * 1.45 * impactMult
     }
   }
 
@@ -399,10 +416,10 @@ export function seesawStep(run: SeesawRun, g: SeesawGeometry, dt: number, riders
     run.omega += impactImpulse / inertia
   }
 
-  const alpha = (torque * SEESAW_TORQUE_GAIN) / inertia
+  const alpha = (torque * SEESAW_TORQUE_GAIN * torqueMult) / inertia
   run.omega += alpha * dt
-  // Natural bearing friction; higher when empty so it settles cleanly where it stopped
-  const damp = riders.length > 0 ? 2.1 : 3.8
+  // Natural bearing friction; increases with stiffness, higher when empty so it settles cleanly where it stopped
+  const damp = (riders.length > 0 ? 1.0 : 2.4) + (stiff <= 0.5 ? stiff * 2.2 : 1.1 + (stiff - 0.5) * 4.4)
   run.omega *= Math.exp(-damp * dt)
   run.omega = Math.max(-8.5, Math.min(8.5, run.omega))
 

@@ -135,6 +135,7 @@ export function createLayoutSync(combat: Combat) {
         const dev = DEVICES[el.kind]
         if (!t) { combat.addButton(cx, bottom - dev.lift, labelOf(el), dev.w, dev.h); t = combat.targets[combat.targets.length - 1]; targets.set(el.id, t) }
         t.w = dev.w; t.h = dev.h; t.y = bottom - dev.lift; t.label = labelOf(el)
+        t.room = room
         const x = inside ? cx : AWAY
         if (t.home !== x) { t.x = t.home = x; t.vx = 0 }
         continue
