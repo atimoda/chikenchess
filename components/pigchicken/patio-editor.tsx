@@ -1,9 +1,8 @@
 "use client"
 
 // The Pátio's editor mode: everyone allowed to edit this Pátio (lib/pigchicken/edit-access.ts) changes its layout
-// live. A palette of every element (drag one onto the Pátio), click to select, drag the body to move, the corners
-// to resize (Shift keeps the shape), and a small bar on the selected one: lock, turn (snaps to the 8 main angles),
-// layers and collisions, Edit (elements with params), duplicate and delete. Ctrl+Z / Ctrl+Shift+Z undo and redo.
+// live. Click to select, Shift-click to add to the selection, drag the body to move or use Option to copy.
+// Square corners resize and round corners turn. The toolbar applies shared actions to the selection.
 // The game keeps running underneath: the keyboard moves her, and a click on empty space still shoots (with
 // something selected, the first click there only clears the selection).
 import { StepSelect } from "@/components/ui/step-select"
@@ -18,7 +17,8 @@ import { isFreeBlock, isSpawnPortal, rebalanceSpawnPortals, setSpawnChance, spaw
 import { cn } from "@/lib/utils"
 import {
   ELEMENT_DEFS, HARD_KINDS, HORDE_BUTTONS, canHaveDepth, isChalkElement, isMusicElement, isPowerElement, isSurfaceElement, defaultParams, HORDE_BUTTON_LABELS, isSpawnButton, LAYERS, LAYER_HINTS, LAYER_LABELS, createElement, elementBounds, elementsInWorld, layoutFloorBelow, occludesColliders,
-  looseFromRack, newElementId, normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, duplicatePortalPair, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout, isMatchElement } from "@/lib/pigchicken/layout"
+  normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout, isMatchElement } from "@/lib/pigchicken/layout"
+import { copyEditorElements, deleteEditorElements } from "@/lib/pigchicken/editor-elements"
 import { isFixedKind } from "@/lib/pigchicken/fixed-instruments"
 import { DUMMY_HP_RANGE } from "@/lib/pigchicken/dummies"
 import { TRAMPOLINE_ANGLE, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline"
@@ -39,7 +39,7 @@ import { moveToDepth } from "@/lib/pigchicken/backdrop-layers"
 import { MOUNTAINS_DEFAULT } from "@/lib/pigchicken/mountains"
 import { patioClouds } from "@/lib/pigchicken/clouds"
 import { BackdropPin, type BackdropScene } from "./backdrop-pin"
-import { ELEMENT_DEPTH, POWER_MODELS, POWER_SAG, POWER_WIRE, POLE_MODELS, TOWER_MODELS, defaultPower, dropLinks, linkedTo, spreadPower, toggleLink, type PowerParams } from "@/lib/pigchicken/power-lines"
+import { ELEMENT_DEPTH, POWER_MODELS, POWER_SAG, POWER_WIRE, POLE_MODELS, TOWER_MODELS, defaultPower, linkedTo, spreadPower, toggleLink, type PowerParams } from "@/lib/pigchicken/power-lines"
 import { SCENE_W, WORLD_GROUND_Y, sceneAt, templeScene, worldScenes } from "@/lib/pigchicken/world"
 import { ZONES } from "@/lib/pigchicken/music"
 import { defaultSoundZone, moveSceneEdge, sceneZoneParams, type SceneZones, type SoundZoneParams, withSceneZone } from "@/lib/pigchicken/sound-zones"
@@ -63,6 +63,7 @@ import { offPaletteThumb, usePatioPlacement, type PatioPlacementHandlers } from 
 import { MARK_PALETTE, markGlyph } from "@/lib/input-glyphs"
 import { InputGlyph } from "@/components/ui/input-glyph"
 import { usePadStyle } from "@/hooks/use-pad-style"
+import { isChickenControlsListening } from "@/lib/chicken/controls"
 import { CHALK_TEXT_MAX, DEMO_IDS, GHOST_OFFSET, GHOST_REACH, TRAINING_DEMOS, chalkboardForDemo, type ChalkboardParams, type DemoId } from "@/lib/pigchicken/chalkboard"
 import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_STEPS, defaultMineActivator, mineActivatorOptions, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
 import { defaultMineGrid, type MineShape } from "@/lib/pigchicken/mine-grid"
@@ -92,7 +93,9 @@ const HISTORY_MAX = 80
 type Draft = { kind: "house"; value: HouseParams } | { kind: "tree"; value: TreeParams }
 type Change = (next: PatioLayout) => void
 // sx/sy: where the press began on the screen; wx/wy: the world point under it then; x/y/shift: the pointer now
-type Gesture = { kind: "move" | "resize" | "rotate"; id: string; pointer: number; sx: number; sy: number; wx: number; wy: number; x: number; y: number; shift: boolean; start: LayoutElement; corner?: [number, number]; moved: boolean }
+type Gesture = { kind: "move" | "copy" | "resize" | "rotate" | "fineRotate"; step: string; turns?: Map<string, number>; id: string; pointer: number; sx: number; sy: number; wx: number; wy: number; x: number; y: number; shift: boolean; start: LayoutElement; corner?: [number, number]; moved: boolean }
+type Handle = Exclude<Gesture["kind"], "copy">
+type Offset = { x: number; y: number }
 
 // ---------- history: one undo step per gesture ----------
 function useHistory(layout: PatioLayout, onChange: Change) {
@@ -126,6 +129,24 @@ function useHistory(layout: PatioLayout, onChange: Change) {
 const replaceEl = (layout: PatioLayout, el: LayoutElement): PatioLayout => ({ ...layout, elements: layout.elements.map(e => (e.id === el.id ? el : e)) })
 const rad = (deg: number) => (deg * Math.PI) / 180
 const snap45 = (deg: number) => ((Math.round(deg / 45) * 45) % 360 + 360) % 360
+const dragPoint = (x: number, y: number, copy?: LayoutElement) => {
+  const point = screenToWorld(x, y)
+  if (!copy?.depth) return point
+  const offset = depthOffset(copy.depth, !!copy.backdrop)
+  return { x: point.x - offset.x, y: point.y - offset.y }
+}
+const moveOffset = (g: Gesture, point: Offset): Offset => {
+  const x = point.x - g.wx, y = point.y - g.wy
+  if (!g.shift) return { x, y }
+  return Math.abs(x) >= Math.abs(y) ? { x, y: 0 } : { x: 0, y }
+}
+const turnOffset = (g: Gesture, point: Offset) => {
+  const { x, y, w, h, rot } = g.start
+  const angleAt = (xPos: number, yPos: number) => Math.atan2(yPos - y - h / 2, xPos - x - w / 2) * 180 / Math.PI
+  const angle = angleAt(point.x, point.y)
+  return g.kind === "fineRotate" ? Math.round(angle - angleAt(g.wx, g.wy)) : snap45(angle + 90) - rot
+}
+const dragged = (g: Gesture, x: number, y: number) => Math.hypot(x - g.sx, y - g.sy) >= (g.kind === "fineRotate" ? 0.25 : 3)
 
 // soundLayer: the "Zonas sonoras" layer (shared with the header's eye), editable here
 // active: the switch in the panel's title; off, the panel stays open and its cards still place elements, but the
@@ -145,18 +166,36 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
   const tr = useT()
   const history = useHistory(layout, onChange)
   const { back, forward, canUndo, canRedo } = history
-  // the gesture under way (move, resize, turn); the element being dragged does not fall until it is let go
+  // the gesture under way; an element being moved, resized or turned falls only when let go
   const gesture = useRef<Gesture | null>(null)
+  const [copyPreview, setCopyPreview] = useState<{ sources: LayoutElement[]; offset: Offset } | null>(null)
+  const copySources = useRef<LayoutElement[]>([])
+  const clipboard = useRef<{ sources: LayoutElement[]; context: LayoutElement[] } | null>(null)
+  const gestureNumber = useRef(0)
+  const cancelCopy = useCallback(() => {
+    if (gesture.current?.kind !== "copy") return false
+    gesture.current = null
+    setCopyPreview(null)
+    return true
+  }, [])
   // every change lets the elements with gravity fall onto what is under them
   const commit = useCallback((next: PatioLayout, step?: string) => {
-    history.commit(settleLayoutInWorld(next, screens, gesture.current?.moved ? gesture.current.id : null), step)
+    const g = gesture.current
+    const skip = g?.moved ? (g.turns ? new Set(g.turns.keys()) : g.id) : null
+    history.commit(settleLayoutInWorld(next, screens, skip), step)
   }, [history.commit, screens])
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const selected = selectedIds.at(-1) ?? null
   const [panel, setPanel] = useState<"" | "layers" | "edit" | "delete">("")
   const layoutRef = useRef(layout)
   layoutRef.current = layout
   const shown = useMemo(() => elementsInWorld(layout, screens), [layout, screens])
   const sel = shown.find(e => e.id === selected) ?? null
+  const selection = shown.filter(el => selectedIds.includes(el.id))
+  const unlocked = selection.filter(el => !el.locked)
+  const allLocked = !unlocked.length
+  const withGravity = unlocked.filter(el => !el.depth)
+  const allGravity = withGravity.length > 0 && withGravity.every(el => el.gravity)
   // the portals she may be born at; with more than one, each shows its chance in Editar
   const spawnPortals = useMemo(() => spawnPortalsOf(layout.elements), [layout])
   // with the Grade de blocos on, each of them also says whether its block starts open ("Bloco liberado")
@@ -166,17 +205,28 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
   const [scenePanel, setScenePanel] = useState<number | null>(null)
   const selectedRef = useRef(selected)
   selectedRef.current = selected
+  const selectedIdsRef = useRef(selectedIds)
+  selectedIdsRef.current = selectedIds
+  const currentSelection = useCallback(() => selectedIdsRef.current.flatMap(id => {
+    const el = layoutRef.current.elements.find(item => item.id === id)
+    return el ? [el] : []
+  }), [])
   // "Ligar fios" on the selected pole or tower: a click on another one of its kind wires them, or unwires them
   const [linking, setLinking] = useState(false)
   const linkingRef = useRef(linking)
   linkingRef.current = linking
   useEffect(() => { if (panel !== "edit") setLinking(false) }, [panel])
 
-  const select = useCallback((id: string | null) => { setSelected(id); setPanel(""); setLinking(false) }, [])
+  const selectMany = useCallback((ids: string[]) => { setSelectedIds(ids); setPanel(""); setLinking(false) }, [])
+  const select = useCallback((id: string | null) => selectMany(id ? [id] : []), [selectMany])
   // switching the editor off lets go of the selection and its panels
-  useEffect(() => { if (!active) { select(null); setScenePanel(null) } }, [active, select])
+  useEffect(() => { if (!active) { cancelCopy(); select(null); setScenePanel(null) } }, [active, cancelCopy, select])
   // a deleted (or undone) element is no longer selected
-  useEffect(() => { if (selected && !layout.elements.some(e => e.id === selected)) select(null) }, [layout, selected, select])
+  useEffect(() => {
+    if (!selectedIds.length) return
+    const present = selectedIds.filter(id => shown.some(el => el.id === id))
+    if (present.length !== selectedIds.length) selectMany(present)
+  }, [shown, selectedIds, selectMany])
 
   const update = useCallback((el: LayoutElement, step?: string) => {
     const clean = normalizeElement(storeElementPosition(el, screens))
@@ -206,41 +256,39 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     const next = new Map(changes.map(c => [c.el.id, normalizeElement(storeElementPosition({ ...c.el, ...c.rect }, screens))]))
     commit({ ...cur, elements: cur.elements.map(e => next.get(e.id) ?? e) }, step)
   }, [commit, screens])
-  const remove = useCallback((id: string) => {
-    const el = layoutRef.current.elements.find(e => e.id === id)
-    // the entry portal moves but stays
-    if (!el || el.kind === 'entry') return
-    const partner = portalPartner(el, layoutRef.current.elements)
-    if (partner?.locked) return
-    // a rack leaves its item where it stood, on its own (no longer coming back); deleting that item takes it away
-    if (el.kind === 'rack') { commit({ ...layoutRef.current, elements: layoutRef.current.elements.map(e => (e.id === id ? looseFromRack(e) : e)) }); select(null); return }
-    // a Portal de nascimento gives its chance back to the others
-    const left = dropLinks(layoutRef.current.elements.filter(e => e.id !== id && e.id !== partner?.id), id)
-    commit({ ...layoutRef.current, elements: el.kind === 'spawn' ? rebalanceSpawnPortals(layoutRef.current.elements, left) : left }); select(null)
-  }, [commit, select])
-  const append = useCallback((elements: LayoutElement[], worldPosition = true, then?: (elements: LayoutElement[]) => LayoutElement[]) => {
+  const remove = useCallback((sources: LayoutElement[]) => {
     const current = layoutRef.current
-    if (current.elements.length + elements.length > LAYOUT_MAX_ELEMENTS) return false
+    const next = deleteEditorElements(sources, current.elements)
+    if (next === current.elements) return
+    commit({ ...current, elements: next })
+    const remaining = new Set(next.filter(el => el.kind !== 'loose' || !sources.some(source => source.id === el.id && source.kind === 'rack')).map(el => el.id))
+    selectMany(selectedIdsRef.current.filter(id => remaining.has(id)))
+  }, [commit, selectMany])
+  const append = useCallback((elements: LayoutElement[], worldPosition = true, then?: (elements: LayoutElement[]) => LayoutElement[], selectAll = false) => {
+    const current = layoutRef.current
+    if (!elements.length || current.elements.length + elements.length > LAYOUT_MAX_ELEMENTS) return false
     const added = elements.map(el => normalizeElement(worldPosition ? storeElementPosition(el, screens) : el)!)
     // a new Portal de nascimento takes an equal part of the chance of being born
     const next = [...current.elements, ...added], shared = added.some(isSpawnPortal) ? rebalanceSpawnPortals(current.elements, next) : next
     commit({ ...current, elements: then ? then(shared) : shared })
-    select((added.find(el => el.kind === 'matchmanager') ?? added[0]).id)
+    if (selectAll) selectMany(added.map(el => el.id))
+    else select((added.find(el => el.kind === 'matchmanager') ?? added[0]).id)
     return true
-  }, [commit, screens, select])
-  const duplicate = useCallback((el: LayoutElement) => {
-    if (el.kind === 'entry') return
-    if (el.kind === 'portal') {
-      const elements = layoutRef.current.elements
-      const source = elements.find(e => e.id === el.id)
-      if (source) append(duplicatePortalPair(source, elements), false)
-      return
+  }, [commit, screens, select, selectMany])
+  const duplicate = useCallback((sources: LayoutElement[], offset?: Offset, context = layoutRef.current.elements) => {
+    const copies = copyEditorElements(sources, context, offset)
+    const validIds = new Set([...layoutRef.current.elements, ...copies].map(el => el.id))
+    for (const el of copies) {
+      if (el.params.power?.links) el.params.power.links = el.params.power.links.filter(id => validIds.has(id))
     }
-    const copy = { ...structuredClone(el), id: newElementId(el.kind), x: el.x + 32, y: el.y - 32, locked: false }
-    // a pole's or tower's copy comes wired to the original, to go on with the line
-    if (copy.params.power) copy.params.power.links = [el.id]
-    append([copy])
+    append(copies, true, undefined, sources.length > 1)
   }, [append])
+  const setSelectedFlags = (flag: "locked" | "gravity", value: boolean) => {
+    const current = layoutRef.current
+    commit({ ...current, elements: current.elements.map(el => (
+      selectedIdsRef.current.includes(el.id) && (flag === "locked" || (!el.locked && !el.depth)) ? { ...el, [flag]: value } : el
+    )) })
+  }
   const floorBelow = useCallback((x: number, y: number) =>
     layoutFloorBelow(elementsInWorld(layoutRef.current, screens), x, y), [screens])
   // the Baú under a screen point that still takes an item (not locked, its list not full); the last one drawn first
@@ -278,7 +326,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
   const edit = (el: LayoutElement) => {
     if (el.locked || !(el.kind === 'entry' ? spawnPortalsOf(layoutRef.current.elements).length > 1 || !!layoutRef.current.settings?.mineGrid?.on : ELEMENT_DEFS[el.kind].editable)) return
     setDraft(null)
-    setSelected(el.id)
+    select(el.id)
     setPanel('edit')
   }
   const randomHouseElement = (style: HouseStyle) => {
@@ -290,11 +338,34 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     ? { ...treePreset(sel.kind === "pine" ? "pine" : "plum", sel.params.seed ?? 1), flip: !!sel.params.flip, climbTrunk: sel.solid }
     : undefined
 
+  useEffect(() => {
+    if (!active) return
+    const onClipboardKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented || isChickenControlsListening()) return
+      const target = e.target as HTMLElement | null
+      if (target?.closest?.('input, textarea, select, [role="dialog"], [role="alertdialog"]') || target?.isContentEditable) return
+      if (e.code === "KeyC") {
+        if (window.getSelection()?.isCollapsed === false) { e.stopPropagation(); return }
+        const sources = currentSelection().filter(el => !el.locked && el.kind !== "entry")
+        if (!sources.length) return
+        const context = [...sources, ...sources.flatMap(el => portalPartner(el, layoutRef.current.elements) ?? [])]
+        clipboard.current = structuredClone({ sources, context })
+      } else if (e.code === "KeyV" && clipboard.current) {
+        if (!e.repeat) duplicate(clipboard.current.sources, undefined, clipboard.current.context)
+      } else return
+      // C and V are also game controls. Take the editor shortcut before the game sees it.
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    window.addEventListener("keydown", onClipboardKey, true)
+    return () => window.removeEventListener("keydown", onClipboardKey, true)
+  }, [active, currentSelection, duplicate])
+
   // keyboard: Esc clears the selection, Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) undo and redo, Del deletes the selection
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Escape') {
-        if (placement.cancel()) { e.preventDefault(); return }
+        if (cancelCopy() || placement.cancel()) { e.preventDefault(); return }
         if (draft) { e.preventDefault(); setDraft(null); return }
       }
       const t = e.target as HTMLElement | null
@@ -305,15 +376,14 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
       if (mod && e.code === "KeyZ") { e.preventDefault(); if (e.shiftKey) forward(); else back(); return }
       if (mod && e.code === "KeyY") { e.preventDefault(); forward(); return }
       // Del deletes the selected element right away (Ctrl+Z brings it back); a focused outline point takes Del first
-      if (e.code === "Delete" && !mod && !e.altKey && !e.defaultPrevented && selectedRef.current) {
+      if ((e.code === "Delete" || e.code === "Backspace") && !mod && !e.altKey && !e.defaultPrevented && selectedRef.current) {
         e.preventDefault()
-        const el = layoutRef.current.elements.find(x => x.id === selectedRef.current)
-        if (el && !el.locked) remove(el.id)
+        remove(currentSelection())
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [back, forward, remove, select, placement.cancel, draft])
+  }, [back, cancelCopy, currentSelection, forward, remove, select, placement.cancel, draft])
 
   // with something selected, the first click on empty space only clears the selection (it does not shoot)
   useEffect(() => {
@@ -349,47 +419,73 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     const to = e && !gesture.current ? through(el, e.clientX, e.clientY) : el
     const node = to === el ? null : document.querySelector(`[data-patio-hit="${CSS.escape(to.id)}"]`)
     if (passed.current !== node) { passed.current?.removeAttribute("data-under"); node?.setAttribute("data-under", ""); passed.current = node }
-    if (box) { if (node) box.setAttribute("data-through", to.id === selectedRef.current ? "move" : "pick"); else box.removeAttribute("data-through") }
+    if (box) { if (node) box.setAttribute("data-through", selectedIdsRef.current.includes(to.id) ? "move" : "pick"); else box.removeAttribute("data-through") }
   }, [through])
-  const begin = (kind: Gesture["kind"], at: LayoutElement, corner?: [number, number]) => (e: React.PointerEvent) => {
+  const begin = (handle: Handle, at: LayoutElement, corner?: [number, number]) => (e: React.PointerEvent) => {
     if (e.button !== 0) return
     e.preventDefault(); e.stopPropagation()
-    const el = kind === "move" ? through(at, e.clientX, e.clientY) : at
+    if (gesture.current?.kind === "copy") return
+    const el = handle === "move" ? through(at, e.clientX, e.clientY) : at
     // wiring: another pole or tower of the same kind is wired to the selected one (or unwired); a new wire moves
     // the selection to it, to go on with the line
     const from = selectedRef.current
     if (linkingRef.current && from && from !== el.id) {
       const r = toggleLink(layoutRef.current.elements, from, el.id)
-      if (r) { commit({ ...layoutRef.current, elements: r.elements }); if (r.linked) setSelected(el.id) }
+      if (r) { commit({ ...layoutRef.current, elements: r.elements }); if (r.linked) setSelectedIds([el.id]) }
       return
     }
-    // the first click only selects: dragging needs the element selected
-    if (selectedRef.current !== el.id) { select(el.id); return }
-    if (el.locked) return
-    const w = screenToWorld(e.clientX, e.clientY)
-    gesture.current = { kind, id: el.id, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, wx: w.x, wy: w.y, x: e.clientX, y: e.clientY, shift: e.shiftKey, start: el, corner, moved: false }
-    ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    const inSelection = selectedIdsRef.current.includes(el.id)
+    const copying = handle === "move" && e.altKey
+    if (!inSelection) {
+      if (handle === "move" && e.shiftKey && !copying) {
+        selectMany([...selectedIdsRef.current, el.id])
+        return
+      }
+      select(el.id)
+      if (!copying) return
+    }
+    const kind = copying ? "copy" : handle
+    const turning = kind === "rotate" || kind === "fineRotate"
+    const group = inSelection ? currentSelection() : [el]
+    const turns = turning ? new Map(group.filter(item => !item.locked && ELEMENT_DEFS[item.kind].rotatable).map(item => [item.id, item.rot])) : undefined
+    if (turns ? !turns.size : el.locked || (copying && el.kind === "entry")) return
+    if (copying) {
+      const sources = group.filter(item => !item.locked && item.kind !== "entry")
+      copySources.current = sources
+    }
+    const w = dragPoint(e.clientX, e.clientY, copying || turning ? el : undefined)
+    gesture.current = { kind, step: `element:${++gestureNumber.current}`, turns, id: el.id, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, wx: w.x, wy: w.y, x: e.clientX, y: e.clientY, shift: e.shiftKey, start: el, corner, moved: false }
+    const capture = copying ? worldRef.current : e.currentTarget
+    capture?.setPointerCapture(e.pointerId)
+  }
+  const turn = (turns: Map<string, number>, delta: number, step?: string) => {
+    const current = layoutRef.current
+    const elements = current.elements.map(el => {
+      const original = turns.get(el.id)
+      return original === undefined || el.locked ? el : { ...el, rot: ((original + delta) % 360 + 360) % 360 }
+    })
+    commit({ ...current, elements }, step)
   }
   // The pointer's travel is measured in world units (the world point under it now minus the one under the press),
   // so the element stays under the pointer at any zoom, also when the zoom or the camera changes mid-drag.
   // Shift while moving keeps the travel straight: horizontal or vertical, whichever is longer.
   const drag = (g: Gesture) => {
-    if (!g.moved && Math.hypot(g.x - g.sx, g.y - g.sy) < 3) return
+    if (!g.moved && !dragged(g, g.x, g.y)) return
     g.moved = true
-    const s = g.start, step = `${g.kind}:${g.id}:${g.sx}:${g.sy}`
-    const p = screenToWorld(g.x, g.y)
-    let dx = p.x - g.wx, dy = p.y - g.wy
-    if (g.kind === "move") {
-      if (g.shift) { if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0 }
-      update({ ...s, x: s.x + dx, y: s.y + dy }, step)
+    const s = g.start, step = g.step
+    const p = dragPoint(g.x, g.y, g.kind === "copy" || g.turns ? s : undefined)
+    if (g.kind === "move" || g.kind === "copy") {
+      const offset = moveOffset(g, p)
+      if (g.kind === "copy") setCopyPreview({ sources: copySources.current, offset })
+      else update({ ...s, x: s.x + offset.x, y: s.y + offset.y }, step)
       return
     }
-    if (g.kind === "rotate") {
-      const cx = s.x + s.w / 2, cy = s.y + s.h / 2
-      update({ ...s, rot: snap45((Math.atan2(p.y - cy, p.x - cx) * 180) / Math.PI + 90) }, step)
+    if (g.turns) {
+      turn(g.turns, turnOffset(g, p), step)
       return
     }
     // resize by a corner, in the element's own (turned) axes; the opposite corner stays put
+    const dx = p.x - g.wx, dy = p.y - g.wy
     const [sx, sy] = g.corner!
     const a = rad(s.rot), c = Math.cos(a), sn = Math.sin(a)
     const lx = dx * c + dy * sn, ly = -dx * sn + dy * c
@@ -417,28 +513,49 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     }
     window.addEventListener("keydown", onShift)
     window.addEventListener("keyup", onShift)
+    window.addEventListener("blur", cancelCopy)
     const stop = onCameraMove(again)
-    return () => { window.removeEventListener("keydown", onShift); window.removeEventListener("keyup", onShift); stop() }
-  }, [])
+    return () => { window.removeEventListener("keydown", onShift); window.removeEventListener("keyup", onShift); window.removeEventListener("blur", cancelCopy); stop() }
+  }, [cancelCopy])
   const onUp = (e: React.PointerEvent) => {
     const g = gesture.current
     if (!g || g.pointer !== e.pointerId) return
+    if (g.kind === "copy") {
+      cancelCopy()
+      if (e.type !== "pointerup" || (!g.moved && !dragged(g, e.clientX, e.clientY))) return
+      const target = document.elementFromPoint(e.clientX, e.clientY)
+      if (!target || target.closest('aside, header, [role="dialog"]')) return
+      const ids = new Set(copySources.current.map(el => el.id))
+      const sources = layoutRef.current.elements.filter(el => ids.has(el.id))
+      g.shift = e.shiftKey
+      duplicate(sources, moveOffset(g, dragPoint(e.clientX, e.clientY, g.start)))
+      return
+    }
+    if (e.type === "lostpointercapture") return
     gesture.current = null
     // Apply the release coordinates even if a fast final pointer move was coalesced.
-    if (g.kind === "move" && e.type === "pointerup" && (g.moved || Math.hypot(e.clientX - g.sx, e.clientY - g.sy) >= 3)) {
+    if (g.kind === "move" && e.type === "pointerup" && (g.moved || dragged(g, e.clientX, e.clientY))) {
       onMove(e, g)
       return
     }
-    // a click on the turn handle (no drag) turns it 45°
-    if (g.kind === "rotate" && !g.moved) update({ ...g.start, rot: snap45(g.start.rot + 45) })
+    if (g.turns && e.type === "pointerup") {
+      if (g.moved || dragged(g, e.clientX, e.clientY)) {
+        turn(g.turns, turnOffset(g, dragPoint(e.clientX, e.clientY, g.start)), g.step)
+      } else if (g.kind === "rotate") turn(g.turns, 45)
+      return
+    }
     // let go: with gravity it falls now (in the same undo step as the drag)
-    else if (g.moved) commit(layoutRef.current, `${g.kind}:${g.id}:${g.sx}:${g.sy}`)
+    else if (g.moved) commit(layoutRef.current, g.step)
   }
 
   // ---------- the overlay in world units, following the camera ----------
   // The overlay only exists while editing is on, and the panel mounts before the switch turns on: follow the
   // camera each time it appears, or its handles sit where the camera was at x = 0 (objects of another screen).
   const worldRef = useRef<HTMLDivElement>(null)
+  const previewElements = copyPreview ? [...new Set(copyPreview.sources.flatMap(el => {
+    const mate = portalPartner(el, layout.elements)
+    return mate ? [layout.elements.find(item => item.id === el.id) ?? el, mate] : [el]
+  }))] : []
   useEffect(() => (active && worldRef.current ? followCamera(worldRef.current) : undefined), [active])
   const width = worldScenes(screens) * SCENE_W
   // what the scenery far behind shows, for pinning a Poste or Torre to one of its layers (Camadas do fundo)
@@ -448,6 +565,8 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     clouds: patioClouds(settings?.clouds, settings?.sky?.clouds).amount > 0, forest: settings?.sky?.forest !== false,
   }), [width, settings?.mountains, settings?.clouds, settings?.sky?.clouds, settings?.sky?.forest])
   const wired = useMemo(() => linking && selected ? linkedTo(layout.elements, selected) : new Set<string>(), [linking, selected, layout.elements])
+  const rotating = gesture.current?.moved ? gesture.current.turns : undefined
+  const currentAngle = rotating ? selection.find(el => el.id === gesture.current?.id && rotating.has(el.id))?.rot ?? selection.find(el => rotating.has(el.id))?.rot : undefined
 
   const elementPanel = !sel ? null : panel === "layers" ? <LayersPanel el={sel} onChange={el => update(el)} onClose={() => setPanel("")} />
     : panel === "edit" && !draft ? (sel.kind === 'house' && sel.params.house
@@ -455,7 +574,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
         : selectedTree
           ? <TreePanel key={sel.id} tree={selectedTree} dimensions={sel} worldX={sel.x + sel.w / 2} legacy={sel.kind === "tree" ? undefined : <ElementArt el={sel} />}
             onChange={(tree, step) => update({ ...sel, kind: "tree", params: { tree } }, step && `${sel.id}:${step}`)} onClose={() => setPanel("")} />
-          : <EditPanel key={sel.id} el={sel} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove(sel.id)} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} backdropScene={backdropScene} matchOn={layout.elements.some(e => e.kind === "matchmanager")}
+          : <EditPanel key={sel.id} el={sel} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove([sel])} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} backdropScene={backdropScene} matchOn={layout.elements.some(e => e.kind === "matchmanager")}
             portal={sel.kind === "portal" ? { hasPartner: !!portalPartner(sel, layout.elements), me, signedIn } : undefined}
             spawn={isSpawnPortal(sel) && spawnPortals.length > 1 ? {
               chance: spawnChances(spawnPortals)[spawnPortals.findIndex(p => p.id === sel.id)] ?? 0,
@@ -493,28 +612,50 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
         @media (pointer: coarse) { .patio-corner { width: 44px; height: 44px; } .patio-corner span { width: 16px; height: 16px; } }
       `}</style>
       {active && <div data-patio-editor className="pointer-events-none fixed inset-0 z-[203] overflow-hidden">
-        <div ref={worldRef} className="absolute left-0 top-0" style={{ width, height: WORLD_GROUND_Y }}>
+        <div ref={worldRef} className="absolute left-0 top-0" style={{ width, height: WORLD_GROUND_Y }}
+          onPointerMove={e => { if (e.target === e.currentTarget) onMove(e) }}
+          onPointerUp={onUp} onPointerCancel={onUp} onLostPointerCapture={onUp}>
           {[...shown.filter(e => isMusicElement(e.kind)), ...shown.filter(e => !isMusicElement(e.kind))].map(el => {
             const link = linking && sel && el.id !== sel.id && el.kind === sel.kind ? (wired.has(el.id) ? "on" : "can") : undefined
-            const box = <HitBox key={el.id} el={el} selected={el.id === selected} link={link} begin={begin} onMove={onMove} onUp={onUp} edit={edit} through={through} peek={peek} />
+            const box = <HitBox key={el.id} el={el} selected={selectedIds.includes(el.id)} link={link} begin={begin} onMove={onMove} onUp={onUp} edit={edit} through={through} peek={peek} />
             // in a parallax depth its handle slides with it
             return el.depth ? <DepthLayer key={el.id} depth={el.depth} pinned={!!el.backdrop}>{box}</DepthLayer> : box
           })}
-          {sel && !sel.locked && isSurfaceElement(sel.kind) && <SurfacePoints el={sel} onChange={update} />}
+          {copyPreview && previewElements.map(el => {
+            const { x, y } = copyPreview.offset
+            const position = storeElementPosition({ ...el, x: el.x + x, y: el.y + y }, screens)
+            return <DepthLayer key={`copy:${el.id}`} depth={el.depth ?? 0} pinned={!!el.backdrop}>
+              <div aria-hidden="true" className="absolute opacity-75 outline-2 outline-dashed outline-[#ffd166]"
+                style={{ left: position.x, top: position.y, width: el.w, height: el.h, transform: `rotate(${el.rot}deg)` }}>
+                {ELEMENT_DEFS[el.kind].entity
+                  ? <div className="absolute inset-0 grid place-items-center"><Thumb entry={{ key: el.id, kind: el.kind, label: "", params: el.params }} /></div>
+                  : <ElementArt el={{ kind: el.kind, params: el.params, w: el.w, h: el.h, depth: el.depth }} editing />}
+              </div>
+            </DepthLayer>
+          })}
+          {selection.length === 1 && sel && !sel.locked && isSurfaceElement(sel.kind) && <SurfacePoints el={sel} onChange={update} />}
           {sel && (
             <DepthLayer depth={sel.depth ?? 0} pinned={!!sel.backdrop} className="pointer-events-none absolute left-0 top-0 z-[2]"><Toolbar
               el={sel}
               panel={panel}
               setPanel={setPanel}
-              onLock={() => update({ ...sel, locked: !sel.locked })}
-              onGravity={() => update({ ...sel, gravity: !sel.gravity })}
+              onLock={() => setSelectedFlags("locked", !allLocked)}
+              onGravity={() => setSelectedFlags("gravity", !allGravity)}
               onRotate={begin("rotate", sel)}
+              onRotateKey={() => turn(new Map(unlocked.filter(el => ELEMENT_DEFS[el.kind].rotatable).map(el => [el.id, el.rot])), 45)}
+              currentAngle={currentAngle}
               onMove={onMove}
               onUp={onUp}
-              onDuplicate={() => duplicate(sel)}
-              onDelete={() => remove(sel.id)}
-              deleteBlocked={!!portalPartner(sel, layout.elements)?.locked}
-              pair={!!portalPartner(sel, layout.elements)}
+              onDuplicate={() => duplicate(currentSelection())}
+              onDelete={() => remove(currentSelection())}
+              deleteBlocked={!unlocked.some(el => el.kind !== "entry" && !portalPartner(el, layout.elements)?.locked)}
+              count={selection.length}
+              locked={allLocked}
+              gravity={allGravity}
+              canGravity={withGravity.length > 0}
+              canRotate={unlocked.some(el => ELEMENT_DEFS[el.kind].rotatable)}
+              canDuplicate={unlocked.some(el => el.kind !== "entry")}
+              pair={selection.length === 1 && !!portalPartner(sel, layout.elements)}
               editable={sel.kind === "entry" ? spawnPortals.length > 1 || gridOn : undefined}
             /></DepthLayer>
           )}
@@ -550,7 +691,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
 // one element's hit area (turned like it) with its corners when selected
 const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, edit, through, peek }: {
   el: LayoutElement; selected: boolean; link?: "on" | "can"
-  begin: (kind: Gesture["kind"], el: LayoutElement, corner?: [number, number]) => (e: React.PointerEvent) => void
+  begin: (kind: Handle, el: LayoutElement, corner?: [number, number]) => (e: React.PointerEvent) => void
   onMove: (e: React.PointerEvent) => void; onUp: (e: React.PointerEvent) => void; edit: (el: LayoutElement) => void
   through: (el: LayoutElement, x: number, y: number) => LayoutElement; peek: (el: LayoutElement, e: React.PointerEvent | null) => void
 }) {
@@ -570,7 +711,8 @@ const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, e
       onPointerLeave={() => peek(el, null)}
       onPointerUp={onUp}
       onPointerCancel={onUp}
-      onDoubleClick={e => { e.stopPropagation(); edit(through(el, e.clientX, e.clientY)) }}
+      onLostPointerCapture={onUp}
+      onDoubleClick={e => { e.stopPropagation(); if (!e.altKey && !e.shiftKey) edit(through(el, e.clientX, e.clientY)) }}
       onContextMenu={e => e.preventDefault()}
     >
       {selected && !el.locked && d.resizable && ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as [number, number][]).map(([sx, sy]) => (
@@ -586,6 +728,13 @@ const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, e
           <span style={{ [sy < 0 ? "borderTopWidth" : "borderBottomWidth"]: 3, [sx < 0 ? "borderLeftWidth" : "borderRightWidth"]: 3 } as React.CSSProperties} />
         </div>
       ))}
+      {selected && !el.locked && d.rotatable && ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as [number, number][]).map(([sx, sy]) => (
+        <div key={`turn:${sx}:${sy}`} data-patio-turn aria-hidden="true" className="absolute grid size-5 touch-none place-items-center cursor-grab active:cursor-grabbing"
+          style={{ left: sx < 0 ? -30 : undefined, right: sx > 0 ? -30 : undefined, top: sy < 0 ? -30 : undefined, bottom: sy > 0 ? -30 : undefined }}
+          onPointerDown={begin("fineRotate", el)}>
+          <span className="pointer-events-none size-2.5 rounded-full border-2 border-[#ffd166]" />
+        </div>
+      ))}
     </div>
   )
 })
@@ -593,48 +742,51 @@ const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, e
 const TOOL = "inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 bg-[#101713]/95 text-[#dfe8df] transition-colors hover:border-primary hover:text-white disabled:opacity-40"
 
 // the selected element's bar, over its top-right corner
-function Toolbar({ el, panel, setPanel, onLock, onGravity, onRotate, onMove, onUp, onDuplicate, onDelete, deleteBlocked, pair, editable }: {
+function Toolbar({ el, panel, setPanel, onLock, onGravity, onRotate, onRotateKey, currentAngle, onMove, onUp, onDuplicate, onDelete, deleteBlocked, pair, editable, count, locked, gravity, canGravity, canRotate, canDuplicate }: {
   el: LayoutElement; panel: string; setPanel: (p: "" | "layers" | "edit" | "delete") => void
   onLock: () => void; onGravity: () => void; onRotate: (e: React.PointerEvent) => void; onMove: (e: React.PointerEvent) => void; onUp: (e: React.PointerEvent) => void
   onDuplicate: () => void; onDelete: () => void
   deleteBlocked: boolean; pair: boolean
+  count: number; locked: boolean; gravity: boolean; canGravity: boolean; canRotate: boolean; canDuplicate: boolean
+  onRotateKey: () => void; currentAngle?: number
   // the entry portal has something to edit only while the Pátio has Portais de nascimento (its chance)
   editable?: boolean
 }) {
   const tr = useT()
   const d = ELEMENT_DEFS[el.kind]
   const b = elementBounds(el)
-  // kept on the screen side of the element when it is near the world's top
-  const top = Math.max(b.y - 46, -2990)
+  // Leave room outside the corners for the turn handles, including on a tilted element.
+  const top = Math.max(b.y - (d.rotatable ? 80 : 46), -2990)
   return (
     <div data-chicken-ignore className="pointer-events-auto absolute z-[2] flex items-center gap-1 font-mono text-[11px]" style={{ left: b.x + b.w, top, transform: "translateX(-100%)" }} onPointerDown={e => e.stopPropagation()}>
-      <span className="mr-1 whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-white/80">{elementLabel(el)}</span>
-      <button type="button" className={cn(TOOL, el.locked && "border-amber-300 text-amber-300")} title={el.locked ? tr("Destrancar") : tr("Trancar (bloqueia mover, redimensionar, girar e apagar)")} aria-label={el.locked ? tr("Destrancar") : tr("Trancar")} aria-pressed={el.locked} onClick={onLock}>
-        {el.locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
+      {count === 1 && <span className="mr-1 whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-white/80">{elementLabel(el)}</span>}
+      {currentAngle !== undefined && <output className="rounded bg-black/70 px-1.5 py-0.5 tabular-nums text-white">{currentAngle}°</output>}
+      <button type="button" className={cn(TOOL, locked && "border-amber-300 text-amber-300")} title={locked ? tr("Destrancar") : tr("Trancar (bloqueia mover, redimensionar, girar e apagar)")} aria-label={locked ? tr("Destrancar") : tr("Trancar")} aria-pressed={locked} onClick={onLock}>
+        {locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
       </button>
-      {!el.locked && (
+      {!locked && (
         <>
-          <button type="button" className={cn(TOOL, el.gravity && "border-sky-300 text-sky-300")} title={el.gravity ? tr("Gravidade ligada: cai até se apoiar em algo (clique para desligar)") : tr("Gravidade: cai até se apoiar em algo")} aria-label={tr("Gravidade")} aria-pressed={!!el.gravity} onClick={onGravity}>
+          {canGravity && <button type="button" className={cn(TOOL, gravity && "border-sky-300 text-sky-300")} title={gravity ? tr("Gravidade ligada: cai até se apoiar em algo (clique para desligar)") : tr("Gravidade: cai até se apoiar em algo")} aria-label={tr("Gravidade")} aria-pressed={gravity} onClick={onGravity}>
             <ArrowDownToLine className="h-4 w-4" />
-          </button>
-          {d.rotatable && (
-            <button type="button" className={cn(TOOL, "touch-none")} title={tr("Girar: arraste (encaixa a cada 45°) ou clique para girar 45°")} aria-label={tr("Girar")} onPointerDown={onRotate} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+          </button>}
+          {canRotate && (
+            <button type="button" className={cn(TOOL, "touch-none")} title={tr("Girar: arraste (encaixa a cada 45°) ou clique para girar 45°")} aria-label={tr("Girar")} onPointerDown={onRotate} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClick={e => { if (e.detail === 0) onRotateKey() }}>
               <RotateCw className="h-4 w-4" />
             </button>
           )}
-          {!d.entity && el.kind !== "dome" && (
+          {count === 1 && !d.entity && el.kind !== "dome" && (
             <button type="button" className={cn(TOOL, panel === "layers" && "border-primary text-white")} title={tr("Camada e colisões")} aria-label={tr("Camada e colisões")} aria-pressed={panel === "layers"} onClick={() => setPanel(panel === "layers" ? "" : "layers")}>
               <Layers className="h-4 w-4" />
             </button>
           )}
-          {(editable ?? d.editable) && (
+          {count === 1 && (editable ?? d.editable) && (
             <button type="button" className={cn(TOOL, panel === "edit" && "border-primary text-white")} title={tr("Editar parâmetros")} aria-label={tr("Editar")} aria-pressed={panel === "edit"} onClick={() => setPanel(panel === "edit" ? "" : "edit")}>
               <Pencil className="h-4 w-4" />
             </button>
           )}
-          {el.kind === "entry" ? (
+          {count === 1 && el.kind === "entry" ? (
             <span className="whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-white/60">{tr("Pode mover; não apaga")}</span>
-          ) : <>
+          ) : canDuplicate && <>
           <button type="button" className={TOOL} title={tr("Duplicar")} aria-label={tr("Duplicar")} onClick={onDuplicate}><Copy className="h-4 w-4" /></button>
           <div className="relative">
             <button

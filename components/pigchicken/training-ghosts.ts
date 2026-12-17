@@ -4,7 +4,6 @@
 // the player's buttons would make her; it is mute, cannot be picked up and nothing in the game sees it (no items,
 // portals, shots or enemies). ParquinhoPlay calls `frame` once per frame and moves `engines()` with its camera.
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
-import type { ChickenAction } from "@/lib/chicken/controls"
 import { TRAINING_DEMOS, demoActionsAt, demoLength, nearBoard, type DemoId } from "@/lib/pigchicken/chalkboard"
 import { elementRoom, houseRooms, type HouseRoom } from "@/lib/pigchicken/house-rooms"
 import { isChalkElement, layoutFloorBelow, type LayoutElement } from "@/lib/pigchicken/layout"
@@ -15,7 +14,7 @@ import { stageHeight } from "@/lib/stage-size"
 export const GHOST_OPACITY = 0.5
 export const GHOST_FADE = 0.3
 
-type Ghost = { eng: ChickenEngine; div: HTMLDivElement; demo: DemoId; key: string; t: number; seen: number; actions: Partial<Record<ChickenAction, boolean>> }
+type Ghost = { eng: ChickenEngine; div: HTMLDivElement; demo: DemoId; key: string; t: number; seen: number }
 
 export type GhostFrame = {
   // the Pátio's elements in world units (regions resolved): the boards and the floors the ghosts start on
@@ -70,8 +69,16 @@ export function createTrainingGhosts(host: HTMLElement) {
           const eng = createChickenEngine(div, { groundHeight: stageHeight() - WORLD_GROUND_Y - f.camY, fixedScale: true, ghost: true })
           eng.setGame({ gameMode: true })
           eng.setDevices([])
-          const ghost: Ghost = { eng, div, demo: b.demo, key, t: 0, seen: 0, actions: {} }
-          eng.setBot(() => ghost.actions)
+          const ghost: Ghost = { eng, div, demo: b.demo, key, t: 0, seen: 0 }
+          eng.setBot(dt => {
+            if (ghost.demo === "shocking" && ghost.t === 0 && !eng.getMotionState().grounded) return {}
+            ghost.t += dt
+            const actions = demoActionsAt(TRAINING_DEMOS[ghost.demo], ghost.t)
+            // Up during preparation keeps a floating platform from flipping her underneath. On release the
+            // script holds only Brood, so the launch has the same neutral direction as on the ground.
+            if (ghost.demo === "shocking" && actions.jump && eng.onFloatingFloor()) actions.up = true
+            return actions
+          })
           eng.setRoom(roomId)
           eng.setBounds(room && !room.outline ? { lo: room.room.l - f.camX, hi: room.room.r - f.camX, top: room.room.t + f.camY } : f.walls)
           eng.setCameraZoom(f.zoom)
@@ -85,9 +92,7 @@ export function createTrainingGhosts(host: HTMLElement) {
         const demo = TRAINING_DEMOS[g.demo], len = demoLength(demo)
         g.seen = Math.max(0, Math.min(1, g.seen + (near ? 1 : -1) * f.dt / GHOST_FADE))
         if (!near && g.seen <= 0) { drop(el.id); continue }
-        g.t += f.dt
         if (g.t >= len) start(g, el, f, room)
-        g.actions = demoActionsAt(demo, g.t)
         // it fades in at the start of each round and out at its end, so the jump back to the start is not seen
         const round = Math.min(1, g.t / GHOST_FADE, (len - g.t) / GHOST_FADE)
         g.div.style.opacity = String(Math.max(0, GHOST_OPACITY * g.seen * round).toFixed(3))

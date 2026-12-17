@@ -10,6 +10,16 @@ const PS = loadTs('lib/pigchicken/patio-settings.ts')
 const T = loadTs('lib/pigchicken/example-training.ts')
 const SEED = loadTs('lib/pigchicken/example-seed.ts')
 
+test('the grounded brooding jump releases Jump without a directional boost and keeps Brood held', () => {
+  const demo = C.TRAINING_DEMOS.shocking
+  assert.deepEqual(C.demoActionsAt(demo, 0.8), { down: true, jump: true })
+  assert.deepEqual(C.demoActionsAt(demo, 1.4), { down: true })
+  assert.deepEqual(C.demoActionsAt(demo, 3), { down: true })
+  const previous = 'PULO CHOCANDO\nsegure [CTRL] + [SPACE]\nsolte [SPACE] com [W]\n([A] [D]: para o lado)\n[pad]  [pad:LT] + [pad:A]'
+  assert.equal(C.normalizeChalkboard({ demo: 'shocking', text: `16 · ${previous}` }).text, `16 · ${demo.text}`)
+  assert.equal(C.normalizeChalkboard({ demo: 'shocking', text: 'Meu próprio texto' }).text, 'Meu próprio texto')
+})
+
 test('a Quadro de lousa keeps its text, its move and the ghost\'s place through saving, within limits', () => {
   const el = L.createElement('chalkboard', 500, 400)
   assert.equal(el.layer, 'back')
@@ -85,7 +95,7 @@ test('the boards of the moves draw their keys and buttons, and a board saved wit
     assert.ok(text.length <= C.CHALK_TEXT_MAX, text)
   }
   // every old text leads to one of today's, and every one of today's has its old one
-  assert.deepEqual([...LEGACY.LEGACY_CHALK_TEXTS.values()].sort(), [...texts].sort())
+  assert.deepEqual([...new Set(LEGACY.LEGACY_CHALK_TEXTS.values())].sort(), [...texts].sort())
   const was = 'PULAR\nESPAÇO  pular\nno ar, ESPAÇO de novo:\npulo duplo\nControle: A'
   assert.equal(C.normalizeChalkboard({ text: was }).text, C.TRAINING_DEMOS.jump.text)
   assert.equal(C.normalizeChalkboard({ text: `2 · ${was}` }).text, `2 · ${C.TRAINING_DEMOS.jump.text}`)

@@ -449,12 +449,13 @@ export function portalPartner(portal: LayoutElement, elements: LayoutElement[]) 
   return peers.length === 2 ? peers.find(e => e.id !== portal.id) ?? null : null
 }
 
-export function duplicatePortalPair(portal: LayoutElement, elements: LayoutElement[]) {
+export function duplicatePortalPair(portal: LayoutElement, elements: LayoutElement[], offset = { x: 32, y: -32 }) {
+  const copy = (el: LayoutElement) => ({ ...structuredClone(el), id: newElementId('portal'), x: el.x + offset.x, y: el.y + offset.y, locked: false })
   // a portal on its own (to another Pátio): its copy is on its own too, to the same Pátio
-  if (!portal.params.portalPairId && portal.params.portalTarget !== undefined) return [{ ...structuredClone(portal), id: newElementId('portal'), x: portal.x + 32, y: portal.y - 32, locked: false }]
+  if (!portal.params.portalPairId && portal.params.portalTarget !== undefined) return [copy(portal)]
   const partner = portalPartner(portal, elements)
-  if (!partner) return createPortalPair(portal.x + portal.w / 2 + 32, portal.y + portal.h / 2 - 32)
-  const pair = [portal, partner].map(e => ({ ...structuredClone(e), id: newElementId('portal'), x: e.x + 32, y: e.y - 32, locked: false }))
+  if (!partner) return createPortalPair(portal.x + portal.w / 2 + offset.x, portal.y + portal.h / 2 + offset.y)
+  const pair = [portal, partner].map(copy)
   pair.forEach(e => { e.params.portalPairId = pair[0].id })
   return pair
 }
@@ -630,7 +631,7 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
   const id = typeof e.id === 'string' && e.id.length > 0 && e.id.length <= 64 ? e.id : newElementId(kind)
   const w = fixedSize(kind) ? d.w : r1(clamp(num(e.w, d.w), d.minW, 20000))
   const h = fixedSize(kind) ? d.h : r1(clamp(num(e.h, d.h), d.minH, 6000))
-  const rot = d.rotatable ? ((Math.round(num(e.rot, 0) / 45) * 45) % 360 + 360) % 360 : 0
+  const rot = d.rotatable ? ((Math.round(num(e.rot, 0)) % 360 + 360) % 360) : 0
   const layer = d.entity || kind === 'dome' ? d.layer : LAYERS.includes(e.layer as LayoutLayer) ? (e.layer as LayoutLayer) : d.layer
   const p = (e.params && typeof e.params === 'object' ? e.params : {}) as Record<string, unknown>
   const params: ElementParams = {}
@@ -1093,7 +1094,7 @@ function surfaceTop(el: LayoutElement, l: number, r: number): number {
   return Number.isFinite(best) ? best : b.y
 }
 
-export function settleLayoutInWorld(layout: PatioLayout, screens: number, skip?: string | null): PatioLayout {
+export function settleLayoutInWorld(layout: PatioLayout, screens: number, skip?: ReadonlySet<string> | string | null): PatioLayout {
   if (!layout.elements.some(el => el.gravity)) return layout
   const visible = elementsInWorld(layout, screens)
   const settled = settleLayout(visible, skip)
@@ -1120,10 +1121,11 @@ export function layoutFloorBelow(elements: LayoutElement[], x: number, y: number
 // gravity: each element with `gravity` falls straight down until its bounds rest on a solid element (or a Suporte de
 // item's table) below it or on the ground. The lowest ones fall first, so a stack settles in one pass; one already resting (or `skip`, the one
 // being dragged) stays. Only falls: an element is never pushed up.
-export function settleLayout(elements: LayoutElement[], skip?: string | null): LayoutElement[] {
-  const falling = elements.filter(e => e.gravity && e.id !== skip)
+export function settleLayout(elements: LayoutElement[], skip?: ReadonlySet<string> | string | null): LayoutElement[] {
+  const skips = typeof skip === 'string' ? (id: string) => id === skip : (id: string) => skip?.has(id) ?? false
+  const falling = elements.filter(e => e.gravity && !skips(e.id))
   if (!falling.length) return elements
-  const supports = elements.filter(e => holdsUp(e) && (!e.gravity || e.id === skip))
+  const supports = elements.filter(e => holdsUp(e) && (!e.gravity || skips(e.id)))
   const moved = new Map<string, LayoutElement>()
   const order = [...falling].sort((a, b) => { const ba = elementBounds(a), bb = elementBounds(b); return bb.y + bb.h - (ba.y + ba.h) })
   for (const el of order) {

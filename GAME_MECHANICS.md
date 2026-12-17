@@ -35,7 +35,7 @@
 | Pátio: modo editor, layout, chãos e paredes, Objeto duro, pares de portais, Item solto | [Editor do Pátio](docs/mechanics/patio/editor.md) |
 | Pátio: Suportes de item (tempo e limite de reposição, contador, mesa como plataforma e pouso dos itens) | [Suportes de item](docs/mechanics/patio/racks.md) |
 | Pátio: câmera, zoom e panorama, faixa de zoom (Full Size a 800%), câmera que vai junto para o portal e corre entre os portais de um par | [Câmera do Pátio](docs/mechanics/patio/camera.md) |
-| Pátio: arrastar no Modo editor (Shift reto, qualquer zoom), zoom e panorama sobre elementos, camada de seleção presa à câmera | [Arraste e câmera no Modo editor](docs/mechanics/patio/editor-camera.md) |
+| Pátio: seleção múltipla, atalhos, duplicação e giro no Modo editor, arraste, zoom e panorama | [Gestos, seleção e câmera no Modo editor](docs/mechanics/patio/editor-camera.md) |
 | Pátio: abas do Modo editor (Elementos, Zonas, Camadas, Grade, Pátio, Câmera), aba do elemento e painel fixo à direita, em cima ou embaixo | [Abas e painel fixo do Modo editor](docs/mechanics/patio/editor-tabs.md) |
 | Pátio: Portais de nascimento (vários lugares para nascer, chance de cada um, sorteio ao entrar) | [Portais de nascimento](docs/mechanics/patio/spawn-portals.md) |
 | Pátio: Grade de blocos do Campo minado (blocos fechados e abertos, bombas, vão, paredes, lado aberto e fechado, trocar de bloco) | [Grade de blocos](docs/mechanics/patio/mine-grid.md) |

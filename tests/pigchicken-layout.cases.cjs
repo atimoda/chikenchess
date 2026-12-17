@@ -71,17 +71,18 @@ test('the default layout is the Pátio the code always drew: same platform boxes
   assert.ok(L.elementsInWorld(lay, 1).every(e => e.depth || e.x + e.w / 2 < world.worldScenes(1) * world.SCENE_W))
 })
 
-test('layouts from storage are cleaned: unknown kinds dropped, turns snapped, the game things never turn or collide', () => {
+test('layouts from storage keep integer turns and clean unknown kinds and nonrotatable elements', () => {
   const lay = L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [
     { kind: 'castle', x: 0, y: 0 },
-    { id: 'a', kind: 'platform', x: 10, y: 20, w: 3, h: 50, rot: 50, layer: 'nowhere', solid: false, notes: true, opacity: 3 },
+    { id: 'a', kind: 'platform', x: 10, y: 20, w: 3, h: 50, rot: -309.6, layer: 'nowhere', solid: false, notes: true, opacity: 3 },
     { id: 'a', kind: 'dummy', x: 0, y: 0, w: 46, h: 112, rot: 90, layer: 'front', solid: true, params: { message: 'x'.repeat(400), maxHp: 99999 } },
     { id: 'r', kind: 'rack', params: { item: 'banana' } },
   ] })
   assert.equal(lay.elements.length, 4)
   assert.equal(lay.elements[3].kind, 'entry')
   const [p, d, r] = lay.elements
-  assert.equal(p.rot, 45); assert.equal(p.layer, 'scene'); assert.equal(p.w, L.ELEMENT_DEFS.platform.minW); assert.equal(p.solid, false); assert.equal(p.notes, true); assert.equal(p.opacity, 1)
+  assert.equal(p.rot, 50); assert.equal(p.layer, 'scene'); assert.equal(p.w, L.ELEMENT_DEFS.platform.minW); assert.equal(p.solid, false); assert.equal(p.notes, true); assert.equal(p.opacity, 1)
+  assert.equal(L.normalizeLayout(JSON.parse(JSON.stringify(lay))).elements[0].rot, 50)
   assert.notEqual(d.id, 'a') // duplicate ids get a new one
   assert.equal(d.rot, 0); assert.equal(d.layer, 'scene'); assert.equal(d.solid, false)
   assert.equal(d.params.message.length, 280); assert.equal(d.params.maxHp, 1000)
@@ -198,6 +199,30 @@ test('duplicating a portal copies its entire pair into a new independent link, p
   assert.equal(L.portalPartner(copy[0],[...pair,...copy]).id,copy[1].id)
   copy[1].params.portalLabel='Outro'
   assert.equal(pair[1].params.portalLabel,'Voltar')
+
+  const dragged = L.duplicatePortalPair(pair[1], pair, { x: -96, y: 28 })
+  for (const [index, source] of [pair[1], pair[0]].entries()) {
+    assert.equal(dragged[index].x, source.x - 96)
+    assert.equal(dragged[index].y, source.y + 28)
+  }
+  assert.equal(L.portalPartner(dragged[0], [...pair, ...dragged]).id, dragged[1].id)
+})
+
+test('batch editor operations preserve one portal pair, protected elements and the item left by a rack', () => {
+  const { copyEditorElements, deleteEditorElements } = loadTs('lib/pigchicken/editor-elements.ts')
+  const pair = L.createPortalPair(300, 400)
+  const rack = L.createElement('rack', 200, 800, { item: 'pistol' })
+  const locked = { ...L.createElement('platform', 100, 400), locked: true }
+  const entry = L.entryPortalElement()
+  const selection = [...pair, rack, locked, entry]
+  const copies = copyEditorElements(selection, selection)
+  assert.equal(copies.length, 3)
+  assert.equal(L.portalPartner(copies[0], copies).id, copies[1].id)
+  assert.equal(copies[2].x, rack.x + 32)
+  assert.equal(copies[2].y, rack.y - 32)
+  assert.deepEqual(deleteEditorElements(selection, selection).map(el => [el.id, el.kind]), [[rack.id, 'loose'], [locked.id, locked.kind], [entry.id, entry.kind]])
+  const protectedPair = [pair[0], { ...pair[1], locked: true }]
+  assert.equal(deleteEditorElements(protectedPair, protectedPair), protectedPair)
 })
 
 test('a legacy default gains the demo once, at the world x it had, and it stays there at every width', () => {

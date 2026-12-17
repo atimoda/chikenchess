@@ -1,0 +1,51 @@
+import { duplicatePortalPair, looseFromRack, newElementId, portalPartner, type LayoutElement } from './layout'
+import { dropLinks } from './power-lines'
+import { rebalanceSpawnPortals } from './spawn-portals'
+
+export function copyEditorElements(sources: LayoutElement[], elements: LayoutElement[], offset = { x: 32, y: -32 }) {
+  const copies: LayoutElement[] = []
+  const copiedIds = new Map<string, string>()
+  for (const source of sources) {
+    if (source.locked || source.kind === 'entry' || copiedIds.has(source.id)) continue
+    if (source.kind === 'portal') {
+      const partner = portalPartner(source, elements)
+      const pair = duplicatePortalPair(source, elements, offset)
+      copies.push(...pair)
+      copiedIds.set(source.id, pair[0].id)
+      if (partner) copiedIds.set(partner.id, pair[1].id)
+      continue
+    }
+    const copy = structuredClone(source)
+    copy.id = newElementId(copy.kind)
+    copy.x += offset.x
+    copy.y += offset.y
+    copiedIds.set(source.id, copy.id)
+    copies.push(copy)
+  }
+  // Copy wires within the pasted group. A pole with no copied neighbours extends the original line if it still exists.
+  for (const source of sources) {
+    if (!source.params.power || source.locked) continue
+    const power = copies.find(el => el.id === copiedIds.get(source.id))?.params.power
+    if (!power) continue
+    const neighbours = elements.filter(el => el.id !== source.id && (source.params.power?.links?.includes(el.id) || el.params.power?.links?.includes(source.id)))
+    power.links = neighbours.flatMap(el => copiedIds.get(el.id) ?? [])
+    if (!power.links.length) power.links = [source.id]
+  }
+  return copies
+}
+
+export function deleteEditorElements(sources: LayoutElement[], elements: LayoutElement[]) {
+  const removed = new Set<string>(), racks = new Set<string>()
+  for (const el of sources) {
+    if (el.locked || el.kind === 'entry') continue
+    if (el.kind === 'rack') { racks.add(el.id); continue }
+    const partner = portalPartner(el, elements)
+    if (partner?.locked) continue
+    removed.add(el.id)
+    if (partner) removed.add(partner.id)
+  }
+  if (!removed.size && !racks.size) return elements
+  let next = elements.filter(el => !removed.has(el.id)).map(el => racks.has(el.id) ? looseFromRack(el) : el)
+  for (const id of removed) next = dropLinks(next, id)
+  return elements.some(el => el.kind === 'spawn' && removed.has(el.id)) ? rebalanceSpawnPortals(elements, next) : next
+}

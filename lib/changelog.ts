@@ -7,11 +7,19 @@ const RECENT = [
   {
     version: '2.33.0',
     date: '17/12/2026',
-    title: 'Campo minado em colmeia',
+    title: 'Campo minado em colmeia e atalhos do Modo editor',
     groups: [
       { title: 'Pátio · Grade de blocos', items: [
         'Ative Grade hexagonal em Blocos para jogar num tabuleiro hexagonal feito de células em colmeia.',
         'Cada célula conta as bombas dos até seis vizinhos com um lado em comum. A detonação e a instalação de bombas seguem a mesma vizinhança.',
+      ] },
+      { title: 'Pátio · Modo editor', items: [
+        'Segure Option (Alt) e arraste um elemento para duplicá-lo no ponto em que soltar. O original fica no lugar e a cópia fica selecionada.',
+        'Clique com Shift para acrescentar elementos à seleção e use a barra para apagar, duplicar, trancar, mudar a gravidade ou girar todos de uma vez.',
+        'Arraste as alças redondas por fora dos cantos para girar de 1° em 1°. Use Cmd+C e Cmd+V (ou Ctrl+C e Ctrl+V) para copiar e colar elementos com um pequeno deslocamento.',
+      ] },
+      { title: 'Pátio · Treino', items: [
+        'No Texto e na Lousa, o fantasma agora demonstra o pulo chocando neutro, com Chocar mantido depois de soltar Pular. A altura acompanha os ajustes de movimento e a gravidade do local.',
       ] },
     ],
   },
