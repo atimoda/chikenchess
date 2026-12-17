@@ -1,7 +1,6 @@
 // The Quadro de lousa: a green school chalkboard with a text of its own, written in white chalk. It may also show a
-// ghost chicken (a "fantasminha") doing one move over and over while a player is near it: the move's buttons as a
-// script of held actions (TRAINING_DEMOS), played by a real chicken engine (components/pigchicken/training-ghosts.ts),
-// so the ghost does exactly what the player's buttons would do.
+// ghost (a "fantasminha") doing one move over and over while a player is near it. The factory scripts below seed the
+// editable catalog in ghosts.ts. A real chicken engine plays them in components/pigchicken/training-ghosts.ts.
 import type { ChickenAction } from '../chicken/controls'
 import { msg } from '../i18n'
 import { glyphParts } from '../input-glyphs'
@@ -11,7 +10,8 @@ import { LEGACY_CHALK_TEXTS } from './chalkboard-legacy'
 export type DemoStep = [seconds: number, actions: string]
 export type TrainingDemo = { label: string; text: string; face?: 1 | -1; steps: DemoStep[] }
 
-export const DEMO_ACTIONS: readonly ChickenAction[] = ['left', 'right', 'up', 'down', 'crouch', 'jump', 'run']
+export const DEMO_ACTIONS = ['left', 'right', 'up', 'down', 'crouch', 'jump', 'run'] as const satisfies readonly ChickenAction[]
+export type GhostAction = (typeof DEMO_ACTIONS)[number]
 
 // the moves, from the basic ones to the advanced ones; `text` is what a new board for the move says (primary keyboard
 // and gamepad, default binds of data/chicken/default-controls.json). The keys and buttons are marks, drawn as glyphs
@@ -127,12 +127,14 @@ const DEMOS = {
 export type DemoId = keyof typeof DEMOS
 export const TRAINING_DEMOS: Record<DemoId, TrainingDemo> = DEMOS
 export const DEMO_IDS = Object.keys(TRAINING_DEMOS) as DemoId[]
-export const isDemoId = (v: unknown): v is DemoId => typeof v === 'string' && v in TRAINING_DEMOS
+export const isDemoId = (v: unknown): v is DemoId => typeof v === 'string' && Object.hasOwn(TRAINING_DEMOS, v)
+export type GhostId = DemoId | `ghost-${string}`
+export const isGhostId = (v: unknown): v is GhostId => isDemoId(v) || (typeof v === 'string' && /^ghost-[a-z0-9-]{1,48}$/.test(v))
 
 // a board: its text and, optionally, the move its ghost does. The ghost starts at (ghostX, ghostY) from the board's
 // bottom middle (world units; it falls onto whatever floor is below) and shows while a player is within `reach`
 // of the board's middle (horizontally, and as far up or down)
-export type ChalkboardParams = { text: string; demo: DemoId | ''; ghostX: number; ghostY: number; reach: number }
+export type ChalkboardParams = { text: string; demo: GhostId | ''; ghostX: number; ghostY: number; reach: number }
 export const CHALK_TEXT_MAX = 400
 export const GHOST_OFFSET = { min: -1500, max: 1500 } as const
 export const GHOST_REACH = { min: 100, max: 2000, default: 520 } as const
@@ -155,7 +157,7 @@ export function normalizeChalkboard(raw: unknown): ChalkboardParams {
   const r = raw as Record<string, unknown>
   return {
     text: typeof r.text === 'string' ? currentText(r.text).slice(0, CHALK_TEXT_MAX) : d.text,
-    demo: isDemoId(r.demo) ? r.demo : '',
+    demo: isGhostId(r.demo) ? r.demo : '',
     ghostX: Math.round(clamp(num(r.ghostX, 0), GHOST_OFFSET.min, GHOST_OFFSET.max)),
     ghostY: Math.round(clamp(num(r.ghostY, 0), GHOST_OFFSET.min, GHOST_OFFSET.max)),
     reach: Math.round(clamp(num(r.reach, d.reach), GHOST_REACH.min, GHOST_REACH.max)),
@@ -163,26 +165,9 @@ export function normalizeChalkboard(raw: unknown): ChalkboardParams {
 }
 
 // a new board for a move: the move's own text, unless the board already says something else
-export const chalkboardForDemo = (board: ChalkboardParams, demo: DemoId | ''): ChalkboardParams => {
-  const own = board.text.trim() === '' || board.text === defaultChalkboard().text || DEMO_IDS.some(id => TRAINING_DEMOS[id].text === board.text)
-  return { ...board, demo, ...(own && demo ? { text: TRAINING_DEMOS[demo].text } : {}) }
-}
-
-// the script's length (s)
-export const demoLength = (demo: Pick<TrainingDemo, 'steps'>) => demo.steps.reduce((t, [s]) => t + s, 0)
-
-// the actions held at `t` seconds into the script (past its end: none)
-export function demoActionsAt(demo: Pick<TrainingDemo, 'steps'>, t: number): Partial<Record<ChickenAction, boolean>> {
-  let at = 0
-  for (const [s, keys] of demo.steps) {
-    if (t < at + s) {
-      const out: Partial<Record<ChickenAction, boolean>> = {}
-      for (const k of keys.split('+')) if ((DEMO_ACTIONS as readonly string[]).includes(k)) out[k as ChickenAction] = true
-      return out
-    }
-    at += s
-  }
-  return {}
+export const chalkboardForDemo = (board: ChalkboardParams, demo: GhostId | '', text = isDemoId(demo) ? TRAINING_DEMOS[demo].text : '', previousText?: string): ChalkboardParams => {
+  const standard = board.text.trim() === '' || board.text === defaultChalkboard().text || board.text === previousText || DEMO_IDS.some(id => TRAINING_DEMOS[id].text === board.text)
+  return { ...board, demo, ...(standard && text ? { text } : {}) }
 }
 
 // a glyph on the board (a mark of the text, lib/input-glyphs.ts): its size by the text's, how many letters wide it

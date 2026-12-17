@@ -17,7 +17,7 @@ import { isFreeBlock, isSpawnPortal, rebalanceSpawnPortals, setSpawnChance, spaw
 import { cn } from "@/lib/utils"
 import {
   ELEMENT_DEFS, HARD_KINDS, HORDE_BUTTONS, canHaveDepth, isChalkElement, isMusicElement, isPowerElement, isSurfaceElement, defaultParams, HORDE_BUTTON_LABELS, isSpawnButton, LAYERS, LAYER_HINTS, LAYER_LABELS, createElement, elementBounds, elementsInWorld, layoutFloorBelow, occludesColliders,
-  moveLayoutElements, normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout, isMatchElement } from "@/lib/pigchicken/layout"
+  changeLayoutGhost, moveLayoutElements, normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout, isMatchElement } from "@/lib/pigchicken/layout"
 import { copyEditorElements, deleteEditorElements, editorHitOrder } from "@/lib/pigchicken/editor-elements"
 import { isFixedKind } from "@/lib/pigchicken/fixed-instruments"
 import { DUMMY_HP_RANGE } from "@/lib/pigchicken/dummies"
@@ -64,7 +64,8 @@ import { MARK_PALETTE, markGlyph } from "@/lib/input-glyphs"
 import { InputGlyph } from "@/components/ui/input-glyph"
 import { usePadStyle } from "@/hooks/use-pad-style"
 import { isChickenControlsListening } from "@/lib/chicken/controls"
-import { CHALK_TEXT_MAX, DEMO_IDS, GHOST_OFFSET, GHOST_REACH, TRAINING_DEMOS, chalkboardForDemo, type ChalkboardParams, type DemoId } from "@/lib/pigchicken/chalkboard"
+import { CHALK_TEXT_MAX, GHOST_OFFSET, GHOST_REACH, type ChalkboardParams } from "@/lib/pigchicken/chalkboard"
+import { GhostFields, type GhostCatalogFields } from "./ghost-fields"
 import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_STEPS, defaultMineActivator, mineActivatorOptions, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
 import { defaultMineGrid, type MineShape } from "@/lib/pigchicken/mine-grid"
 import { defaultGoldBird } from "@/lib/pigchicken/gold-bird"
@@ -588,6 +589,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
               onChance: v => commit({ ...layoutRef.current, elements: setSpawnChance(layoutRef.current.elements, sel.id, v) }, `spawn-chance:${sel.id}`),
             } : undefined}
             freeBlock={isSpawnPortal(sel) && gridOn ? { on: isFreeBlock(sel), last: isFreeBlock(sel) && spawnPortals.filter(isFreeBlock).length <= 1 } : undefined}
+            ghosts={{ catalog: layout.ghosts, onCommit: (id, ghost) => commit(changeLayoutGhost(layoutRef.current, sel.id, id, ghost)) }}
             gridShape={settings?.mineGrid?.shape ?? defaultMineGrid().shape} />) : null
   const sceneZonePanel = active && soundLayer > 0 && scenePanel !== null && scenePanel < worldScenes(screens) && scenePanel !== templeScene(screens) ? (
         <SceneZonePanel key={scenePanel} scene={scenePanel} zones={layout.settings?.sceneZones} onChange={(zone, step) => setSceneZone(scenePanel, zone, step && `${step}:cena${scenePanel}`)}
@@ -928,7 +930,7 @@ function LayersPanel({ el, onChange, onClose }: { el: LayoutElement; onChange: (
 }
 
 // the Edit panel for elements that do not have their own customizer
-function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn, gridShape }: { gridShape: MineShape; matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene }) {
+function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn, gridShape, ghosts }: { ghosts: GhostCatalogFields; gridShape: MineShape; matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene }) {
   const tr = useT()
   const set = (p: ElementParams, step?: string) => onChange({ ...el, params: { ...el.params, ...p } }, step)
   const [msg, setMsg] = useState(el.params.message ?? "")
@@ -1063,7 +1065,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
       {isSurfaceElement(el.kind) && el.params.surface && <SurfaceFields el={el} surface={el.params.surface} onChange={surface => set({ surface })} />}
       {el.kind === "zone" && el.params.zone && <SoundZoneFields zone={el.params.zone} onChange={(zone, step) => set({ zone }, step && `${step}:${el.id}`)} />}
       {el.kind === "lanes" && el.params.lanes && <LanesFields lanes={el.params.lanes} w={el.w} h={el.h} onChange={(lanes, step) => set({ lanes }, step && `${step}:${el.id}`)} />}
-      {isChalkElement(el.kind) && el.params.chalkboard && <ChalkboardFields kind={el.kind} board={el.params.chalkboard} onChange={(chalkboard, step) => set({ chalkboard }, step && `${step}:${el.id}`)} />}
+      {isChalkElement(el.kind) && el.params.chalkboard && <ChalkboardFields kind={el.kind} board={el.params.chalkboard} ghosts={ghosts} onChange={(chalkboard, step) => set({ chalkboard }, step && `${step}:${el.id}`)} />}
       {el.kind === "chest" && el.params.chest && (
         <ChestFields
           chest={el.params.chest}
@@ -1242,7 +1244,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
 }
 
 // a Quadro de lousa or frameless Texto: its text (in chalk) and the move its ghost does while a player is near
-function ChalkboardFields({ kind, board, onChange }: { kind: "chalkboard" | "text"; board: ChalkboardParams; onChange: (board: ChalkboardParams, step?: string) => void }) {
+function ChalkboardFields({ kind, board, ghosts, onChange }: { ghosts: GhostCatalogFields; kind: "chalkboard" | "text"; board: ChalkboardParams; onChange: (board: ChalkboardParams, step?: string) => void }) {
   const tr = useT()
   const gesture = useRef(0)
   const end = () => { gesture.current++ }
@@ -1274,13 +1276,7 @@ function ChalkboardFields({ kind, board, onChange }: { kind: "chalkboard" | "tex
         </button>)}
       </div>)}
     </div>
-    <label className="grid gap-1">
-      <span>{tr("Fantasma")}</span>
-      <StepSelect aria-label={tr("Movimento do fantasma")} value={board.demo} onChange={e => onChange(chalkboardForDemo(board, e.target.value as DemoId | ""))} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
-        <option value="">{tr("Nenhum")}</option>
-        {DEMO_IDS.map(id => <option key={id} value={id}>{tr(TRAINING_DEMOS[id].label)}</option>)}
-      </StepSelect>
-    </label>
+    <GhostFields board={board} {...ghosts} onChange={onChange} />
     {board.demo && <div className="grid gap-field">
       <PatioRange label={tr("Início · horizontal")} min={GHOST_OFFSET.min} max={GHOST_OFFSET.max} step={10} value={board.ghostX} onEnd={end}
         onChange={ghostX => onChange({ ...board, ghostX }, `chalk-x:${gesture.current}`)} />

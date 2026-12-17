@@ -6,15 +6,13 @@ const L = loadTs('lib/pigchicken/layout.ts')
 const C = loadTs('lib/pigchicken/chalkboard.ts')
 const LEGACY = loadTs('lib/pigchicken/chalkboard-legacy.ts')
 const G = loadTs('lib/input-glyphs.ts')
+const Ghosts = loadTs('lib/pigchicken/ghosts.ts')
 const PS = loadTs('lib/pigchicken/patio-settings.ts')
 const T = loadTs('lib/pigchicken/example-training.ts')
 const SEED = loadTs('lib/pigchicken/example-seed.ts')
 
-test('the grounded brooding jump releases Jump without a directional boost and keeps Brood held', () => {
+test('the brooding jump migrates old stock instructions and keeps custom text', () => {
   const demo = C.TRAINING_DEMOS.shocking
-  assert.deepEqual(C.demoActionsAt(demo, 0.8), { down: true, jump: true })
-  assert.deepEqual(C.demoActionsAt(demo, 1.4), { down: true })
-  assert.deepEqual(C.demoActionsAt(demo, 3), { down: true })
   const previous = 'PULO CHOCANDO\nsegure [CTRL] + [SPACE]\nsolte [SPACE] com [W]\n([A] [D]: para o lado)\n[pad]  [pad:LT] + [pad:A]'
   assert.equal(C.normalizeChalkboard({ demo: 'shocking', text: `16 · ${previous}` }).text, `16 · ${demo.text}`)
   assert.equal(C.normalizeChalkboard({ demo: 'shocking', text: 'Meu próprio texto' }).text, 'Meu próprio texto')
@@ -65,23 +63,82 @@ test('picking a move writes its buttons on a board that has no text of its own',
   assert.equal(own.demo, 'fly')
 })
 
-test('a move\'s script holds its actions for each stretch and nothing past its end', () => {
-  const demo = { steps: [[0.5, ''], [0.2, 'right+jump'], [0.3, 'down+bogus']] }
-  assert.equal(C.demoLength(demo), 1)
-  assert.deepEqual(C.demoActionsAt(demo, 0.1), {})
-  assert.deepEqual(C.demoActionsAt(demo, 0.6), { right: true, jump: true })
-  assert.deepEqual(C.demoActionsAt(demo, 0.8), { down: true })
-  assert.deepEqual(C.demoActionsAt(demo, 2), {})
-  // every move only uses the chicken's movement actions and ends with nothing held (the next round starts clean)
+test('the editable factory ghost scripts reproduce every stretch of the original training demos', () => {
   for (const id of C.DEMO_IDS) {
     const d = C.TRAINING_DEMOS[id]
+    const play = Ghosts.createGhostPlayback(Ghosts.resolveGhost(undefined, id))
+    let time = 0
     for (const [s, keys] of d.steps) {
       assert.ok(s > 0, id)
       for (const k of keys.split('+').filter(Boolean)) assert.ok(C.DEMO_ACTIONS.includes(k), `${id}: ${k}`)
+      let actions
+      while (play.elapsed < time + s / 2) actions = play.advance(0.01, true, false)
+      assert.deepEqual(actions, Object.fromEntries(keys.split('+').filter(Boolean).map(key => [key, true])), id)
+      time += s
     }
     assert.equal(d.steps[d.steps.length - 1][1], '', id)
     assert.ok(d.text.split('\n').length >= 3, id)
   }
+})
+
+test('ghost steps preserve held actions and play a tap with both edges even across short steps', () => {
+  const play = Ghosts.createGhostPlayback({ ...Ghosts.newGhost(), steps: [
+    { seconds: 0.01, inputs: [{ action: 'right', mode: 'press' }, { action: 'jump', mode: 'press' }] },
+    { seconds: 0.01, inputs: [{ action: 'jump', mode: 'tap' }] },
+    { seconds: 0.01, inputs: [{ action: 'jump', mode: 'tap' }] },
+    { seconds: 0.01, inputs: [{ action: 'right', mode: 'release' }] },
+  ] })
+  const tick = () => play.advance(1 / 30, true, false)
+  assert.deepEqual(Array.from({ length: 8 }, tick), [
+    { right: true, jump: true }, { right: true }, { right: true, jump: true }, { right: true },
+    { right: true, jump: true }, { right: true }, {}, {},
+  ])
+  assert.equal(play.done, true)
+  play.reset()
+  assert.deepEqual(tick(), { right: true, jump: true })
+})
+
+test('the neutral Brood jump waits for ground and releases platform Up with Jump', () => {
+  const play = Ghosts.createGhostPlayback(Ghosts.resolveGhost(undefined, 'shocking'))
+  for (let i = 0; i < 30; i++) assert.deepEqual(play.advance(0.03, false, true), {})
+  assert.equal(play.elapsed, 0)
+  const at = time => {
+    let actions
+    while (play.elapsed < time) actions = play.advance(0.02, true, true)
+    return actions
+  }
+  assert.deepEqual(at(0.9), { down: true, jump: true, up: true })
+  assert.deepEqual(at(1.5), { down: true })
+})
+
+test('a Pátio shares its saved ghosts between Texto and Lousa, including edits and deletions', () => {
+  const base = L.emptyLayout()
+  const text = L.createElement('text', 500, 400)
+  const chalk = L.createElement('chalkboard', 600, 400, { chalkboard: { ...C.defaultChalkboard(), text: 'Meu texto' } })
+  base.elements.push(text, chalk)
+  const id = 'ghost-teste'
+  const breed = loadTs('lib/chicken/look-art.ts').LOOK_ART.BREEDS.find(b => b.klass === 'raposa').id
+  const ghost = { ...Ghosts.newGhost(), name: 'Minha raposa', text: 'Pule [SPACE]', breed, face: -1, waitForGround: true }
+  const created = L.changeLayoutGhost(base, text.id, id, ghost)
+  const both = { ...created, elements: created.elements.map(el => el.id !== chalk.id ? el : {
+    ...chalk, params: { chalkboard: C.chalkboardForDemo(chalk.params.chalkboard, id, ghost.text) },
+  }) }
+  const reopened = L.normalizeLayout(JSON.parse(JSON.stringify(L.compactLayout(both))))
+  const board = (layout, id) => layout.elements.find(el => el.id === id).params.chalkboard
+  assert.deepEqual(Ghosts.resolveGhost(reopened.ghosts, id), ghost)
+  assert.equal(board(reopened, text.id).demo, id)
+  assert.equal(board(reopened, text.id).text, ghost.text)
+  const edited = L.changeLayoutGhost(reopened, text.id, id, { ...ghost, name: 'Novo nome', text: 'Novo texto' })
+  assert.equal(board(edited, text.id).text, 'Novo texto')
+  assert.equal(board(edited, chalk.id).text, 'Meu texto')
+  const removed = L.changeLayoutGhost(edited, text.id, id, null)
+  assert.equal(board(removed, text.id).demo, '')
+  assert.equal(board(removed, chalk.id).demo, '')
+  assert.equal(board(removed, chalk.id).text, 'Meu texto')
+  assert.equal(Ghosts.resolveGhost(removed.ghosts, id), undefined)
+  const noWalk = L.normalizeLayout(L.changeLayoutGhost(reopened, text.id, 'walk', null))
+  assert.ok(!Ghosts.ghostIds(noWalk.ghosts).includes('walk'))
+  assert.ok(Ghosts.ghostIds(base.ghosts).includes('walk'))
 })
 
 test('the boards of the moves draw their keys and buttons, and a board saved with the old words gets them', () => {

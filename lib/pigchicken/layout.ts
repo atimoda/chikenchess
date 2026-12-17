@@ -41,7 +41,8 @@ import { LIGHTHOUSE_SIZE, defaultLighthouse, normalizeLighthouse, type Lighthous
 import { MATCH_BUTTON_BOX, MATCH_MANAGER_BOX, SOUL_NEST_BOX, TEAM_SIGN_BOX, defaultMatchRules, isMatchTeam, normalizeElementTeam, normalizeMatchAction, normalizeMatchRules, type ElementTeam, type MatchAction, type MatchRules } from './soul-match'
 import { GONG_BOX, JUKEBOX_BOX, MIRACAO_BOX, RESET_STONE_BOX, TEMPLE_SPOTS, VITROLA_BOX, defaultGong, defaultPlayer, normalizeGong, normalizePlayer, type GongParams, type PlayerParams } from './gong'
 import { BALUSTRADE_FLOOR, BALUSTRADE_SIZE, BUILDING_SIZE, buildingSurfaces, defaultBalustrade, defaultBuilding, normalizeBalustrade, normalizeBuilding, type BalustradeParams, type BuildingParams } from './buildings'
-import { defaultChalkboard, normalizeChalkboard, type ChalkboardParams } from './chalkboard'
+import { chalkboardForDemo, defaultChalkboard, isDemoId, normalizeChalkboard, type ChalkboardParams, type GhostId } from './chalkboard'
+import { normalizeGhostCatalog, resolveGhost, type GhostCatalog, type GhostDefinition } from './ghosts'
 import { CHEST_BOX, defaultChest, normalizeChest, type ChestParams } from './chests'
 import { DRUMKIT_BOX, GRANDPIANO_BOX, HARP_BOX, isFixedKind } from './fixed-instruments'
 import { defaultLanes, defaultSoundZone, normalizeLanes, normalizeSoundZone, normalizeSurfaceRebate, type LanesBox, type LanesParams, type SoundZoneParams, type SurfaceRebate, type ZoneBox } from './sound-zones'
@@ -184,7 +185,23 @@ export type LayoutElement = {
   params: ElementParams
 }
 // settings: the Pátio's limits (width in scenes, height up to the ceiling), from the Sun button's panel
-export type PatioLayout = { v: number; elements: LayoutElement[]; settings?: PatioSettings }
+export type PatioLayout = { v: number; elements: LayoutElement[]; settings?: PatioSettings; ghosts?: GhostCatalog }
+
+export function changeLayoutGhost(layout: PatioLayout, sourceId: string, id: GhostId, ghost: GhostDefinition | null): PatioLayout {
+  const previous = resolveGhost(layout.ghosts, id)
+  const ghosts = { ...layout.ghosts }
+  if (ghost || isDemoId(id)) ghosts[id] = ghost
+  else delete ghosts[id]
+  const elements = layout.elements.map(el => {
+    const board = el.params.chalkboard
+    if (!board || (board.demo !== id && (!ghost || el.id !== sourceId))) return el
+    const next: ChalkboardParams = ghost
+      ? chalkboardForDemo(board, id, ghost.text, (board.demo === id ? previous : resolveGhost(layout.ghosts, board.demo))?.text)
+      : { ...board, demo: '' }
+    return { ...el, params: { ...el.params, chalkboard: next } }
+  })
+  return { ...layout, ghosts: Object.keys(ghosts).length ? ghosts : undefined, elements }
+}
 
 export type ElementDef = {
   label: string; group: string
@@ -891,7 +908,12 @@ export function normalizeLayout(raw: unknown, isDefault = false): PatioLayout | 
     elements.splice(elements[0]?.id === VILLAGE_GROUND_ID ? 1 : 0, 0, ...temple)
     if (settings?.screens === undefined) settings = { ...settings, screens }
   }
-  return { v: LAYOUT_VERSION, elements, ...(settings ? { settings } : {}) }
+  const ghosts = normalizeGhostCatalog((raw as { ghosts?: unknown }).ghosts)
+  for (const el of elements) {
+    const board = el.params.chalkboard
+    if (board?.demo && !resolveGhost(ghosts, board.demo)) board.demo = ''
+  }
+  return { v: LAYOUT_VERSION, elements, ...(settings ? { settings } : {}), ...(ghosts ? { ghosts } : {}) }
 }
 
 // ---------- geometry: the turned box, its bounds and the floor of a sloped one ----------

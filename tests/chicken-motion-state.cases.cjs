@@ -347,17 +347,15 @@ test('Boneco demos drive the real movement states and never send the rig outside
 })
 
 test('training ghost superJump demo prepares with crouch+jump and launches a real super jump on jump release', t => {
-  const { TRAINING_DEMOS, demoActionsAt, demoLength } = loadTs('lib/pigchicken/chalkboard.ts')
-  const demo = TRAINING_DEMOS.superJump
+  const { createGhostPlayback, resolveGhost } = loadTs('lib/pigchicken/ghosts.ts')
+  const playback = createGhostPlayback(resolveGhost(undefined, 'superJump'))
   const { engine, tick } = jumpEngine(t, { ghost: true })
-  let elapsed = 0
-  engine.setBot(() => demoActionsAt(demo, elapsed))
+  engine.setBot(dt => playback.advance(dt, true, false))
   const startY = engine.getMotionState().y, startX = engine.getMotionState().x
   const seen = new Set()
   let minY = startY, maxX = startX
   const dt = 1 / 60
-  for (let i = 0; i < Math.ceil(demoLength(demo) / dt); i++) {
-    elapsed = i * dt
+  for (let i = 0; i < Math.ceil(playback.total / dt); i++) {
     const s = tick()
     seen.add(s.state)
     if (s.networkAnimation) seen.add(s.networkAnimation)
