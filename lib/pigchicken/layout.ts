@@ -58,6 +58,10 @@ import { msg, t } from '../i18n'
 export const LAYOUT_VERSION = 12
 // the widest world the Pátio offers (its width setting): the default layout covers it, a narrower world hides the rest
 export const LAYOUT_MAX_SCREENS = 8
+const LEGACY_REGION_SCENES = 2
+const ELEMENT_X_MIN = -2000
+const ELEMENT_X_MAX = SCENE_W * (worldScenes(LAYOUT_MAX_SCREENS) + LEGACY_REGION_SCENES)
+const ELEMENT_Y_MAX = WORLD_GROUND_Y + 200
 const FIRST_SCENE_PLATFORMS = SCENE_PLATFORMS[0]
 const TEMPLE_START_PLATFORM = FIRST_SCENE_PLATFORMS.find(p => p.x === 538)!
 const VILLAGE_START_PLATFORM = FIRST_SCENE_PLATFORMS.find(p => p.x === 1229)!
@@ -754,10 +758,10 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
   const region = depth === 0 && (e.region === 'temple' || e.region === 'village') ? e.region : undefined
   const x = region
     ? clamp(r1(num(e.x, 0)), -w / 2, SCENE_W - w / 2 - 0.1)
-    : r1(clamp(num(e.x, 0), -2000, SCENE_W * (worldScenes(LAYOUT_MAX_SCREENS) + LEGACY_REGION_SCENES)))
+    : r1(clamp(num(e.x, 0), ELEMENT_X_MIN, ELEMENT_X_MAX))
   return {
     id, kind, ...(region ? { region } : {}),
-    x, y: r1(clamp(num(e.y, 0), PATIO_LOWEST_TOP, WORLD_GROUND_Y + 200)),
+    x, y: r1(clamp(num(e.y, 0), PATIO_LOWEST_TOP, ELEMENT_Y_MAX)),
     w, h, rot, layer, locked: !!e.locked,
     solid: depth > 0 ? false : kind === 'house' || kind === 'trampoline' ? true : kind === 'tree' || kind === 'dome' || d.entity || music ? false : typeof e.solid === 'boolean' ? e.solid : d.solid,
     shots: flat ? false : typeof e.shots === 'boolean' ? e.shots : d.shots,
@@ -952,11 +956,32 @@ export function elementsInWorld(layout: PatioLayout, screens: number) {
 }
 
 // where an element moved or put in the editor is kept: its world x, its centre inside the world
+const rightmostElementX = (el: LayoutElement, screens: number) => worldEnd(screens) - 0.1 - el.w / 2
 export function storeElementPosition(el: LayoutElement, screens: number): LayoutElement {
   const { region: _r, ...rest } = el
   if (el.depth) return rest
-  const cx = Math.min(el.x + el.w / 2, worldEnd(screens) - 0.1)
-  return { ...rest, x: cx - el.w / 2 }
+  return { ...rest, x: Math.min(el.x, rightmostElementX(el, screens)) }
+}
+
+export function moveLayoutElements(elements: LayoutElement[], origins: ReadonlyMap<string, Pick<LayoutElement, 'x' | 'y'>>, offset: { x: number; y: number }, screens: number): LayoutElement[] {
+  let minX = -Infinity, maxX = Infinity, minY = -Infinity, maxY = Infinity
+  for (const el of elements) {
+    const origin = origins.get(el.id)
+    if (!origin || el.locked) continue
+    const right = el.depth ? ELEMENT_X_MAX : Math.min(ELEMENT_X_MAX, rightmostElementX(el, screens))
+    minX = Math.max(minX, ELEMENT_X_MIN - origin.x)
+    maxX = Math.min(maxX, r1(right) - origin.x)
+    minY = Math.max(minY, PATIO_LOWEST_TOP - origin.y)
+    maxY = Math.min(maxY, ELEMENT_Y_MAX - origin.y)
+  }
+  // Stop the whole selection at the first limit so nothing slides closer to its neighbours.
+  const dx = r1(clamp(offset.x, minX, maxX)), dy = r1(clamp(offset.y, minY, maxY))
+  return elements.map(el => {
+    const origin = origins.get(el.id)
+    if (!origin || el.locked) return el
+    const { region: _region, ...rest } = el
+    return { ...rest, x: r1(origin.x + dx), y: r1(origin.y + dy) }
+  })
 }
 
 // ---------- v11: the Templo's and the Vila's elements leave their scenes ----------
@@ -967,7 +992,6 @@ export function storeElementPosition(el: LayoutElement, screens: number): Layout
 // - (legacy: true) the Parquinho's elements past its end, which a narrower width hid, move by the Templo's and the
 //   Vila's two scenes, so they stay hidden (instead of turning up on the Templo and the Vila) and keep their order.
 // Changes `elements` in place; true when anything moved.
-const LEGACY_REGION_SCENES = 2
 function legacyOrigin(region: LayoutElement['region'], screens: number) {
   return region === 'village' ? villageScene(screens) * SCENE_W : region === 'temple' ? templeScene(screens) * SCENE_W : 0
 }

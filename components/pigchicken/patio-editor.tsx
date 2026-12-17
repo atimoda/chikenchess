@@ -17,8 +17,8 @@ import { isFreeBlock, isSpawnPortal, rebalanceSpawnPortals, setSpawnChance, spaw
 import { cn } from "@/lib/utils"
 import {
   ELEMENT_DEFS, HARD_KINDS, HORDE_BUTTONS, canHaveDepth, isChalkElement, isMusicElement, isPowerElement, isSurfaceElement, defaultParams, HORDE_BUTTON_LABELS, isSpawnButton, LAYERS, LAYER_HINTS, LAYER_LABELS, createElement, elementBounds, elementsInWorld, layoutFloorBelow, occludesColliders,
-  normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout, isMatchElement } from "@/lib/pigchicken/layout"
-import { copyEditorElements, deleteEditorElements } from "@/lib/pigchicken/editor-elements"
+  moveLayoutElements, normalizeElement, settleLayoutInWorld, storeElementPosition, createPortalPair, elementLabel, LAYOUT_MAX_ELEMENTS, portalPartner, type ElementKind, type ElementParams, type HordeButton, type LayoutElement, type PatioLayout, isMatchElement } from "@/lib/pigchicken/layout"
+import { copyEditorElements, deleteEditorElements, editorHitOrder } from "@/lib/pigchicken/editor-elements"
 import { isFixedKind } from "@/lib/pigchicken/fixed-instruments"
 import { DUMMY_HP_RANGE } from "@/lib/pigchicken/dummies"
 import { TRAMPOLINE_ANGLE, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline"
@@ -93,7 +93,7 @@ const HISTORY_MAX = 80
 type Draft = { kind: "house"; value: HouseParams } | { kind: "tree"; value: TreeParams }
 type Change = (next: PatioLayout) => void
 // sx/sy: where the press began on the screen; wx/wy: the world point under it then; x/y/shift: the pointer now
-type Gesture = { kind: "move" | "copy" | "resize" | "rotate" | "fineRotate"; step: string; turns?: Map<string, number>; id: string; pointer: number; sx: number; sy: number; wx: number; wy: number; x: number; y: number; shift: boolean; start: LayoutElement; corner?: [number, number]; moved: boolean }
+type Gesture = { kind: "move" | "copy" | "resize" | "rotate" | "fineRotate"; step: string; origins?: ReadonlyMap<string, Offset>; turns?: Map<string, number>; id: string; pointer: number; sx: number; sy: number; wx: number; wy: number; x: number; y: number; shift: boolean; start: LayoutElement; corner?: [number, number]; moved: boolean }
 type Handle = Exclude<Gesture["kind"], "copy">
 type Offset = { x: number; y: number }
 
@@ -129,10 +129,10 @@ function useHistory(layout: PatioLayout, onChange: Change) {
 const replaceEl = (layout: PatioLayout, el: LayoutElement): PatioLayout => ({ ...layout, elements: layout.elements.map(e => (e.id === el.id ? el : e)) })
 const rad = (deg: number) => (deg * Math.PI) / 180
 const snap45 = (deg: number) => ((Math.round(deg / 45) * 45) % 360 + 360) % 360
-const dragPoint = (x: number, y: number, copy?: LayoutElement) => {
+const dragPoint = (x: number, y: number, anchor?: LayoutElement) => {
   const point = screenToWorld(x, y)
-  if (!copy?.depth) return point
-  const offset = depthOffset(copy.depth, !!copy.backdrop)
+  if (!anchor?.depth) return point
+  const offset = depthOffset(anchor.depth, !!anchor.backdrop)
   return { x: point.x - offset.x, y: point.y - offset.y }
 }
 const moveOffset = (g: Gesture, point: Offset): Offset => {
@@ -181,7 +181,8 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
   // every change lets the elements with gravity fall onto what is under them
   const commit = useCallback((next: PatioLayout, step?: string) => {
     const g = gesture.current
-    const skip = g?.moved ? (g.turns ? new Set(g.turns.keys()) : g.id) : null
+    const group = g?.origins ?? g?.turns
+    const skip = g?.moved ? (group ? new Set(group.keys()) : g.id) : null
     history.commit(settleLayoutInWorld(next, screens, skip), step)
   }, [history.commit, screens])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -190,6 +191,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
   const layoutRef = useRef(layout)
   layoutRef.current = layout
   const shown = useMemo(() => elementsInWorld(layout, screens), [layout, screens])
+  const hitElements = useMemo(() => editorHitOrder(shown), [shown])
   const sel = shown.find(e => e.id === selected) ?? null
   const selection = shown.filter(el => selectedIds.includes(el.id))
   const unlocked = selection.filter(el => !el.locked)
@@ -406,9 +408,10 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
   const through = useCallback((el: LayoutElement, x: number, y: number) => {
     if (!el.locked || (linkingRef.current && el.id !== selectedRef.current && layoutRef.current.elements.find(e => e.id === selectedRef.current)?.kind === el.kind)) return el
     for (const n of document.elementsFromPoint(x, y)) {
-      const id = n.getAttribute("data-patio-hit")
-      if (!id || id === el.id || n.hasAttribute("data-locked")) continue
-      const hit = layoutRef.current.elements.find(e => e.id === id)
+      const box = n.closest("[data-patio-hit]")
+      const id = box?.getAttribute("data-patio-hit")
+      if (!id || id === el.id || box?.hasAttribute("data-locked")) continue
+      const hit = layoutRef.current.elements.find(e => e.id === id && !e.locked)
       if (hit) return hit
     }
     return el
@@ -449,12 +452,13 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     const group = inSelection ? currentSelection() : [el]
     const turns = turning ? new Map(group.filter(item => !item.locked && ELEMENT_DEFS[item.kind].rotatable).map(item => [item.id, item.rot])) : undefined
     if (turns ? !turns.size : el.locked || (copying && el.kind === "entry")) return
+    const origins = kind === "move" ? new Map(group.filter(item => !item.locked).map(item => [item.id, { x: item.x, y: item.y }])) : undefined
     if (copying) {
       const sources = group.filter(item => !item.locked && item.kind !== "entry")
       copySources.current = sources
     }
-    const w = dragPoint(e.clientX, e.clientY, copying || turning ? el : undefined)
-    gesture.current = { kind, step: `element:${++gestureNumber.current}`, turns, id: el.id, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, wx: w.x, wy: w.y, x: e.clientX, y: e.clientY, shift: e.shiftKey, start: el, corner, moved: false }
+    const w = dragPoint(e.clientX, e.clientY, kind === "resize" ? undefined : el)
+    gesture.current = { kind, step: `element:${++gestureNumber.current}`, origins, turns, id: el.id, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, wx: w.x, wy: w.y, x: e.clientX, y: e.clientY, shift: e.shiftKey, start: el, corner, moved: false }
     const capture = copying ? worldRef.current : e.currentTarget
     capture?.setPointerCapture(e.pointerId)
   }
@@ -473,11 +477,14 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     if (!g.moved && !dragged(g, g.x, g.y)) return
     g.moved = true
     const s = g.start, step = g.step
-    const p = dragPoint(g.x, g.y, g.kind === "copy" || g.turns ? s : undefined)
-    if (g.kind === "move" || g.kind === "copy") {
-      const offset = moveOffset(g, p)
-      if (g.kind === "copy") setCopyPreview({ sources: copySources.current, offset })
-      else update({ ...s, x: s.x + offset.x, y: s.y + offset.y }, step)
+    const p = dragPoint(g.x, g.y, g.kind === "resize" ? undefined : s)
+    if (g.kind === "copy") {
+      setCopyPreview({ sources: copySources.current, offset: moveOffset(g, p) })
+      return
+    }
+    if (g.origins) {
+      const current = layoutRef.current
+      commit({ ...current, elements: moveLayoutElements(current.elements, g.origins, moveOffset(g, p), screens) }, step)
       return
     }
     if (g.turns) {
@@ -531,7 +538,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
       duplicate(sources, moveOffset(g, dragPoint(e.clientX, e.clientY, g.start)))
       return
     }
-    if (e.type === "lostpointercapture") return
+    if (e.type === "lostpointercapture" && g.kind !== "move") return
     gesture.current = null
     // Apply the release coordinates even if a fast final pointer move was coalesced.
     if (g.kind === "move" && e.type === "pointerup" && (g.moved || dragged(g, e.clientX, e.clientY))) {
@@ -615,7 +622,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
         <div ref={worldRef} className="absolute left-0 top-0" style={{ width, height: WORLD_GROUND_Y }}
           onPointerMove={e => { if (e.target === e.currentTarget) onMove(e) }}
           onPointerUp={onUp} onPointerCancel={onUp} onLostPointerCapture={onUp}>
-          {[...shown.filter(e => isMusicElement(e.kind)), ...shown.filter(e => !isMusicElement(e.kind))].map(el => {
+          {hitElements.map(el => {
             const link = linking && sel && el.id !== sel.id && el.kind === sel.kind ? (wired.has(el.id) ? "on" : "can") : undefined
             const box = <HitBox key={el.id} el={el} selected={selectedIds.includes(el.id)} link={link} begin={begin} onMove={onMove} onUp={onUp} edit={edit} through={through} peek={peek} />
             // in a parallax depth its handle slides with it
@@ -704,7 +711,7 @@ const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, e
       data-locked={el.locked || undefined}
       data-link={link}
       aria-label={elementLabel(el)}
-      className={cn("pointer-events-auto absolute touch-none", (el.kind === "portal" || el.kind === "entry" || el.kind === "spawn") && "z-[1]")}
+      className="pointer-events-auto absolute touch-none"
       style={{ left: el.x, top: el.y, width: el.w, height: el.h, transform: el.rot ? `rotate(${el.rot}deg)` : undefined }}
       onPointerDown={begin("move", el)}
       onPointerMove={e => { onMove(e); if (el.locked) peek(el, e) }}

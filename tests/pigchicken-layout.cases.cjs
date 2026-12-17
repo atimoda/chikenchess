@@ -225,6 +225,41 @@ test('batch editor operations preserve one portal pair, protected elements and t
   assert.equal(deleteEditorElements(protectedPair, protectedPair), protectedPair)
 })
 
+test('dragging a selection translates its original positions together and stops the group at the world edge', () => {
+  const screens = 2, width = L.worldEnd(screens)
+  const a = L.createElement('platform', 300, 400)
+  const b = L.createElement('platform', width - 30, 440)
+  const c = L.createElement('rack', 440, 500, { item: 'pistol' })
+  const locked = { ...L.createElement('platform', 500, 400), locked: true }
+  const other = L.createElement('platform', 620, 700)
+  const originals = [a, b, c, locked, other]
+  const origins = new Map([a, b, c, locked].map(el => [el.id, { x: el.x, y: el.y }]))
+  const first = L.moveLayoutElements(originals, origins, { x: 12.1, y: 20 }, screens)
+  const second = L.moveLayoutElements(first, origins, { x: 250, y: -35 }, screens)
+  const deltaX = L.storeElementPosition({ ...b, x: b.x + 250 }, screens).x - b.x
+  for (const [i, original] of [a, b, c].entries()) {
+    assert.equal(first[i].x, Math.round((original.x + 12.1) * 10) / 10)
+    assert.equal(first[i].y, original.y + 20)
+    assert.equal(second[i].x, Math.round((original.x + deltaX) * 10) / 10)
+    assert.equal(second[i].y, original.y - 35)
+  }
+  assert.equal(second[3], locked)
+  assert.equal(second[4], other)
+  const falling = { v: L.LAYOUT_VERSION, elements: second.slice(0, 3).map(el => ({ ...el, gravity: true })) }
+  assert.equal(L.settleLayoutInWorld(falling, screens, new Set(origins.keys())), falling)
+  assert.ok(L.settleLayoutInWorld(falling, screens).elements.every((el, i) => el.y > falling.elements[i].y))
+})
+
+test('editor hit order follows layers, keeping the drawing order within a layer', () => {
+  const { editorHitOrder } = loadTs('lib/pigchicken/editor-elements.ts')
+  const front = { ...L.createElement('platform', 300, 500), layer: 'front', locked: true }
+  const behind = { ...L.createElement('platform', 300, 500), layer: 'back' }
+  const scene = L.createElement('platform', 300, 500)
+  const actor = L.createElement('rack', 300, 500, { item: 'pistol' })
+  const sceneOnTop = L.createElement('platform', 300, 500)
+  assert.deepEqual(editorHitOrder([front, actor, scene, behind, sceneOnTop]), [behind, scene, sceneOnTop, actor, front])
+})
+
 test('a legacy default gains the demo once, at the world x it had, and it stays there at every width', () => {
   const raw = { v: 2, elements: [{ id: 'kept', kind: 'platform', x: 200 }] }
   const personal = L.normalizeLayout(raw)
