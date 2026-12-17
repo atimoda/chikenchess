@@ -148,6 +148,7 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
         const engine = createChickenEngine(wrap, { groundHeight, fixedScale: true })
         engine.setGame({ gameMode: true })
         const tag = document.createElement("div")
+        tag.dataset.patioNetTag = ""
         tag.dataset.patioPid = String(p.pid)
         tag.dataset.patioSlot = String(slot)
         tag.className = "pointer-events-none fixed left-0 top-0 z-[203] whitespace-nowrap rounded-full border-2 bg-black/60 px-2 py-0.5 font-mono text-[11px] font-bold text-white"
@@ -156,7 +157,11 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
         engine.setRemote(() => {
           const c = remoteChicken(entry.pid, entry.slot)
           if (!c) return null
-          if (!entry.seen) { entry.seen = true; wrap.style.visibility = "visible"; tag.style.visibility = "visible" }
+          if (!entry.seen) {
+            entry.seen = true
+            wrap.dataset.patioReady = tag.dataset.patioReady = ""
+            wrap.style.visibility = tag.style.visibility = "visible"
+          }
           // where she aims: the item in her hand turns with it (without one, the way she faces) and so do her eyes
           const now = performance.now(), dt = Math.min(0.1, (now - entry.at) / 1000)
           entry.at = now
@@ -269,7 +274,6 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
           else { r.engine.setSpecies(undefined); r.engine.setArt(null) }
         }
         r.engine.setMeter(r.baby && !small ? r.baby.bar : null)
-        r.wrap.dataset.patioReady = r.tag.dataset.patioReady = ""
         // inside a house no one of this screen is in: the façade hides her and her name. Outside while the first
         // player of this screen is inside a house: out of sight too (houseRoomsStore.netHidden)
         const housed = houseRoomsStore.netHidden(r.pid, r.slot)

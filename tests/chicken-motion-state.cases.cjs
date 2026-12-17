@@ -91,6 +91,15 @@ function jumpEngine(t, options = {}) {
   return { engine, tick, key: engine.setVirtual, transforms }
 }
 
+test('resizing the Pátio viewport keeps a player outside the crop in the same place', t => {
+  const { engine, tick } = jumpEngine(t)
+  engine.setBounds({ lo: -950, hi: 4200 })
+  engine.placeAt(1400, engine.getMotionState().groundY, 1)
+  window.innerWidth = 490
+  window.dispatchEvent(new Event('resize'))
+  assert.equal(tick().x, 1400)
+})
+
 test('super jump walks while held, launches once on release with fixed force and jumps immediately in mid-air', t => {
   const { tick, key } = jumpEngine(t)
   key('crouch', true); key('right', true)

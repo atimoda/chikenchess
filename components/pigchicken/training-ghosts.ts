@@ -64,6 +64,7 @@ export function createTrainingGhosts(host: HTMLElement) {
           if (!near) continue
           const div = document.createElement("div")
           div.dataset.trainingGhost = el.id
+          if (roomId) div.dataset.patioGhostRoom = roomId
           div.style.cssText = "position:absolute;inset:0;pointer-events:none;opacity:0;filter:grayscale(1) brightness(2.5)"
           host.appendChild(div)
           const eng = createChickenEngine(div, { groundHeight: stageHeight() - WORLD_GROUND_Y - f.camY, fixedScale: true, ghost: true })

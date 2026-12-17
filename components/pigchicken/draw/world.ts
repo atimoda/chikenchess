@@ -69,12 +69,13 @@ export const grabLabel = (c: ChickenControls, devices: readonly InputDeviceId[] 
 export const groupBindLabels = (c: ChickenControls, devices: readonly InputDeviceId[] | null) =>
   (["nextInstrument", "nextWeapon", "nextUtility"] as const).map(a => bindLabel(c, devices, a).toUpperCase() || null)
 // glow: Configurações do Pátio → Brilho dos itens, over every item lying on the floor (in its group's color)
-export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, shows = houseRoomsStore.shows) {
+export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows) {
   const visible = (x: number, y: number, w = 160, h = 240) => intersectsView({ x: x - w / 2, y: y - h, w, h }, view, 32)
   const X = (x: number) => x - camX
   const t = performance.now() / 1000
   const floorY = combat.targets.find(t => t.kind === "dummy")?.y ?? WORLD_GROUND_Y
   // what lies inside a house shows only while that house is open on this screen (or in the Modo editor)
+  const shows = roomVisible ?? houseRoomsStore.shows
   drawPieces(ctx, combat.enemyEffects, camX, visible)
   drawRemains(ctx, combat.enemyEffects, camX, visible)
   combat.racks.forEach(r => {
@@ -136,7 +137,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     ctx.restore()
   })
   combat.thrown.forEach(o => {
-    if (!visible(o.x, o.y + 80)) return
+    if (!visible(o.x, o.y + 80) || (roomVisible && !roomVisible(o.room?.id))) return
     ctx.save(); ctx.translate(X(o.x), o.y); ctx.rotate(o.angle); drawItem(ctx, o.owned.item, 64, 34); ctx.restore()
   })
   combat.critters.forEach(c => { if (!visible(c.x, c.y + 60)) return; if (c.kind === "bird") drawBird(ctx, c, X(c.x)); else drawPerson(ctx, c, X(c.x)) })
@@ -177,6 +178,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   drawSpray(ctx, combat.enemyEffects, camX, visible)
   const pulse = Math.pow(1 - combat.music.beatPhase, 3)
   combat.bullets.forEach(b => {
+    if (roomVisible && !roomVisible(b.room?.id)) return
     if (b.hold) drawHoldTrail(ctx, b, X, t)
     if (!visible(b.x, b.y + 100, Math.max(200, b.size * 2 + 64))) return
     const len = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / len, uy = b.vy / len, x = X(b.x)

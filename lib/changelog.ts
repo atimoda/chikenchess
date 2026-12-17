@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.32.0',
     date: '16/12/2026',
-    title: 'Lobbies com observadores, partidas online contra bot, domos geodésicos no Pátio e gravação de vídeo local',
+    title: 'Lobbies com observadores, partidas online contra bot, domos e tela dividida no Pátio, e gravação de vídeo local',
     groups: [
       { title: 'Lobby de ChickenChess', items: [
         'Mais pessoas podem entrar no lobby. O anfitrião escolhe Brancas, Pretas ou Observador na lista e pode remover pessoas ou o bot.',
@@ -15,6 +15,9 @@ const RECENT = [
         'Observadores acompanham o tabuleiro e podem ouvir a música da partida ao vivo, inclusive quando uma das vagas é do bot.',
         'Na coluna do dado, o check verde indica quem está pronto. O anfitrião pode usar o X ali para remover o bot ou confirmar a remoção de outro jogador.',
         'O anfitrião pode escolher o kit do bot. As primeiras opções são Aleatório e Igual ao seu, que vem selecionada ao inserir o bot.',
+      ] },
+      { title: 'Pátio · Câmera', items: [
+        'Dois jogadores locais ganham câmeras próprias quando se afastam demais ou ficam em lados diferentes de uma casa ou domo. A tela volta a se unir quando os dois podem compartilhar a mesma vista. Desligue Tela dividida dinâmica em Ajustes para usar só a câmera do jogador 1.',
       ] },
       { title: 'Pátio · Modo editor', items: [
         'Monte domos geodésicos com uma ou duas portas redondas ou arredondadas em posições ajustáveis. Na prévia da frente, selecione as janelas para aplicar a segunda cor e transparência ou ajuste os ângulos pelos vértices.',
@@ -120,7 +123,7 @@ const RECENT = [
         'No painel Playgrounds, o botão de criação foi renomeado para “Criar novo Playground” com largura ajustada ao rótulo; os filtros das divisórias (Destaques, Favoritos e Salvos) passaram para a mesma linha do título, visíveis apenas quando expandidas e sem o botão verde de próximo item; e a listagem dos Pátios virou uma lista limpa sem caixas/bordas, separada por linhas divisórias.',
       ] },
       { title: 'Pátio: Parquinho e Peso dos bonecos', items: [
-        'Novo grupo Parquinho no Modo editor com quatro brinquedos dinâmicos e redimensionáveis: Balanço (configurável de 1 a 4 assentos, padrão 2), Gangorra, Escorregador e Trepa-trepa (formatos Ponte reta, Arco e Escada em pirâmide), todos com escolha de cor e sincronizados em todos os modos do Pátio (local, tela dividida e online).',
+        'Novo grupo Parquinho no Modo editor com quatro brinquedos dinâmicos e redimensionáveis: Balanço (configurável de 1 a 4 assentos, padrão 2), Gangorra, Escorregador e Trepa-trepa (formatos Ponte reta, Arco e Escada em pirâmide), todos com escolha de cor e sincronizados no Pátio local e online.',
         'No Balanço, subir em pé empurra o assento na direção da caminhada; apertar Usar (E) senta e fixa o boneco para embalar com esquerda e direita — acumulando inércia gradualmente até conseguir dar giros completos de 360° em torno da barra e pular lançado com o embalo.',
         'Novo parâmetro Peso (kg) por classe de boneco em Ajustes → Movimento (Pintinho/Kids 5 kg, Galinha 20 kg, Raposa 24 kg, Humano 50 kg e Porco 80 kg): na Gangorra, o lado mais pesado desce mais rápido, pode catapultar bonecos mais leves na ponta oposta e permanece caído do lado em que parou quando vazia; no Balanço, altera a inércia e a força do passo.',
         'No Escorregador, qualquer boneco sobe pela escada e acelera automaticamente pela calha curva em pose de escorregão (com freio ao segurar contra e boost ao agachar/chocar); no Trepa-trepa, dá para subir pelas escadas laterais, andar sobre as barras e se pendurar por baixo delas.',

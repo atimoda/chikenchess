@@ -983,13 +983,6 @@ export function ChickenPatio() {
           {CAMERA_MODES.map(m => <option key={m.value} value={m.value}>{t(m.label)}</option>)}
         </StepSelect>
       </label>
-      <label className="flex items-center justify-between gap-3 text-xs">
-        <span className={cn("flex items-center gap-1", pqReset("splitScreen").changed && "text-amber-300")}>
-          {pqReset("splitScreen").changed && <ResetArrow label={t("Tela dividida dinâmica")} onReset={pqReset("splitScreen").onReset} />}
-          {t("Tela dividida dinâmica")}
-        </span>
-        <input type="checkbox" checked={pq.splitScreen} onChange={e => setPqValue("splitScreen", e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />
-      </label>
       <PqRange {...pqReset("deadband")} label={t("Folga da câmera")} unit="px" min={0} max={400} step={10} value={pq.deadband} onChange={v => setPqValue("deadband", v)} hint={t("Quanto ela anda a partir do centro antes da câmera seguir")} />
       <PqRange {...pqReset("lag")} label={t("Velocidade da câmera")} unit="" min={1} max={20} step={1} value={pq.lag} onChange={v => setPqValue("lag", v)} />
       <PqRange {...pqReset("lookAhead")} label={t("Desvio da tela de acordo com o lado")} unit="px" min={0} max={500} step={10} value={pq.lookAhead} onChange={v => setPqValue("lookAhead", v)} hint={t("Quanto a tela se desloca para o lado em que ela está olhando (câmera seguindo; 0 deixa ela no centro)")} />
@@ -1002,7 +995,7 @@ export function ChickenPatio() {
       {/* the camera's own fields (Ajustes keeps its own: Notas no ritmo, tambores, Debug) */}
       <SaveToGameButton part="camera" save={() => saveDefaultCamera(pq)} className="justify-end"
         patio={patioSaveOf("camera", parquinhoDefaultsFile(DEFAULT_PARQUINHO), parquinhoDefaultsFile(pq))}
-        onRevert={() => { const next = { ...DEFAULT_PARQUINHO, debug: pq.debug, quantize: pq.quantize, ammoAround: pq.ammoAround, ammoHud: pq.ammoHud }; setPq(next); saveParquinho(next) }} />
+        onRevert={() => { const next = { ...DEFAULT_PARQUINHO, debug: pq.debug, quantize: pq.quantize, splitScreen: pq.splitScreen, ammoAround: pq.ammoAround, ammoHud: pq.ammoHud }; setPq(next); saveParquinho(next) }} />
       </LockedFieldset>
       </div>
     </FloatingPanel>
@@ -1064,12 +1057,17 @@ export function ChickenPatio() {
     { key: "character", label: t("Personagem"), title: t("Personagem"), icon: User, open: panelOpen, setOpen: setPanelOpen,
       panel: characterPanel },
   ]
-  const foregroundProps = { screens, elements: gameElements, editing, sky: patio?.layout.settings?.sky }
+  const foregroundProps = { screens, elements: patio?.layout.elements ?? NO_ELEMENTS, editing, sky: patio?.layout.settings?.sky }
   const worldProps = {
-    ...foregroundProps, debug: pq.debug, worldTop, groundHeight, backdrop: patioLayers.layers.backdrop / 100,
+    ...foregroundProps, elements: gameElements, debug: pq.debug, worldTop, groundHeight, backdrop: patioLayers.layers.backdrop / 100,
     mountains: patio?.layout.settings?.mountains, forest: patio?.layout.settings?.forest, skyline: patio?.layout.settings?.skyline,
     clouds: patio?.layout.settings?.clouds, snowfall: patio?.layout.settings?.snowfall, seagulls: patio?.layout.settings?.seagulls,
     aurora: patio?.layout.settings?.aurora, temple: patioTemple(patio?.layout.settings), zoomMin: patioZoom(patio?.layout.settings).min,
+  }
+  const zonesViewProps = {
+    elements: useMemo(() => elementsInWorld({ v: 1, elements: foregroundProps.elements }, screens), [foregroundProps.elements, screens]), screens,
+    sceneZones: patio?.layout.settings?.sceneZones, sceneEdges: patio?.layout.settings?.sceneEdges,
+    sceneMusic: patioSceneMusic(patio?.layout.settings), editable: false, opacity: patioLayers.layers.zones / 100,
   }
   const mineViewProps = {
     pass: !!mineParams?.pass, engine, extras: extraEngines, width: worldScenes(screens) * SCENE_W,
@@ -1204,14 +1202,16 @@ export function ChickenPatio() {
       {mode === "online" && <OnlineChickens own={() => (engine ? [engine, ...others.map(p => extraEngines.current.get(p.id)).filter((e): e is ChickenEngine => !!e)] : [])} groundHeight={groundHeight} onSpeakers={setSpeakers} chicks={chickEngines} netChicks={netChicks} />}
       <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} edgePad={edgePad} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} trainingSpawns={trainingSpawns} equipRequest={isAdmin ? equipRequest : undefined} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} splitView={splitView} splitPartner={splitPartner} onSplit={setSplitPlayer} />
       {/* the trees in front of her (half see-through) */}
-      <ParquinhoForeground screens={screens} fgRef={fgRef} elements={patio?.layout.elements ?? NO_ELEMENTS} editing={editing} sky={patio?.layout.settings?.sky} />
+      <RoomCamera.Provider value={splitPlayer ? "p1" : null}>
+        <ParquinhoForeground {...foregroundProps} fgRef={fgRef} />
+      </RoomCamera.Provider>
       <Fireflies fireflies={patioFireflies(patio?.layout.settings)} editing={editing} />
       {(editorOn || editActive) && patio && access.canEdit && <PatioEditor palette={editorOn} layout={patio.layout} screens={screens} onChange={changeLayout} onClose={() => setEditorOn(false)} active={editActive} onActive={setEditActive} onSpawnEnemy={(kind, x, y) => trainingSpawns.current.push({ kind, x, y })}
         me={meId ?? deviceId()} signedIn={!!meId} soundLayer={patioLayers.layers.zones / 100} onSoundLayer={() => patioLayers.set({ zones: patioLayers.layers.zones ? 0 : 33 })}
         onSoundLevel={zones => patioLayers.set({ zones })} shortcuts={editorTabs} />}
       {/* the "Zonas sonoras" layer outside the editor: only shown, the tags do not change anything */}
       {patioLayers.layers.zones > 0 && !(editing && patio && access.canEdit) && (
-        <MusicZonesLayer elements={elementsInWorld({ v: 1, elements: patio?.layout.elements ?? [] }, screens)} screens={screens} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} editable={false} opacity={patioLayers.layers.zones / 100}
+        <MusicZonesLayer {...zonesViewProps}
           onSlam={patio && access.canEdit ? (scene, zone) => {
             const settings = { ...patio.layout.settings, sceneZones: withSceneZone(patio.layout.settings?.sceneZones, scene, zone) }
             if (!settings.sceneZones) delete settings.sceneZones
@@ -1221,6 +1221,17 @@ export function ChickenPatio() {
             const next = new Map(changes.map(c => [c.el.id, c.zone]))
             changeLayout({ ...patio.layout, elements: patio.layout.elements.map(e => (next.has(e.id) ? { ...e, params: { ...e.params, zone: next.get(e.id)! } } : e)) })
           } : undefined} />
+      )}
+      {splitPlayer && (
+        <RoomCamera.Provider value={splitPlayer}>
+          <PatioSplitView view={splitView} world={splitWorldRef}>
+            <ParquinhoWorld {...worldProps} worldRef={splitWorldRef} secondary />
+            <MineGridLayer {...mineViewProps} worldRef={splitWorldRef} player={splitPlayer} />
+            <ParquinhoForeground {...foregroundProps} />
+            {patioLayers.layers.zones > 0 && <MusicZonesLayer {...zonesViewProps} />}
+            <Fireflies fireflies={patioFireflies(patio?.layout.settings)} />
+          </PatioSplitView>
+        </RoomCamera.Provider>
       )}
       {/* a match of a Mesa de chickenchess, over the Pátio */}
       <PatioChess />
@@ -1264,6 +1275,13 @@ export function ChickenPatio() {
             <button type="button" aria-label={t("Fechar")} onClick={() => setTuningOpen(false)} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-field overflow-y-auto px-4 pb-4">
+            <label className="flex items-center justify-between gap-3 text-xs">
+              <span className={cn("flex items-center gap-1", pqReset("splitScreen").changed && "text-amber-300")}>
+                {pqReset("splitScreen").changed && <ResetArrow label={t("Tela dividida dinâmica")} onReset={pqReset("splitScreen").onReset} />}
+                {t("Tela dividida dinâmica")}
+              </span>
+              <input type="checkbox" checked={pq.splitScreen} disabled={tuningLocked()} onChange={e => setPqValue("splitScreen", e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />
+            </label>
             <label className="flex items-center justify-between gap-3 text-xs"><span>{t("Notas no ritmo (quantizar)")}</span><input type="checkbox" checked={pq.quantize} onChange={e => setPqValue("quantize", e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" /></label>
             <div className="flex flex-col gap-1.5 text-xs">
               <span>{t("Tambores e pentes")}</span>
@@ -1281,8 +1299,8 @@ export function ChickenPatio() {
               onRevert={() => {
                 resetRecordingPreferences()
                 setPq(prev => {
-                  const { debug, quantize, ammoAround, ammoHud } = DEFAULT_PARQUINHO
-                  const next = { ...prev, debug, quantize, ammoAround, ammoHud }
+                  const { debug, quantize, splitScreen, ammoAround, ammoHud } = DEFAULT_PARQUINHO
+                  const next = { ...prev, debug, quantize, splitScreen, ammoAround, ammoHud }
                   saveParquinho(next)
                   return next
                 })

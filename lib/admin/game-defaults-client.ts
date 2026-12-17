@@ -45,6 +45,10 @@ export async function withSaveConfirm<T>(confirm: ConfirmSave, run: () => Promis
 const ITEM_KEY_LABEL: Record<string, string> = Object.fromEntries(ITEM_PARAM_META.map(m => [m.key, m.label]))
 const CLASS_WORD: Record<string, string> = { pig: 'Pig', fox: 'Ken', hum: 'Humano' }
 const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unknown; label?: (path: string[]) => string }>> = {
+  camera: {
+    read: file => parquinhoDefaultsFile(parquinhoOver(file)),
+    label: path => path[0] === 'splitScreen' ? 'Tela dividida dinâmica' : path.join(' › '),
+  },
   items: {
     read: file => itemsDefaultsFile(itemsOver(file)),
     label: ([id, key, cls, sub]) => [DEFAULT_ITEMS[id as ItemId]?.name ?? id,
@@ -121,13 +125,15 @@ export const saveDefaultPatioSettings = (settings: PatioSettings | undefined, sc
 /** Writes these layers as the Camadas panel's defaults. */
 export const saveDefaultPatioLayers = (layers: PatioLayers) => savePatioPart('layers', layers)
 // the file's `camera` is shared by two panels: each writes only its own fields and keeps the other's as they are
-const fileQuantize = (camera: unknown) => parquinhoOver(camera).quantize
-/** Writes these settings as the Câmera de Mira panel's defaults (Notas no ritmo stays as the file has it: Ajustes'). */
+/** Writes these settings as the Câmera de Mira panel's defaults, keeping the Ajustes fields. */
 export const saveDefaultCamera = (settings: ParquinhoSettings) =>
-  savePatioPart('camera', (camera: unknown) => parquinhoDefaultsFile({ ...settings, quantize: fileQuantize(camera) }))
-/** Writes the Ajustes panel's default (Notas no ritmo) and keeps the Câmera de Mira's fields as the file has them. */
+  savePatioPart('camera', (camera: unknown) => {
+    const { quantize, splitScreen } = parquinhoOver(camera)
+    return parquinhoDefaultsFile({ ...settings, quantize, splitScreen })
+  })
+/** Writes the Ajustes panel's defaults and keeps the Câmera de Mira's fields as the file has them. */
 export const saveDefaultTuning = (settings: ParquinhoSettings) =>
-  savePatioPart('camera', (camera: unknown) => parquinhoDefaultsFile({ ...parquinhoOver(camera), quantize: settings.quantize }))
+  savePatioPart('camera', (camera: unknown) => parquinhoDefaultsFile({ ...parquinhoOver(camera), quantize: settings.quantize, splitScreen: settings.splitScreen }))
 /** Writes these volumes as the Volume panel's defaults. */
 export const saveDefaultVolume = (mix: Mix) => savePatioPart('volume', mixDefaultsFile(mix))
 /** Writes this Grade de blocos (all but Ligar) as the grid's defaults: what a Pátio that saved none starts with. */

@@ -11,7 +11,7 @@
 // With `closeAfterSpawn` (the Pátio's rings) the ring only stays open while someone comes out of it or is sucked
 // into it (or `holdOpen`, the Modo editor): then it swells, collapses into a spark and stays shut.
 import { requestGameFrame, cancelGameFrame } from "@/lib/game-frame"
-import { liveCamera } from "@/lib/pigchicken/live-camera"
+import { primaryScreenRect, visibleToSecondary, liveCamera } from "@/lib/pigchicken/live-camera"
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
@@ -460,6 +460,8 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
           }
         }
       }
+      const pane = primaryScreenRect(), stageY = stageTop()
+      const onMain = box.right > pane.x && box.left < pane.x + pane.w && box.bottom > stageY + pane.y && box.top < stageY + pane.y + pane.h
       let candidate: ChickenEngine | null = null, suppressed = false
       if (!enteredAt) {
         const characters = runtime.actors?.() ?? (eng ? [eng] : [])
@@ -476,8 +478,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
         setTouching(!!candidate)
         const pointer = pointerRef.current
         const hovered = pointer && Math.hypot(pointer.x - pcxScreen, pointer.y - pcyScreen) <= r * zoom
-        const onScreen = box.right > 0 && box.left < stageWidth() && box.bottom > stageTop() && box.top < stageTop() + stageHeight()
-        setShowInstruction(!!(active && onScreen && !suppressed && (candidate || (label.trim() && (hovered || runtime.instructionMode === 'always')))))
+        setShowInstruction(!!(active && onMain && !suppressed && (candidate || (label.trim() && (hovered || runtime.instructionMode === 'always')))))
       }
       // Contact is sampled every game frame, even when the ring draws at ~30 FPS.
       if (!visibleRef.current && !enteredAt) { last = now; return }
@@ -487,7 +488,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
       const btn = buttonRef.current
       if (btn) {
         const w = btn.offsetWidth
-        btn.style.left = `${Math.max(8, Math.min(stageWidth() - 8 - w, pcxScreen - w / 2))}px`
+        btn.style.left = `${Math.max(pane.x + 8, Math.min(pane.x + pane.w - 8 - w, pcxScreen - w / 2))}px`
         btn.style.top = `${pcyScreen - btn.offsetHeight / 2}px`
       }
       const dt = Math.min(0.05, elapsed / 1000); last = now
@@ -501,8 +502,9 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
       }
       // Contact/arrival gates above still run for offscreen local players. Only
       // the decorative canvas work sleeps; a transition always keeps drawing.
-      const onScreen = box.right > 0 && box.left < stageWidth() && box.bottom > stageTop() && box.top < stageTop() + stageHeight()
-      if (!onScreen && !enteredAt) { sparks.length = 0; arcs = []; nextStrands = now; return }
+      const placed = worldRef.current
+      const onOther = placed && visibleToSecondary({ x: placed.x - size / 2, y: placed.groundY + 6 - layout.d - PAD, w: size, h: size })
+      if (!onMain && !onOther && !enteredAt) { sparks.length = 0; arcs = []; nextStrands = now; return }
       // shut: nothing to draw (cleared once)
       if (openness <= 0.001) {
         if (!cleared) { ctx.clearRect(0, 0, size, size); cleared = true }

@@ -100,6 +100,7 @@
  "Versão de volta no game.": {"pt": "Versão de volta no game.", "en": "Version restored in the game.", "es": "Versión restaurada en el juego.", "zh": "版本已恢复到游戏中。", "hi": "संस्करण गेम में वापस आ गया।", "ja": "版をゲームに戻しました。", "ru": "Версия возвращена в игру.", "fr": "Version restaurée dans le jeu."},
  "Pátio sem nome": {"pt": "Pátio sem nome", "en": "Unnamed Patio", "es": "Patio sin nombre", "zh": "未命名庭院", "hi": "बिना नाम का पैटियो", "ja": "名前のないパティオ", "ru": "Патио без названия", "fr": "Patio sans nom"},
  "Pátio da Galinha": {"pt": "Pátio da Galinha", "en": "Chicken Patio", "es": "Patio de la Gallina", "zh": "母鸡庭院", "hi": "मुर्गी का पैटियो", "ja": "ニワトリのパティオ", "ru": "Патио курицы", "fr": "Patio de la Poule"},
+ "Tela dividida dinâmica": {"pt": "Tela dividida dinâmica", "en": "Dynamic split screen", "es": "Pantalla dividida dinámica", "zh": "动态分屏", "hi": "गतिशील स्प्लिट स्क्रीन", "ja": "動的分割画面", "ru": "Динамический разделённый экран", "fr": "Écran partagé dynamique"},
  "Câmera de Mira": {"pt": "Câmera de Mira", "en": "Aim camera", "es": "Cámara de puntería", "zh": "瞄准相机", "hi": "निशाना कैमरा", "ja": "照準カメラ", "ru": "Камера прицела", "fr": "Caméra de visée"},
  "Fechar": {"pt": "Fechar", "en": "Close", "es": "Cerrar", "zh": "关闭", "hi": "बंद करें", "ja": "閉じる", "ru": "Закрыть", "fr": "Fermer"},
  "Câmera": {"pt": "Câmera", "en": "Camera", "es": "Cámara", "zh": "相机", "hi": "कैमरा", "ja": "カメラ", "ru": "Камера", "fr": "Caméra"},

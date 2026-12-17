@@ -5,7 +5,7 @@
 // the ground. The art is generated once from a fixed seed, so it is the same on every screen and every visit.
 "use client"
 
-import { memo, useEffect, useMemo, useRef, useState } from "react"
+import { memo, useEffect, useId, useMemo, useRef, useState } from "react"
 import { cameraFor, followParallax, holdLayer, onCameraMove, watchCameraRegion } from "@/lib/pigchicken/live-camera"
 import { WORLD_GROUND_Y, WORLD_TOP } from "@/lib/pigchicken/world"
 import { classicLook, mix, skyGradient, skyRadial, type SkyLook, type SkyTexStyle } from "@/lib/pigchicken/sky"
@@ -164,7 +164,8 @@ function RadialSky({ look, left, width, top, height, cx, spaceY }: { look: SkyLo
 function Layer({ p, w, id, top = 0, copies = 0, repeat, children }: { p: number; w: number; id: BackdropLayerId | `skyline${number}`; top?: number; copies?: number; repeat?: string; children: React.ReactNode }) {
   const ref = useRef<SVGSVGElement>(null)
   useEffect(() => ref.current ? followParallax(ref.current, p) : undefined, [p])
-  const x0 = -copies * w, total = (2 * copies + 1) * w, all = `px-layer-${id}`
+  const uid = useId()
+  const x0 = -copies * w, total = (2 * copies + 1) * w, all = `px-layer-${id}-${uid}`
   const sides = copies > 0 ? Array.from({ length: copies * 2 }, (_, i) => i < copies ? i - copies : i - copies + 1) : []
   return (
     <svg ref={ref} aria-hidden="true" data-backdrop-layer={id} className="absolute" viewBox={`${x0} ${top} ${total} ${BOTTOM - top}`} style={{ left: -PAD_L + x0, top, width: total, height: BOTTOM - top, overflow: "hidden" }}>
@@ -289,6 +290,7 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
     treeFar: trees(wTreesFar, far.seed, G - 40, far.size, far.gap, far.forms), treeNear: trees(wTrees, near.seed, G - 6, near.size, near.gap, near.forms),
   }), [wTreesFar, wTrees, far.seed, far.size, far.gap, far.forms.join(), near.seed, near.size, near.gap, near.forms.join()])
   const treeFill = (i: 0 | 1) => { const l = i ? forest.near : forest.far; return l.tintAmount > 0 ? mix(look.trees[i], l.tint, l.tintAmount / 100 * 0.8) : look.trees[i] }
+  const starsId = `patio-stars-${useId()}`
   const starPath = useMemo(() => stars(wSun, 5, look.starCount, look.starSize), [wSun, look.starCount, look.starSize])
   const { size: cSize, height: cHeight, spread: cSpread, shape: cShape, kind: cKind, puffs: cPuffs, detail: cDetail } = cloudSet
   const cloudList = useMemo(() => cKind === "cumulus"
@@ -363,7 +365,7 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
           : `${Math.round(1024 * look.textureLook.scale)}px ${Math.round(256 * look.textureLook.scale)}px`,
         mixBlendMode: look.textureLook.blend as React.CSSProperties["mixBlendMode"],
       }} />}
-      <Layer p={SUN_DEPTH} w={wSun} id="sun" top={sunTop} copies={look.stars > 0 && starPath ? copies(SUN_DEPTH) : 0} repeat="px-layer-sun-stars">
+      <Layer p={SUN_DEPTH} w={wSun} id="sun" top={sunTop} copies={look.stars > 0 && starPath ? copies(SUN_DEPTH) : 0} repeat={starsId}>
         <defs>
           <radialGradient id="px-sun">
             <stop offset="0" stopColor={look.sun.glowColor} stopOpacity={Math.min(1, 0.55 * look.sun.glow + 0.05)} />
@@ -396,7 +398,7 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
             </clipPath>
           </>}
         </defs>
-        {look.stars > 0 && starPath && <g id="px-layer-sun-stars"><path d={starPath} fill="#f4f1ff" opacity={look.stars * 0.85} /></g>}
+        {look.stars > 0 && starPath && <g id={starsId}><path d={starPath} fill="#f4f1ff" opacity={look.stars * 0.85} /></g>}
         {look.horizonGlow > 0 && <ellipse cx={sunX} cy={860} rx={1700 * look.sun.glowSize} ry={420 * Math.sqrt(look.sun.glowSize)} fill="url(#px-horizon)" opacity={look.horizonGlow} />}
         {look.moon.opacity > 0 && <>
           <circle cx={moonX} cy={look.moon.y} r={150} fill="url(#px-moon)" opacity={look.moon.opacity * 0.6} />

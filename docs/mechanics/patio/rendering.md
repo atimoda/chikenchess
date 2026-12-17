@@ -44,3 +44,8 @@ O chão editável da Vila usa o mesmo perfil numérico no SVG e no colisor, com 
 Cada árvore é um SVG memoizado. Folhagem, frondes e raminhos pendentes usam caminhos compostos por cor. Galhos e textura da casca também são agrupados em caminhos. A semente é avaliada quando os parâmetros mudam. O balanço usa transformações CSS do tronco e da copa. Rajadas publicam uma variável CSS aos grupos inscritos ao começar, expirar ou ser canceladas, sem gerar geometria a cada quadro. Os efeitos usam até quatro partículas, com duas visíveis em ponteiros de toque. Movimento reduzido desliga os efeitos animados. Os cartões usam arte estática, e as regiões existentes suspendem a pintura e a animação fora da câmera. A estratégia aplica ao cenário 2D o princípio de agrupar vegetação e descartá-la fora da vista. [Foliage Mode no Unreal](https://dev.epicgames.com/documentation/unreal-engine/foliage-mode-in-unreal-engine#culling-settings)
 
 Árvores decorativas não criam colisores. Quando há apoios, um nó numérico leva os pisos e as bordas escaláveis, com leitura em cache e descarte relativo a cada boneco. A geometria física fica estática durante o jogo. Partes usadas como apoio ficam estáticas para alinhar arte e colisores.
+
+
+### Tela dividida dinâmica — 16/12, v2.32.0
+
+Quando as câmeras se separam, cada vista tem seu recorte, suas camadas de cenário e sua projeção dos personagens. Os dois canvas da segunda vista têm a dimensão da sua parte da tela. As duas vistas desenham a mesma simulação e o mesmo estado de jogo, sem adicionar colisores ou motores dos personagens. Ao voltar à vista única, as camadas e os buffers da segunda saem da tela. Controles, inventários e os avisos da partida são compartilhados. As regras da divisão estão em [Câmera do Pátio](camera.md).

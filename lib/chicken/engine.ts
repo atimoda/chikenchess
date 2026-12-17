@@ -322,12 +322,13 @@ const XRAY_HEAD = `<g data-part="bonesHead" style="display:none">
     <path d="M55 -197 L 73 -189 L 55 -182 Z" fill="${XRAY_BONE}"/>
     <circle data-part="xraySocket" cx="51" cy="-192" r="4.6" fill="${XRAY_SOCKET}"/>
   </g>`
-const SVG_MARKUP = `
+const rigMarkup = (drawingId: string) => `
   <defs>${XRAY_DEFS}
     <clipPath id="chk-wingClip"><path d="${LOOK_ART.WING}"/></clipPath>
     <pattern id="chk-pearlDots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.35" fill="#eef1f5"/><circle cx="5.5" cy="5.5" r="1.35" fill="#eef1f5"/></pattern>
     <radialGradient id="chk-buddhaGlow"><stop offset="0" stop-color="#ffe9a8" stop-opacity="0.55"/><stop offset="0.6" stop-color="#ffd166" stop-opacity="0.22"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>
   </defs>
+  <g id="${drawingId}">
   <ellipse data-part="shadow" rx="60" ry="7" fill="#000" opacity="0.35"/>
   <g data-part="hpBar" style="display:none"><rect x="-32" y="-4" width="64" height="8" rx="4" fill="#0b0f0c" opacity="0.7"/><rect data-part="hpFill" x="-30" y="-2" width="60" height="4" rx="2" fill="#3fcf6b"/></g>
   <g data-part="root" style="pointer-events: visiblePainted; cursor: grab; touch-action: none">
@@ -355,6 +356,7 @@ const SVG_MARKUP = `
       ${XRAY_BODY}
     </g>
     <g data-part="humFront"></g>
+  </g>
   </g>`
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
@@ -396,12 +398,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   svg.setAttribute('aria-hidden', 'true')
   svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;touch-action:none'
   svg.style.transformOrigin = '50% 50%'
-  svg.innerHTML = SVG_MARKUP
-  const drawing = document.createElementNS(NS, 'g')
-  drawing.id = `chicken-rig-${++nextChickenRigId}`
-  drawing.append(...Array.from(svg.children).filter(el => el.localName !== 'defs'))
-  svg.appendChild(drawing)
-  svg.dataset.chickenRig = drawing.id
+  const drawingId = `chicken-rig-${++nextChickenRigId}`
+  svg.innerHTML = rigMarkup(drawingId)
+  svg.setAttribute('data-chicken-rig', drawingId)
   host.appendChild(svg)
   const part = (name: string) => svg.querySelector(`[data-part="${name}"]`) as SVGGraphicsElement
   const el: Record<string, SVGGraphicsElement> = {}
@@ -588,8 +587,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // relative to the size of the character and normalize only the rendered drawing.
     if (opts.rigPreview) R.scale = opts.rigPreview === 'motion' ? Math.max(.01, R.scale) : 1
     if (S.grounded && !S.plat && !S.cl) S.y = groundY
-    // clinging, S.x is her distance along the surface (the limits' walls can be taller than the screen)
-    if (!S.cl && !opts.rigPreview) S.x = clamp(S.x, 40 * R.scale, W - 40 * R.scale)
+    // The Pátio supplies world walls. Resizing its viewport must keep an off-screen player in their world position.
+    // While clinging, S.x is a distance along the surface.
+    if (!S.cl && !opts.rigPreview && !bounds) S.x = clamp(S.x, 40 * R.scale, W - 40 * R.scale)
   }
 
   // ---------- controls ----------

@@ -34,7 +34,7 @@ export class SplitView {
     this.masked.clear()
   }
 
-  paint(pane: ViewRect, camera: CameraPoint, main: CameraPoint, player: string) {
+  paint(pane: ViewRect, camera: CameraPoint, main: CameraPoint, player: string, sourceWorld: HTMLDivElement | null) {
     if (!this.nodes) return
     const { clip, world, actors } = this.nodes
     const W = stageWidth(), H = stageHeight()
@@ -55,7 +55,9 @@ export class SplitView {
     const stage = clip.parentElement
     if (!stage) return
     const live = new Set<string>()
-    for (const source of stage.querySelectorAll<SVGSVGElement>("[data-patio-actors] svg[data-chicken-rig]")) {
+    const hosts = Array.from(stage.children).filter(el => el.hasAttribute("data-patio-actors"))
+    const sources = hosts.flatMap(host => [...host.querySelectorAll<SVGSVGElement>("svg[data-chicken-rig]")])
+    for (const source of sources) {
       const id = source.dataset.chickenRig!
       live.add(id)
       let mirror = this.rigs.get(id)
@@ -72,14 +74,23 @@ export class SplitView {
       if (owner) {
         show = houseRoomsStore.sameRoom(player, owner)
         this.mask(source, !houseRoomsStore.sameRoom("p1", owner))
+      } else if (host?.dataset.trainingGhost) {
+        const room = host.dataset.patioGhostRoom ?? null
+        show = houseRoomsStore.roomOf(player) === room
+        this.mask(source, houseRoomsStore.roomOf("p1") !== room)
+        mirror.style.opacity = host.style.opacity
+        mirror.style.filter = host.style.filter
       } else if (pid && slot) {
         show = host!.hasAttribute("data-patio-ready") && houseRoomsStore.sameNetRoom(player, Number(pid), Number(slot))
         this.mask(source, !houseRoomsStore.sameNetRoom("p1", Number(pid), Number(slot)))
       }
       mirror.style.display = show ? "" : "none"
     }
+    for (const tag of hosts.flatMap(host => [...host.querySelectorAll<HTMLElement>("[data-patio-net-tag][data-patio-ready]")])) {
+      this.mask(tag, !houseRoomsStore.sameNetRoom("p1", Number(tag.dataset.patioPid), Number(tag.dataset.patioSlot)))
+    }
     this.rigs.forEach((mirror, id) => { if (!live.has(id)) { mirror.remove(); this.rigs.delete(id) } })
-    const portals = new Set(stage.querySelectorAll<HTMLCanvasElement>("[data-chicken-world] canvas[data-chicken-portal]"))
+    const portals = new Set(sourceWorld?.querySelectorAll<HTMLCanvasElement>(":scope > canvas[data-chicken-portal]"))
     for (const portal of portals) {
       const room = portal.dataset.patioPortalRoom
       this.mask(portal, !houseRoomsStore.showsFrom("p1", room))
@@ -139,7 +150,7 @@ export function PatioSplitView({ view, world, children }: {
       <canvas ref={back} className="absolute z-[195]" />
       <svg className="absolute inset-0 z-[200] h-full w-full overflow-visible"><g ref={actors} /></svg>
       <canvas ref={front} className="absolute z-[205]" />
-      <div className="absolute z-[206] bg-black/70" style={{ left: "var(--split-left)", top: "var(--split-top)", right: 0, bottom: 0, borderLeft: "var(--split-border-x, 0) solid", borderTop: "var(--split-border-y, 0) solid", background: "transparent", borderColor: "rgb(0 0 0 / 75%)" }} />
+      <div className="absolute z-[206]" style={{ left: "var(--split-left)", top: "var(--split-top)", right: 0, bottom: 0, borderLeft: "var(--split-border-x, 0) solid", borderTop: "var(--split-border-y, 0) solid", borderColor: "rgb(0 0 0 / 75%)" }} />
     </div>
   )
 }
@@ -151,8 +162,11 @@ export function paneCanvas(canvas: HTMLCanvasElement | null | undefined, pane: V
   if (!ctx) return null
   const w = Math.round(pane.w * dpr), h = Math.round(pane.h * dpr)
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
-  canvas.style.left = `${pane.x}px`; canvas.style.top = `${pane.y}px`
-  canvas.style.width = `${pane.w}px`; canvas.style.height = `${pane.h}px`
+  const left = `${pane.x}px`, top = `${pane.y}px`, width = `${pane.w}px`, height = `${pane.h}px`
+  if (canvas.style.left !== left || canvas.style.top !== top || canvas.style.width !== width || canvas.style.height !== height) {
+    canvas.style.left = left; canvas.style.top = top
+    canvas.style.width = width; canvas.style.height = height
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, pane.w, pane.h)
   ctx.translate(-pane.x, -pane.y)

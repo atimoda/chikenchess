@@ -261,6 +261,7 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
       <div className="absolute inset-0" style={lit}><LayoutLayerView elements={shown} layer="back" editing={editing} power={false} /></div>
       <LayoutLayerView elements={shown} layer="back" editing={editing} power />
       <LighthouseGlowLayer elements={shown} layer="back" editing={editing} />
+      {!secondary && <div data-chicken-platforms className="absolute inset-0" />}
       <div className="absolute inset-0" style={lit}><LayoutLayerView elements={shown} layer="scene" editing={editing} power={false} /></div>
       <LayoutLayerView elements={shown} layer="scene" editing={editing} power />
       <LighthouseGlowLayer elements={shown} layer="scene" editing={editing} />
@@ -831,6 +832,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     document.body.classList.add("pigchicken-play")
 
     // camX: world x at the screen's left edge; oy: screen y of world y = 0 (null until the first frame)
+    // One simulation in the primary camera coordinates; the second camera is a rendering projection.
     let splitId: string | null = null
     let second: { pane: ViewRect; camera: CameraPoint } | null = null
     let firstPane: ViewRect | null = null
@@ -841,7 +843,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (!id) {
         splitRef.current.view?.hide()
         clearSecondaryCamera()
-        if (splitHudRef.current) splitHudRef.current.style.display = "none"
+        const hud = splitHudRef.current
+        if (hud) { hud.style.display = "none"; hud.width = 1; hud.height = 1 }
       }
     }
     let camX = 0, oy: number | null = null, last = performance.now(), raf = 0
@@ -1385,13 +1388,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const partner = partnerId ? extras?.current?.get(partnerId)?.getMotionState() : null
       firstPane = null
       second = null
-      const roomsDiffer = !!partnerId && !houseRoomsStore.sameRoom("p1", partnerId)
+      const roomsDiffer = !!partnerId && (!houseRoomsStore.sameRoom("p1", partnerId)
+        || (!!mineStore.round && mineStore.side("p1") !== mineStore.side(partnerId)))
       if (partner && partnerId && S.splitScreen && !editingRef.current && !portalCam && !snapToPortal && (roomsDiffer || (!manualView && chessFocus === null))) {
         const stage = { width: viewW, height: st.height, header: viewTop, edge: edgePadRef.current, worldWidth: worldW, worldTop }
         const a = { ...st, x: worldX, y: st.y - oy }
         const b = { ...partner, x: partner.x + camX, y: partner.y - oy }
         const bounds = groupBounds(a, b)
-        if (roomsDiffer || needsSplit(bounds, stage, currentViewZoom(), splitId === partnerId)) {
+        if (needsSplit(bounds, stage, currentViewZoom(), splitId === partnerId, roomsDiffer)) {
           const [left, right] = splitPanes(viewW, st.height)
           const own = paneCamera(a, left, stage, zoom)
           const otherRoom = houseRoomsStore.roomOf(partnerId)
@@ -1402,8 +1406,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           combat.use("p1")
           firstPane = left
           second = { pane: right, camera: paneCamera(b, right, stage, otherZoom) }
-          next = own.x
-          nextOy = own.y
+          if (!manualView && chessFocus === null) {
+            next = own.x
+            nextOy = own.y
+          }
           changeSplit(partnerId)
         } else {
           changeSplit(null)
@@ -1484,9 +1490,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       }
       // the layers above the chicken and the editor's handles follow the same camera
       moveLiveCamera(camX, camY, zoom)
-      if (second && splitId) {
-        moveSecondaryCamera(second.camera, second.pane)
-        splitRef.current.view?.paint(second.pane, second.camera, liveCamera, splitId)
+      if (second && firstPane && splitId) {
+        moveSecondaryCamera(second.camera, second.pane, firstPane)
+        splitRef.current.view?.paint(second.pane, second.camera, liveCamera, splitId, worldRef.current)
       }
       engine.setCameraZoom(zoom)
       others.forEach(o => o.setCameraZoom(zoom))
@@ -2539,7 +2545,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const screenView = { ...view, x: view.x - camX, y: view.y + camY }
         const seenExtras = extrasInView(viewer)
         const seePrimary = !viewer || houseRoomsStore.sameRoom(viewer, "p1")
-        const showsRoom = viewer ? (room: string | null | undefined) => houseRoomsStore.showsFrom(viewer, room) : houseRoomsStore.shows
+        const showsRoom = viewer ? (room: string | null | undefined) => houseRoomsStore.showsFrom(viewer, room) : undefined
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
         drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom)
@@ -2741,7 +2747,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           }
         })
         combat.use("p1")
-        if (zoneBanner > 0 && !musicHere) drawZoneBanner(ctx, combat.music.zone, zoneBanner)
+        if (!viewer && zoneBanner > 0 && !musicHere) drawZoneBanner(ctx, combat.music.zone, zoneBanner)
         ctx.restore()
       }
       ctx.clearRect(0, 0, stageWidth(), stageHeight())
@@ -2750,6 +2756,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const splitHud = splitDrawn ? paneCanvas(splitHudRef.current, fullPane, canvas.width / viewW) : null
       if (splitHudRef.current) splitHudRef.current.style.display = splitHud ? "" : "none"
       const overlay = splitHud ?? ctx
+      if (splitHud && zoneBanner > 0 && !musicHere) drawZoneBanner(splitHud, combat.music.zone, zoneBanner)
       // one inventory per local player: a small row to the left of each player's avatar (top right); on desktop and
       // tablet the first player's is the big bar at the bottom right instead
       const barBottom = !liftedRef.current
@@ -2828,7 +2835,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (p.pid === lobby.myPid) continue
         for (let slot = 0; slot < p.chickens; slot++) {
           const c = remoteChicken(p.pid, slot, now)
-          if (c && !houseRoomsStore.netHidden(p.pid, slot)) drawPlayerTag(overlay, scx + (c.x - camX - scx) * zoom, scy + (c.y + camY - 244 - scy) * zoom, tagBox, PLAYER_COLORS[p.color % PLAYER_COLORS.length], p.looks[slot], net.cagesOf(p.pid, slot))
+          if (c && (splitId ? houseRoomsStore.sameNetRoom("p1", p.pid, slot) : !houseRoomsStore.netHidden(p.pid, slot))) drawPlayerTag(overlay, scx + (c.x - camX - scx) * zoom, scy + (c.y + camY - 244 - scy) * zoom, tagBox, PLAYER_COLORS[p.color % PLAYER_COLORS.length], p.looks[slot], net.cagesOf(p.pid, slot))
         }
       }
       // the souls just caught, flying to the cage of whoever caught them that takes each one; and the scared birds
@@ -3011,7 +3018,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       <canvas ref={splitHudRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" style={{ display: "none" }} width={1} height={1} />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[195] h-full w-full" />
       {/* the Quadros de lousa's ghosts, behind the players and the chicks */}
-      <div ref={ghostHostRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
+      <div ref={ghostHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
       <canvas ref={wheelCanvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" />
       <div ref={hudRef} className="pointer-events-none absolute left-3 z-[120] font-mono text-[11px] text-[#93a79a]" style={{ bottom: groundHeight + 10 }} />
       {/* the inventory bar is drawn on the canvas; this invisible layer sits on top of it: a click or a tap equips the

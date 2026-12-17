@@ -1,5 +1,5 @@
 import { cameraXRange } from './camera'
-import { cameraYRange } from './world'
+import { CAMERA_FEET_ANCHOR, cameraYRange } from './world'
 import type { ViewRect } from './viewport'
 
 export type CameraPoint = { x: number; y: number; zoom: number }
@@ -17,11 +17,11 @@ export function groupBounds(a: CameraBody, b: CameraBody) {
 }
 
 type GroupBounds = ReturnType<typeof groupBounds>
-export function needsSplit(bounds: GroupBounds, stage: Pick<CameraStage, 'width' | 'height' | 'header'>, zoom: number, split: boolean) {
+export function needsSplit(bounds: GroupBounds, stage: Pick<CameraStage, 'width' | 'height' | 'header'>, zoom: number, split: boolean, differentViews = false) {
   const margin = split ? 64 : 24
   const w = Math.max(stage.width * 0.7, stage.width - margin * 2)
   const h = Math.max((stage.height - stage.header) * 0.7, stage.height - stage.header - margin)
-  return (bounds.right - bounds.left) * zoom > w || (bounds.bottom - bounds.top) * zoom > h
+  return differentViews || (bounds.right - bounds.left) * zoom > w || (bounds.bottom - bounds.top) * zoom > h
 }
 
 export function splitPanes(width: number, height: number): [ViewRect, ViewRect] {
@@ -46,7 +46,7 @@ export function paneCamera(body: CameraBody, pane: ViewRect, stage: CameraStage,
   const zoomY = (y: number) => pane.h / 2 + (y - pane.h / 2) / zoom
   const yr = cameraYRange(zoomY(ground), worldTop, zoomY(top), zoomY(Math.min(edge, pane.h * 0.3)))
   const xr = cameraXRange(pane.w, worldWidth, zoom, edge)
-  const localY = Math.max(top + (body.headTop ?? 220) * body.scale * zoom, top + (ground - top) * 0.62)
+  const localY = Math.max(top + (body.headTop ?? 220) * body.scale * zoom, top + (ground - top) * CAMERA_FEET_ANCHOR)
   return {
     x: clamp(body.x - pane.w / 2, xr.lo, xr.hi) - shiftX,
     y: (yr.fits ? yr.lo : clamp(zoomY(Math.min(ground, localY)) - body.y, yr.lo, yr.hi)) + shiftY,

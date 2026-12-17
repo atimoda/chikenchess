@@ -8,11 +8,12 @@ import { stageHeight, stageTop, stageWidth, stageY } from "../stage-size"
 const primary: CameraPoint = { x: 0, y: 0, zoom: 1 }
 const secondary: CameraPoint = { x: 0, y: 0, zoom: 1 }
 export const liveCamera = primary
+let primaryPane: ViewRect | null = null
 let secondaryPane: ViewRect | null = null
-export const cameraFor = (el: Element | null) => el?.closest('[data-patio-secondary]') ? secondary : primary
+export const cameraFor = (el: Element | null) => el?.closest?.('[data-patio-secondary]') ? secondary : primary
 export function cameraView(camera: CameraPoint) {
   const width = stageWidth(), height = stageHeight()
-  return paneView(camera === secondary && secondaryPane ? secondaryPane : { x: 0, y: 0, w: width, h: height }, camera, width, height)
+  return paneView((camera === secondary ? secondaryPane : primaryPane) ?? { x: 0, y: 0, w: width, h: height }, camera, width, height)
 }
 const followers = new Map<HTMLElement, CameraPoint>()
 const parallaxLayers = new Map<HTMLElement | SVGElement, { depth: number; camera: CameraPoint }>()
@@ -154,13 +155,26 @@ export function moveLiveCamera(x: number, y: number, zoom = liveCamera.zoom) {
   moveCamera(primary, x, y, zoom)
 }
 
-export function moveSecondaryCamera(view: CameraPoint, pane: ViewRect) {
+export function moveSecondaryCamera(view: CameraPoint, pane: ViewRect, mainPane: ViewRect) {
   const old = secondaryPane
   secondaryPane = pane
+  primaryPane = mainPane
   moveCamera(secondary, view.x, view.y, view.zoom, !old || old.x !== pane.x || old.y !== pane.y || old.w !== pane.w || old.h !== pane.h)
 }
 
-export function clearSecondaryCamera() { secondaryPane = null }
+export function clearSecondaryCamera() {
+  const wasSplit = !!primaryPane
+  primaryPane = secondaryPane = null
+  if (wasSplit) updateRegions(primary)
+}
+
+export function primaryScreenRect() {
+  return primaryPane ?? { x: 0, y: 0, w: stageWidth(), h: stageHeight() }
+}
+
+export function visibleToSecondary(bounds: ViewRect) {
+  return !!secondaryPane && intersectsView(bounds, cameraView(secondary), 0)
+}
 
 // a point on the window (a pointer's clientX/clientY) in world units
 export const screenToWorld = (sx: number, clientY: number) => {
