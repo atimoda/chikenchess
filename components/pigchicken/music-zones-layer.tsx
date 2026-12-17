@@ -20,6 +20,7 @@ import { sceneEdgeList, sceneZoneParams, type SceneEdges, type SceneZones, type 
 import { zoneLiveStore } from "@/lib/pigchicken/zone-life"
 import { mineStore } from "@/lib/pigchicken/mine-grid-store"
 import { mineZoneBoxes } from "@/lib/pigchicken/mine-zones"
+import { hexOutline } from "@/lib/pigchicken/mine-hex"
 import { LanesArt } from "./sound-zone-art"
 import { ZoneTags } from "./zone-tags"
 
@@ -105,7 +106,14 @@ function BlockZones({ screens, sceneZones, sceneEdges }: { screens: number; scen
   const t = useT()
   const geo = useSyncExternalStore(mineStore.subscribe, gridGeo, gridGeo), zones = useSyncExternalStore(mineStore.subscribe, gridZones, gridZones)
   const boxes = useMemo(() => (geo && zones ? mineZoneBoxes(geo, zones, { zones: sceneZones, edges: sceneEdges, screens }).filter(b => b.beat !== "none") : []), [geo, zones, sceneZones, sceneEdges, screens])
-  return <>{boxes.map(b => (
+  return <>{boxes.map(b => b.hex ? (
+    <div key={`${b.c},${b.r}`} className="absolute" style={{ left: b.x, top: b.y, width: b.w, height: b.h }}>
+      <svg className="absolute inset-0 h-full w-full">
+        <polygon points={hexOutline(b.h / 2 - 4, b.w / 2, b.h / 2).map(p => p.join(",")).join(" ")} fill={`${b.zone.color}18`} stroke={b.zone.color} strokeWidth={2} strokeDasharray="5 4" />
+      </svg>
+      <span className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap font-mono text-[13px] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" style={{ color: b.zone.color }}>{t(b.zone.name)}</span>
+    </div>
+  ) : (
     <div key={`${b.c},${b.r}`} className="absolute" style={{ left: b.x + 4, top: b.y + 4, width: b.w - 8, height: b.h - 8, border: `2px dashed ${b.zone.color}`, background: `${b.zone.color}18` }}>
       <span className="absolute left-2 top-1 whitespace-nowrap font-mono text-[13px] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" style={{ color: b.zone.color }}>{t(b.zone.name)}</span>
     </div>

@@ -3,15 +3,16 @@
 // higher chance keeps the blocks that already had items (and their platforms and items). Pure; settings in
 // mine-item-params.ts. The Pátio's screen turns the draw into layout elements of this round (a Plataforma and an
 // Item solto for each item) that only the game sees: they are never saved and the Modo editor does not list them.
-import { createElement, type LayoutElement } from './layout'
+import { createElement, ELEMENT_DEFS, type LayoutElement } from './layout'
 import type { ItemId } from './items'
-import { mineCellRect, mineRandom, mineWallThickness, type MineGeo, type MineRect } from './mine-grid'
+import { mineCellRect, mineIndex, mineInside, mineRandom, mineWallThickness, type MineGeo, type MineRect } from './mine-grid'
+import { hexHalfWidth } from './mine-hex'
 import { drawMineItem, type MineItemParams } from './mine-item-params'
 
 export type MineItemSpot = { c: number; r: number; platform: MineRect; items: { item: ItemId; x: number }[] }
 
 // the platform: this thick, this much room for each item, and kept this far inside the block's walls
-export const MINE_ITEM_PLATFORM = { h: 18, perItem: 56, pad: 24, margin: 20, minW: 40 } as const
+export const MINE_ITEM_PLATFORM = { h: 18, perItem: 56, pad: 24, margin: 20 } as const
 // how high its top stands over the block's floor, as a share of the room's height: somewhere in the middle
 export const MINE_ITEM_HEIGHT = { min: 0.25, max: 0.55 } as const
 
@@ -21,9 +22,10 @@ const blockSeed = (seed: number, index: number) => (Math.imul(seed ^ 0x5bd1e995,
 export function mineItemSpots(geo: MineGeo, p: MineItemParams): MineItemSpot[] {
   const out: MineItemSpot[] = []
   const wall = mineWallThickness(geo), margin = wall + MINE_ITEM_PLATFORM.margin
-  const roomW = Math.max(0, geo.cell - margin * 2), roomH = geo.cell - wall * 2
+  const roomH = geo.cell - wall * 2
   for (let r = 0; r < geo.rows; r++) for (let c = 0; c < geo.cols; c++) {
-    const rnd = mineRandom(blockSeed(p.seed, r * geo.cols + c))
+    if (!mineInside(geo, c, r)) continue
+    const rnd = mineRandom(blockSeed(p.seed, mineIndex(geo, c, r)))
     if (rnd() * 100 >= p.chance) continue
     const n = 1 + Math.floor(rnd() * p.max)
     const items: ItemId[] = []
@@ -31,9 +33,21 @@ export function mineItemSpots(geo: MineGeo, p: MineItemParams): MineItemSpot[] {
     const fx = rnd(), fy = rnd()
     if (!items.length) continue
     const b = mineCellRect(geo, c, r)
-    const w = Math.max(Math.min(MINE_ITEM_PLATFORM.minW, roomW), Math.min(roomW, MINE_ITEM_PLATFORM.pad + items.length * MINE_ITEM_PLATFORM.perItem))
-    const x = b.x + margin + fx * (roomW - w)
-    const top = b.y + b.h - wall - (MINE_ITEM_HEIGHT.min + fy * (MINE_ITEM_HEIGHT.max - MINE_ITEM_HEIGHT.min)) * roomH
+    let top = b.y + b.h - wall - (MINE_ITEM_HEIGHT.min + fy * (MINE_ITEM_HEIGHT.max - MINE_ITEM_HEIGHT.min)) * roomH
+    let left = b.x + margin, roomW = Math.max(0, b.w - margin * 2)
+    if (geo.hex) {
+      const a = b.h / 2, itemH = ELEMENT_DEFS.loose.h
+      top = Math.min(b.y + b.h - wall - MINE_ITEM_PLATFORM.h - 1, Math.max(top, b.y + wall + itemH + 1))
+      const bottom = top - b.y + MINE_ITEM_PLATFORM.h
+      const half = Math.min(
+        hexHalfWidth(a - wall - 1, Math.max(Math.abs(top - b.y - a), Math.abs(bottom - a))) - MINE_ITEM_PLATFORM.margin,
+        hexHalfWidth(a - wall - 1, top - b.y - itemH - a),
+      )
+      left = b.x + b.w / 2 - half
+      roomW = half * 2
+    }
+    const w = Math.min(roomW, MINE_ITEM_PLATFORM.pad + items.length * MINE_ITEM_PLATFORM.perItem)
+    const x = left + fx * (roomW - w)
     const platform = { x: Math.round(x), y: Math.round(top), w: Math.round(w), h: MINE_ITEM_PLATFORM.h }
     out.push({ c, r, platform, items: items.map((item, k) => ({ item, x: platform.x + ((k + 0.5) * platform.w) / items.length })) })
   }

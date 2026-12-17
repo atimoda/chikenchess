@@ -10,7 +10,7 @@
 //   wall, Usar at a bomb, a bomb installed, a death) goes to the owner, and comes back in the round;
 // - in the wire a player is 'pid:slot' (the browser in the lobby and its chicken's number); inside each browser its
 //   own players keep their names ('p1', 'p2'...).
-import { mineCell, type MineCell, type MineSide } from './mine-grid'
+import { MINE_CELL, MINE_GAP, type MineCell, type MineGeo, type MineSide } from './mine-grid'
 import type { MineAct, MineBombUse, MineEvent, MineFace, MineRound, MineStats } from './mine-round'
 import type { NetMineActivator, NetMineActivatorHits } from './mine-activator'
 
@@ -21,14 +21,16 @@ export type NetMineCell = (number | string)[]
 // taken); f: every block is in l; st: the stats by player; o: over; e: what happened since the last one; k: Filhotes
 // g: the Ativadores de grid de campo minado (mine-activator.ts), which the owner also sends with no round at all
 // (NetMineWord)
-export type NetMineState = { n: number; c: number; r: number; f?: 1; l: NetMineCell[]; st?: Record<string, number[]>; o?: 1; e?: MineEvent[]; k?: string[]; g?: NetMineActivator }
+type NetMineHex = [radius: number, cell: number, gap: number, x: number, y: number]
+export type NetMineState = { n: number; c: number; r: number; hex?: NetMineHex; b?: [part: number, count: number]; f?: 1; l: NetMineCell[]; st?: Record<string, number[]>; o?: 1; e?: MineEvent[]; k?: string[]; g?: NetMineActivator }
 export type NetMineWord = { g: NetMineActivator }
 // what a browser's players did, for the owner, and which of its chickens (by number) are a Filhote
 // g: what they poured into the Ativadores; h: its admin hid the grid an Ativador turned on
-export type NetMineActs = { a?: MineAct[]; k?: number[]; g?: NetMineActivatorHits; h?: 1; u?: string }
+export type NetMineActs = { a?: MineAct[]; hex?: NetMineHex; k?: number[]; g?: NetMineActivatorHits; h?: 1; u?: string }
 
 export const NET_MINE_CELLS = 4096
 export const NET_MINE_ACTS = 64
+const PACKET_CELLS = 512
 const EVENTS_MAX = 64, PLAYERS_MAX = 64
 
 const BITS = ['open', 'bomb', 'free', 'flag', 'doubt', 'armed', 'crater'] as const
@@ -124,12 +126,21 @@ export function batchMineActs(acts: MineAct[]): MineAct[] {
 
 const spot = (o: Record<string, unknown>) => int(o.c, 4095) && int(o.r, 4095)
 const face = (v: unknown): MineFace | undefined => (FACES.includes(v as MineFace) ? (v as MineFace) : undefined)
+const validHex = (v: unknown): v is NetMineHex =>
+  Array.isArray(v) && v.length === 5 && int(v[0], 2047) && int(v[1], MINE_CELL.max) && v[1] >= MINE_CELL.min && int(v[2], MINE_GAP.max) && num(v[3]) && num(v[4])
+export const netMineHex = (g: MineGeo | undefined): NetMineHex | undefined => g?.hex ? [g.hex.radius, g.cell, g.gap, r3(g.hex.x), r3(g.hex.y)] : undefined
+export const mineSameHex = (g: MineGeo | undefined, hex: NetMineHex | undefined) =>
+  hex ? !!g?.hex && hex[0] === g.hex.radius && hex[1] === g.cell && hex[2] === g.gap && hex[3] === r3(g.hex.x) && hex[4] === r3(g.hex.y) : !g?.hex
 
 // what a browser's players did. Every player in it must be one of that browser's ('pid:slot' with its pid); only
 // the bomb's owner in a death may be someone else.
 export function cleanMineActs(raw: unknown, pid: number): NetMineActs | null {
   if (!raw || typeof raw !== 'object') return null
   const m = raw as Record<string, unknown>, out: NetMineActs = {}
+  if (m.hex !== undefined) {
+    if (!validHex(m.hex)) return null
+    out.hex = m.hex
+  }
   const own = (v: unknown): v is string => netId(v) && v.startsWith(`${pid}:`)
   if (Array.isArray(m.a)) {
     out.a = []
@@ -177,7 +188,9 @@ export function cleanMineState(raw: unknown): NetMineState | null {
   if (!raw || typeof raw !== 'object') return null
   const m = raw as Record<string, unknown>
   if (!int(m.n, 2 ** 31) || !int(m.c, 4096) || !int(m.r, 4096) || !Array.isArray(m.l) || m.l.length > NET_MINE_CELLS) return null
-  const total = m.c * m.r
+  const hex = m.hex
+  if (hex !== undefined && (!validHex(hex) || m.c !== 2 * hex[0] + 1 || m.r !== m.c)) return null
+  const total = hex ? 1 + 3 * hex[0] * (hex[0] + 1) : m.c * m.r
   const l: NetMineCell[] = []
   for (const x of m.l) {
     if (!Array.isArray(x) || x.length < 7 || x.length > 10 || !int(x[0], total - 1) || !int(x[1], 127)) continue
@@ -186,6 +199,11 @@ export function cleanMineState(raw: unknown): NetMineState | null {
     l.push([x[0], x[1], Math.max(-1, Math.min(1, x[2])), Math.max(0, Math.min(1, x[3])), Math.max(0, Math.min(10, x[4])), Math.max(-1, Math.min(600, x[5])), int(x[6], 359) ? x[6] : -1, ...x.slice(7)])
   }
   const out: NetMineState = { n: m.n, c: m.c, r: m.r, l }
+  if (hex) out.hex = hex
+  if (m.b !== undefined) {
+    if (!Array.isArray(m.b) || m.b.length !== 2 || !int(m.b[1], 256) || m.b[1] < 2 || !int(m.b[0], m.b[1] - 1) || m.l.length > PACKET_CELLS) return null
+    out.b = [m.b[0], m.b[1]]
+  }
   if (m.f === 1) out.f = 1
   if (m.o === 1) out.o = 1
   if (m.st && typeof m.st === 'object' && !Array.isArray(m.st)) {
@@ -200,5 +218,18 @@ export function cleanMineState(raw: unknown): NetMineState | null {
   return out
 }
 
+// The room relays packets up to a fixed byte budget. Even a packed honeycomb can exceed it on a large Pátio.
+// Send its metadata and events with the final piece, once every cell in this update is available.
+export function mineStatePackets(state: NetMineState): NetMineState[] {
+  const { n, c, r, hex, l } = state, count = Math.ceil(l.length / PACKET_CELLS)
+  if (count <= 1 || (l.length <= NET_MINE_CELLS && JSON.stringify(state).length <= 100_000)) return [state]
+  const shape = { n, c, r, ...(hex ? { hex } : {}) }
+  return Array.from({ length: count }, (_, part) => ({
+    ...(part === count - 1 ? state : shape), b: [part, count],
+    l: l.slice(part * PACKET_CELLS, (part + 1) * PACKET_CELLS),
+  }))
+}
+
 // whether a block of the wire exists in this round (the shapes agree)
-export const mineSameShape = (round: MineRound, m: NetMineState) => round.grid.geo.cols === m.c && round.grid.geo.rows === m.r && !!mineCell(round.grid, 0, 0)
+export const mineSameShape = (round: MineRound, m: NetMineState) =>
+  round.grid.geo.cols === m.c && round.grid.geo.rows === m.r && mineSameHex(round.grid.geo, m.hex)

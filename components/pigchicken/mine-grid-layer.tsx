@@ -16,7 +16,7 @@ import type { LayoutElement } from "@/lib/pigchicken/layout"
 import { houseWallPolygon } from "@/lib/pigchicken/houses"
 import { isFreeBlock } from "@/lib/pigchicken/spawn-portals"
 import {
-  MINE_MARGIN, bombsAround, createMineGrid, mineCell, mineCellRect, mineGeometry, mineNearestCell, mineOutline, minePlugs, mineSideNext, mineWallThickness, mineWalls,
+  MINE_MARGIN, bombsAround, createMineGrid, mineBoundary, mineBounds, mineCell, mineCellRect, mineGeometry, mineHexWalls, mineNearestCell, mineOutline, minePlugs, mineSideNext, mineWallThickness, mineWalls,
   type MineCell, type MineGeo, type MineGrid, type MineGridParams, type MineSide, type MineSideState,
 } from "@/lib/pigchicken/mine-grid"
 import { mineStore, setMineParams, setMineSide, startMineRound } from "@/lib/pigchicken/mine-grid-store"
@@ -34,8 +34,12 @@ export function useMineGrid({ patioKey, params, width, top, ground, portals }: {
 }) {
   const [round, setRound] = useState(0)
   const seed = useMemo(() => Math.floor(Math.random() * 0x7fffffff), [patioKey, round])
-  const cell = params?.cell, gap = params?.gap, corner = params?.corner, bombs = params?.bombs, turn = params?.turn
-  const geo = useMemo(() => (cell === undefined || gap === undefined ? null : mineGeometry({ cell, gap, corner }, { left: MINE_MARGIN.side, width: width - MINE_MARGIN.side * 2, top: top + MINE_MARGIN.top, ground })), [cell, gap, corner, width, top, ground])
+  const { cell, gap, shape, bombs, turn } = params ?? {}
+  const corner = shape === "hex" ? undefined : params?.corner
+  const geo = useMemo(() => {
+    if (cell === undefined || gap === undefined) return null
+    return mineGeometry({ cell, gap, corner, shape }, { left: MINE_MARGIN.side, width: width - MINE_MARGIN.side * 2, top: top + MINE_MARGIN.top, ground })
+  }, [cell, gap, corner, shape, width, top, ground])
   // the blocks of the portals with "Bloco liberado"
   const free = geo ? [...new Set(portals.filter(isFreeBlock).map(p => { const s = mineNearestCell(geo, p.x + p.w / 2, p.y + p.h / 2); return `${s.c},${s.r}` }))].sort().join("|") : ""
   const grid = useMemo(
@@ -87,9 +91,8 @@ function useMineView(grid: MineGrid | null, engine: ChickenEngine | null, extras
       const near = player ? [] : [spot("p1", engine), ...[...extras.current].map(([id, e]) => spot(id, e))].map(p => { const s = mineNearestCell(g, p.x, p.y); return `${s.c},${s.r}` })
       const side = player ? mineStore.side(player) : sides.get(engine)?.side ?? "open"
       const v = cameraView(cameraFor(worldRef.current))
-      const left = v.x, topY = v.y
-      const c0 = Math.max(0, Math.floor((left - g.x0) / g.step) - 1), c1 = Math.min(g.cols - 1, Math.floor((left + v.w - g.x0) / g.step) + 1)
-      const r1 = Math.min(g.rows - 1, Math.floor((g.ground - topY) / g.step) + 1), r0 = Math.max(0, Math.floor((g.ground - topY - v.h) / g.step) - 1)
+      const pad = g.step
+      const { c0, c1, r0, r1 } = mineBounds(g, v.x - pad, v.y - pad, v.w + pad * 2, v.h + pad * 2)
       const hints = [...mineHints.values()].map(h => `${h.use ? `${h.use.at.c},${h.use.at.r},${h.use.use}` : ""}/${h.install ? `${h.install.c},${h.install.r}` : ""}`).join(";")
       const next = `${side}|${c0}|${c1}|${r0}|${r1}|${[...new Set(near)].sort().join(";")}|${hints}`
       if (next === key) return
@@ -116,13 +119,13 @@ const CRACKS = [
 // the face of a closed block: the seesaw (blue from one edge, red from the other one), the cracks of its damage, the
 // yellow over a flag, and at its middle the flag, the doubt and the detonator's count. Over a veil for whoever is
 // outside; for whoever is inside it is a light tint, and they see the room through it.
-function Face({ k, x, y, size, p, veil, clip }: { k: MineCell; x: number; y: number; size: number; p: MineGridParams; veil: boolean; clip?: string }) {
+function Face({ k, x, y, w, size, p, veil, clip }: { k: MineCell; x: number; y: number; w: number; size: number; p: MineGridParams; veil: boolean; clip?: string }) {
   // "Opacidade das paredes": how much of what is behind the veil it covers
   const turn = k.turn ?? 0, blue = Math.max(0, k.gauge), red = Math.max(0, -k.gauge)
   const fill = (deg: number, color: string, part: number) => `linear-gradient(${deg}deg, ${color} 0 ${part * 100}%, transparent ${part * 100}%)`
   const shown = Math.ceil(red * CRACKS.length)
   return (
-    <div className="absolute overflow-hidden" style={{ left: x, top: y, width: size, height: size, clipPath: clip }}>
+    <div className="absolute overflow-hidden" style={{ left: x, top: y, width: w, height: size, clipPath: clip }}>
       {veil && p.wallOpacity > 0 && <div className="absolute inset-0" style={{ background: p.grey, opacity: p.wallOpacity / 100 }} />}
       {blue > 0 && <div className="absolute inset-0" style={{ background: fill(turn, p.blue, blue), opacity: veil ? 1 : 0.4 }} />}
       {red > 0 && <div className="absolute inset-0" style={{ background: fill(turn + 180, p.red, red), opacity: veil ? 1 : 0.4 }} />}
@@ -163,8 +166,8 @@ function blockShapes(g: MineGeo, r: number, t: number) {
 
 // the number of an open block, with a dark outline so that its light colour reads over any sky
 export const DIGIT_OUTLINE = (size: number) => { const w = Math.max(2, Math.round(size * 0.012)); return { WebkitTextStroke: `${w * 2}px #14181dcc`, paintOrder: "stroke fill" } as const }
-function Digit({ x, y, size, count }: { x: number; y: number; size: number; count: number }) {
-  return <div className="absolute flex items-center justify-center font-mono font-bold" style={{ left: x, top: y, width: size, height: size, fontSize: size * 0.5, color: NUMBER_COLORS[count], ...DIGIT_OUTLINE(size) }}>{count}</div>
+function Digit({ x, y, w, size, count }: { x: number; y: number; w: number; size: number; count: number }) {
+  return <div className="absolute flex items-center justify-center font-mono font-bold" style={{ left: x, top: y, width: w, height: size, fontSize: size * 0.5, color: NUMBER_COLORS[count], ...DIGIT_OUTLINE(size) }}>{count}</div>
 }
 
 // houses: the Pátio's houses in the world's units (a number shows again inside the ones open on this screen)
@@ -192,24 +195,25 @@ export function MineGridLayer({ pass, engine, extras, worldRef, width, opacity, 
     // are one solid for the engine (`data-chicken-fused`)
     return [
       ...mineWalls(grid, close).map(w => ({ ...w, fit: undefined as number | undefined, cross: w.cross ? `closed,${w.cross}${w.skip ? `,${w.skip}` : ""}` : undefined })),
-      ...minePlugs(grid, close).map(p => ({ ...p, shape: undefined as [number, number][] | undefined, cross: undefined as string | undefined })),
+      ...minePlugs(grid, close).map(p => ({ ...p, cross: undefined, crossFaces: undefined })),
     ]
   }, [grid, pass, view.near, version, player])
   const cells = useMemo(() => {
     if (!grid) return []
-    const out: { c: number; r: number; x: number; y: number; k: MineCell; count: number }[] = []
+    const out: { c: number; r: number; x: number; y: number; w: number; k: MineCell; count: number }[] = []
     for (let r = view.r0; r <= view.r1; r++) for (let c = view.c0; c <= view.c1; c++) {
       const k = mineCell(grid, c, r)
       if (!k) continue
       const b = mineCellRect(grid.geo, c, r)
-      out.push({ c, r, x: b.x, y: b.y, k, count: k.open ? bombsAround(grid, c, r) : 0 })
+      out.push({ c, r, x: b.x, y: b.y, w: b.w, k, count: k.open ? bombsAround(grid, c, r) : 0 })
     }
     return out
   }, [grid, view.c0, view.c1, view.r0, view.r1, version])
   if (!grid || !host || !p) return null
   const size = grid.geo.cell, t = mineWallThickness(grid.geo), mine = view.side, debug = mineStore.debug, front = mineStore.numbersFront
   // with cut corners: the blocks' shape (the bottom row keeps its bottom corners)
-  const cutShapes = grid.geo.cut > 0 ? [blockShapes(grid.geo, 0, t), blockShapes(grid.geo, 1, t)] : null
+  const cutShapes = grid.geo.cut > 0 || grid.geo.hex ? [blockShapes(grid.geo, 0, t), blockShapes(grid.geo, 1, t)] : null
+  const boundary = grid.geo.hex && grid.geo.hex.radius > 0 ? mineBoundary(grid.geo) : null
   const shapeOf = (r: number) => cutShapes?.[r === 0 ? 0 : 1]
   // what the local players could do now: Usar at a bomb (the word over it), the block a bomb would go in
   const hints = view.hints ? view.hints.split(";").map(h => h.split("/")) : []
@@ -223,24 +227,30 @@ export function MineGridLayer({ pass, engine, extras, worldRef, width, opacity, 
   const entered = behind.length ? (houses ?? []).filter(el => openHouses.has(el.id)) : []
   return <>
     {under && opacity > 0 && createPortal(<div aria-hidden="true" className="absolute inset-0" style={{ opacity }}>
-      {behind.map(({ c, r, x, y, count }) => <Digit key={`${c},${r}`} x={x} y={y} size={size} count={count} />)}
+      {behind.map(({ c, r, x, y, w, count }) => <Digit key={`${c},${r}`} x={x} y={y} w={w} size={size} count={count} />)}
     </div>, under)}
     {createPortal(<>
       {/* over the veil that darkens the scenery while someone is inside a house (components/pigchicken/house-dusk.tsx) */}
       {opacity > 0 && <div aria-hidden="true" data-mine-grid className="pointer-events-none absolute inset-0" style={{ opacity, zIndex: 2 }}>
-        {cells.map(({ c, r, x, y, k, count }) => k.open
+        {boundary && <svg width={1} height={1} className="absolute left-0 top-0 overflow-visible"><path d={outlinePath(boundary)} fill="none" stroke="#ffffff45" strokeWidth={2} /></svg>}
+        {cells.map(({ c, r, x, y, w, k, count }) => k.open
           // an open block: the mark of the bomb that went off there (its number is behind the Pátio's elements, or
           // here in a world without that place)
           ? <div key={`${c},${r}`} className={`absolute flex items-center justify-center font-mono font-bold${cutShapes ? "" : " rounded-sm border border-dashed border-white/10"}`}
-            style={{ left: x, top: y, width: size, height: size, fontSize: size * 0.5, color: NUMBER_COLORS[count], background: k.crater ? "radial-gradient(circle, #14181dcc 0 22%, #14181d55 38%, transparent 62%)" : undefined }}>
+            style={{ left: x, top: y, width: w, height: size, fontSize: size * 0.5, color: NUMBER_COLORS[count], background: k.crater ? "radial-gradient(circle, #14181dcc 0 22%, #14181d55 38%, transparent 62%)" : undefined }}>
             {cutShapes && <svg className="absolute inset-0 h-full w-full" fill="none" stroke="#ffffff1a" strokeWidth={1} strokeDasharray="3 3"><path d={shapeOf(r)!.outer} /></svg>}
             {!under && !front && mine === "open" && count > 0 ? <span style={DIGIT_OUTLINE(size)}>{count}</span> : null}
           </div>
           // a closed block: its walls, and its bomb for whoever is on the closed side (a disarmed one is grey, with
           // no spark)
-          : <div key={`${c},${r}`} className="absolute flex items-center justify-center" style={{ left: x, top: y, width: size, height: size }}>
+          : <div key={`${c},${r}`} className="absolute flex items-center justify-center" style={{ left: x, top: y, width: w, height: size }}>
             {p.wallOpacity > 0 && (cutShapes
-              ? <svg className="absolute inset-0 h-full w-full" style={{ opacity: p.wallOpacity / 100 }}><path d={shapeOf(r)!.outer} fill={`${p.grey}40`} /><path d={shapeOf(r)!.walls} fill="#5b6470" fillRule="evenodd" /></svg>
+              ? <svg className="absolute inset-0 h-full w-full" style={{ opacity: p.wallOpacity / 100 }}>
+                <path d={shapeOf(r)!.outer} fill={`${p.grey}40`} />
+                {grid.geo.hex && grid.geo.gap === 0
+                  ? <path d={mineHexWalls(grid, c, r).map(wall => outlinePath(wall.shape.map(([px, py]) => [wall.x - x + px, wall.y - y + py]))).join("")} fill="#5b6470" />
+                  : <path d={shapeOf(r)!.walls} fill="#5b6470" fillRule="evenodd" />}
+              </svg>
               : <div className="absolute inset-0" style={{ background: `${p.grey}40`, boxShadow: `inset 0 0 0 ${t}px #5b6470`, opacity: p.wallOpacity / 100 }} />)}
             {mine === "closed" && k.bomb && <span className="relative flex">
               <Bomb k={k} size={size} p={p} />
@@ -249,30 +259,30 @@ export function MineGridLayer({ pass, engine, extras, worldRef, width, opacity, 
           </div>)}
         {/* inside a house a local player is in: the numbers behind it, over its inside (within its walls) */}
         {under && entered.map(el => <div key={`h${el.id}`} className="absolute overflow-hidden" style={{ left: el.x, top: el.y, width: el.w, height: el.h, clipPath: el.params.house ? `polygon(${houseWallPolygon(el.params.house).map(([x, y]) => `${x}% ${y}%`).join(",")})` : undefined }}>
-          {behind.filter(d => d.x < el.x + el.w && d.x + size > el.x && d.y < el.y + el.h && d.y + size > el.y).map(({ c, r, x, y, count }) => <Digit key={`${c},${r}`} x={x - el.x} y={y - el.y} size={size} count={count} />)}
+          {behind.filter(d => d.x < el.x + el.w && d.x + d.w > el.x && d.y < el.y + el.h && d.y + size > el.y).map(({ c, r, x, y, w, count }) => <Digit key={`${c},${r}`} x={x - el.x} y={y - el.y} w={w} size={size} count={count} />)}
         </div>)}
       </div>}
       {/* the walls near the local chickens, for the engine: hard on every side */}
       {!player && <div data-chicken-platforms className="pointer-events-none absolute inset-0">
         {walls.map(w => <div key={w.id} data-chicken-id={w.id} data-chicken-depth={0} data-chicken-world-box={`${w.x},${w.y},${w.w},${w.h}`}
           data-chicken-shape={w.shape ? w.shape.map(([x, y]) => `${x},${y}`).join(" ") : `0,0 ${w.w},0 ${w.w},${w.h} 0,${w.h}`} data-chicken-hard=""
-          data-chicken-fused={w.shape ? undefined : w.group} data-chicken-join={w.shape ? w.group : undefined} data-chicken-nearby data-chicken-fit={w.fit} data-chicken-cross={w.cross} className="absolute" />)}
+          data-chicken-fused={w.shape ? undefined : w.group} data-chicken-join={w.shape ? w.group : undefined} data-chicken-nearby data-chicken-fit={w.fit} data-chicken-cross={w.cross} data-chicken-cross-faces={w.crossFaces} className="absolute" />)}
       </div>}
     </>, host)}
     {/* over the characters: the other side's blocks are covered, with whoever is in them; every closed block shows its face */}
     {opacity > 0 && <FollowLayer z={203} width={width}>
       <div aria-hidden="true" data-mine-faces style={{ opacity: Math.min(1, opacity + 0.35) }}>
-        {cells.map(({ c, r, x, y, k }) => k.open
-          ? mine === "closed" && <div key={`${c},${r}`} className="absolute bg-[#0e1512]" style={{ left: x, top: y, width: size, height: size, clipPath: shapeOf(r)?.clip }} />
-          : <Face key={`${c},${r}`} k={k} x={x} y={y} size={size} p={p} veil={mine === "open"} clip={shapeOf(r)?.clip} />)}
+        {cells.map(({ c, r, x, y, w, k }) => k.open
+          ? mine === "closed" && <div key={`${c},${r}`} className="absolute bg-[#0e1512]" style={{ left: x, top: y, width: w, height: size, clipPath: shapeOf(r)?.clip }} />
+          : <Face key={`${c},${r}`} k={k} x={x} y={y} w={w} size={size} p={p} veil={mine === "open"} clip={shapeOf(r)?.clip} />)}
         {/* "Mostrar números": the numbers of the open blocks over everything, the veils included */}
-        {front && digits.map(({ c, r, x, y, count }) => <Digit key={`d${c},${r}`} x={x} y={y} size={size} count={count} />)}
+        {front && digits.map(({ c, r, x, y, w, count }) => <Digit key={`d${c},${r}`} x={x} y={y} w={w} size={size} count={count} />)}
         {/* the admin's debug (Configurações do Pátio → Grade de blocos): the bombs and the numbers of every block */}
-        {debug.bombs && cells.filter(({ k }) => !k.open && k.bomb).map(({ c, r, x, y, k }) => <span key={`b${c},${r}`} className="absolute flex items-center justify-center" style={{ left: x, top: y, width: size, height: size }}><Bomb k={k} size={size} p={p} /></span>)}
-        {debug.numbers && cells.map(({ c, r, x, y }) => <span key={`n${c},${r}`} className="absolute rounded-sm bg-black/70 px-1 font-mono font-bold text-white" style={{ left: x + 6, top: y + 6, fontSize: Math.max(12, size * 0.07) }}>{bombsAround(grid, c, r)}</span>)}
+        {debug.bombs && cells.filter(({ k }) => !k.open && k.bomb).map(({ c, r, x, y, w, k }) => <span key={`b${c},${r}`} className="absolute flex items-center justify-center" style={{ left: x, top: y, width: w, height: size }}><Bomb k={k} size={size} p={p} /></span>)}
+        {debug.numbers && cells.map(({ c, r, x, y, w }) => <span key={`n${c},${r}`} className="absolute rounded-sm bg-black/70 px-1 font-mono font-bold text-white" style={{ left: x + (grid.geo.hex ? w / 4 : 0) + 6, top: y + 6, fontSize: Math.max(12, size * 0.07) }}>{bombsAround(grid, c, r)}</span>)}
         {/* the open block a bomb in the wing would close */}
-        {cells.filter(({ c, r }) => installs.has(`${c},${r}`)).map(({ c, r, x, y }) => cutShapes
-          ? <svg key={`i${c},${r}`} className="absolute" style={{ left: x, top: y, width: size, height: size }} fill="none" stroke={p.red} strokeWidth={2} strokeDasharray="6 5"><path d={shapeOf(r)!.outer} /></svg>
+        {cells.filter(({ c, r }) => installs.has(`${c},${r}`)).map(({ c, r, x, y, w }) => cutShapes
+          ? <svg key={`i${c},${r}`} className="absolute overflow-visible" style={{ left: x, top: y, width: w, height: size }} fill="none" stroke={p.red} strokeWidth={2} strokeDasharray="6 5"><path d={shapeOf(r)!.outer} /></svg>
           : <div key={`i${c},${r}`} className="absolute border-2 border-dashed" style={{ left: x, top: y, width: size, height: size, borderColor: p.red }} />)}
       </div>
     </FollowLayer>}

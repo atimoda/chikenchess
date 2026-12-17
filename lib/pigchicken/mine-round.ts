@@ -6,7 +6,8 @@
 // the red, and one undoes the other. All blue: the flag goes up and no shot hurts the block. Notes over a flag fill
 // the yellow, and all yellow turns the flag into a doubt, which shots hurt again. All red sets the block free: with
 // no armed bomb it opens, with one it blows up.
-import { MINE_CORNERS, mineBlankCell, mineCell, mineCellAt, mineCellRect, mineCornerCut, mineIndex, mineNeighbours, type MineCorner, type MineGrid, type MineGridParams, type MineSide, type MineSpot } from './mine-grid'
+import { MINE_CORNERS, mineBlankCell, mineBounds, mineCell, mineCellAt, mineCellRect, mineCornerCut, mineIndex, mineNeighbours, type MineCorner, type MineGeo, type MineGrid, type MineGridParams, type MineSide, type MineSpot } from './mine-grid'
+import { HEX_EDGES, hexNearestPoint } from './mine-hex'
 import { msg } from '../i18n'
 
 // insideBreaks may be left out by whoever has no say on it (it counts as on)
@@ -39,6 +40,41 @@ export type MineEvent =
 export const MINE_FLAG_HOLD = 1.5
 // the angle the blue grows along when it starts at this wall
 const FACE_TURN: Record<MineFace, number> = { bottom: 0, bl: 45, left: 90, tl: 135, top: 180, tr: 225, right: 270, br: 315 }
+const HEX_FACE_TURN: Record<MineFace, number> = { ...FACE_TURN, bl: 60, tl: 120, tr: 240, br: 300 }
+
+type MineWallHit = MineSpot & { face: MineFace; flipX: boolean; inward: boolean; normal?: [number, number] }
+
+// Clip the segment against each candidate hex's six half-planes. Entry and exit are separate so continuous
+// closed rooms (zero gap) can share a side without a hit, even on a step that crosses several cells.
+function hexWallHit(grid: MineGrid, px: number, py: number, x: number, y: number): MineWallHit | null {
+  const g = grid.geo, dx = x - px, dy = y - py
+  const { c0, c1, r0, r1 } = mineBounds(g, Math.min(px, x), Math.min(py, y), Math.abs(dx), Math.abs(dy))
+  let best: MineWallHit | null = null, first = Infinity
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (mineCell(grid, c, r)?.open !== false) continue
+    const b = mineCellRect(g, c, r), sx = px - b.x - b.w / 2, sy = py - b.y - b.h / 2
+    let entry = -Infinity, exit = Infinity, entryEdge = 0, exitEdge = 0
+    for (let i = 0; i < HEX_EDGES.length; i++) {
+      const { nx, ny } = HEX_EDGES[i], d = dx * nx + dy * ny, limit = g.cell / 2 - sx * nx - sy * ny
+      if (Math.abs(d) < 1e-9) {
+        if (limit < -1e-8) { entry = Infinity; break }
+      } else {
+        const t = limit / d
+        if (d < 0 && t > entry) { entry = t; entryEdge = i }
+        if (d > 0 && t < exit) { exit = t; exitEdge = i }
+      }
+    }
+    if (entry >= exit - 1e-9) continue
+    for (const [t, i, inward] of [[entry, entryEdge, true], [exit, exitEdge, false]] as const) {
+      if (t < -1e-8 || t > 1 + 1e-8 || t >= first) continue
+      const { face, dc, dr, nx, ny } = HEX_EDGES[i]
+      if (g.gap === 0 && mineCell(grid, c + dc, r + dr)?.open === false) continue
+      first = t
+      best = { c, r, face, inward, flipX: nx !== 0, ...(nx !== 0 ? { normal: [nx, ny] } : {}) }
+    }
+  }
+  return best
+}
 
 // ---------- what a note or a shot meets ----------
 
@@ -46,8 +82,9 @@ const FACE_TURN: Record<MineFace, number> = { bottom: 0, bl: 45, left: 90, tl: 1
 // (face) and whether it bounces sideways. Without a gap two closed blocks share their space: no wall between them.
 // With cut corners the wall can be a corner's slanted one: the one the way from the point outside to the point
 // inside goes through.
-export function mineWallHit(grid: MineGrid, px: number, py: number, x: number, y: number): { c: number; r: number; face: MineFace; flipX: boolean; inward: boolean } | null {
+export function mineWallHit(grid: MineGrid, px: number, py: number, x: number, y: number): MineWallHit | null {
   const g = grid.geo
+  if (g.hex) return hexWallHit(grid, px, py, x, y)
   const closedAt = (qx: number, qy: number) => { const s = mineCellAt(g, qx, qy); return s && !grid.cells[mineIndex(g, s.c, s.r)].open ? s : null }
   const a = closedAt(px, py), b = closedAt(x, y)
   if (!a && !b) return null
@@ -87,14 +124,23 @@ export const mineBlowNotes = (rules: Pick<MineRules, 'toFlag' | 'toOpen'>, damag
   Math.max(1, Math.min(64, Math.round(rules.toOpen > 0 ? (damage / rules.toOpen) * rules.toFlag : 1)))
 
 // the closed blocks a blast of radius `rad` at (x, y) reaches, each with how much of it (1 at the centre, 0 at the rim)
+function mineCellDistance(g: MineGeo, c: number, r: number, x: number, y: number) {
+  const k = mineCellRect(g, c, r)
+  if (g.hex) {
+    const p = hexNearestPoint(x, y, g.cell / 2, k.x + k.w / 2, k.y + k.h / 2)
+    return Math.hypot(p.x - x, p.y - y)
+  }
+  return Math.hypot(Math.max(k.x, Math.min(x, k.x + k.w)) - x, Math.max(k.y, Math.min(y, k.y + k.h)) - y)
+}
+
 export function mineBlastCells(grid: MineGrid, x: number, y: number, rad: number): (MineSpot & { part: number })[] {
   const g = grid.geo, out: (MineSpot & { part: number })[] = []
   if (rad <= 0) return out
-  const c0 = Math.floor((x - rad - g.x0) / g.step), c1 = Math.floor((x + rad - g.x0) / g.step), r0 = Math.floor((g.ground - y - rad) / g.step), r1 = Math.floor((g.ground - y + rad) / g.step)
+  const { c0, c1, r0, r1 } = mineBounds(g, x - rad, y - rad, rad * 2, rad * 2)
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const cell = mineCell(grid, c, r)
     if (!cell || cell.open) continue
-    const k = mineCellRect(g, c, r), d = Math.hypot(Math.max(k.x, Math.min(x, k.x + k.w)) - x, Math.max(k.y, Math.min(y, k.y + k.h)) - y)
+    const d = mineCellDistance(g, c, r, x, y)
     if (d < rad) out.push({ c, r, part: 1 - d / rad })
   }
   return out
@@ -149,7 +195,7 @@ export function mineNote(round: MineRound, rules: MineRules, at: MineSpot, side:
   if (cell.hold > 0) return []
   cell.by.note = by
   const next = Math.min(1, cell.gauge + 1 / rules.toFlag)
-  turnFor(cell, rules, next, face ? FACE_TURN[face] : null)
+  turnFor(cell, rules, next, face ? (round.grid.geo.hex ? HEX_FACE_TURN : FACE_TURN)[face] : null)
   cell.gauge = next; st.music++
   if (next < 1 - 1e-9) return []
   // in doubt, the blue full takes the doubt away and leaves the block with nothing marked, back at grey
@@ -176,7 +222,7 @@ export function mineShot(round: MineRound, rules: MineRules, at: MineSpot, damag
   const st = stat(round, by)
   cell.by.shot = by
   const next = Math.max(-1, cell.gauge - damage / rules.toOpen)
-  turnFor(cell, rules, next, face ? (FACE_TURN[face] + 180) % 360 : null)
+  turnFor(cell, rules, next, face ? ((round.grid.geo.hex ? HEX_FACE_TURN : FACE_TURN)[face] + 180) % 360 : null)
   st.damage += Math.round((cell.gauge - next) * rules.toOpen)
   cell.gauge = next
   if (next > -1 + 1e-9) return []
@@ -205,7 +251,9 @@ export function mineTick(round: MineRound, dt: number): MineEvent[] {
     if (cell.fuse === null) return
     cell.fuse -= dt
     if (cell.fuse > 0) return
-    out.push(...explode(round, { c: i % g.cols, r: Math.floor(i / g.cols) }, cell.by.bomb, cell.flag))
+    const r = g.hex ? g.hex.rowStart.findIndex(start => start > i) - 1 : Math.floor(i / g.cols)
+    const c = g.hex ? i - g.hex.rowStart[r] + Math.max(0, g.hex.radius - r) : i % g.cols
+    out.push(...explode(round, { c, r }, cell.by.bomb, cell.flag))
   })
   return out
 }
@@ -243,12 +291,12 @@ export function mineUseBomb(round: MineRound, rules: MineRules, at: MineSpot, us
 export function mineInstallSpot(grid: MineGrid, x: number, y: number, reach: number): MineSpot | null {
   const g = grid.geo
   let best: MineSpot | null = null, bestD = reach
-  const c0 = Math.floor((x - reach - g.x0) / g.step), c1 = Math.floor((x + reach - g.x0) / g.step), r0 = Math.floor((g.ground - y - reach) / g.step), r1 = Math.floor((g.ground - y + reach) / g.step)
+  const { c0, c1, r0, r1 } = mineBounds(g, x - reach, y - reach, reach * 2, reach * 2)
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const cell = mineCell(grid, c, r)
     if (!cell || !cell.open || cell.free) continue
     if (!mineNeighbours(g, c, r, false).some(n => !mineCell(grid, n.c, n.r)!.open)) continue
-    const k = mineCellRect(g, c, r), d = Math.hypot(Math.max(k.x, Math.min(x, k.x + k.w)) - x, Math.max(k.y, Math.min(y, k.y + k.h)) - y)
+    const d = mineCellDistance(g, c, r, x, y)
     if (d <= bestD) { best = { c, r }; bestD = d }
   }
   return best

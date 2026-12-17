@@ -2,6 +2,34 @@
 // changelog only open lib/changelog.ts; entries here no longer change, they are only shown in the release notes.
 export const CHANGELOG_ARCHIVE = [
   {
+    version: '2.30.0',
+    date: '14/12/2026',
+    title: 'Nova configuração de Pátio para Vagalumes (0 a 100) com raio de iluminação gradual em volta de cada vagalume, novo elemento Farol no Modo editor com controle de intensidade e velocidade do giro da luz, novo estilo artístico Guache para o cenário do Pátio (céu pincelado, sol pintado à mão, nuvens esponjadas, textura nas montanhas, gaivotas animadas voando em bando e três novos biomas de chão Guache), e câmera vertical sem trava no teto com Altura limite liberada para mapas verticais',
+    groups: [
+      { title: 'Pátio: Vagalumes', items: [
+        'Novos controles Vagalumes (0 a 100, padrão Desligado) e Raio da luz (0 a 300 px, padrão 90 px) em Configurações do Pátio, salvos em cada Pátio e nos padrões do jogo.',
+        'Os vagalumes flutuam suavemente pelo Pátio com brilho pulsante em tons quentes e iluminam suavemente o cenário e os personagens ao redor com degradê radial gradual (vale em todos os Pátios e modos, local e online).',
+      ] },
+      { title: 'Pátio: Farol', items: [
+        'Novo elemento “Farol” no grupo Cenário do Modo editor: torre cônica listrada em vermelho e creme sobre base escura, varanda com grade, lanterna iluminada, cúpula azul-marinho e feixe de luz volumétrico que gira com clarão frontal sincronizado e brilha com clareza mesmo à noite e sob contraluz.',
+        'Configurações no Editar para regular a Intensidade da luz (0 a 200%, com 0 apagado) e a Velocidade do giro (−180 a +180 °/s, com 0 parado e sentido reversível), funcionando também em camadas de profundidade/parallax (em todos os Pátios e modos, local e online).',
+      ] },
+      { title: 'Pátio: estilo Guache, chãos pintados e Gaivotas', items: [
+        'Novo estilo artístico Guache configurável em Configurações do Pátio: textura de pinceladas curvas e batidinhas no céu (com botão rápido “Guache” em Céu e luz), Estilo do sol “Guache” com borda orgânica e impasto, Tipo de nuvem “Guache” com batidinhas esponjadas (ajustáveis por Batidinhas e Esponjado) e slider “Textura guache” nas Montanhas.',
+        'Nova categoria “Gaivotas” em Configurações do Pátio: bandos de gaivotas cruzando o céu com animação contínua de abrir e fechar as asas (estilos Guache de pincelada grossa ou Suave, com controles de Quantidade, Tamanho, Velocidade, Altura no céu, Bando e Cor).',
+        'Três novos biomas de chão no Modo editor (Chãos e paredes): “Guache rosa”, “Guache pêssego” e “Guache laranja”, com contorno ondulado editável, textura de tinta esponjada, transição úmida-sobre-úmida na crista e borda orgânica pintada à mão (vale em todos os Pátios e modos, local e online).',
+      ] },
+      { title: 'Pátio: câmera vertical e Altura limite', items: [
+        'A câmera vertical agora mantém o boneco sempre centralizado na altura visível em qualquer tamanho de tela e zoom (corrigindo o caso em que, em telas mais baixas, ela parava em y = 0 e prendia o boneco no topo da tela), e continua subindo sem travar quando o teto encosta no cabeçalho.',
+        'No zoom-out total (quando a altura inteira do Pátio cabe na tela), o Pátio permanece encaixado na tela; no panorama manual, o deslocamento para cima vai até o teto passar pelo centro da tela sem se perder no preto.',
+        'Liberado o limite máximo de “Altura limite” em Configurações do Pátio (antes travado em 8.000 u): a barra vai até 20.000 u e o campo numérico ao lado aceita qualquer valor a partir de 400 u (vale em todos os Pátios e modos, local e online).',
+      ] },
+      { title: 'Pátio: Suportes de item', items: [
+        'Quando “Exibir mesa” está desligado no Suporte de item, a mesa agora é removida por completo — inclusive o colisor de plataforma/escalada, o tampo para pouso de itens e o apoio de gravidade no Modo editor (em todos os Pátios e modos, local e online).',
+      ] },
+    ],
+  },
+  {
     version: '2.29.0',
     date: '12/12/2026',
     title: 'Novo elemento Texto no Modo editor (igual ao Quadro de lousa, só que sem moldura), e tanto o Quadro de lousa quanto o Texto agora podem ser inseridos dentro das casas; movimento de point-and-click nos golpes melee agora dispara no aperto (mouse/touch down); botões de horda de aliens agora vêm com Aleatório (a cada geração) por padrão para padrão, formação e movimentação, e com altura configurável relativa ao próprio botão; opção “Exibir mesa” nos Suportes de item (desligada por padrão); novo bioma de chão Ilha flutuante (estilo Avatar, com cachoeira, flâmulas e pedras flutuantes) e novo elemento Catavento solar no Modo editor; e melhorias cinematográficas de visual, áudio estéreo e limites de até 60s / 60 foguetes nos Fireworks',

@@ -12,6 +12,16 @@ const M = loadTs('lib/pigchicken/mine-grid.ts')
 const L = loadTs('lib/pigchicken/layout.ts')
 const wire = v => JSON.parse(JSON.stringify(v))
 
+test('an activator inherits the honeycomb and only offers size and gap on its top', () => {
+  const saved = M.normalizeMineGrid({ shape: 'hex' })
+  const p = A.activatedMineGrid(saved, 'music', { cell: 352, gap: 64, corner: 100 })
+  assert.deepEqual([p.shape, p.cell, p.gap], ['hex', 352, 64])
+  assert.deepEqual(A.mineActivatorOptions(p.shape), ['cell', 'gap'])
+  const box = { x: 0, y: 0, w: 200, h: 200 }, tile = A.mineActivatorTile(box)
+  assert.equal(A.mineActivatorSlamOption(box, tile.l, p.shape), 'cell')
+  assert.equal(A.mineActivatorSlamOption(box, tile.r, p.shape), 'gap')
+})
+
 // one browser: its own stores, apart from every other browser's
 function browser(pid) {
   const cache = new Map()

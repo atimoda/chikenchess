@@ -11,6 +11,7 @@ import { SILENCE, ambienceKey, cleanAmbience, legacyAmbience, type ZoneAmbience 
 import { SCENE_W, templeScene, worldScenes } from './world'
 import { FEELS, SCALE_IDS, ZONE_BPM, ZONE_LIFE, isZoneChange, zoneChange, type ZoneChangeId } from './zone-changes'
 import { ZONE_TIME, isGravity, type GravityId } from './zone-physics'
+import { hexContains } from './mine-hex'
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
@@ -394,7 +395,7 @@ export function normalizeSurfaceRebate(raw: unknown): SurfaceRebate | undefined 
 
 // ---------- what a point of the map plays ----------
 
-export type ZoneBox = Rect & { id: string; zone: SoundZoneParams }
+export type ZoneBox = Rect & { id: string; zone: SoundZoneParams; hex?: true }
 export type LanesBox = Rect & { id: string; lanes: LanesParams }
 export type PlaceEnv = {
   zone: { zone: Zone; chain: Transform[] } | null
@@ -409,7 +410,8 @@ export function zoneAt(zones: ZoneBox[], x: number, y: number, music = false): Z
   let best: ZoneBox | null = null
   for (const z of zones) {
     if (music && !z.zone.music) continue
-    if (inside(z, x, y) && (!best || z.zone.priority >= best.zone.priority)) best = z
+    if (!inside(z, x, y) || (z.hex && !hexContains(x - z.x - z.w / 2, y - z.y - z.h / 2, z.h / 2))) continue
+    if (!best || z.zone.priority >= best.zone.priority) best = z
   }
   return best
 }

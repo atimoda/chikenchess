@@ -52,6 +52,50 @@ const start = (b, seed) => { b.store.setMineParams(params); b.store.startMineRou
 const bombs = b => b.store.mineStore.round.grid.cells.map(k => (k.bomb ? 'b' : '.')).join('')
 const at = (b, c, r) => M.mineCell(b.store.mineStore.round.grid, c, r)
 
+test('the online honeycomb shares packed cells and ignores acts from a mismatched geometry', () => {
+  const w = { width: 1000, top: 0, ground: 750 }
+  const shape = gap => M.mineGeometry({ shape: 'hex', cell: 120, gap }, w)
+  const host = browser(5), guest = browser(7), room = lobby(host, guest)
+  const init = (b, geo, seed) => {
+    b.store.setMineParams({ ...params, shape: 'hex' })
+    b.store.startMineRound(M.createMineGrid(geo, { bombs: 40, seed }))
+  }
+  init(host, shape(20), 3); init(guest, shape(24), 72)
+  room.frame()
+  assert.notEqual(bombs(host), bombs(guest))
+  const n = shape(20).hex.radius
+  const note = { k: 'note', c: n, r: n, by: 'p1', side: 'open', face: 'br' }
+  guest.store.mineAct(note)
+  room.frame()
+  assert.equal(at(host, n, n).gauge, 0)
+  init(guest, shape(20), 72)
+  room.frame(5000)
+  assert.equal(bombs(host), bombs(guest))
+  guest.store.mineAct(note)
+  room.frame(); room.frame()
+  assert.equal(at(host, n, n).gauge, 0.25)
+  assert.equal(at(guest, n, n).gauge, 0.25)
+})
+
+test('a large honeycomb is mirrored only after all fragments of the snapshot arrive', () => {
+  const geo = M.mineGeometry({ shape: 'hex', cell: 120, gap: 0 }, { width: 15000, top: -12000, ground: 930 })
+  const host = browser(5), guest = browser(7)
+  for (const [b, seed] of [[host, 3], [guest, 72]]) {
+    b.store.setMineParams({ ...params, shape: 'hex' })
+    b.store.startMineRound(M.createMineGrid(geo, { bombs: 40, seed }))
+  }
+  assert.ok(M.mineCellCount(geo) > N.NET_MINE_CELLS)
+  const original = bombs(guest)
+  host.sync.become('owner', 5); guest.sync.become('follower', 7)
+  host.sync.frame(1000, [7])
+  const packets = host.out.splice(0)
+  assert.ok(packets.length > 1 && packets.every(packet => N.cleanMineState(packet)))
+  guest.sync.receive(5, packets[0], 5)
+  assert.equal(bombs(guest), original)
+  for (const packet of packets.slice(1)) guest.sync.receive(5, packet, 5)
+  assert.equal(bombs(guest), bombs(host))
+})
+
 test('a block travels whole, and only the blocks that changed travel again', () => {
   const rd = R.mineRound(grid(3, 0)), sent = new Map()
   Object.assign(M.mineCell(rd.grid, 1, 0), { gauge: -0.4567, turn: 90, by: { shot: 'p1', bomb: '4:1' }, bomb: true, armed: true, fuse: 3.25 })

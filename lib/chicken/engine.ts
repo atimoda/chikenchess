@@ -1256,7 +1256,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       // a narrow passage's plug (`data-chicken-fit="<size>"`): there only for a body that does not fit in the passage
       if (node.dataset.chickenFit !== undefined) {
         // never a solid around her: inside it she stays in the pose that got her in
-        if (fx > r.left && fx < r.right && fy > r.top && fy < r.bottom) { squeezed = true; return }
+        const fitShape = node.dataset.chickenJoin === undefined ? null : chickenPlatformShape(e)
+        if (fx > r.left && fx < r.right && fy > r.top && fy < r.bottom &&
+          (!fitShape || polygonContains(fitShape, fx - r.left, fy - r.top))) { squeezed = true; return }
         if (tall <= Number(node.dataset.chickenFit)) return
       }
       const id = node.dataset.chickenId || node.id || `box${n++}`
@@ -1277,6 +1279,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         // a wall between two rooms: its two long faces lead through it
         const [key, reach, skip] = (hard && node.dataset.chickenCross || '').split(',')
         const through: SegCross | undefined = key ? { key, reach: Number(reach), ...(skip ? { skip: Number(skip) } : {}) } : undefined
+        const crossFaces = node.dataset.chickenCrossFaces?.split(',')
         // hard boxes built side by side as one solid (`data-chicken-fused="<group>"`): fuseFaces, after the loop
         const fused = hard && node.dataset.chickenFused !== undefined, first = out.length
         if (fused) fusedBoxes.push({ id, group: node.dataset.chickenFused || id, left: r.left, top: r.top, right: r.right, bottom: r.bottom })
@@ -1284,7 +1287,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
           const hn = hard ? n : undefined
           const ax = r.left + a[0], ay = r.top + a[1], bx = r.left + b[0], by = r.top + b[1]
           if (Math.min(ay, by) >= groundY - 4) return
-          const cross = through && (kind === 'wall') === (r.height > r.width) ? through : undefined
+          const cross = through && (crossFaces ? crossFaces.includes(String(i)) : (kind === 'wall') === (r.height > r.width)) ? through : undefined
           if (kind === 'floor') add(`${id}:l${i}`, ax, ay, bx, by, hard, true, false, undefined, false, true, hn, undefined, cross)
           else if (kind === 'ceil') {
             add(`${id}:u${i}`, ax, ay, bx, by, hard, false, false, undefined, true, false, hn, undefined, cross, hollow)

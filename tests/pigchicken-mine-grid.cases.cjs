@@ -9,14 +9,14 @@ const geo = (cell = 288, gap = 32, w = world) => M.mineGeometry({ cell, gap }, w
 test('the saved grid is cleaned to its ranges; nothing saved means no grid', () => {
   assert.equal(M.normalizeMineGrid(undefined), undefined)
   assert.equal(M.normalizeMineGrid('on'), undefined)
-  const round = { blockNotes: false, toFlag: 24, toOpen: 600, insideBreaks: true, toDoubt: 24, turn: 0, fuse: 10, startBombs: 2, grey: '#8f98a3', blue: '#4d9bff', red: '#ff5a5a', orange: '#ffb366', wallOpacity: 100, corner: 0, zones: { on: true, rhythm: 3, all: true, pool: [], seed: 1 }, items: { chance: 15, max: 2, groups: { weapons: 33, instruments: 33, utilities: 33 }, weights: {}, seed: 1 } }
+  const round = { shape: 'rect', blockNotes: false, toFlag: 24, toOpen: 600, insideBreaks: true, toDoubt: 24, turn: 0, fuse: 10, startBombs: 2, grey: '#8f98a3', blue: '#4d9bff', red: '#ff5a5a', orange: '#ffb366', wallOpacity: 100, corner: 0, zones: { on: true, rhythm: 3, all: true, pool: [], seed: 1 }, items: { chance: 15, max: 2, groups: { weapons: 33, instruments: 33, utilities: 33 }, weights: {}, seed: 1 } }
   assert.deepEqual(M.normalizeMineGrid({}), { on: false, cell: 288, gap: 32, pass: true, bombs: 15, ...round })
   assert.deepEqual(M.normalizeMineGrid({ on: true, cell: 5000, gap: -9, pass: false, bombs: 99.6 }), { on: true, cell: 960, gap: 0, pass: false, bombs: 60, ...round })
   assert.deepEqual(M.normalizeMineGrid({ on: 1, cell: 291, gap: 33, bombs: NaN }), { on: false, cell: 288, gap: 32, pass: true, bombs: 15, ...round })
   // the seesaw's settings: ranges, the turn's choices and colours as #rrggbb
   assert.deepEqual(
     M.normalizeMineGrid({ blockNotes: true, toFlag: 1, toOpen: 99999, toDoubt: 300, turn: 'first', fuse: -4, startBombs: 3.4, grey: 'red', blue: '#ABCDEF', red: '#12', wallOpacity: 37, corner: 37 }),
-    { on: false, cell: 288, gap: 32, pass: true, bombs: 15, blockNotes: true, toFlag: 4, toOpen: 5000, insideBreaks: true, toDoubt: 200, turn: 'first', fuse: 0, startBombs: 3, grey: '#8f98a3', blue: '#abcdef', red: '#ff5a5a', orange: '#ffb366', wallOpacity: 35, corner: 35, zones: { on: true, rhythm: 3, all: true, pool: [], seed: 1 }, items: { chance: 15, max: 2, groups: { weapons: 33, instruments: 33, utilities: 33 }, weights: {}, seed: 1 } },
+    { ...round, on: false, cell: 288, gap: 32, pass: true, bombs: 15, blockNotes: true, toFlag: 4, toOpen: 5000, toDoubt: 200, turn: 'first', fuse: 0, startBombs: 3, blue: '#abcdef', wallOpacity: 35, corner: 35 },
   )
   // the notes bounce only where a Pátio says so
   assert.equal(M.normalizeMineGrid({ blockNotes: 1 }).blockNotes, false)
@@ -29,6 +29,76 @@ test('the saved grid is cleaned to its ranges; nothing saved means no grid', () 
   assert.equal(M.normalizeMineGrid({ corner: 250 }).corner, 100)
   const saved = M.normalizeMineGrid({ on: true, cell: 200, gap: 0 })
   assert.deepEqual(M.normalizeMineGrid(JSON.parse(JSON.stringify(saved))), saved)
+})
+
+test('the honeycomb fits complete rings of hexagons inside a six-sided board and stores only real cells', () => {
+  const { hexContains } = loadTs('lib/pigchicken/mine-hex.ts')
+  const w = { left: 40, width: 1100, top: 200, ground: 930 }
+  const g = M.mineGeometry({ shape: 'hex', cell: 120, gap: 24, corner: 100 }, w)
+  assert.equal(g.hex.radius, 2)
+  assert.equal(g.cut, 0)
+  const border = M.mineBoundary(g)
+  assert.equal(border.length, 6)
+  assert.ok(border.every(([x, y]) => x >= w.left && x <= w.left + w.width && y >= w.top && y <= w.ground))
+  assert.equal(border[3][1], w.ground)
+  const x0 = w.left + w.width / 2, a = w.ground - g.hex.y
+  const grid = M.createMineGrid(g, { bombs: 100, seed: 1, free: [{ c: 2, r: 2 }, { c: 0, r: 0 }] })
+  assert.equal(grid.cells.length, 19)
+  assert.equal(M.mineCell(grid, 0, 0), null)
+  assert.equal(M.bombsAround(grid, 2, 2), 6)
+  assert.equal(M.bombsAround(grid, 2, 0), 3)
+  assert.equal(M.mineCell(grid, 2, 2).free, true)
+  const indices = []
+  for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+    if (!M.mineInside(g, c, r)) continue
+    indices.push(M.mineIndex(g, c, r))
+    const b = M.mineCellRect(g, c, r)
+    assert.deepEqual(M.mineCellAt(g, b.x + b.w / 2, b.y + b.h / 2), { c, r })
+    assert.ok(M.mineOutline(g, r).every(([x, y]) => hexContains(b.x + x - x0, b.y + y - g.hex.y, a)))
+  }
+  assert.deepEqual(indices, [...grid.cells.keys()])
+  for (const [x, y] of [[0, 0], [2000, 500], [590, 1400]]) {
+    const spot = M.mineNearestCell(g, x, y)
+    assert.ok(M.mineInside(g, spot.c, spot.r))
+    assert.equal(M.mineCellAt(g, x, y), null)
+  }
+
+  const saved = M.normalizeMineGrid({ on: true, shape: 'hex', corner: 45 })
+  assert.equal(saved.shape, 'hex')
+  assert.equal(M.mineGridDefaultsFile(saved).shape, 'hex')
+  assert.equal(M.mineGridIsDefault(saved), false)
+  assert.equal(M.mineGridIsDefault(M.mineGridAtDefault(saved)), true)
+  assert.equal(M.mineGridAtDefault(saved).on, true)
+  assert.equal(M.normalizeMineGrid({ shape: 'triangle' }).shape, 'rect')
+  const small = M.mineGeometry({ shape: 'hex', cell: 960, gap: 200 }, { width: 500, top: 640, ground: 930 })
+  assert.equal(M.mineCellCount(small), 1)
+  assert.equal(small.cell, 290)
+  assert.ok(M.mineBoundary(small).every(([x, y]) => x >= 0 && x <= 500 && y >= 640 && y <= 930))
+})
+
+test('honeycomb walls and gaps follow the actual sides with and without separation', () => {
+  const make = gap => M.createMineGrid(M.mineGeometry({ shape: 'hex', cell: 120, gap }, { width: 1000, top: 0, ground: 700 }), { bombs: 0, seed: 1 })
+  const grid = make(24), g = grid.geo, n = g.hex.radius
+  const b = M.mineCellRect(g, n, n), x = b.x + b.w / 2, y = b.y + b.h / 2
+  const only = (c, r) => c === n && r === n
+  assert.equal(M.mineWalls(grid, only).length, 6)
+  assert.ok(M.mineWalls(grid, only).every(w => w.crossFaces === '0,2' && w.cross === 40))
+  assert.equal(M.minePlugs(grid, only).length, 3)
+  assert.equal(M.mineCellAt(g, x, y - g.step / 2), null)
+  assert.deepEqual(M.mineSideNext(grid, x, y - g.step / 2, { side: 'closed', crossed: false }, false), { side: 'open', crossed: false })
+  assert.deepEqual(M.mineSideNext(grid, x, y - g.step / 2, { side: 'closed', crossed: false }, true), { side: 'closed', crossed: true })
+  M.mineCell(grid, n, n + 1).open = true
+  assert.equal(M.mineSideAt(grid, x, y - g.step / 2, 'closed'), 'open')
+  assert.equal(M.mineWalls(grid, only).find(w => w.edge === 'top').cross, undefined)
+  assert.equal(M.minePlugs(grid, only).length, 2)
+  const p = M.mineRoomClamp(g, n, n, b.x, b.y, 12)
+  assert.ok(M.mineBlockContains(g, n, n, p.x, p.y, 12))
+
+  const tight = make(0), k = tight.geo.hex.radius, centre = (c, r) => c === k && r === k
+  assert.equal(M.mineWalls(tight, centre).length, 0)
+  assert.equal(M.minePlugs(tight).length, 0)
+  M.mineCell(tight, k + 1, k).open = true
+  assert.deepEqual(M.mineWalls(tight, centre).map(w => w.edge), ['tr'])
 })
 
 test('the blocks cover the Pátio from side to side and from the ground up: 6 columns per scene and row 0 on the ground', () => {
@@ -435,11 +505,27 @@ function engineSegs(pieces) {
     return Hd.shapeEdges(shape).map(({ i, a, b: e, kind, n }) => ({
       id: `${b.id}:${kind[0]}${i}`, ax: b.x + a[0], ay: b.y + a[1], bx: b.x + e[0], by: b.y + e[1], len: Math.hypot(e[0] - a[0], e[1] - a[1]), anchorX: b.x + a[0],
       wall: kind !== 'floor', ...(kind === 'ceil' ? { ceil: true } : {}), hardN: n, ...(b.shape ? { join: b.id } : { fused: b.id }),
-      ...(cross && (kind === 'wall') === (b.h > b.w) ? { cross } : {}),
+      ...(cross && (b.crossFaces ? b.crossFaces.split(',').includes(String(i)) : (kind === 'wall') === (b.h > b.w)) ? { cross } : {}),
     })).filter(f => f.len >= 4)
   })
   return Hd.fuseFaces(segs, boxes, joins)
 }
+
+test('a slanted honeycomb wall crosses to its own outer face or beyond a plugged gap', () => {
+  const g = M.mineGeometry({ shape: 'hex', cell: 120, gap: 24 }, { width: 1000, top: 0, ground: 700 })
+  const grid = M.createMineGrid(g, { bombs: 0, seed: 1 }), n = g.hex.radius, id = `mine-${n}-${n}-tr`
+  const walls = M.mineWalls(grid), plugs = M.minePlugs(grid), t = M.mineWallThickness(g)
+  for (const [pieces, target, dist] of [
+    [walls, id, t],
+    [[...walls, ...plugs], `mine-${n + 1}-${n}-bl`, g.gap + 2 * t],
+  ]) {
+    const faces = engineSegs(pieces), from = faces.find(f => f.id === `${id}:w2`)
+    const dest = Hd.crossTarget(faces, from.hardN, (from.ax + from.bx) / 2, (from.ay + from.by) / 2, from.cross.reach)
+    assert.ok(dest, target)
+    assert.ok(dest.to.id.startsWith(target + ':'))
+    assert.ok(Math.abs(dest.d - dist) < 1e-8)
+  }
+})
 
 test('with cut corners and a gap, a slanted wall leads to the closed block on its diagonal, past its own outer face', () => {
   // 3 x 3 of 300, gap 30, regular octagons, all closed: (1,1) is x 330 to 630, y 300 to 600; (0,0) x 0 to 300, y 630 to 930

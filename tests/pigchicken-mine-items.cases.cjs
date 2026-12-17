@@ -8,6 +8,18 @@ const G = loadTs('lib/pigchicken/mine-grid.ts')
 const geo = G.mineGeometry({ cell: 288, gap: 32 }, { left: 72, width: 4000, top: 120, ground: 1200 })
 const blocks = geo.cols * geo.rows
 
+test('item platforms and spawn points stay inside real hexes even at minimum size', () => {
+  const g = G.mineGeometry({ shape: 'hex', cell: 120, gap: 32 }, { width: 1000, top: 0, ground: 760 })
+  const spots = I.mineItemSpots(g, { ...P.defaultMineItems(), chance: 100, max: 6 })
+  assert.equal(spots.length, G.mineCellCount(g))
+  for (const { c, r, platform: { x, y, w, h }, items } of spots) {
+    assert.ok(w > 0)
+    for (const [px, py] of [[x, y], [x + w, y], [x + w, y + h], [x, y + h], ...items.map(it => [it.x, y - 62])]) {
+      assert.ok(G.mineBlockContains(g, c, r, px, py, G.mineWallThickness(g)))
+    }
+  }
+})
+
 test('"Spawn de itens" defaults: 15% of the blocks, up to 2 items, 33% each group, 10% each item', () => {
   assert.deepEqual(P.normalizeMineItems(undefined), { chance: 15, max: 2, groups: { weapons: 33, instruments: 33, utilities: 33 }, weights: {}, seed: 1 })
   assert.deepEqual(G.normalizeMineGrid({ on: true }).items, P.defaultMineItems())

@@ -5,8 +5,8 @@
 import type { MineAct, MineEvent, MineRound } from './mine-round'
 import { mineAct, mineMirrorIn, mineStore, setMineMirror, setMineNetChicks, watchMine } from './mine-grid-store'
 import {
-  batchMineActs, cleanMineActs, cleanMineState, exportMineCells, exportMineStats, importMineCells, importMineStats, mapActIds, mapEventIds, mineIdIn, mineIdOut, mineSameShape,
-  NET_MINE_ACTS, type NetMineActs, type NetMineState, type NetMineWord,
+  batchMineActs, cleanMineActs, cleanMineState, exportMineCells, exportMineStats, importMineCells, importMineStats, mapActIds, mapEventIds, mineIdIn, mineIdOut, mineSameHex, mineSameShape, mineStatePackets, netMineHex,
+  NET_MINE_ACTS, type NetMineActs, type NetMineCell, type NetMineState, type NetMineWord,
 } from './net-mine'
 import { cleanNetMineActivator, cleanNetMineActivatorHits, cleanNetMineActivatorKey } from './mine-activator'
 import { mineActivatorIn, mineActivatorOut, mineActivatorRemote, setMineActivatorMirror } from './mine-activator-store'
@@ -28,11 +28,14 @@ export function createNetMineSync(o: { locals: () => string[]; send: (m: NetMine
   const sent = new Map<number, string>()
   let sentNo = -1, sentStats = '', sentChicks = '', sentOver = false, othersKey = '', lastState = 0, lastFull = 0
   const eventsOut: MineEvent[] = []
+  let eventsRound: MineRound | null = null
   // the Filhotes of the other browsers, as each one said (the owner tells everyone)
   const chicksOf = new Map<number, number[]>()
   // a follower: what its players did, on its way to the owner; the round it mirrors and its number
   const actsOut: MineAct[] = []
+  let actsRound: MineRound | null = null
   let mirrored: MineRound | null = null, mirroredNo = -1, lastActs = 0, lastChicks = 0, chicksKey = ''
+  let receiving: { round: MineRound; no: number; pid: number; next: number; count: number; cells: NetMineCell[] } | null = null
   // the Ativadores: a follower's pours on their way (id → notes, damage) and its hide; what the owner said of them last
   const hitsOut = new Map<string, [number, number]>()
   // a Chave de ouro used here on a locked activator: its id, for the owner
@@ -42,7 +45,12 @@ export function createNetMineSync(o: { locals: () => string[]; send: (m: NetMine
 
   const out = (who: string) => mineIdOut(who, o.locals(), myPid)
   const back = (id: string) => mineIdIn(id, o.locals(), myPid)
-  const unwatch = watchMine(events => { if (role === 'owner') { eventsOut.push(...events); if (eventsOut.length > 64) eventsOut.splice(0, eventsOut.length - 64) } })
+  const unwatch = watchMine((events, round) => {
+    if (role !== 'owner') return
+    if (eventsRound !== round) { eventsOut.length = 0; eventsRound = round }
+    eventsOut.push(...events)
+    if (eventsOut.length > 64) eventsOut.splice(0, eventsOut.length - 64)
+  })
   const myChicks = () => o.locals().map((who, slot) => (mineStore.isChick(who) ? slot : -1)).filter(slot => slot >= 0)
 
   return {
@@ -51,7 +59,10 @@ export function createNetMineSync(o: { locals: () => string[]; send: (m: NetMine
     become(next: NetMineRole, pid: number) {
       if (next === role && pid === myPid) return
       role = next; myPid = pid
-      setMineMirror(next === 'follower' ? a => { if (actsOut.length < 512) actsOut.push(a) } : null)
+      setMineMirror(next === 'follower' ? a => {
+        if (actsRound !== mineStore.round) { actsOut.length = 0; actsRound = mineStore.round }
+        if (actsOut.length < 512) actsOut.push(a)
+      } : null)
       setMineActivatorMirror(next === 'follower' ? a => {
         if ('hide' in a) { hideOut = true; return }
         if ('key' in a) { keyOut = a.key; return }
@@ -60,8 +71,8 @@ export function createNetMineSync(o: { locals: () => string[]; send: (m: NetMine
       } : null)
       hitsOut.clear(); hideOut = false; keyOut = null; sentG = ''; gOthers = ''; lastG = 0
       sent.clear(); sentNo = -1; sentStats = ''; sentChicks = ''; sentOver = false; othersKey = ''; lastFull = 0
-      eventsOut.length = 0; actsOut.length = 0; chicksOf.clear()
-      mirrored = null; chicksKey = ''
+      eventsOut.length = 0; eventsRound = null; actsOut.length = 0; actsRound = null; chicksOf.clear()
+      mirrored = null; receiving = null; chicksKey = ''
       setMineNetChicks([])
     },
     /** a "mine" message of another browser (ownerPid: the lobby's owner) */
@@ -74,12 +85,25 @@ export function createNetMineSync(o: { locals: () => string[]; send: (m: NetMine
         const m = cleanMineActs(raw, pid)
         if (!m) return
         if (m.k) chicksOf.set(pid, m.k)
-        for (const a of m.a ?? []) mineAct(mapActIds(a, back))
+        if (mineSameHex(mineStore.round?.grid.geo, m.hex)) for (const a of m.a ?? []) mineAct(mapActIds(a, back))
       } else if (role === 'follower' && pid === ownerPid) {
         const g = cleanNetMineActivator(fields(raw).g)
         if (g) mineActivatorIn(g)
         const m = cleanMineState(raw), round = mineStore.round
         if (!m || !round || !mineSameShape(round, m)) return
+        if (m.b) {
+          const [part, count] = m.b
+          if (part === 0) receiving = { round, no: m.n, pid, next: 0, count, cells: [] }
+          if (!receiving || receiving.round !== round || receiving.no !== m.n || receiving.pid !== pid || receiving.next !== part || receiving.count !== count ||
+              receiving.cells.length + m.l.length > round.grid.cells.length) {
+            receiving = null; return
+          }
+          receiving.cells.push(...m.l)
+          receiving.next++
+          if (receiving.next < count) return
+          m.l = receiving.cells
+        }
+        receiving = null
         // another round (or this browser's own started again meanwhile): only from all of its blocks
         const fresh = mirrored !== round || mirroredNo !== m.n
         if (fresh && !m.f) return
@@ -102,13 +126,15 @@ export function createNetMineSync(o: { locals: () => string[]; send: (m: NetMine
       const round = mineStore.round
       if (role === 'follower') {
         if (now - lastActs < ACTS_MS) return
+        if (actsRound !== round) actsOut.length = 0
         const k = myChicks(), key = k.join(',')
         const tell = key !== chicksKey || now - lastChicks >= CHICKS_MS
         if (!actsOut.length && !tell && !hitsOut.size && !hideOut && !keyOut) return
         lastActs = now
         const a = batchMineActs(actsOut.splice(0, 256)).slice(0, NET_MINE_ACTS).map(x => mapActIds(x, out))
         const g = [...hitsOut].map(([id, [n, d]]): [string, number, number] => [id, n, d])
-        o.send({ ...(a.length ? { a } : {}), ...(tell ? { k } : {}), ...(g.length ? { g } : {}), ...(hideOut ? { h: 1 as const } : {}), ...(keyOut ? { u: keyOut } : {}) })
+        const hex = netMineHex(round?.grid.geo)
+        o.send({ ...(a.length ? { a, ...(hex ? { hex } : {}) } : {}), ...(tell ? { k } : {}), ...(g.length ? { g } : {}), ...(hideOut ? { h: 1 as const } : {}), ...(keyOut ? { u: keyOut } : {}) })
         hitsOut.clear(); hideOut = false; keyOut = null
         if (tell) { chicksKey = key; lastChicks = now }
         return
@@ -128,14 +154,17 @@ export function createNetMineSync(o: { locals: () => string[]; send: (m: NetMine
         return
       }
       if (now - lastState < STATE_MS) return
+      if (eventsRound !== round) eventsOut.length = 0
       const no = mineStore.roundNo
       const full = key !== othersKey || no !== sentNo || now - lastFull >= FULL_MS
       if (full) sent.clear()
       const l = exportMineCells(round, sent, out)
       const stats = JSON.stringify(exportMineStats(round.stats, out)), chicksNow = chicks.join(',')
+      const hex = netMineHex(round.grid.geo)
       if (!full && !l.length && !eventsOut.length && stats === sentStats && chicksNow === sentChicks && round.over === sentOver && !gDue) return
       const msg: NetMineState = {
         n: no, c: round.grid.geo.cols, r: round.grid.geo.rows, l,
+        ...(hex ? { hex } : {}),
         ...(full ? { f: 1 as const } : {}),
         ...(full || stats !== sentStats ? { st: JSON.parse(stats) } : {}),
         ...(round.over ? { o: 1 as const } : {}),
@@ -143,7 +172,7 @@ export function createNetMineSync(o: { locals: () => string[]; send: (m: NetMine
         ...(full || chicksNow !== sentChicks ? { k: chicks } : {}),
         ...(full || gDue ? { g } : {}),
       }
-      o.send(msg)
+      for (const packet of mineStatePackets(msg)) o.send(packet)
       if (full || gDue) saidG()
       lastState = now
       if (full) { othersKey = key; sentNo = no; lastFull = now }

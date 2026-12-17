@@ -5,7 +5,7 @@ import type { ChickenEngine } from "@/lib/chicken/engine"
 import { chickArt, playerChickStyle } from "@/lib/chicken/chick-art"
 import type { Combat, FrameInput } from "@/lib/pigchicken/combat"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
-import { mineCell, mineCellAt, mineCellRect, mineRoomClamp, mineWallThickness, type MineSpot } from "@/lib/pigchicken/mine-grid"
+import { mineBoundary, mineCell, mineCellAt, mineCellRect, mineRoomClamp, mineWallThickness, type MineSpot } from "@/lib/pigchicken/mine-grid"
 import {
   mineBlastCells, mineBlowHits, mineBlowNotes, mineBombUse, mineInstallSpot, mineTitles, mineWallHit,
   type MineAct, type MineBombUse, type MineEvent, type MineRound,
@@ -66,7 +66,7 @@ export function bindMinePlay(combat: Combat, o: { engines: () => [string, Chicke
       const cell = mineCell(round.grid, hit.c, hit.r)!
       // a note that goes on through the blocks counts once, on its way in
       if (by && (p.blockNotes || hit.inward)) { mineAct({ k: "note", c: hit.c, r: hit.r, side: mineStore.side(by), by, face: hit.face }); mineTouched() }
-      return { flipX: hit.flipX, bounce: p.blockNotes, color: cell.flag ? p.orange : p.blue }
+      return { flipX: hit.flipX, normal: hit.normal, bounce: p.blockNotes, color: cell.flag ? p.orange : p.blue }
     },
     shot(px, py, x, y, damage, by) {
       const act = mineActivatorShot(px, py, x, y, damage, by)
@@ -76,7 +76,7 @@ export function bindMinePlay(combat: Combat, o: { engines: () => [string, Chicke
       const hit = mineWallHit(round.grid, px, py, x, y)
       if (!hit) return null
       if (by && damage > 0) { mineAct({ k: "shot", c: hit.c, r: hit.r, d: damage, by, face: hit.face, side: mineStore.side(by) }); mineTouched() }
-      return { flipX: hit.flipX }
+      return { flipX: hit.flipX, normal: hit.normal }
     },
     blast(x, y, r, damage, by) {
       mineActivatorBlastHit(x, y, r, damage)
@@ -200,9 +200,11 @@ export function bindMinePlay(combat: Combat, o: { engines: () => [string, Chicke
       const titles = mineTitles(ended.stats)
       prizes = null
       const geo = ended.grid.geo, first = mineCellRect(geo, 0, 0)
-      const fx = first.x + (geo.cols * geo.cell) / 2
-      const fy = first.y + 40
-      queueFireworkBurst({ x: fx, y: fy, config: FIREWORK_PRESETS.mine(), spreadX: Math.min(520, geo.cols * geo.cell * 0.45) })
+      const boundary = mineBoundary(geo)
+      const fx = geo.hex?.x ?? first.x + (geo.cols * geo.cell) / 2
+      const fy = (boundary ? boundary[0][1] : first.y) + 40
+      const span = boundary ? boundary[1][0] - boundary[0][0] : geo.cols * geo.cell
+      queueFireworkBurst({ x: fx, y: fy, config: FIREWORK_PRESETS.mine(), spreadX: Math.min(520, span * 0.45) })
       emitFireworkEvent("mineWin")
       const perTitle = o.titlePiks?.() ?? 0
       for (const [who] of o.engines()) {

@@ -125,7 +125,7 @@ export function MineGridFields({ grid, canEdit, canToggle, onChange, onReset }: 
       {/* Ligar/Desligar, Resetar and Números side by side, a third of the row each; yellow while on */}
       <div className="grid grid-cols-3 gap-2 border-b border-white/10 px-4 pb-4">
         <button type="button" aria-pressed={g.on} disabled={!canToggle || !canEdit} onClick={() => set({ on: !g.on })}
-          title={canToggle ? tr("Cobre o Pátio com blocos fechados, do chão ao teto. Cada bloco pode esconder uma bomba, e os abertos mostram quantas há em volta.") : tr("Só o criador ou o padrinho deste Pátio ligam e desligam a grade.")}
+          title={!canToggle ? tr("Só o criador ou o padrinho deste Pátio ligam e desligam a grade.") : g.shape === "rect" ? tr("Cobre o Pátio com blocos fechados, do chão ao teto. Cada bloco pode esconder uma bomba, e os abertos mostram quantas há em volta.") : undefined}
           className={`${TOP_BUTTON} ${g.on ? TOP_ON : TOP_OFF}`}><Power className="h-4 w-4 shrink-0" />{g.on ? tr("Ligado") : tr("Ligar")}</button>
         <button type="button" disabled={!g.on || !onReset} onClick={onReset} title={tr("Fecha todos os blocos e sorteia as bombas de novo")}
           className={`${TOP_BUTTON} ${TOP_OFF}`}><RotateCcw className="h-4 w-4 shrink-0" />{tr("Resetar")}</button>
@@ -135,14 +135,18 @@ export function MineGridFields({ grid, canEdit, canToggle, onChange, onReset }: 
       {/* the settings can be prepared with the grid still off */}
       <fieldset disabled={!canEdit} className="m-0 min-w-0 border-0 p-0 disabled:opacity-60 [&:disabled_input]:cursor-default">
         {group(msg("Blocos"), <>
+          <label className={ROW}>
+            <Named label={tr("Grade hexagonal")} changed={g.shape !== D.shape} onReset={() => set({ shape: D.shape })} />
+            <input type="checkbox" checked={g.shape === "hex"} onChange={e => set({ shape: e.target.checked ? "hex" : "rect" })} className="h-5 w-5 accent-[var(--primary)]" />
+          </label>
           <PatioRange label={tr("Tamanho do bloco")} min={MINE_CELL.min} max={MINE_CELL.max} step={MINE_CELL.step} value={g.cell} display={`${g.cell} u`}
             onChange={v => set({ cell: v })} changed={g.cell !== D.cell} onReset={() => set({ cell: D.cell })} />
           <PatioRange label={tr("Vão entre blocos")} min={MINE_GAP.min} max={MINE_GAP.max} step={MINE_GAP.step} value={g.gap} display={g.gap ? `${g.gap} u` : tr("sem vão")}
             onChange={v => set({ gap: v })} changed={g.gap !== D.gap} onReset={() => set({ gap: D.gap })}
-            hint={tr("Com vão, cada bloco fechado é uma sala com quatro paredes e dá para andar entre os blocos. Sem vão, os blocos encostam e só há parede entre um bloco fechado e um aberto.")} />
-          <PatioRange label={tr("Cantos em octógono")} min={MINE_CORNER.min} max={MINE_CORNER.max} step={MINE_CORNER.step} value={g.corner} display={g.corner ? `${g.corner}%` : tr("quadrado")}
+            hint={g.shape === "rect" ? tr("Com vão, cada bloco fechado é uma sala com quatro paredes e dá para andar entre os blocos. Sem vão, os blocos encostam e só há parede entre um bloco fechado e um aberto.") : undefined} />
+          {g.shape === "rect" && <PatioRange label={tr("Cantos em octógono")} min={MINE_CORNER.min} max={MINE_CORNER.max} step={MINE_CORNER.step} value={g.corner} display={g.corner ? `${g.corner}%` : tr("quadrado")}
             onChange={v => set({ corner: v })} changed={g.corner !== D.corner} onReset={() => set({ corner: D.corner })}
-            hint={tr("Corta os quatro cantos de cada bloco. Em 100% o bloco é um octógono de lados iguais. O que sai do canto vira espaço entre os blocos.")} />
+            hint={tr("Corta os quatro cantos de cada bloco. Em 100% o bloco é um octógono de lados iguais. O que sai do canto vira espaço entre os blocos.")} />}
           {check(msg("Bloqueia passagem"), msg("As paredes dos blocos fechados barram os bonecos. Desligado, a grade é só desenho."), g.pass, on => set({ pass: on }), D.pass)}
           <PatioRange label={tr("Opacidade das paredes")} min={MINE_WALL_OPACITY.min} max={MINE_WALL_OPACITY.max} step={MINE_WALL_OPACITY.step} value={g.wallOpacity} display={`${g.wallOpacity}%`}
             onChange={v => set({ wallOpacity: v })} changed={g.wallOpacity !== D.wallOpacity} onReset={() => set({ wallOpacity: D.wallOpacity })}

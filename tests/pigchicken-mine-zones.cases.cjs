@@ -8,6 +8,23 @@ const { BEATS } = loadTs('lib/pigchicken/beats.ts')
 
 const ALL = BEATS.map(b => b.id)
 
+test('honeycomb sound zones meet across the gap and leave missing cells silent', () => {
+  const { zoneAt } = loadTs('lib/pigchicken/sound-zones.ts')
+  const g = G.mineGeometry({ shape: 'hex', cell: 120, gap: 32 }, { width: 1000, top: 0, ground: 760 })
+  const zones = Z.mineZoneBoxes(g, { ...P.defaultMineZones(), rhythm: 50 }, { screens: 1 }), n = g.hex.radius
+  assert.equal(zones.length, G.mineCellCount(g))
+  assert.equal(zones.filter(z => z.beat !== 'none').length, Math.round(zones.length / 2))
+  const b = G.mineCellRect(g, n, n), other = G.mineCellRect(g, n + 1, n)
+  for (const t of [0.45, 0.55]) {
+    const x = b.x + b.w / 2 + (other.x - b.x) * t, y = b.y + b.h / 2 + (other.y - b.y) * t
+    const z = zoneAt(zones, x, y)
+    assert.equal(z.c, n + Number(t > 0.5))
+    assert.equal(z.r, n)
+  }
+  const absent = G.mineCellRect(g, 0, 0)
+  assert.equal(zoneAt(zones, absent.x + absent.w / 2, absent.y + absent.h / 2), null)
+})
+
 test('the blocks are sound zones by default, with 3% of rhythm drawn from every rhythm', () => {
   assert.deepEqual(P.normalizeMineZones(undefined), { on: true, rhythm: 3, all: true, pool: [], seed: 1 })
   assert.deepEqual(P.normalizeMineZones({ on: false, rhythm: 250, all: false, pool: ['samba', 'nope', 'rock', 'samba'], seed: -7.2 }), { on: false, rhythm: 100, all: false, pool: ['rock', 'samba'], seed: 7 })

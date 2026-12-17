@@ -7,7 +7,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { MINE_ACTIVATOR_COUNT_MS, activatedMineGrid, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
 import { mineActivatorStore } from "@/lib/pigchicken/mine-activator-store"
-import { MINE_MARGIN, mineCellRect, mineGeometry, mineOutline, type MineGridParams } from "@/lib/pigchicken/mine-grid"
+import { MINE_MARGIN, mineBoundary, mineCellRect, mineGeometry, mineInside, mineOutline, type MineGridParams } from "@/lib/pigchicken/mine-grid"
 import { followCamera, liveCamera } from "@/lib/pigchicken/live-camera"
 import { DIGIT_OUTLINE, NUMBER_COLORS } from "./mine-grid-layer"
 
@@ -18,13 +18,15 @@ const COUNT_FLASH = { ms: 160, opacity: 0.45 }
 type World = { width: number; top: number; ground: number }
 
 // the blocks of a grid, where they will stand (world units, following the camera)
-function GridFlash({ grid, world, opacity }: { grid: Pick<MineGridParams, "cell" | "gap" | "corner">; world: World; opacity: number }) {
+function GridFlash({ grid, world, opacity }: { grid: MineGridParams; world: World; opacity: number }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   useEffect(() => (host ? followCamera(host) : undefined), [host])
   const g = mineGeometry(grid, { left: MINE_MARGIN.side, width: world.width - MINE_MARGIN.side * 2, top: world.top + MINE_MARGIN.top, ground: world.ground })
+  const boundary = g.hex?.radius ? mineBoundary(g) : null
   const blocks: string[] = []
   for (let r = 0; r < g.rows; r++) {
     for (let c = 0; c < g.cols; c++) {
+      if (!mineInside(g, c, r)) continue
       const k = mineCellRect(g, c, r)
       blocks.push(mineOutline(g, r).map(([x, y]) => `${k.x + x},${k.y + y}`).join(" "))
     }
@@ -32,6 +34,7 @@ function GridFlash({ grid, world, opacity }: { grid: Pick<MineGridParams, "cell"
   return <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] overflow-hidden" style={{ opacity }}>
     <div ref={setHost} className="absolute left-0 top-0">
       <svg width={1} height={1} className="absolute left-0 top-0 overflow-visible">
+        {boundary && <polygon points={boundary.map(p => p.join(",")).join(" ")} fill="none" stroke="#ffffff" strokeWidth={4} />}
         {blocks.map((points, i) => <polygon key={i} points={points} fill="rgba(255,255,255,0.55)" stroke="#ffffff" strokeWidth={4} />)}
       </svg>
     </div>

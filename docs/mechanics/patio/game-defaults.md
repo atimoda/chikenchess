@@ -43,6 +43,7 @@ Botão no fim do painel, só para conta admin (`components/admin/save-to-game-bu
 - **Desfazer a última alteração** (seta do cabeçalho do Personagem, 24/11): desfaz uma alteração por vez, da mais recente para a mais antiga. Mexer seguido no mesmo controle (arrastar um knob, digitar um número, com menos de 1 s entre as mudanças) conta como uma alteração só; Vestiário (visual) e hit-areas entram na mesma fila. Quando o rascunho volta a ser igual à versão salva no game, a fila se esvazia e a seta (e o Reverter para o padrão) ficam apagados. Um rascunho trazido de outra visita ao Pátio, sem fila, volta inteiro à versão salva no primeiro clique. Reverter para o padrão e Salvar no game esvaziam a fila. A fila fica só na memória da página.
 - **Regra:** um campo novo num painel precisa voltar junto no Reverter para o padrão (ver `AGENTS.md`).
 - **Gravação de vídeo em Ajustes:** Reverter para o padrão também repõe as cinco preferências de gravação deste navegador. O Salvar no game continua gravando apenas os padrões de jogo daquele painel.
+- **Grade de blocos** inclui **Grade hexagonal** no formato salvo em `mineGrid`. Reverter repõe o formato e os demais ajustes do jogo e preserva se a grade estava ligada.
 
 ## Cabeçalho dos painéis
 

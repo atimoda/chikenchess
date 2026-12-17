@@ -6,6 +6,7 @@
 // play.ts), the Pátio's screen turns the grid on from here (components/chicken/chicken-patio.tsx), and in the online
 // Pátio the lobby's owner decides (lib/pigchicken/net-mine-sync.ts).
 import { mineStore } from './mine-grid-store'
+import type { MineShape } from './mine-grid'
 import {
   MINE_ACTIVATOR_COUNT_MS, fillMineActivator, mineActivatorArmed, mineActivatorBlast, mineActivatorBlow, mineActivatorBlowNotes, mineActivatorNoteHit, mineActivatorShotHit, viaIn, viaOut,
   mineActivatorSlamOption, onMineActivatorTop,
@@ -18,6 +19,7 @@ const bars = new Map<string, MineActivatorBars>()
 let via: MineActivatorVia | null = null
 // the Pátio's own "Grade ligada"
 let savedOn = false
+let savedShape: MineShape = 'rect'
 // the activations so far: each new one starts a new round of a grid already shown
 let activations = 0
 // the one whose bar filled last
@@ -55,6 +57,7 @@ export const mineActivatorStore = {
   get pendingParams() { return boxes.find(b => b.id === lastId)?.params ?? null },
   get optionsChanged() { return optionsChanged },
   get boxes() { return boxes as readonly MineActivatorBox[] },
+  get shape() { return savedShape },
   // whether they can be filled now (big and blue) or wait small and untouchable
   armed: () => mineActivatorArmed({ savedOn, via, over: !!mineStore.round?.over }),
   bars: (id: string): MineActivatorBars => bars.get(id) ?? NO_BARS,
@@ -72,9 +75,9 @@ export function setMineActivators(list: MineActivatorBox[]) {
   for (const id of [...bars.keys()]) if (!list.some(b => b.id === id)) bars.delete(id)
 }
 // the Pátio's own "Grade ligada"
-export function setMineActivatorSaved(on: boolean) {
-  if (on === savedOn) return
-  savedOn = on
+export function setMineActivatorSaved(on: boolean, shape: MineShape = 'rect') {
+  if (on === savedOn && shape === savedShape) return
+  savedOn = on; savedShape = shape
   emit()
 }
 // another Pátio opened: nothing of the last one stays
@@ -210,7 +213,7 @@ export function mineActivatorSlam(x: number, y: number) {
   if (!boxes.length || !mineActivatorStore.armed()) return
   for (const b of boxes) {
     if (!onMineActivatorTop(b, x, y)) continue
-    const option = mineActivatorSlamOption(b, x)
+    const option = mineActivatorSlamOption(b, x, savedShape)
     if (option) slamListeners.forEach(fn => fn(b.id, option))
     return
   }

@@ -5,6 +5,17 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
+    version: '2.33.0',
+    date: '17/12/2026',
+    title: 'Campo minado em colmeia',
+    groups: [
+      { title: 'Pátio · Grade de blocos', items: [
+        'Ative Grade hexagonal em Blocos para jogar num tabuleiro hexagonal feito de células em colmeia.',
+        'Cada célula conta as bombas dos até seis vizinhos com um lado em comum. A detonação e a instalação de bombas seguem a mesma vizinhança.',
+      ] },
+    ],
+  },
+  {
     version: '2.32.0',
     date: '16/12/2026',
     title: 'Lobbies com observadores, partidas online contra bot, domos e tela dividida no Pátio, e gravação de vídeo local',
@@ -128,34 +139,6 @@ const RECENT = [
         'No Balanço, subir em pé empurra o assento na direção da caminhada; apertar Usar (E) senta e fixa o boneco para embalar com esquerda e direita — acumulando inércia gradualmente até conseguir dar giros completos de 360° em torno da barra e pular lançado com o embalo.',
         'Novo parâmetro Peso (kg) por classe de boneco em Ajustes → Movimento (Pintinho/Kids 5 kg, Galinha 20 kg, Raposa 24 kg, Humano 50 kg e Porco 80 kg): na Gangorra, o lado mais pesado desce mais rápido, pode catapultar bonecos mais leves na ponta oposta e permanece caído do lado em que parou quando vazia; no Balanço, altera a inércia e a força do passo.',
         'No Escorregador, qualquer boneco sobe pela escada e acelera automaticamente pela calha curva em pose de escorregão (com freio ao segurar contra e boost ao agachar/chocar); no Trepa-trepa, dá para subir pelas escadas laterais, andar sobre as barras e se pendurar por baixo delas.',
-      ] },
-    ],
-  },
-  {
-    version: '2.30.0',
-    date: '14/12/2026',
-    title: 'Nova configuração de Pátio para Vagalumes (0 a 100) com raio de iluminação gradual em volta de cada vagalume, novo elemento Farol no Modo editor com controle de intensidade e velocidade do giro da luz, novo estilo artístico Guache para o cenário do Pátio (céu pincelado, sol pintado à mão, nuvens esponjadas, textura nas montanhas, gaivotas animadas voando em bando e três novos biomas de chão Guache), e câmera vertical sem trava no teto com Altura limite liberada para mapas verticais',
-    groups: [
-      { title: 'Pátio: Vagalumes', items: [
-        'Novos controles Vagalumes (0 a 100, padrão Desligado) e Raio da luz (0 a 300 px, padrão 90 px) em Configurações do Pátio, salvos em cada Pátio e nos padrões do jogo.',
-        'Os vagalumes flutuam suavemente pelo Pátio com brilho pulsante em tons quentes e iluminam suavemente o cenário e os personagens ao redor com degradê radial gradual (vale em todos os Pátios e modos, local e online).',
-      ] },
-      { title: 'Pátio: Farol', items: [
-        'Novo elemento “Farol” no grupo Cenário do Modo editor: torre cônica listrada em vermelho e creme sobre base escura, varanda com grade, lanterna iluminada, cúpula azul-marinho e feixe de luz volumétrico que gira com clarão frontal sincronizado e brilha com clareza mesmo à noite e sob contraluz.',
-        'Configurações no Editar para regular a Intensidade da luz (0 a 200%, com 0 apagado) e a Velocidade do giro (−180 a +180 °/s, com 0 parado e sentido reversível), funcionando também em camadas de profundidade/parallax (em todos os Pátios e modos, local e online).',
-      ] },
-      { title: 'Pátio: estilo Guache, chãos pintados e Gaivotas', items: [
-        'Novo estilo artístico Guache configurável em Configurações do Pátio: textura de pinceladas curvas e batidinhas no céu (com botão rápido “Guache” em Céu e luz), Estilo do sol “Guache” com borda orgânica e impasto, Tipo de nuvem “Guache” com batidinhas esponjadas (ajustáveis por Batidinhas e Esponjado) e slider “Textura guache” nas Montanhas.',
-        'Nova categoria “Gaivotas” em Configurações do Pátio: bandos de gaivotas cruzando o céu com animação contínua de abrir e fechar as asas (estilos Guache de pincelada grossa ou Suave, com controles de Quantidade, Tamanho, Velocidade, Altura no céu, Bando e Cor).',
-        'Três novos biomas de chão no Modo editor (Chãos e paredes): “Guache rosa”, “Guache pêssego” e “Guache laranja”, com contorno ondulado editável, textura de tinta esponjada, transição úmida-sobre-úmida na crista e borda orgânica pintada à mão (vale em todos os Pátios e modos, local e online).',
-      ] },
-      { title: 'Pátio: câmera vertical e Altura limite', items: [
-        'A câmera vertical agora mantém o boneco sempre centralizado na altura visível em qualquer tamanho de tela e zoom (corrigindo o caso em que, em telas mais baixas, ela parava em y = 0 e prendia o boneco no topo da tela), e continua subindo sem travar quando o teto encosta no cabeçalho.',
-        'No zoom-out total (quando a altura inteira do Pátio cabe na tela), o Pátio permanece encaixado na tela; no panorama manual, o deslocamento para cima vai até o teto passar pelo centro da tela sem se perder no preto.',
-        'Liberado o limite máximo de “Altura limite” em Configurações do Pátio (antes travado em 8.000 u): a barra vai até 20.000 u e o campo numérico ao lado aceita qualquer valor a partir de 400 u (vale em todos os Pátios e modos, local e online).',
-      ] },
-      { title: 'Pátio: Suportes de item', items: [
-        'Quando “Exibir mesa” está desligado no Suporte de item, a mesa agora é removida por completo — inclusive o colisor de plataforma/escalada, o tampo para pouso de itens e o apoio de gravidade no Modo editor (em todos os Pátios e modos, local e online).',
       ] },
     ],
   },

@@ -102,6 +102,7 @@ import { resetSoulMatch, setMatchBirthTeam, soulMatchStore } from "@/lib/pigchic
 import type { ElementTeam } from "@/lib/pigchicken/soul-match"
 import { PatioChess } from "@/components/pigchicken/patio-chess"
 import { mineStore } from "@/lib/pigchicken/mine-grid-store"
+import { defaultMineGrid } from "@/lib/pigchicken/mine-grid"
 import { patioFireflies, patioGround, patioItemGlow, patioInventoryLimit, patioPiks, patioPvp, patioMineGrid, patioSceneMusic, patioScreens, patioTemple, patioWorldTop, patioZoom } from "@/lib/pigchicken/patio-settings"
 import { SCENE_W, WORLD_GROUND_Y, worldScenes } from "@/lib/pigchicken/world"
 import { saveDefaultCamera, saveDefaultTuning } from "@/lib/admin/game-defaults-client"
@@ -900,12 +901,13 @@ export function ChickenPatio() {
   // An Ativador de grid de campo minado also turns it on, for everyone in the Pátio (mine-activator-store.ts): by
   // music with the blocks as Zonas sonoras, by damage without them.
   const savedGrid = patio?.layout.settings?.mineGrid
+  const gridShape = savedGrid?.shape ?? defaultMineGrid().shape
   // (the grid an activator turned on shows after its count of 3 s, with that activator's block, gap and corners)
   const activatorVia = useSyncExternalStore(mineActivatorStore.subscribe, () => mineActivatorStore.shownVia, () => null)
   const activations = useSyncExternalStore(mineActivatorStore.subscribe, () => mineActivatorStore.shown, () => 0)
   const activatorParams = useSyncExternalStore(mineActivatorStore.subscribe, () => mineActivatorStore.shownParams, () => null)
   const mineParams = useMemo(() => (activatorVia ? activatedMineGrid(savedGrid, activatorVia, activatorParams) : patioMineGrid({ mineGrid: savedGrid })), [savedGrid, activatorVia, activatorParams])
-  useEffect(() => { setMineActivatorSaved(!!savedGrid?.on) }, [savedGrid?.on])
+  useEffect(() => { setMineActivatorSaved(!!savedGrid?.on, gridShape) }, [savedGrid?.on, gridShape])
   // a slam on an activator's top steps its grid option there; whoever may edit the Pátio saves it in the layout (so
   // the online Pátio's browsers turn on the same grid), for the others it is only a landing
   const canEditRef = useRef(false)

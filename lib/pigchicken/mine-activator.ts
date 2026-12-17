@@ -7,7 +7,7 @@
 // it turns on may have its own block size, gap and corners: tags under its top that a slam on it steps through.
 // Before the grid appears everyone in the Pátio gets a 3, 2, 1. Pure: its params, its box, what meets it and its
 // bars; the runtime is in mine-activator-store.ts and its drawing in components/pigchicken/draw/mine-activator.ts.
-import { MINE_CELL, MINE_CORNER, MINE_GAP, defaultMineGrid, type MineGridParams } from './mine-grid'
+import { MINE_CELL, MINE_CORNER, MINE_GAP, defaultMineGrid, type MineGridParams, type MineShape } from './mine-grid'
 import { t } from '../i18n'
 
 export type MineActivatorParams = {
@@ -48,7 +48,9 @@ export function mineActivatorTile(el: { x: number; y: number; w: number; h: numb
 }
 // the options under its top, left to right: the block's side, the gap and the corners
 export type MineActivatorOption = 'cell' | 'gap' | 'corner'
-export const MINE_ACTIVATOR_OPTIONS: readonly MineActivatorOption[] = ['cell', 'gap', 'corner']
+const RECT_OPTIONS: readonly MineActivatorOption[] = ['cell', 'gap', 'corner']
+const HEX_OPTIONS: readonly MineActivatorOption[] = ['cell', 'gap']
+export const mineActivatorOptions = (shape: MineShape) => shape === 'hex' ? HEX_OPTIONS : RECT_OPTIONS
 // the values a slam steps through (null first: the Pátio's)
 export const MINE_ACTIVATOR_STEPS: Record<MineActivatorOption, readonly (number | null)[]> = {
   cell: [null, 192, 256, 288, 352, 448, 576, 768],
@@ -56,10 +58,11 @@ export const MINE_ACTIVATOR_STEPS: Record<MineActivatorOption, readonly (number 
   corner: [null, 0, 15, 30, 50, 75, 100],
 }
 // which option a slam at world x on its top steps (null: off the top)
-export function mineActivatorSlamOption(el: { x: number; y: number; w: number; h: number }, x: number): MineActivatorOption | null {
+export function mineActivatorSlamOption(el: { x: number; y: number; w: number; h: number }, x: number, shape: MineShape = 'rect'): MineActivatorOption | null {
   const t = mineActivatorTile(el)
   if (x < t.l || x > t.r) return null
-  return MINE_ACTIVATOR_OPTIONS[Math.min(2, Math.floor(((x - t.l) / (t.r - t.l)) * 3))]
+  const options = mineActivatorOptions(shape)
+  return options[Math.min(options.length - 1, Math.floor(((x - t.l) / (t.r - t.l)) * options.length))]
 }
 // whether a body landing at (x, y) (world) landed on its top
 export function onMineActivatorTop(el: { x: number; y: number; w: number; h: number }, x: number, y: number) {

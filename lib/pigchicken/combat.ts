@@ -121,12 +121,18 @@ export type ZoneWallsFn = (px: number, py: number, x: number, y: number, count: 
 // meets the wall of a closed block (null: no wall there); a note bounces off it or goes on (bounce), a shot stops
 // and leaves its damage. blast: an explosion's damage on the blocks around. shock: a lightning weapon's blow along
 // that line. blow: a Golpe from (x, y) over `arc` around `angle`, as far as `reach` (music: with an instrument).
+type MineBounce = { flipX: boolean; normal?: [number, number] }
 export type MineHooks = {
-  note: (px: number, py: number, x: number, y: number, by: string | null) => { flipX: boolean; bounce: boolean; color: string } | null
-  shot: (px: number, py: number, x: number, y: number, damage: number, by: string | null) => { flipX: boolean } | null
+  note: (px: number, py: number, x: number, y: number, by: string | null) => (MineBounce & { bounce: boolean; color: string }) | null
+  shot: (px: number, py: number, x: number, y: number, damage: number, by: string | null) => MineBounce | null
   blast: (x: number, y: number, r: number, damage: number, by: string) => void
   shock: (x1: number, y1: number, x2: number, y2: number) => void
   blow: (x: number, y: number, angle: number, arc: number, reach: number, damage: number, music: boolean, by: string) => void
+}
+function reflectVelocity(b: { vx: number; vy: number }, [nx, ny]: [number, number], scale = 1) {
+  const dot = 2 * (b.vx * nx + b.vy * ny)
+  b.vx = (b.vx - dot * nx) * scale
+  b.vy = (b.vy - dot * ny) * scale
 }
 const SILENT: MusicOut = { note: () => {}, hold: () => null, drum: () => {} }
 // a note in flight: its pitch, colour and how it sways
@@ -2982,7 +2988,9 @@ export function createCombat() {
         if (mw && !mw.bounce) mw = null
         if (!wall && !zw && !mw) continue
         b.x = lx; b.y = ly
-        if ((wall ?? zw ?? mw)!.flipX) b.vx = -b.vx; else b.vy = -b.vy
+        if (mw?.normal) reflectVelocity(b, mw.normal)
+        else if ((wall ?? zw ?? mw)!.flipX) b.vx = -b.vx
+        else b.vy = -b.vy
         b.bounces = (b.bounces ?? 0) + 1
         if (mw) {
           if (!dry) { b.hits.clear(); burst(lx, ly, 5, mw.color, 140, 2) }
@@ -3017,7 +3025,8 @@ export function createCombat() {
         if (mw) {
           b.x = lx; b.y = ly
           if (b.fuse > 0) {
-            if (mw.flipX) b.vx = -b.vx * b.bounce
+            if (mw.normal) reflectVelocity(b, mw.normal, b.bounce)
+            else if (mw.flipX) b.vx = -b.vx * b.bounce
             else { b.vy = -b.vy * b.bounce; b.vx *= 0.7; if (Math.abs(b.vy) < 60) { b.vy = 0; b.drop = 0; b.vx *= 0.5 } }
             return false
           }

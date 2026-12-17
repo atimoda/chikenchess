@@ -64,7 +64,8 @@ import { MARK_PALETTE, markGlyph } from "@/lib/input-glyphs"
 import { InputGlyph } from "@/components/ui/input-glyph"
 import { usePadStyle } from "@/hooks/use-pad-style"
 import { CHALK_TEXT_MAX, DEMO_IDS, GHOST_OFFSET, GHOST_REACH, TRAINING_DEMOS, chalkboardForDemo, type ChalkboardParams, type DemoId } from "@/lib/pigchicken/chalkboard"
-import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_OPTIONS, MINE_ACTIVATOR_STEPS, defaultMineActivator, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
+import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_STEPS, defaultMineActivator, mineActivatorOptions, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
+import { defaultMineGrid, type MineShape } from "@/lib/pigchicken/mine-grid"
 import { defaultGoldBird } from "@/lib/pigchicken/gold-bird"
 import { GoldBirdFields, GoldBirdThumb } from "./gold-bird-fields"
 import { TractorFields, TractorThumb } from "./tractor-fields"
@@ -460,7 +461,8 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
               chance: spawnChances(spawnPortals)[spawnPortals.findIndex(p => p.id === sel.id)] ?? 0,
               onChance: v => commit({ ...layoutRef.current, elements: setSpawnChance(layoutRef.current.elements, sel.id, v) }, `spawn-chance:${sel.id}`),
             } : undefined}
-            freeBlock={isSpawnPortal(sel) && gridOn ? { on: isFreeBlock(sel), last: isFreeBlock(sel) && spawnPortals.filter(isFreeBlock).length <= 1 } : undefined} />) : null
+            freeBlock={isSpawnPortal(sel) && gridOn ? { on: isFreeBlock(sel), last: isFreeBlock(sel) && spawnPortals.filter(isFreeBlock).length <= 1 } : undefined}
+            gridShape={settings?.mineGrid?.shape ?? defaultMineGrid().shape} />) : null
   const sceneZonePanel = active && soundLayer > 0 && scenePanel !== null && scenePanel < worldScenes(screens) && scenePanel !== templeScene(screens) ? (
         <SceneZonePanel key={scenePanel} scene={scenePanel} zones={layout.settings?.sceneZones} onChange={(zone, step) => setSceneZone(scenePanel, zone, step && `${step}:cena${scenePanel}`)}
           onReset={() => setSceneZone(scenePanel, null)} onClose={() => setScenePanel(null)} />
@@ -767,7 +769,7 @@ function LayersPanel({ el, onChange, onClose }: { el: LayoutElement; onChange: (
 }
 
 // the Edit panel for elements that do not have their own customizer
-function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn }: { matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene }) {
+function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn, gridShape }: { gridShape: MineShape; matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene }) {
   const tr = useT()
   const set = (p: ElementParams, step?: string) => onChange({ ...el, params: { ...el.params, ...p } }, step)
   const [msg, setMsg] = useState(el.params.message ?? "")
@@ -964,7 +966,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
       {el.kind === "teamsign" && <TeamField team={el.params.team ?? 0} onChange={team => set({ team })} />}
       {el.kind === "soulnest" && <TeamField team={el.params.team ?? 0} free={tr("De qualquer um")} onChange={team => set({ team })} />}
       {el.kind === "spawn" && matchOn && <TeamField team={el.params.team ?? -1} free={tr("Sem time")} onChange={team => set({ team: team === -1 ? undefined : team })} />}
-      {el.kind === "mineactivator" && <MineActivatorFields activator={el.params.mineActivator ?? defaultMineActivator()} onChange={(mineActivator, step) => set({ mineActivator }, step && `${step}:${el.id}`)} />}
+      {el.kind === "mineactivator" && <MineActivatorFields activator={el.params.mineActivator ?? defaultMineActivator()} shape={gridShape} onChange={(mineActivator, step) => set({ mineActivator }, step && `${step}:${el.id}`)} />}
       {el.kind === "gong" && el.params.gong && <GongFields gong={el.params.gong} onChange={(gong, step) => set({ gong }, step && `${step}:${el.id}`)} />}
       {(el.kind === "jukebox" || el.kind === "vitrola") && (
         <PlayerFields
@@ -1150,7 +1152,7 @@ function GongFields({ gong, onChange }: { gong: GongParams; onChange: (gong: Gon
 
 // an Ativador de grid de campo minado: the music and the damage that fill its two bars, whether only a Chave de ouro
 // turns it on, and the block, gap and corners of the grid it turns on (the same values a slam on it steps through)
-function MineActivatorFields({ activator: a, onChange }: { activator: MineActivatorParams; onChange: (activator: MineActivatorParams, step?: string) => void }) {
+function MineActivatorFields({ activator: a, shape, onChange }: { activator: MineActivatorParams; shape: MineShape; onChange: (activator: MineActivatorParams, step?: string) => void }) {
   const tr = useT()
   return <div className="grid gap-field">
     <Toggle label={tr("Trancado (só Chave de ouro)")} hint={tr("Trancado, as barras não enchem: só uma Chave de ouro, ganha na Mesa de chickenchess, liga a grade.")} checked={a.lock} onChange={lock => onChange({ ...a, lock })} />
@@ -1158,7 +1160,7 @@ function MineActivatorFields({ activator: a, onChange }: { activator: MineActiva
       <PatioRange label={tr("Notas até ativar")} min={MINE_ACTIVATOR_NOTES.min} max={MINE_ACTIVATOR_NOTES.max} step={MINE_ACTIVATOR_NOTES.step} value={a.notes} onChange={notes => onChange({ ...a, notes }, "activator-notes")} />
       <PatioRange label={tr("Dano até ativar")} min={MINE_ACTIVATOR_DAMAGE.min} max={MINE_ACTIVATOR_DAMAGE.max} step={MINE_ACTIVATOR_DAMAGE.step} value={a.damage} onChange={damage => onChange({ ...a, damage }, "activator-damage")} />
     </>}
-    {MINE_ACTIVATOR_OPTIONS.map(option => (
+    {mineActivatorOptions(shape).map(option => (
       <label key={option} className="grid gap-1">
         <span>{tr(option === "cell" ? "Tamanho do bloco" : option === "gap" ? "Vão entre blocos" : "Cantos em octógono")}</span>
         <StepSelect aria-label={tr(option === "cell" ? "Tamanho do bloco" : option === "gap" ? "Vão entre blocos" : "Cantos em octógono")} value={a[option] === null ? "" : String(a[option])}

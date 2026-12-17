@@ -3,7 +3,8 @@
 // for `rhythm`% of the blocks, Silêncio for the rest. The draw comes from the saved seed, so every browser draws the
 // same; "Sortear" saves a new seed. Pure: the Parquinho plays the boxes (under every Zona sonora of the map, over
 // the scenes' own zones) and the "Zonas sonoras" layer draws the ones with a rhythm. Settings in mine-zone-params.ts.
-import { mineCellRect, mineRandom, type MineGeo } from './mine-grid'
+import { mineCellCount, mineCellRect, mineIndex, mineInside, mineRandom, type MineGeo } from './mine-grid'
+import { HEX_X } from './mine-hex'
 import { mineZonePool, type MineZoneParams } from './mine-zone-params'
 import { beatLabel, type BeatId } from './zone-ambience'
 import { sceneEdgeList, sceneZoneParams, type SceneEdges, type SceneZones, type SoundZoneParams, type ZoneBox } from './sound-zones'
@@ -31,11 +32,12 @@ export type MineZoneBox = ZoneBox & { c: number; r: number; beat: BeatId }
 // the same rhythm share one zone (its id and its params): walking between them the music goes on unchanged.
 export function mineZoneBoxes(geo: MineGeo, z: MineZoneParams, scenes: { zones?: SceneZones; edges?: SceneEdges; screens: number }): MineZoneBox[] {
   if (!z.on) return []
-  const beats = mineZoneBeats(geo.cols * geo.rows, z), xs = sceneEdgeList(scenes.edges, scenes.screens)
+  const beats = mineZoneBeats(mineCellCount(geo), z), xs = sceneEdgeList(scenes.edges, scenes.screens)
   const sceneAt = (x: number) => { let s = 0; while (s + 1 < xs.length - 1 && x >= xs[s + 1]) s++; return s }
-  const made = new Map<string, SoundZoneParams>(), out: MineZoneBox[] = [], half = geo.gap / 2
+  const made = new Map<string, SoundZoneParams>(), out: MineZoneBox[] = [], half = geo.gap / 2, halfX = geo.hex ? half / HEX_X : half
   for (let r = 0; r < geo.rows; r++) for (let c = 0; c < geo.cols; c++) {
-    const b = mineCellRect(geo, c, r), s = sceneAt(b.x + b.w / 2), beat = beats[r * geo.cols + c], id = `bloco:cena${s}:${beat}`
+    if (!mineInside(geo, c, r)) continue
+    const b = mineCellRect(geo, c, r), s = sceneAt(b.x + b.w / 2), beat = beats[mineIndex(geo, c, r)], id = `bloco:cena${s}:${beat}`
     let zone = made.get(id)
     if (!zone) {
       const scene = sceneZoneParams(scenes.zones, s)
@@ -48,7 +50,7 @@ export function mineZoneBoxes(geo: MineGeo, z: MineZoneParams, scenes: { zones?:
       zone = { ...rest, name: beat === 'none' ? scene.name : `${scene.name} · ${beatLabel(beat)}`, life: 0, priority: MINE_ZONE_PRIORITY, ambience: { ...bass, beat }, ...(beat !== 'none' || scene.ambienceOn ? { ambienceOn: true as const } : {}) }
       made.set(id, zone)
     }
-    out.push({ id, c, r, beat, x: b.x - half, y: b.y - half, w: b.w + geo.gap, h: b.h + geo.gap, zone })
+    out.push({ id, c, r, beat, x: b.x - halfX, y: b.y - half, w: b.w + halfX * 2, h: b.h + geo.gap, zone, ...(geo.hex ? { hex: true } : {}) })
   }
   return out
 }

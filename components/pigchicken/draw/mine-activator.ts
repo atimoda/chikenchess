@@ -4,7 +4,8 @@
 // options as tags (block, gap, corners), each with a little drawing of what it changes; a locked one has a gold
 // padlock and no bars. While it waits ("incólume") it is a small grey tile, standing where it stood. Under it, what
 // Usar does for a player of this screen by a locked one.
-import { MINE_ACTIVATOR_SMALL, MINE_ACTIVATOR_TILE, mineActivatorTile, type MineActivatorOption, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
+import { MINE_ACTIVATOR_SMALL, MINE_ACTIVATOR_TILE, mineActivatorOptions, mineActivatorTile, type MineActivatorOption, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
+import { hexOutline } from "@/lib/pigchicken/mine-hex"
 import { mineActivatorStore } from "@/lib/pigchicken/mine-activator-store"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { activatorHints } from "../mine-grid-play"
@@ -36,9 +37,15 @@ function drawMine(ctx: Ctx, x: number, y: number, r: number, grey: boolean) {
 }
 
 // the little drawing of an option: a block, two blocks and their gap, an octagon
-function drawOptionIcon(ctx: Ctx, option: MineActivatorOption, x: number, y: number, s: number) {
+function drawOptionIcon(ctx: Ctx, option: MineActivatorOption, x: number, y: number, s: number, hex: boolean) {
   ctx.save(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.4
-  if (option === "cell") ctx.strokeRect(x, y, s, s)
+  if (option === "cell" && hex) {
+    const [first, ...points] = hexOutline(s * 0.42, x + s / 2, y + s / 2)
+    ctx.beginPath(); ctx.moveTo(...first)
+    points.forEach(p => ctx.lineTo(...p))
+    ctx.closePath(); ctx.stroke()
+  }
+  else if (option === "cell") ctx.strokeRect(x, y, s, s)
   else if (option === "gap") { ctx.strokeRect(x, y + s * 0.2, s * 0.38, s * 0.6); ctx.strokeRect(x + s * 0.62, y + s * 0.2, s * 0.38, s * 0.6) }
   else {
     const c = s * 0.3
@@ -69,6 +76,7 @@ export function drawMineActivators(ctx: Ctx, camX: number, view: ViewRect, color
   const boxes = mineActivatorStore.boxes
   if (!boxes.length) return
   const armed = mineActivatorStore.armed(), now = performance.now(), t = now / 1000
+  const options = mineActivatorOptions(mineActivatorStore.shape)
   const changed = mineActivatorStore.optionsChanged
   for (const b of boxes) {
     if (!intersectsView(b, view, 48)) continue
@@ -98,9 +106,9 @@ export function drawMineActivators(ctx: Ctx, camX: number, view: ViewRect, color
     drawMine(ctx, cx, top + tagsH + (size - tagsH) * 0.5, (size - tagsH) * 0.3, !armed)
     if (armed) {
       // the tags under its top: block, gap, corners
-      const tw = (size - bevel * 2 - 4) / 3
+      const tw = (size - bevel * 2 - 4) / options.length
       ctx.font = "bold 10px ui-monospace, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "middle"
-      ;(["cell", "gap", "corner"] as const).forEach((option, i) => {
+      options.forEach((option, i) => {
         const x = l + bevel + 2 + i * tw, y = top + bevel + 2
         const since = changed && changed.id === b.id && changed.option === option ? now - changed.at : Infinity
         const flip = since < FLIP_MS ? Math.abs(Math.cos((since / FLIP_MS) * Math.PI)) : 1
@@ -108,7 +116,7 @@ export function drawMineActivators(ctx: Ctx, camX: number, view: ViewRect, color
         ctx.translate(0, y + TAG_H / 2); ctx.scale(1, Math.max(0.05, flip)); ctx.translate(0, -(y + TAG_H / 2))
         ctx.fillStyle = "rgba(20,24,29,0.82)"; ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1
         ctx.beginPath(); ctx.roundRect(x + 1, y, tw - 2, TAG_H, 4); ctx.fill(); ctx.stroke()
-        drawOptionIcon(ctx, option, x + 5, y + 5, 8)
+        drawOptionIcon(ctx, option, x + 5, y + 5, 8, mineActivatorStore.shape === "hex")
         ctx.fillStyle = "#ffffff"; ctx.fillText(optionText(option, b.params), x + 16, y + TAG_H / 2 + 0.5)
         ctx.restore()
       })

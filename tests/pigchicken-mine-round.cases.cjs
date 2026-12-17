@@ -17,6 +17,44 @@ const cell = (rd, c, r) => M.mineCell(rd.grid, c, r)
 const notes = (rd, c, r, n, side = 'open', by = 'a', face) => { let ev = []; for (let i = 0; i < n; i++) ev = R.mineNote(rd, rules, { c, r }, side, by, face); return ev }
 const kinds = ev => ev.map(e => e.kind)
 
+test('a honeycomb bomb detonates at its packed index and affects only its open edge neighbours', () => {
+  const g = M.mineGeometry({ shape: 'hex', cell: 120, gap: 16 }, { width: 1000, top: 0, ground: 700 })
+  const grid = M.createMineGrid(g, { bombs: 0, seed: 1 }), rd = R.mineRound(grid), n = g.hex.radius
+  const at = { c: n, r: n }, ns = M.mineNeighbours(g, n, n), nonNeighbour = { c: n + 1, r: n + 1 }
+  for (const s of [...ns, nonNeighbour]) M.mineCell(grid, s.c, s.r).open = true
+  const closed = ns.pop()
+  M.mineCell(grid, closed.c, closed.r).open = false
+  Object.assign(M.mineCell(grid, n, n), { bomb: true, armed: true, fuse: 1 })
+  const [boom] = R.mineTick(rd, 1)
+  assert.equal(boom.kind, 'boom')
+  assert.deepEqual(boom.cells, [at, ...ns])
+  assert.equal(M.mineCell(grid, n, n).crater, true)
+
+  // A slanted side qualifies for installation; a corner in a bounding box gives no remote reach.
+  const outward = M.mineCellRect(g, n, n)
+  assert.deepEqual(R.mineInstallSpot(grid, outward.x + outward.w / 2, outward.y + outward.h / 2, 1), at)
+  assert.equal(R.mineInstallSpot(grid, outward.x + 1, outward.y + 1, 1), null)
+})
+
+test('honeycomb shots, notes and radial damage intersect polygon walls and skip shared sides at zero gap', () => {
+  for (const gap of [0, 24]) {
+    const g = M.mineGeometry({ shape: 'hex', cell: 120, gap }, { width: 1000, top: 0, ground: 700 }), n = g.hex.radius
+    const grid = M.createMineGrid(g, { bombs: 0, seed: 1, turn: 'first' }), rd = R.mineRound(grid)
+    const b = M.mineCellRect(g, n, n), next = M.mineCellRect(g, n + 1, n)
+    const x = b.x + b.w / 2, y = b.y + b.h / 2, nx = next.x + next.w / 2, ny = next.y + next.h / 2
+    assert.equal(R.mineWallHit(grid, x, y, nx, ny)?.face ?? null, gap ? 'tr' : null)
+    M.mineCell(grid, n + 1, n).open = true
+    const hit = R.mineWallHit(grid, nx, ny, x, y)
+    assert.equal(hit.face, 'tr')
+    assert.equal(hit.inward, true)
+    assert.deepEqual(hit.normal, [Math.sqrt(3) / 2, -0.5])
+    R.mineNote(rd, { ...rules, turn: 'first' }, { c: n, r: n }, 'open', 'a', hit.face)
+    assert.equal(M.mineCell(grid, n, n).turn, 240)
+    assert.equal(R.mineBlastCells(grid, b.x + 1, b.y + 1, 10).some(s => s.c === n && s.r === n), false)
+    assert.equal(R.mineBlastCells(grid, x, y, 10).find(s => s.c === n && s.r === n).part, 1)
+  }
+})
+
 test('a note or a shot meets the wall of a closed block going in or out, never between two closed blocks without a gap', () => {
   const rd = round()
   // from the free block (0,0) into (1,0), through its left wall

@@ -38,6 +38,7 @@
     "chicken": 1
   },
   "mineGrid": {
+    "shape": "rect",
     "cell": 288,
     "gap": 32,
     "pass": true,
