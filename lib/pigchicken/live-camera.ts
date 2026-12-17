@@ -2,18 +2,29 @@
 // left edge, y the screen y of world y = 0. Layers drawn above the chicken (the foreground, the editor's handles)
 // register their world element here and follow it, so they line up with the world underneath.
 import { intersectsView, type ViewRect } from './viewport'
-import { paneView, type CameraPoint } from './split-camera'
+import { paneView, type CameraPane, type CameraPoint } from './split-camera'
 import { stageHeight, stageTop, stageWidth, stageY } from "../stage-size"
 
 const primary: CameraPoint = { x: 0, y: 0, zoom: 1 }
-const secondary: CameraPoint = { x: 0, y: 0, zoom: 1 }
 export const liveCamera = primary
 let primaryPane: ViewRect | null = null
-let secondaryPane: ViewRect | null = null
-export const cameraFor = (el: Element | null) => el?.closest?.('[data-patio-secondary]') ? secondary : primary
+const secondaryCameras = new Map<string, CameraPoint>()
+const secondaryPanes = new Map<CameraPoint, ViewRect>()
+
+function secondaryCamera(viewer: string) {
+  let camera = secondaryCameras.get(viewer)
+  if (!camera) { camera = { x: 0, y: 0, zoom: 1 }; secondaryCameras.set(viewer, camera) }
+  return camera
+}
+
+export function cameraFor(el: Element | null) {
+  const viewer = el?.closest?.('[data-patio-secondary]')?.getAttribute('data-patio-secondary')
+  return viewer ? secondaryCamera(viewer) : primary
+}
+
 export function cameraView(camera: CameraPoint) {
   const width = stageWidth(), height = stageHeight()
-  return paneView((camera === secondary ? secondaryPane : primaryPane) ?? { x: 0, y: 0, w: width, h: height }, camera, width, height)
+  return paneView((camera === primary ? primaryPane : secondaryPanes.get(camera)) ?? { x: 0, y: 0, w: width, h: height }, camera, width, height)
 }
 const followers = new Map<HTMLElement, CameraPoint>()
 const parallaxLayers = new Map<HTMLElement | SVGElement, { depth: number; camera: CameraPoint }>()
@@ -64,7 +75,7 @@ function updateRegions(camera: CameraPoint) {
 // The zoom pivots on the stage's centre: when the stage changes size (window resize, the editor's dock opening or
 // being dragged) with the camera standing still, the followers are placed again (or they drift from the world) and
 // the visible regions are measured again. One listener while anything is registered.
-const onResize = () => { followers.forEach(place); updateRegions(primary); if (secondaryPane) updateRegions(secondary) }
+const onResize = () => { followers.forEach(place); updateRegions(primary); secondaryPanes.forEach((_, camera) => updateRegions(camera)) }
 const listening = () => followers.size + regions.size > 0
 function register(add: () => void) {
   const was = listening(); add()
@@ -118,7 +129,7 @@ export function setCameraRestY(y: number) {
   restY = y
   depthFollowers.forEach(placeDepth)
   updateRegions(primary)
-  if (secondaryPane) updateRegions(secondary)
+  secondaryPanes.forEach((_, camera) => updateRegions(camera))
   cameraListeners.forEach((camera, fn) => fn(camera.x, camera.y - restY))
 }
 export function followDepth(el: HTMLElement | SVGElement, depth: number, pinned = false) {
@@ -155,17 +166,23 @@ export function moveLiveCamera(x: number, y: number, zoom = liveCamera.zoom) {
   moveCamera(primary, x, y, zoom)
 }
 
-export function moveSecondaryCamera(view: CameraPoint, pane: ViewRect, mainPane: ViewRect) {
-  const old = secondaryPane
-  secondaryPane = pane
-  primaryPane = mainPane
-  moveCamera(secondary, view.x, view.y, view.zoom, !old || old.x !== pane.x || old.y !== pane.y || old.w !== pane.w || old.h !== pane.h)
-}
+const samePane = (a: ViewRect | null | undefined, b: ViewRect | null) =>
+  a === b || (a && b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h)
 
-export function clearSecondaryCamera() {
-  const wasSplit = !!primaryPane
-  primaryPane = secondaryPane = null
-  if (wasSplit) updateRegions(primary)
+export function moveSplitCameras(first: ViewRect | null, views: readonly CameraPane[]) {
+  const primaryChanged = !samePane(primaryPane, first)
+  primaryPane = first
+  if (primaryChanged) updateRegions(primary)
+  for (const [viewer, camera] of secondaryCameras) {
+    if (views.some(view => view.viewer === viewer)) continue
+    secondaryPanes.delete(camera)
+    secondaryCameras.delete(viewer)
+  }
+  for (const { viewer, pane, camera: next } of views) {
+    const camera = secondaryCamera(viewer), old = secondaryPanes.get(camera)
+    secondaryPanes.set(camera, pane)
+    moveCamera(camera, next.x, next.y, next.zoom, !samePane(old, pane))
+  }
 }
 
 export function primaryScreenRect() {
@@ -173,7 +190,10 @@ export function primaryScreenRect() {
 }
 
 export function visibleToSecondary(bounds: ViewRect) {
-  return !!secondaryPane && intersectsView(bounds, cameraView(secondary), 0)
+  for (const camera of secondaryPanes.keys()) {
+    if (intersectsView(bounds, cameraView(camera), 0)) return true
+  }
+  return false
 }
 
 // a point on the window (a pointer's clientX/clientY) in world units

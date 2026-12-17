@@ -17,11 +17,12 @@ const RECENT = [
         'O anfitrião pode escolher o kit do bot. As primeiras opções são Aleatório e Igual ao seu, que vem selecionada ao inserir o bot.',
       ] },
       { title: 'Pátio · Câmera', items: [
-        'Dois jogadores locais ganham câmeras próprias quando se afastam demais ou ficam em lados diferentes de uma casa ou domo. A tela volta a se unir quando os dois podem compartilhar a mesma vista. Desligue Tela dividida dinâmica em Ajustes para usar só a câmera do jogador 1.',
+        'Até quatro jogadores locais compartilham a câmera quando estão próximos no mesmo ambiente. A tela separa os grupos quando se afastam ou ficam em interiores e exteriores diferentes, e volta a reuni-los quando podem compartilhar a vista. Desligue Tela dividida dinâmica em Ajustes para usar só a câmera do jogador 1.',
+        'O jogador que fica parado na sua parte da tela deixa de tremer quando o jogador 1 anda.',
       ] },
       { title: 'Pátio · Modo editor', items: [
         'Monte domos geodésicos com uma ou duas portas redondas ou arredondadas em posições ajustáveis. Na prévia da frente, selecione as janelas para aplicar a segunda cor e transparência ou ajuste os ângulos pelos vértices.',
-        'Passe pela frente ou escale a borda do domo por fora. Use uma porta para entrar: a frente some, as faces inclinadas delimitam o interior e a câmera aplica o zoom definido no editor. Você pode mudar o zoom lá dentro ou travá-lo no valor do domo.',
+        'Passe pela frente ou escale a borda do domo por fora. Use uma porta para entrar: a frente some, a câmera aplica o zoom definido no editor e a borda interna bloqueia a passagem sem virar o boneco de lado. Para sair, use uma das portas. Você pode mudar o zoom lá dentro ou travá-lo no valor do domo.',
         'Os botões do submenu do Modo editor agora mostram apenas ícones (com ícone próprio de piano para Escalas) e o título do painel aberto aparece logo abaixo da barra de ícones; os cartões de Elementos e Itens ficam com fundo e borda transparentes e só aparecem no hover.',
       ] },
       { title: 'Movimento da galinha', items: [

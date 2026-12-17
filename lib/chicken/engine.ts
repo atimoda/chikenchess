@@ -328,7 +328,7 @@ const rigMarkup = (drawingId: string) => `
     <pattern id="chk-pearlDots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.35" fill="#eef1f5"/><circle cx="5.5" cy="5.5" r="1.35" fill="#eef1f5"/></pattern>
     <radialGradient id="chk-buddhaGlow"><stop offset="0" stop-color="#ffe9a8" stop-opacity="0.55"/><stop offset="0.6" stop-color="#ffd166" stop-opacity="0.22"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>
   </defs>
-  <g id="${drawingId}">
+  <g id="${drawingId}" data-part="drawing">
   <ellipse data-part="shadow" rx="60" ry="7" fill="#000" opacity="0.35"/>
   <g data-part="hpBar" style="display:none"><rect x="-32" y="-4" width="64" height="8" rx="4" fill="#0b0f0c" opacity="0.7"/><rect data-part="hpFill" x="-30" y="-2" width="60" height="4" rx="2" fill="#3fcf6b"/></g>
   <g data-part="root" style="pointer-events: visiblePainted; cursor: grab; touch-action: none">
@@ -404,7 +404,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   host.appendChild(svg)
   const part = (name: string) => svg.querySelector(`[data-part="${name}"]`) as SVGGraphicsElement
   const el: Record<string, SVGGraphicsElement> = {}
-  ;['shadow', 'hpBar', 'hpFill', 'root', 'body', 'wingBack', 'tail', 'neck', 'artNeck', 'head', 'wing', 'sclera', 'pupil', 'lid', 'heldPivot', 'held', 'heldString', 'heldArrow', 'heldArt', 'heldOff', 'heldBow', 'aura', 'fizz', 'halo', 'bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead', 'xraySocket', 'artWingBack', 'artTail', 'artTorso', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artOver', 'artWing', 'armF', 'armB', 'humBack', 'humFront'].forEach(n => { el[n] = part(n) })
+  ;['drawing', 'shadow', 'hpBar', 'hpFill', 'root', 'body', 'wingBack', 'tail', 'neck', 'artNeck', 'head', 'wing', 'sclera', 'pupil', 'lid', 'heldPivot', 'held', 'heldString', 'heldArrow', 'heldArt', 'heldOff', 'heldBow', 'aura', 'fizz', 'halo', 'bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead', 'xraySocket', 'artWingBack', 'artTail', 'artTorso', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artOver', 'artWing', 'armF', 'armB', 'humBack', 'humFront'].forEach(n => { el[n] = part(n) })
   ;(['F', 'B'] as const).forEach(k => {
     const n = k === 'F' ? 'Front' : 'Back'
     el['leg' + k] = part('leg' + n); el['tib' + k] = part('tib' + n); el['shin' + k] = part('shin' + n); el['toe' + k] = part('toe' + n); el['wrap' + k] = part('leg' + n + 'Wrap')
@@ -1287,7 +1287,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
           const cross = through && (kind === 'wall') === (r.height > r.width) ? through : undefined
           if (kind === 'floor') add(`${id}:l${i}`, ax, ay, bx, by, hard, true, false, undefined, false, true, hn, undefined, cross)
           else if (kind === 'ceil') {
-            add(`${id}:u${i}`, ax, ay, bx, by, hard, false, false, undefined, true, false, hn, undefined, cross)
+            add(`${id}:u${i}`, ax, ay, bx, by, hard, false, false, undefined, true, false, hn, undefined, cross, hollow)
             // seen from inside, a floating box's bottom is a floor too
             if (!hard) add(`${id}:b${i}`, ax, ay, bx, by, false, true)
           } else {
@@ -1435,7 +1435,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (!canCling()) return false
     const bodyY = S.y - 40 * R.scale, footY = S.y - 4 * R.scale
     for (const sg of SEGS) {
-      if (!sg.wall || sg.ceil || (S.clCool > 0 && sg.id === S.clLast && !upPress)) continue
+      if (!sg.wall || sg.ceil || sg.roomRoof || (S.clCool > 0 && sg.id === S.clLast && !upPress)) continue
       const climbFromGround = (up && S.grounded) || upPress
       if (!sg.solid && !climbFromGround && (S.grounded || S.noGrab)) continue
       const py = sg.solid || climbFromGround ? bodyY : footY, reach = (sg.solid || climbFromGround ? 46 : 24) * R.scale
@@ -1492,12 +1492,12 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const cy = sg.ay + (sg.by - sg.ay) * (S.x - sg.ax) / ((sg.bx - sg.ax) || 1e-6)
       // the first one her head meets on the way up
       if (was >= cy - 0.5 && now < cy && cy > hitY && !crossesFused(FUSED, S.x, S.y - 1, S.x, cy + 1)) { hit = sg; hitY = cy }
-      // a fused box's ceiling already across her body (she let go of a wall right under it, her head past it): she
-      // rises no further, or her feet would follow her head into the room above
-      else if (sg.fused && was < cy - 0.5 && prevY > cy && prevY > S.y) { S.y = prevY; S.vy = 0 }
+      // If her head is already past the ceiling (a pose change or letting go of a wall),
+      // stop the rise before her feet follow it through the shell or into the room above.
+      else if ((sg.fused || sg.roomRoof) && was < cy - 0.5 && prevY > cy && prevY > S.y) { S.y = prevY; S.vy = 0 }
     }
     if (!hit) return false
-    if (canCling() && (up || (hard && hit.solid)) && !(S.clCool > 0 && hit.id === S.clLast)) {
+    if (!hit.roomRoof && canCling() && (up || (hard && hit.solid)) && !(S.clCool > 0 && hit.id === S.clLast)) {
       const face = S.face
       attach(hit, S.x, hitY)
       // upside down her rig's forward is the screen's backward: keep looking the same way
@@ -1533,7 +1533,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const c = S.cl
     const out = [(end[0] - other[0]) / sg.len, (end[1] - other[1]) / sg.len]
     for (const nx of SEGS) {
-      if (nx === sg || nx.id === sg.id || !nx.wall || nx.bounce) continue
+      if (nx === sg || nx.id === sg.id || !nx.wall || nx.roomRoof || nx.bounce) continue
       const atA = Math.hypot(nx.ax - end[0], nx.ay - end[1]) < 3, atB = !atA && Math.hypot(nx.bx - end[0], nx.by - end[1]) < 3
       if (!atA && !atB) continue
       const far = atA ? [nx.bx, nx.by] : [nx.ax, nx.ay]
@@ -1614,7 +1614,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const ex = dir > 0 ? Math.max(sg.ax, sg.bx) : Math.min(sg.ax, sg.bx), ey = floorY(sg, ex)
     if (ey === null) return false
     for (const w of SEGS) {
-      if (!w.wall || w.ceil || w.bounce || (w.solid ? !(sg.hardN && w.hardN) : !!sg.hardN)) continue
+      if (!w.wall || w.ceil || w.roomRoof || w.bounce || (w.solid ? !(sg.hardN && w.hardN) : !!sg.hardN)) continue
       const atA = Math.hypot(w.ax - ex, w.ay - ey) < 3, atB = !atA && Math.hypot(w.bx - ex, w.by - ey) < 3
       if (!atA && !atB) continue
       const far = atA ? [w.bx, w.by] : [w.ax, w.ay]
@@ -1835,10 +1835,27 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const s = R.scale
     const x = blockHardWalls(SEGS, prevX, S.x, S.y - Math.max(bodyTop(), STEP_UP + 1) * s, S.y - STEP_UP * s, 16 * s, S.y - 2)
     if (x !== null) { S.x = x; S.vx = 0 }
+    // Inside a dome the roof runs all the way to the floor. Sweep across each descending
+    // face, even in flight or when one step would carry her beyond the end of the face.
+    if (room && S.x !== prevX) {
+      const head = S.y - bodyTop() * s
+      for (const sg of SEGS) {
+        if (!sg.roomRoof || sg.ax === sg.bx || sg.ay === sg.by) continue
+        const slope = (sg.by - sg.ay) / (sg.bx - sg.ax)
+        if (slope * (S.x - prevX) <= 0 || head >= Math.max(sg.ay, sg.by)) continue
+        const end = sg.ay > sg.by ? sg.ax : sg.bx
+        if ((prevX - end) * slope >= 0) continue
+        const limit = sg.ax + (Math.max(head, Math.min(sg.ay, sg.by)) - sg.ay) / slope
+        if ((S.x - limit) * slope > 0) {
+          S.x = slope > 0 ? Math.max(prevX, limit) : Math.min(prevX, limit)
+          S.vx = 0
+        }
+      }
+    }
     // a joined solid's slanted ceiling (a cut corner over the floor she walks on) coming down on her: she stops
     // where her body no longer fits under it
     if (S.grounded && S.x !== prevX) for (const sg of SEGS) {
-      if (!(sg.roomRoof || sg.ceil && sg.join) || sg.ay === sg.by || sg.ax === sg.bx) continue
+      if (!(sg.ceil && sg.join) || sg.ay === sg.by || sg.ax === sg.bx) continue
       if (S.x < Math.min(sg.ax, sg.bx) || S.x > Math.max(sg.ax, sg.bx)) continue
       const slope = (sg.by - sg.ay) / (sg.bx - sg.ax), cy = sg.ay + slope * (S.x - sg.ax)
       if (cy < S.y && cy > S.y - Math.min(LOW_CEILING, bodyTop()) * s && slope * (S.x - prevX) > 0) { S.x = prevX; S.vx = 0; break }
@@ -2332,7 +2349,17 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const vis = { x: 0, y: 0, a: 0 }, turn = { t: 1, x: 0, y: 0, a: 0 }
   let remoteSeatRot = 0
   let frameDt = 1 / 60, frameNow = performance.now()
+  // A camera can rebase the engine after it painted this frame. Move that
+  // drawing with the simulation now so another viewport never projects a stale rig.
+  let drawnShiftX = 0, drawnShiftY = 0
+  const drawnOffset = () => `translate(${drawnShiftX} ${drawnShiftY})`
+  function clearDrawnShift() {
+    if (!drawnShiftX && !drawnShiftY) return
+    drawnShiftX = drawnShiftY = 0
+    el.drawing.removeAttribute('transform')
+  }
   function renderPortal(now: number) {
+    clearDrawnShift()
     rigMatrices.clear()
     const p = portalEntry!
     const t = clamp((now - p.start) / p.duration, 0, 1), u = smooth(t), k = p.mode === 'arrive' ? u : 1 - u
@@ -2350,6 +2377,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   }
   function startTurn() { if (R.clingTurnTime > 0) { turn.t = 0; turn.x = vis.x; turn.y = vis.y; turn.a = vis.a } }
   function render() {
+    clearDrawnShift()
     rigMatrices.clear()
     const s = opts.rigPreview ? 1 : R.scale, sq = S.squash
     const sx = s * (1 + sq * 0.08) * S.face, sy = s * (1 - sq * 0.1)
@@ -2859,7 +2887,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       // centre used by the portal's overlap test; physics and inputs stop now.
       const m = el.root.getCTM()
       const centre = m ? new DOMPoint(0, -80).matrixTransform(m) : { x: S.x, y: S.y - 80 * R.scale }
-      portalEntry = { ...entry, mode: 'enter', start: performance.now(), duration: Math.max(1, entry.durationMs), fromX: centre.x, fromY: centre.y, dx: 0, dy: 0, transform: el.root.getAttribute('transform') || '' }
+      portalEntry = { ...entry, mode: 'enter', start: performance.now(), duration: Math.max(1, entry.durationMs), fromX: centre.x, fromY: centre.y, dx: 0, dy: 0, transform: `${drawnOffset()} ${el.root.getAttribute('transform') ?? ''}` }
       S.vx = 0; S.vy = 0; S.airBoost = 0; S.held = false
       S.shocking = false; shockingAirElapsed = 0; resetJumpPose(); shockingAirLimitApplied = false
       throwTransition.reset()
@@ -2969,6 +2997,11 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       return useSample
     },
     shift(dx, dy = 0) {
+      if (!dx && !dy) return
+      drawnShiftX += dx; drawnShiftY += dy
+      el.drawing.setAttribute('transform', drawnOffset())
+      rigMatrices.clear()
+      vis.x += dx; vis.y += dy
       // (the portal she is sucked into is in the world too: it moves on the screen with her)
       if (portalEntry) { portalEntry.dx += dx; portalEntry.dy += dy; if (portalEntry.mode === 'enter') { portalEntry.x += dx; portalEntry.y += dy } }
       if (dy) {

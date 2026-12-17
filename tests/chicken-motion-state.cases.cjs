@@ -91,6 +91,20 @@ function jumpEngine(t, options = {}) {
   return { engine, tick, key: engine.setVirtual, transforms }
 }
 
+test('a camera rebase moves the drawn rig immediately without accumulating across renders', t => {
+  const { engine, tick, transforms } = jumpEngine(t)
+  const initial = engine.getMotionState()
+  engine.shift(-8, 6)
+  assert.equal(transforms.drawing, 'translate(-8 6)')
+  assert.equal(engine.getMotionState().x, initial.x - 8)
+  engine.shift(-5, -3)
+  assert.equal(transforms.drawing, 'translate(-13 3)')
+  tick()
+  assert.equal(transforms.drawing, undefined)
+  engine.shift(4, 2)
+  assert.equal(transforms.drawing, 'translate(4 2)')
+})
+
 test('resizing the Pátio viewport keeps a player outside the crop in the same place', t => {
   const { engine, tick } = jumpEngine(t)
   engine.setBounds({ lo: -950, hi: 4200 })
@@ -354,4 +368,61 @@ test('training ghost superJump demo prepares with crouch+jump and launches a rea
   assert.ok(seen.has('shockingAirRelease'), 'must launch super jump when releasing jump; got ' + [...seen])
   assert.ok(startY - minY > 220, `super jump height must clear the 220px training box, got ${startY - minY}`)
   assert.ok(maxX - startX > 100, `must steer right in the air onto the training box, got dx=${maxX - startX}`)
+})
+
+function domeEngine(t, inside) {
+  const rig = jumpEngine(t)
+  const { defaultDome, domeWorldOutline } = loadTs('lib/pigchicken/dome.ts')
+  const { groundY } = rig.engine.getMotionState()
+  const rect = { left: 400, right: 1400, top: groundY - 500, bottom: groundY, width: 1000, height: 500 }
+  const outline = domeWorldOutline(defaultDome(), { x: 0, y: 0, w: rect.width, h: rect.height })
+  const el = { dataset: { chickenId: 'shell', chickenNearby: '', chickenShape: outline.map(p => p.join(',')).join(' '),
+    ...(inside && { chickenRoom: 'dome', chickenHard: '', chickenHollow: '' }) } }
+  t.mock.method(loadTs('lib/chicken/platform-geometry.ts'), 'chickenPlatformRects', () => [{ el, rect }])
+  rig.engine.setRoom(inside ? 'dome' : null)
+  return { ...rig, groundY }
+}
+
+for (const dir of ['left', 'right']) test('inside the dome, running and jumping against the ' + dir + ' edge never turns or releases the player', t => {
+  const { engine, tick, key, groundY } = domeEngine(t, true)
+  engine.placeAt(900, groundY, 1)
+  key(dir, true); key('run', true); key('up', true)
+  for (let i = 0; i < 180; i++) {
+    if (i === 120) key('jump', true)
+    const st = tick()
+    assert.equal(st.angle, 0)
+    assert.ok(st.x > 400 && st.x < 1400 && st.y > groundY - 480)
+    if (i === 119) assert.ok(Math.abs(st.x - 900) > 350)
+  }
+})
+
+test('outside the dome Up still grabs the side', t => {
+  const { engine, tick, key, groundY } = domeEngine(t, false)
+  engine.placeAt(400, groundY, 1)
+  key('up', true)
+  assert.notEqual(tick(3).angle, 0)
+})
+
+test('the dome crown stops a rising player even with Up held', t => {
+  const { engine, tick, key, groundY } = domeEngine(t, true)
+  engine.placeAt(900, groundY, 1)
+  key('up', true)
+  engine.launch(0, -5000)
+  let highest = groundY
+  for (let i = 0; i < 30; i++) {
+    const st = tick()
+    assert.equal(st.angle, 0)
+    highest = Math.min(highest, st.y)
+  }
+  assert.ok(highest > groundY - 480 && highest < groundY - 200)
+})
+
+test('a sideways impulse in midair cannot skip over the sloping dome faces', t => {
+  const { engine, tick, groundY } = domeEngine(t, true)
+  engine.placeAt(900, groundY - 300, 1)
+  engine.launch(40000, 0)
+  const st = tick()
+  assert.ok(st.x > 900 && st.x < 1290, 'stopped inside the sloping roof')
+  assert.equal(st.vx, 0)
+  assert.equal(st.angle, 0)
 })

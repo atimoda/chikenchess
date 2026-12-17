@@ -183,7 +183,8 @@ Salto no ar e lobby (08/11): `tests/chicken-touch.cases.cjs` cobre as poses no i
 
 Caminhada lenta, profundidade da mira e Pular arrastado (20/11): `tests/chicken-touch.cases.cjs` cobre o limite de 80%, o fator (padrão, salvo e limitado), as exceções (sem analógico, correndo, tecla/d-pad), a extensão do analógico de toque e a profundidade da retícula com prioridade do analógico de mira. No navegador (gamepad e celular), conferir a caminhada lenta com o analógico pela metade, a retícula aproximando/afastando com o analógico de movimento sem analógico de mira, e o arraste a partir do Pular (e não a partir de Correr/Chocar passando pelo Pular).
 
-Tela dividida dinâmica (16/12): `tests/pigchicken-world.cases.cjs` cobre quando separar e reunir, a margem de retorno, vistas diferentes mesmo quando os jogadores estão próximos, o enquadramento em janela larga e alta, e a leitura do padrão em configurações antigas.
+Tela dividida dinâmica (16/12): `tests/pigchicken-world.cases.cjs` cobre agrupamentos de até quatro jogadores, divisão por distância e ambiente, preservação dos grupos, margem de retorno e recortes em janelas altas e largas. `tests/chicken-motion-state.cases.cjs` cobre a atualização imediata do desenho do boneco quando a câmera se desloca.
+
 
 Limites do Pátio (08/11): `node --test tests/pigchicken-world.cases.cjs tests/pigchicken-layout.cases.cjs tests/music/release.cases.cjs` cobre câmera com teto, normalização das configurações no layout e versão diária. No navegador, conferir no Pátio: botão Sol (sliders para quem edita, valores para os demais), mudar largura e altura e ver moldura e câmera acompanharem; pular com Cima sob a prateleira e andar pendurada, virar a quina para a lateral e subir ao topo; subir a parede esquerda até o teto e seguir pelo teto com Cima. No globo, a moldura nas bordas da tela e o teto a 10 px.
 

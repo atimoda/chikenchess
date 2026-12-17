@@ -69,7 +69,7 @@ import { clearSceneryWind } from "@/lib/pigchicken/scenery-wind"
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { INV_STACK, ParquinhoForeground, ParquinhoPlay, ParquinhoWorld } from "@/components/pigchicken/parquinho"
 import { RoomCamera } from "@/components/pigchicken/room-camera"
-import { PatioSplitView, SplitView } from "@/components/pigchicken/split-view"
+import { PatioSplitView, SplitViews } from "@/components/pigchicken/split-view"
 import type { ItemId } from "@/lib/pigchicken/items"
 import { ItemsPanel } from "@/components/pigchicken/items-panel"
 import { ScalesPanel } from "@/components/pigchicken/scales-panel"
@@ -232,9 +232,9 @@ export function ChickenPatio() {
   // whose look the Vestiário tab edits: null the first player (the central configuration's draft), else a local player
   const [vestFor, setVestFor] = useState<string | null>(null)
   const extraEngines = useRef(new Map<string, ChickenEngine>())
-  const [splitView] = useState(() => new SplitView())
-  const [splitPlayer, setSplitPlayer] = useState<string | null>(null)
-  const splitWorldRef = useRef<HTMLDivElement>(null)
+  const [splitViews] = useState(() => new SplitViews())
+  const [splitViewers, setSplitViewers] = useState<string[]>([])
+  const split = splitViewers.length > 0
   // the chicks that follow the first player's chicken (bots)
   const chickEngines = useRef(new Map<string, ChickenEngine>())
   // online, the other browsers' chicks (OnlineChickens draws them, the Parquinho's Passaguá asks for them)
@@ -275,7 +275,7 @@ export function ChickenPatio() {
   useEffect(() => { if (devices.length) setLobby(prev => (prev ? adoptDevices(prev, devices) : prev)) }, [devices])
   const me = lobby ? firstLocal(lobby) : null
   const others = useMemo(() => (lobby ? localPlayers(lobby).slice(1) : []), [lobby])
-  const splitPartner = others.find(p => !activeBot(p))?.id
+  const splitPlayers = useMemo(() => others.filter(p => !activeBot(p)).map(p => p.id), [others])
   // each local player's lobby color: their avatar's border and their reticle
   const colors = useMemo(() => {
     const out: Record<string, string> = { p1: me?.color ?? PLAYER_COLORS[0] }
@@ -1074,7 +1074,7 @@ export function ChickenPatio() {
     opacity: patioLayers.layers.grid / 100, houses: mineHouses,
   }
   return (
-    <main data-patio-split={splitPlayer ? "" : undefined} data-disable-text-selection className="fixed inset-0 overflow-hidden bg-[#05060c] text-[#dfe8df]" style={mainStyle}>
+    <main data-patio-split={split ? "" : undefined} data-disable-text-selection className="fixed inset-0 overflow-hidden bg-[#05060c] text-[#dfe8df]" style={mainStyle}>
       <style>{`[data-patio-split] [data-patio-hidden] { visibility: hidden !important; }`}</style>
       {/* the header's strip, behind the world: a press between its buttons is not a shot. The buttons themselves are
           in front of everything the world draws over the characters (front elements, the Grade de blocos' faces) */}
@@ -1187,7 +1187,7 @@ export function ChickenPatio() {
 
 
       {/* the world (ground included) is in fixed units: the same size on every screen, only the crop changes */}
-      <RoomCamera.Provider value={splitPlayer ? "p1" : null}>
+      <RoomCamera.Provider value={split ? "p1" : null}>
         <ParquinhoWorld {...worldProps} worldRef={worldRef} />
         <MineGridLayer {...mineViewProps} worldRef={worldRef} />
       </RoomCamera.Provider>
@@ -1200,9 +1200,9 @@ export function ChickenPatio() {
       <HouseDoors engine={engine} extras={extraEngines} elements={patio?.layout.elements ?? NO_ELEMENTS} screens={screens} editing={editing} />
       <LocalChickens players={others} lead={engine} groundHeight={groundHeight} engines={extraEngines} />
       {mode === "online" && <OnlineChickens own={() => (engine ? [engine, ...others.map(p => extraEngines.current.get(p.id)).filter((e): e is ChickenEngine => !!e)] : [])} groundHeight={groundHeight} onSpeakers={setSpeakers} chicks={chickEngines} netChicks={netChicks} />}
-      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} edgePad={edgePad} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} trainingSpawns={trainingSpawns} equipRequest={isAdmin ? equipRequest : undefined} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} splitView={splitView} splitPartner={splitPartner} onSplit={setSplitPlayer} />
+      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} edgePad={edgePad} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} trainingSpawns={trainingSpawns} equipRequest={isAdmin ? equipRequest : undefined} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} splitViews={splitViews} splitPlayers={splitPlayers} onSplit={setSplitViewers} />
       {/* the trees in front of her (half see-through) */}
-      <RoomCamera.Provider value={splitPlayer ? "p1" : null}>
+      <RoomCamera.Provider value={split ? "p1" : null}>
         <ParquinhoForeground {...foregroundProps} fgRef={fgRef} />
       </RoomCamera.Provider>
       <Fireflies fireflies={patioFireflies(patio?.layout.settings)} editing={editing} />
@@ -1222,17 +1222,19 @@ export function ChickenPatio() {
             changeLayout({ ...patio.layout, elements: patio.layout.elements.map(e => (next.has(e.id) ? { ...e, params: { ...e.params, zone: next.get(e.id)! } } : e)) })
           } : undefined} />
       )}
-      {splitPlayer && (
-        <RoomCamera.Provider value={splitPlayer}>
-          <PatioSplitView view={splitView} world={splitWorldRef}>
-            <ParquinhoWorld {...worldProps} worldRef={splitWorldRef} secondary />
-            <MineGridLayer {...mineViewProps} worldRef={splitWorldRef} player={splitPlayer} />
-            <ParquinhoForeground {...foregroundProps} />
-            {patioLayers.layers.zones > 0 && <MusicZonesLayer {...zonesViewProps} />}
-            <Fireflies fireflies={patioFireflies(patio?.layout.settings)} />
+      {splitViewers.map(viewer => (
+        <RoomCamera.Provider key={viewer} value={viewer}>
+          <PatioSplitView views={splitViews} viewer={viewer}>
+            {world => <>
+              <ParquinhoWorld {...worldProps} worldRef={world} secondary />
+              <MineGridLayer {...mineViewProps} worldRef={world} player={viewer} />
+              <ParquinhoForeground {...foregroundProps} />
+              {patioLayers.layers.zones > 0 && <MusicZonesLayer {...zonesViewProps} />}
+              <Fireflies fireflies={patioFireflies(patio?.layout.settings)} />
+            </>}
           </PatioSplitView>
         </RoomCamera.Provider>
-      )}
+      ))}
       {/* a match of a Mesa de chickenchess, over the Pátio */}
       <PatioChess />
       {/* an Ativador de grid: the count before its grid and the flash of its options */}

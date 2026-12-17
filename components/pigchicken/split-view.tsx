@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { worldTransform } from "@/lib/pigchicken/live-camera"
-import type { CameraPoint } from "@/lib/pigchicken/split-camera"
+import type { CameraPane, CameraPoint } from "@/lib/pigchicken/split-camera"
 import type { ViewRect } from "@/lib/pigchicken/viewport"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 
@@ -15,48 +15,84 @@ type ViewNodes = {
   front: HTMLCanvasElement
 }
 
-export class SplitView {
-  nodes: ViewNodes | null = null
-  private rigs = new Map<string, SVGUseElement>()
-  private previousPane: ViewRect | null = null
-  private portals = new Map<HTMLCanvasElement, HTMLCanvasElement>()
+// All the views project the same rigs. Resolve the primary page's visibility
+// once, so removing a secondary pane cannot unmask actors in another room.
+function actorInView(source: SVGSVGElement, viewer: string) {
+  const host = source.parentElement
+  const owner = host?.dataset.patioPlayer
+  if (owner) return houseRoomsStore.sameRoom(viewer, owner)
+  if (host?.dataset.trainingGhost) return houseRoomsStore.roomOf(viewer) === (host.dataset.patioGhostRoom ?? null)
+  if (host?.dataset.patioPid) return !!host.hasAttribute("data-patio-ready") && houseRoomsStore.sameNetRoom(viewer, Number(host.dataset.patioPid), Number(host.dataset.patioSlot))
+  return source.style.visibility !== "hidden" && host?.style.visibility !== "hidden"
+}
+
+export class SplitViews {
+  private views = new Map<string, SplitView>()
   private masked = new Set<Element>()
 
-  private mask(source: Element, hidden: boolean) {
-    source.toggleAttribute("data-patio-hidden", hidden)
-    if (hidden) this.masked.add(source)
-    else this.masked.delete(source)
+  attach(viewer: string, nodes: ViewNodes) {
+    const view = new SplitView(nodes)
+    this.views.set(viewer, view)
+    return () => { if (this.views.get(viewer) === view) this.views.delete(viewer) }
+  }
+
+  canvas(viewer: string, layer: "back" | "front") {
+    return this.views.get(viewer)?.nodes[layer]
   }
 
   hide() {
-    if (this.nodes) this.nodes.clip.style.visibility = "hidden"
-    for (const el of this.masked) el.removeAttribute("data-patio-hidden")
-    this.masked.clear()
+    for (const view of this.views.values()) view.hide()
+    this.mask([])
   }
 
-  paint(pane: ViewRect, camera: CameraPoint, main: CameraPoint, player: string, sourceWorld: HTMLDivElement | null) {
-    if (!this.nodes) return
+  private mask(hidden: Iterable<Element>) {
+    const next = new Set(hidden)
+    for (const el of this.masked) if (!next.has(el)) el.removeAttribute("data-patio-hidden")
+    for (const el of next) if (!this.masked.has(el)) el.setAttribute("data-patio-hidden", "")
+    this.masked = next
+  }
+
+  paint(views: readonly CameraPane[], main: CameraPoint, world: HTMLDivElement | null) {
+    const stage = world?.parentElement
+    if (!views.length || !stage || !world) { this.hide(); return }
+    for (const [viewer, view] of this.views) if (!views.some(v => v.viewer === viewer)) view.hide()
+    const hosts = Array.from(stage.children).filter(el => el.hasAttribute("data-patio-actors"))
+    const sources = hosts.flatMap(host => [...host.querySelectorAll<SVGSVGElement>("svg[data-chicken-rig]")])
+    const tags = hosts.flatMap(host => [...host.querySelectorAll<HTMLElement>("[data-patio-net-tag][data-patio-ready]")])
+    const portals = [...world.querySelectorAll<HTMLCanvasElement>(":scope > canvas[data-chicken-portal]")]
+    this.mask([
+      ...sources.filter(source => !actorInView(source, "p1")),
+      ...tags.filter(tag => !houseRoomsStore.sameNetRoom("p1", Number(tag.dataset.patioPid), Number(tag.dataset.patioSlot))),
+      ...portals.filter(portal => !houseRoomsStore.showsFrom("p1", portal.dataset.patioPortalRoom)),
+    ])
+    for (const v of views) this.views.get(v.viewer)?.paint(v, main, sources, portals)
+  }
+}
+
+class SplitView {
+  private rigs = new Map<string, SVGUseElement>()
+  private portals = new Map<HTMLCanvasElement, HTMLCanvasElement>()
+
+  constructor(readonly nodes: ViewNodes) {}
+
+  hide() { this.nodes.clip.style.visibility = "hidden" }
+
+  paint({ pane, camera, viewer }: CameraPane, main: CameraPoint, sources: SVGSVGElement[], portals: HTMLCanvasElement[]) {
     const { clip, world, actors } = this.nodes
     const W = stageWidth(), H = stageHeight()
-    const old = this.previousPane
-    if (!old || old.x !== pane.x || old.y !== pane.y || old.w !== pane.w || old.h !== pane.h) {
-      clip.style.clipPath = `inset(${pane.y}px 0 0 ${pane.x}px)`
+    const crop = `inset(${pane.y}px ${W - pane.x - pane.w}px ${H - pane.y - pane.h}px ${pane.x}px)`
+    if (clip.style.clipPath !== crop) {
+      clip.style.clipPath = crop
       clip.style.setProperty("--split-left", `${pane.x}px`)
       clip.style.setProperty("--split-top", `${pane.y}px`)
       clip.style.setProperty("--split-border-x", pane.x ? "2px" : "0")
       clip.style.setProperty("--split-border-y", pane.y ? "2px" : "0")
-      this.previousPane = pane
     }
     clip.style.visibility = "visible"
     world.style.transform = worldTransform(camera.x, camera.y, camera.zoom)
     const z = camera.zoom
-    // The live rig uses the main camera's unzoomed coordinates. Project it through this pane without another engine.
     actors.setAttribute("transform", `translate(${W / 2 * (1 - z) + (main.x - camera.x) * z} ${H / 2 * (1 - z) + (camera.y - main.y) * z}) scale(${z})`)
-    const stage = clip.parentElement
-    if (!stage) return
     const live = new Set<string>()
-    const hosts = Array.from(stage.children).filter(el => el.hasAttribute("data-patio-actors"))
-    const sources = hosts.flatMap(host => [...host.querySelectorAll<SVGSVGElement>("svg[data-chicken-rig]")])
     for (const source of sources) {
       const id = source.dataset.chickenRig!
       live.add(id)
@@ -68,37 +104,15 @@ export class SplitView {
         actors.appendChild(mirror)
       }
       const host = source.parentElement
-      const owner = host?.dataset.patioPlayer
-      const pid = host?.dataset.patioPid, slot = host?.dataset.patioSlot
-      let show = source.style.visibility !== "hidden" && host?.style.visibility !== "hidden"
-      if (owner) {
-        show = houseRoomsStore.sameRoom(player, owner)
-        this.mask(source, !houseRoomsStore.sameRoom("p1", owner))
-      } else if (host?.dataset.trainingGhost) {
-        const room = host.dataset.patioGhostRoom ?? null
-        show = houseRoomsStore.roomOf(player) === room
-        this.mask(source, houseRoomsStore.roomOf("p1") !== room)
+      if (host?.dataset.trainingGhost) {
         mirror.style.opacity = host.style.opacity
         mirror.style.filter = host.style.filter
-      } else if (pid && slot) {
-        show = host!.hasAttribute("data-patio-ready") && houseRoomsStore.sameNetRoom(player, Number(pid), Number(slot))
-        this.mask(source, !houseRoomsStore.sameNetRoom("p1", Number(pid), Number(slot)))
       }
-      mirror.style.display = show ? "" : "none"
-    }
-    for (const tag of hosts.flatMap(host => [...host.querySelectorAll<HTMLElement>("[data-patio-net-tag][data-patio-ready]")])) {
-      this.mask(tag, !houseRoomsStore.sameNetRoom("p1", Number(tag.dataset.patioPid), Number(tag.dataset.patioSlot)))
+      mirror.style.display = actorInView(source, viewer) ? "" : "none"
     }
     this.rigs.forEach((mirror, id) => { if (!live.has(id)) { mirror.remove(); this.rigs.delete(id) } })
-    const portals = new Set(sourceWorld?.querySelectorAll<HTMLCanvasElement>(":scope > canvas[data-chicken-portal]"))
-    for (const portal of portals) {
-      const room = portal.dataset.patioPortalRoom
-      this.mask(portal, !houseRoomsStore.showsFrom("p1", room))
-      if (!houseRoomsStore.showsFrom(player, room)) {
-        this.portals.get(portal)?.remove()
-        this.portals.delete(portal)
-        continue
-      }
+    const visible = new Set(portals.filter(portal => houseRoomsStore.showsFrom(viewer, portal.dataset.patioPortalRoom)))
+    for (const portal of visible) {
       let copy = this.portals.get(portal)
       if (!copy) {
         copy = document.createElement("canvas")
@@ -117,36 +131,26 @@ export class SplitView {
         ctx.drawImage(portal, 0, 0)
       }
     }
-    this.portals.forEach((copy, portal) => { if (!portals.has(portal)) { copy.remove(); this.portals.delete(portal) } })
-    this.masked.forEach(el => { if (!el.isConnected) this.masked.delete(el) })
-  }
-
-  attach(nodes: ViewNodes | null) {
-    this.hide()
-    this.nodes = nodes
-    for (const copy of this.portals.values()) copy.remove()
-    this.portals.clear()
-    this.rigs.clear()
-    this.previousPane = null
+    this.portals.forEach((copy, portal) => { if (!visible.has(portal)) { copy.remove(); this.portals.delete(portal) } })
   }
 }
 
-export function PatioSplitView({ view, world, children }: {
-  view: SplitView; world: React.RefObject<HTMLDivElement | null>; children: ReactNode
+export function PatioSplitView({ views, viewer, children }: {
+  views: SplitViews; viewer: string; children: (world: React.RefObject<HTMLDivElement | null>) => ReactNode
 }) {
+  const world = useRef<HTMLDivElement>(null)
   const clip = useRef<HTMLDivElement>(null)
   const actors = useRef<SVGGElement>(null)
   const back = useRef<HTMLCanvasElement>(null)
   const front = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     if (!clip.current || !world.current || !actors.current || !back.current || !front.current) return
-    view.attach({ clip: clip.current, world: world.current, actors: actors.current, back: back.current, front: front.current })
-    return () => view.attach(null)
-  }, [view, world])
+    return views.attach(viewer, { clip: clip.current, world: world.current, actors: actors.current, back: back.current, front: front.current })
+  }, [views, viewer])
 
   return (
-    <div ref={clip} data-patio-secondary aria-hidden="true" inert className="pointer-events-none fixed inset-0 z-[204] bg-[#05060c]" style={{ visibility: "hidden", contain: "layout" }}>
-      {children}
+    <div ref={clip} data-patio-secondary={viewer} aria-hidden="true" inert className="pointer-events-none fixed inset-0 z-[204] bg-[#05060c]" style={{ visibility: "hidden", contain: "layout" }}>
+      {children(world)}
       <canvas ref={back} className="absolute z-[195]" />
       <svg className="absolute inset-0 z-[200] h-full w-full overflow-visible"><g ref={actors} /></svg>
       <canvas ref={front} className="absolute z-[205]" />

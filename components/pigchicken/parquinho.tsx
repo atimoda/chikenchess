@@ -107,9 +107,9 @@ import { SceneryVisibilityStyles } from "./scenery-region"
 import { graphicsQuality, subscribeQuality } from "@/lib/quality"
 import { setPlatformWorldOcclusion, setPlatformWorldOffset } from "@/lib/chicken/platform-geometry"
 import { needsTrajectory, patioPixelRatio, trajectoryVisible, zoomedView, type ViewRect } from "@/lib/pigchicken/viewport"
-import { frameGroup, groupBounds, needsSplit, paneCamera, paneView, splitPanes, type CameraPoint } from "@/lib/pigchicken/split-camera"
-import { paneCanvas, projectPane, type SplitView } from "./split-view"
-import { clearSecondaryCamera, holdLayer, liveCamera, moveLiveCamera, moveSecondaryCamera, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
+import { cameraGroups, frameGroup, paneCamera, paneView, type CameraPane, type CameraPlayer, type CameraPoint } from "@/lib/pigchicken/split-camera"
+import { paneCanvas, projectPane, type SplitViews } from "./split-view"
+import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
 import { FollowLayer, LayoutColliders, LayoutLayerView, LighthouseGlowLayer, PatioTreeStyles } from "@/components/pigchicken/patio-layout"
 import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
@@ -332,7 +332,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitView, splitPartner, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; splitView?: SplitView; splitPartner?: string; onSplit?: (id: string | null) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitViews, splitPlayers, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; splitViews?: SplitViews; splitPlayers?: string[]; onSplit?: (viewers: string[]) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
@@ -375,8 +375,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   stageDebugRef.current = stageDebug
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const splitHudRef = useRef<HTMLCanvasElement>(null)
-  const splitRef = useRef({ view: splitView, partner: splitPartner, change: onSplit })
-  splitRef.current = { view: splitView, partner: splitPartner, change: onSplit }
+  const splitRef = useRef({ views: splitViews, players: splitPlayers, change: onSplit })
+  splitRef.current = { views: splitViews, players: splitPlayers, change: onSplit }
 
   const ghostHostRef = useRef<HTMLDivElement>(null)
   // the inventory wheel has its own canvas, above the chicken
@@ -511,7 +511,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let kitPress: { from: { x: number; y: number } | null } | null = null
     const drumKeys = new Set<string>()
     const onFingerDown = (e: PointerEvent) => {
-      if (overSecondPane(e) || e.pointerType === "mouse" || !p1Seated || cameraKey || fingers.filter(f => !f.up).length >= (p1Kit ? 6 : 2)) return
+      if (overOtherPane(e) || e.pointerType === "mouse" || !p1Seated || cameraKey || fingers.filter(f => !f.up).length >= (p1Kit ? 6 : 2)) return
       if (isUi(e.target) || (e.target as Element | null)?.closest?.("[data-patio-editor]")) return
       e.preventDefault()
       fingers.push({ id: e.pointerId, x: e.clientX, y: stageY(e.clientY), slot: fingers.some(f => !f.up && f.slot === 0) ? 1 : 0, fresh: true, up: false })
@@ -541,7 +541,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (on !== cameraModeShown) { cameraModeShown = on; setCameraMode(on) }
       document.body.classList.toggle('pigchicken-camera-mode', cameraKey)
     }
-    const overSecondPane = (e: PointerEvent) => !!second && e.clientX >= second.pane.x && stageY(e.clientY) >= second.pane.y
+    const overOtherPane = (e: PointerEvent) => !!firstPane && (e.clientX >= firstPane.w || stageY(e.clientY) >= firstPane.h)
     const isUi = (t: EventTarget | null) => !!(t as Element | null)?.closest?.("header, aside, button, input, select, a, [data-chicken-ignore], [role='dialog']")
     // the camera key's wheel (zoom) and press (pan, reset) also work over the Modo editor's hit areas (an element,
     // selected or not, and its corners): only panels and real controls keep them
@@ -587,7 +587,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const onTouchDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse") return
       walkTap = null
-      if (overSecondPane(e) || !canScreenAim(e) || takeGrabTap(e) || onChicken(e.target)) return
+      if (overOtherPane(e) || !canScreenAim(e) || takeGrabTap(e) || onChicken(e.target)) return
       const pt = { x: e.clientX, y: stageY(e.clientY) }
       const inRing = !screenDraw && !!ring && Math.hypot(pt.x - ring.x, pt.y - ring.y) <= ring.r
       const meleeWalk = !inRing && !wh.open && isMeleeTouch()
@@ -690,7 +690,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     }
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || noMouse()) return
-      mouseOverUi = overUi(e.target) || overSecondPane(e)
+      mouseOverUi = overUi(e.target) || overOtherPane(e)
       // a Gaiola that can be pressed is a button too: the normal cursor, no reticle (and so is the X of a song)
       hoverCage(mouseOverUi || cameraKey ? null : cageBoxAt(e.clientX, stageY(e.clientY)))
       closeHover = mouseOverUi || cameraKey || cageHover ? null : closeBoxAt(e.clientX, stageY(e.clientY))
@@ -732,7 +732,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         return
       }
       if (isUi(e.target)) return
-      if (overSecondPane(e)) { e.preventDefault(); e.stopPropagation(); return }
+      if (overOtherPane(e)) { e.preventDefault(); e.stopPropagation(); return }
       // (sitting at the Harpa she is not picked up: a press on her plucks the strings there)
       // a click on what Pegar offers does it (nothing fires, nobody walks, she is not picked up)
       if (e.button === 0 && !p1Seated && !engine.getMotionState().held && takeGrabTap(e)) return
@@ -832,17 +832,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     document.body.classList.add("pigchicken-play")
 
     // camX: world x at the screen's left edge; oy: screen y of world y = 0 (null until the first frame)
-    // One simulation in the primary camera coordinates; the second camera is a rendering projection.
-    let splitId: string | null = null
-    let second: { pane: ViewRect; camera: CameraPoint } | null = null
+    // One simulation in the primary camera coordinates. Every other camera is a projection of it.
+    let viewers: string[] = [], secondary: CameraPane[] = []
     let firstPane: ViewRect | null = null
-    const changeSplit = (id: string | null) => {
-      if (splitId === id) return
-      splitId = id
-      splitRef.current.change?.(id)
-      if (!id) {
-        splitRef.current.view?.hide()
-        clearSecondaryCamera()
+    const cameraMembership = new Map<string, string>()
+    const changeSplit = (next: string[]) => {
+      if (viewers.length === next.length && viewers.every((id, i) => id === next[i])) return
+      viewers = next
+      splitRef.current.change?.(next)
+      if (!next.length) {
+        splitRef.current.views?.hide()
         const hud = splitHudRef.current
         if (hud) { hud.style.display = "none"; hud.width = 1; hud.height = 1 }
       }
@@ -1384,40 +1383,48 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         next = portalCam.x0 + (portalCam.x1 - portalCam.x0) * u
         nextOy = portalCam.y0 + (portalCam.y1 - portalCam.y0) * u
       }
-      const partnerId = splitRef.current.partner
-      const partner = partnerId ? extras?.current?.get(partnerId)?.getMotionState() : null
       firstPane = null
-      second = null
-      const roomsDiffer = !!partnerId && (!houseRoomsStore.sameRoom("p1", partnerId)
-        || (!!mineStore.round && mineStore.side("p1") !== mineStore.side(partnerId)))
-      if (partner && partnerId && S.splitScreen && !editingRef.current && !portalCam && !snapToPortal && (roomsDiffer || (!manualView && chessFocus === null))) {
+      secondary = []
+      let groupFollow = false
+      if (splitRef.current.players?.length && S.splitScreen && !editingRef.current && !portalCam && !snapToPortal) {
         const stage = { width: viewW, height: st.height, header: viewTop, edge: edgePadRef.current, worldWidth: worldW, worldTop }
-        const a = { ...st, x: worldX, y: st.y - oy }
-        const b = { ...partner, x: partner.x + camX, y: partner.y - oy }
-        const bounds = groupBounds(a, b)
-        if (needsSplit(bounds, stage, currentViewZoom(), splitId === partnerId, roomsDiffer)) {
-          const [left, right] = splitPanes(viewW, st.height)
-          const own = paneCamera(a, left, stage, zoom)
-          const otherRoom = houseRoomsStore.roomOf(partnerId)
-          const otherDome = otherRoom ? shotRooms.get(otherRoom)?.dome : undefined
-          combat.use(partnerId)
-          const otherBase = otherDome ? clampZoom(otherDome.zoom / 100) : viewZoom
-          const otherZoom = otherDome?.lockZoom ? otherBase : scopeZoom(otherBase, combat.def(), scopeK.get(partnerId) ?? 0, zoomWhole)
-          combat.use("p1")
-          firstPane = left
-          second = { pane: right, camera: paneCamera(b, right, stage, otherZoom) }
-          if (!manualView && chessFocus === null) {
-            next = own.x
-            nextOy = own.y
-          }
-          changeSplit(partnerId)
-        } else {
-          changeSplit(null)
-          const group = frameGroup({ x: next, y: nextOy, zoom }, bounds, stage)
-          next = Math.max(panRange.lo, Math.min(panRange.hi, group.x))
-          nextOy = Math.max(yr.lo, Math.min(yr.hi, group.y))
+        const environmentOf = (id: string) => `${mineStore.round ? mineStore.side(id) : ""}/${houseRoomsStore.roomOf(id) ?? ""}`
+        const players: CameraPlayer[] = [{ ...st, id: "p1", x: worldX, y: st.y - oy, zoom, environment: environmentOf("p1") }]
+        for (const id of splitRef.current.players) {
+          const partner = extras?.current?.get(id)?.getMotionState()
+          if (!partner) continue
+          const room = houseRoomsStore.roomOf(id)
+          const otherDome = room ? shotRooms.get(room)?.dome : undefined
+          combat.use(id)
+          const base = otherDome ? clampZoom(otherDome.zoom / 100) : viewZoom
+          const ownZoom = otherDome?.lockZoom ? base : scopeZoom(base, combat.def(), scopeK.get(id) ?? 0, zoomWhole)
+          players.push({ ...partner, id, x: partner.x + camX, y: partner.y - oy, zoom: ownZoom, environment: environmentOf(id) })
         }
-      } else changeSplit(null)
+        combat.use("p1")
+        const ownView = manualView || chessFocus !== null
+        groupFollow = players.length > 1 && (!ownView || players.some(p => p.environment !== players[0].environment))
+        if (groupFollow) {
+          const groups = cameraGroups(players, stage, cameraMembership)
+          cameraMembership.clear()
+          for (const group of groups) for (const p of group.players) cameraMembership.set(p.id, group.players[0].id)
+          const [first, ...rest] = groups
+          if (first && rest.length) {
+            firstPane = first.pane
+            secondary = rest.map(group => ({ viewer: group.players[0].id, pane: group.pane, camera: paneCamera(group, stage) }))
+            if (!ownView) {
+              const own = paneCamera(first, stage)
+              next = own.x
+              nextOy = own.y
+            }
+          } else if (first) {
+            const group = frameGroup({ x: next, y: nextOy, zoom }, first.bounds, stage)
+            next = Math.max(panRange.lo, Math.min(panRange.hi, group.x))
+            nextOy = Math.max(yr.lo, Math.min(yr.hi, group.y))
+          }
+        }
+      }
+      if (!groupFollow) cameraMembership.clear()
+      changeSplit(secondary.map(v => v.viewer))
       for (const id of ["p1", ...(extras?.current?.keys() ?? [])]) combat.setPlayerRoom(id, shotRooms.get(houseRoomsStore.roomOf(id) ?? "") ?? null)
       // the other local players' chickens and the chicks that follow her live in the same camera
       const others = [...(extras?.current?.values() ?? []), ...(chicks?.current?.values() ?? []), ...(ghosts?.engines() ?? [])]
@@ -1453,7 +1460,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       setCameraRestY(yr.lo)
       lastPlayer = { x: st.x + camX, y: st.y - camY }; playerSeen = true
       // the limits: walls and ceiling at the inner edge of the black frame (WorldLimits)
-      const edges = cameraBounds(camX, { mode: firstPane || (partner && S.splitScreen && !editingRef.current) || manualView || forceFollow || zoom > 1 ? 'follow' : S.camera, viewW, worldW })
+      const edges = cameraBounds(camX, { mode: groupFollow || manualView || forceFollow || zoom > 1 ? 'follow' : S.camera, viewW, worldW })
       const walls = { lo: edges.lo + LIMIT_BORDER, hi: edges.hi - LIMIT_BORDER, top: worldTop + LIMIT_BORDER + camY }
       // inside a house, its walls and its ceiling are hers
       const wallsOf = (id: string) => {
@@ -1490,10 +1497,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       }
       // the layers above the chicken and the editor's handles follow the same camera
       moveLiveCamera(camX, camY, zoom)
-      if (second && firstPane && splitId) {
-        moveSecondaryCamera(second.camera, second.pane, firstPane)
-        splitRef.current.view?.paint(second.pane, second.camera, liveCamera, splitId, worldRef.current)
-      }
+      moveSplitCameras(firstPane, secondary)
+      if (secondary.length) splitRef.current.views?.paint(secondary, liveCamera, worldRef.current)
       engine.setCameraZoom(zoom)
       others.forEach(o => o.setCameraZoom(zoom))
       // the Zona where each chicken stands: its gravity and the x-ray look (zone-physics.ts); the online players'
@@ -2204,7 +2209,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       }
       sequencerForTouch = false
       for (const [id, at] of bodies) {
-        if (!splitId && houseRoomsStore.localHidden(id)) continue
+        if (!viewers.length && houseRoomsStore.localHidden(id)) continue
         const eng = engineOf(id)
         combat.use(id)
         const door = houseRoomsStore.doorOf(id)
@@ -2491,8 +2496,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // ---------- draw ----------
       const fullPane = { x: 0, y: 0, w: viewW, h: st.height }
       const main = { x: camX, y: camY, zoom }
-      const secondBack = second && paneCanvas(splitRef.current.view?.nodes?.back, second.pane, canvas.width / viewW)
-      const splitDrawn = !!secondBack && !!firstPane
+      const dpr = canvas.width / viewW
+      const secondaryCanvases = secondary.map(view => ({ ...view, back: paneCanvas(splitRef.current.views?.canvas(view.viewer, "back"), view.pane, dpr) }))
+      const splitDrawn = !!firstPane && secondaryCanvases.some(view => !!view.back)
       const tints = colorsRef.current
       const netSwings = netActStore.size ? netActStore.swings() : []
       const netPlayers = combat.netSouls.length ? getNetState().info?.players : null
@@ -2752,8 +2758,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       }
       ctx.clearRect(0, 0, stageWidth(), stageHeight())
       drawScene(ctx, main, splitDrawn ? firstPane! : fullPane, splitDrawn ? "p1" : null)
-      if (second && secondBack && splitId) drawScene(secondBack, second.camera, second.pane, splitId)
-      const splitHud = splitDrawn ? paneCanvas(splitHudRef.current, fullPane, canvas.width / viewW) : null
+      for (const view of secondaryCanvases) if (view.back) drawScene(view.back, view.camera, view.pane, view.viewer)
+      const splitHud = splitDrawn ? paneCanvas(splitHudRef.current, fullPane, dpr) : null
       if (splitHudRef.current) splitHudRef.current.style.display = splitHud ? "" : "none"
       const overlay = splitHud ?? ctx
       if (splitHud && zoneBanner > 0 && !musicHere) drawZoneBanner(splitHud, combat.music.zone, zoneBanner)
@@ -2796,7 +2802,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const locals = [["p1", engine] as const, ...extraList].map(([id, eng]) => {
         // (her comb and tail stick out of the body's box)
         const s = eng.getMotionState(), b = bodyBox(bodyFrames, s.species, s.x, s.y, s.scale, s.face, poseOf(s.state, s.grounded, s.angle), s.angle), pad = 16 * s.scale
-        const camera = id === splitId && second ? second.camera : main, z = camera.zoom
+        const camera = secondary.find(view => view.viewer === cameraMembership.get(id))?.camera ?? main, z = camera.zoom
         const x = scx + (camX - camera.x - scx) * z, y = scy + (camera.y - camY - scy) * z
         const body = { l: x + (b.l - pad) * z, r: x + (b.r + pad) * z, t: y + (b.t - pad) * z, b: y + (b.b + pad) * z }
         const el = avatars?.current?.get(id)
@@ -2835,7 +2841,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (p.pid === lobby.myPid) continue
         for (let slot = 0; slot < p.chickens; slot++) {
           const c = remoteChicken(p.pid, slot, now)
-          if (c && (splitId ? houseRoomsStore.sameNetRoom("p1", p.pid, slot) : !houseRoomsStore.netHidden(p.pid, slot))) drawPlayerTag(overlay, scx + (c.x - camX - scx) * zoom, scy + (c.y + camY - 244 - scy) * zoom, tagBox, PLAYER_COLORS[p.color % PLAYER_COLORS.length], p.looks[slot], net.cagesOf(p.pid, slot))
+          if (c && (viewers.length ? houseRoomsStore.sameNetRoom("p1", p.pid, slot) : !houseRoomsStore.netHidden(p.pid, slot))) drawPlayerTag(overlay, scx + (c.x - camX - scx) * zoom, scy + (c.y + camY - 244 - scy) * zoom, tagBox, PLAYER_COLORS[p.color % PLAYER_COLORS.length], p.looks[slot], net.cagesOf(p.pid, slot))
         }
       }
       // the souls just caught, flying to the cage of whoever caught them that takes each one; and the scared birds
@@ -2893,9 +2899,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         return true
       }
       const frontDrawn = paintFront(wctx, main, splitDrawn ? firstPane! : fullPane, splitDrawn ? "p1" : null, hudFront ? undefined : clearFront)
-      if (second && splitId) {
-        const secondaryFront = paneCanvas(splitRef.current.view?.nodes?.front, second.pane, canvas.width / viewW)
-        if (secondaryFront) paintFront(secondaryFront, second.camera, second.pane, splitId)
+      for (const view of secondaryCanvases) {
+        const front = paneCanvas(splitRef.current.views?.canvas(view.viewer, "front"), view.pane, dpr)
+        if (front) paintFront(front, view.camera, view.pane, view.viewer)
       }
       if (wh.open) drawWheel(splitHud ?? wctx, combat, wh.hover, Math.min(1, (now - wh.at) / 110))
       if (!frontDrawn && wheelDrawn && !hudFront) {
@@ -2937,7 +2943,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     }
     raf = requestGameFrame(frame)
     return () => {
-      changeSplit(null)
+      changeSplit([])
+      moveSplitCameras(null, [])
       // what crosses to the next world, if this one closes for another Pátio
       carryRef.current = { carry: combat.exportCarry(), zoom: viewZoom }
       resetZoneLife()

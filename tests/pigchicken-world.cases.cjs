@@ -166,40 +166,84 @@ test('top and side camera limits show at most the configured bottom margin of bl
   assert.equal(yrFull.hi, yrFull.lo)
 })
 
-test('local views split by distance or interior and need room to merge again', () => {
-  const { groupBounds, needsSplit } = loadTs('lib/pigchicken/split-camera.ts')
-  const stage = { width: 1200, height: 760, header: 56 }
-  const a = { x: 200, y: 930, scale: 0.5 }
-  const bounds = (x, y = a.y) => groupBounds(a, { x, y, scale: 0.5 })
-  assert.equal(needsSplit(bounds(240), stage, 1, false), false)
-  assert.equal(needsSplit(bounds(240), stage, 1, false, true), true)
-  assert.equal(needsSplit(bounds(1320), stage, 1, false), true)
-  assert.equal(needsSplit(bounds(1260), stage, 1, false), false)
-  assert.equal(needsSplit(bounds(1260), stage, 1, true), true)
-  assert.equal(needsSplit(bounds(1150), stage, 1, true), false)
-  assert.equal(needsSplit(bounds(240, 300), stage, 1, false), true)
-  assert.equal(needsSplit(bounds(1320), stage, 0.5, false), false)
+const cameraStage = { width: 1200, height: 760, header: 56, edge: 100, worldWidth: 7680, worldTop: world.WORLD_TOP }
+const cameraPlayer = (id, x, y = 930, environment = 'outside', zoom = 1) => ({ id, x, y, environment, zoom, scale: 0.5 })
+const viewersOf = groups => groups.map(group => group.players.map(p => p.id))
+const cameras = loadTs('lib/pigchicken/split-camera.ts')
+
+test('local views split by horizontal or vertical distance, with room to merge again', () => {
+  const a = cameraPlayer('p1', 200)
+  const groups = (x, y, previous = new Map(), zoom = 1) => cameras.cameraGroups([{ ...a, zoom }, cameraPlayer('p2', x, y, 'outside', zoom)], cameraStage, previous)
+  const separated = new Map([['p1', 'p1'], ['p2', 'p2']])
+  assert.equal(groups(240).length, 1)
+  assert.equal(groups(1320).length, 2)
+  assert.equal(groups(1260).length, 1)
+  assert.equal(groups(1260, undefined, separated).length, 2)
+  assert.equal(groups(1150, undefined, separated).length, 1)
+  assert.equal(groups(240, 300).length, 2)
+  assert.equal(groups(1320, undefined, separated, 0.5).length, 1)
 })
 
-test('split projections frame their own body in wide and tall windows and the shared camera fits both bodies', () => {
-  const { paneCamera, paneView, splitPanes, groupBounds, frameGroup } = loadTs('lib/pigchicken/split-camera.ts')
-  for (const [width, height] of [[1200, 760], [490, 840], [601, 601]]) {
-    const stage = { width, height, header: 56, edge: 100, worldWidth: 7680, worldTop: world.WORLD_TOP }
-    const a = { x: 420, y: 930, scale: 0.5 }, b = { x: 6200, y: -300, scale: 0.55 }
-    const panes = splitPanes(width, height)
-    assert.equal(panes[0].w * panes[0].h + panes[1].w * panes[1].h, width * height)
-    for (const [i, body] of [a, b].entries()) {
-      const z = i === 1 ? 1.5 : 0.9
-      const view = paneView(panes[i], paneCamera(body, panes[i], stage, z), width, height)
-      assert.ok(view.x < body.x && body.x < view.x + view.w)
-      assert.ok(view.y < body.y - 110 && body.y < view.y + view.h)
+test('four local players can share one camera, form two pairs, or split into four views', () => {
+  const groups = (...xs) => cameras.cameraGroups(xs.map((x, i) => cameraPlayer('p' + (i + 1), x)), cameraStage, new Map())
+  assert.deepEqual(viewersOf(groups(250, 290, 400, 450)), [['p1', 'p2', 'p3', 'p4']])
+  assert.deepEqual(viewersOf(groups(250, 1600, 450, 1740)), [['p1', 'p3'], ['p2', 'p4']])
+  assert.deepEqual(viewersOf(groups(250, 1700, 3300, 4500)), [['p1'], ['p2'], ['p3'], ['p4']])
+})
+
+test('nearby local players only share cameras with others in the same environment', () => {
+  const players = [
+    cameraPlayer('p1', 250),
+    cameraPlayer('p2', 290, 930, 'house'),
+    cameraPlayer('p3', 310),
+    cameraPlayer('p4', 350, 930, 'dome'),
+  ]
+  assert.deepEqual(viewersOf(cameras.cameraGroups(players, cameraStage, new Map())), [['p1', 'p3'], ['p2'], ['p4']])
+  players[3].environment = 'house'
+  assert.deepEqual(viewersOf(cameras.cameraGroups(players, cameraStage, new Map())), [['p1', 'p3'], ['p2', 'p4']])
+  players[1].environment = players[3].environment = 'outside'
+  assert.equal(cameras.cameraGroups(players, cameraStage, new Map()).length, 1)
+})
+
+test('prefer the existing groups when more than one partition fits', () => {
+  const players = [cameraPlayer('p1', 200, 120), cameraPlayer('p2', 590, 475), cameraPlayer('p3', 980, 830)]
+  const previous = new Map([['p1', 'p1'], ['p2', 'p2'], ['p3', 'p2']])
+  const narrow = { ...cameraStage, width: 1120 }
+  assert.deepEqual(viewersOf(cameras.cameraGroups(players, narrow, previous)), [['p1'], ['p2', 'p3']])
+})
+
+test('every three- or four-camera layout covers the stage without overlapping', () => {
+  for (const [width, height] of [[1200, 760], [491, 841], [601, 601]]) {
+    for (const count of [2, 3, 4]) {
+      const panes = cameras.splitPanes(width, height, count)
+      assert.equal(panes.length, count)
+      assert.equal(panes.reduce((area, p) => area + p.w * p.h, 0), width * height)
+      assert.deepEqual({ x: panes[0].x, y: panes[0].y }, { x: 0, y: 0 })
+      for (const [i, p] of panes.entries()) {
+        assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= width && p.y + p.h <= height)
+        for (const q of panes.slice(i + 1)) assert.ok(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y)
+      }
+    }
+  }
+})
+
+test('each camera independently frames its group in wide and tall windows', () => {
+  for (const [width, height] of [[1200, 760], [491, 841]]) {
+    const stage = { ...cameraStage, width, height }
+    const players = [cameraPlayer('p1', 420), cameraPlayer('p2', 520, 830), cameraPlayer('p3', 6200, -300, 'outside', 1.5), cameraPlayer('p4', 7200)]
+    const groups = cameras.cameraGroups(players, stage, new Map())
+    assert.equal(groups.length, 3)
+    for (const group of groups) {
+      const view = cameras.paneView(group.pane, cameras.paneCamera(group, stage), width, height)
+      assert.ok(view.x <= group.bounds.left && group.bounds.right <= view.x + view.w)
+      assert.ok(view.y <= group.bounds.top && group.bounds.bottom <= view.y + view.h)
     }
   }
   const stage = { width: 1000, height: 640, header: 56 }
-  const group = groupBounds({ x: 420, y: 930, scale: 0.5 }, { x: 1200, y: 700, scale: 0.5 })
-  const camera = frameGroup({ x: 0, y: -330, zoom: 1 }, group, stage)
-  assert.ok(camera.x <= group.left && group.right <= camera.x + stage.width)
-  assert.ok(group.top + camera.y >= stage.header && group.bottom + camera.y <= stage.height)
+  const bounds = cameras.groupBounds([cameraPlayer('p1', 420), cameraPlayer('p2', 1200, 700)])
+  const camera = cameras.frameGroup({ x: 0, y: -330, zoom: 1 }, bounds, stage)
+  assert.ok(camera.x <= bounds.left && bounds.right <= camera.x + stage.width)
+  assert.ok(bounds.top + camera.y >= stage.header && bounds.bottom + camera.y <= stage.height)
 })
 
 test('dynamic split defaults on for earlier camera settings and an explicit off value round-trips', () => {
