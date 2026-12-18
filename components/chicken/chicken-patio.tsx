@@ -3,6 +3,7 @@
 // Pátio da Galinha: the game's playground where the player chicken is tuned. The panel edits a draft of
 // the central configuration (lib/chicken/config.ts) that the chicken here follows live; "Salvar no game"
 // (admin account only) saves it for every screen that draws the chicken.
+import { createGhostRecorder, type GhostRecording, type StartGhostRecording } from "@/lib/pigchicken/ghost-recorder"
 import { StepSelect } from "@/components/ui/step-select"
 import { PatioDisclosure } from "@/components/ui/patio-disclosure"
 import { PatioRange } from "@/components/ui/patio-range"
@@ -310,7 +311,10 @@ export function ChickenPatio() {
     const first = lobby ? firstLocal(lobby) : null
     return lobby && first && localPlayers(lobby).some(p => p !== first && !activeBot(p)) ? first.inputs : null
   }, [lobby])
-  useEffect(() => { engine?.setDevices(myDevices) }, [engine, myDevices])
+  const [ghostRecording, setGhostRecording] = useState<GhostRecording | null>(null)
+  const ghostRecordingRef = useRef(ghostRecording)
+  ghostRecordingRef.current = ghostRecording
+  useEffect(() => { engine?.setDevices(ghostRecording ? [] : myDevices) }, [engine, myDevices, ghostRecording])
   const setMode = (mode: LobbyMode) => changeLobby(s => ({ ...s, mode }))
   const addPlayer = () => changeLobby(s => addLocalPlayer(s, Date.now(), lookForNewPlayer([draft.look, ...localPlayers(s).flatMap(p => (p.look ? [p.look] : []))])))
   const addBot = () => changeLobby(s => addBotPlayer(s, Date.now(), lookForNewPlayer([draft.look, ...localPlayers(s).flatMap(p => (p.look ? [p.look] : []))])))
@@ -515,6 +519,45 @@ export function ChickenPatio() {
   useEffect(() => { if (!access.canEdit) setEditorOn(false) }, [access.canEdit])
   // when this browser last changed the map (the Modo editor's idle switch-off, below)
   const lastEditAt = useRef(0)
+  const startGhostRecording: StartGhostRecording = (sourceId, definition, done) => {
+    if (!engine || ghostRecordingRef.current) return false
+    const recorder = createGhostRecorder()
+    const request: GhostRecording = {
+      sourceId, definition, recorder, pointerButtons: {}, pointerTaps: {},
+      finish(keep) {
+        if (ghostRecordingRef.current !== request) return
+        ghostRecordingRef.current = null
+        lastEditAt.current = Date.now()
+        setGhostRecording(null)
+        done(keep ? recorder.finish() : [])
+      },
+    }
+    engine.setDevices([])
+    lastEditAt.current = Date.now()
+    ghostRecordingRef.current = request
+    setGhostRecording(request)
+    return true
+  }
+  useEffect(() => {
+    if (!ghostRecording) return
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      ghostRecording.finish(true)
+    }
+    const onBlur = () => { ghostRecording.pointerButtons = {}; ghostRecording.pointerTaps = {} }
+    window.addEventListener("keydown", onEscape, true)
+    window.addEventListener("blur", onBlur)
+    return () => {
+      window.removeEventListener("keydown", onEscape, true)
+      window.removeEventListener("blur", onBlur)
+    }
+  }, [ghostRecording])
+  useEffect(() => {
+    if (!editActive || !access.canEdit) ghostRecordingRef.current?.finish(false)
+    return () => ghostRecordingRef.current?.finish(false)
+  }, [patio?.id, editActive, access.canEdit])
   // Edit mode live: whoever may edit sends the layout to the lobby a moment after each change; the others' edits
   // arrive here (and the owner's saves move everyone's revision along)
   const sendTimer = useRef<number | null>(null)
@@ -554,7 +597,7 @@ export function ChickenPatio() {
   useEffect(() => () => setPatioTuning(undefined, null), [])
   // the Modo editor (panel or editing switch) turns itself off after EDITOR_IDLE_MS with no change to the map made
   // here (changeLayout); the others' live edits do not count
-  const editorIdleWatch = (editorOn || editActive) && access.canEdit
+  const editorIdleWatch = (editorOn || editActive) && access.canEdit && !ghostRecording
   useEffect(() => {
     if (!editorIdleWatch) return
     lastEditAt.current = Date.now()
@@ -703,7 +746,7 @@ export function ChickenPatio() {
     const stop = () => { window.clearTimeout(hold); hold = 0 }
     const onDown = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
-      if (isChickenControlsListening() || e.repeat || (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable))) { pending = null; return }
+      if (ghostRecordingRef.current || isChickenControlsListening() || e.repeat || (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable))) { pending = null; return }
       const c = loadChickenControls(), tok = `Key:${e.code}`
       pending = c.keys.editMode.includes(tok) || c.keys2.editMode.includes(tok) ? e.code : null
       stop()
@@ -728,7 +771,7 @@ export function ChickenPatio() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return
-      if (e.key === "=" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleRef.current() }
+      if (!ghostRecordingRef.current && e.key === "=" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleRef.current() }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
@@ -1076,8 +1119,8 @@ export function ChickenPatio() {
     opacity: patioLayers.layers.grid / 100, houses: mineHouses,
   }
   return (
-    <main data-patio-split={split ? "" : undefined} data-disable-text-selection className="fixed inset-0 overflow-hidden bg-[#05060c] text-[#dfe8df]" style={mainStyle}>
-      <style>{`[data-patio-split] [data-patio-hidden] { visibility: hidden !important; }`}</style>
+    <main data-ghost-mode={ghostRecording ? "" : undefined} data-patio-split={split ? "" : undefined} data-disable-text-selection className="fixed inset-0 overflow-hidden bg-[#05060c] text-[#dfe8df]" style={mainStyle}>
+      <style>{`[data-patio-split] [data-patio-hidden], [data-ghost-mode] [data-patio-editor] { visibility: hidden !important; }`}</style>
       {/* the header's strip, behind the world: a press between its buttons is not a shot. The buttons themselves are
           in front of everything the world draws over the characters (front elements, the Grade de blocos' faces) */}
       <div aria-hidden="true" data-chicken-ignore className={cn("absolute inset-x-0 top-0 z-[120] h-14", !dock.top && "mobile:h-11")} style={headerTop} />
@@ -1193,7 +1236,7 @@ export function ChickenPatio() {
         <ParquinhoWorld {...worldProps} worldRef={worldRef} />
         <MineGridLayer {...mineViewProps} worldRef={worldRef} />
       </RoomCamera.Provider>
-      <ChickenLayer dropIn={false} fixedScale controlsFront onEngine={setEngine} groundHeight={groundHeight} controlsBottom={controlsBottom} chickEngines={chickEngines} chickKey={patio ? patio.id ?? "default" : null} />
+      <ChickenLayer dropIn={false} fixedScale controlsFront recording={ghostRecording} onEngine={setEngine} groundHeight={groundHeight} controlsBottom={controlsBottom} chickEngines={chickEngines} chickKey={patio ? patio.id ?? "default" : null} />
       <ChickenPortal engine={engine} id={spawn === entry ? "patio" : "patio-exit"} href="/" world={portalWorld} label={msg("Back to the globe?")} enabled={!editing} visible={editing || houseRoomsStore.shows(entryRoom)} actors={() => roomActors(engine, extraEngines.current, entryRoom)} birth={spawn === entry ? takeBirth : undefined} closeAfterSpawn holdOpen={editing} startClosed={spawn !== entry} />
       {/* the Portais de nascimento: the same ring, leading nowhere; the one drawn for this visit is where they arrive.
           Every one of these rings closes once the chickens came out of it (back to the globe: the Globe button) */}
@@ -1202,13 +1245,13 @@ export function ChickenPatio() {
       <HouseDoors engine={engine} extras={extraEngines} elements={patio?.layout.elements ?? NO_ELEMENTS} screens={screens} editing={editing} />
       <LocalChickens players={others} lead={engine} groundHeight={groundHeight} engines={extraEngines} />
       {mode === "online" && <OnlineChickens own={() => (engine ? [engine, ...others.map(p => extraEngines.current.get(p.id)).filter((e): e is ChickenEngine => !!e)] : [])} groundHeight={groundHeight} onSpeakers={setSpeakers} chicks={chickEngines} netChicks={netChicks} />}
-      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} edgePad={edgePad} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} ghostCatalog={patio?.layout.ghosts} trainingSpawns={trainingSpawns} equipRequest={isAdmin ? equipRequest : undefined} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} splitViews={splitViews} splitPlayers={splitPlayers} onSplit={setSplitViewers} />
+      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} edgePad={edgePad} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} ghostCatalog={patio?.layout.ghosts} ghostRecording={ghostRecording} trainingSpawns={trainingSpawns} equipRequest={isAdmin ? equipRequest : undefined} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} splitViews={splitViews} splitPlayers={splitPlayers} onSplit={setSplitViewers} />
       {/* the trees in front of her (half see-through) */}
       <RoomCamera.Provider value={split ? "p1" : null}>
         <ParquinhoForeground {...foregroundProps} fgRef={fgRef} />
       </RoomCamera.Provider>
       <Fireflies fireflies={patioFireflies(patio?.layout.settings)} editing={editing} />
-      {(editorOn || editActive) && patio && access.canEdit && <PatioEditor palette={editorOn} layout={patio.layout} screens={screens} onChange={changeLayout} onClose={() => setEditorOn(false)} active={editActive} onActive={setEditActive} onSpawnEnemy={(kind, x, y) => trainingSpawns.current.push({ kind, x, y })}
+      {(editorOn || editActive) && patio && access.canEdit && <PatioEditor palette={editorOn} ghostRecording={!!ghostRecording} onGhostRecord={startGhostRecording} layout={patio.layout} screens={screens} onChange={changeLayout} onClose={() => setEditorOn(false)} active={editActive} onActive={setEditActive} onSpawnEnemy={(kind, x, y) => trainingSpawns.current.push({ kind, x, y })}
         me={meId ?? deviceId()} signedIn={!!meId} soundLayer={patioLayers.layers.zones / 100} onSoundLayer={() => patioLayers.set({ zones: patioLayers.layers.zones ? 0 : 33 })}
         onSoundLevel={zones => patioLayers.set({ zones })} shortcuts={editorTabs} />}
       {/* the "Zonas sonoras" layer outside the editor: only shown, the tags do not change anything */}

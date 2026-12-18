@@ -1,4 +1,9 @@
 {
+ "Item equipado": {"pt": "Item equipado", "en": "Equipped item", "es": "Objeto equipado", "zh": "已装备物品", "hi": "सुसज्जित वस्तु", "ja": "装備アイテム", "ru": "Экипированный предмет", "fr": "Objet équipé"},
+ "Gravar": {"pt": "Gravar", "en": "Record", "es": "Grabar", "zh": "录制", "hi": "रिकॉर्ड करें", "ja": "録画", "ru": "Записать", "fr": "Enregistrer"},
+ "Mira (°)": {"pt": "Mira (°)", "en": "Aim (°)", "es": "Puntería (°)", "zh": "瞄准角度（°）", "hi": "निशाना (°)", "ja": "照準（°）", "ru": "Прицел (°)", "fr": "Visée (°)"},
+ "Gravação de movimento": {"pt": "Gravação de movimento", "en": "Recording movement", "es": "Grabación de movimiento", "zh": "正在录制动作", "hi": "चालों की रिकॉर्डिंग", "ja": "動きを記録中", "ru": "Запись движений", "fr": "Enregistrement des mouvements"},
+ "Encerrar gravação": {"pt": "Encerrar gravação", "en": "Finish recording", "es": "Terminar la grabación", "zh": "结束录制", "hi": "रिकॉर्डिंग समाप्त करें", "ja": "記録を終了", "ru": "Завершить запись", "fr": "Terminer l’enregistrement"},
  "Editar fantasma": {"pt": "Editar fantasma", "en": "Edit ghost", "es": "Editar fantasma", "zh": "编辑幽灵", "hi": "भूत संपादित करें", "ja": "ゴーストを編集", "ru": "Редактировать призрака", "fr": "Modifier le fantôme"},
  "Criar um novo": {"pt": "Criar um novo", "en": "Create new", "es": "Crear uno nuevo", "zh": "新建", "hi": "नया बनाएँ", "ja": "新規作成", "ru": "Создать нового", "fr": "Créer un nouveau fantôme"},
  "Editor de Fantasma": {"pt": "Editor de Fantasma", "en": "Ghost Editor", "es": "Editor de fantasmas", "zh": "幽灵编辑器", "hi": "भूत संपादक", "ja": "ゴーストエディター", "ru": "Редактор призраков", "fr": "Éditeur de fantômes"},

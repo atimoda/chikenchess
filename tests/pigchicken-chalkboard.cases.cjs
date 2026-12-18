@@ -98,6 +98,31 @@ test('ghost steps preserve held actions and play a tap with both edges even acro
   assert.deepEqual(tick(), { right: true, jump: true })
 })
 
+test('movement recording converts changes into timed steps and preserves equipped item actions and aim', () => {
+  const { createGhostRecorder } = loadTs('lib/pigchicken/ghost-recorder.ts')
+  const recorder = createGhostRecorder()
+  recorder.sample(0.25, {})
+  recorder.sample(0.20, { right: true, jump: true })
+  recorder.sample(0.10, { right: true, fire: true }, 35)
+  recorder.sample(0.15, { right: true })
+  assert.deepEqual(recorder.finish(), [
+    { seconds: 0.25, inputs: [] },
+    { seconds: 0.20, inputs: [{ action: 'right', mode: 'press' }, { action: 'jump', mode: 'press' }] },
+    { seconds: 0.10, inputs: [{ action: 'jump', mode: 'release' }, { action: 'fire', mode: 'press' }], aim: 35 },
+    { seconds: 0.15, inputs: [{ action: 'fire', mode: 'release' }] },
+  ])
+  const ghost = Ghosts.normalizeGhost({ ...Ghosts.newGhost(), name: 'Demonstração', item: 'flute', steps: recorder.finish() })
+  assert.equal(ghost.item, 'flute')
+  assert.equal(Ghosts.normalizeGhost({ ...ghost, item: 'wing' }).item, undefined)
+  const playback = Ghosts.createGhostPlayback(ghost)
+  playback.advance(0.25, true, false)
+  assert.deepEqual(playback.advance(0.2, true, false), { right: true, jump: true })
+  assert.deepEqual(playback.advance(0.1, true, false), { right: true, fire: true })
+  assert.equal(playback.aim, 35)
+  assert.deepEqual(playback.advance(0.15, true, false), { right: true })
+  assert.equal(playback.aim, undefined)
+})
+
 test('the neutral Brood jump waits for ground and releases platform Up with Jump', () => {
   const play = Ghosts.createGhostPlayback(Ghosts.resolveGhost(undefined, 'shocking'))
   for (let i = 0; i < 30; i++) assert.deepEqual(play.advance(0.03, false, true), {})

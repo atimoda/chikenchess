@@ -2,6 +2,7 @@
 
 // Player chicken layer: mounts the chicken engine above everything on the screen and, on touch
 // devices, the on-screen controls (stick on the left, round jump / brood / run buttons on the right).
+import type { GhostRecording } from "@/lib/pigchicken/ghost-recorder"
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { Gamepad2 } from "lucide-react"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
@@ -161,7 +162,7 @@ export function usePortrait() {
 // brings a new flock (another Pátio), null holds it back (see ChickFlock)
 // controlsFront: the touch controls stand in front of what the world draws over the characters (the Pátio's front
 // elements and the Grade de blocos' faces) instead of behind her
-export function ChickenLayer({ dropIn = true, onEngine, groundHeight = CHICKEN_GROUND_H, controlsBottom = CONTROLS_BOTTOM, touch, dropAvoid, fixedScale = false, chickEngines, chickKey, controlsFront = false }: { controlsFront?: boolean; dropIn?: boolean; onEngine?: (engine: ChickenEngine | null) => void; groundHeight?: number; controlsBottom?: number; touch?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; chickEngines?: React.RefObject<Map<string, ChickenEngine>>; chickKey?: string | null }) {
+export function ChickenLayer({ dropIn = true, onEngine, groundHeight = CHICKEN_GROUND_H, controlsBottom = CONTROLS_BOTTOM, touch, dropAvoid, fixedScale = false, chickEngines, chickKey, controlsFront = false, recording }: { recording?: GhostRecording | null; controlsFront?: boolean; dropIn?: boolean; onEngine?: (engine: ChickenEngine | null) => void; groundHeight?: number; controlsBottom?: number; touch?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; chickEngines?: React.RefObject<Map<string, ChickenEngine>>; chickKey?: string | null }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<ChickenEngine | null>(null)
   const [mother, setMother] = useState<ChickenEngine | null>(null)
@@ -207,11 +208,11 @@ export function ChickenLayer({ dropIn = true, onEngine, groundHeight = CHICKEN_G
     return () => { offBaby(); offLook(); engine.setOnDown(null) }
   }, [mother])
 
-  const set = (action: ChickenAction, on: boolean) => engineRef.current?.setVirtual(action, on)
+  const set = (action: ChickenAction, on: boolean) => (recording ? recording.engine : engineRef.current)?.setVirtual(action, on)
 
   return (
     <>
-      {showTouch && <TouchControls set={set} bottom={controlsBottom} front={controlsFront} />}
+      {showTouch && <TouchControls set={set} bottom={controlsBottom} front={controlsFront} recording={!!recording} />}
       {editing && <TouchLayoutBar />}
       <div ref={hostRef} data-patio-actors data-patio-player="p1" className="pointer-events-none fixed inset-0 z-[200]" />
       <ChickFlock lead={mother} groundHeight={groundHeight} engines={chickEngines ?? ownChicks} fixedScale={fixedScale} spawnKey={chickKey} />
@@ -231,7 +232,7 @@ const PAD_ACTIONS: readonly PadAction[] = ["run", "down", "jump"]
 // over. A finger that landed on Correr also drives the movement stick (drag = push the stick)
 type PadTouch = { origin: Set<PadAction>; over: Set<PadAction>; stick: boolean; sx: number; sy: number }
 
-function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on: boolean) => void; bottom: number; front: boolean }) {
+function TouchControls({ set, bottom, front, recording }: { recording?: boolean; set: (action: ChickenAction, on: boolean) => void; bottom: number; front: boolean }) {
   const t = useT()
   const [knob, setKnob] = useState({ x: 0, y: 0 })
   const stickRef = useRef<HTMLDivElement>(null)
@@ -347,7 +348,7 @@ function TouchControls({ set, bottom, front }: { set: (action: ChickenAction, on
   )
 
   return (
-    <div data-chicken-ignore className={`pointer-events-none fixed inset-0 select-none ${front ? "z-[206]" : "z-[190]"}`} style={{ touchAction: "none" }}>
+    <div data-chicken-ignore className={`pointer-events-none fixed inset-0 select-none ${front ? "z-[206]" : "z-[190]"}`} style={{ touchAction: "none", zIndex: recording ? 301 : undefined }}>
       <Movable id="move" className="absolute" style={{ width: STICK, height: STICK, left: 20, bottom }}>
       <div
         ref={stickRef}

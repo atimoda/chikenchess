@@ -4,6 +4,8 @@
 // (follow, scenes, fixed), and the aim of the items: right stick > mouse > on-screen right stick > left stick /
 // arrows > facing, drawn as a reticle. Firing, hitting and throwing only flash for now; the items come next.
 // The world is in fixed units (lib/pigchicken/world.ts): the same size on every screen, which only changes the crop.
+import type { GhostRecording } from "@/lib/pigchicken/ghost-recorder"
+import { GhostRecordingOverlay } from "./ghost-recording-overlay"
 import type { GhostCatalog } from "@/lib/pigchicken/ghosts"
 import { requestGameFrame, cancelGameFrame } from "@/lib/game-frame"
 import { feedBaby, getBaby } from "@/lib/chicken/baby"
@@ -25,7 +27,7 @@ import { PATIO_ZOOM, patioPiks, type PatioPiks, type PatioZoom } from "@/lib/pig
 import { type ItemGlow } from "@/lib/pigchicken/item-glow"
 import { CONSUMABLE_LIMITS } from "@/lib/pigchicken/items"
 import { chessHandPose, heldItemPose } from "@/lib/pigchicken/held-pose"
-import { createCombat, lookDoses, type Box, type Catchable, type Effect, type ShotRoom, type SoulPortal, type StringAim, type WorldCarry } from "@/lib/pigchicken/combat"
+import { createCombat, lookDoses, type Box, type Catchable, type Effect, type MusicOut, type ShotRoom, type SoulPortal, type StringAim, type WorldCarry } from "@/lib/pigchicken/combat"
 import { createNetWorldSync } from "@/lib/pigchicken/net-world-sync"
 import { getNetState, remoteChicken } from "@/lib/chicken/online-room"
 import { chickNumber, chickStyleOf } from "@/lib/chicken/net-chicks"
@@ -333,13 +335,16 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, ghostCatalog, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitViews, splitPlayers, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; splitViews?: SplitViews; splitPlayers?: string[]; onSplit?: (viewers: string[]) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; ghostCatalog?: GhostCatalog; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, ghostCatalog, ghostRecording = null, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitViews, splitPlayers, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; splitViews?: SplitViews; splitPlayers?: string[]; onSplit?: (viewers: string[]) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; ghostCatalog?: GhostCatalog; ghostRecording?: GhostRecording | null; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
   elementsRef.current = elements
   const ghostCatalogRef = useRef(ghostCatalog)
   ghostCatalogRef.current = ghostCatalog
+  const ghostRecordingRef = useRef(ghostRecording)
+  ghostRecordingRef.current = ghostRecording
+  const ghostVignette = useRef<HTMLDivElement>(null)
   const editingRef = useRef(patioEditing)
   editingRef.current = patioEditing
   const matchMoveRef = useRef(onMatchMove)
@@ -646,7 +651,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const canPointClick = (e: PointerEvent) => e.button === 2 && !cameraKey && !isUi(e.target) && !onChicken(e.target) &&
       !(e.target as Element | null)?.closest?.("[data-patio-editor]") && !engine.getMotionState().held
     // the mouse is someone else's (another local player holds it)
-    const noMouse = () => !!devicesRef.current && !devicesRef.current.includes("mouse")
+    const noMouse = () => !!ghostRecordingRef.current || !!devicesRef.current && !devicesRef.current.includes("mouse")
     // the pointer is over a UI control or panel (the same ones that keep the normal cursor): p1's mouse reticle hides
     const overUi = (t: EventTarget | null) => !!(t as Element | null)?.closest?.("header, aside, [role='dialog'], button, input, select, textarea, a, label, summary, [data-chicken-ignore]")
     let mouseOverUi = false
@@ -963,14 +968,15 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     })
     const soulPortals = new Map<string, SoulPortal>()
     // instruments, the enemies' answers and the zone's ambience play on PigChicKen's own synth
-    combat.setMusicOut({
+    const musicOut: MusicOut = {
       note: (voice, midi, at, dur, vel, fade, vib) => playNote(voice, midi, { at, dur, vel, fade, vib }),
       hold: (voice, midi, vib, vel, legato) => playNote(voice, midi, { sustain: true, vel: vel ?? 0.8, vib, legato }),
       pluck: (voice, midi, at, dur, vel, vib) => playNote(voice, midi, { at, dur, vel, vib }),
       drum: (kind, at, vel) => playDrum(kind, at, vel ?? 1),
       kit: (piece, at, vel, open, light) => playKit(piece, { at, vel, open, light }),
       knock: (kind, vel) => playKnock(kind, vel),
-    })
+    }
+    combat.setMusicOut(musicOut)
     // the temple's mini-game (its state is plain data, stepped with the beats: ready to be shared in multiplayer)
     const temple = createTemple(Math.floor(Math.random() * 2 ** 31))
     // the Entities (lib/pigchicken/entity.ts): one over each Fogueira da Miração of the layout, by its target's label
@@ -1059,7 +1065,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const layoutSync = createLayoutSync(combat)
     let syncedElements: LayoutElement[] | null = null, syncedScreens = -1
     // the Quadros de lousa's ghosts (training-ghosts.ts), in world units like the layout they come from
-    const ghosts = ghostHostRef.current ? createTrainingGhosts(ghostHostRef.current) : null
+    let cameraBeforeGhost: { x: number; y: number } | null = null
+    const ghosts = ghostHostRef.current ? createTrainingGhosts(ghostHostRef.current, musicOut) : null
     let ghostElements: LayoutElement[] = []
     // the Templo do Gongo's gong, stone, jukebox and racks are elements of the layout (layout-sync.ts)
     const place = () => { placed = true }
@@ -1271,8 +1278,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const portalArrival = st.state === 'portalArrival'
       const snapToPortal = portalArrival && !wasPortalArrival
       wasPortalArrival = portalArrival
-      const padButtons = padTokensFor(devicesRef.current)
-      const rightStick = stickFor(devicesRef.current, 1, controls.analog.deadzoneR)
+      const activeDevices = ghostRecordingRef.current ? [] : devicesRef.current
+      const padButtons = padTokensFor(activeDevices)
+      const rightStick = stickFor(activeDevices, 1, controls.analog.deadzoneR)
       const padZoom = padButtons.has("Pad:b8")
       const padPan = padButtons.has("Pad:b9") && !!rightStick
       showCameraMode(cameraKey || padZoom || padButtons.has("Pad:b9"))
@@ -1389,7 +1397,19 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       firstPane = null
       secondary = []
       let groupFollow = false
-      if (splitRef.current.players?.length && S.splitScreen && !editingRef.current && !portalCam && !snapToPortal) {
+      const take = ghostRecordingRef.current
+      if (take && !cameraBeforeGhost) cameraBeforeGhost = { x: camX, y: oy }
+      if (!take && cameraBeforeGhost) {
+        next = cameraBeforeGhost.x
+        nextOy = cameraBeforeGhost.y
+        cameraBeforeGhost = null
+      }
+      const recordingFocus = take?.engine?.getMotionState()
+      if (recordingFocus) {
+        next = cameraStep(camX, { mode: "follow", worldX: recordingFocus.x + camX, viewW, worldW, zoom, edgePad: sidePad, dt, deadband: 0, lag: 12, lead: 0 })
+        nextOy = cameraYStep(oy, { worldY: recordingFocus.y - oy, groundScreen: zoomGround, viewTop: zoomTop, ceilingScreen: zoomCeiling, dt, lag: 12, top: worldTop })
+      }
+      if (!take && splitRef.current.players?.length && S.splitScreen && !editingRef.current && !portalCam && !snapToPortal) {
         const stage = { width: viewW, height: st.height, header: viewTop, edge: edgePadRef.current, worldWidth: worldW, worldTop }
         const environmentOf = (id: string) => `${mineStore.round ? mineStore.side(id) : ""}/${houseRoomsStore.roomOf(id) ?? ""}`
         const players: CameraPlayer[] = [{ ...st, id: "p1", x: worldX, y: st.y - oy, zoom, environment: environmentOf("p1") }]
@@ -1463,7 +1483,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       setCameraRestY(yr.lo)
       lastPlayer = { x: st.x + camX, y: st.y - camY }; playerSeen = true
       // the limits: walls and ceiling at the inner edge of the black frame (WorldLimits)
-      const edges = cameraBounds(camX, { mode: groupFollow || manualView || forceFollow || zoom > 1 ? 'follow' : S.camera, viewW, worldW })
+      const edges = cameraBounds(camX, { mode: take || groupFollow || manualView || forceFollow || zoom > 1 ? 'follow' : S.camera, viewW, worldW })
       const walls = { lo: edges.lo + LIMIT_BORDER, hi: edges.hi - LIMIT_BORDER, top: worldTop + LIMIT_BORDER + camY }
       // inside a house, its walls and its ceiling are hers
       const wallsOf = (id: string) => {
@@ -1479,6 +1499,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       extras?.current?.forEach((o, id) => { if (houseRoomsStore.roomOf(id)) o.setBounds(wallsOf(id)) })
       ghosts?.frame({
         elements: ghostElements, catalog: ghostCatalogRef.current, camX, camY, zoom, dt, walls,
+        recording: take, devices: devicesRef.current, aimDeadzone: controls.analog.deadzoneR, vignette: ghostVignette.current, boxes: worldBoxes,
+        zone: (x, y) => {
+          const spot = zoneAt(playZones, x, y, true)
+          return spot ? soundZoneOf(spot.id, spot.zone, zoneBlockSolo()) : NO_SCENE_ZONE
+        },
         players: [
           { id: "p1", os: st },
           ...[...(extras?.current?.entries() ?? [])].map(([id, o]) => ({ id, os: o.getMotionState() })),
@@ -1519,9 +1544,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       grabTap = false
       if (dragged) { mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null; slotPick = 0; slotTap.current = 0; barMove.current = null; wheel = 0 }
       const an = controls.analog
-      const devs = devicesRef.current
+      const devs = activeDevices
       if (noMouse() && (mouse || mouseBtn.fire || mouseBtn.throw || rDown)) { mouse = null; mouseBtn.fire = false; mouseBtn.throw = false; lWalk = false; rDown = null; rUp = null }
-      const rightStickForAim = stickFor(devs, 1, an.deadzoneR), leftStick = stickFor(devs, 0, an.deadzoneL) ?? readTouchMoveStick(an.deadzoneL)
+      const rightStickForAim = stickFor(devs, 1, an.deadzoneR), leftStick = stickFor(devs, 0, an.deadzoneL) ?? (take ? null : readTouchMoveStick(an.deadzoneL))
 
       // ---------- the inventory wheel: open while its button is held; point at an item (mouse, right stick, touch) ----------
       // letting go of the button closes it and equips the item pointed at; fire, jump or run pressed with an item
@@ -2558,6 +2583,15 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
         drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom)
+        for (const ghost of ghosts?.armed() ?? []) {
+          if (viewer && !houseRoomsStore.inRoom(viewer, ghost.room)) continue
+          const demo = ghost.item!.combat
+          ctx.save()
+          ctx.globalAlpha *= Number(ghost.div.style.opacity)
+          drawWorld(ctx, demo, camX, view)
+          drawBeam(ctx, demo, camX, view)
+          ctx.restore()
+        }
         drawMineActivators(ctx, camX, view, { blue: mineStore.params?.blue ?? "#4d9bff", red: mineStore.params?.red ?? "#ff5a5a" })
         drawChessTables(ctx, camX, view, { names: namesRef.current, colors: colorsRef.current })
         drawGoldFlowers(ctx, camX, view)
@@ -3027,6 +3061,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       {cameraMode && <div role="img" aria-label={t("Modo zoom e panorama")} className="pointer-events-none fixed left-4 top-16 z-[209] text-white opacity-40"><Search className="h-8 w-8" aria-hidden="true" /></div>}
       <canvas ref={splitHudRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" style={{ display: "none" }} width={1} height={1} />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[195] h-full w-full" />
+      {ghostRecording && <GhostRecordingOverlay request={ghostRecording} vignette={ghostVignette} touch={showTouch} />}
       {/* the Quadros de lousa's ghosts, behind the players and the chicks */}
       <div ref={ghostHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
       <canvas ref={wheelCanvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" />
@@ -3103,7 +3138,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           onContextMenu={e => e.preventDefault()}
         />
       )}
-      {showTouch && engine && <TouchAimStick engine={engine} aimRef={touchAim} throwAimRef={throwAim} punchRef={punchDraw} tapRef={tapShot} jogRef={wheelJog} bottom={lifted ? 16 + STICK + 12 : STICK_BOTTOM} grabOffer={grabOffer} showStick={controls?.touchAimStick ?? true} translucent={controls?.touchTranslucent ?? false} />}
+      {showTouch && engine && !ghostRecording && <TouchAimStick engine={engine} aimRef={touchAim} throwAimRef={throwAim} punchRef={punchDraw} tapRef={tapShot} jogRef={wheelJog} bottom={lifted ? 16 + STICK + 12 : STICK_BOTTOM} grabOffer={grabOffer} showStick={controls?.touchAimStick ?? true} translucent={controls?.touchTranslucent ?? false} />}
     </>
   )
 }

@@ -11,6 +11,7 @@ const net = new Map<string, string>()
 let doors: ReadonlyMap<string, number> = new Map()
 let doorBy: ReadonlyMap<string, string> = new Map()
 let open: ReadonlySet<string> = new Set()
+let ghostRoom: string | null = null
 let domes: ReadonlySet<string> = new Set()
 let visible: ReadonlySet<string> = new Set()
 // the Modo editor is on: everything inside every house shows
@@ -23,7 +24,7 @@ const updateVisible = () => {
 }
 
 const changed = () => {
-  open = new Set(inside.values())
+  open = new Set([...inside.values(), ...(ghostRoom ? [ghostRoom] : [])])
   updateVisible()
 }
 
@@ -63,6 +64,13 @@ export function setVisibleDomes(ids: readonly string[]) {
   if (ids.length === domes.size && ids.every(id => domes.has(id))) return
   domes = new Set(ids)
   updateVisible()
+}
+
+// The recording camera can see a room without making the recorder a gameplay occupant.
+export function setGhostRoom(room: string | null) {
+  if (room === ghostRoom) return
+  ghostRoom = room
+  changed()
 }
 
 export function setHouseRoom(who: string, house: string | null) {

@@ -7,21 +7,23 @@ import { StepSelect } from "@/components/ui/step-select"
 import { CHICKEN_ACTIONS } from "@/lib/chicken/controls"
 import { LOOK_ART } from "@/lib/chicken/look-art"
 import { useT } from "@/lib/i18n"
-import { CHALK_TEXT_MAX, DEMO_ACTIONS, TRAINING_DEMOS, chalkboardForDemo, isDemoId, type ChalkboardParams, type GhostAction, type GhostId } from "@/lib/pigchicken/chalkboard"
-import { GHOST_INPUT_MODES, GHOST_NAME_MAX, GHOST_STEPS_MAX, GHOST_STEP_TIME, ghostIds, newGhost, newGhostStep, normalizeGhost, resolveGhost, type GhostCatalog, type GhostDefinition, type GhostInputMode, type GhostStep } from "@/lib/pigchicken/ghosts"
+import { CHALK_TEXT_MAX, TRAINING_DEMOS, chalkboardForDemo, isDemoId, type ChalkboardParams, type GhostId } from "@/lib/pigchicken/chalkboard"
+import { DEFAULT_ITEMS, type ItemId } from "@/lib/pigchicken/items"
+import { GHOST_ACTIONS, GHOST_ITEMS, GHOST_INPUT_MODES, GHOST_NAME_MAX, GHOST_STEPS_MAX, GHOST_STEP_TIME, ghostIds, newGhost, newGhostStep, normalizeGhost, resolveGhost, type GhostAction, type GhostCatalog, type GhostDefinition, type GhostInputMode, type GhostStep } from "@/lib/pigchicken/ghosts"
 
 const FIELD = "min-w-0 rounded-md border border-white/15 bg-[#0b110e] px-2 py-1.5 focus-visible:border-primary"
 const BUTTON = "min-h-8 rounded-md border border-white/15 px-2 py-1 hover:border-primary disabled:opacity-40"
 const ICON = "grid size-8 shrink-0 place-items-center rounded-md hover:bg-white/10 disabled:opacity-30"
-const MOVEMENT = CHICKEN_ACTIONS.filter(({ key }) => DEMO_ACTIONS.some(action => action === key))
+const ACTIONS = CHICKEN_ACTIONS.filter(({ key }) => GHOST_ACTIONS.some(action => action === key))
 const CREATE_GHOST = "new-ghost"
 
 export type GhostCatalogFields = {
   catalog?: GhostCatalog
+  onRecord?: (ghost: GhostDefinition, done: (steps: GhostStep[]) => void) => boolean
   onCommit: (id: GhostId, ghost: GhostDefinition | null) => void
 }
 
-export function GhostFields({ board, catalog, onChange, onCommit }: GhostCatalogFields & {
+export function GhostFields({ board, catalog, onChange, onCommit, onRecord }: GhostCatalogFields & {
   board: ChalkboardParams
   onChange: (board: ChalkboardParams) => void
 }) {
@@ -59,13 +61,13 @@ export function GhostFields({ board, catalog, onChange, onCommit }: GhostCatalog
         </button>
       </div>
     </div>
-    {editing && (editing === CREATE_GHOST || initial) && <GhostEditor key={editing} initial={initial} onClose={() => setEditing(null)}
+    {editing && (editing === CREATE_GHOST || initial) && <GhostEditor key={editing} initial={initial} onRecord={onRecord} onClose={() => setEditing(null)}
       onSave={ghost => onCommit(editing === CREATE_GHOST ? `ghost-${crypto.randomUUID?.() ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)}` : editing, ghost)}
       onDelete={editing === CREATE_GHOST ? undefined : () => onCommit(editing, null)} />}
   </>
 }
 
-function GhostEditor({ initial, onSave, onDelete, onClose }: {
+function GhostEditor({ initial, onSave, onDelete, onClose, onRecord }: Pick<GhostCatalogFields, "onRecord"> & {
   initial?: GhostDefinition
   onSave: (ghost: GhostDefinition) => void
   onDelete?: () => void
@@ -75,12 +77,14 @@ function GhostEditor({ initial, onSave, onDelete, onClose }: {
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useId()
   const [draft, setDraft] = useState(() => initial ?? newGhost())
+  const [recording, setRecording] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   useEffect(() => {
     const el = dialog.current
+    if (recording) return
     el?.showModal()
     return () => el?.close()
-  }, [])
+  }, [recording])
   const patch = (change: Partial<GhostDefinition>) => setDraft(prev => ({ ...prev, ...change }))
   const updateStep = (index: number, step: GhostStep) => patch({ steps: draft.steps.map((old, i) => i === index ? step : old) })
   const moveStep = (index: number, offset: number) => {
@@ -104,23 +108,34 @@ function GhostEditor({ initial, onSave, onDelete, onClose }: {
           <button type="button" className={ICON} aria-label={tr("Fechar")} onClick={close}><X className="size-4" /></button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1">
-            {tr("Nome")}
-            <input className={FIELD} value={draft.name} required maxLength={GHOST_NAME_MAX} onChange={e => patch({ name: e.target.value })} />
-          </label>
-          <label className="grid gap-1">
-            {tr("Raça")}
-            <select className={FIELD} value={draft.breed} onChange={e => patch({ breed: e.target.value })}>
-              {LOOK_ART.BREEDS.map(breed => <option value={breed.id} key={breed.id}>{tr(breed.label)}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1">
-            {tr("Direção inicial")}
-            <select className={FIELD} value={draft.face} onChange={e => patch({ face: e.target.value === "-1" ? -1 : 1 })}>
-              <option value={1}>{tr("Direita")}</option><option value={-1}>{tr("Esquerda")}</option>
-            </select>
-          </label>
-          <div className="grid content-center gap-2">
+          <div className="grid content-start gap-3">
+            <label className="grid gap-1">
+              {tr("Nome")}
+              <input className={FIELD} value={draft.name} required maxLength={GHOST_NAME_MAX} onChange={e => patch({ name: e.target.value })} />
+            </label>
+            <label className="grid gap-1">
+              {tr("Direção inicial")}
+              <select className={FIELD} value={draft.face} onChange={e => patch({ face: e.target.value === "-1" ? -1 : 1 })}>
+                <option value={1}>{tr("Direita")}</option><option value={-1}>{tr("Esquerda")}</option>
+              </select>
+            </label>
+          </div>
+          <div className="grid content-start gap-3">
+            <label className="grid gap-1">
+              {tr("Raça")}
+              <select className={FIELD} value={draft.breed} onChange={e => patch({ breed: e.target.value })}>
+                {LOOK_ART.BREEDS.map(breed => <option value={breed.id} key={breed.id}>{tr(breed.label)}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1">
+              {tr("Item equipado")}
+              <select className={FIELD} value={draft.item ?? ""} onChange={e => patch({ item: (e.target.value || undefined) as ItemId | undefined })}>
+                <option value="">{tr("Nenhum")}</option>
+                {GHOST_ITEMS.map(id => <option value={id} key={id}>{tr(DEFAULT_ITEMS[id].name)}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="grid content-center gap-2 sm:col-span-2">
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={draft.waitForGround} onChange={e => patch({ waitForGround: e.target.checked })} />{tr("Esperar pelo chão")}
             </label>
@@ -136,7 +151,14 @@ function GhostEditor({ initial, onSave, onDelete, onClose }: {
         <fieldset className="grid min-w-0 gap-2">
           <legend className="mb-2 text-sm">{tr("Sequência de movimentos")}</legend>
           <p className="text-white/70">{tr("Apertar mantém a ação até Soltar. Clique simples aperta e solta.")}</p>
-          {draft.steps.map((step, index) => <GhostStepFields key={index} step={step} index={index} count={draft.steps.length}
+          {onRecord && <button type="button" className={`justify-self-start ${BUTTON}`} onClick={() => {
+            const started = onRecord(draft, steps => {
+              if (steps.length) patch({ steps })
+              setRecording(false)
+            })
+            if (started) { dialog.current?.close(); setRecording(true) }
+          }}>{tr("Gravar")}</button>}
+          {draft.steps.map((step, index) => <GhostStepFields key={index} armed={!!draft.item} step={step} index={index} count={draft.steps.length}
             onChange={value => updateStep(index, value)} onMove={offset => moveStep(index, offset)}
             onDelete={() => patch({ steps: draft.steps.filter((_, i) => i !== index) })} />)}
           <button type="button" className={`justify-self-start ${BUTTON}`} disabled={draft.steps.length >= GHOST_STEPS_MAX}
@@ -157,7 +179,8 @@ function GhostEditor({ initial, onSave, onDelete, onClose }: {
     </dialog>, document.body)
 }
 
-function GhostStepFields({ step, index, count, onChange, onMove, onDelete }: {
+function GhostStepFields({ step, index, count, onChange, onMove, onDelete, armed }: {
+  armed: boolean
   step: GhostStep
   index: number
   count: number
@@ -166,7 +189,7 @@ function GhostStepFields({ step, index, count, onChange, onMove, onDelete }: {
   onDelete: () => void
 }) {
   const tr = useT()
-  const available = DEMO_ACTIONS.filter(action => !step.inputs.some(input => input.action === action))
+  const available = GHOST_ACTIONS.filter(action => (armed || ACTIONS.some(bind => bind.key === action && !bind.group)) && !step.inputs.some(input => input.action === action))
   const modes = { press: tr("Apertar"), release: tr("Soltar"), tap: tr("Clique simples") }
   return <fieldset className="grid min-w-0 gap-2 rounded-md border border-white/15 p-2">
     <legend className="px-1">{tr("Passo {n}", { n: index + 1 })}</legend>
@@ -182,11 +205,16 @@ function GhostStepFields({ step, index, count, onChange, onMove, onDelete }: {
         <button type="button" className={ICON} title={tr("Excluir passo")} aria-label={tr("Excluir passo")} disabled={count === 1} onClick={onDelete}><Trash2 className="size-4" /></button>
       </div>
     </div>
+    {armed && <label className="flex items-center gap-2">
+      {tr("Mira (°)")}
+      <input type="number" className={`w-20 ${FIELD}`} min={-180} max={180} value={step.aim ?? ""}
+        onChange={e => onChange({ ...step, aim: e.target.value === "" ? undefined : e.target.valueAsNumber })} />
+    </label>}
     {step.inputs.map((input, i) => <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto] items-center gap-1">
       <select className={FIELD} aria-label={tr("Ação")} value={input.action} onChange={e => {
         onChange({ ...step, inputs: step.inputs.map((prev, j) => i === j ? { ...prev, action: e.target.value as GhostAction } : prev) })
       }}>
-        {MOVEMENT.filter(({ key }) => key === input.action || available.some(action => action === key))
+        {ACTIONS.filter(({ key }) => key === input.action || available.some(action => action === key))
           .map(({ key, label }) => <option value={key} key={key}>{tr(label)}</option>)}
       </select>
       <select className={FIELD} aria-label={tr("Tipo de acionamento")} value={input.mode} onChange={e => {

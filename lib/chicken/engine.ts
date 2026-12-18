@@ -393,7 +393,7 @@ function releaseSharedAudio() {
 
 // species: the bird's tuning over the configured chicken's (lib/chicken/species.ts); art: its own set of parts
 let nextChickenRigId = 0
-export function createChickenEngine(host: HTMLElement, opts: { groundHeight: number; look?: ChickenLook; dropIn?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; species?: BirdSpecies; art?: ChickenArtSet; ghost?: boolean; rigPreview?: boolean | "motion" }): ChickenEngine {
+export function createChickenEngine(host: HTMLElement, opts: { groundHeight: number; look?: ChickenLook; dropIn?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; species?: BirdSpecies; art?: ChickenArtSet; ghost?: boolean; onInput?: (dt: number, pressed: (action: ChickenAction) => boolean) => void; rigPreview?: boolean | "motion" }): ChickenEngine {
   sharedAudio.users++
   const svg = document.createElementNS(NS, 'svg')
   svg.setAttribute('aria-hidden', 'true')
@@ -767,6 +767,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let grabDamage = 0
   function step(dt: number) {
     pollPad()
+    opts.onInput?.(dt, action => input(action) || tapped(action))
     const Lh = input('left'), Rh = input('right'), Uin = input('up'), Dk = input('down'), Cin = input('crouch'), J = input('jump'), RUN = input('run')
     // point-and-click: a steering control of her own (a direction, Up, Jump) cancels the walk to the clicked spot;
     // Crouch, Run and Brood only change how she walks there (auto-walk.ts). A scene click holds Up (clicked above her

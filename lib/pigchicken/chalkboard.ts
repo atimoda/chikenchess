@@ -11,7 +11,6 @@ export type DemoStep = [seconds: number, actions: string]
 export type TrainingDemo = { label: string; text: string; face?: 1 | -1; steps: DemoStep[] }
 
 export const DEMO_ACTIONS = ['left', 'right', 'up', 'down', 'crouch', 'jump', 'run'] as const satisfies readonly ChickenAction[]
-export type GhostAction = (typeof DEMO_ACTIONS)[number]
 
 // the moves, from the basic ones to the advanced ones; `text` is what a new board for the move says (primary keyboard
 // and gamepad, default binds of data/chicken/default-controls.json). The keys and buttons are marks, drawn as glyphs
