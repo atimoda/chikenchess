@@ -19,7 +19,6 @@ export type GhostDefinition = {
   text: string
   face: 1 | -1
   waitForGround: boolean
-  platformUp: boolean
   steps: GhostStep[]
 }
 
@@ -29,7 +28,7 @@ export const DEFAULT_GHOST_BREED = 'caipira'
 
 export const newGhostStep = (): GhostStep => ({ seconds: GHOST_STEP_TIME.initial, inputs: [] })
 export const newGhost = (): GhostDefinition => ({
-  name: '', breed: DEFAULT_GHOST_BREED, text: '', face: 1, waitForGround: false, platformUp: false, steps: [newGhostStep()],
+  name: '', breed: DEFAULT_GHOST_BREED, text: '', face: 1, waitForGround: false, steps: [newGhostStep()],
 })
 
 const factory = Object.fromEntries(DEMO_IDS.map(id => {
@@ -44,7 +43,7 @@ const factory = Object.fromEntries(DEMO_IDS.map(id => {
     held = next
     return { seconds, inputs }
   })
-  return [id, { ...newGhost(), name: demo.label, text: demo.text, face: demo.face ?? 1, waitForGround: id === 'shocking', platformUp: id === 'shocking', steps }]
+  return [id, { ...newGhost(), name: demo.label, text: demo.text, face: demo.face ?? 1, waitForGround: id === 'shocking', steps }]
 })) as Record<(typeof DEMO_IDS)[number], GhostDefinition>
 
 export function resolveGhost(catalog: GhostCatalog | undefined, id: GhostId | ''): GhostDefinition | undefined {
@@ -60,6 +59,25 @@ export function ghostIds(catalog?: GhostCatalog): GhostId[] {
 const record = (raw: unknown) => raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
 const isAction = (raw: unknown): raw is GhostAction => GHOST_ACTIONS.some(action => action === raw)
 const isInputMode = (raw: unknown): raw is GhostInputMode => GHOST_INPUT_MODES.some(mode => mode === raw)
+
+// Convert the old platform checkbox into editable Up edges. Any manually held Up also remains held.
+function migratePlatformUp(steps: GhostStep[]): GhostStep[] {
+  const held = new Set<GhostAction>()
+  let emittedUp = false
+  return steps.map(step => {
+    for (const { action, mode } of step.inputs) {
+      if (mode === 'press') held.add(action)
+      else held.delete(action)
+    }
+    const manualUp = step.inputs.find(input => input.action === 'up')
+    const up = held.has('up') || (held.has('jump') && held.has('down'))
+    const inputs = step.inputs.filter(input => input.action !== 'up')
+    if (manualUp?.mode === 'tap' && !up) inputs.push(manualUp)
+    else if (emittedUp !== up) inputs.push({ action: 'up', mode: up ? 'press' : 'release' })
+    emittedUp = up
+    return { ...step, inputs }
+  })
+}
 
 export function normalizeGhost(raw: unknown): GhostDefinition | undefined {
   const ghost = record(raw)
@@ -84,8 +102,7 @@ export function normalizeGhost(raw: unknown): GhostDefinition | undefined {
     text: typeof ghost.text === 'string' ? ghost.text.slice(0, CHALK_TEXT_MAX) : '',
     face: ghost.face === -1 ? -1 : 1,
     waitForGround: ghost.waitForGround === true,
-    platformUp: ghost.platformUp === true,
-    steps,
+    steps: ghost.platformUp === true ? migratePlatformUp(steps) : steps,
   }
 }
 
@@ -125,7 +142,7 @@ export function createGhostPlayback(ghost: GhostDefinition) {
     get aim() { return aim },
     get done() { return done },
     total,
-    advance(dt: number, grounded: boolean, floating: boolean): GhostHeld {
+    advance(dt: number, grounded: boolean): GhostHeld {
       if (done) { elapsed += dt; return {} }
       if (!ready && !grounded) return {}
       ready = true
@@ -159,7 +176,7 @@ export function createGhostPlayback(ghost: GhostDefinition) {
         }
       }
       elapsed += dt
-      return ghost.platformUp && floating && actions.down && actions.jump ? { ...actions, up: true } : { ...actions }
+      return { ...actions }
     },
   }
 }

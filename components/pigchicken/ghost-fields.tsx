@@ -8,22 +8,23 @@ import { CHICKEN_ACTIONS } from "@/lib/chicken/controls"
 import { LOOK_ART } from "@/lib/chicken/look-art"
 import { useT } from "@/lib/i18n"
 import { CHALK_TEXT_MAX, TRAINING_DEMOS, chalkboardForDemo, isDemoId, type ChalkboardParams, type GhostId } from "@/lib/pigchicken/chalkboard"
+import type { GhostSessionMode } from "@/lib/pigchicken/ghost-recorder"
 import { DEFAULT_ITEMS, type ItemId } from "@/lib/pigchicken/items"
 import { GHOST_ACTIONS, GHOST_ITEMS, GHOST_INPUT_MODES, GHOST_NAME_MAX, GHOST_STEPS_MAX, GHOST_STEP_TIME, ghostIds, newGhost, newGhostStep, normalizeGhost, resolveGhost, type GhostAction, type GhostCatalog, type GhostDefinition, type GhostInputMode, type GhostStep } from "@/lib/pigchicken/ghosts"
 
 const FIELD = "min-w-0 rounded-md border border-white/15 bg-[#0b110e] px-2 py-1.5 focus-visible:border-primary"
-const BUTTON = "min-h-8 rounded-md border border-white/15 px-2 py-1 hover:border-primary disabled:opacity-40"
-const ICON = "grid size-8 shrink-0 place-items-center rounded-md hover:bg-white/10 disabled:opacity-30"
+const BUTTON = "cursor-pointer! disabled:cursor-default! min-h-8 rounded-md border border-white/15 px-2 py-1 hover:border-primary disabled:opacity-40"
+const ICON = "cursor-pointer! disabled:cursor-default! grid size-8 shrink-0 place-items-center rounded-md hover:bg-white/10 disabled:opacity-30"
 const ACTIONS = CHICKEN_ACTIONS.filter(({ key }) => GHOST_ACTIONS.some(action => action === key))
 const CREATE_GHOST = "new-ghost"
 
 export type GhostCatalogFields = {
   catalog?: GhostCatalog
-  onRecord?: (ghost: GhostDefinition, done: (steps: GhostStep[]) => void) => boolean
+  onSession?: (ghost: GhostDefinition, mode: GhostSessionMode, done: (steps: GhostStep[]) => void) => boolean
   onCommit: (id: GhostId, ghost: GhostDefinition | null) => void
 }
 
-export function GhostFields({ board, catalog, onChange, onCommit, onRecord }: GhostCatalogFields & {
+export function GhostFields({ board, catalog, onChange, onCommit, onSession }: GhostCatalogFields & {
   board: ChalkboardParams
   onChange: (board: ChalkboardParams) => void
 }) {
@@ -61,13 +62,13 @@ export function GhostFields({ board, catalog, onChange, onCommit, onRecord }: Gh
         </button>
       </div>
     </div>
-    {editing && (editing === CREATE_GHOST || initial) && <GhostEditor key={editing} initial={initial} onRecord={onRecord} onClose={() => setEditing(null)}
+    {editing && (editing === CREATE_GHOST || initial) && <GhostEditor key={editing} initial={initial} onSession={onSession} onClose={() => setEditing(null)}
       onSave={ghost => onCommit(editing === CREATE_GHOST ? `ghost-${crypto.randomUUID?.() ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)}` : editing, ghost)}
       onDelete={editing === CREATE_GHOST ? undefined : () => onCommit(editing, null)} />}
   </>
 }
 
-function GhostEditor({ initial, onSave, onDelete, onClose, onRecord }: Pick<GhostCatalogFields, "onRecord"> & {
+function GhostEditor({ initial, onSave, onDelete, onClose, onSession }: Pick<GhostCatalogFields, "onSession"> & {
   initial?: GhostDefinition
   onSave: (ghost: GhostDefinition) => void
   onDelete?: () => void
@@ -77,14 +78,14 @@ function GhostEditor({ initial, onSave, onDelete, onClose, onRecord }: Pick<Ghos
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useId()
   const [draft, setDraft] = useState(() => initial ?? newGhost())
-  const [recording, setRecording] = useState(false)
+  const [playing, setPlaying] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   useEffect(() => {
     const el = dialog.current
-    if (recording) return
+    if (playing) return
     el?.showModal()
     return () => el?.close()
-  }, [recording])
+  }, [playing])
   const patch = (change: Partial<GhostDefinition>) => setDraft(prev => ({ ...prev, ...change }))
   const updateStep = (index: number, step: GhostStep) => patch({ steps: draft.steps.map((old, i) => i === index ? step : old) })
   const moveStep = (index: number, offset: number) => {
@@ -94,6 +95,18 @@ function GhostEditor({ initial, onSave, onDelete, onClose, onRecord }: Pick<Ghos
     patch({ steps: next })
   }
   const close = () => { dialog.current?.close(); onClose() }
+  const begin = (mode: GhostSessionMode) => {
+    const definition = normalizeGhost({ ...draft, name: draft.name.trim() || tr("Fantasma") })
+    if (!definition) return
+    const started = onSession?.(definition, mode, steps => {
+      if (steps.length) patch({ steps })
+      setPlaying(false)
+    })
+    if (started) {
+      dialog.current?.close()
+      setPlaying(true)
+    }
+  }
   return createPortal(
     <dialog ref={dialog} role="dialog" aria-labelledby={title} data-chicken-ignore
       className="fixed inset-0 m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-xl overflow-y-auto rounded-xl border border-primary/30 bg-[#101713] p-4 font-mono text-xs text-white backdrop:bg-black/70 sm:p-5"
@@ -139,9 +152,6 @@ function GhostEditor({ initial, onSave, onDelete, onClose, onRecord }: Pick<Ghos
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={draft.waitForGround} onChange={e => patch({ waitForGround: e.target.checked })} />{tr("Esperar pelo chão")}
             </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={draft.platformUp} onChange={e => patch({ platformUp: e.target.checked })} />{tr("Usar Cima ao preparar o pulo chocando em plataformas")}
-            </label>
           </div>
           <label className="grid gap-1 sm:col-span-2">
             {tr("Texto sugerido")}
@@ -151,13 +161,13 @@ function GhostEditor({ initial, onSave, onDelete, onClose, onRecord }: Pick<Ghos
         <fieldset className="grid min-w-0 gap-2">
           <legend className="mb-2 text-sm">{tr("Sequência de movimentos")}</legend>
           <p className="text-white/70">{tr("Apertar mantém a ação até Soltar. Clique simples aperta e solta.")}</p>
-          {onRecord && <button type="button" className={`justify-self-start ${BUTTON}`} onClick={() => {
-            const started = onRecord(draft, steps => {
-              if (steps.length) patch({ steps })
-              setRecording(false)
-            })
-            if (started) { dialog.current?.close(); setRecording(true) }
-          }}>{tr("Gravar")}</button>}
+          {onSession && <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={`${BUTTON} inline-flex h-11 items-center gap-2.5 px-4 text-sm font-semibold`} onClick={() => begin("record")}>
+              <span aria-hidden="true" className="size-2.5 rounded-full bg-red-500" />
+              {tr("Gravar")}
+            </button>
+            <button type="button" className={BUTTON} onClick={() => begin("test")}>{tr("Testar")}</button>
+          </div>}
           {draft.steps.map((step, index) => <GhostStepFields key={index} armed={!!draft.item} step={step} index={index} count={draft.steps.length}
             onChange={value => updateStep(index, value)} onMove={offset => moveStep(index, offset)}
             onDelete={() => patch({ steps: draft.steps.filter((_, i) => i !== index) })} />)}

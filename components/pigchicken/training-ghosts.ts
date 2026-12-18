@@ -5,7 +5,7 @@ import { LOOK_ART } from "@/lib/chicken/look-art"
 import { nearBoard } from "@/lib/pigchicken/chalkboard"
 import type { Box, MusicOut } from "@/lib/pigchicken/combat"
 import { GHOST_ACTIONS, createGhostPlayback, resolveGhost, type GhostCatalog, type GhostDefinition, type GhostHeld } from "@/lib/pigchicken/ghosts"
-import type { GhostRecording } from "@/lib/pigchicken/ghost-recorder"
+import type { GhostSession } from "@/lib/pigchicken/ghost-recorder"
 import { setGhostRoom } from "@/lib/pigchicken/house-rooms-store"
 import { elementRoom, houseRooms, roomShotWalls, type HouseRoom } from "@/lib/pigchicken/house-rooms"
 import { isChalkElement, layoutFloorBelow, type LayoutElement } from "@/lib/pigchicken/layout"
@@ -26,7 +26,7 @@ type PlayingGhost = Ghost & { playback: ReturnType<typeof createGhostPlayback>; 
 export type GhostFrame = {
   elements: LayoutElement[]
   catalog?: GhostCatalog
-  recording: GhostRecording | null
+  session: GhostSession | null
   devices: InputDeviceId[] | null
   aimDeadzone: number
   players: { x: number; y: number; room?: string | null }[]
@@ -39,7 +39,7 @@ export type GhostFrame = {
 
 export function createTrainingGhosts(host: HTMLElement, out: MusicOut) {
   const ghosts = new Map<string, PlayingGhost>()
-  let recording: { request: GhostRecording; ghost: Ghost } | undefined
+  let session: { request: GhostSession; ghost: Ghost; playback?: ReturnType<typeof createGhostPlayback> } | undefined
   let frame: GhostFrame
   const destroy = (g: Ghost) => {
     g.item?.stop()
@@ -51,14 +51,14 @@ export function createTrainingGhosts(host: HTMLElement, out: MusicOut) {
     if (g) destroy(g)
     ghosts.delete(id)
   }
-  const stopRecording = () => {
-    if (!recording) return
-    destroy(recording.ghost)
-    recording.request.engine = undefined
-    recording = undefined
+  const stopSession = () => {
+    if (!session) return
+    destroy(session.ghost)
+    session.request.engine = undefined
+    session = undefined
     setGhostRoom(null)
   }
-  const create = (definition: GhostDefinition, el: LayoutElement, room: HouseRoom | null, request?: GhostRecording): Ghost => {
+  const create = (definition: GhostDefinition, el: LayoutElement, room: HouseRoom | null, request?: GhostSession): Ghost => {
     const div = document.createElement("div")
     div.dataset.trainingGhost = el.id
     if (room) div.dataset.patioGhostRoom = room.id
@@ -68,7 +68,7 @@ export function createTrainingGhosts(host: HTMLElement, out: MusicOut) {
       look: LOOK_ART.breedLook(definition.breed),
       groundHeight: stageHeight() - WORLD_GROUND_Y - frame.camY,
       fixedScale: true, ghost: true,
-      onInput: request && ((dt, pressed) => {
+      onInput: request?.mode === "record" ? (dt, pressed) => {
         const actions: GhostHeld = {}
         for (const action of GHOST_ACTIONS) {
           const move = action !== "fire" && action !== "melee" && action !== "throw" && action !== "reload"
@@ -84,11 +84,11 @@ export function createTrainingGhosts(host: HTMLElement, out: MusicOut) {
           : undefined
         g.actions = actions
         g.aim = aim
-        if (request.recorder.sample(dt, actions, aim)) request.finish(true)
-      }),
+        if (request.recorder?.sample(dt, actions, aim)) request.finish(true)
+      } : undefined,
     })
     eng.setGame({ gameMode: true })
-    eng.setDevices(request ? frame.devices : [])
+    eng.setDevices(request?.mode === "record" ? frame.devices : [])
     eng.setRoom(room?.id ?? null)
     const g: Ghost = { eng, div, definition, room: room?.id ?? null, actions: {} }
     place(g, el, room)
@@ -110,28 +110,50 @@ export function createTrainingGhosts(host: HTMLElement, out: MusicOut) {
     g.eng.setCameraZoom(frame.zoom)
     g.item?.step(frame, g.actions, g.aim)
   }
+  const play = (g: Ghost) => {
+    const playback = createGhostPlayback(g.definition)
+    g.eng.setBot(dt => {
+      g.actions = playback.advance(dt, !g.definition.waitForGround || g.eng.getMotionState().grounded)
+      g.aim = playback.aim
+      return g.actions
+    })
+    return playback
+  }
+  const cycle = (g: Ghost, playback: ReturnType<typeof createGhostPlayback>, el: LayoutElement, room: HouseRoom | null) => {
+    // Leave time to see even a very quick tap before resetting the actor.
+    const minimum = GHOST_FADE * 2
+    if (playback.done && playback.elapsed >= minimum) {
+      place(g, el, room)
+      playback.reset()
+    }
+    const remaining = Math.max(playback.remaining, minimum - playback.elapsed)
+    return Math.max(0, Math.min(1, playback.elapsed / GHOST_FADE, remaining / GHOST_FADE))
+  }
+  const actors = () => [...ghosts.values(), ...(session ? [session.ghost] : [])]
   return {
-    engines: () => [...ghosts.values(), ...(recording ? [recording.ghost] : [])].map(g => g.eng),
-    armed: () => [...ghosts.values(), ...(recording ? [recording.ghost] : [])].filter(g => g.item),
+    engines: () => actors().map(g => g.eng),
+    armed: () => actors().filter(g => g.item),
     frame(f: GhostFrame) {
       frame = f
       const rooms = houseRooms(f.elements)
       const roomById = new Map(rooms.map(r => [r.id, r]))
-      const request = f.recording
-      if (recording?.request !== request) stopRecording()
+      const request = f.session
+      if (session?.request !== request) stopSession()
       if (request) {
         const el = f.elements.find(e => e.id === request.sourceId && isChalkElement(e.kind) && !!e.params.chalkboard && !e.depth)
         if (!el) request.finish(false)
         else {
           const room = roomById.get(elementRoom(rooms, el) ?? "") ?? null
-          if (!recording) {
-            recording = { request, ghost: create(request.definition, el, room, request) }
-            request.engine = recording.ghost.eng
+          if (!session) {
+            const ghost = create(request.definition, el, room, request)
+            session = { request, ghost, playback: request.mode === "test" ? play(ghost) : undefined }
+            request.engine = ghost.eng
             setGhostRoom(room?.id ?? null)
             for (const id of ghosts.keys()) drop(id)
           }
-          const g = recording.ghost
-          g.eng.setDevices(f.devices)
+          const g = session.ghost
+          if (session.playback) g.div.style.opacity = String(GHOST_OPACITY * cycle(g, session.playback, el, room))
+          else g.eng.setDevices(f.devices)
           drive(g, room)
           if (f.vignette) {
             const { x, y } = g.eng.getState().shoulder
@@ -156,33 +178,21 @@ export function createTrainingGhosts(host: HTMLElement, out: MusicOut) {
         if (g && (g.key !== key || g.definition !== definition)) { drop(el.id); g = undefined }
         if (!g) {
           if (!near) continue
-          const playback = createGhostPlayback(definition)
-          const ghost = { ...create(definition, el, room), playback, key, seen: 0 }
-          const eng = ghost.eng
-          eng.setBot(dt => {
-            ghost.actions = playback.advance(dt, definition.waitForGround && eng.getMotionState().grounded, definition.platformUp && eng.onFloatingFloor())
-            ghost.aim = playback.aim
-            return ghost.actions
-          })
-          ghosts.set(el.id, ghost)
-          g = ghost
+          const actor = create(definition, el, room)
+          // Keep the state that the engine and the renderer read on the same object.
+          g = Object.assign(actor, { playback: play(actor), key, seen: 0 })
+          ghosts.set(el.id, g)
         }
         g.seen = Math.max(0, Math.min(1, g.seen + (near ? 1 : -1) * f.dt / GHOST_FADE))
         if (!near && g.seen <= 0) { drop(el.id); continue }
-        const minimumCycle = GHOST_FADE * 2
-        if (g.playback.done && g.playback.elapsed >= minimumCycle) {
-          place(g, el, room)
-          g.playback.reset()
-        }
+        const opacity = GHOST_OPACITY * g.seen * cycle(g, g.playback, el, room)
         drive(g, room)
-        const remaining = Math.max(g.playback.remaining, minimumCycle - g.playback.elapsed)
-        const round = Math.min(1, g.playback.elapsed / GHOST_FADE, remaining / GHOST_FADE)
-        g.div.style.opacity = String(Math.max(0, GHOST_OPACITY * g.seen * round).toFixed(3))
+        g.div.style.opacity = opacity.toFixed(3)
       }
       for (const id of ghosts.keys()) if (!live.has(id)) drop(id)
     },
     dispose() {
-      stopRecording()
+      stopSession()
       for (const id of ghosts.keys()) drop(id)
     },
   }

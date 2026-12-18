@@ -36,14 +36,16 @@ export function createGhostRecorder() {
   }
 }
 
-export type GhostRecording = {
+export type GhostSessionMode = "record" | "test"
+export type GhostSession = {
+  mode: GhostSessionMode
   engine?: ChickenEngine
   sourceId: string
   definition: GhostDefinition
-  recorder: ReturnType<typeof createGhostRecorder>
+  recorder?: ReturnType<typeof createGhostRecorder>
   pointer?: { x: number; y: number }
   pointerButtons: GhostHeld
   pointerTaps: GhostHeld
   finish: (keep: boolean) => void
 }
-export type StartGhostRecording = (sourceId: string, ghost: GhostDefinition, done: (steps: GhostStep[]) => void) => boolean
+export type StartGhostSession = (sourceId: string, ghost: GhostDefinition, mode: GhostSessionMode, done: (steps: GhostStep[]) => void) => boolean

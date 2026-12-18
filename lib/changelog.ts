@@ -22,6 +22,7 @@ const RECENT = [
       { title: 'Pátio · Treino', items: [
         'No Texto e na Lousa, use o lápis ao lado de Fantasma para editar um movimento ou escolha Criar um novo no fim da lista. Dê um nome, escolha a raça e monte uma sequência de apertos, solturas e cliques. Os fantasmas ficam disponíveis nas placas do mesmo Pátio.',
         'Use Gravar no Editor de Fantasma, controle o boneco no mapa e termine com Esc. A sequência volta escrita no painel. Escolha Item equipado para gravar e repetir uma demonstração de arma, instrumento ou utilitário.',
+        'Use Testar ao lado de Gravar para ver o fantasma repetir o rascunho com o item equipado. Esc volta à ficha. Gravar passa os controles direto para o boneco, e Cima no pulo chocando agora aparece no próprio roteiro.',
         'No Texto e na Lousa, o fantasma agora demonstra o pulo chocando neutro, com Chocar mantido depois de soltar Pular. A altura acompanha os ajustes de movimento e a gravidade do local.',
       ] },
     ],

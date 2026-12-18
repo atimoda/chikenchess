@@ -350,7 +350,7 @@ test('training ghost superJump demo prepares with crouch+jump and launches a rea
   const { createGhostPlayback, resolveGhost } = loadTs('lib/pigchicken/ghosts.ts')
   const playback = createGhostPlayback(resolveGhost(undefined, 'superJump'))
   const { engine, tick } = jumpEngine(t, { ghost: true })
-  engine.setBot(dt => playback.advance(dt, true, false))
+  engine.setBot(dt => playback.advance(dt, true))
   const startY = engine.getMotionState().y, startX = engine.getMotionState().x
   const seen = new Set()
   let minY = startY, maxX = startX

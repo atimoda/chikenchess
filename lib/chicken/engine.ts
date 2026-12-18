@@ -72,7 +72,6 @@ export type ChickenEngine = {
   setVirtual: (action: ChickenAction, on: boolean) => void
   getState: () => ChickenState
   getMotionState: () => Omit<ChickenState, 'shoulder'>
-  onFloatingFloor: () => boolean
   /** Health (docs/mechanics/chicken/characters.md): takes `amount` off (from a source at x `fromX`, for Pig's Guarda). */
   hurt: (amount: number, fromX?: number) => void
   /** What happens when her health reaches zero (she turns into a Filhote, lib/chicken/baby.ts); she gets it all back. */
@@ -2949,7 +2948,6 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // Full snapshots remain eager; camera/contact queries need no SVG geometry.
     getState: () => ({ ...motionState(), shoulder: shoulder() }),
     getMotionState: motionState,
-    onFloatingFloor: () => !!S.grounded && !!S.plat && segById(S.plat)?.solid === false,
     hurt,
     setOnDown(fn) { onDown = fn },
     setBareCharge(c) { bareCharge = c === null ? null : clamp(c, 0, 1) },

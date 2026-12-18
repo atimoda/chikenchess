@@ -94,7 +94,7 @@ const DEMOS = {
   shocking: {
     label: msg('Pulo chocando'),
     text: msg('PULO CHOCANDO\nsegure [CTRL] + [SPACE]\nsolte [SPACE] mantendo [CTRL]\n[pad]  segure [pad:LT] e solte [pad:A]'),
-    steps: [[0.5, ''], [0.2, 'down'], [0.65, 'down+jump'], [1.9, 'down'], [0.3, '']],
+    steps: [[0.5, ''], [0.2, 'down'], [0.65, 'down+jump+up'], [1.9, 'down'], [0.3, '']],
   },
   longJump: {
     label: msg('Salto longo'),

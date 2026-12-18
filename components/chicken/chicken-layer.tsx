@@ -2,7 +2,7 @@
 
 // Player chicken layer: mounts the chicken engine above everything on the screen and, on touch
 // devices, the on-screen controls (stick on the left, round jump / brood / run buttons on the right).
-import type { GhostRecording } from "@/lib/pigchicken/ghost-recorder"
+import type { GhostSession } from "@/lib/pigchicken/ghost-recorder"
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { Gamepad2 } from "lucide-react"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
@@ -162,7 +162,7 @@ export function usePortrait() {
 // brings a new flock (another Pátio), null holds it back (see ChickFlock)
 // controlsFront: the touch controls stand in front of what the world draws over the characters (the Pátio's front
 // elements and the Grade de blocos' faces) instead of behind her
-export function ChickenLayer({ dropIn = true, onEngine, groundHeight = CHICKEN_GROUND_H, controlsBottom = CONTROLS_BOTTOM, touch, dropAvoid, fixedScale = false, chickEngines, chickKey, controlsFront = false, recording }: { recording?: GhostRecording | null; controlsFront?: boolean; dropIn?: boolean; onEngine?: (engine: ChickenEngine | null) => void; groundHeight?: number; controlsBottom?: number; touch?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; chickEngines?: React.RefObject<Map<string, ChickenEngine>>; chickKey?: string | null }) {
+export function ChickenLayer({ dropIn = true, onEngine, groundHeight = CHICKEN_GROUND_H, controlsBottom = CONTROLS_BOTTOM, touch, dropAvoid, fixedScale = false, chickEngines, chickKey, controlsFront = false, recording }: { recording?: GhostSession | null; controlsFront?: boolean; dropIn?: boolean; onEngine?: (engine: ChickenEngine | null) => void; groundHeight?: number; controlsBottom?: number; touch?: boolean; dropAvoid?: (w: number) => [number, number][]; fixedScale?: boolean; chickEngines?: React.RefObject<Map<string, ChickenEngine>>; chickKey?: string | null }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<ChickenEngine | null>(null)
   const [mother, setMother] = useState<ChickenEngine | null>(null)
@@ -212,7 +212,7 @@ export function ChickenLayer({ dropIn = true, onEngine, groundHeight = CHICKEN_G
 
   return (
     <>
-      {showTouch && <TouchControls set={set} bottom={controlsBottom} front={controlsFront} recording={!!recording} />}
+      {showTouch && recording?.mode !== "test" && <TouchControls set={set} bottom={controlsBottom} front={controlsFront} recording={!!recording} />}
       {editing && <TouchLayoutBar />}
       <div ref={hostRef} data-patio-actors data-patio-player="p1" className="pointer-events-none fixed inset-0 z-[200]" />
       <ChickFlock lead={mother} groundHeight={groundHeight} engines={chickEngines ?? ownChicks} fixedScale={fixedScale} spawnKey={chickKey} />

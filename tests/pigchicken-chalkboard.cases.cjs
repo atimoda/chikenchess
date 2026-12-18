@@ -72,7 +72,7 @@ test('the editable factory ghost scripts reproduce every stretch of the original
       assert.ok(s > 0, id)
       for (const k of keys.split('+').filter(Boolean)) assert.ok(C.DEMO_ACTIONS.includes(k), `${id}: ${k}`)
       let actions
-      while (play.elapsed < time + s / 2) actions = play.advance(0.01, true, false)
+      while (play.elapsed < time + s / 2) actions = play.advance(0.01, true)
       assert.deepEqual(actions, Object.fromEntries(keys.split('+').filter(Boolean).map(key => [key, true])), id)
       time += s
     }
@@ -88,7 +88,7 @@ test('ghost steps preserve held actions and play a tap with both edges even acro
     { seconds: 0.01, inputs: [{ action: 'jump', mode: 'tap' }] },
     { seconds: 0.01, inputs: [{ action: 'right', mode: 'release' }] },
   ] })
-  const tick = () => play.advance(1 / 30, true, false)
+  const tick = () => play.advance(1 / 30, true)
   assert.deepEqual(Array.from({ length: 8 }, tick), [
     { right: true, jump: true }, { right: true }, { right: true, jump: true }, { right: true },
     { right: true, jump: true }, { right: true }, {}, {},
@@ -115,25 +115,39 @@ test('movement recording converts changes into timed steps and preserves equippe
   assert.equal(ghost.item, 'flute')
   assert.equal(Ghosts.normalizeGhost({ ...ghost, item: 'wing' }).item, undefined)
   const playback = Ghosts.createGhostPlayback(ghost)
-  playback.advance(0.25, true, false)
-  assert.deepEqual(playback.advance(0.2, true, false), { right: true, jump: true })
-  assert.deepEqual(playback.advance(0.1, true, false), { right: true, fire: true })
+  playback.advance(0.25, true)
+  assert.deepEqual(playback.advance(0.2, true), { right: true, jump: true })
+  assert.deepEqual(playback.advance(0.1, true), { right: true, fire: true })
   assert.equal(playback.aim, 35)
-  assert.deepEqual(playback.advance(0.15, true, false), { right: true })
+  assert.deepEqual(playback.advance(0.15, true), { right: true })
   assert.equal(playback.aim, undefined)
 })
 
-test('the neutral Brood jump waits for ground and releases platform Up with Jump', () => {
+test('the neutral Brood jump waits for ground and releases the scripted Up with Jump', () => {
   const play = Ghosts.createGhostPlayback(Ghosts.resolveGhost(undefined, 'shocking'))
-  for (let i = 0; i < 30; i++) assert.deepEqual(play.advance(0.03, false, true), {})
+  for (let i = 0; i < 30; i++) assert.deepEqual(play.advance(0.03, false), {})
   assert.equal(play.elapsed, 0)
   const at = time => {
     let actions
-    while (play.elapsed < time) actions = play.advance(0.02, true, true)
+    while (play.elapsed < time) actions = play.advance(0.02, true)
     return actions
   }
   assert.deepEqual(at(0.9), { down: true, jump: true, up: true })
   assert.deepEqual(at(1.5), { down: true })
+})
+
+test('a saved platform checkbox becomes editable Up events and keeps manual Up after the jump', () => {
+  const old = { ...Ghosts.newGhost(), name: 'Pulo', platformUp: true, steps: [
+    { seconds: 0.5, inputs: [{ action: 'down', mode: 'press' }, { action: 'jump', mode: 'press' }] },
+    { seconds: 0.2, inputs: [{ action: 'jump', mode: 'release' }] },
+    { seconds: 0.5, inputs: [{ action: 'up', mode: 'press' }, { action: 'jump', mode: 'press' }] },
+    { seconds: 0.2, inputs: [{ action: 'jump', mode: 'release' }] },
+    { seconds: 0.2, inputs: [{ action: 'up', mode: 'release' }] },
+  ] }
+  const { steps, ...fields } = Ghosts.normalizeGhost(old)
+  assert.ok(!('platformUp' in fields))
+  assert.deepEqual(steps.map(step => step.inputs.find(input => input.action === 'up')?.mode),
+    ['press', 'release', 'press', undefined, 'release'])
 })
 
 test('a Pátio shares its saved ghosts between Texto and Lousa, including edits and deletions', () => {

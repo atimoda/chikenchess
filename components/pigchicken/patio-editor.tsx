@@ -5,7 +5,7 @@
 // Square corners resize and round corners turn. The toolbar applies shared actions to the selection.
 // The game keeps running underneath: the keyboard moves her, and a click on empty space still shoots (with
 // something selected, the first click there only clears the selection).
-import type { StartGhostRecording } from "@/lib/pigchicken/ghost-recorder"
+import type { StartGhostSession } from "@/lib/pigchicken/ghost-recorder"
 import { StepSelect } from "@/components/ui/step-select"
 import { PatioDisclosure } from "@/components/ui/patio-disclosure"
 import { PatioRange } from "@/components/ui/patio-range"
@@ -160,7 +160,7 @@ export type PanelShortcut = { key: string; label: string; heading?: string; titl
 /** An element's (or a scene's zone's) panel shown as a tab of its own in the docked palette. */
 type ExtraTab = { key: string; label: string; panel: React.ReactNode; onClose: () => void }
 
-export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, soundLayer, onSoundLayer, onSoundLevel, shortcuts = [], active = true, onActive, palette = true, me, signedIn = false, ghostRecording, onGhostRecord }: { ghostRecording?: boolean; onGhostRecord?: StartGhostRecording; layout: PatioLayout; palette?: boolean; screens: number; onChange: Change; onClose: () => void; active?: boolean; onActive?: (on: boolean) => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; soundLayer: number; onSoundLayer: () => void; onSoundLevel?: (percent: number) => void
+export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, soundLayer, onSoundLayer, onSoundLevel, shortcuts = [], active = true, onActive, palette = true, me, signedIn = false, ghostSession, onGhostSession }: { ghostSession?: boolean; onGhostSession?: StartGhostSession; layout: PatioLayout; palette?: boolean; screens: number; onChange: Change; onClose: () => void; active?: boolean; onActive?: (on: boolean) => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; soundLayer: number; onSoundLayer: () => void; onSoundLevel?: (percent: number) => void
   /** the tabs after Elementos and Zonas, each a header panel (Camadas, Grade de blocos, Configurações do Pátio, Câmera de Mira) */
   shortcuts?: PanelShortcut[]
   // who makes a Pátio new from a portal's Destino (the account, or this browser) and whether it may be saved/named
@@ -345,7 +345,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
   useEffect(() => {
     if (!active) return
     const onClipboardKey = (e: KeyboardEvent) => {
-      if (ghostRecording || !(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented || isChickenControlsListening()) return
+      if (ghostSession || !(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented || isChickenControlsListening()) return
       const target = e.target as HTMLElement | null
       if (target?.closest?.('input, textarea, select, [role="dialog"], [role="alertdialog"]') || target?.isContentEditable) return
       if (e.code === "KeyC") {
@@ -363,12 +363,12 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     }
     window.addEventListener("keydown", onClipboardKey, true)
     return () => window.removeEventListener("keydown", onClipboardKey, true)
-  }, [active, currentSelection, duplicate, ghostRecording])
+  }, [active, currentSelection, duplicate, ghostSession])
 
   // keyboard: Esc clears the selection, Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) undo and redo, Del deletes the selection
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (ghostRecording) return
+      if (ghostSession) return
       if (e.code === 'Escape') {
         if (cancelCopy() || placement.cancel()) { e.preventDefault(); return }
         if (draft) { e.preventDefault(); setDraft(null); return }
@@ -388,7 +388,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [back, cancelCopy, currentSelection, forward, remove, select, placement.cancel, draft, ghostRecording])
+  }, [back, cancelCopy, currentSelection, forward, remove, select, placement.cancel, draft, ghostSession])
 
   // with something selected, the first click on empty space only clears the selection (it does not shoot)
   useEffect(() => {
@@ -584,14 +584,14 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
         : selectedTree
           ? <TreePanel key={sel.id} tree={selectedTree} dimensions={sel} worldX={sel.x + sel.w / 2} legacy={sel.kind === "tree" ? undefined : <ElementArt el={sel} />}
             onChange={(tree, step) => update({ ...sel, kind: "tree", params: { tree } }, step && `${sel.id}:${step}`)} onClose={() => setPanel("")} />
-          : <EditPanel key={sel.id} el={sel} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove([sel])} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} backdropScene={backdropScene} matchOn={layout.elements.some(e => e.kind === "matchmanager")}
+          : <EditPanel key={sel.id} el={sel} suspended={ghostSession} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove([sel])} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} backdropScene={backdropScene} matchOn={layout.elements.some(e => e.kind === "matchmanager")}
             portal={sel.kind === "portal" ? { hasPartner: !!portalPartner(sel, layout.elements), me, signedIn } : undefined}
             spawn={isSpawnPortal(sel) && spawnPortals.length > 1 ? {
               chance: spawnChances(spawnPortals)[spawnPortals.findIndex(p => p.id === sel.id)] ?? 0,
               onChance: v => commit({ ...layoutRef.current, elements: setSpawnChance(layoutRef.current.elements, sel.id, v) }, `spawn-chance:${sel.id}`),
             } : undefined}
             freeBlock={isSpawnPortal(sel) && gridOn ? { on: isFreeBlock(sel), last: isFreeBlock(sel) && spawnPortals.filter(isFreeBlock).length <= 1 } : undefined}
-            ghosts={{ catalog: layout.ghosts, onRecord: onGhostRecord && !sel.depth ? (definition, done) => onGhostRecord(sel.id, definition, done) : undefined, onCommit: (id, ghost) => commit(changeLayoutGhost(layoutRef.current, sel.id, id, ghost)) }}
+            ghosts={{ catalog: layout.ghosts, onSession: onGhostSession && !sel.depth ? (definition, mode, done) => onGhostSession(sel.id, definition, mode, done) : undefined, onCommit: (id, ghost) => commit(changeLayoutGhost(layoutRef.current, sel.id, id, ghost)) }}
             gridShape={settings?.mineGrid?.shape ?? defaultMineGrid().shape} />) : null
   const sceneZonePanel = active && soundLayer > 0 && scenePanel !== null && scenePanel < worldScenes(screens) && scenePanel !== templeScene(screens) ? (
         <SceneZonePanel key={scenePanel} scene={scenePanel} zones={layout.settings?.sceneZones} onChange={(zone, step) => setSceneZone(scenePanel, zone, step && `${step}:cena${scenePanel}`)}
@@ -932,7 +932,7 @@ function LayersPanel({ el, onChange, onClose }: { el: LayoutElement; onChange: (
 }
 
 // the Edit panel for elements that do not have their own customizer
-function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn, gridShape, ghosts }: { ghosts: GhostCatalogFields; gridShape: MineShape; matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene }) {
+function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn, gridShape, ghosts, suspended }: { suspended?: boolean; ghosts: GhostCatalogFields; gridShape: MineShape; matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene }) {
   const tr = useT()
   const set = (p: ElementParams, step?: string) => onChange({ ...el, params: { ...el.params, ...p } }, step)
   const [msg, setMsg] = useState(el.params.message ?? "")
@@ -941,7 +941,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
   const endSlider = () => { sliderGesture.current++ }
   const bounce = el.params.trampoline
   return (
-    <FloatingPanel id="patio-edit" overDock aria-label={tr("Editar elemento")} initial={vw => ({ x: Math.max(12, vw - 352), y: 64, w: 340, h: 380 })} minW={260} minH={200} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+    <FloatingPanel id="patio-edit" inert={suspended} overDock aria-label={tr("Editar elemento")} initial={vw => ({ x: Math.max(12, vw - 352), y: 64, w: 340, h: 380 })} minW={260} minH={200} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
       <div data-drag-handle className="mb-2.5 flex shrink-0 items-center gap-2">
         <h2 className="flex-1 text-sm text-white">{tr("Editar · {label}", { label: elementLabel(el) })}</h2>
         {onDelete && el.kind !== "entry" && !el.locked && <button type="button" aria-label={tr("Excluir")} title={tr("Excluir (Del)")} onClick={onDelete} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 hover:border-red-400 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>}
