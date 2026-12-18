@@ -33,6 +33,10 @@ const RECENT = [
         'As galinhas foram renomeadas: Chi Caipira, Chi D\'Angola, Chic Sedosa, Chic Polonesa e Chic Sebright.',
         'Os cartões de Raças não mostram mais “classe Galinha”, “classe Humano” e afins: os títulos das seções já dizem o tipo.',
       ] },
+      { title: 'Pátio · Configurações', items: [
+        'Brilho dos itens agora tem mínimo e máximo. O item brilha no máximo com o boneco em cima dele e vai apagando até o mínimo conforme ele se afasta.',
+        'A nova Distância do brilho define onde o brilho chega ao mínimo. Mais longe que isso, fica no mínimo. Pátios salvos antes mantêm o mesmo brilho em qualquer distância.',
+      ] },
     ],
   },
   {
