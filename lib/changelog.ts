@@ -9,6 +9,9 @@ const RECENT = [
     date: '18/12/2026',
     title: 'Baião Relâmpago, zonas de música e defesa com instrumentos',
     groups: [
+      { title: 'Pátio · Texto e Lousa', items: [
+        'A lista de Fantasmas no Texto e na Lousa fica em ordem alfabética pelo nome exibido.',
+      ] },
       { title: 'Pátio · Fases de notas', items: [
         'Baião Relâmpago chega à Jukebox e à Vitrola com violão, flauta, palmas e um solo de violino depois da pausa.',
         'O baixo acompanha os acordes da faixa desde o primeiro compasso, inclusive ao começar no meio pelo editor.',

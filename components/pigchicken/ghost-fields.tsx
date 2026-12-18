@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Pencil, Trash2, X } from "lucide-react"
 import { StepSelect } from "@/components/ui/step-select"
 import { CHICKEN_ACTIONS } from "@/lib/chicken/controls"
 import { LOOK_ART } from "@/lib/chicken/look-art"
-import { useT } from "@/lib/i18n"
+import { useLocale, useT } from "@/lib/i18n"
 import { CHALK_TEXT_MAX, TRAINING_DEMOS, chalkboardForDemo, isDemoId, type ChalkboardParams, type GhostId } from "@/lib/pigchicken/chalkboard"
 import type { GhostSessionMode } from "@/lib/pigchicken/ghost-recorder"
 import { DEFAULT_ITEMS, type ItemId } from "@/lib/pigchicken/items"
@@ -29,8 +29,13 @@ export function GhostFields({ board, catalog, onChange, onCommit, onSession }: G
   onChange: (board: ChalkboardParams) => void
 }) {
   const tr = useT()
+  const locale = useLocale()
   const [editing, setEditing] = useState<GhostId | typeof CREATE_GHOST | null>(null)
-  const ids = ghostIds(catalog)
+  const collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true })
+  const options = ghostIds(catalog).map(id => {
+    const name = resolveGhost(catalog, id)!.name
+    return { id, label: isDemoId(id) && name === TRAINING_DEMOS[id].label ? tr(name) : name }
+  }).sort((a, b) => collator.compare(a.label, b.label))
   const selected = resolveGhost(catalog, board.demo)
   const current = selected ? board.demo : ""
   const initial = editing && editing !== CREATE_GHOST ? resolveGhost(catalog, editing) : undefined
@@ -50,10 +55,7 @@ export function GhostFields({ board, catalog, onChange, onCommit, onSession }: G
           }
         }}>
           <option value="">{tr("Nenhum")}</option>
-          {ids.map(id => {
-            const name = resolveGhost(catalog, id)!.name
-            return <option key={id} value={id}>{isDemoId(id) && name === TRAINING_DEMOS[id].label ? tr(name) : name}</option>
-          })}
+          {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           <option value={CREATE_GHOST} data-skip>{tr("Criar um novo")}</option>
         </StepSelect>
         <button type="button" className={`${ICON} border border-white/15`} disabled={!current}
