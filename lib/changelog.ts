@@ -19,6 +19,9 @@ const RECENT = [
         'Arraste um elemento da seleção para mover o grupo junto. Tranque um elemento da frente para selecionar o primeiro destrancado atrás dele.',
         'Arraste as alças redondas por fora dos cantos para girar de 1° em 1°. Use Cmd+C e Cmd+V (ou Ctrl+C e Ctrl+V) para copiar e colar elementos com um pequeno deslocamento.',
       ] },
+      { title: 'Movimento da galinha', items: [
+        'Na parede, o pulo chocando sai ao soltar Pular, inclusive ao apontar para cima ou para baixo. Ao apontar para fora, ajuste o impulso horizontal extra em Personagem → Combinações. O padrão é 300 px/s.',
+      ] },
       { title: 'Pátio · Treino', items: [
         'A paleta do Texto e da Lousa tem atalhos para inserir as quatro direções dos analógicos esquerdo e direito do gamepad.',
         'No Texto e na Lousa, use o lápis ao lado de Fantasma para editar um movimento ou escolha Criar um novo no fim da lista. Dê um nome, escolha a raça e monte uma sequência de apertos, solturas e cliques. Os fantasmas ficam disponíveis nas placas do mesmo Pátio.',

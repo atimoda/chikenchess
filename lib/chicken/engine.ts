@@ -627,7 +627,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     held.add(tok)
   }
   const onKeyUp = (e: KeyboardEvent) => { held.delete('Key:' + e.code); shifts.delete(e.code) }
-  const onBlur = () => { goal = null; tap = null; superPreparing = false; pressed.clear(); virtTapped.clear(); held.clear(); shifts.clear(); Object.keys(virt).forEach(k => { virt[k as ChickenAction] = false }) }
+  const onBlur = () => { goal = null; tap = null; cancelJumpPreparation(); pressed.clear(); virtTapped.clear(); held.clear(); shifts.clear(); Object.keys(virt).forEach(k => { virt[k as ChickenAction] = false }) }
   let pointer: { x: number; y: number } | null = null
   const onPointerMove = (e: PointerEvent) => { pointer = { x: e.clientX, y: stageY(e.clientY) }; moveDrag(e) }
   window.addEventListener('keydown', onKeyDown)
@@ -758,8 +758,12 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let superPreparing = false
   let prepTime = 0, kickTime = 0
   let kickExtension: JumpExtension = 'stretch'
-  function resetJumpPose() {
+  function cancelJumpPreparation() {
     superPreparing = false
+    if (S.cl?.shock) S.cl.shock = false
+  }
+  function resetJumpPose() {
+    cancelJumpPreparation()
     prepTime = kickTime = 0
   }
   // the damage she took since she grabbed the surface she is on (grab-damage.ts); letting go clears it
@@ -828,19 +832,6 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       S.shocking = false; jumpPressed = Dk; shockLaunch = Dk
       if (S.shockFromGround) { groundRelease = Dk; S.shockFromGround = false }
     }
-    // the shocking jump prepared on a wall (clingStep, Brood + Jump with the direction away from it): letting go of
-    // Jump with Brood held launches it off the wall like one from the ground, toward the direction held; letting go
-    // of Brood first cancels it
-    let wallShockN = 0
-    if (S.cl?.shock && !S.held) {
-      if (!Dk) S.cl.shock = false
-      else if (!J) {
-        const c = S.cl, jy = Math.min(groundY, c.py + 30 * R.scale)
-        wallShockN = Math.sign(c.n[0]) || 1
-        fallFrom(stepOff(c.px, c.n[0], 40, jy), jy, 0, 0)
-        jumpPressed = true; groundRelease = true; shockLaunch = true
-      }
-    }
     if (S.shocking && !S.grounded && !S.shockFromGround && J && Dk) {
       const charge = advanceShockingAirCharge(shockingAirElapsed, shockingAirLimitApplied, dt, R.shockingAirChargeTime, R.shockingAirAfterTimeMultiplier)
       shockingAirElapsed = charge.elapsed
@@ -874,6 +865,18 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     S.lastInputDir = inputDir
     const against = inputDir !== 0 && S.turnDir === inputDir && S.turnFace === -inputDir && nowS - S.turnT < SWITCH_GRACE
     if (S.held) { S.shockRise = false; heldStep(dt); return }
+    // Release while holding Brood to launch with the current direction. Losing the wall or releasing Brood cancels.
+    let wallShockN = 0
+    if (S.cl?.shock) {
+      const c = S.cl
+      if (!Dk || !canCling() || !segById(c.id)) c.shock = false
+      else if (!J) {
+        const jy = Math.min(groundY, c.py + 30 * R.scale)
+        wallShockN = Math.sign(c.n[0])
+        fallFrom(stepOff(c.px, c.n[0], 40, jy), jy, 0, 0)
+        jumpPressed = true; groundRelease = true; shockLaunch = true
+      }
+    }
     // grabbed, Brood broods on the surface (cling-brood.ts); only Down/Crouch is the way down
     if (S.cl) { S.shockRise = false; clingStep(dt, dir, U, C, jumpPressed, RUN, against, Dk && !C && !U, D); return }
     grabDamage = 0; S.clBrood = false
@@ -1059,8 +1062,11 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         const direction = stick ? magnetVector({ x: stick.x * stick.mag, y: stick.y * stick.mag }, controls.analog.magnetDeg) : { x: inputDir, y: (downDirection ? 1 : 0) - (U ? 1 : 0) }
         const impulse = directionalJumpImpulse(direction, boost, R.broodJumpVerticalBoost)
         S.airBoost = impulse.x
-        // off a wall, never back into it
-        if (wallShockN && S.airBoost * wallShockN < 0) S.airBoost = 0
+        // The wall adds to the horizontal component only when aiming out from the grip.
+        if (wallShockN) {
+          const outward = Math.max(0, direction.x * wallShockN)
+          S.airBoost = wallShockN * (Math.max(0, impulse.x * wallShockN) + outward * Math.max(0, R.wallBroodJumpBoost))
+        }
         S.vy += impulse.y
       } else S.airBoost = (dir !== 0 ? dir * R.jumpPush : 0) + hd * boost
       if (!fromGround && D) { S.airBoost *= airChargeMultiplier; S.vy *= airChargeMultiplier }
@@ -1116,7 +1122,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
 
     if (S.grounded && !S.sliding && (!brooding || broodWalking) && !crouching && dir !== 0) stepUp()
     // walking to a clicked spot never grabs the screen walls; holding Up for it, only the walls on the way (autoWalkGrabs)
-    if (!S.shocking && tryCling(auto ? 0 : dir, U, upPressed, auto && goal?.hold === 'up' ? dir : 0)) return
+    if (!S.shocking && tryCling(auto ? 0 : dir, U, upPressed && !wallShockN, auto && goal?.hold === 'up' ? dir : 0)) return
     const speed = Math.abs(S.vx) * movementFactor()
     // Correr held standing still crouches her too (motion-state.ts): only her state, by the speed she ends the frame
     // with. Nothing above goes by it: a direction gets her up into the run with its own start impulse, and getting up
@@ -1722,16 +1728,18 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // (side-switch.ts) Brood + Jump is the other face of the same line; hanging with Up, it is the box's other side
     // preparing the shocking jump off the wall: she holds still, in the preparation's pose (step() launches or cancels)
     if (c.shock) { S.vx = 0; clingPose(dt, U, Dn, true); return }
-    const sw = !jumpPressed ? null : hanging ? hangSwitch({ brood, up: U, down: Dn, against }) : wallSwitch({ brood, dir, toward: dir * c.n[0] < 0 })
+    const toward = dir * c.n[0] < 0
+    const down = Dn || (!hanging && held.has('Key:ArrowDown'))
+    const sw = !jumpPressed ? null : hanging ? hangSwitch({ brood, up: U, down, against }) : wallSwitch({ brood, dir, toward, up: U, down })
     // a wall that leads to another room: Brood + Jump, or Jump with the direction into it (never a diagonal)
-    const intoWall = jumpPressed && crossDirection({ hanging, dir, toward: dir * c.n[0] < 0, up: U, down: Dn })
-    if (jumpPressed && (((broodFlip || intoWall) && crossWall(sg, c.n, c.px, c.py)) || (sw === 'box' && switchSide(sg)) || (sw === 'face' && switchFace(sg)))) {
+    const through = (broodFlip && !down) || crossDirection({ hanging, dir, toward, up: U, down })
+    if (jumpPressed && ((through && crossWall(sg, c.n, c.px, c.py)) || (sw === 'box' && switchSide(sg)) || (sw === 'face' && switchFace(sg)))) {
       if (S.cl) clingPose(dt, U, Dn, brood)
       else { S.state = 'idle'; animate(dt, 'idle', false, 0) }
       return
     }
     // (a wall that leads to another room took her through first)
-    if (sw === 'shock') { c.shock = true; S.vx = 0; clingPose(dt, U, Dn, true); return }
+    if (!hanging && jumpPressed && brood) { c.shock = true; S.vx = 0; clingPose(dt, U, Dn, true); return }
     // hanging upside down from a ceiling: Jump lets go and she falls upright
     if (hanging && jumpPressed) {
       letGo(0, 120)
@@ -3124,7 +3132,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       goal = null
       devices = next ? [...next] : null
       rebind()
-      superPreparing = false; virtTapped.clear()
+      cancelJumpPreparation(); virtTapped.clear()
       held.clear(); pressed.clear(); gameTaps.clear(); pad = {}
     },
     getDevices: () => devices,
@@ -3133,7 +3141,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       ownArt = next
       paintLook(ownLook ?? config.look)
     },
-    setBot(read) { superPreparing = false; bot = read; botNow = {}; held.clear(); pressed.clear(); goal = null },
+    setBot(read) { cancelJumpPreparation(); bot = read; botNow = {}; held.clear(); pressed.clear(); goal = null },
     setSpecies(next) {
       if ((next ?? 'chicken') === (species ?? 'chicken')) return
       species = next

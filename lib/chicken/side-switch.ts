@@ -9,8 +9,7 @@
 // (Down standing on it, Up hanging from it), and the gestures without Brood that already were: Jump against her
 // look (standing or hanging), Jump with Up hanging, Jump toward the wall on a side.
 // The hard colliders have one side only: no switch at all (the engine never asks for them).
-// On a wall, Brood + Jump with the direction that points away from it is no switch: it prepares a shocking jump off
-// the wall ('shock'), on any wall, hard or not. Letting go of Jump launches it; letting go of Brood first cancels it.
+// On a wall, Brood + Jump aimed outward, up or down prepares a shocking jump off the wall instead of switching.
 export type SideSwitch = 'face' | 'box' | null
 type Keys = { brood: boolean; up: boolean; down: boolean }
 
@@ -28,8 +27,8 @@ export function hangSwitch(k: Keys & { against: boolean }): SideSwitch {
 }
 
 // clinging to a wall. dir: left/right held (-1, 0, 1); toward: that direction points into the wall
-export function wallSwitch(k: { brood: boolean; dir: number; toward: boolean }): SideSwitch | 'shock' {
-  // (away from the wall without Brood it is the wall jump)
+export function wallSwitch(k: { brood: boolean; dir: number; toward: boolean; up?: boolean; down?: boolean }): SideSwitch | 'shock' {
+  if (k.brood && (k.up || k.down)) return 'shock'
   if (k.dir !== 0) return k.toward ? 'box' : k.brood ? 'shock' : null
   return k.brood ? 'face' : null
 }

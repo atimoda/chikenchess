@@ -85,6 +85,7 @@ export const CHICKEN_PARAMS = {
   crouchRunSpeed: 1.6,
   crouchJumpBoost: 0,
   broodJumpBoost: 255,
+  wallBroodJumpBoost: 300,
   airBroodJumpBoost: 570,
   broodJumpVerticalBoost: 570,
   shockingGroundStop: 100,
@@ -191,7 +192,7 @@ export const CHICKEN_PARAMS = {
 
 export type ChickenParams = typeof CHICKEN_PARAMS
 
-export const CHICKEN_PX_PARAMS: (keyof ChickenParams)[] = ['walkSpeed', 'acceleration', 'deceleration', 'jumpPush', 'climbSpeed', 'maxSpeed', 'runBoost', 'slideFriction', 'slideMinSpeed', 'jumpHeight', 'gravity', 'terminalVelocity', 'crouchJumpBoost', 'broodJumpBoost', 'airBroodJumpBoost', 'broodJumpVerticalBoost', 'runBroodJumpBoost', 'airRunBroodJumpBoost', 'crouchRunJumpBoost', 'crouchRunBroodJumpBoost']
+export const CHICKEN_PX_PARAMS: (keyof ChickenParams)[] = ['walkSpeed', 'acceleration', 'deceleration', 'jumpPush', 'climbSpeed', 'maxSpeed', 'runBoost', 'slideFriction', 'slideMinSpeed', 'jumpHeight', 'gravity', 'terminalVelocity', 'crouchJumpBoost', 'broodJumpBoost', 'wallBroodJumpBoost', 'airBroodJumpBoost', 'broodJumpVerticalBoost', 'runBroodJumpBoost', 'airRunBroodJumpBoost', 'crouchRunJumpBoost', 'crouchRunBroodJumpBoost']
 
 // Cluck samples in public/audio/chicken, by type (the ones switched on in the class)
 export const CHICKEN_CLUCKS: Record<string, string[]> = {

@@ -28,15 +28,19 @@ test('hanging: Brood + Jump is the other face, Up or a direction against her loo
   assert.equal(hangSwitch(keys('brood down')), null)
 })
 
-test('on a wall: Brood + Jump without left/right is the other face, toward the wall the other side of the box, away from it the shocking jump', () => {
-  assert.equal(wallSwitch({ brood: true, dir: 0, toward: false }), 'face')
-  assert.equal(wallSwitch({ brood: false, dir: 1, toward: true }), 'box')
-  assert.equal(wallSwitch({ brood: true, dir: -1, toward: true }), 'box')
-  // away from the wall: with Brood the shocking jump is prepared, without it it is the wall jump; so is a plain Jump
-  assert.equal(wallSwitch({ brood: true, dir: 1, toward: false }), 'shock')
-  assert.equal(wallSwitch({ brood: true, dir: -1, toward: false }), 'shock')
-  assert.equal(wallSwitch({ brood: false, dir: -1, toward: false }), null)
-  assert.equal(wallSwitch({ brood: false, dir: 0, toward: false }), null)
+test('on a wall, vertical or outward Brood jumps leave the side-switch gestures available', () => {
+  const wall = (s, dir, toward = false) => wallSwitch({ ...keys(s), dir, toward })
+  assert.equal(wall('brood', 0), 'face')
+  assert.equal(wall('', 1, true), 'box')
+  assert.equal(wall('brood', -1, true), 'box')
+  for (const dir of [-1, 0, 1]) {
+    assert.equal(wall('brood up', dir, dir < 0), 'shock')
+    assert.equal(wall('brood down', dir, dir < 0), 'shock')
+  }
+  assert.equal(wall('brood', 1), 'shock')
+  assert.equal(wall('brood', -1), 'shock')
+  assert.equal(wall('', -1), null)
+  assert.equal(wall('', 0), null)
 })
 
 test('a wall of the Grade de blocos with a room behind it: Jump with the direction into it goes through, never a diagonal', () => {

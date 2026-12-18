@@ -30,7 +30,7 @@ export const BODY_MOVES = {
   jump: move(msg('Pulo'), ...jump, ...air),
   airJump: move(msg('Pulo no ar'), 'airJumps', 'jumpDecay', 'stableJump', ...jump, ...air),
   superJump: move(msg('Super pulo'), 'superJump', 'crouchJumpBoost', 'crouchRunJumpBoost', 'crouchDepth', ...jump),
-  broodJump: move(msg('Pulo chocando'), 'broodJumpBoost', 'broodJumpVerticalBoost', 'runBroodJumpBoost', 'crouchRunBroodJumpBoost', 'shockingGroundStop', 'shockingBodyDepth', 'shockingLegBend', 'broodDepth', 'broodJumpFlaps', 'jumpFlapRate', 'jumpHeight', 'gravity'),
+  broodJump: move(msg('Pulo chocando'), 'broodJumpBoost', 'wallBroodJumpBoost', 'broodJumpVerticalBoost', 'runBroodJumpBoost', 'crouchRunBroodJumpBoost', 'shockingGroundStop', 'shockingBodyDepth', 'shockingLegBend', 'broodDepth', 'broodJumpFlaps', 'jumpFlapRate', 'jumpHeight', 'gravity'),
   airBroodJump: move(msg('Pulo chocando no ar'), 'airBroodJumpBoost', 'airRunBroodJumpBoost', 'broodJumpVerticalBoost', 'shockingAirStop', 'shockingAirMaxMultiplier', 'shockingAirChargeTime', 'shockingAirAfterTimeMultiplier', 'shockingAirKneeBend', 'shockingAirFlapRate', 'broodJumpFlaps', 'airJumps'),
   fly: move(msg('Voo'), 'flyFallDivisor', 'flyUpFallAtten', 'flyDownFallAtten', 'flapRate', 'gravity', ...air),
   fastFall: move(msg('Queda rápida'), 'fastFall', 'fallSideSpeed', 'gravity', ...air),

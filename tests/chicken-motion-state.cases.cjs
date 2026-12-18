@@ -91,6 +91,90 @@ function jumpEngine(t, options = {}) {
   return { engine, tick, key: engine.setVirtual, transforms }
 }
 
+function grabJumpWall(t, side, floating) {
+  const { engine, tick, key } = jumpEngine(t)
+  const { groundY } = engine.getMotionState()
+  const left = 600, right = 1000
+  if (floating) {
+    const el = { dataset: { chickenId: 'test-wall', chickenNearby: '' } }
+    const rect = { left, right, top: groundY - 420, bottom: groundY, width: right - left, height: 420 }
+    t.mock.method(loadTs('lib/chicken/platform-geometry.ts'), 'chickenPlatformRects', () => [{ el, rect }])
+  } else engine.setBounds({ lo: left, hi: right })
+  const wallX = side === 'left' ? left : right
+  const sideOfWall = side === 'left' ? -1 : 1
+  const reset = () => {
+    for (const action of ['left', 'right', 'down', 'crouch', 'up', 'jump']) key(action, false)
+    engine.placeAt(wallX + sideOfWall * (floating ? 18 : -21), groundY - 150, 1)
+    key('up', true)
+    assert.equal(tick().state, 'cling')
+    key('up', false)
+    key('down', true)
+    assert.equal(tick().state, 'cling')
+  }
+  reset()
+  return { tick, key, reset }
+}
+
+for (const floating of [false, true]) test('a ' + (floating ? 'floating' : 'hard') + ' wall holds both vertical Brood jumps until Jump is released', t => {
+  const { tick, key, reset } = grabJumpWall(t, 'left', floating)
+  const launch = direction => {
+    key(direction, true)
+    key('jump', true)
+    const held = tick(6)
+    assert.equal(held.state, 'cling')
+    assert.equal(held.networkAnimation, 'shockingPrepare')
+    assert.equal(held.vx, 0)
+    key('jump', false)
+    const released = tick()
+    assert.notEqual(released.state, 'cling')
+    assert.equal(released.vx, 0)
+    assert.equal(tick(4).networkAnimation, 'shockingSpread')
+    return released.vy
+  }
+  const up = launch('up')
+  reset()
+  assert.ok(up < launch('crouch'), 'the selected vertical impulse is decided on release')
+  reset()
+  key('up', true); key('jump', true)
+  assert.equal(tick().networkAnimation, 'shockingPrepare')
+  key('down', false)
+  assert.equal(tick().state, 'cling')
+  key('jump', false)
+  assert.equal(tick().state, 'cling', 'letting go of Brood cancels the launch')
+  reset()
+  key('crouch', true); key('jump', true)
+  assert.equal(tick().networkAnimation, 'shockingPrepare')
+  key('crouch', false); key('up', true); key('jump', false)
+  assert.notEqual(tick().state, 'cling', 'pressing Up on the release aims the jump instead of grabbing the same wall')
+})
+
+for (const side of ['left', 'right']) test('horizontal boost is added only outward from the ' + side + ' wall on release', t => {
+  const { defaultChickenConfig, normalizeChickenConfig, setChickenConfigPreview } = loadTs('lib/chicken/config.ts')
+  const c = defaultChickenConfig()
+  assert.equal(normalizeChickenConfig({ params: {} }).params.wallBroodJumpBoost, 300)
+  const { tick, key, reset } = grabJumpWall(t, side, false)
+  t.after(() => setChickenConfigPreview(null))
+  const outward = side === 'left' ? 'right' : 'left'
+  const inward = side === 'left' ? 'left' : 'right'
+  const launch = direction => {
+    key('up', true); key('jump', true)
+    assert.equal(tick().networkAnimation, 'shockingPrepare')
+    key('up', false); key(direction, true)
+    assert.equal(tick().vx, 0)
+    key('jump', false)
+    return tick()
+  }
+  const boosted = launch(outward)
+  c.params.wallBroodJumpBoost = 0
+  setChickenConfigPreview(c)
+  reset()
+  const base = launch(outward)
+  assert.ok(Math.abs(Math.abs(boosted.vx) - Math.abs(base.vx) - 300) < .01)
+  assert.ok(Math.abs(boosted.vy - base.vy) < .01)
+  reset()
+  assert.equal(launch(inward).vx, 0)
+})
+
 test('a camera rebase moves the drawn rig immediately without accumulating across renders', t => {
   const { engine, tick, transforms } = jumpEngine(t)
   const initial = engine.getMotionState()

@@ -27,6 +27,7 @@ export const CHICK_FACTORS: Partial<Record<NumKey, number>> = {
   jumpDecay: 0.7,
   // combinações de pulo (chocando, correndo): a fraction of the chicken's push
   broodJumpBoost: 0.3,
+  wallBroodJumpBoost: 0.3,
   airBroodJumpBoost: 0.25,
   broodJumpVerticalBoost: 0.3,
   runBroodJumpBoost: 0.3,
