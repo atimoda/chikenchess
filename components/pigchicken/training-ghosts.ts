@@ -8,7 +8,7 @@ import { GHOST_ACTIONS, createGhostPlayback, resolveGhost, type GhostCatalog, ty
 import type { GhostSession } from "@/lib/pigchicken/ghost-recorder"
 import { setGhostRoom } from "@/lib/pigchicken/house-rooms-store"
 import { elementRoom, houseRooms, roomShotWalls, type HouseRoom } from "@/lib/pigchicken/house-rooms"
-import { isChalkElement, layoutFloorBelow, type LayoutElement } from "@/lib/pigchicken/layout"
+import { layoutFloorBelow, type LayoutElement } from "@/lib/pigchicken/layout"
 import type { Zone } from "@/lib/pigchicken/music"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
 import { stageHeight, stageTop, stageWidth, stageY } from "@/lib/stage-size"
@@ -140,7 +140,7 @@ export function createTrainingGhosts(host: HTMLElement, out: MusicOut) {
       const request = f.session
       if (session?.request !== request) stopSession()
       if (request) {
-        const el = f.elements.find(e => e.id === request.sourceId && isChalkElement(e.kind) && !!e.params.chalkboard && !e.depth)
+        const el = f.elements.find(e => e.id === request.sourceId && e.kind === "chalkboard" && !!e.params.chalkboard && !e.depth)
         if (!el) request.finish(false)
         else {
           const room = roomById.get(elementRoom(rooms, el) ?? "") ?? null
@@ -165,7 +165,7 @@ export function createTrainingGhosts(host: HTMLElement, out: MusicOut) {
       }
       const live = new Set<string>()
       for (const el of f.elements) {
-        const b = isChalkElement(el.kind) ? el.params.chalkboard : undefined
+        const b = el.kind === "chalkboard" ? el.params.chalkboard : undefined
         if (!b?.demo || el.depth) continue
         const definition = resolveGhost(f.catalog, b.demo)
         if (!definition) continue

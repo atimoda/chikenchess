@@ -4,7 +4,7 @@
 // A thing in a parallax depth of its own carries its depth, so the line moves with it as the wires do. Pure: no DOM.
 import { houseRoof } from './houses'
 import { oldTreePerches } from './old-trees'
-import { elementCorners, type ElementKind, type LayoutElement } from './layout'
+import { elementCorners, isBareText, type ElementKind, type LayoutElement } from './layout'
 import { treeGeometry, type TreePoint } from './trees'
 import type { PerchLine, PerchPlace } from './bird-perch'
 import { WORLD_GROUND_Y } from './world'
@@ -82,7 +82,8 @@ export function perchLines(elements: readonly El[]): PerchLine[] {
       }
     } else {
       const share = OBJECTS[el.kind]
-      if (share === undefined) continue
+      // a Texto (a board with Exibir quadro off) has no top to sit on
+      if (share === undefined || isBareText(el)) continue
       const half = (el.w * share) / 200, cx = el.x + el.w / 2
       add('object', [cx - half, el.y], [cx + half, el.y])
     }

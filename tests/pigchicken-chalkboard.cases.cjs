@@ -34,24 +34,31 @@ test('a Quadro de lousa keeps its text, its move and the ghost\'s place through 
   assert.equal(L.normalizeElement({ ...raw, params: { chalkboard: { demo: 'teleport' } } }).params.chalkboard.demo, '')
 })
 
-test('Texto shares Quadro de lousa parameters, limits and non-decor behaviour without a frame', () => {
-  const el = L.createElement('text', 500, 400)
-  assert.equal(el.kind, 'text')
-  assert.equal(el.layer, 'back')
-  assert.equal(el.solid, false)
-  assert.equal(L.isChalkElement(el.kind), true)
-  assert.equal(L.isChalkElement('chalkboard'), true)
-  assert.equal(L.isChalkElement('house'), false)
+test('Texto is a Quadro de lousa with Exibir quadro off, and the old Texto element opens as one', () => {
+  const el = L.createElement('chalkboard', 500, 400, { chalkboard: C.defaultChalkboard(false) })
+  assert.equal(el.kind, 'chalkboard')
+  assert.equal(el.params.chalkboard.frame, false)
+  assert.equal(L.isBareText(el), true)
+  assert.equal(L.isBareText(L.createElement('chalkboard', 500, 400)), false)
+  assert.equal(L.createElement('chalkboard', 500, 400).params.chalkboard.frame, true)
   assert.equal(L.isDecorOnly(el), false)
-  assert.deepEqual(el.params.chalkboard, C.defaultChalkboard())
-  const raw = { ...el, params: { chalkboard: { text: 'Olá [SPACE]', demo: 'jump', ghostX: 40, ghostY: -20, reach: 600 } } }
-  const back = L.normalizeElement(JSON.parse(JSON.stringify(raw)))
-  assert.equal(back.kind, 'text')
-  assert.equal(back.params.chalkboard.text, 'Olá [SPACE]')
-  assert.equal(back.params.chalkboard.demo, 'jump')
-  assert.equal(back.params.chalkboard.ghostX, 40)
-  assert.equal(back.params.chalkboard.ghostY, -20)
-  assert.equal(back.params.chalkboard.reach, 600)
+  assert.equal(L.ELEMENT_KINDS.includes('text'), false)
+  // Exibir quadro goes both ways and is kept through saving
+  const framed = L.normalizeElement(JSON.parse(JSON.stringify({ ...el, params: { chalkboard: { ...el.params.chalkboard, frame: true } } })))
+  assert.equal(framed.params.chalkboard.frame, true)
+  assert.equal(L.normalizeElement(JSON.parse(JSON.stringify(el))).params.chalkboard.frame, false)
+  // a board saved before Exibir quadro existed shows its board
+  assert.equal(C.normalizeChalkboard({ text: 'Oi' }).frame, true)
+  // a Texto saved as an element of its own: the same id, place, text and ghost, as a board with no frame
+  const old = { id: 'text-abc', kind: 'text', x: 10, y: 20, w: 300, h: 140, layer: 'front', params: { chalkboard: { text: 'Olá [SPACE]', demo: 'jump', ghostX: 40, ghostY: -20, reach: 600 } } }
+  const back = L.normalizeElement(old)
+  assert.equal(back.kind, 'chalkboard')
+  assert.equal(back.id, 'text-abc')
+  assert.deepEqual([back.x, back.y, back.w, back.h, back.layer], [10, 20, 300, 140, 'front'])
+  assert.deepEqual(back.params.chalkboard, { text: 'Olá [SPACE]', frame: false, demo: 'jump', ghostX: 40, ghostY: -20, reach: 600 })
+  assert.equal(L.normalizeElement({ ...old, params: {} }).params.chalkboard.frame, false)
+  const layout = L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [old] })
+  assert.equal(layout.elements.find(e => e.id === 'text-abc').kind, 'chalkboard')
 })
 
 test('picking a move writes its buttons on a board that has no text of its own', () => {
@@ -152,7 +159,7 @@ test('a saved platform checkbox becomes editable Up events and keeps manual Up a
 
 test('a Pátio shares its saved ghosts between Texto and Lousa, including edits and deletions', () => {
   const base = L.emptyLayout()
-  const text = L.createElement('text', 500, 400)
+  const text = L.createElement('chalkboard', 500, 400, { chalkboard: C.defaultChalkboard(false) })
   const chalk = L.createElement('chalkboard', 600, 400, { chalkboard: { ...C.defaultChalkboard(), text: 'Meu texto' } })
   base.elements.push(text, chalk)
   const id = 'ghost-teste'

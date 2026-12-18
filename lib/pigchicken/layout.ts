@@ -88,7 +88,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'text', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'swing', 'seesaw', 'slide', 'monkeybars'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'swing', 'seesaw', 'slide', 'monkeybars'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -250,10 +250,9 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   // the guitar hero mode anywhere: the Jukebox and the Vitrola let her pick a song and play it; the Gongo presses
   // Tocar on the one of its zone after its strikes
   gong: { label: msg('Gongo'), group: 'Música', ...GONG_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: GONG_BOX.w, minH: GONG_BOX.h },
-  // a green chalkboard with a text in chalk; its ghost chicken shows a move while a player is near (chalkboard.ts)
+  // a green chalkboard with a text in chalk; its ghost chicken shows a move while a player is near (chalkboard.ts).
+  // With Exibir quadro off it is the palette's Texto: the same text in chalk, with no wooden frame or board behind it
   chalkboard: { label: msg('Quadro de lousa'), group: 'Treino', w: 420, h: 260, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 120, minH: 80 },
-  // the same text in chalk (and optional ghost chicken), with no wooden frame or board behind it
-  text: { label: msg('Texto'), group: 'Treino', w: 420, h: 260, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 120, minH: 80 },
   jukebox: { label: msg('Jukebox'), group: 'Música', ...JUKEBOX_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: JUKEBOX_BOX.w, minH: JUKEBOX_BOX.h },
   vitrola: { label: msg('Vitrola toca-discos'), group: 'Música', ...VITROLA_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: VITROLA_BOX.w, minH: VITROLA_BOX.h },
   // the Recomeçar stone: strikes end the Templo's campaign (or the song playing) and clear its points
@@ -307,15 +306,15 @@ export const isSurfaceElement = (kind: ElementKind): kind is SurfaceKind => kind
 // the elements whose collisions offer "Objeto duro" (on by default only on grounds and walls)
 export const HARD_KINDS: readonly ElementKind[] = ['platform', 'terrace', 'pillar', 'ground', 'wall']
 export const isHard = (el: Pick<LayoutElement, 'kind' | 'hard' | 'solid'>) => el.solid && HARD_KINDS.includes(el.kind) && !!el.hard
-// the Quadro de lousa and the frameless Texto share parameters, fitting and ghost demos (chalkboard.ts)
-export const isChalkElement = (kind: ElementKind): kind is 'chalkboard' | 'text' => kind === 'chalkboard' || kind === 'text'
+// a Quadro de lousa with Exibir quadro off: the palette's Texto, the text in chalk alone
+export const isBareText = (el: Pick<LayoutElement, 'kind' | 'params'>) => el.kind === 'chalkboard' && el.params.chalkboard?.frame === false
 // Scenery that is only decoration ("Qualidade e efeitos gráficos" Baixíssima leaves it out, outside the Modo editor):
 // nothing stands on it, nor do shots, notes or items meet it — the Árvores without Escalar tronco/Andar nos
 // galhos/Andar na copa, the Pinheiros and Ameixeiras, and any scenery in a parallax depth of its own. Postes and
 // Torres stay (their wires are floors), as do the game's things, the music, the Lousa/Texto and whatever collides.
 export function isDecorOnly(el: Pick<LayoutElement, 'kind' | 'solid' | 'shots' | 'notes' | 'rebate' | 'depth' | 'params'>) {
   if (el.kind === 'dome') return false
-  if (ELEMENT_DEFS[el.kind].entity || isPowerElement(el.kind) || isMusicElement(el.kind) || isChalkElement(el.kind)) return false
+  if (ELEMENT_DEFS[el.kind].entity || isPowerElement(el.kind) || isMusicElement(el.kind) || el.kind === 'chalkboard') return false
   if (el.solid || el.shots || el.notes || el.rebate) return false
   if (el.depth) return true
   if (el.kind === 'pine' || el.kind === 'blossom') return true
@@ -362,7 +361,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (isPowerElement(kind)) return { power: defaultPower(kind) }
   if (kind === 'gong') return { gong: defaultGong() }
   if (kind === 'jukebox' || kind === 'vitrola') return { player: defaultPlayer() }
-  if (isChalkElement(kind)) return { chalkboard: defaultChalkboard() }
+  if (kind === 'chalkboard') return { chalkboard: defaultChalkboard() }
   if (kind === 'chest') return { chest: defaultChest() }
   if (kind === 'mineactivator') return { mineActivator: defaultMineActivator() }
   if (kind === 'chesstable') return { chessTable: defaultChessTable() }
@@ -383,7 +382,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
 
 // the name shown for an element (a portal on its own is not a pair)
 export const elementLabel = (el: Pick<LayoutElement, 'kind' | 'params'>) =>
-  el.kind === 'portal' && !el.params.portalPairId && el.params.portalTarget !== undefined ? t('Portal para outro Pátio') : t(ELEMENT_DEFS[el.kind].label)
+  el.kind === 'portal' && !el.params.portalPairId && el.params.portalTarget !== undefined ? t('Portal para outro Pátio') : isBareText(el) ? t('Texto') : t(ELEMENT_DEFS[el.kind].label)
 
 // a portal to another Pátio: the lobby id (a uuid) or the default Pátio; anything else is "not chosen yet"
 export const DEFAULT_PATIO_TARGET = 'default'
@@ -646,7 +645,9 @@ const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite
 export function normalizeElement(raw: unknown): LayoutElement | null {
   if (!raw || typeof raw !== 'object') return null
   const e = raw as Record<string, unknown>
-  const kind = e.kind as ElementKind
+  // the Texto was an element of its own before it became a Quadro de lousa with Exibir quadro off
+  const bareText = e.kind === 'text'
+  const kind = (bareText ? 'chalkboard' : e.kind) as ElementKind
   if (!ELEMENT_KINDS.includes(kind)) return null
   const d = ELEMENT_DEFS[kind]
   const id = typeof e.id === 'string' && e.id.length > 0 && e.id.length <= 64 ? e.id : newElementId(kind)
@@ -730,8 +731,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.gong = normalizeGong(p.gong)
   } else if (kind === 'jukebox' || kind === 'vitrola') {
     params.player = normalizePlayer(p.player)
-  } else if (isChalkElement(kind)) {
-    params.chalkboard = normalizeChalkboard(p.chalkboard)
+  } else if (kind === 'chalkboard') {
+    params.chalkboard = normalizeChalkboard(p.chalkboard, !bareText)
   } else if (kind === 'chest') {
     params.chest = normalizeChest(p.chest)
   } else if (kind === 'mineactivator') {
