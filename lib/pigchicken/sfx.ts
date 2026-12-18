@@ -3,7 +3,7 @@
 // equip with their weapon family's draw sound.
 import type { ItemId } from './items'
 
-export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear'
+export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'breathNose' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -50,6 +50,47 @@ function tone(a: AudioContext, { at = 0, gain, attack = 0.002, decay }: Env, typ
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay)
   o.connect(g); g.connect(master!)
   o.start(t); o.stop(t + attack + decay + 0.05)
+}
+// breathing in (a wind instrument's Fôlego refilled). Unlike a puff of air out, it swells: a soft start that grows
+// through most of it, loudest just before it stops, and a quick stop when the throat closes. The air is shaped by
+// the mouth (or the nose): a few hollow resonances that open a little as the air speeds up, a dark body, a faint hiss
+// at the lips and a light flutter of the throat. Each kind is { dur s, gain, resonances [from Hz, to Hz, Q, weight],
+// air (a highpass hiss: Hz, weight), flutter (the throat's: Hz from, to, depth), the lips parting first (gain) }
+type Inhale = { dur: number; gain: number; res: [number, number, number, number][]; air: [number, number]; flutter: [number, number, number]; lips: number }
+const INHALES: Record<'mouth' | 'nose', Inhale> = {
+  // a quick gasp through the open mouth, "hhaah" said breathing in
+  mouth: { dur: 0.42, gain: 0.36, res: [[240, 300, 0.9, 0.35], [560, 820, 3, 1], [1250, 1750, 4, 0.55], [2500, 2900, 4, 0.25]], air: [4200, 0.05], flutter: [34, 52, 0.35], lips: 0.03 },
+  // a sniff through the nose (the Respiração circular, the note going on): shorter, thinner and higher
+  nose: { dur: 0.24, gain: 0.28, res: [[900, 1100, 2.5, 0.45], [2300, 3000, 3, 0.8], [3800, 4400, 4, 0.3]], air: [5500, 0.12], flutter: [60, 75, 0.2], lips: 0 },
+}
+function inhale(a: AudioContext, kind: keyof typeof INHALES) {
+  const { dur, gain, res, air, flutter, lips } = INHALES[kind]
+  const t = a.currentTime, end = t + dur
+  const src = a.createBufferSource(); src.buffer = noise; src.loop = true
+  // the throat's flutter: the swell's loudness wavers a little, faster as the air speeds up
+  const throat = a.createGain(); throat.gain.value = 1 - flutter[2] / 2
+  const lfo = a.createOscillator(); lfo.type = 'triangle'; lfo.frequency.setValueAtTime(flutter[0], t); lfo.frequency.linearRampToValueAtTime(flutter[1], end)
+  const depth = a.createGain(); depth.gain.value = flutter[2] / 2
+  lfo.connect(depth); depth.connect(throat.gain)
+  for (const [from, to, q, w] of res) {
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q
+    f.frequency.setValueAtTime(from, t); f.frequency.linearRampToValueAtTime(to, end)
+    const g = a.createGain(); g.gain.value = w
+    src.connect(f); f.connect(g); g.connect(throat)
+  }
+  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = air[0]
+  const hg = a.createGain(); hg.gain.value = air[1]
+  src.connect(hp); hp.connect(hg); hg.connect(throat)
+  // the swell: up to almost half at a fifth of it, all of it near the end, closed in its last 0.04 s
+  const env = a.createGain()
+  env.gain.setValueAtTime(0, t)
+  env.gain.linearRampToValueAtTime(gain * 0.4, t + dur * 0.2)
+  env.gain.linearRampToValueAtTime(gain, end - 0.05)
+  env.gain.linearRampToValueAtTime(0, end)
+  throat.connect(env); env.connect(master!)
+  src.start(t, Math.random() * 0.5); src.stop(end + 0.02); lfo.start(t); lfo.stop(end + 0.02)
+  // the lips parting: a tiny soft smack before the air
+  if (lips) hiss(a, { gain: lips, decay: 0.018 }, 'bandpass', 1600, 900, 1.5)
 }
 const click = (a: AudioContext, at: number, gain: number, freq = 3200) => hiss(a, { at, gain, decay: 0.025 }, 'highpass', freq, undefined, 0.5)
 
@@ -134,8 +175,10 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
       break
     case 'reload': click(a, 0, 0.18, 1800); hiss(a, { at: 0.04, gain: 0.1, decay: 0.12 }, 'bandpass', 900, 2200, 2); break
     case 'reloadDone': click(a, 0, 0.25, 2200); click(a, 0.07, 0.2, 3000); break
-    // a wind instrument's Fôlego refilled (its reload): a breath in through the mouth, air rising and swelling
-    case 'breath': hiss(a, { gain: 0.14, attack: 0.16, decay: 0.12 }, 'bandpass', 650, 1500, 1.1); hiss(a, { at: 0.03, gain: 0.05, attack: 0.12, decay: 0.1 }, 'highpass', 3000, undefined, 0.6); break
+    // a wind instrument's Fôlego refilled (its reload): a gasp through the mouth; the Respiração circular's breath in,
+    // with the note going on: a sniff through the nose
+    case 'breath': inhale(a, 'mouth'); break
+    case 'breathNose': inhale(a, 'nose'); break
     // an instrument's scale switched: its weapon family reloading a round (item: that weapon). The pump racks a
     // shell, the bow creaks, the grenade's pin clicks; the others drop the magazine in and lock it
     case 'scale':

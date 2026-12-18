@@ -37,7 +37,7 @@ A mira não escolhe a nota: escolhe o timbre do drone. O alcance escolhe o anel,
 Vale para qualquer item com Nota sustentada e Fôlego que tenha **Respiração circular** ligada (Itens → Música; padrão só no Didgeridoo). Regras gerais do Fôlego em [sustain-note.md](sustain-note.md).
 
 - O drone gasta o Fôlego (6 s em Mezzo-piano) como os outros sopros.
-- **Recarregar** com a nota soando inspira sem parar a nota: por 0,2 s o som cai a 55% e fecha (mais escuro), e nesse tempo nada é gasto. Apertado no tempo (até 0,07 s de uma batida) inspira na hora e devolve o fôlego inteiro, com o aviso "no tempo!". Fora do tempo, inspira na próxima semicolcheia e devolve 60% do pente.
+- **Recarregar** com a nota soando inspira sem parar a nota: por 0,2 s o som cai a 55% e fecha (mais escuro), com o som de uma fungada pelo nariz, e nesse tempo nada é gasto. Apertado no tempo (até 0,07 s de uma batida) inspira na hora e devolve o fôlego inteiro, com o aviso "no tempo!". Fora do tempo, inspira na próxima semicolcheia e devolve 60% do pente.
 - **Sem ar** a nota não morre: ela inspira sozinha na próxima semicolcheia e recupera só um terço do pente.
 - Apertar Atirar sem ar também começa a nota (ela inspira em seguida).
 - Sem nota soando, Recarregar é a respiração comum do item (Recarga 0,5 s).

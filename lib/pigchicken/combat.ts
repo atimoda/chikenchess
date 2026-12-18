@@ -489,7 +489,7 @@ export function createCombat() {
       else if (kind === 'dry') out.note('chip', root - 24, 0, 0.05, 0.25)
       else if (kind === 'bounce') out.drum('jingle', 0)
       // (a wind instrument's Fôlego: breathing in is its own sound)
-      else if (kind === 'throw' || kind === 'swing' || kind === 'button' || kind === 'bite' || kind === 'alienDie' || kind === 'zombieDie' || kind === 'explode' || kind === 'breath') sounds.push({ kind, item })
+      else if (kind === 'throw' || kind === 'swing' || kind === 'button' || kind === 'bite' || kind === 'alienDie' || kind === 'zombieDie' || kind === 'explode' || kind === 'breath' || kind === 'breathNose') sounds.push({ kind, item })
       return
     }
     sounds.push({ kind, item })
@@ -913,7 +913,7 @@ export function createCombat() {
     const kind = br.kind
     br.kind = null; br.t = BREATH_TIME
     h.ammo = breathIn(h.ammo, d.mag, kind)
-    sound('breath')
+    sound('breathNose')
     if (kind === 'beat' && lastBody && bonusTextT <= 0) { addText(lastBody.x, lastBody.y - 120 * lastBody.scale, tr('no tempo!'), '#ffd166'); bonusTextT = 0.6 }
     return kind
   }

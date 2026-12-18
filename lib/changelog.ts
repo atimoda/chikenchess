@@ -15,6 +15,7 @@ const RECENT = [
         'Tiros de arma de fogo anulam notas avulsas dos aliens. Rebater uma bala com o instrumento desgasta o instrumento e pode quebrá-lo.',
         'Na Flauta, segure Atirar e arraste para tocar outra nota a cada célula. Dentro da célula, o bend chega a um tom.',
         'O inventário vem alinhado à direita, com os instrumentos à esquerda das armas.',
+        'Nos instrumentos de sopro, quando o ar acaba, ela puxa o ar pela boca: o som cresce até o fim e fecha, em vez de soar como um sopro rápido. Na Respiração circular, como no Didgeridoo, ela puxa o ar pelo nariz.',
       ] },
       { title: 'Pátio · Modo editor', items: [
         'Alvo de treino, Quadro de lousa, Texto, Casa e Prédio agora giram pelas alças redondas dos 4 cantos, como as plataformas. Segurando Shift durante o giro, o ângulo encaixa nos retos e nas diagonais (a cada 45°). Uma Casa girada fica só de cenário: não dá para entrar nela.',
