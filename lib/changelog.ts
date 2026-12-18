@@ -20,6 +20,7 @@ const RECENT = [
         'Arraste as alças redondas por fora dos cantos para girar de 1° em 1°. Use Cmd+C e Cmd+V (ou Ctrl+C e Ctrl+V) para copiar e colar elementos com um pequeno deslocamento.',
       ] },
       { title: 'Pátio · Treino', items: [
+        'A paleta do Texto e da Lousa tem atalhos para inserir as quatro direções dos analógicos esquerdo e direito do gamepad.',
         'No Texto e na Lousa, use o lápis ao lado de Fantasma para editar um movimento ou escolha Criar um novo no fim da lista. Dê um nome, escolha a raça e monte uma sequência de apertos, solturas e cliques. Os fantasmas ficam disponíveis nas placas do mesmo Pátio.',
         'Use Gravar no Editor de Fantasma, controle o boneco no mapa e termine com Esc. A sequência volta escrita no painel. Escolha Item equipado para gravar e repetir uma demonstração de arma, instrumento ou utilitário.',
         'Use Testar ao lado de Gravar para ver o fantasma repetir o rascunho com o item equipado. Esc volta à ficha. Gravar passa os controles direto para o boneco, e Cima no pulo chocando agora aparece no próprio roteiro.',

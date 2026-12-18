@@ -14,7 +14,7 @@ A PromptFont usa códigos que outros textos também usam (as teclas ficam nas fo
 ## Onde aparecem
 
 - **Painel Controles** (todas as telas): cada bind da grade mostra o desenho da tecla ou do botão (26 px); passar o mouse no desenho mostra o nome. Vale para as ações, a Harpa, a Bateria, a coluna Mouse (botão esquerdo, direito e do meio, roda ↑ e ↓) e a Câmera do Pátio (fixos). Uma bind sem desenho (botão além dos padrão do gamepad, tecla desconhecida) continua com o nome; vazio continua “—”. “aperte…” e “no controle…” seguem em texto. Com um gamepad PlayStation conectado, os botões são os dele (✕ ○ □ △, L1 R1 L2 R2, Create, Options, L3 R3).
-- **Quadro de lousa** (todos os modos do Pátio): o texto aceita marcas entre colchetes, desenhadas em giz branco no tamanho de 1,3× a letra. Detalhes abaixo e em [Treino](patio/training.md).
+- **Texto e Quadro de lousa** (todos os modos do Pátio): o texto aceita marcas entre colchetes, desenhadas em giz branco no tamanho de 1,3× a letra. A paleta dos dois editores inclui as quatro direções de cada analógico, esquerdo (`LS`) e direito (`RS`). Clicar num símbolo insere a marca no cursor ou substitui o texto selecionado. Detalhes abaixo e em [Treino](patio/training.md).
 
 Os avisos desenhados no canvas do Pátio (“E: pegar”, teclas na barra do inventário, mesa de xadrez, Baú, Harpa) continuam com o nome da bind em texto.
 

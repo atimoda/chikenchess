@@ -70,4 +70,14 @@ test('the marks of a text become glyphs and whatever is not a known name stays a
   const marks = G.MARK_PALETTE.flatMap(g => g.marks)
   for (const m of marks) assert.ok(G.markGlyph(m), m)
   assert.equal(new Set(marks.map(m => G.markGlyph(m))).size, marks.length)
+  const pad = G.MARK_PALETTE.find(group => group.device === 'pad').marks
+  for (const [stick, x, y] of [['LS', 0, 1], ['RS', 2, 3]]) {
+    for (const [arrow, axis] of [['↑', `a${y}-`], ['↓', `a${y}+`], ['←', `a${x}-`], ['→', `a${x}+`]]) {
+      const mark = `pad:${stick}${arrow}`
+      assert.ok(pad.includes(mark), mark)
+      for (const style of ['xbox', 'playstation']) {
+        assert.deepEqual(G.glyphParts(`[${mark}]`, style), [{ mark, glyph: G.bindGlyph(`Pad:${axis}`, style) }])
+      }
+    }
+  }
 })
