@@ -21,7 +21,7 @@ import { ForestFields } from "./forest-fields"
 import { SkylineFields } from "./skyline-fields"
 import { backdropLayers } from "@/lib/pigchicken/backdrop-layers"
 import { MOUNTAINS_DEFAULT } from "@/lib/pigchicken/mountains"
-import { ITEM_GLOW, ITEM_GLOW_GROUPS, sameItemGlowColors, type ItemGlowColors } from "@/lib/pigchicken/item-glow"
+import { ITEM_GLOW, ITEM_GLOW_DISTANCE, ITEM_GLOW_GROUPS, itemGlowUnset, type ItemGlow } from "@/lib/pigchicken/item-glow"
 import { msg, t as tr, useT } from "@/lib/i18n"
 
 const units = (v: number) => v.toLocaleString("pt-BR")
@@ -67,12 +67,14 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
     const next = normalizeFireflies({ ...fireflies, ...patch })
     onChange({ ...layout, settings: next ? { ...rest, fireflies: next } : rest })
   }
-  // Brilho dos itens: 0 with the default colors takes it out of the Pátio's settings (off, as before it existed);
-  // the colors of each group stay meanwhile
-  const setGlow = (amount: number, colors: ItemGlowColors = glow.colors) => {
+  // Brilho dos itens: off with the default distance and colors takes it out of the Pátio's settings (as before it
+  // existed); the distance and the colors of each group stay meanwhile
+  const setGlow = (patch: Partial<ItemGlow>) => {
     const { itemGlow: _old, ...rest } = layout.settings ?? {}
-    onChange({ ...layout, settings: amount > 0 || !sameItemGlowColors(colors) ? { ...rest, itemGlow: { amount, colors } } : rest })
+    const next = { ...glow, ...patch }
+    onChange({ ...layout, settings: itemGlowUnset(next) ? rest : { ...rest, itemGlow: next } })
   }
+  const glowLabel = glow.amount ? (glow.min === glow.amount ? `${glow.amount}%` : `${glow.min}–${glow.amount}%`) : t("Desligado")
   const set = (next: PatioSettings) => onChange({ ...layout, settings: { ...layout.settings, ...next } })
   // Piks: all of it at the default takes it out of the Pátio's settings
   const piks = patioPiks(layout.settings), basePiks = patioPiks(DEFAULT_PATIO_SETTINGS)
@@ -146,13 +148,19 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
             onReset={() => set({ zoom: base.zoom })}
             hint={t("Até onde a câmera afasta (ponto da esquerda) e aproxima (ponto da direita). Na ponta esquerda, Full Size: afasta até o Pátio todo caber na tela.")} />
           <div className="space-y-1.5">
-            <PatioRange label={t("Brilho dos itens")} min={ITEM_GLOW.min} max={ITEM_GLOW.max} step={ITEM_GLOW.step} value={glow.amount}
-              display={glow.amount ? `${glow.amount}%` : t("Desligado")} onChange={v => setGlow(v)} onReset={() => setGlow(0)}
-              hint={t("Uma coluna de luz sobre cada item caído no chão e um contorno aceso em volta dele, na cor do grupo do item. Valores baixos ficam bem suaves.")} />
+            <PatioDualRange label={t("Brilho dos itens")} min={ITEM_GLOW.min} max={ITEM_GLOW.max} step={ITEM_GLOW.step} lo={glow.min} hi={glow.amount}
+              display={glowLabel} onChange={(min, amount) => setGlow({ min, amount })} onReset={() => setGlow({ min: 0, amount: 0 })}
+              hint={t("Uma coluna de luz sobre cada item caído no chão e um contorno aceso em volta dele, na cor do grupo do item. Ponto da direita: o brilho com o boneco em cima do item; ponto da esquerda: na distância do brilho e além. Valores baixos ficam bem suaves.")} />
+            {glow.min < glow.amount && (
+              <PatioRange label={t("Distância do brilho")} min={ITEM_GLOW_DISTANCE.min} max={ITEM_GLOW_DISTANCE.max} step={ITEM_GLOW_DISTANCE.step} value={glow.distance}
+                display={`${units(glow.distance)} u`} changed={glow.distance !== ITEM_GLOW_DISTANCE.default}
+                onChange={distance => setGlow({ distance })} onReset={() => setGlow({ distance: ITEM_GLOW_DISTANCE.default })}
+                hint={t("A partir desta distância entre o boneco e o item, o brilho fica no mínimo; mais perto, cresce até o máximo.")} />
+            )}
             <div className="grid grid-cols-4 gap-1.5">
               {ITEM_GLOW_GROUPS.map(g => (
                 <label key={g.id} title={t("Cor do brilho: {label}", { label: t(g.label) })} className="flex cursor-pointer flex-col items-center gap-1 text-[10px] text-[#b9c7b9]">
-                  <input type="color" aria-label={t("Cor do brilho: {label}", { label: t(g.label) })} value={glow.colors[g.id]} onChange={e => setGlow(glow.amount, { ...glow.colors, [g.id]: e.target.value })} className="h-8 w-full cursor-pointer rounded-md border border-white/15 bg-transparent p-0" />
+                  <input type="color" aria-label={t("Cor do brilho: {label}", { label: t(g.label) })} value={glow.colors[g.id]} onChange={e => setGlow({ colors: { ...glow.colors, [g.id]: e.target.value } })} className="h-8 w-full cursor-pointer rounded-md border border-white/15 bg-transparent p-0" />
                   {t(g.label)}
                 </label>
               ))}
@@ -251,7 +259,7 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
           <dt>{t("Espaço abaixo do chão")}</dt><dd className="font-bold">{ground} {t("px")}</dd>
           <dt>{t("Limite do inventário")}</dt><dd className="font-bold">{itemsLabel}</dd>
           <dt>{t("Zoom")}</dt><dd className="font-bold">{zoomLabel(zoom)}</dd>
-          <dt>{t("Brilho dos itens")}</dt><dd className="font-bold">{glow.amount ? `${glow.amount}%` : t("Desligado")}</dd>
+          <dt>{t("Brilho dos itens")}</dt><dd className="font-bold">{glow.min < glow.amount ? `${glowLabel} · ${units(glow.distance)} u` : glowLabel}</dd>
           <dt>{t("Vagalumes")}</dt><dd className="font-bold">{fireflies.amount ? (fireflies.lightRadius ? `${fireflies.amount} · ${fireflies.lightRadius} ${t("px")}` : String(fireflies.amount)) : t("Desligado")}</dd>
           <dt>{t("Zonas das cenas")}</dt><dd className="font-bold">{patioSceneMusic(layout.settings) ? t("Ligadas") : t("Desligadas")}</dd>
           <dt>{t("Céu")}</dt><dd className="font-bold">{layout.settings?.sky ? hourLabel(layout.settings.sky.hour) : t("Clássico")}</dd>

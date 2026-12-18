@@ -32,7 +32,7 @@ import { cageArt } from "@/lib/pigchicken/cage-art"
 import { drawBolts, drawFlights, drawShocked, drawSkyFlash, drawXray } from "./shock"
 import { drawCards } from "./cards"
 import { drawItemBeam, drawItemOutline } from "./item-glow"
-import { itemGlowColor, itemGlowLook, ITEM_GLOW_OFF, type ItemGlow } from "@/lib/pigchicken/item-glow"
+import { itemGlowAt, itemGlowColor, itemGlowLook, ITEM_GLOW_OFF, type ItemGlow } from "@/lib/pigchicken/item-glow"
 import { drawHooks } from "./hook"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 
@@ -68,8 +68,9 @@ export const grabLabel = (c: ChickenControls, devices: readonly InputDeviceId[] 
 // the keys shown left of each inventory group on the big bar: Próximo instrumento, Próxima arma, Próximo utilitário
 export const groupBindLabels = (c: ChickenControls, devices: readonly InputDeviceId[] | null) =>
   (["nextInstrument", "nextWeapon", "nextUtility"] as const).map(a => bindLabel(c, devices, a).toUpperCase() || null)
-// glow: Configurações do Pátio → Brilho dos itens, over every item lying on the floor (in its group's color)
-export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows) {
+// glow: Configurações do Pátio → Brilho dos itens, over every item lying on the floor (in its group's color), from
+// its maximum with a boneco of `glowFrom` (world points) on the item to its minimum at the glow's distance
+export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows, glowFrom: readonly { x: number; y: number }[] = []) {
   const visible = (x: number, y: number, w = 160, h = 240) => intersectsView({ x: x - w / 2, y: y - h, w, h }, view, 32)
   const X = (x: number) => x - camX
   const t = performance.now() / 1000
@@ -92,10 +93,14 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   })
   combat.chests.forEach(c => { if (visible(c.x, c.y + 40, 320, 520) && shows(c.room)) drawChest(ctx, c, X(c.x), t) })
   combat.seats.forEach(s => { if (!visible(s.x, s.y + 40, 320, 520)) return; if (s.kind === 'drumkit') drawDrumKit(ctx, s, X(s.x), p => combat.seatPulse(s, p)); else if (s.kind === 'grandpiano') drawGrandPiano(ctx, s, X(s.x)); else drawHarp(ctx, s, X(s.x)) })
-  const glowLook = itemGlowLook(glow.amount)
+  const topLook = itemGlowLook(glow.amount)
   combat.pickups.forEach(p => {
-    if (!visible(p.x, p.y + 40, 160, glowLook ? glowLook.beamH + 40 : 240) || !shows(p.room)) return
+    if (!visible(p.x, p.y + 40, 160, topLook ? topLook.beamH + 40 : 240) || !shows(p.room)) return
     const x = X(p.x), y = p.y - 14 - Math.sin(t * 3 + p.id) * 3
+    // its glow by the nearest boneco
+    let near: number | null = null
+    if (topLook && glow.min < glow.amount) for (const b of glowFrom) { const d = Math.hypot(b.x - p.x, b.y - p.y); if (near === null || d < near) near = d }
+    const glowAmount = topLook ? itemGlowAt(glow, near) : 0, glowLook = itemGlowLook(glowAmount)
     // its column of light (behind it), breathing a little
     if (glowLook && !p.fly) drawItemBeam(ctx, x, p.y, glowLook, itemGlowColor(glow, p.owned.item), 0.92 + 0.08 * Math.sin(t * 2.2 + p.id * 1.7))
     // Piks: a bill fluttering in the air, or a pile lying still, thicker the more it is worth (./piks.ts)
@@ -128,7 +133,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     // the item grab would take: a blue outline and the key to press
     // blue: grab takes it; grey: grab swaps it in (no room for it) or, when she already carries one, equips hers
     const mark = pickupMarks.get(p)
-    if (glowLook) drawItemOutline(ctx, p.owned.item, 64, 34, itemGlowColor(glow, p.owned.item), glow.amount)
+    if (glowLook) drawItemOutline(ctx, p.owned.item, 64, 34, itemGlowColor(glow, p.owned.item), glowAmount)
     if (mark) {
       ctx.filter = `drop-shadow(2px 0 0 ${mark.c}) drop-shadow(-2px 0 0 ${mark.c}) drop-shadow(0 2px 0 ${mark.c}) drop-shadow(0 -2px 0 ${mark.c})`
       drawItem(ctx, p.owned.item, 64, 34); ctx.filter = "none"
