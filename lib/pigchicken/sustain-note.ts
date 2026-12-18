@@ -38,6 +38,16 @@ export function breathOn(d: { sustain?: boolean; instrument?: boolean; beam?: bo
   return sustainOn(d) && (d.breath ?? 0) > 0
 }
 
+/** A breath in's share of its time spent before the air comes in, and how hard it slows down at the end. */
+export const BREATH_FILL_DELAY = 0.15
+export const BREATH_FILL_EASE = 2.5
+/** How full the breath is `p` (0..1) of the way through a breath in (the reload of an item with Fôlego): nothing for a
+ * moment (BREATH_FILL_DELAY), then the air comes in fast and slows down at the end, as a person breathing in. */
+export function breathFill(p: number): number {
+  const u = (clamp01(p) - BREATH_FILL_DELAY) / (1 - BREATH_FILL_DELAY)
+  return u <= 0 ? 0 : 1 - Math.pow(1 - u, BREATH_FILL_EASE)
+}
+
 /** How fast a held note spends breath at a dynamic, Mezzo-piano's being 1: a quarter more per step, 2× at
  * Fortississimo, a quarter at Pianississimo. */
 export function breathCost(dyn: Dynamic | null | undefined): number {
