@@ -16,6 +16,13 @@ const RECENT = [
         'Na Flauta, segure Atirar e arraste para tocar outra nota a cada célula. Dentro da célula, o bend chega a um tom.',
         'O inventário vem alinhado à direita, com os instrumentos à esquerda das armas.',
       ] },
+      { title: 'Pátio · Catálogo', items: [
+        'As notas que os aliens e os passarinhos atiram, e as bombas e o fogo do Templo, voam um terço mais devagar. Elas continuam chegando no tempo da música.',
+        'O Catálogo de aliens termina com Reverter para o padrão, Salvar no Pátio e Salvar no game (admin). As variações ficam no Pátio para todos que entram nele, e o Lock do Pátio também as trava.',
+        'Quem pode editar o Pátio (o dono, quem ele liberou e o admin) arrasta um cartão do Catálogo de aliens para o Pátio e aquele alien aparece onde foi solto.',
+        'Na variação aberta, escolher um som numa lista toca o som escolhido: disparo, timbre do rebate, batida, morte física e morte musical. Mexer nos volumes e na oitava dos sons também toca.',
+        'Na aba Almas, passar o mouse sobre uma alma capturada toca o som dela.',
+      ] },
       { title: 'Pátio · Treino', items: [
         'Quadro de lousa e Texto viraram um elemento só: marque ou desmarque Exibir quadro no Editar para trocar um pelo outro depois de inserido. Na paleta, Texto insere o quadro já sem o quadro à mostra. Os Textos dos Pátios já salvos continuam iguais.',
       ] },

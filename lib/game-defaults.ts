@@ -1,5 +1,5 @@
 // The game's defaults of the panels with "Salvar no game" (Configurações do Pátio, Camadas, Câmera de Mira and Ajustes,
-// Volume, Grade de blocos, Itens, Escalas, Controles and Biblioteca de almas), one part each. The saved version lives in
+// Volume, Grade de blocos, Itens, Escalas, Controles, Biblioteca de almas and Catálogo de aliens), one part each. The saved version lives in
 // Supabase (public.game_defaults, written only by the admin, supabase/migrations/202611250002_game_defaults.sql) and is
 // cached in this browser so the game starts with it right away; a part never saved uses the repository's file
 // (data/pigchicken/default-*.json, data/chicken/default-controls.json), and those use the code's values where they say
@@ -8,7 +8,7 @@
 // No Supabase client here: the modules that read their defaults load in tests and on the server too.
 
 /* global process, fetch */
-export const GAME_DEFAULT_PARTS = ['settings', 'layers', 'camera', 'volume', 'mineGrid', 'items', 'scales', 'controls', 'souls'] as const
+export const GAME_DEFAULT_PARTS = ['settings', 'layers', 'camera', 'volume', 'mineGrid', 'items', 'scales', 'controls', 'souls', 'aliens'] as const
 export type GameDefaultPart = typeof GAME_DEFAULT_PARTS[number]
 export type HeldDefault = { value: unknown; revision: number; updatedAt: string | null }
 

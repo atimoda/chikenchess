@@ -6,6 +6,8 @@ import ITEMS_FILE from '../../data/pigchicken/default-items.json'
 import SCALES_FILE from '../../data/pigchicken/default-scales.json'
 import CONTROLS_FILE from '../../data/chicken/default-controls.json'
 import SOULS_FILE from '../../data/pigchicken/default-souls.json'
+import ALIENS_FILE from '../../data/pigchicken/default-aliens.json'
+import { aliensDefaultsFile, catalogMap, mergeCatalog, type Catalog } from '../pigchicken/alien-catalog'
 import { chickenControlsDefaultsFile, type ChickenControls } from '../chicken/controls'
 import { DEFAULT_ITEMS, ITEM_PARAM_META, itemsDefaultsFile, itemsOver, type ItemDef, type ItemId } from '../pigchicken/items'
 import { diffValues, type SaveChange } from './save-diff'
@@ -49,6 +51,11 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
     read: file => parquinhoDefaultsFile(parquinhoOver(file)),
     label: path => path[0] === 'splitScreen' ? 'Tela dividida dinâmica' : path.join(' › '),
   },
+  // by variation (its name first): "Sino › shot › speed"
+  aliens: {
+    read: file => catalogMap(mergeCatalog((file as { variants?: unknown } | null)?.variants)),
+    label: ([id, ...rest]) => [mergeCatalog(null).find(v => v.id === id)?.name ?? id, ...rest].join(' › '),
+  },
   items: {
     read: file => itemsDefaultsFile(itemsOver(file)),
     label: ([id, key, cls, sub]) => [DEFAULT_ITEMS[id as ItemId]?.name ?? id,
@@ -59,7 +66,7 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
 // The repository's files: what a part the server never saved still is (lib/game-defaults.ts)
 const FILES: Record<GameDefaultPart, unknown> = {
   settings: PATIO_FILE.settings, layers: PATIO_FILE.layers, camera: PATIO_FILE.camera, volume: PATIO_FILE.volume,
-  mineGrid: (PATIO_FILE as { mineGrid?: unknown }).mineGrid, items: ITEMS_FILE, scales: SCALES_FILE, controls: CONTROLS_FILE, souls: SOULS_FILE,
+  mineGrid: (PATIO_FILE as { mineGrid?: unknown }).mineGrid, items: ITEMS_FILE, scales: SCALES_FILE, controls: CONTROLS_FILE, souls: SOULS_FILE, aliens: ALIENS_FILE,
 }
 
 export class GameDefaultsError extends Error {}
@@ -116,6 +123,8 @@ export const saveDefaultItems = (items: Record<ItemId, ItemDef>) => savePart('it
 export const saveDefaultScales = (scales: Record<InstrumentScaleId, ScaleParams>) => savePart('scales', scalesDefaultsFile(scales))
 /** Saves this catalogue of souls (what differs from the code's) as the game's default. */
 export const saveDefaultSouls = (entries: readonly SoulEntry[]) => savePart('souls', soulsFile(entries))
+/** Saves this Catálogo de aliens (the variations that differ from the code's) as the game's default. */
+export const saveDefaultAliens = (catalog: Catalog) => savePart('aliens', aliensDefaultsFile(catalog))
 
 // the Pátio panels' parts (once the parts of data/pigchicken/default-patio.json)
 // value: the part's new content, or how to make it from the part as the game has it now

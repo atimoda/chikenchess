@@ -8,6 +8,7 @@
 import { msg, t as tr } from '../i18n'
 import type { Box, Target } from './combat'
 import { boxContains } from './box-tops'
+import { shotPace } from './note-shots'
 import type { Conductor } from './music'
 import { SCENE_W } from './world'
 import { TEMPLE_SPOTS } from './gong'
@@ -406,14 +407,14 @@ export function createTemple(seed = 1) {
       if (drop) s.aliens.forEach(a => {
         if (a.charge <= 0.3) return
         a.charge = 0
-        s.bombs.push({ x: a.x, y: a.y + SPECIES[a.sp].h / 2, vx: 0, vy: st.bombSpeed, kind: 'orb', t: 0 })
+        s.bombs.push({ x: a.x, y: a.y + SPECIES[a.sp].h / 2, vx: 0, vy: shotPace(st.bombSpeed), kind: 'orb', t: 0 })
         io.sound({ kind: 'bomb' })
       })
       // the dragon's head spits fire at her every other beat
       if (st.dragon && n % 2 === 0) {
         const h = s.aliens.find(a => a.sp === 'dragonHead')
         if (h) {
-          const dx = io.body.x - h.x, dy = io.body.y - 70 - h.y, len = Math.hypot(dx, dy) || 1, v = 340
+          const dx = io.body.x - h.x, dy = io.body.y - 70 - h.y, len = Math.hypot(dx, dy) || 1, v = shotPace(340)
           s.bombs.push({ x: h.x, y: h.y, vx: dx / len * v, vy: dy / len * v, kind: 'fire', t: 0 })
           io.sound({ kind: 'fire' })
         }

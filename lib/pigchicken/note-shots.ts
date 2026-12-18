@@ -15,6 +15,11 @@ export const NOTE_PERFECT = 0.07, NOTE_GOOD = 0.14
 export const NOTE_LATE = 0.3
 // how long a rebated note flies before it fades (s), and its speed (px/s, at least)
 export const REBATE_LIFE = 1.6, REBATE_SPEED = 620
+// the pace of every note an alien or a bird fires at her: its Velocidade (catalogue, song, bird) times this (18/12:
+// a third slower than before). It still arrives on its beat: it only leaves earlier and flies longer
+export const SHOT_PACE = 0.67
+/** The speed (px/s) a note fired at this Velocidade flies at. */
+export const shotPace = (speed: number) => speed * SHOT_PACE
 // the harmony a rebated note adds to an alien it hits, as a share of its life
 export const REBATE_HARMONY = 0.5
 

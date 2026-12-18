@@ -97,7 +97,7 @@ Só para contas admin (`useIsAdmin`); para as outras o painel não muda.
 
 - **Receita:** a ficha aberta de uma alma capturada mostra uma frase que diz como conseguir uma alma igual (`recipeText`): qual alien, se enchendo a harmonia (viva) ou matando e ressuscitando (morta, com a arma quando a receita pede), com qual família de instrumento e, nas raras, qual tem de ser a última nota. O pintinho: capturar um pintinho com o Passaguá.
 - **Inspiration:** a ficha mostra a ave real que inspira a alma, com o nome científico e o popular. Um clique passa o Catálogo para a aba Pássaros, já naquela ave ([bird-guide.md](bird-guide.md)). A aba Almas também abre já numa alma quando o clique vem da lista “Almas inspiradas” do guia.
-- **Som:** clicar no cartão de uma alma capturada, ou no desenho da alma aberta, toca o som dela: três notas na voz da ave que a inspira, acorde maior para a viva e menor para a morta.
+- **Som:** clicar no cartão de uma alma capturada, ou no desenho da alma aberta, toca o som dela: três notas na voz da ave que a inspira, acorde maior para a viva e menor para a morta. Desde 18/12 (v2.34.0), passar o mouse ou a caneta sobre o cartão de uma alma à mostra (capturada, ou qualquer uma com o editor ligado) também toca o som, uma vez a cada entrada no cartão; no toque, só o clique toca.
 - **Editor:** a aba Ficha tem o campo Inspiration (lista das aves do guia) e a aba Ações tem “Canto real” (a chance do canto gravado). A ficha publicada guarda `bird` só quando difere da regra do código.
 
 ## Ainda não implementado

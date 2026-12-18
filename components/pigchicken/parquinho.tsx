@@ -1830,14 +1830,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (s.what === "aliens") combat.spawnAliens(G, s.x, bounds, alienPattern(s.p), s.n, s.cfg, s.y)
         else if (s.what === "zombies") combat.spawnZombies(G, s.x, s.n ?? horde.zombies, bounds)
         else if (s.what === "alien") {
-          const species = CATALOG_SPECIES[Math.floor(Math.random() * CATALOG_SPECIES.length)]
-          const variant = variantFor(catalog, undefined, species)
+          // a card of the Catálogo dragged here: that variation (its species' base when this browser lacks it)
+          const asked = s.v ? catalog.find(v => v.id === s.v) : undefined
+          const species = asked?.species ?? CATALOG_SPECIES[Math.floor(Math.random() * CATALOG_SPECIES.length)]
+          const variant = asked ?? variantFor(catalog, undefined, species)
           combat.addTrainingAlien(s.x, s.y, { ...variantSize(variant), hp: variant.hp, data: variantData(variant) })
         } else combat.addTrainingZombie(s.x, s.y)
       }
       const scene = { l: sceneL, r: sceneL + SCENE_W }
       for (const asked of net.frame(now)) spawnEnemies(asked)
-      for (const request of trainingSpawns?.current.splice(0) ?? []) spawnEnemies({ what: request.kind === "alien" ? "alien" : "zombie", x: request.x, y: request.y, ...scene })
+      for (const request of trainingSpawns?.current.splice(0) ?? []) spawnEnemies({ what: request.kind === "alien" ? "alien" : "zombie", x: request.x, y: request.y, ...scene, ...(request.variant ? { v: request.variant } : {}) })
       let gongHit = false, resetHit = false
       const gongStrikes: string[] = []
       const entityKnocks = new Map<string, number>()

@@ -60,7 +60,7 @@ import { FRAME_KEYS, FRAME_LABEL, POSE_LABEL, effectiveFrames, type FrameClass, 
 import { cn } from "@/lib/utils"
 import { msg, t as tr, useT } from "@/lib/i18n"
 import { stageDockSnapshot, subscribeStageInset } from "@/lib/stage-size"
-import { worldPointOnStage } from "@/lib/pigchicken/live-camera"
+import { screenToWorld, worldPointOnStage } from "@/lib/pigchicken/live-camera"
 import { isChickenControlsListening, loadChickenControls } from "@/lib/chicken/controls"
 import { FpsCounter } from "@/components/fps-preferences"
 import { RecordButton } from "@/components/record-button"
@@ -75,6 +75,7 @@ import type { ItemId } from "@/lib/pigchicken/items"
 import { ItemsPanel } from "@/components/pigchicken/items-panel"
 import { ScalesPanel } from "@/components/pigchicken/scales-panel"
 import { CatalogPanel } from "@/components/pigchicken/catalog-panel"
+import { variantSize } from "@/lib/pigchicken/alien-catalog"
 import { JukeboxPanel } from "@/components/pigchicken/jukebox-panel"
 import { SongEditorPanel } from "@/components/pigchicken/song-editor-panel"
 import { MidiPanel } from "@/components/pigchicken/midi-panel"
@@ -1294,7 +1295,11 @@ export function ChickenPatio() {
       {person && <PatioPersonPanel key={person.userId} person={person} onClose={() => setPerson(null)} />}
       {itemsOpen && <ItemsPanel onEquip={equipSelected} onClose={() => setItemsOpen(false)} />}
       {scalesOpen && <ScalesPanel onClose={() => setScalesOpen(false)} />}
-      {catalogOpen && <CatalogPanel onClose={() => setCatalogOpen(false)} />}
+      {catalogOpen && <CatalogPanel onClose={() => setCatalogOpen(false)} onAlienDrop={patio && access.canEdit ? (v, cx, cy) => {
+        // an alien's card let go over the Pátio: that variation comes there, centred on the pointer (y: its foot)
+        const p = screenToWorld(cx, cy)
+        trainingSpawns.current.push({ kind: "alien", x: p.x, y: p.y + variantSize(v).h / 2, variant: v.id })
+      } : undefined} />}
       {jukeboxOpen && <JukeboxPanel onClose={() => setJukeboxOpen(false)} />}
       {midiOpen && <MidiPanel onClose={() => setMidiOpen(false)} />}
       {editingSong && <SongEditorPanel key={editingSong} songId={editingSong} onClose={() => setEditingSong(null)} />}
