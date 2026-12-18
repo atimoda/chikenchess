@@ -298,6 +298,8 @@ export type Target = {
   // training dummies: their own params, the stage they are in, how long the tip bubble shows, the crack's jolt
   blast?: BlastMotion
   dummy?: DummyState
+  // a dummy turned in the editor: its angle in degrees and the size of its own box (w, h are then the box around it)
+  tilt?: { rot: number; w: number; h: number }
   // online (lib/pigchicken/net-world.ts): its id in the lobby; mirror: the owner's enemy drawn here (not moved here),
   // gliding to where the owner has it (netX, netY)
   net?: number; mirror?: boolean; netX?: number; netY?: number

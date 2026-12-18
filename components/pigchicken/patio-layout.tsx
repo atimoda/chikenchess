@@ -4,7 +4,7 @@
 // invisible floors and walls the chicken's engine reads (`data-chicken-platforms`). The game's own things
 // (dummies, racks, buttons) are drawn on the game's canvas (parquinho.tsx) and only placed from here.
 import { memo, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
-import { ELEMENT_DEFS, elementBounds, elementCorners, elementFloorLine, elementOutline, isDecorOnly, isHard, layoutCollisionDepth, rackTable, treeWorldSurfaces, type LayoutElement, type LayoutLayer } from "@/lib/pigchicken/layout"
+import { ELEMENT_DEFS, elementBounds, elementCorners, elementFloorLine, elementOutline, isDecorOnly, isHard, layoutCollisionDepth, rackTable, treeWorldSurfaces, turnedLines, type LayoutElement, type LayoutLayer } from "@/lib/pigchicken/layout"
 import { houseSurfaces, normalizeHouse } from "@/lib/pigchicken/houses"
 import { TRAMPOLINE_DEFAULTS, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
@@ -166,10 +166,13 @@ export const LighthouseGlowLayer = memo(function LighthouseGlowLayer({ elements,
   )
 })
 
-const HouseCollider = memo(function HouseCollider({ id, x, y, w, h, house, depth }: Pick<LayoutElement, 'id' | 'x' | 'y' | 'w' | 'h'> & { house: NonNullable<LayoutElement['params']['house']>; depth: number }) {
-  const lines = useMemo(() => houseSurfaces(house, w, h)
-    .map(({ points }) => points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')).join('|'), [house, w, h])
-  return <div data-chicken-id={id} data-chicken-depth={depth} data-chicken-world-box={`${x},${y},${w},${h}`} data-chicken-line={lines} data-chicken-nearby className="absolute" />
+// a Casa's roofs, lintels and sills as one-way floors; turned, they turn with it (a quarter turn leaves only its box)
+const HouseCollider = memo(function HouseCollider({ id, x, y, w, h, rot, house, depth }: Pick<LayoutElement, 'id' | 'x' | 'y' | 'w' | 'h' | 'rot'> & { house: NonNullable<LayoutElement['params']['house']>; depth: number }) {
+  const { box, lines } = useMemo(() => {
+    const el = { x, y, w, h, rot }, b = elementBounds(el)
+    return { box: `${b.x},${b.y},${b.w},${b.h}`, lines: turnedLines(el, houseSurfaces(house, w, h).map(({ points }) => points)) }
+  }, [house, x, y, w, h, rot])
+  return <div data-chicken-id={id} data-chicken-depth={depth} data-chicken-world-box={box} data-chicken-line={lines} data-chicken-nearby className="absolute" />
 })
 
 const TreeCollider = memo(function TreeCollider({ id, x, y, w, h, rot, tree, depth }: Pick<LayoutElement, 'id' | 'x' | 'y' | 'w' | 'h' | 'rot'> & { tree: NonNullable<LayoutElement['params']['tree']>; depth: number }) {
@@ -187,11 +190,13 @@ const TreeCollider = memo(function TreeCollider({ id, x, y, w, h, rot, tree, dep
 })
 
 // a Prédio: its roofs' top edges and eaves are one-way floors (lib/pigchicken/buildings.ts)
-const BuildingCollider = memo(function BuildingCollider({ id, x, y, w, h, building, depth }: Pick<LayoutElement, 'id' | 'x' | 'y' | 'w' | 'h'> & { building: NonNullable<LayoutElement['params']['building']>; depth: number }) {
-  const lines = useMemo(() => buildingSurfaces(building, w, h)
-    .map(points => points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')).join('|'), [building, w, h])
+const BuildingCollider = memo(function BuildingCollider({ id, x, y, w, h, rot, building, depth }: Pick<LayoutElement, 'id' | 'x' | 'y' | 'w' | 'h' | 'rot'> & { building: NonNullable<LayoutElement['params']['building']>; depth: number }) {
+  const { box, lines } = useMemo(() => {
+    const el = { x, y, w, h, rot }, b = elementBounds(el)
+    return { box: `${b.x},${b.y},${b.w},${b.h}`, lines: turnedLines(el, buildingSurfaces(building, w, h)) }
+  }, [building, x, y, w, h, rot])
   if (!lines) return null
-  return <div data-chicken-id={id} data-chicken-depth={depth} data-chicken-world-box={`${x},${y},${w},${h}`} data-chicken-line={lines} data-chicken-nearby className="absolute" />
+  return <div data-chicken-id={id} data-chicken-depth={depth} data-chicken-world-box={box} data-chicken-line={lines} data-chicken-nearby className="absolute" />
 })
 
 // a closed outline (a Chão or Parede, or any "Objeto duro"): the engine reads its edges as floors (facing up),
@@ -365,8 +370,10 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
           return <div key={el.id} data-chicken-id={el.id} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
             data-chicken-bounce={`${el.params.trampoline.strength},${el.params.trampoline.angle}`} data-chicken-nearby className="absolute" />
         }
-        if (el.kind === "house" && el.params.house) return <HouseCollider key={el.id} id={el.id} x={el.x} y={el.y} w={el.w} h={el.h} house={el.params.house} depth={depth} />
-        if (el.kind === "building" && el.params.building) return <BuildingCollider key={el.id} id={el.id} x={el.x} y={el.y} w={el.w} h={el.h} building={el.params.building} depth={depth} />
+        // (turned a quarter, their roof lines would be upright: they stand as a plain box, like a turned platform)
+        const upright = el.rot % 180 === 90
+        if (el.kind === "house" && el.params.house && !upright) return <HouseCollider key={el.id} id={el.id} x={el.x} y={el.y} w={el.w} h={el.h} rot={el.rot} house={el.params.house} depth={depth} />
+        if (el.kind === "building" && el.params.building && !upright) return <BuildingCollider key={el.id} id={el.id} x={el.x} y={el.y} w={el.w} h={el.h} rot={el.rot} building={el.params.building} depth={depth} />
         // the Mureta com cerca: a floating floor along the top of its wall, under the balustrade
         if (el.kind === "balustrade") return <div key={el.id} data-chicken-id={el.id} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={`0,${BALUSTRADE_FLOOR} ${el.w},${BALUSTRADE_FLOOR}`} data-chicken-nearby className="absolute" />
         const outline = elementOutline(el) ?? (isHard(el) ? elementCorners(el) : null)

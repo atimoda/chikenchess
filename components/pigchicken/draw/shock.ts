@@ -4,7 +4,7 @@ import type { Combat } from "@/lib/pigchicken/combat"
 import { boltPath, shockShake, shockXray } from "@/lib/pigchicken/shock"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import type { UndeadState } from "@/lib/pigchicken/undead"
-import { zombieSpine } from "./creatures"
+import { placeDummy, zombieSpine } from "./creatures"
 import { drawItem, type Ctx } from "./shared"
 
 type Target = Combat["targets"][number]
@@ -61,8 +61,8 @@ function drawBones(ctx: Ctx, g: Target, x: number) {
     ctx.translate(x + sp.feet, g.y); ctx.rotate(Math.atan2(sp.head - sp.feet, g.h * 0.87)); ctx.scale(g.face < 0 ? -1 : 1, 1)
     humanBones(ctx, g.h)
   } else if (g.kind === "dummy") {
-    ctx.translate(x, g.y); ctx.rotate(g.wobble); ctx.scale(g.face < 0 ? -1 : 1, 1)
-    humanBones(ctx, g.h * 0.96)
+    placeDummy(ctx, g, x); ctx.rotate(g.wobble); ctx.scale(g.face < 0 ? -1 : 1, 1)
+    humanBones(ctx, (g.tilt?.h ?? g.h) * 0.96)
   } else {
     // an undead lies turned as it fell; as a bird it is small and upright
     const u = g.kind === "undead" ? (g.data as UndeadState | undefined) : undefined

@@ -3,8 +3,8 @@
 // The default layout is the Pátio as the code always had it; a lobby keeps its own copy once someone edits it.
 //
 // An element is a box (x, y = its top-left corner before turning; w, h) turned by `rot` degrees around its centre.
-// The game's things (dummy, rack, button) are drawn by the game itself (canvas) and never turn; for them the box's
-// bottom middle is where they stand.
+// The game's things (dummy, rack, button) are drawn by the game itself (canvas); for them the box's bottom middle is
+// where they stand. Only the Alvo de treino turns (its hit box is the box around the turned one).
 import { CAGE_SOULS_MAX, CONSUMABLE_IDS, INSTRUMENT_IDS, PLACED_ITEM_IDS, WEAPON_IDS, isCage, isPiks, type ItemId } from './items'
 import { PIKS_REWARD, cleanPiks } from './piks'
 import { DUMMY_DEFAULTS, DUMMY_HP_RANGE, dummyTip } from './dummies'
@@ -222,16 +222,16 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   pillar: { label: msg('Pilar / parede'), group: 'Plataformas', w: 96, h: 288, layer: 'scene', solid: true, shots: true, entity: false, rotatable: true, resizable: true, editable: false, minW: 12, minH: 12 },
   pine: { label: msg('Pinheiro'), group: 'Árvores', w: 340, h: 389, layer: 'frontGhost', solid: false, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 40, minH: 40 },
   blossom: { label: msg('Ameixeira florida'), group: 'Árvores', w: 340, h: 389, layer: 'frontGhost', solid: false, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 40, minH: 40 },
-  dummy: { label: msg('Alvo de treino'), group: 'Alvos', w: 46, h: 112, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: 20, minH: 40 },
+  dummy: { label: msg('Alvo de treino'), group: 'Alvos', w: 46, h: 112, layer: 'scene', solid: false, shots: false, entity: true, rotatable: true, resizable: true, editable: true, minW: 20, minH: 40 },
   rack: { label: msg('Suporte de item'), group: 'Itens', w: 76, h: 62, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: 76, minH: 62 },
   // an item on its own (left where its rack was deleted): it is there once each time the Pátio opens, never comes back
   loose: { label: msg('Item solto'), group: 'Itens', w: 64, h: 62, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: 64, minH: 62 },
   button: { label: msg('Botão da horda'), group: 'Botões', w: 40, h: 40, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: 20, minH: 20 },
   tree: { label: msg('Árvore'), group: 'Árvores', ...TREE_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 100, minH: 100 },
   dome: { label: msg('Domo geodésico'), group: 'Casas', ...DOME_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 320, minH: 220 },
-  house: { label: msg('Casa'), group: 'Casas', ...HOUSE_SIZE, layer: 'scene', solid: true, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 120, minH: 100 },
+  house: { label: msg('Casa'), group: 'Casas', ...HOUSE_SIZE, layer: 'scene', solid: true, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 120, minH: 100 },
   // a hall in the Templo do Gongo's style: its roofs are floors (lib/pigchicken/buildings.ts)
-  building: { label: msg('Prédio'), group: 'Casas', ...BUILDING_SIZE, layer: 'scene', solid: true, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 120, minH: 120 },
+  building: { label: msg('Prédio'), group: 'Casas', ...BUILDING_SIZE, layer: 'scene', solid: true, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 120, minH: 120 },
   // a solar leaf-blade windmill inspired by floating sky islands (lib/pigchicken/windmill.ts)
   windmill: { label: msg('Catavento'), group: 'Cenário', ...WINDMILL_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 90, minH: 110 },
   // a striped coastal lighthouse with a rotating volumetric light beam (lib/pigchicken/lighthouse.ts)
@@ -252,7 +252,7 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   gong: { label: msg('Gongo'), group: 'Música', ...GONG_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: GONG_BOX.w, minH: GONG_BOX.h },
   // a green chalkboard with a text in chalk; its ghost chicken shows a move while a player is near (chalkboard.ts).
   // With Exibir quadro off it is the palette's Texto: the same text in chalk, with no wooden frame or board behind it
-  chalkboard: { label: msg('Quadro de lousa'), group: 'Treino', w: 420, h: 260, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 120, minH: 80 },
+  chalkboard: { label: msg('Quadro de lousa'), group: 'Treino', w: 420, h: 260, layer: 'back', solid: false, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 120, minH: 80 },
   jukebox: { label: msg('Jukebox'), group: 'Música', ...JUKEBOX_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: JUKEBOX_BOX.w, minH: JUKEBOX_BOX.h },
   vitrola: { label: msg('Vitrola toca-discos'), group: 'Música', ...VITROLA_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: VITROLA_BOX.w, minH: VITROLA_BOX.h },
   // the Recomeçar stone: strikes end the Templo's campaign (or the song playing) and clear its points
@@ -928,6 +928,23 @@ export function elementCorners(el: Pick<LayoutElement, 'x' | 'y' | 'w' | 'h' | '
   })
 }
 
+// a point of the element's own box (world units from its top-left, before turning) where the turned element has it
+export function turnedWorldPoint(el: Pick<LayoutElement, 'x' | 'y' | 'w' | 'h' | 'rot'>, px: number, py: number): [number, number] {
+  if (!el.rot) return [el.x + px, el.y + py]
+  const a = (el.rot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), dx = px - el.w / 2, dy = py - el.h / 2
+  return [el.x + el.w / 2 + dx * c - dy * s, el.y + el.h / 2 + dx * s + dy * c]
+}
+
+// floor lines in the element's own box turned with it, as the engine reads them: relative to the top-left of the
+// box around the turned element (`elementBounds`)
+export function turnedLines(el: Pick<LayoutElement, 'x' | 'y' | 'w' | 'h' | 'rot'>, lines: readonly (readonly (readonly [number, number])[])[]): string {
+  const b = elementBounds(el)
+  return lines.map(line => line.map(([x, y]) => {
+    const [wx, wy] = turnedWorldPoint(el, x, y)
+    return `${(wx - b.x).toFixed(2)},${(wy - b.y).toFixed(2)}`
+  }).join(' ')).join('|')
+}
+
 // the box around the turned element (world units)
 export function elementBounds(el: Pick<LayoutElement, 'x' | 'y' | 'w' | 'h' | 'rot'>) {
   if (el.rot % 180 === 0) return { x: el.x, y: el.y, w: el.w, h: el.h }
@@ -951,7 +968,7 @@ export function layoutCollisionMasks(elements: LayoutElement[]): CollisionMask[]
   elements.forEach((el, index) => {
     if (!occludesColliders(el) || el.hidden || el.opacity < 1 || el.layer === 'frontGhost' || el.depth) return
     const polygon = el.params.house
-      ? houseWallPolygon(el.params.house).map(([x, y]) => [el.x + x * el.w / 100, el.y + y * el.h / 100] as const)
+      ? houseWallPolygon(el.params.house).map(([x, y]) => turnedWorldPoint(el, x * el.w / 100, y * el.h / 100))
       : elementOutline(el) ?? elementCorners(el)
     masks.push({ depth: layoutCollisionDepth(el, index), polygon })
   })
