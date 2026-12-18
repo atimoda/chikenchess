@@ -71,7 +71,7 @@ test('the default layout is the Pátio the code always drew: same platform boxes
   assert.ok(L.elementsInWorld(lay, 1).every(e => e.depth || e.x + e.w / 2 < world.worldScenes(1) * world.SCENE_W))
 })
 
-test('layouts from storage keep integer turns and clean unknown kinds and nonrotatable elements', () => {
+test('layouts from storage keep integer turns (the Alvo de treino turns too) and clean unknown kinds and nonrotatable elements', () => {
   const lay = L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [
     { kind: 'castle', x: 0, y: 0 },
     { id: 'a', kind: 'platform', x: 10, y: 20, w: 3, h: 50, rot: -309.6, layer: 'nowhere', solid: false, notes: true, opacity: 3 },
@@ -84,10 +84,31 @@ test('layouts from storage keep integer turns and clean unknown kinds and nonrot
   assert.equal(p.rot, 50); assert.equal(p.layer, 'scene'); assert.equal(p.w, L.ELEMENT_DEFS.platform.minW); assert.equal(p.solid, false); assert.equal(p.notes, true); assert.equal(p.opacity, 1)
   assert.equal(L.normalizeLayout(JSON.parse(JSON.stringify(lay))).elements[0].rot, 50)
   assert.notEqual(d.id, 'a') // duplicate ids get a new one
-  assert.equal(d.rot, 0); assert.equal(d.layer, 'scene'); assert.equal(d.solid, false)
+  assert.equal(d.rot, 90); assert.equal(d.layer, 'scene'); assert.equal(d.solid, false)
   assert.equal(d.params.message.length, 280); assert.equal(d.params.maxHp, 1000)
   assert.equal(r.params.item, 'pistol')
   assert.equal(L.normalizeLayout({ nope: 1 }), null)
+})
+
+test('the Alvo de treino, Quadro de lousa, Texto, Casa and Prédio turn; a Domo does not', () => {
+  for (const kind of ['dummy', 'chalkboard', 'house', 'building']) assert.equal(L.ELEMENT_DEFS[kind].rotatable, true, kind)
+  assert.equal(L.ELEMENT_DEFS.dome.rotatable, false)
+  assert.equal(L.normalizeElement({ kind: 'chalkboard', frame: false, rot: 405.4 }).rot, 45)
+  assert.equal(L.normalizeElement({ kind: 'dome', rot: 45 }).rot, 0)
+})
+
+test('floor lines and walls of a turned house turn with it, relative to the box around it', () => {
+  const el = { x: 100, y: 200, w: 400, h: 300, rot: 180 }
+  assert.deepEqual(L.turnedWorldPoint({ ...el, rot: 0 }, 10, 20), [110, 220])
+  const [x, y] = L.turnedWorldPoint(el, 0, 0)
+  assert.ok(Math.abs(x - 500) < 1e-6 && Math.abs(y - 500) < 1e-6)
+  // upside down: the box around it is the same, and the top-left point goes to the bottom-right
+  assert.equal(L.turnedLines(el, [[[0, 0], [400, 0]], [[0, 300], [10, 300]]]), '400.00,300.00 0.00,300.00|400.00,0.00 390.00,0.00')
+  // a turn of 45° moves every point inside the (bigger) box around it
+  const diag = { ...el, rot: 45 }, b = L.elementBounds(diag)
+  for (const p of L.turnedLines(diag, [[[0, 0], [400, 0], [400, 300], [0, 300]]]).split(' ').map(q => q.split(',').map(Number))) {
+    assert.ok(p[0] >= -0.01 && p[0] <= b.w + 0.01 && p[1] >= -0.01 && p[1] <= b.h + 0.01)
+  }
 })
 
 test('turned elements: 90° swaps the box, 45° is a ramp whose upper edges are floors', () => {
@@ -402,7 +423,7 @@ test('every house style survives storage and has independent roof, sill and lint
     assert.deepEqual(element.params.house, house)
     assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(element))), element)
     assert.equal(element.solid, true)
-    assert.equal(element.rot, 0)
+    assert.equal(element.rot, 45)
     assert.deepEqual(L.layoutBoxes([element]), [])
     assert.equal(H.houseWallTexture(house), H.houseWallTexture(H.housePreset(style, 7549)))
   }
@@ -895,4 +916,20 @@ test("a side's button: its own side undocks, another one docks there, for this w
   p = D.chooseDockSide(p, true, 'top')
   assert.deepEqual([p.on, D.dockSideOf(p, true), D.dockSideOf(p, false)], [true, 'top', 'bottom'])
   assert.deepEqual(D.DEFAULT_DOCK_PREF, { on: true, w: 300, side: 'right', h: 260, tall: 'bottom' })
+})
+
+test('a turned Alvo de treino stands in the box around it and keeps its own size to be drawn', () => {
+  const { createCombat } = loadTs('lib/pigchicken/combat.ts')
+  const { createLayoutSync } = loadTs('lib/pigchicken/layout-sync.ts')
+  const dummy = { ...L.createElement('dummy', 500, 800), id: 'd1', x: 400, y: 600, w: 46, h: 112 }
+  const c = createCombat(), sync = createLayoutSync(c)
+  sync.sync([dummy], 1)
+  const t = c.targets.find(g => g.dummy)
+  assert.equal(t.tilt, undefined); assert.equal(t.w, 46); assert.equal(t.h, 112); assert.equal(t.y, 712)
+  sync.sync([{ ...dummy, rot: 90 }], 1)
+  assert.deepEqual(t.tilt, { rot: 90, w: 46, h: 112 })
+  // lying down: the box is as wide as it was tall, centred where it was
+  assert.equal(t.w, 112); assert.equal(t.h, 46); assert.equal(t.x, 423); assert.equal(t.y, 679)
+  sync.sync([{ ...dummy, rot: 0 }], 1)
+  assert.equal(t.tilt, undefined); assert.equal(t.w, 46); assert.equal(t.h, 112); assert.equal(t.y, 712)
 })

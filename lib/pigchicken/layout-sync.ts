@@ -12,7 +12,7 @@ import type { Chest, Combat, Target } from './combat'
 import { isFixedKind, type Seat } from './fixed-instruments'
 import { isPiks } from './items'
 import { DUMMY_DEFAULTS } from './dummies'
-import { isSpawnButton, worldEnd, type LayoutElement } from './layout'
+import { elementBounds, isSpawnButton, worldEnd, type LayoutElement } from './layout'
 import { elementRoom, houseRooms } from './house-rooms'
 import { rackRefillLimit, rackRespawnDelay } from './racks'
 import { pressRules, withPressRules } from './button-limit'
@@ -66,7 +66,9 @@ export function createLayoutSync(combat: Combat) {
     for (const el of elements) {
       if (el.kind !== 'dummy' && el.kind !== 'rack' && el.kind !== 'loose' && el.kind !== 'button' && el.kind !== 'gong' && el.kind !== 'jukebox' && el.kind !== 'vitrola' && el.kind !== 'resetstone' && el.kind !== 'miracao' && el.kind !== 'firework' && el.kind !== 'chest' && !isFixedKind(el.kind)) continue
       seen.add(el.id)
-      const cx = el.x + el.w / 2, bottom = el.y + el.h
+      // a turned Alvo de treino stands in the box around it: that box is what its hits meet
+      const turned = el.kind === 'dummy' && el.rot ? elementBounds(el) : null
+      const cx = el.x + el.w / 2, bottom = turned ? turned.y + turned.h : el.y + el.h
       const inside = cx < end
       const room = elementRoom(rooms, el) ?? undefined
       if (isFixedKind(el.kind)) {
@@ -161,7 +163,8 @@ export function createLayoutSync(combat: Combat) {
         // (the same in every browser of an online lobby)
         if (t.dummy) t.dummy.key = el.id
       }
-      t.w = el.w; t.h = el.h; t.y = bottom
+      t.w = turned ? turned.w : el.w; t.h = turned ? turned.h : el.h; t.y = bottom
+      t.tilt = turned ? { rot: el.rot, w: el.w, h: el.h } : undefined
       const x = inside ? cx : AWAY
       // moved (or the world changed): it goes there now
       if (t.home !== x) { t.x = t.home = x; t.vx = 0 }

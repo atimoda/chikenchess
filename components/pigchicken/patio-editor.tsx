@@ -146,7 +146,10 @@ const turnOffset = (g: Gesture, point: Offset) => {
   const { x, y, w, h, rot } = g.start
   const angleAt = (xPos: number, yPos: number) => Math.atan2(yPos - y - h / 2, xPos - x - w / 2) * 180 / Math.PI
   const angle = angleAt(point.x, point.y)
-  return g.kind === "fineRotate" ? Math.round(angle - angleAt(g.wx, g.wy)) : snap45(angle + 90) - rot
+  if (g.kind !== "fineRotate") return snap45(angle + 90) - rot
+  const fine = Math.round(angle - angleAt(g.wx, g.wy))
+  // Shift: the turned angle lands on a right angle or a diagonal
+  return g.shift ? snap45(rot + fine) - rot : fine
 }
 const dragged = (g: Gesture, x: number, y: number) => Math.hypot(x - g.sx, y - g.sy) >= (g.kind === "fineRotate" ? 0.25 : 3)
 
