@@ -8,6 +8,7 @@ import { songFan } from './fan'
 import { normalizeLanes, normalizeSoundZone } from './sound-zones'
 import { ambienceKey, ambienceSilent, cleanAmbience } from './zone-ambience'
 import { ZONE_STYLES } from './zone-styles'
+import type { StageAreaSetup } from './stage-area'
 import { EXAMPLE_SONGS } from './example-songs'
 import type { Fan } from './fan'
 import { msg, t } from '../i18n'
@@ -34,6 +35,7 @@ const EXAMPLE_COVERS: Record<string, SongCover> = {
   'exemplo-disco': { style: 'sulco', palette: 'grau', bg: '#1a0b22' },
   'exemplo-samba': { style: 'sulco', palette: 'grau', bg: '#0b1f14' },
   'exemplo-rock': { style: 'grade', palette: 'grau', bg: '#1f0d0b' },
+  'exemplo-baiao': { style: 'sulco', palette: 'zona', bg: '#271026' },
   'exemplo-jazz': { style: 'sulco', palette: 'zona', bg: '#0b1622' },
 }
 export const BUILTIN_SONGS: LibrarySong[] = [
@@ -299,8 +301,10 @@ export function recordScore(id: string, score: number, accuracy: number): boolea
 // play a song now on it
 const OPEN = 'pigchicken-jukebox', PLAY = 'pigchicken-song-play'
 let jukeboxDevice: string | null = null
+let jukeboxArea: StageAreaSetup | null = null
+export const currentJukeboxArea = () => jukeboxArea
 export const currentJukebox = () => jukeboxDevice
-export const openJukebox = (device: string | null = null) => { jukeboxDevice = device; window.dispatchEvent(new CustomEvent(OPEN)) }
+export const openJukebox = (device: string | null = null, area: StageAreaSetup | null = null) => { jukeboxDevice = device; jukeboxArea = area; window.dispatchEvent(new CustomEvent(OPEN)) }
 export const onOpenJukebox = (fn: () => void) => { window.addEventListener(OPEN, fn); return () => window.removeEventListener(OPEN, fn) }
 export const playSongNow = (id: string, device: string | null = jukeboxDevice) => window.dispatchEvent(new CustomEvent(PLAY, { detail: { id, device } }))
 // "Gerar de MIDI": the generator's panel

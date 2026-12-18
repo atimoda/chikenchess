@@ -4,6 +4,7 @@
 // draft). Each stage hands back its result the frame it ends; the ended ones stay a few seconds for their banners.
 import { BUILTIN_VARIANTS, type Catalog } from './alien-catalog'
 import { createNoteStage, isStageSource, type NoteStage, type NoteStageIO, type StageRequest, type StageResult } from './note-stage'
+import { areaContains } from './stage-area'
 import type { NoteShot } from './note-shots'
 
 export type StageAsk = 'ok' | 'busy'
@@ -22,6 +23,18 @@ export function createNoteStages() {
     get any() { return list.some(s => s.active) || queued.length > 0 },
     // the stage playing in a zone (or about to)
     at,
+    // A custom area can cross a map boundary. In an overlap, prefer the listener's own song.
+    audibleAt(player: string, zone: string, x: number, y: number) {
+      let heard: NoteStage | null = null
+      for (const s of list) {
+        if (!s.active) continue
+        const b = s.request?.bounds
+        if (b ? !areaContains(b, x, y) : s.zone !== zone) continue
+        if (s.owner === player) return s
+        if (!heard || s.zone === zone) heard = s
+      }
+      return heard
+    },
     busy(zone: string) { return !!at(zone) || queued.some(r => r.zone === zone) },
     // whose stage it is: the one a player's fan belongs to
     ownedBy(player: string) { return list.find(s => s.active && s.owner === player) ?? null },

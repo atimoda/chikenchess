@@ -13,11 +13,13 @@ import { isAdminUser } from "@/lib/admin/access"
 import { listAllSongs, songApi, songErrorMessage, subscribeSyncState, syncState, type SongInfo } from "@/lib/pigchicken/song-online"
 import { msg, useT } from "@/lib/i18n"
 import { FloatingPanel } from "@/components/ui/floating-panel"
+import { StageAreaEditor } from "./stage-area-editor"
 import { coverCanvas } from "@/components/pigchicken/song-cover-draw"
 import {
-  CAMPAIGN, CAMPAIGN_ID, COVER_PALETTES, COVER_STYLES, clock, currentJukebox, deleteSong, keyName, loadLibrary, newSong, openMidiGenerator, openSongEditor, pickOf, pickSong, playDraft, playSongNow, playingOn, saveSongAs, stopSongNow,
+  CAMPAIGN, CAMPAIGN_ID, COVER_PALETTES, COVER_STYLES, clock, currentJukebox, currentJukeboxArea, deleteSong, keyName, loadLibrary, newSong, openMidiGenerator, openSongEditor, pickOf, pickSong, playDraft, playSongNow, playingOn, saveSongAs, stopSongNow,
   songSeconds, songStyleName, stageLoss, setStageLoss, subscribeLibrary, updateSong, type Library, type LibrarySong,
 } from "@/lib/pigchicken/song-library"
+import { previewActive, startPreview, stopPreview } from "@/lib/pigchicken/song-preview"
 import { loadCatalog } from "@/lib/pigchicken/alien-catalog"
 import { SCALES } from "@/lib/pigchicken/music"
 import { STAGES } from "@/lib/pigchicken/temple"
@@ -40,6 +42,21 @@ function Cover({ song, size, className }: { song: LibrarySong | null; size: numb
   return <canvas ref={ref} aria-hidden="true" style={{ width: size, height: size }} className={cn("block rounded-md", className)} />
 }
 
+function PreviewButton({ song }: { song: LibrarySong | null }) {
+  const t = useT()
+  const [listening, setListening] = useState(false)
+  useEffect(() => stopPreview, [])
+  const toggle = () => {
+    if (listening) return stopPreview()
+    startPreview(song, loadCatalog(), () => setListening(false))
+    setListening(previewActive())
+  }
+  return <button type="button" onClick={toggle} aria-pressed={listening}
+    className="h-9 rounded-md border border-white/20 px-3 hover:border-primary aria-pressed:border-[#39ff88] aria-pressed:text-[#39ff88]">
+    {listening ? t("Parar prévia") : t("Ouvir")}
+  </button>
+}
+
 export function JukeboxPanel({ onClose }: { onClose: () => void }) {
   const t = useT()
   const [lib, setLib] = useState<Library>(() => loadLibrary())
@@ -47,7 +64,7 @@ export function JukeboxPanel({ onClose }: { onClose: () => void }) {
   const [naming, setNaming] = useState<string | null>(null)
   useEffect(() => subscribeLibrary(setLib), [])
   // the sequencer whose panel this is; its song (or the campaign) playing: Tocar turns into Parar
-  const [device] = useState(currentJukebox)
+  const device = currentJukebox(), area = currentJukeboxArea()
   const [playing, setPlaying] = useState(() => playingOn(device))
   useEffect(() => {
     const id = window.setInterval(() => setPlaying(playingOn(device)), 200)
@@ -144,6 +161,7 @@ export function JukeboxPanel({ onClose }: { onClose: () => void }) {
             </dl>
           </div>
         </div>
+        {!isCampaign && area && <StageAreaEditor key={area.key} setup={area} playing={playing} />}
         {!isCampaign && <label className="flex flex-wrap items-center gap-2 px-4 pb-3">
           <span>{t("Fim da partida")}</span>
           <select value={loss} disabled={playing} onChange={e => { const value = e.target.value as StageLoss; setLoss(value); setStageLoss(value) }} className="max-w-full rounded-md border border-white/20 bg-[#0b110e] px-2 py-1 disabled:opacity-60">
@@ -155,6 +173,7 @@ export function JukeboxPanel({ onClose }: { onClose: () => void }) {
           {playing
             ? <button type="button" onClick={() => { stopSongNow(device); setPlaying(false) }} className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 font-bold text-[#05060c]" style={{ background: "#ff6b5b" }}><Square className="h-4 w-4" />{t("Parar")}</button>
             : <button type="button" onClick={() => { playSongNow(pick, device); onClose() }} className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 font-bold text-[#05060c]" style={{ background: NEON }}><Play className="h-4 w-4" />{t("Tocar")}</button>}
+          {!playing && (isCampaign || picked) && <PreviewButton key={JSON.stringify([device, pick])} song={picked} />}
           {!isCampaign && <button type="button" onClick={() => setNaming(n => (n === null ? `${t(picked?.name ?? "Música")} 2` : null))} aria-expanded={naming !== null} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/20 px-3 hover:border-primary"><Save className="h-4 w-4" />{t("Salvar como")}</button>}
           {picked && <button type="button" onClick={() => openSongEditor(picked.id)} title={picked.builtin ? t("Esta é do jogo: salve as mudanças com outro nome") : undefined} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/20 px-3 hover:border-primary"><Pencil className="h-4 w-4" />{t("Editar")}</button>}
           <button type="button" onClick={() => openSongEditor(newSong(lib).id)} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/20 px-3 hover:border-primary"><Plus className="h-4 w-4" />{t("Nova música")}</button>

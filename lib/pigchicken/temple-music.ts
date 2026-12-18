@@ -71,7 +71,7 @@ let idleNote = 2 // the wind chimes' wandering note at rest (index in the pentat
 
 // the ambience of one sixteenth: `bar` counts bars, `chord` is the chord now, spb seconds per beat.
 // `stage` null: the temple at rest.
-export function templeAmbience(stage: StageMusic | null, step: number, bar: number, chord: number[], spb: number) {
+export function templeAmbience(stage: StageMusic | null, step: number, bar: number, chord: number[], spb: number, wait = 0) {
   if (!stage) {
     // at rest: a soft gong every four bars, a woodblock now and then, a guzheng wandering the pentatonic,
     // chimes in the wind and, every other phrase, a slow flute
@@ -96,39 +96,39 @@ export function templeAmbience(stage: StageMusic | null, step: number, bar: numb
   const fill = lastOfSection && L.has('taiko') && step >= 8 ? FILLS[Math.min(FILLS.length - 1, Math.floor(groove / 2) + (sec === 'build' ? 1 : 0))] : null
 
   // ---- the big hits: the gong opens each phrase and the B section, the crash marks the sections ----
-  if (L.has('gong') && step === 0 && (bar % 16 === 0 || bar % 16 === 8)) playGong(chord[0] - 24, 0.6, 0, true)
-  else if (L.has('gong') && step === 0 && bar % 4 === 0 && sec !== 'break') playGong(chord[0] - 12, 0.28, 0, true)
-  if (L.has('crash') && step === 0 && (bar % 4 === 0 || sec === 'B' && bar % 2 === 0)) playDrum('crash', 0, 0.7)
+  if (L.has('gong') && step === 0 && (bar % 16 === 0 || bar % 16 === 8)) playGong(chord[0] - 24, 0.6, wait, true)
+  else if (L.has('gong') && step === 0 && bar % 4 === 0 && sec !== 'break') playGong(chord[0] - 12, 0.28, wait, true)
+  if (L.has('crash') && step === 0 && (bar % 4 === 0 || sec === 'B' && bar % 2 === 0)) playDrum('crash', wait, 0.7)
 
   // ---- the breakdown: only a heartbeat of taiko, the guzheng's tremolo and a held flute ----
   if (sec === 'break') {
-    if (L.has('taiko') && (step === 0 || step === 3)) playDrum('taiko', 0, step === 0 ? 0.9 : 0.5)
-    if (L.has('pluck') || L.has('wood')) playNote('guzheng', tones[(bar % 2) + (step >= 8 ? 1 : 0)] + 12, { vel: 0.12 + 0.12 * (step / 16), dur: 0.12 })
-    if (L.has('flute') && step === 0 && bar % 2 === 0) playNote('flute', melodyNote(stage, 4) + 12, { vel: 0.35, dur: spb * 7 })
-    if (L.has('bass') && step === 0) playNote('bass', chord[0] - 24, { vel: 0.7, dur: spb * 3.5 })
+    if (L.has('taiko') && (step === 0 || step === 3)) playDrum('taiko', wait, step === 0 ? 0.9 : 0.5)
+    if (L.has('pluck') || L.has('wood')) playNote('guzheng', tones[(bar % 2) + (step >= 8 ? 1 : 0)] + 12, { at: wait, vel: 0.12 + 0.12 * (step / 16), dur: 0.12 })
+    if (L.has('flute') && step === 0 && bar % 2 === 0) playNote('flute', melodyNote(stage, 4) + 12, { at: wait, vel: 0.35, dur: spb * 7 })
+    if (L.has('bass') && step === 0) playNote('bass', chord[0] - 24, { at: wait, vel: 0.7, dur: spb * 3.5 })
     return
   }
 
   // ---- drums ----
   if (fill) {
-    if (fill.includes(step)) playDrum('taiko', 0, 0.55 + 0.45 * (step - 8) / 7)
+    if (fill.includes(step)) playDrum('taiko', wait, 0.55 + 0.45 * (step - 8) / 7)
   } else if (L.has('taiko')) {
-    if (step === 0 || step === 8) playDrum('taiko', 0, 1)
-    if (step === 11 || (L.has('snare') && step === 14) || (sec === 'B' && step === 6)) playDrum('taiko', 0, 0.55)
+    if (step === 0 || step === 8) playDrum('taiko', wait, 1)
+    if (step === 11 || (L.has('snare') && step === 14) || (sec === 'B' && step === 6)) playDrum('taiko', wait, 0.55)
   }
-  if (L.has('wood') && (step === 2 || step === 6 || step === 10 || step === 14 || (sec === 'B' && step === 7))) playDrum('wood', swing, step === 6 ? 0.7 : 0.5)
-  if (L.has('snare') && (step === 4 || step === 12)) playDrum(stage.zone.feel === 'swing' ? 'clap' : 'snare', 0, 0.8)
-  if (L.has('snare') && sec === 'build' && bar % 2 === 1 && step >= 8) playDrum('snare', 0, 0.25 + 0.05 * (step - 8))
-  if (sec === 'build' && (L.has('hat') || L.has('double'))) playDrum('hat', 0, 0.3 + 0.5 * ((bar % 2) * 16 + step) / 32)
-  else if (L.has('double')) playDrum(sec === 'B' && step % 8 === 6 ? 'openHat' : 'hat', swing, step % 4 === 0 ? 0.8 : 0.45)
-  else if (L.has('hat') && step % 2 === 0) playDrum(sec === 'B' && step % 8 === 6 ? 'openHat' : 'hat', swing, step % 4 === 0 ? 0.8 : 0.5)
-  if (L.has('wood') && sec === 'A2' && step % 4 === 3 && bar % 2 === 1) playDrum('shaker', swing, 0.4)
+  if (L.has('wood') && (step === 2 || step === 6 || step === 10 || step === 14 || (sec === 'B' && step === 7))) playDrum('wood', wait + swing, step === 6 ? 0.7 : 0.5)
+  if (L.has('snare') && (step === 4 || step === 12)) playDrum(stage.zone.feel === 'swing' ? 'clap' : 'snare', wait, 0.8)
+  if (L.has('snare') && sec === 'build' && bar % 2 === 1 && step >= 8) playDrum('snare', wait, 0.25 + 0.05 * (step - 8))
+  if (sec === 'build' && (L.has('hat') || L.has('double'))) playDrum('hat', wait, 0.3 + 0.5 * ((bar % 2) * 16 + step) / 32)
+  else if (L.has('double')) playDrum(sec === 'B' && step % 8 === 6 ? 'openHat' : 'hat', wait + swing, step % 4 === 0 ? 0.8 : 0.45)
+  else if (L.has('hat') && step % 2 === 0) playDrum(sec === 'B' && step % 8 === 6 ? 'openHat' : 'hat', wait + swing, step % 4 === 0 ? 0.8 : 0.5)
+  if (L.has('wood') && sec === 'A2' && step % 4 === 3 && bar % 2 === 1) playDrum('shaker', wait + swing, 0.4)
 
   // ---- bass: the stage's line; it walks up to the next chord at the end of a section ----
   if (L.has('bass')) {
     const line = BASS[Math.min(BASS.length - 1, groove)]
     const hit = line.find(h => h[0] === step)
-    if (hit) playNote('bass', chord[0] - 24 + (lastOfSection && step >= 12 ? hit[1] + 2 : hit[1]), { vel: hit[2], dur: s16 * 2 })
+    if (hit) playNote('bass', chord[0] - 24 + (lastOfSection && step >= 12 ? hit[1] + 2 : hit[1]), { at: wait, vel: hit[2], dur: s16 * 2 })
   }
 
   // ---- the guzheng: arpeggios in A, a riff on the melody in B ----
@@ -136,22 +136,22 @@ export function templeAmbience(stage: StageMusic | null, step: number, bar: numb
     if (sec === 'B') {
       const k = step / 2 + (bar % 2) * 8
       const riff = k % 4 === 3 ? null : melodyNote(stage, groove * 3 + Math.floor(k / 2) + (k % 2) * 2)
-      if (riff != null) playNote('guzheng', riff, { at: swing, vel: k % 4 === 0 ? 0.5 : 0.35, dur: 0.22 })
+      if (riff != null) playNote('guzheng', riff, { at: wait + swing, vel: k % 4 === 0 ? 0.5 : 0.35, dur: 0.22 })
     } else {
       const order = ARP[(groove + (sec === 'A2' ? 1 : 0)) % ARP.length]
-      playNote('guzheng', tones[order[(step / 2) % 8]] + 12, { at: swing, vel: step % 8 === 0 ? 0.42 : 0.3, dur: 0.2 })
+      playNote('guzheng', tones[order[(step / 2) % 8]] + 12, { at: wait + swing, vel: step % 8 === 0 ? 0.42 : 0.3, dur: 0.2 })
     }
   }
 
   // ---- the flute's call (A2) and the bells' answer; in A the flute just holds ----
   if (L.has('flute')) {
-    if (sec === 'A2' && bar % 2 === 0 && (step === 0 || step === 6 || step === 8 || step === 12)) playNote('flute', melodyNote(stage, bar * 2 + step / 4) + 12, { vel: step === 0 ? 0.45 : 0.35, dur: s16 * (step === 0 ? 5 : 3) })
-    else if (sec === 'A' && step === 0 && bar % 2 === 0) playNote('flute', melodyNote(stage, bar) + 12, { vel: 0.3, dur: spb * 3.5 })
-    else if (sec === 'build' && step % 4 === 0) playNote('flute', tones[(step / 4) % 4] + 12 + (bar % 2) * 12, { vel: 0.3, dur: s16 * 3 })
+    if (sec === 'A2' && bar % 2 === 0 && (step === 0 || step === 6 || step === 8 || step === 12)) playNote('flute', melodyNote(stage, bar * 2 + step / 4) + 12, { at: wait, vel: step === 0 ? 0.45 : 0.35, dur: s16 * (step === 0 ? 5 : 3) })
+    else if (sec === 'A' && step === 0 && bar % 2 === 0) playNote('flute', melodyNote(stage, bar) + 12, { at: wait, vel: 0.3, dur: spb * 3.5 })
+    else if (sec === 'build' && step % 4 === 0) playNote('flute', tones[(step / 4) % 4] + 12 + (bar % 2) * 12, { at: wait, vel: 0.3, dur: s16 * 3 })
   }
   if (L.has('bells')) {
-    if (sec === 'A2' && bar % 2 === 1 && (step === 0 || step === 4 || step === 8)) playNote('bells', melodyNote(stage, bar * 2 + step / 4 + 5) + 12, { vel: 0.3, dur: 0.3 })
-    else if (sec !== 'A2' && (step === 0 || step === 10)) playNote('bells', chord[step === 0 ? 2 : 1] + 12, { vel: 0.26, dur: 0.3 })
+    if (sec === 'A2' && bar % 2 === 1 && (step === 0 || step === 4 || step === 8)) playNote('bells', melodyNote(stage, bar * 2 + step / 4 + 5) + 12, { at: wait, vel: 0.3, dur: 0.3 })
+    else if (sec !== 'A2' && (step === 0 || step === 10)) playNote('bells', chord[step === 0 ? 2 : 1] + 12, { at: wait, vel: 0.26, dur: 0.3 })
   }
 }
 

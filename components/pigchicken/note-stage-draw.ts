@@ -4,6 +4,7 @@
 import { msg, t as tr } from "@/lib/i18n"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import type { Combat } from "@/lib/pigchicken/combat"
+import { LEAVE_SECONDS } from "@/lib/pigchicken/stage-area"
 import { SCALES } from "@/lib/pigchicken/music"
 import { fanLanes } from "@/lib/pigchicken/fan"
 import { ARRIVE_R, accuracy, type NoteStage, type StageTalk } from "@/lib/pigchicken/note-stage"
@@ -362,7 +363,12 @@ export function drawNoteStageHud(ctx: Ctx, stage: NoteStage, top: number, closeH
     if (a > 0) { ctx.beginPath(); ctx.roundRect(bx, by - 5, Math.max(10, bw * a), 10, 5); ctx.fill() }
     // the last note's judgement, popping under the panel
     const j = s.judge
-    if (j) {
+    if (s.outsideT > 0) {
+      const text = tr("Volte à zona · {n} s", { n: Math.max(0, LEAVE_SECONDS - s.outsideT).toFixed(1) })
+      ctx.textAlign = "center"; ctx.font = "bold 15px ui-sans-serif, system-ui, sans-serif"
+      ctx.lineWidth = 4; ctx.strokeStyle = "#29130e"; ctx.strokeText(text, x0 + pw / 2, y0 + 77)
+      ctx.fillStyle = "#ffbc86"; ctx.fillText(text, x0 + pw / 2, y0 + 77)
+    } else if (j) {
       const k = j.t / 0.7, J = JUDGE[j.grade]
       ctx.globalAlpha = 1 - k; ctx.textAlign = "center"
       ctx.font = `bold ${j.grade === "perfect" ? 20 : 15}px ui-sans-serif, system-ui, sans-serif`

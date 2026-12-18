@@ -658,3 +658,73 @@ test('the default loses only on damage and counts a remote player once', () => {
   tick()
   assert.equal(st.takeResult().end, 'afina')
 })
+
+test('Baião follows its own A G D A progression after the count-in, including mid-song starts', () => {
+  const song = loadTs('lib/pigchicken/example-songs.ts').EXAMPLE_SONGS.find(s => s.id === 'exemplo-baiao')
+  const progression = [0, 6, 3, 0]
+  for (const [wait, from] of [[0, 0], [3.75, 0], [7.3, 20]]) {
+    const { st, conductor, begin, tick } = stageRig()
+    conductor.step(wait)
+    begin({ song, from })
+    for (let i = 0; i < 1500 && (Number.isNaN(st.state.t0) || conductor.time < st.state.t0 + (from + 16) * 60 / 118); i++) {
+      tick()
+      const beat = st.beatAt(conductor.time, 60 / 118)
+      if (beat >= from && beat % 4 > 0.02) assert.equal(st.clock.degree, progression[Math.floor(beat / 4) % 4])
+    }
+    assert.ok(st.state.fired > 8)
+    assert.deepEqual(song.music.zone.progression, progression)
+  }
+})
+
+test('a custom area can cross scenes without moving the sequencer, blocking a second song there or changing other listeners', () => {
+  const { stages, tick } = stagesRig()
+  const bounds = { left: 1400, right: 2400, top: 300, bottom: 930 }
+  stages.request(stageReq({ zone: 'a', bounds }))
+  stages.request(stageReq({ zone: 'b', owner: 'p2' }))
+  tick()
+  assert.equal(stages.audibleAt('p1', 'b', 2300, 800), stages.at('a'))
+  assert.equal(stages.audibleAt('p2', 'b', 2300, 800), stages.at('b'))
+  assert.equal(stages.audibleAt('p1', 'a', 1300, 800), null)
+  assert.equal(stages.audibleAt('p1', 'a', 1400, 300), stages.at('a'))
+  assert.equal(stages.request(stageReq({ zone: 'a' })), 'busy')
+})
+
+test('Baião plays through all 196 arrivals and ends on the tonic when aliens convert after their phrase', () => {
+  const song = loadTs('lib/pigchicken/example-songs.ts').EXAMPLE_SONGS.find(s => s.id === 'exemplo-baiao')
+  const { begin, tick, st, fired, targets, events, conductor } = stageRig()
+  begin({ song })
+  const pending = []
+  for (let frame = 0; frame < 7200 && st.active; frame++) {
+    const before = fired.length
+    tick(1 / 60, { incoming: pending.length })
+    pending.push(...fired.slice(before))
+    for (const a of st.state.aliens) {
+      if (a.next === a.notes.length) targets.find(t => t.id === a.id).state = 'converted'
+    }
+    for (let i = pending.length - 1; i >= 0; i--) {
+      if (pending[i].arriveAt > conductor.time) continue
+      events.push({ kind: 'rebate', shot: pending.splice(i, 1)[0], player: 'p1', grade: 'perfect' })
+    }
+  }
+  assert.equal(fired.length, 196)
+  assert.equal(st.state.counts.perfect, 196)
+  assert.equal(st.takeResult()?.end, 'done')
+  const ordered = fired.sort((a, b) => a.arriveAt - b.arriveAt)
+  assert.deepEqual(ordered.map(n => n.midi), song.aliens.flatMap(a => a.notes).sort((a, b) => a.beat - b.beat).map(n => n.midi))
+})
+
+test('infinite area stays audible and running far beyond the leave timeout, and can still be stopped', () => {
+  const { areaContains } = loadTs('lib/pigchicken/stage-area.ts')
+  const { st, tick, begin } = stageRig()
+  begin({ bounds: 'infinite' })
+  for (let i = 0; i < 240; i++) tick(1 / 60, { inside: areaContains(st.request.bounds, 50000, -9000) })
+  assert.equal(st.state.phase, 'playing')
+  assert.equal(st.state.outsideT, 0)
+  const rig = stagesRig()
+  rig.stages.request(stageReq({ bounds: 'infinite', device: 'vitrola:2' }))
+  rig.tick()
+  assert.equal(rig.stages.audibleAt('p1', 'another', 50000, -9000), rig.stages.at('z'))
+  rig.stages.halt({ device: 'vitrola:2' })
+  rig.tick()
+  assert.equal(rig.stages.audibleAt('p1', 'another', 50000, -9000), null)
+})

@@ -14,6 +14,7 @@ import type { Target } from './combat'
 import { createConductor, DEGREE_COLORS, SCALES, type Conductor } from './music'
 import type { RebateRule } from './transforms'
 import { fanAngleOf, fanNoteAt, fanNotes, songFan, type Fan } from './fan'
+import { LEAVE_SECONDS, type StageBounds } from './stage-area'
 import { aimShot, shotPace, type NoteGrade, type NoteShot, type NoteShotEvent } from './note-shots'
 import { GONG_X, multOf, type Species } from './temple'
 import type { StageMusic } from './temple-music'
@@ -208,6 +209,7 @@ export type StageRequest = {
   owner: string // the player whose fan it is ('p1' … 'p4')
   zone: string; zoneName: string
   by: StageBy
+  bounds?: StageBounds // optional play area around this sequencer, fixed at the start
   device?: string // the sequencer that played it (its button's label)
   goal: StageGoal
   record: boolean
@@ -336,9 +338,19 @@ export function createNoteStage(catalogOf: () => Catalog = () => BUILTIN_VARIANT
     playing = structuredClone(r.song)
     clock = createConductor()
     clock.restore(io.music.snapshot())
-    clock.setZone(playing.music.zone)
     // from a bar: the aliens whose notes are all before it don't come, nor the lines said before it
     const from = r.from ? Math.max(0, Math.floor(r.from / 4) * 4) : 0
+    // A song with a backing track must start on chord one regardless of the map's current bar.
+    // Rotate only the playback copy, accounting for the count-in and an editor start mid-song.
+    const z = playing.music.zone
+    if (z.ambience) {
+      const entry = clock.bar + (clock.family.id === z.id ? 0 : 1)
+      const first = entry + playing.introBars - from / 4
+      const p = z.progression
+      z.progression = p.map((_, i) => p[((i - first) % p.length + p.length) % p.length])
+      if (clock.family.id === z.id) clock.restore({ ...clock.snapshot(), family: z, zone: z, next: null })
+    }
+    clock.setZone(z)
     lines = sortedLines(playing)
     Object.assign(s, newStageState(), {
       anchor: { ...io.center }, center: { ...io.center }, phase: 'playing', from, draft: !!r.draft, hearts: r.goal.hearts,
@@ -409,7 +421,7 @@ export function createNoteStage(catalogOf: () => Catalog = () => BUILTIN_VARIANT
       if (s.resetHits >= RESET_NEED) { stop(io, 'idle'); banner(tr('Música parada'), again().trim(), '#7bdff2', 3); finish(false, 'stopped'); return }
     }
     // leaving its zone in the middle of the song loses it
-    if (!io.inside) { s.outsideT += dt; if (s.outsideT > 2.5) { fail(io, tr('Você saiu da zona da música.'), 'left'); return } } else s.outsideT = 0
+    if (!io.inside) { s.outsideT += dt; if (s.outsideT > LEAVE_SECONDS) { fail(io, tr('Você saiu da zona da música.'), 'left'); return } } else s.outsideT = 0
 
     // the song's clock starts on the first bar of its zone, after the intro bars
     if (Number.isNaN(s.t0)) {

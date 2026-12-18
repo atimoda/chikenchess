@@ -7,9 +7,14 @@ const RECENT = [
   {
     version: '2.34.0',
     date: '18/12/2026',
-    title: 'Defesa com instrumentos e afinação nas fases de notas',
+    title: 'Baião Relâmpago, zonas de música e defesa com instrumentos',
     groups: [
       { title: 'Pátio · Fases de notas', items: [
+        'Baião Relâmpago chega à Jukebox e à Vitrola com violão, flauta, palmas e um solo de violino depois da pausa.',
+        'O baixo acompanha os acordes da faixa desde o primeiro compasso, inclusive ao começar no meio pelo editor.',
+        'Ouvir reproduz a faixa com todos os rebates no tempo, sem começar uma partida. O disco da campanha toca um trecho de cada fase.',
+        'Em Zona da música, ajuste o tamanho de uma vez ou leve o controle até Infinito para jogar em qualquer ponto do mesmo Pátio.',
+        'Abra Zona da música para ver e ajustar os limites da partida. Ao sair, o contorno muda de cor e uma contagem mostra quanto tempo resta para voltar.',
         'Na seleção de música, escolha o que reduz a afinação. Por padrão, só contam notas que atingem um jogador do lobby. Também dá para jogar com a regra de desperdício.',
         'O golpe de instrumento faz só o som do ar até rebater uma nota. Ele também devolve bolhas inteiras, mais devagar quanto maiores forem.',
         'Tiros de arma de fogo anulam notas avulsas dos aliens. Rebater uma bala com o instrumento desgasta o instrumento e pode quebrá-lo.',

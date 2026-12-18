@@ -1,4 +1,4 @@
-// The example songs of the jukebox (Exemplo): four styles, each a whole band. The background is a zone's style (its
+// The example songs of the jukebox (Exemplo): a band for each style. The background is a zone's style (its
 // recorded beat and its bass line, zone-styles.ts) and every alien is an instrument of the band (its variation's
 // Timbre do rebate, alien-catalog.ts): rebated with a weapon, the taco or the wing, its note plays that instrument; an
 // instrument in hand plays its own.
@@ -18,7 +18,7 @@ import type { Song, SongAlien, SongNote } from './note-stage'
 export type Track = { v: string; bar: number; bars: string; lane?: number; gap?: number; max?: number }
 export type ExampleDef = {
   id: string; name: string; style: string; root: number; scale: Song['music']['zone']['scale']; bpm: number; color: string; intro: string
-  tracks: Track[]
+  tracks: Track[]; pauses?: Song['pauses']
 }
 
 // aliens with fewer notes than this fly past her instead of coming in
@@ -65,6 +65,7 @@ export function buildExample(d: ExampleDef): Song {
   const aliens = d.tracks.flatMap(t => trackAliens(t, lanes)).sort((a, b) => a.notes[0].beat - b.notes[0].beat)
   return {
     id: d.id, name: d.name, intro: d.intro, noteMode: 'fan', introBars: 2, fan, aliens,
+    ...(d.pauses && { pauses: d.pauses }),
     music: {
       zone: { id: `templo-${d.id}`, name: d.name, root: d.root, scale: d.scale, chordScale: st.chordScale, bpm: d.bpm, feel: st.feel, progression: st.progression.slice(), color: d.color, ambience: cleanAmbience(st.ambience) },
       layers: ['gong'], melody: [0, 1, 2, 3], groove: 0,
@@ -208,5 +209,46 @@ const JAZZ: ExampleDef = {
   ],
 }
 
-export const EXAMPLE_DEFS: ExampleDef[] = [DISCO, SAMBA, ROCK, JAZZ]
+// Baião Relâmpago · A mixolydian · A | G | D | A
+// 0 A3 · 1 B · 2 C♯ · 3 D · 4 E · 5 F♯ · 6 G · 7 A4 · 8 B · 9 C♯ · 10 D · 11 E · 12 F♯ · 13 G
+// The two short E–F♯ pickups answer the long A. G natural rubs against the A before the return.
+const CALL = '7 . . 4 5 . 7 . | 6 . 4 3 . 1 . . | 3 . . 4 5 . 7 . | 9 . 7 . . . . .'
+const REPLY = '7 . . 4 5 . 7 . | 8 . 6 4 . 3 . . | 5 . 7 . 10 . 9 8 | 7 . . . . . . .'
+const BAIAO: ExampleDef = {
+  id: 'exemplo-baiao', name: msg('Baião Relâmpago'), style: 'baiao', root: 57, scale: 'mixolydian', bpm: 118, color: '#ffb13b',
+  intro: msg('O violão chama, a flauta responde. Depois da pausa, é a vez do violino!'),
+  pauses: [{ beat: 31 * 4, bars: 1, silent: true }],
+  tracks: [
+    // Four bars to learn the pickup. The flute then enters on the high A.
+    { v: 'jelly-violao', bar: 0, bars: '0 . . 4 5 . 7 . | 6 . 3 . 1 . . . | 3 . . 4 5 . 7 . | 4 . 2 . . . . .' },
+    { v: 'drum-palmas', bar: 3, bars: '. . . . . x x .', lane: 6 },
+    { v: 'lantern-flauta', bar: 4, bars: CALL },
+    { v: 'jelly-violao', bar: 7, bars: '. . . . 4 . 6 .', gap: 1 },
+    { v: 'lantern-flauta', bar: 8, bars: REPLY },
+    { v: 'mini-platinela', bar: 11, bars: '. . . . x . x x', lane: 9 },
+    // Guitar and fiddle trade two-bar phrases, then trade every bar.
+    { v: 'jelly-violao', bar: 12, bars: '0 . 2 . . 4 2 . | 1 . . 3 4 . 6 .' },
+    { v: 'lantern-violino', bar: 14, bars: '7 . 5 4 . 3 . 5 | 4 . 2 . 0 . . .' },
+    { v: 'jelly-violao', bar: 16, bars: '2 . . 4 6 . 7 . | _ | 5 . . 7 9 . 10 .' },
+    { v: 'lantern-violino', bar: 17, bars: '8 . 7 6 . 4 3 . | _ | 11 . 9 7 . 6 7 .' },
+    // The refrain returns, the second answer climbing instead of settling.
+    { v: 'lantern-flauta', bar: 20, bars: CALL },
+    { v: 'drum-palmas', bar: 23, bars: '. . . . x . x .', lane: 7 },
+    { v: 'lantern-violino', bar: 24, bars: '7 . . 4 5 . 7 . | 8 . 6 4 . 3 . . | 5 . 7 . 10 . 12 . | 11 . 9 . 7 . . .' },
+    // Percussion break, a full bar of silence, then a solo with a six-note run.
+    { v: 'drum-bumbo', bar: 28, bars: 'x . . x . . x . | x . . x . . x . | x . . . . . . .', lane: 4 },
+    { v: 'drum-palmas', bar: 28, bars: '. . x . . x . . | . . x . . x . x | . . x . x x . .', lane: 7 },
+    { v: 'lantern-violino', bar: 32, bars: '11 . . 9 7 . 9 . | 10 . 8 7 6 . 8 . | 10 9 7 5 4 3 . . | 2 . 4 . 6 . 7 .' },
+    // Reprise: pass the melody to the flute, with a clipped guitar answer in the gaps.
+    { v: 'lantern-violino', bar: 36, bars: CALL },
+    { v: 'jelly-violao', bar: 39, bars: '. . . . 4 . 6 .' },
+    { v: 'lantern-flauta', bar: 40, bars: REPLY },
+    { v: 'drum-palmas', bar: 43, bars: '. . . . . x x .', lane: 7 },
+    // The opening figure climbs into the upper octave and lands on the tonic.
+    { v: 'jelly-violao', bar: 44, bars: '0 . . 4 5 . 7 . | 6 . 4 3 . 1 . .' },
+    { v: 'lantern-flauta', bar: 46, bars: '3 . . 7 9 . 10 . | 11 . 9 . 7 . 6 . | 7 . . .' },
+  ],
+}
+
+export const EXAMPLE_DEFS: ExampleDef[] = [DISCO, SAMBA, ROCK, JAZZ, BAIAO]
 export const EXAMPLE_SONGS: Song[] = EXAMPLE_DEFS.map(buildExample)

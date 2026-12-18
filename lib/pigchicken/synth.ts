@@ -35,9 +35,35 @@ let zoneLp: BiquadFilterNode | null = null, zoneGate: GainNode | null = null
 // the voices of the zones' background still sounding or about to (what a record stop slows down)
 type ZoneVoice = AudioScheduledSourceNode & { detune: AudioParam }
 const zoneVoices = new Set<ZoneVoice>()
-function zoneVoice(v: ZoneVoice) { zoneVoices.add(v); v.addEventListener('ended', () => zoneVoices.delete(v)) }
+function zoneVoice(v: ZoneVoice) { if (preview) return; zoneVoices.add(v); v.addEventListener('ended', () => zoneVoices.delete(v)) }
 type Live = { end: number; kill: (t: number) => void }
-const live: Live[] = []
+const gameVoices: Live[] = []
+
+// Only nodes created synchronously by a preview tick go through its faders. They still follow
+// the main mixer, but stopping the preview also silences scheduled hits and long releases.
+type PreviewOutput = { notes: GainNode; backing: GainNode; live: Live[] }
+let preview: PreviewOutput | null = null
+export function createPreviewOutput() {
+  const a = ctx()
+  if (!a || !bus || !amb) return null
+  const out: PreviewOutput = { notes: a.createGain(), backing: a.createGain(), live: [] }
+  out.notes.connect(bus)
+  out.backing.connect(amb)
+  return {
+    clock: a,
+    schedule(play: () => void) {
+      const previous = preview
+      preview = out
+      try { play() } finally { preview = previous }
+    },
+    stop() {
+      for (const node of [out.notes, out.backing]) {
+        node.gain.setValueAtTime(1, a.currentTime)
+        node.gain.linearRampToValueAtTime(0, a.currentTime + 0.02)
+      }
+    },
+  }
+}
 
 function ctx() {
   const a = audio()
@@ -63,13 +89,13 @@ export const audioTime = () => ctx()?.currentTime ?? 0
 /** The notes' bus, for the voices written outside this file (lib/pigchicken/drum-synth.ts); null: no sound now. */
 export function noteBus() {
   const a = ctx()
-  return a && bus && noteVol > 0 ? { a, bus, noise: () => noise(a), admit: (v: Live) => admit(a, v) } : null
+  return a && bus && noteVol > 0 ? { a, bus: preview?.notes ?? bus, noise: () => noise(a), admit: (v: Live) => admit(a, v) } : null
 }
 
 /** The ambience's bus, for the voices written outside this file (lib/pigchicken/kit-player.ts); null: no sound now. */
 export function ambienceBus() {
   const a = ctx()
-  return a && amb && zoneLp && ambVol > 0 ? { a, amb, zone: zoneLp, voice: zoneVoice } : null
+  return a && amb && zoneLp && ambVol > 0 ? { a, amb: preview?.backing ?? amb, zone: preview?.backing ?? zoneLp, voice: zoneVoice } : null
 }
 
 // the zone's music switched off: everything of the zones' background that sounds or is scheduled stops now, like a
@@ -90,6 +116,7 @@ export function stopZoneAmbience() {
 
 // keeps the number of voices down: the oldest one fades out fast
 function admit(a: AudioContext, v: Live) {
+  const live = preview?.live ?? gameVoices
   const now = a.currentTime
   for (let i = live.length - 1; i >= 0; i--) if (live[i].end < now) live.splice(i, 1)
   while (live.length >= MAX_VOICES) { const old = live.shift()!; old.kill(now) }
@@ -201,8 +228,8 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   const fade = Math.max(opts.legato ? LEGATO_FADE : 0, opts.fade ?? 0)
   if (fade > 0) {
     const fg = a.createGain(); fg.gain.setValueAtTime(0, t); fg.gain.linearRampToValueAtTime(1, t + fade)
-    level.connect(fg); fg.connect(bus)
-  } else level.connect(bus)
+    level.connect(fg); fg.connect(preview?.notes ?? bus)
+  } else level.connect(preview?.notes ?? bus)
   const sources: AudioScheduledSourceNode[] = []
   const freqs: AudioParam[] = [] // pitched params that follow setPitch (each with its ratio)
   const ratios: number[] = []
@@ -418,7 +445,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
     // the Synth de mão (lib/pigchicken/hand-synth-voice.ts): two sawtooths and a lower square through a drive and a
     // resonant filter with its envelope and LFO, and an echo; the patch comes with the note (her stance's)
     case 'handSynth': {
-      const hs = buildHandSynth(a, { out, tap: level, dest: bus }, f, t, opts.vib?.synth ?? SYNTH_PATCH)
+      const hs = buildHandSynth(a, { out, tap: level, dest: preview?.notes ?? bus }, f, t, opts.vib?.synth ?? SYNTH_PATCH)
       hs.pitched.forEach(([p, r]) => track(p, r)); sources.push(...hs.sources); patchTo = hs.setPatch
       end = env(a, out, t, 0.85 * vel, 0.008, Math.max(0, dur - 0.008), 0.14); break
     }
@@ -722,7 +749,7 @@ export function playDrum(kind: Drum, at = 0, vel = 1, zone = false) {
   const a = ctx()
   if (!a || !amb || ambVol <= 0) return
   const t = a.currentTime + Math.max(0, at)
-  const g = a.createGain(); g.connect(kind === 'jingle' ? bus! : zone && zoneLp ? zoneLp : amb)
+  const g = a.createGain(); g.connect(kind === 'jingle' ? preview?.notes ?? bus! : preview?.backing ?? (zone && zoneLp ? zoneLp : amb))
   const hit = (filter: BiquadFilterType, fq: number, q: number, peak: number, dec: number, start = 0) => {
     const n = noise(a), bf = a.createBiquadFilter(); bf.type = filter; bf.frequency.value = fq; bf.Q.value = q
     const ng = a.createGain(); env(a, ng, t + start, peak * vel, 0.002, 0, dec); n.connect(bf); bf.connect(ng); ng.connect(g)
@@ -763,7 +790,7 @@ export function playBass(tone: BassTone, midi: number, at = 0, dur = 0.2, vel = 
   const a = ctx()
   if (!a || !amb || ambVol <= 0) return
   const t = a.currentTime + Math.max(0, at), f = midiHz(midi)
-  const g = a.createGain(); g.connect(zoneLp ?? amb)
+  const g = a.createGain(); g.connect(preview?.backing ?? zoneLp ?? amb)
   const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.connect(g)
   if (tone === 'keys') {
     // a soft electric piano, a little out of tune like an old one: two sines a hair apart and an octave above
@@ -818,7 +845,7 @@ export function createDrone() {
         const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = d.cutoff; lp.Q.value = 0.8
         const lfo = osc(a, 'sine', 0.13, now), lg = a.createGain(); lg.gain.value = d.sweep; lfo.connect(lg); lg.connect(lp.frequency)
         const o = [osc(a, d.waves[0], r, now), osc(a, d.waves[1], r * 1.004, now), osc(a, d.waves[2], r * f5, now), osc(a, d.waves[3], r * f3, now), lfo]
-        o.slice(0, 4).forEach(x => x.connect(lp)); lp.connect(g); g.connect(zoneLp ?? amb); o.forEach(x => { x.start(now); zoneVoice(x) })
+        o.slice(0, 4).forEach(x => x.connect(lp)); lp.connect(g); g.connect(preview?.backing ?? zoneLp ?? amb); o.forEach(x => { x.start(now); zoneVoice(x) })
         nodes = { o, g, lp, tone }
       } else {
         const [a1, a2, a3, a4] = nodes.o
@@ -834,7 +861,7 @@ export function createDrone() {
 // `vel` 0..1; `midi` sets its size (lower = bigger gong). It plays on the notes' bus, or the ambience's.
 export function playGong(midi: number, vel = 1, at = 0, onAmbience = false) {
   const a = ctx()
-  const target = onAmbience ? amb : bus
+  const target = onAmbience ? preview?.backing ?? amb : preview?.notes ?? bus
   if (!a || !target || (onAmbience ? ambVol : noteVol) <= 0) return
   const t = a.currentTime + Math.max(0, at), f = midiHz(midi)
   const out = a.createGain(); out.gain.value = 1; out.connect(target)

@@ -104,8 +104,8 @@
 | Pátio: Templo do Gongo, fase de notas, mortes, pássaros e catálogo de aliens | [Templo](docs/mechanics/patio/temple.md) |
 | Pátio: Entidades (chefe musical A Vigia: Fogueira da Miração, forma pixel, Expansão, partes soltas, vozes afinadas pelas próprias notas, ecos) | [Entidades](docs/mechanics/patio/entities.md) |
 | Pátio: rebate, transformações, zonas sonoras, jukebox, editor de músicas, MIDI | [Músicas](docs/mechanics/patio/songs.md) |
-| Pátio: músicas de Exemplo (Disco, Samba, Rock, Jazz), fundo da música por estilo, Timbre do rebate dos aliens | [Músicas de Exemplo](docs/mechanics/patio/example-songs.md) |
-| Pátio: fases de notas por zona (pedido, várias zonas ao mesmo tempo, recusa, meta de precisão e corações, parar), Jukebox, Vitrola toca-discos e Gongo como sequenciadores, Debug da fase de notas | [Fases de notas por zona](docs/mechanics/patio/note-stages.md) |
+| Pátio: músicas de Exemplo (Disco, Samba, Rock, Jazz e Baião Relâmpago), fundo da música por estilo, Timbre do rebate dos aliens | [Músicas de Exemplo](docs/mechanics/patio/example-songs.md) |
+| Pátio: fases de notas por zona (prévia e limites da área, pedido, várias zonas ao mesmo tempo, recusa, meta de precisão e corações, parar), Jukebox, Vitrola toca-discos e Gongo como sequenciadores, Debug da fase de notas | [Fases de notas por zona](docs/mechanics/patio/note-stages.md) |
 | Pátio: bolas de notas (tiro-nota rebatido que gruda em outro e vira bola de geleia, tamanho e notas acumuladas, rumo pela soma dos vetores, rebate por Golpe, estouro por tiro de dano físico ou explosão, notas soltas) | [Bolas de notas](docs/mechanics/patio/note-fusion.md) |
 | Pátio: zonas (nome, gravidade dos planetas, câmera lenta e raio-x), camadas (olho), tags das zonas, música ambiente (drone e percussão), zonas das cenas, paredes com vida | [Zonas e camadas](docs/mechanics/patio/zones.md) |
 | Pátio: ritmos das zonas: microtempo (swing) de cada ritmo, timbres gravados, variações, grade com notas arrastáveis, blocos de variação, knobs do painel | [Ritmos das zonas](docs/mechanics/patio/rhythms.md) |

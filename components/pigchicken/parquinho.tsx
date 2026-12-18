@@ -52,10 +52,12 @@ import { drawFireworkLauncher, drawFireworks } from "./draw/fireworks"
 import { DEGREE_COLORS } from "@/lib/pigchicken/music"
 import { ALIEN_PATTERNS, alienPattern } from "@/lib/pigchicken/alien-patterns"
 import type { ParquinhoSettings } from "@/lib/pigchicken/settings"
-import { audioTime, createDrone, playBass, playDrum, playNote, setMusicVolumes, stopZoneAmbience } from "@/lib/pigchicken/synth"
-import { SILENCE, ambienceDrone, ambienceKit, ambienceSilent, bassNotes, grooveOf, legacyAmbience } from "@/lib/pigchicken/zone-ambience"
-import { ZONE_MIX, createAmbienceEntry, createZoneSwitchWatch, zoneBassLevel, zoneHits } from "@/lib/pigchicken/zone-dynamics"
-import { playKitHit, preloadKit } from "@/lib/pigchicken/kit-player"
+import { audioTime, createDrone, playDrum, playNote, setMusicVolumes, stopZoneAmbience } from "@/lib/pigchicken/synth"
+import { SILENCE, ambienceDrone, ambienceKit, legacyAmbience } from "@/lib/pigchicken/zone-ambience"
+import { ZONE_MIX, createAmbienceEntry, createZoneSwitchWatch } from "@/lib/pigchicken/zone-dynamics"
+import { ambience } from "@/lib/pigchicken/zone-playback"
+import { previewActive } from "@/lib/pigchicken/song-preview"
+import { preloadKit } from "@/lib/pigchicken/kit-player"
 import { mixGain } from "@/lib/pigchicken/mixer"
 import { playBirdSong } from "@/lib/pigchicken/bird-song"
 import { songVolume } from "@/lib/pigchicken/soul-acts"
@@ -121,13 +123,15 @@ import { DomeFronts } from "@/components/pigchicken/dome-art"
 import { HouseDusk, HouseRoomArt, useHouseDuskFilter } from "@/components/pigchicken/house-dusk"
 import { GONG_X, STAGES as TEMPLE_STAGES, createTemple, type TempleIO } from "@/lib/pigchicken/temple"
 import { TEMPLE_IDLE, playNoteStageSound, playsTempleMusic, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
-import { GOAL_DEFAULT, type NoteStage, type NoteStageIO, type NoteStageSound, type StageBy, type StageRequest } from "@/lib/pigchicken/note-stage"
+import { GOAL_DEFAULT, silentAt, type NoteStage, type NoteStageIO, type NoteStageSound, type StageBy, type StageRequest } from "@/lib/pigchicken/note-stage"
 import { createNoteStages } from "@/lib/pigchicken/note-stages"
 import { createEntity, entitySource, isEntityLabel, type Entity, type EntitySound } from "@/lib/pigchicken/entity"
 import { PIKS_REWARD } from "@/lib/pigchicken/piks"
 import { VIGIA } from "@/lib/pigchicken/entity-vigia"
 import { drawEntities } from "@/components/pigchicken/draw/entity"
 import { rollLoot } from "@/lib/pigchicken/chests"
+import { areaContains, areaKey, areaPreview, areaWorld, loadArea, mapStageArea, stageBounds } from "@/lib/pigchicken/stage-area"
+import { drawStageArea } from "@/components/pigchicken/draw/stage-area"
 import { drawNoteShots, drawNoteStageHud, drawStageDebug, drawStageFan, drawStageTalk } from "@/components/pigchicken/note-stage-draw"
 import { CAMPAIGN_ID, loadLibrary, nowPlaying, onPlayDraft, onPlaySong, onStopSong, openJukebox, pickOf, recordScore, stageLoss, subscribeLibrary, type DraftRequest } from "@/lib/pigchicken/song-library"
 import { defaultPlayer, newGongRun, sequencerAt, stepGong, strikeGong, type GongParams, type GongRun, type PlayerParams } from "@/lib/pigchicken/gong"
@@ -2212,6 +2216,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const engineOf = (pid: string) => (pid === "p1" ? engine : extras?.current?.get(pid) ?? engine)
       const nearestPlayer = (x: number) => [...bodies].sort((a, b) => Math.abs(a[1].x - x) - Math.abs(b[1].x - x))[0][0]
       const p1Zone = zoneOf(body.x, body.y - 90 * body.scale)
+      const stageWorld = areaWorld(worldW, worldTop)
       // the sequencers (Jukebox, Vitrola) and the zone each one stands in
       const sequencers = combat.targets.filter(t => t.kind === "button" && isSequencerLabel(t.label) && t.x > -1e5)
       const zoneOfTarget = (t: { x: number; y: number; h: number }) => zoneOf(t.x, t.y - t.h / 2)
@@ -2238,7 +2243,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (!song) return
         const vitrola = dev.label?.startsWith("vitrola:")
         const again = by === "gongo" ? tr("Bata no gongo para tocar de novo.") : tr("Use o aparelho para tocar de novo.")
-        const req: StageRequest = { song, owner, zone: z.key, zoneName: z.name, by: vitrola && by === "jukebox" ? "vitrola" : by, device: dev.label, goal: goalOf(dev.label), record: true, again, gongX }
+        const bounds = dev.label ? stageBounds(mapStageArea(playZones, z.key, stageWorld), stageWorld, dev.x, dev.y - dev.h / 2, loadArea(areaKey(patioKey, dev.label))) : undefined
+        const req: StageRequest = { song, owner, bounds, zone: z.key, zoneName: z.name, by: vitrola && by === "jukebox" ? "vitrola" : by, device: dev.label, goal: goalOf(dev.label), record: true, again, gongX }
         if (stages.request(req, (campaignOn && z.key === templeKey) || elsewhere(z.key)) === "busy") refuse(dev.label)
       }
       const useHints: { player: string; x: number; y: number; text: string }[] = []
@@ -2263,7 +2269,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (dev?.label && sequencerPresses.has(id)) {
           templeDraw.jukeLast = dev.label; jukeRing = 0
           sequencerOpener = { device: dev.label, player: id }
-          openJukebox(dev.label)
+          const z = zoneOfTarget(dev)
+          openJukebox(dev.label, {
+            key: areaKey(patioKey, dev.label), device: dev.label, name: z.name, world: stageWorld,
+            map: mapStageArea(playZones, z.key, stageWorld), x: dev.x, y: dev.y - dev.h / 2,
+            player: { x: at.x, y: at.y - 90 * at.scale },
+          })
           sequencerPresses.clear()
         }
       }
@@ -2339,7 +2350,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const src = st?.source
         return {
           targets: combat.targets, music: combat.music, sceneL: tL, sceneW: SCENE_W, groundY: G,
-          inside: !!req && zoneOf(b.x, b.y - 90 * b.scale).key === req.zone, gongX: req?.gongX ?? gongNear(center.x),
+          inside: !!req && (req.bounds ? areaContains(req.bounds, b.x, b.y - 90 * b.scale) : zoneOf(b.x, b.y - 90 * b.scale).key === req.zone),
+          gongX: req?.gongX ?? gongNear(center.x),
           center, resetHit: resetTaken && !!st && st.zone === resetZone, events: noteEvents,
           fire: n => { combat.fireNoteShot(n) }, clearShots: src => combat.clearNoteShots(src),
           incoming: src ? combat.noteShots.filter(n => n.state === "incoming" && n.source === src).length : 0,
@@ -2371,7 +2383,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const forcedReset = campaignStop > 0
       if (forcedReset) campaignStop--
       // the editor's playhead (its draft, else her song), the sequencers playing
-      const mine = stages.playing.find(x => x.request?.draft) ?? stages.ownedBy("p1") ?? stages.at(p1Zone.key)
+      const here = stages.audibleAt("p1", p1Zone.key, body.x, body.y - 90 * body.scale)
+      const mine = stages.playing.find(x => x.request?.draft) ?? stages.ownedBy("p1") ?? here
       nowPlaying.id = mine ? mine.song.id : null
       nowPlaying.beat = mine?.clock ? mine.beatAt(mine.clock.time, mine.clock.secondsPerBeat()) : NaN
       nowPlaying.draft = !!mine?.request?.draft
@@ -2451,7 +2464,6 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // ---------- music: the zone of the scene she is in sets key, scale and tempo; ambience on its beat ----------
       // (in the temple: the stage's music, or the temple at rest)
       // (her zone's song, or the temple: its campaign or at rest)
-      const here = stages.at(p1Zone.key)
       const templeMusic = here?.music ?? temple.music
       const groundNow = [sceneZonesRef.current, sceneEdgesRef.current, sceneMusicRef.current, S.screens]
       if (groundNow.some((v, i) => v !== groundOf[i])) {
@@ -2479,7 +2491,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (zoneSwitch.off(inZone?.id ?? null, !!inZone?.zone.ambienceOn)) { cutFamily = combat.music.family; drone.set(null); stopZoneAmbience() }
       if (cutFamily && combat.music.family !== cutFamily) cutFamily = null
       // back in the zone of a song playing: the Pátio's clock follows that song's own (its bars and beats)
-      if (here?.clock && combat.music.family.id === here.song.music.zone.id && Math.abs(combat.music.beat - here.clock.beat) > 1e-3) combat.music.restore(here.clock.snapshot())
+      if (here?.clock && here.clock.family.id === here.song.music.zone.id && combat.music.family.id === here.clock.family.id &&
+          (combat.music.family !== here.clock.family || Math.abs(combat.music.beat - here.clock.beat) > 1e-3)) combat.music.restore(here.clock.snapshot())
       combat.setQuantize(S.quantize)
       setMusicVolumes(mixGain("notes"), mixGain("ambience"))
       if (combat.music.family !== zoneShown) { zoneShown = combat.music.family; zoneBanner = 2.5 }
@@ -2491,7 +2504,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       clockOff = clockOff === null || Math.abs(clockGap - clockOff) > 0.03 ? clockGap : clockOff + (clockGap - clockOff) * 0.02
       const clockFix = clockOff - clockGap
       events.forEach(e => {
-        if (mixGain("ambience") <= 0) return
+        if (previewActive() || mixGain("ambience") <= 0) return
         if (e.kind === "bar" && !here?.silent) {
           // the temple keeps its drone; a zone plays the sustained voice it chose, if any (none with its music off:
           // the drone fades out)
@@ -2508,12 +2521,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           const up = combat.music.ahead()
           // a zone about to fall quiet (its music switched off, or a quiet zone taking over) fades over the bar
           const p = combat.music.pending, fade = p?.quiet && !up.zone.quiet ? 1 - 0.8 * up.step / 16 : 1
+          // Check the scheduled beat, so a silent bar ends exactly on the returning downbeat.
+          const pause = here?.song.pauses?.length && silentAt(here.song, here.beatAt(combat.music.time + up.wait, up.spb) + 1e-6)
           if (cutFamily) ambEntry.at(false, up.step)
-          else if (!playsTempleMusic(up.zone) && !here?.silent) ambience(up.zone, up.step, up.bar, up.chord, up.spb, up.wait + clockFix, ambEntry, fade)
+          else if (!playsTempleMusic(up.zone) && !pause) ambience(up.zone, up.step, up.bar, up.chord, up.spb, up.wait + clockFix, ambEntry, fade)
           else ambEntry.at(false, up.step)
         }
       })
-      if (mixGain("ambience") <= 0 || here?.silent) drone.set(null)
+      if (previewActive() || mixGain("ambience") <= 0 || here?.silent) drone.set(null)
 
       // ---------- sound ----------
       setWeaponVolume(mixGain("weapons"))
@@ -2630,6 +2645,18 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         drawPoops(ctx, combat, camX, view)
         drawTempleShots(ctx, temple, camX, view)
         drawEntities(ctx, entities.values(), camX, view)
+        if (areaPreview.current || stages.any) {
+          ctx.save(); ctx.translate(-camX, 0)
+          if (areaPreview.current) drawStageArea(ctx, areaPreview.current, "#39ff88", true)
+          for (const st of stages.all) {
+            if (!st.active || st.request?.by === "bomba") continue
+            const bounds = st.request?.bounds
+            if (bounds === "infinite") continue
+            const area = bounds ? { bounds, holes: [] } : mapStageArea(playZones, st.zone, stageWorld)
+            drawStageArea(ctx, area, st.state.outsideT > 0 ? "#ff7259" : st.song.music.zone.color)
+          }
+          ctx.restore()
+        }
         for (const st of stages.all) drawStageFan(ctx, st, combat.noteShots, camX, combat.music.time, st.clock?.beatPhase ?? combat.music.beatPhase)
         drawNoteShots(ctx, combat.noteShots, camX, view)
         const remoteStages = netStageStore.size ? netStageStore.list(performance.now()) : []
@@ -3463,23 +3490,6 @@ const BOW_STROKE_PX = 260
 // a consumable's effect on her movement and look (none: her own)
 function effectGame(e: Effect | null, weight: number, doses: readonly Effect[] = []): ChickenGame {
   return { speedMult: weight * (e?.speed ?? 1), accelMult: e?.accel ?? 1, accelPower: e ? curvePower(e.curve) : 1, accelRamp: e?.ramp ?? 0.5, ...lookDoses(doses) }
-}
-
-// ---------- the zone's ambience on a sixteenth: its percussion and its bass line (the sustained voices follow the
-// bars). It is scheduled one sixteenth ahead (music.ts ahead), `wait` seconds before the sixteenth, so every note
-// lands exactly where its microtiming puts it, early or late: each drum by its own time, the bass by the groove.
-// How each hit is weighed (the mix, the phrase, the layers coming in) is zone-dynamics.ts; a zone with its music
-// off plays nothing. fade: the level while the bar ends before a quiet zone takes over ----------
-function ambience(zone: Zone, step: number, bar: number, chord: number[], spb: number, wait: number, entry: ReturnType<typeof createAmbienceEntry>, fade = 1) {
-  const a = zone.ambience ?? legacyAmbience(zone.feel), s16 = spb / 4, kit = ambienceKit(a)
-  const warm = entry.at(!zone.quiet && !ambienceSilent(a), step)
-  if (zone.quiet) return
-  if (step % 4 === 0) preloadKit(kit)
-  for (const hit of zoneHits(a, step, bar, { feel: zone.feel, warm, arranged: !!zone.arranged, kit })) playKitHit(kit, hit.drum, Math.max(0, wait + hit.shift * s16), hit.vel * fade, hit.tone)
-  const notes = bassNotes(a, chord, droneOf(zone, chord).root - 24, step, bar), level = notes.length ? zoneBassLevel(step, bar, warm) * fade : 0
-  if (level <= 0) return
-  const late = Math.max(0, wait + grooveOf(a, zone.feel)[step] * s16)
-  for (const n of notes) playBass(n.tone, n.midi, late, n.len * s16, n.vel * level)
 }
 
 export { BAR, BAR_GROUND_H, INV_STACK } from "@/components/pigchicken/draw/hud"
