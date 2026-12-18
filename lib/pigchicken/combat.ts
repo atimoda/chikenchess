@@ -51,7 +51,7 @@ import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpe
 import { BREATH_DIP, BREATH_TIME, CELL_NOTE, DRONE_NOTE, MOUTH_SHUT, TOOT_DYNAMIC, TOOT_NOTE, breathIn, breathKind, droneDamage, type BreathKind, type Mouth, type NotePart } from './didgeridoo'
 import { halfSlide, sideBend } from './harpejji'
 import { SYNTH_VOICE, synthOpen, synthPatch } from './hand-synth'
-import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, bendVelocity, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
+import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, bendVelocity, breathFill, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
 import { starPath, starPoint, starCellAt } from './star-grid'
@@ -3156,6 +3156,13 @@ export function createCombat() {
     return d.meleeInterrupt || !swing || swing.t >= swing.time
   }
   // an item only for hitting with blows to count (the taco): a blow needs one loaded and not reloading
+  // how far the reload is (0: not reloading; above 0 all through it). An item with Fôlego breathes in: it waits a
+  // moment, then fills fast and slows down at the end (breathFill)
+  function reloadShown(d: ItemDef): number {
+    if (reloadT <= 0) return 0
+    const p = 1 - reloadT / Math.max(0.01, d.reloadTime)
+    return breathOn(d) && !d.shellReload ? Math.max(0.01, breathFill(p)) : p
+  }
   const blowsLeft = (h: Owned | null, d: ItemDef) => !h || !d.meleeOnly || d.mag <= 0 || (reloadT <= 0 && h.ammo > 0)
   // an empty taco: the dry click, and it reloads on its own when set to
   function dryBlow(h: Owned, d: ItemDef) { sound('dry'); if (reloadT > 0) fireDeny = FIRE_DENY; if (h.ammo <= 0 && d.autoReload) startReload() }
@@ -4420,7 +4427,7 @@ export function createCombat() {
     setInventoryLimit(n: number) { limit = clampInventoryLimit(n) },
     get current() { return cur },
     get held() { return held() },
-    get reloading() { return reloadT > 0 ? 1 - reloadT / Math.max(0.01, def().reloadTime) : 0 },
+    get reloading() { return reloadShown(def()) },
     // 1..0: the reticle's shake after Atirar was pressed while reloading (it fades out)
     get fireDeny() { return fireDeny / FIRE_DENY },
     get kick() { return kick },
@@ -4731,7 +4738,7 @@ export function createCombat() {
         if (winding) hp.hc = r2(Math.min(1, heavyT / staffCharge(d)))
         if (consumption) { hp.ei = consumption.item; hp.ec = r2(1 - consumption.left / Math.max(0.01, consumption.total)) }
         if (own?.flying) hp.fl = 1
-        if (own && reloadT > 0) hp.rl = r2(1 - reloadT / Math.max(0.01, d.reloadTime))
+        if (own && reloadT > 0) hp.rl = r2(reloadShown(d))
         if (own && d.archery && own.ammo <= 0) hp.am = 0
         if (own && d.returnThrow && !d.deck) { hp.ih = Math.max(0, awayMax(d) - (own.out ?? 0)); if (own.back) hp.bk = 1 }
         if (Object.keys(hp).length > 2) out.push(hp)

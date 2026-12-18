@@ -381,3 +381,31 @@ test('Flauta bends by a tone in one cell, then releases the shot and attacks a n
   assert.ok(held[0].stopped > 0)
   assert.deepEqual(notes(c).map(b => b.hold.on), [false, true])
 })
+
+test('Fôlego: breathing in waits a moment, fills fast and slows down at the end', () => {
+  const { breathFill, BREATH_FILL_DELAY } = sn
+  assert.equal(breathFill(0), 0)
+  assert.equal(breathFill(BREATH_FILL_DELAY), 0, 'nothing comes in at first')
+  assert.equal(breathFill(1), 1)
+  const at = k => breathFill(BREATH_FILL_DELAY + (1 - BREATH_FILL_DELAY) * k)
+  assert.ok(at(0.5) > 0.75, 'most of it in the first half of the air')
+  assert.ok(at(0.1) - at(0) > at(1) - at(0.9), 'faster at the start than at the end')
+  for (let p = 0; p < 1; p += 0.05) assert.ok(breathFill(p + 0.05) >= breathFill(p), 'never going back')
+
+  const { c } = trumpet({ refillTime: 0, breath: 1, reloadTime: 1 })
+  press(c); wait(c, 1.05)
+  assert.ok(c.reloading > 0 && c.reloading < 0.05, 'the reload shows as started, hardly filled')
+  wait(c, 0.5)
+  assert.ok(c.reloading > 0.7, 'more than linear half way through')
+})
+
+test('Fôlego: the recorded breaths in are all there, a different one each time', () => {
+  const fs = require('node:fs'), path = require('node:path')
+  const { BREATH_TAKES, pickBreath } = loadTs('lib/pigchicken/sfx.ts')
+  for (let i = 1; i <= BREATH_TAKES; i++) for (const ext of ['ogg', 'm4a']) {
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'samples', 'chicken-breath-v1', `breath-${i}.${ext}`)), `breath-${i}.${ext}`)
+  }
+  assert.equal(pickBreath([0, 1, 2], 1, () => 0.6), 2, 'never the last one again')
+  assert.equal(pickBreath([3], 3, () => 0.5), 3, 'unless it is the only one')
+  assert.equal(pickBreath([], -1), -1)
+})

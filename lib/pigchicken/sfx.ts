@@ -1,6 +1,7 @@
 // PigChicKen weapon sounds, synthesized with Web Audio (no files, nothing from the ChickenChess music engine).
 // Each item has its own shot; equipping, dry fire, aiming, reloading and explosions share a few recipes. Instruments
 // equip with their weapon family's draw sound.
+import { sampleUrl } from '@/lib/music/sample-format'
 import type { ItemId } from './items'
 
 export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear'
@@ -24,6 +25,7 @@ export function audio() {
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate)
     const d = noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    void loadBreaths(ac)
   }
   if (ac.state === 'suspended') void ac.resume()
   return ac
@@ -50,6 +52,30 @@ function tone(a: AudioContext, { at = 0, gain, attack = 0.002, decay }: Env, typ
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay)
   o.connect(g); g.connect(master!)
   o.start(t); o.stop(t + attack + decay + 0.05)
+}
+// a wind instrument's Fôlego refilled: one of the recorded breaths in (public/samples/chicken-breath-v1, prepared by
+// scripts/prepare-breath-recordings.py), never the same one twice in a row, a little higher or lower each time
+export const BREATH_TAKES = 5
+const BREATH_FOLDER = '/samples/chicken-breath-v1', BREATH_GAIN = 0.4, BREATH_DETUNE = 80 // cents either way, at most
+let breaths: Promise<(AudioBuffer | null)[]> | null = null, lastBreath = -1
+const loadBreaths = (a: AudioContext) => breaths ??= Promise.all(Array.from({ length: BREATH_TAKES }, (_, i) =>
+  fetch(sampleUrl(`${BREATH_FOLDER}/breath-${i + 1}.ogg`)).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(data => a.decodeAudioData(data)).catch(() => null)))
+/** Which take to play: any of the `ready` ones but `last` (unless it is the only one). */
+export function pickBreath(ready: number[], last: number, rnd = Math.random): number {
+  const pool = ready.length > 1 ? ready.filter(i => i !== last) : ready
+  return pool.length ? pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))] : -1
+}
+function breathIn(a: AudioContext) {
+  void loadBreaths(a).then(bufs => {
+    const i = pickBreath(bufs.flatMap((b, k) => (b ? [k] : [])), lastBreath)
+    if (i < 0 || !master) return
+    lastBreath = i
+    const src = a.createBufferSource(), g = a.createGain()
+    src.buffer = bufs[i]; src.playbackRate.value = Math.pow(2, (Math.random() * 2 - 1) * BREATH_DETUNE / 1200)
+    g.gain.value = BREATH_GAIN
+    src.connect(g); g.connect(master)
+    src.start()
+  })
 }
 const click = (a: AudioContext, at: number, gain: number, freq = 3200) => hiss(a, { at, gain, decay: 0.025 }, 'highpass', freq, undefined, 0.5)
 
@@ -134,8 +160,8 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
       break
     case 'reload': click(a, 0, 0.18, 1800); hiss(a, { at: 0.04, gain: 0.1, decay: 0.12 }, 'bandpass', 900, 2200, 2); break
     case 'reloadDone': click(a, 0, 0.25, 2200); click(a, 0.07, 0.2, 3000); break
-    // a wind instrument's Fôlego refilled (its reload): a breath in through the mouth, air rising and swelling
-    case 'breath': hiss(a, { gain: 0.14, attack: 0.16, decay: 0.12 }, 'bandpass', 650, 1500, 1.1); hiss(a, { at: 0.03, gain: 0.05, attack: 0.12, decay: 0.1 }, 'highpass', 3000, undefined, 0.6); break
+    // a wind instrument's Fôlego refilled (its reload, and the Respiração circular's breath in): a recorded breath in
+    case 'breath': breathIn(a); break
     // an instrument's scale switched: its weapon family reloading a round (item: that weapon). The pump racks a
     // shell, the bow creaks, the grenade's pin clicks; the others drop the magazine in and lock it
     case 'scale':
