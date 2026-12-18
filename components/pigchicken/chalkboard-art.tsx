@@ -1,8 +1,9 @@
 "use client"
 
-// The Quadro de lousa's art: a green school chalkboard in a wooden frame with a chalk tray, its text written in white
-// chalk (Cabin Sketch, a crumbly crayon-like hand) and fitted to the board (lib/pigchicken/chalkboard.ts). The marks of
-// the text (`[A]`, `[pad:A]`: lib/input-glyphs.ts) are drawn as keys and buttons, the gamepad's after the connected one.
+// The Quadro de lousa's art: a green school chalkboard in a wooden frame with a chalk tray (unless Exibir quadro is
+// off), its text written in white chalk (Cabin Sketch, a crumbly crayon-like hand) and fitted to the board
+// (lib/pigchicken/chalkboard.ts). The marks of the text (`[A]`, `[pad:A]`: lib/input-glyphs.ts) are drawn as keys and
+// buttons, the gamepad's after the connected one.
 import { memo } from "react"
 import { Cabin_Sketch } from "next/font/google"
 import { CHALK_GLYPH, chalkFit, type ChalkboardParams } from "@/lib/pigchicken/chalkboard"
@@ -14,7 +15,9 @@ const chalkFont = Cabin_Sketch({ subsets: ["latin"], weight: ["400", "700"], dis
 
 const GLYPH_STYLE = { fontSize: `${CHALK_GLYPH.em}em` }
 
-export const ChalkboardArt = memo(function ChalkboardArt({ board, w, h, frameless = false }: { board: ChalkboardParams; w: number; h: number; frameless?: boolean }) {
+export const ChalkboardArt = memo(function ChalkboardArt({ board, w, h }: { board: ChalkboardParams; w: number; h: number }) {
+  // Exibir quadro off (the palette's Texto): the text alone, with a stronger shadow to read over the scenery
+  const frameless = !board.frame
   const t = useT()
   const padStyle = usePadStyle()
   // the unedited texts a board starts with are translated; whatever a player wrote shows as written

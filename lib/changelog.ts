@@ -16,6 +16,9 @@ const RECENT = [
         'Na Flauta, segure Atirar e arraste para tocar outra nota a cada célula. Dentro da célula, o bend chega a um tom.',
         'O inventário vem alinhado à direita, com os instrumentos à esquerda das armas.',
       ] },
+      { title: 'Pátio · Treino', items: [
+        'Quadro de lousa e Texto viraram um elemento só: marque ou desmarque Exibir quadro no Editar para trocar um pelo outro depois de inserido. Na paleta, Texto insere o quadro já sem o quadro à mostra. Os Textos dos Pátios já salvos continuam iguais.',
+      ] },
     ],
   },
   {

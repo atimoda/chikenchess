@@ -130,15 +130,16 @@ export const isDemoId = (v: unknown): v is DemoId => typeof v === 'string' && Ob
 export type GhostId = DemoId | `ghost-${string}`
 export const isGhostId = (v: unknown): v is GhostId => isDemoId(v) || (typeof v === 'string' && /^ghost-[a-z0-9-]{1,48}$/.test(v))
 
-// a board: its text and, optionally, the move its ghost does. The ghost starts at (ghostX, ghostY) from the board's
-// bottom middle (world units; it falls onto whatever floor is below) and shows while a player is within `reach`
-// of the board's middle (horizontally, and as far up or down)
-export type ChalkboardParams = { text: string; demo: GhostId | ''; ghostX: number; ghostY: number; reach: number }
+// a board: its text, whether the green board and its wooden frame show behind it (`frame`: Exibir quadro; off, it is
+// the palette's Texto, the text in chalk alone) and, optionally, the move its ghost does. The ghost starts at
+// (ghostX, ghostY) from the board's bottom middle (world units; it falls onto whatever floor is below) and shows while
+// a player is within `reach` of the board's middle (horizontally, and as far up or down)
+export type ChalkboardParams = { text: string; frame: boolean; demo: GhostId | ''; ghostX: number; ghostY: number; reach: number }
 export const CHALK_TEXT_MAX = 400
 export const GHOST_OFFSET = { min: -1500, max: 1500 } as const
 export const GHOST_REACH = { min: 100, max: 2000, default: 520 } as const
 
-export const defaultChalkboard = (): ChalkboardParams => ({ text: msg('Escreva aqui'), demo: '', ghostX: 0, ghostY: 0, reach: GHOST_REACH.default })
+export const defaultChalkboard = (frame = true): ChalkboardParams => ({ text: msg('Escreva aqui'), frame, demo: '', ghostX: 0, ghostY: 0, reach: GHOST_REACH.default })
 
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -150,12 +151,15 @@ function currentText(text: string) {
   return now === undefined ? text : (numbered ? numbered[1] : '') + now
 }
 
-export function normalizeChalkboard(raw: unknown): ChalkboardParams {
-  const d = defaultChalkboard()
+// `frame` (true unless false) is what kind of element stood here: a Texto saved as an element of its own (before
+// they were one) comes with frame false from normalizeElement in layout.ts
+export function normalizeChalkboard(raw: unknown, frame = true): ChalkboardParams {
+  const d = defaultChalkboard(frame)
   if (!raw || typeof raw !== 'object') return d
   const r = raw as Record<string, unknown>
   return {
     text: typeof r.text === 'string' ? currentText(r.text).slice(0, CHALK_TEXT_MAX) : d.text,
+    frame: typeof r.frame === 'boolean' ? r.frame : frame,
     demo: isGhostId(r.demo) ? r.demo : '',
     ghostX: Math.round(clamp(num(r.ghostX, 0), GHOST_OFFSET.min, GHOST_OFFSET.max)),
     ghostY: Math.round(clamp(num(r.ghostY, 0), GHOST_OFFSET.min, GHOST_OFFSET.max)),

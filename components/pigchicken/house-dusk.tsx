@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react"
 import { elementRoom, HOUSE_DUSK, houseDuskFilter, houseRooms } from "@/lib/pigchicken/house-rooms"
 import { useCameraRooms } from "./room-camera"
 import { normalizeHouse } from "@/lib/pigchicken/houses"
-import { elementBounds, isChalkElement, type LayoutElement } from "@/lib/pigchicken/layout"
+import { elementBounds, type LayoutElement } from "@/lib/pigchicken/layout"
 import { DomeDoorArt } from "./dome-art"
 import { PlacedHouseArt } from "./house-art"
 import { ElementArt } from "./patio-layout"
@@ -53,7 +53,7 @@ export function HouseRoomArt({ elements, editing, lit }: { elements: LayoutEleme
     const byId = new Map(rooms.map(r => [r.id, r]))
     const out: { el: LayoutElement; roomId: string; rect: { l: number; t: number; r: number; b: number }; clipPath?: string }[] = []
     for (const el of elements) {
-      if (!isChalkElement(el.kind)) continue
+      if (el.kind !== "chalkboard") continue
       const roomId = elementRoom(rooms, el)
       const room = roomId ? byId.get(roomId) : undefined
       if (roomId && room) {

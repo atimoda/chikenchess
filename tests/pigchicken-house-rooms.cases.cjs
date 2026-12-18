@@ -215,8 +215,10 @@ const at = (kind, cx, bottom, extra = {}) => { const d = { rack: [76, 62], loose
 test('a rack, a loose item, a Baú, a portal, a Quadro de lousa or a Texto wholly between the walls belongs to the room; the rest stays outside', () => {
   const room = houseRoom(house()), rooms = [room]
   assert.equal(elementRoom(rooms, at('rack', 1200, room.room.t - 10)), null, 'on the roof')
+  // a Texto saved as an element of its own comes back as a Quadro de lousa with Exibir quadro off
+  assert.equal(at('text', 1200, 930).kind, 'chalkboard')
   for (const kind of ['rack', 'loose', 'chest', 'portal', 'chalkboard', 'text']) {
-    assert.ok(ROOM_KINDS.includes(kind))
+    assert.ok(ROOM_KINDS.includes(kind === 'text' ? 'chalkboard' : kind))
     assert.equal(elementRoom(rooms, at(kind, 1200, 930)), 'house-1', kind)
     assert.equal(elementRoom(rooms, at(kind, 1700, 930)), null, `${kind} beside it`)
   }

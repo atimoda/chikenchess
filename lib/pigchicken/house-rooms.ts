@@ -61,11 +61,11 @@ export const houseRooms = (elements: readonly HouseElement[]) => elements.flatMa
 // and portals must stand wholly between the room's walls with their middle under the ceiling. Sequencers use the
 // same rule for domes. Quadros de lousa and Textos (which are clipped to the room) belong to the room when their
 // centre is inside it (and not in a parallax depth of their own).
-export const ROOM_KINDS: readonly LayoutElement['kind'][] = ['rack', 'loose', 'chest', 'portal', 'entry', 'spawn', 'chalkboard', 'text', 'jukebox', 'vitrola']
+export const ROOM_KINDS: readonly LayoutElement['kind'][] = ['rack', 'loose', 'chest', 'portal', 'entry', 'spawn', 'chalkboard', 'jukebox', 'vitrola']
 export function elementRoom(rooms: readonly HouseRoom[], el: Pick<LayoutElement, 'kind' | 'x' | 'y' | 'w' | 'h'> & { depth?: number }): string | null {
   if (!ROOM_KINDS.includes(el.kind) || el.depth) return null
   const cx = el.x + el.w / 2, cy = el.y + el.h / 2
-  const byCenter = el.kind === 'chalkboard' || el.kind === 'text'
+  const byCenter = el.kind === 'chalkboard'
   const domeOnly = el.kind === 'jukebox' || el.kind === 'vitrola'
   for (const { id, room, outline, dome } of rooms) {
     if (domeOnly && !dome) continue
