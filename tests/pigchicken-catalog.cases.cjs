@@ -126,3 +126,71 @@ test("the rebate's timbre (Timbre do rebate): the band's variations carry their 
   assert.equal(cat.normalizeVariant({ id: 'x', species: 'jelly', voice: 'bells' }).voice, null, 'bells is the default')
   assert.equal(cat.normalizeVariant({ ...cat.BUILTIN_BY_ID['lantern-sax'], voice: null }).voice, null, 'an edited one can go back to bells')
 })
+
+// ---------- 18/12: the catalogue in three levels (game, Pátio, this browser) ----------
+const T = loadTs('lib/pigchicken/patio-tuning.ts')
+function withStorage(run) {
+  const previous = globalThis.window
+  const store = new Map()
+  globalThis.window = { localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => { store.set(k, v) }, removeItem: k => { store.delete(k) } }, dispatchEvent() {} }
+  globalThis.CustomEvent ??= class { constructor(type) { this.type = type } }
+  T.forgetLocalTuning()
+  try { return run(store) } finally { T.setPatioTuning(undefined, null); globalThis.window = previous; T.forgetLocalTuning() }
+}
+
+test('a level keeps whole variations by id: changed, added and deleted ones, and goes back over its base', () => {
+  const game = cat.catalogMap(cat.mergeCatalog(null))
+  const sino = { ...game['jelly-sino'], hp: 77 }
+  const mine = { ...game.jelly, id: 'minha', name: 'Minha' }
+  const value = { ...game, 'jelly-sino': sino, minha: mine }
+  const diff = cat.catalogDiff(game, value)
+  assert.deepEqual(Object.keys(diff).sort(), ['jelly-sino', 'minha'])
+  assert.deepEqual(cat.catalogOver(game, diff), value)
+  // one made below and deleted here: null
+  const gone = cat.catalogDiff(value, game)
+  assert.equal(gone.minha, null)
+  assert.ok(!('minha' in cat.catalogOver(value, gone)))
+  assert.equal(cat.catalogDiff(game, structuredClone(game)), undefined)
+  // the file keeps only what differs from the code
+  assert.deepEqual(cat.aliensDefaultsFile(cat.mergeCatalog(null)), { variants: [] })
+  assert.deepEqual(cat.aliensDefaultsFile(cat.mergeCatalog([sino])).variants.map(v => v.id), ['jelly-sino'])
+})
+
+test("the catalogue is the game's, the Pátio's over it and this browser's over that; Salvar no Pátio takes this browser's", () => withStorage(() => {
+  const game = cat.aliensTuning().game
+  let saved = null
+  T.setPatioTuning({ aliens: { 'jelly-sino': { ...game['jelly-sino'], hp: 50 } } }, (part, diff) => { saved = { part, diff } })
+  const lv = cat.aliensTuning()
+  assert.equal(lv.base['jelly-sino'].hp, 50)
+  // this browser changes another one and makes one: only that is its own
+  const mine = { ...game.lantern, id: 'minha', name: 'Minha' }
+  const value = { ...lv.base, 'lantern-brasa': { ...lv.base['lantern-brasa'], hp: 99 }, minha: mine }
+  T.keepLocalTuning('aliens', lv.base, value)
+  assert.deepEqual(Object.keys(T.localTuning('aliens')).sort(), ['lantern-brasa', 'minha'])
+  const now = cat.aliensTuning().value
+  assert.equal(now['jelly-sino'].hp, 50); assert.equal(now['lantern-brasa'].hp, 99); assert.ok(now.minha)
+  // Salvar no Pátio: what differs from the game goes to the Pátio, this browser's own are gone
+  const save = T.patioSaveOf('aliens', game, now)
+  assert.ok(save.changed && save.canSave)
+  save.save()
+  assert.equal(saved.part, 'aliens')
+  assert.deepEqual(Object.keys(saved.diff).sort(), ['jelly-sino', 'lantern-brasa', 'minha'])
+  assert.equal(T.localTuning('aliens'), undefined)
+  // the Lock: whoever may not edit plays with the Pátio's
+  T.setPatioTuning({ aliens: saved.diff }, null, true)
+  assert.equal(T.tuningLocked(), true)
+  assert.equal(cat.aliensTuning().value['lantern-brasa'].hp, 99)
+}))
+
+test('a dragged card asks the lobby for that variation; a broken id is dropped', () => {
+  const W = loadTs('lib/pigchicken/net-world.ts')
+  assert.equal(W.cleanSpawn({ what: 'alien', x: 1, y: 2, l: 0, r: 500, v: 'jelly-sino' }).v, 'jelly-sino')
+  assert.equal(W.cleanSpawn({ what: 'alien', x: 1, y: 2, l: 0, r: 500, v: '<b>' }).v, undefined)
+  assert.equal(W.cleanSpawn({ what: 'aliens', x: 1, y: 2, l: 0, r: 500, v: 'jelly-sino' }).v, undefined)
+})
+
+test('every note an alien fires flies at two thirds of its Velocidade, and still arrives on its beat', () => {
+  const N = loadTs('lib/pigchicken/note-shots.ts')
+  assert.equal(N.SHOT_PACE, 0.67)
+  assert.equal(N.shotPace(300), 201)
+})

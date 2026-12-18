@@ -427,7 +427,9 @@ test('the disc plays the song: its clock starts after the intro, aliens come in 
   assert.equal(st.state.aliens.length, 1)
   assert.ok(targets.some(t => t.data?.note))
   while (conductor.time < st.state.t0 + 8 * spb) tick()
-  const firstNotes = fired.slice(0, first.notes.length)
+  // (the next alien's first notes leave before this one's last: the notes fly at SHOT_PACE of their speed)
+  const lastBeat = Math.max(...first.notes.map(n => n.beat))
+  const firstNotes = fired.filter(n => n.arriveAt <= st.state.t0 + lastBeat * spb + 1e-6)
   assert.equal(firstNotes.length, first.notes.length)
   firstNotes.forEach((n, i) => {
     assert.ok(near(n.arriveAt, st.state.t0 + first.notes[i].beat * spb, 1e-9))

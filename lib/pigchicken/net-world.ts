@@ -49,7 +49,8 @@ export type NetShot =
 // for: the horde moves inside it whoever is watching
 // n: how many zombies; p: the horde's pattern (its place in ALIEN_PATTERNS, lib/pigchicken/alien-patterns.ts)
 // cfg: custom settings of the Aliens button that triggered the spawn (lib/pigchicken/horde-aliens.ts)
-export type NetSpawn = { what: 'aliens' | 'zombies' | 'alien' | 'zombie'; x: number; y: number; l: number; r: number; n?: number; p?: number; cfg?: AlienHordeConfig }
+// v: one alien of that variation of the Catálogo (what 'alien'; none: a random species' base)
+export type NetSpawn = { what: 'aliens' | 'zombies' | 'alien' | 'zombie'; x: number; y: number; l: number; r: number; n?: number; p?: number; cfg?: AlienHordeConfig; v?: string }
 
 // one enemy per entry: [id, kind, x, y, w, h, hp, maxHp, face, state, animT, deadT, harmony, stun, tint, flash, angle, data?, shock?]
 // data: only when it changed (0 holds its place when only the shock follows); shock: [left, total, power] while shocked
@@ -275,5 +276,6 @@ export function cleanSpawn(s: unknown): NetSpawn | null {
     n: num(o.n) ? Math.max(1, Math.min(24, Math.round(o.n!))) : undefined,
     p: num(o.p) ? Math.max(0, Math.min(31, Math.round(o.p!))) : undefined,
     ...(cfg ? { cfg } : {}),
+    ...(o.what === 'alien' && typeof o.v === 'string' && /^[\w-]{1,60}$/.test(o.v) ? { v: o.v } : {}),
   }
 }

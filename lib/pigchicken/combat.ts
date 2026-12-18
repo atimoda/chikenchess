@@ -19,7 +19,7 @@ import { entryActParams, entryFollowParams, entryOf } from './soul-library'
 import { boxContains, crossedTop, landing } from './box-tops'
 import { WORLD_TOP } from './world'
 import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, newUndead, stepUndead, type UndeadParams, type UndeadState } from './undead'
-import { NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, type NoteShot, type NoteShotEvent } from './note-shots'
+import { NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, shotPace, type NoteShot, type NoteShotEvent } from './note-shots'
 import { FUSE_LIFE, POP_SPEED, fuseInto, fuseKeeps, noteParts, popAngles, popGap, stickable, sticks, touches } from './note-fuse'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { CHEST_BOX, CHEST_GLOW, chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
@@ -1821,7 +1821,7 @@ export function createCombat() {
     const dist = Math.hypot(tx - x, ty - y)
     if (dist > 1100) return
     const spb = music.secondsPerBeat()
-    const flight = Math.max(0.6, dist / Math.max(60, type.shot.speed))
+    const flight = Math.max(0.6, dist / Math.max(40, shotPace(type.shot.speed)))
     const beats = Math.ceil(music.beat + flight / spb)
     const T = (beats - music.beat) * spb
     const h = harmonyNow()

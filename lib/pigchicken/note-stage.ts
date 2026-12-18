@@ -14,7 +14,7 @@ import type { Target } from './combat'
 import { createConductor, DEGREE_COLORS, SCALES, type Conductor } from './music'
 import type { RebateRule } from './transforms'
 import { fanAngleOf, fanNoteAt, fanNotes, songFan, type Fan } from './fan'
-import { aimShot, type NoteGrade, type NoteShot, type NoteShotEvent } from './note-shots'
+import { aimShot, shotPace, type NoteGrade, type NoteShot, type NoteShotEvent } from './note-shots'
 import { GONG_X, multOf, type Species } from './temple'
 import type { StageMusic } from './temple-music'
 import type { VoiceId } from './synth'
@@ -480,7 +480,7 @@ export function createNoteStage(catalogOf: () => Catalog = () => BUILTIN_VARIANT
         const ang = fanAngleOf(sg.fan, n.midi)
         const tx = s.center.x + Math.cos(ang) * ARRIVE_R, ty = s.center.y + Math.sin(ang) * ARRIVE_R
         const shot = { ...v.shot, ...def.shot }
-        const flight = Math.max(MIN_FLIGHT, Math.hypot(tx - a.x, ty - a.y) / shot.speed)
+        const flight = Math.max(MIN_FLIGHT, Math.hypot(tx - a.x, ty - a.y) / shotPace(shot.speed))
         if (now < arrive - flight) break
         a.next++
         if (arrive - now < 0.05) continue // too late to fire this one (the alien came in late)

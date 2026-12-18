@@ -264,7 +264,7 @@ export function SoulLibraryBody({ focus, onBird }: { focus?: { id: string; n: nu
                     const stars = f ? tr.notes.filter(n => f.notes.includes(n)).length + tr.weapons.filter(w => f.weapons.includes(w)).length : 0
                     return (
                       <button key={e.id} type="button" disabled={!shown} aria-label={shown ? t(e.name) : t("Alma ainda não capturada")} title={shown ? undefined : hintOf(e)} onClick={() => { hover(null); pick(e.id) }}
-                        onPointerEnter={() => { if (shown) hover(e.id) }} onPointerLeave={() => { if (moving.current === e.id) hover(null) }}
+                        onPointerEnter={ev => { if (!shown) return; hover(e.id); if (ev.pointerType !== "touch") soulSound(e) }} onPointerLeave={() => { if (moving.current === e.id) hover(null) }}
                         onFocus={() => { if (shown) hover(e.id) }} onBlur={() => { if (moving.current === e.id) hover(null) }} className="grid min-w-0 content-start gap-1 rounded-lg border border-white/10 bg-[#0b110e] p-1.5 text-left enabled:hover:border-primary">
                         <canvas ref={setCard(e, shown)} aria-hidden="true" className="h-20 w-full rounded-md bg-[#1b2531]" />
                         <span className={shown ? "min-h-[30px] px-0.5 text-[12px] leading-[15px] text-white" : "min-h-[30px] px-0.5 text-[12px] leading-[15px] text-white/30"}>{shown ? t(e.name) : "???"}</span>

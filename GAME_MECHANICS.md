@@ -225,7 +225,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: músicas de Exemplo, fundo por estilo e timbre do rebate](docs/mechanics/patio/example-songs.md) | 6 KB |
 | [Pátio: zonas sonoras, camadas e música ambiente](docs/mechanics/patio/zones.md) | 17 KB |
 | [Pátio: ritmos das zonas (microtempo, timbres, variações e blocos)](docs/mechanics/patio/rhythms.md) | 10 KB |
-| [Pátio: Templo do Gongo, fase de notas, mortes e catálogo de aliens](docs/mechanics/patio/temple.md) | 17 KB |
+| [Pátio: Templo do Gongo, fase de notas, mortes e catálogo de aliens](docs/mechanics/patio/temple.md) | 28 KB |
 | [Pátio: Entidades (A Vigia)](docs/mechanics/patio/entities.md) | 6 KB |
 | [Pátio: mundo, cenário, portais, árvores e trampolim](docs/mechanics/patio/world.md) | 25 KB |
 | [Pátio: câmera, zoom e portal](docs/mechanics/patio/camera.md) | 7 KB |

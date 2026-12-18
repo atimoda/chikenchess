@@ -3,7 +3,7 @@
 // an echo, the firing sound), rebate (whose transformations count, a scale of its own, a drum instead of a note),
 // sounds (the physical and the musical death) and its undead (how long it lies, how fast it walks, the bird it
 // becomes). The code brings one base per species and a first batch of variations; editing, duplicating and making
-// new ones is saved in this browser, like the items.
+// new ones is kept like the Escalas: the game's default, the open Pátio's and this browser's (below).
 import { msg } from '../i18n'
 import type { Species } from './temple'
 import { SPECIES } from './temple'
@@ -14,6 +14,9 @@ import { isRebateRule } from './transforms'
 import { DEATH_SOUNDS, UNDEAD_DEFAULTS, type DeathSounds } from './undead'
 import { isBirdId, type BirdId } from './birds'
 import { VOICE_LABELS, type Drum, type VoiceId } from './synth'
+import { liveDefault, onGameDefault } from '../game-defaults'
+import { effectiveTuning, keepLocalTuning, setLocalTuning, setTuningMerge, subscribeTuning, tuningLocked } from './patio-tuning'
+import DEFAULTS_FILE from '../../data/pigchicken/default-aliens.json'
 
 export type CatalogSpecies = Exclude<Species, 'dragonHead'>
 export const CATALOG_SPECIES: CatalogSpecies[] = ['jelly', 'lantern', 'shell', 'twin', 'mini', 'drum', 'dragon']
@@ -203,27 +206,90 @@ export function normalizeVariant(v: unknown): AlienVariant | null {
   return out
 }
 
-// ---------- the catalogue (saved in this browser) ----------
+// ---------- the catalogue: the game's, the Pátio's and this browser's ----------
+// In three levels (lib/pigchicken/patio-tuning.ts, part 'aliens'): the game's default ("Salvar no game",
+// data/pigchicken/default-aliens.json until the admin saves one), the open Pátio's variations over it ("Salvar no
+// Pátio", settings.tuning.aliens) and this browser's own changes over those. A level keeps whole variations by id
+// (null: one made in a level below and deleted here); a variation nobody changed follows the game's.
 
 export type Catalog = AlienVariant[]
-const STORE = 'pigchicken-aliens-v1'
+/** A catalogue by id, each variation as saved (without the builtin mark): what the levels are compared in. */
+export type CatalogMap = Record<string, Omit<AlienVariant, 'builtin'>>
+const OLD_STORE = 'pigchicken-aliens-v1' // until 18/12: this browser's own catalogue
 const EVENT = 'pigchicken-aliens'
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const plain = (v: AlienVariant): Omit<AlienVariant, 'builtin'> => { const { builtin: _b, ...rest } = v; return rest }
 
 // the code's ones (edited ones in their place), then the ones made here
 export function mergeCatalog(saved: unknown): Catalog {
   const list = Array.isArray(saved) ? saved.map(normalizeVariant).filter((v): v is AlienVariant => !!v) : []
   const byId = new Map(list.map(v => [v.id, v]))
-  return [...BUILTIN_VARIANTS.map(b => byId.get(b.id) ?? structuredClone(b)), ...list.filter(v => !BUILTIN_BY_ID[v.id])]
+  return [...BUILTIN_VARIANTS.map(b => byId.get(b.id) ?? structuredClone(b)), ...[...byId.values()].filter(v => !BUILTIN_BY_ID[v.id])]
 }
+export const catalogMap = (c: Catalog): CatalogMap => Object.fromEntries(c.map(v => [v.id, plain(v)]))
+const fromMap = (raw: unknown): Catalog => mergeCatalog(raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.values(raw) : null)
+const fileVariants = (raw: unknown) => (raw && typeof raw === 'object' ? (raw as { variants?: unknown }).variants : null)
+
+/** The defaults file's content (what "Salvar no game" writes): the variations that differ from the code's. */
+export const aliensDefaultsFile = (c: Catalog) => ({ variants: c.filter(v => !v.builtin || !same(v, BUILTIN_BY_ID[v.id])).map(plain) })
+/** The game's catalogue: the code's, with the saved default (or data/pigchicken/default-aliens.json) over it. */
+export const DEFAULT_CATALOG: Catalog = liveDefault('aliens', DEFAULTS_FILE, raw => mergeCatalog(fileVariants(raw)))
+
+/** What a level changes over the one below: the variations by id that differ (null: deleted here). */
+export function catalogDiff(base: unknown, value: unknown): Record<string, unknown> | undefined {
+  const b = (base ?? {}) as Record<string, unknown>, v = (value ?? {}) as Record<string, unknown>
+  const out: Record<string, unknown> = {}
+  for (const id of Object.keys(v)) if (!same(b[id], v[id])) out[id] = structuredClone(v[id])
+  for (const id of Object.keys(b)) if (!(id in v)) out[id] = null
+  return Object.keys(out).length ? out : undefined
+}
+/** A level over the one below (catalogDiff's inverse). */
+export function catalogOver(base: unknown, diff: unknown): CatalogMap {
+  const out = structuredClone((base ?? {}) as CatalogMap)
+  if (diff && typeof diff === 'object' && !Array.isArray(diff))
+    for (const [id, v] of Object.entries(diff)) { if (v === null) delete out[id]; else if (v && typeof v === 'object') out[id] = structuredClone(v) as CatalogMap[string] }
+  return out
+}
+setTuningMerge('aliens', { diff: catalogDiff, over: catalogOver })
+
+/** The three levels as maps: the game's, the Pátio's over it (base) and this browser's over that (value). */
+export function aliensTuning() {
+  const game = catalogMap(DEFAULT_CATALOG)
+  return { game, ...effectiveTuning('aliens', game, raw => catalogMap(fromMap(raw))) }
+}
+
+let live: Catalog | null = null
 export function loadCatalog(): Catalog {
-  try { return mergeCatalog(JSON.parse(window.localStorage.getItem(STORE) || 'null')?.variants) } catch { return mergeCatalog(null) }
+  if (live) return live
+  if (typeof window === 'undefined') return structuredClone(DEFAULT_CATALOG)
+  // the old catalogue of this browser (only what differed from the code) becomes this browser's changes once
+  try {
+    const old = JSON.parse(window.localStorage.getItem(OLD_STORE) || 'null')
+    if (old) {
+      setLocalTuning('aliens', catalogDiff(aliensTuning().base, catalogMap(mergeCatalog([...aliensDefaultsFile(DEFAULT_CATALOG).variants, ...(fileVariants(old) as unknown[] ?? [])]))))
+      window.localStorage.removeItem(OLD_STORE)
+    }
+  } catch { /* storage unavailable */ }
+  live = fromMap(aliensTuning().value)
+  return live
 }
+/** This browser's catalogue now: its changes over the Pátio's are kept (none while the Pátio's Lock holds it). */
 export function saveCatalog(c: Catalog) {
-  // only what differs from the code is kept
-  const keep = c.filter(v => !v.builtin || JSON.stringify(v) !== JSON.stringify(BUILTIN_BY_ID[v.id]))
-  try { window.localStorage.setItem(STORE, JSON.stringify({ variants: keep, _v: 1 })) } catch { /* ignore */ }
+  if (tuningLocked()) return
+  live = mergeCatalog(c)
+  keepLocalTuning('aliens', aliensTuning().base, catalogMap(live))
   window.dispatchEvent(new CustomEvent(EVENT))
 }
+// a new default saved in the game, another Pátio or its own variations saved into it: read the levels again
+const reload = () => {
+  if (!live || typeof window === 'undefined') return
+  const next = fromMap(aliensTuning().value)
+  if (same(next, live)) return
+  live = next
+  window.dispatchEvent(new CustomEvent(EVENT))
+}
+onGameDefault('aliens', reload)
+subscribeTuning(part => { if (part === 'aliens') reload() })
 export function subscribeCatalog(onChange: (c: Catalog) => void) {
   const handler = () => onChange(loadCatalog())
   window.addEventListener(EVENT, handler)
