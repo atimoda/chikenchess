@@ -19,6 +19,10 @@ const RECENT = [
       { title: 'Pátio · Treino', items: [
         'Quadro de lousa e Texto viraram um elemento só: marque ou desmarque Exibir quadro no Editar para trocar um pelo outro depois de inserido. Na paleta, Texto insere o quadro já sem o quadro à mostra. Os Textos dos Pátios já salvos continuam iguais.',
       ] },
+      { title: 'Vestiário', items: [
+        'As galinhas foram renomeadas: Chi Caipira, Chi D\'Angola, Chic Sedosa, Chic Polonesa e Chic Sebright.',
+        'Os cartões de Raças não mostram mais “classe Galinha”, “classe Humano” e afins: os títulos das seções já dizem o tipo.',
+      ] },
     ],
   },
   {

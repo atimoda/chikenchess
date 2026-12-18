@@ -28,8 +28,6 @@ const CARD_BORDER = "#3a3e42"
 const SRC_COLOR: Record<Src, string> = { green: "#1fd39a", gold: "#f2c14e", red: "#ef4b4b" }
 // the three protagonists come with the player: Chi (the Caipira), Pig and Ken
 const OWNED = new Set(["caipira", "none", "riso", "chi-tech", "chiridescense", "chy-gradients", "asian-chic", "chigzhel", "porco-rosa", "raposa-vermelha"])
-// the species class of each breed: it sets the movement; the breed only the look
-const KLASS: Record<string, string> = { galinha: msg("Galinha"), porco: msg("Porco"), raposa: msg("Raposa"), humano: msg("Humano") }
 const TABS = [{ id: "racas", label: msg("Raças") }, { id: "cabeca", label: msg("Cabeça") }, { id: "penas", label: msg("Penas") }, { id: "corpo", label: msg("Corpo") }, { id: "pernas", label: msg("Pernas") }, { id: "acessorios", label: msg("Acessórios") }]
 
 export const sameChickenLook = (a: ChickenLook, b: ChickenLook) => LOOK_ART.SLOTS.every(s => a[s.id] === b[s.id])
@@ -140,7 +138,7 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
               {list.map(br => {
                 const l = LOOK_ART.breedLook(br.id)
                 const locked = LOOK_ART.SLOTS.some(s => !owned(l[s.id]))
-                return card(br.id, srcOf(br.id), breedRarity(br.id), locked, sameChickenLook(look, l), svg(fullView(l), LOOK_ART.compose(l)), <>{tr(br.label)}<br /><small className="text-[#93a79a]">{tr("classe {klass}", { klass: tr(KLASS[br.klass] ?? br.klass) })}</small></>, tr(br.label), () => pick(l), true)
+                return card(br.id, srcOf(br.id), breedRarity(br.id), locked, sameChickenLook(look, l), svg(fullView(l), LOOK_ART.compose(l)), tr(br.label), tr(br.label), () => pick(l), true)
               })}
             </div>
           ) : <p className="rounded-[10px] border border-dashed border-white/15 p-3.5 text-center text-[#93a79a]">{tr("Em breve")}</p>}

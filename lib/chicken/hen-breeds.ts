@@ -40,7 +40,7 @@ export type HenBreed = { id: string; label: string; cat: 'galinhas' | 'galos'; p
 // Sedosa (Silkie): white down like fur, dark mulberry skin, turquoise earlobe, a pompom on the head, slate legs
 const SILK = '#f7f3ea', SILK_SHADE = '#e2dacb', SILK_SKIN = '#3d2f4c'
 const sedosa: HenBreed = {
-  id: 'sedosa', label: msg('Sedosa'), cat: 'galinhas',
+  id: 'sedosa', label: msg('Chic Sedosa'), cat: 'galinhas',
   parts: {
     comb: { label: msg('Crista noz'), svg: '<ellipse cx="62" cy="-201" rx="5.5" ry="3.8" fill="#4a2340"></ellipse><circle cx="60" cy="-202" r="1.4" fill="#6b3459"></circle>' },
     face: {
@@ -68,7 +68,7 @@ const sedosa: HenBreed = {
 // Polonesa (Polish): glossy black with a big white crest over the head, V-comb and white earlobe
 const POL = '#1b1c22', POL_SHEEN = '#355249', CREST = '#f5f2ea', CREST_SHADE = '#d6cfc1'
 const polonesa: HenBreed = {
-  id: 'polonesa', label: msg('Polonesa'), cat: 'galinhas',
+  id: 'polonesa', label: msg('Chic Polonesa'), cat: 'galinhas',
   parts: {
     comb: { label: msg('Crista em V'), svg: '<path d="M60 -198 L 63 -207 L 66 -200 L 70 -206 L 70 -197 Z" fill="#d8323a"></path>' },
     face: {
@@ -94,7 +94,7 @@ const polonesa: HenBreed = {
 // Sebright: a golden bantam, every feather laced in black, with a rose comb and a hen's tail
 const GOLD = '#e9b23c', GOLD_DEEP = '#cf9526', LACE = '#2b2118', ROSE = '#d8323a'
 const sebright: HenBreed = {
-  id: 'sebright', label: msg('Sebright'), cat: 'galinhas',
+  id: 'sebright', label: msg('Chic Sebright'), cat: 'galinhas',
   parts: {
     comb: { label: msg('Crista rosa'), svg: '<path d="M62 -200 C 63 -208, 57 -211, 53 -208 C 51 -213, 45 -213, 43 -209 C 41 -213, 34 -212, 33 -207 L 18 -213 L 30 -200 C 40 -197, 54 -196, 62 -200 Z" fill="' + ROSE + '"></path>' + puffs([[40, -205, 1.4], [47, -206, 1.4], [54, -205, 1.4], [50, -201, 1.2], [43, -201, 1.2]], '#ad2430') },
     face: { label: msg('Cabeça dourada rendada'), lid: ROSE, svg: HEAD(GOLD) + '<path d="M46 -199 C 55 -201, 62 -195, 61 -186 C 60 -178, 53 -174, 46 -177 C 42 -183, 42 -193, 46 -199 Z" fill="' + ROSE + '"></path><ellipse cx="41" cy="-177" rx="4" ry="5" fill="#b23a55"></ellipse>' },

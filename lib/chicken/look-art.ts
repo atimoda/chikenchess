@@ -101,8 +101,8 @@ export const LOOK_ART = (() => {
   // the people's parts that are no breed's (more hair, clothes, sleeves and legs)
   HUMAN_EXTRA_PARTS.forEach(p => { art[p.slot][p.id] = p.variant; });
   const BREEDS: { id: string; label: string; cat: string; klass: string }[] = [
-    { id: 'caipira', label: msg('Caipira'), cat: 'galinhas', klass: 'galinha' },
-    { id: 'angola', label: msg("Galinha-d'angola"), cat: 'galinhas', klass: 'galinha' },
+    { id: 'caipira', label: msg('Chi Caipira'), cat: 'galinhas', klass: 'galinha' },
+    { id: 'angola', label: msg("Chi D'Angola"), cat: 'galinhas', klass: 'galinha' },
     { id: 'onagadori', label: msg('Onagadori'), cat: 'galos', klass: 'galinha' },
     ...HEN_BREEDS.map(b => ({ id: b.id, label: b.label, cat: b.cat, klass: 'galinha' })),
     ...BEAST_BREEDS.map(b => ({ id: b.id, get label() { return b.label }, cat: b.cat, klass: b.klass })),
