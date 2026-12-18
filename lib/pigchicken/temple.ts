@@ -6,7 +6,8 @@
 // state, inputs and beats give the same game, so it can later be run by a server and sent to every player
 // (the aliens' hit points live in the combat's targets, like every other enemy).
 import { msg, t as tr } from '../i18n'
-import { boxContains, type Box, type Target } from './combat'
+import type { Box, Target } from './combat'
+import { boxContains } from './box-tops'
 import type { Conductor } from './music'
 import { SCENE_W } from './world'
 import { TEMPLE_SPOTS } from './gong'

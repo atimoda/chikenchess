@@ -134,7 +134,7 @@ test('notes bring an undead back as an undead bird, eyes in the note\'s colour, 
   assert.equal(u.data.phase, 'down')
   // the flute: notes fill its bar
   step(w.c, { slot: 1 })
-  for (let i = 0; i < 40 && !u.data.bird; i++) { step(w.c, { fire: true, firePressed: i % 2 === 0 }, Math.atan2(30, 200)) }
+  for (let i = 0; i < 40 && !u.data.bird; i++) { step(w.c, { fire: i % 2 === 0, firePressed: i % 2 === 0 }, Math.atan2(30, 200)) }
   assert.ok(u.data.bird, 'it became a bird')
   assert.notEqual(u.data.eye, '#ff3b3b', 'eyes in the note\'s colour')
   assert.equal(w.c.converted.undeadBirds, 1)
@@ -184,7 +184,7 @@ test('a bird flying away is gone only once it is out of the Pátio, not off the 
 test('a converted alien becomes a bird of the place that whistles notes she can rebate', () => {
   const w = world('flute')
   alien(w.c, 1, 200)
-  for (let i = 0; i < 20 && !w.c.critters.length; i++) step(w.c, { fire: true, firePressed: i % 2 === 0 })
+  for (let i = 0; i < 20 && !w.c.critters.length; i++) step(w.c, { fire: i % 2 === 0, firePressed: i % 2 === 0 })
   const bird = w.c.critters[0]
   assert.ok(bird && bird.bird, 'a typed bird')
   assert.ok(birds.ZONE_BIRDS.campo.includes(bird.bird), "the Campo's birds")

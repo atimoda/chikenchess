@@ -68,6 +68,7 @@ export const useNet = () => useSyncExternalStore(subscribeNet, getNetState, getN
 // "hp"); swing: her blow now
 type Remote = { engine: ChickenEngine; wrap: HTMLDivElement; tag: HTMLDivElement; pid: number; slot: number; seen: boolean; housed: boolean; item: number; aim: number | null; at: number; portal: "portal" | "portalArrival" | null; camX: number; camY: number; color: string; dress: string; look: ChickenLook | null; baby: { skin: string | null; bar: number } | null; bowing: boolean; hold: NetHold | null; swing: Swing | null }
 // another browser's chick drawn here (id: its id in the lobby; hidden: asked of its browser, out of sight meanwhile)
+export type NetPlayerMirror = Pick<Remote, "pid" | "slot" | "engine" | "seen" | "portal">
 export type NetChickMirror = { engine: ChickenEngine; wrap: HTMLDivElement; pid: number; id: number; hidden: boolean; hide: () => void }
 // the shortest turn from a to b
 const turnTo = (a: number, b: number) => ((b - a) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI
@@ -75,7 +76,7 @@ const turnTo = (a: number, b: number) => ((b - a) % (Math.PI * 2) + Math.PI * 3)
 // own: this browser's chickens in order (Player 1 first); onSpeakers: the first chicken of each other browser,
 // for the chat bubbles (by chat player id); chicks: this browser's chicks; netChicks: where the other browsers'
 // chicks are kept (by pid and number)
-export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChicks }: { own: () => ChickenEngine[]; groundHeight: number; onSpeakers: (engines: Record<string, ChickenEngine>) => void; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>> }) {
+export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChicks, netPlayers }: { own: () => ChickenEngine[]; groundHeight: number; onSpeakers: (engines: Record<string, ChickenEngine>) => void; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; netPlayers?: React.RefObject<ReadonlyMap<string, NetPlayerMirror>> }) {
   const net = useNet()
   const hostRef = useRef<HTMLDivElement>(null)
   const remotes = useRef(new Map<string, Remote>())
@@ -298,11 +299,12 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
   // all of them go when the page closes or online stops
   useEffect(() => {
     const map = remotes.current, small = mirrors.current
+    if (netPlayers) netPlayers.current = map
     return () => {
       map.forEach(r => { r.engine.destroy(); r.wrap.remove(); r.tag.remove() }); map.clear(); speakersRef.current({})
       small.forEach(m => { m.engine.destroy(); m.wrap.remove() }); small.clear()
     }
-  }, [mirrors])
+  }, [mirrors, netPlayers])
 
   return <div ref={hostRef} data-patio-actors className="pointer-events-none fixed inset-0 z-[199]" />
 }

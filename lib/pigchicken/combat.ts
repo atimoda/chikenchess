@@ -4,7 +4,7 @@ import { msg, t as tr } from '../i18n'
 import { PECK_CONTACT, peckPose, type Peck, type PeckPose } from './peck'
 import { ACT_HOLD_MS, swingAct, type NetAct } from './net-acts'
 import { importItems, ITEM_TAKE_WAIT, ownedIn, type NetItemIn, type cleanDrops } from './net-items'
-import { DRAWN_RECOVER, SWING_PHASES, announceComboBlow, blowKind, nextCombo, comboBlow, pathPoints, pathAngle, pathAngles, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, type Swing, type SwingPath } from './swing'
+import { DRAWN_RECOVER, SWING_PHASES, announceComboBlow, blowKind, nextCombo, comboBlow, pathPoints, pathAngle, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, type Swing, type SwingPath } from './swing'
 import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule, type Transform } from './transforms'
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
@@ -16,17 +16,17 @@ import { POOP, newPoop, poopFall, poopHits, poopKnock, poopUnder, poopWait, type
 import { SOUL_ACT, actClockStep, actDone, actLerp, hinderOf, huntOrder, newActClock, songDue, type SoulActClock, type SoulActParams, type SoulHinder } from './soul-acts'
 import { birdClips, guideBird } from './bird-guide'
 import { entryActParams, entryFollowParams, entryOf } from './soul-library'
-import { crossedTop, landing } from './box-tops'
+import { boxContains, crossedTop, landing } from './box-tops'
 import { WORLD_TOP } from './world'
 import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, newUndead, stepUndead, type UndeadParams, type UndeadState } from './undead'
-import { NOTE_GOOD, NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, type NoteShot, type NoteShotEvent } from './note-shots'
+import { NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, type NoteShot, type NoteShotEvent } from './note-shots'
 import { FUSE_LIFE, POP_SPEED, fuseInto, fuseKeeps, noteParts, popAngles, popGap, stickable, sticks, touches } from './note-fuse'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { CHEST_BOX, CHEST_GLOW, chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
 import { emitFireworkEvent, queueFireworkBurst } from './firework-bus'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
 import { BILL_FLY, PIKS_PILE_MAX, PIKS_REWARD, addPiks, burstBills, cleanEnemyPiks, cleanPiks, enemyDrop, launchBill, newPurse, rewardPiles, stepBillFly, stepPikFlights, stepPurse, tearBag, type BillFly, type EnemyPiks, type PikFlight, type Purse } from './piks'
-import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isInventoryItem, isKey, isMineItem, isPiks, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
+import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_GUARD_HP, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isInventoryItem, isKey, isMineItem, isPiks, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
 import { pitchOctave } from './items'
 import { factoryTune, tonicNote, tuneSemis } from './vuvuzela'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
@@ -198,8 +198,7 @@ export const CALLBACK_GUARD = 0.5 // s after letting one out before a press on t
 // topsAt: a shaped one's tops at x (the lines of its outline that face up), where the falling things land (box-tops.ts)
 // hard: an Objeto duro, which the characters cannot pass through from any side (a bot goes round it)
 export type Box = { l: number; t: number; r: number; b: number; solid?: boolean; hard?: boolean; shots?: boolean; notes?: boolean; rebate?: SurfaceRebate; occludedAt?: (x: number, y: number) => boolean; topsAt?: (x: number) => number[] }
-export const boxContains = (box: Box, x: number, y: number) =>
-  x >= box.l && x <= box.r && y >= box.t && y <= box.b && !box.occludedAt?.(x, y)
+export { boxContains } from './box-tops'
 // refill: seconds the gradual auto reload has counted toward the next shots coming back (reset whenever it is used).
 // group: the inventory group it sits in (its own when taken; dragging it on the bar may change it)
 // scale: the index in its item's `scales` it plays now (instruments with more than one scale)
@@ -427,9 +426,8 @@ export const BABY_RULES: BabyRules = { noStaffs: true, oneCage: true, noMelee: f
 const CATEGORY_FULL: Record<ItemGroup, string> = { 0: msg('Limite de instrumentos'), 1: msg('Limite de armas'), 2: msg('Limite de utilitários') }
 const DEG = Math.PI / 180
 // the Golpe desenhado: how much wider than the stretch the wing crossed in a frame its hit area is (so nothing slips
-// between two frames), and every how many radians it looks for the note of the instrument's fan it is on
+// between two frames)
 const SWEEP_PAD = 6 * DEG
-const NOTE_STEP = 2 * DEG
 // a combo for an item that has none (never in the game: every item has one)
 const DEFAULT_COMBO = comboOf(110)
 
@@ -457,6 +455,7 @@ export function createCombat() {
   let throwItem: Owned | null = null, throwVoid = false
   let consumption: { item: ItemId; left: number; total: number } | null = null
   let effects: Effect[] = []
+  let noteRemoteBoxes: BlastBox[] = []
   // id: the local player it is (the souls act on their owner through it); the chicks have none
   // push(vx, vy, damage): damage is what the blow does, for a bird grabbed on a wall (lib/chicken/grab-damage.ts);
   // without it the push always takes it off. v: its velocity now (the Corrente-gancho's pull keeps it at its speed)
@@ -532,6 +531,9 @@ export function createCombat() {
   let swing: Swing | null = null
   // the pecks defending right now (one per local player) and the little clouds of what they cancelled
   const parryZones = new Map<string, ParryZone>()
+  // Each local player supplies the sectors covered this frame (one per segment for a drawn blow).
+  type Guard = { blow: Swing; origin: { x: number; y: number }; angle: number; arc: number; reach: number }
+  const guards = new Map<string, Guard[]>()
   const puffs: Puff[] = []
   // note shots (tiros-nota) in flight, what happened to them this frame (the song reads it), and the rule that
   // says which note a rebate plays (the song's fan; by default the note sequenced)
@@ -2648,15 +2650,27 @@ export function createCombat() {
         continue
       }
       if (s.k === 't') {
-        tracers.push({ x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, life: 0.12 }); burst(s.x2, s.y2, 4, '#fff3b0', 120, 2)
+        let x2 = s.x2, y2 = s.y2
         // Dano entre jogadores: an instant shot of that browser hurts the first player here along its line
         if (pvp && !d.instrument && !room) {
           const n = Math.max(1, Math.ceil(Math.hypot(s.x2 - s.x1, s.y2 - s.y1) / 8))
+          // The incoming trace ends at the guard. The return travels as a bullet at the weapon's speed.
+          const incoming: Bullet | null = guards.size && weaponClass(s.i) === 'bullet' && !d.explodeRadius && !d.fuse ? {
+            item: s.i, x: s.x1, y: s.y1, vx: d.speed, vy: 0, size: d.size, drop: d.drop, range: d.range, pierce: d.pierce,
+            t: 0, dist: 0, damage: 0, hits: new Set(), bounce: d.bounce, fuse: 0, explode: 0, explodeDamage: 0, remote: true, pid,
+          } : null
           for (let k = 0; k <= n; k++) {
-            const x = s.x1 + (s.x2 - s.x1) * k / n, y = s.y1 + (s.y2 - s.y1) * k / n, a = playerAt(x, y, d.size, undefined, pid)
+            const x = s.x1 + (s.x2 - s.x1) * k / n, y = s.y1 + (s.y2 - s.y1) * k / n
+            if (incoming && guardBullet(incoming, x, y)) {
+              x2 = x; y2 = y
+              bullets.push(incoming)
+              break
+            }
+            const a = playerAt(x, y, d.size, undefined, pid)
             if (a) { hurtPlayer(a, d.damage, Math.sign(s.x2 - s.x1) * 120, x, y); break }
           }
         }
+        tracers.push({ x1: s.x1, y1: s.y1, x2, y2, life: 0.12 }); burst(x2, y2, 4, '#fff3b0', 120, 2)
       }
       else if (s.k === 'th') {
         thrown.push({ x: s.x, y: s.y, vx: s.vx, vy: s.vy, spin: s.sp, angle: s.a, owned: fresh(s.i), damage: 0, hit: false, remote: true, pid, room })
@@ -2873,6 +2887,38 @@ export function createCombat() {
   type StepCtx = { boxes: Box[]; groundY: number }
   const boxAt = (boxes: Box[], x: number, y: number, note = false) => boxes.find(b => (note ? b.notes === true : b.shots !== false) && boxContains(b, x, y))
   const solidAt = (boxes: Box[], x: number, y: number) => boxes.find(b => b.solid !== false && boxContains(b, x, y))
+  // Resolve before body damage, including a fast shot that crosses the whole sector in one frame.
+  function guardBullet(b: Bullet, x: number, y: number) {
+    for (const [id, sectors] of guards) {
+      if (id === b.by || (b.by && allied(id, b.by)) || (b.pid !== undefined && alliedNet(id, b.pid))) continue
+      for (const { blow, origin, angle, arc, reach } of sectors) {
+        if (blow.struck?.has(b) || !inSector(origin.x, origin.y, angle, arc, reach, x, y, b.size)) continue
+        const was = active
+        useLoadout(id)
+        try {
+          const h = held()
+          if (!h || h !== blow.item || swing !== blow || shotRooms.has(id)) continue
+          const remote = b.remote
+          const damage = remote ? items[b.item].damage : b.damage
+          if (!(damage > 0)) continue
+          const speed = Math.hypot(b.vx, b.vy)
+          b.x = x; b.y = y; b.vx = Math.cos(aimAngle) * speed; b.vy = Math.sin(aimAngle) * speed
+          b.damage = damage; b.by = id; b.remote = false; delete b.pid
+          b.dist = 0
+          ;(blow.struck ??= new Set()).add(b)
+          burst(x, y, 7, '#ffd166', 180, 2)
+          // Configured durability counts hits. Otherwise only bullets wear the instrument down, by damage.
+          if (!blow.durability && !h.durability) h.durability = INSTRUMENT_GUARD_HP
+          wearOut(blow, h, blow.durability ? 1 : damage, origin)
+          // A local instant shot already sends a separate trace for each stretch of its path.
+          if (netOn && (remote || !items[b.item].hitscan)) netShots.push(shotOf(b))
+          return true
+        } finally { useLoadout(was) }
+      }
+    }
+    return false
+  }
+
   // moves a projectile one step; true when it is gone
   function stepBullet(b: Bullet, dt: number, ctx: StepCtx, dry = false): boolean {
     // fired inside a house: its world is that room
@@ -2915,11 +2961,14 @@ export function createCombat() {
         if (baby) { baby.fill(); burst(x, y, 6, b.note.color, 140, 2); return true }
       }
     }
-    // a shot of a physical weapon pops the note shots it meets (an alien's incoming note, a fused ball): their notes
-    // fly out, the first one the way the shot went; it counts as one of the things the shot may go through
-    if (!b.note && !b.remote && !b.room && !dry && !spin && (b.damage > 0 || b.explode > 0)) {
-      for (let k = 1; k <= steps; k++) {
+    // A bullet can meet a guarding instrument or a note first, along the same swept path.
+    const guardable = pvp && guards.size > 0 && !b.explode && !b.fuse && weaponClass(b.item) === 'bullet'
+    const canPop = !b.remote && (b.damage > 0 || b.explode > 0)
+    if (!b.note && !b.room && !dry && !spin && (guardable || canPop)) {
+      for (let k = 0; k <= steps; k++) {
         const x = px + (b.x - px) * k / steps, y = py + (b.y - py) * k / steps
+        if (guardable && guardBullet(b, x, y)) return false
+        if (!canPop) continue
         const n = noteShots.find(o => poppable(o) && !b.hits.has(o.id) && Math.hypot(o.x - x, o.y - y) <= o.size + b.size)
         if (!n) continue
         // (an explosive: its blast pops what is around)
@@ -3135,19 +3184,6 @@ export function createCombat() {
       return Math.abs(diff) <= arc / 2 || dist <= 10
     })
   }
-  // an instrument's blow sounds: a quick strum that starts at the note of the fan lane at this angle (the same note a
-  // shot would play there) and climbs the chord `meleeNotes` notes. The note it started at
-  function strum(d: ItemDef, angle = noteAngle()) {
-    const t = tones(d, angle), base = t.note()
-    // the Didgeridoo's blow barks on its drone (the recorded bark, lib/pigchicken/wind-play.ts)
-    const drone = d.voice === 'didgeridoo' ? t.drone() : null
-    if (drone !== null) { out.note('didgeBark', drone, 0, 0.3, 0.5 * noteVol(d)); return base }
-    const n = Math.max(1, Math.min(4, Math.round(d.meleeNotes)))
-    for (let i = 0; i < n; i++) out.note(d.voice, (i ? t.walk(base, i, 'chord') : base) + tremBend, i * 0.02, 0.15, 0.5 * noteVol(d), undefined, vibOf(d))
-    // (the Flauta tripla's other pipes blow with the first note)
-    for (const m of t.voices(base)) out.note(d.voice, m + tremBend, 0, 0.15, 0.4 * noteVol(d), undefined, vibOf(d))
-    return base
-  }
   // heavy: the strong blow, with the share of the charge it was let go with (0..1). path: the Golpe desenhado's move
   function melee(wing: boolean, scale: number, heavy: number | null = null, path: SwingPath | null = null) {
     const d = wing ? bareDef() : def()
@@ -3158,12 +3194,12 @@ export function createCombat() {
       if (own.ammo <= 0 && d.autoReload) startReload()
     }
     sound('swing', null)
-    // an instrument hit with Y still sounds (the strum); its air takes that note's colour. The Golpe desenhado
-    // plays each note as the wing reaches it (sweepPath), its air in the colour of the first
+    // The trail keeps the scale colour. Only contact with a note makes music.
     let color = d.trailColor
     if (!wing && d.instrument) {
       const a = path ? pathAngle(path, 0) : aimAngle
-      color = tones(d, a).color(path ? tones(d, a).note() : strum(d))
+      const tone = tones(d, a)
+      color = tone.color(tone.note())
     }
     // the strong blow: its own numbers, and the charge stretches its reach and makes the staff and its air bigger
     const far = strong ? 1 + (Math.max(1, d.heavyReachMax) - 1) * heavy : 1, size = strong ? 1 + (Math.max(1, d.heavySizeMax) - 1) * heavy : 1
@@ -3202,7 +3238,6 @@ export function createCombat() {
       swing.life = Math.max(time, pathEnd(path) + trailTime)
       swing.path = path
       swing.struck = new Set()
-      swing.note = null
     }
     if (netOn) netActs.push({ who: active, act: swingAct(swing, -1, stepOrigin) })
     swingGap = 0
@@ -3230,8 +3265,7 @@ export function createCombat() {
     }
   }
   // the Golpe desenhado from t0 to now: what the wing passed is hit (each thing once), the notes coming in its way are
-  // rebated and an instrument plays each note of its fan as the wing reaches it, with the blow's strum. When the move
-  // ends, the Grade de blocos takes the blow once, over all it covered
+  // rebated. When the move ends, the Grade de blocos takes the blow once, over all it covered
   function sweepPath(sw: Swing, path: SwingPath, origin: { x: number; y: number }, t0: number) {
     const end = pathEnd(path)
     if (sw.hit) return
@@ -3243,15 +3277,6 @@ export function createCombat() {
     }
     if (path.r) sweepSketch(path, t0, t1, sw.reach, sweep)
     else sweep((lo + hi) / 2, hi - lo, sw.reach)
-    const own = sw.item as Owned | null
-    if (own && own === held() && items[own.item].instrument) {
-      const d = def()
-      // the angles crossed, a few degrees at a time
-      for (const at of pathAngles(path, t0, t1, NOTE_STEP)) {
-        const note = tones(d, at).note()
-        if (note !== sw.note) { strum(d, at); sw.note = note }
-      }
-    }
     if (sw.t >= end) { sw.hit = true; strikeGrid(sw, origin) }
   }
 
@@ -3427,7 +3452,7 @@ export function createCombat() {
     // a lightning weapon: whoever the blow hit is shocked, and the ones around after them
     if (h && struck.length) zap({ x: origin.x + Math.cos(sw.angle) * sw.reach * 0.85, y: origin.y + Math.sin(sw.angle) * sw.reach * 0.85 }, struck, items[h.item], !!sw.heavy, h)
     if (!seg) strikeGrid(sw, origin)
-    wearOut(blow, h, hits, origin)
+    if (blow.durability) wearOut(blow, h, hits, origin)
   }
   // the blow on the Grade de blocos: a lightning weapon's turns the block it reaches back to grey
   function strikeGrid(sw: Swing, origin: { x: number; y: number }) {
@@ -3439,7 +3464,7 @@ export function createCombat() {
   }
   // items wear out on hits (counted when they land); the wing never breaks
   function wearOut(sw: Swing, h: Owned | null, hits: number, origin: { x: number; y: number }) {
-    if (h && hits > 0 && sw.durability && inv.includes(h)) {
+    if (h && hits > 0 && inv.includes(h)) {
       h.durability -= hits
       if (h.durability <= 0) {
         const i = inv.indexOf(h)
@@ -3456,8 +3481,27 @@ export function createCombat() {
   function rebateNotes(blow: Swing, origin: { x: number; y: number }, seg?: { angle: number; arc: number }) {
     const sw = seg ? { ...blow, ...seg } : blow
     if (!seg && (sw.t < sw.hitAt || sw.t > sw.hitAt + sw.time * (SWING_PHASES.strike + SWING_PHASES.follow))) return
+    const h = sw.item as Owned | null
+    if (h && items[h.item].instrument && h === held() && !shotRooms.has(active)) {
+      let list = guards.get(active)
+      if (!list) guards.set(active, list = [])
+      list.push({ blow, origin, angle: sw.angle, arc: sw.arc, reach: sw.reach })
+    }
     for (const n of noteShots) {
-      if (n.state !== 'incoming' || !inSector(origin.x, origin.y, sw.angle, sw.arc, sw.reach, n.x, n.y, n.size)) continue
+      if (!poppable(n) || blow.struck?.has(n) || !inSector(origin.x, origin.y, sw.angle, sw.arc, sw.reach, n.x, n.y, n.size)) continue
+      if (n.state === 'fused') {
+        // The ball keeps its contents and its age. Re-hitting it cannot score the same notes twice.
+        ;(blow.struck ??= new Set()).add(n)
+        const d = sw.wing ? bareDef() : def()
+        const dir = snapAngle(n.x, n.y, aimAngle, d.rebateSnap * DEG, d.rebateSnapForce, origin)
+        const speed = REBATE_SPEED * Math.max(0.1, d.rebateSpeed) / (1 + n.size / 30)
+        n.vx = Math.cos(dir) * speed; n.vy = Math.sin(dir) * speed; n.by = active
+        const last = n.parts?.at(-1)
+        const voice = d.instrument ? d.voice : last?.voice ?? last?.timbre ?? 'bells'
+        playNotes([{ midi: n.midi, at: 0, dur: 0.3, vel: 0.6, drum: last?.drum }], voice, d.rebateTok)
+        burst(n.x, n.y, 6, n.color, 160, 3)
+        continue
+      }
       const off = music.time - n.arriveAt, grade = judgeNote(off)
       // what it plays: the sequenced note through the ambience (the stage's fan, the map's lanes and zone) and the
       // item's chain of transformations, in the order the note's rule says
@@ -3557,18 +3601,29 @@ export function createCombat() {
           noteEvents.push({ kind: 'parry', shot: n, player: bullets[pi].by ?? '' })
           bullets.splice(pi, 1); noteShots.splice(i, 1); continue
         }
-        // it can still be rebated a little after it should have arrived (it flies on into her): touching a player
-        // only counts once it is past the good window
-        const late = music.time - n.arriveAt
-        const hitHer = late > NOTE_GOOD && blastActors.some(a => n.x + n.size > a.box.l && n.x - n.size < a.box.r && n.y + n.size > a.box.t && n.y - n.size < a.box.b)
-        if (hitHer || late > NOTE_LATE) {
-          n.state = 'missed'; n.t = 0
-          noteEvents.push({ kind: 'miss', shot: n })
-          if (hitHer) { burst(n.x, n.y, 6, '#9aa0a8', 120, 2); noteShots.splice(i, 1) }
+      }
+      if (n.state === 'incoming' || n.state === 'missed') {
+        const intersects = (box: BlastBox) => {
+          if (Math.max(px, n.x) + n.size < box.l || Math.min(px, n.x) - n.size > box.r ||
+              Math.max(py, n.y) + n.size < box.t || Math.min(py, n.y) - n.size > box.b) return false
+          // Segment vs. the body expanded by the note radius, including very fast diagonal shots.
+          const dx = n.x - px, dy = n.y - py
+          if (!dx || !dy) return true
+          const x0 = (box.l - n.size - px) / dx, x1 = (box.r + n.size - px) / dx
+          const y0 = (box.t - n.size - py) / dy, y1 = (box.b + n.size - py) / dy
+          return Math.max(0, Math.min(x0, x1), Math.min(y0, y1)) <= Math.min(1, Math.max(x0, x1), Math.max(y0, y1))
+        }
+        if (blastActors.some(a => !!a.id && !shotRooms.has(a.id) && intersects(a.box)) || noteRemoteBoxes.some(intersects)) {
+          if (n.state === 'incoming') noteEvents.push({ kind: 'miss', shot: n })
+          noteEvents.push({ kind: 'damage', shot: n })
+          burst(n.x, n.y, 6, '#9aa0a8', 120, 2); noteShots.splice(i, 1); continue
+        }
+        if (n.state === 'missed') { if (n.t > 0.6) noteShots.splice(i, 1); continue }
+        if (music.time - n.arriveAt > NOTE_LATE) {
+          n.state = 'missed'; n.t = 0; noteEvents.push({ kind: 'miss', shot: n })
         }
         continue
       }
-      if (n.state === 'missed') { if (n.t > 0.6) noteShots.splice(i, 1); continue }
       // a fused ball drifts: it floats off the ground and fades a while after the last one it swallowed
       if (n.state === 'fused') {
         if (n.y + n.size > ctx.groundY) { n.y = ctx.groundY - n.size; if (n.vy > 0) n.vy = -n.vy }
@@ -3642,12 +3697,17 @@ export function createCombat() {
   }
   // what a physical shot or a blast pops: an alien's note still coming and a fused ball
   const poppable = (n: NoteShot) => n.state === 'incoming' || n.state === 'fused'
-  // a note shot popped: it is gone, the notes it kept sound one after the other (on the grid) and fly out all round
-  // like rebated ones, the first along `dir` (a single note: along it). They never stick again
+  // Single notes are cancelled. Only a fused ball releases its stored notes.
   function popNoteShot(n: NoteShot, dir: number, player: string) {
     const i = noteShots.indexOf(n)
     if (i < 0) return
     noteShots.splice(i, 1)
+    if (n.state === 'incoming') {
+      noteEvents.push({ kind: 'parry', shot: n, player }, { kind: 'pop', shot: n, player, notes: [] })
+      puffs.push({ x: n.x, y: n.y, t: 0, life: PUFF_LIFE, seed: Math.random(), color: n.color })
+      sound('puff', null)
+      return
+    }
     const parts = noteParts(n), gap = popGap(parts.length, music.secondsPerBeat())
     const notes: NoteOut[] = parts.map((p, k) => (p.drum
       ? { midi: p.midi, at: k * gap, dur: 0.2, vel: 0.6, drum: p.drum }
@@ -3661,7 +3721,6 @@ export function createCombat() {
         arriveAt: 0, state: 'rebated', t: 0, freed: true, by: player, voice: p.voice ?? p.timbre ?? 'bells', bounces: 0,
       })
     })
-    if (n.state === 'incoming') noteEvents.push({ kind: 'parry', shot: n, player })
     noteEvents.push({ kind: 'pop', shot: n, player, notes })
     booms.push({ x: n.x, y: n.y, r: n.size * 2.5, life: 0.3, color: n.color })
     burst(n.x, n.y, Math.min(40, 8 + parts.length * 4), n.color, 280, 3)
@@ -4161,6 +4220,7 @@ export function createCombat() {
   })
 
   return {
+    setNoteRemoteBoxes(boxes: BlastBox[]) { noteRemoteBoxes = boxes },
     setBlastActors(actors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void }[]) { blastActors = actors },
     /** What damage to this browser's own player does (its health, lib/chicken/engine.ts): a zombie's bite. */
     setHurt(fn: ((amount: number, fromX: number) => void) | null) { hurtSelf = fn },
@@ -4300,7 +4360,7 @@ export function createCombat() {
       const left = purses.get(id)
       if (left && left.piks > 0) dropItem({ id: nextId++, owned: pikPile(left.piks), x: l?.lastBody?.x ?? 0, y: (l?.lastBody?.y ?? floorY) - 40, vy: -220, resting: false, noPick: 0.6 }, shotRooms.get(id)?.id ?? null)
       purses.delete(id)
-      loadouts.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
+      loadouts.delete(id); guards.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
       // (her spinning notes go with her)
       hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); picks.delete(id); endSustain(id, true)
       for (const f of freed) if (f.owner === id && f.away === null) { letGo(f); f.away = 0 }
@@ -4935,6 +4995,7 @@ export function createCombat() {
     // world: false steps only the current player's loadout (another local player in the same frame)
     step(frameDt: number, body: Body, origin: { x: number; y: number }, muzzle: { x: number; y: number }, targetAngle: number, input: FrameInput, boxes: Box[], groundY: number, onRecoil: (vx: number, vy: number) => void, opts: { world?: boolean; throwOrigin?: { x: number; y: number }; peckOrigin?: { x: number; y: number }; hand?: { x: number; y: number } } = {}) {
       const world = opts.world !== false
+      guards.delete(active)
       stepOrigin = origin
       magnetCache = null
       // her own hands (aim, cooldowns, swings, charges) live on the time of the Zona she is in; the world below goes

@@ -20,7 +20,8 @@ Código: regras puras em `lib/pigchicken/note-fuse.ts` (`sticks`, `stickable`, `
 ## A bola
 
 - **Movimento:** vaga em linha reta. Atravessa paredes, plataformas, superfícies “Rebate notas” e paredes de zona; não é puxada pelo Bullet Magnetism nem afinada pelas faixas fixas. No chão ela não afunda: fica com a borda no chão e a velocidade vertical vira para cima.
-- **O que ela não faz:** não acerta aliens, zumbis, players, Filhote nem as partes da Entidade (só as notas soltas pelo estouro fazem isso). Golpes não a rebatem e a Bicada não a anula.
+- **O que ela não faz:** não acerta aliens, zumbis, players, Filhote nem as partes da Entidade (só as notas soltas pelo estouro fazem isso). A Bicada não a anula.
+- **Rebate por Golpe**. Asa, arma ou instrumento devolve a bola inteira na direção da mira, com a assistência do item. A velocidade é a base de 620 px/s vezes o multiplicador de rebate, dividida por (1 + raio em pixels ÷ 30). Cada golpe toca a nota mais recente uma vez, sem pontuar de novo, soltar as notas, renovar a vida nem impedir novas fusões. Vale também no Golpe desenhado.
 - **Vida:** 12 s depois da última fusão ela some, sem tocar. Nos últimos 3 s treme e, no último 1,5 s, desbota.
 - **Aparência:** corpo translúcido na cor da última nota, contorno claro, brilho e as notas guardadas girando dentro, cada uma na sua cor (as 16 mais recentes). Efeito de geleia: a que entrou aparece como um calombo na borda, do lado de onde veio, e afunda até o centro em 0,3 s; a bola estica 28% nesse eixo e balança amortecendo por 0,9 s. Parada, respira de leve.
 
@@ -29,8 +30,9 @@ Código: regras puras em `lib/pigchicken/note-fuse.ts` (`sticks`, `stickable`, `
 - **Quem estoura:** um projétil de arma de dano físico de um player deste navegador (dano ou explosão maior que zero, sem nota) que encosta num tiro-nota **ainda vindo do alien** ou numa **bola**. Também a explosão de qualquer coisa (granada, foguete, baralho vermelho, bomba da Grade de blocos) dentro do raio dela.
 - **Quem não estoura:** notas de instrumentos (inclusive o piu do Filhote, que continua anulando a nota como a Bicada), tiros de outros navegadores, tiros dados dentro de uma casa, a previsão de trajetória. Notas rebatidas avulsas e notas já soltas por um estouro não são estouradas.
 - **O tiro:** conta como um dos alvos que ele pode atravessar (`pierce`): sem perfuração ele para ali. Um projétil explosivo explode no ponto do contato, e é a explosão que estoura.
-- **Som:** as notas guardadas tocam uma depois da outra, na grade, na voz de cada uma (timbre do alien ou do rebate; sinos se não houver; a percussão toca o tambor), volume 0,6. O intervalo é uma semicolcheia; com mais de 8 notas, todas cabem em dois tempos.
-- **Notas soltas:** uma por nota guardada, saindo do centro em roda, igualmente espaçadas, a primeira na direção do tiro (numa explosão, para longe do centro dela). Uma nota avulsa segue na direção do tiro. Voam a 620 px/s e valem como notas rebatidas: 1,6 s de voo, Bullet Magnetism, superfícies “Rebate notas”, faixas fixas, Filhote, metade da barra de harmonia do alien ou zumbi que acertarem, afinação da voz da Entidade (a fonte original é mantida). Nunca grudam de novo.
+- **Nota avulsa**. O tiro ou a explosão anula a nota que vinha, com uma nuvem e som de ar. Nenhum projétil ou nota musical sai dela.
+- **Som da bola:** as notas guardadas tocam uma depois da outra, na grade, na voz de cada uma (timbre do alien ou do rebate; sinos se não houver; a percussão toca o tambor), volume 0,6. O intervalo é uma semicolcheia; com mais de 8 notas, todas cabem em dois tempos.
+- **Notas soltas:** uma por nota guardada, saindo do centro em roda, igualmente espaçadas, a primeira na direção do tiro (numa explosão, para longe do centro dela). Voam a 620 px/s e valem como notas rebatidas: 1,6 s de voo, Bullet Magnetism, superfícies “Rebate notas”, faixas fixas, Filhote, metade da barra de harmonia do alien ou zumbi que acertarem, afinação da voz da Entidade (a fonte original é mantida). Nunca grudam de novo.
 - **Efeito:** anel e faíscas na cor da bola, mais faíscas quanto mais notas.
 
 ## Fases de notas e eventos
@@ -43,4 +45,4 @@ Código: regras puras em `lib/pigchicken/note-fuse.ts` (`sticks`, `stickable`, `
 ## Pátio online
 
 - A fase continua rodando só no navegador do dono do leque. A bola vai no `ns` como estado 3, com o raio (limite de 90 px no recebimento); um navegador de versão anterior a desenha como nota vindo.
-- Nos outros navegadores a bola aparece como geleia já assentada, sem as notas dentro nem o calombo. O estouro e as notas soltas aparecem como notas rebatidas novas (cada uma toca baixinho ao aparecer).
+- Nos outros navegadores a bola aparece como geleia já assentada, sem as notas dentro nem o calombo. As notas soltas de uma bola aparecem como notas rebatidas novas (cada uma toca baixinho ao aparecer).

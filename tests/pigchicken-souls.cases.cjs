@@ -103,7 +103,7 @@ const land = c => { for (let t = 0; t < S.ABDUCT_TIME + 0.4; t += 0.016) step(c)
 test('a bird made by the flute is a living soul that remembers the alien, the instrument and the note', () => {
   const c = world('flute')
   alien(c)
-  for (let i = 0; i < 20 && !c.critters.length; i++) step(c, { fire: true, firePressed: i % 2 === 0 })
+  for (let i = 0; i < 20 && !c.critters.length; i++) step(c, { fire: i % 2 === 0, firePressed: i % 2 === 0 })
   const bird = c.critters[0]
   assert.ok(bird, 'it became a bird')
   assert.equal(bird.soul.species, 'jelly')
@@ -136,7 +136,7 @@ test('a bird made by the flute is a living soul that remembers the alien, the in
 test('the cage glows blue when a soul arrives and red when one goes out, and settles again', () => {
   const c = world('flute')
   alien(c)
-  for (let i = 0; i < 20 && !c.critters.length; i++) step(c, { fire: true, firePressed: i % 2 === 0 })
+  for (let i = 0; i < 20 && !c.critters.length; i++) step(c, { fire: i % 2 === 0, firePressed: i % 2 === 0 })
   c.give('passagua')
   const slot = c.inventory.findIndex(o => o && o.item === 'passagua') + 1
   const cage = c.cages[0].cage
@@ -164,7 +164,7 @@ test('an alien shot down and brought back by notes is a dead soul that remembers
   Math.random = random
   assert.equal(u.soul.weapon, 'bullet')
   step(c, { slot: 1 })
-  for (let i = 0; i < 40 && !u.data.bird; i++) step(c, { fire: true, firePressed: i % 2 === 0 }, Math.atan2(30, 200))
+  for (let i = 0; i < 40 && !u.data.bird; i++) step(c, { fire: i % 2 === 0, firePressed: i % 2 === 0 }, Math.atan2(30, 200))
   assert.ok(u.data.bird, 'an undead bird')
   assert.equal(u.soul.shot, 'wind')
 

@@ -3,7 +3,7 @@
 // ones saved here ("Salvar como"); the one picked is the one the gong starts. Saved in this browser for now, with
 // each song's record. Signed in with an account, the saved ones also go to the account (lib/pigchicken/song-online.ts):
 // every change here is marked to be sent, and the sync brings back what was saved on other browsers.
-import { LINE_PLACES, SPEAKERS, TEST_SONG, songEnd, type LinePlace, type NoteMode, type Song, type SongAlien, type SongLine, type SongNote, type SongPause, type MoveMode } from './note-stage'
+import { LINE_PLACES, SPEAKERS, TEST_SONG, songEnd, type LinePlace, type NoteMode, type StageLoss, type Song, type SongAlien, type SongLine, type SongNote, type SongPause, type MoveMode } from './note-stage'
 import { songFan } from './fan'
 import { normalizeLanes, normalizeSoundZone } from './sound-zones'
 import { ambienceKey, ambienceSilent, cleanAmbience } from './zone-ambience'
@@ -184,6 +184,17 @@ export type Library = { songs: LibrarySong[]; picked: string; picks: Record<stri
 
 const read = (k: string) => { try { return JSON.parse(window.localStorage.getItem(k) || 'null') } catch { return null } }
 const write = (k: string, v: unknown) => { try { window.localStorage.setItem(k, JSON.stringify(v)) } catch { /* ignore */ } }
+
+// Shared by this browser's sequencers, captured by the stage when it starts.
+const LOSS_KEY = 'pigchicken-stage-loss'
+let lossChoice: StageLoss | undefined
+export function stageLoss(): StageLoss {
+  return lossChoice ?? (read(LOSS_KEY) === 'miss' ? 'miss' : 'damage')
+}
+export function setStageLoss(value: StageLoss) {
+  lossChoice = value
+  write(LOSS_KEY, value)
+}
 
 export function mergeLibrary(saved: unknown, picked: unknown, records: unknown, picks: unknown = null): Library {
   const mine = Array.isArray(saved) ? saved.map(normalizeSong).filter((s): s is LibrarySong => !!s && !BUILTIN_SONGS.some(b => b.id === s.id)) : []

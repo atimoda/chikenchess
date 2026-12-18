@@ -278,16 +278,50 @@ test('a shot of a physical weapon pops a ball: its notes sound and fly out all r
   assert.ok(c.noteShots.every(n => n.state !== 'fused'))
 })
 
-test("a physical shot pops an alien's incoming note too: it is cancelled and its note flies on where the shot went", () => {
+test('a bullet cancels a single note without playing it or sending it to an alien', () => {
   const c = createCombat()
-  const n = coming(c, 300, -300, -200, 0, 62, { timbre: 'sax' })
+  c.setMusicOut({ note: () => assert.fail('no musical rebate'), drum: () => {} })
+  coming(c, 300, -300, -200, 0, 62, { timbre: 'sax' })
   c.bullets.push(bullet(260, -300, 900, 0, { by: 'p2' }))
   run(c, 0.05)
   assert.deepEqual(c.noteEvents.map(e => [e.kind, e.player]), [['parry', 'p2'], ['pop', 'p2']])
-  assert.equal(c.noteShots.length, 1)
-  const f = c.noteShots[0]
-  assert.ok(f !== n && f.freed && f.state === 'rebated' && f.midi === 62 && f.voice === 'sax')
-  assert.ok(f.vx >= shots.REBATE_SPEED - 1e-6 && Math.abs(f.vy) < 1e-6)
+  assert.equal(c.noteShots.length, 0)
+  assert.equal(c.bullets.length, 0)
+})
+
+test('a melee swing sends the whole ball back once, heavier as its radius grows', () => {
+  const speed = count => {
+    const c = createCombat(), heard = []
+    c.give('flute')
+    rebated(c, 70, 0, 0, 0)
+    for (let i = 1; i < count; i++) coming(c, 70, 0)
+    step(c)
+    const [ball] = c.noteShots
+    assert.equal(ball.parts.length, count)
+    c.noteEvents.length = 0
+    c.setMusicOut({ note: (v, m) => heard.push([v, m]), drum: () => {} })
+    step(c, { melee: true }); run(c, 0.18, -Math.PI / 2)
+    assert.equal(ball.state, 'fused')
+    assert.equal(ball.parts.length, count)
+    assert.ok(ball.vy < 0 && Math.abs(ball.vx) < 1)
+    assert.deepEqual(heard, [[DEFAULT_ITEMS.flute.voice, ball.midi]])
+    assert.deepEqual(c.noteEvents, [])
+    return -ball.vy
+  }
+  assert.ok(speed(2) > speed(9))
+})
+
+test('a note hitting a second player counts once, even late, and a chick is not a player', () => {
+  for (const late of [true, false]) {
+    const c = createCombat()
+    const box = { l: 40, r: 50, t: -20, b: 20 }
+    c.setBlastActors([{ box, push() {} }, { id: 'p2', box: { ...box, l: 80, r: 90 }, push() {} }])
+    coming(c, 0, 0, 1000, 0, 62, { arriveAt: late ? -1 : 10 })
+    run(c, 0.2)
+    assert.deepEqual(c.noteEvents.map(e => e.kind), ['miss', 'damage'])
+    assert.ok(c.noteEvents[1].shot.x >= 70)
+    assert.equal(c.noteShots.length, 0)
+  }
 })
 
 test("an instrument's note and another browser's shot pop nothing; a shot that pierces goes on", () => {
@@ -306,20 +340,21 @@ test("an instrument's note and another browser's shot pop nothing; a shot that p
   assert.equal(d.noteEvents.filter(e => e.kind === 'pop').length, 2)
 })
 
-test('a blast pops the note shots in it, their notes thrown away from its centre', () => {
+test('a blast cancels only the incoming notes within reach', () => {
   const c = createCombat()
   coming(c, 300, -300); coming(c, 900, -300)
   c.boom(260, -300, 120, 40, 0)
   assert.equal(c.noteEvents.filter(e => e.kind === 'pop').length, 1)
-  const f = c.noteShots.find(n => n.freed)
-  assert.ok(f && f.vx > 0, 'away from the blast')
+  assert.equal(c.noteShots.length, 1)
   assert.ok(c.noteShots.some(n => n.state === 'incoming'), 'the one out of reach is still coming')
 })
 
 test('a note let out of a popped ball fills the harmony of the alien it hits, like a rebated one', () => {
   const c = createCombat()
   c.targets.push({ id: 99, kind: 'alien', home: 0, x: 400, y: -280, w: 48, h: 40, hp: 30, maxHp: 30, flash: 0, wobble: 0, vx: 0, deadT: 0, face: 1, state: 'fly', animT: 0, data: { kind: 'temple', species: 'jelly', color: '#c77dff' } })
+  rebated(c, 300, -300, 0, 0)
   coming(c, 300, -300)
+  step(c)
   c.bullets.push(bullet(280, -300, 900, 0))
   run(c, 0.3)
   assert.ok(near(c.targets[0].harmony, 30 * shots.REBATE_HARMONY))
@@ -415,7 +450,7 @@ test("a note's flight takes it to the ring, in the lane of its pitch, at its tim
 })
 
 test('rebates score with the combo, misses lower the afinação, an alien that comes in touches her', () => {
-  const { st, conductor, targets, fired, events, tick, begin } = stageRig()
+  const { st, conductor, targets, fired, events, tick, begin } = stageRig({}, { goal: { ...stageLib.GOAL_DEFAULT, loss: 'miss' } })
   begin(); tick()
   while (fired.length < 3) tick()
   const shot = n => ({ ...n, id: 0, state: 'incoming', t: 0 })
@@ -459,7 +494,7 @@ test('aliens shot down or turned into birds score and fire no more; the song end
 })
 
 test('notes that get through can lose the song; the reset stone stops it', () => {
-  const { st, fired, events, tick, begin } = stageRig()
+  const { st, fired, events, tick, begin } = stageRig({}, { goal: { ...stageLib.GOAL_DEFAULT, loss: 'miss' } })
   begin(); tick()
   while (fired.length < 1) tick()
   for (let k = 0; k < Math.ceil(1 / stageLib.AFINA_MISS); k++) events.push({ kind: 'miss', shot: { ...fired[0], id: 0, state: 'missed', t: 0 } })
@@ -591,4 +626,33 @@ test("the stage's note rule: the fan by where the note is around her, or the not
   assert.equal(st.noteFor(shot), 81)
   assert.equal(st.noteFor({ ...shot, source: 'other' }), null)
   assert.equal(accuracy({ perfect: 2, good: 1, fora: 1, miss: 1 }, 5), (2 + 0.6 + 0.2) / 5)
+})
+
+test('stage loss mode counts damage or misses independently', () => {
+  for (const loss of ['damage', 'miss']) {
+    const { st, fired, events, tick, begin } = stageRig({}, { goal: { ...stageLib.GOAL_DEFAULT, loss } })
+    begin(); tick(); while (!fired.length) tick()
+    const shot = { ...fired[0], id: 0, state: 'incoming', t: 0 }
+    events.push({ kind: 'miss', shot }); tick()
+    assert.ok(near(st.state.afina, 1 - (loss === 'miss' ? stageLib.AFINA_MISS : 0)))
+    events.push({ kind: 'damage', shot }); tick()
+    assert.ok(near(st.state.afina, 1 - stageLib.AFINA_MISS))
+  }
+})
+
+test('the default loses only on damage and counts a remote player once', () => {
+  const c = createCombat()
+  c.setNoteRemoteBoxes([{ l: 30, r: 45, t: -20, b: 0 }])
+  coming(c, 0, -10, 4000)
+  step(c)
+  assert.deepEqual(c.noteEvents.map(e => e.kind), ['miss', 'damage'])
+  const { st, fired, events, tick, begin } = stageRig()
+  begin(); tick(); while (!fired.length) tick()
+  const shot = { ...fired[0], id: 0, state: 'missed', t: 0 }
+  for (let k = 0; k < 20; k++) events.push({ kind: 'miss', shot })
+  tick()
+  assert.equal(st.state.afina, 1)
+  for (let k = 0; k < Math.ceil(1 / stageLib.AFINA_MISS); k++) events.push({ kind: 'damage', shot })
+  tick()
+  assert.equal(st.takeResult().end, 'afina')
 })

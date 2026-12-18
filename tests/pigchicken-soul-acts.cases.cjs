@@ -83,7 +83,7 @@ function step(c, her, input = {}, angle = 0) {
 }
 function world(item) {
   const c = createCombat(), notes = []
-  c.setMusicOut({ note: (voice, midi, at) => notes.push({ voice, midi, at }), hold: () => null, drum: () => {} })
+  c.setMusicOut({ note: (voice, midi, at) => notes.push({ voice, midi, at }), hold: (voice, midi) => { notes.push({ voice, midi, at: 0 }); return null }, drum: () => {} })
   c.setView(-2000, 2000)
   const her = body()
   c.give('cageFlight')

@@ -202,7 +202,7 @@ test("the lobby owner's undead bird is asked of the owner by the other browsers,
   const u = owner.undead[0]
   Math.random = random
   step(owner, { slot: 1 })
-  for (let i = 0; i < 40 && !u.data.bird; i++) step(owner, { fire: true, firePressed: i % 2 === 0 }, Math.atan2(30, 200))
+  for (let i = 0; i < 40 && !u.data.bird; i++) step(owner, { fire: i % 2 === 0, firePressed: i % 2 === 0 }, Math.atan2(30, 200))
   assert.ok(u.data.bird, 'an undead bird on the owner')
   const formations = new Map(), cache = W.newFoeCache()
   const sync = () => { const msg = W.exportFoes(owner.targets, A, cache, true); W.importFoes(follower.targets, { ...msg, l: msg.l.filter(e => !follower.netFoeTaken(e[0])) }, formations) }
@@ -262,7 +262,7 @@ test("online, a note sung by a soul fills the owner's enemy without changing wha
   assert.deepEqual(alien.soul, { shot: 'wind', note: 'tonic' })
   // on the other browser, its own flute note marks the mirror it sees
   follower.give('flute'); step(follower, { slot: 1 })
-  for (let i = 0; i < 60 && !hits.length; i++) step(follower, { fire: true, firePressed: i % 2 === 0 })
+  for (let i = 0; i < 60 && !hits.length; i++) step(follower, { fire: i % 2 === 0, firePressed: i % 2 === 0 })
   assert.ok(hits.length && hits[0].n, 'the note was reported to the owner')
   assert.equal(m.soul.shot, 'wind')
   follower.netChange(m, 'convert')

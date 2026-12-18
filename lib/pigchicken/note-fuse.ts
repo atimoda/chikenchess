@@ -1,7 +1,7 @@
 // Fused note shots (bolas fundidas). A rebated note shot that meets another note shot sticks to it: the two become
 // one bigger ball that keeps both notes and drifts slowly along the sum of the two velocities. It goes on swallowing
 // what touches it (rebated notes, incoming ones, other balls), growing and slowing down. A shot of a physical weapon
-// (or a blast) pops it, and an alien's incoming note too: the notes kept fly out again, one each way round.
+// (or a blast) releases a ball's stored notes but simply cancels a single incoming note.
 // Pure: combat applies it (stepNoteShots, popNoteShot), note-stage-draw.ts draws the jelly.
 import type { FusedNote, NoteShot } from './note-shots'
 

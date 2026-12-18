@@ -160,7 +160,7 @@ function rig(item, patch = {}) {
 }
 
 test('combat: the stance\'s dynamic sets how loud the note is', () => {
-  const { c, shot } = rig('flute', { volMin: 1, volMax: 1 })
+  const { c, shot } = rig('flute', { sustain: false, volMin: 1, volMax: 1 })
   const vel = (body, extra) => { const n = shot(body, extra); assert.equal(n.length, 1); return n[0].vel }
   const of = d => 0.75 * S.dynamicGain(d)
   near(vel({ state: 'idle' }), of('mp'))
@@ -180,7 +180,7 @@ test('combat: the stance\'s dynamic sets how loud the note is', () => {
 })
 
 test('combat: the dynamic adds to the Volume pela distância, it does not replace it', () => {
-  const { c, shot } = rig('flute', { volMin: 0.4, volMax: 1 })
+  const { c, shot } = rig('flute', { sustain: false, volMin: 0.4, volMax: 1 })
   const at = (reach, body) => { c.setAimReach(reach, 'point'); return shot(body)[0].vel }
   const farIdle = at(1, { state: 'idle' }), nearIdle = at(0, { state: 'idle' })
   const farSlide = at(1, { state: 'slide', vx: 400 }), nearSlide = at(0, { state: 'slide', vx: 400 })
@@ -194,7 +194,7 @@ test('combat: an instrument\'s own table, and the numbers a stance changes', () 
   const stances = structuredClone(DEFAULT_ITEMS.flute.stances)
   stances.idle.dyn = 'fff'
   stances.run = { dyn: 'ppp', set: [{ key: 'pellets', value: 3 }] }
-  const flute = rig('flute', { volMin: 1, volMax: 1, stances })
+  const flute = rig('flute', { sustain: false, volMin: 1, volMax: 1, stances })
   const still = flute.shot({ state: 'idle' })
   assert.equal(still.length, 1)
   near(still[0].vel, 0.75 * S.dynamicGain('fff'))

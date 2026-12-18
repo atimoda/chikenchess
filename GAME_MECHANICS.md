@@ -59,7 +59,7 @@
 | Pátio online: itens no chão e bonecos de treino compartilhados (dono do lobby, pedir, largar) | [Itens e bonecos compartilhados](docs/mechanics/patio/online-share.md) |
 | Pátio: itens, inventário, roda, consumíveis e explosões | [Itens](docs/mechanics/patio/items.md) |
 | Pátio: pegar itens do chão (botão Pegar, Pegar segurando, Correr guarda sem equipar, alcance, Golpe e Bicada que coletam) | [Pegar itens do chão](docs/mechanics/patio/pickup.md) |
-| Pátio: alinhamento da barra do inventário (Separado, Centralizado, Esquerda, Direita), trocas de item que repetem enquanto segura e roda do inventário | [Barra do inventário](docs/mechanics/patio/inventory-bar.md) |
+| Pátio: alinhamento da barra do inventário (Separado, Centralizado, Esquerda, Direita), munição, recarga, desgaste, trocas de item que repetem enquanto segura e roda do inventário | [Barra do inventário](docs/mechanics/patio/inventory-bar.md) |
 | Pátio: almas capturadas (identidade, raridade, abdução, soltar, bot amigo, Callback, ajudas e atrapalhos, Pátio online) | [Almas](docs/mechanics/patio/souls.md) |
 | Pátio: Piks, o dinheiro (nota do Porco, bolo de notas pelo valor, saco pendurado abaixo das Gaiolas, morte com notas voando, recompensas configuráveis, Pátio online) | [Piks e saco de dinheiro](docs/mechanics/patio/piks.md) |
 | Pátio: Gaiolas (modelos e limite de almas, até três por player, captura, negação, espanto sem gaiola, soltar e trocar, contadores e avatares dos players, binds, Pátio online) | [Gaiolas](docs/mechanics/patio/cages.md) |
@@ -82,7 +82,7 @@
 | Pátio: Trompa (instrumento de Metais com gravações reais de trompa em três camadas pp, mf e ff escolhidas pela força da nota, nota sustentada no clique ligada, notas seguradas em loop, síntese até as gravações chegarem) | [Trompa](docs/mechanics/patio/horn.md) |
 | Pátio: Fagote, Oboé e Clarinete (madeiras com gravações reais em pp, mf e ff, nota sustentada e ligadura) e a escala Registros (leque de uma oitava em faixas pelo alcance da mira, cada uma um registro acima, na escala da zona) | [Fagote, Oboé e Clarinete](docs/mechanics/patio/woodwinds.md) |
 | Pátio: Harmônica (gaita de dez furos gravada, afinada na tônica da zona) e a escala Gaita (furo pela altura da mira; longe sopra o acorde da tônica, perto puxa as outras notas da escala; puxada segurada só entorta para baixo; soprar empurra para trás e gasta fôlego, puxar puxa para a frente e devolve; furos vizinhos por estado) | [Harmônica](docs/mechanics/patio/harmonica.md) |
-| Pátio: Didgeridoo (drone contínuo na tônica da zona, com som gravado) e a escala Didgeridoo (a mira molda o timbre: longe a Boca realça harmônicos do drone, perto a Voz canta dentro do tubo; cada célula solta uma nota pequena; toot no Correr; respiração circular no Recarregar, cheia no tempo; latido no Golpe) | [Didgeridoo](docs/mechanics/patio/didgeridoo.md) |
+| Pátio: Didgeridoo (drone contínuo na tônica da zona, com som gravado) e a escala Didgeridoo (a mira molda o timbre: longe a Boca realça harmônicos do drone, perto a Voz canta dentro do tubo; cada célula solta uma nota pequena; toot no Correr; respiração circular no Recarregar, cheia no tempo) | [Didgeridoo](docs/mechanics/patio/didgeridoo.md) |
 | Pátio: Harpejji (Cordas tocadas por toque, som sintetizado) e a escala Harpejji (braço em volta dela: corda pela direção da mira, um tom inteiro por corda; traste pelo alcance, um semitom por anel; ligadura só na mesma corda, bend só para cima empurrando a corda para o lado, desenhos de acorde por estado); Notas cromáticas de qualquer instrumento, por estado (desligado: nota fora da escala da zona vira a mais próxima; Harpejji só Chocando e Planando, Piano de cauda só Chocando) | [Harpejji](docs/mechanics/patio/harpejji.md) |
 | Pátio: Violão (escala Violão: seis leques de cada lado, um por corda, pela altura da mira; 7 degraus por corda pelo alcance, um grau da escala da zona cada; de uma corda para a outra o intervalo da Afinação em graus), afinações (Padrão, Drop D, Double drop D, DADGAD, Open D, Open G, Open C, Quartas; pela ficha, por estado ou por evento), notas pelo estado (1 de pé, 2 agachado, 3 chocando, 4 dedilhadas no ar, 4 juntas no Slide, sem diferença de volume) e o Dedilhado de qualquer instrumento (intervalo no andamento da zona; Correr deixa pela metade) | [Violão](docs/mechanics/patio/guitar.md) |
 | Pátio: Synth de mão (sintetizador de bolso; o estado do boneco muda o timbre no lugar do volume: corte, ressonância e envelope do filtro, LFO no tempo da zona, desafinação dos osciladores, sub-oscilador, distorção e eco; nota segurada acompanha o estado; números em Itens → Synth; Som Synth em qualquer instrumento) | [Synth de mão](docs/mechanics/patio/hand-synth.md) |
@@ -106,7 +106,7 @@
 | Pátio: rebate, transformações, zonas sonoras, jukebox, editor de músicas, MIDI | [Músicas](docs/mechanics/patio/songs.md) |
 | Pátio: músicas de Exemplo (Disco, Samba, Rock, Jazz), fundo da música por estilo, Timbre do rebate dos aliens | [Músicas de Exemplo](docs/mechanics/patio/example-songs.md) |
 | Pátio: fases de notas por zona (pedido, várias zonas ao mesmo tempo, recusa, meta de precisão e corações, parar), Jukebox, Vitrola toca-discos e Gongo como sequenciadores, Debug da fase de notas | [Fases de notas por zona](docs/mechanics/patio/note-stages.md) |
-| Pátio: bolas de notas (tiro-nota rebatido que gruda em outro e vira bola de geleia, tamanho e notas acumuladas, rumo pela soma dos vetores, estouro por tiro de dano físico ou explosão, notas soltas) | [Bolas de notas](docs/mechanics/patio/note-fusion.md) |
+| Pátio: bolas de notas (tiro-nota rebatido que gruda em outro e vira bola de geleia, tamanho e notas acumuladas, rumo pela soma dos vetores, rebate por Golpe, estouro por tiro de dano físico ou explosão, notas soltas) | [Bolas de notas](docs/mechanics/patio/note-fusion.md) |
 | Pátio: zonas (nome, gravidade dos planetas, câmera lenta e raio-x), camadas (olho), tags das zonas, música ambiente (drone e percussão), zonas das cenas, paredes com vida | [Zonas e camadas](docs/mechanics/patio/zones.md) |
 | Pátio: ritmos das zonas: microtempo (swing) de cada ritmo, timbres gravados, variações, grade com notas arrastáveis, blocos de variação, knobs do painel | [Ritmos das zonas](docs/mechanics/patio/rhythms.md) |
 | Admin e catálogos locais | [Admin](docs/mechanics/admin.md) |
@@ -185,9 +185,9 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: padrões do jogo e painéis de configuração](docs/mechanics/patio/game-defaults.md) | 7 KB |
 | [Pátio: brilho dos itens](docs/mechanics/patio/item-glow.md) | 2 KB |
 | [Pátio: luneta da Sniper](docs/mechanics/patio/scope.md) | 4 KB |
-| [Pátio: itens, inventário e consumíveis](docs/mechanics/patio/items.md) | 30 KB |
+| [Pátio: itens, inventário e consumíveis](docs/mechanics/patio/items.md) | 26 KB |
 | [Pátio: pegar itens do chão](docs/mechanics/patio/pickup.md) | 7 KB |
-| [Pátio: barra do inventário e trocas que repetem](docs/mechanics/patio/inventory-bar.md) | 7 KB |
+| [Pátio: barra do inventário e trocas que repetem](docs/mechanics/patio/inventory-bar.md) | 15 KB |
 | [Pátio: almas capturadas](docs/mechanics/patio/souls.md) | 23 KB |
 | [Pátio: Gaiolas](docs/mechanics/patio/cages.md) | 9 KB |
 | [Pátio: Piks e saco de dinheiro](docs/mechanics/patio/piks.md) | 8 KB |

@@ -342,8 +342,8 @@ test('in the hands: without the Respiração circular, out of air the drone is l
   assert.equal(held.length, 1)
 })
 
-test('in the hands: its Golpe barks on the drone', () => {
-  const { notes, step, lay } = playing()
+test('in the hands: an empty Golpe leaves the drone silent', () => {
+  const { notes, step } = playing()
   step(false, false, { melee: true })
-  assert.deepEqual(notes, [{ voice: 'didgeBark', midi: lay.drone }])
+  assert.deepEqual(notes, [])
 })

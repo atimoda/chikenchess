@@ -16,13 +16,13 @@ import { FloatingPanel } from "@/components/ui/floating-panel"
 import { coverCanvas } from "@/components/pigchicken/song-cover-draw"
 import {
   CAMPAIGN, CAMPAIGN_ID, COVER_PALETTES, COVER_STYLES, clock, currentJukebox, deleteSong, keyName, loadLibrary, newSong, openMidiGenerator, openSongEditor, pickOf, pickSong, playDraft, playSongNow, playingOn, saveSongAs, stopSongNow,
-  songSeconds, songStyleName, subscribeLibrary, updateSong, type Library, type LibrarySong,
+  songSeconds, songStyleName, stageLoss, setStageLoss, subscribeLibrary, updateSong, type Library, type LibrarySong,
 } from "@/lib/pigchicken/song-library"
 import { loadCatalog } from "@/lib/pigchicken/alien-catalog"
 import { SCALES } from "@/lib/pigchicken/music"
 import { STAGES } from "@/lib/pigchicken/temple"
 import { STAGE_MUSIC } from "@/lib/pigchicken/temple-music"
-import { noteCount } from "@/lib/pigchicken/note-stage"
+import { noteCount, type StageLoss } from "@/lib/pigchicken/note-stage"
 import { cn } from "@/lib/utils"
 
 const NEON = "#39ff88"
@@ -43,6 +43,7 @@ function Cover({ song, size, className }: { song: LibrarySong | null; size: numb
 export function JukeboxPanel({ onClose }: { onClose: () => void }) {
   const t = useT()
   const [lib, setLib] = useState<Library>(() => loadLibrary())
+  const [loss, setLoss] = useState<StageLoss>(stageLoss)
   const [naming, setNaming] = useState<string | null>(null)
   useEffect(() => subscribeLibrary(setLib), [])
   // the sequencer whose panel this is; its song (or the campaign) playing: Tocar turns into Parar
@@ -143,6 +144,13 @@ export function JukeboxPanel({ onClose }: { onClose: () => void }) {
             </dl>
           </div>
         </div>
+        {!isCampaign && <label className="flex flex-wrap items-center gap-2 px-4 pb-3">
+          <span>{t("Fim da partida")}</span>
+          <select value={loss} disabled={playing} onChange={e => { const value = e.target.value as StageLoss; setLoss(value); setStageLoss(value) }} className="max-w-full rounded-md border border-white/20 bg-[#0b110e] px-2 py-1 disabled:opacity-60">
+            <option value="damage">{t("Sofrer dano de notas")}</option>
+            <option value="miss">{t("Desperdiçar notas")}</option>
+          </select>
+        </label>}
         <div className="flex flex-wrap gap-1.5 px-4 pb-3">
           {playing
             ? <button type="button" onClick={() => { stopSongNow(device); setPlaying(false) }} className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 font-bold text-[#05060c]" style={{ background: "#ff6b5b" }}><Square className="h-4 w-4" />{t("Parar")}</button>

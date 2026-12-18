@@ -36,3 +36,6 @@ export function outlineTops(poly: readonly (readonly [number, number])[], x: num
   ys.sort((a, b) => a - b)
   return ys.filter((_, i) => i % 2 === 0)
 }
+
+export const boxContains = (box: TopBox & { b: number }, x: number, y: number) =>
+  x >= box.l && x <= box.r && y >= box.t && y <= box.b && !box.occludedAt?.(x, y)

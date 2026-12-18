@@ -417,9 +417,9 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
                 const label = m === DOSES ? m.label : (it.instrument || sel === "piu") && m.key === "damage" ? msg("Harmonia por nota") : it.instrument && m.key === "explodeDamage" ? msg("Harmonia no estouro") : it.beam && m.key === "mag" ? msg("Arco (segundos)") : it.meleeOnly && m.key === "mag" ? msg("Golpes seguidos") : m.label
                 // the taco's ammo is blows; 0 in "breaks after" and in the gradual reload are words, not numbers
                 const unit = it.meleeOnly && m !== DOSES && (m.key === "mag" || m.key === "refillAmount") ? msg("golpes") : m.unit
-                const display = m.key === "durability" && v === 0 ? t("0 (nunca quebra)") : m.key === "refillTime" && v === 0 ? t("0 (desligada)") : m.key === "breath" && v === 0 ? t("0 (desligado)") : `${v}${unit ? ` ${t(unit)}` : ""}`
+                const display = m.key === "durability" && v === 0 ? it.instrument ? t("0 (só balas)") : t("0 (nunca quebra)") : m.key === "refillTime" && v === 0 ? t("0 (desligada)") : m.key === "breath" && v === 0 ? t("0 (desligado)") : `${v}${unit ? ` ${t(unit)}` : ""}`
                 const range = <PatioRange key={m.key} label={t(label)} name={t(m.label)} min={m.min} max={m.max} step={m.step} value={v}
-                  display={display} changed={changed} hint={m.hint ? t(m.hint) : m.hint}
+                  display={display} changed={changed} hint={it.instrument && m.key === "durability" ? t("Em 0, só balas desgastam o instrumento. Acima de 0, cada bala ou golpe acertado gasta uma unidade.") : m.hint ? t(m.hint) : m.hint}
                   onChange={n => up(d => { (d as Record<string, unknown>)[m.key] = n })}
                   onReset={() => up(d => { (d as Record<string, unknown>)[m.key] = ref[m.key] })} />
                 // under the combo window: its timer bar, listening to the blows only while this section is open

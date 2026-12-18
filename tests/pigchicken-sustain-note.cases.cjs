@@ -15,11 +15,11 @@ const DEG = Math.PI / 180
 const wait = (c, seconds, angle = 0) => { for (let k = 0; k < Math.round(seconds / 0.016); k++) hold(c, angle) }
 const speedOf = b => Math.hypot(b.vx, b.vy)
 
-// the Trompete in hand (patch: its numbers), the sounds it holds and the notes it plays
-function trumpet(patch = {}) {
+const trumpet = patch => wind('trumpet', { quantize: false, spreadBase: 0, spreadMax: 0, spreadShot: 0, spreadMove: 0, spreadAir: 0, aimAssist: 0, tremolo: 0, ...patch })
+function wind(item, patch = {}) {
   const c = createCombat(), held = [], played = []
-  c.setItems({ ...DEFAULT_ITEMS, trumpet: { ...DEFAULT_ITEMS.trumpet, quantize: false, spreadBase: 0, spreadMax: 0, spreadShot: 0, spreadMove: 0, spreadAir: 0, aimAssist: 0, tremolo: 0, ...patch } })
-  c.give('trumpet')
+  c.setItems({ ...DEFAULT_ITEMS, [item]: { ...DEFAULT_ITEMS[item], ...patch } })
+  c.give(item)
   c.setMusicOut({
     note: (voice, midi, at, len, vel) => { played.push({ voice, midi, vel }) },
     hold: (voice, midi, vib, vel, legato) => {
@@ -62,7 +62,9 @@ test('the trail: a point every few px, the oldest going once it is full', () => 
 test('only instruments that ask for it sustain, and never the violin\'s beam', () => {
   assert.equal(DEFAULT_ITEMS.trumpet.sustain, true)
   assert.ok(sn.sustainOn(DEFAULT_ITEMS.trumpet))
-  for (const id of ['flute', 'sax', 'guitar', 'violin', 'keys', 'harp', 'hangdrum']) assert.equal(DEFAULT_ITEMS[id].sustain, false, id)
+  assert.ok(sn.sustainOn(DEFAULT_ITEMS.flute))
+  assert.equal(DEFAULT_ITEMS.flute.slideMax, 2)
+  for (const id of ['sax', 'guitar', 'violin', 'keys', 'harp', 'hangdrum']) assert.equal(DEFAULT_ITEMS[id].sustain, false, id)
   assert.equal(sn.sustainOn({ sustain: true, instrument: true, beam: true }), false)
   assert.equal(sn.sustainOn({ sustain: true, instrument: false }), false)
 })
@@ -365,4 +367,17 @@ test('bend steers the held note projectile inside the same cell, then moves to t
   assert.equal(first.vx, firstVx)
   assert.equal(first.vy, firstVy)
   assert.ok(second.vy < secondVy0 - 20, `bend now curves the new note (vy ${second.vy} vs ${secondVy0})`)
+})
+
+test('Flauta bends by a tone in one cell, then releases the shot and attacks a new pitch', () => {
+  const { c, held } = wind('flute')
+  press(c)
+  c.setAimReach(1, 'point'); hold(c)
+  assert.equal(held[0].pitches.at(-1), held[0].midi + 2)
+  assert.equal(held.length, 1)
+  hold(c, -Math.PI / 3)
+  assert.equal(held.length, 2)
+  assert.notEqual(held[1].midi, held[0].midi)
+  assert.ok(held[0].stopped > 0)
+  assert.deepEqual(notes(c).map(b => b.hold.on), [false, true])
 })

@@ -36,7 +36,7 @@ import { CAGE_HOLD } from "@/lib/pigchicken/cages"
 import { cageCounterWidth, cageCounts, cageHudSpot, drawCageCounters, drawHangingCages, drawPlayerTag, newCageHud, stepCageHud } from "@/components/pigchicken/draw/cages"
 import { avatarAway, easeSlot, stackSlots, stepAvatar, type AvatarAt } from "@/lib/pigchicken/avatar-anchor"
 import { placeAvatar, releaseAvatar } from "@/components/pigchicken/avatar-follow"
-import type { NetChickMirror } from "@/components/chicken/online-chickens"
+import type { NetChickMirror, NetPlayerMirror } from "@/components/chicken/online-chickens"
 import { PLAYER_COLORS, type BotMode } from "@/lib/chicken/lobby"
 import { botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/chicken/bot-brain"
 import { botFoe, botItemKind, botWants, floorUnder, roofOver, shotBlocked } from "@/lib/pigchicken/bot-sense"
@@ -129,7 +129,7 @@ import { VIGIA } from "@/lib/pigchicken/entity-vigia"
 import { drawEntities } from "@/components/pigchicken/draw/entity"
 import { rollLoot } from "@/lib/pigchicken/chests"
 import { drawNoteShots, drawNoteStageHud, drawStageDebug, drawStageFan, drawStageTalk } from "@/components/pigchicken/note-stage-draw"
-import { CAMPAIGN_ID, loadLibrary, nowPlaying, onPlayDraft, onPlaySong, onStopSong, openJukebox, pickOf, recordScore, subscribeLibrary, type DraftRequest } from "@/lib/pigchicken/song-library"
+import { CAMPAIGN_ID, loadLibrary, nowPlaying, onPlayDraft, onPlaySong, onStopSong, openJukebox, pickOf, recordScore, stageLoss, subscribeLibrary, type DraftRequest } from "@/lib/pigchicken/song-library"
 import { defaultPlayer, newGongRun, sequencerAt, stepGong, strikeGong, type GongParams, type GongRun, type PlayerParams } from "@/lib/pigchicken/gong"
 import { drawTempleHud, drawTempleShots } from "@/components/pigchicken/temple-draw"
 import type { CloseBox } from "@/components/pigchicken/draw/close-x"
@@ -335,7 +335,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, ghostCatalog, ghostSession = null, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitViews, splitPlayers, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; splitViews?: SplitViews; splitPlayers?: string[]; onSplit?: (viewers: string[]) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; ghostCatalog?: GhostCatalog; ghostSession?: GhostSession | null; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, netPlayers: remotePlayers, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, ghostCatalog, ghostSession = null, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitViews, splitPlayers, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; splitViews?: SplitViews; splitPlayers?: string[]; onSplit?: (viewers: string[]) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; netPlayers?: React.RefObject<ReadonlyMap<string, NetPlayerMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; ghostCatalog?: GhostCatalog; ghostSession?: GhostSession | null; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
@@ -1877,6 +1877,15 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const st = eng.getMotionState(), x = st.x + camX, y = st.y - camY
         return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage) }
       }))
+      const noteRemoteBoxes: { l: number; r: number; t: number; b: number }[] = []
+      if (combat.noteShots.length) remotePlayers?.current.forEach(r => {
+        if (!r.seen || r.portal || houseRoomsStore.netHidden(r.pid, r.slot)) return
+        const c = remoteChicken(r.pid, r.slot, now)
+        if (!c) return
+        const st = r.engine.getMotionState()
+        noteRemoteBoxes.push(bodyBox(frames, st.species, c.x, c.y, st.scale, c.face, poseOf(st.state, st.grounded, st.angle), st.angle))
+      })
+      combat.setNoteRemoteBoxes(noteRemoteBoxes)
       if (perches.spans.length) {
         perches.camX = camX; perches.camY = camY - yr.lo; perches.restY = yr.lo; perches.time += dt
         perches.players = [{ x: body.x, y: body.y - 90 * st.scale }, ...[...(extras?.current?.values() ?? [])].map(e => { const s = e.getMotionState(); return { x: s.x + camX, y: s.y - camY - 90 * s.scale } })]
@@ -2210,7 +2219,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const z = zoneOfTarget(g).key, sc = `cena${Math.max(0, Math.min(sceneAt(g.x), worldScenes(S.screens) - 1))}`
         return near(sequencers.filter(t => zoneOfTarget(t).key === z)) ?? near(sequencers.filter(t => zoneOfTarget(t).key === sc))
       }
-      const goalOf = (label: string | undefined) => { const p = (label && playerSet.get(label)) || defaultPlayer(); return { minAccuracy: p.minAccuracy / 100, hearts: p.hearts } }
+      const goalOf = (label: string | undefined) => { const p = (label && playerSet.get(label)) || defaultPlayer(); return { minAccuracy: p.minAccuracy / 100, hearts: p.hearts, loss: stageLoss() } }
       // the Templo's campaign keeps the zone of its scene for itself while it plays
       const campaignOn = temple.state.phase === "intro" || temple.state.phase === "playing"
       const templeKey = templeGong ? zoneOfTarget(templeGong).key : null
@@ -2283,7 +2292,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const r = draftRequest
         draftRequest = null
         if (r === "stop") stages.halt({ draft: true })
-        else if (stages.request({ song: r.song, owner: "p1", zone: p1Zone.key, zoneName: p1Zone.name, by: "editor", goal: GOAL_DEFAULT, record: false, again: "", from: r.from, draft: true }, (campaignOn && p1Zone.key === templeKey) || elsewhere(p1Zone.key)) === "busy") refuse(undefined)
+        else if (stages.request({ song: r.song, owner: "p1", zone: p1Zone.key, zoneName: p1Zone.name, by: "editor", goal: { ...GOAL_DEFAULT, loss: stageLoss() }, record: false, again: "", from: r.from, draft: true }, (campaignOn && p1Zone.key === templeKey) || elsewhere(p1Zone.key)) === "busy") refuse(undefined)
       }
       // the Gongo do Templo asked for the song of its zone's sequencer (its strikes counted in the Templo)
       const templeSeq = templeGong ? sequencerFor(templeGong) : null

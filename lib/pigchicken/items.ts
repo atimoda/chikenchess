@@ -244,7 +244,6 @@ export type ItemDef = {
   // Dinâmica pelo estado do boneco (lib/pigchicken/stance-dynamics.ts): for each thing her body can be doing, how loud
   // this instrument's notes are and the numbers of it that change meanwhile
   stances: StanceTable
-  meleeNotes: number // notes of the blow's strum, from the aim's lane note up the chord (1 = just that note)
   fretless: boolean // no frets (violin): the bend is free and changing lane slides instead of jumping
   // the scales the aim can play (lib/pigchicken/instrument-scales.ts), in order; the quick switch goes through them
   // before the next item
@@ -409,7 +408,7 @@ export const TRAIL_CREAM = '#fff4dc'
 // defaults that keep weapons out of the music block
 const NO_MUSIC = {
   peckPull: 38, instrument: false, voice: 'flute' as VoiceId, pitchSet: 'chord' as PitchSet, octave: 0, span: 2, arp: 'off' as Arp, arpRate: 10, noteLen: 0.25, wave: 6,
-  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, strum: 0.018, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, breath: 0, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, chromatic: 1, tuning: 0, pick: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), meleeNotes: 3, fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
+  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, strum: 0.018, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, breath: 0, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, chromatic: 1, tuning: 0, pick: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
   hangRows: 1, hangNotes: 8, hangNotes2: 7, registerBands: 2, registerJump: 12, registerJump2: 12,
   consumable: false, cageSouls: 0, consumeKind: 'food' as const, effectTime: 0, effectSpeed: 1, effectAccel: 1, effectCurve: 'linear' as AccelCurve, effectRamp: 0.5, effectLook: 'none' as EffectLook,
   pivotAt: 'shoulder' as PivotPart, pivotX: 0, pivotY: 0, handOn: false, handX: 0, handY: 0, backOn: false, backX: 0, backY: 0, swapHands: false, grip2On: false, grip2X: 0, grip2Y: 0, classPoints: {}, wingFlip: false, archery: false, drawLen: 30,
@@ -646,16 +645,17 @@ const PIU: ItemDef = {
 }
 
 // ---------- instruments: one per family for now, on its weapon family's sheet ----------
-// melee is the same for all of them (Y); like the weapons they never break. Their notes come back on their own,
-// one every half second without playing
+// Instruments with no wear on ordinary blows still absorb bullet damage.
+export const INSTRUMENT_GUARD_HP = 100
+// Common blow and automatic refill of one note per half second at rest.
 const MUSIC_MELEE = { meleeDamage: 10, durability: 0, refillTime: 0.5, throwDamage: 10, recoilPush: 0, trailWidth: 20, trailWisps: 5, scales: ['primary', 'fifths', 'tension', 'spiral', 'harmonic'] as InstrumentScaleId[] }
 
-// Flautas → pistol: one short note per press
+// Flautas → pistol: sustained notes change with the scale cell
 const FLUTE: ItemDef = {
   ...PISTOL, ...MUSIC_MELEE, id: 'flute', name: msg("Flauta"), family: msg("Flautas"), reticle: 'dot',
   rate: 13, mag: 60, reloadTime: 0.9, speed: 900, damage: 14, size: 10, range: 1000, spreadBase: 1, spreadShot: 1,
   recoilKick: 2, recoilPush: 200, muzzleX: 60, muzzleY: 0, length: 60,
-  instrument: true, voice: 'flute', vibratoDepth: 10, vibratoDelay: 0.12, pitchSet: 'chord', octave: 1, span: 2, noteLen: 0.22, wave: 7, tremolo: 0.35, volMin: 0.45,
+  instrument: true, sustain: true, slideMax: 2, voice: 'flute', vibratoDepth: 10, vibratoDelay: 0.12, pitchSet: 'chord', octave: 1, span: 2, noteLen: 0.22, wave: 7, tremolo: 0.35, volMin: 0.45,
   pivotAt: 'mouth', pivotX: -49, pivotY: 0, handOn: true, handX: 13, handY: 0, backOn: true, backX: -22, backY: 0, wingFlip: true,
   throwCharge: 0.3, rebateChain: chain(['octave', 'fixed', 1]),
 }
@@ -864,7 +864,7 @@ const DIDGERIDOO: ItemDef = {
   fireMode: 'semi', rate: 8, mag: 16, reloadTime: 0.5, refillTime: 0.35, speed: 600, damage: 18, size: 20, pierce: 2, range: 1100,
   recoilKick: 2, recoilPush: 240, turnRate: 0, muzzleX: 84, muzzleY: 0, length: 86,
   instrument: true, voice: 'didgeridoo', vibratoDepth: 0, vibratoDelay: 0.4, pitchSet: 'scale', octave: -2, transpose: 3, span: 1, arp: 'off', noteLen: 0.4, wave: 3, tremolo: 0, volMin: 1, volMax: 1,
-  sustain: true, legato: true, breath: 6, slideMax: 0, circular: true, toot: 1, meleeNotes: 1,
+  sustain: true, legato: true, breath: 6, slideMax: 0, circular: true, toot: 1,
   pivotAt: 'mouth', pivotX: -84, pivotY: 0, handOn: true, handX: -24, handY: 3, backOn: false, wingFlip: true,
   scales: ['didge'], rebateChain: chain(['octave', 'fixed', 1]),
 }
@@ -1283,7 +1283,6 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'breath', label: msg("Fôlego"), min: 0, max: 20, step: 0.5, unit: 's', group: msg("Música"), hint: msg("Nota sustentada no clique: o pente vira segundos de sopro, e Fortississimo gasta o dobro de Mezzo-piano. Sem ar a nota morre e ela respira; 0 = desligado") },
   { key: 'toot', label: msg("Toot"), min: 0, max: 2, step: 1, group: msg("Música"), hint: msg("Numa escala com drone (Didgeridoo): a nota soprada mais forte que Correr segurado toca no lugar do drone. 1 = uma décima acima do drone, 2 = duas oitavas acima, 0 = Correr não muda a nota") },
   { key: 'tremoloRange', label: msg("Tremolo: limite"), min: 0.05, max: 3, step: 0.05, unit: msg("semitons"), group: msg("Música"), hint: msg("Até quanto a nota sobe ou desce para cada lado") },
-  { key: 'meleeNotes', label: msg("Notas do golpe"), min: 1, max: 4, step: 1, group: msg("Música"), hint: msg("O golpe toca a nota da faixa do leque para onde a mira aponta e sobe o acorde a partir dela") },
   { key: 'ringNotes', label: msg("Notas ao estourar"), min: 0, max: 16, step: 1, group: msg("Música"), hint: msg("Saem em círculo") },
   { key: 'hangRows', label: msg("Fileiras"), min: 1, max: 2, step: 1, group: msg("Hangdrum"), hint: msg("Fileiras de notas em volta da nota central (ding)") },
   { key: 'hangNotes', label: msg("Notas da 1ª fileira"), min: 5, max: 9, step: 1, group: msg("Hangdrum") },

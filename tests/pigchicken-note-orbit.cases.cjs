@@ -21,7 +21,7 @@ function hang(patch = {}, item = 'hangdrum') {
   const hp = S.scaleParams().hang
   Object.assign(hp, { hangSpin: S.DEFAULT_SCALES.hang.hangSpin, hangTravel: 1, hangChoke: 1 })
   for (const [k, v] of Object.entries(patch)) hp[k] = typeof v === 'boolean' ? Number(v) : v
-  c.setItems({ ...DEFAULT_ITEMS, [item]: { ...DEFAULT_ITEMS[item], quantize: false, spreadBase: 0, spreadMax: 0, spreadShot: 0, scales: ['hang'] } })
+  c.setItems({ ...DEFAULT_ITEMS, [item]: { ...DEFAULT_ITEMS[item], sustain: false, quantize: false, spreadBase: 0, spreadMax: 0, spreadShot: 0, scales: ['hang'] } })
   c.give(item)
   c.setMusicOut({ note: (voice, midi) => { const h = { voice, midi, stopped: null, setPitch() {}, stop(f) { h.stopped = f } }; played.push(h); return h }, hold: () => null, drum: () => {} })
   c.setScaleFan(FAN)

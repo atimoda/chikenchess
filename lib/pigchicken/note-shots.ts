@@ -1,7 +1,7 @@
 // Note shots (tiros-nota): little balls of light a note spawner (an alien) fires so they reach her at the moment the
 // song wants that note. Any melee blow rebates them (its sector during the golpe and the continuação); the peck
 // cancels them; one that reaches her (or is late) is a missed note. A rebated one that meets another sticks to it in a
-// ball that grows (lib/pigchicken/note-fuse.ts); a physical shot pops a ball or an incoming note and lets its notes out. The rebate is judged against the arrival time,
+// ball that grows (lib/pigchicken/note-fuse.ts); a physical shot releases a ball's notes or cancels a single note. The rebate is judged against the arrival time,
 // with the temple's windows. Combat keeps them (they work in every mode); the song decides what they play.
 
 import type { NoteOut, RebateRule, Transform } from './transforms'
@@ -48,6 +48,7 @@ export type FusedNote = Pick<NoteShot, 'midi' | 'color' | 'size' | 'glow' | 'sou
 export type NoteShotEvent =
   | { kind: 'rebate'; shot: NoteShot; grade: NoteGrade; off: number; player: string; midi: number; notes: NoteOut[] }
   | { kind: 'miss'; shot: NoteShot }
+  | { kind: 'damage'; shot: NoteShot }
   | { kind: 'parry'; shot: NoteShot; player: string }
   | { kind: 'bounce'; shot: NoteShot; midi: number; notes: NoteOut[] }
   // one note shot stuck to another (shot is gone, into is the ball); a physical shot or blast popped one (its notes)

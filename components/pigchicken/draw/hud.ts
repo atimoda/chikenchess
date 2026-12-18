@@ -1,7 +1,7 @@
 // Screen-space HUD: the reticle, the throw path, the inventory bars and the item wheel.
 // Split out of parquinho.tsx; the component there owns the loop and calls these each frame.
 import { PATIO_GROUND } from "@/lib/pigchicken/patio-settings"
-import { ARP_GLYPHS, CONSUMABLE_LIMITS, type Arp, type ItemId } from "@/lib/pigchicken/items"
+import { ARP_GLYPHS, CONSUMABLE_LIMITS, INSTRUMENT_GUARD_HP, type Arp, type ItemId } from "@/lib/pigchicken/items"
 import { DEGREE_COLORS } from "@/lib/pigchicken/music"
 import { CARD_RANKS, burstsAlone } from "@/lib/pigchicken/cards"
 import { type Combat } from "@/lib/pigchicken/combat"
@@ -414,8 +414,9 @@ export function drawInventory(ctx: Ctx, combat: Combat, row: number, bottom: boo
       // more than one of it to throw (the two Boomerangs, a deck's cards): the ones in her wings, in the same bar
       else if (d.returnThrow && d.returnCount > 1) drawAmmoBar(ctx, x, y, size, r, barH, combat.inHand(o) + (o.out ?? 0), combat.inHand(o), 0)
       // what is left of an item that wears out with hits (over the ammo bar when it has one)
-      if (d.durability > 0 && o.durability < d.durability) {
-        const k = Math.max(0, o.durability / d.durability), bw = size - 12, ly = y + size - 4 - (ammoBar ? barH + 2 : 0)
+      const durability = d.durability || (d.instrument && o.durability > 0 ? INSTRUMENT_GUARD_HP : 0)
+      if (durability > 0 && o.durability < durability) {
+        const k = Math.max(0, o.durability / durability), bw = size - 12, ly = y + size - 4 - (ammoBar ? barH + 2 : 0)
         ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x + 6, ly, bw, 2)
         ctx.fillStyle = k > 0.5 ? "#7bd88f" : k > 0.25 ? "#ffd166" : "#ff6b5b"; ctx.fillRect(x + 6, ly, bw * k, 2)
       }

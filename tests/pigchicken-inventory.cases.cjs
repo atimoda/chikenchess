@@ -778,7 +778,7 @@ test('the group switches (Próximo instrumento / arma / utilitário) repeat whil
   assert.equal(groupSwitchStep({ nextInstrument: true }, { nextInstrument: true }, r, 1, 0.5, 0.3), null)
 })
 
-test('the big bar and the first player\'s row on a phone held upright line up split (default), centred, left or right; the other small rows do not change', () => {
+test('the big bar and the first player\'s row on a phone held upright line up split, centred, left or right; the other small rows do not change', () => {
   const was = globalThis.window
   globalThis.window = { innerHeight: 800, matchMedia: () => ({ matches: true }) }
   const { invGeom, BAR, invRight } = loadTs('components/pigchicken/draw/hud.ts')

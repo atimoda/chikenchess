@@ -111,14 +111,14 @@ const variationsOf = (raw: unknown, fallback: ChickenVariations): ChickenVariati
 }
 
 // Inventário: the repeat of the item switches while held (seconds) and where the first player's big bar sits at the
-// bottom of the screen: split (instruments on the left, weapons and utilities on the right; the default), centred,
+// bottom of the screen: split (instruments on the left, weapons and utilities on the right), centred,
 // all on the left or all on the right (components/pigchicken/draw/hud.ts → invGeom)
 export type InventoryAlign = 'split' | 'center' | 'left' | 'right'
 export const INVENTORY_ALIGNS: { value: InventoryAlign; label: string }[] = [
   { value: 'center', label: msg('Centralizado') }, { value: 'split', label: msg('Separado') }, { value: 'left', label: msg('Esquerda') }, { value: 'right', label: msg('Direita') },
 ]
 export type ChickenInventoryControls = { repeatDelay: number; repeatInterval: number; align: InventoryAlign }
-export const DEFAULT_INVENTORY: ChickenInventoryControls = { repeatDelay: 1.5, repeatInterval: 0.3, align: 'split' }
+export const DEFAULT_INVENTORY: ChickenInventoryControls = { repeatDelay: 1.5, repeatInterval: 0.3, align: 'right' }
 const isInventoryAlign = (v: unknown): v is InventoryAlign => INVENTORY_ALIGNS.some(a => a.value === v)
 const inventoryOf = (raw: unknown, fallback: ChickenInventoryControls): ChickenInventoryControls => {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>

@@ -81,8 +81,8 @@ export type Swing = {
   // much bigger the staff is drawn while it sweeps (×, 1 = its own size)
   heavy?: boolean; charge?: number; size?: number
   // the Golpe desenhado: the move as it was drawn (the wing follows it and hits what it passes, when it passes),
-  // what it already hit, the instrument's note it is on (null: none yet) and when it last hit something (s)
-  path?: SwingPath; struck?: Set<unknown>; note?: number | null; lastHit?: number
+  // what it already hit and when it last hit something (s)
+  path?: SwingPath; struck?: Set<unknown>; lastHit?: number
 }
 
 // ---------- Golpe desenhado ----------

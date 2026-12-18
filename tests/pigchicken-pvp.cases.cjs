@@ -126,3 +126,66 @@ test('a team mate\'s thrown item does not hurt her; another browser\'s team mate
   for (let i = 0; i < 10; i++) tick(w.c)
   assert.equal(w.got.p1.length, 1)
 })
+
+test('an instrument guards against a fast bullet, sends it back, and breaks instead of hurting its owner', () => {
+  const { c, got } = world(true)
+  c.give('flute')
+  const at = { x: 0, y: 60 }
+  const advance = melee => c.step(0.016, body, at, at, 0, { ...input, melee }, [], 1000, () => {})
+  advance(true)
+  while (!c.swing.hit) advance(false)
+  got.p2.length = 0
+  for (const damage of [35, 65]) {
+    const b = shot({ by: 'p2', x: 110, vx: -8000, damage })
+    c.bullets.push(b)
+    advance(false)
+    assert.equal(b.by, 'p1')
+    assert.ok(b.vx > 0)
+    assert.equal(got.p1.length, 0)
+    if (damage === 35) assert.equal(c.held.durability, 65)
+    else assert.ok(!c.held)
+    advance(false)
+    assert.equal(got.p2.at(-1).d, damage)
+  }
+  c.bullets.push(shot({ by: 'p2', x: 110, vx: -8000 }))
+  advance(false)
+  assert.equal(got.p1.length, 1, 'the broken instrument no longer protects her')
+})
+
+test('the second local player can return an online bullet with her own instrument', () => {
+  const { c, got } = world(true)
+  c.use('p2')
+  c.give('flute')
+  const at = { x: 140, y: 60 }
+  const advance = melee => c.step(0.016, { ...body, x: 140, face: -1 }, at, at, Math.PI, { ...input, melee }, [], 1000, () => {}, { world: false })
+  advance(true)
+  while (!c.swing.hit) advance(false)
+  c.use('p1')
+  const b = shot({ x: 80, by: undefined, remote: true, pid: 123, damage: 0 })
+  c.bullets.push(b)
+  tick(c)
+  assert.equal(b.by, 'p2')
+  assert.ok(b.vx < 0)
+  assert.equal(b.remote, false)
+  assert.equal(b.damage, DEFAULT_ITEMS.pistol.damage)
+  assert.equal(got.p2.length, 0)
+  assert.ok(!c.held, 'p1 is still active')
+  c.use('p2')
+  assert.equal(c.held.durability, 100 - b.damage)
+})
+
+test('a remote instant shot stops at the instrument and goes back online as a bullet', () => {
+  const { c, got } = world(true)
+  c.setNetOn(true)
+  c.give('flute')
+  const at = { x: 0, y: 60 }
+  for (let i = 0; i < 60 && !c.swing?.hit; i++) {
+    c.step(0.016, body, at, at, 0, { ...input, melee: i === 0 }, [], 1000, () => {})
+  }
+  c.addRemoteShots([{ k: 't', i: 'sniper', x1: 110, y1: 60, x2: 0, y2: 60 }], undefined, 7)
+  assert.equal(got.p1.length, 0)
+  assert.equal(c.held.durability, 100 - DEFAULT_ITEMS.sniper.damage)
+  assert.equal(c.bullets[0].by, 'p1')
+  assert.equal(c.netShots.at(-1).k, 'b')
+  assert.equal(c.netShots.at(-1).vx, DEFAULT_ITEMS.sniper.speed)
+})

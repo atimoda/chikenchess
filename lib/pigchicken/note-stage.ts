@@ -192,11 +192,13 @@ export function alienPath(sg: Song, a: SongAlien, v: AlienVariant, notes: SongNo
 // its zone), the song editor's "Tocar daqui", or a bomb's Descriptografar
 export type StageBy = 'jukebox' | 'vitrola' | 'gongo' | 'editor' | 'bomba'
 // what counts as winning it, set by who asked: the least accuracy at the end (0..1) and the hearts it starts with
-export type StageGoal = { minAccuracy: number; hearts: number }
+export type StageLoss = 'damage' | 'miss'
+export type StageGoal = { minAccuracy: number; hearts: number; loss?: StageLoss }
 export const GOAL_DEFAULT: StageGoal = { minAccuracy: 0, hearts: 3 }
 export const HEARTS = { min: 1, max: 9 }
 export const normalizeGoal = (g: Partial<StageGoal> | null | undefined): StageGoal => ({
   minAccuracy: typeof g?.minAccuracy === 'number' && Number.isFinite(g.minAccuracy) ? Math.max(0, Math.min(1, g.minAccuracy)) : GOAL_DEFAULT.minAccuracy,
+  loss: g?.loss === 'miss' ? 'miss' : 'damage',
   hearts: typeof g?.hearts === 'number' && Number.isFinite(g.hearts) ? Math.max(HEARTS.min, Math.min(HEARTS.max, Math.round(g.hearts))) : GOAL_DEFAULT.hearts,
 })
 // a song asked for: which one, whose fan, the zone it is bound to (leaving it loses the song; no other song starts
@@ -447,8 +449,11 @@ export function createNoteStage(catalogOf: () => Catalog = () => BUILTIN_VARIANT
         judge(e.grade)
         io.fx.text(e.shot.x, e.shot.y - 18, `+${pts}`, e.grade === 'perfect' ? '#ffd166' : e.grade === 'good' ? '#7bdff2' : '#c9ced6', e.grade === 'perfect' ? 16 : 13)
       } else if (e.kind === 'miss') {
-        s.counts.miss++; s.combo = 0; s.afina -= AFINA_MISS
+        s.counts.miss++; s.combo = 0
+        if (req?.goal.loss === 'miss') s.afina -= AFINA_MISS
         judge('miss'); io.sound({ kind: 'miss' })
+      } else if (e.kind === 'damage') {
+        if (req?.goal.loss !== 'miss') s.afina -= AFINA_MISS
       } else if (e.kind === 'parry') { s.counts.parry++; credit(e.player, 'parries'); judge('parry') }
     }
 
@@ -498,7 +503,8 @@ export function createNoteStage(catalogOf: () => Catalog = () => BUILTIN_VARIANT
         continue
       }
       if (now >= a.path.tEnd) {
-        s.afina -= AFINA_CONTACT; s.combo = 0
+        if (req?.goal.loss === 'miss') s.afina -= AFINA_CONTACT
+        s.combo = 0
         judge('contact'); io.sound({ kind: 'contact' })
         io.fx.burst(a.x, a.y, 16, t.tint ?? v.color, 220, 4)
         io.push(Math.sign(s.center.x - a.x) || 1)
@@ -513,7 +519,7 @@ export function createNoteStage(catalogOf: () => Catalog = () => BUILTIN_VARIANT
       }
     }
 
-    if (s.afina <= 1e-6) { s.afina = 0; fail(io, tr('A música desafinou: notas demais passaram.'), 'afina'); return }
+    if (s.afina <= 1e-6) { s.afina = 0; fail(io, tr('A música desafinou.'), 'afina'); return }
     // the end: every alien out and gone, no note left in the air
     if (s.spawned >= ord.length && !s.aliens.length && io.incoming === 0 && !s.talk.length && beat > songEnd(sg)) done(io)
   }
