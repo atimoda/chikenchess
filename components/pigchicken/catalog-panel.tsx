@@ -11,6 +11,7 @@ import { FloatingPanel } from "@/components/ui/floating-panel"
 import { AlienCatalogBody } from "@/components/pigchicken/alien-catalog-panel"
 import { SoulLibraryBody } from "@/components/pigchicken/soul-library-panel"
 import { BirdGuideBody } from "@/components/pigchicken/bird-guide-panel"
+import type { AlienVariant } from "@/lib/pigchicken/alien-catalog"
 
 export type CatalogTab = "aliens" | "souls" | "birds"
 const TABS: { id: CatalogTab; label: string; Icon: LucideIcon }[] = [
@@ -20,7 +21,8 @@ const TABS: { id: CatalogTab; label: string; Icon: LucideIcon }[] = [
 ]
 type Focus = { id: string; n: number } | null
 
-export function CatalogPanel({ onClose }: { onClose: () => void }) {
+// onAlienDrop: whoever may edit the Pátio drags an alien's card onto it (none: the cards only open)
+export function CatalogPanel({ onClose, onAlienDrop }: { onClose: () => void; onAlienDrop?: (v: AlienVariant, clientX: number, clientY: number) => void }) {
   const t = useT()
   const [tab, setTab] = useState<CatalogTab>("aliens")
   const [soulFocus, setSoulFocus] = useState<Focus>(null)
@@ -38,7 +40,7 @@ export function CatalogPanel({ onClose }: { onClose: () => void }) {
         </nav>
         <button type="button" aria-label={t("Fechar catálogo")} onClick={onClose} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
       </div>
-      {tab === "aliens" && <AlienCatalogBody />}
+      {tab === "aliens" && <AlienCatalogBody onDrop={onAlienDrop} />}
       {tab === "souls" && <SoulLibraryBody focus={soulFocus} onBird={id => { setBirdFocus(f => ({ id, n: (f?.n ?? 0) + 1 })); setTab("birds") }} />}
       {tab === "birds" && <BirdGuideBody focus={birdFocus} onSoul={id => { setSoulFocus(f => ({ id, n: (f?.n ?? 0) + 1 })); setTab("souls") }} />}
     </FloatingPanel>

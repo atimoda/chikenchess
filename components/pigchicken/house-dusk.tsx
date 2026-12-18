@@ -78,6 +78,7 @@ export function HouseRoomArt({ elements, editing, lit }: { elements: LayoutEleme
             className="absolute"
             style={{
               left: el.x - rect.l, top: el.y - rect.t, width: el.w, height: el.h,
+              transform: el.rot ? `translate3d(0,0,0) rotate(${el.rot}deg)` : undefined,
               opacity: el.hidden ? 0.35 * baseOpacity : baseOpacity,
               outline: el.hidden ? "2px dashed rgba(255,255,255,0.5)" : undefined,
               ...lit,

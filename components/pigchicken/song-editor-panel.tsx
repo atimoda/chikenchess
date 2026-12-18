@@ -14,6 +14,7 @@ import { FloatingPanel } from "@/components/ui/floating-panel"
 import { CATALOG_SPECIES, loadCatalog, subscribeCatalog, variantFor, type Catalog } from "@/lib/pigchicken/alien-catalog"
 import { DEGREE_COLORS, SCALES, type ScaleId } from "@/lib/pigchicken/music"
 import { fanAngleOf, fanLanes } from "@/lib/pigchicken/fan"
+import { shotPace } from "@/lib/pigchicken/note-shots"
 import {
   ARRIVE_R, LEAD_BEATS, LINE_PLACES, MIN_FLIGHT, MOVE_MODES, SPAWN_DIST, SPEAKERS, alienNotes, alienPath, pathAt, pauseEnd, spawnBeat, speakerOf,
   type MoveMode, type SongAlien, type SongLine,
@@ -653,7 +654,7 @@ function Preview({ song, catalog, beat }: { song: LibrarySong; catalog: Catalog;
       const q = toScreen(p.dx, p.dy)
       ctx.fillStyle = a.color ?? v.color
       ctx.beginPath(); ctx.arc(q.x, q.y, 4 + 2 * v.size, 0, Math.PI * 2); ctx.fill()
-      const speed = { ...v.shot, ...a.shot }.speed
+      const speed = shotPace({ ...v.shot, ...a.shot }.speed)
       for (const n of notes) {
         const arrive = n.beat * spb
         if (arrive < now) continue

@@ -1830,14 +1830,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (s.what === "aliens") combat.spawnAliens(G, s.x, bounds, alienPattern(s.p), s.n, s.cfg, s.y)
         else if (s.what === "zombies") combat.spawnZombies(G, s.x, s.n ?? horde.zombies, bounds)
         else if (s.what === "alien") {
-          const species = CATALOG_SPECIES[Math.floor(Math.random() * CATALOG_SPECIES.length)]
-          const variant = variantFor(catalog, undefined, species)
+          // a card of the Catálogo dragged here: that variation (its species' base when this browser lacks it)
+          const asked = s.v ? catalog.find(v => v.id === s.v) : undefined
+          const species = asked?.species ?? CATALOG_SPECIES[Math.floor(Math.random() * CATALOG_SPECIES.length)]
+          const variant = asked ?? variantFor(catalog, undefined, species)
           combat.addTrainingAlien(s.x, s.y, { ...variantSize(variant), hp: variant.hp, data: variantData(variant) })
         } else combat.addTrainingZombie(s.x, s.y)
       }
       const scene = { l: sceneL, r: sceneL + SCENE_W }
       for (const asked of net.frame(now)) spawnEnemies(asked)
-      for (const request of trainingSpawns?.current.splice(0) ?? []) spawnEnemies({ what: request.kind === "alien" ? "alien" : "zombie", x: request.x, y: request.y, ...scene })
+      for (const request of trainingSpawns?.current.splice(0) ?? []) spawnEnemies({ what: request.kind === "alien" ? "alien" : "zombie", x: request.x, y: request.y, ...scene, ...(request.variant ? { v: request.variant } : {}) })
       let gongHit = false, resetHit = false
       const gongStrikes: string[] = []
       const entityKnocks = new Map<string, number>()
@@ -2581,6 +2583,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const drawnStandby = new Map<string, ReturnType<typeof standbyStep>>()
       const extrasInView = (viewer: string | null) => viewer ? extraList.filter(([id]) => houseRoomsStore.sameRoom(viewer, id)) : seenExtras
       const frameAim = aim
+      // Brilho dos itens by distance: where each local boneco stands (a split pane's items glow by its own player)
+      const glowAt = new Map<string, { x: number; y: number }>([["p1", { x: body.x, y: body.y }]])
+      for (const [id, eng] of extraList) { const s = eng.getMotionState(); glowAt.set(id, { x: s.x + camX, y: s.y - camY }) }
+      const glowFromAll = [...glowAt.values()]
       const drawScene = (ctx: CanvasRenderingContext2D, camera: CameraPoint, pane: ViewRect, viewer: string | null) => {
         ctx.save()
         projectPane(ctx, camera, main, pane)
@@ -2589,9 +2595,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const seenExtras = extrasInView(viewer)
         const seePrimary = !viewer || houseRoomsStore.sameRoom(viewer, "p1")
         const showsRoom = viewer ? (room: string | null | undefined) => houseRoomsStore.showsFrom(viewer, room) : undefined
+        const own = viewer ? glowAt.get(viewer) : undefined, glowFrom = own ? [own] : glowFromAll
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
-        drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom)
+        drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom)
         for (const ghost of ghosts?.armed() ?? []) {
           if (viewer && !houseRoomsStore.inRoom(viewer, ghost.room)) continue
           const demo = ghost.item!.combat
@@ -2669,7 +2676,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const lensWorld = (x: number, y: number) => ({ x: x + camX, y: y - camY })
         const lensPaint = (lv: ViewRect) => {
           ctx.translate(0, camY)
-          drawWorld(ctx, combat, camX, lv, itemGlowRef.current, showsRoom)
+          drawWorld(ctx, combat, camX, lv, itemGlowRef.current, showsRoom, glowFrom)
           drawPoops(ctx, combat, camX, lv)
           drawNoteShots(ctx, combat.noteShots, camX, lv)
           drawBeam(ctx, combat, camX, lv)

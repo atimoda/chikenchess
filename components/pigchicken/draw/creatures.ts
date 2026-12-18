@@ -308,13 +308,23 @@ export function drawBoard(ctx: Ctx, g: Combat["targets"][number], stage: number,
   boardPath(ctx, g, stage); ctx.strokeStyle = `rgba(70,50,30,${0.25 + (4 - stage) * 0.1})`; ctx.lineWidth = 1.2; ctx.stroke()
 }
 
+// a dummy turned in the editor (Girar) is drawn in its own box, turned about the box's centre; the target's w and h are
+// then the box around it (what its hits meet), and `tilt` keeps its own size
+export const dummyBody = (g: Combat["targets"][number]) => (g.tilt ? { ...g, w: g.tilt.w, h: g.tilt.h } : g)
+// where its feet are: the middle of the bottom of its box, turned with it
+export function placeDummy(ctx: Ctx, g: Combat["targets"][number], x: number) {
+  if (!g.tilt) { ctx.translate(x, g.y); return }
+  ctx.translate(x, g.y - g.h / 2); ctx.rotate(g.tilt.rot * Math.PI / 180); ctx.translate(0, g.tilt.h / 2)
+}
+
 // a training dummy: whole, scratched, cracked, falling apart or (no life) a wreck
-export function drawDummy(ctx: Ctx, g: Combat["targets"][number], x: number, time: number) {
+export function drawDummy(ctx: Ctx, target: Combat["targets"][number], x: number, time: number) {
+  const g = dummyBody(target)
   const d = g.dummy, stage = d?.stage ?? 4, flash = g.flash > 0
   const jolt = d && d.crackT > 0 ? Math.sin(d.crackT * 90) * 4 * (d.crackT / 0.35) : 0
   const side = seeded(g.id, 7) < 0.5 ? -1 : 1
   ctx.save()
-  ctx.translate(x + jolt, g.y)
+  placeDummy(ctx, target, x + jolt)
   ctx.rotate(g.wobble)
   if (stage > 0) {
     // the post leans a little more each stage; the board tilts on it
@@ -350,8 +360,8 @@ export function drawDummy(ctx: Ctx, g: Combat["targets"][number], x: number, tim
   // life bar while hurt (not on the wreck)
   if (stage > 0 && g.hp < g.maxHp) {
     const k = Math.max(0, g.hp / g.maxHp)
-    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x - 24, g.y - g.h - 14, 48, 5)
-    ctx.fillStyle = k > 0.5 ? "#7bd88f" : k > 0.25 ? "#ffd166" : "#ff6b5b"; ctx.fillRect(x - 24, g.y - g.h - 14, 48 * k, 5)
+    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x - 24, target.y - target.h - 14, 48, 5)
+    ctx.fillStyle = k > 0.5 ? "#7bd88f" : k > 0.25 ? "#ffd166" : "#ff6b5b"; ctx.fillRect(x - 24, target.y - target.h - 14, 48 * k, 5)
   }
 }
 

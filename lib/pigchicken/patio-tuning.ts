@@ -2,11 +2,12 @@
 // own (only what it personalized, "Salvar no Pátio", kept in its layout: settings.tuning, and settings.layers /
 // settings.mineGrid for Camadas and Grade de blocos) and this browser's (only what this person changed and did not
 // save, in localStorage). A value nobody personalized always follows the game's current default.
-// Parts here: Câmera de Mira, Volume (the layers, not the master), Itens, Escalas and Personagem. The modules of each
+// Parts here: Câmera de Mira, Volume (the layers, not the master), Itens, Escalas, Personagem and the Catálogo de
+// aliens (whose levels keep whole variations by id: setTuningMerge). The modules of each
 // panel read the three through effectiveTuning and keep this browser's with setLocalTuning.
 // Pure apart from localStorage: tests load it.
 
-export const TUNING_PARTS = ['camera', 'volume', 'items', 'scales', 'chicken'] as const
+export const TUNING_PARTS = ['camera', 'volume', 'items', 'scales', 'chicken', 'aliens'] as const
 export type TuningPart = typeof TUNING_PARTS[number]
 export type PatioTuning = Partial<Record<TuningPart, unknown>>
 
@@ -51,6 +52,14 @@ export function dropDiffPath(diff: unknown, path: readonly string[]): unknown {
   return Object.keys(out).length ? out : undefined
 }
 
+// How a part's levels are compared and put over each other: deepDiff and deepOver, unless its module says otherwise
+// (a catalogue keyed by id, where a level adds and deletes entries)
+type Merge = { diff: (base: unknown, value: unknown) => unknown; over: (base: unknown, diff: unknown) => unknown }
+const merges: Partial<Record<TuningPart, Merge>> = {}
+export const setTuningMerge = (part: TuningPart, merge: Merge) => { merges[part] = merge }
+const diffOf = (part: TuningPart, base: unknown, value: unknown) => (merges[part]?.diff ?? deepDiff)(base, value)
+const overOf = <T>(part: TuningPart, base: T, diff: unknown): T => (merges[part] ? merges[part]!.over(base, diff) as T : deepOver(base, diff))
+
 // ---------- the open Pátio's ----------
 let patio: PatioTuning = {}
 // whoever may edit the Pátio saves into it (chicken-patio.tsx sets how); null: nobody here may
@@ -82,7 +91,7 @@ export function setPatioTuning(next: PatioTuning | undefined, save: ((part: Tuni
  *  browser's own changes of that part are gone (they are now the Pátio's). */
 export function saveTuningToPatio(part: TuningPart, game: unknown, value: unknown) {
   if (!patioSave) return
-  const diff = deepDiff(game, value)
+  const diff = diffOf(part, game, value)
   patio = { ...patio, [part]: diff }
   if (diff === undefined) delete patio[part]
   patioSave(part, diff)
@@ -121,12 +130,12 @@ export function setLocalTuning(part: TuningPart, diff: unknown) {
 /** The values a part is at in this Pátio for this person: the game's, the Pátio's over them, this browser's over
  *  those. read: the part's own normalizer (anything broken in a Pátio or browser falls back). */
 export function effectiveTuning<T>(part: TuningPart, game: T, read: (raw: unknown) => T = v => v as T): { base: T; value: T } {
-  const base = read(deepOver(game, patio[part]))
-  return { base, value: tuningLocked() ? base : read(deepOver(base, localNow()[part])) }
+  const base = read(overOf(part, game, patio[part]))
+  return { base, value: tuningLocked() ? base : read(overOf(part, base, localNow()[part])) }
 }
 
 /** Keeps this browser's changes of a part as what `value` differs from the Pátio's values (`base`). */
-export const keepLocalTuning = (part: TuningPart, base: unknown, value: unknown) => setLocalTuning(part, deepDiff(base, value))
+export const keepLocalTuning = (part: TuningPart, base: unknown, value: unknown) => setLocalTuning(part, diffOf(part, base, value))
 
 export function subscribeTuning(fn: (part: TuningPart) => void) {
   listeners.add(fn)
@@ -146,6 +155,6 @@ export function patioSaveOf(part: TuningPart, game: unknown, value: unknown) {
   return {
     save: () => saveTuningToPatio(part, game, value),
     canSave: canSaveTuningToPatio(),
-    changed: !same(deepDiff(game, value), patio[part]),
+    changed: !same(diffOf(part, game, value), patio[part]),
   }
 }

@@ -16,8 +16,26 @@ const RECENT = [
         'Na Flauta, segure Atirar e arraste para tocar outra nota a cada célula. Dentro da célula, o bend chega a um tom.',
         'O inventário vem alinhado à direita, com os instrumentos à esquerda das armas.',
       ] },
+      { title: 'Pátio · Modo editor', items: [
+        'Alvo de treino, Quadro de lousa, Texto, Casa e Prédio agora giram pelas alças redondas dos 4 cantos, como as plataformas. Segurando Shift durante o giro, o ângulo encaixa nos retos e nas diagonais (a cada 45°). Uma Casa girada fica só de cenário: não dá para entrar nela.',
+      ] },
+      { title: 'Pátio · Catálogo', items: [
+        'As notas que os aliens e os passarinhos atiram, e as bombas e o fogo do Templo, voam um terço mais devagar. Elas continuam chegando no tempo da música.',
+        'O Catálogo de aliens termina com Reverter para o padrão, Salvar no Pátio e Salvar no game (admin). As variações ficam no Pátio para todos que entram nele, e o Lock do Pátio também as trava.',
+        'Quem pode editar o Pátio (o dono, quem ele liberou e o admin) arrasta um cartão do Catálogo de aliens para o Pátio e aquele alien aparece onde foi solto.',
+        'Na variação aberta, escolher um som numa lista toca o som escolhido: disparo, timbre do rebate, batida, morte física e morte musical. Mexer nos volumes e na oitava dos sons também toca.',
+        'Na aba Almas, passar o mouse sobre uma alma capturada toca o som dela.',
+      ] },
       { title: 'Pátio · Treino', items: [
         'Quadro de lousa e Texto viraram um elemento só: marque ou desmarque Exibir quadro no Editar para trocar um pelo outro depois de inserido. Na paleta, Texto insere o quadro já sem o quadro à mostra. Os Textos dos Pátios já salvos continuam iguais.',
+      ] },
+      { title: 'Vestiário', items: [
+        'As galinhas foram renomeadas: Chi Caipira, Chi D\'Angola, Chic Sedosa, Chic Polonesa e Chic Sebright.',
+        'Os cartões de Raças não mostram mais “classe Galinha”, “classe Humano” e afins: os títulos das seções já dizem o tipo.',
+      ] },
+      { title: 'Pátio · Configurações', items: [
+        'Brilho dos itens agora tem mínimo e máximo. O item brilha no máximo com o boneco em cima dele e vai apagando até o mínimo conforme ele se afasta.',
+        'A nova Distância do brilho define onde o brilho chega ao mínimo. Mais longe que isso, fica no mínimo. Pátios salvos antes mantêm o mesmo brilho em qualquer distância.',
       ] },
     ],
   },

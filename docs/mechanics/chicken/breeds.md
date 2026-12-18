@@ -4,16 +4,16 @@ Comportamento atual (15/12, v2.31.0). Vale no globo e em todos os modos do Páti
 
 ## Quais são
 
-Treze raças/skins da classe Galinha, todas com o mesmo movimento (o da galinha configurada; ver [Personagens](characters.md)). A raça muda só o visual.
+Treze raças/skins da classe Galinha (nomes de exibição renomeados em 18/12; os ids não mudam), todas com o mesmo movimento (o da galinha configurada; ver [Personagens](characters.md)). A raça muda só o visual.
 
 | Raça | Id | Categoria | Raridade | Origem | Visual |
 | --- | --- | --- | --- | --- | --- |
-| Caipira | `caipira` | Galinhas | Comum | liberada | Dourada com detalhes vermelhos (a Chi) |
-| Galinha-d'angola | `angola` | Galinhas | Rara | conquista | Cinza-chumbo com pintas peroladas, cabeça pelada azulada |
+| Chi Caipira | `caipira` | Galinhas | Comum | liberada | Dourada com detalhes vermelhos (a Chi) |
+| Chi D'Angola | `angola` | Galinhas | Rara | conquista | Cinza-chumbo com pintas peroladas, cabeça pelada azulada |
 | Onagadori | `onagadori` | Galos | Lendária | loja | Peito preto, dorso branco e cauda longuíssima |
-| Sedosa (Silkie) | `sedosa` | Galinhas | Incomum | conquista | Branca e fofa, pompom na cabeça, rosto escuro, brinco turquesa, pernas ardósia |
-| Polonesa | `polonesa` | Galinhas | Rara | conquista | Preta brilhante, grande topete branco, crista em V vermelha |
-| Sebright | `sebright` | Galinhas | Épica | conquista | Dourada com cada pena contornada de preto, crista rosa, cauda em leque |
+| Chic Sedosa (Silkie) | `sedosa` | Galinhas | Incomum | conquista | Branca e fofa, pompom na cabeça, rosto escuro, brinco turquesa, pernas ardósia |
+| Chic Polonesa | `polonesa` | Galinhas | Rara | conquista | Preta brilhante, grande topete branco, crista em V vermelha |
+| Chic Sebright | `sebright` | Galinhas | Épica | conquista | Dourada com cada pena contornada de preto, crista rosa, cauda em leque |
 | Ayam Cemani | `cemani` | Galos | Lendária | loja | Toda preta (crista, rosto, bico e pernas), reflexos verdes e roxos, cauda de foices |
 | Chisograph | `riso` | Galinhas | Épica | liberada | Releitura gráfica da Caipira em impressão risograph de 3 tintas (amarelo girassol, rosa fluorescente e azul cobalto sobre papel creme), com sobreposição de tintas (coral, verde-azulado e violeta), retículas em 45°, chapas levemente desalinhadas, olho índigo sobre papel e pernas bicolor |
 | Chi Tech | `chi-tech` | Galinhas | Épica | liberada | Estilo *organic tech* em jade e marfim, crista de folhas, nervuras de circuito e núcleo verde-limão na asa |
@@ -29,4 +29,4 @@ Treze raças/skins da classe Galinha, todas com o mesmo movimento (o da galinha 
 - As skins usam o esqueleto e as coordenadas da Caipira. Mudam as cores das pernas e dos olhos, mas mantêm as animações, o ponto da boca e o movimento das asas da Chi. Cada peça das skins artísticas (`chi-skins.ts`) inclui os próprios degradês e recortes, funcionando sozinha em miniaturas, avatares e combinações.
 - A Caipira, a Chisograph, a Chi Tech, a Chiridescense, a Chy Gradients, a Asian Chic e a Chigzhel vêm liberadas. As demais aparecem esmaecidas e podem ser testadas no Vestiário.
 - Ao virar **Kid**, o corpo escolhido determina o pintinho inicial. A Sedosa, a Chi Tech e a Chigzhel usam Creme, a Chiridescense usa Prata, a Polonesa, a Ayam Cemani e a Asian Chic usam Preto e creme, a Sebright e a Chy Gradients usam Caramelo e as outras usam Amarelo-claro.
-- **Voz:** só a Galinha-d'angola tem cacarejos próprios ([Movimento](movement.md)); as outras usam os da galinha.
+- **Voz:** só a Chi D'Angola tem cacarejos próprios ([Movimento](movement.md)); as outras usam os da galinha.
