@@ -52,13 +52,15 @@ export async function verifyToken(token, now = Date.now()) {
   return claims
 }
 
-/** { userId, guest, name } for a join; throws when a token was sent but does not check out */
+/** { userId, guest, admin, name } for a join; throws when a token was sent but does not check out. admin: the account's
+ * app_metadata.access_level is 'admin' (the site's lib/admin/access.ts), which only the backend can set */
 export async function authenticate(options) {
   const typed = cleanName(options?.name)
-  if (!options?.token || !SUPABASE_URL) return { userId: null, guest: true, name: typed || 'Galinha' }
+  if (!options?.token || !SUPABASE_URL) return { userId: null, guest: true, admin: false, name: typed || 'Galinha' }
   const claims = await verifyToken(options.token)
   if (!claims?.sub) throw new Error('invalid token')
   const guest = claims.is_anonymous === true
   const meta = claims.user_metadata ?? {}
-  return { userId: guest ? null : claims.sub, guest, name: typed || cleanName(meta.name ?? meta.full_name) || 'Galinha' }
+  const admin = !guest && claims.app_metadata?.access_level === 'admin'
+  return { userId: guest ? null : claims.sub, guest, admin, name: typed || cleanName(meta.name ?? meta.full_name) || 'Galinha' }
 }

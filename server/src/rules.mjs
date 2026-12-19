@@ -11,15 +11,24 @@ export const cleanName = name => String(name ?? '').replace(CONTROL, '').trim().
 export const cleanChat = text => String(text ?? '').replace(CONTROL, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX)
 export const clampChickens = n => Math.max(1, Math.min(MAX_CHICKENS, Math.round(Number(n)) || 1))
 
-// The owner: the Pátio's creator when present (an account, never a guest); otherwise whoever has been in the
-// lobby the longest. Returns the pid, or null in an empty lobby.
-export function ownerOf(players, creatorId) {
+// The owner: the Pátio's creator when present (an account, never a guest; on the Pátio padrão, which belongs to the
+// admin, any admin account counts as its creator); otherwise whoever has been in the lobby the longest. A browser
+// that is away (its tab hidden or silent: its world stops) only owns when nobody here is active, because the owner's
+// browser runs the items, enemies and the rest for everyone. `current` stays the owner while it is active and no
+// creator is, so a browser that comes back does not take the lobby from another active one. Returns the pid, or null
+// in an empty lobby.
+export function ownerOf(players, creatorId, current = null, adminCreates = false) {
+  const active = players.filter(p => !p.away)
+  const pool = active.length ? active : players
+  const creates = p => !!p.userId && !p.guest && ((!!creatorId && p.userId === creatorId) || (adminCreates && p.admin === true))
   let creator = null, oldest = null
-  for (const p of players) {
-    if (creatorId && p.userId === creatorId && !p.guest && (!creator || p.joinedAt < creator.joinedAt)) creator = p
+  for (const p of pool) {
+    if (creates(p) && (!creator || p.joinedAt < creator.joinedAt)) creator = p
     if (!oldest || p.joinedAt < oldest.joinedAt) oldest = p
   }
-  return (creator ?? oldest)?.pid ?? null
+  if (creator) return creator.pid
+  if (current !== null && pool.some(p => p.pid === current)) return current
+  return oldest?.pid ?? null
 }
 
 // two browsers with the same name (two guests called "Player 1") are told apart by a number

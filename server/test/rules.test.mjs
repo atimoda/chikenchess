@@ -15,6 +15,26 @@ test('owner: the Pátio creator when present, otherwise the oldest browser', () 
   assert.equal(ownerOf([a, P(4, 40, { userId: 'u-creator', guest: true })], 'u-creator'), 1)
 })
 
+test('owner: an away browser hands the lobby to an active one, which keeps it when the other comes back', () => {
+  const a = P(1, 10, { away: true }), b = P(2, 20), c = P(3, 30)
+  assert.equal(ownerOf([a, b, c], null, 1), 2)
+  // nobody active: the usual rule among all
+  assert.equal(ownerOf([a, P(2, 20, { away: true })], null, null), 1)
+  // back in view: the active owner stays
+  assert.equal(ownerOf([P(1, 10), b, c], null, 2), 2)
+  // the creator takes it back once in view, never while away
+  const creator = P(4, 40, { userId: 'u-creator', guest: false })
+  assert.equal(ownerOf([a, b, { ...creator, away: true }], 'u-creator', 2), 2)
+  assert.equal(ownerOf([a, b, creator], 'u-creator', 2), 4)
+})
+
+test('owner: on the Pátio padrão an admin account counts as its creator', () => {
+  const guest = P(1, 10), admin = P(2, 20, { userId: 'u-admin', guest: false, admin: true })
+  assert.equal(ownerOf([guest, admin], null, 1, true), 2)
+  assert.equal(ownerOf([guest, admin], null, 1, false), 1)
+  assert.equal(ownerOf([guest, { ...admin, guest: true }], null, 1, true), 1)
+})
+
 test('colors and pids: the first free one, kept by who stays', () => {
   const list = [P(1, 1, { color: 0 }), P(3, 3, { color: 2 })]
   assert.equal(freeColor(list), 1)

@@ -27,6 +27,10 @@ const SHARE_BYTES = 60_000
 const CAPS = { souls: 1, chicks: 1, chests: 1, cages: 1, mine: 1, houses: 1, defaults: 1, share: 1 }
 // the house each of a browser's chickens is inside of (the browser's lib/pigchicken/house-rooms.ts)
 const HOUSES_MAX = 4, HOUSES_BYTES = 400
+// a browser away from the lobby: its tab hidden for AWAY_GRACE_MS (it says so in "profile") or no state of its chickens
+// for SILENT_MS (a tab the browser throttles, a phone asleep). Its world stops, so it hands the ownership to an active
+// browser (ownerOf in rules.mjs); checked every AWAY_CHECK_TICKS snapshot ticks
+const AWAY_GRACE_MS = 5000, SILENT_MS = 15000, AWAY_CHECK_TICKS = 20
 const jsonSize = v => { try { return JSON.stringify(v).length } catch { return Infinity } }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
@@ -37,7 +41,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 // Join options: { patioId?, private?, token?, name, chickens (1..4), looks?, inputLabel?, claimed? }.
 // Messages from the browser:
 //   "s" bytes  its chickens' state (protocol.mjs)
-//   "profile"  { name?, chickens?, looks?, inputLabel? }
+//   "profile"  { name?, chickens?, looks?, inputLabel?, away? }  (away: its tab is hidden, its world stopped)
 //   "chat"     { text }  (always from the browser's primary chicken)
 //   "kick"     { pid }            owner only
 //   "visibility" { public: bool } owner only
@@ -88,6 +92,7 @@ export class PatioRoom extends Room {
   players = new Map() // sessionId -> player
   editors = new Set() // pids allowed to edit besides the owner
   ownerPid = null
+  ownerName = undefined // the owner's name as the lobby list last heard it
   isPublic = true
   meta = { name: null, creatorId: null, godparentId: null }
   patioId = 'default'
@@ -141,7 +146,9 @@ export class PatioRoom extends Room {
     const list = [...this.players.values()]
     const p = {
       pid: freePid(list), sessionId: client.sessionId, client,
-      userId: a.userId, guest: a.guest, name: uniqueName(a.name, list),
+      userId: a.userId, guest: a.guest, admin: a.admin === true, name: uniqueName(a.name, list),
+      // away: computed by awayNow(); hiddenAt: when its tab went hidden; heardAt: its chickens' latest state
+      away: false, hiddenAt: null, heardAt: Date.now(),
       // the server's clock decides who arrived first; the counter breaks ties within the same millisecond
       joinedAt: Date.now() + (this.joinSeq++) / 1000,
       color: freeColor(list),
@@ -168,14 +175,18 @@ export class PatioRoom extends Room {
     this.broadcastInfo()
   }
 
-  // the owner follows ownerOf(); when it changes, only the new owner edits again
+  // the owner follows ownerOf(); when it changes, only the new owner edits again. True when the owner changed.
   settleOwner() {
-    const owner = ownerOf([...this.players.values()], this.meta.creatorId)
-    if (owner !== this.ownerPid) { this.ownerPid = owner; this.editors.clear() }
+    const now = Date.now()
+    for (const p of this.players.values()) p.away = (p.hiddenAt !== null && now - p.hiddenAt >= AWAY_GRACE_MS) || now - p.heardAt >= SILENT_MS
+    const owner = ownerOf([...this.players.values()], this.meta.creatorId, this.ownerPid, this.patioId === 'default')
+    const changed = owner !== this.ownerPid
+    if (changed) { this.ownerPid = owner; this.editors.clear() }
     const present = new Set([...this.players.values()].map(p => p.pid))
     for (const pid of this.editors) if (!present.has(pid)) this.editors.delete(pid)
-    const o = this.byPid(owner)
-    void this.setMetadata({ patioId: this.patioId, name: this.meta.name, owner: o?.name ?? null })
+    const name = this.byPid(owner)?.name ?? null
+    if (name !== this.ownerName) { this.ownerName = name; void this.setMetadata({ patioId: this.patioId, name: this.meta.name, owner: name }) }
+    return changed
   }
 
   byPid(pid) { for (const p of this.players.values()) if (p.pid === pid) return p; return null }
@@ -197,7 +208,9 @@ export class PatioRoom extends Room {
 
   onState(client, bytes) {
     const p = this.players.get(client.sessionId)
-    if (!p || !p.sendOk()) return
+    if (!p) return
+    p.heardAt = Date.now()
+    if (!p.sendOk()) return
     const s = decodeState(bytes)
     if (!s) return
     for (const c of s.chickens) {
@@ -212,7 +225,14 @@ export class PatioRoom extends Room {
 
   onProfile(client, msg) {
     const p = this.players.get(client.sessionId)
-    if (!p || !p.profileOk() || !msg || typeof msg !== 'object') return
+    if (!p || !msg || typeof msg !== 'object') return
+    // its tab hidden or shown: taken even past the bucket (a lost one would leave it away), told only when it moves the owner
+    if (typeof msg.away === 'boolean') {
+      const hiddenAt = msg.away ? p.hiddenAt ?? Date.now() : null
+      if (hiddenAt !== p.hiddenAt) { p.hiddenAt = hiddenAt; if (!msg.away) p.heardAt = Date.now(); if (this.settleOwner()) this.broadcastInfo() }
+      if (Object.keys(msg).length === 1) return
+    }
+    if (!p.profileOk()) return
     if (typeof msg.name === 'string' && cleanName(msg.name)) p.name = uniqueName(cleanName(msg.name), [...this.players.values()], p)
     if (msg.chickens !== undefined) {
       p.chickens = clampChickens(msg.chickens)
@@ -261,7 +281,8 @@ export class PatioRoom extends Room {
     this.broadcastInfo()
   }
 
-  canEdit(p) { return !!p && (p.pid === this.ownerPid || this.editors.has(p.pid)) }
+  // the owner, whoever it allowed, and an admin account (the site lets the admin edit every Pátio)
+  canEdit(p) { return !!p && (p.pid === this.ownerPid || this.editors.has(p.pid) || p.admin) }
 
   onLayout(client, msg) {
     const p = this.players.get(client.sessionId)
@@ -398,6 +419,8 @@ export class PatioRoom extends Room {
   broadcastSnapshot() {
     if (this.players.size < 2) return
     this.tick++
+    // a browser that went away (or came back) moves the ownership
+    if (this.tick % AWAY_CHECK_TICKS === 0 && this.settleOwner()) this.broadcastInfo()
     const entries = []
     for (const p of this.players.values()) for (const [slot, c] of p.state) entries.push({ pid: p.pid, slot, ...c })
     if (!entries.length) return

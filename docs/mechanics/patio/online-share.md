@@ -9,6 +9,16 @@ Código: pacotes e cópias em `lib/pigchicken/net-items.ts` (itens) e `lib/pigch
 - **Servidor:** só repassa, conferindo quem manda. A do dono do lobby vai para todos os outros, ou só para o navegador que ela nomeia (`to`, a resposta de um pedido); a de qualquer outro vai só para o dono, com o `pid` de quem mandou. Até 60 000 caracteres por mensagem e 30 por segundo por navegador (rajada de 60). O navegador confere o que chega (ids, posições até 1 000 000, item conhecido, números na faixa).
 - **Papéis:** o navegador do dono guarda os itens e a vida dos bonecos para todos; os outros mostram os dele. Os papéis seguem o dono do lobby: quando ele sai, o próximo dono assume as cópias como itens dele (cada suporte volta a segurar o item dele que está no seu lugar) e continua de onde estavam.
 
+## Dono do lobby e aba escondida
+
+19/12, v2.35.0 (`ownerOf` em `server/src/rules.mjs`, `settleOwner` em `server/src/patio-room.mjs`, `watchVisibility` em `lib/chicken/online-room.ts`).
+
+- **Por quê:** o mundo compartilhado (itens, suportes, inimigos, bonecos) roda no navegador do dono. Uma aba escondida para de rodar, e antes os suportes de todos ficavam vazios enquanto ela fosse a dona (por exemplo, outra aba ou aparelho da mesma conta, que como criador ou mais antigo levava a posse).
+- **Gatilho:** o navegador manda `profile { away: true }` quando a aba fica escondida e `{ away: false }` quando volta (`visibilitychange`; ao entrar já escondida, também). O servidor conta como ausente quem está escondido há 5 s ou mais (`AWAY_GRACE_MS`) ou não manda o estado das galinhas há 15 s (`SILENT_MS`, aba estrangulada pelo navegador, celular dormindo, cliente antigo). Confere a cada segundo de snapshot (com 2 navegadores ou mais) e a cada mudança de aba; o `away` não passa pelo limite de `profile`.
+- **Efeito:** a posse vai para um navegador ativo: o criador ativo (no Pátio padrão, qualquer conta admin ativa conta como criador), senão o dono atual se continua ativo, senão o ativo mais antigo. Sem ninguém ativo, vale a mesma regra entre todos. Quando o dono muda, as permissões de Edit mode são zeradas, como antes, e os papéis de `share` trocam (as cópias viram itens do novo dono).
+- **Retorno:** quem volta à aba não retoma a posse de outro navegador ativo; só o criador retoma ao voltar. Uma olhada rápida em outra aba (menos de 5 s) não muda nada.
+- **Admin:** a conta admin (`app_metadata.access_level = 'admin'` no token, conferido pelo servidor) pode mandar o layout ao vivo em qualquer lobby, como o site já permitia; quem grava no banco continua sendo o dono.
+
 ## Itens no chão
 
 - **O que vale:** todo item no chão: os do layout (Item solto), os dos suportes, o que sai de um Baú e do prêmio de uma música, o que um player larga, troca, arremessa ou deixa cair (a Gaiola trocada, o inventário de quem vira Filhote, o bastão ou gancho que volta sem mão para pegar, as Gaiolas de um player local que sai).
