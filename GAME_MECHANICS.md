@@ -26,7 +26,7 @@
 | Galinha: controles de toque no celular (posição dos botões, deslizar entre botões, Correr e Pular com analógico, Throw ao soltar, avatar no canto, tela como mira, analógico de mira) | [Controles de toque](docs/mechanics/chicken/touch.md) |
 | Pintinhos: espécie de ave menor, estilos de cor, bots que seguem a galinha, captura como almas e Pátio online | [Pintinhos](docs/mechanics/chicken/chicks.md) |
 | Raças de galinha do Vestiário (Caipira, Galinha-d'angola, Onagadori, Sedosa, Polonesa, Sebright, Ayam Cemani, Risograph, Chi Tech e Chiridescense): peças, raridade, origem e pintinho de cada uma | [Raças de galinha](docs/mechanics/chicken/breeds.md) |
-| Seleção de personagem no portal do globo: Classe, Raça, Especialidade (diagramas de Destreza de instrumentos, armas e habilidades), bonecos bloqueados e influência das habilidades (Healer, Crowd Control, Tank, Fragger) no boneco | [Seleção de personagem](docs/mechanics/chicken/character-select.md) |
+| Seleção de personagem no portal do globo: Classe (Chi, Pig, Ken, Muié, Homi), Raça, Especialidade em etapas (diagramas de Destreza de instrumentos, armas e habilidades), bonecos bloqueados e influência das habilidades (Healer, Crowd Control, Tank, Fragger) no boneco | [Seleção de personagem](docs/mechanics/chicken/character-select.md) |
 | Personagens Pig (porco) e Ken (raposa): raças do Vestiário, estilos, classe da espécie, desenho no esqueleto da galinha; painéis Personagem e Ajustes; limites do inventário por categoria | [Personagens](docs/mechanics/chicken/characters.md) |
 | Porco capitalista (raça de porco que já vem de cartola, monóculo, charuto e terno) e roupas que servem em qualquer porco; nomes das seções e miniaturas do Vestiário com porco ou raposa; avatar de cabeça por classe | [Porco capitalista](docs/mechanics/chicken/pig-banker.md) |
 | Boneco humanoide (classe Humano): mulher, homem, crianças e zumbis no Vestiário, esqueleto próprio, caminhadas, pulo correndo, expressões por situação e fala no chat, editor Boneco (admin) e giro da cabeça por classe, peças avulsas e pessoas sorteadas, itens na mão e Pontos Hum, Soco, Kids, coluna Hum e Hit-area | [Boneco humanoide](docs/mechanics/chicken/humanoid.md) |
@@ -141,7 +141,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Galinha: paredes, teto, plataformas por baixo e fios](docs/mechanics/chicken/climbing.md) | 17 KB |
 | [Pintinhos: espécie, estilos, IA de seguir, captura e online](docs/mechanics/chicken/chicks.md) | 6 KB |
 | [Personagens: Pig e Ken](docs/mechanics/chicken/characters.md) | 29 KB |
-| [Seleção de personagem no portal](docs/mechanics/chicken/character-select.md) | 6 KB |
+| [Seleção de personagem no portal](docs/mechanics/chicken/character-select.md) | 12 KB |
 | [Porco capitalista e as roupas dos porcos](docs/mechanics/chicken/pig-banker.md) | 5 KB |
 | [Boneco humanoide (classe Humano)](docs/mechanics/chicken/humanoid.md) | 14 KB |
 | [Criativo e persistência](docs/mechanics/creative.md) | 14 KB |

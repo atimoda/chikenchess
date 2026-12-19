@@ -4,6 +4,7 @@
 // (follow, scenes, fixed), and the aim of the items: right stick > mouse > on-screen right stick > left stick /
 // arrows > facing, drawn as a reticle. Firing, hitting and throwing only flash for now; the items come next.
 // The world is in fixed units (lib/pigchicken/world.ts): the same size on every screen, which only changes the crop.
+import { getCharacterPick, subscribeCharacterPick } from "@/lib/chicken/character-pick"
 import type { GhostSession } from "@/lib/pigchicken/ghost-recorder"
 import { GhostSessionOverlay } from "./ghost-session-overlay"
 import type { GhostCatalog } from "@/lib/pigchicken/ghosts"
@@ -944,6 +945,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const horde = { zombies: 6, pattern: 0 }
     const ZOMBIE_COUNTS = [3, 6, 10, 20]
     const combat = createCombat()
+    // Player 1's Destreza in the instruments, chosen at the globe's portal (lib/chicken/character-pick.ts)
+    const applyDex = () => combat.setInstrumentDex("p1", getCharacterPick()?.dex.instruments ?? null)
+    applyDex()
+    const offDex = subscribeCharacterPick(applyDex)
     if (carryRef.current) combat.importCarry(carryRef.current.carry)
     carryRef.current = null
     // online, the other browsers' chicks the Passaguá could reach last frame, and where they were
@@ -3053,6 +3058,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     }
     raf = requestGameFrame(frame)
     return () => {
+      offDex()
       changeSplit([])
       moveSplitCameras(null, [])
       // what crosses to the next world, if this one closes for another Pátio
