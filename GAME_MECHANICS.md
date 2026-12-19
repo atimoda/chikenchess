@@ -96,7 +96,7 @@
 | Pátio: bicada, mira, arremesso e bonecos de treino | [Combate](docs/mechanics/patio/combat.md) |
 | Pátio: Dano entre jogadores (chave por Pátio; tiros, golpes, arremessos e gancho de um player tiram vida dos outros; online) | [Dano entre jogadores](docs/mechanics/patio/pvp.md) |
 | Pátio: recuo no ar ao atirar (Recuo no ar de cada arma e instrumento; sopros os mais fortes) | [Recuo no ar](docs/mechanics/patio/recoil.md) |
-| Pátio: golpe rápido em quatro tempos, rastro, combo (direção, ângulo, duração, cooldown e alcance de cada golpe; golpe relativo à mira; barra da janela), interrupção, golpe com Atirar segurado, Golpe desenhado e golpes seguindo o arraste | [Golpe e combo](docs/mechanics/patio/melee.md) |
+| Pátio: golpe rápido em quatro tempos, rastro, combo (direção, ângulo, duração, cooldown e alcance de cada golpe; golpe relativo à mira; barra da janela), interrupção, golpe com Atirar segurado, Golpe desenhado e lâmina em tempo real seguindo o arraste | [Golpe e combo](docs/mechanics/patio/melee.md) |
 | Pátio: armas de bastão (Taco, Passaguá): pose no corpo e editor, golpe rápido, golpe forte carregado, dano do Passaguá | [Armas de bastão](docs/mechanics/patio/staffs.md) |
 | Pátio: Martelo de Thor e Cajado de Odin: choque em cadeia, estado de choque (raio-x), especial com intervalo no slot, arremesso que volta | [Armas de raio](docs/mechanics/patio/lightning.md) |
 | Pátio: Boomerang (dois de uma vez) e baralhos de cartas explosivas (vermelho: dano físico; azul: nota guardada e harmonia): ordem, estacionar, estouro, cadeia, retorno | [Boomerang e baralhos](docs/mechanics/patio/boomerangs.md) |
@@ -167,7 +167,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Dano entre jogadores](docs/mechanics/patio/pvp.md) | 4 KB |
 | [Pátio: bots com IA](docs/mechanics/patio/bots.md) | 8 KB |
 | [Pátio: recuo no ar ao atirar](docs/mechanics/patio/recoil.md) | 2 KB |
-| [Pátio: golpe e combo](docs/mechanics/patio/melee.md) | 23 KB |
+| [Pátio: golpe e combo](docs/mechanics/patio/melee.md) | 25 KB |
 | [Pátio: armas de bastão](docs/mechanics/patio/staffs.md) | 7 KB |
 | [Pátio: armas de raio e estado de choque](docs/mechanics/patio/lightning.md) | 9 KB |
 | [Pátio: Boomerang e baralhos de cartas](docs/mechanics/patio/boomerangs.md) | 8 KB |

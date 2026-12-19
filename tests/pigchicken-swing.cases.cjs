@@ -478,110 +478,97 @@ test('arco mínimo amplia só arrastes válidos, preserva o centro, a volta e os
 })
 
 // ---------- Golpe seguindo o arraste (Arraste do golpe: live) ----------
-// a drawing around her shoulder (reach 100) at 60 fps: deg(t) the angle at t (s), r(t) the distance
+// a drag around her shoulder at 60 fps: deg(t) the pointer's angle at t (s), r(t) its distance
 const around = (secs, deg, r = () => 100) => Array.from({ length: Math.round(secs * 60) + 1 }, (_, i) => {
   const t = i / 60, a = deg(t) * Math.PI / 180
   return { t, a, x: Math.cos(a) * r(t), y: Math.sin(a) * r(t) }
 })
-// plays a drawing frame by frame as the Parquinho does: a blow ends its move after its own time
-function playLive(samples, more = {}) {
-  let from = 0, blows = 0, busyUntil = -1
-  const out = []
-  for (let n = 2; n <= samples.length; n++) {
-    const now = samples[n - 1].t
-    const r = swing.liveStep(samples.slice(0, n), from, { reach: 100, ready: true, busy: now < busyUntil, blows, ...more })
-    from = r.from
-    if (r.path) { blows++; busyUntil = now + swing.pathEnd(r.path); out.push({ at: now, path: r.path, flick: r.flick }) }
-  }
-  return { blows: out, from, end: swing.liveStep(samples, from, { reach: 100, ready: true, busy: false, end: true, blows, ...more }) }
+// holds the drag for `secs`, the pointer at deg(t) on the reach
+function liveHold(c, secs, deg, r = () => 1) {
+  for (let t = 0; t < secs - 1e-9; t += 0.016) step(c, { meleeLive: { a: deg(t) * DEG, r: r(t) } })
 }
 
-test('live: a slow turn around her gives blows while it is still held, one after the other', () => {
-  const { blows } = playLive(around(1.5, t => t * 180))
-  assert.ok(blows.length >= 3, `blows while held: ${blows.length}`)
-  assert.ok(blows.every(b => b.path.live && b.path.r), 'each one follows its stretch of the drawing')
-  assert.ok(blows[0].at < 0.5, 'the first starts before it is let go')
-  for (let i = 1; i < blows.length; i++) {
-    const prev = blows[i - 1], end = prev.path.a[prev.path.a.length - 1]
-    const gap = Math.atan2(Math.sin(blows[i].path.a[0] - end), Math.cos(blows[i].path.a[0] - end))
-    assert.ok(Math.abs(gap) < 0.15, 'the next one starts where the last one ended')
-    assert.ok(blows[i].at >= prev.at + swing.pathEnd(prev.path) - 1e-9, 'and only once the last one has moved')
-    assert.ok(blows[i].at - blows[i - 1].at < 0.2, 'without falling behind the pointer')
-  }
+test('live: the blade is where the pointer is, once the drag is a move', () => {
+  assert.equal(swing.liveTarget(around(0.05, () => 30), 100), null, 'a drag that did not move yet')
+  const tg = swing.liveTarget(around(0.2, t => t * 300), 100)
+  assert.ok(Math.abs(tg.a - 60 * DEG) < 1e-9, 'pointing at the pointer')
+  assert.equal(tg.r, 1)
+  // started far: pulling in to half its distance pulls the blade in to half the reach (never less than the minimum)
+  assert.ok(Math.abs(swing.liveTarget(around(0.2, t => t * 300, t => 300 - t * 750), 100).r - 0.5) < 1e-6)
+  assert.equal(swing.liveTarget(around(0.2, t => t * 300, t => 300 - t * 1400), 100).r, swing.LIVE_RADIUS_MIN)
+  assert.equal(swing.liveTarget(around(0.2, t => t * 300, t => 300 - t * 750), 100, false, false).r, 1, 'without following the drawing it stays on the reach')
 })
 
-test('live: a flick gives a faster blow at once, a pause gives the blow drawn so far', () => {
-  // 90° in 0.1 s, then still
-  const flick = around(0.4, t => Math.min(1, t / 0.1) * 90)
-  const { blows } = playLive(flick)
-  assert.equal(blows.length, 1)
-  assert.ok(blows[0].flick)
-  assert.ok(blows[0].at <= 0.15, 'as the flick ends')
-  assert.ok(swing.pathEnd(blows[0].path) < 0.1 * 0.9, 'a little faster than it was drawn')
-  // 20° slowly (0.5 s), then still: too little for a step, a blow on the pause
-  const short = playLive(around(0.9, t => Math.min(1, t / 0.5) * 20))
-  assert.equal(short.blows.length, 1)
-  assert.ok(!short.blows[0].flick)
-  assert.ok(short.blows[0].at > 0.5 && short.blows[0].at < 0.7, 'right after it rests')
-  assert.ok(Math.abs(swing.pathEnd(short.blows[0].path) - 0.5) < 0.1, 'as slow as it was drawn')
-  assert.equal(short.end.path, null, 'nothing left when it is let go')
+test('live: the blade goes after the pointer a little smoothed, the short way round', () => {
+  const next = swing.followBlade({ a: 0, r: 1 }, { a: 1, r: 0.5 }, 0.016)
+  assert.ok(next.a > 0.3 && next.a < 0.6, `partway: ${next.a}`)
+  assert.ok(next.r < 1 && next.r > 0.5)
+  const across = swing.followBlade({ a: 3, r: 1 }, { a: -3, r: 1 }, 1)
+  assert.ok(across.a > 3 && Math.abs(across.a - (2 * Math.PI - 3)) < 1e-6, 'through ±180°, not back round')
+  assert.equal(swing.liveLevel(0), 0); assert.equal(swing.liveLevel(5000), 1)
 })
 
-test('live: a moving blow is cut short only by a flick, and nothing starts while the interval holds', () => {
-  const samples = around(0.6, t => t * 150)
-  const held = swing.liveStep(samples, 0, { reach: 100, ready: true, busy: true, blows: 1 })
-  assert.equal(held.path, null, 'a slow drawing waits for the last blow')
-  assert.equal(held.from, 0, 'and keeps what it drew')
-  const free = swing.liveStep(samples, 0, { reach: 100, ready: true, busy: false, blows: 1 })
-  assert.ok(free.path)
-  assert.equal(free.from, samples.length - 1)
-  assert.equal(swing.liveStep(samples, 0, { reach: 100, ready: false, busy: false, blows: 1 }).path, null)
-  const fast = around(0.1, t => t * 900)
-  assert.equal(swing.liveStep(fast, 0, { reach: 100, ready: true, busy: false, blows: 1 }).path, null, 'a flick going on is one blow')
-  assert.ok(swing.liveStep(around(0.17, t => t * 900), 0, { reach: 100, ready: true, busy: true, blows: 1 }).path, 'and cuts the last one short')
-})
-
-test('live: let go, a drawing with no blow yet is the one blow (with the minimum arc), a tremble is a click', () => {
-  const short = around(0.05, t => t * 200)
-  const end = swing.liveStep(short, 0, { reach: 100, ready: true, busy: false, end: true, blows: 0, minArc: 60 })
-  assert.ok(end.path && end.path.live)
-  assert.ok(Math.max(...end.path.a) - Math.min(...end.path.a) >= 60 * Math.PI / 180 - 1e-6, 'widened like a replayed one')
-  const tremble = [{ t: 0, a: 0, x: 100, y: 0 }, { t: 0.05, a: 0.01, x: 100, y: 1 }]
-  assert.equal(swing.liveStep(tremble, 0, { reach: 100, ready: true, busy: false, end: true, blows: 0 }).path, null)
-  // after blows, a crumb left is nothing
-  assert.equal(swing.liveStep(tremble, 0, { reach: 100, ready: true, busy: false, end: true, blows: 2 }).path, null)
-})
-
-test('live: the drawing is a little rounder (a sharp corner is cut, the ends stay)', () => {
-  const zig = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 10 }, { x: 20, y: 20 }]
-  const round = swing.smoothSketch(zig)
-  assert.deepEqual(round[0], zig[0]); assert.deepEqual(round[4], zig[4])
-  assert.ok(Math.hypot(round[2].x - 20, round[2].y) > 2, 'the corner moves in')
-  assert.ok(round[2].x < 20 && round[2].y > 0)
-})
-
-test('live: each blow sounds as long as its move, the next one takes over the wing and leaves the last air dissolving', () => {
+test('live: while held it hits what the moving blade sweeps (slow too), not what it rests on, and lets go back to rest', () => {
   const c = createCombat()
-  const { blows } = playLive(around(1.2, t => t * 180))
-  step(c, { melee: true, meleePath: blows[0].path })
-  const first = c.sounds.splice(0).find(e => e.kind === 'swing')
-  assert.ok(Math.abs(first.span - swing.pathEnd(blows[0].path)) < 1e-9)
-  assert.ok(c.drawnBusy && c.drawnReady)
-  const one = c.swing
-  run(c, swing.pathEnd(blows[0].path))
-  assert.ok(!c.drawnBusy, 'its move is over')
-  step(c, { melee: true, meleePath: blows[1].path })
-  assert.notEqual(c.swing, one)
-  assert.equal(c.swing.prev, one, 'the last one keeps dissolving behind it')
-  assert.ok(c.swing.path.chain, 'with the wing still out, no going back to rest')
-  assert.equal(swing.swingPose({ ...c.swing, t: 0.001 }).blend, 1)
-  run(c, 1)
-  assert.equal(c.swing, null)
-  c.sounds.splice(0)
-  // the replayed drawing keeps the short whoosh of always
-  step(c, { melee: true, meleePath: swing.drawnPath(around(0.3, t => t * 300)) })
-  assert.equal(c.sounds.splice(0).find(e => e.kind === 'swing').span, undefined)
-  assert.equal(c.swing.prev, undefined)
+  c.addTarget(70, 40); c.addTarget(-70, 40)
+  const [front, back] = c.targets, hp = front.hp
+  // the blade rests pointing down at the target in front: nothing
+  liveHold(c, 0.3, () => -60)
+  assert.ok(c.swing.live.held, 'the blade is out')
+  assert.equal(front.hp, hp)
+  // a slow turn down over it (60°/s): hit once as it passes
+  liveHold(c, 1.5, t => -60 + t * 60)
+  assert.equal(front.hp, hp - DEFAULT_ITEMS.wing.meleeDamage, 'hit, slow as it went')
+  assert.ok(Math.abs(swing.swingPose(c.swing).angle - 30 * DEG) < 0.05, 'the wing right behind the pointer')
+  // back up over it: a new stroke hits it again
+  liveHold(c, 1, t => 30 - t * 90)
+  assert.equal(front.hp, hp - 2 * DEFAULT_ITEMS.wing.meleeDamage, 'the stroke back hits again')
+  assert.equal(back.hp, back.maxHp, 'what it never swept is left alone')
+  assert.ok(c.swing.path.t.length < 100, 'a long hold keeps only the last of its move')
+  step(c, { meleeLive: null })
+  assert.equal(c.swing.live.held, false)
+  run(c, 0.3)
+  assert.equal(c.swing, null, 'let go, it goes back to rest')
+})
+
+test('live: the air follows the speed; the light wedge is what the blade swept in the last instant', () => {
+  const c = createCombat()
+  liveHold(c, 0.2, () => 0)
+  assert.equal(c.liveSweep.level, 0, 'resting: silent')
+  liveHold(c, 0.1, t => t * 1500)
+  assert.ok(c.liveSweep.level > 0.5, 'a flick is loud')
+  assert.equal(c.liveSweep.glow, null, 'the wing does not glow')
+  const w = swing.liveWedge(c.swing.path, c.swing.t)
+  assert.ok(w && w.length >= 2)
+  assert.ok(Math.abs(w[w.length - 1].a - w[0].a) > 0.2, 'a wide wedge for a fast move')
+  liveHold(c, 0.2, () => 150)
+  assert.equal(swing.liveWedge(c.swing.path, c.swing.t), null, 'none once the blade rests')
+  step(c, { meleeLive: null })
+  assert.equal(c.liveSweep, null)
+})
+
+test('live: online, the move goes out in pieces that take over one another', () => {
+  const c = createCombat()
+  c.setNetOn(true)
+  liveHold(c, 0.5, t => t * 200)
+  step(c, { meleeLive: null })
+  const acts = c.netActs.splice(0).map(e => e.act).filter(a => a.k === 'sw')
+  assert.ok(acts.length >= 4, `pieces: ${acts.length}`)
+  assert.ok(acts.every(a => a.lv === 1 && a.pt), 'each a piece of the live move')
+  assert.ok(acts.slice(1).every(a => a.lc === 1), 'taking over the one before')
+})
+
+test('the Bastão Jedi: longer than the Taco, the best rebate, and its blade glows; the Taco never runs out of blows', () => {
+  const j = DEFAULT_ITEMS.lightstaff, bat = DEFAULT_ITEMS.bat
+  assert.ok(j.length > bat.length)
+  assert.ok(j.rebateSpeed >= bat.rebateSpeed && j.rebateSnapForce >= bat.rebateSnapForce)
+  assert.ok(j.glow && j.meleeOnly && j.mag === 0)
+  assert.equal(bat.mag, 0)
+  const c = createCombat()
+  c.give('lightstaff')
+  liveHold(c, 0.2, t => t * 400)
+  assert.equal(c.swing.glow, j.glow)
+  assert.equal(c.liveSweep.glow, j.glow)
 })
 
 test('live is every item\'s default; a saved replay stays', () => {

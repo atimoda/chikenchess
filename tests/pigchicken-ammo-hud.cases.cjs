@@ -110,9 +110,9 @@ const { burstsAlone } = loadTs('lib/pigchicken/cards.ts')
 const nframe = (look, owned, ammo, over = {}) => ({ owned, look, ammo, reload: 0, refill: 0, amount: 1, charge: 0, firing: false, color: null, slap: false, aim: 0, spin: 0, cadence: 0, away: [], out: 0, special: null, wake: false, ...over })
 
 test('each instrument class and each throwing item has its own ring; weapons with a pente and the fixed instruments have none', () => {
-  const styles = Object.fromEntries(['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'cardsBlue', 'cardsRed', 'boomerang', 'mjolnir', 'odinstaff', 'hook', 'grenade', 'bat'].map(id => [id, noteLook(id, DEFAULT_ITEMS[id]).style]))
-  assert.deepEqual(styles, { flute: 'dots', sax: 'bars', trumpet: 'trios', guitar: 'rosette', violin: 'strokes', keys: 'keys', tambourine: 'jingles', harp: 'lyre', hangdrum: 'fields', cardsBlue: 'cards', cardsRed: 'cards', boomerang: 'wings', mjolnir: 'coil', odinstaff: 'coil', hook: 'links', grenade: 'pulse', bat: 'blocks' })
-  for (const id of ['pistol', 'smg', 'rifle', 'pump', 'sniper', 'launcher', 'bow', 'pedalharp', 'drumkit', 'maryjane', 'passagua']) assert.equal(noteLook(id, DEFAULT_ITEMS[id]), null, id)
+  const styles = Object.fromEntries(['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'cardsBlue', 'cardsRed', 'boomerang', 'mjolnir', 'odinstaff', 'hook', 'grenade'].map(id => [id, noteLook(id, DEFAULT_ITEMS[id]).style]))
+  assert.deepEqual(styles, { flute: 'dots', sax: 'bars', trumpet: 'trios', guitar: 'rosette', violin: 'strokes', keys: 'keys', tambourine: 'jingles', harp: 'lyre', hangdrum: 'fields', cardsBlue: 'cards', cardsRed: 'cards', boomerang: 'wings', mjolnir: 'coil', odinstaff: 'coil', hook: 'links', grenade: 'pulse' })
+  for (const id of ['pistol', 'smg', 'rifle', 'pump', 'sniper', 'launcher', 'bow', 'pedalharp', 'drumkit', 'maryjane', 'passagua', 'bat', 'lightstaff']) assert.equal(noteLook(id, DEFAULT_ITEMS[id]), null, id)
   for (const id of INSTRUMENT_IDS) assert.equal(noteLook(id, DEFAULT_ITEMS[id]).n, Math.min(60, DEFAULT_ITEMS[id].mag), id)
   assert.equal(noteLook('trumpet', DEFAULT_ITEMS.trumpet).group, 3)
   assert.equal(noteLook('guitar', DEFAULT_ITEMS.guitar).group, 5)

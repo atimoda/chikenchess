@@ -32,9 +32,6 @@ export function audio() {
   return ac
 }
 
-// the live drawn blow's whoosh never lasts less or more than this (s)
-export const SWING_SOUND_MIN = 0.08, SWING_SOUND_MAX = 1.6
-
 type Env = { at?: number; gain: number; attack?: number; decay: number }
 // a burst of filtered noise
 function hiss(a: AudioContext, { at = 0, gain, attack = 0.002, decay }: Env, filter: BiquadFilterType, freq: number, to?: number, q = 0.8) {
@@ -145,8 +142,7 @@ function draw(a: AudioContext, weapon: ItemId | null) {
   }
 }
 
-// span: how long the sound lasts (s), for the sounds that stretch (a live drawn blow's whoosh, as long as its move)
-export function playWeaponSound(kind: WeaponSound, item: ItemId | null, span?: number) {
+export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
   const a = audio()
   if (!a || !master || volume <= 0) return
   switch (kind) {
@@ -171,7 +167,9 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null, span?: n
     // dry fire: a small, flat click of the hammer
     case 'dry': click(a, 0, 0.12, 2200); tone(a, { gain: 0.05, decay: 0.03 }, 'square', 900, 700); break
     case 'equip':
-      if (item === 'bow') { tone(a, { gain: 0.08, attack: 0.03, decay: 0.15 }, 'sawtooth', 110, 90); click(a, 0.05, 0.08, 1500) }
+      // the blade of light switching on: a rising electric hum and a crackle
+      if (item === 'lightstaff') { tone(a, { gain: 0.09, attack: 0.05, decay: 0.35 }, 'sawtooth', 55, 140); tone(a, { gain: 0.05, attack: 0.04, decay: 0.3 }, 'square', 110, 230); hiss(a, { gain: 0.08, attack: 0.02, decay: 0.25 }, 'bandpass', 900, 3000, 2) }
+      else if (item === 'bow') { tone(a, { gain: 0.08, attack: 0.03, decay: 0.15 }, 'sawtooth', 110, 90); click(a, 0.05, 0.08, 1500) }
       else if (item === 'grenade') { click(a, 0, 0.12, 4500); click(a, 0.05, 0.08, 6000) }
       else if (item) { click(a, 0, 0.2, 2600); hiss(a, { at: 0.03, gain: 0.12, decay: 0.08 }, 'bandpass', 1400, 2600, 2); click(a, 0.1, 0.25, 2000) }
       break
@@ -212,12 +210,7 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null, span?: n
     case 'puff': hiss(a, { gain: 0.16, attack: 0.01, decay: 0.22 }, 'bandpass', 2400, 600, 0.8); break
     // a bird's dropping lands: a small wet plop
     case 'splat': tone(a, { gain: 0.09, decay: 0.07 }, 'sine', 420, 140); hiss(a, { at: 0.01, gain: 0.07, decay: 0.06 }, 'bandpass', 900, 400, 2); break
-    case 'swing': {
-      // stretched to the move: a wider, slower blow is a longer whoosh (it swells a little later and stays lower)
-      const len = span ? Math.max(SWING_SOUND_MIN, Math.min(SWING_SOUND_MAX, span)) : 0.15
-      hiss(a, { gain: 0.12, attack: len * 0.2, decay: len * 0.8 }, 'bandpass', 500, len > 0.3 ? 1500 * Math.pow(0.3 / len, 0.3) : 1500, 1.2)
-      break
-    }
+    case 'swing': hiss(a, { gain: 0.12, attack: 0.03, decay: 0.12 }, 'bandpass', 500, 1500, 1.2); break
     case 'bite': hiss(a, { gain: 0.3, decay: 0.12 }, 'bandpass', 700, 300, 1.5); tone(a, { gain: 0.2, decay: 0.15 }, 'square', 160, 90); break
     case 'button': tone(a, { gain: 0.12, decay: 0.08 }, 'square', 880); tone(a, { at: 0.08, gain: 0.12, decay: 0.12 }, 'square', 1320); break
     case 'alienDie': tone(a, { gain: 0.15, decay: 0.25 }, 'square', 900, 120); hiss(a, { gain: 0.15, decay: 0.15 }, 'highpass', 2000); break
@@ -490,5 +483,45 @@ export function playFireworkSound(
     const amp = (0.09 + Math.random() * 0.13) * g * (1 - u * 0.4)
     playBuf(noise!, out, at, 0.014 + Math.random() * 0.012, amp, 'bandpass', freq, freq * 0.55, 1.6, 0.001)
     if (i % 3 === 0) playOsc(out, at, 0.016, amp * 0.45, 'triangle', 1200 + Math.random() * 900, 280, 0.001)
+  }
+}
+
+// ---------- the live Golpe desenhado's air ----------
+// While the drag is held the blade's air is one sound that follows it: louder and brighter the faster the tip goes
+// (level 0..1), so a wide, slow move is a long, soft whoosh and a flick a short, sharp one. A blade of light (hum) also
+// hums while it is held, its pitch going up with the swing. Called every frame; it goes quiet and lets go of its nodes
+// a moment after it stops
+type Sweep = { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode; hum: { o: OscillatorNode[]; g: GainNode; lp: BiquadFilterNode }; idle: number }
+let sweep: Sweep | null = null
+export function setLiveSweep(level: number | null, hum: boolean) {
+  const a = ac
+  if (!a || !master) { if (level !== null && level > 0) audio(); return }
+  const on = level !== null
+  if (!on && !sweep) return
+  if (!sweep) {
+    const src = a.createBufferSource(); src.buffer = noise; src.loop = true
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.value = 500
+    const g = a.createGain(); g.gain.value = 0.0001
+    src.connect(f); f.connect(g); g.connect(master)
+    const hg = a.createGain(); hg.gain.value = 0.0001
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600
+    const o = [87, 88.6].map((hz, i) => { const osc = a.createOscillator(); osc.type = i ? 'square' : 'sawtooth'; osc.frequency.value = hz; osc.connect(lp); osc.start(); return osc })
+    lp.connect(hg); hg.connect(master)
+    src.start(0, Math.random() * 0.5)
+    sweep = { src, f, g, hum: { o, g: hg, lp }, idle: 0 }
+  }
+  const t = a.currentTime, v = on ? Math.max(0, Math.min(1, level!)) : 0
+  sweep.g.gain.setTargetAtTime(Math.max(0.0001, 0.16 * v * v + 0.02 * v), t, 0.025)
+  sweep.f.frequency.setTargetAtTime(420 + 1800 * v, t, 0.03)
+  const humOn = on && hum
+  sweep.hum.g.gain.setTargetAtTime(humOn ? 0.035 + 0.07 * v : 0.0001, t, 0.04)
+  sweep.hum.o.forEach((o, i) => o.frequency.setTargetAtTime((i ? 88.6 : 87) * (1 + 0.45 * v), t, 0.04))
+  sweep.hum.lp.frequency.setTargetAtTime(500 + 1600 * v, t, 0.04)
+  if (on) { sweep.idle = 0; return }
+  // quiet for a second: let the nodes go
+  if (++sweep.idle > 60) {
+    const s = sweep; sweep = null
+    try { s.src.stop(); s.hum.o.forEach(o => o.stop()) } catch { /* already stopped */ }
+    s.g.disconnect(); s.hum.g.disconnect()
   }
 }

@@ -15,7 +15,8 @@ test('weapons and instruments never break; instruments and the taco refill gradu
   for (const id of WEAPON_IDS) assert.equal(DEFAULT_ITEMS[id].refillTime, 0, id)
   for (const id of [...MELEE_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS]) assert.ok(DEFAULT_ITEMS[id].refillAmount >= 1, id)
   const bat = DEFAULT_ITEMS.bat
-  assert.deepEqual([bat.meleeOnly, bat.mag, bat.autoReload, bat.refillTime], [true, 8, true, 0.5])
+  // (since 19/12 the taco's blows never run out)
+  assert.deepEqual([bat.meleeOnly, bat.mag], [true, 0])
 })
 
 test('weapon and instrument defaults match the live PigChicken tuning', () => {
@@ -78,8 +79,8 @@ test('guns keep their manual magazine: no gradual reload by default', () => {
   assert.equal(c.held.ammo, DEFAULT_ITEMS.pistol.mag - 2)
 })
 
-test('the taco spends one blow per swing; empty it clicks dry and reloads on its own', () => {
-  const items = structuredClone(DEFAULT_ITEMS); items.bat.refillTime = 0
+test('a taco tuned with blows spends one per swing; empty it clicks dry and reloads on its own', () => {
+  const items = structuredClone(DEFAULT_ITEMS); items.bat.mag = 8; items.bat.refillTime = 0
   const c = createCombat(); c.setItems(items); c.give('bat')
   for (let i = 0; i < 8; i++) { step(c, { melee: true }); wait(c, 0.4) }
   assert.equal(c.held.ammo, 0)
@@ -100,7 +101,7 @@ test('items saved before v6 take the new defaults unless they were tuned', () =>
     const out = loadItems()
     assert.equal(out.pistol.durability, 0)
     assert.equal(out.flute.durability, 30)
-    assert.equal(out.bat.mag, 8); assert.equal(out.bat.reloadTime, DEFAULT_ITEMS.bat.reloadTime)
+    assert.equal(out.bat.mag, DEFAULT_ITEMS.bat.mag); assert.equal(out.bat.reloadTime, DEFAULT_ITEMS.bat.reloadTime)
     saved = { _v: 6, pistol: { durability: 40 }, bat: { mag: 0 } }
     const now = loadItems()
     assert.equal(now.pistol.durability, 40); assert.equal(now.bat.mag, 0)

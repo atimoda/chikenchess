@@ -1,7 +1,7 @@
 // Flying notes, beams, zone banners, the melee swing trail and the puff that cancels a note.
 // Split out of parquinho.tsx; the component there owns the loop and calls these each frame.
 import { type Combat, type Swing } from "@/lib/pigchicken/combat"
-import { sketchPath, drawnPath, drawnSketch, liveSketch, ellipsePoint, pathAngles, pathEnd, pathTrail, swingPose, trailSpan, type SwingPath } from "@/lib/pigchicken/swing"
+import { sketchPath, drawnPath, drawnSketch, liveWedge, ellipsePoint, pathAngles, pathEnd, pathTrail, swingPose, trailSpan, type SwingPath } from "@/lib/pigchicken/swing"
 import { zoneLabel, type Zone } from "@/lib/pigchicken/music"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { type Ctx } from "./shared"
@@ -110,14 +110,15 @@ export function drawSwing(ctx: Ctx, combat: Combat, origin: { x: number; y: numb
 }
 // a blow's air (one's own or another browser's chicken's: lib/pigchicken/net-acts.ts) from her shoulder at `origin`
 export function drawSwingOf(ctx: Ctx, sw: Swing | null, origin: { x: number; y: number }, layer: "back" | "front" = "back", view: ViewRect = { x: 0, y: 0, w: stageWidth(), h: stageHeight() }) {
-  if (!sw || sw.trail.opacity <= 0) return
+  if (!sw || (sw.trail.opacity <= 0 && !sw.glow)) return
   if (!intersectsView({ x: origin.x - sw.reach - 40, y: origin.y - sw.reach - 40, w: sw.reach * 2 + 80, h: sw.reach * 2 + 80 }, view, 8)) return
   if (layer === "front" && sw.kind !== "flat") return
   ctx.save()
   ctx.translate(origin.x, origin.y)
   // the Golpe desenhado: its air follows the drawing behind the wing (and the one it cut short keeps dissolving)
-  if (sw.prev?.path && layer === "back") drawPathAir(ctx, sw.prev, sw.prev.path)
-  if (sw.path) drawPathAir(ctx, sw, sw.path)
+  const air = (s: Swing, p: SwingPath) => p.live ? drawWedge(ctx, s, p) : drawPathAir(ctx, s, p)
+  if (sw.prev?.path && layer === "back") air(sw.prev, sw.prev.path)
+  if (sw.path) air(sw, sw.path)
   const span = sw.path ? null : trailSpan(sw)
   if (span && span.head > span.tail) {
     const { tail, head, fade, sweep } = span
@@ -219,6 +220,37 @@ function drawPathAir(ctx: Ctx, sw: Swing, path: SwingPath) {
   ctx.globalAlpha = alpha * 0.9; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.stroke()
 }
 
+// the live Golpe desenhado's air: what the blade swept in the last LIVE_WEDGE, a wedge from the hand (narrow) to the
+// tip (wide), like a film frame's blur of a sword of light. On a blade of light (glow) it glows, white in the middle
+// and its colour around; the other items' is their trail colour, with no glow. Nothing while the blade rests
+function drawWedge(ctx: Ctx, sw: Swing, path: SwingPath) {
+  const pts = liveWedge(path, sw.t)
+  if (!pts) return
+  const R = sw.reach, hand = sw.wing ? 0.4 : Math.max(0, sw.range / Math.max(1, sw.reach))
+  const at = (q: { a: number; r: number }, k: number) => ({ x: Math.cos(q.a) * R * q.r * k, y: Math.sin(q.a) * R * q.r * k })
+  const shape = (inset: number) => {
+    ctx.beginPath()
+    pts.forEach((q, i) => { const p = at(q, 1 - inset); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) })
+    for (let i = pts.length - 1; i >= 0; i--) { const p = at(pts[i], hand + inset * 0.5); ctx.lineTo(p.x, p.y) }
+    ctx.closePath()
+  }
+  // once let go it closes up on the last position, a little fainter
+  const end = pathEnd(path), fade = sw.t > end ? Math.min(1, (sw.t - end) / 0.06) : 0
+  if (sw.glow) {
+    ctx.save()
+    ctx.shadowColor = sw.glow; ctx.shadowBlur = 18
+    ctx.globalAlpha = 0.75 * (1 - fade); ctx.fillStyle = sw.glow; shape(0); ctx.fill()
+    ctx.shadowBlur = 6; ctx.shadowColor = "#ffffff"
+    ctx.globalAlpha = 0.9 * (1 - fade); ctx.fillStyle = "#f4f8ff"; shape(0.06); ctx.fill()
+    ctx.restore()
+    return
+  }
+  if (sw.trail.opacity <= 0) return
+  ctx.globalAlpha = sw.trail.opacity * (1 - fade); ctx.fillStyle = sw.trail.color; shape(0); ctx.fill()
+  ctx.globalAlpha = sw.trail.opacity * 0.8 * (1 - fade); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.2
+  ctx.beginPath(); pts.forEach((q, i) => { const p = at(q, 1); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) }); ctx.stroke()
+}
+
 // the Golpe desenhado while it is drawn: a thin line, brighter at the end the pointer is at. With the item's
 // "Simplificar raio do golpe" (simple) it runs around her shoulder at the blow's reach, along the angles drawn so far;
 // without it, it is a miniature of the drawing itself, starting on the reach where it started (drawnSketch; grow: the
@@ -229,26 +261,6 @@ export function drawDrawing(ctx: Ctx, origin: { x: number; y: number }, samples:
   const pts = path.r && !simple ? path.a.map((a, i) => ({ x: origin.x + Math.cos(a) * reach * path.r![i], y: origin.y + Math.sin(a) * reach * path.r![i] })) : simple || path.expanded
     ? pathAngles(path, 0, pathEnd(path)).map(a => ({ x: origin.x + Math.cos(a) * reach, y: origin.y + Math.sin(a) * reach }))
     : drawnSketch(samples, samples[0].a, reach, grow).map(p => ({ x: origin.x + p.x, y: origin.y + p.y }))
-  ctx.save()
-  ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#ffffff"
-  for (let i = 1; i < pts.length; i++) {
-    ctx.globalAlpha = 0.2 + 0.6 * i / (pts.length - 1); ctx.lineWidth = 1.5 + 2 * i / (pts.length - 1)
-    ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke()
-  }
-  ctx.restore()
-}
-// the live Golpe desenhado (Aplica golpes seguindo o arraste do clique) while it is held: the same thin line, only
-// along the part of the drawing no blow has played yet (from `from`), rounder like the blows. Before the first blow,
-// nothing until it is a move
-export function drawLiveDrawing(ctx: Ctx, origin: { x: number; y: number }, samples: readonly { t: number; a: number; x: number; y: number }[], from: number, reach: number, simple: boolean, grow: boolean, follow: boolean, blows: number) {
-  const all = liveSketch(samples, reach, grow, follow)
-  if (blows === 0 && !all.some(p => Math.hypot(p.x - all[0].x, p.y - all[0].y) >= Math.min(10, reach * 0.15))) return
-  const part = all.slice(Math.max(0, from))
-  if (part.length < 2) return
-  const pts = part.map(p => {
-    const k = simple ? reach / (Math.hypot(p.x, p.y) || 1) : 1
-    return { x: origin.x + p.x * k, y: origin.y + p.y * k }
-  })
   ctx.save()
   ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#ffffff"
   for (let i = 1; i < pts.length; i++) {

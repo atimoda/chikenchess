@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.35.0',
     date: '19/12/2026',
-    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário, golpes seguindo o arraste, R no Arpejador, recarga do Violão e escolher o que gravar no Salvar no game',
+    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário, golpe em tempo real com o novo Bastão Jedi, R no Arpejador, recarga do Violão e escolher o que gravar no Salvar no game',
     groups: [
       { title: 'Pátio · Parquinho', items: [
         'Novo brinquedo Star Flyer (réplica do Around the World Star Flyer de Edimburgo) no grupo Parquinho do Modo editor: torre treliçada gigante iluminada com luzes de Natal, estrela giratória no topo, plataforma de embarque com escadas, coroa que sobe e desce e cadeiras duplas (4 a 12 duplas, padrão 8 = 16 lugares) que abrem por força centrífuga em projeção 2.5D (padrão 760 × 1800 px, redimensionável).',
@@ -27,9 +27,11 @@ const RECENT = [
         'As pessoas agora se chamam Muié, Homi, Minina e Minino (e Muié zumbi, Homi zumbi, Minina zumbi e Minino zumbi), com o mesmo nome em todos os idiomas.',
       ] },
       { title: 'Pátio · Golpe', items: [
-        'Segurando o clique direito (ou arrastando o dedo ou o botão Punch) e movendo em volta da personagem, os golpes saem enquanto você arrasta, sem esperar soltar. A cada trecho percorrido sai mais um, continuando de onde o anterior parou, e dá para rebater notas de vários lados num movimento só.',
-        'Um flick rápido solta na hora um golpe um pouco mais rápido que o gesto. Movimentos amplos e lentos dão golpes amplos e lentos, e o som do golpe acompanha a duração: curto no flick, esticado no movimento lento.',
-        'O traço do golpe fica um pouco mais arredondado, sem as pontas de rabisco dos movimentos bruscos.',
+        'Segurando o clique direito (ou arrastando o dedo ou o botão Punch), a lâmina segue o mouse em tempo real, como uma espada de luz: devagar quando você move devagar, rápida no flick, e rebate tudo que encosta nela enquanto se move, como cortar frutas no ar.',
+        'Cada movimento deixa um triângulo do caminho varrido, que é a própria área de rebate (um pouco maior que o desenho). Ao inverter o sentido, a lâmina pode acertar de novo; parada, ela não rebate.',
+        'O som do golpe é um sopro de ar contínuo que cresce com a velocidade do movimento.',
+        'Novo item Bastão Jedi (Esportivos): um bastão de luz azul, mais longo que o Taco e o melhor para rebater, com brilho próprio e o zumbido ao ligar. Os outros itens deixam a mesma cunha de golpe, sem brilho.',
+        'O Taco não tem mais limite de golpes nem recarga.',
         'Nova opção Arraste do golpe em Itens → Golpe, em todos os itens e mãos vazias. O novo “Aplica golpes seguindo o arraste do clique” é o padrão; “Repete à risca o movimento do golpe após o clique soltar” mantém o comportamento anterior.',
       ] },
       { title: 'Pátio · Salvar no game', items: [
