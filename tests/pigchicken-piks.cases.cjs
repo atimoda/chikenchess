@@ -449,13 +449,14 @@ test('an ovo de ouro is money of the floor: picked into the cesto, never the inv
   assert.ok(d.purse.basket && P.bagEnter(d.purse.basket.enterT).k === 1, 'already hanging')
 })
 
-test('the cesto: its eggs one by one, then slowly more; its art with the handle, the wires and the plate', () => {
+test('the cesto: its eggs one by one, then slowly more; its art: open wires, no plate, the first eggs on its bottom', () => {
   const E = loadTs('lib/pigchicken/egg-art.ts')
   assert.deepEqual([0, 1, 2, 5].map(E.basketEggs), [0, 1, 2, 5])
   assert.ok(E.basketEggs(12) > 5 && E.basketEggs(12) <= E.BASKET_EGGS_MAX)
   assert.equal(E.basketEggs(1e6), E.BASKET_EGGS_MAX)
   const svg = E.eggBasketSvg(3)
-  assert.ok(svg.includes('EGGS'))
+  assert.ok(!svg.includes('EGGS'), 'no plate')
+  assert.ok(svg.includes('url(#bk-room)'), 'eggs seen inside the open wires')
   assert.equal((svg.match(/scale\(1\.22\)/g) ?? []).length, 3, 'three eggs inside')
   const q = P.newPurse()
   assert.equal(P.addEggs(q, 2.7), 2)
