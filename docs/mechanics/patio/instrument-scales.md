@@ -98,7 +98,7 @@ Escala **Didgeridoo** (`didge`): uma nota só, o drone na tônica da zona, que a
 
 ## Harpejji — 09/12, v2.26.0
 
-Escala **Harpejji** (`harpejji`): um braço de cordas em volta dela. A direção da mira é a corda (um tom inteiro por corda), o alcance é o traste (um semitom por anel); cromática, com as casas da escala da zona acesas. Ligadura só na mesma corda, bend só para cima empurrando a corda para o lado, desenhos de acorde pelas Notas simultâneas. Com ela veio **Notas cromáticas**, de qualquer instrumento e por estado: desligado, nota fora da escala da zona vira a mais próxima. Regras em [harpejji.md](harpejji.md).
+Escala **Harpejji** (`harpejji`): o braço do modelo U12, com as notas reais (12 cordas de Dó2, 15 trastes até Dó5; desde 19/12). Um leque por corda de cada lado dela, como no Violão (a mais grave para baixo à direita e para cima à esquerda), um tom inteiro por corda; o alcance é o traste (um semitom por anel); cromática, com casas brancas e pretas e as notas da zona ressaltadas. Ligadura só na mesma corda, tremolo para cima e para baixo atravessando a corda, desenhos de acorde pelas Notas simultâneas. Com ela veio **Notas cromáticas**, de qualquer instrumento e por estado: desligado, nota fora da escala da zona vira a mais próxima. Regras em [harpejji.md](harpejji.md).
 
 ## Violão — 10/12, v2.27.0
 

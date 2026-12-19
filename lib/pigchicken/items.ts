@@ -894,21 +894,21 @@ const DIDGERIDOO: ItemDef = {
   scales: ['didge'], rebateChain: chain(['octave', 'fixed', 1]),
 }
 // Cordas → pistol: a harpejji, the tapping board (parallel strings a whole tone apart over frets a semitone apart) on
-// its own scale, the Harpejji (lib/pigchicken/instrument-scales.ts, lib/pigchicken/harpejji.ts): the aim's direction
-// picks the string and its reach the fret. Atirar taps the note and holds it (Nota sustentada no clique); held, the
-// aim going along the string ties the next fret's note to it (Ligadura: a hammer-on, a pull-off), another string is
-// tapped anew, and the aim pushing the string sideways bends the note up to a semitone (Slide máximo). Brooding the
-// chord's three notes sound from the cell aimed at, crouched its root and fifth, the same shape anywhere on the
-// board. Brooding and gliding every cell plays its own note (Notas cromáticas); in the other stances a cell outside
-// the zone's scale plays the scale's nearest note. An electric string's long clean ring. Held flat in front of her, both wings tapping on it
+// its own scale, the Harpejji (lib/pigchicken/instrument-scales.ts, lib/pigchicken/harpejji.ts), as the U12 has it:
+// the real notes from C2, a fan per string on each side of her like the Violão's; the aim's direction picks the string
+// and its reach the fret. Atirar taps the note and holds it (Nota sustentada no clique); held, the aim going along the
+// string ties the next fret's note to it (Ligadura: a hammer-on, a pull-off), another string is tapped anew, and the
+// aim moving across the string bends the note up or down a semitone (Slide máximo). Brooding the chord's three notes
+// sound from the cell aimed at, crouched its root and fifth, the same shape anywhere on the board. Every cell plays its
+// own note in every stance (Notas cromáticas: a chromatic instrument). An electric string's long clean ring. Held flat
+// in front of her, both wings tapping on it
 const HARPEJJI: ItemDef = {
   ...PISTOL, ...MUSIC_MELEE, id: 'harpejji', name: msg("Harpejji"), family: msg("Cordas"), reticle: 'dot',
   fireMode: 'semi', rate: 10, mag: 40, reloadTime: 0.3, refillTime: 0.25, speed: 900, damage: 12, size: 10, range: 1000, spreadBase: 1, spreadShot: 0.5,
   recoilKick: 1, recoilPush: 30, muzzleX: 76, muzzleY: 0, length: 78,
   instrument: true, voice: 'harpejji', vibratoDepth: 0, vibratoDelay: 0.4, pitchSet: 'scale', octave: 0, span: 2, arp: 'off', noteLen: 1.5, wave: 3, tremolo: 0, volMin: 1, volMax: 1,
   sustain: true, legato: true, slideMax: 1,
-  // (the notes outside the zone's scale only brooding and gliding; elsewhere their cells play the scale's nearest)
-  chromatic: 0, stances: defaultStances({ brood: { pellets: 3, chromatic: 1 }, crouch: { pellets: 2 }, glide: { chromatic: 1 } }),
+  chromatic: 1, stances: defaultStances({ brood: { pellets: 3 }, crouch: { pellets: 2 } }),
   handOn: true, handX: 46, handY: 0, backOn: true, backX: 10, backY: 0,
   scales: ['harpejji'], throwCharge: 0.3, rebateChain: chain(['voices', 'triad']),
 }

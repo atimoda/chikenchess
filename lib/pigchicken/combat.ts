@@ -49,11 +49,10 @@ import { BOLT_HOP, BOLT_LIFE, BOLT_LIFE_SPECIAL, SHOCK_POWER, addShock, shockCha
 import { curveSide, launchDir, outPath, steerCurve } from './return-flight'
 import { HOOK_ARRIVE, HOOK_ARRIVE_TARGET, HOOK_KEEP, HOOK_REEL, HOOK_STEP, hookCast, hookPullSpeed, pullDelta, pullStep, spinRate, type HookHit } from './grapple'
 import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouches, nextCard, type CardPhase } from './cards'
-import { HangScale, STAR_SCALE, STRINGS_SCALE, scaleAt, stringShift, type CellSlide, type InstrumentScale, type SlideWay } from './instrument-scales'
+import { HangScale, STAR_SCALE, STRINGS_SCALE, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
 import { BREATH_DIP, BREATH_TIME, CELL_NOTE, DRONE_NOTE, MOUTH_SHUT, TOOT_DYNAMIC, TOOT_NOTE, breathIn, breathKind, droneDamage, type BreathKind, type Mouth, type NotePart } from './didgeridoo'
-import { halfSlide, sideBend } from './harpejji'
 import { SYNTH_VOICE, synthOpen, synthPatch } from './hand-synth'
 import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, bendVelocity, breathFill, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
@@ -685,7 +684,7 @@ export function createCombat() {
       scale: sc, note: () => tonic, slap: () => false, voices: (_m: number) => [] as number[], hang: () => null, pool: () => [tonic],
       cell: () => `tonic${tonic}`, span: (): [number, number] => [0, 1], walk: (_from: number, _n: number, _set: PitchSet) => tonic,
       way: (): SlideWay => 'both', inhale: () => false, cluster: (_n: number): number[] | null => null,
-      ties: (_from: string) => true, side: (): number | null => null, half: (): CellSlide | null => null, across: (): number | null => null, glide: (): number | null => null,
+      ties: (_from: string) => true, across: (): number | null => null, glide: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
       drone: (): number | null => null, mouth: (): Mouth | null => null, toot: (_n: number): number | null => null,
     }
@@ -708,11 +707,8 @@ export function createCombat() {
       inhale: () => sc.inhale(music, q),
       // `n` notes on neighbouring cells (the Gaita's holes on one breath); null: the chord's notes around the aim's
       cluster: (n: number) => sc.cluster(music, q, n),
-      // whether a held note in the cell `from` is tied to this one (the Harpejji: only along its string), and half
-      // the stretch of direction a held note bends across (the Harpejji's string pushed sideways; null: by reach)
+      // whether a held note in the cell `from` is tied to this one (the Harpejji and the Violão: only along its string)
       ties: (from: string) => sc.ties(music, q, from),
-      side: () => sc.bendWidth(),
-      half: () => sc.cellSlide(music, q),
       // where the aim is across the strings (the Violão's tremolo across a held note's string; null: not this way) and
       // the note the Slide plays along the string without frets (null: the cell's own)
       across: () => sc.across(q),
@@ -818,7 +814,7 @@ export function createCombat() {
   // drone: a drone's note (the Didgeridoo's scale): whether it is the toot, when its note in flight began, the cell
   // the mouth is shaped for and whether it is closed (breathing in)
   // a0: the aim's direction when it began (side-bend); half: subdivided cell (Harpejji, Violão) slide state at start
-  type Sustain = { a0: number; half: CellSlide | null; x0: number | null; cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number; drone?: { toot: boolean; t0: number; mouth: string; shut: boolean } }
+  type Sustain = { a0: number; x0: number | null; cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number; drone?: { toot: boolean; t0: number; mouth: string; shut: boolean } }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
   // Respiração circular (lib/pigchicken/didgeridoo.ts): each player's breath in while the note goes on: the one asked
@@ -863,17 +859,12 @@ export function createCombat() {
     const cell = t.cell()
     if (s && s.cell === cell) {
       s.seen = clock
-      const nowHalf = s.half ? t.half() : null
-      const side = t.side()
       const across = s.x0 === null ? null : t.across()
-      // (the Violão: across its string the note bends, up toward the higher string and down toward the lower)
-      const pitchBend = (s.half && nowHalf
-        ? (d.slideMax > 0 ? halfSlide(s.half.u, nowHalf.u, s.half.half, s.half.delta) : 0)
-        : s.x0 !== null && across !== null
-          ? d.slideMax * acrossBend(s.x0, across)
-          : side === null
-          ? slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1]))
-          : d.slideMax * sideBend(s.a0, noteAngle(), side)) + tremBend
+      // (the Violão and the Harpejji: across its string the note bends, up toward the higher string and down toward
+      // the lower; elsewhere it slides along the aim's reach)
+      const pitchBend = (s.x0 !== null && across !== null
+        ? d.slideMax * acrossBend(s.x0, across)
+        : slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1]))) + tremBend
       const bend = pitchBend + detuneNow() + tuneOf(h, d)
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
       // the bend curves the held note's own projectile(s) while in the same cell; once the aim moves to another cell,
@@ -895,7 +886,7 @@ export function createCombat() {
     // (on the Harpejji only along the string: a hammer-on or a pull-off; another string is tapped anew)
     const tied = d.legato && !!s?.voices.length && !input.firePressed && t.ties(s.cell)
     endSustain(active, false, tied)
-    const next: Sustain = { a0: noteAngle(), half: t.half(), x0: t.across(), cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: 1 }
+    const next: Sustain = { a0: noteAngle(), x0: t.across(), cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: 1 }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     // (out of breath she can still draw on the Gaita: that is breathing in; with the Respiração circular she plays
@@ -1021,7 +1012,7 @@ export function createCombat() {
     const tied = d.legato && !!s?.voices.length && !input.firePressed
     endSustain(active, false, tied)
     const part = toot ? TOOT_NOTE : DRONE_NOTE
-    const next: Sustain = { a0: noteAngle(), half: null, x0: null, cell: key, voices: [], bullets: [], r0: aimReach, span: [0, 1], way: 'off', inhale: false, speed: d.speed * part.speed, seen: clock, gain0: heldGain(d, toot), gain: 1, drone: { toot, t0: clock, mouth: mouthAt, shut: false } }
+    const next: Sustain = { a0: noteAngle(), x0: null, cell: key, voices: [], bullets: [], r0: aimReach, span: [0, 1], way: 'off', inhale: false, speed: d.speed * part.speed, seen: clock, gain0: heldGain(d, toot), gain: 1, drone: { toot, t0: clock, mouth: mouthAt, shut: false } }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     // (out of air with the Respiração circular she plays on and breathes in by herself)

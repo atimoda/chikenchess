@@ -199,8 +199,8 @@ test('the scale: the string of how high the aim points (the left side upside dow
   assert.ok(s.ties(music, q(2, 3), 'g2:1'))
   assert.ok(!s.ties(music, q(2, 3), 'g3:3'))
   assert.equal(s.slideWay(), 'off')
-  assert.equal(s.bendWidth(), null)
-  assert.equal(s.cellSlide(music, q(0, 0)), null)
+  assert.equal(s.bendWidth, undefined, 'no halves nor sideways bend any more')
+  assert.equal(s.cellSlide, undefined)
   assert.equal(s.pool(music, q(0, 0))[0], 40)
   // across the strings: the string's line is its middle, on both sides
   for (const right of [true, false]) for (let i = 0; i < 6; i++) {

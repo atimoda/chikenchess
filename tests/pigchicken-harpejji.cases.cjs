@@ -1,7 +1,8 @@
-// The Harpejji: its board (strings a whole tone apart around her, frets a semitone apart in rings, the zone's tonic on
-// the lowest string), the chord's shape from the cell aimed at, the tap held and tied only along its string, the bend
-// of a string pushed sideways, and the Notas cromáticas by stance (any instrument; the Harpejji brooding and gliding,
-// the Piano de cauda brooding). docs/mechanics/patio/harpejji.md
+// The Harpejji as the U12 has it: its board (the real notes from C2, strings a whole tone apart, frets a semitone apart
+// in rings, a fan per string on each side of her like the Violão's, the left side upside down), the chord's shape from
+// the cell aimed at, the tap held and tied only along its string, the bend across the string up and down, the Slide
+// along it, and the Notas cromáticas by stance (any instrument; the Harpejji plays every note in every stance, the
+// Piano de cauda brooding). docs/mechanics/patio/harpejji.md
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { loadTs } = require('./helpers/music.cjs')
@@ -14,8 +15,10 @@ const { shotClass } = loadTs('lib/pigchicken/souls.ts')
 const { STANCE_PARAMS } = loadTs('lib/pigchicken/stance-dynamics.ts')
 const { DEFAULT_SCALES, SCALE_PARAM_META, scaleParamApplies } = loadTs('lib/pigchicken/scale-params.ts')
 const { createCombat } = loadTs('lib/pigchicken/combat.ts')
+const G = loadTs('lib/pigchicken/guitar.ts')
 
 const pc = m => ((m % 12) + 12) % 12
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg ?? ''} ${a} ≠ ${b}`)
 // a conductor of one zone: enough for a scale (its key, the nearest note of its scale, a degree)
 const zone = (root, scale, chordScale = scale) => {
   const has = m => SCALES[scale].steps.includes(pc(m - root))
@@ -26,99 +29,97 @@ const zone = (root, scale, chordScale = scale) => {
 }
 const cMajor = zone(60, 'major')
 const S = () => INSTRUMENT_SCALES.harpejji
-// the aim on a cell: the middle of the string's slice and of the fret's ring
-const aim = (string, fret, strings = 12, frets = 4) => { const [a, b] = H.fretRing(fret, frets); return { angle: H.stringAngle(string, strings), reach: (a + b) / 2 } }
+// the aim on a cell: the middle of the string's fan (on her right) and of the fret's ring
+const aim = (string, fret, strings = 12, frets = 15, u = 0.5, right = true) => { const [a, b] = H.fretRing(fret, frets); return { angle: G.guitarAcrossAngle(string, u, right, strings), reach: (a + b) / 2 } }
 const q = (string, fret, more = {}) => ({ ...aim(string, fret), set: 'scale', octave: 0, span: 2, ...more })
 
-test('the board: whole tones across the strings, semitones along them, the tonic on the lowest string', () => {
-  assert.deepEqual(H.HARPEJJI_DEFAULT, { boardStrings: 12, boardFrets: 4 })
-  assert.equal(H.boardTop(12, 4), 25)
-  // C around middle C: C3 … C♯5; another key keeps the board and moves its notes
-  assert.equal(H.boardLow(60, 60, 12, 4), 48)
-  assert.equal(H.boardLow(67, 60, 12, 4), 43)
-  assert.equal(H.boardLow(57, 60, 12, 4), 45)
-  assert.equal(H.boardLow(60, 72, 12, 4), 60)
-  for (let root = 0; root < 12; root++) { const low = H.boardLow(root, 60, 12, 4); assert.equal(pc(low), root); assert.ok(low >= 41 && low <= 52, String(low)) }
-  assert.equal(H.boardNote(48, 0, 0), 48)
-  assert.equal(H.boardNote(48, 1, 0), 50)
-  assert.equal(H.boardNote(48, 0, 1), 49)
-  assert.equal(H.boardNote(48, 11, 3), 73)
+test('the board: the U12\'s real notes, whole tones across the strings, semitones along them', () => {
+  assert.deepEqual(H.HARPEJJI_DEFAULT, { boardStrings: 12, boardFrets: 15 })
+  assert.equal(H.boardTop(12, 15), 36)
+  // the lowest string: the C two octaves under the item's register (C2 for the Harpejji's C4), whatever the zone
+  assert.equal(H.boardLow(60), 36)
+  assert.equal(H.boardLow(72), 48)
+  assert.equal(H.boardLow(48), 24)
+  const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
+  assert.deepEqual(Array.from({ length: 12 }, (_, s) => H.boardNote(36, s, 0) - 36), [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22])
+  assert.equal(H.boardNote(36, 11, 14), 72, 'the top: C5')
   // the same note two frets back on the next string: what makes the shapes the same everywhere
-  assert.equal(H.boardNote(48, 3, 2), H.boardNote(48, 4, 0))
-  // the strings: the lowest starts straight down, going up clockwise; each owns an equal slice
-  for (let i = 0; i < 12; i++) assert.equal(H.stringAt(H.stringAngle(i, 12), 12), i)
-  assert.equal(H.stringAt(Math.PI / 2 + 0.01, 12), 0)
-  assert.equal(H.stringAt(Math.PI / 2 - 0.01, 12), 11)
-  assert.equal(H.stringAt(Math.PI + 0.01, 12), 3) // just under straight left
-  assert.equal(H.stringAt(-Math.PI / 2 + 0.01, 12), 6) // just past straight up: an octave over the lowest
+  assert.equal(H.boardNote(36, 3, 2), H.boardNote(36, 4, 0))
+  // white and black cells: the natural notes and the accidentals
+  assert.deepEqual(Array.from({ length: 12 }, (_, k) => H.isNatural(60 + k)), NAMES.map(n => n.length === 1))
+  // the strings: a fan per string on each side, like the Violão's (12 fans of 15°), the left side upside down
+  for (let i = 0; i < 12; i++) for (const right of [true, false]) assert.equal(G.guitarStringAt(G.guitarStringAngle(i, right, 12), 12), i)
+  assert.equal(G.guitarStringAt(Math.PI / 2 - 0.01, 12), 0, 'straight down on her right: the lowest')
+  assert.equal(G.guitarStringAt(-Math.PI / 2 + 0.01, 12), 11, 'straight up on her right: the highest')
+  assert.equal(G.guitarStringAt(-Math.PI / 2 - 0.01, 12), 0, 'straight up on her left: the lowest')
   // the frets: rings from the nut to the edge; nearer than the nut is still the first, past the edge the last
-  assert.deepEqual(H.fretRing(0, 4).map(v => +v.toFixed(2)), [0.28, 0.46])
-  assert.deepEqual(H.fretRing(3, 4).map(v => +v.toFixed(2)), [0.82, 1])
-  assert.equal(H.fretAt(0, 4), 0)
-  assert.equal(H.fretAt(0.3, 4), 0)
-  assert.equal(H.fretAt(0.5, 4), 1)
-  assert.equal(H.fretAt(0.7, 4), 2)
-  assert.equal(H.fretAt(0.9, 4), 3)
-  assert.equal(H.fretAt(1.4, 4), 3)
+  assert.deepEqual(H.fretRing(0, 15).map(v => +v.toFixed(3)), [0.18, 0.235])
+  assert.deepEqual(H.fretRing(14, 15).map(v => +v.toFixed(3)), [0.945, 1])
+  assert.equal(H.fretAt(0, 15), 0)
+  assert.equal(H.fretAt(0.2, 15), 0)
+  assert.equal(H.fretAt(0.99, 15), 14)
+  assert.equal(H.fretAt(1.4, 15), 14)
   assert.equal(H.boardStrings(3), 8)
   assert.equal(H.boardStrings(99), 24)
-  assert.equal(H.boardFrets(NaN), 4)
+  assert.equal(H.boardFrets(NaN), 15)
+  assert.equal(H.boardFrets(2), 4)
+  assert.equal(H.boardFrets(99), 24)
 })
 
-test('the scale in C major: every cell plays its own note, the scale\'s cells are the lit ones', () => {
+test('the scale: every cell plays its own note, the zone\'s scale marked, the same board in any key', () => {
   const s = S()
   assert.equal(s.label, 'Harpejji')
   assert.ok(INSTRUMENT_SCALE_IDS.includes('harpejji'))
   assert.equal(DEFAULT_SCALES.harpejji.boardStrings, 12)
-  assert.equal(DEFAULT_SCALES.harpejji.boardFrets, 4)
+  assert.equal(DEFAULT_SCALES.harpejji.boardFrets, 15)
   assert.deepEqual(SCALE_PARAM_META.filter(m => m.only?.includes('harpejji')).map(m => m.key), ['boardStrings', 'boardFrets'])
-  assert.ok(!scaleParamApplies(SCALE_PARAM_META.find(m => m.key === 'boardFrets'), 'strings'))
+  const frets = SCALE_PARAM_META.find(m => m.key === 'boardFrets'), strings = SCALE_PARAM_META.find(m => m.key === 'boardStrings')
+  assert.deepEqual([strings.min, strings.max, frets.min, frets.max], [8, 24, 4, 24])
+  assert.ok(!scaleParamApplies(frets, 'strings'))
   const lay = s.layout(cMajor, { octave: 0 })
-  assert.equal(lay.low, 48)
-  assert.equal(lay.cells.length, 48)
+  assert.equal(lay.low, 36)
+  assert.equal(lay.cells.length, 12 * 15)
   for (const c of lay.cells) {
-    assert.equal(c.index, c.string * 4 + c.fret)
-    assert.equal(c.midi, 48 + 2 * c.string + c.fret)
+    assert.equal(c.index, c.string * 15 + c.fret)
+    assert.equal(c.midi, 36 + 2 * c.string + c.fret)
     assert.equal(c.inScale, [0, 2, 4, 5, 7, 9, 11].includes(pc(c.midi)))
+    assert.equal(c.natural, [0, 2, 4, 5, 7, 9, 11].includes(pc(c.midi)))
     assert.equal(c.degree > 0, c.inScale)
   }
+  // another key: the same notes, other cells marked
+  const g = s.layout(zone(67, 'major'), { octave: 0 })
+  assert.deepEqual(g.cells.map(k => k.midi), lay.cells.map(k => k.midi))
+  assert.notDeepEqual(g.cells.map(k => k.inScale), lay.cells.map(k => k.inScale))
+  assert.equal(s.layout(cMajor, { octave: 1 }).low, 48, 'the Registro moves the whole board')
+  // on both sides, every cell plays its note
+  for (const right of [true, false]) for (const c of lay.cells.filter((_, k) => k % 7 === 0)) {
+    const at = { ...aim(c.string, c.fret, 12, 15, 0.5, right), set: 'scale', octave: 0, span: 2 }
+    assert.equal(s.noteFor(cMajor, at), c.midi)
+    assert.equal(s.cellAt(cMajor, at), `j${c.string}:${c.fret}`)
+  }
+  assert.deepEqual(s.pool(cMajor, q(0, 0)), Array.from({ length: 37 }, (_, i) => 36 + i))
   // the major scale's path: three notes on a fret, four on the next
-  const path = [[0, 0], [1, 0], [2, 0], [2, 1], [3, 1], [4, 1], [5, 1], [6, 0]]
-  assert.deepEqual(path.map(([st, fr]) => s.noteFor(cMajor, q(st, fr))), [48, 50, 52, 53, 55, 57, 59, 60])
-  assert.equal(s.noteFor(cMajor, q(0, 1)), 49)
-  assert.equal(s.cellAt(cMajor, q(6, 2)), 'j6:2')
-  assert.deepEqual(s.reachSpan(cMajor, q(6, 2)).map(v => +v.toFixed(2)), [0.64, 0.82])
-  assert.deepEqual(s.pool(cMajor, q(0, 0)), Array.from({ length: 27 }, (_, i) => 48 + i))
-  // frets do not slide a note along the string; a string pushed sideways bends it (half a slice wide)
+  const path = [[6, 0], [7, 0], [8, 0], [8, 1], [9, 1], [10, 1], [11, 1], [11, 3]]
+  assert.deepEqual(path.map(([st, fr]) => s.noteFor(cMajor, q(st, fr))), [48, 50, 52, 53, 55, 57, 59, 61])
+  // like the Violão: frets do not slide a note along the string, it bends across it; tied only on its own string
   assert.equal(s.slideWay(), 'off')
-  assert.ok(Math.abs(s.bendWidth() - Math.PI / 12) < 1e-12)
-  // a held note is tied only to another fret of its own string
+  near(s.across(q(6, 0)), 6.5)
   assert.equal(s.ties(cMajor, q(6, 1), 'j6:0'), true)
   assert.equal(s.ties(cMajor, q(7, 0), 'j6:0'), false)
-  assert.equal(s.ties(cMajor, q(1, 0), 'j11:0'), false)
   for (const id of ['primary', 'harmonica', 'registers']) {
     assert.equal(INSTRUMENT_SCALES[id].ties(cMajor, q(0, 0), 'x'), true)
-    assert.equal(INSTRUMENT_SCALES[id].bendWidth(), null)
+    assert.equal(INSTRUMENT_SCALES[id].across(q(0, 0)), null)
   }
-})
-
-test('another key: the notes move, the shapes stay where they were', () => {
-  const s = S(), c = s.layout(cMajor, { octave: 0 }), g = s.layout(zone(67, 'major'), { octave: 0 })
-  assert.equal(g.low, 43)
-  assert.deepEqual(g.cells.map(k => k.midi - g.low), c.cells.map(k => k.midi - c.low))
-  assert.deepEqual(g.cells.map(k => k.inScale), c.cells.map(k => k.inScale))
-  // a minor key lights other cells, on the same board
-  const am = s.layout(zone(57, 'minor'), { octave: 0 })
-  assert.equal(am.low, 45)
-  assert.notDeepEqual(am.cells.map(k => k.inScale), c.cells.map(k => k.inScale))
-  // the item's octave moves the whole board
-  assert.equal(s.layout(cMajor, { octave: 1 }).low, 60)
+  // the Slide: along the string without frets
+  const along = f => ({ ...q(6, 0), reach: H.BOARD_NUT + (1 - H.BOARD_NUT) * (f + 0.5) / 15 })
+  near(s.glideNote(cMajor, along(2)), 50)
+  near(s.glideNote(cMajor, along(2.5)), 50.5)
 })
 
 test('an aim with no distance (the keys): each string\'s lowest fret in the zone\'s scale', () => {
   const s = S(), free = st => s.noteFor(cMajor, q(st, 3, { free: true }))
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(free), [48, 50, 52, 55, 57, 59, 60])
-  assert.equal(s.cellAt(cMajor, q(3, 3, { free: true })), 'j3:1')
+  assert.deepEqual([6, 7, 8, 9, 10, 11].map(free), [48, 50, 52, 55, 57, 59])
+  assert.equal(s.cellAt(cMajor, q(9, 3, { free: true })), 'j9:1')
   assert.equal(H.openFret(48, 3, 4, p => p === 1), 0, 'no fret of the scale: the first')
 })
 
@@ -147,29 +148,17 @@ test('the chord\'s shape: thirds stacked in the key from the note aimed at, the 
   assert.deepEqual(H.fitBoard([60, 72, 84], 60, 8, 2), [60, 72])
   // the scale: the highest first; the cells lit start with the one aimed at
   const s = S()
-  assert.deepEqual(s.cluster(cMajor, q(6, 0), 3), [67, 64, 60])
-  assert.deepEqual(s.cluster(cMajor, q(7, 0), 3), [69, 65, 62])
-  assert.deepEqual(s.cluster(cMajor, q(6, 0), 2), [67, 60])
-  assert.deepEqual(s.cluster(cMajor, q(6, 0), 1), [60])
-  assert.deepEqual(s.shapeCells(cMajor, q(6, 0), 3), [6 * 4, 8 * 4, 9 * 4 + 1])
-  assert.deepEqual(s.shapeCells(cMajor, q(7, 0), 3), [7 * 4, 8 * 4 + 1, 10 * 4 + 1])
-  assert.deepEqual(s.shapeCells(cMajor, q(6, 0), 1), [6 * 4])
-  // the same chord kind is the same shape anywhere: C and G (major), D and A (minor)
-  const rel = (st, fr, n) => s.shapeCells(cMajor, q(st, fr), n).map(i => [Math.floor(i / 4) - st, (i % 4) - fr])
-  assert.deepEqual(rel(3, 1, 3), rel(0, 0, 3))
+  assert.deepEqual(s.cluster(cMajor, q(6, 0), 3), [55, 52, 48])
+  assert.deepEqual(s.cluster(cMajor, q(7, 0), 3), [57, 53, 50])
+  assert.deepEqual(s.cluster(cMajor, q(6, 0), 2), [55, 48])
+  assert.deepEqual(s.cluster(cMajor, q(6, 0), 1), [48])
+  assert.deepEqual(s.shapeCells(cMajor, q(6, 0), 3), [6 * 15, 8 * 15, 9 * 15 + 1])
+  assert.deepEqual(s.shapeCells(cMajor, q(7, 0), 3), [7 * 15, 8 * 15 + 1, 10 * 15 + 1])
+  assert.deepEqual(s.shapeCells(cMajor, q(6, 0), 1), [6 * 15])
+  // the same chord kind is the same shape anywhere: C and F (major), D and A (minor)
+  const rel = (st, fr, n) => s.shapeCells(cMajor, q(st, fr), n).map(i => [Math.floor(i / 15) - st, (i % 15) - fr])
+  assert.deepEqual(rel(8, 1, 3), rel(6, 0, 3))
   assert.deepEqual(rel(4, 1, 3), rel(1, 0, 3))
-})
-
-test('a string pushed sideways bends the note up only, from where the tap began', () => {
-  const half = Math.PI / 12
-  assert.equal(H.sideBend(1, 1, half), 0)
-  assert.equal(H.sideBend(1, 1 + half * 0.1, half), 0, 'a still hand stays in tune')
-  assert.ok(H.sideBend(1, 1 + half * 0.5, half) > 0)
-  assert.ok(Math.abs(H.sideBend(1, 1 + half * 0.5, half) - H.sideBend(1, 1 - half * 0.5, half)) < 1e-9, 'either side goes up')
-  assert.ok(Math.abs(H.sideBend(1, 1 + half, half) - 1) < 1e-9)
-  assert.equal(H.sideBend(1, 1 + half * 3, half), 1)
-  assert.ok(Math.abs(H.sideBend(Math.PI - 0.01, -Math.PI + 0.01, half) - H.sideBend(0, 0.02, half)) < 1e-9, 'across ±π')
-  assert.equal(H.sideBend(1, 2, 0), 0)
 })
 
 test('Notas cromáticas off: a note outside the zone\'s scale plays the nearest one in it', () => {
@@ -177,15 +166,15 @@ test('Notas cromáticas off: a note outside the zone\'s scale plays the nearest 
   // the first zone: C major pentatonic (C D E G A)
   assert.deepEqual([60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72].map(m => music.snap(m)), [60, 60, 62, 62, 64, 64, 67, 67, 67, 69, 69, 72, 72])
   const s = S(), penta = zone(60, 'majorPenta', 'major')
-  assert.equal(s.noteFor(penta, q(6, 1)), 61)
-  assert.equal(s.noteFor(penta, q(6, 1, { snap: true })), 60)
-  assert.equal(s.noteFor(penta, q(6, 2, { snap: true })), 62)
+  assert.equal(s.noteFor(penta, q(6, 1)), 49)
+  assert.equal(s.noteFor(penta, q(6, 1, { snap: true })), 48)
+  assert.equal(s.noteFor(penta, q(6, 2, { snap: true })), 50)
   // the chord is built on the note played
-  assert.deepEqual(s.cluster(penta, q(6, 1, { snap: true }), 3), [67, 64, 60])
-  assert.deepEqual(s.cluster(penta, q(6, 1), 3), [68, 65, 61])
+  assert.deepEqual(s.cluster(penta, q(6, 1, { snap: true }), 3), [55, 52, 48])
+  assert.deepEqual(s.cluster(penta, q(6, 1), 3), [56, 53, 49])
 })
 
-test('the Harpejji as the plan set it: pistol, its own scale, the tap held and tied, a semitone of bend', () => {
+test('the Harpejji: pistol, its own scale, the tap held and tied, a semitone of bend, every note in every stance', () => {
   const d = DEFAULT_ITEMS.harpejji
   assert.ok(INSTRUMENT_IDS.includes('harpejji'))
   assert.equal(d.name, 'Harpejji')
@@ -207,12 +196,11 @@ test('the Harpejji as the plan set it: pistol, its own scale, the tap held and t
   assert.equal(pellets.brood, 3)
   assert.equal(pellets.crouch, 2)
   for (const s of ['crouchWalk', 'crouchRun', 'glide', 'idle', 'walk', 'run', 'jump', 'fly', 'slide']) assert.equal(pellets[s], 1, s)
-  // every note brooding and gliding; the zone's scale on the others
+  // a chromatic instrument: every note in every stance
   const chromatic = of('chromatic')
-  assert.equal(d.chromatic, 0)
-  assert.equal(chromatic.brood, 1)
-  assert.equal(chromatic.glide, 1)
-  for (const s of ['crouch', 'crouchWalk', 'crouchRun', 'idle', 'walk', 'run', 'jump', 'fly', 'slide']) assert.equal(chromatic[s], 0, s)
+  assert.equal(d.chromatic, 1)
+  for (const s of Object.keys(chromatic)) assert.equal(chromatic[s], 1, s)
+  assert.equal(d.scaleMarks, true)
 })
 
 test('Notas cromáticas: a number of every instrument a stance can change; the Piano de cauda keeps them for brooding', () => {
@@ -220,7 +208,7 @@ test('Notas cromáticas: a number of every instrument a stance can change; the P
   const m = ITEM_PARAM_META.find(x => x.key === 'chromatic')
   assert.deepEqual([m.min, m.max, m.step, m.group], [0, 1, 1, 'Música'])
   // every other instrument plays all its notes, as before
-  for (const id of INSTRUMENT_IDS) if (id !== 'harpejji') assert.equal(DEFAULT_ITEMS[id].chromatic, 1, id)
+  for (const id of INSTRUMENT_IDS) assert.equal(DEFAULT_ITEMS[id].chromatic, 1, id)
   const p = DEFAULT_ITEMS.grandpiano
   assert.equal(p.chromatic, 0)
   assert.deepEqual(p.stances.brood.set, [{ key: 'chromatic', value: 1 }])
@@ -239,7 +227,7 @@ test('Notas cromáticas: a number of every instrument a stance can change; the P
   assert.deepEqual(itemsOver({ grandpiano: now }).grandpiano.stances.brood.set, [])
 })
 
-// the Harpejji in the hands (the first zone: C major pentatonic, the board from C3)
+// the Harpejji in the hands (the first zone: C major pentatonic, the board from C2)
 function playing(state = 'idle', vy = 0) {
   const body = { x: 0, y: 0, face: 1, scale: 1, grounded: false, state, vx: 0, vy }
   const c = createCombat()
@@ -252,11 +240,11 @@ function playing(state = 'idle', vy = 0) {
   })
   c.give('harpejji')
   const ctl = (fire, pressed) => ({ fire, firePressed: pressed, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 })
-  // one frame with the aim on a cell (dAngle: off the string's middle)
-  const step = (fire, pressed, string, fret, dAngle = 0) => {
-    const a = aim(string, fret)
+  // one frame with the aim on a cell (u: where across the string's fan, 0.5 its line)
+  const step = (fire, pressed, string, fret, u = 0.5) => {
+    const a = aim(string, fret, 12, 15, u)
     c.setAimReach(a.reach, 'point')
-    c.step(0.016, body, { x: 0, y: -40 }, { x: 20, y: -40 }, a.angle + dAngle, ctl(fire, pressed), [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
+    c.step(0.016, body, { x: 0, y: -40 }, { x: 20, y: -40 }, a.angle, ctl(fire, pressed), [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
   }
   return { c, held, step }
 }
@@ -266,106 +254,45 @@ test('in the hands: a tap is held; along the string the next fret is tied, anoth
   assert.equal(c.scale.id, 'harpejji')
   step(true, true, 6, 0)
   for (let i = 0; i < 5; i++) step(true, false, 6, 0)
-  assert.deepEqual(held.map(h => [h.voice, h.midi, h.legato]), [['harpejji', 60, false]])
+  assert.deepEqual(held.map(h => [h.voice, h.midi, h.legato]), [['harpejji', 48, false]])
   assert.equal(held[0].stopped, null, 'it rings while Atirar is held')
-  // the next fret but one of the same string (D4): a hammer-on, no attack
+  // the next fret but one of the same string (D3): a hammer-on, no attack
   step(true, false, 6, 2)
-  assert.deepEqual(held.map(h => [h.midi, h.legato]), [[60, false], [62, true]])
+  assert.deepEqual(held.map(h => [h.midi, h.legato]), [[48, false], [50, true]])
   assert.ok(held[0].stopped !== null)
   // back down the string: a pull-off
   step(true, false, 6, 0)
-  assert.deepEqual(held[2] && [held[2].midi, held[2].legato], [60, true])
+  assert.deepEqual(held[2] && [held[2].midi, held[2].legato], [48, true])
   // the next string: a new tap
   step(true, false, 7, 0)
-  assert.deepEqual(held[3] && [held[3].midi, held[3].legato], [62, false])
+  assert.deepEqual(held[3] && [held[3].midi, held[3].legato], [50, false])
   // letting go lets the note go
   step(false, false, 7, 0)
   assert.ok(held[3].stopped !== null)
 })
 
-test('subdivided cells: each cell has two halves (+1 semitone, or next scale degree with chromatic off) and continuous slide both ways', () => {
-  const s = S(), penta = zone(60, 'majorPenta', 'major')
-  // chromatic ON: half 0 = base note, half 1 = base + 1 semitone
-  const halfQ = (st, fr, half, more = {}) => { const [a, b] = H.fretRing(fr, 4); return { angle: H.stringHalfAngle(st, half, 12), reach: (a + b) / 2, set: 'scale', octave: 0, span: 2, ...more } }
-  assert.equal(s.noteFor(cMajor, halfQ(6, 0, 0)), 60)
-  assert.equal(s.noteFor(cMajor, halfQ(6, 0, 1)), 61)
-  assert.equal(s.cellAt(cMajor, halfQ(6, 0, 0)), s.cellAt(cMajor, halfQ(6, 0, 1)), 'both halves belong to the same cell')
-  const s0 = s.cellSlide(cMajor, halfQ(6, 0, 0)), s1 = s.cellSlide(cMajor, halfQ(6, 0, 1))
-  assert.equal(s0.half, 0); assert.equal(s0.delta, 1); assert.ok(Math.abs(s0.u - 0.25) < 1e-9)
-  assert.equal(s1.half, 1); assert.equal(s1.delta, 1); assert.ok(Math.abs(s1.u - 0.75) < 1e-9)
-  // chromatic OFF (snap): half 0 = snapped note, half 1 = next degree of the zone's scale
-  assert.equal(s.noteFor(cMajor, halfQ(6, 0, 0, { snap: true })), 60)
-  assert.equal(s.noteFor(cMajor, halfQ(6, 0, 1, { snap: true })), 62, 'C -> D in C major')
-  assert.equal(s.noteFor(cMajor, halfQ(2, 0, 0, { snap: true })), 52)
-  assert.equal(s.noteFor(cMajor, halfQ(2, 0, 1, { snap: true })), 53, 'E -> F in C major')
-  assert.equal(s.noteFor(penta, halfQ(8, 0, 0, { snap: true })), 64)
-  assert.equal(s.noteFor(penta, halfQ(8, 0, 1, { snap: true })), 67, 'E -> G in C major pentatonic')
-  // pure halfSlide math: half 0 -> half 1 slides up to +delta, half 1 -> half 0 slides down to -delta, dead zone in tune
-  assert.equal(H.halfSlide(0.25, 0.25, 0, 2), 0)
-  assert.equal(H.halfSlide(0.25, 0.30, 0, 2), 0, 'dead zone stays in tune')
-  assert.equal(H.halfSlide(0.25, 0.05, 0, 2), 0, 'away from the other half stays at 0')
-  assert.ok(Math.abs(H.halfSlide(0.25, 0.75, 0, 2) - 2) < 1e-9, 'reaches +delta at centre of half 1')
-  assert.equal(H.halfSlide(0.25, 0.95, 0, 2), 2, 'clamps at +delta')
-  assert.equal(H.halfSlide(0.75, 0.75, 1, 2), 0)
-  assert.equal(H.halfSlide(0.75, 0.70, 1, 2), 0, 'dead zone stays in tune from half 1')
-  assert.equal(H.halfSlide(0.75, 0.95, 1, 2), 0, 'away from half 0 stays at 0')
-  assert.ok(Math.abs(H.halfSlide(0.75, 0.25, 1, 2) + 2) < 1e-9, 'reaches -delta at centre of half 0')
-  assert.equal(H.halfSlide(0.75, 0.05, 1, 2), -2, 'clamps at -delta')
+test('in the hands: across the string the note bends up toward the higher string and down toward the lower, a semitone', () => {
+  const p = playing('idle')
+  p.step(true, true, 6, 0)
+  assert.equal(p.held.length, 1)
+  assert.equal(p.held[0].midi, 48)
+  p.step(true, false, 6, 0, 0.55)
+  assert.deepEqual(p.held[0].pitch, [], 'a still hand stays in tune')
+  p.step(true, false, 6, 0, 0.97)
+  near(p.held[0].pitch.at(-1), 49)
+  p.step(true, false, 6, 0, 0.03)
+  near(p.held[0].pitch.at(-1), 47)
+  p.step(true, false, 6, 0, 0.5)
+  near(p.held[0].pitch.at(-1), 48)
+  assert.equal(p.held.length, 1, 'the same cell: one note')
 })
 
-test('in the hands: each half starts its own note and slides continuously to the other half and back without retriggering', () => {
-  const half = Math.PI / 12
-  // idle has chromatic=0 in C major pentatonic: cell (6, 0) has C4 (60) on half 0 and D4 (62) on half 1
-  const p0 = playing('idle')
-  p0.step(true, true, 6, 0, -half * 0.5) // centre of half 0
-  p0.step(true, false, 6, 0, -half * 0.5)
-  assert.equal(p0.held.length, 1)
-  assert.equal(p0.held[0].midi, 60)
-  assert.deepEqual(p0.held[0].pitch, [], 'a still hand stays in tune')
-  p0.step(true, false, 6, 0, 0) // crossing divider
-  p0.step(true, false, 6, 0, half * 0.5) // centre of half 1: reaches D4 (62)
-  p0.step(true, false, 6, 0, -half * 0.5) // back to half 0: returns to C4 (60)
-  assert.equal(p0.held.length, 1, 'same cell: single continuous note')
-  assert.ok(p0.held[0].pitch[0] > 60 && p0.held[0].pitch[0] < 62)
-  assert.ok(Math.abs(p0.held[0].pitch[1] - 62) < 1e-6)
-  assert.ok(Math.abs(p0.held[0].pitch[2] - 60) < 1e-6)
-  // starting in half 1 plays D4 (62) and slides down to C4 (60) and back up to D4 (62)
-  const p1 = playing('idle')
-  p1.step(true, true, 6, 0, half * 0.5) // centre of half 1
-  assert.equal(p1.held.length, 1)
-  assert.equal(p1.held[0].midi, 62)
-  p1.step(true, false, 6, 0, -half * 0.5) // centre of half 0: reaches C4 (60)
-  p1.step(true, false, 6, 0, half * 0.5) // back to half 1: returns to D4 (62)
-  assert.equal(p1.held.length, 1, 'same cell: single continuous note')
-  assert.ok(Math.abs(p1.held[0].pitch[0] - 60) < 1e-6)
-  assert.ok(Math.abs(p1.held[0].pitch[1] - 62) < 1e-6)
-  // gliding has chromatic=1: half 0 = C4 (60), half 1 = C♯4 (61)
-  const pg = playing('fly', 50)
-  pg.step(true, true, 6, 0, half * 0.5)
-  assert.equal(pg.held[0].midi, 61)
-  pg.step(true, false, 6, 0, -half * 0.5)
-  assert.ok(Math.abs(pg.held[0].pitch[0] - 60) < 1e-6)
-  // the aim moving along the string inside the cell does not slide it
-  const { held: h2, step: s2, c } = playing()
-  s2(true, true, 6, 0, -half * 0.5)
-  const [a, b] = H.fretRing(0, 4)
-  for (const r of [a + 0.01, b - 0.01, a + 0.05]) { c.setAimReach(r, 'point'); c.step(0.016, { x: 0, y: 0, face: 1, scale: 1, grounded: false, state: 'idle', vx: 0, vy: 0 }, { x: 0, y: -40 }, { x: 20, y: -40 }, H.stringHalfAngle(6, 0, 12), { fire: true, firePressed: false, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } }) }
-  assert.equal(h2.length, 1)
-  assert.deepEqual(h2[0].pitch, [])
-})
-
-test('in the hands: the notes outside the zone\'s scale only brooding and gliding; the chord brooding, the fifth crouched', () => {
-  // C♯4 (string 6, the second fret) is outside C major pentatonic
+test('in the hands: every note in every stance; the chord brooding, the fifth crouched', () => {
+  // C♯3 (string 6, the second fret) is outside C major pentatonic: it plays itself anyway
   const tap = (state, vy = 0) => { const p = playing(state, vy); p.step(true, true, 6, 1); return p.held.map(h => h.midi) }
-  assert.deepEqual(tap('idle'), [60], 'standing: the scale\'s nearest note')
-  assert.deepEqual(tap('run'), [60])
-  assert.deepEqual(tap('jump'), [60])
-  assert.deepEqual(tap('fly', -50), [60], 'flying up: still the scale')
-  assert.deepEqual(tap('fly', 50), [61], 'gliding: every note')
-  assert.deepEqual(tap('brood').sort((a, b) => a - b), [61, 65, 68], 'brooding: every note, and the chord\'s shape from it')
-  assert.deepEqual(tap('crouch').sort((a, b) => a - b), [60, 67], 'crouched: the root and its fifth, in the scale')
-  // a note of the scale is itself in every stance
-  for (const state of ['idle', 'brood', 'crouch']) { const p = playing(state); p.step(true, true, 6, 0); assert.ok(p.held.some(h => h.midi === 60), state) }
+  for (const [state, vy] of [['idle', 0], ['run', 0], ['jump', 0], ['fly', -50], ['fly', 50]]) assert.deepEqual(tap(state, vy), [49], state)
+  assert.deepEqual(tap('brood').sort((a, b) => a - b), [49, 53, 56], 'brooding: the chord\'s shape from it')
+  assert.deepEqual(tap('crouch').sort((a, b) => a - b), [49, 56], 'crouched: the root and its fifth')
 })
 
 test('Notas cromáticas on any instrument: off, the Estrela\'s keys outside the scale play the nearest one', () => {
