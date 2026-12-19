@@ -153,11 +153,11 @@ import { perchLines } from "@/lib/pigchicken/perch-places"
 import { powerSpans } from "@/lib/pigchicken/power-lines"
 import { VillageBackdrop } from "@/components/pigchicken/village-backdrop"
 import { syncRiders, buttonLabels, lookTargets } from "@/components/pigchicken/draw/creatures"
-import { drawBeam, drawBeamLine, drawZoneBanner, rigSwing, drawSwing, drawSwingOf, drawDrawing, swingShake } from "@/components/pigchicken/draw/effects"
+import { drawBeam, drawBeamLine, drawZoneBanner, rigSwing, drawSwing, drawSwingOf, drawDrawing, drawLiveDrawing, swingShake } from "@/components/pigchicken/draw/effects"
 import { netActStore } from "@/lib/pigchicken/net-acts"
 import { campaignAct, netStageStore, stageAct } from "@/lib/pigchicken/net-stages"
 import { drawRemoteStageHuds, drawRemoteStages } from "@/components/pigchicken/draw/net-stages"
-import { sketchPath, drawnPath, type SwingPath } from "@/lib/pigchicken/swing"
+import { sketchPath, drawnPath, liveStep, type SwingPath } from "@/lib/pigchicken/swing"
 import { aimReach } from "@/lib/pigchicken/aim-volume"
 import { drawVolumeRing } from "@/components/pigchicken/draw/volume-ring"
 import { drawHookDot, drawHookSpin } from "@/components/pigchicken/draw/hook"
@@ -652,6 +652,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // her shoulder when the mouse's or the finger's drawing started; the drawing is the touch Punch's (its miniature
     // grows to the blow's reach)
     let drawFrom = { x: 0, y: 0 }, drawGrow = false
+    // the live Golpe desenhado (the item's Arraste do golpe: Aplica golpes seguindo o arraste do clique): where the
+    // part of the drawing no blow has played yet starts, and how many blows this drawing already gave
+    let liveFrom = 0, liveBlows = 0
     const canPointClick = (e: PointerEvent) => e.button === 2 && !cameraKey && !isUi(e.target) && !onChicken(e.target) &&
       !(e.target as Element | null)?.closest?.("[data-patio-editor]") && !engine.getMotionState().held
     // the mouse is someone else's (another local player holds it)
@@ -1693,7 +1696,15 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       let meleePath: SwingPath | null = null, heavyPath: SwingPath | null = null, clickStrike = false
       const chargeFraction = combat.heavyCharge
       const strongReach = d.heavyRange * (1 + chargeFraction * (d.heavyReachMax - 1)) + (combat.held ? d.length * st.scale * (1 + chargeFraction * (d.heavySizeMax - 1)) : 0)
-      const finishDrawing = () => d.drawnFollow ? sketchPath(drawing, combat.drawnReach(st.scale), drawGrow, d.drawnMinArc) : drawnPath(drawing, undefined, d.drawnMinArc)
+      const live = d.drawnMode === "live"
+      // live: the blows start while it is held (liveStep); let go, the rest of the drawing is one more blow
+      const liveCut = (end: boolean) => {
+        const r = liveStep(drawing, liveFrom, { reach: combat.drawnReach(st.scale), grow: drawGrow, follow: d.drawnFollow, ready: combat.drawnReady, busy: combat.drawnBusy, end, blows: liveBlows, minArc: d.drawnMinArc })
+        liveFrom = r.from
+        if (r.path) liveBlows++
+        return r.path
+      }
+      const finishDrawing = () => live ? liveCut(true) : d.drawnFollow ? sketchPath(drawing, combat.drawnReach(st.scale), drawGrow, d.drawnMinArc) : drawnPath(drawing, undefined, d.drawnMinArc)
       {
         const toStage = (p: { x: number; y: number }) => zoom !== 1
           ? { x: (p.x - stageWidth() / 2) / zoom + stageWidth() / 2, y: (p.y - stageHeight() / 2) / zoom + stageHeight() / 2 }
@@ -1702,6 +1713,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         // where a finger on the screen draws a blow instead of aiming: around her shoulder (client px)
         ring = { x: (origin.x - stageWidth() / 2) * zoom + stageWidth() / 2, y: (origin.y - stageHeight() / 2) * zoom + stageHeight() / 2, r: combat.drawnReach(st.scale) * 1.5 * zoom }
         const pd = punchDraw.current, sd = screenDraw
+        if (!drawing.length) { liveFrom = 0; liveBlows = 0 }
         const record = (p: { x: number; y: number }) => {
           const m = toStage(p)
           if (!drawing.length) { drawFrom = { x: origin.x, y: origin.y }; drawGrow = false }
@@ -1750,10 +1762,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           engine.walkTo({ x: screenFinger.x, y: screenFinger.y })
         }
         if (rDown && rUp) {
-          const press = rDown, up = rUp, path = blocked ? null : finishDrawing()
+          const press = rDown, up = rUp, path = blocked ? null : finishDrawing(), gave = live && liveBlows > (path ? 1 : 0)
           rDown = null; rUp = null; drawing = []
           if (path) meleePath = path
-          else if (!blocked) {
+          // (a live drawing that already gave blows is not a click when it is let go)
+          else if (!blocked && !gave) {
             clickStrike = true
             const at = toStage(up), wo = { x: origin.x + camX, y: origin.y - camY }, goal = { x: at.x + camX, y: at.y - camY }
             const a = Math.atan2(goal.y - wo.y, goal.x - wo.x)
@@ -1765,9 +1778,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           // (a drag too short to be a move is a blow of the combo, like a tap)
           if (sd?.up) screenDraw = null; else punchDraw.current = null
           meleePath = blocked ? null : finishDrawing()
-          clickStrike = !blocked && !meleePath
+          clickStrike = !blocked && !meleePath && !(live && liveBlows > 0)
           drawing = []
         } else if (!rDown && !pd && !sd?.moved) drawing = []
+        else if (live && !blocked && drawing.length > 1) meleePath = liveCut(false)
       }
       const muzzleAt = (a: number) => armed ? engine.heldPoint(a, d.muzzleX, d.muzzleY) : origin
       const throwDown = (act.throw || mouseBtn.throw) && engine.canThrow()
@@ -1795,7 +1809,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const input = {
         deselect: act.deselectItem && !prev.deselectItem,
         cancelFire: cancelPecks || wh.open || fireBlock || document.hidden || st.held || st.state.startsWith('portal'),
-        fire, firePressed: fire && !prev.fire, melee: melee && !prev.melee, meleePath, heavyPath,
+        // (a live Golpe desenhado can give a blow on the frame right after another)
+        fire, firePressed: fire && !prev.fire, melee: (melee && !prev.melee) || !!meleePath, meleePath, heavyPath,
         throwHeld: throwDown && !wh.open, throwReleased: !throwDown && !!prev.throw && !wh.open,
         reload: (() => {
           const menuReload = padButtons.has("Pad:b9")
@@ -2532,7 +2547,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
 
       // ---------- sound ----------
       setWeaponVolume(mixGain("weapons"))
-      combat.sounds.splice(0).forEach(e => playWeaponSound(e.kind, e.item))
+      combat.sounds.splice(0).forEach(e => playWeaponSound(e.kind, e.item, e.span))
       // the real songs of the souls flying free: louder the nearer the middle of the screen
       combat.songs.splice(0).forEach(e => playBirdSong(e.bird, songVolume(Math.hypot(e.x - (camX + viewW / 2), e.y - (st.height / 2 - camY)))))
       // the souls just caught go into the library: a new one says its name where it was caught, a new note or
@@ -2665,7 +2680,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         drawFireworks(ctx, fireworks, camX, view, now / 1000)
         ctx.restore()
         if (seePrimary) drawSwing(ctx, combat, origin, "back", screenView)
-        if (seePrimary && drawing.length > 1) drawDrawing(ctx, origin, drawing, combat.drawnReach(st.scale), d.drawnSimple, drawGrow, d.drawnFollow, d.drawnMinArc)
+        if (seePrimary && drawing.length > 1 && d.drawnMode === "live") drawLiveDrawing(ctx, origin, drawing, liveFrom, combat.drawnReach(st.scale), d.drawnSimple, drawGrow, d.drawnFollow, liveBlows)
+        else if (seePrimary && drawing.length > 1) drawDrawing(ctx, origin, drawing, combat.drawnReach(st.scale), d.drawnSimple, drawGrow, d.drawnFollow, d.drawnMinArc)
         else if (seePrimary && strongDrawing.length > 1) drawDrawing(ctx, origin, strongDrawing, strongReach, d.drawnSimple, strongStick, true, d.drawnMinArc)
         const muzzle = muzzleAt(ang)
         // Keep the delayed reticle on the cursor's radius around the grip, not a

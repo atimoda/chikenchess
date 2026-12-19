@@ -31,6 +31,9 @@ export function audio() {
   return ac
 }
 
+// the live drawn blow's whoosh never lasts less or more than this (s)
+export const SWING_SOUND_MIN = 0.08, SWING_SOUND_MAX = 1.6
+
 type Env = { at?: number; gain: number; attack?: number; decay: number }
 // a burst of filtered noise
 function hiss(a: AudioContext, { at = 0, gain, attack = 0.002, decay }: Env, filter: BiquadFilterType, freq: number, to?: number, q = 0.8) {
@@ -118,7 +121,8 @@ function draw(a: AudioContext, weapon: ItemId | null) {
   }
 }
 
-export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
+// span: how long the sound lasts (s), for the sounds that stretch (a live drawn blow's whoosh, as long as its move)
+export function playWeaponSound(kind: WeaponSound, item: ItemId | null, span?: number) {
   const a = audio()
   if (!a || !master || volume <= 0) return
   switch (kind) {
@@ -182,7 +186,12 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
     case 'puff': hiss(a, { gain: 0.16, attack: 0.01, decay: 0.22 }, 'bandpass', 2400, 600, 0.8); break
     // a bird's dropping lands: a small wet plop
     case 'splat': tone(a, { gain: 0.09, decay: 0.07 }, 'sine', 420, 140); hiss(a, { at: 0.01, gain: 0.07, decay: 0.06 }, 'bandpass', 900, 400, 2); break
-    case 'swing': hiss(a, { gain: 0.12, attack: 0.03, decay: 0.12 }, 'bandpass', 500, 1500, 1.2); break
+    case 'swing': {
+      // stretched to the move: a wider, slower blow is a longer whoosh (it swells a little later and stays lower)
+      const len = span ? Math.max(SWING_SOUND_MIN, Math.min(SWING_SOUND_MAX, span)) : 0.15
+      hiss(a, { gain: 0.12, attack: len * 0.2, decay: len * 0.8 }, 'bandpass', 500, len > 0.3 ? 1500 * Math.pow(0.3 / len, 0.3) : 1500, 1.2)
+      break
+    }
     case 'bite': hiss(a, { gain: 0.3, decay: 0.12 }, 'bandpass', 700, 300, 1.5); tone(a, { gain: 0.2, decay: 0.15 }, 'square', 160, 90); break
     case 'button': tone(a, { gain: 0.12, decay: 0.08 }, 'square', 880); tone(a, { at: 0.08, gain: 0.12, decay: 0.12 }, 'square', 1320); break
     case 'alienDie': tone(a, { gain: 0.15, decay: 0.25 }, 'square', 900, 120); hiss(a, { gain: 0.15, decay: 0.15 }, 'highpass', 2000); break
