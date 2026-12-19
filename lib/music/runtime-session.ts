@@ -573,6 +573,9 @@ export class MusicRuntime {
     if (!this.connectedOrbits.has(voice.orbit) && this.analyser) {
       let output: AudioNode = orbit.output
       if (voice.ownBus) {
+        // Superdough connects every new orbit directly to destination; disconnect it
+        // first so private/sidechain buses cannot bypass TeamMixer and master volume.
+        orbit.output.disconnect()
         const volume = this.api.getAudioContext().createGain()
         orbit.output.connect(volume)
         this.duckVolumes.set(voice.orbit, volume)
@@ -584,8 +587,10 @@ export class MusicRuntime {
     }
     const attenuation = Math.min(1, Math.sqrt(10 / Math.max(1, loopCount)))
     const volume = this.duckVolumes.get(voice.orbit)?.gain ?? orbit.output.gain
-    volume.setTargetAtTime(this.state.volume * attenuation, this.api.getAudioContext().currentTime, .015)
-    if (!voice.manual) this.sharedReverb?.setLevel(this.state.volume * attenuation)
+    // Apply master volume on TeamMixer (post-duck) so sidechain duck ramps cannot override it.
+    const level = this.teamMixer ? attenuation : this.state.volume * attenuation
+    volume.setTargetAtTime(level, this.api.getAudioContext().currentTime, .015)
+    if (!voice.manual) this.sharedReverb?.setLevel(level)
   }
 
   private refresh() {
@@ -612,7 +617,7 @@ export class MusicRuntime {
       for (const orbit of previousOrbits) if (!nextOrbits.has(orbit)) this.removeOrbit(orbit)
       this.voices = next
       for (const key of this.compiled.keys()) if (!next.has(key)) { this.compiled.delete(key); this.displayCache.delete(key) }
-      this.teamMixer?.update(this.state.teamMixes ?? createTeamMixes())
+      this.teamMixer?.update(this.state.teamMixes ?? createTeamMixes(), this.state.volume)
       const loopCount = specs.filter(v => !v.preview).length
       for (const voice of specs) this.connectVoice(voice, loopCount)
       this.scheduler.setMeter?.(beatsPerBar(this.state.meter))

@@ -1039,6 +1039,8 @@ export function OnlineMatchBoard({
     activeWidgetOrder,
     boardOffset: boardPan.offset,
     boardLeftReserve: crossfaderPosition === "board" ? 68 : 0,
+    crossfader,
+    crossfaderPosition,
     widgets: widgetDescriptors,
   });
   const toggles = [
@@ -1057,7 +1059,7 @@ export function OnlineMatchBoard({
       : []),
     {
       id: "knobs",
-      label: msg("Piece Params"),
+      label: msg("Score"),
       ref: knobsToggleRef,
       isOn: paramsOn,
       onToggle: () => toggleWidget("knobs", setParamsOn),
@@ -1266,6 +1268,10 @@ export function OnlineMatchBoard({
             setParamsOpen(false);
             music.select(null);
           }}
+          loopOn={selected ? music.activeIds.has(selected.id) : false}
+          onLoopToggle={selected ? () => toggleSongPiece(selected.square) : undefined}
+          soloOn={selected ? music.soloIds.has(selected.id) : false}
+          onSoloToggle={selected && !result ? () => soloSongPiece(selected.id) : undefined}
           playback={
             paramsOn && selected ? (
               <MusicVoiceReadout
@@ -1277,12 +1283,10 @@ export function OnlineMatchBoard({
                 onInstrumentChange={
                   locked || result ? undefined : music.updateInstrument
                 }
-                loopOn={music.activeIds.has(selected.id)}
-                onLoopToggle={() => toggleSongPiece(selected.square)}
-                soloOn={music.soloIds.has(selected.id)}
-                onSoloToggle={
-                  result ? undefined : () => soloSongPiece(selected.id)
-                }
+                onBack={() => {
+                  setParamsOpen(false);
+                  music.select(null);
+                }}
                 variationTabs
                 knobUpdateMode="on-release"
               />
@@ -1636,7 +1640,7 @@ export function OnlineMatchBoard({
           <div
             className={cn(
               "relative min-h-[2rem] h-8 w-[var(--game-board-width)] flex justify-between items-center mb-2 sm:mb-3 gap-1.5",
-              isMobile && crossfaderPosition === "board" && "ml-[48px]",
+              isMobile && crossfaderPosition === "board" && (widgetLayout.mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"),
             )}
             style={{ translate: boardPan.translate }}
             aria-label="Peças capturadas do adversário e ovos"
@@ -1659,7 +1663,7 @@ export function OnlineMatchBoard({
             ref={boardRef}
             className={cn(
               "w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto",
-              isMobile && crossfaderPosition === "board" && "ml-[48px]",
+              isMobile && crossfaderPosition === "board" && (widgetLayout.mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"),
             )}
             style={{ visibility: introPhase < 2 ? "hidden" : "visible", translate: boardPan.translate }}
           >
@@ -1678,9 +1682,22 @@ export function OnlineMatchBoard({
                 getFrequencyData={music.getFrequencyData}
                 chancePosition={chancePosition}
                 isMobile={isMobile}
+                side={widgetLayout.mixerSide}
+                chanceBar={chancePosition === "board" ? (
+                  <GameBoardChanceBar
+                    variant="crossfader"
+                    visible={!intro}
+                    score={analysis.score}
+                    mate={analysis.mate}
+                    evaluationError={analysis.error}
+                    evaluating={analysis.busy}
+                    dimmed={(previousMoves.current > 0 && !playing) || !!result}
+                    orientation={color === "w" ? "white" : "black"}
+                  />
+                ) : undefined}
               />
             )}
-            {chancePosition === "board" && (
+            {chancePosition === "board" && crossfaderPosition !== "board" && (
               <GameBoardChanceBar
                 visible={!intro}
                 score={analysis.score}
@@ -1755,7 +1772,7 @@ export function OnlineMatchBoard({
           <div
             className={cn(
               "flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none transition-opacity duration-1000",
-              isMobile && crossfaderPosition === "board" && "ml-[48px]",
+              isMobile && crossfaderPosition === "board" && (widgetLayout.mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"),
               intro ? "opacity-0" : "opacity-100",
             )}
             style={{ translate: boardPan.translate }}

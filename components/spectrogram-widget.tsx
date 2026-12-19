@@ -265,7 +265,7 @@ export const SpectrogramWidget = forwardRef<HTMLDivElement, SpectrogramWidgetPro
         minWidth={156}
         minHeight={100}
         {...resize}
-        className={cn("relative", minimized && WIDGET_MINIMIZED_CLASS)}
+        className={cn("relative flex flex-col", minimized && WIDGET_MINIMIZED_CLASS)}
     >
       {/* Widget Background/Box - z-50 */}
       <div 
@@ -318,16 +318,9 @@ export const SpectrogramWidget = forwardRef<HTMLDivElement, SpectrogramWidgetPro
       />
 
       {/* Main Content - z-50 */}
-      {minimized ? <WidgetTitleStrip dimmed={!isOn}>{t('SPECTROGRAM')}</WidgetTitleStrip> : <div className={cn("relative z-50 px-2.5 py-2.5 w-full h-full flex flex-col", !isOn && "opacity-50 grayscale")}>
-        <div className="flex flex-col flex-1 h-full">
-          <div className="flex items-center justify-center px-1 h-4 relative shrink-0">
-             <span className={cn(
-               "text-xs font-mono font-bold uppercase tracking-wider transition-colors duration-300",
-               "text-white"
-             )}>
-                {t('SPECTROGRAM')}
-             </span>
-          </div>
+      <WidgetTitleStrip dimmed={!isOn}>{t('SPECTROGRAM')}</WidgetTitleStrip>
+      {!minimized && <div className={cn("relative z-50 px-2.5 pb-2.5 pt-0.5 w-full flex-1 min-h-0 flex flex-col", !isOn && "opacity-50 grayscale")}>
+        <div className="flex flex-col flex-1 h-full min-h-0">
           
           <div className="flex-1 w-full overflow-hidden relative min-h-0 flex gap-0.5">
             <div className="relative h-full w-1/2 overflow-hidden">

@@ -51,6 +51,7 @@
 /* Vertical crossfader alongside the board */
 .crossfaderVertical [data-slot="slider"] > span:not([data-slot="slider-track"]),
 .crossfaderVertical span:has(> [data-slot="slider-thumb"]) {
+  z-index: 30;
   transition: bottom 0.3s ease-in-out !important;
 }
 
@@ -95,6 +96,8 @@
 }
 
 .crossfaderVertical [data-slot="slider-track"] {
+  position: relative;
+  z-index: 10;
   width: 6px !important;
   height: 100% !important;
   background: rgba(0, 0, 0, 0.55);

@@ -200,7 +200,7 @@ export const BotControlWidget = forwardRef<HTMLDivElement, BotControlWidgetProps
         </button>
         {onMinimize && <WidgetMinimizeAnchor name="Bot Control" minimized={minimized} onToggle={onMinimize} portalized={togglePortalized} className="!z-30" />}
 
-        <div ref={effectiveHandleRef} className={cn("relative z-10 flex shrink-0 items-center justify-center", minimized ? "h-8 pl-16 pr-3" : "h-9 px-8")}>
+        <div ref={effectiveHandleRef} className="relative z-10 flex h-8 shrink-0 items-center justify-center pl-16 pr-3">
           <span className="truncate text-center font-mono text-xs font-bold uppercase tracking-wider text-white">
             {t("BOT CONTROL")}
           </span>

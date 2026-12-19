@@ -295,7 +295,7 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
       minWidth={156}
       minHeight={minHeight}
       {...resize}
-      className={cn("relative", minimized && WIDGET_MINIMIZED_CLASS)}
+      className={cn("relative flex flex-col", minimized && WIDGET_MINIMIZED_CLASS)}
     >
     <div className={cn("absolute inset-0 z-50 rounded-md border backdrop-blur-md transition-all duration-300", isOn ? "bg-black/80" : "bg-black/60 opacity-60")}
       style={{ borderColor, boxShadow: isOn ? `0 0 20px ${cityColor}40` : "none" }} />
@@ -307,10 +307,10 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
     </button>
     {onMinimize && <WidgetMinimizeAnchor name="Mixer" minimized={minimized} onToggle={onMinimize} isOn={isOn} portalized={togglePortalized} />}
     <div ref={effectiveHandleRef} className="absolute inset-x-0 top-0 h-8 z-60" />
-    {minimized ? <WidgetTitleStrip dimmed={!isOn}>MIXER</WidgetTitleStrip> : <div className={cn("relative z-50 w-full h-full min-h-0 overflow-hidden px-2.5 pt-2.5 pb-3", !isOn && "opacity-50 grayscale")}
+    <WidgetTitleStrip dimmed={!isOn}>MIXER</WidgetTitleStrip>
+    {!minimized && <div className={cn("relative z-50 w-full flex-1 min-h-0 overflow-hidden px-2.5 pb-3 pt-1", !isOn && "opacity-50 grayscale")}
       style={{ "--city-neon": cityColor } as React.CSSProperties}>
-      <div className="h-4 text-center text-xs font-mono font-bold tracking-wider text-white">MIXER</div>
-      <div className="mt-3">
+      <div className="mt-1">
         <GlobalPlaybackControls effects={effects} monitor={monitor} onEffectChange={onEffectChange} isOn={isOn} cityColor={cityColor} />
       </div>
       <fieldset disabled={!isOn} aria-label={t("Mixer por equipe")} className={cn("mt-5 grid justify-center", compactLayout ? "grid-cols-[40px_40px_40px] gap-x-1" : "grid-cols-[40px_64px_40px] gap-x-5")}>

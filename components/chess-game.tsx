@@ -1998,13 +1998,15 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     crossfaderSync,
   })
 
-  const { pieceConnections, chainConnections, hoverConnections, resizeTick } = useGameWidgetLayout({
+  const { pieceConnections, chainConnections, hoverConnections, resizeTick, mixerSide } = useGameWidgetLayout({
     // Connections are hidden on portrait phones; skip measuring them after every move.
     rootRef, boardAreaRef, boardScale, musicEngineOn: musicEngineOn && !isPortraitMobile,
     selectedSquare: music.selected?.square ?? null,
     hoveredPiece: knobsOn && (!music.selected || !paramsOpen) ? songHover : null,
     introPhase, activeWidgetOrder, boardOffset: boardPan.offset,
     boardLeftReserve: crossfaderPosition === "board" ? 68 : 0,
+    crossfader,
+    crossfaderPosition,
     widgets: {
       knobs: { ref: knobsRef, on: knobsOn, position: knobsPosition, setPosition: setKnobsPosition },
       pieceDebug: { ref: pieceDebugRef, on: pieceDebugOn, position: pieceDebugPosition, setPosition: setPieceDebugPosition },
@@ -2034,7 +2036,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const markWidgetToggleLayerReady = useCallback(() => setWidgetTogglesReady(true), [])
   const widgetToggleItems = useMemo(() => [
     ...(spectrogramMode === 'widget' ? [{ id: 'spectrogram', label: msg('Spectrogram'), ref: spectrogramToggleRef, isOn: spectrogramOn, cityColor: city.color, onToggle: () => toggleWidget('spectrogram', setSpectrogramOn), position: spectrogramPosition ?? { x: 0, y: 0 }, onPositionChange: setSpectrogramPosition, onDragStart: () => handleWidgetHeaderClick('spectrogram'), minimized: widgetMinimize.is('spectrogram'), onMinimize: () => widgetMinimize.toggle('spectrogram') }] : []),
-    { id: 'knobs', label: msg('Piece Params'), ref: knobsToggleRef, isOn: knobsOn, cityColor: city.color, onToggle: () => togglePlayerTurnPanel('knobs', knobsOn, setKnobsOn, knobsManuallyClosedRef), position: knobsPosition ?? { x: 0, y: 0 }, onPositionChange: setKnobsPosition, onDragStart: () => handleWidgetHeaderClick('knobs'), minimized: widgetMinimize.is('knobs'), onMinimize: () => widgetMinimize.toggle('knobs') },
+    { id: 'knobs', label: msg('Score'), ref: knobsToggleRef, isOn: knobsOn, cityColor: city.color, onToggle: () => togglePlayerTurnPanel('knobs', knobsOn, setKnobsOn, knobsManuallyClosedRef), position: knobsPosition ?? { x: 0, y: 0 }, onPositionChange: setKnobsPosition, onDragStart: () => handleWidgetHeaderClick('knobs'), minimized: widgetMinimize.is('knobs'), onMinimize: () => widgetMinimize.toggle('knobs') },
     { id: 'pieceDebug', label: msg('Piece Debug'), ref: pieceDebugToggleRef, isOn: pieceDebugOn, cityColor: city.color, onToggle: () => toggleWidget('pieceDebug', setPieceDebugOn), position: pieceDebugPosition ?? { x: 0, y: 0 }, onPositionChange: setPieceDebugPosition, onDragStart: () => handleWidgetHeaderClick('pieceDebug'), minimized: widgetMinimize.is('pieceDebug'), onMinimize: () => widgetMinimize.toggle('pieceDebug') },
     { id: 'globalPanel', label: msg('Board Params'), ref: globalPanelToggleRef, isOn: globalPanelOn, cityColor: city.color, onToggle: () => toggleWidget('globalPanel', setGlobalPanelOn), position: globalPanelPosition ?? { x: 0, y: 0 }, onPositionChange: setGlobalPanelPosition, onDragStart: () => handleWidgetHeaderClick('globalPanel'), minimized: widgetMinimize.is('globalPanel'), onMinimize: () => widgetMinimize.toggle('globalPanel') },
     { id: 'mixer', label: 'Mixer', ref: mixerToggleRef, isOn: mixerOn, cityColor: city.color, onToggle: () => togglePlayerTurnPanel('mixer', mixerOn, setMixerOn, mixerManuallyClosedRef), position: mixerPosition ?? { x: 0, y: 0 }, onPositionChange: setMixerPosition, onDragStart: () => handleWidgetHeaderClick('mixer'), minimized: widgetMinimize.is('mixer'), onMinimize: () => widgetMinimize.toggle('mixer') },
@@ -2089,11 +2091,15 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 selectedPiece={music.selected}
                 onInstrumentChange={music.updateInstrument}
                 onDeselect={() => { setParamsOpen(false); music.select(null) }}
+                loopOn={music.selected ? music.activeIds.has(music.selected.id) : false}
+                onLoopToggle={music.selected ? () => { if (music.selected) toggleSongPiece(music.selected.square) } : undefined}
+                soloOn={music.selected ? music.soloIds.has(music.selected.id) : false}
+                onSoloToggle={music.selected ? () => { if (music.selected) soloSongPiece(music.selected.id) } : undefined}
                 showSong={!paramsOpen}
                 songMidi={{ on: songMidiOn, onToggle: () => setSongMidiOn(on => !on) }}
                 playback={knobsOn && music.selected ? <>
                   {music.selected.activation === 'check' && <p className="text-[10px] text-amber-200">{t("Ativa temporariamente pelo cheque da sua equipe.")}</p>}
-                  <MusicVoiceReadout variationTabs showStatus={false} loopOn={music.activeIds.has(music.selected.id)} onLoopToggle={() => { if (music.selected) toggleSongPiece(music.selected.square) }} soloOn={music.soloIds.has(music.selected.id)} onSoloToggle={() => { if (music.selected) soloSongPiece(music.selected.id) }} instrument={music.instrument ?? undefined} onInstrumentChange={music.updateInstrument} monitor={music.monitor} id={music.selected.id} snapshot={music.snapshot} manual={music.preview?.id === music.selected.id && music.preview.mode === 'manual'} knobUpdateMode="on-release" />
+                  <MusicVoiceReadout variationTabs showStatus={false} onBack={() => { setParamsOpen(false); music.select(null) }} instrument={music.instrument ?? undefined} onInstrumentChange={music.updateInstrument} monitor={music.monitor} id={music.selected.id} snapshot={music.snapshot} manual={music.preview?.id === music.selected.id && music.preview.mode === 'manual'} knobUpdateMode="on-release" />
                 </> : undefined}
                 arrangement={music.kit?.arrangement}
                 selectedSectionId={paramsSectionId}
@@ -2542,7 +2548,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
               </div>
             </div>}
 
-            <div className={cn("relative min-h-[2rem] h-8 w-[var(--game-board-width)] pointer-events-none mb-2 sm:mb-3 flex items-center justify-between gap-1.5", isMobile && crossfaderPosition === "board" && "ml-[48px]")} style={{ translate: boardPan.translate }}>
+            <div className={cn("relative min-h-[2rem] h-8 w-[var(--game-board-width)] pointer-events-none mb-2 sm:mb-3 flex items-center justify-between gap-1.5", isMobile && crossfaderPosition === "board" && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))} style={{ translate: boardPan.translate }}>
               {statusPlacement === "top" && <MatchStatus placement="top" text={statusText} color={statusColor} pulse={statusAlert} className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />}
               <EggCounter
                 ref={opponentEggCounterRef}
@@ -2569,7 +2575,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
             <div className="flex-1 flex flex-col items-center justify-center w-full relative z-20 pointer-events-none">
               {/* Board Area - Moved to Top */}
               <div
-                className={cn("w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto", isMobile && crossfaderPosition === "board" && "ml-[48px]")}
+                className={cn("w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto", isMobile && crossfaderPosition === "board" && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))}
                 ref={boardAreaRef}
                 onClick={(e) => e.stopPropagation()}
                 style={{
@@ -2594,9 +2600,22 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                       getFrequencyData={music.engineActive ? music.getFrequencyData : undefined}
                       chancePosition={chancePosition}
                       isMobile={isMobile}
+                      side={mixerSide}
+                      chanceBar={chancePosition === "board" ? (
+                        <GameBoardChanceBar
+                          variant="crossfader"
+                          visible={introPhase >= 3}
+                          score={lastEvalScore}
+                          mate={lastEvalMate}
+                          evaluationError={evaluationError}
+                          evaluating={isEvaluating}
+                          dimmed={thermometerDimmed}
+                          orientation={boardOrientation}
+                        />
+                      ) : undefined}
                     />
                   )}
-                  {chancePosition === "board" && (
+                  {chancePosition === "board" && crossfaderPosition !== "board" && (
                     <GameBoardChanceBar
                       visible={introPhase >= 3}
                       score={lastEvalScore}
@@ -2675,7 +2694,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 />}
               </div>
 
-              <div className={cn("flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none", isMobile && crossfaderPosition === "board" && "ml-[48px]")} style={{ translate: boardPan.translate }}>
+              <div className={cn("flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none", isMobile && crossfaderPosition === "board" && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))} style={{ translate: boardPan.translate }}>
                 <CapturedPieces
                   pieces={capturedPieces.white}
                   color="b"

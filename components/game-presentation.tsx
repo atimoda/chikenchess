@@ -278,6 +278,7 @@ export function GameBoardChanceBar({
   evaluating,
   dimmed,
   orientation = "white",
+  variant = "board",
 }: {
   visible: boolean
   score: number | null
@@ -286,6 +287,7 @@ export function GameBoardChanceBar({
   evaluating: boolean
   dimmed: boolean
   orientation?: "white" | "black"
+  variant?: "board" | "crossfader"
 }) {
   const t = useT()
   const whitePercent = score === null ? 50 : mate !== null
@@ -293,6 +295,7 @@ export function GameBoardChanceBar({
     : 50 + 50 * score / (Math.abs(score) + 300)
 
   const isWhiteAtBottom = orientation === "white"
+  const inCrossfader = variant === "crossfader"
 
   return (
     <div
@@ -300,9 +303,10 @@ export function GameBoardChanceBar({
       aria-label={t('Avaliação da posição: {value}', { value: evaluationError ? t('indisponível') : score === null ? t('em análise') : formatEvaluation(score, mate) })}
       className={cn(
         "absolute inset-y-0 w-[2px] pointer-events-none select-none transition-opacity duration-1000 bg-zinc-800",
+        inCrossfader && "left-1/2 -translate-x-1/2 z-20",
         visible ? (dimmed ? "opacity-25" : "opacity-100") : "opacity-0"
       )}
-      style={{
+      style={inCrossfader ? undefined : {
         // Keep the 8px gap, but on narrow screens (board almost as wide as the
         // viewport) shrink it so the bar stays inside the visible area.
         right: "calc(100% + clamp(2px, (100vw - 100%) / 2 - 6px, 8px))",

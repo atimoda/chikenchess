@@ -144,7 +144,7 @@ export const PieceDebugWidget = forwardRef<HTMLDivElement, PieceDebugWidgetProps
       {...resize}
       handleWrapperStyle={{ zIndex: 90 }}
       handleComponent={{ bottom: minimized ? undefined : <div className="pointer-events-none absolute bottom-1 left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-white/35" /> }}
-      className={cn('relative', isStatic && 'w-full', minimized && WIDGET_MINIMIZED_CLASS)}
+      className={cn('relative flex flex-col', isStatic && 'w-full', minimized && WIDGET_MINIMIZED_CLASS)}
     >
       <div className="absolute inset-0 z-50 rounded-md border border-white/30 bg-black/80 opacity-100 backdrop-blur-md" style={{ boxShadow: selectedSquare ? `0 0 20px ${cityColor}40` : 'none' }} />
       <button
@@ -159,8 +159,8 @@ export const PieceDebugWidget = forwardRef<HTMLDivElement, PieceDebugWidgetProps
       ><Power className="h-4 w-4" /></button>
       {onMinimize && <WidgetMinimizeAnchor name="Piece Debug" minimized={minimized} onToggle={onMinimize} portalized={togglePortalized} />}
       <div ref={effectiveHandleRef} data-drag-handle="true" className="absolute inset-x-0 top-0 z-[60] h-8" />
-      {minimized ? <WidgetTitleStrip>{t("PIECE DEBUG")}</WidgetTitleStrip> : <section aria-label={t("Piece debug")} className="relative z-50 flex h-full min-h-0 flex-col overflow-hidden px-2.5 pb-3 pt-2.5 font-mono text-[10px] leading-[1.4] text-white/75">
-        <h2 className="mb-3 h-4 shrink-0 text-center text-xs font-bold tracking-wider text-white/90">{t("PIECE DEBUG")}</h2>
+      <WidgetTitleStrip>{t("PIECE DEBUG")}</WidgetTitleStrip>
+      {!minimized && <section aria-label={t("Piece debug")} className="relative z-50 flex flex-1 min-h-0 flex-col overflow-hidden px-2.5 pb-3 pt-1 font-mono text-[10px] leading-[1.4] text-white/75">
         <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-color:rgba(255,255,255,.5)_transparent] [scrollbar-width:thin]">
           {instrument && selectedPiece
             ? <PieceConfigurationSummary instrument={instrument} piece={selectedPiece} movementMapping={movementMapping} arrangement={arrangement} sectionOverride={sectionOverride} />

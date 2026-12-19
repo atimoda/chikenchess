@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Pause, Play } from "lucide-react"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
@@ -23,6 +23,8 @@ export interface CrossfaderControlProps {
   getFrequencyData?: (data: Uint8Array<ArrayBuffer>) => void
   compact?: boolean
   className?: string
+  /** Optional evaluation/chance bar drawn down the center, above the spectrogram/track and behind the Play/Pause thumb. */
+  chanceBar?: ReactNode
 }
 
 export function CrossfaderControl({
@@ -39,6 +41,7 @@ export function CrossfaderControl({
   getFrequencyData,
   compact = false,
   className,
+  chanceBar,
 }: CrossfaderControlProps) {
   const isVertical = orientation === "vertical"
   const [isDragging, setIsDragging] = useState(false)
@@ -195,6 +198,8 @@ export function CrossfaderControl({
         </div>
       )}
 
+      {isVertical && chanceBar}
+
       <Slider
         aria-label="Crossfader"
         aria-valuetext={`${crossfader > 0 ? "+" : ""}${crossfader.toFixed(2)}`}
@@ -221,10 +226,10 @@ export function CrossfaderControl({
           )
         }
         className={cn(
-          "absolute z-20 [&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-thumb]]:hover:ring-0",
+          "absolute [&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-thumb]]:hover:ring-0",
           isVertical
             ? "inset-y-0 left-1/2 -translate-x-1/2 px-2 [&_[data-slot=slider-track]]:cursor-ns-resize"
-            : "inset-x-0 top-1/2 -translate-y-1/2 py-2 [&_[data-slot=slider-track]]:cursor-ew-resize",
+            : "inset-x-0 top-1/2 z-20 -translate-y-1/2 py-2 [&_[data-slot=slider-track]]:cursor-ew-resize",
         )}
         style={{ "--city-neon": cityColor } as React.CSSProperties}
       />
@@ -246,6 +251,8 @@ export interface BoardCrossfaderProps {
   getFrequencyData?: (data: Uint8Array<ArrayBuffer>) => void
   chancePosition?: ChancePosition
   isMobile?: boolean
+  side?: "left" | "right"
+  chanceBar?: ReactNode
 }
 
 export function BoardCrossfader({
@@ -262,14 +269,17 @@ export function BoardCrossfader({
   getFrequencyData,
   chancePosition = "board",
   isMobile = false,
+  side = "left",
+  chanceBar,
 }: BoardCrossfaderProps) {
-  const rightOffset = isMobile
-    ? (chancePosition === "board" ? "calc(100% + 12px)" : "calc(100% + 8px)")
-    : (chancePosition === "board" ? "calc(100% + 18px)" : "calc(100% + 14px)")
+  const offset = isMobile
+    ? (!chanceBar && chancePosition === "board" ? "calc(100% + 12px)" : "calc(100% + 8px)")
+    : (!chanceBar && chancePosition === "board" ? "calc(100% + 18px)" : "calc(100% + 14px)")
 
   return (
     <div
       data-board-crossfader
+      data-board-crossfader-side={side}
       className={cn(
         "absolute inset-y-0 z-30 select-none transition-opacity duration-1000",
         isMobile ? "w-9" : "w-11",
@@ -279,7 +289,7 @@ export function BoardCrossfader({
             ? "opacity-100 pointer-events-auto"
             : "opacity-40 grayscale pointer-events-none",
       )}
-      style={{ right: rightOffset }}
+      style={side === "right" ? { left: offset } : { right: offset }}
       onPointerDown={e => e.stopPropagation()}
       onClick={e => e.stopPropagation()}
     >
@@ -296,6 +306,7 @@ export function BoardCrossfader({
         spectrogramMode={spectrogramMode}
         getTeamFrequencyData={getTeamFrequencyData}
         getFrequencyData={getFrequencyData}
+        chanceBar={chanceBar}
       />
     </div>
   )

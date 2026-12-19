@@ -38,6 +38,10 @@ export interface GameWidgetLayoutOptions {
   boardOffset?: { x: number; y: number }
   /** Extra horizontal space reserved immediately to the left of the board (e.g. vertical crossfader). */
   boardLeftReserve?: number
+  /** Current crossfader value (-1..1), so the Mixer connector follows the Play/Pause thumb. */
+  crossfader?: number
+  /** Where the crossfader lives: alongside the board ('board') or inside the Mixer widget ('mixer'). */
+  crossfaderPosition?: 'board' | 'mixer'
   widgets: Partial<Record<'knobs' | 'pieceDebug' | 'globalPanel' | 'mixer' | 'spectrogram' | 'liveCode' | 'botControl', GameWidgetLayoutItem>>
 }
 
@@ -231,6 +235,16 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
 
   const [pieceWidgetConnections, setPieceWidgetConnections] = useState<WidgetConnection[]>([])
   const [chainConnections, setChainConnections] = useState<WidgetConnection[]>([])
+  const [mixerSide, setMixerSide] = useState<'left' | 'right'>('left')
+  const [crossfaderSettleTick, setCrossfaderSettleTick] = useState(0)
+  const crossfaderValue = options.crossfader
+  const crossfaderPosition = options.crossfaderPosition
+  // Re-measure after the vertical crossfader thumb's 300 ms slide animation finishes.
+  useEffect(() => {
+    if (crossfaderPosition !== 'board' || crossfaderValue === undefined) return
+    const timer = window.setTimeout(() => setCrossfaderSettleTick(n => n + 1), 330)
+    return () => window.clearTimeout(timer)
+  }, [crossfaderPosition, crossfaderValue])
 
   // Force update for resize events
   const [resizeTick, forceUpdate] = useState(0)
@@ -262,10 +276,28 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
     const containerRect = rootRef.current.getBoundingClientRect()
     const boardRect = boardAreaRef.current.getBoundingClientRect()
 
+    // Track which side of the board the Mixer panel is currently on so the vertical crossfader follows it.
+    if (mixerRef.current) {
+      const mRect = mixerRef.current.getBoundingClientRect()
+      if (mRect.width > 0) {
+        const nextSide: 'left' | 'right' = (mRect.left + mRect.width / 2) > (boardRect.left + boardRect.width / 2) ? 'right' : 'left'
+        setMixerSide(prev => (prev === nextSide ? prev : nextSide))
+      }
+    }
+
+    // Locate the board-side crossfader Play/Pause thumb so the Mixer connects straight to it.
+    const crossfaderEl = crossfaderPosition === 'board'
+      ? rootRef.current.querySelector<HTMLElement>('[data-board-crossfader]')
+      : null
+    const mixerThumbEl = crossfaderEl && crossfaderEl.offsetWidth > 0
+      ? crossfaderEl.querySelector<HTMLElement>('[data-slot="slider-thumb"]')
+      : null
+    const connectMixerToThumb = Boolean(mixerOn && mixerRef.current && mixerThumbEl)
+
     // --- CHAIN CONNECTIONS (MST) ---
     const widgets = {
         'globalPanel': { ref: globalPanelRef, on: globalPanelOn },
-        'mixer': { ref: mixerRef, on: mixerOn },
+        'mixer': { ref: mixerRef, on: mixerOn && !connectMixerToThumb },
         'spectrogram': { ref: spectrogramHandleRef, on: spectrogramOn },
         'liveCode': { ref: liveCodeRef, on: liveCodeOn },
         'botControl': { ref: botControlRef, on: botControlOn }
@@ -463,6 +495,9 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
       if (widget) directConnections.push(connectRects(widget.getBoundingClientRect(), targetRect, containerRect))
     }
 
+    if (connectMixerToThumb && mixerRef.current && mixerThumbEl) {
+      directConnections.push(connectRects(mixerRef.current.getBoundingClientRect(), mixerThumbEl.getBoundingClientRect(), containerRect))
+    }
     if (knobsOn && selectedSquareRect) connectWidgetToRect(knobsRef, selectedSquareRect)
     if (pieceDebugOn) {
       const debugRect = pieceDebugRef.current?.getBoundingClientRect()
@@ -482,7 +517,7 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
     }
     setPieceWidgetConnections(directConnections)
 
-  }, [musicEngineOn, selectedSquare, orientation, knobsPosition, pieceDebugPosition, botControlPosition, globalPanelPosition, mixerPosition, spectrogramPosition, liveCodePosition, knobsOn, pieceDebugOn, botControlOn, globalPanelOn, hasSpectrogramWidget, mixerOn, spectrogramOn, liveCodeOn, activeWidgetOrder, resizeTick, boardOffsetKey, rootRef, boardAreaRef, globalPanelRef, mixerRef, spectrogramHandleRef, liveCodeRef, knobsRef, pieceDebugRef, botControlRef])
+  }, [musicEngineOn, selectedSquare, orientation, knobsPosition, pieceDebugPosition, botControlPosition, globalPanelPosition, mixerPosition, spectrogramPosition, liveCodePosition, knobsOn, pieceDebugOn, botControlOn, globalPanelOn, hasSpectrogramWidget, mixerOn, spectrogramOn, liveCodeOn, activeWidgetOrder, resizeTick, boardOffsetKey, crossfaderPosition, crossfaderValue, crossfaderSettleTick, mixerSide, rootRef, boardAreaRef, globalPanelRef, mixerRef, spectrogramHandleRef, liveCodeRef, knobsRef, pieceDebugRef, botControlRef])
 
   // Hovering a row of the Song & Instruments list links its on/off dot to the piece.
   const [hoverConnections, setHoverConnections] = useState<WidgetConnection[]>([])
@@ -494,5 +529,5 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
     setHoverConnections([connectRects(hoveredPiece.anchor.getBoundingClientRect(), target, root.getBoundingClientRect())])
   }, [hoveredPiece, musicEngineOn, orientation, rootRef, boardAreaRef, resizeTick, boardOffsetKey, knobsPosition])
 
-  return { pieceConnections: pieceWidgetConnections, chainConnections, hoverConnections, resizeTick }
+  return { pieceConnections: pieceWidgetConnections, chainConnections, hoverConnections, resizeTick, mixerSide }
 }

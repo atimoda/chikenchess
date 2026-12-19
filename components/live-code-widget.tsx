@@ -127,7 +127,7 @@ export const LiveCodeWidget = forwardRef<HTMLDivElement, LiveCodeWidgetProps>(({
         minWidth={150}
         minHeight={200}
         {...resize}
-        className={cn("relative", minimized && WIDGET_MINIMIZED_CLASS)}
+        className={cn("relative flex flex-col", minimized && WIDGET_MINIMIZED_CLASS)}
       >
       {/* Widget Background/Box - z-50 */}
       <div 
@@ -206,16 +206,9 @@ export const LiveCodeWidget = forwardRef<HTMLDivElement, LiveCodeWidgetProps>(({
       />
 
       {/* Main Content - z-50 */}
-      {minimized ? <WidgetTitleStrip dimmed={!isOn}>DEBUG</WidgetTitleStrip> : <div className={cn("relative z-50 px-2.5 py-2.5 w-full h-full min-h-0 flex flex-col overflow-hidden", !isOn && "opacity-50 grayscale")}>
+      <WidgetTitleStrip dimmed={!isOn}>DEBUG</WidgetTitleStrip>
+      {!minimized && <div className={cn("relative z-50 px-2.5 pb-2.5 pt-1 w-full flex-1 min-h-0 flex flex-col overflow-hidden", !isOn && "opacity-50 grayscale")}>
         <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
-          <div className="flex items-center justify-center mb-2 px-1 h-4 relative w-full shrink-0">
-             <span className={cn(
-               "text-xs font-mono font-bold uppercase tracking-wider transition-colors duration-300 text-center",
-               "text-white"
-             )}>
-                DEBUG
-             </span>
-          </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <button
               type="button"

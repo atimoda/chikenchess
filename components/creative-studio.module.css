@@ -19,11 +19,13 @@
 .studio .bandLinks > button:disabled { color: #6f7d73; text-decoration: none; }
 /* Instrument parameters in mini-tabs, like the match's Piece params. */
 .paramTabs { margin-top: 14px; }
-.paramTabStrip { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-/* All / Section / Note above the pages: what the knobs edit. */
-.paramScopeStrip { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.paramTabsMatch { margin-top: 0; }
+.paramHeaderRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin-bottom: 6px; }
+.paramTabStrip { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
+/* All / Section / Note beside the pages: what the knobs edit. */
+.paramScopeStrip { display: flex; align-items: center; gap: 6px; }
 .paramScopeStrip [role='tablist'] { display: flex; gap: 0; border: 1px solid #425544; border-radius: 5px; overflow: hidden; }
-.paramTabs .paramScopeStrip [role='tab'] { padding: 4px 10px; border: 0; border-radius: 0; background: transparent; color: #9eafa2; font-family: var(--font-geist-mono), monospace; font-size: 10px; line-height: 1; cursor: pointer; }
+.paramTabs .paramScopeStrip [role='tab'] { padding: 4px 8px; border: 0; border-radius: 0; background: transparent; color: #9eafa2; font-family: var(--font-geist-mono), monospace; font-size: 10px; line-height: 1; cursor: pointer; }
 .paramTabs .paramScopeStrip [role='tab'] + [role='tab'] { border-left: 1px solid #425544; }
 .paramTabs .paramScopeStrip [role='tab']:hover:not(:disabled) { background: transparent; color: #fff; }
 .paramTabs .paramScopeStrip [role='tab'][aria-selected='true'] { background: rgba(182,219,161,.16); color: #fff; }

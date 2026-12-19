@@ -107,10 +107,11 @@ export class TeamMixer {
     output.disconnect()
     output.connect(this.sides[color].bass)
   }
-  update(mixes: TeamMixes) {
+  update(mixes: TeamMixes, masterVolume = 1) {
+    const master = Math.max(0, Math.min(1, Number.isFinite(masterVolume) ? masterVolume : 1))
     for (const color of ['w', 'b'] as const) {
       const nodes = this.sides[color], values = mixes[color]
-      nodes.output.gain.setTargetAtTime(Math.max(0, Math.min(TEAM_GAIN_MAX, values.gain)), this.context.currentTime, .02)
+      nodes.output.gain.setTargetAtTime(Math.max(0, Math.min(TEAM_GAIN_MAX, values.gain)) * master, this.context.currentTime, .02)
       for (const band of ['bass', 'mids', 'highs'] as const) nodes[band].gain.setTargetAtTime(Math.max(-12, Math.min(12, values[band])), this.context.currentTime, .02)
       const dial = Math.max(-1, Math.min(1, values.filter ?? 0))
       nodes.filter.type = Math.abs(dial) < .01 ? 'allpass' : dial < 0 ? 'lowpass' : 'highpass'

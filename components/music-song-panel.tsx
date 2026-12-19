@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Square } from 'chess.js'
 import type { Arrangement } from '@/lib/music/arrangement'
 import type { HarmonyPlanId } from '@/lib/music/harmony'
 import type { MusicPiece } from '@/lib/music/model'
-import type { MusicMonitor } from '@/lib/music/monitor'
+import type { MusicMonitor, VoiceStatus } from '@/lib/music/monitor'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
 import { MusicArrangementControls } from './music-arrangement-controls'
@@ -70,13 +70,20 @@ export function MusicSongSections({ arrangement, harmony, monitor, onChange, onS
   </section>
 }
 
-/** Song & Instruments: the Piece Params list view. The Global Sections bar sits
- * on top; each row turns its piece on or off from the dot on the left. Active
- * pieces show a compact MIDI strip. Selecting a piece (here or on the board)
- * only highlights its row; a click on the name or on the strip expands its full
- * sequencer in place, turning the piece on if it was off (a second click on the
- * name collapses it); hovering a row plays its note and blinks its dot. A double
- * click or "Params" opens the full Piece Params. */
+/** Piece name colored green while playing; hides the "Inactive" status badge when muted or inactive. */
+function SongPieceName({ name, active, monitor, id }: { name: string; active: boolean; monitor: MusicMonitor; id: string }) {
+  const status = useSyncExternalStore<VoiceStatus>(monitor.subscribe, () => monitor.getSnapshot().tracks[id]?.status ?? 'inactive', () => 'inactive')
+  const playing = active && (status === 'note' || status === 'rest')
+  return <>
+    <span className={cn('truncate transition-colors', playing ? (status === 'note' ? 'text-[#d5f49d]' : 'text-[#c0e494]') : active ? 'text-[#e0e9df]' : 'text-[#e0e9df]/65')}>{name}</span>
+    {active && status !== 'inactive' && <span className="shrink-0 scale-90"><MusicVoiceBadge monitor={monitor} id={id} /></span>}
+  </>
+}
+
+/** Partitura: the FX panel list view. The Global Sections bar sits on top;
+ * active pieces show a compact MIDI strip. A single click on the name (or M)
+ * toggles mute; hovering a row plays its note and blinks M. A double click or
+ * "FX" opens the full FX panel (in Creative, double-click selects the piece). */
 export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arrangement, harmony, onArrangementChange, onSeek, selectedSectionId, onSelectSection, onSelect, onToggle, onSolo, canToggle, onHover, ownColor = 'w', onAudition, snapshot, selectedId = null, selectedView, showMidi = true, onOpenParams, columns = false }: {
   pieces: readonly MusicPiece[]
   snapshot?: MusicSnapshot
@@ -122,8 +129,10 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
     setLastSelectedId(selectedId)
     if (selectedId !== expandedId) setExpandedId(null)
   }
-  // Each hover audition replays the blink on that piece's dot.
+  // Each hover audition replays the blink on that piece's M button.
   const [blink, setBlink] = useState<{ id: string; sequence: number } | null>(null)
+  const pendingToggle = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (pendingToggle.current) clearTimeout(pendingToggle.current) }, [])
   const expand = (piece: MusicPiece) => { setExpandedId(piece.id); if (selectedId !== piece.id) onSelect(piece.square) }
   const teams = ownColor === 'w' ? ['w', 'b'] as const : ['b', 'w'] as const
   return <div className="flex min-w-0 flex-col gap-2">
@@ -133,6 +142,7 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
         <h3 className="m-0 px-1 pb-1.5 font-mono text-[9px] uppercase leading-none tracking-[1px] text-[#96a79a]">{color === 'w' ? t('White') : t('Black')}</h3>
         {pieces.filter(piece => piece.color === color).sort((a, b) => a.origin.localeCompare(b.origin)).map(piece => {
           const active = activeIds.has(piece.id)
+          const muted = !active
           const solo = soloIds.has(piece.id)
           const name = names[piece.id] ?? piece.id
           const toggleAllowed = canToggle?.(piece) ?? true
@@ -144,26 +154,44 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
           <div data-piece-row={piece.id} className={cn('flex min-w-0 items-stretch rounded', !selected && 'hover:bg-white/5')}
             onPointerEnter={event => { hover(piece); if (event.pointerType === 'mouse' && onAudition) { onAudition(piece.square); setBlink(b => ({ id: piece.id, sequence: (b?.sequence ?? 0) + 1 })) } }} onFocus={() => hover(piece)} onBlur={() => hover(null)}>
             <button type="button" ref={element => { if (element) dots.current.set(piece.id, element); else dots.current.delete(piece.id) }}
-              className={cn('relative w-6 shrink-0 cursor-pointer bg-transparent p-0 text-[12px] leading-none disabled:cursor-not-allowed disabled:opacity-40', active ? 'text-[#c0e494]' : 'text-white/45 hover:text-white/80')}
-              aria-label={active ? t('Deactivate {name} ({square})', { name, square: piece.square }) : t('Activate {name} ({square})', { name, square: piece.square })} aria-pressed={active} disabled={!toggleAllowed}
-              title={toggleAllowed ? (active ? t('Turn off') : t('Turn on')) : t('This piece cannot be changed now')}
-              onClick={() => onToggle(piece.square)}><span aria-hidden="true">{active ? '●' : '○'}</span>
-              {blink?.id === piece.id && <span key={blink.sequence} aria-hidden="true" className={styles.auditionBlink} onAnimationEnd={() => setBlink(b => b?.sequence === blink.sequence ? null : b)} />}</button>
-            <button type="button" className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 bg-transparent py-[3px] pr-1 text-left font-mono text-[10px] text-[#e0e9df]"
-              aria-expanded={expanded} title={expanded ? t('Collapse {name} ({square}) · double-click opens Piece Params', { name, square: piece.square }) : t('Expand {name} ({square}) · double-click opens Piece Params', { name, square: piece.square })}
-              // The second click of a double click is left to onDoubleClick.
-              onClick={event => { if (event.detail >= 2) return; if (expanded) { setExpandedId(null); onSelect(null) } else { expand(piece); if (!active && toggleAllowed) onToggle(piece.square) } }}
-              onDoubleClick={() => onOpenParams?.(piece.square)}>
-              <span className="truncate">{name}</span><span className="shrink-0 scale-90"><MusicVoiceBadge monitor={monitor} id={piece.id} /></span>
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 bg-transparent py-[3px] pl-1 pr-1 text-left font-mono text-[10px]"
+              aria-label={active ? t('Mute {name} ({square})', { name, square: piece.square }) : t('Unmute {name} ({square})', { name, square: piece.square })}
+              aria-pressed={muted}
+              title={toggleAllowed ? (onOpenParams ? t('Click toggles {name} ({square}) · double-click opens FX', { name, square: piece.square }) : t('Click toggles {name} ({square}) · double-click selects', { name, square: piece.square })) : t('This piece cannot be changed now')}
+              // Debounce single-click so a double-click opens FX without toggling first.
+              onClick={event => {
+                if (event.detail >= 2) {
+                  if (pendingToggle.current) { clearTimeout(pendingToggle.current); pendingToggle.current = null }
+                  return
+                }
+                if (!toggleAllowed) return
+                if (pendingToggle.current) clearTimeout(pendingToggle.current)
+                pendingToggle.current = setTimeout(() => {
+                  pendingToggle.current = null
+                  onToggle(piece.square)
+                }, 200)
+              }}
+              onDoubleClick={() => {
+                if (pendingToggle.current) { clearTimeout(pendingToggle.current); pendingToggle.current = null }
+                if (onOpenParams) onOpenParams(piece.square)
+                else onSelect(piece.square)
+              }}>
+              <SongPieceName name={name} active={active} monitor={monitor} id={piece.id} />
             </button>
             {onOpenParams && <button type="button" className="shrink-0 cursor-pointer bg-transparent px-1 font-mono text-[10px] font-semibold leading-none text-[#849389] hover:text-white/80"
-              aria-label={t('Open Piece Params for {name}', { name })} title={t('Open Piece Params')} onClick={() => onOpenParams(piece.square)}>{t('Params')}</button>}
+              aria-label={t('Open FX for {name}', { name })} title={t('Open FX')} onClick={() => onOpenParams(piece.square)}>{t('FX')}</button>}
+            <button type="button"
+              className={cn('relative w-5 shrink-0 cursor-pointer bg-transparent p-0 font-mono text-[10px] font-semibold leading-none disabled:cursor-not-allowed disabled:opacity-40', muted ? 'text-white' : 'text-[#849389] hover:text-white/80')}
+              aria-label={active ? t('Mute {name} ({square})', { name, square: piece.square }) : t('Unmute {name} ({square})', { name, square: piece.square })} aria-pressed={muted} disabled={!toggleAllowed}
+              title={toggleAllowed ? (muted ? t('Unmute') : t('Mute')) : t('This piece cannot be changed now')}
+              onClick={() => onToggle(piece.square)}>M
+              {blink?.id === piece.id && <span key={blink.sequence} aria-hidden="true" className={styles.auditionBlink} onAnimationEnd={() => setBlink(b => b?.sequence === blink.sequence ? null : b)} />}</button>
             {onSolo && <button type="button" className={cn('w-5 shrink-0 cursor-pointer bg-transparent p-0 font-mono text-[10px] font-semibold leading-none', solo ? 'text-white' : 'text-[#849389] hover:text-white/80')}
               aria-label={solo ? t('Disable solo {name}', { name }) : t('Enable solo {name}', { name })} title={t('Solo')} aria-pressed={solo} onClick={() => onSolo(piece.id)}>S</button>}
           </div>
           <Reveal open={expanded || compact} mode={expanded ? 'full' : 'compact'}>
-            {expanded ? <div className="pb-1 pl-6 pr-1 pt-0.5"><NoteParamsHostContext.Provider value={ignoreNoteParams}><MusicPlaybackViewport visualUpdatesEnabled pieceParamsLayout>{selectedView}</MusicPlaybackViewport></NoteParamsHostContext.Provider></div>
-              : snapshot && instrument && <button type="button" className="block w-full cursor-pointer bg-transparent pb-[3px] pl-6 pr-1 pt-0 text-left" aria-label={t('Expand the MIDI of {name}', { name })} title={t('Expand the sequencer')} onClick={() => expand(piece)}>
+            {expanded ? <div className="pb-1 pl-1 pr-1 pt-0.5"><NoteParamsHostContext.Provider value={ignoreNoteParams}><MusicPlaybackViewport visualUpdatesEnabled pieceParamsLayout>{selectedView}</MusicPlaybackViewport></NoteParamsHostContext.Provider></div>
+              : snapshot && instrument && <button type="button" className="block w-full cursor-pointer bg-transparent pb-[3px] pl-1 pr-1 pt-0 text-left" aria-label={t('Expand the MIDI of {name}', { name })} title={t('Expand the sequencer')} onClick={() => expand(piece)}>
                 <MusicMiniRoll snapshot={snapshot} id={piece.id} monitor={monitor} instrument={instrument}/></button>}
           </Reveal>
           </div>

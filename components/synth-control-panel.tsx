@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, forward
 import { Knob, LARGE_KNOB_SIZE } from "./knob"
 import type { SquareEffects } from "@/lib/types"
 import { cn, stableHtml } from "@/lib/utils"
-import { Eye, EyeOff, LockKeyhole, Music, Power } from "lucide-react"
+import { LockKeyhole, Power } from "lucide-react"
 import { Draggable } from "@/components/ui/draggable"
 import { Resizable } from "re-resizable"
 import { msg, useT } from "@/lib/i18n"
@@ -43,6 +43,11 @@ interface SynthControlPanelProps extends Omit<React.HTMLAttributes<HTMLDivElemen
   onMinimize?: () => void
   /** Deselects the piece, back to the Song & Instruments list. */
   onDeselect?: () => void
+  /** Piece mute (loop on/off) and solo controls shown right-aligned on the FX title row. */
+  loopOn?: boolean
+  onLoopToggle?: () => void
+  soloOn?: boolean
+  onSoloToggle?: () => void
   playback?: React.ReactNode
   instrument?: Instrument | null
   onInstrumentChange?: (patch: InstrumentPerformanceEdit) => void
@@ -84,6 +89,10 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
   minimized = false,
   onMinimize,
   onDeselect,
+  loopOn = false,
+  onLoopToggle,
+  soloOn = false,
+  onSoloToggle,
   playback,
   instrument,
   onInstrumentChange,
@@ -97,7 +106,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
   song,
   sections,
   showSong = false,
-  songMidi,
+  songMidi: _songMidi,
   duckSources,
   arrangement,
   selectedSectionId,
@@ -192,7 +201,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
         {...resize}
         handleWrapperStyle={{ zIndex: 90 }}
         handleComponent={{ bottom: minimized ? undefined : <div className="pointer-events-none absolute bottom-1 left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-white/35" />, right: <div data-no-drag="true" className="h-full w-full" />, bottomRight: <div data-no-drag="true" className="h-full w-full" />, top: <div data-no-drag="true" className="h-full w-full" />, topRight: <div data-no-drag="true" className="h-full w-full" /> }}
-        className={cn('relative', isStatic && 'w-full', minimized && WIDGET_MINIMIZED_CLASS)}
+        className={cn('relative flex flex-col', isStatic && 'w-full', minimized && WIDGET_MINIMIZED_CLASS)}
       >
       {/* Widget Background/Box - z-50 */}
       <div 
@@ -210,7 +219,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
 
       {/* Toggle Button (On/Off) - Top Left - z-70 */}
       <button
-        aria-label={isOn ? t('Desligar Piece Params') : t('Ligar Piece Params')}
+        aria-label={isOn ? t('Desligar Partitura') : t('Ligar Partitura')}
         aria-hidden={togglePortalized || undefined}
         tabIndex={togglePortalized ? -1 : 0}
         ref={toggleRef}
@@ -236,7 +245,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
         <Power className={cn("w-4 h-4", isOn ? "drop-shadow-[0_0_8px_currentColor]" : "")} />
       </button>
 
-      {onMinimize && <WidgetMinimizeAnchor name="Piece Params" minimized={minimized} onToggle={onMinimize} isOn={isOn} portalized={togglePortalized} />}
+      {onMinimize && <WidgetMinimizeAnchor name="Score" minimized={minimized} onToggle={onMinimize} isOn={isOn} portalized={togglePortalized} />}
 
       {/* Invisible Drag Handle Header - z-60 */}
       <div 
@@ -244,33 +253,10 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
         className="absolute inset-x-0 top-0 h-8 z-60"
       />
 
-      {minimized && <WidgetTitleStrip dimmed={!isOn}>{songMode ? t('Song & Instruments') : selectedSquare ? selectedPieceInfo ?? t('Instrumento') : t('Piece Params')}</WidgetTitleStrip>}
-
-      {!minimized && isOn && songMode && songMidi && <button
-        type="button"
-        aria-pressed={songMidi.on}
-        aria-label={songMidi.on ? t('Hide the MIDI of the active pieces') : t('Show the MIDI of the active pieces')}
-        title={songMidi.on ? t('Hide MIDI') : t('Show MIDI')}
-        className={cn("absolute right-2 top-2 z-[70] flex h-[25px] cursor-pointer items-center gap-1 rounded border bg-[#111a15] px-1.5 font-mono text-[10px] transition-colors hover:border-white/60 hover:text-white", songMidi.on ? "border-white/40 text-white" : "border-white/20 text-white/50")}
-        onClick={event => {
-          event.stopPropagation()
-          songMidi.onToggle()
-        }}
-      >{songMidi.on ? <Eye className="h-3.5 w-3.5" aria-hidden="true" /> : <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}{t('midi')}</button>}
-
-      {!minimized && isOn && selectedSquare && !songMode && onDeselect && <button
-        type="button"
-        aria-label={t('Back to Song & Instruments')}
-        title={t('Back to the instrument list')}
-        className="absolute right-2 top-2 z-[70] flex h-[25px] w-[27px] cursor-pointer items-center justify-center rounded border border-white/25 bg-[#111a15] text-white/70 transition-colors hover:border-white/60 hover:text-white"
-        onClick={event => {
-          event.stopPropagation()
-          onDeselect()
-        }}
-      ><svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" /></svg></button>}
+      <WidgetTitleStrip dimmed={!isOn}>{songMode ? t('Score') : minimized && selectedSquare ? selectedPieceInfo ?? t('Instrumento') : t('FX')}</WidgetTitleStrip>
 
       {/* Main Content - z-50 */}
-      {!minimized && <div ref={contentViewportRef} inert={readOnly} aria-disabled={readOnly || undefined} className={cn("relative z-50 max-w-full px-2.5", isStatic ? "w-full max-h-none overflow-visible py-2.5" : "h-full w-full min-h-0 overflow-hidden pt-2.5 pb-0", !isOn && "opacity-50 grayscale")} style={panelStyle}>
+      {!minimized && <div ref={contentViewportRef} inert={readOnly} aria-disabled={readOnly || undefined} className={cn("relative z-50 max-w-full px-2.5", isStatic ? "w-full max-h-none overflow-visible pb-2.5 pt-1" : "flex-1 w-full min-h-0 overflow-hidden pt-0.5 pb-0", !isOn && "opacity-50 grayscale")} style={panelStyle}>
         <div className={cn("flex flex-col gap-3", !isStatic && "scrollbar-hide h-full min-h-0 overflow-y-auto pb-2.5")}>
           <style jsx global>{`
             .scrollbar-hide::-webkit-scrollbar {
@@ -281,18 +267,21 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
               scrollbar-width: none;
             }
           `}</style>
-          <div className="flex items-center gap-3 mb-1 px-2 pr-10 min-h-12 relative">
-            {pieceSvg && selectedSquare && !songMode ? <div className="w-11 h-11 shrink-0 rounded border border-white/20 bg-white/10 p-1" aria-hidden="true" dangerouslySetInnerHTML={stableHtml(pieceSvg)} /> : songMode ? <div className="flex w-11 h-11 shrink-0 items-center justify-center rounded border border-white/20 bg-white/10 text-white/80" aria-hidden="true"><Music className="h-6 w-6" /></div> : <div className="w-11 h-11 shrink-0 rounded border border-white/10 bg-white/5" />}
-            <div className="min-w-0">
-              <h2 className={cn(
-                "truncate text-sm font-mono font-bold transition-colors duration-300",
-                "text-white"
-              )}>{songMode ? t('Song & Instruments') : selectedSquare ? selectedPieceInfo ?? t('Instrumento') : t('No piece selected')}</h2>
-              {selectedSquare && !songMode && <span className="flex items-center gap-1 text-[10px] font-mono text-white/50"><span>{selectedSquare}</span>{isOn&&selectedStatus&&<><span>·</span>{selectedStatus}</>}</span>}
-            </div>
-          </div>
           {/* The tab strip already keeps 13 px of pin headroom above it. */}
-          {isOn && sections && !songMode && <div className="-mb-3 flex-none">{sections}</div>}
+          {isOn && sections && !songMode && <div className="-mb-1 flex-none">{sections}</div>}
+          {!songMode && <div className="flex items-center gap-3 px-1 min-h-11 relative -mb-2">
+            {pieceSvg && selectedSquare ? <div className="w-11 h-11 shrink-0 rounded border border-white/20 bg-white/10 p-1" aria-hidden="true" dangerouslySetInnerHTML={stableHtml(pieceSvg)} /> : <div className="w-11 h-11 shrink-0 rounded border border-white/10 bg-white/5" />}
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-sm font-mono font-bold text-white transition-colors duration-300">{selectedSquare ? selectedPieceInfo ?? t('Instrumento') : t('No piece selected')}</h2>
+              {selectedSquare && <span className="flex items-center gap-1 text-[10px] font-mono text-white/50"><span>{selectedSquare}</span>{isOn&&selectedStatus&&<><span>·</span>{selectedStatus}</>}</span>}
+            </div>
+            {selectedSquare && (onLoopToggle || onSoloToggle) && <div className="flex shrink-0 items-center self-center">
+              {onLoopToggle && <button type="button" className={cn('w-5 h-6 cursor-pointer bg-transparent p-0 font-mono text-[10px] font-semibold leading-none', !loopOn ? 'text-white' : 'text-[#849389] hover:text-white/80')}
+                aria-label={loopOn ? t('Mute the piece') : t('Unmute the piece')} title={loopOn ? t('Mute') : t('Unmute')} aria-pressed={!loopOn} onClick={onLoopToggle}>M</button>}
+              {onSoloToggle && <button type="button" className={cn('w-5 h-6 cursor-pointer bg-transparent p-0 font-mono text-[10px] font-semibold leading-none', soloOn ? 'text-white' : 'text-[#849389] hover:text-white/80')}
+                aria-label={soloOn ? t('Disable solo') : t('Enable solo')} title={t('Solo')} aria-pressed={soloOn} onClick={onSoloToggle}>S</button>}
+            </div>}
+          </div>}
           {playback && !songMode && <div className="flex flex-none flex-col">
             <NoteParamsHostContext.Provider value={setNoteSelection}>
               <MusicPlaybackViewport visualUpdatesEnabled={isStatic || midiVisualUpdatesEnabled} pieceParamsLayout={!isStatic}>
@@ -300,7 +289,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
               </MusicPlaybackViewport>
             </NoteParamsHostContext.Provider>
           </div>}
-          {songMode ? song : instrument ? <div className={cn("flex-none pb-2", (!selectedSquare && isOn) && "opacity-50 pointer-events-none grayscale", !isOn && "pointer-events-none")}>
+          {songMode ? song : instrument ? <div className={cn("flex-none pb-2 -mt-2", (!selectedSquare && isOn) && "opacity-50 pointer-events-none grayscale", !isOn && "pointer-events-none")}>
             <InstrumentParameters variant="match" updateMode="on-release" instrument={instrument} effects={effects}
               updateInstrument={patch => onInstrumentChange?.(patch as InstrumentPerformanceEdit)}
               updateEffects={patch => { for (const [key, value] of Object.entries(patch)) if (value !== undefined) onEffectChange(key as keyof SquareEffects, value as number) }}

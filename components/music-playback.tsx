@@ -97,7 +97,7 @@ export function MusicVoiceBadge({ monitor, id }: { monitor: MusicMonitor; id: st
   const status = useSyncExternalStore<VoiceStatus>(monitor.subscribe, () => monitor.getSnapshot().tracks[id]?.status ?? 'inactive', () => 'inactive')
   return <span className={styles.badge} data-status={status}>{t(VOICE_STATUS_LABELS[status])}</span>
 }
-export const MusicVoiceReadout = memo(function MusicVoiceReadout({ monitor, id, snapshot, manual = false, expanded = false, showStatus = true, instrument, onInstrumentChange, variationTabs = false, manageVariations = variationTabs, knobUpdateMode = 'immediate', loopOn = false, onLoopToggle, soloOn = false, onSoloToggle }: { loopOn?: boolean; onLoopToggle?: () => void; soloOn?: boolean; onSoloToggle?: () => void; instrument?:Instrument; onInstrumentChange?:(patch:InstrumentPerformanceEdit)=>void; monitor: MusicMonitor; id: string; snapshot: MusicSnapshot; manual?: boolean; expanded?: boolean; showStatus?: boolean; variationTabs?: boolean; manageVariations?: boolean; knobUpdateMode?:KnobUpdateMode }) {
+export const MusicVoiceReadout = memo(function MusicVoiceReadout({ monitor, id, snapshot, manual = false, expanded = false, showStatus = true, instrument, onInstrumentChange, variationTabs = false, manageVariations = variationTabs, knobUpdateMode = 'immediate', loopOn = false, onLoopToggle, soloOn = false, onSoloToggle, onBack }: { loopOn?: boolean; onLoopToggle?: () => void; soloOn?: boolean; onSoloToggle?: () => void; onBack?: () => void; instrument?:Instrument; onInstrumentChange?:(patch:InstrumentPerformanceEdit)=>void; monitor: MusicMonitor; id: string; snapshot: MusicSnapshot; manual?: boolean; expanded?: boolean; showStatus?: boolean; variationTabs?: boolean; manageVariations?: boolean; knobUpdateMode?:KnobUpdateMode }) {
   const t = useT()
   const viewport = useContext(MusicPlaybackViewportContext)
   const [division,setDivision]=useState(defaultGridDivision(snapshot.meter))
@@ -195,7 +195,6 @@ export const MusicVoiceReadout = memo(function MusicVoiceReadout({ monitor, id, 
     {pianoEditor ? <MusicPianoEditor snapshot={snapshot} id={id} monitor={monitor} instrument={instrument} onChange={onInstrumentChange} knobUpdateMode={knobUpdateMode}/> : <div className={`${styles.variationViewer}${viewport.pieceParamsLayout ? ` ${styles.pieceParamsVariationViewer}` : ''}`} data-loop-enabled={instrument?.loopEnabled!==false}>
       {variationTabs && instrument && onInstrumentChange && <>
       <div className={styles.variationTabs} data-manage-variations={manageVariations||undefined}>
-        {onLoopToggle&&<button type="button" className={styles.loopDot} aria-label={loopOn ? t('Turn off the piece') : t('Turn on the piece')} title={loopOn ? t('On: click to turn it off') : t('Off: click to turn it on')} aria-pressed={loopOn} data-on={loopOn} onClick={onLoopToggle}><span aria-hidden="true">{loopOn ? '●' : '○'}</span></button>}
         <div className={styles.variationTabList} role="tablist" aria-label={t('Instrument variations')}>{Array.from({ length: sourceVariationCount }, (_, index) => {
           const fixed = instrument.selectedVariation === index
           return <button key={index} type="button" role="tab" aria-selected={activeTab === index} aria-pressed={fixed} title={t('Pin only the MIDI variation; presence, transposition and timing keep following the global arrangement.')} data-active={activeTab === index} data-fixed={fixed} data-absent={absentVariation===index||undefined} onClick={() => onInstrumentChange({ selectedVariation: fixed ? undefined : index })}>{fixed&&<Pin className={styles.pinnedVariation} aria-hidden="true"/>}{String.fromCharCode(65 + index)}</button>
@@ -205,7 +204,13 @@ export const MusicVoiceReadout = memo(function MusicVoiceReadout({ monitor, id, 
           <button type="button" aria-label={t('Remove last variation')} title={t('Remove last variation')} disabled={sourceVariationCount<=1} onClick={()=>onInstrumentChange(removeLastVariation(instrument))}>−</button>
         </>}
         </div>
-        {onSoloToggle&&<button type="button" className={styles.soloText} aria-label={soloOn ? t('Disable solo') : t('Enable solo')} title={t('Solo')} aria-pressed={soloOn} data-on={soloOn} onClick={onSoloToggle}>S</button>}
+        {(onLoopToggle||onSoloToggle)&&<div className={styles.tabRowControls}>
+          {onLoopToggle&&<button type="button" className={styles.muteText} aria-label={loopOn ? t('Mute the piece') : t('Unmute the piece')} title={loopOn ? t('Mute') : t('Unmute')} aria-pressed={!loopOn} data-muted={!loopOn} onClick={onLoopToggle}>M</button>}
+          {onSoloToggle&&<button type="button" className={styles.soloText} aria-label={soloOn ? t('Disable solo') : t('Enable solo')} title={t('Solo')} aria-pressed={soloOn} data-on={soloOn} onClick={onSoloToggle}>S</button>}
+        </div>}
+        {onBack&&<button type="button" className={styles.backButton} aria-label={t('Back to Score')} title={t('Back to the instrument list')} onClick={onBack}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" /></svg>
+        </button>}
       </div>
       <MusicPianoEditor compact actions={variationActions} onlyVariation={activeTab} division={division} onDivisionChange={setDivision} snapshot={snapshot} id={id} monitor={monitor} instrument={instrument} onChange={onInstrumentChange} knobUpdateMode={knobUpdateMode} visualUpdatesEnabled={viewport.visualUpdatesEnabled}/>
       {euclid && <EuclidPanel state={euclid} steps={euclidStepCount} onChange={changeEuclid} />}

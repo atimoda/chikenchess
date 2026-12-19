@@ -88,22 +88,24 @@ export function InstrumentParameters({instrument: all, effects: allEffects, mapp
   const ranged = (field: string, props: Omit<Parameters<typeof ParameterRangeKnob>[0], 'scope' | 'updateMode' | 'showFrequency'>) => hidden(field) ? null : <ParameterRangeKnob key={field} {...props} updateMode={updateMode} showFrequency={!inSection} scope={scoped(field)} />
   const reverbBase = midpoint(all.reverbRange) ?? allEffects.reverb, driveBase = midpoint(all.driveRange) ?? all.distortion ?? 0
   // Help tips stay in Creative; the match shows only the controls.
-  return <ParameterHelpContext.Provider value={!match}><section className={styles.paramTabs} aria-label={t('Instrument parameters')}>
-    <div className={styles.paramScopeStrip}>
-      <span role="tablist" aria-label={t('Parameter scope')}>
-        {SCOPES.map(([id, label]) => {
-          const unavailable = id === 'section' ? !section : id === 'note' ? !noteSelection : false
-          return <button key={id} type="button" role="tab" aria-selected={scope === id} disabled={unavailable} title={id === 'section' && section ? section.label : undefined} onClick={() => onScope(id)}>{t(label)}</button>
-        })}
-      </span>
-      {!match && scopeTip}
+  return <ParameterHelpContext.Provider value={!match}><section className={match ? `${styles.paramTabs} ${styles.paramTabsMatch}` : styles.paramTabs} aria-label={t('Instrument parameters')}>
+    <div className={styles.paramHeaderRow}>
+      <div className={styles.paramScopeStrip}>
+        <span role="tablist" aria-label={t('Parameter scope')}>
+          {SCOPES.map(([id, label]) => {
+            const unavailable = id === 'section' ? !section : id === 'note' ? !noteSelection : false
+            return <button key={id} type="button" role="tab" aria-selected={scope === id} disabled={unavailable} title={id === 'section' && section ? section.label : undefined} onClick={() => onScope(id)}>{t(label)}</button>
+          })}
+        </span>
+        {!match && scopeTip}
+      </div>
+      {scope !== 'note' && <div className={styles.paramTabStrip}>
+        <span role="tablist" aria-label={t('Parameter page')}>
+          {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={page === id} onClick={() => onTab(id)}>{t(label)}</button>)}
+        </span>
+        {!match && tip}
+      </div>}
     </div>
-    {scope !== 'note' && <div className={styles.paramTabStrip}>
-      <span role="tablist" aria-label={t('Parameter page')}>
-        {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={page === id} onClick={() => onTab(id)}>{t(label)}</button>)}
-      </span>
-      {!match && tip}
-    </div>}
     {scope !== 'note' && page === 'filters' && <div className={styles.controls}>
       {ranged('lpfRange', { label: msg('Low-pass'), value: { ...instrument.lpfRange, first: instrument.lpfRange?.first ?? effects.lpf ?? instrument.lpf, second: instrument.lpfRange?.second ?? effects.lpf ?? instrument.lpf, frequency: instrument.lpfRange?.frequency ?? 'note' }, min: 20, max: 20000, step: 10, monitorValue: monitorValues.lpf, formatValue: range => `${Number(range.first.toFixed(0))}–${Number(range.second.toFixed(0))}Hz`, formatSingleValue: value => `${Math.round(value)}Hz`, onChange: range => setRange('lpfRange', range) })}
       {knob('hpf', { label: msg('High-pass'), value: inSection && params.hpf !== undefined ? params.hpf : effects.hpf ?? instrument.hpf, min: 0, max: 20000, step: 10, unit: ' Hz', logarithmic: true, onChange: setHpf })}
