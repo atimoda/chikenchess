@@ -59,7 +59,6 @@ export function bindPlaygroundPlay(o: {
   /** Remote online chickens (world coords, vx/vy, species) */
   others: () => readonly { x: number; y: number; vx?: number; vy?: number; species?: BirdSpecies; state?: string }[]
   present?: (pid: number) => boolean
-  editing: () => boolean
 }) {
   const jumped = new Map<string, boolean>()
   const prevAir = new Map<string, { grounded: boolean; vy: number; cling: boolean; peakY: number; diveT: number }>()
@@ -79,7 +78,6 @@ export function bindPlaygroundPlay(o: {
       swingHints.clear()
       const engines = o.engines()
       const chicks = o.chicks?.() ?? []
-      const editing = o.editing()
 
       const actors: WorldActor[] = []
       const engMap = new Map<string, ChickenEngine>()
@@ -138,7 +136,7 @@ export function bindPlaygroundPlay(o: {
       }
 
       // Subtle jolt when anyone lands on or grabs a Trepa-trepa
-      if (!editing && newContact.size) {
+      if (newContact.size) {
         for (const m of monkeysSeen()) {
           for (const a of actors) {
             if (!newContact.has(a.id)) continue
@@ -150,7 +148,6 @@ export function bindPlaygroundPlay(o: {
       }
 
       const catapults = stepPlayground(dt, {
-        editing,
         present: o.present,
         riderWeight: who => {
           const colon = who.indexOf(':')
@@ -186,7 +183,7 @@ export function bindPlaygroundPlay(o: {
       })
 
       // Apply seesaw catapult launches to local engines & chicks
-      if (!editing && catapults.length) {
+      if (catapults.length) {
         for (const c of catapults) {
           const eng = engMap.get(c.id)
           if (eng) eng.launch(c.vx, c.vy)
@@ -196,7 +193,7 @@ export function bindPlaygroundPlay(o: {
       // Apply slide chute slope acceleration to local players and chicks
       const slideList = slidesSeen()
       for (const [id, eng] of engMap) {
-        if (editing || !slideList.length) { eng.setGame({ slideSlope: null }); continue }
+        if (!slideList.length) { eng.setGame({ slideSlope: null }); continue }
         const a = actors.find(x => x.id === id)
         let slope: { dir: 1 | -1; accel: number; maxSpeed?: number } | null = null
         if (a && a.grounded && a.state !== 'seat') {
@@ -221,7 +218,7 @@ export function bindPlaygroundPlay(o: {
           const pose = swingSeatPose(g.pivots[idx], g.barY, g.rope, g.seatHalf, seat.angle, seat.omega)
           // While upright and unoccupied, the seat is a walkable one-way moving platform;
           // while occupied or swung past ~70°, hide its platform segment so nobody snags upside down
-          if (!editing && !seat.rider && pose.upright) {
+          if (!seat.rider && pose.upright) {
             const ax = pose.ax - sw.box.x, ay = pose.ay - sw.box.y
             const bx = pose.bx - sw.box.x, by = pose.by - sw.box.y
             const line: [number, number][] = ax <= bx ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]]
@@ -288,7 +285,7 @@ export function bindPlaygroundPlay(o: {
       // Riding an Around the World Star Flyer double chair
       const flying = starFlyerRiddenBy(local)
       if (flying) {
-        const g = starFlyerGeometry(flying.box)
+        const g = starFlyerGeometry(flying.box, flying.box.params.chainLength)
         const steer = (a.right ? 1 : 0) - (a.left ? 1 : 0)
         const climb = (a.up ? 1 : 0) - (a.crouch ? 1 : 0)
         inputStarFlyer(local, { steer, climb, boost: a.run })
@@ -320,7 +317,6 @@ export function bindPlaygroundPlay(o: {
         return
       }
 
-      if (o.editing()) return
       const b = actorOf(local, eng)
       if (b.state === 'seat') return
 
@@ -337,7 +333,7 @@ export function bindPlaygroundPlay(o: {
         })
       }
       for (const sf of starFlyersSeen()) {
-        const g = starFlyerGeometry(sf.box)
+        const g = starFlyerGeometry(sf.box, sf.box.params.chainLength)
         const pairs = sf.box.params.pairs
         for (let pairIdx = 0; pairIdx < pairs; pairIdx++) {
           const s0 = pairIdx * 2, s1 = s0 + 1
@@ -374,7 +370,7 @@ export function bindPlaygroundPlay(o: {
       }
       const f = starFlyerRiddenBy(local)
       if (f) {
-        const g = starFlyerGeometry(f.box)
+        const g = starFlyerGeometry(f.box, f.box.params.chainLength)
         const crownVy = -g.travelPx * f.run.heightVel
         const pose = starFlyerChairPose(g, f.box.params.pairs, f.pairIndex, f.run.height, f.run.spin, f.run.omega, f.run.flare, crownVy)
         const slot = pose.slots[f.slot]
@@ -387,7 +383,7 @@ export function bindPlaygroundPlay(o: {
     camera(local: string): { zoomMult: number; focusX: number; lookDown: number; smooth: number } | null {
       const f = starFlyerRiddenBy(local)
       if (!f) return null
-      const g = starFlyerGeometry(f.box)
+      const g = starFlyerGeometry(f.box, f.box.params.chainLength)
       const pose = starFlyerChairPose(g, f.box.params.pairs, f.pairIndex, f.run.height, f.run.spin, f.run.omega, f.run.flare)
       return starFlyerCameraTarget(f.box.params, g, f.run.height, f.run.omega, pose.chairX)
     },

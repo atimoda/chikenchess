@@ -1151,7 +1151,6 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       chicks: () => [...(chicks?.current?.values() ?? [])],
       others: () => combat.netBodies,
       present: pid => { const info = getNetState().info; return !info || info.players.some(p => p.pid === pid) },
-      editing: () => editingRef.current,
     })
     const header = document.querySelector("main header")
     let drawnCamX = NaN, drawnCamY = NaN, drawnZoom = NaN, drawnW = NaN, drawnH = NaN

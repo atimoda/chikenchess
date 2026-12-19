@@ -256,6 +256,7 @@ export function StarFlyerFields({
         </StepSelect>
       </label>
       {range("pairs", t("Cadeiras duplas"), t("Quantidade de balanços duplos ao redor da coroa (2 lugares cada)."), v => `${v} (${v * 2})`)}
+      {range("chainLength", t("Altura das cordas"), t("Comprimento das correntes que suspendem as cadeiras a partir da coroa."), v => `${v} px`)}
       {range("spinSpeed", t("Velocidade do giro"), t("Velocidade angular do passeio (no Manual, Shift acelera 1,65×)."), v => `${v} °/s`)}
       {range("climbSpeed", t("Velocidade de subida"), t("Rapidez com que a coroa sobe e desce pela torre."), v => `${v} px/s`)}
       {flyer.mode === "auto" && range("boardDelay", t("Espera de embarque"), t("Segundos aguardando mais jogadores após o primeiro sentar."), v => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`)}
