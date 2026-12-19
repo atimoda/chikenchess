@@ -22,6 +22,7 @@ import { useOnline } from './online/online-provider'
 import { AboutReleaseDialog, type AboutTab } from './about-release-dialog'
 import styles from './world-map.module.css'
 import { ChickenGround, ChickenLayer, ChickenLimits, ChickenTouchToggle } from './chicken/chicken-layer'
+import { GlobeCombat } from './chicken/globe-combat'
 import { ChickenPortal, chickenPortalAvoid } from './chicken/chicken-portal'
 import type { ChickenEngine } from '@/lib/chicken/engine'
 import { ChickenControlsPanel } from './chicken/chicken-controls-panel'
@@ -40,7 +41,6 @@ interface WorldMapProps {
 
 
 
-const REALISTIC_GLOBE_KEY = 'chickenchess:globe-realistic'
 
 // Toggle icons: the neon outline globe and the realistic Earth. The button shows
 // the current look and, on hover, the look a click would switch to.
@@ -81,13 +81,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
   const onlineAvailability = useOnlineAvailability()
   const onlineAvailable = onlineAvailability === "available"
   const [realisticGlobe, setRealisticGlobe] = useState(false)
-  useEffect(() => {
-    try { setRealisticGlobe(localStorage.getItem(REALISTIC_GLOBE_KEY) === 'on') } catch { /* Storage blocked: keep the neon default. */ }
-  }, [])
-  const toggleRealisticGlobe = () => setRealisticGlobe(current => {
-    try { localStorage.setItem(REALISTIC_GLOBE_KEY, current ? 'off' : 'on') } catch { /* Storage blocked: the choice lasts this visit. */ }
-    return !current
-  })
+  const toggleRealisticGlobe = () => setRealisticGlobe(current => !current)
   const [createRoomRequest, setCreateRoomRequest] = useState<{ id: number; cityId: string } | null>(null)
   const createRoomSequence = useRef(0)
   const [unlockedCities, setUnlockedCities] = useState<string[]>([])
@@ -980,10 +974,9 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
     window.addEventListener("resize", checkMobile)
 
     // Logo Sequence:
-    // 0-3.0s: Hold
-    // 3.0s-6.5s: Zoom Out (Planet) + Logo/Slogan Shrink
-    // 3.5s-4.5s: Fade Out Big Logo + Fade Out Slogan
-    // 4.5s+: Slide In Header Logo
+    // 0-6.5s: Continuous Zoom Out from close surface (z=2.16) to 75% + Logo/Slogan Shrink
+    // 4.5s: Fade Out Big Logo + Fade Out Slogan
+    // 5.5s+: Slide In Header Logo
 
     const tFade = setTimeout(() => {
       setLogoPhase('fading')
@@ -1369,12 +1362,13 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
       </header>
 
       <AboutReleaseDialog open={showAbout} onOpenChange={setShowAbout} tab={aboutTab} onTabChange={setAboutTab} />
-      <ChickenControlsPanel open={showChickenControls} onOpenChange={setShowChickenControls} />
+      <ChickenControlsPanel open={showChickenControls} onOpenChange={setShowChickenControls} platform />
 
       {/* Player chicken: ground strip over the city list, behind the footer buttons; the chicken drops in once the globe settles */}
       <ChickenGround className="z-[65]" />
       <ChickenLimits className="z-[66]" />
       {showTitle && <ChickenLayer onEngine={setChickenEngine} touch={globeTouch} dropAvoid={chickenPortalAvoid} />}
+      {showTitle && <GlobeCombat engine={chickenEngine} />}
       {/* Electric portal to the Pátio, in the right corner of the ground */}
       {showTitle && <ChickenPortal engine={chickenEngine} modeSwitch characterSelect />}
 
@@ -1382,15 +1376,14 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
       <div className="absolute inset-0 z-[70] overflow-hidden pointer-events-none">
         
         {/* Bottom Right Info & Controls */}
-        <div 
-          data-chicken-platforms
+        <div
           className="fixed bottom-3 right-3 md:bottom-4 md:right-4 z-50 flex max-w-[calc(100vw-1.5rem)] md:max-w-[calc(100vw-2rem)] flex-wrap justify-end items-stretch gap-1.5 md:gap-2 pointer-events-auto">
-          {Object.values(openPopups).filter(popup => !popup.isClosing).length > 1 && <button type="button" onClick={closeAllPopups} className="inline-flex h-9 items-center rounded-md border border-white/50 bg-background/80 px-3 text-xs font-mono text-white/50 backdrop-blur-sm transition-colors hover:border-white hover:text-white">{t("Fechar tudo")}</button>}
+          {Object.values(openPopups).filter(popup => !popup.isClosing).length > 1 && <button type="button" data-chicken-platform data-chicken-id="map:close-all" onClick={closeAllPopups} className="inline-flex h-9 items-center rounded-md border border-white/50 bg-background/80 px-3 text-xs font-mono text-white/50 backdrop-blur-sm transition-colors hover:border-white hover:text-white">{t("Fechar tudo")}</button>}
           {/* Touch controls remain at the bottom independently of the online hub. */}
           <ChickenTouchToggle active={globeTouch} onToggle={toggleGlobeTouch} />
           {onOnlineMatch && <OnlineHub showMapRooms launcherContainer={onlineLauncherContainer} playerProfile={playerProfile} open={profileTabRequested || undefined} onOpenChange={open => { if (!open) setProfileTabRequested(false) }} initialTab={profileTabRequested ? 'profile' : undefined} onMatch={onOnlineMatch} inviteCode={inviteCode} createRequest={createRoomRequest} onCreateRequestHandled={id => setCreateRoomRequest(current => current?.id === id ? null : current)} />}
-          {!onOnlineMatch && <aside className={styles.creativeFallback}><Link href="/creative" className={styles.creativeFallbackButton}><Music2 aria-hidden="true" className="size-3.5" />{t("Creative Mode")}</Link></aside>}
-          {isAdminUser(online.user) && <Link href="/admin" className="inline-flex h-9 items-center rounded-md border border-primary/40 bg-background/80 px-3 text-xs font-mono text-primary backdrop-blur-sm transition-all hover:border-primary hover:bg-black/80 hover:text-white hover:shadow-[0_0_10px_var(--primary)]">Admin</Link>}
+          {!onOnlineMatch && <aside className={styles.creativeFallback}><Link href="/creative" data-chicken-platform data-chicken-id="map:creative-fallback" className={styles.creativeFallbackButton}><Music2 aria-hidden="true" className="size-3.5" />{t("Creative Mode")}</Link></aside>}
+          {isAdminUser(online.user) && <Link href="/admin" data-chicken-platform data-chicken-id="map:admin" className="inline-flex h-9 items-center rounded-md border border-primary/40 bg-background/80 px-3 text-xs font-mono text-primary backdrop-blur-sm transition-all hover:border-primary hover:bg-black/80 hover:text-white hover:shadow-[0_0_10px_var(--primary)]">Admin</Link>}
         </div>
       </div>
 

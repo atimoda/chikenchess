@@ -6,7 +6,7 @@ const { CHICKEN_PARAMS } = loadTs('lib/chicken/params.ts')
 const { CHICKEN_PARAM_META } = loadTs('lib/chicken/param-meta.ts')
 const { speciesParams } = loadTs('lib/chicken/species.ts')
 
-test('brooding on a grab she moves at the brooding walk\'s share of the climb, whatever Run says', () => {
+test('brooding and inverted crouching on a grab limit movement speed appropriately', () => {
   assert.equal(clingSpeedLimit(500, 0.4, false, false), 500)
   assert.equal(clingSpeedLimit(500, 0.4, false, true), 750)
   assert.equal(clingSpeedLimit(500, 0.4, true, false), 200)
@@ -14,22 +14,28 @@ test('brooding on a grab she moves at the brooding walk\'s share of the climb, w
   // a brooding walk of 0 keeps her still, as on the ground
   assert.equal(clingSpeedLimit(500, 0, true, true), 0)
   assert.equal(clingSpeedLimit(500, -1, true, false), 0)
+  // inverted crouch under a ceiling uses crouchSpeed and crouchRunSpeed
+  assert.equal(clingSpeedLimit(500, 0.4, false, false, true, 0.35, 1.6), 175)
+  assert.equal(clingSpeedLimit(500, 0.4, false, true, true, 0.35, 1.6), 280)
 })
 
-test('Brood wins over every other pose of the grab, on a wall and under a ceiling', () => {
+test('Brood wins over every other pose, and inverted crouch (Up while hanging) stays crouched even when walking', () => {
   // a wall
   assert.equal(clingAnim(false, 0, 500, false, false, false), 'cling')
   assert.equal(clingAnim(false, 300, 500, true, false, false), 'cling')
   assert.equal(clingAnim(false, 0, 500, false, false, true), 'brood')
   assert.equal(clingAnim(false, 200, 500, false, true, true), 'brood')
-  // hanging: as before without Brood
+  // hanging: Up crouches both still and moving; without Up she walks/runs/looks/idles
   assert.equal(clingAnim(true, 0, 500, false, false, false), 'idle')
   assert.equal(clingAnim(true, 0, 500, true, false, false), 'crouch')
+  assert.equal(clingAnim(true, 200, 500, true, false, false), 'crouch')
   assert.equal(clingAnim(true, 0, 500, false, true, false), 'lookUp')
   assert.equal(clingAnim(true, 300, 500, false, false, false), 'walk')
   assert.equal(clingAnim(true, 700, 500, false, false, false), 'run')
+  assert.equal(clingAnim(true, 450, 500, true, false, false, true), 'slide')
   assert.equal(clingAnim(true, 0, 500, true, true, true), 'brood')
   assert.equal(clingAnim(true, 200, 500, false, false, true), 'brood')
+  assert.equal(clingAnim(true, 450, 500, true, false, true, true), 'brood')
 })
 
 test('the wing beats of the shocking jump\'s charge in the air: 4/s for the chicken, 8/s for the chick, 0 to 15', () => {

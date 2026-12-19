@@ -11,10 +11,20 @@ const RECENT = [
     groups: [
       { title: 'Pátio · Parquinho', items: [
         'Novo brinquedo Star Flyer (réplica do Around the World Star Flyer de Edimburgo) no grupo Parquinho do Modo editor: torre treliçada gigante iluminada com luzes de Natal, estrela giratória no topo, plataforma de embarque com escadas, coroa que sobe e desce e cadeiras duplas (4 a 12 duplas, padrão 8 = 16 lugares) com Altura das cordas regulável (60 a 500 px) que abrem por força centrífuga em projeção 2.5D (padrão 760 × 1800 px, redimensionável).',
-        'Aperte Usar (E) perto de qualquer cadeira dupla com vaga livre para sentar lado a lado com outros jogadores locais ou online; Pular ejeta com a velocidade tangencial e o arremesso centrífugo do giro.',
+        'Aperte Usar (E) perto de qualquer cadeira dupla com vaga livre para sentar lado a lado com outros jogadores locais ou online; Pular arremessa em projeção usando o embalo e o giro do brinquedo, e Usar (E) também lança no embalo, um pouco mais suave. Com Hit-boxes ativado, as áreas de embarque do Star Flyer e do Balanço agora aparecem destacadas.',
         'Três modos de operação: Automático ao embarcar (com espera de embarque e tempo no topo), Sempre rodando e Manual (o piloto sobe/desce com Cima/Baixo, gira e inverte com Esquerda/Direita e usa Shift para boost, com Resposta manual ajustável). Esquerda e Direita acompanham o sentido horizontal da cadeira na tela: indo da esquerda para a direita, Direita acelera e Esquerda freia; na volta da direita para a esquerda, Esquerda acelera e Direita freia.',
         'Nos modos automáticos, o parâmetro Influência dos passageiros (padrão 15%) define o quanto cada passageiro acelera ou freia o giro; em Câmera no brinquedo, ajuste Zoom-out na altura, Acompanhar a cadeira, Vista panorâmica e Suavidade da câmera.',
         'Os brinquedos do Parquinho continuam rodando e interativos com o Modo editor aberto, para ajustar parâmetros e ver o resultado em tempo real.',
+        'No Escorregador, caminhar na direção da calha segurando Cima permite subir pelo próprio escorrega, com resistência contrária proporcional à inclinação desacelerando a subida.',
+      ] },
+      { title: 'Globo · Movimentação', items: [
+        'Agachar e Slide invertidos: pendurado de cabeça para baixo num teto, fio ou parte de baixo de plataforma, segurar Cima (W ou analógico para cima) agacha de cabeça para baixo tanto parado quanto andando, e apertar Cima correndo (ou agarrando o teto em velocidade) dispara o slide invertido pelo teto.',
+        'No globo, o colisor invisível acima de Lobbies públicos foi corrigido: o texto Lobbies públicos, os botões Criar lobby, Modo Criativo e cartões de salas agora têm colisor exato por cima e por baixo como plataformas, e cada título e cidade da lista de campanhas também virou plataforma escalável que solta o boneco em queda suave quando a lista rola.',
+        'O botão de voltar ao globo voltou ao início do cabeçalho do Pátio (abrindo a confirmação antes de sair), e a aba Vestiário no globo agora informa que fica disponível somente dentro do playground.',
+        'Toque duplo na bind de Edição (Alt/Option ou Cmd) agora também abre ou fecha o painel do Modo editor (docked), mantendo o toque simples para alternar a edição e o segurar como alternativa.',
+        'A animação de entrada do globo agora começa já em movimento de zoom-out desde o primeiro instante, partindo mais perto da superfície ao longo de 6,5 s contínuos até a distância inicial.',
+        'No globo, o boneco agora pode Bicar (Atirar / clique esquerdo sem arrastar) e dar Golpe melee com o botão direito (clique ou arraste), e os painéis/popups abertos (Lobbies, Amigos, Perfil, Vestiário, Sobre, Controles, popups de cidades e seus botões internos) também funcionam como plataformas escaláveis.',
+        'O globo sempre inicia no modo neon (sem trocar sozinho para realista), o cursor de arraste aparece apenas enquanto o globo está sendo arrastado e o botão do portal no globo agora mostra “Playground”.',
       ] },
       { title: 'Globo · Portal', items: [
         'Ao entrar no portal do globo, abre a seleção de personagem antes do Pátio: Classe (Chi, Pig, Ken ou Humano), Raça e Especialidade. Jogar segue para o Pátio com o boneco escolhido; Voltar devolve o boneco ao portal.',

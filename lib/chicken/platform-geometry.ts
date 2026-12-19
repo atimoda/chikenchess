@@ -25,7 +25,7 @@ export function setPlatformWorldOffset(world: Element, x: number, y: number) {
 
 export function chickenPlatformElements(now: number) {
   if (now - queriedAt > 200) {
-    elements = [...new Set(document.querySelectorAll('[data-chicken-platform], [data-chicken-platforms] > *'))]
+    elements = [...new Set(document.querySelectorAll('[data-chicken-platform], [data-chicken-platforms] > *, [data-chicken-panel] button, [data-chicken-panel] a'))]
     queriedAt = now; measuredAt = -Infinity
   }
   return elements
@@ -38,7 +38,10 @@ export function chickenPlatformRects(now: number) {
   const found = chickenPlatformElements(now)
   if (now === measuredAt) return measured
   measuredAt = now
-  measured = found.filter(el => el.isConnected).map(el => {
+  const clipRects = new Map<Element, DOMRect>()
+  const out: { el: Element; rect: PlatformRect; occlusion?: PlatformOcclusion }[] = []
+  for (const el of found) {
+    if (!el.isConnected) continue
     const h = el as HTMLElement, source = h.dataset.chickenWorldBox
     if (source) {
       const world = el.closest('[data-chicken-world]'), offset = world && offsets.get(world)
@@ -51,14 +54,31 @@ export function chickenPlatformRects(now: number) {
         const [x, y, width, height] = box.coords
         const left = x + offset.x, top = y + offset.y
         const clip = worldOcclusions.get(world)?.clip
-        return {
+        out.push({
           el, rect: { left, top, right: left + width, bottom: top + height, width, height },
           occlusion: clip ? { clip, depth: Number(h.dataset.chickenDepth ?? 0), x: offset.x, y: offset.y } : undefined,
-        }
+        })
+        continue
       }
     }
-    return { el, rect: el.getBoundingClientRect() }
-  })
+    if (h.dataset.chickenNoPlatform !== undefined) continue
+    const raw = el.getBoundingClientRect()
+    const explicit = h.dataset.chickenPlatform !== undefined || !!el.parentElement?.hasAttribute('data-chicken-platforms')
+    if (!explicit && (raw.width < 18 || raw.height < 16)) continue
+    const clipEl = el.parentElement?.closest('[data-chicken-clip]')
+    if (clipEl) {
+      let c = clipRects.get(clipEl)
+      if (!c) { c = clipEl.getBoundingClientRect(); clipRects.set(clipEl, c) }
+      if (raw.bottom <= c.top + 4 || raw.top >= c.bottom - 4 || raw.right <= c.left + 4 || raw.left >= c.right - 4) continue
+      const left = Math.max(raw.left, c.left), right = Math.min(raw.right, c.right)
+      const top = Math.max(raw.top, c.top), bottom = Math.min(raw.bottom, c.bottom)
+      if (right - left < 8 || bottom - top < 8) continue
+      out.push({ el, rect: { left, top, right, bottom, width: right - left, height: bottom - top } })
+      continue
+    }
+    out.push({ el, rect: raw })
+  }
+  measured = out
   return measured
 }
 

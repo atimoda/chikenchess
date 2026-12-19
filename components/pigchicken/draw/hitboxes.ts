@@ -4,7 +4,11 @@
 // box (what explosions and incoming notes hit). Thin rings: shots and notes in flight with their radius.
 // Green: each item on the floor (the circle the Golpe and the Bicada touch) and, dashed, each player's reach at her
 // feet for items (what is offered to Pegar). Orange: the Bicada's cone from the neck while the beak is out.
+// Magenta (dashed): Parquinho boarding/activation hit-boxes (Star Flyer double chairs and upright swing seats).
 import { PICKUP_HIT_R, pickupBox, type Combat } from "@/lib/pigchicken/combat"
+import { swingGeometry, swingSeatPose } from "@/lib/pigchicken/playground"
+import { starFlyersSeen, swingsSeen } from "@/lib/pigchicken/playground-store"
+import { STARFLYER_BOARD_R, starFlyerChairPose, starFlyerGeometry } from "@/lib/pigchicken/starflyer"
 
 export type HitboxPlayer = { id: string; shoulder: { x: number; y: number }; neck: { x: number; y: number }; feet: { x: number; y: number }; scale: number; angle?: number; box: { l: number; r: number; t: number; b: number } }
 
@@ -33,6 +37,41 @@ export function drawHitboxes(ctx: CanvasRenderingContext2D, combat: Combat, camX
     ctx.strokeRect(r.l, r.t, r.r - r.l, r.b - r.t)
   }
   ctx.setLineDash([])
+  // Parquinho activation hit-boxes (boarding reach for Star Flyer double chairs & upright swing seats)
+  ctx.lineWidth = 1.5
+  for (const sf of starFlyersSeen()) {
+    const g = starFlyerGeometry(sf.box, sf.box.params.chainLength)
+    const pairs = sf.box.params.pairs
+    for (let pairIdx = 0; pairIdx < pairs; pairIdx++) {
+      const hasFree = !sf.run.riders[pairIdx * 2] || !sf.run.riders[pairIdx * 2 + 1]
+      const pose = starFlyerChairPose(g, pairs, pairIdx, sf.run.height, sf.run.spin, sf.run.omega, sf.run.flare)
+      const cx = pose.chairX - camX, cy = pose.chairY + camY
+      ctx.strokeStyle = hasFree ? "#e066ff" : "rgba(224,102,255,0.35)"
+      ctx.fillStyle = hasFree ? "rgba(224,102,255,0.08)" : "rgba(224,102,255,0.02)"
+      ctx.setLineDash([4, 4])
+      ctx.beginPath(); ctx.arc(cx, cy, STARFLYER_BOARD_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.setLineDash([])
+      ctx.fillStyle = hasFree ? "#e066ff" : "rgba(224,102,255,0.4)"
+      for (const slot of pose.slots) {
+        ctx.beginPath(); ctx.arc(slot.x - camX, slot.y + camY, 2.5, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+  }
+  for (const sw of swingsSeen()) {
+    const g = swingGeometry(sw.box, sw.box.params.count)
+    sw.seats.forEach((seat, idx) => {
+      const pose = swingSeatPose(g.pivots[idx], g.barY, g.rope, g.seatHalf, seat.angle, seat.omega)
+      if (!pose.upright) return
+      const hasFree = !seat.rider
+      const halfX = g.seatHalf + 26
+      ctx.strokeStyle = hasFree ? "#e066ff" : "rgba(224,102,255,0.35)"
+      ctx.fillStyle = hasFree ? "rgba(224,102,255,0.08)" : "rgba(224,102,255,0.02)"
+      ctx.setLineDash([4, 4])
+      ctx.fillRect(pose.cx - halfX - camX, pose.cy - 42 + camY, halfX * 2, 96)
+      ctx.strokeRect(pose.cx - halfX - camX, pose.cy - 42 + camY, halfX * 2, 96)
+      ctx.setLineDash([])
+    })
+  }
   // shots and notes in flight
   ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 1
   for (const b of combat.bullets) { ctx.beginPath(); ctx.arc(b.x - camX, b.y + camY, Math.max(2, b.size), 0, Math.PI * 2); ctx.stroke() }

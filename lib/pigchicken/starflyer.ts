@@ -310,12 +310,25 @@ export function starFlyerChairPose(
   }
 }
 
-/** Launch velocity when pressing Pular from a Star Flyer chair (tangential speed + centrifugal outward sling + upward hop). */
+/** Boarding interaction radius around each Star Flyer double chair (world px). */
+export const STARFLYER_BOARD_R = 64
+
+/** Launch velocity when pressing Pular from a Star Flyer chair (tangential speed + centrifugal sling + upward hop). */
 export function starFlyerJumpVelocity(pose: StarFlyerChairPose, omega: number) {
-  const sling = Math.cos(pose.phi) * Math.min(260, Math.abs(omega) * 85)
+  const sling = Math.cos(pose.phi) * Math.min(340, Math.abs(omega) * 115)
+  const spinLift = Math.min(180, Math.abs(omega) * 55)
   return {
-    vx: Math.max(-1400, Math.min(1400, pose.vx * 1.12 + sling)),
-    vy: Math.max(-1150, Math.min(900, pose.vy - 310)),
+    vx: Math.max(-1500, Math.min(1500, pose.vx * 1.25 + sling)),
+    vy: Math.max(-1200, Math.min(800, pose.vy - 380 - spinLift)),
+  }
+}
+
+/** Gentler launch velocity when pressing Usar (E) from a Star Flyer chair (keeps momentum, softer than Pular). */
+export function starFlyerDismountVelocity(pose: StarFlyerChairPose, omega: number) {
+  const sling = Math.cos(pose.phi) * Math.min(200, Math.abs(omega) * 65)
+  return {
+    vx: Math.max(-1050, Math.min(1050, pose.vx * 0.72 + sling)),
+    vy: Math.max(-750, Math.min(600, pose.vy * 0.65 - 165)),
   }
 }
 

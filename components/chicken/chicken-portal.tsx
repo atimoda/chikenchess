@@ -230,7 +230,7 @@ export function chickenPortalAvoid(vw: number): [number, number][] {
 // its stacking in the world (a portal inside a house goes over the house drawn open)
 export type ChickenPortalWorld = { host: React.RefObject<HTMLElement | null>; x: number; groundY: number; d: number; z?: number; room?: string | null }
 
-export function ChickenPortal({ engine, href = "/patio", visible = true, world, label = msg("Enter playground?"), modeSwitch = false, id, actors, onEnter, enabled = true, instructionMode = 'hover', birth, closeAfterSpawn = false, holdOpen = false, startClosed = false, characterSelect = false }: {
+export function ChickenPortal({ engine, href = "/patio", visible = true, world, label = msg("Playground"), modeSwitch = false, id, actors, onEnter, enabled = true, instructionMode = 'hover', birth, closeAfterSpawn = false, holdOpen = false, startClosed = false, characterSelect = false }: {
   engine: ChickenEngine | null
   href?: string
   visible?: boolean

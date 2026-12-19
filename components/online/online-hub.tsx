@@ -568,7 +568,7 @@ function WardrobePane() {
   return <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-white/15 px-4 py-10 text-center">
     <Shirt aria-hidden="true" className="size-8 text-primary/70" />
     <p className="text-sm font-medium text-white/80">{t('Vestiário')}</p>
-    <p className="text-xs text-white/50">{t('Em breve: roupas e acessórios para a sua galinha.')}</p>
+    <p className="text-xs text-white/50">{t('Disponível somente dentro do playground')}</p>
   </div>
 }
 
@@ -1334,14 +1334,14 @@ export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChan
         </Button>
       </div>, launcherContainer
     )}
-    {showMapRooms && <aside aria-label={t('Games, public lobbies and Creative')} className={styles.mapRooms}>
+    {showMapRooms && <aside data-chicken-clip aria-label={t('Games, public lobbies and Creative')} className={styles.mapRooms}>
       {onlineAvailable && <>
       {runningGames.games.length > 0 && <section aria-labelledby="running-games-heading" className={styles.mapRoomList}>
-        <h2 id="running-games-heading" className={styles.mapRoomHeading}>{t('Games in progress')}</h2>
+        <h2 id="running-games-heading" className={styles.mapRoomHeading}><span data-chicken-platform data-chicken-id="map:running-heading" className="inline-block">{t('Games in progress')}</span></h2>
         {runningGames.games.map(game => {
           const city = getCityById(game.context_city_id)
           const isWaiting = game.turn !== game.color
-          return <button key={game.id} type="button" aria-label={t('Return to game against {name}', { name: game.opponent.display_name })} className={cn(styles.mapButton, styles.mapRoom, styles.mapRunningGame, isWaiting && styles.mapRoomWaiting)} onClick={() => { setOpen(false); onMatch(game.id) }}>
+          return <button key={game.id} type="button" data-chicken-platform data-chicken-id={`map:game:${game.id}`} aria-label={t('Return to game against {name}', { name: game.opponent.display_name })} className={cn(styles.mapButton, styles.mapRoom, styles.mapRunningGame, isWaiting && styles.mapRoomWaiting)} onClick={() => { setOpen(false); onMatch(game.id) }}>
             <span className="flex min-w-0 items-center justify-between gap-2">
               <span className="min-w-0 flex-1 py-1">
                 <span className="block break-words text-xs">{game.opponent.display_name}</span>
@@ -1355,19 +1355,21 @@ export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChan
           </button>
         })}
       </section>}
-      {runningGames.error && <div className="space-y-1 text-xs"><p role="alert" className="text-rose-200">{t('Não foi possível carregar suas partidas.')}</p><p className="break-words text-white/50">{runningGames.error}</p><button type="button" className={styles.mapButton} aria-busy={runningGames.retrying} disabled={runningGames.retrying} onClick={() => void runningGames.refresh()}>{runningGames.retrying ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : <RefreshCw aria-hidden="true" className="size-3.5" />}{runningGames.retrying ? t('Atualizando…') : t('Tentar novamente')}</button></div>}
+      {runningGames.error && <div className="space-y-1 text-xs"><p role="alert" className="text-rose-200">{t('Não foi possível carregar suas partidas.')}</p><p className="break-words text-white/50">{runningGames.error}</p><button type="button" data-chicken-platform data-chicken-id="map:retry" className={styles.mapButton} aria-busy={runningGames.retrying} disabled={runningGames.retrying} onClick={() => void runningGames.refresh()}>{runningGames.retrying ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : <RefreshCw aria-hidden="true" className="size-3.5" />}{runningGames.retrying ? t('Atualizando…') : t('Tentar novamente')}</button></div>}
       <section aria-labelledby="public-rooms-heading" className={styles.mapRoomList}>
         <h2 id="public-rooms-heading" className={styles.mapRoomHeading}>
-          <button type="button" className={styles.mapRoomHeadingButton} onClick={() => launch('rooms')}>
+          <button type="button" data-chicken-platform data-chicken-id="map:public-heading" className={styles.mapRoomHeadingButton} onClick={() => launch('rooms')}>
               {t('Public lobbies')}
           </button>
         </h2>
-        {mapLobbies.entries.length > 0 && <div className={styles.mapRoomList}>{mapLobbies.entries.slice(0, 5).map(entry => <button key={entry.code} type="button" aria-label={entry.code === mapLobbies.ownCode ? t('Abrir seu lobby') : t('Entrar na sala de {name}', { name: entry.creator_name })} className={cn(styles.mapButton, styles.mapRoom, styles.mapPublicRoom, entry.code === mapLobbies.ownCode && styles.mapOwnRoom)} disabled={entry.code !== mapLobbies.ownCode && Boolean(busy)} onClick={() => { if (entry.code === mapLobbies.ownCode) { setOpen(false); setLobbyOpen(true) } else { setTab('rooms'); setOpen(true); setShowDirectory(false); void roomAction('join', entry.code) } }}>
+        {mapLobbies.entries.length > 0 && <div className={styles.mapRoomList}>{mapLobbies.entries.slice(0, 5).map(entry => <button key={entry.code} type="button" data-chicken-platform data-chicken-id={`map:room:${entry.code}`} aria-label={entry.code === mapLobbies.ownCode ? t('Abrir seu lobby') : t('Entrar na sala de {name}', { name: entry.creator_name })} className={cn(styles.mapButton, styles.mapRoom, styles.mapPublicRoom, entry.code === mapLobbies.ownCode && styles.mapOwnRoom)} disabled={entry.code !== mapLobbies.ownCode && Boolean(busy)} onClick={() => { if (entry.code === mapLobbies.ownCode) { setOpen(false); setLobbyOpen(true) } else { setTab('rooms'); setOpen(true); setShowDirectory(false); void roomAction('join', entry.code) } }}>
           <span className="flex min-w-0 items-center justify-between gap-2"><span className="min-w-0 flex-1"><span className="block break-words">{entry.creator_name}</span><span className={entry.code === mapLobbies.ownCode ? 'block opacity-70' : 'block text-white/50'}>{t('1v1 casual')} · {entry.players}/2</span></span><LogIn aria-hidden="true" className="size-4 shrink-0" /></span>
         </button>)}</div>}
-        {mapLobbies.entries.length > 5 && <button type="button" className={styles.mapButton} onClick={() => launch('rooms')}>{t('Ver todas')}</button>}
+        {mapLobbies.entries.length > 5 && <button type="button" data-chicken-platform data-chicken-id="map:see-all" className={styles.mapButton} onClick={() => launch('rooms')}>{t('Ver todas')}</button>}
         {!mapLobbies.ownCode && <button
           type="button"
+          data-chicken-platform
+          data-chicken-id="map:create-lobby"
           className={cn(styles.mapButton, styles.mapCreateLobby)}
           disabled={Boolean(busy)}
           aria-busy={busy === 'create'}
@@ -1378,7 +1380,7 @@ export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChan
         {showMapRooms && !isOpen && !lobbyOpen && error && <p role="alert" className="text-xs text-rose-200">{error}</p>}
       </section>
       </>}
-      <Link href="/creative" className={cn(styles.mapButton, styles.mapCreative)}><Music2 aria-hidden="true" className="size-3.5" />{t('Creative Mode')}</Link>
+      <Link href="/creative" data-chicken-platform data-chicken-id="map:creative" className={cn(styles.mapButton, styles.mapCreative)}><Music2 aria-hidden="true" className="size-3.5" />{t('Creative Mode')}</Link>
     </aside>}
     <Dialog modal={false} open={isOpen} onOpenChange={setOpen}>
       {isOpen && <DialogContent floating closeOnInteractOutside className={cn('max-w-xl border-primary/30 bg-[#101713] text-[#dfe8df]', styles.responsiveContent)} closeLabel={t('Close online panel')}>

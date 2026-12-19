@@ -508,3 +508,92 @@ test('a sideways impulse in midair cannot skip over the sloping dome faces', t =
   assert.equal(st.vx, 0)
   assert.equal(st.angle, 0)
 })
+
+test('seated camera groundHeight shifts do not snap to ground, and launch from seat preserves airborne projection even with Jump held', t => {
+  const { engine, tick, key, groundY } = domeEngine(t, false)
+  const highY = groundY - 420
+  engine.setGame({ seat: { x: 450, y: highY, face: 1, keepJump: true } })
+  const seated = tick(2)
+  assert.equal(seated.y, highY)
+
+  // Moving camera updates groundHeight each frame while seated — must never snap feet back down to groundY
+  engine.setGroundHeight(10)
+  const stillHigh = engine.getMotionState()
+  assert.equal(stillHigh.y, highY, 'setGroundHeight while seated must not teleport feet to groundY')
+
+  // Pressing Jump to eject from an elevated seat must launch in an arc from seat position, not snap to ground or trigger an extra air-jump
+  key('jump', true)
+  engine.launch(620, -340, { x: 450, y: highY })
+  const air1 = tick(1)
+  assert.equal(air1.grounded, false)
+  assert.ok(air1.y < highY, `should rise from seat height (${air1.y} vs ${highY})`)
+  assert.ok(air1.vx > 500, `should preserve horizontal launch momentum (${air1.vx})`)
+  const air6 = tick(5)
+  assert.equal(air6.grounded, false)
+  assert.ok(air6.x > 450 + 35, `should travel horizontally through the air (${air6.x})`)
+  assert.ok(air6.y < groundY - 250, `should stay airborne high above ground (${air6.y} vs ${groundY})`)
+})
+
+test('slide chute: holding Up climbs uphill against opposing resistance, while pushing uphill without Up still slides downhill', t => {
+  const { engine, tick, key, groundY } = domeEngine(t, false)
+  // Measure flat walk speed left
+  engine.placeAt(600, groundY, -1)
+  key('left', true)
+  const flat = tick(25)
+  const flatSpeed = Math.abs(flat.vx)
+  assert.ok(flatSpeed > 150, `baseline flat walk speed should be substantial (${flatSpeed})`)
+
+  // On a slide sloping down to the right (dir = +1): holding Left + Up climbs left, slowed by opposing slope resistance
+  engine.placeAt(600, groundY, -1)
+  engine.setGame({ slideSlope: { dir: 1, accel: 900, maxSpeed: 760, slope: 0.9 } })
+  key('up', true)
+  const climb = tick(25)
+  assert.ok(climb.vx < -40, `holding Up + Left should climb uphill (${climb.vx})`)
+  assert.ok(Math.abs(climb.vx) < flatSpeed * 0.72, `opposing slope force should noticeably slow uphill climb (${Math.abs(climb.vx)} vs ${flatSpeed})`)
+
+  // Releasing Up while still holding Left lets the slippery chute pull back downhill (+X)
+  key('up', false)
+  const slip = tick(35)
+  assert.ok(slip.vx > 20, `without Up, chute gravity should pull back downhill (${slip.vx})`)
+})
+
+test('inverted crouch: hanging upside down under the ceiling, Up crouches both still and while walking at crouch speed', t => {
+  const { engine, tick, key, groundY } = domeEngine(t, false)
+  engine.placeAt(500, groundY, 1)
+  // Launch upward holding Up to grab the top ceiling upside-down
+  key('up', true)
+  engine.launch(0, -2400)
+  let st = tick(1)
+  for (let i = 0; i < 60 && Math.abs(st.angle) < 2.5; i++) st = tick(1)
+  st = tick(2)
+  assert.ok(Math.abs(st.angle) > 2.5, `should be hanging upside-down on ceiling (angle=${st.angle})`)
+  assert.equal(st.networkAnimation, 'crouch', 'holding Up while hanging still should enter inverted crouch')
+
+  // Walk right while still holding Up: stays crouched and moves slower than normal ceiling walk
+  key('right', true)
+  const crouchWalk = tick(20)
+  assert.equal(crouchWalk.networkAnimation, 'crouch', 'walking upside-down with Up held must stay in crouch pose')
+  const crouchSpeed = Math.abs(crouchWalk.vx)
+  assert.ok(crouchSpeed > 30, `inverted crouch walk should still move (${crouchSpeed})`)
+
+  // Release Up while walking right: switches to walk and speeds up
+  key('up', false)
+  const normalWalk = tick(20)
+  assert.equal(normalWalk.networkAnimation, 'walk')
+  assert.ok(Math.abs(normalWalk.vx) > crouchSpeed * 1.6, `normal ceiling walk (${Math.abs(normalWalk.vx)}) should be faster than inverted crouch (${crouchSpeed})`)
+
+  // Run upside-down on the ceiling, then press Up to invoke inverted slide
+  key('run', true)
+  const running = tick(20)
+  assert.equal(running.networkAnimation, 'run')
+  key('up', true)
+  const sliding = tick(2)
+  assert.equal(sliding.networkAnimation, 'slide', 'pressing Up while running upside-down must trigger inverted slide')
+  assert.ok(Math.abs(sliding.vx) > crouchSpeed * 1.5, 'inverted slide preserves run momentum while gliding')
+
+  // Turning back mid-inverted-slide kicks off in the opposite direction and exits slide
+  key('right', false); key('left', true)
+  const turned = tick(2)
+  assert.notEqual(turned.networkAnimation, 'slide', 'reversing direction exits inverted slide')
+  assert.ok(turned.vx * sliding.vx < 0, 'slide turn kicks off in the opposite direction along the ceiling')
+})

@@ -14,7 +14,8 @@ import {
   standingOnSwingSeat, swingGeometry, swingJumpVelocity, swingSeatPose,
 } from "@/lib/pigchicken/playground"
 import {
-  starFlyerCameraTarget, starFlyerChairPose, starFlyerGeometry, starFlyerJumpVelocity,
+  STARFLYER_BOARD_R, starFlyerCameraTarget, starFlyerChairPose, starFlyerDismountVelocity,
+  starFlyerGeometry, starFlyerJumpVelocity,
 } from "@/lib/pigchicken/starflyer"
 import {
   getOffStarFlyer, getOffSwing, getOnStarFlyer, getOnSwing, inputStarFlyer, joltMonkeyBars, monkeysSeen,
@@ -195,7 +196,7 @@ export function bindPlaygroundPlay(o: {
       for (const [id, eng] of engMap) {
         if (!slideList.length) { eng.setGame({ slideSlope: null }); continue }
         const a = actors.find(x => x.id === id)
-        let slope: { dir: 1 | -1; accel: number; maxSpeed?: number } | null = null
+        let slope: { dir: 1 | -1; accel: number; maxSpeed?: number; slope?: number } | null = null
         if (a && a.grounded && a.state !== 'seat') {
           for (const sl of slideList) {
             const hit = slideChuteSlopeAt(sl, sl.params.flip, a)
@@ -261,9 +262,9 @@ export function bindPlaygroundPlay(o: {
         if (a.jump && !was) {
           const left = getOffSwing(local)
           if (left) {
+            const p = swingSeatPose(g.pivots[left.index], g.barY, g.rope, g.seatHalf, left.angle, left.omega)
             const v = swingJumpVelocity(g.rope, left.angle, left.omega)
-            eng.setGame({ seat: null })
-            eng.launch(v.vx, v.vy)
+            eng.launch(v.vx, v.vy, { x: p.footX - liveCamera.x, y: p.footY + liveCamera.y })
           }
           take()
           return
@@ -272,8 +273,7 @@ export function bindPlaygroundPlay(o: {
           const left = getOffSwing(local)
           if (left) {
             const p = swingSeatPose(g.pivots[left.index], g.barY, g.rope, g.seatHalf, left.angle, left.omega)
-            eng.setGame({ seat: null })
-            eng.launch(p.vx * 0.45, Math.min(-80, p.vy * 0.45))
+            eng.launch(p.vx * 0.65, Math.min(-150, p.vy * 0.65 - 70), { x: p.footX - liveCamera.x, y: p.footY + liveCamera.y })
           }
           take()
           return
@@ -295,9 +295,9 @@ export function bindPlaygroundPlay(o: {
           if (left) {
             const crownVy = -g.travelPx * left.heightVel
             const pose = starFlyerChairPose(g, left.box.params.pairs, left.pairIndex, left.height, left.spin, left.omega, left.flare, crownVy)
+            const slot = pose.slots[left.slot]
             const v = starFlyerJumpVelocity(pose, left.omega)
-            eng.setGame({ seat: null })
-            eng.launch(v.vx, v.vy)
+            eng.launch(v.vx, v.vy, { x: slot.x - liveCamera.x, y: slot.y + liveCamera.y })
           }
           take()
           return
@@ -307,8 +307,9 @@ export function bindPlaygroundPlay(o: {
           if (left) {
             const crownVy = -g.travelPx * left.heightVel
             const pose = starFlyerChairPose(g, left.box.params.pairs, left.pairIndex, left.height, left.spin, left.omega, left.flare, crownVy)
-            eng.setGame({ seat: null })
-            eng.launch(pose.vx * 0.35, Math.min(-60, pose.vy * 0.35))
+            const slot = pose.slots[left.slot]
+            const v = starFlyerDismountVelocity(pose, left.omega)
+            eng.launch(v.vx, v.vy, { x: slot.x - liveCamera.x, y: slot.y + liveCamera.y })
           }
           take()
           return
@@ -341,7 +342,7 @@ export function bindPlaygroundPlay(o: {
           if (freeSlot < 0) continue
           const pose = starFlyerChairPose(g, pairs, pairIdx, sf.run.height, sf.run.spin, sf.run.omega, sf.run.flare)
           const d = Math.hypot(b.x - pose.chairX, b.y - pose.chairY)
-          if (d > 64) continue
+          if (d > STARFLYER_BOARD_R) continue
           // Slight preference for front-facing chairs when several overlap near the boarding deck
           const score = d - (pose.inFront ? 8 : 0)
           if (!best || score < best.dist) {

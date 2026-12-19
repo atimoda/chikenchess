@@ -479,4 +479,12 @@ test('playground live editing: updating Star Flyer params preserves active ride 
   const wBefore = after.run.omega
   for (let i = 0; i < 60 * 2; i++) St.stepPlayground(1 / 60, { swingWalkers: () => [], seesawRiders: () => [] })
   assert.ok(St.starFlyersSeen()[0].run.omega > wBefore + 0.5, 'live spinSpeed increase speeds up the running ride')
+
+  // Jump launch throws stronger than Usar (E) dismount, both carrying the ride's momentum
+  const g = Sf.starFlyerGeometry(sfBox, 240)
+  const pose = Sf.starFlyerChairPose(g, 8, 0, 1, -Math.PI / 2, 2.2, Sf.targetStarFlyerFlare(2.2, g.chainLen))
+  const vJump = Sf.starFlyerJumpVelocity(pose, 2.2)
+  const vUse = Sf.starFlyerDismountVelocity(pose, 2.2)
+  assert.ok(vJump.vx > vUse.vx && vUse.vx > 200, `Jump should throw farther horizontally than E (${vJump.vx} vs ${vUse.vx})`)
+  assert.ok(vJump.vy < vUse.vy && vUse.vy < -100, `Jump should throw higher than E (${vJump.vy} vs ${vUse.vy})`)
 })

@@ -80,7 +80,7 @@ const TOUCH_MODES: { value: ChickenTouchMode; label: string }[] = [
 ]
 
 // editLayout: shows the button that moves the on-screen controls (the Pátio, where every control exists)
-export function ChickenControlsPanel({ open, onOpenChange, editLayout = false }: { open: boolean; onOpenChange: (open: boolean) => void; editLayout?: boolean }) {
+export function ChickenControlsPanel({ open, onOpenChange, editLayout = false, platform = false }: { open: boolean; onOpenChange: (open: boolean) => void; editLayout?: boolean; platform?: boolean }) {
   const tr = useT()
   const [controls, setControls] = useState<ChickenControls>(defaultChickenControls)
   const [listen, setListen] = useState<Listen>(null)
@@ -348,6 +348,9 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false }:
   return (
     <FloatingPanel
       id="chicken-controls" role="dialog" aria-label={tr("Controles")}
+      data-chicken-platform={platform ? "" : undefined}
+      data-chicken-panel={platform ? "" : undefined}
+      data-chicken-clip={platform ? "" : undefined}
       initial={(vw, vh) => { const w = Math.min(1040, vw - 32); return { x: (vw - w) / 2, y: 16, w, h: Math.min(820, vh - 32) } }}
       minW={300} className="rounded-lg border border-primary/30 bg-[#101713] text-[#dfe8df] shadow-lg"
     >

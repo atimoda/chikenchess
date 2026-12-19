@@ -503,8 +503,9 @@ export function slideGeometry(w: number, h: number, flip: boolean): SlideGeometr
 
   const stairBotX = 0.05, stairTopX = 0.27, topY = 0.21
   const platEndX = 0.41
-  const chuteEndX = 0.96, chuteEndY = 0.93
-  // Keep stair floor bottom well above `h - 4` so engine.ts never drops it against groundY
+  const chuteEndX = 0.96
+  // Keep stair and chute bottoms above `h - 4` (never clipped against groundY) and close enough to ground to step onto with Up
+  const chuteEndY = Math.min(h - 10, Math.max(h * 0.94, h - 15))
   const stairBotY = Math.min(h * 0.94, h - 10)
 
   const stairs: [number, number][] = [[mx(stairBotX), stairBotY], [mx(stairTopX), my(topY)]]
@@ -520,8 +521,8 @@ export function slideGeometry(w: number, h: number, flip: boolean): SlideGeometr
     const t = i / segs
     const nx = platEndX + (chuteEndX - platEndX) * t
     // Concave curve: drops briskly from the top, then levels smoothly near the bottom
-    const ny = topY + (chuteEndY - topY) * (1 - Math.pow(1 - t, 1.85))
-    chute.push([mx(nx), my(ny)])
+    const y = my(topY) + (chuteEndY - my(topY)) * (1 - Math.pow(1 - t, 1.85))
+    chute.push([mx(nx), y])
   }
 
   const steps: { x1: number; x2: number; y: number }[] = []
@@ -579,7 +580,7 @@ export function slideChuteSlopeAt(b: Box, flip: boolean, body: { x: number; y: n
     const wBoost = 0.92 + 0.08 * Math.pow(Math.max(4, body.weight) / 20, 0.35)
     const dir: 1 | -1 = flip ? -1 : 1
     const accel = Math.max(240, Math.min(1100, 420 + slope * 620)) * wBoost
-    return { dir, accel, maxSpeed: 760 * wBoost }
+    return { dir, accel, maxSpeed: 760 * wBoost, slope }
   }
   return null
 }

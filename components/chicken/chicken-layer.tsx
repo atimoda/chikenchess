@@ -120,6 +120,8 @@ export function ChickenTouchToggle({ active, onToggle, className = "" }: { activ
   return (
     <button
       type="button"
+      data-chicken-platform
+      data-chicken-id="map:touch-toggle"
       aria-label={label}
       aria-pressed={active}
       title={label}

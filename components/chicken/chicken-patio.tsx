@@ -17,6 +17,7 @@ import { variantClass } from "@/lib/chicken/beast-art"
 import Link from "next/link"
 import dynamic from "next/dynamic"
 import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Pencil, Piano, Save, SlidersHorizontal, Sun, Swords, Undo2, User, X } from "lucide-react"
+import { GlobeGridIcon } from "@/components/game-presentation"
 import { useOnline } from "@/components/online/online-provider"
 import { isAdminUser } from "@/lib/admin/access"
 import {
@@ -728,24 +729,43 @@ export function ChickenPatio() {
   }
   const panelRef = useRef(togglePanel)
   panelRef.current = togglePanel
+  // Double-tap of the Edição bind: reverts the 1st tap's switch flip and toggles the panel (same result as holding).
+  const togglePanelDouble = () => {
+    if (!access.canEdit) { setEditHint(true); return }
+    setEditHint(false)
+    keepEditing.current = true
+    setEditActive(v => !v)
+    setEditorOn(v => !v)
+  }
+  const doublePanelRef = useRef(togglePanelDouble)
+  doublePanelRef.current = togglePanelDouble
   // the Edição bind (Controles; Alt and Cmd by default) turns the editing switch on and off with a tap: the key
-  // pressed and let go with nothing else in between, so Cmd+Z and Alt+click keep working. Held for 0.75 s, it shows
-  // or hides the editor's panel instead (when the time is up, without waiting for the key to go up).
+  // pressed and let go with nothing else in between, so Cmd+Z and Alt+click keep working. Held for 0.75 s, or
+  // double-tapped within 320 ms, it shows or hides the editor's panel instead (keeping the editing switch as it was).
   useEffect(() => {
-    let pending: string | null = null, hold = 0
+    const DOUBLE_MS = 320
+    let pending: string | null = null, hold = 0, isDouble = false
+    let lastTap: { code: string; at: number } | null = null
     const stop = () => { window.clearTimeout(hold); hold = 0 }
     const onDown = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
-      if (ghostSessionRef.current || isChickenControlsListening() || e.repeat || (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable))) { pending = null; return }
+      if (ghostSessionRef.current || isChickenControlsListening() || e.repeat || (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable))) { pending = null; isDouble = false; lastTap = null; return }
       const c = loadChickenControls(), tok = `Key:${e.code}`
       pending = c.keys.editMode.includes(tok) || c.keys2.editMode.includes(tok) ? e.code : null
       stop()
-      if (!pending) return
+      if (!pending) { isDouble = false; lastTap = null; return }
       if (pending.startsWith("Alt")) e.preventDefault()
-      hold = window.setTimeout(() => { hold = 0; pending = null; panelRef.current() }, 750)
+      isDouble = !!lastTap && lastTap.code === pending && performance.now() - lastTap.at <= DOUBLE_MS
+      hold = window.setTimeout(() => { hold = 0; pending = null; isDouble = false; lastTap = null; panelRef.current() }, 750)
     }
-    const onUp = (e: KeyboardEvent) => { if (pending && e.code === pending) { pending = null; stop(); editingRef.current() } }
-    const reset = () => { pending = null; stop() }
+    const onUp = (e: KeyboardEvent) => {
+      if (!pending || e.code !== pending) return
+      const code = pending, dbl = isDouble
+      pending = null; isDouble = false; stop()
+      if (dbl) { lastTap = null; doublePanelRef.current() }
+      else { lastTap = { code, at: performance.now() }; editingRef.current() }
+    }
+    const reset = () => { pending = null; isDouble = false; lastTap = null; stop() }
     window.addEventListener("keydown", onDown)
     window.addEventListener("keyup", onUp)
     window.addEventListener("pointerdown", reset, true)
@@ -1126,10 +1146,21 @@ export function ChickenPatio() {
       <div aria-hidden="true" data-chicken-ignore className={cn("absolute inset-x-0 top-0 z-[120] h-14", !dock.top && "mobile:h-11")} style={headerTop} />
       <header className={cn("pointer-events-none @container absolute inset-x-0 top-0 z-[206] flex items-center gap-(--header-gap) bg-transparent px-4 py-2.5 [--header-gap:0.5rem] mobile:p-1 mobile:[--header-gap:0.25rem] [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] [&>*]:pointer-events-auto", dock.top > 0 && "h-14 bg-[#05060c]")} style={{ "--city-neon": "var(--primary)", ...headerTop } as React.CSSProperties}>
         {/* on a phone or tablet (the mobile variant) the buttons are 4px apart, and 4px from the screen's edges */}
-        {/* on a wide screen (the header's own width, so the docked Modo editor counts) two groups: left (Lobby,
+        {/* on a wide screen (the header's own width, so the docked Modo editor counts) two groups: left (Globo, Lobby,
             Playgrounds, Salvar, Editar, título) and right (Chat, Catálogo to Tela cheia) */}
         <div className="contents pointer-events-none! [&>*]:pointer-events-auto @min-[1100px]:flex @min-[1100px]:min-w-0 @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:gap-(--header-gap)">
-        {/* the lobby switcher and the players, first on the left */}
+        <button
+          type="button"
+          aria-label={t("Voltar ao globo")}
+          aria-haspopup="dialog"
+          aria-expanded={globeAsk}
+          title={t("Voltar ao globo")}
+          onClick={() => setGlobeAsk(v => !v)}
+          className={cn("patio-header-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", globeAsk ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}
+        >
+          <GlobeGridIcon maskId="patio-header" className="h-4 w-4" />
+        </button>
+        {/* the lobby switcher and the players */}
         <LobbySwitcher mode={lobby?.mode ?? "local"} status={net.status} browsers={net.info?.players.length ?? 0} roomId={net.info?.roomId ?? null} players={playersHere} open={hubTab === "lobby"} onToggle={() => { if (hubTab === "lobby") closeHub(); else setHubTab("lobby") }} onStatus={setToast} onSwitch={target => {
           // the other lobby's Pátio opens, and its room is the one joined
           setRoomInUrl(target.roomId)

@@ -87,6 +87,11 @@ interface GlobeProps {
 
 const GLOBE_RADIUS = 2
 const PIN_RADIUS = .04
+// Intro zoom-out starts close to the globe surface (safely outside GLOBE_RADIUS + near plane + pins)
+// and zooms out continuously from t = 0 across the full 6.5 s (former 3.0 s hold + 3.5 s zoom) to 75% zoom.
+const INTRO_START_Z = 2.16
+const INTRO_END_Z = 5 / 0.75
+const INTRO_DURATION = 6.5
 const CAMERA_NEAR = .1
 const SUN_POSITION: [number, number, number] = [-6.2, 3.3, -10]
 
@@ -925,34 +930,19 @@ const GlobeContent = ({
         
     }
 
-    // Initial Zoom Out (Wait 3s, then zoom for 3.5s)
-    if (time > 3.0 && time < 6.5) {
-       // Lerp camera position or scale
-       // We want "start occupying full screen" -> Zoom out
-       // Start at z=2.5 (very close), End at z=5 (default)
-       const progress = Math.min(Math.max((time - 3.0) / 3.5, 0), 1) 
-       // Ease out cubic
-       const ease = 1 - Math.pow(1 - progress, 3)
-       
-       const startZ = 2.5
-       const endZ = 5 / 0.75 // Target 75% zoom (Distance ~6.66)
-       
-       camera.position.z = MathUtils.lerp(startZ, endZ, ease)
-       onIntroZoomScaleChange?.(startZ / camera.position.length())
-       
-       if (progress >= 1 && !introZoomComplete) {
+    // Initial Zoom Out: starts moving immediately at t = 0 over the full 6.5 s (no static hold)
+    if (!introZoomComplete) {
+       const progress = Math.min(Math.max(time / INTRO_DURATION, 0), 1)
+       const ease = 1 - Math.pow(1 - progress, 1.5)
+       camera.position.z = INTRO_START_Z * Math.pow(INTRO_END_Z / INTRO_START_Z, ease)
+       onIntroZoomScaleChange?.(INTRO_START_Z / camera.position.length())
+
+       if (progress >= 1) {
+           camera.position.z = INTRO_END_Z
+           onIntroZoomScaleChange?.(INTRO_START_Z / INTRO_END_Z)
            setIntroZoomComplete(true)
            lastInteractionTime.current = Date.now() - 4000 // Start standby immediately
        }
-    } else if (time >= 6.5 && !introZoomComplete) {
-        // Ensure we finish
-        camera.position.z = 5 / 0.75
-        onIntroZoomScaleChange?.(2.5 / camera.position.length())
-        setIntroZoomComplete(true)
-        lastInteractionTime.current = Date.now() - 4000 // Start standby immediately
-    } else if (time <= 3.0) {
-        // Hold start position
-        camera.position.z = 2.5
     }
 
     // Standby Logic
@@ -1161,8 +1151,8 @@ const GlobeContent = ({
     const controls = controlsRef.current
     if (controls) {
         const start = () => { isInteracting.current = true; setTargetCameraPos(null); handleInteraction() }
-        const end = () => { isInteracting.current = false; handleInteraction() }
-        const change = () => { if (isInteracting.current) handleInteraction() }
+        const end = () => { isInteracting.current = false; gl.domElement.style.cursor = ''; handleInteraction() }
+        const change = () => { if (isInteracting.current) { gl.domElement.style.cursor = 'grabbing'; handleInteraction() } }
         controls.addEventListener('start', start)
         controls.addEventListener('end', end)
         controls.addEventListener('change', change)
@@ -1212,17 +1202,11 @@ const GlobeContent = ({
           </Sphere>
 
           {/* Ambient fill preserves the night silhouette; direct light comes only from the sun. */}
-          <Sphere 
-            args={[GLOBE_RADIUS, 64, 64]} 
+          <Sphere
+            args={[GLOBE_RADIUS, 64, 64]}
             onPointerDown={() => {
-                gl.domElement.style.cursor = 'grabbing'
                 handleInteraction()
             }}
-            onPointerUp={() => {
-                gl.domElement.style.cursor = 'grab'
-            }}
-            onPointerOver={() => { gl.domElement.style.cursor = 'grab' }}
-            onPointerOut={() => { gl.domElement.style.cursor = '' }}
           >
             <meshStandardMaterial 
                 color="#18332c"
@@ -1237,7 +1221,7 @@ const GlobeContent = ({
           <GlobeGeography realisticMixRef={realisticMix} />
 
           {realisticLoaded && <Suspense fallback={null}>
-            <RealisticEarth radius={GLOBE_RADIUS} sunPosition={SUN_POSITION} target={realistic && introZoomComplete} mixRef={realisticMix} constrained={constrained} />
+            <RealisticEarth radius={GLOBE_RADIUS} sunPosition={SUN_POSITION} target={realistic} mixRef={realisticMix} constrained={constrained} />
           </Suspense>}
 
           {cities.map((city) => {
@@ -1453,7 +1437,7 @@ function GlobeFrames() {
 export const GlobeComponent = (props: GlobeProps) => {
     const constrained = useReducedGraphics()
     return (
-        <Canvas frameloop="never" camera={{ position: [0, 0, 2.5], fov: 45 }} dpr={constrained ? 1 : [1, 1.5]} gl={{ alpha: true, powerPreference: 'high-performance' }} className="w-full h-full">
+        <Canvas frameloop="never" camera={{ position: [0, 0, INTRO_START_Z], fov: 45 }} dpr={constrained ? 1 : [1, 1.5]} gl={{ alpha: true, powerPreference: 'high-performance' }} className="w-full h-full">
             <GlobeFrames />
             <Suspense fallback={null}>
                 <GlobeContent {...props} constrained={constrained} />

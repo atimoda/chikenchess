@@ -19,7 +19,7 @@ export function DialogContent({ children, className, closeLabel, mobileViewportS
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
   const drag = useRef<{ pointerId: number; startX: number; startY: number; offsetX: number; offsetY: number; left: number; right: number; top: number; bottom: number } | null>(null)
-  const content = <Primitive.Content className={cn('fixed z-[130] grid w-[calc(100%-2rem)] max-w-lg gap-5 rounded-lg border p-6 shadow-lg', floating ? styles.floatingContent : mobileViewportScroll ? 'sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2' : 'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2', !floating && mobileViewportScroll && styles.mobileContent, className)} {...props}
+  const content = <Primitive.Content data-chicken-platform data-chicken-panel data-chicken-clip className={cn('fixed z-[130] grid w-[calc(100%-2rem)] max-w-lg gap-5 rounded-lg border p-6 shadow-lg', floating ? styles.floatingContent : mobileViewportScroll ? 'sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2' : 'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2', !floating && mobileViewportScroll && styles.mobileContent, className)} {...props}
       style={floating ? { ...props.style, transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0)` } : props.style}
       data-dragging={floating && dragging ? 'true' : undefined}
       onPointerDown={floating ? (event) => {

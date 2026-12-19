@@ -47,7 +47,7 @@ export type ChickenState = { x: number; y: number; angle: number; shoulder: { x:
 // accelMult scales her acceleration; accelPower > 1 eases each start (1 linear, 3 "ease-super-in": slow, then fast),
 // reaching full speed in accelRamp seconds; buddha / fizz are how many doses of each consumable look she has
 // (the Pátio): they stack up (more glow, more bubbles) and show together
-export type ChickenGame = { gameMode?: boolean; throwHeld?: boolean; throwCharging?: boolean; aimFace?: number | null; lookAngle?: number | null; speedMult?: number; accelMult?: number; accelPower?: number; accelRamp?: number; buddha?: number; fizz?: number; seat?: ChickenSeat | null; slideSlope?: { dir: 1 | -1; accel: number; maxSpeed?: number } | null }
+export type ChickenGame = { gameMode?: boolean; throwHeld?: boolean; throwCharging?: boolean; aimFace?: number | null; lookAngle?: number | null; speedMult?: number; accelMult?: number; accelPower?: number; accelRamp?: number; buddha?: number; fizz?: number; seat?: ChickenSeat | null; slideSlope?: { dir: 1 | -1; accel: number; maxSpeed?: number; slope?: number } | null }
 // Sitting at a fixed instrument (the Pátio's Harpa: lib/pigchicken/fixed-instruments.ts) or a playground swing:
 // her feet stay at (x, y) on the screen, she faces `face` and no movement input counts, in the seated pose. Pular,
 // a blast or being dragged gets her up: takeSeatLeft() says so once, for the game to free the seat. keepJump: Pular
@@ -197,7 +197,7 @@ export type ChickenEngine = {
   // (the Quadro de lousa's ghost starting its move again)
   placeAt: (x: number, y: number, face?: 1 | -1) => void
   // launches her into the air with exact velocity (vx, vy), ignoring knockbackTaken (swing jump, seesaw catapult)
-  launch: (vx: number, vy: number) => void
+  launch: (vx: number, vy: number, from?: { x: number; y: number }) => void
   // the key she carries for the hard walls that lead to another room (`data-chicken-cross="<key>,<reach>[,<skip>]"`,
   // the Grade de blocos): Brood + Jump on one of them takes her through only while the keys match
   setCrossKey: (key: string | null) => void
@@ -592,7 +592,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // Interactive pose overlays use rig units. Movement demos keep the real stride
     // relative to the size of the character and normalize only the rendered drawing.
     if (opts.rigPreview) R.scale = opts.rigPreview === 'motion' ? Math.max(.01, R.scale) : 1
-    if (S.grounded && !S.plat && !S.cl) S.y = groundY
+    if (S.grounded && !S.plat && !S.cl && !game.seat) S.y = groundY
     // The Pátio supplies world walls. Resizing its viewport must keep an off-screen player in their world position.
     // While clinging, S.x is a distance along the surface.
     if (!S.cl && !opts.rigPreview && !bounds) S.x = clamp(S.x, 40 * R.scale, W - 40 * R.scale)
@@ -884,7 +884,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       }
     }
     // grabbed, Brood broods on the surface (cling-brood.ts); only Down/Crouch is the way down
-    if (S.cl) { S.shockRise = false; clingStep(dt, dir, U, C, jumpPressed, RUN, against, Dk && !C && !U, D); return }
+    if (S.cl) { S.shockRise = false; clingStep(dt, dir, U, C, jumpPressed, RUN, against, Dk && !C && !U, D, upPressed); return }
     grabDamage = 0; S.clBrood = false
     // Floating walls grab while she passes without a movement control, or if she is looking straight up.
     // Up is therefore the one direction that does not block an airborne grab on contact.
@@ -916,8 +916,12 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (!sg || fy === null) { S.grounded = false; S.plat = null; S.vy = 0; S.jumpIndex = 0 }
       else {
         const dx = sg.anchorX - S.platAx, dy = fy - S.y; S.platAx = sg.anchorX
-        if (dx) { S.x += dx; Object.values(feet).forEach((f: any) => { if (f.x !== null) f.x += dx; f.from += dx; f.to += dx }); if (headAnchor.x !== null) headAnchor.x += dx }
-        S.y += dy
+        // A floating UI platform that suddenly drops away (e.g. scrolling the campaign list) lets her glide/fall naturally
+        if (dy > 24 && !sg.hardN) { S.grounded = false; S.plat = null; S.vy = 0; S.jumpIndex = 0 }
+        else {
+          if (dx) { S.x += dx; Object.values(feet).forEach((f: any) => { if (f.x !== null) f.x += dx; f.from += dx; f.to += dx }); if (headAnchor.x !== null) headAnchor.x += dx }
+          S.y += dy
+        }
       }
     }
     // Resolve support first. Walking off an edge must never spend an air jump on release.
@@ -936,7 +940,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // landing from the air with crouch held and at least the slide's minimum speed goes straight into the slide
     if (S.grounded && S.justLanded && C && !brooding && speed0 >= R.slideMinSpeed) S.sliding = true
     S.justLanded = false
-    const onChuteSlide = !!sl && dir !== -sl.dir
+    const climbingChute = !!sl && dir === -sl.dir && U && !brooding && !C && S.squeeze !== 'crouch'
+    const onChuteSlide = !!sl && !climbingChute
     if (onChuteSlide && sl.dir * S.vx >= 55) S.sliding = true
     if (S.sliding && ((!C && !onChuteSlide) || !S.grounded || (speed0 < R.slideMinSpeed && !onChuteSlide) || (brooding && !onChuteSlide))) S.sliding = false
     // Agachar temporarily overlays the brood pose; a fixed brood latch remains active underneath.
@@ -958,15 +963,16 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (low || !S.grounded || dir !== S.standDir) S.standT = 0
 
     // horizontal
-    if (sl && dir !== -sl.dir) {
-      // playground slide chute: gravity pulls smoothly downhill; holding forward or crouch/brood boosts speed
-      const boost = (C || D ? 1.5 : 1) * (dir === sl.dir ? 1.25 : 1)
+    if (sl && !climbingChute) {
+      // playground slide chute: gravity pulls smoothly downhill; holding forward or crouch/brood boosts speed,
+      // while pushing uphill without Up only resists/brakes against the slide instead of climbing it
+      const boost = dir === -sl.dir ? 0.35 : (C || D ? 1.5 : 1) * (dir === sl.dir ? 1.25 : 1)
       const cap = Math.min(R.maxSpeed, sl.maxSpeed ?? 780)
       S.vx = clamp(S.vx + sl.dir * sl.accel * boost * motionDt, -cap, cap)
       if (sl.dir * S.vx >= 55) { S.sliding = true; S.face = sl.dir }
     } else if (S.sliding && dir !== 0 && dir * S.vx < 0) {
       if (sl) {
-        // holding against the slide chute brakes smoothly instead of kicking off backwards
+        // holding against the slide chute with Up brakes smoothly into the uphill climb
         S.vx = approach(S.vx, 0, Math.max(R.deceleration, R.slideFriction * 2.2) * dt)
         if (Math.abs(S.vx) < R.slideMinSpeed) S.sliding = false
       } else {
@@ -994,6 +1000,11 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
           target *= 1 + (R.standBoost - 1) * f * f * (3 - 2 * f)
         }
         if (runIntent && S.boostT > 0) target += dir * R.runBoost * (S.boostT / Math.max(0.01, R.runBoostTime))
+        // climbing up a slippery playground slide chute with Up held: opposing slope gravity slows the ascent
+        if (climbingChute && sl) {
+          const slope = sl.slope ?? Math.max(0.25, (sl.accel - 420) / 620)
+          target *= clamp(1 / (1 + slope * 1.15), 0.28, 0.82)
+        }
         // the jump's sideways kick lasts until she lands, instead of fading into the air speed
         if (!S.grounded) target += S.airBoost || 0
       }
@@ -1008,6 +1019,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
           rate = (Math.abs(target) / Math.max(0.05, game.accelRamp)) * n * Math.pow(p, (n - 1) / n) * game.accelMult
         }
       }
+      if (climbingChute) rate *= 0.65
       if (!S.grounded) rate *= R.airControl
       S.vx = approach(S.vx, target, rate * motionDt)
       if (!S.grounded && D) { const cap = R.walkSpeed * (RUN ? R.runMultiplier : 1) * R.airSpeed * R.fallSideSpeed + Math.abs(S.airBoost || 0); S.vx = clamp(S.vx, -cap, cap) }
@@ -1126,7 +1138,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (S.x < wallLo() + margin) { S.x = wallLo() + margin; S.vx = 0 }
     if (S.x > wallHi() - margin) { S.x = wallHi() - margin; S.vx = 0 }
 
-    if (S.grounded && !S.sliding && (!brooding || broodWalking) && !crouching && dir !== 0) stepUp()
+    if (S.grounded && !S.sliding && (!brooding || broodWalking) && !crouching && dir !== 0) stepUp(U, dir)
     // walking to a clicked spot never grabs the screen walls; holding Up for it, only the walls on the way (autoWalkGrabs)
     if (!S.shocking && tryCling(auto ? 0 : dir, U, upPressed && !wallShockN, auto && goal?.hold === 'up' ? dir : 0)) return
     const speed = Math.abs(S.vx) * movementFactor()
@@ -1514,10 +1526,16 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     }
     if (!hit) return false
     if (!hit.roomRoof && canCling() && (up || (hard && hit.solid)) && !(S.clCool > 0 && hit.id === S.clLast)) {
-      const face = S.face
+      const face = S.face, airVx = S.vx
       attach(hit, S.x, hitY)
       // upside down her rig's forward is the screen's backward: keep looking the same way
       S.face = -face
+      // grabbing a ceiling from the air with Up held and enough horizontal speed goes straight into an inverted slide
+      if (S.cl && S.cl.n[1] > 0.7 && up && !stepD && Math.abs(airVx) >= R.slideMinSpeed) {
+        S.vx = airVx * S.cl.t[0]
+        if (Math.abs(S.vx) > 1) S.face = Math.sign(S.vx)
+        S.sliding = true
+      }
       return true
     }
     if (hit.solid) { S.y = hitY + reach; S.vy = 0 }
@@ -1539,6 +1557,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const fy = floorY(f, c.px)
       if (fy !== null && fy > c.py + 1 && fy < y) y = fy
     }
+    S.sliding = false
     fallFrom(stepOff(c.px, c.n[0], 40, y), y, vx, vy)
   }
   // Going round a corner: at the end of the surface she clings to, another climbable surface (wall or ceiling)
@@ -1716,7 +1735,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     S.squash = 0.5; sfx('grab')
     return true
   }
-  function clingStep(dt: number, dir: number, U: boolean, Dn: boolean, jumpPressed: boolean, RUN: boolean, against: boolean, broodFlip = false, brood = false) {
+  function clingStep(dt: number, dir: number, U: boolean, Dn: boolean, jumpPressed: boolean, RUN: boolean, against: boolean, broodFlip = false, brood = false, upPressed = false) {
     if (!canCling()) { letGo(0, 0); return }
     const vup = (U ? 1 : 0) - (Dn ? 1 : 0)
     const c = S.cl, sg = segById(c.id)
@@ -1761,17 +1780,31 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       S.state = 'jump'; animate(dt, 'jump', false, Math.abs(S.vx)); return
     }
     // up/down count more the steeper the surface, left/right the flatter it is; on steep walls
-    // left/right still climb at half speed (toward the wall goes up, away goes down)
+    // left/right still climb at half speed (toward the wall goes up, away goes down).
+    // Hanging upside down, Up acts as inverted crouch — and pressing Up out of a ceiling run triggers an inverted slide.
+    if (hanging && upPressed && !brood && Math.abs(S.vx) > R.climbSpeed * 1.1) S.sliding = true
+    if (S.sliding && (!hanging || !U || brood || Math.abs(S.vx) < R.slideMinSpeed)) S.sliding = false
+    const invertedCrouch = hanging && U && !brood && !S.sliding
     let side = dir * c.t[0]
     if (Math.abs(c.t[0]) < 0.5 && dir !== 0) side = (dir * c.n[0] < 0 ? 1 : -1) * 0.5 * (Math.sign(-c.t[1]) || 1)
-    let want = clamp(side + vup * -c.t[1], -1, 1)
+    let want = clamp(side + (invertedCrouch || S.sliding ? 0 : vup) * -c.t[1], -1, 1)
     // just round a corner: the same controls keep her going the same way until they change
     const inKey = `${dir},${vup}`
     if (c.carry && (c.carry.key !== inKey || (!dir && !vup))) c.carry = null
     if (c.carry) want = c.carry.sign * c.sigma
-    // brooding she moves at the brooding walk's share of the climb and keeps looking the way she looked
-    S.vx = approach(S.vx, want * clingSpeedLimit(R.climbSpeed, R.broodWalk, brood, RUN), R.acceleration * dt)
-    if (!brood && Math.abs(want) > 0.15) S.face = Math.sign(want)
+    if (S.sliding && dir !== 0 && side * S.vx < 0) {
+      // turning back mid-inverted-slide: kick off the other way along the ceiling
+      const turnDir = Math.sign(side) || -Math.sign(S.vx)
+      S.vx = turnDir * Math.min(R.maxSpeed, Math.max(R.climbSpeed, Math.abs(S.vx) * R.slideTurnBoost))
+      S.sliding = false; S.face = turnDir; S.squash = 0.6; sfx('slideTurn')
+    } else if (S.sliding) {
+      S.vx = approach(S.vx, 0, R.slideFriction * dt)
+      if (Math.abs(S.vx) > 1) S.face = Math.sign(S.vx)
+    } else {
+      // brooding or inverted-crouching limits speed along the surface; brooding also keeps facing fixed
+      S.vx = approach(S.vx, want * clingSpeedLimit(R.climbSpeed, R.broodWalk, brood, RUN, invertedCrouch, R.crouchSpeed, R.crouchRunSpeed), R.acceleration * dt)
+      if (!brood && Math.abs(want) > 0.15) S.face = Math.sign(want)
+    }
     // double tap away from the wall lets go; double tap toward a near-vertical floating wall swaps sides
     if (dir !== 0 && dir !== c.lastDir) {
       const now = performance.now() / 1000
@@ -1818,12 +1851,12 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
           if (jy !== null && jy <= end[1] + 1) { standAt(jx, jy, o, -Math.sign(c.n[0]) || 1); return }
         }
       }
-      if (end[1] < groundY - 3 && wrapCorner(sg, end, other, inKey)) { clingPose(dt, U, Dn, brood); return }
+      if (end[1] < groundY - 3 && wrapCorner(sg, end, other, inKey)) { if (S.cl && S.cl.n[1] <= 0.7) S.sliding = false; clingPose(dt, U, Dn, brood); return }
       if (upper) {
         s = clamp(s, 0, sg.len); S.x = (s + offset) * c.sigma; S.vx = 0; c.px = sg.ax + ux * s; c.py = sg.ay + uy * s
       } else if (end[1] >= groundY - 3) {
         standAt(stepOff(end[0], c.n[0], 30, groundY), groundY, null, Math.sign(c.n[0]) || 1); return
-      } else if (c.n[1] > 0.7) { c.px = end[0]; c.py = end[1]; letGo(0, 0); return }
+      } else if (c.n[1] > 0.7) { c.px = end[0]; c.py = end[1]; letGo(S.sliding ? S.vx * c.t[0] : 0, 0); return }
       else { fallFrom(stepOff(end[0], c.n[0], 30, end[1]), end[1], 0, 0); return }
     }
     clingPose(dt, U, Dn, brood)
@@ -1838,12 +1871,12 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     c.tilt = Math.abs(sin) < 0.05 ? 0 : -Math.sign(S.face * sin) * R.clingTilt
     const speed = Math.abs(S.vx)
     const hanging = c.n[1] > 0.7
-    const st = clingAnim(hanging, speed, R.climbSpeed, U, Dn, brood)
+    const st = clingAnim(hanging, speed, R.climbSpeed, U, Dn, brood, !!S.sliding)
     if (brood && !S.clBrood) sfx('st_brood')
     S.clBrood = brood
     S.state = 'cling'; S.clingAnim = st
     updateFeet(dt, st, speed)
-    animate(dt, st, st === 'lookUp', speed)
+    animate(dt, st, st === 'lookUp' || (hanging && Dn && !U), speed)
   }
 
   // ---------- "Objeto duro": its walls stop her, and its floors catch her feet ----------
@@ -1913,13 +1946,17 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const STEP_UP = -HIP_Y - LF * 0.85
   // her body with her neck down, in rig units: under a ceiling lower than this she does not walk
   const LOW_CEILING = 140
-  function stepUp() {
+  function stepUp(up = false, dir = 0) {
     const s = R.scale, xs = [S.x, feet.F.x ?? S.x, feet.B.x ?? S.x]
     // the legs plus the toes reaching forward
     const x0 = Math.min(...xs) - 6 * s + Math.min(0, S.face * 18 * s), x1 = Math.max(...xs) + 6 * s + Math.max(0, S.face * 18 * s)
     let best: Seg | null = null, bestY = S.y
     SEGS.forEach(sg => {
-      if (sg.wall || !sg.topEdge || sg.id === S.plat) return
+      if (sg.wall || sg.id === S.plat) return
+      if (!sg.topEdge) {
+        // Free-end sloped line (e.g. slide chute exit): step onto it when holding Up and walking uphill
+        if (!up || !dir || sg.ax === sg.bx || (sg.by - sg.ay) * (sg.bx - sg.ax) * dir >= 0) return
+      }
       const lo = Math.max(x0, Math.min(sg.ax, sg.bx)), hi = Math.min(x1, Math.max(sg.ax, sg.bx))
       if (lo > hi) return
       // a floor that goes on from another one (the next piece of a slope or a bend in a Chão, ahead of her or
@@ -2940,7 +2977,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (h === opts.groundHeight) return
       opts.groundHeight = h; groundY = H - h
       // (an online player's chicken stays where her browser says: on a platform she counts as grounded too)
-      if (S.grounded && !S.plat && !S.cl && !remote) S.y = groundY
+      if (S.grounded && !S.plat && !S.cl && !remote && !game.seat) S.y = groundY
     },
     setZoneEffects(fx) {
       zoneGravity = Number.isFinite(fx.gravity) && fx.gravity > 0 ? fx.gravity : 1
@@ -3170,12 +3207,19 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       fallFrom(x, y, 0, 0)
       if (face) S.face = face
     },
-    launch(vx, vy) {
+    launch(vx, vy, from) {
       if (portalEntry || S.held) return
+      const sx = from ? from.x : game.seat ? game.seat.x : (S.cl ? S.cl.px : S.x)
+      const sy = from ? from.y : game.seat ? game.seat.y : (S.cl ? S.cl.py : S.y)
       game.seat = null
-      S.broodLatch = false; S.shocking = false; S.sliding = false; S.boostT = 0; S.standT = 0; prevJump = false
-      fallFrom(S.cl ? S.cl.px : S.x, S.cl ? S.cl.py : S.y, vx, vy)
+      S.broodLatch = false; S.shocking = false; S.sliding = false; S.boostT = 0; S.standT = 0
+      // Preserve current jump hold so pressing Jump to dismount a seat does not trigger an extra air jump next frame
+      prevJump = input('jump')
+      for (const tok of keyBinds.jump) pressed.delete(tok)
+      virtTapped.delete('jump')
+      fallFrom(sx, sy, vx, vy)
       S.airBoost = vx; S.squash = -0.35
+      if (Math.abs(vx) > 25) S.face = vx >= 0 ? 1 : -1
     },
     setCrossKey(key) { crossKey = key },
     crossings: () => crossCount,
