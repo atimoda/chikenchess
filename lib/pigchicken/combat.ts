@@ -27,10 +27,13 @@ import { emitFireworkEvent, queueFireworkBurst } from './firework-bus'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
 import { BILL_FLY, PIKS_PILE_MAX, PIKS_REWARD, addPiks, burstBills, cleanEnemyPiks, cleanPiks, enemyDrop, launchBill, newPurse, rewardPiles, stepBillFly, stepPikFlights, stepPurse, tearBag, type BillFly, type EnemyPiks, type PikFlight, type Purse } from './piks'
 import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_GUARD_HP, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isInventoryItem, isKey, isMineItem, isPiks, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
-import { pitchOctave } from './items'
+import { arpOnReload, pitchOctave } from './items'
+import { muteStroke, type MuteStroke } from './guitar-mute'
 import { factoryTune, tonicNote, tuneSemis } from './vuvuzela'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
 import type { WeaponSound } from './sfx'
+// the Violão's muted strokes (guitar-mute.ts) as the sounds sfx.ts plays
+const MUTE_SOUNDS: Record<MuteStroke, WeaponSound> = { accent: 'muteAccent', mute: 'muteStroke', ghost: 'muteGhost' }
 import { RACK_ITEM_START, rackRefillLimit, rackRespawnDelay } from './racks'
 import { EnemyEffects } from './enemy-effects'
 import { type FoeChange, glideMirror, isSharedTarget, netIdFor, type NetHit, type NetShot } from './net-world'
@@ -471,6 +474,8 @@ export function createCombat() {
   const booms: Boom[] = [], tracers: Tracer[] = []
   // sounds to play this frame (the Parquinho drains it)
   const sounds: { kind: WeaponSound; item: ItemId | null }[] = []
+  // the instruments whose arpeggiator Recarregar turned this frame (the Parquinho drains it and saves the next option)
+  const arpTurns: ItemId[] = []
   // the real songs started this frame: the souls flying free and the birds' whistles (the Parquinho drains it:
   // lib/pigchicken/bird-song.ts)
   const songs: { bird: string; x: number; y: number }[] = []
@@ -485,7 +490,8 @@ export function createCombat() {
       // sitting at a fixed instrument (no weapon family): a very soft two-note sigh (low velocity, slow fade-in)
       if (d.voice === 'kit') { if (kind === 'equip') out.note('kit', 42, 0, 0.1, 0.2); return }
       if (kind === 'equip') { out.note(d.voice, root, 0, 0.14, 0.12, 0.06); out.note(d.voice, music.walk(root, 2, 'chord'), 0.1, 0.2, 0.1, 0.08) }
-      else if (kind === 'reloadDone' || kind === 'shell') out.note(d.voice, music.walk(root, 1, 'chord'), 0, 0.1, 0.35)
+      // (the Violão reloads with strokes on muted strings instead: stepMutes)
+      else if ((kind === 'reloadDone' || kind === 'shell') && d.voice !== 'guitar') out.note(d.voice, music.walk(root, 1, 'chord'), 0, 0.1, 0.35)
       else if (kind === 'dry') out.note('chip', root - 24, 0, 0.05, 0.25)
       else if (kind === 'bounce') out.drum('jingle', 0)
       // (a wind instrument's Fôlego: breathing in is its own sound)
@@ -809,6 +815,8 @@ export function createCombat() {
   // Respiração circular (lib/pigchicken/didgeridoo.ts): each player's breath in while the note goes on: the one asked
   // for (kind, at: the clock it happens at) and how long the one going on still lasts (t)
   const breaths = new Map<string, { kind: BreathKind | null; at: number; t: number }>()
+  // the Violão reloading, per player: the last sixteenth of the zone's clock its muted strokes went through (stepMutes)
+  const muteSteps = new Map<string, number>()
   // a held note in flight let go: its trail stops and it flies off at `speed`
   function freeNote(b: Bullet, speed: number) {
     if (!b.hold?.on || !bullets.includes(b)) return
@@ -879,7 +887,7 @@ export function createCombat() {
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     // (out of breath she can still draw on the Gaita: that is breathing in; with the Respiração circular she plays
     // on and breathes in by herself)
-    if (h.ammo <= 0 && !(breathOn(d) && (next.inhale || d.circular))) { if (input.firePressed) { sound('dry'); if (d.autoReload || breathOn(d)) startReload() } return }
+    if (h.ammo <= 0 && !(breathOn(d) && (next.inhale || d.circular))) { if (input.firePressed) { sound('dry'); if (emptyReloads(d) || breathOn(d)) startReload() } return }
     const shot = shoot(muzzle, spreadDeg, 1, ctx, SUSTAIN_SPEED, true, false, tied)
     next.voices = shot.voices; next.bullets = shot.bullets
   }
@@ -1004,7 +1012,7 @@ export function createCombat() {
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     // (out of air with the Respiração circular she plays on and breathes in by herself)
-    if (h.ammo <= 0 && !(d.circular && breathOn(d))) { if (input.firePressed) { sound('dry'); if (d.autoReload || breathOn(d)) startReload() } return }
+    if (h.ammo <= 0 && !(d.circular && breathOn(d))) { if (input.firePressed) { sound('dry'); if (emptyReloads(d) || breathOn(d)) startReload() } return }
     const voice: VoiceId = toot && d.voice === 'didgeridoo' ? 'didgeToot' : d.voice
     const bend = tremBend + detuneNow() + tuneOf(h, d)
     const held = out.hold(voice, midi + bend, vibOf(d), 0.75 * aimVolume(d.volMin, d.volMax, aimReach) * heldGain(d, toot), tied)
@@ -2159,6 +2167,27 @@ export function createCombat() {
     if (lastBody) addText(lastBody.x, lastBody.y - 120 * lastBody.scale, tr(scaleOf(h, items[h.item]).label), '#ffd166')
   }
 
+  // Recarregar pressed: an instrument in her wing turns its arpeggiator to the next option instead (the same as a
+  // click on its glyph over the slot: arpTurns, saved by the Parquinho), unless it is the Respiração circular's breath
+  // in with the note sounding; the rest reload
+  // empty, it reloads on its own: set so ("Recarrega sozinho"), or an instrument (Recarregar turns its arpeggiator)
+  const emptyReloads = (d: ItemDef) => d.autoReload || arpOnReload(d)
+  function reloadKey() {
+    const h = held(), d = h ? items[h.item] : null
+    if (!h || !d || !arpOnReload(d)) { startReload(); return }
+    if (!askBreath(d)) arpTurns.push(h.item)
+  }
+  // the Violão reloading: a stroke on muted strings on each sixteenth of the zone's clock the pattern plays
+  // (lib/pigchicken/guitar-mute.ts), for as long as it reloads; the first one sounds at once
+  function stepMutes() {
+    const h = held()
+    if (reloadT <= 0 || !h || items[h.item].voice !== 'guitar') { muteSteps.delete(active); return }
+    const st = Math.floor(music.beat * 4), last = muteSteps.get(active)
+    if (st === last) return
+    muteSteps.set(active, st)
+    const k = muteStroke(st, last === undefined)
+    if (k) sounds.push({ kind: MUTE_SOUNDS[k], item: h.item })
+  }
   function startReload() {
     const h = held(); if (!h) return
     const d = items[h.item]
@@ -2575,7 +2604,7 @@ export function createCombat() {
     // (a charged shot pushes as much as it was charged; a note played breathing in, the Gaita's draw, pulls her
     // forward as much)
     pushBack(d, aimAngle, d.instrument && !pz && tones(d).inhale() ? -power : power)
-    if (h.ammo <= 0 && d.autoReload) startReload()
+    if (h.ammo <= 0 && emptyReloads(d)) startReload()
     return { angle: first, speed, bullets: made, voices }
   }
 
@@ -3165,7 +3194,7 @@ export function createCombat() {
   }
   const blowsLeft = (h: Owned | null, d: ItemDef) => !h || !d.meleeOnly || d.mag <= 0 || (reloadT <= 0 && h.ammo > 0)
   // an empty taco: the dry click, and it reloads on its own when set to
-  function dryBlow(h: Owned, d: ItemDef) { sound('dry'); if (reloadT > 0) fireDeny = FIRE_DENY; if (h.ammo <= 0 && d.autoReload) startReload() }
+  function dryBlow(h: Owned, d: ItemDef) { sound('dry'); if (reloadT > 0) fireDeny = FIRE_DENY; if (h.ammo <= 0 && emptyReloads(d)) startReload() }
   // Atirar pressed while the weapon reloads: the dry click and the reticle's shake
   const reloadingDry = () => { sound('dry'); fireDeny = FIRE_DENY }
   // the new item offered at her body (the nearest one in Pegar's reach) that a Golpe would store now
@@ -3200,7 +3229,7 @@ export function createCombat() {
     const own = wing ? null : held()
     if (own && d.meleeOnly && d.mag > 0) {
       own.ammo = Math.max(0, own.ammo - 1); if (own.refill) own.refill = 0
-      if (own.ammo <= 0 && d.autoReload) startReload()
+      if (own.ammo <= 0 && emptyReloads(d)) startReload()
     }
     sound('swing', null)
     // The trail keeps the scale colour. Only contact with a note makes music.
@@ -3786,7 +3815,7 @@ export function createCombat() {
       if (hit.kind === 'button' && buttonFree(hit)) hitTarget(hit, 1, 0, x, y)
       if (!hit.dummy && (hit.harmony ?? 0) >= hit.maxHp) { markSoul(hit, note, h.item); fullHarmony(hit, note) }
     }
-    if (h.ammo <= 0) { stopBeam(); if (d.autoReload) startReload() }
+    if (h.ammo <= 0) { stopBeam(); if (emptyReloads(d)) startReload() }
   }
   function stopBeam() { beamHeld?.stop(); beamHeld = null; beam = null; beamWall.delete(active) }
 
@@ -4601,7 +4630,7 @@ export function createCombat() {
     get gliss() { const d = def(); return d.gliss && d.instrument && d.fireMode === 'charge' ? { spent: chargeT > 0 ? glissSteps : 0, max: FLOAT_MAX } : null },
     get fireCharge() { const d = def(); return d.fireMode === 'charge' && chargeT > 0 ? Math.min(1, chargeT / Math.max(0.05, d.chargeTime)) : 0 },
     predict,
-    booms, tracers, sounds, songs, critters, music,
+    booms, tracers, sounds, arpTurns, songs, critters, music,
     get beam() { return beam },
     get converted() { return conv },
     setMusicOut(o: MusicOut) { out = o },
@@ -5182,7 +5211,8 @@ export function createCombat() {
           else { if (h) { h.ammo = items[h.item].mag; if (!breathOn(items[h.item])) sound('reloadDone') } reloadT = 0 }
         }
       }
-      if (input.reload) startReload()
+      if (input.reload) reloadKey()
+      stepMutes()
       if (pumpT > 0) { pumpT -= dt; if (pumpT <= 0) sound('pump') }
       // gradual auto reload: while the held item is not being used (and not reloading), every refillTime s a few
       // shots (or blows) come back on their own, up to a full magazine
@@ -5344,17 +5374,17 @@ export function createCombat() {
         const ctx = { boxes, groundY }
         // shell by shell: firing with something loaded stops the reload
         if (reloadT > 0 && d.shellReload && h.ammo > 0 && input.firePressed) reloadT = 0
-        if (bowed(d)) { if (reloadT <= 0 && h.ammo > 0 && input.fire) stepBeam(d, h, dt, muzzle, ctx); else if (beam) stopBeam(); if (input.firePressed && reloadT > 0) reloadingDry(); else if (input.firePressed && h.ammo <= 0) { sound('dry'); if (d.autoReload) startReload() } }
+        if (bowed(d)) { if (reloadT <= 0 && h.ammo > 0 && input.fire) stepBeam(d, h, dt, muzzle, ctx); else if (beam) stopBeam(); if (input.firePressed && reloadT > 0) reloadingDry(); else if (input.firePressed && h.ammo <= 0) { sound('dry'); if (emptyReloads(d)) startReload() } }
         // pizzicato: while Atirar is held, one plucked note of the arpeggio at a time
         else if (pizzicato(d)) {
           if (reloadT > 0) { if (input.firePressed) reloadingDry() }
-          else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload) startReload() } }
+          else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (emptyReloads(d)) startReload() } }
           else if (input.fire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx)
         }
         // Nota sustentada no clique: Atirar held keeps the note under the aim (its own reload and empty checks)
         else if (sustainOn(d)) stepSustain(h, d, input, muzzle, spreadDeg, ctx, dt)
         else if (reloadT > 0) { if (input.firePressed) reloadingDry() }
-        else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (d.autoReload) startReload(); else addText(origin.x, origin.y - 40, tr('vazio'), '#aaaaaa') } }
+        else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (emptyReloads(d)) startReload(); else addText(origin.x, origin.y - 40, tr('vazio'), '#aaaaaa') } }
         // Tremolo de rasgueado: Atirar held strums again at the Cadência (Velocidade do tremolo)
         else if (d.fireMode === 'semi' && d.instrument && d.strumRoll) { if (input.fire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx, undefined, false, !input.firePressed && prevFire) }
         else if (d.fireMode === 'semi') { if (input.firePressed && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }

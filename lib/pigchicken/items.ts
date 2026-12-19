@@ -1126,6 +1126,9 @@ export const ARP_GLYPHS: Record<Arp, (number | null)[]> = {
   off: [1, 1, 1, 1], up: [0, 1, 2, 3], down: [3, 2, 1, 0], updown: [0, 1, 2, 3, 2, 1],
   random: [2, 0, 3, 1, 3, 0], phrase: [0, 1, 2, null, 1, 2, 3],
 }
+// an instrument whose arpeggiator shows over its slot (and turns with Recarregar): one carried in the inventory, not
+// a deck of cards nor a fixed one she sits at
+export const arpOnReload = (d: ItemDef) => d.instrument && !d.deck && !FIXED_IDS.includes(d.id)
 // the next option of the arpeggiator (the glyph's click), round to the first after the last
 export const nextArp = (a: Arp): Arp => ARPS[(ARPS.findIndex(o => o.value === a) + 1) % ARPS.length].value
 export const ARPS: { value: Arp; label: string }[] = [

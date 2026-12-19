@@ -433,3 +433,58 @@ test('in the hands with Sustain: each half of a rung starts its own note and sli
     near(held[1].pitch[0], base)
   }
 })
+
+// the reload: strokes on muted strings in rhythm (lib/pigchicken/guitar-mute.ts), Recarregar turning the arpeggiator
+test('the Violão reloads with muted strokes on the zone\'s sixteenths, not with notes; Recarregar turns its arpeggiator', () => {
+  const M = loadTs('lib/pigchicken/guitar-mute.ts')
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, -1].map(s => M.muteStroke(s)), ['accent', null, null, 'ghost', 'mute', null, null, 'ghost', 'accent', 'ghost'])
+  assert.equal(M.muteStroke(1, true), 'ghost', 'the first sixteenth of a reload always sounds')
+  assert.equal(M.muteStroke(4, true), 'mute')
+  const c = createCombat(), played = []
+  c.setItems({ ...DEFAULT_ITEMS, guitar: { ...DEFAULT_ITEMS.guitar, ...QUIET, autoReload: false } })
+  c.give('guitar')
+  c.setMusicOut({ note: (voice, midi) => { played.push({ voice, midi }) }, hold: () => ({ setPitch() {}, setVolume() {}, stop() {} }), drum() {} })
+  const step = (more = {}) => c.step(0.016, { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }, { x: 0, y: -40 }, { x: 20, y: -40 }, 0,
+    { fire: false, firePressed: false, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0, ...more }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
+  for (let k = 0; k < 30; k++) step()
+  // Recarregar: the arpeggiator's next option is asked for, and nothing reloads (even with a shot spent)
+  c.held.ammo = 10
+  c.arpTurns.length = 0
+  step({ reload: true }); step()
+  assert.deepEqual(c.arpTurns, ['guitar'])
+  assert.equal(c.reloading, 0)
+  assert.equal(I.arpOnReload(DEFAULT_ITEMS.guitar), true)
+  assert.equal(I.arpOnReload(DEFAULT_ITEMS.pistol), false)
+  assert.equal(I.arpOnReload(DEFAULT_ITEMS.grandpiano), false, 'not a fixed instrument')
+  // empty, Atirar reloads it even with Recarrega sozinho off (an instrument has no Recarregar of its own)
+  c.held.ammo = 0
+  c.sounds.length = 0; played.length = 0
+  step({ fire: true, firePressed: true }); step()
+  assert.ok(c.reloading > 0)
+  // two beats of reload: the pattern's strokes on the sixteenths, a sound each, and no note of the guitar
+  const beats = 2, frames = Math.round(beats * c.music.secondsPerBeat() / 0.016)
+  for (let k = 0; k < frames; k++) step()
+  const strokes = c.sounds.filter(s => s.kind.startsWith('mute'))
+  assert.ok(strokes.length >= 4 && strokes.length <= 6, `strokes: ${strokes.map(s => s.kind)}`)
+  assert.ok(strokes.some(s => s.kind === 'muteAccent') && strokes.some(s => s.kind === 'muteStroke') && strokes.some(s => s.kind === 'muteGhost'))
+  assert.equal(played.filter(p => p.voice === 'guitar').length, 0, 'no guitar note while it reloads')
+  // reloaded (or stopped): the strokes stop
+  c.held.ammo = DEFAULT_ITEMS.guitar.mag
+  step({ fire: true, firePressed: true })
+  for (let k = 0; k < 10; k++) step()
+  c.sounds.length = 0
+  for (let k = 0; k < frames; k++) step()
+  assert.equal(c.sounds.filter(s => s.kind.startsWith('mute')).length, 0)
+})
+
+test('Recarregar still reloads a gun', () => {
+  const c = createCombat()
+  c.give('pistol')
+  const step = (more = {}) => c.step(0.016, { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }, { x: 0, y: -40 }, { x: 20, y: -40 }, 0,
+    { fire: false, firePressed: false, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0, ...more }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
+  for (let k = 0; k < 30; k++) step()
+  c.held.ammo = 1
+  step({ reload: true }); step()
+  assert.ok(c.reloading > 0)
+  assert.equal(c.arpTurns.length, 0)
+})

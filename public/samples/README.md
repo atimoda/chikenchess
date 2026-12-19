@@ -35,6 +35,7 @@ Os bancos originais do ChickenChess são sínteses próprias CC0. O banco acúst
 | `chicken-guitars-v1` | Hollowbody limpa/staccato e baixo dedilhado com duas tomadas; nylon em seis alturas | `scripts/prepare-guitar-recordings.py` + `scripts/prepare-acoustic-extras.py` |
 | `chicken-amps-v1` | Guitarras elétricas gravadas em linha (Karoryfer Black and Green Guitars, CC0) passadas por modelos de amplificador e caixa: tweed, crunch, lead, power chords (high gain e fuzz), palm mute, fuzz, 12 cordas jangle e limpa com chorus; baixo de rock valvulado (Big Little Bass) e gaita amplificada sintetizada | `scripts/prepare-amp-recordings.py` |
 | `chicken-voices-v1` | Grupo vocal sintetizado por fonte-filtro (pulso glótico e formantes fixos, multisample a cada poucos semitons): "ooh", "aah", sílabas "doo"/"wah", baixo "bom" e falsete | `scripts/generate-vocal-group.py` |
+| `chicken-guitar-mute-v1` | Recarga do Violão do Pátio: batidas em cordas abafadas (`accent-N`, tapa no tempo; `mute-N`, batida abafada; `ghost-N`, batida fantasma), 19 recortes de uma gravação de violão enviada para o projeto em 19/12; mono 32 kHz, cada uma levada ao mesmo pico; padrão e volumes em `lib/pigchicken/guitar-mute.ts` | `scripts/prepare-guitar-mute-recordings.py` |
 
 Para regenerar os quatro bancos novos: `python3 scripts/generate-timbre-samples.py`. O gerador usa apenas a biblioteca padrão do Python e sementes fixas. Esses sons são esboços sintetizados, não multisamples de instrumentos acústicos; escuta e balanço em aparelho físico ainda são necessários.
 
