@@ -2,9 +2,10 @@
 
 /* global Animation */
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ConquestResult } from '@/lib/game-progression'
-import { basketVisualEggCount } from '@/lib/match-eggs'
+import { BASKET, basketEggs, eggBasketSvg } from '@/lib/pigchicken/egg-art'
+import { stableHtml } from '@/lib/utils'
 import styles from './victory-basket.module.css'
 import { useT } from '@/lib/i18n'
 
@@ -81,7 +82,7 @@ export function EggBasketTransfer({ earnedEggs, accountEggs, sources, onLaunch, 
           const x = from.left + from.width / 2 - 8
           const y = from.top + from.height / 2 - 11
           const endX = to.left + to.width / 2 - 8 + (i % 3 - 1) * 12
-          const endY = to.top + to.height * .46 - 11
+          const endY = to.top + to.height * (BASKET.mouth[1] / BASKET.h) - 11
           const apexX = x + (endX - x) * .25
           const apexY = y - 38
           const keyframes = Array.from({ length: 41 }, (_, frame) => {
@@ -108,22 +109,10 @@ export function EggBasketTransfer({ earnedEggs, accountEggs, sources, onLaunch, 
   }, [earnedEggs, sources])
   const tr = useT()
   const balance = accountEggs - earnedEggs + landed
-  const visibleCount = basketVisualEggCount(balance)
+  const visibleCount = basketEggs(balance)
+  const basketSvg = useMemo(() => eggBasketSvg(visibleCount, `${gradientId}-`), [visibleCount, gradientId])
   return <div className={styles.stage} aria-label={tr('{n} golden eggs in your account', { n: balance.toLocaleString() })}>
-    <svg ref={basketRef} viewBox="0 0 200 135" className={styles.basket} aria-hidden="true">
-      <defs><linearGradient id={`${gradientId}-wicker`} x2="0" y2="1"><stop stopColor="#c38b49"/><stop offset="1" stopColor="#70421e"/></linearGradient><radialGradient id={`${gradientId}-gold`}><stop stopColor="#fff2aa"/><stop offset="1" stopColor="#d99818"/></radialGradient></defs>
-      <path d="M42 71 C42 0 158 0 158 71" fill="none" stroke="#c38b49" strokeWidth="9"/>
-      <path d="M28 73 Q100 53 172 73 L155 122 Q100 141 45 122 Z" fill={`url(#${gradientId}-wicker)`} stroke="#e2b578" strokeWidth="3"/>
-      {[83,95,107,119].map(y=><path key={y} d={`M37 ${y} Q100 ${y+16} 163 ${y}`} fill="none" stroke="#e2b578" strokeOpacity=".5" strokeWidth="3"/>)}
-      {[54,76,100,124,146].map(x=><path key={x} d={`M${x} 73 L${100+(x-100)*.8} 128`} stroke="#56321a" strokeOpacity=".5" strokeWidth="3"/>)}
-      {Array.from({ length: visibleCount }, (_, i) => {
-        const row = Math.floor(i / 5)
-        const x = 54 + (i % 5) * 23
-        const y = 86 - row * 14
-        return <ellipse key={i} data-basket-egg cx={x} cy={y} rx="10" ry="14" fill={`url(#${gradientId}-gold)`} stroke="#bc851b" strokeWidth=".7" transform={`rotate(${i%2?12:-12} ${x} ${y})`}/>
-      })}
-      <path d="M28 73 Q100 53 172 73" fill="none" stroke="#f0c890" strokeWidth="7"/>
-    </svg>
+    <svg ref={basketRef} viewBox={`0 0 ${BASKET.w} ${BASKET.h}`} className={styles.basket} aria-hidden="true" dangerouslySetInnerHTML={stableHtml(basketSvg)} />
     <span className={styles.basketCount}>{balance.toLocaleString()}</span>
   </div>
 }

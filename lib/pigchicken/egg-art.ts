@@ -45,23 +45,24 @@ function wireRow(y: number, amp: number, len: number) {
 const BOWL = 'M7 58 C8 77.2 30 85 50 85 C70 85 92 77.2 93 58 Z'
 const EGG_ROOM = 'M-10 -10 H110 V58 H93 C92 77.2 70 85 50 85 C30 85 8 77.2 7 58 H-10 Z'
 /** the whole cesto with `eggs` eggs inside (0 to BASKET_EGGS_MAX); the inside of a <svg> 100 x 100 */
-export function eggBasketSvg(eggs: number): string {
+export function eggBasketSvg(eggs: number, prefix = ''): string {
+  const wire = `${prefix}bk-wire`, bowl = `${prefix}bk-bowl`, room = `${prefix}bk-room`
   const n = Math.max(0, Math.min(BASKET_EGGS_MAX, Math.round(eggs)))
-  const inside = SPOTS.slice(0, n).map(([x, y, r], i) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(1.22)">${goldEggSvg(`bg${i}`)}</g>`).join('')
+  const inside = SPOTS.slice(0, n).map(([x, y, r], i) => `<g data-basket-egg transform="translate(${x} ${y}) rotate(${r}) scale(1.22)">${goldEggSvg(`${prefix}bg${i}`)}</g>`).join('')
   const wires = [66, 75, 84, 93].map((y, i) => wireRow(y, 4.4, i % 2 ? 15 : 14)).join('')
   return `<defs>
-    <linearGradient id="bk-wire" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#b8862a"/><stop offset="0.45" stop-color="#f3cf6a"/><stop offset="1" stop-color="#a7771f"/></linearGradient>
-    <clipPath id="bk-bowl"><path d="${BOWL}"/></clipPath>
-    <clipPath id="bk-room"><path d="${EGG_ROOM}"/></clipPath>
+    <linearGradient id="${wire}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#b8862a"/><stop offset="0.45" stop-color="#f3cf6a"/><stop offset="1" stop-color="#a7771f"/></linearGradient>
+    <clipPath id="${bowl}"><path d="${BOWL}"/></clipPath>
+    <clipPath id="${room}"><path d="${EGG_ROOM}"/></clipPath>
   </defs>
   <path d="M7 58 C7 0 93 0 93 58" fill="none" stroke="#7c5a17" stroke-width="4.2" stroke-linecap="round"/>
-  <path d="M7 58 C7 0 93 0 93 58" fill="none" stroke="url(#bk-wire)" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M7 58 C7 0 93 0 93 58" fill="none" stroke="url(#${wire})" stroke-width="2.6" stroke-linecap="round"/>
   <ellipse cx="50" cy="58" rx="43" ry="8" fill="#3a2a10" opacity="0.55"/>
-  <path d="M7 58 C9 50.5 30 50 50 50 C70 50 91 50.5 93 58" fill="none" stroke="url(#bk-wire)" stroke-width="2.2"/>
-  <g clip-path="url(#bk-room)">${inside}</g>
-  <g clip-path="url(#bk-bowl)" fill="none" stroke="url(#bk-wire)" stroke-width="1.7">${wires}</g>
+  <path d="M7 58 C9 50.5 30 50 50 50 C70 50 91 50.5 93 58" fill="none" stroke="url(#${wire})" stroke-width="2.2"/>
+  <g clip-path="url(#${room})">${inside}</g>
+  <g clip-path="url(#${bowl})" fill="none" stroke="url(#${wire})" stroke-width="1.7">${wires}</g>
   <path d="M7 58 C8 77.2 30 85 50 85 C70 85 92 77.2 93 58" fill="none" stroke="#8f6516" stroke-width="2"/>
-  <path d="M7 58 C9 66 30 66.5 50 66.5 C70 66.5 91 66 93 58" fill="none" stroke="url(#bk-wire)" stroke-width="3"/>
+  <path d="M7 58 C9 66 30 66.5 50 66.5 C70 66.5 91 66 93 58" fill="none" stroke="url(#${wire})" stroke-width="3"/>
   <ellipse cx="50" cy="89" rx="23" ry="6" fill="#4a2c14"/>
   <path d="M27 87 C27 93 73 93 73 87 L73 90 C73 96 27 96 27 90 Z" fill="#6b4220"/>
   <ellipse cx="50" cy="86.5" rx="21" ry="3.6" fill="#8a5a2e"/>`
