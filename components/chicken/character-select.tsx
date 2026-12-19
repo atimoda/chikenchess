@@ -208,7 +208,9 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   // into theirs and then the new class's come out of its own, from behind and small, to their places
   const [shown, setShown] = useState<CharClassId | null>(null)
   const [flying, setFlying] = useState(false)
-  const races = shown ? classRaces(shown) : []
+  // a class's races, the ones she has first (each part keeping the class's order: the base race leads)
+  const raceList = (id: CharClassId) => { const list = classRaces(id); return [...list.filter(r => owned(r.id)), ...list.filter(r => !owned(r.id))] }
+  const races = shown ? raceList(shown) : []
   const classEls = useRef(new Map<string, HTMLElement>())
   const raceEls = useRef(new Map<string, HTMLElement>())
   const comingOut = useRef(false)
@@ -230,6 +232,18 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
     Promise.all(anims.map(a => a.finished)).catch(() => {}).then(() => { if (!gone) { comingOut.current = !!klass; setShown(klass); if (!klass) setFlying(false) } })
     return () => { gone = true; anims.forEach(a => a.cancel()) }
   }, [klass, shown])
+  // the Especialidade's diagrams come out from behind the race picked, small, to their places, once the class's
+  // races are on screen (measured here, before the races' own coming out moves them)
+  const showDex = !!(breed && dex && klass && shown === klass)
+  const dexEls = useRef(new Map<string, HTMLElement>())
+  useLayoutEffect(() => {
+    if (!showDex || calm()) return
+    const from = centre(raceEls.current.get(breed ?? ""))
+    ;[...dexEls.current.values()].forEach((el, i) => el.animate(
+      [{ transform: into(el, from), opacity: 0 }, { transform: "none", opacity: 1 }],
+      { duration: 420, delay: 120 + i * 50, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards" },
+    ))
+  }, [showDex])
   useLayoutEffect(() => {
     if (!comingOut.current) return
     comingOut.current = false
@@ -256,16 +270,17 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
     )
   }
   const classLocked = (id: CharClassId) => !classRaces(id).some(r => owned(r.id))
-  // a class: its races, none picked, and its Especialidade de fábrica; the class picked again: back to no class
+  // a class: its races with the first one she has picked (the base race, when hers) and its Especialidade de
+  // fábrica; the class picked again: back to no class
   const pickClass = (id: CharClassId) => {
     if (classLocked(id)) { deny(); return }
-    setBreed(null); setHover(null); setDenied(null)
+    setBreed(id === klass ? null : raceList(id)[0]?.id ?? null); setHover(null); setDenied(null)
     setKlass(id === klass ? null : id)
     setDexAll(id === klass ? null : classDex(id))
   }
   const pickRace = (id: string) => { if (owned(id)) { setDenied(null); setBreed(id) } else deny(id) }
   const setDex = (id: SpecialtyId, shares: number[]) => setDexAll(d => d && { ...d, [id]: shares })
-  const nameOf = (id: string | null) => { const r = id ? races.find(x => x.id === id) : undefined; return r ? t(raceTitle(r)) : "" }
+  const nameOf = (id: string | null) => { const r = id ? LOOK_ART.BREEDS.find(x => x.id === id) : undefined; return r ? t(raceTitle(r)) : "" }
   // the big figure: the race picked; the one under the mouse (or a locked one just clicked), see-through; nothing
   // picked yet, a grey ghost of the class (of the Chi before any class). A locked one shows its lock on it
   const peek = hover ?? denied
@@ -276,17 +291,6 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   const hoverName = peek ? nameOf(peek) : hoverClass && hoverClass !== klass ? t(charClass(hoverClass).label) : ""
   const title = hoverName || (breed ? nameOf(breed) : klass ? t(charClass(klass).label) : "")
 
-  // the Especialidade's diagrams come out from behind the race picked, small, to their places (when they open)
-  const showDex = !!(breed && dex)
-  const dexEls = useRef(new Map<string, HTMLElement>())
-  useLayoutEffect(() => {
-    if (!showDex || calm()) return
-    const from = centre(raceEls.current.get(breed ?? ""))
-    ;[...dexEls.current.values()].forEach((el, i) => el.animate(
-      [{ transform: into(el, from), opacity: 0 }, { transform: "none", opacity: 1 }],
-      { duration: 420, delay: i * 50, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards" },
-    ))
-  }, [showDex])
   // the panel follows its content's height smoothly (rows and diagrams opening or closing)
   const contentRef = useRef<HTMLDivElement>(null)
   const [panelH, setPanelH] = useState<number | null>(null)
@@ -346,7 +350,7 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
             )}
           </div>
           {showDex && dex && (
-            <div className="relative flex flex-wrap justify-center gap-x-6 gap-y-2">
+            <div className="relative -mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2">
               {SPECIALTIES.map(s => (
                 <div key={s.id} ref={el => { if (el) dexEls.current.set(s.id, el); else dexEls.current.delete(s.id) }}>
                   <DexDiagram label={t(s.label)} cats={s.cats} shares={dex[s.id]} onChange={v => setDex(s.id, v)} />
