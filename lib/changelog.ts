@@ -51,6 +51,7 @@ const RECENT = [
         'Os Piks do saco só vão para a carteira quando você volta do Pátio para o globo: o boneco chega, a porta do Cofre abre e as notas saem voando dele para dentro, somando na placa nota por nota, até a porta fechar com um baque.',
         'Indo de um Pátio para outro, o saco continua com você, como antes. Voltando ao globo, o próximo Pátio começa com o saco vazio.',
         'Os ovos de ouro do cesto voam junto com as notas para o Cofre e entram nos seus ovos de ouro. A plaquinha mostra os Piks em verde e os ovos em dourado.',
+        'No computador, o Cofre fica à direita da lista de cidades, sem ficar embaixo dela.',
       ] },
       { title: 'Pátio · Ovos de ouro', items: [
         'Novo item Ovo de ouro, o mesmo das partidas de chickenchess: no Modo editor, aba Itens, grupo Dinheiro. Pegue com Golpe ou Usar, como os Piks.',
