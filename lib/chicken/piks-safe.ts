@@ -3,6 +3,7 @@
 import { splitPiks } from '../pigchicken/piks'
 
 export const SAFE_BILLS_MAX = 40 // the bills that fly home, at most (each worth its share of the total)
+export const SAFE_EGGS_MAX = 20 // the ovos de ouro that fly home, at most
 export const SAFE_FLIGHT = {
   settle: 380, // ms she stands on the ground before the money leaves her
   waitMax: 6000, // ms to wait for her to land; then the money leaves from wherever she is
@@ -17,6 +18,20 @@ export const SAFE_FLIGHT = {
 
 /** what each bill that flies home is worth: one bill for each Pik, up to SAFE_BILLS_MAX bills */
 export const homeBills = (total: number) => splitPiks(total, SAFE_BILLS_MAX)
+export type HomeFlight = { egg: boolean; value: number }
+/** what flies home, in the order it leaves her: the bills, with the eggs spread evenly among them */
+export function homeFlights(piks: number, eggs: number): HomeFlight[] {
+  const bills = homeBills(piks).map(value => ({ egg: false, value })), shells = splitPiks(eggs, SAFE_EGGS_MAX).map(value => ({ egg: true, value }))
+  if (!bills.length || !shells.length) return [...bills, ...shells]
+  const out: HomeFlight[] = [], total = bills.length + shells.length
+  let b = 0, e = 0
+  for (let i = 0; i < total; i++) {
+    // an egg whenever the eggs are behind their share of the stream so far
+    if (e < shells.length && (b >= bills.length || (e + 0.5) / shells.length <= (i + 0.5) / total)) out.push(shells[e++])
+    else out.push(bills[b++])
+  }
+  return out
+}
 /** ms between two bills leaving, for `count` bills */
 export const billGap = (count: number) => Math.max(SAFE_FLIGHT.gap[0], Math.min(SAFE_FLIGHT.gap[1], SAFE_FLIGHT.stream / Math.max(1, count)))
 

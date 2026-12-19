@@ -98,6 +98,12 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
   useEffect(() => {
     setPlayerProfile(online.profile?.profile ?? getPlayerProfile())
   }, [online.profile])
+  // (a save on this page, such as the eggs brought home into the Cofre, shows at once)
+  useEffect(() => {
+    const saved = (e: Event) => { const p = (e as CustomEvent<PlayerProfile>).detail; if (p) setPlayerProfile(p) }
+    window.addEventListener('chickenchess:profile-saved', saved)
+    return () => window.removeEventListener('chickenchess:profile-saved', saved)
+  }, [])
 
   interface PopupState {
     x: number
@@ -1379,7 +1385,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
       <ChickenLimits className="z-[66]" />
       {showTitle && <ChickenLayer onEngine={setChickenEngine} touch={globeTouch} dropAvoid={globeDropAvoid} />}
       {/* The Cofre (the player's Piks), in the left corner of the ground */}
-      {showTitle && <PiksSafe engine={chickenEngine} />}
+      {showTitle && <PiksSafe engine={chickenEngine} eggs={playerProfile?.goldenEggs ?? 0} />}
       {/* Electric portal to the Pátio, in the right corner of the ground */}
       {showTitle && <ChickenPortal engine={chickenEngine} modeSwitch characterSelect />}
 

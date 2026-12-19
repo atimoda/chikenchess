@@ -1,15 +1,18 @@
 "use client"
 
 // The Cofre on the globe's ground, in the left corner (docs/mechanics/patio/piks.md, "Carteira e Cofre"): the
-// player's wallet (lib/chicken/piks-wallet.ts), shown as a steel safe with the amount on its plate. When she comes back
-// from a Pátio with Piks in her bag, they are already in the wallet (takeHomecoming); here they fly out of her as
-// bills once she has landed, the door swings open, each bill that goes in adds its share to the number, and the door
-// shuts with a thud. Its top is a platform she can stand on.
+// player's wallet (lib/chicken/piks-wallet.ts) and golden eggs (the profile's), shown as a steel safe with the two
+// amounts on its plate. When she comes back from a Pátio with Piks in her bag and eggs in her cesto, they are put away
+// at once (takeHomecoming, depositGoldenEggs); here they fly out of her as bills and eggs once she has landed, the
+// door swings open, each one that goes in adds its share to its number, and the door shuts with a thud. Its top is a
+// platform she can stand on.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { getWallet, getWalletServer, subscribeWallet, takeHomecoming } from "@/lib/chicken/piks-wallet"
-import { SAFE_FLIGHT, billAt, billGap, billPath, homeBills, type BillPath, type Pt } from "@/lib/chicken/piks-safe"
+import { SAFE_FLIGHT, billAt, billGap, billPath, homeFlights, type BillPath, type Pt } from "@/lib/chicken/piks-safe"
+import { depositGoldenEggs } from "@/lib/game-progression"
 import { pikBillSvg } from "@/lib/pigchicken/piks-art"
+import { goldEggSvg } from "@/lib/pigchicken/egg-art"
 import { playWeaponSound } from "@/lib/pigchicken/sfx"
 import { requestGameFrame, cancelGameFrame } from "@/lib/game-frame"
 import { stageWidth } from "@/lib/stage-size"
@@ -18,8 +21,9 @@ import { CHICKEN_GROUND_H } from "./chicken-layer"
 
 // its width and its distance from the left edge for a window this wide (the height follows the art)
 const safeLayout = (vw: number) => (vw < 768 ? { w: 70, left: 18 } : { w: 92, left: 40 })
-const RATIO = 120 / 100
+const RATIO = 132 / 100
 const BILL_HTML = `<svg viewBox="-21 -11 42 22" width="34" height="18" style="display:block;overflow:visible">${pikBillSvg()}</svg>`
+const EGG_HTML = `<svg viewBox="-9 -11 18 22" width="18" height="22" style="display:block;overflow:visible">${goldEggSvg("safe-egg")}</svg>`
 
 /** the span the chicken's entrance on the globe avoids: the Cofre plus a margin, so the money has a way to fly */
 export function piksSafeAvoid(vw: number): [number, number][] {
@@ -30,11 +34,12 @@ export function piksSafeAvoid(vw: number): [number, number][] {
 // how many piles of bills show inside when the door is open
 const pilesFor = (n: number) => (n <= 0 ? 0 : Math.min(6, Math.ceil(Math.log10(n + 1) * 1.6)))
 
-export function PiksSafe({ engine }: { engine: ChickenEngine | null }) {
+export function PiksSafe({ engine, eggs }: { engine: ChickenEngine | null; eggs: number }) {
   const t = useT()
   const wallet = useSyncExternalStore(subscribeWallet, getWallet, getWalletServer)
   const [layout, setLayout] = useState(() => safeLayout(1024))
   const [pending, setPending] = useState(0) // Piks already in the wallet that are still flying in
+  const [pendingEggs, setPendingEggs] = useState(0) // and eggs already in the profile
   const [open, setOpen] = useState(false)
   const [flash, setFlash] = useState(false)
   const engineRef = useRef(engine)
@@ -51,22 +56,26 @@ export function PiksSafe({ engine }: { engine: ChickenEngine | null }) {
 
   // coming home: what she brought goes into the wallet now; the bills only show it
   // (kept in a ref: in development the effect runs twice, and the second run must still show the same amount)
-  const homeRef = useRef<number | null>(null)
+  const homeRef = useRef<{ piks: number; eggs: number } | null>(null)
   useEffect(() => {
-    homeRef.current ??= takeHomecoming()
-    const total = homeRef.current
-    if (!total) return
+    if (!homeRef.current) {
+      homeRef.current = takeHomecoming()
+      if (homeRef.current.eggs) depositGoldenEggs(homeRef.current.eggs)
+    }
+    const { piks: total, eggs: totalEggs } = homeRef.current
+    if (!total && !totalEggs) return
+    const done = () => { homeRef.current = { piks: 0, eggs: 0 } }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    if (reduce || document.hidden) { homeRef.current = 0; return }
-    const values = homeBills(total), gap = billGap(values.length)
-    let left = total, raf = 0, start = 0, landedAt = 0, streamAt = 0, launched = 0, arrived = 0, lastSound = -Infinity, doneAt = 0
-    const flying: { el: HTMLDivElement; path: BillPath; at: number; value: number }[] = []
+    if (reduce || document.hidden) { done(); return }
+    const values = homeFlights(total, totalEggs), gap = billGap(values.length)
+    let left = total, leftEggs = totalEggs, raf = 0, start = 0, landedAt = 0, streamAt = 0, launched = 0, arrived = 0, lastSound = -Infinity, doneAt = 0
+    const flying: { el: HTMLDivElement; path: BillPath; at: number; value: number; egg: boolean }[] = []
     const timers: ReturnType<typeof setTimeout>[] = []
-    setPending(total)
+    setPending(total); setPendingEggs(totalEggs)
 
     const mouth = (): Pt => {
       const r = safeRef.current?.getBoundingClientRect()
-      return r ? { x: r.left + r.width * 0.5, y: r.top + r.height * 0.38 } : { x: 60, y: window.innerHeight - 80 }
+      return r ? { x: r.left + r.width * 0.5, y: r.top + r.height * 0.36 } : { x: 60, y: window.innerHeight - 80 }
     }
     const body = (): Pt => {
       const s = engineRef.current?.getMotionState()
@@ -82,7 +91,7 @@ export function PiksSafe({ engine }: { engine: ChickenEngine | null }) {
       cancelGameFrame(raf)
       for (const f of flying) f.el.remove()
       flying.length = 0
-      left = 0; setPending(0); setOpen(false)
+      left = 0; leftEggs = 0; setPending(0); setPendingEggs(0); setOpen(false)
     }
     const frame = (now: number) => {
       if (!start) start = now
@@ -100,10 +109,13 @@ export function PiksSafe({ engine }: { engine: ChickenEngine | null }) {
       if (streamAt) {
         while (launched < values.length && now >= streamAt + launched * gap) {
           const el = document.createElement("div")
+          const v = values[launched]
           el.style.cssText = "position:absolute;left:0;top:0;will-change:transform;filter:drop-shadow(0 2px 1px rgba(0,0,0,.35))"
-          el.innerHTML = BILL_HTML
+          el.innerHTML = v.egg ? EGG_HTML : BILL_HTML
           skyRef.current?.appendChild(el)
-          flying.push({ el, path: billPath(body(), mouth()), at: now, value: values[launched] })
+          const path = billPath(body(), mouth())
+          if (v.egg) path.spin /= 3
+          flying.push({ el, path, at: now, value: v.value, egg: v.egg })
           launched++
         }
         const to = mouth()
@@ -111,25 +123,27 @@ export function PiksSafe({ engine }: { engine: ChickenEngine | null }) {
           const f = flying[i], k = (now - f.at) / f.path.ms
           if (k >= 1) {
             f.el.remove(); flying.splice(i, 1)
-            left -= f.value; arrived++
-            setPending(Math.max(0, left))
+            arrived++
+            if (f.egg) { leftEggs -= f.value; setPendingEggs(Math.max(0, leftEggs)) } else { left -= f.value; setPending(Math.max(0, left)) }
             pulse()
-            if (now - lastSound > 70) { playWeaponSound("piks", null); lastSound = now }
+            if (now - lastSound > 70) { playWeaponSound(f.egg ? "egg" : "piks", null); lastSound = now }
             continue
           }
           const p = billAt(f.path, to, k)
-          f.el.style.transform = `translate(${p.x - 17}px, ${p.y - 9}px) rotate(${p.angle}deg) rotateX(${p.flutter * 55}deg) scale(${p.scale})`
+          f.el.style.transform = f.egg
+            ? `translate(${p.x - 9}px, ${p.y - 11}px) rotate(${p.angle}deg) scale(${p.scale * 1.15})`
+            : `translate(${p.x - 17}px, ${p.y - 9}px) rotate(${p.angle}deg) rotateX(${p.flutter * 55}deg) scale(${p.scale})`
         }
         if (arrived >= values.length) {
           doneAt ||= now
-          if (now - doneAt >= SAFE_FLIGHT.shut) { homeRef.current = 0; shut(); return }
+          if (now - doneAt >= SAFE_FLIGHT.shut) { done(); shut(); return }
         }
       }
       raf = requestGameFrame(frame)
     }
     raf = requestGameFrame(frame)
     // a hidden page skips the rest: the number shows the whole amount at once
-    const onHide = () => { if (document.hidden) { homeRef.current = 0; finish() } }
+    const onHide = () => { if (document.hidden) { done(); finish() } }
     document.addEventListener("visibilitychange", onHide)
     return () => {
       document.removeEventListener("visibilitychange", onHide)
@@ -140,6 +154,7 @@ export function PiksSafe({ engine }: { engine: ChickenEngine | null }) {
 
   const { w, left } = layout, h = Math.round(w * RATIO)
   const shown = Math.max(0, wallet - pending), amount = shown.toLocaleString()
+  const shownEggs = Math.max(0, eggs - pendingEggs), eggAmount = shownEggs.toLocaleString()
   const piles = pilesFor(wallet)
   return (
     <>
@@ -147,21 +162,21 @@ export function PiksSafe({ engine }: { engine: ChickenEngine | null }) {
         ref={safeRef}
         data-chicken-platform
         role="img"
-        aria-label={t("Cofre: {n} Piks", { n: amount })}
+        aria-label={t("Cofre: {n} Piks, {e} ovos de ouro", { n: amount, e: eggAmount })}
         className="pointer-events-none fixed z-[66]"
         style={{ width: w, height: h, left, bottom: CHICKEN_GROUND_H - 3, transformOrigin: "50% 100%" }}
       >
-        <svg viewBox="0 0 100 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        <svg viewBox="0 0 100 132" className="absolute inset-0 h-full w-full" aria-hidden="true">
           <defs>
             <linearGradient id="piks-safe-body" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#6d7f8c" /><stop offset="0.55" stopColor="#4b5b67" /><stop offset="1" stopColor="#36434d" />
             </linearGradient>
           </defs>
-          <rect x="12" y="108" width="16" height="10" rx="2" fill="#161d22" />
-          <rect x="72" y="108" width="16" height="10" rx="2" fill="#161d22" />
-          <rect x="3" y="3" width="94" height="106" rx="9" fill="url(#piks-safe-body)" stroke="#161d22" strokeWidth="3" />
-          {/* the plate where the amount shows */}
-          <rect x="13" y="88" width="74" height="15" rx="3" fill="#0d1215" stroke="#161d22" strokeWidth="1.5" />
+          <rect x="12" y="120" width="16" height="10" rx="2" fill="#161d22" />
+          <rect x="72" y="120" width="16" height="10" rx="2" fill="#161d22" />
+          <rect x="3" y="3" width="94" height="118" rx="9" fill="url(#piks-safe-body)" stroke="#161d22" strokeWidth="3" />
+          {/* the plate where the amounts show: the Piks over the eggs */}
+          <rect x="13" y="87" width="74" height="28" rx="3" fill="#0d1215" stroke="#161d22" strokeWidth="1.5" />
           <rect x="8" y="6.5" width="84" height="4" rx="2" fill="#fff" opacity="0.13" />
           {/* inside: dark, a shelf and the piles of bills (only seen with the door open) */}
           <rect x="12" y="13" width="76" height="70" rx="5" fill="#11171b" />
@@ -177,7 +192,7 @@ export function PiksSafe({ engine }: { engine: ChickenEngine | null }) {
         <div
           className="absolute"
           style={{
-            left: "12%", top: `${13 / 1.2}%`, width: "76%", height: `${70 / 1.2}%`, transformOrigin: "0 50%",
+            left: "12%", top: `${13 / 1.32}%`, width: "76%", height: `${70 / 1.32}%`, transformOrigin: "0 50%",
             transform: open ? "perspective(240px) rotateY(-80deg)" : "perspective(240px) rotateY(0deg)",
             transition: open ? "transform 240ms cubic-bezier(.3,.7,.4,1), filter 240ms" : "transform 170ms cubic-bezier(.6,0,.9,.5), filter 170ms",
             filter: open ? "brightness(.75)" : "none",
@@ -212,11 +227,14 @@ export function PiksSafe({ engine }: { engine: ChickenEngine | null }) {
             <ellipse cx="40.6" cy="56" rx="1.4" ry="2.3" fill="#5c4712" />
           </svg>
         </div>
-        <div
-          aria-hidden="true"
-          className="absolute flex items-center justify-center font-mono font-bold leading-none tabular-nums transition-[color,text-shadow] duration-300"
-          style={{ left: "13%", width: "74%", top: `${88 / 1.2}%`, height: `${15 / 1.2}%`, fontSize: Math.max(7, Math.min(w * 0.14, (w * 0.7) / Math.max(4, amount.length * 0.62))), color: flash ? "#eafff1" : "#7ee2a8", textShadow: flash ? "0 0 6px #7ee2a8" : "0 0 3px rgba(126,226,168,.45)" }}
-        >{amount}</div>
+        {([[amount, 87, "#7ee2a8", "#eafff1"], [eggAmount, 101, "#ffd34a", "#fff4c8"]] as const).map(([text, y, color, lit]) => (
+          <div
+            key={y}
+            aria-hidden="true"
+            className="absolute flex items-center justify-center font-mono font-bold leading-none tabular-nums transition-[color,text-shadow] duration-300"
+            style={{ left: "13%", width: "74%", top: `${y / 1.32}%`, height: `${14 / 1.32}%`, fontSize: Math.max(7, Math.min(w * 0.13, (w * 0.7) / Math.max(4, Math.max(amount.length, eggAmount.length) * 0.62))), color: flash ? lit : color, textShadow: `0 0 ${flash ? 6 : 3}px ${color}${flash ? "" : "73"}` }}
+          >{text}</div>
+        ))}
       </div>
       <div ref={skyRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] overflow-hidden" style={{ perspective: 600 }} />
     </>

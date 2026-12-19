@@ -182,7 +182,7 @@
  "{n} Piks": {"pt": "{n} Piks", "en": "{n} Piks", "es": "{n} Piks", "zh": "{n} Piks", "hi": "{n} Piks", "ja": "{n} Piks", "ru": "{n} Piks", "fr": "{n} Piks"},
  "Desbloquear": {"pt": "Desbloquear", "en": "Unlock", "es": "Desbloquear", "zh": "解锁", "hi": "अनलॉक करें", "ja": "アンロック", "ru": "Разблокировать", "fr": "Débloquer"},
  "Na carteira: {n} Piks": {"pt": "Na carteira: {n} Piks", "en": "In your wallet: {n} Piks", "es": "En la cartera: {n} Piks", "zh": "钱包里：{n} Piks", "hi": "बटुए में: {n} Piks", "ja": "財布の中：{n} Piks", "ru": "В кошельке: {n} Piks", "fr": "Dans le portefeuille : {n} Piks"},
- "Cofre: {n} Piks": {"pt": "Cofre: {n} Piks", "en": "Safe: {n} Piks", "es": "Caja fuerte: {n} Piks", "zh": "保险箱：{n} Piks", "hi": "तिजोरी: {n} Piks", "ja": "金庫：{n} Piks", "ru": "Сейф: {n} Piks", "fr": "Coffre-fort : {n} Piks"},
+ "Cofre: {n} Piks, {e} ovos de ouro": {"pt": "Cofre: {n} Piks, {e} ovos de ouro", "en": "Safe: {n} Piks, {e} golden eggs", "es": "Caja fuerte: {n} Piks, {e} huevos de oro", "zh": "保险箱：{n} Piks，{e} 个金蛋", "hi": "तिजोरी: {n} Piks, {e} सुनहरे अंडे", "ja": "金庫：{n} Piks、金の卵 {e} 個", "ru": "Сейф: {n} Piks, золотых яиц: {e}", "fr": "Coffre-fort : {n} Piks, {e} œufs d'or"},
  "Galinha": {"pt": "Galinha", "en": "Chicken", "es": "Gallina", "zh": "母鸡", "hi": "मुर्गी", "ja": "ニワトリ", "ru": "Курица", "fr": "Poule"},
  "Raças": {"pt": "Raças", "en": "Breeds", "es": "Razas", "zh": "品种", "hi": "नस्लें", "ja": "品種", "ru": "Породы", "fr": "Races"},
  "Cabeça": {"pt": "Cabeça", "en": "Head", "es": "Cabeza", "zh": "头部", "hi": "सिर", "ja": "頭", "ru": "Голова", "fr": "Tête"},

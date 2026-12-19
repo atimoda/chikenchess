@@ -80,6 +80,7 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as p
 - Item `chesskey` (“Chave de ouro”), grupo Chaves: consumível em pilha até 9 no grupo Utilitário do inventário, ajustável no painel Itens (grupo Chaves). Só se ganha na mesa (vencendo ou, conforme a mesa, perdendo): não está nos suportes, no Item solto nem nos Baús. Não abre um Baú de Chave (não é uma Chave). Abre o [Ativador de grid](mine-activator.md) trancado (junto de um, Usar gasta uma Chave de ouro e liga a grade do Campo minado para todos) e, desde 03/12 (v2.23.0), o Baú com “Abre com: Chave de ouro” ([chests.md](chests.md)).
 
 - **Piks (10/12, v2.27.0):** a mesa tem o campo **Piks** (`ChessTableParams.piks`, padrão 200, zero desliga). Quem recebe a Chave de ouro recebe também esses Piks, direto no saco ([piks.md](piks.md)).
+- **Ovos de ouro (19/12, v2.35.0):** no fim da partida (xeque-mate ou empate), os ovos de ouro que a regra da campanha dá ao player daquela tela voam dele para o cesto de ovos pendurado no Pátio, uma vez por partida; desistir ou sair não dá ovos. Eles só vão para o perfil quando o player volta ao globo, pelo Cofre ([piks.md](piks.md#ovos-de-ouro-e-cesto-1912-v2350)).
 
 ## No Arquipélago das Almas
 

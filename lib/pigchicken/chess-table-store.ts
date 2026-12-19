@@ -278,6 +278,14 @@ export const chessMatchOf = (tableId: string) => states.get(tableId)?.match ?? n
 
 // the Chaves de ouro still to give, once each
 export function takeChessRewards() { return rewards.length ? rewards.splice(0) : rewards }
+// the golden eggs a match ended on this screen gives (components/chess-game.tsx → embed.onEggs): to the player of
+// this screen sitting on that side, for her cesto de ovos
+const eggRewards: { who: string; eggs: number }[] = []
+export function chessMatchEggs(tableId: string, side: 'w' | 'b', eggs: number) {
+  const local = chessTableStore.local(whoOf(chessTableStore.state(tableId).seats[side === 'w' ? 0 : 1]))
+  if (local !== null && eggs > 0) eggRewards.push({ who: local, eggs })
+}
+export function takeChessEggs() { return eggRewards.length ? eggRewards.splice(0) : eggRewards }
 // where the one who listens to the match's music is
 export function setChessListener(x: number, y: number) { listener = { x, y } }
 

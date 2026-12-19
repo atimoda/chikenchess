@@ -1,7 +1,8 @@
 // The player's wallet (docs/mechanics/patio/piks.md, "Carteira e Cofre"): the Piks kept at home, in the Cofre on the
 // globe. The money bag of the Pátio lasts the session; what the player still has in it when she goes back to the
-// globe comes home here (`stashHomecoming` when the Pátio closes, `takeHomecoming` on the globe). The Vestiário's
-// shop spends from here. Kept in this browser, for all its local players.
+// globe comes home here (`stashHomecoming` when the Pátio closes, `takeHomecoming` on the globe), and so do the ovos
+// de ouro of her cesto (they go to the profile's golden eggs: lib/game-progression.ts → depositGoldenEggs). The
+// Vestiário's shop spends from here. Kept in this browser, for all its local players.
 
 export const WALLET_MAX = 99_999_999
 
@@ -43,21 +44,31 @@ export function spendPiks(price: number): boolean {
 }
 
 // ---------- coming home from the Pátio ----------
-/** the Pátio closed (for the globe, or for another Pátio): what its local players still had in their bags. Written
- *  over the last one: a Pátio that opens next takes the bags along and clears it (`clearHomecoming`). */
-export function stashHomecoming(piks: number) {
-  const n = clean(piks)
-  try { if (n) storage()?.setItem(HOME_KEY, String(n)); else storage()?.removeItem(HOME_KEY) } catch { /* storage unavailable */ }
+/** the Pátio closed (for the globe, or for another Pátio): what its local players still had in their bags and
+ *  cestos. Written over the last one: a Pátio that opens next takes them along and clears it (`clearHomecoming`). */
+export function stashHomecoming(piks: number, eggs = 0) {
+  const p = clean(piks), e = clean(eggs)
+  try { if (p || e) storage()?.setItem(HOME_KEY, JSON.stringify({ piks: p, eggs: e })); else storage()?.removeItem(HOME_KEY) } catch { /* storage unavailable */ }
 }
 export function clearHomecoming() {
   try { storage()?.removeItem(HOME_KEY) } catch { /* storage unavailable */ }
 }
-/** on the globe: the Piks brought home go into the wallet at once (before any animation, so nothing is lost) and the
- *  amount is returned for the Cofre to show coming in; 0 when nothing came */
-export function takeHomecoming(): number {
-  const s = storage()
-  if (!s) return 0
-  let n = 0
-  try { n = clean(Number(s.getItem(HOME_KEY) ?? 0)); s.removeItem(HOME_KEY) } catch { return 0 }
-  return n ? depositPiks(n) : 0
+export type Homecoming = { piks: number; eggs: number }
+/** on the globe: what came home, taken once. The Piks go into the wallet at once (before any animation, so nothing is
+ *  lost); the eggs are returned for the caller to put in the profile. Both are returned for the Cofre to show coming
+ *  in; zeros when nothing came */
+export function takeHomecoming(): Homecoming {
+  const s = storage(), none = { piks: 0, eggs: 0 }
+  if (!s) return none
+  let v: Partial<Homecoming> = {}
+  try {
+    const raw = s.getItem(HOME_KEY)
+    s.removeItem(HOME_KEY)
+    if (!raw) return none
+    const parsed: unknown = JSON.parse(raw)
+    // (a plain number: what an earlier version wrote, Piks only)
+    v = typeof parsed === 'number' ? { piks: parsed } : parsed && typeof parsed === 'object' ? parsed as Partial<Homecoming> : {}
+  } catch { return none }
+  const piks = clean(v.piks), eggs = clean(v.eggs)
+  return { piks: piks ? depositPiks(piks) : 0, eggs }
 }

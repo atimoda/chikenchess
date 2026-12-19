@@ -13,7 +13,7 @@ import dynamic from "next/dynamic"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { getCityById } from "@/lib/cities-data"
 import { CHESS_COUNTDOWN_MS, chessTop, chessVolume } from "@/lib/pigchicken/chess-table"
-import { chessMatchAct, chessMatchOf, chessMatchQuit, chessMatchResult, chessMinimize, chessTableStore, type ChessView } from "@/lib/pigchicken/chess-table-store"
+import { chessMatchAct, chessMatchOf, chessMatchEggs, chessMatchQuit, chessMatchResult, chessMinimize, chessTableStore, type ChessView } from "@/lib/pigchicken/chess-table-store"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { mixGain, subscribeMix } from "@/lib/pigchicken/mixer"
 import { stageHeight, stageTop, stageWidth } from "@/lib/stage-size"
@@ -229,6 +229,7 @@ function Match({ view }: { view: ChessView }) {
           sfxVolume: mix, headerEnd: buttons,
           onAct: (act, n, fen) => chessMatchAct(view.tableId, view.serial, n, act, fen),
           onResult: result => { if (playing) chessMatchResult(view.tableId, view.serial, result) },
+          onEggs: (eggs, side) => { if (playing) chessMatchEggs(view.tableId, side, eggs) },
           onDesync: () => setRound(r => r + 1),
         }} />
     </div>
