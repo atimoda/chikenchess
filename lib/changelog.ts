@@ -17,10 +17,16 @@ const RECENT = [
         'Os brinquedos do Parquinho continuam rodando e interativos com o Modo editor aberto, para ajustar parâmetros e ver o resultado em tempo real.',
       ] },
       { title: 'Globo · Portal', items: [
-        'Ao entrar no portal do globo, abre a seleção de personagem antes do Pátio: Classe (Chi, Pig, Ken ou Humano), Raça e Especialidade. Jogar segue para o Pátio com o boneco escolhido; Voltar devolve o boneco ao portal.',
-        'Os bonecos ainda não desbloqueados aparecem cinzas e não podem ser escolhidos.',
+        'Ao entrar no portal do globo, abre a seleção de personagem antes do Pátio, centralizada na tela: Classe (Chi, Pig, Ken, Muié ou Homi), Raça e Especialidade. Jogar segue para o Pátio com o boneco escolhido; fechar solta a galinha de novo do alto da tela.',
+        'A seleção abre vazia, com um Chi cinza transparente, e o botão de baixo guia: “Selecione um personagem”, depois “Selecione uma skin” e, com uma raça escolhida, Jogar. A classe abre as raças dela (clicar de novo desmarca); a raça dá cores ao boneco, vira o título e abre os diagramas, que saem de trás dela. O painel cresce e encolhe aos poucos.',
+        'Passar o mouse numa raça mostra o boneco e o nome dela no topo, transparentes. Na seleção, as pessoas zumbis adultas se chamam só Zumbi, e as crianças Minina-zumbi e Minino-zumbi.',
+        'Os bonecos ainda não desbloqueados aparecem cinzas; na prévia grande eles mostram um cadeado, e clicar num deles faz o boneco grande tremer, dizendo que não.',
         'Em Especialidade, arraste cada categoria de instrumentos, armas e habilidades em direção ao centro para dar a ela mais Destreza. Cada diagrama divide 100%: no centro a categoria fica Virtuoso (50%) e as outras perdem em proporção. Com duas no centro, todas as demais ficam em Desastre.',
         'As habilidades mudam o boneco a partir da classe: um Tank fica maior, com mais vida e mais pesado, porém mais lento; um Healer tem menos vida e se recupera mais rápido; um Fragger é mais rápido e mais frágil; um Crowd Control é mais difícil de empurrar e tem pulos e investidas mais fortes. Vale no globo, no Pátio e no online.',
+        'Classes e raças ficam cada uma numa linha só, que se arrasta com o mouse ou o dedo quando não cabe. Ao trocar de classe, as raças voltam para dentro do losango da classe antiga e as da nova saem de trás do losango dela, crescendo até o lugar.',
+        'Losangos maiores e sem títulos de seção nem nos diagramas; ao passar o mouse, uma luz corre pela borda. As categorias dos diagramas têm o mesmo tamanho dos personagens, com ícones e textos maiores. Leves agora se chama Armas Leves.',
+        'Cada classe tem a sua Especialidade de fábrica (Chi Healer e Fragger, Pig Crowd Control e Tank, Ken Fragger), e clicar na classe volta a ela.',
+        'A Destreza do instrumento na mão muda como ele toca. Em Avançado ele toca como está configurado. Abaixo disso as notas saem mais devagar, mais fracas e espalhadas, e o golpe demora mais; em Desastre e Iniciante as notas também desafinam e às vezes falham. Acima de Avançado tudo melhora, até Virtuoso.',
       ] },
       { title: 'Globo · Cofre', items: [
         'Novo Cofre no canto esquerdo do chão do globo, com o saldo da sua carteira de Piks na plaquinha. A galinha pode subir nele.',

@@ -9,6 +9,7 @@ import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule,
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
 import { birdPerchParams, perchEnd, perchSeekIn, perchSit, perchStart, perchStep, type PerchState, type PerchWorld } from './bird-perch'
+import { MISS_LOCK, skillDetune, skillLevel, skillMisses, skilledDef } from './instrument-skill'
 import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
 import { SOUL_FLIGHT, createSoulBrain, soulErrandStep, soulFollowStep, spreadSouls, type SoulAir, type SoulBrain, type SoulFollowParams } from './soul-follow'
 import { newSoulRoam, roamLift, soulFleeStep, soulRoamStep, type SoulRoam } from './soul-roam'
@@ -1205,7 +1206,21 @@ export function createCombat() {
   const bareDef = (): ItemDef => lastBody?.species === 'pig' ? items.chainBlow : lastBody?.species === 'fox' ? items.tailBlow : lastBody?.species === 'human' ? items.punchBlow : items.wing
   // the strong blow charged with an empty hand (Pig, Ken) has no item: this stands in for it
   const BARE: Owned = { item: 'wing', ammo: 0, durability: 0 }
-  const def = (): ItemDef => { const h = held(); return h ? staged(items[h.item]) : bareDef() }
+  // Destreza nos instrumentos (lib/pigchicken/instrument-skill.ts): each player's shares of the instruments diagram,
+  // and the instrument in hand with the numbers of its level (cached per instrument and level)
+  const instrumentDex = new Map<string, number[]>()
+  const skilledDefs = new WeakMap<ItemDef, Map<number, ItemDef>>()
+  const levelFor = (d: ItemDef) => (d.instrument ? skillLevel(instrumentDex.get(active), shotClass(d.id)) : null)
+  const skilled = (d: ItemDef): ItemDef => {
+    const level = levelFor(d)
+    if (level === null) return d
+    let by = skilledDefs.get(d)
+    if (!by) skilledDefs.set(d, by = new Map())
+    let out = by.get(level)
+    if (!out) by.set(level, out = skilledDef(d, level))
+    return out
+  }
+  const def = (): ItemDef => { const h = held(); return h ? skilled(staged(items[h.item])) : bareDef() }
   // a Gaiola is born empty with its model's limit (cap: this one's own, a rack's or a loose item's)
   // cap: a Gaiola's limit of souls, or what a pile of Piks is worth
   const fresh = (item: ItemId, cap?: number): Owned => isPiks(item) ? pikPile(cleanPiks(cap, PIKS_REWARD.loose) || 1) : isGoldEgg(item) ? eggPile(1) : ({ item, ammo: items[item].consumable ? Math.max(1, Math.min(CONSUMABLE_LIMITS[item] ?? 1, items[item].mag)) : items[item].mag, durability: items[item].durability, ...(items[item].cageSouls > 0 ? { cage: newCage(cageCap(cap, items[item].cageSouls)) } : {}) })
@@ -3914,7 +3929,8 @@ export function createCombat() {
   const aimSways = new Map<string, { amp: number; left: number; total: number; seed: number }>()
   const detunes = new Map<string, { semis: number; left: number }>()
   const locks = new Map<string, number>()
-  const detuneNow = () => detunes.get(active)?.semis ?? 0
+  // (and the drift of an instrument played below Intermediário: each player drifts on their own)
+  const detuneNow = () => (detunes.get(active)?.semis ?? 0) + skillDetune(levelFor(def()), performance.now() / 1000, active.length * 7.3 + active.charCodeAt(active.length - 1))
   // Desafinação de fábrica: how far this one of the item sounds out of tune (semitones; its fraction drawn the first
   // time it plays and kept with it)
   function tuneOf(h: Owned | null | undefined, d: ItemDef) {
@@ -4733,6 +4749,8 @@ export function createCombat() {
     get beam() { return beam },
     get converted() { return conv },
     setMusicOut(o: MusicOut) { out = o },
+    /** A player's shares of the instruments diagram (Sopros, Cordas, Teclas, Percussão); null: the instruments as configured. */
+    setInstrumentDex(id: string, shares: readonly number[] | null) { if (shares) instrumentDex.set(id, [...shares]); else instrumentDex.delete(id) },
     setQuantize(v: boolean) { quantizeAll = v },
     bullets, thrown, targets, pickups, sparks, texts, racks, chests, seats, enemyEffects,
     // the fixed instrument the current player sits at (null: none), the free one they are next to, and getting up
@@ -5164,6 +5182,11 @@ export function createCombat() {
       }
       // pecked by a soul (lib/pigchicken/soul-acts.ts): her item does not answer for a moment
       if (locks.has(active)) input = { ...input, fire: false, firePressed: false, melee: false }
+      // an instrument played as a Desastre (or Iniciante) sometimes fails the note: a squeak and a moment without answer
+      if (input.firePressed && skillMisses(levelFor(def()), Math.random())) {
+        locks.set(active, MISS_LOCK); sound('dry')
+        input = { ...input, fire: false, firePressed: false }
+      }
       // her hammer is out flying: the wing waits for it (she can still change items). With one of two Boomerangs or
       // some of a deck's cards away she still hits and throws the rest, but the item itself is not thrown (Arremesso)
       // the Corrente-gancho out: a press on Atirar lets go of it and the chain comes back
