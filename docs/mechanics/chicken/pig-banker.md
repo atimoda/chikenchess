@@ -6,10 +6,10 @@ Comportamento atual (10/12, v2.27.0). Vale no globo e em todos os modos do Páti
 
 | Raça | Id | Categoria | Raridade | Origem | Kid |
 | --- | --- | --- | --- | --- | --- |
-| Porco capitalista | `porco-capitalista` | Porcos | Lendária | loja | leitão rosa |
+| Porco capitalista | `porco-capitalista` | Porcos | Lendária | conquista | leitão rosa |
 
 - É o banqueiro da nota de [Piks](../patio/piks.md): porco rosa-claro, sobrancelhas pesadas, pálpebras caídas, boca fechada num sorriso de canto e papada.
-- Escolher a raça na aba Raças veste as nove peças de uma vez, como qualquer raça. Aparece meio apagada (bloqueada, da loja), mas dá para testar, como as outras.
+- Escolher a raça na aba Raças veste as nove peças de uma vez, como qualquer raça. Aparece meio apagada (bloqueada; Lendária, não está à venda), mas dá para testar, como as outras.
 - Só a cabeça e o rabinho têm a pele dele. O resto é roupa.
 
 ## As peças
@@ -47,7 +47,7 @@ Comportamento atual (10/12, v2.27.0). Vale no globo e em todos os modos do Páti
 
 ## Ainda não implementado
 
-- A loja: “loja” é só o rótulo de origem, como no Onagadori; nada é comprado com Piks ainda.
+- Como Lendário, não está na [Loja do Vestiário](breeds.md#loja-do-vestiário): virá de missões e conquistas.
 - O relógio e a correntinha do monóculo não balançam (como a corrente das algemas, sem física).
 - O charuto não solta fumaça.
 - Chapéus, óculos e charuto para galinhas, raposas e humanos (a aba Acessórios continua “em breve”).

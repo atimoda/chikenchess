@@ -1,20 +1,20 @@
 # Raças de galinha do Vestiário
 
-Comportamento atual (15/12, v2.31.0). Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local.
+Comportamento atual (19/12, v2.35.0). Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local.
 
 ## Quais são
 
 Treze raças/skins da classe Galinha (nomes de exibição renomeados em 18/12; os ids não mudam), todas com o mesmo movimento (o da galinha configurada; ver [Personagens](characters.md)). A raça muda só o visual.
 
-| Raça | Id | Categoria | Raridade | Origem | Visual |
+| Raça | Id | Categoria | Raridade | Como vem | Visual |
 | --- | --- | --- | --- | --- | --- |
 | Chi Caipira | `caipira` | Galinhas | Comum | liberada | Dourada com detalhes vermelhos (a Chi) |
-| Chi D'Angola | `angola` | Galinhas | Rara | conquista | Cinza-chumbo com pintas peroladas, cabeça pelada azulada |
-| Onagadori | `onagadori` | Galos | Lendária | loja | Peito preto, dorso branco e cauda longuíssima |
-| Chic Sedosa (Silkie) | `sedosa` | Galinhas | Incomum | conquista | Branca e fofa, pompom na cabeça, rosto escuro, brinco turquesa, pernas ardósia |
-| Chic Polonesa | `polonesa` | Galinhas | Rara | conquista | Preta brilhante, grande topete branco, crista em V vermelha |
-| Chic Sebright | `sebright` | Galinhas | Épica | conquista | Dourada com cada pena contornada de preto, crista rosa, cauda em leque |
-| Ayam Cemani | `cemani` | Galos | Lendária | loja | Toda preta (crista, rosto, bico e pernas), reflexos verdes e roxos, cauda de foices |
+| Chi D'Angola | `angola` | Galinhas | Rara | loja | Cinza-chumbo com pintas peroladas, cabeça pelada azulada |
+| Onagadori | `onagadori` | Galos | Lendária | conquista | Peito preto, dorso branco e cauda longuíssima |
+| Chic Sedosa (Silkie) | `sedosa` | Galinhas | Incomum | loja | Branca e fofa, pompom na cabeça, rosto escuro, brinco turquesa, pernas ardósia |
+| Chic Polonesa | `polonesa` | Galinhas | Rara | loja | Preta brilhante, grande topete branco, crista em V vermelha |
+| Chic Sebright | `sebright` | Galinhas | Épica | loja | Dourada com cada pena contornada de preto, crista rosa, cauda em leque |
+| Ayam Cemani | `cemani` | Galos | Lendária | conquista | Toda preta (crista, rosto, bico e pernas), reflexos verdes e roxos, cauda de foices |
 | Chisograph | `riso` | Galinhas | Épica | liberada | Releitura gráfica da Caipira em impressão risograph de 3 tintas (amarelo girassol, rosa fluorescente e azul cobalto sobre papel creme), com sobreposição de tintas (coral, verde-azulado e violeta), retículas em 45°, chapas levemente desalinhadas, olho índigo sobre papel e pernas bicolor |
 | Chi Tech | `chi-tech` | Galinhas | Épica | liberada | Estilo *organic tech* em jade e marfim, crista de folhas, nervuras de circuito e núcleo verde-limão na asa |
 | Chiridescense | `chiridescense` | Galinhas | Épica | liberada | Iridescência holográfica com degradês perolados, reflexos em ciano, lilás e rosa e uma única estrela na bochecha |
@@ -27,6 +27,21 @@ Treze raças/skins da classe Galinha (nomes de exibição renomeados em 18/12; o
 - Em **Raças → Galinhas** ou **Galos**, escolher uma raça veste suas nove peças. Nas abas Cabeça, Penas, Corpo e Pernas, escolher uma peça troca apenas aquele espaço. O Vestiário oferece combinações dentro da classe atual. No caso da Chi, são crista, rosto, bico, barbela, pescoço, asas, cauda, corpo e pernas.
 - A prévia, o avatar e a galinha em jogo acompanham a escolha. **Desfazer** restaura o visual salvo. Para o primeiro jogador, a escolha entra no rascunho da configuração central e o admin pode gravá-la com **Salvar no game** em Personagem. Os demais jogadores locais têm visual próprio.
 - As skins usam o esqueleto e as coordenadas da Caipira. Mudam as cores das pernas e dos olhos, mas mantêm as animações, o ponto da boca e o movimento das asas da Chi. Cada peça das skins artísticas (`chi-skins.ts`) inclui os próprios degradês e recortes, funcionando sozinha em miniaturas, avatares e combinações.
-- A Caipira, a Chisograph, a Chi Tech, a Chiridescense, a Chy Gradients, a Asian Chic e a Chigzhel vêm liberadas. As demais aparecem esmaecidas e podem ser testadas no Vestiário.
+- A Caipira, a Chisograph, a Chi Tech, a Chiridescense, a Chy Gradients, a Asian Chic e a Chigzhel vêm liberadas. As demais aparecem esmaecidas, com o cadeado; as de raridade até Épica são compradas na loja (ver [Loja do Vestiário](#loja-do-vestiário)) e as Lendárias virão de missões e conquistas (por enquanto só se testam no Vestiário).
+
+## Cartões do Vestiário
+
+- O fundo da foto do cartão mostra a raridade (cinza Comum, verde Incomum, azul Rara, roxo Épica, laranja Lendária; a legenda das cores fica no fim da lista). O cartão mostra só a foto e o nome: não há rótulo de raridade nem de origem (liberado, conquista, loja).
+- **Cadeado** no canto superior esquerdo: falta ao menos uma peça. **$** no canto superior direito: a peça (ou a raça inteira) que falta está à venda. **✓** no mesmo canto: é o visual atual (tem prioridade sobre o $).
+- Vale para todas as classes (Chi, Pig, Ken, pessoas) e para cada player local, no globo e em todos os modos do Pátio.
+
+## Loja do Vestiário
+
+- Código: `lib/chicken/skin-shop.ts` (preços, `shopPrice`, o que foi comprado) e o popup em `components/chicken/chicken-vestiario.tsx`.
+- **Clicar** num cartão com $ abre uma telinha por cima do Vestiário com a foto, o nome, o preço em Piks e os botões **Cancelar** e **Desbloquear**. Cancelar, Esc ou um clique fora fecham sem mudar nada. Cartões bloqueados sem $ (Lendárias) continuam sendo vestidos ao clicar, para testar.
+- **Preço por peça:** Comum 50, Incomum 120, Rara 250, Épica 500 Piks. Lendária não se vende. Uma raça custa a soma das peças que ainda faltam (as já compradas não entram); se faltar uma peça Lendária, a raça não tem $.
+- **Desbloquear** libera as peças que faltavam e veste o item (a peça no visual atual, ou a raça inteira). A compra é por espaço: comprar as Pernas da Chi D'Angola não libera a Crista dela.
+- **Onde fica:** neste navegador (`localStorage`, `chickenchess:chicken-vest-bought:v1`), para todos os players locais. Ainda não há carteira salva: os Piks do saco do Pátio duram a sessão ([Piks](../patio/piks.md)), então Desbloquear não desconta Piks por enquanto.
+- **Tudo liberado (dev)** no rodapé continua liberando tudo sem comprar.
 - Ao virar **Kid**, o corpo escolhido determina o pintinho inicial. A Sedosa, a Chi Tech e a Chigzhel usam Creme, a Chiridescense usa Prata, a Polonesa, a Ayam Cemani e a Asian Chic usam Preto e creme, a Sebright e a Chy Gradients usam Caramelo e as outras usam Amarelo-claro.
 - **Voz:** só a Chi D'Angola tem cacarejos próprios ([Movimento](movement.md)); as outras usam os da galinha.
