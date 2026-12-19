@@ -2,7 +2,7 @@ import { msg } from '../i18n'
 // PigChicKen items: weapons and instruments share one sheet of numbers. An instrument is its weapon family's
 // sheet with a music block: the projectile is a note, and notes convert (fill the harmony bar) instead of
 // destroying. The Parquinho's item popup edits these sheets; they are saved in this browser for now.
-import { COMBO_WINDOW, cleanCombo, isSwingKind, swingCombo, type BlowKind, type ComboStep } from './swing'
+import { COMBO_WINDOW, cleanCombo, isDrawnMode, isSwingKind, swingCombo, type BlowKind, type ComboStep, type DrawnMode } from './swing'
 import type { PitchSet } from './music'
 import { cleanScales, type InstrumentScaleId } from './instrument-scales'
 import type { VoiceId } from './synth'
@@ -126,6 +126,7 @@ export type ItemDef = {
   pointClick: boolean // the mouse's right button is point-and-click: a Golpe on a point out of reach walks there first
   drawnMinArc: number
   drawnFollow: boolean
+  drawnMode: DrawnMode // "Arraste do golpe": live, the blows start while it is dragged; replay, the drawing is played once let go
   drawnSimple: boolean // "Simplificar raio do golpe": the Golpe desenhado's preview is the angles on the reach (off: a miniature of the drawing)
   meleeTime: number // s the swing takes to sweep its arc
   durability: number // melee hits on a target before it breaks (0 = never)
@@ -435,7 +436,7 @@ const PISTOL: ItemDef = {
   recoilKick: 7, recoilPush: 50, weight: 1, turnRate: 0,
   scope: false, scopeTime: 0.3, scopeReach: 2, scopePan: 420, scopeView: 1.3, lensSize: 64, lensZoom: 2.5,
   muzzleX: 54, muzzleY: -7, length: 56,
-  meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
+  meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnMode: 'live' as DrawnMode, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
   combo: swingCombo(110), comboWindow: COMBO_WINDOW, heavyCombo: [] as ComboStep[], heavyComboWindow: COMBO_WINDOW,
   trailWidth: 24, trailColor: TRAIL_CREAM, trailTime: 0.2, trailWisps: 4, trailOpacity: 0.7,
   rebateChain: chain(['dynamics', 'staccato']), rebateSnap: 15, rebateSnapForce: 0.4, rebateSpeed: 1, rebateTok: false,
@@ -1391,6 +1392,7 @@ function applySavedItem(out: Record<ItemId, ItemDef>, id: ItemId, s: any, v: num
   if (ACCEL_CURVES.some(c => c.value === s.effectCurve)) out[id].effectCurve = s.effectCurve
   if (EFFECT_LOOKS.some(c => c.value === s.effectLook)) out[id].effectLook = s.effectLook
   if (isSwingKind(s.heavyKind)) out[id].heavyKind = s.heavyKind
+  if (isDrawnMode(s.drawnMode)) out[id].drawnMode = s.drawnMode
   if (SPECIAL_KINDS.some(k => k.value === s.specialKind)) out[id].specialKind = s.specialKind
   { // saved before each blow had its own arc (v10): the kinds only, with the arcs of down (meleeArc), up and horizontal
     const old: Partial<Record<BlowKind, unknown>> = v >= 10 ? {} : { down: s.meleeArc, up: s.meleeArcUp, flat: s.meleeArcFlat }
@@ -1444,7 +1446,7 @@ const ITEMS_VERSION = 12
 // what the defaults file (and "Salvar no game") keeps of each item: every number and choice the Itens panel edits
 const ITEM_FILE_KEYS: (keyof ItemDef)[] = [...new Set<keyof ItemDef>([
   ...ITEM_PARAM_META.map(m => m.key), 'fireMode', 'pathShow', 'landShow', 'autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize', 'beam',
-  'gliss', 'sustain', 'legato', 'circular', 'tonicOnly', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyCombo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
+  'gliss', 'sustain', 'legato', 'circular', 'tonicOnly', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'drawnMode', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyCombo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
 ])]
 /** The items a defaults file gives (the code's, with the file over them). */
 export function itemsOver(file: unknown): Record<ItemId, ItemDef> {

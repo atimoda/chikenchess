@@ -7,13 +7,23 @@ const RECENT = [
   {
     version: '2.35.0',
     date: '19/12/2026',
-    title: 'Star Flyer gigante do Mercado de Natal de Edimburgo no Parquinho do Pátio',
+    title: 'Star Flyer gigante de Edimburgo no Parquinho, golpes que seguem o arraste e escolher o que gravar no Salvar no game',
     groups: [
       { title: 'Pátio · Parquinho', items: [
         'Novo brinquedo Star Flyer (réplica do Around the World Star Flyer de Edimburgo) no grupo Parquinho do Modo editor: torre treliçada gigante iluminada com luzes de Natal, estrela giratória no topo, plataforma de embarque com escadas, coroa que sobe e desce e cadeiras duplas (4 a 12 duplas, padrão 8 = 16 lugares) que abrem por força centrífuga em projeção 2.5D (padrão 760 × 1800 px, redimensionável).',
         'Aperte Usar (E) perto de qualquer cadeira dupla com vaga livre para sentar lado a lado com outros jogadores locais ou online; Pular ejeta com a velocidade tangencial e o arremesso centrífugo do giro.',
         'Três modos de operação: Automático ao embarcar (com espera de embarque e tempo no topo), Sempre rodando e Manual (o piloto sobe/desce com Cima/Baixo, gira e inverte o sentido com Esquerda/Direita e usa Shift para boost, com parâmetro de Resposta manual para regular o quão brusca é a aceleração/inversão).',
         'Nos modos automáticos, o parâmetro Influência dos passageiros (padrão 15%) define o quanto cada passageiro acelera ou freia o giro; em Câmera no brinquedo, ajuste Zoom-out na altura, Acompanhar a cadeira, Vista panorâmica e Suavidade da câmera.',
+      ] },
+      { title: 'Pátio · Golpe', items: [
+        'Segurando o clique direito (ou arrastando o dedo ou o botão Punch) e movendo em volta da personagem, os golpes saem enquanto você arrasta, sem esperar soltar. A cada trecho percorrido sai mais um, continuando de onde o anterior parou, e dá para rebater notas de vários lados num movimento só.',
+        'Um flick rápido solta na hora um golpe um pouco mais rápido que o gesto. Movimentos amplos e lentos dão golpes amplos e lentos, e o som do golpe acompanha a duração: curto no flick, esticado no movimento lento.',
+        'O traço do golpe fica um pouco mais arredondado, sem as pontas de rabisco dos movimentos bruscos.',
+        'Nova opção Arraste do golpe em Itens → Golpe, em todos os itens e mãos vazias. O novo “Aplica golpes seguindo o arraste do clique” é o padrão; “Repete à risca o movimento do golpe após o clique soltar” mantém o comportamento anterior.',
+      ] },
+      { title: 'Pátio · Salvar no game', items: [
+        'Na confirmação do Salvar no game, cada alteração tem uma caixa para marcar se entra agora. A primeira linha marca ou desmarca todas, e todas começam marcadas.',
+        'O botão Salvar mostra quantas alterações marcadas vão ser gravadas. As desmarcadas continuam no painel, ainda sem salvar. Vale também para Versões e para o Personagem.',
       ] },
     ],
   },

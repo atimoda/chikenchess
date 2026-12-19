@@ -1,7 +1,7 @@
 // Flying notes, beams, zone banners, the melee swing trail and the puff that cancels a note.
 // Split out of parquinho.tsx; the component there owns the loop and calls these each frame.
 import { type Combat, type Swing } from "@/lib/pigchicken/combat"
-import { sketchPath, drawnPath, drawnSketch, ellipsePoint, pathAngles, pathEnd, pathTrail, swingPose, trailSpan, type SwingPath } from "@/lib/pigchicken/swing"
+import { sketchPath, drawnPath, drawnSketch, liveSketch, ellipsePoint, pathAngles, pathEnd, pathTrail, swingPose, trailSpan, type SwingPath } from "@/lib/pigchicken/swing"
 import { zoneLabel, type Zone } from "@/lib/pigchicken/music"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { type Ctx } from "./shared"
@@ -115,7 +115,8 @@ export function drawSwingOf(ctx: Ctx, sw: Swing | null, origin: { x: number; y: 
   if (layer === "front" && sw.kind !== "flat") return
   ctx.save()
   ctx.translate(origin.x, origin.y)
-  // the Golpe desenhado: its air follows the drawing behind the wing
+  // the Golpe desenhado: its air follows the drawing behind the wing (and the one it cut short keeps dissolving)
+  if (sw.prev?.path && layer === "back") drawPathAir(ctx, sw.prev, sw.prev.path)
   if (sw.path) drawPathAir(ctx, sw, sw.path)
   const span = sw.path ? null : trailSpan(sw)
   if (span && span.head > span.tail) {
@@ -173,21 +174,23 @@ export function drawSwingOf(ctx: Ctx, sw: Swing | null, origin: { x: number; y: 
     }
   }
   // the impact: a white flash where it hit, for a moment (a Golpe desenhado's, from when each one landed)
-  if (layer === "back" && sw.hits > 0) {
-    sw.impacts.forEach(p => {
-      const since = sw.t - (p.t ?? sw.hitAt)
-      if (since < 0 || since >= 0.12) return
-      const k = since / 0.12
-      ctx.globalAlpha = 1 - k; ctx.fillStyle = "#ffffff"
-      ctx.beginPath()
-      for (let i = 0; i < 8; i++) {
-        const a = i * Math.PI / 4 + sw.seed, r = i % 2 ? 5 : 14 + 10 * k
-        ctx.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r)
-      }
-      ctx.closePath(); ctx.fill()
-    })
-  }
+  if (layer === "back") { drawImpacts(ctx, sw); if (sw.prev) drawImpacts(ctx, sw.prev) }
   ctx.restore()
+}
+function drawImpacts(ctx: Ctx, sw: Swing) {
+  if (sw.hits <= 0) return
+  sw.impacts.forEach(p => {
+    const since = sw.t - (p.t ?? sw.hitAt)
+    if (since < 0 || since >= 0.12) return
+    const k = since / 0.12
+    ctx.globalAlpha = 1 - k; ctx.fillStyle = "#ffffff"
+    ctx.beginPath()
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + sw.seed, r = i % 2 ? 5 : 14 + 10 * k
+      ctx.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r)
+    }
+    ctx.closePath(); ctx.fill()
+  })
 }
 // the screen's jolt when a blow lands (px, fading over 0.1 s)
 export function swingShake(sw: Swing | null) {
@@ -226,6 +229,26 @@ export function drawDrawing(ctx: Ctx, origin: { x: number; y: number }, samples:
   const pts = path.r && !simple ? path.a.map((a, i) => ({ x: origin.x + Math.cos(a) * reach * path.r![i], y: origin.y + Math.sin(a) * reach * path.r![i] })) : simple || path.expanded
     ? pathAngles(path, 0, pathEnd(path)).map(a => ({ x: origin.x + Math.cos(a) * reach, y: origin.y + Math.sin(a) * reach }))
     : drawnSketch(samples, samples[0].a, reach, grow).map(p => ({ x: origin.x + p.x, y: origin.y + p.y }))
+  ctx.save()
+  ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#ffffff"
+  for (let i = 1; i < pts.length; i++) {
+    ctx.globalAlpha = 0.2 + 0.6 * i / (pts.length - 1); ctx.lineWidth = 1.5 + 2 * i / (pts.length - 1)
+    ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke()
+  }
+  ctx.restore()
+}
+// the live Golpe desenhado (Aplica golpes seguindo o arraste do clique) while it is held: the same thin line, only
+// along the part of the drawing no blow has played yet (from `from`), rounder like the blows. Before the first blow,
+// nothing until it is a move
+export function drawLiveDrawing(ctx: Ctx, origin: { x: number; y: number }, samples: readonly { t: number; a: number; x: number; y: number }[], from: number, reach: number, simple: boolean, grow: boolean, follow: boolean, blows: number) {
+  const all = liveSketch(samples, reach, grow, follow)
+  if (blows === 0 && !all.some(p => Math.hypot(p.x - all[0].x, p.y - all[0].y) >= Math.min(10, reach * 0.15))) return
+  const part = all.slice(Math.max(0, from))
+  if (part.length < 2) return
+  const pts = part.map(p => {
+    const k = simple ? reach / (Math.hypot(p.x, p.y) || 1) : 1
+    return { x: origin.x + p.x * k, y: origin.y + p.y * k }
+  })
   ctx.save()
   ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#ffffff"
   for (let i = 1; i < pts.length; i++) {

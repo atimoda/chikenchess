@@ -470,11 +470,12 @@ export function createCombat() {
   let nextId = 1
   const booms: Boom[] = [], tracers: Tracer[] = []
   // sounds to play this frame (the Parquinho drains it)
-  const sounds: { kind: WeaponSound; item: ItemId | null }[] = []
+  // (span: how long the sound lasts, s; a live drawn blow's whoosh lasts as long as its move)
+  const sounds: { kind: WeaponSound; item: ItemId | null; span?: number }[] = []
   // the real songs started this frame: the souls flying free and the birds' whistles (the Parquinho drains it:
   // lib/pigchicken/bird-song.ts)
   const songs: { bird: string; x: number; y: number }[] = []
-  const sound = (kind: WeaponSound, item: ItemId | null = held()?.item ?? null) => {
+  const sound = (kind: WeaponSound, item: ItemId | null = held()?.item ?? null, span?: number) => {
     const d = item ? items[item] : null
     // instruments make musical sounds instead of the mechanical ones
     if (d?.instrument) {
@@ -489,10 +490,10 @@ export function createCombat() {
       else if (kind === 'dry') out.note('chip', root - 24, 0, 0.05, 0.25)
       else if (kind === 'bounce') out.drum('jingle', 0)
       // (a wind instrument's Fôlego: breathing in is its own sound)
-      else if (kind === 'throw' || kind === 'swing' || kind === 'button' || kind === 'bite' || kind === 'alienDie' || kind === 'zombieDie' || kind === 'explode' || kind === 'breath') sounds.push({ kind, item })
+      else if (kind === 'throw' || kind === 'swing' || kind === 'button' || kind === 'bite' || kind === 'alienDie' || kind === 'zombieDie' || kind === 'explode' || kind === 'breath') sounds.push({ kind, item, ...(span ? { span } : {}) })
       return
     }
-    sounds.push({ kind, item })
+    sounds.push({ kind, item, ...(span ? { span } : {}) })
   }
   let pumpT = 0
   // buttons hit this frame, bites she took, enemies down
@@ -3202,7 +3203,7 @@ export function createCombat() {
       own.ammo = Math.max(0, own.ammo - 1); if (own.refill) own.refill = 0
       if (own.ammo <= 0 && d.autoReload) startReload()
     }
-    sound('swing', null)
+    sound('swing', null, path?.live ? pathEnd(path) : undefined)
     // The trail keeps the scale colour. Only contact with a note makes music.
     let color = d.trailColor
     if (!wing && d.instrument) {
@@ -3227,6 +3228,10 @@ export function createCombat() {
     const reach = range + (wing ? 0 : d.length * scale * size * mult)
     // the item's interval and the blow's own block both hold the next blow, counted from this one's start
     meleeCool = Math.max(strong ? d.heavyCooldown : d.meleeCooldown, step.cooldown)
+    // a drawn blow that cuts a drawn one short keeps its air dissolving; with the wing still out, it takes over
+    // without going back to rest
+    const before = path?.live && swing?.path && swing.t < swing.life ? swing : null
+    if (before) { delete before.prev; if (before.t < before.time) path!.chain = true }
     const time = path ? pathEnd(path) + DRAWN_RECOVER : Math.max(0.02, (strong ? d.heavyTime : d.meleeTime) * step.time), trailTime = Math.max(0.05, strong ? d.heavyTrailTime : d.trailTime)
     swing = {
       angle: aimAngle, arc, range, reach, t: 0, time, wing,
@@ -3247,6 +3252,7 @@ export function createCombat() {
       swing.life = Math.max(time, pathEnd(path) + trailTime)
       swing.path = path
       swing.struck = new Set()
+      if (before) swing.prev = before
     }
     if (netOn) netActs.push({ who: active, act: swingAct(swing, -1, stepOrigin) })
     swingGap = 0
@@ -4432,6 +4438,11 @@ export function createCombat() {
     get fireDeny() { return fireDeny / FIRE_DENY },
     get kick() { return kick },
     get swing() { return swing },
+    // the live Golpe desenhado (Aplica golpes seguindo o arraste do clique): whether a blow can start now (no
+    // interval holding it, and the item lets a new blow cut the last one short or it is over) and whether the last
+    // blow is still moving
+    get drawnReady() { const h = held(); return meleeCool <= 0 && canSwing(!h) },
+    get drawnBusy() { return !!swing && swing.t < (swing.path ? pathEnd(swing.path) : swing.time) },
     // how far a Golpe desenhado reaches now (the held item's, or the empty hand's): the wing plus the item
     drawnReach(scale: number) {
       const h = held(), d = h ? items[h.item] : bareDef()
@@ -5096,6 +5107,7 @@ export function createCombat() {
       if (swing) {
         const t0 = swing.t
         swing.t += dt
+        if (swing.prev) { swing.prev.t += dt; if (swing.prev.t > swing.prev.life) delete swing.prev }
         if (swing.path) sweepPath(swing, swing.path, origin, t0)
         else {
           if (!swing.hit && swing.t >= swing.hitAt) strike(swing, origin)

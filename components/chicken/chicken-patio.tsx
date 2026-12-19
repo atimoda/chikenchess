@@ -18,7 +18,7 @@ import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Mini
 import { useOnline } from "@/components/online/online-provider"
 import { isAdminUser } from "@/lib/admin/access"
 import {
-  chickenConfigVersion, chickenConfigVersions, defaultChickenConfig, getSavedChickenConfig, normalizeChickenConfig, refreshChickenConfig, sameChickenConfig, saveChickenConfig,
+  chickenConfigVersion, chickenConfigVersions, defaultChickenConfig, getSavedChickenConfig, normalizeChickenConfig, partialChickenConfig, refreshChickenConfig, sameChickenConfig, saveChickenConfig,
   setChickenConfigPreview, subscribeChickenConfig, type ChickenConfig, type SavedChickenConfig,
 } from "@/lib/chicken/config"
 import { ENEMY_VISUALS } from "@/lib/chicken/enemy-visuals"
@@ -847,14 +847,16 @@ export function ChickenPatio() {
     // the hit-area as the game sees it: a pose that takes the standing frame counts as that frame
     const seen = (c: ChickenConfig) => { const n = normalizeChickenConfig(c); return { ...n, frames: effectiveFrames(n.frames) } }
     const changes = diffValues(seen(saved.config), seen(draft), chickenChangeLabel)
-    if (!(await confirmSave(changes, t("Grava a configuração central dos personagens: vale na hora para todas as telas e para todo mundo.")))) return
+    const chosen = await confirmSave(changes, t("Grava a configuração central dos personagens: vale na hora para todas as telas e para todo mundo."))
+    if (!chosen?.length) return
+    // some changes left out: they stay in the draft, unsaved
+    const all = chosen.length === changes.length
     setSaving(true)
     setStatus(null)
     try {
-      const next = await saveChickenConfig(draft)
-      setLocalTuning("chicken", undefined)
+      const next = await saveChickenConfig(all ? draft : partialChickenConfig(seen(saved.config), chosen))
+      if (all) { setLocalTuning("chicken", undefined); clearUndo() }
       setSaved(next)
-      clearUndo()
       setStatus({ kind: "info", text: t("Salvo. Todas as telas com a galinha já usam esta versão.") })
     } catch (error) {
       setStatus({ kind: "error", text: error instanceof Error ? error.message : t("Não foi possível salvar.") })
@@ -868,11 +870,13 @@ export function ChickenPatio() {
   const restoreVersion = async (id: number) => {
     const older = await chickenConfigVersion(id)
     const seen = (c: ChickenConfig) => { const n = normalizeChickenConfig(c); return { ...n, frames: effectiveFrames(n.frames) } }
-    if (!(await confirmSave(diffValues(seen(saved.config), seen(older), chickenChangeLabel), t("Traz esta versão de volta como a configuração central: vale na hora para todo mundo.")))) return
+    const changes = diffValues(seen(saved.config), seen(older), chickenChangeLabel)
+    const chosen = await confirmSave(changes, t("Traz esta versão de volta como a configuração central: vale na hora para todo mundo."))
+    if (!chosen?.length) return
     setSaving(true)
     setStatus(null)
     try {
-      const next = await saveChickenConfig(older)
+      const next = await saveChickenConfig(chosen.length === changes.length ? older : partialChickenConfig(seen(saved.config), chosen))
       setLocalTuning("chicken", undefined)
       setSaved(next)
       clearUndo()
