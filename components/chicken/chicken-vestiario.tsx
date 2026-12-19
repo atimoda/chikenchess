@@ -4,7 +4,7 @@
 // part, with art thumbnails and a big preview. It edits the look of the Pátio's draft of the central
 // configuration, so "Salvar no game" in Personagem saves it for every screen together with the params.
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react"
-import { Lock } from "lucide-react"
+import { DollarSign, Lock } from "lucide-react"
 import { LOOK_ART, type ChickenArtVariant, type ChickenLook, type ChickenSlot } from "@/lib/chicken/look-art"
 import { BEAST_SLOT_LABEL, BEAST_VIEW, variantClass } from "@/lib/chicken/beast-art"
 import { babyArt, babyClassOf, babySkins, defaultBabySkin, getBaby, setBaby, subscribeBaby, type BabyState } from "@/lib/chicken/baby"
@@ -12,20 +12,16 @@ import { HUMAN_SLOT_LABEL, humanView, randomHumanLook } from "@/lib/chicken/huma
 
 const NO_BABY: BabyState = { on: false, skin: null, bar: 0 }
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, breedRarity, itemRarity, type Rarity } from "@/lib/chicken/rarity"
+import { buySkins, getBought, getBoughtServer, shopKey, shopPrice, subscribeBought, type ShopItem } from "@/lib/chicken/skin-shop"
 import { cn } from "@/lib/utils"
 import { BodyEditor, type BodyEdit } from "./body-editor"
 import { msg, useT } from "@/lib/i18n"
 
 const UNLOCK = "chickenchess:chicken-vest-unlock-all:v1"
-type Src = "green" | "gold" | "red"
-// where each variant comes from: Caipira items come with the player; the others are earned (gold) or bought (red)
-const SRC: Record<string, Src> = { caipira: "green", none: "green", angola: "gold", onagadori: "red", sedosa: "gold", polonesa: "gold", sebright: "gold", cemani: "red", riso: "green", "chi-tech": "green", chiridescense: "green", "chy-gradients": "green", "asian-chic": "green", chigzhel: "green", "porco-rosa": "green", "porco-capitalista": "red", "raposa-vermelha": "green" }
-// the other pigs and foxes are earned; the people all come with the player for now
-const srcOf = (id: string): Src => SRC[id] ?? (variantClass(id) === "galinha" || variantClass(id) === "humano" ? "green" : "gold")
-const SRC_LABEL: Record<Src, string> = { green: msg("liberado"), gold: msg("conquista"), red: msg("loja") }
 // the cards' border: a neutral gray, so it never reads as a player's color (players are told apart by color)
 const CARD_BORDER = "#3a3e42"
-const SRC_COLOR: Record<Src, string> = { green: "#1fd39a", gold: "#f2c14e", red: "#ef4b4b" }
+// a card's photo background: a tint of its rarity
+const rarityBg = (r: Rarity) => `radial-gradient(120% 90% at 50% 80%, color-mix(in srgb, ${RARITY_COLOR[r]} 42%, #17241c), color-mix(in srgb, ${RARITY_COLOR[r]} 16%, #121a15))`
 // the three protagonists come with the player: Chi (the Caipira), Pig and Ken
 const OWNED = new Set(["caipira", "none", "riso", "chi-tech", "chiridescense", "chy-gradients", "asian-chic", "chigzhel", "porco-rosa", "raposa-vermelha"])
 const TABS = [{ id: "racas", label: msg("Raças") }, { id: "cabeca", label: msg("Cabeça") }, { id: "penas", label: msg("Penas") }, { id: "corpo", label: msg("Corpo") }, { id: "pernas", label: msg("Pernas") }, { id: "acessorios", label: msg("Acessórios") }]
@@ -74,8 +70,17 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
   const [unlockAll, setUnlockAll] = useState(false)
   useEffect(() => { try { setUnlockAll(window.localStorage.getItem(UNLOCK) === "1") } catch { /* storage unavailable */ } }, [])
   const toggleUnlock = (v: boolean) => { setUnlockAll(v); try { window.localStorage.setItem(UNLOCK, v ? "1" : "0") } catch { /* ignore */ } }
-  // (the people and all their parts come with the player for now)
-  const owned = (v: string) => unlockAll || OWNED.has(v) || variantClass(v) === "humano"
+  // (the people and all their parts come with the player for now; the rest, one part at a time, from the shop)
+  const bought = useSyncExternalStore(subscribeBought, getBought, getBoughtServer)
+  const owned = (slot: ChickenSlot, v: string) => unlockAll || OWNED.has(v) || variantClass(v) === "humano" || bought.has(shopKey(slot, v))
+  // the shop's popup: what it sells (the parts still missing) and the look worn once bought
+  const [buying, setBuying] = useState<{ name: string; art: React.ReactNode; price: number; rarity: Rarity; wide: boolean; items: ShopItem[]; look: ChickenLook } | null>(null)
+  useEffect(() => {
+    if (!buying) return
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setBuying(null) }
+    window.addEventListener("keydown", esc)
+    return () => window.removeEventListener("keydown", esc)
+  }, [buying])
   const dirty = !sameChickenLook(look, savedLook)
   // a Filhote only changes to another baby of its class (lib/chicken/baby.ts); the admin is never stuck in it:
   // the other tabs stay, and picking a breed or a part makes it an adult with that look
@@ -89,30 +94,31 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
   const pick = (l: ChickenLook) => { if (baby.on) setBaby({ on: false }); onChange(l) }
   const bodyEdit = admin && editing ? editor : undefined
 
-  // the photo's background takes a tint of the item's rarity; where it comes from only colors the small label
-  const card = (key: string, src: Src, rarity: Rarity, locked: boolean, on: boolean, art: React.ReactNode, name: React.ReactNode, label: string, onPick: () => void, wide = false) => (
+  // the photo's background takes the item's rarity; the lock says it is missing, the $ that it is sold.
+  // A missing item that is sold opens the shop's popup; the others are worn (a locked one, to try it)
+  const card = (key: string, rarity: Rarity, missing: ShopItem[], on: boolean, art: React.ReactNode, name: string, label: string, look: ChickenLook, wide = false, onPick = () => pick(look)) => {
+    const locked = missing.length > 0, price = locked ? shopPrice(missing) : null
+    return (
     <button
       key={key}
       type="button"
       aria-pressed={on}
-      aria-label={label + `, ${tr(RARITY_LABEL[rarity]).toLowerCase()}` + (locked ? `, ${tr("bloqueado ({source})", { source: tr(SRC_LABEL[src]) })}` : "") + (on ? `, ${tr("no visual")}` : "")}
-      onClick={onPick}
+      aria-label={label + `, ${tr(RARITY_LABEL[rarity]).toLowerCase()}` + (locked ? `, ${tr("bloqueado")}` : "") + (price != null ? `, ${tr("{n} Piks", { n: price.toLocaleString() })}` : "") + (on ? `, ${tr("no visual")}` : "")}
+      onClick={() => (price != null ? setBuying({ name, art, price, rarity, wide, items: missing, look }) : onPick())}
       className={cn("relative flex flex-col gap-1.5 rounded-[10px] border-2 p-1.5 pb-2 text-left text-[11px] transition-[opacity,transform] hover:-translate-y-px hover:opacity-100", on ? "bg-[#1a221d]" : "bg-[#0b110e]", locked && "opacity-50")}
       style={{ borderColor: on ? "#8b9096" : CARD_BORDER }}
     >
       <div
         className={cn("w-full overflow-hidden rounded-md", wide ? "aspect-[16/10]" : "aspect-square")}
-        style={{ background: `radial-gradient(120% 90% at 50% 80%, color-mix(in srgb, ${RARITY_COLOR[rarity]} 42%, #17241c), color-mix(in srgb, ${RARITY_COLOR[rarity]} 16%, #121a15))` }}
+        style={{ background: rarityBg(rarity) }}
       >{art}</div>
       {locked && <span className="absolute left-2.5 top-2.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-[#05060c]/75 text-white"><Lock className="h-3 w-3" /></span>}
-      {on && <span className="absolute right-2.5 top-2.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-white text-xs font-bold text-[#05060c]">✓</span>}
-      <span className="min-h-[2.7em] leading-snug">{name}</span>
-      <span className="flex items-center justify-between gap-1 text-[9px] uppercase tracking-wider">
-        <span style={{ color: SRC_COLOR[src] }}>{locked ? `${tr("bloqueado")} · ` : ""}{tr(SRC_LABEL[src])}</span>
-        <span className="text-[#93a79a]">{tr(RARITY_LABEL[rarity])}</span>
-      </span>
+      {on ? <span className="absolute right-2.5 top-2.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-white text-xs font-bold text-[#05060c]">✓</span>
+        : price != null && <span className="absolute right-2.5 top-2.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-[#05060c]/75 text-white"><DollarSign className="h-3 w-3" /></span>}
+      <span className="leading-snug">{name}</span>
     </button>
-  )
+    )
+  }
   const svg = (view: string, html: string) => <svg viewBox={view} aria-hidden="true" className="h-full w-full" dangerouslySetInnerHTML={{ __html: html }} />
 
   let body: React.ReactNode
@@ -123,7 +129,7 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
       <section className="grid gap-3 border-b border-white/10 px-4 py-3.5">
         <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#93a79a]">{tr("Kids")}</h3>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2.5">
-          {babySkins(klass).map(k => card(k.id, "green", "comum", false, babySkin === k.id, svg(kidView(look), LOOK_ART.composeSet(babyArt(look, k.id))), tr(k.label), `${tr("Kids")}: ${tr(k.label)}`, () => setBaby({ skin: k.id })))}
+          {babySkins(klass).map(k => card(k.id, "comum", [], babySkin === k.id, svg(kidView(look), LOOK_ART.composeSet(babyArt(look, k.id))), tr(k.label), `${tr("Kids")}: ${tr(k.label)}`, look, false, () => setBaby({ skin: k.id })))}
         </div>
       </section>
     )
@@ -137,8 +143,8 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
             <div className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-2.5">
               {list.map(br => {
                 const l = LOOK_ART.breedLook(br.id)
-                const locked = LOOK_ART.SLOTS.some(s => !owned(l[s.id]))
-                return card(br.id, srcOf(br.id), breedRarity(br.id), locked, sameChickenLook(look, l), svg(fullView(l), LOOK_ART.compose(l)), tr(br.label), tr(br.label), () => pick(l), true)
+                const missing = LOOK_ART.SLOTS.filter(s => !owned(s.id, l[s.id])).map(s => ({ slot: s.id, variant: l[s.id], rarity: itemRarity(s.id, l[s.id]) }))
+                return card(br.id, breedRarity(br.id), missing, sameChickenLook(look, l), svg(fullView(l), LOOK_ART.compose(l)), tr(br.label), tr(br.label), l, true)
               })}
             </div>
           ) : <p className="rounded-[10px] border border-dashed border-white/15 p-3.5 text-center text-[#93a79a]">{tr("Em breve")}</p>}
@@ -175,7 +181,8 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
             const lp = person ? personOf(l) : null
             const view = lp ? humanView(lp, slot.id) : slot.id === "tail" && LOOK_ART.TAIL_VIEW[v] ? LOOK_ART.TAIL_VIEW[v] : (beast && BEAST_VIEW[beast][slot.id]) || LOOK_ART.VIEW[slot.id]
             const art = slot.id === "tail" ? svg(view, it.svg ?? "") : svg(view, LOOK_ART.compose(l))
-            return card(v, srcOf(v), itemRarity(slot.id, v), !owned(v), look[slot.id] === v, art, tr(it.label), `${tr(slotLabel(slot.id, slot.label))}: ${tr(it.label)}`, () => pick({ ...look, [slot.id as ChickenSlot]: v }))
+            const rarity = itemRarity(slot.id, v), missing = owned(slot.id, v) ? [] : [{ slot: slot.id, variant: v, rarity }]
+            return card(v, rarity, missing, look[slot.id] === v, art, tr(it.label), `${tr(slotLabel(slot.id, slot.label))}: ${tr(it.label)}`, l)
           })}
         </div>
       </section>
@@ -186,7 +193,20 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
 
   // side by side when the window is wide enough (its own width, it can be resized)
   return (
-    <div className="@container flex min-h-0 flex-1 flex-col">
+    <div className="@container relative flex min-h-0 flex-1 flex-col">
+      {buying && (
+        <div className="absolute inset-0 z-20 grid place-items-center bg-[#05060c]/70 p-4" onClick={() => setBuying(null)}>
+          <div role="dialog" aria-modal="true" aria-label={buying.name} onClick={e => e.stopPropagation()} className="grid w-full max-w-[240px] gap-3 rounded-xl border border-white/15 bg-[#0b110e] p-3 text-center shadow-2xl">
+            <div className={cn("w-full overflow-hidden rounded-md", buying.wide ? "aspect-[16/10]" : "aspect-square")} style={{ background: rarityBg(buying.rarity) }}>{buying.art}</div>
+            <p className="font-semibold">{buying.name}</p>
+            <p className="text-lg font-bold text-[#7ee2a8]">{tr("{n} Piks", { n: buying.price.toLocaleString() })}</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setBuying(null)} className="h-9 flex-1 rounded-md border border-white/20 px-3 hover:border-primary">{tr("Cancelar")}</button>
+              <button type="button" autoFocus onClick={() => { buySkins(buying.items.map(it => shopKey(it.slot, it.variant))); pick(buying.look); setBuying(null) }} className="h-9 flex-1 rounded-md bg-primary px-3 font-semibold text-primary-foreground hover:opacity-90">{tr("Desbloquear")}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col @xl:flex-row">
         <div className="relative h-56 shrink-0 border-b border-primary/30 bg-[radial-gradient(120%_70%_at_50%_85%,rgba(31,211,154,0.09),transparent_70%)] @xl:h-auto @xl:w-[260px] @xl:border-b-0 @xl:border-r">
           <p className="absolute left-3.5 top-2.5 text-[10px] uppercase tracking-wider text-[#93a79a]">{tr("Prévia")}</p>
@@ -203,8 +223,6 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
             {body}
             <section className="flex flex-wrap gap-x-3.5 gap-y-1.5 px-4 py-3.5 text-[11px] text-[#93a79a]">
               {RARITIES.map(r => <span key={r}><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] align-[-1px]" style={{ background: RARITY_COLOR[r] }} />{tr(RARITY_LABEL[r])}</span>)}
-              <span className="basis-full" />
-              {(["green", "gold", "red"] as Src[]).map(s => <span key={s} className="uppercase tracking-wider" style={{ color: SRC_COLOR[s] }}>{tr(SRC_LABEL[s])}</span>)}
             </section>
           </div>
           <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 px-4 py-2.5">

@@ -350,3 +350,27 @@ test('the body is as tall as the box of the pose she is in: crouching or broodin
   assert.equal(bodyHeight(small, 'chicken', 'crouch', false), 200)
   assert.equal(bodyHeight(small, 'pig', 'crouch', true), 200)
 })
+
+test('the Vestiário shop sells up to Épica, a breed for the sum of its missing parts, and keeps what was bought', () => {
+  const { SKIN_PRICE, shopPrice, shopKey, buySkins, getBought } = loadTs('lib/chicken/skin-shop.ts')
+  assert.equal(SKIN_PRICE.lendaria, null)
+  for (const r of ['comum', 'incomum', 'rara', 'epica']) assert.ok(SKIN_PRICE[r] > 0, r)
+  assert.ok(SKIN_PRICE.comum < SKIN_PRICE.incomum && SKIN_PRICE.incomum < SKIN_PRICE.rara && SKIN_PRICE.rara < SKIN_PRICE.epica)
+  assert.equal(shopPrice([{ slot: 'legs', variant: 'angola', rarity: 'incomum' }, { slot: 'comb', variant: 'angola', rarity: 'rara' }]), SKIN_PRICE.incomum + SKIN_PRICE.rara)
+  assert.equal(shopPrice([{ slot: 'comb', variant: 'angola', rarity: 'rara' }, { slot: 'beak', variant: 'onagadori', rarity: 'lendaria' }]), null)
+  assert.equal(shopPrice([]), null)
+  // one part at a time: buying the Angola's legs does not unlock its comb
+  buySkins([shopKey('legs', 'angola')])
+  assert.ok(getBought().has('legs:angola'))
+  assert.ok(!getBought().has('comb:angola'))
+})
+
+test('the people keep their Brazilian names in every language', () => {
+  const names = { 'humano-mulher': 'Muié', 'humano-homem': 'Homi', 'humano-menina': 'Minina', 'humano-menino': 'Minino' }
+  const messages = require('../lib/locales/messages/chicken.json')
+  for (const [id, name] of Object.entries(names)) {
+    assert.equal(LOOK_ART.BREEDS.find(b => b.id === id).label, name)
+    assert.equal(LOOK_ART.BREEDS.find(b => b.id === `${id}-zumbi`).label, `${name} zumbi`)
+    for (const key of [name, `${name} zumbi`]) for (const v of Object.values(messages[key])) assert.equal(v, key)
+  }
+})

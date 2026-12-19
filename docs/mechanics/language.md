@@ -18,5 +18,5 @@ O jogo tem oito idiomas: Português, English, Español, Français, Русски�
 ## Escopo
 
 - Traduzidos: menus, painéis, botões, dicas, avisos, mensagens de erro mostradas ao player, HUD e textos desenhados no canvas, nomes de itens, parâmetros, ações e controles, descrições de cidades e fases, nas quatro telas (globo, partida/online, Criativo, Pátio).
-- Não traduzidos: nomes próprios (cidades, gêneros e estilos musicais, kits, nomes científicos de aves, nomes de notas e acordes, Freeze/Shield/Best/Worst), o histórico de versões, as páginas legais, o admin, o Match log copiado para relatar bugs e o que vai para o servidor ou fica salvo (nomes de Pátios, chat, nomes de players).
+- Não traduzidos: nomes próprios (cidades, gêneros e estilos musicais, kits, nomes científicos de aves, nomes de notas e acordes, Freeze/Shield/Best/Worst, os nomes das pessoas do Vestiário: Muié, Homi, Minina, Minino e os zumbis), o histórico de versões, as páginas legais, o admin, o Match log copiado para relatar bugs e o que vai para o servidor ou fica salvo (nomes de Pátios, chat, nomes de players).
 - Um texto ainda sem tradução aparece no idioma em que foi escrito; o teste `npm run test:i18n` impede que isso chegue ao jogo.

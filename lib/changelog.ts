@@ -7,13 +7,18 @@ const RECENT = [
   {
     version: '2.35.0',
     date: '19/12/2026',
-    title: 'Star Flyer gigante de Edimburgo no Parquinho, golpes que seguem o arraste e escolher o que gravar no Salvar no game',
+    title: 'Star Flyer gigante de Edimburgo no Parquinho, golpes que seguem o arraste, loja do Vestiário e escolher o que gravar no Salvar no game',
     groups: [
       { title: 'Pátio · Parquinho', items: [
         'Novo brinquedo Star Flyer (réplica do Around the World Star Flyer de Edimburgo) no grupo Parquinho do Modo editor: torre treliçada gigante iluminada com luzes de Natal, estrela giratória no topo, plataforma de embarque com escadas, coroa que sobe e desce e cadeiras duplas (4 a 12 duplas, padrão 8 = 16 lugares) que abrem por força centrífuga em projeção 2.5D (padrão 760 × 1800 px, redimensionável).',
         'Aperte Usar (E) perto de qualquer cadeira dupla com vaga livre para sentar lado a lado com outros jogadores locais ou online; Pular ejeta com a velocidade tangencial e o arremesso centrífugo do giro.',
         'Três modos de operação: Automático ao embarcar (com espera de embarque e tempo no topo), Sempre rodando e Manual (o piloto sobe/desce com Cima/Baixo, gira e inverte o sentido com Esquerda/Direita e usa Shift para boost, com parâmetro de Resposta manual para regular o quão brusca é a aceleração/inversão).',
         'Nos modos automáticos, o parâmetro Influência dos passageiros (padrão 15%) define o quanto cada passageiro acelera ou freia o giro; em Câmera no brinquedo, ajuste Zoom-out na altura, Acompanhar a cadeira, Vista panorâmica e Suavidade da câmera.',
+      ] },
+      { title: 'Vestiário', items: [
+        'Os cartões mostram só a foto e o nome: a cor do fundo já indica a raridade, e o cadeado indica o que está bloqueado.',
+        'Skins e peças bloqueadas até Épica têm um $ no canto. Clique para ver o preço em Piks e desbloquear; uma raça custa a soma das peças que faltam. As Lendárias virão de missões e conquistas.',
+        'As pessoas agora se chamam Muié, Homi, Minina e Minino (e Muié zumbi, Homi zumbi, Minina zumbi e Minino zumbi), com o mesmo nome em todos os idiomas.',
       ] },
       { title: 'Pátio · Golpe', items: [
         'Segurando o clique direito (ou arrastando o dedo ou o botão Punch) e movendo em volta da personagem, os golpes saem enquanto você arrasta, sem esperar soltar. A cada trecho percorrido sai mais um, continuando de onde o anterior parou, e dá para rebater notas de vários lados num movimento só.',

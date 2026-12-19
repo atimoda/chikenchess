@@ -7,7 +7,7 @@ Comportamento atual (18/11, v2.14.0). Vale no globo e em todos os modos do Páti
 - **Três protagonistas:** Chi (a galinha, hoje a raça Caipira), **Pig** (porco, o tanque) e **Ken** (raposa, o algoz). Pig e Ken são raças do Vestiário, como as galinhas: escolher a raça troca todas as peças do visual (`lib/chicken/beast-art.ts`, registradas em `LOOK_ART` por `lib/chicken/look-art.ts`).
 - **Classe da espécie:** cada raça pertence a uma classe (`variantClass`): galinha, porco ou raposa. O cartão da raça mostra só o nome (18/12: o rótulo “classe …” saiu, pois os títulos das seções de Raças já dizem o tipo). A classe define o movimento; a raça, só o visual.
 - **Estilos:** Pig em Rosa (o padrão), Hampshire (preto com cinta branca), Mangalica (lã cacheada, orelhas caídas) e o [Porco capitalista](pig-banker.md), que já vem de cartola e terno. Ken em dez espécies de raposa: vermelha (o padrão), prateada, marmorizada, do-ártico, cinzenta, corsac, tibetana, feneco, do-deserto (*Vulpes macrotis*) e orelhas-de-morcego. Cada espécie muda pelagem, tamanho das orelhas, máscara e manchas.
-- **Liberados e raridade:** Pig Rosa e Ken vermelho vêm liberados, como a Caipira; os outros estilos são conquista (meio apagados, mas testáveis no Vestiário). Raridades em `BREED_RARITY` (`lib/chicken/rarity.ts`).
+- **Liberados e raridade:** Pig Rosa e Ken vermelho vêm liberados, como a Caipira; os outros estilos ficam bloqueados (meio apagados, com o cadeado): os de raridade até Épica são comprados na [Loja do Vestiário](breeds.md#loja-do-vestiário); os Lendários só se testam no Vestiário. Raridades em `BREED_RARITY` (`lib/chicken/rarity.ts`).
 
 ## Movimento por classe
 

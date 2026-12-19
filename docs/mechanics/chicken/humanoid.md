@@ -4,18 +4,18 @@ Comportamento atual (04/12, v2.24.0), etapas 1 a 5. Vale no globo e em todos os 
 
 ## O que existe
 
-Oito pessoas, raças do Vestiário na classe **Humano**. Todas vêm liberadas.
+Oito pessoas, raças do Vestiário na classe **Humano**. Todas vêm liberadas. Os nomes (Muié, Homi, Minina, Minino e os zumbis) ficam em português em todos os idiomas (18/12).
 
 | Raça | Id | Seção do Vestiário | Raridade | Esqueleto |
 | --- | --- | --- | --- | --- |
-| Mulher | `humano-mulher` | Humanos | Comum | adulto |
-| Homem | `humano-homem` | Humanos | Comum | adulto |
-| Mulher zumbi | `humano-mulher-zumbi` | Zumbis | Incomum | adulto |
-| Homem zumbi | `humano-homem-zumbi` | Zumbis | Incomum | adulto |
-| Menina | `humano-menina` | Crianças | Comum | criança |
-| Menino | `humano-menino` | Crianças | Comum | criança |
-| Menina zumbi | `humano-menina-zumbi` | Zumbis | Incomum | criança |
-| Menino zumbi | `humano-menino-zumbi` | Zumbis | Incomum | criança |
+| Muié | `humano-mulher` | Humanos | Comum | adulto |
+| Homi | `humano-homem` | Humanos | Comum | adulto |
+| Muié zumbi | `humano-mulher-zumbi` | Zumbis | Incomum | adulto |
+| Homi zumbi | `humano-homem-zumbi` | Zumbis | Incomum | adulto |
+| Minina | `humano-menina` | Crianças | Comum | criança |
+| Minino | `humano-menino` | Crianças | Comum | criança |
+| Minina zumbi | `humano-menina-zumbi` | Zumbis | Incomum | criança |
+| Minino zumbi | `humano-menino-zumbi` | Zumbis | Incomum | criança |
 
 - **Estilo:** plano, sem contorno. Cabeça redonda grande em três quartos (os dois olhos, deslocados para a frente), corpo de túnica, braços e pernas soltos (uma curva só passando pela junta), mãos redondas, sapato. Membros de trás um tom mais escuros.
 - **Zumbi:** a mesma pessoa com a roupa desbotada e rasgada, pele esverdeada, cabelo desarrumado, uma perna da calça cortada e um pé sem sapato, mãos caídas e o porte curvado com os braços estendidos.

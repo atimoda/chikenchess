@@ -593,13 +593,13 @@ const ZSKIN = { s1: '#b4c79a', s2: '#9fb97c', s3: '#8aa66f', s4: '#77946e' }
 const C = { red: '#e5402a', yellow: '#f7c531', green: '#27a35a', blue: '#2f55b5', cream: '#f6efe2', navy: '#27324a', brown: '#7a3b24' }
 type Person = { id: string; label: string; skel: HumanSkelId; tone: keyof typeof SKIN; hair: HumanHair; top: HumanTop; sleeve: number; legs: HumanLegs }
 const PEOPLE: Person[] = [
-  { id: 'mulher', label: msg('Mulher'), skel: 'adult', tone: 's3', hair: { style: 'rabo', color: '#2a1d1a', tie: C.yellow },
+  { id: 'mulher', label: msg('Muié'), skel: 'adult', tone: 's3', hair: { style: 'rabo', color: '#2a1d1a', tie: C.yellow },
     top: { color: C.red, hem: 36, wt: 36, wb: 74, pattern: 'grid', pat: '#b82c1c', band: C.yellow }, sleeve: 1, legs: { type: 'full', color: C.green, shoes: C.navy } },
-  { id: 'homem', label: msg('Homem'), skel: 'adult', tone: 's1', hair: { style: 'curto', color: '#5a3521' },
+  { id: 'homem', label: msg('Homi'), skel: 'adult', tone: 's1', hair: { style: 'curto', color: '#5a3521' },
     top: { color: C.blue, hem: 9, wt: 42, wb: 52, band: '#22408c' }, sleeve: 1, legs: { type: 'full', color: C.yellow, shoes: C.brown } },
-  { id: 'menina', label: msg('Menina'), skel: 'child', tone: 's2', hair: { style: 'coques', color: '#3d2418', tie: C.red },
+  { id: 'menina', label: msg('Minina'), skel: 'child', tone: 's2', hair: { style: 'coques', color: '#3d2418', tie: C.red },
     top: { color: C.yellow, hem: 22, wt: 30, wb: 62, pattern: 'dots', pat: C.red }, sleeve: 0.42, legs: { type: 'bare', shoes: C.red } },
-  { id: 'menino', label: msg('Menino'), skel: 'child', tone: 's4', hair: { style: 'bone', color: '#1f1512', cap: C.red },
+  { id: 'menino', label: msg('Minino'), skel: 'child', tone: 's4', hair: { style: 'bone', color: '#1f1512', cap: C.red },
     top: { color: C.cream, hem: 7, wt: 34, wb: 42, pattern: 'stripes', pat: C.blue }, sleeve: 0.42, legs: { type: 'shorts', color: C.green, shoes: C.blue } },
 ]
 // a zombie is the same person: the same clothes faded and torn, greenish skin, the bearing fallen
@@ -609,7 +609,7 @@ const zombieOf = (p: Person): Person => ({
   ...p, id: `${p.id}-zumbi`,
   hair: zHair(p.hair), top: zTop(p.top), legs: zLegs(p.legs),
 })
-const ZOMBIE_LABEL: Record<string, string> = { mulher: msg('Mulher zumbi'), homem: msg('Homem zumbi'), menina: msg('Menina zumbi'), menino: msg('Menino zumbi') }
+const ZOMBIE_LABEL: Record<string, string> = { mulher: msg('Muié zumbi'), homem: msg('Homi zumbi'), menina: msg('Minina zumbi'), menino: msg('Minino zumbi') }
 const PREFIX = 'humano-'
 // where the near hand rests from the rig's shoulder (the arm hanging): the engine aims blows and items from it
 const restHand = (sk: HumanSkel): P => [RIG_SHOULDER[0], r2(RIG_SHOULDER[1] + (sk.upper + sk.fore) * 0.97)]

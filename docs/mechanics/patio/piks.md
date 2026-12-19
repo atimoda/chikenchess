@@ -9,7 +9,7 @@ Código: `lib/pigchicken/piks.ts` (regras puras: valores padrão, bolo, saco, no
 - **Piks** é o dinheiro do Pátio: notas verdes. O Porco, “o Capitalista”, é o personagem da nota, desenhado como um presidente. Na nota pequena (a do jogo), o símbolo do meio é um focinho de porco: o círculo com o cifrão e um buraquinho de cada lado.
 - **Uma nota solta vale 1 Pik.** Um valor maior é um **bolo de notas**: quanto mais vale, mais grosso (`pileLayers`: cresce com o logaritmo do valor; 10 Piks têm umas 4 notas de altura, 100 umas 9, 1.000 umas 13). A partir de 4 notas de altura o bolo ganha uma cinta de papel. O bolo não mostra número.
 - **Não é item de mão:** Piks é o item `piks`, mas nunca entra no inventário, não tem roda, arremesso nem troca. O valor do bolo é guardado na munição do item no chão. Vale em todos os modos do Pátio (um jogador, tela dividida e online).
-- **Só acumula:** não há loja nem gasto. Os Piks duram a sessão, como as Gaiolas: acompanham o player de um Pátio a outro pelo portal (`exportCarry`/`importCarry`) e se perdem ao fechar o jogo. Limite por player: 999.999 (`PIKS_MAX`); o que não cabe fica no chão.
+- **Só acumula:** não há gasto. A [Loja do Vestiário](../chicken/breeds.md#loja-do-vestiário) mostra preços em Piks, mas ainda não desconta do saco. Os Piks duram a sessão, como as Gaiolas: acompanham o player de um Pátio a outro pelo portal (`exportCarry`/`importCarry`) e se perdem ao fechar o jogo. Limite por player: 999.999 (`PIKS_MAX`); o que não cabe fica no chão.
 - **Painel Itens:** a entrada “Piks” mostra a nota em detalhe, os bolos de 1, 10, 100 e 1.000 e o saco com 1, 150 e 1.000. Não tem parâmetros.
 
 ## Pegar
