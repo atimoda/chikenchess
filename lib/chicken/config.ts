@@ -9,7 +9,8 @@ import { CHICKEN_CLUCKS, CHICKEN_PARAMS, SCALE_BASE, type ChickenParams } from '
 import { defaultClasses, normalizeClasses, type ClassesTuning } from './species'
 import { normalizeEnemyVisuals, type EnemyVisuals } from './enemy-visuals'
 import { defaultLookUps, normalizeLookUps, type LookUps } from './look-up'
-import { defaultFrames, normalizeFrames, type BodyFrames } from './body-frame'
+import { compactFrames, defaultFrames, normalizeFrames, type BodyFrames } from './body-frame'
+import { applyChanges, type SaveChange } from '../admin/save-diff'
 import { defaultHumanTuning, normalizeHumanTuning, setHumanTuning, type HumanTuning } from './humanoid'
 import { onlineConfigured, requireOnlineClient } from '@/lib/online/client'
 import { announceGameDefault } from '../game-defaults'
@@ -44,6 +45,13 @@ function storedBackpedal() {
 }
 
 /** Keeps only known settings with the right type; anything missing or broken falls back to the default. */
+/** What a "Salvar no game" of only some changes writes: `seen` (the saved version as the confirmation compares it,
+ *  every pose's hit-area spelled out) with only those changes. */
+export function partialChickenConfig(seen: unknown, chosen: readonly SaveChange[]): ChickenConfig {
+  const c = normalizeChickenConfig(applyChanges(seen, chosen))
+  return { ...c, frames: compactFrames(c.frames) }
+}
+
 export function normalizeChickenConfig(raw: unknown): ChickenConfig {
   const out = defaultChickenConfig()
   const src = (raw && typeof raw === 'object' ? raw : {}) as { params?: Record<string, unknown>; look?: Record<string, unknown>; classes?: unknown; frames?: unknown; lookUp?: unknown; humanoid?: unknown; enemyVisuals?: unknown }
