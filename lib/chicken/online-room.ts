@@ -143,8 +143,22 @@ export async function joinPatioOnline(opts: JoinOptions): Promise<{ ok: true } |
   }
 }
 
+// A hidden tab stops this browser's world (the items, the enemies the owner runs for everyone): the server is told, and
+// after a few seconds hands the lobby's ownership to a browser still in view (server/src/rules.mjs, ownerOf)
+let offVisibility: (() => void) | null = null
+function watchVisibility(r: Room | null) {
+  offVisibility?.()
+  offVisibility = null
+  if (!r || typeof document === 'undefined') return
+  const tell = () => { if (room === r) r.send('profile', { away: document.hidden }) }
+  document.addEventListener('visibilitychange', tell)
+  offVisibility = () => document.removeEventListener('visibilitychange', tell)
+  if (document.hidden) tell()
+}
+
 function attach(r: Room) {
   room = r
+  watchVisibility(r)
   remotes.clear(); chicks.clear()
   caps = {}
   r.onMessage('hello', (m: { pid: number; room: NetRoomInfo; caps?: Record<string, unknown> }) => {
@@ -192,7 +206,7 @@ function attach(r: Room) {
   r.onMessage('kicked', (m: { reason: string }) => set({ notice: m.reason }))
   r.onLeave(() => {
     if (room !== r) return
-    room = null; caps = {}; remotes.clear(); chicks.clear(); setChickenChatTransport(null); netMeter.stop()
+    room = null; caps = {}; remotes.clear(); chicks.clear(); setChickenChatTransport(null); netMeter.stop(); watchVisibility(null)
     set({ status: 'off', info: null, myPid: null })
   })
   // this screen's messages go to the room too (the server sends them to everyone else)
@@ -202,7 +216,7 @@ function attach(r: Room) {
 export async function leavePatioOnline() {
   const r = room
   room = null; caps = {}
-  remotes.clear(); chicks.clear()
+  remotes.clear(); chicks.clear(); watchVisibility(null)
   setChickenChatTransport(null); netMeter.stop()
   if (r) { try { await r.leave() } catch { /* already gone */ } }
   if (state.status !== 'off') set({ status: 'off', info: null, myPid: null })

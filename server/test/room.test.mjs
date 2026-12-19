@@ -101,6 +101,23 @@ test('owner, chat, kick, visibility and up to 4 chickens per browser', async () 
   assert.ok(Array.isArray(lobbies))
 })
 
+test('away: a browser whose tab stays hidden hands the ownership to an active one, which keeps it', async () => {
+  const patioId = '0f000000-0000-4000-8000-0000000000a1'
+  const a = await browser({ patioId, name: 'Ana' })
+  const b = await browser({ patioId, name: 'Bia' })
+  await until(() => a.seen.room?.players.length === 2)
+  assert.equal(a.seen.room.ownerPid, a.seen.hello.pid)
+  a.room.send('profile', { away: true })
+  await wait(1000)
+  // a short look away keeps it
+  assert.equal(b.seen.room.ownerPid, a.seen.hello.pid)
+  await until(() => b.seen.room.ownerPid === b.seen.hello.pid, 8000)
+  a.room.send('profile', { away: false })
+  await wait(1500)
+  assert.equal(a.seen.room.ownerPid, b.seen.hello.pid)
+  await a.room.leave(); await b.room.leave()
+})
+
 test('Edit mode live: the owner and the editors it allows send the layout; newcomers get the latest', async () => {
   const patioId = '0f000000-0000-4000-8000-000000000003'
   const a = await browser({ patioId, name: 'Dona' })

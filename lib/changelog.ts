@@ -83,6 +83,11 @@ const RECENT = [
         'O som de tomar fôlego dos instrumentos de sopro ficou 70% mais baixo.',
         'O sopro que sai junto com as notas das flautas e dos outros sopros sintetizados também ficou 70% mais baixo.',
       ] },
+      { title: 'Pátio · Online', items: [
+        'Corrigido: no Pátio online, os itens dos suportes deixavam de surgir quando o dono do lobby era uma aba escondida (outra aba ou aparelho da mesma conta, por exemplo). Uma aba escondida por mais de 5 s, ou que para de mandar sinal, passa a posse do lobby para quem está jogando, e quem volta não a toma de volta; o criador do Pátio retoma ao voltar.',
+        'No Pátio padrão online, a conta admin passa a ser a dona do lobby, como o criador num Pátio dele, e pode editar o mapa em qualquer lobby sem o aviso “O dono do lobby não liberou a edição para você.”.',
+        'Quem não é dono do lobby não vê mais o contador parado no suporte vazio: o item aparece quando chega do dono.',
+      ] },
     ],
   },
   {

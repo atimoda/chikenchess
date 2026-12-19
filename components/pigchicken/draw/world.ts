@@ -87,8 +87,9 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
       ctx.fillStyle = "#7a5f40"; ctx.fillRect(x - 38, groundY - 56, 76, 7)
     }
     ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillText(tr(combat.item(r.item).name).toUpperCase(), x, groundY - 62)
-    // waiting to put its item back: the time left, where the item appears
-    const left = rackCountdown(r)
+    // waiting to put its item back: the time left, where the item appears (online, a follower shows no count: the
+    // owner's browser puts the items back, and they arrive from it)
+    const left = combat.shareRole === "follower" ? null : rackCountdown(r)
     if (left) { ctx.textBaseline = "top"; ctx.fillText(left, x, groundY - RACK_ITEM_START); ctx.textBaseline = "alphabetic" }
   })
   combat.chests.forEach(c => { if (visible(c.x, c.y + 40, 320, 520) && shows(c.room)) drawChest(ctx, c, X(c.x), t) })
