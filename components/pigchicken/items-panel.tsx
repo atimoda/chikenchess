@@ -13,7 +13,7 @@ import { useContext, useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { ACCEL_CURVES, ARPS, CAGE_IDS, CONSUMABLE_IDS, EFFECT_LOOKS, PATH_SHOWS, DEFAULT_ITEMS, FIXED_IDS, HAND_DELAYS, INSTRUMENT_IDS, ITEM_PARAM_GROUPS, ITEM_PARAM_META, KEY_IDS, TROPHY_IDS, MINE_ITEM_IDS, MAGIC_IDS, SPECIAL_KINDS, SPORTS_IDS, TREMOLO_AXES, WEAPON_IDS, currentHeldItem, currentPlayerClass, isInventoryItem, isStaff, itemsDefaultsFile, itemsTuning, loadItems, classItem, pointsOf, POINT_KEYS, saveItems, subscribeHeldItem, subscribeItems, subscribePlayerClass, type PointClass, type AccelCurve, type Arp, type EffectLook, type FireMode, type PathShow, type ItemDef, type ItemId, type SpecialKind, type TremoloAxis } from "@/lib/pigchicken/items"
 import { HANG_VOICES, VOICE_LABELS, type VoiceId } from "@/lib/pigchicken/synth"
-import { COMBO_COOLDOWNS, COMBO_MAX, COMBO_REACHES, COMBO_TIMES, SWING_KINDS, comboBlow, type BlowKind, type ComboStep } from "@/lib/pigchicken/swing"
+import { COMBO_COOLDOWNS, COMBO_MAX, COMBO_REACHES, COMBO_TIMES, DRAWN_MODES, SWING_KINDS, comboBlow, type BlowKind, type ComboStep, type DrawnMode } from "@/lib/pigchicken/swing"
 import { AngleKnob, ComboWindowBar } from "./combo-controls"
 import { ChainEditor } from "./chain-editor"
 import { CagesView } from "./cages-view"
@@ -394,6 +394,14 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
               )}
               {g === "Golpe" && sel !== "peck" && (
                 <label className="flex items-center justify-between gap-3" title={t("Clique direito do mouse num ponto fora do alcance: anda até lá e golpeia ao chegar")}><Named label={t("Clique direito: point and click")} changed={it.pointClick !== base.pointClick} onReset={() => update(d => { d.pointClick = base.pointClick })} /><input type="checkbox" checked={it.pointClick} onChange={e => { const v = e.target.checked; update(d => { d.pointClick = v }) }} className="h-5 w-5 accent-[var(--primary)]" /></label>
+              )}
+              {g === "Golpe" && sel !== "peck" && (
+                <label className="flex flex-col gap-1">
+                  <Named label={t("Arraste do golpe")} changed={it.drawnMode !== base.drawnMode} onReset={() => update(d => { d.drawnMode = base.drawnMode })} />
+                  <StepSelect value={it.drawnMode} onChange={e => { const v = e.target.value as DrawnMode; update(d => { d.drawnMode = v }) }} className="h-8 w-full rounded-md border border-white/15 bg-[#0b110e] px-2">
+                    {DRAWN_MODES.map(o => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+                  </StepSelect>
+                </label>
               )}
               {g === "Golpe" && sel !== "peck" && (
                 <label className="flex items-center justify-between gap-3">

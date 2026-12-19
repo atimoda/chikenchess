@@ -7,8 +7,14 @@ const RECENT = [
   {
     version: '2.35.0',
     date: '19/12/2026',
-    title: 'Escolher o que gravar no Salvar no game',
+    title: 'Golpes que seguem o arraste e escolher o que gravar no Salvar no game',
     groups: [
+      { title: 'Pátio · Golpe', items: [
+        'Segurando o clique direito (ou arrastando o dedo ou o botão Punch) e movendo em volta da personagem, os golpes saem enquanto você arrasta, sem esperar soltar. A cada trecho percorrido sai mais um, continuando de onde o anterior parou, e dá para rebater notas de vários lados num movimento só.',
+        'Um flick rápido solta na hora um golpe um pouco mais rápido que o gesto. Movimentos amplos e lentos dão golpes amplos e lentos, e o som do golpe acompanha a duração: curto no flick, esticado no movimento lento.',
+        'O traço do golpe fica um pouco mais arredondado, sem as pontas de rabisco dos movimentos bruscos.',
+        'Nova opção Arraste do golpe em Itens → Golpe, em todos os itens e mãos vazias. O novo “Aplica golpes seguindo o arraste do clique” é o padrão; “Repete à risca o movimento do golpe após o clique soltar” mantém o comportamento anterior.',
+      ] },
       { title: 'Pátio · Salvar no game', items: [
         'Na confirmação do Salvar no game, cada alteração tem uma caixa para marcar se entra agora. A primeira linha marca ou desmarca todas, e todas começam marcadas.',
         'O botão Salvar mostra quantas alterações marcadas vão ser gravadas. As desmarcadas continuam no painel, ainda sem salvar. Vale também para Versões e para o Personagem.',

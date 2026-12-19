@@ -87,6 +87,22 @@ test('the drawn Golpe keeps its move (thinned) and a bad act is dropped', () => 
   assert.equal(cleanShot(act, DEFAULT_ITEMS), null)
 })
 
+test('a live drawn blow that takes over the last one says so, and the other browser keeps the last air dissolving', () => {
+  const trail = { width: 20, color: '#ffeecc', time: 0.3, wisps: 3, opacity: 0.8 }
+  const sw = (a0, chain) => ({ angle: 0, arc: 1, range: 60, reach: 90, time: 0.35, wing: true, dir: 1, kind: 'down', trail, path: { t: [0, 0.1, 0.2], a: [a0, a0 + 0.3, a0 + 0.6], ...(chain ? { chain: true } : {}) } })
+  const first = A.cleanAct(A.swingAct(sw(0, false), 0), DEFAULT_ITEMS), next = A.cleanAct(A.swingAct(sw(0.6, true), 0), DEFAULT_ITEMS)
+  assert.equal(first.lc, undefined)
+  assert.equal(next.lc, 1)
+  assert.ok(A.swingOfAct(next).path.chain)
+  const store = A.createNetActStore()
+  store.receive(7, [first], 1000)
+  store.receive(7, [next], 1200)
+  const pose = store.pose(7, 0, 1250)
+  assert.ok(pose.swing.prev, 'the last air is still there')
+  assert.ok(Math.abs(pose.swing.prev.t - 0.25) < 1e-9 && Math.abs(pose.swing.t - 0.05) < 1e-9)
+  assert.equal(store.pose(7, 0, 1650).swing.prev, undefined, 'until it is gone')
+})
+
 test('the violin: its beam is said while it plays, and another browser draws it until it stops being said', () => {
   const c = online()
   c.give('violin')

@@ -11,14 +11,15 @@ import type { ItemId } from './items'
 
 // pk: a Bicada let go (angle, pull, reach, its time); pp: its wind-up while Atirar is held (sent again every batch)
 // sw: a Golpe that starts (its pose and air: angle, arc, wing's reach, reach, time, 1 for the bare wing, direction,
-// kind, the air [width, colour, time, curls, opacity], the strong blow and its size, the Golpe desenhado's move)
+// kind, the air [width, colour, time, curls, opacity], the strong blow and its size, the Golpe desenhado's move and lc:
+// 1 when it is a live drawn blow that took over from the last one with the wing still out)
 // pk and sw also carry where they leave from (ox, oy: the neck's base or her shoulder, world units), their damage and
 // push (dm, pu) and the Bicada its cone (ar): with Dano entre jogadores the other browsers hurt their own players with them
 // vb: the violin's beam while it plays (sent again every batch): from where to where, its note, colour, bend, vibrato
 export type NetAct =
   | { k: 'pk'; s: number; a: number; p: number; r: number; tm: number; ox?: number; oy?: number; dm?: number; pu?: number; ar?: number }
   | { k: 'pp'; s: number; a: number; p: number; r: number }
-  | { k: 'sw'; s: number; a: number; ar: number; rg: number; re: number; tm: number; w: number; d: number; kd: SwingKind; tr: [number, string, number, number, number]; h?: number; sz?: number; ch?: number; pt?: [number[], number[], number[]?]; ox?: number; oy?: number; dm?: number; pu?: number }
+  | { k: 'sw'; s: number; a: number; ar: number; rg: number; re: number; tm: number; w: number; d: number; kd: SwingKind; tr: [number, string, number, number, number]; h?: number; sz?: number; ch?: number; pt?: [number[], number[], number[]?]; lc?: number; ox?: number; oy?: number; dm?: number; pu?: number }
   | { k: 'vb'; s: number; i: ItemId; x1: number; y1: number; x2: number; y2: number; m: number; c: string; b?: number; v?: number }
   // hp: how the item in her wing is held, while it is more than carried (sent again every batch): a throw charging (tc,
   // and where it aims, ta), a shot charging (fc), a staff winding or the chain spinning (hc), eating (ei, how far: ec),
@@ -44,6 +45,7 @@ export function swingAct(sw: Swing, slot: number, origin?: { x: number; y: numbe
   const act: NetAct = { k: 'sw', s: slot, a: r2(sw.angle), ar: r2(sw.arc), rg: Math.round(sw.range), re: Math.round(sw.reach), tm: r2(sw.time), w: sw.wing ? 1 : 0, d: sw.dir < 0 ? -1 : 1, kd: sw.kind, tr: [Math.round(t.width), t.color, r2(t.time), t.wisps, r2(t.opacity)] }
   if (sw.heavy) { act.h = 1; act.sz = r2(sw.size ?? 1); act.ch = r2(sw.charge ?? 1) }
   if (sw.path) act.pt = thinPath(sw.path)
+  if (sw.path?.chain) act.lc = 1
   if (origin) { act.ox = Math.round(origin.x); act.oy = Math.round(origin.y) }
   if (sw.damage > 0) { act.dm = r2(sw.damage); act.pu = Math.round(sw.push) }
   return act
@@ -61,7 +63,7 @@ function thinPath(p: SwingPath): [number[], number[], number[]?] {
 export function swingOfAct(act: Extract<NetAct, { k: 'sw' }>): Swing {
   const [width, color, time, wisps, opacity] = act.tr
   const trail = { width, color, time, wisps, opacity }
-  const path = act.pt ? { t: act.pt[0], a: act.pt[1], ...(act.pt[2] ? { r: act.pt[2] } : {}) } : undefined
+  const path = act.pt ? { t: act.pt[0], a: act.pt[1], ...(act.pt[2] ? { r: act.pt[2] } : {}), ...(act.lc ? { chain: true } : {}) } : undefined
   const end = path ? pathEnd(path) : 0
   return {
     angle: act.a, arc: act.ar, range: act.rg, reach: act.re, t: 0, time: act.tm, wing: !!act.w, dir: act.d, kind: act.kd, combo: 0,
@@ -95,6 +97,7 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
       const [pt, pa, pr] = a.pt as unknown[]
       const ok = (v: unknown): v is number[] => Array.isArray(v) && v.length >= 2 && v.length <= PATH_MAX && v.every(x => num(x) && Math.abs(x) < 1000)
       if (ok(pt) && ok(pa) && pt.length === pa.length && pt.every((x, i) => i === 0 || x >= pt[i - 1]) && pt[pt.length - 1] <= 10) act.pt = ok(pr) && pr.length === pt.length && pr.every(r => r >= 0 && r <= 1) ? [pt, pa, pr] : [pt, pa]
+      if (act.pt && a.lc) act.lc = 1
     }
     return act
   }
@@ -124,7 +127,7 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
 type Live = {
   peck?: { a: number; p: number; r: number; tm: number; at: number }
   prep?: { a: number; p: number; r: number; until: number }
-  swing?: { sw: Swing; at: number }
+  swing?: { sw: Swing; at: number; prevAt?: number }
   bowUntil?: number
   hold?: { hp: Extract<NetAct, { k: 'hp' }>; until: number }
   // her shoulder on the screen, as the online chickens last drew her (the air of her blows is drawn from it)
@@ -141,7 +144,14 @@ export function createNetActStore() {
         const l = entry(`${pid}:${a.s}`)
         if (a.k === 'pk') { l.peck = { a: a.a, p: a.p, r: a.r, tm: a.tm, at: now }; delete l.prep; delete l.swing }
         else if (a.k === 'pp') { if (!l.peck) l.prep = { a: a.a, p: a.p, r: a.r, until: now + ACT_HOLD_MS } }
-        else if (a.k === 'sw') { l.swing = { sw: swingOfAct(a), at: now }; delete l.peck; delete l.prep }
+        else if (a.k === 'sw') {
+          // a live drawn blow that cuts the last drawn one short: the last one's air keeps dissolving behind it
+          const sw = swingOfAct(a), old = l.swing
+          const keep = sw.path?.chain && old?.sw.path && (now - old.at) / 1000 < old.sw.life
+          if (keep) { delete old.sw.prev; sw.prev = old.sw }
+          l.swing = { sw, at: now, ...(keep ? { prevAt: old.at } : {}) }
+          delete l.peck; delete l.prep
+        }
         else if (a.k === 'vb') l.bowUntil = now + ACT_HOLD_MS
         else if (a.k === 'hp') l.hold = { hp: a, until: now + ACT_HOLD_MS }
       }
@@ -163,6 +173,8 @@ export function createNetActStore() {
       let swing: Swing | null = null
       if (l.swing) {
         l.swing.sw.t = (now - l.swing.at) / 1000
+        const prev = l.swing.sw.prev
+        if (prev && l.swing.prevAt !== undefined) { prev.t = (now - l.swing.prevAt) / 1000; if (prev.t > prev.life) delete l.swing.sw.prev }
         if (l.swing.sw.t > l.swing.sw.life) delete l.swing
         else swing = l.swing.sw
       }
