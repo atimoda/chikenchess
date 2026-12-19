@@ -85,14 +85,20 @@ export type Swing = {
   path?: SwingPath; struck?: Set<unknown>; lastHit?: number
   // the drawn blow this one cut short: its air keeps dissolving behind the new one (drawn only, it hits nothing)
   prev?: Swing
+  // a blade of light (the Bastão Jedi): the colour its wedge glows in; the other items' wedge has no glow
+  glow?: string
+  // the live Golpe desenhado while it is held: the blade follows the pointer and the move grows every frame. rest: s
+  // without moving; dir: which way the stroke turns; from: when the stroke started (s); level: how loud its air is
+  // (0..1); sent: up to when the move went out online (s)
+  live?: { held: boolean; rest: number; dir: number; from: number; level: number; sent: number; moving: boolean }
 }
 
 // ---------- Golpe desenhado ----------
 // The mouse's right button or the touch Punch dragged around her: while held, the pointer's angle around her is
 // recorded; when let go, the wing makes that same move, at the same speed. t: s from the start; a: radians,
 // unwrapped (a turn and a half is 3π), screen angle (y down)
-// live: a blow of "Aplica golpes seguindo o arraste do clique" (its sound lasts as long as its move); chain: it took
-// over from the blow before while the wing was still out (the wing does not go back to rest in between)
+// live: a move of "Aplica golpes seguindo o arraste do clique" (its air is the light wedge); chain: it took over from
+// the blow before while the wing was still out (the wing does not go back to rest in between)
 export type SwingPath = { t: number[]; a: number[]; r?: number[]; expanded?: boolean; live?: boolean; chain?: boolean }
 export const DRAWN_MIN_SWEEP = 20 * DEG // a drawing that covers less than this is a simple click
 export const DRAWN_MAX_TIME = 2 // s: a slower drawing is replayed faster, to fit
@@ -153,108 +159,66 @@ export function drawnPath(samples: readonly { t: number; a: number }[], bounds?:
 export const pathEnd = (p: SwingPath) => p.t[p.t.length - 1]
 
 // ---------- Golpe seguindo o arraste ----------
-// How a Golpe desenhado plays (each item's "Arraste do golpe"): live, a blow starts while the button or the finger is
-// still held, every so much of the drawing (and at once on a flick or a pause); replay, the whole drawing is played
-// once, when it is let go
+// How a Golpe desenhado plays (each item's "Arraste do golpe"). live: while the button or the finger is held, the blade
+// is the pointer itself, like a sword of light (or a fruit-slicing game): it follows the drawing in real time, a little
+// smoothed, and what it sweeps each frame (a wedge from the hand to the tip, a little bigger than it looks) hits and
+// rebates whatever it touches while it moves, slow or fast. replay: the whole drawing is played once, when let go
 export type DrawnMode = 'live' | 'replay'
 export const DRAWN_MODES: { value: DrawnMode; label: string }[] = [
   { value: 'live', label: msg("Aplica golpes seguindo o arraste do clique") },
   { value: 'replay', label: msg("Repete à risca o movimento do golpe após o clique soltar") },
 ]
 export const isDrawnMode = (v: unknown): v is DrawnMode => DRAWN_MODES.some(m => m.value === v)
-// in fractions of the blow's reach (the miniature's px over it): a blow every LIVE_STEP of drawing; on a pause or at the
-// end of a flick, LIVE_MIN is enough; after blows, what is left when it is let go needs LIVE_LAST
-export const LIVE_STEP = 0.45
-export const LIVE_MIN = 0.18
-export const LIVE_LAST = 0.1
-export const LIVE_FLICK = 6 // reaches per s: faster than this is a flick
-export const LIVE_FLICK_PACE = 0.75 // a flick's blow takes this share of the time it was drawn in (and the most a
-// stretch that waited for the last blow is sped up, to catch up with the pointer)
-export const LIVE_FLICK_SPAN = 0.15 // s: a flick still going on is cut into blows this long
-export const LIVE_REST = 0.08 // s without moving (more than LIVE_STILL of the reach) is a pause
-export const LIVE_STILL = 0.03
-export const LIVE_SMOOTH = 0.4 // how far each point goes towards the middle of its neighbours, LIVE_PASSES times
-export const LIVE_PASSES = 3
+export const LIVE_FOLLOW = 0.03 // s: how far behind the pointer the blade runs (its smoothing)
+export const LIVE_RADIUS_MIN = 0.5 // the blade never pulls in to less than this share of the reach
+export const LIVE_HIT_GROW = 1.12 // the hit area reaches this much beyond the blade's tip
+export const LIVE_HIT_PAD = 8 * DEG // and this much more on each side of what it swept
+export const LIVE_MOVING = 0.8 // rad/s (or reaches per s, in and out): slower than this the blade rests and hits nothing
+export const LIVE_REST = 0.12 // s resting: the next move is a new stroke (it can hit the same things again)
+export const LIVE_KEEP = 0.6 // s of the move kept while held
+export const LIVE_WEDGE = 0.06 // s: the light wedge is what the blade swept in this long (a film frame's blur)
+export const LIVE_NET = 0.1 // s: online, the move goes out in pieces this long
+// the tip's speed (px/s) from which the air starts to sound, and at which it is loudest
+export const LIVE_SOUND_FROM = 120, LIVE_SOUND_FULL = 1800
 
-// a drawing a little rounder: each point goes towards the middle of its neighbours (the ends stay)
-export function smoothSketch(pts: readonly { x: number; y: number }[], k = LIVE_SMOOTH, passes = LIVE_PASSES) {
-  let cur = pts.map(p => ({ x: p.x, y: p.y }))
-  for (let n = 0; n < passes && cur.length > 2; n++) {
-    cur = cur.map((p, i) => i === 0 || i === cur.length - 1 ? p
-      : { x: p.x + k * ((cur[i - 1].x + cur[i + 1].x) / 2 - p.x), y: p.y + k * ((cur[i - 1].y + cur[i + 1].y) / 2 - p.y) })
-  }
-  return cur
+// where the blade goes now: the pointer's angle around her shoulder and, with the item's "Golpe acompanha trajetória
+// desenhada", the share of the reach its distance gives (its distance over the drag's first one, or the reach when it
+// started closer; at least LIVE_RADIUS_MIN). Null until the drawing's miniature moved enough to be a move
+export function liveTarget(samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, grow = false, follow = true) {
+  if (samples.length < 2 || reach <= 0) return null
+  const pts = drawnSketch(samples, samples[0].a, reach, grow)
+  const min = Math.min(10, reach * 0.15)
+  if (!pts.some(p => Math.hypot(p.x - pts[0].x, p.y - pts[0].y) >= min)) return null
+  const first = samples[0], end = samples[samples.length - 1]
+  if (!follow) return { a: end.a, r: 1 }
+  const far = Math.max(grow ? 1e-6 : reach, Math.hypot(first.x, first.y))
+  return { a: end.a, r: Math.max(LIVE_RADIUS_MIN, Math.min(1, Math.hypot(end.x, end.y) / far)) }
 }
-// the live drawing's points, relative to her shoulder: the miniature (follow) or the angles on the reach, rounder
-export function liveSketch(samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, grow = false, follow = true) {
-  if (!samples.length) return []
-  const raw = follow ? drawnSketch(samples, samples[0].a, reach, grow) : samples.map(s => ({ x: Math.cos(s.a) * reach, y: Math.sin(s.a) * reach }))
-  return smoothSketch(raw)
+// the blade one frame later: it goes after the target the short way round (the angle stays unwrapped)
+export function followBlade(cur: { a: number; r: number }, target: { a: number; r: number }, dt: number) {
+  const k = 1 - Math.exp(-Math.max(0, dt) / LIVE_FOLLOW)
+  const d = Math.atan2(Math.sin(target.a - cur.a), Math.cos(target.a - cur.a))
+  return { a: cur.a + d * k, r: cur.r + (target.r - cur.r) * k }
 }
-// a stretch of the live drawing as a blow's move (null when nothing in it moves). first: the drawing's only blow,
-// let go: it needs what a replayed drawing needs to be a move, and takes the minimum arc; pace: × its time
-function livePath(pts: readonly { x: number; y: number }[], ts: readonly number[], reach: number, follow: boolean, first: boolean, minArc: number, pace: number): SwingPath | null {
-  if (pts.length < 2) return null
-  const dist = (i: number, j: number) => Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)
-  let lo = 0, hi = pts.length - 1
-  while (lo < hi && dist(lo + 1, 0) <= reach * DRAWN_STILL) lo++
-  while (hi > lo && dist(hi - 1, pts.length - 1) <= reach * DRAWN_STILL) hi--
-  if (hi <= lo) return null
-  if (first && follow && !pts.some((_, i) => dist(i, 0) >= Math.min(10, reach * 0.15))) return null
-  const angles = pts.map((p, i) => ({ t: ts[i], a: Math.atan2(p.y, p.x) }))
-  let path: SwingPath | null
-  if (follow) {
-    const radii = pts.map(p => Math.hypot(p.x, p.y)), max = Math.max(reach, ...radii)
-    const p = drawnPath(angles, { lo, hi }, first ? minArc : 0)
-    path = p && { ...p, r: radii.slice(lo, hi + 1).map(r => r / max) }
-  } else path = first ? drawnPath(angles, undefined, minArc) : drawnPath(angles, { lo, hi })
-  if (!path) return null
-  const end = pathEnd(path), k = Math.max(pace, DRAWN_MIN_TIME / Math.max(1e-6, end))
-  return { ...path, t: path.t.map(t => t * Math.min(1, k)), live: true }
+// how loud the air is for a tip moving this fast (0..1)
+export function liveLevel(speed: number) {
+  return clamp01((speed - LIVE_SOUND_FROM) / (LIVE_SOUND_FULL - LIVE_SOUND_FROM))
 }
-// how fast the drawing went at point i (reaches per s), over at least the last 40 ms (never before `from`)
-function liveSpeed(pts: readonly { x: number; y: number }[], ts: readonly number[], i: number, from: number, reach: number) {
-  let j = i
-  while (j > from && ts[i] - ts[j] < 0.04) j--
-  const dt = ts[i] - ts[j]
-  return dt > 1e-6 ? Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) / dt / reach : 0
+// the light wedge of a live move at its time t: the blade's positions over the last LIVE_WEDGE (from the oldest to
+// now), null when it barely moved. Once let go, it closes up on the last position
+export function liveWedge(p: SwingPath, t: number) {
+  const head = Math.min(t, pathEnd(p)), tail = Math.max(p.t[0], t - LIVE_WEDGE)
+  if (head - tail <= 1e-4) return null
+  const pts = pathPoints(p, tail, head)
+  const turn = pts.reduce((m, q) => Math.max(m, Math.abs(q.a - pts[0].a)), 0)
+  const pull = pts.reduce((m, q) => Math.max(m, Math.abs(q.r - pts[0].r)), 0)
+  return turn < 0.01 && pull < 0.02 ? null : pts
 }
-// One frame of the live Golpe desenhado. samples: the whole drawing so far; from: where the part not played yet
-// starts. ready: a blow can start now (no interval holding it); busy: the last blow is still moving (only a flick cuts
-// it short); end: it was let go; blows: how many it already gave. Gives the blow to start now (or null) and where
-// the part not played starts after it
-export function liveStep(samples: readonly { t: number; a: number; x: number; y: number }[], from: number,
-  o: { reach: number; grow?: boolean; follow?: boolean; ready: boolean; busy: boolean; end?: boolean; blows: number; minArc?: number }): { path: SwingPath | null; from: number; flick: boolean } {
-  const n = samples.length - 1, R = o.reach, follow = o.follow ?? true
-  if (n < 1 || R <= 0 || from >= n) return { path: null, from: Math.max(0, Math.min(from, n)), flick: false }
-  const pts = liveSketch(samples, R, o.grow, follow), ts = samples.map(s => s.t)
-  let len = 0, peak = 0
-  for (let i = from + 1; i <= n; i++) {
-    len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
-    peak = Math.max(peak, liveSpeed(pts, ts, i, from, R))
-  }
-  const flick = peak >= LIVE_FLICK
-  const seg = (first: boolean, pace: number) => livePath(pts.slice(from, n + 1), ts.slice(from, n + 1), R, follow, first, o.minArc ?? 0, pace)
-  // a flick plays faster; a stretch longer than a step (it waited for the last blow) too, to catch up
-  const pace = flick ? LIVE_FLICK_PACE : Math.max(LIVE_FLICK_PACE, Math.min(1, LIVE_STEP * R / Math.max(1e-6, len)))
-  if (o.end) {
-    const first = o.blows === 0
-    return { path: first || len >= LIVE_LAST * R ? seg(first, pace) : null, from: n, flick }
-  }
-  // since when the drawing rests (no point farther than LIVE_STILL from the last one)
-  let rest = n
-  while (rest > from && Math.hypot(pts[rest - 1].x - pts[n].x, pts[rest - 1].y - pts[n].y) <= LIVE_STILL * R) rest--
-  const still = ts[n] - ts[rest] >= LIVE_REST
-  // a little shaking during a pause is not drawing: it is left out
-  if (len < LIVE_MIN * R) return { path: null, from: still ? n : from, flick: false }
-  const now = liveSpeed(pts, ts, n, from, R)
-  const may = o.ready && (!o.busy || flick)
-  // while a flick goes on it is not cut by its length (only after LIVE_FLICK_SPAN): it gives one blow when it ends
-  const flicking = now >= LIVE_FLICK, span = ts[n] - ts[from]
-  const cut = may && (still || (flicking ? span >= LIVE_FLICK_SPAN : len >= LIVE_STEP * R || (flick && now < peak * 0.5)))
-  if (!cut) return { path: null, from, flick }
-  const path = seg(false, pace)
-  return path ? { path, from: n, flick } : { path: null, from, flick }
+// keeps the move only from `from` (s) on, so a long hold does not pile it up
+export function trimPath(p: SwingPath, from: number) {
+  let i = 0
+  while (i < p.t.length - 2 && p.t[i + 1] <= from) i++
+  if (i) { p.t.splice(0, i); p.a.splice(0, i); p.r?.splice(0, i) }
 }
 // the drawing's preview when the item does not simplify it (its "Simplificar raio do golpe" off): a miniature of the
 // pointer's own path, starting on the blow's reach where the drawing started and then copying its shape. pts: where

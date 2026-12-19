@@ -24,7 +24,7 @@ export const PATH_SHOWS: { value: PathShow; label: string }[] = [
 ]
 export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punchBlow' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
   | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'harpejji' | 'handsynth' | 'pedalharp' | 'drumkit' | 'grandpiano'
-  | 'maryjane' | 'cok' | 'passagua' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
+  | 'maryjane' | 'cok' | 'passagua' | 'lightstaff' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
   | 'goldkey' | 'minebomb' | 'hook' | 'chesskey' | 'piks'
 // how an instrument walks through the notes shot after shot (off: the aim alone picks the note)
@@ -143,6 +143,8 @@ export type ItemDef = {
   trailTime: number
   trailWisps: number
   trailOpacity: number
+  // a blade of light (the Bastão Jedi): the colour its blow's wedge glows in (none: no glow)
+  glow?: string
   peckPull: number // rig units the neck retracts while preparing a peck
   // the rebate (guitar hero mode): the chain of transformations a note it rebates goes through, how far the note
   // is pulled toward the nearest character (snap: degrees, 0 = off; force 0..1), how fast it flies off (×), and
@@ -551,14 +553,25 @@ const PUNCH_BLOW: ItemDef = {
 }
 
 // Taco: only for hitting (no shots). A baseball bat: a wide arc, a quick blow, a long reach; a rebate goes off
-// faster with a wooden "tok", and its chain keeps the note and only accents it (the neutral taco). It has 8 blows
-// in a row (its "bullets"), which come back one every half second, or all at once when it is emptied
+// faster with a wooden "tok", and its chain keeps the note and only accents it (the neutral taco). Its blows never
+// run out (mag 0: since 19/12 it no longer reloads after 8)
 const BAT: ItemDef = {
-  ...WING, id: 'bat', name: msg("Taco"), family: msg("Taco"), reticle: 'dot', meleeOnly: true, mag: 8, reloadTime: 1.2, autoReload: true, refillTime: 0.5, refillAmount: 1,
+  ...WING, id: 'bat', name: msg("Taco"), family: msg("Taco"), reticle: 'dot', meleeOnly: true, mag: 0, reloadTime: 1.2, autoReload: true, refillTime: 0, refillAmount: 1,
   muzzleX: 0, muzzleY: 0, length: 74, meleeDamage: 22, meleeRange: 70, meleeArc: 150, combo: swingCombo(150, 150, 200),
   meleeTime: 0.16, meleePush: 420, durability: 0, throwDamage: 22, trailWidth: 30, trailWisps: 5,
   gripX: 5, heavyDamage: 40, heavyRange: 75, heavyArc: 170, heavyTime: 0.42, heavyPush: 700, heavyTrailWidth: 40,
   rebateChain: chain(['dynamics', 'accent']), rebateSnap: 25, rebateSnapForce: 0.5, rebateSpeed: 1.6, rebateTok: true,
+}
+
+// Bastão Jedi: a staff of light. A metal hilt and a long blade of blue light that hums, longer than the Taco: the
+// best item to rebate with (the note goes off faster and is pulled harder toward whoever she aims at). Its blow's
+// wedge glows; with no wood, no "tok"
+const LIGHTSTAFF: ItemDef = {
+  ...BAT, id: 'lightstaff', name: msg("Bastão Jedi"), family: msg("Esportivos"),
+  length: 108, meleeDamage: 28, meleeRange: 70, combo: swingCombo(160, 160, 220), meleeTime: 0.14, meleePush: 460, throwDamage: 26,
+  trailWidth: 34, trailColor: '#8fc4ff', trailOpacity: 0.85, trailWisps: 3, glow: '#3d8bff',
+  gripX: 4, heavyDamage: 44, heavyRange: 75, heavyArc: 180, heavyTime: 0.38, heavyPush: 760, heavyTrailWidth: 44,
+  rebateChain: chain(['dynamics', 'accent']), rebateSnap: 30, rebateSnapForce: 0.65, rebateSpeed: 2, rebateTok: false,
 }
 
 // Passaguá: a light bird net. It sweeps like any staff and catches living and undead birds and souls; with damage
@@ -1054,7 +1067,7 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
-  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, bat: BAT, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
+  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, bat: BAT, lightstaff: LIGHTSTAFF, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
   flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, didgeridoo: DIDGERIDOO, harpejji: HARPEJJI, handsynth: HANDSYNTH, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
@@ -1072,7 +1085,7 @@ export const INSTRUMENT_WEAPON: Partial<Record<ItemId, ItemId>> = {
 export const CONSUMABLE_LIMITS: Partial<Record<ItemId, number>> = { maryjane: 13, cok: 3, key: 9, goldkey: 9, minebomb: 10, chesskey: 9 }
 export const CONSUMABLE_IDS: ItemId[] = ['maryjane', 'cok']
 // sports tools are held in the wing and used with Golpe / Atirar; both are melee-only for input routing.
-export const SPORTS_IDS: ItemId[] = ['bat', 'passagua', 'boomerang', 'hook']
+export const SPORTS_IDS: ItemId[] = ['bat', 'lightstaff', 'passagua', 'boomerang', 'hook']
 // magic weapons: staffs like the sports tools (held in the wing, Golpe / Atirar): the ones whose blows shock, and
 // the decks of cards that burst
 export const MAGIC_IDS: ItemId[] = ['mjolnir', 'odinstaff', 'cardsRed', 'cardsBlue']

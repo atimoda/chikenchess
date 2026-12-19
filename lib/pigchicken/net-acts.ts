@@ -12,14 +12,15 @@ import type { ItemId } from './items'
 // pk: a Bicada let go (angle, pull, reach, its time); pp: its wind-up while Atirar is held (sent again every batch)
 // sw: a Golpe that starts (its pose and air: angle, arc, wing's reach, reach, time, 1 for the bare wing, direction,
 // kind, the air [width, colour, time, curls, opacity], the strong blow and its size, the Golpe desenhado's move and lc:
-// 1 when it is a live drawn blow that took over from the last one with the wing still out)
+// 1 when it is a drawn blow that took over from the last one with the wing still out; lv: 1 for a piece of a live
+// move, whose air is the light wedge; gl: the colour a blade of light glows in)
 // pk and sw also carry where they leave from (ox, oy: the neck's base or her shoulder, world units), their damage and
 // push (dm, pu) and the Bicada its cone (ar): with Dano entre jogadores the other browsers hurt their own players with them
 // vb: the violin's beam while it plays (sent again every batch): from where to where, its note, colour, bend, vibrato
 export type NetAct =
   | { k: 'pk'; s: number; a: number; p: number; r: number; tm: number; ox?: number; oy?: number; dm?: number; pu?: number; ar?: number }
   | { k: 'pp'; s: number; a: number; p: number; r: number }
-  | { k: 'sw'; s: number; a: number; ar: number; rg: number; re: number; tm: number; w: number; d: number; kd: SwingKind; tr: [number, string, number, number, number]; h?: number; sz?: number; ch?: number; pt?: [number[], number[], number[]?]; lc?: number; ox?: number; oy?: number; dm?: number; pu?: number }
+  | { k: 'sw'; s: number; a: number; ar: number; rg: number; re: number; tm: number; w: number; d: number; kd: SwingKind; tr: [number, string, number, number, number]; h?: number; sz?: number; ch?: number; pt?: [number[], number[], number[]?]; lc?: number; lv?: number; gl?: string; ox?: number; oy?: number; dm?: number; pu?: number }
   | { k: 'vb'; s: number; i: ItemId; x1: number; y1: number; x2: number; y2: number; m: number; c: string; b?: number; v?: number }
   // hp: how the item in her wing is held, while it is more than carried (sent again every batch): a throw charging (tc,
   // and where it aims, ta), a shot charging (fc), a staff winding or the chain spinning (hc), eating (ei, how far: ec),
@@ -46,6 +47,8 @@ export function swingAct(sw: Swing, slot: number, origin?: { x: number; y: numbe
   if (sw.heavy) { act.h = 1; act.sz = r2(sw.size ?? 1); act.ch = r2(sw.charge ?? 1) }
   if (sw.path) act.pt = thinPath(sw.path)
   if (sw.path?.chain) act.lc = 1
+  if (sw.path?.live) act.lv = 1
+  if (sw.glow) act.gl = sw.glow
   if (origin) { act.ox = Math.round(origin.x); act.oy = Math.round(origin.y) }
   if (sw.damage > 0) { act.dm = r2(sw.damage); act.pu = Math.round(sw.push) }
   return act
@@ -63,7 +66,7 @@ function thinPath(p: SwingPath): [number[], number[], number[]?] {
 export function swingOfAct(act: Extract<NetAct, { k: 'sw' }>): Swing {
   const [width, color, time, wisps, opacity] = act.tr
   const trail = { width, color, time, wisps, opacity }
-  const path = act.pt ? { t: act.pt[0], a: act.pt[1], ...(act.pt[2] ? { r: act.pt[2] } : {}), ...(act.lc ? { chain: true } : {}) } : undefined
+  const path = act.pt ? { t: act.pt[0], a: act.pt[1], ...(act.pt[2] ? { r: act.pt[2] } : {}), ...(act.lc ? { chain: true } : {}), ...(act.lv ? { live: true } : {}) } : undefined
   const end = path ? pathEnd(path) : 0
   return {
     angle: act.a, arc: act.ar, range: act.rg, reach: act.re, t: 0, time: act.tm, wing: !!act.w, dir: act.d, kind: act.kd, combo: 0,
@@ -71,6 +74,7 @@ export function swingOfAct(act: Extract<NetAct, { k: 'sw' }>): Swing {
     impacts: [], seed: Math.random(), trail, item: null, damage: 0, push: 0, durability: false, name: '',
     ...(act.h ? { heavy: true, charge: act.ch ?? 1, size: act.sz ?? 1 } : {}),
     ...(path ? { path } : {}),
+    ...(act.gl ? { glow: act.gl } : {}),
   }
 }
 
@@ -91,6 +95,7 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
       k: 'sw', s, a: a.a as number, ar: cap(a.ar as number, 0, Math.PI * 2), rg: cap(a.rg as number, 0, 3000), re: cap(a.re as number, 0, 4000), tm: cap(a.tm as number, 0.02, 10),
       w: a.w ? 1 : 0, d: (a.d as number) < 0 ? -1 : 1, kd: a.kd as SwingKind, tr: [cap(w, 0, 400), c, cap(t, 0.05, 10), cap(Math.round(n), 0, 30), cap(op, 0, 1)],
     }
+    if (typeof a.gl === 'string' && COLOR.test(a.gl)) act.gl = a.gl
     if (a.h) { act.h = 1; act.sz = num(a.sz) ? cap(a.sz, 1, 10) : 1; act.ch = num(a.ch) ? cap(a.ch, 0, 1) : 1 }
     Object.assign(act, blow())
     if (Array.isArray(a.pt) && (a.pt.length === 2 || a.pt.length === 3)) {
@@ -98,6 +103,7 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
       const ok = (v: unknown): v is number[] => Array.isArray(v) && v.length >= 2 && v.length <= PATH_MAX && v.every(x => num(x) && Math.abs(x) < 1000)
       if (ok(pt) && ok(pa) && pt.length === pa.length && pt.every((x, i) => i === 0 || x >= pt[i - 1]) && pt[pt.length - 1] <= 10) act.pt = ok(pr) && pr.length === pt.length && pr.every(r => r >= 0 && r <= 1) ? [pt, pa, pr] : [pt, pa]
       if (act.pt && a.lc) act.lc = 1
+      if (act.pt && a.lv) act.lv = 1
     }
     return act
   }

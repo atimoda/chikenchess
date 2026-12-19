@@ -4,7 +4,7 @@ import { msg, t as tr } from '../i18n'
 import { PECK_CONTACT, peckPose, type Peck, type PeckPose } from './peck'
 import { ACT_HOLD_MS, swingAct, type NetAct } from './net-acts'
 import { importItems, ITEM_TAKE_WAIT, ownedIn, type NetItemIn, type cleanDrops } from './net-items'
-import { DRAWN_RECOVER, SWING_PHASES, announceComboBlow, blowKind, nextCombo, comboBlow, pathPoints, pathAngle, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, type Swing, type SwingPath } from './swing'
+import { DRAWN_RECOVER, LIVE_HIT_GROW, LIVE_HIT_PAD, LIVE_MOVING, LIVE_NET, LIVE_REST, LIVE_KEEP, LIVE_WEDGE, SWING_PHASES, announceComboBlow, blowKind, followBlade, liveLevel, nextCombo, comboBlow, pathPoints, pathAngle, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, trimPath, type Swing, type SwingPath } from './swing'
 import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule, type Transform } from './transforms'
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
@@ -359,6 +359,8 @@ export type FrameInput = {
   // with melee: the Golpe desenhado let go in this frame (the move the wing makes); none: a plain blow of the combo
   heavyPath?: SwingPath | null
   meleePath?: SwingPath | null
+  // the live Golpe desenhado held: where the pointer puts the blade now (angle around the shoulder, share of the reach)
+  meleeLive?: { a: number; r: number } | null
   reload: boolean; pick: number; slot: number // pick: +1 / -1 cycles; slot: 1-based exact slot (keys, bar, wheel), 0 none
   groupPick?: ItemGroup | null // Próximo instrumento / arma / utilitário: the next item of that group
   // Próxima variação pressed: the held item's next variation (an instrument's next scale, round to the first; a
@@ -473,14 +475,13 @@ export function createCombat() {
   let nextId = 1
   const booms: Boom[] = [], tracers: Tracer[] = []
   // sounds to play this frame (the Parquinho drains it)
-  // (span: how long the sound lasts, s; a live drawn blow's whoosh lasts as long as its move)
-  const sounds: { kind: WeaponSound; item: ItemId | null; span?: number }[] = []
+  const sounds: { kind: WeaponSound; item: ItemId | null }[] = []
   // the instruments whose arpeggiator Recarregar turned this frame (the Parquinho drains it and saves the next option)
   const arpTurns: ItemId[] = []
   // the real songs started this frame: the souls flying free and the birds' whistles (the Parquinho drains it:
   // lib/pigchicken/bird-song.ts)
   const songs: { bird: string; x: number; y: number }[] = []
-  const sound = (kind: WeaponSound, item: ItemId | null = held()?.item ?? null, span?: number) => {
+  const sound = (kind: WeaponSound, item: ItemId | null = held()?.item ?? null) => {
     const d = item ? items[item] : null
     // instruments make musical sounds instead of the mechanical ones
     if (d?.instrument) {
@@ -496,10 +497,10 @@ export function createCombat() {
       else if (kind === 'dry') out.note('chip', root - 24, 0, 0.05, 0.25)
       else if (kind === 'bounce') out.drum('jingle', 0)
       // (a wind instrument's Fôlego: breathing in is its own sound)
-      else if (kind === 'throw' || kind === 'swing' || kind === 'button' || kind === 'bite' || kind === 'alienDie' || kind === 'zombieDie' || kind === 'explode' || kind === 'breath') sounds.push({ kind, item, ...(span ? { span } : {}) })
+      else if (kind === 'throw' || kind === 'swing' || kind === 'button' || kind === 'bite' || kind === 'alienDie' || kind === 'zombieDie' || kind === 'explode' || kind === 'breath') sounds.push({ kind, item })
       return
     }
-    sounds.push({ kind, item, ...(span ? { span } : {}) })
+    sounds.push({ kind, item })
   }
   let pumpT = 0
   // buttons hit this frame, bites she took, enemies down
@@ -3232,7 +3233,8 @@ export function createCombat() {
       own.ammo = Math.max(0, own.ammo - 1); if (own.refill) own.refill = 0
       if (own.ammo <= 0 && emptyReloads(d)) startReload()
     }
-    sound('swing', null, path?.live ? pathEnd(path) : undefined)
+    // (a live move's air is a sound that follows its speed: liveSweep)
+    if (!path?.live) sound('swing', null)
     // The trail keeps the scale colour. Only contact with a note makes music.
     let color = d.trailColor
     if (!wing && d.instrument) {
@@ -3269,6 +3271,7 @@ export function createCombat() {
       trail: strong
         ? { width: d.heavyTrailWidth * size, color, time: trailTime, wisps: Math.round(d.heavyTrailWisps), opacity: d.heavyTrailOpacity }
         : { width: d.trailWidth, color, time: trailTime, wisps: Math.round(d.trailWisps), opacity: d.trailOpacity },
+      ...(!wing && d.glow ? { glow: d.glow } : {}),
       item: wing ? null : held() ?? null, damage: strong ? d.heavyDamage : d.meleeDamage, push: strong ? d.heavyPush : d.meleePush, durability: d.durability > 0, name: d.name,
       ...(strong ? { heavy: true, charge: heavy, size } : {}),
     }
@@ -3283,7 +3286,8 @@ export function createCombat() {
       swing.struck = new Set()
       if (before) swing.prev = before
     }
-    if (netOn) netActs.push({ who: active, act: swingAct(swing, -1, stepOrigin) })
+    // (a live move goes out in pieces as it is drawn: liveNet)
+    if (netOn && !path?.live) netActs.push({ who: active, act: swingAct(swing, -1, stepOrigin) })
     swingGap = 0
     if (active === 'p1') announceComboBlow(() => ({ busy: Math.max(time, meleeCool), window: path ? 0 : window, ...(strong ? { heavy: true } : {}) }))
   }
@@ -3314,14 +3318,78 @@ export function createCombat() {
     const end = pathEnd(path)
     if (sw.hit) return
     const t1 = Math.min(sw.t, end), { lo, hi } = pathSpan(path, t0, t1)
+    // a live move hits with what it sweeps a little bigger than the blade, and only while it moves
+    const grow = path.live ? LIVE_HIT_GROW : 1, pad = path.live ? SWEEP_PAD + LIVE_HIT_PAD : SWEEP_PAD
     const sweep = (angle: number, arc: number, reach: number) => {
-      const seg = { angle, arc: arc + SWEEP_PAD, reach }
+      const seg = { angle, arc: arc + pad, reach }
       strike(sw, origin, seg)
       rebateNotes(sw, origin, seg)
     }
-    if (path.r) sweepSketch(path, t0, t1, sw.reach, sweep)
-    else sweep((lo + hi) / 2, hi - lo, sw.reach)
-    if (sw.t >= end) { sw.hit = true; strikeGrid(sw, origin) }
+    if (!sw.live || sw.live.moving) {
+      if (path.r) sweepSketch(path, Math.max(t0, path.t[0]), t1, sw.reach * grow, sweep)
+      else sweep((lo + hi) / 2, hi - lo, sw.reach * grow)
+    }
+    if (sw.live?.held) return
+    if (sw.t >= end) { sw.hit = true; if (path.live && sw.live) strokeEnd(sw, path, origin); else strikeGrid(sw, origin) }
+  }
+  // ---------- the live Golpe desenhado (Aplica golpes seguindo o arraste do clique) ----------
+  // held: the blade starts where the pointer is. While it is held, every frame the blade goes after the pointer and
+  // its move grows; let go (target null), it goes back to rest like a drawn blow
+  function liveStart(wing: boolean, scale: number, target: { a: number; r: number }) {
+    melee(wing, scale, null, { t: [0], a: [target.a], r: [target.r], live: true })
+    if (swing?.path?.live) swing.live = { held: true, rest: 0, dir: 0, from: 0, level: 0, sent: 0, moving: false }
+  }
+  function liveAdvance(sw: Swing, target: { a: number; r: number } | null, dt: number, origin: { x: number; y: number }) {
+    const path = sw.path!, live = sw.live!, n = path.t.length - 1
+    const cur = { a: path.a[n], r: path.r?.[n] ?? 1 }
+    if (!target) {
+      // let go: the move ends where the blade is, and the wing goes back to rest
+      live.held = false; live.level = 0; live.moving = false
+      const end = pathEnd(path)
+      sw.time = end + DRAWN_RECOVER
+      sw.life = Math.max(sw.time, end + LIVE_WEDGE + 0.05)
+      liveNet(sw, origin, true)
+      return
+    }
+    const next = followBlade(cur, target, dt)
+    path.t.push(sw.t); path.a.push(next.a); path.r?.push(next.r)
+    const turn = (next.a - cur.a) / Math.max(1e-6, dt), pull = (next.r - cur.r) / Math.max(1e-6, dt)
+    live.moving = Math.abs(turn) >= LIVE_MOVING || Math.abs(pull) >= LIVE_MOVING
+    live.level = liveLevel(Math.hypot(turn * sw.reach * next.r, pull * sw.reach))
+    // a stroke ends when the blade turns back or rests: the Grade de blocos takes it, and the next one can hit the
+    // same things again
+    const dir = Math.abs(turn) >= LIVE_MOVING ? Math.sign(turn) : 0
+    live.rest = live.moving ? 0 : live.rest + dt
+    if ((dir && live.dir && dir !== live.dir) || (live.rest >= LIVE_REST && live.dir)) {
+      strokeEnd(sw, path, origin)
+      live.from = sw.t; sw.struck = new Set()
+      live.dir = dir
+    } else if (dir) live.dir = dir
+    if (!live.moving && live.rest >= LIVE_REST) live.from = sw.t
+    sw.time = sw.t + DRAWN_RECOVER
+    sw.life = sw.time + 1
+    liveNet(sw, origin, false)
+    // (online, what has not gone out yet stays)
+    trimPath(path, Math.max(sw.t - 3, Math.min(netOn ? live.sent : Infinity, sw.t - LIVE_KEEP)))
+  }
+  // the end of a stroke: the Grade de blocos takes the blow once, over all the stroke covered
+  function strokeEnd(sw: Swing, path: SwingPath, origin: { x: number; y: number }) {
+    const { lo, hi } = pathSpan(path, Math.max(sw.live?.from ?? 0, path.t[0]), pathEnd(path))
+    if (hi - lo < 0.05) return
+    strikeGrid({ ...sw, angle: (lo + hi) / 2, arc: Math.min(Math.PI * 2, hi - lo) }, origin)
+  }
+  // online, the live move goes out in pieces of LIVE_NET s, each one a drawn blow that takes over the last one
+  function liveNet(sw: Swing, origin: { x: number; y: number }, last: boolean) {
+    if (!netOn || !sw.path || !sw.live) return
+    const live = sw.live, p = sw.path, end = pathEnd(p)
+    if (!last && end - live.sent < LIVE_NET) return
+    const idx = p.t.map((t, i) => (t >= live.sent - 1e-9 ? i : -1)).filter(i => i >= 0)
+    const from = Math.max(0, (idx[0] ?? p.t.length - 1) - 1), start = p.t[from]
+    if (end - start <= 1e-4) { live.sent = end; return }
+    const piece: SwingPath = { t: p.t.slice(from).map(t => t - start), a: p.a.slice(from), ...(p.r ? { r: p.r.slice(from) } : {}), live: true, ...(live.sent > 0 ? { chain: true } : {}) }
+    const time = pathEnd(piece) + DRAWN_RECOVER
+    netActs.push({ who: active, act: swingAct({ ...sw, path: piece, time, t: 0 }, -1, origin) })
+    live.sent = end
   }
 
   // the blow's hit area also collects the new items on the floor it touches, like Golpe near her body: each one is
@@ -4467,11 +4535,8 @@ export function createCombat() {
     get fireDeny() { return fireDeny / FIRE_DENY },
     get kick() { return kick },
     get swing() { return swing },
-    // the live Golpe desenhado (Aplica golpes seguindo o arraste do clique): whether a blow can start now (no
-    // interval holding it, and the item lets a new blow cut the last one short or it is over) and whether the last
-    // blow is still moving
-    get drawnReady() { const h = held(); return meleeCool <= 0 && canSwing(!h) },
-    get drawnBusy() { return !!swing && swing.t < (swing.path ? pathEnd(swing.path) : swing.time) },
+    // the live Golpe desenhado held now: how loud its air is (0..1, from the tip's speed) and whether its blade glows
+    get liveSweep() { return swing?.live?.held ? { level: swing.live.level, glow: swing.glow ?? null } : null },
     // how far a Golpe desenhado reaches now (the held item's, or the empty hand's): the wing plus the item
     drawnReach(scale: number) {
       const h = held(), d = h ? items[h.item] : bareDef()
@@ -5137,6 +5202,7 @@ export function createCombat() {
         const t0 = swing.t
         swing.t += dt
         if (swing.prev) { swing.prev.t += dt; if (swing.prev.t > swing.prev.life) delete swing.prev }
+        if (swing.live?.held) liveAdvance(swing, input.meleeLive ?? null, dt, origin)
         if (swing.path) sweepPath(swing, swing.path, origin, t0)
         else {
           if (!swing.hit && swing.t >= swing.hitAt) strike(swing, origin)
@@ -5196,6 +5262,8 @@ export function createCombat() {
       const hNow = held()
       // a Golpe on a new item offered at her body, with no enemy in the blow's hit area, only takes it (below): no blow.
       // A Golpe desenhado always strikes
+      // the live Golpe desenhado: the drag held starts the blade (or a blade already going goes on: liveAdvance)
+      if (input.meleeLive && !swing?.live?.held && meleeCool <= 0 && !(isBabyNow() && babyRules.noMelee) && canSwing(!hNow) && !(hNow && !blowsLeft(hNow, dNow))) liveStart(!hNow, body.scale, input.meleeLive)
       const drawn = input.melee ? input.meleePath ?? null : null
       const onlyTake = !!input.melee && !drawn && !input.grab && !input.grabHeld && takesAtBody(body) && !foeInBlow(origin, !hNow, body.scale)
       // a Filhote never hits: Golpe with the hand empty is its piu (below)

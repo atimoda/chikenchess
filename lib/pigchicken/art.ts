@@ -119,6 +119,22 @@ const ART: Partial<Record<ItemId, Art>> = {
     <path d="M-2 -2.6 L1 2.6 M3 -2.6 L6 2.6 M8 -2.6 L11 2.6 M13 -2.6 L16 2.6" stroke="#4a5262" stroke-width="1"/>
     <ellipse cx="-8" cy="0" rx="3.4" ry="4.4" fill="#9c6331"/>`,
   },
+  // Bastão Jedi: a metal hilt (pommel, black grip ridges, a switch and the emitter's shroud) and, from the emitter, a
+  // long blade of light: a white core inside a blue glow, rounded at the tip
+  lightstaff: {
+    box: [-14, -10, 132, 20],
+    svg: `<path d="M18 0 L108 0" stroke="#3d8bff" stroke-width="18" stroke-linecap="round" opacity="0.14"/>
+    <path d="M18 0 L108 0" stroke="#4f97ff" stroke-width="11" stroke-linecap="round" opacity="0.4"/>
+    <path d="M18 0 L108 0" stroke="#9cc8ff" stroke-width="6.4" stroke-linecap="round"/>
+    <path d="M18 0 L107 0" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+    <rect x="-10" y="-3.4" width="4" height="6.8" rx="1.2" fill="#8b929c"/>
+    <rect x="-6.5" y="-3" width="15" height="6" fill="#c9ced6"/>
+    <path d="M-4.5 -3 L-4.5 3 M-2 -3 L-2 3 M0.5 -3 L0.5 3 M3 -3 L3 3 M5.5 -3 L5.5 3" stroke="#22252b" stroke-width="1.4"/>
+    <rect x="8.5" y="-3.4" width="3.2" height="6.8" fill="#5c626b"/>
+    <rect x="9.2" y="-4.6" width="1.8" height="1.4" fill="#d43c3c"/>
+    <path d="M11.7 -3.6 L17.5 -4.4 L17.5 4.4 L11.7 3.6 Z" fill="#aeb4bd"/>
+    <path d="M12.5 -3.6 L17 -4.1" stroke="#eef1f5" stroke-width="0.8"/>`,
+  },
   // Passaguá: a hand-sized grip at (0,0), a light shaft and, stuck to its tip and going on the same way, the hoop
   // with its mesh (seen from the side of the net: the hoop is long along the shaft)
   passagua: {
