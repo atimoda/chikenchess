@@ -120,6 +120,10 @@ test('classes with their base race first; a pick is made safe', () => {
   // the people split in two classes: Muié (women and girls) and Homi (men and boys), every person in one of them
   assert.deepEqual(Pick.classRaces('homi').map(r => r.id).sort(), ['humano-homem', 'humano-homem-zumbi', 'humano-menino', 'humano-menino-zumbi'])
   assert.deepEqual(Pick.classRaces('muie').map(r => r.id).sort(), ['humano-menina', 'humano-menina-zumbi', 'humano-mulher', 'humano-mulher-zumbi'])
+  // in the selection the grown-up zombies are just Zumbi, the children's Minina-zumbi and Minino-zumbi
+  const title = id => Pick.raceTitle(Pick.classRaces(Pick.classOfBreed(id)).find(r => r.id === id))
+  assert.deepEqual(['humano-mulher-zumbi', 'humano-homem-zumbi', 'humano-menina-zumbi', 'humano-menino-zumbi'].map(title), ['Zumbi', 'Zumbi', 'Minina-zumbi', 'Minino-zumbi'])
+  assert.equal(title('caipira'), 'Chi Caipira')
   const p = Pick.normalizePick({ breed: 'nope', dex: { roles: [50, 50, 0, 0], weapons: [1] } })
   assert.equal(p.breed, 'caipira')
   assert.deepEqual(p.dex.roles, [50, 50, 0, 0])

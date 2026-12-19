@@ -23,6 +23,13 @@ export const CHAR_CLASSES: { id: CharClassId; klass: Klass; label: string; base:
 export const charClass = (id: CharClassId) => CHAR_CLASSES.find(c => c.id === id) ?? CHAR_CLASSES[0]
 /** The class a breed belongs to. */
 export const classOfBreed = (breed: string): CharClassId => CHAR_CLASSES.find(c => c.klass === variantClass(breed) && (!c.takes || c.takes(breed)))?.id ?? 'chi'
+// what the selection calls a race where it differs from the Vestiário's name: inside Muié and Homi the grown-up zombie
+// is just Zumbi, and the children's zombies Minina-zumbi and Minino-zumbi
+const RACE_TITLE: Record<string, string> = {
+  'humano-mulher-zumbi': 'Zumbi', 'humano-homem-zumbi': 'Zumbi', 'humano-menina-zumbi': 'Minina-zumbi', 'humano-menino-zumbi': 'Minino-zumbi',
+}
+/** A race's name in the selection: its own there (untranslated, as the people's), else its label to translate. */
+export const raceTitle = (race: { id: string; label: string }) => RACE_TITLE[race.id] ?? race.label
 /** The races of a class, its base race first. */
 export function classRaces(id: CharClassId) {
   const list = LOOK_ART.BREEDS.filter(b => classOfBreed(b.id) === id)

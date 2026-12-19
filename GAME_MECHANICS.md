@@ -141,7 +141,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Galinha: paredes, teto, plataformas por baixo e fios](docs/mechanics/chicken/climbing.md) | 17 KB |
 | [Pintinhos: espécie, estilos, IA de seguir, captura e online](docs/mechanics/chicken/chicks.md) | 6 KB |
 | [Personagens: Pig e Ken](docs/mechanics/chicken/characters.md) | 29 KB |
-| [Seleção de personagem no portal](docs/mechanics/chicken/character-select.md) | 11 KB |
+| [Seleção de personagem no portal](docs/mechanics/chicken/character-select.md) | 12 KB |
 | [Porco capitalista e as roupas dos porcos](docs/mechanics/chicken/pig-banker.md) | 5 KB |
 | [Boneco humanoide (classe Humano)](docs/mechanics/chicken/humanoid.md) | 14 KB |
 | [Criativo e persistência](docs/mechanics/creative.md) | 14 KB |

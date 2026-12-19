@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Bomb, Crosshair, Drum, Guitar, Hammer, HeartPulse, Lock, Magnet, Piano, Shield, Sword, Wind, X, type LucideIcon } from "lucide-react"
 import { LOOK_ART } from "@/lib/chicken/look-art"
 import { lookOwned, unlockAllSaved } from "@/lib/chicken/unlocks"
-import { CHAR_CLASSES, SPECIALTIES, charClass, classRaces, classDex, confirmCharacterPick, type CharClassId, type SpecialtyId } from "@/lib/chicken/character-pick"
+import { CHAR_CLASSES, SPECIALTIES, charClass, classRaces, classDex, raceTitle, confirmCharacterPick, type CharClassId, type SpecialtyId } from "@/lib/chicken/character-pick"
 import { DEX_LEVELS, DEX_MAX, dexLevel, distanceOfShare, setShare, shareAtDistance } from "@/lib/chicken/dexterity"
 import { fullView } from "./chicken-vestiario"
 import { cn } from "@/lib/utils"
@@ -55,8 +55,8 @@ function Diamond({ border, inside, lit, children }: { border: string; inside: st
   )
 }
 
-// a tile: a diamond with the character in it; locked characters are grey with a lock in the corner (a click on one
-// is the caller's: it says no). `onHover`: the pointer came in (true) or left (false)
+// a tile: a diamond with the character in it; locked characters are grey (a click on one is the caller's: it says
+// no). `onHover`: a mouse came in (true) or left (false); the name shows in the selection's title, not as a tooltip
 function Tile({ on, locked, label, onPick, onHover, children }: { on: boolean; locked: boolean; label: string; onPick: () => void; onHover?: (over: boolean) => void; children: React.ReactNode }) {
   return (
     <button
@@ -64,10 +64,9 @@ function Tile({ on, locked, label, onPick, onHover, children }: { on: boolean; l
       aria-pressed={on}
       aria-disabled={locked || undefined}
       aria-label={label}
-      title={label}
       onClick={onPick}
-      onPointerEnter={onHover && (() => onHover(true))}
-      onPointerLeave={onHover && (() => onHover(false))}
+      onPointerEnter={e => { if (e.pointerType === "mouse") onHover?.(true) }}
+      onPointerLeave={e => { if (e.pointerType === "mouse") onHover?.(false) }}
       className="group relative shrink-0 cursor-pointer outline-none"
       style={{ width: TILE, height: TILE, filter: on ? "drop-shadow(0 0 8px rgba(31,211,154,0.55))" : undefined }}
     >
@@ -76,7 +75,6 @@ function Tile({ on, locked, label, onPick, onHover, children }: { on: boolean; l
           <span className="absolute inset-[16%]">{children}</span>
         </Diamond>
       </span>
-      {locked && <Lock aria-hidden="true" className="absolute right-[13%] top-[13%] h-3.5 w-3.5 text-white/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />}
     </button>
   )
 }
@@ -201,7 +199,11 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   const [klass, setKlass] = useState<CharClassId | null>(null)
   const [breed, setBreed] = useState<string | null>(null)
   const [dex, setDexAll] = useState<Record<SpecialtyId, number[]> | null>(null)
+  // under the mouse: a race (its preview) or a class (just its name in the title)
   const [hover, setHover] = useState<string | null>(null)
+  const [hoverClass, setHoverClass] = useState<CharClassId | null>(null)
+  // a locked race just clicked: shown (with its lock) while the figure says no
+  const [denied, setDenied] = useState<string | null>(null)
   // the races on screen: the first ones come out of their class's tile; on a change of class the old ones go back
   // into theirs and then the new class's come out of its own, from behind and small, to their places
   const [shown, setShown] = useState<CharClassId | null>(null)
@@ -214,7 +216,7 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   const into = (el: HTMLElement, to: { x: number; y: number } | null) => { const c = centre(el); return c && to ? `translate(${to.x - c.x}px, ${to.y - c.y}px) scale(0.3)` : "scale(0.3)" }
   const calm = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   useEffect(() => {
-    if (!klass || klass === shown) return
+    if (klass === shown) return
     if (calm()) { setShown(klass); return }
     setFlying(true)
     if (!shown) { comingOut.current = true; setShown(klass); return }
@@ -224,7 +226,8 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
       [{ transform: "none", opacity: 1 }, { transform: into(el, home), opacity: 0 }],
       { duration: 230, delay: i * 12, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards" },
     ))
-    Promise.all(anims.map(a => a.finished)).catch(() => {}).then(() => { if (!gone) { comingOut.current = true; setShown(klass) } })
+    // (no class any more: the row just closes)
+    Promise.all(anims.map(a => a.finished)).catch(() => {}).then(() => { if (!gone) { comingOut.current = !!klass; setShown(klass); if (!klass) setFlying(false) } })
     return () => { gone = true; anims.forEach(a => a.cancel()) }
   }, [klass, shown])
   useLayoutEffect(() => {
@@ -240,7 +243,12 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
 
   // a locked character says no: the big figure shakes its head
   const figRef = useRef<HTMLDivElement>(null)
-  const deny = () => {
+  const deniedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(deniedTimer.current), [])
+  const deny = (race?: string) => {
+    clearTimeout(deniedTimer.current)
+    setDenied(race ?? null)
+    if (race) deniedTimer.current = setTimeout(() => setDenied(d => d === race ? null : d), 900)
     if (calm()) return
     figRef.current?.animate(
       [0, -9, 8, -6, 4, -2, 0].map(x => ({ transform: `translateX(${x}px)` })),
@@ -248,21 +256,49 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
     )
   }
   const classLocked = (id: CharClassId) => !classRaces(id).some(r => owned(r.id))
-  // a class: its races, none picked (when it is another class), and its Especialidade de fábrica, also when it is the one picked
+  // a class: its races, none picked, and its Especialidade de fábrica; the class picked again: back to no class
   const pickClass = (id: CharClassId) => {
     if (classLocked(id)) { deny(); return }
-    if (id !== klass) { setBreed(null); setHover(null) }
-    setKlass(id)
-    setDexAll(classDex(id))
+    setBreed(null); setHover(null); setDenied(null)
+    setKlass(id === klass ? null : id)
+    setDexAll(id === klass ? null : classDex(id))
   }
-  const pickRace = (id: string) => { if (owned(id)) setBreed(id); else deny() }
+  const pickRace = (id: string) => { if (owned(id)) { setDenied(null); setBreed(id) } else deny(id) }
   const setDex = (id: SpecialtyId, shares: number[]) => setDexAll(d => d && { ...d, [id]: shares })
-  const race = races.find(r => r.id === breed)
-  const title = race ? t(race.label) : klass ? t(charClass(klass).label) : t("Selecione um personagem")
-  // the big figure: the race picked; the one under the pointer, see-through; nothing picked yet, a grey ghost of the
-  // class (of the Chi before any class)
-  const figure = hover ?? breed ?? (klass ? charClass(klass).base : "caipira")
-  const ghost = hover ? hover !== breed : !breed
+  const nameOf = (id: string | null) => { const r = id ? races.find(x => x.id === id) : undefined; return r ? t(raceTitle(r)) : "" }
+  // the big figure: the race picked; the one under the mouse (or a locked one just clicked), see-through; nothing
+  // picked yet, a grey ghost of the class (of the Chi before any class). A locked one shows its lock on it
+  const peek = hover ?? denied
+  const figure = peek ?? breed ?? (klass ? charClass(klass).base : "caipira")
+  const ghost = peek ? peek !== breed : !breed
+  const figureLocked = !!peek && !owned(peek)
+  // the title: what is under the mouse, see-through; else the race picked, else the class (nothing before a class)
+  const hoverName = peek ? nameOf(peek) : hoverClass && hoverClass !== klass ? t(charClass(hoverClass).label) : ""
+  const title = hoverName || (breed ? nameOf(breed) : klass ? t(charClass(klass).label) : "")
+
+  // the Especialidade's diagrams come out from behind the race picked, small, to their places (when they open)
+  const showDex = !!(breed && dex)
+  const dexEls = useRef(new Map<string, HTMLElement>())
+  useLayoutEffect(() => {
+    if (!showDex || calm()) return
+    const from = centre(raceEls.current.get(breed ?? ""))
+    ;[...dexEls.current.values()].forEach((el, i) => el.animate(
+      [{ transform: into(el, from), opacity: 0 }, { transform: "none", opacity: 1 }],
+      { duration: 420, delay: i * 50, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards" },
+    ))
+  }, [showDex])
+  // the panel follows its content's height smoothly (rows and diagrams opening or closing)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const [panelH, setPanelH] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = contentRef.current
+    if (!el) return
+    const fit = () => setPanelH(el.offsetHeight)
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   const dialogRef = useRef<HTMLDivElement>(null)
   useEffect(() => { dialogRef.current?.focus({ preventScroll: true }) }, [])
@@ -278,44 +314,53 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   return (
     <div ref={dialogRef} tabIndex={-1} data-chicken-ignore role="dialog" aria-modal="true" aria-label={t("Seleção de personagem")} className="fixed inset-0 z-[320] overflow-y-auto overflow-x-hidden font-sans text-white outline-none animate-in fade-in duration-200">
       <div className="flex min-h-full items-center justify-center py-4">
-        <div className="grid w-[min(1180px,calc(100%-24px))] gap-5 rounded-2xl border border-white/10 bg-[#0b110e]/90 px-4 pb-5 pt-4 shadow-2xl backdrop-blur sm:px-6">
+        <div className="w-[min(1180px,calc(100%-24px))] overflow-hidden rounded-2xl bg-[#0b110e]/90 shadow-2xl ring-1 ring-white/10 backdrop-blur" style={{ height: panelH ?? undefined, transition: "height 320ms cubic-bezier(.2,.7,.3,1)" }}>
+        <div ref={contentRef} className="grid gap-5 px-4 pb-5 pt-4 sm:px-6">
           <header className="relative grid justify-items-center gap-1">
             <button type="button" onClick={onCancel} aria-label={t("Voltar")} title={t("Voltar")} className="absolute right-0 top-0 grid h-8 w-8 cursor-pointer place-items-center rounded-md text-[#93a79a] hover:bg-white/10 hover:text-white">
               <X className="h-4 w-4" />
             </button>
-            <div ref={figRef} className={cn("h-36 w-36 transition-[opacity,filter] duration-200", ghost && "opacity-45", !hover && !breed && "grayscale")}><Figure breed={figure} /></div>
-            <h2 className="text-xl font-bold tracking-wide">{title}</h2>
+            <div ref={figRef} className="relative h-36 w-36">
+              <div className={cn("h-full w-full transition-[opacity,filter] duration-200", ghost && "opacity-45", (!peek && !breed) || figureLocked ? "grayscale" : "")}><Figure breed={figure} /></div>
+              {figureLocked && <Lock aria-hidden="true" className="absolute bottom-1 right-1 h-7 w-7 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />}
+            </div>
+            <h2 className={cn("min-h-7 text-xl font-bold tracking-wide transition-opacity duration-150", hoverName && "opacity-55")}>{title}</h2>
           </header>
 
           <div className="grid">
             <DragRow className="relative z-10">
               {CHAR_CLASSES.map(c => (
                 <span key={c.id} ref={el => { if (el) classEls.current.set(c.id, el); else classEls.current.delete(c.id) }}>
-                  <Tile on={c.id === klass} locked={classLocked(c.id)} label={t(c.label)} onPick={() => pickClass(c.id)}><Figure breed={c.base} /></Tile>
+                  <Tile on={c.id === klass} locked={classLocked(c.id)} label={t(c.label)} onPick={() => pickClass(c.id)} onHover={over => setHoverClass(h => over ? c.id : h === c.id ? null : h)}><Figure breed={c.base} /></Tile>
                 </span>
               ))}
             </DragRow>
             {shown && (
-              <DragRow still={flying} key={shown}>
+              <DragRow still={flying} key={shown} className="relative z-[5]">
                 {races.map(r => (
                   <span key={r.id} ref={el => { if (el) raceEls.current.set(r.id, el); else raceEls.current.delete(r.id) }}>
-                    <Tile on={r.id === breed} locked={!owned(r.id)} label={t(r.label)} onPick={() => pickRace(r.id)} onHover={over => setHover(h => over ? r.id : h === r.id ? null : h)}><Figure breed={r.id} /></Tile>
+                    <Tile on={r.id === breed} locked={!owned(r.id)} label={t(raceTitle(r))} onPick={() => pickRace(r.id)} onHover={over => setHover(h => over ? r.id : h === r.id ? null : h)}><Figure breed={r.id} /></Tile>
                   </span>
                 ))}
               </DragRow>
             )}
           </div>
-          {breed && dex && (
-            <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 animate-in fade-in duration-300">
-              {SPECIALTIES.map(s => <DexDiagram key={s.id} label={t(s.label)} cats={s.cats} shares={dex[s.id]} onChange={v => setDex(s.id, v)} />)}
+          {showDex && dex && (
+            <div className="relative flex flex-wrap justify-center gap-x-6 gap-y-2">
+              {SPECIALTIES.map(s => (
+                <div key={s.id} ref={el => { if (el) dexEls.current.set(s.id, el); else dexEls.current.delete(s.id) }}>
+                  <DexDiagram label={t(s.label)} cats={s.cats} shares={dex[s.id]} onChange={v => setDex(s.id, v)} />
+                </div>
+              ))}
             </div>
           )}
 
           <footer className="flex justify-center">
             <button type="button" onClick={confirm} disabled={!breed} className="h-11 min-w-44 cursor-pointer rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-6 font-semibold text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] transition enabled:hover:bg-[#123080]/90 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:shadow-none">
-              {t("Jogar")}
+              {breed ? t("Jogar") : klass ? t("Selecione uma skin") : t("Selecione um personagem")}
             </button>
           </footer>
+        </div>
         </div>
       </div>
     </div>

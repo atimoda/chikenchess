@@ -912,6 +912,7 @@
  "Seleção de personagem": {"pt": "Seleção de personagem", "en": "Character selection", "es": "Selección de personaje", "fr": "Sélection du personnage", "zh": "角色选择", "ja": "キャラクター選択", "hi": "पात्र चयन", "ru": "Выбор персонажа"},
  "Voltar": {"pt": "Voltar", "en": "Back", "es": "Volver", "fr": "Retour", "zh": "返回", "ja": "戻る", "hi": "वापस", "ru": "Назад"},
  "Selecione um personagem": {"pt": "Selecione um personagem", "en": "Choose a character", "es": "Elige un personaje", "fr": "Choisissez un personnage", "zh": "选择角色", "ja": "キャラクターを選択", "hi": "एक किरदार चुनें", "ru": "Выберите персонажа"},
+ "Selecione uma skin": {"pt": "Selecione uma skin", "en": "Choose a skin", "es": "Elige una skin", "fr": "Choisissez un skin", "zh": "选择皮肤", "ja": "スキンを選択", "hi": "एक स्किन चुनें", "ru": "Выберите скин"},
  "Sopros": {"pt": "Sopros", "en": "Winds", "es": "Vientos", "fr": "Vents", "zh": "管乐", "ja": "管楽器", "hi": "फूंक वाद्य", "ru": "Духовые"},
  "Armas Leves": {"pt": "Armas Leves", "en": "Light Weapons", "es": "Armas Ligeras", "fr": "Armes Légères", "zh": "轻型武器", "ja": "軽武器", "hi": "हल्के हथियार", "ru": "Лёгкое оружие"},
  "Pesadas": {"pt": "Pesadas", "en": "Heavy", "es": "Pesadas", "fr": "Lourdes", "zh": "重型", "ja": "重量", "hi": "भारी", "ru": "Тяжёлое"},

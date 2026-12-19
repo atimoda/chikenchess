@@ -7,16 +7,17 @@ Desde 19/12/2026 (v2.35.0). Código: `components/chicken/character-select.tsx` (
 - Só no portal do globo que leva ao Pátio (`ChickenPortal` com `characterSelect`, em `components/world-map.tsx`). Os portais do Pátio (volta ao globo, pares de portais) não mostram a tela.
 - O boneco entra no anel como antes (botão, Usar ou caminhada até o portal). Quando a animação de entrada termina (950 ms), ele continua dentro do anel, o clarão azul fica na tela e a seleção abre por cima dele, vazia (veja Etapas).
 - **Jogar** guarda a escolha, marca a chegada pelo portal (a marca de 8 s começa agora, não na entrada) e vai para `/patio`.
-- **Voltar** (×, ou Esc) descarta as mudanças, apaga o clarão e devolve o boneco ao anel; o bloqueio do portal segue até ele sair por inteiro, como em qualquer viagem cancelada.
+- **Voltar** (×, ou Esc) descarta as mudanças, apaga o clarão e tira o boneco do anel: ele cai de novo do alto da tela, num ponto da parte esquerda (12% a 62% da largura), longe do portal (`dropAt` do engine).
 - O seletor online/local do botão do portal continua valendo.
 
 ## Etapas
 
-- O painel fica centralizado na vertical; quando não cabe na altura, rola.
-- Abre vazio: título “Selecione um personagem”, um Chi Caipira cinza e transparente no lugar do boneco grande e só a linha das cinco classes. **Jogar** fica apagado e não responde.
-- Clicar numa classe abre embaixo a linha das raças dela, nenhuma escolhida. O título vira o nome da classe e o boneco grande, a raça base dela em cinza transparente.
-- Escolher uma raça dá cores ao boneco grande, troca o título pelo nome da raça (“Chi Caipira”, “Pig Hampshire”…) e só então abre os três diagramas da Especialidade e libera o **Jogar**.
-- Passar o mouse numa raça mostra aquele boneco, colorido e transparente, no lugar do boneco grande; ao sair, volta o anterior.
+- O painel fica centralizado na vertical; quando não cabe na altura, rola. A altura dele acompanha o conteúdo aos poucos (0,32 s) quando linhas e diagramas abrem ou fecham.
+- Abre vazio: sem título, um Chi Caipira cinza e transparente no lugar do boneco grande e só a linha das cinco classes. O botão de baixo fica apagado, não responde e diz “Selecione um personagem”.
+- Clicar numa classe abre embaixo a linha das raças dela, nenhuma escolhida. O título vira o nome da classe, o boneco grande vira a raça base dela em cinza transparente e o botão diz “Selecione uma skin”. Clicar de novo na classe escolhida a desmarca: as raças voltam para dentro do losango dela e a tela volta ao estado vazio.
+- Escolher uma raça dá cores ao boneco grande, troca o título pelo nome da raça (“Chi Caipira”, “Pig Hampshire”…), libera o botão, que passa a dizer **Jogar**, e abre os três diagramas da Especialidade: eles saem de trás do losango da raça, pequenos, e crescem até o lugar (0,42 s, um depois do outro).
+- Passar o mouse numa raça mostra aquele boneco transparente no lugar do boneco grande e o nome dela no título, também transparente; ao sair, voltam o boneco e o título anteriores. Numa classe, só o nome dela aparece no título. Os losangos não têm dica de texto (o nome já aparece no título). No toque não há prévia.
+- Nomes na seleção: dentro de Muié e Homi, a pessoa zumbi adulta se chama só “Zumbi”; as crianças zumbis, “Minina-zumbi” e “Minino-zumbi”. No Vestiário os nomes continuam os de lá.
 - Sem títulos de seção nem nos diagramas: a tela mostra direto a linha de classes, a linha de raças e os diagramas. Botões mostram a mãozinha do cursor.
 
 ## Classe e Raça
@@ -24,8 +25,8 @@ Desde 19/12/2026 (v2.35.0). Código: `components/chicken/character-select.tsx` (
 - Classes: **Chi**, **Pig**, **Ken**, **Muié** e **Homi**, uma de cada vez. Cada losango (77 px) mostra o boneco da raça base da classe.
 - Classes e raças ficam cada uma numa linha só, sem quebra. Quando a linha cabe, fica centralizada; quando não cabe, rola para o lado: arrastando com o mouse (um arraste de mais de 5 px não conta como clique) ou com o dedo (rolagem do navegador). A barra de rolagem fica escondida.
 - Ao passar o mouse (ou focar pelo teclado) num losango desbloqueado, uma luz corre pela borda com um brilho que a acompanha. Bonecos bloqueados não brilham.
-- A primeira classe escolhida tira as suas raças de dentro do losango dela. Trocar de classe tira a raça escolhida, fecha os diagramas e troca a fileira: as raças da classe anterior voltam para dentro do losango dela, encolhendo e sumindo (0,23 s, com um pequeno atraso entre elas); depois as da nova classe saem de trás do losango da nova classe, pequenas, e crescem até o seu lugar (0,34 s, uma depois da outra). Durante a animação a linha não corta os losangos. Com “reduzir movimento” no sistema, a troca é imediata.
-- Clicar numa classe (também a que já está escolhida) volta a Especialidade à de fábrica daquela classe:
+- A primeira classe escolhida tira as suas raças de dentro do losango dela. Trocar de classe tira a raça escolhida, fecha os diagramas na hora e troca a fileira: as raças da classe anterior voltam para dentro do losango dela, encolhendo e sumindo (0,23 s, com um pequeno atraso entre elas); depois as da nova classe saem de trás do losango da nova classe, pequenas, e crescem até o seu lugar (0,34 s, uma depois da outra). Durante a animação a linha não corta os losangos. Com “reduzir movimento” no sistema, a troca é imediata.
+- Escolher uma classe começa a Especialidade pela de fábrica daquela classe:
 
 | Classe | Instrumentos (Sopros, Cordas, Teclas, Percussão) | Armas (Armas Leves, Pesadas, Utilitárias) | Habilidades (Healer, Crowd Control, Tank, Fragger) |
 | --- | --- | --- | --- |
@@ -34,7 +35,7 @@ Desde 19/12/2026 (v2.35.0). Código: `components/chicken/character-select.tsx` (
 | Ken (fragger) | 25, 40, 20, 15 | 50, 20, 30 | 15, 20, 15, 50 |
 | Muié e Homi | 25, 25, 25, 25 | 34, 33, 33 | 25, 25, 25, 25 |
 - As raças são as do Vestiário daquela classe (galinhas e galos para Chi; os porcos; as raposas; Muié, Minina e as zumbis delas para Muié; Homi, Minino e os zumbis deles para Homi), a base primeiro, cada uma desenhada no seu losango.
-- Bonecos que o jogador ainda não desbloqueou ficam cinzas, com um cadeado no canto, e não podem ser escolhidos: clicar num deles faz o boneco grande tremer de lado, em “não” (0,38 s; sem tremer com “reduzir movimento”). Uma classe só fica bloqueada se nenhuma raça dela estiver desbloqueada. A regra é a do Vestiário (`lib/chicken/unlocks.ts`): Chi Caipira e as skins Chi, Pig, Ken e as pessoas vêm com o jogador; “Tudo liberado (dev)” do Vestiário libera tudo neste navegador. Desbloqueio por missões, conquistas e compra ainda não existe.
+- Bonecos que o jogador ainda não desbloqueou ficam cinzas e não podem ser escolhidos. A prévia de um deles no boneco grande (mouse em cima, ou o clique, por 0,9 s) fica cinza com um cadeado no canto; clicar faz o boneco grande tremer de lado, em “não” (0,38 s; sem tremer com “reduzir movimento”). Uma classe só fica bloqueada se nenhuma raça dela estiver desbloqueada. A regra é a do Vestiário (`lib/chicken/unlocks.ts`): Chi Caipira e as skins Chi, Pig, Ken e as pessoas vêm com o jogador; “Tudo liberado (dev)” do Vestiário libera tudo neste navegador. Desbloqueio por missões, conquistas e compra ainda não existe.
 - No topo, o boneco em tamanho grande e o título, conforme as Etapas.
 - Ao entrar no Pátio, a raça confirmada vira o visual do Player 1 uma única vez, como se escolhida no Vestiário (vai para os ajustes locais do navegador e para o online). Depois disso o Vestiário continua trocando peças normalmente. Um Filhote continua Filhote até encher a barra de música.
 
