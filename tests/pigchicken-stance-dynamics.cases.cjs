@@ -230,7 +230,7 @@ test('combat: a held note swells and fades with her stance while it rings', () =
 })
 
 test('combat: the violin\'s bow follows the stance too', () => {
-  const { held, step } = rig('violin', { volMin: 1, volMax: 1, arp: 'off' })
+  const { held, step } = rig('violin', { volMin: 1, volMax: 1, arp: 'slide' })
   step({ state: 'idle' }, true, true)
   assert.equal(held.length, 1)
   near(held[0].volumes.at(-1), S.dynamicGain('mp'))

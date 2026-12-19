@@ -44,7 +44,7 @@ import { botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/c
 import { botFoe, botItemKind, botWants, floorUnder, roofOver, shotBlocked } from "@/lib/pigchicken/bot-sense"
 import type { NetSpawn } from "@/lib/pigchicken/net-world"
 import { GROUP_SWITCHES, INVENTORY_MAX, groupSwitchStep, inventorySlotFromCode, newGroupSwitchRepeat, newQuickSwitchRepeat, quickSwitchStep, wheelSliceAt, wrapSlot, type GroupSwitchRepeat, type ItemGroup, type QuickSwitchRepeat } from "@/lib/pigchicken/inventory"
-import { announceHeldItem, announcePlayerClass, bowed, VIOLIN_BOW_X, classItem, pointClassOf, curvePower, loadItems, nextArp, saveItems, subscribeItems, type ItemId } from "@/lib/pigchicken/items"
+import { announceHeldItem, announcePlayerClass, bowArm, VIOLIN_BOW_X, classItem, pointClassOf, curvePower, loadItems, nextArp, saveItems, subscribeItems, type ItemId } from "@/lib/pigchicken/items"
 import { CATALOG_SPECIES, loadCatalog, subscribeCatalog, variantData, variantFor, variantSize } from "@/lib/pigchicken/alien-catalog"
 import type { TrainingSpawnRequest } from "@/lib/pigchicken/training-spawn"
 import { playFireworkSound, playWeaponSound, preloadMutes, setLiveSweep, setWeaponVolume } from "@/lib/pigchicken/sfx"
@@ -2644,7 +2644,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       bowing.travel = 0
       engine.setPeck(combat.peck)
       engine.setSwing(rigSwing(sw))
-      engine.setHeld(chessSeats.get("p1") ? chessHandPose(chessSeats.get("p1")!) : heldItemPose(combat, now, h && bowed(d) ? { x: VIOLIN_BOW_X, stroke: bowing.stroke } : null, body.face))
+      engine.setHeld(chessSeats.get("p1") ? chessHandPose(chessSeats.get("p1")!) : heldItemPose(combat, now, h && bowArm(d) ? { x: VIOLIN_BOW_X, stroke: bowing.stroke } : null, body.face))
       const drawnAmmo = new Set<string>()
       const drawnStandby = new Map<string, ReturnType<typeof standbyStep>>()
       const extrasInView = (viewer: string | null) => viewer ? extraList.filter(([id]) => houseRoomsStore.sameRoom(viewer, id)) : seenExtras

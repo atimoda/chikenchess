@@ -28,7 +28,7 @@ import { emitFireworkEvent, queueFireworkBurst } from './firework-bus'
 import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWorth, cageWithRoom, cycleCages, flashCage, newCage, stepCage, type CageState } from './cages'
 import { BILL_FLY, EGGS_MAX, PIKS_PILE_MAX, PIKS_REWARD, addEggs, addPiks, burstBills, cleanEnemyPiks, cleanPiks, enemyDrop, launchBill, newPurse, rewardPiles, stepBillFly, stepPikFlights, stepPurse, tearBag, type BillFly, type EnemyPiks, type PikFlight, type Purse } from './piks'
 import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_GUARD_HP, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isInventoryItem, isKey, isMineItem, isGoldEgg, isMoney, isPiks, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
-import { arpOnReload, pitchOctave } from './items'
+import { arpGapBeats, arpHolds, arpIndex, arpOnReload, arpWalks, pitchOctave } from './items'
 import { muteStroke, type MuteStroke } from './guitar-mute'
 import { factoryTune, tonicNote, tuneSemis } from './vuvuzela'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
@@ -595,7 +595,8 @@ export function createCombat() {
     return vib
   }
   let out: MusicOut = SILENT
-  let arpStep = 0, arpIdle = 0, phraseBase = 0, glissLast = 0, glissSteps = 0, bonusTextT = 0
+  // (arpNext: the beat of the zone's music the arpeggiator's next note waits for while Atirar is held; NaN: none)
+  let arpStep = 0, arpIdle = 0, arpNext = NaN, phraseBase = 0, glissLast = 0, glissSteps = 0, bonusTextT = 0
   let beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null = null
   let beamHeld: Held | null = null, beamMidi = 0
   // the aim's tremolo (lib/pigchicken/tremolo.ts): semitones the held instrument's notes bend right now
@@ -1868,7 +1869,7 @@ export function createCombat() {
     peck: Peck | null; peckPrep: number; peckCool: number
     inv: Owned[]; cur: number; cooldown: number; burstLeft: number; reloadT: number; bloom: number; meleeCool: number; kick: number
     throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; aimAngle: number; pumpT: number; swing: Swing | null; lastStrong: boolean; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
-    beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null; beamHeld: Held | null; beamMidi: number; arpStep: number; arpIdle: number; phraseBase: number
+    beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null; beamHeld: Held | null; beamMidi: number; arpStep: number; arpIdle: number; arpNext: number; phraseBase: number
     glissLast: number; glissSteps: number; hover: Pickup | null; hoverOwned: Pickup | null; lastBody: Body | null; consumption: Consumption; effects: Effect[]; cages: Owned[]; cageDeny: number; cageArm: number | null; fireDeny: number
     trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; stance: Stance | null; seatJump: number; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
   }
@@ -1924,18 +1925,18 @@ export function createCombat() {
   let soulAir: SoulAir | null = null
   const save = (): Loadout => ({
     peck, peckPrep, peckCool, inv: inv.slice(), cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT,
-    beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint,
+    beam, beamHeld, beamMidi, arpStep, arpIdle, arpNext, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint,
   })
   const blank = (): Loadout => ({
     peck: null, peckPrep: 0, peckCool: 0, inv: [], cur: 0, cooldown: 0, burstLeft: 0, reloadT: 0, bloom: 0, meleeCool: 0, kick: 0, throwT: 0, throwAngle: 0, throwItem: null, throwVoid: false, chargeT: 0, prevFire: false, fireHeldItem: null, fireResume: null, aimAngle: 0, pumpT: 0, swing: null, lastStrong: false, swingCombo: 0, swingGap: Infinity, heavyItem: null, heavyT: 0,
-    beam: null, beamHeld: null, beamMidi: 0, arpStep: 0, arpIdle: 0, phraseBase: 0, glissLast: 0, glissSteps: 0, hover: null, hoverOwned: null, lastBody: null, consumption: null, effects: [], cages: [], cageDeny: 0, cageArm: null, fireDeny: 0, trem: newTremolo(), tremBend: 0, tremReach: null, aimReach: 1, aimKind: 'none', stance: 'idle', seatJump: 0, harp: newHarp(), stringAims: null, kit: newKit(), seated: null, aimPoint: null,
+    beam: null, beamHeld: null, beamMidi: 0, arpStep: 0, arpIdle: 0, arpNext: NaN, phraseBase: 0, glissLast: 0, glissSteps: 0, hover: null, hoverOwned: null, lastBody: null, consumption: null, effects: [], cages: [], cageDeny: 0, cageArm: null, fireDeny: 0, trem: newTremolo(), tremBend: 0, tremReach: null, aimReach: 1, aimKind: 'none', stance: 'idle', seatJump: 0, harp: newHarp(), stringAims: null, kit: newKit(), seated: null, aimPoint: null,
   })
   function useLoadout(id: string) {
     if (id === active) return
     loadouts.set(active, save())
     const l = loadouts.get(id) ?? blank()
     inv.splice(0, inv.length, ...l.inv)
-    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, arpStep, arpIdle, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint } = l)
+    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, arpStep, arpIdle, arpNext, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint } = l)
     active = id
   }
 
@@ -2236,23 +2237,38 @@ export function createCombat() {
     const t = tones(d), base = t.note()
     // Nota única: one note, however many fly (they all carry it)
     if (d.tonicOnly) return [base]
-    // Bordão: the aim's note and the open strings on the zone's fifth (down: the open strings first)
-    if (n > 1 && d.drone) return droneStrum(base, droneNote(music.zone.root, pitchOctave(d)), n, up)
-    // the Gaita: neighbouring holes on the same breath
-    const near = n > 1 ? t.cluster(n) : null
-    if (near) return up ? near.reverse() : near
-    if (n > 1) { const chord = Array.from({ length: n }, (_, i) => t.walk(base, Math.floor(n / 2) - i, 'chord')); return up ? chord.reverse() : chord }
+    // a pattern of the arpeggiator: one note at a time, out of the chord when there is more than one note
+    const walks = arpWalks(d) && !d.gliss
+    if (n > 1) {
+      const chord = chordNotes(d, t, base, n, up)
+      if (!walks) return chord
+      // (the chord low to high, walked by the pattern: Subindo from the bass, Descendo from the top)
+      const low = chord.slice().sort((a, b) => a - b)
+      return [low[arpIndex(d.arp, arpStep++, low.length)]]
+    }
     if (d.gliss) return [base] // the glissando's notes already played while the aim was dragged
     if (sustainOn(d)) return [base] // a sustained note: the one under the aim, held
+    if (!walks) return [t.walk(base, 0, d.pitchSet)] // Nota única, Repetir: the aim's note
     let off = 0
     const k = arpStep++
     if (d.arp === 'up') off = k % 4
     else if (d.arp === 'down') off = -(k % 4)
     else if (d.arp === 'updown') { const c = k % 6; off = c <= 3 ? c : 6 - c }
     else if (d.arp === 'random') off = Math.floor(rand(-2, 4))
-    else if (d.arp === 'phrase' && pizzicato(d)) return [t.walk(base, k % Math.max(2, d.burst), d.pitchSet)]
-    else if (d.arp === 'phrase') { if (burstLeft === d.burst || burstLeft <= 0) phraseBase = base; return [t.walk(phraseBase, d.burst - Math.max(1, burstLeft), d.pitchSet)] }
-    return [t.walk(base, off, d.arp === 'off' ? d.pitchSet : 'chord')]
+    // Frase: steps of the scale from the note the phrase started on, 0 … (Tiros por rajada − 1), round again
+    else if (d.arp === 'phrase') { const len = Math.max(2, d.burst); if (k % len === 0) phraseBase = base; return [t.walk(phraseBase, k % len, d.pitchSet)] }
+    return [t.walk(base, off, 'chord')]
+  }
+  // the notes of a chord of n (Notas simultâneas): the Bordão, the scale's own shape (the Gaita's holes, the Violão's
+  // and the Harpejji's chords) or stacked on the aim's note (up: the other way round, the Tremolo de rasgueado)
+  function chordNotes(d: ItemDef, t: ReturnType<typeof tones>, base: number, n: number, up: boolean) {
+    // Bordão: the aim's note and the open strings on the zone's fifth (down: the open strings first)
+    if (d.drone) return droneStrum(base, droneNote(music.zone.root, pitchOctave(d)), n, up)
+    // the Gaita: neighbouring holes on the same breath
+    const near = t.cluster(n)
+    if (near) return up ? near.reverse() : near
+    const chord = Array.from({ length: n }, (_, i) => t.walk(base, Math.floor(n / 2) - i, 'chord'))
+    return up ? chord.reverse() : chord
   }
 
   // ---------- fixed instruments (lib/pigchicken/fixed-instruments.ts) ----------
@@ -2515,12 +2531,13 @@ export function createCombat() {
   function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false, roll = false, tied = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
     const h = held()!, d = staged(items[h.item])
     const mx = muzzle.x, my = muzzle.y
-    const n = Math.max(1, Math.round(d.pellets))
+    // (a walking pattern of the arpeggiator plays one note of the chord at a time: one flies)
+    const pellets = Math.max(1, Math.round(d.pellets)), n = d.instrument && arpWalks(d) && !sustained ? 1 : pellets
     // instruments: the sound waits for the next sixteenth (within the window), and a shot on the beat converts more
     let notes: number[] = [], at = 0, bonus = 1
-    // the violin's pizzicato: plucked notes at the arpeggio's speed, each one a slice of the bow's seconds and of
-    // its harmony per second
-    const pz = pizzicato(d), pzRate = Math.max(1, d.arpRate)
+    // the violin's pizzicato: plucked notes at the arpeggio's speed (notes per second in the zone's tempo), each one a
+    // slice of the bow's seconds and of its harmony per second
+    const pz = pizzicato(d), pzRate = 1 / Math.max(0.02, arpGapBeats(d, runHeld) * music.secondsPerBeat())
     // Dedilhado: the chord's notes one after the other, this many seconds apart (0: strummed, all leaving at once)
     const gap = d.instrument && d.pick > 0 && n > 1 && !sustained && !pz && !d.hitscan ? pickGap(d.pick, music.secondsPerBeat(), runHeld) : 0
     // the Hangdrum's aim between its notes: the hit is a percussive slap (its voice), ringing the nearest note
@@ -2543,7 +2560,7 @@ export function createCombat() {
       if (roll) for (const h of strumRings.get(active) ?? []) h.stop(0.03)
     }
     if (d.instrument) {
-      notes = shotNotes(d, n, up)
+      notes = shotNotes(d, pellets, up)
       pipes = n === 1 && !pz && !sustained ? tones(d).voices(notes[0]) : []
       const g = music.toGrid()
       at = !sustained && !roll && d.quantize && quantizeAll && g * 1000 <= d.quantWindow ? g : 0
@@ -3920,6 +3937,28 @@ export function createCombat() {
     if (h.ammo <= 0) { stopBeam(); if (emptyReloads(d)) startReload() }
   }
   function stopBeam() { beamHeld?.stop(); beamHeld = null; beam = null; beamWall.delete(active) }
+  // the arpeggiator held (a pattern, Repetir, the Tremolo de rasgueado): the press plays at once (No ritmo as ever),
+  // then a note on each of its beats of the zone's music (arpBeat a beat, twice running) while Atirar stays held
+  function stepArp(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, spreadDeg: number, ctx: StepCtx) {
+    if (reloadT > 0) { if (input.firePressed) reloadingDry(); arpNext = NaN; return }
+    if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (emptyReloads(d)) startReload() } arpNext = NaN; return }
+    if (!input.fire) { arpNext = NaN; return }
+    const beat = music.beat, gap = arpGapBeats(d, runHeld)
+    // (the next note on the grid of the pattern, at least half a step after this one: the press may be pulled to the
+    // next sixteenth)
+    const after = (b: number) => Math.ceil((b + gap / 2) / gap - 1e-9) * gap
+    if (Number.isNaN(arpNext)) {
+      if (cooldown > 0) return
+      arpStep = 0
+      shoot(muzzle, spreadDeg, 1, ctx)
+      arpNext = after(beat)
+      return
+    }
+    if (beat + 1e-9 < arpNext) return
+    shoot(muzzle, spreadDeg, 1, ctx, undefined, false, true)
+    // (a jump of the music, a block's pass skipped: back on the grid from here)
+    arpNext = beat - arpNext >= gap ? after(beat) : arpNext + gap
+  }
 
   // ---------- what the souls flying free do for and against their owners (lib/pigchicken/soul-acts.ts) ----------
   // each owner's fall (a step in the air needs to know she is falling); what a soul did to a player: the sway of
@@ -5502,19 +5541,21 @@ export function createCombat() {
         const ctx = { boxes, groundY }
         // shell by shell: firing with something loaded stops the reload
         if (reloadT > 0 && d.shellReload && h.ammo > 0 && input.firePressed) reloadT = 0
+        // the Slide: the note held in the beam while Atirar is held
         if (bowed(d)) { if (reloadT <= 0 && h.ammo > 0 && input.fire) stepBeam(d, h, dt, muzzle, ctx); else if (beam) stopBeam(); if (input.firePressed && reloadT > 0) reloadingDry(); else if (input.firePressed && h.ammo <= 0) { sound('dry'); if (emptyReloads(d)) startReload() } }
-        // pizzicato: while Atirar is held, one plucked note of the arpeggio at a time
+        // the arpeggiator (a pattern, Repetir or the Tremolo de rasgueado): while Atirar is held, a note on each of
+        // its beats of the zone's music, whatever the fire mode (not charging nor on release)
+        else if (arpHolds(d) && d.fireMode !== 'charge' && d.fireMode !== 'release') stepArp(h, d, input, muzzle, spreadDeg, ctx)
+        // the violin's Nota única: one plucked note a press
         else if (pizzicato(d)) {
           if (reloadT > 0) { if (input.firePressed) reloadingDry() }
           else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (emptyReloads(d)) startReload() } }
-          else if (input.fire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx)
+          else if (input.firePressed && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx)
         }
         // Nota sustentada no clique: Atirar held keeps the note under the aim (its own reload and empty checks)
         else if (sustainOn(d)) stepSustain(h, d, input, muzzle, spreadDeg, ctx, dt)
         else if (reloadT > 0) { if (input.firePressed) reloadingDry() }
         else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (emptyReloads(d)) startReload(); else addText(origin.x, origin.y - 40, tr('vazio'), '#aaaaaa') } }
-        // Tremolo de rasgueado: Atirar held strums again at the Cadência (Velocidade do tremolo)
-        else if (d.fireMode === 'semi' && d.instrument && d.strumRoll) { if (input.fire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx, undefined, false, !input.firePressed && prevFire) }
         else if (d.fireMode === 'semi') { if (input.firePressed && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }
         // on release: aim with the button held, the shot leaves when it is let go
         else if (d.fireMode === 'release') { if (!input.fire && prevFire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }
@@ -5553,7 +5594,7 @@ export function createCombat() {
           if (burstLeft > 0 && cooldown <= 0 && h.ammo > 0) {
             shoot(muzzle, spreadDeg, 1, ctx); burstLeft--
             if (burstLeft <= 0) cooldown = 3 / d.rate
-            else if (d.instrument) cooldown = 1 / Math.max(1, d.arpRate) // a phrase plays at the arpeggio's speed
+            else if (d.instrument) cooldown = arpGapBeats(d, runHeld) * music.secondsPerBeat() // at the arpeggio's speed
           }
         }
       }

@@ -3,7 +3,7 @@
 //   Bordão (ItemDef.drone): a strummed chord is the aim's note (the melody, on the top string) and the other strings
 //   open on the zone's fifth, all on the same note (the balalaika's two strings tuned alike), in the octave under the
 //   instrument's centre. How many strings sound is the item's Notas simultâneas (pellets): 1 only the melody.
-//   Tremolo de rasgueado (ItemDef.strumRoll): Atirar held strums again at the item's Cadência (Velocidade do tremolo),
+//   Tremolo de rasgueado (ItemDef.strumRoll): Atirar held strums again at the arpeggiator's speed (Velocidade do arpejo),
 //   down and up by turns: down plays the open strings first and the melody last, up the other way round.
 
 const pc = (n: number) => ((Math.round(n) % 12) + 12) % 12

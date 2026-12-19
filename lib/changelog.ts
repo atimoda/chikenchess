@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.35.0',
     date: '19/12/2026',
-    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário com carteira, Cofre de Piks e ovos no globo, ovos de ouro e cesto de ovos no Pátio, golpe em tempo real com o novo Bastão Jedi, R no Arpejador, recarga do Violão e escolher o que gravar no Salvar no game',
+    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário com carteira, Cofre de Piks e ovos no globo, ovos de ouro e cesto de ovos no Pátio, golpe em tempo real com o novo Bastão Jedi, Arpejador no andamento com os modos Nota única, Slide e Repetir, recarga do Violão e escolher o que gravar no Salvar no game',
     groups: [
       { title: 'Partida · Partitura e FX', items: [
         'O painel Música e instrumentos agora se chama Partitura (sem o ícone musical no título), e os títulos de todos os painéis da partida (Partitura, FX, Mixer, Debug, Spectrogram, Piece Debug e Bot Control) ficam alinhados da mesma forma abertos e recolhidos, centralizados no espaço à direita dos botões de ligar/minimizar.',
@@ -79,6 +79,11 @@ const RECENT = [
       { title: 'Pátio · Instrumentos', items: [
         'Com um instrumento na mão, Recarregar (R) troca o Arpejador, o mesmo que clicar no desenho do arpejo sobre a casa dele. No Didgeridoo com Respiração circular e a nota soando, R continua tomando fôlego.',
         'Os instrumentos recarregam sozinhos ao esvaziar.',
+        'O Arpejador segue o andamento da música da zona: a Velocidade do arpejo agora é em notas por tempo (de Semínima a Fusa; padrão Semicolcheia), e segurar Correr dobra.',
+        'Segurando Atirar, qualquer arpejo toca sem parar, em qualquer instrumento e modo de disparo, sem depender do feixe nem do Tremolo de rasgueado. Com mais de uma nota simultânea, o arpejo passa pelas notas do acorde uma de cada vez.',
+        'Novos modos do Arpejador: Nota única (um quadradinho: uma nota por clique, o padrão do Violão), Slide (um tracinho: a nota vira um feixe de luz que acompanha a mira sem trastes, o padrão do violino) e Repetir (a fileira de quadradinhos: a mesma nota repetida). O checkbox Nota sustentada em feixe virou o modo Slide.',
+        'No violino, fora do Slide, o arpejo é pizzicato: Repetir na mesma nota, os outros em notas diferentes, e a Nota única um pizzicato por clique.',
+        'O Tremolo de rasgueado também segue o andamento, na Velocidade do arpejo (na Balalaika, sextinas; Voando e no Slide, fusas).',
         'O Violão recarrega com batidas nas cordas abafadas no ritmo da música, gravadas de um violão de verdade, no lugar da mesma nota repetida.',
         'O som de tomar fôlego dos instrumentos de sopro ficou 70% mais baixo.',
         'O sopro que sai junto com as notas das flautas e dos outros sopros sintetizados também ficou 70% mais baixo.',

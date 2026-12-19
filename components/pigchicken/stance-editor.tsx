@@ -10,15 +10,14 @@ import { cn } from "@/lib/utils"
 import { StepSelect } from "@/components/ui/step-select"
 import { PatioRange } from "@/components/ui/patio-range"
 import { ResetArrow } from "@/components/ui/reset-arrow"
-import { stanceParamMeta, type ItemDef } from "@/lib/pigchicken/items"
+import { arpBeatName, stanceParamMeta, type ItemDef } from "@/lib/pigchicken/items"
 import { SYNTH_VOICE, isSynthKey } from "@/lib/pigchicken/hand-synth"
 import { pickName, tuningName } from "@/lib/pigchicken/guitar"
 import { DYNAMICS, DYNAMIC_NAMES, STANCES, STANCE_LABELS, STANCE_PARAMS, STANCE_PARAM_LABELS, type Dynamic, type Stance, type StanceParam, type StanceTable, withStanceSet } from "@/lib/pigchicken/stance-dynamics"
 
-// a number's name here: the instrument's own (a projectile is a note, its damage is harmony; the Cadência is the
-// Velocidade do tremolo on an instrument with the Tremolo de rasgueado)
-const paramLabel = (k: StanceParam, item: ItemDef) =>
-  k === "rate" && !item.strumRoll ? stanceParamMeta(k).label : STANCE_PARAM_LABELS[k] ?? (k === "damage" ? msg("Harmonia por nota") : stanceParamMeta(k).label)
+// a number's name here: the instrument's own (a projectile is a note, its damage is harmony)
+const paramLabel = (k: StanceParam, _item: ItemDef) =>
+  STANCE_PARAM_LABELS[k] ?? (k === "damage" ? msg("Harmonia por nota") : stanceParamMeta(k).label)
 const BOX = "h-8 rounded-md border border-white/15 bg-[#0b110e]"
 
 /** item: the instrument (a new number starts at its own value); base: the game's table, for what counts as changed. */
@@ -58,7 +57,7 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
               return (
                 <div key={k} className="flex items-center gap-1 pl-3">
                   <div className="min-w-0 flex-1">
-                    <PatioRange label={t(paramLabel(k, item))} min={m.min} max={m.max} step={m.step} value={v} display={k === "chromatic" ? (v > 0 ? t("ligadas") : t("desligadas")) : k === "tuning" ? tuningName(v, t) : k === "pick" ? (v > 0 ? pickName(v, t).toLowerCase() : t("desligado")) : `${v}${m.unit ? ` ${t(m.unit)}` : ""}`}
+                    <PatioRange label={t(paramLabel(k, item))} min={m.min} max={m.max} step={m.step} value={v} display={k === "chromatic" ? (v > 0 ? t("ligadas") : t("desligadas")) : k === "tuning" ? tuningName(v, t) : k === "pick" ? (v > 0 ? pickName(v, t).toLowerCase() : t("desligado")) : k === "arpBeat" ? arpBeatName(v, t).toLowerCase() : `${v}${m.unit ? ` ${t(m.unit)}` : ""}`}
                       onChange={n => onChange(table => { table[s].set = withStanceSet(table[s].set, k, n) })} />
                   </div>
                   <button type="button" aria-label={t("Remover {label}", { label: t(paramLabel(k, item)) })} title={t("Remover")} onClick={() => onChange(table => { table[s].set = withStanceSet(table[s].set, k, undefined) })}

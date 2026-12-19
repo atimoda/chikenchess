@@ -75,6 +75,7 @@
 | Pátio: como a galinha segura itens: eixo de giro, boca, mãos das asas, Arco e Flecha e editor de pontos | [Itens na asa](docs/mechanics/patio/held-items.md) |
 | Pátio: luneta da Sniper (mirar com Atirar segurado: câmera avança e afasta, retícula mais longe, lupa na ponta da mira; números por arma) | [Luneta](docs/mechanics/patio/scope.md) |
 | Pátio: escalas dos instrumentos (primária, ciclo de quintas, tensão e resolução, Cordas soltas da harpa), troca de escala no inventário, editor de escalas e standby | [Escalas dos instrumentos](docs/mechanics/patio/instrument-scales.md) |
+| Pátio: Arpejador (desenho sobre a casa do instrumento, Nota única, Slide, Repetir e os padrões; segurando Atirar toca na Velocidade do arpejo, em notas por tempo da zona, em qualquer modo de disparo; pizzicato do violino) | [Arpejador](docs/mechanics/patio/arpeggiator.md) |
 | Pátio: Aim Assist dos instrumentos (o tiro vira para o inimigo na mesma célula da escala que a mira) | [Aim Assist](docs/mechanics/patio/aim-assist.md) |
 | Pátio: notas giratórias do Hangdrum (nota que vai até a bola e gira nela, Giro na bola, viagem até a região, cada nota interrompe a anterior da mesma bola, online) | [Notas giratórias](docs/mechanics/patio/hang-spin.md) |
 | Pátio: arpejo ao arrastar a mira da Harpa de Lira (notas que flutuam em volta e saem com a nota principal, degraus nas folhas do leque, velocidade pela distância da mira, bolinhas na mira) | [Arpejo ao arrastar](docs/mechanics/patio/harp-arpeggio.md) |
@@ -201,7 +202,8 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: Fogos de artifício](docs/mechanics/patio/fireworks.md) | 4 KB |
 | [Pátio: biblioteca de almas](docs/mechanics/patio/soul-library.md) | 14 KB |
 | [Pátio: Guia de pássaros](docs/mechanics/patio/bird-guide.md) | 6 KB |
-| [Pátio: escalas dos instrumentos](docs/mechanics/patio/instrument-scales.md) | 30 KB |
+| [Pátio: escalas dos instrumentos](docs/mechanics/patio/instrument-scales.md) | 29 KB |
+| [Pátio: Arpejador](docs/mechanics/patio/arpeggiator.md) | 6 KB |
 | [Pátio: Aim Assist](docs/mechanics/patio/aim-assist.md) | 2 KB |
 | [Pátio: notas giratórias do Hangdrum](docs/mechanics/patio/hang-spin.md) | 4 KB |
 | [Pátio: arpejo ao arrastar da Harpa de Lira](docs/mechanics/patio/harp-arpeggio.md) | 4 KB |
