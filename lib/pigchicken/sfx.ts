@@ -3,8 +3,9 @@
 // equip with their weapon family's draw sound.
 import { sampleUrl } from '@/lib/music/sample-format'
 import type { ItemId } from './items'
+import { MUTE_GAIN, MUTE_TAKES, type MuteStroke } from './guitar-mute'
 
-export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear'
+export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'muteAccent' | 'muteStroke' | 'muteGhost'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -59,7 +60,7 @@ function tone(a: AudioContext, { at = 0, gain, attack = 0.002, decay }: Env, typ
 // a wind instrument's Fôlego refilled: one of the recorded breaths in (public/samples/chicken-breath-v1, prepared by
 // scripts/prepare-breath-recordings.py), never the same one twice in a row, a little higher or lower each time
 export const BREATH_TAKES = 5
-const BREATH_FOLDER = '/samples/chicken-breath-v1', BREATH_GAIN = 0.4, BREATH_DETUNE = 80 // cents either way, at most
+const BREATH_FOLDER = '/samples/chicken-breath-v1', BREATH_GAIN = 0.12, BREATH_DETUNE = 80 // cents either way, at most
 let breaths: Promise<(AudioBuffer | null)[]> | null = null, lastBreath = -1
 const loadBreaths = (a: AudioContext) => breaths ??= Promise.all(Array.from({ length: BREATH_TAKES }, (_, i) =>
   fetch(sampleUrl(`${BREATH_FOLDER}/breath-${i + 1}.ogg`)).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(data => a.decodeAudioData(data)).catch(() => null)))
@@ -76,6 +77,29 @@ function breathIn(a: AudioContext) {
     const src = a.createBufferSource(), g = a.createGain()
     src.buffer = bufs[i]; src.playbackRate.value = Math.pow(2, (Math.random() * 2 - 1) * BREATH_DETUNE / 1200)
     g.gain.value = BREATH_GAIN
+    src.connect(g); g.connect(master)
+    src.start()
+  })
+}
+// the Violão reloading: one stroke on muted strings (lib/pigchicken/guitar-mute.ts says which and when), one of the
+// recordings of that stroke (public/samples/chicken-guitar-mute-v1, cut by scripts/prepare-guitar-mute-recordings.py),
+// never the same one twice in a row, a hair higher or lower each time
+const MUTE_FOLDER = '/samples/chicken-guitar-mute-v1', MUTE_DETUNE = 25 // cents either way, at most
+const MUTE_OF: Partial<Record<WeaponSound, MuteStroke>> = { muteAccent: 'accent', muteStroke: 'mute', muteGhost: 'ghost' }
+const mutes: Partial<Record<MuteStroke, Promise<(AudioBuffer | null)[]>>> = {}
+const lastMute: Partial<Record<MuteStroke, number>> = {}
+const loadMutes = (a: AudioContext, k: MuteStroke) => mutes[k] ??= Promise.all(Array.from({ length: MUTE_TAKES[k] }, (_, i) =>
+  fetch(sampleUrl(`${MUTE_FOLDER}/${k}-${i + 1}.ogg`)).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(data => a.decodeAudioData(data)).catch(() => null)))
+/** Fetch the Violão's muted strokes ahead (it is in her wing). */
+export function preloadMutes() { if (mutes.accent) return; const a = audio(); if (a) for (const k of Object.keys(MUTE_TAKES) as MuteStroke[]) void loadMutes(a, k) }
+function muteStrum(a: AudioContext, k: MuteStroke) {
+  void loadMutes(a, k).then(bufs => {
+    const i = pickBreath(bufs.flatMap((b, n) => (b ? [n] : [])), lastMute[k] ?? -1)
+    if (i < 0 || !master) return
+    lastMute[k] = i
+    const src = a.createBufferSource(), g = a.createGain()
+    src.buffer = bufs[i]; src.playbackRate.value = Math.pow(2, (Math.random() * 2 - 1) * MUTE_DETUNE / 1200)
+    g.gain.value = MUTE_GAIN[k]
     src.connect(g); g.connect(master)
     src.start()
   })
@@ -166,6 +190,8 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null, span?: n
     case 'reloadDone': click(a, 0, 0.25, 2200); click(a, 0.07, 0.2, 3000); break
     // a wind instrument's Fôlego refilled (its reload, and the Respiração circular's breath in): a recorded breath in
     case 'breath': breathIn(a); break
+    // the Violão reloading: a stroke on muted strings
+    case 'muteAccent': case 'muteStroke': case 'muteGhost': muteStrum(a, MUTE_OF[kind]!); break
     // an instrument's scale switched: its weapon family reloading a round (item: that weapon). The pump racks a
     // shell, the bow creaks, the grenade's pin clicks; the others drop the magazine in and lock it
     case 'scale':

@@ -40,7 +40,7 @@ Vale para qualquer item com Nota sustentada e Fôlego que tenha **Respiração c
 - **Recarregar** com a nota soando inspira sem parar a nota: por 0,2 s o som cai a 55% e fecha (mais escuro), e nesse tempo nada é gasto. Apertado no tempo (até 0,07 s de uma batida) inspira na hora e devolve o fôlego inteiro, com o aviso "no tempo!". Fora do tempo, inspira na próxima semicolcheia e devolve 60% do pente.
 - **Sem ar** a nota não morre: ela inspira sozinha na próxima semicolcheia e recupera só um terço do pente.
 - Apertar Atirar sem ar também começa a nota (ela inspira em seguida).
-- Sem nota soando, Recarregar é a respiração comum do item (Recarga 0,5 s).
+- Sem nota soando, Recarregar troca o Arpejador, como em todo instrumento (19/12; antes era a respiração comum do item). Sem ar, Atirar respira (Recarga 0,5 s).
 - Com Respiração circular desligada vale a regra comum: sem ar a nota é solta e ela respira.
 
 ### Notas em voo

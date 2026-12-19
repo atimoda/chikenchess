@@ -325,10 +325,12 @@ test('in the hands: out of air the drone goes on and she breathes in by herself;
   assert.ok(first.damage >= d.damage * dg.DRONE_DAMAGE_MIN - 1e-9 && first.damage <= d.damage * d.beatBonus)
   assert.ok(second.damage >= d.damage * dg.DRONE_DAMAGE_MIN - 1e-9)
   step(false, false)
-  // with no note sounding, Recarregar is the plain breath in
+  // with no note sounding, Recarregar turns the arpeggiator (as on every instrument), no breath in
+  c.arpTurns.length = 0
   step(false, false, { reload: true })
   step(false, false)
-  assert.ok(c.reloading > 0)
+  assert.equal(c.reloading, 0)
+  assert.deepEqual(c.arpTurns, ['didgeridoo'])
 })
 
 test('in the hands: without the Respiração circular, out of air the drone is let go and she breathes in', () => {

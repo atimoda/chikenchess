@@ -45,7 +45,7 @@ import { GROUP_SWITCHES, INVENTORY_MAX, groupSwitchStep, inventorySlotFromCode, 
 import { announceHeldItem, announcePlayerClass, bowed, VIOLIN_BOW_X, classItem, pointClassOf, curvePower, loadItems, nextArp, saveItems, subscribeItems, type ItemId } from "@/lib/pigchicken/items"
 import { CATALOG_SPECIES, loadCatalog, subscribeCatalog, variantData, variantFor, variantSize } from "@/lib/pigchicken/alien-catalog"
 import type { TrainingSpawnRequest } from "@/lib/pigchicken/training-spawn"
-import { playFireworkSound, playWeaponSound, setWeaponVolume } from "@/lib/pigchicken/sfx"
+import { playFireworkSound, playWeaponSound, preloadMutes, setWeaponVolume } from "@/lib/pigchicken/sfx"
 import { createFireworkSystem, FIREWORK_PRESETS, type FireworkConfig, type FireworkLauncherParams, type FireworkTrigger } from "@/lib/pigchicken/fireworks"
 import { clearFireworkBus, takeFireworkBursts, takeFireworkEvents } from "@/lib/pigchicken/firework-bus"
 import { drawFireworkLauncher, drawFireworks } from "./draw/fireworks"
@@ -2093,6 +2093,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       setScaleStage(combat.music)
       // (a recorded wind, the Trompa's horn, fetched once it is in the hand: its first notes sound recorded already)
       if (combat.held) preloadWind(combat.def().voice)
+      // (the Violão: its muted strokes, the reload)
+      if (combat.held && combat.def().voice === "guitar") preloadMutes()
       scalePlaying.set("p1", input.fire || input.melee)
       if (input.variation) ammoWake.set("p1", true)
       // the items each local player stands on: a blue (take / swap) or grey (equip) outline with that player's grab key
@@ -2559,6 +2561,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // ---------- sound ----------
       setWeaponVolume(mixGain("weapons"))
       combat.sounds.splice(0).forEach(e => playWeaponSound(e.kind, e.item, e.span))
+      // Recarregar with an instrument in the wing: its arpeggiator's next option, saved like a click on its glyph
+      const turned = combat.arpTurns.splice(0)
+      if (turned.length) { const all = loadItems(); for (const id of turned) all[id].arp = nextArp(all[id].arp); saveItems(all) }
       // the real songs of the souls flying free: louder the nearer the middle of the screen
       combat.songs.splice(0).forEach(e => playBirdSong(e.bird, songVolume(Math.hypot(e.x - (camX + viewW / 2), e.y - (st.height / 2 - camY)))))
       // the souls just caught go into the library: a new one says its name where it was caught, a new note or

@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.35.0',
     date: '19/12/2026',
-    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário, golpes que seguem o arraste e escolher o que gravar no Salvar no game',
+    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário, golpes seguindo o arraste, R no Arpejador, recarga do Violão e escolher o que gravar no Salvar no game',
     groups: [
       { title: 'Pátio · Parquinho', items: [
         'Novo brinquedo Star Flyer (réplica do Around the World Star Flyer de Edimburgo) no grupo Parquinho do Modo editor: torre treliçada gigante iluminada com luzes de Natal, estrela giratória no topo, plataforma de embarque com escadas, coroa que sobe e desce e cadeiras duplas (4 a 12 duplas, padrão 8 = 16 lugares) que abrem por força centrífuga em projeção 2.5D (padrão 760 × 1800 px, redimensionável).',
@@ -35,6 +35,13 @@ const RECENT = [
       { title: 'Pátio · Salvar no game', items: [
         'Na confirmação do Salvar no game, cada alteração tem uma caixa para marcar se entra agora. A primeira linha marca ou desmarca todas, e todas começam marcadas.',
         'O botão Salvar mostra quantas alterações marcadas vão ser gravadas. As desmarcadas continuam no painel, ainda sem salvar. Vale também para Versões e para o Personagem.',
+      ] },
+      { title: 'Pátio · Instrumentos', items: [
+        'Com um instrumento na mão, Recarregar (R) troca o Arpejador, o mesmo que clicar no desenho do arpejo sobre a casa dele. No Didgeridoo com Respiração circular e a nota soando, R continua tomando fôlego.',
+        'Os instrumentos recarregam sozinhos ao esvaziar.',
+        'O Violão recarrega com batidas nas cordas abafadas no ritmo da música, gravadas de um violão de verdade, no lugar da mesma nota repetida.',
+        'O som de tomar fôlego dos instrumentos de sopro ficou 70% mais baixo.',
+        'O sopro que sai junto com as notas das flautas e dos outros sopros sintetizados também ficou 70% mais baixo.',
       ] },
     ],
   },

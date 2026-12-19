@@ -198,6 +198,9 @@ function tapRing(f: number, dur: number) {
 // up to HELD_VOLUME_MAX (a note started pianississimo that swells to fortississimo: lib/pigchicken/stance-dynamics.ts)
 // setPatch: a note of the Synth glides to another patch while it sounds (her stance changed)
 export const HELD_VOLUME_MAX = 8
+// the breath through a wind voice that sounds with its notes (the flutes' air, a reed's or a mouthpiece's puff), over
+// the level each voice was made with: 30% (it came out too loud)
+const WIND_AIR = 0.3
 // setMouth: the mouth over a held drone (the Didgeridoo's voices only: lib/pigchicken/drone-mouth.ts)
 export type Held = { setPitch: (midi: number) => void; setVolume?: (v: number) => void; setMouth?: (m: Mouth) => void; setPatch?: (p: SynthPatch) => void; stop: (fade?: number) => void }
 
@@ -244,7 +247,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const o1 = osc(a, 'sine', f, t), o2 = osc(a, 'triangle', f * 2, t), g2 = a.createGain(); g2.gain.value = 0.12
       o1.connect(out); o2.connect(g2); g2.connect(out); track(o1.frequency, 1); track(o2.frequency, 2)
       const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = f * 2; bf.Q.value = 2
-      const bg = a.createGain(); env(a, bg, t, 0.06 * vel, 0.02, 0, 0.15); br.connect(bf); bf.connect(bg); bg.connect(out)
+      const bg = a.createGain(); env(a, bg, t, 0.06 * WIND_AIR * vel, 0.02, 0, 0.15); br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, br, vibrato(a, [o1.frequency, o2.frequency], f, 0.006, t, 0.12))
       end = env(a, out, t, 0.32 * vel, 0.04, Math.max(0, dur - 0.04), 0.14); break
     }
@@ -258,7 +261,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       o1.connect(lp); o2.connect(g2); g2.connect(lp); o3.connect(g3); g3.connect(lp); lp.connect(out)
       track(o1.frequency, 1); track(o2.frequency, 2); track(o3.frequency, 3)
       const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(6000, f * 1.6); bf.Q.value = 1.1
-      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.09 * vel, t + 0.03); bg.gain.exponentialRampToValueAtTime(0.03 * vel, t + 0.16)
+      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.09 * WIND_AIR * vel, t + 0.03); bg.gain.exponentialRampToValueAtTime(0.03 * WIND_AIR * vel, t + 0.16)
       br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, o3, br, vibrato(a, [o1.frequency, o2.frequency, o3.frequency], f, 0.005, t, 0.3))
       end = env(a, out, t, 0.3 * vel, 0.07, Math.max(0, dur - 0.07), 0.22); break
@@ -300,7 +303,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 450; pk.gain.value = 5; pk.Q.value = 1
       o1.connect(lp); o2.connect(lp); o3.connect(g3); g3.connect(lp); lp.connect(pk); pk.connect(out)
       const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(5000, f * 2.5); bf.Q.value = 1
-      const bg = a.createGain(); env(a, bg, t, 0.04 * vel, 0.02, 0, 0.12); br.connect(bf); bf.connect(bg); bg.connect(out)
+      const bg = a.createGain(); env(a, bg, t, 0.04 * WIND_AIR * vel, 0.02, 0, 0.12); br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, o3, br, vibrato(a, [o1.frequency, o2.frequency, o3.frequency], f, 0.003, t, 0.4))
       end = env(a, out, t, 0.08 * vel, 0.05, Math.max(0, dur - 0.05), 0.18); break
     }
@@ -314,7 +317,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const f2 = a.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 1150; f2.gain.value = 5; f2.Q.value = 2
       o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(f1); f1.connect(f2); f2.connect(out); track(o1.frequency, 1); track(o2.frequency, 1.002)
       const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 1200; bf.Q.value = 1.2
-      const bg = a.createGain(); env(a, bg, t, 0.03 * vel, 0.015, 0, 0.08); br.connect(bf); bf.connect(bg); bg.connect(out)
+      const bg = a.createGain(); env(a, bg, t, 0.03 * WIND_AIR * vel, 0.015, 0, 0.08); br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, br, vibrato(a, [o1.frequency, o2.frequency], f, 0.003, t, 0.3))
       end = env(a, out, t, 0.11 * vel, 0.035, Math.max(0, dur - 0.035), 0.12); break
     }
@@ -336,7 +339,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8; lp.frequency.value = Math.min(6000, f * (2 + 5 * vel))
       o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(out); track(o1.frequency, 1); track(o2.frequency, 1)
       const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(6000, f * 3); bf.Q.value = 1
-      const bg = a.createGain(); bg.gain.value = 0.012 * vel; br.connect(bf); bf.connect(bg); bg.connect(out)
+      const bg = a.createGain(); bg.gain.value = 0.012 * WIND_AIR * vel; br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, br)
       end = env(a, out, t, 0.1 * vel, 0.04, Math.max(0, dur - 0.04), 0.1); break
     }
@@ -349,7 +352,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1600; pk.gain.value = 6; pk.Q.value = 1.3
       o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(pk); pk.connect(out); track(o1.frequency, 1); track(o2.frequency, 1.001)
       const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 2500; bf.Q.value = 0.9
-      const bg = a.createGain(); env(a, bg, t, 0.02 * vel, 0.03, 0, 0.1); br.connect(bf); bf.connect(bg); bg.connect(out)
+      const bg = a.createGain(); env(a, bg, t, 0.02 * WIND_AIR * vel, 0.03, 0, 0.1); br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, br)
       end = env(a, out, t, 0.07 * vel, 0.05, Math.max(0, dur - 0.05), 0.12); break
     }
@@ -367,7 +370,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 250 + 550 * edge; pk.gain.value = 4 + 3 * edge; pk.Q.value = 1.1
       o1.connect(lp); o2.connect(lp); o3.connect(g3); g3.connect(lp); lp.connect(pk); pk.connect(out)
       const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(3000, f * 4); bf.Q.value = 0.9
-      const bg = a.createGain(); env(a, bg, t, 0.035 * vel, 0.03, 0, 0.14); br.connect(bf); bf.connect(bg); bg.connect(out)
+      const bg = a.createGain(); env(a, bg, t, 0.035 * WIND_AIR * vel, 0.03, 0, 0.14); br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, o3, br, vibrato(a, [o1.frequency, o2.frequency, o3.frequency], f, 0.002, t, 0.45))
       end = env(a, out, t, 0.11 * vel, 0.06, Math.max(0, dur - 0.06), 0.2); break
     }
@@ -384,7 +387,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000; lp.Q.value = 0.5
       o1.connect(hp); o2.connect(g2); g2.connect(hp); hp.connect(p1); p1.connect(p2); p2.connect(lp); lp.connect(out)
       const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 1800; bf.Q.value = 0.8
-      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.05 * vel, t + 0.05); bg.gain.exponentialRampToValueAtTime(0.02 * vel, t + 0.3)
+      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.05 * WIND_AIR * vel, t + 0.05); bg.gain.exponentialRampToValueAtTime(0.02 * WIND_AIR * vel, t + 0.3)
       br.connect(bf); bf.connect(bg); bg.connect(out)
       const wob = osc(a, 'sine', 6.5, t), wg = a.createGain(); wg.gain.value = f * 0.004; wob.connect(wg); wg.connect(o1.frequency); wg.connect(o2.frequency)
       sources.push(o1, o2, br, wob)
@@ -404,7 +407,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const mouth = mouthChain(a, t)
       o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(b1); b1.connect(b2); b2.connect(mouth.input); mouth.output.connect(out)
       const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 700; bf.Q.value = 0.7
-      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.05 * vel, t + 0.04); bg.gain.exponentialRampToValueAtTime(0.02 * vel, t + 0.3)
+      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.05 * WIND_AIR * vel, t + 0.04); bg.gain.exponentialRampToValueAtTime(0.02 * WIND_AIR * vel, t + 0.3)
       br.connect(bf); bf.connect(bg); bg.connect(out)
       const drift = osc(a, 'sine', 0.6, t), dg = a.createGain(); dg.gain.value = f * 5; drift.connect(dg); dg.connect(lp.frequency)
       sources.push(o1, o2, br, drift, ...mouth.sources)
@@ -423,7 +426,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       lp.frequency.setValueAtTime(Math.min(6000, f * 3), t); lp.frequency.exponentialRampToValueAtTime(Math.min(8000, f * 8), t + 0.03)
       o1.connect(pk); o2.connect(g2); g2.connect(pk); pk.connect(lp); lp.connect(out)
       const br = noise(a), bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = Math.min(5000, f * 2); bf.Q.value = 0.9
-      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.07 * vel, t + 0.015); bg.gain.exponentialRampToValueAtTime(0.012 * vel, t + 0.12)
+      const bg = a.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.07 * WIND_AIR * vel, t + 0.015); bg.gain.exponentialRampToValueAtTime(0.012 * WIND_AIR * vel, t + 0.12)
       br.connect(bf); bf.connect(bg); bg.connect(out)
       sources.push(o1, o2, br)
       end = env(a, out, t, 0.14 * vel, 0.02, Math.max(0, dur - 0.02), 0.1); break

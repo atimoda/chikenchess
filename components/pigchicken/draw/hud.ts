@@ -1,7 +1,7 @@
 // Screen-space HUD: the reticle, the throw path, the inventory bars and the item wheel.
 // Split out of parquinho.tsx; the component there owns the loop and calls these each frame.
 import { PATIO_GROUND } from "@/lib/pigchicken/patio-settings"
-import { ARP_GLYPHS, CONSUMABLE_LIMITS, INSTRUMENT_GUARD_HP, type Arp, type ItemId } from "@/lib/pigchicken/items"
+import { ARP_GLYPHS, arpOnReload, CONSUMABLE_LIMITS, INSTRUMENT_GUARD_HP, type Arp, type ItemId } from "@/lib/pigchicken/items"
 import { DEGREE_COLORS } from "@/lib/pigchicken/music"
 import { CARD_RANKS, burstsAlone } from "@/lib/pigchicken/cards"
 import { type Combat } from "@/lib/pigchicken/combat"
@@ -377,7 +377,7 @@ export function drawInventory(ctx: Ctx, combat: Combat, row: number, bottom: boo
       const d = combat.item(o.item)
       // an instrument: its arpeggiator's pattern over the slot (the other players' small rows sit too close for it:
       // there it goes small inside the slot's top, without the click)
-      if (d.instrument && !d.deck && !(drag && drag.from === i)) {
+      if (arpOnReload(d) && !(drag && drag.from === i)) {
         if (bottom || row === 0) glyphs.push({ item: o.item, box: drawArpGlyph(ctx, d.arp, x + size / 2, y, bottom, on, size) })
         else drawArpGlyph(ctx, d.arp, x + size / 2, y + 14, false, on, size)
       }
