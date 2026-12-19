@@ -353,20 +353,11 @@ export type PlaygroundStepEnv = {
   riderWeight?: (who: string) => number
   /** Whether another browser pid is still present in the online lobby */
   present?: (pid: number) => boolean
-  editing?: boolean
 }
 
 /** Advances all playground toys by `dt` seconds; returns any seesaw catapult launches. */
 export function stepPlayground(dt: number, env: PlaygroundStepEnv): SeesawCatapult[] {
   clock += dt; sinceSync += dt
-  if (env.editing) {
-    for (const s of swings) swingRuns.set(s.id, newSwingRun(s.params.count))
-    for (const s of seesaws) seesawRuns.set(s.id, newSeesawRun())
-    for (const f of flyers) flyerRuns.set(f.id, newStarFlyerRun(f.params))
-    for (const j of monkeyJolts.values()) { j.amp = 0; j.phase = 0 }
-    swingTargets.clear(); seesawTargets.clear(); flyerTargets.clear()
-    return []
-  }
 
   // Decay monkey-bar jolt oscillations
   for (const j of monkeyJolts.values()) {
@@ -452,7 +443,7 @@ export function stepPlayground(dt: number, env: PlaygroundStepEnv): SeesawCatapu
         dirty = true
       }
     }
-    const geom = starFlyerGeometry(box)
+    const geom = starFlyerGeometry(box, box.params.chainLength)
     if (!movesFlyer(box, run)) {
       const t = flyerTargets.get(box.id)
       if (t) {

@@ -18,7 +18,7 @@ Vale em todos os modos do Pátio (offline, tela dividida e online), para todos o
 
 ## Os 4 elementos do grupo Parquinho
 
-Todos ficam no grupo **Parquinho** da paleta do Modo editor, pousam no chão ao soltar, podem ser redimensionados e não bloqueiam tiros nem notas. No Modo editor eles pausam em repouso.
+Todos ficam no grupo **Parquinho** da paleta do Modo editor, pousam no chão ao soltar, podem ser redimensionados e não bloqueiam tiros nem notas. Eles continuam rodando e interativos mesmo com o Modo editor aberto, permitindo ajustar parâmetros e testar o comportamento em tempo real.
 
 ### Balanço (`swing`)
 - **Estrutura:** pórtico em "A" (padrão 400 × 320, mínimo 160 × 180) com barra superior pisável e de **1 a 4 balanços** lado a lado (padrão **2**; alterar a quantidade no Editar ajusta a largura proporcionalmente ao redor do centro).
@@ -46,13 +46,14 @@ Todos ficam no grupo **Parquinho** da paleta do Modo editor, pousam no chão ao 
 - **Editar:** **Formato** e **Cor**.
 
 ### Star Flyer (`starflyer` — réplica do *Around the World Star Flyer* de Edimburgo)
-- **Estrutura:** torre treliçada gigante iluminada com luzinhas de Natal, estrela/globo giratório no topo, plataforma de embarque elevada com escadinhas laterais, coroa giratória que sobe e desce pela torre e **4 a 12 cadeiras duplas** (padrão **8 duplas = 16 lugares**) em projeção 2.5D com abertura centrífuga realista (padrão **760 × 1800 px**, redimensionável a partir de 320 × 520). A base, o topo e a treliça central possuem colisores (base/escadas e topo pisáveis; haste da torre escalável).
+- **Estrutura:** torre treliçada gigante iluminada com luzinhas de Natal, estrela/globo giratório no topo, plataforma de embarque elevada com escadinhas laterais, coroa giratória que sobe e desce pela torre e **4 a 12 cadeiras duplas** (padrão **8 duplas = 16 lugares**) em projeção 2.5D com abertura centrífuga realista e **Altura das cordas** configurável (`chainLength`, **60–500 px**, padrão **240 px**), com as duas correntes conectadas exatamente da borda circular inferior da coroa até os cantos da barra superior de cada cadeira (padrão **760 × 1800 px**, redimensionável a partir de 320 × 520). A base, o topo e a treliça central possuem colisores (base/escadas e topo pisáveis; haste da torre escalável).
 - **Embarcar e sair:** perto de qualquer cadeira dupla com vaga livre, aparece `[E]` (**Usar**). Apertar **Usar** senta o boneco ao lado de quem já estiver naquela dupla; vários players locais e online podem andar juntos. **Pular** ejeta conservando a velocidade tangencial e o arremesso centrífugo do giro; **Usar** desce com menos impulso.
+- **Direção sensível ao lado do giro (`Esquerda / Direita`):** tanto na influência automática quanto no modo Manual, a direção acompanha o deslocamento horizontal real da cadeira na tela — quando a cadeira está indo da **esquerda para a direita**, **Direita** acelera e **Esquerda** freia (ou inverte no Manual); quando vira de lado e passa a ir da **direita para a esquerda**, **Esquerda** acelera e **Direita** freia/inverte.
 - **Modos:**
   - **Automático ao embarcar** *(padrão)*: parado na base; após o 1º embarque conta a **Espera de embarque** (padrão 4 s), sobe girando até o topo, cruza pelo **Tempo no topo** (padrão 12 s) e desce desacelerando até parar.
   - **Sempre rodando:** repete o ciclo continuamente mesmo vazio.
-  - **Manual:** o piloto (1º passageiro sentado; transfere automaticamente se ele sair) controla **Cima/Baixo** (sobe/desce), **Esquerda/Direita** (acelera, freia e inverte o sentido do giro) e **Shift / Correr** (boost 1,65×). Vazio no Manual, volta suavemente para a base após 2 s.
-- **Influência dos passageiros (`riderInfluence`, 0%–100%, padrão 15%):** nos modos automáticos, cada passageiro segurando Esquerda/Direita ou Shift exerce esse percentual de boost/freio sobre a velocidade do giro.
+  - **Manual:** o piloto (1º passageiro sentado; transfere automaticamente se ele sair) controla **Cima/Baixo** (sobe/desce), **Esquerda/Direita** (acelera, freia e inverte o sentido conforme o lado da volta) e **Shift / Correr** (boost 1,65×). Vazio no Manual, volta suavemente para a base após 2 s.
+- **Influência dos passageiros (`riderInfluence`, 0%–100%, padrão 15%):** nos modos automáticos, cada passageiro segurando Esquerda/Direita (acompanhando o sentido horizontal da própria cadeira) ou Shift exerce esse percentual de boost/freio sobre a velocidade do giro.
 - **Resposta manual (`manualResponse`, 10%–200%, padrão 100%):** controla o quão gradual ou brusca é a aceleração, frenagem e inversão de direção no modo Manual.
 - **Câmera no brinquedo:** configurável no Editar com **Zoom-out na altura** (0%–70%, padrão 22%), **Acompanhar a cadeira** (0%–100%, padrão 35%), **Vista panorâmica** (olhar para baixo no topo, 0–300 px, padrão 80 px) e **Suavidade da câmera** (0,2–4,0 s, padrão 1,2 s).
 - **Temas:** **Natal de Edimburgo**, **Noite Real** e **Clássico Parque**.

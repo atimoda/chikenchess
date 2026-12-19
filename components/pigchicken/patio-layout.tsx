@@ -310,10 +310,11 @@ function MonkeyBarsCollider({ el, depth }: { el: LayoutElement; depth: number })
 
 // Around the World Star Flyer: walkable boarding deck + stairs + top pinnacle ledge + climbable lattice mast
 function StarFlyerCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const chainLength = el.params.starflyer?.chainLength
   const { floorLines, wallLines } = useMemo(() => {
-    const c = starFlyerColliders(el.w, el.h)
+    const c = starFlyerColliders(el.w, el.h, chainLength)
     return { floorLines: formatColliderLines(c.floors), wallLines: formatColliderLines(c.walls) }
-  }, [el.w, el.h])
+  }, [el.w, el.h, chainLength])
   return <div data-chicken-id={`${el.id}:starflyer`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
     data-chicken-line={floorLines} data-chicken-walls={wallLines} data-chicken-nearby className="absolute" />
 }

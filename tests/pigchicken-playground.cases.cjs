@@ -268,14 +268,17 @@ test('Star Flyer: defaults (760x1800, 8 double pairs), clamping, layout round-tr
   const d = Sf.defaultStarFlyer()
   assert.equal(d.mode, 'auto')
   assert.equal(d.pairs, 8)
+  assert.equal(d.chainLength, 240)
   assert.equal(d.riderInfluence, 15)
   assert.equal(d.manualResponse, 100)
   assert.equal(d.cameraZoomOut, 22)
   assert.equal(d.theme, 'edinburgh')
 
-  const n = Sf.normalizeStarFlyer({ mode: 'manual', pairs: 99, riderInfluence: -5, manualResponse: 500, cameraZoomOut: 95, theme: 'nope' })
+  const n = Sf.normalizeStarFlyer({ mode: 'manual', pairs: 99, chainLength: 999, riderInfluence: -5, manualResponse: 500, cameraZoomOut: 95, theme: 'nope' })
   assert.equal(n.mode, 'manual')
   assert.equal(n.pairs, 12)
+  assert.equal(n.chainLength, 500)
+  assert.equal(Sf.normalizeStarFlyer({ chainLength: 10 }).chainLength, 60)
   assert.equal(n.riderInfluence, 0)
   assert.equal(n.manualResponse, 200)
   assert.equal(n.cameraZoomOut, 70)
@@ -286,21 +289,39 @@ test('Star Flyer: defaults (760x1800, 8 double pairs), clamping, layout round-tr
   assert.equal(el.h, 1800)
   assert.equal(Lay.ELEMENT_DEFS.starflyer.group, 'Parquinho')
   assert.equal(Lay.ELEMENT_DEFS.starflyer.resizable, true)
-  const back = Lay.normalizeElement({ ...el, params: { starflyer: { mode: 'manual', pairs: 10, cameraZoomOut: 34 } } })
+  const back = Lay.normalizeElement({ ...el, params: { starflyer: { mode: 'manual', pairs: 10, chainLength: 360, cameraZoomOut: 34 } } })
   assert.equal(back.params.starflyer.mode, 'manual')
   assert.equal(back.params.starflyer.pairs, 10)
+  assert.equal(back.params.starflyer.chainLength, 360)
   assert.equal(back.params.starflyer.cameraZoomOut, 34)
 
-  const g = Sf.starFlyerGeometry(el)
+  const g = Sf.starFlyerGeometry(el, d.chainLength)
+  const gShort = Sf.starFlyerGeometry(el, 100)
+  const gLong = Sf.starFlyerGeometry(el, 420)
+  assert.ok(gLong.chainLen > g.chainLen && g.chainLen > gShort.chainLen, 'chainLength parameter controls chainLen')
   // Double chairs have two clearly separated seats and flare further outward as omega increases
   const still = Sf.starFlyerChairPose(g, 8, 0, 0, 0, 0, 0)
   const fastFlare = Sf.targetStarFlyerFlare(2.5, g.chainLen)
   const spinning = Sf.starFlyerChairPose(g, 8, 0, 1, 0, 2.5, fastFlare)
+  const spinningLong = Sf.starFlyerChairPose(gLong, 8, 0, 1, 0, 2.5, fastFlare)
   assert.ok(Math.hypot(still.slots[0].x - still.slots[1].x, still.slots[0].y - still.slots[1].y) >= 24, 'double seat slots stay separated')
   assert.ok(fastFlare > 0.6, 'high spin produces substantial centrifugal flare')
   assert.ok(spinning.chairX > still.chairX + 80, 'centrifugal flare swings chairs outward')
+  assert.ok(spinningLong.chairX > spinning.chairX + 80, 'longer chains swing chairs wider outward')
   assert.ok(spinning.chairY < still.chairY - 900, 'height=1 lifts chairs high up the tower')
   assert.ok(spinning.rot < -0.3, 'right-side chair tilts inward toward the mast')
+
+  // Top chain anchors lie exactly on the circular crown lower rim ellipse without crossing
+  const crownYTop = Sf.starFlyerCrownY(g, 1)
+  const rimY = crownYTop + g.rimDrop
+  for (let i = 0; i < 8; i++) {
+    const pose = Sf.starFlyerChairPose(g, 8, i, 1, 0.37, 2.2, fastFlare)
+    assert.ok(pose.attachLX <= pose.attachRX + 1e-9, 'left/right rim anchors stay screen-ordered')
+    for (const [ax, ay] of [[pose.attachLX, pose.attachLY], [pose.attachRX, pose.attachRY]]) {
+      const ell = ((ax - g.cx) / g.ringR) ** 2 + ((ay - rimY) / g.ringRy) ** 2
+      assert.ok(Math.abs(ell - 1) < 1e-9, `chain anchor must sit exactly on crown rim ellipse (got ${ell})`)
+    }
+  }
 
   // Static colliders sit well above groundY - 4
   const col = Sf.starFlyerColliders(el.w, el.h)
@@ -329,37 +350,61 @@ test('Star Flyer: auto boarding cycle, riderInfluence boost/brake, manual Shift 
   assert.equal(run.phase, 'idle')
   assert.equal(run.height, 0)
 
-  // 2. Rider influence in automatic mode: pushing right speeds up, left brakes, 0% ignores input
+  // 2. Side-aware rider influence in automatic mode:
+  //    - Moving left->right (-sin(phi) > 0): Right accelerates, Left brakes
+  //    - Moving right->left (-sin(phi) < 0): Left accelerates, Right brakes
   const pInf = { ...Sf.defaultStarFlyer(), mode: 'always', riderInfluence: 25, spinSpeed: 100 }
+  const steerForDir = (runRef, wantAccel) => {
+    // Chair 0 has phi = runRef.spin; horizontal motion for omega >= 0 has sign(-sin(phi))
+    const travelSign = -Math.sin(runRef.spin) >= 0 ? 1 : -1
+    return wantAccel ? travelSign : -travelSign
+  }
   const rBoost = Sf.newStarFlyerRun(pInf), rBrake = Sf.newStarFlyerRun(pInf), rNone = Sf.newStarFlyerRun({ ...pInf, riderInfluence: 0 })
   rBoost.riders[0] = '0:p1'; rBrake.riders[0] = '0:p1'; rNone.riders[0] = '0:p1'
   rBoost.phase = rBrake.phase = rNone.phase = 'top'; rBoost.height = rBrake.height = rNone.height = 1; rBoost.timer = rBrake.timer = rNone.timer = 10
   for (let i = 0; i < 60 * 4; i++) {
-    Sf.starFlyerStep(rBoost, pInf, g, 1 / 60, new Map([['0:p1', { steer: 1, climb: 0, boost: true }]]))
-    Sf.starFlyerStep(rBrake, pInf, g, 1 / 60, new Map([['0:p1', { steer: -1, climb: 0, boost: false }]]))
-    Sf.starFlyerStep(rNone, { ...pInf, riderInfluence: 0 }, g, 1 / 60, new Map([['0:p1', { steer: 1, climb: 0, boost: true }]]))
+    Sf.starFlyerStep(rBoost, pInf, g, 1 / 60, new Map([['0:p1', { steer: steerForDir(rBoost, true), climb: 0, boost: true }]]))
+    Sf.starFlyerStep(rBrake, pInf, g, 1 / 60, new Map([['0:p1', { steer: steerForDir(rBrake, false), climb: 0, boost: false }]]))
+    Sf.starFlyerStep(rNone, { ...pInf, riderInfluence: 0 }, g, 1 / 60, new Map([['0:p1', { steer: steerForDir(rNone, true), climb: 0, boost: true }]]))
   }
   assert.ok(rBoost.omega > rNone.omega + 0.3 && rBrake.omega < rNone.omega - 0.3,
     `expected boost > none > brake (${rBoost.omega}, ${rNone.omega}, ${rBrake.omega})`)
 
-  // 3. Manual mode: climb, Shift boost > normal speed, inversion speed governed by manualResponse, empty returns to deck
+  // Explicit single-side check: same key (+1 Right) accelerates on back half (moving L->R) and brakes on front half (moving R->L)
+  const rBackR = Sf.newStarFlyerRun(pInf), rFrontR = Sf.newStarFlyerRun(pInf)
+  const rBackL = Sf.newStarFlyerRun(pInf), rFrontL = Sf.newStarFlyerRun(pInf)
+  for (const r of [rBackR, rFrontR, rBackL, rFrontL]) {
+    r.riders[0] = '0:p1'; r.phase = 'top'; r.height = 1; r.timer = 10; r.omega = (100 * Math.PI) / 180
+  }
+  rBackR.spin = rBackL.spin = -Math.PI / 2 // sin = -1 -> moving left to right
+  rFrontR.spin = rFrontL.spin = Math.PI / 2 // sin = +1 -> moving right to left
+  for (let i = 0; i < 15; i++) {
+    Sf.starFlyerStep(rBackR, pInf, g, 1 / 60, new Map([['0:p1', { steer: 1, climb: 0, boost: false }]]))
+    Sf.starFlyerStep(rBackL, pInf, g, 1 / 60, new Map([['0:p1', { steer: -1, climb: 0, boost: false }]]))
+    Sf.starFlyerStep(rFrontR, pInf, g, 1 / 60, new Map([['0:p1', { steer: 1, climb: 0, boost: false }]]))
+    Sf.starFlyerStep(rFrontL, pInf, g, 1 / 60, new Map([['0:p1', { steer: -1, climb: 0, boost: false }]]))
+  }
+  assert.ok(rBackR.omega > rBackL.omega + 0.15, `moving L->R: Right should accelerate and Left brake (${rBackR.omega} vs ${rBackL.omega})`)
+  assert.ok(rFrontL.omega > rFrontR.omega + 0.15, `moving R->L: Left should accelerate and Right brake (${rFrontL.omega} vs ${rFrontR.omega})`)
+
+  // 3. Manual mode: side-aware spin, climb, Shift boost > normal speed, inversion speed governed by manualResponse, empty returns to deck
   const pManFast = { ...Sf.defaultStarFlyer(), mode: 'manual', spinSpeed: 100, manualResponse: 180 }
   const pManSlow = { ...Sf.defaultStarFlyer(), mode: 'manual', spinSpeed: 100, manualResponse: 30 }
   const rFast = Sf.newStarFlyerRun(pManFast), rSlow = Sf.newStarFlyerRun(pManSlow)
-  rFast.riders[0] = '0:p1'; rFast.pilot = '0:p1'
-  rSlow.riders[0] = '0:p1'; rSlow.pilot = '0:p1'
-  // Spin up with Shift boost and climb
+  rFast.riders[0] = '0:p1'; rFast.pilot = '0:p1'; rFast.spin = -Math.PI / 2
+  rSlow.riders[0] = '0:p1'; rSlow.pilot = '0:p1'; rSlow.spin = -Math.PI / 2
+  // Spin up in positive omega by matching travel direction on each half + Shift boost + climb
   for (let i = 0; i < 60 * 3; i++) {
-    Sf.starFlyerStep(rFast, pManFast, g, 1 / 60, new Map([['0:p1', { steer: 1, climb: 1, boost: true }]]))
+    Sf.starFlyerStep(rFast, pManFast, g, 1 / 60, new Map([['0:p1', { steer: steerForDir(rFast, true), climb: 1, boost: true }]]))
   }
   const baseRad = (100 * Math.PI) / 180
   assert.ok(rFast.omega > baseRad * 1.4, `Shift boost should exceed base speed (${rFast.omega} vs ${baseRad})`)
   assert.ok(rFast.height > 0.15, 'manual climb raises the crown')
-  // Compare direction reversal speed: high manualResponse reverses much faster than low manualResponse
-  rSlow.omega = rFast.omega
+  // Compare direction reversal speed: braking/reversing against travel reverses much faster with high manualResponse
+  rSlow.omega = rFast.omega; rSlow.spin = rFast.spin
   for (let i = 0; i < 60 * 1.2; i++) {
-    Sf.starFlyerStep(rFast, pManFast, g, 1 / 60, new Map([['0:p1', { steer: -1, climb: 0, boost: false }]]))
-    Sf.starFlyerStep(rSlow, pManSlow, g, 1 / 60, new Map([['0:p1', { steer: -1, climb: 0, boost: false }]]))
+    Sf.starFlyerStep(rFast, pManFast, g, 1 / 60, new Map([['0:p1', { steer: steerForDir(rFast, false), climb: 0, boost: false }]]))
+    Sf.starFlyerStep(rSlow, pManSlow, g, 1 / 60, new Map([['0:p1', { steer: steerForDir(rSlow, false), climb: 0, boost: false }]]))
   }
   assert.ok(rFast.omega < 0 && rSlow.omega > rFast.omega + 1.5,
     `higher manualResponse should reverse much more abruptly (${rFast.omega} vs ${rSlow.omega})`)
@@ -407,4 +452,31 @@ test('Star Flyer online sync: follower boards double seat, owner grants and broa
   St.receivePlaygroundNet(1, ownerMsg, true)
   const riding = St.starFlyerRiddenBy('p1')
   assert.ok(riding && riding.box.id === 'sf1' && riding.pairIndex === 1 && riding.slot === 1)
+})
+
+test('playground live editing: updating Star Flyer params preserves active ride state and reacts immediately', () => {
+  fresh()
+  const sfBox = { id: 'sf1', x: 800, y: -900, w: Sf.STARFLYER_BOX.w, h: Sf.STARFLYER_BOX.h, params: { ...Sf.defaultStarFlyer(), mode: 'always', spinSpeed: 100, topTime: 20 } }
+  St.setPlaygroundElements({ swings: [], seesaws: [], slides: [], monkeys: [], flyers: [sfBox] })
+  St.getOnStarFlyer('sf1', 0, 'p1')
+  for (let i = 0; i < 60 * 3; i++) St.stepPlayground(1 / 60, { swingWalkers: () => [], seesawRiders: () => [] })
+  const mid = St.starFlyersSeen()[0].run
+  const hBefore = mid.height, spinBefore = mid.spin
+  assert.ok(hBefore > 0.1 && spinBefore > 1, 'Star Flyer should be climbing and spinning')
+
+  // Live-edit parameters (e.g. from Editor panel while ride is running): state & rider must stay intact
+  St.setPlaygroundElements({
+    swings: [], seesaws: [], slides: [], monkeys: [],
+    flyers: [{ ...sfBox, params: { ...sfBox.params, chainLength: 360, spinSpeed: 200, pairs: 10 } }],
+  })
+  const after = St.starFlyersSeen()[0]
+  assert.equal(after.run.height, hBefore)
+  assert.equal(after.run.spin, spinBefore)
+  assert.equal(after.run.riders[0], St.playgroundWho('p1'))
+  assert.equal(after.box.params.chainLength, 360)
+  assert.equal(after.run.riders.length, 20)
+  // Continuing to step accelerates smoothly toward the new higher spinSpeed
+  const wBefore = after.run.omega
+  for (let i = 0; i < 60 * 2; i++) St.stepPlayground(1 / 60, { swingWalkers: () => [], seesawRiders: () => [] })
+  assert.ok(St.starFlyersSeen()[0].run.omega > wBefore + 0.5, 'live spinSpeed increase speeds up the running ride')
 })

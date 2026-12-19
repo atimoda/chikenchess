@@ -66,6 +66,7 @@ export const STARFLYER_PALETTES: Record<StarFlyerTheme, StarFlyerPalette> = {
 export type StarFlyerParams = {
   mode: StarFlyerMode
   pairs: number // 4..12 double-chair pairs (8..24 seats), default 8
+  chainLength: number // 60..500 px suspension chain length (default 240)
   spinSpeed: number // deg/s base cruise speed (30..220, default 110)
   climbSpeed: number // px/s elevator speed (40..400, default 130)
   topTime: number // s cruising at the top (4..30, default 12)
@@ -80,7 +81,7 @@ export type StarFlyerParams = {
 }
 
 export type StarFlyerNumber =
-  | 'pairs' | 'spinSpeed' | 'climbSpeed' | 'topTime' | 'boardDelay'
+  | 'pairs' | 'chainLength' | 'spinSpeed' | 'climbSpeed' | 'topTime' | 'boardDelay'
   | 'riderInfluence' | 'manualResponse'
   | 'cameraZoomOut' | 'cameraFollowChair' | 'cameraLookDown' | 'cameraSmooth'
 
@@ -90,6 +91,7 @@ export const STARFLYER_MIN = { w: 320, h: 520 } as const
 export const STARFLYER_DEFAULTS: StarFlyerParams = {
   mode: 'auto',
   pairs: 8,
+  chainLength: 240,
   spinSpeed: 110,
   climbSpeed: 130,
   topTime: 12,
@@ -105,6 +107,7 @@ export const STARFLYER_DEFAULTS: StarFlyerParams = {
 
 export const STARFLYER_RANGES: Record<StarFlyerNumber, { min: number; max: number; step: number }> = {
   pairs: { min: 4, max: 12, step: 1 },
+  chainLength: { min: 60, max: 500, step: 10 },
   spinSpeed: { min: 30, max: 220, step: 5 },
   climbSpeed: { min: 40, max: 400, step: 10 },
   topTime: { min: 4, max: 30, step: 1 },
@@ -152,14 +155,16 @@ export type StarFlyerGeometry = {
   stairOuterW: number
   topCapH: number
   mastW: number
-  ringR: number // crown chain attachment radius
+  ringR: number // crown circular rim horizontal radius (shared by drawCrown and chain anchors)
+  ringRy: number // crown circular rim vertical ellipse radius (shared by drawCrown and chain anchors)
+  rimDrop: number // vertical offset from crownY to the lower circular attachment rim
   chainLen: number
   crownBotY: number // crown world Y at height = 0
   crownTopY: number // crown world Y at height = 1
   travelPx: number // vertical travel distance in px
 }
 
-export function starFlyerGeometry(b: Box): StarFlyerGeometry {
+export function starFlyerGeometry(b: Box, chainLength = STARFLYER_DEFAULTS.chainLength): StarFlyerGeometry {
   const cx = b.x + b.w / 2
   const botY = b.y + b.h
   const topY = b.y
@@ -169,17 +174,21 @@ export function starFlyerGeometry(b: Box): StarFlyerGeometry {
   const stairOuterW = deckHalfW + Math.max(36, Math.min(68, b.w * 0.085))
   const topCapH = Math.max(66, Math.min(130, b.h * 0.075))
   const mastW = Math.max(26, Math.min(54, b.w * 0.072))
-  const ringR = Math.max(52, Math.min(b.w * 0.175, 132))
-  const chainLen = Math.max(105, Math.min(240, b.h * 0.135))
-  const crownBotY = deckY - chainLen - 26
+  const ringR = Math.max(60, Math.min(b.w * 0.19, 144))
+  const ringRy = ringR * 0.16
+  const rimDrop = 10
+  // Honor configured chainLength while keeping room for tower travel on very short resized towers
+  const maxFitChain = Math.max(80, (deckY - (topY + topCapH + 60)) * 0.72)
+  const chainLen = Math.max(60, Math.min(500, Math.min(chainLength, maxFitChain)))
+  const crownBotY = deckY - chainLen - rimDrop - 26
   const crownTopY = Math.min(crownBotY - 40, topY + topCapH + 34)
   const travelPx = Math.max(40, crownBotY - crownTopY)
-  return { cx, botY, topY, deckY, deckH, deckHalfW, stairOuterW, topCapH, mastW, ringR, chainLen, crownBotY, crownTopY, travelPx }
+  return { cx, botY, topY, deckY, deckH, deckHalfW, stairOuterW, topCapH, mastW, ringR, ringRy, rimDrop, chainLen, crownBotY, crownTopY, travelPx }
 }
 
 /** Static box-local colliders for the Star Flyer: boarding deck, side stairs, tower top ledge and climbable mast. */
-export function starFlyerColliders(w: number, h: number): { floors: [number, number][][]; walls: [number, number][][] } {
-  const g = starFlyerGeometry({ x: 0, y: 0, w, h })
+export function starFlyerColliders(w: number, h: number, chainLength = STARFLYER_DEFAULTS.chainLength): { floors: [number, number][][]; walls: [number, number][][] } {
+  const g = starFlyerGeometry({ x: 0, y: 0, w, h }, chainLength)
   const stairBotY = Math.min(h - 10, h * 0.992)
   const floors: [number, number][][] = [
     // Left stair up to deck
@@ -205,8 +214,12 @@ export type StarFlyerChairPose = {
   depth: number // sin(phi) in [-1..1]
   inFront: boolean
   persp: number // perspective scale ~0.92..1.08
-  attachX: number // crown chain attachment world X
-  attachY: number // crown chain attachment world Y
+  attachX: number // crown rim center attachment world X
+  attachY: number // crown rim center attachment world Y
+  attachLX: number // left chain attachment directly on the circular crown rim
+  attachLY: number
+  attachRX: number // right chain attachment directly on the circular crown rim
+  attachRY: number
   chairX: number // double-chair center world X
   chairY: number // double-chair center world Y
   rot: number // chair & rider tilt in radians (centrifugal lean)
@@ -239,15 +252,23 @@ export function starFlyerChairPose(
   const depth = s
   const persp = 1 + depth * 0.08
   const crownY = starFlyerCrownY(g, height)
+  const rimY = crownY + g.rimDrop
+
+  // Exact circular crown rim attachment points matching drawCrown's ellipse `(cx + ringR*cos(a), rimY + ringRy*sin(a))`
+  const attachX = g.cx + g.ringR * c
+  const attachY = rimY + g.ringRy * s
+  const dPhi = 0.11
+  const a1 = phi - dPhi, a2 = phi + dPhi
+  const p1x = g.cx + g.ringR * Math.cos(a1), p1y = rimY + g.ringRy * Math.sin(a1)
+  const p2x = g.cx + g.ringR * Math.cos(a2), p2y = rimY + g.ringRy * Math.sin(a2)
+  // Keep attachL on the screen-left side and attachR on the screen-right side so chains never cross each other
+  const [attachLX, attachLY, attachRX, attachRY] = p1x <= p2x ? [p1x, p1y, p2x, p2y] : [p2x, p2y, p1x, p1y]
 
   const r = g.ringR + g.chainLen * Math.sin(flare)
   const drop = g.chainLen * Math.cos(flare)
 
-  const attachX = g.cx + g.ringR * c * (1 + depth * 0.04)
-  const attachY = crownY + g.ringR * 0.14 * depth
-
   const chairX = g.cx + r * c * persp
-  const chairY = crownY + drop + r * 0.14 * depth
+  const chairY = rimY + drop + r * 0.16 * depth
 
   // Projected chain lean relative to vertical: positive when swung out right, negative when left
   const dx = chairX - attachX
@@ -256,12 +277,13 @@ export function starFlyerChairPose(
 
   // Tangential screen velocity: d/dt(r * cos(phi)) = -r * sin(phi) * omega
   const vx = -r * s * omega * persp
-  const vy = crownVy + r * 0.14 * c * omega
+  const vy = crownVy + r * 0.16 * c * omega
 
-  // Side-by-side double seat slots along the rotated bench axis so both riders stay clearly visible
-  const tx = Math.cos(rot), ty = Math.sin(rot)
+  // Side-by-side double seat slots along the rotated bench axis (exact Canvas rotate(rot) frame)
+  const cosR = Math.cos(rot), sinR = Math.sin(rot)
   const sep = 15 * persp
-  const liftX = Math.sin(-rot) * 2, liftY = -Math.cos(-rot) * 2
+  // Local bench surface sits at ly = -2: world = (chairX + lx*cosR - ly*sinR, chairY + lx*sinR + ly*cosR)
+  const liftX = 2 * sinR, liftY = -2 * cosR
   const face: 1 | -1 = Math.abs(vx) > 25 ? (vx >= 0 ? 1 : -1) : (c >= 0 ? -1 : 1)
 
   return {
@@ -272,14 +294,18 @@ export function starFlyerChairPose(
     persp,
     attachX,
     attachY,
+    attachLX,
+    attachLY,
+    attachRX,
+    attachRY,
     chairX,
     chairY,
     rot,
     vx,
     vy,
     slots: [
-      { x: chairX - tx * sep + liftX, y: chairY - ty * sep + liftY, face },
-      { x: chairX + tx * sep + liftX, y: chairY + ty * sep + liftY, face },
+      { x: chairX - sep * cosR + liftX, y: chairY - sep * sinR + liftY, face },
+      { x: chairX + sep * cosR + liftX, y: chairY + sep * sinR + liftY, face },
     ],
   }
 }
@@ -374,16 +400,30 @@ export function starFlyerStep(
   const baseOmega = p.spinSpeed * DEG // rad/s
   const maxClimbNorm = p.climbSpeed / Math.max(80, g.travelPx)
 
+  // Direction projection for a rider seated at `seatIdx`:
+  // Screen horizontal velocity is `vx = -r * sin(phi) * omega`.
+  // Thus pushing screen-right (+1) accelerates positive omega when moving left->right (-sin(phi) > 0)
+  // and brakes it when moving right->left (-sin(phi) < 0), flipping naturally as the chair rounds each side.
+  const seatProj = (seatIdx: number) => {
+    const pairIdx = Math.floor(seatIdx / 2)
+    const phi = run.spin + (pairIdx / Math.max(1, p.pairs)) * TAU
+    return Math.max(-1, Math.min(1, -Math.sin(phi) * 2.2))
+  }
+
   // Compute aggregate rider influence in automatic modes
   let netInf = 0
   if (p.mode !== 'manual' && p.riderInfluence > 0 && hasRiders) {
     const per = p.riderInfluence / 100
-    for (const who of seated) {
+    for (let idx = 0; idx < run.riders.length; idx++) {
+      const who = run.riders[idx]
+      if (!who) continue
       const inp = inputs.get(who)
       if (!inp) continue
-      const push = inp.steer !== 0 ? inp.steer : (inp.boost ? 1 : 0)
-      const boostMul = inp.boost && inp.steer > 0 ? 1.35 : 1
-      netInf += push * per * boostMul
+      const proj = seatProj(idx)
+      // Holding steer aligned with screen travel accelerates; opposite brakes. Shift alone boosts in spin direction.
+      const aligned = inp.steer !== 0 ? inp.steer * proj : (inp.boost ? 1 : 0)
+      const boostMul = inp.boost && aligned > 0 ? 1.35 : 1
+      netInf += aligned * per * boostMul
     }
     netInf = Math.max(-0.65, Math.min(0.85, netInf))
   }
@@ -391,19 +431,30 @@ export function starFlyerStep(
 
   if (p.mode === 'manual') {
     run.phase = 'manual'
+    const pilotIdx = run.pilot ? run.riders.indexOf(run.pilot) : -1
     const pilotIn = run.pilot ? inputs.get(run.pilot) : undefined
     const resp = Math.max(0.1, Math.min(2.0, p.manualResponse / 100))
     const boost = !!pilotIn?.boost
     const maxOmega = baseOmega * (boost ? 1.65 : 1.0)
 
-    if (hasRiders && pilotIn) {
+    if (hasRiders && pilotIn && pilotIdx >= 0) {
       run.emptyT = 0
-      // Horizontal spin control with inversion and Shift boost
+      // Horizontal spin control aligned with the pilot chair's current side of the orbit:
+      // going left->right: Right accelerates / Left brakes & inverts; going right->left: Left accelerates / Right brakes & inverts
       if (pilotIn.steer !== 0) {
-        const want = pilotIn.steer * maxOmega
-        const reversing = run.omega * pilotIn.steer < -0.05
-        const rate = (reversing ? 2.6 : 1.45) * resp * (boost ? 1.35 : 1)
-        run.omega = toward(run.omega, want, rate * dt)
+        const pairIdx = Math.floor(pilotIdx / 2)
+        const phi = run.spin + (pairIdx / Math.max(1, p.pairs)) * TAU
+        const rawProj = Math.max(-1, Math.min(1, -Math.sin(phi) * 2.2))
+        // If starting from dead rest right at a side turnaround edge (cos ~= ±1), pushing inward launches cleanly into the matching half
+        const cosPhi = Math.cos(phi)
+        const deadLaunch = Math.abs(run.omega) <= 0.15 && pilotIn.steer * cosPhi <= 0 ? -pilotIn.steer * (cosPhi >= 0 ? 1 : -1) : 0
+        const effDir = Math.abs(rawProj) > 0.15 ? pilotIn.steer * rawProj : deadLaunch
+        if (effDir !== 0) {
+          const want = Math.sign(effDir) * maxOmega
+          const reversing = run.omega * effDir < -0.05
+          const rate = (reversing ? 2.6 : 1.45) * resp * (boost ? 1.35 : 1) * Math.max(0.35, Math.abs(effDir))
+          run.omega = toward(run.omega, want, rate * dt)
+        }
       } else {
         // Gentle coasting friction when pilot releases left/right
         const drag = 0.38 * Math.sqrt(resp)
@@ -448,7 +499,7 @@ export function starFlyerStep(
       if (p.mode === 'auto' && !hasRiders) {
         run.phase = 'idle'; run.timer = 0
       } else {
-        run.timer -= dt
+        run.timer = Math.min(run.timer, p.boardDelay) - dt
         if (run.timer <= 0) { run.timer = 0; run.phase = 'rising' }
       }
     } else if (run.phase === 'rising') {
@@ -466,7 +517,7 @@ export function starFlyerStep(
     } else if (run.phase === 'top') {
       run.height = 1; run.heightVel = 0
       run.omega = toward(run.omega, autoTargetOmega, Math.max(0.6, baseOmega * 0.7) * dt)
-      run.timer -= dt
+      run.timer = Math.min(run.timer, p.topTime) - dt
       if (run.timer <= 0) { run.timer = 0; run.phase = 'lowering' }
     } else if (run.phase === 'lowering') {
       const ease = Math.min(1, Math.max(0.22, Math.sqrt(Math.max(0, run.height) * 5)))

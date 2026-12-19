@@ -45,25 +45,36 @@ function drawDoubleChair(
   pal: StarFlyerPalette,
   pass: "back" | "front",
 ) {
-  const ax = pose.attachX - camX, ay = pose.attachY
+  const alx = pose.attachLX - camX, aly = pose.attachLY
+  const arx = pose.attachRX - camX, ary = pose.attachRY
   const cx = pose.chairX - camX, cy = pose.chairY
   const s = pose.persp
   const halfW = 28 * s
-  const tx = Math.cos(pose.rot), ty = Math.sin(pose.rot)
-  const ux = Math.sin(-pose.rot), uy = -Math.cos(-pose.rot) // local up along chains
+  const cosR = Math.cos(pose.rot), sinR = Math.sin(pose.rot)
+  const localToWorld = (lx: number, ly: number): [number, number] => [
+    cx + lx * cosR - ly * sinR,
+    cy + lx * sinR + ly * cosR,
+  ]
   const alpha = pose.inFront ? 1 : 0.78
 
-  // Twin side hanger points on the double chair crossbar
+  // Exact world positions of the twin hanger corners of the rotated chair crossbar
   const barH = 34 * s
-  const lBarX = cx - tx * (halfW * 0.82) + ux * barH
-  const lBarY = cy - ty * (halfW * 0.82) + uy * barH
-  const rBarX = cx + tx * (halfW * 0.82) + ux * barH
-  const rBarY = cy + ty * (halfW * 0.82) + uy * barH
+  const [lBarX, lBarY] = localToWorld(-halfW * 0.82, -barH)
+  const [rBarX, rBarY] = localToWorld(halfW * 0.82, -barH)
 
   if (pass === "back") {
-    // Suspension chains from crown to chair crossbar (rear pair)
-    drawChairChain(ctx, ax - 7 * s, ay, lBarX, lBarY, alpha, !pose.inFront)
-    drawChairChain(ctx, ax + 7 * s, ay, rBarX, rBarY, alpha, !pose.inFront)
+    // Suspension chains connected exactly from the circular crown rim to the chair crossbar corners
+    drawChairChain(ctx, alx, aly, lBarX, lBarY, alpha, !pose.inFront)
+    drawChairChain(ctx, arx, ary, rBarX, rBarY, alpha, !pose.inFront)
+
+    // Metallic shackle joints at top rim and bottom crossbar corners
+    ctx.save()
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = pal.crownTrim
+    for (const [jx, jy] of [[alx, aly], [arx, ary], [lBarX, lBarY], [rBarX, rBarY]]) {
+      ctx.beginPath(); ctx.arc(jx, jy, 2.3 * s, 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.restore()
 
     ctx.save()
     ctx.globalAlpha = alpha
@@ -297,8 +308,9 @@ function drawCrown(
   front: boolean,
 ) {
   const cx = g.cx - camX
-  const r = g.ringR + 12
-  const ry = r * 0.16
+  const r = g.ringR
+  const ry = g.ringRy
+  const rimH = g.rimDrop
 
   ctx.save()
   if (!front) {
@@ -329,23 +341,31 @@ function drawCrown(
       ctx.closePath(); ctx.fill()
     }
 
-    // Back half of the ring rim
-    ctx.strokeStyle = pal.crownTrim; ctx.lineWidth = 4
+    // Back half of the circular crown ring (upper & lower attachment rim where rear chains connect)
+    ctx.fillStyle = pal.crownDark
+    ctx.beginPath()
+    ctx.ellipse(cx, crownY, r, ry, 0, Math.PI, Math.PI * 2)
+    ctx.lineTo(cx + r, crownY + rimH)
+    ctx.ellipse(cx, crownY + rimH, r, ry, 0, Math.PI * 2, Math.PI, true)
+    ctx.closePath(); ctx.fill()
+    ctx.strokeStyle = pal.crownTrim; ctx.lineWidth = 3
     ctx.beginPath(); ctx.ellipse(cx, crownY, r, ry, 0, Math.PI, Math.PI * 2); ctx.stroke()
+    ctx.lineWidth = 2.4
+    ctx.beginPath(); ctx.ellipse(cx, crownY + rimH, r, ry, 0, Math.PI, Math.PI * 2); ctx.stroke()
   } else {
     // Front scalloped marquee skirt + glowing festive ring bulbs
     ctx.fillStyle = pal.crown
     ctx.beginPath()
     ctx.ellipse(cx, crownY, r, ry, 0, 0, Math.PI)
-    ctx.lineTo(cx - r, crownY + 12)
-    ctx.ellipse(cx, crownY + 12, r, ry, 0, Math.PI, 0, true)
+    ctx.lineTo(cx - r, crownY + rimH)
+    ctx.ellipse(cx, crownY + rimH, r, ry, 0, Math.PI, 0, true)
     ctx.closePath(); ctx.fill()
 
-    // Gold top & bottom trim borders on the front rim
+    // Gold top & bottom trim borders on the front rim (lower rim matches exact chain attachment ellipse)
     ctx.strokeStyle = pal.crownTrim; ctx.lineWidth = 3
     ctx.beginPath(); ctx.ellipse(cx, crownY, r, ry, 0, 0, Math.PI); ctx.stroke()
-    ctx.lineWidth = 2.5
-    ctx.beginPath(); ctx.ellipse(cx, crownY + 12, r, ry, 0, 0, Math.PI); ctx.stroke()
+    ctx.lineWidth = 2.6
+    ctx.beginPath(); ctx.ellipse(cx, crownY + rimH, r, ry, 0, 0, Math.PI); ctx.stroke()
 
     // Glowing marquee bulbs rotating with the crown around the front arc
     const bulbs = 16
@@ -354,7 +374,7 @@ function drawCrown(
       const s = Math.sin(a)
       if (s < 0) continue
       const bx = cx + Math.cos(a) * r
-      const by = crownY + 6 + s * ry
+      const by = crownY + rimH * 0.5 + s * ry
       const pulse = 0.6 + 0.4 * Math.sin(time * 6 + i)
       drawBulb(ctx, bx, by, 2.7, i % 2 === 0 ? pal.bulbA : pal.bulbB, 0.4 * pulse)
     }
@@ -363,7 +383,7 @@ function drawCrown(
 }
 
 function chairPosesSorted(sf: StarFlyerSeen) {
-  const g = starFlyerGeometry(sf.box)
+  const g = starFlyerGeometry(sf.box, sf.box.params.chainLength)
   const poses: StarFlyerChairPose[] = []
   for (let i = 0; i < sf.box.params.pairs; i++) {
     poses.push(starFlyerChairPose(g, sf.box.params.pairs, i, sf.run.height, sf.run.spin, sf.run.omega, sf.run.flare))
