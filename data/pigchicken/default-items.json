@@ -3208,7 +3208,7 @@
     "hitscan": false,
     "quantize": true,
     "gliss": false,
-    "sustain": false,
+    "sustain": true,
     "fretless": false,
     "meleeInterrupt": true,
     "rebateTok": false,

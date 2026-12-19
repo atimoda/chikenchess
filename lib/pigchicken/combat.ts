@@ -63,7 +63,7 @@ import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type Sta
 import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
-import { pickGap, tuningNow } from './guitar'
+import { acrossBend, pickGap, tuningNow } from './guitar'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
 import { aimUp, chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type PitchSet } from './music'
@@ -598,7 +598,8 @@ export function createCombat() {
   // (arpNext: the beat of the zone's music the arpeggiator's next note waits for while Atirar is held; NaN: none)
   let arpStep = 0, arpIdle = 0, arpNext = NaN, phraseBase = 0, glissLast = 0, glissSteps = 0, bonusTextT = 0
   let beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null = null
-  let beamHeld: Held | null = null, beamMidi = 0
+  // (beamCell: the cell the Slide's beam started on; on the Violão another string starts it anew)
+  let beamHeld: Held | null = null, beamMidi = 0, beamCell = ''
   // the aim's tremolo (lib/pigchicken/tremolo.ts): semitones the held instrument's notes bend right now
   let trem: TremoloState = newTremolo(), tremBend = 0
   // "Tremolo: reage a" the movement along the string: the aim's reach when the note started (null: nothing playing)
@@ -684,7 +685,7 @@ export function createCombat() {
       scale: sc, note: () => tonic, slap: () => false, voices: (_m: number) => [] as number[], hang: () => null, pool: () => [tonic],
       cell: () => `tonic${tonic}`, span: (): [number, number] => [0, 1], walk: (_from: number, _n: number, _set: PitchSet) => tonic,
       way: (): SlideWay => 'both', inhale: () => false, cluster: (_n: number): number[] | null => null,
-      ties: (_from: string) => true, side: (): number | null => null, half: (): CellSlide | null => null,
+      ties: (_from: string) => true, side: (): number | null => null, half: (): CellSlide | null => null, across: (): number | null => null, glide: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
       drone: (): number | null => null, mouth: (): Mouth | null => null, toot: (_n: number): number | null => null,
     }
@@ -712,6 +713,10 @@ export function createCombat() {
       ties: (from: string) => sc.ties(music, q, from),
       side: () => sc.bendWidth(),
       half: () => sc.cellSlide(music, q),
+      // where the aim is across the strings (the Violão's tremolo across a held note's string; null: not this way) and
+      // the note the Slide plays along the string without frets (null: the cell's own)
+      across: () => sc.across(q),
+      glide: () => sc.glideNote(music, q),
       walk: (from: number, n: number, set: PitchSet) => sc.walk(music, from, n, set, angle, reach, q),
       color: (m: number) => DEGREE_COLORS[sc.degreeOf(music, m, angle, reach) % DEGREE_COLORS.length],
       // the Didgeridoo's scale: its drone (null: a scale with none), the mouth's shape for the aim and the note blown
@@ -813,7 +818,7 @@ export function createCombat() {
   // drone: a drone's note (the Didgeridoo's scale): whether it is the toot, when its note in flight began, the cell
   // the mouth is shaped for and whether it is closed (breathing in)
   // a0: the aim's direction when it began (side-bend); half: subdivided cell (Harpejji, Violão) slide state at start
-  type Sustain = { a0: number; half: CellSlide | null; cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number; drone?: { toot: boolean; t0: number; mouth: string; shut: boolean } }
+  type Sustain = { a0: number; half: CellSlide | null; x0: number | null; cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number; drone?: { toot: boolean; t0: number; mouth: string; shut: boolean } }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
   // Respiração circular (lib/pigchicken/didgeridoo.ts): each player's breath in while the note goes on: the one asked
@@ -860,9 +865,13 @@ export function createCombat() {
       s.seen = clock
       const nowHalf = s.half ? t.half() : null
       const side = t.side()
+      const across = s.x0 === null ? null : t.across()
+      // (the Violão: across its string the note bends, up toward the higher string and down toward the lower)
       const pitchBend = (s.half && nowHalf
         ? (d.slideMax > 0 ? halfSlide(s.half.u, nowHalf.u, s.half.half, s.half.delta) : 0)
-        : side === null
+        : s.x0 !== null && across !== null
+          ? d.slideMax * acrossBend(s.x0, across)
+          : side === null
           ? slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1]))
           : d.slideMax * sideBend(s.a0, noteAngle(), side)) + tremBend
       const bend = pitchBend + detuneNow() + tuneOf(h, d)
@@ -886,7 +895,7 @@ export function createCombat() {
     // (on the Harpejji only along the string: a hammer-on or a pull-off; another string is tapped anew)
     const tied = d.legato && !!s?.voices.length && !input.firePressed && t.ties(s.cell)
     endSustain(active, false, tied)
-    const next: Sustain = { a0: noteAngle(), half: t.half(), cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: 1 }
+    const next: Sustain = { a0: noteAngle(), half: t.half(), x0: t.across(), cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: 1 }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     // (out of breath she can still draw on the Gaita: that is breathing in; with the Respiração circular she plays
@@ -1012,7 +1021,7 @@ export function createCombat() {
     const tied = d.legato && !!s?.voices.length && !input.firePressed
     endSustain(active, false, tied)
     const part = toot ? TOOT_NOTE : DRONE_NOTE
-    const next: Sustain = { a0: noteAngle(), half: null, cell: key, voices: [], bullets: [], r0: aimReach, span: [0, 1], way: 'off', inhale: false, speed: d.speed * part.speed, seen: clock, gain0: heldGain(d, toot), gain: 1, drone: { toot, t0: clock, mouth: mouthAt, shut: false } }
+    const next: Sustain = { a0: noteAngle(), half: null, x0: null, cell: key, voices: [], bullets: [], r0: aimReach, span: [0, 1], way: 'off', inhale: false, speed: d.speed * part.speed, seen: clock, gain0: heldGain(d, toot), gain: 1, drone: { toot, t0: clock, mouth: mouthAt, shut: false } }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     // (out of air with the Respiração circular she plays on and breathes in by herself)
@@ -1869,7 +1878,7 @@ export function createCombat() {
     peck: Peck | null; peckPrep: number; peckCool: number
     inv: Owned[]; cur: number; cooldown: number; burstLeft: number; reloadT: number; bloom: number; meleeCool: number; kick: number
     throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; aimAngle: number; pumpT: number; swing: Swing | null; lastStrong: boolean; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
-    beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null; beamHeld: Held | null; beamMidi: number; arpStep: number; arpIdle: number; arpNext: number; phraseBase: number
+    beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null; beamHeld: Held | null; beamMidi: number; beamCell: string; arpStep: number; arpIdle: number; arpNext: number; phraseBase: number
     glissLast: number; glissSteps: number; hover: Pickup | null; hoverOwned: Pickup | null; lastBody: Body | null; consumption: Consumption; effects: Effect[]; cages: Owned[]; cageDeny: number; cageArm: number | null; fireDeny: number
     trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; stance: Stance | null; seatJump: number; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
   }
@@ -1925,18 +1934,18 @@ export function createCombat() {
   let soulAir: SoulAir | null = null
   const save = (): Loadout => ({
     peck, peckPrep, peckCool, inv: inv.slice(), cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT,
-    beam, beamHeld, beamMidi, arpStep, arpIdle, arpNext, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint,
+    beam, beamHeld, beamMidi, beamCell, arpStep, arpIdle, arpNext, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint,
   })
   const blank = (): Loadout => ({
     peck: null, peckPrep: 0, peckCool: 0, inv: [], cur: 0, cooldown: 0, burstLeft: 0, reloadT: 0, bloom: 0, meleeCool: 0, kick: 0, throwT: 0, throwAngle: 0, throwItem: null, throwVoid: false, chargeT: 0, prevFire: false, fireHeldItem: null, fireResume: null, aimAngle: 0, pumpT: 0, swing: null, lastStrong: false, swingCombo: 0, swingGap: Infinity, heavyItem: null, heavyT: 0,
-    beam: null, beamHeld: null, beamMidi: 0, arpStep: 0, arpIdle: 0, arpNext: NaN, phraseBase: 0, glissLast: 0, glissSteps: 0, hover: null, hoverOwned: null, lastBody: null, consumption: null, effects: [], cages: [], cageDeny: 0, cageArm: null, fireDeny: 0, trem: newTremolo(), tremBend: 0, tremReach: null, aimReach: 1, aimKind: 'none', stance: 'idle', seatJump: 0, harp: newHarp(), stringAims: null, kit: newKit(), seated: null, aimPoint: null,
+    beam: null, beamHeld: null, beamMidi: 0, beamCell: '', arpStep: 0, arpIdle: 0, arpNext: NaN, phraseBase: 0, glissLast: 0, glissSteps: 0, hover: null, hoverOwned: null, lastBody: null, consumption: null, effects: [], cages: [], cageDeny: 0, cageArm: null, fireDeny: 0, trem: newTremolo(), tremBend: 0, tremReach: null, aimReach: 1, aimKind: 'none', stance: 'idle', seatJump: 0, harp: newHarp(), stringAims: null, kit: newKit(), seated: null, aimPoint: null,
   })
   function useLoadout(id: string) {
     if (id === active) return
     loadouts.set(active, save())
     const l = loadouts.get(id) ?? blank()
     inv.splice(0, inv.length, ...l.inv)
-    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, arpStep, arpIdle, arpNext, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint } = l)
+    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, beamCell, arpStep, arpIdle, arpNext, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint } = l)
     active = id
   }
 
@@ -3900,9 +3909,12 @@ export function createCombat() {
     }
     const t = tones(d), midi = t.note()
     const color = t.color(midi)
-    // the sound bends with the aim's tremolo; the note (colour, harmony) stays the lane's
-    const pitch = midi + tremBend + detuneNow()
-    if (!beamHeld) { beamHeld = out.hold(d.voice, pitch, vibOf(d)); beamMidi = pitch }
+    // the sound bends with the aim's tremolo; the note (colour, harmony) stays the lane's. On the Violão the Slide
+    // is a bottleneck: the sound follows the aim along the string without frets, and another string plucks anew
+    const glide = t.glide(), cell = t.cell()
+    if (glide !== null && beamHeld && !t.ties(beamCell)) { beamHeld.stop(); beamHeld = null }
+    const pitch = (glide ?? midi) + tremBend + detuneNow()
+    if (!beamHeld) { beamHeld = out.hold(d.voice, pitch, vibOf(d)); beamMidi = pitch; beamCell = cell }
     else if (Math.abs(pitch - beamMidi) > 0.005) { beamHeld.setPitch(pitch); beamMidi = pitch }
     beamHeld?.setVolume?.(noteVol(d))
     followPatch(beamHeld, d)
@@ -3936,7 +3948,7 @@ export function createCombat() {
     }
     if (h.ammo <= 0) { stopBeam(); if (emptyReloads(d)) startReload() }
   }
-  function stopBeam() { beamHeld?.stop(); beamHeld = null; beam = null; beamWall.delete(active) }
+  function stopBeam() { beamHeld?.stop(); beamHeld = null; beamCell = ''; beam = null; beamWall.delete(active) }
   // the arpeggiator held (a pattern, Repetir, the Tremolo de rasgueado): the press plays at once (No ritmo as ever),
   // then a note on each of its beats of the zone's music (arpBeat a beat, twice running) while Atirar stays held
   function stepArp(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, spreadDeg: number, ctx: StepCtx) {
