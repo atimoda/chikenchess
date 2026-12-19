@@ -123,3 +123,49 @@ test('classes with their base race first; a pick is made safe', () => {
   assert.equal(sum(p.dex.weapons), 100)
   assert.equal(p.dex.instruments.length, 4)
 })
+
+test('each class starts from its Especialidade de fábrica', () => {
+  const lead = (shares, ids) => ids.filter((_, i) => shares[i] === Math.max(...shares))
+  const ids = Roles.ROLE_IDS
+  assert.deepEqual(lead(Pick.CLASS_DEX.chi.roles, ids), ['healer', 'fragger'])
+  assert.deepEqual(lead(Pick.CLASS_DEX.pig.roles, ids), ['control', 'tank'])
+  assert.deepEqual(lead(Pick.CLASS_DEX.ken.roles, ids), ['fragger'])
+  for (const c of Pick.CHAR_CLASSES) for (const s of Pick.SPECIALTIES) {
+    const v = Pick.CLASS_DEX[c.id][s.id]
+    assert.equal(v.length, s.cats.length)
+    assert.equal(sum(v), 100, `${c.id} ${s.id}`)
+    assert.ok(v.every(x => x >= 0 && x <= 50))
+  }
+  // a copy: changing it never changes the factory
+  const d = Pick.classDex('pig')
+  d.roles[0] = 99
+  assert.equal(Pick.CLASS_DEX.pig.roles[0], 3)
+})
+
+const Skill = loadTs('lib/pigchicken/instrument-skill.ts')
+
+test('instrument skill: Avançado plays as configured, Desastre worse and out of tune, Virtuoso better', () => {
+  const d = { rate: 4, speed: 1000, range: 800, damage: 10, explodeDamage: 0, spreadBase: 2, spreadShot: 1, spreadMax: 8, reloadTime: 1, chargeTime: 0.5, meleeCooldown: 0.4, meleeTime: 0.2, meleeDamage: 20 }
+  assert.equal(Skill.skilledDef(d, 3), d)
+  const bad = Skill.skilledDef(d, 0), best = Skill.skilledDef(d, 6)
+  assert.ok(bad.rate < d.rate && bad.damage < d.damage && bad.meleeCooldown > d.meleeCooldown && bad.meleeTime > d.meleeTime && bad.spreadMax > d.spreadMax)
+  assert.ok(best.rate > d.rate && best.damage > d.damage && best.meleeCooldown < d.meleeCooldown && best.spreadMax < d.spreadMax)
+  // every level is a step: rate and damage grow, the blow's wait shrinks
+  for (let i = 1; i < Skill.SKILL_LEVELS.length; i++) {
+    const a = Skill.SKILL_LEVELS[i - 1], b = Skill.SKILL_LEVELS[i]
+    assert.ok(b.rate > a.rate && b.damage > a.damage && b.meleeCool < a.meleeCool && b.detune <= a.detune && b.miss <= a.miss, `level ${i}`)
+  }
+  // out of tune only below Avançado, drifting within its amount
+  const drift = [0, 0.37, 1.1, 2.9, 7.4].map(t => Skill.skillDetune(0, t, 3))
+  assert.ok(drift.every(x => Math.abs(x) <= Skill.SKILL_LEVELS[0].detune + 1e-9) && drift.some(x => Math.abs(x) > 0.1))
+  assert.equal(Skill.skillDetune(3, 1.5), 0)
+  assert.equal(Skill.skillDetune(null, 1.5), 0)
+  // Desastre fails some notes, Intermediário and above never
+  assert.ok(Skill.skillMisses(0, 0.1) && !Skill.skillMisses(0, 0.9))
+  assert.ok(!Skill.skillMisses(2, 0) && !Skill.skillMisses(null, 0))
+  // the level of the instrument in hand: its category's share
+  assert.equal(Skill.skillLevel([0, 25, 50, 25], 'wind'), 0)
+  assert.equal(Skill.skillLevel([0, 25, 50, 25], 'keys'), 6)
+  assert.equal(Skill.skillLevel([0, 25, 50, 25], 'rebate'), null)
+  assert.equal(Skill.skillLevel(null, 'wind'), null)
+})

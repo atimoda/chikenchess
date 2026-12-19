@@ -40,6 +40,19 @@ export const SPECIALTIES: { id: SpecialtyId; label: string; cats: { id: string; 
   { id: 'roles', label: msg('Habilidades'), cats: ROLE_IDS.map(id => ({ id, label: ROLE_LABEL[id] })) },
 ]
 
+// Especialidade de fábrica of each class (Instrumentos: Sopros, Cordas, Teclas, Percussão; Armas: Leves, Pesadas,
+// Utilitárias; Habilidades: Healer, Crowd Control, Tank, Fragger): Chi is a healer and an assassin with a bird's
+// winds, Pig a tank that holds the field with the drums and heavy weapons, Ken a fragger with strings and light
+// weapons; Humano splits evenly. Picking a class starts from it.
+export const CLASS_DEX: Record<CharClassId, Record<SpecialtyId, number[]>> = {
+  chi: { instruments: [40, 25, 20, 15], weapons: [50, 15, 35], roles: [47, 3, 3, 47] },
+  pig: { instruments: [20, 15, 25, 40], weapons: [15, 50, 35], roles: [3, 47, 47, 3] },
+  ken: { instruments: [25, 40, 20, 15], weapons: [50, 20, 30], roles: [15, 20, 15, 50] },
+  hum: { instruments: [25, 25, 25, 25], weapons: [34, 33, 33], roles: [25, 25, 25, 25] },
+}
+/** A class's Especialidade de fábrica (a copy). */
+export const classDex = (id: CharClassId): Record<SpecialtyId, number[]> => Object.fromEntries(SPECIALTIES.map(s => [s.id, [...CLASS_DEX[id][s.id]]])) as Record<SpecialtyId, number[]>
+
 export type CharacterPick = { breed: string; dex: Record<SpecialtyId, number[]> }
 const KEY = 'chickenchess:character-pick:v1'
 const PENDING = 'chickenchess:character-pick-pending'

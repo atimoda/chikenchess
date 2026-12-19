@@ -21,6 +21,10 @@ const RECENT = [
         'Os bonecos ainda não desbloqueados aparecem cinzas e não podem ser escolhidos.',
         'Em Especialidade, arraste cada categoria de instrumentos, armas e habilidades em direção ao centro para dar a ela mais Destreza. Cada diagrama divide 100%: no centro a categoria fica Virtuoso (50%) e as outras perdem em proporção. Com duas no centro, todas as demais ficam em Desastre.',
         'As habilidades mudam o boneco a partir da classe: um Tank fica maior, com mais vida e mais pesado, porém mais lento; um Healer tem menos vida e se recupera mais rápido; um Fragger é mais rápido e mais frágil; um Crowd Control é mais difícil de empurrar e tem pulos e investidas mais fortes. Vale no globo, no Pátio e no online.',
+        'Classes e raças ficam cada uma numa linha só, que se arrasta com o mouse ou o dedo quando não cabe. Ao trocar de classe, as raças voltam para dentro do losango da classe antiga e as da nova saem de trás do losango dela, crescendo até o lugar.',
+        'Losangos maiores e sem títulos de seção; ao passar o mouse, uma luz corre pela borda. As categorias dos diagramas têm o mesmo tamanho dos personagens, com ícones e textos maiores.',
+        'Cada classe tem a sua Especialidade de fábrica (Chi Healer e Fragger, Pig Crowd Control e Tank, Ken Fragger), e clicar na classe volta a ela.',
+        'A Destreza do instrumento na mão muda como ele toca. Em Avançado ele toca como está configurado. Abaixo disso as notas saem mais devagar, mais fracas e espalhadas, e o golpe demora mais; em Desastre e Iniciante as notas também desafinam e às vezes falham. Acima de Avançado tudo melhora, até Virtuoso.',
       ] },
       { title: 'Vestiário', items: [
         'Os cartões mostram só a foto e o nome: a cor do fundo já indica a raridade, e o cadeado indica o que está bloqueado.',

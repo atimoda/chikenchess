@@ -12,8 +12,19 @@ Desde 19/12/2026 (v2.35.0). Código: `components/chicken/character-select.tsx` (
 
 ## Classe e Raça
 
-- Classes: **Chi**, **Pig**, **Ken** e **Humano**, uma de cada vez. Cada losango mostra o boneco da raça base da classe.
-- Escolher uma classe troca a fileira de raças e seleciona a primeira, a raça base: Chi Caipira, Pig, Ken e Mulher.
+- Classes: **Chi**, **Pig**, **Ken** e **Humano**, uma de cada vez. Cada losango (77 px) mostra o boneco da raça base da classe.
+- Sem títulos de seção: a tela mostra direto a linha de classes, a linha de raças e os diagramas.
+- Classes e raças ficam cada uma numa linha só, sem quebra. Quando a linha cabe, fica centralizada; quando não cabe, rola para o lado: arrastando com o mouse (um arraste de mais de 5 px não conta como clique) ou com o dedo (rolagem do navegador). A barra de rolagem fica escondida.
+- Ao passar o mouse (ou focar pelo teclado) num losango desbloqueado, uma luz corre pela borda com um brilho que a acompanha. Bonecos bloqueados não brilham.
+- Escolher uma classe troca a fileira de raças e seleciona a primeira, a raça base: Chi Caipira, Pig, Ken e a primeira pessoa. As raças da classe anterior voltam para dentro do losango dela, encolhendo e sumindo (0,23 s, com um pequeno atraso entre elas); depois as da nova classe saem de trás do losango da nova classe, pequenas, e crescem até o seu lugar (0,34 s, uma depois da outra). Durante a animação a linha não corta os losangos. Com “reduzir movimento” no sistema, a troca é imediata.
+- Clicar numa classe (também a que já está escolhida) volta a Especialidade à de fábrica daquela classe:
+
+| Classe | Instrumentos (Sopros, Cordas, Teclas, Percussão) | Armas (Leves, Pesadas, Utilitárias) | Habilidades (Healer, Crowd Control, Tank, Fragger) |
+| --- | --- | --- | --- |
+| Chi (healer e assassina) | 40, 25, 20, 15 | 50, 15, 35 | 47, 3, 3, 47 |
+| Pig (tank e crowd control) | 20, 15, 25, 40 | 15, 50, 35 | 3, 47, 47, 3 |
+| Ken (fragger) | 25, 40, 20, 15 | 50, 20, 30 | 15, 20, 15, 50 |
+| Humano | 25, 25, 25, 25 | 34, 33, 33 | 25, 25, 25, 25 |
 - As raças são as do Vestiário daquela classe (galinhas e galos para Chi; os porcos; as raposas; adultos, zumbis e crianças para Humano), cada uma desenhada no seu losango.
 - Bonecos que o jogador ainda não desbloqueou ficam cinzas e não podem ser escolhidos. A regra é a do Vestiário (`lib/chicken/unlocks.ts`): Chi Caipira e as skins Chi, Pig, Ken e as pessoas vêm com o jogador; “Tudo liberado (dev)” do Vestiário libera tudo neste navegador. Desbloqueio por missões, conquistas e compra ainda não existe.
 - No topo, o boneco escolhido em tamanho grande, o título “classe + habilidade mais forte” (por exemplo, “Pig Tank”; dois Virtuosos: “Pig Tank / Fragger”; divisão por igual em três ou mais: só a classe) e o nome da raça quando ele difere da classe.
@@ -29,14 +40,32 @@ Três diagramas, cada um com seus próprios 100% de Destreza:
 | Armas | Leves, Pesadas, Utilitárias |
 | Habilidades | Healer, Crowd Control, Tank, Fragger |
 
-- Cada categoria é um losango com ícone, sobre o seu raio a partir do centro. A distância ao centro é o percentual: na borda 0%, no anel em volta do centro 50%. Os últimos 2% encaixam no centro.
+- Cada categoria é um losango com ícone, do mesmo tamanho dos personagens, sobre o seu raio a partir do centro (diagrama de 360 px; 0% a 150 px do centro, Virtuoso a 58 px). Quatro categorias ficam nas diagonais; três, uma em cima e duas embaixo. Nome com 13 px e nível com 12 px. A distância ao centro é o percentual: na borda 0%, no anel em volta do centro 50%. Os últimos 2% encaixam no centro.
 - Embaixo (ou em cima, nos losangos que apontam para cima) aparecem o nome e o nível com o percentual: “Avançado (25%)”.
 - Níveis: Desastre abaixo de 3%, Iniciante a partir de 3%, Intermediário 12%, Avançado 22%, Especialista 31%, Mestre 41%, Virtuoso 50%. O losango e o texto mudam de cor do cinza (Desastre) ao dourado (Virtuoso). Os anéis do fundo marcam onde cada nível começa.
 - Os percentuais são inteiros e sempre somam 100. Nenhuma categoria passa de 50%.
 - Arrastar uma categoria para o centro tira dos outros em proporção ao que cada um tem, poupando quem já está em Virtuoso enquanto houver de onde tirar. Assim, levar duas categorias ao centro deixa as duas em Virtuoso e todas as demais em Desastre. Afastar uma categoria devolve o que ela perde aos outros, em proporção, sem passar de 50% (o que sobra vai por igual para quem tem 0%). O arraste é calculado a partir dos valores do início do arraste: voltar ao ponto de partida restaura todos.
 - Teclado: cada losango é um controle deslizante; setas sobem ou descem 1%, Page Up/Down 5%, Home 0%, End 50%.
-- A primeira vez começa dividido por igual (25% em quatro; 34/33/33 em três), com a raça do visual atual.
-- Instrumentos e Armas por enquanto só ficam guardados e aparecem na tela; ainda não mudam o jogo.
+- A primeira vez começa com a raça do visual atual e a Especialidade de fábrica da classe dela.
+- Armas por enquanto só ficam guardadas e aparecem na tela; ainda não mudam o jogo.
+
+## Destreza nos instrumentos
+
+`lib/pigchicken/instrument-skill.ts`; aplicada em `lib/pigchicken/combat.ts` (`setInstrumentDex`, `def()`, `detuneNow`, o teste de Atirar). A categoria do instrumento na mão (pela tabela de `shotClass` em `souls.ts`: sopros, cordas, teclas, percussão) dá o nível dele. Em **Avançado** o instrumento toca exatamente como está configurado; antes da primeira escolha confirmada, também. Os números são multiplicadores sobre os do instrumento (com a postura de dinâmica já aplicada):
+
+| Nível | Notas por segundo | Velocidade | Alcance | Dano (e explosão) | Espalhamento | Recarga e carga | Espera do golpe | Duração do golpe | Dano do golpe | Desafinação | Falha |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Desastre | 0,6 | 0,75 | 0,7 | 0,55 | 2,5 | 1,6 | 1,8 | 1,5 | 0,6 | até 0,7 semitom | 25% |
+| Iniciante | 0,75 | 0,85 | 0,82 | 0,72 | 1,7 | 1,3 | 1,4 | 1,25 | 0,78 | até 0,3 | 8% |
+| Intermediário | 0,9 | 0,93 | 0,92 | 0,88 | 1,25 | 1,12 | 1,15 | 1,1 | 0,9 | até 0,1 | — |
+| Avançado | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | — | — |
+| Especialista | 1,08 | 1,05 | 1,05 | 1,1 | 0,9 | 0,92 | 0,92 | 0,95 | 1,08 | — | — |
+| Mestre | 1,16 | 1,1 | 1,1 | 1,2 | 0,8 | 0,85 | 0,85 | 0,9 | 1,16 | — | — |
+| Virtuoso | 1,25 | 1,15 | 1,15 | 1,3 | 0,65 | 0,75 | 0,75 | 0,85 | 1,25 | — | — |
+
+- **Desafinação**: as notas vagueiam devagar para cima e para baixo, até o máximo do nível, numa curva própria de cada player (soma de três senos). Vale para todas as notas do instrumento, inclusive as sustentadas, somada à desafinação de fábrica e à das almas.
+- **Falha**: cada aperto de Atirar tem essa chance de não sair. O instrumento solta um guincho seco e não responde por 0,35 s (como a bicada de uma alma).
+- Vale para o Player 1 (`p1`) no Pátio, local e online (cada navegador simula os próprios tiros). Os outros players locais e os bots tocam como configurado. Notas rebatidas (`rebate`) não têm categoria e não mudam.
 
 ## Influência das Habilidades no boneco
 
