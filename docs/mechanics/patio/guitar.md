@@ -75,6 +75,17 @@ Tabela de estados do Violão no padrão do jogo ([stance-dynamics.md](stance-dyn
 - **Prioridades e exceções:** o Dedilhado não vale com Nota sustentada no clique, no pizzicato do violino nem em Tiro instantâneo; neles as notas saem juntas como antes. Com No ritmo ligado, a primeira nota espera a próxima semicolcheia (dentro da janela do item) e as outras seguem dela. Notas já agendadas continuam saindo mesmo que ela mude de estado ou solte Correr no meio; o intervalo é decidido no aperto.
 - **Nota sustentada no clique:** ligada por padrão desde 19/12; ver **Nota única** acima. Com mais de uma nota simultânea (agachado, chocando, no ar), o acorde inteiro fica soando enquanto Atirar está segurado.
 
+### Som gravado: violão de nylon
+
+(19/12, v2.35.0) O Som Violão (voz `guitar`) toca gravações de um violão clássico de nylon no lugar do som sintetizado: o banco inteiro do “Spanish classical guitar” do FreePats (CC0), 48 notas de Sol1 a Dó6, em `public/samples/chicken-nylon-v1` (`nylon-<nota MIDI>`, preparadas por `scripts/prepare-nylon-recordings.py`; números em `lib/pigchicken/guitar-samples.ts`). As notas que a fonte não tem (Fá♯2, Sol♯2, Lá♯2, Dó♯3, Ré♯3) e as fora dela tocam a gravação mais próxima afinada (`nylonPick`; no empate, a de baixo), com a afinação medida de cada gravação corrigida.
+
+- **Nota tocada** (sem Nota sustentada): soa como foi gravada, com o decaimento natural, até três vezes a Duração da nota (pelo menos 0,8 s) ou até a gravação acabar (`nylonRing`), e então é abafada em ~0,1 s.
+- **Nota segurada** (Nota sustentada no clique, o padrão do Violão): soa com o decaimento natural enquanto Atirar está segurado e é abafada ao soltar. O tremolo, a ligadura e o Slide deslizam a afinação da gravação (`setPitch`).
+- **Ligadura:** a nota ligada entra um pouco depois do ataque da gravação, com fade-in curto, sem o toque da corda.
+- **Força:** mais fraca é mais baixa e um pouco mais escura (passa-baixa que fecha com a força).
+- **Carregamento:** os arquivos são buscados na primeira nota ou quando o Violão está na asa (`preloadGuitar`, chamado por `parquinho.tsx`); até ficarem prontos, ou se não carregarem, toca a voz sintetizada de antes. Código em `lib/pigchicken/guitar-play.ts`, ligado em `playNote` de `synth.ts`.
+- Vale para todo instrumento com o Som Violão, em todo modo, player local e para as notas dos outros jogadores no online. Não conferido aqui em aparelho físico (timbre e volume ao lado dos outros instrumentos).
+
 ### Recarga: cordas abafadas no ritmo
 
 (19/12) O Violão recarrega uma nota por vez (60 notas, 0,2 s cada, herdado da Escopeta). Antes cada nota recarregada tocava a mesma nota do violão; agora, enquanto ele recarrega, saem batidas nas cordas abafadas (a mão segurando as cordas, como num rasgueado espanhol) nas semicolcheias do relógio da zona, num padrão de dois tempos: tapa no tempo, uma batida fantasma três semicolcheias depois, a batida abafada no tempo seguinte e outra fantasma logo antes do próximo tapa (`MUTE_PATTERN`, `muteStroke` em `lib/pigchicken/guitar-mute.ts`). A primeira semicolcheia da recarga sempre soa (uma fantasma onde o padrão pausa), para a recarga ser ouvida na hora. As batidas seguem o andamento da zona, não as notas recarregadas: atirar com algo carregado para a recarga e as batidas. A recarga por cartucho e o “fim da recarga” não tocam mais nota no Violão.

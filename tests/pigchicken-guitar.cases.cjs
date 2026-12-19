@@ -553,6 +553,29 @@ test('the Slide on the Violão: a bottleneck along the string, another string pl
   assert.equal(held.length, 2, 'another string: a new note')
 })
 
+test('the recorded Violão: every note of the nylon bank, the nearest recording tuned to the note, its files on disk', () => {
+  const fs = require('node:fs'), path = require('node:path')
+  const N = loadTs('lib/pigchicken/guitar-samples.ts'), ROOT = path.resolve(__dirname, '..')
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/samples/chicken-nylon-v1/manifest.json'), 'utf8'))
+  assert.equal(manifest.license, 'CC0-1.0')
+  assert.equal(N.NYLON_NOTES.length, 48)
+  assert.deepEqual(N.NYLON_NOTES.map(n => [n.midi, n.cents]), manifest.notes.map(n => [n.midi, n.cents]), 'the same numbers as the manifest')
+  for (const n of N.NYLON_NOTES) {
+    assert.ok(Math.abs(n.cents) < 30, `${n.midi}: ${n.cents}`)
+    for (const ext of ['ogg', 'm4a']) assert.ok(fs.statSync(path.join(ROOT, 'public/samples', `${N.nylonFile(n)}.${ext}`)).size > 1000, `${n.midi}.${ext}`)
+  }
+  // the standard tuning's open strings all have their own recording; a missing note takes its neighbour, tuned
+  for (const m of [40, 45, 50, 55, 59, 64]) assert.equal(N.nylonPick(m).note.midi, m)
+  const e2 = N.NYLON_NOTES.find(n => n.midi === 40)
+  near(N.nylonPick(40).detune, -e2.cents)
+  assert.equal(N.nylonPick(42).note.midi, 41, 'F#2: the F2 under it (a tie goes to the lower)')
+  near(N.nylonPick(42).detune, 100 - N.NYLON_NOTES.find(n => n.midi === 41).cents)
+  assert.equal(N.nylonPick(20).note.midi, 31, 'under the bank: its lowest')
+  assert.equal(N.nylonPick(96).note.midi, 84)
+  near(N.nylonRing(0.5), 1.5)
+  near(N.nylonRing(0), 0.8)
+})
+
 // the reload: strokes on muted strings in rhythm (lib/pigchicken/guitar-mute.ts), Recarregar turning the arpeggiator
 test('the Violão reloads with muted strokes on the zone\'s sixteenths, not with notes; Recarregar turns its arpeggiator', () => {
   const M = loadTs('lib/pigchicken/guitar-mute.ts')

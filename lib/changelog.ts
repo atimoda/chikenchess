@@ -89,6 +89,7 @@ const RECENT = [
         'No Violão, a nota soa enquanto Atirar está segurado e para ao soltar. Mexer a mira de lado na mesma casa (atravessando a corda) faz um tremolo de até 1 semitom, para cima na direção da corda mais aguda e para baixo na da mais grave; outra casa na mesma corda sai ligada, outra corda é um ataque novo.',
         'No Violão, o Slide funciona como um bottleneck: a nota acompanha a mira ao longo da corda sem trastes e só troca de nota ao passar para a corda vizinha.',
         'Nova opção Notas da escala ressaltadas (Itens → Música, com Notas cromáticas ligadas; padrão ligada) no Violão, Harpejji, Piano de cauda e Cordas soltas: destaca as notas da escala da zona no desenho do instrumento, sem mudar nenhuma nota. Desligada, todas as notas aparecem iguais.',
+        'O Violão agora soa como um violão de nylon gravado de verdade (todas as notas, com o decaimento natural da corda), no lugar do som sintetizado.',
         'O Violão recarrega com batidas nas cordas abafadas no ritmo da música, gravadas de um violão de verdade, no lugar da mesma nota repetida.',
         'O som de tomar fôlego dos instrumentos de sopro ficou 70% mais baixo.',
         'O sopro que sai junto com as notas das flautas e dos outros sopros sintetizados também ficou 70% mais baixo.',
