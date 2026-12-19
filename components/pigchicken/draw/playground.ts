@@ -7,6 +7,7 @@ import {
   swingGeometry, swingSeatPose, type Box, type PlaygroundPalette,
 } from "@/lib/pigchicken/playground"
 import { monkeysSeen, seesawsSeen, slidesSeen, swingsSeen } from "@/lib/pigchicken/playground-store"
+import { drawStarFlyersBack, drawStarFlyersFront, starFlyersInFront } from "./starflyer"
 import type { ViewRect } from "@/lib/pigchicken/viewport"
 import { swingHints } from "../playground-play"
 import { roundRect } from "./hud"
@@ -270,6 +271,7 @@ function drawMonkeyBars(ctx: Ctx, camX: number, b: Box, style: "bridge" | "arch"
 
 /** Behind the characters: frames, rear legs/chains, seesaw plank, slide bed, and Trepa-trepa. */
 export function drawPlaygroundBack(ctx: Ctx, camX: number, view: ViewRect) {
+  drawStarFlyersBack(ctx, camX, view)
   for (const m of monkeysSeen()) {
     if (!vis(m.box, view, 80)) continue
     drawMonkeyBars(ctx, camX, m.box, m.box.params.style, PLAYGROUND_PALETTES[m.box.params.color], m.jolt, m.phase)
@@ -305,6 +307,7 @@ export function drawPlaygroundBack(ctx: Ctx, camX: number, view: ViewRect) {
 
 /** In front of the characters: near A-frame legs, near chains, near slide rim, seesaw pivot cap, and Usar key badge. */
 export function drawPlaygroundFront(ctx: Ctx, camX: number, view: ViewRect) {
+  drawStarFlyersFront(ctx, camX, view)
   for (const sl of slidesSeen()) {
     if (!vis(sl, view, 80)) continue
     drawSlide(ctx, camX, sl, sl.params.flip, PLAYGROUND_PALETTES[sl.params.color], true)
@@ -358,7 +361,8 @@ export function drawPlaygroundFront(ctx: Ctx, camX: number, view: ViewRect) {
 }
 
 export function playgroundInFront(camX: number, view: ViewRect) {
-  return swingsSeen().some(s => vis(s.box, view)) ||
+  return starFlyersInFront(camX, view) ||
+    swingsSeen().some(s => vis(s.box, view)) ||
     seesawsSeen().some(s => vis(s.box, view, 80)) ||
     slidesSeen().some(s => vis(s, view, 80))
 }

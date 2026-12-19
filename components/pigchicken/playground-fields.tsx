@@ -9,6 +9,10 @@ import {
   type MonkeyBarsParams, type MonkeyBarsStyle, type PlaygroundColor, type SeesawParams, type SlideParams,
   type SwingParams,
 } from "@/lib/pigchicken/playground"
+import {
+  STARFLYER_DEFAULTS, STARFLYER_MODES, STARFLYER_RANGES, STARFLYER_THEMES,
+  type StarFlyerMode, type StarFlyerNumber, type StarFlyerParams, type StarFlyerTheme,
+} from "@/lib/pigchicken/starflyer"
 import { useT } from "@/lib/i18n"
 
 const SELECT = "h-9 rounded-md border border-white/15 bg-[#0b110e] px-2"
@@ -192,6 +196,98 @@ export function MonkeyBarsThumb() {
         </g>
       ))}
       <line x1="20" y1="23" x2="44" y2="23" stroke="#d6453a" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function StarFlyerFields({
+  flyer, onChange, onEnd,
+}: {
+  flyer: StarFlyerParams
+  onChange: (flyer: StarFlyerParams, step?: string) => void
+  onEnd?: () => void
+}) {
+  const t = useT()
+  const range = (k: StarFlyerNumber, label: string, hint: string, fmt: (v: number) => string) => {
+    const r = STARFLYER_RANGES[k], v = flyer[k]
+    return (
+      <PatioRange
+        key={k}
+        label={label}
+        hint={hint}
+        min={r.min}
+        max={r.max}
+        step={r.step}
+        value={v}
+        display={fmt(v)}
+        changed={v !== STARFLYER_DEFAULTS[k]}
+        onEnd={onEnd}
+        onReset={() => onChange({ ...flyer, [k]: STARFLYER_DEFAULTS[k] })}
+        onChange={x => onChange({ ...flyer, [k]: x }, `starflyer-${k}`)}
+      />
+    )
+  }
+  return (
+    <div className="grid gap-field">
+      <label className="grid gap-1">
+        <span>{t("Modo")}</span>
+        <StepSelect
+          aria-label={t("Modo")}
+          value={flyer.mode}
+          onChange={e => onChange({ ...flyer, mode: e.target.value as StarFlyerMode })}
+          className={SELECT}
+        >
+          {(Object.keys(STARFLYER_MODES) as StarFlyerMode[]).map(k => (
+            <option key={k} value={k}>{t(STARFLYER_MODES[k])}</option>
+          ))}
+        </StepSelect>
+      </label>
+      <label className="grid gap-1">
+        <span>{t("Tema")}</span>
+        <StepSelect
+          aria-label={t("Tema")}
+          value={flyer.theme}
+          onChange={e => onChange({ ...flyer, theme: e.target.value as StarFlyerTheme })}
+          className={SELECT}
+        >
+          {(Object.keys(STARFLYER_THEMES) as StarFlyerTheme[]).map(k => (
+            <option key={k} value={k}>{t(STARFLYER_THEMES[k])}</option>
+          ))}
+        </StepSelect>
+      </label>
+      {range("pairs", t("Cadeiras duplas"), t("Quantidade de balanços duplos ao redor da coroa (2 lugares cada)."), v => `${v} (${v * 2})`)}
+      {range("spinSpeed", t("Velocidade do giro"), t("Velocidade angular do passeio (no Manual, Shift acelera 1,65×)."), v => `${v} °/s`)}
+      {range("climbSpeed", t("Velocidade de subida"), t("Rapidez com que a coroa sobe e desce pela torre."), v => `${v} px/s`)}
+      {flyer.mode === "auto" && range("boardDelay", t("Espera de embarque"), t("Segundos aguardando mais jogadores após o primeiro sentar."), v => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`)}
+      {flyer.mode !== "manual" && range("topTime", t("Tempo no topo"), t("Quanto tempo a coroa gira no alto antes de descer."), v => `${v} s`)}
+      {flyer.mode !== "manual" && range("riderInfluence", t("Influência dos passageiros"), t("Percentual de boost/freio que cada passageiro exerce no giro segurando esquerda/direita ou Shift."), v => `${v}%`)}
+      {flyer.mode === "manual" && range("manualResponse", t("Resposta manual"), t("Quão rápida ou brusca é a aceleração, frenagem e inversão de sentido no modo Manual."), v => `${v}%`)}
+      <div className="mt-1 border-t border-white/10 pt-2 text-[11px] font-medium uppercase tracking-wider text-white/55">
+        {t("Câmera no brinquedo")}
+      </div>
+      {range("cameraZoomOut", t("Zoom-out na altura"), t("Quanto a câmera afasta suavemente conforme a coroa sobe."), v => `${v}%`)}
+      {range("cameraFollowChair", t("Acompanhar a cadeira"), t("0% mantém a câmera centrada na torre; 100% acompanha todo o giro lateral."), v => `${v}%`)}
+      {range("cameraLookDown", t("Vista panorâmica"), t("Desloca a câmera para baixo no topo para mostrar mais do Pátio lá embaixo."), v => `${v} px`)}
+      {range("cameraSmooth", t("Suavidade da câmera"), t("Tempo de transição do efeito de câmera ao subir, descer ou sair."), v => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`)}
+    </div>
+  )
+}
+
+export function StarFlyerThumb() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 44 52" className="h-10 w-10">
+      <circle cx="22" cy="5.5" r="3" fill="#fff0a6" />
+      <polygon points="19.5,10 24.5,10 26.5,46 17.5,46" fill="#f3efe6" stroke="#a9a295" strokeWidth="1" />
+      <polygon points="10,19 34,19 25,13 19,13" fill="#a81c28" stroke="#f2c14e" strokeWidth="1" />
+      <line x1="12" y1="19" x2="4" y2="31" stroke="#d5dde6" strokeWidth="1.2" />
+      <line x1="16" y1="19" x2="12" y2="33" stroke="#d5dde6" strokeWidth="1.2" />
+      <line x1="28" y1="19" x2="32" y2="33" stroke="#d5dde6" strokeWidth="1.2" />
+      <line x1="32" y1="19" x2="40" y2="31" stroke="#d5dde6" strokeWidth="1.2" />
+      <rect x="2" y="30" width="5" height="3" rx="1" fill="#b92230" />
+      <rect x="10" y="32" width="5" height="3" rx="1" fill="#b92230" />
+      <rect x="29" y="32" width="5" height="3" rx="1" fill="#b92230" />
+      <rect x="37" y="30" width="5" height="3" rx="1" fill="#b92230" />
+      <rect x="10" y="45" width="24" height="5" rx="1" fill="#a81c28" stroke="#f2c14e" strokeWidth="1" />
     </svg>
   )
 }

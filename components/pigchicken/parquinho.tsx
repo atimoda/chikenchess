@@ -90,6 +90,7 @@ import { setTractors } from "@/lib/pigchicken/tractor-store"
 import { bindPlaygroundPlay } from "./playground-play"
 import { drawPlaygroundBack, drawPlaygroundFront, playgroundInFront } from "./draw/playground"
 import { defaultMonkeyBars, defaultSeesaw, defaultSlide, defaultSwing } from "@/lib/pigchicken/playground"
+import { defaultStarFlyer } from "@/lib/pigchicken/starflyer"
 import { setPlaygroundElements } from "@/lib/pigchicken/playground-store"
 import { bindSoulMatchPlay } from "./soul-match-play"
 import { drawMatchHud, drawSoulMatch, drawTeamMark } from "./draw/soul-match"
@@ -866,7 +867,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // the other local players sitting at a Bateria
     const extraKit = new Set<string>()
     // viewZoom belongs to the exterior and travels to the next Pátio. A dome visit keeps its own view.
-    let viewZoom = carryRef.current?.zoom ?? 1, zoom = viewZoom, forceFollow = false, panParked = false, panInterrupted = false, wasPanHeld = false, lastPlayer = { x: 0, y: 0 }, playerSeen = false
+    let viewZoom = carryRef.current?.zoom ?? 1, zoom = viewZoom, flyerZoom = 1, flyerLookDown = 0, forceFollow = false, panParked = false, panInterrupted = false, wasPanHeld = false, lastPlayer = { x: 0, y: 0 }, playerSeen = false
     let reloadPendingAt = 0, reloadPending = false, reloadFired = false
     // the zoom's limits this frame: the Pátio's range, never farther out than the whole Pátio on this screen
     let domeOffset = 0
@@ -883,7 +884,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     }
     const scopedViewZoom = () => domeView?.locked
       ? currentViewZoom()
-      : scopeZoom(currentViewZoom(), scopeDef, scopeK.get("p1") ?? 0, zoomWhole)
+      : Math.max(zoomWhole, Math.min(zoomHi, scopeZoom(currentViewZoom(), scopeDef, scopeK.get("p1") ?? 0, zoomWhole) * flyerZoom))
     let prev: Partial<Record<ChickenAction, boolean>> = {}
     const quickSwitch = newQuickSwitchRepeat(), groupSwitch = newGroupSwitchRepeat()
     // the other local players' actions in the last frame (presses are edges)
@@ -1182,6 +1183,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const groundScreen = st.height - groundHRef.current
       const sidePad = Math.min(edgePadRef.current, viewW * 0.35)
       const topPad = Math.min(edgePadRef.current, Math.max(LIMIT_BORDER, groundScreen * 0.4))
+      const flyerCam = playgroundPlay.camera("p1")
+      {
+        const kFlyer = 1 - Math.exp(-dt / Math.max(0.1, flyerCam?.smooth ?? 1.2))
+        flyerZoom += ((flyerCam?.zoomMult ?? 1) - flyerZoom) * kFlyer
+        if (!flyerCam && Math.abs(flyerZoom - 1) < 0.001) flyerZoom = 1
+        flyerLookDown += ((flyerCam?.lookDown ?? 0) - flyerLookDown) * kFlyer
+        if (!flyerCam && Math.abs(flyerLookDown) < 0.5) flyerLookDown = 0
+      }
       {
         const range = zoomRangeRef.current ?? { min: PATIO_ZOOM.min, max: PATIO_ZOOM.max }
         const whole = wholeWorldZoom(Math.max(100, viewW - 2 * sidePad), Math.max(1, worldW - 2 * LIMIT_BORDER), Math.max(100, groundScreen - topPad), Math.max(1, WORLD_GROUND_Y - (topRef.current + LIMIT_BORDER)))
@@ -1216,6 +1225,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           seesaws: shown.filter(el => el.kind === "seesaw").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.seesaw ?? defaultSeesaw() })),
           slides: shown.filter(el => el.kind === "slide").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.slide ?? defaultSlide() })),
           monkeys: shown.filter(el => el.kind === "monkeybars").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.monkeybars ?? defaultMonkeyBars() })),
+          flyers: shown.filter(el => el.kind === "starflyer").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.starflyer ?? defaultStarFlyer() })),
         })
         // the Pátio's match (soul-match-store.ts): the first Gerenciador is the one that counts
         { const box = (el: LayoutElement) => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h }), manager = shown.find(el => el.kind === "matchmanager")
@@ -1342,6 +1352,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // at a Mesa de chickenchess with its board open: the table in the middle of the screen
       const chessFocus = manualView ? null : chessPlay.focus()
       if (chessFocus !== null) next = cameraStep(camX, { mode: 'follow', worldX: chessFocus, viewW, worldW, zoom, edgePad: sidePad, dt, deadband: 0, lag: 6, lead: 0 })
+      else if (!manualView && flyerCam) next = cameraStep(camX, { mode: 'follow', worldX: flyerCam.focusX, viewW, worldW, zoom, edgePad: sidePad, dt, deadband: 0, lag: 8, lead: 0 })
       const worldTop = topRef.current
       const viewCentreY = st.height / 2
       const zoomGround = viewCentreY + (groundScreen - viewCentreY) / zoom
@@ -1352,11 +1363,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // (sitting at a fixed instrument, it and its strings around her have to fit under the header)
       const seatAbove = p1Star ? FIXED_INSTRUMENTS.grandpiano.box.h + 20 : p1Seated && !p1Kit ? Math.max(HARP_BOX.h + 20, st.y - engine.getState().shoulder.y + SCALE_FAN_R * seatedFanSize(scaleSizeRef.current) * st.scale * 1.12 + 16) : 0
       // (up or down too, as far as her feet and her head stay on the screen where the camera would be without it)
-      let lift = 0
+      let lift = manualView ? 0 : -flyerLookDown
       if (lean.y && !manualView && !st.held) {
         const still = cameraYStep(oy, { worldY: st.y - oy, groundScreen: zoomGround, viewTop: zoomTop, ceilingScreen: zoomCeiling, dt: 1, lag: 1, top: worldTop, above: seatAbove })
         const feet = st.y - oy + still, bottom = viewCentreY + (st.height - viewCentreY) / zoom
-        lift = leanWithin(-lean.y, feet - 220 * st.scale - zoomTop - 24, bottom - 24 - feet)
+        lift += leanWithin(-lean.y, feet - 220 * st.scale - zoomTop - 24, bottom - 24 - feet)
       }
       let nextOy = manualView || (st.held && !recenter) ? oy : cameraYStep(oy, { worldY: st.y - oy, groundScreen: zoomGround, viewTop: zoomTop, ceilingScreen: zoomCeiling, dt: snapToPortal || recenter ? 1 : dt, lag: snapToPortal || recenter ? 1 : forceFollow ? 12 : S.lag, top: worldTop, above: seatAbove, lift })
       if (zoom > 1 && !manualView && !st.held) {

@@ -14,11 +14,15 @@ import {
   standingOnSwingSeat, swingGeometry, swingJumpVelocity, swingSeatPose,
 } from "@/lib/pigchicken/playground"
 import {
-  getOffSwing, getOnSwing, joltMonkeyBars, monkeysSeen, pumpSwing, seesawsSeen, slidesSeen,
-  stepPlayground, swingRiddenBy, swingsSeen,
+  starFlyerCameraTarget, starFlyerChairPose, starFlyerGeometry, starFlyerJumpVelocity,
+} from "@/lib/pigchicken/starflyer"
+import {
+  getOffStarFlyer, getOffSwing, getOnStarFlyer, getOnSwing, inputStarFlyer, joltMonkeyBars, monkeysSeen,
+  pumpSwing, seesawsSeen, slidesSeen, starFlyerRiddenBy, starFlyersSeen, stepPlayground, swingRiddenBy,
+  swingsSeen,
 } from "@/lib/pigchicken/playground-store"
 
-// Minimalist Usar hint shown above an interactive swing seat (`key` = bound Use key, `leave` = seated)
+// Minimalist Usar hint shown above an interactive swing or Star Flyer seat (`key` = bound Use key, `leave` = seated)
 export const swingHints = new Map<string, { x: number; y: number; key: string; leave: boolean }>()
 
 type WorldActor = {
@@ -281,12 +285,47 @@ export function bindPlaygroundPlay(o: {
         return
       }
 
+      // Riding an Around the World Star Flyer double chair
+      const flying = starFlyerRiddenBy(local)
+      if (flying) {
+        const g = starFlyerGeometry(flying.box)
+        const steer = (a.right ? 1 : 0) - (a.left ? 1 : 0)
+        const climb = (a.up ? 1 : 0) - (a.crouch ? 1 : 0)
+        inputStarFlyer(local, { steer, climb, boost: a.run })
+
+        if (a.jump && !was) {
+          const left = getOffStarFlyer(local)
+          if (left) {
+            const crownVy = -g.travelPx * left.heightVel
+            const pose = starFlyerChairPose(g, left.box.params.pairs, left.pairIndex, left.height, left.spin, left.omega, left.flare, crownVy)
+            const v = starFlyerJumpVelocity(pose, left.omega)
+            eng.setGame({ seat: null })
+            eng.launch(v.vx, v.vy)
+          }
+          take()
+          return
+        }
+        if (input.grab) {
+          const left = getOffStarFlyer(local)
+          if (left) {
+            const crownVy = -g.travelPx * left.heightVel
+            const pose = starFlyerChairPose(g, left.box.params.pairs, left.pairIndex, left.height, left.spin, left.omega, left.flare, crownVy)
+            eng.setGame({ seat: null })
+            eng.launch(pose.vx * 0.35, Math.min(-60, pose.vy * 0.35))
+          }
+          take()
+          return
+        }
+        take()
+        return
+      }
+
       if (o.editing()) return
       const b = actorOf(local, eng)
       if (b.state === 'seat') return
 
-      // Find nearest free swing seat within reach
-      let best: { id: string; index: number; dist: number; cx: number; cy: number } | null = null
+      // Find nearest free swing seat or Star Flyer double-chair slot within reach
+      let best: { kind: 'swing' | 'flyer'; id: string; index: number; dist: number; cx: number; cy: number } | null = null
       for (const sw of swingsSeen()) {
         const g = swingGeometry(sw.box, sw.box.params.count)
         sw.seats.forEach((seat, idx) => {
@@ -294,26 +333,63 @@ export function bindPlaygroundPlay(o: {
           const pose = swingSeatPose(g.pivots[idx], g.barY, g.rope, g.seatHalf, seat.angle, seat.omega)
           if (!pose.upright || !nearSwingSeat(pose.cx, pose.cy, g.seatHalf, b)) return
           const d = Math.hypot(b.x - pose.cx, b.y - pose.cy)
-          if (!best || d < best.dist) best = { id: sw.box.id, index: idx, dist: d, cx: pose.cx, cy: pose.cy }
+          if (!best || d < best.dist) best = { kind: 'swing', id: sw.box.id, index: idx, dist: d, cx: pose.cx, cy: pose.cy }
         })
       }
+      for (const sf of starFlyersSeen()) {
+        const g = starFlyerGeometry(sf.box)
+        const pairs = sf.box.params.pairs
+        for (let pairIdx = 0; pairIdx < pairs; pairIdx++) {
+          const s0 = pairIdx * 2, s1 = s0 + 1
+          const freeSlot = !sf.run.riders[s0] ? s0 : !sf.run.riders[s1] ? s1 : -1
+          if (freeSlot < 0) continue
+          const pose = starFlyerChairPose(g, pairs, pairIdx, sf.run.height, sf.run.spin, sf.run.omega, sf.run.flare)
+          const d = Math.hypot(b.x - pose.chairX, b.y - pose.chairY)
+          if (d > 64) continue
+          // Slight preference for front-facing chairs when several overlap near the boarding deck
+          const score = d - (pose.inFront ? 8 : 0)
+          if (!best || score < best.dist) {
+            best = { kind: 'flyer', id: sf.box.id, index: freeSlot, dist: score, cx: pose.chairX, cy: pose.chairY }
+          }
+        }
+      }
       if (!best) return
-      const pick = best as { id: string; index: number; dist: number; cx: number; cy: number }
-      const hk = `${pick.id}:${pick.index}`
+      const pick = best as { kind: 'swing' | 'flyer'; id: string; index: number; dist: number; cx: number; cy: number }
+      const hk = `${pick.kind}:${pick.id}:${pick.index}`
       if (!swingHints.has(hk)) swingHints.set(hk, { x: pick.cx, y: pick.cy - 44, key, leave: false })
       if (input.grab) {
-        getOnSwing(pick.id, pick.index, local, eng.getMotionState().face < 0 ? -1 : 1)
+        if (pick.kind === 'swing') getOnSwing(pick.id, pick.index, local, eng.getMotionState().face < 0 ? -1 : 1)
+        else getOnStarFlyer(pick.id, pick.index, local)
         take()
       }
     },
 
-    /** Seat pose for a local player sitting on a swing (world feet + tilt rotation; null if not). */
+    /** Seat pose for a local player sitting on a swing or Star Flyer (world feet + tilt rotation; null if not). */
     seat(local: string): { x: number; y: number; face: number; rot: number; keepJump: boolean } | null {
       const r = swingRiddenBy(local)
-      if (!r) return null
-      const g = swingGeometry(r.box, r.box.params.count)
-      const pose = swingSeatPose(g.pivots[r.index], g.barY, g.rope, g.seatHalf, r.seat.angle, r.seat.omega)
-      return { x: pose.footX, y: pose.footY, face: r.seat.face, rot: pose.rot, keepJump: true }
+      if (r) {
+        const g = swingGeometry(r.box, r.box.params.count)
+        const pose = swingSeatPose(g.pivots[r.index], g.barY, g.rope, g.seatHalf, r.seat.angle, r.seat.omega)
+        return { x: pose.footX, y: pose.footY, face: r.seat.face, rot: pose.rot, keepJump: true }
+      }
+      const f = starFlyerRiddenBy(local)
+      if (f) {
+        const g = starFlyerGeometry(f.box)
+        const crownVy = -g.travelPx * f.run.heightVel
+        const pose = starFlyerChairPose(g, f.box.params.pairs, f.pairIndex, f.run.height, f.run.spin, f.run.omega, f.run.flare, crownVy)
+        const slot = pose.slots[f.slot]
+        return { x: slot.x, y: slot.y, face: slot.face, rot: pose.rot, keepJump: true }
+      }
+      return null
+    },
+
+    /** Scenic camera effect targets while riding a Star Flyer (null when not riding one). */
+    camera(local: string): { zoomMult: number; focusX: number; lookDown: number; smooth: number } | null {
+      const f = starFlyerRiddenBy(local)
+      if (!f) return null
+      const g = starFlyerGeometry(f.box)
+      const pose = starFlyerChairPose(g, f.box.params.pairs, f.pairIndex, f.run.height, f.run.spin, f.run.omega, f.run.flare)
+      return starFlyerCameraTarget(f.box.params, g, f.run.height, f.run.omega, pose.chairX)
     },
   }
 }

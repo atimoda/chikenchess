@@ -7,9 +7,9 @@
 // components/pigchicken/playground-play.ts, and canvas rendering in components/pigchicken/draw/playground.ts.
 import { msg } from '../i18n'
 
-export type PlaygroundKind = 'swing' | 'seesaw' | 'slide' | 'monkeybars'
+export type PlaygroundKind = 'swing' | 'seesaw' | 'slide' | 'monkeybars' | 'starflyer'
 export const isPlaygroundElement = (kind: string): kind is PlaygroundKind =>
-  kind === 'swing' || kind === 'seesaw' || kind === 'slide' || kind === 'monkeybars'
+  kind === 'swing' || kind === 'seesaw' || kind === 'slide' || kind === 'monkeybars' || kind === 'starflyer'
 
 export type PlaygroundColor = 'classic' | 'ocean' | 'meadow'
 export const PLAYGROUND_COLORS: Record<PlaygroundColor, string> = {
