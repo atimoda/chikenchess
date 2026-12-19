@@ -63,6 +63,15 @@ export function frameFor(frames: BodyFrames, cls: FrameClass, pose: FramePose): 
 export function effectiveFrames(frames: BodyFrames) {
   return Object.fromEntries(FRAME_CLASSES.map(c => [c, { ...frameFor(frames, c, 'stand'), poses: Object.fromEntries(FRAME_POSES.filter(p => p !== 'stand').map(p => [p, frameFor(frames, c, p)])) }]))
 }
+/** effectiveFrames' frames back as saved: a pose with the standing frame takes it (no frame of its own). */
+export function compactFrames(frames: BodyFrames): BodyFrames {
+  const same = (a: BodyFrame, b: BodyFrame) => FRAME_KEYS.every(({ key }) => a[key] === b[key])
+  return Object.fromEntries(FRAME_CLASSES.map(c => {
+    const { poses, ...stand } = frames[c]
+    const own = Object.fromEntries(Object.entries(poses ?? {}).filter(([, f]) => f && !same(f, stand)))
+    return [c, Object.keys(own).length ? { ...stand, poses: own } : stand]
+  })) as BodyFrames
+}
 /** The same frames with `cls`'s `pose` set to `f` (or, null, back to the standing one). */
 export function withFrame(frames: BodyFrames, cls: FrameClass, pose: FramePose, f: BodyFrame | null): BodyFrames {
   const c = frames[cls]

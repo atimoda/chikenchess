@@ -245,6 +245,35 @@ test('Salvar no game lists what changes: leaf by leaf, arrays whole, and nothing
   assert.deepEqual(diffValues(itemsDefaultsFile(itemsOver(now)), next).map(c => c.path.join('.')), ['bat.gripX'])
 })
 
+// the confirmation's checkboxes: only the ticked changes are written, the rest stays as the game has it
+test('Salvar no game with some changes left out writes only the ticked ones', () => {
+  const { diffValues, applyChanges } = loadTs('lib/admin/save-diff.ts')
+  const before = { a: 1, b: { c: [1, 2], d: true }, gone: 5 }
+  const after = { a: 2, b: { c: [1, 3], d: true }, e: { f: 'x' } }
+  const ch = diffValues(before, after)
+  assert.deepEqual(applyChanges(before, ch), after)
+  assert.deepEqual(applyChanges(before, []), before)
+  const some = ch.filter(c => c.label !== 'a')
+  assert.deepEqual(applyChanges(before, some), { a: 1, b: { c: [1, 3], d: true }, e: { f: 'x' } })
+  assert.deepEqual(before, { a: 1, b: { c: [1, 2], d: true }, gone: 5 }, 'the base is not touched')
+  // Personagem: a hit-area pose left as the standing one keeps following it
+  const cfg = loadTs('lib/chicken/config.ts'), frames = loadTs('lib/chicken/body-frame.ts')
+  const saved = cfg.defaultChickenConfig()
+  const seen = c => { const n = cfg.normalizeChickenConfig(c); return { ...n, frames: frames.effectiveFrames(n.frames) } }
+  const draft = cfg.normalizeChickenConfig(saved)
+  draft.frames.pig.w = 120
+  draft.frames.ken.poses = { air: { ...draft.frames.ken, poses: undefined, h: 150 } }
+  delete draft.frames.ken.poses.air.poses
+  const changes = diffValues(seen(saved), seen(draft))
+  const onlyKen = changes.filter(c => c.path[1] === 'ken')
+  assert.ok(onlyKen.length && onlyKen.length < changes.length)
+  const partial = cfg.partialChickenConfig(seen(saved), onlyKen)
+  assert.equal(partial.frames.pig.w, saved.frames.pig.w)
+  assert.equal(partial.frames.pig.poses, undefined)
+  assert.equal(partial.frames.ken.poses.air.h, 150)
+  assert.deepEqual(Object.keys(partial.frames.ken.poses), ['air'])
+})
+
 // Reverter para o padrão (every panel with Salvar no game): after it, Salvar no game has nothing to write, whatever
 // the panel had. A field added to a panel without its revert breaks one of these.
 test('reverter para o padrão: each panel goes back to exactly what its Salvar no game compares with', () => {
