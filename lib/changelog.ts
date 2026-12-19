@@ -5,6 +5,19 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
+    version: '2.35.0',
+    date: '19/12/2026',
+    title: 'Seleção de personagem no portal do globo',
+    groups: [
+      { title: 'Globo · Portal', items: [
+        'Ao entrar no portal do globo, abre a seleção de personagem antes do Pátio: Classe (Chi, Pig, Ken ou Humano), Raça e Especialidade. Jogar segue para o Pátio com o boneco escolhido; Voltar devolve o boneco ao portal.',
+        'Os bonecos ainda não desbloqueados aparecem cinzas e não podem ser escolhidos.',
+        'Em Especialidade, arraste cada categoria de instrumentos, armas e habilidades em direção ao centro para dar a ela mais Destreza. Cada diagrama divide 100%: no centro a categoria fica Virtuoso (50%) e as outras perdem em proporção. Com duas no centro, todas as demais ficam em Desastre.',
+        'As habilidades mudam o boneco a partir da classe: um Tank fica maior, com mais vida e mais pesado, porém mais lento; um Healer tem menos vida e se recupera mais rápido; um Fragger é mais rápido e mais frágil; um Crowd Control é mais difícil de empurrar e tem pulos e investidas mais fortes. Vale no globo, no Pátio e no online.',
+      ] },
+    ],
+  },
+  {
     version: '2.34.0',
     date: '18/12/2026',
     title: 'Baião Relâmpago, zonas de música e defesa com instrumentos',
@@ -73,56 +86,6 @@ const RECENT = [
         'Use Gravar no Editor de Fantasma, controle o boneco no mapa e termine com Esc. A sequência volta escrita no painel. Escolha Item equipado para gravar e repetir uma demonstração de arma, instrumento ou utilitário.',
         'Use Testar ao lado de Gravar para ver o fantasma repetir o rascunho com o item equipado. Esc volta à ficha. Gravar passa os controles direto para o boneco, e Cima no pulo chocando agora aparece no próprio roteiro.',
         'No Texto e na Lousa, o fantasma agora demonstra o pulo chocando neutro, com Chocar mantido depois de soltar Pular. A altura acompanha os ajustes de movimento e a gravidade do local.',
-      ] },
-    ],
-  },
-  {
-    version: '2.32.0',
-    date: '16/12/2026',
-    title: 'Lobbies com observadores, partidas online contra bot, domos e tela dividida no Pátio, e gravação de vídeo local',
-    groups: [
-      { title: 'Lobby de ChickenChess', items: [
-        'Mais pessoas podem entrar no lobby. O anfitrião escolhe Brancas, Pretas ou Observador na lista e pode remover pessoas ou o bot.',
-        'Quem chega encontra uma vaga de jogo ou entra como observador. Se estiverem só o anfitrião e um bot, a primeira pessoa toma a vaga do bot.',
-        'Observadores acompanham o tabuleiro e podem ouvir a música da partida ao vivo, inclusive quando uma das vagas é do bot.',
-        'Na coluna do dado, o check verde indica quem está pronto. O anfitrião pode usar o X ali para remover o bot ou confirmar a remoção de outro jogador.',
-        'O anfitrião pode escolher o kit do bot. As primeiras opções são Aleatório e Igual ao seu, que vem selecionada ao inserir o bot.',
-      ] },
-      { title: 'Pátio · Câmera', items: [
-        'Até quatro jogadores locais compartilham a câmera quando estão próximos no mesmo ambiente. A tela separa os grupos quando se afastam ou ficam em interiores e exteriores diferentes, e volta a reuni-los quando podem compartilhar a vista. Desligue Tela dividida dinâmica em Ajustes para usar só a câmera do jogador 1.',
-        'O jogador que fica parado na sua parte da tela deixa de tremer quando o jogador 1 anda.',
-      ] },
-      { title: 'Pátio · Modo editor', items: [
-        'Monte domos geodésicos com uma ou duas portas redondas ou arredondadas em posições ajustáveis. Na prévia da frente, selecione as janelas para aplicar a segunda cor e transparência ou ajuste os ângulos pelos vértices.',
-        'Passe pela frente ou escale a borda do domo por fora. Use uma porta para entrar: a frente some, a câmera aplica o zoom definido no editor e a borda interna bloqueia a passagem sem virar o boneco de lado. Para sair, use uma das portas. Você pode mudar o zoom lá dentro ou travá-lo no valor do domo.',
-        'Os botões do submenu do Modo editor agora mostram apenas ícones (com ícone próprio de piano para Escalas) e o título do painel aberto aparece logo abaixo da barra de ícones; os cartões de Elementos e Itens ficam com fundo e borda transparentes e só aparecem no hover.',
-      ] },
-      { title: 'Movimento da galinha', items: [
-        'No pulo chocando, a galinha dobra as pernas na preparação e volta a abri-las bem esticadas por um instante no salto, no globo e no Pátio local ou online.',
-      ] },
-      { title: 'Pátio · Controles', items: [
-        'Dentro de um domo, a Jukebox e a Vitrola toca-discos mostram a tecla de Usar e abrem a biblioteca ao acioná-la.',
-        'Golpes desenhados curtos abrem pelo menos 60° por padrão. Ajuste o arco mínimo em Itens → Golpe.',
-        'A galinha mantém o lado para o qual estava olhando quando o mouse fica parado no centro do corpo.',
-        'Arremessar item agora também pode ser feito apertando o botão do scroll (botão do meio do mouse), listado na coluna Mouse do painel Controles junto das binds padrão existentes.',
-        'Corrigido o fantasma de Super pulo (Quadro de lousa e Texto), que agora prepara agachado e solta Pular mantendo Agachar para executar o super pulo.',
-        'No painel Personagem, Arremesso e Agarrar agora têm o checkbox “Habilidade ativada” por espécie (Chi, Pig, Ken, Hum e Kids), substituindo “Não arremessa” de Kids. Por padrão, Kids passam a arremessar e apenas o Pig começa com Agarrar desligado.',
-        'A força mínima padrão do arremesso aumentou ~20% (330 px/s) e a força inicial da carga em itens/instrumentos de lançamento (Granada, Pandeiro, Arco e Harpa de Lira) foi ajustada para a projeção já sair claramente na direção da mira e ir mais longe ao segurar.',
-      ] },
-      { title: 'Pátio · Parquinho', items: [
-        'Escorregador agora tem colisor completo na escadinha (rampa + cada degrau + hastes escaláveis) e no corrimão (pisável por cima e escalável/pendurável por baixo).',
-        'Cair do ar fazendo super-queda (segurando Chocar) sobre qualquer ponto da Gangorra ou do Balanço agora pousa sem atravessar e aumenta o peso/força proporcionalmente à altura da queda em relação ao centro e ao efeito alavanca — permitindo que bonecos leves derrubem e catapultem bonecos mais pesados.',
-        'Novo controle deslizante “Dureza” (0% a 100%, padrão 50%) no Editar do Balanço e da Gangorra para ajustar a resistência e a velocidade de aceleração — deixando o balanço mais solto ou exigindo mais embalos até dar um giro completo de 360°.',
-      ] },
-      { title: 'Pátio · Instrumentos e escalas', items: [
-        'Escalas Harpejji e Violão: cada célula dividida pela linha da corda agora tem duas notas iniciáveis (a base de um lado e +1 semitom — ou o próximo grau da escala com Notas cromáticas desligadas — do outro), com cada metade exibindo sua nota e contorno próprio. Com Nota sustentada no clique, arrastar de uma metade para a outra dentro da mesma célula faz slide contínuo nos dois sentidos (subindo ou descendo) sem disparar outra nota.',
-      ] },
-      { title: 'Gravação de vídeo', items: [
-        'Botão de gravar e parar (Rec/Stop com tempo decorrido) no cabeçalho de todos os modos (globo, partida, online, Criativo e Pátio), baixando o vídeo diretamente para o dispositivo ao encerrar.',
-        'No Pátio, as opções de gravação ficam em Ajustes → Gravação de vídeo. Nos demais modos, ficam em Preferências. Escolha qualidade, FPS, formato, áudio do jogo e microfone.',
-        'Qualidade Baixa também limita a resolução capturada a 1280 × 720, e Média, a 1920 × 1080.',
-        'A gravação em formato Automático prioriza WebM, com MP4 como alternativa. Se um formato falhar ao iniciar, o navegador tenta o próximo disponível e salva o vídeo com a extensão correta.',
-        'No Chrome, a imagem gravada em MP4 continua em movimento quando a resolução da aba muda durante a captura.',
       ] },
     ],
   },

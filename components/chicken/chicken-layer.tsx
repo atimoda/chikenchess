@@ -6,6 +6,7 @@ import type { GhostSession } from "@/lib/pigchicken/ghost-recorder"
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { Gamepad2 } from "lucide-react"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
+import { pickRoles, subscribeCharacterPick } from "@/lib/chicken/character-pick"
 import { ChickFlock } from "./chick-flock"
 import { getChickenConfig, refreshChickenConfig, subscribeChickenConfig } from "@/lib/chicken/config"
 import { babyArt, defaultBabySkin, getBaby, setBaby, subscribeBaby, type BabyState } from "@/lib/chicken/baby"
@@ -206,6 +207,15 @@ export function ChickenLayer({ dropIn = true, onEngine, groundHeight = CHICKEN_G
     const offBaby = subscribeBaby(apply)
     const offLook = subscribeChickenConfig(() => { if (getBaby().on) apply(getBaby()) })
     return () => { offBaby(); offLook(); engine.setOnDown(null) }
+  }, [mother])
+
+  // the abilities chosen at the globe's portal (lib/chicken/character-pick.ts) bend her class's numbers, here and in the Pátio
+  useEffect(() => {
+    const engine = mother
+    if (!engine) return
+    const apply = () => engine.setRoles(pickRoles())
+    apply()
+    return subscribeCharacterPick(apply)
   }, [mother])
 
   const set = (action: ChickenAction, on: boolean) => (recording ? recording.engine : engineRef.current)?.setVirtual(action, on)

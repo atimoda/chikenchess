@@ -11,6 +11,8 @@ import { useGamePageScrollLock } from "@/hooks/use-game-page-scroll-lock"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { getBaby, subscribeBaby } from "@/lib/chicken/baby"
 import { withNetBaby } from "@/lib/chicken/net-baby"
+import { withNetRoles } from "@/lib/chicken/roles"
+import { pickRoles, subscribeCharacterPick, takePickedLook } from "@/lib/chicken/character-pick"
 import { variantClass } from "@/lib/chicken/beast-art"
 import Link from "next/link"
 import dynamic from "next/dynamic"
@@ -387,7 +389,9 @@ export function ChickenPatio() {
   const localCount = lobby ? localPlayers(lobby).length : 1
   // (Player 1 a Filhote: the others see her as one, with her skin and her music bar; lib/chicken/net-baby.ts)
   const babyKey = useSyncExternalStore(subscribeBaby, () => { const b = getBaby(); return b.on ? `${b.skin ?? ""}|${Math.round(b.bar * 100)}` : "" }, () => "")
-  const myLooks = useMemo(() => [withNetBaby(draft.look, babyKey ? getBaby() : null), ...others.map(p => p.look ?? null)] as (Record<string, string> | null)[], [draft.look, others, babyKey])
+  // (with the abilities chosen at the globe's portal, so the others see her size and health)
+  const myRoles = useSyncExternalStore(subscribeCharacterPick, () => pickRoles(), () => null)
+  const myLooks = useMemo(() => [withNetRoles(withNetBaby(draft.look, babyKey ? getBaby() : null), myRoles), ...others.map(p => p.look ?? null)] as (Record<string, string> | null)[], [draft.look, others, babyKey, myRoles])
   const myName = meName ?? "Player 1"
   const netJoin = useRef({ name: myName, chickens: localCount, looks: myLooks, patio })
   netJoin.current = { name: myName, chickens: localCount, looks: myLooks, patio }
@@ -775,7 +779,13 @@ export function ChickenPatio() {
   const patioChicken = patio?.layout.settings?.tuning?.chicken
   const chickenBase = useMemo(() => normalizeChickenConfig(deepOver(saved.config, patioChicken)), [saved, patioChicken])
   // (Lock: whoever may not edit the Pátio plays it with its values)
-  useEffect(() => { setDraft(normalizeChickenConfig(deepOver(chickenBase, tuningLocked() ? undefined : localTuning("chicken")))) }, [chickenBase, tuningVersion])
+  // (the race chosen at the globe's portal becomes Player 1's look once, as if picked in the Vestiário)
+  useEffect(() => {
+    const next = normalizeChickenConfig(deepOver(chickenBase, tuningLocked() ? undefined : localTuning("chicken")))
+    const picked = takePickedLook()
+    if (picked) { next.look = picked; keepLocalTuning("chicken", chickenBase, next) }
+    setDraft(next)
+  }, [chickenBase, tuningVersion])
 
   // the chickens on screen follow the draft while the pátio is open
   useEffect(() => { setChickenConfigPreview(draft) }, [draft])
