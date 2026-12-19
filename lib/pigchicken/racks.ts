@@ -1,4 +1,4 @@
-import { DEFAULT_ITEMS, type ItemId } from './items'
+import { DEFAULT_ITEMS, isMoney, type ItemId } from './items'
 
 // The Suporte de item's table (drawn in components/pigchicken/draw/world.ts): 76 wide, 56 from the floor to the top
 // of its board, which is 7 thick. Its item appears just under the board, so it falls between the legs onto the
@@ -29,5 +29,5 @@ export function rackRespawnDelay(item: ItemId, delay?: number) {
   if (typeof delay === 'number' && Number.isFinite(delay)) return Math.max(0, Math.min(RACK_DELAY_MAX, delay))
   // a Gaiola takes longer: one cage at a time is there to take, not a pile of them
   // (and Piks longer still: a rack of money pays again only now and then)
-  return item === 'piks' ? PIKS_RACK_DELAY : DEFAULT_ITEMS[item].consumable ? 0.1 : DEFAULT_ITEMS[item].cageSouls > 0 ? CAGE_RACK_DELAY : 2
+  return isMoney(item) ? PIKS_RACK_DELAY : DEFAULT_ITEMS[item].consumable ? 0.1 : DEFAULT_ITEMS[item].cageSouls > 0 ? CAGE_RACK_DELAY : 2
 }

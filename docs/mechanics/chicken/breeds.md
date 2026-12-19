@@ -38,10 +38,10 @@ Treze raças/skins da classe Galinha (nomes de exibição renomeados em 18/12; o
 ## Loja do Vestiário
 
 - Código: `lib/chicken/skin-shop.ts` (preços, `shopPrice`, o que foi comprado) e o popup em `components/chicken/chicken-vestiario.tsx`.
-- **Clicar** num cartão com $ abre uma telinha por cima do Vestiário com a foto, o nome, o preço em Piks e os botões **Cancelar** e **Desbloquear**. Cancelar, Esc ou um clique fora fecham sem mudar nada. Cartões bloqueados sem $ (Lendárias) continuam sendo vestidos ao clicar, para testar.
+- **Clicar** num cartão com $ abre uma telinha por cima do Vestiário com a foto, o nome, o preço em Piks, logo abaixo dele o saldo da carteira (“Na carteira: N Piks”, em vermelho quando não dá para pagar) e os botões **Cancelar** e **Desbloquear**. Cancelar, Esc ou um clique fora fecham sem mudar nada. Cartões bloqueados sem $ (Lendárias) continuam sendo vestidos ao clicar, para testar.
 - **Preço por peça:** Comum 50, Incomum 120, Rara 250, Épica 500 Piks. Lendária não se vende. Uma raça custa a soma das peças que ainda faltam (as já compradas não entram); se faltar uma peça Lendária, a raça não tem $.
-- **Desbloquear** libera as peças que faltavam e veste o item (a peça no visual atual, ou a raça inteira). A compra é por espaço: comprar as Pernas da Chi D'Angola não libera a Crista dela.
-- **Onde fica:** neste navegador (`localStorage`, `chickenchess:chicken-vest-bought:v1`), para todos os players locais. Ainda não há carteira salva: os Piks do saco do Pátio duram a sessão ([Piks](../patio/piks.md)), então Desbloquear não desconta Piks por enquanto.
+- **Desbloquear** libera as peças que faltavam e veste o item (a peça no visual atual, ou a raça inteira). A compra é por espaço: comprar as Pernas da Chi D'Angola não libera a Crista dela. Desde 19/12 (v2.35.0) desconta o preço da [carteira](../patio/piks.md#carteira-e-cofre-1912-v2350); sem saldo suficiente o botão fica apagado e não compra (antes liberava sem cobrar nada).
+- **Onde fica:** neste navegador (`localStorage`, `chickenchess:chicken-vest-bought:v1`), para todos os players locais. A carteira também é deste navegador; os Piks do saco do Pátio só entram nela ao voltar ao globo, então no Pátio a loja vende pelo que já está no Cofre.
 - **Tudo liberado (dev)** no rodapé continua liberando tudo sem comprar.
 - Ao virar **Kid**, o corpo escolhido determina o pintinho inicial. A Sedosa, a Chi Tech e a Chigzhel usam Creme, a Chiridescense usa Prata, a Polonesa, a Ayam Cemani e a Asian Chic usam Preto e creme, a Sebright e a Chy Gradients usam Caramelo e as outras usam Amarelo-claro.
 - **Voz:** só a Chi D'Angola tem cacarejos próprios ([Movimento](movement.md)); as outras usam os da galinha.

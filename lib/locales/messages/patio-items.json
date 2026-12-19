@@ -1,4 +1,7 @@
 {
+ "Ovo de ouro": {"pt": "Ovo de ouro", "en": "Golden egg", "es": "Huevo de oro", "zh": "金蛋", "hi": "सुनहरा अंडा", "ja": "金の卵", "ru": "Золотое яйцо", "fr": "Œuf d'or"},
+ "ovo de ouro": {"pt": "ovo de ouro", "en": "golden egg", "es": "huevo de oro", "zh": "金蛋", "hi": "सुनहरा अंडा", "ja": "金の卵", "ru": "золотое яйцо", "fr": "œuf d'or"},
+ "ovos de ouro": {"pt": "ovos de ouro", "en": "golden eggs", "es": "huevos de oro", "zh": "金蛋", "hi": "सुनहरे अंडे", "ja": "金の卵", "ru": "золотых яиц", "fr": "œufs d'or"},
  "Instrumentos": {"pt": "Instrumentos", "en": "Instruments", "es": "Instrumentos", "zh": "乐器", "hi": "वाद्य", "ja": "楽器", "ru": "Инструменты", "fr": "Instruments"},
  "Harpa": {"pt": "Harpa", "en": "Harp", "es": "Arpa", "zh": "竖琴", "hi": "वीणा", "ja": "ハープ", "ru": "Арфа", "fr": "Harpe"},
  "Padrão": {"pt": "Padrão", "en": "Default", "es": "Predeterminado", "zh": "默认", "hi": "डिफ़ॉल्ट", "ja": "デフォルト", "ru": "По умолчанию", "fr": "Par défaut"},

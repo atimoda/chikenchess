@@ -4,6 +4,7 @@ import type { ItemId } from './items'
 import { CAGE_ART, cageItemArt } from './cage-art'
 import { MINE_BOMB_BOX, mineBombSvg } from './mine-bomb-art'
 import { pikBillSvg } from './piks-art'
+import { goldEggSvg } from './egg-art'
 
 type Art = { svg: string; box: [number, number, number, number]; pic?: Pic }
 // a drawing (PNG) placed in rig units: `len` along its height, the point (gx, gy) of the picture (0..1) at the grip,
@@ -104,6 +105,8 @@ function tubaBody(k: number, valves: 'rotor' | 'piston') {
 const ART: Partial<Record<ItemId, Art>> = {
   // Piks: one bill (the world draws the pile by its value, components/pigchicken/draw/piks.ts)
   piks: { box: [-21, -11, 42, 22], svg: pikBillSvg(0) },
+  // Ovo de ouro: one golden egg (it goes into the cesto de ovos, lib/pigchicken/egg-art.ts)
+  goldegg: { box: [-11, -13, 22, 26], svg: `<g transform="scale(1.2)">${goldEggSvg('item-gegg')}</g>` },
   // Corrente-gancho: the shackle at the grip, the chain hanging from it and the hook at its end
   hook: {
     box: [-7, -11, 82, 30],

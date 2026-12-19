@@ -13,6 +13,7 @@ import { HUMAN_SLOT_LABEL, humanView, randomHumanLook } from "@/lib/chicken/huma
 const NO_BABY: BabyState = { on: false, skin: null, bar: 0 }
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, breedRarity, itemRarity, type Rarity } from "@/lib/chicken/rarity"
 import { buySkins, getBought, getBoughtServer, shopKey, shopPrice, subscribeBought, type ShopItem } from "@/lib/chicken/skin-shop"
+import { getWallet, getWalletServer, spendPiks, subscribeWallet } from "@/lib/chicken/piks-wallet"
 import { cn } from "@/lib/utils"
 import { BodyEditor, type BodyEdit } from "./body-editor"
 import { msg, useT } from "@/lib/i18n"
@@ -70,6 +71,7 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
   const toggleUnlock = (v: boolean) => { setUnlockAll(v); try { window.localStorage.setItem(UNLOCK, v ? "1" : "0") } catch { /* ignore */ } }
   // (the people and all their parts come with the player for now; the rest, one part at a time, from the shop)
   const bought = useSyncExternalStore(subscribeBought, getBought, getBoughtServer)
+  const wallet = useSyncExternalStore(subscribeWallet, getWallet, getWalletServer)
   const owned = (slot: ChickenSlot, v: string) => variantOwned(v, unlockAll) || bought.has(shopKey(slot, v))
   // the shop's popup: what it sells (the parts still missing) and the look worn once bought
   const [buying, setBuying] = useState<{ name: string; art: React.ReactNode; price: number; rarity: Rarity; wide: boolean; items: ShopItem[]; look: ChickenLook } | null>(null)
@@ -197,10 +199,13 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
           <div role="dialog" aria-modal="true" aria-label={buying.name} onClick={e => e.stopPropagation()} className="grid w-full max-w-[240px] gap-3 rounded-xl border border-white/15 bg-[#0b110e] p-3 text-center shadow-2xl">
             <div className={cn("w-full overflow-hidden rounded-md", buying.wide ? "aspect-[16/10]" : "aspect-square")} style={{ background: rarityBg(buying.rarity) }}>{buying.art}</div>
             <p className="font-semibold">{buying.name}</p>
-            <p className="text-lg font-bold text-[#7ee2a8]">{tr("{n} Piks", { n: buying.price.toLocaleString() })}</p>
+            <div className="grid gap-0.5">
+              <p className="text-lg font-bold text-[#7ee2a8]">{tr("{n} Piks", { n: buying.price.toLocaleString() })}</p>
+              <p className={cn("text-xs", wallet < buying.price ? "text-[#ff8a7a]" : "text-[#93a79a]")}>{tr("Na carteira: {n} Piks", { n: wallet.toLocaleString() })}</p>
+            </div>
             <div className="flex gap-2">
               <button type="button" onClick={() => setBuying(null)} className="h-9 flex-1 rounded-md border border-white/20 px-3 hover:border-primary">{tr("Cancelar")}</button>
-              <button type="button" autoFocus onClick={() => { buySkins(buying.items.map(it => shopKey(it.slot, it.variant))); pick(buying.look); setBuying(null) }} className="h-9 flex-1 rounded-md bg-primary px-3 font-semibold text-primary-foreground hover:opacity-90">{tr("Desbloquear")}</button>
+              <button type="button" autoFocus={wallet >= buying.price} disabled={wallet < buying.price} onClick={() => { if (!spendPiks(buying.price)) return; buySkins(buying.items.map(it => shopKey(it.slot, it.variant))); pick(buying.look); setBuying(null) }} className="h-9 flex-1 rounded-md bg-primary px-3 font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">{tr("Desbloquear")}</button>
             </div>
           </div>
         </div>

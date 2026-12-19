@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.35.0',
     date: '19/12/2026',
-    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário, golpe em tempo real com o novo Bastão Jedi, R no Arpejador, recarga do Violão e escolher o que gravar no Salvar no game',
+    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário com carteira, Cofre de Piks e ovos no globo, ovos de ouro e cesto de ovos no Pátio, golpe em tempo real com o novo Bastão Jedi, R no Arpejador, recarga do Violão e escolher o que gravar no Salvar no game',
     groups: [
       { title: 'Pátio · Parquinho', items: [
         'Novo brinquedo Star Flyer (réplica do Around the World Star Flyer de Edimburgo) no grupo Parquinho do Modo editor: torre treliçada gigante iluminada com luzes de Natal, estrela giratória no topo, plataforma de embarque com escadas, coroa que sobe e desce e cadeiras duplas (4 a 12 duplas, padrão 8 = 16 lugares) com Altura das cordas regulável (60 a 500 px) que abrem por força centrífuga em projeção 2.5D (padrão 760 × 1800 px, redimensionável).',
@@ -28,9 +28,22 @@ const RECENT = [
         'Cada classe tem a sua Especialidade de fábrica (Chi Healer e Fragger, Pig Crowd Control e Tank, Ken Fragger), e clicar na classe volta a ela.',
         'A Destreza do instrumento na mão muda como ele toca. Em Avançado ele toca como está configurado. Abaixo disso as notas saem mais devagar, mais fracas e espalhadas, e o golpe demora mais; em Desastre e Iniciante as notas também desafinam e às vezes falham. Acima de Avançado tudo melhora, até Virtuoso.',
       ] },
+      { title: 'Globo · Cofre', items: [
+        'Novo Cofre no canto esquerdo do chão do globo, com o saldo da sua carteira de Piks na plaquinha. A galinha pode subir nele.',
+        'Os Piks do saco só vão para a carteira quando você volta do Pátio para o globo: o boneco chega, a porta do Cofre abre e as notas saem voando dele para dentro, somando na placa nota por nota, até a porta fechar com um baque.',
+        'Indo de um Pátio para outro, o saco continua com você, como antes. Voltando ao globo, o próximo Pátio começa com o saco vazio.',
+        'Os ovos de ouro do cesto voam junto com as notas para o Cofre e entram nos seus ovos de ouro. A plaquinha mostra os Piks em verde e os ovos em dourado.',
+      ] },
+      { title: 'Pátio · Ovos de ouro', items: [
+        'Novo item Ovo de ouro, o mesmo das partidas de chickenchess: no Modo editor, aba Itens, grupo Dinheiro. Pegue com Golpe ou Usar, como os Piks.',
+        'Os ovos que você ganha numa partida na Mesa de chickenchess agora voam para você no fim da partida.',
+        'Novo cesto de ovos dourado, pendurado por uma corda abaixo do saco de dinheiro, com os ovos aparecendo dentro dele. Morrer não faz perder os ovos.',
+        'Os números do saco, do cesto e das Gaiolas só aparecem por alguns segundos quando você ganha ou perde Piks, ovos ou almas, ou quando passa o mouse, clica ou toca neles.',
+      ] },
       { title: 'Vestiário', items: [
         'Os cartões mostram só a foto e o nome: a cor do fundo já indica a raridade, e o cadeado indica o que está bloqueado.',
         'Skins e peças bloqueadas até Épica têm um $ no canto. Clique para ver o preço em Piks e desbloquear; uma raça custa a soma das peças que faltam. As Lendárias virão de missões e conquistas.',
+        'Abaixo do preço aparece quanto você tem na carteira. Desbloquear desconta da carteira; sem saldo suficiente, o saldo fica vermelho e o botão não compra.',
         'As pessoas agora se chamam Muié, Homi, Minina e Minino (e Muié zumbi, Homi zumbi, Minina zumbi e Minino zumbi), com o mesmo nome em todos os idiomas.',
       ] },
       { title: 'Pátio · Golpe', items: [

@@ -44,6 +44,7 @@ As Gaiolas substituem a Bag of souls: as almas que o Passaguá captura ficam den
 - **Outros players locais:** à esquerda do lugar do avatar de cada um (canto superior direito; ficam ali mesmo quando o avatar vai para a borda), um contador por gaiola: a silhueta simplificada do modelo com o número de almas, a da frente acesa. Os mesmos brilhos azul e vermelho.
 
 - **Saco de dinheiro (10/12, v2.27.0):** o saco de Piks do primeiro player fica pendurado abaixo das Gaiolas, centrado sob a da frente, com o fio passando por trás delas; sem Gaiolas ele fica no lugar delas. Os outros players locais mostram um saquinho com o valor à esquerda dos contadores ([piks.md](piks.md)).
+- **Números só quando importam (19/12, v2.35.0):** o número de almas de cada Gaiola pendurada fica escondido; aparece quando entra ou sai uma alma, com o mouse sobre as Gaiolas e depois de um clique ou toque nelas, e some 3 s depois. O cesto de ovos de ouro fica pendurado abaixo do saco ([piks.md](piks.md#ovos-de-ouro-e-cesto-1912-v2350)).
 
 ## Capturar
 

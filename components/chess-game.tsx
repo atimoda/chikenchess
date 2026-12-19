@@ -113,6 +113,9 @@ export interface ChessEmbed {
   onAct?: (act: string, n: number, fen: string) => void
   /** What this screen played no longer matches the table's acts: start again from them. */
   onDesync?: () => void
+  /** The match ended: the golden eggs this screen's player takes from it (the campaign's rule: a win takes both
+   * counters, a draw splits them, a loss takes none) and the side that takes them. Once per match. */
+  onEggs?: (eggs: number, side: 'w' | 'b') => void
 }
 
 interface ChessGameProps {
@@ -1126,6 +1129,19 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     logMatch({ t: 'debugEggs', amount: 10 })
   }, [logMatch])
 
+  // over the Pátio: the eggs of the match go to the cesto of this screen's player who takes them (lib/match-eggs.ts)
+  const embedEggsPaidRef = useRef(false)
+  const payEmbedEggs = (winner: 'w' | 'b' | null) => {
+    if (!embed?.onEggs || netSide === null || embedEggsPaidRef.current) return
+    embedEggsPaidRef.current = true
+    const mine: 'w' | 'b' = netSide === 'b' ? 'b' : 'w', other = mine === 'w' ? 'b' : 'w'
+    const opponent = activeBotRef.current.isPureChess ? 0 : opponentEggBalanceRef.current
+    const pot = matchEggPayout({ [mine]: playerEggBalanceRef.current, [other]: opponent } as { w: number; b: number }, winner)
+    // (two players at this screen: the winner's seat takes the pot; one player: her own side's share)
+    const side: 'w' | 'b' = netSide === 'both' && winner ? winner : mine
+    if (pot[side] > 0) embed.onEggs(pot[side], side)
+  }
+
   const settleCityVictory = useCallback((draw = false) => {
     if (victorySettledRef.current) return
     victorySettledRef.current = true
@@ -1289,6 +1305,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
         const won = netSide === 'both' ? winner === "White" || embed.hotseat : netSide === null || (winner === "White") === (netSide === 'w')
         if (won) playVictoryFanfare(); else playCheckmate()
         embed.onResult(winner === "White" ? 'w' : 'b')
+        payEmbedEggs(winner === "White" ? 'w' : 'b')
       }
     } else if (game.isCheckmate()) {
       const winner = game.turn() === "w" ? "Black" : "White"
@@ -1322,7 +1339,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       setIsPlaying(false)
       deactivatePlaybackWidgets()
       playDrawKalimba()
-      if (embed) embed.onResult('draw')
+      if (embed) { embed.onResult('draw'); payEmbedEggs(null) }
       else settleCityVictory(true)
     } else if (game.isCheck() && (game.turn() === "w" || hotseat || watching)) {
       setGameStatus(msg("CHECK!"))
