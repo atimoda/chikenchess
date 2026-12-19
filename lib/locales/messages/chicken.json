@@ -908,5 +908,20 @@
  "Corpo Chigzhel": {"pt": "Corpo Chigzhel", "en": "Chigzhel body", "es": "Cuerpo Chigzhel", "zh": "Chigzhel 身体", "hi": "Chigzhel शरीर", "ja": "Chigzhelの体", "ru": "Тело Chigzhel", "fr": "Corps Chigzhel"},
  "Asa Chigzhel": {"pt": "Asa Chigzhel", "en": "Chigzhel wing", "es": "Ala Chigzhel", "zh": "Chigzhel 翅膀", "hi": "Chigzhel पंख", "ja": "Chigzhelの翼", "ru": "Крыло Chigzhel", "fr": "Aile Chigzhel"},
  "Cauda Chigzhel": {"pt": "Cauda Chigzhel", "en": "Chigzhel tail", "es": "Cola Chigzhel", "zh": "Chigzhel 尾巴", "hi": "Chigzhel पूँछ", "ja": "Chigzhelの尾", "ru": "Хвост Chigzhel", "fr": "Queue Chigzhel"},
- "Pernas Chigzhel": {"pt": "Pernas Chigzhel", "en": "Chigzhel legs", "es": "Patas Chigzhel", "zh": "Chigzhel 腿", "hi": "Chigzhel टांगें", "ja": "Chigzhelの脚", "ru": "Ноги Chigzhel", "fr": "Pattes Chigzhel"}
+ "Pernas Chigzhel": {"pt": "Pernas Chigzhel", "en": "Chigzhel legs", "es": "Patas Chigzhel", "zh": "Chigzhel 腿", "hi": "Chigzhel टांगें", "ja": "Chigzhelの脚", "ru": "Ноги Chigzhel", "fr": "Pattes Chigzhel"},
+ "Seleção de personagem": {"pt": "Seleção de personagem", "en": "Character selection", "es": "Selección de personaje", "fr": "Sélection du personnage", "zh": "角色选择", "ja": "キャラクター選択", "hi": "पात्र चयन", "ru": "Выбор персонажа"},
+ "Voltar": {"pt": "Voltar", "en": "Back", "es": "Volver", "fr": "Retour", "zh": "返回", "ja": "戻る", "hi": "वापस", "ru": "Назад"},
+ "Especialidade": {"pt": "Especialidade", "en": "Specialty", "es": "Especialidad", "fr": "Spécialité", "zh": "专长", "ja": "専門", "hi": "विशेषता", "ru": "Специализация"},
+ "Humano": {"pt": "Humano", "en": "Human", "es": "Humano", "fr": "Humain", "zh": "人类", "ja": "人間", "hi": "इंसान", "ru": "Человек"},
+ "Sopros": {"pt": "Sopros", "en": "Winds", "es": "Vientos", "fr": "Vents", "zh": "管乐", "ja": "管楽器", "hi": "फूंक वाद्य", "ru": "Духовые"},
+ "Leves": {"pt": "Leves", "en": "Light", "es": "Ligeras", "fr": "Légères", "zh": "轻型", "ja": "軽量", "hi": "हल्के", "ru": "Лёгкое"},
+ "Pesadas": {"pt": "Pesadas", "en": "Heavy", "es": "Pesadas", "fr": "Lourdes", "zh": "重型", "ja": "重量", "hi": "भारी", "ru": "Тяжёлое"},
+ "Utilitárias": {"pt": "Utilitárias", "en": "Utility", "es": "Utilitarias", "fr": "Utilitaires", "zh": "工具", "ja": "ユーティリティ", "hi": "उपयोगी", "ru": "Утилиты"},
+ "Habilidades": {"pt": "Habilidades", "en": "Abilities", "es": "Habilidades", "fr": "Capacités", "zh": "能力", "ja": "能力", "hi": "क्षमताएं", "ru": "Способности"},
+ "Desastre": {"pt": "Desastre", "en": "Disaster", "es": "Desastre", "fr": "Désastre", "zh": "灾难", "ja": "壊滅的", "hi": "आपदा", "ru": "Катастрофа"},
+ "Iniciante": {"pt": "Iniciante", "en": "Beginner", "es": "Principiante", "fr": "Débutant", "zh": "新手", "ja": "初心者", "hi": "नौसिखिया", "ru": "Новичок"},
+ "Intermediário": {"pt": "Intermediário", "en": "Intermediate", "es": "Intermedio", "fr": "Intermédiaire", "zh": "中级", "ja": "中級", "hi": "मध्यम", "ru": "Средний"},
+ "Avançado": {"pt": "Avançado", "en": "Advanced", "es": "Avanzado", "fr": "Avancé", "zh": "高级", "ja": "上級", "hi": "उन्नत", "ru": "Продвинутый"},
+ "Mestre": {"pt": "Mestre", "en": "Master", "es": "Maestro", "fr": "Maître", "zh": "大师", "ja": "マスター", "hi": "उस्ताद", "ru": "Мастер"},
+ "Jogar": {"pt": "Jogar", "en": "Play", "es": "Jugar", "fr": "Jouer", "zh": "开始游戏", "ja": "プレイ", "hi": "खेलें", "ru": "Играть"}
 }

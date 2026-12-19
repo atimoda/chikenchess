@@ -26,6 +26,7 @@ import { ITEM_SVG } from "@/lib/pigchicken/art"
 import { DEFAULT_ITEMS, VIOLIN_BOW_X, bowed, type ItemId } from "@/lib/pigchicken/items"
 import { netActStore, type NetAct } from "@/lib/pigchicken/net-acts"
 import { readNetBaby } from "@/lib/chicken/net-baby"
+import { readNetRoles } from "@/lib/chicken/roles"
 import { babyArt } from "@/lib/chicken/baby"
 import { chessHandPose, heldItemPose } from "@/lib/pigchicken/held-pose"
 import { chessTableStore } from "@/lib/pigchicken/chess-table-store"
@@ -211,7 +212,10 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
         map.set(k, r)
       }
       // (a Filhote over there: her look says so, with her skin and music bar)
-      const seen = readNetBaby(p.looks[slot] ?? null)
+      // (the abilities she chose at the portal: her size, health and movement)
+      const netRoles = readNetRoles(p.looks[slot] ?? null)
+      r.engine.setRoles(netRoles.roles)
+      const seen = readNetBaby(netRoles.look)
       r.engine.setLook((seen.look as ChickenLook | null) ?? null)
       r.look = (seen.look as ChickenLook | null) ?? null; r.baby = seen.baby
       r.tag.textContent = p.chickens > 1 ? `${p.name} ${slot + 1}` : p.name

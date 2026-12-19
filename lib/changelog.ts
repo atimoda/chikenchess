@@ -7,13 +7,19 @@ const RECENT = [
   {
     version: '2.35.0',
     date: '19/12/2026',
-    title: 'Star Flyer gigante de Edimburgo no Parquinho, golpes que seguem o arraste, loja do Vestiário e escolher o que gravar no Salvar no game',
+    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário, golpes que seguem o arraste e escolher o que gravar no Salvar no game',
     groups: [
       { title: 'Pátio · Parquinho', items: [
         'Novo brinquedo Star Flyer (réplica do Around the World Star Flyer de Edimburgo) no grupo Parquinho do Modo editor: torre treliçada gigante iluminada com luzes de Natal, estrela giratória no topo, plataforma de embarque com escadas, coroa que sobe e desce e cadeiras duplas (4 a 12 duplas, padrão 8 = 16 lugares) que abrem por força centrífuga em projeção 2.5D (padrão 760 × 1800 px, redimensionável).',
         'Aperte Usar (E) perto de qualquer cadeira dupla com vaga livre para sentar lado a lado com outros jogadores locais ou online; Pular ejeta com a velocidade tangencial e o arremesso centrífugo do giro.',
         'Três modos de operação: Automático ao embarcar (com espera de embarque e tempo no topo), Sempre rodando e Manual (o piloto sobe/desce com Cima/Baixo, gira e inverte o sentido com Esquerda/Direita e usa Shift para boost, com parâmetro de Resposta manual para regular o quão brusca é a aceleração/inversão).',
         'Nos modos automáticos, o parâmetro Influência dos passageiros (padrão 15%) define o quanto cada passageiro acelera ou freia o giro; em Câmera no brinquedo, ajuste Zoom-out na altura, Acompanhar a cadeira, Vista panorâmica e Suavidade da câmera.',
+      ] },
+      { title: 'Globo · Portal', items: [
+        'Ao entrar no portal do globo, abre a seleção de personagem antes do Pátio: Classe (Chi, Pig, Ken ou Humano), Raça e Especialidade. Jogar segue para o Pátio com o boneco escolhido; Voltar devolve o boneco ao portal.',
+        'Os bonecos ainda não desbloqueados aparecem cinzas e não podem ser escolhidos.',
+        'Em Especialidade, arraste cada categoria de instrumentos, armas e habilidades em direção ao centro para dar a ela mais Destreza. Cada diagrama divide 100%: no centro a categoria fica Virtuoso (50%) e as outras perdem em proporção. Com duas no centro, todas as demais ficam em Desastre.',
+        'As habilidades mudam o boneco a partir da classe: um Tank fica maior, com mais vida e mais pesado, porém mais lento; um Healer tem menos vida e se recupera mais rápido; um Fragger é mais rápido e mais frágil; um Crowd Control é mais difícil de empurrar e tem pulos e investidas mais fortes. Vale no globo, no Pátio e no online.',
       ] },
       { title: 'Vestiário', items: [
         'Os cartões mostram só a foto e o nome: a cor do fundo já indica a raridade, e o cadeado indica o que está bloqueado.',

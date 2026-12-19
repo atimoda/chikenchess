@@ -13,6 +13,7 @@ import { requestGameFrame, cancelGameFrame } from '../game-frame'
 import type { PeckPose } from '../pigchicken/peck'
 import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
 import { speciesParams, type BirdSpecies } from './species'
+import { roleParams, type RoleShares } from './roles'
 import { variantClass } from './beast-art'
 import { armMarkup, type ArmsSpec } from './arm-rig'
 import { HUMAN_SKEL, humanBlend, humanCueStep, humanCues, humanExpression, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanHeight, humanIdle, humanJumpPose, humanLeapPose, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, humanTalk, humanTuningRev, HUMAN_FEEL, type HumanCueClock, type HumanJoints, type HumanMood, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
@@ -181,6 +182,8 @@ export type ChickenEngine = {
   getDevices: () => InputDeviceId[] | null
   // her look, apart from the central configuration's (another local player's chicken); null follows the configuration
   setLook: (look: ChickenLook | null) => void
+  /** The character selection's abilities (lib/chicken/roles.ts) over her class's numbers; null: the class as it is. */
+  setRoles: (roles: RoleShares | null) => void
   /** Her species from now on (lib/chicken/species.ts): the tuning of her body and movement; her art is setArt's. */
   setSpecies: (species: BirdSpecies | undefined) => void
   // a whole set of parts of her own (a chick's style), over the look; null goes back to the look
@@ -535,7 +538,10 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
 
   // ---------- params (scaled down on small screens, except in a fixed-size world such as the Pátio's) ----------
   let species = opts.species
-  const R = speciesParams(species ?? lookSpecies, { ...CHICKEN_PARAMS, ...config.params } as ChickenParams, config.classes)
+  // the character selection's abilities (roles.ts): they bend her class's numbers; a Kid keeps its own
+  let roles: RoleShares | null = null
+  const bodyParams = () => roleParams(speciesParams(species ?? lookSpecies, { ...CHICKEN_PARAMS, ...config.params } as ChickenParams, config.classes), species === 'chick' ? null : roles)
+  const R = bodyParams()
   paramsReady = true
   // ---------- health ----------
   // hp: what she has left; hurtAgo: seconds since the last damage (it comes back on its own after regenDelay);
@@ -577,7 +583,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (!opts.rigPreview) svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
     // fixedScale: a world in fixed units (PigChicKen): she is the same size on every screen, like everything else
     const vf = opts.fixedScale ? 1 : clamp(Math.min(W, H) / 800, 0.55, 1)
-    const P = speciesParams(species ?? lookSpecies, { ...CHICKEN_PARAMS, ...config.params } as ChickenParams, config.classes)
+    const P = bodyParams()
     Object.assign(R, P)
     CHICKEN_PX_PARAMS.forEach(k => { (R as any)[k] = (P as any)[k] * vf })
     R.scale = P.scale * SCALE_BASE * vf
@@ -3145,6 +3151,11 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     setSpecies(next) {
       if ((next ?? 'chicken') === (species ?? 'chicken')) return
       species = next
+      resize()
+    },
+    setRoles(next) {
+      if (JSON.stringify(next) === JSON.stringify(roles)) return
+      roles = next
       resize()
     },
     setLook(next) {

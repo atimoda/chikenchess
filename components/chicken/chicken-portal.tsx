@@ -23,6 +23,7 @@ import { mixGain } from "@/lib/pigchicken/mixer"
 import { markPortalArrival, takePortalArrival, portalGate, touchesPortal, overlapsPortal, PORTAL_TRANSITION_MS, PORTAL_CLOSE_MS, createPortalShut, stepPortalShut, portalOpenness, type PortalShut } from "@/lib/chicken/portal"
 import { stageHeight, stageTop, stageWidth, stageY } from "@/lib/stage-size"
 import { msg, useT } from "@/lib/i18n"
+import { CharacterSelect } from "./character-select"
 
 const PAD = 34 // room around the ring for the glow, arcs and sparks
 const OPACITY = 0.5 // the ring is half transparent
@@ -229,7 +230,7 @@ export function chickenPortalAvoid(vw: number): [number, number][] {
 // its stacking in the world (a portal inside a house goes over the house drawn open)
 export type ChickenPortalWorld = { host: React.RefObject<HTMLElement | null>; x: number; groundY: number; d: number; z?: number; room?: string | null }
 
-export function ChickenPortal({ engine, href = "/patio", visible = true, world, label = msg("Enter playground?"), modeSwitch = false, id, actors, onEnter, enabled = true, instructionMode = 'hover', birth, closeAfterSpawn = false, holdOpen = false, startClosed = false }: {
+export function ChickenPortal({ engine, href = "/patio", visible = true, world, label = msg("Enter playground?"), modeSwitch = false, id, actors, onEnter, enabled = true, instructionMode = 'hover', birth, closeAfterSpawn = false, holdOpen = false, startClosed = false, characterSelect = false }: {
   engine: ChickenEngine | null
   href?: string
   visible?: boolean
@@ -252,13 +253,17 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
   holdOpen?: boolean
   // with closeAfterSpawn: it starts shut (no one is born here)
   startClosed?: boolean
+  // once she is in, the character selection (components/chicken/character-select.tsx) opens over the flash before
+  // the page changes; Voltar brings her back out of the ring
+  characterSelect?: boolean
 }) {
   const t = useT()
   const router = useRouter()
   const local = !!onEnter
   const portalId = id ?? (world ? 'patio' : 'globe')
-  const runtimeRef = useRef({ actors, onEnter, enabled, instructionMode, birth, closeAfterSpawn, holdOpen })
-  runtimeRef.current = { actors, onEnter, enabled, instructionMode, birth, closeAfterSpawn, holdOpen }
+  const runtimeRef = useRef({ actors, onEnter, enabled, instructionMode, birth, closeAfterSpawn, holdOpen, characterSelect })
+  runtimeRef.current = { actors, onEnter, enabled, instructionMode, birth, closeAfterSpawn, holdOpen, characterSelect }
+  const [picking, setPicking] = useState(false)
   // kept across the drawing effect's restarts (a new Pátio keeps the ring that was already shut)
   const shutRef = useRef<PortalShut>(createPortalShut(startClosed))
   const isShut = () => runtimeRef.current.closeAfterSpawn && shutRef.current.phase !== "open"
@@ -395,11 +400,16 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
       setFlashAt(runtimeRef.current.onEnter ? null : visualCenter(center))
       setEntering(true)
       playPortalSound("enter")
-      if (!runtimeRef.current.onEnter) markPortalArrival(href === '/' ? 'globe' : 'patio')
+      // (with the character selection, she arrives only once it is confirmed)
+      if (!runtimeRef.current.onEnter && !runtimeRef.current.characterSelect) markPortalArrival(href === '/' ? 'globe' : 'patio')
       const actor = enteringEngine
       transitionRef.current = { at: enteredAt, engine: actor, timer: setTimeout(() => {
         const teleport = runtimeRef.current.onEnter
-        if (!teleport) { router.push(href); return }
+        if (!teleport) {
+          // she stays in the ring, the flash stays up and the selection opens over it
+          if (runtimeRef.current.characterSelect) { setPicking(true); return }
+          router.push(href); return
+        }
         // true: the handler took her (to the pair's portal, or hidden until another Pátio opens); false: she comes back
         if (actor && !teleport(actor)) actor.setPortalEntry(null)
         enteredAt = 0; enteringEngine = null; transitionRef.current = null
@@ -600,6 +610,15 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
         : { width: size, height: size, right: layout.right - PAD, bottom: CHICKEN_GROUND_H - 6 - PAD, opacity: visible ? OPACITY : 0 }}
     />
   )
+  // the character selection: Entrar goes on to the Pátio; Voltar brings her back out of the ring
+  const pickDone = () => { setPicking(false); markPortalArrival(href === '/' ? 'globe' : 'patio'); router.push(href) }
+  const pickBack = () => {
+    const transition = transitionRef.current
+    if (transition) { clearTimeout(transition.timer); transition.engine?.setPortalEntry(null) }
+    transitionRef.current = null
+    setPicking(false); setEntering(false); setTouching(false); setShowInstruction(false); setFlashAt(null)
+  }
+
   // first place of the button (the animation keeps it on the ring from then on)
   const c = centerRef.current
   const cOnScreen = c && (world
@@ -646,6 +665,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
           }}
         />
       )}
+      {picking && <CharacterSelect onConfirm={pickDone} onCancel={pickBack} />}
     </>
   )
 }

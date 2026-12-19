@@ -16,21 +16,19 @@ import { buySkins, getBought, getBoughtServer, shopKey, shopPrice, subscribeBoug
 import { cn } from "@/lib/utils"
 import { BodyEditor, type BodyEdit } from "./body-editor"
 import { msg, useT } from "@/lib/i18n"
+import { UNLOCK_ALL_KEY as UNLOCK, unlockAllSaved, variantOwned } from "@/lib/chicken/unlocks"
 
-const UNLOCK = "chickenchess:chicken-vest-unlock-all:v1"
 // the cards' border: a neutral gray, so it never reads as a player's color (players are told apart by color)
 const CARD_BORDER = "#3a3e42"
 // a card's photo background: a tint of its rarity
 const rarityBg = (r: Rarity) => `radial-gradient(120% 90% at 50% 80%, color-mix(in srgb, ${RARITY_COLOR[r]} 42%, #17241c), color-mix(in srgb, ${RARITY_COLOR[r]} 16%, #121a15))`
-// the three protagonists come with the player: Chi (the Caipira), Pig and Ken
-const OWNED = new Set(["caipira", "none", "riso", "chi-tech", "chiridescense", "chy-gradients", "asian-chic", "chigzhel", "porco-rosa", "raposa-vermelha"])
 const TABS = [{ id: "racas", label: msg("Raças") }, { id: "cabeca", label: msg("Cabeça") }, { id: "penas", label: msg("Penas") }, { id: "corpo", label: msg("Corpo") }, { id: "pernas", label: msg("Pernas") }, { id: "acessorios", label: msg("Acessórios") }]
 
 export const sameChickenLook = (a: ChickenLook, b: ChickenLook) => LOOK_ART.SLOTS.every(s => a[s.id] === b[s.id])
 // a person (humanoid.ts) of a look, if its body is one; its frames are its own skeleton's (an adult is taller than a hen)
 const personOf = (look: ChickenLook) => LOOK_ART.person(look)
 // (a hat drawn over the head, comb.over, needs more room above)
-const fullView = (look: ChickenLook) => { const p = personOf(look); return p ? humanView(p) : look.tail === "onagadori" ? "-350 -246 440 270" : LOOK_ART.art.comb[look.comb]?.over ? "-116 -258 212 282" : "-110 -246 200 270" }
+export const fullView = (look: ChickenLook) => { const p = personOf(look); return p ? humanView(p) : look.tail === "onagadori" ? "-350 -246 440 270" : LOOK_ART.art.comb[look.comb]?.over ? "-116 -258 212 282" : "-110 -246 200 270" }
 // a part that draws nothing (no hat, no glasses): a class with several of them shows one
 const blank = (it: ChickenArtVariant) => !it.svg && !it.over && !it.human && !it.arms && !it.front
 // a Kid's frame: a child's own, or the babies'
@@ -68,11 +66,11 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
   const tr = useT()
   const [tab, setTab] = useState(() => (typeof window !== "undefined" && getBaby().on ? "filhote" : "racas"))
   const [unlockAll, setUnlockAll] = useState(false)
-  useEffect(() => { try { setUnlockAll(window.localStorage.getItem(UNLOCK) === "1") } catch { /* storage unavailable */ } }, [])
+  useEffect(() => { setUnlockAll(unlockAllSaved()) }, [])
   const toggleUnlock = (v: boolean) => { setUnlockAll(v); try { window.localStorage.setItem(UNLOCK, v ? "1" : "0") } catch { /* ignore */ } }
   // (the people and all their parts come with the player for now; the rest, one part at a time, from the shop)
   const bought = useSyncExternalStore(subscribeBought, getBought, getBoughtServer)
-  const owned = (slot: ChickenSlot, v: string) => unlockAll || OWNED.has(v) || variantClass(v) === "humano" || bought.has(shopKey(slot, v))
+  const owned = (slot: ChickenSlot, v: string) => variantOwned(v, unlockAll) || bought.has(shopKey(slot, v))
   // the shop's popup: what it sells (the parts still missing) and the look worn once bought
   const [buying, setBuying] = useState<{ name: string; art: React.ReactNode; price: number; rarity: Rarity; wide: boolean; items: ShopItem[]; look: ChickenLook } | null>(null)
   useEffect(() => {

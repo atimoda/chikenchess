@@ -1376,7 +1376,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
       <ChickenLimits className="z-[66]" />
       {showTitle && <ChickenLayer onEngine={setChickenEngine} touch={globeTouch} dropAvoid={chickenPortalAvoid} />}
       {/* Electric portal to the Pátio, in the right corner of the ground */}
-      {showTitle && <ChickenPortal engine={chickenEngine} modeSwitch />}
+      {showTitle && <ChickenPortal engine={chickenEngine} modeSwitch characterSelect />}
 
       {/* UI OVERLAY LAYER */}
       <div className="absolute inset-0 z-[70] overflow-hidden pointer-events-none">
