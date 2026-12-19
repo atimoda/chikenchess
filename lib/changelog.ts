@@ -5,23 +5,20 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
-    version: '2.34.1',
+    version: '2.35.0',
     date: '19/12/2026',
-    title: 'R troca o Arpejador, recarga do Violão em cordas abafadas e sopros mais suaves',
+    title: 'Escolher o que gravar no Salvar no game, R troca o Arpejador, recarga do Violão em cordas abafadas e sopros mais suaves',
     groups: [
+      { title: 'Pátio · Salvar no game', items: [
+        'Na confirmação do Salvar no game, cada alteração tem uma caixa para marcar se entra agora. A primeira linha marca ou desmarca todas, e todas começam marcadas.',
+        'O botão Salvar mostra quantas alterações marcadas vão ser gravadas. As desmarcadas continuam no painel, ainda sem salvar. Vale também para Versões e para o Personagem.',
+      ] },
       { title: 'Pátio · Instrumentos', items: [
         'Com um instrumento na mão, Recarregar (R) troca o Arpejador, o mesmo que clicar no desenho do arpejo sobre a casa dele. No Didgeridoo com Respiração circular e a nota soando, R continua tomando fôlego.',
         'Os instrumentos recarregam sozinhos ao esvaziar.',
         'O Violão recarrega com batidas nas cordas abafadas no ritmo da música, gravadas de um violão de verdade, no lugar da mesma nota repetida.',
         'O som de tomar fôlego dos instrumentos de sopro ficou 70% mais baixo.',
         'O sopro que sai junto com as notas das flautas e dos outros sopros sintetizados também ficou 70% mais baixo.',
-    version: '2.35.0',
-    date: '19/12/2026',
-    title: 'Escolher o que gravar no Salvar no game',
-    groups: [
-      { title: 'Pátio · Salvar no game', items: [
-        'Na confirmação do Salvar no game, cada alteração tem uma caixa para marcar se entra agora. A primeira linha marca ou desmarca todas, e todas começam marcadas.',
-        'O botão Salvar mostra quantas alterações marcadas vão ser gravadas. As desmarcadas continuam no painel, ainda sem salvar. Vale também para Versões e para o Personagem.',
       ] },
     ],
   },
