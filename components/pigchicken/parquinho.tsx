@@ -4,6 +4,8 @@
 // (follow, scenes, fixed), and the aim of the items: right stick > mouse > on-screen right stick > left stick /
 // arrows > facing, drawn as a reticle. Firing, hitting and throwing only flash for now; the items come next.
 // The world is in fixed units (lib/pigchicken/world.ts): the same size on every screen, which only changes the crop.
+import { clearHomecoming, stashHomecoming } from "@/lib/chicken/piks-wallet"
+import { getCharacterPick, subscribeCharacterPick } from "@/lib/chicken/character-pick"
 import type { GhostSession } from "@/lib/pigchicken/ghost-recorder"
 import { GhostSessionOverlay } from "./ghost-session-overlay"
 import type { GhostCatalog } from "@/lib/pigchicken/ghosts"
@@ -164,7 +166,7 @@ import { drawVolumeRing } from "@/components/pigchicken/draw/volume-ring"
 import { drawHookDot, drawHookSpin } from "@/components/pigchicken/draw/hook"
 import { drawReticle, drawThrowPath, INV_SIZE, INV_TOP, INV_STACK, invRowY, BAR, invGeom, barSlotAt, showKeyHints, drawInventory, wheelGeom, drawWheel, type BarDrag } from "@/components/pigchicken/draw/hud"
 import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares } from "@/components/pigchicken/draw/souls"
-import { bagHudSpot, drawHangingBag, drawPikCounter, drawPikFlights, newBagHud, pikCounterWidth, stepBagHud } from "@/components/pigchicken/draw/piks"
+import { COUNT_REVEAL, bagHudBottom, bagHudSpot, basketHudSpot, drawEggCounter, drawHangingBag, drawHangingBasket, drawPikCounter, drawPikFlights, eggCounterWidth, inHudBox, newBagHud, newBasketHud, pikCounterWidth, stepBagHud, stepBasketHud, stepReveal } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
 import { templeDraw, pickupMarks, markHover, grabLabel, groupBindLabels, drawWorld } from "@/components/pigchicken/draw/world"
 import { chestMarks } from "@/components/pigchicken/draw/chests"
@@ -675,6 +677,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // the first player's money bag, hanging under them; where each other local player's little bag is (screen px)
     const bagHud = newBagHud()
     const pikSpots = new Map<string, { x: number; y: number }>()
+    // and her cesto de ovos under the bag; where each other local player's little cesto is
+    const basketHud = newBasketHud()
+    const eggSpots = new Map<string, { x: number; y: number }>()
+    // the first player's Gaiolas, bag or cesto under the pointer (their counts show while it is there), and the ones
+    // pressed (a press shows their count for a while; on a Gaiola that is a button it does what it does too)
+    type Pouch = "cages" | "bag" | "basket"
+    let pouchHover: Pouch | null = null
+    const pouchTaps: Pouch[] = []
+    const pouchAt = (x: number, y: number): Pouch | null =>
+      cageBoxes.some(b => b.id === "p1" && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) ? "cages" : inHudBox(bagHud.box, x, y) ? "bag" : inHudBox(basketHud.box, x, y) ? "basket" : null
     // where each local player's avatar is: in the corner, or at the screen's edge while their character is off it
     const avatarAt = new Map<string, AvatarAt>()
     // each local player's place in the corner's stack (in rows, gliding): the avatars in the corner stay together
@@ -686,10 +698,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const hoverCage = (hit: CageHit | null) => { cageHover = hit ? { id: hit.id, i: hit.i } : null; document.body.classList.toggle("pigchicken-bag-hover", !!hit) }
     const onCageDown = (e: PointerEvent) => {
       if (e.button !== 0 || cameraKey || overUi(e.target)) return
-      const hit = cageBoxAt(e.clientX, stageY(e.clientY))
-      if (!hit) return
+      const hit = cageBoxAt(e.clientX, stageY(e.clientY)), pouch = pouchAt(e.clientX, stageY(e.clientY))
+      if (!hit && !pouch) return
       e.preventDefault(); e.stopImmediatePropagation()
-      cageTaps.push({ id: hit.id, i: hit.i })
+      if (hit) cageTaps.push({ id: hit.id, i: hit.i })
+      if (pouch) pouchTaps.push(pouch)
     }
     // the X beside each panel of the guitar hero mode drawn this frame (key: the song's source, or "campaign" for the
     // Templo's) and the presses waiting for the frame: a press ends that song; it neither fires nor walks
@@ -709,6 +722,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       mouseOverUi = overUi(e.target) || overOtherPane(e)
       // a Gaiola that can be pressed is a button too: the normal cursor, no reticle (and so is the X of a song)
       hoverCage(mouseOverUi || cameraKey ? null : cageBoxAt(e.clientX, stageY(e.clientY)))
+      pouchHover = mouseOverUi || cameraKey ? null : pouchAt(e.clientX, stageY(e.clientY))
+      if (pouchHover && !cageHover) { document.body.classList.add("pigchicken-bag-hover"); mouseOverUi = true }
       closeHover = mouseOverUi || cameraKey || cageHover ? null : closeBoxAt(e.clientX, stageY(e.clientY))
       if (closeHover) document.body.classList.add("pigchicken-bag-hover")
       if (cageHover || closeHover) mouseOverUi = true
@@ -944,8 +959,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const horde = { zombies: 6, pattern: 0 }
     const ZOMBIE_COUNTS = [3, 6, 10, 20]
     const combat = createCombat()
+    // Player 1's Destreza in the instruments, chosen at the globe's portal (lib/chicken/character-pick.ts)
+    const applyDex = () => combat.setInstrumentDex("p1", getCharacterPick()?.dex.instruments ?? null)
+    applyDex()
+    const offDex = subscribeCharacterPick(applyDex)
     if (carryRef.current) combat.importCarry(carryRef.current.carry)
     carryRef.current = null
+    // (the bags came along: nothing of them is on its way home to the globe's Cofre)
+    clearHomecoming()
     // online, the other browsers' chicks the Passaguá could reach last frame, and where they were
     let netChicksSeen = new Map<string, { x: number; y: number }>()
     // the wires the birds rest on (Postes and Torres), with the camera and the players each frame
@@ -1952,6 +1973,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           if (!cageBoxes.some(b => b.id === tap.id && b.i === tap.i) || (tap.id !== "p1" && !extras?.current?.has(tap.id))) continue
           combat.use(tap.id)
           if (tap.i > 0) combat.rotateCages(tap.i); else letSoulOut(tap.id)
+          if (tap.id === "p1") cageHud.reveal = COUNT_REVEAL
         }
         combat.use("p1")
       }
@@ -2888,14 +2910,18 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // (where her Gaiolas hung last frame: the money bag hangs under them, drawn first so its string passes behind)
       const hung = cageBoxes.filter(b => b.id === "p1"), hungFront = hung.find(b => b.i === 0)
       const underCages = hungFront ? { x: hungFront.x + hungFront.w / 2, bottom: Math.max(...hung.map(b => b.y + b.h)) } : null
+      // (and where the bag hung last frame: the cesto hangs under it, drawn first so its rope passes behind)
+      const underBag = bagHudBottom(bagHud) ?? underCages
+      for (const t of pouchTaps.splice(0)) (t === "cages" ? cageHud : t === "bag" ? bagHud : basketHud).reveal = COUNT_REVEAL
       cageBoxes.length = 0
       const cam = { x: camX, y: camY, zoom }
       // the first player's Gaiolas hang in the top left corner, under the header, and swing with the camera
       combat.use("p1")
-      { const camV = swayCamX === null || dt <= 0 ? 0 : (camX - swayCamX) / dt; stepBagHud(bagHud, camV, dt); drawHangingBag(hud, bagHud, combat.purse, { top: viewTop, under: underCages, dt }) }
+      { const camV = swayCamX === null || dt <= 0 ? 0 : (camX - swayCamX) / dt; stepBasketHud(basketHud, camV, dt); drawHangingBasket(hud, basketHud, combat.purse, { top: viewTop, under: underBag, dt, hover: pouchHover === "basket" }); stepBagHud(bagHud, camV, dt); drawHangingBag(hud, bagHud, combat.purse, { top: viewTop, under: underCages, dt, hover: pouchHover === "bag" }) }
       stepCageHud(cageHud, swayCamX === null || dt <= 0 ? 0 : (camX - swayCamX) / dt, dt); swayCamX = camX
+      stepReveal(cageHud, dt, pouchHover === "cages")
       const callback = !combat.bagOfSouls.length && combat.looseSouls > 0, front = combat.bagOfSouls.length > 0 || callback
-      for (const b of drawHangingCages(hud, cageHud, combat.cages, { top: viewTop, color: tints?.p1 ?? "#7bd88f", deny: combat.cageDeny, now, dt, callback, hover: cageHover?.id === "p1" ? cageHover.i : null })) cageBoxes.push({ id: "p1", ...b, on: b.i > 0 || front })
+      for (const b of drawHangingCages(hud, cageHud, combat.cages, { top: viewTop, color: tints?.p1 ?? "#7bd88f", deny: combat.cageDeny, now, dt, callback, hover: cageHover?.id === "p1" ? cageHover.i : null, reveal: changed => { if (changed) cageHud.reveal = COUNT_REVEAL; return cageHud.vis } })) cageBoxes.push({ id: "p1", ...b, on: b.i > 0 || front })
       // the other local players' are counters left of their avatars (the one in front lit), and their inventory row
       // starts left of those. With the on-screen controls (phones) the avatars and counters stay in the top right
       // corner, wherever the inventory row was moved to
@@ -2924,17 +2950,21 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         combat.use(id)
         const counts = cageCounts(combat.cages), h = 24, color = tints?.[id] ?? "#7bd88f"
         // (her Piks: a little bag with the amount, left of the cages' counters)
-        const purse = combat.purse, piksW = pikCounterWidth(hud, purse, h), cagesW = counts.reduce((n, c) => n + cageCounterWidth(c.item, h) + 3, 0)
-        const rowW = cagesW + (piksW ? piksW + 6 : 0)
+        const purse = combat.purse, piksW = pikCounterWidth(hud, purse, h), eggsW = eggCounterWidth(hud, purse, h), cagesW = counts.reduce((n, c) => n + cageCounterWidth(c.item, h) + 3, 0)
+        const rowW = cagesW + (piksW ? piksW + 6 : 0) + (eggsW ? eggsW + 6 : 0)
         if (!chessTableStore.modeFor(id)) arpBoxes.push(...drawInventory(hud, combat, i + 1, false, tints?.[id] ?? null, now, { x: (offsets.inventory?.x ?? 0) - Math.max(0, rowW - INV_SIZE), y: (offsets.inventory?.y ?? 0) + invRowY(slotOf[i + 1]) - invRowY(i + 1) }))
         const on = (counts[0]?.n ?? 0) > 0 || combat.looseSouls > 0
         const right = stageWidth() - INV_STACK.right - INV_SIZE - INV_STACK.avatarGap + (soulsAt?.x ?? 0), top = invRowY(slotOf[i + 1]) + (soulsAt?.y ?? 0) + (INV_SIZE - h) / 2
         for (const b of drawCageCounters(hud, counts, right, top, h, color, "right", 0)) cageBoxes.push({ id, ...b, cx: b.x + b.w / 2, cy: b.y + b.h / 2, on: b.i > 0 || on })
         const spot = drawPikCounter(hud, purse, right - cagesW - (cagesW ? 3 : 0), top, h)
         if (spot) pikSpots.set(id, spot); else pikSpots.delete(id)
+        // (her ovos de ouro: a little cesto with how many, left of her Piks)
+        const eggSpot = drawEggCounter(hud, purse, right - cagesW - (cagesW ? 3 : 0) - (piksW ? piksW + 6 : 0), top, h)
+        if (eggSpot) eggSpots.set(id, eggSpot); else eggSpots.delete(id)
       })
       // the Gaiola under the pointer stopped being a button (its last soul left): the reticle comes back
       if (cageHover && !cageBoxes.some(b => b.id === cageHover!.id && b.i === cageHover!.i && b.on)) { hoverCage(null); mouseOverUi = false }
+      if (pouchHover && !(pouchHover === "cages" ? cageBoxes.some(b => b.id === "p1") : (pouchHover === "bag" ? bagHud : basketHud).box)) { pouchHover = null; if (!cageHover) { document.body.classList.remove("pigchicken-bag-hover"); mouseOverUi = false } }
       const avatarHomeX = stageWidth() - INV_STACK.right - INV_SIZE / 2 + (soulsAt?.x ?? 0), avatarY = (row: number) => invRowY(row) + (soulsAt?.y ?? 0) + INV_SIZE / 2
       locals.forEach(({ id, body, el }, row) => {
         if (el) {
@@ -2963,7 +2993,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       }, cam)
       if (combat.scares.length) drawScares(overlay, combat, cam)
       // the Piks just picked, flying to the bag of whoever picked them
-      if (combat.pikFlights.length) drawPikFlights(hud, combat.pikFlights, f => (f.owner === "p1" ? bagHudSpot(bagHud) ?? { x: 60, y: viewTop + 120 } : pikSpots.get(f.owner) ?? { x: stageWidth() - 60, y: viewTop + 40 }), cam)
+      // (and the ovos de ouro, to her cesto)
+      if (combat.pikFlights.length) drawPikFlights(hud, combat.pikFlights, f => (f.egg ? (f.owner === "p1" ? basketHudSpot(basketHud) ?? { x: 60, y: viewTop + 200 } : eggSpots.get(f.owner) ?? { x: stageWidth() - 60, y: viewTop + 40 }) : f.owner === "p1" ? bagHudSpot(bagHud) ?? { x: 60, y: viewTop + 120 } : pikSpots.get(f.owner) ?? { x: stageWidth() - 60, y: viewTop + 40 }), cam)
       combat.use("p1")
       // over her: the front half of a horizontal blow, stains, near scenery, and contextual hints
       const netFronts = netSwings.filter(n => n.swing.kind === "flat")
@@ -3053,10 +3084,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     }
     raf = requestGameFrame(frame)
     return () => {
+      offDex()
       changeSplit([])
       moveSplitCameras(null, [])
       // what crosses to the next world, if this one closes for another Pátio
       carryRef.current = { carry: combat.exportCarry(), zoom: viewZoom }
+      // and, if it closes for the globe, the Piks in the local players' bags and the eggs in their cestos go home to the Cofre (lib/chicken/piks-wallet.ts)
+      stashHomecoming(Object.values(carryRef.current.carry).reduce((n, c) => n + (c.piks ?? 0), 0), Object.values(carryRef.current.carry).reduce((n, c) => n + (c.eggs ?? 0), 0))
       resetZoneLife()
       minePlay.dispose()
       setMineActivators([])

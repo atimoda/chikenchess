@@ -325,6 +325,22 @@ export function resetSeenMatchTips(): void {
     savePlayerProfile({ ...profile, seenMatchTipsCount: 0, updatedAt: Date.now() })
 }
 
+// ovos de ouro brought home from the Pátio (the globe's Cofre, components/chicken/piks-safe.tsx): eggs and as many
+// historic points, like the eggs taken home from a match
+export function applyGoldenEggDeposit(source: PlayerProfile, amount: number, now = Date.now()): PlayerProfile | null {
+    const n = integer(amount)
+    if (n <= 0) return null
+    const current = normalizePlayerProfile(source, now)
+    const points = current.points + n
+    return { ...current, goldenEggs: current.goldenEggs + n, points, rank: calculateRank(points), updatedAt: now }
+}
+
+export function depositGoldenEggs(amount: number): PlayerProfile | null {
+    const profile = applyGoldenEggDeposit(getPlayerProfile(), amount)
+    if (profile) savePlayerProfile(profile)
+    return profile
+}
+
 export function applyGoldenEggSpend(source: PlayerProfile, amount: number, now = Date.now()): PlayerProfile | null {
     if (!Number.isInteger(amount) || amount <= 0) return null
     const current = normalizePlayerProfile(source, now)

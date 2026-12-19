@@ -26,7 +26,7 @@ export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punch
   | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'harpejji' | 'handsynth' | 'pedalharp' | 'drumkit' | 'grandpiano'
   | 'maryjane' | 'cok' | 'passagua' | 'lightstaff' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
-  | 'goldkey' | 'minebomb' | 'hook' | 'chesskey' | 'piks'
+  | 'goldkey' | 'minebomb' | 'hook' | 'chesskey' | 'piks' | 'goldegg'
 // how an instrument walks through the notes shot after shot (off: the aim alone picks the note)
 export type Arp = 'off' | 'up' | 'down' | 'updown' | 'random' | 'phrase'
 // what an instrument's tremolo follows: the aim turning, or the aim moving along the string (nearer / farther)
@@ -1055,6 +1055,9 @@ const CHESS_KEY: ItemDef = { ...CONSUMABLE, id: 'chesskey', name: msg('Chave de 
 // Piks: the Pátio's money (lib/pigchicken/piks.ts). Never carried in the inventory: what is picked goes into the
 // player's money bag. Lying in the world it is a pile of bills, and its `ammo` is what the pile is worth
 const PIKS: ItemDef = { ...CONSUMABLE, consumable: false, id: 'piks', name: msg('Piks'), family: msg('Dinheiro'), mag: 0 }
+// Ovo de ouro: like the Piks, never in the inventory: what is picked goes into the player's cesto de ovos (its `ammo`
+// is how many eggs lie there). The ones of the chickenchess matches too
+const GOLD_EGG: ItemDef = { ...PIKS, id: 'goldegg', name: msg('Ovo de ouro') }
 
 // ---------- Gaiolas (lib/pigchicken/cages.ts): where the souls a Passaguá catches are kept. Not carried in the
 // inventory: a player hangs up to three of them. Each model has its own art (lib/pigchicken/cage-art.ts) and limit ----------
@@ -1071,7 +1074,7 @@ const CODE_ITEMS: Record<ItemId, ItemDef> = {
   flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, didgeridoo: DIDGERIDOO, harpejji: HARPEJJI, handsynth: HANDSYNTH, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
-  goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY, piks: PIKS,
+  goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY, piks: PIKS, goldegg: GOLD_EGG,
 }
 // (each item its own table: the ones that take the general rule would share one object otherwise)
 Object.values(CODE_ITEMS).forEach(d => { d.stances = structuredClone(d.stances) })
@@ -1106,8 +1109,11 @@ export const isCage = (id: ItemId) => CAGE_IDS.includes(id)
 export const CAGE_SOULS_MAX = 99
 // the money (lib/pigchicken/piks.ts): a suporte or an Item solto can give it; no Baú line does (a Baú has its own
 // amount of Piks)
-export const MONEY_IDS: ItemId[] = ['piks']
+export const MONEY_IDS: ItemId[] = ['piks', 'goldegg']
 export const isPiks = (id: ItemId) => id === 'piks'
+export const isGoldEgg = (id: ItemId) => id === 'goldegg'
+// what goes to the bag or the cesto instead of the inventory
+export const isMoney = (id: ItemId) => MONEY_IDS.includes(id)
 export const MELEE_IDS: ItemId[] = [...SPORTS_IDS, ...MAGIC_IDS]
 // the instruments that stand in the Pátio and are never carried (lib/pigchicken/fixed-instruments.ts)
 export const FIXED_IDS: ItemId[] = ['pedalharp', 'drumkit', 'grandpiano']

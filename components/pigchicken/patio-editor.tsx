@@ -1572,7 +1572,7 @@ const ITEM_ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Chaves"), items: KEY_IDS.map(rackEntry) },
   { group: msg("Grade de blocos"), items: MINE_ITEM_IDS.map(rackEntry) },
   { group: msg("Gaiolas"), items: CAGE_IDS.map(rackEntry) },
-  { group: msg("Dinheiro"), items: [{ key: "loose-piks", kind: "loose" as ElementKind, label: DEFAULT_ITEMS.piks.name, params: { item: "piks" as ItemId, piks: PIKS_REWARD.loose } }] },
+  { group: msg("Dinheiro"), items: [{ key: "loose-piks", kind: "loose" as ElementKind, label: DEFAULT_ITEMS.piks.name, params: { item: "piks" as ItemId, piks: PIKS_REWARD.loose } }, { key: "loose-goldegg", kind: "loose" as ElementKind, label: DEFAULT_ITEMS.goldegg.name, params: { item: "goldegg" as ItemId } }] },
 ]
 
 function Thumb({ entry }: { entry: Entry }) {

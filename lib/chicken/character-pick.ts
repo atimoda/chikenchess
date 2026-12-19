@@ -1,4 +1,4 @@
-// The character selection shown when the globe's portal takes her to the Pátio: a class (Chi, Pig, Ken, Humano), a
+// The character selection shown when the globe's portal takes her to the Pátio: a class (Chi, Pig, Ken, Muié, Homi), a
 // race of that class (a breed of the Vestiário) and the Destreza split in three diagrams (instruments, weapons,
 // abilities; dexterity.ts). Kept in this browser. The race becomes the player's look when the Pátio opens
 // (takePickedLook); the abilities bend the class's numbers (roles.ts) on the globe, in the Pátio and online.
@@ -8,23 +8,32 @@ import { variantClass } from './beast-art'
 import { evenShares, normalizeShares } from './dexterity'
 import { ROLE_IDS, ROLE_LABEL, rolesOf, type RoleShares } from './roles'
 
-export type CharClassId = 'chi' | 'pig' | 'ken' | 'hum'
+export type CharClassId = 'chi' | 'pig' | 'ken' | 'muie' | 'homi'
 type Klass = ReturnType<typeof variantClass>
-// each class with its base race (the first of its row)
-export const CHAR_CLASSES: { id: CharClassId; klass: Klass; label: string; base: string }[] = [
+// the people of Homi (the rest of the people are Muié's)
+const HOMI = /^humano-(homem|menino)(-|$)/
+// each class with its base race (the first of its row) and the breeds it takes
+export const CHAR_CLASSES: { id: CharClassId; klass: Klass; label: string; base: string; takes?: (id: string) => boolean }[] = [
   { id: 'chi', klass: 'galinha', label: 'Chi', base: 'caipira' },
   { id: 'pig', klass: 'porco', label: 'Pig', base: 'porco-rosa' },
   { id: 'ken', klass: 'raposa', label: 'Ken', base: 'raposa-vermelha' },
-  { id: 'hum', klass: 'humano', label: msg('Humano'), base: 'humano-mulher' },
+  { id: 'muie', klass: 'humano', label: 'Muié', base: 'humano-mulher', takes: id => !HOMI.test(id) },
+  { id: 'homi', klass: 'humano', label: 'Homi', base: 'humano-homem', takes: id => HOMI.test(id) },
 ]
 export const charClass = (id: CharClassId) => CHAR_CLASSES.find(c => c.id === id) ?? CHAR_CLASSES[0]
 /** The class a breed belongs to. */
-export const classOfBreed = (breed: string): CharClassId => CHAR_CLASSES.find(c => c.klass === variantClass(breed))?.id ?? 'chi'
+export const classOfBreed = (breed: string): CharClassId => CHAR_CLASSES.find(c => c.klass === variantClass(breed) && (!c.takes || c.takes(breed)))?.id ?? 'chi'
+// what the selection calls a race where it differs from the Vestiário's name: inside Muié and Homi the grown-up zombie
+// is just Zumbi, and the children's zombies Minina-zumbi and Minino-zumbi
+const RACE_TITLE: Record<string, string> = {
+  'humano-mulher-zumbi': 'Zumbi', 'humano-homem-zumbi': 'Zumbi', 'humano-menina-zumbi': 'Minina-zumbi', 'humano-menino-zumbi': 'Minino-zumbi',
+}
+/** A race's name in the selection: its own there (untranslated, as the people's), else its label to translate. */
+export const raceTitle = (race: { id: string; label: string }) => RACE_TITLE[race.id] ?? race.label
 /** The races of a class, its base race first. */
 export function classRaces(id: CharClassId) {
-  const c = charClass(id)
-  const list = LOOK_ART.BREEDS.filter(b => b.klass === c.klass)
-  const base = list.find(b => b.id === c.base)
+  const list = LOOK_ART.BREEDS.filter(b => classOfBreed(b.id) === id)
+  const base = list.find(b => b.id === charClass(id).base)
   return base ? [base, ...list.filter(b => b !== base)] : list
 }
 
@@ -35,10 +44,24 @@ export const SPECIALTIES: { id: SpecialtyId; label: string; cats: { id: string; 
     { id: 'wind', label: msg('Sopros') }, { id: 'strings', label: msg('Cordas') }, { id: 'keys', label: msg('Teclas') }, { id: 'percussion', label: msg('Percussão') },
   ] },
   { id: 'weapons', label: msg('Armas'), cats: [
-    { id: 'light', label: msg('Leves') }, { id: 'heavy', label: msg('Pesadas') }, { id: 'utility', label: msg('Utilitárias') },
+    { id: 'light', label: msg('Armas Leves') }, { id: 'heavy', label: msg('Pesadas') }, { id: 'utility', label: msg('Utilitárias') },
   ] },
   { id: 'roles', label: msg('Habilidades'), cats: ROLE_IDS.map(id => ({ id, label: ROLE_LABEL[id] })) },
 ]
+
+// Especialidade de fábrica of each class (Instrumentos: Sopros, Cordas, Teclas, Percussão; Armas: Armas Leves, Pesadas,
+// Utilitárias; Habilidades: Healer, Crowd Control, Tank, Fragger): Chi is a healer and an assassin with a bird's
+// winds, Pig a tank that holds the field with the drums and heavy weapons, Ken a fragger with strings and light
+// weapons; Muié and Homi split evenly. Picking a class starts from it.
+export const CLASS_DEX: Record<CharClassId, Record<SpecialtyId, number[]>> = {
+  chi: { instruments: [40, 25, 20, 15], weapons: [50, 15, 35], roles: [47, 3, 3, 47] },
+  pig: { instruments: [20, 15, 25, 40], weapons: [15, 50, 35], roles: [3, 47, 47, 3] },
+  ken: { instruments: [25, 40, 20, 15], weapons: [50, 20, 30], roles: [15, 20, 15, 50] },
+  muie: { instruments: [25, 25, 25, 25], weapons: [34, 33, 33], roles: [25, 25, 25, 25] },
+  homi: { instruments: [25, 25, 25, 25], weapons: [34, 33, 33], roles: [25, 25, 25, 25] },
+}
+/** A class's Especialidade de fábrica (a copy). */
+export const classDex = (id: CharClassId): Record<SpecialtyId, number[]> => Object.fromEntries(SPECIALTIES.map(s => [s.id, [...CLASS_DEX[id][s.id]]])) as Record<SpecialtyId, number[]>
 
 export type CharacterPick = { breed: string; dex: Record<SpecialtyId, number[]> }
 const KEY = 'chickenchess:character-pick:v1'
@@ -55,12 +78,6 @@ export function normalizePick(raw: unknown): CharacterPick {
     breed: breedExists(r.breed) ? r.breed : 'caipira',
     dex: Object.fromEntries(SPECIALTIES.map(s => [s.id, normalizeShares(dex[s.id], s.cats.length)])) as Record<SpecialtyId, number[]>,
   }
-}
-
-/** The race a look is (its whole breed), else the base race of its class. */
-export function breedOfLook(look: ChickenLook): string {
-  const same = LOOK_ART.BREEDS.find(b => { const l = LOOK_ART.breedLook(b.id); return LOOK_ART.SLOTS.every(s => l[s.id] === look[s.id]) })
-  return same?.id ?? charClass(classOfBreed(look.torso)).base
 }
 
 // ---------- kept in this browser ----------

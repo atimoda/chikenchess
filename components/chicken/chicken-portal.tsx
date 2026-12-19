@@ -610,11 +610,12 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
         : { width: size, height: size, right: layout.right - PAD, bottom: CHICKEN_GROUND_H - 6 - PAD, opacity: visible ? OPACITY : 0 }}
     />
   )
-  // the character selection: Entrar goes on to the Pátio; Voltar brings her back out of the ring
+  // the character selection: Jogar goes on to the Pátio; Voltar takes her out of the ring and drops her from above
   const pickDone = () => { setPicking(false); markPortalArrival(href === '/' ? 'globe' : 'patio'); router.push(href) }
   const pickBack = () => {
     const transition = transitionRef.current
-    if (transition) { clearTimeout(transition.timer); transition.engine?.setPortalEntry(null) }
+    // she leaves the ring and falls again from above the screen, away from the portal (the left part of the screen)
+    if (transition) { clearTimeout(transition.timer); transition.engine?.setPortalEntry(null); transition.engine?.dropAt(window.innerWidth * (0.12 + Math.random() * 0.5)) }
     transitionRef.current = null
     setPicking(false); setEntering(false); setTouching(false); setShowInstruction(false); setFlashAt(null)
   }

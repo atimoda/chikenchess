@@ -7,7 +7,7 @@ import { t as tr } from "@/lib/i18n"
 import type { Combat, FrameInput } from "@/lib/pigchicken/combat"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { CHESS_QUEUE_REACH, chessPrompt, chessSlamOption, chessStool, chessTop, onChessTop, whoOf, type ChessPrompt, type ChessSide } from "@/lib/pigchicken/chess-table"
-import { chessTableSlam, chessTableStore, chessTableUse, setChessListener, stepChessTables, takeChessRewards, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
+import { chessTableSlam, chessTableStore, chessTableUse, setChessListener, stepChessTables, takeChessEggs, takeChessRewards, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
 import { emitFireworkEvent, queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 
 // what Usar would do on each stool a player of this screen stands on now, with that player's key (`${table}:${side}`)
@@ -66,6 +66,12 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
         const fw = chessTableStore.params(tableId).fireworks
         if (fw.style !== "off") queueFireworkBurst({ x: fx, y: fy, config: fw, accent: "#ffd34a" })
         emitFireworkEvent("chessWin", "#ffd34a")
+      }
+      // the golden eggs of a match that ended here go to the cesto of whoever took them
+      for (const { who, eggs } of takeChessEggs()) {
+        if (!engines.has(who)) continue
+        combat.use(who)
+        combat.grantEggs(eggs)
       }
       combat.use("p1")
     },

@@ -102,9 +102,11 @@ export const BAG_ENTER = 1.1
 export const BAG_TORN_TIME = 2.8 // s the torn bag still hangs before it falls away
 export const PIKS_LOST_GUARD = 8 // s after her bag tore in which she catches no bill in the air (the others do)
 // piks: what she has; bag: null until her first Piks, and again after a torn one fell away; guard: s left of
-// PIKS_LOST_GUARD; flash: s left of the glow of an amount that just came in
-export type Purse = { piks: number; bag: PikBag | null; guard: number; flash: number }
-export const newPurse = (): Purse => ({ piks: 0, bag: null, guard: 0, flash: 0 })
+// PIKS_LOST_GUARD; flash: s left of the glow of an amount that just came in. eggs: her ovos de ouro, in the cesto de
+// ovos (basket: null until her first one; it comes in swinging like the bag; eggFlash: its glow)
+export type Purse = { piks: number; bag: PikBag | null; guard: number; flash: number; eggs: number; basket: { enterT: number } | null; eggFlash: number }
+export const newPurse = (): Purse => ({ piks: 0, bag: null, guard: 0, flash: 0, eggs: 0, basket: null, eggFlash: 0 })
+export const EGGS_MAX = 99999 // what a cesto holds
 export const PIKS_FLASH = 0.45
 /** `amount` goes into the purse (the bag comes with her first Piks); returns what went in */
 export function addPiks(p: Purse, amount: number): number {
@@ -113,6 +115,15 @@ export function addPiks(p: Purse, amount: number): number {
   p.piks += add
   if (!p.bag || p.bag.torn >= 0) p.bag = { enterT: 0, torn: -1 }
   p.flash = PIKS_FLASH
+  return add
+}
+/** `amount` ovos de ouro go into her cesto (it comes with her first one); returns what went in */
+export function addEggs(p: Purse, amount: number): number {
+  const add = Math.max(0, Math.min(EGGS_MAX - p.eggs, Math.floor(amount)))
+  if (!add) return 0
+  p.eggs += add
+  if (!p.basket) p.basket = { enterT: 0 }
+  p.eggFlash = PIKS_FLASH
   return add
 }
 /** she died: the bag tears and what it had leaves it (the amount to turn into flying bills); 0: there was nothing in it */
@@ -124,7 +135,8 @@ export function tearBag(p: Purse): number {
   return lost
 }
 export function stepPurse(p: Purse, dt: number) {
-  p.guard = Math.max(0, p.guard - dt); p.flash = Math.max(0, p.flash - dt)
+  p.guard = Math.max(0, p.guard - dt); p.flash = Math.max(0, p.flash - dt); p.eggFlash = Math.max(0, p.eggFlash - dt)
+  if (p.basket) p.basket.enterT += dt
   if (!p.bag) return
   p.bag.enterT += dt
   if (p.bag.torn >= 0 && (p.bag.torn += dt) >= BAG_TORN_TIME) p.bag = null
@@ -149,7 +161,8 @@ export function bagSwayStep(s: BagSway, accel: number, dt: number) {
 }
 
 // ---------- Piks on their way from where they were picked to the bag (only what is seen: they already count) ----------
-export type PikFlight = { owner: string; x: number; y: number; t: number; value: number; seed: number }
+// (egg: ovos de ouro on their way to the cesto, not bills to the bag)
+export type PikFlight = { owner: string; x: number; y: number; t: number; value: number; seed: number; egg?: boolean }
 export const PIK_FLIGHT = 0.55
 /** how many bills are seen flying to the bag for `value` Piks picked at once */
 export const flightBills = (value: number) => Math.max(1, Math.min(6, 1 + Math.floor(Math.log2(Math.max(1, value)))))

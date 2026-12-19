@@ -26,7 +26,7 @@
 | Galinha: controles de toque no celular (posição dos botões, deslizar entre botões, Correr e Pular com analógico, Throw ao soltar, avatar no canto, tela como mira, analógico de mira) | [Controles de toque](docs/mechanics/chicken/touch.md) |
 | Pintinhos: espécie de ave menor, estilos de cor, bots que seguem a galinha, captura como almas e Pátio online | [Pintinhos](docs/mechanics/chicken/chicks.md) |
 | Raças de galinha do Vestiário (Caipira, Galinha-d'angola, Onagadori, Sedosa, Polonesa, Sebright, Ayam Cemani, Risograph, Chi Tech e Chiridescense): peças, raridade, origem e pintinho de cada uma | [Raças de galinha](docs/mechanics/chicken/breeds.md) |
-| Seleção de personagem no portal do globo: Classe, Raça, Especialidade (diagramas de Destreza de instrumentos, armas e habilidades), bonecos bloqueados e influência das habilidades (Healer, Crowd Control, Tank, Fragger) no boneco | [Seleção de personagem](docs/mechanics/chicken/character-select.md) |
+| Seleção de personagem no portal do globo: Classe (Chi, Pig, Ken, Muié, Homi), Raça, Especialidade em etapas (diagramas de Destreza de instrumentos, armas e habilidades), bonecos bloqueados e influência das habilidades (Healer, Crowd Control, Tank, Fragger) no boneco | [Seleção de personagem](docs/mechanics/chicken/character-select.md) |
 | Personagens Pig (porco) e Ken (raposa): raças do Vestiário, estilos, classe da espécie, desenho no esqueleto da galinha; painéis Personagem e Ajustes; limites do inventário por categoria | [Personagens](docs/mechanics/chicken/characters.md) |
 | Porco capitalista (raça de porco que já vem de cartola, monóculo, charuto e terno) e roupas que servem em qualquer porco; nomes das seções e miniaturas do Vestiário com porco ou raposa; avatar de cabeça por classe | [Porco capitalista](docs/mechanics/chicken/pig-banker.md) |
 | Boneco humanoide (classe Humano): mulher, homem, crianças e zumbis no Vestiário, esqueleto próprio, caminhadas, pulo correndo, expressões por situação e fala no chat, editor Boneco (admin) e giro da cabeça por classe, peças avulsas e pessoas sorteadas, itens na mão e Pontos Hum, Soco, Kids, coluna Hum e Hit-area | [Boneco humanoide](docs/mechanics/chicken/humanoid.md) |
@@ -62,7 +62,7 @@
 | Pátio: pegar itens do chão (botão Pegar, Pegar segurando, Correr guarda sem equipar, alcance, Golpe e Bicada que coletam) | [Pegar itens do chão](docs/mechanics/patio/pickup.md) |
 | Pátio: alinhamento da barra do inventário (Separado, Centralizado, Esquerda, Direita), munição, recarga, desgaste, trocas de item que repetem enquanto segura e roda do inventário | [Barra do inventário](docs/mechanics/patio/inventory-bar.md) |
 | Pátio: almas capturadas (identidade, raridade, abdução, soltar, bot amigo, Callback, ajudas e atrapalhos, Pátio online) | [Almas](docs/mechanics/patio/souls.md) |
-| Pátio: Piks, o dinheiro (nota do Porco, bolo de notas pelo valor, saco pendurado abaixo das Gaiolas, morte com notas voando, recompensas configuráveis, Pátio online) | [Piks e saco de dinheiro](docs/mechanics/patio/piks.md) |
+| Pátio: Piks, o dinheiro (nota do Porco, bolo de notas pelo valor, saco pendurado abaixo das Gaiolas, morte com notas voando, recompensas configuráveis, Pátio online; ovos de ouro e cesto; números que aparecem só quando mudam; carteira e Cofre do globo) | [Piks e saco de dinheiro](docs/mechanics/patio/piks.md) |
 | Pátio: Gaiolas (modelos e limite de almas, até três por player, captura, negação, espanto sem gaiola, soltar e trocar, contadores e avatares dos players, binds, Pátio online) | [Gaiolas](docs/mechanics/patio/cages.md) |
 | Pátio: pássaros e almas que exploram o mapa, lugares de pouso (árvores, plataformas, telhados, objetos), fuga das almas soltas dos outros players, poder de cagar | [Pássaros e almas que exploram](docs/mechanics/patio/birds-explore.md) |
 | Pátio: Beija-flor-dourado (flor do Modo editor, pássaro fujão com IA editável, alma que vale por várias) e almas caçadoras (“Caçar almas”: capturar almas livres, capturar ou libertar as dos rivais, velocidade e intervalo, Pátio online) | [Beija-flor-dourado e caçadoras](docs/mechanics/patio/gold-bird.md) |
@@ -141,7 +141,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Galinha: paredes, teto, plataformas por baixo e fios](docs/mechanics/chicken/climbing.md) | 17 KB |
 | [Pintinhos: espécie, estilos, IA de seguir, captura e online](docs/mechanics/chicken/chicks.md) | 6 KB |
 | [Personagens: Pig e Ken](docs/mechanics/chicken/characters.md) | 29 KB |
-| [Seleção de personagem no portal](docs/mechanics/chicken/character-select.md) | 6 KB |
+| [Seleção de personagem no portal](docs/mechanics/chicken/character-select.md) | 12 KB |
 | [Porco capitalista e as roupas dos porcos](docs/mechanics/chicken/pig-banker.md) | 5 KB |
 | [Boneco humanoide (classe Humano)](docs/mechanics/chicken/humanoid.md) | 14 KB |
 | [Criativo e persistência](docs/mechanics/creative.md) | 14 KB |
@@ -192,7 +192,7 @@ Localização do código e checks: `docs/CODEBASE_MAP.md`. A agenda completa nã
 | [Pátio: barra do inventário e trocas que repetem](docs/mechanics/patio/inventory-bar.md) | 15 KB |
 | [Pátio: almas capturadas](docs/mechanics/patio/souls.md) | 23 KB |
 | [Pátio: Gaiolas](docs/mechanics/patio/cages.md) | 9 KB |
-| [Pátio: Piks e saco de dinheiro](docs/mechanics/patio/piks.md) | 8 KB |
+| [Pátio: Piks e saco de dinheiro](docs/mechanics/patio/piks.md) | 15 KB |
 | [Pátio: pássaros e almas que exploram, fuga, cagar](docs/mechanics/patio/birds-explore.md) | 10 KB |
 | [Pátio: Beija-flor-dourado e almas caçadoras](docs/mechanics/patio/gold-bird.md) | 9 KB |
 | [Pátio: Partida e lobbies prontos](docs/mechanics/patio/soul-match.md) | 14 KB |

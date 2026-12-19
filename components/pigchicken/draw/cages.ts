@@ -127,8 +127,10 @@ export function drawCageOnFloor(ctx: Ctx, item: ItemId, cage: CageState, x: numb
 // ---------- the first player's cages, hanging in the top left corner ----------
 export type CageLike = { item: ItemId; cage?: CageState }
 // seen: where each cage is drawn now (it eases to its place when they turn) and how many souls it had
-export type CageHud = { sways: Sway[]; seen: WeakMap<CageState, { x: number; len: number; s: number; n: number; cx: number; cy: number }>; camV: number }
-export const newCageHud = (): CageHud => ({ sways: [newSway(), newSway(), newSway()], seen: new WeakMap(), camV: 0 })
+// reveal, vis: the counts under them show for a while after a soul went in or out, and while the pointer is over them
+// (components/pigchicken/draw/piks.ts → stepReveal)
+export type CageHud = { sways: Sway[]; seen: WeakMap<CageState, { x: number; len: number; s: number; n: number; cx: number; cy: number }>; camV: number; reveal: number; vis: number }
+export const newCageHud = (): CageHud => ({ sways: [newSway(), newSway(), newSway()], seen: new WeakMap(), camV: 0, reveal: 0, vis: 0 })
 /** the camera moved at camVx px/s this frame: the cages lag behind its changes of speed */
 export function stepCageHud(hud: CageHud, camVx: number, dt: number) {
   if (dt <= 0) return
@@ -144,7 +146,7 @@ export type CageBox = { i: number; x: number; y: number; w: number; h: number; c
  * (the top of the play area, screen px), each with its count over its limit. deny: 0..1, the shake of a catch that
  * did not fit; callback: the cage in front is empty and a press on it calls the souls back. Returns where each one
  * is (screen px), for the presses. */
-export function drawHangingCages(ctx: Ctx, hud: CageHud, cages: readonly CageLike[], opts: { top: number; color: string; deny: number; now: number; dt: number; callback: boolean; hover: number | null }): CageBox[] {
+export function drawHangingCages(ctx: Ctx, hud: CageHud, cages: readonly CageLike[], opts: { top: number; color: string; deny: number; now: number; dt: number; callback: boolean; hover: number | null; reveal?: (changed: boolean) => number }): CageBox[] {
   const boxes: CageBox[] = []
   if (!cages.length || !cages[0].cage) return boxes
   const W = stageWidth(), H = stageHeight(), fa = cageArt(cages[0].item)
@@ -168,7 +170,7 @@ export function drawHangingCages(ctx: Ctx, hud: CageHud, cages: readonly CageLik
     if (!v) { v = { x: slot.x, len: slot.len, s: slot.s, n: cage.souls.length, cx: 0, cy: 0 }; hud.seen.set(cage, v) }
     v.x += (slot.x - v.x) * ease; v.len += (slot.len - v.len) * ease; v.s += (slot.s - v.s) * ease
     // a soul in or out gives it a little push
-    if (cage.souls.length !== v.n) { sway.v += (cage.souls.length > v.n ? 1 : -1) * SWAY.kick * 0.3; v.n = cage.souls.length }
+    if (cage.souls.length !== v.n) { sway.v += (cage.souls.length > v.n ? 1 : -1) * SWAY.kick * 0.3; v.n = cage.souls.length; changed = true }
     // it comes in from outside the top left corner, swinging
     const enter = cageEnter(cage.enterT), angle = sway.a + enter.swing
     const ax = v.x - (1 - enter.k) * (v.x + art.w * v.s) + shake, ay = opts.top - 6 - (1 - enter.k) * art.h * v.s * 0.6
@@ -182,20 +184,25 @@ export function drawHangingCages(ctx: Ctx, hud: CageHud, cages: readonly CageLik
     v.cx = hx + (art.birds[0] + art.birds[2] / 2 - art.hang[0]) * v.s; v.cy = hy + (art.birds[1] + art.birds[3] / 2 - art.hang[1]) * v.s
     // its count over its limit, under it; the one in front, empty with souls out, says what a press does instead
     const text = i === 0 && opts.callback ? "Callback" : `${cage.souls.length}/${cage.cap}`, big = i === 0
+    // (the count shows for a while; Callback, which says what a press does, always)
+    const shows = i === 0 && opts.callback ? 1 : vis
     const fs = Math.round((big ? 13 : 10) * Math.max(0.8, Math.min(1.15, s))), ly = hy + bodyH + (big ? 14 : 9) * s
     ctx.font = `bold ${fs}px ui-monospace, monospace`; ctx.textAlign = "center"; ctx.textBaseline = "middle"
     const th = fs * 1.7
     // only the white text, no box: a soft shadow keeps it readable over the scene; under the pointer it is fully lit
     ctx.save()
     ctx.shadowColor = "rgba(0,0,0,0.7)"; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1
-    ctx.globalAlpha = opts.hover === i ? 1 : 0.88
-    ctx.fillStyle = "#ffffff"; ctx.fillText(text, hx, ly + 0.5)
+    ctx.globalAlpha = (opts.hover === i ? 1 : 0.88) * shows
+    if (shows > 0) { ctx.fillStyle = "#ffffff"; ctx.fillText(text, hx, ly + 0.5) }
     ctx.restore()
     boxes[i] = { i, x: hx - w / 2, y: hy, w, h: bodyH + (big ? 14 : 9) * s + th / 2, cx: v.cx, cy: v.cy }
   }
   // the ones behind first
+  let changed = false
+  const vis = opts.reveal ? opts.reveal(false) : 1
   ctx.save()
   one(1); one(2); one(0)
+  if (changed) opts.reveal?.(true)
   ctx.restore()
   return boxes.filter(Boolean)
 }
