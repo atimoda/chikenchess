@@ -10,7 +10,7 @@ import ALIENS_FILE from '../../data/pigchicken/default-aliens.json'
 import { aliensDefaultsFile, catalogMap, mergeCatalog, type Catalog } from '../pigchicken/alien-catalog'
 import { chickenControlsDefaultsFile, type ChickenControls } from '../chicken/controls'
 import { DEFAULT_ITEMS, ITEM_PARAM_META, itemsDefaultsFile, itemsOver, type ItemDef, type ItemId } from '../pigchicken/items'
-import { diffValues, type SaveChange } from './save-diff'
+import { applyChanges, diffValues, type SaveChange } from './save-diff'
 import { soulsFile, type SoulEntry } from '../pigchicken/soul-library'
 import { scalesDefaultsFile, type ScaleParams } from '../pigchicken/scale-params'
 import type { InstrumentScaleId } from '../pigchicken/instrument-scales'
@@ -32,9 +32,9 @@ export function watchAdminSession(onChange: (admin: boolean) => void) {
   return () => data.subscription.unsubscribe()
 }
 
-// The confirmation before a save writes: it gets every change against the part as the game reads it now and says
-// whether to go on. Set by the button for the length of its save (one save at a time)
-type ConfirmSave = (changes: SaveChange[]) => Promise<boolean>
+// The confirmation before a save writes: it gets every change against the part as the game reads it now and answers
+// with the ones to write (null: none, cancelled). Set by the button for the length of its save (one save at a time)
+type ConfirmSave = (changes: SaveChange[]) => Promise<SaveChange[] | null>
 let confirmHook: ConfirmSave | null = null
 export class SaveCancelled extends Error { constructor() { super('Cancelado.') } }
 /** Runs a save asking `confirm` with the changes before writing; a "no" rejects with SaveCancelled. */
@@ -46,7 +46,8 @@ export async function withSaveConfirm<T>(confirm: ConfirmSave, run: () => Promis
 // how each file is compared (as the game reads it, so keys a file lacks are not news) and its changes named
 const ITEM_KEY_LABEL: Record<string, string> = Object.fromEntries(ITEM_PARAM_META.map(m => [m.key, m.label]))
 const CLASS_WORD: Record<string, string> = { pig: 'Pig', fox: 'Ken', hum: 'Humano' }
-const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unknown; label?: (path: string[]) => string }>> = {
+// (write: the file again from what read gave, when that is not already one; for a save of only some changes)
+const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unknown; write?: (read: unknown) => unknown; label?: (path: string[]) => string }>> = {
   camera: {
     read: file => parquinhoDefaultsFile(parquinhoOver(file)),
     label: path => path[0] === 'splitScreen' ? 'Tela dividida dinâmica' : path.join(' › '),
@@ -54,6 +55,7 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
   // by variation (its name first): "Sino › shot › speed"
   aliens: {
     read: file => catalogMap(mergeCatalog((file as { variants?: unknown } | null)?.variants)),
+    write: map => aliensDefaultsFile(mergeCatalog(Object.values((map ?? {}) as Record<string, unknown>))),
     label: ([id, ...rest]) => [mergeCatalog(null).find(v => v.id === id)?.name ?? id, ...rest].join(' › '),
   },
   items: {
@@ -88,11 +90,18 @@ async function savePart(part: GameDefaultPart, value: unknown) {
   if (!client || !data.session || !isAdminUser(data.session.user)) throw new Error('Entre com uma conta admin.')
   const held = await freshGameDefault(part)
   const current = held?.value ?? FILES[part]
-  const next = typeof value === 'function' ? value(current) : value
+  let next = typeof value === 'function' ? value(current) : value
   if (confirmHook) {
     const how = PART_DIFF[part] ?? {}
-    const changes = diffValues(how.read ? how.read(current) : current, how.read ? how.read(next) : next, how.label)
-    if (!(await confirmHook(changes))) throw new SaveCancelled()
+    const seen = how.read ? how.read(current) : current
+    const changes = diffValues(seen, how.read ? how.read(next) : next, how.label)
+    const chosen = await confirmHook(changes)
+    if (!chosen?.length) throw new SaveCancelled()
+    // some changes left out: the part as it is now with only the chosen ones
+    if (chosen.length < changes.length) {
+      const partial = applyChanges(seen, chosen)
+      next = how.write ? how.write(partial) : partial
+    }
   }
   const { data: saved, error } = await client.rpc('game_defaults_save', { p_part: part, p_value: next, p_revision: held?.revision ?? 0 })
   if (error) throw new GameDefaultsError(saveErrorMessage(error))

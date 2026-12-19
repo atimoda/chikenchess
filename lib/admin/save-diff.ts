@@ -24,3 +24,22 @@ export function showValue(v: unknown): string {
   const s = typeof v === 'string' ? v || '(vazio)' : JSON.stringify(v)
   return s.length > 60 ? `${s.slice(0, 57)}…` : s
 }
+
+const clone = (v: unknown) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)))
+/** `base` with only these changes made (each `after` at its path; undefined takes the key away): what a "Salvar no
+ *  game" writes when the confirmation leaves some changes out. `base` is not touched. */
+export function applyChanges(base: unknown, changes: readonly SaveChange[]): unknown {
+  let out = clone(base)
+  for (const { path, after } of changes) {
+    if (!path.length) { out = clone(after); continue }
+    if (!isObj(out)) out = {}
+    let at = out as Record<string, unknown>
+    for (const k of path.slice(0, -1)) {
+      if (!isObj(at[k])) at[k] = {}
+      at = at[k] as Record<string, unknown>
+    }
+    const last = path[path.length - 1]
+    if (after === undefined) delete at[last]; else at[last] = clone(after)
+  }
+  return out
+}
