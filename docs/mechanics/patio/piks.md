@@ -1,4 +1,4 @@
-# Pátio: Piks, o dinheiro, e o saco de dinheiro (10/12, v2.27.0)
+# Pátio: Piks, o dinheiro, o saco de dinheiro e o Cofre (10/12, v2.27.0; Cofre 19/12, v2.35.0)
 
 Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md). As Gaiolas, que o saco acompanha na tela, ficam em [cages.md](cages.md); o Baú em [chests.md](chests.md); cavaletes e itens soltos em [editor.md](editor.md).
 
@@ -9,7 +9,7 @@ Código: `lib/pigchicken/piks.ts` (regras puras: valores padrão, bolo, saco, no
 - **Piks** é o dinheiro do Pátio: notas verdes. O Porco, “o Capitalista”, é o personagem da nota, desenhado como um presidente. Na nota pequena (a do jogo), o símbolo do meio é um focinho de porco: o círculo com o cifrão e um buraquinho de cada lado.
 - **Uma nota solta vale 1 Pik.** Um valor maior é um **bolo de notas**: quanto mais vale, mais grosso (`pileLayers`: cresce com o logaritmo do valor; 10 Piks têm umas 4 notas de altura, 100 umas 9, 1.000 umas 13). A partir de 4 notas de altura o bolo ganha uma cinta de papel. O bolo não mostra número.
 - **Não é item de mão:** Piks é o item `piks`, mas nunca entra no inventário, não tem roda, arremesso nem troca. O valor do bolo é guardado na munição do item no chão. Vale em todos os modos do Pátio (um jogador, tela dividida e online).
-- **Só acumula:** não há gasto. A [Loja do Vestiário](../chicken/breeds.md#loja-do-vestiário) mostra preços em Piks, mas ainda não desconta do saco. Os Piks duram a sessão, como as Gaiolas: acompanham o player de um Pátio a outro pelo portal (`exportCarry`/`importCarry`) e se perdem ao fechar o jogo. Limite por player: 999.999 (`PIKS_MAX`); o que não cabe fica no chão.
+- **Dura a sessão no Pátio:** os Piks do saco acompanham o player de um Pátio a outro pelo portal (`exportCarry`/`importCarry`) e se perdem ao fechar o jogo no Pátio. Ao voltar ao globo, vão para a carteira (ver [Carteira e Cofre](#carteira-e-cofre-1912-v2350)). Limite por player no saco: 999.999 (`PIKS_MAX`); o que não cabe fica no chão.
 - **Painel Itens:** a entrada “Piks” mostra a nota em detalhe, os bolos de 1, 10, 100 e 1.000 e o saco com 1, 150 e 1.000. Não tem parâmetros.
 
 ## Pegar
@@ -65,6 +65,17 @@ Cada coisa tem o seu valor, que quem edita o Pátio pode mudar. Zero desliga.
 - **Partida:** no fim, cada player do time vencedor (em cada um por si, só quem venceu) recebe o valor direto no saco. Empate não paga.
 - **Reverter para o padrão / Salvar no game:** os três valores das Configurações do Pátio fazem parte de `piks` nas configurações ([game-defaults.md](game-defaults.md)); com tudo no padrão, nada é gravado.
 
+## Carteira e Cofre (19/12, v2.35.0)
+
+Código: `lib/chicken/piks-wallet.ts` (carteira e volta para casa), `lib/chicken/piks-safe.ts` (números do voo), `components/chicken/piks-safe.tsx` (o Cofre no globo), gancho em `components/pigchicken/parquinho.tsx` (`stashHomecoming` ao fechar o Pátio, `clearHomecoming` ao abrir). Testes em `tests/pigchicken-piks.cases.cjs`.
+
+- **Carteira:** os Piks guardados em casa, neste navegador (`localStorage`, `chickenchess:piks-wallet:v1`), para todos os players locais. Até 99.999.999 (`WALLET_MAX`). Ainda não vai para a conta online.
+- **Volta para casa:** ao fechar um Pátio, a soma dos sacos dos players locais fica anotada (`chickenchess:piks-homecoming:v1`, sobrescrita a cada fechamento). Se outro Pátio abre (portal, passador de lobby), os sacos seguem com os players e a anotação é apagada. Se o globo abre (botão do globo, anel “Back to the globe?”), ele credita a anotação na carteira na hora, antes da animação, e a apaga. Assim o player só ganha para a carteira o que tinha no saco ao voltar ao globo; o próximo Pátio começa com o saco vazio. Recarregar a página dentro do Pátio continua perdendo o saco.
+- **Cofre:** cofre de aço no canto esquerdo do chão do globo (92 px de largura; 70 px abaixo de 768 px), com o focinho do Porco na porta, segredo e manopla dourados e uma plaquinha embaixo com o saldo da carteira em verde. O topo é plataforma: a galinha sobe nele. A galinha que cai do céu no globo evita o Cofre (`piksSafeAvoid`), como evita o portal.
+- **Animação de chegada:** com Piks trazidos, o número da placa começa sem eles. Quando o boneco está de pé no chão (fora do portal) há 0,38 s (ou depois de 6 s, de onde estiver), a porta abre com a manopla e o segredo girando e um rangido curto; saem do boneco até 40 notas (uma por Pik; acima disso cada nota vale a sua parte, `homeBills`), uma a cada 35 a 90 ms (o fluxo todo dura cerca de 1,1 s). Cada nota sobe num arco (110 a 230 px acima da ponta mais alta, desviando até 140 px para os lados), girando e dobrando, fica um instante no alto e é puxada para dentro da porta em 0,72 a 0,96 s. Cada nota que entra soma o seu valor na placa, dá um solavanco no Cofre e toca o “cha-ching” dos Piks (no máximo um a cada 70 ms). Com a porta aberta aparecem lá dentro bolos de notas na prateleira, mais bolos quanto maior a carteira. 0,32 s depois da última nota a porta fecha com um baque metálico e o estalo da tranca, e o número brilha.
+- **Movimento reduzido ou página oculta:** sem voo; o número mostra o total de uma vez. Ocultar a página no meio do voo termina na hora.
+- **Gastar:** a [Loja do Vestiário](../chicken/breeds.md#loja-do-vestiário) desconta da carteira.
+
 ## Pátio online
 
 - Bolos e notas são itens do mundo: o dono do lobby guarda todos e os outros veem cópias e pedem o que pegam ([online-share.md](online-share.md)). Uma nota no ar viaja com o seu voo (`NetFly`: velocidade lateral, tempo e semente), para esvoaçar igual em todos os navegadores.
@@ -74,5 +85,6 @@ Cada coisa tem o seu valor, que quem edita o Pátio pode mudar. Zero desliga.
 
 ## Ainda não existe
 
-- Gastar Piks (loja, preços), guardar Piks entre sessões e mostrar os Piks dos players de outros navegadores.
+- Guardar a carteira na conta online e mostrar os Piks dos players de outros navegadores.
+- Ovos de ouro no Pátio: hoje eles só se ganham nas partidas de xadrez e vão direto para a cesta do perfil, então não voam para o Cofre.
 - A nota com a galinha (guardada em `data/pigchicken/piks/nota-galinha.svg`).

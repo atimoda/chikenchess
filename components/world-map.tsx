@@ -23,6 +23,7 @@ import { AboutReleaseDialog, type AboutTab } from './about-release-dialog'
 import styles from './world-map.module.css'
 import { ChickenGround, ChickenLayer, ChickenLimits, ChickenTouchToggle } from './chicken/chicken-layer'
 import { ChickenPortal, chickenPortalAvoid } from './chicken/chicken-portal'
+import { PiksSafe, piksSafeAvoid } from './chicken/piks-safe'
 import type { ChickenEngine } from '@/lib/chicken/engine'
 import { ChickenControlsPanel } from './chicken/chicken-controls-panel'
 
@@ -41,6 +42,8 @@ interface WorldMapProps {
 
 
 const REALISTIC_GLOBE_KEY = 'chickenchess:globe-realistic'
+// the chicken drops in away from the portal and from the Cofre
+const globeDropAvoid = (vw: number): [number, number][] => [...chickenPortalAvoid(vw), ...piksSafeAvoid(vw)]
 
 // Toggle icons: the neon outline globe and the realistic Earth. The button shows
 // the current look and, on hover, the look a click would switch to.
@@ -1374,7 +1377,9 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
       {/* Player chicken: ground strip over the city list, behind the footer buttons; the chicken drops in once the globe settles */}
       <ChickenGround className="z-[65]" />
       <ChickenLimits className="z-[66]" />
-      {showTitle && <ChickenLayer onEngine={setChickenEngine} touch={globeTouch} dropAvoid={chickenPortalAvoid} />}
+      {showTitle && <ChickenLayer onEngine={setChickenEngine} touch={globeTouch} dropAvoid={globeDropAvoid} />}
+      {/* The Cofre (the player's Piks), in the left corner of the ground */}
+      {showTitle && <PiksSafe engine={chickenEngine} />}
       {/* Electric portal to the Pátio, in the right corner of the ground */}
       {showTitle && <ChickenPortal engine={chickenEngine} modeSwitch characterSelect />}
 

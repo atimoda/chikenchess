@@ -4,6 +4,7 @@
 // (follow, scenes, fixed), and the aim of the items: right stick > mouse > on-screen right stick > left stick /
 // arrows > facing, drawn as a reticle. Firing, hitting and throwing only flash for now; the items come next.
 // The world is in fixed units (lib/pigchicken/world.ts): the same size on every screen, which only changes the crop.
+import { clearHomecoming, stashHomecoming } from "@/lib/chicken/piks-wallet"
 import type { GhostSession } from "@/lib/pigchicken/ghost-recorder"
 import { GhostSessionOverlay } from "./ghost-session-overlay"
 import type { GhostCatalog } from "@/lib/pigchicken/ghosts"
@@ -946,6 +947,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const combat = createCombat()
     if (carryRef.current) combat.importCarry(carryRef.current.carry)
     carryRef.current = null
+    // (the bags came along: nothing of them is on its way home to the globe's Cofre)
+    clearHomecoming()
     // online, the other browsers' chicks the Passaguá could reach last frame, and where they were
     let netChicksSeen = new Map<string, { x: number; y: number }>()
     // the wires the birds rest on (Postes and Torres), with the camera and the players each frame
@@ -3057,6 +3060,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       moveSplitCameras(null, [])
       // what crosses to the next world, if this one closes for another Pátio
       carryRef.current = { carry: combat.exportCarry(), zoom: viewZoom }
+      // and, if it closes for the globe, the Piks in the local players' bags go home to the Cofre (lib/chicken/piks-wallet.ts)
+      stashHomecoming(Object.values(carryRef.current.carry).reduce((n, c) => n + (c.piks ?? 0), 0))
       resetZoneLife()
       minePlay.dispose()
       setMineActivators([])

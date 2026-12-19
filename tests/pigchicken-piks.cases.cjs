@@ -341,3 +341,53 @@ test('online: a bill in the air goes with its flutter, in the list and in a drop
   assert.equal(owner.pickups.length, 32)
   assert.ok(owner.pickups.every(p => p.fly))
 })
+
+// ---------- the wallet and the globe's Cofre ----------
+test('the wallet keeps the Piks brought home, the shop spends from it and never below zero', () => {
+  const store = new Map()
+  const prev = global.window
+  global.window = { localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) } }
+  try {
+    const W = loadTs('lib/chicken/piks-wallet.ts')
+    assert.equal(W.getWallet(), 0)
+    // a Pátio closes with 120 + 30 in two bags; another Pátio opens: the bags went along, nothing comes home
+    W.stashHomecoming(150)
+    W.clearHomecoming()
+    assert.equal(W.takeHomecoming(), 0)
+    // it closes for the globe: the globe takes it once, into the wallet
+    W.stashHomecoming(150)
+    assert.equal(W.takeHomecoming(), 150)
+    assert.equal(W.takeHomecoming(), 0)
+    assert.equal(W.getWallet(), 150)
+    // an empty bag clears what was waiting
+    W.stashHomecoming(40); W.stashHomecoming(0)
+    assert.equal(W.takeHomecoming(), 0)
+    // buying: not enough takes nothing, enough takes the price
+    assert.equal(W.spendPiks(250), false)
+    assert.equal(W.getWallet(), 150)
+    assert.equal(W.spendPiks(120), true)
+    assert.equal(W.getWallet(), 30)
+    assert.equal(store.get('chickenchess:piks-wallet:v1'), '30')
+    assert.equal(W.depositPiks(-5), 0)
+    assert.equal(W.depositPiks(W.WALLET_MAX), W.WALLET_MAX - 30)
+    assert.equal(W.getWallet(), W.WALLET_MAX)
+  } finally { global.window = prev }
+})
+
+test('the money flies home into the Cofre as bills that add up to what came, on an arc that ends in its mouth', () => {
+  const S = loadTs('lib/chicken/piks-safe.ts')
+  assert.deepEqual(S.homeBills(3), [1, 1, 1])
+  const big = S.homeBills(1234)
+  assert.equal(big.length, S.SAFE_BILLS_MAX)
+  assert.equal(sum(big), 1234)
+  assert.equal(S.billGap(1), S.SAFE_FLIGHT.gap[1])
+  assert.equal(S.billGap(1000), S.SAFE_FLIGHT.gap[0])
+  const from = { x: 900, y: 600 }, to = { x: 80, y: 700 }
+  const p = S.billPath(from, to, seq(0.5))
+  const a = S.billAt(p, to, 0), m = S.billAt(p, to, 0.5), z = S.billAt(p, to, 1)
+  assert.deepEqual([a.x, a.y], [p.from.x, p.from.y])
+  assert.deepEqual([z.x, z.y], [to.x, to.y])
+  assert.ok(m.y < Math.min(from.y, to.y), 'it rises above both ends')
+  assert.ok(p.ms >= S.SAFE_FLIGHT.fly[0] && p.ms <= S.SAFE_FLIGHT.fly[1])
+  assert.ok(z.scale < 1 && a.scale < 1, 'small leaving her and going in')
+})

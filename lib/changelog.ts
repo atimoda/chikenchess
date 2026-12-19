@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.35.0',
     date: '19/12/2026',
-    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário, golpe em tempo real com o novo Bastão Jedi, R no Arpejador, recarga do Violão e escolher o que gravar no Salvar no game',
+    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário com carteira e Cofre de Piks no globo, golpe em tempo real com o novo Bastão Jedi, R no Arpejador, recarga do Violão e escolher o que gravar no Salvar no game',
     groups: [
       { title: 'Pátio · Parquinho', items: [
         'Novo brinquedo Star Flyer (réplica do Around the World Star Flyer de Edimburgo) no grupo Parquinho do Modo editor: torre treliçada gigante iluminada com luzes de Natal, estrela giratória no topo, plataforma de embarque com escadas, coroa que sobe e desce e cadeiras duplas (4 a 12 duplas, padrão 8 = 16 lugares) com Altura das cordas regulável (60 a 500 px) que abrem por força centrífuga em projeção 2.5D (padrão 760 × 1800 px, redimensionável).',
@@ -22,9 +22,15 @@ const RECENT = [
         'Em Especialidade, arraste cada categoria de instrumentos, armas e habilidades em direção ao centro para dar a ela mais Destreza. Cada diagrama divide 100%: no centro a categoria fica Virtuoso (50%) e as outras perdem em proporção. Com duas no centro, todas as demais ficam em Desastre.',
         'As habilidades mudam o boneco a partir da classe: um Tank fica maior, com mais vida e mais pesado, porém mais lento; um Healer tem menos vida e se recupera mais rápido; um Fragger é mais rápido e mais frágil; um Crowd Control é mais difícil de empurrar e tem pulos e investidas mais fortes. Vale no globo, no Pátio e no online.',
       ] },
+      { title: 'Globo · Cofre', items: [
+        'Novo Cofre no canto esquerdo do chão do globo, com o saldo da sua carteira de Piks na plaquinha. A galinha pode subir nele.',
+        'Os Piks do saco só vão para a carteira quando você volta do Pátio para o globo: o boneco chega, a porta do Cofre abre e as notas saem voando dele para dentro, somando na placa nota por nota, até a porta fechar com um baque.',
+        'Indo de um Pátio para outro, o saco continua com você, como antes. Voltando ao globo, o próximo Pátio começa com o saco vazio.',
+      ] },
       { title: 'Vestiário', items: [
         'Os cartões mostram só a foto e o nome: a cor do fundo já indica a raridade, e o cadeado indica o que está bloqueado.',
         'Skins e peças bloqueadas até Épica têm um $ no canto. Clique para ver o preço em Piks e desbloquear; uma raça custa a soma das peças que faltam. As Lendárias virão de missões e conquistas.',
+        'Abaixo do preço aparece quanto você tem na carteira. Desbloquear desconta da carteira; sem saldo suficiente, o saldo fica vermelho e o botão não compra.',
         'As pessoas agora se chamam Muié, Homi, Minina e Minino (e Muié zumbi, Homi zumbi, Minina zumbi e Minino zumbi), com o mesmo nome em todos os idiomas.',
       ] },
       { title: 'Pátio · Golpe', items: [

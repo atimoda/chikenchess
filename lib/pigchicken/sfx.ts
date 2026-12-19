@@ -5,7 +5,7 @@ import { sampleUrl } from '@/lib/music/sample-format'
 import type { ItemId } from './items'
 import { MUTE_GAIN, MUTE_TAKES, type MuteStroke } from './guitar-mute'
 
-export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'muteAccent' | 'muteStroke' | 'muteGhost'
+export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'muteAccent' | 'muteStroke' | 'muteGhost'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -236,6 +236,9 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
     case 'locked': click(a, 0, 0.2, 1800); click(a, 0.06, 0.16, 1500); tone(a, { gain: 0.05, decay: 0.08 }, 'square', 180, 140); break
     // Piks into the bag: paper rustling and a small bright "cha-ching"
     case 'piks': hiss(a, { gain: 0.07, attack: 0.005, decay: 0.07 }, 'highpass', 3200, undefined, 0.7); tone(a, { at: 0.03, gain: 0.06, decay: 0.09 }, 'triangle', 1568); tone(a, { at: 0.09, gain: 0.07, decay: 0.22 }, 'triangle', 2093); break
+    // the globe's Cofre: its heavy door swings open on a dry hinge, and shuts with a deep metal thud and the bolt's click
+    case 'safeOpen': click(a, 0, 0.16, 1300); hiss(a, { at: 0.02, gain: 0.05, attack: 0.06, decay: 0.22 }, 'bandpass', 520, 980, 6); tone(a, { at: 0.02, gain: 0.04, attack: 0.04, decay: 0.2 }, 'sawtooth', 190, 240); break
+    case 'safeShut': tone(a, { gain: 0.22, decay: 0.2 }, 'sine', 120, 52); hiss(a, { gain: 0.12, decay: 0.09 }, 'lowpass', 900, 260); click(a, 0.07, 0.22, 2300); click(a, 0.12, 0.16, 1900); break
     // the money bag tears: cloth ripping, then the bills' flutter
     case 'tear': hiss(a, { gain: 0.22, attack: 0.01, decay: 0.3 }, 'bandpass', 900, 2600, 1.4); click(a, 0.02, 0.2, 1200); hiss(a, { at: 0.2, gain: 0.08, attack: 0.1, decay: 0.7 }, 'highpass', 4200, undefined, 0.6); break
     // a thrown staff back in the wing: a short metallic clap
