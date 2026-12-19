@@ -5,29 +5,37 @@ Desde 19/12/2026 (v2.35.0). Código: `components/chicken/character-select.tsx` (
 ## Quando aparece
 
 - Só no portal do globo que leva ao Pátio (`ChickenPortal` com `characterSelect`, em `components/world-map.tsx`). Os portais do Pátio (volta ao globo, pares de portais) não mostram a tela.
-- O boneco entra no anel como antes (botão, Usar ou caminhada até o portal). Quando a animação de entrada termina (950 ms), ele continua dentro do anel, o clarão azul fica na tela e a seleção abre por cima dele, já com a última escolha confirmada.
+- O boneco entra no anel como antes (botão, Usar ou caminhada até o portal). Quando a animação de entrada termina (950 ms), ele continua dentro do anel, o clarão azul fica na tela e a seleção abre por cima dele, vazia (veja Etapas).
 - **Jogar** guarda a escolha, marca a chegada pelo portal (a marca de 8 s começa agora, não na entrada) e vai para `/patio`.
 - **Voltar** (×, ou Esc) descarta as mudanças, apaga o clarão e devolve o boneco ao anel; o bloqueio do portal segue até ele sair por inteiro, como em qualquer viagem cancelada.
 - O seletor online/local do botão do portal continua valendo.
 
+## Etapas
+
+- O painel fica centralizado na vertical; quando não cabe na altura, rola.
+- Abre vazio: título “Selecione um personagem”, um Chi Caipira cinza e transparente no lugar do boneco grande e só a linha das cinco classes. **Jogar** fica apagado e não responde.
+- Clicar numa classe abre embaixo a linha das raças dela, nenhuma escolhida. O título vira o nome da classe e o boneco grande, a raça base dela em cinza transparente.
+- Escolher uma raça dá cores ao boneco grande, troca o título pelo nome da raça (“Chi Caipira”, “Pig Hampshire”…) e só então abre os três diagramas da Especialidade e libera o **Jogar**.
+- Passar o mouse numa raça mostra aquele boneco, colorido e transparente, no lugar do boneco grande; ao sair, volta o anterior.
+- Sem títulos de seção nem nos diagramas: a tela mostra direto a linha de classes, a linha de raças e os diagramas. Botões mostram a mãozinha do cursor.
+
 ## Classe e Raça
 
-- Classes: **Chi**, **Pig**, **Ken** e **Humano**, uma de cada vez. Cada losango (77 px) mostra o boneco da raça base da classe.
-- Sem títulos de seção: a tela mostra direto a linha de classes, a linha de raças e os diagramas.
+- Classes: **Chi**, **Pig**, **Ken**, **Muié** e **Homi**, uma de cada vez. Cada losango (77 px) mostra o boneco da raça base da classe.
 - Classes e raças ficam cada uma numa linha só, sem quebra. Quando a linha cabe, fica centralizada; quando não cabe, rola para o lado: arrastando com o mouse (um arraste de mais de 5 px não conta como clique) ou com o dedo (rolagem do navegador). A barra de rolagem fica escondida.
 - Ao passar o mouse (ou focar pelo teclado) num losango desbloqueado, uma luz corre pela borda com um brilho que a acompanha. Bonecos bloqueados não brilham.
-- Escolher uma classe troca a fileira de raças e seleciona a primeira, a raça base: Chi Caipira, Pig, Ken e a primeira pessoa. As raças da classe anterior voltam para dentro do losango dela, encolhendo e sumindo (0,23 s, com um pequeno atraso entre elas); depois as da nova classe saem de trás do losango da nova classe, pequenas, e crescem até o seu lugar (0,34 s, uma depois da outra). Durante a animação a linha não corta os losangos. Com “reduzir movimento” no sistema, a troca é imediata.
+- A primeira classe escolhida tira as suas raças de dentro do losango dela. Trocar de classe tira a raça escolhida, fecha os diagramas e troca a fileira: as raças da classe anterior voltam para dentro do losango dela, encolhendo e sumindo (0,23 s, com um pequeno atraso entre elas); depois as da nova classe saem de trás do losango da nova classe, pequenas, e crescem até o seu lugar (0,34 s, uma depois da outra). Durante a animação a linha não corta os losangos. Com “reduzir movimento” no sistema, a troca é imediata.
 - Clicar numa classe (também a que já está escolhida) volta a Especialidade à de fábrica daquela classe:
 
-| Classe | Instrumentos (Sopros, Cordas, Teclas, Percussão) | Armas (Leves, Pesadas, Utilitárias) | Habilidades (Healer, Crowd Control, Tank, Fragger) |
+| Classe | Instrumentos (Sopros, Cordas, Teclas, Percussão) | Armas (Armas Leves, Pesadas, Utilitárias) | Habilidades (Healer, Crowd Control, Tank, Fragger) |
 | --- | --- | --- | --- |
 | Chi (healer e assassina) | 40, 25, 20, 15 | 50, 15, 35 | 47, 3, 3, 47 |
 | Pig (tank e crowd control) | 20, 15, 25, 40 | 15, 50, 35 | 3, 47, 47, 3 |
 | Ken (fragger) | 25, 40, 20, 15 | 50, 20, 30 | 15, 20, 15, 50 |
-| Humano | 25, 25, 25, 25 | 34, 33, 33 | 25, 25, 25, 25 |
-- As raças são as do Vestiário daquela classe (galinhas e galos para Chi; os porcos; as raposas; adultos, zumbis e crianças para Humano), cada uma desenhada no seu losango.
-- Bonecos que o jogador ainda não desbloqueou ficam cinzas e não podem ser escolhidos. A regra é a do Vestiário (`lib/chicken/unlocks.ts`): Chi Caipira e as skins Chi, Pig, Ken e as pessoas vêm com o jogador; “Tudo liberado (dev)” do Vestiário libera tudo neste navegador. Desbloqueio por missões, conquistas e compra ainda não existe.
-- No topo, o boneco escolhido em tamanho grande, o título “classe + habilidade mais forte” (por exemplo, “Pig Tank”; dois Virtuosos: “Pig Tank / Fragger”; divisão por igual em três ou mais: só a classe) e o nome da raça quando ele difere da classe.
+| Muié e Homi | 25, 25, 25, 25 | 34, 33, 33 | 25, 25, 25, 25 |
+- As raças são as do Vestiário daquela classe (galinhas e galos para Chi; os porcos; as raposas; Muié, Minina e as zumbis delas para Muié; Homi, Minino e os zumbis deles para Homi), a base primeiro, cada uma desenhada no seu losango.
+- Bonecos que o jogador ainda não desbloqueou ficam cinzas, com um cadeado no canto, e não podem ser escolhidos: clicar num deles faz o boneco grande tremer de lado, em “não” (0,38 s; sem tremer com “reduzir movimento”). Uma classe só fica bloqueada se nenhuma raça dela estiver desbloqueada. A regra é a do Vestiário (`lib/chicken/unlocks.ts`): Chi Caipira e as skins Chi, Pig, Ken e as pessoas vêm com o jogador; “Tudo liberado (dev)” do Vestiário libera tudo neste navegador. Desbloqueio por missões, conquistas e compra ainda não existe.
+- No topo, o boneco em tamanho grande e o título, conforme as Etapas.
 - Ao entrar no Pátio, a raça confirmada vira o visual do Player 1 uma única vez, como se escolhida no Vestiário (vai para os ajustes locais do navegador e para o online). Depois disso o Vestiário continua trocando peças normalmente. Um Filhote continua Filhote até encher a barra de música.
 
 ## Especialidade: diagramas de Destreza
@@ -37,7 +45,7 @@ Três diagramas, cada um com seus próprios 100% de Destreza:
 | Diagrama | Categorias |
 | --- | --- |
 | Instrumentos | Sopros, Cordas, Teclas, Percussão |
-| Armas | Leves, Pesadas, Utilitárias |
+| Armas | Armas Leves, Pesadas, Utilitárias |
 | Habilidades | Healer, Crowd Control, Tank, Fragger |
 
 - Cada categoria é um losango com ícone, do mesmo tamanho dos personagens, sobre o seu raio a partir do centro (diagrama de 360 px; 0% a 150 px do centro, Virtuoso a 58 px). Quatro categorias ficam nas diagonais; três, uma em cima e duas embaixo. Nome com 13 px e nível com 12 px. A distância ao centro é o percentual: na borda 0%, no anel em volta do centro 50%. Os últimos 2% encaixam no centro.
@@ -46,7 +54,7 @@ Três diagramas, cada um com seus próprios 100% de Destreza:
 - Os percentuais são inteiros e sempre somam 100. Nenhuma categoria passa de 50%.
 - Arrastar uma categoria para o centro tira dos outros em proporção ao que cada um tem, poupando quem já está em Virtuoso enquanto houver de onde tirar. Assim, levar duas categorias ao centro deixa as duas em Virtuoso e todas as demais em Desastre. Afastar uma categoria devolve o que ela perde aos outros, em proporção, sem passar de 50% (o que sobra vai por igual para quem tem 0%). O arraste é calculado a partir dos valores do início do arraste: voltar ao ponto de partida restaura todos.
 - Teclado: cada losango é um controle deslizante; setas sobem ou descem 1%, Page Up/Down 5%, Home 0%, End 50%.
-- A primeira vez começa com a raça do visual atual e a Especialidade de fábrica da classe dela.
+- Os diagramas começam sempre na Especialidade de fábrica da classe; o que foi confirmado antes continua valendo no jogo até uma nova confirmação.
 - Armas por enquanto só ficam guardadas e aparecem na tela; ainda não mudam o jogo.
 
 ## Destreza nos instrumentos
@@ -69,7 +77,7 @@ Três diagramas, cada um com seus próprios 100% de Destreza:
 
 ## Influência das Habilidades no boneco
 
-O boneco usa Chi base × fator da classe (Pig, Ken, Humano; `lib/chicken/species.ts`) e depois as Habilidades. Cada habilidade tem um perfil em percentuais e pesa pela sua Destreza: Virtuoso (50%) aplica o perfil inteiro, 25% aplica metade, 0% nada. Os pesos somam: fator = 1 + Σ(peso × percentual) / 100, nunca abaixo de 0,1. A vida é arredondada para pontos inteiros e a Guarda do Pig nunca bloqueia mais de 95%.
+O boneco usa Chi base × fator da classe (Pig, Ken; Muié e Homi usam o das pessoas; `lib/chicken/species.ts`) e depois as Habilidades. Cada habilidade tem um perfil em percentuais e pesa pela sua Destreza: Virtuoso (50%) aplica o perfil inteiro, 25% aplica metade, 0% nada. Os pesos somam: fator = 1 + Σ(peso × percentual) / 100, nunca abaixo de 0,1. A vida é arredondada para pontos inteiros e a Guarda do Pig nunca bloqueia mais de 95%.
 
 | Habilidade | Perfil em Virtuoso |
 | --- | --- |

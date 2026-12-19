@@ -5,13 +5,11 @@
 // share of the Destreza (lib/chicken/dexterity.ts). Rules and storage in lib/chicken/character-pick.ts; the
 // abilities' influence on the body in lib/chicken/roles.ts.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { Bomb, Crosshair, Drum, Guitar, Hammer, HeartPulse, Magnet, Piano, Shield, Sword, Wind, X, type LucideIcon } from "lucide-react"
+import { Bomb, Crosshair, Drum, Guitar, Hammer, HeartPulse, Lock, Magnet, Piano, Shield, Sword, Wind, X, type LucideIcon } from "lucide-react"
 import { LOOK_ART } from "@/lib/chicken/look-art"
-import { getChickenConfig } from "@/lib/chicken/config"
 import { lookOwned, unlockAllSaved } from "@/lib/chicken/unlocks"
-import { CHAR_CLASSES, SPECIALTIES, breedOfLook, charClass, classOfBreed, classRaces, classDex, confirmCharacterPick, getCharacterPick, type CharClassId, type CharacterPick, type SpecialtyId } from "@/lib/chicken/character-pick"
+import { CHAR_CLASSES, SPECIALTIES, charClass, classRaces, classDex, confirmCharacterPick, type CharClassId, type SpecialtyId } from "@/lib/chicken/character-pick"
 import { DEX_LEVELS, DEX_MAX, dexLevel, distanceOfShare, setShare, shareAtDistance } from "@/lib/chicken/dexterity"
-import { ROLE_IDS, ROLE_LABEL } from "@/lib/chicken/roles"
 import { fullView } from "./chicken-vestiario"
 import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
@@ -57,22 +55,28 @@ function Diamond({ border, inside, lit, children }: { border: string; inside: st
   )
 }
 
-// a tile: a diamond with the character in it; locked characters are grey and cannot be picked
-function Tile({ on, locked, label, onPick, children }: { on: boolean; locked: boolean; label: string; onPick: () => void; children: React.ReactNode }) {
+// a tile: a diamond with the character in it; locked characters are grey with a lock in the corner (a click on one
+// is the caller's: it says no). `onHover`: the pointer came in (true) or left (false)
+function Tile({ on, locked, label, onPick, onHover, children }: { on: boolean; locked: boolean; label: string; onPick: () => void; onHover?: (over: boolean) => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={on}
+      aria-disabled={locked || undefined}
       aria-label={label}
       title={label}
-      disabled={locked}
       onClick={onPick}
-      className={cn("group relative shrink-0 outline-none", locked && "opacity-40 grayscale")}
+      onPointerEnter={onHover && (() => onHover(true))}
+      onPointerLeave={onHover && (() => onHover(false))}
+      className="group relative shrink-0 cursor-pointer outline-none"
       style={{ width: TILE, height: TILE, filter: on ? "drop-shadow(0 0 8px rgba(31,211,154,0.55))" : undefined }}
     >
-      <Diamond lit={!locked} border={on ? "#1fd39a" : "#3a3e42"} inside={on ? "radial-gradient(90% 80% at 50% 75%, #24453a, #101a15)" : "radial-gradient(90% 80% at 50% 75%, #1a241f, #0b110e)"}>
-        <span className="absolute inset-[16%]">{children}</span>
-      </Diamond>
+      <span className={cn("absolute inset-0", locked && "opacity-40 grayscale")}>
+        <Diamond lit={!locked} border={on ? "#1fd39a" : "#3a3e42"} inside={on ? "radial-gradient(90% 80% at 50% 75%, #24453a, #101a15)" : "radial-gradient(90% 80% at 50% 75%, #1a241f, #0b110e)"}>
+          <span className="absolute inset-[16%]">{children}</span>
+        </Diamond>
+      </span>
+      {locked && <Lock aria-hidden="true" className="absolute right-[13%] top-[13%] h-3.5 w-3.5 text-white/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />}
     </button>
   )
 }
@@ -109,7 +113,7 @@ function DragRow({ still = false, rowRef, className, children }: { still?: boole
 // (room above and below for the names of the nodes at 0%)
 const BOX = 360, CX = BOX / 2, CY = 214, H = 394, R = 150, R0 = 58, NODE = TILE
 
-function DexDiagram({ title, cats, shares, onChange }: { title: string; cats: { id: string; label: string }[]; shares: number[]; onChange: (shares: number[]) => void }) {
+function DexDiagram({ label, cats, shares, onChange }: { label: string; cats: { id: string; label: string }[]; shares: number[]; onChange: (shares: number[]) => void }) {
   const t = useT()
   const boxRef = useRef<HTMLDivElement>(null)
   // the drag: which category, and the shares when it began (the others rescale from those, so going back restores them)
@@ -139,8 +143,7 @@ function DexDiagram({ title, cats, shares, onChange }: { title: string; cats: { 
     onChange(setShare(shares, i, to))
   }
   return (
-    <div className="grid justify-items-center gap-1">
-      <h4 className="text-sm font-semibold text-white/85">{title}</h4>
+    <div role="group" aria-label={label} className="grid justify-items-center">
       <div ref={boxRef} className="relative touch-none select-none" style={{ width: BOX, height: H }}>
         <svg className="absolute inset-0" width={BOX} height={H} aria-hidden="true">
           {/* a ring where each level begins (Iniciante outermost, Virtuoso innermost) */}
@@ -189,26 +192,21 @@ function DexDiagram({ title, cats, shares, onChange }: { title: string; cats: { 
   )
 }
 
-// the first pick: the last one confirmed, else the race of the look she has now with an even split
-function firstPick(): CharacterPick {
-  const saved = getCharacterPick()
-  if (saved) return saved
-  const breed = breedOfLook(getChickenConfig().look)
-  return { breed, dex: classDex(classOfBreed(breed)) }
-}
-
 export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
   const t = useT()
   const [unlockAll, setUnlockAll] = useState(false)
   useEffect(() => { setUnlockAll(unlockAllSaved()) }, [])
   const owned = (breed: string) => lookOwned(LOOK_ART.breedLook(breed), unlockAll)
-  const [pick, setPick] = useState<CharacterPick>(firstPick)
-  const klass = classOfBreed(pick.breed)
-  // the races on screen: on a change of class the old ones go back into their class's tile and then the new class's
-  // come out of its own, from behind and small, to their places (classRaces(shown) until the old ones are in)
-  const [shown, setShown] = useState(klass)
+  // it opens empty: a class opens its races, a race (one of hers) opens the Especialidade
+  const [klass, setKlass] = useState<CharClassId | null>(null)
+  const [breed, setBreed] = useState<string | null>(null)
+  const [dex, setDexAll] = useState<Record<SpecialtyId, number[]> | null>(null)
+  const [hover, setHover] = useState<string | null>(null)
+  // the races on screen: the first ones come out of their class's tile; on a change of class the old ones go back
+  // into theirs and then the new class's come out of its own, from behind and small, to their places
+  const [shown, setShown] = useState<CharClassId | null>(null)
   const [flying, setFlying] = useState(false)
-  const races = classRaces(shown)
+  const races = shown ? classRaces(shown) : []
   const classEls = useRef(new Map<string, HTMLElement>())
   const raceEls = useRef(new Map<string, HTMLElement>())
   const comingOut = useRef(false)
@@ -216,10 +214,11 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   const into = (el: HTMLElement, to: { x: number; y: number } | null) => { const c = centre(el); return c && to ? `translate(${to.x - c.x}px, ${to.y - c.y}px) scale(0.3)` : "scale(0.3)" }
   const calm = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   useEffect(() => {
-    if (klass === shown) return
+    if (!klass || klass === shown) return
     if (calm()) { setShown(klass); return }
-    let gone = false
     setFlying(true)
+    if (!shown) { comingOut.current = true; setShown(klass); return }
+    let gone = false
     const home = centre(classEls.current.get(shown))
     const anims = [...raceEls.current.values()].map((el, i) => el.animate(
       [{ transform: "none", opacity: 1 }, { transform: into(el, home), opacity: 0 }],
@@ -231,28 +230,43 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   useLayoutEffect(() => {
     if (!comingOut.current) return
     comingOut.current = false
-    const from = centre(classEls.current.get(shown))
+    const from = centre(classEls.current.get(shown ?? ""))
     const anims = [...raceEls.current.values()].map((el, i) => el.animate(
       [{ transform: into(el, from), opacity: 0 }, { transform: "none", opacity: 1 }],
       { duration: 340, delay: i * 28, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards" },
     ))
     Promise.all(anims.map(a => a.finished)).catch(() => {}).then(() => setFlying(false))
   }, [shown])
-  // (a race that is not this player's any more: the base race of its class)
-  const breed = owned(pick.breed) ? pick.breed : charClass(klass).base
-  const race = races.find(r => r.id === breed)
-  // a class: its base race (if it is another class) and its Especialidade de fábrica, also when it is the one picked
-  const pickClass = (id: CharClassId) => setPick(p => ({ breed: id === klass ? p.breed : charClass(id).base, dex: classDex(id) }))
-  const setDex = (id: SpecialtyId, shares: number[]) => setPick(p => ({ ...p, dex: { ...p.dex, [id]: shares } }))
-  // the title: the class and its strongest ability (two Virtuosos: both; an even split: just the class)
-  const roles = pick.dex.roles, top = Math.max(...roles)
-  const leaders = ROLE_IDS.filter((_, i) => roles[i] === top)
-  const title = [t(charClass(klass).label), leaders.length <= 2 ? leaders.map(id => ROLE_LABEL[id]).join(" / ") : ""].filter(Boolean).join(" ")
-  const raceName = race ? t(race.label) : ""
 
-  const confirmRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => { confirmRef.current?.focus({ preventScroll: true }) }, [])
-  const confirm = () => { confirmCharacterPick({ ...pick, breed }); onConfirm() }
+  // a locked character says no: the big figure shakes its head
+  const figRef = useRef<HTMLDivElement>(null)
+  const deny = () => {
+    if (calm()) return
+    figRef.current?.animate(
+      [0, -9, 8, -6, 4, -2, 0].map(x => ({ transform: `translateX(${x}px)` })),
+      { duration: 380, easing: "ease-out" },
+    )
+  }
+  const classLocked = (id: CharClassId) => !classRaces(id).some(r => owned(r.id))
+  // a class: its races, none picked (when it is another class), and its Especialidade de fábrica, also when it is the one picked
+  const pickClass = (id: CharClassId) => {
+    if (classLocked(id)) { deny(); return }
+    if (id !== klass) { setBreed(null); setHover(null) }
+    setKlass(id)
+    setDexAll(classDex(id))
+  }
+  const pickRace = (id: string) => { if (owned(id)) setBreed(id); else deny() }
+  const setDex = (id: SpecialtyId, shares: number[]) => setDexAll(d => d && { ...d, [id]: shares })
+  const race = races.find(r => r.id === breed)
+  const title = race ? t(race.label) : klass ? t(charClass(klass).label) : t("Selecione um personagem")
+  // the big figure: the race picked; the one under the pointer, see-through; nothing picked yet, a grey ghost of the
+  // class (of the Chi before any class)
+  const figure = hover ?? breed ?? (klass ? charClass(klass).base : "caipira")
+  const ghost = hover ? hover !== breed : !breed
+
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { dialogRef.current?.focus({ preventScroll: true }) }, [])
+  const confirm = () => { if (breed && dex) { confirmCharacterPick({ breed, dex }); onConfirm() } }
   const cancelRef = useRef(onCancel)
   cancelRef.current = onCancel
   useEffect(() => {
@@ -262,42 +276,47 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   }, [])
 
   return (
-    <div data-chicken-ignore role="dialog" aria-modal="true" aria-label={t("Seleção de personagem")} className="fixed inset-0 z-[320] overflow-y-auto overflow-x-hidden font-sans text-white animate-in fade-in duration-200">
-      <div className="mx-auto my-4 grid w-[min(1180px,calc(100%-24px))] gap-5 rounded-2xl border border-white/10 bg-[#0b110e]/90 px-4 pb-5 pt-4 shadow-2xl backdrop-blur sm:px-6">
-        <header className="relative grid justify-items-center gap-1">
-          <button type="button" onClick={onCancel} aria-label={t("Voltar")} title={t("Voltar")} className="absolute right-0 top-0 grid h-8 w-8 place-items-center rounded-md text-[#93a79a] hover:bg-white/10 hover:text-white">
-            <X className="h-4 w-4" />
-          </button>
-          <div className="h-36 w-36"><Figure breed={breed} /></div>
-          <h2 className="text-xl font-bold tracking-wide">{title}</h2>
-          {raceName && raceName !== t(charClass(klass).label) && <p className="text-xs uppercase tracking-[0.2em] text-[#93a79a]">{raceName}</p>}
-        </header>
+    <div ref={dialogRef} tabIndex={-1} data-chicken-ignore role="dialog" aria-modal="true" aria-label={t("Seleção de personagem")} className="fixed inset-0 z-[320] overflow-y-auto overflow-x-hidden font-sans text-white outline-none animate-in fade-in duration-200">
+      <div className="flex min-h-full items-center justify-center py-4">
+        <div className="grid w-[min(1180px,calc(100%-24px))] gap-5 rounded-2xl border border-white/10 bg-[#0b110e]/90 px-4 pb-5 pt-4 shadow-2xl backdrop-blur sm:px-6">
+          <header className="relative grid justify-items-center gap-1">
+            <button type="button" onClick={onCancel} aria-label={t("Voltar")} title={t("Voltar")} className="absolute right-0 top-0 grid h-8 w-8 cursor-pointer place-items-center rounded-md text-[#93a79a] hover:bg-white/10 hover:text-white">
+              <X className="h-4 w-4" />
+            </button>
+            <div ref={figRef} className={cn("h-36 w-36 transition-[opacity,filter] duration-200", ghost && "opacity-45", !hover && !breed && "grayscale")}><Figure breed={figure} /></div>
+            <h2 className="text-xl font-bold tracking-wide">{title}</h2>
+          </header>
 
-        <div className="grid">
-          <DragRow className="relative z-10">
-            {CHAR_CLASSES.map(c => (
-              <span key={c.id} ref={el => { if (el) classEls.current.set(c.id, el); else classEls.current.delete(c.id) }}>
-                <Tile on={c.id === klass} locked={!owned(c.base)} label={t(c.label)} onPick={() => pickClass(c.id)}><Figure breed={c.base} /></Tile>
-              </span>
-            ))}
-          </DragRow>
-          <DragRow still={flying} key={shown}>
-            {races.map(r => (
-              <span key={r.id} ref={el => { if (el) raceEls.current.set(r.id, el); else raceEls.current.delete(r.id) }}>
-                <Tile on={r.id === breed} locked={!owned(r.id)} label={t(r.label)} onPick={() => setPick(p => ({ ...p, breed: r.id }))}><Figure breed={r.id} /></Tile>
-              </span>
-            ))}
-          </DragRow>
-        </div>
-        <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
-            {SPECIALTIES.map(s => <DexDiagram key={s.id} title={t(s.label)} cats={s.cats} shares={pick.dex[s.id]} onChange={v => setDex(s.id, v)} />)}
-        </div>
+          <div className="grid">
+            <DragRow className="relative z-10">
+              {CHAR_CLASSES.map(c => (
+                <span key={c.id} ref={el => { if (el) classEls.current.set(c.id, el); else classEls.current.delete(c.id) }}>
+                  <Tile on={c.id === klass} locked={classLocked(c.id)} label={t(c.label)} onPick={() => pickClass(c.id)}><Figure breed={c.base} /></Tile>
+                </span>
+              ))}
+            </DragRow>
+            {shown && (
+              <DragRow still={flying} key={shown}>
+                {races.map(r => (
+                  <span key={r.id} ref={el => { if (el) raceEls.current.set(r.id, el); else raceEls.current.delete(r.id) }}>
+                    <Tile on={r.id === breed} locked={!owned(r.id)} label={t(r.label)} onPick={() => pickRace(r.id)} onHover={over => setHover(h => over ? r.id : h === r.id ? null : h)}><Figure breed={r.id} /></Tile>
+                  </span>
+                ))}
+              </DragRow>
+            )}
+          </div>
+          {breed && dex && (
+            <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 animate-in fade-in duration-300">
+              {SPECIALTIES.map(s => <DexDiagram key={s.id} label={t(s.label)} cats={s.cats} shares={dex[s.id]} onChange={v => setDex(s.id, v)} />)}
+            </div>
+          )}
 
-        <footer className="flex justify-center">
-          <button ref={confirmRef} type="button" onClick={confirm} className="h-11 min-w-44 rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-6 font-semibold text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] transition hover:bg-[#123080]/90 active:scale-95">
-            {t("Jogar")}
-          </button>
-        </footer>
+          <footer className="flex justify-center">
+            <button type="button" onClick={confirm} disabled={!breed} className="h-11 min-w-44 cursor-pointer rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-6 font-semibold text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] transition enabled:hover:bg-[#123080]/90 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:shadow-none">
+              {t("Jogar")}
+            </button>
+          </footer>
+        </div>
       </div>
     </div>
   )

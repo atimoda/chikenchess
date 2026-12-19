@@ -110,13 +110,16 @@ test('the abilities go online in the look and come back out of it', () => {
 })
 
 test('classes with their base race first; a pick is made safe', () => {
-  assert.deepEqual(Pick.CHAR_CLASSES.map(c => c.label), ['Chi', 'Pig', 'Ken', 'Humano'])
+  assert.deepEqual(Pick.CHAR_CLASSES.map(c => c.label), ['Chi', 'Pig', 'Ken', 'Muié', 'Homi'])
   for (const c of Pick.CHAR_CLASSES) {
     const races = Pick.classRaces(c.id)
     assert.equal(races[0].id, c.base)
     assert.ok(races.every(r => Pick.classOfBreed(r.id) === c.id))
   }
   assert.ok(Pick.classRaces('chi').some(r => r.id === 'onagadori'))
+  // the people split in two classes: Muié (women and girls) and Homi (men and boys), every person in one of them
+  assert.deepEqual(Pick.classRaces('homi').map(r => r.id).sort(), ['humano-homem', 'humano-homem-zumbi', 'humano-menino', 'humano-menino-zumbi'])
+  assert.deepEqual(Pick.classRaces('muie').map(r => r.id).sort(), ['humano-menina', 'humano-menina-zumbi', 'humano-mulher', 'humano-mulher-zumbi'])
   const p = Pick.normalizePick({ breed: 'nope', dex: { roles: [50, 50, 0, 0], weapons: [1] } })
   assert.equal(p.breed, 'caipira')
   assert.deepEqual(p.dex.roles, [50, 50, 0, 0])
