@@ -57,7 +57,7 @@ Düsseldorf/Chicago/Bristol: Intro 8 → Verse 16 → Solo/Pre-Chorus 8 → Hook
 
 Todos abrem em **Kit Harmony**, com progressões explícitas. Nos cinco perfis de texto, a conversão de notas absolutas em graus relativos mantém os voicings sem aplicar a fundamental duas vezes. Goa preserva sua interpretação relativa anterior. Seções globais e bancos MIDI são independentes: os cinco perfis têm oito seções/oito bancos; Goa tem nove seções/oito bancos, com Bridge e Turnaround combinando instrumentos diferentes do banco G e Hook usando H. Os bancos antigos 0–5 conservam os números para reações/fills. Nenhum limite da engine foi ampliado.
 
-O caminho comum de carregamento/refresh por revisão aplica a mudança à campanha, ao Criativo e aos kits de equipe online. Kits soltos/Legacy e progresso não são regravados. Pins/regras de variação mudam o banco, mantendo a harmonia da seção corrente; expiração/remoção devolve o arranjo normal. Planos harmônicos alternativos suspendem o percurso autoral sem apagá-lo. Ativação por lance, captura, Solo, pausa, saída/troca de kit e cancelamentos seguem os contratos existentes. Detalhes de validação e limites da renderização ficam em `docs/MUSIC_KIT_REVIEW.md`.
+O caminho comum de carregamento/refresh por revisão aplica a mudança à campanha, ao Criativo e aos kits de equipe online. Kits soltos/Legacy e progresso não são regravados. Pins/regras de variação mudam o banco, mantendo a harmonia da seção corrente; expiração/remoção devolve o arranjo normal. Planos harmônicos alternativos suspendem o percurso autoral sem apagá-lo. Ativação por lance, captura, Solo, pausa, saída/troca de kit e cancelamentos seguem os contratos existentes. Detalhes de validação e limites da renderização ficam em `docs/archive/MUSIC_KIT_REVIEW.md`.
 
 ### Revisão musical A–F — 01/10
 
@@ -75,7 +75,7 @@ A frequência continua opcional no schema JSON 5 para ler kits anteriores; range
 
 Drive zero dispensa o nó de distorção. Antes de iniciar uma banda com Drive ou uma voz `supersaw`, o runtime aguarda a prontidão de `initAudio`/AudioWorklets; a proteção também vale para a saída de notas que exigem esses processadores. Isso evita o processador supersaw indefinido no primeiro Play de Düsseldorf original. Notas manuais secas que não exigem esses worklets mantêm o caminho imediato. Uma nota aguardando o processador é descartada se perdeu sua janela, se o padrão/gesto mudou, se a página foi ocultada ou se a sessão terminou; não reaparece depois do cancelamento.
 
-Testes de padrões e renderização offline não aprovam qualidade por escuta nem desempenho em aparelho físico. Procedimento, achados e limitações: `docs/MUSIC_KIT_REVIEW.md`; WAVs completos são gerados em `.artifacts/`, fora dos assets publicados.
+Testes de padrões e renderização offline não aprovam qualidade por escuta nem desempenho em aparelho físico. Procedimento, achados e limitações: `docs/archive/MUSIC_KIT_REVIEW.md`; WAVs completos são gerados em `.artifacts/`, fora dos assets publicados.
 
 ### Manchester · 1999 — kit composto
 

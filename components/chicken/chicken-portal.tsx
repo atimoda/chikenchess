@@ -19,6 +19,7 @@ import type { ChickenEngine } from "@/lib/chicken/engine"
 import { CHICKEN_GROUND_H } from "./chicken-layer"
 import { graphicsQuality } from "@/lib/quality"
 import { defaultEntryMode, loadEntryMode, saveEntryMode, type LobbyMode } from "@/lib/chicken/lobby"
+import { sampleUrl } from "@/lib/music/sample-format"
 import { mixGain } from "@/lib/pigchicken/mixer"
 import { markPortalArrival, takePortalArrival, portalGate, touchesPortal, overlapsPortal, PORTAL_TRANSITION_MS, PORTAL_CLOSE_MS, createPortalShut, stepPortalShut, portalOpenness, type PortalShut } from "@/lib/chicken/portal"
 import { stageHeight, stageTop, stageWidth, stageY } from "@/lib/stage-size"
@@ -34,7 +35,19 @@ type Spark = { a: number; r: number; vr: number; va: number; life: number; max: 
 type Arc = { pts: { x: number; y: number }[]; life: number }
 
 // ---------- sound ----------
+export const PORTAL_SOUNDS = {
+  enter: "/samples/chicken-portal-v1/portal-enter.ogg",
+  arrive: "/samples/chicken-portal-v1/portal-arrive.ogg",
+} as const
+
+type PortalSoundKind = keyof typeof PORTAL_SOUNDS
+
+const PORTAL_GAIN = 0.85
+
 let ac: AudioContext | null = null
+const rawBytes = new Map<PortalSoundKind, Promise<ArrayBuffer | null>>()
+const decodedBufs = new Map<PortalSoundKind, Promise<AudioBuffer | null>>()
+
 function audio() {
   if (typeof window === "undefined") return null
   if (!ac) {
@@ -46,51 +59,53 @@ function audio() {
   return ac
 }
 
-function noiseBuffer(a: AudioContext, seconds: number) {
-  const b = a.createBuffer(1, Math.round(a.sampleRate * seconds), a.sampleRate)
-  const d = b.getChannelData(0)
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-  return b
+function fetchPortalBytes(kind: PortalSoundKind) {
+  let got = rawBytes.get(kind)
+  if (!got) {
+    got = fetch(sampleUrl(PORTAL_SOUNDS[kind]))
+      .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .catch(() => { rawBytes.delete(kind); return null })
+    rawBytes.set(kind, got)
+  }
+  return got
 }
 
-// a soft, quiet sound: a gentle airy swell with a faint sparkle and a soft chime (no harsh zap)
-export function playPortalSound(kind: "enter" | "arrive") {
+function preloadPortalSounds() {
+  if (typeof window === "undefined") return
+  void fetchPortalBytes("enter")
+  void fetchPortalBytes("arrive")
+}
+
+function loadPortalBuffer(a: AudioContext, kind: PortalSoundKind) {
+  let got = decodedBufs.get(kind)
+  if (!got) {
+    got = fetchPortalBytes(kind)
+      .then(data => (data ? a.decodeAudioData(data.slice(0)) : null))
+      .catch(() => { decodedBufs.delete(kind); return null })
+    decodedBufs.set(kind, got)
+  }
+  return got
+}
+
+// Plays the recorded portal entry ("enter") or exit ("arrive") sound on the effects mixer channel.
+export function playPortalSound(kind: PortalSoundKind) {
   const a = audio()
   if (!a) return
-  const t = a.currentTime + 0.01
-  const out = a.createGain(); out.gain.value = 0.16 * mixGain("effects"); out.connect(a.destination)
-  const env = (g: GainNode, at: number, peak: number, attack: number, decay: number) => {
-    g.gain.setValueAtTime(0.0001, at)
-    g.gain.exponentialRampToValueAtTime(peak, at + attack)
-    g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay)
-  }
-  const noise = noiseBuffer(a, 1.6)
-
-  // airy whoosh: low-passed noise that swells and fades (rising into the portal, opening on arrival)
-  {
-    const src = a.createBufferSource(); src.buffer = noise
-    const f = a.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 0.7
-    const [from, to] = kind === "enter" ? [400, 2200] : [2200, 500]
-    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + 0.7)
-    const g = a.createGain(); env(g, t, 0.35, 0.25, 0.6)
-    src.connect(f); f.connect(g); g.connect(out); src.start(t); src.stop(t + 1.2)
-  }
-  // faint sparkle: a few tiny, soft ticks
-  for (let i = 0; i < 4; i++) {
-    const at = t + 0.1 + Math.random() * 0.5
-    const src = a.createBufferSource(); src.buffer = noise
-    const f = a.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 3500 + Math.random() * 2500; f.Q.value = 6
-    const g = a.createGain(); env(g, at, 0.08, 0.004, 0.06)
-    src.connect(f); f.connect(g); g.connect(out); src.start(at, Math.random() * 0.5, 0.1)
-  }
-  // soft chime: sines with a slow attack
-  const base = kind === "enter" ? 523.25 : 659.25
-  ;[1, 1.5, 2].forEach((m, i) => {
-    const o = a.createOscillator(); o.type = "sine"; o.frequency.value = base * m
-    const g = a.createGain(); env(g, t + 0.15 + i * 0.06, 0.1 / (i + 1), 0.12, 1.1)
-    o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.8)
+  const level = PORTAL_GAIN * mixGain("effects")
+  if (level <= 0) return
+  void loadPortalBuffer(a, kind).then(buf => {
+    if (!buf) return
+    const vol = PORTAL_GAIN * mixGain("effects")
+    if (vol <= 0) return
+    const src = a.createBufferSource()
+    src.buffer = buf
+    const out = a.createGain()
+    out.gain.value = vol
+    src.connect(out)
+    out.connect(a.destination)
+    src.onended = () => { out.disconnect() }
+    src.start()
   })
-  window.setTimeout(() => out.disconnect(), 2200)
 }
 
 // ---------- drawing ----------
@@ -263,6 +278,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
   const portalId = id ?? (world ? 'patio' : 'globe')
   const runtimeRef = useRef({ actors, onEnter, enabled, instructionMode, birth, closeAfterSpawn, holdOpen, characterSelect })
   runtimeRef.current = { actors, onEnter, enabled, instructionMode, birth, closeAfterSpawn, holdOpen, characterSelect }
+  useEffect(() => { preloadPortalSounds() }, [])
   const [picking, setPicking] = useState(false)
   // kept across the drawing effect's restarts (a new Pátio keeps the ring that was already shut)
   const shutRef = useRef<PortalShut>(createPortalShut(startClosed))

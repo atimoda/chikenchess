@@ -155,3 +155,16 @@ test('a shut ring opens again for a chicken coming out (or held by the editor) a
   assert.equal(shut.phase, 'opening')
   assert.ok(Math.abs(portalOpenness(shut, mid) - size) < 1e-9)
 })
+
+test('recorded portal entry and exit sound files exist in both Opus (.ogg) and AAC (.m4a) formats', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const dir = path.join(__dirname, '..', 'public', 'samples', 'chicken-portal-v1')
+  for (const name of ['portal-enter', 'portal-arrive']) {
+    for (const ext of ['ogg', 'm4a']) {
+      const file = path.join(dir, `${name}.${ext}`)
+      assert.ok(fs.existsSync(file), `missing ${file}`)
+      assert.ok(fs.statSync(file).size > 4000, `empty audio ${file}`)
+    }
+  }
+})

@@ -157,7 +157,7 @@ function DexDiagram({ label, cats, shares, onChange }: { label: string; cats: { 
           const up = Math.sin(angle(i)) < -0.3, gap = NODE / 2 + 2, side = Math.cos(angle(i))
           const lean = side > 0.3 ? `-${NODE / 4}px` : side < -0.3 ? `calc(-100% + ${NODE / 4}px)` : "-50%"
           return (
-            <div key={c.id} className={cn("absolute", still && "transition-[left,top] duration-150")} style={{ left: p.x, top: p.y, zIndex: dragging === i ? 2 : 1 }}>
+            <div key={c.id} className={cn("absolute", still && "transition-[left,top]", still && (dragging === null ? "duration-300 ease-out" : "duration-150"))} style={{ left: p.x, top: p.y, zIndex: dragging === i ? 2 : 1 }}>
               <button
                 type="button"
                 role="slider"
@@ -204,13 +204,15 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   const [hoverClass, setHoverClass] = useState<CharClassId | null>(null)
   // a locked race just clicked: shown (with its lock) while the figure says no
   const [denied, setDenied] = useState<string | null>(null)
-  // the races on screen: the first ones come out of their class's tile; on a change of class the old ones go back
-  // into theirs and then the new class's come out of its own, from behind and small, to their places
+  // the races on screen: the first ones come out of their class's tile, from behind and small, to their places; to
+  // another class the row swaps at once; with the class unpicked they go back into its tile and the row closes
   const [shown, setShown] = useState<CharClassId | null>(null)
   const [flying, setFlying] = useState(false)
   // a class's races, the ones she has first (each part keeping the class's order: the base race leads)
   const raceList = (id: CharClassId) => { const list = classRaces(id); return [...list.filter(r => owned(r.id)), ...list.filter(r => !owned(r.id))] }
-  const races = shown ? raceList(shown) : []
+  // (from one class straight to another the row just swaps: the new class's races, in the same render)
+  const rowClass = shown && klass ? klass : shown
+  const races = rowClass ? raceList(rowClass) : []
   const classEls = useRef(new Map<string, HTMLElement>())
   const raceEls = useRef(new Map<string, HTMLElement>())
   const comingOut = useRef(false)
@@ -220,6 +222,8 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   useEffect(() => {
     if (klass === shown) return
     if (calm()) { setShown(klass); return }
+    // from a class to another: the row swaps at once (rowClass), with no closing in between
+    if (shown && klass) { setShown(klass); return }
     setFlying(true)
     if (!shown) { comingOut.current = true; setShown(klass); return }
     let gone = false
@@ -234,7 +238,8 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   }, [klass, shown])
   // the Especialidade's diagrams come out from behind the race picked, small, to their places, once the class's
   // races are on screen (measured here, before the races' own coming out moves them)
-  const showDex = !!(breed && dex && klass && shown === klass)
+  // (they stay open from one class to another: only the categories move to the new class's shares)
+  const showDex = !!(breed && dex && klass && shown)
   const dexEls = useRef(new Map<string, HTMLElement>())
   useLayoutEffect(() => {
     if (!showDex || calm()) return
@@ -340,7 +345,7 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
               ))}
             </DragRow>
             {shown && (
-              <DragRow still={flying} key={shown} className="relative z-[5]">
+              <DragRow still={flying} key={rowClass} className="relative z-[5]">
                 {races.map(r => (
                   <span key={r.id} ref={el => { if (el) raceEls.current.set(r.id, el); else raceEls.current.delete(r.id) }}>
                     <Tile on={r.id === breed} locked={!owned(r.id)} label={t(raceTitle(r))} onPick={() => pickRace(r.id)} onHover={over => setHover(h => over ? r.id : h === r.id ? null : h)}><Figure breed={r.id} /></Tile>

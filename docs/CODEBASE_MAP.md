@@ -30,19 +30,15 @@ Leia esta página para localizar a área; depois abra só o mapa da área e os m
 - Integração musical: `npm run test:music` (agrega os mesmos testes, sem duplicar registro).
 - Lint: `npx eslint <arquivos-ts-ou-tsx-alterados>`.
 - Navegador somente para mudanças de interface/gesto/integração de áudio que os testes não verificam. Confirme que a porta pertence a este checkout: já houve outra cópia do projeto na porta 3003. Não reinicie nem altere um servidor de outro checkout por engano.
-- Depois de passar, repita somente diante de novas mudanças relevantes ou falhas. Guarde logs grandes fora do contexto; retorne resumo e trechos de erro necessários. `scripts/benchmark-mobile-audio.cjs` audita densidade de notas/efeitos e custo de query em Node; limites e retorno do Redmi estão em `docs/CPU_OPTIMIZATION.md`, sem equivaler a medição DSP no celular.
+- Depois de passar, repita somente diante de novas mudanças relevantes ou falhas. Guarde logs grandes fora do contexto; retorne resumo e trechos de erro necessários. `scripts/benchmark-mobile-audio.cjs` audita densidade de notas/efeitos e custo de query em Node; limites e retorno do Redmi estão em `docs/archive/CPU_OPTIMIZATION.md`, sem equivaler a medição DSP no celular.
 
 ## Política de manutenção
 
-Cada módulo tem uma responsabilidade, não um limite artificial de linhas. Extraia quando duas funcionalidades exigem contextos distintos; evite uma camada extra só para encaminhar argumentos. Perfis descrevem dados; a implementação comum continua em `styled-kits.ts`. Não abra scores `.strudel` gerados ou WAVs para localizar lógica: use o gerador/fonte.
-
-O histórico da conversa não é documentação de entrada obrigatória. Ao iniciar um assunto novo, este mapa, a seção mecânica e o estado atual do código devem bastar. Novas decisões relevantes precisam ir ao documento correto, sem copiar toda a conversa.
-
-Subagentes são úteis para trabalho independente, com arquivos de escrita separados, resultado verificável e contexto mínimo. Um agente leve pode executar extrações mecânicas ou levantar referências de código; o principal retém decisões de arquitetura/áudio e revisão. Delegar a mesma investigação a vários agentes ou repassar todo o histórico aumenta consumo. Não há porcentagem de economia garantida: medir tarefas comparáveis antes de afirmar redução de tokens.
+Cada módulo tem uma responsabilidade, não um limite artificial de linhas. Extraia quando duas funcionalidades exigem contextos distintos; evite uma camada extra só para encaminhar argumentos. Perfis descrevem dados; a implementação comum continua em `styled-kits.ts`. Não abra scores `.strudel` gerados ou WAVs para localizar lógica: use o gerador/fonte. Regras de leitura mínima e delegação econômica ficam em `AGENTS.md`.
 
 ## Custo de execução
 
-Primeira rodada implementada e medida em `docs/CPU_OPTIMIZATION.md`; benchmarks em `scripts/benchmark-{drag,rolls}.cjs`. Próximas investigações com medições: montagem/atualização dos painéis, consultas do monitor, recompilação por edição, agendamento/áudio e globo. A reorganização desta etapa não é uma otimização de CPU nem aprovação de desempenho mobile. Não alterar comportamento musical junto de uma simples movimentação de código.
+Primeira rodada implementada e medida em `docs/archive/CPU_OPTIMIZATION.md`; benchmarks em `scripts/benchmark-{drag,rolls}.cjs`. Próximas investigações com medições: montagem/atualização dos painéis, consultas do monitor, recompilação por edição, agendamento/áudio e globo. Não alterar comportamento musical junto de uma simples movimentação de código.
 
 Ainda há arquivos grandes fora desta extração (`chess-game.tsx`, `world-map.tsx`, `globe-component.tsx` e engine nativa). Separá-los deve acompanhar uma responsabilidade concreta a alterar; quantidade de arquivos, por si só, não mede eficiência.
 
