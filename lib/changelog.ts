@@ -24,6 +24,12 @@ const RECENT = [
         'Quatro ritmos novos tirados de bateristas reais (Groove MIDI Dataset): Ijexá e Samba-reggae no grupo Brasil, Songo e Second line no grupo Mundo, cada um com variações, virada e estilo pronto. Novos estilos Catedral (Órgão) e Harmônio no grupo Suave.',
         'O balanço do Baião agora segue a medição de bateristas reais em vez de uma estimativa: a 3ª semicolcheia de cada tempo um pouco adiantada.',
       ] },
+      { title: 'Pátio · Bots', items: [
+        'Novo editor de bots: no painel Players, Editar bots (na linha Adicionar bot) mostra todos os números que comandam os bots, nível a nível de 1 a 5 (reação, corrida, busca de itens, visão, mira, tiros, frases musicais e pulo de desvio), o jeito de seguir o dono (vale para todos os níveis) e as opções gerais. Com Reverter para o padrão, Salvar no Pátio para quem edita o Pátio e Salvar no game e Versões para o admin.',
+        'O bot musical não toca mais notas do nada: só começa uma frase quando vê um inimigo dentro do raio do nível dele, depois do tempo de reação do nível, e para quando o inimigo some. A opção Musical toca sem inimigo, no editor, traz de volta o jeito antigo.',
+        'A mira dos bots não aparece mais na tela (o editor tem Mostrar a mira dos bots para quem quiser vê-la).',
+        'Os bots demoram 20% mais para sair atrás do dono quando ele se afasta, em todos os níveis.',
+      ] },
       { title: 'Pátio · Pássaros', items: [
         'Os cantos reais do Guia de pássaros, das almas e dos pássaros no Pátio receberam redução de ruído e compressão suave para destacar o canto.',
       ] },

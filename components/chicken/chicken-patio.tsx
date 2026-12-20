@@ -78,6 +78,7 @@ import type { ItemId } from "@/lib/pigchicken/items"
 import { ItemsPanel } from "@/components/pigchicken/items-panel"
 import { ScalesPanel } from "@/components/pigchicken/scales-panel"
 import { CatalogPanel } from "@/components/pigchicken/catalog-panel"
+import { BotsPanel } from "@/components/pigchicken/bots-panel"
 import { variantSize } from "@/lib/pigchicken/alien-catalog"
 import { JukeboxPanel } from "@/components/pigchicken/jukebox-panel"
 import { SongEditorPanel } from "@/components/pigchicken/song-editor-panel"
@@ -208,6 +209,7 @@ export function ChickenPatio() {
   const [scalesOpen, setScalesOpen] = useState(false)
   // the Catálogo (aliens, almas and pássaros, in tabs)
   const [catalogOpen, setCatalogOpen] = useState(false)
+  const [botsOpen, setBotsOpen] = useState(false)
   // the jukebox in the temple opens the songs' panel when she strikes it
   const [jukeboxOpen, setJukeboxOpen] = useState(false)
   const [editingSong, setEditingSong] = useState<string | null>(null)
@@ -1345,6 +1347,7 @@ export function ChickenPatio() {
         const p = screenToWorld(cx, cy)
         trainingSpawns.current.push({ kind: "alien", x: p.x, y: p.y + variantSize(v).h / 2, variant: v.id })
       } : undefined} />}
+      {botsOpen && <BotsPanel onClose={() => setBotsOpen(false)} />}
       {jukeboxOpen && <JukeboxPanel onClose={() => setJukeboxOpen(false)} />}
       {midiOpen && <MidiPanel onClose={() => setMidiOpen(false)} />}
       {editingSong && <SongEditorPanel key={editingSong} songId={editingSong} onClose={() => setEditingSong(null)} />}
@@ -1414,6 +1417,7 @@ export function ChickenPatio() {
           onAddBot={addBot}
           onBot={id => changeLobby(s => cycleBot(s, id))}
           onBotLevel={id => changeLobby(s => cycleBotLevel(s, id))}
+          onBotEditor={() => setBotsOpen(v => !v)}
           friends={vestFriends}
           profile={vestProfile}
           vest={vestPlayer?.look
