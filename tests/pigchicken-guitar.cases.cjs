@@ -1,7 +1,9 @@
-// The Violão: its neck as a scale (six strings a side picked by how high the aim points, the frets by its reach,
-// walking the zone's scale; from a string to the next the tuning's interval in degrees), the tunings, the chord a
-// guitar voices from the rung aimed at, how many notes each stance plays (all at one volume), the Dedilhado of the
-// jump (faster with Correr held), the slide's chord at once, and the tuning by item, stance and game event.
+// The Violão: its neck as a scale (its strings a side picked by how high the aim points, the left side upside down,
+// the frets by its reach: with Notas cromáticas a real neck, a semitone a fret; without, walking the zone's scale, from
+// a string to the next the tuning's interval in degrees), Cordas, the tunings, the chord a guitar voices from the fret
+// aimed at, how many notes each stance plays (all at one volume), the Dedilhado of the jump (faster with Correr held),
+// the slide's chord at once, the tuning by item, stance and game event, the note held while Atirar is (its tremolo
+// across the string, the Ligadura along it) and the Slide as a bottleneck.
 // docs/mechanics/patio/guitar.md
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
@@ -25,9 +27,11 @@ const zone = (root, scale, chordScale = scale) => ({
 })
 const scale = () => INSTRUMENT_SCALES.guitar
 // the aim on a rung: the middle of the string's fan (on a side) and of the fret's ring
-const aim = (string, fret, right = true, frets = 7) => { const [a, b] = fretRing(fret, frets, G.GUITAR_NUT); return { angle: G.guitarStringAngle(string, right), reach: (a + b) / 2 } }
-const q = (string, fret, more = {}) => ({ ...aim(string, fret), set: 'scale', octave: -1, span: 2, ...more })
-const open = (music, tuning = 0) => { const lay = scale().layout(music, { octave: -1, tuning }); return [0, 1, 2, 3, 4, 5].map(s => name(lay.cells[s * lay.frets].midi)) }
+const aim = (string, fret, right = true, frets = scale().frets) => { const [a, b] = fretRing(fret, frets, G.GUITAR_NUT); return { angle: G.guitarStringAngle(string, right), reach: (a + b) / 2 } }
+// (snap: Notas cromáticas off, the scale's neck)
+const q = (string, fret, more = {}) => ({ ...aim(string, fret), set: 'scale', octave: -1, span: 2, snap: true, ...more })
+const open = (music, tuning = 0, snap = true, octave = -1) => { const lay = scale().layout(music, { octave, tuning, snap }); return Array.from({ length: lay.strings }, (_, s) => name(lay.cells[s * lay.frets].midi)) }
+const withShape = (patch, fn) => { const s = scale(), before = s.shape; try { s.shape = { ...before, ...patch }; return fn(s) } finally { s.shape = before } }
 const tuning = id => G.tuningIndex(id)
 
 test('the tunings: the standard one first, then the alternate ones, each with its strings and its tonic', () => {
@@ -78,7 +82,7 @@ test('an interval in degrees of the scale: a fourth is 3 of a seven-note one, th
   assert.deepEqual(G.stringDegrees(G.tuningAt(tuning('openG')), major), [-3, 0, 4, 7, 9, 11])
 })
 
-test('the neck: in E minor the standard tuning is the real guitar; another key keeps the shape, in its own notes', () => {
+test('the scale\'s neck (Notas cromáticas off): in E minor the standard tuning is the real guitar; another key keeps the shape', () => {
   assert.deepEqual(open(zone(64, 'minor')), ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'])
   assert.deepEqual(open(zone(64, 'minorPenta', 'minor')), ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'])
   assert.deepEqual(open(zone(60, 'major')), ['C2', 'F2', 'B2', 'E3', 'G3', 'C4'])
@@ -94,85 +98,151 @@ test('the neck: in E minor the standard tuning is the real guitar; another key k
   assert.deepEqual(open(zone(64, 'minor'), tuning('fourths')), ['E2', 'A2', 'D3', 'G3', 'C4', 'F#4'])
   // every key: the lowest string in the octave under the register, every rung in the zone's scale
   for (const sc of ['major', 'minor', 'majorPenta', 'minorPenta', 'blues']) for (let root = 0; root < 12; root++) for (let t = 0; t < G.GUITAR_TUNINGS.length; t++) {
-    const music = zone(60 + root, sc), lay = scale().layout(music, { octave: -1, tuning: t })
-    assert.equal(lay.cells.length, 42)
+    const music = zone(60 + root, sc), lay = scale().layout(music, { octave: -1, tuning: t, snap: true })
+    assert.equal(lay.cells.length, 72)
+    assert.equal(lay.chromatic, false)
     const low = lay.cells[0].midi
     assert.ok(low >= 36 && low < 48, `${sc} ${root} ${t}: ${low}`)
     for (const c of lay.cells) assert.ok(SCALES[sc].steps.includes(pc(c.midi - root)), `${sc} ${root} ${t}`)
     // a string's rungs go up a degree each, and no string starts under the one before
     for (const c of lay.cells) if (c.fret > 0) assert.ok(c.midi > lay.cells[c.index - 1].midi)
-    for (let s = 1; s < 6; s++) assert.ok(lay.cells[s * 7].midi >= lay.cells[(s - 1) * 7].midi)
+    for (let s = 1; s < 6; s++) assert.ok(lay.cells[s * lay.frets].midi >= lay.cells[(s - 1) * lay.frets].midi)
   }
 })
 
-test('the scale: the string of how high the aim points (both sides alike), the fret of its reach', () => {
+test('the chromatic neck (Notas cromáticas on): the real notes of the tuning, a semitone a fret, whatever the zone', () => {
+  for (const music of [zone(64, 'minor'), zone(60, 'major'), zone(66, 'blues', 'minor')]) {
+    assert.deepEqual(open(music, 0, false), ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'])
+    assert.deepEqual(open(music, tuning('dropD'), false), ['D2', 'A2', 'D3', 'G3', 'B3', 'E4'])
+    assert.deepEqual(open(music, tuning('openG'), false), ['D2', 'G2', 'D3', 'G3', 'B3', 'D4'])
+    assert.deepEqual(open(music, tuning('openC'), false), ['C2', 'G2', 'C3', 'G3', 'C4', 'E4'])
+  }
+  // the Registro moves the whole neck by octaves
+  assert.deepEqual(open(zone(60, 'major'), 0, false, 0), ['E3', 'A3', 'D4', 'G4', 'B4', 'E5'])
+  const s = scale(), music = zone(60, 'major'), lay = s.layout(music, { octave: -1, tuning: 0 })
+  assert.equal(lay.chromatic, true)
+  assert.equal(lay.frets, 12)
+  // a semitone a fret; the scale's notes are marked (C major: E F G A B C D on the low E string)
+  assert.deepEqual(lay.cells.slice(0, 12).map(c => c.midi), Array.from({ length: 12 }, (_, f) => 40 + f))
+  assert.deepEqual(lay.cells.slice(0, 12).map(c => c.inScale), [true, true, false, true, false, true, false, true, true, false, true, false])
+  assert.deepEqual(lay.cells.slice(0, 3).map(c => c.degree), [3, 4, 0])
+  // the same fret on the next string: a fourth up (a major third from G to B)
+  assert.equal(s.noteFor(music, q(1, 0, { snap: false })), 45)
+  assert.equal(s.noteFor(music, q(0, 5, { snap: false })), 45)
+  assert.equal(s.noteFor(music, q(3, 4, { snap: false })), s.noteFor(music, q(4, 0, { snap: false })))
+  assert.equal(s.noteFor(music, q(5, 11, { snap: false })), 75)
+})
+
+test('Cordas: fewer strings leave out the highest, a 7th goes a fourth under the lowest and an 8th a fourth over the highest', () => {
+  const std = G.tuningAt(0)
+  assert.deepEqual(G.openStrings(std, 6), [0, 5, 10, 15, 19, 24])
+  assert.deepEqual(G.openStrings(std, 4), [0, 5, 10, 15])
+  assert.deepEqual(G.openStrings(std, 5), [0, 5, 10, 15, 19])
+  assert.deepEqual(G.openStrings(std, 7), [-5, 0, 5, 10, 15, 19, 24])
+  assert.deepEqual(G.openStrings(std, 8), [-5, 0, 5, 10, 15, 19, 24, 29])
+  assert.deepEqual(G.openStrings(std, 2), [0, 5, 10, 15], 'four at least')
+  assert.deepEqual(G.openStrings(std, 99), [-5, 0, 5, 10, 15, 19, 24, 29], 'eight at most')
+  const music = zone(64, 'minor')
+  withShape({ guitarStrings: 7 }, s => {
+    assert.equal(s.strings, 7)
+    assert.deepEqual(open(music, 0, false), ['B1', 'E2', 'A2', 'D3', 'G3', 'B3', 'E4'])
+    assert.equal(s.layout(music, { octave: -1 }).cells.length, 7 * 12)
+    // seven fans a side now
+    assert.equal(G.guitarStringAt(Math.PI / 2, 7), 0)
+    assert.equal(s.cellAt(music, { angle: G.guitarStringAngle(6, true, 7), reach: 0.5, set: 'scale', octave: -1, span: 2 }).replace(/:.*/, ''), 'g6')
+  })
+  withShape({ guitarStrings: 8 }, () => assert.deepEqual(open(music, 0, false), ['B1', 'E2', 'A2', 'D3', 'G3', 'B3', 'E4', 'A4']))
+  withShape({ guitarStrings: 4 }, () => {
+    assert.deepEqual(open(music, 0, false), ['E2', 'A2', 'D3', 'G3'])
+    assert.deepEqual(open(music, 0, true), ['E2', 'A2', 'D3', 'G3'], 'on the scale\'s neck too')
+  })
+})
+
+test('the scale: the string of how high the aim points (the left side upside down), the fret of its reach', () => {
   const s = scale(), music = zone(64, 'minor')
   assert.equal(s.label, 'Violão')
   assert.ok(INSTRUMENT_SCALE_IDS.includes('guitar'))
-  assert.equal(s.frets, 7)
-  // six fans of 30° a side: straight down the lowest string, straight up the highest
-  assert.equal(G.guitarStringAt(Math.PI / 2), 0)
+  assert.equal(s.frets, 12)
+  assert.equal(s.strings, 6)
+  // six fans of 30° a side: on her right straight down the lowest string, straight up the highest
+  assert.equal(G.guitarStringAt(Math.PI / 2 - 0.01), 0)
   assert.equal(G.guitarStringAt(-Math.PI / 2), 5)
   assert.equal(G.guitarStringAt(0.01), 2, 'just under level, to the right')
   assert.equal(G.guitarStringAt(-0.01), 3, 'just over it')
-  assert.equal(G.guitarStringAt(Math.PI - 0.01), 2, 'and to the left')
-  assert.equal(G.guitarStringAt(Math.PI + 0.01), 3)
+  // on her left upside down: the lowest string up, the highest down
+  assert.equal(G.guitarStringAt(Math.PI - 0.01), 3, 'just over level, to the left')
+  assert.equal(G.guitarStringAt(Math.PI + 0.01), 2, 'just under it')
+  assert.equal(G.guitarStringAt(-Math.PI / 2 - 0.01), 0, 'straight up on the left: the lowest')
+  assert.equal(G.guitarStringAt(Math.PI / 2 + 0.01), 5, 'straight down on the left: the highest')
   for (let i = 0; i < 6; i++) for (const right of [true, false]) assert.equal(G.guitarStringAt(G.guitarStringAngle(i, right)), i)
-  const lay = s.layout(music, { octave: -1, tuning: 0 })
-  for (const c of lay.cells) for (const right of [true, false]) {
-    const at = { ...aim(c.string, c.fret, right), set: 'scale', octave: -1, span: 2 }
-    assert.equal(s.noteFor(music, at), c.midi)
-    assert.equal(s.cellAt(music, at), `g${c.string}:${c.fret}`)
-    assert.deepEqual(s.reachSpan(music, at), fretRing(c.fret, 7, G.GUITAR_NUT))
+  assert.ok(Math.sin(G.guitarStringAngle(0, false)) < 0, 'the lowest string points up on the left')
+  assert.ok(Math.sin(G.guitarStringAngle(0, true)) > 0, 'and down on the right')
+  for (const snap of [true, false]) {
+    const lay = s.layout(music, { octave: -1, tuning: 0, snap })
+    for (const c of lay.cells) for (const right of [true, false]) {
+      const at = { ...aim(c.string, c.fret, right), set: 'scale', octave: -1, span: 2, snap }
+      assert.equal(s.noteFor(music, at), c.midi)
+      assert.equal(s.cellAt(music, at), `g${c.string}:${c.fret}`)
+      assert.deepEqual(s.reachSpan(music, at), fretRing(c.fret, 12, G.GUITAR_NUT))
+    }
+    assert.deepEqual(s.pool(music, q(0, 0, { snap })), [...new Set(lay.cells.map(c => c.midi))].sort((a, b) => a - b))
   }
   // the low E string, fret by fret: the scale of E minor
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(f => name(s.noteFor(music, q(0, f)))), ['E2', 'F#2', 'G2', 'A2', 'B2', 'C3', 'D3'])
   // nearer than the first rung is still the open string, past the edge the last fret
   assert.equal(s.noteFor(music, { ...q(1, 0), reach: 0 }), 45)
-  assert.equal(s.noteFor(music, { ...q(1, 0), reach: 1.6 }), s.noteFor(music, q(1, 6)))
+  assert.equal(s.noteFor(music, { ...q(1, 0), reach: 1.6 }), s.noteFor(music, q(1, 11)))
   // an aim with no distance (the keys): the open string
   assert.equal(s.noteFor(music, { ...q(3, 5), free: true }), 55)
   assert.equal(s.cellAt(music, { ...q(3, 5), free: true }), 'g3:0')
-  // a held note: tied only along its string, bent by the string pushed sideways, never slid along it
+  // a held note: tied only along its string, bent across it, never slid along it; no halves in a fret
   assert.ok(s.ties(music, q(2, 3), 'g2:1'))
   assert.ok(!s.ties(music, q(2, 3), 'g3:3'))
   assert.equal(s.slideWay(), 'off')
-  assert.ok(Math.abs(s.bendWidth() - Math.PI / 12) < 1e-9)
-  assert.deepEqual(s.pool(music, q(0, 0)), [...new Set(lay.cells.flatMap(c => [c.midi, c.midi2]))].sort((a, b) => a - b))
-  assert.equal(s.pool(music, q(0, 0), 0)[0], 40)
-  // subdivided rungs: half 0 = scale note, half 1 = +1 semitone (or next scale degree with snap), on both sides
-  for (const right of [true, false]) {
-    const [r0, r1] = fretRing(0, 7, G.GUITAR_NUT), reach = (r0 + r1) / 2
-    const lo = { angle: G.guitarHalfAngle(0, 0, right), reach, set: 'scale', octave: -1, span: 2 }
-    const hi = { angle: G.guitarHalfAngle(0, 1, right), reach, set: 'scale', octave: -1, span: 2 }
-    assert.equal(s.noteFor(music, lo), 40)
-    assert.equal(s.noteFor(music, hi), 41, '+1 semitone with chromatic on')
-    assert.equal(s.noteFor(music, { ...hi, snap: true }), 42, 'E2 -> F#2 (next scale degree) with chromatic off')
-    assert.equal(s.cellAt(music, lo), s.cellAt(music, hi), 'same rung cell')
-    const s0 = s.cellSlide(music, lo), s1 = s.cellSlide(music, hi)
-    assert.equal(s0.half, 0); assert.equal(s0.delta, 1); assert.ok(Math.abs(s0.u - 0.25) < 1e-9)
-    assert.equal(s1.half, 1); assert.equal(s1.delta, 1); assert.ok(Math.abs(s1.u - 0.75) < 1e-9)
+  assert.equal(s.bendWidth, undefined, 'no halves nor sideways bend any more')
+  assert.equal(s.cellSlide, undefined)
+  assert.equal(s.pool(music, q(0, 0))[0], 40)
+  // across the strings: the string's line is its middle, on both sides
+  for (const right of [true, false]) for (let i = 0; i < 6; i++) {
+    near(s.across({ ...q(i, 0), angle: G.guitarStringAngle(i, right) }), i + 0.5)
+    near(G.guitarAcross(G.guitarAcrossAngle(i, 0.8, right)), i + 0.8)
   }
 })
 
-test('Degraus por corda: the number of rungs is the scale\'s own parameter', () => {
-  assert.deepEqual(G.GUITAR_DEFAULT, { guitarFrets: 7 })
-  assert.equal(DEFAULT_SCALES.guitar.guitarFrets, 7)
-  assert.deepEqual(SCALE_PARAM_META.filter(m => m.only?.includes('guitar')).map(m => m.key), ['guitarFrets'])
-  const meta = SCALE_PARAM_META.find(m => m.key === 'guitarFrets')
-  assert.deepEqual([meta.min, meta.max, meta.step], [4, 12, 1])
+test('the tremolo across the string: up toward the higher string, down toward the lower, the whole bend at the fan\'s edge', () => {
+  near(G.acrossBend(2.5, 2.5), 0)
+  near(G.acrossBend(2.5, 2.53), 0, 'a small move does nothing')
+  near(G.acrossBend(2.5, 2.95), 1, 'the whole bend a little before the edge')
+  near(G.acrossBend(2.5, 3), 1)
+  near(G.acrossBend(2.5, 2), -1)
+  assert.ok(G.acrossBend(2.5, 2.8) > 0 && G.acrossBend(2.5, 2.8) < 1)
+  near(G.acrossBend(2.5, 2.8), -G.acrossBend(2.5, 2.2))
+  // a note that began near an edge: at least a quarter of the fan to the whole bend
+  near(G.acrossBend(2.9, 3.15), 1)
+  near(G.acrossBend(2.1, 2), -(0.1 / 0.225 - 0.12) / (1 - 0.12))
+  assert.equal(G.acrossBend(NaN, 1), 0)
+})
+
+test('Cordas and Trastes: the scale\'s own parameters', () => {
+  assert.deepEqual(G.GUITAR_DEFAULT, { guitarFrets: 12, guitarStrings: 6 })
+  assert.equal(DEFAULT_SCALES.guitar.guitarFrets, 12)
+  assert.equal(DEFAULT_SCALES.guitar.guitarStrings, 6)
+  assert.deepEqual(SCALE_PARAM_META.filter(m => m.only?.includes('guitar')).map(m => m.key), ['guitarStrings', 'guitarFrets'])
+  const meta = SCALE_PARAM_META.find(m => m.key === 'guitarFrets'), strings = SCALE_PARAM_META.find(m => m.key === 'guitarStrings')
+  assert.deepEqual([meta.min, meta.max, meta.step], [4, 19, 1])
+  assert.deepEqual([strings.min, strings.max, strings.step, strings.label], [4, 8, 1, 'Cordas'])
   assert.ok(scaleParamApplies(meta, 'guitar'))
   assert.ok(!scaleParamApplies(meta, 'harpejji'))
   assert.equal(G.guitarFrets(2), 4)
-  assert.equal(G.guitarFrets(40), 12)
-  assert.equal(G.guitarFrets(NaN), 7)
-  const s = scale(), before = s.shape
-  try {
-    s.shape = { ...before, guitarFrets: 5 }
+  assert.equal(G.guitarFrets(40), 19)
+  assert.equal(G.guitarFrets(NaN), 12)
+  assert.equal(G.guitarStrings(NaN), 6)
+  withShape({ guitarFrets: 5 }, s => {
     assert.equal(s.frets, 5)
     assert.equal(s.layout(zone(64, 'minor'), { octave: -1 }).cells.length, 30)
     assert.equal(s.cellAt(zone(64, 'minor'), { ...aim(4, 4, true, 5), set: 'scale', octave: -1, span: 2 }), 'g4:4')
-  } finally { s.shape = before }
+  })
+  withShape({ guitarFrets: 19 }, s => assert.equal(s.noteFor(zone(64, 'minor'), { ...aim(5, 18, true, 19), set: 'scale', octave: -1, span: 2 }), 64 + 18))
 })
 
 test('the chord from the rung aimed at: root, fifth, octave, tenth, in the zone\'s key, bass first', () => {
@@ -197,13 +267,16 @@ test('the chord from the rung aimed at: root, fifth, octave, tenth, in the zone\
   // a pentatonic zone: the frets walk it, the chord comes from the key it is in (Acordes de)
   assert.deepEqual(chord(0, 1, 4, zone(64, 'minorPenta', 'minor')), ['G2', 'D3', 'G3', 'B3'])
   // the top of the neck: still four notes, none over its highest
-  const lay = s.layout(music, { octave: -1 }), top = Math.max(...lay.cells.map(c => c.midi))
-  const high = s.cluster(music, q(5, 6), 4)
+  const lay = s.layout(music, { octave: -1, snap: true }), top = Math.max(...lay.cells.map(c => c.midi))
+  const high = s.cluster(music, q(5, 11), 4)
   assert.equal(high.length, 4)
   assert.equal(new Set(high).size, 4)
   assert.ok(high.every(m => m <= top))
   // the rungs the chord lights: the aimed one first, the others up the strings
-  assert.deepEqual(s.shapeCells(music, q(0, 0), 4), [0, 8, 15, 21])
+  const at = (index) => [Math.floor(index / s.frets), index % s.frets]
+  assert.deepEqual(s.shapeCells(music, q(0, 0), 4).map(at), [[0, 0], [1, 1], [2, 1], [3, 0]])
+  // on the chromatic neck, a real open C chord's shape is found from the C on the A string (3rd fret)
+  assert.deepEqual(s.cluster(music, q(1, 3, { snap: false }), 3).map(name), ['C3', 'G3', 'E4'])
   assert.deepEqual(s.shapeCells(music, q(0, 0), 1), [0])
 })
 
@@ -261,9 +334,11 @@ test('a Violão saved before its scale takes the neck and the stances; the rest 
 
 // ---------- in the hands ----------
 const QUIET = { quantize: false, spreadBase: 0, spreadMax: 0, spreadShot: 0, spreadMove: 0, spreadAir: 0, aimAssist: 0, tremolo: 0, rate: 20 }
+// (the notes as plucked, without the Nota sustentada the Violão holds them with)
+const PLUCK = { ...QUIET, sustain: false }
 function playing(patch = {}) {
   const c = createCombat(), played = []
-  c.setItems({ ...DEFAULT_ITEMS, guitar: { ...DEFAULT_ITEMS.guitar, ...QUIET, ...patch } })
+  c.setItems({ ...DEFAULT_ITEMS, guitar: { ...DEFAULT_ITEMS.guitar, ...PLUCK, ...patch } })
   c.give('guitar')
   c.setMusicOut({ note: (voice, midi, at, len, vel) => { played.push({ voice, midi: Math.round(midi), at, vel }) }, hold: () => ({ setPitch() {}, setVolume() {}, stop() {} }), drum() {} })
   const ctl = (fire, pressed, moves) => ({ fire, firePressed: pressed, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0, ...(moves ? { moves: { ...S.NO_MOVES, ...moves } } : {}) })
@@ -290,7 +365,7 @@ const AIR = { state: 'jump', grounded: false, vy: -100 }
 test('in the hands: one note standing, two crouched, three brooding, four in the air and sliding, all as loud', () => {
   const { c, shot } = playing()
   const s = scale(), d = DEFAULT_ITEMS.guitar
-  const want = (string, fret, n) => s.cluster(c.music, { ...aim(string, fret), set: d.pitchSet, octave: d.octave, span: d.span, tuning: 0 }, n)
+  const want = (string, fret, n) => s.cluster(c.music, { ...aim(string, fret), set: d.pitchSet, octave: d.octave, span: d.span, tuning: 0, snap: !(d.chromatic > 0) }, n)
   const notes = out => out.map(o => o.midi)
   const idle = shot({ state: 'idle' }, 1, 2)
   assert.deepEqual(notes(idle), want(1, 2, 1))
@@ -311,7 +386,7 @@ test('in the hands: one note standing, two crouched, three brooding, four in the
   // one volume: no stance is louder, nor is the aim farther away
   const vel = idle[0].vel
   for (const out of [crouch, brood, jump, slide]) for (const o of out) near(o.vel, vel)
-  near(shot({ state: 'idle' }, 4, 6)[0].vel, vel)
+  near(shot({ state: 'idle' }, 4, 11)[0].vel, vel)
   near(shot({ state: 'idle' }, 4, 0)[0].vel, vel)
 })
 
@@ -366,26 +441,26 @@ test('Dedilhado on any instrument: its own item\'s number, off by default', () =
 
 test('Afinação: the item\'s, a stance\'s, and a game event\'s over both', () => {
   const s = scale(), d = DEFAULT_ITEMS.guitar
-  const note = (c, string, fret, t) => s.noteFor(c.music, { ...aim(string, fret), set: d.pitchSet, octave: d.octave, span: d.span, tuning: t })
+  const note = (c, string, fret, t) => s.noteFor(c.music, { ...aim(string, fret), set: d.pitchSet, octave: d.octave, span: d.span, tuning: t, snap: !(d.chromatic > 0) })
   const dadgad = tuning('dadgad'), openG = tuning('openG')
-  // the second string: a fourth over the lowest in the standard tuning, a fifth in DADGAD
+  // the lowest string: E in the standard tuning, D in DADGAD and Open G
   const std = playing()
-  assert.notEqual(note(std.c, 1, 0, 0), note(std.c, 1, 0, dadgad), 'the zone of the test tells the tunings apart')
-  assert.equal(std.shot({ state: 'idle' }, 1, 0)[0].midi, note(std.c, 1, 0, 0))
+  assert.notEqual(note(std.c, 0, 0, 0), note(std.c, 0, 0, dadgad), 'the zone of the test tells the tunings apart')
+  assert.equal(std.shot({ state: 'idle' }, 0, 0)[0].midi, note(std.c, 0, 0, 0))
   const alt = playing({ tuning: dadgad })
-  assert.equal(alt.shot({ state: 'idle' }, 1, 0)[0].midi, note(alt.c, 1, 0, dadgad))
+  assert.equal(alt.shot({ state: 'idle' }, 0, 0)[0].midi, note(alt.c, 0, 0, dadgad))
   // by stance: Open G only while crouched
   const stances = structuredClone(d.stances)
   stances.crouch.set.push({ key: 'tuning', value: openG })
   const by = playing({ stances })
-  assert.equal(by.shot({ state: 'idle' }, 1, 0)[0].midi, note(by.c, 1, 0, 0))
-  assert.equal(by.shot({ state: 'crouch' }, 1, 0)[0].midi, note(by.c, 1, 0, openG))
-  assert.notEqual(note(by.c, 1, 0, 0), note(by.c, 1, 0, openG))
+  assert.equal(by.shot({ state: 'idle' }, 0, 0)[0].midi, note(by.c, 0, 0, 0))
+  assert.equal(by.shot({ state: 'crouch' }, 0, 0)[0].midi, note(by.c, 0, 0, openG))
+  assert.notEqual(note(by.c, 0, 0, 0), note(by.c, 0, 0, openG))
   // a game event: over the item's own until taken back
   try {
     G.setTuningEvent('dadgad')
     assert.equal(G.tuningNow('guitar', 0), dadgad)
-    assert.equal(std.shot({ state: 'idle' }, 1, 0)[0].midi, note(std.c, 1, 0, dadgad))
+    assert.equal(std.shot({ state: 'idle' }, 0, 0)[0].midi, note(std.c, 0, 0, dadgad))
     G.setTuningEvent('openG', 'guitar')
     assert.equal(G.tuningNow('guitar', 0), openG, 'the instrument\'s own event first')
     assert.equal(G.tuningNow('other', 2), dadgad)
@@ -398,40 +473,107 @@ test('Afinação: the item\'s, a stance\'s, and a game event\'s over both', () =
     G.setTuningEvent('nope')
     assert.equal(G.tuningNow('guitar', 0), 0, 'a tuning that is none: the item\'s own')
   } finally { G.clearTuningEvents() }
-  assert.equal(std.shot({ state: 'idle' }, 1, 0)[0].midi, note(std.c, 1, 0, 0))
+  assert.equal(std.shot({ state: 'idle' }, 0, 0)[0].midi, note(std.c, 0, 0, 0))
 })
 
-test('in the hands with Sustain: each half of a rung starts its own note and slides continuously both ways on both sides', () => {
+test('Nota única: the note rings while Atirar is held, the tremolo across the string goes up and down, a fret on the string is tied', () => {
+  const d = DEFAULT_ITEMS.guitar
+  assert.equal(d.sustain, true)
+  assert.equal(d.legato, true)
+  assert.equal(d.slideMax, 1, 'up to a semitone')
+  assert.equal(d.chromatic, 1)
+  assert.equal(d.scaleMarks, true)
   for (const right of [true, false]) {
     const c = createCombat(), held = []
-    c.setItems({ ...DEFAULT_ITEMS, guitar: { ...DEFAULT_ITEMS.guitar, ...QUIET, sustain: true, legato: true, slideMax: 2 } })
+    c.setItems({ ...DEFAULT_ITEMS, guitar: { ...d, ...QUIET } })
     c.give('guitar')
     c.setMusicOut({
       note() {},
-      hold: (voice, midi) => { const h = { voice, midi, pitch: [] }; held.push(h); return { setPitch: m => h.pitch.push(m), setVolume() {}, stop() {} } },
+      hold: (voice, midi) => { const h = { voice, midi, pitch: [], stopped: false }; held.push(h); return { setPitch: m => h.pitch.push(m), setVolume() {}, stop() { h.stopped = true } } },
       drum() {},
     })
-    const [r0, r1] = fretRing(0, 7, G.GUITAR_NUT), reach = (r0 + r1) / 2
-    const step = (fire, pressed, half) => {
-      c.setAimReach(reach, 'point')
-      c.step(0.016, { x: 0, y: 0, face: right ? 1 : -1, scale: 1, grounded: true, state: 'idle', vx: 0 }, { x: 0, y: -40 }, { x: 20, y: -40 }, G.guitarHalfAngle(0, half, right), { fire, firePressed: pressed, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
+    const step = (fire, pressed, string, u, fret = 3) => {
+      const [r0, r1] = fretRing(fret, scale().frets, G.GUITAR_NUT)
+      c.setAimReach((r0 + r1) / 2, 'point')
+      c.step(0.016, { x: 0, y: 0, face: right ? 1 : -1, scale: 1, grounded: true, state: 'idle', vx: 0 }, { x: 0, y: -40 }, { x: 20, y: -40 }, G.guitarAcrossAngle(string, u, right), { fire, firePressed: pressed, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
     }
-    // start in half 0, slide up to half 1 (+1 semitone with chromatic=1), then back to half 0
-    step(true, true, 0)
+    step(true, true, 2, 0.5)
+    assert.equal(held.length, 1)
     const base = held[0].midi
-    step(true, false, 1)
-    step(true, false, 0)
-    assert.equal(held.length, 1, 'same rung: no retrigger')
-    near(held[0].pitch[0], base + 1)
-    near(held[0].pitch[1], base)
-    // release, then start in half 1 (base + 1) and slide down to half 0 (base)
-    step(false, false, 1)
-    step(true, true, 1)
+    assert.equal(Math.round(base), 53, 'the D string\'s 3rd fret: F3')
+    // toward the higher string: up to a semitone; toward the lower: down to one
+    step(true, false, 2, 0.97)
+    near(held[0].pitch.at(-1), base + 1)
+    step(true, false, 2, 0.03)
+    near(held[0].pitch.at(-1), base - 1)
+    step(true, false, 2, 0.5)
+    near(held[0].pitch.at(-1), base)
+    assert.equal(held.length, 1, 'the same fret: no new note')
+    // another fret on the same string: tied (the same voice slides there)
+    step(true, false, 2, 0.5, 5)
     assert.equal(held.length, 2)
-    assert.equal(held[1].midi, base + 1)
-    step(true, false, 0)
-    near(held[1].pitch[0], base)
+    // another string: a new note
+    step(true, false, 3, 0.5, 5)
+    assert.equal(held.length, 3)
+    // letting go stops it
+    step(false, false, 3, 0.5, 5)
+    assert.ok(held[2].stopped, 'let go: the note stops')
   }
+})
+
+test('the Slide on the Violão: a bottleneck along the string, another string plucks anew', () => {
+  const s = scale(), music = zone(60, 'major')
+  const along = (string, f) => ({ angle: G.guitarStringAngle(string), reach: G.GUITAR_NUT + (1 - G.GUITAR_NUT) * (f + 0.5) / s.frets, set: 'scale', octave: -1, span: 2 })
+  near(s.glideNote(music, along(0, 0)), 40)
+  near(s.glideNote(music, along(0, 3)), 43)
+  near(s.glideNote(music, along(0, 3.5)), 43.5, 'between two frets: between their notes')
+  near(s.glideNote(music, along(1, 2.25)), 47.25)
+  near(s.glideNote(music, { ...along(0, 0), reach: 0 }), 40, 'nearer than the first fret: the open string')
+  near(s.glideNote(music, { ...along(0, 0), reach: 2 }), 40 + s.frets - 1)
+  near(s.glideNote(music, { ...along(0, 3), free: true }), 40)
+  // the scale's neck: from a degree to the next
+  near(s.glideNote(music, { ...along(0, 0.5), snap: true }), (s.noteFor(music, { ...along(0, 0), snap: true }) + s.noteFor(music, { ...along(0, 1), snap: true })) / 2)
+  // in the hands: one held note that follows the aim along the string, a new one on another string
+  const c = createCombat(), held = []
+  c.setItems({ ...DEFAULT_ITEMS, guitar: { ...DEFAULT_ITEMS.guitar, ...QUIET, arp: 'slide' } })
+  c.give('guitar')
+  c.setMusicOut({ note() {}, hold: (voice, midi) => { const h = { midi, pitch: [] }; held.push(h); return { setPitch: m => h.pitch.push(m), setVolume() {}, stop() {} } }, drum() {} })
+  const step = (fire, pressed, string, f) => {
+    const a = along(string, f)
+    c.setAimReach(a.reach, 'point')
+    c.step(0.016, { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }, { x: 0, y: -40 }, { x: 20, y: -40 }, a.angle, { fire, firePressed: pressed, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
+  }
+  step(true, true, 0, 2)
+  assert.equal(held.length, 1)
+  near(held[0].midi, 42, 'the low E string\'s 2nd fret')
+  const start = held[0].midi
+  step(true, false, 0, 4.5)
+  near(held[0].pitch.at(-1) - start, 2.5, 'slid two and a half semitones')
+  step(true, false, 1, 4.5)
+  assert.equal(held.length, 2, 'another string: a new note')
+})
+
+test('the recorded Violão: every note of the nylon bank, the nearest recording tuned to the note, its files on disk', () => {
+  const fs = require('node:fs'), path = require('node:path')
+  const N = loadTs('lib/pigchicken/guitar-samples.ts'), ROOT = path.resolve(__dirname, '..')
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/samples/chicken-nylon-v1/manifest.json'), 'utf8'))
+  assert.equal(manifest.license, 'CC0-1.0')
+  assert.equal(N.NYLON_NOTES.length, 48)
+  assert.deepEqual(N.NYLON_NOTES.map(n => [n.midi, n.cents]), manifest.notes.map(n => [n.midi, n.cents]), 'the same numbers as the manifest')
+  for (const n of N.NYLON_NOTES) {
+    assert.ok(Math.abs(n.cents) < 30, `${n.midi}: ${n.cents}`)
+    for (const ext of ['ogg', 'm4a']) assert.ok(fs.statSync(path.join(ROOT, 'public/samples', `${N.nylonFile(n)}.${ext}`)).size > 1000, `${n.midi}.${ext}`)
+  }
+  // the standard tuning's open strings all have their own recording; a missing note takes its neighbour, tuned
+  for (const m of [40, 45, 50, 55, 59, 64]) assert.equal(N.nylonPick(m).note.midi, m)
+  const e2 = N.NYLON_NOTES.find(n => n.midi === 40)
+  near(N.nylonPick(40).detune, -e2.cents)
+  assert.equal(N.nylonPick(42).note.midi, 41, 'F#2: the F2 under it (a tie goes to the lower)')
+  near(N.nylonPick(42).detune, 100 - N.NYLON_NOTES.find(n => n.midi === 41).cents)
+  assert.equal(N.nylonPick(20).note.midi, 31, 'under the bank: its lowest')
+  assert.equal(N.nylonPick(96).note.midi, 84)
+  near(N.nylonRing(0.5), 1.5)
+  near(N.nylonRing(0), 0.8)
 })
 
 // the reload: strokes on muted strings in rhythm (lib/pigchicken/guitar-mute.ts), Recarregar turning the arpeggiator

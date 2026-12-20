@@ -52,10 +52,11 @@ test('the item: Cordas on the pump\'s sheet, narrow fan, three strings, Bordão 
   assert.equal(val('crouch', 'pellets'), 2)
   assert.ok(val('crouch', 'strum') > d.strum, 'crouched: a slow, arpeggiated strum')
   assert.ok(val('slide', 'strum') < d.strum, 'in the slide: a dry strum')
-  for (const s of ['run', 'fly', 'slide']) assert.ok(val(s, 'rate') > d.rate, `a faster tremolo: ${s}`)
-  // the new stance number: the Cadência, called Velocidade do tremolo there
-  assert.ok(S.STANCE_PARAMS.includes('rate'))
-  assert.equal(S.STANCE_PARAM_LABELS.rate, 'Velocidade do tremolo')
+  // the tremolo at the arpeggiator's speed (19/12): sextuplets of the zone's beat, thirty-seconds flying and in the
+  // slide (running doubles it, as every arpeggiator)
+  assert.equal(d.arpBeat, 6)
+  for (const s of ['fly', 'slide']) assert.ok(val(s, 'arpBeat') > d.arpBeat, `a faster tremolo: ${s}`)
+  assert.ok(S.STANCE_PARAMS.includes('arpBeat'))
 })
 
 test('the defaults file keeps the two checkboxes, and a save of them comes back', () => {
@@ -69,7 +70,7 @@ test('the defaults file keeps the two checkboxes, and a save of them comes back'
 })
 
 // ---------- in the combat ----------
-const input = (fire, pressed = fire) => ({ fire, firePressed: pressed, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 })
+const input = (fire, pressed = fire, moves) => ({ fire, firePressed: pressed, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0, ...(moves ? { moves } : {}) })
 const QUIET = { quantize: false, spreadBase: 0, spreadMax: 0, spreadShot: 0, spreadMove: 0, spreadAir: 0, aimAssist: 0, tremolo: 0, mag: 999 }
 function rig(item, patch = {}) {
   const c = createCombat(), played = [], cut = []
@@ -81,16 +82,16 @@ function rig(item, patch = {}) {
     drum: () => {},
   })
   c.setAimReach(1, 'point')
-  const step = (body, fire, pressed = fire) => c.step(0.016, { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0, ...body }, { x: 0, y: -40 }, { x: 20, y: -40 }, 0, input(fire, pressed), [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
+  const step = (body, fire, pressed = fire, moves) => c.step(0.016, { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0, ...body }, { x: 0, y: -40 }, { x: 20, y: -40 }, 0, input(fire, pressed, moves), [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
   return { c, played, cut, step }
 }
 // the strums of one hold of Atirar for `frames` frames: each strum's notes, in the order they sound
-function hold(r, body, frames) {
+function hold(r, body, frames, moves) {
   r.played.length = 0
   const strums = []
   for (let k = 0; k < frames; k++) {
     const before = r.played.length
-    r.step(body, true, k === 0)
+    r.step(body, true, k === 0, moves)
     if (r.played.length > before) strums.push(r.played.slice(before).sort((a, b) => a.at - b.at).map(n => n.midi))
   }
   for (let k = 0; k < 40; k++) r.step(body, false, false)
@@ -106,12 +107,13 @@ test('combat: a press is a down strum, the open strings on the zone\'s fifth and
   assert.equal(r.played.every(n => n.voice === 'balalaika'), true)
 })
 
-test('combat: Atirar held strums on at the Cadência, down and up by turns, each strum damping the last', () => {
-  const r = rig('balalaika', { rate: 10 })
+test('combat: Atirar held strums on at the arpeggiator\'s speed in the zone\'s tempo, down and up by turns, each strum damping the last', () => {
+  const r = rig('balalaika', { arpBeat: 6 })
   const drone = B.droneNote(r.c.music.zone.root, DEFAULT_ITEMS.balalaika.octave)
-  // 1 s held at 10 strums per second (frames of 16 ms): about ten strums
+  // ~1 s held (frames of 16 ms) at six strums a beat
+  const want = 62 * 0.016 * 6 * r.c.music.zone.bpm / 60
   const strums = hold(r, { state: 'idle' }, 62)
-  assert.ok(strums.length >= 9 && strums.length <= 11, `${strums.length} strums`)
+  assert.ok(Math.abs(strums.length - want) <= 1.5, `${strums.length} strums, about ${want}`)
   strums.forEach((s, i) => {
     if (i % 2 === 0) assert.deepEqual(s.slice(0, 2), [drone, drone], `strum ${i} down`)
     else assert.deepEqual(s.slice(1), [drone, drone], `strum ${i} up`)
@@ -123,21 +125,24 @@ test('combat: Atirar held strums on at the Cadência, down and up by turns, each
 })
 
 test('combat: without the Tremolo de rasgueado, holding plays one strum', () => {
-  const r = rig('balalaika', { rate: 10, strumRoll: false })
+  const r = rig('balalaika', { strumRoll: false })
   assert.equal(hold(r, { state: 'idle' }, 62).length, 1)
   // and the Violão with it on: its chord, the other way round on the up strum
-  const g = rig('guitar', { rate: 10, strumRoll: true, pellets: 3 })
-  const s = hold(g, { state: 'idle' }, 8)
+  const g = rig('guitar', { strumRoll: true, pellets: 3, arpBeat: 4 })
+  const step = 60 / g.c.music.zone.bpm / 4
+  const s = hold(g, { state: 'idle' }, Math.ceil(1.5 * step / 0.016) + 1)
   assert.equal(s.length, 2)
   assert.deepEqual(s[1], s[0].slice().reverse())
 })
 
 test('combat: the stances change the strings, the strum and the tremolo\'s speed', () => {
-  const r = rig('balalaika', { rate: 10 })
+  const r = rig('balalaika')
   assert.equal(hold(r, { state: 'brood' }, 1)[0].length, 1, 'brooding: only the melody')
   assert.equal(hold(r, { state: 'crouch' }, 1)[0].length, 2, 'crouched: two strings')
   assert.equal(r.c.def().strum, 0.06)
   assert.equal(hold(r, { state: 'idle' }, 1)[0].length, 3)
-  const idle = hold(r, { state: 'idle' }, 62).length, running = hold(r, { state: 'run', vx: 300 }, 62).length
-  assert.ok(running > idle, `running strums faster (${running} > ${idle})`)
+  const idle = hold(r, { state: 'idle' }, 62).length, running = hold(r, { state: 'run', vx: 300 }, 62, { ...S.NO_MOVES, run: true }).length
+  assert.ok(running > idle * 1.6, `running (Correr held) strums twice as fast (${running} > ${idle})`)
+  const flying = hold(r, { state: 'fly', grounded: false }, 62).length
+  assert.ok(flying > idle, `flying strums faster (${flying} > ${idle})`)
 })

@@ -306,7 +306,12 @@ export function drawArpGlyph(ctx: Ctx, arp: Arp, cx: number, top: number, big: b
   const cols = ARP_GLYPHS[arp], d = big ? 4 : 2, step = d + 1
   const x0 = Math.round(cx - (cols.length * step - 1) / 2), base = top - 3 - d
   ctx.save()
-  cols.forEach((h, i) => {
+  // the Slide: one straight line across the columns (no steps between the notes)
+  if (arp === "slide") {
+    const th = Math.max(1, d / 2)
+    ctx.fillStyle = lit ? DEGREE_COLORS[2] : "rgba(255,255,255,0.5)"
+    ctx.fillRect(x0, base - step + (d - th) / 2, cols.length * step - 1, th)
+  } else cols.forEach((h, i) => {
     if (h === null) return
     ctx.fillStyle = lit ? DEGREE_COLORS[(h * 2) % DEGREE_COLORS.length] : "rgba(255,255,255,0.5)"
     ctx.fillRect(x0 + i * step, base - h * step, d, d)

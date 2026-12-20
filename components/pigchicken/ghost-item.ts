@@ -3,7 +3,7 @@ import type { ChickenEngine } from "@/lib/chicken/engine"
 import { createCombat, type Box, type FrameInput, type MusicOut, type ShotRoom } from "@/lib/pigchicken/combat"
 import type { GhostHeld } from "@/lib/pigchicken/ghosts"
 import { heldItemPose } from "@/lib/pigchicken/held-pose"
-import { bowed, loadItems, VIOLIN_BOW_X, type ItemId } from "@/lib/pigchicken/items"
+import { bowArm, loadItems, VIOLIN_BOW_X, type ItemId } from "@/lib/pigchicken/items"
 import type { Zone } from "@/lib/pigchicken/music"
 import { playWeaponSound } from "@/lib/pigchicken/sfx"
 import { liveZoneEffectsAt } from "@/lib/pigchicken/zone-physics"
@@ -47,7 +47,7 @@ export function createGhostItem(eng: ChickenEngine, item: ItemId, out: MusicOut,
       time += f.dt
       drive(f, angle, input)
       last = { frame: f, angle }
-      const bow = combat.beam && bowed(combat.def()) ? { x: VIOLIN_BOW_X, stroke: 0.5 - 0.5 * Math.cos(time * Math.PI / combat.music.secondsPerBeat()) } : null
+      const bow = combat.beam && bowArm(combat.def()) ? { x: VIOLIN_BOW_X, stroke: 0.5 - 0.5 * Math.cos(time * Math.PI / combat.music.secondsPerBeat()) } : null
       eng.setSwing(rigSwing(combat.swing))
       eng.setHeld(heldItemPose(combat, time * 1000, bow, eng.getMotionState().face))
       eng.setGame({ aimFace: aim === undefined ? null : Math.cos(angle) < 0 ? -1 : 1, throwHeld: input.throwHeld, throwCharging: combat.throwCharge > 0 })

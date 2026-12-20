@@ -28,9 +28,10 @@ export const TRAIL_MAX = 90 // points the trail keeps at most (the oldest go fir
 export const TRAIL_FADE = 0.6 // s the trail takes to fade once the note is let go
 export const SUSTAIN_STALE = 0.25 // s without anyone holding it before a held note is let go anyway
 
-/** Whether an item plays its notes this way (the violin's beam has its own held note). */
-export function sustainOn(d: { sustain?: boolean; instrument?: boolean; beam?: boolean }): boolean {
-  return !!d.sustain && !!d.instrument && !d.beam
+/** Whether an item plays its notes this way: only on the arpeggiator's Nota única (the Slide holds its note in the
+ * beam, the other modes keep playing on their own) and never the violin's bow (it plucks). */
+export function sustainOn(d: { sustain?: boolean; instrument?: boolean; beam?: boolean; arp?: string }): boolean {
+  return !!d.sustain && !!d.instrument && !d.beam && (d.arp ?? 'off') === 'off'
 }
 
 /** Whether a sustained note spends the item's Fôlego (its magazine is seconds of breath). */

@@ -116,26 +116,31 @@ test('Espiral: the aim finds the nearest turn; walking stays in the zone’s cho
   assert.equal(s.degreeOf(music, 64), music.degreeOf(64))
 })
 
-test('the arpeggiator: a glyph per option tracing its pattern; a click goes round them; the violin bows with it off and plucks with it on', () => {
+test('the arpeggiator: a glyph per option tracing its pattern; a click goes round them; the violin bows in the Slide and plucks in the others', () => {
+  assert.deepEqual(ARPS.map(a => a.value), ['off', 'slide', 'repeat', 'up', 'down', 'updown', 'random', 'phrase'])
   assert.deepEqual(ARPS.map(a => nextArp(a.value)), [...ARPS.slice(1), ARPS[0]].map(a => a.value))
   for (const a of ARPS) {
     const g = ARP_GLYPHS[a.value]
-    assert.ok(g.length >= 4 && g.every(h => h === null || (h >= 0 && h <= 3)), a.value)
+    assert.ok(g.length >= (a.value === 'off' ? 1 : 4) && g.every(h => h === null || (h >= 0 && h <= 3)), a.value)
   }
+  // Nota única: one square; Repetir: a row of them at one height
+  assert.equal(ARP_GLYPHS.off.length, 1)
+  assert.equal(new Set(ARP_GLYPHS.repeat).size, 1)
   const dots = a => ARP_GLYPHS[a].filter(h => h !== null)
   const rising = g => g.every((h, i) => !i || h > g[i - 1])
   assert.ok(rising(dots('up')))
   assert.ok(rising([...dots('down')].reverse()))
-  assert.equal(new Set(dots('off')).size, 1)
   const ud = dots('updown'), top = ud.indexOf(Math.max(...ud))
   assert.ok(top > 0 && top < ud.length - 1 && rising(ud.slice(0, top + 1)) && rising(ud.slice(top).reverse()))
   assert.ok(!rising(dots('random')) && !rising([...dots('random')].reverse()))
   assert.ok(ARP_GLYPHS.phrase.includes(null))
   const v = DEFAULT_ITEMS.violin
-  assert.equal(v.arp, 'off')
+  assert.equal(v.arp, 'slide')
   assert.ok(bowed(v) && !pizzicato(v))
-  assert.ok(pizzicato({ ...v, arp: 'up' }) && !bowed({ ...v, arp: 'up' }))
+  for (const arp of ['off', 'repeat', 'up']) assert.ok(pizzicato({ ...v, arp }) && !bowed({ ...v, arp }), arp)
   assert.ok(!pizzicato(DEFAULT_ITEMS.flute))
+  // the Slide on any other instrument: the beam, with no bow
+  assert.ok(bowed({ ...DEFAULT_ITEMS.guitar, arp: 'slide' }) && !pizzicato({ ...DEFAULT_ITEMS.guitar, arp: 'slide' }))
 })
 
 test('equipping an instrument readies its weapon family (the draw sound) instead of playing a note; guns keep their own', () => {
@@ -183,7 +188,7 @@ test('items saved before the Espiral (v6) with every scale on get it; a trimmed 
   } finally { globalThis.window = previous }
 })
 
-test('the violin bows a held note with the arpeggiator off and plucks short notes with it on', () => {
+test('the violin bows a held note in the Slide and plucks short notes in the others (one a press on the Nota única)', () => {
   const { createCombat } = loadTs('lib/pigchicken/combat.ts')
   const body = { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }
   const run = arp => {
@@ -196,7 +201,7 @@ test('the violin bows a held note with the arpeggiator off and plucks short note
     for (let i = 0; i < 40; i++) { c.step(0.016, body, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, ctl, [], 1000, () => {}); ctl.firePressed = false }
     return { played, c }
   }
-  const bow = run('off')
+  const bow = run('slide')
   assert.equal(bow.played.holds, 1)
   assert.ok(bow.played.notes.every(n => n.voice !== 'pizz'))
   const pz = run('up')
@@ -205,6 +210,10 @@ test('the violin bows a held note with the arpeggiator off and plucks short note
   assert.ok(pz.played.notes.filter(n => n.voice === 'pizz').every(n => n.dur <= 0.15))
   // the bow's seconds go note by note: about as much as bowing the same time
   assert.ok(pz.c.held.ammo > 0 && pz.c.held.ammo < DEFAULT_ITEMS.violin.mag)
+  // Repetir: the same note again and again; the Nota única: one plucked note a press
+  const same = run('repeat')
+  assert.ok(same.played.notes.filter(n => n.voice === 'pizz').length >= 3)
+  assert.equal(run('off').played.notes.filter(n => n.voice === 'pizz').length, 1)
 })
 
 test('Campo harmônico: 7 houses of the key, the I where its tonic is on the circle of fifths', () => {
@@ -497,7 +506,7 @@ test('Cordas soltas in the hands: each string its own note, the same string twic
 test('Tremolo: reage a "movimento ao longo da corda" bends the note with the aim\'s distance, not its turn', () => {
   const { createCombat } = loadTs('lib/pigchicken/combat.ts')
   const body = { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }
-  const items = structuredClone(DEFAULT_ITEMS); items.violin.tremoloAxis = 'along'; items.violin.tremolo = 1; items.violin.tremoloRange = 2; items.violin.arp = 'off'
+  const items = structuredClone(DEFAULT_ITEMS); items.violin.tremoloAxis = 'along'; items.violin.tremolo = 1; items.violin.tremoloRange = 2; items.violin.arp = 'slide'
   const c = createCombat(); c.setItems(items)
   const pitches = []
   c.setMusicOut({ note() {}, hold: (v, midi) => { pitches.push(midi); return { stop() {}, setPitch: m => pitches.push(m), setVolume() {} } }, drum() {} })

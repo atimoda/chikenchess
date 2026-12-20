@@ -1,0 +1,105 @@
+// O violão gravado: the Violão's voice (`guitar`) from its recordings (lib/pigchicken/guitar-samples.ts), on the
+// notes' bus of PigChicKen's synth (lib/pigchicken/synth.ts). The files are fetched the first time one of its notes is
+// played or the Violão is in the hand (preloadGuitar); until they are ready (or where they cannot be loaded) playNote
+// plays the synthesized voice.
+// A note: the nearest recording, tuned to it, plucked and left to ring as recorded (its natural decay): a note that is
+// not held stops after nylonRing (or where the recording ends); a held note (the Nota sustentada no clique) rings while
+// Atirar is held and is muted when it is let go (stop). A softer note is a little darker (a low-pass that closes with
+// it). A legato note (Ligadura) comes in a moment after the recording's pluck, faded in, with no attack (a hammer-on
+// or a pull-off). setPitch slides it (the tremolo across the string, the Slide's bottleneck), setVolume and stop like
+// the synthesized voices; the note's vibrato (the item's Vibrato natural) sways its tuning.
+import { sampleUrl } from '@/lib/music/sample-format'
+import { NYLON_NOTES, nylonFile, nylonPick, nylonRing } from './guitar-samples'
+import { HELD_VOLUME_MAX, noteBus, type Held, type Vibrato } from './synth'
+import { LEGATO_FADE } from './sustain-note'
+
+// the recordings' level on the bus, how long a note takes to be muted, and how far into the recording a tied note
+// comes in (past the pluck)
+const GUITAR_LEVEL = 0.7, MUTE = 0.08, TIED_AT = 0.12
+type Loaded = { buffer: AudioBuffer; shift: number }
+const buffers = new Map<string, Loaded | 'loading' | 'failed'>()
+let asked = false
+function load(a: BaseAudioContext) {
+  if (asked) return
+  asked = true
+  for (const n of NYLON_NOTES) {
+    const file = nylonFile(n)
+    buffers.set(file, 'loading')
+    fetch(sampleUrl(`/samples/${file}.ogg`))
+      .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then(data => a.decodeAudioData(data))
+      .then(buffer => { buffers.set(file, { buffer, shift: onsetShift(buffer, n.onset) }) }, () => { buffers.set(file, 'failed') })
+  }
+}
+// how much later than in the prepared file the attack comes in the decoded one (seconds; a decoder's added silence)
+function onsetShift(buffer: AudioBuffer, onset: number) {
+  const d = buffer.getChannelData(0)
+  let peak = 0
+  for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]))
+  let at = 0
+  while (at < d.length && Math.abs(d[at]) <= peak * 0.05) at++
+  return Math.max(0, Math.min(0.2, at / buffer.sampleRate - onset))
+}
+// a softer pluck is darker: the low-pass for a loudness (0..1)
+const cutoff = (vel: number) => 1800 + 16000 * Math.max(0, Math.min(1, vel)) ** 1.5
+
+/** Fetches the recordings now (the Violão in the hand), so its first notes are already recorded ones. */
+export function preloadGuitar() { const b = noteBus(); if (b) load(b.a) }
+
+/**
+ * One note of the recorded Violão (null: no sound now, or its recording is not ready: the synthesized voice plays
+ * instead). Like playNote: `at` s from now, `dur` how long it is held, `vel` how loud (0..1), `sustain` (with no `dur`)
+ * held until stopped, `fade` a gentle fade-in, `vib` the note's vibrato, `legato` tied to the note before it.
+ */
+export function playGuitarSample(midi: number, opts: { at?: number; dur?: number; vel?: number; sustain?: boolean; fade?: number; vib?: Vibrato; legato?: boolean } = {}): Held | null {
+  const b = noteBus()
+  if (!b) return null
+  load(b.a)
+  const pick = nylonPick(midi), got = buffers.get(nylonFile(pick.note))
+  if (!got || typeof got === 'string') return null
+  const { a, bus } = b
+  const t = a.currentTime + Math.max(0, opts.at ?? 0)
+  const vel = Math.max(0.05, Math.min(1, opts.vel ?? 0.8))
+  const src = a.createBufferSource(); src.buffer = got.buffer
+  src.detune.setValueAtTime(pick.detune, t)
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.4; lp.frequency.value = cutoff(vel)
+  const g = a.createGain(), level = a.createGain(), peak = GUITAR_LEVEL * (0.3 + 0.7 * vel)
+  const fade = opts.legato ? Math.max(LEGATO_FADE, opts.fade ?? 0) : opts.fade ?? 0
+  if (fade > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + fade) } else g.gain.setValueAtTime(peak, t)
+  src.connect(lp); lp.connect(g); g.connect(level); level.connect(bus)
+  const held = !!opts.sustain && opts.dur === undefined
+  // (the recording's own length at this pitch: it rings out by itself)
+  const offset = opts.legato ? got.shift + TIED_AT : 0
+  const natural = t + Math.max(0.05, (got.buffer.duration - offset) / 2 ** (pick.detune / 1200))
+  let end = natural
+  if (!held) {
+    const off = Math.min(natural, t + nylonRing(opts.dur ?? 0.3))
+    if (off < natural) { g.gain.setValueAtTime(peak, off); g.gain.setTargetAtTime(0, off, MUTE / 3) }
+    end = Math.min(natural, off + MUTE * 2)
+  }
+  const sources: AudioScheduledSourceNode[] = [src]
+  if (opts.vib && opts.vib.depth > 0) {
+    const lfo = a.createOscillator(); lfo.frequency.value = Math.max(0.1, Math.min(20, opts.vib.rate))
+    const depth = a.createGain(), delay = Math.max(0, opts.vib.delay)
+    depth.gain.setValueAtTime(0, t); depth.gain.setValueAtTime(0, t + delay); depth.gain.linearRampToValueAtTime(Math.min(200, opts.vib.depth), t + delay + 0.15)
+    lfo.connect(depth); depth.connect(src.detune); sources.push(lfo)
+  }
+  src.start(t, offset)
+  // (a held note's recording ends by itself, however far its pitch was slid)
+  sources.forEach(o => { if (o !== src) o.start(t); if (!held || o !== src) o.stop((held ? t + 60 : end) + 0.05) })
+  const v = { end, kill: (at: number) => { g.gain.cancelScheduledValues(at); g.gain.setValueAtTime(g.gain.value, at); g.gain.linearRampToValueAtTime(0, at + 0.05); sources.forEach(o => { try { o.stop(at + 0.08) } catch { /* already stopped */ } }) } }
+  b.admit(v)
+  return {
+    setPitch(m: number) {
+      const now = a.currentTime, d = (m - pick.note.midi) * 100 - pick.note.cents
+      src.detune.cancelScheduledValues(now); src.detune.setValueAtTime(src.detune.value, now); src.detune.linearRampToValueAtTime(d, now + 0.03)
+    },
+    setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(HELD_VOLUME_MAX, x)), a.currentTime, 0.03) },
+    stop(fade = MUTE) {
+      const now = a.currentTime, d = Math.max(0.02, fade)
+      v.end = now
+      g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.setTargetAtTime(0, now, d / 4)
+      sources.forEach(o => { try { o.stop(now + d + 0.05) } catch { /* already stopped */ } })
+    },
+  }
+}

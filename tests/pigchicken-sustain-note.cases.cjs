@@ -64,7 +64,10 @@ test('only instruments that ask for it sustain, and never the violin\'s beam', (
   assert.ok(sn.sustainOn(DEFAULT_ITEMS.trumpet))
   assert.ok(sn.sustainOn(DEFAULT_ITEMS.flute))
   assert.equal(DEFAULT_ITEMS.flute.slideMax, 2)
-  for (const id of ['sax', 'guitar', 'violin', 'keys', 'harp', 'hangdrum']) assert.equal(DEFAULT_ITEMS[id].sustain, false, id)
+  for (const id of ['sax', 'violin', 'keys', 'harp', 'hangdrum']) assert.equal(DEFAULT_ITEMS[id].sustain, false, id)
+  // the Violão holds its Nota única while Atirar is held
+  assert.equal(DEFAULT_ITEMS.guitar.sustain, true)
+  assert.ok(sn.sustainOn(DEFAULT_ITEMS.guitar))
   assert.equal(sn.sustainOn({ sustain: true, instrument: true, beam: true }), false)
   assert.equal(sn.sustainOn({ sustain: true, instrument: false }), false)
 })

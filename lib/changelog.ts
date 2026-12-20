@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.35.0',
     date: '19/12/2026',
-    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário com carteira, Cofre de Piks e ovos no globo, ovos de ouro e cesto de ovos no Pátio, golpe em tempo real com o novo Bastão Jedi, R no Arpejador, recarga do Violão e escolher o que gravar no Salvar no game',
+    title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário com carteira, Cofre de Piks e ovos no globo, ovos de ouro e cesto de ovos no Pátio, golpe em tempo real com o novo Bastão Jedi, Arpejador no andamento com os modos Nota única, Slide e Repetir, braço de violão de verdade no Violão, Harpejji fiel ao U12, recarga do Violão e escolher o que gravar no Salvar no game',
     groups: [
       { title: 'Partida · Partitura e FX', items: [
         'O painel Música e instrumentos agora se chama Partitura (sem o ícone musical no título), e os títulos de todos os painéis da partida (Partitura, FX, Mixer, Debug, Spectrogram, Piece Debug e Bot Control) ficam alinhados da mesma forma abertos e recolhidos, centralizados no espaço à direita dos botões de ligar/minimizar.',
@@ -79,6 +79,18 @@ const RECENT = [
       { title: 'Pátio · Instrumentos', items: [
         'Com um instrumento na mão, Recarregar (R) troca o Arpejador, o mesmo que clicar no desenho do arpejo sobre a casa dele. No Didgeridoo com Respiração circular e a nota soando, R continua tomando fôlego.',
         'Os instrumentos recarregam sozinhos ao esvaziar.',
+        'O Arpejador segue o andamento da música da zona: a Velocidade do arpejo agora é em notas por tempo (de Semínima a Fusa; padrão Semicolcheia), e segurar Correr dobra.',
+        'Segurando Atirar, qualquer arpejo toca sem parar, em qualquer instrumento e modo de disparo, sem depender do feixe nem do Tremolo de rasgueado. Com mais de uma nota simultânea, o arpejo passa pelas notas do acorde uma de cada vez.',
+        'Novos modos do Arpejador: Nota única (um quadradinho: uma nota por clique, o padrão do Violão), Slide (um tracinho: a nota vira um feixe de luz que acompanha a mira sem trastes, o padrão do violino) e Repetir (a fileira de quadradinhos: a mesma nota repetida). O checkbox Nota sustentada em feixe virou o modo Slide.',
+        'No violino, fora do Slide, o arpejo é pizzicato: Repetir na mesma nota, os outros em notas diferentes, e a Nota única um pizzicato por clique.',
+        'O Tremolo de rasgueado também segue o andamento, na Velocidade do arpejo (na Balalaika, sextinas; Voando e no Slide, fusas).',
+        'O Violão virou um braço de violão de verdade: com Notas cromáticas (o padrão), cada casa sobe um semitom e as cordas soltas são as notas reais da afinação (Mi Lá Ré Sol Si Mi na padrão), em qualquer zona; as notas da escala da zona aparecem coloridas e as outras apagadas. Sem Notas cromáticas, cada casa continua sendo um grau da escala da zona.',
+        'No Violão, o lado esquerdo do braço ficou invertido (a corda mais grave em cima, a mais aguda embaixo), cada casa voltou a ser uma nota só (sem as duas metades) e o padrão passou a 12 casas (até 19, em Escalas → Violão → Trastes). Novo Cordas, de 4 a 8: menos de 6 tiram as mais agudas, a 7ª fica uma quarta abaixo da mais grave e a 8ª uma quarta acima da mais aguda.',
+        'No Violão, a nota soa enquanto Atirar está segurado e para ao soltar. Mexer a mira de lado na mesma casa (atravessando a corda) faz um tremolo de até 1 semitom, para cima na direção da corda mais aguda e para baixo na da mais grave; outra casa na mesma corda sai ligada, outra corda é um ataque novo.',
+        'No Violão, o Slide funciona como um bottleneck: a nota acompanha a mira ao longo da corda sem trastes e só troca de nota ao passar para a corda vizinha.',
+        'Nova opção Notas da escala ressaltadas (Itens → Música, com Notas cromáticas ligadas; padrão ligada) no Violão, Harpejji, Piano de cauda e Cordas soltas: destaca as notas da escala da zona no desenho do instrumento, sem mudar nenhuma nota. Desligada, todas as notas aparecem iguais.',
+        'O Harpejji agora segue o modelo U12: 12 cordas de cada lado saindo do personagem em leques do chão ao céu (o lado esquerdo invertido), com as notas reais a partir de Dó2, um tom entre cordas e um semitom por traste, 15 trastes até Dó5 e as casas brancas e pretas translúcidas. Toca todas as notas em todos os estados, e a nota soa enquanto Atirar está segurado, com tremolo para cima e para baixo atravessando a corda, como no Violão. Em Escalas → Harpejji: Cordas (8 a 24 de cada lado) e Trastes (4 a 24).',
+        'O Violão agora soa como um violão de nylon gravado de verdade (todas as notas, com o decaimento natural da corda), no lugar do som sintetizado.',
         'O Violão recarrega com batidas nas cordas abafadas no ritmo da música, gravadas de um violão de verdade, no lugar da mesma nota repetida.',
         'O som de tomar fôlego dos instrumentos de sopro ficou 70% mais baixo.',
         'O sopro que sai junto com as notas das flautas e dos outros sopros sintetizados também ficou 70% mais baixo.',
