@@ -96,12 +96,17 @@ export function toggleDrumStep(grid: DrumGrid, row: DrumRow, step: number): Drum
 
 // ---------- bass, drone and synth ----------
 
-// sustained under the chord (the drone's timbre)
-export type DroneTone = 'saw' | 'dark' | 'pad'
+// sustained under the chord (the drone's timbre): synthesized (saw, dark, pad) or recorded (harmonium, organ:
+// lib/pigchicken/drone-play.ts)
+export type SynthDroneTone = 'saw' | 'dark' | 'pad'
+export type RecordedDroneTone = 'harmonium' | 'organ'
+export type DroneTone = SynthDroneTone | RecordedDroneTone
+export const RECORDED_DRONES: RecordedDroneTone[] = ['harmonium', 'organ']
+export const isRecordedDrone = (t: DroneTone): t is RecordedDroneTone => (RECORDED_DRONES as string[]).includes(t)
 // a note of a line or figure (the synth's playBass); keys: a soft electric piano
 export type BassTone = 'sub' | 'pluck' | 'square' | 'saw' | 'keys'
 export type BassId =
-  | 'none' | 'drone' | 'droneDark' | 'pad'
+  | 'none' | 'drone' | 'droneDark' | 'pad' | 'harmonium' | 'organ'
   | 'pulse' | 'eighths' | 'octaves' | 'walking' | 'funk' | 'reggae' | 'baiao' | 'bossa'
   | 'arp' | 'arpFast' | 'acid' | 'offbeat' | 'stabs'
   | 'lofiBass' | 'keys' | 'keysHeld' | 'keysWalk'
@@ -117,6 +122,9 @@ export const BASSES: Bass[] = [
   { id: 'drone', label: msg('Drone'), group: msg('Sustentado'), drone: 'saw' },
   { id: 'droneDark', label: msg('Drone grave'), group: msg('Sustentado'), drone: 'dark' },
   { id: 'pad', label: msg('Pad'), group: msg('Sustentado'), drone: 'pad' },
+  // recorded (lib/pigchicken/drone-play.ts): a harmonium's reeds, a pipe organ's quiet stop
+  { id: 'harmonium', label: msg('Harmônio'), group: msg('Sustentado'), drone: 'harmonium' },
+  { id: 'organ', label: msg('Órgão'), group: msg('Sustentado'), drone: 'organ' },
   { id: 'pulse', label: msg('Pulsado'), group: msg('Baixo'), tone: 'sub', len: 3, lines: ['1...1...1...1...'] },
   { id: 'eighths', label: msg('Colcheias'), group: msg('Baixo'), tone: 'pluck', len: 2, lines: ['1.1.1.1.1.1.1.1.'] },
   { id: 'octaves', label: msg('Oitavas'), group: msg('Baixo'), tone: 'pluck', len: 2, lines: ['1.8.1.8.1.8.1.8.'] },

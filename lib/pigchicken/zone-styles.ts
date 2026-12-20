@@ -31,10 +31,18 @@ export const ZONE_STYLES: ZoneStyle[] = [
   style(msg('Brasil'), { id: 'samba', name: msg('Samba'), root: 62, scale: 'majorPenta', chordScale: 'major', bpm: 104, feel: 'straight', progression: [0, 5, 1, 4], color: '#2ec27e', ambience: { beat: 'samba', bass: 'octaves' } }),
   // A G D A: the mixolydian of the Northeast
   style(msg('Brasil'), { id: 'baiao', name: msg('Baião'), root: 57, scale: 'mixolydian', chordScale: 'mixolydian', bpm: 112, feel: 'straight', progression: [0, 6, 3, 0], color: '#ffd166', ambience: { beat: 'baiao', bass: 'baiao' } }),
+  // D: I IV V I, the procession of the afoxés
+  style(msg('Brasil'), { id: 'ijexa', name: msg('Ijexá'), root: 62, scale: 'majorPenta', chordScale: 'major', bpm: 100, feel: 'straight', progression: [0, 3, 4, 0], color: '#f4a261', ambience: { beat: 'ijexa', bass: 'pulse' } }),
+  // C mixolydian: I bVII IV I, Salvador's carnival
+  style(msg('Brasil'), { id: 'sambareggae', name: msg('Samba-reggae'), root: 60, scale: 'mixolydian', chordScale: 'mixolydian', bpm: 100, feel: 'straight', progression: [0, 6, 3, 0], color: '#e9c46a', ambience: { beat: 'sambaReggae', bass: 'pulse' } }),
   // ---------- Mundo ----------
   style(msg('Mundo'), { id: 'reggae', name: msg('Reggae'), root: 55, scale: 'majorPenta', chordScale: 'major', bpm: 76, feel: 'straight', progression: [0, 3, 4, 3], color: '#34a853', ambience: { beat: 'reggae', bass: 'reggae' } }),
   style(msg('Mundo'), { id: 'reggaeton', name: msg('Reggaeton'), root: 61, scale: 'minor', chordScale: 'minor', bpm: 95, feel: 'straight', progression: [0, 5, 2, 6], color: '#f77f00', ambience: { beat: 'dembow', bass: 'pulse' } }),
   style(msg('Mundo'), { id: 'afrobeat', name: msg('Afrobeat'), root: 62, scale: 'dorian', chordScale: 'dorian', bpm: 110, feel: 'straight', progression: [0, 3, 0, 3], color: '#e76f51', ambience: { beat: 'afro', bass: 'funk' } }),
+  // A harmonic minor: i iv V i, the montuno over the tumbao
+  style(msg('Mundo'), { id: 'songo', name: msg('Songo'), root: 57, scale: 'harmonicMinor', chordScale: 'harmonicMinor', bpm: 116, feel: 'straight', progression: [0, 3, 4, 0], color: '#ef476f', ambience: { beat: 'songo', bass: 'funk' } }),
+  // Bb: I IV I V, the brass band walking down the street
+  style(msg('Mundo'), { id: 'secondline', name: msg('Second line'), root: 58, scale: 'majorPenta', chordScale: 'mixolydian', bpm: 100, feel: 'straight', progression: [0, 3, 0, 4], color: '#9b5de5', ambience: { beat: 'secondLine', bass: 'walking' } }),
   // ---------- Lo-fi ----------
   // the game's own lo-fi tracks: seventh chords on a worn electric piano over a sleepy, dusty kit
   // Eb: ii7 V7 Imaj7 vi7, the soft turnaround
@@ -46,6 +54,9 @@ export const ZONE_STYLES: ZoneStyle[] = [
   // C minor: VImaj7 iv7 i7 i7, late at night
   style(msg('Lo-fi'), { id: 'madrugada', name: msg('Madrugada'), root: 60, scale: 'minorPenta', chordScale: 'minor', bpm: 72, feel: 'straight', progression: [5, 3, 0, 0], color: '#6d6a9c', ambience: { beat: 'lofi', bass: 'lofiBass' } }),
   // ---------- Suave ----------
+  // the recorded drones: a pipe organ's quiet stop under a cathedral's slow chords, a harmonium's reeds on one chord
+  style(msg('Suave'), { id: 'catedral', name: msg('Catedral'), root: 62, scale: 'minor', chordScale: 'minor', bpm: 66, feel: 'straight', progression: [0, 5, 3, 4], color: '#c9b79c', ambience: { beat: 'pulse', bass: 'organ' } }),
+  style(msg('Suave'), { id: 'harmonio', name: msg('Harmônio'), root: 60, scale: 'mixolydian', chordScale: 'mixolydian', bpm: 80, feel: 'straight', progression: [0], color: '#e07a5f', ambience: { beat: 'breeze', bass: 'harmonium' } }),
   style(msg('Suave'), { id: 'pulse', name: msg('Pulso'), root: 65, scale: 'lydian', chordScale: 'lydian', bpm: 72, feel: 'straight', progression: [0, 1, 0, 1], color: '#bde0fe', ambience: { beat: 'pulse', bass: 'pad' } }),
 ]
 export const ZONE_STYLE_GROUPS: BeatGroup[] = [...new Set(ZONE_STYLES.map(s => s.group))]

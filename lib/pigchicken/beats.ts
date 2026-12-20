@@ -16,8 +16,8 @@ export const SHIFT_MAX = 50
 export type BeatId =
   | 'none' | 'straight' | 'half' | 'swing' | 'rock' | 'disco' | 'funk'
   | 'house' | 'techno' | 'trap' | 'boombap'
-  | 'bossa' | 'samba' | 'baiao'
-  | 'reggae' | 'dembow' | 'afro'
+  | 'bossa' | 'samba' | 'baiao' | 'ijexa' | 'sambaReggae'
+  | 'reggae' | 'dembow' | 'afro' | 'songo' | 'secondLine'
   | 'breeze' | 'fair' | 'pulse'
   | 'lofi' | 'cafe' | 'chuva'
 export type BeatGroup = 'Pop e rock' | 'Eletrônica' | 'Brasil' | 'Mundo' | 'Lo-fi' | 'Suave'
@@ -42,6 +42,13 @@ const SAMBA = [0, 10, -16, -16]
 const TRIPLET = [0, 33, 67, -33]
 // sixteenths that swing: the 2nd and the 4th late (50 + n/2 is the "swing %" of a drum machine)
 const sw = (n: number) => [0, n, 0, n]
+// measured on the Groove MIDI Dataset (Magenta, CC BY 4.0; scripts/groove-midi-beats.cjs): the median offset of
+// every hit of the style on each sixteenth of the beat, from the downbeat's
+const GMD_BAIAO = [0, 0, -6, -3]
+const GMD_IJEXA = [0, 2, -6, -3]
+const GMD_SAMBA_REGGAE = [0, -8, -4, -11]
+const GMD_SONGO = [0, 1, -4, 0]
+const GMD_SECOND_LINE = [0, 12, 1, 13]
 
 export const BEATS: Beat[] = [
   // ---------- Pop e rock ----------
@@ -193,9 +200,9 @@ export const BEATS: Beat[] = [
     ],
   },
   {
-    // zabumba low and its thin stick high, the triangle ringing open on the off-beat. No measurement of the
-    // baião's microtiming was found: a lighter lilt in the samba's direction, to be tuned by ear
-    id: 'baiao', label: msg('Baião'), group: msg('Brasil'), kit: 'baiao', rotate: 5, micro: [0, 6, -6, -10],
+    // zabumba low and its thin stick high, the triangle ringing open on the off-beat. Microtiming measured on the
+    // baião of the Groove MIDI Dataset (218 bars, two drummers): the 3rd sixteenth a little early, the 4th a hair
+    id: 'baiao', label: msg('Baião'), group: msg('Brasil'), kit: 'baiao', rotate: 5, micro: GMD_BAIAO,
     grid: { kick: 'X..x....X..x....', snare: '......x.......x.', hat: 'xx.xxx.xxx.xxx.x', openHat: '..X...X...X...X.' },
     variations: [
       { label: msg('Xote'), grid: { kick: 'X.....x.X.....x.', snare: '....x.......x...', hat: 'x...x...x...x...', openHat: '..x...x...x...x.' } },
@@ -204,6 +211,32 @@ export const BEATS: Beat[] = [
       { label: msg('Coco'), grid: { kick: 'X..x..X.X..x..X.', clap: 'xoxoxoxoxoxoxoxo', perc: '..x..x....x..x..', shaker: 'xooxxooxxooxxoox' } },
       { label: msg('Com agogô'), grid: { kick: 'X..x....X..x....', snare: '......x.......x.', hat: 'xx.xxx.xxx.xxx.x', openHat: '..X...X...X...X.', perc: 'x..x..x.x..x..x.' } },
       { label: msg('Virada'), ...FILL, grid: { kick: 'X..x....X..X..X.', tom: '...........X..X.', snare: '......x.x.xx.xx.', hat: 'xx.xxx.x........', openHat: '..X...X.........' } },
+    ],
+  },
+  // From real drummers: the Groove MIDI Dataset (Magenta, CC BY 4.0), its bars read on the sixteenths
+  // (scripts/groove-midi-beats.cjs): the base pattern is the bar played most often, the variations the next ones, the
+  // microtiming and each row's lag are the medians of every hit. The kit is a drum kit as they played it
+  // (beat-kits.ts drumset). The fills are the game's own
+  {
+    // ijexá on the kit: the ride plays the agogô's figure, the pedal hi-hat the beat, the snare answers on the "and"
+    // of 3; the hi-hat (when it plays) a little late. 85 bars of one drummer
+    id: 'ijexa', label: msg('Ijexá'), group: msg('Brasil'), kit: 'drumset', rotate: 1, micro: GMD_IJEXA, lag: { hat: 7, clap: -5 },
+    grid: { kick: '....o.o.....o.o.', snare: '.........X......', clap: 'x...x...x...x...', shaker: 'X.X.X.X.xX.X.xX.' },
+    variations: [
+      { label: msg('Bumbo dobrado'), grid: { kick: '....o.oo....o.o.', snare: '.........X......', clap: 'x...x...x...x...', shaker: 'X.X.X.X.xX.xX.X.' } },
+      { label: msg('Sem caixa'), grid: { kick: '....o.o.....o.o.', clap: 'x...x...o...o...', shaker: 'X.X.X.X.XX.X.xX.' } },
+      { label: msg('Virada'), ...FILL, grid: { kick: '....o.o.....o.o.', snare: '.........X.oxo..', tom: '............x.xX', clap: 'x...x...x...x...', shaker: 'X.X.X.X.........' } },
+    ],
+  },
+  {
+    // samba-reggae on the kit: the toms play the surdos' call and answer, the snare the caixa's figure, the pedal
+    // hi-hat the off-beats, a little late; the sixteenths early, the 2nd and the 4th the most. 179 bars of one drummer
+    id: 'sambaReggae', label: msg('Samba-reggae'), group: msg('Brasil'), kit: 'drumset', rotate: 1, micro: GMD_SAMBA_REGGAE, lag: { clap: 8, tom: -4 },
+    grid: { kick: 'o...o...o...o...', snare: '.oox.o.o.oox....', clap: '..o...o...o...o.', tom: 'X...x.x.X...xxxx' },
+    variations: [
+      { label: msg('Corte'), grid: { kick: 'oo..o...o...o...', snare: '...x.o.o.oox....', clap: '..x...o...o...o.', tom: '....X.X.X...Xxxx' } },
+      { label: msg('Caixa cheia'), grid: { kick: 'o...o...o...o...', snare: '..ox.o.o.oox..oo', clap: '..o...o...o...o.', tom: 'X...x.x.X...xx.x' } },
+      { label: msg('Virada'), ...FILL, grid: { kick: 'o...o...o...o...', snare: '.oox.o.o.ooxxxxX', tom: 'X...x.x.X.xxXxXx', clap: '..o...o...o.....' } },
     ],
   },
   // ---------- Mundo ----------
@@ -246,6 +279,28 @@ export const BEATS: Beat[] = [
       { label: msg('Highlife'), grid: { kick: 'x...x...x...x...', perc: 'x..x..x...x.x...', hat: 'x.xxx.xxx.xxx.xx', snare: '....o.......o...' } },
       { label: msg('Afrobeats'), grid: { kick: 'X.....x...X.....', snare: '...x..x....x..x.', shaker: 'xoxoxoxoxoxoxoxo', tom: '..............x.' } },
       { label: msg('Virada'), ...FILL, grid: { kick: 'X..x..X...x.....', snare: 'o..x..o.x.xxXxXx', tom: '..............xX', shaker: 'x.xox.xo........' } },
+    ],
+  },
+  {
+    // songo on the kit (Groove MIDI Dataset, 444 bars of two drummers): the ride's bell on the beat, the pedal hi-hat
+    // on the quarters, the kick the tumbao's two pushes, the snare talking around them; nearly on the grid
+    id: 'songo', label: msg('Songo'), group: msg('Mundo'), kit: 'drumset', rotate: 1, micro: GMD_SONGO, lag: { clap: -6, hat: 8 },
+    grid: { kick: '...o..o....o..o.', snare: '...o.o.x.X.o.o.X', clap: 'x...x...x...x...', shaker: 'X...X.x.X...X...' },
+    variations: [
+      { label: msg('Cheio'), grid: { kick: 'X..x..x.X..x..x.', snare: '..X..X.X.XX..X..', clap: 'x.x.x.x.x.x.x.x.', shaker: 'X...X...X...X...', tom: '...............X' } },
+      { label: msg('Com tom'), grid: { kick: 'X..x..x.X..x..x.', snare: '..X..X.X.Xx..X..', clap: 'x.x.x.x.x.x.x.x.', shaker: 'X...X...X...X...', tom: '..............xx', perc: '...o............' } },
+      { label: msg('Virada'), ...FILL, grid: { kick: '...o..o....o..o.', snare: '...o.o.x.XxxXx..', tom: '............xxXX', clap: 'x...x...x...x...', shaker: 'X...X.x.........' } },
+    ],
+  },
+  {
+    // the second line of New Orleans on the kit (Groove MIDI Dataset, 213 bars of two drummers): the snare rolls the
+    // parade's figure, the pedal hi-hat on the off-beats, the sixteenths swung (the 2nd and the 4th late)
+    id: 'secondLine', label: msg('Second line'), group: msg('Mundo'), kit: 'drumset', rotate: 1, micro: GMD_SECOND_LINE, lag: { clap: -3 },
+    grid: { kick: 'o...........o...', snare: 'XooXoxXooXoxXooo', clap: '..x...x...x...x.' },
+    variations: [
+      { label: msg('Bumbo marcado'), grid: { kick: 'o...o...o...o...', snare: 'Xo.XoxXo.XoxXoXX', clap: '..x...x...x...o.', perc: '..x.....x.......' } },
+      { label: msg('Sincopado'), grid: { kick: 'oo.o..o..o..o.oo', snare: 'XoxXoxXo.XoxXx.x', clap: '..o...x...o...o.', tom: '..............X.', perc: 'o.......x.......' } },
+      { label: msg('Virada'), ...FILL, grid: { kick: 'o...........o..X', snare: 'XooXoxXoxXxxXxXx', tom: '.............x.X', clap: '..x...x...x.....' } },
     ],
   },
   // ---------- Lo-fi ----------

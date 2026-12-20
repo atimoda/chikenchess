@@ -2,7 +2,8 @@
 // Plain Web Audio oscillators, filters and envelopes, with a cap on simultaneous voices so phones keep up.
 import { audio } from './sfx'
 import { midiHz } from './music'
-import type { BassTone, DroneTone } from './zone-ambience'
+import { isRecordedDrone, type BassTone, type DroneTone, type SynthDroneTone } from './zone-ambience'
+import { createRecordedDrone } from './drone-play'
 import { RECORD_STOP, recordStopCurve } from './zone-dynamics'
 import { pieceOfMidi } from './drum-kit'
 import { playKit } from './drum-synth'
@@ -826,18 +827,26 @@ export function playBass(tone: BassTone, midi: number, at = 0, dur = 0.2, vel = 
 }
 
 // the drone: soft voices on the chord's root, fifth and third, sustained and changing note with the chord.
-// Timbres: saw (two soft saws: the classic), dark (sines, closed and deep), pad (an octave up, open and airy)
-const DRONES: Record<DroneTone, { waves: OscillatorType[]; up: number; cutoff: number; sweep: number; gain: number }> = {
+// Timbres: saw (two soft saws: the classic), dark (sines, closed and deep), pad (an octave up, open and airy); the
+// recorded ones (harmonium, organ) play lib/pigchicken/drone-play.ts, and the pad until their files are ready
+const DRONES: Record<SynthDroneTone, { waves: OscillatorType[]; up: number; cutoff: number; sweep: number; gain: number }> = {
   saw: { waves: ['sawtooth', 'sawtooth', 'sawtooth', 'triangle'], up: 1, cutoff: 420, sweep: 160, gain: 0.09 },
   dark: { waves: ['sine', 'triangle', 'sine', 'sine'], up: 1, cutoff: 260, sweep: 60, gain: 0.16 },
   pad: { waves: ['triangle', 'sawtooth', 'triangle', 'triangle'], up: 2, cutoff: 1100, sweep: 400, gain: 0.06 },
 }
 export function createDrone() {
-  let nodes: { o: OscillatorNode[]; g: GainNode; lp: BiquadFilterNode; tone: DroneTone } | null = null
+  let nodes: { o: OscillatorNode[]; g: GainNode; lp: BiquadFilterNode; tone: SynthDroneTone } | null = null
+  const recorded = createRecordedDrone()
   return {
     // root: MIDI (played two octaves down); fifth: semitones above it; third: semitones above it, sounded an octave
     // higher (major 4 or minor 3: the chord's type); tone: its timbre; vol: 0..1
-    set(root: number | null, fifth = 7, third = 4, tone: DroneTone = 'saw', vol = 1) {
+    set(root: number | null, fifth = 7, third = 4, drone: DroneTone = 'saw', vol = 1) {
+      // a recorded timbre: its recordings play, and the synthesized voices fade out (the pad holds the chord
+      // while they load)
+      const rec = isRecordedDrone(drone) && recorded.set(root, fifth, third, drone, vol)
+      if (!isRecordedDrone(drone)) recorded.set(null)
+      if (rec) root = null
+      const tone: SynthDroneTone = isRecordedDrone(drone) ? 'pad' : drone
       const a = ctx()
       if (!a || !amb) return
       const now = a.currentTime

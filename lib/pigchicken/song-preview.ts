@@ -1,6 +1,7 @@
 // Playback local to the selector. No stage, player, projectiles or record.
 import { variantFor, type Catalog } from './alien-catalog'
 import { preloadKit } from './kit-player'
+import { preloadDrone } from './drone-play'
 import { chordOn, droneOf, SCALES } from './music'
 import { alienNotes, silentAt, songEnd, type Song } from './note-stage'
 import { createDrone, createPreviewOutput, playDrum, playNote, type Drum, type VoiceId } from './synth'
@@ -45,7 +46,7 @@ export function startPreview(song: Song | null, catalog: Catalog, onEnd: () => v
   if (!output) return
   const parts = previewParts(song, catalog)
   const backing = song?.music.zone.ambience
-  if (backing) preloadKit(ambienceKit(backing))
+  if (backing) { preloadKit(ambienceKit(backing)); preloadDrone(backing) }
   const drone = createDrone()
   let start = output.clock.currentTime + 0.09
   let part = 0, step = 0, next = 0
