@@ -57,7 +57,7 @@
 | Pátio: mata do fundo (ao longe e perto) | [forest.md](docs/mechanics/patio/forest.md) |
 | Pátio: prédios do fundo (fileiras, modelos, data-centers) | [skyline.md](docs/mechanics/patio/skyline.md) |
 | Pátio: players, lobby, cores, chat e Pátio online | [players-and-online.md](docs/mechanics/patio/players-and-online.md) |
-| Pátio: bots com IA (modos seguir, musical, danoso; níveis 1–5) | [bots.md](docs/mechanics/patio/bots.md) |
+| Pátio: bots com IA (modos seguir, musical, danoso; níveis 1–5) e editor de bots | [bots.md](docs/mechanics/patio/bots.md) |
 | Pátio: painel unificado de Lobby, Amigos, Perfil e Vestiário | [friends.md](docs/mechanics/patio/friends.md) |
 | Pátio online: itens no chão e bonecos de treino compartilhados | [online-share.md](docs/mechanics/patio/online-share.md) |
 | Pátio: itens, inventário, roda, consumíveis e explosões | [items.md](docs/mechanics/patio/items.md) |

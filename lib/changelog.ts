@@ -19,6 +19,12 @@ const RECENT = [
         'Três modos de operação: Automático ao embarcar (com espera de embarque, voltas por ciclo e parada alinhada na estação), Sempre rodando e Manual (o piloto acelera, freia e inverte o sentido empurrando com Esquerda/Direita/Cima/Baixo alinhados à posição da cabine, além de Shift para boost 2× e Resposta manual ajustável).',
         'Nos modos automáticos, Influência dos passageiros (padrão 15%) controla quanto cada passageiro acelera ou freia a roda; em Câmera no brinquedo, ajuste Zoom-out na altura, Acompanhar a cabine, Vista panorâmica e Suavidade da câmera, com temas Natal de Edimburgo, Noite Real e Clássico Parque.',
       ] },
+      { title: 'Pátio · Bots', items: [
+        'Novo editor de bots: no painel Players, Editar bots (na linha Adicionar bot) mostra todos os números que comandam os bots, nível a nível de 1 a 5 (reação, corrida, busca de itens, visão, mira, tiros, frases musicais e pulo de desvio), o jeito de seguir o dono (vale para todos os níveis) e as opções gerais. Com Reverter para o padrão, Salvar no Pátio para quem edita o Pátio e Salvar no game e Versões para o admin.',
+        'O bot musical não toca mais notas do nada: só começa uma frase quando vê um inimigo dentro do raio do nível dele, depois do tempo de reação do nível, e para quando o inimigo some. A opção Musical toca sem inimigo, no editor, traz de volta o jeito antigo.',
+        'A mira dos bots não aparece mais na tela (o editor tem Mostrar a mira dos bots para quem quiser vê-la).',
+        'Os bots demoram 20% mais para sair atrás do dono quando ele se afasta, em todos os níveis.',
+      ] },
       { title: 'Pátio · Pássaros', items: [
         'Os cantos reais do Guia de pássaros, das almas e dos pássaros no Pátio receberam redução de ruído e compressão suave para destacar o canto.',
       ] },

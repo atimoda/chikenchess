@@ -3,7 +3,7 @@
 // Players, lobby, Amigos, Perfil and Vestiário of the Pátio in a single unified panel (local / online switch as the
 // Lobby tab, followed by Amigos, Perfil and Vestiário tabs), plus the other local players' chickens and the lobby
 // switcher of the header.
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight, Crown, Music, Plus, Users, X } from "lucide-react"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
 import { LOOK_ART, type ChickenLook } from "@/lib/chicken/look-art"
@@ -163,7 +163,7 @@ export type VestiarioTabProps = {
   editor?: BodyEdit
 }
 
-export function PlayersPanel({ tab, onTab, lobby, link, seats, connecting, onPublic, devices, meName, meLook, onGlobe, globeOpen = false, onClose, onMode, onAdd, onAddBot, onBot, onBotLevel, friends, profile, vest, onRemove, onAssign, onEditor, onRename, onAvatar }: {
+export function PlayersPanel({ tab, onTab, lobby, link, seats, connecting, onPublic, devices, meName, meLook, onGlobe, globeOpen = false, onClose, onMode, onAdd, onAddBot, onBot, onBotLevel, onBotEditor, friends, profile, vest, onRemove, onAssign, onEditor, onRename, onAvatar }: {
   tab: LobbyPanelTab
   onTab: (tab: LobbyPanelTab) => void
   lobby: LobbyState
@@ -191,6 +191,8 @@ export function PlayersPanel({ tab, onTab, lobby, link, seats, connecting, onPub
   // the Bot column's click: off → follow → musical → damage → off; and the level beside it, 1 to 5 and round
   onBot: (playerId: string) => void
   onBotLevel: (playerId: string) => void
+  // the Bots editor (every number of the bots and their levels)
+  onBotEditor?: () => void
   // the Amigos and Perfil tabs: rendered only while each tab is open
   friends: () => React.ReactNode
   profile: () => React.ReactNode
@@ -416,7 +418,8 @@ export function PlayersPanel({ tab, onTab, lobby, link, seats, connecting, onPub
               )
             })}
             <AddRow span={columns.length + 4} label={t("Add local player")} onClick={onAdd} disabled={full} />
-            <AddRow span={columns.length + 4} label={t("Add bot")} onClick={onAddBot} disabled={full} />
+            <AddRow span={columns.length + 4} label={t("Add bot")} onClick={onAddBot} disabled={full}
+              extra={onBotEditor && <button type="button" onClick={onBotEditor} className="h-7 rounded-md border border-white/15 px-2 text-[11px] text-[#b9c7b9] hover:border-primary hover:text-white">{t("Editar bots")}</button>} />
             <AddRow span={columns.length + 4} label={t("Invite from my friends")} onClick={() => onTab("amigos")} />
             <AddRow span={columns.length + 4} label={t("Copy invite link")} onClick={() => void copyLink()} />
             {/* online: the owner lists the lobby for everyone or keeps it for invites only */}
@@ -465,7 +468,7 @@ function BotIcon({ mode }: { mode: BotMode }) {
 }
 
 // a way to bring someone in, as a row under the players: the dashed "+" where their avatar would be
-function AddRow({ span, label, onClick, disabled }: { span: number; label: string; onClick: () => void; disabled?: boolean }) {
+function AddRow({ span, label, onClick, disabled, extra }: { span: number; label: string; onClick: () => void; disabled?: boolean; extra?: ReactNode }) {
   return (
     <tr className="border-t border-white/5">
       <td className="px-3 py-1.5">
@@ -474,7 +477,10 @@ function AddRow({ span, label, onClick, disabled }: { span: number; label: strin
         </button>
       </td>
       <td colSpan={span} className="px-2 py-1.5">
-        <button type="button" onClick={onClick} disabled={disabled} className="text-[#b9c7b9] hover:text-white disabled:opacity-40">{label}</button>
+        <span className="flex items-center gap-3">
+          <button type="button" onClick={onClick} disabled={disabled} className="text-[#b9c7b9] hover:text-white disabled:opacity-40">{label}</button>
+          {extra}
+        </span>
       </td>
     </tr>
   )

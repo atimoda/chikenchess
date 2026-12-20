@@ -3,11 +3,11 @@
 // settings.mineGrid for Camadas and Grade de blocos) and this browser's (only what this person changed and did not
 // save, in localStorage). A value nobody personalized always follows the game's current default.
 // Parts here: Câmera de Mira, Volume (the layers, not the master), Itens, Escalas, Personagem and the Catálogo de
-// aliens (whose levels keep whole variations by id: setTuningMerge). The modules of each
+// aliens (whose levels keep whole variations by id: setTuningMerge) and the Bots editor. The modules of each
 // panel read the three through effectiveTuning and keep this browser's with setLocalTuning.
 // Pure apart from localStorage: tests load it.
 
-export const TUNING_PARTS = ['camera', 'volume', 'items', 'scales', 'chicken', 'aliens'] as const
+export const TUNING_PARTS = ['camera', 'volume', 'items', 'scales', 'chicken', 'aliens', 'bots'] as const
 export type TuningPart = typeof TUNING_PARTS[number]
 export type PatioTuning = Partial<Record<TuningPart, unknown>>
 

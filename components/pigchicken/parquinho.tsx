@@ -41,6 +41,7 @@ import { placeAvatar, releaseAvatar } from "@/components/pigchicken/avatar-follo
 import type { NetChickMirror, NetPlayerMirror } from "@/components/chicken/online-chickens"
 import { PLAYER_COLORS, type BotMode } from "@/lib/chicken/lobby"
 import { botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/chicken/bot-brain"
+import { botParams } from "@/lib/chicken/bot-params"
 import { botFoe, botItemKind, botWants, floorUnder, roofOver, shotBlocked } from "@/lib/pigchicken/bot-sense"
 import type { NetSpawn } from "@/lib/pigchicken/net-world"
 import { GROUP_SWITCHES, INVENTORY_MAX, groupSwitchStep, inventorySlotFromCode, newGroupSwitchRepeat, newQuickSwitchRepeat, quickSwitchStep, wheelSliceAt, wrapSlot, type GroupSwitchRepeat, type ItemGroup, type QuickSwitchRepeat } from "@/lib/pigchicken/inventory"
@@ -2134,7 +2135,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         // and equips the item of its mode that it carries
         const botSetup = botsRef.current?.[id]
         let botNow = botRun.get(id), botSlot = 0
-        if (botSetup && !botNow) { const run = { brain: createBotBrain(), actions: {} as BotActions, aim: null as number | null }; botNow = run; botRun.set(id, run); eng.setBot(() => run.actions) }
+        const botP = botParams()
+        if (botSetup && !botNow) { const run = { brain: createBotBrain(Math.random, botP.follow), actions: {} as BotActions, aim: null as number | null }; botNow = run; botRun.set(id, run); eng.setBot(() => run.actions) }
         else if (!botSetup && botNow) { botRun.delete(id); eng.setBot(null); botNow = undefined }
         if (botNow && botSetup) {
           if (xs.held || xs.state.startsWith("portal")) { botNow.actions = {}; botNow.aim = null }
@@ -2155,7 +2157,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
               minHold: bd.fireMode === "charge" ? bd.chargeTime * Math.max(0.5, bd.chargeMin) + 0.05 : 0,
               auto: bd.fireMode === "auto",
               roofOver: (x, from, to) => roofOver(boxes, x, from, to), floorUnder: (x, y) => floorUnder(boxes, x, y),
-            }, botSetup.mode, botSetup.level, dt)
+            }, botSetup.mode, botSetup.level, dt, Math.random, botP)
             botNow.actions = out.actions; botNow.aim = out.aim
             if (out.lost) eng.dropAt(engine.getMotionState().x + (Math.random() * 2 - 1) * 120)
           }
@@ -2857,11 +2859,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (seePrimary) hookAim(engine)
         seenExtras.forEach(([id, eng]) => { combat.use(id); hookAim(eng) })
         combat.use("p1")
-        // the other local players' reticles, each in their own color, where their item points
+        // the other local players' reticles, each in their own color, where their item points (a bot's only if the
+        // Bots editor shows them: Mostrar a mira; its tambor round the shoulder stays)
+        const botAimShown = botParams().showAim
         seenExtras.forEach(([id, eng]) => {
           const at = extraAim.get(id)
           if (!at) return
           combat.use(id)
+          if (!botAimShown && botsRef.current?.[id]) { drawAmmo(id, eng); return }
           const xd = combat.def(), xs = eng.getMotionState()
           const xArmed = !!combat.held
           const xk = scopeK.get(id) ?? 0
