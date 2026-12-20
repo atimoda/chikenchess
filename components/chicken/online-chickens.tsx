@@ -23,7 +23,7 @@ import { mineStore } from "@/lib/pigchicken/mine-grid-store"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { cancelGameFrame, requestGameFrame } from "@/lib/game-frame"
 import { ITEM_SVG } from "@/lib/pigchicken/art"
-import { DEFAULT_ITEMS, VIOLIN_BOW_X, bowed, type ItemId } from "@/lib/pigchicken/items"
+import { DEFAULT_ITEMS, VIOLIN_BOW_X, bowArm, type ItemId } from "@/lib/pigchicken/items"
 import { netActStore, type NetAct } from "@/lib/pigchicken/net-acts"
 import { readNetBaby } from "@/lib/chicken/net-baby"
 import { readNetRoles } from "@/lib/chicken/roles"
@@ -184,7 +184,7 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
             reloading: hp?.rl ?? 0, inHand: () => hp?.ih ?? 1,
           }
           // her violin while it plays: the bow goes back and forth, a stroke every BOW_MS
-          const bow = entry.bowing && def && bowed(def) ? { x: VIOLIN_BOW_X, stroke: ph < 1 ? ph : 2 - ph } : null
+          const bow = entry.bowing && def && bowArm(def) ? { x: VIOLIN_BOW_X, stroke: ph < 1 ? ph : 2 - ph } : null
           // in a portal: the same animation as on her browser, into (or out of) the portal's centre on this screen
           const state = stateName(c.state)
           // (sitting on her stool of a Mesa de chickenchess she holds the hand of power cards instead, as on her browser)

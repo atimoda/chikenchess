@@ -1378,7 +1378,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
       <ChickenLimits className="z-[66]" />
       {showTitle && <ChickenLayer onEngine={setChickenEngine} touch={globeTouch} dropAvoid={globeDropAvoid} />}
       {showTitle && <GlobeCombat engine={chickenEngine} />}
-      {/* The Cofre (the player's Piks), in the left corner of the ground */}
+      {/* The Cofre (the player's Piks and eggs), on the left of the ground */}
       {showTitle && <PiksSafe engine={chickenEngine} eggs={playerProfile?.goldenEggs ?? 0} />}
       {/* Electric portal to the Pátio, in the right corner of the ground */}
       {showTitle && <ChickenPortal engine={chickenEngine} modeSwitch characterSelect />}
