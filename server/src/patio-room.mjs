@@ -84,7 +84,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 //   "houses"   { pid, l }     the house each of another browser's chickens is inside of
 //   "share"    { pid, m }     the owner's world for everyone, or (to the owner) what another browser took or dropped
 // the parts of the game's defaults (lib/game-defaults.ts) and Personagem's ('chicken'), and how often a room hears of them
-const DEFAULT_PARTS = new Set(['settings', 'layers', 'camera', 'volume', 'mineGrid', 'items', 'scales', 'controls', 'souls', 'aliens', 'chicken'])
+const DEFAULT_PARTS = new Set(['settings', 'layers', 'camera', 'volume', 'mineGrid', 'items', 'scales', 'controls', 'souls', 'aliens', 'classDex', 'chicken'])
 const DEFAULTS_GAP = 2000
 
 export class PatioRoom extends Room {

@@ -9,6 +9,7 @@ import SOULS_FILE from '../../data/pigchicken/default-souls.json'
 import ALIENS_FILE from '../../data/pigchicken/default-aliens.json'
 import { aliensDefaultsFile, catalogMap, mergeCatalog, type Catalog } from '../pigchicken/alien-catalog'
 import { chickenControlsDefaultsFile, type ChickenControls } from '../chicken/controls'
+import { CHAR_CLASSES, CODE_CLASS_DEX, SPECIALTIES, classDexOver, classDexWith, type CharClassId, type SpecialtyId } from '../chicken/character-pick'
 import { DEFAULT_ITEMS, ITEM_PARAM_META, itemsDefaultsFile, itemsOver, type ItemDef, type ItemId } from '../pigchicken/items'
 import { applyChanges, diffValues, type SaveChange } from './save-diff'
 import { soulsFile, type SoulEntry } from '../pigchicken/soul-library'
@@ -58,6 +59,14 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
     write: map => aliensDefaultsFile(mergeCatalog(Object.values((map ?? {}) as Record<string, unknown>))),
     label: ([id, ...rest]) => [mergeCatalog(null).find(v => v.id === id)?.name ?? id, ...rest].join(' › '),
   },
+  // "Chi › Habilidades › Healer"
+  classDex: {
+    read: file => classDexOver(file),
+    label: ([cls, spec, i]) => {
+      const s = SPECIALTIES.find(x => x.id === spec)
+      return [CHAR_CLASSES.find(c => c.id === cls)?.label ?? cls, s?.label ?? spec, s?.cats[Number(i)]?.label ?? i].join(' › ')
+    },
+  },
   items: {
     read: file => itemsDefaultsFile(itemsOver(file)),
     label: ([id, key, cls, sub]) => [DEFAULT_ITEMS[id as ItemId]?.name ?? id,
@@ -69,6 +78,7 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
 const FILES: Record<GameDefaultPart, unknown> = {
   settings: PATIO_FILE.settings, layers: PATIO_FILE.layers, camera: PATIO_FILE.camera, volume: PATIO_FILE.volume,
   mineGrid: (PATIO_FILE as { mineGrid?: unknown }).mineGrid, items: ITEMS_FILE, scales: SCALES_FILE, controls: CONTROLS_FILE, souls: SOULS_FILE, aliens: ALIENS_FILE,
+  classDex: CODE_CLASS_DEX,
 }
 
 export class GameDefaultsError extends Error {}
@@ -78,6 +88,7 @@ function saveErrorMessage(error: unknown) {
   if (msg.includes('CONFIG_CONFLICT')) return 'Outra versão foi salva enquanto você salvava. Tente de novo para ver o que muda.'
   if (msg.includes('ADMIN_REQUIRED') || msg.includes('UNAUTHORIZED')) return 'Só a conta admin pode salvar no game.'
   if (msg.includes('CONFIG_TOO_LARGE')) return 'Grande demais para salvar.'
+  if (msg.includes('INVALID_PART')) return 'O servidor ainda não aceita esta parte dos padrões do game (falta aplicar a migração dela).'
   if (e.code === 'PGRST202' || msg.includes('game_defaults')) return 'O servidor ainda não tem os padrões do game (falta aplicar a migração 202611250002_game_defaults.sql).'
   return msg || 'Não deu para salvar no game.'
 }
@@ -134,6 +145,9 @@ export const saveDefaultScales = (scales: Record<InstrumentScaleId, ScaleParams>
 export const saveDefaultSouls = (entries: readonly SoulEntry[]) => savePart('souls', soulsFile(entries))
 /** Saves this Catálogo de aliens (the variations that differ from the code's) as the game's default. */
 export const saveDefaultAliens = (catalog: Catalog) => savePart('aliens', aliensDefaultsFile(catalog))
+/** Saves this class's Especialidade (the character selection's diagrams) as its Especialidade de fábrica, keeping the
+ *  other classes' as the game has them. */
+export const saveDefaultClassDex = (id: CharClassId, dex: Record<SpecialtyId, number[]>) => savePart('classDex', (current: unknown) => classDexWith(classDexOver(current), id, dex))
 
 // the Pátio panels' parts (once the parts of data/pigchicken/default-patio.json)
 // value: the part's new content, or how to make it from the part as the game has it now

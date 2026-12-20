@@ -176,3 +176,19 @@ test('instrument skill: Avançado plays as configured, Desastre worse and out of
   assert.equal(Skill.skillLevel([0, 25, 50, 25], 'rebate'), null)
   assert.equal(Skill.skillLevel(null, 'wind'), null)
 })
+
+test('the classes\' Especialidade saved in the game: read whole, the code\'s where missing or broken', () => {
+  // nothing saved: the code's
+  assert.deepEqual(Pick.classDexOver(null), Pick.CODE_CLASS_DEX)
+  // one class saved, another broken: the saved one counts, the broken diagram falls back to the code's
+  const out = Pick.classDexOver({ pig: { roles: [10, 40, 40, 10] }, ken: { weapons: [1, 2] } })
+  assert.deepEqual(out.pig.roles, [10, 40, 40, 10])
+  assert.deepEqual(out.pig.instruments, Pick.CODE_CLASS_DEX.pig.instruments)
+  assert.deepEqual(out.ken.weapons, Pick.CODE_CLASS_DEX.ken.weapons)
+  // shares that do not add up are made to
+  assert.equal(sum(Pick.classDexOver({ chi: { roles: [1, 1, 1, 1] } }).chi.roles), 100)
+  // saving one class keeps the others as they are
+  const next = Pick.classDexWith(Pick.CODE_CLASS_DEX, 'ken', { instruments: [25, 25, 25, 25], weapons: [40, 30, 30], roles: [10, 20, 20, 50] })
+  assert.deepEqual(next.ken.weapons, [40, 30, 30])
+  assert.deepEqual(next.chi, Pick.CODE_CLASS_DEX.chi)
+})

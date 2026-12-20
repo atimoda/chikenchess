@@ -11,6 +11,9 @@ import { lookOwned, unlockAllSaved } from "@/lib/chicken/unlocks"
 import { CHAR_CLASSES, SPECIALTIES, charClass, classRaces, classDex, raceTitle, confirmCharacterPick, type CharClassId, type SpecialtyId } from "@/lib/chicken/character-pick"
 import { DEX_LEVELS, DEX_MAX, dexLevel, distanceOfShare, setShare, shareAtDistance } from "@/lib/chicken/dexterity"
 import { fullView } from "./chicken-vestiario"
+import { SaveToGameButton, useIsAdmin } from "@/components/admin/save-to-game-button"
+import { saveDefaultClassDex } from "@/lib/admin/game-defaults-client"
+import { refreshGameDefaults } from "@/lib/game-defaults"
 import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
 
@@ -285,6 +288,10 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   }
   const pickRace = (id: string) => { if (owned(id)) { setDenied(null); setBreed(id) } else deny(id) }
   const setDex = (id: SpecialtyId, shares: number[]) => setDexAll(d => d && { ...d, [id]: shares })
+  // the admin saves the diagrams as the class's Especialidade de fábrica (for everyone, lib/game-defaults.ts)
+  const admin = useIsAdmin()
+  useEffect(() => { void refreshGameDefaults() }, [])
+  const atClassDex = !!klass && !!dex && SPECIALTIES.every(s => classDex(klass)[s.id].every((v, i) => dex[s.id][i] === v))
   const nameOf = (id: string | null) => { const r = id ? LOOK_ART.BREEDS.find(x => x.id === id) : undefined; return r ? t(raceTitle(r)) : "" }
   // the big figure: the race picked; the one under the mouse (or a locked one just clicked), see-through; nothing
   // picked yet, a grey ghost of the class (of the Chi before any class). A locked one shows its lock on it
@@ -315,7 +322,11 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   const cancelRef = useRef(onCancel)
   cancelRef.current = onCancel
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); cancelRef.current() } }
+    // (not while another dialog over it, the Salvar no game's confirmation, takes the Esc)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || [...document.querySelectorAll("[role=dialog][aria-modal=true]")].some(d => d !== dialogRef.current)) return
+      e.preventDefault(); cancelRef.current()
+    }
     window.addEventListener("keydown", esc)
     return () => window.removeEventListener("keydown", esc)
   }, [])
@@ -364,10 +375,14 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
             </div>
           )}
 
-          <footer className="flex justify-center">
+          <footer className="relative flex flex-wrap items-center justify-center gap-3">
             <button type="button" onClick={confirm} disabled={!breed} className="h-11 min-w-44 cursor-pointer rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-6 font-semibold text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] transition enabled:hover:bg-[#123080]/90 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:shadow-none">
               {breed ? t("Jogar") : klass ? t("Selecione uma skin") : t("Selecione um personagem")}
             </button>
+            {admin && showDex && klass && dex && (
+              <SaveToGameButton part="classDex" save={() => saveDefaultClassDex(klass, dex)} onRevert={() => setDexAll(classDex(klass))} revertDisabled={atClassDex}
+                className="justify-end border-t-0 pt-0 lg:absolute lg:bottom-0 lg:right-0 lg:max-w-[40%]" />
+            )}
           </footer>
         </div>
         </div>

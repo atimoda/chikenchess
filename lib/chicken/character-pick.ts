@@ -6,6 +6,7 @@ import { msg } from '../i18n'
 import { LOOK_ART, type ChickenLook } from './look-art'
 import { variantClass } from './beast-art'
 import { evenShares, normalizeShares } from './dexterity'
+import { liveDefault } from '../game-defaults'
 import { ROLE_IDS, ROLE_LABEL, rolesOf, type RoleShares } from './roles'
 
 export type CharClassId = 'chi' | 'pig' | 'ken' | 'muie' | 'homi'
@@ -52,16 +53,31 @@ export const SPECIALTIES: { id: SpecialtyId; label: string; cats: { id: string; 
 // Especialidade de fábrica of each class (Instrumentos: Sopros, Cordas, Teclas, Percussão; Armas: Armas Leves, Pesadas,
 // Utilitárias; Habilidades: Healer, Crowd Control, Tank, Fragger): Chi is a healer and an assassin with a bird's
 // winds, Pig a tank that holds the field with the drums and heavy weapons, Ken a fragger with strings and light
-// weapons; Muié and Homi split evenly. Picking a class starts from it.
-export const CLASS_DEX: Record<CharClassId, Record<SpecialtyId, number[]>> = {
+// weapons; Muié and Homi split evenly. Picking a class starts from it. These are the code's: the admin's "Salvar no
+// game" on the selection saves the game's own (part 'classDex' of lib/game-defaults.ts), which CLASS_DEX follows.
+export type ClassDex = Record<CharClassId, Record<SpecialtyId, number[]>>
+export const CODE_CLASS_DEX: ClassDex = {
   chi: { instruments: [40, 25, 20, 15], weapons: [50, 15, 35], roles: [47, 3, 3, 47] },
   pig: { instruments: [20, 15, 25, 40], weapons: [15, 50, 35], roles: [3, 47, 47, 3] },
   ken: { instruments: [25, 40, 20, 15], weapons: [50, 20, 30], roles: [15, 20, 15, 50] },
   muie: { instruments: [25, 25, 25, 25], weapons: [34, 33, 33], roles: [25, 25, 25, 25] },
   homi: { instruments: [25, 25, 25, 25], weapons: [34, 33, 33], roles: [25, 25, 25, 25] },
 }
+/** The classes' Especialidade as a saved part reads: every class and diagram whole (a missing or broken one: the
+ *  code's; shares that do not add up to 100: made to). */
+export function classDexOver(raw: unknown): ClassDex {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, Record<string, unknown> | undefined>
+  return Object.fromEntries(CHAR_CLASSES.map(c => [c.id, Object.fromEntries(SPECIALTIES.map(s => {
+    const v = r[c.id]?.[s.id]
+    return [s.id, Array.isArray(v) && v.length === s.cats.length ? normalizeShares(v, s.cats.length) : [...CODE_CLASS_DEX[c.id][s.id]]]
+  }))])) as ClassDex
+}
+/** The game's Especialidade de fábrica of each class: the saved one, else the code's (kept current in place). */
+export const CLASS_DEX: ClassDex = liveDefault('classDex', CODE_CLASS_DEX, classDexOver)
 /** A class's Especialidade de fábrica (a copy). */
 export const classDex = (id: CharClassId): Record<SpecialtyId, number[]> => Object.fromEntries(SPECIALTIES.map(s => [s.id, [...CLASS_DEX[id][s.id]]])) as Record<SpecialtyId, number[]>
+/** The game's classes with this class's Especialidade in place of its own, as the part is saved. */
+export const classDexWith = (all: ClassDex, id: CharClassId, dex: Record<SpecialtyId, number[]>): ClassDex => ({ ...classDexOver(all), [id]: classDexOver({ [id]: dex })[id] })
 
 export type CharacterPick = { breed: string; dex: Record<SpecialtyId, number[]> }
 const KEY = 'chickenchess:character-pick:v1'
