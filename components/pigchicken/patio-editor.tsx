@@ -72,13 +72,14 @@ import { defaultMineGrid, type MineShape } from "@/lib/pigchicken/mine-grid"
 import { defaultGoldBird } from "@/lib/pigchicken/gold-bird"
 import { GoldBirdFields, GoldBirdThumb } from "./gold-bird-fields"
 import { TractorFields, TractorThumb } from "./tractor-fields"
-import { MonkeyBarsFields, MonkeyBarsThumb, SeesawFields, SeesawThumb, SlideFields, SlideThumb, StarFlyerFields, StarFlyerThumb, SwingFields, SwingThumb } from "./playground-fields"
+import { FerrisFields, FerrisThumb, MonkeyBarsFields, MonkeyBarsThumb, SeesawFields, SeesawThumb, SlideFields, SlideThumb, StarFlyerFields, StarFlyerThumb, SwingFields, SwingThumb } from "./playground-fields"
 import { FireworkFields, FireworkLauncherFields, FireworkThumb } from "./firework-fields"
 import { FIREWORK_PRESETS } from "@/lib/pigchicken/fireworks"
 import { queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 import { defaultTractor } from "@/lib/pigchicken/tractor"
 import { defaultMonkeyBars, defaultSeesaw, defaultSlide, defaultSwing, isPlaygroundElement, swingWidthForCount } from "@/lib/pigchicken/playground"
 import { defaultStarFlyer } from "@/lib/pigchicken/starflyer"
+import { defaultFerris } from "@/lib/pigchicken/ferriswheel"
 import { KitThumb, MatchActionField, MatchManagerFields, MatchThumb, TeamField } from "./soul-match-fields"
 import { MATCH_TEAMS, defaultMatchRules } from "@/lib/pigchicken/soul-match"
 import { BASE_KITS, BASE_KIT_HINT, BASE_KIT_LABEL, LOBBY_KITS, LOBBY_KIT_DEFS, lobbyTakesBirths, matchKit, matchKitBox, type MatchKit } from "@/lib/pigchicken/match-kits"
@@ -1113,6 +1114,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
       {el.kind === "slide" && <SlideFields slide={el.params.slide ?? defaultSlide()} onChange={slide => set({ slide })} />}
       {el.kind === "monkeybars" && <MonkeyBarsFields monkeybars={el.params.monkeybars ?? defaultMonkeyBars()} onChange={monkeybars => set({ monkeybars })} />}
       {el.kind === "starflyer" && <StarFlyerFields flyer={el.params.starflyer ?? defaultStarFlyer()} onEnd={endSlider} onChange={(starflyer, step) => set({ starflyer }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "ferriswheel" && <FerrisFields ferris={el.params.ferriswheel ?? defaultFerris()} onEnd={endSlider} onChange={(ferriswheel, step) => set({ ferriswheel }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "firework" && (
         <FireworkLauncherFields
           launcher={el.params.firework ?? FIREWORK_PRESETS.launcher()}
@@ -1541,7 +1543,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Jogos"), items: [{ key: "chesstable", kind: "chesstable", label: ELEMENT_DEFS.chesstable.label }] },
   { group: msg("Almas"), items: [{ key: "goldbird", kind: "goldbird", label: ELEMENT_DEFS.goldbird.label }] },
   { group: msg("Veículos"), items: [{ key: "tractor", kind: "tractor", label: ELEMENT_DEFS.tractor.label }] },
-  { group: msg("Parquinho"), items: (["swing", "seesaw", "slide", "monkeybars", "starflyer"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
+  { group: msg("Parquinho"), items: (["swing", "seesaw", "slide", "monkeybars", "starflyer", "ferriswheel"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
   { group: msg("Efeitos"), items: [{ key: "firework", kind: "firework", label: ELEMENT_DEFS.firework.label }] },
   { group: msg("Partida"), items: (["matchmanager", "matchbutton", "teamsign", "soulnest"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
   { group: msg("Lobbies e bases prontos"), items: [
@@ -1613,6 +1615,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "slide") return <SlideThumb />
   if (entry.kind === "monkeybars") return <MonkeyBarsThumb />
   if (entry.kind === "starflyer") return <StarFlyerThumb />
+  if (entry.kind === "ferriswheel") return <FerrisThumb />
   if (entry.kind === "firework") return <FireworkThumb />
   if (entry.kind === "matchmanager" || entry.kind === "matchbutton" || entry.kind === "teamsign" || entry.kind === "soulnest") return <MatchThumb kind={entry.kind} />
   if (entry.kind === "chesstable") return <span aria-hidden="true" className="relative block h-8 w-12">

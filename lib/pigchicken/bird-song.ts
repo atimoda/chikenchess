@@ -11,7 +11,7 @@ const buffers = new Map<string, Promise<AudioBuffer | null>>()
 function load(a: AudioContext, file: string) {
   let got = buffers.get(file)
   if (!got) {
-    got = fetch(sampleUrl(`/${BIRD_SONGS_FOLDER}/${file}.ogg`)).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(data => a.decodeAudioData(data)).catch(() => { buffers.delete(file); return null })
+    got = fetch(`${sampleUrl(`/${BIRD_SONGS_FOLDER}/${file}.ogg`)}?v=2`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(data => a.decodeAudioData(data)).catch(() => { buffers.delete(file); return null })
     buffers.set(file, got)
   }
   return got

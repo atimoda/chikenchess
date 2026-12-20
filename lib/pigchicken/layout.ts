@@ -36,6 +36,7 @@ import {
   normalizeSlide, normalizeSwing, type MonkeyBarsParams, type SeesawParams, type SlideParams, type SwingParams,
 } from './playground'
 import { STARFLYER_BOX, STARFLYER_MIN, defaultStarFlyer, normalizeStarFlyer, type StarFlyerParams } from './starflyer'
+import { FERRIS_BOX, FERRIS_MIN, defaultFerris, normalizeFerris, type FerrisParams } from './ferriswheel'
 import { FIREWORK_LAUNCHER_BOX, FIREWORK_PRESETS, normalizeFireworkConfig, normalizeFireworkLauncher, type FireworkConfig, type FireworkLauncherParams } from './fireworks'
 import { WINDMILL_SIZE, defaultWindmill, normalizeWindmill, type WindmillParams } from './windmill'
 import { LIGHTHOUSE_SIZE, defaultLighthouse, normalizeLighthouse, type LighthouseParams } from './lighthouse'
@@ -89,7 +90,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -148,6 +149,7 @@ export type ElementParams = {
   slide?: SlideParams // Escorregador: stairs, top deck and curved slide chute (lib/pigchicken/playground.ts)
   monkeybars?: MonkeyBarsParams // Trepa-trepa: climbing ladders and two-sided overhead monkey bars (lib/pigchicken/playground.ts)
   starflyer?: StarFlyerParams // Around the World Star Flyer: giant rotating swing tower with double seats (lib/pigchicken/starflyer.ts)
+  ferriswheel?: FerrisParams // Roda-gigante: giant fairground ferris wheel with suspended double-seat gondolas (lib/pigchicken/ferriswheel.ts)
   firework?: FireworkLauncherParams // Lançador de fogos: event trigger, delay and fireworks show config
   fireworks?: FireworkConfig // Fogueira da Miração: fireworks launched when the Entity is tuned
   windmill?: WindmillParams // Catavento solar: leaf blades, speed and tower style (lib/pigchicken/windmill.ts)
@@ -285,6 +287,8 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   monkeybars: { label: msg('Trepa-trepa'), group: 'Parquinho', ...MONKEY_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: MONKEY_MIN.w, minH: MONKEY_MIN.h },
   // Around the World Star Flyer (Edinburgh Christmas Market replica, lib/pigchicken/starflyer.ts)
   starflyer: { label: msg('Star Flyer'), group: 'Parquinho', ...STARFLYER_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: STARFLYER_MIN.w, minH: STARFLYER_MIN.h },
+  // Giant Fairground Ferris Wheel (Roda-gigante, lib/pigchicken/ferriswheel.ts)
+  ferriswheel: { label: msg('Roda-gigante'), group: 'Parquinho', ...FERRIS_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: FERRIS_MIN.w, minH: FERRIS_MIN.h },
   // a mortar tube that launches realistic fireworks on a configured game event or when hit (lib/pigchicken/fireworks.ts)
   firework: { label: msg('Lançador de fogos'), group: 'Efeitos', ...FIREWORK_LAUNCHER_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: FIREWORK_LAUNCHER_BOX.w, minH: FIREWORK_LAUNCHER_BOX.h },
   // the match of the Pátio (lib/pigchicken/soul-match.ts): the totem that keeps its rules, the button that starts and
@@ -376,6 +380,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'slide') return { slide: defaultSlide() }
   if (kind === 'monkeybars') return { monkeybars: defaultMonkeyBars() }
   if (kind === 'starflyer') return { starflyer: defaultStarFlyer() }
+  if (kind === 'ferriswheel') return { ferriswheel: defaultFerris() }
   if (kind === 'firework') return { firework: FIREWORK_PRESETS.launcher() }
   if (kind === 'matchmanager') return { match: defaultMatchRules() }
   if (kind === 'matchbutton') return { matchAction: 'start' }
@@ -758,6 +763,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.monkeybars = normalizeMonkeyBars(p.monkeybars)
   } else if (kind === 'starflyer') {
     params.starflyer = normalizeStarFlyer(p.starflyer)
+  } else if (kind === 'ferriswheel') {
+    params.ferriswheel = normalizeFerris(p.ferriswheel)
   } else if (kind === 'firework') {
     params.firework = normalizeFireworkLauncher(p.firework)
   } else if (kind === 'matchmanager') {

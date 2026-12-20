@@ -1,8 +1,8 @@
-# Pátio: Parquinho (balanço, gangorra, escorregador e trepa-trepa) e Peso
+# Pátio: Parquinho (balanço, gangorra, escorregador, trepa-trepa, Star Flyer e roda-gigante) e Peso
 
 Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md). O Modo editor fica em [editor.md](editor.md) e as classes de personagem em [characters.md](../chicken/characters.md).
 
-Código: regras puras e física em `lib/pigchicken/playground.ts`; estado em tempo real e rede em `lib/pigchicken/playground-store.ts` (online pela mensagem `share`, chave `pg`, em `lib/pigchicken/net-world-sync.ts`); integração de quadro e colisores móveis em `components/pigchicken/playground-play.ts`; desenho em `components/pigchicken/draw/playground.ts`; colisores base em `components/pigchicken/patio-layout.tsx`; painel Editar e miniaturas em `components/pigchicken/playground-fields.tsx`; rotação do assento, lançamento (`launch`) e rampa do escorregador (`slideSlope`) em `lib/chicken/engine.ts`. Teste: `tests/pigchicken-playground.cases.cjs`.
+Código: regras puras e física em `lib/pigchicken/playground.ts`, `lib/pigchicken/starflyer.ts` e `lib/pigchicken/ferriswheel.ts`; estado em tempo real e rede em `lib/pigchicken/playground-store.ts` (online pela mensagem `share`, chave `pg`, em `lib/pigchicken/net-world-sync.ts`); integração de quadro e colisores móveis em `components/pigchicken/playground-play.ts`; desenho em `components/pigchicken/draw/playground.ts`, `draw/starflyer.ts` e `draw/ferriswheel.ts`; hit-boxes de embarque em `components/pigchicken/draw/hitboxes.ts`; colisores base em `components/pigchicken/patio-layout.tsx`; painel Editar e miniaturas em `components/pigchicken/playground-fields.tsx`; rotação do assento, lançamento (`launch`) e rampa do escorregador (`slideSlope`) em `lib/chicken/engine.ts`. Teste: `tests/pigchicken-playground.cases.cjs`.
 
 Vale em todos os modos do Pátio (offline, tela dividida e online), para todos os players locais, bots, pintinhos e players remotos.
 
@@ -16,7 +16,7 @@ Vale em todos os modos do Pátio (offline, tela dividida e online), para todos o
   - **Porco / Pig:** `4,00×` (80 kg)
 - **Efeito:** determina o torque e a velocidade de descida/catapulta na **Gangorra**, a inércia e a força do passo no **Balanço**, e dá um leve bônus de embalo na calha do **Escorregador**. Não altera o knockback de combate (`knockbackTaken`).
 
-## Os 4 elementos do grupo Parquinho
+## Os elementos do grupo Parquinho
 
 Todos ficam no grupo **Parquinho** da paleta do Modo editor, pousam no chão ao soltar, podem ser redimensionados e não bloqueiam tiros nem notas. Eles continuam rodando e interativos mesmo com o Modo editor aberto, permitindo ajustar parâmetros e testar o comportamento em tempo real.
 
@@ -58,5 +58,17 @@ Todos ficam no grupo **Parquinho** da paleta do Modo editor, pousam no chão ao 
 - **Câmera no brinquedo:** configurável no Editar com **Zoom-out na altura** (0%–70%, padrão 22%), **Acompanhar a cadeira** (0%–100%, padrão 35%), **Vista panorâmica** (olhar para baixo no topo, 0–300 px, padrão 80 px) e **Suavidade da câmera** (0,2–4,0 s, padrão 1,2 s).
 - **Temas:** **Natal de Edimburgo**, **Noite Real** e **Clássico Parque**.
 
+### Roda-gigante (`ferriswheel`)
+- **Estrutura:** roda metálica gigante de aro duplo com raios treliçados, luzinhas piscantes correndo pela estrutura, cubo central iluminado com estrela festiva, duas pernas treliçadas em "A", plataforma de embarque elevada com escadinhas laterais e **6 a 20 cabines duplas** suspensas (padrão **12 duplas = 24 lugares**) com **Balanço das cabines** em pêndulo amortecido (`cabinSwing`, **0%–100%**, padrão **50%**) que reage à aceleração da roda e aos movimentos dos passageiros (padrão **1100 × 1260 px**, redimensionável a partir de 420 × 480). A base/escadas e o topo do cubo central são pisáveis, e as duas pernas em "A" são escaláveis.
+- **Embarcar e sair:** perto de qualquer cabine com vaga livre (raio de `64 px`, destacado na camada **Hit-boxes** em magenta tracejado junto dos assentos do Star Flyer e do Balanço), aparece `[E]` (**Usar**). Apertar **Usar** senta o boneco ao lado de quem já estiver na cabine; vários players locais e online podem andar juntos. **Pular** arremessa o boneco a partir da posição exata da cabine com a velocidade tangencial do giro + impulso para cima; **Usar** (`E`) solta também no embalo do giro, de forma mais suave que o Pulo.
+- **Controle direcional 2D tangencial (`Esquerda / Direita / Cima / Baixo`):** tanto na influência automática quanto no modo Manual, a direção pressionada é projetada na tangente da posição atual da cabine na roda — pressionar para o lado em que você quer que a cabine ande na tela acelera ou inverte o giro naquele sentido, e balançar **Esquerda / Direita** também balança suavemente a própria cabine.
+- **Modos:**
+  - **Automático ao embarcar** *(padrão)*: parada com a cabine 0 alinhada na estação inferior; após o 1º embarque conta a **Espera de embarque** (0–15 s, padrão 3 s), gira pelo número configurado de **Voltas por ciclo** (1–6, padrão 2) na **Velocidade do giro** (6–120 °/s, padrão 24 °/s) e estaciona suavemente alinhando a próxima cabine na base.
+  - **Sempre rodando:** gira continuamente mesmo vazia.
+  - **Manual:** o piloto (1º passageiro sentado; transfere automaticamente se ele sair) acelera, freia e inverte o giro com **Esquerda / Direita / Cima / Baixo** (projeção tangencial 2D) e usa **Shift / Correr** para boost de **2,0×**, com **Resposta manual** ajustável (`10%–200%`, padrão `100%`). Soltando os controles, desacelera suavemente por inércia.
+- **Influência dos passageiros (`riderInfluence`, 0%–100%, padrão 15%):** nos modos automáticos, cada passageiro pressionando as direções ou Shift acelera ou freia levemente o giro da roda.
+- **Câmera no brinquedo:** configurável no Editar com **Zoom-out na altura** (0%–70%, padrão 24%), **Acompanhar a cabine** (0%–100%, padrão 45%), **Vista panorâmica** (olhar para baixo no topo, 0–300 px, padrão 90 px) e **Suavidade da câmera** (0,2–4,0 s, padrão 1,2 s).
+- **Temas:** **Natal de Edimburgo**, **Noite Real** e **Clássico Parque**.
+
 ## No Pátio online
-- Offline: este navegador simula tudo. Online (`pg` na mensagem `share`): o dono do lobby simula as gangorras, os balanços livres/próprios e os Star Flyers automáticos (~10×/s em movimento, 1×/s parados). No balanço ou no Star Flyer em modo **Manual**, o navegador do jogador no assento/comando simula localmente (sem atraso) e envia ao dono para repasse aos demais; nos modos automáticos do Star Flyer, seguidores pedem vaga nas cadeiras duplas (`fu`), enviam sua influência (`fi`) e recebem a volta sincronizada (`sf`). A rotação dos bonecos sentados viaja no byte `rot` do snapshot binário.
+- Offline: este navegador simula tudo. Online (`pg` na mensagem `share`): o dono do lobby simula as gangorras, os balanços livres/próprios e os Star Flyers e Rodas-gigantes automáticos (~10×/s em movimento, 1×/s parados). No balanço ou no Star Flyer / Roda-gigante em modo **Manual**, o navegador do jogador no assento/comando simula localmente (sem atraso) e envia ao dono para repasse aos demais; nos modos automáticos, seguidores pedem vaga nas cadeiras/cabines (`fu`/`fwu`), enviam sua influência (`fi`/`fwi`) e recebem a volta sincronizada (`sf`/`fw`). A rotação dos bonecos sentados viaja no byte `rot` do snapshot binário.

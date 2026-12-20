@@ -33,6 +33,7 @@ import { chessStool, chessTop } from "@/lib/pigchicken/chess-table"
 import { tractorColliders } from "@/lib/pigchicken/tractor"
 import { defaultMonkeyBars, defaultSlide, defaultSwing, formatColliderLines, monkeyBarsGeometry, seesawGeometry, seesawPlank, slideGeometry, swingGeometry, swingSeatPose } from "@/lib/pigchicken/playground"
 import { starFlyerColliders } from "@/lib/pigchicken/starflyer"
+import { ferrisColliders } from "@/lib/pigchicken/ferriswheel"
 import { mineActivatorTile } from "@/lib/pigchicken/mine-activator"
 import { mineActivatorStore } from "@/lib/pigchicken/mine-activator-store"
 
@@ -319,6 +320,16 @@ function StarFlyerCollider({ el, depth }: { el: LayoutElement; depth: number }) 
     data-chicken-line={floorLines} data-chicken-walls={wallLines} data-chicken-nearby className="absolute" />
 }
 
+// Giant Fairground Ferris Wheel: walkable boarding deck + side stairs + hub ledge + climbable A-frame support legs
+function FerrisCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const { floorLines, wallLines } = useMemo(() => {
+    const c = ferrisColliders(el.w, el.h)
+    return { floorLines: formatColliderLines(c.floors), wallLines: formatColliderLines(c.walls) }
+  }, [el.w, el.h])
+  return <div data-chicken-id={`${el.id}:ferriswheel`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
+    data-chicken-line={floorLines} data-chicken-walls={wallLines} data-chicken-nearby className="absolute" />
+}
+
 // An Ativador de grid de campo minado: its tile is a solid block while it can be filled (small and untouchable while
 // it waits, it is none), so a player stands on it and slams its options
 function MineActivatorCollider({ el, depth }: { el: LayoutElement; depth: number }) {
@@ -371,6 +382,7 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         if (el.kind === "slide") return <SlideCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "monkeybars") return <MonkeyBarsCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "starflyer") return <StarFlyerCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "ferriswheel") return <FerrisCollider key={el.id} el={el} depth={depth} />
         // a Suporte de item's table: a platform to stand on and climb (only while its table is enabled)
         // (inside a house, only whoever is in there stands on it)
         if (el.kind === "rack") {

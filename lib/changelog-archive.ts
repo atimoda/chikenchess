@@ -2,6 +2,33 @@
 // changelog only open lib/changelog.ts; entries here no longer change, they are only shown in the release notes.
 export const CHANGELOG_ARCHIVE = [
   {
+    version: '2.33.0',
+    date: '17/12/2026',
+    title: 'Campo minado em colmeia, Editor de Fantasma e atalhos do Modo editor',
+    groups: [
+      { title: 'Pátio · Grade de blocos', items: [
+        'Ative Grade hexagonal em Blocos para jogar num tabuleiro hexagonal feito de células em colmeia.',
+        'Cada célula conta as bombas dos até seis vizinhos com um lado em comum. A detonação e a instalação de bombas seguem a mesma vizinhança.',
+      ] },
+      { title: 'Pátio · Modo editor', items: [
+        'Segure Option (Alt) e arraste um elemento para duplicá-lo no ponto em que soltar. O original fica no lugar e a cópia fica selecionada.',
+        'Clique com Shift para acrescentar elementos à seleção e use a barra para apagar, duplicar, trancar, mudar a gravidade ou girar todos de uma vez.',
+        'Arraste um elemento da seleção para mover o grupo junto. Tranque um elemento da frente para selecionar o primeiro destrancado atrás dele.',
+        'Arraste as alças redondas por fora dos cantos para girar de 1° em 1°. Use Cmd+C e Cmd+V (ou Ctrl+C e Ctrl+V) para copiar e colar elementos com um pequeno deslocamento.',
+      ] },
+      { title: 'Movimento da galinha', items: [
+        'Na parede, o pulo chocando sai ao soltar Pular, inclusive ao apontar para cima ou para baixo. Ao apontar para fora, ajuste o impulso horizontal extra em Personagem → Combinações. O padrão é 300 px/s.',
+      ] },
+      { title: 'Pátio · Treino', items: [
+        'A paleta do Texto e da Lousa tem atalhos para inserir as quatro direções dos analógicos esquerdo e direito do gamepad.',
+        'No Texto e na Lousa, use o lápis ao lado de Fantasma para editar um movimento ou escolha Criar um novo no fim da lista. Dê um nome, escolha a raça e monte uma sequência de apertos, solturas e cliques. Os fantasmas ficam disponíveis nas placas do mesmo Pátio.',
+        'Use Gravar no Editor de Fantasma, controle o boneco no mapa e termine com Esc. A sequência volta escrita no painel. Escolha Item equipado para gravar e repetir uma demonstração de arma, instrumento ou utilitário.',
+        'Use Testar ao lado de Gravar para ver o fantasma repetir o rascunho com o item equipado. Esc volta à ficha. Gravar passa os controles direto para o boneco, e Cima no pulo chocando agora aparece no próprio roteiro.',
+        'No Texto e na Lousa, o fantasma agora demonstra o pulo chocando neutro, com Chocar mantido depois de soltar Pular. A altura acompanha os ajustes de movimento e a gravidade do local.',
+      ] },
+    ],
+  },
+  {
     version: '2.32.0',
     date: '16/12/2026',
     title: 'Lobbies com observadores, partidas online contra bot, domos e tela dividida no Pátio, e gravação de vídeo local',

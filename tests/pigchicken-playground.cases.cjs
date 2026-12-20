@@ -8,6 +8,7 @@ const { loadTs } = require('./helpers/music.cjs')
 
 const Pg = loadTs('lib/pigchicken/playground.ts')
 const Sf = loadTs('lib/pigchicken/starflyer.ts')
+const Fw = loadTs('lib/pigchicken/ferriswheel.ts')
 const St = loadTs('lib/pigchicken/playground-store.ts')
 const Lay = loadTs('lib/pigchicken/layout.ts')
 const { CHICKEN_PARAMS } = loadTs('lib/chicken/params.ts')
@@ -487,4 +488,178 @@ test('playground live editing: updating Star Flyer params preserves active ride 
   const vUse = Sf.starFlyerDismountVelocity(pose, 2.2)
   assert.ok(vJump.vx > vUse.vx && vUse.vx > 200, `Jump should throw farther horizontally than E (${vJump.vx} vs ${vUse.vx})`)
   assert.ok(vJump.vy < vUse.vy && vUse.vy < -100, `Jump should throw higher than E (${vJump.vy} vs ${vUse.vy})`)
+})
+
+test('Ferris wheel defaults, clamping, layout round-trip and colliders', () => {
+  const el = Lay.createElement('ferriswheel', 1200, 400)
+  assert.equal(el.kind, 'ferriswheel')
+  assert.equal(el.w, Fw.FERRIS_BOX.w)
+  assert.equal(el.h, Fw.FERRIS_BOX.h)
+  assert.equal(el.params.ferriswheel.cabins, 12)
+  assert.equal(el.params.ferriswheel.mode, 'auto')
+  assert.equal(el.params.ferriswheel.riderInfluence, 15)
+  assert.equal(el.params.ferriswheel.cabinSwing, 50)
+  assert.equal(el.params.ferriswheel.cameraZoomOut, 24)
+  assert.equal(Lay.ELEMENT_DEFS.ferriswheel.group, 'Parquinho')
+  assert.equal(Lay.ELEMENT_DEFS.ferriswheel.resizable, true)
+
+  const clamped = Fw.normalizeFerris({
+    mode: 'bogus',
+    theme: 'unknown',
+    cabins: 99,
+    spinSpeed: 999,
+    turns: 0,
+    boardDelay: -5,
+    riderInfluence: 200,
+    manualResponse: 5,
+    cabinSwing: -10,
+    cameraZoomOut: 95,
+    cameraFollowCabin: 150,
+    cameraLookDown: 500,
+    cameraSmooth: 0.01,
+  })
+  assert.equal(clamped.mode, 'auto')
+  assert.equal(clamped.theme, 'edinburgh')
+  assert.equal(clamped.cabins, 20)
+  assert.equal(clamped.spinSpeed, 120)
+  assert.equal(clamped.turns, 1)
+  assert.equal(clamped.boardDelay, 0)
+  assert.equal(clamped.riderInfluence, 100)
+  assert.equal(clamped.manualResponse, 10)
+  assert.equal(clamped.cabinSwing, 0)
+  assert.equal(clamped.cameraZoomOut, 70)
+  assert.equal(clamped.cameraFollowCabin, 100)
+  assert.equal(clamped.cameraLookDown, 300)
+  assert.equal(clamped.cameraSmooth, 0.2)
+
+  // Cabin 0 rests directly at the bottom boarding station when spin = 0; opposite cabin is at the peak
+  const g = Fw.ferrisGeometry(el)
+  const botPose = Fw.ferrisCabinPose(g, 12, 0, 0, 0)
+  const topPose = Fw.ferrisCabinPose(g, 12, 6, 0, 0)
+  assert.ok(Math.abs(botPose.pinX - g.cx) < 0.01)
+  assert.ok(Math.abs(botPose.pinY - (g.hubY + g.wheelR)) < 0.01)
+  assert.ok(botPose.heightFrac < 0.01, 'cabin 0 at spin=0 has heightFrac 0')
+  assert.ok(topPose.heightFrac > 0.99, 'opposite cabin at spin=0 has heightFrac 1')
+  assert.ok(botPose.slots[0].x < botPose.slots[1].x, 'double cabin has two side-by-side seat slots')
+
+  // Static colliders stay above ground (h - 4) so they don't clip into world ground
+  const col = Fw.ferrisColliders(el.w, el.h)
+  assert.ok(col.floors.length >= 4 && col.walls.length >= 2)
+  for (const seg of [...col.floors, ...col.walls]) {
+    for (const [, y] of seg) assert.ok(y <= el.h - 4, `collider point y=${y} must stay above box bottom`)
+  }
+})
+
+test('Ferris wheel auto cycle, 2D tangential rider influence, manual control, pendulum sway, launches and camera', () => {
+  const box = { x: 400, y: -400, w: Fw.FERRIS_BOX.w, h: Fw.FERRIS_BOX.h }
+  const g = Fw.ferrisGeometry(box)
+
+  // 1. Auto mode: idle -> boarding -> turning for configured turns -> stopping cleanly -> idle
+  const pAuto = { ...Fw.defaultFerris(), mode: 'auto', boardDelay: 1, turns: 1, spinSpeed: 90 }
+  const run = Fw.newFerrisRun(pAuto)
+  assert.equal(run.phase, 'idle')
+  Fw.ferrisStep(run, pAuto, g, 0.2)
+  assert.equal(run.phase, 'idle')
+
+  run.riders[0] = '0:p1'
+  Fw.ferrisStep(run, pAuto, g, 0.1)
+  assert.equal(run.phase, 'boarding')
+  for (let i = 0; i < 12; i++) Fw.ferrisStep(run, pAuto, g, 0.1)
+  assert.equal(run.phase, 'turning')
+
+  // Complete full revolution and park cleanly at station
+  for (let i = 0; i < 60 * 10; i++) {
+    Fw.ferrisStep(run, pAuto, g, 1 / 60)
+    if (run.phase === 'idle' && i > 60) break
+  }
+  assert.equal(run.phase, 'idle', 'auto cycle should return cleanly to idle after parking')
+  assert.equal(run.omega, 0)
+
+  // 2. Manual mode: 2D tangential controls around the wheel + Shift boost + direction reversal
+  const pMan = { ...Fw.defaultFerris(), mode: 'manual', spinSpeed: 40, manualResponse: 150, cabinSwing: 80 }
+  const mRun = Fw.newFerrisRun(pMan)
+  mRun.riders[0] = '0:p1' // cabin 0 starts at bottom (theta = +PI/2)
+  mRun.pilot = '0:p1'
+  // At bottom (+PI/2), moving Left pushes positive omega (clockwise on screen: bottom moves left, top moves right)
+  for (let i = 0; i < 60; i++) {
+    Fw.ferrisStep(mRun, pMan, g, 1 / 60, new Map([['0:p1', { steer: -1, climb: 0, boost: false }]]))
+  }
+  const wNormal = mRun.omega
+  assert.ok(wNormal > 0.3, `pushing Left at bottom should drive positive omega, got ${wNormal}`)
+  assert.ok(Math.abs(mRun.rock[0]) > 0.005, 'accelerating + steering should rock the hanging gondola')
+
+  // Holding Shift boosts angular speed above normal baseOmega
+  const baseRad = pMan.spinSpeed * (Math.PI / 180)
+  for (let i = 0; i < 120; i++) {
+    Fw.ferrisStep(mRun, pMan, g, 1 / 60, new Map([['0:p1', { steer: 0, climb: 0, boost: true }]]))
+  }
+  assert.ok(Math.abs(mRun.omega) > baseRad * 1.35, `Shift should boost omega above base (${mRun.omega} vs ${baseRad})`)
+
+  // Reversing at bottom (steer Right) reverses wheel spin cleanly
+  mRun.spin = 0
+  for (let i = 0; i < 120; i++) {
+    Fw.ferrisStep(mRun, pMan, g, 1 / 60, new Map([['0:p1', { steer: 1, climb: 0, boost: false }]]))
+  }
+  assert.ok(mRun.omega < -0.3, `pushing Right at bottom should reverse to negative omega, got ${mRun.omega}`)
+
+  // 3. Jump launch throws stronger than Usar (E) dismount, both preserving wheel momentum
+  const topMoving = Fw.ferrisCabinPose(g, 12, 6, 0, 1.2, 0.05, 0)
+  const vJump = Fw.ferrisJumpVelocity(topMoving)
+  const vUse = Fw.ferrisDismountVelocity(topMoving)
+  assert.ok(vJump.vx > vUse.vx && vUse.vx > 200, `Jump should throw farther than E (${vJump.vx} vs ${vUse.vx})`)
+  assert.ok(vJump.vy < vUse.vy && vUse.vy < -100, `Jump should throw higher than E (${vJump.vy} vs ${vUse.vy})`)
+
+  // 4. Scenic camera target scales with heightFrac
+  const botPose = Fw.ferrisCabinPose(g, 12, 0, 0, 0)
+  const topPose = Fw.ferrisCabinPose(g, 12, 6, 0, 0)
+  const camLow = Fw.ferrisCameraTarget(pAuto, g, botPose)
+  const camHigh = Fw.ferrisCameraTarget(pAuto, g, topPose)
+  assert.ok(Math.abs(camLow.zoomMult - 1) < 0.001)
+  assert.ok(Math.abs(camHigh.zoomMult - (1 - 0.24)) < 0.001)
+  assert.ok(Math.abs(camHigh.lookDown - 90) < 0.01)
+})
+
+test('Ferris wheel online sync and live editing preserve state across param updates', () => {
+  fresh()
+  const fwBox = { id: 'fw1', x: 600, y: -400, w: Fw.FERRIS_BOX.w, h: Fw.FERRIS_BOX.h, params: { ...Fw.defaultFerris(), mode: 'always', spinSpeed: 30 } }
+
+  // Live editing preserves active spin and seated rider
+  St.setPlaygroundElements({ swings: [], seesaws: [], slides: [], monkeys: [], ferris: [fwBox] })
+  St.getOnFerris('fw1', 2, 'p1')
+  for (let i = 0; i < 60 * 2; i++) St.stepPlayground(1 / 60, { swingWalkers: () => [], seesawRiders: () => [] })
+  const spinBefore = St.ferrisWheelsSeen()[0].run.spin
+  assert.ok(spinBefore > 0.3)
+
+  St.setPlaygroundElements({
+    swings: [], seesaws: [], slides: [], monkeys: [],
+    ferris: [{ ...fwBox, params: { ...fwBox.params, cabins: 16, spinSpeed: 80 } }],
+  })
+  const after = St.ferrisWheelsSeen()[0]
+  assert.equal(after.run.spin, spinBefore)
+  assert.equal(after.run.riders[2], St.playgroundWho('p1'))
+  assert.equal(after.run.riders.length, 32)
+
+  // Online sync: follower asks for cabin 2 slot 1 (seat 5), owner grants & broadcasts
+  fresh()
+  St.setPlaygroundRole('follower', 2)
+  St.setPlaygroundElements({ swings: [], seesaws: [], slides: [], monkeys: [], ferris: [fwBox] })
+  St.getOnFerris('fw1', 5, 'p1')
+  const askMsg = St.playgroundNetOut()
+  assert.ok(askMsg && Array.isArray(askMsg.fwu) && askMsg.fwu.length === 1)
+  assert.deepEqual(askMsg.fwu[0], ['fw1', 5, '2:p1'])
+
+  fresh()
+  St.setPlaygroundRole('owner', 1)
+  St.setPlaygroundElements({ swings: [], seesaws: [], slides: [], monkeys: [], ferris: [fwBox] })
+  St.receivePlaygroundNet(2, askMsg, false)
+  assert.equal(St.ferrisWheelsSeen()[0].run.riders[5], '2:p1')
+  const ownerMsg = St.playgroundNetOut()
+  assert.ok(ownerMsg && ownerMsg.fw && ownerMsg.fw.length === 1)
+
+  fresh()
+  St.setPlaygroundRole('follower', 2)
+  St.setPlaygroundElements({ swings: [], seesaws: [], slides: [], monkeys: [], ferris: [fwBox] })
+  St.receivePlaygroundNet(1, ownerMsg, true)
+  const riding = St.ferrisRiddenBy('p1')
+  assert.ok(riding && riding.box.id === 'fw1' && riding.cabinIndex === 2 && riding.slot === 1)
 })

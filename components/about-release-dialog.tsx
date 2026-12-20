@@ -53,6 +53,7 @@ function CreditsContent() {
     <section className="grid gap-1.5">
       <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('Bird songs')}</h3>
       <p className="leading-relaxed">{t.x("The real songs of the Guia de pássaros are short excerpts (cut, filtered and levelled) of recordings shared on {site} by the recordists below, used non-commercially under each recording's Creative Commons licence.", { site: <a href={`https://${BIRD_SONGS_SOURCE}`} target="_blank" rel="noopener noreferrer" className={link}>{BIRD_SONGS_SOURCE}</a> })}</p>
+      <p className="leading-relaxed">{t('The excerpts were further modified with noise reduction and compression.')}</p>
       <ul className="grid gap-1 font-mono text-xs">
         {songs.map(({ bird, clip }) => <li key={clip.file} className="flex flex-wrap gap-x-2">
           <i className="text-foreground">{bird.sci}</i>

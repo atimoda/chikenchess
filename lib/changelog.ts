@@ -5,6 +5,22 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the most recent versions live here: edit the top entry. Older ones are in changelog-archive.ts.
 const RECENT = [
   {
+    version: '2.36.0',
+    date: '20/12/2026',
+    title: 'Roda-gigante no Parquinho e cantos dos pássaros com menos ruído',
+    groups: [
+      { title: 'Pátio · Parquinho', items: [
+        'Novo brinquedo Roda-gigante no grupo Parquinho do Modo editor: estrutura gigante iluminada em aro duplo com pernas treliçadas em "A", plataforma de embarque com escadas e cabines duplas suspensas (6 a 20 duplas, padrão 12 = 24 lugares) com Balanço das cabines ajustável em pêndulo (padrão 1100 × 1260 px, redimensionável).',
+        'Aperte Usar (E) perto de qualquer cabine com vaga livre para sentar lado a lado com outros jogadores locais ou online; Pular arremessa no embalo tangencial da roda e Usar (E) solta com impulso mais suave. Com Hit-boxes ativado, as áreas de embarque das cabines também aparecem destacadas.',
+        'Três modos de operação: Automático ao embarcar (com espera de embarque, voltas por ciclo e parada alinhada na estação), Sempre rodando e Manual (o piloto acelera, freia e inverte o sentido empurrando com Esquerda/Direita/Cima/Baixo alinhados à posição da cabine, além de Shift para boost 2× e Resposta manual ajustável).',
+        'Nos modos automáticos, Influência dos passageiros (padrão 15%) controla quanto cada passageiro acelera ou freia a roda; em Câmera no brinquedo, ajuste Zoom-out na altura, Acompanhar a cabine, Vista panorâmica e Suavidade da câmera, com temas Natal de Edimburgo, Noite Real e Clássico Parque.',
+      ] },
+      { title: 'Pátio · Pássaros', items: [
+        'Os cantos reais do Guia de pássaros, das almas e dos pássaros no Pátio receberam redução de ruído e compressão suave para destacar o canto.',
+      ] },
+    ],
+  },
+  {
     version: '2.35.0',
     date: '19/12/2026',
     title: 'Star Flyer gigante de Edimburgo no Parquinho, seleção de personagem no portal do globo, loja do Vestiário com carteira, Cofre de Piks e ovos no globo, ovos de ouro e cesto de ovos no Pátio, golpe em tempo real com o novo Bastão Jedi, R no Arpejador, recarga do Violão e escolher o que gravar no Salvar no game',
@@ -135,33 +151,7 @@ const RECENT = [
       ] },
     ],
   },
-  {
-    version: '2.33.0',
-    date: '17/12/2026',
-    title: 'Campo minado em colmeia, Editor de Fantasma e atalhos do Modo editor',
-    groups: [
-      { title: 'Pátio · Grade de blocos', items: [
-        'Ative Grade hexagonal em Blocos para jogar num tabuleiro hexagonal feito de células em colmeia.',
-        'Cada célula conta as bombas dos até seis vizinhos com um lado em comum. A detonação e a instalação de bombas seguem a mesma vizinhança.',
-      ] },
-      { title: 'Pátio · Modo editor', items: [
-        'Segure Option (Alt) e arraste um elemento para duplicá-lo no ponto em que soltar. O original fica no lugar e a cópia fica selecionada.',
-        'Clique com Shift para acrescentar elementos à seleção e use a barra para apagar, duplicar, trancar, mudar a gravidade ou girar todos de uma vez.',
-        'Arraste um elemento da seleção para mover o grupo junto. Tranque um elemento da frente para selecionar o primeiro destrancado atrás dele.',
-        'Arraste as alças redondas por fora dos cantos para girar de 1° em 1°. Use Cmd+C e Cmd+V (ou Ctrl+C e Ctrl+V) para copiar e colar elementos com um pequeno deslocamento.',
-      ] },
-      { title: 'Movimento da galinha', items: [
-        'Na parede, o pulo chocando sai ao soltar Pular, inclusive ao apontar para cima ou para baixo. Ao apontar para fora, ajuste o impulso horizontal extra em Personagem → Combinações. O padrão é 300 px/s.',
-      ] },
-      { title: 'Pátio · Treino', items: [
-        'A paleta do Texto e da Lousa tem atalhos para inserir as quatro direções dos analógicos esquerdo e direito do gamepad.',
-        'No Texto e na Lousa, use o lápis ao lado de Fantasma para editar um movimento ou escolha Criar um novo no fim da lista. Dê um nome, escolha a raça e monte uma sequência de apertos, solturas e cliques. Os fantasmas ficam disponíveis nas placas do mesmo Pátio.',
-        'Use Gravar no Editor de Fantasma, controle o boneco no mapa e termine com Esc. A sequência volta escrita no painel. Escolha Item equipado para gravar e repetir uma demonstração de arma, instrumento ou utilitário.',
-        'Use Testar ao lado de Gravar para ver o fantasma repetir o rascunho com o item equipado. Esc volta à ficha. Gravar passa os controles direto para o boneco, e Cima no pulo chocando agora aparece no próprio roteiro.',
-        'No Texto e na Lousa, o fantasma agora demonstra o pulo chocando neutro, com Chocar mantido depois de soltar Pular. A altura acompanha os ajustes de movimento e a gravidade do local.',
-      ] },
-    ],
-  },
+
 ]
 
 export const CHANGELOG = [...RECENT, ...CHANGELOG_ARCHIVE]

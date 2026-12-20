@@ -18,9 +18,12 @@ import {
   starFlyerGeometry, starFlyerJumpVelocity,
 } from "@/lib/pigchicken/starflyer"
 import {
-  getOffStarFlyer, getOffSwing, getOnStarFlyer, getOnSwing, inputStarFlyer, joltMonkeyBars, monkeysSeen,
-  pumpSwing, seesawsSeen, slidesSeen, starFlyerRiddenBy, starFlyersSeen, stepPlayground, swingRiddenBy,
-  swingsSeen,
+  FERRIS_BOARD_R, ferrisCabinPose, ferrisCameraTarget, ferrisDismountVelocity, ferrisGeometry, ferrisJumpVelocity,
+} from "@/lib/pigchicken/ferriswheel"
+import {
+  ferrisRiddenBy, ferrisWheelsSeen, getOffFerris, getOffStarFlyer, getOffSwing, getOnFerris, getOnStarFlyer,
+  getOnSwing, inputFerris, inputStarFlyer, joltMonkeyBars, monkeysSeen, pumpSwing, seesawsSeen, slidesSeen,
+  starFlyerRiddenBy, starFlyersSeen, stepPlayground, swingRiddenBy, swingsSeen,
 } from "@/lib/pigchicken/playground-store"
 
 // Minimalist Usar hint shown above an interactive swing or Star Flyer seat (`key` = bound Use key, `leave` = seated)
@@ -318,11 +321,45 @@ export function bindPlaygroundPlay(o: {
         return
       }
 
+      // Riding a Ferris wheel gondola
+      const wheeling = ferrisRiddenBy(local)
+      if (wheeling) {
+        const g = ferrisGeometry(wheeling.box)
+        const steer = (a.right ? 1 : 0) - (a.left ? 1 : 0)
+        const climb = (a.up ? 1 : 0) - (a.crouch ? 1 : 0)
+        inputFerris(local, { steer, climb, boost: a.run })
+
+        if (a.jump && !was) {
+          const left = getOffFerris(local)
+          if (left) {
+            const pose = ferrisCabinPose(g, left.box.params.cabins, left.cabinIndex, left.spin, left.omega, left.rock, left.rockVel)
+            const slot = pose.slots[left.slot]
+            const v = ferrisJumpVelocity(pose)
+            eng.launch(v.vx, v.vy, { x: slot.x - liveCamera.x, y: slot.y + liveCamera.y })
+          }
+          take()
+          return
+        }
+        if (input.grab) {
+          const left = getOffFerris(local)
+          if (left) {
+            const pose = ferrisCabinPose(g, left.box.params.cabins, left.cabinIndex, left.spin, left.omega, left.rock, left.rockVel)
+            const slot = pose.slots[left.slot]
+            const v = ferrisDismountVelocity(pose)
+            eng.launch(v.vx, v.vy, { x: slot.x - liveCamera.x, y: slot.y + liveCamera.y })
+          }
+          take()
+          return
+        }
+        take()
+        return
+      }
+
       const b = actorOf(local, eng)
       if (b.state === 'seat') return
 
-      // Find nearest free swing seat or Star Flyer double-chair slot within reach
-      let best: { kind: 'swing' | 'flyer'; id: string; index: number; dist: number; cx: number; cy: number } | null = null
+      // Find nearest free swing seat, Star Flyer chair, or Ferris wheel gondola slot within reach
+      let best: { kind: 'swing' | 'flyer' | 'ferris'; id: string; index: number; dist: number; cx: number; cy: number } | null = null
       for (const sw of swingsSeen()) {
         const g = swingGeometry(sw.box, sw.box.params.count)
         sw.seats.forEach((seat, idx) => {
@@ -350,18 +387,34 @@ export function bindPlaygroundPlay(o: {
           }
         }
       }
+      for (const fw of ferrisWheelsSeen()) {
+        const g = ferrisGeometry(fw.box)
+        const cabins = fw.box.params.cabins
+        for (let cabinIdx = 0; cabinIdx < cabins; cabinIdx++) {
+          const s0 = cabinIdx * 2, s1 = s0 + 1
+          const freeSlot = !fw.run.riders[s0] ? s0 : !fw.run.riders[s1] ? s1 : -1
+          if (freeSlot < 0) continue
+          const pose = ferrisCabinPose(g, cabins, cabinIdx, fw.run.spin, fw.run.omega, fw.run.rock[cabinIdx] ?? 0, fw.run.rockVel[cabinIdx] ?? 0)
+          const d = Math.hypot(b.x - pose.cabinX, b.y - pose.cabinY)
+          if (d > FERRIS_BOARD_R) continue
+          if (!best || d < best.dist) {
+            best = { kind: 'ferris', id: fw.box.id, index: freeSlot, dist: d, cx: pose.cabinX, cy: pose.cabinY }
+          }
+        }
+      }
       if (!best) return
-      const pick = best as { kind: 'swing' | 'flyer'; id: string; index: number; dist: number; cx: number; cy: number }
+      const pick = best as { kind: 'swing' | 'flyer' | 'ferris'; id: string; index: number; dist: number; cx: number; cy: number }
       const hk = `${pick.kind}:${pick.id}:${pick.index}`
       if (!swingHints.has(hk)) swingHints.set(hk, { x: pick.cx, y: pick.cy - 44, key, leave: false })
       if (input.grab) {
         if (pick.kind === 'swing') getOnSwing(pick.id, pick.index, local, eng.getMotionState().face < 0 ? -1 : 1)
-        else getOnStarFlyer(pick.id, pick.index, local)
+        else if (pick.kind === 'flyer') getOnStarFlyer(pick.id, pick.index, local)
+        else getOnFerris(pick.id, pick.index, local)
         take()
       }
     },
 
-    /** Seat pose for a local player sitting on a swing or Star Flyer (world feet + tilt rotation; null if not). */
+    /** Seat pose for a local player sitting on a swing, Star Flyer, or Ferris wheel (world feet + tilt rotation; null if not). */
     seat(local: string): { x: number; y: number; face: number; rot: number; keepJump: boolean } | null {
       const r = swingRiddenBy(local)
       if (r) {
@@ -377,16 +430,31 @@ export function bindPlaygroundPlay(o: {
         const slot = pose.slots[f.slot]
         return { x: slot.x, y: slot.y, face: slot.face, rot: pose.rot, keepJump: true }
       }
+      const fw = ferrisRiddenBy(local)
+      if (fw) {
+        const g = ferrisGeometry(fw.box)
+        const pose = ferrisCabinPose(g, fw.box.params.cabins, fw.cabinIndex, fw.run.spin, fw.run.omega, fw.run.rock[fw.cabinIndex] ?? 0, fw.run.rockVel[fw.cabinIndex] ?? 0)
+        const slot = pose.slots[fw.slot]
+        return { x: slot.x, y: slot.y, face: slot.face, rot: pose.rock, keepJump: true }
+      }
       return null
     },
 
-    /** Scenic camera effect targets while riding a Star Flyer (null when not riding one). */
+    /** Scenic camera effect targets while riding a Star Flyer or Ferris wheel (null when not riding one). */
     camera(local: string): { zoomMult: number; focusX: number; lookDown: number; smooth: number } | null {
       const f = starFlyerRiddenBy(local)
-      if (!f) return null
-      const g = starFlyerGeometry(f.box, f.box.params.chainLength)
-      const pose = starFlyerChairPose(g, f.box.params.pairs, f.pairIndex, f.run.height, f.run.spin, f.run.omega, f.run.flare)
-      return starFlyerCameraTarget(f.box.params, g, f.run.height, f.run.omega, pose.chairX)
+      if (f) {
+        const g = starFlyerGeometry(f.box, f.box.params.chainLength)
+        const pose = starFlyerChairPose(g, f.box.params.pairs, f.pairIndex, f.run.height, f.run.spin, f.run.omega, f.run.flare)
+        return starFlyerCameraTarget(f.box.params, g, f.run.height, f.run.omega, pose.chairX)
+      }
+      const fw = ferrisRiddenBy(local)
+      if (fw) {
+        const g = ferrisGeometry(fw.box)
+        const pose = ferrisCabinPose(g, fw.box.params.cabins, fw.cabinIndex, fw.run.spin, fw.run.omega, fw.run.rock[fw.cabinIndex] ?? 0, fw.run.rockVel[fw.cabinIndex] ?? 0)
+        return ferrisCameraTarget(fw.box.params, g, pose)
+      }
+      return null
     },
   }
 }

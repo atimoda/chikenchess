@@ -4,10 +4,11 @@
 // box (what explosions and incoming notes hit). Thin rings: shots and notes in flight with their radius.
 // Green: each item on the floor (the circle the Golpe and the Bicada touch) and, dashed, each player's reach at her
 // feet for items (what is offered to Pegar). Orange: the Bicada's cone from the neck while the beak is out.
-// Magenta (dashed): Parquinho boarding/activation hit-boxes (Star Flyer double chairs and upright swing seats).
+// Magenta (dashed): Parquinho boarding/activation hit-boxes (Star Flyer chairs, Ferris wheel cabins and upright swing seats).
 import { PICKUP_HIT_R, pickupBox, type Combat } from "@/lib/pigchicken/combat"
+import { FERRIS_BOARD_R, ferrisCabinPose, ferrisGeometry } from "@/lib/pigchicken/ferriswheel"
 import { swingGeometry, swingSeatPose } from "@/lib/pigchicken/playground"
-import { starFlyersSeen, swingsSeen } from "@/lib/pigchicken/playground-store"
+import { ferrisWheelsSeen, starFlyersSeen, swingsSeen } from "@/lib/pigchicken/playground-store"
 import { STARFLYER_BOARD_R, starFlyerChairPose, starFlyerGeometry } from "@/lib/pigchicken/starflyer"
 
 export type HitboxPlayer = { id: string; shoulder: { x: number; y: number }; neck: { x: number; y: number }; feet: { x: number; y: number }; scale: number; angle?: number; box: { l: number; r: number; t: number; b: number } }
@@ -50,6 +51,24 @@ export function drawHitboxes(ctx: CanvasRenderingContext2D, combat: Combat, camX
       ctx.fillStyle = hasFree ? "rgba(224,102,255,0.08)" : "rgba(224,102,255,0.02)"
       ctx.setLineDash([4, 4])
       ctx.beginPath(); ctx.arc(cx, cy, STARFLYER_BOARD_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.setLineDash([])
+      ctx.fillStyle = hasFree ? "#e066ff" : "rgba(224,102,255,0.4)"
+      for (const slot of pose.slots) {
+        ctx.beginPath(); ctx.arc(slot.x - camX, slot.y + camY, 2.5, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+  }
+  for (const fw of ferrisWheelsSeen()) {
+    const g = ferrisGeometry(fw.box)
+    const cabins = fw.box.params.cabins
+    for (let cabinIdx = 0; cabinIdx < cabins; cabinIdx++) {
+      const hasFree = !fw.run.riders[cabinIdx * 2] || !fw.run.riders[cabinIdx * 2 + 1]
+      const pose = ferrisCabinPose(g, cabins, cabinIdx, fw.run.spin, fw.run.omega, fw.run.rock[cabinIdx] ?? 0, fw.run.rockVel[cabinIdx] ?? 0)
+      const cx = pose.cabinX - camX, cy = pose.cabinY + camY
+      ctx.strokeStyle = hasFree ? "#e066ff" : "rgba(224,102,255,0.35)"
+      ctx.fillStyle = hasFree ? "rgba(224,102,255,0.08)" : "rgba(224,102,255,0.02)"
+      ctx.setLineDash([4, 4])
+      ctx.beginPath(); ctx.arc(cx, cy, FERRIS_BOARD_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
       ctx.setLineDash([])
       ctx.fillStyle = hasFree ? "#e066ff" : "rgba(224,102,255,0.4)"
       for (const slot of pose.slots) {

@@ -13,6 +13,10 @@ import {
   STARFLYER_PHASES, newStarFlyerRun, resizeStarFlyerRun, starFlyerGeometry, starFlyerStep,
   type StarFlyerParams, type StarFlyerPhase, type StarFlyerRiderInput, type StarFlyerRun,
 } from './starflyer'
+import {
+  FERRIS_PHASES, ferrisGeometry, ferrisStep, newFerrisRun, resizeFerrisRun,
+  type FerrisParams, type FerrisPhase, type FerrisRiderInput, type FerrisRun,
+} from './ferriswheel'
 
 export type PlaygroundRole = 'local' | 'owner' | 'follower'
 
@@ -21,43 +25,52 @@ export type SeesawBox = Box & { id: string; params: SeesawParams }
 export type SlideBox = Box & { id: string; params: SlideParams }
 export type MonkeyBox = Box & { id: string; params: MonkeyBarsParams }
 export type StarFlyerBox = Box & { id: string; params: StarFlyerParams }
+export type FerrisBox = Box & { id: string; params: FerrisParams }
 
 export type SwingSeen = { box: SwingBox; seats: SwingSeatRun[] }
 export type SeesawSeen = { box: SeesawBox; angle: number; omega: number }
 export type MonkeySeen = { box: MonkeyBox; jolt: number; phase: number }
 export type StarFlyerSeen = { box: StarFlyerBox; run: StarFlyerRun }
+export type FerrisSeen = { box: FerrisBox; run: FerrisRun }
 
 let swings: SwingBox[] = []
 let seesaws: SeesawBox[] = []
 let slides: SlideBox[] = []
 let monkeys: MonkeyBox[] = []
 let flyers: StarFlyerBox[] = []
+let ferrisWheels: FerrisBox[] = []
 
 const swingRuns = new Map<string, SwingRun>()
 const seesawRuns = new Map<string, SeesawRun>()
 const monkeyJolts = new Map<string, { amp: number; phase: number }>()
 const flyerRuns = new Map<string, StarFlyerRun>()
+const ferrisRuns = new Map<string, FerrisRun>()
 
 // On mirrors: latest target angles sent by the owner/rider
 const swingTargets = new Map<string, { angle: number; omega: number }>() // key `${id}:${idx}`
 const seesawTargets = new Map<string, { angle: number; omega: number }>()
 const flyerTargets = new Map<string, { height: number; spin: number; omega: number; flare: number }>()
+const ferrisTargets = new Map<string, { spin: number; omega: number }>()
 
 let role: PlaygroundRole = 'local'
 let myPid = -1
 
 // Per-rider pump input (-1..1) and body weight (kg) from this browser
 const pumps = new Map<string, { pump: number; weight: number }>()
-// Per-rider Star Flyer input (local riders + follower inputs received by owner)
+// Per-rider Star Flyer & Ferris Wheel inputs (local riders + follower inputs received by owner)
 const flyerInputs = new Map<string, StarFlyerRiderInput>()
+const ferrisInputs = new Map<string, FerrisRiderInput>()
 // Follower's pending seat requests [swingId, seatIdx, who, face]
 let asks: [string, number, string, 1 | -1][] = []
-// Follower's pending Star Flyer seat requests [flyerId, seatIdx, who] and dismounts [flyerId, who]
+// Follower's pending Star Flyer / Ferris Wheel seat requests [id, seatIdx, who] and dismounts [id, who]
 let flyerAsks: [string, number, string][] = []
 let flyerLeaves: [string, string][] = []
+let ferrisAsks: [string, number, string][] = []
+let ferrisLeaves: [string, string][] = []
 // Recently vacated seats by this follower (prevents stale owner echo from re-seating)
 const leftAt = new Map<string, number>()
 const flyerLeftAt = new Map<string, number>()
+const ferrisLeftAt = new Map<string, number>()
 
 let clock = 0, dirty = true, sinceSync = 0
 
@@ -71,8 +84,13 @@ const movesSeat = (seat: SwingSeatRun) =>
     : seat.rider === null || pidOf(seat.rider) === myPid || role === 'local'
 
 const movesSeesaw = () => role !== 'follower'
-// Manual Star Flyer controlled by a follower's pilot is simulated on that follower's browser for zero lag
+// Manual Star Flyer / Ferris Wheel controlled by a follower's pilot is simulated on that follower's browser for zero lag
 const movesFlyer = (box: StarFlyerBox, run: StarFlyerRun) =>
+  role === 'local' ? true
+    : role === 'follower' ? box.params.mode === 'manual' && pidOf(run.pilot) === myPid
+    : !(box.params.mode === 'manual' && run.pilot !== null && pidOf(run.pilot) !== myPid)
+
+const movesFerris = (box: FerrisBox, run: FerrisRun) =>
   role === 'local' ? true
     : role === 'follower' ? box.params.mode === 'manual' && pidOf(run.pilot) === myPid
     : !(box.params.mode === 'manual' && run.pilot !== null && pidOf(run.pilot) !== myPid)
@@ -87,12 +105,14 @@ export function setPlaygroundElements(next: {
   slides: SlideBox[]
   monkeys: MonkeyBox[]
   flyers?: StarFlyerBox[]
+  ferris?: FerrisBox[]
 }) {
   swings = next.swings
   seesaws = next.seesaws
   slides = next.slides
   monkeys = next.monkeys
   flyers = next.flyers ?? []
+  ferrisWheels = next.ferris ?? []
 
   for (const s of swings) {
     const cur = swingRuns.get(s.id)
@@ -130,16 +150,25 @@ export function setPlaygroundElements(next: {
     if (!flyers.some(f => f.id === id)) { flyerRuns.delete(id); flyerTargets.delete(id) }
   }
 
+  for (const fw of ferrisWheels) {
+    const cur = ferrisRuns.get(fw.id)
+    if (!cur) ferrisRuns.set(fw.id, newFerrisRun(fw.params))
+    else resizeFerrisRun(cur, fw.params.cabins)
+  }
+  for (const id of [...ferrisRuns.keys()]) {
+    if (!ferrisWheels.some(fw => fw.id === id)) { ferrisRuns.delete(id); ferrisTargets.delete(id) }
+  }
+
   dirty = true
 }
 
 /** Clears all playground runtime state when switching Pátios. */
 export function resetPlayground() {
-  swings = []; seesaws = []; slides = []; monkeys = []; flyers = []
-  swingRuns.clear(); seesawRuns.clear(); monkeyJolts.clear(); flyerRuns.clear()
-  swingTargets.clear(); seesawTargets.clear(); flyerTargets.clear()
-  pumps.clear(); flyerInputs.clear(); leftAt.clear(); flyerLeftAt.clear()
-  asks = []; flyerAsks = []; flyerLeaves = []
+  swings = []; seesaws = []; slides = []; monkeys = []; flyers = []; ferrisWheels = []
+  swingRuns.clear(); seesawRuns.clear(); monkeyJolts.clear(); flyerRuns.clear(); ferrisRuns.clear()
+  swingTargets.clear(); seesawTargets.clear(); flyerTargets.clear(); ferrisTargets.clear()
+  pumps.clear(); flyerInputs.clear(); ferrisInputs.clear(); leftAt.clear(); flyerLeftAt.clear(); ferrisLeftAt.clear()
+  asks = []; flyerAsks = []; flyerLeaves = []; ferrisAsks = []; ferrisLeaves = []
   dirty = true
 }
 
@@ -163,8 +192,12 @@ export function setPlaygroundRole(next: PlaygroundRole, pid: number) {
       const t = flyerTargets.get(id)
       if (t) { run.height = t.height; run.spin = t.spin; run.omega = t.omega; run.flare = t.flare }
     }
+    for (const [id, run] of ferrisRuns) {
+      const t = ferrisTargets.get(id)
+      if (t) { run.spin = t.spin; run.omega = t.omega }
+    }
   }
-  swingTargets.clear(); seesawTargets.clear(); flyerTargets.clear(); dirty = true
+  swingTargets.clear(); seesawTargets.clear(); flyerTargets.clear(); ferrisTargets.clear(); dirty = true
 }
 
 export function swingsSeen(): SwingSeen[] {
@@ -203,6 +236,15 @@ export function starFlyersSeen(): StarFlyerSeen[] {
   return out
 }
 
+export function ferrisWheelsSeen(): FerrisSeen[] {
+  const out: FerrisSeen[] = []
+  for (const box of ferrisWheels) {
+    const run = ferrisRuns.get(box.id)
+    if (run) out.push({ box, run })
+  }
+  return out
+}
+
 export function joltMonkeyBars(id: string, strength = 1) {
   const j = monkeyJolts.get(id)
   if (j) j.amp = Math.min(1, Math.max(j.amp, strength))
@@ -229,6 +271,7 @@ export function pumpSwing(local: string, pump: number, weight: number) {
 const isAnySwingRider = (who: string) => {
   for (const r of swingRuns.values()) if (r.seats.some(s => s.rider === who)) return true
   for (const r of flyerRuns.values()) if (r.riders.includes(who)) return true
+  for (const r of ferrisRuns.values()) if (r.riders.includes(who)) return true
   return false
 }
 
@@ -302,6 +345,82 @@ export function getOffStarFlyer(local: string): { box: StarFlyerBox; pairIndex: 
     if (role === 'follower') {
       flyerLeftAt.set(seatKey(box.id, idx), clock)
       flyerLeaves.push([box.id, who])
+    }
+    return out
+  }
+  return null
+}
+
+/** Finds which Ferris wheel gondola seat a local player is currently riding (null if none). */
+export function ferrisRiddenBy(local: string): { box: FerrisBox; run: FerrisRun; seatIndex: number; cabinIndex: number; slot: 0 | 1; isPilot: boolean } | null {
+  const who = playgroundWho(local)
+  for (const box of ferrisWheels) {
+    const run = ferrisRuns.get(box.id)
+    if (!run) continue
+    const idx = run.riders.indexOf(who)
+    if (idx >= 0) {
+      return {
+        box,
+        run,
+        seatIndex: idx,
+        cabinIndex: Math.floor(idx / 2),
+        slot: (idx % 2) as 0 | 1,
+        isPilot: run.pilot === who,
+      }
+    }
+  }
+  return null
+}
+
+/** Sets a local rider's directional & boost input for the Ferris wheel they are riding. */
+export function inputFerris(local: string, input: FerrisRiderInput) {
+  ferrisInputs.set(playgroundWho(local), {
+    steer: Math.max(-1, Math.min(1, input.steer)),
+    climb: Math.max(-1, Math.min(1, input.climb)),
+    boost: !!input.boost,
+  })
+}
+
+/** Sits a local player onto a free double-seat gondola slot of a Ferris wheel. */
+export function getOnFerris(id: string, seatIndex: number, local: string) {
+  const run = ferrisRuns.get(id)
+  const who = playgroundWho(local)
+  if (!run || seatIndex < 0 || seatIndex >= run.riders.length) return
+  if (run.riders[seatIndex] || isAnySwingRider(who)) return
+  if (role === 'follower') {
+    if (!ferrisAsks.some(a => a[0] === id && a[2] === who)) ferrisAsks.push([id, seatIndex, who])
+    return
+  }
+  run.riders[seatIndex] = who
+  if (!run.pilot) run.pilot = who
+  dirty = true
+}
+
+/** Releases a local player from their Ferris wheel gondola; returns state at release for launch velocity. */
+export function getOffFerris(local: string): { box: FerrisBox; cabinIndex: number; slot: 0 | 1; spin: number; omega: number; rock: number; rockVel: number } | null {
+  const who = playgroundWho(local)
+  for (const box of ferrisWheels) {
+    const run = ferrisRuns.get(box.id)
+    if (!run) continue
+    const idx = run.riders.indexOf(who)
+    if (idx < 0) continue
+    const cabinIndex = Math.floor(idx / 2)
+    const out = {
+      box,
+      cabinIndex,
+      slot: (idx % 2) as 0 | 1,
+      spin: run.spin,
+      omega: run.omega,
+      rock: run.rock[cabinIndex] ?? 0,
+      rockVel: run.rockVel[cabinIndex] ?? 0,
+    }
+    run.riders[idx] = null
+    if (run.pilot === who) run.pilot = run.riders.find(Boolean) ?? null
+    ferrisInputs.delete(who)
+    dirty = true
+    if (role === 'follower') {
+      ferrisLeftAt.set(seatKey(box.id, idx), clock)
+      ferrisLeaves.push([box.id, who])
     }
     return out
   }
@@ -460,6 +579,57 @@ export function stepPlayground(dt: number, env: PlaygroundStepEnv): SeesawCatapu
     if (run.phase !== wasPhase) dirty = true
   }
 
+  // Step Ferris Wheels
+  for (const box of ferrisWheels) {
+    const run = ferrisRuns.get(box.id)
+    if (!run) continue
+    if (role !== 'follower' && env.present) {
+      let changed = false
+      for (let i = 0; i < run.riders.length; i++) {
+        const r = run.riders[i]
+        if (r && pidOf(r) !== myPid && !env.present(pidOf(r)!)) {
+          run.riders[i] = null; ferrisInputs.delete(r); changed = true
+        }
+      }
+      if (changed) {
+        if (run.pilot && !run.riders.includes(run.pilot)) run.pilot = run.riders.find(Boolean) ?? null
+        dirty = true
+      }
+    }
+    const geom = ferrisGeometry(box)
+    if (!movesFerris(box, run)) {
+      const t = ferrisTargets.get(box.id)
+      const prevOmega = run.omega
+      if (t) {
+        t.spin += t.omega * dt
+        run.spin += (t.spin - run.spin) * Math.min(1, dt * 14)
+        run.omega = t.omega
+      }
+      // Keep local pendulum sway animated smoothly on mirrors from wheel motion & local rider input
+      resizeFerrisRun(run, box.params.cabins)
+      const swingScale = Math.max(0, Math.min(1, box.params.cabinSwing / 100))
+      const alpha = dt > 0 ? (run.omega - prevOmega) / dt : 0
+      const gEff = 280 / Math.max(32, geom.hangLen)
+      for (let i = 0; i < box.params.cabins; i++) {
+        if (swingScale <= 0.001) { run.rock[i] = 0; run.rockVel[i] = 0; continue }
+        const theta = run.spin + (i / Math.max(1, box.params.cabins)) * Math.PI * 2 + Math.PI / 2
+        const axPin = -geom.wheelR * Math.sin(theta) * alpha - geom.wheelR * Math.cos(theta) * run.omega * run.omega
+        let drive = (axPin / Math.max(90, geom.hangLen * 11)) * swingScale
+        for (const slot of [0, 1]) {
+          const w = run.riders[i * 2 + slot]
+          const inp = w ? ferrisInputs.get(w) : undefined
+          if (inp && inp.steer !== 0) drive += inp.steer * 1.65 * swingScale
+        }
+        run.rockVel[i] = (run.rockVel[i] + (-gEff * Math.sin(run.rock[i]) + drive) * dt) * Math.exp(-dt * (2.6 - swingScale * 0.9))
+        run.rock[i] = Math.max(-0.68, Math.min(0.68, run.rock[i] + run.rockVel[i] * dt))
+      }
+      continue
+    }
+    const wasPhase = run.phase
+    ferrisStep(run, box.params, geom, dt, ferrisInputs)
+    if (run.phase !== wasPhase) dirty = true
+  }
+
   return catapults
 }
 
@@ -477,6 +647,12 @@ export type NetFlyerAsk = [string, number, string]
 export type NetFlyerLeave = [string, string]
 // Follower rider influence in auto modes: [who, steer, boost(0|1)]
 export type NetFlyerInput = [string, number, number]
+// Ferris Wheel: [id, phaseIdx, spin*1000, omega*100, traveled*1000, timer*10, pilot, ridersCsv]
+export type NetFerris = [string, number, number, number, number, number, string, string]
+export type NetFerrisAsk = [string, number, string]
+export type NetFerrisLeave = [string, string]
+// Follower rider influence in auto modes: [who, steer, climb, boost(0|1)]
+export type NetFerrisInput = [string, number, number, number]
 export type NetPlaygroundMsg = {
   sw?: NetSwingSeat[]
   ss?: NetSeesaw[]
@@ -485,22 +661,29 @@ export type NetPlaygroundMsg = {
   fu?: NetFlyerAsk[]
   fl?: NetFlyerLeave[]
   fi?: NetFlyerInput[]
+  fw?: NetFerris[]
+  fwu?: NetFerrisAsk[]
+  fwl?: NetFerrisLeave[]
+  fwi?: NetFerrisInput[]
 }
 
 export const NET_PLAYGROUND_MAX = 48
 const WHO = /^-?\d{1,6}:p\d{1,2}$/
 
 export function playgroundNetOut(): NetPlaygroundMsg | null {
-  if (role === 'local' || (!swings.length && !seesaws.length && !flyers.length)) return null
+  if (role === 'local' || (!swings.length && !seesaws.length && !flyers.length && !ferrisWheels.length)) return null
   const msg: NetPlaygroundMsg = {}
   if (asks.length) { msg.u = asks.slice(0, 16); asks = [] }
   if (flyerAsks.length) { msg.fu = flyerAsks.slice(0, 16); flyerAsks = [] }
   if (flyerLeaves.length) { msg.fl = flyerLeaves.slice(0, 16); flyerLeaves = [] }
+  if (ferrisAsks.length) { msg.fwu = ferrisAsks.slice(0, 16); ferrisAsks = [] }
+  if (ferrisLeaves.length) { msg.fwl = ferrisLeaves.slice(0, 16); ferrisLeaves = [] }
 
   const active =
     [...swingRuns.values()].some(r => r.seats.some(s => Math.abs(s.omega) > 0.02 || s.rider !== null)) ||
     [...seesawRuns.values()].some(r => Math.abs(r.omega) > 0.02) ||
-    [...flyerRuns.values()].some(r => Math.abs(r.omega) > 0.02 || r.height > 0.002 || r.phase !== 'idle' || r.riders.some(Boolean))
+    [...flyerRuns.values()].some(r => Math.abs(r.omega) > 0.02 || r.height > 0.002 || r.phase !== 'idle' || r.riders.some(Boolean)) ||
+    [...ferrisRuns.values()].some(r => Math.abs(r.omega) > 0.01 || r.phase !== 'idle' || r.riders.some(Boolean))
 
   const packSeat = (id: string, i: number, s: SwingSeatRun): NetSwingSeat => [
     id, i, Math.round(s.angle * 1000), Math.round(s.omega * 100), s.rider ?? '', s.face,
@@ -512,6 +695,16 @@ export function playgroundNetOut(): NetPlaygroundMsg | null {
     Math.round(r.spin * 1000),
     Math.round(r.omega * 100),
     Math.round(r.flare * 1000),
+    Math.round(r.timer * 10),
+    r.pilot ?? '',
+    r.riders.map(x => x ?? '').join(','),
+  ]
+  const packFerris = (id: string, r: FerrisRun): NetFerris => [
+    id,
+    Math.max(0, FERRIS_PHASES.indexOf(r.phase)),
+    Math.round(r.spin * 1000),
+    Math.round(r.omega * 100),
+    Math.round(r.traveled * 1000),
     Math.round(r.timer * 10),
     r.pilot ?? '',
     r.riders.map(x => x ?? '').join(','),
@@ -538,9 +731,16 @@ export function playgroundNetOut(): NetPlaygroundMsg | null {
       const r = flyerRuns.get(b.id)
       if (r) sf.push(packFlyer(b.id, r))
     }
+    const fw: NetFerris[] = []
+    for (const b of ferrisWheels) {
+      if (fw.length >= 16) break
+      const r = ferrisRuns.get(b.id)
+      if (r) fw.push(packFerris(b.id, r))
+    }
     if (sw.length) msg.sw = sw
     if (ss.length) msg.ss = ss
     if (sf.length) msg.sf = sf
+    if (fw.length) msg.fw = fw
   }
 
   if (role === 'follower') {
@@ -576,10 +776,30 @@ export function playgroundNetOut(): NetPlaygroundMsg | null {
     }
     if (myFlyers.length && (dirty || active || sinceSync >= 1)) msg.sf = myFlyers
     if (myInf.length) msg.fi = myInf
+
+    // Manual Ferris Wheels piloted by a player of this browser + auto-mode rider influence
+    const myFerris: NetFerris[] = []
+    const myFerrisInf: NetFerrisInput[] = []
+    for (const b of ferrisWheels) {
+      const r = ferrisRuns.get(b.id)
+      if (!r) continue
+      if (b.params.mode === 'manual' && pidOf(r.pilot) === myPid) {
+        myFerris.push(packFerris(b.id, r))
+      } else if (b.params.mode !== 'manual') {
+        for (const rider of r.riders) {
+          if (rider && pidOf(rider) === myPid) {
+            const inp = ferrisInputs.get(rider)
+            myFerrisInf.push([rider, Math.round(inp?.steer ?? 0), Math.round(inp?.climb ?? 0), inp?.boost ? 1 : 0])
+          }
+        }
+      }
+    }
+    if (myFerris.length && (dirty || active || sinceSync >= 1)) msg.fw = myFerris
+    if (myFerrisInf.length) msg.fwi = myFerrisInf
   }
 
-  if (msg.sw || msg.ss || msg.sf) { dirty = false; sinceSync = 0 }
-  return msg.sw || msg.ss || msg.u || msg.sf || msg.fu || msg.fl || msg.fi ? msg : null
+  if (msg.sw || msg.ss || msg.sf || msg.fw) { dirty = false; sinceSync = 0 }
+  return msg.sw || msg.ss || msg.u || msg.sf || msg.fu || msg.fl || msg.fi || msg.fw || msg.fwu || msg.fwl || msg.fwi ? msg : null
 }
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -727,6 +947,88 @@ export function receivePlaygroundNet(from: number, raw: unknown, fromOwner: bool
       run.phase = phase; run.omega = omega; run.timer = timer
       if (!flyerTargets.has(e[0])) { run.height = height; run.spin = spin; run.flare = flare }
       flyerTargets.set(e[0], { height, spin, omega, flare })
+    }
+  }
+
+  // Ferris Wheel boarding asks, dismounts and rider influence inputs (follower -> owner)
+  if (role === 'owner') {
+    if (Array.isArray(m.fwu)) {
+      for (const a of m.fwu.slice(0, 16)) {
+        if (!Array.isArray(a) || typeof a[0] !== 'string' || !num(a[1]) || typeof a[2] !== 'string' || !WHO.test(a[2]) || pidOf(a[2]) !== from) continue
+        const run = ferrisRuns.get(a[0]), idx = Math.floor(a[1])
+        if (!run || idx < 0 || idx >= run.riders.length) continue
+        if (!run.riders[idx] && !isAnySwingRider(a[2])) {
+          run.riders[idx] = a[2]
+          if (!run.pilot) run.pilot = a[2]
+          dirty = true
+        }
+      }
+    }
+    if (Array.isArray(m.fwl)) {
+      for (const lv of m.fwl.slice(0, 16)) {
+        if (!Array.isArray(lv) || typeof lv[0] !== 'string' || typeof lv[1] !== 'string' || !WHO.test(lv[1]) || pidOf(lv[1]) !== from) continue
+        const run = ferrisRuns.get(lv[0])
+        if (!run) continue
+        const idx = run.riders.indexOf(lv[1])
+        if (idx >= 0) {
+          run.riders[idx] = null
+          if (run.pilot === lv[1]) run.pilot = run.riders.find(Boolean) ?? null
+          ferrisInputs.delete(lv[1])
+          dirty = true
+        }
+      }
+    }
+    if (Array.isArray(m.fwi)) {
+      for (const inp of m.fwi.slice(0, 16)) {
+        if (!Array.isArray(inp) || typeof inp[0] !== 'string' || !WHO.test(inp[0]) || pidOf(inp[0]) !== from || !num(inp[1]) || !num(inp[2])) continue
+        ferrisInputs.set(inp[0], {
+          steer: Math.max(-1, Math.min(1, inp[1])),
+          climb: Math.max(-1, Math.min(1, inp[2])),
+          boost: !!inp[3],
+        })
+      }
+    }
+  }
+
+  // Ferris Wheel state sync
+  if (Array.isArray(m.fw)) {
+    for (const e of m.fw.slice(0, 16)) {
+      if (!Array.isArray(e) || typeof e[0] !== 'string' || !num(e[1]) || !num(e[2]) || !num(e[3]) || !num(e[4]) || !num(e[5]) || typeof e[6] !== 'string' || typeof e[7] !== 'string') continue
+      const box = ferrisWheels.find(f => f.id === e[0])
+      const run = ferrisRuns.get(e[0])
+      if (!box || !run) continue
+      const phase: FerrisPhase = FERRIS_PHASES[e[1]] ?? 'idle'
+      const spin = Math.max(-1e5, Math.min(1e5, e[2] / 1000))
+      const omega = Math.max(-20, Math.min(20, e[3] / 100))
+      const traveled = Math.max(0, Math.min(1e5, e[4] / 1000))
+      const timer = Math.max(0, Math.min(120, e[5] / 10))
+      const pilot = e[6] && WHO.test(e[6]) ? e[6] : null
+      const rawRiders = e[7].split(',')
+
+      if (role === 'owner') {
+        if (box.params.mode !== 'manual' || pidOf(run.pilot) !== from) continue
+        run.phase = phase; run.omega = omega; run.traveled = traveled; run.timer = timer; dirty = true
+        ferrisTargets.set(e[0], { spin, omega })
+        continue
+      }
+      if (!fromOwner) continue
+      for (let i = 0; i < run.riders.length; i++) {
+        const r = rawRiders[i] && WHO.test(rawRiders[i]) ? rawRiders[i] : null
+        const k = seatKey(e[0], i)
+        if (pidOf(r) === myPid && ferrisLeftAt.has(k) && clock - ferrisLeftAt.get(k)! < 1.5) {
+          run.riders[i] = null
+        } else {
+          run.riders[i] = r
+        }
+      }
+      run.pilot = pilot && run.riders.includes(pilot) ? pilot : (run.riders.find(Boolean) ?? null)
+      if (movesFerris(box, run)) {
+        ferrisTargets.delete(e[0])
+        continue
+      }
+      run.phase = phase; run.omega = omega; run.traveled = traveled; run.timer = timer
+      if (!ferrisTargets.has(e[0])) run.spin = spin
+      ferrisTargets.set(e[0], { spin, omega })
     }
   }
 }

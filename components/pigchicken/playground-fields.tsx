@@ -13,6 +13,10 @@ import {
   STARFLYER_DEFAULTS, STARFLYER_MODES, STARFLYER_RANGES, STARFLYER_THEMES,
   type StarFlyerMode, type StarFlyerNumber, type StarFlyerParams, type StarFlyerTheme,
 } from "@/lib/pigchicken/starflyer"
+import {
+  FERRIS_DEFAULTS, FERRIS_MODES, FERRIS_RANGES, FERRIS_THEMES,
+  type FerrisMode, type FerrisNumber, type FerrisParams, type FerrisTheme,
+} from "@/lib/pigchicken/ferriswheel"
 import { useT } from "@/lib/i18n"
 
 const SELECT = "h-9 rounded-md border border-white/15 bg-[#0b110e] px-2"
@@ -289,6 +293,104 @@ export function StarFlyerThumb() {
       <rect x="29" y="32" width="5" height="3" rx="1" fill="#b92230" />
       <rect x="37" y="30" width="5" height="3" rx="1" fill="#b92230" />
       <rect x="10" y="45" width="24" height="5" rx="1" fill="#a81c28" stroke="#f2c14e" strokeWidth="1" />
+    </svg>
+  )
+}
+
+export function FerrisFields({
+  ferris, onChange, onEnd,
+}: {
+  ferris: FerrisParams
+  onChange: (ferris: FerrisParams, step?: string) => void
+  onEnd?: () => void
+}) {
+  const t = useT()
+  const range = (k: FerrisNumber, label: string, hint: string, fmt: (v: number) => string) => {
+    const r = FERRIS_RANGES[k], v = ferris[k]
+    return (
+      <PatioRange
+        key={k}
+        label={label}
+        hint={hint}
+        min={r.min}
+        max={r.max}
+        step={r.step}
+        value={v}
+        display={fmt(v)}
+        changed={v !== FERRIS_DEFAULTS[k]}
+        onEnd={onEnd}
+        onReset={() => onChange({ ...ferris, [k]: FERRIS_DEFAULTS[k] })}
+        onChange={x => onChange({ ...ferris, [k]: x }, `ferris-${k}`)}
+      />
+    )
+  }
+  return (
+    <div className="grid gap-field">
+      <label className="grid gap-1">
+        <span>{t("Modo")}</span>
+        <StepSelect
+          aria-label={t("Modo")}
+          value={ferris.mode}
+          onChange={e => onChange({ ...ferris, mode: e.target.value as FerrisMode })}
+          className={SELECT}
+        >
+          {(Object.keys(FERRIS_MODES) as FerrisMode[]).map(k => (
+            <option key={k} value={k}>{t(FERRIS_MODES[k])}</option>
+          ))}
+        </StepSelect>
+      </label>
+      <label className="grid gap-1">
+        <span>{t("Tema")}</span>
+        <StepSelect
+          aria-label={t("Tema")}
+          value={ferris.theme}
+          onChange={e => onChange({ ...ferris, theme: e.target.value as FerrisTheme })}
+          className={SELECT}
+        >
+          {(Object.keys(FERRIS_THEMES) as FerrisTheme[]).map(k => (
+            <option key={k} value={k}>{t(FERRIS_THEMES[k])}</option>
+          ))}
+        </StepSelect>
+      </label>
+      {range("cabins", t("Cabines duplas"), t("Quantidade de cabines suspensas ao redor da roda (2 lugares cada)."), v => `${v} (${v * 2})`)}
+      {range("spinSpeed", t("Velocidade do giro"), t("Velocidade angular da roda (no Manual, Shift acelera 2×)."), v => `${v} °/s`)}
+      {ferris.mode === "auto" && range("turns", t("Voltas por ciclo"), t("Quantas voltas completas a roda dá antes de estacionar na base."), v => `${v}`)}
+      {ferris.mode === "auto" && range("boardDelay", t("Espera de embarque"), t("Segundos aguardando mais jogadores após o primeiro sentar."), v => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`)}
+      {ferris.mode !== "manual" && range("riderInfluence", t("Influência dos passageiros"), t("Percentual de aceleração/freio que cada passageiro exerce no giro."), v => `${v}%`)}
+      {ferris.mode === "manual" && range("manualResponse", t("Resposta manual"), t("Quão rápida ou brusca é a aceleração, frenagem e inversão de sentido no modo Manual."), v => `${v}%`)}
+      {range("cabinSwing", t("Balanço das cabines"), t("Quanto as cabines penduram e balançam com o movimento da roda e dos passageiros."), v => `${v}%`)}
+      <div className="mt-1 border-t border-white/10 pt-2 text-[11px] font-medium uppercase tracking-wider text-white/55">
+        {t("Câmera no brinquedo")}
+      </div>
+      {range("cameraZoomOut", t("Zoom-out na altura"), t("Quanto a câmera afasta suavemente conforme a cabine sobe ao topo."), v => `${v}%`)}
+      {range("cameraFollowCabin", t("Acompanhar a cabine"), t("0% mantém a câmera centrada na roda; 100% acompanha todo o movimento lateral."), v => `${v}%`)}
+      {range("cameraLookDown", t("Vista panorâmica"), t("Desloca a câmera para baixo no topo para mostrar mais do Pátio lá embaixo."), v => `${v} px`)}
+      {range("cameraSmooth", t("Suavidade da câmera"), t("Tempo de transição do efeito de câmera ao subir, descer ou sair."), v => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`)}
+    </div>
+  )
+}
+
+export function FerrisThumb() {
+  const spokes = 8
+  const cx = 24, cy = 22, r = 16
+  return (
+    <svg aria-hidden="true" viewBox="0 0 48 52" className="h-10 w-10">
+      <line x1={cx} y1={cy} x2={10} y2={48} stroke="#f3efe6" strokeWidth="2.4" strokeLinecap="round" />
+      <line x1={cx} y1={cy} x2={38} y2={48} stroke="#f3efe6" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke="#f3efe6" strokeWidth="2" />
+      <circle cx={cx} cy={cy} r={r * 0.78} fill="none" stroke="#f2c14e" strokeWidth="0.9" />
+      {Array.from({ length: spokes }, (_, i) => {
+        const a = (i / spokes) * Math.PI * 2
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r
+        return (
+          <g key={i}>
+            <line x1={cx} y1={cy} x2={x} y2={y} stroke="#d8d2c6" strokeWidth="1" />
+            <rect x={x - 2.3} y={y + 0.5} width="4.6" height="3.6" rx="1" fill={i % 2 === 0 ? "#b92230" : "#1f6a4a"} stroke="#f5cb5c" strokeWidth="0.6" />
+          </g>
+        )
+      })}
+      <circle cx={cx} cy={cy} r="3.2" fill="#a81c28" stroke="#f2c14e" strokeWidth="1" />
+      <rect x="13" y="45" width="22" height="4.5" rx="1" fill="#a81c28" stroke="#f2c14e" strokeWidth="0.9" />
     </svg>
   )
 }
