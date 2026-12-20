@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.36.0',
     date: '20/12/2026',
-    title: 'Roda-gigante no Parquinho, drones gravados e ritmos de bateristas reais',
+    title: 'Roda-gigante no Parquinho, Trombone de vara, drones gravados, ritmos de bateristas reais e editor de bots',
     groups: [
       { title: 'Globo · Portal', items: [
         'Na seleção de personagem, trocar de classe não fecha mais as raças e os diagramas: a fileira de raças troca na hora, o painel não muda de tamanho, e nos diagramas só as categorias deslizam até os valores da nova classe.',
@@ -29,6 +29,13 @@ const RECENT = [
         'O bot musical não toca mais notas do nada: só começa uma frase quando vê um inimigo dentro do raio do nível dele, depois do tempo de reação do nível, e para quando o inimigo some. A opção Musical toca sem inimigo, no editor, traz de volta o jeito antigo.',
         'A mira dos bots não aparece mais na tela (o editor tem Mostrar a mira dos bots para quem quiser vê-la).',
         'Os bots demoram 20% mais para sair atrás do dono quando ele se afasta, em todos os níveis.',
+      ] },
+      { title: 'Pátio · Trombone', items: [
+        'Novos instrumentos Trombone e Trombone baixo, com som gravado: a altura da mira escolhe a parcial (as sete notas de lábio, do pedal embaixo à 8ª em cima) e a distância estica a vara pelas sete posições, que aparecem como faixas e marcas no leque.',
+        'A vara chega à posição com um pequeno atraso e desliza entre as notas: devagar ela faz glissando, rápido ela articula a nota nova, e o Encaixe puxa a vara parada para a afinação. Soltar a nota com a vara indo para fora faz uma caída; voltando, um doit. Trocar só de parcial na mesma posição faz um salto de lábio.',
+        'Correr aperta o gatilho em Fá (encurta a vara e desce uma quarta); no Trombone baixo, Correr agachado soma a segunda válvula. A parcial mais grave é o pedal, com tiro maior e mais empurrão, só até a 4ª posição.',
+        'No Trombone, Agachar fecha o desentupidor sobre a campana e abafa o som; levantar abre de novo (o “uá”). Na mira, anéis marcam as posições alternativas da mesma nota. A estocada empurra a vara inteira para fora. Zerar a vida (virar Filhote) segurando um trombone toca o “uá-uá-uá-uáaa”.',
+        'Novo Pátio de exemplo Coreto dos trombones, em Destaques, com os dois trombones num coreto e alvos no gramado; a Sala de armas e instrumentos ganhou os dois na estante dos metais. O inventário passa a caber 48 itens.',
       ] },
       { title: 'Pátio · Pássaros', items: [
         'Os cantos reais do Guia de pássaros, das almas e dos pássaros no Pátio receberam redução de ruído e compressão suave para destacar o canto.',

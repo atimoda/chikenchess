@@ -34,6 +34,8 @@ const STYLES: Partial<Record<ItemId, { style: NoteStyle; color: string }>> = {
   iberian: { style: 'dots', color: NOTE_CYAN },
   elgar: { style: 'dots', color: NOTE_CYAN },
   cimbasso: { style: 'dots', color: NOTE_CYAN },
+  trombone: { style: 'dots', color: NOTE_CYAN },
+  basstrombone: { style: 'dots', color: NOTE_CYAN },
   vuvuzela: { style: 'dots', color: NOTE_CYAN },
   cardsBlue: { style: 'cards', color: '#7fb2ff' },
   cardsRed: { style: 'cards', color: '#ff6f86' },

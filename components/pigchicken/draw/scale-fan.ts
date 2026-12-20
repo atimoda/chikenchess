@@ -19,6 +19,8 @@ import { MarimbulaScale, TINE_BASE, type MarimbulaTine } from "@/lib/pigchicken/
 import { RegistersScale, type RegisterLayout, type RegisterShape } from "@/lib/pigchicken/instrument-scales"
 import { HARMONICA_HOLES, HarmonicaScale, type HarmonicaLayout } from "@/lib/pigchicken/instrument-scales"
 import { DidgeScale, type DidgeLayout } from "@/lib/pigchicken/instrument-scales"
+import { SlideScale } from "@/lib/pigchicken/instrument-scales"
+import { SLIDE_SHAPE, alternatePositions, nearestTarget, reachOfSlide, slideBandAt, slideBandEdges, slidePitch, slideTargets, snapPitch, type SlideLayout, type SlideShape } from "@/lib/pigchicken/trombone"
 import { HarpejjiScale, LETTERS, type HarpejjiLayout } from "@/lib/pigchicken/instrument-scales"
 import { GuitarScale, type GuitarLayout } from "@/lib/pigchicken/instrument-scales"
 import { sideAngle, stringSpan, tuningNow } from "@/lib/pigchicken/guitar"
@@ -80,6 +82,7 @@ export function drawScaleFan(ctx: CanvasRenderingContext2D, combat: Combat, cx: 
   }
   drawScaleShape(ctx, chart, combat.music, {
     ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), aim, reach: combat.aimReach, free: combat.aimFree, chord: d.pellets, snap, marks, fade, unit: scale, rungs: d.instrument && d.gliss,
+    slide: combat.slide ? { ...SLIDE_SHAPE, x: combat.slide.x, valve: combat.slide.valve, snap: d.slideSnap / 100, fixed: d.slideBb } : undefined,
     hands: chart instanceof StringsScale ? combat.stringHands.flatMap(h => h ? [chart.touch(h.angle, h.r)] : []) : undefined,
     stringAge: i => combat.stringAge(i),
   }, cx, cy, SCALE_FAN_R * size * scale, alpha, lines, alphaOn)
@@ -104,6 +107,7 @@ export type ScaleDraw = {
   tuning?: number // the Violão's Afinação (lib/pigchicken/guitar.ts)
   snap?: boolean // Notas cromáticas off: the cells outside the zone's scale play the nearest note in it (they step back)
   marks?: boolean // Notas da escala ressaltadas (with Notas cromáticas on): false draws the zone's notes like the others
+  slide?: SlideShape // the Vara's slide now (where it is, the valves held, the Encaixe, Si♭ fixo: lib/pigchicken/trombone.ts)
 }
 
 /**
@@ -132,6 +136,11 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   if (chart instanceof RegistersScale) {
     const lay = chart.layout(music, { octave: q.octave, registers: q.registers })
     drawRegisters(ctx, chart, lay, music, aim, q.reach, cx, cy, rOut, alpha, lines, alphaOn, q.unit ?? 1)
+    return
+  }
+  if (chart instanceof SlideScale) {
+    const sh = q.slide ?? SLIDE_SHAPE
+    drawSlide(ctx, chart.layout(music, { octave: q.octave, slide: sh }), music, sh, aim, !!q.snap, cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof HarmonicaScale) {
@@ -588,6 +597,72 @@ function drawRegisters(ctx: CanvasRenderingContext2D, chart: RegistersScale, lay
       const r = radius(k)
       for (const side of [true, false]) { const a0 = angle(-1, side), a1 = angle(1, side); ctx.beginPath(); ctx.arc(cx, cy, r, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke() }
     }
+  }
+  ctx.restore()
+}
+
+// The Vara: the partials as bands of a leque (the pedal pointing down, the 8th partial up, on both sides), the slide
+// along each from her (the 1st position) to the edge (the 7th), its positions marked where the slide plays them
+// (spreading out toward the 7th like the real ones): in the note's degree colour where the note is in tune (the
+// zone's scale's; every semitone with Notas cromáticas), a dim dot where it is not. The band she aims at is lit and
+// its notes written on the side she aims at; a white line across it is where the slide is now, and the other places
+// that play the same note (the alternate positions) show as rings on the other bands.
+function drawSlide(ctx: CanvasRenderingContext2D, lay: SlideLayout, music: Conductor, sh: SlideShape, aim: number | null, snap: boolean, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number) {
+  const n = lay.bands.length
+  if (!n) return
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
+  const right = aim === null || Math.cos(aim) >= 0
+  const lit = aim === null ? -1 : slideBandAt(aim, n)
+  const rAt = (x: number) => reachOfSlide(x) * rOut, r0 = rAt(0)
+  const font = Math.max(8, Math.min(13, rOut * 0.06))
+  const color = (m: number) => DEGREE_COLORS[music.degreeOf(m) % DEGREE_COLORS.length]
+  ctx.save()
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  let playing: number | null = null
+  lay.bands.forEach((b, k) => {
+    const [lo, hi] = slideBandEdges(k, n), on = k === lit, r1 = rAt(b.reach)
+    const keep = new Set(slideTargets(b, music.zone, snap))
+    for (const side of [true, false]) {
+      const a0 = angle(lo, side), a1 = angle(hi, side), s0 = Math.min(a0, a1), s1 = Math.max(a0, a1)
+      ctx.beginPath(); ctx.arc(cx, cy, r1, s0, s1); ctx.arc(cx, cy, r0, s1, s0, true); ctx.closePath()
+      ctx.fillStyle = hexA(color(b.open), on ? alphaOn * 0.32 : alpha * 0.08)
+      ctx.fill()
+      if (lines > 0) { ctx.strokeStyle = hexA(color(b.open), alpha * 0.35 * lines); ctx.lineWidth = 1; ctx.stroke() }
+      // the positions: a tick across the band where the note is in tune, a dot where it is not
+      const am = angle((lo + hi) / 2, side), half = Math.abs(a1 - a0) * 0.32
+      for (const m of b.marks) {
+        const r = rAt(m.at), inKey = keep.has(m.midi)
+        if (inKey) {
+          ctx.strokeStyle = hexA(color(m.midi), (on ? alphaOn : alpha) * (on ? 0.95 : 0.55))
+          ctx.lineWidth = on ? 2.4 : 1.6
+          ctx.beginPath(); ctx.arc(cx, cy, r, am - half, am + half); ctx.stroke()
+        } else {
+          ctx.fillStyle = hexA("#ffffff", alpha * 0.18)
+          ctx.beginPath(); ctx.arc(cx + Math.cos(am) * r, cy + Math.sin(am) * r, 1.6, 0, Math.PI * 2); ctx.fill()
+        }
+        if (on && side === right && inKey) {
+          const px = cx + Math.cos(am) * r, py = cy + Math.sin(am) * r
+          ctx.fillStyle = color(m.midi); ctx.globalAlpha = alphaOn
+          ctx.font = `${Math.round(font)}px monospace`
+          ctx.fillText(noteName(m.midi), px + Math.cos(am + Math.PI / 2) * font * (side ? 1 : -1) * 0.2, py - font * 0.9)
+          ctx.globalAlpha = 1
+        }
+      }
+      // where the slide is now, across the band she aims at
+      if (on) {
+        const r = rAt(Math.min(b.reach, sh.x))
+        ctx.strokeStyle = hexA("#ffffff", alphaOn * 0.9); ctx.lineWidth = 2
+        ctx.beginPath(); ctx.arc(cx, cy, r, s0, s1); ctx.stroke()
+        if (side === right) playing = nearestTarget(snapPitch(slidePitch(b, sh.x, lay.valve), [...keep], sh.snap, 0), [...keep])
+      }
+    }
+  })
+  // the same note on the other bands (the alternate positions)
+  if (playing !== null && lit >= 0) for (const alt of alternatePositions(lay, playing, lit)) {
+    const [lo, hi] = slideBandEdges(alt.band, n), am = angle((lo + hi) / 2, right), r = rAt(alt.at)
+    ctx.strokeStyle = hexA(color(playing), alphaOn * 0.8); ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.arc(cx + Math.cos(am) * r, cy + Math.sin(am) * r, Math.max(3, font * 0.4), 0, Math.PI * 2); ctx.stroke()
   }
   ctx.restore()
 }

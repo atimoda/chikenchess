@@ -207,8 +207,8 @@ test('Notas cromáticas: a number of every instrument a stance can change; the P
   assert.ok(STANCE_PARAMS.includes('chromatic'))
   const m = ITEM_PARAM_META.find(x => x.key === 'chromatic')
   assert.deepEqual([m.min, m.max, m.step, m.group], [0, 1, 1, 'Música'])
-  // every other instrument plays all its notes, as before
-  for (const id of INSTRUMENT_IDS) assert.equal(DEFAULT_ITEMS[id].chromatic, 1, id)
+  // every other instrument plays all its notes, as before (the trombones' slide is pulled to the zone's notes: the Encaixe)
+  for (const id of INSTRUMENT_IDS) assert.equal(DEFAULT_ITEMS[id].chromatic, id === 'trombone' || id === 'basstrombone' ? 0 : 1, id)
   const p = DEFAULT_ITEMS.grandpiano
   assert.equal(p.chromatic, 0)
   assert.deepEqual(p.stances.brood.set, [{ key: 'chromatic', value: 1 }])

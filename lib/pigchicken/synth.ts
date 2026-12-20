@@ -17,11 +17,11 @@ import { buildHandSynth } from './hand-synth-voice'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'didgeToot' | 'didgeBark' | 'harpejji' | 'handSynth' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'trombone' | 'bassTrombone' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'didgeToot' | 'didgeBark' | 'harpejji' | 'handSynth' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
   hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'),
-  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'), harmonica: msg('Harmônica'), harpejji: msg('Harpejji'),
+  tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), trombone: msg('Trombone'), bassTrombone: msg('Trombone baixo'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'), harmonica: msg('Harmônica'), harpejji: msg('Harpejji'),
   didgeridoo: msg('Didgeridoo'), didgeToot: msg('Didgeridoo (toot)'), didgeBark: msg('Didgeridoo (latido)'), handSynth: msg('Synth'),
   pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
 }
@@ -204,7 +204,13 @@ export const HELD_VOLUME_MAX = 8
 // the level each voice was made with: 30% (it came out too loud)
 const WIND_AIR = 0.3
 // setMouth: the mouth over a held drone (the Didgeridoo's voices only: lib/pigchicken/drone-mouth.ts)
-export type Held = { setPitch: (midi: number) => void; setVolume?: (v: number) => void; setMouth?: (m: Mouth) => void; setPatch?: (p: SynthPatch) => void; stop: (fade?: number) => void }
+// setPitch: `secs` how long the pitch takes to get there (0.06 s when missing; the trombone's fall takes longer)
+// setMute: the plunger mute over the bell, 0 open … 1 shut (the trombones' voices only: MUTED_VOICES)
+export type Held = { setPitch: (midi: number, secs?: number) => void; setVolume?: (v: number) => void; setMouth?: (m: Mouth) => void; setPatch?: (p: SynthPatch) => void; setMute?: (m: number) => void; stop: (fade?: number) => void }
+// the voices with a plunger mute (the Trombone de vara's Surdina desentupidor)
+export const MUTED_VOICES: ReadonlySet<VoiceId> = new Set<VoiceId>(['trombone', 'bassTrombone'])
+/** The mute's low-pass for how shut it is (0 open … 1 shut): its cutoff (Hz) and resonance (the “uá” as it opens). */
+export const muteFilter = (m: number) => { const k = Math.max(0, Math.min(1, m)); return { hz: 9000 * (650 / 9000) ** k, q: 0.7 + 5 * k } }
 
 // plays one note; `at` is a delay in seconds (to land on the grid), `dur` how long it is held; `fade` (seconds)
 // adds a gentle fade-in on top of the voice's own attack, so even plucked voices start without a click; `legato`: the
@@ -231,7 +237,9 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   const out = a.createGain()
   // a held note's loudness on top of its envelope (setVolume: the aim's distance on the violin's beam)
   const level = a.createGain()
-  out.connect(level)
+  // (the trombones' plunger mute between the voice and its loudness: setMute)
+  const mute = MUTED_VOICES.has(voice) ? a.createBiquadFilter() : null
+  if (mute) { mute.type = 'lowpass'; const mf = muteFilter(0); mute.frequency.value = mf.hz; mute.Q.value = mf.q; out.connect(mute); mute.connect(level) } else out.connect(level)
   const fade = Math.max(opts.legato ? LEGATO_FADE : 0, opts.fade ?? 0)
   if (fade > 0) {
     const fg = a.createGain(); fg.gain.setValueAtTime(0, t); fg.gain.linearRampToValueAtTime(1, t + fade)
@@ -364,8 +372,10 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
     // a sine on the fundamental (the tuba's weight), the note scooping up into tune, a low-pass that opens with the
     // lips' buzz at the attack and settles, and a body: the Tuba em Dó dark and round, the Tuba em Mi♭ a little
     // brighter, the Cimbasso's narrow bore and forward bell bright and edgy (a strong body in the upper mids)
-    case 'tubaC': case 'tubaEb': case 'cimbasso': {
-      const edge = voice === 'cimbasso' ? 1 : voice === 'tubaEb' ? 0.45 : 0.2, bright = edge * (0.5 + 0.5 * vel)
+    // the trombones (the reserve of their recordings) on the same lips and tube, brighter: the tenor sings, the bass
+    // tears like the Cimbasso
+    case 'tubaC': case 'tubaEb': case 'cimbasso': case 'trombone': case 'bassTrombone': {
+      const edge = voice === 'cimbasso' || voice === 'bassTrombone' ? 1 : voice === 'trombone' ? 0.8 : voice === 'tubaEb' ? 0.45 : 0.2, bright = edge * (0.5 + 0.5 * vel)
       const o1 = osc(a, 'sawtooth', f * 0.96, t), o2 = osc(a, 'sawtooth', f * 1.002 * 0.96, t), o3 = osc(a, 'sine', f * 0.96, t)
       for (const [o, r] of [[o1, 1], [o2, 1.002], [o3, 1]] as const) { o.frequency.exponentialRampToValueAtTime(f * r, t + 0.07); track(o.frequency, r) }
       const g3 = a.createGain(); g3.gain.value = 1.2 - 0.6 * edge
@@ -729,10 +739,11 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   const v: Live = { end, kill }
   admit(a, v)
   return {
-    setPitch(m: number) {
+    setPitch(m: number, secs = 0.06) {
       const now = a.currentTime, nf = midiHz(m)
-      freqs.forEach((p, i) => { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.exponentialRampToValueAtTime(nf * ratios[i], now + 0.06) })
+      freqs.forEach((p, i) => { p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.exponentialRampToValueAtTime(nf * ratios[i], now + Math.max(0.01, secs)) })
     },
+    ...(mute ? { setMute: (x: number) => { const mf = muteFilter(x), now = a.currentTime; mute.frequency.setTargetAtTime(mf.hz, now, 0.02); mute.Q.setTargetAtTime(mf.q, now, 0.02) } } : null),
     setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(HELD_VOLUME_MAX, x)), a.currentTime, 0.03) },
     setMouth,
     ...(patchTo ? { setPatch: (p: SynthPatch) => patchTo!(p, a.currentTime) } : null),

@@ -69,3 +69,8 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 - Nas escalas Harpejji e Violão a Ligadura só emenda notas da **mesma corda** (mudar de traste/degrau); outra corda é um toque novo, com ataque.
 - As duas metades de cada casa (16/12) saíram em 19/12, no Harpejji e no Violão: cada casa é uma nota. Com as Notas cromáticas desligadas, a nota da casa é a da escala da zona mais próxima.
 - **Tremolo (19/12):** com a nota segurada, mover a mira de lado atravessando a corda dobra a nota para cima (na direção da corda mais aguda) ou para baixo (na da mais grave), até o Slide máximo (1 semitom nos dois), com zona morta perto do começo e a dobra inteira um pouco antes da borda do leque (`across` de `InstrumentScale`, `acrossBend` em `lib/pigchicken/guitar.ts`, `Sustain.x0` em `combat.ts`). Substitui o bend só para cima do Harpejji (`sideBend`, `bendWidth`). Os dois vêm com Nota sustentada no clique e Ligadura ligadas. Regras em [guitar.md](guitar.md) e [harpejji.md](harpejji.md).
+
+## Vara (Trombone de vara) — 20/12, v2.36.0
+
+- Na escala Vara a nota segurada segue a vara sem degraus (glissando) enquanto a mira fica na mesma faixa (parcial); outra faixa ataca outra nota (ligada com a Ligadura, com o salto de lábio). A vara andando rápido abaixa a nota (língua) e, ao parar noutra nota, ataca a nova; soltar Atirar com a vara indo para fora rápido faz caída, voltando rápido faz doit (o fim da nota dura o tempo da caída). O pedal gasta o dobro do fôlego. Regras em [trombone.md](trombone.md).
+- `Held.setPitch` aceita o tempo da rampa (a caída usa 0,28 s) e `Held.setMute` leva a surdina à nota soando.

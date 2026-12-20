@@ -51,6 +51,13 @@
 //     the zone's scale, the lowest pointing down); near her (the Voz ring, under the scale's Voz até) the note she
 //     sings into the tube (the zone's tonic chord in the octave over the drone). `droneOf` gives the drone, `mouthAt`
 //     the mouth's shape for the aim, `tootAt` the notes blown harder (the tube's next resonances).
+//   Vara: a trombone's slide (lib/pigchicken/trombone.ts). How high the aim points picks the partial (a band, the
+//     pedal at the bottom and the 8th partial at the top), its reach the slide's position: near her the 1st (the
+//     band's open note), at the edge the 7th, a tritone lower. The pitch follows the slide with no steps (glideNote,
+//     what a held note sounds); the note is the one in tune nearest it (the zone's scale's, or every semitone with
+//     Notas cromáticas). The cell is the band: moving the slide along it glides the held note, another band is the
+//     lips going to another partial. With the keys (no reach) the direction goes through the notes the slide has, low
+//     to high, and the slide goes to the nearest place that plays it.
 //   Harpejji: a tapping instrument's board as the real U12 has it (lib/pigchicken/harpejji.ts): parallel strings a
 //     whole tone apart with frets a semitone apart under them, so a chord has the same shape of cells wherever it
 //     starts; the real notes, whatever the zone (twelve strings from C2, fifteen frets up to C5, moved by the
@@ -92,9 +99,10 @@ import { HARPEJJI_DEFAULT, BOARD_NUT, boardFrets, boardLow, boardNote, boardStri
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 import { droneHarmonics, droneVoices, harmonicHz, tootNote, tootOf, type DroneHarmonic, type Mouth } from './didgeridoo'
 import { tonicNote } from './vuvuzela'
+import { SLIDE_SHAPE, nearestTarget, slideBandAt, slideLayout, slidePitch, slideTargets, snapPitch, type SlideLayout, type SlideShape } from './trombone'
 
-export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'harpejji' | 'guitar' | 'strings' | 'star' | 'drums'
-export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'harpejji', 'guitar', 'strings', 'star', 'drums']
+export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'slide' | 'harpejji' | 'guitar' | 'strings' | 'star' | 'drums'
+export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'slide', 'harpejji', 'guitar', 'strings', 'star', 'drums']
 
 export const SECTORS = 12
 // reach below it: the inner ring ("a mira pela metade"); from it on: the outer ring ("a mira esticada inteira")
@@ -137,7 +145,9 @@ export type ScaleRegion = {
 // free: the aim has no distance (the keys): the Harpejji and the Violão ask, their reach picking the fret
 // snap: the instrument's Notas cromáticas are off: a note outside the zone's scale plays the nearest one in it (the
 // combat does it for every scale; the Harpejji also builds its chord on that note)
-export type ToneQuery = { angle: number; reach: number; set: PitchSet; octave: number; span: number; descending?: boolean; hang?: HangShape; registers?: RegisterShape; tuning?: number; free?: boolean; snap?: boolean }
+// slide: the Vara's slide now (where it is, how fast it moves, the valves held, the item's Encaixe, Si♭ fixo, the pedal;
+// lib/pigchicken/trombone.ts): the combat keeps the slide and asks with it
+export type ToneQuery = { angle: number; reach: number; set: PitchSet; octave: number; span: number; descending?: boolean; hang?: HangShape; registers?: RegisterShape; tuning?: number; free?: boolean; snap?: boolean; slide?: SlideShape }
 
 // the notes in letters (cifra)
 export const LETTERS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
@@ -1128,12 +1138,63 @@ export class StarScale extends InstrumentScale {
   degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
 }
 
+// Vara: a trombone's slide (see the top of the file and lib/pigchicken/trombone.ts)
+export class SlideScale extends InstrumentScale {
+  readonly id = 'slide' as const
+  readonly label = msg('Vara')
+  layout(music: Conductor, q: Pick<ToneQuery, 'octave' | 'slide'>): SlideLayout { return slideLayout(music.zone.root, 60 + 12 * q.octave, q.slide ?? SLIDE_SHAPE) }
+  // the notes in tune on a band (the zone's scale with Notas cromáticas off)
+  targets(music: Conductor, lay: SlideLayout, k: number, q: Pick<ToneQuery, 'snap'>) { return slideTargets(lay.bands[k], music.zone, !!q.snap) }
+  /**
+   * With the keys (no reach): the notes the slide has, low to high, by how high the aim points, each where the slide
+   * plays it nearest to where it is now (the band and the slide's place `at`).
+   */
+  freeTarget(music: Conductor, q: ToneQuery) {
+    const lay = this.layout(music, q), x = (q.slide ?? SLIDE_SHAPE).x
+    const all = new Map<number, { band: number; at: number }>()
+    lay.bands.forEach((b, k) => {
+      const keep = new Set(this.targets(music, lay, k, q))
+      for (const m of b.marks) {
+        if (!keep.has(m.midi)) continue
+        const was = all.get(m.midi)
+        if (!was || Math.abs(m.at - x) < Math.abs(was.at - x)) all.set(m.midi, { band: k, at: m.at })
+      }
+    })
+    const notes = [...all.keys()].sort((a, b) => a - b)
+    const up = Math.max(-1, Math.min(1, -Math.sin(q.angle)))
+    const midi = notes[Math.max(0, Math.min(notes.length - 1, Math.round(((up + 1) / 2) * (notes.length - 1))))]
+    return { midi, ...all.get(midi)! }
+  }
+  // the band under the aim (with the keys, the one the slide plays the note on) and where the slide is
+  touch(music: Conductor, q: ToneQuery) {
+    const lay = this.layout(music, q), sh = q.slide ?? SLIDE_SHAPE
+    const k = q.free ? this.freeTarget(music, q).band : slideBandAt(q.angle, lay.bands.length)
+    return { lay, sh, k, band: lay.bands[k], targets: this.targets(music, lay, k, q) }
+  }
+  // the slide's pitch, pulled in tune by the Encaixe
+  glideNote(music: Conductor, q: ToneQuery) {
+    const t = this.touch(music, q)
+    return snapPitch(slidePitch(t.band, t.sh.x, t.lay.valve), t.targets, t.sh.snap, t.sh.v)
+  }
+  pool(music: Conductor, q: ToneQuery) { return this.touch(music, q).targets.slice().sort((a, b) => a - b) }
+  noteFor(music: Conductor, q: ToneQuery) {
+    const t = this.touch(music, q)
+    return nearestTarget(this.glideNote(music, q), t.targets) ?? Math.round(slidePitch(t.band, t.sh.x, t.lay.valve))
+  }
+  // the band (and the valves): the slide along it glides, another band is another partial (the valves, another tube)
+  cellAt(music: Conductor, q: ToneQuery) { const t = this.touch(music, q); return `v${t.band.partial}:${t.lay.valve}` }
+  // whether the band under the aim is the pedal (a big, slow note that asks for twice the breath)
+  pedalAt(music: Conductor, q: ToneQuery) { return this.touch(music, q).band.partial === 1 }
+  walk(music: Conductor, from: number, n: number, set: PitchSet) { return music.walk(from, n, set) }
+  degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
+}
+
 // the Cordas soltas themselves (the strings' own layout and touch, beyond what every scale answers)
 export const STRINGS_SCALE = new StringsScale()
 // the Estrela itself (its grid, layout and touch)
 export const STAR_SCALE = new StarScale()
 export const INSTRUMENT_SCALES: Record<InstrumentScaleId, InstrumentScale> = {
-  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), harpejji: new HarpejjiScale(), guitar: new GuitarScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
+  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), slide: new SlideScale(), harpejji: new HarpejjiScale(), guitar: new GuitarScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
 }
 export const isInstrumentScaleId = (v: unknown): v is InstrumentScaleId => typeof v === 'string' && (INSTRUMENT_SCALE_IDS as string[]).includes(v)
 

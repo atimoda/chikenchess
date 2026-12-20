@@ -1,6 +1,7 @@
 // Sopro gravado em camadas: the recorded wind instruments (lib/pigchicken/wind-samples.ts chooses the recordings), on
 // the notes' bus of PigChicKen's synth (lib/pigchicken/synth.ts). A voice with a bank here (WIND_BANKS: the Trompa's
-// `horn`, the tubas' `tubaC` and `tubaEb` on the same tuba, the Cimbasso's bass trombone, the Fagote's `bassoon`, the
+// `horn`, the tubas' `tubaC` and `tubaEb` on the same tuba, the Cimbasso's bass trombone (also the Trombone baixo's),
+// the Trombone de vara's `trombone` (a bank that glides: a held note bent far changes recording on the way), the Fagote's `bassoon`, the
 // Oboé's `oboe`, the Clarinete's `clarinet`, the Harmônica's `harmonica`) plays its recordings; its files are fetched the first time one of its notes is played or the instrument is
 // in the hand, and until they are ready (or where they cannot be loaded) playNote plays the voice synthesized.
 // A note: the layer (or the two neighbouring layers, crossfaded) for its loudness, each the nearest recording tuned to
@@ -18,22 +19,26 @@ import { OBOE_BANK } from './oboe-samples'
 import { CLARINET_BANK } from './clarinet-samples'
 import { TUBA_BANK } from './tuba-samples'
 import { BASSTROMBONE_BANK } from './basstrombone-samples'
+import { TROMBONE_BANK } from './trombone-samples'
 import { HARMONICA_BANK } from './harmonica-samples'
 import { DIDGERIDOO_BANK } from './didgeridoo-samples'
-import { windCutoff, windFiles, windPick, windShotFile, type WindBank } from './wind-samples'
+import { windCutoff, windFiles, windPick, windSampleOf, windShotFile, type WindBank } from './wind-samples'
 import { mouthChain } from './drone-mouth'
-import { HELD_VOLUME_MAX, noteBus, type Held, type Vibrato } from './synth'
+import { HELD_VOLUME_MAX, muteFilter, noteBus, type Held, type Vibrato } from './synth'
 import { LEGATO_FADE } from './sustain-note'
 
 // the recorded banks, by voice (two voices may share one bank's files: the Tuba em Dó plays the tuba darker, the
 // Tuba em Mi♭ as recorded)
-const WIND_BANKS: Record<string, WindBank> = { horn: HORN_BANK, tubaC: { ...TUBA_BANK, tone: 0.55 }, tubaEb: TUBA_BANK, cimbasso: BASSTROMBONE_BANK, bassoon: BASSOON_BANK, oboe: OBOE_BANK, clarinet: CLARINET_BANK, harmonica: HARMONICA_BANK, didgeridoo: DIDGERIDOO_BANK }
+const WIND_BANKS: Record<string, WindBank> = { horn: HORN_BANK, tubaC: { ...TUBA_BANK, tone: 0.55 }, tubaEb: TUBA_BANK, cimbasso: BASSTROMBONE_BANK, trombone: TROMBONE_BANK, bassTrombone: { ...BASSTROMBONE_BANK, glide: true, mute: true }, bassoon: BASSOON_BANK, oboe: OBOE_BANK, clarinet: CLARINET_BANK, harmonica: HARMONICA_BANK, didgeridoo: DIDGERIDOO_BANK }
 /** The recorded bank of a voice (null: it is only synthesized). */
 export const windBankOf = (voice: string): WindBank | null => WIND_BANKS[voice] ?? null
 
 // the recordings' level on the bus (their sustain is levelled to the same loudness on every note and layer), and how
 // long a note that is not held takes to die away once its length is over
 const WIND_LEVEL = 0.62, RELEASE = 0.18
+// a bank that glides (the Trombone de vara's): a held note bent more than this many semitones from its recording
+// changes to the nearer one, crossfaded in this many seconds (at the loop's start: the sustain, no attack)
+const GLIDE_SWAP = 1.1, GLIDE_XFADE = 0.06
 export type Loaded = { buffer: AudioBuffer; shift: number }
 const buffers = new Map<string, Loaded | 'loading' | 'failed'>()
 // (by folder: the voices sharing a bank fetch its files once)
@@ -95,7 +100,11 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + fade)
   // (the Didgeridoo's mouth, over the recordings)
   const mouth = bank.mouth ? mouthChain(a, t) : null
-  if (mouth) { lp.connect(mouth.input); mouth.output.connect(g) } else lp.connect(g)
+  // (the trombones' plunger mute, after the low-pass: setMute)
+  const muted = bank.mute ? a.createBiquadFilter() : null
+  if (muted) { const mf = muteFilter(0); muted.type = 'lowpass'; muted.frequency.value = mf.hz; muted.Q.value = mf.q; lp.connect(muted) }
+  const pre = muted ?? lp
+  if (mouth) { pre.connect(mouth.input); mouth.output.connect(g) } else pre.connect(g)
   g.connect(level); level.connect(bus)
   const held = !!opts.sustain && opts.dur === undefined
   let end = t + 600
@@ -111,28 +120,48 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
     src.detune.setValueAtTime(p.detune, t)
     const mix = a.createGain(); mix.gain.value = p.gain
     src.connect(mix); mix.connect(lp); sources.push(src)
-    return { src, p }
+    return { src, p, mix }
   })
+  let vibDepth: GainNode | null = null
   // the note's own vibrato: the recordings' tuning swaying by its depth (cents), coming in after its delay
   if (opts.vib && opts.vib.depth > 0) {
     const lfo = a.createOscillator(); lfo.frequency.value = Math.max(0.1, Math.min(20, opts.vib.rate))
     const depth = a.createGain(), delay = Math.max(0, opts.vib.delay)
     depth.gain.setValueAtTime(0, t); depth.gain.setValueAtTime(0, t + delay); depth.gain.linearRampToValueAtTime(Math.min(200, opts.vib.depth), t + delay + 0.15)
-    lfo.connect(depth); srcs.forEach(({ src }) => depth.connect(src.detune)); sources.push(lfo)
+    lfo.connect(depth); srcs.forEach(({ src }) => depth.connect(src.detune)); sources.push(lfo); vibDepth = depth
   }
   // a legato note comes in on the sustain (the loop's start), not on the recording's attack
   srcs.forEach(({ src, p }) => src.start(t, opts.legato ? p.sample.loopStart + p.got.shift : 0))
   sources.forEach(o => { if (!srcs.some(x => x.src === o)) o.start(t); if (!held) o.stop(end + 0.05) })
   const v = { end, kill: (at: number) => { g.gain.cancelScheduledValues(at); g.gain.setValueAtTime(g.gain.value, at); g.gain.linearRampToValueAtTime(0, at + 0.05); sources.forEach(o => { try { o.stop(at + 0.08) } catch { /* already stopped */ } }) } }
   b.admit(v)
+  // a gliding bank's held note bent far from its recording: the nearer recording of the same layer comes in on its
+  // sustain, crossfaded, and the old one goes (its file not ready yet: it keeps bending the old one)
+  const swap = (i: number, m: number, now: number) => {
+    const cur = srcs[i], next = windSampleOf(bank, cur.p.layer, m)
+    if (!next || next.sample.midi === cur.p.sample.midi) return
+    const got = buffers.get(next.file)
+    if (!got || typeof got === 'string') return
+    const s = next.sample, src = a.createBufferSource(); src.buffer = got.buffer
+    src.loop = true; src.loopStart = s.loopStart + got.shift; src.loopEnd = s.loopEnd + got.shift
+    src.detune.setValueAtTime((m - s.midi) * 100 - s.cents, now)
+    const mix = a.createGain(); mix.gain.setValueAtTime(0, now); mix.gain.linearRampToValueAtTime(cur.p.gain, now + GLIDE_XFADE)
+    src.connect(mix); mix.connect(lp); vibDepth?.connect(src.detune)
+    src.start(now, s.loopStart + got.shift); sources.push(src)
+    cur.mix.gain.cancelScheduledValues(now); cur.mix.gain.setValueAtTime(cur.mix.gain.value, now); cur.mix.gain.linearRampToValueAtTime(0, now + GLIDE_XFADE)
+    try { cur.src.stop(now + GLIDE_XFADE + 0.02) } catch { /* already stopped */ }
+    srcs[i] = { src, p: { ...cur.p, sample: s, file: next.file }, mix }
+  }
   return {
-    setPitch(m: number) {
+    setPitch(m: number, secs = 0.06) {
       const now = a.currentTime
-      for (const { src, p } of srcs) {
+      srcs.forEach(({ src, p }, i) => {
+        if (bank.glide && held && Math.abs(m - p.sample.midi) > GLIDE_SWAP) { swap(i, m, now); if (srcs[i].src !== src) return }
         const d = (m - p.sample.midi) * 100 - p.sample.cents
-        src.detune.cancelScheduledValues(now); src.detune.setValueAtTime(src.detune.value, now); src.detune.linearRampToValueAtTime(d, now + 0.06)
-      }
+        src.detune.cancelScheduledValues(now); src.detune.setValueAtTime(src.detune.value, now); src.detune.linearRampToValueAtTime(d, now + Math.max(0.01, secs))
+      })
     },
+    ...(muted ? { setMute: (x: number) => { const mf = muteFilter(x), now = a.currentTime; muted.frequency.setTargetAtTime(mf.hz, now, 0.02); muted.Q.setTargetAtTime(mf.q, now, 0.02) } } : {}),
     setVolume(x: number) {
       const k = Math.max(0, Math.min(HELD_VOLUME_MAX, x)), now = a.currentTime
       level.gain.setTargetAtTime(k, now, 0.03)

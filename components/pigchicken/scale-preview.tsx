@@ -12,6 +12,7 @@ import { drawScaleShape } from "@/components/pigchicken/draw/scale-fan"
 import { INSTRUMENT_SCALES, type InstrumentScaleId } from "@/lib/pigchicken/instrument-scales"
 import { DEFAULT_ITEMS, currentHeldItem, hangOf, loadItems, pitchOctave, registersOf, subscribeItems, type ItemDef, type ItemId } from "@/lib/pigchicken/items"
 import { previewInstrument, scaleStage } from "@/lib/pigchicken/scale-preview"
+import { SLIDE_SHAPE, slideOfReach } from "@/lib/pigchicken/trombone"
 import type { ScaleParams } from "@/lib/pigchicken/scale-params"
 
 // room around the drawing; the Cordas soltas write the aimed string's note past its tip
@@ -49,6 +50,7 @@ export function ScalePreview({ scale, params, className }: { scale: InstrumentSc
       drawScaleShape(ctx, INSTRUMENT_SCALES[scale], music, {
         set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: d.tuning, tonic: d.tonicOnly,
         aim: a ? a.angle : null, reach: a ? a.reach : 1, chord: d.pellets, snap: !(d.chromatic > 0), marks: d.scaleMarks !== false, fade: 0, still: true,
+        slide: { ...SLIDE_SHAPE, x: slideOfReach(a ? a.reach : 0), snap: d.slideSnap / 100, fixed: d.slideBb },
       }, w / 2, h / 2, Math.max(1, Math.min(w, h) / 2 - pad(scale)), 1, 1, 1)
     }
     raf = requestAnimationFrame(frame)
