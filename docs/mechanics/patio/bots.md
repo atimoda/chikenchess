@@ -24,6 +24,7 @@ Painel flutuante **Bots**, aberto pelo botão **Editar bots** do painel Players,
 - **Efeito:** na hora, para todos os bots deste computador (o cérebro lê os números a cada passo; a distância e o ponto ao lado do dono valem no próximo sorteio). Valor fora do padrão do jogo fica amarelo com a setinha que o volta; duplo clique no slider também.
 - **Três níveis** como os outros painéis ([padrões do jogo](game-defaults.md)): as mudanças desta pessoa ficam neste navegador (parte `bots` de `chickenchess:tuning-local:v1`); **Salvar no Pátio** (quem pode editar o Pátio) grava no Pátio aberto só o que difere do padrão do jogo (`settings.tuning.bots`); **Salvar no game** e **Versões** (admin) gravam o padrão do jogo (parte `bots`, migração `202612200003_game_defaults_bots.sql`; nunca salvo: `data/chicken/default-bots.json`, vazio, usa os números do código). **Reverter para o padrão** volta tudo (todos os níveis, o Seguir e as duas opções) ao padrão do jogo. Com o Lock do Pátio, quem não o edita vê os valores do Pátio e não muda nada.
 - Online, os bots são do computador do dono deles: valem os números dele (os do Pátio aberto, por cima do padrão do jogo).
+- Os [NPCs](npcs.md) usam estes números (do nível de cada um) como base da IA deles; o que for mudado no próprio NPC fica só nele.
 
 ## Mira
 

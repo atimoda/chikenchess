@@ -211,6 +211,21 @@ function readFields<T extends object>(raw: unknown, base: T, metas: readonly Bot
   return out as T
 }
 const LEVEL_FIELDS = BOT_LEVEL_META.flatMap(g => g.fields)
+/** Only the fields of raw that metas know, each a number (or a range) inside its limits: a diff over some BotParams
+ * part (an NPC's own AI, lib/pigchicken/npc.ts, keeps just what was changed on it). */
+export function botFieldsDiff(raw: unknown, metas: readonly BotParamMeta[], shape: object): Record<string, number | [number, number]> {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const out: Record<string, number | [number, number]> = {}
+  for (const m of metas) {
+    const v = r[m.key], range = Array.isArray((shape as Record<string, unknown>)[m.key])
+    if (range && Array.isArray(v) && v.length === 2 && finite(v[0]) && finite(v[1])) {
+      const a = readNumber(v[0], 0, m), b = readNumber(v[1], 0, m)
+      out[m.key] = [Math.min(a, b), Math.max(a, b)]
+    } else if (!range && finite(v)) out[m.key] = readNumber(v, 0, m)
+  }
+  return out
+}
+export const BOT_LEVEL_FIELDS: readonly BotParamMeta[] = LEVEL_FIELDS
 /** How long after its owner got on a toy a bot gets on too (s), drawn now; null: it does not (Desativado). */
 export const botRideDelay = (f: BotFollow, rand: () => number = Math.random): number | null =>
   f.rideDelay >= RIDE_OFF ? null : rand() * f.rideDelay

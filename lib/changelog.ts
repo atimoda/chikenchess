@@ -26,6 +26,9 @@ const RECENT = [
         'Os bots demoram 20% mais para sair atrás do dono quando ele se afasta, em todos os níveis.',
         'Quando você senta num Balanço, no Star Flyer ou na Roda-gigante, seus bots entram no mesmo brinquedo num tempo sorteado de 0 a 10 s e saem logo depois de você. No editor de bots, Entra no brinquedo depois de até muda o tempo, e o fim do slider (Desativado) desliga.',
       ] },
+      { title: 'Pátio · NPCs', items: [
+        'Novo elemento NPC no Modo editor (grupo Personagens): arraste para o Pátio e, no Editar, escolha nome (aparece acima da cabeça quando alguém chega perto), raça, direção, rotina (Parado, Passear por perto ou Seguir quem chega perto, com o raio), nível de 1 a 5 e a IA só daquele boneco, com os mesmos números de movimento do editor de bots. No Modo editor ele fica parado no lugar e vai junto ao arrastar.',
+      ] },
       { title: 'Pátio · Pássaros', items: [
         'Os cantos reais do Guia de pássaros, das almas e dos pássaros no Pátio receberam redução de ruído e compressão suave para destacar o canto.',
       ] },

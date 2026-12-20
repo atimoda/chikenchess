@@ -182,6 +182,7 @@ import { drumFrame, setDrumScreen } from "@/components/pigchicken/draw/drum-char
 import { drumBindLevels, drumKeyTokens } from "@/lib/pigchicken/drum-input"
 import { stageHeight, stageTop, stageWidth, stageY } from "@/lib/stage-size"
 import { createTrainingGhosts } from "@/components/pigchicken/training-ghosts"
+import { createPatioNpcs } from "@/components/pigchicken/patio-npcs"
 import { msg, t as tr, useT } from "@/lib/i18n"
 
 // Controles → "Incluir variações / escalas / tambores / tipos": whether a switch also goes through the held item's
@@ -397,6 +398,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   splitRef.current = { views: splitViews, players: splitPlayers, change: onSplit }
 
   const ghostHostRef = useRef<HTMLDivElement>(null)
+  const npcHostRef = useRef<HTMLDivElement>(null)
   // the inventory wheel has its own canvas, above the chicken
   const wheelCanvasRef = useRef<HTMLCanvasElement>(null)
   const hudRef = useRef<HTMLDivElement>(null)
@@ -1102,6 +1104,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // the Quadros de lousa's ghosts (training-ghosts.ts), in world units like the layout they come from
     let cameraBeforeGhost: { x: number; y: number } | null = null
     const ghosts = ghostHostRef.current ? createTrainingGhosts(ghostHostRef.current, musicOut) : null
+    // the layout's NPCs (patio-npcs.ts), in the same camera
+    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current) : null
+    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs })
     let ghostElements: LayoutElement[] = []
     // the Templo do Gongo's gong, stone, jukebox and racks are elements of the layout (layout-sync.ts)
     const place = () => { placed = true }
@@ -1495,7 +1500,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       changeSplit(secondary.map(v => v.viewer))
       for (const id of ["p1", ...(extras?.current?.keys() ?? [])]) combat.setPlayerRoom(id, shotRooms.get(houseRoomsStore.roomOf(id) ?? "") ?? null)
       // the other local players' chickens and the chicks that follow her live in the same camera
-      const others = [...(extras?.current?.values() ?? []), ...(chicks?.current?.values() ?? []), ...(ghosts?.engines() ?? [])]
+      const others = [...(extras?.current?.values() ?? []), ...(chicks?.current?.values() ?? []), ...(ghosts?.engines() ?? []), ...(npcs?.engines() ?? [])]
       if (next !== camX || nextOy !== oy) {
         engine.shift(camX - next, nextOy - oy)
         others.forEach(o => o.shift(camX - next, nextOy - (oy as number)))
@@ -1553,6 +1558,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           { id: "p1", os: st },
           ...[...(extras?.current?.entries() ?? [])].map(([id, o]) => ({ id, os: o.getMotionState() })),
         ].map(({ id, os }) => ({ x: os.x + camX, y: os.y - camY, room: houseRoomsStore.roomOf(id) })),
+      })
+      npcs?.frame({
+        elements: ghostElements, camX, camY, zoom, dt, walls, boxes: worldBoxes, editing: editingRef.current,
+        players: [st, ...[...(extras?.current?.values() ?? [])].map(o => o.getMotionState())].map(os => ({ x: os.x + camX, y: os.y - camY, vx: os.vx, vy: os.vy, grounded: os.grounded })),
       })
       // the zoom pivots on the stage's centre, so a new stage size (the editor's dock) also redraws it
       if (worldRef.current && (camX !== drawnCamX || camY !== drawnCamY || zoom !== drawnZoom || stageWidth() !== drawnW || stageHeight() !== drawnH)) {
@@ -3137,6 +3146,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the bots' chickens go back to their devices (their brains stop with this loop)
       botRun.forEach((_, id) => extras?.current?.get(id)?.setBot(null))
       ghosts?.dispose()
+      npcs?.dispose()
       net.dispose()
       unsub()
       unsubItems()
@@ -3202,6 +3212,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       {ghostSession && <GhostSessionOverlay request={ghostSession} vignette={ghostVignette} touch={showTouch} />}
       {/* the Quadros de lousa's ghosts, behind the players and the chicks */}
       <div ref={ghostHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
+      {/* the layout's NPCs, beside the chicks */}
+      <div ref={npcHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
       <canvas ref={wheelCanvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" />
       <div ref={hudRef} className="pointer-events-none absolute left-3 z-[120] font-mono text-[11px] text-[#93a79a]" style={{ bottom: groundHeight + 10 }} />
       {/* the inventory bar is drawn on the canvas; this invisible layer sits on top of it: a click or a tap equips the

@@ -350,3 +350,57 @@ test('its owner on a toy: the bot goes to the free seat and presses Pegar there;
   assert.equal(B.botParamsOver({ follow: { rideDelay: 99 } }).follow.rideDelay, B.RIDE_OFF)
   assert.ok(B.BOT_FOLLOW_META.find(m => m.key === 'rideDelay').off === B.RIDE_OFF)
 })
+
+// ---------- the NPCs (lib/pigchicken/npc.ts): an element of the layout with the bots' brain and its own AI ----------
+const N = loadTs('lib/pigchicken/npc.ts')
+const LAY = loadTs('lib/pigchicken/layout.ts')
+
+test('an NPC keeps only what it knows: its name, look, routine, level and the AI fields changed on it', () => {
+  assert.deepEqual(N.normalizeNpc(null), N.defaultNpc())
+  const n = N.normalizeNpc({ name: '  Dona Cocó  ', breed: 'nada', face: -1, routine: 'dance', radius: 99999, level: 9,
+    ai: { level: { react: [3, 1], runFar: 'x', sight: 5000, nope: 1, seek: [1, 2] }, follow: { gap: [50, 60], offset: [1, 2], other: 3 } } })
+  assert.equal(n.name, 'Dona Cocó')
+  assert.equal(n.breed, N.DEFAULT_NPC_BREED)
+  assert.equal(n.face, -1)
+  assert.equal(n.routine, 'wander')
+  assert.equal(n.radius, N.NPC_RADIUS.max)
+  assert.equal(n.level, 5)
+  // (ranges in order, inside their limits; a range where a number goes, or the other way round, is dropped)
+  assert.deepEqual(n.ai, { level: { react: [1, 3], sight: 2500 }, follow: { gap: [50, 60] } })
+  const el = LAY.normalizeElement({ id: 'npc-1', kind: 'npc', x: 10, y: 20, w: 5, h: 5, params: { npc: { name: 'Zé', routine: 'follow' } } })
+  assert.equal(el.kind, 'npc')
+  assert.deepEqual([el.w, el.h], [N.NPC_BOX.w, N.NPC_BOX.h])
+  assert.equal(el.params.npc.routine, 'follow')
+  assert.deepEqual(LAY.defaultParams('npc'), { npc: N.defaultNpc() })
+})
+
+test("an NPC's numbers are the bots' of its level with its own changes; Parado stays at its spot", () => {
+  const base = B.CODE_BOT_PARAMS
+  const p = N.npcBotParams(N.normalizeNpc({ level: 2, ai: { level: { react: [0.1, 0.2] }, follow: { hopRate: 0.5 } } }), base)
+  assert.deepEqual(p.levels['2'].react, [0.1, 0.2])
+  assert.deepEqual(p.levels['3'].react, base.levels['3'].react)
+  assert.equal(p.levels['2'].runFar, base.levels['2'].runFar)
+  assert.equal(p.follow.hopRate, 0.5)
+  const stay = N.npcBotParams(N.normalizeNpc({ routine: 'stay', ai: { follow: { hopRate: 0.5 } } }), base)
+  assert.deepEqual([stay.follow.offset, stay.follow.wanderRate, stay.follow.hopRate], [0, 0, 0])
+  assert.ok(stay.follow.gap[1] <= 30)
+})
+
+test('an NPC follows the nearest player within its radius of home, else goes back home', () => {
+  const home = { x: 1000, y: 500 }
+  const follow = N.normalizeNpc({ routine: 'follow', radius: 600 })
+  const near = body(1300), nearer = body(900), far = body(2100)
+  assert.deepEqual(N.npcLeader(follow, home, [far, near, nearer]), { ...nearer, player: true })
+  const back = N.npcLeader(follow, home, [far])
+  assert.equal(back.player, false)
+  assert.deepEqual([back.x, back.y], [1000, 500])
+  assert.equal(N.npcLeader(N.normalizeNpc({ routine: 'wander' }), home, [nearer]).player, false)
+  // driven by the brain, it walks to the one it follows
+  const brain = B.createBotBrain(mid)
+  let me = body(1000), right = 0
+  for (let t = 0; t < 4; t += 1 / 60) {
+    const out = B.botStep(brain, sense({ me, leader: N.npcLeader(follow, home, [body(1550)]) }), 'follow', 3, 1 / 60, mid, N.npcBotParams(follow, B.CODE_BOT_PARAMS))
+    if (out.actions.right) right++
+  }
+  assert.ok(right > 0)
+})

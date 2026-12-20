@@ -20,12 +20,28 @@ import { DEFAULT_BOTS, botParams, setBotParams, subscribeBotParams } from "@/lib
 import { saveDefaultBots } from "@/lib/admin/game-defaults-client"
 import { patioSaveOf } from "@/lib/pigchicken/patio-tuning"
 
-type Num = number | readonly [number, number]
+type Num = BotNum
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const fmt = (v: number, m: BotParamMeta) => {
   const n = v * (m.scale ?? 1)
   const digits = m.step >= 1 ? 0 : m.step >= 0.1 ? 1 : 2
   return n.toLocaleString("pt-BR", { maximumFractionDigits: digits, useGrouping: false })
+}
+
+// one number or one range (two points) of an object of params: amber with its reset when off its base
+export type BotNum = number | readonly [number, number]
+export function botField(t: (s: string) => string, m: BotParamMeta, value: BotNum, base: BotNum, set: (v: BotNum) => void) {
+  const k = m.scale ?? 1, unit = m.unit ? (m.unit.startsWith("°") || m.unit === "×" ? m.unit : ` ${m.unit}`) : ""
+  const changed = !same(value, base)
+  if (Array.isArray(value)) {
+    const [a, b] = value as readonly [number, number]
+    return <PatioDualRange key={m.key} label={t(m.label)} min={m.min} max={m.max} step={m.step} lo={a * k} hi={b * k} hint={m.hint && t(m.hint)}
+      display={a === b ? `${fmt(a, m)}${unit}` : `${fmt(a, m)}–${fmt(b, m)}${unit}`} changed={changed}
+      onChange={(lo, hi) => set([lo / k, hi / k])} onReset={() => set(base)} />
+  }
+  const v = value as number
+  return <PatioRange key={m.key} label={t(m.label)} min={m.min} max={m.max} step={m.step} value={Number((v * k).toFixed(4))} hint={m.hint && t(m.hint)}
+    display={m.off !== undefined && v >= m.off ? t("Desativado") : `${fmt(v, m)}${unit}`} changed={changed} onChange={n => set(n / k)} onReset={() => set(base)} />
 }
 
 export function BotsPanel({ onClose, level: startLevel = 3 }: { onClose: () => void; level?: number }) {
@@ -37,20 +53,6 @@ export function BotsPanel({ onClose, level: startLevel = 3 }: { onClose: () => v
   const game = DEFAULT_BOTS
   const change = (fn: (next: BotParams) => void) => { const next = structuredClone(p); fn(next); setBotParams(next) }
 
-  // one number or one range (two points) of an object of params
-  const field = (m: BotParamMeta, value: Num, base: Num, set: (v: Num) => void) => {
-    const k = m.scale ?? 1, unit = m.unit ? (m.unit.startsWith("°") || m.unit === "×" ? m.unit : ` ${m.unit}`) : ""
-    const changed = !same(value, base)
-    if (Array.isArray(value)) {
-      const [a, b] = value as readonly [number, number]
-      return <PatioDualRange key={m.key} label={t(m.label)} min={m.min} max={m.max} step={m.step} lo={a * k} hi={b * k} hint={m.hint && t(m.hint)}
-        display={a === b ? `${fmt(a, m)}${unit}` : `${fmt(a, m)}–${fmt(b, m)}${unit}`} changed={changed}
-        onChange={(lo, hi) => set([lo / k, hi / k])} onReset={() => set(base)} />
-    }
-    const v = value as number
-    return <PatioRange key={m.key} label={t(m.label)} min={m.min} max={m.max} step={m.step} value={Number((v * k).toFixed(4))} hint={m.hint && t(m.hint)}
-      display={m.off !== undefined && v >= m.off ? t("Desativado") : `${fmt(v, m)}${unit}`} changed={changed} onChange={n => set(n / k)} onReset={() => set(base)} />
-  }
   const L = p.levels[level] as unknown as Record<string, Num>, GL = game.levels[level] as unknown as Record<string, Num>
   const F = p.follow as unknown as Record<string, Num>, GF = game.follow as unknown as Record<string, Num>
   const flag = (key: "showAim" | "idleNotes", label: string) => {
@@ -84,12 +86,12 @@ export function BotsPanel({ onClose, level: startLevel = 3 }: { onClose: () => v
           {BOT_LEVEL_META.map(g => (
             <section key={g.group} className="grid gap-field">
               <h3 className="text-[11px] text-[#93a79a]">{t(g.group)}</h3>
-              {g.fields.map(m => field(m, L[m.key], GL[m.key], v => change(n => { (n.levels[level] as unknown as Record<string, Num>)[m.key] = v })))}
+              {g.fields.map(m => botField(t, m, L[m.key], GL[m.key], v => change(n => { (n.levels[level] as unknown as Record<string, Num>)[m.key] = v })))}
             </section>
           ))}
           <section className="grid gap-field border-t border-white/10 pt-3">
             <h3 className="text-[11px] text-[#93a79a]">{t("Seguir (todos os níveis)")}</h3>
-            {BOT_FOLLOW_META.map(m => field(m, F[m.key], GF[m.key], v => change(n => { (n.follow as unknown as Record<string, Num>)[m.key] = v })))}
+            {BOT_FOLLOW_META.map(m => botField(t, m, F[m.key], GF[m.key], v => change(n => { (n.follow as unknown as Record<string, Num>)[m.key] = v })))}
           </section>
           <section className="grid gap-field border-t border-white/10 pt-3">
             {flag("showAim", t("Mostrar a mira dos bots"))}
