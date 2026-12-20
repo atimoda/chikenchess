@@ -87,6 +87,7 @@
 | Pátio: Fagote, Oboé, Clarinete e escala Registros | [woodwinds.md](docs/mechanics/patio/woodwinds.md) |
 | Pátio: Harmônica (gaita 10 furos, soprar/puxar, fôlego, escala Gaita) | [harmonica.md](docs/mechanics/patio/harmonica.md) |
 | Pátio: Didgeridoo (drone, harmônicos, toot, respiração circular) | [didgeridoo.md](docs/mechanics/patio/didgeridoo.md) |
+| Pátio: Trombone de vara e Trombone baixo (escala Vara, parciais, posições, gatilho, glissando, surdina) | [trombone.md](docs/mechanics/patio/trombone.md) |
 | Pátio: Harpejji U12 e Notas cromáticas | [harpejji.md](docs/mechanics/patio/harpejji.md) |
 | Pátio: Violão (braço, afinações, tremolo, Slide bottleneck, Dedilhado) | [guitar.md](docs/mechanics/patio/guitar.md) |
 | Pátio: Synth de mão (timbre por estado, Som Synth) | [hand-synth.md](docs/mechanics/patio/hand-synth.md) |

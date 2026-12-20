@@ -23,9 +23,11 @@ export type WindSample = { midi: number; cents: number; loopStart: number; loopE
 // one's colour, the Tuba Iberian's); reach: semitones a recording may be tuned before its layer gives way (LAYER_REACH
 // when missing; a bank of one note, the Didgeridoo's, tunes it half an octave); mouth: its held notes have a mouth
 // over them (lib/pigchicken/drone-mouth.ts); shots: recordings played once, never looped (`<prefix>-<key>`), each
-// with the note it was played on
+// with the note it was played on; glide: a held note bent far (the Trombone de vara's slide, up to a tritone) changes
+// to the nearer recording on the way, crossfaded, instead of bending one recording that far (lib/pigchicken/wind-play.ts);
+// mute: its notes go through a plunger mute that can close over the bell (Held.setMute)
 export type WindShot = { midi: number }
-export type WindBank = { folder: string; prefix: string; onset: number; layers: Partial<Record<WindLayer, WindSample[]>>; tone?: number; reach?: number; mouth?: boolean; shots?: Record<string, WindShot> }
+export type WindBank = { folder: string; prefix: string; onset: number; layers: Partial<Record<WindLayer, WindSample[]>>; tone?: number; reach?: number; mouth?: boolean; shots?: Record<string, WindShot>; glide?: boolean; mute?: boolean }
 
 // the note loudness (vel, 0..1) each layer stands for: a Forte with the aim far (0.75) is ff, standing still (mp) mf,
 // brooding (ppp) pp

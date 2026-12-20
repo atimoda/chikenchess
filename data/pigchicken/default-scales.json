@@ -81,6 +81,12 @@
     "aimedVis": 33,
     "voiceUntil": 0.45
   },
+  "slide": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33
+  },
   "harpejji": {
     "standbyAfter": 0.5,
     "fadeTime": 1.5,

@@ -1,7 +1,7 @@
 // One pose contract for every local player: Throw and proportional Fire share the pullback.
 import type { Combat } from './combat'
 import type { ChickenEngine } from '../chicken/engine'
-import { ARCHERY_ART, CHESS_HAND_SVG, HOOK_CUFF_SVG, ITEM_SVG } from './art'
+import { ARCHERY_ART, CHESS_HAND_SVG, HOOK_CUFF_SVG, ITEM_SVG, SLIDE_EXT, SLIDE_STEPS, tromboneSvg } from './art'
 import { classItem, isStaff, itemRig, pointClassOf } from './items'
 import { aimElevation, staffPose } from './staff-pose'
 export function heldItemPose(combat: Combat, now: number, bow?: { x: number; stroke: number } | null, faceHint?: number): Parameters<ChickenEngine['setHeld']>[0] {
@@ -16,7 +16,11 @@ export function heldItemPose(combat: Combat, now: number, bow?: { x: number; str
   // thrown and on its way back (the Martelo de Thor; both Boomerangs; a deck with every card away): her wing is
   // empty until one arrives
   if (held?.flying && !eating && !cuffOnly) return null
-  const svg = cuffOnly ? HOOK_CUFF_SVG : ITEM_SVG[id]
+  // the Vara (the trombones): its slide drawn out as far as it is (in steps, so the art changes only when it moves a
+  // step), the front wing on its brace, and the plunger over the bell while it is shut
+  const slide = !eating && !cuffOnly ? combat.slide : null
+  const slideOut = slide ? (Math.round(slide.x * SLIDE_STEPS) / SLIDE_STEPS) * SLIDE_EXT : 0
+  const svg = cuffOnly ? HOOK_CUFF_SVG : slide ? tromboneSvg(slideOut, slide.mute > 0.5, id === 'basstrombone') : ITEM_SVG[id]
   if (!svg) return null
   const charge = swinging ? 0 : Math.max(combat.throwCharge, d.fireMode === 'charge' ? combat.fireCharge : 0)
   // "Arco e Flecha": Fire's charge draws the arrow instead of pulling the whole item back. The item stays on its rig,
@@ -41,7 +45,7 @@ export function heldItemPose(combat: Combat, now: number, bow?: { x: number; str
     atHand: isStaff(d) || d.consumable || (d.reticle === 'grenade' && d.fireMode === 'charge') || (charge > 0 && !drawing),
     consumable: d.consumable ? { upright: d.consumeKind === 'liquid' ? -90 : 0, progress: eating ? 1 - eating.left / eating.total : undefined } : undefined,
     bow: charge <= 0 ? bow : null,
-    rig: (charge <= 0 || drawing) && !swinging ? itemRig(d, draw) : null,
+    rig: (charge <= 0 || drawing) && !swinging ? itemRig(d, slide ? -slideOut : draw) : null,
     archery: parts ? { x: d.handX - draw, y: d.handY, arrow: held && held.ammo > 0 && !combat.reloading ? parts.arrow : null, string: parts.string } : null,
     staff: staff ? staffPose(d, wind, aimElevation(combat.aimAngle, face), now) : null,
     // the Boomerang: with both in her wings, the second one is in the back wing's hand, carried still, and only the

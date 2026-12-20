@@ -49,7 +49,8 @@ import { BOLT_HOP, BOLT_LIFE, BOLT_LIFE_SPECIAL, SHOCK_POWER, addShock, shockCha
 import { curveSide, launchDir, outPath, steerCurve } from './return-flight'
 import { HOOK_ARRIVE, HOOK_ARRIVE_TARGET, HOOK_KEEP, HOOK_REEL, HOOK_STEP, hookCast, hookPullSpeed, pullDelta, pullStep, spinRate, type HookHit } from './grapple'
 import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouches, nextCard, type CardPhase } from './cards'
-import { HangScale, STAR_SCALE, STRINGS_SCALE, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
+import { HangScale, STAR_SCALE, STRINGS_SCALE, SlideScale, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
+import { FALL_TIME, LIP_FLIP, PEDAL_PUSH, PEDAL_SIZE, TONGUE_DIP, fallOf, sadWah, slideOfReach, stepMute, stepSlide, tongued, valveSemis, type SlideShape } from './trombone'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
 import { BREATH_DIP, BREATH_TIME, CELL_NOTE, DRONE_NOTE, MOUTH_SHUT, TOOT_DYNAMIC, TOOT_NOTE, breathIn, breathKind, droneDamage, type BreathKind, type Mouth, type NotePart } from './didgeridoo'
@@ -620,8 +621,8 @@ export function createCombat() {
   // sitting at a fixed instrument whose binds are its own, so the plain instrument plays), and for how long Pular has
   // been held sitting
   let stance: Stance | null = 'idle', seatJump = 0
-  // Correr held in this frame (the Dedilhado picks faster with it)
-  let runHeld = false
+  // Correr held in this frame (the Dedilhado picks faster with it); Agachar held (the Vara's 2nd valve and plunger)
+  let runHeld = false, crouchHeld = false
   const stanceDefs = new WeakMap<ItemDef, Partial<Record<Stance, ItemDef>>>()
   // an instrument as it plays in her stance: its numbers with the stance's over them (the item itself when none change)
   const staged = (d: ItemDef): ItemDef => {
@@ -670,9 +671,33 @@ export function createCombat() {
   const noteAngle = () => aimAngle + (scaleOffsets.get(active) ?? 0)
   // an instrument whose Notas cromáticas are off (in her stance): it only plays the zone's scale
   const chromaticOff = (d: ItemDef) => !!d.instrument && !(d.chromatic > 0)
+  // ---------- Vara (the Trombone de vara: lib/pigchicken/trombone.ts) ----------
+  // each player's slide: where it is (0 the 1st position … 1 the 7th), how fast it moves (its whole way a second, out
+  // positive) and the plunger mute over the bell (0 open … 1 shut)
+  const slides = new Map<string, { x: number; v: number; mute: number }>()
+  const slideNow = () => { let st = slides.get(active); if (!st) slides.set(active, st = { x: 0, v: 0, mute: 0 }); return st }
+  // what the Vara asks of the slide now: where it is, the valves held (Correr; Correr crouching both), the item's
+  // Encaixe and Si♭ fixo
+  const slideShapeOf = (d: ItemDef): SlideShape => {
+    const st = slideNow()
+    return { x: st.x, v: st.v, valve: valveSemis(runHeld, crouchHeld, d.valve1, d.valve2), snap: Math.max(0, Math.min(1, (d.slideSnap ?? 60) / 100)), fixed: !!d.slideBb, pedal: true }
+  }
+  // the slide one frame on toward the aim's reach (with the keys, to where the note under the aim is played), a little
+  // late; and the plunger, shut while she crouches (Surdina desentupidor)
+  function stepSlideOf(d: ItemDef, dt: number) {
+    const sc = scaleOf(held(), d)
+    if (!(sc instanceof SlideScale)) return
+    const st = slideNow()
+    const target = aimKind === 'none'
+      ? sc.freeTarget(music, { angle: noteAngle(), reach: aimReach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, free: true, snap: chromaticOff(d), slide: slideShapeOf(d) }).at
+      : slideOfReach(aimReach)
+    const next = stepSlide(st, target, dt)
+    st.x = next.x; st.v = next.v
+    st.mute = stepMute(st.mute, !!d.plunger && crouchHeld, dt)
+  }
   function tones(d: ItemDef, angle = noteAngle()) {
     const sc = scaleOf(held(), d), reach = sc.id === 'strings' ? stringReach() : aimReach
-    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), free: aimKind === 'none', snap: chromaticOff(d) }
+    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), free: aimKind === 'none', snap: chromaticOff(d), ...(sc instanceof SlideScale ? { slide: slideShapeOf(d) } : {}) }
     // without its Notas cromáticas, a note outside the zone's scale plays the nearest one in it
     const fit = q.snap ? (m: number) => music.snap(m) : (m: number) => m
     // Arpejo ao arrastar a mira on the leque: the rung under the aim walks the lane's note up its arpeggio
@@ -687,6 +712,7 @@ export function createCombat() {
       ties: (_from: string) => true, across: (): number | null => null, glide: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
       drone: (): number | null => null, mouth: (): Mouth | null => null, toot: (_n: number): number | null => null,
+      pedal: () => false,
     }
     return {
       scale: sc,
@@ -720,6 +746,8 @@ export function createCombat() {
       drone: () => sc.droneOf(music, q),
       mouth: () => sc.mouthAt(music, q),
       toot: (n: number) => sc.tootAt(music, q, n),
+      // the Vara's pedal under the aim (its big, slow note, twice the breath)
+      pedal: () => sc instanceof SlideScale && sc.pedalAt(music, q),
     }
   }
   // ---------- Aim Assist (lib/pigchicken/aim-assist.ts) ----------
@@ -814,7 +842,9 @@ export function createCombat() {
   // drone: a drone's note (the Didgeridoo's scale): whether it is the toot, when its note in flight began, the cell
   // the mouth is shaped for and whether it is closed (breathing in)
   // a0: the aim's direction when it began (side-bend); half: subdivided cell (Harpejji, Violão) slide state at start
-  type Sustain = { a0: number; x0: number | null; cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number; drone?: { toot: boolean; t0: number; mouth: string; shut: boolean } }
+  // rush: the Vara's slide moving fast (the tongue: the note dips, and the new one comes in where it stops); pedal: the
+  // Vara's pedal (twice the breath); mute: the plunger as the note has it now; bendNow: its pitch's bend now
+  type Sustain = { a0: number; x0: number | null; cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number; drone?: { toot: boolean; t0: number; mouth: string; shut: boolean }; rush?: boolean; pedal?: boolean; mute?: number; bendNow?: number }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
   // Respiração circular (lib/pigchicken/didgeridoo.ts): each player's breath in while the note goes on: the one asked
@@ -832,13 +862,14 @@ export function createCombat() {
   }
   // the held note let go: its sound fades, its trail stops and it flies off at the item's speed (cancel: it is gone
   // in a puff instead, silent; tied: the next note comes in legato over its fade, the Ligadura)
-  function endSustain(id: string, cancel = false, tied = false) {
+  // fade: how long its sound takes to go (SUSTAIN_RELEASE when missing; the Vara's fall rings longer)
+  function endSustain(id: string, cancel = false, tied = false, fade = SUSTAIN_RELEASE) {
     const s = sustains.get(id)
     if (!s) return
     sustains.delete(id)
     // (a breath in asked for goes with the note, unless the next one is tied to it)
     if (!tied) breaths.delete(id)
-    for (const v of s.voices) v.held?.stop(cancel ? 0.05 : tied ? LEGATO_FADE : SUSTAIN_RELEASE)
+    for (const v of s.voices) v.held?.stop(cancel ? 0.05 : tied ? LEGATO_FADE : fade)
     for (const b of s.bullets) {
       const i = bullets.indexOf(b)
       if (i < 0 || !b.hold?.on) continue
@@ -852,19 +883,44 @@ export function createCombat() {
   function stepSustain(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, spreadDeg: number, ctx: StepCtx, dt: number) {
     sustainSeen = true
     const s = sustains.get(active)
-    if (!input.fire || input.cancelFire) { endSustain(active, !!input.cancelFire); return }
+    // the Vara's slide (null: another scale)
+    const slide = scaleOf(h, d) instanceof SlideScale ? slideNow() : null
+    if (!input.fire || input.cancelFire) {
+      // (the Vara let go with the slide going out fast: the note falls; coming in fast, it rises, the doit)
+      const fall = slide && s && !input.cancelFire ? fallOf(slide.v) : 0
+      if (fall && s) {
+        for (const v of s.voices) v.held?.setPitch(v.base + v.bend + fall, FALL_TIME)
+        for (const b of s.bullets) if (b.hold?.on && bullets.includes(b)) { const v = bendVelocity(b.hold.vx0, b.hold.vy0, (s.bendNow ?? 0) + fall); b.vx = v.vx; b.vy = v.vy }
+        endSustain(active, false, false, FALL_TIME + 0.06)
+      } else endSustain(active, !!input.cancelFire)
+      return
+    }
     const t = tones(d), drone = t.drone()
     // a scale with a drone (the Didgeridoo's): one note that the aim only shapes
     if (drone !== null) { stepDrone(h, d, t, drone, input, muzzle, spreadDeg, dt); return }
     const cell = t.cell()
-    if (s && s.cell === cell) {
+    // the Vara's tongue: the slide moving fast dips the note; where it stops, a note other than the held one comes
+    // in clean (tied with the Ligadura), the same one comes back up
+    let tongue = false
+    if (slide && s && s.cell === cell && s.voices.length) {
+      if (tongued(slide.v, d.tongue)) s.rush = true
+      else if (s.rush) { s.rush = false; tongue = t.note() !== s.voices[0].base }
+    }
+    if (s && s.cell === cell && !tongue) {
       s.seen = clock
       const across = s.x0 === null ? null : t.across()
-      // (the Violão and the Harpejji: across its string the note bends, up toward the higher string and down toward
-      // the lower; elsewhere it slides along the aim's reach)
-      const pitchBend = (s.x0 !== null && across !== null
-        ? d.slideMax * acrossBend(s.x0, across)
-        : slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1]))) + tremBend
+      // (the Vara: the note is where the slide is, with no steps, the glissando; the Violão and the Harpejji: across
+      // its string the note bends, up toward the higher string and down toward the lower; elsewhere it slides along
+      // the aim's reach)
+      const glide = slide ? t.glide() : null
+      const pitchBend = (glide !== null
+        ? glide - (s.voices[0]?.base ?? glide)
+        : s.x0 !== null && across !== null
+          ? d.slideMax * acrossBend(s.x0, across)
+          : slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1]))) + tremBend
+      s.bendNow = pitchBend
+      // (the plunger as she crouches or stands)
+      if (slide && Math.abs((s.mute ?? -1) - slide.mute) > 0.01) { s.mute = slide.mute; for (const v of s.voices) v.held?.setMute?.(slide.mute) }
       const bend = pitchBend + detuneNow() + tuneOf(h, d)
       for (const v of s.voices) if (v.held && Math.abs(bend - v.bend) > 0.005) { v.bend = bend; v.held.setPitch(v.base + bend) }
       // the bend curves the held note's own projectile(s) while in the same cell; once the aim moves to another cell,
@@ -874,7 +930,7 @@ export function createCombat() {
         const v = bendVelocity(b.hold.vx0, b.hold.vy0, pitchBend)
         b.vx = v.vx; b.vy = v.vy
       }
-      if (s.voices.length && breathOn(d)) blow(h, d, s, dt)
+      if (s.voices.length && breathOn(d)) blow(h, d, s, s.pedal ? dt * 2 : dt)
       // her stance changed while it rings: it swells or fades to the new dynamic (and dips while she breathes in)
       // and on the Synth its sound goes to the new stance's
       for (const v of s.voices) followPatch(v.held, d)
@@ -885,8 +941,10 @@ export function createCombat() {
     // Ligadura: a note sounding, Atirar still held, ties the next cell's note to it (no attack)
     // (on the Harpejji only along the string: a hammer-on or a pull-off; another string is tapped anew)
     const tied = d.legato && !!s?.voices.length && !input.firePressed && t.ties(s.cell)
+    // (the Vara's lips going to another partial on a tied note: it flips in from a little past the new note)
+    const flip = slide && tied && !tongue && s?.voices.length ? Math.sign(t.note() - s.voices[0].base) * LIP_FLIP : 0
     endSustain(active, false, tied)
-    const next: Sustain = { a0: noteAngle(), x0: t.across(), cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: 1 }
+    const next: Sustain = { a0: noteAngle(), x0: t.across(), cell, voices: [], bullets: [], r0: aimReach, span: t.span(), way: t.way(), inhale: t.inhale(), speed: d.speed, seen: clock, gain0: dynGain(d), gain: 1, pedal: t.pedal() }
     sustains.set(active, next)
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); return }
     // (out of breath she can still draw on the Gaita: that is breathing in; with the Respiração circular she plays
@@ -894,10 +952,16 @@ export function createCombat() {
     if (h.ammo <= 0 && !(breathOn(d) && (next.inhale || d.circular))) { if (input.firePressed) { sound('dry'); if (emptyReloads(d) || breathOn(d)) startReload() } return }
     const shot = shoot(muzzle, spreadDeg, 1, ctx, SUSTAIN_SPEED, true, false, tied)
     next.voices = shot.voices; next.bullets = shot.bullets
+    if (slide) for (const v of next.voices) {
+      v.held?.setMute?.(slide.mute)
+      // (flipped in: the next frame takes it to the slide's pitch)
+      if (flip) { v.held?.setPitch(v.base + v.bend + flip, 0.01); v.bend = NaN }
+    }
+    if (slide) next.mute = slide.mute
   }
   // the held note's loudness follows her stance's dynamic, and dips while she breathes in (Respiração circular)
   function swell(d: ItemDef, s: Sustain) {
-    const gain = heldGain(d, s.drone?.toot) / s.gain0 * ((breaths.get(active)?.t ?? 0) > 0 ? BREATH_DIP : 1)
+    const gain = heldGain(d, s.drone?.toot) / s.gain0 * ((breaths.get(active)?.t ?? 0) > 0 ? BREATH_DIP : 1) * (s.rush ? TONGUE_DIP : 1)
     if (Math.abs(gain - s.gain) > 1e-3) { s.gain = gain; for (const v of s.voices) v.held?.setVolume?.(gain) }
   }
   // Fôlego: the note held spends breath (louder dynamics faster); with none left it is let go and she breathes in
@@ -1068,7 +1132,7 @@ export function createCombat() {
     const p = d.instrument ? Math.max(0, Math.min(1, (d.aimAssist ?? 0) / 100)) : 0
     if (!(p > 0)) return { angle, p: 0 }
     const sc = scaleOf(held(), d)
-    const q = (a: number, r: number, free = false) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), free, snap: chromaticOff(d) })
+    const q = (a: number, r: number, free = false) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), free, snap: chromaticOff(d), ...(sc instanceof SlideScale ? { slide: slideShapeOf(d) } : {}) })
     const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach), reach === undefined && aimKind === 'none'))
     if (!cell) return { angle, p: 0 }
     const fan = scaleFans.get(active) ?? { x: from.x, y: from.y, r: 0 }
@@ -2583,6 +2647,8 @@ export function createCombat() {
     const aim = assistAim(d, muzzle, speed)
     let first = aim.angle
     const damage = pz ? d.damage / pzRate : d.explodeRadius > 0 ? d.damage : d.damage * (d.fireMode === 'charge' ? 0.3 + 0.7 * power : 1)
+    // (the Vara's pedal: a bigger note, a bigger push)
+    const pedal = !!d.instrument && tones(d).pedal()
     for (let i = 0; i < n; i++) {
       const u = n === 1 ? rand(-0.5, 0.5) : i / (n - 1) - 0.5 + rand(-0.3, 0.3) / n
       const a = aim.angle + u * spreadDeg * (1 - aim.p) * DEG
@@ -2591,7 +2657,7 @@ export function createCombat() {
       const turn = n === 1 ? 0 : n - 1 - i
       if (gap > 0 && turn >= notes.length) continue
       const b: Bullet = {
-        x: mx, y: my, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dist: 0, damage: damage * bonus, pierce: d.pierce, hits: new Set(), size: d.size, drop: d.drop, range: d.range,
+        x: mx, y: my, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dist: 0, damage: damage * bonus, pierce: d.pierce, hits: new Set(), size: d.size * (pedal ? PEDAL_SIZE : 1), drop: d.drop, range: d.range,
         item: h.item, t: 0, explode: d.explodeRadius, explodeDamage: d.explodeDamage * bonus, explodePush: d.explodePush, fuse: d.fuse, bounce: d.bounce,
         room: shotRooms.get(active),
       }
@@ -2650,7 +2716,7 @@ export function createCombat() {
     if (h.refill) h.refill = 0; bloom = Math.min(d.spreadMax, bloom + d.spreadShot); cooldown = 1 / (pz ? pzRate : d.rate); kick = d.recoilKick
     // (a charged shot pushes as much as it was charged; a note played breathing in, the Gaita's draw, pulls her
     // forward as much)
-    pushBack(d, aimAngle, d.instrument && !pz && tones(d).inhale() ? -power : power)
+    pushBack(d, aimAngle, (d.instrument && !pz && tones(d).inhale() ? -power : power) * (pedal ? PEDAL_PUSH : 1))
     if (h.ammo <= 0 && emptyReloads(d)) startReload()
     return { angle: first, speed, bullets: made, voices }
   }
@@ -3270,6 +3336,14 @@ export function createCombat() {
     })
   }
   // heavy: the strong blow, with the share of the charge it was let go with (0..1). path: the Golpe desenhado's move
+  // the slide thrown out by the Golpe: the note under the aim going down a fourth as the slide goes out, fading
+  function thrustWah(d: ItemDef) {
+    const m = tones(d).note(), w = out.hold(d.voice, m + detuneNow(), vibOf(d), 0.6 * noteVol(d))
+    if (!w) return
+    w.setMute?.(slideNow().mute)
+    w.setPitch(m - 5 + detuneNow(), 0.22)
+    w.stop(0.3)
+  }
   function melee(wing: boolean, scale: number, heavy: number | null = null, path: SwingPath | null = null) {
     const d = wing ? bareDef() : def()
     const strong = heavy !== null
@@ -3280,6 +3354,8 @@ export function createCombat() {
     }
     // (a live move's air is a sound that follows its speed: liveSweep)
     if (!path?.live) sound('swing', null)
+    // the Vara's Golpe throws the slide out: a “uá” going down
+    if (own && d.instrument && scaleOf(own, d) instanceof SlideScale) thrustWah(d)
     // The trail keeps the scale colour. Only contact with a note makes music.
     let color = d.trailColor
     if (!wing && d.instrument) {
@@ -4760,6 +4836,24 @@ export function createCombat() {
     /** Dinâmica pelo estado do boneco: her stance now (null: sitting at an instrument with binds of its own) and the
      * dynamic it gives the instrument she holds (null: no instrument, or no stance). */
     get stance() { return stance },
+    // the Vara in her wing: where the slide is (0 the 1st position … 1 the 7th; the Golpe throws it all the way out),
+    // the plunger (0 open … 1 shut) and the valves held (semitones); null: no Vara
+    get slide(): { x: number; mute: number; valve: number } | null {
+      const h = held(), d = h && items[h.item]
+      if (!h || !d?.instrument || !(scaleOf(h, d) instanceof SlideScale)) return null
+      const st = slideNow(), sd = staged(d)
+      return { x: swing && !swing.wing ? 1 : st.x, mute: st.mute, valve: valveSemis(runHeld, crouchHeld, sd.valve1, sd.valve2) }
+    },
+    // she fell (her health at zero) holding a trombone: it plays the sad “uá-uá-uá-uáaa” by itself, four notes down
+    // from the Vara's 3rd partial, the last one long and swaying
+    sadTrombone() {
+      const h = held(), d = h && items[h.item]
+      if (!h || !d?.instrument || !(scaleOf(h, d) instanceof SlideScale)) return
+      const sc = scaleOf(h, d) as SlideScale, lay = sc.layout(music, { octave: pitchOctave(d), slide: slideShapeOf(d) })
+      const top = lay.second + 7, beat = Math.max(0.3, Math.min(0.6, music.secondsPerBeat()))
+      const notes = sadWah(top, beat)
+      notes.forEach((n, i) => out.note(d.voice, n.midi, n.at, n.dur, 0.7, 0.02, i === notes.length - 1 ? { depth: 45, rate: 5, delay: 0.25 } : vibOf(d)))
+    },
     get dynamic(): Dynamic | null { const h = held(); return h && stance && items[h.item].instrument ? heldDyn(items[h.item], !!sustains.get(active)?.drone?.toot) : null },
     get throwAngle() { return throwAngle },
     // a throw called off (she switched items while charging): nothing happens until the button is let go
@@ -5239,9 +5333,11 @@ export function createCombat() {
       // cauda), and none at the others (their binds are their own: the Harpa's sustenido, the Bateria's pieces)
       {
         const moves = input.moves ?? NO_MOVES, hs = held()
-        runHeld = moves.run
+        runHeld = moves.run; crouchHeld = moves.crouch
         seatJump = seated && moves.jump ? seatJump + frameDt : 0
         stance = !seated ? stanceOf(body, moves.run) : hs && scaleOf(hs, items[hs.item]).id === 'star' ? bindStance(moves, seatJump) : null
+        // (the Vara's slide follows the aim, held or not)
+        if (hs && items[hs.item].instrument) stepSlideOf(staged(items[hs.item]), frameDt)
       }
       const d = def()
       if (consumption) {

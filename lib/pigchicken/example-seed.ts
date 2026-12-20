@@ -13,6 +13,7 @@ import { arsenalLayout } from './example-arsenal'
 import { gridLayout } from './example-grid'
 import { deadlockLayout } from './example-deadlock'
 import { avenuesLayout } from './example-avenues'
+import { BANDSTAND_NAME, bandstandLayout } from './example-trombones'
 import type { PatioLayout } from './layout'
 
 export const ADMIN_PROFILE_CODE = '000000001'
@@ -30,4 +31,5 @@ export const EXAMPLE_PATIOS: ExamplePatio[] = [
   { id: '5e7a0c11-0007-4e5a-9c0d-ec5a3b1e0007', name: 'Grid com loot', layout: gridLayout },
   { id: '5e7a0c11-0008-4e5a-9c0d-ec5a3b1e0008', name: 'Arquipélago das Almas', layout: deadlockLayout },
   { id: '5e7a0c11-0009-4e5a-9c0d-ec5a3b1e0009', name: 'Avenida das Almas', layout: avenuesLayout },
+  { id: '5e7a0c11-0010-4e5a-9c0d-ec5a3b1e0010', name: BANDSTAND_NAME, layout: bandstandLayout },
 ]

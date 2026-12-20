@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.36.0',
     date: '20/12/2026',
-    title: 'Roda-gigante no Parquinho e cantos dos pássaros com menos ruído',
+    title: 'Roda-gigante no Parquinho, Trombone de vara e cantos dos pássaros com menos ruído',
     groups: [
       { title: 'Globo · Portal', items: [
         'Na seleção de personagem, trocar de classe não fecha mais as raças e os diagramas: a fileira de raças troca na hora, o painel não muda de tamanho, e nos diagramas só as categorias deslizam até os valores da nova classe.',
@@ -18,6 +18,13 @@ const RECENT = [
         'Aperte Usar (E) perto de qualquer cabine com vaga livre para sentar lado a lado com outros jogadores locais ou online; Pular arremessa no embalo tangencial da roda e Usar (E) solta com impulso mais suave. Com Hit-boxes ativado, as áreas de embarque das cabines também aparecem destacadas.',
         'Três modos de operação: Automático ao embarcar (com espera de embarque, voltas por ciclo e parada alinhada na estação), Sempre rodando e Manual (o piloto acelera, freia e inverte o sentido empurrando com Esquerda/Direita/Cima/Baixo alinhados à posição da cabine, além de Shift para boost 2× e Resposta manual ajustável).',
         'Nos modos automáticos, Influência dos passageiros (padrão 15%) controla quanto cada passageiro acelera ou freia a roda; em Câmera no brinquedo, ajuste Zoom-out na altura, Acompanhar a cabine, Vista panorâmica e Suavidade da câmera, com temas Natal de Edimburgo, Noite Real e Clássico Parque.',
+      ] },
+      { title: 'Pátio · Trombone', items: [
+        'Novos instrumentos Trombone e Trombone baixo, com som gravado: a altura da mira escolhe a parcial (as sete notas de lábio, do pedal embaixo à 8ª em cima) e a distância estica a vara pelas sete posições, que aparecem como faixas e marcas no leque.',
+        'A vara chega à posição com um pequeno atraso e desliza entre as notas: devagar ela faz glissando, rápido ela articula a nota nova, e o Encaixe puxa a vara parada para a afinação. Soltar a nota com a vara indo para fora faz uma caída; voltando, um doit. Trocar só de parcial na mesma posição faz um salto de lábio.',
+        'Correr aperta o gatilho em Fá (encurta a vara e desce uma quarta); no Trombone baixo, Correr agachado soma a segunda válvula. A parcial mais grave é o pedal, com tiro maior e mais empurrão, só até a 4ª posição.',
+        'No Trombone, Agachar fecha o desentupidor sobre a campana e abafa o som; levantar abre de novo (o “uá”). Na mira, anéis marcam as posições alternativas da mesma nota. A estocada empurra a vara inteira para fora. Zerar a vida (virar Filhote) segurando um trombone toca o “uá-uá-uá-uáaa”.',
+        'Novo Pátio de exemplo Coreto dos trombones, em Destaques, com os dois trombones num coreto e alvos no gramado; a Sala de armas e instrumentos ganhou os dois na estante dos metais. O inventário passa a caber 48 itens.',
       ] },
       { title: 'Pátio · Pássaros', items: [
         'Os cantos reais do Guia de pássaros, das almas e dos pássaros no Pátio receberam redução de ruído e compressão suave para destacar o canto.',

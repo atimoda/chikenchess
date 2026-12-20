@@ -3,7 +3,7 @@
 
 Run: python3 scripts/prepare-wind-recordings.py horn            (requires ffmpeg and numpy), then
      node scripts/encode-samples.mjs public/samples/chicken-horn-v1
-     (the same for tuba → chicken-tuba-v1, basstrombone → chicken-basstrombone-v1, bassoon, oboe, clarinet, harmonica
+     (the same for tuba → chicken-tuba-v1, basstrombone → chicken-basstrombone-v1, trombone → chicken-trombone-v1, bassoon, oboe, clarinet, harmonica
      and didgeridoo)
 Pass layers or stems to prepare only those: python3 scripts/prepare-wind-recordings.py horn pp mf   or   horn horn-ff-48
 Source: University of Iowa Electronic Music Studios, Musical Instrument Samples (MIS): "freely available ... and may be
@@ -98,6 +98,19 @@ INSTRUMENTS = {
             "ff": {"zip": "sound files/MIS/Brass/basstrombone/BassTrombone.ff.zip", "runs": ["BassTrombone.ff. Db1B1.aiff", "BassTrombone.ff.C2B2.aiff", "BassTrombone.ff.C3B3.aiff", "BassTrombone.ff.C4F4.aiff"]},
             "mf": {"zip": "sound files/MIS/Brass/basstrombone/BassTrombone.mf.zip", "runs": ["BassTrombone.mf. Db1B1.aiff", "BassTrombone.mf.C2B2.aiff", "BassTrombone.mf.C3B3.aiff", "BassTrombone.mf.C4G4.aiff"]},
             "pp": {"zip": "sound files/MIS/Brass/basstrombone/BassTrombone.pp.zip", "runs": ["BassTrombone.pp.C1B1.aiff", "BassTrombone.pp.C2B2.aiff", "BassTrombone.pp.C3B3.aiff", "BassTrombone.pp.C4Bb4.aiff"]},
+        },
+    },
+    # the Trombone de vara's voice: the tenor trombone (lib/pigchicken/trombone-samples.ts), the three layers from the
+    # same older runs. One note every whole tone, not every minor third: the slide glides up to a tritone, and the
+    # glide changes recording on the way (lib/pigchicken/wind-play.ts), so the nearer the next one, the less it is bent
+    "trombone": {
+        "bank": "chicken-trombone-v1", "prefix": "trombone",
+        "pages": ["https://theremin.music.uiowa.edu/MIStenortrombone.html"],
+        "notes": list(range(40, 72, 2)),  # E2 … Bb4
+        "layers": {
+            "ff": {"zip": "sound files/MIS/Brass/tenortrombone/TenorTrombone.ff.zip", "runs": ["TenorTrombone.ff. E2B2.aiff", "TenorTrombone.ff.C3B3.aiff", "TenorTrombone.ff.C4B4.aiff"]},
+            "mf": {"zip": "sound files/MIS/Brass/tenortrombone/TenorTrombone.mf.zip", "runs": ["TenorTrombone.mf. E2B2.aiff", "TenorTrombone.mf.C3B3.aiff", "TenorTrombone.mf.C4B4.aiff"]},
+            "pp": {"zip": "sound files/MIS/Brass/tenortrombone/TenorTrombone.pp.zip", "runs": ["TenorTrombone.pp. E2B2.aiff", "TenorTrombone.pp.C3B3.aiff", "TenorTrombone.pp.C4B4.aiff"]},
         },
     },
     # the Fagote: the bassoon (pre-2012), every layer from Bb1 to D5, one runs file per octave

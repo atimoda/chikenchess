@@ -42,6 +42,36 @@ function gummyBear(cx: number, cy: number, rot: number) {
   </g>`
 }
 
+// ---------- the Trombone de vara and the Trombone baixo, from the side along the aim ----------
+// the slide's way out at the 7th position (rig units), and how many steps of it the held art is drawn at
+export const SLIDE_EXT = 75, SLIDE_STEPS = 12
+const BRASS = { dark: '#c4780c', mid: '#f2a31b', hi: '#ffd98a', deep: '#a85f08', mouth: '#6b3a05', silver: '#d9d4c7', steel: '#8d877a' }
+/**
+ * A trombone with its slide out `ext` (0 closed … SLIDE_EXT at the 7th position): the mouthpiece at her mouth, the
+ * slide's two inner tubes going forward and its outer tubes with the crook sliding over them (the front wing on its
+ * brace), the bell section over it going back over her shoulder and forward to the bell, open forward. bass: the
+ * bigger bore, the bigger bell and the two rotary valves behind; shut: the plunger mute over the bell.
+ */
+export function tromboneSvg(ext = 0, shut = false, bass = false) {
+  const e = Math.max(0, Math.min(SLIDE_EXT, ext)), w = bass ? 1.25 : 1, bell = bass ? 15 : 12, bx = bass ? 34 : 30, by = -11
+  const tube = (d: string, k: number) => `<path d="${d}" fill="none" stroke="${BRASS.dark}" stroke-width="${(3.4 * k).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${BRASS.mid}" stroke-width="${(2.1 * k).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`
+  const outer = (y: number) => tube(`M${(-6 + e).toFixed(1)} ${y} L${(44 + e).toFixed(1)} ${y}`, 1.35 * w)
+  return `${tube(`M-44 0 L${(30 + e * 0.98).toFixed(1)} 0 M-44 8 L${(30 + e * 0.98).toFixed(1)} 8`, 0.75 * w)}
+    ${outer(0)}${outer(8)}
+    ${tube(`M${(44 + e).toFixed(1)} 0 Q${(50 + e).toFixed(1)} 0 ${(50 + e).toFixed(1)} 4 Q${(50 + e).toFixed(1)} 8 ${(44 + e).toFixed(1)} 8`, 1.35 * w)}
+    <rect x="${(22 + e).toFixed(1)}" y="-1.2" width="3.2" height="10.4" rx="1" fill="${BRASS.silver}" stroke="${BRASS.steel}" stroke-width="0.5"/>
+    <path d="M${(-4 + e).toFixed(1)} -1.6 L${(42 + e).toFixed(1)} -1.6" stroke="${BRASS.hi}" stroke-width="0.8" stroke-linecap="round"/>
+    ${tube(`M-40 8 Q-40 ${by} -50 ${by} Q-62 ${by} -62 ${by - 6} Q-62 ${by - 12} -50 ${by - 12} L-46 ${by - 12} Q-38 ${by - 12} -38 ${by} L${bx - 14} ${by}`, 1.2 * w)}
+    <rect x="-34" y="${by + 1}" width="3" height="${-by - 1}" rx="1" fill="${BRASS.silver}" stroke="${BRASS.steel}" stroke-width="0.5"/>
+    ${bass ? `<g fill="${BRASS.silver}" stroke="${BRASS.deep}" stroke-width="0.6"><circle cx="-54" cy="${by - 6}" r="4"/><circle cx="-45" cy="${by - 6}" r="4"/></g><g fill="${BRASS.steel}"><circle cx="-54" cy="${by - 6}" r="1.2"/><circle cx="-45" cy="${by - 6}" r="1.2"/></g>` : ''}
+    <path d="M${bx - 15} ${by - 2.2 * w} C${bx - 7} ${by - 2.6 * w} ${bx - 4} ${by - bell * 0.45} ${bx} ${by - bell} L${bx} ${by + bell} C${bx - 4} ${by + bell * 0.45} ${bx - 7} ${by + 2.6 * w} ${bx - 15} ${by + 2.2 * w} Z" fill="${BRASS.mid}" stroke="${BRASS.dark}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M${bx - 13} ${by - 1.4} C${bx - 6} ${by - 2} ${bx - 3} ${by - bell * 0.4} ${bx - 1} ${by - bell * 0.8}" fill="none" stroke="${BRASS.hi}" stroke-width="0.9" stroke-linecap="round"/>
+    <ellipse cx="${bx - 0.6}" cy="${by}" rx="2.2" ry="${bell - 0.4}" fill="${BRASS.deep}"/>
+    <ellipse cx="${bx}" cy="${by}" rx="1.2" ry="${bell - 2.6}" fill="${BRASS.mouth}"/>
+    ${shut ? `<path d="M${bx + 1} ${by - bell + 1} Q${bx + 8} ${by} ${bx + 1} ${by + bell - 1} Z" fill="#7a3b22" stroke="#3f1c0f" stroke-width="0.8"/><path d="M${bx + 5} ${by} L${bx + 13} ${by}" stroke="#b07a45" stroke-width="2.2" stroke-linecap="round"/>` : ''}
+    <path d="M-50 -2.2 L-45 -1.4 L-44 -1.2 L-44 1.2 L-45 1.4 L-50 2.2 Z" fill="${BRASS.silver}" stroke="${BRASS.steel}" stroke-width="0.6"/>`
+}
+
 const I = '/pigchicken/instruments/'
 
 // ---------- the Corrente-gancho: an iron shackle on the wrist, a chain and a big hook (lib/pigchicken/grapple.ts) ----------
@@ -490,6 +520,16 @@ const ART: Partial<Record<ItemId, Art>> = {
     <path d="M68 -4.6 C77 -4.8 81 -9 85 -15" fill="none" stroke="#ffd98a" stroke-width="1" stroke-linecap="round"/>
     <ellipse cx="88.6" cy="-3" rx="2.4" ry="15.6" fill="#a85f08"/>
     <ellipse cx="89.2" cy="-3" rx="1.3" ry="12.8" fill="#6b3a05"/>`,
+  },
+  // Trombone de vara: the slide closed (held, it goes out with the slide: tromboneSvg)
+  trombone: {
+    box: [-64, -30, 118, 42],
+    svg: tromboneSvg(0),
+  },
+  // Trombone baixo: the bigger bore and bell, the two valves behind
+  basstrombone: {
+    box: [-64, -34, 122, 46],
+    svg: tromboneSvg(0, false, true),
   },
   // Didgeridoo: the long eucalyptus tube from the side along the aim, a little wider towards the bell: the dark
   // beeswax ring of the mouthpiece at her mouth, the bare wood with a lighter grain, and three painted bands (red

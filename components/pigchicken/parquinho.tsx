@@ -2088,6 +2088,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const babyOn = getBaby().on, bp = getChickenConfig().params
       combat.setBaby("p1", babyOn)
       combat.setBabyRules({ noStaffs: bp.babyNoStaffs, oneCage: bp.babyOneCage, noMelee: bp.babyNoMelee, piu: bp.babyPiu })
+      // (falling with a trombone in her wing: it plays the sad “uá-uá-uá-uáaa” before anything falls)
+      if (babyOn && !p1Baby) combat.sadTrombone()
       if (babyOn && !p1Baby && bp.babyDropItems) combat.dropAll(bp.babyDropSpread)
       p1Baby = babyOn
       if (!engine.canThrow()) { input.throwHeld = false; input.throwReleased = false }
