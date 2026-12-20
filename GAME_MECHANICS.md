@@ -112,7 +112,8 @@
 | Pátio: fases de notas por zona, Jukebox, Vitrola, Gongo e Debug | [note-stages.md](docs/mechanics/patio/note-stages.md) |
 | Pátio: bolas de notas (fusão, rebate, estouro) | [note-fusion.md](docs/mechanics/patio/note-fusion.md) |
 | Pátio: zonas (gravidade, câmera lenta, raio-x), camadas, tags, ambiente e paredes com vida | [zones.md](docs/mechanics/patio/zones.md) |
-| Pátio: ritmos das zonas (microtempo, kits gravados, variações, grade) | [rhythms.md](docs/mechanics/patio/rhythms.md) |
+| Pátio: ritmos das zonas (microtempo, kits gravados, variações, grade, ritmos do Groove MIDI) | [rhythms.md](docs/mechanics/patio/rhythms.md) |
+| Pátio: drones gravados das zonas (Harmônio, Órgão) | [drones.md](docs/mechanics/patio/drones.md) |
 | Pátio: renderização (camadas, Baixíssima, recorte, canvas, mira) | [rendering.md](docs/mechanics/patio/rendering.md) |
 | Admin e catálogos locais | [admin.md](docs/mechanics/admin.md) |
 | Manutenção, ideias e histórico | [maintenance.md](docs/mechanics/maintenance.md) |

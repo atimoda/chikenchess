@@ -439,3 +439,39 @@ test('a zone shows the style it still sounds like, and none once a field changes
   assert.equal(st.presetOf({ ...samba, ambience: { ...samba.ambience, beatVol: 40 } }), 'samba', 'volumes are not part of the style')
   assert.equal(st.presetOf({ ...samba, ambience: { beat: 'none', bass: 'none' } }), 'silence')
 })
+
+test('recorded drones (Harmônio, Órgão): sustained basses with their banks on disk, the chord in their register', () => {
+  const fs = require('node:fs'), path = require('node:path')
+  const dp = loadTs('lib/pigchicken/drone-play.ts')
+  const { windFile, windSampleOf } = loadTs('lib/pigchicken/wind-samples.ts')
+  for (const id of amb.RECORDED_DRONES) {
+    const b = amb.BASSES.find(x => x.id === id)
+    assert.equal(b.group, 'Sustentado'); assert.equal(b.drone, id); assert.ok(amb.isBass(id)); assert.ok(amb.isRecordedDrone(id))
+    assert.deepEqual(amb.ambienceDrone({ beat: 'none', bass: id }), { tone: id, vol: 1, oct: 0 })
+    const { bank } = dp.DRONE_BANKS[id], list = bank.layers.mf
+    // every recording is on disk in both formats, with the numbers its manifest has
+    const dir = path.join(__dirname, '..', 'public/samples', bank.folder)
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
+    assert.match(manifest.terms, /CC0/)
+    assert.deepEqual(list.map(s => s.midi), manifest.recordings.map(r => r.midi))
+    for (const s of list) {
+      const r = manifest.recordings.find(x => x.midi === s.midi)
+      assert.equal(s.cents, r.cents); assert.equal(s.loopStart, r.loop_start); assert.equal(s.loopEnd, r.loop_end)
+      assert.ok(s.loopEnd - s.loopStart >= 1.4, `${id} ${s.midi}: a loop of seconds`)
+      for (const ext of ['ogg', 'm4a']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'public/samples', `${windFile(bank, 'mf', s.midi)}.${ext}`)), `${id} ${s.midi} ${ext}`)
+    }
+    // the chord of every key and every degree: root, fifth and third an octave up, each within reach of a recording
+    const lo = list[0].midi - dp.DRONE_FOLD, hi = list.at(-1).midi + dp.DRONE_FOLD
+    for (let root = 48; root <= 72; root++) for (const [fifth, third] of [[7, 4], [7, 3], [6, 3]]) {
+      const n = dp.droneNotes(id, root, fifth, third)
+      assert.equal(n.length, 3)
+      for (const m of n) { assert.ok(m >= lo && m <= hi, `${id} ${root}: ${m}`); assert.ok(Math.abs(windSampleOf(bank, 'mf', m).sample.midi - m) <= dp.DRONE_FOLD, `${id} ${m}`) }
+      assert.ok(n[1] - n[0] === fifth || n[1] < n[0], 'the fifth above the root, unless it moved an octave down')
+    }
+  }
+  // the organ plays where the synthesized drone does (the root two octaves under the key), the harmonium an octave up
+  assert.deepEqual(dp.droneNotes('organ', 62, 7, 4), [38, 45, 54])
+  assert.deepEqual(dp.droneNotes('harmonium', 62, 7, 4), [50, 57, 66])
+  // a root under the harmonium's lowest key moves the chord an octave up
+  assert.deepEqual(dp.droneNotes('harmonium', 52, 7, 3), [52, 59, 67])
+})

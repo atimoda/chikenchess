@@ -413,3 +413,17 @@ test('the music switch: off in the panel stops the zone at once, like a record s
   assert.equal(w.off('z2', false), false, 'into a quiet zone: no cut')
   w.off('z3', true); assert.equal(w.off(null, false), false, 'out of every zone: no cut')
 })
+
+test('rhythms from real drummers (Groove MIDI Dataset): Ijexá, Samba-reggae, Songo, Second line on the drum kit, the baião measured', () => {
+  const by = id => amb.BEATS.find(b => b.id === id)
+  for (const [id, group, micro] of [['ijexa', 'Brasil', [0, 2, -6, -3]], ['sambaReggae', 'Brasil', [0, -8, -4, -11]], ['songo', 'Mundo', [0, 1, -4, 0]], ['secondLine', 'Mundo', [0, 12, 1, 13]]]) {
+    const b = by(id)
+    assert.equal(b.group, group); assert.equal(b.kit, 'drumset'); assert.deepEqual(b.micro, micro)
+    assert.ok(amb.beatPatterns(b).some(p => p.label === 'Virada' && p.beats === 4), `${id}: a fill`)
+  }
+  // the drummers' kit: the pedal hi-hat, the ride and the cross-stick on rows of their own
+  assert.deepEqual([kits.KITS.drumset.clap.label, kits.KITS.drumset.shaker.label, kits.KITS.drumset.perc.label], ['Chimbal no pé', 'Condução', 'Aro'])
+  // the ijexá's ride plays the agogô's figure over the pedal hi-hat on the beat
+  assert.equal(by('ijexa').grid.shaker, 'X.X.X.X.xX.X.xX.'); assert.equal(by('ijexa').grid.clap, 'x...x...x...x...')
+  assert.deepEqual(by('baiao').micro, [0, 0, -6, -3], 'measured, no longer an estimate')
+})

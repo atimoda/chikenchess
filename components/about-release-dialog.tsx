@@ -64,6 +64,10 @@ function CreditsContent() {
       </ul>
     </section>
     <section className="grid gap-1.5">
+      <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('Drum grooves')}</h3>
+      <p className="leading-relaxed">{t.x('The microtiming and the patterns of the Ijexá, Samba-reggae, Songo, Second line and Baião rhythms of the Pátio were measured on the Groove MIDI Dataset by Google Magenta, licensed under CC BY 4.0. {site}', { site: <a href="https://magenta.tensorflow.org/datasets/groove" {...ext} className={link}>magenta.tensorflow.org/datasets/groove</a> })}</p>
+    </section>
+    <section className="grid gap-1.5">
       <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('Globe')}</h3>
       <p className="leading-relaxed">{t('Earth textures from NASA Earth Observatory (Blue Marble Next Generation and Black Marble 2016), public domain.')}</p>
     </section>

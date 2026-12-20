@@ -34,7 +34,7 @@ export const windBankOf = (voice: string): WindBank | null => WIND_BANKS[voice] 
 // the recordings' level on the bus (their sustain is levelled to the same loudness on every note and layer), and how
 // long a note that is not held takes to die away once its length is over
 const WIND_LEVEL = 0.62, RELEASE = 0.18
-type Loaded = { buffer: AudioBuffer; shift: number }
+export type Loaded = { buffer: AudioBuffer; shift: number }
 const buffers = new Map<string, Loaded | 'loading' | 'failed'>()
 // (by folder: the voices sharing a bank fetch its files once)
 const asked = new Set<string>()
@@ -57,6 +57,13 @@ function onsetShift(buffer: AudioBuffer, onset: number) {
   let at = 0
   while (at < d.length && Math.abs(d[at]) <= peak * 0.05) at++
   return Math.max(0, Math.min(0.2, at / buffer.sampleRate - onset))
+}
+/** A bank's recordings, for a player outside this file (lib/pigchicken/drone-play.ts): fetches them the first time and
+ * returns the decoded file, with how much later its attack comes than in the prepared one (null: not ready). */
+export function windBuffer(a: BaseAudioContext, bank: WindBank, file: string): Loaded | null {
+  loadBank(a, bank)
+  const got = buffers.get(file)
+  return got && typeof got !== 'string' ? got : null
 }
 /** Fetches a voice's recordings now (its instrument in the hand), so its first notes are already recorded ones. */
 export function preloadWind(voice: string) {

@@ -48,6 +48,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SITE = "https://theremin.music.uiowa.edu/"
 RATE = 32000
 NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
+SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 LAYERS = ["pp", "mf", "ff"]
 PRE = 0.003  # seconds kept before the attack
 LOOP_FADE = 0.1
@@ -167,11 +168,42 @@ INSTRUMENTS = {
             "short": VCSL_DIDGERIDOO + "Didgeridoo1_Short1_Main_rr2.wav",
         },
     },
+    # the Órgão drone of the zones (lib/pigchicken/drone-play.ts): the VCSL's pipe organ, its quiet stop on the third
+    # manual (Simon Dalzell, Ivy Audio, given to the VCSL), a note every minor third from C2 up (the files are named
+    # an octave under: C1 is MIDI 36, with sharps), one layer, looped over a couple of seconds so the pipes breathe
+    "organ": {
+        "bank": "chicken-organ-v1", "prefix": "organ",
+        "site": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/",
+        "source": "Versilian Community Sample Library (VCSL), Pipe Organ (quiet stop, sampled by Simon Dalzell, Ivy Audio)",
+        "terms": "CC0 1.0 (public domain)",
+        "pages": ["https://versilian-studios.com/vcsl/", "https://github.com/sgossner/VCSL"],
+        "notes": [36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72],
+        "loop": {"lengths": (1.5, 2.0, 2.5), "reach": 5.0},
+        "layers": {
+            "mf": {"note": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_{name}_rr1.wav", "shift": -12, "sharps": True},
+        },
+    },
+    # the Harmônio drone of the zones (lib/pigchicken/drone-play.ts): a harmonium recorded at Yale's Euterpea Studio,
+    # every key from C3 to D6 one after the other with a breath of silence between them (one file: `take`, cut at its
+    # silences, the stretches named in order from `lo`; the stops' own drones at the end of the file are left out by
+    # `window`). Freesound's full-length preview (MP3), since the original WAV is only served to a signed-in account
+    "harmonium": {
+        "bank": "chicken-harmonium-v1", "prefix": "harmonium",
+        "site": "https://cdn.freesound.org/previews/330/",
+        "source": "Harmonium Samples - All Keys and Drones, by donyaquick (Freesound 330410), recorded in the Euterpea Studio, Yale University",
+        "terms": "CC0 1.0 (public domain)",
+        "pages": ["https://freesound.org/people/donyaquick/sounds/330410/"],
+        "notes": [48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84],
+        "loop": {"lengths": (1.5, 2.0, 2.5), "reach": 5.0},
+        "layers": {
+            "mf": {"take": "330410_1089898-hq.mp3", "window": (0, 376), "lo": 48, "hi": 86},
+        },
+    },
 }
 
 
-def name(midi):
-    return f"{NAMES[midi % 12]}{midi // 12 - 1}"
+def name(midi, sharps=False):
+    return f"{(SHARPS if sharps else NAMES)[midi % 12]}{midi // 12 - 1}"
 
 
 def midi_of(note):
@@ -332,6 +364,29 @@ def split_runs(x, lo, hi, by_pitch=False):
     return [(lo + k, x[edges[k]:edges[k + 1]]) for k in range(count)]
 
 
+def split_silences(x, lo, hi):
+    """A take of the notes `lo` … `hi` (MIDI) one after the other, each followed by a silence: [(midi, samples)], cut
+    where the loudness falls under 3% of the take's most for at least 0.1 s, the stretches named in order. Each
+    stretch's pitch is checked later (cents_off, within 60 cents of its name)."""
+    hop = int(RATE * .05)
+    env = np.array([rms(x[i:i + hop]) for i in range(0, len(x) - hop, hop)])
+    on = env > env.max() * .03
+    notes, i = [], 0
+    while i < len(on):
+        if not on[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(on) and on[j]:
+            j += 1
+        if j - i > 4:
+            notes.append((max(0, i - 1) * hop, min(len(x), (j + 1) * hop)))
+        i = j
+    if len(notes) != hi - lo + 1:
+        raise SystemExit(f"found {len(notes)} notes, expected {hi - lo + 1}")
+    return [(lo + k, x[a:b]) for k, (a, b) in enumerate(notes)]
+
+
 def loopable(x, midi, drop=4, lengths=(.5, .8, 1.2), reach=2.4):
     """A note made ready: cut before its attack, levelled and looped (as the module's docstring says). `drop`: how many
     dB under its level the sustain may fall before it counts as over (a note that dies away fast, a loud tuba's,
@@ -419,8 +474,17 @@ def sources(layer, spec, keep, site=SITE):
         for midi in keep:
             if midi in spec.get("missing", ()):
                 continue
-            url, data = fetch(spec["note"].format(name=name(midi + spec.get("shift", 0))), site)
+            url, data = fetch(spec["note"].format(name=name(midi + spec.get("shift", 0), spec.get("sharps", False))), site)
             yield midi, url, data, decode(data)
+        return
+    if "take" in spec:
+        # (one file with the notes in order, silence between them)
+        url, data = fetch(spec["take"], site)
+        x = decode(data)
+        a, b = spec["window"]
+        for midi, seg in split_silences(x[int(a * RATE):int(b * RATE)], spec["lo"], spec["hi"]):
+            if midi in keep:
+                yield midi, url, data, seg
         return
     if "dir" in spec:
         # (each runs file on its own, next to the others)

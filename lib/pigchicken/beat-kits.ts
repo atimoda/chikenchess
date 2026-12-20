@@ -14,7 +14,7 @@ export type KitId =
   | 'acoustic' | 'rock' | 'disco' | 'funk' | 'jazz' | 'boombap' | 'soft'
   | 'house' | 'techno' | 'trap' | 'dembow'
   | 'bossa' | 'samba' | 'baiao' | 'reggae' | 'afro'
-  | 'lofi'
+  | 'lofi' | 'drumset'
 export type Kit = Partial<Record<DrumRow, KitVoice>>
 
 const P = 'chicken-percussion-v1/', Y = 'chicken-patio-v1/', B = 'chicken-bateria-v1/', S = 'chicken-samba-reggae-v2/', M = 'chicken-machines-v1/'
@@ -26,8 +26,14 @@ const ACOUSTIC: Kit = {
   hat: v(msg('Chimbal'), P + 'hat', 2, 0.8), openHat: v(msg('Aberto'), P + 'open-hat', 2, 0.7), shaker: v(msg('Chocalho'), P + 'shaker', 2, 0.8),
   tom: v(msg('Tom'), P + 'tom', 2), perc: v(msg('Caixa leve'), P + 'ghost-snare', 2, 0.9),
 }
+// a drum kit as the Groove MIDI Dataset's drummers played it (the beats measured from it, beats.ts): the pedal hi-hat
+// keeps time on Palma's row, the ride (and its bell) on Chocalho's, the cross-stick on Percussão's
+const DRUMSET: Kit = {
+  ...ACOUSTIC, clap: v(msg('Chimbal no pé'), Y + 'hat-foot', 2, 0.9), shaker: v(msg('Condução'), P + 'ride', 2, 0.75), perc: v(msg('Aro'), Y + 'sidestick', 2, 0.9),
+}
 export const KITS: Record<KitId, Kit> = {
   acoustic: ACOUSTIC,
+  drumset: DRUMSET,
   rock: { ...ACOUSTIC, shaker: v(msg('Pandeirola'), P + 'tambourine', 2, 0.7), perc: v(msg('Prato'), P + 'crash', 2, 0.6) },
   disco: { ...ACOUSTIC, shaker: v(msg('Pandeirola'), P + 'tambourine', 2, 0.7), perc: v(msg('Cowbell'), Y + 'cowbell', 1, 0.6) },
   funk: { ...ACOUSTIC, shaker: v(msg('Pandeirola'), P + 'tambourine', 2, 0.6), tom: v(msg('Conga'), P + 'conga', 2, 0.9) },

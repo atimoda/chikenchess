@@ -60,6 +60,7 @@ import { ZONE_MIX, createAmbienceEntry, createZoneSwitchWatch } from "@/lib/pigc
 import { ambience } from "@/lib/pigchicken/zone-playback"
 import { previewActive } from "@/lib/pigchicken/song-preview"
 import { preloadKit } from "@/lib/pigchicken/kit-player"
+import { preloadDrone } from "@/lib/pigchicken/drone-play"
 import { mixGain } from "@/lib/pigchicken/mixer"
 import { playBirdSong } from "@/lib/pigchicken/bird-song"
 import { songVolume } from "@/lib/pigchicken/soul-acts"
@@ -2562,7 +2563,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           else drone.set(null)
         }
         // the recordings of the zone that takes over on the next bar (and of its variation blocks) load ahead
-        if (e.kind === "beat") { const p = combat.music.pending; if (p) for (const z of p.blocks?.map(b => b.zone) ?? [p]) if (!z.quiet) preloadKit(ambienceKit(z.ambience ?? legacyAmbience(z.feel))) }
+        if (e.kind === "beat") { const p = combat.music.pending; if (p) for (const z of p.blocks?.map(b => b.zone) ?? [p]) if (!z.quiet) { const a = z.ambience ?? legacyAmbience(z.feel); preloadKit(ambienceKit(a)); preloadDrone(a) } }
         if (e.kind === "step") {
           // a pause in total silence: no background
           if (templeZone) { if (!here?.silent) templeAmbience(templeMusic && combat.music.zone.id === templeMusic.zone.id ? templeMusic : null, e.n % 16, combat.music.bar, combat.music.chord(), combat.music.secondsPerBeat()) }
