@@ -40,7 +40,7 @@ import { avatarAway, easeSlot, stackSlots, stepAvatar, type AvatarAt } from "@/l
 import { placeAvatar, releaseAvatar } from "@/components/pigchicken/avatar-follow"
 import type { NetChickMirror, NetPlayerMirror } from "@/components/chicken/online-chickens"
 import { PLAYER_COLORS, type BotMode } from "@/lib/chicken/lobby"
-import { botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/chicken/bot-brain"
+import { botRideDelay, botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/chicken/bot-brain"
 import { botParams } from "@/lib/chicken/bot-params"
 import { botFoe, botItemKind, botWants, floorUnder, roofOver, shotBlocked } from "@/lib/pigchicken/bot-sense"
 import type { NetSpawn } from "@/lib/pigchicken/net-world"
@@ -914,7 +914,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const extraAim = new Map<string, { muzzle: { x: number; y: number }; angle: number; reach: number }>()
     // the local players the bot AI drives (lib/chicken/bot-brain.ts): each one's brain, the actions it holds (its
     // engine reads them in the place of the devices) and where it aims
-    const botRun = new Map<string, { brain: BotBrain; actions: BotActions; aim: number | null }>()
+    // ride: following its owner onto a toy (the toy it waits to get on, the time left before it goes, and the time left
+    // before it gets off once its owner is off)
+    type BotRide = { toy: string | null; wait: number | null; leave: number | null }
+    const botRun = new Map<string, { brain: BotBrain; actions: BotActions; aim: number | null; ride: BotRide }>()
     if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenBots: botRun })
     // the Escalas layer's standby, per player: whether they played this frame and how far their scale has faded
     const scalePlaying = new Map<string, boolean>()
@@ -2136,10 +2139,30 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const botSetup = botsRef.current?.[id]
         let botNow = botRun.get(id), botSlot = 0
         const botP = botParams()
-        if (botSetup && !botNow) { const run = { brain: createBotBrain(Math.random, botP.follow), actions: {} as BotActions, aim: null as number | null }; botNow = run; botRun.set(id, run); eng.setBot(() => run.actions) }
+        if (botSetup && !botNow) { const run = { brain: createBotBrain(Math.random, botP.follow), actions: {} as BotActions, aim: null as number | null, ride: { toy: null, wait: null, leave: null } as BotRide }; botNow = run; botRun.set(id, run); eng.setBot(() => run.actions) }
         else if (!botSetup && botNow) { botRun.delete(id); eng.setBot(null); botNow = undefined }
         if (botNow && botSetup) {
+          // (its owner on a toy: it gets on too after its random time; on one, it sits still, and gets off a moment
+          // after its owner is off that toy)
+          const myToy = playgroundPlay.ride(id), ownerToy = playgroundPlay.ride("p1"), rd = botNow.ride
+          let boardAt: { x: number; y: number; near: boolean } | null = null
+          if (myToy) {
+            rd.toy = null; rd.wait = null
+            if (ownerToy?.id === myToy.id) rd.leave = null
+            else {
+              if (rd.leave === null) { const [a, b] = botP.follow.rideLeave; rd.leave = a + Math.random() * (b - a) }
+              rd.leave -= dt
+              if (rd.leave < -0.12) rd.leave = 0.5
+            }
+          } else {
+            rd.leave = null
+            if (!ownerToy) { rd.toy = null; rd.wait = null }
+            else if (rd.toy !== ownerToy.id) { rd.toy = ownerToy.id; rd.wait = botRideDelay(botP.follow) }
+            else if (rd.wait !== null) rd.wait -= dt
+            if (ownerToy && rd.wait !== null && rd.wait <= 0) boardAt = playgroundPlay.boardSpot(ownerToy, eng)
+          }
           if (xs.held || xs.state.startsWith("portal")) { botNow.actions = {}; botNow.aim = null }
+          else if (myToy) { botNow.actions = rd.leave !== null && rd.leave <= 0 ? { grab: true } : {}; botNow.aim = null }
           else {
             const kind = botWants(botSetup.mode), bd = combat.def(), bh = combat.held
             const armed = !!kind && !!bh && botItemKind(bh.item, bd) === kind
@@ -2156,7 +2179,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
               items, foes, armed, empty: armed && bd.mag > 0 && bh!.ammo <= 0, origin: { x: bx, y: by }, range: bd.range,
               minHold: bd.fireMode === "charge" ? bd.chargeTime * Math.max(0.5, bd.chargeMin) + 0.05 : 0,
               auto: bd.fireMode === "auto",
-              roofOver: (x, from, to) => roofOver(boxes, x, from, to), floorUnder: (x, y) => floorUnder(boxes, x, y),
+              roofOver: (x, from, to) => roofOver(boxes, x, from, to), floorUnder: (x, y) => floorUnder(boxes, x, y), ride: boardAt,
             }, botSetup.mode, botSetup.level, dt, Math.random, botP)
             botNow.actions = out.actions; botNow.aim = out.aim
             if (out.lost) eng.dropAt(engine.getMotionState().x + (Math.random() * 2 - 1) * 120)

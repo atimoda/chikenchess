@@ -24,6 +24,7 @@ const RECENT = [
         'O bot musical não toca mais notas do nada: só começa uma frase quando vê um inimigo dentro do raio do nível dele, depois do tempo de reação do nível, e para quando o inimigo some. A opção Musical toca sem inimigo, no editor, traz de volta o jeito antigo.',
         'A mira dos bots não aparece mais na tela (o editor tem Mostrar a mira dos bots para quem quiser vê-la).',
         'Os bots demoram 20% mais para sair atrás do dono quando ele se afasta, em todos os níveis.',
+        'Quando você senta num Balanço, no Star Flyer ou na Roda-gigante, seus bots entram no mesmo brinquedo num tempo sorteado de 0 a 10 s e saem logo depois de você. No editor de bots, Entra no brinquedo depois de até muda o tempo, e o fim do slider (Desativado) desliga.',
       ] },
       { title: 'Pátio · Pássaros', items: [
         'Os cantos reais do Guia de pássaros, das almas e dos pássaros no Pátio receberam redução de ruído e compressão suave para destacar o canto.',

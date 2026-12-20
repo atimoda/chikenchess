@@ -49,7 +49,7 @@ export function BotsPanel({ onClose, level: startLevel = 3 }: { onClose: () => v
     }
     const v = value as number
     return <PatioRange key={m.key} label={t(m.label)} min={m.min} max={m.max} step={m.step} value={Number((v * k).toFixed(4))} hint={m.hint && t(m.hint)}
-      display={`${fmt(v, m)}${unit}`} changed={changed} onChange={n => set(n / k)} onReset={() => set(base)} />
+      display={m.off !== undefined && v >= m.off ? t("Desativado") : `${fmt(v, m)}${unit}`} changed={changed} onChange={n => set(n / k)} onReset={() => set(base)} />
   }
   const L = p.levels[level] as unknown as Record<string, Num>, GL = game.levels[level] as unknown as Record<string, Num>
   const F = p.follow as unknown as Record<string, Num>, GF = game.follow as unknown as Record<string, Num>

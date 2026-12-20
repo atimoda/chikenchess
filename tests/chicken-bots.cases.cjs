@@ -332,3 +332,21 @@ test('jumping from the same height again and again, it walks aside before the ne
   assert.ok(out.seen.jump > 0 && out.seen.left + out.seen.right > 20)
   assert.ok(brain.search.n >= 1)
 })
+
+test('its owner on a toy: the bot goes to the free seat and presses Pegar there; the time to get on is drawn from 0 to Entra no brinquedo, and its last stop turns it off', () => {
+  // the seat to the left, its owner to the right: the seat first, even for a follow bot
+  const go = run('follow', 3, sense({ leader: body(900), ride: { x: -300, y: 500, near: false } }), 1.5)
+  assert.ok(go.seen.left > 60 && go.seen.right === 0 && go.seen.grab === 0)
+  const take = run('follow', 3, sense({ ride: { x: 2, y: 500, near: true } }), 1)
+  assert.ok(take.seen.grab > 0)
+  // before an item it wanted
+  const both = run('musical', 3, sense({ items: [{ x: 300, y: 500, offered: false }], ride: { x: -300, y: 500, near: false } }), 1)
+  assert.ok(both.seen.left > 30 && both.seen.right === 0)
+  const f = B.CODE_BOT_PARAMS.follow
+  assert.equal(f.rideDelay, 10)
+  assert.equal(B.botRideDelay(f, () => 0), 0)
+  assert.equal(B.botRideDelay(f, () => 0.999), 9.99)
+  assert.equal(B.botRideDelay({ ...f, rideDelay: B.RIDE_OFF }, () => 0.5), null)
+  assert.equal(B.botParamsOver({ follow: { rideDelay: 99 } }).follow.rideDelay, B.RIDE_OFF)
+  assert.ok(B.BOT_FOLLOW_META.find(m => m.key === 'rideDelay').off === B.RIDE_OFF)
+})
