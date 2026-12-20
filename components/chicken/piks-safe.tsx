@@ -1,6 +1,6 @@
 "use client"
 
-// The Cofre on the globe's ground, in the left corner (docs/mechanics/patio/piks.md, "Carteira e Cofre"): the
+// The Cofre on the left of the globe's ground (docs/mechanics/patio/piks.md, "Carteira e Cofre"): the
 // player's wallet (lib/chicken/piks-wallet.ts) and golden eggs (the profile's), shown as a steel safe with the two
 // amounts on its plate. When she comes back from a Pátio with Piks in her bag and eggs in her cesto, they are put away
 // at once (takeHomecoming, depositGoldenEggs); here they fly out of her as bills and eggs once she has landed, the
@@ -19,8 +19,9 @@ import { stageWidth } from "@/lib/stage-size"
 import { useT } from "@/lib/i18n"
 import { CHICKEN_GROUND_H } from "./chicken-layer"
 
-// its width and its distance from the left edge for a window this wide (the height follows the art)
-const safeLayout = (vw: number) => (vw < 768 ? { w: 70, left: 18 } : { w: 92, left: 40 })
+// its width and its distance from the left edge for a window this wide (the height follows the art): on a wide
+// screen it stands clear of the city list (components/campaign-city-list.tsx); on a narrow one that list is folded
+const safeLayout = (vw: number) => (vw < 768 ? { w: 70, left: 18 } : { w: 92, left: 325 })
 const RATIO = 132 / 100
 const BILL_HTML = `<svg viewBox="-21 -11 42 22" width="34" height="18" style="display:block;overflow:visible">${pikBillSvg()}</svg>`
 const EGG_HTML = `<svg viewBox="-9 -11 18 22" width="18" height="22" style="display:block;overflow:visible">${goldEggSvg("safe-egg")}</svg>`
@@ -28,7 +29,7 @@ const EGG_HTML = `<svg viewBox="-9 -11 18 22" width="18" height="22" style="disp
 /** the span the chicken's entrance on the globe avoids: the Cofre plus a margin, so the money has a way to fly */
 export function piksSafeAvoid(vw: number): [number, number][] {
   const { w, left } = safeLayout(vw)
-  return [[0, left + w + 90]]
+  return [[Math.max(0, left - 90), left + w + 90]]
 }
 
 // how many piles of bills show inside when the door is open
