@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Crosshair, Drum, Guitar, HeartPulse, Lock, Magnet, Shield, X } from "lucide-react"
 import { LOOK_ART } from "@/lib/chicken/look-art"
 import { lookOwned, unlockAllSaved } from "@/lib/chicken/unlocks"
-import { CHAR_CLASSES, SPECIALTIES, charClass, classRaces, classDex, defaultDex, raceTitle, confirmCharacterPick, type CharClassId, type SpecialtyId } from "@/lib/chicken/character-pick"
+import { CHAR_CLASSES, SPECIALTIES, charClass, raceRowShift, classRaces, classDex, defaultDex, raceTitle, confirmCharacterPick, type CharClassId, type SpecialtyId } from "@/lib/chicken/character-pick"
 import { DEX_LEVELS, DEX_MAX, dexLevel, distanceOfShare, setShare, shareAtDistance } from "@/lib/chicken/dexterity"
 import { fullView } from "./chicken-vestiario"
 import { BazookaIcon, CardIcon, KeysIcon, PistolIcon, TrumpetIcon } from "./dex-icons"
@@ -41,6 +41,10 @@ function Figure({ breed }: { breed: string }) {
 
 // the size of every diamond: the characters' tiles and the diagrams' categories
 const TILE = 77
+// the races fit under the classes like a honeycomb: each one between two of the row above, as far from them (edge to
+// edge) as the classes are from each other (GAP, tip to tip). STEP: from one tile's centre to the next in a row;
+// DROP: from the classes' centres to the races'
+const GAP = 10, STEP = TILE + GAP, DROP = TILE + GAP * Math.SQRT2 - STEP / 2
 
 // the diamond's look: a border, the inside and what goes in it; on hover a light runs round the border with a glow
 // that follows it (`lit`: the light can run; locked characters stay still). `clip`: the shape (a diamond, or a circle)
@@ -63,7 +67,8 @@ function Diamond({ border, inside, lit, clip = DIAMOND, children }: { border: st
 
 // a tile: a diamond with the character in it; locked characters are grey (a click on one is the caller's: it says
 // no). `onHover`: a mouse came in (true) or left (false); the name shows in the selection's title, not as a tooltip
-function Tile({ on, locked, label, onPick, onHover, children }: { on: boolean; locked: boolean; label: string; onPick: () => void; onHover?: (over: boolean) => void; children: React.ReactNode }) {
+// `near`: not picked, but a race of its own is (a class tile while another race of the class is picked)
+function Tile({ on, near = false, locked, label, onPick, onHover, children }: { on: boolean; near?: boolean; locked: boolean; label: string; onPick: () => void; onHover?: (over: boolean) => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
@@ -77,7 +82,7 @@ function Tile({ on, locked, label, onPick, onHover, children }: { on: boolean; l
       style={{ width: TILE, height: TILE, filter: on ? "drop-shadow(0 0 8px rgba(31,211,154,0.55))" : undefined }}
     >
       <span className={cn("absolute inset-0", locked && "opacity-40 grayscale")}>
-        <Diamond lit={!locked} border={on ? "#1fd39a" : "#3a3e42"} inside={on ? "radial-gradient(90% 80% at 50% 75%, #24453a, #101a15)" : "radial-gradient(90% 80% at 50% 75%, #1a241f, #0b110e)"}>
+        <Diamond lit={!locked} border={on ? "#1fd39a" : near ? "#1d7a5d" : "#3a3e42"} inside={on ? "radial-gradient(90% 80% at 50% 75%, #24453a, #101a15)" : "radial-gradient(90% 80% at 50% 75%, #1a241f, #0b110e)"}>
           <span className="absolute inset-[16%]">{children}</span>
         </Diamond>
       </span>
@@ -87,7 +92,7 @@ function Tile({ on, locked, label, onPick, onHover, children }: { on: boolean; l
 
 // one row of tiles that never wraps: centred when it fits, else it scrolls sideways, dragged with the mouse (a drag
 // is not a click) or the finger (the browser's own scrolling). `still`: while the races fly, nothing is clipped
-function DragRow({ still = false, rowRef, className, children }: { still?: boolean; rowRef?: React.Ref<HTMLDivElement>; className?: string; children: React.ReactNode }) {
+function DragRow({ still = false, rowRef, className, innerClassName = "flex gap-2.5", children }: { still?: boolean; rowRef?: React.Ref<HTMLDivElement>; className?: string; innerClassName?: string; children: React.ReactNode }) {
   const drag = useRef<{ x: number; left: number; moved: boolean; id: number } | null>(null)
   const dragged = useRef(false)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -107,7 +112,7 @@ function DragRow({ still = false, rowRef, className, children }: { still?: boole
       onClickCapture={e => { if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault() } }}
       onPointerCancel={() => { drag.current = null }}
     >
-      <div ref={rowRef} className="mx-auto flex w-max gap-2.5 px-4 sm:px-6">{children}</div>
+      <div ref={rowRef} className={cn("mx-auto w-max px-4 sm:px-6", innerClassName)}>{children}</div>
     </div>
   )
 }
@@ -216,7 +221,6 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   const [dex, setDexAll] = useState<Record<SpecialtyId, number[]>>(defaultDex)
   // under the mouse: a race (its preview) or a class (just its name in the title)
   const [hover, setHover] = useState<string | null>(null)
-  const [hoverClass, setHoverClass] = useState<CharClassId | null>(null)
   // a locked race just clicked: shown (with its lock) while the figure says no
   const [denied, setDenied] = useState<string | null>(null)
   // the races on screen: the first ones come out of their class's tile, from behind and small, to their places; to
@@ -227,7 +231,9 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   const raceList = (id: CharClassId) => { const list = classRaces(id); return [...list.filter(r => owned(r.id)), ...list.filter(r => !owned(r.id))] }
   // (from one class straight to another the row just swaps: the new class's races, in the same render)
   const rowClass = shown && klass ? klass : shown
-  const races = rowClass ? raceList(rowClass) : []
+  // (the class's own tile is its base race: the row holds the others)
+  const races = rowClass ? raceList(rowClass).filter(r => r.id !== charClass(rowClass).base) : []
+  const rowShift = rowClass ? raceRowShift(races.length, CHAR_CLASSES.findIndex(c => c.id === rowClass) - (CHAR_CLASSES.length - 1) / 2, CHAR_CLASSES.length) : 0
   const classEls = useRef(new Map<string, HTMLElement>())
   const raceEls = useRef(new Map<string, HTMLElement>())
   const comingOut = useRef(false)
@@ -290,14 +296,17 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
     )
   }
   const classLocked = (id: CharClassId) => !classRaces(id).some(r => owned(r.id))
-  // a class: its races with the first one she has picked (the base race, when hers) and that race's Especialidade
-  // de fábrica (the class's, nudged by the race: race-dex.ts); the class picked again: back to no class
+  // a class: its tile is its base race, picked with its Especialidade de fábrica (the class's), and it opens the row
+  // of its other races (a base she does not have: the first race she has). The class picked again on its base race:
+  // back to no class; on another of its races: its base race again
   const pickClass = (id: CharClassId) => {
     if (classLocked(id)) { deny(); return }
-    const first = id === klass ? null : raceList(id)[0]?.id ?? null
+    const base = charClass(id).base
+    const off = id === klass && (breed === base || !owned(base))
+    const first = off ? null : owned(base) ? base : raceList(id)[0]?.id ?? null
     setBreed(first); setHover(null); setDenied(null)
-    setKlass(id === klass ? null : id)
-    setDexAll(id === klass ? defaultDex() : first ? raceDex(first) : classDex(id))
+    setKlass(off ? null : id)
+    setDexAll(off ? defaultDex() : first ? raceDex(first) : classDex(id))
   }
   // a race: its own Especialidade de fábrica
   const pickRace = (id: string) => { if (owned(id)) { setDenied(null); setBreed(id); setDexAll(raceDex(id)) } else deny(id) }
@@ -316,7 +325,7 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   const ghost = peek ? peek !== breed : !breed
   const figureLocked = !!peek && !owned(peek)
   // the title: what is under the mouse, see-through; else the race picked, else the class (nothing before a class)
-  const hoverName = peek ? nameOf(peek) : hoverClass && hoverClass !== klass ? t(charClass(hoverClass).label) : ""
+  const hoverName = peek ? nameOf(peek) : ""
   const title = hoverName || (breed ? nameOf(breed) : klass ? t(charClass(klass).label) : "")
 
   // the panel follows its content's height smoothly (rows and diagrams opening or closing)
@@ -363,24 +372,26 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
             <h2 className={cn("min-h-7 text-xl font-bold tracking-wide transition-opacity duration-150", hoverName && "opacity-55")}>{title}</h2>
           </header>
 
-          <div className="grid">
-            <DragRow className="relative z-10">
+          {/* the classes (each one its base race) and, fitted under them like a honeycomb, the class's other races;
+              one row that scrolls as a whole, so the two always fit */}
+          <DragRow still={flying} innerClassName="flex flex-col items-center">
+            <div className="relative z-10 flex" style={{ gap: GAP }}>
               {CHAR_CLASSES.map(c => (
                 <span key={c.id} ref={el => { if (el) classEls.current.set(c.id, el); else classEls.current.delete(c.id) }}>
-                  <Tile on={c.id === klass} locked={classLocked(c.id)} label={t(c.label)} onPick={() => pickClass(c.id)} onHover={over => setHoverClass(h => over ? c.id : h === c.id ? null : h)}><Figure breed={c.base} /></Tile>
+                  <Tile on={c.id === klass && breed === c.base} near={c.id === klass && breed !== c.base} locked={classLocked(c.id)} label={nameOf(c.base) || t(c.label)} onPick={() => pickClass(c.id)} onHover={over => setHover(h => over ? c.base : h === c.base ? null : h)}><Figure breed={c.base} /></Tile>
                 </span>
               ))}
-            </DragRow>
-            {shown && (
-              <DragRow still={flying} key={rowClass} className="relative z-[5]">
+            </div>
+            {shown && races.length > 0 && (
+              <div className="relative z-[5] flex" style={{ gap: GAP, marginTop: DROP - TILE, paddingLeft: Math.max(0, rowShift) * 2 * STEP, paddingRight: Math.max(0, -rowShift) * 2 * STEP }}>
                 {races.map(r => (
                   <span key={r.id} ref={el => { if (el) raceEls.current.set(r.id, el); else raceEls.current.delete(r.id) }}>
                     <Tile on={r.id === breed} locked={!owned(r.id)} label={t(raceTitle(r))} onPick={() => pickRace(r.id)} onHover={over => setHover(h => over ? r.id : h === r.id ? null : h)}><Figure breed={r.id} /></Tile>
                   </span>
                 ))}
-              </DragRow>
+              </div>
             )}
-          </div>
+          </DragRow>
           <div ref={dexBox} className="relative -mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2">
             {SPECIALTIES.map(s => <DexDiagram key={s.id} label={t(s.label)} cats={s.cats} shares={dex[s.id]} onChange={v => setDex(s.id, v)} off={!klass} />)}
           </div>

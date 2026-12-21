@@ -38,6 +38,24 @@ export function classRaces(id: CharClassId) {
   return base ? [base, ...list.filter(b => b !== base)] : list
 }
 
+/** Where the races' row centres, in STEPs from the classes' centre: under the class picked (`at`, its index from the
+ *  middle) as near as the honeycomb lets it, its tiles between two classes, not past the classes' row by more than
+ *  half a tile; a row wider than the classes' stays in the middle. */
+export function raceRowShift(n: number, at: number, classes: number): number {
+  const half = (n - 1) / 2, edge = (classes - 1) / 2 + 0.5
+  // the tiles' centres fall halfway between two classes' (those sit at j - (classes - 1) / 2)
+  const fits = (c: number) => { const k = c - half - (classes - 1) / 2 - 0.5; return Math.abs(k - Math.round(k)) < 1e-9 }
+  const room = edge - half
+  let best: number | null = null
+  for (let k = -2 * Math.ceil(edge); k <= 2 * Math.ceil(edge); k++) {
+    const c = k / 2
+    if (!fits(c) || Math.abs(c) > room + 1e-9) continue
+    // nearest the class picked; between two as near, the one nearer the middle
+    if (best === null || Math.abs(c - at) < Math.abs(best - at) - 1e-9 || (Math.abs(Math.abs(c - at) - Math.abs(best - at)) < 1e-9 && Math.abs(c) < Math.abs(best))) best = c
+  }
+  return best ?? (fits(0) ? 0 : 0.5)
+}
+
 // the three diagrams of Especialidade, each with its categories (ids are what is saved)
 export type SpecialtyId = 'instruments' | 'weapons' | 'roles'
 export const SPECIALTIES: { id: SpecialtyId; label: string; cats: { id: string; label: string }[] }[] = [

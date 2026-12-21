@@ -237,3 +237,17 @@ test('a race saved in the game: kept as its nudge, only where it differs from th
   // the read form (for the confirmation) and back to the file
   assert.deepEqual(Race.classDexFile(Race.classDexRead(saved), Race.classDexRead(saved).races), saved)
 })
+
+test('the races fit under the classes like a honeycomb: between two classes, near the one picked', () => {
+  const centres = (n, c) => Array.from({ length: n }, (_, i) => c + i - (n - 1) / 2)
+  for (const n of [1, 2, 3, 6, 9, 12]) for (const at of [-2, -1, 0, 1, 2]) {
+    const c = Pick.raceRowShift(n, at, 5)
+    // every race centre halfway between two class centres (those at -2..2)
+    assert.ok(centres(n, c).every(x => Math.abs(Math.abs(x % 1) - 0.5) < 1e-9), `${n} ${at}`)
+    // a row narrower than the classes' does not go past them by more than half a tile
+    if (n <= 6) assert.ok(centres(n, c).every(x => Math.abs(x) <= 2.5 + 1e-9), `${n} ${at}`)
+  }
+  // the Pig's three races sit under it, toward the middle; the Homi's to its side
+  assert.equal(Pick.raceRowShift(3, -1, 5), -0.5)
+  assert.equal(Pick.raceRowShift(3, 2, 5), 1.5)
+})
