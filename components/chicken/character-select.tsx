@@ -431,26 +431,28 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
               </div>
             )}
           </DragRow>
-          {/* the big figure: under the characters' rows, over the diagrams */}
-          <div className="grid justify-items-center">
-            <div ref={figRef} className="relative h-36 w-36">
-              <div className={cn("h-full w-full transition-[opacity,filter] duration-200", ghost && "opacity-45", (!peek && !breed) || figureLocked ? "grayscale" : "")}><Figure breed={figure} /></div>
-              {figureLocked && <Lock aria-hidden="true" className="absolute bottom-1 right-1 h-7 w-7 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />}
+          {/* the big figure: under the characters' rows, over the diagrams; Play sits 40 px to its right, centred on it */}
+          <div className="relative z-10 grid justify-items-center">
+            <div className="relative flex flex-col items-center gap-3">
+              <div ref={figRef} className="relative h-36 w-36">
+                <div className={cn("h-full w-full transition-[opacity,filter] duration-200", ghost && "opacity-45", (!peek && !breed) || figureLocked ? "grayscale" : "")}><Figure breed={figure} /></div>
+                {figureLocked && <Lock aria-hidden="true" className="absolute bottom-1 right-1 h-7 w-7 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />}
+              </div>
+              <button type="button" data-pad-start onClick={confirm} disabled={!breed} className="h-11 min-w-44 cursor-pointer whitespace-nowrap rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-6 font-semibold text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] transition enabled:hover:bg-[#123080]/90 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:shadow-none sm:absolute sm:left-[calc(100%+40px)] sm:top-1/2 sm:-translate-y-1/2">
+                {breed ? t("Jogar") : klass ? t("Selecione uma skin") : t("Selecione um personagem")}
+              </button>
             </div>
           </div>
-          <div ref={dexBox} className="relative -mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2">
+          <div ref={dexBox} className="relative flex flex-wrap justify-center gap-x-6 gap-y-2 sm:-mt-7">
             {SPECIALTIES.map(s => <DexDiagram key={s.id} label={t(s.label)} cats={s.cats} shares={dex[s.id]} onChange={v => setDex(s.id, v)} off={!klass} />)}
           </div>
 
-          <footer className="relative flex flex-wrap items-center justify-center gap-3">
-            <button type="button" data-pad-start onClick={confirm} disabled={!breed} className="h-11 min-w-44 cursor-pointer rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-6 font-semibold text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] transition enabled:hover:bg-[#123080]/90 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:shadow-none">
-              {breed ? t("Jogar") : klass ? t("Selecione uma skin") : t("Selecione um personagem")}
-            </button>
-            {admin && klass && (
+          {admin && klass && (
+            <footer className="relative flex flex-wrap items-center justify-end gap-3">
               <SaveToGameButton part="classDex" save={() => breed && !isBaseRace(breed) ? saveDefaultRaceDex(breed, dex) : saveDefaultClassDex(klass, dex)} onRevert={() => setDexAll(factoryDex())} revertDisabled={atFactory}
-                className="justify-end border-t-0 pt-0 lg:absolute lg:bottom-0 lg:right-0 lg:max-w-[40%]" />
-            )}
-          </footer>
+                className="justify-end border-t-0 pt-0" />
+            </footer>
+          )}
         </div>
         </div>
       </div>

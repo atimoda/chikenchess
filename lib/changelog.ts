@@ -13,6 +13,9 @@ const RECENT = [
         'A tela de frases começa na cor do pin da cidade e escurece aos poucos até chegar ao preto em 5 segundos.',
         'Ao tirar o mouse ou deslizar o dedo para fora do botão sem clicar, você ouve um bumbo grave e continua na tela de frases.',
       ] },
+      { title: 'Globo · Portal', items: [
+        'Na tela de escolha de personagem e habilidades, o botão Jogar foi para o lado direito do boneco grande, centralizado verticalmente com ele (com 40 px de espaço), deixando o boneco no centro do painel.',
+      ] },
     ],
   },
 ]
