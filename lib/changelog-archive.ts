@@ -38,6 +38,10 @@ export const CHANGELOG_ARCHIVE = [
         'O bot musical não toca mais notas do nada: só começa uma frase quando vê um inimigo dentro do raio do nível dele, depois do tempo de reação do nível, e para quando o inimigo some. A opção Musical toca sem inimigo, no editor, traz de volta o jeito antigo.',
         'A mira dos bots não aparece mais na tela (o editor tem Mostrar a mira dos bots para quem quiser vê-la).',
         'Os bots demoram 20% mais para sair atrás do dono quando ele se afasta, em todos os níveis.',
+        'Quando você senta num Balanço, no Star Flyer ou na Roda-gigante, seus bots entram no mesmo brinquedo num tempo sorteado de 0 a 10 s e saem logo depois de você. No editor de bots, Entra no brinquedo depois de até muda o tempo, e o fim do slider (Desativado) desliga.',
+      ] },
+      { title: 'Pátio · NPCs', items: [
+        'Novo elemento NPC no Modo editor (grupo Personagens): arraste para o Pátio e, no Editar, escolha nome (aparece acima da cabeça quando alguém chega perto), raça, direção, rotina (Parado, Passear por perto ou Seguir quem chega perto, com o raio), nível de 1 a 5 e a IA só daquele boneco, com os mesmos números de movimento do editor de bots. No Modo editor ele fica parado no lugar e vai junto ao arrastar.',
       ] },
       { title: 'Pátio · Trombone', items: [
         'Novos instrumentos Trombone e Trombone baixo, com som gravado: a altura da mira escolhe a parcial (as sete notas de lábio, do pedal embaixo à 8ª em cima) e a distância estica a vara pelas sete posições, que aparecem como faixas e marcas no leque.',

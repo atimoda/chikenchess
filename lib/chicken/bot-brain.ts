@@ -44,6 +44,9 @@ export type BotSense = {
   // (their ends, world x; null: none, or a floating one it passes through): it goes round those
   roofOver?: (x: number, from: number, to: number) => { l: number; r: number } | null
   floorUnder?: (x: number, y: number) => { l: number; r: number } | null
+  // its owner rides a toy and its time to follow them on is over: the free seat it goes to (world feet) and whether
+  // Usar takes it there now (it goes there before anything else, and presses Pegar/Usar like on an item)
+  ride?: { x: number; y: number; near: boolean } | null
 }
 export type BotOut = { actions: BotActions; aim: number | null; lost: boolean }
 
@@ -109,7 +112,12 @@ export const BOT_FOLLOW = {
   lostTime: 3,
   grabPress: 0.12, // s Pegar stays down on the item it wants, and the pause before it presses again
   grabRest: 0.35,
+  // its owner got on a toy (a swing, a Star Flyer, a Ferris wheel): it gets on too, after a random time from 0 to
+  // this (s); past RIDE_OFF it does not. Its owner off the toy, it gets off after rideLeave
+  rideDelay: 10,
+  rideLeave: [0.3, 1.5] as Range,
 }
+export const RIDE_OFF = 10.5
 export type BotFollow = { -readonly [K in keyof typeof BOT_FOLLOW]: (typeof BOT_FOLLOW)[K] extends Range ? [number, number] : number }
 
 // ---------- every number of a bot, as the Bots editor shows and saves them ----------
@@ -133,7 +141,8 @@ export const CODE_BOT_PARAMS: BotParams = {
 }
 
 // How the editor shows each number: in the unit people think in (degrees for the aim), its limits and step
-export type BotParamMeta = { key: string; label: string; min: number; max: number; step: number; unit?: string; scale?: number; hint?: string }
+// off: the slider's last stop is Desativado (the behaviour is off)
+export type BotParamMeta = { key: string; label: string; min: number; max: number; step: number; unit?: string; scale?: number; hint?: string; off?: number }
 const DEG = 180 / Math.PI
 export const BOT_LEVEL_META: readonly { group: string; fields: readonly BotParamMeta[] }[] = [
   { group: msg('Seguir'), fields: [
@@ -173,6 +182,8 @@ export const BOT_FOLLOW_META: readonly BotParamMeta[] = [
   { key: 'dropBelow', label: msg('Desce a partir de'), min: 5, max: 400, step: 5, unit: 'px' },
   { key: 'dropReach', label: msg('Desce até a uma distância de lado de'), min: 50, max: 1500, step: 10, unit: 'px' },
   { key: 'jumpTries', label: msg('Tentativas de pulo antes de desviar'), min: 1, max: 10, step: 1 },
+  { key: 'rideDelay', label: msg('Entra no brinquedo depois de até'), min: 0, max: RIDE_OFF, step: 0.5, unit: 's', off: RIDE_OFF, hint: msg('Quando o dono entra num brinquedo, o bot entra também, num tempo sorteado de 0 até este. No fim do slider: Desativado.') },
+  { key: 'rideLeave', label: msg('Sai do brinquedo depois do dono'), min: 0, max: 5, step: 0.05, unit: 's' },
   { key: 'lostDist', label: msg('Perdido a partir de'), min: 300, max: 6000, step: 50, unit: 'px' },
   { key: 'lostTime', label: msg('Cai do céu ao lado do dono depois de'), min: 0.5, max: 20, step: 0.5, unit: 's' },
 ]
@@ -200,6 +211,24 @@ function readFields<T extends object>(raw: unknown, base: T, metas: readonly Bot
   return out as T
 }
 const LEVEL_FIELDS = BOT_LEVEL_META.flatMap(g => g.fields)
+/** Only the fields of raw that metas know, each a number (or a range) inside its limits: a diff over some BotParams
+ * part (an NPC's own AI, lib/pigchicken/npc.ts, keeps just what was changed on it). */
+export function botFieldsDiff(raw: unknown, metas: readonly BotParamMeta[], shape: object): Record<string, number | [number, number]> {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const out: Record<string, number | [number, number]> = {}
+  for (const m of metas) {
+    const v = r[m.key], range = Array.isArray((shape as Record<string, unknown>)[m.key])
+    if (range && Array.isArray(v) && v.length === 2 && finite(v[0]) && finite(v[1])) {
+      const a = readNumber(v[0], 0, m), b = readNumber(v[1], 0, m)
+      out[m.key] = [Math.min(a, b), Math.max(a, b)]
+    } else if (!range && finite(v)) out[m.key] = readNumber(v, 0, m)
+  }
+  return out
+}
+export const BOT_LEVEL_FIELDS: readonly BotParamMeta[] = LEVEL_FIELDS
+/** How long after its owner got on a toy a bot gets on too (s), drawn now; null: it does not (Desativado). */
+export const botRideDelay = (f: BotFollow, rand: () => number = Math.random): number | null =>
+  f.rideDelay >= RIDE_OFF ? null : rand() * f.rideDelay
 /** The code's numbers with a saved or edited BotParams over them (anything missing or broken stays the code's). */
 export function botParamsOver(raw: unknown, base: BotParams = CODE_BOT_PARAMS): BotParams {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -271,7 +300,9 @@ export function botStep(b: BotBrain, s: BotSense, mode: BotMode, level: number, 
 
   // ---------- where it goes: an item of the kind it wants, else its spot beside the player ----------
   let item: BotSense['items'][number] | null = null
-  if (mode !== 'follow' && !s.armed) {
+  // (a seat on its owner's toy comes first: it goes there and takes it like an item)
+  if (s.ride) item = { x: s.ride.x, y: s.ride.y, offered: s.ride.near }
+  else if (mode !== 'follow' && !s.armed) {
     let best = L.seek
     for (const it of s.items) { const d = Math.hypot(it.x - me.x, (it.y - me.y) * 0.6); if (d < best) { best = d; item = it } }
   }

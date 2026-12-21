@@ -41,7 +41,7 @@ import { avatarAway, easeSlot, stackSlots, stepAvatar, type AvatarAt } from "@/l
 import { placeAvatar, releaseAvatar } from "@/components/pigchicken/avatar-follow"
 import type { NetChickMirror, NetPlayerMirror } from "@/components/chicken/online-chickens"
 import { PLAYER_COLORS, type BotMode } from "@/lib/chicken/lobby"
-import { botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/chicken/bot-brain"
+import { botRideDelay, botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/chicken/bot-brain"
 import { botParams } from "@/lib/chicken/bot-params"
 import { botFoe, botItemKind, botWants, floorUnder, roofOver, shotBlocked } from "@/lib/pigchicken/bot-sense"
 import type { NetSpawn } from "@/lib/pigchicken/net-world"
@@ -187,6 +187,7 @@ import { drumFrame, setDrumScreen } from "@/components/pigchicken/draw/drum-char
 import { drumBindLevels, drumKeyTokens } from "@/lib/pigchicken/drum-input"
 import { stageHeight, stageTop, stageWidth, stageY } from "@/lib/stage-size"
 import { createTrainingGhosts } from "@/components/pigchicken/training-ghosts"
+import { createPatioNpcs } from "@/components/pigchicken/patio-npcs"
 import { msg, t as tr, useT } from "@/lib/i18n"
 
 // Controles → "Incluir variações / escalas / tambores / tipos": whether a switch also goes through the held item's
@@ -402,6 +403,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   splitRef.current = { views: splitViews, players: splitPlayers, change: onSplit }
 
   const ghostHostRef = useRef<HTMLDivElement>(null)
+  const npcHostRef = useRef<HTMLDivElement>(null)
   // the inventory wheel has its own canvas, above the chicken
   const wheelCanvasRef = useRef<HTMLCanvasElement>(null)
   const hudRef = useRef<HTMLDivElement>(null)
@@ -922,7 +924,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const extraAim = new Map<string, { muzzle: { x: number; y: number }; angle: number; reach: number }>()
     // the local players the bot AI drives (lib/chicken/bot-brain.ts): each one's brain, the actions it holds (its
     // engine reads them in the place of the devices) and where it aims
-    const botRun = new Map<string, { brain: BotBrain; actions: BotActions; aim: number | null }>()
+    // ride: following its owner onto a toy (the toy it waits to get on, the time left before it goes, and the time left
+    // before it gets off once its owner is off)
+    type BotRide = { toy: string | null; wait: number | null; leave: number | null }
+    const botRun = new Map<string, { brain: BotBrain; actions: BotActions; aim: number | null; ride: BotRide }>()
     if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenBots: botRun })
     // the Escalas layer's standby, per player: whether they played this frame and how far their scale has faded
     const scalePlaying = new Map<string, boolean>()
@@ -1107,6 +1112,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // the Quadros de lousa's ghosts (training-ghosts.ts), in world units like the layout they come from
     let cameraBeforeGhost: { x: number; y: number } | null = null
     const ghosts = ghostHostRef.current ? createTrainingGhosts(ghostHostRef.current, musicOut) : null
+    // the layout's NPCs (patio-npcs.ts), in the same camera
+    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current) : null
+    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs })
     let ghostElements: LayoutElement[] = []
     // the Templo do Gongo's gong, stone, jukebox and racks are elements of the layout (layout-sync.ts)
     const place = () => { placed = true }
@@ -1501,7 +1509,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       changeSplit(secondary.map(v => v.viewer))
       for (const id of ["p1", ...(extras?.current?.keys() ?? [])]) combat.setPlayerRoom(id, shotRooms.get(houseRoomsStore.roomOf(id) ?? "") ?? null)
       // the other local players' chickens and the chicks that follow her live in the same camera
-      const others = [...(extras?.current?.values() ?? []), ...(chicks?.current?.values() ?? []), ...(ghosts?.engines() ?? [])]
+      const others = [...(extras?.current?.values() ?? []), ...(chicks?.current?.values() ?? []), ...(ghosts?.engines() ?? []), ...(npcs?.engines() ?? [])]
       if (next !== camX || nextOy !== oy) {
         engine.shift(camX - next, nextOy - oy)
         others.forEach(o => o.shift(camX - next, nextOy - (oy as number)))
@@ -1559,6 +1567,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           { id: "p1", os: st },
           ...[...(extras?.current?.entries() ?? [])].map(([id, o]) => ({ id, os: o.getMotionState() })),
         ].map(({ id, os }) => ({ x: os.x + camX, y: os.y - camY, room: houseRoomsStore.roomOf(id) })),
+      })
+      npcs?.frame({
+        elements: ghostElements, camX, camY, zoom, dt, walls, boxes: worldBoxes, editing: editingRef.current,
+        players: [st, ...[...(extras?.current?.values() ?? [])].map(o => o.getMotionState())].map(os => ({ x: os.x + camX, y: os.y - camY, vx: os.vx, vy: os.vy, grounded: os.grounded })),
       })
       // the zoom pivots on the stage's centre, so a new stage size (the editor's dock) also redraws it
       if (worldRef.current && (camX !== drawnCamX || camY !== drawnCamY || zoom !== drawnZoom || stageWidth() !== drawnW || stageHeight() !== drawnH)) {
@@ -2147,10 +2159,30 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const botSetup = botsRef.current?.[id]
         let botNow = botRun.get(id), botSlot = 0
         const botP = botParams()
-        if (botSetup && !botNow) { const run = { brain: createBotBrain(Math.random, botP.follow), actions: {} as BotActions, aim: null as number | null }; botNow = run; botRun.set(id, run); eng.setBot(() => run.actions) }
+        if (botSetup && !botNow) { const run = { brain: createBotBrain(Math.random, botP.follow), actions: {} as BotActions, aim: null as number | null, ride: { toy: null, wait: null, leave: null } as BotRide }; botNow = run; botRun.set(id, run); eng.setBot(() => run.actions) }
         else if (!botSetup && botNow) { botRun.delete(id); eng.setBot(null); botNow = undefined }
         if (botNow && botSetup) {
+          // (its owner on a toy: it gets on too after its random time; on one, it sits still, and gets off a moment
+          // after its owner is off that toy)
+          const myToy = playgroundPlay.ride(id), ownerToy = playgroundPlay.ride("p1"), rd = botNow.ride
+          let boardAt: { x: number; y: number; near: boolean } | null = null
+          if (myToy) {
+            rd.toy = null; rd.wait = null
+            if (ownerToy?.id === myToy.id) rd.leave = null
+            else {
+              if (rd.leave === null) { const [a, b] = botP.follow.rideLeave; rd.leave = a + Math.random() * (b - a) }
+              rd.leave -= dt
+              if (rd.leave < -0.12) rd.leave = 0.5
+            }
+          } else {
+            rd.leave = null
+            if (!ownerToy) { rd.toy = null; rd.wait = null }
+            else if (rd.toy !== ownerToy.id) { rd.toy = ownerToy.id; rd.wait = botRideDelay(botP.follow) }
+            else if (rd.wait !== null) rd.wait -= dt
+            if (ownerToy && rd.wait !== null && rd.wait <= 0) boardAt = playgroundPlay.boardSpot(ownerToy, eng)
+          }
           if (xs.held || xs.state.startsWith("portal")) { botNow.actions = {}; botNow.aim = null }
+          else if (myToy) { botNow.actions = rd.leave !== null && rd.leave <= 0 ? { grab: true } : {}; botNow.aim = null }
           else {
             const kind = botWants(botSetup.mode), bd = combat.def(), bh = combat.held
             const armed = !!kind && !!bh && botItemKind(bh.item, bd) === kind
@@ -2167,7 +2199,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
               items, foes, armed, empty: armed && bd.mag > 0 && bh!.ammo <= 0, origin: { x: bx, y: by }, range: bd.range,
               minHold: bd.fireMode === "charge" ? bd.chargeTime * Math.max(0.5, bd.chargeMin) + 0.05 : 0,
               auto: bd.fireMode === "auto",
-              roofOver: (x, from, to) => roofOver(boxes, x, from, to), floorUnder: (x, y) => floorUnder(boxes, x, y),
+              roofOver: (x, from, to) => roofOver(boxes, x, from, to), floorUnder: (x, y) => floorUnder(boxes, x, y), ride: boardAt,
             }, botSetup.mode, botSetup.level, dt, Math.random, botP)
             botNow.actions = out.actions; botNow.aim = out.aim
             if (out.lost) eng.dropAt(engine.getMotionState().x + (Math.random() * 2 - 1) * 120)
@@ -3130,6 +3162,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the bots' chickens go back to their devices (their brains stop with this loop)
       botRun.forEach((_, id) => extras?.current?.get(id)?.setBot(null))
       ghosts?.dispose()
+      npcs?.dispose()
       net.dispose()
       unsub()
       unsubItems()
@@ -3197,6 +3230,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       {ghostSession && <GhostSessionOverlay request={ghostSession} vignette={ghostVignette} touch={showTouch} />}
       {/* the Quadros de lousa's ghosts, behind the players and the chicks */}
       <div ref={ghostHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
+      {/* the layout's NPCs, beside the chicks */}
+      <div ref={npcHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
       <canvas ref={wheelCanvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" />
       <MatrixVision />
       <div ref={hudRef} className="pointer-events-none absolute left-3 z-[120] font-mono text-[11px] text-[#93a79a]" style={{ bottom: groundHeight + 10 }} />

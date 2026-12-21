@@ -33,6 +33,8 @@ import {
 // Minimalist Usar hint shown above an interactive swing or Star Flyer seat (`key` = bound Use key, `leave` = seated)
 export const swingHints = new Map<string, { x: number; y: number; key: string; leave: boolean }>()
 
+export type ToyRide = { kind: 'swing' | 'flyer' | 'ferris'; id: string }
+
 type WorldActor = {
   id: string
   x: number
@@ -493,6 +495,59 @@ export function bindPlaygroundPlay(o: {
         else getOnCoaster(pick.id, pick.index, local)
         take()
       }
+    },
+
+    /** The toy a local player rides now (a swing, a Star Flyer, a Ferris wheel), or null: the bots of that screen
+     *  follow their owner onto it (lib/chicken/bot-brain.ts, Entra no brinquedo). */
+    ride(local: string): ToyRide | null {
+      const sw = swingRiddenBy(local)
+      if (sw) return { kind: 'swing', id: sw.box.id }
+      const f = starFlyerRiddenBy(local)
+      if (f) return { kind: 'flyer', id: f.box.id }
+      const fw = ferrisRiddenBy(local)
+      if (fw) return { kind: 'ferris', id: fw.box.id }
+      return null
+    },
+
+    /** Where a bot goes to get on this toy: its free seat nearest to the bot (world feet), and whether Usar takes a
+     *  seat there now. null: no seat free (or the toy is gone). */
+    boardSpot(ride: ToyRide, eng: ChickenEngine): { x: number; y: number; near: boolean } | null {
+      const b = actorOf('', eng)
+      let best: { x: number; y: number; near: boolean; d: number } | null = null
+      const take = (x: number, y: number, near: boolean) => { const d = Math.hypot(b.x - x, b.y - y); if (!best || d < best.d) best = { x, y, near, d } }
+      if (ride.kind === 'swing') {
+        const sw = swingsSeen().find(v => v.box.id === ride.id)
+        if (sw) {
+          const g = swingGeometry(sw.box, sw.box.params.count)
+          sw.seats.forEach((seat, idx) => {
+            if (seat.rider) return
+            const pose = swingSeatPose(g.pivots[idx], g.barY, g.rope, g.seatHalf, seat.angle, seat.omega)
+            if (pose.upright) take(pose.cx, pose.cy, nearSwingSeat(pose.cx, pose.cy, g.seatHalf, b))
+          })
+        }
+      } else if (ride.kind === 'flyer') {
+        const sf = starFlyersSeen().find(v => v.box.id === ride.id)
+        if (sf) {
+          const g = starFlyerGeometry(sf.box, sf.box.params.chainLength), pairs = sf.box.params.pairs
+          for (let i = 0; i < pairs; i++) {
+            if (sf.run.riders[i * 2] && sf.run.riders[i * 2 + 1]) continue
+            const pose = starFlyerChairPose(g, pairs, i, sf.run.height, sf.run.spin, sf.run.omega, sf.run.flare)
+            take(pose.chairX, pose.chairY, Math.hypot(b.x - pose.chairX, b.y - pose.chairY) <= STARFLYER_BOARD_R)
+          }
+        }
+      } else {
+        const fw = ferrisWheelsSeen().find(v => v.box.id === ride.id)
+        if (fw) {
+          const g = ferrisGeometry(fw.box), cabins = fw.box.params.cabins
+          for (let i = 0; i < cabins; i++) {
+            if (fw.run.riders[i * 2] && fw.run.riders[i * 2 + 1]) continue
+            const pose = ferrisCabinPose(g, cabins, i, fw.run.spin, fw.run.omega, fw.run.rock[i] ?? 0, fw.run.rockVel[i] ?? 0)
+            take(pose.cabinX, pose.cabinY, Math.hypot(b.x - pose.cabinX, b.y - pose.cabinY) <= FERRIS_BOARD_R)
+          }
+        }
+      }
+      const out = best as { x: number; y: number; near: boolean } | null
+      return out ? { x: out.x, y: out.y, near: out.near } : null
     },
 
     /** Seat pose for a local player sitting on a swing, Star Flyer, Ferris wheel, or Roller Coaster. */

@@ -72,6 +72,8 @@ import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_STEPS, defa
 import { defaultMineGrid, type MineShape } from "@/lib/pigchicken/mine-grid"
 import { defaultGoldBird } from "@/lib/pigchicken/gold-bird"
 import { GoldBirdFields, GoldBirdThumb } from "./gold-bird-fields"
+import { NpcFields, NpcThumb } from "@/components/pigchicken/npc-fields"
+import { defaultNpc } from "@/lib/pigchicken/npc"
 import { TractorFields, TractorThumb } from "./tractor-fields"
 import { CoasterFields, CoasterThumb, FerrisFields, FerrisThumb, MonkeyBarsFields, MonkeyBarsThumb, SeesawFields, SeesawThumb, SlideFields, SlideThumb, StarFlyerFields, StarFlyerThumb, SwingFields, SwingThumb } from "./playground-fields"
 import { FireworkFields, FireworkLauncherFields, FireworkThumb } from "./firework-fields"
@@ -1139,6 +1141,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
           onTest={() => queueFireworkBurst({ x: el.x + el.w / 2, y: el.y, config: el.params.firework ?? FIREWORK_PRESETS.launcher() })}
         />
       )}
+      {el.kind === "npc" && <NpcFields npc={el.params.npc ?? defaultNpc()} onEnd={endSlider} onChange={(npc, step) => set({ npc }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "goldbird" && <GoldBirdFields bird={el.params.goldBird ?? defaultGoldBird()} onEnd={endSlider} onChange={(goldBird, step) => set({ goldBird }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "matchmanager" && (
         <MatchManagerFields
@@ -1558,6 +1561,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   ] },
   { group: msg("Jogos"), items: [{ key: "chesstable", kind: "chesstable", label: ELEMENT_DEFS.chesstable.label }] },
   { group: msg("Almas"), items: [{ key: "goldbird", kind: "goldbird", label: ELEMENT_DEFS.goldbird.label }] },
+  { group: msg("Personagens"), items: [{ key: "npc", kind: "npc", label: ELEMENT_DEFS.npc.label }] },
   { group: msg("Veículos"), items: [{ key: "tractor", kind: "tractor", label: ELEMENT_DEFS.tractor.label }] },
   { group: msg("Parquinho"), items: (["swing", "seesaw", "slide", "monkeybars", "starflyer", "ferriswheel", "rollercoaster"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
   { group: msg("Efeitos"), items: [{ key: "firework", kind: "firework", label: ELEMENT_DEFS.firework.label }] },
@@ -1625,6 +1629,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "chalkboard" && entry.params?.chalkboard?.frame === false) return <span aria-hidden="true" className="flex h-7 w-11 items-center justify-center font-bold text-[15px] tracking-tight text-[#f4f1e6]">Aa</span>
   if (entry.kind === "chalkboard") return <span aria-hidden="true" className="block h-7 w-11 rounded-[3px] border-[3px] border-[#7a4f27] bg-[#2f5b3f]" />
   if (entry.kind === "goldbird") return <GoldBirdThumb />
+  if (entry.kind === "npc") return <NpcThumb />
   if (entry.kind === "tractor") return <TractorThumb />
   if (entry.kind === "swing") return <SwingThumb />
   if (entry.kind === "seesaw") return <SeesawThumb />
@@ -1840,7 +1845,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       const el = createElement(drag.entry.kind, p.x, p.y, drag.entry.params)
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
-      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "tractor" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
+      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "npc" || el.kind === "tractor" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
       if (el.kind === "dome") el.y = floorBelow(p.x, p.y) - el.h
       if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)
