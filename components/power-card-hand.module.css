@@ -10,6 +10,7 @@
 .card[data-match-power-action] { cursor: grab; -webkit-user-select: none; user-select: none; }
 .card[data-match-power-action]:not(:disabled) { touch-action: none; }
 .card[data-match-power-action]:active { cursor: grabbing; }
+.row[data-locked="true"] .card { pointer-events: none; }
 .card[data-card-lifted="true"] { opacity: 0; box-shadow: none; transition: none; }
 .card:disabled { cursor: not-allowed; filter: grayscale(100%); border-color: #555; box-shadow: 2px 4px 9px #000a; }
 .card:disabled::after { content: ""; position: absolute; inset: 0; background: #0004; pointer-events: none; }

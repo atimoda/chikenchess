@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { MusicSnapshot } from './runtime-types'
 import { HARMONY_PLANS, HARMONY_PLAN_IDS, type HarmonyPlanId } from './harmony'
 import officialGlobalReactions from '../../data/music/reactions.json'
-import { SCALE_SHIFTS, SCALE_SHIFT_IDS, seededIndex, shiftScale } from './scale-shift'
+import { SCALE_SHIFTS, SCALE_SHIFT_IDS, seededIndex, shiftScale, type ScaleShift } from './scale-shift'
 import { instrumentRole } from './sound-design'
 import { scaleSectionGain, withoutSectionParams, type SectionParamKey } from './section-params'
 
@@ -270,6 +270,28 @@ const pitchNames=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
 const pc=(note:string)=>{const m=/^([A-G])([#b]?)/i.exec(note)!; return (({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()]!)+(m[2]==='#'?1:m[2]==='b'?-1:0)+12)%12}
 const note=(n:number)=>pitchNames[((n%12)+12)%12]+'4'
 
+const SCALE_ACTIONS=new Set(['scale','scaleShift','relative','mode','transpose'])
+type ScaleAction=Reaction['actions'][number]
+/** One scale-changing action on one pitch collection; `octaves` is the register compensation of a tonic move. */
+function scaleStep(scale:readonly string[],action:ScaleAction,seed:string):{scale:string[];octaves:number;skipped?:string;applied?:ScaleShift}{
+  const root=pc(scale[0])
+  if(action.type==='scale')return {scale:SCALE_INTERVALS[action.scale].map(n=>note(root+n)),octaves:0}
+  if(action.type==='scaleShift'){
+    const shifted=shiftScale(scale,action.shift??'relative',seed)
+    if(shifted.skipped)return {scale:[...scale],octaves:0,skipped:shifted.skipped}
+    return {scale:shifted.scale,octaves:shifted.rootMove?Math.floor((root+shifted.rootMove)/12):0,applied:shifted.applied}
+  }
+  if(action.type==='relative'){
+    const intervals=scale.map(n=>(pc(n)-root+12)%12).join(',')
+    if(intervals===SCALE_INTERVALS.Maior.join(','))return {scale:SCALE_INTERVALS['Menor natural'].map(n=>note(root+9+n)),octaves:0}
+    if(intervals===SCALE_INTERVALS['Menor natural'].join(','))return {scale:SCALE_INTERVALS.Maior.map(n=>note(root+3+n)),octaves:0}
+    return {scale:[...scale],octaves:0,skipped:'relative'}
+  }
+  if(action.type==='mode'){const offset=action.value%scale.length;return {scale:[...scale.slice(offset),...scale.slice(0,offset)],octaves:0}}
+  // Scale pitch classes wrap at C; compensate so -1 remains down one semitone and +12 really raises an octave.
+  return {scale:scale.map(n=>note(pc(n)+action.value)),octaves:Math.floor((root+action.value)/12)}
+}
+
 /** Recompute overlays from the base every time: no drift, no mutation of the kit. */
 const SECTION_KEYS_BY_ACTION: Partial<Record<string, SectionParamKey[]>> = { lpf: ['lpfRange'], hpf: ['hpf'], resonance: ['resonance'], drive: ['driveRange'], reverb: ['reverbRange'], delay: ['delay'], pan: ['fxPan'] }
 export function applyReactions(base:MusicSnapshot, config:Reactions, context:ReactionContext, timed?: ReadonlyMap<string, TimedReaction>, ramps?: ReadonlyMap<string, RampState>) {
@@ -290,19 +312,10 @@ export function applyReactions(base:MusicSnapshot, config:Reactions, context:Rea
       // A leaving rule keeps only its gliding influences while they return; the rest left at once.
       if(ramp?.fading&&!glides)continue
       const amount=glides?ramp?.progress??1:1
-      const root=pc(result.scale[0]), seed=`${rule.id}|${hit.trigger}|${hit.color}|${hit.ply}|${index}`
+      const seed=`${rule.id}|${hit.trigger}|${hit.color}|${hit.ply}|${index}`
       // Tonic moves keep the register: compensate the octave when the pitch class wraps past C.
-      const keepRegister=(move:number)=>{const octaves=Math.floor((root+move)/12);if(octaves)for(const piece of result.pieces){const inst=result.instruments[piece.id],fx=result.effects[piece.id];if(inst&&fx&&!(inst.source?.kind==='sample'&&!inst.source.pitched))fx.pitch*=2**octaves}}
+      const keepRegister=(octaves:number,pieceIds:readonly string[])=>{if(octaves)for(const id of pieceIds){const inst=result.instruments[id],fx=result.effects[id];if(inst&&fx&&!(inst.source?.kind==='sample'&&!inst.source.pitched))fx.pitch*=2**octaves}}
       if(action.type==='bpm') result.bpm=Math.max(30,Math.min(240,result.bpm*(1+action.value/100)))
-      else if(action.type==='scale')result.scale=SCALE_INTERVALS[action.scale].map(n=>note(root+n))
-      else if(action.type==='scaleShift'){
-        const shifted=shiftScale(result.scale,action.shift??'relative',seed)
-        if(shifted.skipped){descriptions.push(t('{trigger} → scale change skipped: {reason}.',{trigger:t(TRIGGERS[rule.trigger]),reason:shifted.skipped}));continue}
-        result.scale=shifted.scale
-        if(shifted.rootMove)keepRegister(shifted.rootMove)
-        {const found=identifyPitchCollection(result.scale);descriptions.push(t('{trigger} → {shift}: {root} {scale}',{trigger:t(TRIGGERS[rule.trigger]),shift:shiftName(shifted.applied),root:found.root,scale:found.scale?t(SCALE_LABELS[found.scale]):found.label}))}
-        continue
-      }
       else if(action.type==='harmony'){
         if(action.harmony!=='random')result.harmony=action.harmony
         else{
@@ -312,18 +325,22 @@ export function applyReactions(base:MusicSnapshot, config:Reactions, context:Rea
           continue
         }
       }
-      else if(action.type==='relative'){
-        const intervals=result.scale.map(n=>(pc(n)-root+12)%12).join(',')
-        if(intervals===SCALE_INTERVALS.Maior.join(','))result.scale=SCALE_INTERVALS['Menor natural'].map(n=>note(root+9+n))
-        else if(intervals===SCALE_INTERVALS['Menor natural'].join(','))result.scale=SCALE_INTERVALS.Maior.map(n=>note(root+3+n))
-        else {descriptions.push(t('Relative skipped: needs a major or natural minor scale.'));continue}
-      } else if(action.type==='mode') {const offset=action.value%result.scale.length;result.scale=[...result.scale.slice(offset),...result.scale.slice(0,offset)]}
-      else if(action.type==='transpose'&&color==='both'&&filter==='all'){
-        result.scale=result.scale.map(n=>note(pc(n)+action.value))
-        // Scale pitch classes wrap at C; compensate so -1 remains down one
-        // semitone and +12 really raises an octave at the instrument register.
-        const octaves=Math.floor((root+action.value)/12)
-        if(octaves)for(const id of ids){const inst=result.instruments[id],fx=result.effects[id];if(inst&&fx&&!(inst.source?.kind==='sample'&&!inst.source.pitched))fx.pitch*=2**octaves}
+      else if(SCALE_ACTIONS.has(action.type)&&(action.type!=='transpose'||(color==='both'&&filter==='all'))){
+        const step=scaleStep(result.scale,action,seed)
+        if(step.skipped){descriptions.push(step.skipped==='relative'?t('Relative skipped: needs a major or natural minor scale.'):t('{trigger} → scale change skipped: {reason}.',{trigger:t(TRIGGERS[rule.trigger]),reason:step.skipped}));continue}
+        result.scale=step.scale
+        // Each side's own key/scale (a player changed it during the match) follows the same event.
+        if(result.teamScales){
+          const teams={...result.teamScales}
+          for(const side of ['w','b'] as const){
+            const own=scaleStep(teams[side],action,seed)
+            if(own.skipped)continue
+            teams[side]=own.scale
+            keepRegister(own.octaves,result.pieces.filter(p=>p.color===side).map(p=>p.id))
+          }
+          result.teamScales=teams
+        } else keepRegister(step.octaves,action.type==='transpose'?ids:result.pieces.map(p=>p.id))
+        if(action.type==='scaleShift'){const found=identifyPitchCollection(result.scale);descriptions.push(t('{trigger} → {shift}: {root} {scale}',{trigger:t(TRIGGERS[rule.trigger]),shift:shiftName(step.applied??'relative'),root:found.root,scale:found.scale?t(SCALE_LABELS[found.scale]):found.label}));continue}
       }
       else for(const id of ids){
         const piece=result.pieces.find(p=>p.id===id)!, inst=result.instruments[id]

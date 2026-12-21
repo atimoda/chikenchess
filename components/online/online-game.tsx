@@ -42,6 +42,8 @@ import { useGameWidgetLayout } from "@/hooks/use-game-widget-layout";
 import { BOARD_CARDS_RESIZE_RATIO, powerCardsResizeLimits, useBoardResize } from "@/hooks/use-board-resize";
 import { DESKTOP_CARDS_WIDTH, matchRestOffsets, useBoardPan } from "@/hooks/use-board-pan";
 import { PlayerKitSelectors } from "../match/player-kit-selectors";
+import { tonalityCost } from "@/lib/music/tonality-cost";
+import type { CreativeSession } from "@/lib/music/creative";
 import { BoardResizeHandles } from "@/components/board-resize-handles";
 import { useOnlineAnalysis } from "@/hooks/use-online-analysis";
 import { usePowerTargetingGesture } from "@/hooks/use-power-targeting-gesture";
@@ -56,7 +58,9 @@ import {
 import { GamePreferences } from "../game-preferences";
 import { PowerCardHand } from "../power-card-hand";
 import { PowerTargetingOverlay } from "../power-targeting-overlay";
-import { animateInsufficientEggs, getOnlineMulliganPreviewMoves } from "@/lib/power-presentation";
+import { animateInsufficientEggs, getOnlineMulliganPreviewMoves, HISTORY_MULLIGAN_STEP_COST, HISTORY_PREVIEW_STEP_MS } from "@/lib/power-presentation";
+import { NO_SQUARES, useHistoryMulligan } from "@/hooks/use-history-mulligan";
+import { HistoryMulliganCard } from "@/components/match/history-mulligan-card";
 import { launchPowerCardFlight, measurePowerCardRect, type ScreenRect } from "@/lib/power-card-flight";
 import { usePowerDisplay } from "@/hooks/use-power-display";
 import { useChancePosition } from "@/hooks/use-chance-position";
@@ -496,6 +500,12 @@ export function OnlineMatchBoard({
     music.setTonality,
     music.setHarmony,
   ]);
+  // each player's own key/scale once they paid to change it (MatchState.teamMusic); missing: the shared one
+  const teamMusic = match.state.teamMusic;
+  useEffect(() => {
+    music.setTeamTonality("w", teamMusic?.w ?? null);
+    music.setTeamTonality("b", teamMusic?.b ?? null);
+  }, [teamMusic?.w?.root, teamMusic?.w?.scale, teamMusic?.b?.root, teamMusic?.b?.scale, music.setTeamTonality]);
   useEffect(() => {
     tickerRef.current?.scrollTo({
       left: tickerRef.current.scrollWidth,
@@ -624,6 +634,18 @@ export function OnlineMatchBoard({
     },
     [online.send, replay.game, replay.powers, match.state, color, hasEggsForAction, t],
   );
+  // Before the first move the key/scale is both players' (free); from then on each pays for their own
+  // (lib/music/tonality-cost.ts, charged again by the match command).
+  const tonalityStarted = match.state.actions.length > 0;
+  const ownTonalityCost = (root: CreativeSession["root"], scale: CreativeSession["scale"]) =>
+    music.teamBaseTonality ? tonalityCost({ root, scale }, music.teamBaseTonality[opponent.color]) : 0;
+  const changeOwnTonality = (root: CreativeSession["root"], scale: CreativeSession["scale"]) => {
+    const own = music.teamBaseTonality?.[color];
+    if (disabled || !own || !music.baseTonality || (own.root === root && own.scale === scale)) return;
+    const cost = ownTonalityCost(root, scale);
+    if (cost && !hasEggsForAction(cost)) return;
+    perform({ kind: "team-tonality", root, scale, base: music.baseTonality });
+  };
   const applyPowerTarget = useCallback(
     (square: Square, power: MatchPowerKind, meta?: { cardRect?: ScreenRect | null }) => {
       const targetSquareEl = boardRef.current?.querySelector<HTMLElement>(`[data-square="${square}"]`);
@@ -748,6 +770,44 @@ export function OnlineMatchBoard({
   const eggSnapshotRef = useRef<{ actions: number; eggs: Record<"w" | "b", number>; collected: Record<"w" | "b", number> } | null>(null);
   const eggFlightCleanupsRef = useRef(new Set<() => void>());
   const eggFlightSerialRef = useRef(0);
+  // Mulligan through the move history (hover/tap a move): docs/mechanics/powers.md. Each step is one
+  // confirmed Undo of the server, so the chain waits for each before the next.
+  const historyColors = useMemo(() => replay.game.history({ verbose: true }).map(move => move.color), [replay]);
+  const [historyCardOut, setHistoryCardOut] = useState(false);
+  const historyMulligan = useHistoryMulligan({
+    colors: historyColors,
+    own: color,
+    available: !intro && !disabled && !movePreview,
+    bpm: global.bpm,
+    balance: () => match.state.eggs[color],
+    positionAt: ply => {
+      let seen = 0;
+      const end = match.state.actions.findIndex(action => action.kind === "move" && seen++ === ply);
+      const position = replayMatch({ actions: end < 0 ? match.state.actions : match.state.actions.slice(0, end) });
+      return { game: position.game, powers: position.powers };
+    },
+    onInsufficient: cost => { hasEggsForAction(cost); },
+    step: async (index, _total, label) => {
+      getSfxEngine().playDrum("sd", 0.48, Math.max(0.6, 1 - index * 0.06));
+      const counter = ownEggCounterRef.current?.getBoundingClientRect();
+      if (label && counter) {
+        launchEggFlight(
+          { id: ++eggFlightSerialRef.current, amount: HISTORY_MULLIGAN_STEP_COST, direction: "spend", owner: color, from: label, to: { left: counter.left, top: counter.top, width: counter.width, height: counter.height } },
+          ownEggCounterRef.current,
+          boardRef.current,
+          eggFlightCleanupsRef.current,
+        );
+      }
+      try {
+        await online.send({ kind: "undo" });
+        return true;
+      } catch (e) {
+        toast.error(t(e instanceof Error ? e.message : "Could not confirm this action"));
+        return false;
+      }
+    },
+  });
+  const historyPosition = historyMulligan.position;
   useEffect(() => {
     const { actions, eggs, collected } = match.state;
     const previous = eggSnapshotRef.current;
@@ -1560,9 +1620,10 @@ export function OnlineMatchBoard({
             <BoardMusicSelectors
               disabled={disabled}
               cityColor={city.color}
-              tonality={music.tonality}
-              baseTonality={music.baseTonality}
-              currentScaleLabel={music.currentScaleLabel}
+              {...(tonalityStarted && music.teamTonality && music.teamBaseTonality
+                // once the match started, the header shows the top player's own key/scale, which only they change
+                ? { tonality: music.teamTonality[opponent.color], baseTonality: music.teamBaseTonality[opponent.color], currentScaleLabel: music.teamTonality[opponent.color].label, tonalityDisabled: true }
+                : { tonality: music.tonality, baseTonality: music.baseTonality, currentScaleLabel: music.currentScaleLabel })}
               onTonalityChange={(root, scale) => {
                 if (!disabled)
                   perform({ kind: "board-music", patch: { root, scale } });
@@ -1721,20 +1782,21 @@ export function OnlineMatchBoard({
             <BoardResizeHandles enabled={boardResize.enabled && introPhase >= 3} onStart={boardResize.startResize} onResizeBy={boardResize.resizeBy} onCancel={boardResize.cancelResize} />
             <ChessgroundBoard
               entranceActive={introPhase === 2}
-              game={movePreview?.game ?? replay.game}
+              game={historyPosition?.game ?? movePreview?.game ?? replay.game}
               pendingSquares={movePreview?.squares}
               cityColor={city.color}
               orientation={color === "w" ? "white" : "black"}
               playerColor={color}
               deferMoves
-              movesDisabled={disabled || !ownTurn || intro}
+              movesDisabled={disabled || !ownTurn || intro || historyMulligan.locked}
               isThinking={online.busy}
               onMove={onMove}
-              undoAnimationKey={match.version}
-              onUndoAnimation={animateMulligan}
-              mulliganPreviewMoves={mulliganPreviewMoves}
+              undoAnimationKey={match.version + historyMulligan.backSteps}
+              stepAnimationMs={historyPosition ? HISTORY_PREVIEW_STEP_MS : undefined}
+              onUndoAnimation={historyMulligan.locked ? undefined : animateMulligan}
+              mulliganPreviewMoves={historyPosition ? null : mulliganPreviewMoves}
               armedPower={armedPower}
-              matchPowers={movePreview?.powers ?? replay.powers}
+              matchPowers={historyPosition?.powers ?? movePreview?.powers ?? replay.powers}
               confirmedPowerState={{ powers: replay.powers, ply: replay.game.history().length }}
               onPowerCancel={gesture.cancel}
               onPowerTarget={(square) => {
@@ -1770,11 +1832,11 @@ export function OnlineMatchBoard({
               onKingExposed={() => toast(t("Você não pode deixar seu rei sob ataque."), { id: "king-exposed", duration: 3000 })}
               musicEffectsEnabled={engineOn}
               musicPulseMonitor={music.pulseMonitor}
-              synthSelectedSquare={selected?.square as Square | undefined}
-              activeSquares={music.activeSquares}
+              synthSelectedSquare={historyPosition ? undefined : selected?.square as Square | undefined}
+              activeSquares={historyPosition ? NO_SQUARES : music.activeSquares}
               teamMixes={music.teamMixes}
-              analysisArrows={movePreview ? [] : arrows}
-              squareEggs={movePreview ? [] : squareEggs}
+              analysisArrows={movePreview || historyPosition ? [] : arrows}
+              squareEggs={movePreview || historyPosition ? [] : squareEggs}
               squareEggsFadeAt={squareEggsFadeAt}
               showRankedMoveMarks={false}
               onEmptySquarePointerDown={boardPan.enabled ? boardPan.startPan : undefined}
@@ -1821,7 +1883,7 @@ export function OnlineMatchBoard({
             style={{ translate: boardPan.translate }}
             className={cn("mb-1 sm:mb-2 transition-opacity duration-1000", intro ? "opacity-0" : "opacity-100")}
           />
-          {powerDisplay === "cards" ? <PowerCardHand visible={!intro} undoAnimationKey={mulliganAnimationKey} rowRef={powerCardsRef} liftedCard={flyingPowerCard ?? (gesture.floatingVisible ? armedPower : null)} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
+          {powerDisplay === "cards" ? <PowerCardHand visible={!intro} locked={historyMulligan.locked} undoAnimationKey={mulliganAnimationKey} rowRef={powerCardsRef} liftedCard={flyingPowerCard ?? (gesture.floatingVisible ? armedPower : null) ?? (historyCardOut ? "undo" : null)} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
             best: { disabled: !canShowSuggestions("best"), onClick: () => show("best") },
             worst: { disabled: !canShowSuggestions("worst"), onClick: () => show("worst") },
             undo: {
@@ -1848,7 +1910,7 @@ export function OnlineMatchBoard({
               onPointerDown: event => gesture.onButtonPointerDown("shield", event), onLostPointerCapture: gesture.onLostPointerCapture,
               onClick: event => gesture.onButtonClick("shield", event),
             },
-          }} /> : <GameActionRow visible={!intro} rowRef={actionRowRef} move={actionsPan.enabled ? { translate: actionsPan.translate, moving: actionsPan.panning, onPointerDown: actionsPan.startPan } : undefined}>
+          }} /> : <GameActionRow visible={!intro} locked={historyMulligan.locked} rowRef={actionRowRef} move={actionsPan.enabled ? { translate: actionsPan.translate, moving: actionsPan.panning, onPointerDown: actionsPan.startPan } : undefined}>
             <div className="flex min-w-0 items-center gap-1 sm:gap-2">
               {(["best", "worst"] as const).map((group) => (
                 <button
@@ -1887,6 +1949,7 @@ export function OnlineMatchBoard({
                 className={centerButtonClass}
                 style={{ backgroundColor: "var(--city-neon)20" }}
                 aria-label={t("Undo · costs 2 golden eggs")}
+                data-history-mulligan-origin=""
                 {...costEvents("undo")}
                 onMouseEnter={() => {
                   setMulliganPreviewActive(true);
@@ -2060,12 +2123,11 @@ export function OnlineMatchBoard({
           // each player's kit is chosen in the lobby; the match keeps it
           unlocked={null}
           disabled={disabled}
-          tonality={music.tonality}
-          baseTonality={music.baseTonality}
-          currentScaleLabel={music.currentScaleLabel}
-          onTonalityChange={(root, scale) => {
-            if (!disabled) perform({ kind: "board-music", patch: { root, scale } });
-          }}
+          {...(tonalityStarted && music.teamTonality && music.teamBaseTonality
+            ? { tonality: music.teamTonality[color], baseTonality: music.teamBaseTonality[color], currentScaleLabel: music.teamTonality[color].label, onTonalityChange: changeOwnTonality, costOf: ownTonalityCost }
+            : { tonality: music.tonality, baseTonality: music.baseTonality, currentScaleLabel: music.currentScaleLabel, onTonalityChange: (root: CreativeSession["root"], scale: CreativeSession["scale"]) => {
+              if (!disabled) perform({ kind: "board-music", patch: { root, scale } });
+            } })}
           harmony={music.harmony}
           onHarmonyChange={(harmony) => {
             if (!disabled) perform({ kind: "board-music", patch: { harmony } });
@@ -2082,9 +2144,8 @@ export function OnlineMatchBoard({
       <GameFooter
         visible={!intro}
         moves={replay.game.history()}
-        game={replay.game}
+        history={historyMulligan.moves}
         cityColor={city.color}
-        orientation={color === "w" ? "white" : "black"}
         tickerRef={tickerRef}
         score={analysis.score}
         mate={analysis.mate}
@@ -2106,6 +2167,7 @@ export function OnlineMatchBoard({
         </>
       )}
 
+      <HistoryMulliganCard card={historyMulligan.card} onPresenceChange={setHistoryCardOut} />
       <PowerTargetingOverlay
         armedPower={armedPower}
         showCard={powerDisplay === "cards"}

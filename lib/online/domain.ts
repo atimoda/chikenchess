@@ -3,6 +3,7 @@ import { z } from "zod";
 import { HARMONY_PLAN_IDS } from "../music/harmony";
 import { cappedMatchEggs, rankedMoveEggsForPosition, rankedMoveStreakKind, rankedMovesPerList, rankedStreakDoubles, squareEggsExtraMs } from "../egg-rewards";
 import { ROOTS, SCALE_NAMES } from "../music/scales";
+import { tonalityCost } from "../music/tonality-cost";
 import {
   advanceMatchPowers,
   createMatchPower,
@@ -46,7 +47,16 @@ const simpleCommands = [
   "accept-rematch",
   "bot-turn",
 ] as const;
+const tonality = z.object({ root: z.enum(ROOTS), scale: z.enum(SCALE_NAMES) }).strict();
 const commandSchema = z.union([
+  z
+    .object({
+      kind: z.literal("team-tonality"),
+      root: z.enum(ROOTS),
+      scale: z.enum(SCALE_NAMES),
+      base: tonality,
+    })
+    .strict(),
   z
     .object({
       kind: z.literal("board-music"),
@@ -348,7 +358,27 @@ export function applyMatchCommand(
   }
   if (state.result) reject("This match has ended");
   if (command.kind === "board-music") {
+    const tonal = command.patch.root !== undefined || command.patch.scale !== undefined;
+    // the shared key/scale is set before the first move; from then on each player pays for their own (team-tonality)
+    if (tonal && state.actions.length > 0)
+      reject("Each player changes their own key once the match started");
     state.boardMusic = { ...state.boardMusic, ...command.patch };
+    if (tonal) delete state.teamMusic;
+    return state;
+  }
+  if (command.kind === "team-tonality") {
+    const shared = {
+      root: state.boardMusic?.root ?? command.base.root,
+      scale: state.boardMusic?.scale ?? command.base.scale,
+    };
+    state.boardMusic = { ...state.boardMusic, ...shared };
+    const own = state.teamMusic?.[actor] ?? shared;
+    if (own.root === command.root && own.scale === command.scale)
+      reject("That is already your key");
+    const other = state.teamMusic?.[actor === "w" ? "b" : "w"] ?? shared;
+    const cost = tonalityCost({ root: command.root, scale: command.scale }, other);
+    if (cost > 0) spend(state, actor, cost);
+    state.teamMusic = { ...state.teamMusic, [actor]: { root: command.root, scale: command.scale } };
     return state;
   }
   if (command.kind === "resign") {

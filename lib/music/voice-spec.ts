@@ -58,7 +58,8 @@ export function voiceSpecs(state: MusicSnapshot, preview: Preview | null, effect
     const source = instrument.source
     const unpitched = source?.kind === 'sample' && !source.pitched
     const pitch = (fx?.pitch ?? 1) * (state.tuning ?? 1)
-    const toMidi = (degree: number, harmonyOffset=0) => unpitched ? 0 : degreeToMidi(degree + offset + harmonyOffset, state.scale, instrument.octave) + 12 * Math.log2(pitch)
+    const scale = state.teamScales?.[piece.color] ?? state.scale
+    const toMidi = (degree: number, harmonyOffset=0) => unpitched ? 0 : degreeToMidi(degree + offset + harmonyOffset, scale, instrument.octave) + 12 * Math.log2(pitch)
     // Board performance plays a single scale degree, not the MIDI sequence.
     const sourceRolls = manual ? [{bars:1,notes:[{start:0,duration:1,degree:0,velocity:1}]}] : instrument.pianoRolls
     const harmonyPlan=state.harmony??'static'
@@ -66,7 +67,7 @@ export function voiceSpecs(state: MusicSnapshot, preview: Preview | null, effect
     const roots = plan.sections.map((_,index) => HARMONY_PLANS[harmonyPlan].degrees[index % HARMONY_PLANS[harmonyPlan].degrees.length])
     const melodic = !manual && !unpitched && instrument.behavior !== 'pulse'
     const generatedChords=!manual&&!unpitched&&instrument.behavior==='sustain'&&harmonyPlan!=='static'&&harmonyPlan!=='kit'
-      ? chordVoicings(harmonyPlan,state.scale,instrument.octave,offset,pitch,roots):undefined
+      ? chordVoicings(harmonyPlan,scale,instrument.octave,offset,pitch,roots):undefined
     const ownBus = !lite && !audition && needsOwnBus(instrument) && ownBuses < OWN_BUS_LIMIT && ++ownBuses > 0
     // Controls of one sound: the instrument's, or a section's own (same bus, other values).
     const sound = (instrument: Instrument, fx: SquareEffects | undefined) => {

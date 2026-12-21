@@ -52,7 +52,27 @@ export function CrossfaderControl({
   const isDraggingRef = useRef(false)
   const thumbPointerDownRef = useRef<{ x: number; y: number } | null>(null)
   const thumbMovedRef = useRef(false)
+  const onTogglePlayRef = useRef(onTogglePlay)
   const bottomColor: "w" | "b" = topColor === "w" ? "b" : "w"
+
+  useEffect(() => {
+    onTogglePlayRef.current = onTogglePlay
+  }, [onTogglePlay])
+
+  useEffect(() => {
+    if (!isOn) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Backspace" || event.defaultPrevented || event.repeat || event.isComposing) return
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="dialog"]')) return
+      if (!onTogglePlayRef.current) return
+      event.preventDefault()
+      onTogglePlayRef.current()
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [isOn])
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isOn) return

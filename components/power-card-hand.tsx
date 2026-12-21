@@ -36,7 +36,7 @@ export interface PowerCardMove {
  * resizes the cards. `resize` adds the four corner handles of the board to the hand's container, and
  * `move` lets the empty background of the container drag the whole hand.
  */
-export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resize, move, hideCost = false, liftedCard = null }: { visible: boolean; actions: Record<PowerCardKind, PowerCardAction>; undoAnimationKey?: number; rowRef?: React.Ref<HTMLDivElement>; resize?: PowerCardResize; move?: PowerCardMove; /** Creative cards are free: no egg price. */ hideCost?: boolean; /** Card currently lifted above the pointer or flying to a board square. */ liftedCard?: PowerCardKind | null }) {
+export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resize, move, hideCost = false, liftedCard = null, locked = false }: { /** The move history is on the board (or a Mulligan chain runs): the cards wait. */ locked?: boolean; visible: boolean; actions: Record<PowerCardKind, PowerCardAction>; undoAnimationKey?: number; rowRef?: React.Ref<HTMLDivElement>; resize?: PowerCardResize; move?: PowerCardMove; /** Creative cards are free: no egg price. */ hideCost?: boolean; /** Card currently lifted above the pointer or flying to a board square. */ liftedCard?: PowerCardKind | null }) {
   const t = useT()
   const [active, setActive] = useState<number | null>(null)
   const [angles, setAngles] = useState([-10, -5, 0, 5, 10])
@@ -65,7 +65,7 @@ export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resi
     const timeout = window.setTimeout(() => setMulliganAnimating(false), MULLIGAN_ANIMATION_MS)
     return () => window.clearTimeout(timeout)
   }, [undoAnimationKey])
-  return <div ref={rowRef} className={styles.row} data-power-cards data-pad-zone="hand"
+  return <div ref={rowRef} className={styles.row} data-power-cards data-pad-zone="hand" data-locked={locked ? "true" : undefined}
     data-movable={move && visible ? "true" : undefined} data-moving={move?.moving ? "true" : undefined}
     onPointerDown={move ? event => {
       // Only the background: cards and resize handles keep their own gestures.

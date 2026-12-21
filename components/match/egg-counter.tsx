@@ -86,6 +86,11 @@ interface MatchStatusProps {
 }
 
 /** Letters of the turn status over the crossfader ("Your move"), shared by the nickname under the player's counter. */
+/** A small golden egg for prices ("3 [egg]") next to text. */
+export function GoldenEggMark({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={cn("inline-block h-[12px] w-[9px] shrink-0 rounded-[50%_50%_45%_45%/60%_60%_40%_40%] bg-[radial-gradient(circle_at_32%_25%,#fff8c4_0%,#facc15_43%,#b45309_100%)] shadow-[0_0_5px_#fbbf24]", className)} />
+}
+
 export const MATCH_STATUS_TEXT_CLASS = "text-[11px] font-semibold leading-3.5 [text-shadow:0_0_2px_black,0_1px_3px_black,0_0_5px_black]"
 
 /**

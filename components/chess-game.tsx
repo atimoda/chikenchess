@@ -3,7 +3,9 @@
 import { GamePreferences } from "./game-preferences"
 import { PowerCardHand } from "./power-card-hand"
 import { PowerTargetingOverlay } from "./power-targeting-overlay"
-import { animateInsufficientEggs, getOfflineMulliganPreviewMoves } from "@/lib/power-presentation"
+import { animateInsufficientEggs, getOfflineMulliganPreviewMoves, HISTORY_MULLIGAN_STEP_COST, HISTORY_PREVIEW_STEP_MS } from "@/lib/power-presentation"
+import { NO_SQUARES, useHistoryMulligan } from "@/hooks/use-history-mulligan"
+import { HistoryMulliganCard } from "./match/history-mulligan-card"
 import { launchPowerCardFlight, measurePowerCardRect, type ScreenRect } from "@/lib/power-card-flight"
 import { usePowerDisplay } from "@/hooks/use-power-display"
 import { useChancePosition } from "@/hooks/use-chance-position"
@@ -64,6 +66,8 @@ import { GameplayTipDialog, useGameplayTip } from "./match/gameplay-tip"
 import { MATCH_HEADER_BUTTON_CLASS, MatchViewControls } from "./match/match-view-controls"
 import { InviteFriendDialog, useMatchInvite } from "./match/match-invite"
 import { PlayerKitSelectors } from "./match/player-kit-selectors"
+import { tonalityCost } from "@/lib/music/tonality-cost"
+import type { CreativeSession } from "@/lib/music/creative"
 import { loadCityKit } from "@/lib/music/city-kits"
 import { BOARD_CARDS_RESIZE_RATIO, powerCardsResizeLimits, useBoardResize } from "@/hooks/use-board-resize"
 import { DESKTOP_CARDS_WIDTH, matchRestOffsets, useBoardPan } from "@/hooks/use-board-pan"
@@ -634,6 +638,19 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     setPlayerKitId(cityId)
   }, [music.replaceTeamKit])
   useEffect(() => { if (!tabVisible) music.endAudition() }, [tabVisible, music.endAudition])
+  // Before the first move the header's key/scale is both kits' (free); from then on each side has its own, and the
+  // player pays golden eggs to move theirs (lib/music/tonality-cost.ts). A new game returns both to the shared one.
+  const tonalityStarted = moveHistory.length > 0
+  const { setTeamTonality } = music
+  useEffect(() => {
+    if (tonalityStarted) return
+    setTeamTonality('w', null)
+    setTeamTonality('b', null)
+  }, [tonalityStarted, setTeamTonality])
+  const playerKitPanelRef = useRef<HTMLDivElement>(null)
+  // the header follows the top side's own key/scale (campaign: the bot; not over the Pátio or at the hotseat table)
+  const splitTonality = tonalityStarted && !embed
+  const topSide = 'b' as const
 
   const { resumeAudio, playCheckmate, playVictoryFanfare, playDrawKalimba, playSquareSample, playDrum, engineRef } = useSfx()
 
@@ -1137,6 +1154,20 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   })
 
   // Temporary testing easter egg: each ten clicks grants ten match eggs.
+  const playerTonalityCost = (root: CreativeSession['root'], scale: CreativeSession['scale']) =>
+    music.teamBaseTonality ? tonalityCost({ root, scale }, music.teamBaseTonality.b) : 0
+  const changePlayerTonality = (root: CreativeSession['root'], scale: CreativeSession['scale']) => {
+    const own = music.teamBaseTonality?.w
+    if (!own || (own.root === root && own.scale === scale)) return
+    const cost = playerTonalityCost(root, scale)
+    const apply = () => {
+      music.setTeamTonality('w', { root, scale })
+      logMatch({ t: 'tonality', by: 'w', root, scale, cost, ply: gameRef.current.history().length })
+    }
+    if (cost <= 0) { apply(); return }
+    spendEggForAction(playerKitPanelRef.current ?? document.body, cost, apply)
+  }
+
   const getDebugEggs = useCallback(() => {
     debugEggClicksRef.current += 1
     if (debugEggClicksRef.current < 10) return
@@ -1870,6 +1901,29 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     }
   }, [requestEvaluation, logMatch])
 
+  // Mulligan through the move history (hover/tap a move): docs/mechanics/powers.md.
+  const historyColors = useMemo(() => game.history({ verbose: true }).map(move => move.color), [game])
+  const [historyCardOut, setHistoryCardOut] = useState(false)
+  const historyMulligan = useHistoryMulligan({
+    colors: historyColors,
+    own: 'w',
+    available: introPhase === 3 && !netLocked && !watching,
+    bpm: globalEffects.bpm,
+    balance: () => playerEggBalanceRef.current,
+    positionAt: ply => powerTimelineRef.current[ply] ?? null,
+    onInsufficient: cost => { hasEggsForAction(cost) },
+    step: (index, _total, label) => {
+      playDrum("sd", 0.48, Math.max(0.6, 1 - index * 0.06))
+      playerEggBalanceRef.current -= HISTORY_MULLIGAN_STEP_COST
+      setVisibleEggs(playerEggBalanceRef.current)
+      const counter = eggCounterRef.current?.getBoundingClientRect()
+      if (label && counter) setEggFlight({ id: ++rewardSerialRef.current, amount: HISTORY_MULLIGAN_STEP_COST, direction: 'spend', from: label, to: { left: counter.left, top: counter.top, width: counter.width, height: counter.height } })
+      undoMove()
+      return true
+    },
+  })
+  const historyPosition = historyMulligan.position
+
   const toggleWidget = useCallback((id: string, setIsOn: React.Dispatch<React.SetStateAction<boolean>>) => {
     setIsOn(prev => {
         const newState = !prev
@@ -2309,7 +2363,12 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     <h1 aria-label={`${city.year} ${city.name.toUpperCase()}`} data-embed-drag={embed ? "" : undefined} className={cn(BOARD_HEADER_CHIP_CLASS, "min-w-0", embed && "cursor-grab touch-none select-none active:cursor-grabbing")}>
       <span className="truncate">{city.year} {city.name.toUpperCase()}</span>
     </h1>
-    {music.tonality && music.baseTonality && music.harmony ? <BoardMusicSelectors cityColor={city.color} tonality={music.tonality} baseTonality={music.baseTonality} currentScaleLabel={music.currentScaleLabel} onTonalityChange={music.setTonality} harmony={music.harmony} onHarmonyChange={music.setHarmony} openDropdown={openDropdown} setOpenDropdown={setOpenDropdown} /> : null}
+    {music.tonality && music.baseTonality && music.harmony ? <BoardMusicSelectors cityColor={city.color}
+      {...(splitTonality && music.teamTonality && music.teamBaseTonality
+        // once the match started, the header shows the top side's own key/scale, which only that side changes
+        ? { tonality: music.teamTonality[topSide], baseTonality: music.teamBaseTonality[topSide], currentScaleLabel: music.teamTonality[topSide].label, tonalityDisabled: true }
+        : { tonality: music.tonality, baseTonality: music.baseTonality, currentScaleLabel: music.currentScaleLabel })}
+      onTonalityChange={music.setTonality} harmony={music.harmony} onHarmonyChange={music.setHarmony} openDropdown={openDropdown} setOpenDropdown={setOpenDropdown} /> : null}
   </>
 
   return (
@@ -2640,36 +2699,37 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   )}
                   <BoardResizeHandles enabled={boardResize.enabled && introPhase >= 3} onStart={boardResize.startResize} onResizeBy={boardResize.resizeBy} onCancel={boardResize.cancelResize} />
                   <ChessgroundBoard 
-                  game={game} 
+                  game={historyPosition?.game ?? game} 
                   entranceActive={introPhase === 2}
-                  undoAnimationKey={undoAnimationKey}
-                  mulliganPreviewMoves={mulliganPreviewMoves}
+                  undoAnimationKey={undoAnimationKey + historyMulligan.backSteps}
+                  stepAnimationMs={historyPosition ? HISTORY_PREVIEW_STEP_MS : undefined}
+                  mulliganPreviewMoves={historyPosition ? null : mulliganPreviewMoves}
                   orientation={boardOrientation}
                   playerColor={netSide === 'w' || netSide === 'b' ? netSide : hotseat ? game.turn() : "w"}
-                  movesDisabled={watching}
+                  movesDisabled={watching || historyMulligan.locked}
                   onMove={handlePlayerMove} 
                   armedPower={armedPower}
                   onPowerTarget={square => targetPower(square, armedPower, { cardRect: powerTargeting.getFloatingCardRect() })}
                   onPowerCancel={powerTargeting.cancel}
-                  matchPowers={matchPowers}
+                  matchPowers={historyPosition?.powers ?? matchPowers}
                   onFrozenCaptureBlocked={() => toast(tr('Não é possível capturar uma peça congelada.'), { id: 'frozen-capture-blocked', duration: 3000 })}
                   onShieldCaptureBlocked={reason => toast(shieldCaptureBlockMessage(reason), { id: 'shield-capture-blocked', duration: 3000 })}
                   onKingExposed={() => toast(tr('Você não pode deixar seu rei sob ataque.'), { id: 'king-exposed', duration: 3000 })}
                   isMoveAllowed={move => permitsPowerMove(move, matchPowersRef.current, game.history().length + 1)}
                   cityColor={city.color} 
                   isThinking={isThinking} 
-                  synthSelectedSquare={music.selected?.square ?? null}
+                  synthSelectedSquare={historyPosition ? null : music.selected?.square ?? null}
                   musicEffectsEnabled={musicEngineOn}
-                  activeSquares={music.activeSquares}
+                  activeSquares={historyPosition ? NO_SQUARES : music.activeSquares}
                   teamMixes={music.teamMixes}
                   onPieceHold={music.engineActive ? music.audition : undefined}
                   onPieceRelease={music.engineActive ? music.releaseAudition : undefined}
                   onPieceCancel={music.engineActive ? music.endAudition : undefined}
                   musicPulseMonitor={music.engineActive ? music.pulseMonitor : undefined}
-                  analysisArrows={analysisArrows}
-                  squareEggs={squareEggs}
+                  analysisArrows={historyPosition ? [] : analysisArrows}
+                  squareEggs={historyPosition ? [] : squareEggs}
                   squareEggsFadeAt={squareEggFadeAt}
-                  rankedMoveMark={rankedMoveMark}
+                  rankedMoveMark={historyPosition ? null : rankedMoveMark}
                   showRankedMoveMarks={showRankedMoveMarks}
                   rankedMoveAnnouncement={rankedMoveAnnouncement}
                   onBoardClick={square => music.select(square)}
@@ -2739,7 +2799,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
               <MatchStatus placement="bottom" text={!turnOnCrossfader && statusPlacement === "bottom" ? statusText : ""} color={statusColor} pulse={statusAlert} style={{ translate: boardPan.translate }} className={cn("mb-1 sm:mb-2 transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />
 
-              {powerDisplay === "cards" ? <PowerCardHand visible={introPhase === 3} undoAnimationKey={undoAnimationKey} rowRef={powerCardsRef} liftedCard={flyingPowerCard ?? (powerTargeting.floatingVisible ? armedPower : null)} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
+              {powerDisplay === "cards" ? <PowerCardHand visible={introPhase === 3} locked={historyMulligan.locked} undoAnimationKey={undoAnimationKey} rowRef={powerCardsRef} liftedCard={flyingPowerCard ?? (powerTargeting.floatingVisible ? armedPower : null) ?? (historyCardOut ? "undo" : null)} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
                 best: {
                   disabled: playerHasActivePower || !displayedAnalysis?.complete || !!evaluationError || analysisArrows.some(arrow => arrow.tone === 'best'),
                   onClick: event => { if (!matchPowersRef.current.some(p => (p.appliedBy ?? 'w') === 'w')) spendEggForAction(event.currentTarget, 1, () => showAnalysisArrows("best")) },
@@ -2782,7 +2842,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   onClick: event => powerTargeting.onButtonClick('shield', event),
                   onMouseEnter: () => playDrum('oh', 0.696),
                 },
-              }} /> : <GameActionRow visible={introPhase === 3} rowRef={actionRowRef} move={actionsPan.enabled ? { translate: actionsPan.translate, moving: actionsPan.panning, onPointerDown: actionsPan.startPan } : undefined}>
+              }} /> : <GameActionRow visible={introPhase === 3} locked={historyMulligan.locked} rowRef={actionRowRef} move={actionsPan.enabled ? { translate: actionsPan.translate, moving: actionsPan.panning, onPointerDown: actionsPan.startPan } : undefined}>
                 <div className="flex min-w-0 items-center gap-1 sm:gap-2">
                   <button
                     data-ranked-move-action="best"
@@ -2836,6 +2896,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                       spendEggForAction(event.currentTarget, 2, undoMove)
                     }}
                     aria-label={t("Undo · costs 2 golden eggs")}
+                    data-history-mulligan-origin=""
                     onMouseEnter={() => {
                       setMulliganPreviewActive(true)
                       showCostHint('undo')
@@ -2948,7 +3009,10 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
         kitId={playerKitId}
         unlocked={unlockedKits}
         onKitChange={changePlayerKit}
-        tonality={music.tonality} baseTonality={music.baseTonality} currentScaleLabel={music.currentScaleLabel} onTonalityChange={music.setTonality}
+        ref={playerKitPanelRef}
+        {...(tonalityStarted && music.teamTonality && music.teamBaseTonality
+          ? { tonality: music.teamTonality.w, baseTonality: music.teamBaseTonality.w, currentScaleLabel: music.teamTonality.w.label, onTonalityChange: changePlayerTonality, costOf: playerTonalityCost }
+          : { tonality: music.tonality, baseTonality: music.baseTonality, currentScaleLabel: music.currentScaleLabel, onTonalityChange: music.setTonality })}
         harmony={music.harmony} onHarmonyChange={music.setHarmony}
         openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
         className={cn("pointer-events-auto z-[45] transition-opacity duration-1000", isMobile ? "relative mx-auto mb-10 justify-center px-4" : "fixed right-3 md:right-6", !isMobile && (codeBackdropOn ? "bottom-14" : "bottom-7"), introPhase < 3 ? "opacity-0 pointer-events-none" : "opacity-100")}
@@ -2957,9 +3021,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       <GameFooter
         visible={introPhase >= 3}
         moves={moveHistory}
-        game={game}
+        history={historyMulligan.moves}
         cityColor={city.color}
-        orientation={boardOrientation}
         tickerRef={movesTickerRef}
         score={lastEvalScore}
         mate={lastEvalMate}
@@ -2998,6 +3061,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
           </div>
         </>
       )}
+
+      <HistoryMulliganCard card={historyMulligan.card} onPresenceChange={setHistoryCardOut} />
 
       <PowerTargetingOverlay
         armedPower={armedPower}

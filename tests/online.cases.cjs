@@ -22,10 +22,10 @@ test('the lobby bot can open as white or respond as black and advances the same 
   assert.deepEqual(next.actions.slice(0, -1), powered.actions)
 })
 
-test('Either player can change shared root, scale and harmony on either turn without changing the board or economy', () => {
-  for (const turn of ['w', 'b']) {
+test('Either player can change shared root, scale and harmony before the first move without changing the board or economy', () => {
+  for (const turn of ['w']) {
     for (const actor of ['w', 'b']) {
-      const original = turn === 'w' ? createMatchState() : move(createMatchState(), 'w', 'e2', 'e4')
+      const original = createMatchState()
       const before = globalThis.structuredClone(original)
       const pitch = command(original, actor, { kind: 'board-music', patch: { root: 'F#', scale: 'Dórica' } })
       assert.deepEqual(pitch.boardMusic, { root: 'F#', scale: 'Dórica' }, 'root and scale commit together')
@@ -41,6 +41,26 @@ test('Either player can change shared root, scale and harmony on either turn wit
       assert.equal(Object.hasOwn(original, 'boardMusic'), false, 'legacy states need no override or migration')
     }
   }
+})
+test('After the first move each player pays golden eggs for their own key/scale; the progression stays shared and free', () => {
+  const started = move(createMatchState(), 'w', 'e2', 'e4')
+  assert.throws(() => command(started, 'b', { kind: 'board-music', patch: { root: 'F#' } }), /own key/)
+  assert.equal(command(started, 'b', { kind: 'board-music', patch: { harmony: 'jazz-251' } }).boardMusic.harmony, 'jazz-251')
+  const base = { root: 'C', scale: 'Maior' }
+  started.eggs.b = 2
+  const fifth = command(started, 'b', { kind: 'team-tonality', root: 'G', scale: 'Maior', base })
+  assert.deepEqual(fifth.teamMusic, { b: { root: 'G', scale: 'Maior' } })
+  assert.equal(fifth.eggs.b, 1, 'a fifth away costs 1 egg')
+  assert.deepEqual(fifth.boardMusic, base, 'the shared key the client showed is recorded once')
+  assert.throws(() => command(fifth, 'b', { kind: 'team-tonality', root: 'G', scale: 'Maior', base }), /already your key/)
+  assert.throws(() => command(fifth, 'b', { kind: 'team-tonality', root: 'F#', scale: 'Maior', base }), /more golden egg/)
+  const back = command(fifth, 'b', { kind: 'team-tonality', root: 'C', scale: 'Maior', base: { root: 'D', scale: 'Dórica' } })
+  assert.equal(back.eggs.b, 1, "returning to the other side's key is free; the recorded shared key wins over the client's")
+  fifth.eggs.w = 6
+  const white = command(fifth, 'w', { kind: 'team-tonality', root: 'C#', scale: 'Maior', base })
+  assert.equal(white.eggs.w, 0, "the price is measured against the other side's own key (G major)")
+  assert.deepEqual(white.teamMusic, { b: { root: 'G', scale: 'Maior' }, w: { root: 'C#', scale: 'Maior' } })
+  assert.equal(matchPosition(white), matchPosition(started))
 })
 test('Shared board music preserves active suggestions, powers, draw offers and Undo/Redo continuation', () => {
   let suggestions = createMatchState()

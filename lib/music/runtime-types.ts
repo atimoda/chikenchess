@@ -29,6 +29,8 @@ export interface MusicSnapshot {
   arrangement?: Arrangement
   pieces: MusicPiece[]
   scale: string[]
+  /** Each side's own key/scale once a player changed theirs during the match; `scale` stays the shared base. */
+  teamScales?: Record<'w' | 'b', string[]>
   bpm: number
   meter?: Meter
   volume: number

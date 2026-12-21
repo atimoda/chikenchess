@@ -55,6 +55,7 @@
  "Teclado": {"pt":"Teclado","en":"Keyboard","es":"Teclado","zh":"键盘","hi":"कीबोर्ड","ja":"キーボード","ru":"Клавишные","fr":"Clavier"},
  "Templo do Gongo": {"pt":"Templo do Gongo","en":"Gong Temple","es":"Templo del Gong","zh":"铜锣神庙","hi":"गोंग मंदिर","ja":"銅鑼の神殿","ru":"Храм Гонга","fr":"Temple du Gong"},
  "Trompete": {"en":"Trumpet","es":"Trompeta","zh":"小号","hi":"ट्रम्पेट","ja":"トランペット","ru":"Труба","fr":"Trompette","pt":"Trompete"},
+ "Mulligan · {n} golden eggs": {"pt":"Mulligan · {n} ovos de ouro","en":"Mulligan · {n} golden eggs","es":"Mulligan · {n} huevos de oro","zh":"Mulligan · {n} 个金蛋","hi":"Mulligan · {n} सुनहरे अंडे","ja":"Mulligan · 金の卵{n}個","ru":"Mulligan · {n} золотых яиц","fr":"Mulligan · {n} œufs d'or"},
  "Undo · costs 2 golden eggs": {"pt":"Desfazer · custa 2 ovos de ouro","en":"Undo · costs 2 golden eggs","es":"Deshacer · cuesta 2 huevos de oro","zh":"撤销 · 花费 2 个金蛋","hi":"पूर्ववत करें · 2 सुनहरे अंडे लगते हैं","ja":"元に戻す · 金の卵2個","ru":"Отменить · стоит 2 золотых яйца","fr":"Annuler · coûte 2 œufs d'or"},
  "Veja as 3 melhores jogadas": {"pt":"Veja as 3 melhores jogadas","en":"See the 3 best moves","es":"Mira las 3 mejores jugadas","zh":"查看最佳的 3 步","hi":"सबसे अच्छी 3 चालें देखें","ja":"最善の3手を見る","ru":"Показать 3 лучших хода","fr":"Voir les 3 meilleurs coups"},
  "Veja as 3 piores jogadas": {"pt":"Veja as 3 piores jogadas","en":"See the 3 worst moves","es":"Mira las 3 peores jugadas","zh":"查看最差的 3 步","hi":"सबसे ख़राब 3 चालें देखें","ja":"最悪の3手を見る","ru":"Показать 3 худших хода","fr":"Voir les 3 pires coups"},

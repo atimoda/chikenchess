@@ -16,6 +16,7 @@ import { combineOnlineKits } from '@/lib/music/online-kit'
 import { applyReactions, reactionContextFromGame, resolveReactions, withActionEvents, type Occurrence } from '@/lib/music/reactions'
 import { useGlobalReactions } from '@/lib/music/global-reactions'
 import { identifyPitchCollection } from '@/lib/music/scales'
+import type { Tonality } from '@/lib/music/tonality-cost'
 import type { SampleSource } from '@/lib/music/sample-banks'
 
 export interface UseMusicOptions {
@@ -41,6 +42,8 @@ export function useMusic(game: Chess, city: CityData, playing: boolean, bpm: num
   const sampleFingerprint = JSON.stringify(Object.values(kit?.instruments ?? {}).flatMap(instrument => instrument.source?.kind === 'sample' ? [instrument.source] : []))
   const sampleSources = useMemo(() => JSON.parse(sampleFingerprint) as SampleSource[], [sampleFingerprint])
   const [teamMixes, setTeamMixes] = useState(() => createTeamMixes(TEAM_GAIN_MAX / 2))
+  // Each side's own key/scale once a player changed theirs during the match (the kit's root/scale stay the base).
+  const [teamKeys, setTeamKeys] = useState<Partial<Record<'w' | 'b', Tonality>>>({})
   const updateTeamMix = useCallback((color: 'w' | 'b', patch: Partial<TeamMix>) => setTeamMixes(current => ({ ...current, [color]: { ...current[color], ...patch } })), [])
   const history = useMemo(() => game.history(), [game])
   const gameMusicState = useMemo(() => gameMusicStateFromGame(game), [game, positions])
@@ -68,6 +71,7 @@ export function useMusic(game: Chess, city: CityData, playing: boolean, bpm: num
   const baseSnapshot = useMemo(() => ({
     pieces: pieces.map(p => ({ ...p, active: p.activation === 'move' || manuallyActiveIds.has(p.id) || soloRestoredIds.has(p.id), checkEnsemble: false })),
     scale: kit ? scaleForCreativeSession(kit) : city.scale,
+    teamScales: kit && (teamKeys.w || teamKeys.b) ? { w: scaleForCreativeSession(teamKeys.w ?? kit), b: scaleForCreativeSession(teamKeys.b ?? kit) } : undefined,
     harmony: kit?.harmony,
     arrangement: kit?.arrangement,
     meter: kit?.meter ?? '4/4',
@@ -80,7 +84,7 @@ export function useMusic(game: Chess, city: CityData, playing: boolean, bpm: num
     mappings: kit?.mappings,
     teamMixes,
     title: kit ? `${city.name} · ${kit.name}` : city.name,
-  }), [pieces, manuallyActiveIds, soloRestoredIds, kit, city.scale, city.name, bpm, volume, playing, effects, teamMixes])
+  }), [pieces, manuallyActiveIds, soloRestoredIds, kit, teamKeys, city.scale, city.name, bpm, volume, playing, effects, teamMixes])
   const [audible, setAudible] = useState<MusicSnapshot | null>(null)
   const resolved = useMemo(() => reactions ? applyReactions(baseSnapshot,reactions,context) : {snapshot:baseSnapshot,descriptions:[]},[baseSnapshot,reactions,context])
   const soloIdsList = useMemo(() => [...soloIds], [soloIds])
@@ -102,6 +106,15 @@ export function useMusic(game: Chess, city: CityData, playing: boolean, bpm: num
   const input = useMemo(() => ({...baseSnapshot,soloIds:soloIdsList.length ? soloIdsList : undefined,reactionInput:reactions?{config:reactions,context,scope:city.id}:undefined}),[baseSnapshot,soloIdsList,reactions,context,city.id])
   const snapshot: MusicSnapshot = audible ?? soloSnapshot
   const currentPitchCollection = useMemo(() => identifyPitchCollection(snapshot.scale, kit?.scale), [snapshot.scale, kit?.scale])
+  const teamTonality = useMemo(() => {
+    if (!kit) return undefined
+    const side = (color: 'w' | 'b') => {
+      const found = identifyPitchCollection(snapshot.teamScales?.[color] ?? snapshot.scale, teamKeys[color]?.scale ?? kit.scale)
+      return { root: found.root as CreativeSession['root'], scale: found.scale, label: found.label }
+    }
+    return { w: side('w'), b: side('b') }
+  }, [kit, snapshot.teamScales, snapshot.scale, teamKeys])
+  const teamBaseTonality = useMemo(() => kit ? { w: teamKeys.w ?? { root: kit.root, scale: kit.scale }, b: teamKeys.b ?? { root: kit.root, scale: kit.scale } } : undefined, [kit, teamKeys])
   const activePieces = useMemo(() => snapshot.pieces.filter(p => p.active && snapshot.instruments?.[p.id]?.loopEnabled !== false), [snapshot.pieces, snapshot.instruments])
   const activeSquares = useMemo(() => new Set(activePieces.map(p => p.square)), [activePieces])
   const activeIds = useMemo(() => new Set(activePieces.map(p => p.id)), [activePieces])
@@ -360,6 +373,17 @@ export function useMusic(game: Chess, city: CityData, playing: boolean, bpm: num
   const setTonality = useCallback((root: CreativeSession['root'], scale: CreativeSession['scale']) => {
     setKit(current => current && ({ ...current, root, scale }))
   }, [])
+  /** One side's own key/scale during the match; null returns it to the shared one. */
+  const setTeamTonality = useCallback((color: 'w' | 'b', tonality: Tonality | null) => {
+    setTeamKeys(current => {
+      const same = tonality ? current[color]?.root === tonality.root && current[color]?.scale === tonality.scale : !current[color]
+      if (same) return current
+      const next = { ...current }
+      if (tonality) next[color] = tonality
+      else delete next[color]
+      return next
+    })
+  }, [])
   const setHarmony = useCallback((harmony: HarmonyPlanId) => {
     setKit(current => current && ({ ...current, harmony }))
   }, [])
@@ -416,7 +440,9 @@ export function useMusic(game: Chess, city: CityData, playing: boolean, bpm: num
     kitName: kit?.name ?? null,
     kitBpm: kit?.bpm ?? null,
     kitVolume: kit?.volume ?? null,
-    instrument: selected ? snapshot.instruments?.[selected.id] ?? instrument : null, updateInstrument, setPieceEffect, setTonality, setHarmony, replaceTeamKit,
+    instrument: selected ? snapshot.instruments?.[selected.id] ?? instrument : null, updateInstrument, setPieceEffect, setTonality, setTeamTonality, setHarmony, replaceTeamKit,
+    // Per side: the key/scale playing now (events included) and the one the player chose.
+    teamTonality, teamBaseTonality,
     tonality: kit ? { root: currentPitchCollection.root as CreativeSession['root'], scale: currentPitchCollection.scale } : undefined,
     baseTonality: kit ? { root: kit.root, scale: kit.scale } : undefined,
     currentScaleLabel: currentPitchCollection.label,

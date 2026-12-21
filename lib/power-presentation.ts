@@ -96,3 +96,38 @@ export function releasedPowers(previous: MatchPower[], current: MatchPower[], pr
   const live = new Set(current.map(power => power.id))
   return previous.filter(power => !live.has(power.id))
 }
+
+/** Each Mulligan (one Undo) costs this many golden eggs, also when chained from the move history. */
+export const HISTORY_MULLIGAN_STEP_COST = 2
+/** One half-move of the main board walking back (or forward) while a history move is hovered. */
+export const HISTORY_PREVIEW_STEP_MS = 150
+/** Flight of the Mulligan card between the hand and the hovered move, and back. */
+export const HISTORY_CARD_FLIGHT_MS = 420
+
+export interface HistoryMulliganPlan {
+  /** Half-moves left on the board once the chained Mulligans are done. */
+  targetPly: number
+  /** Mulligans (Undos) needed: one for each own move from `targetPly` onward. */
+  steps: number
+  cost: number
+}
+
+/**
+ * Where a Mulligan chained from the move history lands. Each Mulligan undoes the player's last move
+ * (with the reply after it), so the game always stops on the player's turn: an own move is undone with
+ * everything after it; an opponent move stays on the board and only what follows it is undone.
+ * `colors` lists the color of each half-move of the history, in order.
+ */
+export function historyMulliganPlan(colors: readonly string[], index: number, own: 'w' | 'b'): HistoryMulliganPlan | null {
+  if (!Number.isInteger(index) || index < 0 || index >= colors.length) return null
+  const targetPly = colors[index] === own ? index : index + 1
+  let steps = 0
+  for (let ply = targetPly; ply < colors.length; ply++) if (colors[ply] === own) steps++
+  return { targetPly, steps, cost: steps * HISTORY_MULLIGAN_STEP_COST }
+}
+
+/** Length of a quarter note at `bpm`, the pace of a chained Mulligan. */
+export function quarterNoteMs(bpm: number): number {
+  const safe = Number.isFinite(bpm) && bpm > 0 ? Math.min(400, Math.max(20, bpm)) : 120
+  return 60000 / safe
+}

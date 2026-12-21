@@ -135,9 +135,11 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
   useEffect(() => () => { if (pendingToggle.current) clearTimeout(pendingToggle.current) }, [])
   const expand = (piece: MusicPiece) => { setExpandedId(piece.id); if (selectedId !== piece.id) onSelect(piece.square) }
   const teams = ownColor === 'w' ? ['w', 'b'] as const : ['b', 'w'] as const
-  return <div className="flex min-w-0 flex-col gap-2">
-    {arrangement && <MusicSongSections arrangement={arrangement} harmony={harmony} monitor={monitor} onChange={onArrangementChange} onSeek={onSeek} selectedSectionId={selectedSectionId} onSelectSection={onSelectSection} />}
-    <section aria-label={t('Instruments')} className={columns ? 'grid min-w-0 grid-cols-2 items-start gap-3' : 'flex min-w-0 flex-col gap-2.5'} onPointerLeave={() => hover(null)}>
+  return <div className={cn('flex min-w-0 flex-col gap-2', !columns && 'h-full min-h-0')}>
+    {arrangement && <div className={columns ? 'sticky -top-[10px] z-10 -mx-3 -mt-2.5 -mb-1 bg-[#000000eb] px-3 pt-2.5 pb-1' : 'shrink-0'}>
+      <MusicSongSections arrangement={arrangement} harmony={harmony} monitor={monitor} onChange={onArrangementChange} onSeek={onSeek} selectedSectionId={selectedSectionId} onSelectSection={onSelectSection} />
+    </div>}
+    <section aria-label={t('Instruments')} className={columns ? 'grid min-w-0 grid-cols-2 items-start gap-3' : 'scrollbar-hide flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-2.5'} onPointerLeave={() => hover(null)}>
       {teams.map(color => <div key={color} className="min-w-0">
         <h3 className="m-0 px-1 pb-1.5 font-mono text-[9px] uppercase leading-none tracking-[1px] text-[#96a79a]">{color === 'w' ? t('White') : t('Black')}</h3>
         {pieces.filter(piece => piece.color === color).sort((a, b) => a.origin.localeCompare(b.origin)).map(piece => {

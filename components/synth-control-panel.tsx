@@ -257,7 +257,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
 
       {/* Main Content - z-50 */}
       {!minimized && <div ref={contentViewportRef} inert={readOnly} aria-disabled={readOnly || undefined} className={cn("relative z-50 max-w-full px-2.5", isStatic ? "w-full max-h-none overflow-visible pb-2.5 pt-1" : "flex-1 w-full min-h-0 overflow-hidden pt-0.5 pb-0", !isOn && "opacity-50 grayscale")} style={panelStyle}>
-        <div className={cn("flex flex-col gap-3", !isStatic && "scrollbar-hide h-full min-h-0 overflow-y-auto pb-2.5")}>
+        <div className={cn("flex flex-col gap-3", !isStatic && (songMode ? "h-full min-h-0 overflow-hidden" : "scrollbar-hide h-full min-h-0 overflow-y-auto pb-2.5"))}>
           <style jsx global>{`
             .scrollbar-hide::-webkit-scrollbar {
               display: none;

@@ -131,5 +131,6 @@
 | Histórico completo da partida (Match log) | [match-log.md](docs/mechanics/match-log.md) |
 | Páginas legais, links do login/globo e analytics | [public-pages.md](docs/mechanics/public-pages.md) |
 | Freeze, Shield e casas especiais | [powers.md](docs/mechanics/powers.md) |
+| Mulligan pelo histórico de jogadas (prévia no tabuleiro, carta com preço, cadeia no BPM) | [history-mulligan.md](docs/mechanics/history-mulligan.md) |
 | Idioma do jogo (8 idiomas, seletor, fallback) | [language.md](docs/mechanics/language.md) |
 | Processamento e custo de execução | [performance.md](docs/mechanics/performance.md) |

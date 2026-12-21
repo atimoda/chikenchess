@@ -358,3 +358,40 @@ test('state inversion also transforms edited degrees without mutating the saved 
  assert.equal(result.snapshot.instruments[id].pianoRolls[0].notes[0].degree,-3)
  assert.equal(kit.instruments[id].pianoRolls[0].notes[0].degree,3)
 })
+
+test('per-player tonality: each side plays its own scale and events move both sides', () => {
+  const {applyReactions,reactionsSchema}=loadTs('lib/music/reactions.ts')
+  const kit=creative.createDusseldorfSession(),base=creative.creativeSnapshot(kit,true)
+  const cMajor=['C4','D4','E4','F4','G4','A4','B4'], gMajor=['G4','A4','B4','C4','D4','E4','F#4']
+  base.scale=cMajor
+  base.pieces=base.pieces.map(p=>({...p,active:true}))
+  const degree=(s,id)=>voiceSpecs(s,null).find(v=>v.piece.id===id).pianoRolls[0].notes[0].degree
+  const shared={...base}, split={...base,teamScales:{w:gMajor,b:cMajor}}
+  assert.equal(degree(split,'w:b1')-degree(shared,'w:b1'),7)
+  assert.equal(degree(split,'b:b8'),degree(shared,'b:b8'))
+  const context={ply:0,states:[{trigger:'opening',color:'w',ply:0}],events:[]}
+  const config=reactionsSchema.parse({rules:[{id:'transpose',trigger:'opening',target:'both',enabled:true,duration:1,actions:[{type:'transpose',value:2}]}]})
+  const moved=applyReactions(split,config,context).snapshot
+  assert.equal(moved.teamScales.w[0],'A4')
+  assert.equal(moved.teamScales.b[0],'D4')
+  assert.equal(moved.scale[0],'D4')
+  assert.deepEqual(split.teamScales.w,gMajor) // the base is not mutated
+})
+
+test('tonality cost: 1 egg for close keys and relative modes, up to 6 for a semitone or tritone away', () => {
+  const {tonalityCost}=loadTs('lib/music/tonality-cost.ts')
+  const c={root:'C',scale:'Maior'}
+  assert.equal(tonalityCost(c,c),0)
+  assert.equal(tonalityCost({root:'G',scale:'Maior'},c),1)
+  assert.equal(tonalityCost({root:'F',scale:'Maior'},c),1)
+  assert.equal(tonalityCost({root:'A',scale:'Menor natural'},c),1)
+  assert.equal(tonalityCost({root:'C',scale:'Pentatônica maior'},c),1)
+  assert.equal(tonalityCost({root:'D',scale:'Maior'},c),2)
+  assert.equal(tonalityCost({root:'C',scale:'Menor natural'},c),3)
+  assert.equal(tonalityCost({root:'C#',scale:'Maior'},c),6)
+  assert.equal(tonalityCost({root:'F#',scale:'Maior'},c),6)
+  for(const root of ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'])for(const scale of ['Maior','Chromatic','Whole tone','Blues menor']){
+    const cost=tonalityCost({root,scale},c)
+    assert.ok(Number.isInteger(cost)&&cost>=0&&cost<=6)
+  }
+})

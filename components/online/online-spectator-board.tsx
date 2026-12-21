@@ -29,10 +29,10 @@ export function OnlineSpectatorBoard({ match, pieces, connected, onBack }: {
     const common = defaultCityKit(city.id)!;
     return combineOnlineKits(defaultCityKit(white.city_id) ?? common, defaultCityKit(black.city_id) ?? common, common);
   }, [city.id, white.city_id, black.city_id]);
-  const { actions, boardMusic, result } = match.state;
+  const { actions, boardMusic, teamMusic, result } = match.state;
   const replay = useMemo(() => replayMatch({ actions }), [actions]);
   const actionEvents = useMemo(() => onlineActionEvents(actions), [actions]);
-  const { applySharedPiece, setTonality, setHarmony, activeSquares, pulseMonitor } = useMusic(
+  const { applySharedPiece, setTonality, setTeamTonality, setHarmony, activeSquares, pulseMonitor } = useMusic(
     replay.game, city, listening && !result, kit.bpm, kit.volume, false, listening, replay.positions,
     { initialKit: kit, actionEvents },
   );
@@ -43,6 +43,11 @@ export function OnlineSpectatorBoard({ match, pieces, connected, onBack }: {
     setTonality(root, scale);
     setHarmony(harmony);
   }, [setTonality, setHarmony, root, scale, harmony]);
+  // each player's own key/scale once they paid to change it
+  useEffect(() => {
+    setTeamTonality("w", teamMusic?.w ?? null);
+    setTeamTonality("b", teamMusic?.b ?? null);
+  }, [setTeamTonality, teamMusic?.w?.root, teamMusic?.w?.scale, teamMusic?.b?.root, teamMusic?.b?.scale]);
   const shared = useRef(new Map<string, number>());
   useEffect(() => {
     for (const piece of pieces) {

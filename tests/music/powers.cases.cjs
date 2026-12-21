@@ -6,7 +6,7 @@ const { loadTs } = require('../helpers/music.cjs')
 const { canUseMatchPower, createMatchPower, permitsPowerMove, permittedPowerMoves, advanceMatchPowers, shieldCaptureBlock, shieldCaptureBlockMessage, frozenCaptureBlock } = loadTs('lib/chess-powers.ts')
 const { makePoweredChess, clonePoweredChess, freezeApplicationError, setPoweredChessPowers, syncPoweredMoveSan, poweredChessSnapshot, restorePoweredChess, stockfishSupportsPosition, moveExposesOwnKing } = loadTs('lib/powered-chess.ts')
 const { analyzePoweredMoves } = loadTs('lib/powered-analysis.ts')
-const { releasedPowers, MULLIGAN_ANIMATION_MS, MULLIGAN_PREVIEW_DURATION_MS, mulliganGhostEaseInOut, getOfflineMulliganPreviewMoves, getOnlineMulliganPreviewMoves } = loadTs('lib/power-presentation.ts')
+const { releasedPowers, MULLIGAN_ANIMATION_MS, MULLIGAN_PREVIEW_DURATION_MS, mulliganGhostEaseInOut, getOfflineMulliganPreviewMoves, getOnlineMulliganPreviewMoves, historyMulliganPlan, quarterNoteMs, HISTORY_MULLIGAN_STEP_COST } = loadTs('lib/power-presentation.ts')
 const { computeMiniPowerCardLayout, MATCH_POWER_CARD_META } = loadTs('lib/power-card-flight.ts')
 
 test('frozen capture feedback agrees with legality for both teams and en passant', () => {
@@ -779,4 +779,30 @@ test('floating Freeze/Shield mini-card shrinks and stays above mouse/touch point
   const topEdge = computeMiniPowerCardLayout(10, 12, 'mouse', 90, 135, 1280, 800)
   assert.ok(topEdge.centerX - topEdge.visualWidth / 2 >= 4, 'clamps left edge inside viewport')
   assert.ok(topEdge.centerY - topEdge.visualHeight / 2 >= 4, 'clamps top edge inside viewport')
+})
+
+test('Mulligan from the move history stops on the player turn and costs 2 eggs per Mulligan', () => {
+  assert.equal(HISTORY_MULLIGAN_STEP_COST, 2)
+  const colors = ['w', 'b', 'w', 'b', 'w', 'b'] // 1. e4 e6 2. d4 d5 3. Nf3 c6
+  // Own move: it and everything after it are undone.
+  assert.deepEqual(historyMulliganPlan(colors, 2, 'w'), { targetPly: 2, steps: 2, cost: 4 })
+  assert.deepEqual(historyMulliganPlan(colors, 0, 'w'), { targetPly: 0, steps: 3, cost: 6 })
+  // Opponent move: it stays, only what follows goes.
+  assert.deepEqual(historyMulliganPlan(colors, 1, 'w'), { targetPly: 2, steps: 2, cost: 4 })
+  assert.deepEqual(historyMulliganPlan(colors, 5, 'w'), { targetPly: 6, steps: 0, cost: 0 }, 'the last reply on the player turn changes nothing')
+  // Opponent thinking after the player's move: that move alone is one Mulligan, like the Undo button.
+  assert.deepEqual(historyMulliganPlan(colors.slice(0, 5), 4, 'w'), { targetPly: 4, steps: 1, cost: 2 })
+  assert.deepEqual(historyMulliganPlan(colors.slice(0, 5), 3, 'w'), { targetPly: 4, steps: 1, cost: 2 })
+  // Online as black.
+  assert.deepEqual(historyMulliganPlan(colors, 1, 'b'), { targetPly: 1, steps: 3, cost: 6 })
+  assert.deepEqual(historyMulliganPlan(colors, 4, 'b'), { targetPly: 5, steps: 1, cost: 2 })
+  assert.equal(historyMulliganPlan(colors, 6, 'w'), null)
+  assert.equal(historyMulliganPlan(colors, -1, 'w'), null)
+  // Twelve eggs buy six Mulligans: twelve plies back.
+  const long = Array.from({ length: 14 }, (_, i) => (i % 2 ? 'b' : 'w'))
+  assert.deepEqual(historyMulliganPlan(long, 2, 'w'), { targetPly: 2, steps: 6, cost: 12 })
+  // The chain runs one Mulligan per quarter note.
+  assert.equal(quarterNoteMs(120), 500)
+  assert.equal(quarterNoteMs(60), 1000)
+  assert.equal(quarterNoteMs(Number.NaN), 500)
 })

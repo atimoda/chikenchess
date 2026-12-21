@@ -98,6 +98,8 @@ export interface MatchState {
   schema: 1;
   /** Missing settings inherit the host kit's shared musical context. */
   boardMusic?: Partial<BoardMusicSettings>;
+  /** A player's own key/scale once they paid to change it during the match (21/12/2026); missing: the shared one. */
+  teamMusic?: Partial<Record<OnlineColor, TeamTonality>>;
   actions: GameAction[];
   /** Accepted feature uses over the whole match; Undo does not erase usage. */
   usage?: MatchUsageCounts;
@@ -135,8 +137,11 @@ export interface OnlineMatch {
   bot_color?: OnlineColor | null;
   observing?: boolean;
 }
+export type TeamTonality = Pick<BoardMusicSettings, "root" | "scale">;
 export type MatchCommand =
   | { kind: "board-music"; patch: Partial<BoardMusicSettings> }
+  /** `base`: the shared key/scale the client shows, used only while the match has none recorded. */
+  | { kind: "team-tonality"; root: TeamTonality["root"]; scale: TeamTonality["scale"]; base: TeamTonality }
   | { kind: "bot-turn" }
   | {
       kind: "move";

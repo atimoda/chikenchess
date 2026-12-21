@@ -2,8 +2,8 @@
 
 // The bottom player's kit, key, scale and progression, in the match's bottom-right corner (the header shows the top
 // player's). The kit changes during the match among the kits of the stages this player conquered; the others show
-// dimmed with a padlock, and hovering or clicking one says "Locked (Campaign)". Docs: docs/mechanics/widgets/board-and-layout.md.
-import { useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react"
+// dimmed with a padlock, and hovering or clicking one says "Locked (Campaign)". Once the match started the key and scale are this player's own and cost golden eggs. Docs: docs/mechanics/widgets/match-layout-and-kit.md.
+import { useMemo, useState, type CSSProperties, type Dispatch, type Ref, type SetStateAction } from "react"
 import { ChevronDown, Lock } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { BOARD_HEADER_CHIP_CLASS, BoardMusicSelectors, type BoardDropdownId } from "@/components/board-music-selectors"
@@ -39,12 +39,15 @@ interface PlayerKitSelectorsProps {
   onHarmonyChange: (harmony: HarmonyPlanId) => void
   openDropdown: BoardDropdownId
   setOpenDropdown: Dispatch<SetStateAction<BoardDropdownId>>
+  /** Golden eggs a key/scale costs once the match started (shown in each item). */
+  costOf?: (root: CreativeSession["root"], scale: CreativeSession["scale"]) => number
   disabled?: boolean
   className?: string
   style?: CSSProperties
+  ref?: Ref<HTMLDivElement>
 }
 
-export function PlayerKitSelectors({ cityColor, kitId, unlocked, onKitChange, openDropdown, setOpenDropdown, disabled, className, style, ...music }: PlayerKitSelectorsProps) {
+export function PlayerKitSelectors({ cityColor, kitId, unlocked, onKitChange, openDropdown, setOpenDropdown, disabled, className, style, ref, ...music }: PlayerKitSelectorsProps) {
   const t = useT()
   const [lockedHint, setLockedHint] = useState<string | null>(null)
   const kits = useMemo(() => orderedMatchKits(unlocked ?? new Set([kitId])), [unlocked, kitId])
@@ -52,7 +55,7 @@ export function PlayerKitSelectors({ cityColor, kitId, unlocked, onKitChange, op
   const kitLabel = kitCity ? `${kitCity.year} ${kitCity.name.toUpperCase()}` : kitId
   const chipStyle = { "--city-neon": cityColor, fontFamily: "inherit", fontSize: "inherit", fontWeight: "inherit", letterSpacing: "inherit" } as CSSProperties
   const lockedText = t("Locked (Campaign)")
-  return <div role="group" aria-label={t("Seu kit, tom, escala e progressão")}
+  return <div ref={ref} role="group" aria-label={t("Seu kit, tom, escala e progressão")}
     className={cn("flex flex-wrap items-center justify-end gap-x-1 gap-y-1 text-[11px] font-semibold leading-none tracking-[0.025em] sm:text-xs md:text-sm", className)}
     style={{ color: cityColor, fontFamily: '"Bitcount Prop Single", sans-serif', fontVariantNumeric: "tabular-nums", "--city-neon": cityColor, ...style } as CSSProperties}>
     {unlocked && onKitChange
@@ -62,7 +65,7 @@ export function PlayerKitSelectors({ cityColor, kitId, unlocked, onKitChange, op
               <span className="truncate">{kitLabel}</span><ChevronDown aria-hidden="true" className="size-3 shrink-0 opacity-70" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="top" className="z-[135] max-h-80 w-max min-w-64" style={{ color: cityColor, colorScheme: "dark", scrollbarColor: "rgba(255,255,255,.5) transparent", scrollbarWidth: "thin", "--city-dropdown-hover": `color-mix(in srgb, ${cityColor} 50%, black)` } as CSSProperties}>
+          <DropdownMenuContent align="end" side="top" className="z-[300] max-h-80 w-max min-w-64" style={{ color: cityColor, colorScheme: "dark", scrollbarColor: "rgba(255,255,255,.5) transparent", scrollbarWidth: "thin", "--city-dropdown-hover": `color-mix(in srgb, ${cityColor} 50%, black)` } as CSSProperties}>
             {kits.map(kit => <DropdownMenuItem key={kit.id}
               title={kit.locked ? lockedText : undefined}
               aria-disabled={kit.locked || undefined}

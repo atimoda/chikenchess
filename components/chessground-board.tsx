@@ -23,6 +23,8 @@ import { MULLIGAN_ANIMATION_MS, MULLIGAN_PREVIEW_DURATION_MS, POWER_RELEASE_MS, 
 interface ChessgroundBoardProps {
   game: Chess
   undoAnimationKey?: number
+  /** Duration of each move/Undo animation while the board walks through the move history. */
+  stepAnimationMs?: number
   onUndoAnimation?: () => void
   onFrozenCaptureBlocked?: () => void
   onMove: (move: Move) => void
@@ -180,6 +182,7 @@ const PIECE_NAMES = { p: msg('pawn'), n: msg('knight'), b: msg('bishop'), r: msg
 export function ChessgroundBoard({
   game,
   undoAnimationKey = 0,
+  stepAnimationMs,
   onUndoAnimation,
   onFrozenCaptureBlocked,
   onMove,
@@ -460,7 +463,7 @@ export function ChessgroundBoard({
                  startY: from.y,
                  targetX: to.x,
                  targetY: to.y,
-             }], 200)
+             }], stepAnimationMs ?? 200)
           }
       } else if (history.length < previousHistory.length && undoAnimationKey !== prevUndoAnimationKey.current) {
           setMulliganGhostPieces([])
@@ -479,12 +482,12 @@ export function ChessgroundBoard({
               targetY: to.y,
             }
           })
-          animatePieces(reverseAnimations, MULLIGAN_ANIMATION_MS, true)
+          animatePieces(reverseAnimations, stepAnimationMs ?? MULLIGAN_ANIMATION_MS, true)
           onUndoAnimation?.()
       }
       prevHistory.current = history
       prevUndoAnimationKey.current = undoAnimationKey
-  }, [game, freeMode, undoAnimationKey, animatePieces, onUndoAnimation])
+  }, [game, freeMode, undoAnimationKey, animatePieces, onUndoAnimation, stepAnimationMs])
 
   const [fadingPowers, setFadingPowers] = useState<MatchPower[]>([])
   const effectPowers = confirmedPowerState?.powers ?? matchPowers
