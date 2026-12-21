@@ -365,10 +365,6 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
             <button type="button" onClick={onCancel} aria-label={t("Voltar")} title={t("Voltar")} className="absolute right-0 top-0 grid h-8 w-8 cursor-pointer place-items-center rounded-md text-[#93a79a] hover:bg-white/10 hover:text-white">
               <X className="h-4 w-4" />
             </button>
-            <div ref={figRef} className="relative h-36 w-36">
-              <div className={cn("h-full w-full transition-[opacity,filter] duration-200", ghost && "opacity-45", (!peek && !breed) || figureLocked ? "grayscale" : "")}><Figure breed={figure} /></div>
-              {figureLocked && <Lock aria-hidden="true" className="absolute bottom-1 right-1 h-7 w-7 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />}
-            </div>
             <h2 className={cn("min-h-7 text-xl font-bold tracking-wide transition-opacity duration-150", hoverName && "opacity-55")}>{title}</h2>
           </header>
 
@@ -392,6 +388,13 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
               </div>
             )}
           </DragRow>
+          {/* the big figure: under the characters' rows, over the diagrams */}
+          <div className="grid justify-items-center">
+            <div ref={figRef} className="relative h-36 w-36">
+              <div className={cn("h-full w-full transition-[opacity,filter] duration-200", ghost && "opacity-45", (!peek && !breed) || figureLocked ? "grayscale" : "")}><Figure breed={figure} /></div>
+              {figureLocked && <Lock aria-hidden="true" className="absolute bottom-1 right-1 h-7 w-7 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />}
+            </div>
+          </div>
           <div ref={dexBox} className="relative -mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2">
             {SPECIALTIES.map(s => <DexDiagram key={s.id} label={t(s.label)} cats={s.cats} shares={dex[s.id]} onChange={v => setDex(s.id, v)} off={!klass} />)}
           </div>
