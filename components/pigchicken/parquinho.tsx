@@ -117,6 +117,8 @@ import { drawHitboxes } from "@/components/pigchicken/draw/hitboxes"
 import { createLayoutSync, deviceLabel, isSequencerLabel } from "@/lib/pigchicken/layout-sync"
 import { SceneryVisibilityStyles } from "./scenery-region"
 import { graphicsQuality, subscribeQuality } from "@/lib/quality"
+import { matrixVision } from "@/lib/pigchicken/matrix-vision"
+import { MatrixVision } from "@/components/pigchicken/matrix-vision"
 import { setPlatformWorldOcclusion, setPlatformWorldOffset } from "@/lib/chicken/platform-geometry"
 import { needsTrajectory, patioPixelRatio, trajectoryVisible, zoomedView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { cameraGroups, frameGroup, paneCamera, paneView, type CameraPane, type CameraPlayer, type CameraPoint } from "@/lib/pigchicken/split-camera"
@@ -824,7 +826,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return
       // the Bateria's shortcuts (a key of the kit never scrolls the page while someone sits at one)
-      if (!isChickenControlsListening() && !t?.closest?.('[role="dialog"], [role="alertdialog"]')) {
+      if (e.isTrusted && !isChickenControlsListening() && !t?.closest?.('[role="dialog"], [role="alertdialog"]')) {
         drumKeys.add("Key:" + e.code)
         if ((p1Kit || extraKit.size > 0) && drumKeyTokens(drumKit(), controls, null).has("Key:" + e.code)) e.preventDefault()
       }
@@ -2904,8 +2906,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       ctx.clearRect(0, 0, stageWidth(), stageHeight())
       drawScene(ctx, main, splitDrawn ? firstPane! : fullPane, splitDrawn ? "p1" : null)
       for (const view of secondaryCanvases) if (view.back) drawScene(view.back, view.camera, view.pane, view.viewer)
-      const splitHud = splitDrawn ? paneCanvas(splitHudRef.current, fullPane, dpr) : null
-      if (splitHudRef.current) splitHudRef.current.style.display = splitHud ? "" : "none"
+      // with the Visão Matrix showing, the interface goes on its own canvas above it (components/pigchicken/matrix-vision.tsx)
+      const matrixUp = matrixVision.covering(now)
+      const splitHud = splitDrawn || matrixUp ? paneCanvas(splitHudRef.current, fullPane, dpr) : null
+      if (splitHudRef.current) {
+        splitHudRef.current.style.display = splitHud ? "" : "none"
+        splitHudRef.current.style.zIndex = matrixUp ? "206" : ""
+      }
       const overlay = splitHud ?? ctx
       if (splitHud && zoneBanner > 0 && !musicHere) drawZoneBanner(splitHud, combat.music.zone, zoneBanner)
       // one inventory per local player: a small row to the left of each player's avatar (top right); on desktop and
@@ -3162,6 +3169,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       drone.set(null)
       templeDraw.temple = null
       templeDraw.stages = null
+      // (leaving the Pátio, or going to another one, ends the Visão Matrix)
+      matrixVision.off()
       if (worldRef.current) delete worldRef.current.dataset.temple
       document.body.classList.remove("pigchicken-play", "pigchicken-bag-hover", "pigchicken-seated")
       document.body.classList.remove('pigchicken-camera-mode', 'pigchicken-camera-dragging')
@@ -3185,6 +3194,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       {/* the Quadros de lousa's ghosts, behind the players and the chicks */}
       <div ref={ghostHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
       <canvas ref={wheelCanvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" />
+      <MatrixVision />
       <div ref={hudRef} className="pointer-events-none absolute left-3 z-[120] font-mono text-[11px] text-[#93a79a]" style={{ bottom: groundHeight + 10 }} />
       {/* the inventory bar is drawn on the canvas; this invisible layer sits on top of it: a click or a tap equips the
           slot under it, pressing and dragging moves the item to another place (it joins the group it is dropped in).

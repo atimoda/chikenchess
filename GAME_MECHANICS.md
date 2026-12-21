@@ -116,6 +116,7 @@
 | Pátio: ritmos das zonas (microtempo, kits gravados, variações, grade, ritmos do Groove MIDI) | [rhythms.md](docs/mechanics/patio/rhythms.md) |
 | Pátio: drones gravados das zonas (Harmônio, Órgão) | [drones.md](docs/mechanics/patio/drones.md) |
 | Pátio: renderização (camadas, Baixíssima, recorte, canvas, mira) | [rendering.md](docs/mechanics/patio/rendering.md) |
+| Pátio: Visão Matrix (cena em código verde caindo, ligada por eventos) | [matrix-vision.md](docs/mechanics/patio/matrix-vision.md) |
 | Admin e catálogos locais | [admin.md](docs/mechanics/admin.md) |
 | Manutenção, ideias e histórico | [maintenance.md](docs/mechanics/maintenance.md) |
 | Online 1v1: salas, lobby, papéis e popup | [lobby.md](docs/mechanics/online/lobby.md) |
