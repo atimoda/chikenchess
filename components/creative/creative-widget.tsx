@@ -81,6 +81,7 @@ export function CreativeWidget({ id, title, titleNote, on, onToggle, position, o
     className={`${styles.studio} ${styles.widget}`}
     style={style}
     data-creative-widget={id}
+    data-pad-zone={id}
     data-on={on || undefined}
     onMouseDown={onFront}
     onTouchStart={onFront}

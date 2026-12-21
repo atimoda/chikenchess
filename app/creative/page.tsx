@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { CreativeStudio } from '@/components/creative-studio'
 
-export const metadata = { title: 'ChckChss Creative · ChicKenChess' }
+export const metadata = { title: 'ChckChss LAB · ChicKenChess' }
 
 // the keyed Fragment: see app/patio/page.tsx (useId and the page's first client component)
 export default function CreativePage() {

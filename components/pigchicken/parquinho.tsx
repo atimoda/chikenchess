@@ -19,7 +19,8 @@ import { createCollisionOcclusion } from "@/lib/chicken/collision-occlusion"
 import { CHICKEN_SHOULDER, type ChickenEngine, type ChickenGame } from "@/lib/chicken/engine"
 import { stickAimDepth } from "@/lib/chicken/analog-walk"
 import { isChickenControlsListening, readTouchMoveStick, loadChickenControls, subscribeChickenControls, type ChickenAction, type ChickenControls } from "@/lib/chicken/controls"
-import { isPadDevice, padButtonValues, padTokensFor, stickFor, type InputDeviceId } from "@/lib/chicken/input-devices"
+import { isPadDevice, padButtonValues, padIndex, padTokensFor, stickFor, type InputDeviceId } from "@/lib/chicken/input-devices"
+import { registerPadGame } from "@/lib/ui-pad-nav"
 import { fireDepth, grabIsSeatBind, harpHeld, movesOf, seatBindsOf, seatTokens } from "@/lib/pigchicken/instrument-binds"
 import { aimFacing, createMouseOwner, keysAimAfterMouse, keysAimFor, magnetAngle, reticleAtAngle, resolveAim, type Aim, type AimSource, type Stick } from "@/lib/pigchicken/aim"
 import { cameraBounds, cameraStep, cameraXRange, leadStep, wholeWorldZoom, zoomLimits } from "@/lib/pigchicken/camera"
@@ -423,6 +424,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   pvpRef.current = pvp
   const devicesRef = useRef(devices)
   devicesRef.current = devices
+  // the gamepad plays (Jogo) until a panel opens or a Select tap; only Player 1's gamepad goes to the interface
+  // (components/pad-nav.tsx)
+  useEffect(() => registerPadGame({ pads: () => { const d = devicesRef.current; return d ? d.filter(isPadDevice).map(padIndex) : null } }), [])
   // each local player's lobby color (p1: the first one, the others by their id): their reticle's color
   const colorsRef = useRef(colors)
   colorsRef.current = colors

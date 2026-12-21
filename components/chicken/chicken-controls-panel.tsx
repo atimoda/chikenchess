@@ -21,6 +21,31 @@ import { SaveToGameButton } from "@/components/admin/save-to-game-button"
 import { InputGlyph } from "@/components/ui/input-glyph"
 import { INPUT_GLYPHS } from "@/lib/input-glyphs"
 import { usePadStyle } from "@/hooks/use-pad-style"
+import { usePadEvents } from "@/components/pad-nav"
+
+// Waiting for a gamepad button or stick that was not already held when it began. B binds when let go: held for
+// PAD_GIVE_UP_MS it gives up the waiting instead (the gamepad's way out, components/pad-nav.tsx). `buttonsOnly`: sticks
+// do not count. Returns the stop.
+const PAD_GIVE_UP_MS = 1000
+function waitPadBind(onToken: (token: string) => void, onGiveUp: () => void, { buttonsOnly = false, bindB = true } = {}) {
+  let prev = readGamepadTokens(), raf = 0, bAt = 0
+  const poll = () => {
+    const now = readGamepadTokens()
+    if (bAt) {
+      if (!now.has("Pad:b1")) { if (bindB) onToken("Pad:b1"); else onGiveUp(); return }
+      if (performance.now() - bAt >= PAD_GIVE_UP_MS) { onGiveUp(); return }
+    } else {
+      const fresh = [...now].filter(t => !prev.has(t) && (!buttonsOnly || t.startsWith("Pad:b")))
+      const token = fresh.find(t => t !== "Pad:b1")
+      if (token && bindB) { onToken(token); return }
+      if (fresh.includes("Pad:b1")) bAt = performance.now()
+    }
+    prev = now
+    raf = requestAnimationFrame(poll)
+  }
+  raf = requestAnimationFrame(poll)
+  return () => cancelAnimationFrame(raf)
+}
 
 // Game section where the chicken's movement and look are tuned and saved for every screen.
 // list: the actions' grid (main) or the Harpa's own binds (Instrumentos → Harpa)
@@ -94,6 +119,37 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false, p
   const [wheelOver, setWheelOver] = useState<ChickenAction | null>(null)
   const listenRef = useRef<Listen>(null)
   listenRef.current = listen
+  // the gamepad moves a wheel direction by picking it (A), going up and down the rows (the one it is over lights as
+  // under a mouse drag), A drops it there, B puts it back where it was
+  const gridRef = useRef<HTMLDivElement>(null)
+  const padWheel = useRef<WheelDir | null>(null)
+  const dropWheel = (dir: WheelDir, to: ChickenAction | null) => {
+    padWheel.current = null
+    setWheelDrag(null); setWheelOver(null)
+    if (to && to !== controls.wheel[dir]) update(c => { c.wheel[dir] = to })
+    // the focus stays on the chip, in its new row
+    requestAnimationFrame(() => gridRef.current?.querySelector<HTMLElement>(`[data-wheel-dir="${dir}"]`)?.focus())
+  }
+  usePadEvents(gridRef, {
+    press: (d, target) => {
+      const dir = padWheel.current
+      if (!dir) {
+        const pick = target.closest("[data-wheel-dir]")?.getAttribute("data-wheel-dir") as WheelDir | null
+        if (d.action !== "a" || !pick) return false
+        padWheel.current = pick
+        setWheelDrag(pick); setWheelOver(controls.wheel[pick])
+        return true
+      }
+      if (d.action === "up" || d.action === "down") {
+        const i = DISPLAY_ACTIONS.findIndex(a => a.key === wheelOver)
+        const next = DISPLAY_ACTIONS[Math.max(0, Math.min(DISPLAY_ACTIONS.length - 1, i + (d.action === "up" ? -1 : 1)))].key
+        setWheelOver(next)
+        gridRef.current?.querySelector(`[data-wheel-row="${next}"]`)?.scrollIntoView({ block: "nearest" })
+      } else if (d.action === "a") dropWheel(dir, wheelOver)
+      else if (d.action === "b") dropWheel(dir, null)
+      return true
+    },
+  })
   // the connected gamepad's make (Xbox / PlayStation): the buttons are named after it; a pad shows up after its first press
   const padStyle = usePadStyle(open)
 
@@ -139,24 +195,18 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false, p
         else if (e.code) assign(`Key:${e.code}`)
       }
       window.addEventListener("keydown", onKey, true)
-      return () => window.removeEventListener("keydown", onKey, true)
+      // (a gamepad's B held gives up, as in its own column; its buttons bind nothing here)
+      const stop = waitPadBind(() => {}, () => setListen(null), { bindB: false })
+      return () => { stop(); window.removeEventListener("keydown", onKey, true) }
     }
     // gamepad: wait for a button or stick that was not already held when listening started
-    let prev = readGamepadTokens(), raf = 0
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "Escape") { e.preventDefault(); setListen(null) }
       else if (e.code === "Delete" || e.code === "Backspace") { e.preventDefault(); assign(null) }
     }
-    const poll = () => {
-      const now = readGamepadTokens()
-      const fresh = [...now].find(t => !prev.has(t))
-      prev = now
-      if (fresh) { assign(fresh); return }
-      raf = requestAnimationFrame(poll)
-    }
-    raf = requestAnimationFrame(poll)
+    const stop = waitPadBind(token => assign(token), () => setListen(null))
     window.addEventListener("keydown", onKey, true)
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("keydown", onKey, true) }
+    return () => { stop(); window.removeEventListener("keydown", onKey, true) }
   }, [listen])
 
   // a piece's shortcut: the next key (Esc gives up; right click on it clears it) or the next gamepad button pressed
@@ -176,16 +226,8 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false, p
       else add(`Key:${e.code}`)
     }
     window.addEventListener("keydown", onKey, true)
-    let prev = readGamepadTokens(), raf = 0
-    const poll = () => {
-      const now = readGamepadTokens()
-      const fresh = [...now].find(t => !prev.has(t) && t.startsWith("Pad:b"))
-      prev = now
-      if (fresh) { add(fresh); return }
-      raf = requestAnimationFrame(poll)
-    }
-    raf = requestAnimationFrame(poll)
-    return () => { window.removeEventListener("keydown", onKey, true); cancelAnimationFrame(raf); setChickenControlsListening(false) }
+    const stop = waitPadBind(add, () => setDrumListen(null), { buttonsOnly: true })
+    return () => { window.removeEventListener("keydown", onKey, true); stop(); setChickenControlsListening(false) }
   }, [drumListen])
 
   useEffect(() => { if (!open) { setListen(null); setDrumListen(null) } }, [open])
@@ -197,7 +239,7 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false, p
   const cols = `clamp(7.5rem, 26vw, 15rem) ${CHICKEN_INPUT_TYPES.map(t => `repeat(${t.slots}, 4.75rem)`).join(" 0px ")} 0px minmax(4.5rem, max-content)`
   const mouseColumn = COLUMNS[COLUMNS.length - 1].column + 2
   const grid = (
-    <div className="overflow-x-auto">
+    <div ref={gridRef} className="overflow-x-auto">
       <div className="grid w-max min-w-full items-center gap-field text-xs" style={{ gridTemplateColumns: cols }}>
         <span />
         {CHICKEN_INPUT_TYPES.map(t => (
@@ -246,6 +288,8 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false, p
                   title={type.device === "gamepad" ? tr("{type}: clique e aperte um botão; botão direito apaga", { type: tr(type.label) }) : tr("{type}: clique e aperte uma tecla; botão direito apaga", { type: tr(type.label) })}
                   onClick={() => { setDrumListen(null); setListen(on ? null : { kind, action: a.key, slot }) }}
                   onContextMenu={e => { e.preventDefault(); assign(null, { kind, action: a.key, slot }) }}
+                  // (Delete, and the gamepad's Y, clear it too)
+                  onKeyDown={e => { if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); assign(null, { kind, action: a.key, slot }) } }}
                   className={cn("h-7 truncate rounded border border-transparent px-1 font-mono text-[11px] transition-colors focus-visible:border-primary/70", on ? "border-primary bg-primary/20 text-white" : "bg-black/30 text-[#dfe8df] hover:border-primary/60")}
                 >
                   {on ? (kind === "pad" ? tr("no controle…") : tr("aperte…")) : <Bind token={controls[kind][a.key][slot]} padStyle={padStyle} />}
@@ -256,14 +300,14 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false, p
               const wheels = WHEEL_DIRS.filter(([dir]) => controls.wheel[dir] === a.key)
               const over = wheelDrag && wheelOver === a.key
               return (
-                <span style={{ gridColumn: mouseColumn }}
+                <span style={{ gridColumn: mouseColumn }} data-wheel-row={a.key}
                   onDragOver={e => { if (!wheelDrag) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (wheelOver !== a.key) setWheelOver(a.key) }}
                   onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setWheelOver(o => o === a.key ? null : o) }}
                   onDrop={e => { e.preventDefault(); const dir = wheelDrag; setWheelDrag(null); setWheelOver(null); if (dir) update(c => { c.wheel[dir] = a.key }) }}
                   className={cn("flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded border px-1 font-mono text-[11px] text-[#8a9a8a] transition-colors", over ? "border-primary bg-primary/20" : "border-transparent hover:border-white/20")}>
                   {MOUSE_FIXED_BINDS[a.key] && <span title={tr("Botão do mouse (fixo)")} className="flex"><InputGlyph char={MOUSE_FIXED_BINDS[a.key]!.glyph} name={tr(MOUSE_FIXED_BINDS[a.key]!.label)} className={GLYPH} /></span>}
                   {wheels.map(([dir, label, glyph]) => (
-                    <span key={dir} draggable title={tr("Arraste para outra ação")}
+                    <span key={dir} draggable title={tr("Arraste para outra ação")} tabIndex={0} role="button" aria-label={tr(label)} data-wheel-dir={dir}
                       onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", tr(label)); setWheelDrag(dir) }}
                       onDragEnd={() => { setWheelDrag(null); setWheelOver(null) }}
                       className={cn("flex h-6 cursor-grab items-center rounded bg-black/30 px-1 text-[#dfe8df] hover:bg-primary/20 active:cursor-grabbing", wheelDrag === dir && "opacity-40")}><InputGlyph char={glyph} name={tr(label)} className={GLYPH} /></span>
@@ -294,6 +338,7 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false, p
                       title={type.device === "gamepad" ? tr("{type}: clique e aperte um botão; botão direito apaga", { type: tr(type.label) }) : tr("{type}: clique e aperte uma tecla; botão direito apaga", { type: tr(type.label) })}
                       onClick={() => { setDrumListen(null); setListen(on ? null : { kind, action: a.key, slot, list: "harp" }) }}
                       onContextMenu={e => { e.preventDefault(); assign(null, { kind, action: a.key, slot, list: "harp" }) }}
+                      onKeyDown={e => { if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); assign(null, { kind, action: a.key, slot, list: "harp" }) } }}
                       className={cn("h-7 truncate rounded border border-transparent px-1 font-mono text-[11px] transition-colors focus-visible:border-primary/70", on ? "border-primary bg-primary/20 text-white" : "bg-black/30 text-[#dfe8df] hover:border-primary/60")}>
                       {on ? (kind === "pad" ? tr("no controle…") : tr("aperte…")) : <Bind token={controls.harp[kind][a.key][slot]} padStyle={padStyle} />}
                     </button>
@@ -315,6 +360,7 @@ export function ChickenControlsPanel({ open, onOpenChange, editLayout = false, p
                       title={tr("Clique e aperte uma tecla ou um botão do controle (uma tecla ou botão de andar vale a direção); botão direito apaga")}
                       onClick={() => { setListen(null); setDrumListen(on ? null : { piece: p.id, slot }) }}
                       onContextMenu={e => { e.preventDefault(); if (token) setDrum({ piece: p.id, slot }, null) }}
+                      onKeyDown={e => { if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); if (token) setDrum({ piece: p.id, slot }, null) } }}
                       className={cn("h-7 truncate rounded border border-transparent px-1 font-mono text-[11px] transition-colors focus-visible:border-primary/70 disabled:opacity-30", on ? "border-primary bg-primary/20 text-white" : "bg-black/30 text-[#dfe8df] enabled:hover:border-primary/60")}>
                       {on ? tr("aperte…") : !token ? "" : isMoveToken(token) ? tr(MOVE_LABEL[token]) : <Bind token={token} padStyle={padStyle} />}
                     </button>

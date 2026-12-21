@@ -65,7 +65,7 @@ export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resi
     const timeout = window.setTimeout(() => setMulliganAnimating(false), MULLIGAN_ANIMATION_MS)
     return () => window.clearTimeout(timeout)
   }, [undoAnimationKey])
-  return <div ref={rowRef} className={styles.row} data-power-cards
+  return <div ref={rowRef} className={styles.row} data-power-cards data-pad-zone="hand"
     data-movable={move && visible ? "true" : undefined} data-moving={move?.moving ? "true" : undefined}
     onPointerDown={move ? event => {
       // Only the background: cards and resize handles keep their own gestures.
@@ -74,7 +74,7 @@ export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resi
       move.onPointerDown(event)
     } : undefined}
     style={{ opacity: visible ? 1 : 0, visibility: visible ? "visible" : "hidden", translate: move?.translate }}>
-    <div className={styles.hand} aria-label={t("Super-powers")} onPointerLeave={() => setActive(null)}>
+    <div className={styles.hand} data-pad-row aria-label={t("Super-powers")} onPointerLeave={() => setActive(null)}>
       {resize && <BoardResizeHandles target="cards" enabled={resize.enabled && visible} onStart={resize.onStart} onResizeBy={resize.onResizeBy} onCancel={resize.onCancel} />}
       {cards.map((card, index) => {
         const action = actions[card.kind]

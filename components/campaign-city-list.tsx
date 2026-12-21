@@ -118,7 +118,7 @@ export function CampaignCityList({ cities, conqueredCities = [], openCityIds = [
     window.setTimeout(() => { suppressClick.current = false }, 0)
   }
 
-  return <aside className="absolute left-3 md:left-6 top-[6.25rem] md:top-24 bottom-0 z-40 flex w-[min(30rem,calc(100vw-1rem))] flex-col pointer-events-none pl-2" aria-label={t("Campanhas e cidades")}>
+  return <aside data-pad-zone="cities" data-pad-list className="absolute left-3 md:left-6 top-[6.25rem] md:top-24 bottom-0 z-40 flex w-[min(30rem,calc(100vw-1rem))] flex-col pointer-events-none pl-2" aria-label={t("Campanhas e cidades")}>
     <button type="button" data-chicken-platform data-chicken-id="campaign:toggle" className="pointer-events-auto md:hidden mb-2 -ml-2 self-start rounded-md border border-white/20 bg-[#10131c]/90 px-3 py-2 text-left text-[13px] text-white" onClick={() => { if (collapsing) return; if (expanded) setCollapsing(true); else setExpanded(true) }} aria-expanded={expanded && !collapsing}>{t('Campanhas')} {expanded && !collapsing ? '−' : '+'}</button>
     <div ref={viewport} data-chicken-clip className={`${expanded ? 'block' : 'hidden md:block'} ${styles.viewport} ${hidingRows ? styles.leaving : ''} pointer-events-none min-h-0 flex-1 overflow-y-auto overscroll-contain pb-24 text-[13px] select-none`}
       onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onPointerLeave={() => onFocus(null)}

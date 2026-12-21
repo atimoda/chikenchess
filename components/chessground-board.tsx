@@ -17,6 +17,7 @@ import { getSfxEngine } from "@/lib/sfx-engine"
 import { moveExposesOwnKing } from "@/lib/powered-chess"
 import { EGG_REWARDS } from "@/lib/egg-rewards"
 import { msg, useT } from "@/lib/i18n"
+import { isPadFocus, usePadEvents } from "@/components/pad-nav"
 import { MULLIGAN_ANIMATION_MS, MULLIGAN_PREVIEW_DURATION_MS, POWER_RELEASE_MS, releasedPowers, type MulliganPreviewMove } from "@/lib/power-presentation"
 
 interface ChessgroundBoardProps {
@@ -28,6 +29,8 @@ interface ChessgroundBoardProps {
   onBoardClick?: (square: Square) => void
   armedPower?: MatchPowerKind | null
   onPowerTarget?: (square: Square) => void
+  /** B on the board with a power armed (gamepad): disarm it. */
+  onPowerCancel?: () => void
   matchPowers?: MatchPower[]
   /** Release sounds follow confirmed history, rather than pending online previews. */
   confirmedPowerState?: { powers: MatchPower[]; ply: number }
@@ -191,6 +194,7 @@ export function ChessgroundBoard({
   onBoardClick,
   armedPower,
   onPowerTarget,
+  onPowerCancel,
   matchPowers = NO_POWERS,
   confirmedPowerState,
   isMoveAllowed,
@@ -628,6 +632,51 @@ export function ChessgroundBoard({
     [game, selectedSquare, turn, isThinking, onMove, freeMode, onBoardClick, isMoveAllowed, rejectPowerCapture, rejectKingExposure, playerColor, movesDisabled, deferMoves, orientation],
   )
 
+  // Gamepad (components/pad-nav.tsx): the focus is the square cursor. A on a piece selects it, A on a target plays it,
+  // B deselects; with a power armed A applies it there and B disarms it. Free mode (Criativo) picks and drops: A on a
+  // piece picks it (and plays it), A on another square moves it there, A again on the same one turns it on/off, B lets go.
+  usePadEvents(boardRef, {
+    press: (d, target) => {
+      const square = target.closest<HTMLElement>("[data-square]")?.dataset.square as Square | undefined
+      if (!square) return
+      if (d.action === "a") {
+        if (d.repeat) return true
+        if (armedPower && !freeMode) { onPowerTarget?.(square); return true }
+        if (freeMode) {
+          if (selectedSquare && selectedSquare !== square) { if (freeMode.mode === "move") freeMode.onMove(selectedSquare, square); setSelectedSquare(null) }
+          else if (selectedSquare === square) { freeMode.onTogglePiece(square); setSelectedSquare(null) }
+          else if (game.get(square)) { setSelectedSquare(square); onPieceHold?.(square); window.setTimeout(() => onPieceRelease?.(), 300) }
+          onBoardClick?.(square)
+          return true
+        }
+        handleSquareClick(square)
+        return true
+      }
+      if (d.action === "b") {
+        if (armedPower && !freeMode) {
+          onPowerCancel?.()
+          const from = padArmFrom.current
+          padArmFrom.current = null
+          if (from?.isConnected) from.focus({ preventScroll: true })
+          return true
+        }
+        if (selectedSquare) { setSelectedSquare(null); setLegalMoves([]); return true }
+      }
+    },
+  })
+  // a power armed from the hand with the gamepad: the cursor comes to the board to choose its square (B takes it back)
+  const padArmFrom = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!armedPower || freeMode) return
+    const a = document.activeElement as HTMLElement | null
+    const board = boardRef.current
+    if (!board || !isPadFocus(a) || board.contains(a)) return
+    padArmFrom.current = a
+    board.querySelector<HTMLElement>("[data-pad-autofocus]")?.focus({ preventScroll: true })
+  }, [armedPower, freeMode])
+  // where the cursor starts on the board: the selected square, else the player's king
+  const padHome = selectedSquare ?? (game.board().flat().find(p => p?.type === "k" && p.color === playerColor)?.square as Square | undefined) ?? null
+
   // Handle drag and drop
   const handleDragStart = useCallback(
     (e: React.PointerEvent, square: Square) => {
@@ -884,6 +933,7 @@ export function ChessgroundBoard({
 
       <div
         ref={boardRef}
+        data-pad-zone="board"
         className={cn("grid overflow-hidden relative fade-transparency w-full h-full", freeMode ? "rounded-none" : "rounded-lg")}
         style={{
           gridTemplateColumns: `repeat(${files}, minmax(0,1fr))`,
@@ -984,6 +1034,7 @@ export function ChessgroundBoard({
                 aria-busy={pendingSquares.includes(square) || undefined}
                 aria-label={freeMode?.squareLabel?.(square) ?? (piece ? t('{square} {color} {piece}', { square, color: t(piece.color === 'w' ? 'white' : 'black'), piece: t(PIECE_NAMES[piece.type]) }) : t('{square} empty', { square }))}
                 data-square={square}
+                data-pad-autofocus={padHome === square || undefined}
                 className={cn(
                   "relative aspect-square flex items-center justify-center transition-colors duration-150 w-full",
                   entranceActive && "board-square-entering",

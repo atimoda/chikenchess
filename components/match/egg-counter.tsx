@@ -64,6 +64,7 @@ interface MatchStatusProps {
   color: string
   /** Opponent's turn shows the status above the board; anything else shows it below. */
   placement: "top" | "bottom"
+  onCrossfader?: boolean
   pulse?: boolean
   className?: string
   style?: CSSProperties
@@ -73,15 +74,19 @@ interface MatchStatusProps {
  * Turn status line, centered on the board. The top slot floats above the opponent row so the
  * board never shifts; the bottom slot keeps its height to avoid moving the cards each turn.
  */
-export function MatchStatus({ text, color, placement, pulse, className, style }: MatchStatusProps) {
+export function MatchStatus({ text, color, placement, onCrossfader, pulse, className, style }: MatchStatusProps) {
   const t = useT()
   // "Your move" blinks once each time it shows up, so the player notices their turn.
-  const yourMove = text.startsWith(msg("Your move"))
+  const yourMove = text.startsWith(msg("Your move")) || text.startsWith(t("Your move"))
   return <div
     role="status"
     className={cn(
-      "w-[var(--game-board-width)] h-4 text-center text-[9px] sm:text-xs leading-4 font-mono truncate pointer-events-none",
-      placement === "top" && "absolute bottom-full left-1/2 -translate-x-1/2 mb-0.5",
+      "text-center pointer-events-none",
+      onCrossfader
+        ? cn("absolute inset-x-0 text-[11px] font-semibold leading-3.5 text-balance [overflow-wrap:anywhere] [text-shadow:0_0_2px_black,0_1px_3px_black,0_0_5px_black]",
+            placement === "top" ? "bottom-full mb-1" : "top-full mt-1")
+        : cn("w-[var(--game-board-width)] h-4 text-[9px] sm:text-xs leading-4 font-mono truncate",
+            placement === "top" && "absolute bottom-full left-1/2 -translate-x-1/2 mb-0.5"),
       pulse && "animate-pulse",
       className,
     )}

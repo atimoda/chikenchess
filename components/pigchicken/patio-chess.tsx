@@ -219,7 +219,8 @@ function Match({ view }: { view: ChessView }) {
       <Minimize2 className="w-4 h-4" />
     </Button>}
   </>
-  return <div ref={outer} className="fixed inset-x-0 bottom-0 z-[207]" style={{ top, "--patio-chess-top": `${top}px` } as React.CSSProperties}>
+  // (data-pad-scope: a match on the Pátio is a popup for the gamepad: its pad leaves the chicken while it is open)
+  return <div ref={outer} data-pad-scope className="fixed inset-x-0 bottom-0 z-[207]" style={{ top, "--patio-chess-top": `${top}px` } as React.CSSProperties}>
     <div ref={inner} className="h-full w-full">
       <ChessGame key={`${view.key}:${round}`} city={city} panelsFollowPlayerTurn={false}
         onBack={() => chessMatchQuit(view.tableId, view.serial)}

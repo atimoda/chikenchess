@@ -329,3 +329,11 @@ body.patio-chess [data-radix-popper-content-wrapper] { z-index: 260 !important; 
   transform: rotate(-28deg);
   background: radial-gradient(ellipse, rgba(255, 255, 255, 0.80) 0%, rgba(255, 255, 255, 0) 75%);
 }
+
+/* Gamepad navigation of the interface (components/pad-nav.tsx): the focus ring, only while the gamepad is the last
+   input used (the attribute goes away with the mouse, the touch or the keyboard). data-pad-ring="none": the control
+   shows it its own way (the diamonds of the character select light their border). */
+[data-pad-focus]:not([data-pad-ring="none"]) { outline: 2px solid #7cc4ff !important; outline-offset: 2px; }
+[data-pad-focus][data-pad-active]:not([data-pad-ring="none"]) { outline-color: #ffbf3a !important; }
+/* a see-through range input over its drawing (PatioRange): the ring goes round the drawing */
+[data-patio-range]:has(> input[data-pad-focus]) { outline: 2px solid #7cc4ff; outline-offset: 1px; }

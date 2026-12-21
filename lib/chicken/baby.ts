@@ -3,6 +3,7 @@
 // shoot, hit or throw. Its music bar fills with the notes that hit it (notes rebated off the aliens and the birds,
 // the instruments' notes); full, it is an adult again. The state is kept in this browser, so going back to the globe
 // and into another Pátio keeps it (never captured). Pure state plus the art for each class.
+import { dressArt } from './accessories'
 import { variantClass } from './beast-art'
 import { CHICK_STYLES, chickArt, chickStyle } from './chick-art'
 import { KIT_STYLES, PIGLET_STYLES, kitArt, pigletArt } from './baby-art'
@@ -65,6 +66,9 @@ export function defaultBabySkin(look: ChickenLook): string {
   return CHICK_BABY[look.torso] ?? 'amarelo'
 }
 export function babyArt(look: ChickenLook, skin: string | null): ChickenArtSet {
+  return dressArt(bareBabyArt(look, skin), look, true)
+}
+function bareBabyArt(look: ChickenLook, skin: string | null): ChickenArtSet {
   const k = babyClassOf(look), id = skin ?? defaultBabySkin(look)
   if (k === 'porco') return pigletArt(PIGLET_STYLES.find(s => s.id === id) ?? PIGLET_STYLES[0])
   if (k === 'raposa') return kitArt(KIT_STYLES.find(s => s.id === id) ?? KIT_STYLES[0])

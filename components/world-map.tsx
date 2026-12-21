@@ -34,6 +34,8 @@ import { CreativeLabLink } from "@/components/creative-lab-link"
 import { useOnlineAvailability } from "@/hooks/use-online-availability"
 import { sampleUrl } from "@/lib/music/sample-format"
 import { useT } from "@/lib/i18n"
+import { registerPadGame } from "@/lib/ui-pad-nav"
+import { PAD_PRESS, PAD_STICK, type PadPressDetail, type PadStickDetail } from "@/components/pad-nav"
 
 interface WorldMapProps {
   onCitySelect: (city: CityData) => void
@@ -119,6 +121,27 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
   const [nextZIndex, setNextZIndex] = useState(100)
   const [showTitle, setShowTitle] = useState(false)
   const [chickenEngine, setChickenEngine] = useState<ChickenEngine | null>(null)
+  // with the chicken on the globe the gamepad plays (Jogo) until a popup opens or a Select tap (components/pad-nav.tsx)
+  useEffect(() => (chickenEngine ? registerPadGame({ pads: () => null }) : undefined), [chickenEngine])
+  // in Interface, with the focus out of the city list and of panels: the right stick turns the globe, LT/RT zoom
+  useEffect(() => {
+    const free = (t: EventTarget | null) => !(t as Element | null)?.closest?.('[data-pad-list], [role="dialog"], [role="alertdialog"], [data-pad-scope]:not([data-city-popup]), [role="slider"], input')
+    const stick = (e: Event) => {
+      const d = (e as CustomEvent<PadStickDetail>).detail
+      if (d.stick !== "r" || e.defaultPrevented || !free(e.target)) return
+      e.preventDefault()
+      zoomRef.current?.rotateBy?.(d.x * d.mag * 1.6 * d.dt, d.y * d.mag * 1.6 * d.dt)
+    }
+    const press = (e: Event) => {
+      const d = (e as CustomEvent<PadPressDetail>).detail
+      if ((d.action !== "lt" && d.action !== "rt") || e.defaultPrevented || !free(e.target)) return
+      e.preventDefault()
+      if (d.action === "rt") zoomRef.current?.zoomIn(); else zoomRef.current?.zoomOut()
+    }
+    window.addEventListener(PAD_STICK, stick)
+    window.addEventListener(PAD_PRESS, press)
+    return () => { window.removeEventListener(PAD_STICK, stick); window.removeEventListener(PAD_PRESS, press) }
+  }, [])
   const [showChickenControls, setShowChickenControls] = useState(false)
   const [onlineLauncherContainer, setOnlineLauncherContainer] = useState<HTMLDivElement | null>(null)
   // the globe's on-screen chicken controls start off; the footer gamepad button turns them on (remembered in this browser)
@@ -169,7 +192,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
     }
   }
   
-  const zoomRef = useRef<{ zoomIn: () => void, zoomOut: () => void, resetZoom: () => void, zoomToPercent: (percent: number) => void, centerCity: (city: CityData) => void } | null>(null)
+  const zoomRef = useRef<{ zoomIn: () => void, zoomOut: () => void, resetZoom: () => void, zoomToPercent: (percent: number) => void, centerCity: (city: CityData) => void, rotateBy?: (yaw: number, pitch: number) => void } | null>(null)
   const popupZoomCycle = useRef<{ percent: number; direction: 1 | -1 } | null>(null)
   const closeAllTimers = useRef<ReturnType<typeof setTimeout>[]>([])
   useEffect(() => () => closeAllTimers.current.forEach(clearTimeout), [])
@@ -1284,7 +1307,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           <VersionChangelog label={t("Release notes")} className="pointer-events-auto" onOpen={() => { setAboutTab('releases'); setShowAbout(true) }} />
         </div>
 
-        <div className={cn(styles.headerControls, "absolute top-14 right-3 md:top-6 md:right-6 flex max-w-[calc(100vw-1.5rem)] items-center gap-1.5 md:gap-3 pointer-events-auto text-xs font-mono")}>
+        <div data-pad-zone="header" data-pad-down="cities" className={cn(styles.headerControls, "absolute top-14 right-3 md:top-6 md:right-6 flex max-w-[calc(100vw-1.5rem)] items-center gap-1.5 md:gap-3 pointer-events-auto text-xs font-mono")}>
           <button
             onClick={(e) => {
                 e.preventDefault()
@@ -1389,6 +1412,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
         
         {/* Bottom Right Info & Controls */}
         <div
+          data-pad-zone="footer"
           className="fixed bottom-3 right-3 md:bottom-4 md:right-4 z-50 flex max-w-[calc(100vw-1.5rem)] md:max-w-[calc(100vw-2rem)] flex-wrap justify-end items-stretch gap-1.5 md:gap-2 pointer-events-auto">
           {Object.values(openPopups).filter(popup => !popup.isClosing).length > 1 && <button type="button" data-chicken-platform data-chicken-id="map:close-all" onClick={closeAllPopups} className="inline-flex h-9 items-center rounded-md border border-white/50 bg-background/80 px-3 text-xs font-mono text-white/50 backdrop-blur-sm transition-colors hover:border-white hover:text-white">{t("Fechar tudo")}</button>}
           {/* Touch controls remain at the bottom independently of the online hub. */}

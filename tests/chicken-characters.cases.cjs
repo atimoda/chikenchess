@@ -374,3 +374,66 @@ test('the people keep their Brazilian names in every language', () => {
     for (const key of [name, `${name} zumbi`]) for (const v of Object.values(messages[key])) assert.equal(v, key)
   }
 })
+
+test('wardrobe choices survive breed changes and older saves default to no accessories', () => {
+  const { accessoriesOf, toggleAccessory, wornAccessory } = loadTs('lib/chicken/accessories.ts')
+  const { normalizeChickenConfig } = loadTs('lib/chicken/config.ts')
+  const { lookOwned } = loadTs('lib/chicken/unlocks.ts')
+  const plain = LOOK_ART.breedLook('caipira')
+  assert.deepEqual(normalizeChickenConfig({ look: { hat: 1, glasses: 'invalid', shoes: '__proto__' } }).look, plain)
+  const chosen = { hat: 'chef', glasses: 'itu', shoes: 'rain' }
+  const dressed = { ...plain, ...chosen }
+  assert.deepEqual(normalizeChickenConfig({ look: dressed }).look, dressed)
+  assert.deepEqual(accessoriesOf(LOOK_ART.breedLook('raposa-vermelha', dressed)), chosen)
+  assert.ok(lookOwned(dressed, false, new Set()))
+  assert.deepEqual(toggleAccessory(dressed, 'shoes', 'rain'), { ...dressed, shoes: 'none' })
+  const pig = LOOK_ART.breedLook('porco-capitalista')
+  assert.equal(wornAccessory(pig, 'hat'), 'topHat')
+  assert.equal(wornAccessory(pig, 'glasses'), 'monocle')
+  const shades = toggleAccessory(pig, 'glasses', 'matrix')
+  assert.equal(LOOK_ART.resolve(shades).wattle.svg, '')
+  assert.equal(wornAccessory(toggleAccessory(shades, 'glasses', 'matrix'), 'glasses'), 'none')
+  assert.equal(wornAccessory(pig, 'hat', true), 'none')
+})
+
+test('all 20 accessories render on every breed and its Kids without mutating the base art', () => {
+  const { ACCESSORIES } = loadTs('lib/chicken/accessories.ts')
+  const { babyArt } = loadTs('lib/chicken/baby.ts')
+  assert.deepEqual([ACCESSORIES.hat.length, ACCESSORIES.glasses.length, ACCESSORIES.shoes.length], [8, 7, 5])
+  for (const { id } of LOOK_ART.BREEDS) {
+    const plain = LOOK_ART.breedLook(id)
+    const before = LOOK_ART.compose(plain)
+    for (const [key, items] of Object.entries(ACCESSORIES)) {
+      for (const item of items) {
+        const look = { ...plain, [key]: item.id }
+        for (const parts of [LOOK_ART.resolve(look), babyArt(look, null)]) {
+          const svg = LOOK_ART.composeSet(parts)
+          assert.doesNotMatch(svg, /NaN|undefined|Infinity/, id + ' ' + item.id)
+          const piece = key === 'shoes' ? parts.outfit.shoes.F.foot : parts.outfit.head
+          assert.ok(piece.length > 0 && svg.includes(piece), id + ' ' + item.id)
+        }
+      }
+    }
+    assert.equal(LOOK_ART.compose(plain), before)
+  }
+})
+
+test('only the tall boots grow 25% above the sole, except on Pig and piglets', () => {
+  const { babyArt } = loadTs('lib/chicken/baby.ts')
+  const { ACCESSORIES, dressArt } = loadTs('lib/chicken/accessories.ts')
+  const { playerChickArt } = loadTs('lib/chicken/chick-art.ts')
+  for (const id of ['caipira', 'raposa-vermelha', 'humano-homem', 'humano-mulher', 'porco-rosa']) {
+    for (const { id: shoes } of ACCESSORIES.shoes) {
+      const look = { ...LOOK_ART.breedLook(id), shoes }
+      const chick = dressArt(playerChickArt('#123456'), look, true)
+      for (const art of [LOOK_ART.resolve(look), babyArt(look, null), chick]) {
+        const grow = (id !== 'porco-rosa' || art === chick) && ['work', 'rain'].includes(shoes)
+        for (const { shaft, foot } of Object.values(art.outfit.shoes)) {
+          const [width, height] = shaft.match(/scale\(([^)]+)\)/)[1].split(' ').map(Number)
+          assert.equal(height, width * (grow ? 1.25 : 1))
+          assert.ok(foot.includes('scale(' + width + ')'))
+        }
+      }
+    }
+  }
+})

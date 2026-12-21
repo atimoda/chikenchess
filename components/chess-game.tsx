@@ -472,11 +472,15 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       }
   }
 
+  const playIntroKick = () => {
+      void engineRef.current?.resume()
+      playDrum('bd', 0.7, 0.6)
+  }
+
   const handleContinue = () => {
       if (introContinueRequestedRef.current) return
       introContinueRequestedRef.current = true
-      void engineRef.current?.resume()
-      playDrum('bd', 0.7, 0.6)
+      playIntroKick()
 
       // Show the city title for five seconds, with an optional click to advance.
       setIntroPhase(1)
@@ -1998,13 +2002,15 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     crossfaderSync,
   })
 
+  const crossfaderAbove = isPortraitMobile && crossfaderPosition === "board"
+  const crossfaderBeside = !isPortraitMobile && crossfaderPosition === "board"
   const { pieceConnections, chainConnections, hoverConnections, resizeTick, mixerSide } = useGameWidgetLayout({
     // Connections are hidden on portrait phones; skip measuring them after every move.
     rootRef, boardAreaRef, boardScale, musicEngineOn: musicEngineOn && !isPortraitMobile,
     selectedSquare: music.selected?.square ?? null,
     hoveredPiece: knobsOn && (!music.selected || !paramsOpen) ? songHover : null,
     introPhase, activeWidgetOrder, boardOffset: boardPan.offset,
-    boardLeftReserve: crossfaderPosition === "board" ? 68 : 0,
+    boardLeftReserve: crossfaderBeside ? 68 : 0,
     crossfader,
     crossfaderPosition,
     widgets: {
@@ -2024,7 +2030,10 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const statusText = armedPower ? msg('Choose a square') : gameStatus
   const statusAlert = gameStatus.includes("CHECK") || gameStatus.includes("MATE")
   const statusColor = statusAlert ? "#ef4444" : city.color
-  const statusPlacement = !armedPower && gameStatus === "Bot thinking..." ? "top" : "bottom"
+  const turnOnCrossfader = crossfaderPosition === "board" && !armedPower &&
+    ["Your move", "Bot thinking...", "White's move", "Black's move"].includes(gameStatus)
+  const topTeamTurn = (hotseat || watching) && game.turn() === topTeamColor
+  const statusPlacement = !armedPower && (gameStatus === "Bot thinking..." || (turnOnCrossfader && topTeamTurn)) ? "top" : "bottom"
 
   const handleWidgetHeaderClick = useCallback((id: string) => {
     setActiveWidgetOrder(prev => {
@@ -2303,6 +2312,20 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       }}
     >
       <style jsx>{`
+        @keyframes intro-pin-fade {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        .intro-pin {
+            animation: intro-pin-fade 5s linear forwards;
+        }
+        @keyframes intro-contrast {
+            from { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); }
+            to { text-shadow: 0 1px 4px transparent; }
+        }
+        .intro-lines {
+            animation: intro-contrast 5s linear forwards;
+        }
         @keyframes border-blink {
             0%, 100% { border-color: rgba(255, 255, 255, 0.2); }
             50% { border-color: white; }
@@ -2338,19 +2361,29 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       {/* Intro Overlay */}
       {introPhase < 3 && (
           <div className={cn(
-              "absolute inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden transition-all duration-[3000ms]",
-              introPhase === 0 ? "bg-background" : introPhase === 1 ? "bg-transparent" : "bg-transparent pointer-events-none"
-          )} onClick={() => {
+              "absolute inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden outline-none",
+              introPhase === 2 && "pointer-events-none"
+          )}
+          // gamepad: the intro is a popup until the board enters; on the title A / Start start the match
+          data-pad-scope={introPhase < 2 || undefined}
+          tabIndex={introPhase === 1 ? 0 : undefined} data-pad-autofocus={introPhase === 1 || undefined} data-pad-start={introPhase === 1 || undefined} data-pad-ring="none"
+          onClick={() => {
               if (introPhase === 0) skipIntro()
               if (introPhase === 1) handleStartGame()
           }}>
+              {/* Keep the title reveal independent of the pin fade when the intro is skipped early. */}
+              {!embed && (
+                  <div aria-hidden="true" className={cn("absolute inset-0 -z-10 pointer-events-none bg-background transition-opacity duration-[3000ms]", introPhase !== 0 && "opacity-0")}>
+                      <div className="intro-pin absolute inset-0" style={{ backgroundColor: city.color }} />
+                  </div>
+              )}
               {/* Pointer Events Wrapper for Interactive Elements */}
               <div className={cn("contents", introPhase < 2 ? "pointer-events-auto" : "pointer-events-none")}>
               
               {/* Intro Phase 0: Text Lines */}
               {introPhase === 0 && (
                   <div className="flex flex-col gap-4 text-center px-6 w-full max-w-2xl items-center justify-center h-full">
-                      <div className="flex flex-col gap-4">
+                      <div className="intro-lines flex flex-col gap-4 text-white">
                       {city.introPhrases?.slice(0, -1).map((phrase, i) => (
                           <p 
                             key={i} 
@@ -2358,10 +2391,6 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                                 "text-2xl md:text-4xl font-light tracking-wide transition-all duration-[1500ms]",
                                 i <= currentIntroLine ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
                             )}
-                            style={{ 
-                                color: "white",
-                                textShadow: "none"
-                            }}
                           >
                               {t(phrase)}
                           </p>
@@ -2376,20 +2405,35 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                                   variant="outline"
                                   size="lg"
                                   className={cn(
-                                    "continue-btn border-white/20 hover:bg-white/10 text-xl px-12 py-6 tracking-widest uppercase hover:scale-105 transition-all duration-300 cursor-pointer group",
+                                    "continue-btn touch-none border-white/20 hover:bg-white/10 text-xl px-12 py-6 tracking-widest uppercase hover:scale-105 transition-all duration-300 cursor-pointer group",
                                     showIntroButton ? "animate-border-blink" : ""
                                   )}
+                                  data-pad-autofocus data-pad-start
                                   onClick={(e) => {
                                       e.stopPropagation()
                                       handleContinue()
                                   }}
-                              onMouseEnter={() => playSquareSample('e4')}
+                              onPointerEnter={e => {
+                                  if (!e.isPrimary) return
+                                  void resumeAudio()
+                                  playSquareSample('e4')
+                              }}
+                              onPointerDown={e => {
+                                  // Implicit touch capture would hide the boundary crossing during a slide.
+                                  if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+                              }}
+                              onPointerLeave={e => {
+                                  // Touch also emits leave after lifting the finger, before click.
+                                  if (!e.isPrimary || introContinueRequestedRef.current) return
+                                  if (e.pointerType !== 'mouse' && !e.buttons) return
+                                  playIntroKick()
+                              }}
                               style={{
                                   "--city-neon": city.color,
                                   color: city.color
                               } as React.CSSProperties}
                           >
-                              <span className="group-hover:text-[var(--city-neon)] transition-colors duration-300 group-hover:drop-shadow-[0_0_8px_var(--city-neon)]">
+                              <span className="pointer-events-none group-hover:text-[var(--city-neon)] transition-colors duration-300 group-hover:drop-shadow-[0_0_8px_var(--city-neon)]">
                                 {t(city.introPhrases?.[city.introPhrases.length - 1] || "CONTINUE")}
                               </span>
                           </Button>
@@ -2409,6 +2453,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
       {/* Header (over the Pátio the title and the selectors sit right over the board instead, below) */}
       {!embed && <header
+        data-pad-zone="header"
         className={cn(
           "top-0 left-0 w-full flex flex-col border-b border-transparent bg-transparent transition-opacity duration-1000 pointer-events-none",
           introPhase < 3 ? "z-[110] opacity-100" : "z-[130] opacity-100",
@@ -2512,7 +2557,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       <div className={cn("relative z-10 w-full flex flex-col lg:block justify-start pointer-events-none", isMobile ? "shrink-0 min-h-full pb-16 pt-4" : "h-full pt-4 lg:pt-0")}
         style={{
           // (over the Pátio the match has the window less the Pátio's header: `--patio-chess-top`, patio-chess.tsx)
-          "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile ? (crossfaderPosition === "board" ? "min(calc(100vw - 64px),512px)" : "min(calc(100vw - 16px),512px)") : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
+          "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile ? (crossfaderBeside ? "min(calc(100vw - 64px),512px)" : "min(calc(100vw - 16px),512px)") : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
           // The cards keep their own size: resizing the board never resizes them.
           "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : "min(90vw,calc(100dvh - 350px),512px)",
         } as React.CSSProperties}>
@@ -2548,8 +2593,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
               </div>
             </div>}
 
-            <div className={cn("relative min-h-[2rem] h-8 w-[var(--game-board-width)] pointer-events-none mb-2 sm:mb-3 flex items-center justify-between gap-1.5", isMobile && crossfaderPosition === "board" && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))} style={{ translate: boardPan.translate }}>
-              {statusPlacement === "top" && <MatchStatus placement="top" text={statusText} color={statusColor} pulse={statusAlert} className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />}
+            <div className={cn("relative min-h-[2rem] h-8 w-[var(--game-board-width)] pointer-events-none mb-2 sm:mb-3 flex items-center justify-between gap-1.5", isMobile && crossfaderBeside && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))} style={{ translate: boardPan.translate }}>
+              {!turnOnCrossfader && statusPlacement === "top" && <MatchStatus placement="top" text={statusText} color={statusColor} pulse={statusAlert} className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />}
               <EggCounter
                 ref={opponentEggCounterRef}
                 tone="opponent"
@@ -2575,7 +2620,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
             <div className="flex-1 flex flex-col items-center justify-center w-full relative z-20 pointer-events-none">
               {/* Board Area - Moved to Top */}
               <div
-                className={cn("w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto", isMobile && crossfaderPosition === "board" && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))}
+                className={cn("w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto", crossfaderAbove && "mt-[72px]", isMobile && crossfaderBeside && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))}
                 ref={boardAreaRef}
                 onClick={(e) => e.stopPropagation()}
                 style={{
@@ -2601,9 +2646,11 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                       chancePosition={chancePosition}
                       isMobile={isMobile}
                       side={mixerSide}
+                      aboveBoard={crossfaderAbove}
+                      turnStatus={turnOnCrossfader && <MatchStatus onCrossfader placement={statusPlacement} text={statusText} color={statusColor} />}
                       chanceBar={chancePosition === "board" ? (
                         <GameBoardChanceBar
-                          variant="crossfader"
+                          variant={crossfaderAbove ? "horizontal-crossfader" : "crossfader"}
                           visible={introPhase >= 3}
                           score={lastEvalScore}
                           mate={lastEvalMate}
@@ -2638,6 +2685,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   onMove={handlePlayerMove} 
                   armedPower={armedPower}
                   onPowerTarget={square => targetPower(square, armedPower, { cardRect: powerTargeting.getFloatingCardRect() })}
+                  onPowerCancel={powerTargeting.cancel}
                   matchPowers={matchPowers}
                   onFrozenCaptureBlocked={() => toast(tr('Não é possível capturar uma peça congelada.'), { id: 'frozen-capture-blocked', duration: 3000 })}
                   onShieldCaptureBlocked={reason => toast(shieldCaptureBlockMessage(reason), { id: 'shield-capture-blocked', duration: 3000 })}
@@ -2694,7 +2742,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 />}
               </div>
 
-              <div className={cn("flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none", isMobile && crossfaderPosition === "board" && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))} style={{ translate: boardPan.translate }}>
+              <div className={cn("flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none", isMobile && crossfaderBeside && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))} style={{ translate: boardPan.translate }}>
                 <CapturedPieces
                   pieces={capturedPieces.white}
                   color="b"
@@ -2718,7 +2766,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 />
               </div>
 
-              <MatchStatus placement="bottom" text={statusPlacement === "bottom" ? statusText : ""} color={statusColor} pulse={statusAlert} style={{ translate: boardPan.translate }} className={cn("mb-1 sm:mb-2 transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />
+              <MatchStatus placement="bottom" text={!turnOnCrossfader && statusPlacement === "bottom" ? statusText : ""} color={statusColor} pulse={statusAlert} style={{ translate: boardPan.translate }} className={cn("mb-1 sm:mb-2 transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />
 
               {powerDisplay === "cards" ? <PowerCardHand visible={introPhase === 3} undoAnimationKey={undoAnimationKey} rowRef={powerCardsRef} liftedCard={flyingPowerCard ?? (powerTargeting.floatingVisible ? armedPower : null)} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
                 best: {
@@ -2917,6 +2965,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
       <div
         data-widget-entrance={introPhase === 2 ? "true" : undefined}
+        data-pad-zone="widgets"
         className={cn("transition-opacity duration-1000", introPhase < 2 ? "opacity-0 pointer-events-none" : "opacity-100")}
       >
       {!isMobile && widgetsContent(false)}

@@ -2,6 +2,8 @@
 
 Desde 19/12/2026 (v2.35.0). Código: `components/chicken/character-select.tsx` (tela), `lib/chicken/character-pick.ts` (classes, raças, diagramas e armazenamento), `lib/chicken/dexterity.ts` (regras da Destreza), `lib/chicken/roles.ts` (influência das Habilidades), `lib/chicken/unlocks.ts` (o que está desbloqueado). Testes: `tests/chicken-character-select.cases.cjs`.
 
+Pelo controle: o foco começa na primeira classe, o losango em foco acende como no hover, A pega uma categoria do diagrama (↑↓ ±1, LT/RT ±5, analógico esquerdo puxa) e Start é Jogar. Regras em [gamepad-ui.md](../gamepad-ui.md#escolha-de-personagem).
+
 ## Quando aparece
 
 - Só no portal do globo que leva ao Pátio (`ChickenPortal` com `characterSelect`, em `components/world-map.tsx`). Os portais do Pátio (volta ao globo, pares de portais) não mostram a tela.
@@ -48,7 +50,7 @@ Os números do código:
 - As raças são as do Vestiário daquela classe (galinhas e galos para Chi; os porcos; as raposas; Muié, Minina e as zumbis delas para Muié; Homi, Minino e os zumbis deles para Homi), cada uma desenhada no seu losango: primeiro as que o jogador tem desbloqueadas, depois as bloqueadas, cada grupo na ordem da classe (a base fica no losango da classe).
 - Bonecos que o jogador ainda não desbloqueou ficam cinzas e não podem ser escolhidos. A prévia de um deles no boneco grande (mouse em cima, ou o clique, por 0,9 s) fica cinza com um cadeado no canto; clicar faz o boneco grande tremer de lado, em “não” (0,38 s; sem tremer com “reduzir movimento”). Uma classe só fica bloqueada se nenhuma raça dela estiver desbloqueada. A regra é a do Vestiário (`lib/chicken/unlocks.ts`): Chi Caipira e as skins Chi, Pig, Ken e as pessoas vêm com o jogador; “Tudo liberado (dev)” do Vestiário libera tudo neste navegador. Desbloqueio por missões, conquistas e compra ainda não existe.
 - De cima para baixo (desde 20/12, v2.36.0): o título (nome da raça), as linhas de classes e raças, o boneco em tamanho grande e os três diagramas; título e boneco conforme as Etapas.
-- Ao entrar no Pátio, a raça confirmada vira o visual do Player 1 uma única vez, como se escolhida no Vestiário (vai para os ajustes locais do navegador e para o online). Depois disso o Vestiário continua trocando peças normalmente. Um Filhote continua Filhote até encher a barra de música.
+- Ao entrar no Pátio, a raça confirmada vira o visual do Player 1 uma única vez, como se escolhida no Vestiário (vai para os ajustes locais do navegador e para o online). Mantém os [acessórios](breeds.md#acessórios) escolhidos no Vestiário. Um Filhote continua Filhote até encher a barra de música.
 
 ## Especialidade: diagramas de Destreza
 

@@ -4,6 +4,7 @@
 // with another base pose and art. Rig units as the chicken's: feet at y = 0, up is negative, facing +x. F is the near
 // limb (drawn in front), B the far one. Pure: the engine (engine.ts) poses and draws it, the Vestiário shows it at rest.
 import { HUMAN_LOOK_UP, lookUpPivot, turnUp, type LookUp } from './look-up'
+import type { Outfit } from './accessories'
 import type { ChickenArtVariant, ChickenSlot } from './look-art'
 import { msg } from '../i18n'
 
@@ -55,16 +56,18 @@ export type HumanPart = {
   legs?: HumanLegs
 }
 export type HumanSpec = {
+  outfit?: Outfit
   skel: HumanSkelId; skin: string; ink: string; zombieFace: boolean; zombiePose: boolean
   hair: HumanHair; top: HumanTop; sleeve: number; sleeveColor: string; tornSleeve: boolean; limpHands: boolean; legs: HumanLegs
 }
-type HumanSlots = Record<'comb' | 'face' | 'torso' | 'wing' | 'legs', { human?: HumanPart }>
+type HumanSlots = { outfit?: Outfit } & Record<'comb' | 'face' | 'torso' | 'wing' | 'legs', { human?: HumanPart }>
 /** The person a set of parts makes; null when its body (torso) is not a humanoid's. */
 export function humanSpec(A: HumanSlots): HumanSpec | null {
   const body = A.torso.human
   if (!body?.skel || !body.top) return null
   const face = A.face.human, arm = A.wing.human, zf = !!face?.zombieFace
   return {
+    ...(A.outfit && { outfit: A.outfit }),
     skel: body.skel, top: body.top, zombiePose: !!body.zombiePose,
     skin: face?.skin ?? '#dba06f', zombieFace: zf, ink: zf ? '#232b1c' : '#2b1a14',
     hair: A.comb.human?.hair ?? { style: 'curto', color: '#5a3521' },
@@ -235,6 +238,11 @@ export function humanTalk(t: number) {
 export const humanTalkTime = (chars: number) => Math.min(4, Math.max(0.6, chars * 0.07))
 
 // hair and hats, in head units; back: behind the head, front: over it
+function dressedHair(v: HumanSpec) {
+  const hair = v.outfit?.hat && v.hair.cap ? { ...v.hair, style: 'curto' as const } : v.hair
+  const art = hairArt(hair)
+  return { back: art.back, front: art.front + (v.outfit?.head ?? '') }
+}
 function hairArt(h: HumanHair) {
   const c = h.color, z = !!h.messy
   let back = '', front = ''
@@ -389,7 +397,7 @@ const shoeD = (sk: HumanSkel) => {
 // One piece of the figure: what never changes (`fixed` attributes, `inner` markup) and what a pose sets (`dyn`).
 // The engine keeps the elements (data-h) and only sets the changing attributes each frame.
 export type HumanNode = { key: string; tag: 'path' | 'g' | 'circle' | 'ellipse'; layer: 'back' | 'front'; fixed: string; inner?: string; dyn: (J: HumanJoints) => Record<string, string> }
-const stroke = (color: string, w: number) => `stroke="${color}" stroke-width="${r2(w)}" stroke-linecap="round" fill="none"`
+const stroke = (color: string, w: number, cap = 'round') => `stroke="${color}" stroke-width="${r2(w)}" stroke-linecap="${cap}" fill="none"`
 /** The pieces of a person, in drawing order; the near arm is the front layer (a held item goes under it). */
 export function humanNodes(v: HumanSpec, face: HumanFace = {}): HumanNode[] {
   const sk = HUMAN_SKEL[v.skel], nodes: HumanNode[] = []
@@ -408,19 +416,28 @@ export function humanNodes(v: HumanSpec, face: HumanFace = {}): HumanNode[] {
       : { key: `hand${k}`, tag: 'circle', layer, fixed: `r="${sk.handR}" fill="${skin}"`, dyn: J => ({ cx: String(r2(J[`wrist${k}`][0])), cy: String(r2(J[`wrist${k}`][1])) }) })
   }
   const leg = (k: 'F' | 'B') => {
+    const legStroke = (color: string, width: number) => stroke(color, width, v.outfit?.shoes ? 'butt' : 'round')
     const far = k === 'B', dk = (c: string) => far ? shade(c, 0.16) : c, lg = v.legs, skin = dk(v.skin)
     const d = (upTo: number) => (J: HumanJoints) => ({ d: limbD(J[`hip${k}`], J[`knee${k}`], J[`ankle${k}`], upTo) })
     // torn: the near trouser leg ends at the knee, the far foot lost its shoe
     const cut = lg.type === 'bare' ? 0 : lg.type === 'shorts' ? 0.42 : lg.torn && !far ? 0.62 : 1
-    if (cut < 1) nodes.push({ key: `leg${k}Skin`, tag: 'path', layer: 'back', fixed: stroke(skin, sk.legW * 0.88), dyn: d(1) })
-    if (cut > 0) nodes.push({ key: `leg${k}`, tag: 'path', layer: 'back', fixed: stroke(dk(lg.color ?? '#27324a'), sk.legW + (cut < 1 ? 2 : 0)), dyn: d(cut) })
-    nodes.push({ key: `foot${k}`, tag: 'g', layer: 'back', fixed: '', inner: lg.torn && far ? `<circle r="${r2(sk.legW * 0.5)}" fill="${skin}"/>` : `<path d="${shoeD(sk)}" fill="${dk(lg.shoes)}"/>`,
+    if (cut < 1) nodes.push({ key: `leg${k}Skin`, tag: 'path', layer: 'back', fixed: legStroke(skin, sk.legW * 0.88), dyn: d(1) })
+    if (cut > 0) nodes.push({ key: `leg${k}`, tag: 'path', layer: 'back', fixed: legStroke(dk(lg.color ?? '#27324a'), sk.legW + (cut < 1 ? 2 : 0)), dyn: d(cut) })
+    const shoe = v.outfit?.shoes?.[k]
+    const atAnkle = (svg: string) => `<g transform="translate(0 ${sk.ankle}) scale(${sk.footFront / 20})">${svg}</g>`
+    if (shoe) {
+      nodes.push({ key: `shaft${k}`, tag: 'g', layer: 'back', fixed: '', inner: atAnkle(shoe.shaft), dyn: J => {
+        const a = J[`ankle${k}`], b = J[`knee${k}`]
+        return { transform: `translate(${pt(a)}) rotate(${r2(Math.atan2(b[0] - a[0], a[1] - b[1]) / RAD)})` }
+      } })
+    }
+    nodes.push({ key: `foot${k}`, tag: 'g', layer: 'back', fixed: '', inner: shoe ? atAnkle(shoe.foot) : lg.torn && far ? `<circle r="${r2(sk.legW * 0.5)}" fill="${skin}"/>` : `<path d="${shoeD(sk)}" fill="${dk(lg.shoes)}"/>`,
       dyn: J => ({ transform: `translate(${pt(J[`ankle${k}`])}) rotate(${r2(J[`pitch${k}`])})` }) })
   }
   arm('B'); leg('B'); leg('F')
   nodes.push({ key: 'neck', tag: 'path', layer: 'back', fixed: stroke(shade(v.skin, 0.08), sk.armW * 0.95), dyn: J => ({ d: `M${pt(J.neck)} L ${pt(J.head)}` }) })
   nodes.push({ key: 'torso', tag: 'g', layer: 'back', fixed: '', inner: torsoArt(sk, v), dyn: J => ({ transform: `translate(${pt(J.pelvis)}) rotate(${r2(J.leanDeg)})` }) })
-  const hair = hairArt(v.hair)
+  const hair = dressedHair(v)
   nodes.push({ key: 'head', tag: 'g', layer: 'back', fixed: '', inner: `${hair.back}<circle r="1" fill="${v.skin}"/><g data-h="face">${humanFaceArt(v, face)}</g>${hair.front}`,
     dyn: J => ({ transform: `translate(${pt(J.head)}) rotate(${r2(J.headDeg)}) scale(${sk.headR})` }) })
   arm('F')
@@ -439,7 +456,7 @@ export function humanFigure(v: HumanSpec, pose?: HumanPose, face?: HumanFace) {
 }
 /** Only the head, around 0 0 with radius 1 (avatars). */
 export function humanHead(v: HumanSpec, face?: HumanFace) {
-  const hair = hairArt(v.hair)
+  const hair = dressedHair(v)
   return `${hair.back}<circle r="1" fill="${v.skin}"/>${humanFaceArt(v, face)}${hair.front}`
 }
 
@@ -713,14 +730,15 @@ export function humanArtSet(breedId: string): Record<ChickenSlot, ChickenArtVari
   return b ? { comb: NO_PART, face: NO_PART, beak: NO_PART, wattle: NO_PART, neck: NO_PART, torso: NO_PART, wing: NO_PART, tail: NO_PART, legs: NO_PART, ...b.parts } : null
 }
 /** The frame (an SVG viewBox) of a person standing: the whole figure, or one of its parts (the Vestiário's thumbnails). */
-export function humanView(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, slot?: ChickenSlot) {
+export function humanView(v: Pick<HumanSpec, 'skel' | 'zombiePose' | 'outfit'>, slot?: ChickenSlot) {
   const sk = HUMAN_SKEL[v.skel], J = humanSolve(sk, humanIdle(v, 0)), top = humanHeight(sk)
   const box = (cx: number, cy: number, w: number, h = w) => [cx - w / 2, cy - h / 2, w, h].map(r2).join(' ')
   if (slot === 'comb' || slot === 'face') return box(J.head[0], J.head[1] - (slot === 'comb' ? sk.headR * 0.25 : 0), sk.headR * (slot === 'comb' ? 3.1 : 2.4))
   if (slot === 'torso') return box((J.pelvis[0] + J.neck[0]) / 2, (J.pelvis[1] + J.neck[1]) / 2 + sk.torso * 0.15, sk.torso * 1.75)
   if (slot === 'wing') return box((J.shoulderF[0] + J.wristF[0]) / 2, (J.shoulderF[1] + J.wristF[1]) / 2, (sk.upper + sk.fore) * 1.3)
   if (slot === 'legs') return box(J.pelvis[0], J.pelvis[1] / 2, sk.hip * 1.25)
-  return `${r2(J.pelvis[0] - 100)} ${r2(-top - 22)} 200 ${r2(top + 40)}`
+  const extra = v.outfit?.hat ? sk.headR * 1.35 : 0
+  return `${r2(J.pelvis[0] - 100)} ${r2(-top - 22 - extra)} 200 ${r2(top + 40 + extra)}`
 }
 
 // ---------- tuning: what the Vestiário's Humanoide editor changes (admin) ----------

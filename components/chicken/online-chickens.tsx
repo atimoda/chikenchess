@@ -14,7 +14,7 @@ import { PLAYER_COLORS } from "@/lib/chicken/lobby"
 import { angleByte, byteAngle, stateByte, stateName } from "@/lib/chicken/net-protocol"
 import { PORTAL_TRANSITION_MS } from "@/lib/chicken/portal"
 import { getNetState, hideRemoteChick, netCan, remoteChicken, remoteChicks, sendNetChicks, sendOwnChickens, subscribeNet, type NetPlayer } from "@/lib/chicken/online-room"
-import { CHICK_STYLES, chickArt, playerChickStyle } from "@/lib/chicken/chick-art"
+import { CHICK_STYLES, chickArt, playerChickArt } from "@/lib/chicken/chick-art"
 import { chickAt, chickNumber, chickStyleOf, exportChicks } from "@/lib/chicken/net-chicks"
 import { netIdFor } from "@/lib/pigchicken/net-world"
 import { TAKE_WAIT } from "@/lib/pigchicken/net-souls"
@@ -274,7 +274,7 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
         const dress = small ? "mine" : r.baby ? `baby:${r.baby.skin ?? ""}` : ""
         if (dress !== r.dress) {
           r.dress = dress
-          if (small) { r.engine.setSpecies("chick"); r.engine.setArt(chickArt(playerChickStyle(r.color))) }
+          if (small) { r.engine.setSpecies("chick"); r.engine.setArt(playerChickArt(r.color)) }
           else if (r.baby && r.look) { r.engine.setSpecies("chick"); r.engine.setArt(babyArt(r.look, r.baby.skin)) }
           else { r.engine.setSpecies(undefined); r.engine.setArt(null) }
         }

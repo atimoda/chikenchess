@@ -901,7 +901,7 @@ function PowerFields({ el, power, onChange, linking = false, onLinking, backdrop
 function LayersPanel({ el, onChange, onClose }: { el: LayoutElement; onChange: (el: LayoutElement) => void; onClose: () => void }) {
   const tr = useT()
   return (
-    <FloatingPanel id="patio-layers" overDock aria-label={tr("Camada e colisões")} initial={vw => ({ x: Math.max(12, vw - 312), y: 64, w: 300, h: 470 })} minW={240} minH={200} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+    <FloatingPanel data-pad-game id="patio-layers" overDock aria-label={tr("Camada e colisões")} initial={vw => ({ x: Math.max(12, vw - 312), y: 64, w: 300, h: 470 })} minW={240} minH={200} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
       <div data-drag-handle className="mb-2.5 flex shrink-0 items-center gap-2">
         <h2 className="flex-1 text-sm text-white">{tr("Camada · {label}", { label: elementLabel(el) })}</h2>
         <button type="button" aria-label={tr("Fechar")} onClick={onClose} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
@@ -951,7 +951,7 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
   const endSlider = () => { sliderGesture.current++ }
   const bounce = el.params.trampoline
   return (
-    <FloatingPanel id="patio-edit" inert={suspended} overDock aria-label={tr("Editar elemento")} initial={vw => ({ x: Math.max(12, vw - 352), y: 64, w: 340, h: 380 })} minW={260} minH={200} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+    <FloatingPanel data-pad-game id="patio-edit" inert={suspended} overDock aria-label={tr("Editar elemento")} initial={vw => ({ x: Math.max(12, vw - 352), y: 64, w: 340, h: 380 })} minW={260} minH={200} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
       <div data-drag-handle className="mb-2.5 flex shrink-0 items-center gap-2">
         <h2 className="flex-1 text-sm text-white">{tr("Editar · {label}", { label: elementLabel(el) })}</h2>
         {onDelete && el.kind !== "entry" && !el.locked && <button type="button" aria-label={tr("Excluir")} title={tr("Excluir (Del)")} onClick={onDelete} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 hover:border-red-400 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>}
@@ -1957,7 +1957,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
     <>
       {docked
         ? <EditorDock aria-label={tr("Elementos do Pátio")} className="font-mono text-xs">{body}</EditorDock>
-        : <FloatingPanel id="patio-palette" aria-label={tr("Elementos do Pátio")} initial={(vw, vh) => ({ x: 12, y: 64, w: Math.min(260, vw - 24), h: vw < 640 ? Math.min(300, vh * 0.38) : Math.min(560, vh - 80) })} minW={180} minH={140} className={cn("rounded-xl border border-[#ffd166]/40 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]", hidden && "hidden", draggingScenery && "pointer-events-none opacity-0")}>{body}</FloatingPanel>}
+        : <FloatingPanel data-pad-game id="patio-palette" aria-label={tr("Elementos do Pátio")} initial={(vw, vh) => ({ x: 12, y: 64, w: Math.min(260, vw - 24), h: vw < 640 ? Math.min(300, vh * 0.38) : Math.min(560, vh - 80) })} minW={180} minH={140} className={cn("rounded-xl border border-[#ffd166]/40 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]", hidden && "hidden", draggingScenery && "pointer-events-none opacity-0")}>{body}</FloatingPanel>}
       {/* what is being dragged, at its real size in the world */}
       {drag && into && <InsertHint chest={into} entry={drag.entry} x={drag.x} y={drag.y} />}
       {drag?.entry.kit && <KitGhost kit={drag.entry.kit} x={drag.x} y={drag.y} />}
@@ -1996,7 +1996,7 @@ function SceneZonePanel({ scene, zones, onChange, onReset, onClose }: { scene: n
   // the fields start over only on Voltar ao padrão (not on the first edit, which would lose what is being typed)
   const [resets, setResets] = useState(0)
   return (
-    <FloatingPanel id="patio-scene-zone" overDock aria-label={tr("Zona da cena {v}", { v: scene + 1 })} initial={vw => ({ x: Math.max(12, vw - 352), y: 64, w: 340, h: 560 })} minW={260} minH={220} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+    <FloatingPanel data-pad-game id="patio-scene-zone" overDock aria-label={tr("Zona da cena {v}", { v: scene + 1 })} initial={vw => ({ x: Math.max(12, vw - 352), y: 64, w: 340, h: 560 })} minW={260} minH={220} bodyClassName="gap-field p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" className="rounded-xl border border-primary/30 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
       <div data-drag-handle className="mb-2.5 flex items-center gap-2">
         <h2 className="flex-1 text-sm text-white">{tr("Zona da cena")} {scene + 1}</h2>
         <button type="button" className={TOOL} onClick={onClose} title={tr("Fechar")} aria-label={tr("Fechar")}><X className="h-4 w-4" /></button>

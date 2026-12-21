@@ -308,7 +308,7 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
     {onMinimize && <WidgetMinimizeAnchor name="Mixer" minimized={minimized} onToggle={onMinimize} isOn={isOn} portalized={togglePortalized} />}
     <div ref={effectiveHandleRef} className="absolute inset-x-0 top-0 h-8 z-60" />
     <WidgetTitleStrip dimmed={!isOn}>MIXER</WidgetTitleStrip>
-    {!minimized && <div className={cn("relative z-50 w-full flex-1 min-h-0 overflow-hidden px-2.5 pb-3 pt-1", !isOn && "opacity-50 grayscale")}
+    {!minimized && <div className={cn("relative z-50 w-full flex-1 min-h-0 overflow-hidden px-2.5 pb-3 pt-1", !isOn && "grayscale [&>div]:opacity-50 [&>fieldset:first-of-type]:opacity-50")}
       style={{ "--city-neon": cityColor } as React.CSSProperties}>
       <div className="mt-1">
         <GlobalPlaybackControls effects={effects} monitor={monitor} onEffectChange={onEffectChange} isOn={isOn} cityColor={cityColor} />
@@ -328,7 +328,7 @@ export const MixerWidget = forwardRef<HTMLDivElement, MixerWidgetProps>(({
       {showCrossfader && (
         <fieldset disabled={!isOn} aria-label={t("Crossfader de equipe")} className="mt-4 min-w-0 px-0.5">
           <legend className="sr-only">{t("Crossfader de equipe")}</legend>
-          <div className={cn("relative mx-auto mb-1 h-3 w-full font-mono font-bold tracking-wide text-muted-foreground", compactLayout ? "text-[8px]" : "text-[9px]")}>
+          <div className={cn("relative mx-auto mb-1 h-3 w-full font-mono font-bold tracking-wide text-muted-foreground", !isOn && "opacity-50", compactLayout ? "text-[8px]" : "text-[9px]")}>
             <span className="absolute top-0 left-1/2 -translate-x-1/2 text-foreground/70">CROSSFADER</span>
           </div>
           <CrossfaderControl

@@ -287,7 +287,7 @@ export function GameBoardChanceBar({
   evaluating: boolean
   dimmed: boolean
   orientation?: "white" | "black"
-  variant?: "board" | "crossfader"
+  variant?: "board" | "crossfader" | "horizontal-crossfader"
 }) {
   const t = useT()
   const whitePercent = score === null ? 50 : mate !== null
@@ -295,15 +295,17 @@ export function GameBoardChanceBar({
     : 50 + 50 * score / (Math.abs(score) + 300)
 
   const isWhiteAtBottom = orientation === "white"
-  const inCrossfader = variant === "crossfader"
+  const horizontal = variant === "horizontal-crossfader"
+  const inCrossfader = variant !== "board"
 
   return (
     <div
       role="img"
       aria-label={t('Avaliação da posição: {value}', { value: evaluationError ? t('indisponível') : score === null ? t('em análise') : formatEvaluation(score, mate) })}
       className={cn(
-        "absolute inset-y-0 w-[2px] pointer-events-none select-none transition-opacity duration-1000 bg-zinc-800",
-        inCrossfader && "left-1/2 -translate-x-1/2 z-20",
+        "absolute pointer-events-none select-none transition-opacity duration-1000 bg-zinc-800",
+        horizontal ? "inset-x-0 top-1/2 -translate-y-1/2 h-[2px] z-20" : "inset-y-0 w-[2px]",
+        variant === "crossfader" && "left-1/2 -translate-x-1/2 z-20",
         visible ? (dimmed ? "opacity-25" : "opacity-100") : "opacity-0"
       )}
       style={inCrossfader ? undefined : {
@@ -314,16 +316,16 @@ export function GameBoardChanceBar({
     >
       <div
         className={cn(
-          "absolute inset-x-0 bg-white ease-in-out",
-          isWhiteAtBottom ? "bottom-0" : "top-0",
-          score === null ? "transition-none" : "transition-[height] duration-1000"
+          "absolute bg-white ease-in-out",
+          horizontal
+            ? cn("inset-y-0", isWhiteAtBottom ? "right-0" : "left-0")
+            : cn("inset-x-0", isWhiteAtBottom ? "bottom-0" : "top-0"),
+          score === null ? "transition-none" : "transition-[width,height] duration-1000"
         )}
-        style={{
-          height: `${whitePercent}%`,
-        }}
+        style={{ [horizontal ? "width" : "height"]: `${whitePercent}%` }}
       />
       {evaluating && (
-        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 pointer-events-none">
+        <div className={cn("absolute -top-3.5 pointer-events-none", horizontal ? "left-0" : "left-1/2 -translate-x-1/2")}>
           <Loader2 className="h-2 w-2 animate-spin text-white" />
         </div>
       )}
@@ -431,7 +433,7 @@ export function GameActionCostHint({ visible, amount }: { visible: boolean; amou
 /** Keep the campaign action groups in their shared board-width row. */
 /** The buttons mode of the powers. `move`: dragging the row's empty background moves it, like the cards' hand. */
 export function GameActionRow({ visible, children, rowRef, move }: { visible: boolean; children: React.ReactNode; rowRef?: React.Ref<HTMLDivElement>; move?: { translate: string; moving: boolean; onPointerDown: (event: React.PointerEvent<HTMLElement>) => void } }) {
-  return <div ref={rowRef} data-movable={move && visible ? "true" : undefined}
+  return <div ref={rowRef} data-pad-zone="hand" data-movable={move && visible ? "true" : undefined}
     className={cn("relative z-50 mb-2 sm:mb-4 grid w-[var(--game-board-width)] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 sm:gap-2 transition-opacity duration-1000 pointer-events-none max-[360px]:grid-cols-2 max-[360px]:[&>div:nth-child(2)]:col-span-2 max-[360px]:[&>div:nth-child(2)]:order-3", visible ? "opacity-100" : "opacity-0", move && visible && "pointer-events-auto cursor-grab touch-none", move?.moving && "cursor-grabbing")}
     onPointerDown={move ? event => {
       // Only the background: the buttons keep their own clicks.

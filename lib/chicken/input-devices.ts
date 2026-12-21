@@ -4,6 +4,7 @@
 import { msg, t as tr } from '../i18n'
 import { CHICKEN_ACTIONS, type ChickenAction, type ChickenControls } from './controls'
 import { magnetVector } from './analog-magnet'
+import { padForGame } from '../ui-pad-nav'
 
 export type InputDeviceId = 'kb1' | 'kb2' | 'mouse' | 'touch' | `pad${number}`
 
@@ -64,14 +65,15 @@ export function allKeyTokens(c: ChickenControls, devices: readonly InputDeviceId
   return out
 }
 
+// (a gamepad driving the interface, lib/ui-pad-nav.ts, gives the game nothing: the chicken stands still)
 function gamepadAt(index: number) {
   const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []
   const gp = pads[index]
-  return gp && gp.connected ? gp : null
+  return gp && gp.connected ? padForGame(gp) : null
 }
 function firstGamepad() {
   const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []
-  return Array.from(pads).find(g => g && g.connected) ?? null
+  return padForGame(Array.from(pads).find(g => g && g.connected) ?? null)
 }
 
 // connected gamepads, by their index (the browser only lists one after its first button press)
@@ -80,7 +82,7 @@ export function connectedPads(): InputDeviceId[] {
   return Array.from(pads).flatMap((g, i) => (g && g.connected ? [`pad${i}` as InputDeviceId] : []))
 }
 
-function tokensOf(gp: Gamepad | null, deadzone: number, on: Set<string>, movementMagnet: number) {
+function tokensOf(gp: Pick<Gamepad, 'buttons' | 'axes'> | null, deadzone: number, on: Set<string>, movementMagnet: number) {
   if (!gp) return
   gp.buttons.forEach((b, i) => { if (b && (b.pressed || b.value > 0.3)) on.add(`Pad:b${i}`) })
   const snapped = magnetVector({ x: gp.axes[0] ?? 0, y: gp.axes[1] ?? 0 }, movementMagnet)

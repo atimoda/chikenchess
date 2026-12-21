@@ -123,6 +123,7 @@ import {
   LOBBY_MAX, PLAYER_COLORS, activeBot, addBotPlayer, addLocalPlayer, cycleBot, cycleBotLevel, adoptDevices, assignDevice, createLobby, firstLocal, loadEntryMode, loadLobby, localPlayers, removePlayer,
   renameLocalPlayer, saveLobby, setEditor, setPlayerLook, type BotMode, type LobbyMode, type LobbyPlayer, type LobbyResult, type LobbyState,
 } from "@/lib/chicken/lobby"
+import { ACCESSORY_LABEL, ACCESSORY_SLOTS, accessoriesOf } from "@/lib/chicken/accessories"
 import type { ChickenLook } from "@/lib/chicken/look-art"
 import { LobbySwitcher, LocalChickens, PlayersPanel, lookForNewPlayer, useInputDevices, type LobbyPanelTab } from "./players-panel"
 
@@ -805,7 +806,7 @@ export function ChickenPatio() {
   useEffect(() => {
     const next = normalizeChickenConfig(deepOver(chickenBase, tuningLocked() ? undefined : localTuning("chicken")))
     const picked = takePickedLook()
-    if (picked) { next.look = picked; keepLocalTuning("chicken", chickenBase, next) }
+    if (picked) { next.look = { ...picked, ...accessoriesOf(next.look) }; keepLocalTuning("chicken", chickenBase, next) }
     setDraft(next)
   }, [chickenBase, tuningVersion])
 
@@ -1146,7 +1147,7 @@ export function ChickenPatio() {
       {/* the header's strip, behind the world: a press between its buttons is not a shot. The buttons themselves are
           in front of everything the world draws over the characters (front elements, the Grade de blocos' faces) */}
       <div aria-hidden="true" data-chicken-ignore className={cn("absolute inset-x-0 top-0 z-[120] h-14", !dock.top && "mobile:h-11")} style={headerTop} />
-      <header className={cn("pointer-events-none @container absolute inset-x-0 top-0 z-[206] flex items-center gap-(--header-gap) bg-transparent px-4 py-2.5 [--header-gap:0.5rem] mobile:p-1 mobile:[--header-gap:0.25rem] [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] [&>*]:pointer-events-auto", dock.top > 0 && "h-14 bg-[#05060c]")} style={{ "--city-neon": "var(--primary)", ...headerTop } as React.CSSProperties}>
+      <header data-pad-zone="header" className={cn("pointer-events-none @container absolute inset-x-0 top-0 z-[206] flex items-center gap-(--header-gap) bg-transparent px-4 py-2.5 [--header-gap:0.5rem] mobile:p-1 mobile:[--header-gap:0.25rem] [text-shadow:0_1px_3px_rgba(0,0,0,0.85)] [&>*]:pointer-events-auto", dock.top > 0 && "h-14 bg-[#05060c]")} style={{ "--city-neon": "var(--primary)", ...headerTop } as React.CSSProperties}>
         {/* on a phone or tablet (the mobile variant) the buttons are 4px apart, and 4px from the screen's edges */}
         {/* on a wide screen (the header's own width, so the docked Modo editor counts) two groups: left (Globo, Lobby,
             Playgrounds, Salvar, Editar, título) and right (Chat, Catálogo to Tela cheia) */}
@@ -1459,7 +1460,10 @@ const paramLabel = (k: string) => isClassBool(k) && PARAM_GROUP[k] ? `${tr(PARAM
 function chickenChangeLabel([part, a, b, c, d]: string[]) {
   if (part === "params") return paramLabel(a)
   if (part === "classes") return `${tr(CLASS_NAME[a as ClassId] ?? a)} › ${isClassCount(b) || isClassBool(b) ? paramLabel(b) : tr("{label} (fator)", { label: paramLabel(c) })}`
-  if (part === "look") return `${tr("Visual")} › ${a}`
+  if (part === "look") {
+    const slot = ACCESSORY_SLOTS.find(key => key === a)
+    return `${tr("Visual")} › ${slot ? tr(ACCESSORY_LABEL[slot]) : a}`
+  }
   if (part === "enemyVisuals") return `${tr("Inimigos")} › ${tr(ENEMY_VISUALS[a as keyof typeof ENEMY_VISUALS].label)}`
   if (part === "lookUp") {
     const field = b === "angle" ? tr("Ângulo") : tr("Eixo") + " " + b.toUpperCase()

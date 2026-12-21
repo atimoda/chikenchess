@@ -73,7 +73,7 @@ interface GlobeProps {
   pressedPopupState: { id: string } | null
   enteringCityId: string | null
   setEnteringCityId: (id: string | null) => void
-  zoomRef?: React.MutableRefObject<{ zoomIn: () => void, zoomOut: () => void, resetZoom: () => void, zoomToPercent: (percent: number) => void, centerCity: (city: CityData) => void } | null>
+  zoomRef?: React.MutableRefObject<{ zoomIn: () => void, zoomOut: () => void, resetZoom: () => void, zoomToPercent: (percent: number) => void, centerCity: (city: CityData) => void, rotateBy?: (yaw: number, pitch: number) => void } | null>
   onZoomChange?: (zoom: number) => void
   onIntroZoomScaleChange?: (scale: number) => void
   focusedCityId?: string | null
@@ -1142,6 +1142,20 @@ const GlobeContent = ({
                 setTargetCameraPos(basePos.normalize().multiplyScalar(500 / percent))
             },
             centerCity,
+            // the gamepad's right stick (components/pad-nav.tsx): the camera goes round the globe, `yaw` to the right
+            // and `pitch` down (radians; the rotation is as if dragged, so it stops the idle spin like a drag)
+            rotateBy: (yaw: number, pitch: number) => {
+                if (!camera) return
+                const up = camera.up.clone().normalize()
+                const right = new Vector3().crossVectors(up, camera.position).normalize()
+                camera.position.applyAxisAngle(up, yaw)
+                right.applyAxisAngle(up, yaw)
+                camera.position.applyAxisAngle(right, pitch)
+                camera.up.applyAxisAngle(right, pitch).normalize()
+                camera.lookAt(0, 0, 0)
+                setTargetCameraPos(null)
+                handleInteraction()
+            },
         }
     }
   }, [camera, zoomRef, targetCameraPos])

@@ -1,4 +1,4 @@
-# Raças de galinha do Vestiário
+# Raças de galinha e acessórios do Vestiário
 
 Comportamento atual (19/12, v2.35.0). Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local.
 
@@ -28,6 +28,13 @@ Treze raças/skins da classe Galinha (nomes de exibição renomeados em 18/12; o
 - A prévia, o avatar e a galinha em jogo acompanham a escolha. **Desfazer** restaura o visual salvo. Para o primeiro jogador, a escolha entra no rascunho da configuração central e o admin pode gravá-la com **Salvar no game** em Personagem. Os demais jogadores locais têm visual próprio.
 - As skins usam o esqueleto e as coordenadas da Caipira. Mudam as cores das pernas e dos olhos, mas mantêm as animações, o ponto da boca e o movimento das asas da Chi. Cada peça das skins artísticas (`chi-skins.ts`) inclui os próprios degradês e recortes, funcionando sozinha em miniaturas, avatares e combinações.
 - A Caipira, a Chisograph, a Chi Tech, a Chiridescense, a Chy Gradients, a Asian Chic e a Chigzhel vêm liberadas. As demais aparecem esmaecidas, com o cadeado; as de raridade até Épica são compradas na loja (ver [Loja do Vestiário](#loja-do-vestiário)) e as Lendárias virão de missões e conquistas (por enquanto só se testam no Vestiário).
+
+## Acessórios
+
+- Em **Vestiário → Acessórios**, cada jogador local pode combinar um dos oito chapéus, um dos sete óculos e um dos cinco calçados. Clique para vestir ou substituir a peça daquela seção. Clique outra vez na selecionada para tirá-la. As peças são livres e só mudam o visual. A mão, a bicada, o inventário, as colisões e as habilidades continuam iguais.
+- A prévia e o personagem mudam juntos. As escolhas fazem parte do visual, inclusive no online e nos demais modos. Trocar de raça no Vestiário ou entrar pelo portal conserva as escolhas explícitas. Kids podem trocar acessórios sem crescer. **Desfazer** recupera o visual salvo do primeiro jogador e **Reverter para o padrão** em Personagem também repõe os acessórios. Visuais antigos começam sem escolha extra.
+- Um chapéu cobre a crista ou o boné do cabelo. Escolher uma crista, cabelo ou chapéu em Cabeça tira o chapéu extra. A cartola e o monóculo de fábrica do [Pig capitalista](pig-banker.md) já aparecem selecionados no adulto. Trocar um deles substitui só aquela peça. Tirar o acessório também retira a peça equivalente do banqueiro. Escolher óculos em Cabeça do Pig tem prioridade sobre os óculos de Acessórios.
+- Chapéus e óculos seguem a cabeça, com encaixes próprios por espécie e idade. A sola acompanha o pé e o cano gira com a canela. A **bota de obra** e a **galocha** têm cano 25% mais alto em Chi, Ken e humanos, inclusive nos Kids dessas classes. O Pig e o leitão mantêm o cano original. O tamanho do personagem escala o conjunto inteiro.
 
 ## Cartões do Vestiário
 

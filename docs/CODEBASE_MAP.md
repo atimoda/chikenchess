@@ -16,6 +16,7 @@ Leia esta página para localizar a área; depois abra só o mapa da área e os m
 | Pátio: Grade de blocos e rodada do Campo minado (gangorra, bombas, Filhote) | [patio-mine-grid.md](codebase/patio-mine-grid.md) | `lib/pigchicken/mine-*.ts`, `components/pigchicken/mine-*.ts(x)` |
 | Pátio: layout, Modo editor e elementos inseridos (casas, chãos, árvores, Baú, Gongo, lousa, salvar/abrir) | [patio-editor.md](codebase/patio-editor.md) | `lib/pigchicken/layout*.ts`, `components/pigchicken/patio-editor.tsx` |
 | Símbolos de teclas, botões do gamepad e mouse (fonte PromptFont) no painel Controles e nas lousas | [mechanics/input-glyphs.md](mechanics/input-glyphs.md) | `lib/input-glyphs.ts`, `components/ui/input-glyph.tsx`, `lib/fonts/promptfont/`, `hooks/use-pad-style.ts` |
+| Navegação da interface pelo gamepad (todas as telas): foco espacial, Jogo/Interface, atributos `data-pad-*` | [mechanics/gamepad-ui.md](mechanics/gamepad-ui.md) | `lib/ui-pad-nav.ts` (puro), `components/pad-nav.tsx` (driver e `usePadEvents`) |
 | Idiomas: textos traduzidos (`t`, `msg`, `useT`), catálogos e seletor | [i18n.md](codebase/i18n.md) | `lib/i18n.ts`, `lib/locales/`, `scripts/i18n-build.mjs` |
 | Online 1v1, contas, backend Supabase, admin, páginas públicas, instalação e deploy | [online-and-site.md](codebase/online-and-site.md) | `components/online/`, `lib/online/`, `supabase/`, `app/` |
 

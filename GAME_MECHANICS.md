@@ -22,11 +22,12 @@
 | Galinha: point and click (andar, escalar, descer, parede) | [point-and-click.md](docs/mechanics/chicken/point-and-click.md) |
 | Galinha: paredes, teto, plataformas e fios por baixo, trocar lado, grab | [climbing.md](docs/mechanics/chicken/climbing.md) |
 | Galinha: controles, teclado, gamepad e Ajustes | [controls.md](docs/mechanics/chicken/controls.md) |
+| Navegação da interface pelo gamepad (Jogo/Interface, foco, binds de menu por tela) | [gamepad-ui.md](docs/mechanics/gamepad-ui.md) |
 | Símbolos de teclas, gamepad e mouse (PromptFont, marcas em lousas) | [input-glyphs.md](docs/mechanics/input-glyphs.md) |
 | Galinha: analógicos (zona morta, ímãs, caminhada lenta, mira) | [analog.md](docs/mechanics/chicken/analog.md) |
 | Galinha: controles de toque no celular | [touch.md](docs/mechanics/chicken/touch.md) |
 | Pintinhos: espécie, cores, bots que seguem, captura e online | [chicks.md](docs/mechanics/chicken/chicks.md) |
-| Raças de galinha do Vestiário | [breeds.md](docs/mechanics/chicken/breeds.md) |
+| Raças de galinha e acessórios universais do Vestiário | [breeds.md](docs/mechanics/chicken/breeds.md) |
 | Seleção de personagem no portal (Classe, Raça, Especialidade, Destreza) | [character-select.md](docs/mechanics/chicken/character-select.md) |
 | Personagens Pig e Ken: raças, estilos, painéis, limites do inventário | [characters.md](docs/mechanics/chicken/characters.md) |
 | Porco capitalista, roupas dos porcos e avatar de cabeça por classe | [pig-banker.md](docs/mechanics/chicken/pig-banker.md) |

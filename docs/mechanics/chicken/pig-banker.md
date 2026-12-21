@@ -30,6 +30,8 @@ Comportamento atual (10/12, v2.27.0). Vale no globo e em todos os modos do Páti
 - **Boca:** o ponto da boca (instrumentos de sopro, consumíveis) é o mesmo com e sem charuto.
 - **Kids:** virando filhote, começa no leitão rosa (`PIG_BABY` em `lib/chicken/baby.ts`).
 
+A cartola e o monóculo também estão nos [Acessórios universais](breeds.md#acessórios). Cada um ocupa um único lugar no desenho, mesmo no banqueiro.
+
 ## Vestiário com um porco ou uma raposa
 
 - A aba Penas chama-se **Braços e rabo**; as seções Asas e Cauda chamam-se **Braços** e **Rabo**. Com um porco, Crista, Barbela e Bico chamam-se **Chapéu**, **Óculos** e **Boca** (`BEAST_SLOT_LABEL`).
@@ -50,4 +52,4 @@ Comportamento atual (10/12, v2.27.0). Vale no globo e em todos os modos do Páti
 - Como Lendário, não está na [Loja do Vestiário](breeds.md#loja-do-vestiário): virá de missões e conquistas.
 - O relógio e a correntinha do monóculo não balançam (como a corrente das algemas, sem física).
 - O charuto não solta fumaça.
-- Chapéus, óculos e charuto para galinhas, raposas e humanos (a aba Acessórios continua “em breve”).
+- Charuto para outras classes.

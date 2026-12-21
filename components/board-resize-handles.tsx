@@ -29,6 +29,8 @@ export function BoardResizeHandles({ enabled, onStart, onResizeBy, onCancel, tar
     className={styles.handle}
     data-board-resize={corner}
     data-resize-target={target}
+    // (the gamepad goes past the corners: resizing stays with the mouse, the touch and the keyboard)
+    data-pad-skip
     aria-label={target === 'board' ? t('Redimensionar tabuleiro pelo canto {corner}', { corner: t(labels[corner]) }) : t('Redimensionar cartas pelo canto {corner}', { corner: t(labels[corner]) })}
     title={t(targets[target].title)}
     onPointerDown={event => onStart(event, corner)}

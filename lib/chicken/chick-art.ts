@@ -40,6 +40,11 @@ export const chickStyles = (kind: ChickStyleKind) => CHICK_STYLES.filter(s => s.
 // a chick in a player's colour: a Filhote of the Grade de blocos (lib/pigchicken/mine-round.ts), which nobody should
 // take for one of the chicks of a flock
 const mixHex = (hex: string, to: number, k: number) => `#${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + to * k).toString(16).padStart(2, '0')).join('')}`
+// Only transformed players inherit their wardrobe. Flock chicks share the bare art.
+export function playerChickArt(color: string | undefined): ChickenArtSet {
+  return { ...chickArt(playerChickStyle(color)), playerChick: true }
+}
+
 export function playerChickStyle(color: string | undefined): ChickStyle {
   if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return CHICK_STYLES[0]
   return { id: `filhote-${color}`, label: msg('Kids'), kind: 'colorido', down: color, belly: mixHex(color, 255, 0.4), back: mixHex(color, 0, 0.22), cheek: mixHex(color, 255, 0.55), beak: '#f2a13a', legs: '#ef9a40' }

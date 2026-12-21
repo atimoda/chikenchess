@@ -4,7 +4,8 @@
 // browser so the chicken starts with it right away; without it the defaults in params.ts apply.
 // The Pátio sets a preview (its unsaved draft) that the chickens on screen follow until it closes.
 import { t as tr } from '../i18n'
-import { LOOK_ART, type ChickenLook, type ChickenSlot } from './look-art'
+import { accessoriesOf } from './accessories'
+import { LOOK_ART, type ChickenLook } from './look-art'
 import { CHICKEN_CLUCKS, CHICKEN_PARAMS, SCALE_BASE, type ChickenParams } from './params'
 import { defaultClasses, normalizeClasses, type ClassesTuning } from './species'
 import { normalizeEnemyVisuals, type EnemyVisuals } from './enemy-visuals'
@@ -79,9 +80,10 @@ export function normalizeChickenConfig(raw: unknown): ChickenConfig {
   out.humanoid = normalizeHumanTuning(src.humanoid)
   out.enemyVisuals = normalizeEnemyVisuals(src.enemyVisuals)
   const look = src.look && typeof src.look === 'object' ? src.look : {}
-  for (const slot of Object.keys(out.look) as ChickenSlot[]) {
+  Object.assign(out.look, accessoriesOf(look))
+  for (const { id: slot } of LOOK_ART.SLOTS) {
     const v = look[slot]
-    if (typeof v === 'string' && LOOK_ART.art[slot][v]) out.look[slot] = v
+    if (typeof v === 'string' && Object.hasOwn(LOOK_ART.art[slot], v)) out.look[slot] = v
   }
   return out
 }

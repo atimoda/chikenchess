@@ -11,6 +11,7 @@
 // how each edge faces; with `data-chicken-hard` ("Objeto duro") they are all solid and its walls stop her.
 import { requestGameFrame, cancelGameFrame } from '../game-frame'
 import type { PeckPose } from '../pigchicken/peck'
+import { dressArt } from './accessories'
 import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
 import { speciesParams, type BirdSpecies } from './species'
 import { roleParams, type RoleShares } from './roles'
@@ -423,7 +424,6 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let tailSwing = 1
   // her mouth (rig units, in the head): every beak names its own, where a wind instrument's mouthpiece sits
   let mouthAt: { x: number; y: number } = CHICKEN_MOUTH
-  const lookArt = (look: ChickenLook) => Object.fromEntries(LOOK_ART.SLOTS.map(sl => [sl.id, LOOK_ART.art[sl.id][look[sl.id]] ?? Object.values(LOOK_ART.art[sl.id])[0]])) as ChickenArtSet
   let ownArt: ChickenArtSet | null = opts.art ?? null
   // the eye's middle in the head (rig units): every face may set its own
   let eyeAt = { x: 51, y: -192 }
@@ -462,7 +462,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let voice = ''
   function paintLook(look: ChickenLook) {
     voice = look.beak
-    const A = ownArt ?? lookArt(look)
+    const A = ownArt?.playerChick ? dressArt(ownArt, look, true) : ownArt ?? LOOK_ART.resolve(look)
     // a person's body: none of the chicken's parts is drawn (the parts a person has not, a beak, a tail, are another's)
     const person = humanSpec(A), wasHuman = !!human
     human = person
@@ -503,7 +503,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const nextSpecies: BirdSpecies | undefined = klass === 'porco' ? 'pig' : klass === 'raposa' ? 'fox' : klass === 'humano' && person ? 'human' : undefined
     // (a child as a Kid keeps a person's size: resize reads it)
     if (nextSpecies !== lookSpecies || wasHuman !== !!person) { lookSpecies = nextSpecies; if (paramsReady) { resize(); paintXray(xrayOn) } }
-    ;['sclera', 'pupil', 'lid'].forEach(n => { el[n].style.display = ownEyes ? 'none' : '' })
+    ;['sclera', 'pupil', 'lid'].forEach(n => { el[n].style.display = ownEyes || A.hideEye ? 'none' : '' })
     // legs drawn their own way: thicker strokes, a foot (hoof, paw) in place of the toes, each leg moved along the body
     ;([['wrapF', 'F', legs.front], ['wrapB', 'B', legs.back]] as const).forEach(([w, k, c]) => {
       const sh = legs.shape, n = k === 'F' ? 'Front' : 'Back'
@@ -511,10 +511,20 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       drums[0]?.setAttribute('stroke-width', String(sh?.thigh ?? 6)); drums[1]?.setAttribute('stroke-width', String(sh?.tib ?? 9))
       shanks[0]?.setAttribute('stroke-width', String(sh?.shin ?? 4.5))
       const toe = part('toe' + n)
+      const shoe = A.outfit?.shoes?.[k]
+      const shin = el['shin' + k]
+      shin.querySelector('[data-shaft]')?.remove()
+      shanks[0]?.setAttribute('stroke-linecap', shoe ? 'butt' : 'round')
       const own = toe.querySelector('[data-foot]')
       if (own) own.remove()
-      ;(shanks[1] as SVGElement | undefined)?.style.setProperty('display', sh?.foot ? 'none' : '')
-      if (sh?.foot && c) toe.insertAdjacentHTML('beforeend', `<g data-foot transform="translate(${PIV['toe' + k][0]} ${PIV['toe' + k][1]})">${sh.foot.replaceAll('FILL', c.shank)}</g>`)
+      ;(shanks[1] as SVGElement | undefined)?.style.setProperty('display', shoe || sh?.foot ? 'none' : '')
+      if (shoe) {
+        // The sole follows the toe. The shaft stays on the shin even when the toe curls.
+        const [x, y] = PIV['toe' + k]
+        const at = `translate(${x} ${y - FOOT_Y})`
+        toe.insertAdjacentHTML('beforebegin', `<g data-shaft transform="${at}">${shoe.shaft}</g>`)
+        toe.insertAdjacentHTML('beforeend', `<g data-foot transform="${at}">${shoe.foot}</g>`)
+      } else if (sh?.foot && c) toe.insertAdjacentHTML('beforeend', `<g data-foot transform="translate(${PIV['toe' + k][0]} ${PIV['toe' + k][1]})">${sh.foot.replaceAll('FILL', c.shank)}</g>`)
       legDx[k] = (k === 'F' ? sh?.dxFront : sh?.dxBack) ?? 0
     })
     const m = person ? undefined : A.beak.mouth
@@ -620,6 +630,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const tapped = (a: ChickenAction) => !bot && (keyBinds[a].some(t => pressed.has(t)) || (virtOk() && virtTapped.has(a)))
   const usedKey = (tok: string) => usedKeys.has(tok)
   const onKeyDown = (e: KeyboardEvent) => {
+    // (the keys the gamepad's interface navigation sends to a control, components/pad-nav.tsx, are not hers)
+    if (!e.isTrusted) return
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') shifts.add(e.code)
     ensureAudio()
     if (isChickenControlsListening() || isTextField(e.target) || (e.target as HTMLElement | null)?.closest?.('[role="dialog"], [role="alertdialog"]')) return
@@ -632,7 +644,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (!e.repeat) { pressed.add(tok); gameTaps.add(tok) }
     held.add(tok)
   }
-  const onKeyUp = (e: KeyboardEvent) => { held.delete('Key:' + e.code); shifts.delete(e.code) }
+  const onKeyUp = (e: KeyboardEvent) => { if (!e.isTrusted) return; held.delete('Key:' + e.code); shifts.delete(e.code) }
   const onBlur = () => { goal = null; tap = null; cancelJumpPreparation(); pressed.clear(); virtTapped.clear(); held.clear(); shifts.clear(); Object.keys(virt).forEach(k => { virt[k as ChickenAction] = false }) }
   let pointer: { x: number; y: number } | null = null
   const onPointerMove = (e: PointerEvent) => { pointer = { x: e.clientX, y: stageY(e.clientY) }; moveDrag(e) }

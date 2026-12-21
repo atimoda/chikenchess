@@ -23,8 +23,9 @@ export interface CrossfaderControlProps {
   getFrequencyData?: (data: Uint8Array<ArrayBuffer>) => void
   compact?: boolean
   className?: string
-  /** Optional evaluation/chance bar drawn down the center, above the spectrogram/track and behind the Play/Pause thumb. */
+  /** Evaluation stripe between the track and the Play/Pause thumb. */
   chanceBar?: ReactNode
+  turnStatus?: ReactNode
 }
 
 export function CrossfaderControl({
@@ -42,8 +43,10 @@ export function CrossfaderControl({
   compact = false,
   className,
   chanceBar,
+  turnStatus,
 }: CrossfaderControlProps) {
   const isVertical = orientation === "vertical"
+  const portrait = !isVertical && compact
   const [isDragging, setIsDragging] = useState(false)
   const [isThumbDragging, setIsThumbDragging] = useState(false)
   const isDraggingRef = useRef(false)
@@ -118,7 +121,7 @@ export function CrossfaderControl({
         "relative",
         isVertical
           ? cn("h-full w-full", styles.crossfaderVertical, compact && styles.crossfaderVerticalCompact)
-          : cn("mx-auto h-14 w-[calc(100%-20px)]", styles.crossfader),
+          : cn(styles.crossfader, portrait ? cn("h-9 w-full", styles.crossfaderPortrait) : "mx-auto h-14 w-[calc(100%-20px)]"),
         isDragging && styles.isDragging,
         isDragging && "is-dragging",
         className,
@@ -138,7 +141,8 @@ export function CrossfaderControl({
       {spectrogramMode === "crossfader" && (
         <div
           className={cn(
-            "pointer-events-none absolute inset-0 z-0 flex overflow-hidden rounded opacity-75",
+            "pointer-events-none absolute inset-0 z-0 flex overflow-hidden rounded",
+            isOn ? "opacity-75" : "opacity-30",
             isVertical && "flex-col",
           )}
         >
@@ -173,6 +177,7 @@ export function CrossfaderControl({
           aria-hidden="true"
           className={cn(
             "pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center justify-between",
+            !isOn && "opacity-40",
             compact ? "inset-y-[13px]" : "inset-y-[14px]",
           )}
         >
@@ -191,14 +196,14 @@ export function CrossfaderControl({
           ))}
         </div>
       ) : (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex h-10 -translate-y-1/2 items-center justify-between">
+        <div aria-hidden="true" className={cn("pointer-events-none absolute top-1/2 z-10 flex h-10 -translate-y-1/2 items-center justify-between", portrait ? "inset-x-4" : "inset-x-0", !isOn && "opacity-40")}>
           {Array.from({ length: 9 }, (_, index) => (
             <span key={index} className={cn("w-px bg-white/35", index === 4 ? "h-9" : index % 2 === 0 ? "h-6" : "h-4")} />
           ))}
         </div>
       )}
 
-      {isVertical && chanceBar}
+      {chanceBar}
 
       <Slider
         aria-label="Crossfader"
@@ -215,7 +220,7 @@ export function CrossfaderControl({
           const pos = isVertical ? -value : value
           onCrossfaderChange(Math.abs(pos) < 0.04 ? 0 : pos)
         }}
-        thumbOffset={isVertical ? 0 : 15}
+        thumbOffset={isVertical || portrait ? 0 : 15}
         thumbChildren={
           !isThumbDragging && (
             isPlaying ? (
@@ -228,11 +233,28 @@ export function CrossfaderControl({
         className={cn(
           "absolute [&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-thumb]]:hover:ring-0",
           isVertical
-            ? "inset-y-0 left-1/2 -translate-x-1/2 px-2 [&_[data-slot=slider-track]]:cursor-ns-resize"
-            : "inset-x-0 top-1/2 z-20 -translate-y-1/2 py-2 [&_[data-slot=slider-track]]:cursor-ew-resize",
+            ? "inset-y-0 inset-x-0 mx-auto w-fit px-2 [&_[data-slot=slider-track]]:cursor-ns-resize"
+            : cn("inset-x-0 py-2 [&_[data-slot=slider-track]]:cursor-ew-resize", portrait ? "inset-y-0 h-full" : "top-1/2 z-20 -translate-y-1/2"),
         )}
         style={{ "--city-neon": cityColor } as React.CSSProperties}
       />
+      {turnStatus && (
+        // Mirror the thumb's travel inside the track, keeping the live region outside role=slider.
+        <div className={cn("pointer-events-none absolute z-40", isVertical ? (compact ? "inset-y-[13px]" : "inset-y-[14px]") : "inset-x-4", isVertical ? "left-1/2" : "top-1/2")}>
+          <div
+            className={cn(
+              "absolute -translate-x-1/2 -translate-y-1/2",
+              isVertical ? "w-[60px] h-7" : "w-32 h-8",
+              !isDragging && "transition-[left,top] duration-300 ease-in-out",
+            )}
+            style={isVertical
+              ? { top: `${(1 + crossfader) * 50}%` }
+              : { left: `clamp(48px, ${(1 + crossfader) * 50}%, 100% - 48px)` }}
+          >
+            {turnStatus}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -252,6 +274,8 @@ export interface BoardCrossfaderProps {
   chancePosition?: ChancePosition
   isMobile?: boolean
   side?: "left" | "right"
+  aboveBoard?: boolean
+  turnStatus?: ReactNode
   chanceBar?: ReactNode
 }
 
@@ -270,6 +294,8 @@ export function BoardCrossfader({
   chancePosition = "board",
   isMobile = false,
   side = "left",
+  aboveBoard = false,
+  turnStatus,
   chanceBar,
 }: BoardCrossfaderProps) {
   const offset = isMobile
@@ -279,23 +305,24 @@ export function BoardCrossfader({
   return (
     <div
       data-board-crossfader
-      data-board-crossfader-side={side}
+      data-board-crossfader-side={aboveBoard ? "top" : side}
       className={cn(
-        "absolute inset-y-0 z-30 select-none transition-opacity duration-1000",
-        isMobile ? "w-9" : "w-11",
+        "absolute z-30 select-none transition-opacity duration-1000",
+        aboveBoard ? "inset-x-0 bottom-full mb-5 h-9" : cn("inset-y-0", isMobile ? "w-9" : "w-11"),
         !visible
           ? "opacity-0 pointer-events-none"
           : isOn
             ? "opacity-100 pointer-events-auto"
-            : "opacity-40 grayscale pointer-events-none",
+            : "pointer-events-none",
       )}
-      style={side === "right" ? { left: offset } : { right: offset }}
+      style={aboveBoard ? undefined : side === "right" ? { left: offset } : { right: offset }}
       onPointerDown={e => e.stopPropagation()}
       onClick={e => e.stopPropagation()}
     >
       <CrossfaderControl
-        orientation="vertical"
-        compact={isMobile}
+        orientation={aboveBoard ? "horizontal" : "vertical"}
+        compact={isMobile || aboveBoard}
+        turnStatus={turnStatus}
         crossfader={crossfader}
         onCrossfaderChange={onCrossfaderChange}
         topColor={topColor}

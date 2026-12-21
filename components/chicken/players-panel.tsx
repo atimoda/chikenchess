@@ -317,6 +317,7 @@ export function PlayersPanel({ tab, onTab, lobby, link, seats, connecting, onPub
         <div role="tabpanel" aria-labelledby="patio-hub-tab-vestiario" className="flex min-h-0 flex-1 flex-col">
           <ChickenVestiarioBody
             key={vest.key}
+            primary={vest.key === "me"}
             look={vest.look}
             savedLook={vest.savedLook}
             onChange={vest.onChange}

@@ -18,6 +18,7 @@ import { isBaseRace, raceDex } from "@/lib/chicken/race-dex"
 import { refreshGameDefaults } from "@/lib/game-defaults"
 import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
+import { isPadFocus, usePadEvents } from "@/components/pad-nav"
 
 const ICONS: Record<string, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {
   wind: TrumpetIcon, strings: Guitar, keys: KeysIcon, percussion: Drum,
@@ -53,12 +54,12 @@ function Diamond({ border, inside, lit, clip = DIAMOND, children }: { border: st
   return (
     <>
       {lit && (
-        <span aria-hidden="true" className="pointer-events-none absolute -inset-[6px] opacity-0 blur-[5px] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+        <span aria-hidden="true" className="pointer-events-none absolute -inset-[6px] opacity-0 blur-[5px] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[pad-focus]:opacity-100">
           <span className="absolute inset-[6px] overflow-hidden" style={{ clipPath: clip }}>{sweep}</span>
         </span>
       )}
       <span className="absolute inset-0 overflow-hidden" style={{ clipPath: clip, background: border }}>
-        {lit && <span className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">{sweep}</span>}
+        {lit && <span className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[pad-focus]:opacity-100">{sweep}</span>}
       </span>
       <span className="absolute inset-[3px] overflow-hidden" style={{ clipPath: clip, background: inside }}>{children}</span>
     </>
@@ -67,8 +68,9 @@ function Diamond({ border, inside, lit, clip = DIAMOND, children }: { border: st
 
 // a tile: a diamond with the character in it; locked characters are grey (a click on one is the caller's: it says
 // no). `onHover`: a mouse came in (true) or left (false); the name shows in the selection's title, not as a tooltip
-// `near`: not picked, but a race of its own is (a class tile while another race of the class is picked)
-function Tile({ on, near = false, locked, label, onPick, onHover, children }: { on: boolean; near?: boolean; locked: boolean; label: string; onPick: () => void; onHover?: (over: boolean) => void; children: React.ReactNode }) {
+// `near`: not picked, but a race of its own is (a class tile while another race of the class is picked). The gamepad's
+// focus shows what the hover shows (components/pad-nav.tsx); `first`: where its focus starts
+function Tile({ on, near = false, locked, label, first = false, onPick, onHover, children }: { on: boolean; near?: boolean; locked: boolean; label: string; first?: boolean; onPick: () => void; onHover?: (over: boolean) => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
@@ -78,6 +80,10 @@ function Tile({ on, near = false, locked, label, onPick, onHover, children }: { 
       onClick={onPick}
       onPointerEnter={e => { if (e.pointerType === "mouse") onHover?.(true) }}
       onPointerLeave={e => { if (e.pointerType === "mouse") onHover?.(false) }}
+      onFocus={e => { if (isPadFocus(e.currentTarget)) onHover?.(true) }}
+      onBlur={() => onHover?.(false)}
+      data-pad-ring="none"
+      data-pad-autofocus={first || undefined}
       className="group relative shrink-0 cursor-pointer outline-none"
       style={{ width: TILE, height: TILE, filter: on ? "drop-shadow(0 0 8px rgba(31,211,154,0.55))" : undefined }}
     >
@@ -148,6 +154,39 @@ function DexDiagram({ label, cats, shares, onChange, off = false }: { label: str
     onChange(setShare(g.base, g.i, shareAtDistance(px * Math.cos(a) + py * Math.sin(a), R0, R)))
   }
   const end = (e: React.PointerEvent) => { if (drag.current?.pointer === e.pointerId) { drag.current = null; setDragging(null) } }
+  // the gamepad (components/pad-nav.tsx): A grabs the focused category and A again lets go of it, B lets go with the
+  // shares it had back; while grabbed ↑/↓ give it 1% more or less, LT/RT 5%, and the left stick pulled toward the
+  // centre gives it more (away, less), the further it is pushed the faster; like a drag the others rescale from the
+  // shares at the grab
+  const groupRef = useRef<HTMLDivElement>(null)
+  const padGrab = useRef<{ i: number; base: number[]; value: number } | null>(null)
+  const padSet = (g: { i: number; base: number[]; value: number }, v: number) => { g.value = Math.max(0, Math.min(DEX_MAX, v)); onChange(setShare(g.base, g.i, Math.round(g.value))) }
+  const letGo = (restore: boolean) => { const g = padGrab.current; if (!g) return; padGrab.current = null; setDragging(null); if (restore) onChange(g.base) }
+  usePadEvents(groupRef, {
+    press: (d, target) => {
+      const g = padGrab.current
+      if (!g) {
+        const i = Number(target.closest("[data-dex-cat]")?.getAttribute("data-dex-cat"))
+        if (d.action !== "a" || off || !Number.isInteger(i)) return false
+        padGrab.current = { i, base: shares.slice(), value: shares[i] }
+        setDragging(i)
+        return true
+      }
+      if (d.action === "a" || d.action === "b") { letGo(d.action === "b"); return true }
+      // (Start lets go and plays)
+      if (d.action === "start") { letGo(false); return false }
+      const step = d.source === "button" ? ({ up: 1, down: -1, lt: -5, rt: 5 } as Partial<Record<string, number>>)[d.action] : undefined
+      if (step) padSet(g, Math.round(g.value) + step)
+      return true
+    },
+    stick: d => {
+      const g = padGrab.current
+      if (!g || d.stick !== "l") return false
+      const a = angle(g.i)
+      padSet(g, g.value - (d.x * Math.cos(a) + d.y * Math.sin(a)) * d.mag * 40 * d.dt)
+      return true
+    },
+  })
   const key = (i: number) => (e: React.KeyboardEvent) => {
     if (off) return
     const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key]
@@ -157,7 +196,7 @@ function DexDiagram({ label, cats, shares, onChange, off = false }: { label: str
     onChange(setShare(shares, i, to))
   }
   return (
-    <div role="group" aria-label={label} className={cn("grid justify-items-center transition-[opacity,filter] duration-300", off && "opacity-40 grayscale")}>
+    <div ref={groupRef} role="group" aria-label={label} className={cn("grid justify-items-center transition-[opacity,filter] duration-300", off && "opacity-40 grayscale")}>
       <div ref={boxRef} className="relative touch-none select-none" style={{ width: BOX, height: H }}>
         <svg className="absolute inset-0" width={BOX} height={H} aria-hidden="true">
           {/* a ring where each level begins (Iniciante outermost, Virtuoso innermost) */}
@@ -185,6 +224,10 @@ function DexDiagram({ label, cats, shares, onChange, off = false }: { label: str
                 aria-valuetext={`${level} (${shares[i]}%)`}
                 aria-disabled={off || undefined}
                 tabIndex={off ? -1 : undefined}
+                data-dex-cat={i}
+                data-pad-grab
+                data-pad-ring="none"
+                onBlur={() => { if (padGrab.current?.i === i) letGo(false) }}
                 onKeyDown={key(i)}
                 onPointerDown={e => { if (off) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.focus(); drag.current = { i, base: shares.slice(), pointer: e.pointerId }; setDragging(i) }}
                 onPointerMove={move}
@@ -371,15 +414,15 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
           {/* the classes (each one its base race) and, fitted under them like a honeycomb, the class's other races;
               one row that scrolls as a whole, so the two always fit */}
           <DragRow still={flying} innerClassName="flex flex-col items-center">
-            <div className="relative z-10 flex" style={{ gap: GAP }}>
-              {CHAR_CLASSES.map(c => (
+            <div data-pad-row className="relative z-10 flex" style={{ gap: GAP }}>
+              {CHAR_CLASSES.map((c, i) => (
                 <span key={c.id} ref={el => { if (el) classEls.current.set(c.id, el); else classEls.current.delete(c.id) }}>
-                  <Tile on={c.id === klass && breed === c.base} near={c.id === klass && breed !== c.base} locked={classLocked(c.id)} label={nameOf(c.base) || t(c.label)} onPick={() => pickClass(c.id)} onHover={over => setHover(h => over ? c.base : h === c.base ? null : h)}><Figure breed={c.base} /></Tile>
+                  <Tile on={c.id === klass && breed === c.base} near={c.id === klass && breed !== c.base} locked={classLocked(c.id)} label={nameOf(c.base) || t(c.label)} first={i === 0} onPick={() => pickClass(c.id)} onHover={over => setHover(h => over ? c.base : h === c.base ? null : h)}><Figure breed={c.base} /></Tile>
                 </span>
               ))}
             </div>
             {shown && races.length > 0 && (
-              <div className="relative z-[5] flex" style={{ gap: GAP, marginTop: DROP - TILE, paddingLeft: Math.max(0, rowShift) * 2 * STEP, paddingRight: Math.max(0, -rowShift) * 2 * STEP }}>
+              <div data-pad-row className="relative z-[5] flex" style={{ gap: GAP, marginTop: DROP - TILE, paddingLeft: Math.max(0, rowShift) * 2 * STEP, paddingRight: Math.max(0, -rowShift) * 2 * STEP }}>
                 {races.map(r => (
                   <span key={r.id} ref={el => { if (el) raceEls.current.set(r.id, el); else raceEls.current.delete(r.id) }}>
                     <Tile on={r.id === breed} locked={!owned(r.id)} label={t(raceTitle(r))} onPick={() => pickRace(r.id)} onHover={over => setHover(h => over ? r.id : h === r.id ? null : h)}><Figure breed={r.id} /></Tile>
@@ -400,7 +443,7 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
           </div>
 
           <footer className="relative flex flex-wrap items-center justify-center gap-3">
-            <button type="button" onClick={confirm} disabled={!breed} className="h-11 min-w-44 cursor-pointer rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-6 font-semibold text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] transition enabled:hover:bg-[#123080]/90 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:shadow-none">
+            <button type="button" data-pad-start onClick={confirm} disabled={!breed} className="h-11 min-w-44 cursor-pointer rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-6 font-semibold text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] transition enabled:hover:bg-[#123080]/90 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:shadow-none">
               {breed ? t("Jogar") : klass ? t("Selecione uma skin") : t("Selecione um personagem")}
             </button>
             {admin && klass && (

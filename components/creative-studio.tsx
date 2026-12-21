@@ -899,7 +899,7 @@ function CreativeEditor() {
 
   const defaultWidth = stacked ? 'min(90vw, 480px)' : CREATIVE_BOARD_WIDTH
   return <main className={styles.lab} data-disable-text-selection data-stacked={stacked || undefined} ref={rootRef} style={{ '--game-board-width': boardResize.width === null ? defaultWidth : `${boardResize.width}px`, '--power-cards-width': cardsResize.width === null ? defaultWidth : `${cardsResize.width}px` } as React.CSSProperties}>
-    <header className={`${styles.studio} ${styles.labHeader}`}>
+    <header data-pad-zone="header" className={`${styles.studio} ${styles.labHeader}`}>
       <Link href="/" aria-label={tr('Back to the world')} className={styles.back}><ArrowLeft size={18} /></Link>
       <h1 className={styles.labTitle}>Chickenchess Lab<VersionChangelog /></h1>
       <RecordButton />

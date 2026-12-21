@@ -1,5 +1,6 @@
 .crossfader [data-slot="slider"] > span:not([data-slot="slider-track"]),
 .crossfader span:has(> [data-slot="slider-thumb"]) {
+  z-index: 30;
   transition: left 0.3s ease-in-out !important;
 }
 
@@ -11,7 +12,7 @@
   height: 50px !important;
   border: 1px solid rgba(255, 255, 255, 0.38) !important;
   border-radius: 4px !important;
-  background: linear-gradient(90deg, rgba(23, 23, 23, 0.85) 0%, rgba(63, 63, 70, 0.85) 35%, rgba(24, 24, 27, 0.85) 72%, rgba(9, 9, 11, 0.85) 100%) !important;
+  background: linear-gradient(90deg, rgba(23, 23, 23, 0.97) 0%, rgba(63, 63, 70, 0.97) 35%, rgba(24, 24, 27, 0.97) 72%, rgba(9, 9, 11, 0.97) 100%) !important;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.8), inset 0 1px 1px rgba(255, 255, 255, 0.22) !important;
   backdrop-filter: blur(2px) !important;
   -webkit-backdrop-filter: blur(2px) !important;
@@ -42,6 +43,7 @@
 }
 
 .crossfader [data-slot="slider-track"] {
+  z-index: 10;
   height: 7px !important;
   background: rgba(0, 0, 0, 0.55);
   overflow: hidden;
@@ -63,7 +65,7 @@
   height: 28px !important;
   border: 1px solid rgba(255, 255, 255, 0.38) !important;
   border-radius: 4px !important;
-  background: linear-gradient(180deg, rgba(23, 23, 23, 0.85) 0%, rgba(63, 63, 70, 0.85) 35%, rgba(24, 24, 27, 0.85) 72%, rgba(9, 9, 11, 0.85) 100%) !important;
+  background: linear-gradient(180deg, rgba(23, 23, 23, 0.97) 0%, rgba(63, 63, 70, 0.97) 35%, rgba(24, 24, 27, 0.97) 72%, rgba(9, 9, 11, 0.97) 100%) !important;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.8), inset 0 1px 1px rgba(255, 255, 255, 0.22) !important;
   backdrop-filter: blur(2px) !important;
   -webkit-backdrop-filter: blur(2px) !important;
@@ -103,4 +105,25 @@
   background: rgba(0, 0, 0, 0.55);
   overflow: hidden;
   box-shadow: inset 1px 0 2px rgba(255, 255, 255, 0.12);
+}
+
+/* Keep the transport legible when the music is off. Dim the track separately. */
+.crossfader [data-slot="slider"][data-disabled],
+.crossfaderVertical [data-slot="slider"][data-disabled] {
+  opacity: 1;
+}
+
+.crossfader [data-disabled] [data-slot="slider-thumb"],
+.crossfaderVertical [data-disabled] [data-slot="slider-thumb"] {
+  opacity: 0.86;
+}
+
+.crossfader [data-disabled] [data-slot="slider-track"],
+.crossfaderVertical [data-disabled] [data-slot="slider-track"] {
+  opacity: 0.2;
+}
+
+.crossfaderPortrait [data-slot="slider-thumb"] {
+  width: 32px !important;
+  height: 32px !important;
 }

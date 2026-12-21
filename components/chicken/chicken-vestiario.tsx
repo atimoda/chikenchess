@@ -5,6 +5,7 @@
 // configuration, so "Salvar no game" in Personagem saves it for every screen together with the params.
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react"
 import { DollarSign, Lock } from "lucide-react"
+import { ACCESSORIES, ACCESSORY_LABEL, ACCESSORY_SLOTS, toggleAccessory, wornAccessory } from "@/lib/chicken/accessories"
 import { LOOK_ART, type ChickenArtVariant, type ChickenLook, type ChickenSlot } from "@/lib/chicken/look-art"
 import { BEAST_SLOT_LABEL, BEAST_VIEW, variantClass } from "@/lib/chicken/beast-art"
 import { babyArt, babyClassOf, babySkins, defaultBabySkin, getBaby, setBaby, subscribeBaby, type BabyState } from "@/lib/chicken/baby"
@@ -25,15 +26,15 @@ const CARD_BORDER = "#3a3e42"
 const rarityBg = (r: Rarity) => `radial-gradient(120% 90% at 50% 80%, color-mix(in srgb, ${RARITY_COLOR[r]} 42%, #17241c), color-mix(in srgb, ${RARITY_COLOR[r]} 16%, #121a15))`
 const TABS = [{ id: "racas", label: msg("Raças") }, { id: "cabeca", label: msg("Cabeça") }, { id: "penas", label: msg("Penas") }, { id: "corpo", label: msg("Corpo") }, { id: "pernas", label: msg("Pernas") }, { id: "acessorios", label: msg("Acessórios") }]
 
-export const sameChickenLook = (a: ChickenLook, b: ChickenLook) => LOOK_ART.SLOTS.every(s => a[s.id] === b[s.id])
+export const sameChickenLook = (a: ChickenLook, b: ChickenLook) => LOOK_ART.SLOTS.every(s => a[s.id] === b[s.id]) && ACCESSORY_SLOTS.every(key => a[key] === b[key])
 // a person (humanoid.ts) of a look, if its body is one; its frames are its own skeleton's (an adult is taller than a hen)
 const personOf = (look: ChickenLook) => LOOK_ART.person(look)
 // (a hat drawn over the head, comb.over, needs more room above)
-export const fullView = (look: ChickenLook) => { const p = personOf(look); return p ? humanView(p) : look.tail === "onagadori" ? "-350 -246 440 270" : LOOK_ART.art.comb[look.comb]?.over ? "-116 -258 212 282" : "-110 -246 200 270" }
+export const fullView = (look: ChickenLook) => { const p = personOf(look); return p ? humanView(p) : look.tail === "onagadori" ? (look.hat && look.hat !== "none" ? "-350 -265 450 289" : "-350 -246 440 270") : look.hat && look.hat !== "none" ? "-122 -284 228 308" : LOOK_ART.art.comb[look.comb]?.over ? "-116 -258 212 282" : "-110 -246 200 270" }
 // a part that draws nothing (no hat, no glasses): a class with several of them shows one
 const blank = (it: ChickenArtVariant) => !it.svg && !it.over && !it.human && !it.arms && !it.front
 // a Kid's frame: a child's own, or the babies'
-const kidView = (look: ChickenLook) => (variantClass(look.torso) === "humano" ? "-100 -189 200 207" : "-90 -210 180 220")
+const kidView = (look: ChickenLook) => look.hat && look.hat !== "none" ? "-105 -264 210 280" : (variantClass(look.torso) === "humano" ? "-100 -189 200 207" : "-90 -210 180 220")
 
 export function ChickenHeadIcon({ look }: { look: ChickenLook }) {
   return <svg viewBox={LOOK_ART.headView(look)} aria-hidden="true" className="h-full w-full" dangerouslySetInnerHTML={{ __html: LOOK_ART.headSvg(look) }} />
@@ -56,16 +57,17 @@ export function ChickenBodyIcon({ look, className, outline = false }: { look: Ch
 
 // The Vestiário tab body inside the unified Lobby / Vestiário panel: preview, inner part tabs, cards and footer
 // (or the admin's Boneco editor when `editing` is active in the panel header).
-export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false, editor, editing = false }: {
+export function ChickenVestiarioBody({ look, savedLook, onChange, primary = true, admin = false, editor, editing = false }: {
   look: ChickenLook
   savedLook: ChickenLook
   onChange: (look: ChickenLook) => void
+  primary?: boolean
   admin?: boolean
   editor?: BodyEdit
   editing?: boolean
 }) {
   const tr = useT()
-  const [tab, setTab] = useState(() => (typeof window !== "undefined" && getBaby().on ? "filhote" : "racas"))
+  const [tab, setTab] = useState(() => (primary && typeof window !== "undefined" && getBaby().on ? "filhote" : "racas"))
   const [unlockAll, setUnlockAll] = useState(false)
   useEffect(() => { setUnlockAll(unlockAllSaved()) }, [])
   const toggleUnlock = (v: boolean) => { setUnlockAll(v); try { window.localStorage.setItem(UNLOCK, v ? "1" : "0") } catch { /* ignore */ } }
@@ -85,13 +87,14 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
   // a Filhote only changes to another baby of its class (lib/chicken/baby.ts); the admin is never stuck in it:
   // the other tabs stay, and picking a breed or a part makes it an adult with that look
   const baby = useSyncExternalStore(subscribeBaby, getBaby, () => NO_BABY)
+  const isKid = primary && baby.on
   const babySkin = baby.skin ?? defaultBabySkin(look)
-  const cur = baby.on && !admin ? "filhote" : !baby.on && tab === "filhote" ? "racas" : tab
+  const cur = isKid && !admin && tab !== "acessorios" ? "filhote" : !isKid && tab === "filhote" ? "racas" : tab
   // (a person has arms where the hens have feathers; a pig and a fox, arms and a tail)
   const lookClass = variantClass(look.torso)
   const lookTabs = lookClass === "galinha" ? TABS : TABS.map(t => (t.id === "penas" ? { ...t, label: lookClass === "humano" ? msg("Braços") : msg("Braços e rabo") } : t))
-  const tabs = baby.on ? [{ id: "filhote", label: msg("Kids") }, ...(admin ? lookTabs : [])] : lookTabs
-  const pick = (l: ChickenLook) => { if (baby.on) setBaby({ on: false }); onChange(l) }
+  const tabs = isKid ? [{ id: "filhote", label: msg("Kids") }, ...(admin ? lookTabs : lookTabs.filter(t => t.id === "acessorios"))] : lookTabs
+  const pick = (l: ChickenLook) => { if (isKid) setBaby({ on: false }); onChange(l) }
   const bodyEdit = admin && editing ? editor : undefined
 
   // the photo's background takes the item's rarity; the lock says it is missing, the $ that it is sold.
@@ -142,7 +145,7 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
           {list.length ? (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-2.5">
               {list.map(br => {
-                const l = LOOK_ART.breedLook(br.id)
+                const l = LOOK_ART.breedLook(br.id, look)
                 const missing = LOOK_ART.SLOTS.filter(s => !owned(s.id, l[s.id])).map(s => ({ slot: s.id, variant: l[s.id], rarity: itemRarity(s.id, l[s.id]) }))
                 return card(br.id, breedRarity(br.id), missing, sameChickenLook(look, l), svg(fullView(l), LOOK_ART.compose(l)), tr(br.label), tr(br.label), l, true)
               })}
@@ -152,13 +155,26 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
       )
     })
   } else if (cur === "acessorios") {
-    body = (
-      <section className="grid gap-3 border-b border-white/10 px-4 py-3.5">
-        <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#93a79a]">{tr("Acessórios")}</h3>
-        <div className="flex flex-wrap gap-1.5">{[tr("Chapéus"), tr("Óculos"), tr("Colares"), tr("Mochilas"), tr("Sapatos")].map(n => <span key={n} className="rounded-full border border-white/15 px-2.5 py-1.5 text-[#93a79a]">{n}</span>)}</div>
-        <p className="rounded-[10px] border border-dashed border-white/15 p-3.5 text-center text-[#93a79a]">{tr("Os acessórios chegam na próxima etapa.")}</p>
-      </section>
-    )
+    body = ACCESSORY_SLOTS.map(key => {
+      const worn = wornAccessory(look, key, isKid)
+      return (
+        <section key={key} className="grid gap-2 border-b border-white/10 px-4 py-3.5">
+          <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#93a79a]">{tr(ACCESSORY_LABEL[key])}</h3>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(90px,1fr))] gap-2">
+            {ACCESSORIES[key].map(item => {
+              const on = worn === item.id
+              return (
+                <button key={item.id} type="button" aria-pressed={on} onClick={() => onChange(toggleAccessory(look, key, item.id, isKid))}
+                  className={cn("flex flex-col items-center gap-1 rounded-lg border-2 px-1 pb-1.5 pt-1 text-[11px] leading-snug transition-colors", on ? "border-primary bg-primary/10 text-primary" : "border-transparent hover:border-white/30")}>
+                  <span className="block h-16 w-full rounded-md bg-[#f1ebdf] p-1.5">{svg(item.view, item.svg)}</span>
+                  {tr(item.label)}
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )
+    })
   } else {
     // parts of the same species class as the current look only: a fox's head never goes on a chicken
     // (a person's parts have their own names and frames: hair, clothes, sleeves)
@@ -178,6 +194,8 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
         <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2.5">
           {list.map(([v, it]) => {
             const l = { ...look, [slot.id]: v }
+            if (slot.id === "comb") l.hat = "none"
+            if (slot.id === "wattle" && klass === "porco") l.glasses = "none"
             const lp = person ? personOf(l) : null
             const view = lp ? humanView(lp, slot.id) : slot.id === "tail" && LOOK_ART.TAIL_VIEW[v] ? LOOK_ART.TAIL_VIEW[v] : (beast && BEAST_VIEW[beast][slot.id]) || LOOK_ART.VIEW[slot.id]
             const art = slot.id === "tail" ? svg(view, it.svg ?? "") : svg(view, LOOK_ART.compose(l))
@@ -213,7 +231,7 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
       <div className="flex min-h-0 flex-1 flex-col @xl:flex-row">
         <div className="relative h-56 shrink-0 border-b border-primary/30 bg-[radial-gradient(120%_70%_at_50%_85%,rgba(31,211,154,0.09),transparent_70%)] @xl:h-auto @xl:w-[260px] @xl:border-b-0 @xl:border-r">
           <p className="absolute left-3.5 top-2.5 text-[10px] uppercase tracking-wider text-[#93a79a]">{tr("Prévia")}</p>
-          <div className="absolute inset-x-3 bottom-8 top-8">{baby.on ? svg(kidView(look), LOOK_ART.composeSet(babyArt(look, babySkin))) : svg(fullView(look), LOOK_ART.compose(look))}</div>
+          <div className="absolute inset-x-3 bottom-8 top-8">{isKid ? svg(kidView(look), LOOK_ART.composeSet(babyArt(look, babySkin))) : svg(fullView(look), LOOK_ART.compose(look))}</div>
           <div className="absolute inset-x-0 bottom-8 h-0.5 bg-primary/55" />
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -224,9 +242,9 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, admin = false,
           </nav>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {body}
-            <section className="flex flex-wrap gap-x-3.5 gap-y-1.5 px-4 py-3.5 text-[11px] text-[#93a79a]">
+            {cur !== "acessorios" && <section className="flex flex-wrap gap-x-3.5 gap-y-1.5 px-4 py-3.5 text-[11px] text-[#93a79a]">
               {RARITIES.map(r => <span key={r}><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] align-[-1px]" style={{ background: RARITY_COLOR[r] }} />{tr(RARITY_LABEL[r])}</span>)}
-            </section>
+            </section>}
           </div>
           <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 px-4 py-2.5">
             <p className="flex-1 text-[#93a79a]">{dirty ? tr("Visual alterado. “Salvar no game” em Personagem grava para todas as telas.") : tr("Visual igual ao salvo.")}</p>

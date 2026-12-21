@@ -1,6 +1,6 @@
 "use client"
 
-// The map's ChckChss Creative button: a click opens the lab's opening screen (same look as the character select),
+// The map's ChckChss LAB button: a click opens the lab's opening screen (same look as the character select),
 // and its Go on. enters /creative. Esc, the X or a click outside the panel close it and stay on the map. A
 // ctrl/cmd/middle click still opens /creative straight away in a new tab.
 import { useEffect, useRef, useState, type MouseEvent } from "react"
@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation"
 import { Music2, X } from "lucide-react"
 import { useT } from "@/lib/i18n"
 
-export const CREATIVE_LABEL = "ChckChss Creative"
+export const CREATIVE_LABEL = "ChckChss LAB"
 
 export function CreativeLabLink({ className, chickenId }: { className?: string; chickenId: string }) {
   const [open, setOpen] = useState(false)

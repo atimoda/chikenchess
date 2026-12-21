@@ -108,7 +108,7 @@ const woolOf = (s: PigStyle) => {
   const id = uidOf('wool')
   return { defs: `<defs><pattern id="${id}" width="22" height="20" patternUnits="userSpaceOnUse"><path d="M3 11 a5.5 5.5 0 1 1 8.5 4.4 M13 3 a4.6 4.6 0 1 1 6 5" stroke="${s.wool}" stroke-width="2.6" fill="none" stroke-linecap="round"/></pattern></defs>`, wool: (d: string) => `<path d="${d}" fill="url(#${id})"/>` }
 }
-function pigHead(s: PigStyle) {
+function pigHead(s: PigStyle, eyes = true) {
   const { defs, wool } = woolOf(s)
   // the banker looks down on everyone: heavy lids, brows drawn to the snout, a closed smirk and a jowl
   const lid = shade(s.skin, 0.07), eN = s.banker ? uidOf('ln') : '', eF = s.banker ? uidOf('lf') : ''
@@ -127,9 +127,9 @@ function pigHead(s: PigStyle) {
     `<path d="M282 56 C 278 38, 290 26, 304 28 C 298 36, 298 46, 302 54 Z M300 52 C 304 34, 318 22, 332 26 C 322 34, 318 44, 318 54 Z" fill="${s.skin}"/>` +
     `<path d="${PIG.earFar}" fill="${s.skin}"/>${wool(PIG.earFar)}<path d="${PIG.earFarIn}" stroke="${s.inner}" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.7"/>` +
     `<ellipse cx="254" cy="234" rx="33" ry="16" fill="${s.cheek}" opacity="0.85"/>` +
-    `<ellipse cx="306" cy="170" rx="36" ry="39" fill="${s.white}"/><ellipse cx="322" cy="176" rx="13" ry="17" fill="${s.pupil}"/><circle cx="317" cy="168" r="4.2" fill="#fff"/>` +
+    (eyes ? `<ellipse cx="306" cy="170" rx="36" ry="39" fill="${s.white}"/><ellipse cx="322" cy="176" rx="13" ry="17" fill="${s.pupil}"/><circle cx="317" cy="168" r="4.2" fill="#fff"/>` +
     `<ellipse cx="394" cy="144" rx="22" ry="30" fill="${s.white}"/><ellipse cx="401" cy="151" rx="9" ry="14" fill="${s.pupil}"/><circle cx="398" cy="144" r="3" fill="#fff"/>` +
-    lids + brows + mouth +
+    lids : '') + brows + mouth +
     `<ellipse cx="420" cy="222" rx="58" ry="50" fill="${s.snout}"/><ellipse cx="398" cy="226" rx="10" ry="17" transform="rotate(-8 398 226)" fill="${s.nostril}"/><ellipse cx="441" cy="220" rx="10" ry="17" transform="rotate(-8 441 220)" fill="${s.nostril}"/>` +
     (s.flop ? `<path d="${PIG.earNearFlop}" fill="${s.skin}"/>${wool(PIG.earNearFlop)}` : `<path d="${PIG.earNear}" fill="${s.skin}"/><path d="${PIG.earNearIn}" fill="${s.inner}"/>`)
 }
@@ -202,16 +202,19 @@ const bankerCigar = () => at([338, 288], 13, `<rect x="0" y="-12" width="112" he
   `<rect x="30" y="-12" width="17" height="24" fill="${GOLD.ring}"/><rect x="36" y="-12" width="5" height="24" fill="#c2301f"/>` +
   `<path d="M98 -12 L 104 -12 A 11 12 0 0 1 104 12 L 98 12 Z" fill="${BANKER.ash}"/><rect x="94" y="-12" width="6" height="24" fill="${BANKER.ember}"/>`)
 
+export const PIG_HAT = inFrame(PIG_FRAME, bankerHat())
+export const PIG_MONOCLE = inFrame(PIG_FRAME, bankerMonocle())
+
 function pigParts(s: PigStyle): Record<ChickenSlot, ChickenArtVariant> {
   const f = PIG_FRAME, { defs, wool } = woolOf(s), back = shade(s.belt ?? s.skin, 0.18)
   const hand = toRig(f, PIG_FRONT[2]), shoulder = toRig(f, PIG_ARM[0]), mouth = toRig(f, [345, 284])
   const b = !!s.banker, cloth = BANKER.dark
   return {
-    comb: b ? { label: msg('Cartola'), svg: '', over: inFrame(f, bankerHat()) } : { label: msg('Sem chapéu'), svg: '' },
-    wattle: b ? { label: msg('Monóculo de ouro'), svg: inFrame(f, bankerMonocle()) } : { label: msg('Sem óculos'), svg: '' },
+    comb: b ? { label: msg('Cartola'), svg: '', over: PIG_HAT } : { label: msg('Sem chapéu'), svg: '' },
+    wattle: b ? { label: msg('Monóculo de ouro'), svg: PIG_MONOCLE } : { label: msg('Sem óculos'), svg: '' },
     beak: b ? { label: msg('Charuto'), svg: inFrame(f, bankerCigar()), mouth } : { label: msg('Sem charuto'), svg: '', mouth },
     neck: { label: msg('Sem pescoço'), svg: '' },
-    face: { get label() { return tr('Cabeça de porco {style}', { style: tr(s.label).toLowerCase() }) }, ownEyes: true, svg: inFrame(f, pigHead(s)) },
+    face: { get label() { return tr('Cabeça de porco {style}', { style: tr(s.label).toLowerCase() }) }, ownEyes: true, svg: inFrame(f, pigHead(s)), behindGlasses: inFrame(f, pigHead(s, false)) },
     torso: b
       ? { label: msg('Terno risca de giz com gravata'), svg: inFrame(f, bankerTorso()) }
       : { get label() { return tr('Corpo de porco {style} com colete', { style: tr(s.label).toLowerCase() }) }, svg: inFrame(f, defs + `<path d="${PIG.body}" fill="${s.skin}"/>${wool(PIG.body)}` + (s.belt ? `<path d="${PIG.belt}" fill="${s.belt}"/>` : '') + `<path d="${PIG.vestL}" fill="${s.vest}"/><path d="${PIG.vestR}" fill="${s.vest}"/>`) },

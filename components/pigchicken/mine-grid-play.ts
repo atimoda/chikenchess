@@ -2,7 +2,7 @@
 // what the notes, the shots, the blasts and the shocks of the combat do to the blocks, Usar at a bomb, installing a
 // bomb from the inventory, and what happens when a block's bomb goes off (the blast, the deaths, the Filhotes).
 import type { ChickenEngine } from "@/lib/chicken/engine"
-import { chickArt, playerChickStyle } from "@/lib/chicken/chick-art"
+import { playerChickArt } from "@/lib/chicken/chick-art"
 import type { Combat, FrameInput } from "@/lib/pigchicken/combat"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { mineBoundary, mineCell, mineCellAt, mineCellRect, mineRoomClamp, mineWallThickness, type MineSpot } from "@/lib/pigchicken/mine-grid"
@@ -173,7 +173,7 @@ export function bindMinePlay(combat: Combat, o: { engines: () => [string, Chicke
     for (const [who, eng] of o.engines()) {
       const on = mineStore.isChick(who)
       if (on === small.has(eng)) continue
-      if (on) { small.add(eng); eng.setSpecies("chick"); eng.setArt(chickArt(playerChickStyle(o.color?.(who)))) }
+      if (on) { small.add(eng); eng.setSpecies("chick"); eng.setArt(playerChickArt(o.color?.(who))) }
       else { small.delete(eng); eng.setSpecies(undefined); eng.setArt(null) }
     }
   }

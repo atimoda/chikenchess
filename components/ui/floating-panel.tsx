@@ -270,6 +270,7 @@ function FloatingPanelBox({ id, initial, minW = 240, minH = 160, keepInViewport 
     <aside
       ref={panelRef}
       data-chicken-ignore
+      data-pad-scope
       {...rest}
       style={{ color, ...rest.style, left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: PANEL_Z + Math.max(0, place) }}
       className={cn("fixed flex flex-col", className, "overflow-hidden supports-[overflow:clip]:overflow-clip")}

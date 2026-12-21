@@ -386,6 +386,8 @@ export const CityPopup = ({
       }}
       handleRef={dragHandleRef}
       ref={popupWrapperRef}
+      data-pad-scope
+      data-city-popup
       className={cn(
         "absolute pointer-events-auto flex flex-col select-none",
         // Default width: 10% wider than the former 288 px.
@@ -424,6 +426,7 @@ export const CityPopup = ({
       <button
         data-no-drag="true"
         data-popup-close-hold="true"
+        data-pad-close
         className="absolute w-8 h-8 bg-background border rounded-full flex items-center justify-center text-muted-foreground transition-all z-50 shadow-md group hover:cursor-pointer hover:text-black"
         style={{ borderColor: city.color, top: -8, left: -10 }}
         onMouseEnter={(e) => {
@@ -528,6 +531,8 @@ export const CityPopup = ({
           <div className="flex w-full flex-row items-stretch gap-2 font-mono">
               <button
                 data-chicken-platform
+                data-pad-autofocus
+                data-pad-start
                 ref={enterButtonRef}
                 className={cn(
                    "inline-flex w-3/5 items-center justify-center gap-1 px-2 py-1.5 rounded border transition-all cursor-pointer relative z-[100] overflow-hidden group text-sm",

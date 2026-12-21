@@ -1026,6 +1026,8 @@ export function OnlineMatchBoard({
     crossfaderSync,
   });
 
+  const crossfaderAbove = isPortraitMobile && crossfaderPosition === "board"
+  const crossfaderBeside = !isPortraitMobile && crossfaderPosition === "board"
   const widgetLayout = useGameWidgetLayout({
     rootRef,
     boardAreaRef: boardRef,
@@ -1038,7 +1040,7 @@ export function OnlineMatchBoard({
     introPhase,
     activeWidgetOrder,
     boardOffset: boardPan.offset,
-    boardLeftReserve: crossfaderPosition === "board" ? 68 : 0,
+    boardLeftReserve: crossfaderBeside ? 68 : 0,
     crossfader,
     crossfaderPosition,
     widgets: widgetDescriptors,
@@ -1435,7 +1437,9 @@ export function OnlineMatchBoard({
                 ? t("Your move · Check!")
                 : t("Your move")
               : t("Opponent thinking...");
-  const statusPlacement = !online.busy && !movePreview && online.connected && !result && !armedPower && !ownTurn ? "top" : "bottom";
+  const showingTurn = !online.busy && !movePreview && online.connected && !result && !armedPower;
+  const statusPlacement = showingTurn && !ownTurn ? "top" : "bottom";
+  const turnOnCrossfader = crossfaderPosition === "board" && showingTurn;
   const statusColor = replay.game.isCheck() ? "#ef4444" : city.color;
   const captured = replay.game
     .history({ verbose: true })
@@ -1508,6 +1512,7 @@ export function OnlineMatchBoard({
         </div>
       )}
       <header
+        data-pad-zone="header"
         className={cn(
           "top-0 left-0 w-full flex flex-col border-b border-transparent bg-transparent transition-opacity duration-1000 pointer-events-none",
           intro ? "z-[110]" : "z-[130]",
@@ -1624,7 +1629,7 @@ export function OnlineMatchBoard({
         style={
           {
             "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile
-              ? (crossfaderPosition === "board" ? "min(calc(100vw - 64px),512px)" : "min(calc(100vw - 16px),512px)")
+              ? (crossfaderBeside ? "min(calc(100vw - 64px),512px)" : "min(calc(100vw - 16px),512px)")
               : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
             // The cards keep their own size: resizing the board never resizes them.
             "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile
@@ -1640,12 +1645,12 @@ export function OnlineMatchBoard({
           <div
             className={cn(
               "relative min-h-[2rem] h-8 w-[var(--game-board-width)] flex justify-between items-center mb-2 sm:mb-3 gap-1.5",
-              isMobile && crossfaderPosition === "board" && (widgetLayout.mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"),
+              isMobile && crossfaderBeside && (widgetLayout.mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"),
             )}
             style={{ translate: boardPan.translate }}
             aria-label="Peças capturadas do adversário e ovos"
           >
-            {statusPlacement === "top" && <MatchStatus placement="top" text={status} color={statusColor} className={cn("transition-opacity duration-1000", intro ? "opacity-0" : "opacity-100")} />}
+            {!turnOnCrossfader && statusPlacement === "top" && <MatchStatus placement="top" text={status} color={statusColor} className={cn("transition-opacity duration-1000", intro ? "opacity-0" : "opacity-100")} />}
             <EggCounter
               ref={opponentEggCounterRef}
               tone="opponent"
@@ -1662,8 +1667,8 @@ export function OnlineMatchBoard({
           <div
             ref={boardRef}
             className={cn(
-              "w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto",
-              isMobile && crossfaderPosition === "board" && (widgetLayout.mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"),
+              "w-[var(--game-board-width)] aspect-square relative z-20 mb-2 sm:mb-3 pointer-events-auto", crossfaderAbove && "mt-[72px]",
+              isMobile && crossfaderBeside && (widgetLayout.mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"),
             )}
             style={{ visibility: introPhase < 2 ? "hidden" : "visible", translate: boardPan.translate }}
           >
@@ -1683,9 +1688,11 @@ export function OnlineMatchBoard({
                 chancePosition={chancePosition}
                 isMobile={isMobile}
                 side={widgetLayout.mixerSide}
+                aboveBoard={crossfaderAbove}
+                turnStatus={turnOnCrossfader && <MatchStatus onCrossfader placement={statusPlacement} text={status} color={statusColor} />}
                 chanceBar={chancePosition === "board" ? (
                   <GameBoardChanceBar
-                    variant="crossfader"
+                    variant={crossfaderAbove ? "horizontal-crossfader" : "crossfader"}
                     visible={!intro}
                     score={analysis.score}
                     mate={analysis.mate}
@@ -1726,6 +1733,7 @@ export function OnlineMatchBoard({
               armedPower={armedPower}
               matchPowers={movePreview?.powers ?? replay.powers}
               confirmedPowerState={{ powers: replay.powers, ply: replay.game.history().length }}
+              onPowerCancel={gesture.cancel}
               onPowerTarget={(square) => {
                 if (armedPower)
                   applyPowerTarget(square, armedPower, { cardRect: gesture.getFloatingCardRect() });
@@ -1772,7 +1780,7 @@ export function OnlineMatchBoard({
           <div
             className={cn(
               "flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none transition-opacity duration-1000",
-              isMobile && crossfaderPosition === "board" && (widgetLayout.mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"),
+              isMobile && crossfaderBeside && (widgetLayout.mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"),
               intro ? "opacity-0" : "opacity-100",
             )}
             style={{ translate: boardPan.translate }}
@@ -1800,7 +1808,7 @@ export function OnlineMatchBoard({
           </div>
           <MatchStatus
             placement="bottom"
-            text={statusPlacement === "bottom" ? status : ""}
+            text={!turnOnCrossfader && statusPlacement === "bottom" ? status : ""}
             color={statusColor}
             style={{ translate: boardPan.translate }}
             className={cn("mb-1 sm:mb-2 transition-opacity duration-1000", intro ? "opacity-0" : "opacity-100")}
@@ -2023,6 +2031,7 @@ export function OnlineMatchBoard({
       />
       <div
         data-widget-entrance={introPhase === 2 ? "true" : undefined}
+        data-pad-zone="widgets"
         className={cn(
           "transition-opacity duration-1000",
           introPhase < 2 ? "opacity-0 pointer-events-none" : "opacity-100",
