@@ -6,6 +6,9 @@ import ITEMS_FILE from '../../data/pigchicken/default-items.json'
 import SCALES_FILE from '../../data/pigchicken/default-scales.json'
 import CONTROLS_FILE from '../../data/chicken/default-controls.json'
 import SOULS_FILE from '../../data/pigchicken/default-souls.json'
+import BOTS_FILE from '../../data/chicken/default-bots.json'
+import { BOT_FOLLOW_META, BOT_LEVEL_META, botParamsOver, type BotParams } from '../chicken/bot-brain'
+import { botsDefaultsFile } from '../chicken/bot-params'
 import ALIENS_FILE from '../../data/pigchicken/default-aliens.json'
 import { aliensDefaultsFile, catalogMap, mergeCatalog, type Catalog } from '../pigchicken/alien-catalog'
 import { chickenControlsDefaultsFile, type ChickenControls } from '../chicken/controls'
@@ -67,6 +70,16 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
       return [CHAR_CLASSES.find(c => c.id === cls)?.label ?? cls, s?.label ?? spec, s?.cats[Number(i)]?.label ?? i].join(' › ')
     },
   },
+  // "Nível 3 › Reação antes de ir atrás › mín", "Seguir › Distância do dono › máx"
+  bots: {
+    read: file => botParamsOver(file),
+    label: ([group, a, b, c]) => {
+      const end = (i: string | undefined) => (i === '0' ? 'mín' : i === '1' ? 'máx' : i)
+      if (group === 'levels') return [`Nível ${a}`, BOT_LEVEL_META.flatMap(g => g.fields).find(m => m.key === b)?.label ?? b, end(c)].filter(Boolean).join(' › ')
+      if (group === 'follow') return ['Seguir', BOT_FOLLOW_META.find(m => m.key === a)?.label ?? a, end(b)].filter(Boolean).join(' › ')
+      return group === 'showAim' ? 'Mostrar a mira dos bots' : group === 'idleNotes' ? 'Musical toca sem inimigo' : [group, a, b, c].filter(Boolean).join(' › ')
+    },
+  },
   items: {
     read: file => itemsDefaultsFile(itemsOver(file)),
     label: ([id, key, cls, sub]) => [DEFAULT_ITEMS[id as ItemId]?.name ?? id,
@@ -78,7 +91,7 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
 const FILES: Record<GameDefaultPart, unknown> = {
   settings: PATIO_FILE.settings, layers: PATIO_FILE.layers, camera: PATIO_FILE.camera, volume: PATIO_FILE.volume,
   mineGrid: (PATIO_FILE as { mineGrid?: unknown }).mineGrid, items: ITEMS_FILE, scales: SCALES_FILE, controls: CONTROLS_FILE, souls: SOULS_FILE, aliens: ALIENS_FILE,
-  classDex: CODE_CLASS_DEX,
+  classDex: CODE_CLASS_DEX, bots: BOTS_FILE,
 }
 
 export class GameDefaultsError extends Error {}
@@ -145,6 +158,8 @@ export const saveDefaultScales = (scales: Record<InstrumentScaleId, ScaleParams>
 export const saveDefaultSouls = (entries: readonly SoulEntry[]) => savePart('souls', soulsFile(entries))
 /** Saves this Catálogo de aliens (the variations that differ from the code's) as the game's default. */
 export const saveDefaultAliens = (catalog: Catalog) => savePart('aliens', aliensDefaultsFile(catalog))
+/** Saves the Bots editor's numbers (levels, following, general) as the game's default. */
+export const saveDefaultBots = (params: BotParams) => savePart('bots', botsDefaultsFile(params))
 /** Saves this class's Especialidade (the character selection's diagrams) as its Especialidade de fábrica, keeping the
  *  other classes' as the game has them. */
 export const saveDefaultClassDex = (id: CharClassId, dex: Record<SpecialtyId, number[]>) => savePart('classDex', (current: unknown) => classDexWith(classDexOver(current), id, dex))

@@ -29,6 +29,7 @@ import { BACKDROP_DEPTH, isBackdropLayer, type BackdropLayerId } from './backdro
 import { MINE_ACTIVATOR_BOX, defaultMineActivator, normalizeMineActivator, type MineActivatorParams } from './mine-activator'
 import { CHESS_TABLE_BOX, chessTop, defaultChessTable, normalizeChessTable, type ChessTableParams } from './chess-table'
 import { GOLD_BIRD_BOX, defaultGoldBird, normalizeGoldBird, type GoldBirdParams } from './gold-bird'
+import { NPC_BOX, defaultNpc, normalizeNpc, type NpcParams } from './npc'
 import { TRACTOR_BOX, defaultTractor, normalizeTractor, type TractorParams } from './tractor'
 import {
   MONKEY_BOX, MONKEY_MIN, SEESAW_BOX, SEESAW_MIN, SLIDE_BOX, SLIDE_MIN, SWING_BOX, SWING_MIN,
@@ -90,7 +91,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'npc'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -142,6 +143,7 @@ export type ElementParams = {
   chest?: ChestParams // Baú: what opens it, what is inside, its rarity
   mineActivator?: MineActivatorParams // Ativador de grid de campo minado: the music and the damage that fill it
   chessTable?: ChessTableParams // Mesa de chickenchess: the year and city of its matches, how far its music is heard
+  npc?: NpcParams // NPC: its name, look, routine round its spot, level and own AI (lib/pigchicken/npc.ts)
   goldBird?: GoldBirdParams // Beija-flor-dourado: how it flies and runs loose, and what it is worth and hunts once caught
   tractor?: TractorParams // Trator com caçamba: how it starts, what makes it drive by itself and whether a player drives it
   swing?: SwingParams // Balanço: 1..4 swings hanging from an A-frame (lib/pigchicken/playground.ts)
@@ -277,6 +279,8 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   // a little table with a chickenchess board and a stool at each side: a match over the Pátio (lib/pigchicken/chess-table.ts)
   chesstable: { label: msg('Mesa de chickenchess'), group: 'Jogos', ...CHESS_TABLE_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: CHESS_TABLE_BOX.w, minH: CHESS_TABLE_BOX.h },
   // a golden flower where a Beija-flor-dourado is born: it flies loose and runs from the players (lib/pigchicken/gold-bird.ts)
+  // a character with the bots' brain that lives round its spot (lib/pigchicken/npc.ts)
+  npc: { label: msg('NPC'), group: 'Personagens', ...NPC_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: NPC_BOX.w, minH: NPC_BOX.h },
   goldbird: { label: msg('Beija-flor-dourado'), group: 'Almas', ...GOLD_BIRD_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: GOLD_BIRD_BOX.w, minH: GOLD_BIRD_BOX.h },
   // a yellow tractor pulling a green open-top trailer: the players ride in the trailer and jump out (lib/pigchicken/tractor.ts)
   tractor: { label: msg('Trator com caçamba'), group: 'Veículos', ...TRACTOR_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: TRACTOR_BOX.w, minH: TRACTOR_BOX.h },
@@ -301,7 +305,7 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
 // the elements of the Pátio's match (lib/pigchicken/soul-match.ts)
 export const isMatchElement = (kind: ElementKind): kind is 'matchmanager' | 'matchbutton' | 'teamsign' | 'soulnest' => kind === 'matchmanager' || kind === 'matchbutton' || kind === 'teamsign' || kind === 'soulnest'
 // the Gongo, the Jukebox and the Baú keep their art's size
-const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'miracao' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || kind === 'tractor' || kind === 'firework' || isMatchElement(kind) || isFixedKind(kind)
+const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'miracao' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || kind === 'npc' || kind === 'tractor' || kind === 'firework' || isMatchElement(kind) || isFixedKind(kind)
 // Postes and Torres: their wires join the next one of the same model and line (lib/pigchicken/power-lines.ts)
 export const isPowerElement = (kind: ElementKind): kind is 'pole' | 'tower' => kind === 'pole' || kind === 'tower'
 // what may stand in a parallax depth of its own: the scenery (not the game's things, the music or the entry)
@@ -374,6 +378,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'mineactivator') return { mineActivator: defaultMineActivator() }
   if (kind === 'chesstable') return { chessTable: defaultChessTable() }
   if (kind === 'goldbird') return { goldBird: defaultGoldBird() }
+  if (kind === 'npc') return { npc: defaultNpc() }
   if (kind === 'tractor') return { tractor: defaultTractor() }
   if (kind === 'swing') return { swing: defaultSwing() }
   if (kind === 'seesaw') return { seesaw: defaultSeesaw() }
@@ -751,6 +756,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.chessTable = normalizeChessTable(p.chessTable)
   } else if (kind === 'goldbird') {
     params.goldBird = normalizeGoldBird(p.goldBird)
+  } else if (kind === 'npc') {
+    params.npc = normalizeNpc(p.npc)
   } else if (kind === 'tractor') {
     params.tractor = normalizeTractor(p.tractor)
   } else if (kind === 'swing') {

@@ -13,11 +13,11 @@ const mid = () => 0.5
 const body = (x, y = 500, extra = {}) => ({ x, y, vx: 0, grounded: true, ...extra })
 const sense = (extra = {}) => ({ me: body(0), leader: body(0), ground: 500, items: [], foes: [], armed: false, empty: false, origin: { x: 0, y: 440 }, range: 1000, minHold: 0, ...extra })
 // runs the brain for a while and gathers what it pressed
-function run(mode, level, s, seconds, rand = mid, brain = B.createBotBrain(rand)) {
+function run(mode, level, s, seconds, rand = mid, brain = B.createBotBrain(rand), params) {
   const dt = 1 / 60, seen = { left: 0, right: 0, run: 0, jump: 0, fire: 0, grab: 0, reload: 0, crouch: 0, presses: 0 }, aims = []
   let was = false, lost = false
   for (let t = 0; t < seconds; t += dt) {
-    const out = B.botStep(brain, typeof s === 'function' ? s(t) : s, mode, level, dt, rand)
+    const out = B.botStep(brain, typeof s === 'function' ? s(t) : s, mode, level, dt, rand, params)
     for (const k of Object.keys(seen)) if (out.actions[k]) seen[k]++
     if (out.actions.fire && !was) { seen.presses++; aims.push(out.aim) }
     was = !!out.actions.fire
@@ -181,16 +181,28 @@ test('musical: it goes for an instrument on the ground, takes it once offered, a
   assert.ok(ignore.seen.right > 0 && ignore.seen.left === 0)
   // a follow bot never goes for items
   assert.equal(run('follow', 5, sense({ items: [{ x: 2, y: 500, offered: true }] }), 2).seen.grab, 0)
-  // with the instrument in the hand: notes, aimed in the upper half, each one a step away from the last
+  // with the instrument in the hand and nobody in sight: not a note
+  assert.equal(run('musical', 5, sense({ armed: true }), 20).seen.fire, 0)
+  // an enemy out of its level's sight or behind something that stops notes: still quiet
+  assert.equal(run('musical', 1, sense({ armed: true, foes: [{ id: 7, x: 700, y: 440, clear: true }] }), 10).seen.fire, 0)
+  assert.equal(run('musical', 3, sense({ armed: true, foes: [{ id: 7, x: 400, y: 440, clear: false }] }), 10).seen.fire, 0)
+  // playing for nothing (Musical toca sem inimigo): notes, aimed in the upper half, each one a step away from the last
   let n = 0
   const rand = () => (n = (n * 9301 + 49297) % 233280) / 233280
-  const play = run('musical', 3, sense({ armed: true }), 20, rand, B.createBotBrain(rand))
+  const idle = B.botParamsOver({ idleNotes: true })
+  const play = run('musical', 3, sense({ armed: true }), 20, rand, B.createBotBrain(rand), idle)
   assert.ok(play.seen.presses >= 10)
   assert.ok(play.aims.every(a => a !== null && a <= 0.31 && a >= -Math.PI - 0.31 || a > Math.PI - 0.31))
   assert.ok(new Set(play.aims.map(a => a.toFixed(2))).size > 5)
-  // with an enemy in sight the notes go at it
-  const at = run('musical', 3, sense({ armed: true, foes: [{ id: 7, x: 400, y: 440, clear: true }] }), 10)
+  // with an enemy in sight the notes go at it, once the reaction of its level is over; gone, the notes stop
+  const foe = { id: 7, x: 400, y: 440, clear: true }
+  const at = run('musical', 3, sense({ armed: true, foes: [foe] }), 10)
   assert.ok(at.aims.length > 3 && at.aims.every(a => Math.abs(a) < 0.3))
+  const first = level => { const b = B.createBotBrain(mid); for (let i = 0; i < 600; i++) if (B.botStep(b, sense({ armed: true, foes: [foe] }), 'musical', level, 1 / 60, mid).actions.fire) return i / 60; return Infinity }
+  assert.ok(first(1) > first(3) && first(3) > first(5) && first(1) >= B.BOT_LEVELS[0].notice[0], `${first(1)} ${first(3)} ${first(5)}`)
+  const gone = run('musical', 5, t => sense({ armed: true, foes: t < 3 ? [foe] : [] }), 8)
+  const late = run('musical', 5, t => sense({ armed: true, foes: t < 3 ? [foe] : [] }), 3)
+  assert.ok(late.seen.presses > 3 && gone.seen.presses <= late.seen.presses + 1, `${late.seen.presses} ${gone.seen.presses}`)
 })
 
 test('damage: it goes for a firearm, and with it shoots the nearest enemy it can hit', () => {
@@ -221,7 +233,7 @@ test('the levels: each one reacts sooner, shoots more and aims better than the o
   const foe = { id: 3, x: 400, y: 440, clear: true }
   const shots = [1, 2, 3, 4, 5].map(level => run('damage', level, sense({ armed: true, foes: [foe] }), 12).seen.fire)
   for (let i = 1; i < shots.length; i++) assert.ok(shots[i] > shots[i - 1], `level ${i + 1}: ${shots}`)
-  const notes = [1, 2, 3, 4, 5].map(level => run('musical', level, sense({ armed: true }), 20).seen.presses)
+  const notes = [1, 2, 3, 4, 5].map(level => run('musical', level, sense({ armed: true, foes: [{ ...foe, x: 300 }] }), 20).seen.presses)
   for (let i = 1; i < notes.length; i++) assert.ok(notes[i] > notes[i - 1], `level ${i + 1}: ${notes}`)
   // level 1 gives few shots; level 5 is on the trigger most of the time
   assert.ok(shots[0] < 12 * 60 * 0.08 && shots[4] > 12 * 60 * 0.7, String(shots))
@@ -232,6 +244,45 @@ test('the levels: each one reacts sooner, shoots more and aims better than the o
     assert.ok(levels[i].aimErr < levels[i - 1].aimErr && levels[i].sight > levels[i - 1].sight && levels[i].seek > levels[i - 1].seek)
     assert.ok(levels[i].shotRest[1] < levels[i - 1].shotRest[1] && levels[i].noteRest[1] < levels[i - 1].noteRest[1])
   }
+})
+
+test('the bots trail the player a fifth slower than at first (20/12): the reaction before going after them', () => {
+  const before = [[0.9, 2], [0.6, 1.4], [0.35, 0.9], [0.15, 0.5], [0.03, 0.12]]
+  B.BOT_LEVELS.forEach((l, i) => before[i].forEach((v, k) => assert.ok(Math.abs(l.react[k] - v * 1.2) < 1e-9, `level ${i + 1}`)))
+  // the player walks away: the bot starts later than the old reaction would have
+  // (it went after them once and caught up: it rests with its level's reaction; then they walk away again)
+  const startAt = level => {
+    const b = B.createBotBrain(mid)
+    for (let i = 0; i < 120; i++) B.botStep(b, sense({ leader: body(900) }), 'follow', level, 1 / 60, mid)
+    B.botStep(b, sense(), 'follow', level, 1 / 60, mid)
+    for (let i = 0; i < 600; i++) if (B.botStep(b, sense({ leader: body(900) }), 'follow', level, 1 / 60, mid).actions.right) return i / 60
+    return Infinity
+  }
+  const mean = l => (l.react[0] + l.react[1]) / 2
+  ;[1, 3, 5].forEach(level => assert.ok(Math.abs(startAt(level) - mean(B.BOT_LEVELS[level - 1])) < 0.03, `level ${level}: ${startAt(level)}`))
+  assert.ok(startAt(3) > (0.35 + 0.9) / 2 + 0.1)
+})
+
+test('Bots editor: the code\'s numbers with a saved set over them; anything broken stays the code\'s; the brain uses them', () => {
+  const C = B.CODE_BOT_PARAMS
+  assert.deepEqual(B.botParamsOver(null), C)
+  assert.deepEqual(C.levels['3'].react, B.BOT_LEVELS[2].react)
+  assert.equal(C.showAim, false); assert.equal(C.idleNotes, false)
+  const p = B.botParamsOver({ levels: { 2: { sight: 777, react: [3, 1], turn: 'x' } }, follow: { gap: [10, 'y'], lostTime: 999 }, showAim: true, nope: 1 })
+  assert.equal(p.levels['2'].sight, 777)
+  assert.deepEqual(p.levels['2'].react, [1, 3]) // the two points in order
+  assert.equal(p.levels['2'].turn, C.levels['2'].turn)
+  assert.deepEqual(p.follow.gap, [20, C.follow.gap[1]]) // clamped to the editor's limits; a broken point stays
+  assert.equal(p.follow.lostTime, 20)
+  assert.equal(p.showAim, true); assert.equal('nope' in p, false)
+  // every number of a level and of the following has its field in the editor
+  const shown = B.BOT_LEVEL_META.flatMap(g => g.fields.map(f => f.key))
+  for (const k of ['react', 'runFar', 'hopCool', 'seek', 'sight', 'notice', 'aimErr', 'turn', 'shotHold', 'shotRest', 'phrase', 'noteRest', 'phraseRest', 'dodge']) assert.ok(shown.includes(k), k)
+  // a blind bot (sight 0) never fires; one that sees far does
+  const foe = { id: 3, x: 400, y: 440, clear: true }
+  const blind = B.botParamsOver({ levels: { 5: { sight: 0 } } })
+  assert.equal(run('damage', 5, sense({ armed: true, foes: [foe] }), 4, mid, undefined, blind).seen.fire, 0)
+  assert.ok(run('damage', 5, sense({ armed: true, foes: [foe] }), 4, mid, undefined, C).seen.fire > 0)
 })
 
 test('only an Objeto duro is in a bot\'s way up or down: its whole stretch, side by side pieces joined', () => {
@@ -280,4 +331,76 @@ test('jumping from the same height again and again, it walks aside before the ne
   // (level 5 jumps at once each time it lands: after the tries, a walk aside)
   assert.ok(out.seen.jump > 0 && out.seen.left + out.seen.right > 20)
   assert.ok(brain.search.n >= 1)
+})
+
+test('its owner on a toy: the bot goes to the free seat and presses Pegar there; the time to get on is drawn from 0 to Entra no brinquedo, and its last stop turns it off', () => {
+  // the seat to the left, its owner to the right: the seat first, even for a follow bot
+  const go = run('follow', 3, sense({ leader: body(900), ride: { x: -300, y: 500, near: false } }), 1.5)
+  assert.ok(go.seen.left > 60 && go.seen.right === 0 && go.seen.grab === 0)
+  const take = run('follow', 3, sense({ ride: { x: 2, y: 500, near: true } }), 1)
+  assert.ok(take.seen.grab > 0)
+  // before an item it wanted
+  const both = run('musical', 3, sense({ items: [{ x: 300, y: 500, offered: false }], ride: { x: -300, y: 500, near: false } }), 1)
+  assert.ok(both.seen.left > 30 && both.seen.right === 0)
+  const f = B.CODE_BOT_PARAMS.follow
+  assert.equal(f.rideDelay, 10)
+  assert.equal(B.botRideDelay(f, () => 0), 0)
+  assert.equal(B.botRideDelay(f, () => 0.999), 9.99)
+  assert.equal(B.botRideDelay({ ...f, rideDelay: B.RIDE_OFF }, () => 0.5), null)
+  assert.equal(B.botParamsOver({ follow: { rideDelay: 99 } }).follow.rideDelay, B.RIDE_OFF)
+  assert.ok(B.BOT_FOLLOW_META.find(m => m.key === 'rideDelay').off === B.RIDE_OFF)
+})
+
+// ---------- the NPCs (lib/pigchicken/npc.ts): an element of the layout with the bots' brain and its own AI ----------
+const N = loadTs('lib/pigchicken/npc.ts')
+const LAY = loadTs('lib/pigchicken/layout.ts')
+
+test('an NPC keeps only what it knows: its name, look, routine, level and the AI fields changed on it', () => {
+  assert.deepEqual(N.normalizeNpc(null), N.defaultNpc())
+  const n = N.normalizeNpc({ name: '  Dona Cocó  ', breed: 'nada', face: -1, routine: 'dance', radius: 99999, level: 9,
+    ai: { level: { react: [3, 1], runFar: 'x', sight: 5000, nope: 1, seek: [1, 2] }, follow: { gap: [50, 60], offset: [1, 2], other: 3 } } })
+  assert.equal(n.name, 'Dona Cocó')
+  assert.equal(n.breed, N.DEFAULT_NPC_BREED)
+  assert.equal(n.face, -1)
+  assert.equal(n.routine, 'wander')
+  assert.equal(n.radius, N.NPC_RADIUS.max)
+  assert.equal(n.level, 5)
+  // (ranges in order, inside their limits; a range where a number goes, or the other way round, is dropped)
+  assert.deepEqual(n.ai, { level: { react: [1, 3], sight: 2500 }, follow: { gap: [50, 60] } })
+  const el = LAY.normalizeElement({ id: 'npc-1', kind: 'npc', x: 10, y: 20, w: 5, h: 5, params: { npc: { name: 'Zé', routine: 'follow' } } })
+  assert.equal(el.kind, 'npc')
+  assert.deepEqual([el.w, el.h], [N.NPC_BOX.w, N.NPC_BOX.h])
+  assert.equal(el.params.npc.routine, 'follow')
+  assert.deepEqual(LAY.defaultParams('npc'), { npc: N.defaultNpc() })
+})
+
+test("an NPC's numbers are the bots' of its level with its own changes; Parado stays at its spot", () => {
+  const base = B.CODE_BOT_PARAMS
+  const p = N.npcBotParams(N.normalizeNpc({ level: 2, ai: { level: { react: [0.1, 0.2] }, follow: { hopRate: 0.5 } } }), base)
+  assert.deepEqual(p.levels['2'].react, [0.1, 0.2])
+  assert.deepEqual(p.levels['3'].react, base.levels['3'].react)
+  assert.equal(p.levels['2'].runFar, base.levels['2'].runFar)
+  assert.equal(p.follow.hopRate, 0.5)
+  const stay = N.npcBotParams(N.normalizeNpc({ routine: 'stay', ai: { follow: { hopRate: 0.5 } } }), base)
+  assert.deepEqual([stay.follow.offset, stay.follow.wanderRate, stay.follow.hopRate], [0, 0, 0])
+  assert.ok(stay.follow.gap[1] <= 30)
+})
+
+test('an NPC follows the nearest player within its radius of home, else goes back home', () => {
+  const home = { x: 1000, y: 500 }
+  const follow = N.normalizeNpc({ routine: 'follow', radius: 600 })
+  const near = body(1300), nearer = body(900), far = body(2100)
+  assert.deepEqual(N.npcLeader(follow, home, [far, near, nearer]), { ...nearer, player: true })
+  const back = N.npcLeader(follow, home, [far])
+  assert.equal(back.player, false)
+  assert.deepEqual([back.x, back.y], [1000, 500])
+  assert.equal(N.npcLeader(N.normalizeNpc({ routine: 'wander' }), home, [nearer]).player, false)
+  // driven by the brain, it walks to the one it follows
+  const brain = B.createBotBrain(mid)
+  let me = body(1000), right = 0
+  for (let t = 0; t < 4; t += 1 / 60) {
+    const out = B.botStep(brain, sense({ me, leader: N.npcLeader(follow, home, [body(1550)]) }), 'follow', 3, 1 / 60, mid, N.npcBotParams(follow, B.CODE_BOT_PARAMS))
+    if (out.actions.right) right++
+  }
+  assert.ok(right > 0)
 })

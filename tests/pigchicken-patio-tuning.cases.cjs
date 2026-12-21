@@ -121,3 +121,24 @@ test('a default saved in the game changes the module\'s default object in place 
   assert.equal(I.DEFAULT_ITEMS.pistol.damage, was)
   off()
 })
+
+test('Bots editor: the game\'s numbers, the Pátio\'s over them and this browser\'s over those; Salvar no Pátio keeps only what differs', () => withStorage(() => {
+  const P = loadTs('lib/chicken/bot-params.ts')
+  const B = loadTs('lib/chicken/bot-brain.ts')
+  assert.deepEqual(P.botParams(), P.DEFAULT_BOTS)
+  let saved = null
+  T.setPatioTuning({ bots: { levels: { 3: { sight: 999 } } } }, (part, diff) => { saved = { part, diff } })
+  assert.equal(P.botParams().levels['3'].sight, 999)
+  assert.equal(P.botParams().levels['2'].sight, B.CODE_BOT_PARAMS.levels['2'].sight)
+  // this browser's change over the Pátio's
+  const next = structuredClone(P.botParams()); next.showAim = true; next.follow.gap = [200, 400]
+  P.setBotParams(next)
+  assert.deepEqual(T.localTuning('bots'), { follow: { gap: [200, 400] }, showAim: true })
+  // Salvar no Pátio: what differs from the game's, the local changes gone
+  T.saveTuningToPatio('bots', P.DEFAULT_BOTS, P.botParams())
+  assert.deepEqual(saved, { part: 'bots', diff: { levels: { 3: { sight: 999 } }, follow: { gap: [200, 400] }, showAim: true } })
+  assert.equal(T.localTuning('bots'), undefined)
+  // Reverter para o padrão: back to the game's, nothing left for Salvar no game to write over it
+  P.setBotParams(P.DEFAULT_BOTS)
+  assert.deepEqual(P.botParams(), P.DEFAULT_BOTS)
+}))
