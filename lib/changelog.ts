@@ -9,6 +9,9 @@ const RECENT = [
     date: '20/12/2026',
     title: 'Montanha-russa personalizável e Roda-gigante no Parquinho, Trombone de vara, drones gravados, ritmos de bateristas reais e editor de bots',
     groups: [
+      { title: 'Globo · ChckChss Creative', items: [
+        'O botão Modo Criativo do mapa virou ChckChss Creative e, ao clicar, abre uma tela de abertura do laboratório (no visual da seleção de personagem) que explica o que dá para fazer lá; Go on. entra.',
+      ] },
       { title: 'Globo · Portal', items: [
         'Na seleção de personagem, trocar de classe não fecha mais as raças e os diagramas: a fileira de raças troca na hora, o painel não muda de tamanho, e nos diagramas só as categorias deslizam até os valores da nova classe.',
         'Na seleção de personagem, os diagramas de habilidades ficam sempre na tela, equilibrados, cinzas e apagados enquanto não há classe escolhida, e cada categoria virou um círculo que cresce perto do centro e encolhe até a metade na borda, com nome e nível centralizados, sem o percentual, e ícones novos (trompete, teclado, pistola, bazuca e carta de baralho).',

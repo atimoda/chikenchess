@@ -4,6 +4,8 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../GAME_M
 
 ## Criativo e persistência
 
+**Entrada pelo mapa (20/12).** O botão do mapa se chama **ChckChss Creative** (nome próprio, igual em todos os idiomas; antes “Modo Criativo”). Clicar nele não entra direto: abre por cima do globo a tela de abertura do laboratório, no mesmo visual da seleção de personagem (painel escuro translúcido, botão azul brilhante), com “This is our lab.” no título, três linhas (estudar partidas e posições, compor kits para tocar com amigos, chamar um amigo para uma partida impossível) e o botão **Go on.**, que entra em `/creative`. Esc, o X ou um clique fora do painel fecham a tela e ficam no mapa. Ctrl/Cmd/clique do meio no botão abrem `/creative` direto numa nova aba, sem a tela. Vale para os dois botões do mapa (o do online e o de reserva sem online configurado); links diretos para `/creative` (admin, convite) não mostram a tela. Componente: `components/creative-lab-link.tsx`.
+
 Ao entrar no Criativo, o navegador bloqueia a seleção de texto da interface por mouse ou toque, inclusive em menus, dicas e diálogos flutuantes. Campos editáveis mantêm a seleção do próprio valor para edição. Ao sair do Criativo, o bloqueio termina, salvo se o destino for o Pátio da Galinha, que tem a mesma regra.
 
 | Ação | Resultado |

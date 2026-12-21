@@ -29,7 +29,8 @@ import type { ChickenEngine } from '@/lib/chicken/engine'
 import { ChickenControlsPanel } from './chicken/chicken-controls-panel'
 
 import { Button } from "@/components/ui/button"
-import { Plus, Minus, Maximize, Minimize, Gamepad2, Music2 } from "lucide-react"
+import { Plus, Minus, Maximize, Minimize, Gamepad2 } from "lucide-react"
+import { CreativeLabLink } from "@/components/creative-lab-link"
 import { useOnlineAvailability } from "@/hooks/use-online-availability"
 import { sampleUrl } from "@/lib/music/sample-format"
 import { useT } from "@/lib/i18n"
@@ -1393,7 +1394,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           {/* Touch controls remain at the bottom independently of the online hub. */}
           <ChickenTouchToggle active={globeTouch} onToggle={toggleGlobeTouch} />
           {onOnlineMatch && <OnlineHub showMapRooms launcherContainer={onlineLauncherContainer} playerProfile={playerProfile} open={profileTabRequested || undefined} onOpenChange={open => { if (!open) setProfileTabRequested(false) }} initialTab={profileTabRequested ? 'profile' : undefined} onMatch={onOnlineMatch} inviteCode={inviteCode} createRequest={createRoomRequest} onCreateRequestHandled={id => setCreateRoomRequest(current => current?.id === id ? null : current)} />}
-          {!onOnlineMatch && <aside className={styles.creativeFallback}><Link href="/creative" data-chicken-platform data-chicken-id="map:creative-fallback" className={styles.creativeFallbackButton}><Music2 aria-hidden="true" className="size-3.5" />{t("Creative Mode")}</Link></aside>}
+          {!onOnlineMatch && <aside className={styles.creativeFallback}><CreativeLabLink chickenId="map:creative-fallback" className={styles.creativeFallbackButton} /></aside>}
           {isAdminUser(online.user) && <Link href="/admin" data-chicken-platform data-chicken-id="map:admin" className="inline-flex h-9 items-center rounded-md border border-primary/40 bg-background/80 px-3 text-xs font-mono text-primary backdrop-blur-sm transition-all hover:border-primary hover:bg-black/80 hover:text-white hover:shadow-[0_0_10px_var(--primary)]">Admin</Link>}
         </div>
       </div>

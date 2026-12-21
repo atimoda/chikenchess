@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Close as DialogClose, Trigger as DialogTrigger } from '@radix-ui/react-dialog'
-import Link from 'next/link'
+import { CreativeLabLink } from '@/components/creative-lab-link'
 import { ArrowLeft, Bot, Check, ChevronRight, Copy, DoorOpen, Dice5, Eye, EyeOff, Gamepad2, Globe2, Loader2, LogIn, MoreVertical, Music2, Plus, RefreshCw, Shirt, Trash2, UserPlus, Users, UserRound, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -1380,7 +1380,7 @@ export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChan
         {showMapRooms && !isOpen && !lobbyOpen && error && <p role="alert" className="text-xs text-rose-200">{error}</p>}
       </section>
       </>}
-      <Link href="/creative" data-chicken-platform data-chicken-id="map:creative" className={cn(styles.mapButton, styles.mapCreative)}><Music2 aria-hidden="true" className="size-3.5" />{t('Creative Mode')}</Link>
+      <CreativeLabLink chickenId="map:creative" className={cn(styles.mapButton, styles.mapCreative)} />
     </aside>}
     <Dialog modal={false} open={isOpen} onOpenChange={setOpen}>
       {isOpen && <DialogContent floating closeOnInteractOutside className={cn('max-w-xl border-primary/30 bg-[#101713] text-[#dfe8df]', styles.responsiveContent)} closeLabel={t('Close online panel')}>
