@@ -9,7 +9,7 @@ import { msg } from '@/lib/i18n'
 type HarmonyPlan = { label: string; compactLabel: string; degrees: readonly number[]; sevenths?: readonly Seventh[] }
 
 export const HARMONY_PLANS: Record<HarmonyPlanId, HarmonyPlan> = {
-  kit: { label: msg('Kit Harmony'), compactLabel: msg('Kit'), degrees: [0] },
+  kit: { label: msg('Kit Harmony'), compactLabel: msg('Progressão'), degrees: [0] },
   static: { label: msg('I - Static'), compactLabel: 'I', degrees: [0] },
   cadence: { label: msg('I–IV–V–I - Cadence'), compactLabel: 'I–IV–V–I', degrees: [0, 3, 4, 0] },
   circle: { label: msg('I–V–ii–vi - Circle'), compactLabel: 'I–V–ii–vi', degrees: [0, 4, 1, 5] },

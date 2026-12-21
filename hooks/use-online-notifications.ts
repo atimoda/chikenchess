@@ -5,12 +5,13 @@ import { bindLobbyAudioUnlock, playLobbyJoinSound } from '@/components/online/lo
 import { getOnlineClient, onlineErrorMessage, onlineRpc } from '@/lib/online/client'
 import { acceptedFriendNames, incomingFriendRequests } from '@/lib/online/lobby-updates'
 import type { OnlineFriend } from '@/lib/online/types'
-import { INVITE_NOTICE_MS, freshInvites, inviteHref, inviteKey, inviteMessage, inviteMissing, listInvites, loadSeenInvites, saveSeenInvites } from '@/lib/online/invites'
+import { INVITE_NOTICE_MS, freshInvites, inviteHref, inviteKey, inviteMessage, inviteMissing, listInvites, loadSeenInvites, markInviteSeen, saveSeenInvites } from '@/lib/online/invites'
 import { t } from '@/lib/i18n'
 
 type NoticeAction = { label: string } & ({ href: string } | { run: () => Promise<void> })
-export type OnlineNotice = { id: number; message: string; action?: NoticeAction; pending?: boolean; error?: string }
-export type NotifyOptions = { action?: OnlineNotice['action']; ms?: number }
+export type OnlineNotice = { id: number; message: string; action?: NoticeAction; pending?: boolean; error?: string; onInteract?: () => void }
+/** `onInteract`: the person clicked the notice's action or closed it (not when it closes by itself). */
+export type NotifyOptions = { action?: OnlineNotice['action']; ms?: number; onInteract?: () => void }
 // a server without the invites migration is not asked again on this page
 let invitesMissing = false
 
@@ -27,7 +28,7 @@ export function useOnlineNotifications(userId: string | null) {
   }, [])
   const notify = useCallback((message: string, options?: NotifyOptions) => {
     const id = ++sequence.current
-    setNotices((current) => [...current, { id, message, action: options?.action }].slice(-3))
+    setNotices((current) => [...current, { id, message, action: options?.action, onInteract: options?.onInteract }].slice(-3))
     timers.current.set(id, setTimeout(() => dismiss(id), options?.ms ?? 6000))
     return id
   }, [dismiss])
@@ -108,7 +109,7 @@ export function useOnlineNotifications(userId: string | null) {
       for (const invite of fresh) seen.add(inviteKey(invite))
       saveSeenInvites(userId, seen)
       playLobbyJoinSound()
-      for (const invite of fresh.slice(0, 3)) notify(inviteMessage(invite), { action: { label: 'Entrar', href: inviteHref(invite, window.location.origin) }, ms: INVITE_NOTICE_MS })
+      for (const invite of fresh.slice(0, 3)) notify(inviteMessage(invite), { action: { label: 'Entrar', href: inviteHref(invite, window.location.origin) }, ms: INVITE_NOTICE_MS, onInteract: () => markInviteSeen(invite.sender_id) })
     }
     // Re-read after subscribing to catch changes during the first fetch or a reconnect.
     const update = () => { void refresh().catch(() => {}); void refreshInvites().catch(() => {}) }

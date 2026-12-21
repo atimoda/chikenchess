@@ -9,6 +9,7 @@
 | Ativação, captura, cheque, pausa e gesto | [actions-and-movement.md](docs/mechanics/actions-and-movement.md) |
 | Piece/Board Params, Mixer DJ, knobs e Chance de tocar | [piece-params.md](docs/mechanics/widgets/piece-params.md), [params-scopes.md](docs/mechanics/widgets/params-scopes.md), [mixer.md](docs/mechanics/mixer.md), [actions-and-movement.md](docs/mechanics/actions-and-movement.md) |
 | Tabuleiro, layout, cabeçalho, Debug e widgets flutuantes | [board-and-layout.md](docs/mechanics/widgets/board-and-layout.md) |
+| Posições iniciais da partida (desktop) e painel do kit de baixo | [match-layout-and-kit.md](docs/mechanics/widgets/match-layout-and-kit.md) |
 | Análise, Stockfish, Best/Worst e bots | [analysis-and-bots.md](docs/mechanics/widgets/analysis-and-bots.md) |
 | Barra de chance, abertura e apresentação da partida | [match-header-and-intro.md](docs/mechanics/match-header-and-intro.md) |
 | Kits, migração e laboratório | [creative.md](docs/mechanics/creative.md), [scope-and-data.md](docs/mechanics/scope-and-data.md), [kit-revisions.md](docs/archive/kit-revisions.md), [kit-tango.md](docs/mechanics/kit-tango.md), [kit-ballads.md](docs/mechanics/kit-ballads.md), [kit-blues-jazz-rock.md](docs/mechanics/kit-blues-jazz-rock.md), [kit-brazilian.md](docs/mechanics/kit-brazilian.md), [kit-world-africa.md](docs/mechanics/kit-world-africa.md), [kit-marseille.md](docs/mechanics/kit-marseille.md) |

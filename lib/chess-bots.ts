@@ -17,7 +17,7 @@ export const BOT_LEVELS: readonly BotLevel[] = ['easy', 'medium', 'hard', 'exper
 /** Names shown for each kind and difficulty, through t(). */
 export const BOT_KIND_NAMES: Record<BotKind, string> = { pure: msg("Xadrez Puro"), chicken: msg("ChickenBot") }
 export const BOT_LEVEL_NAMES: Record<BotLevel, string> = {
-  easy: msg("Fácil"), medium: msg("Médio"), hard: msg("Difícil"), expert: msg("Especialista"), jedi: msg("Jedi"),
+  easy: msg("\"Fácil\""), medium: msg("Médio"), hard: msg("Difícil"), expert: msg("Especialista"), jedi: msg("Jedi"),
 }
 
 export interface BotConfigParams {

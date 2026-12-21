@@ -507,6 +507,7 @@
  "Faixa": {"en":"Track","es":"Pista","zh":"音轨","hi":"ट्रैक","ja":"トラック","ru":"Дорожка","fr":"Piste","pt":"Faixa"},
  "Este MIDI não tem notas.": {"en":"This MIDI has no notes.","es":"Este MIDI no tiene notas.","zh":"此 MIDI 没有音符。","hi":"इस MIDI में कोई नोट नहीं है।","ja":"このMIDIにはノートがありません。","ru":"В этом MIDI нет нот.","fr":"Ce MIDI n'a pas de notes.","pt":"Este MIDI não tem notas."},
  "Fácil": {"en":"Easy","es":"Fácil","zh":"简单","hi":"आसान","ja":"かんたん","ru":"Лёгкая","fr":"Facile","pt":"Fácil"},
+ "\"Fácil\"": {"en":"\"Easy\"","es":"\"Fácil\"","zh":"“简单”","hi":"\"आसान\"","ja":"「かんたん」","ru":"«Лёгкая»","fr":"« Facile »","pt":"\"Fácil\""},
  "Médio": {"en":"Medium","es":"Medio","zh":"中等","hi":"मध्यम","ja":"ふつう","ru":"Средняя","fr":"Moyenne","pt":"Médio"},
  "Difícil": {"en":"Hard","es":"Difícil","zh":"困难","hi":"कठिन","ja":"むずかしい","ru":"Трудная","fr":"Difficile","pt":"Difícil"},
  "Insano": {"en":"Insane","es":"Insano","zh":"疯狂","hi":"पागलपन","ja":"インセイン","ru":"Безумная","fr":"Insensée","pt":"Insano"},

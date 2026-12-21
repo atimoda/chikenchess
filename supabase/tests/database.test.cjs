@@ -496,6 +496,36 @@ test('friend requests require recipient acceptance; inverse send is not automati
   assert.equal((await asUser(ids[3],'select * from public.online_social_updates')).rows.length,1)
   await assert.rejects(rpc(ids[2],'online_friends',['request',profiles[2].code]),/SELF_REQUEST/)
 })
+test('invite e-mail: seen invites and recent e-mails are not claimed; a new invite clears seen; private lobbies do not expire',async()=>{
+  const id=(await rpc(ids[2],'online_friends',['request',profiles[3].code]))[0].id
+  await rpc(ids[3],'online_friends',['accept',null,id])
+  const sent=await rpc(ids[2],'online_invite',['send',ids[3],'room',null,'ABC123'],'$1,$2,$3,$4::uuid,$5')
+  const createdAt=(await admin('select created_at from public.online_invites where sender_id=$1 and recipient_id=$2',[ids[2],ids[3]])).rows[0].created_at
+  assert.ok(sent.sent_at)
+  await assert.rejects(rpc(ids[2],'online_claim_invite_email',[ids[2],ids[3],createdAt]),/permission denied/)
+  // seen by the recipient: no e-mail
+  assert.equal((await rpc(ids[3],'online_invite',['seen',ids[2]],'$1,$2')).seen,true)
+  assert.equal(await service('online_claim_invite_email',[ids[2],ids[3],createdAt]),null)
+  // a new invite clears it, and only that invite (by its time) is claimed, once an hour
+  await admin("update public.online_invites set created_at=created_at-interval '6 seconds' where sender_id=$1",[ids[2]])
+  await rpc(ids[2],'online_invite',['send',ids[3],'room',null,'ABC123'],'$1,$2,$3,$4::uuid,$5')
+  const again=(await admin('select created_at,seen_at from public.online_invites where sender_id=$1 and recipient_id=$2',[ids[2],ids[3]])).rows[0]
+  assert.equal(again.seen_at,null)
+  assert.equal(await service('online_claim_invite_email',[ids[2],ids[3],createdAt]),null)
+  const claim=await service('online_claim_invite_email',[ids[2],ids[3],again.created_at])
+  assert.equal(claim.room,'ABC123'); assert.equal(claim.sender_name,'Chicken 2')
+  assert.equal(await service('online_claim_invite_email',[ids[2],ids[3],again.created_at]),null)
+  await rpc(ids[2],'online_friends',['remove',null,id])
+  // a private lobby stays open past 30 idle minutes; a public one closes
+  const priv=await rpc(randomRoomIds[1],'online_room',['create',null,false,'dusseldorf'])
+  const pub=await rpc(randomRoomIds[2],'online_room',['create',null,true,'dusseldorf'])
+  await admin("update public.online_rooms set updated_at=clock_timestamp()-interval '2 hours' where id in ($1,$2)",[priv.id,pub.id])
+  await admin("update online_private.maintenance_runs set ran_at=clock_timestamp()-interval '2 minutes'")
+  await rpc(ids[4],'online_rooms')
+  assert.equal((await rpc(randomRoomIds[1],'online_room',['get',priv.code])).status,'open')
+  assert.equal((await rpc(randomRoomIds[2],'online_room',['get',pub.code])).status,'closed')
+  await rpc(randomRoomIds[1],'online_room',['leave',priv.code])
+})
 test('transfer retains selected save without summing, migrates social relations and retires source once',async()=>{
   const targetBefore=await rpc(ids[4],'online_profile')
   await rpc(ids[2],'online_friends',['request',profiles[3].code])

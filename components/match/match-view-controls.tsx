@@ -8,7 +8,9 @@ import { useFullscreen } from "@/hooks/use-match-layout"
 import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
 
-export const MATCH_HEADER_BUTTON_CLASS = "hover:bg-[var(--city-neon)] hover:text-white hover:border-[var(--city-neon)] hover:shadow-[0_0_10px_var(--city-neon)] active:bg-[var(--city-neon)] active:text-black transition-all"
+/** Header buttons of every match mode: the city's color on hover and, while pressed, as the fill behind dark text
+ * (white without a city). `dark:active` beats the outline button's own dark fill. */
+export const MATCH_HEADER_BUTTON_CLASS = "hover:bg-[var(--city-neon)] hover:text-white hover:border-[var(--city-neon)] hover:shadow-[0_0_10px_var(--city-neon)] active:bg-[var(--city-neon,#fff)] dark:active:bg-[var(--city-neon,#fff)] active:border-[var(--city-neon,#fff)] active:text-black transition-all"
 
 interface MatchViewControlsProps {
   codeOn: boolean

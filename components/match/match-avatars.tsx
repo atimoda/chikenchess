@@ -2,9 +2,10 @@
 
 // The players' avatars inside the egg counters of every match mode, and the panels they open: the player's own
 // profile, an online opponent's card (the mode's own) and the bot's panel, where its kind and difficulty change.
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
+import { Check, ChevronDown, Copy, UserPlus } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { StepSelect } from "@/components/ui/step-select"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ProfilePane } from "@/components/online/profile-pane"
 import { useOnline } from "@/components/online/online-provider"
 import { ChickenHeadIcon } from "@/components/chicken/chicken-vestiario"
@@ -39,17 +40,18 @@ export function LetterAvatar({ name, seed }: { name: string; seed: string }) {
   </span>
 }
 
-/** The avatar inside an egg counter: a button that opens the player's panel. */
-export function CounterAvatar({ label, onClick, round = false, children }: { label: string; onClick: () => void; round?: boolean; children: ReactNode }) {
-  return <button type="button" aria-label={label} title={label} onClick={onClick}
-    className={cn("pointer-events-auto block h-6 w-6 shrink-0 overflow-hidden transition-transform hover:scale-110 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-current", round && "rounded-full")}>
+/** The avatar inside an egg counter (the counter itself is the button that opens the player's panel). */
+export function CounterAvatarFace({ round = false, children }: { round?: boolean; children: ReactNode }) {
+  return <span aria-hidden="true" className={cn("block h-6 w-6 shrink-0 overflow-hidden", round && "rounded-full")}>
     {children}
-  </button>
+  </span>
 }
 
-const DIALOG = "z-[140] max-w-sm border-white/20 bg-[#101713] text-white"
+const DIALOG = "z-[140] max-w-sm cursor-grab border-white/20 bg-[#101713] text-white data-[dragging=true]:cursor-grabbing"
 // over the Pátio (a Mesa de chickenchess), above its canvas and header
 const EMBED_DIALOG = "z-[260]"
+// the backdrop of the profile panels: 30% more see-through than the other dialogs' (black at 75%)
+const PROFILE_BACKDROP = "bg-black/[0.525]"
 
 /** The player's own profile, the same as the globe's Profile tab. */
 export function PlayerProfileDialog({ open, onOpenChange, embed = false }: { open: boolean; onOpenChange: (open: boolean) => void; embed?: boolean }) {
@@ -59,44 +61,91 @@ export function PlayerProfileDialog({ open, onOpenChange, embed = false }: { ope
   const [profile, setProfile] = useState<PlayerProfile | null>(null)
   useEffect(() => { if (open) setProfile(readLocalProfile()) }, [open])
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className={cn(DIALOG, "max-w-md", embed && EMBED_DIALOG)} closeLabel={t("Fechar")}>
+    <DialogContent draggable overlayClassName={PROFILE_BACKDROP} className={cn(DIALOG, "max-w-md", embed && EMBED_DIALOG)} closeLabel={t("Fechar")}>
       <DialogTitle className="sr-only">{t("Your profile")}</DialogTitle>
       <ProfilePane playerProfile={profile} onSignIn={() => { onOpenChange(false); openLogin() }} />
     </DialogContent>
   </Dialog>
 }
 
-/** The bot's panel: its name and difficulty, and the dropdowns that change them during the match. */
-export function BotProfileDialog({ open, onOpenChange, kind, level, onKindChange, onLevelChange, embed = false }: {
+/** A title that is its own dropdown: the title's letters, no dropdown fill (only a light one on hover or when open). */
+function TitleDropdown<T extends string>({ label, value, options, names, onChange, className, color }: {
+  label: string
+  value: T
+  options: readonly T[]
+  names: Record<T, string>
+  onChange: (value: T) => void
+  className?: string
+  color: string
+}) {
+  const t = useT()
+  return <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <button type="button" aria-label={label} title={label}
+        className={cn("-ml-1.5 inline-flex max-w-[calc(100%+0.375rem)] items-center gap-1 rounded-md px-1.5 text-left transition-colors hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none data-[state=open]:bg-white/10", className)}>
+        <span className="truncate">{t(names[value])}</span>
+        <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 opacity-60" />
+      </button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="start" className="z-[300] min-w-40 font-mono" style={{ "--title-pick": `color-mix(in srgb, ${color} 50%, black)` } as CSSProperties}>
+      <DropdownMenuRadioGroup value={value} onValueChange={next => onChange(next as T)}>
+        {options.map(option => <DropdownMenuRadioItem key={option} value={option}
+          className={cn("text-sm hover:bg-[var(--title-pick)] focus:bg-[var(--title-pick)] data-[highlighted]:bg-[var(--title-pick)]", option === value ? "text-white" : "text-white/60")}>
+          {t(names[option])}
+        </DropdownMenuRadioItem>)}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuContent>
+  </DropdownMenu>
+}
+
+/**
+ * The bot's panel: its name and difficulty are the dropdowns that change them during the match; at the bottom,
+ * Convidar um amigo (the friends popup) and Copiar link (the link of a private lobby with this city's kit).
+ */
+export function BotProfileDialog({ open, onOpenChange, kind, level, onKindChange, onLevelChange, onInviteFriend, onCopyLink, linkCopied = false, inviteError, cityColor = "#ffffff", embed = false }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   kind: BotKind
   level: BotLevel
   onKindChange: (kind: BotKind) => void
   onLevelChange: (level: BotLevel) => void
+  onInviteFriend?: () => void
+  onCopyLink?: () => void
+  linkCopied?: boolean
+  inviteError?: string | null
+  cityColor?: string
   embed?: boolean
 }) {
   const t = useT()
-  const field = "h-8 rounded-l-md border border-white/15 bg-[#0b110e] px-2 text-sm text-white"
+  const footerButton = "inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-md border border-white/15 px-3 font-mono text-xs text-white transition-colors hover:border-[var(--city-neon)] hover:bg-[var(--city-neon)] hover:text-black focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--city-neon)] active:brightness-90"
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className={cn(DIALOG, embed && EMBED_DIALOG)} closeLabel={t("Fechar")}>
+    <DialogContent draggable overlayClassName={PROFILE_BACKDROP} className={cn(DIALOG, embed && EMBED_DIALOG)} closeLabel={t("Fechar")} style={{ "--city-neon": cityColor } as CSSProperties}>
       <DialogHeader className="flex-row items-center gap-3">
         <span className="h-16 w-16 shrink-0"><BotAvatar kind={kind} level={level} /></span>
-        <div className="min-w-0">
-          <DialogTitle className="truncate font-mono text-lg">{t(BOT_KIND_NAMES[kind])}</DialogTitle>
-          <DialogDescription className="font-mono text-sm text-white/60">{t(BOT_LEVEL_NAMES[level])}</DialogDescription>
+        <div className="flex min-w-0 flex-1 flex-col items-start">
+          <DialogTitle asChild>
+            <div className="max-w-full font-mono text-lg font-semibold leading-tight">
+              <TitleDropdown label={t("Bot")} value={kind} options={BOT_KINDS} names={BOT_KIND_NAMES} onChange={onKindChange} color={cityColor} />
+            </div>
+          </DialogTitle>
+          <DialogDescription asChild>
+            <div className="max-w-full font-mono text-sm text-white/60">
+              <TitleDropdown label={t("Dificuldade")} value={level} options={BOT_LEVELS} names={BOT_LEVEL_NAMES} onChange={onLevelChange} color={cityColor} />
+            </div>
+          </DialogDescription>
         </div>
       </DialogHeader>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 font-mono text-sm">
-        <label htmlFor="bot-kind" className="text-white/60">{t("Bot")}</label>
-        <StepSelect id="bot-kind" aria-label={t("Bot")} className={cn(field, "w-full")} value={kind} onChange={event => onKindChange(event.target.value as BotKind)}>
-          {BOT_KINDS.map(option => <option key={option} value={option}>{t(BOT_KIND_NAMES[option])}</option>)}
-        </StepSelect>
-        <label htmlFor="bot-level" className="text-white/60">{t("Dificuldade")}</label>
-        <StepSelect id="bot-level" aria-label={t("Dificuldade")} className={cn(field, "w-full")} value={level} onChange={event => onLevelChange(event.target.value as BotLevel)}>
-          {BOT_LEVELS.map(option => <option key={option} value={option}>{t(BOT_LEVEL_NAMES[option])}</option>)}
-        </StepSelect>
-      </div>
+      {(onInviteFriend || onCopyLink) && <div className="flex flex-col gap-2">
+        <div className="flex gap-2">
+          {onInviteFriend && <button type="button" className={footerButton} onClick={onInviteFriend}>
+            <UserPlus aria-hidden="true" className="size-4" />{t("Invite a friend")}
+          </button>}
+          {onCopyLink && <button type="button" className={footerButton} onClick={onCopyLink} aria-live="polite">
+            {linkCopied ? <Check aria-hidden="true" className="size-4" /> : <Copy aria-hidden="true" className="size-4" />}{t(linkCopied ? "Link copiado" : "Copiar link")}
+          </button>}
+        </div>
+        {inviteError && <p role="alert" className="break-words text-xs text-rose-200">{inviteError}</p>}
+      </div>}
     </DialogContent>
   </Dialog>
 }

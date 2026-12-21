@@ -1,7 +1,7 @@
 // Friend invites: call an accepted friend into your lobby, the Pátio's live room or a 1v1 chess lobby.
-// The server keeps one invite per friend for 10 minutes (supabase/migrations/202611180004_friend_invites.sql); the
-// friend's page hears it through the social updates it already watches and shows a notice with a link to enter.
-import { onlineRpc } from './client'
+// The server keeps one invite per friend (shown for 10 minutes; supabase/migrations/202611180004_friend_invites.sql and
+// 202612210001_invite_email.sql, which e-mails it when its notice is ignored); the friend's page hears it through the social updates it already watches and shows a notice with a link to enter.
+import { getOnlineClient, onlineRpc } from './client'
 import { t } from '@/lib/i18n'
 
 export type InviteKind = 'patio' | 'room'
@@ -83,13 +83,31 @@ export function inviteErrorMessage(cause: unknown): string {
 }
 
 export async function sendInvite(friendId: string, target: { kind: 'patio'; patioId: string | null; roomId: string | null } | { kind: 'room'; code: string }) {
+  let sent: { sent_at?: string } | null
   try {
-    await onlineRpc('online_invite', target.kind === 'room'
+    sent = await onlineRpc<{ sent_at?: string } | null>('online_invite', target.kind === 'room'
       ? { p_action: 'send', p_friend: friendId, p_kind: 'room', p_room: target.code }
       : { p_action: 'send', p_friend: friendId, p_kind: 'patio', p_patio: target.patioId, p_room: target.roomId && ROOM.test(target.roomId) ? target.roomId : null })
   } catch (cause) {
     throw new Error(inviteErrorMessage(cause))
   }
+  if (sent?.sent_at) requestInviteEmail(friendId, sent.sent_at)
+}
+
+/**
+ * Asks the server to e-mail the invite if the friend does not interact with its notice (offline, or the notice closed
+ * by itself): supabase/functions/invite-email waits for the notice to end. Best effort: a server without that
+ * function, or without an e-mail service configured, sends nothing and the invite still works.
+ */
+function requestInviteEmail(friendId: string, createdAt: string) {
+  const client = getOnlineClient()
+  if (!client) return
+  void client.functions.invoke('invite-email', { body: { friend: friendId, createdAt } }).catch(() => {})
+}
+
+/** The recipient clicked Entrar or closed the invite's notice: it was seen, so no e-mail goes out for it. */
+export function markInviteSeen(senderId: string) {
+  void onlineRpc('online_invite', { p_action: 'seen', p_friend: senderId }).catch(() => {})
 }
 
 export const listInvites = () => onlineRpc<OnlineInvite[] | null>('online_invite', { p_action: 'list' }).then(list => list ?? [])

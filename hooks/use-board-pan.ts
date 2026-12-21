@@ -17,8 +17,16 @@ const ZERO_OFFSET: BoardPanOffset = { x: 0, y: 0 }
  * CSS `translate`, without touching its layout size. Escape, pointer cancel or window blur put the
  * board back where the gesture started; a viewport resize keeps it reachable.
  */
-export function useBoardPan({ boardRef, enabled }: { boardRef: RefObject<HTMLElement | null>; enabled: boolean }) {
-  const [offset, setOffset] = useState<BoardPanOffset>(ZERO_OFFSET)
+export function useBoardPan({ boardRef, enabled, defaultOffset }: {
+  boardRef: RefObject<HTMLElement | null>
+  enabled: boolean
+  /** Where the board rests before any drag (tablet/desktop layout); a cancel or a disabled pan returns here. */
+  defaultOffset?: BoardPanOffset
+}) {
+  const rest = defaultOffset ?? ZERO_OFFSET
+  const restRef = useRef(rest)
+  restRef.current = rest
+  const [offset, setOffset] = useState<BoardPanOffset>(rest)
   const [panning, setPanning] = useState(false)
   const offsetRef = useRef(offset)
   offsetRef.current = offset
@@ -90,7 +98,7 @@ export function useBoardPan({ boardRef, enabled }: { boardRef: RefObject<HTMLEle
   useEffect(() => {
     if (enabled) return
     finish(true)
-    setOffset(ZERO_OFFSET)
+    setOffset(restRef.current)
   }, [enabled, finish])
 
   const startPan = useCallback((event: ReactPointerEvent<HTMLElement>) => {
@@ -100,6 +108,18 @@ export function useBoardPan({ boardRef, enabled }: { boardRef: RefObject<HTMLEle
     gesture.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, origin: offsetRef.current, rect, moved: false }
   }, [boardRef, enabled])
 
-  const appliedOffset = enabled ? offset : ZERO_OFFSET
+  const appliedOffset = enabled ? offset : rest
   return { offset: appliedOffset, panning: enabled && panning, startPan, enabled, translate: `${appliedOffset.x}px ${appliedOffset.y}px` }
+}
+
+/** Card hand width on tablet/desktop before any resize (phones keep the board's width). */
+export const DESKTOP_CARDS_WIDTH = 686
+
+/**
+ * Where the board and the card hand rest when a tablet/desktop match opens (21/12/2026 layout): the board a little
+ * up and to the left, the larger hand under the board's left half, never pushed past the window's left edge.
+ */
+export function matchRestOffsets(viewportWidth: number): { board: BoardPanOffset; cards: BoardPanOffset } {
+  const cardsRoom = Math.max(0, (viewportWidth - DESKTOP_CARDS_WIDTH) / 2 - 16)
+  return { board: { x: -27, y: -35 }, cards: { x: -Math.round(Math.min(210, cardsRoom)), y: -17 } }
 }

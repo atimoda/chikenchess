@@ -36,9 +36,9 @@ import { trackMatchCompleted, trackMatchStarted } from '@/lib/game-analytics'
 import { useSfx } from "@/hooks/use-sfx"
 import { Button } from "@/components/ui/button"
 import { DEFAULT_EFFECTS, DEFAULT_GLOBAL_EFFECTS, type GlobalEffects } from "@/lib/types"
-import { Undo2, Redo2, Check, Snowflake, Shield, Eye } from "lucide-react"
+import { Undo2, Redo2, Snowflake, Shield, Eye } from "lucide-react"
 import { toast } from "sonner"
-import { conquerCity, settleCityDraw, markRankedMoveNotice, rankedMoveEggReward, STARTING_MATCH_GOLDEN_EGGS, type RankedMoveReward } from "@/lib/game-progression"
+import { conquerCity, getPlayerProfile, settleCityDraw, markRankedMoveNotice, rankedMoveEggReward, STARTING_MATCH_GOLDEN_EGGS, type RankedMoveReward } from "@/lib/game-progression"
 import { RELEASE_LABEL } from "@/lib/release"
 import { analysisLogSummary, appendMatchLog, copyMatchLog, formatMatchLog, type MatchLogEvent } from "@/lib/match-log"
 import { EGG_REWARDS, cappedMatchEggs, rankedMoveEggsForPosition, rankedMoveStreakKind, rankedStreakDoubles, squareEggsExtraMs } from "@/lib/egg-rewards"
@@ -58,18 +58,20 @@ import { useGameWidgetLayout } from "@/hooks/use-game-widget-layout"
 import { launchEggFlight, type EggFlight } from "@/lib/egg-flight"
 import { useCapturedPiecesScale, useMatchViewport } from "@/hooks/use-match-layout"
 import { CapturedPieces } from "./match/captured-pieces"
-import { EggCounter, MatchStatus } from "./match/egg-counter"
-import { BotAvatar, BotProfileDialog, CounterAvatar, OwnChickenAvatar, PlayerProfileDialog } from "./match/match-avatars"
+import { EggCounter, MATCH_STATUS_TEXT_CLASS, MatchStatus } from "./match/egg-counter"
+import { BotAvatar, BotProfileDialog, CounterAvatarFace, OwnChickenAvatar, PlayerProfileDialog } from "./match/match-avatars"
 import { GameplayTipDialog, useGameplayTip } from "./match/gameplay-tip"
 import { MATCH_HEADER_BUTTON_CLASS, MatchViewControls } from "./match/match-view-controls"
-import { InviteFriendButton } from "./match/invite-friend-button"
+import { InviteFriendDialog, useMatchInvite } from "./match/match-invite"
+import { PlayerKitSelectors } from "./match/player-kit-selectors"
+import { loadCityKit } from "@/lib/music/city-kits"
 import { BOARD_CARDS_RESIZE_RATIO, powerCardsResizeLimits, useBoardResize } from "@/hooks/use-board-resize"
-import { useBoardPan } from "@/hooks/use-board-pan"
+import { DESKTOP_CARDS_WIDTH, matchRestOffsets, useBoardPan } from "@/hooks/use-board-pan"
 import { arrowsForAnalysis, type AnalysisArrowKind } from "@/lib/analysis-arrows"
 import { BoardResizeHandles } from "./board-resize-handles"
 import { GameActionCostHint, GameActionRow, GameBoardChanceBar, GameCityBackground, GameCityTitleIntro, GameFooter, GameWidgetConnections, GameWidgetEntranceStyles, GlobeGridIcon } from "./game-presentation"
 import { BotControlWidget } from "./bot-control-widget"
-import { BOT_KINDS, BOT_KIND_NAMES, BOT_LEVELS, BOT_LEVEL_NAMES, ChessBot, DEFAULT_BOT_ID, DEFAULT_BOT_PROFILES, findBotProfile, getBotConfigParams, type BotConfigParams, type BotKind, type BotLevel, type BotProfile } from "@/lib/chess-bots"
+import { BOT_KIND_NAMES, BOT_LEVEL_NAMES, ChessBot, DEFAULT_BOT_ID, DEFAULT_BOT_PROFILES, findBotProfile, getBotConfigParams, type BotConfigParams, type BotKind, type BotLevel, type BotProfile } from "@/lib/chess-bots"
 import { loadEditableBotProfiles, saveBotProfile } from "@/lib/admin/bot-profiles-client"
 import { isAdminUser } from "@/lib/admin/access"
 import { msg, t as tr, useT } from "@/lib/i18n"
@@ -77,14 +79,6 @@ import { useOnline } from "./online/online-provider"
 import type { Occurrence, Trigger } from "@/lib/music/reactions"
 import { duckSourceOptions } from "@/lib/music/sound-design"
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 
 /** A match played over the Pátio, at a Mesa de chickenchess (components/pigchicken/patio-chess.tsx). */
 export interface ChessEmbed {
@@ -215,6 +209,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const powerDisplay = embed ? "cards" : savedPowerDisplay
   const online = useOnline()
   const isAdmin = isAdminUser(online.user)
+  const ownNickname = online.profile?.display_name?.trim() || null
   const [chancePosition, setChancePosition] = useChancePosition()
   const [spectrogramMode, setSpectrogramMode] = useSpectrogramMode()
   const [crossfaderSync, setCrossfaderSync] = useCrossfaderSync()
@@ -544,8 +539,10 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const powerCardsRef = useRef<HTMLDivElement | null>(null)
   const boardResize = useBoardResize({ boardRef: boardAreaRef, enabled: !isPortraitMobile, scale: boardScale, reservedHeight: powerDisplay === "cards" ? () => (powerCardsRef.current?.offsetWidth ?? 0) * BOARD_CARDS_RESIZE_RATIO : undefined })
   const cardsResize = useBoardResize({ boardRef: powerCardsRef, enabled: !isPortraitMobile && powerDisplay === "cards", customLimits: powerCardsResizeLimits })
-  const boardPan = useBoardPan({ boardRef: boardAreaRef, enabled: !isMobile && introPhase >= 3 })
-  const cardsPan = useBoardPan({ boardRef: powerCardsRef, enabled: !isMobile && introPhase >= 3 && powerDisplay === "cards" })
+  // tablet/desktop open with the board and the hand where the 21/12/2026 layout puts them (not over the Pátio)
+  const [restOffsets] = useState(() => matchRestOffsets(typeof window === "undefined" ? 1280 : window.innerWidth))
+  const boardPan = useBoardPan({ boardRef: boardAreaRef, enabled: !isMobile && introPhase >= 3, defaultOffset: isMobile || embed ? undefined : restOffsets.board })
+  const cardsPan = useBoardPan({ boardRef: powerCardsRef, enabled: !isMobile && introPhase >= 3 && powerDisplay === "cards", defaultOffset: isMobile || embed ? undefined : restOffsets.cards })
   // the buttons mode drags from its background like the cards
   const actionRowRef = useRef<HTMLDivElement | null>(null)
   const actionsPan = useBoardPan({ boardRef: actionRowRef, enabled: !isMobile && introPhase >= 3 && powerDisplay !== "cards" })
@@ -623,6 +620,19 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const musicPositions = useMemo(() => powerTimelineRef.current.map(entry => entry.game), [game, matchPowers])
   const music = useMusic(game, city, isPlaying && tabVisible, globalEffects.bpm, globalEffects.volume * (embed ? embed.volume : 1), codeBackdropOn || liveCodeOn, musicEngineOn && (!embed || embed.audible), musicPositions, musicOptions)
   if (paramsOpen && !music.selected) setParamsOpen(false)
+  // The bottom player's kit (white): starts as the city's, changes among the conquered stages' kits (bottom-right corner).
+  const [playerKitId, setPlayerKitId] = useState(city.id)
+  const [unlockedKits, setUnlockedKits] = useState<ReadonlySet<string>>(() => new Set([city.id]))
+  useEffect(() => {
+    setPlayerKitId(city.id)
+    setUnlockedKits(new Set([city.id, ...getPlayerProfile().conqueredCityIds]))
+  }, [city.id])
+  const changePlayerKit = useCallback((cityId: string) => {
+    const source = loadCityKit(cityId)
+    if (!source) return
+    try { music.replaceTeamKit("w", source) } catch { return }
+    setPlayerKitId(cityId)
+  }, [music.replaceTeamKit])
   useEffect(() => { if (!tabVisible) music.endAudition() }, [tabVisible, music.endAudition])
 
   const { resumeAudio, playCheckmate, playVictoryFanfare, playDrawKalimba, playSquareSample, playDrum, engineRef } = useSfx()
@@ -938,6 +948,9 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   }, [botProfiles, handleBotLevelChange])
   const [profileOpen, setProfileOpen] = useState(false)
   const [botPanelOpen, setBotPanelOpen] = useState(false)
+  // Convidar um amigo / Copiar link in the bot's panel: a private 1v1 lobby with this city's kit
+  const matchInvite = useMatchInvite(city.id)
+  const [inviteOpen, setInviteOpen] = useState(false)
 
   const handleBotParamsChange = useCallback((patch: Partial<BotConfigParams>) => {
     setBotParams(current => {
@@ -2469,7 +2482,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
             aria-label={t("Voltar ao mapa")}
             title={t("Voltar ao mapa")}
             className={cn(
-              "col-start-1 row-start-1 md:col-auto md:row-auto shrink-0 pointer-events-auto text-[var(--city-neon)] hover:text-white hover:bg-[var(--city-neon)] hover:border-[var(--city-neon)] hover:shadow-[0_0_10px_var(--city-neon)] active:bg-black/70 active:text-[var(--city-neon)] active:border-[var(--city-neon)] focus-visible:text-[var(--city-neon)] transition-all",
+              "col-start-1 row-start-1 md:col-auto md:row-auto shrink-0 pointer-events-auto text-[var(--city-neon)] focus-visible:text-[var(--city-neon)]",
+              MATCH_HEADER_BUTTON_CLASS,
               introPhase < 3 && "relative z-[111]"
             )}
           >
@@ -2489,55 +2503,6 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
           <div className="col-start-2 row-start-1 justify-self-end md:col-auto md:row-auto md:ml-auto flex shrink-0 items-center gap-2 md:gap-3 pointer-events-auto">
 
             <div className={cn("flex items-center gap-2 md:gap-3 transition-opacity duration-500", introPhase < 3 ? "opacity-0 pointer-events-none" : "opacity-100")}>
-              <InviteFriendButton cityId={city.id} cityColor={city.color} />
-
-              {/* Settings */}
-              <DropdownMenu open={openDropdown === "difficulty"} onOpenChange={open => setOpenDropdown(current => open ? "difficulty" : current === "difficulty" ? null : current)}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={t("Bot level")}
-                    title={t("Bot level")}
-                    className="hidden md:flex min-w-16 justify-center bg-transparent transition-all border-border hover:border-[var(--hover-color)] hover:shadow-[0_0_10px_var(--hover-color)] hover:text-white active:bg-black/70 active:border-[var(--hover-color)] active:text-[var(--hover-color)] focus-visible:border-[var(--hover-color)] focus-visible:text-[var(--hover-color)]"
-                    style={{
-                        "--hover-color": city.color
-                    } as React.CSSProperties}
-                  >
-                    <span className="px-1 text-xs font-mono">{t(BOT_KIND_NAMES[activeBot.kind])} · {t(BOT_LEVEL_NAMES[activeBot.level])}</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  className="z-[135]"
-                  align="end"
-                  style={{ "--difficulty-hover": `color-mix(in srgb, ${city.color} 50%, black)` } as React.CSSProperties}
-                >
-                  {([
-                    { label: msg("Bot"), options: BOT_KINDS.map(kind => ({ key: kind, name: BOT_KIND_NAMES[kind], selected: kind === activeBot.kind, pick: () => handleBotKindChange(kind) })) },
-                    { label: msg("Dificuldade"), options: BOT_LEVELS.map(level => ({ key: level, name: BOT_LEVEL_NAMES[level], selected: level === activeBot.level, pick: () => handleBotDifficultyChange(level) })) },
-                  ] as const).map((group, index) => (
-                    <React.Fragment key={group.label}>
-                      {index > 0 && <DropdownMenuSeparator />}
-                      <DropdownMenuLabel>{t(group.label)}</DropdownMenuLabel>
-                      {group.options.map(option => (
-                        <DropdownMenuItem
-                          key={option.key}
-                          onClick={option.pick}
-                          style={option.selected ? { backgroundColor: city.color, color: "#000" } : undefined}
-                          className={cn(
-                            "justify-between text-white hover:bg-[var(--difficulty-hover)] focus:bg-[var(--difficulty-hover)] data-[highlighted]:bg-[var(--difficulty-hover)]",
-                            option.selected && "font-bold",
-                          )}
-                        >
-                          {t(option.name)}
-                          {option.selected && <Check className="w-4 h-4 ml-2" />}
-                        </DropdownMenuItem>
-                      ))}
-                    </React.Fragment>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-
               {/* Audio toggle */}
               <div className="flex gap-3">
 
@@ -2559,7 +2524,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
           // (over the Pátio the match has the window less the Pátio's header: `--patio-chess-top`, patio-chess.tsx)
           "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile ? (crossfaderBeside ? "min(calc(100vw - 64px),512px)" : "min(calc(100vw - 16px),512px)") : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
           // The cards keep their own size: resizing the board never resizes them.
-          "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : "min(90vw,calc(100dvh - 350px),512px)",
+          "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : `min(90vw,calc(100dvh - 276px),${DESKTOP_CARDS_WIDTH}px)`,
         } as React.CSSProperties}>
         
         {/* Main Game Area (Board Container) stays in place while its squares fade in. */}
@@ -2604,9 +2569,9 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 aria-label={visibleOpponentEggs === 1 ? t("1 golden egg for the opponent") : t("{n} golden eggs for the opponent", { n: visibleOpponentEggs })}
                 // the Xadrez Puro has no golden eggs: only its avatar; two people at a Pátio table: no bot to show
                 eggsHidden={activeBot.isPureChess}
-                avatar={hotseat ? undefined : <CounterAvatar label={`${t(BOT_KIND_NAMES[activeBot.kind])} · ${t(BOT_LEVEL_NAMES[activeBot.level])}`} onClick={() => setBotPanelOpen(true)}>
-                  <BotAvatar kind={activeBot.kind} level={activeBot.level} />
-                </CounterAvatar>}
+                avatar={hotseat ? undefined : <CounterAvatarFace><BotAvatar kind={activeBot.kind} level={activeBot.level} /></CounterAvatarFace>}
+                onOpen={hotseat ? undefined : () => setBotPanelOpen(true)}
+                openLabel={`${t(BOT_KIND_NAMES[activeBot.kind])} · ${t(BOT_LEVEL_NAMES[activeBot.level])}`}
                 className={cn(
                   "transition-opacity duration-1000",
                   activeBot.isPureChess && hotseat && "invisible pointer-events-none",
@@ -2752,6 +2717,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   {...capturedScale.player}
                 />
 
+                <div className="relative shrink-0 self-center">
                 <EggCounter
                   ref={eggCounterRef}
                   tone="player"
@@ -2761,9 +2727,14 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   role="img"
                   aria-label={visibleEggs === 1 ? t("1 golden egg for you") : t("{n} golden eggs for you", { n: visibleEggs })}
                   title={visibleEggs === 1 ? t("1 golden egg") : t("{n} golden eggs", { n: visibleEggs })}
-                  avatar={hotseat || watching ? undefined : <CounterAvatar label={t("Your profile")} round onClick={() => setProfileOpen(true)}><OwnChickenAvatar /></CounterAvatar>}
-                  className={cn("self-center transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")}
+                  avatar={hotseat || watching ? undefined : <CounterAvatarFace round><OwnChickenAvatar /></CounterAvatarFace>}
+                  onOpen={hotseat || watching ? undefined : () => setProfileOpen(true)}
+                  openLabel={t("Your profile")}
+                  className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")}
                 />
+                {/* the player's nickname under the counter, in the turn status's letters */}
+                {!hotseat && !watching && ownNickname && <span className={cn(MATCH_STATUS_TEXT_CLASS, "pointer-events-none absolute right-0 top-full mt-0.5 max-w-40 truncate whitespace-nowrap transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} style={{ color: city.color }}>{ownNickname}</span>}
+                </div>
               </div>
 
               <MatchStatus placement="bottom" text={!turnOnCrossfader && statusPlacement === "bottom" ? statusText : ""} color={statusColor} pulse={statusAlert} style={{ translate: boardPan.translate }} className={cn("mb-1 sm:mb-2 transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />
@@ -2972,6 +2943,17 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       </div>
       {!isMobile && introPhase >= 2 && <WidgetToggleLayer items={widgetToggleItems} onReady={markWidgetToggleLayerReady} />}
 
+      {!embed && !hotseat && music.tonality && music.baseTonality && music.harmony && <PlayerKitSelectors
+        cityColor={city.color}
+        kitId={playerKitId}
+        unlocked={unlockedKits}
+        onKitChange={changePlayerKit}
+        tonality={music.tonality} baseTonality={music.baseTonality} currentScaleLabel={music.currentScaleLabel} onTonalityChange={music.setTonality}
+        harmony={music.harmony} onHarmonyChange={music.setHarmony}
+        openDropdown={openDropdown} setOpenDropdown={setOpenDropdown}
+        className={cn("pointer-events-auto z-[45] transition-opacity duration-1000", isMobile ? "relative mx-auto mb-10 justify-center px-4" : "fixed right-3 md:right-6", !isMobile && (codeBackdropOn ? "bottom-14" : "bottom-7"), introPhase < 3 ? "opacity-0 pointer-events-none" : "opacity-100")}
+      />}
+
       <GameFooter
         visible={introPhase >= 3}
         moves={moveHistory}
@@ -2990,7 +2972,10 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
       <GameplayTipDialog tip={gameplayTip.tip} open={gameplayTip.open} onOpenChange={gameplayTip.setOpen} />
       <PlayerProfileDialog open={profileOpen} onOpenChange={setProfileOpen} embed={!!embed} />
-      <BotProfileDialog open={botPanelOpen} onOpenChange={setBotPanelOpen} kind={activeBot.kind} level={activeBot.level} onKindChange={handleBotKindChange} onLevelChange={handleBotDifficultyChange} embed={!!embed} />
+      <BotProfileDialog open={botPanelOpen} onOpenChange={setBotPanelOpen} kind={activeBot.kind} level={activeBot.level} onKindChange={handleBotKindChange} onLevelChange={handleBotDifficultyChange}
+        onInviteFriend={() => { setBotPanelOpen(false); setInviteOpen(true) }} onCopyLink={() => { matchInvite.setError(null); void matchInvite.copyLink() }}
+        linkCopied={matchInvite.copied} inviteError={inviteOpen ? null : matchInvite.error} cityColor={city.color} embed={!!embed} />
+      <InviteFriendDialog open={inviteOpen} onOpenChange={setInviteOpen} invite={matchInvite} embed={!!embed} />
 
 
 

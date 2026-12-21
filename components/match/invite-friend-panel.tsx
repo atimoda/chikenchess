@@ -1,61 +1,25 @@
 "use client"
 
-// The contents of Invite a friend (match header): the friends list with Invite, the lobby link with Copy, and the
-// row of apps to share it. Opening it opens a private 1v1 lobby with this city's kit (or reuses the open lobby this
-// account already occupies). Docs: docs/mechanics/online/lobby.md.
-import { useCallback, useEffect, useRef, useState } from "react"
+// The contents of Invite a friend (opened from the bot's panel in the match): the friends list with Invite, the lobby
+// link with Copy, and the row of apps to share it. Opening it opens a private 1v1 lobby with this city's kit (or reuses
+// the open lobby this account already occupies): components/match/match-invite.tsx. Docs: docs/mechanics/online/lobby-kits-and-invites.md.
+import { useEffect, useState } from "react"
 import { Check, Copy } from "lucide-react"
 import { FriendsPane } from "@/components/online/online-hub"
-import { useOnline } from "@/components/online/online-provider"
-import { ONLINE_CONFIGURATION_MESSAGE, onlineErrorMessage, onlineRpc } from "@/lib/online/client"
 import { sendInvite } from "@/lib/online/invites"
-import { roomErrorMessage } from "@/lib/online/lobby-updates"
 import { LOBBY_INVITE_TEXT, SHARE_APPS, lobbyInviteLink, shareAppTarget, type ShareApp } from "@/lib/online/share-links"
-import type { OnlineFriend, OnlineRoom } from "@/lib/online/types"
+import type { OnlineFriend } from "@/lib/online/types"
 import { cn } from "@/lib/utils"
 import { ShareAppIcon } from "./share-app-icons"
+import type { MatchInvite } from "./match-invite"
 import { msg, useT } from "@/lib/i18n"
 
-const RANDOM_KIT = "random"
-
-export function InviteFriendPanel({ cityId, lobby, onLobby }: { cityId: string; lobby: OnlineRoom | null; onLobby: (room: OnlineRoom) => void }) {
-  const { configured, ensureGuest, refreshProfile } = useOnline()
+export function InviteFriendPanel({ invite }: { invite: MatchInvite }) {
   const t = useT()
-  const [error, setError] = useState<string | null>(null)
+  const { lobby, openLobby, copyLink, copied, error } = invite
   const [notice, setNotice] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pending = useRef<Promise<OnlineRoom> | null>(null)
-  const lobbyRef = useRef(lobby)
-  useEffect(() => { lobbyRef.current = lobby }, [lobby])
-  useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current) }, [])
 
-  // the open lobby this account occupies, or a new private one with this city's kit (Random when the server lacks it)
-  const openLobby = useCallback((): Promise<OnlineRoom> => {
-    if (lobbyRef.current) return Promise.resolve(lobbyRef.current)
-    if (pending.current) return pending.current
-    const run = (async () => {
-      if (!configured) throw new Error(ONLINE_CONFIGURATION_MESSAGE)
-      const me = await ensureGuest()
-      await refreshProfile()
-      const current = await onlineRpc<OnlineRoom | null>("online_room", { p_action: "get", p_code: null })
-      if (current?.status === "open" && current.members.some(member => member.user_id === me.id)) return current
-      const create = (kit: string) => onlineRpc<OnlineRoom | null>("online_room", { p_action: "create", p_code: null, p_public: false, p_city_id: kit })
-      const created = await create(cityId).catch(cause => {
-        if (cityId !== RANDOM_KIT && /INVALID_KIT/.test(String((cause as { message?: unknown })?.message ?? ""))) return create(RANDOM_KIT)
-        throw cause
-      })
-      if (!created) throw new Error(msg("Não deu para abrir o lobby. Tente de novo."))
-      return created
-    })()
-    pending.current = run
-    run.then(room => { lobbyRef.current = room; onLobby(room) }, () => {}).finally(() => { pending.current = null })
-    return run
-  }, [configured, ensureGuest, refreshProfile, cityId, onLobby])
-
-  useEffect(() => {
-    void openLobby().then(() => setError(null), cause => setError(roomErrorMessage(cause) || onlineErrorMessage(cause)))
-  }, [openLobby])
+  useEffect(() => { void openLobby().catch(() => {}) }, [openLobby])
 
   const link = lobby && typeof window !== "undefined" ? lobbyInviteLink(lobby.code, window.location.origin) : ""
 
@@ -65,19 +29,7 @@ export function InviteFriendPanel({ cityId, lobby, onLobby }: { cityId: string; 
     return t("Convite enviado para {name}.", { name: friend.profile.display_name })
   }
 
-  const copy = async () => {
-    if (!link) return false
-    try {
-      await navigator.clipboard.writeText(link)
-      setCopied(true)
-      if (copiedTimer.current) clearTimeout(copiedTimer.current)
-      copiedTimer.current = setTimeout(() => setCopied(false), 1600)
-      return true
-    } catch {
-      setNotice(t("Não deu para copiar. O link é: {link}", { link }))
-      return false
-    }
-  }
+  const copy = () => copyLink()
 
   const share = async (app: ShareApp, label: string) => {
     if (!link) return

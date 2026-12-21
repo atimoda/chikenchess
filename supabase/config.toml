@@ -50,3 +50,6 @@ verify_jwt = false
 
 [functions.profile-transfer]
 verify_jwt = false
+
+[functions.invite-email]
+verify_jwt = false

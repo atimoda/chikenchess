@@ -40,7 +40,8 @@ import { useMusic } from "@/hooks/use-music";
 import { useOnlineMatch } from "@/hooks/use-online-match";
 import { useGameWidgetLayout } from "@/hooks/use-game-widget-layout";
 import { BOARD_CARDS_RESIZE_RATIO, powerCardsResizeLimits, useBoardResize } from "@/hooks/use-board-resize";
-import { useBoardPan } from "@/hooks/use-board-pan";
+import { DESKTOP_CARDS_WIDTH, matchRestOffsets, useBoardPan } from "@/hooks/use-board-pan";
+import { PlayerKitSelectors } from "../match/player-kit-selectors";
 import { BoardResizeHandles } from "@/components/board-resize-handles";
 import { useOnlineAnalysis } from "@/hooks/use-online-analysis";
 import { usePowerTargetingGesture } from "@/hooks/use-power-targeting-gesture";
@@ -66,8 +67,8 @@ import { useMatchCrossfader } from "@/hooks/use-match-crossfader";
 import { useAwardAnimations } from "@/hooks/use-award-animations";
 import { useCapturedPiecesScale, useMatchViewport } from "@/hooks/use-match-layout";
 import { CapturedPieces } from "../match/captured-pieces";
-import { EggCounter, MatchStatus } from "../match/egg-counter";
-import { CounterAvatar, LetterAvatar, OwnChickenAvatar, PlayerProfileDialog } from "../match/match-avatars";
+import { EggCounter, MATCH_STATUS_TEXT_CLASS, MatchStatus } from "../match/egg-counter";
+import { CounterAvatarFace, LetterAvatar, OwnChickenAvatar, PlayerProfileDialog } from "../match/match-avatars";
 import { GameplayTipDialog, useGameplayTip } from "../match/gameplay-tip";
 import { MATCH_HEADER_BUTTON_CLASS, MatchViewControls } from "../match/match-view-controls";
 import { MixerWidget } from "../mixer-widget";
@@ -404,8 +405,10 @@ export function OnlineMatchBoard({
   const powerCardsRef = useRef<HTMLDivElement | null>(null);
   const boardResize = useBoardResize({ boardRef, enabled: !isPortraitMobile, reservedHeight: powerDisplay === "cards" ? () => (powerCardsRef.current?.offsetWidth ?? 0) * BOARD_CARDS_RESIZE_RATIO : undefined });
   const cardsResize = useBoardResize({ boardRef: powerCardsRef, enabled: !isPortraitMobile && powerDisplay === "cards", customLimits: powerCardsResizeLimits });
-  const boardPan = useBoardPan({ boardRef, enabled: !isMobile && introPhase >= 3 });
-  const cardsPan = useBoardPan({ boardRef: powerCardsRef, enabled: !isMobile && introPhase >= 3 && powerDisplay === "cards" });
+  // tablet/desktop open with the board and the hand where the 21/12/2026 layout puts them
+  const [restOffsets] = useState(() => matchRestOffsets(typeof window === "undefined" ? 1280 : window.innerWidth));
+  const boardPan = useBoardPan({ boardRef, enabled: !isMobile && introPhase >= 3, defaultOffset: isMobile ? undefined : restOffsets.board });
+  const cardsPan = useBoardPan({ boardRef: powerCardsRef, enabled: !isMobile && introPhase >= 3 && powerDisplay === "cards", defaultOffset: isMobile ? undefined : restOffsets.cards });
   // the buttons mode drags from its background like the cards
   const actionRowRef = useRef<HTMLDivElement | null>(null);
   const actionsPan = useBoardPan({ boardRef: actionRowRef, enabled: !isMobile && introPhase >= 3 && powerDisplay !== "cards" });
@@ -1634,7 +1637,7 @@ export function OnlineMatchBoard({
             // The cards keep their own size: resizing the board never resizes them.
             "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile
               ? "min(calc(100vw - 16px),512px)"
-              : "min(90vw,calc(100dvh - 350px),512px)",
+              : `min(90vw,calc(100dvh - 276px),${DESKTOP_CARDS_WIDTH}px)`,
           } as React.CSSProperties
         }
       >
@@ -1658,9 +1661,9 @@ export function OnlineMatchBoard({
               widthFor={[visibleOwnEggs, visibleOpponentEggs]}
               role="img"
               aria-label={`${visibleOpponentEggs} golden eggs for the opponent`}
-              avatar={<CounterAvatar label={t("Perfil de {name}", { name: opponent.profile.display_name })} round onClick={() => setOpponentOpen(true)}>
-                <LetterAvatar name={opponent.profile.display_name} seed={opponent.user_id} />
-              </CounterAvatar>}
+              avatar={<CounterAvatarFace round><LetterAvatar name={opponent.profile.display_name} seed={opponent.user_id} /></CounterAvatarFace>}
+              onOpen={() => setOpponentOpen(true)}
+              openLabel={t("Perfil de {name}", { name: opponent.profile.display_name })}
             />
             <CapturedPieces pieces={opponentCaptures} color={opponent.color === "w" ? "b" : "w"} align="center" justify="end" {...capturedScale.opponent} />
           </div>
@@ -1794,17 +1797,22 @@ export function OnlineMatchBoard({
               {...capturedScale.player}
             />
 
-            <EggCounter
-              ref={ownEggCounterRef}
-              tone="player"
-              value={visibleOwnEggs}
-              widthFor={[visibleOwnEggs, visibleOpponentEggs]}
-              empty={currentEggs === 0}
-              role="img"
-              aria-label={t("{n} golden eggs for you", { n: visibleOwnEggs })}
-              avatar={<CounterAvatar label={t("Your profile")} round onClick={() => setProfileOpen(true)}><OwnChickenAvatar /></CounterAvatar>}
-              className="self-center"
-            />
+            <div className="relative shrink-0 self-center">
+              <EggCounter
+                ref={ownEggCounterRef}
+                tone="player"
+                value={visibleOwnEggs}
+                widthFor={[visibleOwnEggs, visibleOpponentEggs]}
+                empty={currentEggs === 0}
+                role="img"
+                aria-label={t("{n} golden eggs for you", { n: visibleOwnEggs })}
+                avatar={<CounterAvatarFace round><OwnChickenAvatar /></CounterAvatarFace>}
+                onOpen={() => setProfileOpen(true)}
+                openLabel={t("Your profile")}
+              />
+              {/* the player's nickname under the counter, in the turn status's letters */}
+              <span className={cn(MATCH_STATUS_TEXT_CLASS, "pointer-events-none absolute right-0 top-full mt-0.5 max-w-40 truncate whitespace-nowrap")} style={{ color: city.color }}>{me.profile.display_name}</span>
+            </div>
           </div>
           <MatchStatus
             placement="bottom"
@@ -2043,6 +2051,32 @@ export function OnlineMatchBoard({
         <WidgetToggleLayer
           items={toggles}
           onReady={() => setWidgetTogglesReady(true)}
+        />
+      )}
+      {music.tonality && music.baseTonality && music.harmony && (
+        <PlayerKitSelectors
+          cityColor={city.color}
+          kitId={me.city_id}
+          // each player's kit is chosen in the lobby; the match keeps it
+          unlocked={null}
+          disabled={disabled}
+          tonality={music.tonality}
+          baseTonality={music.baseTonality}
+          currentScaleLabel={music.currentScaleLabel}
+          onTonalityChange={(root, scale) => {
+            if (!disabled) perform({ kind: "board-music", patch: { root, scale } });
+          }}
+          harmony={music.harmony}
+          onHarmonyChange={(harmony) => {
+            if (!disabled) perform({ kind: "board-music", patch: { harmony } });
+          }}
+          openDropdown={openDropdown}
+          setOpenDropdown={setOpenDropdown}
+          className={cn(
+            "pointer-events-auto z-[45] transition-opacity duration-1000",
+            isMobile ? "relative mx-auto mb-10 justify-center px-4" : cn("fixed right-3 md:right-6", codeBackdropOn ? "bottom-14" : "bottom-7"),
+            intro ? "opacity-0 pointer-events-none" : "opacity-100",
+          )}
         />
       )}
       <GameFooter

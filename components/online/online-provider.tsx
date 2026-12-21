@@ -486,9 +486,9 @@ export function OnlineProvider({ children }: { children: ReactNode }) {
           {notice.error && <p role="alert" className="mt-1 text-xs text-rose-200">{notice.error}</p>}
         </div>
         {notice.action && ('href' in notice.action
-          ? <a href={notice.action.href} onClick={() => dismiss(notice.id)} className={noticeActionClass}>{notice.action.label}</a>
+          ? <a href={notice.action.href} onClick={() => { notice.onInteract?.(); dismiss(notice.id) }} className={noticeActionClass}>{notice.action.label}</a>
           : <button type="button" disabled={notice.pending} onClick={() => void runAction(notice)} className={noticeActionClass}>{notice.action.label}</button>)}
-        <button type="button" aria-label={t('Fechar aviso')} className="shrink-0 text-white/60 hover:text-white" onClick={() => dismiss(notice.id)}><X className="size-4" /></button>
+        <button type="button" aria-label={t('Fechar aviso')} className="shrink-0 text-white/60 hover:text-white" onClick={() => { notice.onInteract?.(); dismiss(notice.id) }}><X className="size-4" /></button>
       </div>)}
     </div>
     <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />

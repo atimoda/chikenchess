@@ -191,7 +191,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
       {...props}
     >
       <Resizable
-        defaultSize={{ width: 340, height: '60vh' }}
+        defaultSize={{ width: 340, height: '72vh' }}
         size={isStatic ? { width: '100%', height: 'auto' } : undefined}
         minWidth={isStatic ? '100%' : 340}
         maxWidth={isStatic ? '100%' : '92vw'}

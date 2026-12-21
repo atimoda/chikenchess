@@ -12,6 +12,7 @@ import type { Arrangement } from '@/lib/music/arrangement'
 import { createMusicMonitor, createMusicPulseMonitor } from '@/lib/music/monitor'
 import { createTeamMixes, TEAM_GAIN_MAX, type TeamMix } from '@/lib/music/team-mixer'
 import type { HarmonyPlanId } from '@/lib/music/harmony'
+import { combineOnlineKits } from '@/lib/music/online-kit'
 import { applyReactions, reactionContextFromGame, resolveReactions, withActionEvents, type Occurrence } from '@/lib/music/reactions'
 import { useGlobalReactions } from '@/lib/music/global-reactions'
 import { identifyPitchCollection } from '@/lib/music/scales'
@@ -362,6 +363,31 @@ export function useMusic(game: Chess, city: CityData, playing: boolean, bpm: num
   const setHarmony = useCallback((harmony: HarmonyPlanId) => {
     setKit(current => current && ({ ...current, harmony }))
   }, [])
+  /**
+   * Gives one side the instruments (and their effects and mappings) of another kit while the match plays, the way an
+   * online match combines both players' kits (lib/music/online-kit.ts): key, scale, harmony, tempo and the Global
+   * Sections stay the match's, and each piece keeps whether its loop was on.
+   */
+  const replaceTeamKit = useCallback((color: 'w' | 'b', source: CreativeSession) => {
+    const current = kitRef.current
+    if (!current) return
+    const combined = combineOnlineKits(color === 'w' ? source : current, color === 'b' ? source : current, current)
+    const ids = current.pieces.filter(piece => piece.color === color).map(piece => piece.id)
+    for (const id of ids) {
+      const before = current.instruments[id]?.loopEnabled
+      if (combined.instruments[id] && before !== undefined) combined.instruments[id] = { ...combined.instruments[id], loopEnabled: before }
+    }
+    kitRef.current = combined
+    setKit(combined)
+    const nextEffects = { ...effectsRef.current }
+    for (const id of ids) {
+      if (combined.effects[id]) nextEffects[id] = combined.effects[id]
+      else delete nextEffects[id]
+    }
+    effectsRef.current = nextEffects
+    setEffects(nextEffects)
+    runtime.current?.endAudition()
+  }, [])
   /** Global Sections edits from the Song & Instruments panel (campaign only). */
   const updateArrangement = useCallback((arrangement: Arrangement) => {
     const current = kitRef.current
@@ -390,7 +416,7 @@ export function useMusic(game: Chess, city: CityData, playing: boolean, bpm: num
     kitName: kit?.name ?? null,
     kitBpm: kit?.bpm ?? null,
     kitVolume: kit?.volume ?? null,
-    instrument: selected ? snapshot.instruments?.[selected.id] ?? instrument : null, updateInstrument, setPieceEffect, setTonality, setHarmony,
+    instrument: selected ? snapshot.instruments?.[selected.id] ?? instrument : null, updateInstrument, setPieceEffect, setTonality, setHarmony, replaceTeamKit,
     tonality: kit ? { root: currentPitchCollection.root as CreativeSession['root'], scale: currentPitchCollection.scale } : undefined,
     baseTonality: kit ? { root: kit.root, scale: kit.scale } : undefined,
     currentScaleLabel: currentPitchCollection.label,

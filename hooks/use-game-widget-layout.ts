@@ -48,6 +48,16 @@ export interface GameWidgetLayoutOptions {
 export { connectRects, squareRect }
 export type { ConnectionRect }
 
+/**
+ * Fixed opening places of the 21/12/2026 layout, from the board's box: the Mixer ends `dx` px left of the board's
+ * left edge (the vertical crossfader sits between them), the Score starts `dx` px right of its right edge; `dy` is
+ * from the board's top.
+ */
+const DESIGN_ANCHORS = {
+  mixer: { fromBoard: 'left', dx: -127, dy: 75 },
+  knobs: { fromBoard: 'right', dx: 91, dy: -21 },
+} as const
+
 const ignorePosition: Dispatch<SetStateAction<GameWidgetPosition | null>> = () => {}
 
 type ConnectionRect = { left: number; right: number; top: number; bottom: number; width: number; height: number }
@@ -203,13 +213,21 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
           : (right + root.width - width) / 2 + jitter(`${panel.id}:x`)
         const maximum = panel.side === 'left' ? Math.max(8, effectiveLeft - width - 20) : right + 250
         const minimum = panel.side === 'left' ? Math.min(maximum, effectiveLeft - width - 250) : right + 20
-        const anchor = Math.max(minimum, Math.min(centered, maximum))
-        const targetY = panel.y + jitter(`${panel.id}:y`)
+        let anchor = Math.max(minimum, Math.min(centered, maximum))
+        let targetY = panel.y + jitter(`${panel.id}:y`)
+        // 21/12/2026 layout: the Mixer and the Score open at fixed distances from the board (no jitter)
+        const design = DESIGN_ANCHORS[panel.id as keyof typeof DESIGN_ANCHORS]
+        if (design) {
+          const height = panel.ref.current?.offsetHeight || panel.height
+          const designX = design.fromBoard === 'left' ? left + design.dx - width : right + design.dx
+          anchor = Math.max(8, Math.min(designX, root.width - width - 8))
+          targetY = Math.max(56, Math.min(board.top - root.top + design.dy, root.height - height - 8))
+        }
         next[panel.id] = anchor
         next[`${panel.id}:y`] = targetY
         panel.set(current => {
           const desired = firstLayout || !current ? anchor : current.x + anchor - (previous[panel.id] ?? anchor)
-          const x = Math.max(minimum, Math.min(desired, maximum))
+          const x = design ? desired : Math.max(minimum, Math.min(desired, maximum))
           const y = firstLayout || !current ? targetY : current.y + targetY - (previous[`${panel.id}:y`] ?? targetY)
           return current?.x === x && current.y === y ? current : { x, y }
         })
