@@ -13,6 +13,8 @@ import ALIENS_FILE from '../../data/pigchicken/default-aliens.json'
 import { aliensDefaultsFile, catalogMap, mergeCatalog, type Catalog } from '../pigchicken/alien-catalog'
 import { chickenControlsDefaultsFile, type ChickenControls } from '../chicken/controls'
 import { CHAR_CLASSES, CODE_CLASS_DEX, SPECIALTIES, classDexOver, classDexWith, type CharClassId, type SpecialtyId } from '../chicken/character-pick'
+import { classDexFile, classDexRead, classDexWithRace, raceNudgesOver } from '../chicken/race-dex'
+import { LOOK_ART } from '../chicken/look-art'
 import { DEFAULT_ITEMS, ITEM_PARAM_META, itemsDefaultsFile, itemsOver, type ItemDef, type ItemId } from '../pigchicken/items'
 import { applyChanges, diffValues, type SaveChange } from './save-diff'
 import { soulsFile, type SoulEntry } from '../pigchicken/soul-library'
@@ -63,11 +65,15 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
     label: ([id, ...rest]) => [mergeCatalog(null).find(v => v.id === id)?.name ?? id, ...rest].join(' › '),
   },
   // "Chi › Habilidades › Healer"
+  // a race's: "Chi D'Angola › Instrumentos › Sopros"
   classDex: {
-    read: file => classDexOver(file),
-    label: ([cls, spec, i]) => {
+    read: file => classDexRead(file),
+    write: map => classDexFile(map, raceNudgesOver(map)),
+    label: path => {
+      const [who, spec, i] = path[0] === 'races' ? path.slice(1) : path
       const s = SPECIALTIES.find(x => x.id === spec)
-      return [CHAR_CLASSES.find(c => c.id === cls)?.label ?? cls, s?.label ?? spec, s?.cats[Number(i)]?.label ?? i].join(' › ')
+      const name = path[0] === 'races' ? LOOK_ART.BREEDS.find(b => b.id === who)?.label ?? who : CHAR_CLASSES.find(c => c.id === who)?.label ?? who
+      return [name, s?.label ?? spec, s?.cats[Number(i)]?.label ?? i].join(' › ')
     },
   },
   // "Nível 3 › Reação antes de ir atrás › mín", "Seguir › Distância do dono › máx"
@@ -162,7 +168,10 @@ export const saveDefaultAliens = (catalog: Catalog) => savePart('aliens', aliens
 export const saveDefaultBots = (params: BotParams) => savePart('bots', botsDefaultsFile(params))
 /** Saves this class's Especialidade (the character selection's diagrams) as its Especialidade de fábrica, keeping the
  *  other classes' as the game has them. */
-export const saveDefaultClassDex = (id: CharClassId, dex: Record<SpecialtyId, number[]>) => savePart('classDex', (current: unknown) => classDexWith(classDexOver(current), id, dex))
+export const saveDefaultClassDex = (id: CharClassId, dex: Record<SpecialtyId, number[]>) => savePart('classDex', (current: unknown) => classDexFile(classDexWith(classDexOver(current), id, dex), raceNudgesOver(current)))
+/** Saves these diagrams as a race's Especialidade de fábrica: kept as the nudge from its class's (so it follows the
+ *  class), the classes and the other races as the game has them. */
+export const saveDefaultRaceDex = (breed: string, dex: Record<SpecialtyId, number[]>) => savePart('classDex', (current: unknown) => classDexWithRace(current, breed, dex))
 
 // the Pátio panels' parts (once the parts of data/pigchicken/default-patio.json)
 // value: the part's new content, or how to make it from the part as the game has it now

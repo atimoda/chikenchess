@@ -13,7 +13,8 @@ import { DEX_LEVELS, DEX_MAX, dexLevel, distanceOfShare, setShare, shareAtDistan
 import { fullView } from "./chicken-vestiario"
 import { BazookaIcon, CardIcon, KeysIcon, PistolIcon, TrumpetIcon } from "./dex-icons"
 import { SaveToGameButton, useIsAdmin } from "@/components/admin/save-to-game-button"
-import { saveDefaultClassDex } from "@/lib/admin/game-defaults-client"
+import { saveDefaultClassDex, saveDefaultRaceDex } from "@/lib/admin/game-defaults-client"
+import { isBaseRace, raceDex } from "@/lib/chicken/race-dex"
 import { refreshGameDefaults } from "@/lib/game-defaults"
 import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
@@ -289,20 +290,24 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
     )
   }
   const classLocked = (id: CharClassId) => !classRaces(id).some(r => owned(r.id))
-  // a class: its races with the first one she has picked (the base race, when hers) and its Especialidade de
-  // fábrica; the class picked again: back to no class
+  // a class: its races with the first one she has picked (the base race, when hers) and that race's Especialidade
+  // de fábrica (the class's, nudged by the race: race-dex.ts); the class picked again: back to no class
   const pickClass = (id: CharClassId) => {
     if (classLocked(id)) { deny(); return }
-    setBreed(id === klass ? null : raceList(id)[0]?.id ?? null); setHover(null); setDenied(null)
+    const first = id === klass ? null : raceList(id)[0]?.id ?? null
+    setBreed(first); setHover(null); setDenied(null)
     setKlass(id === klass ? null : id)
-    setDexAll(id === klass ? defaultDex() : classDex(id))
+    setDexAll(id === klass ? defaultDex() : first ? raceDex(first) : classDex(id))
   }
-  const pickRace = (id: string) => { if (owned(id)) { setDenied(null); setBreed(id) } else deny(id) }
+  // a race: its own Especialidade de fábrica
+  const pickRace = (id: string) => { if (owned(id)) { setDenied(null); setBreed(id); setDexAll(raceDex(id)) } else deny(id) }
   const setDex = (id: SpecialtyId, shares: number[]) => setDexAll(d => ({ ...d, [id]: shares }))
   // the admin saves the diagrams as the class's Especialidade de fábrica (for everyone, lib/game-defaults.ts)
   const admin = useIsAdmin()
   useEffect(() => { void refreshGameDefaults() }, [])
-  const atClassDex = !!klass && SPECIALTIES.every(s => classDex(klass)[s.id].every((v, i) => dex[s.id][i] === v))
+  // (a race other than the class's base saves and reverts its own; the base race, the class's)
+  const factoryDex = () => breed ? raceDex(breed) : klass ? classDex(klass) : defaultDex()
+  const atFactory = !!klass && SPECIALTIES.every(s => factoryDex()[s.id].every((v, i) => dex[s.id][i] === v))
   const nameOf = (id: string | null) => { const r = id ? LOOK_ART.BREEDS.find(x => x.id === id) : undefined; return r ? t(raceTitle(r)) : "" }
   // the big figure: the race picked; the one under the mouse (or a locked one just clicked), see-through; nothing
   // picked yet, a grey ghost of the class (of the Chi before any class). A locked one shows its lock on it
@@ -385,7 +390,7 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
               {breed ? t("Jogar") : klass ? t("Selecione uma skin") : t("Selecione um personagem")}
             </button>
             {admin && klass && (
-              <SaveToGameButton part="classDex" save={() => saveDefaultClassDex(klass, dex)} onRevert={() => setDexAll(classDex(klass))} revertDisabled={atClassDex}
+              <SaveToGameButton part="classDex" save={() => breed && !isBaseRace(breed) ? saveDefaultRaceDex(breed, dex) : saveDefaultClassDex(klass, dex)} onRevert={() => setDexAll(factoryDex())} revertDisabled={atFactory}
                 className="justify-end border-t-0 pt-0 lg:absolute lg:bottom-0 lg:right-0 lg:max-w-[40%]" />
             )}
           </footer>

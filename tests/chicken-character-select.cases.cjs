@@ -192,3 +192,48 @@ test('the classes\' Especialidade saved in the game: read whole, the code\'s whe
   assert.deepEqual(next.ken.weapons, [40, 30, 30])
   assert.deepEqual(next.chi, Pick.CODE_CLASS_DEX.chi)
 })
+
+const Race = loadTs('lib/chicken/race-dex.ts')
+
+test('every race but the base ones has a light nudge, each diagram adding up to 0', () => {
+  for (const c of Pick.CHAR_CLASSES) for (const r of Pick.classRaces(c.id)) {
+    if (r.id === c.base) { assert.equal(Race.CODE_RACE_NUDGES[r.id], undefined, r.id); continue }
+    const n = Race.CODE_RACE_NUDGES[r.id]
+    assert.ok(n, `${r.id} has a nudge`)
+    for (const [s, v] of Object.entries(n)) {
+      assert.equal(sum(v), 0, `${r.id} ${s}`)
+      assert.ok(v.every(x => Math.abs(x) <= 8), `${r.id} ${s} is light`)
+    }
+  }
+})
+
+test('a race\'s Especialidade: its class\'s with the nudge, whole and within the limits', () => {
+  assert.deepEqual(Race.raceDex('caipira'), Pick.classDex('chi'))
+  assert.deepEqual(Race.raceDex('porco-rosa'), Pick.classDex('pig'))
+  for (const b of Object.keys(Race.CODE_RACE_NUDGES)) {
+    const d = Race.raceDex(b)
+    for (const s of Pick.SPECIALTIES) {
+      assert.equal(sum(d[s.id]), 100, `${b} ${s.id}`)
+      assert.ok(d[s.id].every(x => x >= 0 && x <= 50))
+    }
+  }
+  // a category already at Virtuoso keeps it, the rest of the nudge stays with the others
+  assert.deepEqual(Race.nudged([47, 3, 3, 47], [-6, 3, 0, 3]), [41, 6, 3, 50])
+  assert.deepEqual(Race.nudged([50, 13, 37], [5, -5, 0]).reduce((s, x) => s + x, 0), 100)
+})
+
+test('a race saved in the game: kept as its nudge, only where it differs from the code\'s, and classes kept', () => {
+  const dex = Race.raceDex('angola')
+  // saving the race as it is changes nothing: no `races` key
+  assert.equal(Race.classDexWithRace(null, 'angola', dex).races, undefined)
+  const mine = { ...dex, roles: [40, 10, 0, 50] }
+  const saved = Race.classDexWithRace(null, 'angola', mine)
+  assert.deepEqual(Object.keys(saved.races), ['angola'])
+  assert.deepEqual(saved.chi, Pick.CODE_CLASS_DEX.chi)
+  // read back: the race gets exactly those diagrams; the others keep the code's
+  const nudges = Race.raceNudgesOver(saved)
+  assert.deepEqual(Race.nudged(Pick.classDex('chi').roles, nudges.angola.roles), [40, 10, 0, 50])
+  assert.deepEqual(nudges.sedosa.roles, Race.CODE_RACE_NUDGES.sedosa.roles)
+  // the read form (for the confirmation) and back to the file
+  assert.deepEqual(Race.classDexFile(Race.classDexRead(saved), Race.classDexRead(saved).races), saved)
+})

@@ -14,8 +14,8 @@ Desde 19/12/2026 (v2.35.0). Código: `components/chicken/character-select.tsx` (
 
 - O painel fica centralizado na vertical; quando não cabe na altura, rola. A altura dele acompanha o conteúdo aos poucos (0,32 s) quando linhas e diagramas abrem ou fecham.
 - Abre vazio: sem título, um Chi Caipira cinza e transparente no lugar do boneco grande, a linha das cinco classes e, embaixo dela, os três diagramas da Especialidade equilibrados (25% em cada categoria de quatro; 34/33/33 nas Armas). Sem classe os diagramas ficam cinzas e apagados (círculos, ícones e textos, 40% de opacidade) e não se movem (nem arraste, nem teclado, nem brilho); ao escolher uma classe voltam às cores (0,3 s). O botão de baixo fica apagado, não responde e diz “Selecione um personagem”.
-- Clicar numa classe abre embaixo a linha das raças dela já com a primeira desbloqueada escolhida (a raça base, quando o jogador a tem); os diagramas, que já estavam na tela, deslizam para baixo abrindo espaço para a linha (0,32 s) e as categorias deslizam até a Especialidade de fábrica da classe (0,3 s). O boneco grande ganha cores, o título vira o nome da raça (“Chi Caipira”, “Pig”…) e o botão passa a dizer **Jogar**, liberado. Os diagramas ficam um pouco mais perto da linha de raças (28 px a menos de espaço). Clicar de novo na classe escolhida a desmarca: as raças voltam para dentro do losango dela, os diagramas voltam ao equilíbrio e sobem para o lugar da linha, e a tela volta ao estado vazio.
-- Escolher outra raça troca o boneco grande e o título; os diagramas continuam abertos.
+- Clicar numa classe abre embaixo a linha das raças dela já com a primeira desbloqueada escolhida (a raça base, quando o jogador a tem); os diagramas, que já estavam na tela, deslizam para baixo abrindo espaço para a linha (0,32 s) e as categorias deslizam até a Especialidade de fábrica daquela raça (0,3 s; na raça base é a da classe, veja [Especialidade de cada raça](#especialidade-de-cada-raça)). O boneco grande ganha cores, o título vira o nome da raça (“Chi Caipira”, “Pig”…) e o botão passa a dizer **Jogar**, liberado. Os diagramas ficam um pouco mais perto da linha de raças (28 px a menos de espaço). Clicar de novo na classe escolhida a desmarca: as raças voltam para dentro do losango dela, os diagramas voltam ao equilíbrio e sobem para o lugar da linha, e a tela volta ao estado vazio.
+- Escolher outra raça troca o boneco grande e o título, e as categorias deslizam até a Especialidade de fábrica dela (desde 20/12, v2.36.0; o que tinha sido arrastado nos diagramas é substituído). Clicar numa raça bloqueada não muda os diagramas.
 - Passar o mouse numa raça mostra aquele boneco transparente no lugar do boneco grande e o nome dela no título, também transparente; ao sair, voltam o boneco e o título anteriores. Numa classe, só o nome dela aparece no título. Os losangos não têm dica de texto (o nome já aparece no título). No toque não há prévia.
 - Nomes na seleção: dentro de Muié e Homi, a pessoa zumbi adulta se chama só “Zumbi”; as crianças zumbis, “Minina-zumbi” e “Minino-zumbi”. No Vestiário os nomes continuam os de lá.
 - Sem títulos de seção nem nos diagramas: a tela mostra direto a linha de classes, a linha de raças e os diagramas. Botões mostram a mãozinha do cursor.
@@ -26,7 +26,17 @@ Desde 19/12/2026 (v2.35.0). Código: `components/chicken/character-select.tsx` (
 - Classes e raças ficam cada uma numa linha só, sem quebra. Quando a linha cabe, fica centralizada; quando não cabe, rola para o lado: arrastando com o mouse (um arraste de mais de 5 px não conta como clique) ou com o dedo (rolagem do navegador). A barra de rolagem fica escondida.
 - Ao passar o mouse (ou focar pelo teclado) num losango desbloqueado, uma luz corre pela borda com um brilho que a acompanha. Bonecos bloqueados não brilham.
 - A primeira classe escolhida tira as suas raças de dentro do losango dela: saem de trás do losango, pequenas, e crescem até o seu lugar (0,34 s, uma depois da outra). Trocar de uma classe para outra não fecha nada (desde 20/12, v2.36.0): a fileira de raças troca na hora, sem animação, e continua visível, então o painel não muda de altura; os três diagramas ficam no mesmo lugar e só as categorias deslizam até a Especialidade de fábrica da nova classe (0,3 s). Desmarcar a classe faz as raças voltarem para dentro do losango dela, encolhendo e sumindo (0,23 s, com um pequeno atraso entre elas), e os diagramas voltam ao equilíbrio. Durante as animações a linha não corta os losangos. Com “reduzir movimento” no sistema, tudo é imediato.
-- Escolher uma classe começa a Especialidade pela de fábrica daquela classe:
+- Escolher uma classe começa a Especialidade pela de fábrica da raça escolhida nela (a base, quando desbloqueada: a da própria classe). A de fábrica das classes, como estava no game em 20/12 (rev. 9 do `classDex`; sem nada salvo valem os números do código, `CODE_CLASS_DEX`, na tabela abaixo):
+
+| Classe | Instrumentos | Armas | Habilidades |
+| --- | --- | --- | --- |
+| Chi | 10, 33, 16, 41 | 50, 13, 37 | 47, 3, 3, 47 |
+| Pig | 46, 6, 31, 17 | 20, 50, 30 | 3, 47, 47, 3 |
+| Ken | 38, 37, 14, 11 | 33, 23, 44 | 17, 16, 32, 35 |
+| Muié | 0, 25, 50, 25 | 34, 33, 33 | 25, 25, 25, 25 |
+| Homi | 17, 30, 3, 50 | 34, 33, 33 | 25, 25, 25, 25 |
+
+Os números do código:
 
 | Classe | Instrumentos (Sopros, Cordas, Teclas, Percussão) | Armas (Armas Leves, Pesadas, Utilitárias) | Habilidades (Healer, Crowd Control, Tank, Fragger) |
 | --- | --- | --- | --- |
@@ -34,6 +44,7 @@ Desde 19/12/2026 (v2.35.0). Código: `components/chicken/character-select.tsx` (
 | Pig (tank e crowd control) | 20, 15, 25, 40 | 15, 50, 35 | 3, 47, 47, 3 |
 | Ken (fragger) | 25, 40, 20, 15 | 50, 20, 30 | 15, 20, 15, 50 |
 | Muié e Homi | 25, 25, 25, 25 | 34, 33, 33 | 25, 25, 25, 25 |
+
 - As raças são as do Vestiário daquela classe (galinhas e galos para Chi; os porcos; as raposas; Muié, Minina e as zumbis delas para Muié; Homi, Minino e os zumbis deles para Homi), cada uma desenhada no seu losango: primeiro as que o jogador tem desbloqueadas, depois as bloqueadas, cada grupo na ordem da classe (a base primeiro).
 - Bonecos que o jogador ainda não desbloqueou ficam cinzas e não podem ser escolhidos. A prévia de um deles no boneco grande (mouse em cima, ou o clique, por 0,9 s) fica cinza com um cadeado no canto; clicar faz o boneco grande tremer de lado, em “não” (0,38 s; sem tremer com “reduzir movimento”). Uma classe só fica bloqueada se nenhuma raça dela estiver desbloqueada. A regra é a do Vestiário (`lib/chicken/unlocks.ts`): Chi Caipira e as skins Chi, Pig, Ken e as pessoas vêm com o jogador; “Tudo liberado (dev)” do Vestiário libera tudo neste navegador. Desbloqueio por missões, conquistas e compra ainda não existe.
 - No topo, o boneco em tamanho grande e o título, conforme as Etapas.
@@ -56,9 +67,50 @@ Três diagramas, cada um com seus próprios 100% de Destreza:
 - Os percentuais são inteiros e sempre somam 100. Nenhuma categoria passa de 50%.
 - Arrastar uma categoria para o centro tira dos outros em proporção ao que cada um tem, poupando quem já está em Virtuoso enquanto houver de onde tirar. Assim, levar duas categorias ao centro deixa as duas em Virtuoso e todas as demais em Desastre. Afastar uma categoria devolve o que ela perde aos outros, em proporção, sem passar de 50% (o que sobra vai por igual para quem tem 0%). O arraste é calculado a partir dos valores do início do arraste: voltar ao ponto de partida restaura todos.
 - Teclado: cada círculo é um controle deslizante (só com uma classe escolhida); setas sobem ou descem 1%, Page Up/Down 5%, Home 0%, End 50%.
-- Os diagramas começam sempre na Especialidade de fábrica da classe; o que foi confirmado antes continua valendo no jogo até uma nova confirmação.
-- **Salvar no game (admin, desde 20/12, v2.36.0):** com uma classe escolhida e a conta admin logada, o canto inferior direito do painel (abaixo de 1024 px de largura, embaixo do Jogar) mostra, pequenos, **Reverter para o padrão**, **Versões** e **Salvar no game**. Salvar no game grava os três diagramas como a nova Especialidade de fábrica daquela classe, depois da confirmação com o que muda (“Pig › Habilidades › Tank”), e mantém as outras classes como o game as tem. Reverter para o padrão volta os diagramas à de fábrica da classe (apagado quando já estão nela). Fica na parte `classDex` dos padrões do game (`saveDefaultClassDex`, migração `202612200001_game_defaults_class_dex.sql`); sem nada salvo valem os números da tabela acima (`CODE_CLASS_DEX`). A tela relê os padrões do game ao abrir; quem já tinha confirmado uma escolha continua com ela. Quem não é admin não vê esses botões.
+- Os diagramas começam sempre na Especialidade de fábrica da raça escolhida; o que foi confirmado antes continua valendo no jogo até uma nova confirmação.
+- **Salvar no game (admin, desde 20/12, v2.36.0):** com uma classe escolhida e a conta admin logada, o canto inferior direito do painel (abaixo de 1024 px de largura, embaixo do Jogar) mostra, pequenos, **Reverter para o padrão**, **Versões** e **Salvar no game**. Salvar no game grava os três diagramas como a nova Especialidade de fábrica da raça escolhida, depois da confirmação com o que muda, e mantém as outras classes e raças como o game as tem. Na raça base grava a da classe (“Pig › Habilidades › Tank”); nas outras raças grava o ajuste dela sobre a classe (“Chi D'Angola › Instrumentos › Sopros”), que continua relativo: se a classe mudar depois, a raça acompanha. Reverter para o padrão volta os diagramas à de fábrica da raça escolhida (apagado quando já estão nela). Fica na parte `classDex` dos padrões do game (`saveDefaultClassDex`, migração `202612200001_game_defaults_class_dex.sql`); sem nada salvo valem os números da tabela acima (`CODE_CLASS_DEX`). A tela relê os padrões do game ao abrir; quem já tinha confirmado uma escolha continua com ela. Quem não é admin não vê esses botões.
 - Armas por enquanto só ficam guardadas e aparecem na tela; ainda não mudam o jogo.
+
+## Especialidade de cada raça
+
+Desde 20/12 (v2.36.0). Código: `lib/chicken/race-dex.ts` (`CODE_RACE_NUDGES`, `raceDex`). Cada raça que não é a base da classe tem um ajuste: pontos somados ou tirados de cada categoria da Especialidade de fábrica da classe, com soma 0 em cada diagrama e no máximo 8 pontos por categoria. A raça base (Chi Caipira, Pig, Ken, Muié, Homi) usa a da classe. O resultado fica entre 0% e 50% por categoria e soma 100 (o que uma categoria em Virtuoso ganharia fica com as outras, em proporção). Por ser um ajuste e não números fixos, a raça acompanha a classe quando o admin muda a classe. O admin pode gravar o ajuste de uma raça (Salvar no game com ela escolhida); fica na parte `classDex`, na chave `races`, só para as raças que diferem do código.
+
+Ajustes do código, na ordem Instrumentos (Sopros, Cordas, Teclas, Percussão) · Armas (Leves, Pesadas, Utilitárias) · Habilidades (Healer, Crowd Control, Tank, Fragger); “—” é sem ajuste:
+
+| Raça | Instrumentos | Armas | Habilidades | Por quê |
+| --- | --- | --- | --- | --- |
+| Chi D'Angola | +6, −3, 0, −3 | — | −6, +3, 0, +3 | galinha-d'angola: o grito de alarme mais alto do terreiro, corre e voa bem, caça carrapato e cobra em bando; mãe descuidada |
+| Onagadori | 0, +4, 0, −4 | −5, 0, +5 | 0, +4, +2, −6 | galo japonês de cauda longa: dócil e parado (a cauda quase não o deixa voar), o alcance da cauda; koto e shamisen |
+| Chic Sedosa | 0, 0, +4, −4 | −4, 0, +4 | +3, +2, +1, −6 | a galinha mais choca que existe (adota qualquer ovo), dócil, não voa |
+| Chic Polonesa | −3, 0, +6, −3 | −5, +3, +2 | −3, +4, +2, −3 | o topete tapa a visão (assustadiça, mira pior) e chama atenção; a polonaise de Chopin |
+| Chic Sebright | +2, +3, 0, −5 | 0, −3, +3 | −4, +1, 0, +3 | garnisé de verdade: miúda, agitada e boa voadora; choca pouco; penas rendadas |
+| Ayam Cemani | −3, −4, +2, +5 | −2, −3, +5 | −5, +2, 0, +3 | toda preta, ave ritual de Java, alerta e arisca; gamelão (gongos e metalofones) |
+| Chisograph | 0, −3, 0, +3 | 0, −3, +3 | −2, +2, 0, 0 | a Caipira impressa em risografia: o compasso da prensa, tintas sobrepostas |
+| Chi Tech | 0, −3, +6, −3 | −3, −2, +5 | +3, 0, 0, −3 | tecnologia orgânica (folhas e circuitos): sintetizadores e engenhocas, cultiva mais do que caça |
+| Chiridescense | +2, 0, +4, −6 | 0, −3, +3 | −2, +4, 0, −2 | brilho holográfico que ofusca; pads de sintetizador |
+| Chy Gradients | −3, +2, −3, +4 | 0, +4, −4 | −4, 0, +1, +3 | suja, granulada e ácida: bateria grunge e cordas distorcidas, golpes mais pesados |
+| Asian Chic | +2, +6, 0, −8 | 0, −5, +5 | −1, +3, 0, −2 | alta-costura oriental: guzheng, erhu e dizi; o leque |
+| Chigzhel | +2, +6, −3, −5 | −3, 0, +3 | +3, +1, 0, −4 | porcelana Gzhel russa: balalaika, domra e zhaleika; graciosa, não é de briga |
+| Pig Hampshire | −4, 0, 0, +4 | +4, 0, −4 | 0, 0, −4, +4 | magro e musculoso, ativo, rústico e bom de pasto; bateria do rock americano |
+| Pig Mangalica | −3, +6, −3, 0 | −4, 0, +4 | 0, −3, +3, 0 | o porco-lã húngaro de banha, gordo, aguenta frio, calmo; címbalo e violino cigano |
+| Porco capitalista | −3, −2, +5, 0 | −4, −2, +6 | 0, +3, −3, 0 | o cofrinho: dinheiro e cartas, controla o mercado; as teclas da caixa registradora |
+| Ken prateada | −2, +2, 0, 0 | — | +3, 0, 0, −3 | raposa-vermelha preta e prata (as raposas mansas da fazenda de Belyaev): um pouco mais amigável |
+| Ken marmorizada | — | −2, 0, +2 | 0, +3, 0, −3 | cor de criação da raposa-vermelha, chama atenção |
+| Ken do-ártico | 0, −4, 0, +4 | −3, +3, 0 | +4, −2, +3, −5 | o pelo mais quente de todos (−50 °C), anda milhares de km, as maiores ninhadas, pai e mãe criam; tambor inuíte |
+| Ken cinzenta | 0, +2, −2, 0 | 0, −4, +4 | 0, +1, −4, +3 | sobe em árvore, ágil e onívora |
+| Ken corsac | 0, +4, −2, −2 | −3, 0, +3 | +2, +3, −1, −4 | raposa da estepe, social (divide toca, caça em grupinhos no inverno), corre mal mas escala bem, aguenta muito sem comer e beber; dombra |
+| Ken tibetana | +4, −2, −2, 0 | 0, +3, −3 | −3, +2, +3, −2 | cara quadrada, baixa e firme no planalto, caça pikas em par e atrás dos ursos-pardos; trompas dungchen |
+| Ken Feneco | −4, 0, 0, +4 | +5, −5, 0 | 0, +1, −6, +5 | o menor canídeo, orelhas enormes que ouvem a presa debaixo da areia, salta longe e alto |
+| Ken do-deserto | +3, 0, −3, 0 | +3, −3, 0 | −2, +2, −3, +3 | esguia e rápida, aguenta calor e sede; a flauta ney |
+| Ken orelhas-de-morcego | −3, 0, 0, +3 | −3, 0, +3 | +6, +2, −2, −6 | come cupins (ouve-os debaixo da terra), muito social, o macho cria os filhotes |
+| Muié zumbi | 0, −4, 0, +4 | −4, +4, 0 | −5, +4, +6, −5 | lenta, difícil de derrubar, vem em bando, sem fôlego para soprar; tambor batido |
+| Homi zumbi | −4, 0, +4, 0 | −4, +4, 0 | −5, +4, +6, −5 | idem; o órgão de terror |
+| Minina | +4, −2, 0, −2 | +5, −5, 0 | 0, 0, −5, +5 | pequena, rápida e inquieta; a flauta doce da escola |
+| Minino | +4, 0, 0, −4 | +5, −5, 0 | 0, 0, −5, +5 | idem |
+| Minina-zumbi | 0, −3, 0, +3 | +2, +2, −4 | −5, +3, +2, 0 | um pouco de cada |
+| Minino-zumbi | −3, 0, +3, 0 | +2, +2, −4 | −5, +3, +2, 0 | idem |
+
+As skins artísticas da Chi (Chisograph, Chi Tech, Chiridescense, Chy Gradients, Asian Chic, Chigzhel) e o Porco capitalista não são raças reais: o ajuste segue o tema delas. Ao confirmar, os diagramas da raça (como estão na tela) valem no jogo como qualquer escolha: Instrumentos na Destreza dos instrumentos e Habilidades na influência sobre o boneco, abaixo.
 
 ## Destreza nos instrumentos
 
