@@ -69,7 +69,7 @@
 | Pátio: pássaros e almas que exploram, pousos, fuga e cocô | [birds-explore.md](docs/mechanics/patio/birds-explore.md) |
 | Pátio: Beija-flor-dourado e almas caçadoras | [gold-bird.md](docs/mechanics/patio/gold-bird.md) |
 | Pátio: Trator com caçamba (modos, eventos, dirigir, online) | [tractor.md](docs/mechanics/patio/tractor.md) |
-| Pátio: Parquinho (Balanço, Gangorra, Escorregador, Trepa-trepa, Star Flyer, Roda-gigante, Peso) | [playground.md](docs/mechanics/patio/playground.md) |
+| Pátio: Parquinho (Balanço, Gangorra, Escorregador, Trepa-trepa, Star Flyer, Roda-gigante, Montanha-russa, Peso) | [playground.md](docs/mechanics/patio/playground.md) |
 | Pátio: Fogos de artifício (motor físico, estilos, gatilhos) | [fireworks.md](docs/mechanics/patio/fireworks.md) |
 | Pátio: Partida (Gerenciador, times, Ninho, placar, lobbies prontos, online) | [soul-match.md](docs/mechanics/patio/soul-match.md) |
 | Pátio: biblioteca de almas (catálogo, receitas raras, editor admin) | [soul-library.md](docs/mechanics/patio/soul-library.md) |

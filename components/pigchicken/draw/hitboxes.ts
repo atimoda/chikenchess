@@ -7,8 +7,9 @@
 // Magenta (dashed): Parquinho boarding/activation hit-boxes (Star Flyer chairs, Ferris wheel cabins and upright swing seats).
 import { PICKUP_HIT_R, pickupBox, type Combat } from "@/lib/pigchicken/combat"
 import { FERRIS_BOARD_R, ferrisCabinPose, ferrisGeometry } from "@/lib/pigchicken/ferriswheel"
+import { COASTER_BOARD_R, coasterCarPoses } from "@/lib/pigchicken/rollercoaster"
 import { swingGeometry, swingSeatPose } from "@/lib/pigchicken/playground"
-import { ferrisWheelsSeen, starFlyersSeen, swingsSeen } from "@/lib/pigchicken/playground-store"
+import { coastersSeen, ferrisWheelsSeen, starFlyersSeen, swingsSeen } from "@/lib/pigchicken/playground-store"
 import { STARFLYER_BOARD_R, starFlyerChairPose, starFlyerGeometry } from "@/lib/pigchicken/starflyer"
 
 export type HitboxPlayer = { id: string; shoulder: { x: number; y: number }; neck: { x: number; y: number }; feet: { x: number; y: number }; scale: number; angle?: number; box: { l: number; r: number; t: number; b: number } }
@@ -58,6 +59,22 @@ export function drawHitboxes(ctx: CanvasRenderingContext2D, combat: Combat, camX
       }
     }
   }
+  for (const rc of coastersSeen()) {
+    const cars = coasterCarPoses(rc.track, rc.box.params, rc.run.s, rc.run.v)
+    for (let i = 0; i < cars.length; i++) {
+      const car = cars[i]
+      if (car.inBack) continue
+      const hasFree = !rc.run.riders[i]
+      const cx = car.x - camX, cy = car.y + camY
+      ctx.strokeStyle = hasFree ? "#e066ff" : "rgba(224,102,255,0.35)"
+      ctx.fillStyle = hasFree ? "rgba(224,102,255,0.08)" : "rgba(224,102,255,0.02)"
+      ctx.setLineDash([4, 4])
+      ctx.beginPath(); ctx.arc(cx, cy, COASTER_BOARD_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.setLineDash([])
+      ctx.fillStyle = hasFree ? "#e066ff" : "rgba(224,102,255,0.4)"
+      ctx.beginPath(); ctx.arc(car.seatX - camX, car.seatY + camY, 2.5, 0, Math.PI * 2); ctx.fill()
+    }
+  }
   for (const fw of ferrisWheelsSeen()) {
     const g = ferrisGeometry(fw.box)
     const cabins = fw.box.params.cabins
@@ -74,6 +91,22 @@ export function drawHitboxes(ctx: CanvasRenderingContext2D, combat: Combat, camX
       for (const slot of pose.slots) {
         ctx.beginPath(); ctx.arc(slot.x - camX, slot.y + camY, 2.5, 0, Math.PI * 2); ctx.fill()
       }
+    }
+  }
+  for (const rc of coastersSeen()) {
+    const cars = coasterCarPoses(rc.track, rc.box.params, rc.run.s, rc.run.v)
+    for (let i = 0; i < cars.length; i++) {
+      const car = cars[i]
+      if (car.inBack) continue
+      const hasFree = !rc.run.riders[i]
+      const cx = car.x - camX, cy = car.y + camY
+      ctx.strokeStyle = hasFree ? "#e066ff" : "rgba(224,102,255,0.35)"
+      ctx.fillStyle = hasFree ? "rgba(224,102,255,0.08)" : "rgba(224,102,255,0.02)"
+      ctx.setLineDash([4, 4])
+      ctx.beginPath(); ctx.arc(cx, cy, COASTER_BOARD_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.setLineDash([])
+      ctx.fillStyle = hasFree ? "#e066ff" : "rgba(224,102,255,0.4)"
+      ctx.beginPath(); ctx.arc(car.seatX - camX, car.seatY + camY, 2.5, 0, Math.PI * 2); ctx.fill()
     }
   }
   for (const sw of swingsSeen()) {

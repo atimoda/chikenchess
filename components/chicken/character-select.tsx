@@ -5,28 +5,30 @@
 // share of the Destreza (lib/chicken/dexterity.ts). Rules and storage in lib/chicken/character-pick.ts; the
 // abilities' influence on the body in lib/chicken/roles.ts.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { Bomb, Crosshair, Drum, Guitar, Hammer, HeartPulse, Lock, Magnet, Piano, Shield, Sword, Wind, X, type LucideIcon } from "lucide-react"
+import { Crosshair, Drum, Guitar, HeartPulse, Lock, Magnet, Shield, X } from "lucide-react"
 import { LOOK_ART } from "@/lib/chicken/look-art"
 import { lookOwned, unlockAllSaved } from "@/lib/chicken/unlocks"
-import { CHAR_CLASSES, SPECIALTIES, charClass, classRaces, classDex, raceTitle, confirmCharacterPick, type CharClassId, type SpecialtyId } from "@/lib/chicken/character-pick"
+import { CHAR_CLASSES, SPECIALTIES, charClass, classRaces, classDex, defaultDex, raceTitle, confirmCharacterPick, type CharClassId, type SpecialtyId } from "@/lib/chicken/character-pick"
 import { DEX_LEVELS, DEX_MAX, dexLevel, distanceOfShare, setShare, shareAtDistance } from "@/lib/chicken/dexterity"
 import { fullView } from "./chicken-vestiario"
+import { BazookaIcon, CardIcon, KeysIcon, PistolIcon, TrumpetIcon } from "./dex-icons"
 import { SaveToGameButton, useIsAdmin } from "@/components/admin/save-to-game-button"
 import { saveDefaultClassDex } from "@/lib/admin/game-defaults-client"
 import { refreshGameDefaults } from "@/lib/game-defaults"
 import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
 
-const ICONS: Record<string, LucideIcon> = {
-  wind: Wind, strings: Guitar, keys: Piano, percussion: Drum,
-  light: Sword, heavy: Hammer, utility: Bomb,
+const ICONS: Record<string, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {
+  wind: TrumpetIcon, strings: Guitar, keys: KeysIcon, percussion: Drum,
+  light: PistolIcon, heavy: BazookaIcon, utility: CardIcon,
   healer: HeartPulse, control: Magnet, tank: Shield, fragger: Crosshair,
 }
 // from Desastre (grey) to Virtuoso (gold)
 const LEVEL_COLOR = ["#7d858c", "#b9c2c9", "#7fe0b3", "#3fcf6b", "#3d8bff", "#b45cff", "#ffbf3a"]
 
-// the diamond's clip: a square turned on its point
+// the diamond's clip: a square turned on its point; the diagrams' categories are circles
 const DIAMOND = "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"
+const CIRCLE = "circle(50% at 50% 50%)"
 
 function Figure({ breed }: { breed: string }) {
   const html = useMemo(() => {
@@ -40,20 +42,20 @@ function Figure({ breed }: { breed: string }) {
 const TILE = 77
 
 // the diamond's look: a border, the inside and what goes in it; on hover a light runs round the border with a glow
-// that follows it (`lit`: the light can run; locked characters stay still)
-function Diamond({ border, inside, lit, children }: { border: string; inside: string; lit: boolean; children: React.ReactNode }) {
+// that follows it (`lit`: the light can run; locked characters stay still). `clip`: the shape (a diamond, or a circle)
+function Diamond({ border, inside, lit, clip = DIAMOND, children }: { border: string; inside: string; lit: boolean; clip?: string; children: React.ReactNode }) {
   const sweep = <span className="absolute -inset-1/4 animate-spin" style={{ background: "conic-gradient(from 0deg, transparent 0 68%, rgba(255,255,255,0.95) 84%, transparent 100%)", animationDuration: "1.6s" }} />
   return (
     <>
       {lit && (
         <span aria-hidden="true" className="pointer-events-none absolute -inset-[6px] opacity-0 blur-[5px] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-          <span className="absolute inset-[6px] overflow-hidden" style={{ clipPath: DIAMOND }}>{sweep}</span>
+          <span className="absolute inset-[6px] overflow-hidden" style={{ clipPath: clip }}>{sweep}</span>
         </span>
       )}
-      <span className="absolute inset-0 overflow-hidden" style={{ clipPath: DIAMOND, background: border }}>
+      <span className="absolute inset-0 overflow-hidden" style={{ clipPath: clip, background: border }}>
         {lit && <span className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">{sweep}</span>}
       </span>
-      <span className="absolute inset-[3px] overflow-hidden" style={{ clipPath: DIAMOND, background: inside }}>{children}</span>
+      <span className="absolute inset-[3px] overflow-hidden" style={{ clipPath: clip, background: inside }}>{children}</span>
     </>
   )
 }
@@ -114,7 +116,11 @@ function DragRow({ still = false, rowRef, className, children }: { still?: boole
 // (room above and below for the names of the nodes at 0%)
 const BOX = 360, CX = BOX / 2, CY = 214, H = 394, R = 150, R0 = 58, NODE = TILE
 
-function DexDiagram({ label, cats, shares, onChange }: { label: string; cats: { id: string; label: string }[]; shares: number[]; onChange: (shares: number[]) => void }) {
+// a category's circle: the size of a tile at the centre (Virtuoso), half of it at the edge (0%)
+const nodeSize = (share: number) => NODE * (0.5 + 0.5 * (R - distanceOfShare(share, R0, R)) / (R - R0))
+
+// `off`: shown grey and faded, not to be moved (no class picked yet)
+function DexDiagram({ label, cats, shares, onChange, off = false }: { label: string; cats: { id: string; label: string }[]; shares: number[]; onChange: (shares: number[]) => void; off?: boolean }) {
   const t = useT()
   const boxRef = useRef<HTMLDivElement>(null)
   // the drag: which category, and the shares when it began (the others rescale from those, so going back restores them)
@@ -137,6 +143,7 @@ function DexDiagram({ label, cats, shares, onChange }: { label: string; cats: { 
   }
   const end = (e: React.PointerEvent) => { if (drag.current?.pointer === e.pointerId) { drag.current = null; setDragging(null) } }
   const key = (i: number) => (e: React.KeyboardEvent) => {
+    if (off) return
     const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key]
     const to = e.key === "Home" ? 0 : e.key === "End" ? DEX_MAX : step !== undefined ? shares[i] + step : null
     if (to === null) return
@@ -144,7 +151,7 @@ function DexDiagram({ label, cats, shares, onChange }: { label: string; cats: { 
     onChange(setShare(shares, i, to))
   }
   return (
-    <div role="group" aria-label={label} className="grid justify-items-center">
+    <div role="group" aria-label={label} className={cn("grid justify-items-center transition-[opacity,filter] duration-300", off && "opacity-40 grayscale")}>
       <div ref={boxRef} className="relative touch-none select-none" style={{ width: BOX, height: H }}>
         <svg className="absolute inset-0" width={BOX} height={H} aria-hidden="true">
           {/* a ring where each level begins (Iniciante outermost, Virtuoso innermost) */}
@@ -155,12 +162,13 @@ function DexDiagram({ label, cats, shares, onChange }: { label: string; cats: { 
         </svg>
         {cats.map((c, i) => {
           const p = at(i), Icon = ICONS[c.id], lv = dexLevel(shares[i]), name = t(c.label), level = t(DEX_LEVELS[lv].label)
-          const still = dragging !== i
-          // the name and level: above a node that points up (away from the others), else below it, leaning to its own side
-          const up = Math.sin(angle(i)) < -0.3, gap = NODE / 2 + 2, side = Math.cos(angle(i))
-          const lean = side > 0.3 ? `-${NODE / 4}px` : side < -0.3 ? `calc(-100% + ${NODE / 4}px)` : "-50%"
+          // (the one dragged follows the pointer at once; the others, and a change of class, glide)
+          const still = dragging !== i, ease = still ? (dragging === null ? "duration-300 ease-out" : "duration-150") : ""
+          const size = nodeSize(shares[i])
+          // the name and level, centred on the circle: above one that points up (away from the others), else below it
+          const up = Math.sin(angle(i)) < -0.3, gap = size / 2 + 2
           return (
-            <div key={c.id} className={cn("absolute", still && "transition-[left,top]", still && (dragging === null ? "duration-300 ease-out" : "duration-150"))} style={{ left: p.x, top: p.y, zIndex: dragging === i ? 2 : 1 }}>
+            <div key={c.id} className={cn("absolute", still && "transition-[left,top]", ease)} style={{ left: p.x, top: p.y, zIndex: dragging === i ? 2 : 1 }}>
               <button
                 type="button"
                 role="slider"
@@ -169,21 +177,23 @@ function DexDiagram({ label, cats, shares, onChange }: { label: string; cats: { 
                 aria-valuemax={DEX_MAX}
                 aria-valuenow={shares[i]}
                 aria-valuetext={`${level} (${shares[i]}%)`}
+                aria-disabled={off || undefined}
+                tabIndex={off ? -1 : undefined}
                 onKeyDown={key(i)}
-                onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.focus(); drag.current = { i, base: shares.slice(), pointer: e.pointerId }; setDragging(i) }}
+                onPointerDown={e => { if (off) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.focus(); drag.current = { i, base: shares.slice(), pointer: e.pointerId }; setDragging(i) }}
                 onPointerMove={move}
                 onPointerUp={end}
                 onPointerCancel={end}
-                className="group absolute cursor-grab outline-none active:cursor-grabbing"
-                style={{ width: NODE, height: NODE, left: -NODE / 2, top: -NODE / 2 }}
+                className={cn("group absolute outline-none", off ? "cursor-default" : "cursor-grab active:cursor-grabbing", still && "transition-[width,height,left,top]", ease)}
+                style={{ width: size, height: size, left: -size / 2, top: -size / 2 }}
               >
-                <Diamond lit border={LEVEL_COLOR[lv]} inside="#101a15">
-                  <span className="absolute inset-0 grid place-items-center">{Icon && <Icon className="h-8 w-8" style={{ color: LEVEL_COLOR[lv] }} aria-hidden="true" />}</span>
+                <Diamond lit={!off} clip={CIRCLE} border={LEVEL_COLOR[lv]} inside="#101a15">
+                  <span className="absolute inset-0 grid place-items-center">{Icon && <Icon className={cn(still && "transition-[width,height]", ease)} style={{ color: LEVEL_COLOR[lv], width: size * 0.42, height: size * 0.42 }} aria-hidden="true" />}</span>
                 </Diamond>
               </button>
-              <div className={cn("pointer-events-none absolute whitespace-nowrap text-xs leading-tight", side > 0.3 ? "text-left" : side < -0.3 ? "text-right" : "text-center")} style={{ left: 0, top: up ? -gap : gap, transform: `translate(${lean}, ${up ? "-100%" : "0"})` }}>
+              <div className={cn("pointer-events-none absolute whitespace-nowrap text-center text-xs leading-tight", still && "transition-[top]", ease)} style={{ left: 0, top: up ? -gap : gap, transform: `translate(-50%, ${up ? "-100%" : "0"})` }}>
                 <div className="text-[13px] font-semibold text-white">{name}</div>
-                <div className="whitespace-nowrap" style={{ color: LEVEL_COLOR[lv] }}>{level} ({shares[i]}%)</div>
+                <div className="whitespace-nowrap" style={{ color: LEVEL_COLOR[lv] }}>{level}</div>
               </div>
             </div>
           )
@@ -201,7 +211,8 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   // it opens empty: a class opens its races, a race (one of hers) opens the Especialidade
   const [klass, setKlass] = useState<CharClassId | null>(null)
   const [breed, setBreed] = useState<string | null>(null)
-  const [dex, setDexAll] = useState<Record<SpecialtyId, number[]> | null>(null)
+  // the diagrams are always there: an even split before a class, then the class's Especialidade de fábrica
+  const [dex, setDexAll] = useState<Record<SpecialtyId, number[]>>(defaultDex)
   // under the mouse: a race (its preview) or a class (just its name in the title)
   const [hover, setHover] = useState<string | null>(null)
   const [hoverClass, setHoverClass] = useState<CharClassId | null>(null)
@@ -239,19 +250,19 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
     Promise.all(anims.map(a => a.finished)).catch(() => {}).then(() => { if (!gone) { comingOut.current = !!klass; setShown(klass); if (!klass) setFlying(false) } })
     return () => { gone = true; anims.forEach(a => a.cancel()) }
   }, [klass, shown])
-  // the Especialidade's diagrams come out from behind the race picked, small, to their places, once the class's
-  // races are on screen (measured here, before the races' own coming out moves them)
-  // (they stay open from one class to another: only the categories move to the new class's shares)
-  const showDex = !!(breed && dex && klass && shown)
-  const dexEls = useRef(new Map<string, HTMLElement>())
+  // the Especialidade's diagrams are always on screen: when the races' row opens or closes above them they glide down
+  // or up to their new place (measured without transforms, so a glide under way does not start another)
+  const dexBox = useRef<HTMLDivElement>(null)
+  const dexTop = useRef<number | null>(null)
   useLayoutEffect(() => {
-    if (!showDex || calm()) return
-    const from = centre(raceEls.current.get(breed ?? ""))
-    ;[...dexEls.current.values()].forEach((el, i) => el.animate(
-      [{ transform: into(el, from), opacity: 0 }, { transform: "none", opacity: 1 }],
-      { duration: 420, delay: 120 + i * 50, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards" },
-    ))
-  }, [showDex])
+    const el = dexBox.current, box = contentRef.current
+    if (!el || !box) return
+    // (from the top of the content: the panel's own re-centring while its height glides does not count)
+    const top = el.offsetTop - box.offsetTop, was = dexTop.current
+    dexTop.current = top
+    if (was === null || Math.abs(was - top) < 1 || calm()) return
+    el.animate([{ transform: `translateY(${was - top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.7,.3,1)" })
+  })
   useLayoutEffect(() => {
     if (!comingOut.current) return
     comingOut.current = false
@@ -284,14 +295,14 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
     if (classLocked(id)) { deny(); return }
     setBreed(id === klass ? null : raceList(id)[0]?.id ?? null); setHover(null); setDenied(null)
     setKlass(id === klass ? null : id)
-    setDexAll(id === klass ? null : classDex(id))
+    setDexAll(id === klass ? defaultDex() : classDex(id))
   }
   const pickRace = (id: string) => { if (owned(id)) { setDenied(null); setBreed(id) } else deny(id) }
-  const setDex = (id: SpecialtyId, shares: number[]) => setDexAll(d => d && { ...d, [id]: shares })
+  const setDex = (id: SpecialtyId, shares: number[]) => setDexAll(d => ({ ...d, [id]: shares }))
   // the admin saves the diagrams as the class's Especialidade de fábrica (for everyone, lib/game-defaults.ts)
   const admin = useIsAdmin()
   useEffect(() => { void refreshGameDefaults() }, [])
-  const atClassDex = !!klass && !!dex && SPECIALTIES.every(s => classDex(klass)[s.id].every((v, i) => dex[s.id][i] === v))
+  const atClassDex = !!klass && SPECIALTIES.every(s => classDex(klass)[s.id].every((v, i) => dex[s.id][i] === v))
   const nameOf = (id: string | null) => { const r = id ? LOOK_ART.BREEDS.find(x => x.id === id) : undefined; return r ? t(raceTitle(r)) : "" }
   // the big figure: the race picked; the one under the mouse (or a locked one just clicked), see-through; nothing
   // picked yet, a grey ghost of the class (of the Chi before any class). A locked one shows its lock on it
@@ -365,21 +376,15 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
               </DragRow>
             )}
           </div>
-          {showDex && dex && (
-            <div className="relative -mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2">
-              {SPECIALTIES.map(s => (
-                <div key={s.id} ref={el => { if (el) dexEls.current.set(s.id, el); else dexEls.current.delete(s.id) }}>
-                  <DexDiagram label={t(s.label)} cats={s.cats} shares={dex[s.id]} onChange={v => setDex(s.id, v)} />
-                </div>
-              ))}
-            </div>
-          )}
+          <div ref={dexBox} className="relative -mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2">
+            {SPECIALTIES.map(s => <DexDiagram key={s.id} label={t(s.label)} cats={s.cats} shares={dex[s.id]} onChange={v => setDex(s.id, v)} off={!klass} />)}
+          </div>
 
           <footer className="relative flex flex-wrap items-center justify-center gap-3">
             <button type="button" onClick={confirm} disabled={!breed} className="h-11 min-w-44 cursor-pointer rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-6 font-semibold text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] transition enabled:hover:bg-[#123080]/90 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:shadow-none">
               {breed ? t("Jogar") : klass ? t("Selecione uma skin") : t("Selecione um personagem")}
             </button>
-            {admin && showDex && klass && dex && (
+            {admin && klass && (
               <SaveToGameButton part="classDex" save={() => saveDefaultClassDex(klass, dex)} onRevert={() => setDexAll(classDex(klass))} revertDisabled={atClassDex}
                 className="justify-end border-t-0 pt-0 lg:absolute lg:bottom-0 lg:right-0 lg:max-w-[40%]" />
             )}

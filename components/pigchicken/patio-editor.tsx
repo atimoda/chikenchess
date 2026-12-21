@@ -55,6 +55,7 @@ import { TREE_STYLES, randomTree, treeDraftSize, treePreset, type TreeParams } f
 import { CustomTreeArt } from "./tree-art"
 import { TreePanel } from "./tree-panel"
 import { SurfacePoints } from "./surface-points"
+import { CoasterPoints } from "./coaster-points"
 import { GROUND_BIOMES, ISLAND_DEFAULT_SIZE, ISLAND_SHAPE, SURFACE_STYLE_LABELS, WALL_STYLES, defaultSurface, surfaceStyles, type SurfaceParams } from "@/lib/pigchicken/surfaces"
 import { WINDMILL_BLADE_LABELS, WINDMILL_BLADE_STYLES, WINDMILL_LIMITS, WINDMILL_TOWER_LABELS, WINDMILL_TOWER_STYLES, defaultWindmill, type WindmillBladeStyle, type WindmillParams, type WindmillTowerStyle } from "@/lib/pigchicken/windmill"
 import { WindmillArt } from "./windmill-art"
@@ -72,7 +73,7 @@ import { defaultMineGrid, type MineShape } from "@/lib/pigchicken/mine-grid"
 import { defaultGoldBird } from "@/lib/pigchicken/gold-bird"
 import { GoldBirdFields, GoldBirdThumb } from "./gold-bird-fields"
 import { TractorFields, TractorThumb } from "./tractor-fields"
-import { FerrisFields, FerrisThumb, MonkeyBarsFields, MonkeyBarsThumb, SeesawFields, SeesawThumb, SlideFields, SlideThumb, StarFlyerFields, StarFlyerThumb, SwingFields, SwingThumb } from "./playground-fields"
+import { CoasterFields, CoasterThumb, FerrisFields, FerrisThumb, MonkeyBarsFields, MonkeyBarsThumb, SeesawFields, SeesawThumb, SlideFields, SlideThumb, StarFlyerFields, StarFlyerThumb, SwingFields, SwingThumb } from "./playground-fields"
 import { FireworkFields, FireworkLauncherFields, FireworkThumb } from "./firework-fields"
 import { FIREWORK_PRESETS } from "@/lib/pigchicken/fireworks"
 import { queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
@@ -80,6 +81,7 @@ import { defaultTractor } from "@/lib/pigchicken/tractor"
 import { defaultMonkeyBars, defaultSeesaw, defaultSlide, defaultSwing, isPlaygroundElement, swingWidthForCount } from "@/lib/pigchicken/playground"
 import { defaultStarFlyer } from "@/lib/pigchicken/starflyer"
 import { defaultFerris } from "@/lib/pigchicken/ferriswheel"
+import { defaultCoaster } from "@/lib/pigchicken/rollercoaster"
 import { KitThumb, MatchActionField, MatchManagerFields, MatchThumb, TeamField } from "./soul-match-fields"
 import { MATCH_TEAMS, defaultMatchRules } from "@/lib/pigchicken/soul-match"
 import { BASE_KITS, BASE_KIT_HINT, BASE_KIT_LABEL, LOBBY_KITS, LOBBY_KIT_DEFS, lobbyTakesBirths, matchKit, matchKitBox, type MatchKit } from "@/lib/pigchicken/match-kits"
@@ -194,6 +196,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
   }, [history.commit, screens])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const selected = selectedIds.at(-1) ?? null
+  const [coasterNode, setCoasterNode] = useState<number>(0)
   const [panel, setPanel] = useState<"" | "layers" | "edit" | "delete">("")
   const layoutRef = useRef(layout)
   layoutRef.current = layout
@@ -590,6 +593,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
           ? <TreePanel key={sel.id} tree={selectedTree} dimensions={sel} worldX={sel.x + sel.w / 2} legacy={sel.kind === "tree" ? undefined : <ElementArt el={sel} />}
             onChange={(tree, step) => update({ ...sel, kind: "tree", params: { tree } }, step && `${sel.id}:${step}`)} onClose={() => setPanel("")} />
           : <EditPanel key={sel.id} el={sel} suspended={ghostSession} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove([sel])} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} backdropScene={backdropScene} matchOn={layout.elements.some(e => e.kind === "matchmanager")}
+            coasterNode={coasterNode} onCoasterNode={setCoasterNode}
             portal={sel.kind === "portal" ? { hasPartner: !!portalPartner(sel, layout.elements), me, signedIn } : undefined}
             spawn={isSpawnPortal(sel) && spawnPortals.length > 1 ? {
               chance: spawnChances(spawnPortals)[spawnPortals.findIndex(p => p.id === sel.id)] ?? 0,
@@ -650,6 +654,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
             </DepthLayer>
           })}
           {selection.length === 1 && sel && !sel.locked && isSurfaceElement(sel.kind) && <SurfacePoints el={sel} onChange={update} />}
+          {selection.length === 1 && sel && !sel.locked && sel.kind === "rollercoaster" && <CoasterPoints el={sel} selectedNode={coasterNode} onSelectNode={setCoasterNode} onChange={update} />}
           {sel && (
             <DepthLayer depth={sel.depth ?? 0} pinned={!!sel.backdrop} className="pointer-events-none absolute left-0 top-0 z-[2]"><Toolbar
               el={sel}
@@ -937,7 +942,7 @@ function LayersPanel({ el, onChange, onClose }: { el: LayoutElement; onChange: (
 }
 
 // the Edit panel for elements that do not have their own customizer
-function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn, gridShape, ghosts, suspended }: { suspended?: boolean; ghosts: GhostCatalogFields; gridShape: MineShape; matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene }) {
+function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn, gridShape, ghosts, suspended, coasterNode = 0, onCoasterNode }: { suspended?: boolean; ghosts: GhostCatalogFields; gridShape: MineShape; matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene; coasterNode?: number; onCoasterNode?: (index: number) => void }) {
   const tr = useT()
   const set = (p: ElementParams, step?: string) => onChange({ ...el, params: { ...el.params, ...p } }, step)
   const [msg, setMsg] = useState(el.params.message ?? "")
@@ -1115,6 +1120,17 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
       {el.kind === "monkeybars" && <MonkeyBarsFields monkeybars={el.params.monkeybars ?? defaultMonkeyBars()} onChange={monkeybars => set({ monkeybars })} />}
       {el.kind === "starflyer" && <StarFlyerFields flyer={el.params.starflyer ?? defaultStarFlyer()} onEnd={endSlider} onChange={(starflyer, step) => set({ starflyer }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "ferriswheel" && <FerrisFields ferris={el.params.ferriswheel ?? defaultFerris()} onEnd={endSlider} onChange={(ferriswheel, step) => set({ ferriswheel }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "rollercoaster" && (
+        <CoasterFields
+          box={el}
+          coaster={el.params.rollercoaster ?? defaultCoaster()}
+          selectedNode={coasterNode}
+          onSelectNode={idx => onCoasterNode?.(idx)}
+          onEnd={endSlider}
+          onChange={(rollercoaster, step) => set({ rollercoaster }, step && `${step}:${editSession}:${sliderGesture.current}`)}
+          onRefit={(nextBox, rollercoaster) => onChange({ ...el, ...nextBox, params: { ...el.params, rollercoaster } })}
+        />
+      )}
       {el.kind === "firework" && (
         <FireworkLauncherFields
           launcher={el.params.firework ?? FIREWORK_PRESETS.launcher()}
@@ -1543,7 +1559,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Jogos"), items: [{ key: "chesstable", kind: "chesstable", label: ELEMENT_DEFS.chesstable.label }] },
   { group: msg("Almas"), items: [{ key: "goldbird", kind: "goldbird", label: ELEMENT_DEFS.goldbird.label }] },
   { group: msg("Veículos"), items: [{ key: "tractor", kind: "tractor", label: ELEMENT_DEFS.tractor.label }] },
-  { group: msg("Parquinho"), items: (["swing", "seesaw", "slide", "monkeybars", "starflyer", "ferriswheel"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
+  { group: msg("Parquinho"), items: (["swing", "seesaw", "slide", "monkeybars", "starflyer", "ferriswheel", "rollercoaster"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
   { group: msg("Efeitos"), items: [{ key: "firework", kind: "firework", label: ELEMENT_DEFS.firework.label }] },
   { group: msg("Partida"), items: (["matchmanager", "matchbutton", "teamsign", "soulnest"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
   { group: msg("Lobbies e bases prontos"), items: [
@@ -1616,6 +1632,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "monkeybars") return <MonkeyBarsThumb />
   if (entry.kind === "starflyer") return <StarFlyerThumb />
   if (entry.kind === "ferriswheel") return <FerrisThumb />
+  if (entry.kind === "rollercoaster") return <CoasterThumb />
   if (entry.kind === "firework") return <FireworkThumb />
   if (entry.kind === "matchmanager" || entry.kind === "matchbutton" || entry.kind === "teamsign" || entry.kind === "soulnest") return <MatchThumb kind={entry.kind} />
   if (entry.kind === "chesstable") return <span aria-hidden="true" className="relative block h-8 w-12">

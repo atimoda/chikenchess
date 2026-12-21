@@ -96,6 +96,7 @@ import { drawPlaygroundBack, drawPlaygroundFront, playgroundInFront } from "./dr
 import { defaultMonkeyBars, defaultSeesaw, defaultSlide, defaultSwing } from "@/lib/pigchicken/playground"
 import { defaultStarFlyer } from "@/lib/pigchicken/starflyer"
 import { defaultFerris } from "@/lib/pigchicken/ferriswheel"
+import { defaultCoaster } from "@/lib/pigchicken/rollercoaster"
 import { setPlaygroundElements } from "@/lib/pigchicken/playground-store"
 import { bindSoulMatchPlay } from "./soul-match-play"
 import { drawMatchHud, drawSoulMatch, drawTeamMark } from "./draw/soul-match"
@@ -1254,6 +1255,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           monkeys: shown.filter(el => el.kind === "monkeybars").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.monkeybars ?? defaultMonkeyBars() })),
           flyers: shown.filter(el => el.kind === "starflyer").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.starflyer ?? defaultStarFlyer() })),
           ferris: shown.filter(el => el.kind === "ferriswheel").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.ferriswheel ?? defaultFerris() })),
+          coasters: shown.filter(el => el.kind === "rollercoaster").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.rollercoaster ?? defaultCoaster() })),
         })
         // the Pátio's match (soul-match-store.ts): the first Gerenciador is the one that counts
         { const box = (el: LayoutElement) => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h }), manager = shown.find(el => el.kind === "matchmanager")

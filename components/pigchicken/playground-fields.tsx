@@ -17,7 +17,14 @@ import {
   FERRIS_DEFAULTS, FERRIS_MODES, FERRIS_RANGES, FERRIS_THEMES,
   type FerrisMode, type FerrisNumber, type FerrisParams, type FerrisTheme,
 } from "@/lib/pigchicken/ferriswheel"
-import { useT } from "@/lib/i18n"
+import {
+  COASTER_DEFAULTS, COASTER_MIN, COASTER_MODES, COASTER_PRESETS, COASTER_RANGES, COASTER_SEG_COLORS,
+  COASTER_SEG_KINDS, COASTER_STYLES, coasterPreset, coasterWorldNodes, fitCoaster, stampCoasterPiece,
+  type CoasterMode, type CoasterNumber, type CoasterParams, type CoasterPieceId, type CoasterPresetId,
+  type CoasterSegKind, type CoasterStyle,
+} from "@/lib/pigchicken/rollercoaster"
+import type { Box } from "@/lib/pigchicken/playground"
+import { msg, useT } from "@/lib/i18n"
 
 const SELECT = "h-9 rounded-md border border-white/15 bg-[#0b110e] px-2"
 
@@ -391,6 +398,203 @@ export function FerrisThumb() {
       })}
       <circle cx={cx} cy={cy} r="3.2" fill="#a81c28" stroke="#f2c14e" strokeWidth="1" />
       <rect x="13" y="45" width="22" height="4.5" rx="1" fill="#a81c28" stroke="#f2c14e" strokeWidth="0.9" />
+    </svg>
+  )
+}
+
+const COASTER_PIECE_BUTTONS: readonly { id: CoasterPieceId; label: string }[] = [
+  { id: "lift", label: msg("+ Subida") },
+  { id: "drop", label: msg("+ Queda") },
+  { id: "hill", label: msg("+ Morro") },
+  { id: "loop", label: msg("+ Looping 360°") },
+  { id: "boost", label: msg("+ Acelerador") },
+  { id: "brake", label: msg("+ Freio") },
+]
+
+export function CoasterFields({
+  box,
+  coaster,
+  selectedNode,
+  onSelectNode,
+  onChange,
+  onRefit,
+  onEnd,
+}: {
+  box: Box
+  coaster: CoasterParams
+  selectedNode: number
+  onSelectNode: (index: number) => void
+  onChange: (coaster: CoasterParams, step?: string) => void
+  onRefit: (nextBox: Box, coaster: CoasterParams) => void
+  onEnd?: () => void
+}) {
+  const t = useT()
+  const activeIdx = Math.max(0, Math.min(coaster.nodes.length - 1, selectedNode))
+  const activeNode = coaster.nodes[activeIdx]
+
+  const range = (k: CoasterNumber, label: string, hint: string, fmt: (v: number) => string) => {
+    const r = COASTER_RANGES[k], v = coaster[k]
+    return (
+      <PatioRange
+        key={k}
+        label={label}
+        hint={hint}
+        min={r.min}
+        max={r.max}
+        step={r.step}
+        value={v}
+        display={fmt(v)}
+        changed={v !== COASTER_DEFAULTS[k]}
+        onEnd={onEnd}
+        onReset={() => onChange({ ...coaster, [k]: COASTER_DEFAULTS[k] })}
+        onChange={x => onChange({ ...coaster, [k]: x }, `coaster-${k}`)}
+      />
+    )
+  }
+
+  const applyPreset = (id: CoasterPresetId) => {
+    const pre = coasterPreset(id)
+    const botY = box.y + box.h
+    const cx = box.x + box.w / 2
+    onRefit(
+      { x: Math.round(cx - pre.w / 2), y: Math.round(botY - pre.h), w: pre.w, h: pre.h },
+      { ...coaster, closed: pre.params.closed, nodes: pre.params.nodes },
+    )
+    onSelectNode(pre.params.nodes.length - 1)
+  }
+
+  const stamp = (piece: CoasterPieceId) => {
+    const world = coasterWorldNodes(box, coaster.nodes)
+    const res = stampCoasterPiece(world, activeIdx, piece)
+    if (!res) return
+    const fit = fitCoaster(res.nodes, COASTER_MIN.w, COASTER_MIN.h)
+    onRefit({ x: fit.x, y: fit.y, w: fit.w, h: fit.h }, { ...coaster, nodes: fit.nodes })
+    onSelectNode(res.focusIndex)
+  }
+
+  const setSeg = (seg: CoasterSegKind) => {
+    const next = coaster.nodes.map((n, i) => (i === activeIdx ? { ...n, seg } : n))
+    onChange({ ...coaster, nodes: next })
+  }
+
+  return (
+    <div className="grid gap-field">
+      <label className="grid gap-1">
+        <span>{t("Estilo")}</span>
+        <StepSelect
+          aria-label={t("Estilo")}
+          value={coaster.style}
+          onChange={e => onChange({ ...coaster, style: e.target.value as CoasterStyle })}
+          className={SELECT}
+        >
+          {(Object.keys(COASTER_STYLES) as CoasterStyle[]).map(k => (
+            <option key={k} value={k}>{t(COASTER_STYLES[k])}</option>
+          ))}
+        </StepSelect>
+      </label>
+      <label className="grid gap-1">
+        <span>{t("Modo")}</span>
+        <StepSelect
+          aria-label={t("Modo")}
+          value={coaster.mode}
+          onChange={e => onChange({ ...coaster, mode: e.target.value as CoasterMode })}
+          className={SELECT}
+        >
+          {(Object.keys(COASTER_MODES) as CoasterMode[]).map(k => (
+            <option key={k} value={k}>{t(COASTER_MODES[k])}</option>
+          ))}
+        </StepSelect>
+      </label>
+      <label className="flex items-center justify-between gap-3">
+        <span>{t("Circuito fechado")}</span>
+        <input
+          type="checkbox"
+          checked={coaster.closed}
+          onChange={e => onChange({ ...coaster, closed: e.target.checked })}
+          className="h-5 w-5 accent-[var(--primary)]"
+        />
+      </label>
+
+      <div className="mt-1 border-t border-white/10 pt-2 text-[11px] font-medium uppercase tracking-wider text-white/55">
+        {t("Montar pista")}
+      </div>
+      <div className="grid grid-cols-3 gap-1.5">
+        {(Object.keys(COASTER_PRESETS) as CoasterPresetId[]).map(id => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => applyPreset(id)}
+            className="rounded-md border border-white/15 bg-white/5 px-2 py-1.5 text-[11px] text-white/85 hover:border-primary/60 hover:bg-primary/15"
+          >
+            {t(COASTER_PRESETS[id])}
+          </button>
+        ))}
+      </div>
+      {activeNode && (
+        <label className="grid gap-1">
+          <span className="flex items-center justify-between text-xs">
+            <span>{t("Trecho do nó {n}", { n: activeIdx + 1 })}</span>
+            <span className="inline-block size-2.5 rounded-full" style={{ background: COASTER_SEG_COLORS[activeNode.seg] }} />
+          </span>
+          <StepSelect
+            aria-label={t("Tipo de trecho")}
+            value={activeNode.seg}
+            onChange={e => setSeg(e.target.value as CoasterSegKind)}
+            className={SELECT}
+          >
+            {(Object.keys(COASTER_SEG_KINDS) as CoasterSegKind[]).map(k => (
+              <option key={k} value={k}>{t(COASTER_SEG_KINDS[k])}</option>
+            ))}
+          </StepSelect>
+        </label>
+      )}
+      <div className="grid grid-cols-2 gap-1.5">
+        {COASTER_PIECE_BUTTONS.map(b => (
+          <button
+            key={b.id}
+            type="button"
+            onClick={() => stamp(b.id)}
+            className="rounded-md border border-white/15 bg-white/5 px-2 py-1.5 text-left text-xs text-white/90 hover:border-primary/60 hover:bg-primary/15"
+          >
+            {t(b.label)}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-1 border-t border-white/10 pt-2 text-[11px] font-medium uppercase tracking-wider text-white/55">
+        {t("Trem e física")}
+      </div>
+      {range("cars", t("Vagões"), t("Quantas cadeirinhas enfileiradas formam o trem (1 a 6)."), v => `${v}`)}
+      {range("liftSpeed", t("Velocidade da corrente"), t("Velocidade mínima nos trechos de Corrente de subida."), v => `${v} px/s`)}
+      {range("boostSpeed", t("Força do acelerador"), t("Velocidade alvo nos trechos de Acelerador."), v => `${v} px/s`)}
+      {range("gravity", t("Gravidade na pista"), t("Quanto o trem acelera nas descidas e perde embalo nas subidas."), v => `${v} px/s²`)}
+      {coaster.mode === "auto" && range("laps", t("Voltas por ciclo"), t("Quantas voltas completas o trem dá antes de estacionar."), v => `${v}`)}
+      {coaster.mode === "auto" && range("boardDelay", t("Espera de embarque"), t("Segundos aguardando mais jogadores após o primeiro sentar."), v => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`)}
+      {coaster.mode !== "manual" && range("riderInfluence", t("Influência dos passageiros"), t("Percentual de impulso/freio que cada passageiro exerce no percurso."), v => `${v}%`)}
+      {coaster.mode === "manual" && range("manualResponse", t("Resposta manual"), t("Quão rápida ou brusca é a aceleração, frenagem e ré no modo Manual."), v => `${v}%`)}
+
+      <div className="mt-1 border-t border-white/10 pt-2 text-[11px] font-medium uppercase tracking-wider text-white/55">
+        {t("Câmera no brinquedo")}
+      </div>
+      {range("cameraZoomOut", t("Zoom-out na altura"), t("Quanto a câmera afasta suavemente na velocidade e nas subidas."), v => `${v}%`)}
+      {range("cameraFollowCar", t("Acompanhar o vagão"), t("0% mantém a câmera centrada na pista; 100% acompanha todo o percurso."), v => `${v}%`)}
+      {range("cameraLookAhead", t("Olhar à frente"), t("Antecipa a câmera na direção do movimento para enxergar as próximas curvas."), v => `${v} px`)}
+      {range("cameraSmooth", t("Suavidade da câmera"), t("Tempo de transição do efeito de câmera durante o passeio e ao sair."), v => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`)}
+    </div>
+  )
+}
+
+export function CoasterThumb() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 64 44" className="h-9 w-12">
+      <line x1="12" y1="32" x2="12" y2="41" stroke="#c68b53" strokeWidth="2" />
+      <line x1="26" y1="12" x2="26" y2="41" stroke="#c68b53" strokeWidth="2" />
+      <line x1="42" y1="30" x2="42" y2="41" stroke="#c68b53" strokeWidth="2" />
+      <line x1="54" y1="22" x2="54" y2="41" stroke="#c68b53" strokeWidth="2" />
+      <path d="M4 34 Q14 34 22 14 Q27 6 33 18 Q39 33 48 26 Q54 18 60 32" fill="none" stroke="#8d99ae" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M4 34 Q14 34 22 14 Q27 6 33 18 Q39 33 48 26 Q54 18 60 32" fill="none" stroke="#edf2f4" strokeWidth="1.2" strokeLinecap="round" />
+      <rect x="20" y="7" width="8" height="4.5" rx="1.5" transform="rotate(-12 24 9)" fill="#c92a2a" stroke="#f8e6b8" strokeWidth="0.7" />
+      <rect x="12" y="13" width="7.5" height="4.5" rx="1.5" transform="rotate(-52 16 15)" fill="#c92a2a" stroke="#f8e6b8" strokeWidth="0.7" />
     </svg>
   )
 }

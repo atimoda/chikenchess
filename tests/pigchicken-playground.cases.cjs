@@ -9,6 +9,7 @@ const { loadTs } = require('./helpers/music.cjs')
 const Pg = loadTs('lib/pigchicken/playground.ts')
 const Sf = loadTs('lib/pigchicken/starflyer.ts')
 const Fw = loadTs('lib/pigchicken/ferriswheel.ts')
+const Rc = loadTs('lib/pigchicken/rollercoaster.ts')
 const St = loadTs('lib/pigchicken/playground-store.ts')
 const Lay = loadTs('lib/pigchicken/layout.ts')
 const { CHICKEN_PARAMS } = loadTs('lib/chicken/params.ts')
@@ -662,4 +663,148 @@ test('Ferris wheel online sync and live editing preserve state across param upda
   St.receivePlaygroundNet(1, ownerMsg, true)
   const riding = St.ferrisRiddenBy('p1')
   assert.ok(riding && riding.box.id === 'fw1' && riding.cabinIndex === 2 && riding.slot === 1)
+})
+
+test('Roller coaster defaults, presets, 360° clothoid loop inversion, piece stamping and walkable colliders', () => {
+  const el = Lay.createElement('rollercoaster', 1500, 300)
+  assert.equal(el.kind, 'rollercoaster')
+  assert.equal(el.w, Rc.COASTER_BOX.w)
+  assert.equal(el.h, Rc.COASTER_BOX.h)
+  assert.equal(el.params.rollercoaster.cars, 4)
+  assert.equal(el.params.rollercoaster.style, 'wooden')
+  assert.equal(el.params.rollercoaster.mode, 'auto')
+  assert.equal(el.params.rollercoaster.closed, true)
+  assert.equal(Lay.ELEMENT_DEFS.rollercoaster.group, 'Parquinho')
+  assert.equal(Lay.ELEMENT_DEFS.rollercoaster.resizable, true)
+
+  const clamped = Rc.normalizeCoaster({
+    style: 'bogus',
+    mode: 'bogus',
+    cars: 99,
+    liftSpeed: 9999,
+    boostSpeed: 10,
+    gravity: 5000,
+    laps: 99,
+    boardDelay: -2,
+    riderInfluence: 200,
+    manualResponse: 1,
+    cameraZoomOut: 99,
+    cameraFollowCar: 200,
+    cameraLookAhead: 999,
+    cameraSmooth: 99,
+    nodes: [{ x: 0, y: 0.5, seg: 'bad' }, { x: 0.5, y: 0.2, seg: 'lift' }, { x: 1, y: 0.8, seg: 'brake' }],
+  })
+  assert.equal(clamped.style, 'wooden')
+  assert.equal(clamped.mode, 'auto')
+  assert.equal(clamped.cars, 6)
+  assert.equal(clamped.liftSpeed, 360)
+  assert.equal(clamped.boostSpeed, 360)
+  assert.equal(clamped.gravity, 1200)
+  assert.equal(clamped.laps, 5)
+  assert.equal(clamped.boardDelay, 0)
+  assert.equal(clamped.riderInfluence, 100)
+  assert.equal(clamped.manualResponse, 10)
+  assert.equal(clamped.cameraZoomOut, 70)
+  assert.equal(clamped.cameraFollowCar, 100)
+  assert.equal(clamped.cameraLookAhead, 320)
+  assert.equal(clamped.cameraSmooth, 4)
+  assert.equal(clamped.nodes[0].seg, 'station', 'normalize guarantees at least one station segment')
+
+  // Loop preset produces a genuine 360° upside-down apex (tx < -0.8) AND two-sided wire colliders on the loop ceiling
+  const loopPre = Rc.coasterPreset('loop')
+  const loopBox = { x: 100, y: 0, w: loopPre.w, h: loopPre.h }
+  const loopTrack = Rc.buildCoasterTrack(loopBox, loopPre.params)
+  const frontSamples = loopTrack.samples.filter(s => !s.inBack)
+  assert.ok(frontSamples.some(s => s.tx < -0.85), '360° loop must invert track tangent cleanly at the apex')
+  assert.ok(loopTrack.samples.some(s => s.inBack), 'closed circuit builds a 2.5D rear return track')
+
+  const col = Rc.coasterColliders(loopBox.w, loopBox.h, loopPre.params)
+  assert.ok(col.floors.length >= 2, 'station + upright track runs are walkable floors')
+  assert.ok(col.wires.length >= 1, 'inverted upper loop arc becomes a two-sided walkable/hangable wire')
+  for (const seg of [...col.floors, ...col.wires]) {
+    for (const [, y] of seg) assert.ok(y <= loopBox.h - 4, `collider point y=${y} must stay above box bottom`)
+  }
+
+  // Piece stamping + box refitting adds nodes and keeps valid spline
+  const world = Rc.coasterWorldNodes(el, el.params.rollercoaster.nodes)
+  const stamped = Rc.stampCoasterPiece(world, world.length - 1, 'loop')
+  assert.ok(stamped && stamped.nodes.length === world.length + 6)
+  const fitted = Rc.fitCoaster(stamped.nodes)
+  assert.ok(fitted.w > el.w && fitted.nodes.length === stamped.nodes.length)
+})
+
+test('Roller coaster physics: auto laps, gravity/lift/boost, shuttle rollback, knockback, launches and online sync', () => {
+  // 1. Auto cycle on classic closed track: idle -> boarding -> running -> completes lap -> parks
+  const pre = Rc.coasterPreset('classic')
+  const box = { x: 200, y: 0, w: pre.w, h: pre.h }
+  const pAuto = { ...pre.params, mode: 'auto', boardDelay: 0.5, laps: 1, liftSpeed: 260 }
+  const track = Rc.buildCoasterTrack(box, pAuto)
+  const run = Rc.newCoasterRun(pAuto, track)
+  assert.equal(run.phase, 'idle')
+  run.riders[0] = '0:p1'
+  Rc.coasterStep(run, pAuto, track, 0.1)
+  assert.equal(run.phase, 'boarding')
+  for (let i = 0; i < 10; i++) Rc.coasterStep(run, pAuto, track, 0.1)
+  assert.equal(run.phase, 'running')
+
+  let sawFastDrop = false
+  let sawRearReturn = false
+  for (let i = 0; i < 60 * 30; i++) {
+    Rc.coasterStep(run, pAuto, track, 1 / 60)
+    if (run.v > 420) sawFastDrop = true
+    if (Rc.sampleCoasterTrack(track, run.s).inBack) sawRearReturn = true
+    if (run.phase === 'idle' && i > 60) break
+  }
+  assert.ok(sawFastDrop, 'gravity on the first drop should accelerate the train strongly')
+  assert.ok(sawRearReturn, 'closed coaster should traverse the 2.5D rear return track back into the station')
+  assert.equal(run.phase, 'idle', 'auto cycle should park cleanly back at the station after configured laps')
+
+  // 2. Open shuttle preset: launches forward through boost, climbs spike and reverses backward cleanly
+  const shPre = Rc.coasterPreset('shuttle')
+  const shBox = { x: 0, y: 0, w: shPre.w, h: shPre.h }
+  const shParams = { ...shPre.params, mode: 'always', boostSpeed: 1050 }
+  const shTrack = Rc.buildCoasterTrack(shBox, shParams)
+  const shRun = Rc.newCoasterRun(shParams, shTrack)
+  let sawForward = false
+  let sawReverse = false
+  for (let i = 0; i < 60 * 12; i++) {
+    Rc.coasterStep(shRun, shParams, shTrack, 1 / 60)
+    if (shRun.v > 600) sawForward = true
+    if (shRun.v < -250) { sawReverse = true; break }
+  }
+  assert.ok(sawForward && sawReverse, 'shuttle coaster should launch forward and reverse back after climbing spike')
+
+  // 3. Train knockback & Jump vs Usar (E) launches
+  const fastCars = Rc.coasterCarPoses(track, pAuto, track.frontLen * 0.45, 700)
+  const hit = Rc.coasterHitVelocity(fastCars[0], fastCars[0].x + 12, fastCars[0].y)
+  assert.ok(Math.abs(hit.vx) >= 480 && hit.vy <= -240, 'moving coaster car shoves non-seated characters strongly')
+  const vJump = Rc.coasterJumpVelocity(fastCars[0])
+  const vUse = Rc.coasterDismountVelocity(fastCars[0])
+  assert.ok(Math.abs(vJump.vx) > Math.abs(vUse.vx), 'Jump throws harder horizontally than E')
+  assert.ok(vJump.vy < vUse.vy, 'Jump pops higher than E')
+
+  // 4. Online sync: follower boards car 2, owner grants & broadcasts state
+  fresh()
+  const rcBox = { id: 'rc1', x: 200, y: 0, w: pre.w, h: pre.h, params: pAuto }
+  St.setPlaygroundRole('follower', 2)
+  St.setPlaygroundElements({ swings: [], seesaws: [], slides: [], monkeys: [], coasters: [rcBox] })
+  St.getOnCoaster('rc1', 2, 'p1')
+  const askMsg = St.playgroundNetOut()
+  assert.ok(askMsg && Array.isArray(askMsg.rcu) && askMsg.rcu.length === 1)
+  assert.deepEqual(askMsg.rcu[0], ['rc1', 2, '2:p1'])
+
+  fresh()
+  St.setPlaygroundRole('owner', 1)
+  St.setPlaygroundElements({ swings: [], seesaws: [], slides: [], monkeys: [], coasters: [rcBox] })
+  St.receivePlaygroundNet(2, askMsg, false)
+  assert.equal(St.coastersSeen()[0].run.riders[2], '2:p1')
+  const ownerMsg = St.playgroundNetOut()
+  assert.ok(ownerMsg && ownerMsg.rc && ownerMsg.rc.length === 1)
+
+  fresh()
+  St.setPlaygroundRole('follower', 2)
+  St.setPlaygroundElements({ swings: [], seesaws: [], slides: [], monkeys: [], coasters: [rcBox] })
+  St.receivePlaygroundNet(1, ownerMsg, true)
+  const riding = St.coasterRiddenBy('p1')
+  assert.ok(riding && riding.box.id === 'rc1' && riding.carIndex === 2)
 })

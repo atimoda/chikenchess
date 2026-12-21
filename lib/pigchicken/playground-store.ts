@@ -17,6 +17,10 @@ import {
   FERRIS_PHASES, ferrisGeometry, ferrisStep, newFerrisRun, resizeFerrisRun,
   type FerrisParams, type FerrisPhase, type FerrisRiderInput, type FerrisRun,
 } from './ferriswheel'
+import {
+  COASTER_PHASES, buildCoasterTrack, coasterStep, newCoasterRun, resizeCoasterRun,
+  type CoasterParams, type CoasterPhase, type CoasterRiderInput, type CoasterRun, type CoasterTrack,
+} from './rollercoaster'
 
 export type PlaygroundRole = 'local' | 'owner' | 'follower'
 
@@ -26,12 +30,14 @@ export type SlideBox = Box & { id: string; params: SlideParams }
 export type MonkeyBox = Box & { id: string; params: MonkeyBarsParams }
 export type StarFlyerBox = Box & { id: string; params: StarFlyerParams }
 export type FerrisBox = Box & { id: string; params: FerrisParams }
+export type CoasterBox = Box & { id: string; params: CoasterParams }
 
 export type SwingSeen = { box: SwingBox; seats: SwingSeatRun[] }
 export type SeesawSeen = { box: SeesawBox; angle: number; omega: number }
 export type MonkeySeen = { box: MonkeyBox; jolt: number; phase: number }
 export type StarFlyerSeen = { box: StarFlyerBox; run: StarFlyerRun }
 export type FerrisSeen = { box: FerrisBox; run: FerrisRun }
+export type CoasterSeen = { box: CoasterBox; run: CoasterRun; track: CoasterTrack }
 
 let swings: SwingBox[] = []
 let seesaws: SeesawBox[] = []
@@ -39,38 +45,46 @@ let slides: SlideBox[] = []
 let monkeys: MonkeyBox[] = []
 let flyers: StarFlyerBox[] = []
 let ferrisWheels: FerrisBox[] = []
+let coasters: CoasterBox[] = []
 
 const swingRuns = new Map<string, SwingRun>()
 const seesawRuns = new Map<string, SeesawRun>()
 const monkeyJolts = new Map<string, { amp: number; phase: number }>()
 const flyerRuns = new Map<string, StarFlyerRun>()
 const ferrisRuns = new Map<string, FerrisRun>()
+const coasterRuns = new Map<string, CoasterRun>()
+const coasterTracks = new Map<string, { key: string; track: CoasterTrack }>()
 
 // On mirrors: latest target angles sent by the owner/rider
 const swingTargets = new Map<string, { angle: number; omega: number }>() // key `${id}:${idx}`
 const seesawTargets = new Map<string, { angle: number; omega: number }>()
 const flyerTargets = new Map<string, { height: number; spin: number; omega: number; flare: number }>()
 const ferrisTargets = new Map<string, { spin: number; omega: number }>()
+const coasterTargets = new Map<string, { s: number; v: number }>()
 
 let role: PlaygroundRole = 'local'
 let myPid = -1
 
 // Per-rider pump input (-1..1) and body weight (kg) from this browser
 const pumps = new Map<string, { pump: number; weight: number }>()
-// Per-rider Star Flyer & Ferris Wheel inputs (local riders + follower inputs received by owner)
+// Per-rider Star Flyer, Ferris Wheel & Roller Coaster inputs (local riders + follower inputs received by owner)
 const flyerInputs = new Map<string, StarFlyerRiderInput>()
 const ferrisInputs = new Map<string, FerrisRiderInput>()
+const coasterInputs = new Map<string, CoasterRiderInput>()
 // Follower's pending seat requests [swingId, seatIdx, who, face]
 let asks: [string, number, string, 1 | -1][] = []
-// Follower's pending Star Flyer / Ferris Wheel seat requests [id, seatIdx, who] and dismounts [id, who]
+// Follower's pending Star Flyer / Ferris Wheel / Coaster seat requests [id, seatIdx, who] and dismounts [id, who]
 let flyerAsks: [string, number, string][] = []
 let flyerLeaves: [string, string][] = []
 let ferrisAsks: [string, number, string][] = []
 let ferrisLeaves: [string, string][] = []
+let coasterAsks: [string, number, string][] = []
+let coasterLeaves: [string, string][] = []
 // Recently vacated seats by this follower (prevents stale owner echo from re-seating)
 const leftAt = new Map<string, number>()
 const flyerLeftAt = new Map<string, number>()
 const ferrisLeftAt = new Map<string, number>()
+const coasterLeftAt = new Map<string, number>()
 
 let clock = 0, dirty = true, sinceSync = 0
 
@@ -95,6 +109,20 @@ const movesFerris = (box: FerrisBox, run: FerrisRun) =>
     : role === 'follower' ? box.params.mode === 'manual' && pidOf(run.pilot) === myPid
     : !(box.params.mode === 'manual' && run.pilot !== null && pidOf(run.pilot) !== myPid)
 
+const movesCoaster = (box: CoasterBox, run: CoasterRun) =>
+  role === 'local' ? true
+    : role === 'follower' ? box.params.mode === 'manual' && pidOf(run.pilot) === myPid
+    : !(box.params.mode === 'manual' && run.pilot !== null && pidOf(run.pilot) !== myPid)
+
+function cachedTrack(box: CoasterBox): CoasterTrack {
+  const key = `${box.x},${box.y},${box.w},${box.h},${box.params.closed ? 1 : 0},${box.params.cars}:${box.params.nodes.map(n => `${n.x},${n.y},${n.seg}`).join(';')}`
+  const hit = coasterTracks.get(box.id)
+  if (hit && hit.key === key) return hit.track
+  const track = buildCoasterTrack(box, box.params)
+  coasterTracks.set(box.id, { key, track })
+  return track
+}
+
 export const playgroundWho = (local: string) => whoOf(myPid, local)
 export const playgroundRole = () => role
 
@@ -106,6 +134,7 @@ export function setPlaygroundElements(next: {
   monkeys: MonkeyBox[]
   flyers?: StarFlyerBox[]
   ferris?: FerrisBox[]
+  coasters?: CoasterBox[]
 }) {
   swings = next.swings
   seesaws = next.seesaws
@@ -113,6 +142,7 @@ export function setPlaygroundElements(next: {
   monkeys = next.monkeys
   flyers = next.flyers ?? []
   ferrisWheels = next.ferris ?? []
+  coasters = next.coasters ?? []
 
   for (const s of swings) {
     const cur = swingRuns.get(s.id)
@@ -159,16 +189,32 @@ export function setPlaygroundElements(next: {
     if (!ferrisWheels.some(fw => fw.id === id)) { ferrisRuns.delete(id); ferrisTargets.delete(id) }
   }
 
+  for (const rc of coasters) {
+    const track = cachedTrack(rc)
+    const cur = coasterRuns.get(rc.id)
+    if (!cur) coasterRuns.set(rc.id, newCoasterRun(rc.params, track))
+    else {
+      resizeCoasterRun(cur, rc.params.cars)
+      if (track.totalLen > 0) {
+        cur.s = track.closed ? ((cur.s % track.totalLen) + track.totalLen) % track.totalLen : Math.max(0, Math.min(track.totalLen, cur.s))
+      }
+    }
+  }
+  for (const id of [...coasterRuns.keys()]) {
+    if (!coasters.some(rc => rc.id === id)) { coasterRuns.delete(id); coasterTargets.delete(id); coasterTracks.delete(id) }
+  }
+
   dirty = true
 }
 
 /** Clears all playground runtime state when switching Pátios. */
 export function resetPlayground() {
-  swings = []; seesaws = []; slides = []; monkeys = []; flyers = []; ferrisWheels = []
-  swingRuns.clear(); seesawRuns.clear(); monkeyJolts.clear(); flyerRuns.clear(); ferrisRuns.clear()
-  swingTargets.clear(); seesawTargets.clear(); flyerTargets.clear(); ferrisTargets.clear()
-  pumps.clear(); flyerInputs.clear(); ferrisInputs.clear(); leftAt.clear(); flyerLeftAt.clear(); ferrisLeftAt.clear()
-  asks = []; flyerAsks = []; flyerLeaves = []; ferrisAsks = []; ferrisLeaves = []
+  swings = []; seesaws = []; slides = []; monkeys = []; flyers = []; ferrisWheels = []; coasters = []
+  swingRuns.clear(); seesawRuns.clear(); monkeyJolts.clear(); flyerRuns.clear(); ferrisRuns.clear(); coasterRuns.clear(); coasterTracks.clear()
+  swingTargets.clear(); seesawTargets.clear(); flyerTargets.clear(); ferrisTargets.clear(); coasterTargets.clear()
+  pumps.clear(); flyerInputs.clear(); ferrisInputs.clear(); coasterInputs.clear()
+  leftAt.clear(); flyerLeftAt.clear(); ferrisLeftAt.clear(); coasterLeftAt.clear()
+  asks = []; flyerAsks = []; flyerLeaves = []; ferrisAsks = []; ferrisLeaves = []; coasterAsks = []; coasterLeaves = []
   dirty = true
 }
 
@@ -196,8 +242,12 @@ export function setPlaygroundRole(next: PlaygroundRole, pid: number) {
       const t = ferrisTargets.get(id)
       if (t) { run.spin = t.spin; run.omega = t.omega }
     }
+    for (const [id, run] of coasterRuns) {
+      const t = coasterTargets.get(id)
+      if (t) { run.s = t.s; run.v = t.v }
+    }
   }
-  swingTargets.clear(); seesawTargets.clear(); flyerTargets.clear(); ferrisTargets.clear(); dirty = true
+  swingTargets.clear(); seesawTargets.clear(); flyerTargets.clear(); ferrisTargets.clear(); coasterTargets.clear(); dirty = true
 }
 
 export function swingsSeen(): SwingSeen[] {
@@ -245,6 +295,15 @@ export function ferrisWheelsSeen(): FerrisSeen[] {
   return out
 }
 
+export function coastersSeen(): CoasterSeen[] {
+  const out: CoasterSeen[] = []
+  for (const box of coasters) {
+    const run = coasterRuns.get(box.id)
+    if (run) out.push({ box, run, track: cachedTrack(box) })
+  }
+  return out
+}
+
 export function joltMonkeyBars(id: string, strength = 1) {
   const j = monkeyJolts.get(id)
   if (j) j.amp = Math.min(1, Math.max(j.amp, strength))
@@ -272,6 +331,7 @@ const isAnySwingRider = (who: string) => {
   for (const r of swingRuns.values()) if (r.seats.some(s => s.rider === who)) return true
   for (const r of flyerRuns.values()) if (r.riders.includes(who)) return true
   for (const r of ferrisRuns.values()) if (r.riders.includes(who)) return true
+  for (const r of coasterRuns.values()) if (r.riders.includes(who)) return true
   return false
 }
 
@@ -421,6 +481,65 @@ export function getOffFerris(local: string): { box: FerrisBox; cabinIndex: numbe
     if (role === 'follower') {
       ferrisLeftAt.set(seatKey(box.id, idx), clock)
       ferrisLeaves.push([box.id, who])
+    }
+    return out
+  }
+  return null
+}
+
+/** Finds which roller coaster car a local player is currently riding (null if none). */
+export function coasterRiddenBy(local: string): { box: CoasterBox; run: CoasterRun; track: CoasterTrack; carIndex: number; isPilot: boolean } | null {
+  const who = playgroundWho(local)
+  for (const box of coasters) {
+    const run = coasterRuns.get(box.id)
+    if (!run) continue
+    const idx = run.riders.indexOf(who)
+    if (idx >= 0) {
+      return { box, run, track: cachedTrack(box), carIndex: idx, isPilot: run.pilot === who }
+    }
+  }
+  return null
+}
+
+/** Sets a local rider's throttle/boost input for the roller coaster they are riding. */
+export function inputCoaster(local: string, input: CoasterRiderInput) {
+  coasterInputs.set(playgroundWho(local), {
+    steer: Math.max(-1, Math.min(1, input.steer)),
+    boost: !!input.boost,
+  })
+}
+
+/** Sits a local player onto a free roller coaster car seat. */
+export function getOnCoaster(id: string, carIndex: number, local: string) {
+  const run = coasterRuns.get(id)
+  const who = playgroundWho(local)
+  if (!run || carIndex < 0 || carIndex >= run.riders.length) return
+  if (run.riders[carIndex] || isAnySwingRider(who)) return
+  if (role === 'follower') {
+    if (!coasterAsks.some(a => a[0] === id && a[2] === who)) coasterAsks.push([id, carIndex, who])
+    return
+  }
+  run.riders[carIndex] = who
+  if (!run.pilot) run.pilot = who
+  dirty = true
+}
+
+/** Releases a local player from their roller coaster seat; returns state at release for launch velocity. */
+export function getOffCoaster(local: string): { box: CoasterBox; track: CoasterTrack; carIndex: number; s: number; v: number } | null {
+  const who = playgroundWho(local)
+  for (const box of coasters) {
+    const run = coasterRuns.get(box.id)
+    if (!run) continue
+    const idx = run.riders.indexOf(who)
+    if (idx < 0) continue
+    const out = { box, track: cachedTrack(box), carIndex: idx, s: run.s, v: run.v }
+    run.riders[idx] = null
+    if (run.pilot === who) run.pilot = run.riders.find(Boolean) ?? null
+    coasterInputs.delete(who)
+    dirty = true
+    if (role === 'follower') {
+      coasterLeftAt.set(seatKey(box.id, idx), clock)
+      coasterLeaves.push([box.id, who])
     }
     return out
   }
@@ -630,6 +749,47 @@ export function stepPlayground(dt: number, env: PlaygroundStepEnv): SeesawCatapu
     if (run.phase !== wasPhase) dirty = true
   }
 
+  // Step Roller Coasters
+  for (const box of coasters) {
+    const run = coasterRuns.get(box.id)
+    if (!run) continue
+    if (role !== 'follower' && env.present) {
+      let changed = false
+      for (let i = 0; i < run.riders.length; i++) {
+        const r = run.riders[i]
+        if (r && pidOf(r) !== myPid && !env.present(pidOf(r)!)) {
+          run.riders[i] = null; coasterInputs.delete(r); changed = true
+        }
+      }
+      if (changed) {
+        if (run.pilot && !run.riders.includes(run.pilot)) run.pilot = run.riders.find(Boolean) ?? null
+        dirty = true
+      }
+    }
+    const track = cachedTrack(box)
+    if (!movesCoaster(box, run)) {
+      const t = coasterTargets.get(box.id)
+      if (t && track.totalLen > 0) {
+        t.s += t.v * dt
+        if (track.closed) {
+          t.s = ((t.s % track.totalLen) + track.totalLen) % track.totalLen
+          let diff = t.s - run.s
+          if (diff > track.totalLen / 2) diff -= track.totalLen
+          if (diff < -track.totalLen / 2) diff += track.totalLen
+          run.s = ((run.s + diff * Math.min(1, dt * 14)) % track.totalLen + track.totalLen) % track.totalLen
+        } else {
+          t.s = Math.max(0, Math.min(track.totalLen, t.s))
+          run.s += (t.s - run.s) * Math.min(1, dt * 14)
+        }
+        run.v = t.v
+      }
+      continue
+    }
+    const wasPhase = run.phase
+    coasterStep(run, box.params, track, dt, coasterInputs, env.riderWeight)
+    if (run.phase !== wasPhase) dirty = true
+  }
+
   return catapults
 }
 
@@ -653,6 +813,11 @@ export type NetFerrisAsk = [string, number, string]
 export type NetFerrisLeave = [string, string]
 // Follower rider influence in auto modes: [who, steer, climb, boost(0|1)]
 export type NetFerrisInput = [string, number, number, number]
+// Roller Coaster: [id, phaseIdx, s*10, v*10, timer*10, pilot, ridersCsv]
+export type NetCoaster = [string, number, number, number, number, string, string]
+export type NetCoasterAsk = [string, number, string]
+export type NetCoasterLeave = [string, string]
+export type NetCoasterInput = [string, number, number]
 export type NetPlaygroundMsg = {
   sw?: NetSwingSeat[]
   ss?: NetSeesaw[]
@@ -665,25 +830,32 @@ export type NetPlaygroundMsg = {
   fwu?: NetFerrisAsk[]
   fwl?: NetFerrisLeave[]
   fwi?: NetFerrisInput[]
+  rc?: NetCoaster[]
+  rcu?: NetCoasterAsk[]
+  rcl?: NetCoasterLeave[]
+  rci?: NetCoasterInput[]
 }
 
 export const NET_PLAYGROUND_MAX = 48
 const WHO = /^-?\d{1,6}:p\d{1,2}$/
 
 export function playgroundNetOut(): NetPlaygroundMsg | null {
-  if (role === 'local' || (!swings.length && !seesaws.length && !flyers.length && !ferrisWheels.length)) return null
+  if (role === 'local' || (!swings.length && !seesaws.length && !flyers.length && !ferrisWheels.length && !coasters.length)) return null
   const msg: NetPlaygroundMsg = {}
   if (asks.length) { msg.u = asks.slice(0, 16); asks = [] }
   if (flyerAsks.length) { msg.fu = flyerAsks.slice(0, 16); flyerAsks = [] }
   if (flyerLeaves.length) { msg.fl = flyerLeaves.slice(0, 16); flyerLeaves = [] }
   if (ferrisAsks.length) { msg.fwu = ferrisAsks.slice(0, 16); ferrisAsks = [] }
   if (ferrisLeaves.length) { msg.fwl = ferrisLeaves.slice(0, 16); ferrisLeaves = [] }
+  if (coasterAsks.length) { msg.rcu = coasterAsks.slice(0, 16); coasterAsks = [] }
+  if (coasterLeaves.length) { msg.rcl = coasterLeaves.slice(0, 16); coasterLeaves = [] }
 
   const active =
     [...swingRuns.values()].some(r => r.seats.some(s => Math.abs(s.omega) > 0.02 || s.rider !== null)) ||
     [...seesawRuns.values()].some(r => Math.abs(r.omega) > 0.02) ||
     [...flyerRuns.values()].some(r => Math.abs(r.omega) > 0.02 || r.height > 0.002 || r.phase !== 'idle' || r.riders.some(Boolean)) ||
-    [...ferrisRuns.values()].some(r => Math.abs(r.omega) > 0.01 || r.phase !== 'idle' || r.riders.some(Boolean))
+    [...ferrisRuns.values()].some(r => Math.abs(r.omega) > 0.01 || r.phase !== 'idle' || r.riders.some(Boolean)) ||
+    [...coasterRuns.values()].some(r => Math.abs(r.v) > 4 || r.phase !== 'idle' || r.riders.some(Boolean))
 
   const packSeat = (id: string, i: number, s: SwingSeatRun): NetSwingSeat => [
     id, i, Math.round(s.angle * 1000), Math.round(s.omega * 100), s.rider ?? '', s.face,
@@ -705,6 +877,15 @@ export function playgroundNetOut(): NetPlaygroundMsg | null {
     Math.round(r.spin * 1000),
     Math.round(r.omega * 100),
     Math.round(r.traveled * 1000),
+    Math.round(r.timer * 10),
+    r.pilot ?? '',
+    r.riders.map(x => x ?? '').join(','),
+  ]
+  const packCoaster = (id: string, r: CoasterRun): NetCoaster => [
+    id,
+    Math.max(0, COASTER_PHASES.indexOf(r.phase)),
+    Math.round(r.s * 10),
+    Math.round(r.v * 10),
     Math.round(r.timer * 10),
     r.pilot ?? '',
     r.riders.map(x => x ?? '').join(','),
@@ -737,10 +918,17 @@ export function playgroundNetOut(): NetPlaygroundMsg | null {
       const r = ferrisRuns.get(b.id)
       if (r) fw.push(packFerris(b.id, r))
     }
+    const rc: NetCoaster[] = []
+    for (const b of coasters) {
+      if (rc.length >= 16) break
+      const r = coasterRuns.get(b.id)
+      if (r) rc.push(packCoaster(b.id, r))
+    }
     if (sw.length) msg.sw = sw
     if (ss.length) msg.ss = ss
     if (sf.length) msg.sf = sf
     if (fw.length) msg.fw = fw
+    if (rc.length) msg.rc = rc
   }
 
   if (role === 'follower') {
@@ -796,10 +984,30 @@ export function playgroundNetOut(): NetPlaygroundMsg | null {
     }
     if (myFerris.length && (dirty || active || sinceSync >= 1)) msg.fw = myFerris
     if (myFerrisInf.length) msg.fwi = myFerrisInf
+
+    // Manual Roller Coasters piloted by a player of this browser + auto-mode rider influence
+    const myCoasters: NetCoaster[] = []
+    const myCoasterInf: NetCoasterInput[] = []
+    for (const b of coasters) {
+      const r = coasterRuns.get(b.id)
+      if (!r) continue
+      if (b.params.mode === 'manual' && pidOf(r.pilot) === myPid) {
+        myCoasters.push(packCoaster(b.id, r))
+      } else if (b.params.mode !== 'manual') {
+        for (const rider of r.riders) {
+          if (rider && pidOf(rider) === myPid) {
+            const inp = coasterInputs.get(rider)
+            myCoasterInf.push([rider, Math.round(inp?.steer ?? 0), inp?.boost ? 1 : 0])
+          }
+        }
+      }
+    }
+    if (myCoasters.length && (dirty || active || sinceSync >= 1)) msg.rc = myCoasters
+    if (myCoasterInf.length) msg.rci = myCoasterInf
   }
 
-  if (msg.sw || msg.ss || msg.sf || msg.fw) { dirty = false; sinceSync = 0 }
-  return msg.sw || msg.ss || msg.u || msg.sf || msg.fu || msg.fl || msg.fi || msg.fw || msg.fwu || msg.fwl || msg.fwi ? msg : null
+  if (msg.sw || msg.ss || msg.sf || msg.fw || msg.rc) { dirty = false; sinceSync = 0 }
+  return msg.sw || msg.ss || msg.u || msg.sf || msg.fu || msg.fl || msg.fi || msg.fw || msg.fwu || msg.fwl || msg.fwi || msg.rc || msg.rcu || msg.rcl || msg.rci ? msg : null
 }
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -1029,6 +1237,83 @@ export function receivePlaygroundNet(from: number, raw: unknown, fromOwner: bool
       run.phase = phase; run.omega = omega; run.traveled = traveled; run.timer = timer
       if (!ferrisTargets.has(e[0])) run.spin = spin
       ferrisTargets.set(e[0], { spin, omega })
+    }
+  }
+
+  // Roller Coaster boarding asks, dismounts and rider influence inputs (follower -> owner)
+  if (role === 'owner') {
+    if (Array.isArray(m.rcu)) {
+      for (const a of m.rcu.slice(0, 16)) {
+        if (!Array.isArray(a) || typeof a[0] !== 'string' || !num(a[1]) || typeof a[2] !== 'string' || !WHO.test(a[2]) || pidOf(a[2]) !== from) continue
+        const run = coasterRuns.get(a[0]), idx = Math.floor(a[1])
+        if (!run || idx < 0 || idx >= run.riders.length) continue
+        if (!run.riders[idx] && !isAnySwingRider(a[2])) {
+          run.riders[idx] = a[2]
+          if (!run.pilot) run.pilot = a[2]
+          dirty = true
+        }
+      }
+    }
+    if (Array.isArray(m.rcl)) {
+      for (const lv of m.rcl.slice(0, 16)) {
+        if (!Array.isArray(lv) || typeof lv[0] !== 'string' || typeof lv[1] !== 'string' || !WHO.test(lv[1]) || pidOf(lv[1]) !== from) continue
+        const run = coasterRuns.get(lv[0])
+        if (!run) continue
+        const idx = run.riders.indexOf(lv[1])
+        if (idx >= 0) {
+          run.riders[idx] = null
+          if (run.pilot === lv[1]) run.pilot = run.riders.find(Boolean) ?? null
+          coasterInputs.delete(lv[1])
+          dirty = true
+        }
+      }
+    }
+    if (Array.isArray(m.rci)) {
+      for (const inp of m.rci.slice(0, 16)) {
+        if (!Array.isArray(inp) || typeof inp[0] !== 'string' || !WHO.test(inp[0]) || pidOf(inp[0]) !== from || !num(inp[1])) continue
+        coasterInputs.set(inp[0], { steer: Math.max(-1, Math.min(1, inp[1])), boost: !!inp[2] })
+      }
+    }
+  }
+
+  // Roller Coaster state sync
+  if (Array.isArray(m.rc)) {
+    for (const e of m.rc.slice(0, 16)) {
+      if (!Array.isArray(e) || typeof e[0] !== 'string' || !num(e[1]) || !num(e[2]) || !num(e[3]) || !num(e[4]) || typeof e[5] !== 'string' || typeof e[6] !== 'string') continue
+      const box = coasters.find(c => c.id === e[0])
+      const run = coasterRuns.get(e[0])
+      if (!box || !run) continue
+      const phase: CoasterPhase = COASTER_PHASES[e[1]] ?? 'idle'
+      const s = Math.max(-1e6, Math.min(1e6, e[2] / 10))
+      const v = Math.max(-2000, Math.min(2000, e[3] / 10))
+      const timer = Math.max(0, Math.min(120, e[4] / 10))
+      const pilot = e[5] && WHO.test(e[5]) ? e[5] : null
+      const rawRiders = e[6].split(',')
+
+      if (role === 'owner') {
+        if (box.params.mode !== 'manual' || pidOf(run.pilot) !== from) continue
+        run.phase = phase; run.v = v; run.timer = timer; dirty = true
+        coasterTargets.set(e[0], { s, v })
+        continue
+      }
+      if (!fromOwner) continue
+      for (let i = 0; i < run.riders.length; i++) {
+        const r = rawRiders[i] && WHO.test(rawRiders[i]) ? rawRiders[i] : null
+        const k = seatKey(e[0], i)
+        if (pidOf(r) === myPid && coasterLeftAt.has(k) && clock - coasterLeftAt.get(k)! < 1.5) {
+          run.riders[i] = null
+        } else {
+          run.riders[i] = r
+        }
+      }
+      run.pilot = pilot && run.riders.includes(pilot) ? pilot : (run.riders.find(Boolean) ?? null)
+      if (movesCoaster(box, run)) {
+        coasterTargets.delete(e[0])
+        continue
+      }
+      run.phase = phase; run.v = v; run.timer = timer
+      if (!coasterTargets.has(e[0])) run.s = s
+      coasterTargets.set(e[0], { s, v })
     }
   }
 }

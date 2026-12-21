@@ -21,9 +21,13 @@ import {
   FERRIS_BOARD_R, ferrisCabinPose, ferrisCameraTarget, ferrisDismountVelocity, ferrisGeometry, ferrisJumpVelocity,
 } from "@/lib/pigchicken/ferriswheel"
 import {
-  ferrisRiddenBy, ferrisWheelsSeen, getOffFerris, getOffStarFlyer, getOffSwing, getOnFerris, getOnStarFlyer,
-  getOnSwing, inputFerris, inputStarFlyer, joltMonkeyBars, monkeysSeen, pumpSwing, seesawsSeen, slidesSeen,
-  starFlyerRiddenBy, starFlyersSeen, stepPlayground, swingRiddenBy, swingsSeen,
+  COASTER_BOARD_R, coasterCameraTarget, coasterCarPoses, coasterDismountVelocity, coasterHitVelocity, coasterJumpVelocity,
+} from "@/lib/pigchicken/rollercoaster"
+import {
+  coasterRiddenBy, coastersSeen, ferrisRiddenBy, ferrisWheelsSeen, getOffCoaster, getOffFerris, getOffStarFlyer,
+  getOffSwing, getOnCoaster, getOnFerris, getOnStarFlyer, getOnSwing, inputCoaster, inputFerris, inputStarFlyer,
+  joltMonkeyBars, monkeysSeen, pumpSwing, seesawsSeen, slidesSeen, starFlyerRiddenBy, starFlyersSeen, stepPlayground,
+  swingRiddenBy, swingsSeen,
 } from "@/lib/pigchicken/playground-store"
 
 // Minimalist Usar hint shown above an interactive swing or Star Flyer seat (`key` = bound Use key, `leave` = seated)
@@ -66,6 +70,7 @@ export function bindPlaygroundPlay(o: {
 }) {
   const jumped = new Map<string, boolean>()
   const prevAir = new Map<string, { grounded: boolean; vy: number; cling: boolean; peakY: number; diveT: number }>()
+  const coasterHitCd = new Map<string, number>()
   const swingNodes = new Map<string, HTMLElement | null>()
   const seesawNodes = new Map<string, HTMLElement | null>()
   const said = new Map<HTMLElement, string>()
@@ -191,6 +196,32 @@ export function bindPlaygroundPlay(o: {
         for (const c of catapults) {
           const eng = engMap.get(c.id)
           if (eng) eng.launch(c.vx, c.vy)
+        }
+      }
+
+      // Roller coaster train ramming knockback: moving front-track cars shove non-seated characters hard
+      for (const [k, rem] of coasterHitCd) {
+        if (rem <= dt) coasterHitCd.delete(k)
+        else coasterHitCd.set(k, rem - dt)
+      }
+      for (const rc of coastersSeen()) {
+        if (Math.abs(rc.run.v) < 95) continue
+        const cars = coasterCarPoses(rc.track, rc.box.params, rc.run.s, rc.run.v)
+        for (const [id, eng] of engMap) {
+          const a = actors.find(x => x.id === id)
+          if (!a || a.state === 'seat' || a.state === 'portal' || a.state === 'portalArrival') continue
+          const cdKey = `${rc.box.id}:${id}`
+          if (coasterHitCd.has(cdKey)) continue
+          const bodyY = a.y - 24
+          for (const car of cars) {
+            if (car.inBack) continue
+            if (Math.hypot(a.x - car.x, bodyY - car.y) < 38) {
+              const hit = coasterHitVelocity(car, a.x, a.y)
+              eng.impulse(hit.vx, hit.vy, true)
+              coasterHitCd.set(cdKey, 0.48)
+              break
+            }
+          }
         }
       }
 
@@ -355,11 +386,47 @@ export function bindPlaygroundPlay(o: {
         return
       }
 
+      // Riding a Roller Coaster car
+      const coasting = coasterRiddenBy(local)
+      if (coasting) {
+        const steer = (a.right ? 1 : 0) - (a.left ? 1 : 0)
+        inputCoaster(local, { steer, boost: a.run })
+
+        if (a.jump && !was) {
+          const left = getOffCoaster(local)
+          if (left) {
+            const cars = coasterCarPoses(left.track, left.box.params, left.s, left.v)
+            const car = cars[left.carIndex]
+            if (car) {
+              const v = coasterJumpVelocity(car)
+              eng.launch(v.vx, v.vy, { x: car.seatX - liveCamera.x, y: car.seatY + liveCamera.y })
+            }
+          }
+          take()
+          return
+        }
+        if (input.grab) {
+          const left = getOffCoaster(local)
+          if (left) {
+            const cars = coasterCarPoses(left.track, left.box.params, left.s, left.v)
+            const car = cars[left.carIndex]
+            if (car) {
+              const v = coasterDismountVelocity(car)
+              eng.launch(v.vx, v.vy, { x: car.seatX - liveCamera.x, y: car.seatY + liveCamera.y })
+            }
+          }
+          take()
+          return
+        }
+        take()
+        return
+      }
+
       const b = actorOf(local, eng)
       if (b.state === 'seat') return
 
-      // Find nearest free swing seat, Star Flyer chair, or Ferris wheel gondola slot within reach
-      let best: { kind: 'swing' | 'flyer' | 'ferris'; id: string; index: number; dist: number; cx: number; cy: number } | null = null
+      // Find nearest free swing seat, Star Flyer chair, Ferris wheel cabin, or Roller Coaster car within reach
+      let best: { kind: 'swing' | 'flyer' | 'ferris' | 'coaster'; id: string; index: number; dist: number; cx: number; cy: number } | null = null
       for (const sw of swingsSeen()) {
         const g = swingGeometry(sw.box, sw.box.params.count)
         sw.seats.forEach((seat, idx) => {
@@ -402,19 +469,33 @@ export function bindPlaygroundPlay(o: {
           }
         }
       }
+      for (const rc of coastersSeen()) {
+        const cars = coasterCarPoses(rc.track, rc.box.params, rc.run.s, rc.run.v)
+        for (let carIdx = 0; carIdx < cars.length; carIdx++) {
+          if (rc.run.riders[carIdx]) continue
+          const car = cars[carIdx]
+          if (car.inBack) continue
+          const d = Math.hypot(b.x - car.x, b.y - car.y)
+          if (d > COASTER_BOARD_R) continue
+          if (!best || d < best.dist) {
+            best = { kind: 'coaster', id: rc.box.id, index: carIdx, dist: d, cx: car.x, cy: car.y }
+          }
+        }
+      }
       if (!best) return
-      const pick = best as { kind: 'swing' | 'flyer' | 'ferris'; id: string; index: number; dist: number; cx: number; cy: number }
+      const pick = best as { kind: 'swing' | 'flyer' | 'ferris' | 'coaster'; id: string; index: number; dist: number; cx: number; cy: number }
       const hk = `${pick.kind}:${pick.id}:${pick.index}`
       if (!swingHints.has(hk)) swingHints.set(hk, { x: pick.cx, y: pick.cy - 44, key, leave: false })
       if (input.grab) {
         if (pick.kind === 'swing') getOnSwing(pick.id, pick.index, local, eng.getMotionState().face < 0 ? -1 : 1)
         else if (pick.kind === 'flyer') getOnStarFlyer(pick.id, pick.index, local)
-        else getOnFerris(pick.id, pick.index, local)
+        else if (pick.kind === 'ferris') getOnFerris(pick.id, pick.index, local)
+        else getOnCoaster(pick.id, pick.index, local)
         take()
       }
     },
 
-    /** Seat pose for a local player sitting on a swing, Star Flyer, or Ferris wheel (world feet + tilt rotation; null if not). */
+    /** Seat pose for a local player sitting on a swing, Star Flyer, Ferris wheel, or Roller Coaster. */
     seat(local: string): { x: number; y: number; face: number; rot: number; keepJump: boolean } | null {
       const r = swingRiddenBy(local)
       if (r) {
@@ -437,10 +518,16 @@ export function bindPlaygroundPlay(o: {
         const slot = pose.slots[fw.slot]
         return { x: slot.x, y: slot.y, face: slot.face, rot: pose.rock, keepJump: true }
       }
+      const rc = coasterRiddenBy(local)
+      if (rc) {
+        const cars = coasterCarPoses(rc.track, rc.box.params, rc.run.s, rc.run.v)
+        const car = cars[rc.carIndex]
+        if (car) return { x: car.seatX, y: car.seatY, face: car.face, rot: car.rot, keepJump: true }
+      }
       return null
     },
 
-    /** Scenic camera effect targets while riding a Star Flyer or Ferris wheel (null when not riding one). */
+    /** Scenic camera effect targets while riding a Star Flyer, Ferris wheel, or Roller Coaster. */
     camera(local: string): { zoomMult: number; focusX: number; lookDown: number; smooth: number } | null {
       const f = starFlyerRiddenBy(local)
       if (f) {
@@ -453,6 +540,12 @@ export function bindPlaygroundPlay(o: {
         const g = ferrisGeometry(fw.box)
         const pose = ferrisCabinPose(g, fw.box.params.cabins, fw.cabinIndex, fw.run.spin, fw.run.omega, fw.run.rock[fw.cabinIndex] ?? 0, fw.run.rockVel[fw.cabinIndex] ?? 0)
         return ferrisCameraTarget(fw.box.params, g, pose)
+      }
+      const rc = coasterRiddenBy(local)
+      if (rc) {
+        const cars = coasterCarPoses(rc.track, rc.box.params, rc.run.s, rc.run.v)
+        const car = cars[rc.carIndex]
+        if (car) return coasterCameraTarget(rc.box.params, rc.box, rc.track, car)
       }
       return null
     },

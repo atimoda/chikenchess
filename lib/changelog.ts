@@ -7,13 +7,16 @@ const RECENT = [
   {
     version: '2.36.0',
     date: '20/12/2026',
-    title: 'Roda-gigante no Parquinho, Trombone de vara, drones gravados, ritmos de bateristas reais e editor de bots',
+    title: 'Montanha-russa personalizável e Roda-gigante no Parquinho, Trombone de vara, drones gravados, ritmos de bateristas reais e editor de bots',
     groups: [
       { title: 'Globo · Portal', items: [
         'Na seleção de personagem, trocar de classe não fecha mais as raças e os diagramas: a fileira de raças troca na hora, o painel não muda de tamanho, e nos diagramas só as categorias deslizam até os valores da nova classe.',
+        'Na seleção de personagem, os diagramas de habilidades ficam sempre na tela, equilibrados, cinzas e apagados enquanto não há classe escolhida, e cada categoria virou um círculo que cresce perto do centro e encolhe até a metade na borda, com nome e nível centralizados, sem o percentual, e ícones novos (trompete, teclado, pistola, bazuca e carta de baralho).',
         'Admin: na seleção de personagem, Salvar no game (no canto inferior direito do painel) grava os três diagramas como a Especialidade padrão da classe escolhida para todo mundo, com Reverter para o padrão e Versões ao lado.',
       ] },
       { title: 'Pátio · Parquinho', items: [
+        'Novo brinquedo Montanha-russa no grupo Parquinho do Modo editor, com 4 estilos visuais (Madeira Clássica, Feira de Edimburgo iluminada, Aço Moderno e Trem de Mina) e editor de trilhos direto no mapa: arraste nós para moldar subidas, quedas e loopings 360°, clique na pista para inserir nós, escolha o tipo de cada trecho (Normal, Estação, Corrente de subida, Acelerador ou Freio) e monte rápido com modelos prontos (Clássica, Looping 360° e Lançamento Vai-e-Volta) ou carimbos (+ Subida, + Queda, + Morro, + Looping 360°, + Acelerador e + Freio), em circuito fechado ou vai-e-volta.',
+        'Trem articulado de 1 a 6 vagões em fila (padrão 4 cadeirinhas uma atrás da outra) com física real de gravidade, rollback, giro 360° de cabeça para baixo nos loopings, modos Automático, Sempre rodando e Manual, câmera configurável e embarque/projeção com Usar (E) e Pular. Todo o trilho é pisável para andar e correr, e carrinhos em movimento empurram com força quem estiver no caminho.',
         'Novo brinquedo Roda-gigante no grupo Parquinho do Modo editor: estrutura gigante iluminada em aro duplo com pernas treliçadas em "A", plataforma de embarque com escadas e cabines duplas suspensas (6 a 20 duplas, padrão 12 = 24 lugares) com Balanço das cabines ajustável em pêndulo (padrão 1100 × 1260 px, redimensionável).',
         'Aperte Usar (E) perto de qualquer cabine com vaga livre para sentar lado a lado com outros jogadores locais ou online; Pular arremessa no embalo tangencial da roda e Usar (E) solta com impulso mais suave. Com Hit-boxes ativado, as áreas de embarque das cabines também aparecem destacadas.',
         'Três modos de operação: Automático ao embarcar (com espera de embarque, voltas por ciclo e parada alinhada na estação), Sempre rodando e Manual (o piloto acelera, freia e inverte o sentido empurrando com Esquerda/Direita/Cima/Baixo alinhados à posição da cabine, além de Shift para boost 2× e Resposta manual ajustável).',
