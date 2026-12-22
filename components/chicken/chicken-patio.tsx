@@ -96,6 +96,9 @@ import { MusicZonesLayer } from "@/components/pigchicken/music-zones-layer"
 import { withSceneZone } from "@/lib/pigchicken/sound-zones"
 import { PatioSettingsPanel } from "@/components/pigchicken/patio-settings-panel"
 import { Fireflies } from "@/components/pigchicken/fireflies"
+import { WeatherFront, useDaySky } from "@/components/pigchicken/weather-layers"
+import { setWeatherWorld } from "@/lib/pigchicken/weather-live"
+import { weatherSeed } from "@/lib/pigchicken/weather"
 import { MineGridPanel } from "@/components/pigchicken/mine-grid-panel"
 import { activatedMineGrid, defaultMineActivator, nextMineActivatorOption } from "@/lib/pigchicken/mine-activator"
 import { mineActivatorStore, onMineActivatorSlam, resetMineActivators, setMineActivatorSaved } from "@/lib/pigchicken/mine-activator-store"
@@ -368,6 +371,9 @@ export function ChickenPatio() {
   // the header's eye (Camadas): each Pátio starts from its own saved layers
   const patioLayers = usePatioLayers(patio?.id ?? "default", patio?.layout.settings?.layers)
   useEffect(() => () => clearSceneryWind(), [patio?.id])
+  // the open Pátio's weather (lib/pigchicken/weather-live.ts): the same draws for everyone in it, from its id
+  const weatherSet = patio?.layout.settings?.weather, weatherId = patio ? patio.id ?? "default" : null
+  const daySky = useDaySky(patio?.layout.settings?.sky, weatherSet)
   useEffect(() => { void pl.load(lobbyFromUrl()) }, [])
   // the Playgrounds lists read again when the open Pátio is saved to the database for the first time or named (only
   // the open panel reads them; the minute's autosave changes neither, so it asks nothing)
@@ -930,6 +936,8 @@ export function ChickenPatio() {
   // old "Largura do mundo") and its ceiling; the Câmera de Mira settings with that width
   const screens = patioScreens(patio?.layout.settings, pq.screens)
   const worldTop = patioWorldTop(patio?.layout.settings)
+  useEffect(() => { setWeatherWorld(weatherId === null ? null : { params: weatherSet, seed: weatherSeed(weatherId), worldW: worldScenes(screens) * SCENE_W }) }, [weatherId, weatherSet, screens])
+  useEffect(() => () => setWeatherWorld(null), [])
   // on desktop and tablet the world rises so her ground sits above the inventory bar at the bottom, by as much as
   // the Pátio says (Configurações do Pátio → Espaço abaixo do chão); a phone held upright keeps the touch controls' room.
   // The same configured value (`edgePad`) sets how much black border shows at the ceiling and side limits.
@@ -1125,7 +1133,7 @@ export function ChickenPatio() {
     { key: "character", label: t("Personagem"), title: t("Personagem"), icon: User, open: panelOpen, setOpen: setPanelOpen,
       panel: characterPanel },
   ]
-  const foregroundProps = { screens, elements: patio?.layout.elements ?? NO_ELEMENTS, editing, sky: patio?.layout.settings?.sky }
+  const foregroundProps = { screens, elements: patio?.layout.elements ?? NO_ELEMENTS, editing, sky: daySky }
   const worldProps = {
     ...foregroundProps, elements: gameElements, debug: pq.debug, worldTop, groundHeight, backdrop: patioLayers.layers.backdrop / 100,
     mountains: patio?.layout.settings?.mountains, forest: patio?.layout.settings?.forest, skyline: patio?.layout.settings?.skyline,
@@ -1285,6 +1293,7 @@ export function ChickenPatio() {
         <ParquinhoForeground {...foregroundProps} fgRef={fgRef} />
       </RoomCamera.Provider>
       <Fireflies fireflies={patioFireflies(patio?.layout.settings)} editing={editing} />
+      <WeatherFront />
       {(editorOn || editActive) && patio && access.canEdit && <PatioEditor palette={editorOn} ghostSession={!!ghostSession} onGhostSession={startGhostSession} layout={patio.layout} screens={screens} onChange={changeLayout} onClose={() => setEditorOn(false)} active={editActive} onActive={setEditActive} onSpawnEnemy={(kind, x, y) => trainingSpawns.current.push({ kind, x, y })}
         me={meId ?? deviceId()} signedIn={!!meId} soundLayer={patioLayers.layers.zones / 100} onSoundLayer={() => patioLayers.set({ zones: patioLayers.layers.zones ? 0 : 33 })}
         onSoundLevel={zones => patioLayers.set({ zones })} shortcuts={editorTabs} />}
@@ -1310,6 +1319,7 @@ export function ChickenPatio() {
               <ParquinhoForeground {...foregroundProps} />
               {patioLayers.layers.zones > 0 && <MusicZonesLayer {...zonesViewProps} />}
               <Fireflies fireflies={patioFireflies(patio?.layout.settings)} />
+              <WeatherFront />
             </>}
           </PatioSplitView>
         </RoomCamera.Provider>

@@ -7,6 +7,7 @@
 // where they stand. Only the Alvo de treino turns (its hit box is the box around the turned one).
 import { CAGE_SOULS_MAX, CONSUMABLE_IDS, INSTRUMENT_IDS, PLACED_ITEM_IDS, WEAPON_IDS, isCage, isPiks, type ItemId } from './items'
 import { PIKS_REWARD, cleanPiks } from './piks'
+import { BOSS_WEATHER, isWeatherEvent, type WeatherEvent } from './weather'
 import { DUMMY_DEFAULTS, DUMMY_HP_RANGE, dummyTip } from './dummies'
 import { SCENE_PLATFORMS, SCENE_W, SHELF_TOP, WORLD_GROUND_Y, templeScene, villageScene, worldScenes } from './world'
 import { DEFAULT_PATIO_SETTINGS, PATIO_LOWEST_TOP, PATIO_SCREENS, compactPatioSettings, normalizePatioSettings, type PatioSettings } from './patio-settings'
@@ -155,6 +156,7 @@ export type ElementParams = {
   ferriswheel?: FerrisParams // Roda-gigante: giant fairground ferris wheel with suspended double-seat gondolas (lib/pigchicken/ferriswheel.ts)
   rollercoaster?: CoasterParams // Montanha-russa: customizable spline track with articulated multi-car train (lib/pigchicken/rollercoaster.ts)
   firework?: FireworkLauncherParams // Lançador de fogos: event trigger, delay and fireworks show config
+  weather?: WeatherEvent | 'none' // Fogueira da Miração: the natural event that lasts while its Entity is awake (lib/pigchicken/weather.ts)
   fireworks?: FireworkConfig // Fogueira da Miração: fireworks launched when the Entity is tuned
   windmill?: WindmillParams // Catavento solar: leaf blades, speed and tower style (lib/pigchicken/windmill.ts)
   lighthouse?: LighthouseParams // Farol: coastal striped tower with rotating beam intensity and speed (lib/pigchicken/lighthouse.ts)
@@ -395,7 +397,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'matchmanager') return { match: defaultMatchRules() }
   if (kind === 'matchbutton') return { matchAction: 'start' }
   if (kind === 'teamsign' || kind === 'soulnest') return { team: 0 }
-  if (kind === 'miracao') return { piks: PIKS_REWARD.entity, fireworks: FIREWORK_PRESETS.boss() }
+  if (kind === 'miracao') return { piks: PIKS_REWARD.entity, weather: BOSS_WEATHER, fireworks: FIREWORK_PRESETS.boss() }
   if (isFixedKind(kind)) return { flip: false }
   return {}
 }
@@ -791,6 +793,7 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.team = normalizeElementTeam(p.team, 0)
   } else if (kind === 'miracao') {
     params.piks = cleanPiks(p.piks, PIKS_REWARD.entity)
+    params.weather = p.weather === 'none' || isWeatherEvent(p.weather) ? p.weather : BOSS_WEATHER
     params.fireworks = normalizeFireworkConfig(p.fireworks, FIREWORK_PRESETS.boss())
   } else if (isFixedKind(kind)) {
     params.flip = !!p.flip
