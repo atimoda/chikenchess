@@ -7,7 +7,9 @@ import { DEFAULT_PATIO_TARGET, ELEMENT_DEFS, LAYOUT_VERSION, createElement, entr
 import type { AlienHordeConfig } from './horde-aliens'
 import type { ItemId } from './items'
 import { defaultChalkboard } from './chalkboard'
+import type { NeedBy } from './button-chain'
 import { defaultChest } from './chests'
+import { POWER_MODELS, defaultPower } from './power-lines'
 import { defaultSoundZone, type SoundZoneParams } from './sound-zones'
 import { fitSurface, type SurfacePoint } from './surfaces'
 import { treeDraftSize, treePreset, type TreeStyle } from './trees'
@@ -31,21 +33,25 @@ export type ClimbStage = {
   // where its island is, from the middle, and how wide
   x: number; w: number
   horde: AlienHordeConfig
-  // locked until the horde of the button below is beaten (false: until it is pressed)
-  win: boolean
+  // what opens its button once the one below was pressed: its horde beaten, or so many notes rebated or cancelled
+  open?: { by: NeedBy; n?: number }
+  // s until its button can be pressed again
+  again?: number
+  // the way up to it is the wires between two poles or towers of this model, not platforms
+  wires?: 'madeira' | 'gato' | 'duplo'
   items?: ItemId[]
   tree?: TreeStyle
 }
 // from the ground up; the first one is on the ground
 export const CLIMB_STAGES: ClimbStage[] = [
-  { x: -120, w: 0, win: false, items: ['bat'], horde: { count: 1, pattern: 'row', shape: 'grid', move: 'still', height: 380, notes: 1 } },
-  { x: 400, w: 560, win: false, tree: 'oak', horde: { count: 2, pattern: 'row', shape: 'grid', move: 'still', height: 380, notes: 2 } },
-  { x: -400, w: 600, win: false, tree: 'pine', horde: { count: 10, pattern: 'stage-0', shape: 'grid', move: 'march', height: 360, notes: 2 } },
-  { x: 400, w: 600, win: true, tree: 'ipe', items: ['pistol'], horde: { count: 8, pattern: 'stage-1', shape: 'v', move: 'wave', height: 360, notes: 2 } },
-  { x: -400, w: 600, win: true, tree: 'plum', items: ['flute'], horde: { count: 6, pattern: 'stage-2', shape: 'diamond', move: 'orbit', height: 380, notes: 3 } },
-  { x: 400, w: 620, win: true, tree: 'pine', items: ['bow'], horde: { count: 8, pattern: 'stage-3', shape: 'circle', move: 'swoop', height: 380, notes: 3 } },
-  { x: -380, w: 640, win: true, tree: 'oak', items: ['guitar'], horde: { count: 12, pattern: 'swarm', shape: 'scatter', move: 'chase', height: 420, notes: 4 } },
-  { x: 0, w: 1100, win: true, tree: 'plum', items: ['rifle', 'sax'], horde: { count: 20, pattern: 'all-species', shape: 'grid', move: 'march', height: 420, notes: 6 } },
+  { x: -120, w: 0, again: 5, items: ['bat'], horde: { count: 1, pattern: 'row', shape: 'grid', move: 'still', height: 380, notes: 2 } },
+  { x: 400, w: 560, open: { by: 'rebate', n: 3 }, again: 5, tree: 'oak', horde: { count: 2, pattern: 'row', shape: 'grid', move: 'still', height: 380, notes: 3 } },
+  { x: -400, w: 600, open: { by: 'cancel', n: 5 }, tree: 'pine', horde: { count: 10, pattern: 'stage-0', shape: 'grid', move: 'march', height: 360, notes: 2 } },
+  { x: 400, w: 600, open: { by: 'win' }, wires: 'madeira', tree: 'ipe', items: ['pistol'], horde: { count: 8, pattern: 'stage-1', shape: 'v', move: 'wave', height: 360, notes: 2 } },
+  { x: -400, w: 600, open: { by: 'win' }, tree: 'plum', items: ['flute'], horde: { count: 6, pattern: 'stage-2', shape: 'diamond', move: 'orbit', height: 380, notes: 3 } },
+  { x: 400, w: 620, open: { by: 'win' }, wires: 'gato', tree: 'pine', items: ['bow'], horde: { count: 8, pattern: 'stage-3', shape: 'circle', move: 'swoop', height: 380, notes: 3 } },
+  { x: -380, w: 640, open: { by: 'win' }, wires: 'duplo', tree: 'oak', items: ['guitar'], horde: { count: 12, pattern: 'swarm', shape: 'scatter', move: 'chase', height: 420, notes: 4 } },
+  { x: 0, w: 1100, open: { by: 'win' }, tree: 'plum', items: ['rifle', 'sax'], horde: { count: 20, pattern: 'all-species', shape: 'grid', move: 'march', height: 420, notes: 6 } },
 ]
 export const CLIMB_HEIGHT = CLIMB_RISE * (CLIMB_STAGES.length - 1) + 1300
 export const CLIMB_SKY: SkyParams = { ...SKY_DEFAULT, hour: 16.6, follow: false, stops: hourStops(16.6), clouds: 40, haze: 30, silhouette: 15, light: 85 }
@@ -72,6 +78,11 @@ export function climbLayout(): PatioLayout {
   const stand = (kind: ElementKind, cx: number, floor: number, params: LayoutElement['params'], id?: string) => {
     const d = ELEMENT_DEFS[kind]
     return add(kind, { ...(id ? { id } : {}), x: cx - d.w / 2, y: floor - d.h, params })
+  }
+  // a pole or a tower on an island; its wires are floors
+  const power = (model: string, cx: number, floor: number) => {
+    const m = POWER_MODELS[model], k = 0.4
+    return add(m.kind, { x: cx - m.w * k / 2, y: floor + 6 - m.h * k, w: m.w * k, h: m.h * k, layer: 'back', params: { power: { ...defaultPower(m.kind), model, sag: 0, wire: 2.5, links: [] } } })
   }
   const island = (cx: number, y: number, w: number) => {
     const l = cx - w / 2, r = cx + w / 2, t = w * 0.32
@@ -104,7 +115,13 @@ export function climbLayout(): PatioLayout {
       const summit = i === CLIMB_STAGES.length - 1
       const fromX = CX + (i === 1 ? 60 : below.x + (below.x < 0 !== summit ? 1 : -1) * (below.w / 2 + 70))
       const end = summit ? CX - s.w / 2 - 80 : toX
-      for (let k = 1; k <= STEPS; k++) {
+      if (s.wires) {
+        // from the far end of the island below to the near end of this one, with a step or two up to the wires
+        const low = power(s.wires, below.x + CX - out2 * (below.w / 2 - 70), floor + CLIMB_RISE), high = power(s.wires, cx - out2 * (s.w / 2 - 50), floor)
+        low.params.power!.links!.push(high.id)
+        const m = POWER_MODELS[s.wires], reach = low.h * (1 - m.attach[0][1] / 100)
+        for (let up = 100, k = 0; up < reach - 60; up += 100, k++) add('platform', { x: low.x + low.w / 2 + out2 * (110 + k * 40) - 50, y: floor + CLIMB_RISE - up, w: 100, h: 22 })
+      } else for (let k = 1; k <= STEPS; k++) {
         const u = (k - 1) / (STEPS - 1)
         add('platform', { x: fromX + (end - fromX) * u - 65, y: floor + CLIMB_RISE - (CLIMB_RISE * k) / (STEPS + 0.4), w: 130, h: 22 })
       }
@@ -115,14 +132,14 @@ export function climbLayout(): PatioLayout {
     }
     s.items?.forEach((item, k) => stand('rack', cx + out2 * (40 + k * 90), floor, { item }))
     const b = stand('button', cx - out2 * (i ? 90 : -160), floor - 46, {
-      action: 'aliens', alienHorde: s.horde, pressLimit: 1, pressWindow: 15,
-      ...(i ? { needs: climbButtonId(i - 1), ...(s.win ? { needsWin: true } : {}) } : {}),
+      action: 'aliens', alienHorde: s.horde, pressLimit: 1, pressWindow: s.again ?? 15,
+      ...(i ? { needs: climbButtonId(i - 1), needsBy: s.open?.by, needsCount: s.open?.n } : {}),
     }, climbButtonId(i))
     b.y = floor - 46 - b.h
   })
-  // the reward of the climb
+  // the reward of the climb: it opens once the last horde is beaten
   const last = CLIMB_STAGES.length - 1
-  add('chest', { x: CX + 330, y: climbFloor(last) - 70, params: { chest: { ...defaultChest('legendary'), lock: 'free', loot: [{ pick: 'magic', chance: 100 }, { pick: 'any', chance: 100 }] } } })
+  add('chest', { x: CX + 330, y: climbFloor(last) - 70, params: { needs: climbButtonId(last), needsBy: 'win', chest: { ...defaultChest('legendary'), lock: 'free', loot: [{ pick: 'magic', chance: 100 }, { pick: 'any', chance: 100 }] } } })
 
   const elements = out.map(e => normalizeElement(storeElementPosition(e, CLIMB_SCREENS))!)
   return { v: LAYOUT_VERSION, elements, settings: { screens: CLIMB_SCREENS, height: CLIMB_HEIGHT, sky: CLIMB_SKY, mountains: { ...MOUNTAINS_DEFAULT, ranges: 3, height: 80 }, clouds: { ...CLOUDS_DEFAULT, kind: 'cumulus', amount: 50, size: 140, spread: 90 }, temple: false, sceneMusic: false } }

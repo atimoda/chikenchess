@@ -83,7 +83,7 @@ export function createLayoutSync(combat: Combat) {
         const params = el.params.chest!
         let c = chests.get(el.id)
         if (!c) { c = combat.addChest(el.id, inside ? cx : AWAY, bottom, params); chests.set(el.id, c) }
-        c.x = inside ? cx : AWAY; c.y = bottom; c.params = params; c.room = room
+        c.x = inside ? cx : AWAY; c.y = bottom; c.params = params; c.room = room; c.need = buttonNeed(el, elements)
         continue
       }
       if (el.kind === 'loose') {
@@ -147,7 +147,7 @@ export function createLayoutSync(combat: Combat) {
         if (!t) { combat.addButton(cx, bottom, el.params.action!, el.w, el.h); t = combat.targets[combat.targets.length - 1]; targets.set(el.id, t) }
         t.label = el.params.action
         t.key = el.id
-        // locked until another button is pressed or its horde beaten
+        // locked until its mission with another button is done
         t.need = buttonNeed(el, elements)
         // the Aliens button's limit (the others press as before)
         // in Modo switch (Aliens and Zumbis): on or off by a melee hit, no limit of presses

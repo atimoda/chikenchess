@@ -30,7 +30,7 @@ import {
   ALIEN_HORDE_COUNT_MAX, ALIEN_HORDE_HEIGHT, ALIEN_HORDE_HP, ALIEN_HORDE_MOVES, ALIEN_HORDE_PATTERNS, ALIEN_HORDE_SHAPES, ALIEN_HORDE_SPEED,
   ALIEN_HORDE_NOTES_MAX, alienHordeRules, cleanAlienHorde, type AlienHordeConfig, type AlienHordeMove, type AlienHordePattern, type AlienHordeShape,
 } from "@/lib/pigchicken/horde-aliens"
-import { buttonNeed, waitsFor } from "@/lib/pigchicken/button-chain"
+import { NEED_BY, NEED_COUNT, buttonNeed, waitsFor, type NeedBy } from "@/lib/pigchicken/button-chain"
 import { CAGE_IDS, CAGE_SOULS_MAX, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, isCage, isPiks, loadItems, type ItemId } from "@/lib/pigchicken/items"
 import { PIKS_MAX, PIKS_REWARD } from "@/lib/pigchicken/piks"
 import { addChestItem, CHEST_GLOW, CHEST_RARITIES, defaultChest, type ChestRarity } from "@/lib/pigchicken/chests"
@@ -136,6 +136,8 @@ function useHistory(layout: PatioLayout, onChange: Change) {
 }
 
 const replaceEl = (layout: PatioLayout, el: LayoutElement): PatioLayout => ({ ...layout, elements: layout.elements.map(e => (e.id === el.id ? el : e)) })
+// what gets linked to an element of this kind: a pole to poles, a tower to towers, a horde button or a Baú to horde buttons
+const linkKind = (kind?: LayoutElement["kind"]) => (kind === "chest" ? "button" : kind)
 const rad = (deg: number) => (deg * Math.PI) / 180
 const snap45 = (deg: number) => ((Math.round(deg / 45) * 45) % 360 + 360) % 360
 const dragPoint = (x: number, y: number, anchor?: LayoutElement) => {
@@ -420,7 +422,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
   // moving the one in front. Only with nothing else there does it take the click itself (to be selected and
   // unlocked). While wiring, a locked pole or tower of the selected one's kind still takes it.
   const through = useCallback((el: LayoutElement, x: number, y: number) => {
-    if (!el.locked || (linkingRef.current && el.id !== selectedRef.current && layoutRef.current.elements.find(e => e.id === selectedRef.current)?.kind === el.kind)) return el
+    if (!el.locked || (linkingRef.current && el.id !== selectedRef.current && linkKind(layoutRef.current.elements.find(e => e.id === selectedRef.current)?.kind) === el.kind)) return el
     for (const n of document.elementsFromPoint(x, y)) {
       const box = n.closest("[data-patio-hit]")
       const id = box?.getAttribute("data-patio-hit")
@@ -447,12 +449,12 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     // the selection to it, to go on with the line
     const from = selectedRef.current
     if (linkingRef.current && from && from !== el.id) {
-      // a horde button: the one clicked is the one it waits for (or no longer does)
+      // a horde button or a Baú: the button clicked is the one it waits for (or no longer does)
       const waiting = layoutRef.current.elements.find(item => item.id === from)
-      if (waiting?.kind === "button") {
+      if (waiting?.kind === "button" || waiting?.kind === "chest") {
         if (el.kind !== "button" || waitsFor(el, from, layoutRef.current.elements)) return
-        const { needs, needsWin, ...params } = waiting.params
-        const next = { ...waiting, params: needs === el.id ? params : { ...params, needs: el.id, ...(needsWin ? { needsWin } : {}) } }
+        const { needs, needsBy, needsCount, ...params } = waiting.params
+        const next = { ...waiting, params: needs === el.id ? params : { ...params, needs: el.id, needsBy, needsCount } }
         commit({ ...layoutRef.current, elements: layoutRef.current.elements.map(item => item.id === from ? next : item) })
         setLinking(false)
         return
@@ -605,7 +607,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
         : selectedTree
           ? <TreePanel key={sel.id} tree={selectedTree} dimensions={sel} worldX={sel.x + sel.w / 2} legacy={sel.kind === "tree" ? undefined : <ElementArt el={sel} />}
             onChange={(tree, step) => update({ ...sel, kind: "tree", params: { tree } }, step && `${sel.id}:${step}`)} onClose={() => setPanel("")} />
-          : <EditPanel key={sel.id} el={sel} suspended={ghostSession} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove([sel])} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} needed={sel.kind === "button" && !!buttonNeed(sel, layout.elements)} buttons={layout.elements.filter(e => e.kind === "button").length} backdropScene={backdropScene} matchOn={layout.elements.some(e => e.kind === "matchmanager")}
+          : <EditPanel key={sel.id} el={sel} suspended={ghostSession} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove([sel])} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} needed={!!buttonNeed(sel, layout.elements)} buttons={layout.elements.filter(e => e.kind === "button").length} backdropScene={backdropScene} matchOn={layout.elements.some(e => e.kind === "matchmanager")}
             coasterNode={coasterNode} onCoasterNode={setCoasterNode}
             portal={sel.kind === "portal" ? { hasPartner: !!portalPartner(sel, layout.elements), me, signedIn } : undefined}
             spawn={isSpawnPortal(sel) && spawnPortals.length > 1 ? {
@@ -649,8 +651,8 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
           onPointerMove={e => { if (e.target === e.currentTarget) onMove(e) }}
           onPointerUp={onUp} onPointerCancel={onUp} onLostPointerCapture={onUp}>
           {hitElements.map(el => {
-            const link = !linking || !sel || el.id === sel.id || el.kind !== sel.kind ? undefined
-              : sel.kind === "button" ? (sel.params.needs === el.id ? "on" : waitsFor(el, sel.id, layout.elements) ? undefined : "can")
+            const link = !linking || !sel || el.id === sel.id || el.kind !== linkKind(sel.kind) ? undefined
+              : el.kind === "button" ? (sel.params.needs === el.id ? "on" : waitsFor(el, sel.id, layout.elements) ? undefined : "can")
               : wired.has(el.id) ? "on" : "can"
             const box = <HitBox key={el.id} el={el} selected={selectedIds.includes(el.id)} link={link} begin={begin} onMove={onMove} onUp={onUp} edit={edit} through={through} peek={peek} />
             // in a parallax depth its handle slides with it
@@ -1195,16 +1197,23 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
           </StepSelect>
         </label>
       )}
-      {el.kind === "button" && (buttons > 1 || needed) && <>
+      {(el.kind === "button" ? buttons > 1 : el.kind === "chest" && buttons > 0) && <>
         <button type="button" aria-pressed={linking} onClick={() => onLinking?.(!linking)}
-          title={tr("Este botão fica trancado até o outro ser apertado. Clique aqui e depois no outro botão, no Pátio; clicar no mesmo de novo solta. Esc cancela.")}
+          title={tr("Fica trancado até a missão com o outro botão ser cumprida. Clique aqui e depois no outro botão, no Pátio; clicar no mesmo de novo solta. Esc cancela.")}
           className={cn("h-9 shrink-0 rounded-md border", linking ? "border-[#7bdff2] bg-[#7bdff2]/15 text-white" : needed ? "border-[#ffd166]/60 text-[#ffd166]" : "border-white/15 hover:border-white/40")}>
           {linking ? tr("Clique no outro botão") : needed ? tr("Trancado por outro botão") : tr("Trancar até outro botão")}
         </button>
-        {needed && <label className="flex items-center justify-between gap-3" title={tr("Só libera quando todos os aliens ou zumbis chamados pelo outro botão forem derrotados ou virarem música.")}>
-          <span>{tr("Só depois de vencer")}</span>
-          <input type="checkbox" checked={!!el.params.needsWin} onChange={e => set({ needsWin: e.target.checked || undefined })} className="h-5 w-5 accent-[var(--primary)]" />
+        {needed && <label className="grid gap-1">
+          <span>{tr("Missão que libera")}</span>
+          <StepSelect value={el.params.needsBy ?? "press"} onChange={e => set({ needsBy: e.target.value as NeedBy })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+            {NEED_BY.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
+          </StepSelect>
         </label>}
+        {needed && (el.params.needsBy === "rebate" || el.params.needsBy === "cancel") && (
+          <PatioRange label={tr("Quantas notas")} min={NEED_COUNT.min} max={NEED_COUNT.max} value={el.params.needsCount ?? NEED_COUNT.def}
+            display={el.params.needsCount ?? NEED_COUNT.def} onEnd={endSlider} onReset={() => set({ needsCount: undefined })}
+            onChange={v => set({ needsCount: v }, `needs-count:${editSession}:${sliderGesture.current}`)} />
+        )}
       </>}
       {el.kind === "button" && el.params.action === "aliens" && (() => {
         const horde = alienHordeRules(el.params.alienHorde)

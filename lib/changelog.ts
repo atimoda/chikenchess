@@ -10,9 +10,9 @@ const RECENT = [
     title: 'Subida das Ilhas, botões encadeados e capturas animadas',
     groups: [
       { title: 'Pátio', items: [
-        'Subida das Ilhas: um Pátio novo, vertical, com oito botões em ilhas flutuantes. O primeiro chama 1 alien, o segundo 2, o terceiro já chama 10, e o topo guarda um baú lendário.',
-        'Um botão pode ficar trancado até outro ser apertado, ou até a horda do outro ser vencida. Trancado, ele fica cinza com um cadeado.',
-        'Os aliens de um botão podem atirar notas em você: escolha quantas por compasso no Editar do botão. Rebata com um golpe ou anule com a bicada.',
+        'Subida das Ilhas: um Pátio novo, vertical, com oito botões em ilhas flutuantes. O primeiro chama 1 alien, o segundo 2, o terceiro já chama 10, algumas ilhas se ligam por fios de postes e torres, e o baú lendário do topo só abre depois da última horda.',
+        'Um botão ou um baú pode ficar trancado até uma missão com outro botão: apertar, vencer a horda, rebater notas ou anular notas. Um contador sobre ele acende um segmento a cada parte cumprida.',
+        'Os aliens de um botão podem atirar notas em você: escolha quantas por compasso no Editar do botão. Rebata com um golpe ou anule com a bicada. A que acerta tira um pouco de vida, e no filhote enche a barra de música.',
         'O Pátio pode ter até 100 telas de largura (antes, 8). A altura continua sem limite. Os dois valores podem ser digitados.',
       ] },
       { title: 'Partida e Partitura', items: [

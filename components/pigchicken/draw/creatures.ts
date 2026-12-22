@@ -1,5 +1,6 @@
 // Birds, undead (and their riders), people, horde buttons, aliens, zombies and training dummies.
 // Split out of parquinho.tsx; the component there owns the loop and calls these each frame.
+import { drawMission, missionShown } from "./mission"
 import { t as tr } from '@/lib/i18n'
 import { BUTTON_DENY, TIP_TIME, type Combat } from "@/lib/pigchicken/combat"
 import { canPress, pressCountdown } from "@/lib/pigchicken/button-limit"
@@ -178,6 +179,8 @@ export function drawButton(ctx: Ctx, g: Combat["targets"][number], x: number, lo
     ctx.fillStyle = "#e9ecf2"; ctx.fillRect(x - 7, cy - 7, 14, 10)
     ctx.fillStyle = "#3a3f4a"; ctx.fillRect(x - 1, cy - 4, 2, 4)
   }
+  // its mission takes the place of its name
+  if (locked && g.need && missionShown(g.mission, g.need.by)) { drawMission(ctx, g.mission, g.need.by, x, cy - 6); return }
   ctx.font = "bold 10px ui-monospace, monospace"; ctx.textAlign = "center"
   ctx.fillStyle = "rgba(0,0,0,0.55)"; const label = buttonLabels[g.label ?? ""] ?? ""; const w = ctx.measureText(label).width + 10
   ctx.fillRect(x - w / 2, cy - 34, w, 15)

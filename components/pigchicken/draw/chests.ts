@@ -3,12 +3,13 @@
 // a seal with the souls it asks for (merit). Open, the lid stands up, light pours out and the glow calms down.
 import { CHEST_GLOW } from "@/lib/pigchicken/chests"
 import { type Chest } from "@/lib/pigchicken/combat"
+import { drawMission, missionShown } from "./mission"
 import { type Ctx } from "./shared"
 import { t as tr } from "@/lib/i18n"
 
 // the hint over the Baú a local player is next to (set every frame): the first player next to one shows theirs
 // key: the grab bind's name; block: what keeps it shut for them; souls: how many they have in their Gaiolas
-export const chestMarks = new Map<Chest, { key: string; block: "key" | "chesskey" | "souls" | null; souls: number }>()
+export const chestMarks = new Map<Chest, { key: string; block: "key" | "chesskey" | "souls" | "mission" | null; souls: number }>()
 
 const W = 84, BODY = 44, LID = 24
 
@@ -67,7 +68,7 @@ export function drawChest(ctx: Ctx, c: Chest, x: number, now: number) {
   // the lock: what opens it
   const lx = x, ly = top + 4
   if (c.lid < 0.5) {
-    if (c.params.lock === "key") {
+    if (c.held || c.params.lock === "key") {
       // a padlock with its keyhole
       ctx.strokeStyle = trimDark; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(lx, ly + 2, 5.5, Math.PI, 0); ctx.stroke()
       ctx.fillStyle = trim; ctx.fillRect(lx - 8, ly + 2, 16, 13)
@@ -94,9 +95,11 @@ export function drawChest(ctx: Ctx, c: Chest, x: number, now: number) {
       ctx.strokeStyle = trimDark; ctx.lineWidth = 1; ctx.strokeRect(lx - 5.5, ly - 1.5, 11, 11)
     }
   }
+  // its mission, until it is done
+  if (c.held && c.need && missionShown(c.mission, c.need.by)) drawMission(ctx, c.mission, c.need.by, x, top - LID - 4)
   // a local player is next to it: the bind to open it, or what it still asks of them
   const mark = chestMarks.get(c)
-  if (mark && !c.open) {
+  if (mark && !c.open && mark.block !== "mission") {
     const text = mark.block === "key" ? tr("precisa de chave") : mark.block === "chesskey" ? tr("precisa de Chave de ouro") : mark.block === "souls" ? tr("almas nas gaiolas {have}/{need}", { have: mark.souls, need: c.params.souls }) : mark.key ? tr("{key}: abrir", { key: mark.key }) : tr("abrir")
     ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"
     // under it, like the items' hint (over it the chicken would hide it)

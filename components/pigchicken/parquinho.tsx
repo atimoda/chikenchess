@@ -1949,7 +1949,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       combat.enemyEffects.settings = enemyVisuals
       combat.setBlastActors([engine, ...Array.from(extras?.current?.values() ?? []), ...Array.from(chicks?.current?.values() ?? [])].map(eng => {
         const st = eng.getMotionState(), x = st.x + camX, y = st.y - camY
-        return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage) }
+        return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage), hurt: (damage: number, fromX: number) => eng.hurt(damage, fromX - camX) }
       }))
       const noteRemoteBoxes: { l: number; r: number; t: number; b: number }[] = []
       if (combat.noteShots.length) remotePlayers?.current.forEach(r => {

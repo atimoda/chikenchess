@@ -25,18 +25,18 @@ function world(elements) {
   return { c, sync, of, hit, rest }
 }
 
-test('the layout keeps needs and needsWin; a missing button, itself or a circle locks nothing', () => {
-  const el = L.normalizeElement({ id: 'b', kind: 'button', params: { action: 'aliens', needs: 'a', needsWin: true } })
-  assert.equal(el.params.needs, 'a'); assert.equal(el.params.needsWin, true)
-  assert.equal(L.normalizeElement({ kind: 'button', params: { action: 'aliens', needsWin: true } }).params.needsWin, undefined)
-  const a = button('a'), b = button('b', { needs: 'a', needsWin: true })
-  assert.deepEqual(B.buttonNeed(b, [a, b]), { id: 'a', win: true })
+test('the layout keeps needs and needsBy; a missing button, itself or a circle locks nothing', () => {
+  const el = L.normalizeElement({ id: 'b', kind: 'button', params: { action: 'aliens', needs: 'a', needsBy: 'win' } })
+  assert.equal(el.params.needs, 'a'); assert.equal(el.params.needsBy, 'win')
+  assert.equal(L.normalizeElement({ kind: 'button', params: { action: 'aliens', needsBy: 'win' } }).params.needsBy, undefined)
+  const a = button('a'), b = button('b', { needs: 'a', needsBy: 'win' })
+  assert.deepEqual(B.buttonNeed(b, [a, b]), { id: 'a', by: 'win', n: 5, self: 'b' })
   assert.equal(B.buttonNeed(b, [b]), undefined)
   assert.equal(B.buttonNeed(button('x', { needs: 'x' }), [button('x', { needs: 'x' })]), undefined)
   const ring = [button('a', { needs: 'c' }), button('b', { needs: 'a' }), button('c', { needs: 'b' })]
   for (const e of ring) assert.equal(B.buttonNeed(e, ring), undefined)
   // a button that calls nobody is done by pressing it
-  assert.deepEqual(B.buttonNeed(b, [{ ...a, params: { action: 'pattern' } }, b]), { id: 'a', win: false })
+  assert.deepEqual(B.buttonNeed(b, [{ ...a, params: { action: 'pattern' } }, b]), { id: 'a', by: 'press', n: 5, self: 'b' })
 })
 
 test('a locked button ignores hits until the other one is pressed, and starts locked again on reset', () => {
@@ -50,8 +50,8 @@ test('a locked button ignores hits until the other one is pressed, and starts lo
   assert.ok(w.c.buttonLocked(w.of('b')))
 })
 
-test('with needsWin it opens only when every creature the other one called is gone', () => {
-  const w = world([button('a', { alienHorde: { count: 2, pattern: 'row' } }), button('b', { needs: 'a', needsWin: true }, 300)])
+test('with needsBy win it opens only when every creature the other one called is gone', () => {
+  const w = world([button('a', { alienHorde: { count: 2, pattern: 'row' } }), button('b', { needs: 'a', needsBy: 'win' }, 300)])
   w.hit('a')
   const p = w.c.pressedAliens.shift()
   assert.equal(p.b, 'a')
@@ -66,7 +66,7 @@ test('with needsWin it opens only when every creature the other one called is go
 })
 
 test('taking the enemies away is not a win; zombies carry their button too', () => {
-  const w = world([button('a', { action: 'zombies' }), button('b', { needs: 'a', needsWin: true }, 300)])
+  const w = world([button('a', { action: 'zombies' }), button('b', { needs: 'a', needsBy: 'win' }, 300)])
   w.hit('a')
   w.c.spawnZombies(1000, 400, 3, { l: 0, r: 1920 }, w.c.pressedZombies.shift().b)
   step(w.c); w.c.clearEnemies(); step(w.c)
@@ -115,14 +115,58 @@ test('Subida das Ilhas: 1, 2, then 10 aliens; each button waits for the one belo
   assert.deepEqual(S.slice(0, 3).map(s => s.horde.count), [1, 2, 10])
   const buttons = S.map((_, i) => lay.elements.find(e => e.id === C.climbButtonId(i)))
   buttons.forEach((b, i) => {
-    assert.deepEqual(B.buttonNeed(b, lay.elements), i ? { id: C.climbButtonId(i - 1), win: S[i].win } : undefined)
+    assert.deepEqual(B.buttonNeed(b, lay.elements), i ? { id: C.climbButtonId(i - 1), by: S[i].open.by, n: S[i].open.n ?? 5, self: b.id } : undefined)
     assert.ok(i === 0 || b.y < buttons[i - 1].y)
     // the horde keeps to the scene she is in: the whole tower stands in the same one
     assert.equal(W.sceneAt(b.x), W.sceneAt(buttons[0].x))
   })
-  assert.deepEqual(S.map(s => s.win), [false, false, false, true, true, true, true, true])
+  assert.deepEqual(S.map(s => s.open?.by), [undefined, 'rebate', 'cancel', 'win', 'win', 'win', 'win', 'win'])
+  const chest = lay.elements.find(e => e.kind === 'chest')
+  assert.deepEqual(B.buttonNeed(chest, lay.elements), { id: C.climbButtonId(7), by: 'win', n: 5, self: chest.id })
+  // where the way up is platforms, each is a jump from the one below; where it is wires, they join both islands
   const steps = lay.elements.filter(e => e.kind === 'platform').map(e => e.y)
-  const floors = [...steps, ...S.map((_, i) => C.climbFloor(i))].sort((a, b) => b - a)
-  floors.slice(1).forEach((y, i) => assert.ok(floors[i] - y < 125, `${floors[i]} → ${y}`))
+  S.forEach((s, i) => {
+    if (!i) return
+    const lo = C.climbFloor(i - 1), hi = C.climbFloor(i)
+    if (s.wires) { assert.ok(lay.elements.some(e => e.params.power?.model === s.wires && e.params.power.links.length === 1)); return }
+    const floors = [lo, ...steps.filter(y => y < lo && y > hi), hi].sort((a, b) => b - a)
+    floors.slice(1).forEach((y, k) => assert.ok(floors[k] - y < 125, `${floors[k]} → ${y}`))
+  })
   assert.ok(buttons.at(-1).y > W.WORLD_GROUND_Y - lay.settings.height + 700)
+})
+
+test('missions: only notes after the button was pressed count, up to the number; browsers add up; a Baú waits too', () => {
+  const need = { id: 'a', by: 'rebate', n: 3, self: 'b' }
+  const one = B.createButtonChain(), two = B.createButtonChain()
+  assert.equal(one.note(need, 'rebate'), false)
+  one.press('a'); assert.equal(one.note(need, 'cancel'), false)
+  assert.ok(one.note(need, 'rebate')); assert.deepEqual(one.progress(need), { done: 1, total: 3 })
+  two.join(JSON.parse(JSON.stringify(one.export()))); two.note(need, 'rebate'); two.join(one.export())
+  assert.equal(two.progress(need).done, 2); assert.ok(!two.done(need))
+  one.join(two.export()); one.join(two.export()); one.note(need, 'rebate')
+  assert.ok(one.done(need)); assert.equal(one.note(need, 'rebate'), false)
+  two.join({ a: { x: 1, y: ['q', 2] }, c: { b: 7, c: { k: 'z' } } })
+  assert.equal(L.normalizeElement({ kind: 'chest', params: { needs: 'a', needsBy: 'cancel', needsCount: 999 } }).params.needsCount, 50)
+})
+
+test('beating a horde counts up, here and on the browsers that only see it', () => {
+  const need = { id: 'a', by: 'win', n: 5, self: 'b' }, own = B.createButtonChain(), far = B.createButtonChain()
+  own.press('a'); own.wave('a', 4); own.step(() => 3); far.join(own.export())
+  assert.deepEqual(far.progress(need), { done: 1, total: 4 }); assert.deepEqual(own.progress(need), { done: 1, total: 4 })
+  own.step(() => 0); far.join(own.export())
+  assert.deepEqual(far.progress(need), { done: 4, total: 4 }); assert.ok(far.done(need))
+})
+
+test('a note of the horde takes life from an adult and fills the music bar of a Filhote', () => {
+  const run = baby => {
+    const c = createCombat(); let hurt = 0, fed = 0
+    const box = { l: 360, r: 440, t: 850, b: 1000 }
+    c.setBlastActors([{ id: 'p1', box, push() {}, hurt: d => { hurt += d } }])
+    c.setBabies(baby ? [{ by: 'p1', box, fill: () => { fed++ } }] : [])
+    c.spawnAliens(1000, 400, { l: 0, r: 900 }, undefined, undefined, { count: 1, pattern: 'row', shape: 'grid', move: 'still', height: 400, notes: 4 }, 900)
+    for (let i = 0; i < 600; i++) { c.music.tick?.(1 / 60); step(c) }
+    return { hurt, fed }
+  }
+  const adult = run(false), kid = run(true)
+  assert.ok(adult.hurt > 0 && adult.fed === 0); assert.ok(kid.fed > 0 && kid.hurt === 0)
 })

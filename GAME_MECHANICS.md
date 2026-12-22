@@ -37,7 +37,7 @@
 | Pátio: Domo, Vila dos Telhados, criador de casas, cômodos e portas | [houses.md](docs/mechanics/patio/houses.md) |
 | Pátio: Salvar no game, Reverter para o padrão, painéis e dropdowns | [game-defaults.md](docs/mechanics/patio/game-defaults.md) |
 | Pátio: Modo editor, layout, chãos/paredes, Objeto duro, portais, Item solto | [editor.md](docs/mechanics/patio/editor.md) |
-| Pátio: botões encadeados (trancar até outro, vencer), notas da horda e a fase Subida das Ilhas | [button-chain.md](docs/mechanics/patio/button-chain.md) |
+| Pátio: botões e baús trancados por missão (contador), notas da horda e dano musical e a fase Subida das Ilhas | [button-chain.md](docs/mechanics/patio/button-chain.md) |
 | Pátio: Suportes de item (reposição, limite, mesa) | [racks.md](docs/mechanics/patio/racks.md) |
 | Pátio: câmera, zoom (até 800%), panorama e transição de portal | [camera.md](docs/mechanics/patio/camera.md) |
 | Pátio: seleção múltipla, atalhos, duplicação, giro e câmera no editor | [editor-camera.md](docs/mechanics/patio/editor-camera.md) |
