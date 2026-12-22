@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Volume2, VolumeX } from 'lucide-react'
+import { useLayoutEffect, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Square } from 'chess.js'
 import type { Arrangement } from '@/lib/music/arrangement'
 import type { HarmonyPlanId } from '@/lib/music/harmony'
@@ -15,7 +16,7 @@ import { NoteParamsHostContext } from './music-note-params'
 import styles from './music-playback.module.css'
 import type { MusicSnapshot } from '@/lib/music/runtime'
 
-export interface SongPanelHover { square: Square; anchor: HTMLElement }
+export interface SongPanelLink { square: Square; anchor: HTMLElement }
 
 // Note params live only in the full Piece Params; the list's editors drop them.
 const ignoreNoteParams = () => {}
@@ -80,11 +81,8 @@ function SongPieceName({ name, active, monitor, id }: { name: string; active: bo
   </>
 }
 
-/** Partitura: the FX panel list view. The Global Sections bar sits on top;
- * active pieces show a compact MIDI strip. A single click on the name (or M)
- * toggles mute; hovering a row plays its note and blinks M. A double click or
- * "FX" opens the full FX panel (in Creative, double-click selects the piece). */
-export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arrangement, harmony, onArrangementChange, onSeek, selectedSectionId, onSelectSection, onSelect, onToggle, onSolo, canToggle, onHover, ownColor = 'w', onAudition, snapshot, selectedId = null, selectedView, showMidi = true, onOpenParams, columns = false }: {
+/** The compact roll expands in the list. Only the FX link opens the full editor. */
+export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arrangement, harmony, onArrangementChange, onSeek, selectedSectionId, onSelectSection, onSelect, onToggle, onSolo, canToggle, onLinksChange, ownColor = 'w', onAudition, snapshot, selectedId = null, selectedView, showMidi = true, onOpenParams, columns = false }: {
   pieces: readonly MusicPiece[]
   snapshot?: MusicSnapshot
   selectedId?: string | null
@@ -97,7 +95,7 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
   columns?: boolean
   /** The player's team, listed first; the opponent's pieces follow in the same column. */
   ownColor?: 'w' | 'b'
-  /** Plays the piece's note as a tap on the board would, when its row is hovered. */
+  /** Plays the piece's note as a tap on the board would, on selection or speaker hover. */
   onAudition?: (square: Square) => void
   names: Readonly<Record<string, string | undefined>>
   activeIds: ReadonlySet<string>
@@ -114,14 +112,60 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
   onToggle: (square: Square) => void
   onSolo?: (id: string) => void
   canToggle?: (piece: MusicPiece) => boolean
-  onHover?: (hover: SongPanelHover | null) => void
+  onLinksChange: (links: SongPanelLink[]) => void
 }) {
   const t = useT()
-  const dots = useRef(new Map<string, HTMLButtonElement>())
-  const hover = (piece: MusicPiece | null) => {
-    const anchor = piece && dots.current.get(piece.id)
-    onHover?.(piece && anchor ? { square: piece.square, anchor } : null)
-  }
+  const list = useRef<HTMLElement>(null)
+  const [hoveredId, setHoveredId] = useState<string | null>(null)
+  const selectedSquare = pieces.find(piece => piece.id === selectedId)?.square
+  const hoveredSquare = pieces.find(piece => piece.id === hoveredId)?.square
+  // Scroll only the list, never the page. A later manual scroll can hide the link.
+  const lastRevealed = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const section = list.current
+    if (!section) return
+    const viewport = columns ? section.closest<HTMLElement>('[data-voices-scroll]') : section
+    if (!viewport) return
+    const anchor = (square?: Square) => square && section.querySelector<HTMLButtonElement>(`[data-score-square="${square}"]`)
+    const selected = anchor(selectedSquare), hovered = anchor(hoveredSquare)
+    const reveal = selected && lastRevealed.current !== selectedId
+    lastRevealed.current = selected ? selectedId : null
+    if (!selected && !hovered) return
+    const visibleBounds = () => {
+      const bounds = viewport.getBoundingClientRect()
+      const top = columns ? section.previousElementSibling?.getBoundingClientRect().bottom ?? bounds.top : bounds.top
+      return { top, bottom: bounds.bottom }
+    }
+    if (reveal) {
+      const { top, bottom } = visibleBounds(), rect = selected.getBoundingClientRect()
+      if (rect.top < top) viewport.scrollTop += rect.top - top - 6
+      else if (rect.bottom > bottom) viewport.scrollTop += rect.bottom - bottom + 10
+    }
+    // Follow both rows through scroll and height transitions of preceding rolls.
+    const measure = () => {
+      const { top, bottom } = visibleBounds()
+      const links: SongPanelLink[] = []
+      for (const button of [selected, hovered]) {
+        if (!button || links.some(link => link.anchor === button)) continue
+        const rect = button.getBoundingClientRect()
+        const center = rect.top + rect.height / 2
+        if (rect.width && center >= top && center <= bottom) {
+          links.push({ square: button.dataset.scoreSquare as Square, anchor: button })
+        }
+      }
+      onLinksChange(links)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport)
+    for (const team of section.children) observer.observe(team)
+    viewport.addEventListener('scroll', measure)
+    return () => {
+      observer.disconnect()
+      viewport.removeEventListener('scroll', measure)
+      onLinksChange([])
+    }
+  }, [selectedId, selectedSquare, hoveredSquare, columns, onLinksChange])
   const [expandedId, setExpandedId] = useState<string | null>(null)
   // A different selection (from the board too) collapses the expanded row.
   const [lastSelectedId, setLastSelectedId] = useState(selectedId)
@@ -129,17 +173,33 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
     setLastSelectedId(selectedId)
     if (selectedId !== expandedId) setExpandedId(null)
   }
-  // Each hover audition replays the blink on that piece's M button.
   const [blink, setBlink] = useState<{ id: string; sequence: number } | null>(null)
-  const pendingToggle = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => { if (pendingToggle.current) clearTimeout(pendingToggle.current) }, [])
+  // Resolve the current square by identity after the double-click window.
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const cancelClick = () => {
+    if (pending.current !== null) clearTimeout(pending.current)
+    pending.current = null
+  }
+  const selectTitle = useRef<(id: string) => void>(() => {})
+  useLayoutEffect(() => {
+    selectTitle.current = id => {
+      const piece = pieces.find(item => item.id === id)
+      if (!piece) return
+      const enable = !activeIds.has(id) && (canToggle?.(piece) ?? true)
+      if (selectedId === id && !enable) return onSelect(null)
+      if (enable) onToggle(piece.square)
+      onSelect(piece.square)
+      onAudition?.(piece.square)
+    }
+  })
+  useEffect(() => cancelClick, [selectedId])
   const expand = (piece: MusicPiece) => { setExpandedId(piece.id); if (selectedId !== piece.id) onSelect(piece.square) }
   const teams = ownColor === 'w' ? ['w', 'b'] as const : ['b', 'w'] as const
   return <div className={cn('flex min-w-0 flex-col gap-2', !columns && 'h-full min-h-0')}>
     {arrangement && <div className={columns ? 'sticky -top-[10px] z-10 -mx-3 -mt-2.5 -mb-1 bg-[#000000eb] px-3 pt-2.5 pb-1' : 'shrink-0'}>
       <MusicSongSections arrangement={arrangement} harmony={harmony} monitor={monitor} onChange={onArrangementChange} onSeek={onSeek} selectedSectionId={selectedSectionId} onSelectSection={onSelectSection} />
     </div>}
-    <section aria-label={t('Instruments')} className={columns ? 'grid min-w-0 grid-cols-2 items-start gap-3' : 'scrollbar-hide flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-2.5'} onPointerLeave={() => hover(null)}>
+    <section ref={list} aria-label={t('Instruments')} className={columns ? 'grid min-w-0 grid-cols-2 items-start gap-3' : 'scrollbar-hide flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-2.5'}>
       {teams.map(color => <div key={color} className="min-w-0">
         <h3 className="m-0 px-1 pb-1.5 font-mono text-[9px] uppercase leading-none tracking-[1px] text-[#96a79a]">{color === 'w' ? t('White') : t('Black')}</h3>
         {pieces.filter(piece => piece.color === color).sort((a, b) => a.origin.localeCompare(b.origin)).map(piece => {
@@ -152,41 +212,39 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
           const instrument = snapshot?.instruments?.[piece.id]
           const expanded = selected && expandedId === piece.id && !!selectedView
           const compact = showMidi && active && !!snapshot && !!instrument
-          return <div key={piece.id} className={cn('min-w-0 rounded transition-colors', selected && 'bg-white/10')} data-selected={selected || undefined} data-expanded={expanded || undefined}>
-          <div data-piece-row={piece.id} className={cn('flex min-w-0 items-stretch rounded', !selected && 'hover:bg-white/5')}
-            onPointerEnter={event => { hover(piece); if (event.pointerType === 'mouse' && onAudition) { onAudition(piece.square); setBlink(b => ({ id: piece.id, sequence: (b?.sequence ?? 0) + 1 })) } }} onFocus={() => hover(piece)} onBlur={() => hover(null)}>
-            <button type="button" ref={element => { if (element) dots.current.set(piece.id, element); else dots.current.delete(piece.id) }}
+          return <div key={piece.id} className={cn('relative min-w-0 rounded', selected && 'after:pointer-events-none after:absolute after:inset-0 after:rounded after:border-2 after:border-white')} data-selected={selected || undefined} data-expanded={expanded || undefined}>
+          <div data-piece-row={piece.id} className="flex min-w-0 items-stretch"
+            onPointerEnter={event => { if (event.pointerType === 'mouse') setHoveredId(piece.id) }}
+            onPointerLeave={() => setHoveredId(null)}
+            onFocus={event => { if (event.target.matches(':focus-visible')) setHoveredId(piece.id) }}
+            onBlur={event => { if (!event.currentTarget.matches(':hover')) setHoveredId(id => id === piece.id ? null : id) }}>
+            <button type="button" data-score-square={piece.square}
               className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 bg-transparent py-[3px] pl-1 pr-1 text-left font-mono text-[10px]"
-              aria-label={active ? t('Mute {name} ({square})', { name, square: piece.square }) : t('Unmute {name} ({square})', { name, square: piece.square })}
-              aria-pressed={muted}
-              title={toggleAllowed ? (onOpenParams ? t('Click toggles {name} ({square}) · double-click opens FX', { name, square: piece.square }) : t('Click toggles {name} ({square}) · double-click selects', { name, square: piece.square })) : t('This piece cannot be changed now')}
-              // Debounce single-click so a double-click opens FX without toggling first.
+              aria-label={`${name} (${piece.square})`} aria-pressed={selected}
               onClick={event => {
-                if (event.detail >= 2) {
-                  if (pendingToggle.current) { clearTimeout(pendingToggle.current); pendingToggle.current = null }
-                  return
-                }
-                if (!toggleAllowed) return
-                if (pendingToggle.current) clearTimeout(pendingToggle.current)
-                pendingToggle.current = setTimeout(() => {
-                  pendingToggle.current = null
-                  onToggle(piece.square)
-                }, 200)
+                cancelClick()
+                if (event.detail === 0) selectTitle.current(piece.id)
+                else if (event.detail === 1) pending.current = setTimeout(() => selectTitle.current(piece.id), 220)
               }}
               onDoubleClick={() => {
-                if (pendingToggle.current) { clearTimeout(pendingToggle.current); pendingToggle.current = null }
-                if (onOpenParams) onOpenParams(piece.square)
-                else onSelect(piece.square)
+                cancelClick()
+                if (toggleAllowed && active) onToggle(piece.square)
               }}>
               <SongPieceName name={name} active={active} monitor={monitor} id={piece.id} />
             </button>
             {onOpenParams && <button type="button" className="shrink-0 cursor-pointer bg-transparent px-1 font-mono text-[10px] font-semibold leading-none text-[#849389] hover:text-white/80"
               aria-label={t('Open FX for {name}', { name })} title={t('Open FX')} onClick={() => onOpenParams(piece.square)}>{t('FX')}</button>}
             <button type="button"
-              className={cn('relative w-5 shrink-0 cursor-pointer bg-transparent p-0 font-mono text-[10px] font-semibold leading-none disabled:cursor-not-allowed disabled:opacity-40', muted ? 'text-white' : 'text-[#849389] hover:text-white/80')}
+              className={cn('relative grid w-5 shrink-0 cursor-pointer place-items-center bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40', muted ? 'text-white' : 'text-[#849389] hover:text-white/80')}
               aria-label={active ? t('Mute {name} ({square})', { name, square: piece.square }) : t('Unmute {name} ({square})', { name, square: piece.square })} aria-pressed={muted} disabled={!toggleAllowed}
               title={toggleAllowed ? (muted ? t('Unmute') : t('Mute')) : t('This piece cannot be changed now')}
-              onClick={() => onToggle(piece.square)}>M
+              onPointerEnter={event => {
+                if (event.pointerType !== 'mouse' || !onAudition) return
+                onAudition(piece.square)
+                setBlink(b => ({ id: piece.id, sequence: (b?.sequence ?? 0) + 1 }))
+              }}
+              onClick={() => { cancelClick(); onToggle(piece.square) }}>
+              {muted ? <VolumeX size={12} aria-hidden /> : <Volume2 size={12} aria-hidden />}
               {blink?.id === piece.id && <span key={blink.sequence} aria-hidden="true" className={styles.auditionBlink} onAnimationEnd={() => setBlink(b => b?.sequence === blink.sequence ? null : b)} />}</button>
             {onSolo && <button type="button" className={cn('w-5 shrink-0 cursor-pointer bg-transparent p-0 font-mono text-[10px] font-semibold leading-none', solo ? 'text-white' : 'text-[#849389] hover:text-white/80')}
               aria-label={solo ? t('Disable solo {name}', { name }) : t('Enable solo {name}', { name })} title={t('Solo')} aria-pressed={solo} onClick={() => onSolo(piece.id)}>S</button>}

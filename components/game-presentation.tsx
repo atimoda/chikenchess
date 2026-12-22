@@ -164,7 +164,7 @@ export function GameCityTitleIntro({
 }
 
 /** Bezier lines between widgets and the board. `overlay` draws above the widgets,
- * for the hover link from a Song & Instruments row to its piece. */
+ * for selected and hovered rows of the score. */
 export function GameWidgetConnections({ visible, pieceConnections, chainConnections = [], overlay = false }: { visible: boolean; pieceConnections: readonly WidgetConnection[]; chainConnections?: readonly WidgetConnection[]; overlay?: boolean }) {
   const t = useT()
   if (!visible || (overlay && !pieceConnections.length)) return null

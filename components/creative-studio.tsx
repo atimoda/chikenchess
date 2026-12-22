@@ -45,7 +45,7 @@ import { listRemoteKits, loadRemoteKit, remoteKitError, saveRemoteKit, watchCrea
 import { saveOfficialCityKit } from '@/lib/admin/official-kit-client'
 import { SampleSourceControls } from './music-lab-controls'
 import { MusicTransportReadout, MusicVoiceReadout, MusicVoiceBadge } from './music-playback'
-import { MusicSongPanel, type SongPanelHover } from './music-song-panel'
+import { MusicSongPanel, type SongPanelLink } from './music-song-panel'
 import { VersionChangelog } from './version-changelog'
 import { GamePreferences } from './game-preferences'
 import { RecordButton } from './record-button'
@@ -171,7 +171,7 @@ function CreativeEditor() {
   const [historyLength, setHistoryLength] = useState(0)
   const [undoAnimationKey, setUndoAnimationKey] = useState(0)
   const [reactionScope, setReactionScope] = useState<ReactionScope>('kit')
-  const [songHover, setSongHover] = useState<SongPanelHover | null>(null)
+  const [songLinks, setSongLinks] = useState<SongPanelLink[]>([])
   const [session, setSession] = useState(createCreativeSession)
   const [side, setSide] = useState<Color>('w')
   const [bot, setBot] = useState(false)
@@ -650,19 +650,17 @@ function CreativeEditor() {
       for (const widget of CREATIVE_WIDGETS) {
         const element = widgetRefs[widget.id].current
         if (!widgetOn[widget.id] || !element) continue
+        if (widget.id === 'band' && pieceRect) continue
         next.push(connectRects(element.getBoundingClientRect(), widget.link === 'piece' && pieceRect ? pieceRect : boardRect, rootRect))
       }
       setConnections(next)
-      // Hovering a row of 32 voices links its on/off dot to the piece, as in the match.
-      const hoverRect = songHover?.anchor.isConnected && widgetOn.band ? squareRect(songHover.square, boardRect, orientation, study) : null
-      if (hoverRect && songHover) {
-        setHoverConnections([connectRects(songHover.anchor.getBoundingClientRect(), hoverRect, rootRect)])
-      } else {
-        setHoverConnections(current => current.length ? [] : current)
-      }
+      setHoverConnections(widgetOn.band ? songLinks.flatMap(({ square, anchor }) => {
+        const target = squareRect(square, boardRect, orientation, study)
+        return target && anchor.isConnected ? [connectRects(anchor.getBoundingClientRect(), target, rootRect, true)] : []
+      }) : [])
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [stacked, widgetOn, widgetLayout, widgetRefs, boardPan.offset, boardResize.width, cardsResize.width, selectedSquareForLines, layoutTick, songHover, orientation, study])
+  }, [stacked, widgetOn, widgetLayout, widgetRefs, boardPan.offset, boardResize.width, cardsResize.width, selectedSquareForLines, layoutTick, songLinks, orientation, study])
 
   const kitWidget = <fieldset disabled={!ready || busy} className={styles.kitHeader} aria-label={tr('Current kit and library')}>
     <div className={styles.kitPick}>
@@ -745,7 +743,7 @@ function CreativeEditor() {
       selectedId={boardSelected ? selectedId : null}
       selectedView={<MusicVoiceReadout instrument={instrument} onInstrumentChange={updateInstrument} variationTabs showStatus={false} monitor={music.monitor} id={selectedId} snapshot={music.snapshot} manual={music.preview?.id === selectedId && music.preview.mode === 'manual'} />}
       onAudition={square => { const piece = boardPieces.find(item => item.square === square); if (piece) { music.audition(piece.id, square); music.releaseAudition() } }}
-      onHover={setSongHover}
+      onLinksChange={setSongLinks}
     /></div>
     <div className={styles.actions}>
       <button onClick={resetBoard}>{tr('Reset positions')}</button>

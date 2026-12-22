@@ -83,7 +83,7 @@
 .variationViewer[data-loop-enabled='false'] { opacity: 1; filter: none; }
 .variationViewer[data-loop-enabled='false'] > :not(.variationTabs), .variationViewer[data-loop-enabled='false'] .variationTabList { opacity: .34; filter: grayscale(.8); }
 
-/* Song list: the on/off dot's ring blinks when hovering a row plays its note. */
+/* The speaker blinks when its hover plays a sample. */
 .auditionBlink {
   position: absolute;
   inset: 0;

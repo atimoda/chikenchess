@@ -91,7 +91,7 @@ export function CreativeWidget({ id, title, titleNote, on, onToggle, position, o
       <span className={styles.widgetTitle}>{t(title)}{titleNote && <span className={styles.widgetTitleNote}> {titleNote}</span>}</span>
       {info && <span data-no-drag className={styles.widgetInfo}>{info}</span>}
     </div>
-    {on && <div ref={bodyRef} className={styles.widgetBody} style={stacked ? undefined : size.height ? { height: size.height } : { maxHeight: `max(${MIN_HEIGHT}px, calc(100dvh - ${position.y + 56}px))` }}>
+    {on && <div ref={bodyRef} data-voices-scroll={id === 'band' || undefined} className={styles.widgetBody} style={stacked ? undefined : size.height ? { height: size.height } : { maxHeight: `max(${MIN_HEIGHT}px, calc(100dvh - ${position.y + 56}px))` }}>
       {children}
     </div>}
     {on && !stacked && <span className={styles.widgetGrip} aria-hidden="true" onPointerDown={startResize} />}

@@ -1,7 +1,7 @@
 "use client"
 
 import type { CSSProperties, RefObject } from "react"
-import { PiecesSVG } from "@/components/chessground-board"
+import { PiecesSVG } from "@/lib/chess-piece-svg"
 import { cn, stableHtml } from "@/lib/utils"
 
 interface CapturedPiecesProps {

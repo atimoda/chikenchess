@@ -1,0 +1,130 @@
+/* Brilho em feixes azuis atrás do popup de abertura do ChckChss LAB (components/creative-lab-link.tsx),
+   inspirado no clarão azul do portal atrás da seleção de personagem (components/chicken/chicken-portal.tsx). */
+.glow {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(90, 170, 255, 0.38) 0%,
+    rgba(15, 40, 140, 0.58) 38%,
+    rgba(3, 6, 30, 0.80) 76%,
+    rgba(2, 4, 18, 0.88) 100%
+  );
+}
+
+.beamsA,
+.beamsB {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 170vmax;
+  height: 170vmax;
+  margin-left: -85vmax;
+  margin-top: -85vmax;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.8) 20%, rgba(0, 0, 0, 0.34) 42%, transparent 66%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.8) 20%, rgba(0, 0, 0, 0.34) 42%, transparent 66%);
+  will-change: transform;
+}
+
+.beamsA {
+  opacity: 0.92;
+  filter: blur(18px);
+  background: conic-gradient(
+    from 12deg,
+    transparent 0deg 14deg,
+    rgba(60, 140, 255, 0.42) 22deg,
+    rgba(145, 210, 255, 0.46) 26deg,
+    rgba(55, 130, 255, 0.24) 32deg,
+    transparent 42deg 64deg,
+    rgba(40, 115, 255, 0.38) 76deg,
+    transparent 90deg 108deg,
+    rgba(80, 165, 255, 0.46) 118deg,
+    rgba(155, 215, 255, 0.38) 122deg,
+    transparent 136deg 158deg,
+    rgba(35, 105, 255, 0.38) 172deg,
+    transparent 188deg 208deg,
+    rgba(75, 160, 255, 0.48) 220deg,
+    rgba(160, 218, 255, 0.44) 224deg,
+    rgba(50, 130, 255, 0.24) 232deg,
+    transparent 246deg 270deg,
+    rgba(60, 145, 255, 0.42) 286deg,
+    transparent 304deg 320deg,
+    rgba(95, 180, 255, 0.46) 334deg,
+    rgba(160, 218, 255, 0.36) 338deg,
+    transparent 352deg 360deg
+  );
+  animation: beamsTurn 42s linear infinite;
+}
+
+.beamsB {
+  opacity: 0.52;
+  filter: blur(10px);
+  background: conic-gradient(
+    from 36deg,
+    transparent 0deg 33deg,
+    rgba(135, 205, 255, 0.44) 38deg,
+    transparent 44deg 94deg,
+    rgba(65, 150, 255, 0.42) 100deg,
+    transparent 106deg 161deg,
+    rgba(145, 212, 255, 0.4) 166deg,
+    transparent 172deg 227deg,
+    rgba(70, 155, 255, 0.42) 232deg,
+    transparent 238deg 293deg,
+    rgba(145, 212, 255, 0.42) 298deg,
+    transparent 304deg 360deg
+  );
+  animation: beamsTurnRev 60s linear infinite;
+}
+
+.halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(920px, 140vmax);
+  height: min(680px, 110vmax);
+  transform: translate(-50%, -50%);
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    ellipse 52% 46% at 50% 50%,
+    rgba(210, 238, 255, 0.48) 0%,
+    rgba(90, 170, 255, 0.34) 28%,
+    rgba(25, 80, 220, 0.18) 56%,
+    transparent 78%
+  );
+  animation: haloPulse 6s ease-in-out infinite;
+}
+
+@keyframes beamsTurn {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes beamsTurnRev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes haloPulse {
+  0%, 100% { opacity: 0.84; transform: translate(-50%, -50%) scale(0.97); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.03); }
+}
+
+:global(:root:is([data-graphics="low"], [data-graphics="lowest"])) .beamsA,
+:global(:root:is([data-graphics="low"], [data-graphics="lowest"])) .beamsB,
+:global(:root:is([data-graphics="low"], [data-graphics="lowest"])) .halo {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beamsA,
+  .beamsB,
+  .halo {
+    animation: none;
+  }
+}

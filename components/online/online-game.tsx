@@ -69,7 +69,7 @@ import { useCrossfaderSync } from "@/hooks/use-crossfader-sync";
 import { useCrossfaderPosition } from "@/hooks/use-crossfader-position";
 import { useMatchCrossfader } from "@/hooks/use-match-crossfader";
 import { useAwardAnimations } from "@/hooks/use-award-animations";
-import { useCapturedPiecesScale, useMatchViewport } from "@/hooks/use-match-layout";
+import { useCapturedPieces, useMatchViewport } from "@/hooks/use-match-layout";
 import { CapturedPieces } from "../match/captured-pieces";
 import { EggCounter, MATCH_STATUS_TEXT_CLASS, MatchStatus } from "../match/egg-counter";
 import { CounterAvatarFace, LetterAvatar, OwnChickenAvatar, PlayerProfileDialog } from "../match/match-avatars";
@@ -77,7 +77,7 @@ import { GameplayTipDialog, useGameplayTip } from "../match/gameplay-tip";
 import { MATCH_HEADER_BUTTON_CLASS, MatchViewControls } from "../match/match-view-controls";
 import { MixerWidget } from "../mixer-widget";
 import { BoardCrossfader } from "../crossfader-control";
-import { MusicSongPanel, MusicSongSections, type SongPanelHover } from "../music-song-panel";
+import { MusicSongPanel, MusicSongSections, type SongPanelLink } from "../music-song-panel";
 import { SynthControlPanel } from "../synth-control-panel";
 import { MusicVoiceReadout, MusicTransportReadout } from "../music-playback";
 import {
@@ -320,7 +320,7 @@ export function OnlineMatchBoard({
   const [mixerOn, setMixerOn] = useState(false);
   const [paramsOn, setParamsOn] = useState(false);
   const [syncParams, setSyncParams] = useState(true);
-  const [songHover, setSongHover] = useState<SongPanelHover | null>(null);
+  const [songLinks, setSongLinks] = useState<SongPanelLink[]>([]);
   // Piece Params shows the Song & Instruments list until the full params are opened.
   const [paramsOpen, setParamsOpen] = useState(false);
   // Section picked in the Sections bar: the Section scope of Piece params edits it.
@@ -1098,7 +1098,8 @@ export function OnlineMatchBoard({
     // Connections are hidden on portrait phones; skip measuring them after every move.
     musicEngineOn: engineOn && !isPortraitMobile,
     selectedSquare: selected?.square ?? null,
-    hoveredPiece: paramsOn && (!selected || !paramsOpen) ? songHover : null,
+    songLinks,
+    scoreOpen: !!music.kit && !paramsOpen,
     orientation: color === "w" ? "white" : "black",
     introPhase,
     activeWidgetOrder,
@@ -1185,7 +1186,7 @@ export function OnlineMatchBoard({
         ? { position: "static", width: "100%", zIndex: 10 }
         : { zIndex: activeWidgetOrder.indexOf(id) + 10 };
     const portalized = !mobile && widgetTogglesReady;
-    // The on/off dot of the Song & Instruments list and of Piece Params.
+    // The speaker in the score and the mute control in FX share playback rules.
     const toggleSongPiece = (square: Square) => {
       if (music.togglePiece(square, false) && engineOn) setPlaying(true);
     };
@@ -1263,7 +1264,6 @@ export function OnlineMatchBoard({
                 onSelectSection={setParamsSectionId}
                 onSelect={(square) => music.select(square)}
                 onOpenParams={(square) => {
-                  setSongHover(null);
                   music.select(square);
                   setParamsOpen(true);
                 }}
@@ -1293,7 +1293,7 @@ export function OnlineMatchBoard({
                 ownColor={color}
                 onAudition={music.tapAudition}
                 onSolo={result ? undefined : soloSongPiece}
-                onHover={setSongHover}
+                onLinksChange={setSongLinks}
               />
             ) : undefined
           }
@@ -1504,12 +1504,9 @@ export function OnlineMatchBoard({
   const statusPlacement = showingTurn && !ownTurn ? "top" : "bottom";
   const turnOnCrossfader = crossfaderPosition === "board" && showingTurn;
   const statusColor = replay.game.isCheck() ? "#ef4444" : city.color;
-  const captured = replay.game
-    .history({ verbose: true })
-    .filter((move) => move.captured);
-  const opponentCaptures = captured.filter((move) => move.color === opponent.color).map((move) => move.captured!);
-  const playerCaptures = captured.filter((move) => move.color === color).map((move) => move.captured!);
-  const capturedScale = useCapturedPiecesScale(playerCaptures.length, opponentCaptures.length);
+  const captureGame = movePreview?.game ?? replay.game;
+  const captureHistory = useMemo(() => captureGame.history({ verbose: true }), [captureGame]);
+  const captures = useCapturedPieces(captureHistory, boardRef, color);
 
 
   return (
@@ -1726,7 +1723,7 @@ export function OnlineMatchBoard({
               onOpen={() => setOpponentOpen(true)}
               openLabel={t("Perfil de {name}", { name: opponent.profile.display_name })}
             />
-            <CapturedPieces pieces={opponentCaptures} color={opponent.color === "w" ? "b" : "w"} align="center" justify="end" {...capturedScale.opponent} />
+            <CapturedPieces align="center" justify="end" {...captures.opponent} />
           </div>
           <div
             ref={boardRef}
@@ -1851,12 +1848,10 @@ export function OnlineMatchBoard({
             style={{ translate: boardPan.translate }}
           >
             <CapturedPieces
-              pieces={playerCaptures}
-              color={color === "w" ? "b" : "w"}
               align="top"
               outlineColor={city.color}
               aria-label="Peças capturadas por você"
-              {...capturedScale.player}
+              {...captures.player}
             />
 
             <div className="relative shrink-0 self-center">

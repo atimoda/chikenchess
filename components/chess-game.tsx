@@ -26,7 +26,7 @@ import { usePowerTargetingGesture } from '@/hooks/use-power-targeting-gesture'
 import { LiveCodeWidget } from "./live-code-widget"
 import { StockfishDebugOverlay } from "./stockfish-debug-overlay"
 import { SynthControlPanel } from "./synth-control-panel"
-import { MusicSongPanel, MusicSongSections, type SongPanelHover } from "./music-song-panel"
+import { MusicSongPanel, MusicSongSections, type SongPanelLink } from "./music-song-panel"
 import { PieceDebugWidget } from "./piece-debug-widget"
 import { useMusic } from "@/hooks/use-music"
 import { MusicTransportReadout, MusicVoiceBadge, MusicVoiceReadout } from './music-playback'
@@ -58,7 +58,7 @@ import { clonePoweredChess, freezeApplicationError, makePoweredChess, setPowered
 import { analyzePoweredMovesInWorker } from "@/lib/powered-analysis-client"
 import { useGameWidgetLayout } from "@/hooks/use-game-widget-layout"
 import { launchEggFlight, type EggFlight } from "@/lib/egg-flight"
-import { useCapturedPiecesScale, useMatchViewport } from "@/hooks/use-match-layout"
+import { useCapturedPieces, useMatchViewport } from "@/hooks/use-match-layout"
 import { CapturedPieces } from "./match/captured-pieces"
 import { EggCounter, MATCH_STATUS_TEXT_CLASS, MatchStatus } from "./match/egg-counter"
 import { BotAvatar, BotProfileDialog, CounterAvatarFace, OwnChickenAvatar, PlayerProfileDialog } from "./match/match-avatars"
@@ -153,14 +153,6 @@ function rankedStreakFromHistory(history: Move[], classifications: Map<string, R
   return { kind, count }
 }
 
-function capturedPiecesFromHistory(history: Move[]) {
-  const captured: { white: string[]; black: string[] } = { white: [], black: [] }
-  for (const move of history) {
-    if (move.captured) captured[move.color === 'w' ? 'white' : 'black'].push(move.captured)
-  }
-  return captured
-}
-
 function stockfishPosition(game: Chess): string {
   const history = game.history({ verbose: true })
   if (!history.length) return `position fen ${game.fen()}`
@@ -244,12 +236,6 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const activeBotRef = useRef<ChessBot>(activeBot)
   activeBotRef.current = activeBot
   const [openDropdown, setOpenDropdown] = useState<BoardDropdownId>(null)
-  const [capturedPieces, setCapturedPieces] = useState<{ white: string[]; black: string[] }>({
-    white: [],
-    black: [],
-  })
-  const capturedScale = useCapturedPiecesScale(capturedPieces.white.length, capturedPieces.black.length)
-  
   // Every city starts on Easy Pure Chess; the menu can override it for this match.
   useEffect(() => {
     const initialBot = botProfiles.find(profile => profile.id === DEFAULT_BOT_ID) ?? botProfiles[0] ?? DEFAULT_BOT_PROFILES[0]
@@ -553,7 +539,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
   const [knobsOn, setKnobsOn] = useState(false)
   const knobsManuallyClosedRef = useRef(false)
-  const [songHover, setSongHover] = useState<SongPanelHover | null>(null)
+  const [songLinks, setSongLinks] = useState<SongPanelLink[]>([])
   // Piece Params shows the Song & Instruments list until the full params are opened.
   const [paramsOpen, setParamsOpen] = useState(false)
   // Section picked in the Sections bar: the Section scope of Piece params edits it.
@@ -1447,19 +1433,6 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     })
   }, [game, introPhase, panelsFollowPlayerTurn, musicEngineOn])
 
-  // Track captured pieces
-  const updateCapturedPieces = useCallback((move: Move) => {
-    if (move.captured) {
-      setCapturedPieces((prev) => {
-        if (move.color === "w") {
-          return { ...prev, white: [...prev.white, move.captured!] }
-        } else {
-          return { ...prev, black: [...prev.black, move.captured!] }
-        }
-      })
-    }
-  }, [])
-
   const makeAIMove = useCallback(
     (moveStr: string) => {
       console.log("makeAIMove called with:", moveStr)
@@ -1558,7 +1531,6 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
           netEmitRef.current(uci, gameCopy.fen())
           requestEvaluation(gameCopy)
           setMoveHistory((prev) => [...prev, move.san])
-          updateCapturedPieces(move)
           // A short touch-device cue only after a real, legal opponent reply.
           if (navigator.maxTouchPoints > 0 && typeof navigator.vibrate === 'function') {
             try { navigator.vibrate(50) } catch { /* Device restrictions must not interrupt the move. */ }
@@ -1569,7 +1541,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
         console.warn("Failed to apply AI move:", moveStr, e)
       }
     },
-    [updateCapturedPieces, requestEvaluation, engineRef, logMatch],
+    [requestEvaluation, engineRef, logMatch],
   )
 
   useEffect(() => { aiMoveCallbackRef.current = makeAIMove }, [makeAIMove])
@@ -1613,9 +1585,8 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     gameRef.current = g
     setGame(g)
     setMoveHistory(prev => [...prev, move!.san])
-    updateCapturedPieces(move)
     return true
-  }, [logMatch, recordReaction, updateCapturedPieces])
+  }, [logMatch, recordReaction])
 
   const netActs = embed?.acts
   useEffect(() => {
@@ -1753,8 +1724,6 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       }
       redoStackRef.current = []
       setRedoStack([]) // Clear redo stack on new move
-      
-      updateCapturedPieces(move)
 
       // Auto-start music on first move
       if (!isPlaying) {
@@ -1785,7 +1754,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
       requestEvaluation(gameCopy, activeBotRef.current.skill, activeBotRef.current.delayMs)
     },
-    [game, updateCapturedPieces, isPlaying, resumeAudio, requestEvaluation, engineRef, logMatch],
+    [game, isPlaying, resumeAudio, requestEvaluation, engineRef, logMatch],
   )
 
   const undoMove = useCallback(() => {
@@ -1824,8 +1793,6 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     })
     setRankedMoveAnnouncement(null)
     if (rewardAnnouncementTimerRef.current !== null) window.clearTimeout(rewardAnnouncementTimerRef.current)
-    
-    const newCapturedPieces = capturedPiecesFromHistory(newGame.history({ verbose: true }))
 
     // requestEvaluation cancels any pending opponent result before switching position.
     setIsThinking(false)
@@ -1838,7 +1805,6 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     setUndoAnimationKey(key => key + 1)
     setGame(newGame)
     setMoveHistory(newHistory)
-    setCapturedPieces(newCapturedPieces)
     if (undoingCheckmate && !newGame.isGameOver()) {
       setHasPlaybackStarted(true)
       setIsPlaying(true)
@@ -1881,7 +1847,6 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
         matchPowersRef.current = restoredSnapshot.powers.map(power => ({ ...power }))
         setMatchPowers(matchPowersRef.current)
         const nextHistory = gameCopy.history()
-        const nextCaptured = capturedPiecesFromHistory(gameCopy.history({ verbose: true }))
         redoStackRef.current = newRedoStack
         setGame(gameCopy)
         setMoveHistory(nextHistory)
@@ -1893,7 +1858,6 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
         setRankedMoveAnnouncement(null)
         if (rewardAnnouncementTimerRef.current !== null) window.clearTimeout(rewardAnnouncementTimerRef.current)
         setRedoStack(newRedoStack)
-        setCapturedPieces(nextCaptured)
         const isBotTurn = gameCopy.turn() === 'b' && !gameCopy.isGameOver()
         const skill = isBotTurn ? activeBotRef.current.skill : undefined
         if (skill !== undefined) setIsThinking(true)
@@ -1902,7 +1866,9 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   }, [requestEvaluation, logMatch])
 
   // Mulligan through the move history (hover/tap a move): docs/mechanics/powers.md.
-  const historyColors = useMemo(() => game.history({ verbose: true }).map(move => move.color), [game])
+  const history = useMemo(() => game.history({ verbose: true }), [game])
+  const historyColors = useMemo(() => history.map(move => move.color), [history])
+  const captures = useCapturedPieces(history, boardAreaRef, 'w')
   const [historyCardOut, setHistoryCardOut] = useState(false)
   const historyMulligan = useHistoryMulligan({
     colors: historyColors,
@@ -2074,8 +2040,10 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const { pieceConnections, chainConnections, hoverConnections, resizeTick, mixerSide } = useGameWidgetLayout({
     // Connections are hidden on portrait phones; skip measuring them after every move.
     rootRef, boardAreaRef, boardScale, musicEngineOn: musicEngineOn && !isPortraitMobile,
+    orientation: boardOrientation,
     selectedSquare: music.selected?.square ?? null,
-    hoveredPiece: knobsOn && (!music.selected || !paramsOpen) ? songHover : null,
+    songLinks,
+    scoreOpen: !!music.kit && !paramsOpen,
     introPhase, activeWidgetOrder, boardOffset: boardPan.offset,
     boardLeftReserve: crossfaderBeside ? 68 : 0,
     crossfader,
@@ -2120,7 +2088,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     { id: 'botControl', label: msg('Bot Control'), ref: botControlToggleRef, isOn: botControlOn && codeBackdropOn, cityColor: city.color, onToggle: toggleBotControl, position: botControlPosition ?? { x: 0, y: 0 }, onPositionChange: setBotControlPosition, onDragStart: () => handleWidgetHeaderClick('botControl'), minimized: widgetMinimize.is('botControl'), onMinimize: () => widgetMinimize.toggle('botControl') },
   ], [botControlOn, botControlPosition, city.color, codeBackdropOn, globalPanelOn, globalPanelPosition, handleWidgetHeaderClick, knobsOn, knobsPosition, pieceDebugOn, pieceDebugPosition, liveCodePosition, liveCodeOn, mixerOn, mixerPosition, spectrogramMode, spectrogramOn, spectrogramPosition, resizeTick, toggleBotControl, togglePlayerTurnPanel, toggleWidget, widgetMinimize])
 
-  // The on/off dot of the Song & Instruments list and of Piece Params.
+  // The speaker in the score and the mute control in FX share playback rules.
   const toggleSongPiece = (square: Square) => {
     const turnedOn = music.togglePiece(square, false)
     if (turnedOn && !isPlaying && music.engineActive) {
@@ -2193,7 +2161,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   selectedSectionId={paramsSectionId}
                   onSelectSection={setParamsSectionId}
                   onSelect={square => music.select(square)}
-                  onOpenParams={square => { setSongHover(null); music.select(square); setParamsOpen(true) }}
+                  onOpenParams={square => { music.select(square); setParamsOpen(true) }}
                   snapshot={music.snapshot}
                   selectedId={music.selected?.id ?? null}
                   selectedView={knobsOn && music.selected ? <MusicVoiceReadout variationTabs showStatus={false} instrument={music.instrument ?? undefined} onInstrumentChange={music.updateInstrument} monitor={music.monitor} id={music.selected.id} snapshot={music.snapshot} manual={music.preview?.id === music.selected.id && music.preview.mode === 'manual'} knobUpdateMode="on-release" /> : undefined}
@@ -2202,7 +2170,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                   ownColor="w"
                   onAudition={music.tapAudition}
                   onSolo={soloSongPiece}
-                  onHover={setSongHover}
+                  onLinksChange={setSongLinks}
                 /> : undefined}
                 ref={knobsRef}
                 toggleRef={knobsToggleRef}
@@ -2638,7 +2606,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 )}
               />
 
-              <CapturedPieces pieces={capturedPieces.black} color="w" align="center" justify="end" {...capturedScale.opponent} />
+              <CapturedPieces align="center" justify="end" {...captures.opponent} />
             </div>
 
             <div className="flex-1 flex flex-col items-center justify-center w-full relative z-20 pointer-events-none">
@@ -2769,12 +2737,10 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
 
               <div className={cn("flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none", isMobile && crossfaderBeside && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))} style={{ translate: boardPan.translate }}>
                 <CapturedPieces
-                  pieces={capturedPieces.white}
-                  color="b"
                   align="top"
                   outlineColor={city.color}
                   className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")}
-                  {...capturedScale.player}
+                  {...captures.player}
                 />
 
                 <div className="relative shrink-0 self-center">

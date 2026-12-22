@@ -9,6 +9,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Music2, X } from "lucide-react"
 import { useT } from "@/lib/i18n"
+import styles from "./creative-lab-link.module.css"
 
 export const CREATIVE_LABEL = "ChckChss LAB"
 
@@ -49,7 +50,12 @@ function CreativeIntro({ onClose }: { onClose: () => void }) {
   return (
     <div ref={dialogRef} data-chicken-ignore role="dialog" aria-modal="true" aria-label={CREATIVE_LABEL} onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}
       className="fixed inset-0 z-[320] grid place-items-center overflow-y-auto p-3 font-sans text-white animate-in fade-in duration-200">
-      <div className="relative grid w-[min(520px,100%)] justify-items-center gap-5 rounded-2xl bg-[#0b110e]/90 px-6 pb-6 pt-5 text-center shadow-2xl ring-1 ring-white/10 backdrop-blur">
+      <div aria-hidden="true" className={styles.glow}>
+        <div className={styles.beamsA} />
+        <div className={styles.beamsB} />
+        <div className={styles.halo} />
+      </div>
+      <div className="relative z-10 grid w-[min(520px,100%)] justify-items-center gap-5 rounded-2xl bg-[#0b110e]/90 px-6 pb-6 pt-5 text-center shadow-[0_0_56px_rgba(50,140,255,0.28),0_25px_50px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/10 backdrop-blur">
         <button type="button" onClick={onClose} aria-label={t("Voltar")} title={t("Voltar")} className="absolute right-3 top-3 grid h-8 w-8 cursor-pointer place-items-center rounded-md text-[#93a79a] hover:bg-white/10 hover:text-white">
           <X className="h-4 w-4" />
         </button>

@@ -32,8 +32,8 @@ export interface GameWidgetLayoutOptions {
   orientation?: 'white' | 'black'
   introPhase: number
   activeWidgetOrder: readonly string[]
-  /** Piece row hovered in the Song & Instruments list, with its on/off dot. */
-  hoveredPiece?: { square: Square; anchor: HTMLElement } | null
+  scoreOpen: boolean
+  songLinks: readonly { square: Square; anchor: HTMLElement }[]
   /** Board pan offset: a pan moves the board without resizing it, so connectors follow it here. */
   boardOffset?: { x: number; y: number }
   /** Extra horizontal space reserved immediately to the left of the board (e.g. vertical crossfader). */
@@ -76,10 +76,12 @@ function squareRect(square: Square, boardRect: ConnectionRect, orientation: 'whi
 }
 
 /** Straight-side connection from one rect to another, relative to the container. */
-function connectRects(sourceRect: ConnectionRect, targetRect: ConnectionRect, containerRect: ConnectionRect): WidgetConnection {
+function connectRects(sourceRect: ConnectionRect, targetRect: ConnectionRect, containerRect: ConnectionRect, fromTrack = false): WidgetConnection {
   const dx = targetRect.left + targetRect.width / 2 - sourceRect.left - sourceRect.width / 2
   const dy = targetRect.top + targetRect.height / 2 - sourceRect.top - sourceRect.height / 2
-  const horizontal = Math.abs(dx) >= Math.abs(dy)
+  // Leave the name from the side facing the board, without crossing other tracks.
+  const horizontal = (fromTrack && (sourceRect.right <= targetRect.left || sourceRect.left >= targetRect.right))
+    || Math.abs(dx) >= Math.abs(dy)
   const sourceSide: ConnectionSide = horizontal ? dx >= 0 ? 'right' : 'left' : dy >= 0 ? 'bottom' : 'top'
   const targetSide: ConnectionSide = horizontal ? dx >= 0 ? 'left' : 'right' : dy >= 0 ? 'top' : 'bottom'
   const point = (rect: ConnectionRect, side: ConnectionSide) => {
@@ -118,6 +120,7 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
   const fallback: GameWidgetLayoutItem = { ref: emptyRef, on: false, position: null, setPosition: ignorePosition }
   const { rootRef, boardAreaRef, musicEngineOn, introPhase, activeWidgetOrder, orientation = 'white' } = options
   const selectedSquare = options.selectedSquare as Square | null
+  const { scoreOpen, songLinks } = options
   const boardOffsetKey = options.boardOffset ? `${options.boardOffset.x},${options.boardOffset.y}` : ''
   const knobs = options.widgets.knobs ?? fallback
   const knobsRef = knobs.ref
@@ -516,7 +519,7 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
     if (connectMixerToThumb && mixerRef.current && mixerThumbEl) {
       directConnections.push(connectRects(mixerRef.current.getBoundingClientRect(), mixerThumbEl.getBoundingClientRect(), containerRect))
     }
-    if (knobsOn && selectedSquareRect) connectWidgetToRect(knobsRef, selectedSquareRect)
+    if (knobsOn && !scoreOpen && selectedSquareRect) connectWidgetToRect(knobsRef, selectedSquareRect)
     if (pieceDebugOn) {
       const debugRect = pieceDebugRef.current?.getBoundingClientRect()
       const paramsRect = knobsOn ? knobsRef.current?.getBoundingClientRect() : undefined
@@ -535,17 +538,22 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
     }
     setPieceWidgetConnections(directConnections)
 
-  }, [musicEngineOn, selectedSquare, orientation, knobsPosition, pieceDebugPosition, botControlPosition, globalPanelPosition, mixerPosition, spectrogramPosition, liveCodePosition, knobsOn, pieceDebugOn, botControlOn, globalPanelOn, hasSpectrogramWidget, mixerOn, spectrogramOn, liveCodeOn, activeWidgetOrder, resizeTick, boardOffsetKey, crossfaderPosition, crossfaderValue, crossfaderSettleTick, mixerSide, rootRef, boardAreaRef, globalPanelRef, mixerRef, spectrogramHandleRef, liveCodeRef, knobsRef, pieceDebugRef, botControlRef])
+  }, [musicEngineOn, scoreOpen, selectedSquare, orientation, knobsPosition, pieceDebugPosition, botControlPosition, globalPanelPosition, mixerPosition, spectrogramPosition, liveCodePosition, knobsOn, pieceDebugOn, botControlOn, globalPanelOn, hasSpectrogramWidget, mixerOn, spectrogramOn, liveCodeOn, activeWidgetOrder, resizeTick, boardOffsetKey, crossfaderPosition, crossfaderValue, crossfaderSettleTick, mixerSide, rootRef, boardAreaRef, globalPanelRef, mixerRef, spectrogramHandleRef, liveCodeRef, knobsRef, pieceDebugRef, botControlRef])
 
-  // Hovering a row of the Song & Instruments list links its on/off dot to the piece.
+  // Both selected and hovered tracks use the same above-widget layer.
   const [hoverConnections, setHoverConnections] = useState<WidgetConnection[]>([])
-  const hoveredPiece = options.hoveredPiece ?? null
   useEffect(() => {
     const root = rootRef.current, board = boardAreaRef.current
-    const target = hoveredPiece && board ? squareRect(hoveredPiece.square, board.getBoundingClientRect(), orientation) : null
-    if (!musicEngineOn || !root || !hoveredPiece?.anchor.isConnected || !target) { setHoverConnections([]); return }
-    setHoverConnections([connectRects(hoveredPiece.anchor.getBoundingClientRect(), target, root.getBoundingClientRect())])
-  }, [hoveredPiece, musicEngineOn, orientation, rootRef, boardAreaRef, resizeTick, boardOffsetKey, knobsPosition])
+    if (!musicEngineOn || !knobsOn || !scoreOpen || !root || !board || !songLinks.length) {
+      setHoverConnections(current => current.length ? [] : current)
+      return
+    }
+    const container = root.getBoundingClientRect(), bounds = board.getBoundingClientRect()
+    setHoverConnections(songLinks.flatMap(({ square, anchor }) => {
+      const target = squareRect(square, bounds, orientation)
+      return target && anchor.isConnected ? [connectRects(anchor.getBoundingClientRect(), target, container, true)] : []
+    }))
+  }, [songLinks, scoreOpen, knobsOn, musicEngineOn, orientation, rootRef, boardAreaRef, resizeTick, boardOffsetKey, knobsPosition])
 
   return { pieceConnections: pieceWidgetConnections, chainConnections, hoverConnections, resizeTick, mixerSide }
 }
