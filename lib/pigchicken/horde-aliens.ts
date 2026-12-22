@@ -28,6 +28,7 @@ export type AlienHordeConfig = {
   speed?: number // multiplier: 0.5..2.5 (default 1)
   hp?: number // multiplier: 0.5..3 (default 1)
   count?: number // 0: pattern default, 1..24: fixed count (ignored when Modo switch sets its own count)
+  notes?: number // notes the horde fires at the players per bar of four beats, 0..8 (default 0: none)
 }
 
 export const ALIEN_HORDE_DEFAULTS: Required<AlienHordeConfig> = {
@@ -38,12 +39,14 @@ export const ALIEN_HORDE_DEFAULTS: Required<AlienHordeConfig> = {
   speed: 1,
   hp: 1,
   count: 0,
+  notes: 0,
 }
 
 export const ALIEN_HORDE_HEIGHT = { min: 100, max: 2000, step: 25 }
 export const ALIEN_HORDE_SPEED = { min: 0.5, max: 2.5 }
 export const ALIEN_HORDE_HP = { min: 0.5, max: 3 }
 export const ALIEN_HORDE_COUNT_MAX = 24
+export const ALIEN_HORDE_NOTES_MAX = 8
 
 export const ALIEN_HORDE_PATTERNS: { value: AlienHordePattern; label: string }[] = [
   { value: 'random', label: msg('Aleatório (a cada geração)') },
@@ -126,6 +129,10 @@ export function cleanAlienHorde(v: unknown): AlienHordeConfig | undefined {
     const c = Math.max(0, Math.min(ALIEN_HORDE_COUNT_MAX, Math.round(o.count)))
     if (c !== ALIEN_HORDE_DEFAULTS.count) out.count = c
   }
+  if (num(o.notes)) {
+    const n = Math.max(0, Math.min(ALIEN_HORDE_NOTES_MAX, Math.round(o.notes)))
+    if (n !== ALIEN_HORDE_DEFAULTS.notes) out.notes = n
+  }
   return Object.keys(out).length ? out : undefined
 }
 
@@ -176,6 +183,7 @@ export type ResolvedAlienHorde = {
   move: ConcreteAlienMove
   height: number
   speed: number
+  notes: number
   cols: number
   rows: number
   gap: number
@@ -367,5 +375,5 @@ export function resolveAlienHorde(
     : defs.map(d => ({ ...d, hp: Math.max(5, Math.round(d.hp * rules.hp)) }))
 
   const { slots, rows } = layoutSlots(scaledDefs, cols, gap, shape, rand)
-  return { patternId, shape, move, height: rules.height, speed: rules.speed, cols, rows, gap, slots }
+  return { patternId, shape, move, height: rules.height, speed: rules.speed, notes: rules.notes, cols, rows, gap, slots }
 }

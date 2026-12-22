@@ -28,8 +28,9 @@ import { pressRules, PRESS_GAP, PRESS_LIMIT_MAX, PRESS_WINDOW_STEPS } from "@/li
 import { switchRules, SWITCH_COUNT_MAX, SWITCH_EVERY_STEPS, SWITCH_MAX_LIMIT } from "@/lib/pigchicken/horde-switch"
 import {
   ALIEN_HORDE_COUNT_MAX, ALIEN_HORDE_HEIGHT, ALIEN_HORDE_HP, ALIEN_HORDE_MOVES, ALIEN_HORDE_PATTERNS, ALIEN_HORDE_SHAPES, ALIEN_HORDE_SPEED,
-  alienHordeRules, cleanAlienHorde, type AlienHordeConfig, type AlienHordeMove, type AlienHordePattern, type AlienHordeShape,
+  ALIEN_HORDE_NOTES_MAX, alienHordeRules, cleanAlienHorde, type AlienHordeConfig, type AlienHordeMove, type AlienHordePattern, type AlienHordeShape,
 } from "@/lib/pigchicken/horde-aliens"
+import { buttonNeed, waitsFor } from "@/lib/pigchicken/button-chain"
 import { CAGE_IDS, CAGE_SOULS_MAX, CONSUMABLE_IDS, DEFAULT_ITEMS, INSTRUMENT_IDS, KEY_IDS, MAGIC_IDS, MINE_ITEM_IDS, SPORTS_IDS, WEAPON_IDS, isCage, isPiks, loadItems, type ItemId } from "@/lib/pigchicken/items"
 import { PIKS_MAX, PIKS_REWARD } from "@/lib/pigchicken/piks"
 import { addChestItem, CHEST_GLOW, CHEST_RARITIES, defaultChest, type ChestRarity } from "@/lib/pigchicken/chests"
@@ -446,6 +447,16 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     // the selection to it, to go on with the line
     const from = selectedRef.current
     if (linkingRef.current && from && from !== el.id) {
+      // a horde button: the one clicked is the one it waits for (or no longer does)
+      const waiting = layoutRef.current.elements.find(item => item.id === from)
+      if (waiting?.kind === "button") {
+        if (el.kind !== "button" || waitsFor(el, from, layoutRef.current.elements)) return
+        const { needs, needsWin, ...params } = waiting.params
+        const next = { ...waiting, params: needs === el.id ? params : { ...params, needs: el.id, ...(needsWin ? { needsWin } : {}) } }
+        commit({ ...layoutRef.current, elements: layoutRef.current.elements.map(item => item.id === from ? next : item) })
+        setLinking(false)
+        return
+      }
       const r = toggleLink(layoutRef.current.elements, from, el.id)
       if (r) { commit({ ...layoutRef.current, elements: r.elements }); if (r.linked) setSelectedIds([el.id]) }
       return
@@ -594,7 +605,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
         : selectedTree
           ? <TreePanel key={sel.id} tree={selectedTree} dimensions={sel} worldX={sel.x + sel.w / 2} legacy={sel.kind === "tree" ? undefined : <ElementArt el={sel} />}
             onChange={(tree, step) => update({ ...sel, kind: "tree", params: { tree } }, step && `${sel.id}:${step}`)} onClose={() => setPanel("")} />
-          : <EditPanel key={sel.id} el={sel} suspended={ghostSession} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove([sel])} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} backdropScene={backdropScene} matchOn={layout.elements.some(e => e.kind === "matchmanager")}
+          : <EditPanel key={sel.id} el={sel} suspended={ghostSession} onChange={(el, step) => update(el, step)} onClose={() => setPanel("")} onDelete={portalPartner(sel, layout.elements)?.locked ? undefined : () => remove([sel])} onSpawnEnemy={onSpawnEnemy} linking={linking} onLinking={setLinking} needed={sel.kind === "button" && !!buttonNeed(sel, layout.elements)} buttons={layout.elements.filter(e => e.kind === "button").length} backdropScene={backdropScene} matchOn={layout.elements.some(e => e.kind === "matchmanager")}
             coasterNode={coasterNode} onCoasterNode={setCoasterNode}
             portal={sel.kind === "portal" ? { hasPartner: !!portalPartner(sel, layout.elements), me, signedIn } : undefined}
             spawn={isSpawnPortal(sel) && spawnPortals.length > 1 ? {
@@ -638,7 +649,9 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
           onPointerMove={e => { if (e.target === e.currentTarget) onMove(e) }}
           onPointerUp={onUp} onPointerCancel={onUp} onLostPointerCapture={onUp}>
           {hitElements.map(el => {
-            const link = linking && sel && el.id !== sel.id && el.kind === sel.kind ? (wired.has(el.id) ? "on" : "can") : undefined
+            const link = !linking || !sel || el.id === sel.id || el.kind !== sel.kind ? undefined
+              : sel.kind === "button" ? (sel.params.needs === el.id ? "on" : waitsFor(el, sel.id, layout.elements) ? undefined : "can")
+              : wired.has(el.id) ? "on" : "can"
             const box = <HitBox key={el.id} el={el} selected={selectedIds.includes(el.id)} link={link} begin={begin} onMove={onMove} onUp={onUp} edit={edit} through={through} peek={peek} />
             // in a parallax depth its handle slides with it
             return el.depth ? <DepthLayer key={el.id} depth={el.depth} pinned={!!el.backdrop}>{box}</DepthLayer> : box
@@ -944,7 +957,7 @@ function LayersPanel({ el, onChange, onClose }: { el: LayoutElement; onChange: (
 }
 
 // the Edit panel for elements that do not have their own customizer
-function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn, gridShape, ghosts, suspended, coasterNode = 0, onCoasterNode }: { suspended?: boolean; ghosts: GhostCatalogFields; gridShape: MineShape; matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene; coasterNode?: number; onCoasterNode?: (index: number) => void }) {
+function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelete, onSpawnEnemy, linking, onLinking, portal, spawn, freeBlock, backdropScene, matchOn, gridShape, ghosts, suspended, coasterNode = 0, onCoasterNode }: { needed?: boolean; buttons?: number; suspended?: boolean; ghosts: GhostCatalogFields; gridShape: MineShape; matchOn?: boolean; spawn?: { chance: number; onChance: (value: number) => void }; freeBlock?: { on: boolean; last: boolean }; el: LayoutElement; onChange: (el: LayoutElement, step?: string) => void; onClose: () => void; onDelete?: () => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; linking?: boolean; onLinking?: (on: boolean) => void; portal?: { hasPartner: boolean; me: string; signedIn: boolean }; backdropScene?: BackdropScene; coasterNode?: number; onCoasterNode?: (index: number) => void }) {
   const tr = useT()
   const set = (p: ElementParams, step?: string) => onChange({ ...el, params: { ...el.params, ...p } }, step)
   const [msg, setMsg] = useState(el.params.message ?? "")
@@ -1182,6 +1195,17 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
           </StepSelect>
         </label>
       )}
+      {el.kind === "button" && (buttons > 1 || needed) && <>
+        <button type="button" aria-pressed={linking} onClick={() => onLinking?.(!linking)}
+          title={tr("Este botão fica trancado até o outro ser apertado. Clique aqui e depois no outro botão, no Pátio; clicar no mesmo de novo solta. Esc cancela.")}
+          className={cn("h-9 shrink-0 rounded-md border", linking ? "border-[#7bdff2] bg-[#7bdff2]/15 text-white" : needed ? "border-[#ffd166]/60 text-[#ffd166]" : "border-white/15 hover:border-white/40")}>
+          {linking ? tr("Clique no outro botão") : needed ? tr("Trancado por outro botão") : tr("Trancar até outro botão")}
+        </button>
+        {needed && <label className="flex items-center justify-between gap-3" title={tr("Só libera quando todos os aliens ou zumbis chamados pelo outro botão forem derrotados ou virarem música.")}>
+          <span>{tr("Só depois de vencer")}</span>
+          <input type="checkbox" checked={!!el.params.needsWin} onChange={e => set({ needsWin: e.target.checked || undefined })} className="h-5 w-5 accent-[var(--primary)]" />
+        </label>}
+      </>}
       {el.kind === "button" && el.params.action === "aliens" && (() => {
         const horde = alienHordeRules(el.params.alienHorde)
         const setHorde = (patch: Partial<AlienHordeConfig>, step?: string) =>
@@ -1220,6 +1244,10 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
               hint={tr("Quantos aliens nascem por aperto. No início da barra: usa a quantidade do padrão.")}
               onChange={v => setHorde({ count: v }, `alien-count:${editSession}:${sliderGesture.current}`)} />
           )}
+          <PatioRange label={tr("Notas por compasso")} min={0} max={ALIEN_HORDE_NOTES_MAX} value={horde.notes}
+            display={horde.notes || tr("Nenhuma")} onEnd={endSlider} onReset={() => setHorde({ notes: undefined })}
+            hint={tr("Quantas notas os aliens desta horda atiram nos players a cada 4 batidas. Dá para rebater com um golpe ou anular com a bicada.")}
+            onChange={v => setHorde({ notes: v }, `alien-notes:${editSession}:${sliderGesture.current}`)} />
         </>
       })()}
       {el.kind === "button" && isSpawnButton(el.params.action) && (

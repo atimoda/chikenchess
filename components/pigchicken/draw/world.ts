@@ -169,7 +169,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
       return
     }
     if (g.kind === "zombie") { drawZombie(ctx, g, x); return }
-    if (g.kind === "button") { drawButton(ctx, g, x); return }
+    if (g.kind === "button") { drawButton(ctx, g, x, combat.buttonLocked(g)); return }
     drawDummy(ctx, g, x, t)
   }
   combat.targets.forEach(g => {

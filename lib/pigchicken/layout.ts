@@ -61,11 +61,11 @@ import { msg, t } from '../i18n'
 // v12: the Templo do Gongo is made of elements (Prédios, Mureta com cerca, trees, the Gongo do Templo, the Recomeçar
 // stone, the Jukebox and its racks): a Pátio saved with the Templo gets them where its fixed drawing stood.
 export const LAYOUT_VERSION = 12
-// the widest world the Pátio offers (its width setting): the default layout covers it, a narrower world hides the rest
+// how wide the code's own Pátio is (the width setting goes further: PATIO_SCREENS): a narrower world hides the rest
 export const LAYOUT_MAX_SCREENS = 8
 const LEGACY_REGION_SCENES = 2
 const ELEMENT_X_MIN = -2000
-const ELEMENT_X_MAX = SCENE_W * (worldScenes(LAYOUT_MAX_SCREENS) + LEGACY_REGION_SCENES)
+const ELEMENT_X_MAX = SCENE_W * (worldScenes(PATIO_SCREENS.max) + LEGACY_REGION_SCENES)
 const ELEMENT_Y_MAX = WORLD_GROUND_Y + 200
 const FIRST_SCENE_PLATFORMS = SCENE_PLATFORMS[0]
 const TEMPLE_START_PLATFORM = FIRST_SCENE_PLATFORMS.find(p => p.x === 538)!
@@ -117,6 +117,9 @@ export type ElementParams = {
   hordeSwitch?: boolean; autoCount?: number; autoEvery?: number; autoMax?: number
   // the Aliens button's own horde settings (pattern/random/mixed, formation shape, movement, speed, hp, count)
   alienHorde?: AlienHordeConfig
+  // a horde button locked until another one (its id) is pressed or, with needsWin, its creatures are beaten
+  // (lib/pigchicken/button-chain.ts)
+  needs?: string; needsWin?: boolean
   seed?: number; flip?: boolean // trees; a fixed instrument (the Harpa) turned the other way: its player on its right
   house?: HouseParams
   dome?: DomeParams
@@ -703,6 +706,10 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     if (count !== undefined) params.autoCount = count
     if (autoEvery !== undefined) params.autoEvery = autoEvery
     if (max !== undefined) params.autoMax = max
+    if (typeof p.needs === 'string' && p.needs && p.needs.length <= 80) {
+      params.needs = p.needs
+      if (p.needsWin === true) params.needsWin = true
+    }
     if (params.action === 'aliens') {
       const ah = cleanAlienHorde(p.alienHorde)
       if (ah) params.alienHorde = ah

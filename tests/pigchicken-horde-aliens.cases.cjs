@@ -121,12 +121,12 @@ test('combat passes button alienHorde config on normal press and Modo switch, an
   t1.net = 501
   c.applyNetHit({ id: 501, d: 1, px: 0, x: t1.x, y: t1.y })
   assert.deepEqual(c.pressed.splice(0), ['aliens'])
-  assert.deepEqual(c.pressedAliens.splice(0), [{ cfg: cfg1, y: t1.y }])
+  assert.deepEqual(c.pressedAliens.splice(0), [{ cfg: cfg1, y: t1.y, b: t1.key }])
 
   // switch spawn includes cfg and button Y in autoSpawns
   t2.hordeSwitch.on = true
   stepCombat(c, 0.05)
-  assert.deepEqual(c.autoSpawns.splice(0), [{ what: 'aliens', n: 4, cfg: cfg2, y: t2.y }])
+  assert.deepEqual(c.autoSpawns.splice(0), [{ what: 'aliens', n: 4, cfg: cfg2, y: t2.y, b: t2.key }])
 
   // online NetSpawn preserves and cleans cfg
   const net = N.cleanSpawn({ what: 'aliens', x: 100, y: -1200, l: 0, r: 1200, n: 6, p: 2, cfg: { pattern: 'follow', move: 'bounce', height: 400, speed: 9 } })

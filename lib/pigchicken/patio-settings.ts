@@ -49,7 +49,9 @@ import { deepDiff, normalizePatioTuning, type PatioTuning } from './patio-tuning
 // pvp: Dano entre jogadores, the players' shots, blows and throws hurt the other players (lib/pigchicken/combat.ts); without it, off
 export type PatioSettings = { pvp?: true; screens?: number; height?: number; ground?: number; inventory?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; layers?: PatioLayers; sky?: SkyParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; seagulls?: SeagullParams; fireflies?: FirefliesParams; aurora?: AuroraParams; temple?: boolean; sceneMusic?: boolean; mineGrid?: MineGridParams; zoom?: PatioZoom; itemGlow?: ItemGlow; tuning?: PatioTuning; locked?: boolean; piks?: PatioPiks }
 
-export const PATIO_SCREENS = { min: 1, max: 8, step: 1 } as const
+// how wide a Pátio may be, in scenes: the slider reaches sliderMax and a wider one is typed. The far end is only a
+// guard (the online positions, lib/pigchicken/net-world.ts LIMIT and server/src/protocol.mjs WORLD, reach a little past it)
+export const PATIO_SCREENS = { min: 1, sliderMax: 20, max: 100, step: 1 } as const
 export const PATIO_HEIGHT = { min: 400, sliderMax: 20000, step: 10, default: WORLD_GROUND_Y - WORLD_TOP } as const
 // the ground below the floor on desktop and tablet (a phone held upright keeps the touch controls' room instead)
 export const PATIO_GROUND = { min: 30, max: 400, step: 10, default: 100 } as const

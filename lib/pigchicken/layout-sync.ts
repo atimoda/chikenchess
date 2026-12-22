@@ -18,6 +18,7 @@ import { rackRefillLimit, rackRespawnDelay } from './racks'
 import { pressRules, withPressRules } from './button-limit'
 import { cleanAlienHorde } from './horde-aliens'
 import { switchRules, withSwitchRules } from './horde-switch'
+import { buttonNeed } from './button-chain'
 
 type Rack = Combat['racks'][number]
 const AWAY = -1e6
@@ -145,6 +146,9 @@ export function createLayoutSync(combat: Combat) {
       if (el.kind === 'button') {
         if (!t) { combat.addButton(cx, bottom, el.params.action!, el.w, el.h); t = combat.targets[combat.targets.length - 1]; targets.set(el.id, t) }
         t.label = el.params.action
+        t.key = el.id
+        // locked until another button is pressed or its horde beaten
+        t.need = buttonNeed(el, elements)
         // the Aliens button's limit (the others press as before)
         // in Modo switch (Aliens and Zumbis): on or off by a melee hit, no limit of presses
         const sw = !!el.params.hordeSwitch && isSpawnButton(el.params.action)
@@ -185,6 +189,7 @@ export function createLayoutSync(combat: Combat) {
     for (const s of seats.values()) { const i = combat.seats.indexOf(s); if (i >= 0) combat.seats.splice(i, 1) }
     targets.clear(); racks.clear(); looses.clear(); chests.clear(); seats.clear(); lastParams.clear()
     combat.pickups.length = 0
+    combat.chain.reset()
   }
 
   return { sync, reset, owns: (o: object) => [...targets.values()].includes(o as Target) || [...racks.values()].includes(o as Rack) }

@@ -16,7 +16,7 @@ export const OUT_ENTRY = 23
 const OLD_IN_ENTRY = 20
 
 // generous world limits (world units): the Pátio's width depends on its layout, and portals teleport
-export const WORLD = { minX: -4000, maxX: 80000, minY: -40000, maxY: 8000, maxSpeed: 20000 }
+export const WORLD = { minX: -4000, maxX: 200000, minY: -200000, maxY: 8000, maxSpeed: 20000 }
 
 const view = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 

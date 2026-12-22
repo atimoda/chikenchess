@@ -50,11 +50,11 @@ test('in the world: only a melee hit toggles it, and it calls its kind while on'
   assert.equal(z.hordeSwitch.on,false);assert.deepEqual(c.pressed.splice(0),[])
   S.toggleSwitch(z.hordeSwitch)
   step(c,.01)
-  assert.deepEqual(c.autoSpawns.splice(0),[{what:'zombies',n:3}])
+  assert.deepEqual(c.autoSpawns.splice(0),[{what:'zombies',n:3,b:z.key}])
   c.spawnZombies(1000,0,3)
   step(c,2)
   // 3 alive, the limit is 5: only 2
-  assert.deepEqual(c.autoSpawns.splice(0),[{what:'zombies',n:2}])
+  assert.deepEqual(c.autoSpawns.splice(0),[{what:'zombies',n:2,b:z.key}])
   // switch mode off in the editor: a normal button again
   sync.sync([{...zombies,params:{action:'zombies'}},aliens],1)
   assert.equal(z.hordeSwitch,undefined)

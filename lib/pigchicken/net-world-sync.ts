@@ -74,6 +74,8 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
   let lastChess = 0, lastChessFull = 0, chessOthers = ''
   // the Beija-flores-dourados (lib/pigchicken/gold-bird-store.ts): when the owner last said where they are
   let lastGold = 0
+  // the horde buttons in a chain: what this browser last said was done, to whom and when
+  let chainSaid = 0, chainOthers = '', lastChain = 0, lastChainFull = 0
 
   function become(next: NetRole) {
     if (next === 'follower') { combat.yieldShared(); combat.setNetFollower(h => { if (hitsOut.length < 256) hitsOut.push(h) }) }
@@ -91,6 +93,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
     itemsKey = ''; dummiesKey = ''; lastShareFull = 0; shareOthers = ''
     netStageStore.clear()
     lastChessFull = 0; chessOthers = ''
+    chainSaid = 0; chainOthers = ''; lastChainFull = 0
   }
 
   return {
@@ -177,6 +180,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
         else if (m.type === 'share') {
           const sh = m.share as NetShareMsg | null
           if (!sh || typeof sh !== 'object' || !others.some(p => p.pid === m.pid)) continue
+          if (sh.bc) combat.chain.join(sh.bc)
           if (sh.ct) receiveChessNet(m.pid, sh.ct, m.pid === s.info!.ownerPid)
           if (sh.gb) receiveGoldNet(sh.gb, m.pid === s.info!.ownerPid)
           if (sh.tr) receiveTractorNet(m.pid, sh.tr, m.pid === s.info!.ownerPid)
@@ -324,6 +328,16 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
         lastGold = now
         const gb = role === 'owner' ? goldNetOut() : null, tr = tractorNetOut(), pg = playgroundNetOut()
         if (gb || tr || pg) sendNetShare({ ...(gb ? { gb } : {}), ...(tr ? { tr } : {}), ...(pg ? { pg } : {}) })
+      }
+      // the horde buttons in a chain: a follower's go to the owner as they are done, the owner's (everyone's) to all,
+      // also every 2 s and when someone joins
+      if (netCan('share') && others.length && now - lastChain >= FOES_MS) {
+        lastChain = now
+        const key = others.map(p => p.pid).join(','), v = combat.chain.version
+        const full = role === 'owner' && v > 0 && (key !== chainOthers || now - lastChainFull >= FULL_MS)
+        if (full) { chainOthers = key; lastChainFull = now }
+        if (v > 0 && (full || v !== chainSaid)) sendNetShare({ bc: combat.chain.export() })
+        chainSaid = v
       }
       mine.frame(now, others.map(p => p.pid))
       if (role === 'owner' && others.length && now - lastFoes >= FOES_MS) {

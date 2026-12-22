@@ -42,6 +42,7 @@ import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type Net
 import { hordeBody, type HordeBody } from '../chicken/humanoid-horde'
 import { ALIEN_DEATH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
 import { resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
+import { createButtonChain, type ButtonNeed } from './button-chain'
 import { newTremolo, stepTremolo, type TremoloState } from './tremolo'
 import { aimVolume } from './aim-volume'
 import { arcAngle, assistPick, blendAngle, magnetSteer, type Magnet } from './aim-assist'
@@ -297,6 +298,9 @@ export type Target = {
   hordeSwitch?: HordeSwitch
   // an Aliens button's own horde settings (lib/pigchicken/horde-aliens.ts)
   hordeAliens?: AlienHordeConfig
+  // a horde button: its layout element's id, the button it waits for (lib/pigchicken/button-chain.ts) and s left of
+  // the shake of a hit on it while locked. A creature: the button that called it
+  key?: string; need?: ButtonNeed; held?: boolean; deny?: number; wave?: string
   // the share of each hit it blocks (1 = immune right now): the temple's drums between beats, the dragon's head
   shield?: number
   // training dummies: their own params, the stage they are in, how long the tip bubble shows, the crack's jolt
@@ -315,6 +319,10 @@ export type Target = {
 // online (lib/pigchicken/net-share.ts): key, the layout element's id, the same in every browser; hold: s the owner's
 // life for it is not taken (a hit here has not reached it yet)
 export type DummyState = { params: DummyParams; stage: number; tipT: number; crackT: number; key?: string; hold?: number }
+// how long a locked button shakes after a hit (s)
+export const BUTTON_DENY = 0.35
+// a horde alien's note: how far from a player it is still fired, and its Velocidade (before SHOT_PACE)
+const HORDE_NOTE_RANGE = 1100, HORDE_NOTE_SPEED = 520
 // how long the tip stays up after it is destroyed (and after each hit while wrecked)
 export const TIP_TIME = 8
 export const TIP_AGAIN = 5
@@ -507,9 +515,14 @@ export function createCombat() {
   // buttons hit this frame, bites she took, enemies down
   const pressed: string[] = []
   // parallel to 'aliens' entries in pressed: each button's own horde settings and world Y
-  const pressedAliens: { cfg?: AlienHordeConfig; y: number }[] = []
+  // (b: the button's id, for what waits for it)
+  const pressedAliens: { cfg?: AlienHordeConfig; y: number; b?: string }[] = []
+  // the same for the 'zombies' entries
+  const pressedZombies: { b?: string }[] = []
+  const chain = createButtonChain()
+  const locked = (t: Target) => !!t.need && !chain.done(t.need)
   // what the horde buttons in Modo switch call in this step (the Pátio calls them where the player is, like a press)
-  const autoSpawns: { what: 'aliens' | 'zombies'; n: number; cfg?: AlienHordeConfig; y?: number }[] = []
+  const autoSpawns: { what: 'aliens' | 'zombies'; n: number; cfg?: AlienHordeConfig; y?: number; b?: string }[] = []
   const enemyEffects = new EnemyEffects()
   const kills = { aliens: 0, zombies: 0, bites: 0, undead: 0 }
   let view = { l: 0, r: 1280 }
@@ -1373,12 +1386,15 @@ export function createCombat() {
     // Sequencers open with Usar. Gongos still accept melee hits.
     if (t.kind === 'button') {
       if (isSequencerLabel(t.label) || !buttonFree(t) || (!melee && (meleeOnlyLabel(t.label) || t.hordeSwitch))) return
+      if (locked(t)) { if (!t.deny) { t.deny = BUTTON_DENY; sound('locked', null) } return }
+      if (t.key) chain.press(t.key)
       // in Modo switch: a melee hit turns it on or off (it calls the horde by itself while on)
       if (t.hordeSwitch) { toggleSwitch(t.hordeSwitch); t.flash = 0.3; burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null); return }
       // with a limit: pressed down for a moment, then greyed out for the rest of its gap
       if (t.press) { pressButton(t.press); t.flash = Math.min(0.12, t.press.gap) } else t.flash = 0.3
       pressed.push(t.label ?? '')
-      if (t.label === 'aliens') pressedAliens.push({ ...(t.hordeAliens ? { cfg: t.hordeAliens } : {}), y: t.y })
+      if (t.label === 'aliens') pressedAliens.push({ ...(t.hordeAliens ? { cfg: t.hordeAliens } : {}), y: t.y, ...(t.key ? { b: t.key } : {}) })
+      if (t.label === 'zombies') pressedZombies.push(t.key ? { b: t.key } : {})
       burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null)
       return
     }
@@ -1924,6 +1940,54 @@ export function createCombat() {
     noteShots.push({
       id: nextId++, x, y, vx: (tx - x) / T, vy: (ty - y) / T, midi, color: DEGREE_COLORS[music.degreeOf(midi) % DEGREE_COLORS.length],
       size: type.shot.size, glow: 0.6, arriveAt: music.time + T, state: 'incoming', t: 0, source: 'bird', ...(type.rule ? { rule: type.rule } : {}),
+    })
+  }
+
+  // the creatures just added (from `at` on) were called by the button `from`
+  function markWave(at: number, from: string | undefined) {
+    if (!from || targets.length <= at) return
+    for (let i = at; i < targets.length; i++) targets[i].wave = from
+    chain.wave(from)
+  }
+  // a horde with Notas por compasso (lib/pigchicken/horde-aliens.ts): on each of its beats one of its aliens near a
+  // player of this browser fires a note of the chord at her, arriving on the eighth (she can rebate it or cancel it).
+  // Each browser fires at its own players, the owner's aliens drawn here included
+  const lastHordeNote = new WeakMap<object, number>()
+  function hordeNotes() {
+    const hordes = new Map<object, { notes: number; list: Target[] }>()
+    for (const t of targets) {
+      const f = t.kind === 'alien' && t.deadT <= 0 && t.state !== 'converted' && !((t.stun ?? 0) > 0) ? (t.data as { f?: { notes?: number } } | undefined)?.f : undefined
+      if (!f?.notes) continue
+      const h = hordes.get(f)
+      if (h) h.list.push(t); else hordes.set(f, { notes: f.notes, list: [t] })
+    }
+    if (!hordes.size) return
+    const spb = music.secondsPerBeat()
+    hordes.forEach(({ notes, list }, f) => {
+      const slot = Math.floor(music.beat * notes / 4), last = lastHordeNote.get(f)
+      if (slot === last) return
+      lastHordeNote.set(f, slot)
+      if (last === undefined) return
+      const shooters = list.flatMap(t => {
+        const y = t.y - t.h / 2
+        let best: { t: Target; y: number; tx: number; ty: number; dist: number } | null = null
+        for (const a of blastActors) {
+          if (!a.id || shotRooms.has(a.id)) continue
+          const tx = (a.box.l + a.box.r) / 2, ty = (a.box.t + a.box.b) / 2, dist = Math.hypot(tx - t.x, ty - y)
+          if (dist <= HORDE_NOTE_RANGE && (!best || dist < best.dist)) best = { t, y, tx, ty, dist }
+        }
+        return best ? [best] : []
+      })
+      if (!shooters.length) return
+      const s = shooters[Math.floor(Math.random() * shooters.length)]
+      const flight = Math.max(0.6, s.dist / shotPace(HORDE_NOTE_SPEED))
+      const T = (Math.ceil((music.beat + flight / spb) * 2) / 2 - music.beat) * spb
+      const chord = music.chord(true), midi = chord[((slot % chord.length) + chord.length) % chord.length] + 12
+      playNotes([{ midi, at: 0, dur: 0.12, vel: 0.3 }], 'chip')
+      noteShots.push({
+        id: nextId++, x: s.t.x, y: s.y, vx: (s.tx - s.t.x) / T, vy: (s.ty - s.y) / T, midi, color: DEGREE_COLORS[music.degreeOf(midi) % DEGREE_COLORS.length],
+        size: 11, glow: 0.6, arriveAt: music.time + T, state: 'incoming', t: 0, source: 'horde',
+      })
     })
   }
 
@@ -4980,17 +5044,21 @@ export function createCombat() {
     setView(l: number, r: number) { view = { l, r } },
     // the Pátio's sides and ceiling (world px): where the birds flying away leave the world
     setBirdSky(l: number, r: number, t: number) { birdSky = { l, r, t } },
-    pressed, pressedAliens, autoSpawns, kills,
+    pressed, pressedAliens, pressedZombies, autoSpawns, kills,
+    // the horde buttons in a chain: what was pressed and beaten, and whether one still waits for another
+    chain, buttonLocked: locked,
     // bounds: the scene the horde is for (by default the one on screen here); the aliens keep to it
     // pattern: which aliens, in how many rows and columns (lib/pigchicken/alien-patterns.ts; the Fileira by default)
     // count: only that many of the formation (a horde button in Modo switch); none: all of it
     // cfg: the Aliens button's own settings (lib/pigchicken/horde-aliens.ts)
     // anchorY: world Y of the button that spawned this horde (height is measured above it)
-    spawnAliens(groundY: number, playerX: number, bounds?: { l: number; r: number }, pattern?: AlienPatternDef, count?: number, cfg?: AlienHordeConfig, anchorY?: number) {
-      const e = env(groundY, playerX, 0, bounds)
+    // from: that button's id (its creatures gone, the horde was beaten: lib/pigchicken/button-chain.ts)
+    spawnAliens(groundY: number, playerX: number, bounds?: { l: number; r: number }, pattern?: AlienPatternDef, count?: number, cfg?: AlienHordeConfig, anchorY?: number, from?: string) {
+      const e = env(groundY, playerX, 0, bounds), at = targets.length
       spawnAlienRow(targets, e, pattern, count, resolveAlienHorde(cfg, pattern, count, e.rand), anchorY)
+      markWave(at, from)
     },
-    spawnZombies(groundY: number, playerX: number, count: number, bounds?: { l: number; r: number }) { spawnZombies(targets, env(groundY, playerX, 0, bounds), count) },
+    spawnZombies(groundY: number, playerX: number, count: number, bounds?: { l: number; r: number }, from?: string) { const at = targets.length; spawnZombies(targets, env(groundY, playerX, 0, bounds), count); markWave(at, from) },
     // ---------- online (lib/pigchicken/net-world-sync.ts) ----------
     // follower: report hits on the owner's enemies to fn instead of applying them (null: this browser decides)
     setNetFollower(fn: ((h: NetHit) => void) | null) { reportHit = fn },
@@ -5234,6 +5302,7 @@ export function createCombat() {
     adoptMirrors() { targets.forEach(t => { if (t.mirror) { t.mirror = false; t.netX = undefined; t.netY = undefined } }) },
     // another browser became the owner: this browser's shared enemies become mirrors until its snapshot replaces them
     yieldShared() {
+      chain.dropWaves()
       for (let i = targets.length - 1; i >= 0; i--) {
         const t = targets[i]
         if (!isSharedTarget(t)) continue
@@ -5241,7 +5310,7 @@ export function createCombat() {
       }
       for (let i = pendingUndead.length - 1; i >= 0; i--) if (isSharedTarget(pendingUndead[i])) pendingUndead.splice(i, 1)
     },
-    clearEnemies() { for (let i = targets.length - 1; i >= 0; i--) if (targets[i].kind === 'alien' || targets[i].kind === 'zombie') targets.splice(i, 1) },
+    clearEnemies() { chain.dropWaves(); for (let i = targets.length - 1; i >= 0; i--) if (targets[i].kind === 'alien' || targets[i].kind === 'zombie') targets.splice(i, 1) },
     get enemies() { return targets.filter(t => (t.kind === 'alien' || t.kind === 'zombie') && t.deadT <= 0 && t.state !== 'dead').length },
     // an item on its own in the world (a Pátio's "Item solto"): it falls to the floor there and never comes back
     // (online, a follower: the owner's are the ones on its floor)
@@ -6000,6 +6069,8 @@ export function createCombat() {
           targets.splice(i, 1)
         }
       }
+      if (chain.waiting) chain.step(id => targets.some(t => t.wave === id && t.deadT <= 0 && t.state !== 'dead' && t.state !== 'converted'))
+      hordeNotes()
       // the undead: fall, lie, get up and wander, fly as birds (and whistle), leave once the music ends
       targets.push(...pendingUndead.splice(0))
       for (let i = targets.length - 1; i >= 0; i--) {
@@ -6042,9 +6113,14 @@ export function createCombat() {
         const dt = tdt(t)
         t.flash = Math.max(0, t.flash - dt)
         if (t.press) stepPress(t.press, dt)
+        if (t.deny) t.deny = Math.max(0, t.deny - dt)
+        // the button it waited for is done: it lights up, with the chord
+        const held = locked(t)
+        if (t.held && !held) { burst(t.x, t.y - t.h / 2, 18, '#ffd166', 220, 3); playNotes(music.chord(true).slice(0, 3).map((midi, i) => ({ midi: midi + 12, at: i * 0.08, dur: 0.5, vel: 0.5 })), 'bells') }
+        t.held = held
         if (t.hordeSwitch?.on && (t.label === 'aliens' || t.label === 'zombies')) {
           const n = stepSwitch(t.hordeSwitch, dt, aliveNow())
-          if (n > 0) { autoSpawns.push({ what: t.label, n, ...(t.label === 'aliens' ? { ...(t.hordeAliens ? { cfg: t.hordeAliens } : {}), y: t.y } : {}) }); alive += n }
+          if (n > 0) { autoSpawns.push({ what: t.label, n, ...(t.label === 'aliens' ? { ...(t.hordeAliens ? { cfg: t.hordeAliens } : {}), y: t.y } : {}), ...(t.key ? { b: t.key } : {}) }); alive += n }
         }
         if (t.kind === 'button') return
         t.wobble *= Math.pow(0.02, dt)

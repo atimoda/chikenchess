@@ -1899,8 +1899,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const spawnEnemies = (s: NetSpawn) => {
         if (net.follower) { net.requestSpawn(s); return }
         const bounds = { l: s.l, r: s.r }
-        if (s.what === "aliens") combat.spawnAliens(G, s.x, bounds, alienPattern(s.p), s.n, s.cfg, s.y)
-        else if (s.what === "zombies") combat.spawnZombies(G, s.x, s.n ?? horde.zombies, bounds)
+        if (s.what === "aliens") combat.spawnAliens(G, s.x, bounds, alienPattern(s.p), s.n, s.cfg, s.y, s.b)
+        else if (s.what === "zombies") combat.spawnZombies(G, s.x, s.n ?? horde.zombies, bounds, s.b)
         else if (s.what === "alien") {
           // a card of the Catálogo dragged here: that variation (its species' base when this browser lacks it)
           const asked = s.v ? catalog.find(v => v.id === s.v) : undefined
@@ -1926,15 +1926,15 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         else if (id.startsWith("gong:")) gongStrikes.push(id.slice(5))
         else if (id === "aliens") {
           const press = combat.pressedAliens.shift()
-          spawnEnemies({ what: "aliens", x: body.x, y: press?.y ?? body.y, p: horde.pattern, ...(press?.cfg ? { cfg: press.cfg } : {}), ...scene })
+          spawnEnemies({ what: "aliens", x: body.x, y: press?.y ?? body.y, p: horde.pattern, ...(press?.cfg ? { cfg: press.cfg } : {}), ...(press?.b ? { b: press.b } : {}), ...scene })
         }
-        else if (id === "zombies") spawnEnemies({ what: "zombies", x: body.x, y: body.y, n: horde.zombies, ...scene })
+        else if (id === "zombies") spawnEnemies({ what: "zombies", x: body.x, y: body.y, n: horde.zombies, ...combat.pressedZombies.shift(), ...scene })
         else if (id === "zcount") horde.zombies = ZOMBIE_COUNTS[(ZOMBIE_COUNTS.indexOf(horde.zombies) + 1) % ZOMBIE_COUNTS.length]
         else if (id === "pattern") horde.pattern = (horde.pattern + 1) % ALIEN_PATTERNS.length
       })
-      combat.pressedAliens.length = 0
+      combat.pressedAliens.length = 0; combat.pressedZombies.length = 0
       // the horde buttons in Modo switch: what they call by themselves while on, where she is (like a press)
-      combat.autoSpawns.splice(0).forEach(a => spawnEnemies(a.what === "aliens" ? { what: "aliens", x: body.x, y: a.y ?? body.y, n: a.n, p: horde.pattern, ...(a.cfg ? { cfg: a.cfg } : {}), ...scene } : { what: "zombies", x: body.x, y: body.y, n: a.n, ...scene }))
+      combat.autoSpawns.splice(0).forEach(a => spawnEnemies(a.what === "aliens" ? { what: "aliens", x: body.x, y: a.y ?? body.y, n: a.n, p: horde.pattern, ...(a.cfg ? { cfg: a.cfg } : {}), ...(a.b ? { b: a.b } : {}), ...scene } : { what: "zombies", x: body.x, y: body.y, n: a.n, ...(a.b ? { b: a.b } : {}), ...scene }))
       buttonLabels.aliens = tr("ALIENS"); buttonLabels.pattern = tr("PADRÃO: {name}", { name: tr(alienPattern(horde.pattern).label).toUpperCase() })
       buttonLabels.zombies = tr("ZUMBIS"); buttonLabels.zcount = tr("ZUMBIS: {n}", { n: horde.zombies })
       // Register every local player before the shared projectile update, including its owner.

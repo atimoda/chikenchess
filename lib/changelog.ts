@@ -5,10 +5,16 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the current release lives here: edit the top entry. Older ones are rotated into changelog-archive.ts by npm run version:set.
 const RECENT = [
   {
-    version: '2.37.1',
+    version: '2.38.0',
     date: '22/12/2026',
-    title: 'Capturas animadas, seleção na Partitura e brilho azul no LAB',
+    title: 'Subida das Ilhas, botões encadeados e capturas animadas',
     groups: [
+      { title: 'Pátio', items: [
+        'Subida das Ilhas: um Pátio novo, vertical, com oito botões em ilhas flutuantes. O primeiro chama 1 alien, o segundo 2, o terceiro já chama 10, e o topo guarda um baú lendário.',
+        'Um botão pode ficar trancado até outro ser apertado, ou até a horda do outro ser vencida. Trancado, ele fica cinza com um cadeado.',
+        'Os aliens de um botão podem atirar notas em você: escolha quantas por compasso no Editar do botão. Rebata com um golpe ou anule com a bicada.',
+        'O Pátio pode ter até 100 telas de largura (antes, 8). A altura continua sem limite. Os dois valores podem ser digitados.',
+      ] },
       { title: 'Partida e Partitura', items: [
         'A peça capturada sai da sua casa e encolhe até chegar ao lugar dela na fileira de capturas.',
         'Selecionar pelo tabuleiro ou pelo nome marca a faixa com uma borda branca e liga a casa diretamente ao instrumento na Partitura.',

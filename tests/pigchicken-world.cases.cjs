@@ -67,7 +67,7 @@ test('vertical camera stays framed when the whole Pátio fits and supports uncap
   const settings = loadTs('lib/pigchicken/patio-settings.ts')
   assert.equal(settings.patioWorldTop(undefined), world.WORLD_TOP)
   assert.equal(settings.patioWorldTop({ height: 1500 }), top)
-  assert.deepEqual(settings.normalizePatioSettings({ screens: 12, height: 50 }), { screens: 8, height: 400 })
+  assert.deepEqual(settings.normalizePatioSettings({ screens: 120, height: 50 }), { screens: 100, height: 400 })
   // no upper limit on height: tall vertical maps keep their saved height
   assert.deepEqual(settings.normalizePatioSettings({ height: 25000 }), { height: 25000 })
   assert.equal(settings.normalizePatioSettings({}), undefined)
