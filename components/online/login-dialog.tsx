@@ -65,7 +65,9 @@ export function LoginDialog({ open, onOpenChange }: { open: boolean; onOpenChang
       if (afterLogin || user && !user.is_anonymous && profile) {
         // Authentication and profile loading already succeeded. A failed
         // best-effort guest transfer must not make the completed login look failed.
+        // The reason is still said: the visitor's progress stayed behind.
         setError(null)
+        setNotice(onlineErrorMessage(cause))
         setStep('saved')
       } else {
         setError(onlineErrorMessage(cause))

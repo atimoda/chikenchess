@@ -519,10 +519,10 @@ export function applyMatchCommand(
   return state;
 }
 
-export function applyLobbyBotTurn(original: MatchState, color: OnlineColor, now: number): MatchState {
+export function applyLobbyBotTurn(original: MatchState, color: OnlineColor, now: number, random?: () => number): MatchState {
   const { game, powers } = replayMatch(original);
   if (original.result || game.turn() !== color) reject("It is not the bot’s turn");
-  const move = pickPoweredBotMove(game, powers);
+  const move = pickPoweredBotMove(game, powers, random);
   if (!move) reject("The bot has no legal move");
   return applyMatchCommand(original, color, { kind: "move", from: move.from, to: move.to, promotion: move.promotion }, now);
 }

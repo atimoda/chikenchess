@@ -22,6 +22,23 @@ test('the lobby bot can open as white or respond as black and advances the same 
   assert.deepEqual(next.actions.slice(0, -1), powered.actions)
 })
 
+test('the lobby bot varies its moves, answers the quick mate and takes a hanging queen', () => {
+  const reply = (moves, random) => {
+    let state = createMatchState()
+    for (const san of moves) {
+      const { from, to, promotion } = replayMatch(state).game.moves({ verbose: true }).find(m => m.san === san)
+      state = command(state, replayMatch(state).game.turn(), { kind: 'move', from, to, promotion })
+    }
+    return replayMatch(applyLobbyBotTurn(state, replayMatch(state).game.turn(), 0, random)).game
+  }
+  assert.notEqual(reply(['e4'], () => 0).history().at(-1), reply(['e4'], () => 0.99).history().at(-1))
+  for (const draw of [0, 0.5, 0.99]) {
+    const guarded = reply(['e4', 'Nc6', 'Qf3', 'Nf6', 'Bc4'], () => draw)
+    assert.ok(!guarded.moves().some(san => san.endsWith('#')), guarded.history().join(' '))
+    assert.equal(reply(['e4', 'Nf6', 'Qh5'], () => draw).history().at(-1), 'Nxh5')
+  }
+})
+
 test('Either player can change shared root, scale and harmony before the first move without changing the board or economy', () => {
   for (const turn of ['w']) {
     for (const actor of ['w', 'b']) {

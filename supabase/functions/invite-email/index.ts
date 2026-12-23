@@ -79,10 +79,13 @@ Deno.serve(async (request: Request) => {
       const where = invite.kind === 'room' ? 'uma partida 1v1 de ChickenChess' : 'o Pátio do ChickenChess'
       const whereEn = invite.kind === 'room' ? 'a 1v1 ChickenChess match' : 'the ChickenChess Pátio'
       const subject = `${who} chamou você para ${where}`
-      const text = `${who} chamou você para ${where}. A partida não tem tempo limite: entre quando quiser.\n${link}\n\n${who} invited you to ${whereEn}. There is no time limit: join whenever you like.`
-      const html = `<p>${escapeHtml(who)} chamou você para ${where}. A partida não tem tempo limite: entre quando quiser.</p>`
+      // a lobby waiting for its match closes after 7 idle days (online_private.expire_idle_rooms)
+      const until = invite.kind === 'room' ? ' O lobby fica aberto por 7 dias.' : ''
+      const untilEn = invite.kind === 'room' ? ' The lobby stays open for 7 days.' : ''
+      const text = `${who} chamou você para ${where}.${until}\n${link}\n\n${who} invited you to ${whereEn}.${untilEn}`
+      const html = `<p>${escapeHtml(who)} chamou você para ${where}.${until}</p>`
         + `<p><a href="${escapeHtml(link)}">Entrar</a></p>`
-        + `<p style="color:#666">${escapeHtml(who)} invited you to ${whereEn}. There is no time limit: join whenever you like.</p>`
+        + `<p style="color:#666">${escapeHtml(who)} invited you to ${whereEn}.${untilEn}</p>`
       try { await sendMail(provider, { from, to: email, subject, text, html }) }
       catch (cause) {
         console.error('invite-email: not sent:', cause instanceof Error ? cause.message : 'unknown error')

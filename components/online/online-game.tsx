@@ -574,13 +574,17 @@ export function OnlineMatchBoard({
   );
   const ownTurn = replay.game.turn() === color && !match.state.result;
   const botTurn = match.bot_color === replay.game.turn() && !match.state.result;
-  const lastBotRequest = useRef<number | null>(null);
+  // the version asked for and how many times the server refused it: a refusal is asked again, each time later
+  const botRequest = useRef<{ version: number; failures: number; sent: boolean } | null>(null);
   useEffect(() => {
-    if (!botTurn || intro || !online.connected || online.busy || online.pending || lastBotRequest.current === match.version) return;
+    if (!botTurn || intro || !online.connected || online.busy || online.pending) return;
+    if (botRequest.current?.version !== match.version) botRequest.current = { version: match.version, failures: 0, sent: false };
+    const request = botRequest.current;
+    if (request.sent) return;
     const timer = setTimeout(() => {
-      lastBotRequest.current = match.version;
-      void online.send({ kind: "bot-turn" }).catch(() => {});
-    }, 350);
+      request.sent = true;
+      void online.send({ kind: "bot-turn" }).catch(() => { request.sent = false; request.failures++; });
+    }, request.failures ? Math.min(30_000, 1000 * 2 ** request.failures) : 350);
     return () => clearTimeout(timer);
   }, [botTurn, intro, match.version, online.connected, online.busy, online.pending, online.send]);
   const disabled =
