@@ -38,6 +38,7 @@
 | Pátio: Salvar no game, Reverter para o padrão, painéis e dropdowns | [game-defaults.md](docs/mechanics/patio/game-defaults.md) |
 | Pátio: Modo editor, layout, chãos/paredes, Objeto duro, portais, Item solto | [editor.md](docs/mechanics/patio/editor.md) |
 | Pátio: botões e baús trancados por missão (contador), notas da horda e dano musical e a fase Subida das Ilhas | [button-chain.md](docs/mechanics/patio/button-chain.md) |
+| Pátio: barra de música dos bonecos e o Refrão | [music-bar.md](docs/mechanics/patio/music-bar.md) |
 | Pátio: Suportes de item (reposição, limite, mesa) | [racks.md](docs/mechanics/patio/racks.md) |
 | Pátio: câmera, zoom (até 800%), panorama e transição de portal | [camera.md](docs/mechanics/patio/camera.md) |
 | Pátio: seleção múltipla, atalhos, duplicação, giro e câmera no editor | [editor-camera.md](docs/mechanics/patio/editor-camera.md) |

@@ -31,6 +31,7 @@ export type NoteShot = {
   size: number // radius (px)
   glow: number // 0..1
   arriveAt: number // conductor time (s) when it should reach her
+  solo?: boolean // sent back by the Refrão (lib/pigchicken/groove.ts): it flies through the other notes, to the enemy
   state: 'incoming' | 'rebated' | 'missed' | 'fused'
   t: number // s in its current state (a fused ball: since the last one it swallowed)
   source: string // who fired it (the stage, an alien kind…)

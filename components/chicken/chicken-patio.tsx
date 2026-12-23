@@ -11,6 +11,7 @@ import { useGamePageScrollLock } from "@/hooks/use-game-page-scroll-lock"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { getBaby, subscribeBaby } from "@/lib/chicken/baby"
 import { withNetBaby } from "@/lib/chicken/net-baby"
+import { grooveSaid, subscribeGroove, withNetGroove } from "@/lib/pigchicken/groove"
 import { withNetRoles } from "@/lib/chicken/roles"
 import { pickRoles, subscribeCharacterPick, takePickedLook } from "@/lib/chicken/character-pick"
 import { variantClass } from "@/lib/chicken/beast-art"
@@ -395,7 +396,12 @@ export function ChickenPatio() {
   const babyKey = useSyncExternalStore(subscribeBaby, () => { const b = getBaby(); return b.on ? `${b.skin ?? ""}|${Math.round(b.bar * 100)}` : "" }, () => "")
   // (with the abilities chosen at the globe's portal, so the others see her size and health)
   const myRoles = useSyncExternalStore(subscribeCharacterPick, () => pickRoles(), () => null)
-  const myLooks = useMemo(() => [withNetRoles(withNetBaby(draft.look, babyKey ? getBaby() : null), myRoles), ...others.map(p => p.look ?? null)] as (Record<string, string> | null)[], [draft.look, others, babyKey, myRoles])
+  // (and each one's barra de música, only while online: here the engine draws it)
+  const grooveKey = useSyncExternalStore(subscribeGroove, () => mode === "online" ? grooveSaid() : "", () => "")
+  const myLooks = useMemo(() => {
+    const mine = withNetRoles(withNetBaby(draft.look, babyKey ? getBaby() : null), myRoles)
+    return (grooveKey ? [withNetGroove(mine, "p1"), ...others.map(p => withNetGroove(p.look ?? {}, p.id))] : [mine, ...others.map(p => p.look ?? null)]) as (Record<string, string> | null)[]
+  }, [draft.look, others, babyKey, myRoles, grooveKey])
   const myName = meName ?? "Player 1"
   const netJoin = useRef({ name: myName, chickens: localCount, looks: myLooks, patio })
   netJoin.current = { name: myName, chickens: localCount, looks: myLooks, patio }

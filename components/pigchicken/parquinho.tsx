@@ -176,6 +176,7 @@ import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares }
 import { COUNT_REVEAL, bagHudBottom, bagHudSpot, basketHudSpot, drawEggCounter, drawHangingBag, drawHangingBasket, drawPikCounter, drawPikFlights, eggCounterWidth, inHudBox, newBagHud, newBasketHud, pikCounterWidth, stepBagHud, stepBasketHud, stepReveal } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
 import { templeDraw, pickupMarks, markHover, grabLabel, groupBindLabels, drawWorld } from "@/components/pigchicken/draw/world"
+import { sayGroove } from "@/lib/pigchicken/groove"
 import { chestMarks } from "@/components/pigchicken/draw/chests"
 import { seatMarks } from "@/components/pigchicken/draw/harp"
 import { FIXED_INSTRUMENTS, HARP_BOX, seatKeepsJump, seatSpot } from "@/lib/pigchicken/fixed-instruments"
@@ -1837,6 +1838,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           if (meleeLive) liveOn = true
         }
       }
+      const chorusSpeed = (id: string) => combat.groove(id).chorus ? getChickenConfig().params.grooveSpeed : 1
       const muzzleAt = (a: number) => armed ? engine.heldPoint(a, d.muzzleX, d.muzzleY) : origin
       const throwDown = (act.throw || mouseBtn.throw) && engine.canThrow()
       engine.setGame({
@@ -1845,7 +1847,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         throwHeld: !wh.open && throwDown && armed && !combat.throwVoid,
         aimFace: aimFacing(aim, { x: st.x, y: st.y + CHICKEN_SHOULDER.y * st.scale }, st.scale),
         lookAngle: aim.source === 'rightStick' || aim.source === 'leftStick' || aim.source === 'touch' || aim.source === 'keys' ? aim.angle : null,
-        ...effectGame(combat.effect, d.weight, combat.effects),
+        ...effectGame(combat.effect, d.weight * chorusSpeed("p1"), combat.effects),
       })
 
       // ---------- combat (world coordinates) ----------
@@ -1940,6 +1942,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // Register every local player before the shared projectile update, including its owner.
       // (id: the local player each one is, for what their souls flying free do to them; the chicks have none)
       const playerOf = new Map([[engine, "p1"] as const, ...Array.from(extras?.current?.entries() ?? [], ([id, e]) => [e, id] as const)])
+      // each one's barra de música (lib/pigchicken/groove.ts), over her head
+      {
+        const gp = getChickenConfig().params
+        combat.setGrooveRules({ hit: gp.grooveHit, rebate: gp.grooveRebate, cancel: gp.grooveCancel, play: gp.groovePlay, time: gp.grooveTime, speed: gp.grooveSpeed })
+        playerOf.forEach((id, e) => { const g = combat.groove(id); e.setGroove(g.bar, g.chorus); sayGroove(id, g) })
+      }
       // a zombie biting this browser's chicken takes some of her health
       combat.setHurt((amount, fromX) => engine.hurt(amount, fromX - camX))
       // the players' shots, blows and throws hurt each other in this Pátio (Configurações do Pátio)
@@ -2272,7 +2280,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         scalePlaying.set(id, xin.fire || xin.melee)
         if (xin.variation) ammoWake.set(id, true)
         { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat(id); const ps = at || cs || ts ? null : playgroundPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
-        eng.setGame({ throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && eng.canThrow() && !!combat.held && !combat.throwVoid, aimFace: xa.throw && eng.canThrow() && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys || botAim !== null ? angle : null, ...effectGame(combat.effect, xd.weight, combat.effects) })
+        eng.setGame({ speedMult: chorusSpeed(id), throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && eng.canThrow() && !!combat.held && !combat.throwVoid, aimFace: xa.throw && eng.canThrow() && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys || botAim !== null ? angle : null, ...effectGame(combat.effect, xd.weight, combat.effects) })
         const xsw = combat.swing
         eng.setPeck(combat.peck)
         eng.setSwing(rigSwing(xsw))
@@ -2490,7 +2498,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         // a song picked: the gong's strikes start it (on the next frame, through the stage)
         song: songPicked ? () => { templeSongAsked = true } : undefined, start: startCampaign, beats: events.filter(e => e.kind === "beat").map(e => e.n),
         fx: { burst: combat.burst, text: combat.addText },
-        hurt: dir => engine.impulse(dir * 420, -380),
+        hurt: dir => { engine.impulse(dir * 420, -380); combat.grooveHit("p1") },
         sound: e => templeSounds.push(e),
         parry: (x, y, r, color) => combat.parry(x, y, r, color),
       }

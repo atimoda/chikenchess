@@ -5,24 +5,16 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the current release lives here: edit the top entry. Older ones are rotated into changelog-archive.ts by npm run version:set.
 const RECENT = [
   {
-    version: '2.38.0',
-    date: '22/12/2026',
-    title: 'Subida das Ilhas, botões encadeados e capturas animadas',
+    version: '2.39.0',
+    date: '23/12/2026',
+    title: 'Barra de música e Refrão',
     groups: [
       { title: 'Pátio', items: [
-        'Subida das Ilhas: um Pátio novo, vertical, com oito botões em ilhas flutuantes. O primeiro chama 1 alien, o segundo 2, o terceiro já chama 10, algumas ilhas se ligam por fios de postes e torres, e o baú lendário do topo só abre depois da última horda.',
-        'Um botão ou um baú pode ficar trancado até uma missão com outro botão: apertar, vencer a horda, rebater notas ou anular notas. Um contador sobre ele acende um segmento a cada parte cumprida.',
-        'Os aliens de um botão podem atirar notas em você: escolha quantas por compasso no Editar do botão. Rebata com um golpe ou anule com a bicada. A que acerta tira um pouco de vida, e no filhote enche a barra de música.',
-        'O Pátio pode ter até 100 telas de largura (antes, 8). A altura continua sem limite. Os dois valores podem ser digitados.',
-      ] },
-      { title: 'Partida e Partitura', items: [
-        'A peça capturada sai da sua casa e encolhe até chegar ao lugar dela na fileira de capturas.',
-        'Selecionar pelo tabuleiro ou pelo nome marca a faixa com uma borda branca e liga a casa diretamente ao instrumento na Partitura.',
-        'Um clique no nome seleciona a peça, toca a amostra e liga a faixa se preciso. Outro clique desmarca. Um duplo clique silencia.',
-        'O alto-falante substitui o M na lista. Passe o mouse sobre ele para ouvir a amostra ou clique para ligar e desligar a faixa. O hover no nome mostra só a conexão.',
-      ] },
-      { title: 'ChckChss LAB', items: [
-        'O popup de abertura do ChckChss LAB agora tem um brilho em feixes azuis girando lentamente atrás do painel, inspirado no clarão do portal da seleção de personagem.',
+        'Todo boneco adulto tem uma barra de música, em qualquer Pátio. Ela sobe quando ele rebate ou anula notas e quando as notas que ele toca acertam inimigos. Desce quando uma nota ou uma mordida o acerta, e pode chegar a zero.',
+        'Enquanto há barra, as notas das hordas gastam só a barra. Em zero, passam a tirar vida.',
+        'Com a barra cheia começa o Refrão: por 10 segundos as notas que chegam perto voltam sozinhas para os inimigos e o boneco corre mais.',
+        'No online, a barra aparece também sobre os bonecos dos outros players.',
+        'No painel Personagem, o grupo Barra de música ajusta quanto ela sobe e desce, a duração do Refrão e a velocidade nele.',
       ] },
     ],
   },

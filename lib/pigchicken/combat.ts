@@ -42,7 +42,8 @@ import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type Net
 import { hordeBody, type HordeBody } from '../chicken/humanoid-horde'
 import { ALIEN_DEATH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
 import { resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
-import { createButtonChain, type ButtonNeed, type NeedBy, type Progress } from './button-chain'
+import { GROOVE_REACH, createGroove, type GrooveGain, type GrooveRules } from './groove'
+import { createButtonChain, type ButtonNeed, type Progress } from './button-chain'
 import { newTremolo, stepTremolo, type TremoloState } from './tremolo'
 import { aimVolume } from './aim-volume'
 import { arcAngle, assistPick, blendAngle, magnetSteer, type Magnet } from './aim-assist'
@@ -529,7 +530,8 @@ export function createCombat() {
   const chain = createButtonChain()
   const locked = (o: Gated) => !!o.need && !chain.done(o.need)
   // a note rebated or cancelled at (x, y) by a player here: one more for whatever waits for it, told right there
-  function countNote(by: NeedBy, x: number, y: number) {
+  function countNote(by: 'rebate' | 'cancel', x: number, y: number, player: string) {
+    grooveGain(player, by)
     for (const o of [...targets, ...chests]) {
       if (!o.need || !chain.note(o.need, by)) continue
       const p = chain.progress(o.need)
@@ -1374,12 +1376,57 @@ export function createCombat() {
     addText(x, y - 10, String(Math.round(damage)), '#ff8a7a')
     burst(x, y, 5, '#ff6b5b', 160, 2)
   }
-  // a horde's note reaches a player here: it takes a little of her life, without a push; a Filhote takes no harm, it
-  // fills her music bar
-  function hordeNoteHit(n: NoteShot, a: (typeof blastActors)[number] | undefined) {
+  // the barra de música of the players here (lib/pigchicken/groove.ts; a Filhote has its own)
+  const groove = createGroove()
+  const isBaby = (id: string) => babies.some(b => b.by === id)
+  function grooveGain(id: string | undefined, by: GrooveGain) {
+    const a = id ? blastActors.find(o => o.id === id) : undefined
+    if (!a || isBaby(id!) || !groove.gain(id!, by)) return
+    const x = (a.box.l + a.box.r) / 2
+    texts.push({ x, y: a.box.t - 50, text: tr('REFRÃO!'), life: 1.4, color: '#ffd166', size: 30 })
+    burst(x, (a.box.t + a.box.b) / 2, 34, '#ffd166', 320, 4)
+    playNotes(music.chord(true).map((midi, i) => ({ midi: midi + 12, at: i * 0.07, dur: 0.6, vel: 0.6 })), 'bells')
+  }
+  // in the Refrão, a note near her goes back by itself, to the nearest enemy (or the way it came), right on time
+  function chorusRebate(n: NoteShot) {
+    const a = blastActors.find(o => !!o.id && !shotRooms.has(o.id) && !isBaby(o.id) && groove.of(o.id).chorus && Math.hypot((o.box.l + o.box.r) / 2 - n.x, (o.box.t + o.box.b) / 2 - n.y) < GROOVE_REACH)
+    if (!a) return
+    let to: Target | null = null, best = Infinity
+    for (const t of targets) {
+      if ((t.kind !== 'alien' && t.kind !== 'zombie') || t.deadT > 0 || t.state === 'converted') continue
+      const d = Math.hypot(t.x - n.x, t.y - t.h / 2 - n.y)
+      if (d < best) { best = d; to = t }
+    }
+    const dir = to ? Math.atan2(to.y - to.h / 2 - n.y, to.x - n.x) : Math.atan2(-n.vy, -n.vx), speed = Math.max(REBATE_SPEED, Math.hypot(n.vx, n.vy) * 1.6)
+    const voice = n.timbre ?? 'bells', notes: NoteOut[] = [n.drum ? { midi: n.midi, at: 0, dur: 0.2, vel: 0.7, drum: n.drum } : { midi: n.midi, at: 0, dur: 0.4, vel: 0.7, voice }]
+    playNotes(notes, voice)
+    n.vx = Math.cos(dir) * speed; n.vy = Math.sin(dir) * speed
+    n.state = 'rebated'; n.t = 0; n.grade = 'perfect'; n.voice = voice; n.bounces = 0; n.by = a.id; n.solo = true
+    burst(n.x, n.y, 12, n.color, 260, 3)
+    noteEvents.push({ kind: 'rebate', shot: n, grade: 'perfect', off: 0, player: a.id!, midi: n.midi, notes })
+    countNote('rebate', n.x, n.y, a.id!)
+  }
+  let chorusBeat = 0
+  // the Refrão runs out, with a ♪ over her on each half beat
+  function stepGroove(dt: number) {
+    groove.step(dt)
+    const beat = Math.floor(music.beat * 2)
+    if (beat === chorusBeat) return
+    chorusBeat = beat
+    for (const a of blastActors) if (a.id && groove.of(a.id).chorus && !isBaby(a.id)) {
+      const chord = music.chord(true), midi = chord[((beat % chord.length) + chord.length) % chord.length]
+      texts.push({ x: rand(a.box.l, a.box.r), y: a.box.t - 10, text: NOTE_SYMBOLS[((beat % NOTE_SYMBOLS.length) + NOTE_SYMBOLS.length) % NOTE_SYMBOLS.length], life: 0.9, color: DEGREE_COLORS[music.degreeOf(midi) % DEGREE_COLORS.length], size: 20 })
+    }
+  }
+  // an enemy's note reaches a player here: it takes from her barra de música; with none left, a horde's takes a little
+  // of her life (without a push). A horde's note fills the bar of a Filhote instead
+  function noteHit(n: NoteShot, a: (typeof blastActors)[number] | undefined) {
     if (!a) return
     const baby = babies.find(b => b.by === a.id)
-    if (baby) { baby.fill(); burst(n.x, n.y, 8, n.color, 160, 3); return }
+    if (baby) { if (n.source === 'horde') { baby.fill(); burst(n.x, n.y, 8, n.color, 160, 3) } return }
+    const took = groove.hit(a.id!)
+    if (took === 'bar') { addText(n.x, n.y - 10, '-♪', '#c79bff'); return }
+    if (took === 'chorus' || n.source !== 'horde') return
     a.hurt?.(HORDE_NOTE_DAMAGE, n.x - n.vx)
     addText(n.x, n.y - 10, `-${HORDE_NOTE_DAMAGE}`, '#ff8a7a')
   }
@@ -3242,7 +3289,10 @@ export function createCombat() {
             if (b.hits.size > b.pierce) { b.x = x; b.y = y; burst(x, y, 4, b.note ? b.note.color : '#ffd166', 120, 2); return true }
             break
           }
-          if (b.note) harmonize(t, b.damage, Math.sign(b.vx) * 40, x, y, b.note, items[b.item].stun, b.item)
+          if (b.note) {
+            harmonize(t, b.damage, Math.sign(b.vx) * 40, x, y, b.note, items[b.item].stun, b.item)
+            if (t.kind === 'alien' || t.kind === 'zombie') grooveGain(b.by, 'play')
+          }
           else hitTarget(t, b.damage, Math.sign(b.vx) * 40, x, y, weaponClass(b.item))
           b.hits.add(t.id)
           if (b.hits.size > b.pierce) return true
@@ -3861,7 +3911,7 @@ export function createCombat() {
       n.color = DEGREE_COLORS[music.degreeOf(main) % DEGREE_COLORS.length]
       burst(n.x, n.y, grade === 'perfect' ? 12 : 6, n.color, grade === 'perfect' ? 260 : 160, 3)
       noteEvents.push({ kind: 'rebate', shot: n, grade, off, player: active, midi: main, notes })
-      countNote('rebate', n.x, n.y)
+      countNote('rebate', n.x, n.y, active)
     }
   }
 
@@ -3933,16 +3983,17 @@ export function createCombat() {
       if (n.state === 'rebated') magnetize(n, dt)
       n.t += dt; n.x += n.vx * dt; n.y += n.vy * dt
       if (n.state === 'incoming') {
-        if (parryAt(n.x, n.y, n.size, n.color)) { noteEvents.push({ kind: 'parry', shot: n, player: parriedBy }); countNote('cancel', n.x, n.y); noteShots.splice(i, 1); continue }
+        if (parryAt(n.x, n.y, n.size, n.color)) { noteEvents.push({ kind: 'parry', shot: n, player: parriedBy }); countNote('cancel', n.x, n.y, parriedBy); noteShots.splice(i, 1); continue }
         // the Filhote's piu cancels it too, like the peck (the piu's note stops there)
         const pi = bullets.findIndex(b => b.item === 'piu' && Math.hypot(b.x - n.x, b.y - n.y) < b.size + n.size + 6)
         if (pi >= 0) {
           puffs.push({ x: n.x, y: n.y, t: 0, life: PUFF_LIFE, seed: Math.random(), color: n.color }); sound('puff', null)
           noteEvents.push({ kind: 'parry', shot: n, player: bullets[pi].by ?? '' })
-          countNote('cancel', n.x, n.y)
+          countNote('cancel', n.x, n.y, bullets[pi].by ?? '')
           bullets.splice(pi, 1); noteShots.splice(i, 1); continue
         }
       }
+      if (n.state === 'incoming') chorusRebate(n)
       if (n.state === 'incoming' || n.state === 'missed') {
         const intersects = (box: BlastBox) => {
           if (Math.max(px, n.x) + n.size < box.l || Math.min(px, n.x) - n.size > box.r ||
@@ -3957,7 +4008,7 @@ export function createCombat() {
         if (blastActors.some(a => !!a.id && !shotRooms.has(a.id) && intersects(a.box)) || noteRemoteBoxes.some(intersects)) {
           if (n.state === 'incoming') noteEvents.push({ kind: 'miss', shot: n })
           noteEvents.push({ kind: 'damage', shot: n })
-          if (n.source === 'horde') hordeNoteHit(n, blastActors.find(a => !!a.id && !shotRooms.has(a.id) && intersects(a.box)))
+          noteHit(n, blastActors.find(a => !!a.id && !shotRooms.has(a.id) && intersects(a.box)))
           burst(n.x, n.y, 6, '#9aa0a8', 120, 2); noteShots.splice(i, 1); continue
         }
         if (n.state === 'missed') { if (n.t > 0.6) noteShots.splice(i, 1); continue }
@@ -4018,13 +4069,13 @@ export function createCombat() {
     for (const a of noteShots) {
       if (gone.has(a) || !sticks(a)) continue
       for (const b of noteShots) {
-        if (b === a || gone.has(b) || !stickable(b)) continue
+        if (b === a || gone.has(b) || !stickable(b) || a.solo || b.solo) continue
         // (two notes a blow sent off together fly side by side: they are not meeting)
         if (a.state === 'rebated' && b.state === 'rebated' && Math.hypot(a.vx - b.vx, a.vy - b.vy) < 80) continue
         if (!touches(a, a.x - a.vx * dt, a.y - a.vy * dt, b)) continue
         const keep = fuseKeeps(a, b), other = keep === a ? b : a
         const player = a.by ?? b.by ?? ''
-        for (const o of [a, b]) if (o.state === 'incoming') { noteEvents.push({ kind: 'parry', shot: o, player }); countNote('cancel', o.x, o.y) }
+        for (const o of [a, b]) if (o.state === 'incoming') { noteEvents.push({ kind: 'parry', shot: o, player }); countNote('cancel', o.x, o.y, player) }
         fuseInto(keep, other); keep.by = player
         gone.add(other)
         noteEvents.push({ kind: 'fuse', shot: other, into: keep })
@@ -4046,7 +4097,7 @@ export function createCombat() {
     noteShots.splice(i, 1)
     if (n.state === 'incoming') {
       noteEvents.push({ kind: 'parry', shot: n, player }, { kind: 'pop', shot: n, player, notes: [] })
-      countNote('cancel', n.x, n.y)
+      countNote('cancel', n.x, n.y, player)
       puffs.push({ x: n.x, y: n.y, t: 0, life: PUFF_LIFE, seed: Math.random(), color: n.color })
       sound('puff', null)
       return
@@ -4583,14 +4634,18 @@ export function createCombat() {
     onBite: (t, at) => {
       const px = at?.x ?? playerX, py = at?.y ?? playerY
       // the bitten one is this browser's chicken: it counts here
-      if (px === playerX && py === playerY) { kills.bites++; hurtSelf?.(ZOMBIE_BITE, t.x) }
+      if (px === playerX && py === playerY) { kills.bites++; if (!isBaby('p1')) groove.hit('p1'); hurtSelf?.(ZOMBIE_BITE, t.x) }
       addText(px, py - 150, tr('mordida!'), '#ff6b5b'); burst(px + (t.face > 0 ? -20 : 20), py - 80, 10, '#ff6b5b', 200, 3); sound('bite', null)
     },
   })
 
   return {
     setNoteRemoteBoxes(boxes: BlastBox[]) { noteRemoteBoxes = boxes },
-    setBlastActors(actors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void }[]) { blastActors = actors },
+    setBlastActors(actors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; hurt?: (damage: number, fromX: number) => void }[]) { blastActors = actors },
+    /** The barra de música of a player here, and what fills and empties it (Personagem → Barra de música). */
+    groove: (id: string) => groove.of(id),
+    grooveHit(id: string) { if (!isBaby(id)) groove.hit(id) },
+    setGrooveRules(r: GrooveRules) { groove.rules = r },
     /** What damage to this browser's own player does (its health, lib/chicken/engine.ts): a zombie's bite. */
     setHurt(fn: ((amount: number, fromX: number) => void) | null) { hurtSelf = fn },
     // Configurações do Pátio → Dano entre jogadores
@@ -6118,6 +6173,7 @@ export function createCombat() {
       }
       if (chain.waiting) chain.step(id => targets.reduce((n, t) => n + (t.wave === id && t.deadT <= 0 && t.state !== 'dead' && t.state !== 'converted' ? 1 : 0), 0))
       hordeNotes()
+      stepGroove(dt)
       // the undead: fall, lie, get up and wander, fly as birds (and whistle), leave once the music ends
       targets.push(...pendingUndead.splice(0))
       for (let i = targets.length - 1; i >= 0; i--) {

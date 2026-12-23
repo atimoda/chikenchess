@@ -43,6 +43,7 @@ Não incluídos em `test:pigchicken` / `test:online`:
 | `reactions.cases.cjs` | Cheque, eventos, regras globais/overrides e prioridade de harmonia |
 | `transport.cases.cjs` | Mixer por equipe, fine pitch, BPM/compasso, rampas e filas |
 | `meter.cases.cjs` | Onze compassos, BPM, agrupamentos e kits rítmicos |
+| `pigchicken-groove.cases.cjs` | Barra de música: ganhos, perdas, Refrão e online |
 | `pigchicken-button-chain.cases.cjs` | Botões encadeados, vitória da horda, notas da horda e a fase Subida das Ilhas |
 | `editor.cases.cjs` | Duração, atribuições, progressões, Euclid, arpejador, slides e pan |
 | `sound-design.cases.cjs` | Filtro/LFO/vibrato, FM/supersaw, delay, sidechain e fills/rolls |
