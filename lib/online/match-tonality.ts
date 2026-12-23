@@ -13,3 +13,8 @@ export function contextTonalities(): Record<string, TeamTonality> {
   table.default = table[cities[0].id];
   return table;
 }
+
+/** The section ids of each city's arrangement, which a match's pieces must follow. Also resolved at build time. */
+export function contextSections(): Record<string, string[]> {
+  return Object.fromEntries(cities.map(({ id }) => [id, defaultCityKit(id)!.arrangement.sections.map(section => section.id)]));
+}
