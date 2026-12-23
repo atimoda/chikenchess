@@ -126,7 +126,9 @@ test('item defaults: the file validates, feeds DEFAULT_ITEMS and round-trips wha
   assert.equal(entry.path, 'data/pigchicken/default-items.json')
   const file = JSON.parse(fs.readFileSync(path.join(__dirname, '..', entry.path), 'utf8'))
   validateAdminValue(entry, file)
-  assert.deepEqual(items.itemsDefaultsFile(items.DEFAULT_ITEMS), file)
+  // the file may lack items and fields added to the code after the last Salvar no game: what it has is what the game uses
+  const full = items.itemsDefaultsFile(items.DEFAULT_ITEMS)
+  for (const [id, fields] of Object.entries(file)) for (const [key, value] of Object.entries(fields)) assert.deepEqual(full[id][key], value, `${id}.${key}`)
   const edited = structuredClone(items.DEFAULT_ITEMS); edited.pistol.rate = 7; edited.flute.arp = 'up'
   validateAdminValue(entry, items.itemsDefaultsFile(edited))
   assert.throws(() => validateAdminValue(entry, { ...file, pistol: { ...file.pistol, rate: 999 } }))

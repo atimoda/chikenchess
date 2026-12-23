@@ -463,3 +463,45 @@ test('the cesto: its eggs one by one, then slowly more; its art: open wires, no 
   assert.equal(P.addEggs(q, P.EGGS_MAX), P.EGGS_MAX - 2)
   assert.equal(P.addEggs(q, 1), 0)
 })
+
+test('bills that joined a placed pile stay through other edits; a new value of the pile still counts at once', () => {
+  const c = createCombat(), s = createLayoutSync(c), el = L.createElement('loose', 400, 900, { item: 'piks', piks: 50 })
+  s.sync([el], 1); c.pickups[0].owned.ammo += 30
+  s.sync([el, L.createElement('platform', 900, 700)], 1); assert.equal(c.pickups[0].owned.ammo, 80)
+  s.sync([{ ...el, params: { ...el.params, piks: 200 } }], 1); assert.equal(c.pickups[0].owned.ammo, 200)
+})
+
+test('a Vuvuzela keeps its Desafinação de fábrica over the network and into another Pátio', () => {
+  const o = N.ownedIn(JSON.parse(JSON.stringify(N.ownedOut({ item: 'vuvuzela', ammo: 3, durability: 5, tune: -0.4321 }))), I.DEFAULT_ITEMS, () => 1)
+  assert.equal(o.tune, -0.432)
+  assert.equal(N.ownedIn({ i: 'vuvuzela', a: 1, d: 1, t: 9 }, I.DEFAULT_ITEMS, () => 1).tune, 1)
+  const a = createCombat(), b = createCombat()
+  a.importCarry({ p1: { inv: [{ item: 'vuvuzela', ammo: 3, durability: 5, tune: 0.25 }], cur: 0, cages: [], loose: [] } })
+  a.use('p1'); b.importCarry(a.exportCarry()); b.use('p1')
+  assert.equal(b.inventory[0].tune, 0.25)
+})
+
+test('two tabs of the game share one wallet and one list of what was bought', t => {
+  const kept = new Map(), before = globalThis.window
+  const localStorage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: k => kept.delete(k) }
+  const page = new EventTarget(); globalThis.window = Object.assign(page, { localStorage })
+  t.after(() => { if (before === undefined) delete globalThis.window; else globalThis.window = before })
+  // each tab has its own copy of the modules
+  const at = require.resolve('./helpers/music.cjs')
+  const tab = () => { delete require.cache[at]; const load = require(at).loadTs; return { ...load('lib/chicken/piks-wallet.ts'), ...load('lib/chicken/skin-shop.ts') } }
+  const a = tab(), b = tab()
+  let told = 0
+  const off = b.subscribeWallet(() => { told++ })
+  a.depositPiks(1000)
+  assert.equal(a.getWallet(), 1000)
+  page.dispatchEvent(Object.assign(new Event('storage'), { key: 'chickenchess:piks-wallet:v1' }))
+  assert.equal(b.getWallet(), 1000); assert.equal(told, 1)
+  assert.equal(a.spendPiks(900), true)
+  assert.equal(b.spendPiks(900), false, 'already spent in the other tab')
+  assert.equal(b.depositPiks(10), 10); assert.equal(kept.get('chickenchess:piks-wallet:v1'), '110')
+  a.getBought(); b.getBought()
+  a.buySkins(['torso:sedosa']); b.buySkins(['tail:onagadori'])
+  assert.deepEqual([...b.getBought()].sort(), ['tail:onagadori', 'torso:sedosa'])
+  assert.equal(JSON.parse(kept.get('chickenchess:chicken-vest-bought:v1')).length, 2)
+  off()
+})

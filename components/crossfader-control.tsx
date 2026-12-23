@@ -75,7 +75,7 @@ export function CrossfaderControl({
   }, [isOn])
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!isOn) return
+    if (!isOn || event.button !== 0) return
     isDraggingRef.current = true
     setIsDragging(true)
     const onThumb = !!(event.target instanceof Element && event.target.closest('[data-slot="slider-thumb"]'))
@@ -235,8 +235,8 @@ export function CrossfaderControl({
         max={1}
         step={0.01}
         onValueChange={([value]) => {
-          thumbMovedRef.current = true
-          if (!isThumbDragging) setIsThumbDragging(true)
+          // A press on the thumb is a click until it moves past the threshold; a shaky one does not move the slider.
+          if (thumbPointerDownRef.current && !thumbMovedRef.current) return
           const pos = isVertical ? -value : value
           onCrossfaderChange(Math.abs(pos) < 0.04 ? 0 : pos)
         }}

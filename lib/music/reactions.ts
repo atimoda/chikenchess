@@ -326,21 +326,18 @@ export function applyReactions(base:MusicSnapshot, config:Reactions, context:Rea
         }
       }
       else if(SCALE_ACTIONS.has(action.type)&&(action.type!=='transpose'||(color==='both'&&filter==='all'))){
-        const step=scaleStep(result.scale,action,seed)
+        const shared=scaleStep(result.scale,action,seed)
+        // Each side's own key/scale (a player changed it during the match) answers the same event by itself: a change
+        // that does not fit the shared scale, or one side's, still reaches the side it fits.
+        const sides=result.teamScales&&{w:scaleStep(result.teamScales.w,action,seed),b:scaleStep(result.teamScales.b,action,seed)}
+        const step=!sides?shared:sides.w.skipped?sides.b:sides.w
         if(step.skipped){descriptions.push(step.skipped==='relative'?t('Relative skipped: needs a major or natural minor scale.'):t('{trigger} → scale change skipped: {reason}.',{trigger:t(TRIGGERS[rule.trigger]),reason:step.skipped}));continue}
-        result.scale=step.scale
-        // Each side's own key/scale (a player changed it during the match) follows the same event.
-        if(result.teamScales){
-          const teams={...result.teamScales}
-          for(const side of ['w','b'] as const){
-            const own=scaleStep(teams[side],action,seed)
-            if(own.skipped)continue
-            teams[side]=own.scale
-            keepRegister(own.octaves,result.pieces.filter(p=>p.color===side).map(p=>p.id))
-          }
-          result.teamScales=teams
+        if(!shared.skipped)result.scale=shared.scale
+        if(sides){
+          result.teamScales={w:sides.w.scale,b:sides.b.scale}
+          for(const side of ['w','b'] as const)if(!sides[side].skipped)keepRegister(sides[side].octaves,result.pieces.filter(p=>p.color===side).map(p=>p.id))
         } else keepRegister(step.octaves,action.type==='transpose'?ids:result.pieces.map(p=>p.id))
-        if(action.type==='scaleShift'){const found=identifyPitchCollection(result.scale);descriptions.push(t('{trigger} → {shift}: {root} {scale}',{trigger:t(TRIGGERS[rule.trigger]),shift:shiftName(step.applied??'relative'),root:found.root,scale:found.scale?t(SCALE_LABELS[found.scale]):found.label}));continue}
+        if(action.type==='scaleShift'){const found=identifyPitchCollection(step.scale);descriptions.push(t('{trigger} → {shift}: {root} {scale}',{trigger:t(TRIGGERS[rule.trigger]),shift:shiftName(step.applied??'relative'),root:found.root,scale:found.scale?t(SCALE_LABELS[found.scale]):found.label}));continue}
       }
       else for(const id of ids){
         const piece=result.pieces.find(p=>p.id===id)!, inst=result.instruments[id]

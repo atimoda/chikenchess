@@ -2,7 +2,7 @@
 
 Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md). O céu parado (hora, sol, nuvens, neve) fica em [sky-and-power.md](sky-and-power.md); os raios das armas elétricas, em [lightning.md](lightning.md).
 
-## Onde e quando (22/12, v2.38.0)
+## Onde e quando (23/12, v2.38.0)
 
 - **Painel:** Configurações do Pátio (botão Sol) → **Tempo e clima**, para quem pode editar o Pátio. Salvo em `settings.weather`, em todos os modos do Pátio, e no arquivo de padrões do jogo ("Salvar no game"); entra no Reverter para o padrão. Tudo vem desligado: um Pátio salvo antes continua igual.
 - **Tempo correndo** (desligado por padrão) e **Duração de 1 dia** (1 a 120 min, padrão 15): a hora do céu segue o relógio e as cores seguem a hora, mesmo que o céu salvo tenha cores próprias. A hora salva não muda. O cenário é repintado a cada ~8 s (~15 s na qualidade Baixa), ou antes em dias curtos, para a luz nunca pular mais de meia hora.

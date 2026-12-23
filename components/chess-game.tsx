@@ -359,6 +359,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
  
   const gameRef = useRef(game)
   const rewardedCheckmateFenRef = useRef<string | null>(null)
+  const settledDrawFenRef = useRef<string | null>(null)
   const evaluationQueueRef = useRef<ChessEvaluationQueue | null>(null)
   const poweredAnalysisSequenceRef = useRef(0)
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -625,14 +626,14 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   }, [music.replaceTeamKit])
   useEffect(() => { if (!tabVisible) music.endAudition() }, [tabVisible, music.endAudition])
   // Before the first move the header's key/scale is both kits' (free); from then on each side has its own, and the
-  // player pays golden eggs to move theirs (lib/music/tonality-cost.ts). A new game returns both to the shared one.
-  const tonalityStarted = moveHistory.length > 0
+  // player pays golden eggs to move theirs (lib/music/tonality-cost.ts). A paid key stays, even after a Mulligan back to
+  // the first move; another match returns both to the shared one.
+  const tonalityStarted = moveHistory.length > 0 || music.hasTeamTonality
   const { setTeamTonality } = music
   useEffect(() => {
-    if (tonalityStarted) return
     setTeamTonality('w', null)
     setTeamTonality('b', null)
-  }, [tonalityStarted, setTeamTonality])
+  }, [city.id, setTeamTonality])
   const playerKitPanelRef = useRef<HTMLDivElement>(null)
   // the header follows the top side's own key/scale (campaign: the bot; not over the Pátio or at the hotseat table)
   const splitTonality = tonalityStarted && !embed
@@ -1321,7 +1322,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     }
 
     // The same final position reached again (Undo and replay) is one more ending in the log.
-    if (!game.isGameOver()) loggedGameOverFenRef.current = null
+    if (!game.isGameOver()) { loggedGameOverFenRef.current = null; settledDrawFenRef.current = null }
     else if (loggedGameOverFenRef.current !== game.fen()) {
       loggedGameOverFenRef.current = game.fen()
       logMatch({ t: 'gameOver', result: game.isCheckmate() ? `checkmate by ${game.turn() === 'w' ? 'b' : 'w'}` : 'draw', ply: game.history().length, fen: game.fen() })
@@ -1372,9 +1373,13 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
       setGameStatus(msg("DRAW!"))
       setIsPlaying(false)
       deactivatePlaybackWidgets()
-      playDrawKalimba()
-      if (embed) { embed.onResult('draw'); payEmbedEggs(null) }
-      else settleCityVictory(true)
+      // once per ending: over the Pátio this effect runs again whenever the table's volume or acts change
+      if (settledDrawFenRef.current !== game.fen()) {
+        settledDrawFenRef.current = game.fen()
+        playDrawKalimba()
+        if (embed) { embed.onResult('draw'); payEmbedEggs(null) }
+        else settleCityVictory(true)
+      }
     } else if (game.isCheck() && (game.turn() === "w" || hotseat || watching)) {
       setGameStatus(msg("CHECK!"))
     } else if (hotseat || watching) {

@@ -358,7 +358,7 @@ test('room switching replaces the old host, clears readiness and refreshes both 
   await rpc(ids[4],'online_room',['leave',old.code])
   await rpc(ids[2],'online_room',['leave',target.code]); await rpc(ids[3],'online_room',['leave',target.code])
 })
-test('creating a room closes the previous lobby and clears the remaining participant readiness',async()=>{
+test('creating a room only leaves the previous lobby, which stays open with a new host until it is empty',async()=>{
   const old=await rpc(ids[2],'online_room',['create',null,true,'dusseldorf'])
   await rpc(ids[4],'online_room',['join',old.code])
   await rpc(ids[2],'online_room',['ready',old.code])
@@ -366,12 +366,11 @@ test('creating a room closes the previous lobby and clears the remaining partici
   assert.notEqual(next.id,old.id)
   assert.equal(next.members.length,1)
   assert.equal((await rpc(ids[2],'online_room',['get'])).id,next.id)
-  assert.equal((await rpc(ids[2],'online_room',['get',old.code])).status,'closed')
-  const closed=await rpc(ids[4],'online_room',['get',old.code])
-  assert.equal(closed.status,'closed')
-  assert.deepEqual(closed.members.map(member=>[member.user_id,member.ready]),[[ids[4],false]])
+  const kept=await rpc(ids[4],'online_room',['get',old.code])
+  assert.equal(kept.status,'open'); assert.equal(kept.host_id,ids[4])
+  assert.deepEqual(kept.members.map(member=>[member.user_id,member.ready]),[[ids[4],false]])
   const directory=await rpc(ids[4],'online_rooms')
-  assert.equal(directory.some(entry=>entry.code===old.code),false)
+  assert.equal(directory.find(entry=>entry.code===old.code).players,1)
   assert.equal(directory.some(entry=>entry.code===next.code),true)
   await rpc(ids[4],'online_room',['leave',old.code])
   assert.equal((await rpc(ids[2],'online_room',['get',old.code])).status,'closed')
@@ -496,7 +495,7 @@ test('friend requests require recipient acceptance; inverse send is not automati
   assert.equal((await asUser(ids[3],'select * from public.online_social_updates')).rows.length,1)
   await assert.rejects(rpc(ids[2],'online_friends',['request',profiles[2].code]),/SELF_REQUEST/)
 })
-test('invite e-mail: seen invites and recent e-mails are not claimed; a new invite clears seen; private lobbies do not expire',async()=>{
+test('invite e-mail: seen invites and recent e-mails are not claimed; a new invite clears seen; private lobbies last 7 idle days',async()=>{
   const id=(await rpc(ids[2],'online_friends',['request',profiles[3].code]))[0].id
   await rpc(ids[3],'online_friends',['accept',null,id])
   const sent=await rpc(ids[2],'online_invite',['send',ids[3],'room',null,'ABC123'],'$1,$2,$3,$4::uuid,$5')
@@ -516,7 +515,7 @@ test('invite e-mail: seen invites and recent e-mails are not claimed; a new invi
   assert.equal(claim.room,'ABC123'); assert.equal(claim.sender_name,'Chicken 2')
   assert.equal(await service('online_claim_invite_email',[ids[2],ids[3],again.created_at]),null)
   await rpc(ids[2],'online_friends',['remove',null,id])
-  // a private lobby stays open past 30 idle minutes; a public one closes
+  // a private lobby stays open past 30 idle minutes, until 7 idle days; a public one closes
   const priv=await rpc(randomRoomIds[1],'online_room',['create',null,false,'dusseldorf'])
   const pub=await rpc(randomRoomIds[2],'online_room',['create',null,true,'dusseldorf'])
   await admin("update public.online_rooms set updated_at=clock_timestamp()-interval '2 hours' where id in ($1,$2)",[priv.id,pub.id])
@@ -524,7 +523,10 @@ test('invite e-mail: seen invites and recent e-mails are not claimed; a new invi
   await rpc(ids[4],'online_rooms')
   assert.equal((await rpc(randomRoomIds[1],'online_room',['get',priv.code])).status,'open')
   assert.equal((await rpc(randomRoomIds[2],'online_room',['get',pub.code])).status,'closed')
-  await rpc(randomRoomIds[1],'online_room',['leave',priv.code])
+  await admin("update public.online_rooms set updated_at=clock_timestamp()-interval '8 days' where id=$1",[priv.id])
+  await admin("update online_private.maintenance_runs set ran_at=clock_timestamp()-interval '2 minutes'")
+  await rpc(ids[4],'online_rooms')
+  assert.equal((await rpc(randomRoomIds[1],'online_room',['get',priv.code])).status,'closed')
 })
 test('transfer retains selected save without summing, migrates social relations and retires source once',async()=>{
   const targetBefore=await rpc(ids[4],'online_profile')
@@ -1146,6 +1148,8 @@ test('patio: an admin features a Pátio for everyone; the example Pátios become
   // the historic migration looked the admin up by the old code, pointed here at the current one (000000001)
   await admin("update public.online_profiles set code='999999999' where code='000000001'")
   await admin("update public.online_profiles set code='000000001' where id=$1",[owner])
+  // the newer example migrations, already run, made these two: here they start without them
+  await admin("delete from online_private.patio_lobbies where name in ('Pôr do sol com torres','Vales e ilhas no céu')")
   await admin("insert into online_private.patio_lobbies (id,name,layout,creator_id) values ('b6000000-0000-4000-8000-000000000006','Vales e ilhas no céu','{\"elements\":[1]}'::jsonb,$1)",[other])
   await db.exec('reset role'); await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/202611120002_example_patios.sql'),'utf8').replaceAll('7B23E26B10944F18','000000001'))
   const ex=(await admin("select id,name,creator_id,godparent_id,saved_by,featured,layout from online_private.patio_lobbies where name in ('Pôr do sol com torres','Vales e ilhas no céu') order by name")).rows
@@ -1153,4 +1157,42 @@ test('patio: an admin features a Pátio for everyone; the example Pátios become
   for(const r of ex){ assert.equal(r.creator_id,owner); assert.equal(r.godparent_id,owner); assert.equal(r.saved_by,owner); assert.equal(r.featured,true) }
   assert.deepEqual(ex.find(r=>r.name==='Vales e ilhas no céu').layout,{elements:[1]})
   assert.ok(ex.find(r=>r.name==='Pôr do sol com torres').layout.elements.length>10)
+})
+
+test('an observer leaves without closing the lobby: opening their own, or after the match ended',async()=>{
+  const [host,guest,observer]=await freshOnlinePlayers(3)
+  const lobby=await rpc(host,'online_room',['create',null,true,'nyc'])
+  await rpc(guest,'online_room',['join',lobby.code]); await rpc(observer,'online_room',['join',lobby.code])
+  await rpc(host,'online_room',['ready',lobby.code])
+  await rpc(observer,'online_room',['create',null,true,'nyc'])
+  const kept=await rpc(host,'online_room',['get',lobby.code])
+  assert.equal(kept.status,'open'); assert.equal(kept.members.length,2)
+  assert.equal(kept.members.find(member=>member.user_id===host).ready,true)
+  await rpc(observer,'online_room',['join',lobby.code])
+  const playing=await rpc(guest,'online_room',['ready',lobby.code])
+  const started=await rpc(host,'get_online_match',[playing.match_id])
+  await service('online_commit_match',[started.id,host,randomUUID(),0,{...started.state,result:{winner:'w',reason:'resign'}},{kind:'resign'}])
+  await rpc(observer,'online_room',['leave',lobby.code])
+  assert.equal((await rpc(host,'online_room',['get',lobby.code])).status,'playing')
+  await rpc(guest,'online_room',['leave',lobby.code])
+  assert.equal((await rpc(host,'online_room',['get',lobby.code])).status,'closed')
+  // a player who opens another lobby only leaves the one they were in
+  const second=await rpc(host,'online_room',['create',null,true,'nyc'])
+  await rpc(guest,'online_room',['join',second.code]); await rpc(guest,'online_room',['create',null,true,'nyc'])
+  const remaining=await rpc(host,'online_room',['get',second.code])
+  assert.equal(remaining.status,'open'); assert.deepEqual(remaining.members.map(member=>member.user_id),[host])
+})
+
+test('a visitor with an open bot match keeps it, and its lobby, in the account they sign in to',async()=>{
+  const [visitor,account,rival,other]=await freshOnlinePlayers(4)
+  const lobby=await rpc(visitor,'online_room',['create',null,false,'nyc'])
+  await assert.rejects(service('online_transfer_profile',[visitor,account,'target']),/ACTIVE_ROOM/)
+  await rpc(visitor,'online_room_manage',[lobby.code,'insert-bot'])
+  const playing=await rpc(visitor,'online_room',['ready',lobby.code])
+  await service('online_transfer_profile',[visitor,account,'target'])
+  assert.ok((await rpc(account,'online_running_games')).some(game=>game.id===playing.match_id))
+  const room=await rpc(account,'online_room',['get',lobby.code])
+  assert.equal(room.host_id,account); assert.deepEqual(room.members.map(member=>member.user_id),[account])
+  await startOnlineMatch([rival,other])
+  await assert.rejects(service('online_transfer_profile',[rival,account,'target']),/ACTIVE_MATCH/)
 })

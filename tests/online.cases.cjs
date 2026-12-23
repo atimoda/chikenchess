@@ -22,6 +22,23 @@ test('the lobby bot can open as white or respond as black and advances the same 
   assert.deepEqual(next.actions.slice(0, -1), powered.actions)
 })
 
+test('the lobby bot varies its moves, answers the quick mate and takes a hanging queen', () => {
+  const reply = (moves, random) => {
+    let state = createMatchState()
+    for (const san of moves) {
+      const { from, to, promotion } = replayMatch(state).game.moves({ verbose: true }).find(m => m.san === san)
+      state = command(state, replayMatch(state).game.turn(), { kind: 'move', from, to, promotion })
+    }
+    return replayMatch(applyLobbyBotTurn(state, replayMatch(state).game.turn(), 0, random)).game
+  }
+  assert.notEqual(reply(['e4'], () => 0).history().at(-1), reply(['e4'], () => 0.99).history().at(-1))
+  for (const draw of [0, 0.5, 0.99]) {
+    const guarded = reply(['e4', 'Nc6', 'Qf3', 'Nf6', 'Bc4'], () => draw)
+    assert.ok(!guarded.moves().some(san => san.endsWith('#')), guarded.history().join(' '))
+    assert.equal(reply(['e4', 'Nf6', 'Qh5'], () => draw).history().at(-1), 'Nxh5')
+  }
+})
+
 test('Either player can change shared root, scale and harmony before the first move without changing the board or economy', () => {
   for (const turn of ['w']) {
     for (const actor of ['w', 'b']) {
@@ -61,6 +78,28 @@ test('After the first move each player pays golden eggs for their own key/scale;
   assert.equal(white.eggs.w, 0, "the price is measured against the other side's own key (G major)")
   assert.deepEqual(white.teamMusic, { b: { root: 'G', scale: 'Maior' }, w: { root: 'C#', scale: 'Maior' } })
   assert.equal(matchPosition(white), matchPosition(started))
+})
+test('the server prices a key against the host kit, whatever base the client sends', () => {
+  const table = loadTs('lib/online/match-tonality.ts').contextTonalities()
+  const { defaultCityKit } = loadTs('lib/music/city-kits.ts')
+  const { cities } = loadTs('lib/cities-data.ts')
+  for (const { id } of cities) assert.deepEqual(table[id], { root: defaultCityKit(id).root, scale: defaultCityKit(id).scale }, id)
+  assert.deepEqual(table.default, table[cities[0].id])
+  const started = move(createMatchState(), 'w', 'e2', 'e4')
+  started.eggs.b = 6
+  const forged = command(started, 'b', { kind: 'team-tonality', root: 'F#', scale: 'Maior', base: { root: 'B', scale: 'Maior' } }, 0, { root: 'C', scale: 'Maior' })
+  assert.equal(forged.eggs.b, 0)
+  assert.deepEqual(forged.boardMusic, { root: 'C', scale: 'Maior' })
+})
+test('a paid key stays after an Undo back to the first move, and the shared key stays closed', () => {
+  const base = { root: 'C', scale: 'Maior' }
+  let state = move(createMatchState(), 'w', 'e2', 'e4')
+  state.eggs.w = 3
+  state = command(state, 'w', { kind: 'team-tonality', root: 'G', scale: 'Maior', base })
+  state = command(state, 'w', { kind: 'undo' })
+  assert.equal(state.actions.length, 0)
+  assert.deepEqual(state.teamMusic, { w: { root: 'G', scale: 'Maior' } })
+  assert.throws(() => command(state, 'b', { kind: 'board-music', patch: { root: 'D' } }), /own key/)
 })
 test('Shared board music preserves active suggestions, powers, draw offers and Undo/Redo continuation', () => {
   let suggestions = createMatchState()

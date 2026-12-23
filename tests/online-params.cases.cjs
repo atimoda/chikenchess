@@ -4,6 +4,7 @@ const { loadTs } = require('./helpers/music.cjs')
 const { defaultCityKit } = loadTs('lib/music/city-kits.ts')
 const { combineOnlineKits } = loadTs('lib/music/online-kit.ts')
 const { parsePieceParams } = loadTs('lib/online/piece-params.ts')
+const sections = loadTs('lib/online/match-tonality.ts').contextSections()
 
 function params() {
   const white = defaultCityKit('dusseldorf')
@@ -16,7 +17,7 @@ function params() {
 test('remote team params accept MIDI remapped to the common context without rewriting it', () => {
   const source = params()
   const original = structuredClone(source)
-  const parsed = parsePieceParams(source, 'dusseldorf')
+  const parsed = parsePieceParams(source, sections.dusseldorf)
   assert.deepEqual(parsed.instrument.arrangement, source.instrument.arrangement)
   assert.equal(parsed.pieceId, 'b:e7')
   assert.deepEqual(source, original)
@@ -27,9 +28,9 @@ test('invalid remote section IDs and missing common sections are rejected before
   const firstId = Object.keys(source.instrument.arrangement.sections)[0]
   source.instrument.arrangement.sections.invented = source.instrument.arrangement.sections[firstId]
   delete source.instrument.arrangement.sections[firstId]
-  assert.throws(() => parsePieceParams(source, 'dusseldorf'), /shared context/)
+  assert.throws(() => parsePieceParams(source, sections.dusseldorf), /shared context/)
   delete source.instrument.arrangement.sections.invented
-  assert.throws(() => parsePieceParams(source, 'dusseldorf'), /shared context/)
+  assert.throws(() => parsePieceParams(source, sections.dusseldorf), /shared context/)
 })
 
 test('remote assignments and variation pins must reference existing MIDI banks', () => {
