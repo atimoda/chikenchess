@@ -7,6 +7,7 @@
 // something selected, the first click there only clears the selection).
 import type { StartGhostSession } from "@/lib/pigchicken/ghost-recorder"
 import { StepSelect } from "@/components/ui/step-select"
+import { PatioSelect } from "@/components/ui/patio-select"
 import { PatioDisclosure } from "@/components/ui/patio-disclosure"
 import { PatioRange } from "@/components/ui/patio-range"
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
@@ -78,6 +79,7 @@ import { TractorFields, TractorThumb } from "./tractor-fields"
 import { CoasterFields, CoasterThumb, FerrisFields, FerrisThumb, MonkeyBarsFields, MonkeyBarsThumb, SeesawFields, SeesawThumb, SlideFields, SlideThumb, StarFlyerFields, StarFlyerThumb, SwingFields, SwingThumb } from "./playground-fields"
 import { FireworkFields, FireworkLauncherFields, FireworkThumb } from "./firework-fields"
 import { FIREWORK_PRESETS } from "@/lib/pigchicken/fireworks"
+import { BOSS_WEATHER, WEATHER_EVENTS, type WeatherEvent } from "@/lib/pigchicken/weather"
 import { queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 import { defaultTractor } from "@/lib/pigchicken/tractor"
 import { defaultMonkeyBars, defaultSeesaw, defaultSlide, defaultSwing, isPlaygroundElement, swingWidthForCount } from "@/lib/pigchicken/playground"
@@ -1067,6 +1069,8 @@ function EditPanel({ el, onChange, onClose, onDelete, onSpawnEnemy, linking, onL
       {el.kind === "miracao" && (
         <div className="grid gap-field">
           <PiksField value={el.params.piks ?? PIKS_REWARD.entity} max={PIKS_MAX} onChange={piks => set({ piks }, `piks:${el.id}`)} title={tr("Piks que a Entidade solta quando todas as vozes ficam afinadas. Zero: nenhum.")} />
+          <PatioSelect label={tr("Clima do boss")} value={el.params.weather ?? BOSS_WEATHER} onChange={weather => set({ weather })}
+            options={{ none: tr("Nenhum"), ...Object.fromEntries(WEATHER_EVENTS.map(e => [e.id, tr(e.label)])) } as Record<WeatherEvent | "none", string>} />
           <FireworkFields
             value={el.params.fireworks ?? FIREWORK_PRESETS.boss()}
             onChange={(fireworks, step) => set({ fireworks }, step && `miracao-${step}:${el.id}`)}

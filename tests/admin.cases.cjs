@@ -285,7 +285,7 @@ test('reverter para o padrão: each panel goes back to exactly what its Salvar n
   const file = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data/pigchicken/default-patio.json'), 'utf8'))
   // Configurações do Pátio: a Pátio with every field of the panel changed, plus what the panel does not edit
   const changed = { screens: 7, height: 3000, ground: 250, inventory: 3, sceneMusic: false, temple: true, sky: { ...sky.SKY_DEFAULT, hour: 3 },
-    mountains: { show: false }, forest: { far: { show: false } }, skyline: {}, clouds: {}, snowfall: {}, seagulls: { amount: 25 }, fireflies: { amount: 40, lightRadius: 150 }, aurora: {}, zoom: { min: 1, max: 2 },
+    mountains: { show: false }, forest: { far: { show: false } }, skyline: {}, clouds: {}, snowfall: {}, seagulls: { amount: 25 }, fireflies: { amount: 40, lightRadius: 150 }, weather: { rain: true, day: 30 }, aurora: {}, zoom: { min: 1, max: 2 },
     itemGlow: { amount: 50 }, pvp: true, piks: { chance: 50, min: 2, max: 10, converted: true, mineTitle: 200 }, sceneZones: { 0: {} }, layers: file.layers }
   for (const k of PS.PATIO_DEFAULT_KEYS) assert.ok(k in changed, `the test changes ${k}`)
   const screens = PS.DEFAULT_PATIO_SETTINGS.screens ?? camera.DEFAULT_PARQUINHO.screens

@@ -20,6 +20,10 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAM
   - **Arte:** a folha `public/pigchicken/entities/vigia/atlas.webp` (2048 × 1409) traz a base e as 35 partes; `pixel.png` e `echo.png` são as formas pixel. A origem é o desenho em camadas `data/pigchicken/entities/vigia/entidade-partes.svg` (uma camada por parte, recortada pelos contornos do desenho) com as medidas em `entidade-partes.json`. A folha e os números de `entity-vigia.ts` foram gerados a partir desse SVG fora do repositório, a 0,4 do tamanho.
   - **Escopo:** todos os modos do Pátio, todos os players locais (as notas miram o mais próximo). No Pátio online a Entidade ainda não é sincronizada: cada navegador simula a sua, e os outros players não veem as notas nem a afinação dela. Testes: `tests/pigchicken-entity.cases.cjs`.
 
+## Clima (23/12, v2.38.0)
+
+Enquanto está acordada, a Entidade traz um evento natural, escolhido em **Clima do boss** na Fogueira (`params.weather`, padrão Chuva, Nenhum desliga). Detalhes em [weather.md](weather.md).
+
 ## Piks ao afinar (10/12, v2.27.0)
 
 A Fogueira da Miração tem o campo **Piks** (`params.piks`, padrão 500, zero desliga), editável pelo lápis do Modo editor. No instante em que todas as vozes da Entidade ficam afinadas (o mesmo momento do som final), os Piks pulam da Fogueira em bolos ([piks.md](piks.md)).

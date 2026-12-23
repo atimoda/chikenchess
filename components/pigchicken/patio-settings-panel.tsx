@@ -18,6 +18,7 @@ import { DEFAULT_PARQUINHO } from "@/lib/pigchicken/settings"
 import { hourLabel } from "@/lib/pigchicken/sky"
 import { AuroraFields, CloudFields, SeagullFields, SnowfallFields, MountainFields, SkyFields, StarFields } from "./sky-fields"
 import { ForestFields } from "./forest-fields"
+import { WeatherFields } from "./weather-fields"
 import { SkylineFields } from "./skyline-fields"
 import { backdropLayers } from "@/lib/pigchicken/backdrop-layers"
 import { MOUNTAINS_DEFAULT } from "@/lib/pigchicken/mountains"
@@ -221,6 +222,10 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
           {group(msg("Céu e luz"), <SkyFields sky={layout.settings?.sky} onChange={sky => {
             const { sky: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: sky ? { ...rest, sky } : rest })
+          }} />)}
+          {group(msg("Tempo e clima"), <WeatherFields weather={layout.settings?.weather} base={DEFAULT_PATIO_SETTINGS.weather} onChange={weather => {
+            const { weather: _old, ...rest } = layout.settings ?? {}
+            onChange({ ...layout, settings: weather ? { ...rest, weather } : rest })
           }} />)}
           {group(msg("Estrelas"), <StarFields sky={layout.settings?.sky} onChange={sky => onChange({ ...layout, settings: { ...layout.settings, sky } })} />)}
           {group(msg("Aurora"), <AuroraFields aurora={layout.settings?.aurora} onChange={aurora => {

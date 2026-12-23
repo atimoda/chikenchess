@@ -4,6 +4,7 @@
 // no change. A context that was already suspended or closed when the tab was hidden is left alone.
 
 import { watchAudioOutput } from './quality-monitor'
+import { installAudioBus, joinAudioBus } from './audio-bus'
 
 let installed = false
 const contexts = new Set<AudioContext>()
@@ -23,6 +24,7 @@ function back() {
 export function installAudioFocus() {
   if (installed || typeof window === 'undefined') return
   installed = true
+  installAudioBus()
   const win = window as unknown as Record<string, unknown>
   for (const name of ['AudioContext', 'webkitAudioContext']) {
     const Original = win[name] as (new (options?: AudioContextOptions) => AudioContext) | undefined
@@ -31,6 +33,8 @@ export function installAudioFocus() {
       constructor(options?: AudioContextOptions) {
         super(options)
         contexts.add(this)
+        // the effects over everything the game plays (the Pátio's rain)
+        joinAudioBus(this)
         // the FPS counter and "Ajustar automaticamente" read this context's output glitches
         watchAudioOutput(this)
         // created while away (a timer, a late load): start quiet
