@@ -30,6 +30,7 @@ const RECENT = [
         'O trator que anda ao abrir o Pátio não sai andando de novo quando o dono do lobby vai embora.',
         'Editar o Pátio não apaga mais os Piks que caíram em cima de um bolo solto.',
         'A Vuvuzela mantém a própria desafinação ao ser largada no online ou levada a outro Pátio.',
+        'Com o jogo aberto em duas abas, a carteira de Piks e as compras do Vestiário ficam iguais nas duas.',
       ] },
     ],
   },

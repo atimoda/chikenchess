@@ -34,10 +34,17 @@ function load(): ReadonlySet<string> {
 
 export const getBought = (): ReadonlySet<string> => (bought ??= load())
 export const getBoughtServer = (): ReadonlySet<string> => EMPTY
-export function subscribeBought(fn: () => void) { subs.add(fn); return () => { subs.delete(fn) } }
+// (what another tab of the game bought shows here too)
+const onStorage = (e: StorageEvent) => { if (e.key === KEY || e.key === null) { bought = load(); subs.forEach(fn => fn()) } }
+export function subscribeBought(fn: () => void) {
+  if (!subs.size && typeof window !== 'undefined') window.addEventListener('storage', onStorage)
+  subs.add(fn)
+  return () => { subs.delete(fn); if (!subs.size && typeof window !== 'undefined') window.removeEventListener('storage', onStorage) }
+}
 
 export function buySkins(keys: string[]) {
-  const next = new Set(getBought())
+  // (with what another tab bought meanwhile: nothing bought is ever taken away)
+  const next = new Set([...getBought(), ...load()])
   keys.forEach(k => next.add(k))
   bought = next
   try { window.localStorage.setItem(KEY, JSON.stringify([...next])) } catch { /* storage unavailable */ }

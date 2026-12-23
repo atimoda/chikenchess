@@ -396,7 +396,7 @@ test('Throw settings live together in Arremesso and old profiles gain 90% ground
   const {defaultChickenConfig,normalizeChickenConfig}=loadTs('lib/chicken/config.ts')
   const {CHICKEN_PARAM_META}=loadTs('lib/chicken/param-meta.ts')
   const fields=CHICKEN_PARAM_META.filter(p=>p.group==='Arremesso')
-  assert.deepEqual(fields.map(p=>p.key),['throwAirStop','throwGroundStop','throwPoseAngle','throwPoseSpeed'])
+  assert.deepEqual(fields.map(p=>p.key),['throwEnabled', 'throwAirStop','throwGroundStop','throwPoseAngle','throwPoseSpeed'])
   const defaults=defaultChickenConfig()
   assert.equal(defaults.params.throwGroundStop,90)
   const old=structuredClone(defaults);delete old.params.throwGroundStop;old.params.throwAirStop=35
