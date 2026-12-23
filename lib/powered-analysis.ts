@@ -46,22 +46,62 @@ function positionScore(game: Chess, powers: MatchPower[]): number {
 function uci(move: Move): string { return `${move.from}${move.to}${move.promotion ?? ''}` }
 
 /** A bounded choice for the online bot using the same powered position scoring. */
-export function pickPoweredBotMove(game: Chess, powers: MatchPower[]): Move | undefined {
+const BOT_MARGIN = 25
+const BOT_TIME_MS = 600
+
+/** SAN list of the side to move; a lack of moves caused only by powers releases them, as the match does. */
+function botMoves(game: Chess, powers: MatchPower[]): string[] {
+  const moves = game.moves()
+  if (moves.length || !powers.length || !clonePoweredChess(game, []).moves().length) return moves
+  setPoweredChessPowers(game, [])
+  return game.moves()
+}
+
+function botPlay(game: Chess, powers: MatchPower[], san: string) {
+  const next = clonePoweredChess(game, powers)
+  const move = next.move(san)
+  const remaining = advanceMatchPowers(powers, move, next, next.history().length)
+  setPoweredChessPowers(next, remaining)
+  return { game: next, powers: remaining, move }
+}
+
+/**
+ * The lobby bot's move: each move is judged by the opponent's best reply (and the bot's recapture on that square), then
+ * one of the moves nearly as good as the best is drawn, so no sequence beats the bot every time. It runs in the
+ * match-command Function, so it stops looking after BOT_TIME_MS.
+ */
+export function pickPoweredBotMove(game: Chess, powers: MatchPower[], random: () => number = Math.random): Move | undefined {
+  const started = globalThis.performance.now()
   const side = game.turn() === 'w' ? 1 : -1
-  let best: Move | undefined
-  let bestScore = -Infinity
-  for (const candidate of game.moves({ verbose: true })) {
-    const next = clonePoweredChess(game, powers)
-    const move = next.move(candidate)
-    const remaining = advanceMatchPowers(powers, move, next, next.history().length)
-    setPoweredChessPowers(next, remaining)
-    const score = side * positionScore(next, remaining)
-    if (score > bestScore) {
-      best = candidate
-      bestScore = score
+  const candidates = game.moves()
+    .map(san => { const played = botPlay(game, powers, san); return { ...played, score: side * positionScore(played.game, played.powers) } })
+    .sort((a, b) => b.score - a.score)
+  let best = -Infinity
+  const judged: Array<{ move: Move; score: number }> = []
+  for (const candidate of candidates) {
+    if (judged.length && globalThis.performance.now() - started > BOT_TIME_MS) break
+    let worst = Infinity
+    // captures and checks first: the refutations show up early
+    const replies = botMoves(candidate.game, candidate.powers).sort((a, b) => Number(/[x+#]/.test(b)) - Number(/[x+#]/.test(a)))
+    for (const san of replies) {
+      const reply = botPlay(candidate.game, candidate.powers, san)
+      let score = side * positionScore(reply.game, reply.powers)
+      if (reply.move.captured && score < worst) {
+        for (const answer of reply.game.moves()) {
+          if (!answer.includes(`x${reply.move.to}`)) continue
+          const recapture = botPlay(reply.game, reply.powers, answer)
+          score = Math.max(score, side * positionScore(recapture.game, recapture.powers))
+        }
+      }
+      worst = Math.min(worst, score)
+      if (worst < best - BOT_MARGIN) break
     }
+    const score = replies.length ? worst : candidate.score
+    judged.push({ move: candidate.move, score })
+    best = Math.max(best, score)
   }
-  return best
+  const good = judged.filter(({ score }) => score >= best - BOT_MARGIN)
+  return good[Math.min(good.length - 1, Math.floor(random() * good.length))]?.move
 }
 
 function continuationScore(game: Chess, powers: MatchPower[], remainingPlies: number, count: () => void, cancelled: () => boolean): number {

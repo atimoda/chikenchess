@@ -24,6 +24,7 @@ import type {
   MatchCommand,
   OnlineColor,
   SharedSuggestion,
+  TeamTonality,
 } from "./types";
 
 const square = z.string().regex(/^[a-h][1-8]$/);
@@ -334,6 +335,8 @@ export function applyMatchCommand(
   actor: OnlineColor,
   input: unknown,
   now = Date.now(),
+  /** The host kit's key/scale, from the server (lib/online/match-tonality.ts). `base` in the command is only what a client says. */
+  trustedTonality?: TeamTonality,
 ): MatchState {
   const command = parseMatchCommand(input);
   if (command.kind === "bot-turn") reject("The bot chooses its own move");
@@ -360,16 +363,17 @@ export function applyMatchCommand(
   if (command.kind === "board-music") {
     const tonal = command.patch.root !== undefined || command.patch.scale !== undefined;
     // the shared key/scale is set before the first move; from then on each player pays for their own (team-tonality)
-    if (tonal && state.actions.length > 0)
+    // (a key already paid for stays, even after an Undo back to the first move)
+    if (tonal && (state.actions.length > 0 || state.teamMusic))
       reject("Each player changes their own key once the match started");
     state.boardMusic = { ...state.boardMusic, ...command.patch };
-    if (tonal) delete state.teamMusic;
     return state;
   }
   if (command.kind === "team-tonality") {
+    const context = trustedTonality ?? command.base;
     const shared = {
-      root: state.boardMusic?.root ?? command.base.root,
-      scale: state.boardMusic?.scale ?? command.base.scale,
+      root: state.boardMusic?.root ?? context.root,
+      scale: state.boardMusic?.scale ?? context.scale,
     };
     state.boardMusic = { ...state.boardMusic, ...shared };
     const own = state.teamMusic?.[actor] ?? shared;
@@ -515,10 +519,10 @@ export function applyMatchCommand(
   return state;
 }
 
-export function applyLobbyBotTurn(original: MatchState, color: OnlineColor, now: number): MatchState {
+export function applyLobbyBotTurn(original: MatchState, color: OnlineColor, now: number, random?: () => number): MatchState {
   const { game, powers } = replayMatch(original);
   if (original.result || game.turn() !== color) reject("It is not the bot’s turn");
-  const move = pickPoweredBotMove(game, powers);
+  const move = pickPoweredBotMove(game, powers, random);
   if (!move) reject("The bot has no legal move");
   return applyMatchCommand(original, color, { kind: "move", from: move.from, to: move.to, promotion: move.promotion }, now);
 }

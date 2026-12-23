@@ -677,7 +677,8 @@ test('Harpa fixa online: another browser\'s seated chicken holds the seat here; 
   const P = loadTs('lib/chicken/net-protocol.ts')
   // the seated pose travels with the chicken's state (an older browser shows her standing still)
   assert.equal(P.stateName(P.stateByte('seat')), 'seat')
-  assert.equal(P.NET_STATES[P.NET_STATES.length - 1], 'seat')
+  // the byte is the place in the list: newer states go after it, never before
+  assert.equal(P.stateByte('seat'), 17)
   const c = createCombat(); c.setItems(structuredClone(DEFAULT_ITEMS))
   c.setMusicOut({ note() {}, hold: () => null, drum() {} })
   const seat = c.addSeat('h1', 'pedalharp', 500, 0, 1), spot = F.seatSpot(seat)

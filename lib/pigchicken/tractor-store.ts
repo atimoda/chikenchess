@@ -63,14 +63,32 @@ export function resetTractors() {
   boxes = []; runs.clear(); targets.clear(); opened.clear(); ridden.clear(); steers.clear(); leftAt.clear(); asks = []; gather = null
   lastPhase = null; lastRound = null; dirty = true
 }
+// this browser's id in the lobby changed (it went online, dropped, came back): its drivers keep their wheels under the
+// new one. A follower's are the owner's to give, so it asks for them again; offline, the other browsers' drivers are gone
+function rewheel(next: TractorRole, pid: number) {
+  asks = []; steers.clear(); leftAt.clear()
+  for (const [id, run] of runs) {
+    if (run.driver === null) continue
+    const own = pidOf(run.driver) === myPid, who = whoOf(pid, run.driver.slice(run.driver.indexOf(':') + 1))
+    if (own && next !== 'follower') run.driver = who
+    else if (own || next === 'local') { leaveTractor(run); if (own) asks.push([id, who]) }
+  }
+  dirty = true
+}
 /** offline (`local`) or online, who moves them; pid: this browser's in the lobby */
 export function setTractorRole(next: TractorRole, pid: number) {
+  if (pid !== myPid) rewheel(next, pid)
   myPid = pid
   if (next === role) return
   const was = role
   role = next
   // a follower that becomes the owner goes on from what it was shown; the wheels of who left stay as they were
-  if (was === 'follower') for (const [id, run] of runs) { const to = targets.get(id); if (to !== undefined) run.off = to }
+  // (the Pátio opened long ago, and whoever is in a trailer got in before: neither starts a drive now)
+  if (was === 'follower') for (const [id, run] of runs) {
+    const to = targets.get(id)
+    if (to !== undefined) run.off = to
+    opened.add(id); ridden.set(id, true)
+  }
   targets.clear(); dirty = true
 }
 export const tractorRole = () => role

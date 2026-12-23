@@ -1,4 +1,4 @@
-import { parsePieceParams } from './params.js'
+import { parseMatchPieceParams } from './params.js'
 import { authenticate, body, databaseError, failure, HttpError, preflight, respond, uuid } from '../_shared/http.ts'
 
 Deno.serve(async (request: Request) => {
@@ -17,7 +17,7 @@ Deno.serve(async (request: Request) => {
     }
     if (membershipError) databaseError(membershipError)
     let params
-    try { params = parsePieceParams({ pieceId: input.pieceId, instrument: input.instrument, effects: input.effects }, contextCityId) }
+    try { params = parseMatchPieceParams({ pieceId: input.pieceId, instrument: input.instrument, effects: input.effects }, contextCityId) }
     catch { throw new HttpError(400, 'INVALID_PARAMS') }
     const { data, error } = await admin.rpc('online_commit_piece', { p_match_id: input.matchId, p_actor: user.id, p_piece_id: params.pieceId, p_instrument: params.instrument, p_effects: params.effects ?? null })
     if (error) databaseError(error)

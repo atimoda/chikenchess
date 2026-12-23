@@ -1,6 +1,6 @@
 # Pátio: barra de música dos bonecos
 
-Desde 23/12 (v2.39.0). Regras puras em `lib/pigchicken/groove.ts`; estado em `combat.groove(id)`; testes em `tests/pigchicken-groove.cases.cjs`. Vale para todo boneco adulto, dos players 1 a 4, em qualquer Pátio e a qualquer momento, local e online. O Filhote tem a própria barra, a de crescer.
+Desde 23/12 (v2.38.0). Regras puras em `lib/pigchicken/groove.ts`; estado em `combat.groove(id)`; testes em `tests/pigchicken-groove.cases.cjs`. Vale para todo boneco adulto, dos players 1 a 4, em qualquer Pátio e a qualquer momento, local e online. O Filhote tem a própria barra, a de crescer.
 
 ## Encher e esvaziar
 

@@ -56,8 +56,14 @@ export function createLayoutSync(combat: Combat) {
   const setCageLimit = (p: ReturnType<typeof activePickup>, limit: number | undefined) => { const c = p?.owned.cage; if (p && c) c.cap = cageCap(limit, combat.item(p.owned.item).cageSouls) }
   // what its place gives the item: a Gaiola its limit of souls, a bolo de Piks its value
   const capOf = (el: LayoutElement) => isPiks(el.params.item!) ? el.params.piks : el.params.cageSouls
-  // a bolo de Piks waiting in the world takes the value its place gives it now
-  const setPiks = (p: ReturnType<typeof activePickup>, el: LayoutElement) => { if (p && isPiks(p.owned.item) && el.params.piks) p.owned.ammo = el.params.piks }
+  // a bolo de Piks waiting in the world takes the value its place gives it when that value changes (what fell on it and
+  // joined it stays otherwise)
+  const piksGiven = new Map<string, number>()
+  const setPiks = (p: ReturnType<typeof activePickup>, el: LayoutElement) => {
+    if (!isPiks(el.params.item!) || !el.params.piks || piksGiven.get(el.id) === el.params.piks) return
+    piksGiven.set(el.id, el.params.piks)
+    if (p && isPiks(p.owned.item)) p.owned.ammo = el.params.piks
+  }
   const dropPickup = (id: number | undefined) => { const p = activePickup(id); if (p) combat.pickups.splice(combat.pickups.indexOf(p), 1) }
 
   function sync(elements: LayoutElement[], screens: number) {

@@ -20,21 +20,25 @@ function parseSender(from: string) {
 
 type Mail = { from: string; to: string; subject: string; text: string; html: string }
 
+// Throws when the provider refused the e-mail; the log gets its status only, never the address.
+function accepted(name: string, response: Response) {
+  if (!response.ok) throw new Error(`${name} answered ${response.status}`)
+}
+
 // Brevo (the provider already used for the Auth SMTP) first; Resend as an alternative
 async function sendMail(provider: { brevo?: string; resend?: string }, mail: Mail) {
   if (provider.brevo) {
-    await fetch('https://api.brevo.com/v3/smtp/email', {
+    return accepted('Brevo', await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: { 'api-key': provider.brevo, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ sender: parseSender(mail.from), to: [{ email: mail.to }], subject: mail.subject, textContent: mail.text, htmlContent: mail.html }),
-    })
-    return
+    }))
   }
-  await fetch('https://api.resend.com/emails', {
+  return accepted('Resend', await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${provider.resend}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: mail.from, to: [mail.to], subject: mail.subject, text: mail.text, html: mail.html }),
-  })
+  }))
 }
 
 function inviteLink(site: string, invite: { kind: string; patio_id: string | null; room: string | null }) {
@@ -67,18 +71,28 @@ Deno.serve(async (request: Request) => {
       // a visitor account has no e-mail: only the notice reaches it
       if (!account || !email || account.is_anonymous) return
       const { data: claim, error } = await admin.rpc('online_claim_invite_email', { p_sender: user.id, p_recipient: friend, p_created_at: createdAt })
-      if (error || !claim) return
+      if (error) { console.error('invite-email: claim failed:', error.code); return }
+      if (!claim) return
       const invite = claim as { kind: string; patio_id: string | null; room: string | null; sender_name: string | null }
       const who = invite.sender_name?.trim() || 'Um amigo'
       const link = inviteLink(site, invite)
       const where = invite.kind === 'room' ? 'uma partida 1v1 de ChickenChess' : 'o Pátio do ChickenChess'
       const whereEn = invite.kind === 'room' ? 'a 1v1 ChickenChess match' : 'the ChickenChess Pátio'
       const subject = `${who} chamou você para ${where}`
-      const text = `${who} chamou você para ${where}. A partida não tem tempo limite: entre quando quiser.\n${link}\n\n${who} invited you to ${whereEn}. There is no time limit: join whenever you like.`
-      const html = `<p>${escapeHtml(who)} chamou você para ${where}. A partida não tem tempo limite: entre quando quiser.</p>`
+      // a lobby waiting for its match closes after 7 idle days (online_private.expire_idle_rooms)
+      const until = invite.kind === 'room' ? ' O lobby fica aberto por 7 dias.' : ''
+      const untilEn = invite.kind === 'room' ? ' The lobby stays open for 7 days.' : ''
+      const text = `${who} chamou você para ${where}.${until}\n${link}\n\n${who} invited you to ${whereEn}.${untilEn}`
+      const html = `<p>${escapeHtml(who)} chamou você para ${where}.${until}</p>`
         + `<p><a href="${escapeHtml(link)}">Entrar</a></p>`
-        + `<p style="color:#666">${escapeHtml(who)} invited you to ${whereEn}. There is no time limit: join whenever you like.</p>`
-      await sendMail(provider, { from, to: email, subject, text, html }).catch(() => {})
+        + `<p style="color:#666">${escapeHtml(who)} invited you to ${whereEn}.${untilEn}</p>`
+      try { await sendMail(provider, { from, to: email, subject, text, html }) }
+      catch (cause) {
+        console.error('invite-email: not sent:', cause instanceof Error ? cause.message : 'unknown error')
+        // nothing went out: give the hour back, so the next invite to this friend can try again
+        const { error: releaseError } = await admin.from('online_invites').update({ emailed_at: null }).eq('sender_id', user.id).eq('recipient_id', friend)
+        if (releaseError) console.error('invite-email: could not release the claim:', releaseError.code)
+      }
     })()
     if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(task)
     else await task

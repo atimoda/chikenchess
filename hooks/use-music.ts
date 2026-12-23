@@ -443,6 +443,8 @@ export function useMusic(game: Chess, city: CityData, playing: boolean, bpm: num
     instrument: selected ? snapshot.instruments?.[selected.id] ?? instrument : null, updateInstrument, setPieceEffect, setTonality, setTeamTonality, setHarmony, replaceTeamKit,
     // Per side: the key/scale playing now (events included) and the one the player chose.
     teamTonality, teamBaseTonality,
+    /** A side has its own key/scale (it was changed during the match). */
+    hasTeamTonality: !!(teamKeys.w || teamKeys.b),
     tonality: kit ? { root: currentPitchCollection.root as CreativeSession['root'], scale: currentPitchCollection.scale } : undefined,
     baseTonality: kit ? { root: kit.root, scale: kit.scale } : undefined,
     currentScaleLabel: currentPitchCollection.label,
