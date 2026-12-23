@@ -378,6 +378,22 @@ test('per-player tonality: each side plays its own scale and events move both si
   assert.deepEqual(split.teamScales.w,gMajor) // the base is not mutated
 })
 
+test('a scale event that does not fit the shared scale still reaches the side whose own scale it fits', () => {
+  const { applyReactions, reactionsSchema }=loadTs('lib/music/reactions.ts')
+  const pent=['C4','D4','E4','G4','A4'],gMajor=['G4','A4','B4','C4','D4','E4','F#4']
+  const config=reactionsSchema.parse({rules:[{id:'relative',trigger:'opening',target:'both',enabled:true,duration:1,actions:[{type:'relative'}]}]})
+  const context={ply:0,states:[{trigger:'opening',color:'w',ply:0}],events:[]}
+  const run=(scale,w,b)=>applyReactions({...state(),instruments:{},scale,teamScales:{w,b}},config,context)
+  for(const [w,b,side] of [[gMajor,pent,'w'],[pent,gMajor,'b']]){
+    const {snapshot,descriptions}=run(pent,w,b)
+    assert.equal(snapshot.teamScales[side][0],'E4')
+    assert.deepEqual(snapshot.teamScales[side==='w'?'b':'w'],pent)
+    assert.deepEqual(snapshot.scale,pent)
+    assert.equal(descriptions.some(text=>/skipped/.test(text)),false)
+  }
+  assert.ok(run(gMajor,pent,pent).descriptions.some(text=>/skipped/.test(text)))
+})
+
 test('tonality cost: 1 egg for close keys and relative modes, up to 6 for a semitone or tritone away', () => {
   const {tonalityCost}=loadTs('lib/music/tonality-cost.ts')
   const c={root:'C',scale:'Maior'}

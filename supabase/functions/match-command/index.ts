@@ -1,4 +1,4 @@
-import { applyLobbyBotTurn, applyMatchCommand, parseMatchCommand } from './domain.js'
+import { applyLobbyBotTurn, applyMatchCommand, matchContextTonality, parseMatchCommand } from './domain.js'
 import { authenticate, body, databaseError, failure, HttpError, preflight, respond, uuid } from '../_shared/http.ts'
 
 Deno.serve(async (request: Request) => {
@@ -28,7 +28,7 @@ Deno.serve(async (request: Request) => {
       const now = Date.now()
       next = command.kind === 'bot-turn'
         ? applyLobbyBotTurn(match.state, match.bot_color, now)
-        : applyMatchCommand(match.state, member.color, command, now)
+        : applyMatchCommand(match.state, member.color, command, now, command.kind === 'team-tonality' ? matchContextTonality(match.context_city_id) : undefined)
     }
     catch (error) { throw new HttpError(400, 'RULE_REJECTED', error instanceof Error ? error.message : 'Invalid command') }
     const { data, error } = await admin.rpc('online_commit_match', {

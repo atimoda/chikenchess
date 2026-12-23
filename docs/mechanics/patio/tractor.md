@@ -59,6 +59,8 @@ O Pátio ainda não tem um editor geral de eventos: cada trator escolhe o seu no
 - Um só player dirige cada trator, e um player dirige um trator de cada vez. Enquanto anda sozinho (ou volta ao lugar) ninguém entra.
 
 ## No Pátio online
+- **Entrar no online, cair ou voltar (23/12/2026, v2.37.2):** quem dirige continua ao volante; no lobby de outra pessoa, o pedido vai de novo ao dono. Offline, o volante de quem estava em outro navegador fica livre.
+- **Troca de dono:** o novo dono continua de onde o trator está. “Ao abrir o Pátio” não dispara outra vez, nem quem já estava na caçamba.
 
 - **Quem move:** offline, este navegador; online, o dono do lobby, que manda a posição, a velocidade, o modo e quem dirige cerca de 10 vezes por segundo (`tr` na mensagem `share`; parado, uma vez por segundo). Os outros mostram o trator deslizando até lá. Sem servidor que repasse `share`, cada navegador move os seus.
 - **Dirigir de outro navegador:** o Usar pede a direção ao dono (o primeiro a pedir leva). Com a direção, o navegador de quem dirige passa a mover o trator e manda a posição ao dono, que repassa a todos. Ao sair, avisa o dono, que volta a mover dali. Se o navegador de quem dirige sai do lobby, a direção fica livre.

@@ -13,6 +13,14 @@
 
 - Todo Pátio de exemplo (lista em `lib/pigchicken/example-seed.ts`) é criado no banco como um Pátio normal, com criador, padrinho e quem salvou = conta admin “jéjé” (profile code `000000001`) e com o atributo Destaque, para aparecer em Destaques e ser atualizado pelo admin no Modo editor. Não vira botão do painel Playgrounds. Para um novo: layout em `lib/pigchicken/`, uma entrada em `lib/pigchicken/example-seed.ts` e `node scripts/example-patios-migration.cjs <AAAAMMDDNNNN>` para gerar a migração (detalhes em `docs/mechanics/patio/lobbies.md`).
 
+# Supabase: migrações e Functions
+
+- Aplicar migrações e publicar Edge Functions é trabalho do agente, não do usuário: ele já autorizou. Não termine uma tarefa pedindo que ele rode `db push`, `build:online` ou `functions deploy`; faça depois do merge (ou antes, se ele pedir), confira o resultado e só então avise que está no ar.
+- Sem acesso ao Supabase no ambiente (sessão na nuvem), use o Mac do usuário por Remote Control, na pasta `chikenchess`, com o login da CLI que já existe lá e em um `git worktree` separado, sem mexer no checkout dele. Só recorra ao usuário se faltar login ou senha, e diga exatamente o que falta.
+- Antes do `npx supabase db push`, rode `migration list` e `db push --dry-run`. Se houver pendência que não seja da tarefa, históricos diferentes ou uma migração que apague dados de jogadores, pare e pergunte. Nunca use `db reset` no projeto remoto nem exponha segredos.
+- `match-command` e `piece-params` levam tabelas e regras calculadas no build. Rode `npm run build:online` e publique as duas quando mudar: cidades (criar, remover), Tom/Escala ou seções de um kit, ou algo de `lib/online/` e dos schemas musicais que elas importam. Outras Functions: publique a que mudou. Cidade nova também exige migração em `online_private.kit_catalog`.
+- Passos e projeto em `docs/ONLINE_SETUP.md`.
+
 # Versão e changelog
 
 - Agrupe todas as alterações feitas no mesmo dia em uma única entrada do topo de `lib/changelog.ts` e sob um único número de versão; nunca crie mais de uma versão ou entrada por data. Mudanças adicionais no mesmo dia são acrescentadas à entrada diária e não incrementam novamente a versão. Cada nova data recebe um número inédito. O nível da versão considera o conjunto das mudanças daquele dia: ajuste simples, correção pequena ou refinamento visual incrementa o sub-subnível; funcionalidade nova simples incrementa o subnível e zera o sub-subnível; funcionalidade grande incrementa o nível principal e zera os seguintes. Se o alcance acumulado do dia mudar, recalcule o número dessa mesma versão diária. Em geral, prefira o sub-subnível quando for suficiente; não eleve ajustes simples a funcionalidade.

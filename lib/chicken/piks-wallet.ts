@@ -20,16 +20,29 @@ const subs = new Set<() => void>()
 const load = () => clean(Number(storage()?.getItem(KEY) ?? 0))
 export const getWallet = (): number => (wallet ??= load())
 export const getWalletServer = (): number => 0
-export function subscribeWallet(fn: () => void) { subs.add(fn); return () => { subs.delete(fn) } }
+// Another tab of the game spends and deposits in the same wallet: its balance is read again before each change here, and
+// shown when it changes there. (kept: what this tab wrote is in the storage; if it could not be, this tab's own counts)
+let kept = true
+function reread() {
+  if (!kept || !storage()) return
+  try { wallet = load() } catch { /* storage unavailable */ }
+}
+const onStorage = (e: StorageEvent) => { if (e.key === KEY || e.key === null) { reread(); subs.forEach(fn => fn()) } }
+export function subscribeWallet(fn: () => void) {
+  if (!subs.size && typeof window !== 'undefined') window.addEventListener('storage', onStorage)
+  subs.add(fn)
+  return () => { subs.delete(fn); if (!subs.size && typeof window !== 'undefined') window.removeEventListener('storage', onStorage) }
+}
 
 function setWallet(n: number) {
   wallet = clean(n)
-  try { storage()?.setItem(KEY, String(wallet)) } catch { /* storage unavailable */ }
+  try { storage()?.setItem(KEY, String(wallet)); kept = true } catch { kept = false /* storage unavailable */ }
   subs.forEach(fn => fn())
 }
 
 /** puts `amount` in the wallet; returns what went in (nothing past WALLET_MAX) */
 export function depositPiks(amount: number): number {
+  reread()
   const before = getWallet(), add = Math.max(0, Math.min(WALLET_MAX - before, Math.floor(clean(amount))))
   if (add) setWallet(before + add)
   return add
@@ -37,6 +50,7 @@ export function depositPiks(amount: number): number {
 
 /** takes `price` out of the wallet; false (and nothing taken) when there is not enough */
 export function spendPiks(price: number): boolean {
+  reread()
   const p = Math.max(0, Math.floor(clean(price))), have = getWallet()
   if (p > have) return false
   if (p) setWallet(have - p)

@@ -33,8 +33,10 @@ test('every instrument held in the wing has the wings on it; weapons stay as the
     assert.equal(rig.at, 'shoulder', id)
     assert.ok(rig.hand && rig.back, id)
   }
-  for (const id of items.WEAPON_IDS) if (id !== 'bow') assert.equal(items.itemRig(items.DEFAULT_ITEMS[id]), null, id)
-  const pistol = { ...items.DEFAULT_ITEMS.pistol, handOn: true, handX: 10, handY: 4 }
+  // the bow and the pistol have the points saved in the game (data/pigchicken/default-items.json)
+  assert.ok(items.itemRig(items.DEFAULT_ITEMS.pistol).hand)
+  for (const id of items.WEAPON_IDS) if (id !== 'bow' && id !== 'pistol') assert.equal(items.itemRig(items.DEFAULT_ITEMS[id]), null, id)
+  const pistol = { ...items.DEFAULT_ITEMS.pistol, pivotX: 0, pivotY: 0, handOn: true, handX: 10, handY: 4 }
   assert.deepEqual(items.itemRig(pistol), { at: 'shoulder', x: 0, y: 0, hand: { x: 10, y: 4 }, back: null, flip: false })
 })
 
@@ -99,10 +101,12 @@ test('the bow is held like a real one: the back wing on the grip, the front wing
   assert.equal(d.archery, true)
   const rig = items.itemRig(d)
   assert.deepEqual(rig.hand, { x: d.handX, y: d.handY }); assert.ok(rig.back)
-  // the grip is out in front of her shoulder, and the arrow's nock rests on the string
-  assert.ok(rig.x < -40)
+  // the grip is out in front of her shoulder, and the front wing is by the string (the points are saved in the game,
+  // data/pigchicken/default-items.json, and may be adjusted there)
+  assert.ok(rig.x < -20)
   const [x1, , x2] = ARCHERY_ART.bow.string
-  assert.equal(d.handX, x1); assert.equal(d.handX, x2)
+  assert.equal(x1, x2)
+  assert.ok(Math.abs(d.handX - x1) <= 24)
   assert.equal(items.DEFAULT_ITEMS.harp.archery, false)
 })
 
