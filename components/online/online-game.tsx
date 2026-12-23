@@ -636,7 +636,8 @@ export function OnlineMatchBoard({
   );
   // Before the first move the key/scale is both players' (free); from then on each pays for their own
   // (lib/music/tonality-cost.ts, charged again by the match command).
-  const tonalityStarted = match.state.actions.length > 0;
+  // A paid key stays, even after an Undo back to the first move.
+  const tonalityStarted = match.state.actions.length > 0 || !!teamMusic;
   const ownTonalityCost = (root: CreativeSession["root"], scale: CreativeSession["scale"]) =>
     music.teamBaseTonality ? tonalityCost({ root, scale }, music.teamBaseTonality[opponent.color]) : 0;
   const changeOwnTonality = (root: CreativeSession["root"], scale: CreativeSession["scale"]) => {

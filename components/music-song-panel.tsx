@@ -17,6 +17,7 @@ import styles from './music-playback.module.css'
 import type { MusicSnapshot } from '@/lib/music/runtime'
 
 export interface SongPanelLink { square: Square; anchor: HTMLElement }
+const NO_LINKS: SongPanelLink[] = []
 
 // Note params live only in the full Piece Params; the list's editors drop them.
 const ignoreNoteParams = () => {}
@@ -156,14 +157,18 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
       onLinksChange(links)
     }
     measure()
-    const observer = new ResizeObserver(measure)
+    // The links re-render the whole match: at most once per frame.
+    let frame = 0
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure() }) }
+    const observer = new ResizeObserver(schedule)
     observer.observe(viewport)
     for (const team of section.children) observer.observe(team)
-    viewport.addEventListener('scroll', measure)
+    viewport.addEventListener('scroll', schedule, { passive: true })
     return () => {
       observer.disconnect()
-      viewport.removeEventListener('scroll', measure)
-      onLinksChange([])
+      viewport.removeEventListener('scroll', schedule)
+      cancelAnimationFrame(frame)
+      onLinksChange(NO_LINKS)
     }
   }, [selectedId, selectedSquare, hoveredSquare, columns, onLinksChange])
   const [expandedId, setExpandedId] = useState<string | null>(null)

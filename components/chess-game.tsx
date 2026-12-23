@@ -625,14 +625,14 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   }, [music.replaceTeamKit])
   useEffect(() => { if (!tabVisible) music.endAudition() }, [tabVisible, music.endAudition])
   // Before the first move the header's key/scale is both kits' (free); from then on each side has its own, and the
-  // player pays golden eggs to move theirs (lib/music/tonality-cost.ts). A new game returns both to the shared one.
-  const tonalityStarted = moveHistory.length > 0
+  // player pays golden eggs to move theirs (lib/music/tonality-cost.ts). A paid key stays, even after a Mulligan back to
+  // the first move; another match returns both to the shared one.
+  const tonalityStarted = moveHistory.length > 0 || music.hasTeamTonality
   const { setTeamTonality } = music
   useEffect(() => {
-    if (tonalityStarted) return
     setTeamTonality('w', null)
     setTeamTonality('b', null)
-  }, [tonalityStarted, setTeamTonality])
+  }, [city.id, setTeamTonality])
   const playerKitPanelRef = useRef<HTMLDivElement>(null)
   // the header follows the top side's own key/scale (campaign: the bot; not over the Pátio or at the hotseat table)
   const splitTonality = tonalityStarted && !embed

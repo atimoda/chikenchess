@@ -140,7 +140,7 @@ export interface OnlineMatch {
 export type TeamTonality = Pick<BoardMusicSettings, "root" | "scale">;
 export type MatchCommand =
   | { kind: "board-music"; patch: Partial<BoardMusicSettings> }
-  /** `base`: the shared key/scale the client shows, used only while the match has none recorded. */
+  /** `base`: the shared key/scale the client shows. The server ignores it and reads the host kit's (match-tonality.ts). */
   | { kind: "team-tonality"; root: TeamTonality["root"]; scale: TeamTonality["scale"]; base: TeamTonality }
   | { kind: "bot-turn" }
   | {

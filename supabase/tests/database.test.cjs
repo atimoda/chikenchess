@@ -496,7 +496,7 @@ test('friend requests require recipient acceptance; inverse send is not automati
   assert.equal((await asUser(ids[3],'select * from public.online_social_updates')).rows.length,1)
   await assert.rejects(rpc(ids[2],'online_friends',['request',profiles[2].code]),/SELF_REQUEST/)
 })
-test('invite e-mail: seen invites and recent e-mails are not claimed; a new invite clears seen; private lobbies do not expire',async()=>{
+test('invite e-mail: seen invites and recent e-mails are not claimed; a new invite clears seen; private lobbies last 7 idle days',async()=>{
   const id=(await rpc(ids[2],'online_friends',['request',profiles[3].code]))[0].id
   await rpc(ids[3],'online_friends',['accept',null,id])
   const sent=await rpc(ids[2],'online_invite',['send',ids[3],'room',null,'ABC123'],'$1,$2,$3,$4::uuid,$5')
@@ -516,7 +516,7 @@ test('invite e-mail: seen invites and recent e-mails are not claimed; a new invi
   assert.equal(claim.room,'ABC123'); assert.equal(claim.sender_name,'Chicken 2')
   assert.equal(await service('online_claim_invite_email',[ids[2],ids[3],again.created_at]),null)
   await rpc(ids[2],'online_friends',['remove',null,id])
-  // a private lobby stays open past 30 idle minutes; a public one closes
+  // a private lobby stays open past 30 idle minutes, until 7 idle days; a public one closes
   const priv=await rpc(randomRoomIds[1],'online_room',['create',null,false,'dusseldorf'])
   const pub=await rpc(randomRoomIds[2],'online_room',['create',null,true,'dusseldorf'])
   await admin("update public.online_rooms set updated_at=clock_timestamp()-interval '2 hours' where id in ($1,$2)",[priv.id,pub.id])
@@ -524,7 +524,10 @@ test('invite e-mail: seen invites and recent e-mails are not claimed; a new invi
   await rpc(ids[4],'online_rooms')
   assert.equal((await rpc(randomRoomIds[1],'online_room',['get',priv.code])).status,'open')
   assert.equal((await rpc(randomRoomIds[2],'online_room',['get',pub.code])).status,'closed')
-  await rpc(randomRoomIds[1],'online_room',['leave',priv.code])
+  await admin("update public.online_rooms set updated_at=clock_timestamp()-interval '8 days' where id=$1",[priv.id])
+  await admin("update online_private.maintenance_runs set ran_at=clock_timestamp()-interval '2 minutes'")
+  await rpc(ids[4],'online_rooms')
+  assert.equal((await rpc(randomRoomIds[1],'online_room',['get',priv.code])).status,'closed')
 })
 test('transfer retains selected save without summing, migrates social relations and retires source once',async()=>{
   const targetBefore=await rpc(ids[4],'online_profile')
@@ -1146,6 +1149,8 @@ test('patio: an admin features a Pátio for everyone; the example Pátios become
   // the historic migration looked the admin up by the old code, pointed here at the current one (000000001)
   await admin("update public.online_profiles set code='999999999' where code='000000001'")
   await admin("update public.online_profiles set code='000000001' where id=$1",[owner])
+  // the newer example migrations, already run, made these two: here they start without them
+  await admin("delete from online_private.patio_lobbies where name in ('Pôr do sol com torres','Vales e ilhas no céu')")
   await admin("insert into online_private.patio_lobbies (id,name,layout,creator_id) values ('b6000000-0000-4000-8000-000000000006','Vales e ilhas no céu','{\"elements\":[1]}'::jsonb,$1)",[other])
   await db.exec('reset role'); await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/202611120002_example_patios.sql'),'utf8').replaceAll('7B23E26B10944F18','000000001'))
   const ex=(await admin("select id,name,creator_id,godparent_id,saved_by,featured,layout from online_private.patio_lobbies where name in ('Pôr do sol com torres','Vales e ilhas no céu') order by name")).rows

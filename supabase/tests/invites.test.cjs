@@ -90,11 +90,14 @@ test('bad invites are refused: a chess lobby needs its code, room ids are plain'
   await assert.rejects(rpc(ana, 'online_invite', ['delete', bia, 'patio', null, null]), /INVALID_ACTION/)
 })
 
-test('invites last 10 minutes and are dropped on the next read', async () => {
+test('invites show for 10 minutes, stay a day for the e-mail and are dropped on the next read after it', async () => {
   await age(bia, ana, 11 * 60)
   assert.deepEqual(await inbox(ana), [])
-  await db.exec('reset role')
-  assert.equal((await db.query('select count(*)::int as n from public.online_invites where recipient_id=$1', [ana])).rows[0].n, 0)
+  const kept = async () => { await db.exec('reset role'); return (await db.query('select count(*)::int as n from public.online_invites where recipient_id=$1', [ana])).rows[0].n }
+  assert.equal(await kept(), 1)
+  await age(bia, ana, 25 * 3600)
+  assert.deepEqual(await inbox(ana), [])
+  assert.equal(await kept(), 0)
 })
 
 test('a removed friend can not be called anymore', async () => {
