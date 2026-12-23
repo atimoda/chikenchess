@@ -139,6 +139,10 @@ import { createEntity, entitySource, isEntityLabel, type Entity, type EntitySoun
 import { PIKS_REWARD } from "@/lib/pigchicken/piks"
 import { VIGIA } from "@/lib/pigchicken/entity-vigia"
 import { drawEntities } from "@/components/pigchicken/draw/entity"
+import { drawEggs } from "@/components/pigchicken/draw/weather"
+import { createWeatherPlay } from "@/components/pigchicken/weather-play"
+import { callWeather } from "@/lib/pigchicken/weather-live"
+import { BOSS_WEATHER, type WeatherEvent } from "@/lib/pigchicken/weather"
 import { rollLoot } from "@/lib/pigchicken/chests"
 import { areaContains, areaKey, areaPreview, areaWorld, loadArea, mapStageArea, stageBounds } from "@/lib/pigchicken/stage-area"
 import { drawStageArea } from "@/components/pigchicken/draw/stage-area"
@@ -1067,6 +1071,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // the Fogueiras da Miração (by their target's label): the Piks and fireworks its Entidade gives when tuned
     const entityPiks = new Map<string, number>()
     const entityFireworks = new Map<string, FireworkConfig>()
+    // the natural event each one brings while awake, and the weather over everything here (weather-play.ts)
+    const entityWeather = new Map<string, WeatherEvent | "none">()
+    const weather = createWeatherPlay(combat)
     // realistic fireworks engine + Lançadores de fogos placed in the layout
     const fireworks = createFireworkSystem()
     fireworks.setQuality(graphicsQuality())
@@ -1287,9 +1294,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         for (const el of syncedElements) if (el.kind === "jukebox" || el.kind === "vitrola") playerSet.set(deviceLabel(el.kind, el.id), el.params.player ?? defaultPlayer())
         entityPiks.clear()
         entityFireworks.clear()
+        entityWeather.clear()
         for (const el of syncedElements) if (el.kind === "miracao") {
           entityPiks.set(entitySource(el.id), el.params.piks ?? PIKS_REWARD.entity)
           entityFireworks.set(entitySource(el.id), el.params.fireworks ?? FIREWORK_PRESETS.boss())
+          entityWeather.set(entitySource(el.id), el.params.weather ?? BOSS_WEATHER)
         }
         const prevFired = new Map(fireworkLaunchers.map(l => [l.id, l.firedUntil]))
         fireworkLaunchers.length = 0
@@ -1596,7 +1605,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the Zona where each chicken stands: its gravity and the x-ray look (zone-physics.ts); the online players'
       // chickens ask the same zones (setLiveZones)
       setLiveZones(playZones)
-      const zoneFxOf = (o: ChickenEngine) => { const os = o.getMotionState(); o.setZoneEffects(zoneEffectsAt(playZones, os.x + camX, os.y - camY - 60 * os.scale)) }
+      const zoneFxOf = (o: ChickenEngine) => { const os = o.getMotionState(); const fx = zoneEffectsAt(playZones, os.x + camX, os.y - camY - 60 * os.scale); o.setZoneEffects(weather.zapped(o) ? { ...fx, xray: true } : fx) }
       zoneFxOf(engine); others.forEach(zoneFxOf)
 
       // ---------- aim ----------
@@ -1959,6 +1968,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const st = eng.getMotionState(), x = st.x + camX, y = st.y - camY
         return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage), hurt: (damage: number, fromX: number) => eng.hurt(damage, fromX - camX) }
       }))
+      // the weather, before the shots move: the wind on everyone, the lightning, what the rain does
+      weather.step(dt, {
+        // (the Quadros de lousa's ghosts are left alone: they repeat a lesson)
+        bodies: [engine, ...others].filter(eng => !ghosts?.engines().includes(eng)).map(eng => { const id = playerOf.get(eng) ?? null; return { eng, id, room: id === null ? null : houseRoomsStore.roomOf(id) } }),
+        camX, camY, boxes, groundY: G, worldW, view: { l: camX, r: camX + viewW }, follower: net.follower,
+      })
       const noteRemoteBoxes: { l: number; r: number; t: number; b: number }[] = []
       if (combat.noteShots.length) remotePlayers?.current.forEach(r => {
         if (!r.seen || r.portal || houseRoomsStore.netHidden(r.pid, r.slot)) return
@@ -2505,11 +2520,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       temple.step(dt, io)
       // ---------- the Entities: one over each Fogueira da Miração in the world ----------
       const fires = combat.targets.filter(t => t.kind === "button" && isEntityLabel(t.label) && t.x > -1e5)
-      for (const [label, ent] of entities) if (!fires.some(t => t.label === label)) { ent.stop({ clear: clearEntityShots }); entities.delete(label) }
+      for (const [label, ent] of entities) if (!fires.some(t => t.label === label)) { ent.stop({ clear: clearEntityShots }); entities.delete(label); callWeather(label, null) }
       for (const f of fires) {
         let ent = entities.get(f.label!)
         if (!ent) { ent = createEntity(VIGIA, f.label!.slice(f.label!.indexOf(":") + 1), f.x, f.y); entities.set(f.label!, ent) }
         ent.place(f.x, f.y)
+        const brings = entityWeather.get(f.label!) ?? BOSS_WEATHER, awake = ent.state.phase === "expanding" || ent.state.phase === "battle" || ent.state.phase === "tuned"
+        callWeather(f.label!, awake && brings !== "none" ? brings : null, { x: f.x })
         ent.step(dt, {
           music: combat.music, bodies: [...bodies.values()], knocks: entityKnocks.get(f.label!) ?? 0, events: noteEvents, shots: combat.noteShots,
           fire: n => { combat.fireNoteShot(n) }, take: id => combat.takeNoteShot(id),
@@ -2750,6 +2767,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         drawFreedSouls(ctx, combat, camX, view, extraList.length ? colorsRef.current : null, netPlayers ? pid => { const p = netPlayers.find(q => q.pid === pid); return p ? PLAYER_COLORS[p.color % PLAYER_COLORS.length] : undefined } : undefined)
         drawGoldBirds(ctx, camX, view)
         drawPoops(ctx, combat, camX, view)
+        drawEggs(ctx, weather, camX, view)
         drawTempleShots(ctx, temple, camX, view)
         drawEntities(ctx, entities.values(), camX, view)
         if (areaPreview.current || stages.any) {
@@ -3149,6 +3167,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     raf = requestGameFrame(frame)
     return () => {
       offDex()
+      weather.stop()
+      entityWeather.forEach((_, label) => callWeather(label, null))
       changeSplit([])
       moveSplitCameras(null, [])
       // what crosses to the next world, if this one closes for another Pátio

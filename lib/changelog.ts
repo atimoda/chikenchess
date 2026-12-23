@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.38.0',
     date: '23/12/2026',
-    title: 'Subida das Ilhas, barra de música e correções no online',
+    title: 'Subida das Ilhas, barra de música, chuva e vento no Pátio',
     groups: [
       { title: 'Subida das Ilhas e botões por missão', items: [
         'Subida das Ilhas: um Pátio novo, vertical, com oito botões em ilhas flutuantes. O primeiro chama 1 alien, o segundo 2, o terceiro já chama 10, algumas ilhas se ligam por fios de postes e torres, e o baú lendário do topo só abre depois da última horda.',
@@ -21,6 +21,16 @@ const RECENT = [
         'Com a barra cheia começa o Refrão: por 10 segundos as notas que chegam perto voltam sozinhas para os inimigos e o boneco corre mais.',
         'No online, a barra aparece também sobre os bonecos dos outros players.',
         'No painel Personagem, o grupo Barra de música ajusta quanto ela sobe e desce, a duração do Refrão e a velocidade nele.',
+      ] },
+      { title: 'Tempo e clima no Pátio', items: [
+        'O dia do Pátio pode correr sozinho, com a duração que você escolher (15 minutos por padrão). Fica em Configurações do Pátio, Tempo e clima.',
+        'Chuva, chuva torrencial, vendaval e furacão acontecem de tempos em tempos, cada um com a sua chance. O botão Testar mostra na hora.',
+        'A chuva chega camada por camada, do fundo do cenário até a frente, e abafa todo o som do jogo. O ângulo muda com o vento.',
+        'Tipos de chuva: água, ácida (queima), de notas (toca na escala da zona), granizo (quebra notas e machuca um pouco) e de ovos (escorrega). Cada uma muda o som do jogo do seu jeito.',
+        'As rajadas empurram bonecos e projéteis conforme o peso: tiros pouco, notas dos aliens mais, notas dos instrumentos muito mais.',
+        'O furacão faz bonecos e projéteis girarem em torno dele até serem arremessados.',
+        'Raios caem nas tempestades e têm 3% de chance de atingir um boneco sem teto. A chance vai de 0 a 100%.',
+        'A Entidade da Fogueira da Miração traz chuva enquanto está acordada. Dá para trocar ou desligar em cada Fogueira.',
       ] },
       { title: 'Partida', items: [
         'O tom e a escala pagos com ovos continuam valendo mesmo quando o Mulligan volta ao primeiro lance.',

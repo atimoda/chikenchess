@@ -68,6 +68,7 @@ import { droneNote, droneStrum } from './balalaika'
 import { acrossBend, pickGap, tuningNow } from './guitar'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
+import { WIND_GRIP, blow as blowAlong, type SpinPull, type Wind } from './weather'
 import { aimUp, chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type PitchSet } from './music'
 import type { Drum, Held, Vibrato, VoiceId } from './synth'
 import { cleanDummyParams, dummyAnswerMidi, dummyStage, DUMMY_STAGE_MAX, type DummyParams } from './dummies'
@@ -118,6 +119,13 @@ export type MusicOut = {
 // the ambience where a note is rebated (the song tells it): what it forces, the scale it fits, whose rule counts
 export type NoteEnvFn = (shot: NoteShot, angle: number) => (Partial<NoteEnv> & { rule?: RebateRule; combo?: number }) | null
 // what a point of the map plays (the layout's Zonas sonoras and Faixas fixas)
+// the weather on what flies and stands (lib/pigchicken/weather.ts): the wind at a point, what a hurricane does to a
+// thing there, and how hard each kind is pushed (1: the usual)
+export type AirHooks = {
+  wind: (x: number, y: number) => Wind
+  pull: (key: object, x: number, y: number, dt: number) => SpinPull | null
+  push: { notes: number; aliens: number; shots: number; bodies: number }
+}
 export type PlaceEnvFn = (x: number, y: number) => PlaceEnv | null
 // a note going from (px, py) to (x, y) through the wall of a zone with life: which way it bounces, the zone's colour
 // and whether that hit made it change (count: false only replays what another browser already counted)
@@ -610,6 +618,18 @@ export function createCombat() {
   const gravityAt = (x: number, y: number) => zoneFx?.(x, y).gravity ?? 1
   // the share of a frame a point lives (a Zona's slow motion): what is there moves and counts down by it
   const timeAt = (x: number, y: number) => zoneFx?.(x, y).time ?? 1
+  let air: AirHooks | null = null
+  // one thing in the air: blown by the wind by its weight (grip), or taken round by a hurricane, the light ones at once
+  function inAir(o: { x: number; y: number; vx: number; vy: number }, grip: number, push: number, dt: number, dry = false) {
+    if (!air || push <= 0) return
+    const pull = dry ? null : air.pull(o, o.x, o.y, dt)
+    if (pull) {
+      const k = pull.flung ? 1 : 1 - Math.exp(-(2 + grip * 6) * push * dt)
+      o.vx += (pull.vx - o.vx) * k; o.vy += (pull.vy - o.vy) * k
+      return
+    }
+    blowAlong(o, air.wind(o.x, o.y), grip * push, dt)
+  }
   // the walls of the Zonas sonoras with life: a note crossing one bounces (count: it takes a point of the zone's life)
   let zoneWalls: ZoneWallsFn | null = null
   // mineQuiet: the blast being made is a block's own bomb, which does not hurt the blocks around
@@ -3242,6 +3262,10 @@ export function createCombat() {
       // (a grenade lying on the ground stays there)
       if (!(b.fuse > 0 && !b.drop)) magnetize(b, dt, b.hits)
       if (b.drop) b.vy += b.drop * gravityAt(b.x, b.y) * dt
+      if (air && !b.room && !(b.fuse > 0 && !b.drop)) {
+        if (b.note) inAir(b, WIND_GRIP.note, air.push.notes, dt, dry)
+        else inAir(b, b.explode > 0 ? WIND_GRIP.heavy : WIND_GRIP.bullet, air.push.shots, dt, dry)
+      }
       b.x += b.vx * dt; b.y += b.vy * dt
       b.dist += Math.hypot(b.x - px, b.y - py)
       // a sustained note draws its trail while held; let go, the trail fades
@@ -3981,6 +4005,7 @@ export function createCombat() {
       const n = noteShots[i]
       const px = n.x, py = n.y
       if (n.state === 'rebated') magnetize(n, dt)
+      if (air) inAir(n, WIND_GRIP.alienNote, air.push.aliens, dt)
       n.t += dt; n.x += n.vx * dt; n.y += n.vy * dt
       if (n.state === 'incoming') {
         if (parryAt(n.x, n.y, n.size, n.color)) { noteEvents.push({ kind: 'parry', shot: n, player: parriedBy }); countNote('cancel', n.x, n.y, parriedBy); noteShots.splice(i, 1); continue }
@@ -4888,6 +4913,34 @@ export function createCombat() {
     setPlaceEnv(fn: PlaceEnvFn | null) { placeEnv = fn },
     // what the Zona at a point does to the bodies there: gravity for what falls and flies, x-ray for the canvas
     setZoneEffects(fn: ((x: number, y: number) => ZoneEffects) | null) { zoneFx = fn },
+    // the weather (lib/pigchicken/weather.ts, components/pigchicken/weather-play.ts): what blows on the things here
+    setAir(hooks: AirHooks | null) { air = hooks },
+    // a lightning falls on (x, y): its bolt and, on an enemy or a dummy of this browser, the damage and the shock
+    skyStrike(x: number, y: number, t: Target | null, damage: number) {
+      bolts.push({ x1: x + rand(-120, 120), y1: y - 1300, x2: x, y2: y, t: 0, life: BOLT_LIFE_SPECIAL, seed: Math.random() * 1000, special: true, sky: true })
+      if (t && !t.mirror) shockTarget(t, 1.6, SHOCK_POWER.special, 0, damage)
+    },
+    // the rain on an enemy: a little damage, or a note's harmony
+    rainHit(t: Target, damage: number) { if (!t.mirror && shockable(t)) hitTarget(t, damage, 0, t.x, t.y - t.h) },
+    rainNote(t: Target, note: NoteInfo) { if (!t.mirror && shockable(t)) harmonize(t, 4, 0, t.x, t.y - t.h, note, 0) },
+    // the hail breaks notes in the air: each one out in it has `chance` this frame
+    breakNotes(chance: number, open: (x: number, y: number) => boolean) {
+      let n = 0
+      for (let i = noteShots.length - 1; i >= 0; i--) {
+        const s = noteShots[i]
+        if (s.state === 'missed' || Math.random() >= chance || !open(s.x, s.y)) continue
+        if (s.state === 'incoming') noteEvents.push({ kind: 'parry', shot: s, player: '' })
+        burst(s.x, s.y, 7, s.color, 190, 3); noteShots.splice(i, 1); n++
+      }
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i]
+        if (!b.note || b.room || b.orbit || b.float || b.hold?.on || Math.random() >= chance || !open(b.x, b.y)) continue
+        burst(b.x, b.y, 7, b.note.color, 190, 3); bullets.splice(i, 1); n++
+      }
+      return n
+    },
+    // a golden egg of the rain of eggs, lying where it fell
+    dropGoldEgg(x: number, y: number) { dropItem({ id: nextId++, owned: eggPile(1), x, y, vy: 0, resting: false, noPick: 0.3 }, null) },
     zoneEffectsAt(x: number, y: number): ZoneEffects { return zoneFx?.(x, y) ?? NO_EFFECTS },
     // the walls of the zones with life (zone-life.ts)
     setZoneWalls(fn: ZoneWallsFn | null) { zoneWalls = fn },
@@ -5930,6 +5983,7 @@ export function createCombat() {
       if (world) for (let i = thrown.length - 1; i >= 0; i--) {
         const t = thrown[i], dt = frameDt * timeAt(t.x, t.y)
         const py = t.y
+        if (air && !t.room) inAir(t, WIND_GRIP.thrown, air.push.shots, dt)
         t.vy += THROW_GRAVITY * gravityAt(t.x, t.y) * dt; t.x += t.vx * dt; t.y += t.vy * dt; t.angle += t.spin * dt
         // thrown inside a house: it stays in that room
         const tBoxes = t.room?.boxes ?? boxes, tGround = t.room?.groundY ?? groundY
@@ -6028,7 +6082,7 @@ export function createCombat() {
         if (world && !p.resting) {
           const py = p.y
           // (a bill of Piks in the air floats down: lib/pigchicken/piks.ts)
-          if (p.fly) stepBillFly(p, dt, gravityAt(p.x, p.y))
+          if (p.fly) { stepBillFly(p, dt, gravityAt(p.x, p.y)); if (air && !p.room) p.x += air.wind(p.x, p.y).x * 0.5 * air.push.shots * dt }
           else { p.vy += ITEM_GRAVITY * gravityAt(p.x, p.y) * dt; p.y += p.vy * dt }
           const home = p.room ? houseRooms.get(p.room) : undefined
           if (home) {
@@ -6231,7 +6285,14 @@ export function createCombat() {
       })
 
       targets.forEach(t => {
-        if (!t.blast || t.mirror) return
+        if (t.mirror) return
+        // the gale pushes the enemies and the training dummies; a hurricane takes them round
+        if (air && air.push.bodies > 0 && t.kind !== 'button' && t.deadT <= 0 && !hooked.has(t) && !(t.kind === 'undead' && (t.data as UndeadState).bird)) {
+          const x = t.x + (t.blast?.x ?? 0), y = t.y + (t.blast?.y ?? 0) - t.h / 2, pull = air.pull(t, x, y, tdt(t)), wind = pull ?? air.wind(x, y)
+          if (pull) { const m = t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }; m.vx = pull.vx; m.vy = pull.vy }
+          else if ('x' in wind && Math.abs(wind.x) > 60) blowAlong(t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }, { x: wind.x, y: 0 }, 0.8 * air.push.bodies, tdt(t))
+        }
+        if (!t.blast) return
         // (one a hook is pulling moves only with the pull)
         if (!hooked.has(t)) stepBlastMotion(t.blast, tdt(t))
         t.x += t.blast.x; t.y += t.blast.y

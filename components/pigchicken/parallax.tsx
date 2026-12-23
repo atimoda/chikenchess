@@ -18,6 +18,8 @@ import { cloudReach, cumulusClouds, gouacheClouds, softClouds, type CloudShape }
 import { CLOUDS_DEFAULT, type CloudParams } from "@/lib/pigchicken/clouds"
 import type { SnowfallParams } from "@/lib/pigchicken/snowfall"
 import { Snowfall } from "./snowfall"
+import { RAIN_PLANES } from "@/lib/pigchicken/weather"
+import { RainPlane } from "./weather-layers"
 import type { SeagullParams } from "@/lib/pigchicken/seagulls"
 import { Seagulls } from "./seagulls"
 import { auroraOpacity, type AuroraParams } from "@/lib/pigchicken/aurora"
@@ -497,6 +499,8 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
       ...buildings.map(b => ({ p: b.p, node: <Layer key={`sk${b.i}`} p={b.p} w={b.w} id={`skyline${b.i}`} copies={copies(b.p)} top={backdropLayerTop(b.s.top)}>
         <SkylineArt s={b.s} row={b.row} w={b.w} look={look} id={`px-sk${b.i}`} haze={haze} />
       </Layer> })),
+      // the rain (lib/pigchicken/weather.ts), a plane between each group of layers; the last one is before the screen
+      ...RAIN_PLANES.slice(0, -1).map((p, i) => ({ p: p as number, node: <RainPlane key={`rain${i}`} plane={i} /> })),
       ...(look.forest ? [
         { p: FOREST_FAR.p, node: forest.far.show && <Layer key="ff" p={FOREST_FAR.p} w={wTreesFar} id="forestFar" copies={copies(FOREST_FAR.p)}>
           <path d={treeFar.trunks} fill={treeFill(0)} /><path d={treeFar.crowns} fill={treeFill(0)} />

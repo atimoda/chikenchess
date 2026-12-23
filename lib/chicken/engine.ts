@@ -128,6 +128,10 @@ export type ChickenEngine = {
   // what the Zona where she stands does to her (lib/pigchicken/zone-physics.ts): a factor on her gravity and the
   // x-ray look, and its time (slow motion: a share of each frame for all she does); the Pátio sets it every frame
   setZoneEffects: (fx: { gravity: number; time?: number; xray: boolean }) => void
+  // the weather on her this frame (the Pátio's gales and hurricanes): x: how fast the wind drags her sideways (px/s);
+  // lift: the vertical speed a hurricane takes her at (null: none, only gravity); slip: the share of her grip the
+  // ground leaves her (1: all). Grabbed, seated or dragged she holds on
+  setWeather: (air: { x: number; lift: number | null; slip: number }) => void
   // the Pátio's point-and-click: walk to this spot (screen pixels as clicked, before the camera's zoom)
   walkTo: (point: { x: number; y: number }) => void
   // that walk is still going (not the portal button's), and calling it off
@@ -1048,6 +1052,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       }
       if (climbingChute) rate *= 0.65
       if (!S.grounded) rate *= R.airControl
+      else rate *= air.slip
       S.vx = approach(S.vx, target, rate * motionDt)
       if (!S.grounded && D) { const cap = R.walkSpeed * (RUN ? R.runMultiplier : 1) * R.airSpeed * R.fallSideSpeed + Math.abs(S.airBoost || 0); S.vx = clamp(S.vx, -cap, cap) }
     }
@@ -1123,6 +1128,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       sfx(kind)
     }
 
+    // a hurricane takes her off the ground
+    if (air.lift !== null && air.lift < -120 && S.grounded) fallFrom(S.x, S.y - 2, S.vx * 0.5, air.lift * 0.6)
     // vertical
     let mode: AirMode | null = null
     if (!S.grounded) {
@@ -1135,7 +1142,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         const atten = U ? R.flyUpFallAtten : C ? R.flyDownFallAtten : 0
         g *= 1 - atten / 100
       }
-      S.vy = clamp(S.vy + g * motionDt, -Math.max(term, S.vy < 0 ? -S.vy : 0), term)
+      S.vy = air.lift !== null ? S.vy + (air.lift - S.vy) * (1 - Math.exp(-7 * dt)) : clamp(S.vy + g * motionDt, -Math.max(term, S.vy < 0 ? -S.vy : 0), term)
       const prevY = S.y
       S.y += S.vy * motionDt
       // floating floors are one-way: land on the highest one crossed while falling (holding down goes through)
@@ -1159,7 +1166,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       else if (ceilingStep(prevY, U, !!S.shockRise && !C)) return
     }
     const prevX = S.x
-    S.x += S.vx * motionDt
+    S.x += S.vx * motionDt + air.x * dt
     hardStep(prevX)
     const margin = 40 * R.scale
     if (S.x < wallLo() + margin) { S.x = wallLo() + margin; S.vx = 0 }
@@ -2083,6 +2090,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // what the Zona where she stands does to her (lib/pigchicken/zone-physics.ts): the factor on her gravity (her jump
   // keeps the Earth's push, so a lighter gravity takes her higher) and the x-ray look
   let zoneGravity = 1, zoneTime = 1, xrayOn = false
+  const air = { x: 0, lift: null as number | null, slip: 1 }
   const XRAY_DARK = ['artWingBack', 'artTail', 'artTorso', 'artNeck', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artOver', 'artWing']
   function paintXray(on: boolean) {
     XRAY_DARK.forEach(n => (on ? el[n].setAttribute('filter', 'url(#chk-xray)') : el[n].removeAttribute('filter')))
@@ -3011,6 +3019,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       zoneTime = fx.time !== undefined && Number.isFinite(fx.time) && fx.time > 0 ? Math.min(4, fx.time) : 1
       if (fx.xray !== xrayOn) { xrayOn = fx.xray; paintXray(xrayOn) }
     },
+    setWeather(next) { air.x = Number.isFinite(next.x) ? next.x : 0; air.lift = next.lift; air.slip = next.slip },
     setCameraZoom(zoom) { camZoom = Math.max(0.02, Math.min(8, zoom)); svg.style.transform = zoom === 1 ? '' : `scale(${camZoom})` },
     tapAction(action) {
       if (bot || !virtOk() || portalEntry || isChickenControlsListening()) return
