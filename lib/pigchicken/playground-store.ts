@@ -218,7 +218,35 @@ export function resetPlayground() {
   dirty = true
 }
 
+/** This browser's id in the lobby changed (it went online, dropped, came back): its players keep their seats under the
+ * new one. A follower's are the owner's to give, so it asks for them again; offline, the other browsers' riders are gone. */
+function reseat(next: PlaygroundRole, pid: number) {
+  const wasPid = myPid
+  asks = []; flyerAsks = []; flyerLeaves = []; ferrisAsks = []; ferrisLeaves = []; coasterAsks = []; coasterLeaves = []
+  pumps.clear(); flyerInputs.clear(); ferrisInputs.clear(); coasterInputs.clear()
+  leftAt.clear(); flyerLeftAt.clear(); ferrisLeftAt.clear(); coasterLeftAt.clear()
+  const seated = (who: string | null, ask: (who: string) => void): string | null => {
+    if (who === null) return null
+    if (pidOf(who) !== wasPid) return next === 'local' ? null : who
+    const now = whoOf(pid, who.slice(who.indexOf(':') + 1))
+    if (next !== 'follower') return now
+    ask(now)
+    return null
+  }
+  for (const [id, run] of swingRuns) run.seats.forEach((seat, i) => { seat.rider = seated(seat.rider, who => asks.push([id, i, who, seat.face])) })
+  const ride = (id: string, run: { riders: (string | null)[]; pilot: string | null }, list: [string, number, string][]) => {
+    const pilotAt = run.pilot === null ? -1 : run.riders.indexOf(run.pilot)
+    run.riders.forEach((who, i) => { run.riders[i] = seated(who, w => list.push([id, i, w])) })
+    run.pilot = run.riders[pilotAt] ?? run.riders.find(Boolean) ?? null
+  }
+  for (const [id, run] of flyerRuns) ride(id, run, flyerAsks)
+  for (const [id, run] of ferrisRuns) ride(id, run, ferrisAsks)
+  for (const [id, run] of coasterRuns) ride(id, run, coasterAsks)
+  dirty = true
+}
+
 export function setPlaygroundRole(next: PlaygroundRole, pid: number) {
+  if (pid !== myPid) reseat(next, pid)
   myPid = pid
   if (next === role) return
   const was = role
@@ -956,8 +984,9 @@ export function playgroundNetOut(): NetPlaygroundMsg | null {
       } else if (b.params.mode !== 'manual') {
         for (const rider of r.riders) {
           if (rider && pidOf(rider) === myPid) {
+            // (a released key goes too: the owner keeps the last input it heard)
             const inp = flyerInputs.get(rider)
-            if (inp && (inp.steer !== 0 || inp.boost)) myInf.push([rider, Math.round(inp.steer), inp.boost ? 1 : 0])
+            myInf.push([rider, Math.round(inp?.steer ?? 0), inp?.boost ? 1 : 0])
           }
         }
       }

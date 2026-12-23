@@ -4651,7 +4651,8 @@ export function createCombat() {
         out[id] = {
           // a hammer still on its way back is in her wing again; the specials are ready (the next world's clock is new)
           // (the Boomerangs and a deck's cards too; the deck goes on from the card it was at)
-          inv: l.inv.map(({ item, ammo, durability, refill, group, scale, next }) => ({ item, ammo, durability, refill, group, scale, ...(next !== undefined ? { next } : {}) })),
+          // (and a Vuvuzela keeps its Desafinação de fábrica)
+          inv: l.inv.map(({ item, ammo, durability, refill, group, scale, next, tune }) => ({ item, ammo, durability, refill, group, scale, ...(next !== undefined ? { next } : {}), ...(tune !== undefined ? { tune } : {}) })),
           cur: l.cur, cages: kept, loose,
           // her Piks go along (the ones still flying to the bag already count)
           ...(purses.get(id)?.piks ? { piks: purses.get(id)!.piks } : {}),

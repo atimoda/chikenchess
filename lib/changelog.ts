@@ -23,6 +23,14 @@ const RECENT = [
         'Criar outro lobby não fecha mais o anterior: ele continua aberto enquanto houver alguém nele.',
         'Entrar na sua conta leva junto a partida aberta contra o bot. Se o progresso de visitante não puder ir, a janela diz por quê.',
       ] },
+      { title: 'Pátio', items: [
+        'Quem está num brinquedo ou dirigindo o trator continua no lugar quando o online conecta ou cai, se o lugar estiver livre no lobby.',
+        'Quando a conexão cai, os lugares de quem jogava em outro aparelho ficam livres.',
+        'No Star Flyer online, soltar a direção faz o efeito parar.',
+        'O trator que anda ao abrir o Pátio não sai andando de novo quando o dono do lobby vai embora.',
+        'Editar o Pátio não apaga mais os Piks que caíram em cima de um bolo solto.',
+        'A Vuvuzela mantém a própria desafinação ao ser largada no online ou levada a outro Pátio.',
+      ] },
     ],
   },
 ]

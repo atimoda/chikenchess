@@ -215,3 +215,20 @@ test('the wheel: Usar gets her in (offline at once; a follower asks the owner), 
   St.receiveTractorNet(1, { l: [['tr1', 'x', 0, 4, '']] }, true)
   St.resetTractors(); St.setTractorRole('local', -1)
 })
+
+test('going online keeps the driver; a follower asks again; a new owner does not start "Ao abrir o Pátio" or "riders" anew', () => {
+  const env = { match: null, riders: () => 1, present: () => true }, go = n => { for (let i = 0; i < n; i++) St.stepTractors(1 / 60, env) }
+  const box = params => ({ ...BOX, params: { ...T.defaultTractor(), delay: 0, distance: 800, ...params } })
+  fresh(); St.setTractors([box({})]); St.getInTractor('tr1', 'p1')
+  St.setTractorRole('owner', 4); assert.ok(St.drivenBy('p1')); assert.equal(St.tractorsSeen()[0].driver, '4:p1')
+  St.setTractorRole('local', -1); assert.ok(St.drivenBy('p1'))
+  St.setTractorRole('follower', 2); assert.equal(St.drivenBy('p1'), null); assert.deepEqual(St.tractorNetOut().u, [['tr1', '2:p1']])
+  fresh(); St.setTractorRole('owner', 1); St.setTractors([box({})]); St.receiveTractorNet(7, { u: [['tr1', '7:p1']] }, false)
+  assert.equal(St.tractorsSeen()[0].driver, '7:p1'); St.setTractorRole('local', -1); assert.equal(St.tractorsSeen()[0].driver, null)
+  for (const [trigger, off] of [['open', 300], ['riders', 0]]) {
+    fresh(); St.setTractorRole('follower', 2); St.setTractors([box({ trigger })])
+    St.receiveTractorNet(1, { l: [['tr1', off, 0, T.TRACTOR_MODES.indexOf('idle'), '']] }, true); go(30)
+    St.setTractorRole('owner', 2); go(120)
+    assert.equal(St.tractorsSeen()[0].off, off, trigger); assert.equal(St.tractorsSeen()[0].mode, 'idle')
+  }
+})

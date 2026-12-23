@@ -463,3 +463,20 @@ test('the cesto: its eggs one by one, then slowly more; its art: open wires, no 
   assert.equal(P.addEggs(q, P.EGGS_MAX), P.EGGS_MAX - 2)
   assert.equal(P.addEggs(q, 1), 0)
 })
+
+test('bills that joined a placed pile stay through other edits; a new value of the pile still counts at once', () => {
+  const c = createCombat(), s = createLayoutSync(c), el = L.createElement('loose', 400, 900, { item: 'piks', piks: 50 })
+  s.sync([el], 1); c.pickups[0].owned.ammo += 30
+  s.sync([el, L.createElement('platform', 900, 700)], 1); assert.equal(c.pickups[0].owned.ammo, 80)
+  s.sync([{ ...el, params: { ...el.params, piks: 200 } }], 1); assert.equal(c.pickups[0].owned.ammo, 200)
+})
+
+test('a Vuvuzela keeps its Desafinação de fábrica over the network and into another Pátio', () => {
+  const o = N.ownedIn(JSON.parse(JSON.stringify(N.ownedOut({ item: 'vuvuzela', ammo: 3, durability: 5, tune: -0.4321 }))), I.DEFAULT_ITEMS, () => 1)
+  assert.equal(o.tune, -0.432)
+  assert.equal(N.ownedIn({ i: 'vuvuzela', a: 1, d: 1, t: 9 }, I.DEFAULT_ITEMS, () => 1).tune, 1)
+  const a = createCombat(), b = createCombat()
+  a.importCarry({ p1: { inv: [{ item: 'vuvuzela', ammo: 3, durability: 5, tune: 0.25 }], cur: 0, cages: [], loose: [] } })
+  a.use('p1'); b.importCarry(a.exportCarry()); b.use('p1')
+  assert.equal(b.inventory[0].tune, 0.25)
+})

@@ -64,7 +64,7 @@ Cada coisa tem o seu valor, que quem edita o Pátio pode mudar. Zero desliga.
 | Cada título do Campo minado | Configurações do Pátio → Piks | 50 |
 | Partida de almas, para quem vence | Gerenciador de partida: **Piks para quem vence** | 300 |
 
-- **Bolo solto e cavalete:** o bolo que espera no lugar toma o valor novo na hora. O cavalete repõe o bolo 30 s depois de pego (`PIKS_RACK_DELAY`; o tempo é o do cavalete, editável). Piks não entram nas linhas de sorteio de um Baú nem nos grupos (“Qualquer item” etc.): o Baú tem o campo próprio.
+- **Bolo solto e cavalete:** o bolo que espera no lugar toma o valor novo na hora em que ele muda. Outras edições do Pátio não mexem no bolo: as notas que caíram nele e se juntaram continuam contando. O cavalete repõe o bolo 30 s depois de pego (`PIKS_RACK_DELAY`; o tempo é o do cavalete, editável). Piks não entram nas linhas de sorteio de um Baú nem nos grupos (“Qualquer item” etc.): o Baú tem o campo próprio.
 - **Baú:** os Piks pulam junto com os itens, em até 5 bolos (`rewardPiles`). Um Baú salvo antes recebe o valor da sua raridade. “Vazio” só aparece quando não há item nem Piks.
 - **Música vencida:** os Piks pulam do topo do sequenciador com o “Prêmio!”, mesmo sem itens de prêmio. Sequenciadores salvos antes passam a dar 100.
 - **Entidade:** no instante em que todas as vozes ficam afinadas, os Piks pulam da Fogueira. A Fogueira passou a ter o lápis de editar só para este campo.

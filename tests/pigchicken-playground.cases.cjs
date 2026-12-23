@@ -808,3 +808,35 @@ test('Roller coaster physics: auto laps, gravity/lift/boost, shuttle rollback, k
   const riding = St.coasterRiddenBy('p1')
   assert.ok(riding && riding.box.id === 'rc1' && riding.carIndex === 2)
 })
+
+test('going online or dropping: riders keep their seats under the new pid, a follower asks for its own again, ghosts leave', () => {
+  const swBox = { id: 'sw1', x: 0, y: 0, w: 400, h: 300, params: Pg.defaultSwing() }
+  const sfBox = { id: 'sf1', x: 800, y: -900, w: Sf.STARFLYER_BOX.w, h: Sf.STARFLYER_BOX.h, params: Sf.defaultStarFlyer() }
+  const fwBox = { id: 'fw1', x: 3000, y: -500, w: Fw.FERRIS_BOX.w, h: Fw.FERRIS_BOX.h, params: Fw.defaultFerris() }
+  const rcBox = { id: 'rc1', x: 6000, y: 0, w: Rc.COASTER_BOX.w, h: Rc.COASTER_BOX.h, params: Rc.defaultCoaster() }
+  const set = () => St.setPlaygroundElements({ swings: [swBox], seesaws: [], slides: [], monkeys: [], flyers: [sfBox], ferris: [fwBox], coasters: [rcBox] })
+  const sit = () => { fresh(); set(); St.getOnSwing('sw1', 0, 'p1', -1); St.getOnStarFlyer('sf1', 3, 'p2'); St.getOnFerris('fw1', 2, 'p3'); St.getOnCoaster('rc1', 1, 'p4') }
+  const seated = () => [St.swingRiddenBy('p1'), St.starFlyerRiddenBy('p2'), St.ferrisRiddenBy('p3'), St.coasterRiddenBy('p4')].map(Boolean)
+  sit(); assert.deepEqual(seated(), [true, true, true, true])
+  St.setPlaygroundRole('owner', 4)
+  assert.deepEqual(seated(), [true, true, true, true]); assert.equal(St.starFlyersSeen()[0].run.pilot, '4:p2')
+  St.receivePlaygroundNet(7, { u: [['sw1', 1, '7:p1', 1]] }, false)
+  assert.equal(St.swingsSeen()[0].seats[1].rider, '7:p1')
+  St.setPlaygroundRole('local', -1)
+  assert.deepEqual(seated(), [true, true, true, true]); assert.equal(St.swingsSeen()[0].seats[1].rider, null, 'the other browser is gone')
+  // joining somebody's lobby: the owner gives the seats
+  St.setPlaygroundRole('follower', 2)
+  assert.deepEqual(seated(), [false, false, false, false])
+  const ask = St.playgroundNetOut()
+  assert.deepEqual([ask.u, ask.fu, ask.fwu, ask.rcu], [[['sw1', 0, '2:p1', -1]], [['sf1', 3, '2:p2']], [['fw1', 2, '2:p3']], [['rc1', 1, '2:p4']]])
+  fresh(); set(); St.setPlaygroundRole('owner', 1); St.receivePlaygroundNet(2, ask, false)
+  assert.equal(St.swingsSeen()[0].seats[0].rider, '2:p1'); assert.equal(St.coastersSeen()[0].run.riders[1], '2:p4')
+})
+
+test('online Star Flyer: a released key reaches the owner', () => {
+  const sfBox = { id: 'sf1', x: 800, y: -900, w: Sf.STARFLYER_BOX.w, h: Sf.STARFLYER_BOX.h, params: { ...Sf.defaultStarFlyer(), mode: 'always' } }
+  fresh(); St.setPlaygroundRole('follower', 2); St.setPlaygroundElements({ swings: [], seesaws: [], slides: [], monkeys: [], flyers: [sfBox] })
+  St.starFlyersSeen()[0].run.riders[3] = '2:p1'
+  St.inputStarFlyer('p1', { steer: 1, climb: 0, boost: true }); assert.deepEqual(St.playgroundNetOut().fi, [['2:p1', 1, 1]])
+  St.inputStarFlyer('p1', { steer: 0, climb: 0, boost: false }); assert.deepEqual(St.playgroundNetOut().fi, [['2:p1', 0, 0]])
+})

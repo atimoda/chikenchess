@@ -8,8 +8,8 @@ import type { Owned, Pickup } from './combat'
 import { cageCap, newCage } from './cages'
 import { soulFromWho, soulWho, type NetSoulWho } from './net-souls'
 
-// an item as it travels: what it is and how it is (ammo, wear, size, a Gaiola's souls)
-export type NetOwned = { i: ItemId; a: number; d: number; s?: number; c?: [number, NetSoulWho[]] }
+// an item as it travels: what it is and how it is (ammo, wear, size, a Gaiola's souls, t: a Vuvuzela's Desafinação de fábrica)
+export type NetOwned = { i: ItemId; a: number; d: number; s?: number; c?: [number, NetSoulWho[]]; t?: number }
 // one item on the ground: [owner's id, what it is, x, y, 1 resting, s it cannot be taken yet, how fast it falls, the
 // house it lies in ('' outside; lib/pigchicken/house-rooms.ts), a bill of Piks in the air: its flutter (sideways
 // speed, s since it left, seed; lib/pigchicken/piks.ts)]
@@ -36,6 +36,7 @@ const flyIn = (v: unknown): BillFly | undefined => (Array.isArray(v) && v.length
 export function ownedOut(o: Owned): NetOwned {
   const out: NetOwned = { i: o.item, a: r1(o.ammo), d: r1(o.durability) }
   if (o.scale !== undefined && o.scale !== 1) out.s = r1(o.scale)
+  if (o.tune !== undefined) out.t = Math.round(o.tune * 1000) / 1000
   if (o.cage) out.c = [o.cage.cap, o.cage.souls.slice(0, 64).map(soulWho)]
   return out
 }
@@ -46,6 +47,7 @@ export function ownedIn(v: unknown, items: Record<string, unknown>, nextId: () =
   if (!o || typeof o !== 'object' || typeof o.i !== 'string' || !(o.i in items) || !num(o.a) || !num(o.d)) return null
   const owned: Owned = { item: o.i, ammo: cap(o.a, 0, isPiks(o.i) ? PIKS_MAX : 100000), durability: cap(o.d, -1, 100000) }
   if (num(o.s)) owned.scale = cap(o.s, 0.1, 10)
+  if (num(o.t)) owned.tune = cap(o.t, -1, 1)
   if (Array.isArray(o.c) && o.c.length === 2 && Array.isArray(o.c[1])) {
     const cage = newCage(cageCap(o.c[0]))
     for (const w of o.c[1].slice(0, cage.cap)) { const s = soulFromWho(w, nextId()); if (s) cage.souls.push(s) }
