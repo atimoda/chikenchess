@@ -745,7 +745,7 @@ test('the Pátio settings (Sun panel) travel with the layout and are clamped', (
   const saved = L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [], settings: { screens: 2, height: 1500 } })
   assert.deepEqual(saved.settings, { screens: 2, height: 1500 })
   assert.deepEqual(L.normalizeLayout(JSON.parse(JSON.stringify(saved))).settings, saved.settings)
-  assert.deepEqual(L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [], settings: { screens: 99, height: 99999 } }).settings, { screens: 8, height: 99999 })
+  assert.deepEqual(L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [], settings: { screens: 999, height: 99999 } }).settings, { screens: 100, height: 99999 })
   assert.deepEqual(L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [], settings: { screens: 0, height: 10 } }).settings, { screens: 1, height: 400 })
   assert.equal(L.normalizeLayout({ v: L.LAYOUT_VERSION, elements: [] }).settings, undefined)
   // things may sit at tall vertical map heights without being clamped at the old 8000-unit cap

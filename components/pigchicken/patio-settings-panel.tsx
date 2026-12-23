@@ -38,6 +38,28 @@ function skylineNeighbours(s: PatioSettings | undefined) {
     .filter(l => l.id !== "sun" && !(l.id === "forestFar" && s?.forest?.far.show === false) && !(l.id === "forestNear" && s?.forest?.near.show === false))
 }
 
+// a limit typed next to its slider, which only covers the usual range: Enter or leaving the field keeps it, Esc gives up
+function LimitInput({ label, unit, min, max = Infinity, step, value, changed, onCommit }: { label: string; unit: string; min: number; max?: number; step: number; value: number; changed: boolean; onCommit: (value: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = (raw: string) => {
+    setDraft(null)
+    const n = Number(raw)
+    if (raw.trim() !== "" && Number.isFinite(n) && Math.round(n) !== value) onCommit(Math.min(max, Math.max(min, Math.round(n))))
+  }
+  return (
+    <label className="flex h-10 shrink-0 items-center gap-1 rounded-md bg-[#22302a] px-2.5 focus-within:ring-1 focus-within:ring-primary">
+      <input aria-label={label} type="number" min={min} max={max === Infinity ? undefined : max} step={step} value={draft ?? String(value)}
+        onChange={e => setDraft(e.target.value)} onBlur={e => commit(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === "Enter") { commit(e.currentTarget.value); e.currentTarget.blur() }
+          else if (e.key === "Escape") { e.currentTarget.value = String(value); e.currentTarget.blur() }
+        }}
+        className={`w-16 bg-transparent text-right font-bold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${changed ? "text-amber-300" : "text-white"}`} />
+      <span className="text-white/60">{unit}</span>
+    </label>
+  )
+}
+
 // (the Grade de blocos has its own panel: components/pigchicken/mine-grid-panel.tsx)
 export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose }: {
   layout: PatioLayout; screens: number; canEdit: boolean
@@ -45,18 +67,12 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
 }) {
   const t = useT()
   const height = patioHeight(layout.settings)
-  const [heightDraft, setHeightDraft] = useState<string | null>(null)
   const ground = patioGround(layout.settings)
   // each field's own reset: what a new empty Pátio gets (the game's defaults file, the code's values where it has none)
   const base = { screens: DEFAULT_PATIO_SETTINGS.screens ?? DEFAULT_PARQUINHO.screens, height: patioHeight(DEFAULT_PATIO_SETTINGS), ground: patioGround(DEFAULT_PATIO_SETTINGS), inventory: patioInventoryLimit(DEFAULT_PATIO_SETTINGS), zoom: DEFAULT_PATIO_SETTINGS.zoom, fireflies: patioFireflies(DEFAULT_PATIO_SETTINGS) }
   // Reverter para o padrão: every field of this panel as a new empty Pátio gets it (the game's defaults file, the
   // code's values where it has none), so a Salvar no game right after it has nothing to write
-  const revert = () => { setHeightDraft(null); onChange({ ...layout, settings: patioSettingsAtDefault(layout.settings, base.screens) }) }
-  const commitHeight = (raw: string) => {
-    setHeightDraft(null)
-    const n = Number(raw)
-    if (raw.trim() !== "" && Number.isFinite(n)) set({ height: Math.max(PATIO_HEIGHT.min, Math.round(n)) })
-  }
+  const revert = () => onChange({ ...layout, settings: patioSettingsAtDefault(layout.settings, base.screens) })
   const heightHint = t("Do chão até o teto do mundo, escalável. Sem limite máximo: arraste ou digite o valor.")
   const zoom = patioZoom(layout.settings)
   const inventory = patioInventoryLimit(layout.settings)
@@ -85,6 +101,7 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
     onChange({ ...layout, settings: next ? { ...rest, piks: next } : rest })
   }
   const width = worldScenes(screens) * SCENE_W
+  const widthHint = t("Telas do Parquinho antes do Templo e da Vila. O mundo inteiro tem {v} unidades de largura.", { v: units(width) })
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const group = (title: string, children: React.ReactNode) => (
     <PatioDisclosure title={t(title)} open={!!open[title]} onToggle={v => setOpen(o => ({ ...o, [title]: v }))}>{open[title] && children}</PatioDisclosure>
@@ -105,34 +122,22 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
             <input type="checkbox" checked={!!layout.settings?.locked} onChange={e => { const { locked: _l, ...rest } = layout.settings ?? {}; onChange({ ...layout, settings: e.target.checked ? { ...rest, locked: true } : rest }) }} className="h-5 w-5 accent-[#ffd166]" />
           </label>
           <div className="grid gap-field border-b border-white/10 px-4 pb-4">
-          <PatioRange label={t("Largura limite")} min={PATIO_SCREENS.min} max={PATIO_SCREENS.max} step={PATIO_SCREENS.step} value={screens}
-            display={screens === 1 ? t("{n} tela", { n: screens }) : t("{n} telas", { n: screens })} onChange={v => set({ screens: v })}
-            hint={t("Telas do Parquinho antes do Templo e da Vila. O mundo inteiro tem {v} unidades de largura.", { v: units(width) })} />
+          <div className="flex gap-1" title={widthHint}>
+            <div className="min-w-0 flex-1">
+              <PatioRange label={t("Largura limite")} min={PATIO_SCREENS.min} max={Math.max(PATIO_SCREENS.sliderMax, screens)} step={PATIO_SCREENS.step} value={screens}
+                display="" changed={screens !== base.screens} onChange={v => set({ screens: v })} onReset={() => set({ screens: base.screens })} hint={widthHint} />
+            </div>
+            <LimitInput label={t("Largura limite")} unit={screens === 1 ? t("tela") : t("telas")} min={PATIO_SCREENS.min} max={PATIO_SCREENS.max} step={PATIO_SCREENS.step} value={screens} changed={screens !== base.screens} onCommit={v => set({ screens: v })} />
+          </div>
           <div className="flex gap-1" title={heightHint}>
             <div className="min-w-0 flex-1">
               <PatioRange label={t("Altura limite")} min={PATIO_HEIGHT.min} max={Math.max(PATIO_HEIGHT.sliderMax, height)} step={PATIO_HEIGHT.step} value={height}
                 display="" changed={height !== base.height}
-                onChange={v => { setHeightDraft(null); set({ height: v }) }}
-                onReset={() => { setHeightDraft(null); set({ height: base.height }) }}
+                onChange={v => set({ height: v })}
+                onReset={() => set({ height: base.height })}
                 hint={heightHint} />
             </div>
-            <label className="flex h-10 shrink-0 items-center gap-1 rounded-md bg-[#22302a] px-2.5 focus-within:ring-1 focus-within:ring-primary">
-              <input aria-label={t("Altura limite")} type="number" min={PATIO_HEIGHT.min} step={PATIO_HEIGHT.step}
-                value={heightDraft ?? String(height)}
-                onChange={e => {
-                  const raw = e.target.value
-                  setHeightDraft(raw)
-                  const n = Number(raw)
-                  if (raw.trim() !== "" && Number.isFinite(n) && n >= PATIO_HEIGHT.min) set({ height: Math.round(n) })
-                }}
-                onBlur={e => commitHeight(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === "Enter") { commitHeight(e.currentTarget.value); e.currentTarget.blur() }
-                  else if (e.key === "Escape") { setHeightDraft(null); e.currentTarget.blur() }
-                }}
-                className={`w-16 bg-transparent text-right font-bold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${height !== base.height ? "text-amber-300" : "text-white"}`} />
-              <span className="text-white/60">u</span>
-            </label>
+            <LimitInput label={t("Altura limite")} unit="u" min={PATIO_HEIGHT.min} step={PATIO_HEIGHT.step} value={height} changed={height !== base.height} onCommit={v => set({ height: v })} />
           </div>
           <PatioRange label={t("Espaço abaixo do chão")} min={PATIO_GROUND.min} max={PATIO_GROUND.max} step={PATIO_GROUND.step} value={ground}
             display={t("{ground} px", { ground })} onChange={v => set({ ground: v })} onReset={() => set({ ground: base.ground })}

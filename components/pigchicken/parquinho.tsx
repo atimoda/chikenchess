@@ -180,6 +180,7 @@ import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares }
 import { COUNT_REVEAL, bagHudBottom, bagHudSpot, basketHudSpot, drawEggCounter, drawHangingBag, drawHangingBasket, drawPikCounter, drawPikFlights, eggCounterWidth, inHudBox, newBagHud, newBasketHud, pikCounterWidth, stepBagHud, stepBasketHud, stepReveal } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
 import { templeDraw, pickupMarks, markHover, grabLabel, groupBindLabels, drawWorld } from "@/components/pigchicken/draw/world"
+import { sayGroove } from "@/lib/pigchicken/groove"
 import { chestMarks } from "@/components/pigchicken/draw/chests"
 import { seatMarks } from "@/components/pigchicken/draw/harp"
 import { FIXED_INSTRUMENTS, HARP_BOX, seatKeepsJump, seatSpot } from "@/lib/pigchicken/fixed-instruments"
@@ -1846,6 +1847,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           if (meleeLive) liveOn = true
         }
       }
+      const chorusSpeed = (id: string) => combat.groove(id).chorus ? getChickenConfig().params.grooveSpeed : 1
       const muzzleAt = (a: number) => armed ? engine.heldPoint(a, d.muzzleX, d.muzzleY) : origin
       const throwDown = (act.throw || mouseBtn.throw) && engine.canThrow()
       engine.setGame({
@@ -1854,7 +1856,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         throwHeld: !wh.open && throwDown && armed && !combat.throwVoid,
         aimFace: aimFacing(aim, { x: st.x, y: st.y + CHICKEN_SHOULDER.y * st.scale }, st.scale),
         lookAngle: aim.source === 'rightStick' || aim.source === 'leftStick' || aim.source === 'touch' || aim.source === 'keys' ? aim.angle : null,
-        ...effectGame(combat.effect, d.weight, combat.effects),
+        ...effectGame(combat.effect, d.weight * chorusSpeed("p1"), combat.effects),
       })
 
       // ---------- combat (world coordinates) ----------
@@ -1908,8 +1910,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const spawnEnemies = (s: NetSpawn) => {
         if (net.follower) { net.requestSpawn(s); return }
         const bounds = { l: s.l, r: s.r }
-        if (s.what === "aliens") combat.spawnAliens(G, s.x, bounds, alienPattern(s.p), s.n, s.cfg, s.y)
-        else if (s.what === "zombies") combat.spawnZombies(G, s.x, s.n ?? horde.zombies, bounds)
+        if (s.what === "aliens") combat.spawnAliens(G, s.x, bounds, alienPattern(s.p), s.n, s.cfg, s.y, s.b)
+        else if (s.what === "zombies") combat.spawnZombies(G, s.x, s.n ?? horde.zombies, bounds, s.b)
         else if (s.what === "alien") {
           // a card of the Catálogo dragged here: that variation (its species' base when this browser lacks it)
           const asked = s.v ? catalog.find(v => v.id === s.v) : undefined
@@ -1935,20 +1937,26 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         else if (id.startsWith("gong:")) gongStrikes.push(id.slice(5))
         else if (id === "aliens") {
           const press = combat.pressedAliens.shift()
-          spawnEnemies({ what: "aliens", x: body.x, y: press?.y ?? body.y, p: horde.pattern, ...(press?.cfg ? { cfg: press.cfg } : {}), ...scene })
+          spawnEnemies({ what: "aliens", x: body.x, y: press?.y ?? body.y, p: horde.pattern, ...(press?.cfg ? { cfg: press.cfg } : {}), ...(press?.b ? { b: press.b } : {}), ...scene })
         }
-        else if (id === "zombies") spawnEnemies({ what: "zombies", x: body.x, y: body.y, n: horde.zombies, ...scene })
+        else if (id === "zombies") spawnEnemies({ what: "zombies", x: body.x, y: body.y, n: horde.zombies, ...combat.pressedZombies.shift(), ...scene })
         else if (id === "zcount") horde.zombies = ZOMBIE_COUNTS[(ZOMBIE_COUNTS.indexOf(horde.zombies) + 1) % ZOMBIE_COUNTS.length]
         else if (id === "pattern") horde.pattern = (horde.pattern + 1) % ALIEN_PATTERNS.length
       })
-      combat.pressedAliens.length = 0
+      combat.pressedAliens.length = 0; combat.pressedZombies.length = 0
       // the horde buttons in Modo switch: what they call by themselves while on, where she is (like a press)
-      combat.autoSpawns.splice(0).forEach(a => spawnEnemies(a.what === "aliens" ? { what: "aliens", x: body.x, y: a.y ?? body.y, n: a.n, p: horde.pattern, ...(a.cfg ? { cfg: a.cfg } : {}), ...scene } : { what: "zombies", x: body.x, y: body.y, n: a.n, ...scene }))
+      combat.autoSpawns.splice(0).forEach(a => spawnEnemies(a.what === "aliens" ? { what: "aliens", x: body.x, y: a.y ?? body.y, n: a.n, p: horde.pattern, ...(a.cfg ? { cfg: a.cfg } : {}), ...(a.b ? { b: a.b } : {}), ...scene } : { what: "zombies", x: body.x, y: body.y, n: a.n, ...(a.b ? { b: a.b } : {}), ...scene }))
       buttonLabels.aliens = tr("ALIENS"); buttonLabels.pattern = tr("PADRÃO: {name}", { name: tr(alienPattern(horde.pattern).label).toUpperCase() })
       buttonLabels.zombies = tr("ZUMBIS"); buttonLabels.zcount = tr("ZUMBIS: {n}", { n: horde.zombies })
       // Register every local player before the shared projectile update, including its owner.
       // (id: the local player each one is, for what their souls flying free do to them; the chicks have none)
       const playerOf = new Map([[engine, "p1"] as const, ...Array.from(extras?.current?.entries() ?? [], ([id, e]) => [e, id] as const)])
+      // each one's barra de música (lib/pigchicken/groove.ts), over her head
+      {
+        const gp = getChickenConfig().params
+        combat.setGrooveRules({ hit: gp.grooveHit, rebate: gp.grooveRebate, cancel: gp.grooveCancel, play: gp.groovePlay, time: gp.grooveTime, speed: gp.grooveSpeed })
+        playerOf.forEach((id, e) => { const g = combat.groove(id); e.setGroove(g.bar, g.chorus); sayGroove(id, g) })
+      }
       // a zombie biting this browser's chicken takes some of her health
       combat.setHurt((amount, fromX) => engine.hurt(amount, fromX - camX))
       // the players' shots, blows and throws hurt each other in this Pátio (Configurações do Pátio)
@@ -1958,7 +1966,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       combat.enemyEffects.settings = enemyVisuals
       combat.setBlastActors([engine, ...Array.from(extras?.current?.values() ?? []), ...Array.from(chicks?.current?.values() ?? [])].map(eng => {
         const st = eng.getMotionState(), x = st.x + camX, y = st.y - camY
-        return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage) }
+        return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage), hurt: (damage: number, fromX: number) => eng.hurt(damage, fromX - camX) }
       }))
       // the weather, before the shots move: the wind on everyone, the lightning, what the rain does
       weather.step(dt, {
@@ -2287,7 +2295,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         scalePlaying.set(id, xin.fire || xin.melee)
         if (xin.variation) ammoWake.set(id, true)
         { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat(id); const ps = at || cs || ts ? null : playgroundPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
-        eng.setGame({ throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && eng.canThrow() && !!combat.held && !combat.throwVoid, aimFace: xa.throw && eng.canThrow() && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys || botAim !== null ? angle : null, ...effectGame(combat.effect, xd.weight, combat.effects) })
+        eng.setGame({ speedMult: chorusSpeed(id), throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && eng.canThrow() && !!combat.held && !combat.throwVoid, aimFace: xa.throw && eng.canThrow() && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys || botAim !== null ? angle : null, ...effectGame(combat.effect, xd.weight, combat.effects) })
         const xsw = combat.swing
         eng.setPeck(combat.peck)
         eng.setSwing(rigSwing(xsw))
@@ -2505,7 +2513,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         // a song picked: the gong's strikes start it (on the next frame, through the stage)
         song: songPicked ? () => { templeSongAsked = true } : undefined, start: startCampaign, beats: events.filter(e => e.kind === "beat").map(e => e.n),
         fx: { burst: combat.burst, text: combat.addText },
-        hurt: dir => engine.impulse(dir * 420, -380),
+        hurt: dir => { engine.impulse(dir * 420, -380); combat.grooveHit("p1") },
         sound: e => templeSounds.push(e),
         parry: (x, y, r, color) => combat.parry(x, y, r, color),
       }

@@ -8,7 +8,7 @@ Código: `lib/pigchicken/example-deadlock.ts` (`deadlockLayout`), entrada em `li
 
 Um Pátio grande inspirado nos jogos de faixas (Deadlock), feito só com o que o Modo editor oferece, para até 13 players (o limite da sala online). Como os outros exemplos, é um Pátio da conta admin, em Destaque, e o admin o edita no Modo editor.
 
-- **Tamanho:** largura máxima (8 cenas mais as duas finais: 19 200 de largura), teto a 4130 acima do chão, sem Templo. Céu de fim de tarde (19h06) com aurora, nuvens e quatro cordilheiras.
+- **Tamanho:** 8 cenas mais as duas finais (19 200 de largura), teto a 4130 acima do chão, sem Templo. Céu de fim de tarde (19h06) com aurora, nuvens e quatro cordilheiras.
 - **Espelhado:** a metade leste repete as posições da oeste em espelho, com outros biomas e itens.
 - **Bases:** o Galinheiro (oeste) e o Chiqueiro (leste). Cada uma tem três lugares de nascer (o chão, a ilha do meio e a ilha alta, a Torre), um par de portais do chão para a Torre, escadas de plataformas do chão à ilha do meio e dela à Torre, os suportes das Gaiolas e do Passaguá, armas básicas, um boneco de treino e a **loja**: três Baús de Merecimento que fecham de novo depois de 60 s (3 almas: uma habilidade especial e 25% de chave; 10 almas: uma arma e 50% de instrumento; 25 almas, lendário: um item de magia e uma Chave).
 - **Portais de nascimento:** o portal de entrada (chão do Galinheiro) e cinco Portais de nascimento (chão do Chiqueiro, as duas ilhas do meio e as duas Torres), cada um com 16 ou 17%.

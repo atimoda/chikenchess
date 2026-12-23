@@ -34,6 +34,8 @@ export function copyEditorElements(sources: LayoutElement[], elements: LayoutEle
     copiedIds.set(source.id, copy.id)
     copies.push(copy)
   }
+  // A copied button waits for the copy of the one it waited for (or still for that one, when it was not copied).
+  for (const copy of copies) if (copy.params.needs) copy.params.needs = copiedIds.get(copy.params.needs) ?? copy.params.needs
   // Copy wires within the pasted group. A pole with no copied neighbours extends the original line if it still exists.
   for (const source of sources) {
     if (!source.params.power || source.locked) continue

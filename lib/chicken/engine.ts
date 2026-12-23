@@ -80,6 +80,8 @@ export type ChickenEngine = {
   setOnDown: (fn: (() => void) | null) => void
   /** A bar over her head that is not her health (the Filhote's music bar, 0..1), or null for none. */
   setMeter: (fill: number | null) => void
+  /** Her barra de música in the Pátio (0..1; lib/pigchicken/groove.ts), under her health; chorus: in the Refrão. */
+  setGroove: (bar: number | null, chorus?: boolean) => void
   /** The strong blow being charged with an empty hand (Pig's Correntada, Ken's Rabada), 0..1, or null. */
   setBareCharge: (charge: number | null) => void
   /** She speaks for `seconds` (a chat message): a person's mouth moves; the other bonecos do not show it yet. */
@@ -339,6 +341,7 @@ const rigMarkup = (drawingId: string) => `
   <g id="${drawingId}" data-part="drawing">
   <ellipse data-part="shadow" rx="60" ry="7" fill="#000" opacity="0.35"/>
   <g data-part="hpBar" style="display:none"><rect x="-32" y="-4" width="64" height="8" rx="4" fill="#0b0f0c" opacity="0.7"/><rect data-part="hpFill" x="-30" y="-2" width="60" height="4" rx="2" fill="#3fcf6b"/></g>
+  <g data-part="grooveBar" style="display:none"><rect x="-32" y="-4" width="64" height="8" rx="4" fill="#0b0f0c" opacity="0.7"/><rect data-part="grooveFill" x="-30" y="-2" width="60" height="4" rx="2" fill="#b45cff"/></g>
   <g data-part="root" style="pointer-events: visiblePainted; cursor: grab; touch-action: none">
     ${AURA_MARKUP}
     ${legMarkup('Back', -26)}${legMarkup('Front', -14)}
@@ -412,7 +415,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   host.appendChild(svg)
   const part = (name: string) => svg.querySelector(`[data-part="${name}"]`) as SVGGraphicsElement
   const el: Record<string, SVGGraphicsElement> = {}
-  ;['drawing', 'shadow', 'hpBar', 'hpFill', 'root', 'body', 'wingBack', 'tail', 'neck', 'artNeck', 'head', 'wing', 'sclera', 'pupil', 'lid', 'heldPivot', 'held', 'heldString', 'heldArrow', 'heldArt', 'heldOff', 'heldBow', 'aura', 'fizz', 'halo', 'bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead', 'xraySocket', 'artWingBack', 'artTail', 'artTorso', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artOver', 'artWing', 'armF', 'armB', 'humBack', 'humFront'].forEach(n => { el[n] = part(n) })
+  ;['drawing', 'shadow', 'hpBar', 'hpFill', 'grooveBar', 'grooveFill', 'root', 'body', 'wingBack', 'tail', 'neck', 'artNeck', 'head', 'wing', 'sclera', 'pupil', 'lid', 'heldPivot', 'held', 'heldString', 'heldArrow', 'heldArt', 'heldOff', 'heldBow', 'aura', 'fizz', 'halo', 'bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead', 'xraySocket', 'artWingBack', 'artTail', 'artTorso', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artOver', 'artWing', 'armF', 'armB', 'humBack', 'humFront'].forEach(n => { el[n] = part(n) })
   ;(['F', 'B'] as const).forEach(k => {
     const n = k === 'F' ? 'Front' : 'Back'
     el['leg' + k] = part('leg' + n); el['tib' + k] = part('tib' + n); el['shin' + k] = part('shin' + n); el['toe' + k] = part('toe' + n); el['wrap' + k] = part('leg' + n + 'Wrap')
@@ -562,6 +565,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // a chick (a bot) has none. At zero she gets it all back for now (the Filhote comes in the next step).
   let hp = R.maxHp, hurtAgo = Infinity, barShown = 0
   let onDown: (() => void) | null = null, meter: number | null = null
+  let groove: number | null = null, chorus = false, grooveShown = 0
   function hurt(amount: number, fromX?: number) {
     // a chick (the Filhote, the chicks that follow her) is immortal unless Personagem → Filhote → Imortal is off
     if (!(amount > 0) || portalEntry || (species === 'chick' && R.babyImmortal)) return
@@ -581,14 +585,25 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (hp < R.maxHp) barShown = 2; else barShown = Math.max(0, barShown - dt)
     const show = meter !== null || (barShown > 0 && species !== 'chick')
     el.hpBar.style.display = show ? '' : 'none'
-    if (!show) return
+    // the barra de música: for a while after it changes, and all through the Refrão
+    grooveShown = Math.max(0, grooveShown - dt)
+    const music = groove !== null && species !== 'chick' && (chorus || grooveShown > 0)
+    el.grooveBar.style.display = music ? '' : 'none'
+    if (music) {
+      el.grooveFill.setAttribute('width', (60 * groove!).toFixed(1))
+      el.grooveFill.setAttribute('fill', chorus ? '#ffd166' : '#b45cff')
+    }
+    if (!show && !music) return
     const f = meter ?? hp / Math.max(1, R.maxHp)
     el.hpFill.setAttribute('width', (60 * f).toFixed(1))
     el.hpFill.setAttribute('fill', meter !== null ? '#b45cff' : f > 0.5 ? '#3fcf6b' : f > 0.25 ? '#f2c14e' : '#ef4b4b')
     // the bar's height over the feet is each class's, in each pose (the Vestiário's Hit-area editor)
     const phi = S.cl ? S.cl.phi : 0
     const at = barPoint(config.frames, species ?? lookSpecies, S.cl ? S.cl.px : S.x, S.cl ? S.cl.py : S.y, R.scale, poseOf(S.state, !!S.grounded, phi), phi)
-    el.hpBar.setAttribute('transform', `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${Math.max(0.6, R.scale * 1.6).toFixed(2)})`)
+    const k = Math.max(0.6, R.scale * 1.6)
+    el.hpBar.setAttribute('transform', `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) scale(${k.toFixed(2)})`)
+    // (side by side with her health: right under it, or in its place while that one is not showing)
+    if (music) el.grooveBar.setAttribute('transform', `translate(${at.x.toFixed(1)} ${(at.y + (show ? 9 * k : 0)).toFixed(1)}) scale(${k.toFixed(2)})`)
   }
   let W = stageWidth(), H = stageHeight(), groundY = H - opts.groundHeight
   function resize() {
@@ -3024,6 +3039,10 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     setOnDown(fn) { onDown = fn },
     setBareCharge(c) { bareCharge = c === null ? null : clamp(c, 0, 1) },
     say(seconds) { hum.sayT = 0; hum.sayFor = Math.max(0, seconds) },
+    setGroove(bar, on = false) {
+      if (bar !== null && groove !== null && Math.abs(bar - groove) > 0.001) grooveShown = 3
+      groove = bar === null ? null : clamp(bar, 0, 1); chorus = on
+    },
     setMeter(fill) { meter = fill === null ? null : clamp(fill, 0, 1) },
     canPointAndClick,
     canWalkToPortal,

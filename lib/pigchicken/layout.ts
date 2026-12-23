@@ -14,6 +14,7 @@ import { DEFAULT_PATIO_SETTINGS, PATIO_LOWEST_TOP, PATIO_SCREENS, compactPatioSe
 import type { Box } from './combat'
 import { outlineTops } from './box-tops'
 import { RACK_TABLE, rackRefillLimit, rackRespawnDelay } from './racks'
+import { NEED_COUNT, isNeedBy, type NeedBy } from './button-chain'
 import { pressGapParam, pressLimitParam, pressWindowParam } from './button-limit'
 import { cleanAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { switchCountParam, switchEveryParam, switchMaxParam } from './horde-switch'
@@ -62,11 +63,11 @@ import { msg, t } from '../i18n'
 // v12: the Templo do Gongo is made of elements (Prédios, Mureta com cerca, trees, the Gongo do Templo, the Recomeçar
 // stone, the Jukebox and its racks): a Pátio saved with the Templo gets them where its fixed drawing stood.
 export const LAYOUT_VERSION = 12
-// the widest world the Pátio offers (its width setting): the default layout covers it, a narrower world hides the rest
+// how wide the code's own Pátio is (the width setting goes further: PATIO_SCREENS): a narrower world hides the rest
 export const LAYOUT_MAX_SCREENS = 8
 const LEGACY_REGION_SCENES = 2
 const ELEMENT_X_MIN = -2000
-const ELEMENT_X_MAX = SCENE_W * (worldScenes(LAYOUT_MAX_SCREENS) + LEGACY_REGION_SCENES)
+const ELEMENT_X_MAX = SCENE_W * (worldScenes(PATIO_SCREENS.max) + LEGACY_REGION_SCENES)
 const ELEMENT_Y_MAX = WORLD_GROUND_Y + 200
 const FIRST_SCENE_PLATFORMS = SCENE_PLATFORMS[0]
 const TEMPLE_START_PLATFORM = FIRST_SCENE_PLATFORMS.find(p => p.x === 538)!
@@ -118,6 +119,10 @@ export type ElementParams = {
   hordeSwitch?: boolean; autoCount?: number; autoEvery?: number; autoMax?: number
   // the Aliens button's own horde settings (pattern/random/mixed, formation shape, movement, speed, hp, count)
   alienHorde?: AlienHordeConfig
+  // a horde button or a Baú locked until a horde button (its id) is pressed or, with needsBy, its creatures are beaten
+  // or needsCount notes are rebated or cancelled
+  // (lib/pigchicken/button-chain.ts)
+  needs?: string; needsBy?: NeedBy; needsCount?: number
   seed?: number; flip?: boolean // trees; a fixed instrument (the Harpa) turned the other way: its player on its right
   house?: HouseParams
   dome?: DomeParams
@@ -311,6 +316,13 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
 // the elements of the Pátio's match (lib/pigchicken/soul-match.ts)
 export const isMatchElement = (kind: ElementKind): kind is 'matchmanager' | 'matchbutton' | 'teamsign' | 'soulnest' => kind === 'matchmanager' || kind === 'matchbutton' || kind === 'teamsign' || kind === 'soulnest'
 // the Gongo, the Jukebox and the Baú keep their art's size
+// the mission a horde button or a Baú waits for, cleaned (lib/pigchicken/button-chain.ts)
+function needParams(p: Partial<Record<keyof ElementParams, unknown>>): Pick<ElementParams, 'needs' | 'needsBy' | 'needsCount'> {
+  if (typeof p.needs !== 'string' || !p.needs || p.needs.length > 80) return {}
+  const by = isNeedBy(p.needsBy) && p.needsBy !== 'press' ? p.needsBy : undefined
+  const n = typeof p.needsCount === 'number' && Number.isFinite(p.needsCount) ? Math.round(Math.max(NEED_COUNT.min, Math.min(NEED_COUNT.max, p.needsCount))) : undefined
+  return { needs: p.needs, ...(by ? { needsBy: by } : {}), ...((by === 'rebate' || by === 'cancel') && n !== undefined ? { needsCount: n } : {}) }
+}
 const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'miracao' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || kind === 'npc' || kind === 'tractor' || kind === 'firework' || isMatchElement(kind) || isFixedKind(kind)
 // Postes and Torres: their wires join the next one of the same model and line (lib/pigchicken/power-lines.ts)
 export const isPowerElement = (kind: ElementKind): kind is 'pole' | 'tower' => kind === 'pole' || kind === 'tower'
@@ -705,6 +717,7 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     if (count !== undefined) params.autoCount = count
     if (autoEvery !== undefined) params.autoEvery = autoEvery
     if (max !== undefined) params.autoMax = max
+    Object.assign(params, needParams(p))
     if (params.action === 'aliens') {
       const ah = cleanAlienHorde(p.alienHorde)
       if (ah) params.alienHorde = ah
@@ -757,6 +770,7 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.chalkboard = normalizeChalkboard(p.chalkboard, !bareText)
   } else if (kind === 'chest') {
     params.chest = normalizeChest(p.chest)
+    Object.assign(params, needParams(p))
   } else if (kind === 'mineactivator') {
     params.mineActivator = normalizeMineActivator(p.mineActivator)
   } else if (kind === 'chesstable') {

@@ -120,6 +120,14 @@ export const CHICKEN_PARAMS = {
   regenDelay: 6,
   regenRate: 8,
   guardBlock: 60,
+  // the barra de música (lib/pigchicken/groove.ts): what each note that reaches her takes and what rebating, cancelling
+  // and playing at an enemy give (%), how long the Refrão lasts (s) and how fast she runs in it (×)
+  grooveHit: 15,
+  grooveRebate: 10,
+  grooveCancel: 7,
+  groovePlay: 2,
+  grooveTime: 10,
+  grooveSpeed: 1.35,
   // the Filhote: how many notes that reach it fill its music bar (then it is an adult again)
   babyNotes: 4,
   // how far around her the items and Gaiolas she had fall when she becomes a Filhote (px, each side)

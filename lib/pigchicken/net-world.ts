@@ -49,19 +49,20 @@ export type NetShot =
 // for: the horde moves inside it whoever is watching
 // n: how many zombies; p: the horde's pattern (its place in ALIEN_PATTERNS, lib/pigchicken/alien-patterns.ts)
 // cfg: custom settings of the Aliens button that triggered the spawn (lib/pigchicken/horde-aliens.ts)
+// b: the id of the button that called it (what waits for that horde to be beaten: lib/pigchicken/button-chain.ts)
 // v: one alien of that variation of the Catálogo (what 'alien'; none: a random species' base)
-export type NetSpawn = { what: 'aliens' | 'zombies' | 'alien' | 'zombie'; x: number; y: number; l: number; r: number; n?: number; p?: number; cfg?: AlienHordeConfig; v?: string }
+export type NetSpawn = { what: 'aliens' | 'zombies' | 'alien' | 'zombie'; x: number; y: number; l: number; r: number; n?: number; p?: number; cfg?: AlienHordeConfig; v?: string; b?: string }
 
 // one enemy per entry: [id, kind, x, y, w, h, hp, maxHp, face, state, animT, deadT, harmony, stun, tint, flash, angle, data?, shock?]
 // data: only when it changed (0 holds its place when only the shock follows); shock: [left, total, power] while shocked
 export type NetFoe = [number, number, number, number, number, number, number, number, number, string, number, number, number, number, string, number, number, unknown?, number[]?]
-// the horde formations by id: [x, y, dir, targetY, speed, cols, gap, total, l, r]
+// the horde formations by id: [x, y, dir, targetY, speed, cols, gap, total, l, r, notes?]
 export type NetFoes = { fs: Record<string, number[]>; l: NetFoe[] }
 
 const KINDS = ['alien', 'zombie', 'undead'] as const
 type SharedKind = typeof KINDS[number]
 
-type Formation = { x: number; y: number; dir: number; targetY: number; speed: number; cols: number; gap: number; total: number; l?: number; r?: number }
+type Formation = { x: number; y: number; dir: number; targetY: number; speed: number; cols: number; gap: number; total: number; l?: number; r?: number; notes?: number }
 export type NetFormation = Formation
 type AnyData = Record<string, unknown> & { kind?: string }
 
@@ -107,7 +108,7 @@ export function exportFoes(targets: readonly Target[], pid: number, cache: FoeCa
       const f = data.f as Formation
       let fid = cache.fids.get(f)
       if (fid === undefined) { fid = netIdFor(pid, cache.nextFid++); cache.fids.set(f, fid) }
-      fs[fid] = [r1(f.x), r1(f.y), f.dir, r1(f.targetY), r1(f.speed), f.cols, f.gap, f.total, f.l ?? NaN, f.r ?? NaN].map(v => (Number.isFinite(v) ? v : -1e9))
+      fs[fid] = [r1(f.x), r1(f.y), f.dir, r1(f.targetY), r1(f.speed), f.cols, f.gap, f.total, f.l ?? NaN, f.r ?? NaN, ...(f.notes ? [f.notes] : [])].map(v => (Number.isFinite(v) ? v : -1e9))
       out = { kind: 'alien', fid, col: data.col, row: data.row, color: data.color, ...(typeof data.species === 'string' ? { species: data.species } : {}) }
     }
     let sig: string
@@ -146,6 +147,8 @@ export function importFoes(targets: Target[], msg: NetFoes, formations: Map<numb
     const f = formations.get(fid) ?? { x: 0, y: 0, dir: 1, targetY: 0, speed: 80, cols: 1, gap: 70, total: 1 }
     Object.assign(f, { x: v[0], y: v[1], dir: v[2], targetY: v[3], speed: v[4], cols: v[5], gap: v[6], total: v[7] })
     f.l = n(8); f.r = n(9)
+    const notes = n(10)
+    f.notes = notes ? Math.max(0, Math.min(8, Math.round(notes))) : undefined
     formations.set(fid, f)
   }
   const seen = new Set<number>()
@@ -276,6 +279,7 @@ export function cleanSpawn(s: unknown): NetSpawn | null {
     n: num(o.n) ? Math.max(1, Math.min(24, Math.round(o.n!))) : undefined,
     p: num(o.p) ? Math.max(0, Math.min(31, Math.round(o.p!))) : undefined,
     ...(cfg ? { cfg } : {}),
+    ...(typeof o.b === 'string' && o.b && o.b.length <= 80 ? { b: o.b } : {}),
     ...(o.what === 'alien' && typeof o.v === 'string' && /^[\w-]{1,60}$/.test(o.v) ? { v: o.v } : {}),
   }
 }

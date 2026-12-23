@@ -240,7 +240,7 @@ test("the scenes' own zones are Zonas sonoras stuck to the ground: silent until 
   assert.equal(base.name, ZONES[1].name); assert.equal(base.root, ZONES[1].root, 'the key of its scene')
   assert.deepEqual(base.ambience, { beat: 'none', bass: 'none' }, 'in silence')
   const own = { ...sz.defaultSoundZone(ZONES[0]), bpm: 140, life: 9, music: false, birds: ['sparrow'] }
-  const s = settings.normalizePatioSettings({ sceneZones: { 0: own, 99: own, x: own } })
+  const s = settings.normalizePatioSettings({ sceneZones: { 0: own, 999: own, x: own } })
   assert.deepEqual(Object.keys(s.sceneZones), ['0'])
   assert.equal(s.sceneZones[0].life, 0, 'a scene has no walls')
   assert.equal(s.sceneZones[0].music, false, 'the rest of a Zona sonora is kept')

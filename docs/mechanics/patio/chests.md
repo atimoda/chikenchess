@@ -9,6 +9,7 @@ Código: `lib/pigchicken/chests.ts` (parâmetros, limpeza, regra de abertura e s
 ## Baú no Modo editor (13/11, v2.10.0)
 
 - **Paleta:** grupo **Baús**, com “Baú simples” e “Baú lendário”. Arrastado para o Pátio, cai no chão ou na plataforma logo abaixo, como suportes e alvos. Tem tamanho fixo (92 × 70), não gira, não colide com nada e é desenhado pelo jogo (camada fixa, como suportes e Gongo). Seleciona, move, tranca, tem gravidade, duplica e apaga como os outros elementos.
+- **Trancado por missão** (22/12, v2.38.0): pode esperar um Botão da horda, com contador; ver [Botões encadeados](button-chain.md).
 - **Editar:**
   - **Raridade:** Simples (brilho amarelo suave) ou Lendário (brilho azul mais forte e mais largo, metal azul-claro).
   - **Abre com:** Livre (qualquer um), Chave, Chave de ouro (03/12, v2.23.0; a da [Mesa de chickenchess](chess-table.md)) ou Merecimento (almas nas gaiolas; até 14/11, Bag of souls). Com Merecimento aparece “Almas nas gaiolas”, de 1 a 999 (padrão 5); um [Beija-flor-dourado](gold-bird.md) na gaiola conta pelo “Vale por” dele (03/12, v2.23.0).
