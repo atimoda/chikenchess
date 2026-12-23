@@ -13,6 +13,8 @@ const RECENT = [
         'O tom e a escala pagos com ovos continuam valendo mesmo quando o Mulligan volta ao primeiro lance.',
         'Eventos que mudam a escala agora chegam ao lado em que a mudança serve, mesmo que não sirva para o outro.',
         'Rolar a Partitura com uma peça selecionada ficou mais leve.',
+        'Clicar no Play/Pause do crossfader funciona mesmo se a mão tremer um pouco, e o ícone não some mais ao mover o crossfader pelo teclado.',
+        'Se a gravação de vídeo falhar no meio, o trecho já gravado é salvo.',
       ] },
       { title: 'Online', items: [
         'O preço para mudar o tom é sempre calculado a partir do kit da partida.',
@@ -24,6 +26,7 @@ const RECENT = [
         'Entrar na sua conta leva junto a partida aberta contra o bot. Se o progresso de visitante não puder ir, a janela diz por quê.',
       ] },
       { title: 'Pátio', items: [
+        'O som de empate de uma partida na mesa toca uma vez só, sem repetir quando a galinha anda.',
         'Quem está num brinquedo ou dirigindo o trator continua no lugar quando o online conecta ou cai, se o lugar estiver livre no lobby.',
         'Quando a conexão cai, os lugares de quem jogava em outro aparelho ficam livres.',
         'No Star Flyer online, soltar a direção faz o efeito parar.',

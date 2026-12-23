@@ -380,30 +380,26 @@ export async function startRecording(): Promise<RecordingStartResult> {
     chunks.push(event.data)
   }
 
-  recorder.onerror = () => {
+  const save = () => {
+    const mime = recordedMime || recorder.mimeType || mimeType || 'video/webm'
+    const blob = new Blob(chunks, { type: mime })
+    if (!blob.size) return false
+    triggerDownload(blob, mime.startsWith('video/mp4') ? 'mp4' : 'webm')
+    return true
+  }
+  const finish = (interrupted: boolean) => {
     if (activeRecorder !== recorder) return
     cleanupResources()
     setSnapshot(IDLE_SNAPSHOT)
-    emitError(msg('Não foi possível salvar a gravação.'))
+    let saved = false
+    try { saved = save() } catch { /* reported below */ }
+    if (!saved) emitError(msg('Não foi possível salvar a gravação.'))
+    else if (interrupted) emitError(msg('A gravação foi interrompida. O trecho gravado até aqui foi salvo.'))
   }
 
-  recorder.onstop = () => {
-    if (activeRecorder !== recorder) return
-    const mime = recordedMime || recorder.mimeType || mimeType || 'video/webm'
-    const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm'
-    cleanupResources()
-    setSnapshot(IDLE_SNAPSHOT)
-    if (chunks.length === 0) {
-      emitError(msg('Não foi possível salvar a gravação.'))
-      return
-    }
-    try {
-      const blob = new Blob(chunks, { type: mime })
-      if (blob.size > 0) triggerDownload(blob, ext)
-    } catch {
-      emitError(msg('Não foi possível salvar a gravação.'))
-    }
-  }
+  // The encoder can fail mid-recording: what was already recorded is still saved.
+  recorder.onerror = () => finish(true)
+  recorder.onstop = () => finish(false)
 
   // If the user stops sharing from the browser's own floating bar, finalize and download cleanly.
   videoTrack.addEventListener('ended', () => {

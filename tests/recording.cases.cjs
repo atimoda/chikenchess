@@ -15,6 +15,7 @@ const {
   setRecordingPreference,
   startRecording,
   stopRecording,
+  subscribeRecorderError,
   subscribeRecordingPreferences,
 } = loadTs('lib/screen-recorder.ts')
 
@@ -167,6 +168,24 @@ test('recorder retries a rejected start and saves the actual format when sharing
   assert.equal(video.readyState, 'ended')
   assert.equal(downloads.length, 1)
   assert.match(downloads[0], /\.webm$/)
+
+  // The encoder fails in the middle: what was recorded is saved once, and the person is told it was cut short.
+  const errors = []
+  t.after(subscribeRecorderError(message => errors.push(message)))
+  video.readyState = 'live'
+  assert.equal((await startRecording()).ok, true)
+  recorder.ondataavailable({ data: new Blob(['partial'], { type: 'video/webm' }) })
+  recorder.onerror()
+  recorder.onstop()
+  assert.equal(getRecorderSnapshot().phase, 'idle')
+  assert.equal(downloads.length, 2)
+  assert.deepEqual(errors, ['A gravação foi interrompida. O trecho gravado até aqui foi salvo.'])
+  // With nothing recorded there is no file, only the error.
+  video.readyState = 'live'
+  assert.equal((await startRecording()).ok, true)
+  recorder.onerror()
+  assert.equal(downloads.length, 2)
+  assert.equal(errors[1], 'Não foi possível salvar a gravação.')
   resetRecordingPreferences()
   assert.deepEqual(JSON.parse(stored.get('chickenchess:recording-preferences:v1')), DEFAULT_RECORDING_PREFERENCES)
 })
