@@ -13,6 +13,13 @@
 
 - Todo Pátio de exemplo (lista em `lib/pigchicken/example-seed.ts`) é criado no banco como um Pátio normal, com criador, padrinho e quem salvou = conta admin “jéjé” (profile code `000000001`) e com o atributo Destaque, para aparecer em Destaques e ser atualizado pelo admin no Modo editor. Não vira botão do painel Playgrounds. Para um novo: layout em `lib/pigchicken/`, uma entrada em `lib/pigchicken/example-seed.ts` e `node scripts/example-patios-migration.cjs <AAAAMMDDNNNN>` para gerar a migração (detalhes em `docs/mechanics/patio/lobbies.md`).
 
+# Servidor online (Supabase)
+
+- Quem publica o servidor é o Claude, não o Titi: ao terminar um trabalho com migração ou Edge Function que o Titi pediu, aplique as migrações e publique as funções afetadas pela CLI (`npx -y supabase ... --remote`), sem pedir que ele rode os comandos. Só recorra a ele quando algo exigir uma pessoa, como a janela das Chaves do macOS.
+- Antes de aplicar, rode `npx -y supabase migration list --remote` e `npx -y supabase db push --dry-run --remote`. Se houver outras migrações pendentes, não use `--include-all` sem ler cada uma. Confirme com o Titi antes de rodar uma que apague ou substitua dados salvos, como o layout de um Pátio.
+- As funções `match-command` e `piece-params` levam tabelas calculadas a partir dos kits (tom inicial e seções de cada cidade). Ao criar ou remover uma cidade, ou mudar as seções, o tom ou a escala de um kit, rode `npm run build:online` e publique as duas de novo. Cidade nova também precisa entrar em `online_private.kit_catalog`, por migração.
+- Depois de publicar, confira com `npx -y supabase functions list --project-ref arqjqjopihtsubpvuccj` e com um POST sem login em cada função: a resposta esperada é 401.
+
 # Versão e changelog
 
 - Agrupe todas as alterações feitas no mesmo dia em uma única entrada do topo de `lib/changelog.ts` e sob um único número de versão; nunca crie mais de uma versão ou entrada por data. Mudanças adicionais no mesmo dia são acrescentadas à entrada diária e não incrementam novamente a versão. Cada nova data recebe um número inédito. O nível da versão considera o conjunto das mudanças daquele dia: ajuste simples, correção pequena ou refinamento visual incrementa o sub-subnível; funcionalidade nova simples incrementa o subnível e zera o sub-subnível; funcionalidade grande incrementa o nível principal e zera os seguintes. Se o alcance acumulado do dia mudar, recalcule o número dessa mesma versão diária. Em geral, prefira o sub-subnível quando for suficiente; não eleve ajustes simples a funcionalidade.
