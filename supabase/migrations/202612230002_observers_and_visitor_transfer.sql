@@ -1,29 +1,29 @@
--- An observer no longer closes other people's lobby: opening a lobby of their own, or leaving after the match ended,
--- frees only their place (202612150001_lobby_roles.sql had both closing it for everybody).
+-- Opening a lobby of your own no longer closes the one you were in: you just leave it, and it stays open while anyone is
+-- in it (another person becomes host when the host goes). An observer leaving after the match ended does not close it
+-- either (202612150001_lobby_roles.sql had both closing it for everybody).
+-- p_close_lobby is kept for the existing callers and has no effect.
 create or replace function online_private.detach_room_member(p_room uuid,p_user uuid,p_close_lobby boolean) returns void
 language plpgsql security definer set search_path = '' as $$
-declare r public.online_rooms; occupants integer; active boolean; prior_color text; close_lobby boolean; ended boolean;
+declare r public.online_rooms; occupants integer; active boolean; prior_color text; ended boolean;
 begin
   select * into r from public.online_rooms where id=p_room for update;
   active:=r.status='playing' and exists(select 1 from public.online_matches where id=r.match_id and settled_at is null and state->'result'='null'::jsonb);
   delete from public.online_room_members where room_id=p_room and user_id=p_user returning color into prior_color;
-  -- Opening another lobby closes this one for everybody only when it was yours to close: the host or a player, never an observer.
-  close_lobby:=p_close_lobby and (prior_color is not null or r.host_id=p_user);
   -- Once a match is over, a player leaving closes its lobby; an observer leaving does not.
   ended:=r.status<>'open' and prior_color is not null;
   if active then
     -- The other player's readiness, host and match access remain intact.
     update public.online_rooms set updated_at=clock_timestamp() where id=p_room;
   else
-    if prior_color is not null or close_lobby then
+    if prior_color is not null then
       update public.online_room_members set ready=false where room_id=p_room;
     end if;
     select count(*) into occupants from public.online_room_members where room_id=p_room;
     update public.online_rooms set
-      status=case when close_lobby or ended or occupants=0 then 'closed' else r.status end,
-      host_id=case when close_lobby or r.host_id<>p_user then r.host_id else coalesce(
+      status=case when ended or occupants=0 then 'closed' else r.status end,
+      host_id=case when r.host_id<>p_user then r.host_id else coalesce(
         (select user_id from public.online_room_members where room_id=p_room order by color nulls last,user_id limit 1),r.host_id) end,
-      bot_color=case when close_lobby or occupants=0 then null else r.bot_color end,
+      bot_color=case when occupants=0 then null else r.bot_color end,
       updated_at=clock_timestamp() where id=p_room;
   end if;
   perform online_private.refresh_directory(p_room);

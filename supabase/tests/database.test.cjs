@@ -358,7 +358,7 @@ test('room switching replaces the old host, clears readiness and refreshes both 
   await rpc(ids[4],'online_room',['leave',old.code])
   await rpc(ids[2],'online_room',['leave',target.code]); await rpc(ids[3],'online_room',['leave',target.code])
 })
-test('creating a room closes the previous lobby and clears the remaining participant readiness',async()=>{
+test('creating a room only leaves the previous lobby, which stays open with a new host until it is empty',async()=>{
   const old=await rpc(ids[2],'online_room',['create',null,true,'dusseldorf'])
   await rpc(ids[4],'online_room',['join',old.code])
   await rpc(ids[2],'online_room',['ready',old.code])
@@ -366,12 +366,11 @@ test('creating a room closes the previous lobby and clears the remaining partici
   assert.notEqual(next.id,old.id)
   assert.equal(next.members.length,1)
   assert.equal((await rpc(ids[2],'online_room',['get'])).id,next.id)
-  assert.equal((await rpc(ids[2],'online_room',['get',old.code])).status,'closed')
-  const closed=await rpc(ids[4],'online_room',['get',old.code])
-  assert.equal(closed.status,'closed')
-  assert.deepEqual(closed.members.map(member=>[member.user_id,member.ready]),[[ids[4],false]])
+  const kept=await rpc(ids[4],'online_room',['get',old.code])
+  assert.equal(kept.status,'open'); assert.equal(kept.host_id,ids[4])
+  assert.deepEqual(kept.members.map(member=>[member.user_id,member.ready]),[[ids[4],false]])
   const directory=await rpc(ids[4],'online_rooms')
-  assert.equal(directory.some(entry=>entry.code===old.code),false)
+  assert.equal(directory.find(entry=>entry.code===old.code).players,1)
   assert.equal(directory.some(entry=>entry.code===next.code),true)
   await rpc(ids[4],'online_room',['leave',old.code])
   assert.equal((await rpc(ids[2],'online_room',['get',old.code])).status,'closed')
@@ -1177,10 +1176,11 @@ test('an observer leaves without closing the lobby: opening their own, or after 
   assert.equal((await rpc(host,'online_room',['get',lobby.code])).status,'playing')
   await rpc(guest,'online_room',['leave',lobby.code])
   assert.equal((await rpc(host,'online_room',['get',lobby.code])).status,'closed')
-  // a player who opens another lobby still closes the one they were in
+  // a player who opens another lobby only leaves the one they were in
   const second=await rpc(host,'online_room',['create',null,true,'nyc'])
   await rpc(guest,'online_room',['join',second.code]); await rpc(guest,'online_room',['create',null,true,'nyc'])
-  assert.equal((await rpc(host,'online_room',['get',second.code])).status,'closed')
+  const remaining=await rpc(host,'online_room',['get',second.code])
+  assert.equal(remaining.status,'open'); assert.deepEqual(remaining.members.map(member=>member.user_id),[host])
 })
 
 test('a visitor with an open bot match keeps it, and its lobby, in the account they sign in to',async()=>{

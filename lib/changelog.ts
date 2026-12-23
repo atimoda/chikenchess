@@ -20,7 +20,7 @@ const RECENT = [
         'Se o e-mail de um convite falhar, o próximo convite tenta de novo.',
         'Lobbies privados fecham depois de 7 dias sem uso.',
         'O bot do lobby joga melhor e varia os lances.',
-        'Quem só observa um lobby não o fecha mais ao sair ou criar outro.',
+        'Criar outro lobby não fecha mais o anterior: ele continua aberto enquanto houver alguém nele.',
         'Entrar na sua conta leva junto a partida aberta contra o bot. Se o progresso de visitante não puder ir, a janela diz por quê.',
       ] },
     ],
