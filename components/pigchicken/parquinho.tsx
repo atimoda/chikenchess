@@ -176,7 +176,7 @@ import { sketchPath, drawnPath, flickTimes, liveTarget, type DrawnTime, type Swi
 import { aimReach } from "@/lib/pigchicken/aim-volume"
 import { drawVolumeRing } from "@/components/pigchicken/draw/volume-ring"
 import { drawHookDot, drawHookSpin } from "@/components/pigchicken/draw/hook"
-import { drawReticle, drawThrowPath, INV_SIZE, INV_TOP, INV_STACK, invRowY, BAR, invGeom, barSlotAt, showKeyHints, drawInventory, wheelGeom, drawWheel, type BarDrag } from "@/components/pigchicken/draw/hud"
+import { drawReticle, pressStep, drawThrowPath, INV_SIZE, INV_TOP, INV_STACK, invRowY, BAR, invGeom, barSlotAt, showKeyHints, drawInventory, wheelGeom, drawWheel, type BarDrag } from "@/components/pigchicken/draw/hud"
 import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares } from "@/components/pigchicken/draw/souls"
 import { COUNT_REVEAL, bagHudBottom, bagHudSpot, basketHudSpot, drawEggCounter, drawHangingBag, drawHangingBasket, drawPikCounter, drawPikFlights, eggCounterWidth, inHudBox, newBagHud, newBasketHud, pikCounterWidth, stepBagHud, stepBasketHud, stepReveal } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
@@ -947,6 +947,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const ammoAt = new Map<string, { x: number; y: number }>()
     // the luneta, per player: how far in each one aims (0..1); the first player's item and aim also move the camera
     const scopeK = new Map<string, number>()
+    // a Golpe held, per player: how far their reticle has closed (0..1)
+    const pressK = new Map<string, number>()
     let scopeDef: ScopeParams | null = null, scopeAngle = 0, zoomWhole = 0
     let aim: Aim | null = null
     let wasLocked = false, autoUntil = 0
@@ -2711,12 +2713,15 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         jolt = Math.max(jolt, swingShake(combat.swing))
         const def = combat.def(), on = !extraSeated.has(id) && scopeOn(def, !!combat.held, !!extraPrev.get(id)?.fire)
         scopeK.set(id, scopeStep(scopeK.get(id) ?? 0, on, def.scopeTime, dt))
+        pressK.set(id, pressStep(pressK.get(id) ?? 0, !extraSeated.has(id) && (!!extraPrev.get(id)?.melee || combat.heavyCharging), dt))
       })
       combat.use("p1")
       const jx = jolt ? (Math.random() * 2 - 1) * jolt : 0, jy = jolt ? (Math.random() * 2 - 1) * jolt : 0
       lookTargets.length = 0
       lookTargets.push({ x: body.x, y: body.y - 170 * st.scale })
       const ang = combat.aimAngle, adx = Math.cos(ang), ady = Math.sin(ang)
+      // (the right button, the finger or the Punch drawing a blow, Golpe held on the keys or a gamepad, the golpe forte charging)
+      pressK.set("p1", pressStep(pressK.get("p1") ?? 0, !p1Seated && !wh.open && !st.held && (!!rDown || !!screenDraw || !!punchDraw.current || act.melee || combat.heavyCharging), dt))
       // the luneta (Atirar held with an item that has one): it eases in and out; the camera follows it next frame
       {
         const sd = combat.def(), on = !p1Seated && scopeOn(sd, !!combat.held, fire), was = scopeK.get("p1") ?? 0
@@ -2865,7 +2870,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           const lens = scopeDef ? lensAt(scopeDef, scopeK.get("p1") ?? 0) : null
           if (lens) drawLens(ctx, rx, ry, { ...lens, r: lens.r / camera.zoom }, lensWorld, lensPaint)
           drawVolumeRing(ctx, combat, rx, ry, tints?.p1 ?? "#ffffff")
-          drawReticle(ctx, combat, muzzle, rx, ry, dist, combat.spread(body), aimLock, path, showPath, showLand, tints?.p1 ?? "#ffffff")
+          drawReticle(ctx, combat, muzzle, rx, ry, dist, combat.spread(body), aimLock, path, showPath, showLand, tints?.p1 ?? "#ffffff", pressK.get("p1"))
           ammoAt.set("p1", { x: rx, y: ry })
         }
         if (hitboxesRef.current) {
@@ -2980,7 +2985,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           const xLens = lensAt(xd, xk)
           if (xLens) drawLens(ctx, xrx, xry, { ...xLens, r: xLens.r / camera.zoom }, lensWorld, lensPaint)
           drawVolumeRing(ctx, combat, xrx, xry, tints?.[id] ?? "#ffffff")
-          drawReticle(ctx, combat, at.muzzle, xrx, xry, xdist, combat.spread(xbody), false, xpath, xShow, xLand, tints?.[id] ?? "#ffffff")
+          drawReticle(ctx, combat, at.muzzle, xrx, xry, xdist, combat.spread(xbody), false, xpath, xShow, xLand, tints?.[id] ?? "#ffffff", pressK.get(id))
           ammoAt.set(id, { x: xrx, y: xry })
           drawAmmo(id, eng)
           if (combat.throwCharge > 0 && combat.held) {
