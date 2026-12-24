@@ -1021,7 +1021,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // instruments, the enemies' answers and the zone's ambience play on PigChicKen's own synth
     const musicOut: MusicOut = {
       note: (voice, midi, at, dur, vel, fade, vib) => playNote(voice, midi, { at, dur, vel, fade, vib }),
-      hold: (voice, midi, vib, vel, legato) => playNote(voice, midi, { sustain: true, vel: vel ?? 0.8, vib, legato }),
+      hold: (voice, midi, vib, vel, legato, fade) => playNote(voice, midi, { sustain: true, vel: vel ?? 0.8, vib, legato, fade }),
       pluck: (voice, midi, at, dur, vel, vib) => playNote(voice, midi, { at, dur, vel, vib }),
       drum: (kind, at, vel) => playDrum(kind, at, vel ?? 1),
       kit: (piece, at, vel, open, light) => playKit(piece, { at, vel, open, light }),

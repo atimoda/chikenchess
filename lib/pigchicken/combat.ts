@@ -57,7 +57,7 @@ import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
 import { BREATH_DIP, BREATH_TIME, CELL_NOTE, DRONE_NOTE, MOUTH_SHUT, TOOT_DYNAMIC, TOOT_NOTE, breathIn, breathKind, droneDamage, type BreathKind, type Mouth, type NotePart } from './didgeridoo'
 import { SYNTH_VOICE, synthOpen, synthPatch } from './hand-synth'
-import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, bendVelocity, breathFill, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
+import { beamRise, cellReach, softFade, startForce, LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, bendVelocity, breathFill, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
 import { starPath, starPoint, starCellAt } from './star-grid'
@@ -106,8 +106,9 @@ export type MusicOut = {
   // (it may give back the note, so it can be cut short: the Hangdrum's "Cada nota interrompe a anterior")
   note: (voice: VoiceId, midi: number, at: number, dur: number, vel: number, fade?: number, vib?: Vibrato) => Held | null | void
   // (vel: its loudness, 0.8 when missing; the Nota sustentada no clique's comes from where the aim started it;
-  // legato: tied to the note before it, the Ligadura: no attack)
-  hold: (voice: VoiceId, midi: number, vib?: Vibrato, vel?: number, legato?: boolean) => Held | null
+  // legato: tied to the note before it, the Ligadura: no attack; fade: the Início suave's fade-in, s, 0 at full
+  // strength at once; missing: the voice's own attack)
+  hold: (voice: VoiceId, midi: number, vib?: Vibrato, vel?: number, legato?: boolean, fade?: number) => Held | null
   // a note that can still be slid or cut short after it starts (the Cordas soltas' strings); without it, `note`
   pluck?: (voice: VoiceId, midi: number, at: number, dur: number, vel: number, vib?: Vibrato) => Held | null
   drum: (kind: Drum, at: number, vel?: number) => void
@@ -664,7 +665,7 @@ export function createCombat() {
   let out: MusicOut = SILENT
   // (arpNext: the beat of the zone's music the arpeggiator's next note waits for while Atirar is held; NaN: none)
   let arpStep = 0, arpIdle = 0, arpNext = NaN, phraseBase = 0, glissLast = 0, glissSteps = 0, bonusTextT = 0
-  let beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null = null
+  let beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId; rise?: { t: number; time: number } } | null = null
   // (beamCell: the cell the Slide's beam started on; on the Violão another string starts it anew)
   let beamHeld: Held | null = null, beamMidi = 0, beamCell = ''
   // the aim's tremolo (lib/pigchicken/tremolo.ts): semitones the held instrument's notes bend right now
@@ -774,7 +775,7 @@ export function createCombat() {
     const tonic = d.instrument && d.tonicOnly ? tonicNote(music.zone.root, 60 + 12 * q.octave) : null
     if (tonic !== null) return {
       scale: sc, note: () => tonic, slap: () => false, voices: (_m: number) => [] as number[], hang: () => null, pool: () => [tonic],
-      cell: () => `tonic${tonic}`, span: (): [number, number] => [0, 1], walk: (_from: number, _n: number, _set: PitchSet) => tonic,
+      cell: () => `tonic${tonic}`, span: (): [number, number] => [0, 1], within: (): [number, number] => [0, 1], walk: (_from: number, _n: number, _set: PitchSet) => tonic,
       way: (): SlideWay => 'both', inhale: () => false, cluster: (_n: number): number[] | null => null,
       ties: (_from: string) => true, across: (): number | null => null, glide: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
@@ -795,6 +796,8 @@ export function createCombat() {
       cell: () => sc.cellAt(music, q),
       // the stretch of reach that cell covers (a held note slides from end to end of it)
       span: () => sc.reachSpan(music, q),
+      // the stretch of reach the cell under the aim covers in the aim's direction, on any scale (the Início suave)
+      within: () => cellReach(r => sc.cellAt(music, { ...q, reach: r }), reach),
       // which way a held note there may slide, and whether it is played breathing in (the Gaita's draw notes)
       way: () => sc.slideWay(music, q),
       inhale: () => sc.inhale(music, q),
@@ -899,6 +902,11 @@ export function createCombat() {
       if (netOn) netShots.push(shotOf(b))
     }
   }
+  // ---------- Início suave (lib/pigchicken/sustain-note.ts) ----------
+  // how hard a note starts now: 0 with the aim at the near end of its cell … 1 at the far one, or with no distance (keys)
+  const forceNow = (d: ItemDef) => (aimKind === 'none' ? 1 : startForce(aimReach, ...tones(d).within()))
+  // its fade-in, s (undefined: Início suave off, or a note tied to the last one: the voice comes in its own way)
+  const fadeNow = (d: ItemDef, tied = false) => (d.softStart && !tied ? softFade(forceNow(d), d.softTime) : undefined)
   // ---------- Nota sustentada no clique (lib/pigchicken/sustain-note.ts) ----------
   // each player's note held now: the cell it began in, its sound (and the note under each sound, to slide it), its
   // notes in flight, the aim's reach when it began, the item's speed to let them go at and when it was last held
@@ -1153,7 +1161,7 @@ export function createCombat() {
     if (h.ammo <= 0 && !(d.circular && breathOn(d))) { if (input.firePressed) { sound('dry'); if (emptyReloads(d) || breathOn(d)) startReload() } return }
     const voice: VoiceId = toot && d.voice === 'didgeridoo' ? 'didgeToot' : d.voice
     const bend = tremBend + detuneNow() + tuneOf(h, d)
-    const held = out.hold(voice, midi + bend, vibOf(d), 0.75 * aimVolume(d.volMin, d.volMax, aimReach) * heldGain(d, toot), tied)
+    const held = out.hold(voice, midi + bend, vibOf(d), 0.75 * aimVolume(d.volMin, d.volMax, aimReach) * heldGain(d, toot), tied, fadeNow(d, tied))
     if (!toot) held?.setMouth?.(t.mouth() ?? MOUTH_SHUT)
     next.voices = [{ base: midi, bend, held }]
     next.bullets = [droneShot(h, d, t, muzzle, midi, voice, part, true, 0, toot ? onBeat(d, muzzle) : 1)]
@@ -2108,7 +2116,7 @@ export function createCombat() {
     peck: Peck | null; peckPrep: number; peckCool: number
     inv: Owned[]; cur: number; cooldown: number; burstLeft: number; reloadT: number; bloom: number; meleeCool: number; kick: number
     throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; aimAngle: number; pumpT: number; swing: Swing | null; lastStrong: boolean; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
-    beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null; beamHeld: Held | null; beamMidi: number; beamCell: string; arpStep: number; arpIdle: number; arpNext: number; phraseBase: number
+    beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId; rise?: { t: number; time: number } } | null; beamHeld: Held | null; beamMidi: number; beamCell: string; arpStep: number; arpIdle: number; arpNext: number; phraseBase: number
     glissLast: number; glissSteps: number; hover: Pickup | null; hoverOwned: Pickup | null; lastBody: Body | null; consumption: Consumption; effects: Effect[]; cages: Owned[]; cageDeny: number; cageArm: number | null; fireDeny: number
     trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; stance: Stance | null; seatJump: number; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
   }
@@ -2809,7 +2817,8 @@ export function createCombat() {
         if (bonusTextT <= 0 && bonus > 1) { texts.push({ x: mx, y: my - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
       }
       const tune = tuneOf(h, d)
-      if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow() + tune; voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d), tied) }) })
+      const fade = sustained ? fadeNow(d, tied) : undefined
+      if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow() + tune; voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d), tied, fade) }) })
       else {
         notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow() + tune, at + i * (gap || d.strum), pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
         pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
@@ -4164,6 +4173,11 @@ export function createCombat() {
       hit = targets.find(t => t.deadT <= 0 && t.state !== 'converted' && !(t.kind === 'undead' && (t.data as UndeadState).bird) && x >= t.x - t.w / 2 && x <= t.x + t.w / 2 && y >= t.y - t.h && y <= t.y) ?? null
       if (hit) break
     }
+    // it leaves her gradually (Saída do feixe), as softly as its note comes in, and does nothing until it gets there
+    const rise = beam?.rise ?? { t: 0, time: beamRise(d.softStart ? forceNow(d) : 0, d.beamTime) }
+    rise.t = Math.min(rise.time, rise.t + dt)
+    const out01 = rise.time > 0 ? (rise.t / rise.time) ** 2 : 1 // (slow at first, faster as it goes)
+    if (out01 < 1) { x = muzzle.x + (x - muzzle.x) * out01; y = muzzle.y + (y - muzzle.y) * out01; hit = null; onWall = false }
     const t = tones(d), midi = t.note()
     const color = t.color(midi)
     // the sound bends with the aim's tremolo; the note (colour, harmony) stays the lane's. On the Violão the Slide
@@ -4171,7 +4185,7 @@ export function createCombat() {
     const glide = t.glide(), cell = t.cell()
     if (glide !== null && beamHeld && !t.ties(beamCell)) { beamHeld.stop(); beamHeld = null }
     const pitch = (glide ?? midi) + tremBend + detuneNow()
-    if (!beamHeld) { beamHeld = out.hold(d.voice, pitch, vibOf(d)); beamMidi = pitch; beamCell = cell }
+    if (!beamHeld) { beamHeld = out.hold(d.voice, pitch, vibOf(d), undefined, false, fadeNow(d)); beamMidi = pitch; beamCell = cell }
     else if (Math.abs(pitch - beamMidi) > 0.005) { beamHeld.setPitch(pitch); beamMidi = pitch }
     beamHeld?.setVolume?.(noteVol(d))
     followPatch(beamHeld, d)
@@ -4187,7 +4201,7 @@ export function createCombat() {
       } else beamWall.set(active, since)
       x = lx; y = ly
     } else beamWall.delete(active)
-    beam = { x1: muzzle.x, y1: muzzle.y, x2: x, y2: y, midi, color, target: hit?.id ?? null, bend: tremBend, vib: d.vibratoDepth, item: d.id }
+    beam = { x1: muzzle.x, y1: muzzle.y, x2: x, y2: y, midi, color, target: hit?.id ?? null, bend: tremBend, vib: d.vibratoDepth, item: d.id, rise }
     h.ammo = Math.max(0, h.ammo - dt * d.rate); if (h.refill) h.refill = 0
     bloom = 0
     if (hit && offKey(hit, midi, x, y)) hit = null
