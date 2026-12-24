@@ -50,7 +50,8 @@ export function useSaveConfirm(): [(changes: SaveChange[], where: string) => Pro
                   <label className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 py-1.5">
                     <input type="checkbox" className={`${BOX} mt-px`} checked={on} onChange={() => toggle(c)} />
                     <span className={`min-w-0 break-words ${on ? "" : "opacity-45"}`}>{c.label}</span>
-                    <span className={`whitespace-nowrap tabular-nums ${on ? "" : "opacity-45"}`}><span className="text-[#8a9a8a]">{showValue(c.before)}</span> → <span className="text-amber-300">{showValue(c.after)}</span></span>
+                    {c.text ? <span className={`col-span-2 col-start-2 min-w-0 space-y-0.5 break-words ${on ? "" : "opacity-45"}`}><span className="block text-[#8a9a8a]">{c.text[0]}</span><span className="block text-amber-300">→ {c.text[1]}</span></span>
+                      : <span className={`whitespace-nowrap tabular-nums ${on ? "" : "opacity-45"}`}><span className="text-[#8a9a8a]">{showValue(c.before)}</span> → <span className="text-amber-300">{showValue(c.after)}</span></span>}
                   </label>
                 </li>
               )

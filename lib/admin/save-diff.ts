@@ -1,7 +1,8 @@
 // What a "Salvar no game" changes: every leaf that differs between what the game has now and what will be saved.
 // Objects are walked key by key; arrays and other values are compared whole (a combo, a list of scales). Pure.
 
-export type SaveChange = { path: string[]; label: string; before: unknown; after: unknown }
+/** `text`: before and after in words, for values too rich to show as they are (a rule); on their own lines. */
+export type SaveChange = { path: string[]; label: string; before: unknown; after: unknown; text?: [string, string] }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 

@@ -93,7 +93,8 @@ const RECENT = [
       ] },
       { title: 'Criativo', items: [
         'Salvar no BD funciona de qualquer lugar: o kit oficial da fase vai direto para o banco e vale para todo mundo a partir da próxima partida, sem deploy. Só para admin.',
-        'O botão pede confirmação antes de trocar o kit oficial e avisa se outra versão foi salva enquanto isso.',
+        'As regras globais de Estados e Eventos também são salvas direto no banco pelo Salvar no game, com a lista do que muda para confirmar e as versões anteriores para voltar. Só para admin.',
+        'O Salvar no BD pede confirmação antes de trocar o kit oficial e avisa se outra versão foi salva enquanto isso.',
       ] },
       { title: 'Partida', items: [
         'O primeiro clique numa peça sempre toca o som dela. Antes, em várias peças, só o segundo clique soava.',

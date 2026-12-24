@@ -811,7 +811,7 @@ function CreativeEditor() {
   </fieldset>
 
   const reactionsWidget = <fieldset disabled={!ready || busy} className={styles.widgetFieldset}>
-    <MusicReactionEditor kit={session.reactions} onKitChange={reactions=>setSession(s=>({...s,reactions}))} kitName={session.name} context={simulation} onContext={setSimulation} descriptions={music.reactionDescriptions} bpm={music.snapshot.bpm} scale={music.snapshot.scale} embedded scope={reactionScope} onScopeChange={setReactionScope} />
+    <MusicReactionEditor kit={session.reactions} onKitChange={reactions=>setSession(s=>({...s,reactions}))} kitName={session.name} context={simulation} onContext={setSimulation} descriptions={music.reactionDescriptions} bpm={music.snapshot.bpm} scale={music.snapshot.scale} admin={admin} embedded scope={reactionScope} onScopeChange={setReactionScope} />
   </fieldset>
 
   const codeWidget = <div className={styles.code}>
