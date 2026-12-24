@@ -588,19 +588,34 @@ test('grounds and walls: eleven biomes (including Ilha flutuante and 3 gouache r
   assert.equal(L.layoutFloorBelow([hill], 0, -50), 50)
 })
 
-test('Catavento (windmill): defaults, clamping, styles, parallax depth support and layout round-trip', () => {
+test('Catavento (windmill): defaults, clamping, styles, optional collider, parallax depth support and layout round-trip', () => {
   const W = loadTs('lib/pigchicken/windmill.ts')
   const d = W.defaultWindmill()
-  assert.deepEqual(d, { blades: 3, speed: 18, bladeStyle: 'gold', towerStyle: 'ivory' })
+  assert.deepEqual(d, { blades: 3, speed: 18, bladeStyle: 'gold', towerStyle: 'ivory', collider: false })
   const clamped = W.normalizeWindmill({ blades: 99, speed: -999, bladeStyle: 'nope', towerStyle: 'bad' })
-  assert.deepEqual(clamped, { blades: 6, speed: -60, bladeStyle: 'gold', towerStyle: 'ivory' })
-  const custom = W.normalizeWindmill({ blades: 4, speed: -24, bladeStyle: 'emerald', towerStyle: 'stone' })
-  assert.deepEqual(custom, { blades: 4, speed: -24, bladeStyle: 'emerald', towerStyle: 'stone' })
+  assert.deepEqual(clamped, { blades: 6, speed: -60, bladeStyle: 'gold', towerStyle: 'ivory', collider: false })
+  const custom = W.normalizeWindmill({ blades: 4, speed: -24, bladeStyle: 'emerald', towerStyle: 'stone', collider: true })
+  assert.deepEqual(custom, { blades: 4, speed: -24, bladeStyle: 'emerald', towerStyle: 'stone', collider: true })
+  const c = W.windmillColliders(W.WINDMILL_SIZE.w, W.WINDMILL_SIZE.h)
+  assert.equal(c.floors.length, 7)
+  assert.equal(c.walls.length, 2)
+  for (const seg of [...c.floors, ...c.walls]) {
+    for (const [x, y] of seg) {
+      assert.ok(x >= 0 && x <= W.WINDMILL_SIZE.w, `x out of bounds: ${x}`)
+      assert.ok(y >= 0 && y <= W.WINDMILL_SIZE.h, `y out of bounds: ${y}`)
+    }
+  }
+  // aspect-preserving scaling (wide box centres horizontally and anchors to bottom)
+  const wide = W.windmillColliders(560, 360)
+  assert.ok(wide.floors[0][0][0] > W.WINDMILL_SIZE.w / 2)
   const el = L.createElement('windmill', 500, 500)
   assert.equal(el.w, W.WINDMILL_SIZE.w)
   assert.equal(el.h, W.WINDMILL_SIZE.h)
   assert.equal(L.canHaveDepth('windmill'), true)
   assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(el))), el)
+  const climbable = L.createElement('windmill', 500, 500, { windmill: custom })
+  assert.equal(climbable.params.windmill.collider, true)
+  assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(climbable))), climbable)
 })
 
 test('Farol (lighthouse): defaults, clamping, optical metrics, beam reach, parallax depth and layout round-trip', () => {

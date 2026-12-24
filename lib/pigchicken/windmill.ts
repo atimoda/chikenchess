@@ -31,6 +31,7 @@ export type WindmillParams = {
   speed: number // -60..60 deg/s (default 18; 0 = still; negative = counter-clockwise)
   bladeStyle: WindmillBladeStyle
   towerStyle: WindmillTowerStyle
+  collider: boolean // opt-in climbable tower walls & walkable ledges (default false)
 }
 
 export const WINDMILL_LIMITS = {
@@ -39,7 +40,7 @@ export const WINDMILL_LIMITS = {
 } as const
 
 export function defaultWindmill(): WindmillParams {
-  return { blades: 3, speed: 18, bladeStyle: 'gold', towerStyle: 'ivory' }
+  return { blades: 3, speed: 18, bladeStyle: 'gold', towerStyle: 'ivory', collider: false }
 }
 
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
@@ -57,7 +58,31 @@ export function normalizeWindmill(raw: unknown): WindmillParams {
   const towerStyle: WindmillTowerStyle = typeof r.towerStyle === 'string' && (WINDMILL_TOWER_STYLES as readonly string[]).includes(r.towerStyle)
     ? (r.towerStyle as WindmillTowerStyle)
     : d.towerStyle
-  return { blades, speed, bladeStyle, towerStyle }
+  const collider = !!r.collider
+  return { blades, speed, bladeStyle, towerStyle, collider }
+}
+
+// Box-local walkable ledges (`data-chicken-line`) and climbable tower walls (`data-chicken-walls`) matching
+// WindmillArt's 280x360 viewBox with preserveAspectRatio="xMidYMax meet".
+export function windmillColliders(w: number, h: number): { floors: [number, number][][]; walls: [number, number][][] } {
+  const scale = Math.min(w / WINDMILL_SIZE.w, h / WINDMILL_SIZE.h)
+  const ox = (w - WINDMILL_SIZE.w * scale) / 2
+  const oy = h - WINDMILL_SIZE.h * scale
+  const pt = (sx: number, sy: number): [number, number] => [ox + sx * scale, Math.min(h - 4, oy + sy * scale)]
+  const floors: [number, number][][] = [
+    [pt(172, 330), pt(210, 330)], // side mechanical walkway deck
+    [pt(175, 314), pt(207, 314)], // side walkway top railing
+    [pt(106, 313), pt(174, 313)], // lower bronze pedestal collar
+    [pt(114, 270), pt(166, 270)], // mid bronze tower belt
+    [pt(123, 174), pt(157, 174)], // upper bronze tower belt
+    [pt(122, 148), pt(158, 148)], // top nacelle collar
+    [pt(124, 125), pt(156, 125)], // central hub cap crown
+  ]
+  const walls: [number, number][][] = [
+    [pt(126, 154), pt(111, 318), pt(98, 354)], // left tapered tower & base flank
+    [pt(154, 154), pt(169, 318), pt(182, 354)], // right tapered tower & base flank
+  ]
+  return { floors, walls }
 }
 
 export const WINDMILL_BLADE_COLORS: Record<WindmillBladeStyle, { light: string; mid: string; deep: string; frame: string; vein: string; glow: string }> = {

@@ -55,6 +55,9 @@ const RECENT = [
       { title: 'Pátio · Domo geodésico', items: [
         'Corrigido: projéteis de armas, itens arremessados, feixes e explosões disparados do lado de fora de um Domo geodésico agora passam visíveis à frente da cobertura do domo em vez de sumirem atrás dela (mantendo o comportamento dentro do domo).',
       ] },
+      { title: 'Pátio · Cenário', items: [
+        'O Catavento ganhou a opção Colisor (subir nele) (desligada por padrão): ligada, libera pisos na passarela, base, cintas e topo do cubo, além das laterais escaláveis da torre.',
+      ] },
       { title: 'Partida', items: [
         'O primeiro clique numa peça sempre toca o som dela. Antes, em várias peças, só o segundo clique soava.',
         'Se o som ainda estiver carregando, ele toca assim que ficar pronto, mesmo que você já tenha soltado a peça.',

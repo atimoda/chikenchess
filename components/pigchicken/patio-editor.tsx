@@ -944,6 +944,7 @@ function LayersPanel({ el, onChange, onClose }: { el: LayoutElement; onChange: (
           ? <p className="text-[#93a79a]">{tr("Base, telhado, peitoris e vergas são pisos de mão única. A galinha pode saltar através da fachada.")}</p>
           : el.kind === 'tree' ? <p className="text-[#93a79a]">{tr("Configure os apoios no Editor de árvores.")}</p>
           : el.kind === 'trampoline' ? <p className="text-[#93a79a]">{tr("O tampo impulsiona a galinha ao pousar.")}</p>
+          : el.kind === 'windmill' ? <Toggle label={tr("Colisor (subir nele)")} checked={!!el.params.windmill?.collider} onChange={v => onChange({ ...el, params: { ...el.params, windmill: { ...(el.params.windmill ?? defaultWindmill()), collider: v } } })} />
           : <Toggle label={tr("Pisar (sólido)")} hint={tr("A galinha fica em cima e bate dos lados")} checked={el.solid} onChange={v => onChange({ ...el, solid: v })} />}
         {HARD_KINDS.includes(el.kind) && el.solid && <Toggle label={tr("Objeto duro")} hint={tr("Os bonecos não atravessam: não sobem por baixo, não passam pelos lados e não descem através dele.")}
           checked={!!el.hard} onChange={v => onChange({ ...el, hard: v })} />}
@@ -1538,6 +1539,10 @@ function WindmillFields({ windmill: wm, onChange, onEnd }: { windmill: WindmillP
       onChange={speed => set({ speed }, "wm-speed")}
       onEnd={onEnd}
     />
+    <label className="flex items-center justify-between gap-3">
+      <span>{tr("Colisor (subir nele)")}</span>
+      <input type="checkbox" checked={wm.collider} onChange={e => set({ collider: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+    </label>
   </div>
 }
 

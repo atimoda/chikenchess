@@ -23,7 +23,7 @@ import { SceneryWindStyles } from "./scenery-wind-bend"
 import { LanesArt, ZoneArt } from "./sound-zone-art"
 import { IslandStyles, SurfaceArt } from "./surface-art"
 import { WindmillArt, WindmillStyles } from "./windmill-art"
-import { defaultWindmill } from "@/lib/pigchicken/windmill"
+import { defaultWindmill, windmillColliders } from "@/lib/pigchicken/windmill"
 import { LighthouseArt, LighthouseBeamSvg, LighthouseStyles } from "./lighthouse-art"
 import { defaultLighthouse, lighthouseBeamReach } from "@/lib/pigchicken/lighthouse"
 import { ChalkboardArt } from "./chalkboard-art"
@@ -310,6 +310,16 @@ function MonkeyBarsCollider({ el, depth }: { el: LayoutElement; depth: number })
   </>
 }
 
+// Catavento solar (opt-in collider): walkable walkway/ledges/nacelle/hub crown + climbable tapered tower flanks
+function WindmillCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const { floorLines, wallLines } = useMemo(() => {
+    const c = windmillColliders(el.w, el.h)
+    return { floorLines: formatColliderLines(c.floors), wallLines: formatColliderLines(c.walls) }
+  }, [el.w, el.h])
+  return <div data-chicken-id={`${el.id}:windmill`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
+    data-chicken-line={floorLines} data-chicken-walls={wallLines} data-chicken-nearby className="absolute" />
+}
+
 // Around the World Star Flyer: walkable boarding deck + stairs + top pinnacle ledge + climbable lattice mast
 function StarFlyerCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   const chainLength = el.params.starflyer?.chainLength
@@ -400,6 +410,10 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         if (el.kind === "starflyer") return <StarFlyerCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "ferriswheel") return <FerrisCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "rollercoaster") return <CoasterCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "windmill") {
+          if (!el.params.windmill?.collider) return null
+          return <WindmillCollider key={el.id} el={el} depth={depth} />
+        }
         // a Suporte de item's table: a platform to stand on and climb (only while its table is enabled)
         // (inside a house, only whoever is in there stands on it)
         if (el.kind === "rack") {
