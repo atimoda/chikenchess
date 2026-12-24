@@ -12,7 +12,11 @@ const RECENT = [
       { title: 'Pátio · Golpe', items: [
         'Segurando o clique direito (ou arrastando o dedo ou o botão Punch), cada flick, um movimento mais rápido numa direção, já solta um golpe sem esperar soltar. O golpe repete o trajeto desenhado desde o começo do arraste, ou desde o último flick, e termina na direção do flick. Flick maior, golpe maior.',
         'Continuando a segurar, o desenho recomeça dali: a linha mostra só o trecho novo, e o próximo flick golpeia esse trecho. Ao soltar, o que sobrou vira o último golpe.',
-        'Um golpe que chega enquanto o anterior ainda está no ar espera ele terminar e continua de onde a asa está, sem voltar à pose.',
+        'Enquanto você segura, a asa fica onde o último golpe terminou, e o próximo golpe parte dali. Ao soltar, ela volta à posição normal.',
+        'Itens mais pesados golpeiam mais devagar no flick, conforme o Peso de cada um.',
+        'A linha do trajeto ficou bem mais transparente, e o rastro do golpe, mais forte. No Bastão Jedi, o rastro brilha.',
+        'A área que acerta e rebate é 20% maior que o movimento no flick. Ajuste em Itens → Golpe → Área de acerto extra no flick.',
+        'O golpe a cada flick também vale no globo.',
         'Nova opção “Aplica um golpe a cada flick do arraste” em Itens → Golpe → Arraste do golpe, agora o padrão de todos os itens e mãos vazias. Com ela aparecem Duração mínima do golpe no flick (0,08 s) e Duração máxima (0,5 s). A lâmina seguindo o arraste e o golpe só ao soltar continuam como opções.',
       ] },
     ],

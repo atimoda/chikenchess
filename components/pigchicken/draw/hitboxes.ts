@@ -143,12 +143,12 @@ export function drawHitboxes(ctx: CanvasRenderingContext2D, combat: Combat, camX
     const sw = combat.swing
     if (!sw) continue
     const { x, y } = p.shoulder
-    const landed = sw.hit
+    const landed = sw.hit, fat = sw.fat ?? 0, reach = sw.reach * (1 + fat), arc = Math.min(Math.PI * 2, sw.arc + fat)
     ctx.strokeStyle = landed ? "#ffd166" : "rgba(255,209,102,0.6)"
     ctx.fillStyle = landed ? "rgba(255,209,102,0.22)" : "rgba(255,209,102,0.08)"
     ctx.beginPath()
-    if (sw.arc >= Math.PI * 2 - 1e-6) ctx.arc(x, y, sw.reach, 0, Math.PI * 2)
-    else { ctx.moveTo(x, y); ctx.arc(x, y, sw.reach, sw.angle - sw.arc / 2, sw.angle + sw.arc / 2); ctx.closePath() }
+    if (arc >= Math.PI * 2 - 1e-6) ctx.arc(x, y, reach, 0, Math.PI * 2)
+    else { ctx.moveTo(x, y); ctx.arc(x, y, reach, sw.angle - arc / 2, sw.angle + arc / 2); ctx.closePath() }
     ctx.fill(); ctx.stroke()
     ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.stroke()
   }

@@ -640,3 +640,111 @@ test('flick blows: the next one waits for the move before it and takes over with
   assert.equal(c.swing.path.chain, true, 'it takes over from the wing still out')
   assert.ok(c.swing.prev, 'and the air of the one before keeps dissolving')
 })
+
+// ---------- Golpe a cada flick: the wing held out, the item's weight, the bigger hit area ----------
+const flickPiece = (a0, a1, secs = 0.2, r = 1) => ({ t: [0, secs / 4, secs / 2, secs * 3 / 4, secs], a: [0, 1, 2, 3, 4].map(i => a0 + (a1 - a0) * i / 4), r: [r, r, r, r, r], flick: true })
+
+test('the wing stays where a flick\'s blow ended while the drag goes on, and goes back once it is let go', () => {
+  const c = createCombat(); c.give('bat'); step(c, { slot: 1 })
+  step(c, { melee: true, meleePath: flickPiece(0, 1.5), meleeOut: true })
+  for (let t = 0; t < 1.5; t += 0.016) step(c, { meleeOut: true })
+  let pose = swing.swingPose(c.swing)
+  assert.equal(pose.blend, 1, 'fully out, long after the blow')
+  assert.ok(Math.abs(pose.angle - 1.5) < 1e-9)
+  assert.equal(c.drawnReady, true, 'the next one can start')
+  // the next blow starts from there, though it was drawn from somewhere else, and ends as drawn
+  step(c, { melee: true, meleePath: flickPiece(2.2, 3), meleeOut: true })
+  assert.ok(Math.abs(c.swing.path.a[0] - 1.5) < 1e-9, 'from ' + c.swing.path.a[0])
+  assert.ok(Math.abs(c.swing.path.a.at(-1) - 3) < 1e-9)
+  for (let t = 0; t < 0.6; t += 0.016) step(c, { meleeOut: true })
+  assert.equal(swing.swingPose(c.swing).blend, 1)
+  // let go
+  for (let t = 0; t < 0.08; t += 0.016) step(c)
+  pose = swing.swingPose(c.swing)
+  assert.ok(pose.blend > 0 && pose.blend < 1, 'on its way back, not at once')
+  run(c, 0.3)
+  assert.equal(c.swing, null)
+})
+
+test('a wing held out hits nothing, and firing or a Throw lets it go', () => {
+  for (const let_go of [{ fire: true }, { throwHeld: true }]) {
+    const c = createCombat(); c.give('pistol'); step(c, { slot: 1 })
+    step(c, { melee: true, meleePath: flickPiece(0, 1.5), meleeOut: true })
+    for (let t = 0; t < 0.5; t += 0.016) step(c, { meleeOut: true })
+    assert.equal(c.swing.hit, true)
+    assert.equal(c.swing.held, true)
+    for (let t = 0; t < 0.3; t += 0.016) step(c, { meleeOut: true, ...let_go })
+    assert.ok(!c.swing || c.swing.t >= c.swing.time, JSON.stringify(let_go))
+  }
+})
+
+test('an item that does not let a blow be cut still takes the next flick from the wing held out', () => {
+  const c = createCombat(), items = structuredClone(DEFAULT_ITEMS)
+  items.bat.meleeInterrupt = false; c.setItems(items); c.give('bat'); step(c, { slot: 1 })
+  step(c, { melee: true, meleePath: flickPiece(0, 1.5), meleeOut: true })
+  step(c, { meleeOut: true })
+  assert.equal(c.drawnReady, false)
+  for (let t = 0; t < 0.4; t += 0.016) step(c, { meleeOut: true })
+  assert.equal(c.drawnReady, true)
+  const before = c.swing
+  step(c, { melee: true, meleePath: flickPiece(1.5, 0), meleeOut: true })
+  assert.notEqual(c.swing, before)
+})
+
+test('a heavier item plays the same flick slower, past the limits too', () => {
+  const slow = pointer(1.5, t => ({ x: Math.cos(t * 1.5) * 120, y: Math.sin(t * 1.5) * 120 }))
+  const mid = pointer(0.3, t => ({ x: Math.cos(t * 4) * 120, y: Math.sin(t * 4) * 120 }))
+  const play = (samples, d) => swing.pathEnd(swing.sketchPath(samples, 100, false, 0, swing.flickTimes(d).flick))
+  const bat = DEFAULT_ITEMS.bat, launcher = DEFAULT_ITEMS.launcher
+  assert.equal(bat.weight, 1); assert.equal(launcher.weight, 0.8)
+  assert.ok(Math.abs(play(mid, bat) - 0.3) < 1e-6)
+  assert.ok(Math.abs(play(mid, launcher) - 0.375) < 1e-6)
+  assert.ok(Math.abs(play(slow, launcher) - 0.625) < 1e-6)
+})
+
+test('a flick hits 20% further than the wing goes, by the item\'s own number, and a replayed drawing does not', () => {
+  assert.ok(Object.values(DEFAULT_ITEMS).every(d => d.drawnFat === 20))
+  let reach = 0
+  // the furthest a dummy straight ahead is hit
+  const furthest = (fat, flick) => {
+    let far = 0
+    for (let x = 100; x < 400; x += 4) {
+      const c = createCombat(), items = structuredClone(DEFAULT_ITEMS)
+      items.bat.drawnFat = fat; c.setItems(items); c.give('bat'); step(c, { slot: 1 })
+      reach = c.drawnReach(1)
+      c.addTarget(0, 0)
+      const g = c.targets.at(-1), p = flickPiece(-0.6, 0.6)
+      g.x = x; g.y = g.h / 2
+      const hp = g.hp
+      if (!flick) delete p.flick
+      // (it walks toward her: held in its place)
+      step(c, { melee: true, meleePath: p })
+      for (let t = 0; t < 0.3; t += 0.016) { g.x = x; step(c) }
+      if (g.hp < hp) far = x
+    }
+    return far
+  }
+  const plain = furthest(0, true), near = v => Math.abs(v - 0.2 * reach) <= 4
+  assert.ok(near(furthest(20, true) - plain), 'a fifth of the reach further')
+  assert.equal(furthest(20, false), plain)
+})
+
+test('one drag: each flick waits its turn, what is left comes last, and two drags never join', () => {
+  const { createFlickDrag } = loadTs('lib/pigchicken/flick-drag.ts')
+  const f = createFlickDrag(), time = { min: 0.08, max: 0.5 }, rest = { min: 0.05, max: 2 }
+  // still 0.2 s, a flick of 0.1 s, still again
+  const drag = pointer(0.5, t => ({ x: 100 + 2400 * Math.max(0, Math.min(0.1, t - 0.2)), y: 0 }))
+  f.start()
+  for (let n = 2; n <= drag.length; n++) f.hold(drag.slice(0, n), time)
+  assert.equal(f.gave, true)
+  assert.equal(f.out(true), true)
+  assert.equal(f.next(false), null, 'not before the blow before it is over')
+  f.finish(drag, rest)
+  const one = f.next(true)
+  assert.equal(one.samples.length, drag.length, 'what was left joined the flick still waiting')
+  assert.equal(f.next(true), null)
+  assert.equal(f.out(false), false)
+  // another drag while the last one's piece waits
+  for (let i = 0; i < 2; i++) { f.start(); assert.equal(f.gave, false); for (let n = 2; n <= drag.length; n++) f.hold(drag.slice(0, n), time) }
+  assert.ok(f.next(true) && f.next(true) && !f.next(true), 'two pieces, one of each')
+})

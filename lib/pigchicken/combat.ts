@@ -4,7 +4,7 @@ import { msg, t as tr } from '../i18n'
 import { PECK_CONTACT, peckPose, type Peck, type PeckPose } from './peck'
 import { ACT_HOLD_MS, swingAct, type NetAct } from './net-acts'
 import { importItems, ITEM_TAKE_WAIT, ownedIn, type NetItemIn, type cleanDrops } from './net-items'
-import { DRAWN_RECOVER, LIVE_HIT_GROW, LIVE_HIT_PAD, LIVE_MOVING, LIVE_NET, LIVE_REST, LIVE_KEEP, LIVE_WEDGE, SWING_PHASES, announceComboBlow, blowKind, followBlade, liveLevel, nextCombo, comboBlow, pathPoints, pathAngle, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, trimPath, type Swing, type SwingPath } from './swing'
+import { DRAWN_RECOVER, LIVE_HIT_GROW, LIVE_HIT_PAD, LIVE_MOVING, LIVE_NET, LIVE_REST, LIVE_KEEP, LIVE_WEDGE, SWING_PHASES, announceComboBlow, blowKind, followBlade, holdSwing, joinPath, liveLevel, nextCombo, comboBlow, pathPoint, pathPoints, pathAngle, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, trimPath, type Swing, type SwingPath } from './swing'
 import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule, type Transform } from './transforms'
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
@@ -386,6 +386,8 @@ export type FrameInput = {
   meleePath?: SwingPath | null
   // the live Golpe desenhado held: where the pointer puts the blade now (angle around the shoulder, share of the reach)
   meleeLive?: { a: number; r: number } | null
+  // Golpe a cada flick: the drag goes on (or a piece of it waits), so the wing stays where the last blow ended
+  meleeOut?: boolean
   reload: boolean; pick: number; slot: number // pick: +1 / -1 cycles; slot: 1-based exact slot (keys, bar, wheel), 0 none
   groupPick?: ItemGroup | null // Próximo instrumento / arma / utilitário: the next item of that group
   // Próxima variação pressed: the held item's next variation (an instrument's next scale, round to the first; a
@@ -1283,7 +1285,7 @@ export function createCombat() {
   // the other browsers' blows and pecks that reach this browser's players (Dano entre jogadores): each lands once, when
   // its time comes (t: s since it arrived), on the players here in its sector (a peck: along its cone, stopped by the
   // ground and the walls)
-  type RemoteBlow = { path?: SwingPath; struck?: Set<string>; pid?: number; peck: boolean; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
+  type RemoteBlow = { path?: SwingPath; struck?: Set<string>; pid?: number; peck: boolean; fat: number; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
   const remoteBlows: RemoteBlow[] = []
   // where the current player's step leaves from (her shoulder): a blow that starts in it tells the others
   let stepOrigin = { x: 0, y: 0 }
@@ -1482,10 +1484,10 @@ export function createCombat() {
       const b = remoteBlows[i]
       b.t += dt
       if (b.path) {
-        sweepSketch(b.path, b.t - dt, Math.min(b.t, b.at), b.reach, (angle, arc, reach) =>
-          landRemoteBlow({ ...b, angle, arc: arc + SWEEP_PAD, reach }, ctx))
+        sweepSketch(b.path, b.t - dt, Math.min(b.t, b.at), b.reach * (1 + b.fat), (angle, arc, reach) =>
+          landRemoteBlow({ ...b, angle, arc: arc + SWEEP_PAD + b.fat, reach }, ctx))
       }
-      if (b.t >= b.at) { remoteBlows.splice(i, 1); if (!b.path) landRemoteBlow(b, ctx) }
+      if (b.t >= b.at) { remoteBlows.splice(i, 1); if (!b.path) landRemoteBlow({ ...b, arc: b.arc + b.fat, reach: b.reach * (1 + b.fat) }, ctx) }
     }
   }
   // melee: a blow (Golpe, the staffs' blows) or a Bicada, the only hits a Gongo answers to
@@ -3475,7 +3477,8 @@ export function createCombat() {
   // interval, every note of a song can be hit), unless the item says not to: then it waits for the move to end
   function canSwing(wing: boolean) {
     const d = wing ? bareDef() : def()
-    return d.meleeInterrupt || !swing || swing.t >= swing.time
+    // (a flick's blow is over once its move is, even with the wing held out)
+    return d.meleeInterrupt || !swing || swing.t >= swing.time || (!!swing.path?.flick && swing.t >= pathEnd(swing.path))
   }
   // an item only for hitting with blows to count (the taco): a blow needs one loaded and not reloading
   // how far the reload is (0: not reloading; above 0 all through it). An item with Fôlego breathes in: it waits a
@@ -3563,7 +3566,14 @@ export function createCombat() {
     // a drawn blow that cuts a drawn one short keeps its air dissolving; with the wing still out, it takes over
     // without going back to rest
     const before = (path?.live || path?.flick) && swing?.path && swing.t < swing.life ? swing : null
-    if (before) { delete before.prev; if (before.t < before.time) path!.chain = true }
+    if (before) {
+      delete before.prev
+      if (before.t < before.time) {
+        path!.chain = true
+        // (a flick's blow starts from where the wing is)
+        if (path!.flick) path = joinPath(path!, pathPoint(before.path!, before.t))
+      }
+    }
     const time = path ? pathEnd(path) + DRAWN_RECOVER : Math.max(0.02, (strong ? d.heavyTime : d.meleeTime) * step.time), trailTime = Math.max(0.05, strong ? d.heavyTrailTime : d.trailTime)
     swing = {
       angle: aimAngle, arc, range, reach, t: 0, time, wing,
@@ -3585,6 +3595,7 @@ export function createCombat() {
       swing.life = Math.max(time, pathEnd(path) + trailTime)
       swing.path = path
       swing.struck = new Set()
+      if (path.flick && d.drawnFat > 0) swing.fat = d.drawnFat / 100
       if (before) swing.prev = before
     }
     // (a live move goes out in pieces as it is drawn: liveNet)
@@ -3620,7 +3631,9 @@ export function createCombat() {
     if (sw.hit) return
     const t1 = Math.min(sw.t, end), { lo, hi } = pathSpan(path, t0, t1)
     // a live move hits with what it sweeps a little bigger than the blade, and only while it moves
-    const grow = path.live ? LIVE_HIT_GROW : 1, pad = path.live ? SWEEP_PAD + LIVE_HIT_PAD : SWEEP_PAD
+    // (a flick's is as much bigger as the item says: that share of the reach further, and as thick on the sides)
+    const fat = sw.fat ?? 0
+    const grow = path.live ? LIVE_HIT_GROW : 1 + fat, pad = path.live ? SWEEP_PAD + LIVE_HIT_PAD : SWEEP_PAD + fat
     const sweep = (angle: number, arc: number, reach: number) => {
       const seg = { angle, arc: arc + pad, reach }
       strike(sw, origin, seg)
@@ -3631,7 +3644,7 @@ export function createCombat() {
       else sweep((lo + hi) / 2, hi - lo, sw.reach * grow)
     }
     if (sw.live?.held) return
-    if (sw.t >= end) { sw.hit = true; if (path.live && sw.live) strokeEnd(sw, path, origin); else strikeGrid(sw, origin) }
+    if (sw.t >= end) { sw.hit = true; if (path.live && sw.live) strokeEnd(sw, path, origin); else strikeGrid(fat ? { ...sw, reach: sw.reach * grow, arc: Math.min(Math.PI * 2, sw.arc + fat) } : sw, origin) }
   }
   // ---------- the live Golpe desenhado (Aplica golpes seguindo o arraste do clique) ----------
   // held: the blade starts where the pointer is. While it is held, every frame the blade goes after the pointer and
@@ -4886,7 +4899,7 @@ export function createCombat() {
     // the live Golpe desenhado held now: how loud its air is (0..1, from the tip's speed) and whether its blade glows
     get liveSweep() { return swing?.live?.held ? { level: swing.live.level, glow: swing.glow ?? null } : null },
     // a flick's blow can start now (Golpe a cada flick): no drawn move still going and no Intervalo holding the next
-    get drawnReady() { return meleeCool <= 0 && !(swing?.path && swing.t < pathEnd(swing.path)) },
+    get drawnReady() { return meleeCool <= 0 && canSwing(!held()) && !(swing?.path && swing.t < pathEnd(swing.path)) },
     // how far a Golpe desenhado reaches now (the held item's, or the empty hand's): the wing plus the item
     drawnReach(scale: number) {
       const h = held(), d = h ? items[h.item] : bareDef()
@@ -5247,6 +5260,7 @@ export function createCombat() {
         if (winding) hp.hc = r2(Math.min(1, heavyT / staffCharge(d)))
         if (consumption) { hp.ei = consumption.item; hp.ec = r2(1 - consumption.left / Math.max(0.01, consumption.total)) }
         if (own?.flying) hp.fl = 1
+        if (swing?.held) hp.sh = 1
         if (own && reloadT > 0) hp.rl = r2(reloadShown(d))
         if (own && d.archery && own.ammo <= 0) hp.am = 0
         if (own && d.returnThrow && !d.deck) { hp.ih = Math.max(0, awayMax(d) - (own.out ?? 0)); if (own.back) hp.bk = 1 }
@@ -5279,8 +5293,8 @@ export function createCombat() {
         if (a.k !== 'pk' && a.k !== 'sw') continue
         // with its place and damage, it may reach the players here (Dano entre jogadores); a few at a time at most
         if (a.ox !== undefined && a.oy !== undefined && a.dm && remoteBlows.length < 32) {
-          if (a.k === 'pk') remoteBlows.push({ pid, peck: true, t: 0, at: a.tm * PECK_CONTACT, x: a.ox, y: a.oy, angle: a.a, arc: a.ar ?? 0, reach: a.r, damage: a.dm, push: a.pu ?? 0 })
-          else remoteBlows.push({ pid, ...(a.pt?.[2] ? { path: { t: a.pt[0], a: a.pt[1], r: a.pt[2] }, struck: new Set<string>() } : {}), peck: false, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
+          if (a.k === 'pk') remoteBlows.push({ pid, peck: true, fat: 0, t: 0, at: a.tm * PECK_CONTACT, x: a.ox, y: a.oy, angle: a.a, arc: a.ar ?? 0, reach: a.r, damage: a.dm, push: a.pu ?? 0 })
+          else remoteBlows.push({ pid, ...(a.pt?.[2] ? { path: { t: a.pt[0], a: a.pt[1], r: a.pt[2] }, struck: new Set<string>() } : {}), peck: false, fat: a.ft ?? 0, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
         }
         const at = netBodies.find(b => b.pid === pid)
         if (at && at.x > view.l - 200 && at.x < view.r + 200 && heard++ < 2) sounds.push({ kind: 'swing', item: null })
@@ -5614,6 +5628,9 @@ export function createCombat() {
         const t0 = swing.t
         swing.t += dt
         if (swing.prev) { swing.prev.t += dt; if (swing.prev.t > swing.prev.life) delete swing.prev }
+        // the wing stays where a flick's blow ended while the drag goes on; firing, a Throw or another item lets it go
+        swing.held = !!swing.path?.flick && !!input.meleeOut && !input.fire && !input.throwHeld && (swing.wing ? !held() : held() === swing.item)
+        if (swing.held) holdSwing(swing)
         if (swing.live?.held) liveAdvance(swing, input.meleeLive ?? null, dt, origin)
         if (swing.path) sweepPath(swing, swing.path, origin, t0)
         else {

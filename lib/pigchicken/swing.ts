@@ -85,6 +85,9 @@ export type Swing = {
   path?: SwingPath; struck?: Set<unknown>; lastHit?: number
   // the drawn blow this one cut short: its air keeps dissolving behind the new one (drawn only, it hits nothing)
   prev?: Swing
+  // a flick's blow. held: the wing stays where the move ended while the drag goes on; fat: how much bigger than the
+  // move its hit area is (0.2 = 20%)
+  held?: boolean; fat?: number
   // a blade of light (the Bastão Jedi): the colour its wedge glows in; the other items' wedge has no glow
   glow?: string
   // the live Golpe desenhado while it is held: the blade follows the pointer and the move grows every frame. rest: s
@@ -111,8 +114,8 @@ export const DRAWN_EASE = 0.05 // s for the wing to take the blow's pose at the 
 
 // Fit the whole sketch uniformly, so extending outwards preserves its shape within the item's reach.
 // Radii are fractions of the final reach, including any charge gained before release.
-// time: how long the move may take (s), DRAWN_MIN_TIME to DRAWN_MAX_TIME unless given
-export type DrawnTime = { min: number; max: number }
+// time: how long the move may take (s), DRAWN_MIN_TIME to DRAWN_MAX_TIME unless given; slow: then this many times longer
+export type DrawnTime = { min: number; max: number; slow?: number }
 export function sketchPath(samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, grow = false, minArc = 0, time?: DrawnTime): SwingPath | null {
   if (samples.length < 2 || reach <= 0) return null
   const pts = drawnSketch(samples, samples[0].a, reach, grow)
@@ -145,11 +148,12 @@ export function drawnPath(samples: readonly { t: number; a: number }[], bounds?:
   if (as.length < 2 || (!bounds && Math.max(...as) - Math.min(...as) < DRAWN_MIN_SWEEP)) return null
   const span = ts[ts.length - 1] - ts[0]
   const tMin = time ? Math.max(0.01, time.min) : DRAWN_MIN_TIME, tMax = time ? Math.max(tMin, time.max) : DRAWN_MAX_TIME
-  const k = span > tMax ? tMax / span : span < tMin ? tMin / Math.max(1e-6, span) : 1
+  const slow = time?.slow ?? 1
+  const k = slow * (span > tMax ? tMax / span : span < tMin ? tMin / Math.max(1e-6, span) : 1)
   // (samples at the same instant are spread a little, so the move always goes forward in time)
   const t: number[] = []
   ts.forEach((v, i) => t.push(Math.max((v - ts[0]) * k, i ? t[i - 1] + 1e-4 : 0)))
-  if (span === 0) t.forEach((_, i) => { t[i] = tMin * i / (t.length - 1) })
+  if (span === 0) t.forEach((_, i) => { t[i] = tMin * slow * i / (t.length - 1) })
   // Expand only accepted gestures, around the midpoint of their unwrapped angular range.
   const low = Math.min(...as), width = Math.max(...as) - low
   const target = minArc * Math.PI / 180
@@ -230,6 +234,26 @@ export function trimPath(p: SwingPath, from: number) {
   if (i) { p.t.splice(0, i); p.a.splice(0, i); p.r?.splice(0, i) }
 }
 // ---------- Golpe a cada flick ----------
+// a heavier item (its Peso, the walking speed it leaves: under 1 is heavy) makes slower blows: 0.8 takes 25% longer
+export const flickSlow = (weight: number) => 1 / Math.max(0.3, Math.min(1.2, weight || 1))
+// how long an item's flick may take, and what is played when let go (the drawing's usual limits), both by its Peso
+export const flickTimes = (d: { drawnFlickMin: number; drawnFlickMax: number; weight: number }): { flick: DrawnTime; rest: DrawnTime } => {
+  const slow = flickSlow(d.weight)
+  return { flick: { min: d.drawnFlickMin, max: d.drawnFlickMax, slow }, rest: { min: DRAWN_MIN_TIME, max: DRAWN_MAX_TIME, slow } }
+}
+// the wing stays where the move ended one frame more: it goes back only DRAWN_RECOVER after the last of these
+export function holdSwing(sw: Pick<Swing, 't' | 'time' | 'life'>) {
+  sw.time = Math.max(sw.time, sw.t + DRAWN_RECOVER)
+  sw.life = Math.max(sw.life, sw.time)
+}
+// the move starting from where the wing already is: the difference to the drawing's start closes over its first half,
+// the short way round, so it still ends the way it was drawn
+export function joinPath(p: SwingPath, from: { a: number; r: number }): SwingPath {
+  const turn = Math.atan2(Math.sin(from.a - p.a[0]), Math.cos(from.a - p.a[0])), pull = p.r ? from.r - p.r[0] : 0
+  const over = pathEnd(p) / 2
+  const left = (t: number) => 1 - easeInOut(clamp01(t / Math.max(1e-6, over)))
+  return { ...p, a: p.a.map((a, i) => a + turn * left(p.t[i])), ...(p.r ? { r: p.r.map((r, i) => clamp01(r + pull * left(p.t[i]))) } : {}) }
+}
 export const FLICK_SPEED = 900 // px/s of the pointer (over FLICK_WINDOW) from which a stroke is a flick
 export const FLICK_WINDOW = 0.04 // s the speed is measured over
 export const FLICK_SLOW = 0.5 // the flick is over once its speed falls under this share of FLICK_SPEED
@@ -367,7 +391,8 @@ export function swingProgress(t: number, time: number, sweep: number) {
 export function swingPose(sw: Pick<Swing, 'angle' | 'arc' | 'dir' | 'kind' | 't' | 'time' | 'range' | 'path'> & { reach?: number }) {
   // the Golpe desenhado: the wing on the drawing, taking the pose at once and going back to rest after it
   if (sw.path) {
-    const end = pathEnd(sw.path), k = clamp01((sw.t - end) / Math.max(1e-6, sw.time - end))
+    // (it goes back in the last DRAWN_RECOVER of its time: later than the move's end when the wing was held out)
+    const end = pathEnd(sw.path), back = Math.max(end, sw.time - DRAWN_RECOVER), k = clamp01((sw.t - back) / Math.max(1e-6, sw.time - back))
     const blend = sw.t >= sw.time ? 0 : sw.t <= end ? (sw.path.chain ? 1 : easeOut(clamp01(sw.t / DRAWN_EASE))) : 1 - easeInOut(k)
     const phase: SwingPhase = sw.t >= sw.time ? 'done' : sw.t <= end ? 'strike' : 'recover'
     const point = pathPoint(sw.path, sw.t)

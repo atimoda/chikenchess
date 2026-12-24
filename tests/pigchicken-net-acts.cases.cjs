@@ -261,3 +261,30 @@ test('a remote sketch reaches a player only on the extended part and hits once',
   worldTick(c, 30)
   assert.equal(got.length, 1)
 })
+
+test('a flick\'s blow says so online, and the wing stays out while its browser keeps saying it', () => {
+  const { createCombat } = loadTs('lib/pigchicken/combat.ts'), { DEFAULT_ITEMS } = loadTs('lib/pigchicken/items.ts')
+  const acts = loadTs('lib/pigchicken/net-acts.ts'), sw = loadTs('lib/pigchicken/swing.ts')
+  const body = { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }
+  const c = createCombat(); c.setNetOn(true)
+  const step = input => c.step(0.016, body, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, { fire: false, firePressed: false, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0, ...input }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
+  c.give('bat'); step({ slot: 1 }); c.netActs.length = 0
+  step({ melee: true, meleeOut: true, meleePath: { t: [0, 0.1, 0.2], a: [0, 0.7, 1.5], r: [1, 1, 1], flick: true } })
+  const blow = acts.cleanAct({ ...JSON.parse(JSON.stringify(c.netActs[0].act)), s: 0 }, DEFAULT_ITEMS)
+  assert.equal(blow.fk, 1); assert.equal(blow.ft, 0.2)
+  step({ meleeOut: true })
+  const hp = c.liveActs('p1').find(a => a.k === 'hp')
+  const said = acts.cleanAct({ ...hp, s: 0 }, DEFAULT_ITEMS)
+  assert.equal(said.sh, 1)
+  const store = acts.createNetActStore()
+  store.receive(1, [blow], 0)
+  let pose = null
+  for (let now = 0; now <= 1500; now += 50) { store.receive(1, [said], now); pose = store.pose(1, 0, now) }
+  assert.equal(sw.swingPose(pose.swing).blend, 1, 'still out')
+  // it stops saying it
+  for (let now = 1550; now <= 2400; now += 50) pose = store.pose(1, 0, now)
+  assert.equal(pose.swing, null)
+  // let go here: nothing more is said
+  for (let i = 0; i < 40; i++) step({})
+  assert.ok(!c.liveActs('p1').some(a => a.k === 'hp' && a.sh))
+})
