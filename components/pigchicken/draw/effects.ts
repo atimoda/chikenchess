@@ -205,7 +205,9 @@ function drawPathAir(ctx: Ctx, sw: Swing, path: SwingPath) {
   const tr = pathTrail({ t: sw.t, trail: sw.trail, path })
   if (!tr) return
   const R = sw.reach, W = Math.min(sw.trail.width, R * 0.6), n = tr.angles.length - 1
-  const alpha = sw.trail.opacity * (1 - tr.fade * tr.fade)
+  // a flick's air stands out over the line of the drawing: stronger, with a thick rim. A blade of light glows in any drawing
+  const fade = 1 - tr.fade * tr.fade, bold = !!path.flick
+  const alpha = Math.min(1, sw.trail.opacity * (bold ? 1.35 : 1)) * fade
   const pt = (a: number, i: number, inset = 0) => {
     const r = Math.max(0, R * (tr.radii?.[i] ?? 1) - inset)
     return { x: Math.cos(a) * r, y: Math.sin(a) * r }
@@ -214,10 +216,13 @@ function drawPathAir(ctx: Ctx, sw: Swing, path: SwingPath) {
   tr.angles.forEach((a, i) => { const p = pt(a, i); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) })
   for (let i = n; i >= 0; i--) { const p = pt(tr.angles[i], i, W * (0.12 + 0.88 * Math.pow(i / Math.max(1, n), 0.7))); ctx.lineTo(p.x, p.y) }
   ctx.closePath()
+  ctx.save()
+  if (sw.glow) { ctx.shadowColor = sw.glow; ctx.shadowBlur = 18 }
   ctx.globalAlpha = alpha; ctx.fillStyle = sw.trail.color; ctx.fill()
   ctx.beginPath()
   tr.angles.forEach((a, i) => { const p = pt(a, i); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) })
-  ctx.globalAlpha = alpha * 0.9; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.stroke()
+  ctx.globalAlpha = bold ? alpha : alpha * 0.9; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = bold ? 3 : 1.5; ctx.lineJoin = "round"; ctx.stroke()
+  ctx.restore()
 }
 
 // the live Golpe desenhado's air: what the blade swept in the last LIVE_WEDGE, a wedge from the hand (narrow) to the
@@ -251,11 +256,12 @@ function drawWedge(ctx: Ctx, sw: Swing, path: SwingPath) {
   ctx.beginPath(); pts.forEach((q, i) => { const p = at(q, 1); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) }); ctx.stroke()
 }
 
-// the Golpe desenhado while it is drawn: a thin line, brighter at the end the pointer is at. With the item's
+// the Golpe desenhado while it is drawn: a thin line, brighter at the end the pointer is at (faint: Golpe a cada
+// flick, where the blows' own air is what stands out). With the item's
 // "Simplificar raio do golpe" (simple) it runs around her shoulder at the blow's reach, along the angles drawn so far;
 // without it, it is a miniature of the drawing itself, starting on the reach where it started (drawnSketch; grow: the
 // touch Punch's). Nothing until the drawing is a move (a click shows nothing)
-export function drawDrawing(ctx: Ctx, origin: { x: number; y: number }, samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, simple: boolean, grow: boolean, follow = false, minArc = 0) {
+export function drawDrawing(ctx: Ctx, origin: { x: number; y: number }, samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, simple: boolean, grow: boolean, follow = false, minArc = 0, faint = false) {
   const path = follow ? sketchPath(samples, reach, grow, minArc) : drawnPath(samples, undefined, minArc)
   if (!path) return
   const pts = path.r && !simple ? path.a.map((a, i) => ({ x: origin.x + Math.cos(a) * reach * path.r![i], y: origin.y + Math.sin(a) * reach * path.r![i] })) : simple || path.expanded
@@ -264,7 +270,7 @@ export function drawDrawing(ctx: Ctx, origin: { x: number; y: number }, samples:
   ctx.save()
   ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#ffffff"
   for (let i = 1; i < pts.length; i++) {
-    ctx.globalAlpha = 0.2 + 0.6 * i / (pts.length - 1); ctx.lineWidth = 1.5 + 2 * i / (pts.length - 1)
+    ctx.globalAlpha = (0.2 + 0.6 * i / (pts.length - 1)) * (faint ? 0.3 : 1); ctx.lineWidth = 1.5 + (faint ? 0.5 : 2) * i / (pts.length - 1)
     ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke()
   }
   ctx.restore()

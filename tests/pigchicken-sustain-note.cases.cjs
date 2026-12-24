@@ -22,8 +22,8 @@ function wind(item, patch = {}) {
   c.give(item)
   c.setMusicOut({
     note: (voice, midi, at, len, vel) => { played.push({ voice, midi, vel }) },
-    hold: (voice, midi, vib, vel, legato) => {
-      const h = { voice, midi, vel, legato: !!legato, pitches: [], stopped: null, volumes: [] }
+    hold: (voice, midi, vib, vel, legato, fade) => {
+      const h = { voice, midi, vel, fade, legato: !!legato, pitches: [], stopped: null, volumes: [] }
       held.push(h)
       return { setPitch: m => h.pitches.push(m), setVolume: v => h.volumes.push(v), stop: f => { h.stopped = f ?? 0.25 } }
     },
@@ -411,4 +411,53 @@ test('Fôlego: the recorded breaths in are all there, a different one each time'
   assert.equal(pickBreath([0, 1, 2], 1, () => 0.6), 2, 'never the last one again')
   assert.equal(pickBreath([3], 3, () => 0.5), 3, 'unless it is the only one')
   assert.equal(pickBreath([], -1), -1)
+})
+
+// ---------- Início suave ----------
+const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`)
+
+test('the start: softest at the near end of the cell, at full strength at its far end', () => {
+  assert.equal(sn.startForce(0), 0)
+  assert.equal(sn.startForce(1), 1)
+  near(sn.startForce(0.6, 0.5, 0.7), 0.5)
+  near(sn.softFade(0, 0.6), 0.6); near(sn.softFade(0.5, 0.6), 0.3); assert.equal(sn.softFade(1, 0.6), 0)
+  near(sn.beamRise(0, 0.8), 0.8); near(sn.beamRise(1, 0.8), 0.2); assert.equal(sn.beamRise(0, 0), 0)
+  const [lo, hi] = sn.cellReach(r => (r < 0.4 ? 'a' : r < 0.7 ? 'b' : 'c'), 0.5)
+  assert.ok(lo >= 0.4 && lo < 0.42 && hi > 0.68 && hi < 0.71, `${lo} … ${hi}`)
+})
+
+test('Início suave: on in every instrument, for the held notes and the Slide', () => {
+  for (const [id, d] of Object.entries(DEFAULT_ITEMS)) if (d.instrument) assert.equal(d.softStart, true, id)
+  assert.ok(sn.continuousOn(DEFAULT_ITEMS.violin) && sn.continuousOn(DEFAULT_ITEMS.trumpet))
+  assert.equal(sn.continuousOn({ instrument: true, sustain: true, arp: 'up' }), false)
+})
+
+test('a held note fades in by where the aim starts it; tied notes, keys and the option off do not', () => {
+  const fadeAt = (reach, kind = 'point', patch = {}) => { const { c, held } = trumpet({ softTime: 1, ...patch }); c.setAimReach(reach, kind); press(c); return held[0].fade }
+  near(fadeAt(0), 1); near(fadeAt(0.5), 0.5); near(fadeAt(1), 0)
+  assert.equal(fadeAt(1, 'none'), 0, 'keys have no distance')
+  assert.equal(fadeAt(0, 'point', { softStart: false }), undefined)
+  const { c, held } = trumpet({ softTime: 1 })
+  c.setAimReach(0.2, 'point'); press(c); hold(c, 80 * DEG)
+  assert.equal(held.length, 2)
+  assert.equal(held[1].legato, true); assert.equal(held[1].fade, undefined, 'tied: no start of its own')
+  // near and far are the cell's own: on a chart, the outer ring starts soft again just past the inner one
+  const ring = reach => fadeAt(reach, 'point', { scales: ['fifths'] })
+  assert.ok(ring(0.02) > 0.9 && ring(0.57) < 0.1 && ring(0.62) > 0.85 && ring(1) === 0, [0.02, 0.57, 0.62, 1].map(ring).join(' '))
+})
+
+test('the Slide\'s beam leaves her gradually, slower the softer the start, and only acts once it arrives', () => {
+  const play = (reach, patch = {}) => { const w = wind('violin', { beamTime: 0.8, softTime: 0.8, aimAssist: 0, ...patch }); w.c.setAimReach(reach, 'point'); return w }
+  const len = c => Math.hypot(c.beam.x2 - c.beam.x1, c.beam.y2 - c.beam.y1)
+  const soft = play(0); press(soft.c)
+  near(soft.held[0].fade, 0.8)
+  const first = len(soft.c); wait(soft.c, 0.4); const half = len(soft.c); wait(soft.c, 0.5); const full = len(soft.c)
+  assert.ok(first < full * 0.05 && half > full * 0.2 && half < full * 0.35, `${first} ${half} ${full}`)
+  const hard = play(1); press(hard.c); wait(hard.c, 0.2)
+  near(len(hard.c), full, 7)
+  assert.equal(hard.held[0].fade, 0)
+  // the aim moving afterwards does not send it back; a new press starts it again
+  soft.c.setAimReach(0.1, 'point'); hold(soft.c); near(len(soft.c), full, 7)
+  letGo(soft.c); press(soft.c); assert.ok(len(soft.c) < full * 0.05)
+  const now = play(0, { beamTime: 0 }); press(now.c); near(len(now.c), full, 7)
 })

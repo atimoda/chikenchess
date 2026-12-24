@@ -251,6 +251,8 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   const track = (p: AudioParam, r: number) => { freqs.push(p); ratios.push(r) }
   let end = t + dur
   const sustain = !!opts.sustain
+  // (a held note given its own fade-in, the Início suave: that is its attack, and with none it starts at full strength)
+  const ownAttack = (s: number) => (opts.fade === undefined || opts.legato ? s : Math.min(s, 0.015))
   let setMouth: Held['setMouth']
   let patchTo: ((p: SynthPatch, at: number) => void) | null = null
 
@@ -426,7 +428,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const drift = osc(a, 'sine', 0.6, t), dg = a.createGain(); dg.gain.value = f * 5; drift.connect(dg); dg.connect(lp.frequency)
       sources.push(o1, o2, br, drift, ...mouth.sources)
       setMouth = mouth.set
-      if (sustain && opts.dur === undefined) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.2 * vel, t + 0.06); end = t + 600 }
+      if (sustain && opts.dur === undefined) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.2 * vel, t + ownAttack(0.06)); end = t + 600 }
       else end = env(a, out, t, 0.2 * vel, 0.06, Math.max(0, dur - 0.06), 0.18)
       break
     }
@@ -543,7 +545,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1100; pk.gain.value = 6; pk.Q.value = 1.2
       o1.connect(lp); o2.connect(lp); lp.connect(pk); pk.connect(out); track(o1.frequency, 1.002); track(o2.frequency, 0.998)
       sources.push(o1, o2, vibrato(a, [o1.frequency, o2.frequency], f, 0.007, t, 0.25))
-      if (sustain) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.13 * vel, t + 0.09); end = t + 60 }
+      if (sustain) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.13 * vel, t + ownAttack(0.09)); end = t + 60 }
       else end = env(a, out, t, 0.13 * vel, 0.08, Math.max(0, dur - 0.08), 0.25)
       break
     }

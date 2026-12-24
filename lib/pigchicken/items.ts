@@ -128,7 +128,11 @@ export type ItemDef = {
   pointClick: boolean // the mouse's right button is point-and-click: a Golpe on a point out of reach walks there first
   drawnMinArc: number
   drawnFollow: boolean
-  drawnMode: DrawnMode // "Arraste do golpe": live, the blows start while it is dragged; replay, the drawing is played once let go
+  drawnMode: DrawnMode // "Arraste do golpe": flick, a blow at each flick while dragged; live, the blade follows the drag; replay, the drawing is played once let go
+  drawnFlickMin: number // s: "Duração mínima do golpe no flick" (the drawing's piece is never played quicker)
+  drawnFlickMax: number // s: "Duração máxima do golpe no flick" (a slower piece is played faster, to fit)
+  drawnWeight: number // ×: "Peso no flick": how much longer the item's own weight makes a flick's blow (FLICK_WEIGHT; nothing to do with `weight`, the walking speed)
+  drawnFat: number // %: "Área de acerto extra no flick": how much bigger than the move a flick's hit area is
   drawnSimple: boolean // "Simplificar raio do golpe": the Golpe desenhado's preview is the angles on the reach (off: a miniature of the drawing)
   meleeTime: number // s the swing takes to sweep its arc
   durability: number // melee hits on a target before it breaks (0 = never)
@@ -191,6 +195,11 @@ export type ItemDef = {
   // cell to the one held, with no attack; breath (Fôlego, s; 0 = off) makes the magazine seconds of breath; slideMax
   // (Slide máximo) the semitones the aim along the cell slides it each way
   legato: boolean
+  // Início suave (the Nota sustentada and the Slide): a note started with the aim near her fades in over softTime s,
+  // one started at the far end of its cell comes in at full strength; beamTime: the s the Slide's beam takes to go out
+  softStart: boolean
+  softTime: number
+  beamTime: number
   breath: number
   slideMax: number
   // Respiração circular (with Fôlego; lib/pigchicken/didgeridoo.ts): a breath in does not stop the held note.
@@ -431,7 +440,7 @@ export const TRAIL_CREAM = '#fff4dc'
 // defaults that keep weapons out of the music block
 const NO_MUSIC = {
   peckPull: 38, instrument: false, voice: 'flute' as VoiceId, pitchSet: 'chord' as PitchSet, octave: 0, span: 2, arp: 'off' as Arp, arpBeat: 4, noteLen: 0.25, wave: 6,
-  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, strum: 0.018, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, breath: 0, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, slideSnap: 60, tongue: 12, valve1: 0, valve2: 0, slideBb: false, plunger: false, chromatic: 1, scaleMarks: true, tuning: 0, pick: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
+  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, strum: 0.018, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, softStart: true, softTime: 0.6, beamTime: 0.6, breath: 0, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, slideSnap: 60, tongue: 12, valve1: 0, valve2: 0, slideBb: false, plunger: false, chromatic: 1, scaleMarks: true, tuning: 0, pick: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
   hangRows: 1, hangNotes: 8, hangNotes2: 7, registerBands: 2, registerJump: 12, registerJump2: 12,
   consumable: false, cageSouls: 0, consumeKind: 'food' as const, effectTime: 0, effectSpeed: 1, effectAccel: 1, effectCurve: 'linear' as AccelCurve, effectRamp: 0.5, effectLook: 'none' as EffectLook,
   pivotAt: 'shoulder' as PivotPart, pivotX: 0, pivotY: 0, handOn: false, handX: 0, handY: 0, backOn: false, backX: 0, backY: 0, swapHands: false, grip2On: false, grip2X: 0, grip2Y: 0, classPoints: {}, wingFlip: false, archery: false, drawLen: 30,
@@ -458,7 +467,7 @@ const PISTOL: ItemDef = {
   recoilKick: 7, recoilPush: 50, weight: 1, turnRate: 0,
   scope: false, scopeTime: 0.3, scopeReach: 2, scopePan: 420, scopeView: 1.3, lensSize: 64, lensZoom: 2.5,
   muzzleX: 54, muzzleY: -7, length: 56,
-  meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnMode: 'live' as DrawnMode, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
+  meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnMode: 'flick' as DrawnMode, drawnFlickMin: 0.08, drawnFlickMax: 0.5, drawnWeight: 1, drawnFat: 20, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
   combo: swingCombo(110), comboWindow: COMBO_WINDOW, heavyCombo: [] as ComboStep[], heavyComboWindow: COMBO_WINDOW,
   trailWidth: 24, trailColor: TRAIL_CREAM, trailTime: 0.2, trailWisps: 4, trailOpacity: 0.7,
   rebateChain: chain(['dynamics', 'staccato']), rebateSnap: 15, rebateSnapForce: 0.4, rebateSpeed: 1, rebateTok: false,
@@ -587,7 +596,7 @@ const BAT: ItemDef = {
 // best item to rebate with (the note goes off faster and is pulled harder toward whoever she aims at). Its blow's
 // wedge glows; with no wood, no "tok"
 const LIGHTSTAFF: ItemDef = {
-  ...BAT, id: 'lightstaff', name: msg("Bastão Jedi"), family: msg("Esportivos"),
+  ...BAT, id: 'lightstaff', name: msg("Bastão Jedi"), family: msg("Esportivos"), drawnMode: 'replay',
   length: 108, meleeDamage: 28, meleeRange: 70, combo: swingCombo(160, 160, 220), meleeTime: 0.14, meleePush: 460, throwDamage: 26,
   trailWidth: 34, trailColor: '#8fc4ff', trailOpacity: 0.85, trailWisps: 3, glow: '#3d8bff',
   gripX: 4, heavyDamage: 44, heavyRange: 75, heavyArc: 180, heavyTime: 0.38, heavyPush: 760, heavyTrailWidth: 44,
@@ -1129,6 +1138,14 @@ const CODE_ITEMS: Record<ItemId, ItemDef> = {
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
   goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY, piks: PIKS, goldegg: GOLD_EGG,
 }
+// "Peso no flick" of the ones that are not as light as a Taco: how heavy the thing itself is, 1 = the usual duration
+const FLICK_WEIGHT: Partial<Record<ItemId, number>> = {
+  smg: 1.1, rifle: 1.2, pump: 1.2, sniper: 1.3, launcher: 1.4, mjolnir: 1.35, odinstaff: 1.15, hook: 1.15, minebomb: 1.15,
+  sax: 1.15, trumpet: 1.05, guitar: 1.1, balalaika: 1.05, keys: 1.3, harp: 1.1, hangdrum: 1.15, marimbula: 1.2, horn: 1.15, iberian: 1.4, elgar: 1.4, cimbasso: 1.35,
+  trombone: 1.1, basstrombone: 1.2, bassoon: 1.15, didgeridoo: 1.15, harpejji: 1.2, pedalharp: 1.45, drumkit: 1.45, grandpiano: 1.5,
+  cageConcorde: 1.1, cageWood: 1.15, cageArch: 1.2, cageFlight: 1.3,
+}
+Object.values(CODE_ITEMS).forEach(d => { d.drawnWeight = FLICK_WEIGHT[d.id] ?? 1 })
 // (each item its own table: the ones that take the general rule would share one object otherwise)
 Object.values(CODE_ITEMS).forEach(d => { d.stances = structuredClone(d.stances) })
 export const WEAPON_IDS: ItemId[] = ['pistol', 'smg', 'rifle', 'pump', 'sniper', 'launcher', 'grenade', 'bow']
@@ -1298,6 +1315,10 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'windAngle', label: msg("Carregando: inclinação"), min: -360, max: 360, step: 1, unit: '°', group: msg("Pontos"), hint: msg("Para onde a ponta vai com o golpe forte todo carregado; o bastão gira da Inclinação até aqui") },
   { key: 'meleeDamage', label: msg("Dano do golpe"), min: 0, max: 100, step: 1, group: msg("Golpe") },
   { key: 'meleeRange', label: msg("Alcance da asa"), min: 30, max: 250, step: 5, unit: 'px', group: msg("Golpe") },
+  { key: 'drawnFlickMin', label: msg("Duração mínima do golpe no flick"), min: 0.02, max: 1, step: 0.01, unit: 's', group: msg("Golpe"), hint: msg("Com Peso no flick 1.") },
+  { key: 'drawnFlickMax', label: msg("Duração máxima do golpe no flick"), min: 0.05, max: 2, step: 0.05, unit: 's', group: msg("Golpe"), hint: msg("Com Peso no flick 1.") },
+  { key: 'drawnWeight', label: msg("Peso no flick"), min: 0.5, max: 2, step: 0.05, unit: '×', group: msg("Golpe"), hint: msg("Quanto o golpe demora por causa do peso do item: 1 = normal, 1,3 = 30% mais devagar. Não muda a velocidade de andar.") },
+  { key: 'drawnFat', label: msg("Área de acerto extra no flick"), min: 0, max: 100, step: 5, unit: '%', group: msg("Golpe"), hint: msg("Quanto a área que acerta e rebate é maior que o movimento da asa e do item.") },
   { key: 'drawnMinArc', label: msg("Arco mínimo do golpe desenhado"), min: 0, max: 150, step: 5, unit: '°', group: msg("Golpe"), hint: msg("Amplia gestos curtos para os dois lados. Zero mantém o desenho original.") },
   { key: 'meleeArc', label: msg("Arco da bicada"), min: 20, max: 360, step: 10, unit: '°', group: msg("Golpe"), hint: msg("Abertura do cone da bicada") },
   { key: 'meleeCooldown', label: msg("Intervalo"), min: 0, max: 2, step: 0.05, unit: 's', group: msg("Golpe"), hint: msg("0 = golpes seguidos sem espera") },
@@ -1380,6 +1401,8 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'vibratoRate', label: msg("Vibrato natural: velocidade"), min: 1, max: 12, step: 0.1, unit: 'Hz', group: msg("Música"), hint: msg("Ondulações por segundo") },
   { key: 'vibratoDelay', label: msg("Vibrato natural: atraso"), min: 0, max: 1.5, step: 0.05, unit: 's', group: msg("Música"), hint: msg("Tempo de nota reta antes de o vibrato começar a entrar") },
   { key: 'slideMax', label: msg("Slide máximo"), min: 0, max: 3, step: 0.25, unit: msg("semitons"), group: msg("Música"), hint: msg("Nota sustentada no clique: levar a mira para fora ou para dentro da célula sobe ou desce a nota até isto; 0 = sem slide") },
+  { key: 'softTime', label: msg("Início suave: duração"), min: 0, max: 2, step: 0.05, unit: 's', group: msg("Música"), hint: msg("Quanto a nota leva para entrar com a mira junto do boneco; diminui conforme a mira começa mais longe, até entrar com força total no fim da célula") },
+  { key: 'beamTime', label: msg("Saída do feixe"), min: 0, max: 2, step: 0.05, unit: 's', group: msg("Música"), hint: msg("Quanto o feixe do Slide leva para ir do boneco até o fim com o início mais suave; com o início mais brusco, um quarto disso. 0 = instantâneo") },
   { key: 'chromatic', label: msg("Notas cromáticas"), min: 0, max: 1, step: 1, group: msg("Música"), hint: msg("Ligado: o instrumento toca todas as notas que a escala dele tem. Desligado: uma nota fora da escala da zona toca a nota da escala mais próxima. Pode mudar por estado em Dinâmica pelo estado") },
   { key: 'outTune', label: msg("Desafinação de fábrica"), min: 0, max: 100, step: 1, unit: 'cents', group: msg("Música"), hint: msg("Cada um deste item nasce desafinado até isto, para cima ou para baixo, e fica assim; vários juntos batem como num estádio. 0 = afinado") },
   { key: 'breath', label: msg("Fôlego"), min: 0, max: 20, step: 0.5, unit: 's', group: msg("Música"), hint: msg("Nota sustentada no clique: o pente vira segundos de sopro, e Fortississimo gasta o dobro de Mezzo-piano. Sem ar a nota morre e ela respira; 0 = desligado") },
@@ -1476,7 +1499,7 @@ function applySavedItem(out: Record<ItemId, ItemDef>, id: ItemId, s: any, v: num
   // saved before the grenade showed its blast only with Fire held (v3): it takes the new default
   if (PATH_SHOWS.some(o => o.value === s.landShow) && !(id === 'grenade' && !(v >= 3))) out[id].landShow = s.landShow
   if (PIVOT_PARTS.some(o => o.value === s.pivotAt)) out[id].pivotAt = s.pivotAt
-  ;(['autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize', 'gliss', 'sustain', 'legato', 'circular', 'tonicOnly', 'slideBb', 'plunger', 'scaleMarks', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'rebateTok', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'spiralDescending', 'scope'] as const).forEach(k => { if (typeof s[k] === 'boolean') out[id][k] = s[k] })
+  ;(['autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize', 'gliss', 'sustain', 'legato', 'softStart', 'circular', 'tonicOnly', 'slideBb', 'plunger', 'scaleMarks', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'rebateTok', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'spiralDescending', 'scope'] as const).forEach(k => { if (typeof s[k] === 'boolean') out[id][k] = s[k] })
   // saved before "Arco e Flecha" (v11): a bow whose points were never touched takes the new ones (both wings on it)
   if (id === 'bow' && !(v >= 11) && !s.handOn && !s.backOn && !s.pivotX && !s.pivotY) (['pivotX', 'handOn', 'handX', 'handY', 'backOn', 'backX', 'backY'] as const).forEach(k => { (out.bow as Record<string, unknown>)[k] = DEFAULT_ITEMS.bow[k] })
   if (ARPS.some(a => a.value === s.arp)) out[id].arp = s.arp
@@ -1557,7 +1580,7 @@ const ITEMS_VERSION = 12
 // what the defaults file (and "Salvar no game") keeps of each item: every number and choice the Itens panel edits
 const ITEM_FILE_KEYS: (keyof ItemDef)[] = [...new Set<keyof ItemDef>([
   ...ITEM_PARAM_META.map(m => m.key), 'fireMode', 'pathShow', 'landShow', 'autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize',
-  'gliss', 'sustain', 'legato', 'circular', 'tonicOnly', 'slideBb', 'plunger', 'scaleMarks', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'drawnMode', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyCombo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
+  'gliss', 'sustain', 'legato', 'softStart', 'circular', 'tonicOnly', 'slideBb', 'plunger', 'scaleMarks', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'drawnMode', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyCombo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
 ])]
 /** The items a defaults file gives (the code's, with the file over them). */
 export function itemsOver(file: unknown): Record<ItemId, ItemDef> {

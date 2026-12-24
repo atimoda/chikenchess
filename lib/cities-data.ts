@@ -35,21 +35,8 @@ export interface CityData {
   aiDepth?: number
 }
 
-const harmonicStageIntros: Record<string, string[]> = {
-  'san-diego-1999': ['Chords crack the door.', 'Three rough shapes.', 'Skate wheels rattle.', 'A private shout.', 'Sing it loud.'],
-  'london-1970': ['One piano fills space.', 'A plain line opens.', 'Quiet verse breathes.', 'Voices find unity.', 'Let it rise.'],
-  'berkeley-2004': ['A low note opens.', 'Distortion gathers.', 'Unease turns to motion.', 'Doubt finds sound.', 'Enter the noise.'],
-  'new-york-1961': ['Bass circles the block.', 'Street corner harmonies.', 'One shared promise.', 'Longing turns to song.', 'Answer the lead.'],
-  'san-francisco-1993': ['Wood remembers road.', 'Stories take shape.', 'Crowds carry lines.', 'Wandering voices meet.', 'Keep the tale.'],
-  'paris-1945': ['Strings start the pompe.', 'A violin leans in.', 'Fast fingers run.', 'Smoke curls in the cellar.', 'Swing without drums.'],
-  'columbus-2013': ['Small room glows.', 'Soft hook travels far.', 'Handmade melodies linger.', 'Strangers lean in.', 'Keep it close.'],
-  'new-york-1930': ['Brass sparks aloft.', 'Floors answer riffs.', 'Solos take flight.', 'Precision turns wild.', 'Join the dance.'],
-  'jacksonville-1974': ['Slide draws the highway.', 'Guitars trade dirt.', 'Rough harmony breathes.', 'Open road calls.', 'Take the road.'],
-  'chicago-1958': ['Bent wires cry.', 'City lights blaze.', 'Hard times walking.', 'Amps cut through.', 'Hear the string.'],
-}
 
-
-const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[] = [
+const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates" | "introPhrases">[] = [
   // 1. Düsseldorf (1970)
   {
     id: "dusseldorf",
@@ -72,13 +59,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:6", // Synth strings
       lead: "synth:5", // Sine/Square lead
     },
-    introPhrases: [
-        "She is an AI.",
-        "Can you beat her?",
-        "Unlimited mulligans for you.",
-        "Still, it won't be easy.",
-        "Good luck."
-    ]
   },
   // 2. New York City (1977)
   {
@@ -101,13 +81,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:4", // Strings
       lead: "piano:0", // Electric Piano
     },
-    introPhrases: [
-        "The city that never sleeps.",
-        "The rhythm is in the concrete.",
-        "Can you keep up with the groove?",
-        "Studio 54 is waiting.",
-        "Don't lose the beat."
-    ]
   },
   // 3. Chicago (1984)
   {
@@ -130,13 +103,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:0", // Deep Pad
       lead: "piano:0", // House Piano
     },
-    introPhrases: [
-        "Jack your body.",
-        "The warehouse is open.",
-        "The 909 is relentless.",
-        "House music all night long.",
-        "Move."
-    ]
   },
   // 4. Detroit (1986)
   {
@@ -159,13 +125,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:1", // Cold Strings
       lead: "synth:0", // Detroit Stabs
     },
-    introPhrases: [
-        "Motor City machines.",
-        "Future music from the past.",
-        "Cold steel and warm soul.",
-        "Techno is the logic.",
-        "Calculate your next move."
-    ]
   },
   // 5. Ibiza (1986)
   {
@@ -188,13 +147,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:4", // Warm Pad
       lead: "synth:3", // Flute/Synth
     },
-    introPhrases: [
-        "The sun sets on the island.",
-        "A spiritual awakening.",
-        "Relax your mind.",
-        "But keep your eyes open.",
-        "The night is young."
-    ]
   },
   // 6. Manchester (1988)
   {
@@ -217,13 +169,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:2", // Rave Hoover
       lead: "synth:1", // 303 Acid Lead
     },
-    introPhrases: [
-        "Madchester calls.",
-        "The siren sounds.",
-        "Acid in the veins.",
-        "Can you handle the rush?",
-        "Rave on."
-    ]
   },
   // A second Manchester era, preserving the existing Haçienda chapter.
   {
@@ -234,7 +179,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
     geoCoordinates: { lat: 53.4808, lng: -2.2426 }, color: "#ffb65c",
     image: "https://images.unsplash.com/photo-1495366819608-9e926b56f8ad?q=85&w=1600&auto=format&fit=crop",
     samples: { kick: "bd:2", snare: "sd:2", hihat: "hh:2", bass: "bass:2", pad: "pad:2", lead: "synth:1" },
-    introPhrases: ["A record remembers another room.", "Brass slips through the break.", "A low pulse keeps its secret.", "Every loop leaves room for an answer.", "Let the night turn."],
   },
   // 7. Berlin (1991)
   {
@@ -257,13 +201,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:3", // Dark Drone
       lead: "synth:2", // Metallic Stab
     },
-    introPhrases: [
-        "The wall is down.",
-        "But the darkness remains.",
-        "Concrete and steel.",
-        "The beat is your heartbeat.",
-        "Don't get lost in the bunker."
-    ]
   },
   // 8. Tokyo (1991)
   {
@@ -286,13 +223,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:6", // Sine Pad
       lead: "synth:5", // Pure Wave
     },
-    introPhrases: [
-        "Neon lights and digital dreams.",
-        "Precision is key.",
-        "A glitch in the system.",
-        "Or a calculated move?",
-        "Focus."
-    ]
   },
   // 9. London (1992)
   {
@@ -315,13 +245,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:7", // Dark Pad
       lead: "synth:6", // Siren/Dub
     },
-    introPhrases: [
-        "The underground is calling.",
-        "Breakneck speed.",
-        "Deep bass pressure.",
-        "Keep your head up.",
-        "It's a jungle out there."
-    ]
   },
   // 10. São Paulo (1993)
   {
@@ -344,13 +267,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:3",
       lead: "synth:2",
     },
-    introPhrases: [
-        "Concrete jungle fever.",
-        "The heat is rising.",
-        "Hard and heavy.",
-        "No time to rest.",
-        "Survive."
-    ]
   },
   // 11. Johannesburg (1994)
   {
@@ -373,13 +289,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "piano:0",
       lead: "synth:3",
     },
-    introPhrases: [
-      "The bass walks slowly.",
-      "A new freedom finds a voice.",
-      "Piano answers the pavement.",
-      "The groove rises from the township.",
-      "Move when the chorus calls."
-    ]
   },
   // 12. Paris (1995)
   {
@@ -402,13 +311,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:4", // Filtered Strings
       lead: "synth:4", // Filtered Lead
     },
-    introPhrases: [
-        "La vie en rose?",
-        "Not on this board.",
-        "Filtered reality.",
-        "Touch of class.",
-        "Allez."
-    ]
   },
   // Goa (1994): Anjuna beach parties, psychedelic trance
   {
@@ -424,13 +326,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
     color: "#b6ff3b", // Ultraviolet-lit fluoro lime
     image: "/cities/goa.svg",
     samples: { kick: "bd:0", snare: "sd:0", hihat: "hh:0", bass: "bass:0", pad: "pad:0", lead: "synth:0" },
-    introPhrases: [
-        "The sun is not up yet.",
-        "The bass keeps rolling.",
-        "Every piece is a layer.",
-        "Lose the thread, lose the trance.",
-        "Find the peak."
-    ]
   },
   // Bristol (1994): Trip-hop
   {
@@ -447,13 +342,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
     // Photo: Clifton Suspension Bridge illuminated, 1994, by Rodhullandemu, CC BY-SA 3.0 (https://commons.wikimedia.org/wiki/File:CliftonSupensionLit.jpg)
     image: "/cities/bristol.jpg",
     samples: { kick: "bd:0", snare: "sd:0", hihat: "hh:0", bass: "bass:0", pad: "pad:0", lead: "synth:0" },
-    introPhrases: [
-        "It is raining again.",
-        "Slow down the break.",
-        "Every move leaves a crackle.",
-        "Play it like a film.",
-        "Fade to grey."
-    ]
   },
   // Croydon (2006): Dubstep
   {
@@ -470,13 +358,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
     // Photo: Tram 2536 at East Croydon, 2014, by train_photos, CC BY-SA 2.0 (https://commons.wikimedia.org/wiki/File:2536_at_East_Croydon_-_14918603355.jpg)
     image: "/cities/croydon.jpg",
     samples: { kick: "bd:0", snare: "sd:0", hihat: "hh:0", bass: "bass:0", pad: "pad:0", lead: "synth:0" },
-    introPhrases: [
-        "Half the tempo, twice the weight.",
-        "Wait for the drop.",
-        "Feel it in the chest.",
-        "Space is part of the riddim.",
-        "Wobble."
-    ]
   },
   // Durban (2016): Gqom
   {
@@ -493,13 +374,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
     // Photo: Durban Beachfront At Night, 2009, by Marc Forrest, CC BY 2.0 (https://commons.wikimedia.org/wiki/File:Durban_Beachfront_At_Night.jpg)
     image: "/cities/durban.jpg",
     samples: { kick: "bd:0", snare: "sd:0", hihat: "hh:0", bass: "bass:0", pad: "pad:0", lead: "synth:0" },
-    introPhrases: [
-        "No kick on the one.",
-        "The toms do the talking.",
-        "Hear the taxi coming.",
-        "Break the grid.",
-        "Gqom!"
-    ]
   },
   // 13. Vienna (1780)
   {
@@ -522,13 +396,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
       pad: "pad:0", // String Ensemble
       lead: "synth:0", // Violin Solo
     },
-    introPhrases: [
-        "A timeless classic.",
-        "The grandmaster watches.",
-        "Symphony of logic.",
-        "Every move a note.",
-        "Compose your victory."
-    ]
   },
   {
     id: 'buenos-aires-1940', name: 'Buenos Aires', country: 'Argentina', year: 1913,
@@ -537,7 +404,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
     geoCoordinates: { lat: -34.6037, lng: -58.3816 }, color: '#ef8979',
     image: 'https://images.unsplash.com/photo-1589909202802-8f4aadce1849?q=85&w=1600&auto=format&fit=crop',
     samples: { kick: 'bd:0', snare: 'sd:0', hihat: 'hh:0', bass: 'bass:0', pad: 'pad:0', lead: 'synth:0' },
-    introPhrases: ['An embrace turns in the dark.', 'A reed carries a sigh.', 'Each step returns changed.', 'Old longing keeps the room awake.', 'Follow the turning phrase.']
   },
   {
     id: 'dublin-1990', name: 'Dublin', country: 'Ireland', year: 1990,
@@ -546,7 +412,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
     geoCoordinates: { lat: 53.3498, lng: -6.2603 }, color: '#85d0a2',
     image: 'https://images.unsplash.com/photo-1549918864-48ac978761a4?q=85&w=1600&auto=format&fit=crop',
     samples: { kick: 'bd:0', snare: 'sd:0', hihat: 'hh:0', bass: 'bass:0', pad: 'pad:0', lead: 'synth:0' },
-    introPhrases: ['A tune passes hand to hand.', 'The fiddle runs ahead of the foot.', 'Bright turns lift the room.', 'Old steps gather new voices.', 'Answer the dancing bow.']
   },
   {
     id: 'new-orleans-1953', name: 'New Orleans', country: 'USA', year: 1953,
@@ -555,7 +420,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
     geoCoordinates: { lat: 29.9511, lng: -90.0715 }, color: '#e8b779',
     image: 'https://images.unsplash.com/photo-1635284225771-b6b35e18f7ad?q=85&w=1600&auto=format&fit=crop',
     samples: { kick: 'bd:0', snare: 'sd:0', hihat: 'hh:0', bass: 'bass:0', pad: 'pad:0', lead: 'synth:0' },
-    introPhrases: ['Blue notes bend the lamplight.', 'The piano rolls like a river.', 'A trumpet answers the room.', 'Sorrow finds its dancing feet.', 'Let the backbeat speak.']
   },
   // Blues, Jazz & Rock (campaign id harmonic-songbook): official kits authored by scripts/blues-jazz-rock/<id>.cjs.
   ...([
@@ -574,7 +438,6 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates">[
     scale: (root === 'E' ? ['E4','F#4','G#4','A4','B4','C#5','D#5'] : root === 'A' ? ['A3','B3','C#4','D4','E4','F#4','G#4'] : ['C4','D4','E4','F4','G4','A4','B4']),
     geoCoordinates: { lat, lng }, color, image,
     samples: { kick: 'bd:0', snare: 'sd:0', hihat: 'hh:0', bass: 'bass:0', pad: 'pad:0', lead: 'synth:0' },
-    introPhrases: harmonicStageIntros[id],
   })),
 ]
 
@@ -650,7 +513,7 @@ const rhythmCityPhotos: Record<string, string> = {
   'rotorua-1920': 'https://commons.wikimedia.org/wiki/Special:FilePath/Lake_Rotorua_lake_front.jpg?width=1600',
   'port-moresby-1970': 'https://commons.wikimedia.org/wiki/Special:FilePath/Port_Moresby_Harbour_with_floating_and_sunk_ships.jpg?width=1600',
 }
-const rhythmCities: Omit<CityData, 'coordinates' | 'campaigns' | 'pinCoordinates'>[] = RHYTHM_STAGES.map(stage => ({
+const rhythmCities: Omit<CityData, 'coordinates' | 'campaigns' | 'pinCoordinates' | 'introPhrases'>[] = RHYTHM_STAGES.map(stage => ({
   id: stage.id, name: stage.name, country: stage.country, year: stage.year, genre: stage.genre,
   description: stage.description, bpm: stage.bpm, meter: stage.meter, color: stage.color,
   geoCoordinates: { lat: stage.lat, lng: stage.lng }, scale: scaleForCreativeSession(stage),
@@ -658,14 +521,13 @@ const rhythmCities: Omit<CityData, 'coordinates' | 'campaigns' | 'pinCoordinates
     ?? rawCities.find(city => city.name === stage.name && city.country === stage.country)?.image
     ?? `/cities/rhythm/${stage.id}.svg`,
   samples: { kick: 'bd:0', snare: 'sd:0', hihat: 'hh:0', bass: 'bass:0', pad: 'pad:0', lead: 'synth:0' },
-  introPhrases: ['A new pulse circles.', 'The accent returns.', 'An answer waits.', 'Every piece joins.', 'Find the pulse.'],
 }))
 
 
 const citySources = [...rawCities, ...rhythmCities].map(city => ({
   ...city,
   description: cityDescriptions[city.id as keyof typeof cityDescriptions] ?? city.description,
-  introPhrases: cityIntros[city.id as keyof typeof cityIntros] ?? city.introPhrases,
+  introPhrases: cityIntros[city.id as keyof typeof cityIntros],
 }))
 const pinCoordinates = placePinsOnGrid(citySources)
 

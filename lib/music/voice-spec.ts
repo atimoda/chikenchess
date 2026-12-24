@@ -3,7 +3,7 @@ import { performancePattern } from './performance'
 import { DEFAULT_ARRANGEMENT, pieceSection, piecePerformance } from './arrangement'
 import { beatsPerBar } from './meter'
 import { DEFAULT_MOVEMENT, degreeToMidi, instrumentFor } from './model'
-import { sampleRegistration } from './sample-banks'
+import { manualBegin, sampleRegistration } from './sample-banks'
 import type { MusicSnapshot, Preview, SectionVoice, VoiceSpec } from './runtime-types'
 import { hasSectionParams, sectionSound } from './section-params'
 import type { SquareEffects } from '../types'
@@ -82,6 +82,7 @@ export function voiceSpecs(state: MusicSnapshot, preview: Preview | null, effect
           ...(!unpitched && instrument.pitchEnvelope ? {penv:instrument.pitchEnvelope,patt:instrument.pitchAttack??.15} : {}),
           s: source?.kind === 'sample' ? sampleRegistration(source).sound : instrument.sound,
           ...(unpitched ? { speed: pitch } : {}),
+          ...(manual && source?.kind === 'sample' && manualBegin(source) ? { begin: manualBegin(source) } : {}),
           gain: instrument.gain * (fx?.gain ?? 1),
           attack: instrument.attack, decay: fx?.decay ?? instrument.decay ?? 0.15,
           sustain: instrument.sustain ?? (instrument.behavior === 'pulse' ? 0 : 0.55),

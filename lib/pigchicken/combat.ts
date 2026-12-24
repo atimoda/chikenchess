@@ -4,7 +4,7 @@ import { msg, t as tr } from '../i18n'
 import { PECK_CONTACT, peckPose, type Peck, type PeckPose } from './peck'
 import { ACT_HOLD_MS, swingAct, type NetAct } from './net-acts'
 import { importItems, ITEM_TAKE_WAIT, ownedIn, type NetItemIn, type cleanDrops } from './net-items'
-import { DRAWN_RECOVER, LIVE_HIT_GROW, LIVE_HIT_PAD, LIVE_MOVING, LIVE_NET, LIVE_REST, LIVE_KEEP, LIVE_WEDGE, SWING_PHASES, announceComboBlow, blowKind, followBlade, liveLevel, nextCombo, comboBlow, pathPoints, pathAngle, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, trimPath, type Swing, type SwingPath } from './swing'
+import { DRAWN_RECOVER, LIVE_HIT_GROW, LIVE_HIT_PAD, LIVE_MOVING, LIVE_NET, LIVE_REST, LIVE_KEEP, LIVE_WEDGE, SWING_PHASES, announceComboBlow, blowKind, followBlade, holdSwing, joinPath, liveLevel, nextCombo, comboBlow, pathPoint, pathPoints, pathAngle, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, trimPath, type Swing, type SwingPath } from './swing'
 import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule, type Transform } from './transforms'
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
@@ -57,7 +57,7 @@ import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
 import { BREATH_DIP, BREATH_TIME, CELL_NOTE, DRONE_NOTE, MOUTH_SHUT, TOOT_DYNAMIC, TOOT_NOTE, breathIn, breathKind, droneDamage, type BreathKind, type Mouth, type NotePart } from './didgeridoo'
 import { SYNTH_VOICE, synthOpen, synthPatch } from './hand-synth'
-import { LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, bendVelocity, breathFill, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
+import { beamRise, cellReach, softFade, startForce, LEGATO_FADE, SUSTAIN_RELEASE, SUSTAIN_SPEED, SUSTAIN_STALE, TRAIL_FADE, bendVelocity, breathFill, breathOn, breathStep, pushTrail, releaseVelocity, slideBend, slideTo, sustainOn } from './sustain-note'
 import { scaleParams } from './scale-params'
 import { FIXED_INSTRUMENTS, markNetSeats, nearestSeat, seatKeepsJump, type FixedKind, type Seat } from './fixed-instruments'
 import { starPath, starPoint, starCellAt } from './star-grid'
@@ -106,8 +106,9 @@ export type MusicOut = {
   // (it may give back the note, so it can be cut short: the Hangdrum's "Cada nota interrompe a anterior")
   note: (voice: VoiceId, midi: number, at: number, dur: number, vel: number, fade?: number, vib?: Vibrato) => Held | null | void
   // (vel: its loudness, 0.8 when missing; the Nota sustentada no clique's comes from where the aim started it;
-  // legato: tied to the note before it, the Ligadura: no attack)
-  hold: (voice: VoiceId, midi: number, vib?: Vibrato, vel?: number, legato?: boolean) => Held | null
+  // legato: tied to the note before it, the Ligadura: no attack; fade: the Início suave's fade-in, s, 0 at full
+  // strength at once; missing: the voice's own attack)
+  hold: (voice: VoiceId, midi: number, vib?: Vibrato, vel?: number, legato?: boolean, fade?: number) => Held | null
   // a note that can still be slid or cut short after it starts (the Cordas soltas' strings); without it, `note`
   pluck?: (voice: VoiceId, midi: number, at: number, dur: number, vel: number, vib?: Vibrato) => Held | null
   drum: (kind: Drum, at: number, vel?: number) => void
@@ -386,6 +387,8 @@ export type FrameInput = {
   meleePath?: SwingPath | null
   // the live Golpe desenhado held: where the pointer puts the blade now (angle around the shoulder, share of the reach)
   meleeLive?: { a: number; r: number } | null
+  // Golpe a cada flick: the drag goes on (or a piece of it waits), so the wing stays where the last blow ended
+  meleeOut?: boolean
   reload: boolean; pick: number; slot: number // pick: +1 / -1 cycles; slot: 1-based exact slot (keys, bar, wheel), 0 none
   groupPick?: ItemGroup | null // Próximo instrumento / arma / utilitário: the next item of that group
   // Próxima variação pressed: the held item's next variation (an instrument's next scale, round to the first; a
@@ -664,7 +667,7 @@ export function createCombat() {
   let out: MusicOut = SILENT
   // (arpNext: the beat of the zone's music the arpeggiator's next note waits for while Atirar is held; NaN: none)
   let arpStep = 0, arpIdle = 0, arpNext = NaN, phraseBase = 0, glissLast = 0, glissSteps = 0, bonusTextT = 0
-  let beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null = null
+  let beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId; rise?: { t: number; time: number } } | null = null
   // (beamCell: the cell the Slide's beam started on; on the Violão another string starts it anew)
   let beamHeld: Held | null = null, beamMidi = 0, beamCell = ''
   // the aim's tremolo (lib/pigchicken/tremolo.ts): semitones the held instrument's notes bend right now
@@ -774,7 +777,7 @@ export function createCombat() {
     const tonic = d.instrument && d.tonicOnly ? tonicNote(music.zone.root, 60 + 12 * q.octave) : null
     if (tonic !== null) return {
       scale: sc, note: () => tonic, slap: () => false, voices: (_m: number) => [] as number[], hang: () => null, pool: () => [tonic],
-      cell: () => `tonic${tonic}`, span: (): [number, number] => [0, 1], walk: (_from: number, _n: number, _set: PitchSet) => tonic,
+      cell: () => `tonic${tonic}`, span: (): [number, number] => [0, 1], within: (): [number, number] => [0, 1], walk: (_from: number, _n: number, _set: PitchSet) => tonic,
       way: (): SlideWay => 'both', inhale: () => false, cluster: (_n: number): number[] | null => null,
       ties: (_from: string) => true, across: (): number | null => null, glide: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
@@ -795,6 +798,8 @@ export function createCombat() {
       cell: () => sc.cellAt(music, q),
       // the stretch of reach that cell covers (a held note slides from end to end of it)
       span: () => sc.reachSpan(music, q),
+      // the stretch of reach the cell under the aim covers in the aim's direction, on any scale (the Início suave)
+      within: () => cellReach(r => sc.cellAt(music, { ...q, reach: r }), reach),
       // which way a held note there may slide, and whether it is played breathing in (the Gaita's draw notes)
       way: () => sc.slideWay(music, q),
       inhale: () => sc.inhale(music, q),
@@ -899,6 +904,11 @@ export function createCombat() {
       if (netOn) netShots.push(shotOf(b))
     }
   }
+  // ---------- Início suave (lib/pigchicken/sustain-note.ts) ----------
+  // how hard a note starts now: 0 with the aim at the near end of its cell … 1 at the far one, or with no distance (keys)
+  const forceNow = (d: ItemDef) => (aimKind === 'none' ? 1 : startForce(aimReach, ...tones(d).within()))
+  // its fade-in, s (undefined: Início suave off, or a note tied to the last one: the voice comes in its own way)
+  const fadeNow = (d: ItemDef, tied = false) => (d.softStart && !tied ? softFade(forceNow(d), d.softTime) : undefined)
   // ---------- Nota sustentada no clique (lib/pigchicken/sustain-note.ts) ----------
   // each player's note held now: the cell it began in, its sound (and the note under each sound, to slide it), its
   // notes in flight, the aim's reach when it began, the item's speed to let them go at and when it was last held
@@ -1153,7 +1163,7 @@ export function createCombat() {
     if (h.ammo <= 0 && !(d.circular && breathOn(d))) { if (input.firePressed) { sound('dry'); if (emptyReloads(d) || breathOn(d)) startReload() } return }
     const voice: VoiceId = toot && d.voice === 'didgeridoo' ? 'didgeToot' : d.voice
     const bend = tremBend + detuneNow() + tuneOf(h, d)
-    const held = out.hold(voice, midi + bend, vibOf(d), 0.75 * aimVolume(d.volMin, d.volMax, aimReach) * heldGain(d, toot), tied)
+    const held = out.hold(voice, midi + bend, vibOf(d), 0.75 * aimVolume(d.volMin, d.volMax, aimReach) * heldGain(d, toot), tied, fadeNow(d, tied))
     if (!toot) held?.setMouth?.(t.mouth() ?? MOUTH_SHUT)
     next.voices = [{ base: midi, bend, held }]
     next.bullets = [droneShot(h, d, t, muzzle, midi, voice, part, true, 0, toot ? onBeat(d, muzzle) : 1)]
@@ -1286,7 +1296,7 @@ export function createCombat() {
   // the other browsers' blows and pecks that reach this browser's players (Dano entre jogadores): each lands once, when
   // its time comes (t: s since it arrived), on the players here in its sector (a peck: along its cone, stopped by the
   // ground and the walls)
-  type RemoteBlow = { path?: SwingPath; struck?: Set<string>; pid?: number; peck: boolean; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
+  type RemoteBlow = { path?: SwingPath; struck?: Set<string>; pid?: number; peck: boolean; fat: number; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
   const remoteBlows: RemoteBlow[] = []
   // where the current player's step leaves from (her shoulder): a blow that starts in it tells the others
   let stepOrigin = { x: 0, y: 0 }
@@ -1485,10 +1495,10 @@ export function createCombat() {
       const b = remoteBlows[i]
       b.t += dt
       if (b.path) {
-        sweepSketch(b.path, b.t - dt, Math.min(b.t, b.at), b.reach, (angle, arc, reach) =>
-          landRemoteBlow({ ...b, angle, arc: arc + SWEEP_PAD, reach }, ctx))
+        sweepSketch(b.path, b.t - dt, Math.min(b.t, b.at), b.reach * (1 + b.fat), (angle, arc, reach) =>
+          landRemoteBlow({ ...b, angle, arc: arc + SWEEP_PAD + b.fat, reach }, ctx))
       }
-      if (b.t >= b.at) { remoteBlows.splice(i, 1); if (!b.path) landRemoteBlow(b, ctx) }
+      if (b.t >= b.at) { remoteBlows.splice(i, 1); if (!b.path) landRemoteBlow({ ...b, arc: b.arc + b.fat, reach: b.reach * (1 + b.fat) }, ctx) }
     }
   }
   // melee: a blow (Golpe, the staffs' blows) or a Bicada, the only hits a Gongo answers to
@@ -2108,7 +2118,7 @@ export function createCombat() {
     peck: Peck | null; peckPrep: number; peckCool: number
     inv: Owned[]; cur: number; cooldown: number; burstLeft: number; reloadT: number; bloom: number; meleeCool: number; kick: number
     throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; aimAngle: number; pumpT: number; swing: Swing | null; lastStrong: boolean; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
-    beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId } | null; beamHeld: Held | null; beamMidi: number; beamCell: string; arpStep: number; arpIdle: number; arpNext: number; phraseBase: number
+    beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId; rise?: { t: number; time: number } } | null; beamHeld: Held | null; beamMidi: number; beamCell: string; arpStep: number; arpIdle: number; arpNext: number; phraseBase: number
     glissLast: number; glissSteps: number; hover: Pickup | null; hoverOwned: Pickup | null; lastBody: Body | null; consumption: Consumption; effects: Effect[]; cages: Owned[]; cageDeny: number; cageArm: number | null; fireDeny: number
     trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; stance: Stance | null; seatJump: number; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
   }
@@ -2809,7 +2819,8 @@ export function createCombat() {
         if (bonusTextT <= 0 && bonus > 1) { texts.push({ x: mx, y: my - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
       }
       const tune = tuneOf(h, d)
-      if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow() + tune; voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d), tied) }) })
+      const fade = sustained ? fadeNow(d, tied) : undefined
+      if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow() + tune; voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d), tied, fade) }) })
       else {
         notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow() + tune, at + i * (gap || d.strum), pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
         pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
@@ -3479,7 +3490,8 @@ export function createCombat() {
   // interval, every note of a song can be hit), unless the item says not to: then it waits for the move to end
   function canSwing(wing: boolean) {
     const d = wing ? bareDef() : def()
-    return d.meleeInterrupt || !swing || swing.t >= swing.time
+    // (a flick's blow is over once its move is, even with the wing held out)
+    return d.meleeInterrupt || !swing || swing.t >= swing.time || (!!swing.path?.flick && swing.t >= pathEnd(swing.path))
   }
   // an item only for hitting with blows to count (the taco): a blow needs one loaded and not reloading
   // how far the reload is (0: not reloading; above 0 all through it). An item with Fôlego breathes in: it waits a
@@ -3566,8 +3578,15 @@ export function createCombat() {
     meleeCool = Math.max(strong ? d.heavyCooldown : d.meleeCooldown, step.cooldown)
     // a drawn blow that cuts a drawn one short keeps its air dissolving; with the wing still out, it takes over
     // without going back to rest
-    const before = path?.live && swing?.path && swing.t < swing.life ? swing : null
-    if (before) { delete before.prev; if (before.t < before.time) path!.chain = true }
+    const before = (path?.live || path?.flick) && swing?.path && swing.t < swing.life ? swing : null
+    if (before) {
+      delete before.prev
+      if (before.t < before.time) {
+        path!.chain = true
+        // (a flick's blow starts from where the wing is)
+        if (path!.flick) path = joinPath(path!, pathPoint(before.path!, before.t))
+      }
+    }
     const time = path ? pathEnd(path) + DRAWN_RECOVER : Math.max(0.02, (strong ? d.heavyTime : d.meleeTime) * step.time), trailTime = Math.max(0.05, strong ? d.heavyTrailTime : d.trailTime)
     swing = {
       angle: aimAngle, arc, range, reach, t: 0, time, wing,
@@ -3589,6 +3608,7 @@ export function createCombat() {
       swing.life = Math.max(time, pathEnd(path) + trailTime)
       swing.path = path
       swing.struck = new Set()
+      if (path.flick && d.drawnFat > 0) swing.fat = d.drawnFat / 100
       if (before) swing.prev = before
     }
     // (a live move goes out in pieces as it is drawn: liveNet)
@@ -3624,7 +3644,9 @@ export function createCombat() {
     if (sw.hit) return
     const t1 = Math.min(sw.t, end), { lo, hi } = pathSpan(path, t0, t1)
     // a live move hits with what it sweeps a little bigger than the blade, and only while it moves
-    const grow = path.live ? LIVE_HIT_GROW : 1, pad = path.live ? SWEEP_PAD + LIVE_HIT_PAD : SWEEP_PAD
+    // (a flick's is as much bigger as the item says: that share of the reach further, and as thick on the sides)
+    const fat = sw.fat ?? 0
+    const grow = path.live ? LIVE_HIT_GROW : 1 + fat, pad = path.live ? SWEEP_PAD + LIVE_HIT_PAD : SWEEP_PAD + fat
     const sweep = (angle: number, arc: number, reach: number) => {
       const seg = { angle, arc: arc + pad, reach }
       strike(sw, origin, seg)
@@ -3635,7 +3657,7 @@ export function createCombat() {
       else sweep((lo + hi) / 2, hi - lo, sw.reach * grow)
     }
     if (sw.live?.held) return
-    if (sw.t >= end) { sw.hit = true; if (path.live && sw.live) strokeEnd(sw, path, origin); else strikeGrid(sw, origin) }
+    if (sw.t >= end) { sw.hit = true; if (path.live && sw.live) strokeEnd(sw, path, origin); else strikeGrid(fat ? { ...sw, reach: sw.reach * grow, arc: Math.min(Math.PI * 2, sw.arc + fat) } : sw, origin) }
   }
   // ---------- the live Golpe desenhado (Aplica golpes seguindo o arraste do clique) ----------
   // held: the blade starts where the pointer is. While it is held, every frame the blade goes after the pointer and
@@ -4164,6 +4186,11 @@ export function createCombat() {
       hit = targets.find(t => t.deadT <= 0 && t.state !== 'converted' && !(t.kind === 'undead' && (t.data as UndeadState).bird) && x >= t.x - t.w / 2 && x <= t.x + t.w / 2 && y >= t.y - t.h && y <= t.y) ?? null
       if (hit) break
     }
+    // it leaves her gradually (Saída do feixe), as softly as its note comes in, and does nothing until it gets there
+    const rise = beam?.rise ?? { t: 0, time: beamRise(d.softStart ? forceNow(d) : 0, d.beamTime) }
+    rise.t = Math.min(rise.time, rise.t + dt)
+    const out01 = rise.time > 0 ? (rise.t / rise.time) ** 2 : 1 // (slow at first, faster as it goes)
+    if (out01 < 1) { x = muzzle.x + (x - muzzle.x) * out01; y = muzzle.y + (y - muzzle.y) * out01; hit = null; onWall = false }
     const t = tones(d), midi = t.note()
     const color = t.color(midi)
     // the sound bends with the aim's tremolo; the note (colour, harmony) stays the lane's. On the Violão the Slide
@@ -4171,7 +4198,7 @@ export function createCombat() {
     const glide = t.glide(), cell = t.cell()
     if (glide !== null && beamHeld && !t.ties(beamCell)) { beamHeld.stop(); beamHeld = null }
     const pitch = (glide ?? midi) + tremBend + detuneNow()
-    if (!beamHeld) { beamHeld = out.hold(d.voice, pitch, vibOf(d)); beamMidi = pitch; beamCell = cell }
+    if (!beamHeld) { beamHeld = out.hold(d.voice, pitch, vibOf(d), undefined, false, fadeNow(d)); beamMidi = pitch; beamCell = cell }
     else if (Math.abs(pitch - beamMidi) > 0.005) { beamHeld.setPitch(pitch); beamMidi = pitch }
     beamHeld?.setVolume?.(noteVol(d))
     followPatch(beamHeld, d)
@@ -4187,7 +4214,7 @@ export function createCombat() {
       } else beamWall.set(active, since)
       x = lx; y = ly
     } else beamWall.delete(active)
-    beam = { x1: muzzle.x, y1: muzzle.y, x2: x, y2: y, midi, color, target: hit?.id ?? null, bend: tremBend, vib: d.vibratoDepth, item: d.id }
+    beam = { x1: muzzle.x, y1: muzzle.y, x2: x, y2: y, midi, color, target: hit?.id ?? null, bend: tremBend, vib: d.vibratoDepth, item: d.id, rise }
     h.ammo = Math.max(0, h.ammo - dt * d.rate); if (h.refill) h.refill = 0
     bloom = 0
     if (hit && offKey(hit, midi, x, y)) hit = null
@@ -4889,6 +4916,8 @@ export function createCombat() {
     get swing() { return swing },
     // the live Golpe desenhado held now: how loud its air is (0..1, from the tip's speed) and whether its blade glows
     get liveSweep() { return swing?.live?.held ? { level: swing.live.level, glow: swing.glow ?? null } : null },
+    // a flick's blow can start now (Golpe a cada flick): no drawn move still going and no Intervalo holding the next
+    get drawnReady() { return meleeCool <= 0 && canSwing(!held()) && !(swing?.path && swing.t < pathEnd(swing.path)) },
     // how far a Golpe desenhado reaches now (the held item's, or the empty hand's): the wing plus the item
     drawnReach(scale: number) {
       const h = held(), d = h ? items[h.item] : bareDef()
@@ -5249,6 +5278,7 @@ export function createCombat() {
         if (winding) hp.hc = r2(Math.min(1, heavyT / staffCharge(d)))
         if (consumption) { hp.ei = consumption.item; hp.ec = r2(1 - consumption.left / Math.max(0.01, consumption.total)) }
         if (own?.flying) hp.fl = 1
+        if (swing?.held) hp.sh = 1
         if (own && reloadT > 0) hp.rl = r2(reloadShown(d))
         if (own && d.archery && own.ammo <= 0) hp.am = 0
         if (own && d.returnThrow && !d.deck) { hp.ih = Math.max(0, awayMax(d) - (own.out ?? 0)); if (own.back) hp.bk = 1 }
@@ -5281,8 +5311,8 @@ export function createCombat() {
         if (a.k !== 'pk' && a.k !== 'sw') continue
         // with its place and damage, it may reach the players here (Dano entre jogadores); a few at a time at most
         if (a.ox !== undefined && a.oy !== undefined && a.dm && remoteBlows.length < 32) {
-          if (a.k === 'pk') remoteBlows.push({ pid, peck: true, t: 0, at: a.tm * PECK_CONTACT, x: a.ox, y: a.oy, angle: a.a, arc: a.ar ?? 0, reach: a.r, damage: a.dm, push: a.pu ?? 0 })
-          else remoteBlows.push({ pid, ...(a.pt?.[2] ? { path: { t: a.pt[0], a: a.pt[1], r: a.pt[2] }, struck: new Set<string>() } : {}), peck: false, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
+          if (a.k === 'pk') remoteBlows.push({ pid, peck: true, fat: 0, t: 0, at: a.tm * PECK_CONTACT, x: a.ox, y: a.oy, angle: a.a, arc: a.ar ?? 0, reach: a.r, damage: a.dm, push: a.pu ?? 0 })
+          else remoteBlows.push({ pid, ...(a.pt?.[2] ? { path: { t: a.pt[0], a: a.pt[1], r: a.pt[2] }, struck: new Set<string>() } : {}), peck: false, fat: a.ft ?? 0, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
         }
         const at = netBodies.find(b => b.pid === pid)
         if (at && at.x > view.l - 200 && at.x < view.r + 200 && heard++ < 2) sounds.push({ kind: 'swing', item: null })
@@ -5618,6 +5648,9 @@ export function createCombat() {
         const t0 = swing.t
         swing.t += dt
         if (swing.prev) { swing.prev.t += dt; if (swing.prev.t > swing.prev.life) delete swing.prev }
+        // the wing stays where a flick's blow ended while the drag goes on; firing, a Throw or another item lets it go
+        swing.held = !!swing.path?.flick && !!input.meleeOut && !input.fire && !input.throwHeld && (swing.wing ? !held() : held() === swing.item)
+        if (swing.held) holdSwing(swing)
         if (swing.live?.held) liveAdvance(swing, input.meleeLive ?? null, dt, origin)
         if (swing.path) sweepPath(swing, swing.path, origin, t0)
         else {
