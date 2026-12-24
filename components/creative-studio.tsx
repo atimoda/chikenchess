@@ -36,13 +36,14 @@ import { useCreativeMusic } from '@/hooks/use-creative-music'
 import { identifyPitchCollection } from '@/lib/music/scales'
 import { CREATIVE_STORAGE, ROOTS, SCALES, SCALE_LABELS, SOUNDS, createCreativeSession, createDusseldorfSession, creativeBoardPieces, creativeSnapshot, mapCreativeBoardPieces, moveCreativePiece, parseCreativeSession, placeCreativePiece, removeCreativePiece, resetCreativePositions, updateCreativeArrangement, type CreativeSession } from '@/lib/music/creative'
 import { validateMusicSnapshot } from '@/lib/music/runtime'
-import { DEFAULT_KIT_GROUPS, EDITABLE_CITY_KITS, KIT_LIBRARY_STORAGE, cityKitStorageKey, defaultCityKit, loadCityKit, prepareCityKitForCreative, prepareOfficialCityKit, resetLegacyMusicStorage, updateKitLibrary } from '@/lib/music/city-kits'
+import { DEFAULT_KIT_GROUPS, EDITABLE_CITY_KITS, KIT_LIBRARY_STORAGE, cityKitStorageKey, defaultCityKit, loadCityKit, prepareCityKitForCreative, resetLegacyMusicStorage, updateKitLibrary } from '@/lib/music/city-kits'
 import { cities, getCityById } from '@/lib/cities-data'
 import { STYLE_REVISION } from '@/lib/music/styled-kits'
 import { HARMONY_PLANS, type HarmonyPlanId } from '@/lib/music/harmony'
 import { createRandomCityKit } from '@/lib/music/random-kit'
 import { listRemoteKits, loadRemoteKit, remoteKitError, saveRemoteKit, watchCreativeAccount, type CreativeAccount, type RemoteKitEntry } from '@/lib/online/creative-kits'
 import { saveOfficialCityKit } from '@/lib/admin/official-kit-client'
+import { ensureCityKits } from '@/lib/music/city-kit-store'
 import { SampleSourceControls } from './music-lab-controls'
 import { MusicTransportReadout, MusicVoiceReadout, MusicVoiceBadge } from './music-playback'
 import { MusicSongPanel, type SongPanelLink } from './music-song-panel'
@@ -58,6 +59,10 @@ const pieceNames = { p: msg('Pawn'), n: msg('Knight'), b: msg('Bishop'), r: msg(
 const MOUTH_BREATHER_KIT = 'builtin:mouth-breather'
 const DUSSELDORF_ORIGINAL_KIT = 'builtin:dusseldorf-original'
 const DEFAULT_KIT_PREFIX = 'default:'
+/** The stage of the draft kept in this browser. */
+function draftCityId(): string | null {
+  try { return (JSON.parse(localStorage.getItem(CREATIVE_STORAGE) ?? 'null') as { cityId?: string } | null)?.cityId ?? null } catch { return null }
+}
 // Electronic World kits as they were before the 26/10 revision, for history; no city link.
 const LEGACY_KIT_PREFIX = 'legacy:'
 const USER_KIT_PREFIX = 'user:'
@@ -74,8 +79,12 @@ function messageOf(error: unknown) {
 
 
 // Routine feedback expires. Data-preservation warnings require acknowledgement.
+// A new id each time: reusing the id of a toast that is already leaving would lose the new message.
+let noticeId = 0
+const dismissNotice = () => { toast.dismiss(`creative-notice-${noticeId}`) }
 function setNotice(message: string, requiresAcknowledgement = false) {
-  toast(message, { id: 'creative-notice', duration: requiresAcknowledgement ? Infinity : 3000, closeButton: requiresAcknowledgement })
+  dismissNotice()
+  toast(message, { id: `creative-notice-${++noticeId}`, duration: requiresAcknowledgement ? Infinity : 3000, closeButton: requiresAcknowledgement })
 }
 
 // What "unsaved changes" compares: which pieces are switched on is a listening choice, not a kit edit.
@@ -249,6 +258,8 @@ function CreativeEditor() {
         const query = new window.URLSearchParams(window.location.search)
         const requestedCity = query.get('city')
         const requestedPreset = query.get('preset')
+        // the official kits of the cities read below: the asked one, the draft's and the ones with a kit linked in this browser
+        await ensureCityKits([requestedCity, draftCityId(), ...EDITABLE_CITY_KITS.map(city => city.id).filter(id => localStorage.getItem(cityKitStorageKey(id)))])
         const requestedKit = requestedCity ? (query.get('official') === '1' ? defaultCityKit(requestedCity) : loadCityKit(requestedCity)) : null
         let saved = requestedKit ? JSON.stringify(prepareCityKitForCreative(requestedKit, requestedCity!)) : localStorage.getItem(CREATIVE_STORAGE)
         if (requestedPreset && ['manchester-1999', 'dusseldorf-original', 'mouth-breather'].includes(requestedPreset)) {
@@ -324,7 +335,7 @@ function CreativeEditor() {
     return () => { current = false }
   }, [account])
   useEffect(() => { if (music.error) setNotice(tr('Audio: {error}', { error: music.error })) }, [music.error])
-  useEffect(() => () => { toast.dismiss('creative-notice') }, [])
+  useEffect(() => () => { dismissNotice() }, [])
 
   const updateInstrument = useCallback((update: Partial<Instrument>) => {
     setSession(s => ({ ...s, instruments: { ...s.instruments, [instrumentId]: { ...s.instruments[instrumentId], ...update } } }))
@@ -417,7 +428,11 @@ function CreativeEditor() {
       return
     }
     if (selectedKit.startsWith(DEFAULT_KIT_PREFIX)) {
-      const cityId = selectedKit.slice(DEFAULT_KIT_PREFIX.length), kit = defaultCityKit(cityId)
+      const cityId = selectedKit.slice(DEFAULT_KIT_PREFIX.length)
+      setBusy(true)
+      await ensureCityKits([cityId])
+      setBusy(false)
+      const kit = defaultCityKit(cityId)
       if (kit) await loadSession(kit, true)
       return
     }
@@ -443,6 +458,7 @@ function CreativeEditor() {
   }
   async function saveKit() {
     if (!session.name.trim()) { setNotice(tr('Name the kit before saving.')); return }
+    if (session.cityId) await ensureCityKits([session.cityId])
     const revision = session.cityId ? defaultCityKit(session.cityId)?.catalogRevision ?? STYLE_REVISION : STYLE_REVISION
     const clean = parseCreativeSession(JSON.stringify({...session, catalogRevision: revision}))
     // Only admins link kits to a stage; everyone else's kits stay in their library.
@@ -489,13 +505,13 @@ function CreativeEditor() {
     const cityId = session.cityId
     if (!cityId) { setNotice(tr('Pick a Linked stage before using Save DB.')); return }
     if (!session.name.trim()) { setNotice(tr('Name the kit before saving.')); return }
+    const city = cityName(cityId) ?? cityId
+    if (!window.confirm(tr('Replace the official {city} kit with “{name}” for every player?', { city, name: session.name }))) return
     setBusy(true)
     try {
-      const saved = await saveOfficialCityKit(cityId, session)
-      // The admin's own matches use the new official kit right away, before the deploy.
-      localStorage.setItem(cityKitStorageKey(cityId), JSON.stringify(prepareOfficialCityKit(session, cityId, saved.revision)))
-      setNotice(tr('Kit “{name}” saved as the official {city} kit in {path}. Deploy to publish it.', { name: session.name, city: cityName(cityId) ?? cityId, path: saved.path }))
-    } catch (error) { setNotice(tr('Save DB failed: {error}', { error: messageOf(error) })) }
+      await saveOfficialCityKit(cityId, session)
+      setNotice(tr('Kit “{name}” saved as the official {city} kit. It plays from the next match on, for everyone.', { name: session.name, city }))
+    } catch (error) { setNotice(tr('Save DB failed: {error}', { error: messageOf(error) }), true) }
     finally { setBusy(false) }
   }
   function newRandomKit() {
@@ -678,11 +694,11 @@ function CreativeEditor() {
     </div>
     <div className={styles.kitFields} data-single={!admin || undefined}>
       <label>{tr('Kit name')}<input maxLength={80} value={session.name} onChange={e => setSession(s => ({ ...s, name: e.target.value }))} /></label>
-      {admin && <label><span className={styles.helpCaption}>{tr('Linked stage')}<InfoTip label={tr('Link kit to stage')}>{tr('A city uses only one saved kit at a time. Replacing an existing link keeps the previous kit in the library without a city. Save DB writes the kit as the stage’s official kit for every player after the deploy.')}</InfoTip></span><select value={session.cityId ?? ''} onChange={e => setSession(s => ({ ...s, cityId: e.target.value || undefined }))}><option value="">{tr('No city')}</option>{EDITABLE_CITY_KITS.map(city => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>}
+      {admin && <label><span className={styles.helpCaption}>{tr('Linked stage')}<InfoTip label={tr('Link kit to stage')}>{tr('A city uses only one saved kit at a time. Replacing an existing link keeps the previous kit in the library without a city. Save DB makes the kit the stage’s official kit for every player.')}</InfoTip></span><select value={session.cityId ?? ''} onChange={e => setSession(s => ({ ...s, cityId: e.target.value || undefined }))}><option value="">{tr('No city')}</option>{EDITABLE_CITY_KITS.map(city => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>}
     </div>
     <div className={styles.actions}>
       <button className={styles.primary} onClick={() => void saveKit()} title={tr(account ? 'Save to your account' : 'Save in this browser')}><Save size={15} />{tr('Save kit')}</button>
-      {admin && <button onClick={() => void saveToGame()} disabled={!session.cityId} title={tr('Write this kit as the linked stage’s official kit (local Admin only)')}><Database size={15} />{tr('Save DB')}</button>}
+      {admin && <button onClick={() => void saveToGame()} disabled={!session.cityId} title={tr('Save this kit as the linked stage’s official kit, for every player')}><Database size={15} />{tr('Save DB')}</button>}
       <button onClick={exportKit}><Download size={15} />{tr('Export')}</button>
       <label className={styles.upload}><Upload size={15} />{tr('Import')}<input type="file" accept=".json,application/json" aria-label={tr('Import kit JSON')} onChange={async e => {
         const file = e.target.files?.[0]; e.target.value = ''

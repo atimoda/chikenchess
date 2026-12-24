@@ -30,6 +30,7 @@ import { useRunningGames } from '@/hooks/use-running-games'
 import { useOnlineAvailability } from '@/hooks/use-online-availability'
 import { useLobbyKitAudition } from '@/hooks/use-lobby-kit-audition'
 import { useT } from '@/lib/i18n'
+import { ensureCityKits } from '@/lib/music/city-kit-store'
 
 const LIGHT_SQUARES = Array.from({ length: 8 }, (_, r) =>
   Array.from({ length: 8 }, (_, c) => ((r + c) % 2 === 0 ? [c, r] : null)).filter(Boolean) as [number, number][]
@@ -349,7 +350,7 @@ function KitPreview({ member, identity, randomCities, unlockedCities, botChoice,
       setPreview(null)
       return () => { mounted = false }
     }
-    void import('@/lib/music/city-kits').then(({ defaultCityKit }) => {
+    void Promise.all([import('@/lib/music/city-kits'), ensureCityKits([member.city_id])]).then(([{ defaultCityKit }]) => {
       if (!mounted) return
       const nextKit = defaultCityKit(member.city_id)
       if (!nextKit) return

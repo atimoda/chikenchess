@@ -173,7 +173,7 @@ export function adminValidationMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Conteúdo inválido.'
 }
 
-/** Validates a Creative kit sent by Save DB and returns the city's official kit to write. */
+/** Validates a kit composed by a kit script and returns the city's official kit to write. */
 export function validateOfficialKit(cityId: unknown, value: unknown, revision: string) {
   if (typeof cityId !== 'string' || !cities.some(city => city.id === cityId)) throw new Error('Cidade não encontrada.')
   creativeSchema.parse(value)

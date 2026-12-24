@@ -18,7 +18,7 @@
 - Aplicar migrações e publicar Edge Functions é trabalho do agente, não do usuário: ele já autorizou. Não termine uma tarefa pedindo que ele rode `db push`, `build:online` ou `functions deploy`; faça depois do merge (ou antes, se ele pedir), confira o resultado e só então avise que está no ar.
 - Sem acesso ao Supabase no ambiente (sessão na nuvem), use o Mac do usuário por Remote Control, na pasta `chikenchess`, com o login da CLI que já existe lá e em um `git worktree` separado, sem mexer no checkout dele. Só recorra ao usuário se faltar login ou senha, e diga exatamente o que falta.
 - Antes do `npx supabase db push`, rode `migration list` e `db push --dry-run`. Se houver pendência que não seja da tarefa, históricos diferentes ou uma migração que apague dados de jogadores, pare e pergunte. Nunca use `db reset` no projeto remoto nem exponha segredos.
-- `match-command` e `piece-params` levam tabelas e regras calculadas no build. Rode `npm run build:online` e publique as duas quando mudar: cidades (criar, remover), Tom/Escala ou seções de um kit, ou algo de `lib/online/` e dos schemas musicais que elas importam. Outras Functions: publique a que mudou. Cidade nova também exige migração em `online_private.kit_catalog`.
+- `match-command` e `piece-params` levam tabelas e regras calculadas no build. Rode `npm run build:online` e publique as duas quando mudar: cidades (criar, remover), Tom/Escala ou seções do arquivo de um kit (salvar pelo Save DB do Criativo não exige: as Functions leem do banco), ou algo de `lib/online/` e dos schemas musicais que elas importam. Outras Functions: publique a que mudou. Cidade nova também exige migração em `online_private.kit_catalog`.
 - Passos e projeto em `docs/ONLINE_SETUP.md`.
 
 # Versão e changelog

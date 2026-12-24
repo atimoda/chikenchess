@@ -69,6 +69,8 @@ import { PlayerKitSelectors } from "./match/player-kit-selectors"
 import { tonalityCost } from "@/lib/music/tonality-cost"
 import type { CreativeSession } from "@/lib/music/creative"
 import { loadCityKit } from "@/lib/music/city-kits"
+import { ensureCityKits } from "@/lib/music/city-kit-store"
+import { useCityKitsReady } from "@/hooks/use-city-kits"
 import { BOARD_CARDS_RESIZE_RATIO, powerCardsResizeLimits, useBoardResize } from "@/hooks/use-board-resize"
 import { DESKTOP_CARDS_WIDTH, matchRestOffsets, useBoardPan } from "@/hooks/use-board-pan"
 import { arrowsForAnalysis, type AnalysisArrowKind } from "@/lib/analysis-arrows"
@@ -178,7 +180,13 @@ function MoveAnalysisReadout({ analysis, status }: { analysis: ChessMoveAnalysis
   </div>
 }
 
-export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks = false, embed }: ChessGameProps) {
+/** The match of a city, mounted once the city's official kit was checked in the database. */
+export function ChessGame(props: ChessGameProps) {
+  if (useCityKitsReady([props.city.id])) return <ChessMatch {...props} />
+  return props.embed ? null : <div aria-hidden="true" className="min-h-dvh bg-black" />
+}
+
+function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks = false, embed }: ChessGameProps) {
   const embedRef = useRef(embed)
   embedRef.current = embed
   const hotseat = !!embed?.hotseat
@@ -617,9 +625,12 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
     setPlayerKitId(city.id)
     setUnlockedKits(new Set([city.id, ...getPlayerProfile().conqueredCityIds]))
   }, [city.id])
-  const changePlayerKit = useCallback((cityId: string) => {
+  const kitPickRef = useRef(0)
+  const changePlayerKit = useCallback(async (cityId: string) => {
+    const pick = ++kitPickRef.current
+    await ensureCityKits([cityId])
     const source = loadCityKit(cityId)
-    if (!source) return
+    if (!source || pick !== kitPickRef.current) return
     try { music.replaceTeamKit("w", source) } catch { return }
     setPlayerKitId(cityId)
   }, [music.replaceTeamKit])

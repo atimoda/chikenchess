@@ -91,6 +91,10 @@ const RECENT = [
       { title: 'Pátio · Cenário', items: [
         'O Catavento ganhou a opção Colisor (subir nele) (desligada por padrão): ligada, libera pisos na passarela, base, cintas e topo do cubo, além das laterais escaláveis da torre.',
       ] },
+      { title: 'Criativo', items: [
+        'Salvar no BD funciona de qualquer lugar: o kit oficial da fase vai direto para o banco e vale para todo mundo a partir da próxima partida, sem deploy. Só para admin.',
+        'O botão pede confirmação antes de trocar o kit oficial e avisa se outra versão foi salva enquanto isso.',
+      ] },
       { title: 'Partida', items: [
         'O primeiro clique numa peça sempre toca o som dela. Antes, em várias peças, só o segundo clique soava.',
         'Se o som ainda estiver carregando, ele toca assim que ficar pronto, mesmo que você já tenha soltado a peça.',
