@@ -68,6 +68,8 @@ Tabela de estados do Violão no padrão do jogo ([stance-dynamics.md](stance-dyn
 | Pulando, Voando, Planando | 4 | dedilhadas, uma semicolcheia entre cada |
 | Slide | 4 | exatamente juntas (Rasgueado 0) |
 
+A abertura do item (o cone da mira) é o leque dos acordes: com uma nota só ela sai exatamente na mira e o cone fecha (24/12, v2.38.1; `spread` em `combat.ts`). Vale para todo instrumento com mira em cone. No Dedilhado, um acorde com menos notas que projéteis também abre centrado na mira.
+
 - **Acorde:** a nota da casa da mira é a fundamental e o baixo; as outras são o acorde dela na escala de sete notas dos acordes da zona, na abertura de um violão: 2 notas = fundamental e quinta; 3 = fundamental, quinta e décima (a terça uma oitava acima); 4 = fundamental, quinta, oitava e décima. Em Dó maior: Dó maior no Dó, Ré menor no Ré, Si diminuto no Si. Fundamental fora do tom: acorde maior. Nota que passaria do topo do braço desce oitavas até caber, sem repetir uma nota que o acorde já tem (o acorde continua com o número de notas pedido).
 - **Dedilhado** (`ItemDef.pick`, Itens → Música → **Dedilhado**, em tempos da música da zona; padrão desligado; por estado em Dinâmica pelo estado): com mais de uma nota simultânea, as notas saem uma depois da outra com esse intervalo no andamento da zona, na ordem do acorde (o baixo primeiro), em vez de rasgueadas. Opções: Desligado (rasgueado), Fusa, Semicolcheia, Colcheia, Semínima. No Violão, Pulando, Voando e Planando usam **Semicolcheia**, a menor subdivisão da grade da música (a mesma do No ritmo).
 - **Correr segurado:** o intervalo do Dedilhado cai pela metade (fusa no padrão do Violão), em qualquer estado dedilhado e em qualquer instrumento.
