@@ -131,6 +131,7 @@ export type ItemDef = {
   drawnMode: DrawnMode // "Arraste do golpe": flick, a blow at each flick while dragged; live, the blade follows the drag; replay, the drawing is played once let go
   drawnFlickMin: number // s: "Duração mínima do golpe no flick" (the drawing's piece is never played quicker)
   drawnFlickMax: number // s: "Duração máxima do golpe no flick" (a slower piece is played faster, to fit)
+  drawnWeight: number // ×: "Peso no flick": how much longer the item's own weight makes a flick's blow (FLICK_WEIGHT; nothing to do with `weight`, the walking speed)
   drawnFat: number // %: "Área de acerto extra no flick": how much bigger than the move a flick's hit area is
   drawnSimple: boolean // "Simplificar raio do golpe": the Golpe desenhado's preview is the angles on the reach (off: a miniature of the drawing)
   meleeTime: number // s the swing takes to sweep its arc
@@ -461,7 +462,7 @@ const PISTOL: ItemDef = {
   recoilKick: 7, recoilPush: 50, weight: 1, turnRate: 0,
   scope: false, scopeTime: 0.3, scopeReach: 2, scopePan: 420, scopeView: 1.3, lensSize: 64, lensZoom: 2.5,
   muzzleX: 54, muzzleY: -7, length: 56,
-  meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnMode: 'flick' as DrawnMode, drawnFlickMin: 0.08, drawnFlickMax: 0.5, drawnFat: 20, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
+  meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnMode: 'flick' as DrawnMode, drawnFlickMin: 0.08, drawnFlickMax: 0.5, drawnWeight: 1, drawnFat: 20, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
   combo: swingCombo(110), comboWindow: COMBO_WINDOW, heavyCombo: [] as ComboStep[], heavyComboWindow: COMBO_WINDOW,
   trailWidth: 24, trailColor: TRAIL_CREAM, trailTime: 0.2, trailWisps: 4, trailOpacity: 0.7,
   rebateChain: chain(['dynamics', 'staccato']), rebateSnap: 15, rebateSnapForce: 0.4, rebateSpeed: 1, rebateTok: false,
@@ -590,7 +591,7 @@ const BAT: ItemDef = {
 // best item to rebate with (the note goes off faster and is pulled harder toward whoever she aims at). Its blow's
 // wedge glows; with no wood, no "tok"
 const LIGHTSTAFF: ItemDef = {
-  ...BAT, id: 'lightstaff', name: msg("Bastão Jedi"), family: msg("Esportivos"),
+  ...BAT, id: 'lightstaff', name: msg("Bastão Jedi"), family: msg("Esportivos"), drawnMode: 'replay',
   length: 108, meleeDamage: 28, meleeRange: 70, combo: swingCombo(160, 160, 220), meleeTime: 0.14, meleePush: 460, throwDamage: 26,
   trailWidth: 34, trailColor: '#8fc4ff', trailOpacity: 0.85, trailWisps: 3, glow: '#3d8bff',
   gripX: 4, heavyDamage: 44, heavyRange: 75, heavyArc: 180, heavyTime: 0.38, heavyPush: 760, heavyTrailWidth: 44,
@@ -1132,6 +1133,14 @@ const CODE_ITEMS: Record<ItemId, ItemDef> = {
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
   goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY, piks: PIKS, goldegg: GOLD_EGG,
 }
+// "Peso no flick" of the ones that are not as light as a Taco: how heavy the thing itself is, 1 = the usual duration
+const FLICK_WEIGHT: Partial<Record<ItemId, number>> = {
+  smg: 1.1, rifle: 1.2, pump: 1.2, sniper: 1.3, launcher: 1.4, mjolnir: 1.35, odinstaff: 1.15, hook: 1.15, minebomb: 1.15,
+  sax: 1.15, trumpet: 1.05, guitar: 1.1, balalaika: 1.05, keys: 1.3, harp: 1.1, hangdrum: 1.15, marimbula: 1.2, horn: 1.15, iberian: 1.4, elgar: 1.4, cimbasso: 1.35,
+  trombone: 1.1, basstrombone: 1.2, bassoon: 1.15, didgeridoo: 1.15, harpejji: 1.2, pedalharp: 1.45, drumkit: 1.45, grandpiano: 1.5,
+  cageConcorde: 1.1, cageWood: 1.15, cageArch: 1.2, cageFlight: 1.3,
+}
+Object.values(CODE_ITEMS).forEach(d => { d.drawnWeight = FLICK_WEIGHT[d.id] ?? 1 })
 // (each item its own table: the ones that take the general rule would share one object otherwise)
 Object.values(CODE_ITEMS).forEach(d => { d.stances = structuredClone(d.stances) })
 export const WEAPON_IDS: ItemId[] = ['pistol', 'smg', 'rifle', 'pump', 'sniper', 'launcher', 'grenade', 'bow']
@@ -1301,8 +1310,9 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'windAngle', label: msg("Carregando: inclinação"), min: -360, max: 360, step: 1, unit: '°', group: msg("Pontos"), hint: msg("Para onde a ponta vai com o golpe forte todo carregado; o bastão gira da Inclinação até aqui") },
   { key: 'meleeDamage', label: msg("Dano do golpe"), min: 0, max: 100, step: 1, group: msg("Golpe") },
   { key: 'meleeRange', label: msg("Alcance da asa"), min: 30, max: 250, step: 5, unit: 'px', group: msg("Golpe") },
-  { key: 'drawnFlickMin', label: msg("Duração mínima do golpe no flick"), min: 0.02, max: 1, step: 0.01, unit: 's', group: msg("Golpe"), hint: msg("Com Peso 1. Um item mais pesado (Peso menor) golpeia mais devagar.") },
-  { key: 'drawnFlickMax', label: msg("Duração máxima do golpe no flick"), min: 0.05, max: 2, step: 0.05, unit: 's', group: msg("Golpe"), hint: msg("Com Peso 1. Um item mais pesado (Peso menor) golpeia mais devagar.") },
+  { key: 'drawnFlickMin', label: msg("Duração mínima do golpe no flick"), min: 0.02, max: 1, step: 0.01, unit: 's', group: msg("Golpe"), hint: msg("Com Peso no flick 1.") },
+  { key: 'drawnFlickMax', label: msg("Duração máxima do golpe no flick"), min: 0.05, max: 2, step: 0.05, unit: 's', group: msg("Golpe"), hint: msg("Com Peso no flick 1.") },
+  { key: 'drawnWeight', label: msg("Peso no flick"), min: 0.5, max: 2, step: 0.05, unit: '×', group: msg("Golpe"), hint: msg("Quanto o golpe demora por causa do peso do item: 1 = normal, 1,3 = 30% mais devagar. Não muda a velocidade de andar.") },
   { key: 'drawnFat', label: msg("Área de acerto extra no flick"), min: 0, max: 100, step: 5, unit: '%', group: msg("Golpe"), hint: msg("Quanto a área que acerta e rebate é maior que o movimento da asa e do item.") },
   { key: 'drawnMinArc', label: msg("Arco mínimo do golpe desenhado"), min: 0, max: 150, step: 5, unit: '°', group: msg("Golpe"), hint: msg("Amplia gestos curtos para os dois lados. Zero mantém o desenho original.") },
   { key: 'meleeArc', label: msg("Arco da bicada"), min: 20, max: 360, step: 10, unit: '°', group: msg("Golpe"), hint: msg("Abertura do cone da bicada") },

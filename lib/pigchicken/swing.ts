@@ -234,11 +234,9 @@ export function trimPath(p: SwingPath, from: number) {
   if (i) { p.t.splice(0, i); p.a.splice(0, i); p.r?.splice(0, i) }
 }
 // ---------- Golpe a cada flick ----------
-// a heavier item (its Peso, the walking speed it leaves: under 1 is heavy) makes slower blows: 0.8 takes 25% longer
-export const flickSlow = (weight: number) => 1 / Math.max(0.3, Math.min(1.2, weight || 1))
-// how long an item's flick may take, and what is played when let go (the drawing's usual limits), both by its Peso
-export const flickTimes = (d: { drawnFlickMin: number; drawnFlickMax: number; weight: number }): { flick: DrawnTime; rest: DrawnTime } => {
-  const slow = flickSlow(d.weight)
+// how long an item's flick may take, and what is played when let go (the drawing's usual limits), both by its Peso no flick (1.3 takes 30% longer)
+export const flickTimes = (d: { drawnFlickMin: number; drawnFlickMax: number; drawnWeight: number }): { flick: DrawnTime; rest: DrawnTime } => {
+  const slow = d.drawnWeight || 1
   return { flick: { min: d.drawnFlickMin, max: d.drawnFlickMax, slow }, rest: { min: DRAWN_MIN_TIME, max: DRAWN_MAX_TIME, slow } }
 }
 // the wing stays where the move ended one frame more: it goes back only DRAWN_RECOVER after the last of these

@@ -571,9 +571,9 @@ test('the Bastão Jedi: longer than the Taco, the best rebate, and its blade glo
   assert.equal(c.liveSweep.glow, j.glow)
 })
 
-test('flick is every item\'s default; a saved live or replay stays', () => {
+test('flick is every item\'s default but the Bastão Jedi\'s, played once let go; a saved live or replay stays', () => {
   const items = loadTs('lib/pigchicken/items.ts')
-  assert.ok(Object.values(DEFAULT_ITEMS).every(d => d.drawnMode === 'flick'))
+  assert.ok(Object.values(DEFAULT_ITEMS).every(d => d.drawnMode === (d.id === 'lightstaff' ? 'replay' : 'flick')))
   assert.ok(Object.values(DEFAULT_ITEMS).every(d => d.drawnFlickMin === 0.08 && d.drawnFlickMax === 0.5))
   assert.equal(items.itemsOver({ bat: { drawnMode: 'replay' } }).bat.drawnMode, 'replay')
   assert.equal(items.itemsOver({ bat: { drawnMode: 'live' } }).bat.drawnMode, 'live')
@@ -696,10 +696,13 @@ test('a heavier item plays the same flick slower, past the limits too', () => {
   const mid = pointer(0.3, t => ({ x: Math.cos(t * 4) * 120, y: Math.sin(t * 4) * 120 }))
   const play = (samples, d) => swing.pathEnd(swing.sketchPath(samples, 100, false, 0, swing.flickTimes(d).flick))
   const bat = DEFAULT_ITEMS.bat, launcher = DEFAULT_ITEMS.launcher
-  assert.equal(bat.weight, 1); assert.equal(launcher.weight, 0.8)
+  assert.equal(bat.drawnWeight, 1); assert.equal(launcher.drawnWeight, 1.4)
+  // by how heavy the thing is, not by the walking speed it leaves
+  assert.ok(DEFAULT_ITEMS.violin.weight < launcher.weight && DEFAULT_ITEMS.violin.drawnWeight === 1)
+  assert.ok(Object.values(DEFAULT_ITEMS).every(d => d.drawnWeight >= 1 && d.drawnWeight <= 1.5))
   assert.ok(Math.abs(play(mid, bat) - 0.3) < 1e-6)
-  assert.ok(Math.abs(play(mid, launcher) - 0.375) < 1e-6)
-  assert.ok(Math.abs(play(slow, launcher) - 0.625) < 1e-6)
+  assert.ok(Math.abs(play(mid, launcher) - 0.42) < 1e-6)
+  assert.ok(Math.abs(play(slow, launcher) - 0.7) < 1e-6)
 })
 
 test('a flick hits 20% further than the wing goes, by the item\'s own number, and a replayed drawing does not', () => {

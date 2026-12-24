@@ -205,7 +205,7 @@ function drawPathAir(ctx: Ctx, sw: Swing, path: SwingPath) {
   const tr = pathTrail({ t: sw.t, trail: sw.trail, path })
   if (!tr) return
   const R = sw.reach, W = Math.min(sw.trail.width, R * 0.6), n = tr.angles.length - 1
-  // a flick's air stands out over the line of the drawing: stronger, with a thick rim (and a blade of light's glows)
+  // a flick's air stands out over the line of the drawing: stronger, with a thick rim. A blade of light glows in any drawing
   const fade = 1 - tr.fade * tr.fade, bold = !!path.flick
   const alpha = Math.min(1, sw.trail.opacity * (bold ? 1.35 : 1)) * fade
   const pt = (a: number, i: number, inset = 0) => {
@@ -217,7 +217,7 @@ function drawPathAir(ctx: Ctx, sw: Swing, path: SwingPath) {
   for (let i = n; i >= 0; i--) { const p = pt(tr.angles[i], i, W * (0.12 + 0.88 * Math.pow(i / Math.max(1, n), 0.7))); ctx.lineTo(p.x, p.y) }
   ctx.closePath()
   ctx.save()
-  if (bold && sw.glow) { ctx.shadowColor = sw.glow; ctx.shadowBlur = 18 }
+  if (sw.glow) { ctx.shadowColor = sw.glow; ctx.shadowBlur = 18 }
   ctx.globalAlpha = alpha; ctx.fillStyle = sw.trail.color; ctx.fill()
   ctx.beginPath()
   tr.angles.forEach((a, i) => { const p = pt(a, i); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y) })
