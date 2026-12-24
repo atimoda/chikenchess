@@ -29,12 +29,10 @@ import { CAGES_MAX, CAGE_DENY, bringFront, cageCap, cageRoom, cageSouls, cageWor
 import { BILL_FLY, EGGS_MAX, PIKS_PILE_MAX, PIKS_REWARD, addEggs, addPiks, burstBills, cleanEnemyPiks, cleanPiks, enemyDrop, launchBill, newPurse, rewardPiles, stepBillFly, stepPikFlights, stepPurse, tearBag, type BillFly, type EnemyPiks, type PikFlight, type Purse } from './piks'
 import { CONSUMABLE_LIMITS, DEFAULT_ITEMS, INSTRUMENT_GUARD_HP, INSTRUMENT_WEAPON, bowed, hangOf, registersOf, isCage, isInventoryItem, isKey, isMineItem, isGoldEgg, isMoney, isPiks, isStaff, pizzicato, type AccelCurve, type EffectLook, type ItemDef, type ItemId } from './items'
 import { arpGapBeats, arpHolds, arpIndex, arpOnReload, arpWalks, pitchOctave } from './items'
-import { muteStroke, type MuteStroke } from './guitar-mute'
+import { intervalsOf, type Intervals } from './chord-intervals'
 import { factoryTune, tonicNote, tuneSemis } from './vuvuzela'
 import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, groupStep, scaleStep, insertSorted, itemGroup, moveToSlot, wrapSlot, type ItemGroup } from './inventory'
 import type { WeaponSound } from './sfx'
-// the Violão's muted strokes (guitar-mute.ts) as the sounds sfx.ts plays
-const MUTE_SOUNDS: Record<MuteStroke, WeaponSound> = { accent: 'muteAccent', mute: 'muteStroke', ghost: 'muteGhost' }
 import { RACK_ITEM_START, rackRefillLimit, rackRespawnDelay } from './racks'
 import { EnemyEffects } from './enemy-effects'
 import { type FoeChange, glideMirror, isSharedTarget, netIdFor, type NetHit, type NetShot } from './net-world'
@@ -520,7 +518,8 @@ export function createCombat() {
       // sitting at a fixed instrument (no weapon family): a very soft two-note sigh (low velocity, slow fade-in)
       if (d.voice === 'kit') { if (kind === 'equip') out.note('kit', 42, 0, 0.1, 0.2); return }
       if (kind === 'equip') { out.note(d.voice, root, 0, 0.14, 0.12, 0.06); out.note(d.voice, music.walk(root, 2, 'chord'), 0.1, 0.2, 0.1, 0.08) }
-      // (the Violão reloads with strokes on muted strings instead: stepMutes)
+      // (the Violão reloads with one slap on muted strings, as the reload starts: lib/pigchicken/guitar-mute.ts)
+      else if (kind === 'reload' && d.voice === 'guitar') sounds.push({ kind: 'muteSlap', item })
       else if ((kind === 'reloadDone' || kind === 'shell') && d.voice !== 'guitar') out.note(d.voice, music.walk(root, 1, 'chord'), 0, 0.1, 0.35)
       else if (kind === 'dry') out.note('chip', root - 24, 0, 0.05, 0.25)
       else if (kind === 'bounce') out.drum('jingle', 0)
@@ -778,7 +777,7 @@ export function createCombat() {
     if (tonic !== null) return {
       scale: sc, note: () => tonic, slap: () => false, voices: (_m: number) => [] as number[], hang: () => null, pool: () => [tonic],
       cell: () => `tonic${tonic}`, span: (): [number, number] => [0, 1], within: (): [number, number] => [0, 1], walk: (_from: number, _n: number, _set: PitchSet) => tonic,
-      way: (): SlideWay => 'both', inhale: () => false, cluster: (_n: number): number[] | null => null,
+      way: (): SlideWay => 'both', inhale: () => false, cluster: (_n: number): number[] | null => null, voiced: (_n: number, _ints: Intervals, _root: number, _auto: number[]): number[] | null => null,
       ties: (_from: string) => true, across: (): number | null => null, glide: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
       drone: (): number | null => null, mouth: (): Mouth | null => null, toot: (_n: number): number | null => null,
@@ -805,6 +804,8 @@ export function createCombat() {
       inhale: () => sc.inhale(music, q),
       // `n` notes on neighbouring cells (the Gaita's holes on one breath); null: the chord's notes around the aim's
       cluster: (n: number) => sc.cluster(music, q, n),
+      // `n` notes by the item's intervals, `root` first (null: none asked for)
+      voiced: (n: number, ints: Intervals, root: number, auto: number[]) => sc.voiced(music, q, n, ints, root, auto),
       // whether a held note in the cell `from` is tied to this one (the Harpejji and the Violão: only along its string)
       ties: (from: string) => sc.ties(music, q, from),
       // where the aim is across the strings (the Violão's tremolo across a held note's string; null: not this way) and
@@ -841,7 +842,9 @@ export function createCombat() {
   // ---------- Dedilhado (lib/pigchicken/guitar.ts) ----------
   // each player's picked notes still to leave the instrument: the note as it will fly, the seconds until it does (its
   // sound was already scheduled for then) and how far from the aim it goes (its place in the fan)
-  const picks = new Map<string, { b: Bullet; left: number; off: number }[]>()
+  // (chord: the Nota sustentada it belongs to, by its notes in flight, and what starts its sound: held with the rest,
+  // or, when the chord was let go before its turn, plucked and flying off at once)
+  const picks = new Map<string, { b: Bullet; left: number; off: number; chord?: { bullets: Bullet[]; speed: number; play: (held: boolean) => void } }[]>()
   // one frame of them: a note whose time came leaves from where the instrument is now, toward where she aims now
   function stepPicks(dt: number, muzzle: { x: number; y: number }) {
     const list = picks.get(active)
@@ -849,10 +852,15 @@ export function createCombat() {
     for (const p of list) {
       p.left -= dt
       if (p.left > 0) continue
-      const b = p.b, speed = Math.hypot(b.vx, b.vy), a = aimAngle + p.off
+      const b = p.b, on = !!p.chord && sustains.get(active)?.bullets === p.chord.bullets, speed = p.chord && !on ? p.chord.speed : Math.hypot(b.vx, b.vy), a = aimAngle + p.off
       b.x = muzzle.x; b.y = muzzle.y; b.vx = Math.cos(a) * speed; b.vy = Math.sin(a) * speed; b.room = shotRooms.get(active)
+      if (p.chord && b.hold) {
+        b.hold = { on, trail: [b.x, b.y], fade: 0, vx0: b.vx, vy0: b.vy }
+        if (on) p.chord.bullets.push(b)
+        p.chord.play(on)
+      }
       bullets.push(b)
-      if (netOn) netShots.push(shotOf(b))
+      if (netOn && !on) netShots.push(shotOf(b))
       if (b.note) burst(muzzle.x, muzzle.y, 2, b.note.color, 110, 3)
     }
     const left = list.filter(p => p.left > 0)
@@ -927,8 +935,6 @@ export function createCombat() {
   // Respiração circular (lib/pigchicken/didgeridoo.ts): each player's breath in while the note goes on: the one asked
   // for (kind, at: the clock it happens at) and how long the one going on still lasts (t)
   const breaths = new Map<string, { kind: BreathKind | null; at: number; t: number }>()
-  // the Violão reloading, per player: the last sixteenth of the zone's clock its muted strokes went through (stepMutes)
-  const muteSteps = new Map<string, number>()
   // a held note in flight let go: its trail stops and it flies off at `speed`
   function freeNote(b: Bullet, speed: number) {
     if (!b.hold?.on || !bullets.includes(b)) return
@@ -944,6 +950,8 @@ export function createCombat() {
     const s = sustains.get(id)
     if (!s) return
     sustains.delete(id)
+    // (called off: the chord's notes still to leave go with it)
+    if (cancel) { const left = (picks.get(id) ?? []).filter(p => p.chord?.bullets !== s.bullets); if (left.length) picks.set(id, left); else picks.delete(id) }
     // (a breath in asked for goes with the note, unless the next one is tied to it)
     if (!tied) breaths.delete(id)
     for (const v of s.voices) v.held?.stop(cancel ? 0.05 : tied ? LEGATO_FADE : fade)
@@ -2458,17 +2466,6 @@ export function createCombat() {
     if (!h || !d || !arpOnReload(d)) { startReload(); return }
     if (!askBreath(d)) arpTurns.push(h.item)
   }
-  // the Violão reloading: a stroke on muted strings on each sixteenth of the zone's clock the pattern plays
-  // (lib/pigchicken/guitar-mute.ts), for as long as it reloads; the first one sounds at once
-  function stepMutes() {
-    const h = held()
-    if (reloadT <= 0 || !h || items[h.item].voice !== 'guitar') { muteSteps.delete(active); return }
-    const st = Math.floor(music.beat * 4), last = muteSteps.get(active)
-    if (st === last) return
-    muteSteps.set(active, st)
-    const k = muteStroke(st, last === undefined)
-    if (k) sounds.push({ kind: MUTE_SOUNDS[k], item: h.item })
-  }
   function startReload() {
     const h = held(); if (!h) return
     const d = items[h.item]
@@ -2512,6 +2509,10 @@ export function createCombat() {
   // the notes of a chord of n (Notas simultâneas): the Bordão, the scale's own shape (the Gaita's holes, the Violão's
   // and the Harpejji's chords) or stacked on the aim's note (up: the other way round, the Tremolo de rasgueado)
   function chordNotes(d: ItemDef, t: ReturnType<typeof tones>, base: number, n: number, up: boolean) {
+    const own = d.drone ? droneStrum(base, droneNote(music.zone.root, pitchOctave(d)), n) : t.cluster(n) ?? Array.from({ length: n }, (_, i) => t.walk(base, i, 'chord'))
+    // the item's intervals (or her stance's): the aim's note first
+    const voiced = t.voiced(n, intervalsOf(d), base, own)
+    if (voiced) return up ? voiced.reverse() : voiced
     // Bordão: the aim's note and the open strings on the zone's fifth (down: the open strings first)
     if (d.drone) return droneStrum(base, droneNote(music.zone.root, pitchOctave(d)), n, up)
     // the Gaita: neighbouring holes on the same breath
@@ -2790,6 +2791,10 @@ export function createCombat() {
     const pz = pizzicato(d), pzRate = 1 / Math.max(0.02, arpGapBeats(d, runHeld) * music.secondsPerBeat())
     // Dedilhado: the chord's notes one after the other, this many seconds apart (0: strummed, all leaving at once)
     const gap = d.instrument && d.pick > 0 && n > 1 && !sustained && !pz && !d.hitscan ? pickGap(d.pick, music.secondsPerBeat(), runHeld) : 0
+    const delay = gap || d.strum
+    // (several notes: each one flies when it sounds, `wait` after the one before; late: what starts a held one's sound)
+    let wait = 0
+    const late: ((held: boolean) => void)[] = []
     // the Hangdrum's aim between its notes: the hit is a percussive slap (its voice), ringing the nearest note
     const voice: VoiceId = pz ? 'pizz' : d.instrument && tones(d).slap() ? 'hangSlap' : d.voice
     // the Hangdrum scale's ball under the aim (none: another scale, or the gap between them), on any instrument: its
@@ -2811,6 +2816,7 @@ export function createCombat() {
     }
     if (d.instrument) {
       notes = shotNotes(d, pellets, up)
+      if (notes.length > 1 && !d.hitscan) wait = delay
       pipes = n === 1 && !pz && !sustained ? tones(d).voices(notes[0]) : []
       const g = music.toGrid()
       at = !sustained && !roll && d.quantize && quantizeAll && g * 1000 <= d.quantWindow ? g : 0
@@ -2820,9 +2826,15 @@ export function createCombat() {
       }
       const tune = tuneOf(h, d)
       const fade = sustained ? fadeNow(d, tied) : undefined
-      if (sustained) notes.forEach(m => { const bend = tremBend + detuneNow() + tune; voices.push({ base: m, bend, held: out.hold(voice, m + bend, vibOf(d), 0.75 * noteVol(d), tied, fade) }) })
+      if (sustained) notes.forEach((m, i) => {
+        const v: Sustain['voices'][number] = { base: m, bend: tremBend + detuneNow() + tune, held: null }, vol = 0.75 * noteVol(d)
+        const hold = () => { v.held = out.hold(voice, v.base + v.bend, vibOf(d), vol, tied, fade) }
+        voices.push(v)
+        if (i > 0 && wait > 0) late[i] = held => { if (held) hold(); else out.note(voice, v.base + v.bend, 0, d.noteLen, vol, undefined, vibOf(d)) }
+        else hold()
+      })
       else {
-        notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow() + tune, at + i * (gap || d.strum), pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
+        notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow() + tune, at + i * delay, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
         pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
       }
     }
@@ -2837,9 +2849,10 @@ export function createCombat() {
     // (the Vara's pedal: a bigger note, a bigger push)
     const pedal = !!d.instrument && tones(d).pedal()
     // (a picked chord with fewer notes than strings lets out no more than it has, its fan still centred on the aim)
-    const fly = gap > 0 ? Math.min(n, notes.length) : n
+    const fly = wait > 0 ? Math.min(n, notes.length) : n
+    const even = d.instrument && d.noteFan > 0 && n > 1
     for (let i = 0; i < fly; i++) {
-      const u = fly === 1 ? rand(-0.5, 0.5) : i / (fly - 1) - 0.5 + rand(-0.3, 0.3) / fly
+      const u = fly === 1 ? rand(-0.5, 0.5) : (i / (fly - 1) - 0.5) * (even ? (fly - 1) / (n - 1) : 1) + (even ? 0 : rand(-0.3, 0.3) / fly)
       const a = aim.angle + u * spreadDeg * (1 - aim.p) * DEG
       if (i === 0) first = a
       // the note's turn in the chord
@@ -2880,7 +2893,7 @@ export function createCombat() {
       } else {
         if (sustained) b.hold = { on: true, trail: [mx, my], fade: 0, vx0: b.vx, vy0: b.vy }
         // (a picked note after the first leaves when it sounds: stepPicks)
-        if (gap > 0 && turn > 0) { const list = picks.get(active) ?? []; list.push({ b, left: turn * gap, off: a - aimAngle }); picks.set(active, list); continue }
+        if (wait > 0 && turn > 0) { const list = picks.get(active) ?? []; list.push({ b, left: turn * wait, off: a - aimAngle, ...(sustained ? { chord: { bullets: made, speed: d.speed, play: late[turn] } } : {}) }); picks.set(active, list); continue }
         bullets.push(b); made.push(b)
         if (netOn && !sustained) netShots.push(shotOf(b))
         if (i === 0) lead.push(b)
@@ -5537,6 +5550,8 @@ export function createCombat() {
       const d = def()
       // (a chord instrument's cone, the Violão's, is its notes' fan: a note alone goes right where she aims)
       if (d.instrument && d.reticle === 'cone' && (Math.round(d.pellets) <= 1 || arpWalks(d))) return 0
+      // (a chord with its own Afastamento entre as notas: its whole fan)
+      if (d.instrument && d.noteFan > 0 && Math.round(d.pellets) > 1 && !arpWalks(d)) return d.noteFan * (Math.round(d.pellets) - 1)
       let s = d.spreadBase + bloom
       if (!body.grounded) s += d.spreadAir
       else if (Math.abs(body.vx) > 5) s += d.spreadMove
@@ -5741,7 +5756,6 @@ export function createCombat() {
         }
       }
       if (input.reload) reloadKey()
-      stepMutes()
       if (pumpT > 0) { pumpT -= dt; if (pumpT <= 0) sound('pump') }
       // gradual auto reload: while the held item is not being used (and not reloading), every refillTime s a few
       // shots (or blows) come back on their own, up to a full magazine

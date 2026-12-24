@@ -131,7 +131,7 @@ test('the item: a brass instrument on the Didgeridoo scale, with Fôlego, Ligadu
   assert.deepEqual(d.scales, ['didge'])
   assert.equal(d.voice, 'didgeridoo')
   assert.equal(d.sustain, true); assert.equal(d.legato, true); assert.equal(d.circular, true)
-  assert.equal(d.breath, 6); assert.equal(d.slideMax, 0); assert.equal(d.toot, 1)
+  assert.equal(d.breath, 12); assert.equal(d.slideMax, 0); assert.equal(d.toot, 1)
   // only the Didgeridoo breathes this way and has a toot
   for (const id of INSTRUMENT_IDS) if (id !== 'didgeridoo') { assert.equal(DEFAULT_ITEMS[id].circular, false, id); assert.equal(DEFAULT_ITEMS[id].toot, 0, id) }
   // the toot is Correr's, not a stance's number

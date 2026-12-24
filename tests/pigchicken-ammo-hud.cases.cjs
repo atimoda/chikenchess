@@ -105,7 +105,7 @@ test('the Granada never runs out nor reloads; the Pandeiro still has its magazin
 })
 
 // ---------- the space ring of the instruments and the throwing items (lib/pigchicken/note-hud.ts) ----------
-const { noteLook, noteSlot, noteLit, nextNote, rosetteRings, fieldAt, newNoteView, stepNoteView, SPECIAL_CARDS } = loadTs('lib/pigchicken/note-hud.ts')
+const { noteLook, slotsOf, noteSlot, noteLit, nextNote, rosetteRings, fieldAt, newNoteView, stepNoteView, SPECIAL_CARDS } = loadTs('lib/pigchicken/note-hud.ts')
 const { burstsAlone } = loadTs('lib/pigchicken/cards.ts')
 const nframe = (look, owned, ammo, over = {}) => ({ owned, look, ammo, reload: 0, refill: 0, amount: 1, charge: 0, firing: false, color: null, slap: false, aim: 0, spin: 0, cadence: 0, away: [], out: 0, special: null, wake: false, ...over })
 
@@ -117,6 +117,10 @@ test('each instrument class and each throwing item has its own ring; weapons wit
   assert.equal(noteLook('trumpet', DEFAULT_ITEMS.trumpet).group, 3)
   assert.equal(noteLook('guitar', DEFAULT_ITEMS.guitar).group, 5)
   assert.equal(noteLook('keys', DEFAULT_ITEMS.keys).group, 4)
+  // a magazine bigger than the ring: a slot for several notes, one lit while there is a note
+  const gt = noteLook('guitar', DEFAULT_ITEMS.guitar)
+  assert.deepEqual([120, 60, 1, 0].map(a => slotsOf(gt, a, 120)), [60, 30, 1, 0])
+  assert.equal(slotsOf(noteLook('harp', DEFAULT_ITEMS.harp), 7, 24), 7)
   assert.deepEqual(rosetteRings(60).map(r => r[0]), [15, 20, 25])
   assert.equal(noteLook('boomerang', DEFAULT_ITEMS.boomerang).n, 2)
   // the special cards are the deck's own: the ones that burst alone
@@ -125,10 +129,10 @@ test('each instrument class and each throwing item has its own ring; weapons wit
 
 test('the Trompete\'s phrases sit in two side arcs, the Harpa de Lira\'s strings under the reticle', () => {
   const tr = noteLook('trumpet', DEFAULT_ITEMS.trumpet)
-  for (let j = 0; j < 12; j++) assert.ok(Math.cos(noteSlot(tr, j).a) < 0, `slot ${j} on the left`)
-  for (let j = 12; j < 24; j++) assert.ok(Math.cos(noteSlot(tr, j).a) > 0, `slot ${j} on the right`)
+  for (let j = 0; j < 24; j++) assert.ok(Math.cos(noteSlot(tr, j).a) < 0, `slot ${j} on the left`)
+  for (let j = 24; j < 48; j++) assert.ok(Math.cos(noteSlot(tr, j).a) > 0, `slot ${j} on the right`)
   const harp = noteLook('harp', DEFAULT_ITEMS.harp)
-  const first = noteSlot(harp, 0), last = noteSlot(harp, 11)
+  const first = noteSlot(harp, 0), last = noteSlot(harp, 23)
   assert.ok(Math.cos(first.a) < 0 && Math.cos(last.a) > 0 && Math.sin(first.a) > 0 && Math.sin(last.a) > 0)
   // the Hangdrum: the field the aim points at
   assert.equal(fieldAt(-Math.PI / 2), 0); assert.equal(fieldAt(0), 2); assert.equal(fieldAt(Math.PI / 2), 4)

@@ -2,8 +2,8 @@
 // the frets by its reach: with Notas cromáticas a real neck, a semitone a fret; without, walking the zone's scale, from
 // a string to the next the tuning's interval in degrees), Cordas, the tunings, the chord a guitar voices from the fret
 // aimed at, how many notes each stance plays (all at one volume), the Dedilhado of the jump (faster with Correr held),
-// the slide's chord at once, the tuning by item, stance and game event, the note held while Atirar is (its tremolo
-// across the string, the Ligadura along it) and the Slide as a bottleneck.
+// the slide's chord at once, the tuning by item, stance and game event, the note held while Atirar is with Nota
+// sustentada on (its tremolo across the string, the Ligadura along it), the Slide as a bottleneck and the reload's slap.
 // docs/mechanics/patio/guitar.md
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
@@ -290,10 +290,11 @@ test('the item: the Violão scale alone, how many notes each stance plays, all a
   assert.equal(g.volMin, g.volMax, 'the reach picks the fret, not the volume')
   const set = st => Object.fromEntries(g.stances[st].set.map(o => [o.key, o.value]))
   for (const st of ['idle', 'walk', 'run']) assert.deepEqual(set(st), {}, st)
-  for (const st of ['crouch', 'crouchWalk', 'crouchRun']) assert.deepEqual(set(st), { pellets: 2 }, st)
-  assert.deepEqual(set('brood'), { pellets: 3 })
-  for (const st of ['jump', 'fly', 'glide']) assert.deepEqual(set(st), { pellets: 4, pick: 0.25 }, st)
-  assert.deepEqual(set('slide'), { pellets: 4, strum: 0 })
+  // crouched, two notes: a tenth still, a sixth walking, a fifth running; brooding the open triad (fifth and tenth)
+  assert.deepEqual(['crouch', 'crouchWalk', 'crouchRun'].map(set), [{ pellets: 2, int2: 9 }, { pellets: 2, int2: 5 }, { pellets: 2, int2: 4 }])
+  assert.deepEqual(set('brood'), { pellets: 3, int2: 4, int3: 9 })
+  for (const st of ['jump', 'fly', 'glide']) assert.deepEqual(set(st), { pellets: 4, noteFan: 12, pick: 0.25 }, st)
+  assert.deepEqual(set('slide'), { pellets: 4, noteFan: 12, strum: 0 })
   for (const st of S.STANCES) assert.equal(g.stances[st].dyn, 'f', st)
   // Dedilhado and Afinação: every item has them, a stance may change them
   assert.ok(S.STANCE_PARAMS.includes('pick'))
@@ -365,7 +366,8 @@ const AIR = { state: 'jump', grounded: false, vy: -100 }
 test('in the hands: one note standing, two crouched, three brooding, four in the air and sliding, all as loud', () => {
   const { c, shot } = playing()
   const s = scale(), d = DEFAULT_ITEMS.guitar
-  const want = (string, fret, n) => s.cluster(c.music, { ...aim(string, fret), set: d.pitchSet, octave: d.octave, span: d.span, tuning: 0, snap: !(d.chromatic > 0) }, n)
+  const query = (string, fret) => ({ ...aim(string, fret), set: d.pitchSet, octave: d.octave, span: d.span, tuning: 0, snap: !(d.chromatic > 0) })
+  const want = (string, fret, n, ints) => (ints ? s.voiced(c.music, query(string, fret), n, ints) : s.cluster(c.music, query(string, fret), n))
   const notes = out => out.map(o => o.midi)
   const idle = shot({ state: 'idle' }, 1, 2)
   assert.deepEqual(notes(idle), want(1, 2, 1))
@@ -373,10 +375,10 @@ test('in the hands: one note standing, two crouched, three brooding, four in the
   assert.deepEqual(notes(shot({ state: 'walk', vx: 60 }, 2, 0)), want(2, 0, 1))
   assert.deepEqual(notes(shot({ state: 'run', vx: 300 }, 2, 4)), want(2, 4, 1))
   const crouch = shot({ state: 'crouch' }, 1, 2)
-  assert.deepEqual(notes(crouch), want(1, 2, 2))
+  assert.deepEqual(notes(crouch), want(1, 2, 2, [9, 0, 0]))
   assert.equal(shot({ state: 'crouch', vx: 60 }, 1, 2).length, 2)
   const brood = shot({ state: 'brood' }, 1, 2)
-  assert.deepEqual(notes(brood), want(1, 2, 3))
+  assert.deepEqual(notes(brood), want(1, 2, 3, [4, 9, 0]))
   const jump = shot(AIR, 1, 2)
   assert.deepEqual(notes(jump), want(1, 2, 4))
   assert.equal(shot({ state: 'fly', grounded: false, vy: -100 }, 1, 2).length, 4)
@@ -476,16 +478,16 @@ test('Afinação: the item\'s, a stance\'s, and a game event\'s over both', () =
   assert.equal(std.shot({ state: 'idle' }, 0, 0)[0].midi, note(std.c, 0, 0, 0))
 })
 
-test('Nota única: the note rings while Atirar is held, the tremolo across the string goes up and down, a fret on the string is tied', () => {
+test('Nota sustentada on (off by default): the note rings while Atirar is held, the tremolo across the string goes up and down, a fret on the string is tied', () => {
   const d = DEFAULT_ITEMS.guitar
-  assert.equal(d.sustain, true)
+  assert.equal(d.sustain, false, 'its Nota única is plucked, like its other notes')
   assert.equal(d.legato, true)
   assert.equal(d.slideMax, 1, 'up to a semitone')
   assert.equal(d.chromatic, 1)
   assert.equal(d.scaleMarks, true)
   for (const right of [true, false]) {
     const c = createCombat(), held = []
-    c.setItems({ ...DEFAULT_ITEMS, guitar: { ...d, ...QUIET } })
+    c.setItems({ ...DEFAULT_ITEMS, guitar: { ...d, ...QUIET, sustain: true } })
     c.give('guitar')
     c.setMusicOut({
       note() {},
@@ -576,12 +578,8 @@ test('the recorded Violão: every note of the nylon bank, the nearest recording 
   near(N.nylonRing(0), 0.8)
 })
 
-// the reload: strokes on muted strings in rhythm (lib/pigchicken/guitar-mute.ts), Recarregar turning the arpeggiator
-test('the Violão reloads with muted strokes on the zone\'s sixteenths, not with notes; Recarregar turns its arpeggiator', () => {
-  const M = loadTs('lib/pigchicken/guitar-mute.ts')
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, -1].map(s => M.muteStroke(s)), ['accent', null, null, 'ghost', 'mute', null, null, 'ghost', 'accent', 'ghost'])
-  assert.equal(M.muteStroke(1, true), 'ghost', 'the first sixteenth of a reload always sounds')
-  assert.equal(M.muteStroke(4, true), 'mute')
+// the reload: one slap on muted strings as it starts (lib/pigchicken/guitar-mute.ts), Recarregar turning the arpeggiator
+test('the Violão reloads with one slap on muted strings as it starts, not with notes; Recarregar turns its arpeggiator', () => {
   const c = createCombat(), played = []
   c.setItems({ ...DEFAULT_ITEMS, guitar: { ...DEFAULT_ITEMS.guitar, ...QUIET, autoReload: false } })
   c.give('guitar')
@@ -603,20 +601,27 @@ test('the Violão reloads with muted strokes on the zone\'s sixteenths, not with
   c.sounds.length = 0; played.length = 0
   step({ fire: true, firePressed: true }); step()
   assert.ok(c.reloading > 0)
-  // two beats of reload: the pattern's strokes on the sixteenths, a sound each, and no note of the guitar
-  const beats = 2, frames = Math.round(beats * c.music.secondsPerBeat() / 0.016)
-  for (let k = 0; k < frames; k++) step()
-  const strokes = c.sounds.filter(s => s.kind.startsWith('mute'))
-  assert.ok(strokes.length >= 4 && strokes.length <= 6, `strokes: ${strokes.map(s => s.kind)}`)
-  assert.ok(strokes.some(s => s.kind === 'muteAccent') && strokes.some(s => s.kind === 'muteStroke') && strokes.some(s => s.kind === 'muteGhost'))
+  // it reloads a note at a time: one slap as it starts, however many come back
+  const slaps = () => c.sounds.filter(s => s.kind === 'muteSlap').length
+  assert.equal(slaps(), 1, 'at once')
+  for (let k = 0; k < 100; k++) step()
+  assert.ok(c.held.ammo >= 4, `came back: ${c.held.ammo}`)
+  assert.equal(slaps(), 1)
   assert.equal(played.filter(p => p.voice === 'guitar').length, 0, 'no guitar note while it reloads')
-  // reloaded (or stopped): the strokes stop
+  // full again; a shot, and the notes that come back on their own say nothing
   c.held.ammo = DEFAULT_ITEMS.guitar.mag
-  step({ fire: true, firePressed: true })
-  for (let k = 0; k < 10; k++) step()
+  for (let k = 0; k < 30; k++) step()
+  assert.equal(c.reloading, 0)
+  c.held.ammo = 10
   c.sounds.length = 0
-  for (let k = 0; k < frames; k++) step()
-  assert.equal(c.sounds.filter(s => s.kind.startsWith('mute')).length, 0)
+  for (let k = 0; k < 100; k++) step()
+  assert.ok(c.held.ammo > 10)
+  assert.equal(slaps(), 0)
+  // the next reload slaps once more
+  Object.assign(c.held, { ammo: 0, refill: 0 })
+  step({ fire: true, firePressed: true })
+  for (let k = 0; k < 60; k++) step()
+  assert.equal(slaps(), 1)
 })
 
 test('Recarregar still reloads a gun', () => {

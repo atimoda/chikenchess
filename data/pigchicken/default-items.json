@@ -2402,7 +2402,7 @@
     "burst": 3,
     "chargeTime": 0.1,
     "chargeMin": 0.45,
-    "mag": 60,
+    "mag": 120,
     "reloadTime": 0.9,
     "refillTime": 0.5,
     "refillAmount": 1,
@@ -2616,7 +2616,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "sax": {
     "peckPull": 38,
@@ -2624,7 +2625,7 @@
     "burst": 6,
     "chargeTime": 0.1,
     "chargeMin": 0.45,
-    "mag": 32,
+    "mag": 64,
     "reloadTime": 1.4,
     "refillTime": 0.5,
     "refillAmount": 1,
@@ -2838,7 +2839,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "trumpet": {
     "peckPull": 38,
@@ -2846,7 +2848,7 @@
     "burst": 3,
     "chargeTime": 0.1,
     "chargeMin": 0.45,
-    "mag": 24,
+    "mag": 48,
     "reloadTime": 0.2,
     "refillTime": 0.25,
     "refillAmount": 1,
@@ -3060,7 +3062,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "guitar": {
     "peckPull": 38,
@@ -3068,7 +3071,7 @@
     "burst": 5,
     "chargeTime": 0.1,
     "chargeMin": 0.45,
-    "mag": 60,
+    "mag": 120,
     "reloadTime": 0.2,
     "refillTime": 0.55,
     "refillAmount": 4,
@@ -3181,7 +3184,7 @@
     "quantWindow": 60,
     "beatBonus": 1.5,
     "stun": 0,
-    "strum": 0.022,
+    "strum": 0.05,
     "pick": 0,
     "tuning": 0,
     "tremolo": 0.45,
@@ -3208,7 +3211,7 @@
     "hitscan": false,
     "quantize": true,
     "gliss": false,
-    "sustain": true,
+    "sustain": false,
     "fretless": false,
     "meleeInterrupt": true,
     "rebateTok": false,
@@ -3286,7 +3289,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 18
   },
   "violin": {
     "peckPull": 38,
@@ -3294,7 +3298,7 @@
     "burst": 3,
     "chargeTime": 0.1,
     "chargeMin": 0.45,
-    "mag": 4,
+    "mag": 8,
     "reloadTime": 1.2,
     "refillTime": 0.5,
     "refillAmount": 1,
@@ -3514,7 +3518,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "keys": {
     "peckPull": 38,
@@ -3522,7 +3527,7 @@
     "burst": 4,
     "chargeTime": 0.25,
     "chargeMin": 0.45,
-    "mag": 33,
+    "mag": 66,
     "reloadTime": 1.4,
     "refillTime": 0.5,
     "refillAmount": 1,
@@ -3736,7 +3741,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "tambourine": {
     "peckPull": 38,
@@ -3744,7 +3750,7 @@
     "burst": 3,
     "chargeTime": 0.8,
     "chargeMin": 0.5,
-    "mag": 3,
+    "mag": 6,
     "reloadTime": 2.5,
     "refillTime": 0.5,
     "refillAmount": 1,
@@ -3964,7 +3970,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "harp": {
     "peckPull": 38,
@@ -3972,7 +3979,7 @@
     "burst": 3,
     "chargeTime": 0.9,
     "chargeMin": 0.4,
-    "mag": 12,
+    "mag": 24,
     "reloadTime": 1.5,
     "refillTime": 0.5,
     "refillAmount": 1,
@@ -4192,7 +4199,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "hangdrum": {
     "peckPull": 38,
@@ -4200,7 +4208,7 @@
     "burst": 3,
     "chargeTime": 0.1,
     "chargeMin": 0.45,
-    "mag": 40,
+    "mag": 80,
     "reloadTime": 0.9,
     "refillTime": 0.5,
     "refillAmount": 1,
@@ -4410,7 +4418,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "maryjane": {
     "peckPull": 38,
@@ -5704,7 +5713,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "key": {
     "peckPull": 38,
@@ -7189,7 +7199,7 @@
     "burst": 3,
     "chargeTime": 0.1,
     "chargeMin": 0.45,
-    "mag": 12,
+    "mag": 24,
     "reloadTime": 1.1,
     "refillTime": 0.5,
     "refillAmount": 1,
@@ -7399,7 +7409,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "drumkit": {
     "peckPull": 38,
@@ -7617,7 +7628,8 @@
     "hookPull": 1500,
     "hookPullMin": 0.6,
     "hookDamage": 8,
-    "hookTime": 1.5
+    "hookTime": 1.5,
+    "noteFan": 0
   },
   "wing": {
     "peckPull": 38,

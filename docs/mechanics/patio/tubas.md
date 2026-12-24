@@ -20,7 +20,7 @@ Quatro instrumentos novos de Metais. Nenhum tem suporte no Pátio padrão: entra
 | Ligadura | desligada: cada nota tem seu ataque | ligada | ligada |
 | Slide máximo | 1 semitom | 1 semitom | 1 semitom |
 | Vibrato natural | nenhum | 10 cents (banda inglesa), depois de 0,3 s | nenhum |
-| Fôlego | 4 s | 5 s | 3 s |
+| Fôlego | 8 s | 10 s | 6 s |
 | Recuo no ar | 320 (o maior do jogo) | 220 | 280 |
 | Voz | Tuba em Dó: a tuba gravada, mais escura | Tuba em Mi♭: a mesma tuba, filtro aberto | Cimbasso: o trombone baixo gravado |
 | Arte | tuba grande, campana para cima, rotores | a mesma forma menor, pistões | trombone de lado, válvulas embaixo, campana para a frente |
@@ -39,7 +39,7 @@ Quatro instrumentos novos de Metais. Nenhum tem suporte no Pátio padrão: entra
 
 ### Vuvuzela
 
-- **Item** (`vuvuzela`, Metais, ficha da Escopeta: retícula em cone, troca de escala com o som da Escopeta): Nota sustentada no clique numa nota só, soprada num **cone curto e largo** (4 notas por sopro, abertura de 34° a 40°, alcance 420) que **paralisa** quem pega (0,6 s). Ligadura ligada, Slide máximo de meio semitom, Fôlego de 3 s (pente de 16), Recuo no ar 300. Só a Escala primária. Segura pela boca; a asa no meio do cone.
+- **Item** (`vuvuzela`, Metais, ficha da Escopeta: retícula em cone, troca de escala com o som da Escopeta): Nota sustentada no clique numa nota só, soprada num **cone curto e largo** (4 notas por sopro, abertura de 34° a 40°, alcance 420) que **paralisa** quem pega (0,6 s). Ligadura ligada, Slide máximo de meio semitom, Fôlego de 6 s (pente de 32), Recuo no ar 300. Só a Escala primária. Segura pela boca; a asa no meio do cone.
 - **Nota única** (`tonicOnly`, checkbox de todo instrumento em Itens → Música): toda nota é a tônica da zona, a primeira a partir de meia oitava abaixo do centro do registro (Si♭3 numa zona em Si♭ com oitava 0, a nota da vuvuzela de verdade). A mira só diz para onde as notas voam: mexer a mira não começa outra nota, e um sopro toca um som só, por mais notas que voem no cone. O leque da camada Escalas vira uma faixa só, na cor da tônica. Se o registro mudar com a nota segurada (o estado do boneco), a nota recomeça na oitava nova, ligada pela Ligadura.
 - **Desafinação de fábrica** (`outTune`, número de todo instrumento em Itens → Música, 0 a 100 cents; 30 na Vuvuzela, 0 nos outros): cada exemplar do item nasce desafinado até esse tanto, para cima ou para baixo, e fica assim (a fração sorteada na primeira nota fica guardada com o item, `Owned.tune`; mudar o número no painel muda na hora). Várias vuvuzelas juntas batem como num estádio. 0 = afinado.
 - **Dinâmica pelo estado:** nunca abaixo de Mezzo-forte. Chocando, Agachado e Agachado correndo mf; Agachado andando, Planando, Parado e Andando f; Correndo e Pulando ff; Voando e Slide fff com Registro +1 (a oitava de cima, a vuvuzela soprada com força).

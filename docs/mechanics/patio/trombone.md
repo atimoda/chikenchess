@@ -45,7 +45,7 @@ Usa a Nota sustentada ([sustain-note.md](sustain-note.md)): Atirar aperta começ
 | Língua | 12 posições/s | 10 posições/s |
 | Surdina | ligada | desligada |
 | Nota em voo | 12 px, 1000 px/s, dano 16, cadência 6 | 18 px, 800 px/s, dano 20, cadência 5, recuo 280 |
-| Fôlego | 5 s | 4 s |
+| Fôlego | 10 s | 8 s |
 | Golpe | dano 14, alcance 150 | dano 16, alcance 160 |
 | Voz | Trombone (gravado) | Trombone baixo (o banco do Cimbasso, com troca no glissando e surdina) |
 | Rebatida | transpor −2 graus | a mesma |

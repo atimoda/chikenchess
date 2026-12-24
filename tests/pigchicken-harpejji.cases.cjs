@@ -287,12 +287,12 @@ test('in the hands: across the string the note bends up toward the higher string
   assert.equal(p.held.length, 1, 'the same cell: one note')
 })
 
-test('in the hands: every note in every stance; the chord brooding, the fifth crouched', () => {
+test('in the hands: every note in every stance; third and seventh brooding, the sixth crouched', () => {
   // C♯3 (string 6, the second fret) is outside C major pentatonic: it plays itself anyway
-  const tap = (state, vy = 0) => { const p = playing(state, vy); p.step(true, true, 6, 1); return p.held.map(h => h.midi) }
+  const tap = (state, vy = 0) => { const p = playing(state, vy); p.step(true, true, 6, 1); for (let k = 0; k < 10; k++) p.step(true, false, 6, 1); return p.held.map(h => h.midi) }
   for (const [state, vy] of [['idle', 0], ['run', 0], ['jump', 0], ['fly', -50], ['fly', 50]]) assert.deepEqual(tap(state, vy), [49], state)
-  assert.deepEqual(tap('brood').sort((a, b) => a - b), [49, 53, 56], 'brooding: the chord\'s shape from it')
-  assert.deepEqual(tap('crouch').sort((a, b) => a - b), [49, 56], 'crouched: the root and its fifth')
+  assert.deepEqual(tap('brood').sort((a, b) => a - b), [49, 53, 59], 'brooding: its third and seventh')
+  assert.deepEqual(tap('crouch').sort((a, b) => a - b), [49, 58], 'crouched: its sixth')
 })
 
 test('Notas cromáticas on any instrument: off, the Estrela\'s keys outside the scale play the nearest one', () => {

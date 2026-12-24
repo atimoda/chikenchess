@@ -125,7 +125,7 @@ test('the Harmônica as the plan set it: pistol, Gaita, Nota sustentada with the
   assert.equal(VOICE_LABELS.harmonica, 'Harmônica')
   assert.deepEqual(d.scales, ['harmonica'])
   assert.equal(d.instrument && d.sustain && d.legato, true)
-  assert.equal(d.breath, 5)
+  assert.equal(d.breath, 10)
   assert.equal(d.slideMax, 2)
   assert.equal(d.recoilPush, 120)
   assert.equal(d.pivotAt, 'mouth')

@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.39.0',
     date: '24/12/2026',
-    title: 'Golpe a cada flick, aberturas em quatro frases, mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
+    title: 'Golpe a cada flick, aberturas em quatro frases, acordes e mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
     groups: [
       { title: 'Pátio · Golpe', items: [
         'Segurando o clique direito (ou arrastando o dedo ou o botão Punch), cada flick, um movimento mais rápido numa direção, já solta um golpe sem esperar soltar. O golpe repete o trajeto desenhado desde o começo do arraste, ou desde o último flick, e termina na direção do flick. Flick maior, golpe maior.',
@@ -19,6 +19,14 @@ const RECENT = [
         'A mira encolhe enquanto o botão do golpe está apertado e volta ao tamanho normal ao soltar.',
         'O golpe a cada flick também vale no globo.',
         'Nova opção “Aplica um golpe a cada flick do arraste” em Itens → Golpe → Arraste do golpe, agora o padrão dos itens e das mãos vazias. O Bastão Jedi fica em “Repete à risca”, com o rastro brilhando. Com ela aparecem Duração mínima do golpe no flick (0,08 s) e Duração máxima (0,5 s). A lâmina seguindo o arraste e o golpe só ao soltar continuam como opções.',
+      ] },
+      { title: 'Pátio · Acordes e munição dos instrumentos', items: [
+        'Agachando ou chocando, o Violão e o Harpejji tocam intervalos escolhidos, sempre no tom da zona. Violão: décima agachado, sexta agachado andando, quinta agachado correndo, quinta e décima chocando. Harpejji: sexta agachado, terça e sétima chocando.',
+        'As notas tocadas juntas saem afastadas umas das outras, e cada uma voa quando soa, em vez de saírem uma por cima da outra.',
+        'Em Itens → Música e em Dinâmica pelo estado: o intervalo da 2ª, da 3ª e da 4ª nota, o Afastamento entre as notas (ângulo) e o Delay entre as notas.',
+        'Violão: a recarga soa uma vez só, no início, e não mais a cada nota que volta.',
+        'Violão: a Nota única (o quadradinho sozinho no arpejador) é uma nota simples, com o mesmo timbre das outras. A nota contínua continua disponível em Itens → Música → Nota sustentada no clique.',
+        'Todos os instrumentos têm o dobro de notas no pente, e os de sopro, o dobro de fôlego.',
       ] },
       { title: 'Pátio · Mira dos instrumentos', items: [
         'Correção: com o mouse ou o toque na tela, a Flauta, a Flauta tripla, a Vuvuzela, o Oboé, o Clarinete, a Harmônica e o Didgeridoo atiravam sempre ao lado da mira, mais longe dela quanto mais perto do boneco. Agora a nota passa pelo ponto da mira em qualquer altura e distância.',

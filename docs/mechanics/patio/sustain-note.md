@@ -10,7 +10,7 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 
 ## Apertar Atirar
 
-- Começa a nota da célula sob a mira (uma por projétil do item), sem esperar a semicolcheia do No ritmo; no tempo, ganha o bônus de sempre. Gasta uma nota do pente como um tiro (com Fôlego, não gasta: o sopro é gasto enquanto ela soa, abaixo); sem notas ou recarregando, não começa (som de vazio).
+- Começa a nota da célula sob a mira (uma por projétil do item; com Delay entre as notas, cada uma começa na sua vez, [chord-intervals.md](chord-intervals.md)), sem esperar a semicolcheia do No ritmo; no tempo, ganha o bônus de sempre. Gasta uma nota do pente como um tiro (com Fôlego, não gasta: o sopro é gasto enquanto ela soa, abaixo); sem notas ou recarregando, não começa (som de vazio).
 - **Volume:** o Volume pela distância do item, pela distância da mira **no momento em que a nota começa** (perto dela baixo, na borda da escala alto); a mira não muda mais o volume depois. Desde 03/12 (v2.23.0) a dinâmica do estado do boneco multiplica esse volume e acompanha o corpo enquanto a nota soa ([Dinâmica pelo estado](stance-dynamics.md)): pular com a nota segurada faz crescendo.
 - **Voo:** a nota sai da boca do instrumento na direção da mira a 12% da velocidade do item (no Trompete, ~156 px/s) e vai deixando um rastro na cor dela: uma faixa que ondula, fina e apagada na ponta de trás, larga e acesa perto da nota (um ponto a cada 10 px, no máximo 90). Voando assim ela acerta normalmente.
 
@@ -28,12 +28,12 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 
 ## Fôlego (03/12)
 
-- Número **Fôlego** do item (Itens → Música, segundos, de 0 a 20; 0 = desligado; só aparece com a Nota sustentada ligada). Padrões: Trompete 6 s, Trompa 7 s; os outros 0.
+- Número **Fôlego** do item (Itens → Música, segundos, de 0 a 40; 0 = desligado; só aparece com a Nota sustentada ligada). Padrões: Trompete 12 s, Trompa 14 s (24/12: dobrados em todos os sopros, com o pente).
 - Ligado, o pente vira segundos de sopro: começar uma nota não gasta nada; a nota segurada gasta o pente inteiro em Fôlego segundos na dinâmica Mezzo-piano, um quarto a mais por degrau acima (Fortississimo gasta o dobro) e um quarto a menos por degrau abaixo (Pianississimo gasta um quarto). A dinâmica é a do estado do boneco naquele momento ([Dinâmica pelo estado](stance-dynamics.md)); a distância da mira não conta. O anel do pente esvazia junto.
 - Sem ar, a nota é liberada como ao soltar e ela respira: a recarga do item (Recarga, 0,2 s no Trompete e 0,3 s na Trompa), com um som de inspirar no lugar do som de recarga e sem o clique do fim. O som é uma das 5 inspirações gravadas (`'breath'` em `lib/pigchicken/sfx.ts`, `public/samples/chicken-breath-v1`, preparadas por `scripts/prepare-breath-recordings.py`), sorteada sem repetir a anterior e tocada até 80 cents mais aguda ou mais grave, a 0,09 do volume das Armas (24/12: era 0,12; 19/12: era 0,4, alto demais). A recarga enche como uma inspiração (`breathFill` em `sustain-note.ts`): nada nos primeiros 15% do tempo, depois o ar entra rápido e desacelera no fim (curva 1 − (1 − u)^2,5). A barra do pente e o anel da mira seguem essa curva; o pente só fica cheio no fim, como antes. Segurar Atirar não volta a tocar: é preciso apertar de novo. Apertar sem ar também respira, mesmo com “Recarrega sozinho” desligado.
 - Entre as notas o ar volta pela recarga automática gradual do item (no Trompete, 1 a cada 0,25 s sem tocar; na Trompa, 1 a cada 0,35 s); enquanto a nota soa nada volta.
 - Desligado (0), o pente conta notas como antes: uma por nota começada.
-- Na escala Gaita ([harmonica.md](harmonica.md)) a nota puxada segurada devolve o ar na mesma velocidade em que a soprada gasta, até o pente cheio, e começa mesmo sem ar; a soprada gasta como qualquer nota. Harmônica: Fôlego 5 s.
+- Na escala Gaita ([harmonica.md](harmonica.md)) a nota puxada segurada devolve o ar na mesma velocidade em que a soprada gasta, até o pente cheio, e começa mesmo sem ar; a soprada gasta como qualquer nota. Harmônica: Fôlego 10 s.
 - **Respiração circular** (09/12; caixa em Itens → Música, só aparece com Fôlego; padrão só no Didgeridoo, [didgeridoo.md](didgeridoo.md)): sem ar a nota não é solta, ela inspira sozinha na próxima semicolcheia e recupera um terço do pente; Recarregar com a nota soando inspira sem parar a nota (no tempo, o pente inteiro; fora dele, 60%). Durante a inspiração (0,2 s) o som cai a 55% e nada é gasto. O som é o mesmo das inspirações gravadas.
 - **Sopro junto com as notas** (19/12): o ar que as vozes sintetizadas de sopro tocam com cada nota (o chiado das flautas, o sopro da palheta ou do bocal da Trompa, Fagote, Clarinete, Gaita, tubas, Vuvuzela e Didgeridoo) ficou em 30% do que era (`WIND_AIR` em `synth.ts`). As gravações dos sopros (Trompa, Fagote, Oboé, Clarinete, tubas, Gaita, Didgeridoo) não mudam: o ar delas está na própria gravação.
 
@@ -71,13 +71,14 @@ Regra pura em `lib/pigchicken/sustain-note.ts` (`cellReach`, `startForce`, `soft
 
 ## 03/12, v2.23.0: tubas e Vuvuzela
 
-- A Tuba Iberian, a Tuba Elgar, o Cimbasso e a Vuvuzela vêm com a Nota sustentada ligada ([tubas.md](tubas.md)). Ligadura: desligada na Iberian (cada nota com ataque), ligada nas outras três. Slide máximo de 1 semitom nas tubas e de meio na Vuvuzela; Fôlego de 4, 5, 3 e 3 s.
+- A Tuba Iberian, a Tuba Elgar, o Cimbasso e a Vuvuzela vêm com a Nota sustentada ligada ([tubas.md](tubas.md)). Ligadura: desligada na Iberian (cada nota com ataque), ligada nas outras três. Slide máximo de 1 semitom nas tubas e de meio na Vuvuzela; Fôlego de 8, 10, 6 e 6 s.
 - Com **Nota única** (Vuvuzela) a célula é a nota da tônica: mexer a mira nunca começa outra nota; só uma mudança de registro pelo estado do boneco (Voando e Slide, uma oitava acima) começa a nota nova, ligada pela Ligadura. Um sopro com várias notas no cone segura um som só.
 - **Desafinação de fábrica** soma o desvio do exemplar ao som da nota segurada e ao do slide ([tubas.md](tubas.md)).
 
 ## Harpejji e Violão — 09/12, v2.26.0; tremolo atravessando a corda — 19/12, v2.35.0
 
 - Uma escala pode dizer quando a Ligadura vale e dobrar a nota segurada atravessando a corda (`ties` e `across` de `InstrumentScale`; neutros nas outras escalas, onde a nota desliza pelo alcance).
+- O Violão vem com a Nota sustentada desligada desde 24/12 ([guitar.md](guitar.md)); o que segue vale com ela ligada.
 - Nas escalas Harpejji e Violão a Ligadura só emenda notas da **mesma corda** (mudar de traste/degrau); outra corda é um toque novo, com ataque.
 - As duas metades de cada casa (16/12) saíram em 19/12, no Harpejji e no Violão: cada casa é uma nota. Com as Notas cromáticas desligadas, a nota da casa é a da escala da zona mais próxima.
 - **Tremolo (19/12):** com a nota segurada, mover a mira de lado atravessando a corda dobra a nota para cima (na direção da corda mais aguda) ou para baixo (na da mais grave), até o Slide máximo (1 semitom nos dois), com zona morta perto do começo e a dobra inteira um pouco antes da borda do leque (`across` de `InstrumentScale`, `acrossBend` em `lib/pigchicken/guitar.ts`, `Sustain.x0` em `combat.ts`). Substitui o bend só para cima do Harpejji (`sideBend`, `bendWidth`). Os dois vêm com Nota sustentada no clique e Ligadura ligadas. Regras em [guitar.md](guitar.md) e [harpejji.md](harpejji.md).

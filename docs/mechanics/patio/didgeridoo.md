@@ -36,7 +36,7 @@ A mira não escolhe a nota: escolhe o timbre do drone. O alcance escolhe o anel,
 
 Vale para qualquer item com Nota sustentada e Fôlego que tenha **Respiração circular** ligada (Itens → Música; padrão só no Didgeridoo). Regras gerais do Fôlego em [sustain-note.md](sustain-note.md).
 
-- O drone gasta o Fôlego (6 s em Mezzo-piano) como os outros sopros.
+- O drone gasta o Fôlego (12 s em Mezzo-piano) como os outros sopros.
 - **Recarregar** com a nota soando inspira sem parar a nota: por 0,2 s o som cai a 55% e fecha (mais escuro), e nesse tempo nada é gasto. Apertado no tempo (até 0,07 s de uma batida) inspira na hora e devolve o fôlego inteiro, com o aviso "no tempo!". Fora do tempo, inspira na próxima semicolcheia e devolve 60% do pente.
 - **Sem ar** a nota não morre: ela inspira sozinha na próxima semicolcheia e recupera só um terço do pente.
 - Apertar Atirar sem ar também começa a nota (ela inspira em seguida).
@@ -51,7 +51,7 @@ Vale para qualquer item com Nota sustentada e Fôlego que tenha **Respiração c
 
 ### O instrumento
 
-- Família Metais, ficha do Rifle (som de equipar e de troca de escala do Rifle), escala Didgeridoo como única escala, Cadência 8, pente 16, alcance 1100. Nota sustentada no clique, Ligadura e Respiração circular ligadas, Fôlego 6 s, Toot 1, sem vibrato, sem Volume pela distância.
+- Família Metais, ficha do Rifle (som de equipar e de troca de escala do Rifle), escala Didgeridoo como única escala, Cadência 8, pente 32, alcance 1100. Nota sustentada no clique, Ligadura e Respiração circular ligadas, Fôlego 12 s, Toot 1, sem vibrato, sem Volume pela distância.
 - **Golpe:** faz o som do ar e só toca ao rebater uma nota, como nos [demais instrumentos](melee.md).
 - Segura na boca, a asa no meio do tubo. Mira espacial: anel de pontos. Almas: conta como sopro (item e vozes). Não tem suporte no Pátio padrão: entra por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto. Na Sala de armas e instrumentos fica na estante dos metais (migração `202612090001_example_layouts.sql`; [lobbies.md](lobbies.md)).
 - **Som gravado** (Versilian Community Sample Library, VCSL, CC0; detalhes em `public/samples/README.md`): um didgeridoo com o tubo perto de Dó♯2, três sustentações usadas como camadas suave, normal e forte, com loop de cerca de 2 s, mais dois latidos e uma nota curta; 0,21 MB. A gravação é afinada para a tônica da zona. A boca é um filtro sobre a gravação: um pico no harmônico da célula (anel Boca), a voz cantada modulando o volume do drone (anel Voz) e um passa-baixas que fecha na inspiração. O toot é sempre sintetizado. Baixado uma vez, quando o Didgeridoo chega na mão de alguém ou na primeira nota da voz; até lá, a voz sintetizada.
