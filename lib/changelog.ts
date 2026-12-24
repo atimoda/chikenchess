@@ -7,8 +7,14 @@ const RECENT = [
   {
     version: '2.39.0',
     date: '24/12/2026',
-    title: 'Golpe a cada flick, aberturas em quatro frases, mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
+    title: 'Paletas de cores no Pátio, golpe a cada flick, aberturas em quatro frases, mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
     groups: [
+      { title: 'Pátio · Paleta de cores', items: [
+        'Nova categoria Paleta de cores nas Configurações do Pátio: um filtro que redesenha a cena inteira em quatro cores, sem mexer nos botões e painéis. São nove paletas (Índigo, Gravura, Neon, Algodão-doce, Musgo, Abismo, Foto antiga, Noir e Portátil), além de Sem filtro.',
+        'Embaixo da paleta escolhida ficam os ajustes: as quatro cores (Sombras, Cores frias, Cores quentes e Luzes), Intensidade, Contraste, Claridade e Força das cores.',
+        'Ao criar um Pátio ou entrar num que você pode editar, um popup pergunta a paleta, com uma miniatura de cada uma, e a hora do dia. As mudanças aparecem na hora. Para não perguntar mais neste navegador, desmarque “Perguntar ao entrar no Pátio”.',
+        'No Safari, no iPhone e no Firefox as paletas aparecem mais suaves: as sombras e luzes mudam, mas as cores quentes e frias só tingem de leve.',
+      ] },
       { title: 'Pátio · Golpe', items: [
         'Segurando o clique direito (ou arrastando o dedo ou o botão Punch), cada flick, um movimento mais rápido numa direção, já solta um golpe sem esperar soltar. O golpe repete o trajeto desenhado desde o começo do arraste, ou desde o último flick, e termina na direção do flick. Flick maior, golpe maior.',
         'Continuando a segurar, o desenho recomeça dali: a linha mostra só o trecho novo, e o próximo flick golpeia esse trecho. Ao soltar, o que sobrou vira o último golpe.',

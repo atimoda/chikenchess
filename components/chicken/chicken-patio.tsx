@@ -95,6 +95,8 @@ import { LayersPanel, usePatioLayers } from "@/components/pigchicken/layer-eyes"
 import type { PatioLayers } from "@/lib/pigchicken/patio-layers"
 import { MusicZonesLayer } from "@/components/pigchicken/music-zones-layer"
 import { withSceneZone } from "@/lib/pigchicken/sound-zones"
+import { PatioLookDialog } from "@/components/pigchicken/patio-palette"
+import { loadLookAsk } from "@/lib/pigchicken/palette"
 import { PatioSettingsPanel } from "@/components/pigchicken/patio-settings-panel"
 import { Fireflies } from "@/components/pigchicken/fireflies"
 import { WeatherFront, useDaySky } from "@/components/pigchicken/weather-layers"
@@ -139,6 +141,8 @@ const NO_ELEMENTS: LayoutElement[] = []
 const SPAWN_OFFSET = 110
 // the Modo editor turns itself off after this long with no edit to the map
 const EDITOR_IDLE_MS = 5 * 60_000
+// how long after a Pátio opens the permission to edit it may still arrive and ask its palette and hour
+const LOOK_ASK_MS = 10_000
 
 
 // Personagem's values are in three levels (lib/pigchicken/patio-tuning.ts): the version saved in the game, the open
@@ -720,6 +724,25 @@ export function ChickenPatio() {
       setEditorOn(true)
     })
   }
+  // on entering a Pátio one may edit (made now, opened, or through a portal), its palette and its hour are asked
+  // (Configurações do Pátio → Paleta de cores → Perguntar ao entrar). Once per entry; a permission that arrives long
+  // after it (the lobby's owner left, or allowed me) does not interrupt the game
+  const [lookAsk, setLookAsk] = useState(false)
+  const lookEntry = useRef<{ key: string | null; at: number; asked: boolean }>({ key: null, at: 0, asked: false })
+  const mayEditHere = !!patio && access.canEdit && access.lobbyId === (patio.id ?? null)
+  useEffect(() => {
+    if (lookEntry.current.key !== patioKey) { lookEntry.current = { key: patioKey, at: Date.now(), asked: false }; setLookAsk(false) }
+    const entry = lookEntry.current
+    if (!patioKey || !mayEditHere || entry.asked || Date.now() - entry.at > LOOK_ASK_MS) return
+    entry.asked = true
+    if (loadLookAsk()) setLookAsk(true)
+  }, [patioKey, mayEditHere])
+  useEffect(() => {
+    if (!lookAsk) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setLookAsk(false) }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [lookAsk])
   const canRename = !!patio && isAccount && (isDefaultLobby ? isAdmin : patio.name ? isAdmin || patio.creatorId === meId || patio.godparentId === meId : access.canEdit)
   const renameHint = !isAccount ? t("Entre com sua conta para dar nome ao Pátio.") : isDefaultLobby ? t("Só o admin renomeia o Pátio padrão.") : patio?.name ? t("Só o criador ou o padrinho renomeiam este Pátio.") : t("Só quem pode editar este Pátio dá o primeiro nome.")
   const toggleEditor = () => {
@@ -1259,6 +1282,7 @@ export function ChickenPatio() {
           </div>
         </div>
       )}
+      {lookAsk && patio && mayEditHere && <PatioLookDialog settings={patio.layout.settings} onChange={settings => changeLayout({ ...patio.layout, settings })} onClose={() => setLookAsk(false)} />}
       {globeAsk && (
         <>
           {/* a press outside closes it, and is not a shot */}
@@ -1293,7 +1317,7 @@ export function ChickenPatio() {
       <HouseDoors engine={engine} extras={extraEngines} elements={patio?.layout.elements ?? NO_ELEMENTS} screens={screens} editing={editing} />
       <LocalChickens players={others} lead={engine} groundHeight={groundHeight} engines={extraEngines} />
       {mode === "online" && <OnlineChickens own={() => (engine ? [engine, ...others.map(p => extraEngines.current.get(p.id)).filter((e): e is ChickenEngine => !!e)] : [])} groundHeight={groundHeight} onSpeakers={setSpeakers} chicks={chickEngines} netChicks={netChicks} netPlayers={netPlayers} />}
-      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} edgePad={edgePad} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} netPlayers={netPlayers} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} ghostCatalog={patio?.layout.ghosts} ghostSession={ghostSession} trainingSpawns={trainingSpawns} equipRequest={isAdmin ? equipRequest : undefined} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} patioEditing={editing} onMatchMove={matchMove} splitViews={splitViews} splitPlayers={splitPlayers} onSplit={setSplitViewers} />
+      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} edgePad={edgePad} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} netPlayers={netPlayers} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} ghostCatalog={patio?.layout.ghosts} ghostSession={ghostSession} trainingSpawns={trainingSpawns} equipRequest={isAdmin ? equipRequest : undefined} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} palette={patio?.layout.settings?.palette} patioEditing={editing} onMatchMove={matchMove} splitViews={splitViews} splitPlayers={splitPlayers} onSplit={setSplitViewers} />
       {/* the trees in front of her (half see-through) */}
       <RoomCamera.Provider value={split ? "p1" : null}>
         <ParquinhoForeground {...foregroundProps} fgRef={fgRef} />

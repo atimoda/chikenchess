@@ -10,6 +10,7 @@ import { ENEMY_PIKS_MAX, PIKS_REWARD, cleanEnemyPiks, type EnemyPiks } from './p
 import { normalizeSceneEdges, normalizeSceneZones, type SceneEdges, type SceneZones } from './sound-zones'
 import { LAYERS_DEFAULT, normalizePatioLayers, type PatioLayers } from './patio-layers'
 import { normalizeSky, type SkyParams } from './sky'
+import { normalizePalette, type PaletteParams } from './palette'
 import { MOUNTAINS_DEFAULT, normalizeMountains, type MountainParams } from './mountains'
 import { normalizeClouds, type CloudParams } from './clouds'
 import { normalizeForest, type ForestParams } from './forest'
@@ -39,6 +40,7 @@ import { deepDiff, normalizePatioTuning, type PatioTuning } from './patio-tuning
 // fireflies: glowing fireflies drifting across the Pátio and illuminating around them (lib/pigchicken/fireflies.ts); without it, none
 // weather: the day that runs and the natural events, rain, wind, hurricane, lightning (lib/pigchicken/weather.ts); without it, neither
 // aurora: the curtains of light in the sky (lib/pigchicken/aurora.ts); without it, none
+// palette: the colour filter over the whole scene (lib/pigchicken/palette.ts); without it, none (Sem filtro)
 // sceneMusic: false turns off the scenes' own zones (only the map's Zonas sonoras play); missing or true: on
 // mineGrid: the Grade de blocos (lib/pigchicken/mine-grid.ts); without it, or with it off, the Pátio has no grid
 // zoom: how far the camera may zoom here (Configurações do Pátio → Zoom): min, the farthest out (0: the whole Pátio
@@ -49,7 +51,7 @@ import { deepDiff, normalizePatioTuning, type PatioTuning } from './patio-tuning
 // locked: Lock, whoever may not edit the Pátio changes none of its panels (characters, items, scales, camera, layers, volumes)
 // piks: what the enemies and the Campo minado give in Piks here (Configurações do Pátio → Piks); without it, PATIO_PIKS's defaults
 // pvp: Dano entre jogadores, the players' shots, blows and throws hurt the other players (lib/pigchicken/combat.ts); without it, off
-export type PatioSettings = { pvp?: true; screens?: number; height?: number; ground?: number; inventory?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; layers?: PatioLayers; sky?: SkyParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; seagulls?: SeagullParams; fireflies?: FirefliesParams; weather?: WeatherParams; aurora?: AuroraParams; temple?: boolean; sceneMusic?: boolean; mineGrid?: MineGridParams; zoom?: PatioZoom; itemGlow?: ItemGlow; tuning?: PatioTuning; locked?: boolean; piks?: PatioPiks }
+export type PatioSettings = { pvp?: true; screens?: number; height?: number; ground?: number; inventory?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; layers?: PatioLayers; sky?: SkyParams; palette?: PaletteParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; seagulls?: SeagullParams; fireflies?: FirefliesParams; weather?: WeatherParams; aurora?: AuroraParams; temple?: boolean; sceneMusic?: boolean; mineGrid?: MineGridParams; zoom?: PatioZoom; itemGlow?: ItemGlow; tuning?: PatioTuning; locked?: boolean; piks?: PatioPiks }
 
 // how wide a Pátio may be, in scenes: the slider reaches sliderMax and a wider one is typed. The far end is only a
 // guard (the online positions, lib/pigchicken/net-world.ts LIMIT and server/src/protocol.mjs WORLD, reach a little past it)
@@ -90,7 +92,7 @@ export const patioPiks = (settings: PatioSettings | undefined): PatioPiks => set
 
 export function normalizePatioSettings(raw: unknown): PatioSettings | undefined {
   if (!raw || typeof raw !== 'object') return undefined
-  const r = raw as { pvp?: unknown; screens?: unknown; height?: unknown; ground?: unknown; inventory?: unknown; sceneZones?: unknown; sceneEdges?: unknown; layers?: unknown; sky?: unknown; mountains?: unknown; forest?: unknown; skyline?: unknown; clouds?: unknown; snowfall?: unknown; seagulls?: unknown; fireflies?: unknown; weather?: unknown; aurora?: unknown; temple?: unknown; sceneMusic?: unknown; mineGrid?: unknown; zoom?: unknown; itemGlow?: unknown; tuning?: unknown; locked?: unknown }
+  const r = raw as { pvp?: unknown; screens?: unknown; height?: unknown; ground?: unknown; inventory?: unknown; sceneZones?: unknown; sceneEdges?: unknown; layers?: unknown; sky?: unknown; palette?: unknown; mountains?: unknown; forest?: unknown; skyline?: unknown; clouds?: unknown; snowfall?: unknown; seagulls?: unknown; fireflies?: unknown; weather?: unknown; aurora?: unknown; temple?: unknown; sceneMusic?: unknown; mineGrid?: unknown; zoom?: unknown; itemGlow?: unknown; tuning?: unknown; locked?: unknown }
   const out: PatioSettings = {}
   if (typeof r.screens === 'number' && Number.isFinite(r.screens)) out.screens = Math.round(clamp(r.screens, PATIO_SCREENS.min, PATIO_SCREENS.max))
   if (typeof r.height === 'number' && Number.isFinite(r.height)) out.height = Math.max(PATIO_HEIGHT.min, Math.round(r.height))
@@ -105,6 +107,8 @@ export function normalizePatioSettings(raw: unknown): PatioSettings | undefined 
   if (layers) out.layers = layers
   const sky = normalizeSky(r.sky)
   if (sky) out.sky = sky
+  const palette = normalizePalette(r.palette)
+  if (palette) out.palette = palette
   const mountains = normalizeMountains(r.mountains)
     // the sky used to carry an on/off for them (10/11)
     ?? ((r.sky as { mountains?: unknown } | undefined)?.mountains === false ? { ...MOUNTAINS_DEFAULT, show: false } : undefined)
@@ -197,7 +201,7 @@ export const patioFireflies = (settings: PatioSettings | undefined): FirefliesPa
 
 // ---------- the game's defaults for a new empty Pátio (data/pigchicken/default-patio.json → settings) ----------
 // what Configurações do Pátio edits, and so what the file keeps (not the scenes' zones nor the layers)
-export const PATIO_DEFAULT_KEYS = ['screens', 'height', 'ground', 'inventory', 'sceneMusic', 'temple', 'sky', 'mountains', 'forest', 'skyline', 'clouds', 'snowfall', 'seagulls', 'fireflies', 'weather', 'aurora', 'zoom', 'itemGlow', 'pvp', 'piks'] as const
+export const PATIO_DEFAULT_KEYS = ['screens', 'height', 'ground', 'inventory', 'sceneMusic', 'temple', 'sky', 'palette', 'mountains', 'forest', 'skyline', 'clouds', 'snowfall', 'seagulls', 'fireflies', 'weather', 'aurora', 'zoom', 'itemGlow', 'pvp', 'piks'] as const
 
 /** The defaults file's `settings` for a Pátio (what "Salvar no game" writes): `screens` is its width as shown. */
 export function patioSettingsDefaultsFile(settings: PatioSettings | undefined, screens: number): PatioSettings {
@@ -206,6 +210,7 @@ export function patioSettingsDefaultsFile(settings: PatioSettings | undefined, s
   if (s.sceneMusic === false) out.sceneMusic = false
   if (s.temple === false) out.temple = false
   if (s.sky) out.sky = s.sky
+  if (s.palette) out.palette = s.palette
   if (s.mountains) out.mountains = s.mountains
   if (s.forest) out.forest = s.forest
   if (s.skyline) out.skyline = s.skyline

@@ -17,6 +17,8 @@ import { SCENE_W, worldScenes } from "@/lib/pigchicken/world"
 import { DEFAULT_PARQUINHO } from "@/lib/pigchicken/settings"
 import { hourLabel } from "@/lib/pigchicken/sky"
 import { AuroraFields, CloudFields, SeagullFields, SnowfallFields, MountainFields, SkyFields, StarFields } from "./sky-fields"
+import { PaletteFields } from "./patio-palette"
+import { paletteOf } from "@/lib/pigchicken/palette"
 import { ForestFields } from "./forest-fields"
 import { WeatherFields } from "./weather-fields"
 import { SkylineFields } from "./skyline-fields"
@@ -206,6 +208,10 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
             }} className="h-5 w-5 accent-[var(--primary)]" />
           </label>
           </div>
+          {group(msg("Paleta de cores"), <PaletteFields palette={layout.settings?.palette} sky={layout.settings?.sky} onChange={palette => {
+            const { palette: _old, ...rest } = layout.settings ?? {}
+            onChange({ ...layout, settings: palette ? { ...rest, palette } : rest })
+          }} />)}
           {group(msg("Piks"), <div className="grid gap-field px-4 pb-4">
             <PatioRange label={t("Zumbis e aliens que deixam Piks")} min={PATIO_PIKS.chance.min} max={PATIO_PIKS.chance.max} step={PATIO_PIKS.chance.step} value={piks.chance} display={`${piks.chance}%`}
               onChange={chance => setPiks({ chance })} onReset={() => setPiks({ chance: basePiks.chance })}
@@ -272,6 +278,7 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
           <dt>{t("Brilho dos itens")}</dt><dd className="font-bold">{glow.min < glow.amount ? `${glowLabel} · ${units(glow.distance)} u` : glowLabel}</dd>
           <dt>{t("Vagalumes")}</dt><dd className="font-bold">{fireflies.amount ? (fireflies.lightRadius ? `${fireflies.amount} · ${fireflies.lightRadius} ${t("px")}` : String(fireflies.amount)) : t("Desligado")}</dd>
           <dt>{t("Zonas das cenas")}</dt><dd className="font-bold">{patioSceneMusic(layout.settings) ? t("Ligadas") : t("Desligadas")}</dd>
+          <dt>{t("Paleta de cores")}</dt><dd className="font-bold">{t(paletteOf(layout.settings?.palette?.id ?? "")?.label ?? "Sem filtro")}</dd>
           <dt>{t("Céu")}</dt><dd className="font-bold">{layout.settings?.sky ? hourLabel(layout.settings.sky.hour) : t("Clássico")}</dd>
           <dt>{t("Dano entre jogadores")}</dt><dd className="font-bold">{patioPvp(layout.settings) ? t("Ligado") : t("Desligado")}</dd>
           <dt>{t("Fundo da Vila")}</dt><dd className="font-bold">{patioTemple(layout.settings) ? t("Sim") : t("Não")}</dd>
