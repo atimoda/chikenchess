@@ -128,6 +128,9 @@ interface ChessGameProps {
 
 // the height the Pátio's header takes from a match over it (set by components/pigchicken/patio-chess.tsx)
 const EMBED_TOP = "var(--patio-chess-top, 56px)"
+// Campaign opening: pause between the lines, and from the last line to the button
+const INTRO_LINE_DELAY_MS = 1500
+const INTRO_BUTTON_DELAY_MS = 2000
 
 const { BEST_MOVE_MESSAGES, BEST_MOVES_WITH_WORST_SCORES_MESSAGES, OTHER_PIECE_BEST_MESSAGES, OTHER_PIECE_WORST_MESSAGES, WORST_MOVE_MESSAGES, BEST_STREAK_MESSAGES, WORST_STREAK_MESSAGES, BEST_STREAK_6_PLUS_MESSAGES, WORST_STREAK_6_PLUS_MESSAGES, SINGLE_LEGAL_MOVE_MESSAGES } = moveMessages
 
@@ -436,24 +439,19 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   
   // Intro Animation Logic
   useEffect(() => {
-      if (introPhase === 0) {
-          const timer = setInterval(() => {
-              setCurrentIntroLine(prev => {
-                  if (prev < (city.introPhrases?.length || 0)) {
-                      return prev + 1
-                  }
-                  clearInterval(timer)
-                  setShowIntroButton(true)
-                  return prev
-              })
-          }, 1500) // Increased by 50% from 1000ms
-          return () => clearInterval(timer)
-      }
-  }, [introPhase, city.introPhrases])
+      if (introPhase !== 0 || showIntroButton) return
+      // The last phrase is the button: it follows the lines above after a slightly longer pause.
+      const lastLine = (city.introPhrases?.length || 0) - 2
+      const timer = setTimeout(() => {
+          if (currentIntroLine < lastLine) setCurrentIntroLine(currentIntroLine + 1)
+          else setShowIntroButton(true)
+      }, currentIntroLine < lastLine ? INTRO_LINE_DELAY_MS : INTRO_BUTTON_DELAY_MS)
+      return () => clearTimeout(timer)
+  }, [introPhase, city.introPhrases, currentIntroLine, showIntroButton])
 
   const skipIntro = () => {
       if (introPhase === 0) {
-          setCurrentIntroLine(city.introPhrases?.length || 5)
+          setCurrentIntroLine(city.introPhrases?.length || 0)
           setShowIntroButton(true)
       }
   }

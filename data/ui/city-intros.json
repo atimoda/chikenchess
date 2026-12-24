@@ -3,375 +3,321 @@
     "She is an AI.",
     "Can you beat her?",
     "Unlimited mulligans.",
-    "No easy path.",
     "Good luck."
   ],
   "nyc": [
     "Night never sleeps.",
-    "Concrete hums below.",
+    "Under the mirror ball, everyone is light.",
     "Studio 54 waits.",
-    "Keep the groove.",
     "Hold the beat."
   ],
   "chicago": [
-    "Jack the body.",
     "Warehouse doors open.",
-    "The 909 is relentless.",
-    "Late into darkness.",
+    "The 909 beats like a second heart.",
+    "In the dark, every body is rhythm.",
     "Move."
   ],
   "detroit": [
     "Cold steel hums.",
     "Machines remember soul.",
-    "Techno is logic.",
     "The grid waits.",
     "Make your move."
   ],
   "ibiza": [
-    "The sun dissolves.",
-    "Salt and shadow.",
+    "The sun dissolves into the sea.",
+    "Salt stays on the skin.",
     "Mind clears slowly.",
-    "Eyes stay open.",
     "Own the night."
   ],
   "manchester": [
     "Sirens call out.",
     "Acid in the pulse.",
-    "Sweat and static.",
-    "Feel the rush.",
+    "Strangers become one smile.",
     "Rave on."
   ],
   "manchester-1999": [
     "A needle drops.",
     "Brass cuts the break.",
-    "A low pulse waits.",
-    "Every loop answers.",
+    "Every loop remembers another room.",
     "Turn the night."
   ],
   "berlin": [
-    "Concrete and wire.",
-    "Darkness remains.",
+    "The wall is gone, the echo stays.",
     "The bunker vibrates.",
     "Pulse meets bone.",
     "Enter the dark."
   ],
   "tokyo": [
     "Neon through rain.",
-    "Digital precision.",
-    "A calculated glitch.",
-    "Cold calculation.",
+    "Each drop lands on time.",
+    "One glitch, almost human.",
     "Focus."
   ],
   "london": [
-    "Deep bass pressure.",
-    "Breakneck speed.",
-    "Smoke and concrete.",
-    "Keep your balance.",
+    "Deep bass moves the smoke.",
+    "The break outruns the breath.",
+    "At the center of it all, calm.",
     "Face the rush."
   ],
   "saopaulo": [
     "Concrete fever.",
-    "Heat rises fast.",
-    "Hard and heavy.",
-    "No time to pause.",
+    "Morning never finds the door.",
+    "The basement burns without fire.",
     "Survive."
   ],
   "johannesburg": [
     "Bass walks slowly.",
-    "Dust and chords.",
     "Piano meets pavement.",
     "Freedom rises up.",
     "Answer the call."
   ],
   "paris": [
-    "Filtered mirrors.",
+    "The filter opens like a window.",
+    "Light spins on a thousand mirrors.",
     "Not quite romance.",
-    "Sharp clean cuts.",
-    "Late-night polish.",
     "Allez."
   ],
   "goa": [
     "The sun is not up yet.",
     "The bass keeps rolling.",
-    "Every piece is a layer.",
-    "Lose the thread, lose the trance.",
+    "The sand holds the shape of the dance.",
     "Find the peak."
   ],
   "bristol": [
     "It is raining again.",
     "Slow down the break.",
     "Every move leaves a crackle.",
-    "Play it like a film.",
     "Fade to grey."
   ],
   "croydon": [
     "Half the tempo, twice the weight.",
-    "Wait for the drop.",
-    "Feel it in the chest.",
     "Space is part of the riddim.",
+    "The chest hears it before the ear.",
     "Wobble."
   ],
   "durban": [
     "No kick on the one.",
     "The toms do the talking.",
-    "Hear the taxi coming.",
-    "Break the grid.",
+    "A taxi carries the night on its speakers.",
     "Gqom!"
   ],
   "vienna": [
-    "Ancient symmetry.",
-    "Symphony of logic.",
+    "Silence before the baton.",
+    "The strings breathe as one.",
     "Every move a note.",
-    "A silent maestro.",
     "Begin the piece."
   ],
   "buenos-aires-1940": [
     "Embrace in the dark.",
     "A bandoneon sighs.",
-    "Steps turn close.",
     "Longing stays awake.",
     "Follow the step."
   ],
   "dublin-1990": [
-    "A tune passes hand.",
+    "A tune passes from hand to hand.",
     "Fiddle sparks ahead.",
-    "Old steps return.",
-    "Voices raise the roof.",
+    "The floorboards remember the steps.",
     "Answer the bow."
   ],
   "new-orleans-1953": [
     "Blue lamplight bends.",
     "Keys roll like rivers.",
-    "Brass answers back.",
-    "Feet find sorrow.",
+    "Even sorrow comes out dancing.",
     "Hear the beat."
   ],
   "san-diego-1999": [
-    "Chords crack the door.",
-    "Three rough shapes.",
     "Skate wheels rattle.",
-    "A private shout.",
+    "Three chords kick the door open.",
+    "What hurt becomes a chorus.",
     "Sing it loud."
   ],
   "london-1970": [
-    "One piano fills space.",
-    "A plain line opens.",
-    "Quiet verse breathes.",
-    "Voices find unity.",
+    "One piano, an empty room.",
+    "A quiet confession finds its tune.",
+    "Soon everyone knows the words.",
     "Let it rise."
   ],
   "berkeley-2004": [
     "A low note opens.",
-    "Distortion gathers.",
-    "Unease turns to motion.",
-    "Doubt finds sound.",
+    "Distortion gathers like a storm.",
+    "Doubt finds a voice.",
     "Enter the noise."
   ],
   "new-york-1961": [
+    "Four voices under one streetlight.",
     "Bass circles the block.",
-    "Street corner harmonies.",
-    "One shared promise.",
     "Longing turns to song.",
     "Answer the lead."
   ],
   "san-francisco-1993": [
     "Wood remembers road.",
-    "Stories take shape.",
-    "Crowds carry lines.",
+    "Every story finds its stranger.",
     "Wandering voices meet.",
     "Keep the tale."
   ],
   "paris-1945": [
-    "A voice leans close.",
-    "Blue chords wander.",
-    "Confession turns sweet.",
-    "Night opens slowly.",
-    "Let it stray."
+    "Strings start the pompe.",
+    "A violin leans in.",
+    "Fingers outrun the smoke.",
+    "Swing without drums."
   ],
   "columbus-2013": [
     "Small room glows.",
-    "Soft hook travels far.",
-    "Handmade melodies linger.",
+    "A whisper travels further than a shout.",
     "Strangers lean in.",
     "Keep it close."
   ],
   "new-york-1930": [
     "Brass sparks aloft.",
     "Floors answer riffs.",
-    "Solos take flight.",
     "Precision turns wild.",
     "Join the dance."
   ],
   "jacksonville-1974": [
     "Slide draws the highway.",
-    "Guitars trade dirt.",
-    "Rough harmony breathes.",
-    "Open road calls.",
+    "Three guitars race the sunset.",
+    "Home grows small in the mirror.",
     "Take the road."
   ],
   "chicago-1958": [
+    "The Delta came north by train.",
     "Bent wires cry.",
-    "City lights blaze.",
-    "Hard times walking.",
-    "Amps cut through.",
+    "Hard times learn electricity.",
     "Hear the string."
   ],
   "rio-1930": [
     "Surdo shakes the ground.",
-    "Strings slip through.",
     "Tamborim cuts sharp.",
     "Sway becomes cadence.",
     "Join the circle."
   ],
   "rio-1910": [
-    "Flute darts around.",
-    "Seven strings descend.",
-    "Pandeiro whispers fast.",
-    "Notes chase light.",
+    "The flute runs ahead, laughing.",
+    "Seven strings walk down the stairs.",
+    "The pandeiro tells secrets.",
     "Follow the run."
   ],
   "recife-1935": [
     "Brass tears the heat.",
-    "Snare rushes onward.",
     "Umbrellas leap high.",
     "Feet barely land.",
     "Step into fire."
   ],
   "recife-1950": [
-    "Zabumba marks two.",
-    "Triangle cuts dry.",
-    "Bellows sigh deep.",
+    "The zabumba speaks, the triangle answers.",
+    "The bellows sigh for rain.",
     "Dust turns to dance.",
     "Ride the beat."
   ],
   "piracicaba-1940": [
-    "Ten strings resonate.",
-    "Paired voices rise.",
-    "Earth keeps count.",
-    "Rural twilight falls.",
+    "Evening falls over the fields.",
+    "Ten strings light the porch.",
+    "Two voices, a single longing.",
     "Hear the soil."
   ],
   "rio-1960": [
+    "A lamp in the apartment, the sea outside.",
     "Nylon whispers soft.",
-    "Extended chords linger.",
-    "Sea air breathes.",
-    "Quiet voice floats.",
+    "The voice almost doesn't sing.",
     "Hold the breeze."
   ],
   "salvador-1992": [
+    "The cobblestones wake up drumming.",
     "Surdos trade fire.",
-    "Repique leads the cut.",
-    "Horns pierce the square.",
-    "A collective roar.",
+    "A whole people in one refrain.",
     "Join the march."
   ],
   "recife-1975": [
     "Alfaias shake the stone.",
-    "Gonguê strikes iron.",
-    "Tarol rolls tight.",
+    "The gonguê opens the way.",
     "Loas greet the queen.",
     "Hold the crown."
   ],
   "rio-1995": [
-    "Speakers hum with bass.",
-    "808 snaps hard.",
-    "Acid synth cuts.",
-    "The court ignites.",
+    "Stacked speakers touch the sky.",
+    "The 808 is the heart of the hill.",
+    "The whole court sings the hook.",
     "Drop the beat."
   ],
   "new-york-1962": [
     "A music box opens.",
     "Brushes turn in three.",
-    "The piano sings.",
-    "The bass answers back.",
+    "The bass finishes the piano's sentence.",
     "Waltz till midnight."
   ],
   "london-1977": [
-    "Triplets gather weight.",
+    "A thousand lighters wait in the dark.",
     "Piano chords swell.",
-    "Arena roar builds.",
-    "Heavy pulses fall.",
+    "The crowd becomes the choir.",
     "Face the surge."
   ],
   "memphis-1967": [
-    "Organ bleeds slow.",
-    "Patient backbeat hits.",
-    "Horns cry in turn.",
+    "The organ still smells of church.",
+    "The backbeat is in no hurry.",
     "Sorrow turns golden.",
     "Feel the soul."
   ],
   "kingston-1973": [
-    "One-drop clears space.",
-    "Chop hits the offbeat.",
-    "Sub-bass rolls deep.",
-    "Smoke over stone.",
+    "The first beat stays silent.",
+    "The guitar lives in between.",
+    "The bass rolls like a warm tide.",
     "Catch the drop."
   ],
   "leipzig-1723": [
-    "Three ternary pulses.",
+    "Dawn over quiet pastures.",
     "Flute courts violin.",
     "Harpsichord walks light.",
-    "Pastoral light dawns.",
     "Grace the cadence."
   ],
   "vienna-1825": [
-    "Two half-notes drive.",
     "Strings dash ahead.",
     "Timpani commands halt.",
-    "Broad chords descend.",
+    "In the silence, a giant breathes.",
     "Take the stride."
   ],
   "oakland-1959": [
     "Three plus two.",
-    "Piano vamp circles.",
     "A soft tenor leans in.",
     "Asymmetry finds calm.",
     "Ride the five."
   ],
   "cambridge-1973": [
     "Four plus three.",
-    "Bass figure locks.",
-    "Mellotrons swell.",
-    "Uneven steps pound.",
+    "The bass climbs a stair with one step missing.",
+    "Mellotrons open a painted sky.",
     "Count the seven."
   ],
   "istanbul-1970": [
-    "Three then two.",
     "The bağlama plugs in.",
-    "Darbuka answers the drum kit.",
     "Organ over the Bosphorus.",
+    "Two shores, one groove.",
     "Join the spin."
   ],
   "kalamata-1930": [
-    "Long short short.",
     "Handkerchief in hand.",
     "Seven steps unwind.",
-    "Dust rises light.",
+    "The circle opens to the sea.",
     "Lead the line."
   ],
   "santiago-del-estero-1960": [
+    "The bombo is heard for leagues.",
     "Two against three.",
-    "Bombo legüero strikes.",
-    "Violin cuts dirt.",
     "The clearing spins.",
     "Answer the dust."
   ],
   "luanda-1982": [
     "The embrace never lies.",
-    "A slow pulse beckons.",
-    "Steps trace the earth.",
+    "Two hearts settle on one pulse.",
     "Night breathes in silence.",
     "Embrace the cadence."
   ],
   "luanda-1965": [
     "Bamboo rattles the square.",
-    "The circle claims dancers.",
-    "Strings sprint in dust.",
+    "The guitars gossip in the yard.",
     "Laughter answers the drum.",
     "Join the circle."
   ],
   "lagos-1975": [
-    "The Shrine never sleeps.",
     "Two guitars carve air.",
     "Horns strike the night.",
     "No foot turns back.",
@@ -381,202 +327,173 @@
     "Iron castanets awaken spirits.",
     "Resonant hide hums low.",
     "Night unveils seven colors.",
-    "Ancestral voices answer prayer.",
     "Enter the trance."
   ],
   "maputo-1978": [
     "Worn soles catch fire.",
     "Guitars burst the dusk.",
-    "Quick claps lead footsteps.",
     "Pavement turns to dance.",
     "Break the floor."
   ],
   "dakar-1985": [
-    "Curved stick strikes hide.",
     "Talking drums whisper secrets.",
-    "Dusk welcomes the sabar.",
+    "One hand, one stick, one thunder.",
     "Sand rises with rhythm.",
     "Hear the sabar."
   ],
   "luanda-1996": [
     "The concrete shivers below.",
-    "Shattered beats spark fire.",
+    "The street invents its own gravity.",
     "Limbs bend without breaking.",
-    "Pure speed of bone.",
     "Step with fire."
   ],
   "harare-1981": [
     "Iron prongs ring clear.",
-    "Gourd rattles hiss together.",
-    "Sacred polyphony guides struggle.",
+    "Ancestors hum between the notes.",
     "Memory turns into victory.",
     "Awaken the mbira."
   ],
   "kinshasa-1978": [
-    "Wizard guitar sparks flight.",
-    "Sebene sets dance ablaze.",
-    "Dancers spin above ground.",
-    "The voice commands ecstasy.",
+    "The song begins well-behaved.",
+    "Then the guitar leaves the ground.",
+    "No one remembers the chairs.",
     "Dance the sebene."
   ],
   "lagos-1982": [
     "Talking drum speaks truth.",
     "Steel strings glide smooth.",
-    "Praise crowns the gathering.",
-    "Gold dust falls softly.",
+    "Praise falls like gold dust.",
     "Hear the drum."
   ],
   "gaza-1987": [
-    "Rare lake waters beckon.",
+    "The wind carries embers.",
     "Warrior drums answer rock.",
-    "Wind ignites dry ground.",
     "Dance defies the heat.",
     "Strike the ground."
   ],
   "kisumu-1980": [
     "Eight sacred strings sing.",
-    "Ankle bells mark earth.",
-    "Lake waters answer chorus.",
+    "The lake listens, then answers.",
     "Twin guitars weave prayer.",
     "Pluck the lyre."
   ],
   "rio-1984": [
     "The apito calls the bateria.",
-    "Respect the tamborim.",
     "Green and pink, the quadra sings.",
-    "Wait for the paradinha.",
+    "In the paradinha, the heart keeps time.",
     "Esquenta!"
   ],
   "venice-1725": [
     "A ripple catches the bow.",
     "One voice leaves the shore.",
-    "The current answers.",
     "Clouds cross the water.",
-    "Light returns in fragments."
+    "Follow the light."
   ],
   "copenhagen-1869": [
     "A low string begins to glow.",
     "Two hands tell one story.",
     "The horizon turns silver.",
-    "A memory opens in the woodwinds.",
-    "The dark gives way to light."
+    "Cross the dark."
   ],
   "paris-1913": [
     "The earth takes a breath.",
     "A crooked step becomes a dance.",
-    "Stone answers wood.",
     "The circle falls silent.",
-    "Something luminous wakes."
+    "Wake the spring."
   ],
   "santo-amaro-1960": [
     "Plate and knife scrape time.",
     "The viola sings the chula.",
-    "Palmas close the circle.",
     "The roda waits for the answer.",
     "Step into the roda."
   ],
   "campo-grande-1975": [
-    "The accordion breathes in six.",
-    "Two guitars cross the pulse.",
-    "A sapucai cuts the night.",
     "Border rivers carry the tune.",
+    "The accordion breathes in six.",
+    "A sapucai cuts the night.",
     "Take a partner."
   ],
   "jerez-1970": [
     "Count to twelve.",
     "Palms answer the heel.",
-    "The guitar snaps a rasgueo.",
-    "A cry over the compás.",
+    "An old wound learns to sing.",
     "Keep the compás."
   ],
   "havana-1950": [
     "Three strokes, then two.",
-    "The tres starts the guajeo.",
-    "Bongó hammers the martillo.",
+    "A trumpet lights the balcony.",
     "Chorus calls, the sonero answers.",
     "Find the clave."
   ],
   "barranquilla-1960": [
     "The llamador calls off the beat.",
-    "Guacharaca scrapes the dust.",
-    "Clarinet sings over the tambora.",
+    "The gaita carries the river to the sea.",
     "Candles circle in the night.",
     "Join the wheel."
   ],
   "guca-1975": [
     "Nine beats, one limp.",
     "The tapan shakes the hill.",
-    "Trumpets race the helikon.",
-    "Brass for every wedding.",
+    "Brass for every wedding and every farewell.",
     "Raise the horn."
   ],
   "cairo-1960": [
     "Doum, doum, tek.",
-    "The oud speaks first.",
-    "Violins answer the singer.",
+    "One word lasts the whole night.",
     "The riq shivers in gold.",
     "Follow the tabla."
   ],
   "amritsar-1980": [
-    "The dhol swings the field.",
-    "One string, one hook.",
-    "Boliyan fly back and forth.",
     "Harvest dust in the air.",
+    "The dhol swings the field.",
+    "One string, a thousand shoulders.",
     "Shout it back."
   ],
   "ubud-1935": [
     "Two halves, one melody.",
     "Bronze shimmers in waves.",
-    "The kendang gives the sign.",
-    "The great gong closes the cycle.",
+    "Time walks in circles.",
     "Wait for the gong."
   ],
   "lima-1975": [
-    "The cajón speaks low and sharp.",
+    "A wooden box learned to speak.",
     "A jawbone rattles its teeth.",
-    "The chorus answers every line.",
-    "Coast and memory in six.",
+    "What was silenced keeps dancing.",
     "Answer the call."
   ],
   "yirrkala-1960": [
+    "Red earth, salt wind.",
     "Sticks set the count.",
     "The yidaki breathes without end.",
-    "Each line falls to the drone.",
-    "Red earth, salt wind.",
     "Listen first."
   ],
   "papeete-1960": [
     "The conch calls the troupe.",
     "Tō'ere rattle like rain.",
     "The pahu holds the ground.",
-    "The lead drum changes the dance.",
     "Keep up."
   ],
   "honolulu-1935": [
-    "The ipu thumps, then slaps.",
-    "A steel guitar slides in.",
-    "Ukulele swings easy.",
-    "Voices in close harmony.",
+    "The tide sets the tempo.",
+    "The steel guitar bends like a palm tree.",
+    "Voices lean on each other.",
     "Sway with it."
   ],
   "rotorua-1920": [
     "The leader calls.",
-    "One voice answers.",
+    "Many voices answer as one.",
     "Feet strike the ground.",
-    "Hands on chest and thigh.",
     "Stand together."
   ],
   "port-moresby-1970": [
     "One guitar picks the tune.",
     "Bamboo walks the bass.",
-    "Ukuleles strum double time.",
-    "High voices in thirds.",
+    "High voices drift over the harbour.",
     "Sing along."
   ],
   "marseille-1997": [
     "The needle finds an old symphony.",
     "Strings loop under the break.",
-    "The cello will not stop.",
     "A scratch cuts the choir.",
     "Nod and move."
   ]
