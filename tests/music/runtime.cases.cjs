@@ -426,6 +426,92 @@ test('a manual note cancelled during Drive setup cannot recreate its output late
   runtime.dispose()
 })
 
+// Superdough awaits before starting a note and drops it when its start time passed meanwhile.
+const blockedFor = (rig, blocks) => {
+  const submit = rig.runtime.api.webaudioOutput
+  rig.starts = []
+  rig.runtime.api.webaudioOutput = async (hap, deadline, duration, cps, start) => {
+    await Promise.resolve()
+    rig.setTime(rig.now() + (blocks.shift() ?? 0))
+    if (rig.now() > start) return
+    rig.starts.push(start)
+    return submit(hap)
+  }
+}
+
+test('a first click whose render outlasts the lead still sounds once, late', async () => {
+  const rig = await manualRuntime(), { runtime, attacks } = rig
+  runtime.update(state())
+  blockedFor(rig, [.3, .05])
+  runtime.audition('w:e1', 'e1')
+  runtime.releaseAudition()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(attacks.length, 1, 'dropped attacks are submitted again until one is in time')
+  assert.ok(rig.starts[0] > .35)
+  assert.ok(runtime.releaseTimer, 'the tail of a released tap counts from the note that sounded')
+  runtime.dispose()
+})
+
+test('a note connected after its start is cut and sent again, never doubled', async () => {
+  const rig = await manualRuntime(), { runtime, attacks, manualDisconnects } = rig
+  runtime.update(state())
+  const submit = runtime.api.webaudioOutput, late = [.1]
+  runtime.api.webaudioOutput = async hap => { rig.setTime(rig.now() + (late.shift() ?? 0)); return submit(hap) }
+  runtime.audition('w:e1', 'e1')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(attacks.length, 2)
+  assert.equal(manualDisconnects(), 1, 'the late attack is removed before the next one')
+  runtime.dispose()
+})
+
+test('a click on a sample that swells from silence starts at its loud part; its loop does not', async () => {
+  const { runtime, attacks, pattern } = await manualRuntime()
+  const input = state(['Nf3']), piece = input.pieces.find(p => p.id === 'w:g1')
+  const source = { kind: 'sample', bank: 'chicken-psytrance-v1', asset: 'noise-riser', variant: 0, pitched: false }
+  input.instruments = { 'w:g1': { ...model.instrumentFor(piece), source } }
+  loadTs('lib/music/strudel-loader.ts').loadedSamples.add('cc_chicken_psytrance_v1_noise_riser_0_hit')
+  runtime.update(input)
+  const loop = pattern().queryArc(0, 16).find(h => h.value.ccVoice === 'w:g1:loop')
+  assert.equal(loop.value.begin, undefined)
+  runtime.audition('w:g1', 'f3'); await new Promise(resolve => setImmediate(resolve))
+  assert.equal(attacks[0].begin, .6)
+  runtime.dispose()
+})
+
+test('cancelling between tries keeps a dropped note silent', async () => {
+  const rig = await manualRuntime(), { runtime, attacks } = rig
+  runtime.update(state())
+  blockedFor(rig, [.3])
+  runtime.audition('w:e1', 'e1')
+  runtime.endAudition()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(attacks.length, 0)
+  runtime.dispose()
+})
+
+test('a released tap waits for a sample slower than its tail; a new gesture discards it', async () => {
+  const loader = loadTs('lib/music/strudel-loader.ts'), original = loader.ensureSample
+  const finish = []
+  loader.ensureSample = () => new Promise(resolve => { finish.push(resolve) })
+  const { runtime, attacks } = await manualRuntime()
+  const input = state()
+  const source = { kind: 'sample', bank: 'chicken-guitars-v1', asset: 'bass', variant: 0, pitched: true }
+  input.instruments = { 'w:b1': { ...model.instrumentFor(input.pieces.find(p => p.id === 'w:b1')), source } }
+  try {
+    runtime.update(input)
+    runtime.audition('w:b1', 'b1'); runtime.releaseAudition()
+    await new Promise(resolve => setTimeout(resolve, 600))
+    assert.equal(attacks.length, 0)
+    finish.splice(0).forEach(done => done()); await new Promise(resolve => setImmediate(resolve))
+    assert.equal(attacks.length, 1, 'the click sounds as soon as its sample is ready')
+    runtime.endAudition()
+    runtime.audition('w:b1', 'b1'); runtime.releaseAudition(); await Promise.resolve()
+    runtime.audition('w:e1', 'e1'); await new Promise(resolve => setImmediate(resolve))
+    finish.splice(0).forEach(done => done()); await new Promise(resolve => setImmediate(resolve))
+    assert.equal(attacks.length, 2, 'only the latest piece sounds')
+  } finally { runtime.dispose(); loader.ensureSample = original }
+})
+
 async function manualRuntime() {
   const api = await strudel()
   let pattern, time = 0, patternUpdates = 0
@@ -434,9 +520,9 @@ async function manualRuntime() {
   let disconnects = 0
   const runtime = new MusicRuntime(() => {}, error => { throw error })
   runtime.scheduler = { started: true, lastBegin: 0, lastTick: 0, latency: 0, cps: .5, setCps(v) { this.cps = v }, setPattern(v) { pattern = v; patternUpdates++ }, stop() { this.started = false } }
-  runtime.api = { ...api, getAudioContext: () => ({ currentTime: time }), getSuperdoughAudioController: () => ({ nodes, getOrbit: id => nodes[id] ??= { disconnect() { if (id >= 64) disconnects++ }, output: { gain: { setTargetAtTime() {} } } } }), webaudioOutput: async hap => { attacks.push(hap.value) } }
+  runtime.api = { ...api, getAudioContext: () => ({ currentTime: time }), getSuperdoughAudioController: () => ({ nodes, getOrbit: id => nodes[id] ??= { disconnect() { if (id >= 64) disconnects++ }, connectToOutput() {}, output: { gain: { setTargetAtTime() {} } } } }), webaudioOutput: async hap => { attacks.push(hap.value); nodes[hap.value.orbit]?.connectToOutput() } }
   runtime.unlock = async () => {}
-  return { runtime, attacks, pattern: () => pattern, patternUpdates: () => patternUpdates, manualDisconnects: () => disconnects, advance: seconds => { time = seconds; runtime.publishFrame() } }
+  return { runtime, attacks, pattern: () => pattern, patternUpdates: () => patternUpdates, manualDisconnects: () => disconnects, now: () => time, setTime: value => { time = value }, advance: seconds => { time = seconds; runtime.publishFrame() } }
 }
 
 test('simultaneous pulses expire independently and preference changes cancel pending attacks', async () => {

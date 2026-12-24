@@ -21,6 +21,11 @@ import { compileVoice } from './pattern-compiler'
 import { loadLibrary, ensureSample, loadedSamples } from './strudel-loader'
 import type { Strudel, StrudelPattern, MusicSnapshot, MusicPulse, Preview, VoiceSpec } from './runtime-types'
 
+/** Tries to submit one manual note before giving up on a main thread that never frees. */
+const MANUAL_ATTEMPTS = 8
+/** How late, in seconds, a manual note may reach its output and still sound whole. */
+const MANUAL_LATE = .01
+
 /** One owned scheduler, with shared loop effect buses and isolated temporary auditions. */
 export class MusicRuntime {
   private api?: Strudel
@@ -37,7 +42,10 @@ export class MusicRuntime {
   private rampBars = 0
   private state?: MusicSnapshot
   private preview: Preview | null = null
-  private unlockAudition: Preview | null = null
+  // The requested note until it is really sounding: loading, unlocking audio or being resubmitted.
+  private pendingNote: Preview | null = null
+  // The piece was let go: its loop is back and the note only has its short tail left.
+  private released = false
   private voices = new Map<string, VoiceSpec>()
   private ready?: Promise<void>
   private workletsReady?: Promise<void>
@@ -67,6 +75,8 @@ export class MusicRuntime {
   private sampleErrors = new Set<string>()
   private monitorTimer?: ReturnType<typeof setInterval>
   private displayCache = new Map<string, { pattern: StrudelPattern; cycle: number; events: NoteEvent[]; haps: any[] }>()
+  // When the last submitted manual note reached its orbit, if it did (see triggerPreview).
+  private manualConnectedAt?: number
   private manualHit?: { voice: VoiceSpec; value: any; start: number; end: number }
   private releaseTimer?: ReturnType<typeof setTimeout>
   private unsubscribePulsePreference = subscribeSimultaneousPulses(() => this.clearVisuals())
@@ -110,7 +120,6 @@ export class MusicRuntime {
     if (this.pageVisible === visible || this.disposed) return
     this.pageVisible = visible
     if (!visible) {
-      this.unlockAudition = null
       this.endAudition()
       this.scheduler?.stop()
       this.clearVisuals()
@@ -207,7 +216,7 @@ export class MusicRuntime {
 
   private triggerLoop(hap: any, deadline: number, duration: number, cps: number, time: number) {
     const voice = this.voices.get(hap.value.ccVoice)
-    if (!voice || voice.manual || (this.preview?.mode === 'manual' && !this.releaseTimer && this.preview.id === voice.piece.id)) return
+    if (!voice || voice.manual || (this.preview?.mode === 'manual' && !this.released && this.preview.id === voice.piece.id)) return
     // Baixa: loops go out dry, so no reverb send or convolver is built for them.
     const out = this.profile.reverb || !(Number(hap.value.room) > 0) ? hap : hap.withValue((value: any) => ({ ...value, room: 0 }))
     void this.output(out, deadline, duration, cps, time).catch(this.error)
@@ -226,7 +235,8 @@ export class MusicRuntime {
     const now = this.api!.getAudioContext().currentTime
     if (now >= time + duration || now - time > .1) return
     const start = Math.max(time, now + .015)
-    return this.api!.webaudioOutput(hap, deadline + (start - time), duration, cps, start)
+    await this.api!.webaudioOutput(hap, deadline + (start - time), duration, cps, start)
+    return start
   }
 
   update(state: MusicSnapshot) {
@@ -333,7 +343,7 @@ export class MusicRuntime {
   }
 
   audition(id: string, square: Square, mode: Preview['mode'] = 'manual') {
-    if (this.releaseTimer) this.endAudition()
+    if (this.released) this.endAudition()
     if (mode === 'manual' && this.preview && this.preview.mode !== 'manual') this.endAudition()
     if (this.preview?.id === id && this.preview.square === square && this.preview.mode === mode) return
     const crossing = mode === 'manual' && this.preview?.mode === 'manual' && this.preview.id === id && !!this.api && !!this.scheduler
@@ -346,34 +356,41 @@ export class MusicRuntime {
     // the held piece's future loop attacks at output, preserving everyone else's phase.
     if (mode !== 'manual') this.refresh()
     // A short immediate note gives tactile feedback even before the next onset.
-    // Keep only the latest square while unlocking/loading audio. Manual gestures
-    // cancelled before readiness must never produce a delayed note.
-      this.unlockAudition = requested
+    // Only the latest square waits for audio/sample loading. Letting go keeps it
+    // waiting, so a first click always sounds, even late; an explicit cancel or a
+    // new gesture discards it.
+    this.pendingNote = requested
+    const source = this.state?.instruments?.[id]?.source
+    const sampleLoaded = source?.kind !== 'sample' || loadedSamples.has(sampleRegistration(source).sound)
+    if (this.api?.getAudioContext().state === 'running' && sampleLoaded) {
+      void this.triggerPreview(requested).catch(this.error).finally(() => this.settleNote(requested))
+      return
+    }
+    const ready = this.api?.getAudioContext().state === 'running' ? Promise.resolve() : this.unlock(mode !== 'manual')
+    void ready.then(async () => {
       const source = this.state?.instruments?.[id]?.source
-      const sampleLoaded = source?.kind !== 'sample' || loadedSamples.has(sampleRegistration(source).sound)
-      if (this.api?.getAudioContext().state === 'running' && sampleLoaded) {
-        this.unlockAudition = null
-        try { this.triggerPreview(requested) } catch (error) { this.error(error) }
-        return
-      }
-      const ready = this.api?.getAudioContext().state === 'running' ? Promise.resolve() : this.unlock(mode !== 'manual')
-      void ready.then(async () => {
-        const source = this.state?.instruments?.[id]?.source
-        if (source?.kind === 'sample' && this.api && !loadedSamples.has(sampleRegistration(source).sound)) await ensureSample(this.api, source)
-        if (this.disposed) return
-        const currentMatches = this.preview === requested
-        const pendingMatches = this.unlockAudition === requested
-        if (!currentMatches && !pendingMatches) return
-        if (pendingMatches) this.unlockAudition = null
-        this.triggerPreview(requested)
-      }).catch(this.error)
+      if (source?.kind === 'sample' && this.api && !loadedSamples.has(sampleRegistration(source).sound)) await ensureSample(this.api, source)
+      if (this.pendingNote === requested) await this.triggerPreview(requested)
+    }).catch(this.error).finally(() => this.settleNote(requested))
+  }
+
+  /** The note is sounding (or failed): a piece already let go starts its tail only now. */
+  private settleNote(requested: Preview) {
+    if (this.pendingNote !== requested) return
+    this.pendingNote = null
+    if (this.released) this.startTail()
+  }
+
+  private startTail() {
+    this.releaseTimer = setTimeout(() => this.endAudition(), 500)
   }
 
   endAudition() {
     if (this.releaseTimer) clearTimeout(this.releaseTimer)
     this.releaseTimer = undefined
+    this.released = false
     const wasPattern = this.preview && this.preview.mode !== 'manual'
-    this.unlockAudition = null
+    this.pendingNote = null
     this.stopManualHit()
     this.preview = null
     if (wasPattern) this.refresh()
@@ -381,11 +398,12 @@ export class MusicRuntime {
   }
 
   releaseAudition() {
-    if (this.preview?.mode !== 'manual' || this.releaseTimer) return
-    // A tap can end before first-use compilation has submitted its attack.
-    // Keep only the last manual note alive briefly; a new gesture or an
-    // explicit cancel ends it immediately.
-    this.releaseTimer = setTimeout(() => this.endAudition(), 500)
+    if (this.preview?.mode !== 'manual' || this.released) return
+    // A tap can end before its attack was submitted. Keep the last manual note
+    // alive briefly, counting from when it sounds; a new gesture or an explicit
+    // cancel ends it immediately.
+    this.released = true
+    if (!this.pendingNote) this.startTail()
     this.publishFrame()
   }
 
@@ -394,7 +412,7 @@ export class MusicRuntime {
     this.manualHit = undefined
   }
 
-  private triggerPreview(requested: Preview) {
+  private async triggerPreview(requested: Preview) {
     if (!this.api || !this.state || this.disposed || !this.pageVisible) return
     // Build from the requested square as the pointer may already be up by the
     // time the browser grants audio access on the first interaction.
@@ -404,18 +422,43 @@ export class MusicRuntime {
     const hap = pattern.queryArc(0, voice.manual ? 1 : 4).find((h: any) => h.hasOnset())
     if (!hap) return
     const duration = voice.manual ? Math.max(.16, voice.instrument.attack + .2) : .12
-    // A previous manual note's orbit was detached when entering this square.
-    // Reattach the new note to the current mix before submitting its attack, and
-    // only then read the clock: Superdough skips an attack whose start already passed.
-    if (voice.manual) this.connectVoice(voice)
-    const time = this.api.getAudioContext().currentTime + 0.03
-    if (voice.manual) this.manualHit = { voice, value: hap.value, start: time, end: time + duration }
-    void this.output(hap, 0, duration, this.state.bpm / (60 * beatsPerBar(this.state.meter)), time,
-      () => !voice.manual || this.manualHit?.voice === voice).catch(this.error)
-    // Panels re-render synchronously on a monitor change; letting them run before
-    // Superdough resumes from its awaits pushed the attack past its start time.
-    if (voice.manual) this.publishFrame(true)
-    this.scheduleVisual(voice, time, duration)
+    const cps = this.state.bpm / (60 * beatsPerBar(this.state.meter))
+    if (!voice.manual) {
+      const time = this.api.getAudioContext().currentTime + 0.03
+      this.scheduleVisual(voice, time, duration)
+      await this.output(hap, 0, duration, cps, time)
+      return
+    }
+    // Superdough awaits between receiving a note and starting it, and drops the attack
+    // when its start time passed meanwhile. The first click on a piece also selects it,
+    // and that render can hold the main thread longer than the lead: submit it again
+    // until it is in time, with more lead at each try.
+    for (let attempt = 0; attempt < MANUAL_ATTEMPTS; attempt++) {
+      // A previous manual note's orbit was detached when entering this square.
+      // Reattach the new note to the current mix before submitting its attack, and
+      // only then read the clock.
+      this.connectVoice(voice)
+      const time = this.api.getAudioContext().currentTime + Math.min(.2, .03 * 2 ** attempt)
+      const hit = { voice, value: hap.value, start: time, end: time + duration }
+      this.manualHit = hit
+      this.manualConnectedAt = undefined
+      const submitted = this.output(hap, 0, duration, cps, time, () => this.manualHit === hit)
+      // Panels re-render synchronously on a monitor change; letting them run before
+      // Superdough resumes from its awaits pushed the attack past its start time.
+      this.publishFrame(true)
+      const start = await submitted
+      if (this.manualHit !== hit || this.disposed) return
+      const connectedAt: number | undefined = this.manualConnectedAt
+      if (connectedAt !== undefined && start !== undefined) {
+        // Connected well after its start, the envelope of a short hit (a hi-hat) is already over.
+        if (connectedAt - start <= MANUAL_LATE || attempt === MANUAL_ATTEMPTS - 1) {
+          this.scheduleVisual(voice, start, duration)
+          return
+        }
+        // Cut what is left of it, so the next try never doubles the note.
+        this.stopManualHit()
+      }
+    }
   }
 
   private patternFor(voice: VoiceSpec) {
@@ -459,7 +502,7 @@ export class MusicRuntime {
       const tracks: Record<string, TrackFrame> = {}
       const soloIds = this.state.soloIds?.length ? this.state.soloIds : this.state.soloId ? [this.state.soloId] : []
       for (const piece of this.state.pieces) {
-        const manual = this.preview?.mode === 'manual' && !this.releaseTimer && this.preview.id === piece.id
+        const manual = this.preview?.mode === 'manual' && !this.released && this.preview.id === piece.id
         const voice = manual ? this.manualHit?.voice : this.voices.get(`${piece.id}:preview`) ?? this.voices.get(`${piece.id}:loop`)
         const instrument = this.state.instruments?.[piece.id] ?? instrumentFor(piece)
         const source = instrument.source
@@ -566,8 +609,11 @@ export class MusicRuntime {
       this.sharedReverb.attach(orbit)
       this.sharedReverbOrbits.add(orbit)
     }
-    if (voice.manual && orbit.getReverb && !this.preparedManualOrbits.has(orbit)) {
-      this.manualReverbs.attach(orbit, this.api.getAudioContext())
+    if (voice.manual && !this.preparedManualOrbits.has(orbit)) {
+      if (orbit.getReverb) this.manualReverbs.attach(orbit, this.api.getAudioContext())
+      // Superdough reaches the output only for a note it did not drop.
+      const connectToOutput = orbit.connectToOutput.bind(orbit)
+      orbit.connectToOutput = (node: AudioNode) => { this.manualConnectedAt = this.api!.getAudioContext().currentTime; connectToOutput(node) }
       this.preparedManualOrbits.add(orbit)
     }
     if (!this.connectedOrbits.has(voice.orbit) && this.analyser) {
@@ -672,7 +718,7 @@ export class MusicRuntime {
     this.unsubscribeQuality()
     if (this.releaseTimer) clearTimeout(this.releaseTimer)
     this.releaseTimer = undefined
-    this.unlockAudition = null
+    this.pendingNote = null
     this.stopManualHit()
     this.scheduler?.stop()
     if (this.monitorTimer) clearInterval(this.monitorTimer)

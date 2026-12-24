@@ -285,6 +285,12 @@ export interface SampleSource { kind: 'sample'; bank: string; asset: string; var
 export function sampleAsset(source: SampleSource) {
   return SAMPLE_BANKS.find(bank => bank.id === source.bank)?.assets.find(asset => asset.id === source.asset)
 }
+/** Samples that swell from silence: a manual note, too short to get there, starts at this fraction of them. */
+const SWELL_BEGIN: Record<string, number> = {
+  'chicken-psytrance-v1/noise-riser': .6, 'chicken-psytrance-v1/reverse-crash': .75,
+  'chicken-electronic-v1/riser': .6, 'chicken-electronic-v1/reverse-cymbal': .75,
+}
+export const manualBegin = (source: SampleSource) => SWELL_BEGIN[`${source.bank}/${source.asset}`]
 export function sampleSound(source: SampleSource) {
   return `cc_${source.bank.replace(/-/g, '_')}_${source.asset.replace(/-/g, '_')}_${source.variant}_${source.pitched ? 'pitched' : 'hit'}`
 }
