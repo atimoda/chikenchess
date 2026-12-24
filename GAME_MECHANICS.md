@@ -57,6 +57,7 @@
 | Pátio: céu, luz, montanhas, nuvens, gaivotas, neve, vagalumes e fundo | [sky-and-power.md](docs/mechanics/patio/sky-and-power.md) |
 | Pátio: profundidade (parallax), postes, torres, fios, pássaros nos fios e exemplos | [power-lines.md](docs/mechanics/patio/power-lines.md) |
 | Pátio: tempo correndo, chuva (tipos e efeito no som), vento, furacão e raios | [weather.md](docs/mechanics/patio/weather.md) |
+| Pátio: paleta de cores (filtro sobre a cena) e pergunta de paleta e hora ao entrar | [palette.md](docs/mechanics/patio/palette.md) |
 | Pátio: aurora no céu | [aurora.md](docs/mechanics/patio/aurora.md) |
 | Pátio: brilho dos itens no chão | [item-glow.md](docs/mechanics/patio/item-glow.md) |
 | Pátio: mata do fundo (ao longe e perto) | [forest.md](docs/mechanics/patio/forest.md) |

@@ -120,6 +120,8 @@ import { SceneryVisibilityStyles } from "./scenery-region"
 import { graphicsQuality, subscribeQuality } from "@/lib/quality"
 import { matrixVision } from "@/lib/pigchicken/matrix-vision"
 import { MatrixVision } from "@/components/pigchicken/matrix-vision"
+import { PaletteFilter } from "@/components/pigchicken/patio-palette"
+import type { PaletteParams } from "@/lib/pigchicken/palette"
 import { setPlatformWorldOcclusion, setPlatformWorldOffset } from "@/lib/chicken/platform-geometry"
 import { needsTrajectory, patioPixelRatio, trajectoryVisible, zoomedView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { cameraGroups, frameGroup, paneCamera, paneView, type CameraPane, type CameraPlayer, type CameraPoint } from "@/lib/pigchicken/split-camera"
@@ -359,7 +361,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, netPlayers: remotePlayers, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, ghostCatalog, ghostSession = null, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitViews, splitPlayers, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, patioEditing = false, onMatchMove }: { patioEditing?: boolean; splitViews?: SplitViews; splitPlayers?: string[]; onSplit?: (viewers: string[]) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; netPlayers?: React.RefObject<ReadonlyMap<string, NetPlayerMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; ghostCatalog?: GhostCatalog; ghostSession?: GhostSession | null; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, netPlayers: remotePlayers, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, ghostCatalog, ghostSession = null, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitViews, splitPlayers, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, palette, patioEditing = false, onMatchMove }: { palette?: PaletteParams; patioEditing?: boolean; splitViews?: SplitViews; splitPlayers?: string[]; onSplit?: (viewers: string[]) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; netPlayers?: React.RefObject<ReadonlyMap<string, NetPlayerMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; ghostCatalog?: GhostCatalog; ghostSession?: GhostSession | null; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
@@ -426,6 +428,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   // Configurações do Pátio → Brilho dos itens
   const itemGlowRef = useRef(itemGlow)
   itemGlowRef.current = itemGlow
+  // Configurações do Pátio → Paleta de cores
+  const paletteRef = useRef(palette)
+  paletteRef.current = palette
   // what this Pátio gives in Piks (enemies beaten, the Campo minado's titles)
   const piksRef = useRef(piksRewards ?? patioPiks(undefined))
   piksRef.current = piksRewards ?? patioPiks(undefined)
@@ -3011,12 +3016,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       ctx.clearRect(0, 0, stageWidth(), stageHeight())
       drawScene(ctx, main, splitDrawn ? firstPane! : fullPane, splitDrawn ? "p1" : null)
       for (const view of secondaryCanvases) if (view.back) drawScene(view.back, view.camera, view.pane, view.viewer)
-      // with the Visão Matrix showing, the interface goes on its own canvas above it (components/pigchicken/matrix-vision.tsx)
-      const matrixUp = matrixVision.covering(now)
-      const splitHud = splitDrawn || matrixUp ? paneCanvas(splitHudRef.current, fullPane, dpr) : null
+      // with the Visão Matrix or a Paleta de cores over the scene, the interface goes on its own canvas above them
+      // (components/pigchicken/matrix-vision.tsx, patio-palette.tsx)
+      const filterUp = !!paletteRef.current || matrixVision.covering(now)
+      const splitHud = splitDrawn || filterUp ? paneCanvas(splitHudRef.current, fullPane, dpr) : null
       if (splitHudRef.current) {
         splitHudRef.current.style.display = splitHud ? "" : "none"
-        splitHudRef.current.style.zIndex = matrixUp ? "206" : ""
+        splitHudRef.current.style.zIndex = filterUp ? "206" : ""
       }
       const overlay = splitHud ?? ctx
       if (splitHud && zoneBanner > 0 && !musicHere) drawZoneBanner(splitHud, combat.music.zone, zoneBanner)
@@ -3325,6 +3331,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       {/* the layout's NPCs, beside the chicks */}
       <div ref={npcHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
       <canvas ref={wheelCanvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" />
+      {palette && <PaletteFilter palette={palette} className="fixed z-[205]" />}
       <MatrixVision />
       <div ref={hudRef} className="pointer-events-none absolute left-3 z-[120] font-mono text-[11px] text-[#93a79a]" style={{ bottom: groundHeight + 10 }} />
       {/* the inventory bar is drawn on the canvas; this invisible layer sits on top of it: a click or a tap equips the
