@@ -404,3 +404,37 @@ test('an NPC follows the nearest player within its radius of home, else goes bac
   }
   assert.ok(right > 0)
 })
+
+test("an NPC's talk keeps its lines, answers and ways in their limits, and goes line by line", () => {
+  const long = 'a'.repeat(300)
+  const n = N.normalizeNpc({ first: 'b', barks: ['  Oi  ', '', long, 3],
+    lines: [
+      { id: 'a', who: 'npc', text: '  Olá,   tudo bem? ', to: 'zz' },
+      { id: 'b', who: 'player', text: long, to: 'end' },
+      { id: 'a', text: 'pergunta', choices: [{ text: 'Sim', to: 'a' }, { text: 'Não', to: 'end' }, { text: 'x' }, { text: 'y' }, { text: 'z' }] },
+      'nada',
+    ] })
+  assert.equal(n.lines.length, 3)
+  assert.deepEqual(n.lines.map(l => l.id), ['a', 'b', 'l3'])
+  assert.equal(n.lines[0].text, 'Olá, tudo bem?')
+  assert.equal(n.lines[0].to, 'next') // (a way to a line that is not there goes on to the next one)
+  assert.equal(n.lines[1].who, 'player')
+  assert.equal(n.lines[1].text.length, N.NPC_LINE_MAX)
+  assert.equal(n.lines[2].who, 'npc')
+  assert.equal(n.lines[2].choices.length, N.NPC_CHOICES_MAX)
+  assert.equal(n.lines[2].choices[2].to, 'next')
+  assert.equal(n.first, 'b')
+  assert.deepEqual(n.barks, ['Oi', 'a'.repeat(N.NPC_BARK_MAX)])
+  assert.equal(N.normalizeNpc({ first: 'nope', lines: [{ id: 'a', text: 'x' }] }).first, '')
+  // the first talk starts at `first`, the others at the first line; nothing to say: no talk
+  assert.equal(N.npcTalkStart(n, false), 'b')
+  assert.equal(N.npcTalkStart(n, true), 'a')
+  assert.equal(N.npcTalkStart(N.defaultNpc(), false), null)
+  // next, end, a line by its id, an answer
+  assert.equal(N.npcTalkNext(n, 'a'), 'b')
+  assert.equal(N.npcTalkNext(n, 'b'), null)
+  assert.equal(N.npcTalkNext(n, 'l3', 0), 'a')
+  assert.equal(N.npcTalkNext(n, 'l3', 1), null)
+  assert.equal(N.npcTalkNext(n, 'l3', 2), null) // (next after the last line: the end)
+  assert.equal(N.newNpcLineId(n.lines), 'l4')
+})
