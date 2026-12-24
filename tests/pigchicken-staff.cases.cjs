@@ -293,3 +293,81 @@ test('strong combo has its own order, window, timing, reach and persisted settin
   for (const [key, value] of Object.entries(file.bat)) assert.deepEqual(saved[key], value)
   assert.equal(items.itemsOver({}).bat.drawnFollow, true)
 })
+
+// ---------- "Arraste do golpe" of the strong blow ----------
+test('the strong blow has its own Arraste do golpe: replay but on the Passaguá (flick) and the Bastão Jedi (live), saved', () => {
+  const others = Object.values(DEFAULT_ITEMS).filter(d => d.id !== 'passagua' && d.id !== 'lightstaff')
+  assert.ok(others.every(d => d.heavyDrawnMode === 'replay'))
+  assert.equal(DEFAULT_ITEMS.passagua.heavyDrawnMode, 'flick')
+  assert.equal(DEFAULT_ITEMS.lightstaff.heavyDrawnMode, 'live')
+  assert.equal(items.itemsOver({ bat: { heavyDrawnMode: 'live' } }).bat.heavyDrawnMode, 'live')
+  assert.equal(items.itemsOver({ bat: { heavyDrawnMode: 'other' } }).bat.heavyDrawnMode, 'replay')
+  assert.equal(items.itemsDefaultsFile(DEFAULT_ITEMS).passagua.heavyDrawnMode, 'flick', 'Salvar no game keeps it')
+})
+
+test('strong, flick: each piece is a blow with the charge it has, which starts over; letting go after one is no blow', () => {
+  const { c, d } = holding('bat', b => { b.heavyDrawnMode = 'flick' })
+  const piece = () => ({ t: [0, 0.1], a: [0, 1], r: [1, 1], flick: true })
+  step(c, { fire: true, firePressed: true }); run(c, d.heavyCharge, { fire: true })
+  step(c, { fire: true, heavyPath: piece(), heavyOut: true, heavyDrawn: true })
+  const first = c.swing
+  assert.ok(first.heavy && first.charge === 1 && first.size === d.heavySizeMax && first.damage === d.heavyDamage)
+  assert.ok(c.heavyCharging && c.heavyCharge === 0, 'still held, charging again')
+  run(c, 0.5, { fire: true, heavyOut: true, heavyDrawn: true })
+  assert.ok(c.swing === first && first.held, 'the wing stays where the blow ended')
+  assert.ok(c.heavyCharge > 0.2 && c.heavyCharge < 0.6)
+  step(c, { fire: true, heavyPath: piece(), heavyOut: true, heavyDrawn: true })
+  assert.ok(c.swing !== first && c.swing.path.chain && c.swing.charge < 0.6, 'the next one from there, with its own charge')
+  const last = c.swing
+  run(c, 0.2, { fire: true, heavyOut: true, heavyDrawn: true })
+  step(c, { heavyDrawn: true })
+  assert.ok(c.swing === last && !c.heavyCharging, 'no blow of the combo on the release')
+  run(c, 0.6)
+  assert.equal(c.swing, null)
+  // what was left of the drawing comes with the release
+  step(c, { fire: true, firePressed: true }); run(c, 0.1, { fire: true })
+  step(c, { heavyPath: piece(), heavyDrawn: true })
+  assert.ok(c.swing?.heavy && c.swing.path.flick)
+})
+
+test('strong, live: the blade follows the drag with the strong blow\'s numbers, growing with the charge, and hits as it goes', () => {
+  const { c, d } = holding('lightstaff')
+  const near = alien(c, 70)
+  step(c, { fire: true, firePressed: true }); step(c, { fire: true })
+  const go = (s, a) => { for (let t = 0; t < s - 1e-9; t += DT) step(c, { fire: true, heavyDrawn: true, heavyLive: { a: a(t), r: 1 } }) }
+  go(0.3, t => -1.5 + t * 10)
+  const sw = c.swing, reach = sw.reach
+  assert.ok(sw.live.held && sw.heavy && sw.glow === d.glow)
+  assert.equal(near.hp, 500 - d.heavyDamage)
+  assert.ok(c.liveSweep.level > 0, 'its hum follows it')
+  go(1.2, () => 1.5)
+  assert.ok(sw.reach > reach && Math.abs(sw.size - d.heavySizeMax) < 1e-9, 'fully charged, it is at its biggest')
+  step(c, { heavyDrawn: true })
+  assert.ok(c.swing === sw && !sw.live.held, 'let go, it goes back to rest with no other blow')
+  run(c, 0.3)
+  assert.equal(c.swing, null)
+  // with no drag: the strong blow of the combo, as always
+  charge(c, 0.2)
+  assert.ok(c.swing.heavy && !c.swing.path)
+})
+
+test('strong, dragged: a Throw, a Golpe or another item lets the blade go', () => {
+  const { c } = holding('lightstaff')
+  step(c, { fire: true, firePressed: true }); step(c, { fire: true })
+  step(c, { fire: true, heavyLive: { a: 0, r: 1 } })
+  assert.ok(c.swing.live.held)
+  step(c, { fire: true, throwHeld: true, heavyLive: { a: 0.1, r: 1 } })
+  assert.equal(c.heavyCharging, false)
+})
+
+test('the Bastão Jedi hums on a plain blow, deeper on the strong one; the Taco does not', () => {
+  const kinds = c => c.sounds.splice(0).filter(s => /swing/i.test(s.kind)).map(s => `${s.kind}:${s.item}`)
+  const j = holding('lightstaff').c
+  j.sounds.splice(0)
+  step(j, { melee: true }); assert.deepEqual(kinds(j), ['swing:lightstaff'])
+  run(j, 0.6); charge(j, 0.1); assert.deepEqual(kinds(j), ['heavySwing:lightstaff'])
+  const b = holding('bat').c
+  b.sounds.splice(0)
+  step(b, { melee: true }); run(b, 0.6); charge(b, 0.1)
+  assert.deepEqual(kinds(b), ['swing:null', 'swing:null'])
+})

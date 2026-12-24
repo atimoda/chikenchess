@@ -381,7 +381,13 @@ export type Body = { x: number; y: number; face: number; scale: number; grounded
 export type FrameInput = {
   fire: boolean; firePressed: boolean; melee: boolean; throwHeld: boolean; throwReleased: boolean
   // with melee: the Golpe desenhado let go in this frame (the move the wing makes); none: a plain blow of the combo
+  // (with Atirar still held: a flick's piece of the strong blow's drawing, a blow with the charge it has now)
   heavyPath?: SwingPath | null
+  // the strong blow's "Arraste do golpe" while Atirar is held: where the pointer puts the blade (live), whether the
+  // wing stays where the last flick's blow ended, and whether this hold already gave blows (letting go is none then)
+  heavyLive?: { a: number; r: number } | null
+  heavyOut?: boolean
+  heavyDrawn?: boolean
   meleePath?: SwingPath | null
   // the live Golpe desenhado held: where the pointer puts the blade now (angle around the shoulder, share of the reach)
   meleeLive?: { a: number; r: number } | null
@@ -3559,6 +3565,30 @@ export function createCombat() {
     w.setPitch(m - 5 + detuneNow(), 0.22)
     w.stop(0.3)
   }
+  const heavyGrowth = (d: ItemDef, charge: number) => ({ far: 1 + (Math.max(1, d.heavyReachMax) - 1) * charge, size: 1 + (Math.max(1, d.heavySizeMax) - 1) * charge })
+  // Atirar still held on a strong blow being drawn (its "Arraste do golpe"): a flick's piece is a blow with the charge
+  // it has, which starts over; live, the blade comes out and grows as the charge goes on filling
+  function heavyDrag(wing: boolean, d: ItemDef, scale: number, input: FrameInput) {
+    const charge = Math.min(1, heavyT / staffCharge(d))
+    if (swing?.live?.held && swing.heavy) {
+      const { far, size } = heavyGrowth(d, charge)
+      swing.charge = charge; swing.size = size; swing.trail.width = d.heavyTrailWidth * size
+      swing.range = d.heavyRange * far; swing.reach = swing.range + (wing ? 0 : d.length * scale * size)
+      return
+    }
+    if ((!input.heavyPath && !input.heavyLive) || meleeCool > 0 || !canSwing(wing)) return
+    const own = wing ? null : held()
+    if (own && !blowsLeft(own, d)) { if (input.heavyPath) dryBlow(own, d); return }
+    if (input.heavyPath) { melee(wing, scale, charge, input.heavyPath); heavyT = 0 }
+    else liveStart(wing, scale, input.heavyLive!, charge)
+  }
+  // let go: the strong blow with the charge it has, unless its drawing already gave its blows
+  function heavyRelease(wing: boolean, d: ItemDef, scale: number, input: FrameInput) {
+    if ((input.heavyDrawn && !input.heavyPath) || meleeCool > 0 || !canSwing(wing)) return
+    const own = wing ? null : held()
+    if (own && !blowsLeft(own, d)) dryBlow(own, d)
+    else melee(wing, scale, Math.min(1, heavyT / staffCharge(d)), d.drawnFollow || input.heavyPath?.flick ? input.heavyPath : null)
+  }
   function melee(wing: boolean, scale: number, heavy: number | null = null, path: SwingPath | null = null) {
     const d = wing ? bareDef() : def()
     const strong = heavy !== null
@@ -3568,7 +3598,8 @@ export function createCombat() {
       if (own.ammo <= 0 && emptyReloads(d)) startReload()
     }
     // (a live move's air is a sound that follows its speed: liveSweep)
-    if (!path?.live) sound('swing', null)
+    // a blade of light (glow) hums as it moves, deeper and longer in the strong blow
+    if (!path?.live) { if (own && d.glow) sound(strong ? 'heavySwing' : 'swing'); else sound('swing', null) }
     // the Vara's Golpe throws the slide out: a “uá” going down
     if (own && d.instrument && scaleOf(own, d) instanceof SlideScale) thrustWah(d)
     // The trail keeps the scale colour. Only contact with a note makes music.
@@ -3579,7 +3610,7 @@ export function createCombat() {
       color = tone.color(tone.note())
     }
     // the strong blow: its own numbers, and the charge stretches its reach and makes the staff and its air bigger
-    const far = strong ? 1 + (Math.max(1, d.heavyReachMax) - 1) * heavy : 1, size = strong ? 1 + (Math.max(1, d.heavySizeMax) - 1) * heavy : 1
+    const { far, size } = strong ? heavyGrowth(d, heavy) : { far: 1, size: 1 }
     const order = strong ? (d.heavyCombo.length ? d.heavyCombo : [comboBlow(d.heavyKind, d.heavyArc)]) : d.combo.length ? d.combo : DEFAULT_COMBO
     const window = strong ? d.heavyComboWindow : d.comboWindow
     swingCombo = path ? -1 : nextCombo(lastStrong === strong ? swingCombo : -1, swingGap, window, order.length)
@@ -3681,8 +3712,8 @@ export function createCombat() {
   // ---------- the live Golpe desenhado (Aplica golpes seguindo o arraste do clique) ----------
   // held: the blade starts where the pointer is. While it is held, every frame the blade goes after the pointer and
   // its move grows; let go (target null), it goes back to rest like a drawn blow
-  function liveStart(wing: boolean, scale: number, target: { a: number; r: number }) {
-    melee(wing, scale, null, { t: [0], a: [target.a], r: [target.r], live: true })
+  function liveStart(wing: boolean, scale: number, target: { a: number; r: number }, heavy: number | null = null) {
+    melee(wing, scale, heavy, { t: [0], a: [target.a], r: [target.r], live: true })
     if (swing?.path?.live) swing.live = { held: true, rest: 0, dir: 0, from: 0, level: 0, sent: 0, moving: false }
   }
   function liveAdvance(sw: Swing, target: { a: number; r: number } | null, dt: number, origin: { x: number; y: number }) {
@@ -5336,7 +5367,11 @@ export function createCombat() {
           else remoteBlows.push({ pid, ...(a.pt?.[2] ? { path: { t: a.pt[0], a: a.pt[1], r: a.pt[2] }, struck: new Set<string>() } : {}), peck: false, fat: a.ft ?? 0, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
         }
         const at = netBodies.find(b => b.pid === pid)
-        if (at && at.x > view.l - 200 && at.x < view.r + 200 && heard++ < 2) sounds.push({ kind: 'swing', item: null })
+        if (at && at.x > view.l - 200 && at.x < view.r + 200 && heard++ < 2) {
+          // (a blade of light hums; one following a drag comes in pieces, each a plain whoosh)
+          const blade = a.k === 'sw' && !!a.gl && !a.lv
+          sounds.push({ kind: blade && a.h ? 'heavySwing' : 'swing', item: blade ? 'lightstaff' : null })
+        }
       }
     },
     /** the other browsers' violins' beams now (drawn like one's own) */
@@ -5672,9 +5707,10 @@ export function createCombat() {
         swing.t += dt
         if (swing.prev) { swing.prev.t += dt; if (swing.prev.t > swing.prev.life) delete swing.prev }
         // the wing stays where a flick's blow ended while the drag goes on; firing, a Throw or another item lets it go
-        swing.held = !!swing.path?.flick && !!input.meleeOut && !input.fire && !input.throwHeld && (swing.wing ? !held() : held() === swing.item)
+        // (the strong blow's flicks are drawn with Atirar held)
+        swing.held = !!swing.path?.flick && (swing.heavy ? !!input.heavyOut : !!input.meleeOut && !input.fire) && !input.throwHeld && (swing.wing ? !held() : held() === swing.item)
         if (swing.held) holdSwing(swing)
-        if (swing.live?.held) liveAdvance(swing, input.meleeLive ?? null, dt, origin)
+        if (swing.live?.held) liveAdvance(swing, (swing.heavy ? input.heavyLive : input.meleeLive) ?? null, dt, origin)
         if (swing.path) sweepPath(swing, swing.path, origin, t0)
         else {
           if (!swing.hit && swing.t >= swing.hitAt) strike(swing, origin)
@@ -5853,9 +5889,9 @@ export function createCombat() {
         const bd = bareDef()
         if (input.cancelFire || body.state === 'held' || body.state.startsWith('portal')) { heavyItem = null; heavyT = 0 }
         else if (input.firePressed && !heavyCancel && !input.melee && !input.throwHeld) { heavyItem = BARE; heavyT = 0 }
-        else if (heavyItem === BARE && input.fire) { if (meleeCool <= 0) heavyT += dt }
+        else if (heavyItem === BARE && input.fire) { if (meleeCool <= 0) heavyT += dt; heavyDrag(true, bd, body.scale, input) }
         else if (heavyItem === BARE) {
-          if (meleeCool <= 0 && canSwing(true)) melee(true, body.scale, Math.min(1, heavyT / staffCharge(bd)), bd.drawnFollow ? input.heavyPath : null)
+          heavyRelease(true, bd, body.scale, input)
           heavyItem = null; heavyT = 0
         }
       } else if (!h) {
@@ -5891,12 +5927,13 @@ export function createCombat() {
           if (meleeCool <= 0) heavyT += dt
           // the Corrente-gancho: the chain spins in her hand, faster as the charge fills
           if (sd.grapple) spins.set(active, ((spins.get(active) ?? 0) + dt * spinRate(Math.min(1, heavyT / staffCharge(sd)))) % (Math.PI * 2))
+          else if (!sd.returnThrow) heavyDrag(false, sd, body.scale, input)
         }
         else if (heavyItem === h) {
           // one that comes back is thrown instead (the Martelo de Thor); the Corrente-gancho throws its hook
           if (sd.grapple) throwHook(h, sd, opts.throwOrigin ?? origin, Math.min(1, heavyT / staffCharge(sd)), { boxes, groundY })
           else if (sd.returnThrow) launch(h, sd, opts.throwOrigin ?? origin, Math.min(1, heavyT / staffCharge(sd)))
-          else if (meleeCool <= 0 && canSwing(false)) { if (!blowsLeft(h, sd)) dryBlow(h, sd); else melee(false, body.scale, Math.min(1, heavyT / staffCharge(sd)), sd.drawnFollow ? input.heavyPath : null) }
+          else heavyRelease(false, sd, body.scale, input)
           heavyItem = null; heavyT = 0
         }
       } else if (items[h.item].instrument && scaleOf(h, items[h.item]).id === 'drums') {

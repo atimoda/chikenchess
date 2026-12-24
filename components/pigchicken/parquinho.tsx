@@ -680,6 +680,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // the aim when the touch Punch's drawing started: its turns count from there; the turn that takes the finger's
     // direction from the button to that aim (its miniature starts where she aims)
     let strongDrawing: typeof drawing = [], strongFrom = { x: 0, y: 0 }, strongStick = false
+    // the strong blow's own "Arraste do golpe": its flicks waiting, and whether this hold already gave blows
+    const strongFlicks = createFlickDrag()
+    let strongGave = false
     let punchFrom = 0, punchRot = 0
     // her shoulder when the mouse's or the finger's drawing started; the drawing is the touch Punch's (its miniature
     // grows to the blow's reach)
@@ -1773,6 +1776,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // than DRAWN_MIN_SWEEP is a blow of the combo right away, aimed at the clicked point; with the item's
       // point-and-click it also walks her toward that point when it is out of the blow's reach (the blow does not wait)
       let meleePath: SwingPath | null = null, heavyPath: SwingPath | null = null, clickStrike = false
+      let heavyLive: { a: number; r: number } | null = null, heavyOut = false
+      const strongMode = d.heavyDrawnMode
       const chargeFraction = combat.heavyCharge
       const strongReach = d.heavyRange * (1 + chargeFraction * (d.heavyReachMax - 1)) + (combat.held ? d.length * st.scale * (1 + chargeFraction * (d.heavySizeMax - 1)) : 0)
       // live: while it is held the blade follows the pointer (meleeLive, every frame); let go, nothing more comes out
@@ -1820,26 +1825,43 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           drawing.push({ t: now / 1000, a: punchFrom + pd.turn, x: pd.dx * c - pd.dy * s, y: pd.dx * s + pd.dy * c })
         }
         const blocked = p1Seated || wh.open || st.held
-        const canDrawStrong = d.drawnFollow && !blocked && !cancelPecks && !fireBlock &&
+        const playStrong = (samples: typeof drawing, time?: DrawnTime) => {
+          const p = d.drawnFollow ? sketchPath(samples, strongReach, strongStick, d.drawnMinArc, time) : drawnPath(samples, undefined, d.drawnMinArc, time)
+          return p && strongMode === "flick" ? { ...p, flick: true } : p
+        }
+        const canDrawStrong = (d.drawnFollow || strongMode !== "replay") && !blocked && !cancelPecks && !fireBlock &&
           (d.meleeOnly || d.id === "chainBlow" || d.id === "tailBlow" || d.id === "punchBlow") && !d.deck && !d.grapple && !d.returnThrow
-        if (!canDrawStrong || !combat.heavyCharging) strongDrawing = []
+        if (!canDrawStrong || !combat.heavyCharging) { strongDrawing = []; strongGave = false; strongFlicks.clear() }
+        else if (combat.swing?.live?.held && combat.swing.heavy) strongGave = true
         if (canDrawStrong) {
           const stick = act.fire ? touchAim.current : null
           const pointer = screenFire ? screenAt : mouseBtn.fire && mouse ? toStage(mouse) : null
           const addPoint = (p: { x: number; y: number }) => {
             const x = p.x - strongFrom.x, y = p.y - strongFrom.y
-            strongDrawing.push({ t: now / 1000, a: Math.atan2(y, x), x, y })
+            // (the pointer's angle is around where her shoulder is now, as in the quick drawing)
+            strongDrawing.push({ t: now / 1000, a: strongStick ? Math.atan2(y, x) : Math.atan2(p.y - origin.y, p.x - origin.x), x, y })
           }
           if (pointer || stick) {
-            if (!strongDrawing.length) { strongFrom = { x: origin.x, y: origin.y }; strongStick = !pointer }
+            if (!strongDrawing.length) { strongFrom = { x: origin.x, y: origin.y }; strongStick = !pointer; strongGave = false; strongFlicks.start() }
             if (fireStart && mouseBtn.fire) addPoint(toStage(fireStart))
             if (pointer) addPoint(pointer)
             else if (stick) addPoint({ x: strongFrom.x + stick.x * stick.mag * 100, y: strongFrom.y + stick.y * stick.mag * 100 })
           } else if (strongDrawing.length && !act.fire) {
             if (fireEnd) addPoint(toStage(fireEnd))
             else if (screenAt) addPoint(screenAt)
-            heavyPath = sketchPath(strongDrawing, strongReach, strongStick, d.drawnMinArc)
+            // (after a flick, what is left since the last one waits in line; the blade that followed the drag just goes back)
+            if (strongMode === "flick" && strongGave) strongFlicks.finish(strongDrawing, flickTime.rest)
+            else if (!strongGave) heavyPath = playStrong(strongDrawing, strongMode === "flick" ? flickTime.rest : undefined)
             strongDrawing = []
+          }
+          if (combat.heavyCharging && strongDrawing.length > 1) {
+            if (strongMode === "live") heavyLive = liveTarget(strongDrawing, strongReach, strongStick, d.drawnFollow)
+            else if (strongMode === "flick") { strongFlicks.hold(strongDrawing, flickTime.flick); strongGave = strongFlicks.gave }
+          }
+          if (strongMode === "flick") {
+            heavyOut = strongFlicks.out(strongDrawing.length > 0)
+            const next = heavyPath ? null : strongFlicks.next(combat.drawnReady)
+            if (next) heavyPath = playStrong(next.samples, next.time)
           }
         }
         fireStart = null; fireEnd = null
@@ -1897,7 +1919,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // ---------- combat (world coordinates) ----------
       if (fireBlock && !act.fire) fireBlock = false
       prevFire = act.fire
-      const fire = !wh.open && !fireBlock && (act.fire || mouseBtn.fire || screenFire || fingers.length > 0 || (!!autoAt && now < autoUntil)), melee = !wh.open && (act.melee || clickStrike || !!meleePath)
+      const fire = !wh.open && !fireBlock && (act.fire || mouseBtn.fire || screenFire || fingers.length > 0 || (!!autoAt && now < autoUntil) || strongFlicks.out(false)), melee = !wh.open && (act.melee || clickStrike || !!meleePath)
       // Próximo item / Item anterior and the group switches repeat while held (Controles → Inventário)
       let pick = quickSwitchStep(act, prev, engine.isShiftHeld(), quickSwitch, dt, controls.inventory.repeatDelay, controls.inventory.repeatInterval)
       const groupPick = groupSwitchStep(act, prev, groupSwitch, dt, controls.inventory.repeatDelay, controls.inventory.repeatInterval)
@@ -1909,7 +1931,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const input = {
         deselect: act.deselectItem && !prev.deselectItem,
         cancelFire: cancelPecks || wh.open || fireBlock || document.hidden || st.held || st.state.startsWith('portal'),
-        fire, firePressed: fire && !prev.fire, melee: melee && !prev.melee, meleePath, meleeLive, meleeOut, heavyPath,
+        fire, firePressed: fire && !prev.fire, melee: melee && !prev.melee, meleePath, meleeLive, meleeOut, heavyPath, heavyLive, heavyOut, heavyDrawn: strongGave,
         throwHeld: throwDown && !wh.open, throwReleased: !throwDown && !!prev.throw && !wh.open,
         reload: (() => {
           const menuReload = padButtons.has("Pad:b9")
@@ -2846,7 +2868,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         // (flick, only the piece since the last flick's blow)
         const flicking = d.drawnMode === "flick", drawn = flicking ? flicks.rest(drawing) : drawing
         if (seePrimary && drawn.length > 1 && d.drawnMode !== "live") drawDrawing(ctx, origin, drawn, combat.drawnReach(st.scale), d.drawnSimple, drawGrow, d.drawnFollow, d.drawnMinArc, flicking)
-        else if (seePrimary && strongDrawing.length > 1) drawDrawing(ctx, origin, strongDrawing, strongReach, d.drawnSimple, strongStick, true, d.drawnMinArc)
+        else if (seePrimary && strongDrawing.length > 1 && strongMode !== "live") {
+          const flicked = strongMode === "flick", line = flicked ? strongFlicks.rest(strongDrawing) : strongDrawing
+          if (line.length > 1) drawDrawing(ctx, origin, line, strongReach, d.drawnSimple, strongStick, d.drawnFollow, d.drawnMinArc, flicked)
+        }
         const muzzle = muzzleAt(ang)
         // Keep the delayed reticle on the cursor's radius around the grip, not a
         // distance measured from a muzzle that is still pointing the other way.
