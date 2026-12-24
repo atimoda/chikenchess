@@ -649,3 +649,38 @@ test('the sky\'s fade into its far colour sits 2400 above the gradient by defaul
   const tall = S.skyGradient(look, -8270, -200, 870, -6670)
   assert.ok(tall.includes(`${look.space} ${-6670 + 8270}px`))
 })
+
+test('Torre como plataforma is a tower\'s own option, off by default, kept apart from the line', () => {
+  assert.equal(P.normalizePower('tower', {}).climb, undefined)
+  assert.equal(P.normalizePower('tower', { climb: true }).climb, true)
+  assert.equal(P.normalizePower('tower', { climb: 1 }).climb, undefined)
+  assert.equal(P.normalizePower('pole', { climb: true }).climb, undefined)
+  const tower = (id, x) => ({ id, kind: 'tower', x, y: 0, w: 380, h: 920, params: { power: P.normalizePower('tower', {}) } })
+  const a = tower('a', 0), b = tower('b', 900)
+  const out = P.spreadPower([a, b], a, { ...a, params: { power: { ...a.params.power, climb: true } } })
+  assert.deepEqual(out.map(e => !!e.params.power.climb), [true, false])
+})
+
+test('a tower\'s bars and arms are walkable lines joined to its climbable legs, inside its box', () => {
+  const T = loadTs('lib/pigchicken/power-towers.ts')
+  for (const id of P.TOWER_MODELS) {
+    const { w, h } = P.POWER_MODELS[id], c = T.towerColliders(id, w, h), lattice = T.TOWER_LATTICES[id]
+    const bars = T.towerBars(lattice)
+    assert.ok(bars.length >= 12, id)
+    for (const [x, y] of [...c.rungs, ...c.legs].flat()) assert.ok(x >= 0 && x <= w && y >= 0 && y <= h, id)
+    // every bar goes from one leg to the other, level
+    c.rungs.slice(0, bars.length).forEach(([l, r]) => {
+      assert.equal(l[1], r[1])
+      assert.ok(Math.abs(l[0] + r[0] - w) < 1e-6 && l[0] < r[0])
+    })
+    // two edges on each side of each arm, out to its tip
+    assert.equal(c.rungs.length, bars.length + lattice.arms.length * 4 + (id === 'gato' ? 0 : 1))
+    assert.equal(c.legs.length, id === 'gato' ? 3 : 2)
+    // the legs climb from the base to the top bar without a break, always steep enough to be walls
+    c.legs.forEach(leg => leg.slice(1).forEach(([x, y], i) => assert.ok(Math.abs(y - leg[i][1]) > Math.abs(x - leg[i][0]), id)))
+    assert.equal(c.legs[0][0][1], h)
+    assert.deepEqual(c.legs[0].at(-1), c.rungs[bars.length - 1][0])
+    // resized, they stretch with the box
+    assert.equal(T.towerColliders(id, w * 2, h).rungs[0][1][0], c.rungs[0][1][0] * 2)
+  }
+})

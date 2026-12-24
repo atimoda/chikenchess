@@ -912,6 +912,10 @@ function PowerFields({ el, power, onChange, linking = false, onLinking, backdrop
       <span>{tr("Fios como plataforma")}</span>
       <input type="checkbox" checked={power.floor} onChange={e => set({ floor: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
     </label>
+    {kind === "tower" && <label className="flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3" title={tr("A galinha pode subir pelas laterais e andar ou se pendurar nas barras e nos braços da torre, como numa escada. Só vale no plano do chão (sem Profundidade). Muda só esta torre.")}>
+      <span>{tr("Torre como plataforma")}</span>
+      <input type="checkbox" checked={!!power.climb} onChange={e => set({ climb: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+    </label>}
     <p className="text-[#93a79a]">{kind === "pole" ? tr("Trocar o modelo troca o de todos os postes ligados a este. Os pássaros pousam nos fios.") : tr("Trocar o modelo troca o de todas as torres ligadas a esta. Os pássaros pousam nos fios.")}</p>
   </>
 }
