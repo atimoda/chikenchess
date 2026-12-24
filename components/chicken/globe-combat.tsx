@@ -10,7 +10,8 @@ import { isChickenControlsListening } from "@/lib/chicken/controls"
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { createCombat } from "@/lib/pigchicken/combat"
 import { subscribeItems } from "@/lib/pigchicken/items"
-import { drawnPath, liveTarget, sketchPath, type SwingPath } from "@/lib/pigchicken/swing"
+import { createFlickDrag } from "@/lib/pigchicken/flick-drag"
+import { drawnPath, flickTimes, liveTarget, sketchPath, type DrawnTime, type SwingPath } from "@/lib/pigchicken/swing"
 import { drawDrawing, drawSwing, rigSwing } from "@/components/pigchicken/draw/effects"
 
 const UI_SEL = "header, aside, [role='dialog'], [data-popup-surface], button, input, select, textarea, a, label, summary, [data-chicken-ignore]"
@@ -38,6 +39,7 @@ export function GlobeCombat({ engine }: { engine: ChickenEngine | null }) {
     let drawing: { t: number; a: number; x: number; y: number }[] = []
     let drawFrom = { x: 0, y: 0 }
     let liveOn = false
+    const flicks = createFlickDrag()
     let prev = { fire: false, melee: false }
     let dirtyCanvas = false
     let raf = 0
@@ -96,7 +98,7 @@ export function GlobeCombat({ engine }: { engine: ChickenEngine | null }) {
 
     const onBlur = () => {
       lDown = null; mouseFire = false; cancelPeck = true
-      rDown = null; rUp = null; drawing = []; liveOn = false; suppressMenu = false
+      rDown = null; rUp = null; drawing = []; liveOn = false; flicks.clear(); suppressMenu = false
     }
 
     window.addEventListener("pointerdown", onPointerDown)
@@ -115,19 +117,29 @@ export function GlobeCombat({ engine }: { engine: ChickenEngine | null }) {
       const act = engine.peekActions()
       const origin = es.shoulder
       const d = combat.def()
-      const live = d.drawnMode === "live"
+      const live = d.drawnMode === "live", flick = d.drawnMode === "flick", flickTime = flickTimes(d)
       const blocked = document.hidden || st.held || st.state.startsWith("portal") || isChickenControlsListening()
 
       let aimAngle = mouse ? Math.atan2(mouse.y - origin.y, mouse.x - origin.x) : (st.face < 0 ? Math.PI : 0)
 
       let meleePath: SwingPath | null = null
       let meleeLive: { a: number; r: number } | null = null
-      let clickStrike = false
+      let clickStrike = false, meleeOut = false
 
-      const finishDrawing = () =>
-        live ? null : d.drawnFollow ? sketchPath(drawing, combat.drawnReach(st.scale), false, d.drawnMinArc) : drawnPath(drawing, undefined, d.drawnMinArc)
+      const playDrawing = (samples: typeof drawing, time?: DrawnTime) => {
+        const p = d.drawnFollow ? sketchPath(samples, combat.drawnReach(st.scale), false, d.drawnMinArc, time) : drawnPath(samples, undefined, d.drawnMinArc, time)
+        return p && flick ? { ...p, flick: true } : p
+      }
+      // (as in the Parquinho: after a flick, what is left since the last one waits in line)
+      const finishDrawing = () => {
+        if (live) return null
+        if (!flick) return playDrawing(drawing)
+        if (!flicks.gave) return playDrawing(drawing, flickTime.rest)
+        flicks.finish(drawing, flickTime.rest)
+        return null
+      }
 
-      if (!drawing.length) liveOn = false
+      if (!drawing.length) { liveOn = false; flicks.start() }
       const record = (p: { x: number; y: number }) => {
         if (!drawing.length) drawFrom = { x: origin.x, y: origin.y }
         drawing.push({ t: now / 1000, a: Math.atan2(p.y - origin.y, p.x - origin.x), x: p.x - drawFrom.x, y: p.y - drawFrom.y })
@@ -139,7 +151,7 @@ export function GlobeCombat({ engine }: { engine: ChickenEngine | null }) {
       if (rDown && rUp) {
         const up = rUp
         const path = blocked ? null : finishDrawing()
-        const gave = live && liveOn
+        const gave = (live && liveOn) || (flick && flicks.gave)
         rDown = null; rUp = null; drawing = []
         if (path) meleePath = path
         else if (!blocked && !gave) {
@@ -151,6 +163,12 @@ export function GlobeCombat({ engine }: { engine: ChickenEngine | null }) {
       } else if (live && !blocked && drawing.length > 1) {
         meleeLive = liveTarget(drawing, combat.drawnReach(st.scale), false, d.drawnFollow)
         if (meleeLive) liveOn = true
+      } else if (flick && !blocked && drawing.length > 1) flicks.hold(drawing, flickTime.flick)
+      if (blocked || !flick) flicks.clear()
+      else {
+        meleeOut = flicks.out(drawing.length > 0)
+        const next = meleePath ? null : flicks.next(combat.drawnReady)
+        if (next) meleePath = playDrawing(next.samples, next.time)
       }
 
       const fire = !blocked && (act.fire || mouseFire)
@@ -188,6 +206,7 @@ export function GlobeCombat({ engine }: { engine: ChickenEngine | null }) {
           melee: melee && !prev.melee,
           meleePath,
           meleeLive,
+          meleeOut,
           throwHeld: false,
           throwReleased: false,
           reload: false,
@@ -213,7 +232,8 @@ export function GlobeCombat({ engine }: { engine: ChickenEngine | null }) {
       engine.setSwing(rigSwing(combat.swing))
       engine.setBareCharge(!combat.held && combat.heavyCharging ? combat.heavyCharge : null)
 
-      const showDraw = !live && drawing.length > 1
+      const drawn = flick ? flicks.rest(drawing) : drawing
+      const showDraw = !live && drawn.length > 1
       const hasVisual = !!combat.swing || showDraw
       if (hasVisual || dirtyCanvas) {
         const w = window.innerWidth, h = window.innerHeight
@@ -221,7 +241,7 @@ export function GlobeCombat({ engine }: { engine: ChickenEngine | null }) {
         if (hasVisual) {
           const view = { x: 0, y: 0, w, h }
           drawSwing(ctx, combat, origin, "back", view)
-          if (showDraw) drawDrawing(ctx, origin, drawing, combat.drawnReach(st.scale), d.drawnSimple, false, d.drawnFollow, d.drawnMinArc)
+          if (showDraw) drawDrawing(ctx, origin, drawn, combat.drawnReach(st.scale), d.drawnSimple, false, d.drawnFollow, d.drawnMinArc, flick)
           drawSwing(ctx, combat, origin, "front", view)
           dirtyCanvas = true
         } else {

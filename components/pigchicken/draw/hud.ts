@@ -12,12 +12,17 @@ import { stageHeight, stageWidth } from "@/lib/stage-size"
 import { msg, t as tr } from "@/lib/i18n"
 import { type InventoryAlign } from "@/lib/chicken/controls"
 
-export function drawReticle(ctx: Ctx, combat: Combat, origin: { x: number; y: number }, rx: number, ry: number, dist: number, spreadDeg: number, locked: boolean, path: { x: number; y: number }[] | null, showPath: boolean, showLand: boolean, tint: string) {
+// a Golpe held: the reticle closes to half its size while the button is down (press 0..1) and opens again after
+const PRESS_IN = 0.07, PRESS_OUT = 0.12, PRESS_SIZE = 0.5 // s, s, × the reticle's size
+export const pressStep = (k: number, on: boolean, dt: number) => (on ? Math.min(1, k + dt / PRESS_IN) : Math.max(0, k - dt / PRESS_OUT))
+
+export function drawReticle(ctx: Ctx, combat: Combat, origin: { x: number; y: number }, rx: number, ry: number, dist: number, spreadDeg: number, locked: boolean, path: { x: number; y: number }[] | null, showPath: boolean, showLand: boolean, tint: string, press = 0) {
   const d = combat.def(), armed = !!combat.held && d.mag > 0 && !d.meleeOnly
   const t = performance.now() / 1000
   // Atirar pressed while reloading: a quick side-to-side tremble that fades out
   rx += combat.fireDeny > 0 ? Math.sin(t * 60) * 4 * combat.fireDeny : 0
-  const gap = Math.max(5, Math.tan((spreadDeg / 2) * Math.PI / 180) * dist)
+  const s = 1 - (1 - PRESS_SIZE) * press
+  const gap = Math.max(5, Math.tan((spreadDeg / 2) * Math.PI / 180) * dist) * s
   const ang = Math.atan2(ry - origin.y, rx - origin.x)
   // the player's own color (their lobby color), with a dark outline so it reads on any background; aim locked
   // draws it thicker, reloading fainter
@@ -38,15 +43,15 @@ export function drawReticle(ctx: Ctx, combat: Combat, origin: { x: number; y: nu
   }
   ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = locked ? 3 : 2
   if (!armed) {
-    ctx.beginPath(); ctx.arc(rx, ry, 8, 0, Math.PI * 2); ctx.stroke()
+    ctx.beginPath(); ctx.arc(rx, ry, 8 * s, 0, Math.PI * 2); ctx.stroke()
   } else if (d.reticle === "circle") {
     // SMG: a circle that pulses and opens fast while firing
-    const r = gap + 6 + Math.sin(t * 18) * Math.min(3, gap * 0.15)
+    const r = gap + 6 * s + Math.sin(t * 18) * Math.min(3, gap * 0.15)
     ctx.beginPath(); ctx.arc(rx, ry, r, 0, Math.PI * 2); ctx.stroke()
     ctx.beginPath(); ctx.arc(rx, ry, 1.5, 0, Math.PI * 2); ctx.fill()
   } else if (d.reticle === "cross") {
     // rifle: a cross with a gap in the middle that opens with walking and firing
-    ;[[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([ux, uy]) => line(rx + ux * (gap + 3), ry + uy * (gap + 3), rx + ux * (gap + 15), ry + uy * (gap + 15)))
+    ;[[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([ux, uy]) => line(rx + ux * (gap + 3 * s), ry + uy * (gap + 3 * s), rx + ux * (gap + 15 * s), ry + uy * (gap + 15 * s)))
   } else if (d.reticle === "cone") {
     // pump: the reticle is as wide as the pellets' spread at the aim's distance (small near the gun, wide far away),
     // and fades past the pellets' range; the cone's sides are its path
@@ -59,8 +64,8 @@ export function drawReticle(ctx: Ctx, combat: Combat, origin: { x: number; y: nu
     }
     ctx.globalAlpha = dist <= reach ? 0.95 : 0.3
     ctx.strokeStyle = color
-    ctx.beginPath(); ctx.arc(origin.x, origin.y, dist, ang - half, ang + half); ctx.stroke()
-    ;[-half, half].forEach(a => {
+    ctx.beginPath(); ctx.arc(origin.x, origin.y, dist, ang - half * s, ang + half * s); ctx.stroke()
+    ;[-half * s, half * s].forEach(a => {
       const cx = origin.x + Math.cos(ang + a) * dist, cy = origin.y + Math.sin(ang + a) * dist
       line(cx - Math.cos(ang) * 6, cy - Math.sin(ang) * 6, cx + Math.cos(ang) * 6, cy + Math.sin(ang) * 6)
     })
@@ -74,9 +79,9 @@ export function drawReticle(ctx: Ctx, combat: Combat, origin: { x: number; y: nu
       ctx.strokeStyle = grad; ctx.lineWidth = 1; line(origin.x, origin.y, end.x, end.y)
     }
     ctx.strokeStyle = color; ctx.lineWidth = 1.5
-    const r = 10 + gap
+    const r = 10 * s + gap, o = 6 * s, i = 4 * s
     ctx.beginPath(); ctx.arc(rx, ry, r, 0, Math.PI * 2); ctx.stroke()
-    line(rx - r - 6, ry, rx - 4, ry); line(rx + 4, ry, rx + r + 6, ry); line(rx, ry - r - 6, rx, ry - 4); line(rx, ry + 4, rx, ry + r + 6)
+    line(rx - r - o, ry, rx - i, ry); line(rx + i, ry, rx + r + o, ry); line(rx, ry - r - o, rx, ry - i); line(rx, ry + i, rx, ry + r + o)
     if (showPath && end) { ctx.fillStyle = "#ff5050"; ctx.beginPath(); ctx.arc(end.x, end.y, 2.5, 0, Math.PI * 2); ctx.fill() }
   } else if ((d.reticle === "impact" || d.reticle === "grenade")) {
     // launchers and grenades: the path (dotted for the grenade) and where it lands, with the blast's radius
@@ -108,7 +113,7 @@ export function drawReticle(ctx: Ctx, combat: Combat, origin: { x: number; y: nu
     }
     // where the mouse (or the stick) points, so the aim is never lost while the marker shows the landing
     ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash([])
-    ctx.beginPath(); ctx.arc(rx, ry, 7, 0, Math.PI * 2); ctx.stroke()
+    ctx.beginPath(); ctx.arc(rx, ry, 7 * s, 0, Math.PI * 2); ctx.stroke()
     ctx.beginPath(); ctx.arc(rx, ry, 1.5, 0, Math.PI * 2); ctx.fill()
     // the fuse: a ring that empties in the fuse's time
     if (showLand && end && d.fuse > 0) { ctx.strokeStyle = "#ff6b5b"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(end.x, end.y, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, d.fuse / 6)); ctx.stroke() }
@@ -124,10 +129,10 @@ export function drawReticle(ctx: Ctx, combat: Combat, origin: { x: number; y: nu
       ctx.beginPath(); path.slice(0, n).forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.setLineDash([])
     }
     const tip = showPath && path ? path[n - 1] : { x: rx, y: ry }
-    ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(tip.x, tip.y, 4, 0, Math.PI * 2); ctx.stroke()
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(tip.x, tip.y, 4 * s, 0, Math.PI * 2); ctx.stroke()
   } else {
     // pistol: a dot and four short ticks that open a little with the spread
-    ;[[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([ux, uy]) => line(rx + ux * gap, ry + uy * gap, rx + ux * (gap + 8), ry + uy * (gap + 8)))
+    ;[[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([ux, uy]) => line(rx + ux * gap, ry + uy * gap, rx + ux * (gap + 8 * s), ry + uy * (gap + 8 * s)))
     ctx.beginPath(); ctx.arc(rx, ry, 1.8, 0, Math.PI * 2); ctx.fill()
   }
   ctx.restore()
