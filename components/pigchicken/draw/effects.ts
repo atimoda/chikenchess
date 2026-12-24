@@ -1,7 +1,8 @@
 // Flying notes, beams, zone banners, the melee swing trail and the puff that cancels a note.
 // Split out of parquinho.tsx; the component there owns the loop and calls these each frame.
 import { type Combat, type Swing } from "@/lib/pigchicken/combat"
-import { sketchPath, drawnPath, drawnSketch, liveWedge, ellipsePoint, pathAngles, pathEnd, pathTrail, swingPose, trailSpan, type SwingPath } from "@/lib/pigchicken/swing"
+import { sketchPath, drawnPath, drawnSketch, liveWedge, ellipsePoint, pathAngles, pathEnd, pathTrail, swingPose, thrustReach, trailSpan, type SwingPath } from "@/lib/pigchicken/swing"
+import { isThrust, thrustEnd } from "@/lib/pigchicken/fencing"
 import { zoneLabel, type Zone } from "@/lib/pigchicken/music"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { type Ctx } from "./shared"
@@ -99,7 +100,7 @@ export function drawZoneBanner(ctx: Ctx, zone: Zone, life: number) {
 export function rigSwing(sw: Swing | null) {
   if (!sw || sw.t >= sw.time) return null
   const p = swingPose(sw)
-  return { trace: !!sw.path?.r, angle: p.angle, reach: p.reach, t: p.blend, size: sw.size, bare: sw.wing, heavy: !!sw.heavy }
+  return { trace: !!sw.path?.r || isThrust(sw.kind) && !sw.path, lunge: !!sw.heavy && !sw.path && isThrust(sw.kind), angle: p.angle, reach: p.reach, t: p.blend, size: sw.size, bare: sw.wing, heavy: !!sw.heavy }
 }
 
 // the blow's air: a cream crescent along the sweep, thick at the tip and thin at the tail, that appears in a frame or
@@ -119,6 +120,7 @@ export function drawSwingOf(ctx: Ctx, sw: Swing | null, origin: { x: number; y: 
   const air = (s: Swing, p: SwingPath) => p.live ? drawWedge(ctx, s, p) : drawPathAir(ctx, s, p)
   if (sw.prev?.path && layer === "back") air(sw.prev, sw.prev.path)
   if (sw.path) air(sw, sw.path)
+  if (!sw.path && isThrust(sw.kind)) { if (layer === "back") { drawThrust(ctx, sw); drawImpacts(ctx, sw) } ctx.restore(); return }
   const span = sw.path ? null : trailSpan(sw)
   if (span && span.head > span.tail) {
     const { tail, head, fade, sweep } = span
@@ -176,6 +178,33 @@ export function drawSwingOf(ctx: Ctx, sw: Swing | null, origin: { x: number; y: 
   }
   // the impact: a white flash where it hit, for a moment (a Golpe desenhado's, from when each one landed)
   if (layer === "back") { drawImpacts(ctx, sw); if (sw.prev) drawImpacts(ctx, sw.prev) }
+  ctx.restore()
+}
+// a thrust's air: a needle along the aim, from the hand to where the point got, widest near the point, with a small
+// glint at it; it dissolves from the hand forward
+function drawThrust(ctx: Ctx, sw: Swing) {
+  const since = sw.t - sw.hitAt
+  if (since < 0 || sw.trail.opacity <= 0) return
+  const fade = Math.min(1, since / Math.max(0.05, sw.trail.time))
+  if (fade >= 1) return
+  const out = sw.reach - sw.range * (1 - thrustReach(Math.min(sw.t, thrustEnd(sw.time)), sw.time))
+  const tail = sw.range * 0.6 + (out - sw.range * 0.6) * fade * fade, W = sw.trail.width * (1 - fade * 0.6)
+  ctx.save()
+  ctx.rotate(sw.angle)
+  ctx.globalAlpha = sw.trail.opacity * (1 - fade * fade); ctx.fillStyle = sw.trail.color
+  ctx.beginPath(); ctx.moveTo(tail, 0)
+  ctx.quadraticCurveTo(tail + (out - tail) * 0.8, -W / 2, out + 6, 0)
+  ctx.quadraticCurveTo(tail + (out - tail) * 0.8, W / 2, tail, 0)
+  ctx.fill()
+  ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.4; ctx.lineCap = "round"
+  ctx.beginPath(); ctx.moveTo(tail + (out - tail) * 0.35, 0); ctx.lineTo(out + 4, 0); ctx.stroke()
+  const g = 5 + W * 0.5 * (1 - fade)
+  ctx.beginPath(); ctx.moveTo(out + 4, -g); ctx.lineTo(out + 4, g); ctx.moveTo(out + 4 - g, 0); ctx.lineTo(out + 4 + g, 0); ctx.stroke()
+  // the threads of air beside a stronger one
+  for (let i = 0; i < sw.trail.wisps; i++) {
+    const h = hash01(sw.seed * 97 + i * 13.7), y = (i % 2 ? 1 : -1) * (W * 0.7 + 5 * h), x = tail + (out - tail) * (0.3 + 0.4 * h)
+    ctx.globalAlpha = sw.trail.opacity * 0.6 * (1 - fade); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (out - tail) * 0.25, y); ctx.stroke()
+  }
   ctx.restore()
 }
 function drawImpacts(ctx: Ctx, sw: Swing) {

@@ -1,6 +1,6 @@
 // The example Pátio "Sala de armas e instrumentos": a white room without end (the "construct"), with every item of
 // the game on shelves to pick up and try. One shelf unit per group (weapons; the winds; the brass; strings, keys and
-// percussion; sports and magic; the special ones and the keys; the cages), three racks on each of its three levels
+// percussion; sports; magic, the special ones and the keys; the cages), three racks on each of its three levels
 // (a group too big for one unit takes the next one too), every rack giving the item back a second after it is
 // taken. Then the fixed instruments (Harpa, Bateria, Piano de cauda) on the floor and, at the far end, a range of
 // training dummies on the ground and on platforms. A portal at each end leads back to the default Pátio (the Praça
@@ -39,8 +39,8 @@ export const ARSENAL_SHELVES: ItemId[][] = [
   pick(WIND_IDS),
   pick(BRASS_IDS),
   OTHER_INSTRUMENT_IDS,
-  [...SPORTS_IDS, ...MAGIC_IDS],
-  [...CONSUMABLE_IDS, ...KEY_IDS, ...MINE_ITEM_IDS],
+  SPORTS_IDS,
+  [...MAGIC_IDS, ...CONSUMABLE_IDS, ...KEY_IDS, ...MINE_ITEM_IDS],
   CAGE_IDS,
 ].flatMap(units)
 export const SHELF_FIRST = 700

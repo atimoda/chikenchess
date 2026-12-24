@@ -46,6 +46,16 @@ export function staffPose(d: StaffDef, charge = 0, elev = 0, now = 0): StaffPose
   }
 }
 
+// the parry of a fencing sword (lib/pigchicken/fencing.ts): at its height the hand is this far forward and up and the
+// blade this many degrees across the line of the aim
+const PARRY_POSE = { x: 4, y: -12, angle: -62 }
+/** The parry over a staff's pose. p: how far it is (0..1): the blade is across almost at once and goes back at the end. */
+export function parryPose(pose: StaffPose, p: number, elev = 0): StaffPose {
+  const k = Math.min(1, clamp(p, 0, 1) / 0.15, (1 - clamp(p, 0, 1)) / 0.3)
+  const e = k * k * (3 - 2 * k)
+  return { ...pose, x: pose.x + PARRY_POSE.x * e, y: pose.y + PARRY_POSE.y * e, angle: pose.angle + (PARRY_POSE.angle + elev / DEG * 0.8) * e }
+}
+
 /** The angle equal to `angle` (degrees) that is closest to `near`: a dragged tip keeps turning the way it was going. */
 export function unwrapAngle(angle: number, near: number) {
   return near + ((((angle - near) % 360) + 540) % 360 - 180)

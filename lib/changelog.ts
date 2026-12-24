@@ -7,8 +7,15 @@ const RECENT = [
   {
     version: '2.39.0',
     date: '24/12/2026',
-    title: 'Paletas de cores e postes de luz no Pátio, golpe a cada flick, aberturas em quatro frases, acordes e mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
+    title: 'Espada de esgrima, paletas de cores e postes de luz no Pátio, golpe a cada flick, aberturas em quatro frases, acordes e mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
     groups: [
+      { title: 'Pátio · Espada de esgrima', items: [
+        'Nova Espada de esgrima, nos Esportivos: painel Itens, suportes do Modo editor e Baús. Todos os personagens usam, no Pátio online também.',
+        'Golpe faz uma sequência de estocadas retas: direta, com passe (a ponta dá a volta na lâmina do outro e fura a defesa), uma batida curta e uma longa. De longe, com a ponta, o dano é maior.',
+        'Apertar Atirar faz a parada: a lâmina cruza na frente por um instante e desvia notas, balas, golpes e mordidas que vêm de frente. Se der certo, o próximo golpe é a resposta, bem mais forte.',
+        'Segurar Atirar deixa em guarda, com passos curtos; soltar dispara o afundo, com o corpo avançando atrás da lâmina. Correndo, vira a flecha e vai mais longe.',
+        'Os ajustes ficam em Itens → Esgrima. As direções Estocada e Estocada com passe também podem entrar no combo de qualquer item.',
+      ] },
       { title: 'Pátio · Postes de luz', items: [
         'Novo Poste de luz no Modo editor (Elementos → Iluminação), com quatro coberturas: Globo aberto ilumina para todos os lados, Globo com tampa deixa escapar luz para cima, Meia cúpula ilumina para os lados e para baixo, e Cúpula fechada joga um cone de luz só no chão.',
         'No Editar do poste: cobertura, Intensidade, Alcance, Abertura e Cor da luz.',

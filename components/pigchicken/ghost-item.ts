@@ -32,7 +32,7 @@ export function createGhostItem(eng: ChickenEngine, item: ItemId, out: MusicOut,
     if (!last) combat.music.step(0)
     const d = combat.def()
     combat.step(f.dt, body, world(eng.getState().shoulder), world(eng.heldPoint(angle, d.muzzleX, d.muzzleY)), angle, input, f.boxes,
-      WORLD_GROUND_Y, (vx, vy) => eng.impulse(vx, vy), { hand: world(eng.rigPoint("hand")), throwOrigin: world(eng.heldPoint(angle, 0, 0)) })
+      WORLD_GROUND_Y, (vx, vy) => eng.impulse(vx, vy), { lunge: (vx, vy) => eng.lunge(vx, vy), hand: world(eng.rigPoint("hand")), throwOrigin: world(eng.heldPoint(angle, 0, 0)) })
     combat.music.events.length = 0
   }
   return {

@@ -7,12 +7,15 @@
 import { msg } from '../i18n'
 const DEG = Math.PI / 180
 
-export type SwingKind = 'down' | 'up' | 'flat' | 'spin'
+// thrust: the estocada, straight along the aim, the wing pulled in and shot out; disengage: the same with the point going
+// round under the other blade on the way (it gets past a parry, lib/pigchicken/fencing.ts)
+export type SwingKind = 'down' | 'up' | 'flat' | 'spin' | 'thrust' | 'disengage'
 export type SwingPhase = 'prep' | 'strike' | 'follow' | 'recover' | 'done'
 // what a blow is set to: one of the moves, or "relative to the aim" (up when she aims above the horizon, down otherwise)
 export type BlowKind = SwingKind | 'aim'
 export const SWING_KINDS: { value: BlowKind; label: string }[] = [
   { value: 'down', label: msg("Para baixo") }, { value: 'up', label: msg("Para cima") }, { value: 'flat', label: msg("Horizontal") }, { value: 'spin', label: msg("Giro 360°") },
+  { value: 'thrust', label: msg("Estocada") }, { value: 'disengage', label: msg("Estocada com passe") },
   { value: 'aim', label: msg("Relativo à mira") },
 ]
 // the move a blow makes with this aim (screen angle, y down: a negative sine points above the horizon)
@@ -21,6 +24,10 @@ export function blowKind(kind: BlowKind, aim: number): SwingKind {
 }
 // the default order of a combo (each item can have its own, up to COMBO_MAX blows)
 export const SWING_COMBO: SwingKind[] = ['down', 'up', 'flat', 'spin']
+// the kinds with an arc of their own, that no knob changes (degrees)
+export const FIXED_ARC: Partial<Record<BlowKind, number>> = { spin: 360, thrust: 30, disengage: 30 }
+// every move there is, for what comes from another browser
+export const SWING_MOVES: SwingKind[] = [...SWING_COMBO, 'thrust', 'disengage']
 export const COMBO_MAX = 6
 // one blow of a combo: its direction, the hit area's arc (degrees; the spin always 360), how long it takes (× the
 // item's meleeTime), for how long after it starts the next blow is blocked (s) and how far it reaches (× the item's)
@@ -33,11 +40,11 @@ export const COMBO_COOLDOWNS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2]
 export const COMBO_REACHES = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3]
 const COMBO_LIMITS = { time: [0.25, 4], cooldown: [0, 3], reach: [0.25, 3] } as const
 // a blow with the plain numbers: the item's own duration and reach, no block
-export const comboBlow = (kind: BlowKind, arc: number): ComboStep => ({ kind, arc: kind === 'spin' ? 360 : arc, time: 1, cooldown: 0, reach: 1 })
+export const comboBlow = (kind: BlowKind, arc: number): ComboStep => ({ kind, arc: FIXED_ARC[kind] ?? arc, time: 1, cooldown: 0, reach: 1 })
 // the default combo with the arcs of the blows down, up and horizontal
 export function swingCombo(down: number, up = down, flat = up): ComboStep[] {
-  const arcs: Record<SwingKind, number> = { down, up, flat, spin: 360 }
-  return SWING_COMBO.map(kind => comboBlow(kind, arcs[kind]))
+  const arcs: Partial<Record<SwingKind, number>> = { down, up, flat, spin: 360 }
+  return SWING_COMBO.map(kind => comboBlow(kind, arcs[kind]!))
 }
 // one blow as it is kept: a known kind and a finite arc, clamped (the spin's is 360); anything else is null. The
 // duration, block and reach are clamped too; one saved before they existed (or not a number) gets the plain value
@@ -88,6 +95,10 @@ export type Swing = {
   // a flick's blow. held: the wing stays where the move ended while the drag goes on; fat: how much bigger than the
   // move its hit area is (0.2 = 20%)
   held?: boolean; fat?: number
+  // a thrust whose point does more than the rest of the blade: how much more, from far (×)
+  tip?: number
+  // it answers a parry (its damage already counts it): said when it lands
+  riposte?: boolean
   // a blade of light (the Bastão Jedi): the colour its wedge glows in; the other items' wedge has no glow
   glow?: string
   // the live Golpe desenhado while it is held: the blade follows the pointer and the move grows every frame. rest: s
@@ -361,7 +372,24 @@ export function swingHitAt(time: number) { return time * SWING_PHASES.prep }
 export function swingSweep(kind: SwingKind, arc: number) {
   if (kind === 'spin') return Math.PI * 2
   if (kind === 'flat') return Math.max(arc, 200 * DEG)
+  if (kind === 'thrust' || kind === 'disengage') return 0
   return arc
+}
+
+// ---------- the thrust ----------
+export const THRUST_BACK = 0.3 // how much of the wing's reach is left with the arm pulled in, before it shoots out
+export const THRUST_PASS = 20 * DEG // how far under the line the point of a disengage goes
+// how far the wing is stretched along the thrust (0..1 of its reach): in through the preparação, out in the golpe, held
+// out in the continuação
+export function thrustReach(t: number, time: number) {
+  const { phase, k } = swingPhase(t, time)
+  if (phase === 'prep') return 1 - (1 - THRUST_BACK) * easeOut(k)
+  return phase === 'strike' ? THRUST_BACK + (1 - THRUST_BACK) * easeOut(k) : 1
+}
+// how far off the line a disengage points: under the other blade while the arm comes in, on the line again when it lands
+function thrustPass(t: number, time: number) {
+  const { phase, k } = swingPhase(t, time)
+  return phase === 'prep' ? Math.sin(Math.PI * 0.5 * k) : phase === 'strike' ? Math.cos(Math.PI * 0.5 * k) : 0
 }
 
 export function swingPhase(t: number, time: number): { phase: SwingPhase; k: number } {
@@ -396,8 +424,13 @@ export function swingPose(sw: Pick<Swing, 'angle' | 'arc' | 'dir' | 'kind' | 't'
     const point = pathPoint(sw.path, sw.t)
     return { angle: point.a, reach: sw.range - (sw.reach ?? sw.range) * (1 - point.r), blend, phase, behind: false }
   }
-  const sweep = swingSweep(sw.kind, sw.arc)
   const { phase, k } = swingPhase(sw.t, sw.time)
+  if (sw.kind === 'thrust' || sw.kind === 'disengage') {
+    const blend = phase === 'prep' ? easeOut(k) : phase === 'recover' ? 1 - easeInOut(k) : phase === 'done' ? 0 : 1
+    const pass = sw.kind === 'disengage' ? sw.dir * THRUST_PASS * thrustPass(sw.t, sw.time) : 0
+    return { angle: sw.angle + pass, reach: sw.range * thrustReach(sw.t, sw.time), blend, phase, behind: false }
+  }
+  const sweep = swingSweep(sw.kind, sw.arc)
   const p = swingProgress(sw.t, sw.time, sweep)
   const blend = phase === 'prep' ? easeOut(k) : phase === 'recover' ? 1 - easeInOut(k) : phase === 'done' ? 0 : 1
   if (sw.kind === 'flat') {

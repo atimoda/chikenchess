@@ -168,6 +168,20 @@ const ART: Partial<Record<ItemId, Art>> = {
     <path d="M11.7 -3.6 L17.5 -4.4 L17.5 4.4 L11.7 3.6 Z" fill="#aeb4bd"/>
     <path d="M12.5 -3.6 L17 -4.1" stroke="#eef1f5" stroke-width="0.8"/>`,
   },
+  // Espada de esgrima: the pommel, the dark grip and the steel bell that guards the hand, and a thin blade that ends
+  // in the red tape and the button of its point
+  epee: {
+    box: [-17, -9, 146, 18],
+    svg: `<path d="M13 -2 L70 -1.4 L122 -0.9 L122 0.9 L70 1.4 L13 2 Z" fill="#c3cad4" stroke="#6f7783" stroke-width="0.6" stroke-linejoin="round"/>
+    <path d="M14 -0.8 L118 -0.3" stroke="#ffffff" stroke-width="0.8" stroke-linecap="round"/>
+    <path d="M111 0 L123 0" stroke="#d43c3c" stroke-width="2.2"/>
+    <rect x="122.4" y="-1.7" width="3.8" height="3.4" rx="1.2" fill="#8b929c" stroke="#4c525b" stroke-width="0.5"/>
+    <rect x="-9" y="-2.5" width="17" height="5" rx="2" fill="#2b2f38"/>
+    <path d="M-6 -2.4 L-6 2.4 M-3 -2.4 L-3 2.4 M0 -2.4 L0 2.4 M3 -2.4 L3 2.4" stroke="#4a5262" stroke-width="1"/>
+    <ellipse cx="-11.4" cy="0" rx="3.4" ry="3" fill="#aeb4bd" stroke="#6f7783" stroke-width="0.7"/>
+    <path d="M7 -8 C12.5 -7 15 -3.6 15 0 C15 3.6 12.5 7 7 8 C8.6 4 8.6 -4 7 -8 Z" fill="#aeb4bd" stroke="#5c626b" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M9.2 -6 C12 -4.8 13.2 -2.6 13.3 -0.4" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round"/>`,
+  },
   // Passaguá: a hand-sized grip at (0,0), a light shaft and, stuck to its tip and going on the same way, the hoop
   // with its mesh (seen from the side of the net: the hoop is long along the shaft)
   passagua: {

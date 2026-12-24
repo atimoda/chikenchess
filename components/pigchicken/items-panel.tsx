@@ -13,7 +13,7 @@ import { useContext, useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { ACCEL_CURVES, ARPS, arpBeatName, arpOnReload, CAGE_IDS, CONSUMABLE_IDS, EFFECT_LOOKS, PATH_SHOWS, DEFAULT_ITEMS, FIXED_IDS, HAND_DELAYS, INSTRUMENT_IDS, ITEM_PARAM_GROUPS, ITEM_PARAM_META, KEY_IDS, TROPHY_IDS, MINE_ITEM_IDS, MAGIC_IDS, SPECIAL_KINDS, SPORTS_IDS, TREMOLO_AXES, WEAPON_IDS, currentHeldItem, currentPlayerClass, isInventoryItem, isStaff, itemsDefaultsFile, itemsTuning, loadItems, classItem, pointsOf, POINT_KEYS, saveItems, subscribeHeldItem, subscribeItems, subscribePlayerClass, type PointClass, type AccelCurve, type Arp, type EffectLook, type FireMode, type PathShow, type ItemDef, type ItemId, type SpecialKind, type TremoloAxis } from "@/lib/pigchicken/items"
 import { HANG_VOICES, VOICE_LABELS, type VoiceId } from "@/lib/pigchicken/synth"
-import { COMBO_COOLDOWNS, COMBO_MAX, COMBO_REACHES, COMBO_TIMES, DRAWN_MODES, SWING_KINDS, comboBlow, type BlowKind, type ComboStep, type DrawnMode } from "@/lib/pigchicken/swing"
+import { COMBO_COOLDOWNS, COMBO_MAX, COMBO_REACHES, COMBO_TIMES, DRAWN_MODES, FIXED_ARC, SWING_KINDS, comboBlow, type BlowKind, type ComboStep, type DrawnMode } from "@/lib/pigchicken/swing"
 import { AngleKnob, ComboWindowBar } from "./combo-controls"
 import { ChainEditor } from "./chain-editor"
 import { CagesView } from "./cages-view"
@@ -56,6 +56,7 @@ const HIDDEN: Partial<Record<ItemId, string[]>> = {
   peck: ["Disparo", "Munição", "Projétil", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate"],
   bat: ["Disparo", "Projétil", "Espalhamento", "Explosão", "Efeito"],
   lightstaff: ["Disparo", "Projétil", "Espalhamento", "Explosão", "Efeito"],
+  epee: ["Disparo", "Munição", "Projétil", "Espalhamento", "Explosão", "Efeito", "Música", "Choque", "Especial"],
   passagua: ["Disparo", "Munição", "Projétil", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Explosão", "Efeito", "Música", "Rebate"],
   mjolnir: ["Disparo", "Munição", "Projétil", "Espalhamento", "Explosão", "Efeito", "Música"],
   odinstaff: ["Disparo", "Munição", "Projétil", "Espalhamento", "Explosão", "Efeito", "Música"],
@@ -122,7 +123,7 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
   const [items, setItems] = useState<Record<ItemId, ItemDef>>(DEFAULT_ITEMS)
   // opens on the item the main player holds; empty-handed, on the Bicada (what she attacks with then)
   const [sel, setSel] = useState<ItemId>(() => currentHeldItem() ?? "peck")
-  const [open, setOpen] = useState<Record<string, boolean>>({ Disparo: true, Munição: true, Projétil: true, Efeito: true, Golpe: true, "Golpe forte": true, Combo: true, "Combo golpe forte": true, Bicada: true, Pontos: true, "Arremesso que volta": true, Gancho: true, Choque: true, Especial: true, Luneta: true })
+  const [open, setOpen] = useState<Record<string, boolean>>({ Disparo: true, Munição: true, Projétil: true, Efeito: true, Golpe: true, "Golpe forte": true, Combo: true, "Combo golpe forte": true, Bicada: true, Pontos: true, "Arremesso que volta": true, Gancho: true, Esgrima: true, Choque: true, Especial: true, Luneta: true })
   useEffect(() => {
     setItems(loadItems())
     return subscribeItems(setItems)
@@ -186,7 +187,7 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
       </div>
       <div className={inline ? "min-h-0 flex-1" : "min-h-0 flex-1 overflow-y-auto"}>
       <LockedFieldset>
-        {sel === "piks" ? <PiksView /> : cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : GROUPS.filter(g => g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && ((g !== "Música" && g !== STANCE_GROUP) || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Chave de registro" || (it.instrument && it.scales.includes("registers"))) && (g !== "Vara" || (it.instrument && it.scales.includes("slide"))) && (g !== "Synth" || (it.instrument && it.voice === SYNTH_VOICE)) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && ((g !== "Golpe forte" && g !== "Combo golpe forte") || hasStrong) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => {
+        {sel === "piks" ? <PiksView /> : cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : GROUPS.filter(g => g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && ((g !== "Música" && g !== STANCE_GROUP) || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Chave de registro" || (it.instrument && it.scales.includes("registers"))) && (g !== "Vara" || (it.instrument && it.scales.includes("slide"))) && (g !== "Synth" || (it.instrument && it.voice === SYNTH_VOICE)) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && ((g !== "Golpe forte" && g !== "Combo golpe forte") || hasStrong) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Esgrima" || it.fencing) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => {
           const strong = g === "Combo golpe forte"
           const order = (d: ItemDef) => !strong ? d.combo : d.heavyCombo.length ? d.heavyCombo : [comboBlow(d.heavyKind, d.heavyArc)]
           const changeOrder = (fn: (steps: ComboStep[]) => void) => update(d => {
@@ -378,11 +379,11 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
                   <span title={t("Golpes seguidos dentro da janela seguem esta ordem e depois recomeçam; cada um com direção, ângulo que cobre, duração, cooldown e alcance")}>{t("Direção / Ângulo / Duração / Cooldown / Alcance")}</span>
                   {order(it).map((c, i) => (
                     <div key={i} className="flex flex-wrap items-center gap-1">
-                      <StepSelect aria-label={t("Golpe {n} do combo: direção", { n: i + 1 })} value={c.kind} onChange={e => { const v = e.target.value; changeOrder(steps => { if (v === "") steps.splice(i, 1); else steps[i] = { ...c, kind: v as BlowKind, arc: v === "spin" ? 360 : c.kind === "spin" ? comboArc(steps, order(base), v as BlowKind) : c.arc } }) }} className={COMBO_KIND}>
+                      <StepSelect aria-label={t("Golpe {n} do combo: direção", { n: i + 1 })} value={c.kind} onChange={e => { const v = e.target.value; changeOrder(steps => { if (v === "") steps.splice(i, 1); else steps[i] = { ...c, kind: v as BlowKind, arc: FIXED_ARC[v as BlowKind] ?? (FIXED_ARC[c.kind] ? comboArc(steps, order(base), v as BlowKind) : c.arc) } }) }} className={COMBO_KIND}>
                         {SWING_KINDS.map(o => <option key={o.value} value={o.value}>{i + 1}. {t(o.label)}</option>)}
                         {order(it).length > 1 && <option value="" data-skip>{t("remover")}</option>}
                       </StepSelect>
-                      <AngleKnob label={t("Golpe {n} do combo: ângulo", { n: i + 1 })} value={c.arc} disabled={c.kind === "spin"} onChange={v => changeOrder(steps => { steps[i] = { ...c, arc: v } })} />
+                      <AngleKnob label={t("Golpe {n} do combo: ângulo", { n: i + 1 })} value={c.arc} disabled={!!FIXED_ARC[c.kind]} onChange={v => changeOrder(steps => { steps[i] = { ...c, arc: v } })} />
                       {COMBO_LISTS.map(l => (
                         <select key={l.key} aria-label={t("Golpe {n} do combo: {name}", { n: i + 1, name: t(l.name) })} title={t(l.hint)} value={c[l.key]} onChange={e => { const v = Number(e.target.value); changeOrder(steps => { steps[i] = { ...c, [l.key]: v } }) }} className={COMBO_SELECT}>
                           {(l.values.includes(c[l.key]) ? l.values : [...l.values, c[l.key]].sort((x, y) => x - y)).map(v => <option key={v} value={v}>{l.show(v)}</option>)}

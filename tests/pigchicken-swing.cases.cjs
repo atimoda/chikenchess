@@ -378,7 +378,8 @@ test('saved blows keep their duration, block and reach inside the limits; older 
     const it = loadItems()
     assert.deepEqual(it.pistol.combo, [blow('aim', 90, { time: 4, cooldown: 0, reach: 1.5 }), blow('up', 135), blow('down', 60)])
     assert.equal(it.pistol.heavyKind, 'aim')
-    for (const d of Object.values(DEFAULT_ITEMS)) for (const s of d.combo) assert.deepEqual([s.time, s.cooldown, s.reach], [1, 0, 1], d.id)
+    // (the Espada de esgrima's phrase has its own times: tests/pigchicken-fencing.cases.cjs)
+    for (const d of Object.values(DEFAULT_ITEMS)) if (!d.fencing) for (const s of d.combo) assert.deepEqual([s.time, s.cooldown, s.reach], [1, 0, 1], d.id)
   } finally { globalThis.window = previous }
 })
 

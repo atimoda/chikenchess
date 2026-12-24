@@ -570,6 +570,8 @@ export function humanStatePose(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, m: Hum
     case 'brood': return P({ hipDrop: 36 * k, lean: 8, head: -4, footF: foot(33 * k), footB: foot(-33 * k), ...arms([-28, 118], [-28, 118]) })
     case 'shock': return P({ hipDrop: 55 * k, lean: 26, head: -14, footF: foot(14 * k), footB: foot(-18 * k), ...arms([-50, 30], [-40, 34]) })
     case 'slide': return P({ hipDrop: 44 * k, lean: -20, head: 12, footF: foot(58 * k, 0, -18), footB: foot(4 * k, 0, 0), ...arms([-40, 20], [60, 30]) })
+    // a sword's lunge: the front leg far forward, the back one stretched, the other arm thrown behind
+    case 'lunge': return P({ hipDrop: 34 * k, lean: 20, head: -12, footF: foot(50 * k), footB: foot(-54 * k, 0, 26), ...arms([90, 6], [-70, 12]) })
     case 'seat': return P({ hipDrop: 40 * k, lean: -3, footF: foot(40 * k), footB: foot(32 * k), ...arms([30, 50], [36, 46]) })
     case 'cling': return P({ hipDrop: 36 * k, lean: clamp(m.tilt, -70, 70) + 10, head: -6, footF: foot(12 * k), footB: foot(-14 * k), ...arms([70, 30], [84, 24]) })
     case 'held': return P({ rootLift: 0, hipDrop: 0, lean: 0, head: 8, footF: foot(-2 * k, 6 * k, 30), footB: foot(6 * k, 8 * k, 34), ...arms([150, 10], [164, 8]) })
