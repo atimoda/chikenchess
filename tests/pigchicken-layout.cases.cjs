@@ -631,6 +631,70 @@ test('Farol (lighthouse): defaults, clamping, optical metrics, beam reach, paral
   assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(el))), el)
 })
 
+test('Poste de luz and the Luminária of the electric postes: clamping, where each cover sends the light, reach and layout round-trip', () => {
+  const S = loadTs('lib/pigchicken/street-lamp.ts')
+  const day = { auto: true, offFrom: 8, offTo: 18 }
+  const light = { intensity: 100, reach: 100, spread: 100, color: '#ffd27a', ...day }
+  assert.deepEqual(S.normalizeStreetLamp(null), { cover: 'full', ...light })
+  assert.deepEqual(S.normalizeStreetLamp({ cover: 'nope', intensity: 999, reach: 1, spread: -5, color: 'red' }), { cover: 'full', intensity: 200, reach: 50, spread: 50, color: '#ffd27a', ...day })
+  assert.deepEqual(S.normalizeStreetLamp({ cover: 'cap', intensity: -1, reach: 150, spread: 80, color: '#ABCDEF' }), { cover: 'cap', intensity: 0, reach: 150, spread: 80, color: '#abcdef', ...day })
+  // off by day at the sky's hour, on by default; the hours may cross midnight, equal ones turn nothing off
+  const lit = extra => [0, 7.9, 8, 12, 17.9, 18, 23].map(h => S.lampOn({ ...S.LAMP_DEFAULT, ...extra }, h))
+  assert.deepEqual(lit({}), [true, true, false, false, false, true, true])
+  assert.deepEqual(lit({ auto: false }), Array(7).fill(true))
+  assert.deepEqual(lit({ offFrom: 18, offTo: 8 }), [false, false, true, true, true, false, false])
+  assert.deepEqual(lit({ offFrom: 8, offTo: 8 }), Array(7).fill(true))
+  assert.deepEqual(lit({ auto: false, intensity: 0 }), Array(7).fill(false))
+  assert.deepEqual(S.normalizeStreetLamp({ auto: false, offFrom: 6.3, offTo: 99 }), { cover: 'full', ...light, auto: false, offFrom: 6.5, offTo: 24 })
+  // how strong the light is in a direction (degrees from straight up)
+  const beam = (cover, extra = {}) => S.streetLampBeam({ ...S.defaultStreetLamp(cover), ...extra }, 90, 360)
+  const at = (rays, deg) => {
+    const i = rays.findIndex(([a]) => a >= deg), [b, vb] = rays[i], [a, va] = rays[Math.max(0, i - 1)]
+    return b === a ? vb : va + (vb - va) * (deg - a) / (b - a)
+  }
+  assert.equal(beam('globe').rays, null)
+  assert.ok(at(beam('cap').rays, 32) > 0.8, 'light leaks up around the lid')
+  assert.ok(at(beam('cap').rays, 5) < 0.1)
+  assert.equal(at(beam('half').rays, 40), 0)
+  assert.ok(at(beam('half').rays, 106) > 0.9)
+  assert.equal(at(beam('full').rays, 100), 0)
+  assert.equal(at(beam('full').rays, 180), 1)
+  for (const cover of ['cap', 'half', 'full']) for (const spread of [50, 100, 200]) {
+    const r = beam(cover, { spread }).rays
+    assert.deepEqual([r[0][0], r.at(-1)[0]], [0, 360])
+    assert.ok(r.every(([a], i) => !i || a >= r[i - 1][0]), `${cover} ${spread}: directions in order`)
+    r.forEach(([a, v], i) => assert.ok(Math.abs(360 - a - r[r.length - 1 - i][0]) < 1e-9 && v === r[r.length - 1 - i][1]))
+  }
+  // the bell's cone is cut at the foot, where it lights the floor; more spread, a wider patch; a short reach has none
+  const cone = beam('full')
+  assert.ok(Math.abs(cone.top + cone.height - 360) < 1e-9)
+  assert.ok(beam('full', { spread: 200 }).pool.rx > cone.pool.rx)
+  assert.equal(beam('full', { reach: 50 }).pool, null)
+  assert.equal(beam('full', { intensity: 0 }), null)
+  const el = L.createElement('streetlamp', 600, 500)
+  assert.deepEqual([el.w, el.h], [90, 360])
+  assert.equal(L.canHaveDepth('streetlamp'), true)
+  assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(el))), el)
+  // the electric postes: none unless it is turned on, never on a torre, kept by each poste when the line changes model
+  const P = loadTs('lib/pigchicken/power-lines.ts')
+  assert.equal('lamp' in P.normalizePower('pole', {}), false)
+  assert.equal('lamp' in P.normalizePower('tower', { lamp: S.defaultPoleLamp() }), false)
+  assert.deepEqual(P.normalizePower('pole', { lamp: { side: 'up' } }).lamp, S.defaultPoleLamp())
+  const pole = (id, lamp) => ({ ...L.createElement('pole', 300, 300, { power: { ...P.defaultPower('pole'), links: ['b'], ...(lamp ? { lamp } : {}) } }), id })
+  const a = pole('a', { ...S.defaultPoleLamp(), side: 'right' }), b = pole('b')
+  assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(a))), a)
+  const after = { ...b, params: { power: { ...b.params.power, model: 'rua' } } }
+  const line = P.spreadPower([a, b], b, after)
+  assert.equal(line[0].params.power.model, 'rua')
+  assert.equal(line[0].params.power.lamp.side, 'right')
+  assert.equal(line[1].params.power.lamp, undefined)
+  // the light goes past the poste's box to the arm's side; a poste with no lamp has no overhang
+  const spill = S.poleLampBeam(S.defaultPoleLamp(), 120, 440)
+  assert.ok(spill.left < 0 && spill.left + spill.width / 2 < 0)
+  assert.ok(S.lampOverhang(a) > 100)
+  assert.equal(S.lampOverhang(b), 0)
+})
+
 test('editing an outline: insert on the nearest line, remove down to three, refit the box around it', () => {
   const S = loadTs('lib/pigchicken/surfaces.ts')
   const square = [[0, 0], [100, 0], [100, 100], [0, 100]]

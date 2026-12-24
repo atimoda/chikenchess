@@ -7,6 +7,7 @@
 // Points are in % of the element's box (x from the left, y from the top). Pure: no DOM.
 
 import { msg } from '../i18n'
+import { normalizePoleLamp, type PoleLampParams } from './street-lamp'
 export type PowerKind = 'pole' | 'tower'
 export type PowerModel = { id: string; label: string; kind: PowerKind; w: number; h: number; attach: [number, number][] }
 
@@ -29,8 +30,8 @@ export const ELEMENT_DEPTH = { min: 0, max: 0.95, step: 0.01 } as const
 // model, line (1 to 4), how much the wires to the next one sag (0 to 100) and how thick they are (px); floor: the
 // wires are one-way floors she can stand on (Fios como plataforma, on by default; only wires on the ground's depth);
 // links: the ids of the poles or towers of the same kind it is wired to (a link is kept on one of the two ends;
-// absent: the old rule by line, see above)
-export type PowerParams = { model: string; line: number; sag: number; wire: number; floor: boolean; links?: string[] }
+// absent: the old rule by line, see above); lamp: the Luminária on its arm, only on postes (absent: none)
+export type PowerParams = { model: string; line: number; sag: number; wire: number; floor: boolean; links?: string[]; lamp?: PoleLampParams }
 export const defaultPower = (kind: PowerKind): PowerParams => ({ model: kind === 'pole' ? 'madeira' : 'trelica', line: 1, sag: POWER_SAG.default, wire: POWER_WIRE.default, floor: true })
 
 const num = (v: unknown, d: number, a: number, b: number) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d
@@ -40,6 +41,7 @@ export function normalizePower(kind: PowerKind, raw: unknown): PowerParams {
   const model = typeof r.model === 'string' && POWER_MODELS[r.model]?.kind === kind ? r.model : d.model
   const out: PowerParams = { model, line: Math.round(num(r.line, 1, 1, POWER_LINES)), sag: Math.round(num(r.sag, d.sag, POWER_SAG.min, POWER_SAG.max)), wire: Math.round(num(r.wire, d.wire, POWER_WIRE.min, POWER_WIRE.max) * 2) / 2, floor: r.floor !== false }
   if (Array.isArray(r.links)) out.links = [...new Set(r.links.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64))].slice(0, POWER_LINKS_MAX)
+  if (kind === 'pole' && r.lamp && typeof r.lamp === 'object') out.lamp = normalizePoleLamp(r.lamp)
   return out
 }
 export const normalizeDepth = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.max(ELEMENT_DEPTH.min, Math.min(ELEMENT_DEPTH.max, v)) * 100) / 100 : 0

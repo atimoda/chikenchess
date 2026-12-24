@@ -26,6 +26,8 @@ import { WindmillArt, WindmillStyles } from "./windmill-art"
 import { defaultWindmill } from "@/lib/pigchicken/windmill"
 import { LighthouseArt, LighthouseBeamSvg, LighthouseStyles } from "./lighthouse-art"
 import { defaultLighthouse, lighthouseBeamReach } from "@/lib/pigchicken/lighthouse"
+import { PoleLampGlow, StreetLampArt, StreetLampGlow } from "./street-lamp-art"
+import { defaultStreetLamp, lampOn, lampOverhang, poleLamp } from "@/lib/pigchicken/street-lamp"
 import { ChalkboardArt } from "./chalkboard-art"
 import { BalustradeArt, BuildingArt } from "./building-art"
 import { BALUSTRADE_FLOOR, buildingSurfaces, normalizeBalustrade, normalizeBuilding } from "@/lib/pigchicken/buildings"
@@ -41,7 +43,7 @@ import { mineActivatorStore } from "@/lib/pigchicken/mine-activator-store"
 // one element's art filling its box
 // placed: the element as it stands in the Pátio (a house there opens when someone goes in), not a preview of it
 export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed, withBeam = true }: { el: Pick<LayoutElement, "kind" | "params" | "w" | "h"> & { depth?: number; id?: string }; worldX?: number; editing?: boolean; placed?: boolean; withBeam?: boolean }) {
-  if ((el.kind === "pole" || el.kind === "tower") && el.params.power) return <PowerArt kind={el.kind} power={el.params.power} w={el.w} depth={el.depth} />
+  if ((el.kind === "pole" || el.kind === "tower") && el.params.power) return <PowerArt kind={el.kind} power={el.params.power} w={el.w} h={el.h} depth={el.depth} />
   if (el.kind === "zone") return el.params.zone ? <ZoneArt zone={el.params.zone} /> : null
   if (el.kind === "lanes") return el.params.lanes ? <LanesArt lanes={el.params.lanes} w={el.w} h={el.h} editing={editing} /> : null
   if (el.kind === "chalkboard") return el.params.chalkboard ? <ChalkboardArt board={el.params.chalkboard} w={el.w} h={el.h} /> : null
@@ -50,6 +52,7 @@ export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
   if (el.kind === "windmill") return <WindmillArt windmill={el.params.windmill ?? defaultWindmill()} />
   if (el.kind === "lighthouse") return <LighthouseArt lighthouse={el.params.lighthouse ?? defaultLighthouse()} showBeam={withBeam} />
+  if (el.kind === "streetlamp") return <StreetLampArt lamp={el.params.streetlamp ?? defaultStreetLamp()} w={el.w} h={el.h} glow={withBeam} />
   if (el.kind === "balustrade") return <BalustradeArt balustrade={el.params.balustrade ?? normalizeBalustrade(null)} w={el.w} h={el.h} />
   if ((el.kind === "ground" || el.kind === "wall") && el.params.surface) return <SurfaceArt surface={el.params.surface} w={el.w} h={el.h} />
   if (el.kind === "tree" && el.params.tree) return <CustomTreeArt tree={el.params.tree} worldX={worldX} />
@@ -104,7 +107,7 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, layer, 
             depth={el.depth}
             pinned={!!el.backdrop}
             key={el.id}
-            bounds={elementBounds(el)}
+            bounds={poleLamp(el) ? lightBounds(el) : elementBounds(el)}
             aria-hidden="true"
             data-patio-el={el.id}
             className="absolute"
@@ -126,32 +129,49 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, layer, 
   )
 })
 
-// Luminous pass for Farol (lighthouse) elements on a given layer: rendered outside the sky's contraluz/night darkening
-// filter so the rotating light beam and lantern glow shine brightly across dark skies, with culling bounds expanded
-// by the beam's horizontal reach.
-export const LighthouseGlowLayer = memo(function LighthouseGlowLayer({ elements, layer, editing }: { elements: LayoutElement[]; layer: LayoutLayer; editing: boolean }) {
+// The light of a Farol, a Poste de luz or a Poste de energia with a Luminária, drawn outside the sky's contraluz/night
+// darkening filter so it shines across dark skies; one with no light to give at this hour of the sky has none.
+export function lightOf(el: Pick<LayoutElement, "kind" | "params" | "w" | "h">, hour: number): React.ReactNode {
+  if (el.kind === "lighthouse") {
+    const lighthouse = el.params.lighthouse ?? defaultLighthouse()
+    return lighthouse.intensity > 0 ? <LighthouseBeamSvg lighthouse={lighthouse} /> : null
+  }
+  if (el.kind === "streetlamp") {
+    const lamp = el.params.streetlamp ?? defaultStreetLamp()
+    return lampOn(lamp, hour) ? <StreetLampGlow lamp={lamp} w={el.w} h={el.h} /> : null
+  }
+  const lamp = poleLamp(el)
+  return lamp && lampOn(lamp, hour) ? <PoleLampGlow lamp={lamp} w={el.w} h={el.h} /> : null
+}
+
+// the element's box with its light's reach, so it is drawn while only the light crosses the screen
+function lightBounds(el: LayoutElement) {
+  const b = elementBounds(el)
+  if (el.kind === "lighthouse") {
+    const reach = lighthouseBeamReach(el.w, (el.params.lighthouse ?? defaultLighthouse()).intensity)
+    return { x: b.x - reach, y: b.y - Math.ceil(el.h * 0.4), w: b.w + reach * 2, h: b.h + Math.ceil(el.h * 0.6) }
+  }
+  const o = lampOverhang(el)
+  return o ? { x: b.x - o, y: b.y - o, w: b.w + o * 2, h: b.h + o * 2 } : b
+}
+
+// the light of one layer's elements
+export const LightGlowLayer = memo(function LightGlowLayer({ elements, layer, editing, hour }: { elements: LayoutElement[]; layer: LayoutLayer; editing: boolean; hour: number }) {
   const bare = useBareScenery() && !editing
   const lights = useMemo(
-    () => elements.filter(el => el.kind === "lighthouse" && el.layer === layer && (!el.hidden || editing) && !(bare && isDecorOnly(el))),
-    [elements, layer, editing, bare],
+    () => elements.filter(el => el.layer === layer && (!el.hidden || editing) && !(bare && isDecorOnly(el)) && lightOf(el, hour)),
+    [elements, layer, editing, bare, hour],
   )
   if (!lights.length) return null
   return (
     <>
       {lights.map(el => {
-        const lh = el.params.lighthouse ?? defaultLighthouse()
-        if (lh.intensity <= 0) return null
-        const b = elementBounds(el)
-        const reach = lighthouseBeamReach(el.w, lh.intensity)
-        const bounds = reach > 0
-          ? { x: b.x - reach, y: b.y - Math.ceil(el.h * 0.4), w: b.w + reach * 2, h: b.h + Math.ceil(el.h * 0.6) }
-          : b
         const glow = (
           <SceneryRegion
             depth={el.depth}
             pinned={!!el.backdrop}
             key={el.id}
-            bounds={bounds}
+            bounds={lightBounds(el)}
             aria-hidden="true"
             className="pointer-events-none absolute"
             style={{
@@ -160,7 +180,7 @@ export const LighthouseGlowLayer = memo(function LighthouseGlowLayer({ elements,
               opacity: el.hidden ? 0.35 * el.opacity : el.depth ? `calc(${el.opacity} * (1 - ${el.depth} * var(--patio-haze, 0.5)))` : el.opacity,
             }}
           >
-            <LighthouseBeamSvg lighthouse={lh} />
+            {lightOf(el, hour)}
           </SceneryRegion>
         )
         return el.depth ? <DepthLayer key={el.id} depth={el.depth} pinned={!!el.backdrop}>{glow}</DepthLayer> : glow

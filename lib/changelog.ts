@@ -7,8 +7,14 @@ const RECENT = [
   {
     version: '2.39.0',
     date: '24/12/2026',
-    title: 'Golpe a cada flick, aberturas em quatro frases, mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
+    title: 'Postes de luz, golpe a cada flick, aberturas em quatro frases, mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
     groups: [
+      { title: 'Pátio · Postes de luz', items: [
+        'Novo Poste de luz no Modo editor (Elementos → Iluminação), com quatro coberturas: Globo aberto ilumina para todos os lados, Globo com tampa deixa escapar luz para cima, Meia cúpula ilumina para os lados e para baixo, e Cúpula fechada joga um cone de luz só no chão.',
+        'No Editar do poste: cobertura, Intensidade, Alcance, Abertura e Cor da luz.',
+        'Os postes de energia ganharam a caixa Luminária, com braço e lâmpada de rua: escolha o lado e ajuste a luz como no Poste de luz. Vale também para os postes que já estão nos seus Pátios.',
+        'As luzes se apagam sozinhas de dia, das 8h às 18h na hora do céu do Pátio. Mude os horários ou desligue em Apagar durante o dia.',
+      ] },
       { title: 'Pátio · Golpe', items: [
         'Segurando o clique direito (ou arrastando o dedo ou o botão Punch), cada flick, um movimento mais rápido numa direção, já solta um golpe sem esperar soltar. O golpe repete o trajeto desenhado desde o começo do arraste, ou desde o último flick, e termina na direção do flick. Flick maior, golpe maior.',
         'Continuando a segurar, o desenho recomeça dali: a linha mostra só o trecho novo, e o próximo flick golpeia esse trecho. Ao soltar, o que sobrou vira o último golpe.',
