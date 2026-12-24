@@ -99,7 +99,7 @@ import { HARPEJJI_DEFAULT, BOARD_NUT, boardFrets, boardLow, boardNote, boardStri
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 import { droneHarmonics, droneVoices, harmonicHz, tootNote, tootOf, type DroneHarmonic, type Mouth } from './didgeridoo'
 import { tonicNote } from './vuvuzela'
-import { SLIDE_SHAPE, nearestTarget, slideBandAt, slideLayout, slidePitch, slideTargets, snapPitch, type SlideLayout, type SlideShape } from './trombone'
+import { SLIDE_SHAPE, nearestTarget, slideBandAt, slideLayout, slideUp, slidePitch, slideTargets, snapPitch, type SlideLayout, type SlideShape } from './trombone'
 
 export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'slide' | 'harpejji' | 'guitar' | 'strings' | 'star' | 'drums'
 export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'slide', 'harpejji', 'guitar', 'strings', 'star', 'drums']
@@ -1146,7 +1146,8 @@ export class SlideScale extends InstrumentScale {
   // the notes in tune on a band (the zone's scale with Notas cromáticas off)
   targets(music: Conductor, lay: SlideLayout, k: number, q: Pick<ToneQuery, 'snap'>) { return slideTargets(lay.bands[k], music.zone, !!q.snap) }
   /**
-   * With the keys (no reach): the notes the slide has, low to high, by how high the aim points, each where the slide
+   * With the keys (no reach): the notes the slide has, low to high, by where the aim points (as the bands: on her
+   * left the mirror, low up), each where the slide
    * plays it nearest to where it is now (the band and the slide's place `at`).
    */
   freeTarget(music: Conductor, q: ToneQuery) {
@@ -1161,7 +1162,7 @@ export class SlideScale extends InstrumentScale {
       }
     })
     const notes = [...all.keys()].sort((a, b) => a - b)
-    const up = Math.max(-1, Math.min(1, -Math.sin(q.angle)))
+    const up = slideUp(q.angle)
     const midi = notes[Math.max(0, Math.min(notes.length - 1, Math.round(((up + 1) / 2) * (notes.length - 1))))]
     return { midi, ...all.get(midi)! }
   }

@@ -85,10 +85,15 @@ test('the partials: the 2nd on the zone\'s tonic (or B♭ with Si♭ fixo), the 
   const bb = T.slideLayout(10, 48, { valve: 0, fixed: false, pedal: true })
   const alt = T.alternatePositions(bb, 53).map(a => [bb.bands[a.band].partial, a.pos])
   assert.deepEqual(alt, [[3, 1], [4, 6]])
-  // how high the aim points: the pedal down, the 8th up
-  assert.equal(T.slideBandAt(Math.PI / 2, 7), 0)
-  assert.equal(T.slideBandAt(-Math.PI / 2, 7), 6)
+  // where the aim points: on her right the pedal down, the 8th up
+  assert.equal(T.slideBandAt(Math.PI / 2 - 0.01, 7), 0)
+  assert.equal(T.slideBandAt(-Math.PI / 2 + 0.01, 7), 6)
   assert.equal(T.slideBandAt(0, 7), 3)
+  // on her left the mirror: the pedal up, the 8th down
+  assert.equal(T.slideBandAt(-Math.PI / 2 - 0.01, 7), 0)
+  assert.equal(T.slideBandAt(Math.PI / 2 + 0.01, 7), 6)
+  assert.equal(T.slideBandAt(Math.PI, 7), 3)
+  assert.equal(T.slideBandAt(Math.PI + 40 * DEG, 7), T.slideBandAt(40 * DEG, 7), 'up-left as down-right')
 })
 
 test('the Encaixe pulls a still slide in tune, a moving one glides free; the slide is a little late and never too fast', () => {
@@ -180,9 +185,23 @@ test('in the hands: the slide out glides the held note with no new note, in tune
   const pitches = held[0].pitches.map(p => p.m)
   assert.ok(pitches.some(p => Math.abs(p - Math.round(p)) > 0.2), 'it passes through the pitches between')
   assert.ok(Math.abs(last(held[0]) - (start - 2)) < 0.15, `in tune at the 3rd position (${last(held[0])})`)
-  // its note in flight curves with it
+  // its note in flight does not curve with it: it flies where she aims
   const b = c.bullets.find(x => x.note && x.hold?.on)
-  assert.ok(b && Math.abs(Math.atan2(b.vy, b.vx)) > 10 * DEG)
+  assert.ok(b && Math.abs(Math.atan2(b.vy, b.vx)) < 1e-6)
+})
+
+test('the note flies where she aims, the slide still between two notes in tune too (no bend off the aim)', () => {
+  // between the 1st and the 2nd position, a semitone from both notes in tune: the note sounds off tune, not off aim
+  for (const angle of [0, -20 * DEG, 200 * DEG]) {
+    const { c, held } = inHand('trombone', { slideSnap: 0 })
+    settle(c, T.reachOfSlide(T.slideFor(1)), 30, false, angle)
+    go(c, true, true, angle)
+    for (let k = 0; k < 20; k++) go(c, true, false, angle)
+    assert.equal(held.length, 1)
+    const b = c.bullets.find(x => x.note && x.hold?.on)
+    const off = Math.atan2(Math.sin(Math.atan2(b.vy, b.vx) - angle), Math.cos(Math.atan2(b.vy, b.vx) - angle))
+    assert.ok(Math.abs(off) < 1e-6, `${off / DEG}° off the aim`)
+  }
 })
 
 test('in the hands: the slide moved fast tongues the note (a new one, tied, where it stops); another band is the lips', () => {

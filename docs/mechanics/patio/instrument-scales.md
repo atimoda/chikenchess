@@ -98,7 +98,7 @@ Escala **Didgeridoo** (`didge`): uma nota só, o drone na tônica da zona, que a
 
 ## Vara — 20/12, v2.36.0
 
-Escala **Vara** (`slide`): a mira é a vara do trombone. A altura escolhe a parcial (sete faixas, do pedal embaixo à 8ª em cima) e o alcance a posição (perto a 1ª, na borda a 7ª); a nota segue a vara sem degraus e o Encaixe a puxa para a posição afinada com a vara parada. Escala do Trombone e do Trombone baixo; regras em [trombone.md](trombone.md).
+Escala **Vara** (`slide`): a mira é a vara do trombone. A altura escolhe a parcial (sete faixas, do pedal embaixo à 8ª em cima do lado direito; espelhadas do lado esquerdo, o pedal em cima) e o alcance a posição (perto a 1ª, na borda a 7ª); a nota segue a vara sem degraus e o Encaixe a puxa para a posição afinada com a vara parada. Escala do Trombone e do Trombone baixo; regras em [trombone.md](trombone.md).
 
 ## Harpejji — 09/12, v2.26.0
 

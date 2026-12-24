@@ -910,7 +910,7 @@ export function createCombat() {
   // the mouth is shaped for and whether it is closed (breathing in)
   // a0: the aim's direction when it began (side-bend); half: subdivided cell (Harpejji, Violão) slide state at start
   // rush: the Vara's slide moving fast (the tongue: the note dips, and the new one comes in where it stops); pedal: the
-  // Vara's pedal (twice the breath); mute: the plunger as the note has it now; bendNow: its pitch's bend now
+  // Vara's pedal (twice the breath); mute: the plunger as the note has it now; bendNow: the bend curving its note in flight now
   type Sustain = { a0: number; x0: number | null; cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number; drone?: { toot: boolean; t0: number; mouth: string; shut: boolean }; rush?: boolean; pedal?: boolean; mute?: number; bendNow?: number }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
@@ -985,7 +985,10 @@ export function createCombat() {
         : s.x0 !== null && across !== null
           ? d.slideMax * acrossBend(s.x0, across)
           : slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1]))) + tremBend
-      s.bendNow = pitchBend
+      // what curves the note in flight: the bend, but not the Vara's glide (the aim already is the slide: its note
+      // flies where she aims, however far the slide is from the note in tune)
+      const flyBend = glide !== null ? tremBend : pitchBend
+      s.bendNow = flyBend
       // (the plunger as she crouches or stands)
       if (slide && Math.abs((s.mute ?? -1) - slide.mute) > 0.01) { s.mute = slide.mute; for (const v of s.voices) v.held?.setMute?.(slide.mute) }
       const bend = pitchBend + detuneNow() + tuneOf(h, d)
@@ -994,7 +997,7 @@ export function createCombat() {
       // endSustain frees them along their current bent heading and the bend steers the newly fired note instead
       for (const b of s.bullets) {
         if (!b.hold?.on || !bullets.includes(b)) continue
-        const v = bendVelocity(b.hold.vx0, b.hold.vy0, pitchBend)
+        const v = bendVelocity(b.hold.vx0, b.hold.vy0, flyBend)
         b.vx = v.vx; b.vy = v.vy
       }
       if (s.voices.length && breathOn(d)) blow(h, d, s, s.pedal ? dt * 2 : dt)
