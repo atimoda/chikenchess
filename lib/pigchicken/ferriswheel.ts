@@ -86,6 +86,7 @@ export type FerrisParams = {
   cameraFollowCabin: number // 0..100% horizontal camera follow of rider's cabin (default 45)
   cameraLookDown: number // 0..300 px downward panoramic framing at the peak (default 90)
   cameraSmooth: number // 0.2..4.0 s smoothing time constant for ride camera effects (default 1.2)
+  flipOnTurn: boolean // invert rider facing side on turns (default false)
   theme: FerrisTheme
 }
 
@@ -110,6 +111,7 @@ export const FERRIS_DEFAULTS: FerrisParams = {
   cameraFollowCabin: 45,
   cameraLookDown: 90,
   cameraSmooth: 1.2,
+  flipOnTurn: false,
   theme: 'edinburgh',
 }
 
@@ -144,6 +146,7 @@ export function normalizeFerris(raw: unknown): FerrisParams {
   }
   out.mode = pick(r.mode, FERRIS_MODES, out.mode)
   out.theme = pick(r.theme, FERRIS_THEMES, out.theme)
+  if (typeof r.flipOnTurn === 'boolean') out.flipOnTurn = r.flipOnTurn
   return out
 }
 
@@ -243,6 +246,8 @@ export function ferrisCabinPose(
   omega: number,
   rock = 0,
   rockVel = 0,
+  flipOnTurn = false,
+  defaultFace: 1 | -1 = 1,
 ): FerrisCabinPose {
   const theta = spin + (cabinIndex / Math.max(1, cabins)) * TAU + Math.PI / 2
   const c = Math.cos(theta), s = Math.sin(theta)
@@ -263,7 +268,9 @@ export function ferrisCabinPose(
   const heightFrac = Math.max(0, Math.min(1, (1 - s) * 0.5))
   const sep = Math.min(16, g.cabinW * 0.26)
   const seatLy = hang - 3
-  const face: 1 | -1 = Math.abs(vx) > 15 ? (vx >= 0 ? 1 : -1) : (c >= 0 ? -1 : 1)
+  const face: 1 | -1 = flipOnTurn
+    ? (Math.abs(vx) > 15 ? (vx >= 0 ? 1 : -1) : (c >= 0 ? -1 : 1))
+    : defaultFace
 
   return {
     cabinIndex,

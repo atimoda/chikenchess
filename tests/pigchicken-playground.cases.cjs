@@ -489,6 +489,22 @@ test('playground live editing: updating Star Flyer params preserves active ride 
   const vUse = Sf.starFlyerDismountVelocity(pose, 2.2)
   assert.ok(vJump.vx > vUse.vx && vUse.vx > 200, `Jump should throw farther horizontally than E (${vJump.vx} vs ${vUse.vx})`)
   assert.ok(vJump.vy < vUse.vy && vUse.vy < -100, `Jump should throw higher than E (${vJump.vy} vs ${vUse.vy})`)
+
+  // flipOnTurn defaults to false on Star Flyer & Ferris Wheel (keeps boarding face); when true, flips on horizontal turns
+  assert.equal(Sf.defaultStarFlyer().flipOnTurn, false)
+  assert.equal(Sf.normalizeStarFlyer({ flipOnTurn: true }).flipOnTurn, true)
+  const sfLeftNoFlip = Sf.starFlyerChairPose(g, 8, 0, 1, Math.PI / 2, 2.2, 0.3, 0, false, 1)
+  const sfLeftFlip = Sf.starFlyerChairPose(g, 8, 0, 1, Math.PI / 2, 2.2, 0.3, 0, true, 1)
+  assert.equal(sfLeftNoFlip.slots[0].face, 1, 'Star Flyer keeps boarding face when flipOnTurn is off')
+  assert.equal(sfLeftFlip.slots[0].face, -1, 'Star Flyer flips face on leftward turn when flipOnTurn is on')
+
+  assert.equal(Fw.defaultFerris().flipOnTurn, false)
+  assert.equal(Fw.normalizeFerris({ flipOnTurn: true }).flipOnTurn, true)
+  const fwG = Fw.ferrisGeometry({ x: 0, y: 0, w: Fw.FERRIS_BOX.w, h: Fw.FERRIS_BOX.h })
+  const fwBotNoFlip = Fw.ferrisCabinPose(fwG, 12, 0, 0, 1.0, 0, 0, false, 1)
+  const fwBotFlip = Fw.ferrisCabinPose(fwG, 12, 0, 0, 1.0, 0, 0, true, 1)
+  assert.equal(fwBotNoFlip.slots[0].face, 1, 'Ferris wheel keeps boarding face when flipOnTurn is off')
+  assert.equal(fwBotFlip.slots[0].face, -1, 'Ferris wheel flips face on leftward bottom pass when flipOnTurn is on')
 })
 
 test('Ferris wheel defaults, clamping, layout round-trip and colliders', () => {
@@ -710,32 +726,59 @@ test('Roller coaster defaults, presets, 360° clothoid loop inversion, piece sta
   assert.equal(clamped.cameraSmooth, 4)
   assert.equal(clamped.nodes[0].seg, 'station', 'normalize guarantees at least one station segment')
 
-  // Loop preset produces a genuine 360° upside-down apex (tx < -0.8) AND two-sided wire colliders on the loop ceiling
-  const loopPre = Rc.coasterPreset('loop')
+  // Default coaster is a complete showcase circuit: station + lift + boost + round 360° loop + airtime hills + brake
+  assert.equal(el.params.rollercoaster.loopShape, 'round')
+  const defSegs = new Set(el.params.rollercoaster.nodes.map(n => n.seg))
+  assert.ok(defSegs.has('station') && defSegs.has('lift') && defSegs.has('boost') && defSegs.has('brake'), 'default circuit showcases all track segment kinds')
+  const defTrack = Rc.buildCoasterTrack(el, el.params.rollercoaster)
+  const defFront = defTrack.samples.filter(s => !s.inBack)
+  assert.ok(defFront.some(s => s.tx < -0.9), 'default coaster includes a genuine 360° upside-down loop')
+
+  // Round loop ring is geometrically circular (width ≈ height), whereas teardrop is narrower & taller
+  const roundRing = Rc.makeLoopRing(500, 700, 140, 'round')
+  const rW = Math.max(...roundRing.map(p => p.x)) - Math.min(...roundRing.map(p => p.x))
+  const rH = Math.max(...roundRing.map(p => p.y)) - Math.min(...roundRing.map(p => p.y))
+  assert.ok(Math.abs(rW - rH) <= 2, `round 360° loop should be circular (${rW}x${rH})`)
+  const tearRing = Rc.makeLoopRing(500, 700, 140, 'teardrop')
+  const tW = Math.max(...tearRing.map(p => p.x)) - Math.min(...tearRing.map(p => p.x))
+  const tH = Math.max(...tearRing.map(p => p.y)) - Math.min(...tearRing.map(p => p.y))
+  assert.ok(tW < tH * 0.85, `teardrop loop should be taller than wide (${tW}x${tH})`)
+
+  // Live loop reshaping morphs round <-> teardrop in place without losing nodes or drifting radius
+  const world = Rc.coasterWorldNodes(el, el.params.rollercoaster.nodes)
+  const morphedTear = Rc.reshapeCoasterLoops(world, 'teardrop')
+  assert.equal(morphedTear.length, world.length)
+  const morphedBack = Rc.reshapeCoasterLoops(morphedTear, 'round')
+  assert.equal(morphedBack.length, world.length)
+  for (let i = 0; i < world.length; i++) {
+    assert.ok(Math.abs(morphedBack[i].x - world[i].x) <= 3 && Math.abs(morphedBack[i].y - world[i].y) <= 3, `node ${i} should round-trip without drift`)
+  }
+
+  // Double-loop preset produces upside-down apexes AND two-sided wire colliders on loop ceilings
+  const loopPre = Rc.coasterPreset('loop', 'round')
   const loopBox = { x: 100, y: 0, w: loopPre.w, h: loopPre.h }
   const loopTrack = Rc.buildCoasterTrack(loopBox, loopPre.params)
   const frontSamples = loopTrack.samples.filter(s => !s.inBack)
-  assert.ok(frontSamples.some(s => s.tx < -0.85), '360° loop must invert track tangent cleanly at the apex')
+  assert.ok(frontSamples.some(s => s.tx < -0.9), '360° loop must invert track tangent cleanly at the apex')
   assert.ok(loopTrack.samples.some(s => s.inBack), 'closed circuit builds a 2.5D rear return track')
 
   const col = Rc.coasterColliders(loopBox.w, loopBox.h, loopPre.params)
   assert.ok(col.floors.length >= 2, 'station + upright track runs are walkable floors')
-  assert.ok(col.wires.length >= 1, 'inverted upper loop arc becomes a two-sided walkable/hangable wire')
+  assert.ok(col.wires.length >= 2, 'double-loop preset creates two inverted loop ceiling wires')
   for (const seg of [...col.floors, ...col.wires]) {
     for (const [, y] of seg) assert.ok(y <= loopBox.h - 4, `collider point y=${y} must stay above box bottom`)
   }
 
-  // Piece stamping + box refitting adds nodes and keeps valid spline
-  const world = Rc.coasterWorldNodes(el, el.params.rollercoaster.nodes)
-  const stamped = Rc.stampCoasterPiece(world, world.length - 1, 'loop')
-  assert.ok(stamped && stamped.nodes.length === world.length + 6)
+  // Piece stamping + box refitting adds round 9-node loop + runout (+10 nodes) and keeps valid spline
+  const stamped = Rc.stampCoasterPiece(world, world.length - 1, 'loop', 'round')
+  assert.ok(stamped && stamped.nodes.length === world.length + 10)
   const fitted = Rc.fitCoaster(stamped.nodes)
   assert.ok(fitted.w > el.w && fitted.nodes.length === stamped.nodes.length)
 })
 
 test('Roller coaster physics: auto laps, gravity/lift/boost, shuttle rollback, knockback, launches and online sync', () => {
-  // 1. Auto cycle on classic closed track: idle -> boarding -> running -> completes lap -> parks
-  const pre = Rc.coasterPreset('classic')
+  // 1. Auto cycle on default complete showcase track (with round 360° loop): idle -> boarding -> running -> clears loop -> parks
+  const pre = Rc.coasterPreset('complete', 'round')
   const box = { x: 200, y: 0, w: pre.w, h: pre.h }
   const pAuto = { ...pre.params, mode: 'auto', boardDelay: 0.5, laps: 1, liftSpeed: 260 }
   const track = Rc.buildCoasterTrack(box, pAuto)
@@ -748,14 +791,18 @@ test('Roller coaster physics: auto laps, gravity/lift/boost, shuttle rollback, k
   assert.equal(run.phase, 'running')
 
   let sawFastDrop = false
+  let sawInvertedLoop = false
   let sawRearReturn = false
-  for (let i = 0; i < 60 * 30; i++) {
+  for (let i = 0; i < 60 * 35; i++) {
     Rc.coasterStep(run, pAuto, track, 1 / 60)
-    if (run.v > 420) sawFastDrop = true
-    if (Rc.sampleCoasterTrack(track, run.s).inBack) sawRearReturn = true
+    const pt = Rc.sampleCoasterTrack(track, run.s)
+    if (run.v > 650) sawFastDrop = true
+    if (!pt.inBack && pt.tx < -0.85) sawInvertedLoop = true
+    if (pt.inBack) sawRearReturn = true
     if (run.phase === 'idle' && i > 60) break
   }
-  assert.ok(sawFastDrop, 'gravity on the first drop should accelerate the train strongly')
+  assert.ok(sawFastDrop, 'gravity + boost on the first drop should accelerate the train strongly')
+  assert.ok(sawInvertedLoop, 'train should smoothly clear the upside-down top of the default 360° loop')
   assert.ok(sawRearReturn, 'closed coaster should traverse the 2.5D rear return track back into the station')
   assert.equal(run.phase, 'idle', 'auto cycle should park cleanly back at the station after configured laps')
 
