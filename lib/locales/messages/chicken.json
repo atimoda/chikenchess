@@ -995,5 +995,19 @@
  "Duração do Refrão": {"pt":"Duração do Refrão","en":"Chorus duration","es":"Duración del Estribillo","zh":"副歌持续时间","hi":"कोरस की अवधि","ja":"サビの長さ","ru":"Длительность Припева","fr":"Durée du Refrain"},
  "Com a barra cheia, as notas que chegam perto voltam sozinhas": {"pt":"Com a barra cheia, as notas que chegam perto voltam sozinhas","en":"With the bar full, notes that come near go back by themselves","es":"Con la barra llena, las notas que se acercan vuelven solas","zh":"音乐条满时，靠近的音符会自动弹回","hi":"बार भरने पर, पास आने वाले नोट अपने आप लौट जाते हैं","ja":"バーが満タンになると、近づいた音符がひとりでに跳ね返ります","ru":"Когда шкала полна, приближающиеся ноты отлетают сами","fr":"Barre pleine, les notes qui approchent repartent toutes seules"},
  "Velocidade no Refrão": {"pt":"Velocidade no Refrão","en":"Speed in the Chorus","es":"Velocidad en el Estribillo","zh":"副歌中的速度","hi":"कोरस में गति","ja":"サビ中の速さ","ru":"Скорость в Припеве","fr":"Vitesse pendant le Refrain"},
- "REFRÃO!": {"pt":"REFRÃO!","en":"CHORUS!","es":"¡ESTRIBILLO!","zh":"副歌！","hi":"कोरस!","ja":"サビ！","ru":"ПРИПЕВ!","fr":"REFRAIN !"}
+ "REFRÃO!": {"pt":"REFRÃO!","en":"CHORUS!","es":"¡ESTRIBILLO!","zh":"副歌！","hi":"कोरस!","ja":"サビ！","ru":"ПРИПЕВ!","fr":"REFRAIN !"},
+ "Próxima fala": {"pt":"Próxima fala","en":"Next line","es":"Siguiente frase","zh":"下一句","hi":"अगली पंक्ति","ja":"次のセリフ","ru":"Следующая реплика","fr":"Réplique suivante"},
+ "Fala {line}": {"pt":"Fala {line}","en":"Line {line}","es":"Frase {line}","zh":"台词 {line}","hi":"पंक्ति {line}","ja":"セリフ {line}","ru":"Реплика {line}","fr":"Réplique {line}"},
+ "Conversa": {"pt":"Conversa","en":"Conversation","es":"Conversación","zh":"对话","hi":"बातचीत","ja":"会話","ru":"Разговор","fr":"Conversation"},
+ "Excluir fala": {"pt":"Excluir fala","en":"Delete line","es":"Eliminar frase","zh":"删除台词","hi":"पंक्ति हटाएँ","ja":"セリフを削除","ru":"Удалить реплику","fr":"Supprimer la réplique"},
+ "Resposta {n}": {"pt":"Resposta {n}","en":"Answer {n}","es":"Respuesta {n}","zh":"回答 {n}","hi":"जवाब {n}","ja":"返答 {n}","ru":"Ответ {n}","fr":"Réponse {n}"},
+ "Excluir resposta": {"pt":"Excluir resposta","en":"Delete answer","es":"Eliminar respuesta","zh":"删除回答","hi":"जवाब हटाएँ","ja":"返答を削除","ru":"Удалить ответ","fr":"Supprimer la réponse"},
+ "Depois da resposta {n}": {"pt":"Depois da resposta {n}","en":"After answer {n}","es":"Después de la respuesta {n}","zh":"回答 {n} 之后","hi":"जवाब {n} के बाद","ja":"返答 {n} の後","ru":"После ответа {n}","fr":"Après la réponse {n}"},
+ "Depois da fala {line}": {"pt":"Depois da fala {line}","en":"After line {line}","es":"Después de la frase {line}","zh":"台词 {line} 之后","hi":"पंक्ति {line} के बाद","ja":"セリフ {line} の後","ru":"После реплики {line}","fr":"Après la réplique {line}"},
+ "Resposta": {"pt":"Resposta","en":"Answer","es":"Respuesta","zh":"回答","hi":"जवाब","ja":"返答","ru":"Ответ","fr":"Réponse"},
+ "Primeira conversa começa em": {"pt":"Primeira conversa começa em","en":"First conversation starts at","es":"La primera conversación empieza en","zh":"第一次对话从此开始","hi":"पहली बातचीत यहाँ से शुरू","ja":"最初の会話の開始","ru":"Первый разговор начинается с","fr":"La première conversation commence à"},
+ "Testar conversa": {"pt":"Testar conversa","en":"Test conversation","es":"Probar conversación","zh":"测试对话","hi":"बातचीत आज़माएँ","ja":"会話をテスト","ru":"Проверить разговор","fr":"Tester la conversation"},
+ "Frases soltas": {"pt":"Frases soltas","en":"Loose phrases","es":"Frases sueltas","zh":"随口说的话","hi":"यूँ ही कहे वाक्य","ja":"ひとりごと","ru":"Отдельные фразы","fr":"Phrases en passant"},
+ "Uma por linha": {"pt":"Uma por linha","en":"One per line","es":"Una por línea","zh":"每行一句","hi":"हर पंक्ति में एक","ja":"1行に1つ","ru":"По одной на строку","fr":"Une par ligne"},
+ "Fim da conversa": {"pt":"Fim da conversa","en":"End of conversation","es":"Fin de la conversación","zh":"对话结束","hi":"बातचीत का अंत","ja":"会話の終わり","ru":"Конец разговора","fr":"Fin de la conversation"}
 }

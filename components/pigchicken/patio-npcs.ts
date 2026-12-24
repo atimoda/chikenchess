@@ -3,6 +3,12 @@
 // the chicks (`engines`), and hands them the frame: the layout, the players and the world's solid boxes.
 // In the Modo editor they stand still at their spot, so dragging one moves it at once; a change of spot puts it back
 // there, a change of look makes it again. Each browser runs its own (online the others see theirs, not this one's).
+//
+// Its talk (lib/pigchicken/npc.ts): a local player near one with lines sees the Usar key over it; Usar opens a
+// balloon on whoever says the line (the NPC, or the player for the player's lines), Usar or a click goes on, and with
+// answers Cima/Agachar (or the mouse) pick one and Usar confirms. Pular or walking away closes it. Testar conversa
+// (lib/pigchicken/npc-talk-store.ts) opens it with the first player wherever they are, the Modo editor included.
+// With someone near and no talk, it says one of its loose phrases now and then in a balloon of its own.
 import { botStep, createBotBrain, type BotActions, type BotBody, type BotBrain } from "@/lib/chicken/bot-brain"
 import { botParams } from "@/lib/chicken/bot-params"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
@@ -10,7 +16,9 @@ import { LOOK_ART } from "@/lib/chicken/look-art"
 import { floorUnder, roofOver } from "@/lib/pigchicken/bot-sense"
 import type { Box } from "@/lib/pigchicken/combat"
 import { layoutFloorBelow, type LayoutElement } from "@/lib/pigchicken/layout"
-import { NPC_NAME_NEAR, normalizeNpc, npcBotParams, npcLeader, type NpcParams } from "@/lib/pigchicken/npc"
+import { NPC_NAME_NEAR, NPC_TALK_FAR, NPC_TALK_NEAR, normalizeNpc, npcBotParams, npcLeader, npcTalkNext, npcTalkStart, type NpcParams } from "@/lib/pigchicken/npc"
+import { takeNpcTalkRequest } from "@/lib/pigchicken/npc-talk-store"
+import type { FrameInput } from "@/lib/pigchicken/combat"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
 import { stageHeight, stageTop, stageWidth } from "@/lib/stage-size"
 
@@ -22,24 +30,42 @@ export type NpcFrame = {
   // the local players (world feet)
   players: BotBody[]
   editing: boolean
+  // the first player's chicken (the one Testar conversa talks with)
+  first: ChickenEngine | null
 }
 
 type Npc = {
-  eng: ChickenEngine; div: HTMLDivElement; name: HTMLDivElement
+  eng: ChickenEngine; div: HTMLDivElement; name: HTMLDivElement; hint: HTMLDivElement; balloon: HTMLDivElement
   npc: NpcParams; look: string; spot: string
   home: { x: number; y: number }
   brain: BotBrain; actions: BotActions
+  key: string // the Usar key shown over it this frame ('': none)
+  bark: { text: string; left: number } | null; barkIn: number
+  drawn: string // what its balloon shows (rebuilt only when it changes)
 }
+// a talk: which local player, with which NPC, the line it is on and the answer marked; test: Testar conversa
+type Talk = { local: string; npc: string; eng: ChickenEngine; line: string; sel: number; test: boolean }
 
-export function createPatioNpcs(host: HTMLElement) {
+const BALLOON = "position:absolute;left:0;top:0;max-width:240px;width:max-content;padding:7px 10px;border-radius:8px;background:rgba(12,16,14,.9);border:1px solid rgba(255,211,74,.7);color:#dfe8df;font:12px/1.35 ui-monospace,monospace;white-space:normal;text-shadow:none"
+const PILL = "position:absolute;left:0;top:0;min-width:20px;padding:2px 6px;border-radius:6px;background:rgba(12,16,14,.78);border:1.5px solid rgba(255,211,74,.85);color:#ffd34a;font:bold 12px ui-monospace,monospace;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s"
+// s between loose phrases while someone is near, and how long one stays
+const BARK_EVERY: [number, number] = [8, 16], BARK_FOR = 3
+const between = ([a, b]: [number, number]) => a + Math.random() * (b - a)
+// (the NPCs talked with in this page: their first talk is over)
+const talked = new Set<string>()
+
+export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null = null) {
   const npcs = new Map<string, Npc>()
+  const talks = new Map<string, Talk>()
+  const pressed = new Map<string, { jump: boolean; up: boolean; crouch: boolean }>()
   let frame: NpcFrame
   let editing = false
   const drop = (id: string) => {
     const n = npcs.get(id)
     if (!n) return
-    n.eng.destroy(); n.div.remove(); n.name.remove()
+    n.eng.destroy(); n.div.remove(); n.name.remove(); n.hint.remove(); n.balloon.remove()
     npcs.delete(id)
+    for (const [local, t] of talks) if (t.npc === id) talks.delete(local)
   }
   // its home: the bottom middle of its box, on the floor under it
   const homeOf = (el: LayoutElement) => {
@@ -60,6 +86,14 @@ export function createPatioNpcs(host: HTMLElement) {
     name.dataset.patioNpcName = id
     name.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font:600 12px ui-monospace,monospace;color:#fff;text-shadow:0 1px 3px #000;opacity:0;transition:opacity .25s"
     host.appendChild(name)
+    const hint = document.createElement("div")
+    hint.style.cssText = PILL
+    host.appendChild(hint)
+    const balloon = document.createElement("div")
+    balloon.dataset.patioNpcTalk = id
+    balloon.dataset.chickenIgnore = "true"
+    balloon.style.cssText = `${BALLOON};display:none`
+    ;(talkHost ?? host).appendChild(balloon)
     const eng = createChickenEngine(div, {
       look: LOOK_ART.breedLook(npc.breed),
       groundHeight: stageHeight() - WORLD_GROUND_Y - frame.camY,
@@ -67,17 +101,116 @@ export function createPatioNpcs(host: HTMLElement) {
     })
     eng.setGame({ gameMode: true })
     eng.setDevices([])
-    const n: Npc = { eng, div, name, npc, look: npc.breed, spot: "", home: homeOf(el), brain: createBotBrain(Math.random), actions: {} }
+    const n: Npc = { eng, div, name, hint, balloon, npc, look: npc.breed, spot: "", home: homeOf(el), brain: createBotBrain(Math.random), actions: {}, key: "", bark: null, barkIn: between(BARK_EVERY) / 2, drawn: "" }
     eng.setBot(() => n.actions)
     return n
   }
+  // a talk opens on its start line (none: nothing to say), goes on after a line or an answer, or ends
+  const open = (local: string, id: string, eng: ChickenEngine, test: boolean) => {
+    const n = npcs.get(id)
+    const line = n && npcTalkStart(n.npc, talked.has(id))
+    if (!n || !line) return
+    talked.add(id)
+    for (const [k, t] of talks) if (t.npc === id || k === local) talks.delete(k)
+    talks.set(local, { local, npc: id, eng, line, sel: 0, test })
+    n.bark = null
+  }
+  const advance = (t: Talk, choice = t.sel) => {
+    const n = npcs.get(t.npc)
+    const next = n && npcTalkNext(n.npc, t.line, choice)
+    if (!next) { talks.delete(t.local); return }
+    t.line = next; t.sel = 0
+  }
+  // where a balloon or a label stands: over the head of this chicken, on the screen
+  const overHead = (eng: ChickenEngine) => {
+    const xs = eng.getMotionState()
+    const top = eng.rigPoint("mouth").y - 60 * xs.scale
+    return { x: stageWidth() / 2 + (xs.x - stageWidth() / 2) * frame.zoom, y: stageTop() + stageHeight() / 2 + (top - stageHeight() / 2) * frame.zoom }
+  }
+  const at = (el: HTMLElement, p: { x: number; y: number }) => { el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)` }
+  // its balloon: the line of its talk (with the answers), or a loose phrase, or nothing
+  const drawBalloon = (n: Npc, t: Talk | undefined) => {
+    const line = t ? n.npc.lines.find(l => l.id === t.line) : undefined
+    const sayer = line?.who === "player" ? t!.eng : n.eng
+    const what = line ? `t:${line.id}:${t!.sel}:${line.text}:${line.choices.map(c => c.text).join("|")}:${n.npc.name}` : n.bark ? `b:${n.bark.text}` : ""
+    const b = n.balloon
+    if (what !== n.drawn) {
+      n.drawn = what
+      b.replaceChildren()
+      b.style.display = what ? "block" : "none"
+      b.style.pointerEvents = line ? "auto" : "none"
+      b.style.cursor = line && !line.choices.length ? "pointer" : "default"
+      if (line) {
+        if (line.who === "npc" && n.npc.name) {
+          const who = document.createElement("div")
+          who.style.cssText = "color:#ffd34a;font-weight:700;margin-bottom:2px"
+          who.textContent = n.npc.name
+          b.appendChild(who)
+        }
+        const text = document.createElement("div")
+        text.textContent = line.text
+        b.appendChild(text)
+        b.onclick = line.choices.length ? null : () => { const now = talks.get(t!.local); if (now) advance(now) }
+        line.choices.forEach((c, i) => {
+          const choice = document.createElement("button")
+          choice.type = "button"
+          choice.dataset.chickenIgnore = "true"
+          choice.style.cssText = `display:block;width:100%;margin-top:4px;padding:3px 6px;border-radius:5px;text-align:left;font:inherit;cursor:pointer;color:${i === t!.sel ? "#101713" : "#dfe8df"};background:${i === t!.sel ? "#ffd34a" : "rgba(255,255,255,.08)"}`
+          choice.textContent = c.text || "…"
+          choice.addEventListener("click", e => { e.stopPropagation(); const now = talks.get(t!.local); if (now) advance(now, i) })
+          b.appendChild(choice)
+        })
+      } else if (n.bark) {
+        b.onclick = null
+        b.textContent = n.bark.text
+      }
+    }
+    if (what) at(b, overHead(line ? sayer : n.eng))
+    return !!what && (!line || line.who === "npc")
+  }
   return {
     engines: () => [...npcs.values()].map(n => n.eng),
+    /** A local player's Usar near an NPC with something to say: opens, goes on or answers its talk (and is taken). */
+    player(local: string, eng: ChickenEngine, input: FrameInput & { grabHeld?: boolean }, key: string, busy = false) {
+      if (!frame) return
+      const take = () => { input.grab = false; input.grabReleased = false; if (input.grabHeld !== undefined) input.grabHeld = false }
+      const a = eng.peekActions(), was = pressed.get(local) ?? { jump: false, up: false, crouch: false }
+      pressed.set(local, { jump: !!a.jump, up: !!a.up, crouch: !!a.crouch })
+      const xs = eng.getMotionState(), mx = xs.x + frame.camX, my = xs.y - frame.camY
+      const t = talks.get(local)
+      if (t) {
+        const n = npcs.get(t.npc)
+        const line = n?.npc.lines.find(l => l.id === t.line)
+        const far = !n || Math.hypot(n.eng.getMotionState().x - xs.x, n.eng.getMotionState().y - xs.y) > NPC_TALK_FAR
+        if (!n || !line || (a.jump && !was.jump) || (!t.test && (far || frame.editing))) { talks.delete(local); return }
+        if (line.choices.length) {
+          if (a.up && !was.up) t.sel = (t.sel + line.choices.length - 1) % line.choices.length
+          if (a.crouch && !was.crouch) t.sel = (t.sel + 1) % line.choices.length
+        }
+        if (input.grab) { advance(t); take() }
+        return
+      }
+      if (busy || frame.editing || xs.held) return
+      let best: Npc | null = null, bd = NPC_TALK_NEAR
+      for (const [id, n] of npcs) {
+        if (!n.npc.lines.length || [...talks.values()].some(x => x.npc === id)) continue
+        const ns = n.eng.getMotionState(), d = Math.hypot(ns.x + frame.camX - mx, ns.y - frame.camY - my)
+        if (d < bd) { best = n; bd = d }
+      }
+      if (!best) return
+      best.key = key || "E"
+      if (input.grab) {
+        const id = [...npcs.entries()].find(([, n]) => n === best)![0]
+        open(local, id, eng, false)
+        take()
+      }
+    },
     frame(f: NpcFrame) {
       frame = f
       // the Modo editor just opened: each one back at its spot, where its box is
       const opened = f.editing && !editing
       editing = f.editing
+      const asked = takeNpcTalkRequest()
       const live = new Set<string>()
       for (const el of f.elements) {
         if (el.kind !== "npc" || el.depth) continue
@@ -104,16 +237,26 @@ export function createPatioNpcs(host: HTMLElement) {
           n.actions = out.actions
           if (out.lost) place(n)
         }
-        // its name over its head, while a player is near (and always in the Modo editor)
-        const shown = !!npc.name && (f.editing || f.players.some(p => Math.hypot(p.x - me.x, p.y - me.y) < NPC_NAME_NEAR))
+        if (asked === el.id && f.first) open("p1", el.id, f.first, true)
+        const talk = [...talks.values()].find(x => x.npc === el.id)
+        // (a loose phrase now and then, while someone is near and nobody talks with it)
+        const near = f.players.some(p => Math.hypot(p.x - me.x, p.y - me.y) < NPC_NAME_NEAR)
+        if (n.bark && (n.bark.left -= f.dt) <= 0) n.bark = null
+        if (!talk && !f.editing && near && npc.barks.length && !n.bark && (n.barkIn -= f.dt) <= 0) {
+          n.bark = { text: npc.barks[Math.floor(Math.random() * npc.barks.length)], left: BARK_FOR }
+          n.barkIn = between(BARK_EVERY)
+        }
+        const said = drawBalloon(n, talk)
+        // its name over its head, while a player is near (and always in the Modo editor); the Usar key over it
+        const shown = !!npc.name && !said && (f.editing || near)
         if (n.name.textContent !== npc.name) n.name.textContent = npc.name
         n.name.style.opacity = shown ? "1" : "0"
-        if (shown) {
-          const top = n.eng.rigPoint("mouth").y - 60 * xs.scale
-          const sx = stageWidth() / 2 + (xs.x - stageWidth() / 2) * f.zoom
-          const sy = stageTop() + stageHeight() / 2 + (top - stageHeight() / 2) * f.zoom
-          n.name.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`
-        }
+        const head = shown || n.key ? overHead(n.eng) : null
+        if (shown) at(n.name, head!)
+        if (n.hint.textContent !== n.key && n.key) n.hint.textContent = n.key
+        n.hint.style.opacity = n.key && !talk ? "1" : "0"
+        if (n.key) at(n.hint, { x: head!.x, y: head!.y - (shown ? 18 : 0) })
+        n.key = ""
       }
       for (const id of [...npcs.keys()]) if (!live.has(id)) drop(id)
     },

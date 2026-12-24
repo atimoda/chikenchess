@@ -416,6 +416,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
 
   const ghostHostRef = useRef<HTMLDivElement>(null)
   const npcHostRef = useRef<HTMLDivElement>(null)
+  const npcTalkRef = useRef<HTMLDivElement>(null)
   // the inventory wheel has its own canvas, above the chicken
   const wheelCanvasRef = useRef<HTMLCanvasElement>(null)
   const hudRef = useRef<HTMLDivElement>(null)
@@ -1135,7 +1136,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let cameraBeforeGhost: { x: number; y: number } | null = null
     const ghosts = ghostHostRef.current ? createTrainingGhosts(ghostHostRef.current, musicOut) : null
     // the layout's NPCs (patio-npcs.ts), in the same camera
-    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current) : null
+    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current) : null
     if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs })
     let ghostElements: LayoutElement[] = []
     // the Templo do Gongo's gong, stone, jukebox and racks are elements of the layout (layout-sync.ts)
@@ -1593,7 +1594,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         ].map(({ id, os }) => ({ x: os.x + camX, y: os.y - camY, room: houseRoomsStore.roomOf(id) })),
       })
       npcs?.frame({
-        elements: ghostElements, camX, camY, zoom, dt, walls, boxes: worldBoxes, editing: editingRef.current,
+        elements: ghostElements, camX, camY, zoom, dt, walls, boxes: worldBoxes, editing: editingRef.current, first: engine,
         players: [st, ...[...(extras?.current?.values() ?? [])].map(o => o.getMotionState())].map(os => ({ x: os.x + camX, y: os.y - camY, vx: os.vx, vy: os.vy, grounded: os.grounded })),
       })
       // the zoom pivots on the stage's centre, so a new stage size (the editor's dock) also redraws it
@@ -2160,6 +2161,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       playgroundPlay.player("p1", engine, input, grabLabel(controls, devs))
       minePlay.activator("p1", engine, input, grabLabel(controls, devs))
       minePlay.player("p1", engine, input)
+      // (near an NPC with something to say, Usar is its talk's)
+      npcs?.player("p1", engine, input, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat("p1") || !!tractorPlay.seat("p1") || !!playgroundPlay.seat("p1") || !!wh.open)
       if (input.grab && canUseSequencer("p1", engine)) sequencerPresses.add("p1")
       // a Filhote (lib/chicken/baby.ts): with its limits on (Personagem → Filhote), becoming one every item and Gaiola
       // falls around her, it carries one of each category and one Gaiola, never throws, and its empty hand peeps
@@ -2323,6 +2326,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         playgroundPlay.player(id, eng, xin, grabLabel(controls, devs))
         minePlay.activator(id, eng, xin, grabLabel(controls, devs))
         minePlay.player(id, eng, xin)
+        npcs?.player(id, eng, xin, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat(id) || !!tractorPlay.seat(id) || !!playgroundPlay.seat(id))
         if (xin.grab && canUseSequencer(id, eng)) sequencerPresses.add(id)
         combat.step(dt, xbody, { x: xo.x + camX, y: xo.y - camY }, { x: xm.x + camX, y: xm.y - camY }, angle, xin, boxes, G, (vx, vy) => eng.impulse(vx, vy), { world: false, peckOrigin: (() => { const p = eng.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = eng.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = eng.heldPoint(angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
         markHover(combat, grabLabel(controls, devs))
@@ -3332,6 +3336,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       <div ref={ghostHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
       {/* the layout's NPCs, beside the chicks */}
       <div ref={npcHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
+      {/* the NPCs' talk balloons (their answers take clicks) */}
+      <div ref={npcTalkRef} className="pointer-events-none fixed inset-0 z-[206]" />
       <canvas ref={wheelCanvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" />
       {palette && <PaletteFilter palette={palette} className="fixed z-[205]" />}
       <MatrixVision />

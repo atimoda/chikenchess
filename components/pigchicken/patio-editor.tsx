@@ -1182,7 +1182,7 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
           onTest={() => queueFireworkBurst({ x: el.x + el.w / 2, y: el.y, config: el.params.firework ?? FIREWORK_PRESETS.launcher() })}
         />
       )}
-      {el.kind === "npc" && <NpcFields npc={el.params.npc ?? defaultNpc()} onEnd={endSlider} onChange={(npc, step) => set({ npc }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "npc" && <NpcFields id={el.id} npc={el.params.npc ?? defaultNpc()} onEnd={endSlider} onChange={(npc, step) => set({ npc }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "goldbird" && <GoldBirdFields bird={el.params.goldBird ?? defaultGoldBird()} onEnd={endSlider} onChange={(goldBird, step) => set({ goldBird }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "matchmanager" && (
         <MatchManagerFields

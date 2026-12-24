@@ -67,6 +67,11 @@ const RECENT = [
         'Toda fase da campanha agora abre com quatro frases em vez de cinco. Quase todas foram reescritas, nos oito idiomas.',
         'O botão com a última frase aparece bem mais cedo: 2 segundos depois da frase anterior (antes, 4,5).',
       ] },
+      { title: 'Pátio · NPCs', items: [
+        'Os NPCs agora conversam: no Editar do NPC, em Conversa, escreva as falas em ordem (do NPC ou do Player), escolha para onde cada uma leva (próxima, outra fala ou fim) e acrescente até 4 respostas para o player escolher. Dá para começar a primeira conversa numa fala diferente e testar tudo na hora com Testar conversa.',
+        'No Pátio, chegue perto de um NPC com falas: a tecla Usar aparece acima dele. Usar abre o balão e passa as falas; nas respostas, Cima e Agachar escolhem e Usar confirma (ou clique). Pular ou se afastar fecha a conversa.',
+        'Frases soltas: o NPC diz de vez em quando, num balão, uma das frases que você escreveu, enquanto alguém está por perto.',
+      ] },
       { title: 'Pátio · Parquinho', items: [
         'Ao arrastar uma Montanha-russa para o Pátio, ela já nasce com o novo circuito Completa (2800 × 820 px): estação, subida com corrente, grande queda, acelerador, looping 360° redondo, dois morros de airtime e freio.',
         'Nova opção Formato do looping 360° no Editar da Montanha-russa: escolha entre Redondo (círculo perfeito, padrão) e Gota (clássico), remodelando ao vivo os loopings da pista e os novos carimbos + Looping 360°. O modelo Looping virou Looping Duplo.',
