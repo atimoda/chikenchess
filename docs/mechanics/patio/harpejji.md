@@ -44,7 +44,9 @@ Como no Violão com a Nota sustentada ligada ([guitar.md](guitar.md#nota-única-
 ### O instrumento
 
 - Família Cordas, ficha da Pistola (som de equipar e de troca de escala da Pistola), escala Harpejji como única escala, Arpejador em Nota única, nota de 1,5 s, 10 por segundo, pente de 80 notas que voltam sozinhas, projétil dano 12, velocidade 900. **Nota sustentada no clique** e **Ligadura** ligadas, Slide máximo 1 semitom, sem vibrato natural, sem Volume pela distância (1 a 1: o alcance escolhe o traste, a força vem do estado).
-- **Som:** sintetizado (voz `harpejji`): corda elétrica limpa tocada por toque, com o estalo do dedo no traste e um corpo que escurece enquanto soa. Não há banco gravado.
+- **Som (24/12):** gravado (voz `harpejji`): guitarra elétrica semiacústica limpa, com o dedo batendo a corda no traste, sem palheta (hammer-on), que é o jeito de tocar um Harpejji. **Não é um Harpejji**: não foi achada gravação de um, com notas isoladas, que o jogo possa usar. São 44 notas, todos os semitons de Mi2 a Si5, do “Black And Green Guitars” da Karoryfer (CC0), em `public/samples/chicken-tapped-v1` (`tap-<nota MIDI>`, preparadas por `scripts/prepare-harpejji-recordings.py`; números em `lib/pigchicken/harpejji-samples.ts`), com a afinação medida de cada uma corrigida. As notas fora da faixa (Dó2 a Mi♭2, as quatro mais graves do braço, e as de Dó6 para cima) tocam a gravação da ponta, afinada.
+  - A nota tocada, a segurada, a ligada, o volume, o Slide e o tremolo valem como no [som gravado do Violão](guitar.md) (o mesmo tocador, `playStringSample`).
+  - **Carregamento:** os arquivos são buscados na primeira nota ou quando o Harpejji está na asa do primeiro player (`preloadStrings`); enquanto não chegam, ou se falharem, toca a voz sintetizada de antes (corda elétrica com o estalo do dedo no traste).
 - **Dinâmica pelo estado:** regra geral. Notas simultâneas: 3 Chocando (terça e sétima), 2 Agachado (sexta), a 18° e 0,05 s uma da outra ([chord-intervals.md](chord-intervals.md)), 1 nos outros estados. Notas cromáticas ligadas em todos.
 - Segura com as duas asas. Mira espacial: ponto. Anel de notas: barras. Almas: conta como cordas (item e voz). Rebate: as notas do acorde. Não tem suporte no Pátio padrão: entra por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto. Na Sala de armas e instrumentos fica na estante dos outros instrumentos (migração `202612090001_example_layouts.sql`; [lobbies.md](lobbies.md)).
 - **Limite do inventário:** de 43 para 46 itens, com os três instrumentos de 09/12, o Didgeridoo, o Harpejji e o Synth de mão ([items.md](items.md)).
@@ -57,4 +59,4 @@ Como no Violão com a Nota sustentada ligada ([guitar.md](guitar.md#nota-única-
 ## Ideias futuras (não implementado)
 
 - Harpejji fixo, tocado sentado com as duas mãos (como o Piano de cauda).
-- Banco gravado para a voz.
+- Banco gravado de um Harpejji de verdade (o “Modern Harpejji” da Impact Soundworks é pago e precisa de autorização por escrito para virar instrumento tocável no jogo).

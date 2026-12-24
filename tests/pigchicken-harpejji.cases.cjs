@@ -311,3 +311,19 @@ test('Notas cromáticas on any instrument: off, the Estrela\'s keys outside the 
   assert.deepEqual(play(0, 'idle'), [64], 'off: F is not in C major pentatonic, the E under it plays')
   assert.deepEqual(play(0, 'brood'), [65], 'the stance opens them (the Piano de cauda\'s table)')
 })
+
+test('the recorded Harpejji: every semitone of the tapped bank, the same numbers as its manifest, its files on disk', () => {
+  const fs = require('node:fs'), path = require('node:path')
+  const T = loadTs('lib/pigchicken/harpejji-samples.ts'), { nylonPick } = loadTs('lib/pigchicken/guitar-samples.ts'), ROOT = path.resolve(__dirname, '..')
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/samples', T.TAP_FOLDER, 'manifest.json'), 'utf8'))
+  assert.equal(manifest.license, 'CC0-1.0')
+  assert.deepEqual(T.TAP_NOTES.map(n => n.midi), Array.from({ length: 44 }, (_, k) => 40 + k))
+  assert.deepEqual(T.TAP_NOTES.map(n => [n.midi, n.cents]), manifest.notes.map(n => [n.midi, n.cents]))
+  for (const n of T.TAP_NOTES) {
+    assert.ok(Math.abs(n.cents) < 30, `${n.midi}: ${n.cents}`)
+    for (const ext of ['ogg', 'm4a']) assert.ok(fs.statSync(path.join(ROOT, 'public/samples', `${T.tapFile(n)}.${ext}`)).size > 1000, `${n.midi}.${ext}`)
+  }
+  // the board's own notes (C2 to C5): from E2 each its recording, under it the lowest one, tuned down
+  for (let m = 40; m <= 72; m++) assert.equal(nylonPick(m, T.TAP_NOTES).note.midi, m)
+  near(nylonPick(36, T.TAP_NOTES).detune, -400 - T.TAP_NOTES[0].cents)
+})

@@ -41,6 +41,7 @@ const RECENT = [
         'Em Itens → Música e em Dinâmica pelo estado: o intervalo da 2ª, da 3ª e da 4ª nota, o Afastamento entre as notas (ângulo) e o Delay entre as notas.',
         'Violão: a recarga soa uma vez só, no início, e não mais a cada nota que volta.',
         'Violão: a Nota única (o quadradinho sozinho no arpejador) é uma nota simples, com o mesmo timbre das outras. A nota contínua continua disponível em Itens → Música → Nota sustentada no clique.',
+        'O Harpejji agora toca gravações de uma guitarra elétrica limpa, com o dedo batendo a corda no traste, no lugar do som sintetizado.',
         'Todos os instrumentos têm o dobro de notas no pente, e os de sopro, o dobro de fôlego.',
       ] },
       { title: 'Pátio · Mira dos instrumentos', items: [

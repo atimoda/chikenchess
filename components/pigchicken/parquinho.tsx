@@ -192,7 +192,7 @@ import { FIXED_INSTRUMENTS, HARP_BOX, seatKeepsJump, seatSpot } from "@/lib/pigc
 import { drumKit, type DrumDrag } from "@/lib/pigchicken/drum-kit"
 import { playKit, playKnock, preloadDrumKit } from "@/lib/pigchicken/drum-synth"
 import { preloadWind } from "@/lib/pigchicken/wind-play"
-import { preloadGuitar } from "@/lib/pigchicken/guitar-play"
+import { preloadStrings } from "@/lib/pigchicken/guitar-play"
 import { drumFrame, setDrumScreen } from "@/components/pigchicken/draw/drum-chart"
 import { drumBindLevels, drumKeyTokens } from "@/lib/pigchicken/drum-input"
 import { stageHeight, stageTop, stageWidth, stageY } from "@/lib/stage-size"
@@ -2198,8 +2198,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       setScaleStage(combat.music)
       // (a recorded wind, the Trompa's horn, fetched once it is in the hand: its first notes sound recorded already)
       if (combat.held) preloadWind(combat.def().voice)
-      // (the Violão: its muted strokes, the reload)
-      if (combat.held && combat.def().voice === "guitar") { preloadMutes(); preloadGuitar() }
+      // (the Violão and the Harpejji: their recorded strings; the Violão's muted strokes too, the reload)
+      if (combat.held) preloadStrings(combat.def().voice)
+      if (combat.held && combat.def().voice === "guitar") preloadMutes()
       scalePlaying.set("p1", input.fire || input.melee)
       if (input.variation) ammoWake.set("p1", true)
       // the items each local player stands on: a blue (take / swap) or grey (equip) outline with that player's grab key
