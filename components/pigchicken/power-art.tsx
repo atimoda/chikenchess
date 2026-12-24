@@ -6,6 +6,7 @@
 // only when their poles stand in different depths; otherwise their layer just slides with the camera.
 import { memo, useEffect, useMemo, useRef } from "react"
 import { POWER_MODELS, fixedDepth, powerSpans, spanFloor, spanPath, type PowerParams, type Span } from "@/lib/pigchicken/power-lines"
+import { ARM_HALF, TOWER_LATTICES, halfAt, towerBars, type TowerLattice } from "@/lib/pigchicken/power-towers"
 import { cameraRestY, followDepth, onCameraMove } from "@/lib/pigchicken/live-camera"
 import type { LayoutElement } from "@/lib/pigchicken/layout"
 
@@ -14,42 +15,30 @@ export const depthColor = (depth: number) => depth > 0
   ? `color-mix(in srgb, var(--patio-sil, #0b0a12), var(--patio-horizon, #7a6670) ${Math.round(Math.min(0.95, depth) * 85)}%)`
   : "var(--patio-sil, #0b0a12)"
 
-type Profile = [number, number][] // [y, half width] from the base up, in % of the box
-type Arm = { y: number; tip: number; attach: number } // tip: x of the left tip (mirrored right), attach: y where the wire hangs
-
-const halfAt = (profile: Profile, y: number) => {
-  for (let i = 1; i < profile.length; i++) {
-    const [ya, ha] = profile[i - 1], [yb, hb] = profile[i]
-    if (y <= ya && y >= yb) return ha + (hb - ha) * ((ya - y) / (ya - yb))
-  }
-  return profile[profile.length - 1][1]
-}
 // a lattice tower: legs along the profile, braced with an X between each pair of bars, arms with hanging insulators
-function lattice(profile: Profile, arms: Arm[], step: number, peak?: number) {
+function latticePath(lattice: TowerLattice) {
+  const { profile, arms, peak } = lattice
   const L = (y: number) => 50 - halfAt(profile, y), R = (y: number) => 50 + halfAt(profile, y)
-  const top = profile[profile.length - 1][0]
   let d = `M${L(100)} 100` + profile.map(([y]) => `L${L(y)} ${y}`).join("") + `M${R(100)} 100` + profile.map(([y]) => `L${R(y)} ${y}`).join("")
-  const bars: number[] = []
-  for (let y = 100; y > top + 0.01; y -= step * (0.55 + 0.45 * (y / 100))) bars.push(y)
-  bars.push(top)
+  const bars = towerBars(lattice)
   bars.forEach((y, i) => {
     d += `M${L(y)} ${y}L${R(y)} ${y}`
     if (i) { const p = bars[i - 1]; d += `M${L(p)} ${p}L${R(y)} ${y}M${R(p)} ${p}L${L(y)} ${y}` }
   })
   arms.forEach(a => {
-    const w = 1.6, l = L(a.y), r = R(a.y)
+    const w = ARM_HALF, l = L(a.y), r = R(a.y)
     d += `M${l} ${a.y - w}L${a.tip} ${a.y}L${l} ${a.y + w}M${r} ${a.y - w}L${100 - a.tip} ${a.y}L${r} ${a.y + w}`
     d += `M${(l + a.tip) / 2} ${a.y - w / 2}L${(l + a.tip) / 2} ${a.y + w / 2}M${(r + 100 - a.tip) / 2} ${a.y - w / 2}L${(r + 100 - a.tip) / 2} ${a.y + w / 2}`
     d += `M${a.tip} ${a.y}L${a.tip} ${a.attach}M${100 - a.tip} ${a.y}L${100 - a.tip} ${a.attach}`
   })
-  if (peak !== undefined) d += `M${L(top)} ${top}L50 ${peak}L${R(top)} ${top}`
+  if (peak) d += "M" + peak.map(([x, y]) => `${x} ${y}`).join("L")
   return d
 }
 
 const TOWERS: Record<string, string> = {
-  trelica: lattice([[100, 40], [30, 12], [3, 8]], [{ y: 10.5, tip: 4, attach: 13 }, { y: 24.5, tip: 16, attach: 27 }], 7, 0.5),
-  gato: lattice([[100, 32], [42, 9], [22, 18], [9, 14]], [{ y: 9.5, tip: 6, attach: 12 }], 6.5) + "M44 9.5L50 3L56 9.5M50 3L50 12",
-  alta: lattice([[100, 28], [6, 9], [2, 7]], [{ y: 9, tip: 24, attach: 11 }, { y: 20, tip: 6, attach: 22 }, { y: 31, tip: 18, attach: 33 }], 6, 0),
+  trelica: latticePath(TOWER_LATTICES.trelica),
+  gato: latticePath(TOWER_LATTICES.gato) + "M50 3L50 12",
+  alta: latticePath(TOWER_LATTICES.alta),
 }
 
 // the wooden and concrete poles: filled shapes (they stretch with their box)

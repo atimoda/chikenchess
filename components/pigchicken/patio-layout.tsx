@@ -10,6 +10,7 @@ import { TRAMPOLINE_DEFAULTS, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampol
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
 import { followCamera, followDepth } from "@/lib/pigchicken/live-camera"
 import { PowerArt, PowerFloors, PowerLines } from "./power-art"
+import { towerColliders } from "@/lib/pigchicken/power-towers"
 import { TreeArt, TreeStyles } from "./patio-trees"
 import { SceneryRegion } from "./scenery-region"
 import { useBareScenery } from "@/hooks/use-reduced-graphics"
@@ -356,6 +357,17 @@ function CoasterCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   </>
 }
 
+// Torre de transmissão with "Torre como plataforma": its bars and arms are two-sided lines (`data-chicken-wire`), its legs
+// climbable walls
+function TowerCollider({ el, model, depth }: { el: LayoutElement; model: string; depth: number }) {
+  const { rungs, legs } = useMemo(() => {
+    const c = towerColliders(model, el.w, el.h)
+    return { rungs: formatColliderLines(c.rungs), legs: formatColliderLines(c.legs) }
+  }, [model, el.w, el.h])
+  return <div data-chicken-id={`${el.id}:tower`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`}
+    data-chicken-line={rungs} data-chicken-walls={legs} data-chicken-wire data-chicken-nearby className="absolute" />
+}
+
 // An Ativador de grid de campo minado: its tile is a solid block while it can be filled (small and untouchable while
 // it waits, it is none), so a player stands on it and slams its options
 function MineActivatorCollider({ el, depth }: { el: LayoutElement; depth: number }) {
@@ -402,6 +414,7 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         // a Mesa de chickenchess: the table is hard (a slam with Chocar lands on its top), the stools are platforms
         if (el.kind === "chesstable") return <ChessTableCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "mineactivator") return <MineActivatorCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "tower") return el.params.power?.climb && !el.hidden ? <TowerCollider key={el.id} el={el} model={el.params.power.model} depth={depth} /> : null
         if (el.kind === "tractor") return <TractorCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "swing") return <SwingCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "seesaw") return <SeesawCollider key={el.id} el={el} depth={depth} />

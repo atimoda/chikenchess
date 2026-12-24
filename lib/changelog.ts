@@ -52,6 +52,9 @@ const RECENT = [
         'Nova opção Formato do looping 360° no Editar da Montanha-russa: escolha entre Redondo (círculo perfeito, padrão) e Gota (clássico), remodelando ao vivo os loopings da pista e os novos carimbos + Looping 360°. O modelo Looping virou Looping Duplo.',
         'Novo parâmetro Inverter lado do boneco nas viradas (desligado por padrão) na Roda-gigante e no Star Flyer: desligado, o boneco mantém o lado em que embarcou durante toda a volta; ligado, vira de lado automaticamente nas viradas.',
       ] },
+      { title: 'Pátio · Torres de transmissão', items: [
+        'Nova caixa Torre como plataforma no Editar da torre (desligada por padrão): o boneco sobe e desce pelas laterais como numa escada, e anda ou se pendura nas barras horizontais e nos braços. Vale para cada torre, nos três modelos.',
+      ] },
       { title: 'Globo · Portal', items: [
         'Na tela de seleção de personagem e habilidades, enquanto o botão mostra “Selecione um personagem”, ele fica sem fundo e sem borda, exibindo apenas o texto.',
       ] },

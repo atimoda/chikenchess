@@ -597,3 +597,37 @@ test('inverted crouch: hanging upside down under the ceiling, Up crouches both s
   assert.notEqual(turned.networkAnimation, 'slide', 'reversing direction exits inverted slide')
   assert.ok(turned.vx * sliding.vx < 0, 'slide turn kicks off in the opposite direction along the ceiling')
 })
+
+for (const model of ['trelica', 'gato', 'alta']) test('Torre como plataforma (' + model + '): Up climbs a leg to the top bar, and the bars hold her', t => {
+  const { engine, tick, key } = jumpEngine(t)
+  const { groundY } = engine.getMotionState()
+  const { towerColliders } = loadTs('lib/pigchicken/power-towers.ts'), { POWER_MODELS } = loadTs('lib/pigchicken/power-lines.ts')
+  const { formatColliderLines } = loadTs('lib/pigchicken/playground.ts')
+  const m = POWER_MODELS[model], w = m.w, h = 800, left = 700, top = groundY - h
+  const c = towerColliders(model, w, h)
+  const el = { dataset: { chickenId: 'tower', chickenNearby: '', chickenWire: '', chickenLine: formatColliderLines(c.rungs), chickenWalls: formatColliderLines(c.legs) } }
+  t.mock.method(loadTs('lib/chicken/platform-geometry.ts'), 'chickenPlatformRects', () => [{ el, rect: { left, top, right: left + w, bottom: groundY, width: w, height: h } }])
+  // from the ground, outside the left leg
+  engine.placeAt(left + c.legs[0][0][0] - 5, groundY, 1)
+  tick(2)
+  key('up', true)
+  let state = tick(2)
+  assert.equal(state.state, 'cling')
+  let ticks = 0
+  while (state.state === 'cling' && ticks++ < 3000) state = tick()
+  key('up', false)
+  state = tick(30)
+  // standing on the top bar (or the low peak over it)
+  const topBar = groundY - h + c.legs[0].at(-1)[1]
+  assert.equal(state.grounded, true)
+  assert.ok(Math.abs(state.y - topBar) < 25, `${state.y} ${topBar}`)
+  // dropped onto the middle of the tower she lands on a bar, and walks along it
+  engine.placeAt(left + w / 2 - 10, groundY - h * 0.3, 1)
+  state = tick(60)
+  assert.equal(state.grounded, true)
+  assert.ok(state.y < groundY - 50)
+  const y = state.y, x = state.x
+  key('right', true); state = tick(8); key('right', false)
+  assert.ok(state.x > x)
+  assert.ok(Math.abs(state.y - y) < 1)
+})
