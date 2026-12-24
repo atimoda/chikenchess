@@ -6,8 +6,9 @@
 // lanes are the same on both sides; the labels go on the side she aims at.
 import type { Combat } from "@/lib/pigchicken/combat"
 import { aimUp, DEGREE_COLORS, NOTE_NAMES, SCALES, type Conductor, type PitchSet } from "@/lib/pigchicken/music"
-import { HangScale, HarmonicFieldScale, INSTRUMENT_SCALES, SpiralScale, StringsScale, fieldHouses, fieldTurn, houseAt, sectorEdges, spiralAngle, spiralGap, spiralRadius, type InstrumentScale, type HangLayout, type HangShape, type HarpString, type ScaleShape, type StringTouch, type ScaleRegion, type SpiralLayout } from "@/lib/pigchicken/instrument-scales"
+import { HangScale, HarmonicFieldScale, INSTRUMENT_SCALES, SpiralScale, StringsScale, fieldHouses, fieldTurn, houseAt, sectorEdges, spiralAngle, spiralGap, spiralRadius, type InstrumentScale, type ToneQuery, type HangLayout, type HangShape, type HarpString, type ScaleShape, type StringTouch, type ScaleRegion, type SpiralLayout } from "@/lib/pigchicken/instrument-scales"
 import { hangOf, pitchOctave, registersOf } from "@/lib/pigchicken/items"
+import { intervalsOf, type Intervals } from "@/lib/pigchicken/chord-intervals"
 import { tonicNote } from "@/lib/pigchicken/vuvuzela"
 import { GLISS_RUNGS, rungAt, rungEdge } from "@/lib/pigchicken/gliss-float"
 import { DrumsScale } from "@/lib/pigchicken/instrument-scales"
@@ -81,7 +82,7 @@ export function drawScaleFan(ctx: CanvasRenderingContext2D, combat: Combat, cx: 
     return
   }
   drawScaleShape(ctx, chart, combat.music, {
-    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), aim, reach: combat.aimReach, free: combat.aimFree, chord: d.pellets, snap, marks, fade, unit: scale, rungs: d.instrument && d.gliss,
+    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), aim, reach: combat.aimReach, free: combat.aimFree, chord: d.pellets, ints: intervalsOf(d), snap, marks, fade, unit: scale, rungs: d.instrument && d.gliss,
     slide: combat.slide ? { ...SLIDE_SHAPE, x: combat.slide.x, valve: combat.slide.valve, snap: d.slideSnap / 100, fixed: d.slideBb } : undefined,
     hands: chart instanceof StringsScale ? combat.stringHands.flatMap(h => h ? [chart.touch(h.angle, h.r)] : []) : undefined,
     stringAge: i => combat.stringAge(i),
@@ -104,11 +105,15 @@ export type ScaleDraw = {
   tonic?: boolean // Nota única: the leque is one lane, the zone's tonic (lib/pigchicken/vuvuzela.ts)
   free?: boolean // the aim has no distance (the keys): the Harpejji takes the string's lowest fret in the scale, the Violão the open string
   chord?: number // Notas simultâneas: the Harpejji and the Violão light the cells of the chord's shape
+  ints?: Intervals // the interval of each of those notes (lib/pigchicken/chord-intervals.ts)
   tuning?: number // the Violão's Afinação (lib/pigchicken/guitar.ts)
   snap?: boolean // Notas cromáticas off: the cells outside the zone's scale play the nearest note in it (they step back)
   marks?: boolean // Notas da escala ressaltadas (with Notas cromáticas on): false draws the zone's notes like the others
   slide?: SlideShape // the Vara's slide now (where it is, the valves held, the Encaixe, Si♭ fixo: lib/pigchicken/trombone.ts)
 }
+
+// the notes of the chord by the instrument's intervals (undefined: the chord's own shape)
+const voicedCells = (chart: InstrumentScale, music: Conductor, tq: ToneQuery, q: ScaleDraw) => (q.ints && (q.chord ?? 1) > 1 ? chart.voiced(music, tq, q.chord!, q.ints) ?? undefined : undefined)
 
 /**
  * A scale's drawing centred at (cx, cy) with radius rOut (screen units): the same for the Pátio's layer and for the
@@ -153,12 +158,12 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   }
   if (chart instanceof HarpejjiScale) {
     const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, free: q.free, snap: q.snap }
-    drawHarpejji(ctx, chart, chart.layout(music, { octave: q.octave, snap: q.snap }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1), aim, music, !!q.snap, q.marks !== false, cx, cy, rOut, alpha, lines, alphaOn)
+    drawHarpejji(ctx, chart, chart.layout(music, { octave: q.octave, snap: q.snap }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1, voicedCells(chart, music, tq, q)), aim, music, !!q.snap, q.marks !== false, cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof GuitarScale) {
     const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, tuning: q.tuning, free: q.free, snap: q.snap }
-    drawGuitar(ctx, chart, chart.layout(music, { octave: q.octave, tuning: q.tuning, snap: q.snap }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1), aim, q.marks !== false, cx, cy, rOut, alpha, lines, alphaOn)
+    drawGuitar(ctx, chart, chart.layout(music, { octave: q.octave, tuning: q.tuning, snap: q.snap }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1, voicedCells(chart, music, tq, q)), aim, q.marks !== false, cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof MarimbulaScale) {

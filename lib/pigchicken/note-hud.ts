@@ -72,6 +72,9 @@ export function noteLook(id: ItemId, d: ItemDef): NoteLook | null {
   const group = s.style === 'trios' ? 3 : s.style === 'rosette' ? 5 : s.style === 'keys' || s.style === 'bars' ? 4 : 1
   return { style: s.style, color: s.color, n, group, deg: !!d.instrument }
 }
+/** How many slots `notes` of a magazine of `mag` light: one each, or a slot for several in a magazine bigger than the
+ * ring (the last notes keep one lit). */
+export const slotsOf = (look: NoteLook, notes: number, mag: number) => (countsAmmo(look.style) && mag > look.n ? Math.max(0, Math.ceil(notes * look.n / mag - 1e-6)) : notes)
 /** The styles that count notes in the magazine (the rest show cards, wings, a special or a charge). */
 export const countsAmmo = (s: NoteStyle) => !['cards', 'wings', 'coil', 'links', 'pulse'].includes(s)
 

@@ -13,6 +13,7 @@ import { ResetArrow } from "@/components/ui/reset-arrow"
 import { arpBeatName, stanceParamMeta, type ItemDef } from "@/lib/pigchicken/items"
 import { SYNTH_VOICE, isSynthKey } from "@/lib/pigchicken/hand-synth"
 import { pickName, tuningName } from "@/lib/pigchicken/guitar"
+import { INTERVALS, intervalName, intervalNotes, isIntervalKey } from "@/lib/pigchicken/chord-intervals"
 import { DYNAMICS, DYNAMIC_NAMES, STANCES, STANCE_LABELS, STANCE_PARAMS, STANCE_PARAM_LABELS, type Dynamic, type Stance, type StanceParam, type StanceTable, withStanceSet } from "@/lib/pigchicken/stance-dynamics"
 
 // a number's name here: the instrument's own (a projectile is a note, its damage is harmony)
@@ -31,7 +32,7 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
   return (
     <>
       {STANCES.map(s => {
-        const rule = item.stances[s], changed = !same(s), free = STANCE_PARAMS.filter(k => !rule.set.some(e => e.key === k) && (!isSynthKey(k) || synth) && (k !== "tuning" || guitar))
+        const rule = item.stances[s], changed = !same(s), notes = rule.set.find(e => e.key === "pellets")?.value ?? item.pellets, free = STANCE_PARAMS.filter(k => (!isIntervalKey(k) || notes >= intervalNotes(k)) && (k !== "noteFan" || notes > 1) && !rule.set.some(e => e.key === k) && (!isSynthKey(k) || synth) && (k !== "tuning" || guitar))
         return (
           <div key={s} className="grid gap-1">
             <div className="flex items-center justify-between gap-2">
@@ -57,8 +58,15 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
               return (
                 <div key={k} className="flex items-center gap-1 pl-3">
                   <div className="min-w-0 flex-1">
-                    <PatioRange label={t(paramLabel(k, item))} min={m.min} max={m.max} step={m.step} value={v} display={k === "chromatic" ? (v > 0 ? t("ligadas") : t("desligadas")) : k === "tuning" ? tuningName(v, t) : k === "pick" ? (v > 0 ? pickName(v, t).toLowerCase() : t("desligado")) : k === "arpBeat" ? arpBeatName(v, t).toLowerCase() : `${v}${m.unit ? ` ${t(m.unit)}` : ""}`}
-                      onChange={n => onChange(table => { table[s].set = withStanceSet(table[s].set, k, n) })} />
+                    {isIntervalKey(k) ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <span>{t(paramLabel(k, item))}</span>
+                        <StepSelect aria-label={t(paramLabel(k, item))} value={v} onChange={e => { const n = Number(e.target.value); onChange(table => { table[s].set = withStanceSet(table[s].set, k, n) }) }} className={cn(BOX, "w-44 px-2")}>
+                          {INTERVALS.map(n => <option key={n} value={n}>{intervalName(n, t)}</option>)}
+                        </StepSelect>
+                      </div>
+                    ) : <PatioRange label={t(paramLabel(k, item))} min={m.min} max={m.max} step={m.step} value={v} display={k === "chromatic" ? (v > 0 ? t("ligadas") : t("desligadas")) : k === "tuning" ? tuningName(v, t) : k === "pick" ? (v > 0 ? pickName(v, t).toLowerCase() : t("desligado")) : k === "arpBeat" ? arpBeatName(v, t).toLowerCase() : `${v}${m.unit ? ` ${t(m.unit)}` : ""}`}
+                      onChange={n => onChange(table => { table[s].set = withStanceSet(table[s].set, k, n) })} />}
                   </div>
                   <button type="button" aria-label={t("Remover {label}", { label: t(paramLabel(k, item)) })} title={t("Remover")} onClick={() => onChange(table => { table[s].set = withStanceSet(table[s].set, k, undefined) })}
                     className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>

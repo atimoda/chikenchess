@@ -22,7 +22,7 @@ O Harpejji de verdade é um instrumento de cordas tocado por toque (tapping), co
 
 ### Como se toca (com Nota sustentada no clique)
 
-Igual ao Violão ([guitar.md](guitar.md#nota-única-a-nota-segurada-tremolo-e-ligadura)):
+Como no Violão com a Nota sustentada ligada ([guitar.md](guitar.md#nota-única-a-nota-segurada-tremolo-e-ligadura)):
 
 - **Toque:** apertar Atirar toca a casa da mira e a nota fica soando enquanto segura; soltar para ([sustain-note.md](sustain-note.md)).
 - **Ligadura só na mesma corda:** com Atirar segurado, mudar de traste na mesma corda emenda a nota nova sem ataque (hammer-on para fora, pull-off para dentro). Passar para **outra corda** é um toque novo, com ataque.
@@ -43,9 +43,9 @@ Igual ao Violão ([guitar.md](guitar.md#nota-única-a-nota-segurada-tremolo-e-li
 
 ### O instrumento
 
-- Família Cordas, ficha da Pistola (som de equipar e de troca de escala da Pistola), escala Harpejji como única escala, Arpejador em Nota única, nota de 1,5 s, 10 por segundo, pente de 40 notas que voltam sozinhas, projétil dano 12, velocidade 900. **Nota sustentada no clique** e **Ligadura** ligadas, Slide máximo 1 semitom, sem vibrato natural, sem Volume pela distância (1 a 1: o alcance escolhe o traste, a força vem do estado).
+- Família Cordas, ficha da Pistola (som de equipar e de troca de escala da Pistola), escala Harpejji como única escala, Arpejador em Nota única, nota de 1,5 s, 10 por segundo, pente de 80 notas que voltam sozinhas, projétil dano 12, velocidade 900. **Nota sustentada no clique** e **Ligadura** ligadas, Slide máximo 1 semitom, sem vibrato natural, sem Volume pela distância (1 a 1: o alcance escolhe o traste, a força vem do estado).
 - **Som:** sintetizado (voz `harpejji`): corda elétrica limpa tocada por toque, com o estalo do dedo no traste e um corpo que escurece enquanto soa. Não há banco gravado.
-- **Dinâmica pelo estado:** regra geral. Notas simultâneas: 3 Chocando, 2 Agachado, 1 nos outros estados. Notas cromáticas ligadas em todos.
+- **Dinâmica pelo estado:** regra geral. Notas simultâneas: 3 Chocando (terça e sétima), 2 Agachado (sexta), a 18° e 0,05 s uma da outra ([chord-intervals.md](chord-intervals.md)), 1 nos outros estados. Notas cromáticas ligadas em todos.
 - Segura com as duas asas. Mira espacial: ponto. Anel de notas: barras. Almas: conta como cordas (item e voz). Rebate: as notas do acorde. Não tem suporte no Pátio padrão: entra por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto. Na Sala de armas e instrumentos fica na estante dos outros instrumentos (migração `202612090001_example_layouts.sql`; [lobbies.md](lobbies.md)).
 - **Limite do inventário:** de 43 para 46 itens, com os três instrumentos de 09/12, o Didgeridoo, o Harpejji e o Synth de mão ([items.md](items.md)).
 

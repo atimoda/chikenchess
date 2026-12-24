@@ -85,9 +85,9 @@ test('a held note slides inside its band: the band\'s edges are the slide\'s end
 
 test('the three items as the plan set them: Nota sustentada, Ligadura, Fôlego, Slide máximo, Recuo, register key', () => {
   const want = {
-    bassoon: { name: 'Fagote', octave: -1, breath: 6, slideMax: 0.5, recoilPush: 180, bands: 2, jump: 12 },
-    oboe: { name: 'Oboé', octave: 1, breath: 10, slideMax: 0.5, recoilPush: 120, bands: 2, jump: 12 },
-    clarinet: { name: 'Clarinete', octave: 0, breath: 8, slideMax: 3, recoilPush: 140, bands: 3, jump: 19 },
+    bassoon: { name: 'Fagote', octave: -1, breath: 12, slideMax: 0.5, recoilPush: 180, bands: 2, jump: 12 },
+    oboe: { name: 'Oboé', octave: 1, breath: 20, slideMax: 0.5, recoilPush: 120, bands: 2, jump: 12 },
+    clarinet: { name: 'Clarinete', octave: 0, breath: 16, slideMax: 3, recoilPush: 140, bands: 3, jump: 19 },
   }
   for (const [id, w] of Object.entries(want)) {
     const d = DEFAULT_ITEMS[id]

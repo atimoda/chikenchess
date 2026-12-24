@@ -52,7 +52,7 @@ test('the three tubas: brass on the rifle\'s sheet, the note held, recorded voic
     assert.equal(INSTRUMENT_WEAPON[id], 'rifle')
     assert.ok(windBankOf(d.voice), `${id} plays recordings`)
     assert.ok(VOICE_LABELS[d.voice])
-    assert.ok(d.breath > 0 && d.breath <= 5, `${id}: Fôlego short`)
+    assert.ok(d.breath > 0 && d.breath <= 10, `${id}: Fôlego short`)
     assert.ok(d.recoilPush >= 220, id)
     assert.equal(d.pivotAt, 'mouth')
     assert.equal(shotClass(id), 'wind')
@@ -68,7 +68,7 @@ test('the three tubas: brass on the rifle\'s sheet, the note held, recorded voic
   assert.equal(center(ib), center(DEFAULT_ITEMS.trumpet) - 24)
   assert.equal(ib.pierce, 2)
   assert.equal(ib.legato, false)
-  assert.equal(ib.breath, 4); assert.equal(ib.recoilPush, 320)
+  assert.equal(ib.breath, 8); assert.equal(ib.recoilPush, 320)
   for (const id of INSTRUMENT_IDS) if (id !== 'iberian') {
     assert.ok(DEFAULT_ITEMS[id].size <= ib.size, `${id} not bigger`)
     assert.ok(center(DEFAULT_ITEMS[id]) >= center(ib), `${id} not lower`)
@@ -78,11 +78,11 @@ test('the three tubas: brass on the rifle\'s sheet, the note held, recorded voic
   // Elgar, the agility: a fourth over the Iberian, tied, a semitone of slide, faster, the brass band's vibrato
   assert.equal(center(el) - center(ib), 5)
   assert.equal(el.legato, true); assert.equal(el.slideMax, 1); assert.equal(el.vibratoDepth, 10)
-  assert.equal(el.breath, 5); assert.equal(el.recoilPush, 220)
+  assert.equal(el.breath, 10); assert.equal(el.recoilPush, 220)
   // Cimbasso, the edge: a thin, fast note that harmonizes more; B♭ low
   assert.ok(ci.size < el.size && ci.speed > el.speed && ci.damage > el.damage && ci.damage > ib.damage)
   assert.equal(center(ci) % 12, 10, 'a B♭')
-  assert.equal(ci.breath, 3); assert.equal(ci.recoilPush, 280)
+  assert.equal(ci.breath, 6); assert.equal(ci.recoilPush, 280)
 })
 
 test('the Cimbasso does not play soft (Piano at the least) and harmonizes more flying and in the slide', () => {
@@ -199,7 +199,7 @@ test('the Vuvuzela: a stadium horn on the pump\'s sheet, one note, freezing, nev
   assert.ok(d.range < DEFAULT_ITEMS.trumpet.range)
   assert.ok(d.stun > 0, 'Paralisa')
   assert.ok(d.outTune > 0)
-  assert.equal(d.breath, 3); assert.equal(d.recoilPush, 300)
+  assert.equal(d.breath, 6); assert.equal(d.recoilPush, 300)
   assert.equal(windBankOf(d.voice), null, 'synthesized')
   assert.equal(VOICE_LABELS.vuvuzela, 'Vuvuzela')
   const dyn = Object.fromEntries(STANCES.map(s => [s, d.stances[s].dyn]))

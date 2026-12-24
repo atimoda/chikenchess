@@ -65,9 +65,9 @@ test('only instruments that ask for it sustain, and never the violin\'s beam', (
   assert.ok(sn.sustainOn(DEFAULT_ITEMS.flute))
   assert.equal(DEFAULT_ITEMS.flute.slideMax, 2)
   for (const id of ['sax', 'violin', 'keys', 'harp', 'hangdrum']) assert.equal(DEFAULT_ITEMS[id].sustain, false, id)
-  // the Violão holds its Nota única while Atirar is held
-  assert.equal(DEFAULT_ITEMS.guitar.sustain, true)
-  assert.ok(sn.sustainOn(DEFAULT_ITEMS.guitar))
+  // the Violão's Nota única is a plucked note like its others (Nota sustentada is still in its panel)
+  assert.equal(DEFAULT_ITEMS.guitar.sustain, false)
+  assert.ok(sn.sustainOn({ ...DEFAULT_ITEMS.guitar, sustain: true }))
   assert.equal(sn.sustainOn({ sustain: true, instrument: true, beam: true }), false)
   assert.equal(sn.sustainOn({ sustain: true, instrument: false }), false)
 })
@@ -272,22 +272,22 @@ test('Fôlego: the cost of breath by dynamic (Mezzo-piano 1×, Fortississimo 2×
   assert.equal(sn.breathSpend(24, 6, 'mp', 1), 4)
   assert.equal(sn.breathSpend(24, 6, 'fff', 1), 8)
   assert.equal(sn.breathSpend(24, 0, 'fff', 1), 0, '0 = off')
-  assert.equal(DEFAULT_ITEMS.trumpet.breath, 6)
-  assert.equal(DEFAULT_ITEMS.horn.breath, 7)
+  assert.equal(DEFAULT_ITEMS.trumpet.breath, 12)
+  assert.equal(DEFAULT_ITEMS.horn.breath, 14)
   assert.equal(DEFAULT_ITEMS.flute.breath, 0)
   assert.ok(sn.breathOn(DEFAULT_ITEMS.trumpet))
   assert.ok(!sn.breathOn({ ...DEFAULT_ITEMS.trumpet, sustain: false }), 'only on a sustained note')
 })
 
 test('Fôlego: the note held spends the magazine as seconds of breath; starting one costs nothing more', () => {
-  const mag = DEFAULT_ITEMS.trumpet.mag
+  const { mag, breath } = DEFAULT_ITEMS.trumpet
   const { c } = trumpet({ refillTime: 0 })
   press(c)
   assert.equal(c.held.ammo, mag, 'the attack spends no note')
   wait(c, 1.5)
-  // standing still is Mezzo-piano: 6 s of breath spend the magazine at mag / 6 a second
+  // standing still is Mezzo-piano: its breath spends the magazine at mag / breath a second
   const spent = mag - c.held.ammo
-  assert.ok(Math.abs(spent - mag / 6 * 1.5) < mag / 6 * 0.1, `spent ${spent}`)
+  assert.ok(Math.abs(spent - mag / breath * 1.5) < mag / breath * 0.1, `spent ${spent}`)
   const loud = trumpet({ refillTime: 0, stances: { ...DEFAULT_ITEMS.trumpet.stances, idle: { ...DEFAULT_ITEMS.trumpet.stances.idle, dyn: 'fff' } } })
   press(loud.c); wait(loud.c, 1.5)
   assert.ok(Math.abs((mag - loud.c.held.ammo) - 2 * spent) < mag * 0.05, 'Fortississimo spends twice as fast')

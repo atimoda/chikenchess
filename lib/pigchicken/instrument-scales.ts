@@ -91,6 +91,7 @@
 //     them (lib/pigchicken/drum-kit.ts, which also says how they are played). No pitch follows the aim: a hit's
 //     "note" is the piece's number on the General MIDI drum map.
 // Angles are screen radians (0 = right, π/2 = down, -π/2 = up).
+import { intervalChord, type Intervals } from './chord-intervals'
 import { msg } from '../i18n'
 import { SCALES, aimUp, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
@@ -221,6 +222,14 @@ export abstract class InstrumentScale {
   // `n` notes sounding together on neighbouring cells, the highest first (the Gaita's neighbouring holes on the same
   // breath); null: the scale has none, and they are the chord's notes around the aim's
   cluster(_music: Conductor, _q: ToneQuery, _n: number): number[] | null { return null }
+  // the lowest and highest notes the instrument has there (a chord's notes stay between them); null: no limit
+  noteRange(_music: Conductor, _q: ToneQuery): [number, number] | null { return null }
+  // `n` notes by the item's intervals (lib/pigchicken/chord-intervals.ts), the aim's note `root` first; `auto`: the
+  // instrument's own chord, for the ones in Automático. null: no interval asked for
+  voiced(music: Conductor, q: ToneQuery, n: number, ints: Intervals, root = this.noteFor(music, q), auto = this.cluster(music, q, n) ?? []): number[] | null {
+    const zone = music.zone
+    return intervalChord((SCALES[zone.chordScale] ?? SCALES.major).steps, zone.root, root, n, ints, auto, this.noteRange(music, q))
+  }
   // the drone under everything the aim plays (the Didgeridoo's: the zone's tonic in the tube's register): a Nota
   // sustentada on a scale with one holds it and never starts it again, whatever cell the aim goes into; null: none
   droneOf(_music: Conductor, _q: ToneQuery): number | null { return null }
@@ -923,11 +932,12 @@ export class HarpejjiScale extends InstrumentScale {
     return fitBoard(shape.map(o => root + o), this.lowOf(music, q.octave), this.strings, this.frets)
   }
   cluster(music: Conductor, q: ToneQuery, n: number) { return this.chord(music, q, n).sort((a, b) => b - a) }
+  noteRange(music: Conductor, q: ToneQuery): [number, number] { const low = this.lowOf(music, q.octave); return [low, boardNote(low, this.strings - 1, this.frets - 1)] }
   /** The cells of the chord's shape under the hand (their indexes in the layout), the aimed one first. */
-  shapeCells(music: Conductor, q: ToneQuery, n: number): number[] {
+  shapeCells(music: Conductor, q: ToneQuery, n: number, notes = this.chord(music, q, n)): number[] {
     const t = this.touch(music, q), frets = this.frets, low = this.lowOf(music, q.octave)
     const out = [t.index]
-    for (const m of this.chord(music, q, n)) {
+    for (const m of notes) {
       const c = cellNear(m, low, t.string, t.fret, this.strings, frets)
       if (c && !out.includes(c.string * frets + c.fret)) out.push(c.string * frets + c.fret)
     }
@@ -1009,11 +1019,12 @@ export class GuitarScale extends InstrumentScale {
     return fitNeck(guitarChord((SCALES[zone.chordScale] ?? SCALES.major).steps, zone.root, root, n).map(o => root + o), top)
   }
   cluster(music: Conductor, q: ToneQuery, n: number) { return this.chord(music, q, n) }
+  noteRange(music: Conductor, q: ToneQuery): [number, number] { const pool = this.pool(music, q); return [pool[0], pool[pool.length - 1]] }
   /** The rungs of the chord under the hand (their indexes in the layout), the aimed one first: each other note on
    * the string its turn in the chord asks for (the next one up, then the next), the fewest frets away. */
-  shapeCells(music: Conductor, q: ToneQuery, n: number): number[] {
+  shapeCells(music: Conductor, q: ToneQuery, n: number, notes = this.chord(music, q, n)): number[] {
     const t = this.touch(q), lay = this.layout(music, q), out = [t.index]
-    this.chord(music, q, n).slice(1).forEach((m, k) => {
+    notes.slice(1).forEach((m, k) => {
       let best = -1, score = Infinity
       for (const c of lay.cells) {
         if (c.midi !== m || out.includes(c.index)) continue

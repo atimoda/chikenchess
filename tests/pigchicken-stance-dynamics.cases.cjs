@@ -75,8 +75,8 @@ test('the general rule is every instrument\'s table; the Violão plays more note
   for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS].filter(id => id !== 'cimbasso' && id !== 'vuvuzela' && id !== 'handsynth' && id !== 'guitar')) {
     for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS[id].stances[s].dyn, own[id]?.[s] ?? S.DEFAULT_STANCE_DYNAMICS[s], `${id} ${s}`)
   }
-  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 3 }])
-  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.crouch.set, [{ key: 'pellets', value: 2 }])
+  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 3 }, { key: 'int2', value: 4 }, { key: 'int3', value: 9 }])
+  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.crouch.set, [{ key: 'pellets', value: 2 }, { key: 'int2', value: 9 }])
   assert.deepEqual(DEFAULT_ITEMS.flute.stances.brood.set, [])
   // each item has a table of its own
   assert.notEqual(DEFAULT_ITEMS.flute.stances, DEFAULT_ITEMS.sax.stances)
@@ -126,7 +126,7 @@ test('the panels\' saved levels keep a number added to a stance and one taken ou
   const back = I.itemsOver(deepOver(base, diff))
   assert.deepEqual(back.flute.stances.jump, { dyn: 'fff', set: [{ key: 'pellets', value: 3 }] })
   assert.deepEqual(back.guitar.stances.brood.set, [])
-  assert.deepEqual(back.guitar.stances.crouch.set, [{ key: 'pellets', value: 2 }])
+  assert.deepEqual(back.guitar.stances.crouch.set, DEFAULT_ITEMS.guitar.stances.crouch.set)
 })
 
 // ---------- in the combat ----------

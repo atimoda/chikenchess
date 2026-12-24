@@ -17,7 +17,7 @@ A chave de registro das madeiras: a mesma posição dos dedos, com a chave, toca
 
 ### Os três instrumentos
 
-Todos na ficha do Rifle (troca de escala com o som de recarga do Rifle), um aperto por nota (6 por segundo, pente de 20 notas que voltam sozinhas), escala Registros como única escala, notas da escala da zona, arpejador desligado, nota curta de 0,35 s, **Nota sustentada no clique** ligada (segurar Atirar segura a nota) e **Ligadura** ligada. Dinâmica pelo estado do boneco pela regra geral ([stance-dynamics.md](stance-dynamics.md)), menos onde dito. Seguros pela boca (a palheta na boca), a asa nas chaves. Mira espacial: anel de pontos. Almas: contam como sopro (item e voz). Não têm suporte no Pátio padrão: entram por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto.
+Todos na ficha do Rifle (troca de escala com o som de recarga do Rifle), um aperto por nota (6 por segundo, pente de 40 notas que voltam sozinhas), escala Registros como única escala, notas da escala da zona, arpejador desligado, nota curta de 0,35 s, **Nota sustentada no clique** ligada (segurar Atirar segura a nota) e **Ligadura** ligada. Dinâmica pelo estado do boneco pela regra geral ([stance-dynamics.md](stance-dynamics.md)), menos onde dito. Seguros pela boca (a palheta na boca), a asa nas chaves. Mira espacial: anel de pontos. Almas: contam como sopro (item e voz). Não têm suporte no Pátio padrão: entram por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto.
 
 | | Fagote | Oboé | Clarinete |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Todos na ficha do Rifle (troca de escala com o som de recarga do Rifle), um aper
 | Oitava | −1 (uma oitava abaixo da Trompa) | +1 | 0 |
 | Faixas | 2: oitava | 2: oitava | 3: oitava e quinta, depois mais uma sexta (harmônicos 1, 3 e 5) |
 | Slide máximo | 0,5 semitom | 0,5 semitom | 3 semitons (o glissando) |
-| Fôlego | 6 s | 10 s | 8 s |
+| Fôlego | 12 s | 20 s | 16 s |
 | Vibrato | 5 cents depois de 0,3 s | 12 cents depois de 0,4 s | nenhum |
 | Volume pela distância | 0,5 a 1 | 0,6 a 1 | 0,3 a 1 (a maior dinâmica) |
 | Recuo | 180 | 120 | 140 |
