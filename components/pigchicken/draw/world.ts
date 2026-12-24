@@ -9,6 +9,7 @@ import { nearestPoint } from "@/lib/pigchicken/eyes"
 import { lookSpecies } from "@/lib/pigchicken/enemies"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
 import { RACK_ITEM_START, rackCountdown } from "@/lib/pigchicken/racks"
+import { boxOverlapsDomes, pointOverlapsDomes, type DomeRect } from "@/lib/pigchicken/dome"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { type Temple } from "@/lib/pigchicken/temple"
 import { t as tr } from "@/lib/i18n"
@@ -70,7 +71,16 @@ export const groupBindLabels = (c: ChickenControls, devices: readonly InputDevic
   (["nextInstrument", "nextWeapon", "nextUtility"] as const).map(a => bindLabel(c, devices, a).toUpperCase() || null)
 // glow: Configurações do Pátio → Brilho dos itens, over every item lying on the floor (in its group's color), from
 // its maximum with a boneco of `glowFrom` (world points) on the item to its minimum at the glow's distance
-export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows, glowFrom: readonly { x: number; y: number }[] = []) {
+export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows, glowFrom: readonly { x: number; y: number }[] = [], closedDomes?: readonly DomeRect[]) {
+  const domes = closedDomes?.length ? closedDomes : null
+  const bulletOverDome = (b: Combat["bullets"][number]) => !!domes && !b.room && (!!b.hold || pointOverlapsDomes(b.x, b.y, domes, Math.max(48, b.size + 36)))
+  const thrownOverDome = (o: Combat["thrown"][number]) => !!domes && !o.room && pointOverlapsDomes(o.x, o.y, domes, 48)
+  const flightOverDome = (f: Combat["flights"][number]) => !!domes && pointOverlapsDomes(f.x, f.y, domes, 64)
+  const tracerOverDome = (tr: Combat["tracers"][number]) => !!domes && boxOverlapsDomes(tr.x1, tr.y1, tr.x2, tr.y2, domes, 8)
+  const boomOverDome = (b: Combat["booms"][number]) => !!domes && boxOverlapsDomes(b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r, domes, 4)
+  const boltOverDome = (b: Combat["bolts"][number]) => !!domes && boxOverlapsDomes(b.x1, b.y1, b.x2, b.y2, domes, 16)
+  const puffOverDome = (p: Combat["puffs"][number]) => !!domes && pointOverlapsDomes(p.x, p.y, domes, 36)
+  const sparkOverDome = (s: Combat["sparks"][number]) => !!domes && pointOverlapsDomes(s.x, s.y, domes, 24)
   const visible = (x: number, y: number, w = 160, h = 240) => intersectsView({ x: x - w / 2, y: y - h, w, h }, view, 32)
   const X = (x: number) => x - camX
   const t = performance.now() / 1000
@@ -143,11 +153,12 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     ctx.restore()
   })
   combat.thrown.forEach(o => {
+    if (thrownOverDome(o)) return
     if (!visible(o.x, o.y + 80) || (roomVisible && !roomVisible(o.room?.id))) return
     ctx.save(); ctx.translate(X(o.x), o.y); ctx.rotate(o.angle); drawItem(ctx, o.owned.item, 64, 34); ctx.restore()
   })
   combat.critters.forEach(c => { if (!visible(c.x, c.y + 60)) return; if (c.kind === "bird") drawBird(ctx, c, X(c.x)); else drawPerson(ctx, c, X(c.x)) })
-  drawFlights(ctx, combat, camX, view)
+  drawFlights(ctx, combat, camX, view, domes ? f => !flightOverDome(f) : undefined)
   drawHooks(ctx, combat, camX, view)
   drawCards(ctx, combat, camX, view)
   const drawTarget = (ctx: Ctx, g: Combat["targets"][number], x: number) => {
@@ -184,52 +195,26 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   drawSpray(ctx, combat.enemyEffects, camX, visible)
   const pulse = Math.pow(1 - combat.music.beatPhase, 3)
   combat.bullets.forEach(b => {
+    if (bulletOverDome(b)) return
     if (roomVisible && !roomVisible(b.room?.id)) return
     if (b.hold) drawHoldTrail(ctx, b, X, t)
     if (!visible(b.x, b.y + 100, Math.max(200, b.size * 2 + 64))) return
-    const len = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / len, uy = b.vy / len, x = X(b.x)
-    ctx.lineCap = "round"
-    if (b.note) drawNote(ctx, b, x, pulse)
-    else if (b.item === "grenade") {
-      ctx.fillStyle = "#4b5320"; ctx.beginPath(); ctx.arc(x, b.y, b.size, 0, Math.PI * 2); ctx.fill()
-      // the fuse blinks faster as it runs out
-      if (Math.sin(b.t * (6 + b.t * 10)) > 0) { ctx.fillStyle = "#ff6b5b"; ctx.beginPath(); ctx.arc(x, b.y - b.size, 2.5, 0, Math.PI * 2); ctx.fill() }
-    } else if (b.item === "launcher") {
-      ctx.strokeStyle = "rgba(255,170,80,0.8)"; ctx.lineWidth = b.size
-      ctx.beginPath(); ctx.moveTo(x - ux * 30, b.y - uy * 30); ctx.lineTo(x - ux * 8, b.y - uy * 8); ctx.stroke()
-      ctx.strokeStyle = "#d6453d"; ctx.lineWidth = b.size + 2
-      ctx.beginPath(); ctx.moveTo(x - ux * 10, b.y - uy * 10); ctx.lineTo(x, b.y); ctx.stroke()
-    } else if (b.item === "bow") {
-      ctx.strokeStyle = "#c9a46a"; ctx.lineWidth = 2
-      ctx.beginPath(); ctx.moveTo(x - ux * 30, b.y - uy * 30); ctx.lineTo(x, b.y); ctx.stroke()
-      ctx.fillStyle = "#c9ced6"; ctx.beginPath(); ctx.moveTo(x + ux * 4, b.y + uy * 4); ctx.lineTo(x - ux * 4 - uy * 4, b.y - uy * 4 + ux * 4); ctx.lineTo(x - ux * 4 + uy * 4, b.y - uy * 4 - ux * 4); ctx.fill()
-    } else {
-      ctx.strokeStyle = "rgba(255,230,140,0.9)"; ctx.lineWidth = b.size
-      ctx.beginPath(); ctx.moveTo(x - ux * 14, b.y - uy * 14); ctx.lineTo(x, b.y); ctx.stroke()
-    }
+    drawBulletSprite(ctx, b, X(b.x), pulse)
   })
-  combat.tracers.forEach(t => {
-    if (!intersectsView({ x: Math.min(t.x1, t.x2), y: Math.min(t.y1, t.y2), w: Math.abs(t.x2 - t.x1), h: Math.abs(t.y2 - t.y1) }, view, 8)) return
-    ctx.strokeStyle = `rgba(255,245,200,${Math.min(1, t.life * 10)})`; ctx.lineWidth = 2
-    ctx.beginPath(); ctx.moveTo(X(t.x1), t.y1); ctx.lineTo(X(t.x2), t.y2); ctx.stroke()
+  combat.tracers.forEach(tr => {
+    if (tracerOverDome(tr)) return
+    if (!intersectsView({ x: Math.min(tr.x1, tr.x2), y: Math.min(tr.y1, tr.y2), w: Math.abs(tr.x2 - tr.x1), h: Math.abs(tr.y2 - tr.y1) }, view, 8)) return
+    ctx.strokeStyle = `rgba(255,245,200,${Math.min(1, tr.life * 10)})`; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(X(tr.x1), tr.y1); ctx.lineTo(X(tr.x2), tr.y2); ctx.stroke()
   })
   combat.booms.forEach(b => {
+    if (boomOverDome(b)) return
     if (!intersectsView({ x: b.x - b.r, y: b.y - b.r, w: b.r * 2, h: b.r * 2 }, view, 8)) return
-    if (b.color) {
-      // an instrument's burst: rings of colour opening out
-      const k = 1 - b.life / 0.5
-      ctx.lineWidth = 3
-      ;[1, 0.7, 0.4].forEach((f, i) => { ctx.strokeStyle = b.color!; ctx.globalAlpha = (1 - k) * (0.9 - i * 0.25); ctx.beginPath(); ctx.arc(X(b.x), b.y, b.r * f * (0.2 + 0.8 * k), 0, Math.PI * 2); ctx.stroke() })
-      ctx.globalAlpha = 1
-      return
-    }
-    const k = 1 - b.life / 0.35
-    ctx.fillStyle = `rgba(255,170,70,${0.45 * (1 - k)})`; ctx.beginPath(); ctx.arc(X(b.x), b.y, b.r * (0.3 + 0.7 * k), 0, Math.PI * 2); ctx.fill()
-    ctx.strokeStyle = `rgba(255,240,200,${0.8 * (1 - k)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(b.x), b.y, b.r * k, 0, Math.PI * 2); ctx.stroke()
+    drawBoomSprite(ctx, b, X(b.x))
   })
-  drawBolts(ctx, combat, camX, view, t)
-  combat.puffs.forEach(p => { if (visible(p.x, p.y + 30, 60, 60)) drawPuff(ctx, X(p.x), p.y, p) })
-  combat.sparks.forEach(s => { if (!visible(s.x, s.y + s.size, s.size * 2, s.size * 2)) return; ctx.globalAlpha = Math.max(0, s.life / s.max); ctx.fillStyle = s.color; ctx.fillRect(X(s.x) - s.size / 2, s.y - s.size / 2, s.size, s.size) })
+  drawBolts(ctx, combat, camX, view, t, domes ? b => !boltOverDome(b) : undefined)
+  combat.puffs.forEach(p => { if (!puffOverDome(p) && visible(p.x, p.y + 30, 60, 60)) drawPuff(ctx, X(p.x), p.y, p) })
+  combat.sparks.forEach(s => { if (sparkOverDome(s) || !visible(s.x, s.y + s.size, s.size * 2, s.size * 2)) return; ctx.globalAlpha = Math.max(0, s.life / s.max); ctx.fillStyle = s.color; ctx.fillRect(X(s.x) - s.size / 2, s.y - s.size / 2, s.size, s.size) })
   ctx.globalAlpha = 1
   ctx.font = "bold 13px ui-monospace, monospace"; ctx.textAlign = "center"
   combat.texts.forEach(tx => {
@@ -241,4 +226,99 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   drawSkyFlash(ctx, combat, camX, view)
   // the tips of destroyed dummies, above everything
   combat.targets.forEach(g => { if (g.dummy && (g.dummy.tipT > 0 || visible(g.x, g.y, 400, g.h + 300))) drawDummyTip(ctx, g, X(g.x), t) })
+}
+
+function drawBulletSprite(ctx: Ctx, b: Combat["bullets"][number], x: number, pulse: number) {
+  const len = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / len, uy = b.vy / len
+  ctx.lineCap = "round"
+  if (b.note) drawNote(ctx, b, x, pulse)
+  else if (b.item === "grenade") {
+    ctx.fillStyle = "#4b5320"; ctx.beginPath(); ctx.arc(x, b.y, b.size, 0, Math.PI * 2); ctx.fill()
+    if (Math.sin(b.t * (6 + b.t * 10)) > 0) { ctx.fillStyle = "#ff6b5b"; ctx.beginPath(); ctx.arc(x, b.y - b.size, 2.5, 0, Math.PI * 2); ctx.fill() }
+  } else if (b.item === "launcher") {
+    ctx.strokeStyle = "rgba(255,170,80,0.8)"; ctx.lineWidth = b.size
+    ctx.beginPath(); ctx.moveTo(x - ux * 30, b.y - uy * 30); ctx.lineTo(x - ux * 8, b.y - uy * 8); ctx.stroke()
+    ctx.strokeStyle = "#d6453d"; ctx.lineWidth = b.size + 2
+    ctx.beginPath(); ctx.moveTo(x - ux * 10, b.y - uy * 10); ctx.lineTo(x, b.y); ctx.stroke()
+  } else if (b.item === "bow") {
+    ctx.strokeStyle = "#c9a46a"; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(x - ux * 30, b.y - uy * 30); ctx.lineTo(x, b.y); ctx.stroke()
+    ctx.fillStyle = "#c9ced6"; ctx.beginPath(); ctx.moveTo(x + ux * 4, b.y + uy * 4); ctx.lineTo(x - ux * 4 - uy * 4, b.y - uy * 4 + ux * 4); ctx.lineTo(x - ux * 4 + uy * 4, b.y - uy * 4 - ux * 4); ctx.fill()
+  } else {
+    ctx.strokeStyle = "rgba(255,230,140,0.9)"; ctx.lineWidth = b.size
+    ctx.beginPath(); ctx.moveTo(x - ux * 14, b.y - uy * 14); ctx.lineTo(x, b.y); ctx.stroke()
+  }
+}
+
+function drawBoomSprite(ctx: Ctx, b: Combat["booms"][number], x: number) {
+  if (b.color) {
+    const k = 1 - b.life / 0.5
+    ctx.lineWidth = 3
+    ;[1, 0.7, 0.4].forEach((f, i) => { ctx.strokeStyle = b.color!; ctx.globalAlpha = (1 - k) * (0.9 - i * 0.25); ctx.beginPath(); ctx.arc(x, b.y, b.r * f * (0.2 + 0.8 * k), 0, Math.PI * 2); ctx.stroke() })
+    ctx.globalAlpha = 1
+    return
+  }
+  const k = 1 - b.life / 0.35
+  ctx.fillStyle = `rgba(255,170,70,${0.45 * (1 - k)})`; ctx.beginPath(); ctx.arc(x, b.y, b.r * (0.3 + 0.7 * k), 0, Math.PI * 2); ctx.fill()
+  ctx.strokeStyle = `rgba(255,240,200,${0.8 * (1 - k)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, b.y, b.r * k, 0, Math.PI * 2); ctx.stroke()
+}
+
+/** Whether any outside projectile or combat effect currently overlaps a closed dome's front shell in this view. */
+export function hasFrontProjectiles(combat: Combat, view: ViewRect, closedDomes: readonly DomeRect[]): boolean {
+  if (!closedDomes.length) return false
+  const visible = (x: number, y: number, w = 160, h = 240) => intersectsView({ x: x - w / 2, y: y - h, w, h }, view, 32)
+  if (combat.bullets.some(b => !b.room && (!!b.hold || pointOverlapsDomes(b.x, b.y, closedDomes, Math.max(48, b.size + 36))))) return true
+  if (combat.thrown.some(o => !o.room && pointOverlapsDomes(o.x, o.y, closedDomes, 48) && visible(o.x, o.y + 80))) return true
+  if (combat.flights.some(f => pointOverlapsDomes(f.x, f.y, closedDomes, 64) && intersectsView({ x: f.x - 60, y: f.y - 60, w: 120, h: 120 }, view, 40))) return true
+  if (combat.tracers.some(tr => boxOverlapsDomes(tr.x1, tr.y1, tr.x2, tr.y2, closedDomes, 8))) return true
+  if (combat.booms.some(b => boxOverlapsDomes(b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r, closedDomes, 4))) return true
+  if (combat.bolts.some(b => b.t >= 0 && boxOverlapsDomes(b.x1, b.y1, b.x2, b.y2, closedDomes, 16))) return true
+  if (combat.puffs.some(p => pointOverlapsDomes(p.x, p.y, closedDomes, 36) && visible(p.x, p.y + 30, 60, 60))) return true
+  if (combat.sparks.some(s => pointOverlapsDomes(s.x, s.y, closedDomes, 24) && visible(s.x, s.y + s.size, s.size * 2, s.size * 2))) return true
+  return false
+}
+
+/** Draws outside projectiles & effects overlapping a closed dome on the front canvas so `DomeFronts` never hides them. */
+export function drawFrontProjectiles(
+  ctx: Ctx,
+  combat: Combat,
+  camX: number,
+  view: ViewRect,
+  closedDomes: readonly DomeRect[],
+  roomVisible?: typeof houseRoomsStore.shows,
+) {
+  if (!closedDomes.length) return
+  const visible = (x: number, y: number, w = 160, h = 240) => intersectsView({ x: x - w / 2, y: y - h, w, h }, view, 32)
+  const X = (x: number) => x - camX
+  const t = performance.now() / 1000
+  const pulse = Math.pow(1 - combat.music.beatPhase, 3)
+
+  combat.thrown.forEach(o => {
+    if (o.room || !pointOverlapsDomes(o.x, o.y, closedDomes, 48)) return
+    if (!visible(o.x, o.y + 80) || (roomVisible && !roomVisible(undefined))) return
+    ctx.save(); ctx.translate(X(o.x), o.y); ctx.rotate(o.angle); drawItem(ctx, o.owned.item, 64, 34); ctx.restore()
+  })
+  drawFlights(ctx, combat, camX, view, f => pointOverlapsDomes(f.x, f.y, closedDomes, 64))
+  combat.bullets.forEach(b => {
+    if (b.room || (!b.hold && !pointOverlapsDomes(b.x, b.y, closedDomes, Math.max(48, b.size + 36)))) return
+    if (roomVisible && !roomVisible(undefined)) return
+    if (b.hold) drawHoldTrail(ctx, b, X, t)
+    if (!visible(b.x, b.y + 100, Math.max(200, b.size * 2 + 64))) return
+    drawBulletSprite(ctx, b, X(b.x), pulse)
+  })
+  combat.tracers.forEach(tr => {
+    if (!boxOverlapsDomes(tr.x1, tr.y1, tr.x2, tr.y2, closedDomes, 8)) return
+    if (!intersectsView({ x: Math.min(tr.x1, tr.x2), y: Math.min(tr.y1, tr.y2), w: Math.abs(tr.x2 - tr.x1), h: Math.abs(tr.y2 - tr.y1) }, view, 8)) return
+    ctx.strokeStyle = `rgba(255,245,200,${Math.min(1, tr.life * 10)})`; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(X(tr.x1), tr.y1); ctx.lineTo(X(tr.x2), tr.y2); ctx.stroke()
+  })
+  combat.booms.forEach(b => {
+    if (!boxOverlapsDomes(b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r, closedDomes, 4)) return
+    if (!intersectsView({ x: b.x - b.r, y: b.y - b.r, w: b.r * 2, h: b.r * 2 }, view, 8)) return
+    drawBoomSprite(ctx, b, X(b.x))
+  })
+  drawBolts(ctx, combat, camX, view, t, b => boxOverlapsDomes(b.x1, b.y1, b.x2, b.y2, closedDomes, 16))
+  combat.puffs.forEach(p => { if (pointOverlapsDomes(p.x, p.y, closedDomes, 36) && visible(p.x, p.y + 30, 60, 60)) drawPuff(ctx, X(p.x), p.y, p) })
+  combat.sparks.forEach(s => { if (!pointOverlapsDomes(s.x, s.y, closedDomes, 24) || !visible(s.x, s.y + s.size, s.size * 2, s.size * 2)) return; ctx.globalAlpha = Math.max(0, s.life / s.max); ctx.fillStyle = s.color; ctx.fillRect(X(s.x) - s.size / 2, s.y - s.size / 2, s.size, s.size) })
+  ctx.globalAlpha = 1
 }

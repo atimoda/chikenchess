@@ -214,7 +214,7 @@ export const MusicVoiceReadout = memo(function MusicVoiceReadout({ monitor, id, 
       </div>
       <MusicPianoEditor compact actions={variationActions} onlyVariation={activeTab} division={division} onDivisionChange={setDivision} snapshot={snapshot} id={id} monitor={monitor} instrument={instrument} onChange={onInstrumentChange} knobUpdateMode={knobUpdateMode} visualUpdatesEnabled={viewport.visualUpdatesEnabled}/>
       {euclid && <EuclidPanel state={euclid} steps={euclidStepCount} onChange={changeEuclid} />}
-      {arpOpen && <ArpeggiatorPanel config={arpConfig} onChange={patch => applyArp(setArpConfig(patch))} />}
+      {arpOpen && <ArpeggiatorPanel config={arpConfig} onChange={patch => applyArp(setArpConfig(patch))} onApply={() => applyArp(arpConfig)} />}
       </>}
       {!variationTabs&&<>
       <div className={styles.variations} data-tabbed={variationTabs || undefined} style={expanded ? { height:'auto', maxHeight:'none', overflow:'visible' } : undefined} tabIndex={0} aria-label={t('Saved piece variations')}>

@@ -78,8 +78,8 @@ function RhythmBars({ config, onChange }: { config: ArpConfig; onChange: (rhythm
   </div>
 }
 
-/** Settings opened by holding the Arpeggiator button; every change re-applies to the variation. */
-export function ArpeggiatorPanel({ config, onChange }: { config: ArpConfig; onChange: (patch: Partial<ArpConfig>) => void }) {
+/** Settings opened by clicking the Arpeggiator button; every change re-applies to the variation. */
+export function ArpeggiatorPanel({ config, onChange, onApply }: { config: ArpConfig; onChange: (patch: Partial<ArpConfig>) => void; onApply?: () => void }) {
   const t = useT()
   return <div className={styles.panel} role="group" aria-label={t('Arpeggiator settings')}>
     <div className={styles.section}>
@@ -124,24 +124,20 @@ export function ArpeggiatorPanel({ config, onChange }: { config: ArpConfig; onCh
       <span className={styles.label}>{t('Rhythm')}</span>
       <RhythmBars config={config} onChange={rhythm => onChange({ rhythm: [...rhythm, ...config.rhythm.slice(rhythm.length)] })} />
     </div>
+    {onApply && <div className={styles.footer}>
+      <button type="button" onClick={onApply}>{t('Apply')}</button>
+    </div>}
   </div>
 }
 
-const HOLD_MS = 450
-
-/** Click applies the arp; holding (or right-click / ↓) opens and closes the settings. */
-export function ArpeggiatorButton({ open, disabled, onApply, onToggleOpen }: { open: boolean; disabled?: boolean; onApply: () => void; onToggleOpen: () => void }) {
+/** Click opens and closes the settings; right-click or ↓/↑ also toggles. */
+export function ArpeggiatorButton({ open, disabled, onToggleOpen }: { open: boolean; disabled?: boolean; onApply?: () => void; onToggleOpen: () => void }) {
   const t = useT()
-  const timer = useRef<number | null>(null)
-  const held = useRef(false)
-  const clear = () => { if (timer.current !== null) window.clearTimeout(timer.current); timer.current = null }
   return <button type="button" className={styles.toggle} data-on={open} aria-expanded={open} disabled={disabled}
-    aria-label={t('Arpeggiator')} title={t("Arpeggiator: click to arpeggiate this variation's notes; hold (or right-click) to open the settings")}
-    onPointerDown={event => { if (event.button !== 0) return; held.current = false; clear(); timer.current = window.setTimeout(() => { timer.current = null; held.current = true; onToggleOpen() }, HOLD_MS) }}
-    onPointerUp={clear} onPointerLeave={clear} onPointerCancel={clear}
-    onContextMenu={event => { event.preventDefault(); if (!held.current) onToggleOpen() }}
+    aria-label={t('Arpeggiator')} title={t("Arpeggiator: open or close the settings")}
+    onContextMenu={event => { event.preventDefault(); onToggleOpen() }}
     onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); onToggleOpen() } }}
-    onClick={() => { if (held.current) { held.current = false; return } onApply() }}>
+    onClick={onToggleOpen}>
     <svg viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="9" width="2.4" height="2.4" rx=".6" /><rect x="4.4" y="6.5" width="2.4" height="2.4" rx=".6" /><rect x="7.8" y="4" width="2.4" height="2.4" rx=".6" /><rect x="11.2" y="1.5" width="2.4" height="2.4" rx=".6" /><rect x="7.8" y="9" width="2.4" height="2.4" rx=".6" opacity=".45" /></svg>
   </button>
 }

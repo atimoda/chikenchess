@@ -16,7 +16,7 @@ import { NoteParamsHostContext } from './music-note-params'
 import styles from './music-playback.module.css'
 import type { MusicSnapshot } from '@/lib/music/runtime'
 
-export interface SongPanelLink { square: Square; anchor: HTMLElement }
+export interface SongPanelLink { square: Square; anchor: HTMLElement; selected?: boolean }
 const NO_LINKS: SongPanelLink[] = []
 
 // Note params live only in the full Piece Params; the list's editors drop them.
@@ -73,11 +73,11 @@ export function MusicSongSections({ arrangement, harmony, monitor, onChange, onS
 }
 
 /** Piece name colored green while playing; hides the "Inactive" status badge when muted or inactive. */
-function SongPieceName({ name, active, monitor, id }: { name: string; active: boolean; monitor: MusicMonitor; id: string }) {
+function SongPieceName({ name, active, selected, monitor, id }: { name: string; active: boolean; selected: boolean; monitor: MusicMonitor; id: string }) {
   const status = useSyncExternalStore<VoiceStatus>(monitor.subscribe, () => monitor.getSnapshot().tracks[id]?.status ?? 'inactive', () => 'inactive')
   const playing = active && (status === 'note' || status === 'rest')
   return <>
-    <span className={cn('truncate transition-colors', playing ? (status === 'note' ? 'text-[#d5f49d]' : 'text-[#c0e494]') : active ? 'text-[#e0e9df]' : 'text-[#e0e9df]/65')}>{name}</span>
+    <span className={cn('truncate transition-colors', selected ? 'text-white' : playing ? (status === 'note' ? 'text-[#d5f49d]' : 'text-[#c0e494]') : active ? 'text-[#e0e9df]' : 'text-[#e0e9df]/65')}>{name}</span>
     {active && status !== 'inactive' && <span className="shrink-0 scale-90"><MusicVoiceBadge monitor={monitor} id={id} /></span>}
   </>
 }
@@ -151,7 +151,7 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
         const rect = button.getBoundingClientRect()
         const center = rect.top + rect.height / 2
         if (rect.width && center >= top && center <= bottom) {
-          links.push({ square: button.dataset.scoreSquare as Square, anchor: button })
+          links.push({ square: button.dataset.scoreSquare as Square, anchor: button, selected: button === selected })
         }
       }
       onLinksChange(links)
@@ -190,9 +190,7 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
     selectTitle.current = id => {
       const piece = pieces.find(item => item.id === id)
       if (!piece) return
-      const enable = !activeIds.has(id) && (canToggle?.(piece) ?? true)
-      if (selectedId === id && !enable) return onSelect(null)
-      if (enable) onToggle(piece.square)
+      if (selectedId === id) return onSelect(null)
       onSelect(piece.square)
       onAudition?.(piece.square)
     }
@@ -217,7 +215,7 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
           const instrument = snapshot?.instruments?.[piece.id]
           const expanded = selected && expandedId === piece.id && !!selectedView
           const compact = showMidi && active && !!snapshot && !!instrument
-          return <div key={piece.id} className={cn('relative min-w-0 rounded', selected && 'after:pointer-events-none after:absolute after:inset-0 after:rounded after:border-2 after:border-white')} data-selected={selected || undefined} data-expanded={expanded || undefined}>
+          return <div key={piece.id} className="relative min-w-0 rounded" data-selected={selected || undefined} data-expanded={expanded || undefined}>
           <div data-piece-row={piece.id} className="flex min-w-0 items-stretch"
             onPointerEnter={event => { if (event.pointerType === 'mouse') setHoveredId(piece.id) }}
             onPointerLeave={() => setHoveredId(null)}
@@ -233,9 +231,9 @@ export function MusicSongPanel({ pieces, names, activeIds, soloIds, monitor, arr
               }}
               onDoubleClick={() => {
                 cancelClick()
-                if (toggleAllowed && active) onToggle(piece.square)
+                if (toggleAllowed) onToggle(piece.square)
               }}>
-              <SongPieceName name={name} active={active} monitor={monitor} id={piece.id} />
+              <SongPieceName name={name} active={active} selected={selected} monitor={monitor} id={piece.id} />
             </button>
             {onOpenParams && <button type="button" className="shrink-0 cursor-pointer bg-transparent px-1 font-mono text-[10px] font-semibold leading-none text-[#849389] hover:text-white/80"
               aria-label={t('Open FX for {name}', { name })} title={t('Open FX')} onClick={() => onOpenParams(piece.square)}>{t('FX')}</button>}

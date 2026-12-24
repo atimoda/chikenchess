@@ -367,6 +367,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const knobsRef = useRef<HTMLDivElement | null>(null)
   const knobsHandleRef = useRef<HTMLDivElement | null>(null)
   const knobsToggleRef = useRef<HTMLButtonElement | null>(null)
+  const knobsBackRef = useRef<HTMLButtonElement | null>(null)
   const pieceDebugRef = useRef<HTMLDivElement | null>(null)
   const pieceDebugHandleRef = useRef<HTMLDivElement | null>(null)
   const pieceDebugToggleRef = useRef<HTMLButtonElement | null>(null)
@@ -2085,13 +2086,13 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
   const markWidgetToggleLayerReady = useCallback(() => setWidgetTogglesReady(true), [])
   const widgetToggleItems = useMemo(() => [
     ...(spectrogramMode === 'widget' ? [{ id: 'spectrogram', label: msg('Spectrogram'), ref: spectrogramToggleRef, isOn: spectrogramOn, cityColor: city.color, onToggle: () => toggleWidget('spectrogram', setSpectrogramOn), position: spectrogramPosition ?? { x: 0, y: 0 }, onPositionChange: setSpectrogramPosition, onDragStart: () => handleWidgetHeaderClick('spectrogram'), minimized: widgetMinimize.is('spectrogram'), onMinimize: () => widgetMinimize.toggle('spectrogram') }] : []),
-    { id: 'knobs', label: msg('Score'), ref: knobsToggleRef, isOn: knobsOn, cityColor: city.color, onToggle: () => togglePlayerTurnPanel('knobs', knobsOn, setKnobsOn, knobsManuallyClosedRef), position: knobsPosition ?? { x: 0, y: 0 }, onPositionChange: setKnobsPosition, onDragStart: () => handleWidgetHeaderClick('knobs'), minimized: widgetMinimize.is('knobs'), onMinimize: () => widgetMinimize.toggle('knobs') },
+    { id: 'knobs', label: msg('Score'), ref: knobsToggleRef, backRef: knobsBackRef, onBack: paramsOpen && music.selected ? () => { setParamsOpen(false); music.select(null) } : undefined, isOn: knobsOn, cityColor: city.color, onToggle: () => togglePlayerTurnPanel('knobs', knobsOn, setKnobsOn, knobsManuallyClosedRef), position: knobsPosition ?? { x: 0, y: 0 }, onPositionChange: setKnobsPosition, onDragStart: () => handleWidgetHeaderClick('knobs'), minimized: widgetMinimize.is('knobs'), onMinimize: () => widgetMinimize.toggle('knobs') },
     { id: 'pieceDebug', label: msg('Piece Debug'), ref: pieceDebugToggleRef, isOn: pieceDebugOn, cityColor: city.color, onToggle: () => toggleWidget('pieceDebug', setPieceDebugOn), position: pieceDebugPosition ?? { x: 0, y: 0 }, onPositionChange: setPieceDebugPosition, onDragStart: () => handleWidgetHeaderClick('pieceDebug'), minimized: widgetMinimize.is('pieceDebug'), onMinimize: () => widgetMinimize.toggle('pieceDebug') },
     { id: 'globalPanel', label: msg('Board Params'), ref: globalPanelToggleRef, isOn: globalPanelOn, cityColor: city.color, onToggle: () => toggleWidget('globalPanel', setGlobalPanelOn), position: globalPanelPosition ?? { x: 0, y: 0 }, onPositionChange: setGlobalPanelPosition, onDragStart: () => handleWidgetHeaderClick('globalPanel'), minimized: widgetMinimize.is('globalPanel'), onMinimize: () => widgetMinimize.toggle('globalPanel') },
     { id: 'mixer', label: 'Mixer', ref: mixerToggleRef, isOn: mixerOn, cityColor: city.color, onToggle: () => togglePlayerTurnPanel('mixer', mixerOn, setMixerOn, mixerManuallyClosedRef), position: mixerPosition ?? { x: 0, y: 0 }, onPositionChange: setMixerPosition, onDragStart: () => handleWidgetHeaderClick('mixer'), minimized: widgetMinimize.is('mixer'), onMinimize: () => widgetMinimize.toggle('mixer') },
     { id: 'liveCode', label: msg('Debug'), ref: liveCodeToggleRef, isOn: liveCodeOn, cityColor: city.color, onToggle: () => toggleWidget('liveCode', setLiveCodeOn), position: liveCodePosition ?? { x: 0, y: 0 }, onPositionChange: setLiveCodePosition, onDragStart: () => handleWidgetHeaderClick('liveCode'), minimized: widgetMinimize.is('liveCode'), onMinimize: () => widgetMinimize.toggle('liveCode') },
     { id: 'botControl', label: msg('Bot Control'), ref: botControlToggleRef, isOn: botControlOn && codeBackdropOn, cityColor: city.color, onToggle: toggleBotControl, position: botControlPosition ?? { x: 0, y: 0 }, onPositionChange: setBotControlPosition, onDragStart: () => handleWidgetHeaderClick('botControl'), minimized: widgetMinimize.is('botControl'), onMinimize: () => widgetMinimize.toggle('botControl') },
-  ], [botControlOn, botControlPosition, city.color, codeBackdropOn, globalPanelOn, globalPanelPosition, handleWidgetHeaderClick, knobsOn, knobsPosition, pieceDebugOn, pieceDebugPosition, liveCodePosition, liveCodeOn, mixerOn, mixerPosition, spectrogramMode, spectrogramOn, spectrogramPosition, resizeTick, toggleBotControl, togglePlayerTurnPanel, toggleWidget, widgetMinimize])
+  ], [botControlOn, botControlPosition, city.color, codeBackdropOn, globalPanelOn, globalPanelPosition, handleWidgetHeaderClick, knobsOn, knobsPosition, music.selected, paramsOpen, pieceDebugOn, pieceDebugPosition, liveCodePosition, liveCodeOn, mixerOn, mixerPosition, spectrogramMode, spectrogramOn, spectrogramPosition, resizeTick, toggleBotControl, togglePlayerTurnPanel, toggleWidget, widgetMinimize])
 
   // The speaker in the score and the mute control in FX share playback rules.
   const toggleSongPiece = (square: Square) => {
@@ -2148,7 +2149,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 songMidi={{ on: songMidiOn, onToggle: () => setSongMidiOn(on => !on) }}
                 playback={knobsOn && music.selected ? <>
                   {music.selected.activation === 'check' && <p className="text-[10px] text-amber-200">{t("Ativa temporariamente pelo cheque da sua equipe.")}</p>}
-                  <MusicVoiceReadout variationTabs showStatus={false} onBack={() => { setParamsOpen(false); music.select(null) }} instrument={music.instrument ?? undefined} onInstrumentChange={music.updateInstrument} monitor={music.monitor} id={music.selected.id} snapshot={music.snapshot} manual={music.preview?.id === music.selected.id && music.preview.mode === 'manual'} knobUpdateMode="on-release" />
+                  <MusicVoiceReadout variationTabs showStatus={false} instrument={music.instrument ?? undefined} onInstrumentChange={music.updateInstrument} monitor={music.monitor} id={music.selected.id} snapshot={music.snapshot} manual={music.preview?.id === music.selected.id && music.preview.mode === 'manual'} knobUpdateMode="on-release" />
                 </> : undefined}
                 arrangement={music.kit?.arrangement}
                 selectedSectionId={paramsSectionId}
@@ -2179,6 +2180,7 @@ export function ChessGame({ city, onBack, panelsFollowPlayerTurn, showRankedMove
                 /> : undefined}
                 ref={knobsRef}
                 toggleRef={knobsToggleRef}
+                backRef={knobsBackRef}
                 togglePortalized={togglePortalized}
                 monitor={knobsOn ? music.monitor : undefined}
                 monitorId={knobsOn ? music.selected?.id : undefined}

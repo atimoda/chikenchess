@@ -400,3 +400,23 @@ test('dome front editing shares only the boundary with the rear and both faces o
   assert.equal(boxContains(shell, 1100, 540), false, 'a shot inside the crown keeps going')
   assert.equal(boxContains(shell, 610, 540), true, 'a shot reaching the slant hits the shell')
 })
+
+test('closed domes collect only non-open visible domes and detect outside projectile overlap cleanly', () => {
+  const { closedDomeRects, pointOverlapsDomes, boxOverlapsDomes } = loadTs('lib/pigchicken/dome.ts')
+  const els = [
+    { id: 'd1', kind: 'dome', x: 500, y: 300, w: 400, h: 300, hidden: false },
+    { id: 'd2', kind: 'dome', x: 1200, y: 300, w: 400, h: 300, hidden: false },
+    { id: 'd3', kind: 'dome', x: 1800, y: 300, w: 400, h: 300, hidden: true },
+    { id: 'h1', kind: 'house', x: 100, y: 300, w: 300, h: 300, hidden: false },
+  ]
+  const open = new Set(['d2'])
+  const closed = closedDomeRects(els, false, id => open.has(id))
+  assert.deepEqual(closed.map(d => d.id), ['d1'], 'open and hidden domes are excluded when not editing')
+  assert.deepEqual(closedDomeRects(els, true, id => open.has(id)).map(d => d.id), ['d1', 'd3'], 'hidden domes appear while editing')
+
+  assert.equal(pointOverlapsDomes(700, 450, closed, 0), true, 'bullet passing across closed dome overlaps')
+  assert.equal(pointOverlapsDomes(1350, 450, closed, 0), false, 'bullet over open dome stays on normal pass')
+  assert.equal(pointOverlapsDomes(460, 450, closed, 48), true, 'padding catches long bullet trails near edge')
+  assert.equal(boxOverlapsDomes(400, 450, 1000, 450, closed, 0), true, 'horizontal tracer crossing dome overlaps')
+  assert.equal(boxOverlapsDomes(100, 450, 400, 450, closed, 0), false, 'tracer left of dome does not overlap')
+})

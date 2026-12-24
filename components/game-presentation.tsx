@@ -252,7 +252,7 @@ export function GameWidgetConnections({ visible, pieceConnections, chainConnecti
                    <path
                        d={sourceHandlePath}
                        fill="white"
-                       className="opacity-20"
+                       className={conn.selected ? "opacity-100" : "opacity-20"}
                    />
                )}
                {targetHandlePath && (

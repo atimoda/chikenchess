@@ -164,3 +164,36 @@ export function domeWindows(id: string, percent: number) {
   }
   return new Set(order.slice(0, Math.round(order.length * percent / 100)))
 }
+
+export type DomeRect = { id: string; x: number; y: number; w: number; h: number }
+
+/** Closed domes currently showing their front shell (`DomeFronts`) on a screen or split-view pane. */
+export function closedDomeRects(
+  elements: readonly { id: string; kind: string; x: number; y: number; w: number; h: number; hidden?: boolean }[],
+  editing: boolean,
+  isOpen: (id: string) => boolean,
+): DomeRect[] {
+  const out: DomeRect[] = []
+  for (const el of elements) {
+    if (el.kind === 'dome' && (!el.hidden || editing) && !isOpen(el.id)) {
+      out.push({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h })
+    }
+  }
+  return out
+}
+
+export function pointOverlapsDomes(x: number, y: number, domes: readonly DomeRect[], pad = 0): boolean {
+  for (const d of domes) {
+    if (x >= d.x - pad && x <= d.x + d.w + pad && y >= d.y - pad && y <= d.y + d.h + pad) return true
+  }
+  return false
+}
+
+export function boxOverlapsDomes(x1: number, y1: number, x2: number, y2: number, domes: readonly DomeRect[], pad = 0): boolean {
+  const l = Math.min(x1, x2) - pad, r = Math.max(x1, x2) + pad
+  const t = Math.min(y1, y2) - pad, b = Math.max(y1, y2) + pad
+  for (const d of domes) {
+    if (r >= d.x && l <= d.x + d.w && b >= d.y && t <= d.y + d.h) return true
+  }
+  return false
+}

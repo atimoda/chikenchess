@@ -105,12 +105,12 @@ export function drawXray(ctx: Ctx, g: Target, x: number, paint: (ctx: Ctx, x: nu
 
 // the bolts of a shock: jagged, forked, redrawn in another shape every few ms so that they flicker; violet outside,
 // white inside. A special's are thicker; the thunder's comes down from the sky
-export function drawBolts(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, now: number) {
+export function drawBolts(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, now: number, filter?: (b: Combat["bolts"][number]) => boolean) {
   if (!combat.bolts.length) return
   const frame = Math.floor(now * 22)
   ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round"
   for (const b of combat.bolts) {
-    if (b.t < 0) continue
+    if (b.t < 0 || (filter && !filter(b))) continue
     if (!intersectsView({ x: Math.min(b.x1, b.x2), y: Math.min(b.y1, b.y2), w: Math.abs(b.x2 - b.x1), h: Math.abs(b.y2 - b.y1) }, view, 80)) continue
     const k = b.t / b.life, alpha = Math.max(0, 1 - k * k), wide = b.sky ? 2.4 : b.special ? 1.6 : 1
     const { main, forks } = boltPath(b.x1 - camX, b.y1, b.x2 - camX, b.y2, b.seed, frame, b.sky ? 0.09 : 0.16)
@@ -140,8 +140,9 @@ export function drawSkyFlash(ctx: Ctx, combat: Combat, camX: number, view: ViewR
 }
 
 // a staff thrown that comes back (the hammer, the Boomerang): it spins as it flies, with a faint streak behind it
-export function drawFlights(ctx: Ctx, combat: Combat, camX: number, view: ViewRect) {
+export function drawFlights(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, filter?: (f: Combat["flights"][number]) => boolean) {
   for (const f of combat.flights) {
+    if (filter && !filter(f)) continue
     if (!intersectsView({ x: f.x - 60, y: f.y - 60, w: 120, h: 120 }, view, 40)) continue
     const x = f.x - camX, len = Math.hypot(f.vx, f.vy) || 1, ux = f.vx / len, uy = f.vy / len
     ctx.save()

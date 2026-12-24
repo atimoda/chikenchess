@@ -354,6 +354,7 @@ export function OnlineMatchBoard({
   const knobsRef = useRef<HTMLDivElement | null>(null);
   const knobsHandleRef = useRef<HTMLDivElement | null>(null);
   const knobsToggleRef = useRef<HTMLButtonElement | null>(null);
+  const knobsBackRef = useRef<HTMLButtonElement | null>(null);
   const mixerRef = useRef<HTMLDivElement | null>(null);
   const mixerHandleRef = useRef<HTMLDivElement | null>(null);
   const mixerToggleRef = useRef<HTMLButtonElement | null>(null);
@@ -1132,6 +1133,8 @@ export function OnlineMatchBoard({
       id: "knobs",
       label: msg("Score"),
       ref: knobsToggleRef,
+      backRef: knobsBackRef,
+      onBack: paramsOpen && selected ? () => { setParamsOpen(false); music.select(null); } : undefined,
       isOn: paramsOn,
       onToggle: () => toggleWidget("knobs", setParamsOn),
       position: knobsPosition ?? { x: 0, y: 0 },
@@ -1228,6 +1231,7 @@ export function OnlineMatchBoard({
           ref={knobsRef}
           handleRef={knobsHandleRef}
           toggleRef={knobsToggleRef}
+          backRef={knobsBackRef}
           togglePortalized={portalized}
           selectedSquare={selected?.square ?? null}
           selectedPieceInfo={music.instrument?.name ?? null}
@@ -1353,10 +1357,6 @@ export function OnlineMatchBoard({
                 onInstrumentChange={
                   locked || result ? undefined : music.updateInstrument
                 }
-                onBack={() => {
-                  setParamsOpen(false);
-                  music.select(null);
-                }}
                 variationTabs
                 knobUpdateMode="on-release"
               />

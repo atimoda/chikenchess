@@ -130,6 +130,7 @@ import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { atPortal } from "@/lib/chicken/portal"
 import { DomeFronts } from "@/components/pigchicken/dome-art"
+import { closedDomeRects, pointOverlapsDomes } from "@/lib/pigchicken/dome"
 import { HouseDusk, HouseRoomArt, useHouseDuskFilter } from "@/components/pigchicken/house-dusk"
 import { GONG_X, STAGES as TEMPLE_STAGES, createTemple, type TempleIO } from "@/lib/pigchicken/temple"
 import { TEMPLE_IDLE, playNoteStageSound, playsTempleMusic, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
@@ -179,7 +180,7 @@ import { drawReticle, drawThrowPath, INV_SIZE, INV_TOP, INV_STACK, invRowY, BAR,
 import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares } from "@/components/pigchicken/draw/souls"
 import { COUNT_REVEAL, bagHudBottom, bagHudSpot, basketHudSpot, drawEggCounter, drawHangingBag, drawHangingBasket, drawPikCounter, drawPikFlights, eggCounterWidth, inHudBox, newBagHud, newBasketHud, pikCounterWidth, stepBagHud, stepBasketHud, stepReveal } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
-import { templeDraw, pickupMarks, markHover, grabLabel, groupBindLabels, drawWorld } from "@/components/pigchicken/draw/world"
+import { templeDraw, pickupMarks, markHover, grabLabel, groupBindLabels, drawWorld, drawFrontProjectiles, hasFrontProjectiles } from "@/components/pigchicken/draw/world"
 import { sayGroove } from "@/lib/pigchicken/groove"
 import { chestMarks } from "@/components/pigchicken/draw/chests"
 import { seatMarks } from "@/components/pigchicken/draw/harp"
@@ -2734,10 +2735,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const seenExtras = extrasInView(viewer)
         const seePrimary = !viewer || houseRoomsStore.sameRoom(viewer, "p1")
         const showsRoom = viewer ? (room: string | null | undefined) => houseRoomsStore.showsFrom(viewer, room) : undefined
+        const closedDomes = closedDomeRects(elementsRef.current, editingRef.current, id => (viewer ? houseRoomsStore.roomOf(viewer) === id : houseRoomsStore.open.has(id)))
         const own = viewer ? glowAt.get(viewer) : undefined, glowFrom = own ? [own] : glowFromAll
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
-        drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom)
+        drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes)
         for (const ghost of ghosts?.armed() ?? []) {
           if (viewer && !houseRoomsStore.inRoom(viewer, ghost.room)) continue
           const demo = ghost.item!.combat
@@ -2783,7 +2785,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           ctx.restore()
         }
         for (const st of stages.all) drawStageFan(ctx, st, combat.noteShots, camX, combat.music.time, st.clock?.beatPhase ?? combat.music.beatPhase)
-        drawNoteShots(ctx, combat.noteShots, camX, view)
+        drawNoteShots(ctx, closedDomes.length ? combat.noteShots.filter(n => !pointOverlapsDomes(n.x, n.y, closedDomes, n.size + 24)) : combat.noteShots, camX, view)
         const remoteStages = netStageStore.size ? netStageStore.list(performance.now()) : []
         if (remoteStages.length) drawRemoteStages(ctx, remoteStages, camX, view, combat.music.beatPhase, combat.music.beat, performance.now())
         for (const st of stages.all) drawStageTalk(ctx, st, camX)
@@ -2814,11 +2816,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           path = combat.predict({ x: muzzle.x + camX, y: muzzle.y - camY }, ang, power, { boxes, groundY: G }).points.map(p => ({ x: p.x - camX, y: p.y + camY }))
         }
         inWorld()
-        if (seePrimary) drawBeam(ctx, combat, camX, view)
-        for (const [id] of viewer ? seenExtras : extraList) { combat.use(id); drawBeam(ctx, combat, camX, view) }
+        if (seePrimary && (!closedDomes.length || houseRoomsStore.roomOf("p1"))) drawBeam(ctx, combat, camX, view)
+        for (const [id] of viewer ? seenExtras : extraList) { if (!closedDomes.length || houseRoomsStore.roomOf(id)) { combat.use(id); drawBeam(ctx, combat, camX, view) } }
         combat.use("p1")
         // online: the other browsers' violins and blows
-        for (const b of combat.remoteBeams) drawBeamLine(ctx, b, camX, view)
+        if (!closedDomes.length) for (const b of combat.remoteBeams) drawBeamLine(ctx, b, camX, view)
         ctx.restore()
         seenExtras.forEach(([id, eng]) => { combat.use(id); drawSwing(ctx, combat, eng.getState().shoulder, "back", screenView) })
         combat.use("p1")
@@ -3089,7 +3091,18 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const view = paneView(pane, camera, viewW, st.height), screenView = { ...view, x: view.x - camX, y: view.y + camY }
         const tractors = tractorsInFront(camX, view)
         const playground = playgroundInFront(camX, view)
-        if (!wh.open && !useHints.length && !fronts.length && !netFronts.length && !stained && !tractors && !playground) return false
+        const closedDomes = closedDomeRects(elementsRef.current, editingRef.current, id => (viewer ? houseRoomsStore.roomOf(viewer) === id : houseRoomsStore.open.has(id)))
+        const showsRoom = viewer ? (room: string | null | undefined) => houseRoomsStore.showsFrom(viewer, room) : undefined
+        const seePrimary = !viewer || houseRoomsStore.sameRoom(viewer, "p1")
+        const seenExtras = extrasInView(viewer)
+        const frontNoteShots = closedDomes.length ? combat.noteShots.filter(n => pointOverlapsDomes(n.x, n.y, closedDomes, n.size + 24)) : []
+        const hasOutsideBeams = closedDomes.length > 0 && (
+          (seePrimary && !houseRoomsStore.roomOf("p1") && !!combat.beam) ||
+          (viewer ? seenExtras : extraList).some(([id]) => { combat.use(id); const ok = !houseRoomsStore.roomOf(id) && !!combat.beam; combat.use("p1"); return ok }) ||
+          combat.remoteBeams.length > 0
+        )
+        const frontShots = closedDomes.length > 0 && (hasFrontProjectiles(combat, view, closedDomes) || frontNoteShots.length > 0 || hasOutsideBeams)
+        if (!wh.open && !useHints.length && !fronts.length && !netFronts.length && !stained && !tractors && !playground && !frontShots) return false
         clear?.()
         ctx.save()
         projectPane(ctx, camera, main, pane)
@@ -3100,6 +3113,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         ctx.translate(jx, camY + jy)
         if (tractors) drawTractorsFront(ctx, camX, view)
         if (playground) drawPlaygroundFront(ctx, camX, view)
+        if (frontShots) {
+          drawFrontProjectiles(ctx, combat, camX, view, closedDomes, showsRoom)
+          if (frontNoteShots.length) drawNoteShots(ctx, frontNoteShots, camX, view)
+          if (hasOutsideBeams) {
+            if (seePrimary && !houseRoomsStore.roomOf("p1")) drawBeam(ctx, combat, camX, view)
+            for (const [id] of viewer ? seenExtras : extraList) { if (!houseRoomsStore.roomOf(id)) { combat.use(id); drawBeam(ctx, combat, camX, view) } }
+            combat.use("p1")
+            for (const b of combat.remoteBeams) drawBeamLine(ctx, b, camX, view)
+          }
+        }
         if (stained) drawPoopStains(ctx, combat, camX, view)
         ctx.restore()
         ctx.restore()
