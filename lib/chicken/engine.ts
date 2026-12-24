@@ -82,6 +82,8 @@ export type ChickenEngine = {
   setMeter: (fill: number | null) => void
   /** Her barra de música in the Pátio (0..1; lib/pigchicken/groove.ts), under her health; chorus: in the Refrão. */
   setGroove: (bar: number | null, chorus?: boolean) => void
+  /** How much is left of her Refrão (0..1), eased between the tenths that come online; null out of it. */
+  chorusLeft: () => number | null
   /** The strong blow being charged with an empty hand (Pig's Correntada, Ken's Rabada), 0..1, or null. */
   setBareCharge: (charge: number | null) => void
   /** She speaks for `seconds` (a chat message): a person's mouth moves; the other bonecos do not show it yet. */
@@ -565,7 +567,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // a chick (a bot) has none. At zero she gets it all back for now (the Filhote comes in the next step).
   let hp = R.maxHp, hurtAgo = Infinity, barShown = 0
   let onDown: (() => void) | null = null, meter: number | null = null
-  let groove: number | null = null, chorus = false, grooveShown = 0
+  let groove: number | null = null, chorus = false, grooveShown = 0, chorusLeft = 1
   function hurt(amount: number, fromX?: number) {
     // a chick (the Filhote, the chicks that follow her) is immortal unless Personagem → Filhote → Imortal is off
     if (!(amount > 0) || portalEntry || (species === 'chick' && R.babyImmortal)) return
@@ -587,6 +589,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     el.hpBar.style.display = show ? '' : 'none'
     // the barra de música: for a while after it changes, and all through the Refrão
     grooveShown = Math.max(0, grooveShown - dt)
+    chorusLeft = chorus && groove !== null ? chorusLeft + (groove - chorusLeft) * Math.min(1, dt * 3) : 1
     const music = groove !== null && species !== 'chick' && (chorus || grooveShown > 0)
     el.grooveBar.style.display = music ? '' : 'none'
     if (music) {
@@ -3043,6 +3046,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (bar !== null && groove !== null && Math.abs(bar - groove) > 0.001) grooveShown = 3
       groove = bar === null ? null : clamp(bar, 0, 1); chorus = on
     },
+    chorusLeft: () => chorus && groove !== null && species !== 'chick' ? chorusLeft : null,
     setMeter(fill) { meter = fill === null ? null : clamp(fill, 0, 1) },
     canPointAndClick,
     canWalkToPortal,

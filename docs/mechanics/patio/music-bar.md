@@ -19,11 +19,12 @@ Começa pela metade ao abrir o Pátio. Os valores são do painel Personagem, gru
 ## Cheia: Refrão
 
 - “REFRÃO!”, faíscas douradas e o acorde em sinos. Dura 10 s; a barra, dourada, escoa e serve de relógio. No fim fica em zero.
-- As notas que chegam a 170 px voltam sozinhas, no tempo certo, para o alien ou zumbi mais próximo (sem inimigo, pelo caminho de onde vieram), e atravessam as outras notas. Contam como rebatidas nas missões dos botões.
+- **Campo de rebate:** uma bolha magnética violeta em volta do boneco, com linhas de força girando e um brilho que pulsa na batida. Começa com 200 unidades de raio e encolhe junto com a barra, até quase encostar no corpo; no último 1,5 s apaga aos poucos. O desenho é a própria área que rebate (`chorusField`), e a borda acende onde uma nota bateu.
+- As notas que entram no campo voltam sozinhas, no tempo certo, para o alien ou zumbi mais próximo (sem inimigo, pelo caminho de onde vieram), e atravessam as outras notas. Contam como rebatidas nas missões dos botões.
 - O boneco corre 1,35 vez mais rápido e solta uma ♪ a cada meia batida. Nada desce nem enche a barra. Uma mordida ainda tira vida.
 
 ## Na tela
 
 Barra roxa sobre a cabeça, logo abaixo da de vida (ou no lugar dela, se a de vida não está visível). Aparece por 3 s quando muda e durante todo o Refrão.
 
-Online, cada navegador cuida das barras dos seus players e manda o valor em décimos junto com a aparência (`netGroove`), para os outros verem.
+Online, cada navegador cuida das barras dos seus players e manda o valor em décimos (e se está no Refrão, para o campo aparecer do mesmo tamanho) junto com a aparência (`netGroove`), para os outros verem.

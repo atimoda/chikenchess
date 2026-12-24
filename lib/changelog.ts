@@ -9,6 +9,9 @@ const RECENT = [
     date: '24/12/2026',
     title: 'Golpe a cada flick, aberturas em quatro frases, mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
     groups: [
+      { title: 'Pátio · Refrão', items: [
+        'O campo que rebate as notas no Refrão agora aparece em volta do boneco, como uma bolha magnética violeta. Ele encolhe aos poucos durante os 10 segundos, até apagar bem perto do corpo, e a borda acende onde uma nota bateu. O rebate acompanha o tamanho do campo.',
+      ] },
       { title: 'Pátio · Golpe', items: [
         'Segurando o clique direito (ou arrastando o dedo ou o botão Punch), cada flick, um movimento mais rápido numa direção, já solta um golpe sem esperar soltar. O golpe repete o trajeto desenhado desde o começo do arraste, ou desde o último flick, e termina na direção do flick. Flick maior, golpe maior.',
         'Continuando a segurar, o desenho recomeça dali: a linha mostra só o trecho novo, e o próximo flick golpeia esse trecho. Ao soltar, o que sobrou vira o último golpe.',

@@ -11,10 +11,18 @@ export type GrooveRules = {
 export type GrooveGain = 'rebate' | 'cancel' | 'play'
 export const GROOVE_RULES: GrooveRules = { hit: 15, rebate: 10, cancel: 7, play: 2, time: 10, speed: 1.35 }
 export const GROOVE_START = 0.5
-// how near a note comes before the Refrão sends it back (px from the middle of her body)
-export const GROOVE_REACH = 170
-
 export type Groove = { bar: number; chorus: boolean }
+
+// The Refrão's field: the circle round the middle of her body where the notes go back, the same one that is drawn
+// (components/pigchicken/draw/chorus-field.ts). It shrinks with the bar, from FIELD_REACH down to close round her body.
+export const FIELD_REACH = 200
+const FIELD_MARGIN = 8, FIELD_FADE = 0.15
+export type ChorusField = { x: number; y: number; r: number; alpha: number }
+export function chorusField(bar: number, box: { l: number; r: number; t: number; b: number }): ChorusField {
+  const near = Math.hypot(box.r - box.l, box.b - box.t) / 2 + FIELD_MARGIN, k = Math.max(0, Math.min(1, bar))
+  // (a big body keeps a field that still shrinks)
+  return { x: (box.l + box.r) / 2, y: (box.t + box.b) / 2, r: near + (Math.max(FIELD_REACH, near * 1.5) - near) * k, alpha: Math.min(1, k / FIELD_FADE) }
+}
 
 export function createGroove() {
   const players = new Map<string, Groove>()
@@ -59,14 +67,14 @@ export function createGroove() {
   }
 }
 
-// Online, each chicken's look carries her bar in tenths ('c': in the Refrão), like a Filhote's (lib/chicken/net-baby.ts:
+// Online, each chicken's look carries her bar in tenths ('c' first: in the Refrão), like a Filhote's (lib/chicken/net-baby.ts:
 // the game server keeps any short word keys of a look), so the others see it over her head
 const NET_KEY = 'netGroove'
 const said = new Map<string, string>(), listeners = new Set<() => void>()
 let saidAll = ''
 /** the bar of a player here, for the others: they hear of it only when it changes by a tenth */
 export function sayGroove(id: string, g: Groove) {
-  const now = g.chorus ? 'c' : String(Math.round(g.bar * 10))
+  const now = (g.chorus ? 'c' : '') + Math.round(g.bar * 10)
   if (said.get(id) === now) return
   said.set(id, now); saidAll = [...said].join('|')
   listeners.forEach(f => f())
@@ -79,7 +87,8 @@ export function withNetGroove<T extends Record<string, string>>(look: T, id: str
 }
 export function readNetGroove(look: Record<string, string> | null): { look: Record<string, string> | null; groove: Groove | null } {
   if (!look || !(NET_KEY in look)) return { look, groove: null }
-  const { [NET_KEY]: v, ...rest } = look, n = Number(v)
+  // (a bare 'c', from a browser on an older version: the Refrão without how much is left)
+  const { [NET_KEY]: v, ...rest } = look, chorus = v.startsWith('c'), n = v === 'c' ? 10 : Number(chorus ? v.slice(1) : v)
   // (a player without a look of her own)
-  return { look: Object.keys(rest).length ? rest : null, groove: v === 'c' ? { bar: 1, chorus: true } : Number.isFinite(n) ? { bar: Math.max(0, Math.min(1, n / 10)), chorus: false } : null }
+  return { look: Object.keys(rest).length ? rest : null, groove: Number.isFinite(n) ? { bar: Math.max(0, Math.min(1, n / 10)), chorus } : null }
 }

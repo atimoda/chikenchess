@@ -182,7 +182,8 @@ import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares }
 import { COUNT_REVEAL, bagHudBottom, bagHudSpot, basketHudSpot, drawEggCounter, drawHangingBag, drawHangingBasket, drawPikCounter, drawPikFlights, eggCounterWidth, inHudBox, newBagHud, newBasketHud, pikCounterWidth, stepBagHud, stepBasketHud, stepReveal } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
 import { templeDraw, pickupMarks, markHover, grabLabel, groupBindLabels, drawWorld, drawFrontProjectiles, hasFrontProjectiles } from "@/components/pigchicken/draw/world"
-import { sayGroove } from "@/lib/pigchicken/groove"
+import { chorusField, sayGroove } from "@/lib/pigchicken/groove"
+import { drawChorusField } from "@/components/pigchicken/draw/chorus-field"
 import { chestMarks } from "@/components/pigchicken/draw/chests"
 import { seatMarks } from "@/components/pigchicken/draw/harp"
 import { FIXED_INSTRUMENTS, HARP_BOX, seatKeepsJump, seatSpot } from "@/lib/pigchicken/fixed-instruments"
@@ -2813,6 +2814,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           ctx.restore()
         }
         for (const st of stages.all) drawStageFan(ctx, st, combat.noteShots, camX, combat.music.time, st.clock?.beatPhase ?? combat.music.beatPhase)
+        // the field round each player in the Refrão, here and of the other browsers, under the notes it sends back
+        for (const f of combat.chorusFields()) drawChorusField(ctx, f, camX, now, combat.music.beatPhase)
+        remotePlayers?.current.forEach(r => {
+          const left = r.engine.chorusLeft()
+          if (left === null || !r.seen || r.portal || (viewer ? !houseRoomsStore.sameNetRoom(viewer, r.pid, r.slot) : houseRoomsStore.netHidden(r.pid, r.slot))) return
+          const c = remoteChicken(r.pid, r.slot, now)
+          if (!c) return
+          const rs = r.engine.getMotionState()
+          drawChorusField(ctx, chorusField(left, bodyBox(getChickenConfig().frames, rs.species, c.x, c.y, rs.scale, c.face, poseOf(rs.state, rs.grounded, rs.angle), rs.angle)), camX, now, combat.music.beatPhase)
+        })
         drawNoteShots(ctx, closedDomes.length ? combat.noteShots.filter(n => !pointOverlapsDomes(n.x, n.y, closedDomes, n.size + 24)) : combat.noteShots, camX, view)
         const remoteStages = netStageStore.size ? netStageStore.list(performance.now()) : []
         if (remoteStages.length) drawRemoteStages(ctx, remoteStages, camX, view, combat.music.beatPhase, combat.music.beat, performance.now())

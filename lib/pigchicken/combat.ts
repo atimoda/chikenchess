@@ -42,7 +42,7 @@ import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type Net
 import { hordeBody, type HordeBody } from '../chicken/humanoid-horde'
 import { ALIEN_DEATH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
 import { resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
-import { GROOVE_REACH, createGroove, type GrooveGain, type GrooveRules } from './groove'
+import { chorusField, createGroove, type ChorusField, type GrooveGain, type GrooveRules } from './groove'
 import { createButtonChain, type ButtonNeed, type Progress } from './button-chain'
 import { newTremolo, stepTremolo, type TremoloState } from './tremolo'
 import { aimVolume } from './aim-volume'
@@ -1421,9 +1421,14 @@ export function createCombat() {
     playNotes(music.chord(true).map((midi, i) => ({ midi: midi + 12, at: i * 0.07, dur: 0.6, vel: 0.6 })), 'bells')
   }
   // in the Refrão, a note near her goes back by itself, to the nearest enemy (or the way it came), right on time
+  const fieldOf = (o: (typeof blastActors)[number]): ChorusField | null =>
+    o.id && !shotRooms.has(o.id) && !isBaby(o.id) && groove.of(o.id).chorus ? chorusField(groove.of(o.id).bar, o.box) : null
+  // where the fields sent a note back a moment ago, for the drawing (t: s since)
+  const fieldHits: { id: string; dir: number; t: number }[] = []
   function chorusRebate(n: NoteShot) {
-    const a = blastActors.find(o => !!o.id && !shotRooms.has(o.id) && !isBaby(o.id) && groove.of(o.id).chorus && Math.hypot((o.box.l + o.box.r) / 2 - n.x, (o.box.t + o.box.b) / 2 - n.y) < GROOVE_REACH)
+    const a = blastActors.find(o => { const f = fieldOf(o); return !!f && Math.hypot(f.x - n.x, f.y - n.y) < f.r })
     if (!a) return
+    fieldHits.push({ id: a.id!, dir: Math.atan2(n.y - (a.box.t + a.box.b) / 2, n.x - (a.box.l + a.box.r) / 2), t: 0 })
     let to: Target | null = null, best = Infinity
     for (const t of targets) {
       if ((t.kind !== 'alien' && t.kind !== 'zombie') || t.deadT > 0 || t.state === 'converted') continue
@@ -1443,6 +1448,7 @@ export function createCombat() {
   // the Refrão runs out, with a ♪ over her on each half beat
   function stepGroove(dt: number) {
     groove.step(dt)
+    for (let i = fieldHits.length - 1; i >= 0; i--) if ((fieldHits[i].t += dt) > 0.4) fieldHits.splice(i, 1)
     const beat = Math.floor(music.beat * 2)
     if (beat === chorusBeat) return
     chorusBeat = beat
@@ -4700,6 +4706,8 @@ export function createCombat() {
     setBlastActors(actors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; hurt?: (damage: number, fromX: number) => void }[]) { blastActors = actors },
     /** The barra de música of a player here, and what fills and empties it (Personagem → Barra de música). */
     groove: (id: string) => groove.of(id),
+    /** The fields of the players here in the Refrão, where the notes go back, and the notes just sent back by each. */
+    chorusFields: () => blastActors.flatMap(o => { const f = fieldOf(o); return f ? [{ ...f, hits: fieldHits.filter(h => h.id === o.id) }] : [] }),
     grooveHit(id: string) { if (!isBaby(id)) groove.hit(id) },
     setGrooveRules(r: GrooveRules) { groove.rules = r },
     /** What damage to this browser's own player does (its health, lib/chicken/engine.ts): a zombie's bite. */
