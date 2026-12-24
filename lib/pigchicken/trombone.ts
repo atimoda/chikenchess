@@ -17,7 +17,7 @@
 //   the tongue: moving the slide fast (over the item's Língua, in positions a second) dips the note while it moves
 //     and plays the new one cleanly when it stops; slowly, the note glides (the glissando).
 //   fall and doit: letting go of the note with the slide going out fast makes it fall; coming in fast, rise.
-import { SCALES, scaleNotes, type Zone } from './music'
+import { SCALES, aimUp, scaleNotes, type Zone } from './music'
 
 // the partials the bands have, from the bottom (the pedal, the fundamental) up; the 7th, out of tune, is left out
 export const SLIDE_PARTIALS = [1, 2, 3, 4, 5, 6, 8]
@@ -87,13 +87,19 @@ export function slideLayout(zoneRoot: number, center: number, sh: Pick<SlideShap
   })
   return { second, valve, bands }
 }
-/** The band for how high the aim points (screen radians): the lowest pointing straight down, the highest up. */
+/**
+ * Where the aim is on the bands' way (-1 the lowest … 1 the highest), from its direction (screen radians): on her
+ * right the lowest points down and the highest up; on her left the mirror, the lowest up and the highest down (as
+ * the leque: aimUp).
+ */
+export const slideUp = (angle: number) => aimUp(angle)
+/** The band for where the aim points (screen radians): on her right the lowest down, on her left the lowest up. */
 export function slideBandAt(angle: number, bands: number) {
   if (bands <= 1) return 0
-  const up = Math.max(-1, Math.min(1, -Math.sin(angle)))
+  const up = slideUp(angle)
   return Math.max(0, Math.min(bands - 1, Math.floor(((up + 1) / 2) * bands)))
 }
-/** The band's edges in how high the aim points (-1 down … 1 up), for the drawing. */
+/** The band's edges on the bands' way (-1 the lowest … 1 the highest, as slideUp), for the drawing. */
 export const slideBandEdges = (k: number, bands: number): [number, number] => [(k / bands) * 2 - 1, ((k + 1) / bands) * 2 - 1]
 
 /** The slide's raw pitch on a band (fractional MIDI note): the open note lowered by where the slide is (the pedal only to its 4th position). */

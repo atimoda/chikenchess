@@ -57,7 +57,7 @@ function tone(a: AudioContext, { at = 0, gain, attack = 0.002, decay }: Env, typ
 // a wind instrument's Fôlego refilled: one of the recorded breaths in (public/samples/chicken-breath-v1, prepared by
 // scripts/prepare-breath-recordings.py), never the same one twice in a row, a little higher or lower each time
 export const BREATH_TAKES = 5
-const BREATH_FOLDER = '/samples/chicken-breath-v1', BREATH_GAIN = 0.12, BREATH_DETUNE = 80 // cents either way, at most
+const BREATH_FOLDER = '/samples/chicken-breath-v1', BREATH_GAIN = 0.09, BREATH_DETUNE = 80 // cents either way, at most
 let breaths: Promise<(AudioBuffer | null)[]> | null = null, lastBreath = -1
 const loadBreaths = (a: AudioContext) => breaths ??= Promise.all(Array.from({ length: BREATH_TAKES }, (_, i) =>
   fetch(sampleUrl(`${BREATH_FOLDER}/breath-${i + 1}.ogg`)).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(data => a.decodeAudioData(data)).catch(() => null)))

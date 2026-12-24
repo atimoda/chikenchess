@@ -10,22 +10,22 @@ Dois instrumentos novos de Metais. Vale para todos os players locais (cada um co
 
 No trombone o lábio escolhe uma nota da série harmônica do tubo (a parcial) e a vara alonga o tubo: cada uma das sete posições desce meio tom, sem trastes entre elas. No jogo:
 
-- **Altura da mira → parcial.** O leque vira sete faixas, de baixo (mira para o chão) para cima: o pedal (1ª parcial), 2ª, 3ª, 4ª, 5ª, 6ª e 8ª. A 7ª parcial, desafinada, fica de fora. Mira reta para a frente cai na 4ª.
+- **Altura da mira → parcial.** O leque vira sete faixas: do lado direito do boneco, de baixo (mira para o chão) para cima, o pedal (1ª parcial), 2ª, 3ª, 4ª, 5ª, 6ª e 8ª; do lado esquerdo, espelhado (desde 24/12, v2.38.1), o pedal em cima e a 8ª embaixo. A 7ª parcial, desafinada, fica de fora. Mira reta para a frente cai na 4ª dos dois lados.
 - **Distância da mira → posição da vara.** Perto dela a 1ª posição (a 0,2 do raio da escala), na borda a 7ª (0,95): mais longe, mais grave, como o braço esticando. As posições ficam mais espaçadas para fora, como na vara de verdade (cada posição alonga o tubo pela razão de um semitom).
 - **A nota segue a vara sem degraus:** qualquer altura entre as posições soa (glissando). O **Encaixe da vara** (Itens → Vara, 0–100%, padrão 60%) puxa a nota para a posição afinada mais perto, até meio tom de distância, só com a vara parada; quanto mais rápido ela anda, menos puxa, e a partir de 1,2 vara por segundo não puxa nada. 0% = vara livre, afinada de ouvido.
 - **Notas afinadas:** com Notas cromáticas desligadas (o padrão dos dois trombones) só as posições cuja nota está na escala da zona contam para o Encaixe e para as marcas; ligadas, todo semitom.
 - **Afinação:** a 2ª parcial na 1ª posição é a tônica da zona mais perto do centro do item (de meia oitava abaixo dele): Si♭2 numa zona em Si♭ com Oitava −1. Com **Si♭ fixo** (caixa em Itens → Vara) a vara fica no Si♭ do trombone de verdade em qualquer zona. As parciais ficam acima dela: 3ª uma quinta acima, 4ª uma oitava, 5ª uma terça maior acima dessa, 6ª uma quinta, 8ª duas oitavas; o pedal uma oitava abaixo.
 - **Pedal:** só da 1ª à 4ª posição (a vara para ali mesmo com a mira mais longe), a nota em voo sai 1,7 vez maior, o recuo 1,6 vez mais forte e gasta o dobro do fôlego.
-- **Com as teclas** (sem distância): a altura da mira percorre todas as notas que a vara tem, do grave ao agudo, e a vara vai para a posição mais perto de onde já está que toca aquela nota.
+- **Com as teclas** (sem distância): a direção da mira percorre todas as notas que a vara tem, do grave ao agudo (à esquerda espelhado, como as faixas), e a vara vai para a posição mais perto de onde já está que toca aquela nota.
 - **Inércia:** a vara segue a mira com um pequeno atraso (constante de 0,045 s) e no máximo 7 varas inteiras por segundo, então um salto da 1ª à 7ª passa por todas as alturas do caminho.
 
 ### Forma de tocar
 
-Usa a Nota sustentada ([sustain-note.md](sustain-note.md)): Atirar aperta começa a nota, segurado mantém. Na mesma faixa a nota acompanha a vara (glissando); outra faixa é outra parcial.
+Usa a Nota sustentada ([sustain-note.md](sustain-note.md)): Atirar aperta começa a nota, segurado mantém. Na mesma faixa a nota acompanha a vara (glissando); outra faixa é outra parcial. A nota em voo sai e segue na direção da mira: o glissando muda só a afinação, sem curvar a nota (até 23/12 a distância entre a vara e a nota afinada curvava a nota 18° por semitom, e a vara parada entre duas posições afinadas tirava a nota da mira sempre do mesmo tanto). O tremolo ainda curva, como nos outros instrumentos.
 
 - **Língua:** vara andando mais rápido que a **Língua** do item (Itens → Vara, posições por segundo, padrão 12; 0 = nunca) abaixa a nota a 30% do volume enquanto anda; onde a vara para, se a nota for outra, ela entra limpa (ligada com a Ligadura); se for a mesma, só volta ao volume. Devagar, a nota desliza.
 - **Salto de lábio:** trocar de faixa com a nota ligada (Ligadura) entra a nota nova 0,4 semitom além dela, do lado de onde veio, e assenta no frame seguinte.
-- **Caída e doit:** soltar Atirar com a vara indo para fora rápido (a partir de 2,2 varas por segundo) derruba a nota 4 semitons em 0,28 s; voltando rápido, sobe 3 (doit). A nota em voo curva junto. Cancelar o disparo não faz nem um nem outro.
+- **Caída e doit:** soltar Atirar com a vara indo para fora rápido (a partir de 2,2 varas por segundo) derruba a nota 4 semitons em 0,28 s; voltando rápido, sobe 3 (doit). A nota em voo curva junto, para o lado das faixas graves na caída e das agudas no doit. Cancelar o disparo não faz nem um nem outro.
 - **Gatilho em Fá:** **Correr** segurado desce o tubo pelos semitons do **Gatilho em Fá** (padrão 5, uma quarta; 0 = sem gatilho). Com o tubo mais longo a mesma vara desce menos (pouco menos de 5 semitons no lado Fá), como no trombone de verdade, e as marcas das faixas mudam junto. **2ª válvula** (só aparece com Gatilho maior que 0): Correr segurado agachada desce mais esses semitons. A dinâmica pelo estado continua valendo.
 - **Surdina desentupidor** (caixa em Itens → Vara): Agachar fecha a surdina sobre a campana (rápido, 0,05 s) e o som fica abafado por um passa-baixas que fecha e ressoa; levantar abre mais devagar (0,12 s), o “uá”. Vale na síntese de reserva e no som gravado.
 - **Golpe (estocada):** golpear com o trombone joga a vara toda para fora (a arte acompanha durante o golpe) e toca um “uá” curto que desce uma quarta.
@@ -33,7 +33,7 @@ Usa a Nota sustentada ([sustain-note.md](sustain-note.md)): Atirar aperta começ
 
 ### Desenho
 
-- O leque vira as faixas das parciais, nos dois lados, cada uma na cor do grau da sua nota aberta; a faixa sob a mira acende. Em cada faixa, um traço por posição afinada no raio onde a vara a toca (um ponto apagado onde a nota está fora da escala), e o nome das notas só na faixa acesa, do lado em que ela mira. Um arco branco mostra onde a vara está na faixa acesa; anéis marcam as **posições alternativas** da nota atual nas outras faixas (Fá3 na 1ª posição da 3ª parcial e na 6ª da 4ª, por exemplo).
+- O leque vira as faixas das parciais, nos dois lados (à esquerda espelhadas), cada uma na cor do grau da sua nota aberta; a faixa sob a mira acende. Em cada faixa, um traço por posição afinada no raio onde a vara a toca (um ponto apagado onde a nota está fora da escala), e o nome das notas só na faixa acesa, do lado em que ela mira. Um arco branco mostra onde a vara está na faixa acesa; anéis marcam as **posições alternativas** da nota atual nas outras faixas (Fá3 na 1ª posição da 3ª parcial e na 6ª da 4ª, por exemplo).
 - A arte segurada tem a vara saindo e entrando com a posição (12 passos), a asa da frente indo junto; a campana para a frente.
 
 ### Os dois itens

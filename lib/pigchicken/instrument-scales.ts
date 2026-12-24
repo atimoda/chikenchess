@@ -92,14 +92,14 @@
 //     "note" is the piece's number on the General MIDI drum map.
 // Angles are screen radians (0 = right, π/2 = down, -π/2 = up).
 import { msg } from '../i18n'
-import { SCALES, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
+import { SCALES, aimUp, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
 import { GUITAR_DEFAULT, GUITAR_NUT, fitNeck, guitarAcross, guitarChord, guitarFrets, guitarNote, guitarStringAngle, guitarStringPos, guitarStrings, guitarTonic, lowE, openStrings, stringDegrees, tuningAt, type GuitarTuning } from './guitar'
 import { HARPEJJI_DEFAULT, BOARD_NUT, boardFrets, boardLow, boardNote, boardStrings, cellNear, chordShape, isNatural, fitBoard, fretAt, fretRing, openFret } from './harpejji'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 import { droneHarmonics, droneVoices, harmonicHz, tootNote, tootOf, type DroneHarmonic, type Mouth } from './didgeridoo'
 import { tonicNote } from './vuvuzela'
-import { SLIDE_SHAPE, nearestTarget, slideBandAt, slideLayout, slidePitch, slideTargets, snapPitch, type SlideLayout, type SlideShape } from './trombone'
+import { SLIDE_SHAPE, nearestTarget, slideBandAt, slideLayout, slideUp, slidePitch, slideTargets, snapPitch, type SlideLayout, type SlideShape } from './trombone'
 
 export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'slide' | 'harpejji' | 'guitar' | 'strings' | 'star' | 'drums'
 export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'slide', 'harpejji', 'guitar', 'strings', 'star', 'drums']
@@ -763,9 +763,10 @@ export class HarmonicaScale extends InstrumentScale {
   readonly id = 'harmonica' as const
   readonly label = msg('Gaita')
   layout(music: Conductor, q: Pick<ToneQuery, 'octave'>): HarmonicaLayout { return harmonicaLayout(music.zone, q.octave) }
-  // the hole: how high the aim points, like the leque (pointing down: the first, the lowest)
+  // the hole: where the aim points, like the leque (on her right pointing down the first, the lowest; on her left
+  // the mirror, the lowest pointing up)
   holeAt(angle: number) {
-    const up = Math.max(-1, Math.min(1, -Math.sin(angle)))
+    const up = aimUp(angle)
     return Math.max(0, Math.min(HARMONICA_HOLES - 1, Math.round(((up + 1) / 2) * (HARMONICA_HOLES - 1))))
   }
   // the breath for the aim's reach: near her she draws, from Sopro a partir de on she blows
@@ -1146,7 +1147,8 @@ export class SlideScale extends InstrumentScale {
   // the notes in tune on a band (the zone's scale with Notas cromáticas off)
   targets(music: Conductor, lay: SlideLayout, k: number, q: Pick<ToneQuery, 'snap'>) { return slideTargets(lay.bands[k], music.zone, !!q.snap) }
   /**
-   * With the keys (no reach): the notes the slide has, low to high, by how high the aim points, each where the slide
+   * With the keys (no reach): the notes the slide has, low to high, by where the aim points (as the bands: on her
+   * left the mirror, low up), each where the slide
    * plays it nearest to where it is now (the band and the slide's place `at`).
    */
   freeTarget(music: Conductor, q: ToneQuery) {
@@ -1161,7 +1163,7 @@ export class SlideScale extends InstrumentScale {
       }
     })
     const notes = [...all.keys()].sort((a, b) => a - b)
-    const up = Math.max(-1, Math.min(1, -Math.sin(q.angle)))
+    const up = slideUp(q.angle)
     const midi = notes[Math.max(0, Math.min(notes.length - 1, Math.round(((up + 1) / 2) * (notes.length - 1))))]
     return { midi, ...all.get(midi)! }
   }

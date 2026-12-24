@@ -19,6 +19,13 @@ import { DYNAMICS, type Dynamic } from './stance-dynamics'
 export const SUSTAIN_SPEED = 0.12 // the held note's speed, of the item's (the Trompete's 1300 px/s: about 156 px/s)
 export const SUSTAIN_BEND = 2 // semitones the slide goes at most each way by default (a whole tone): the items' slideMax
 export const BEND_DEG_PER_SEMI = 18 // degrees a held note's trajectory deflects per semitone of bend
+// a bend this small (semitones) does not steer the note in flight at all, and from BEND_FULL on it steers in full: her
+// body breathing, a step or a shaky hand never take a note off where she aims, a bend on purpose does
+export const BEND_STILL = 0.25
+export const BEND_FULL = 1
+// the least room (part of the cell's stretch) the whole slide takes: a note begun by the edge, or by her, bends little
+// instead of going all the way with a hair's move
+export const SLIDE_ROOM = 0.2
 export const BEND_MAX_DEG = 55 // cap so extreme bends never turn the note back on itself
 export const SUSTAIN_RELEASE = 0.12 // s the sound takes to fade out once let go
 // s a legato note (Ligadura) takes to fade in instead of attacking, and the note it is tied to to fade out
@@ -71,8 +78,9 @@ export function breathSpend(mag: number, breath: number, dyn: Dynamic | null | u
 export function slideBend(r0: number, r: number, range = SUSTAIN_BEND, lo = 0, hi = 1): number {
   const l = clamp01(lo), h = Math.max(l, clamp01(hi))
   const a = Math.max(l, Math.min(h, clamp01(r0))), b = Math.max(l, Math.min(h, clamp01(r)))
-  if (b > a) return a >= h ? 0 : range * (b - a) / (h - a)
-  if (b < a) return a <= l ? 0 : -range * (a - b) / (a - l)
+  const least = SLIDE_ROOM * (h - l)
+  if (b > a) return range * (b - a) / Math.max(least, h - a)
+  if (b < a) return -range * (a - b) / Math.max(least, a - l)
   return 0
 }
 
@@ -97,14 +105,20 @@ export function pushTrail(trail: number[], x: number, y: number, gap = TRAIL_GAP
   if (trail.length > max * 2) trail.splice(0, trail.length - max * 2)
 }
 
+/** How much of a bend (semitones) steers the note in flight: none under BEND_STILL, all of it from BEND_FULL on. */
+export function steerBend(semitones: number): number {
+  const b = Math.abs(semitones)
+  return b <= BEND_STILL ? 0 : b >= BEND_FULL ? semitones : Math.sign(semitones) * BEND_FULL * (b - BEND_STILL) / (BEND_FULL - BEND_STILL)
+}
+
 /** The velocity of a held note steered by its current pitch bend (semitones): bending up (> 0) curves upward on screen
  * (CCW shooting right, CW shooting left), bending down (< 0) curves downward, and 0 keeps the launch direction. */
 export function bendVelocity(vx0: number, vy0: number, semitones: number): { vx: number; vy: number } {
   const speed = Math.hypot(vx0, vy0)
-  if (!(speed > 0) || !Number.isFinite(semitones) || semitones === 0) return { vx: vx0, vy: vy0 }
+  if (!(speed > 0) || !Number.isFinite(semitones) || steerBend(semitones) === 0) return { vx: vx0, vy: vy0 }
   const a0 = Math.atan2(vy0, vx0)
   const sign = Math.cos(a0) < 0 ? 1 : -1
-  const deg = Math.max(-BEND_MAX_DEG, Math.min(BEND_MAX_DEG, semitones * BEND_DEG_PER_SEMI))
+  const deg = Math.max(-BEND_MAX_DEG, Math.min(BEND_MAX_DEG, steerBend(semitones) * BEND_DEG_PER_SEMI))
   const a = a0 + sign * deg * (Math.PI / 180)
   return { vx: Math.cos(a) * speed, vy: Math.sin(a) * speed }
 }

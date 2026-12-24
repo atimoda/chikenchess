@@ -610,7 +610,8 @@ function drawRegisters(ctx: CanvasRenderingContext2D, chart: RegistersScale, lay
 function drawSlide(ctx: CanvasRenderingContext2D, lay: SlideLayout, music: Conductor, sh: SlideShape, aim: number | null, snap: boolean, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number) {
   const n = lay.bands.length
   if (!n) return
-  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
+  // (on her left the bands are the mirror, as the leque: the lowest up, the highest down; slideUp)
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI - Math.asin(up))
   const right = aim === null || Math.cos(aim) >= 0
   const lit = aim === null ? -1 : slideBandAt(aim, n)
   const rAt = (x: number) => reachOfSlide(x) * rOut, r0 = rAt(0)
@@ -675,7 +676,8 @@ function drawHarmonica(ctx: CanvasRenderingContext2D, chart: HarmonicaScale, lay
   const n = HARMONICA_HOLES
   const rIn = Math.min(rOut * 0.3, 34 * unit), rMid = Math.max(rIn, Math.min(rOut, chart.blowFrom * rOut))
   const edge = (i: number) => Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1))
-  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
+  // (on her left the holes are the mirror, as the leque: the lowest up, the highest down; holeAt)
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI - Math.asin(up))
   const right = aim === null || Math.cos(aim) >= 0
   const hole = aim === null ? -1 : chart.holeAt(aim), drawing = chart.drawAt(reach)
   const font = Math.max(8, Math.min(14, rOut * 0.065))

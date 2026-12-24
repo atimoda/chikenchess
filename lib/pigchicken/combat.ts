@@ -910,7 +910,7 @@ export function createCombat() {
   // the mouth is shaped for and whether it is closed (breathing in)
   // a0: the aim's direction when it began (side-bend); half: subdivided cell (Harpejji, Violão) slide state at start
   // rush: the Vara's slide moving fast (the tongue: the note dips, and the new one comes in where it stops); pedal: the
-  // Vara's pedal (twice the breath); mute: the plunger as the note has it now; bendNow: its pitch's bend now
+  // Vara's pedal (twice the breath); mute: the plunger as the note has it now; bendNow: the bend curving its note in flight now
   type Sustain = { a0: number; x0: number | null; cell: string; voices: { base: number; held: Held | null; bend: number }[]; bullets: Bullet[]; r0: number; span: [number, number]; way: SlideWay; inhale: boolean; speed: number; seen: number; gain0: number; gain: number; drone?: { toot: boolean; t0: number; mouth: string; shut: boolean }; rush?: boolean; pedal?: boolean; mute?: number; bendNow?: number }
   const sustains = new Map<string, Sustain>()
   let sustainSeen = false
@@ -985,7 +985,10 @@ export function createCombat() {
         : s.x0 !== null && across !== null
           ? d.slideMax * acrossBend(s.x0, across)
           : slideTo(s.way, slideBend(s.r0, aimReach, d.slideMax, s.span[0], s.span[1]))) + tremBend
-      s.bendNow = pitchBend
+      // what curves the note in flight: the bend, but not the Vara's glide (the aim already is the slide: its note
+      // flies where she aims, however far the slide is from the note in tune)
+      const flyBend = glide !== null ? tremBend : pitchBend
+      s.bendNow = flyBend
       // (the plunger as she crouches or stands)
       if (slide && Math.abs((s.mute ?? -1) - slide.mute) > 0.01) { s.mute = slide.mute; for (const v of s.voices) v.held?.setMute?.(slide.mute) }
       const bend = pitchBend + detuneNow() + tuneOf(h, d)
@@ -994,7 +997,7 @@ export function createCombat() {
       // endSustain frees them along their current bent heading and the bend steers the newly fired note instead
       for (const b of s.bullets) {
         if (!b.hold?.on || !bullets.includes(b)) continue
-        const v = bendVelocity(b.hold.vx0, b.hold.vy0, pitchBend)
+        const v = bendVelocity(b.hold.vx0, b.hold.vy0, flyBend)
         b.vx = v.vx; b.vy = v.vy
       }
       if (s.voices.length && breathOn(d)) blow(h, d, s, s.pedal ? dt * 2 : dt)
@@ -1022,7 +1025,7 @@ export function createCombat() {
     if (slide) for (const v of next.voices) {
       v.held?.setMute?.(slide.mute)
       // (flipped in: the next frame takes it to the slide's pitch)
-      if (flip) { v.held?.setPitch(v.base + v.bend + flip, 0.01); v.bend = NaN }
+      if (flip) { v.bend += flip; v.held?.setPitch(v.base + v.bend, 0.01) }
     }
     if (slide) next.mute = slide.mute
   }
@@ -2822,13 +2825,14 @@ export function createCombat() {
     const damage = pz ? d.damage / pzRate : d.explodeRadius > 0 ? d.damage : d.damage * (d.fireMode === 'charge' ? 0.3 + 0.7 * power : 1)
     // (the Vara's pedal: a bigger note, a bigger push)
     const pedal = !!d.instrument && tones(d).pedal()
-    for (let i = 0; i < n; i++) {
-      const u = n === 1 ? rand(-0.5, 0.5) : i / (n - 1) - 0.5 + rand(-0.3, 0.3) / n
+    // (a picked chord with fewer notes than strings lets out no more than it has, its fan still centred on the aim)
+    const fly = gap > 0 ? Math.min(n, notes.length) : n
+    for (let i = 0; i < fly; i++) {
+      const u = fly === 1 ? rand(-0.5, 0.5) : i / (fly - 1) - 0.5 + rand(-0.3, 0.3) / fly
       const a = aim.angle + u * spreadDeg * (1 - aim.p) * DEG
       if (i === 0) first = a
-      // the note's turn in the chord (a picked chord with fewer notes than strings lets out no more than it has)
-      const turn = n === 1 ? 0 : n - 1 - i
-      if (gap > 0 && turn >= notes.length) continue
+      // the note's turn in the chord
+      const turn = fly - 1 - i
       const b: Bullet = {
         x: mx, y: my, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dist: 0, damage: damage * bonus, pierce: d.pierce, hits: new Set(), size: d.size * (pedal ? PEDAL_SIZE : 1), drop: d.drop, range: d.range,
         item: h.item, t: 0, explode: d.explodeRadius, explodeDamage: d.explodeDamage * bonus, explodePush: d.explodePush, fuse: d.fuse, bounce: d.bounce,
@@ -5501,6 +5505,8 @@ export function createCombat() {
     // the spread right now, in degrees (the reticle draws it)
     spread(body: Body) {
       const d = def()
+      // (a chord instrument's cone, the Violão's, is its notes' fan: a note alone goes right where she aims)
+      if (d.instrument && d.reticle === 'cone' && (Math.round(d.pellets) <= 1 || arpWalks(d))) return 0
       let s = d.spreadBase + bloom
       if (!body.grounded) s += d.spreadAir
       else if (Math.abs(body.vx) > 5) s += d.spreadMove

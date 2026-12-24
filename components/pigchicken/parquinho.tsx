@@ -22,7 +22,7 @@ import { isChickenControlsListening, readTouchMoveStick, loadChickenControls, su
 import { isPadDevice, padButtonValues, padIndex, padTokensFor, stickFor, type InputDeviceId } from "@/lib/chicken/input-devices"
 import { registerPadGame } from "@/lib/ui-pad-nav"
 import { fireDepth, grabIsSeatBind, harpHeld, movesOf, seatBindsOf, seatTokens } from "@/lib/pigchicken/instrument-binds"
-import { aimFacing, createMouseOwner, keysAimAfterMouse, keysAimFor, magnetAngle, reticleAtAngle, resolveAim, type Aim, type AimSource, type Stick } from "@/lib/pigchicken/aim"
+import { aimFacing, aimThrough, createMouseOwner, keysAimAfterMouse, keysAimFor, magnetAngle, reticleAtAngle, resolveAim, type Aim, type AimSource, type Stick } from "@/lib/pigchicken/aim"
 import { cameraBounds, cameraStep, cameraXRange, leadStep, wholeWorldZoom, zoomLimits } from "@/lib/pigchicken/camera"
 import { drawLens } from "./draw/lens"
 import { lensAt, leanWithin, scopeLean, scopeOn, scopeReachAt, scopeStep, scopeZoom, type ScopeParams } from "@/lib/pigchicken/scope"
@@ -1728,13 +1728,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const tgt = aim.target
       // (the scale's drawing is round her shoulder: its cells go by the shoulder → reticle angle, not the muzzle's)
       const fanAngle = aim.angle
-      // (an item with a rig turns around its pivot: the line goes through the muzzle's height at the pivot)
-      if (armed && tgt && (d.muzzleY || d.pivotY)) {
-        for (let i = 0; i < 3; i++) {
-          const o = engine.heldPoint(aim.angle, classItem(d, pointClassOf(engine.speciesNow())).pivotX, d.muzzleY)
-          const a = Math.atan2(tgt.y - o.y, tgt.x - o.x)
-          aim = { ...aim, angle: a, dx: Math.cos(a), dy: Math.sin(a) }
-        }
+      // (every item: one held at the mouth is off her shoulder even with its muzzle straight ahead of its pivot)
+      if (armed && tgt) {
+        const pd = classItem(d, pointClassOf(engine.speciesNow()))
+        const a = aimThrough(tgt, aim.angle, (angle, muzzle) => muzzle ? engine.heldPoint(angle, d.muzzleX, d.muzzleY) : engine.heldPoint(angle, pd.pivotX, pd.pivotY))
+        aim = { ...aim, angle: a, dx: Math.cos(a), dy: Math.sin(a) }
       }
       // a jump shakes the aim for a moment (a super jump, crouch + jump, more): a wobble that fades out
       if (!st.grounded && st.vy < -250 && st.vy < prevVy - 250) {

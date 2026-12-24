@@ -8,7 +8,7 @@ Parte do [índice de mecânica](../../../GAME_MECHANICS.md) e das [escalas dos i
 
 Uma gaita diatônica de dez furos (afinação Richter, como a Hohner Special 20), afinada na tônica da zona. Cada furo dá uma nota soprando e outra puxando.
 
-- **Furo:** a altura da mira escolhe o furo, de baixo (o 1, o mais grave, mirando para baixo) para cima (o 10), nos dois lados, como no leque.
+- **Furo:** a altura da mira escolhe o furo. Do lado direito do boneco, de baixo (o 1, o mais grave, mirando para baixo) para cima (o 10); do lado esquerdo, espelhado como no leque (desde 24/12, v2.38.1): o 1 em cima e o 10 embaixo. O desenho acompanha.
 - **Soprar ou puxar:** o alcance da mira. A partir de **Sopro a partir de** (padrão 0,5 do raio) ela sopra; mais perto, puxa. Com as teclas ou o analógico todo esticado o alcance é 1: sopra.
 - **Notas soprando:** o acorde da tônica da zona (tônica, terça e quinta da escala dos acordes da zona; terça menor numa zona menor), três furos por oitava: 1 3 5 · 1 3 5 · 1 3 5 · 1.
 - **Notas puxando:** as outras notas da escala da zona, onde a gaita em Dó de verdade tem as puxadas (Ré Fá Si · Ré Fá Lá · Si Ré Fá Lá): para cada furo, a nota da escala fora do acorde mais perto da da gaita em Dó (num empate, a de baixo). O furo 2 da gaita de verdade puxa Sol, uma nota do acorde: aqui puxa a quarta (Fá em Dó), para as puxadas serem só as outras notas. Numa pentatônica maior em Dó as puxadas são só Ré e Lá.
