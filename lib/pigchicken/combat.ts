@@ -69,6 +69,7 @@ import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
 import { WIND_GRIP, blow as blowAlong, type SpinPull, type Wind } from './weather'
 import { aimUp, chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type PitchSet } from './music'
 import type { Drum, Held, Vibrato, VoiceId } from './synth'
+import { AIR_VOICES } from './wind-air'
 import { cleanDummyParams, dummyAnswerMidi, dummyStage, DUMMY_STAGE_MAX, type DummyParams } from './dummies'
 import { canPress, press as pressButton, stepPress, type ButtonPress } from './button-limit'
 import { stepSwitch, toggleSwitch, type HordeSwitch } from './horde-switch'
@@ -657,10 +658,12 @@ export function createCombat() {
   // music: the beat and the harmony, the instruments' sound, the arpeggio's place, the violin's beam, the harp's glissando
   const music = createConductor()
   // a note's expression: the item's "Vibrato natural" and, on an instrument whose voice is the Synth, its patch
-  // (lib/pigchicken/hand-synth.ts: the item's Synth numbers, the stance's over them, at the zone's tempo)
+  // (lib/pigchicken/hand-synth.ts: the item's Synth numbers, the stance's over them, at the zone's tempo), on a wind the
+  // volume of its air (Sopro junto com a nota)
   const vibOf = (d: ItemDef): Vibrato => {
     const vib: Vibrato = { depth: d.vibratoDepth, rate: d.vibratoRate, delay: d.vibratoDelay }
     if (d.voice === SYNTH_VOICE) vib.synth = synthPatch(d, music.secondsPerBeat())
+    if (AIR_VOICES.has(d.voice)) vib.air = d.airVol
     return vib
   }
   let out: MusicOut = SILENT
