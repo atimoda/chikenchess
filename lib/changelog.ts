@@ -7,8 +7,15 @@ const RECENT = [
   {
     version: '2.38.1',
     date: '24/12/2026',
-    title: 'Trombone e Gaita espelhados à esquerda, nota do trombone na direção da mira e respiradas mais baixas',
+    title: 'Notas saindo na direção da mira em todos os instrumentos, Trombone e Gaita espelhados à esquerda e respiradas mais baixas',
     groups: [
+      { title: 'Pátio · Mira dos instrumentos', items: [
+        'Correção: com o mouse ou o toque na tela, a Flauta, a Flauta tripla, a Vuvuzela, o Oboé, o Clarinete, a Harmônica e o Didgeridoo atiravam sempre ao lado da mira, mais longe dela quanto mais perto do boneco. Agora a nota passa pelo ponto da mira em qualquer altura e distância.',
+        'Sax e tubas, com a campana longe da boca, não giram mais demais quando a mira está quase em cima do boneco.',
+        'A nota segurada não entorta mais sozinha com a mira parada perto da borda da escala; ela só curva quando você mexe a mira para dobrar a nota.',
+        'No Violão, a nota sozinha sai reta na mira; o leque aberto fica só para os acordes, centrado na mira.',
+        'Trombone: trocar de parcial com a nota ligada não deixa mais a nota presa um pouco desafinada nem trava o jogo.',
+      ] },
       { title: 'Pátio · Trombone', items: [
         'Mirando do lado esquerdo do boneco, a escala Vara fica espelhada: o pedal (a nota mais grave) em cima e a 8ª parcial embaixo; do lado direito continua o grave embaixo.',
         'Correção: a nota do Trombone e do Trombone baixo às vezes saía alguns graus abaixo ou acima da mira, sempre do mesmo tanto, quando a vara parava entre duas posições afinadas. Agora ela sai sempre na direção da mira; só a afinação acompanha a vara.',

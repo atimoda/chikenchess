@@ -77,6 +77,28 @@ export function aimFacing(aim: Aim, center: { x: number; y: number }, scale: num
   return Math.abs(dx) > threshold ? Math.sign(dx) : null
 }
 
+// The angle that puts the target on the item's barrel line, whatever the item turns around. `at(angle, muzzle)` is a point
+// of the item turned to `angle`: its turning point, or its muzzle. An
+// item held at the mouth, or with its muzzle off the turning point, does not shoot along the shoulder → target line.
+// (more than one turn only for an item in the hand, whose turning point moves with the angle)
+// A target nearer than AIM_NEAR times the muzzle's own distance turns the item no further than one at that distance: a
+// bell far off the turning point (the sax, the tubas) would swing right round for a cursor that is almost on it.
+export const AIM_NEAR = 1.5
+export function aimThrough(target: { x: number; y: number }, angle: number, at: (angle: number, muzzle: boolean) => { x: number; y: number }) {
+  let a = angle
+  for (let i = 0; i < 4; i++) {
+    const p = at(a, false), m = at(a, true)
+    const across = (m.y - p.y) * Math.cos(a) - (m.x - p.x) * Math.sin(a)
+    const dx = target.x - p.x, dy = target.y - p.y, dist = Math.hypot(dx, dy)
+    if (dist < 1e-3) return a
+    const next = Math.atan2(dy, dx) - Math.asin(Math.max(-1, Math.min(1, across / Math.max(dist, AIM_NEAR * Math.hypot(m.x - p.x, m.y - p.y)))))
+    const turn = Math.abs(Math.atan2(Math.sin(next - a), Math.cos(next - a)))
+    a = Math.atan2(Math.sin(next), Math.cos(next))
+    if (turn < 1e-5) break
+  }
+  return a
+}
+
 // Keep the cursor's radius around the grip while the weapon is still turning.
 // Measuring cursor-to-muzzle distance and reusing it along another angle makes a
 // fast reversal push the reticle away by up to twice the barrel length.
