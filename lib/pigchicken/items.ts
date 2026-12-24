@@ -128,7 +128,9 @@ export type ItemDef = {
   pointClick: boolean // the mouse's right button is point-and-click: a Golpe on a point out of reach walks there first
   drawnMinArc: number
   drawnFollow: boolean
-  drawnMode: DrawnMode // "Arraste do golpe": live, the blows start while it is dragged; replay, the drawing is played once let go
+  drawnMode: DrawnMode // "Arraste do golpe": flick, a blow at each flick while dragged; live, the blade follows the drag; replay, the drawing is played once let go
+  drawnFlickMin: number // s: "Duração mínima do golpe no flick" (the drawing's piece is never played quicker)
+  drawnFlickMax: number // s: "Duração máxima do golpe no flick" (a slower piece is played faster, to fit)
   drawnSimple: boolean // "Simplificar raio do golpe": the Golpe desenhado's preview is the angles on the reach (off: a miniature of the drawing)
   meleeTime: number // s the swing takes to sweep its arc
   durability: number // melee hits on a target before it breaks (0 = never)
@@ -458,7 +460,7 @@ const PISTOL: ItemDef = {
   recoilKick: 7, recoilPush: 50, weight: 1, turnRate: 0,
   scope: false, scopeTime: 0.3, scopeReach: 2, scopePan: 420, scopeView: 1.3, lensSize: 64, lensZoom: 2.5,
   muzzleX: 54, muzzleY: -7, length: 56,
-  meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnMode: 'live' as DrawnMode, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
+  meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnMode: 'flick' as DrawnMode, drawnFlickMin: 0.08, drawnFlickMax: 0.5, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
   combo: swingCombo(110), comboWindow: COMBO_WINDOW, heavyCombo: [] as ComboStep[], heavyComboWindow: COMBO_WINDOW,
   trailWidth: 24, trailColor: TRAIL_CREAM, trailTime: 0.2, trailWisps: 4, trailOpacity: 0.7,
   rebateChain: chain(['dynamics', 'staccato']), rebateSnap: 15, rebateSnapForce: 0.4, rebateSpeed: 1, rebateTok: false,
@@ -1298,6 +1300,8 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'windAngle', label: msg("Carregando: inclinação"), min: -360, max: 360, step: 1, unit: '°', group: msg("Pontos"), hint: msg("Para onde a ponta vai com o golpe forte todo carregado; o bastão gira da Inclinação até aqui") },
   { key: 'meleeDamage', label: msg("Dano do golpe"), min: 0, max: 100, step: 1, group: msg("Golpe") },
   { key: 'meleeRange', label: msg("Alcance da asa"), min: 30, max: 250, step: 5, unit: 'px', group: msg("Golpe") },
+  { key: 'drawnFlickMin', label: msg("Duração mínima do golpe no flick"), min: 0.02, max: 1, step: 0.01, unit: 's', group: msg("Golpe"), hint: msg("O trecho desenhado até o flick nunca é repetido mais rápido que isto.") },
+  { key: 'drawnFlickMax', label: msg("Duração máxima do golpe no flick"), min: 0.05, max: 2, step: 0.05, unit: 's', group: msg("Golpe"), hint: msg("Um trecho desenhado mais devagar é repetido mais rápido, para caber.") },
   { key: 'drawnMinArc', label: msg("Arco mínimo do golpe desenhado"), min: 0, max: 150, step: 5, unit: '°', group: msg("Golpe"), hint: msg("Amplia gestos curtos para os dois lados. Zero mantém o desenho original.") },
   { key: 'meleeArc', label: msg("Arco da bicada"), min: 20, max: 360, step: 10, unit: '°', group: msg("Golpe"), hint: msg("Abertura do cone da bicada") },
   { key: 'meleeCooldown', label: msg("Intervalo"), min: 0, max: 2, step: 0.05, unit: 's', group: msg("Golpe"), hint: msg("0 = golpes seguidos sem espera") },

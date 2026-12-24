@@ -97,9 +97,11 @@ export type Swing = {
 // The mouse's right button or the touch Punch dragged around her: while held, the pointer's angle around her is
 // recorded; when let go, the wing makes that same move, at the same speed. t: s from the start; a: radians,
 // unwrapped (a turn and a half is 3π), screen angle (y down)
-// live: a move of "Aplica golpes seguindo o arraste do clique" (its air is the light wedge); chain: it took over from
-// the blow before while the wing was still out (the wing does not go back to rest in between)
-export type SwingPath = { t: number[]; a: number[]; r?: number[]; expanded?: boolean; live?: boolean; chain?: boolean }
+// live: a move of "Aplica golpes seguindo o arraste do clique" (its air is the light wedge); flick: a piece of the
+// drawing played at a flick while it is still held ("Aplica um golpe a cada flick do arraste"), or what was left of
+// it when let go; chain: it took over from the blow before while the wing was still out (the wing does not go back
+// to rest in between)
+export type SwingPath = { t: number[]; a: number[]; r?: number[]; expanded?: boolean; live?: boolean; flick?: boolean; chain?: boolean }
 export const DRAWN_MIN_SWEEP = 20 * DEG // a drawing that covers less than this is a simple click
 export const DRAWN_MAX_TIME = 2 // s: a slower drawing is replayed faster, to fit
 export const DRAWN_MIN_TIME = 0.05 // s: a flick is never quicker than this
@@ -109,7 +111,9 @@ export const DRAWN_EASE = 0.05 // s for the wing to take the blow's pose at the 
 
 // Fit the whole sketch uniformly, so extending outwards preserves its shape within the item's reach.
 // Radii are fractions of the final reach, including any charge gained before release.
-export function sketchPath(samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, grow = false, minArc = 0): SwingPath | null {
+// time: how long the move may take (s), DRAWN_MIN_TIME to DRAWN_MAX_TIME unless given
+export type DrawnTime = { min: number; max: number }
+export function sketchPath(samples: readonly { t: number; a: number; x: number; y: number }[], reach: number, grow = false, minArc = 0, time?: DrawnTime): SwingPath | null {
   if (samples.length < 2 || reach <= 0) return null
   const pts = drawnSketch(samples, samples[0].a, reach, grow)
   const distance = (i: number, j: number) => Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)
@@ -120,13 +124,13 @@ export function sketchPath(samples: readonly { t: number; a: number; x: number; 
   const radii = pts.map(p => Math.hypot(p.x, p.y))
   const max = Math.max(reach, ...radii)
   const angles = pts.map((p, i) => ({ t: samples[i].t, a: Math.atan2(p.y, p.x) }))
-  const path = drawnPath(angles, { lo, hi }, minArc)
+  const path = drawnPath(angles, { lo, hi }, minArc, time)
   return path && { ...path, r: radii.slice(lo, hi + 1).map(r => r / max) }
 }
 
 // the samples taken while it was held (t in s, any origin; a in radians, as atan2 gives them): the move, or null
 // when it covers less than DRAWN_MIN_SWEEP (a simple click)
-export function drawnPath(samples: readonly { t: number; a: number }[], bounds?: { lo: number; hi: number }, minArc = 0): SwingPath | null {
+export function drawnPath(samples: readonly { t: number; a: number }[], bounds?: { lo: number; hi: number }, minArc = 0, time?: DrawnTime): SwingPath | null {
   if (samples.length < 2) return null
   const a: number[] = [samples[0].a]
   for (let i = 1; i < samples.length; i++) {
@@ -140,11 +144,12 @@ export function drawnPath(samples: readonly { t: number; a: number }[], bounds?:
   const as = a.slice(lo, hi + 1), ts = samples.slice(lo, hi + 1).map(s => s.t)
   if (as.length < 2 || (!bounds && Math.max(...as) - Math.min(...as) < DRAWN_MIN_SWEEP)) return null
   const span = ts[ts.length - 1] - ts[0]
-  const k = span > DRAWN_MAX_TIME ? DRAWN_MAX_TIME / span : span < DRAWN_MIN_TIME ? DRAWN_MIN_TIME / Math.max(1e-6, span) : 1
+  const tMin = time ? Math.max(0.01, time.min) : DRAWN_MIN_TIME, tMax = time ? Math.max(tMin, time.max) : DRAWN_MAX_TIME
+  const k = span > tMax ? tMax / span : span < tMin ? tMin / Math.max(1e-6, span) : 1
   // (samples at the same instant are spread a little, so the move always goes forward in time)
   const t: number[] = []
   ts.forEach((v, i) => t.push(Math.max((v - ts[0]) * k, i ? t[i - 1] + 1e-4 : 0)))
-  if (span === 0) t.forEach((_, i) => { t[i] = DRAWN_MIN_TIME * i / (t.length - 1) })
+  if (span === 0) t.forEach((_, i) => { t[i] = tMin * i / (t.length - 1) })
   // Expand only accepted gestures, around the midpoint of their unwrapped angular range.
   const low = Math.min(...as), width = Math.max(...as) - low
   const target = minArc * Math.PI / 180
@@ -162,9 +167,13 @@ export const pathEnd = (p: SwingPath) => p.t[p.t.length - 1]
 // How a Golpe desenhado plays (each item's "Arraste do golpe"). live: while the button or the finger is held, the blade
 // is the pointer itself, like a sword of light (or a fruit-slicing game): it follows the drawing in real time, a little
 // smoothed, and what it sweeps each frame (a wedge from the hand to the tip, a little bigger than it looks) hits and
-// rebates whatever it touches while it moves, slow or fast. replay: the whole drawing is played once, when let go
-export type DrawnMode = 'live' | 'replay'
+// rebates whatever it touches while it moves, slow or fast. flick: while held, each flick (a quicker stroke one way)
+// plays the drawing since the drag began (or since the last flick's blow) as a blow, in the item's Duração do golpe
+// no flick; held on, it records again from there, and what is left is played when let go. replay: the whole drawing
+// is played once, when let go
+export type DrawnMode = 'flick' | 'live' | 'replay'
 export const DRAWN_MODES: { value: DrawnMode; label: string }[] = [
+  { value: 'flick', label: msg("Aplica um golpe a cada flick do arraste") },
   { value: 'live', label: msg("Aplica golpes seguindo o arraste do clique") },
   { value: 'replay', label: msg("Repete à risca o movimento do golpe após o clique soltar") },
 ]
@@ -219,6 +228,39 @@ export function trimPath(p: SwingPath, from: number) {
   let i = 0
   while (i < p.t.length - 2 && p.t[i + 1] <= from) i++
   if (i) { p.t.splice(0, i); p.a.splice(0, i); p.r?.splice(0, i) }
+}
+// ---------- Golpe a cada flick ----------
+export const FLICK_SPEED = 900 // px/s of the pointer (over FLICK_WINDOW) from which a stroke is a flick
+export const FLICK_WINDOW = 0.04 // s the speed is measured over
+export const FLICK_SLOW = 0.5 // the flick is over once its speed falls under this share of FLICK_SPEED
+export const FLICK_TURN = 75 * DEG // or once the pointer turns this much off the flick's way
+export const FLICK_LONG = 0.25 // s: or once it lasted this long
+export const FLICK_MIN = 24 // px: a shorter flick is a tremor, not a flick
+// the drawing (pointer px) since `from`: the index where its first flick ended, or null while there is none, or the
+// one there is is still going
+export function flickEnd(samples: readonly { t: number; x: number; y: number }[], from = 0): number | null {
+  let j = from, start = -1, dx = 0, dy = 0
+  for (let i = from + 1; i < samples.length; i++) {
+    const s = samples[i]
+    while (j + 1 < i && samples[j + 1].t <= s.t - FLICK_WINDOW) j++
+    const back = samples[j], dt = s.t - back.t
+    const speed = dt > 1e-6 ? Math.hypot(s.x - back.x, s.y - back.y) / dt : 0
+    if (start < 0) {
+      if (speed < FLICK_SPEED) continue
+      start = j; dx = s.x - back.x; dy = s.y - back.y
+      continue
+    }
+    const p = samples[i - 1], sx = s.x - p.x, sy = s.y - p.y
+    const off = Math.hypot(sx, sy) > 1e-6 ? Math.abs(Math.atan2(dx * sy - dy * sx, dx * sx + dy * sy)) : 0
+    if (speed < FLICK_SPEED * FLICK_SLOW || off > FLICK_TURN || s.t - samples[start].t > FLICK_LONG) {
+      const end = off > FLICK_TURN ? i - 1 : i
+      if (Math.hypot(samples[end].x - samples[start].x, samples[end].y - samples[start].y) >= FLICK_MIN) return end
+      start = -1
+      continue
+    }
+    dx += sx; dy += sy
+  }
+  return null
 }
 // the drawing's preview when the item does not simplify it (its "Simplificar raio do golpe" off): a miniature of the
 // pointer's own path, starting on the blow's reach where the drawing started and then copying its shape. pts: where

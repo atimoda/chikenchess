@@ -171,7 +171,7 @@ import { drawBeam, drawBeamLine, drawZoneBanner, rigSwing, drawSwing, drawSwingO
 import { netActStore } from "@/lib/pigchicken/net-acts"
 import { campaignAct, netStageStore, stageAct } from "@/lib/pigchicken/net-stages"
 import { drawRemoteStageHuds, drawRemoteStages } from "@/components/pigchicken/draw/net-stages"
-import { sketchPath, drawnPath, liveTarget, type SwingPath } from "@/lib/pigchicken/swing"
+import { sketchPath, drawnPath, flickEnd, liveTarget, type DrawnTime, type SwingPath } from "@/lib/pigchicken/swing"
 import { aimReach } from "@/lib/pigchicken/aim-volume"
 import { drawVolumeRing } from "@/components/pigchicken/draw/volume-ring"
 import { drawHookDot, drawHookSpin } from "@/components/pigchicken/draw/hook"
@@ -676,6 +676,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // the live Golpe desenhado (the item's Arraste do golpe: Aplica golpes seguindo o arraste do clique): whether this
     // drag already took the blade (then letting it go is not a click)
     let liveOn = false
+    // Golpe a cada flick: where the piece of the drawing not played yet starts, whether a flick already gave a blow
+    // in this drag, and the pieces waiting for the blow before them to end (each one plays on its own, in order)
+    let flickCut = 0, flickGave = false
+    let flickQueue: { samples: { t: number; a: number; x: number; y: number }[]; time?: DrawnTime }[] = []
     const canPointClick = (e: PointerEvent) => e.button === 2 && !cameraKey && !isUi(e.target) && !onChicken(e.target) &&
       !(e.target as Element | null)?.closest?.("[data-patio-editor]") && !engine.getMotionState().held
     // the mouse is someone else's (another local player holds it)
@@ -1765,7 +1769,22 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // live: while it is held the blade follows the pointer (meleeLive, every frame); let go, nothing more comes out
       const live = d.drawnMode === "live"
       let meleeLive: { a: number; r: number } | null = null
-      const finishDrawing = () => live ? null : d.drawnFollow ? sketchPath(drawing, combat.drawnReach(st.scale), drawGrow, d.drawnMinArc) : drawnPath(drawing, undefined, d.drawnMinArc)
+      const flick = d.drawnMode === "flick", flickTime: DrawnTime = { min: d.drawnFlickMin, max: d.drawnFlickMax }
+      const playDrawing = (samples: typeof drawing, time?: DrawnTime) => {
+        const p = d.drawnFollow ? sketchPath(samples, combat.drawnReach(st.scale), drawGrow, d.drawnMinArc, time) : drawnPath(samples, undefined, d.drawnMinArc, time)
+        return p && flick ? { ...p, flick: true } : p
+      }
+      // (flick: with no flick in the drag, the whole drawing, as replay; after one, what is left since the last flick's
+      // blow, in line after the ones still to play)
+      const finishDrawing = () => {
+        if (live) return null
+        if (!flick || !flickGave) return playDrawing(drawing)
+        const rest = drawing.slice(flickCut)
+        if (rest.length < 2) return null
+        if (flickQueue.length) flickQueue[flickQueue.length - 1].samples.push(...rest.slice(1))
+        else flickQueue.push({ samples: rest })
+        return null
+      }
       {
         const toStage = (p: { x: number; y: number }) => zoom !== 1
           ? { x: (p.x - stageWidth() / 2) / zoom + stageWidth() / 2, y: (p.y - stageHeight() / 2) / zoom + stageHeight() / 2 }
@@ -1774,7 +1793,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         // where a finger on the screen draws a blow instead of aiming: around her shoulder (client px)
         ring = { x: (origin.x - stageWidth() / 2) * zoom + stageWidth() / 2, y: (origin.y - stageHeight() / 2) * zoom + stageHeight() / 2, r: combat.drawnReach(st.scale) * 1.5 * zoom }
         const pd = punchDraw.current, sd = screenDraw
-        if (!drawing.length) liveOn = false
+        if (!drawing.length) { liveOn = false; flickCut = 0; flickGave = false }
         const record = (p: { x: number; y: number }) => {
           const m = toStage(p)
           if (!drawing.length) { drawFrom = { x: origin.x, y: origin.y }; drawGrow = false }
@@ -1823,7 +1842,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           engine.walkTo({ x: screenFinger.x, y: screenFinger.y })
         }
         if (rDown && rUp) {
-          const press = rDown, up = rUp, path = blocked ? null : finishDrawing(), gave = live && liveOn
+          const press = rDown, up = rUp, gave = (live && liveOn) || (flick && flickGave), path = blocked ? null : finishDrawing()
           rDown = null; rUp = null; drawing = []
           if (path) meleePath = path
           // (a live drawing that already gave blows is not a click when it is let go)
@@ -1839,12 +1858,29 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           // (a drag too short to be a move is a blow of the combo, like a tap)
           if (sd?.up) screenDraw = null; else punchDraw.current = null
           meleePath = blocked ? null : finishDrawing()
-          clickStrike = !blocked && !meleePath && !(live && liveOn)
+          clickStrike = !blocked && !meleePath && !(live && liveOn) && !(flick && flickGave)
           drawing = []
         } else if (!rDown && !pd && !sd?.moved) drawing = []
         else if (live && !blocked && drawing.length > 1) {
           meleeLive = liveTarget(drawing, combat.drawnReach(st.scale), drawGrow, d.drawnFollow)
           if (meleeLive) liveOn = true
+        }
+        else if (flick && !blocked && drawing.length > 1) {
+          // a flick: the drawing since the last cut, up to the flick's end, is a blow; held on, it records from there.
+          // A flick while one still waits joins it (the blow catches up instead of piling up)
+          const end = flickEnd(drawing, flickCut)
+          if (end !== null) {
+            const piece = drawing.slice(flickCut, end + 1)
+            if (flickQueue.length) flickQueue[flickQueue.length - 1].samples.push(...piece.slice(1))
+            else flickQueue.push({ samples: piece, time: flickTime })
+            flickCut = end; flickGave = true
+          }
+        }
+        // the pieces waiting play one by one, each when the move before it is over (not one that would wait forever)
+        if (blocked || !flick) flickQueue = []
+        else if (flickQueue.length && !meleePath && combat.drawnReady) {
+          const next = flickQueue.shift()!
+          meleePath = playDrawing(next.samples, next.time)
         }
       }
       const chorusSpeed = (id: string) => combat.groove(id).chorus ? getChickenConfig().params.grooveSpeed : 1
@@ -2791,7 +2827,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         ctx.restore()
         if (seePrimary) drawSwing(ctx, combat, origin, "back", screenView)
         // (live, the blade itself shows the drawing: no line)
-        if (seePrimary && drawing.length > 1 && d.drawnMode !== "live") drawDrawing(ctx, origin, drawing, combat.drawnReach(st.scale), d.drawnSimple, drawGrow, d.drawnFollow, d.drawnMinArc)
+        // (flick, only the piece since the last flick's blow)
+        const drawn = d.drawnMode === "flick" ? drawing.slice(flickCut) : drawing
+        if (seePrimary && drawn.length > 1 && d.drawnMode !== "live") drawDrawing(ctx, origin, drawn, combat.drawnReach(st.scale), d.drawnSimple, drawGrow, d.drawnFollow, d.drawnMinArc)
         else if (seePrimary && strongDrawing.length > 1) drawDrawing(ctx, origin, strongDrawing, strongReach, d.drawnSimple, strongStick, true, d.drawnMinArc)
         const muzzle = muzzleAt(ang)
         // Keep the delayed reticle on the cursor's radius around the grip, not a

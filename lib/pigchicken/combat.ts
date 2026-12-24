@@ -3562,7 +3562,7 @@ export function createCombat() {
     meleeCool = Math.max(strong ? d.heavyCooldown : d.meleeCooldown, step.cooldown)
     // a drawn blow that cuts a drawn one short keeps its air dissolving; with the wing still out, it takes over
     // without going back to rest
-    const before = path?.live && swing?.path && swing.t < swing.life ? swing : null
+    const before = (path?.live || path?.flick) && swing?.path && swing.t < swing.life ? swing : null
     if (before) { delete before.prev; if (before.t < before.time) path!.chain = true }
     const time = path ? pathEnd(path) + DRAWN_RECOVER : Math.max(0.02, (strong ? d.heavyTime : d.meleeTime) * step.time), trailTime = Math.max(0.05, strong ? d.heavyTrailTime : d.trailTime)
     swing = {
@@ -4885,6 +4885,8 @@ export function createCombat() {
     get swing() { return swing },
     // the live Golpe desenhado held now: how loud its air is (0..1, from the tip's speed) and whether its blade glows
     get liveSweep() { return swing?.live?.held ? { level: swing.live.level, glow: swing.glow ?? null } : null },
+    // a flick's blow can start now (Golpe a cada flick): no drawn move still going and no Intervalo holding the next
+    get drawnReady() { return meleeCool <= 0 && !(swing?.path && swing.t < pathEnd(swing.path)) },
     // how far a Golpe desenhado reaches now (the held item's, or the empty hand's): the wing plus the item
     drawnReach(scale: number) {
       const h = held(), d = h ? items[h.item] : bareDef()

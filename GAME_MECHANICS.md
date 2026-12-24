@@ -106,7 +106,7 @@
 | Pátio: bicada, mira, arremesso e bonecos de treino | [combat.md](docs/mechanics/patio/combat.md) |
 | Pátio: Dano entre jogadores (PvP) | [pvp.md](docs/mechanics/patio/pvp.md) |
 | Pátio: recuo no ar ao atirar | [recoil.md](docs/mechanics/patio/recoil.md) |
-| Pátio: golpe, combo, Golpe desenhado e lâmina em tempo real | [melee.md](docs/mechanics/patio/melee.md) |
+| Pátio: golpe, combo, Golpe desenhado, lâmina em tempo real e golpe a cada flick | [melee.md](docs/mechanics/patio/melee.md) |
 | Pátio: armas de bastão (Taco, Passaguá) | [staffs.md](docs/mechanics/patio/staffs.md) |
 | Pátio: Martelo de Thor, Cajado de Odin e estado de choque | [lightning.md](docs/mechanics/patio/lightning.md) |
 | Pátio: Boomerang e baralhos de cartas explosivas | [boomerangs.md](docs/mechanics/patio/boomerangs.md) |
