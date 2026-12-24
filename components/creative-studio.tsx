@@ -654,9 +654,9 @@ function CreativeEditor() {
         next.push(connectRects(element.getBoundingClientRect(), widget.link === 'piece' && pieceRect ? pieceRect : boardRect, rootRect))
       }
       setConnections(next)
-      setHoverConnections(widgetOn.band ? songLinks.flatMap(({ square, anchor }) => {
+      setHoverConnections(widgetOn.band ? songLinks.flatMap(({ square, anchor, selected }) => {
         const target = squareRect(square, boardRect, orientation, study)
-        return target && anchor.isConnected ? [connectRects(anchor.getBoundingClientRect(), target, rootRect, true)] : []
+        return target && anchor.isConnected ? [{ ...connectRects(anchor.getBoundingClientRect(), target, rootRect, true), selected }] : []
       }) : [])
     })
     return () => window.cancelAnimationFrame(frame)

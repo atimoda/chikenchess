@@ -438,7 +438,11 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
                 <div className={cn("h-full w-full transition-[opacity,filter] duration-200", ghost && "opacity-45", (!peek && !breed) || figureLocked ? "grayscale" : "")}><Figure breed={figure} /></div>
                 {figureLocked && <Lock aria-hidden="true" className="absolute bottom-1 right-1 h-7 w-7 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />}
               </div>
-              <button type="button" data-pad-start onClick={confirm} disabled={!breed} className="h-11 min-w-44 cursor-pointer whitespace-nowrap rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-6 font-semibold text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] transition enabled:hover:bg-[#123080]/90 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:shadow-none sm:absolute sm:left-[calc(100%+40px)] sm:top-1/2 sm:-translate-y-1/2">
+              <button type="button" data-pad-start onClick={confirm} disabled={!breed}
+                className={cn(
+                  "h-11 min-w-44 cursor-pointer whitespace-nowrap rounded-full border px-6 font-semibold text-white transition enabled:hover:bg-[#123080]/90 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 disabled:shadow-none sm:absolute sm:left-[calc(100%+40px)] sm:top-1/2 sm:-translate-y-1/2",
+                  !breed && !klass ? "border-transparent bg-transparent shadow-none" : "border-[#7cc4ff]/70 bg-[#0a1a4a]/85 shadow-[0_0_18px_rgba(60,150,255,0.6)]",
+                )}>
                 {breed ? t("Jogar") : klass ? t("Selecione uma skin") : t("Selecione um personagem")}
               </button>
             </div>

@@ -16,6 +16,13 @@ const cards = [
   { kind: "freeze", name: "Freeze", cost: 3, color: "#36dcff", art: [217, 718, 368, 398] },
   { kind: "shield", name: "Shield", cost: 3, color: "#ffc337", art: [638, 718, 368, 398] },
 ] as const
+const BASE_ANGLES = [-10, -5, 0, 5, 10]
+const BASE_ARC_Y = [14, 4, 0, 4, 14]
+// Indexed by card distance from the hovered/focused card so the parting ripples organically outward.
+const HOVER_SPREAD = [0, 20, 24, 27, 29]
+const HOVER_ROTATE = [0, 5, 3, 1.5, 0.5]
+const HOVER_DROP_Y = [0, 2, 3, 3.5, 4]
+const HOVER_DELAY_MS = [0, 0, 18, 36, 54]
 
 export interface PowerCardResize {
   enabled: boolean
@@ -39,12 +46,12 @@ export interface PowerCardMove {
 export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resize, move, hideCost = false, liftedCard = null, locked = false }: { /** The move history is on the board (or a Mulligan chain runs): the cards wait. */ locked?: boolean; visible: boolean; actions: Record<PowerCardKind, PowerCardAction>; undoAnimationKey?: number; rowRef?: React.Ref<HTMLDivElement>; resize?: PowerCardResize; move?: PowerCardMove; /** Creative cards are free: no egg price. */ hideCost?: boolean; /** Card currently lifted above the pointer or flying to a board square. */ liftedCard?: PowerCardKind | null }) {
   const t = useT()
   const [active, setActive] = useState<number | null>(null)
-  const [angles, setAngles] = useState([-10, -5, 0, 5, 10])
+  const [angles, setAngles] = useState(BASE_ANGLES)
   const [mulliganAnimating, setMulliganAnimating] = useState(false)
   const [entryAnimating, setEntryAnimating] = useState(false)
   const previousUndoKey = React.useRef(undoAnimationKey ?? 0)
   const pointerStartRef = React.useRef<{ pointerId: number; x: number; y: number; dragged: boolean } | null>(null)
-  useEffect(() => setAngles([-10, -5, 0, 5, 10].map(angle => angle + Math.random() * 2 - 1)), [])
+  useEffect(() => setAngles(BASE_ANGLES.map(angle => angle + Math.random() * 2 - 1)), [])
   useEffect(() => {
     if (!visible) {
       setEntryAnimating(false)
@@ -80,6 +87,12 @@ export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resi
         const action = actions[card.kind]
         const [x, y, width, height] = card.art
         const focused = active === index
+        const distance = active === null ? 0 : Math.abs(index - active)
+        const side = active === null ? 0 : Math.sign(index - active)
+        const spread = active === null ? 0 : side * HOVER_SPREAD[distance]
+        const angle = focused ? angles[index] * 0.65 : angles[index] + side * HOVER_ROTATE[distance]
+        const arcY = BASE_ARC_Y[index] + (active === null ? 0 : HOVER_DROP_Y[distance])
+        const delayMs = active === null ? 0 : HOVER_DELAY_MS[distance]
         return <button key={card.kind} {...action} type="button" className={styles.card}
           aria-label={hideCost ? t(card.name) : card.cost === 1 ? t("{name} · 1 golden egg", { name: t(card.name) }) : t("{name} · {n} golden eggs", { name: t(card.name), n: card.cost })}
           data-power-card={card.kind} data-match-power-action={card.kind === "freeze" || card.kind === "shield" ? card.kind : undefined}
@@ -116,7 +129,7 @@ export function PowerCardHand({ visible, actions, undoAnimationKey, rowRef, resi
           onMouseLeave={event => { action.onMouseLeave?.(event) }}
           onFocus={event => { setActive(index); action.onFocus?.(event) }}
           onBlur={event => { setActive(null); action.onBlur?.(event) }}
-          style={{ "--card-color": card.color, "--angle": `${angles[index]}deg`, "--arc-y": `${[14, 4, 0, 4, 14][index]}px`, "--spread": active === null ? "0%" : index < active ? "-22%" : index > active ? "22%" : "0%", "--lift": focused ? "-12px" : "0px", "--entry-delay": `${index * 55}ms`, "--mulligan-ms": `${MULLIGAN_ANIMATION_MS}ms`, zIndex: mulliganAnimating && card.kind === "undo" ? 20 : focused ? 10 : index + 1 } as React.CSSProperties}
+          style={{ "--card-color": card.color, "--angle": `${angle.toFixed(2)}deg`, "--arc-y": `${arcY}px`, "--spread": `${spread}%`, "--lift": focused ? "-12px" : "0px", "--card-delay": `${delayMs}ms`, "--entry-delay": `${index * 55}ms`, "--mulligan-ms": `${MULLIGAN_ANIMATION_MS}ms`, zIndex: mulliganAnimating && card.kind === "undo" ? 20 : focused ? 10 : index + 1 } as React.CSSProperties}
           data-entry-animating={entryAnimating ? "true" : undefined}
           data-visible={visible ? "true" : undefined}
           data-mulligan-animating={mulliganAnimating && card.kind === "undo" ? "true" : undefined}

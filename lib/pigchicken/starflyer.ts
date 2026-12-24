@@ -77,6 +77,7 @@ export type StarFlyerParams = {
   cameraFollowChair: number // 0..100% horizontal camera follow of chair orbit (default 35)
   cameraLookDown: number // 0..300 px downward panoramic framing at the top (default 80)
   cameraSmooth: number // 0.2..4.0 s smoothing time constant for ride camera effects (default 1.2)
+  flipOnTurn: boolean // invert rider facing side on turns (default false)
   theme: StarFlyerTheme
 }
 
@@ -102,6 +103,7 @@ export const STARFLYER_DEFAULTS: StarFlyerParams = {
   cameraFollowChair: 35,
   cameraLookDown: 80,
   cameraSmooth: 1.2,
+  flipOnTurn: false,
   theme: 'edinburgh',
 }
 
@@ -137,6 +139,7 @@ export function normalizeStarFlyer(raw: unknown): StarFlyerParams {
   }
   out.mode = pick(r.mode, STARFLYER_MODES, out.mode)
   out.theme = pick(r.theme, STARFLYER_THEMES, out.theme)
+  if (typeof r.flipOnTurn === 'boolean') out.flipOnTurn = r.flipOnTurn
   return out
 }
 
@@ -246,6 +249,8 @@ export function starFlyerChairPose(
   omega: number,
   flare: number,
   crownVy = 0,
+  flipOnTurn = false,
+  defaultFace: 1 | -1 = 1,
 ): StarFlyerChairPose {
   const phi = spin + (pairIndex / Math.max(1, pairs)) * TAU
   const c = Math.cos(phi), s = Math.sin(phi)
@@ -284,7 +289,9 @@ export function starFlyerChairPose(
   const sep = 15 * persp
   // Local bench surface sits at ly = -2: world = (chairX + lx*cosR - ly*sinR, chairY + lx*sinR + ly*cosR)
   const liftX = 2 * sinR, liftY = -2 * cosR
-  const face: 1 | -1 = Math.abs(vx) > 25 ? (vx >= 0 ? 1 : -1) : (c >= 0 ? -1 : 1)
+  const face: 1 | -1 = flipOnTurn
+    ? (Math.abs(vx) > 25 ? (vx >= 0 ? 1 : -1) : (c >= 0 ? -1 : 1))
+    : defaultFace
 
   return {
     pairIndex,

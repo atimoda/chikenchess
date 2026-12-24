@@ -48,3 +48,5 @@
 .rhythm i { flex: 1 1 0; min-width: 0; height: calc(max(var(--level), .06) * 100%); border-radius: 2px; background: #76a58b; opacity: calc(.45 + var(--level) * .55); }
 .rhythm i[data-beat] { background: #a9c98f; }
 .rhythm i[data-rest] { height: 3px; background: #34463b; opacity: 1; }
+.footer { display: flex; justify-content: flex-end; }
+.footer button { color: #c2db91; border-color: #82a85f; padding: 0 10px; text-transform: uppercase; letter-spacing: .06em; }

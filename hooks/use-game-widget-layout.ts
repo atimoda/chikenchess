@@ -14,6 +14,7 @@ export interface WidgetConnection {
   anchorY2: number
   sourceSide?: 'left' | 'right' | 'top' | 'bottom'
   targetSide?: 'left' | 'right' | 'top' | 'bottom'
+  selected?: boolean
 }
 
 export interface GameWidgetPosition { x: number; y: number }
@@ -33,7 +34,7 @@ export interface GameWidgetLayoutOptions {
   introPhase: number
   activeWidgetOrder: readonly string[]
   scoreOpen: boolean
-  songLinks: readonly { square: Square; anchor: HTMLElement }[]
+  songLinks: readonly { square: Square; anchor: HTMLElement; selected?: boolean }[]
   /** Board pan offset: a pan moves the board without resizing it, so connectors follow it here. */
   boardOffset?: { x: number; y: number }
   /** Extra horizontal space reserved immediately to the left of the board (e.g. vertical crossfader). */
@@ -549,9 +550,9 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
       return
     }
     const container = root.getBoundingClientRect(), bounds = board.getBoundingClientRect()
-    setHoverConnections(songLinks.flatMap(({ square, anchor }) => {
+    setHoverConnections(songLinks.flatMap(({ square, anchor, selected }) => {
       const target = squareRect(square, bounds, orientation)
-      return target && anchor.isConnected ? [connectRects(anchor.getBoundingClientRect(), target, container, true)] : []
+      return target && anchor.isConnected ? [{ ...connectRects(anchor.getBoundingClientRect(), target, container, true), selected }] : []
     }))
   }, [songLinks, scoreOpen, knobsOn, musicEngineOn, orientation, rootRef, boardAreaRef, resizeTick, boardOffsetKey, knobsPosition])
 

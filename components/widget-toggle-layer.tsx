@@ -5,7 +5,7 @@ import { createPortal } from "react-dom"
 import { Power } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useT } from "@/lib/i18n"
-import { WIDGET_MINIMIZE_OFFSET_PX, WidgetMinimizeButton } from "./widget-minimize"
+import { WIDGET_MINIMIZE_OFFSET_PX, WidgetBackButton, WidgetMinimizeButton } from "./widget-minimize"
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
@@ -22,6 +22,9 @@ export interface WidgetToggleItem {
   /** Minimizar, right of the power button (components/widget-minimize.tsx). */
   minimized?: boolean
   onMinimize?: () => void
+  /** Voltar to Partitura, top-right corner of the FX widget. */
+  backRef?: RefObject<HTMLButtonElement | null>
+  onBack?: () => void
 }
 
 interface WidgetToggleLayerProps {
@@ -32,26 +35,32 @@ interface WidgetToggleLayerProps {
 type TogglePosition = { left: number; top: number }
 type TogglePositions = Record<string, TogglePosition>
 
+function samePositions(current: TogglePositions, next: TogglePositions) {
+  const currentKeys = Object.keys(current)
+  const nextKeys = Object.keys(next)
+  return currentKeys.length === nextKeys.length && nextKeys.every(key => current[key]?.left === next[key].left && current[key]?.top === next[key].top)
+}
+
 export function WidgetToggleLayer({ items, onReady }: WidgetToggleLayerProps) {
   const t = useT()
   const [mounted, setMounted] = useState(false)
   const [positions, setPositions] = useState<TogglePositions>({})
+  const [backPositions, setBackPositions] = useState<TogglePositions>({})
   const dragRef = useRef<{ id: string; pointerId: number; x: number; y: number; origin: { x: number; y: number }; moved: boolean } | null>(null)
   const ignoreClickRef = useRef<string | null>(null)
 
   useIsomorphicLayoutEffect(() => {
     const measure = () => {
       const next: TogglePositions = {}
+      const nextBack: TogglePositions = {}
       for (const item of items) {
         const rect = item.ref.current?.getBoundingClientRect()
         if (rect && rect.width > 0 && rect.height > 0) next[item.id] = { left: rect.left, top: rect.top }
+        const backRect = item.backRef?.current?.getBoundingClientRect()
+        if (backRect && backRect.width > 0 && backRect.height > 0) nextBack[item.id] = { left: backRect.left, top: backRect.top }
       }
-      setPositions(current => {
-        const currentKeys = Object.keys(current)
-        const nextKeys = Object.keys(next)
-        if (currentKeys.length === nextKeys.length && nextKeys.every(key => current[key]?.left === next[key].left && current[key]?.top === next[key].top)) return current
-        return next
-      })
+      setPositions(current => samePositions(current, next) ? current : next)
+      setBackPositions(current => samePositions(current, nextBack) ? current : nextBack)
     }
 
     measure()
@@ -67,6 +76,8 @@ export function WidgetToggleLayer({ items, onReady }: WidgetToggleLayerProps) {
       if (anchor.parentElement) observer?.observe(anchor.parentElement)
       anchor.addEventListener("animationend", measure)
       animatedAnchors.push(anchor)
+      const backAnchor = item.backRef?.current
+      if (backAnchor) observer?.observe(backAnchor)
     }
     window.addEventListener("resize", measure)
     window.addEventListener("scroll", measure, true)
@@ -146,6 +157,8 @@ export function WidgetToggleLayer({ items, onReady }: WidgetToggleLayerProps) {
         </button>
         {item.onMinimize && <WidgetMinimizeButton name={item.label} minimized={!!item.minimized} onToggle={item.onMinimize} isOn={item.isOn}
           className="pointer-events-auto fixed z-[120]" style={{ left: position.left + WIDGET_MINIMIZE_OFFSET_PX, top: position.top }} />}
+        {item.onBack && backPositions[item.id] && <WidgetBackButton onBack={item.onBack} isOn={item.isOn}
+          className="pointer-events-auto fixed z-[120]" style={{ left: backPositions[item.id].left, top: backPositions[item.id].top }} />}
         </Fragment>
       })}
     </div>,

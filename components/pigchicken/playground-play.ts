@@ -72,6 +72,7 @@ export function bindPlaygroundPlay(o: {
 }) {
   const jumped = new Map<string, boolean>()
   const prevAir = new Map<string, { grounded: boolean; vy: number; cling: boolean; peakY: number; diveT: number }>()
+  const boardFace = new Map<string, 1 | -1>()
   const coasterHitCd = new Map<string, number>()
   const swingNodes = new Map<string, HTMLElement | null>()
   const seesawNodes = new Map<string, HTMLElement | null>()
@@ -489,9 +490,10 @@ export function bindPlaygroundPlay(o: {
       const hk = `${pick.kind}:${pick.id}:${pick.index}`
       if (!swingHints.has(hk)) swingHints.set(hk, { x: pick.cx, y: pick.cy - 44, key, leave: false })
       if (input.grab) {
-        if (pick.kind === 'swing') getOnSwing(pick.id, pick.index, local, eng.getMotionState().face < 0 ? -1 : 1)
-        else if (pick.kind === 'flyer') getOnStarFlyer(pick.id, pick.index, local)
-        else if (pick.kind === 'ferris') getOnFerris(pick.id, pick.index, local)
+        const face: 1 | -1 = eng.getMotionState().face < 0 ? -1 : 1
+        if (pick.kind === 'swing') getOnSwing(pick.id, pick.index, local, face)
+        else if (pick.kind === 'flyer') { boardFace.set(local, face); getOnStarFlyer(pick.id, pick.index, local) }
+        else if (pick.kind === 'ferris') { boardFace.set(local, face); getOnFerris(pick.id, pick.index, local) }
         else getOnCoaster(pick.id, pick.index, local)
         take()
       }
@@ -562,14 +564,20 @@ export function bindPlaygroundPlay(o: {
       if (f) {
         const g = starFlyerGeometry(f.box, f.box.params.chainLength)
         const crownVy = -g.travelPx * f.run.heightVel
-        const pose = starFlyerChairPose(g, f.box.params.pairs, f.pairIndex, f.run.height, f.run.spin, f.run.omega, f.run.flare, crownVy)
+        const pose = starFlyerChairPose(
+          g, f.box.params.pairs, f.pairIndex, f.run.height, f.run.spin, f.run.omega, f.run.flare, crownVy,
+          f.box.params.flipOnTurn, boardFace.get(local) ?? 1,
+        )
         const slot = pose.slots[f.slot]
         return { x: slot.x, y: slot.y, face: slot.face, rot: pose.rot, keepJump: true }
       }
       const fw = ferrisRiddenBy(local)
       if (fw) {
         const g = ferrisGeometry(fw.box)
-        const pose = ferrisCabinPose(g, fw.box.params.cabins, fw.cabinIndex, fw.run.spin, fw.run.omega, fw.run.rock[fw.cabinIndex] ?? 0, fw.run.rockVel[fw.cabinIndex] ?? 0)
+        const pose = ferrisCabinPose(
+          g, fw.box.params.cabins, fw.cabinIndex, fw.run.spin, fw.run.omega, fw.run.rock[fw.cabinIndex] ?? 0, fw.run.rockVel[fw.cabinIndex] ?? 0,
+          fw.box.params.flipOnTurn, boardFace.get(local) ?? 1,
+        )
         const slot = pose.slots[fw.slot]
         return { x: slot.x, y: slot.y, face: slot.face, rot: pose.rock, keepJump: true }
       }

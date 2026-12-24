@@ -18,10 +18,11 @@ import {
   type FerrisMode, type FerrisNumber, type FerrisParams, type FerrisTheme,
 } from "@/lib/pigchicken/ferriswheel"
 import {
-  COASTER_DEFAULTS, COASTER_MIN, COASTER_MODES, COASTER_PRESETS, COASTER_RANGES, COASTER_SEG_COLORS,
-  COASTER_SEG_KINDS, COASTER_STYLES, coasterPreset, coasterWorldNodes, fitCoaster, stampCoasterPiece,
-  type CoasterMode, type CoasterNumber, type CoasterParams, type CoasterPieceId, type CoasterPresetId,
-  type CoasterSegKind, type CoasterStyle,
+  COASTER_DEFAULTS, COASTER_LOOP_SHAPES, COASTER_MIN, COASTER_MODES, COASTER_PRESETS, COASTER_RANGES,
+  COASTER_SEG_COLORS, COASTER_SEG_KINDS, COASTER_STYLES, coasterPreset, coasterWorldNodes, fitCoaster,
+  reshapeCoasterLoops, stampCoasterPiece,
+  type CoasterLoopShape, type CoasterMode, type CoasterNumber, type CoasterParams, type CoasterPieceId,
+  type CoasterPresetId, type CoasterSegKind, type CoasterStyle,
 } from "@/lib/pigchicken/rollercoaster"
 import type { Box } from "@/lib/pigchicken/playground"
 import { msg, useT } from "@/lib/i18n"
@@ -274,6 +275,15 @@ export function StarFlyerFields({
       {flyer.mode !== "manual" && range("topTime", t("Tempo no topo"), t("Quanto tempo a coroa gira no alto antes de descer."), v => `${v} s`)}
       {flyer.mode !== "manual" && range("riderInfluence", t("Influência dos passageiros"), t("Percentual de boost/freio que cada passageiro exerce no giro segurando esquerda/direita ou Shift."), v => `${v}%`)}
       {flyer.mode === "manual" && range("manualResponse", t("Resposta manual"), t("Quão rápida ou brusca é a aceleração, frenagem e inversão de sentido no modo Manual."), v => `${v}%`)}
+      <label className="flex items-center justify-between gap-3">
+        <span>{t("Inverter lado do boneco nas viradas")}</span>
+        <input
+          type="checkbox"
+          checked={flyer.flipOnTurn}
+          onChange={e => onChange({ ...flyer, flipOnTurn: e.target.checked })}
+          className="h-5 w-5 accent-[var(--primary)]"
+        />
+      </label>
       <div className="mt-1 border-t border-white/10 pt-2 text-[11px] font-medium uppercase tracking-wider text-white/55">
         {t("Câmera no brinquedo")}
       </div>
@@ -366,6 +376,15 @@ export function FerrisFields({
       {ferris.mode !== "manual" && range("riderInfluence", t("Influência dos passageiros"), t("Percentual de aceleração/freio que cada passageiro exerce no giro."), v => `${v}%`)}
       {ferris.mode === "manual" && range("manualResponse", t("Resposta manual"), t("Quão rápida ou brusca é a aceleração, frenagem e inversão de sentido no modo Manual."), v => `${v}%`)}
       {range("cabinSwing", t("Balanço das cabines"), t("Quanto as cabines penduram e balançam com o movimento da roda e dos passageiros."), v => `${v}%`)}
+      <label className="flex items-center justify-between gap-3">
+        <span>{t("Inverter lado do boneco nas viradas")}</span>
+        <input
+          type="checkbox"
+          checked={ferris.flipOnTurn}
+          onChange={e => onChange({ ...ferris, flipOnTurn: e.target.checked })}
+          className="h-5 w-5 accent-[var(--primary)]"
+        />
+      </label>
       <div className="mt-1 border-t border-white/10 pt-2 text-[11px] font-medium uppercase tracking-wider text-white/55">
         {t("Câmera no brinquedo")}
       </div>
@@ -453,7 +472,7 @@ export function CoasterFields({
   }
 
   const applyPreset = (id: CoasterPresetId) => {
-    const pre = coasterPreset(id)
+    const pre = coasterPreset(id, coaster.loopShape)
     const botY = box.y + box.h
     const cx = box.x + box.w / 2
     onRefit(
@@ -465,11 +484,18 @@ export function CoasterFields({
 
   const stamp = (piece: CoasterPieceId) => {
     const world = coasterWorldNodes(box, coaster.nodes)
-    const res = stampCoasterPiece(world, activeIdx, piece)
+    const res = stampCoasterPiece(world, activeIdx, piece, coaster.loopShape)
     if (!res) return
     const fit = fitCoaster(res.nodes, COASTER_MIN.w, COASTER_MIN.h)
     onRefit({ x: fit.x, y: fit.y, w: fit.w, h: fit.h }, { ...coaster, nodes: fit.nodes })
     onSelectNode(res.focusIndex)
+  }
+
+  const setLoopShape = (loopShape: CoasterLoopShape) => {
+    const world = coasterWorldNodes(box, coaster.nodes)
+    const morphed = reshapeCoasterLoops(world, loopShape)
+    const fit = fitCoaster(morphed, COASTER_MIN.w, COASTER_MIN.h)
+    onRefit({ x: fit.x, y: fit.y, w: fit.w, h: fit.h }, { ...coaster, loopShape, nodes: fit.nodes })
   }
 
   const setSeg = (seg: CoasterSegKind) => {
@@ -518,7 +544,7 @@ export function CoasterFields({
       <div className="mt-1 border-t border-white/10 pt-2 text-[11px] font-medium uppercase tracking-wider text-white/55">
         {t("Montar pista")}
       </div>
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-2 gap-1.5">
         {(Object.keys(COASTER_PRESETS) as CoasterPresetId[]).map(id => (
           <button
             key={id}
@@ -530,6 +556,19 @@ export function CoasterFields({
           </button>
         ))}
       </div>
+      <label className="grid gap-1">
+        <span>{t("Formato do looping 360°")}</span>
+        <StepSelect
+          aria-label={t("Formato do looping 360°")}
+          value={coaster.loopShape}
+          onChange={e => setLoopShape(e.target.value as CoasterLoopShape)}
+          className={SELECT}
+        >
+          {(Object.keys(COASTER_LOOP_SHAPES) as CoasterLoopShape[]).map(k => (
+            <option key={k} value={k}>{t(COASTER_LOOP_SHAPES[k])}</option>
+          ))}
+        </StepSelect>
+      </label>
       {activeNode && (
         <label className="grid gap-1">
           <span className="flex items-center justify-between text-xs">

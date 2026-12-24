@@ -40,11 +40,18 @@ export const COASTER_SEG_COLORS: Record<CoasterSegKind, string> = {
   brake: '#f87171',
 }
 
-export type CoasterPresetId = 'classic' | 'loop' | 'shuttle'
+export type CoasterPresetId = 'complete' | 'classic' | 'loop' | 'shuttle'
 export const COASTER_PRESETS: Record<CoasterPresetId, string> = {
+  complete: msg('Completa'),
   classic: msg('Clássica'),
-  loop: msg('Looping 360°'),
+  loop: msg('Looping Duplo'),
   shuttle: msg('Lançamento (Vai-e-Volta)'),
+}
+
+export type CoasterLoopShape = 'round' | 'teardrop'
+export const COASTER_LOOP_SHAPES: Record<CoasterLoopShape, string> = {
+  round: msg('Redondo'),
+  teardrop: msg('Gota (clássico)'),
 }
 
 export type CoasterPieceId = 'lift' | 'drop' | 'hill' | 'loop' | 'boost' | 'brake'
@@ -119,6 +126,7 @@ export type CoasterNode = {
 export type CoasterParams = {
   style: CoasterStyle
   mode: CoasterMode
+  loopShape: CoasterLoopShape // 'round' (circular 360°) | 'teardrop' (clothoid)
   closed: boolean // true: continuous circuit with 2.5D rear return; false: open shuttle/boomerang
   cars: number // 1..6 articulated single-seat cars in a row (default 4 = 4 seats in sequence)
   liftSpeed: number // 80..360 px/s minimum lift-hill chain speed
@@ -140,10 +148,10 @@ export type CoasterNumber =
   | 'riderInfluence' | 'manualResponse'
   | 'cameraZoomOut' | 'cameraFollowCar' | 'cameraLookAhead' | 'cameraSmooth'
 
-export const COASTER_BOX = { w: 2000, h: 680 } as const
+export const COASTER_BOX = { w: 2800, h: 820 } as const
 export const COASTER_MIN = { w: 480, h: 240 } as const
 export const COASTER_MIN_NODES = 3
-export const COASTER_MAX_NODES = 64
+export const COASTER_MAX_NODES = 96
 export const COASTER_BOARD_R = 64
 export const COASTER_CAR_SPACING = 46
 
@@ -171,74 +179,135 @@ const pick = <K extends string>(v: unknown, of: Record<K, string>, fallback: K):
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 const r4 = (v: number) => Math.round(v * 10000) / 10000
 
-const PRESET_NODES: Record<CoasterPresetId, { closed: boolean; w: number; h: number; nodes: CoasterNode[] }> = {
-  classic: {
-    closed: true,
-    w: 2000,
-    h: 680,
-    nodes: [
-      { x: 0.04, y: 0.88, seg: 'station' },
-      { x: 0.17, y: 0.88, seg: 'lift' },
-      { x: 0.34, y: 0.14, seg: 'normal' },
-      { x: 0.43, y: 0.22, seg: 'normal' },
-      { x: 0.53, y: 0.84, seg: 'normal' },
-      { x: 0.65, y: 0.36, seg: 'normal' },
-      { x: 0.76, y: 0.82, seg: 'normal' },
-      { x: 0.85, y: 0.56, seg: 'normal' },
-      { x: 0.92, y: 0.88, seg: 'brake' },
-      { x: 0.96, y: 0.88, seg: 'normal' },
-    ],
-  },
-  loop: {
-    closed: true,
-    w: 2400,
-    h: 760,
-    nodes: [
-      { x: 0.03, y: 0.89, seg: 'station' },
-      { x: 0.14, y: 0.89, seg: 'lift' },
-      { x: 0.29, y: 0.10, seg: 'normal' },
-      { x: 0.39, y: 0.86, seg: 'boost' },
-      { x: 0.49, y: 0.86, seg: 'normal' },
-      // Clothoid teardrop 360° vertical loop
-      { x: 0.56, y: 0.85, seg: 'normal' },
-      { x: 0.615, y: 0.60, seg: 'normal' },
-      { x: 0.57, y: 0.36, seg: 'normal' },
-      { x: 0.525, y: 0.60, seg: 'normal' },
-      { x: 0.59, y: 0.85, seg: 'normal' },
-      // Airtime hill + brake run
-      { x: 0.70, y: 0.86, seg: 'normal' },
-      { x: 0.79, y: 0.48, seg: 'normal' },
-      { x: 0.88, y: 0.89, seg: 'brake' },
-      { x: 0.96, y: 0.89, seg: 'normal' },
-    ],
-  },
-  shuttle: {
-    closed: false,
-    w: 1950,
-    h: 740,
-    nodes: [
-      { x: 0.05, y: 0.16, seg: 'normal' },
-      { x: 0.10, y: 0.68, seg: 'normal' },
-      { x: 0.18, y: 0.88, seg: 'station' },
-      { x: 0.31, y: 0.88, seg: 'boost' },
-      { x: 0.44, y: 0.88, seg: 'normal' },
-      // Clothoid 360° vertical loop (ridden forward AND backward on return!)
-      { x: 0.51, y: 0.87, seg: 'normal' },
-      { x: 0.575, y: 0.62, seg: 'normal' },
-      { x: 0.525, y: 0.38, seg: 'normal' },
-      { x: 0.475, y: 0.62, seg: 'normal' },
-      { x: 0.545, y: 0.87, seg: 'normal' },
-      // Tall reverse spike at the right end
-      { x: 0.69, y: 0.86, seg: 'normal' },
-      { x: 0.84, y: 0.62, seg: 'normal' },
-      { x: 0.94, y: 0.14, seg: 'normal' },
-    ],
-  },
+/**
+ * Generates an 8-point (9-node) 360° vertical loop ring in world coordinates around center `(cx, baseY - radius)`:
+ * - `'round'`: true geometric circle (`width === height === 2 * radius`), smooth circular Catmull-Rom curve.
+ * - `'teardrop'`: classic clothoid teardrop (tighter curvature at the apex).
+ */
+export function makeLoopRing(
+  cx: number,
+  baseY: number,
+  radius: number,
+  shape: CoasterLoopShape = 'round',
+): WorldCoasterNode[] {
+  const r = Math.max(60, radius)
+  const cy = baseY - r
+  const s45 = Math.SQRT1_2
+  const entrySep = Math.max(8, Math.min(18, r * 0.08))
+  if (shape === 'teardrop') {
+    const rxMid = r * 0.80
+    const rxTop = r * 0.66
+    const ryTop = r * 1.12
+    return [
+      { x: Math.round(cx - entrySep), y: Math.round(baseY), seg: 'normal' },
+      { x: Math.round(cx + rxMid * s45), y: Math.round(cy + r * 0.68), seg: 'normal' },
+      { x: Math.round(cx + rxMid), y: Math.round(cy + r * 0.06), seg: 'normal' },
+      { x: Math.round(cx + rxTop * s45), y: Math.round(cy - ryTop * 0.62), seg: 'normal' },
+      { x: Math.round(cx), y: Math.round(cy - ryTop), seg: 'normal' },
+      { x: Math.round(cx - rxTop * s45), y: Math.round(cy - ryTop * 0.62), seg: 'normal' },
+      { x: Math.round(cx - rxMid), y: Math.round(cy + r * 0.06), seg: 'normal' },
+      { x: Math.round(cx - rxMid * s45), y: Math.round(cy + r * 0.68), seg: 'normal' },
+      { x: Math.round(cx + entrySep), y: Math.round(baseY), seg: 'normal' },
+    ]
+  }
+  // True circular 360° loop: 8 evenly-spaced 45° stations around `(cx, cy)`
+  return [
+    { x: Math.round(cx - entrySep), y: Math.round(baseY), seg: 'normal' },
+    { x: Math.round(cx + r * s45), y: Math.round(cy + r * s45), seg: 'normal' },
+    { x: Math.round(cx + r), y: Math.round(cy), seg: 'normal' },
+    { x: Math.round(cx + r * s45), y: Math.round(cy - r * s45), seg: 'normal' },
+    { x: Math.round(cx), y: Math.round(cy - r), seg: 'normal' },
+    { x: Math.round(cx - r * s45), y: Math.round(cy - r * s45), seg: 'normal' },
+    { x: Math.round(cx - r), y: Math.round(cy), seg: 'normal' },
+    { x: Math.round(cx - r * s45), y: Math.round(cy + r * s45), seg: 'normal' },
+    { x: Math.round(cx + entrySep), y: Math.round(baseY), seg: 'normal' },
+  ]
+}
+
+const normWorld = (w: number, h: number, pts: readonly WorldCoasterNode[]): CoasterNode[] =>
+  pts.map(p => ({ x: r4(clamp01(p.x / w)), y: r4(clamp01(p.y / h)), seg: p.seg }))
+
+function buildPresetNodes(id: CoasterPresetId, loopShape: CoasterLoopShape): { closed: boolean; w: number; h: number; nodes: CoasterNode[] } {
+  if (id === 'complete') {
+    const w = COASTER_BOX.w, h = COASTER_BOX.h
+    const pts: WorldCoasterNode[] = [
+      { x: 90, y: 740, seg: 'station' },
+      { x: 360, y: 740, seg: 'lift' },
+      { x: 770, y: 110, seg: 'normal' },
+      { x: 880, y: 125, seg: 'normal' },
+      { x: 1090, y: 725, seg: 'boost' },
+      { x: 1330, y: 725, seg: 'normal' },
+      ...makeLoopRing(1520, 725, 140, loopShape),
+      { x: 1715, y: 725, seg: 'normal' },
+      { x: 1900, y: 360, seg: 'normal' },
+      { x: 2110, y: 725, seg: 'normal' },
+      { x: 2285, y: 500, seg: 'normal' },
+      { x: 2450, y: 740, seg: 'brake' },
+      { x: 2680, y: 740, seg: 'normal' },
+    ]
+    return { closed: true, w, h, nodes: normWorld(w, h, pts) }
+  }
+  if (id === 'classic') {
+    const w = 2000, h = 680
+    return {
+      closed: true,
+      w,
+      h,
+      nodes: [
+        { x: 0.04, y: 0.88, seg: 'station' },
+        { x: 0.17, y: 0.88, seg: 'lift' },
+        { x: 0.34, y: 0.14, seg: 'normal' },
+        { x: 0.43, y: 0.22, seg: 'normal' },
+        { x: 0.53, y: 0.84, seg: 'normal' },
+        { x: 0.65, y: 0.36, seg: 'normal' },
+        { x: 0.76, y: 0.82, seg: 'normal' },
+        { x: 0.85, y: 0.56, seg: 'normal' },
+        { x: 0.92, y: 0.88, seg: 'brake' },
+        { x: 0.96, y: 0.88, seg: 'normal' },
+      ],
+    }
+  }
+  if (id === 'loop') {
+    const w = 2900, h = 820
+    const pts: WorldCoasterNode[] = [
+      { x: 90, y: 745, seg: 'station' },
+      { x: 340, y: 745, seg: 'lift' },
+      { x: 740, y: 100, seg: 'normal' },
+      { x: 850, y: 120, seg: 'normal' },
+      { x: 1040, y: 730, seg: 'boost' },
+      { x: 1250, y: 730, seg: 'normal' },
+      ...makeLoopRing(1435, 730, 140, loopShape),
+      { x: 1625, y: 730, seg: 'boost' },
+      { x: 1790, y: 730, seg: 'normal' },
+      ...makeLoopRing(1975, 730, 130, loopShape),
+      { x: 2170, y: 730, seg: 'normal' },
+      { x: 2340, y: 455, seg: 'normal' },
+      { x: 2530, y: 745, seg: 'brake' },
+      { x: 2780, y: 745, seg: 'normal' },
+    ]
+    return { closed: true, w, h, nodes: normWorld(w, h, pts) }
+  }
+  // shuttle (open boomerang with 360° loop & tall spikes at both ends)
+  const w = 2100, h = 780
+  const pts: WorldCoasterNode[] = [
+    { x: 95, y: 120, seg: 'normal' },
+    { x: 195, y: 530, seg: 'normal' },
+    { x: 350, y: 705, seg: 'station' },
+    { x: 610, y: 705, seg: 'boost' },
+    { x: 870, y: 705, seg: 'normal' },
+    ...makeLoopRing(1060, 705, 135, loopShape),
+    { x: 1280, y: 705, seg: 'normal' },
+    { x: 1580, y: 660, seg: 'normal' },
+    { x: 1840, y: 460, seg: 'normal' },
+    { x: 1990, y: 110, seg: 'normal' },
+  ]
+  return { closed: false, w, h, nodes: normWorld(w, h, pts) }
 }
 
 export const COASTER_DEFAULTS: Omit<CoasterParams, 'nodes'> = {
   style: 'wooden',
   mode: 'auto',
+  loopShape: 'round',
   closed: true,
   cars: 4,
   liftSpeed: 180,
@@ -254,20 +323,24 @@ export const COASTER_DEFAULTS: Omit<CoasterParams, 'nodes'> = {
   cameraSmooth: 0.7,
 }
 
-export function coasterPreset(id: CoasterPresetId): { w: number; h: number; params: CoasterParams } {
-  const p = PRESET_NODES[id]
+export function coasterPreset(
+  id: CoasterPresetId,
+  loopShape: CoasterLoopShape = COASTER_DEFAULTS.loopShape,
+): { w: number; h: number; params: CoasterParams } {
+  const p = buildPresetNodes(id, loopShape)
   return {
     w: p.w,
     h: p.h,
     params: {
       ...COASTER_DEFAULTS,
+      loopShape,
       closed: p.closed,
       nodes: p.nodes.map(n => ({ ...n })),
     },
   }
 }
 
-export const defaultCoaster = (): CoasterParams => coasterPreset('classic').params
+export const defaultCoaster = (): CoasterParams => coasterPreset('complete', 'round').params
 
 export function normalizeCoaster(raw: unknown): CoasterParams {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -278,6 +351,7 @@ export function normalizeCoaster(raw: unknown): CoasterParams {
   }
   out.style = pick(r.style, COASTER_STYLES, out.style)
   out.mode = pick(r.mode, COASTER_MODES, out.mode)
+  out.loopShape = pick(r.loopShape, COASTER_LOOP_SHAPES, out.loopShape)
   if (typeof r.closed === 'boolean') out.closed = r.closed
   if (Array.isArray(r.nodes)) {
     const clean: CoasterNode[] = []
@@ -358,11 +432,12 @@ export function removeCoasterNode(world: readonly WorldCoasterNode[], index: num
   return next
 }
 
-/** Inserts a ready-made track piece (lift, drop, hill, 360° clothoid loop, boost, brake) right after `afterIndex`. */
+/** Inserts a ready-made track piece (lift, drop, hill, 360° loop, boost, brake) right after `afterIndex`. */
 export function stampCoasterPiece(
   world: readonly WorldCoasterNode[],
   afterIndex: number,
   piece: CoasterPieceId,
+  loopShape: CoasterLoopShape = 'round',
 ): { nodes: WorldCoasterNode[]; focusIndex: number } | null {
   const i = Math.max(0, Math.min(world.length - 1, afterIndex))
   const a = world[i]
@@ -396,16 +471,13 @@ export function stampCoasterPiece(
     shiftX = 360; shiftY = 0
   } else if (piece === 'loop') {
     anchorSeg = 'normal'
-    // Clothoid teardrop 360° vertical loop (tighter curvature at top for authentic G-force look)
+    // Round circular or classic clothoid teardrop 360° vertical loop
+    const r = 140
     add = [
-      { x: ax + 115, y: ay, seg: 'normal' },
-      { x: ax + 220, y: ay - 125, seg: 'normal' },
-      { x: ax + 135, y: ay - 265, seg: 'normal' },
-      { x: ax + 50, y: ay - 125, seg: 'normal' },
-      { x: ax + 175, y: ay, seg: 'normal' },
-      { x: ax + 300, y: ay, seg: 'normal' },
+      ...makeLoopRing(ax + r + 50, ay, r, loopShape),
+      { x: ax + (r + 50) * 2, y: ay, seg: 'normal' },
     ]
-    shiftX = 300; shiftY = 0
+    shiftX = (r + 50) * 2; shiftY = 0
   } else if (piece === 'boost') {
     anchorSeg = 'boost'
     add = [
@@ -428,6 +500,63 @@ export function stampCoasterPiece(
   })
   out.splice(i + 1, 0, ...add)
   return { nodes: out, focusIndex: i + add.length }
+}
+
+/**
+ * Reshapes every 360° vertical loop currently present in `world` into `'round'` (true circle) or `'teardrop'` (clothoid),
+ * preserving each loop's center, height and surrounding track segments.
+ */
+export function reshapeCoasterLoops(
+  world: readonly WorldCoasterNode[],
+  shape: CoasterLoopShape,
+): WorldCoasterNode[] {
+  const out: WorldCoasterNode[] = []
+  let i = 0
+  while (i < world.length) {
+    // A vertical loop starts at `i` only when the very next node rises meaningfully upward from `i`
+    const rising = i + 1 < world.length && world[i + 1].y < world[i].y - 18
+    let backIdx = -1
+    if (rising) {
+      for (let j = i + 2; j < Math.min(world.length - 1, i + 7); j++) {
+        if (world[j].x < world[j - 1].x - 12 && world[j].y < world[i].y - 50) {
+          backIdx = j
+          break
+        }
+      }
+    }
+    if (backIdx > i) {
+      // Find where the loop descends back to base level going rightward again
+      let endIdx = -1
+      let minY = world[backIdx].y
+      let minX = world[backIdx].x
+      let maxX = world[backIdx].x
+      for (let k = i; k < Math.min(world.length, i + 11); k++) {
+        if (world[k].y < minY) minY = world[k].y
+        if (world[k].x < minX) minX = world[k].x
+        if (world[k].x > maxX) maxX = world[k].x
+        if (k > backIdx && world[k].y >= world[i].y - 24 && (k + 1 >= world.length || world[k + 1].x > world[k].x + 12)) {
+          endIdx = k
+          break
+        }
+      }
+      if (endIdx > backIdx && world[i].y - minY >= 110) {
+        const baseY = (world[i].y + world[endIdx].y) * 0.5
+        const cx = (minX + maxX) * 0.5
+        const rawH = baseY - minY
+        const wasTeardrop = (maxX - minX) < rawH * 0.9
+        const r = Math.max(70, rawH / (wasTeardrop ? 2.12 : 2))
+        const ring = makeLoopRing(cx, baseY, r, shape)
+        if (out.length + ring.length + (world.length - 1 - endIdx) <= COASTER_MAX_NODES) {
+          out.push(...ring)
+          i = endIdx + 1
+          continue
+        }
+      }
+    }
+    out.push({ ...world[i] })
+    i++
+  }
+  return out
 }
 
 // ---------- spline sampling & arc-length parameterization ----------

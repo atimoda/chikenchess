@@ -10,7 +10,7 @@ import { Draggable } from "@/components/ui/draggable"
 import { Resizable } from "re-resizable"
 import { msg, useT } from "@/lib/i18n"
 import { useWidgetResize } from "@/hooks/use-widget-resize"
-import { WIDGET_MINIMIZED_CLASS, WidgetMinimizeAnchor, WidgetTitleStrip } from "./widget-minimize"
+import { WIDGET_MINIMIZED_CLASS, WidgetBackAnchor, WidgetMinimizeAnchor, WidgetTitleStrip } from "./widget-minimize"
 import { MusicPlaybackViewport } from "./music-playback"
 import { KnobPanelTitle, NoteParamsHostContext, type NoteParamsSelection } from "./music-note-params"
 import type { DuckSource } from "./music-sound-design"
@@ -35,6 +35,7 @@ interface SynthControlPanelProps extends Omit<React.HTMLAttributes<HTMLDivElemen
   onPositionChange?: (pos: { x: number; y: number }) => void
   handleRef?: React.RefObject<HTMLDivElement | null>
   toggleRef?: React.RefObject<HTMLButtonElement | null>
+  backRef?: React.RefObject<HTMLButtonElement | null>
   togglePortalized?: boolean
   isOn: boolean
   onToggle: () => void
@@ -83,6 +84,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
   onPositionChange,
   handleRef,
   toggleRef,
+  backRef,
   togglePortalized = false,
   isOn,
   onToggle,
@@ -246,6 +248,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
       </button>
 
       {onMinimize && <WidgetMinimizeAnchor name="Score" minimized={minimized} onToggle={onMinimize} isOn={isOn} portalized={togglePortalized} />}
+      {!songMode && onDeselect && <WidgetBackAnchor buttonRef={backRef} onBack={onDeselect} isOn={isOn} portalized={togglePortalized} />}
 
       {/* Invisible Drag Handle Header - z-60 */}
       <div 
@@ -253,7 +256,7 @@ export const SynthControlPanel = forwardRef<HTMLDivElement, SynthControlPanelPro
         className="absolute inset-x-0 top-0 h-8 z-60"
       />
 
-      <WidgetTitleStrip dimmed={!isOn}>{songMode ? t('Score') : minimized && selectedSquare ? selectedPieceInfo ?? t('Instrumento') : t('FX')}</WidgetTitleStrip>
+      <WidgetTitleStrip dimmed={!isOn} className={!songMode && onDeselect ? "pr-10" : undefined}>{songMode ? t('Score') : minimized && selectedSquare ? selectedPieceInfo ?? t('Instrumento') : t('FX')}</WidgetTitleStrip>
 
       {/* Main Content - z-50 */}
       {!minimized && <div ref={contentViewportRef} inert={readOnly} aria-disabled={readOnly || undefined} className={cn("relative z-50 max-w-full px-2.5", isStatic ? "w-full max-h-none overflow-visible pb-2.5 pt-1" : "flex-1 w-full min-h-0 overflow-hidden pt-0.5 pb-0", !isOn && "opacity-50 grayscale")} style={panelStyle}>
