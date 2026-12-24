@@ -63,6 +63,9 @@ import { WINDMILL_BLADE_LABELS, WINDMILL_BLADE_STYLES, WINDMILL_LIMITS, WINDMILL
 import { WindmillArt } from "./windmill-art"
 import { LIGHTHOUSE_LIMITS, defaultLighthouse, type LighthouseParams } from "@/lib/pigchicken/lighthouse"
 import { LighthouseArt } from "./lighthouse-art"
+import { LAMP_COVERS, LAMP_COVER_LABELS, LAMP_DEFAULT, LAMP_HOUR, LAMP_LIMITS, defaultPoleLamp, defaultStreetLamp, type LampLight, type PoleLampParams, type StreetLampParams } from "@/lib/pigchicken/street-lamp"
+import { hourLabel } from "@/lib/pigchicken/sky"
+import { StreetLampArt } from "./street-lamp-art"
 import { offPaletteThumb, usePatioPlacement, type PatioPlacementHandlers } from "./use-patio-placement"
 import { MARK_PALETTE, markGlyph } from "@/lib/input-glyphs"
 import { InputGlyph } from "@/components/ui/input-glyph"
@@ -880,7 +883,7 @@ function DepthField({ el, onChange }: { el: LayoutElement; onChange: (el: Layout
 }
 
 // a Poste's or Torre's model, line and wires
-function PowerFields({ el, power, onChange, linking = false, onLinking, backdropScene }: { el: LayoutElement; power: PowerParams; onChange: (el: LayoutElement, step?: string) => void; linking?: boolean; onLinking?: (on: boolean) => void; backdropScene?: BackdropScene }) {
+function PowerFields({ el, power, onChange, linking = false, onLinking, backdropScene, onEnd, step = key => key }: { onEnd?: () => void; step?: (key: string) => string; el: LayoutElement; power: PowerParams; onChange: (el: LayoutElement, step?: string) => void; linking?: boolean; onLinking?: (on: boolean) => void; backdropScene?: BackdropScene }) {
   const tr = useT()
   const kind = el.kind as "pole" | "tower"
   const set = (p: Partial<PowerParams>, step?: string) => onChange({ ...el, params: { ...el.params, power: { ...power, ...p } } }, step)
@@ -916,6 +919,20 @@ function PowerFields({ el, power, onChange, linking = false, onLinking, backdrop
       <span>{tr("Torre como plataforma")}</span>
       <input type="checkbox" checked={!!power.climb} onChange={e => set({ climb: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
     </label>}
+    {kind === "pole" && <label className="flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3">
+      <span>{tr("Luminária")}</span>
+      <input type="checkbox" checked={!!power.lamp} onChange={e => set({ lamp: e.target.checked ? defaultPoleLamp() : undefined })} className="h-5 w-5 accent-[var(--primary)]" />
+    </label>}
+    {power.lamp && <div className="grid gap-field">
+      <label className="grid gap-1">
+        <span>{tr("Lado")}</span>
+        <StepSelect aria-label={tr("Lado")} value={power.lamp.side} onChange={e => set({ lamp: { ...power.lamp!, side: e.target.value as PoleLampParams["side"] } })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+          <option value="left">{tr("Esquerda")}</option>
+          <option value="right">{tr("Direita")}</option>
+        </StepSelect>
+      </label>
+      <LampLightFields light={power.lamp} cone onEnd={onEnd} onChange={(patch, key) => set({ lamp: { ...power.lamp!, ...patch } }, key && step(key))} />
+    </div>}
     <p className="text-[#93a79a]">{kind === "pole" ? tr("Trocar o modelo troca o de todos os postes ligados a este. Os pássaros pousam nos fios.") : tr("Trocar o modelo troca o de todas as torres ligadas a esta. Os pássaros pousam nos fios.")}</p>
   </>
 }
@@ -1099,7 +1116,7 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
           />
         </div>
       )}
-      {isPowerElement(el.kind) && el.params.power && <PowerFields el={el} power={el.params.power} onChange={onChange} linking={linking} onLinking={onLinking} backdropScene={backdropScene} />}
+      {isPowerElement(el.kind) && el.params.power && <PowerFields el={el} power={el.params.power} onChange={onChange} linking={linking} onLinking={onLinking} backdropScene={backdropScene} onEnd={endSlider} step={key => `${key}:${editSession}:${sliderGesture.current}`} />}
       {isSurfaceElement(el.kind) && el.params.surface && <SurfaceFields el={el} surface={el.params.surface} onChange={surface => set({ surface })} />}
       {el.kind === "zone" && el.params.zone && <SoundZoneFields zone={el.params.zone} onChange={(zone, step) => set({ zone }, step && `${step}:${el.id}`)} />}
       {el.kind === "lanes" && el.params.lanes && <LanesFields lanes={el.params.lanes} w={el.w} h={el.h} onChange={(lanes, step) => set({ lanes }, step && `${step}:${el.id}`)} />}
@@ -1192,6 +1209,7 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
       {el.kind === "dome" && <DomeFields key={el.id} id={el.id} dome={el.params.dome ?? defaultDome()} onEnd={endSlider} onChange={(dome, step) => set({ dome }, step && `dome:${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "windmill" && <WindmillFields windmill={el.params.windmill ?? defaultWindmill()} onEnd={endSlider} onChange={(windmill, step) => set({ windmill }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "lighthouse" && <LighthouseFields lighthouse={el.params.lighthouse ?? defaultLighthouse()} onEnd={endSlider} onChange={(lighthouse, step) => set({ lighthouse }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "streetlamp" && <StreetLampFields lamp={el.params.streetlamp ?? defaultStreetLamp()} onEnd={endSlider} onChange={(streetlamp, step) => set({ streetlamp }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "balustrade" && el.params.balustrade && (
         <label className="flex items-center justify-between gap-3" title={tr("O piso de pedra do pátio, embaixo do muro")}>
           <span>{tr("Piso de pedra")}</span>
@@ -1581,6 +1599,46 @@ function LighthouseFields({ lighthouse: lh, onChange, onEnd }: { lighthouse: Lig
   </div>
 }
 
+// the light of a Poste de luz or of a Poste de energia's Luminária; cone: it has an opening to set
+function LampLightFields({ light, cone, onChange, onEnd }: { light: LampLight; cone: boolean; onChange: (patch: Partial<LampLight>, step?: string) => void; onEnd?: () => void }) {
+  const tr = useT()
+  const range = (key: "intensity" | "reach" | "spread", label: string) => <PatioRange label={label} {...LAMP_LIMITS[key]} value={light[key]}
+    display={key === "intensity" && light.intensity === 0 ? tr("Apagado") : `${light[key]}%`}
+    changed={light[key] !== LAMP_DEFAULT[key]} onReset={() => onChange({ [key]: LAMP_DEFAULT[key] })} onChange={v => onChange({ [key]: v }, `lamp-${key}`)} onEnd={onEnd} />
+  const hours = (key: "offFrom" | "offTo", label: string) => <PatioRange label={label} {...LAMP_HOUR} value={light[key]} display={hourLabel(light[key])}
+    changed={light[key] !== LAMP_DEFAULT[key]} onReset={() => onChange({ [key]: LAMP_DEFAULT[key] })} onChange={v => onChange({ [key]: v }, `lamp-${key}`)} onEnd={onEnd} />
+  return <>
+    {range("intensity", tr("Intensidade da luz"))}
+    {range("reach", tr("Alcance da luz"))}
+    {cone && range("spread", tr("Abertura da luz"))}
+    <label className="flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3">
+      <span>{tr("Cor da luz")}</span>
+      <input type="color" value={light.color} onChange={e => onChange({ color: e.target.value }, "lamp-color")} onBlur={onEnd} className="h-7 w-10 cursor-pointer rounded bg-transparent" />
+    </label>
+    <label className="flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3" title={tr("Segue a hora do céu do Pátio.")}>
+      <span>{tr("Apagar durante o dia")}</span>
+      <input type="checkbox" checked={light.auto} onChange={e => onChange({ auto: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+    </label>
+    {light.auto && hours("offFrom", tr("Apaga às"))}
+    {light.auto && hours("offTo", tr("Acende às"))}
+  </>
+}
+
+// a Poste de luz: its cover (picked by its own drawing) and its light
+function StreetLampFields({ lamp, onChange, onEnd }: { lamp: StreetLampParams; onChange: (lamp: StreetLampParams, step?: string) => void; onEnd?: () => void }) {
+  const tr = useT()
+  return <div className="grid gap-field">
+    <div role="radiogroup" aria-label={tr("Cobertura")} className="grid grid-cols-4 gap-1">
+      {LAMP_COVERS.map(cover => <button key={cover} type="button" role="radio" aria-checked={lamp.cover === cover} aria-label={tr(LAMP_COVER_LABELS[cover])} title={tr(LAMP_COVER_LABELS[cover])}
+        onClick={() => onChange({ ...lamp, cover })}
+        className={cn("relative flex h-28 items-end justify-center overflow-hidden rounded-md border bg-gradient-to-b from-[#081326] to-[#152947] pb-2", lamp.cover === cover ? "border-primary" : "border-white/10 hover:border-white/40")}>
+        <span className="relative block" style={{ width: 27, height: 86 }}><StreetLampArt lamp={{ ...lamp, cover }} w={27} h={86} /></span>
+      </button>)}
+    </div>
+    <LampLightFields light={lamp} cone={lamp.cover !== "globe"} onEnd={onEnd} onChange={(patch, step) => onChange({ ...lamp, ...patch }, step)} />
+  </div>
+}
+
 // ---------- the palette: drag an element onto the Pátio ----------
 // (`kit`: a lobby or a base of the match, many elements in one drag; `hint`: what the card's title says)
 type Entry = { key: string; kind: ElementKind; label: string; params?: ElementParams; size?: { w: number; h: number }; fmt?: [string, Record<string, string>]; kit?: MatchKit; hint?: string }
@@ -1600,6 +1658,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     { key: "windmill", kind: "windmill", label: ELEMENT_DEFS.windmill.label },
     { key: "lighthouse", kind: "lighthouse", label: ELEMENT_DEFS.lighthouse.label },
   ] },
+  { group: msg("Iluminação"), items: LAMP_COVERS.map(cover => ({ key: `lamp-${cover}`, kind: "streetlamp" as ElementKind, label: `Poste de luz · ${LAMP_COVER_LABELS[cover]}`, fmt: pf(msg("Poste de luz · {model}"), { model: LAMP_COVER_LABELS[cover] }), params: { streetlamp: defaultStreetLamp(cover) } })) },
   { group: msg("Energia"), items: [...POLE_MODELS, ...TOWER_MODELS].map(id => {
     const m = POWER_MODELS[id]
     return { key: `power-${id}`, kind: m.kind as ElementKind, label: `${m.kind === "pole" ? "Poste" : "Torre"} · ${m.label}`, fmt: pf(m.kind === "pole" ? "Poste · {model}" : "Torre · {model}", { model: m.label }), params: { power: { ...defaultPower(m.kind), model: id, links: [] } } }
@@ -1662,6 +1721,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "building") { const s = entry.size ?? ELEMENT_DEFS.building; return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><BuildingArt building={entry.params?.building ?? defaultBuilding()} w={s.w} h={s.h} /></span> }
   if (entry.kind === "windmill") return <span className="relative block h-9 w-8"><WindmillArt windmill={entry.params?.windmill ?? defaultWindmill()} still /></span>
   if (entry.kind === "lighthouse") return <span className="relative flex h-9 w-11 items-end justify-center overflow-hidden"><span className="relative block h-9 w-5"><LighthouseArt lighthouse={entry.params?.lighthouse ?? defaultLighthouse()} still beamScale={0.28} /></span></span>
+  if (entry.kind === "streetlamp") return <span className="relative flex h-11 w-12 items-end justify-center overflow-hidden"><span className="relative block" style={{ width: 16, height: 42 }}><StreetLampArt lamp={entry.params?.streetlamp ?? defaultStreetLamp()} w={16} h={42} /></span></span>
   if (entry.kind === "ground" && entry.params?.surface?.style === "island") {
     const s = entry.size ?? ISLAND_DEFAULT_SIZE
     return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><ElementArt el={{ kind: "ground", params: entry.params, w: s.w, h: s.h }} editing /></span>
@@ -1898,6 +1958,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
       if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "npc" || el.kind === "tractor" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
       if (el.kind === "dome") el.y = floorBelow(p.x, p.y) - el.h
       if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
+      if (el.kind === "streetlamp") el.y = floorBelow(p.x, p.y) - el.h + 2
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)
       // postes and torres in their model's proportions, planted on the floor under where they were dropped
       if (el.params.power) {

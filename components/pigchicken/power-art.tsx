@@ -9,6 +9,7 @@ import { POWER_MODELS, fixedDepth, powerSpans, spanFloor, spanPath, type PowerPa
 import { ARM_HALF, TOWER_LATTICES, halfAt, towerBars, type TowerLattice } from "@/lib/pigchicken/power-towers"
 import { cameraRestY, followDepth, onCameraMove } from "@/lib/pigchicken/live-camera"
 import type { LayoutElement } from "@/lib/pigchicken/layout"
+import { PoleLampArt } from "./street-lamp-art"
 
 // the silhouette colour at a depth (CSS variables set by the backdrop from the Pátio's sky)
 export const depthColor = (depth: number) => depth > 0
@@ -42,14 +43,15 @@ const TOWERS: Record<string, string> = {
 }
 
 // the wooden and concrete poles: filled shapes (they stretch with their box)
-function Pole({ model }: { model: string }) {
+// lamp: it carries a Luminária, which takes the place of the small arm the street model has of its own
+function Pole({ model, lamp }: { model: string; lamp: boolean }) {
   const m = POWER_MODELS[model]
   const ins = m.attach.map(([x, y], i) => <rect key={i} x={x - 1.6} y={y - 2.6} width={3.2} height={2.6} rx={0.8} />)
   if (model === "rua") return <>
     <path d="M45 100L47.5 3H52.5L55 100Z" />
     <rect x={8} y={5} width={84} height={2.2} rx={0.6} />
-    <path d="M52 30C66 28 80 27 90 31L90 32.4C80 29 66 30.4 52 32Z" />
-    <path d="M84 31.5h12l-2 2.4h-8Z" />
+    {!lamp && <path d="M52 30C66 28 80 27 90 31L90 32.4C80 29 66 30.4 52 32Z" />}
+    {!lamp && <path d="M84 31.5h12l-2 2.4h-8Z" />}
     {ins}
   </>
   if (model === "duplo") return <>
@@ -69,7 +71,7 @@ function Pole({ model }: { model: string }) {
   </>
 }
 
-export const PowerArt = memo(function PowerArt({ kind, power, w, depth = 0 }: { kind: "pole" | "tower"; power: PowerParams; w: number; depth?: number }) {
+export const PowerArt = memo(function PowerArt({ kind, power, w, h, depth = 0 }: { kind: "pole" | "tower"; power: PowerParams; w: number; h: number; depth?: number }) {
   const color = depthColor(depth)
   if (kind === "tower") {
     const d = TOWERS[power.model] ?? TOWERS.trelica
@@ -77,9 +79,12 @@ export const PowerArt = memo(function PowerArt({ kind, power, w, depth = 0 }: { 
       <path d={d} fill="none" stroke="currentColor" strokeWidth={Math.max(0.7, Math.min(3.2, w / 140))} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   }
-  return <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" style={{ color }} fill="currentColor">
-    <Pole model={power.model} />
-  </svg>
+  return <div className="absolute inset-0" style={{ color }}>
+    <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" fill="currentColor">
+      <Pole model={power.model} lamp={!!power.lamp} />
+    </svg>
+    {power.lamp && <PoleLampArt lamp={power.lamp} w={w} h={h} />}
+  </div>
 })
 
 // one group's wires: slid as a layer when every pole shares a depth, else redrawn from the camera

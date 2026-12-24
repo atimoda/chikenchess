@@ -44,6 +44,7 @@ import { COASTER_BOX, COASTER_MIN, defaultCoaster, normalizeCoaster, type Coaste
 import { FIREWORK_LAUNCHER_BOX, FIREWORK_PRESETS, normalizeFireworkConfig, normalizeFireworkLauncher, type FireworkConfig, type FireworkLauncherParams } from './fireworks'
 import { WINDMILL_SIZE, defaultWindmill, normalizeWindmill, type WindmillParams } from './windmill'
 import { LIGHTHOUSE_SIZE, defaultLighthouse, normalizeLighthouse, type LighthouseParams } from './lighthouse'
+import { STREET_LAMP_SIZE, defaultStreetLamp, normalizeStreetLamp, type StreetLampParams } from './street-lamp'
 import { MATCH_BUTTON_BOX, MATCH_MANAGER_BOX, SOUL_NEST_BOX, TEAM_SIGN_BOX, defaultMatchRules, isMatchTeam, normalizeElementTeam, normalizeMatchAction, normalizeMatchRules, type ElementTeam, type MatchAction, type MatchRules } from './soul-match'
 import { GONG_BOX, JUKEBOX_BOX, MIRACAO_BOX, RESET_STONE_BOX, TEMPLE_SPOTS, VITROLA_BOX, defaultGong, defaultPlayer, normalizeGong, normalizePlayer, type GongParams, type PlayerParams } from './gong'
 import { BALUSTRADE_FLOOR, BALUSTRADE_SIZE, BUILDING_SIZE, buildingSurfaces, defaultBalustrade, defaultBuilding, normalizeBalustrade, normalizeBuilding, type BalustradeParams, type BuildingParams } from './buildings'
@@ -94,7 +95,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -165,6 +166,7 @@ export type ElementParams = {
   fireworks?: FireworkConfig // Fogueira da Miração: fireworks launched when the Entity is tuned
   windmill?: WindmillParams // Catavento solar: leaf blades, speed and tower style (lib/pigchicken/windmill.ts)
   lighthouse?: LighthouseParams // Farol: coastal striped tower with rotating beam intensity and speed (lib/pigchicken/lighthouse.ts)
+  streetlamp?: StreetLampParams // Poste de luz: its cover and light (lib/pigchicken/street-lamp.ts)
   match?: MatchRules // Gerenciador de partida: all the rules of the Pátio's match (lib/pigchicken/soul-match.ts)
   matchAction?: MatchAction // Botão de partida: what Usar on it does
   // Placa de time and Ninho de almas: their team (a Ninho's -1: anyone's). Portal de nascimento: the team born at it
@@ -251,6 +253,8 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   windmill: { label: msg('Catavento'), group: 'Cenário', ...WINDMILL_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 90, minH: 110 },
   // a striped coastal lighthouse with a rotating volumetric light beam (lib/pigchicken/lighthouse.ts)
   lighthouse: { label: msg('Farol'), group: 'Cenário', ...LIGHTHOUSE_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 64, minH: 110 },
+  // a street lamp with four kinds of cover (lib/pigchicken/street-lamp.ts)
+  streetlamp: { label: msg('Poste de luz'), group: 'Iluminação', ...STREET_LAMP_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 24, minH: 60 },
   portal: { label: msg('Par de portais'), group: 'Portais', w: 150, h: 150, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: 150, minH: 150 },
   // the lobby's entry (and way back to the globe): exactly one per Pátio, moved but never deleted or duplicated
   entry: { label: msg('Portal de entrada'), group: 'Portais', w: 150, h: 150, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: false, minW: 150, minH: 150 },
@@ -378,6 +382,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'building') return { building: defaultBuilding() }
   if (kind === 'windmill') return { windmill: defaultWindmill() }
   if (kind === 'lighthouse') return { lighthouse: defaultLighthouse() }
+  if (kind === 'streetlamp') return { streetlamp: defaultStreetLamp() }
   if (kind === 'balustrade') return { balustrade: defaultBalustrade() }
   if (kind === 'tree') return { tree: treePreset('pine', newTreeSeed()) }
   if (kind === 'dummy') return { message: DUMMY_DEFAULTS.message, maxHp: DUMMY_DEFAULTS.maxHp }
@@ -732,6 +737,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.windmill = normalizeWindmill(p.windmill)
   } else if (kind === 'lighthouse') {
     params.lighthouse = normalizeLighthouse(p.lighthouse)
+  } else if (kind === 'streetlamp') {
+    params.streetlamp = normalizeStreetLamp(p.streetlamp)
   } else if (kind === 'balustrade') {
     params.balustrade = normalizeBalustrade(p.balustrade)
   } else if (kind === 'tree') {

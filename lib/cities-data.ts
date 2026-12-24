@@ -177,7 +177,7 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates" |
     description: "Late-90s Manchester crate diggers slowed hip-hop breaks under soul-jazz flutes, Rhodes and upright bass, with bossa and big-beat detours for the small hours.",
     bpm: 94, scale: ["G4", "A4", "Bb4", "C4", "D4", "E4", "F4"],
     geoCoordinates: { lat: 53.4808, lng: -2.2426 }, color: "#ffb65c",
-    image: "https://images.unsplash.com/photo-1495366819608-9e926b56f8ad?q=85&w=1600&auto=format&fit=crop",
+    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Manchester_City_Skyline.jpg?width=1600",
     samples: { kick: "bd:2", snare: "sd:2", hihat: "hh:2", bass: "bass:2", pad: "pad:2", lead: "synth:1" },
   },
   // 7. Berlin (1991)
@@ -432,7 +432,7 @@ const rawCities: Omit<CityData, "coordinates" | "campaigns" | "pinCoordinates" |
     ['columbus-2013', 'Columbus', 'USA', 2013, 'Indie pop', 'Independent pop prizes handmade recordings, intimate lyrics and local venues; its fragile melodies invite listeners into a community without spectacle.', 124, 'C', 39.9612, -82.9988, '#f0cc77', 'https://images.unsplash.com/photo-1494303110424-f25a258d2e4b?q=85&w=1600&auto=format&fit=crop'],
     ['new-york-1930', 'New York City', 'USA', 1930, 'Swing', 'Harlem swing grew through Black bandleaders, arrangers and dancers; interlocking riffs turn improvisation into a shared urban dance.', 152, 'C', 40.7128, -74.0060, '#b4abdb', 'https://commons.wikimedia.org/wiki/Special:FilePath/New_York_City_Skyline,_New_York,_photographed_by_Irving_Underhill,_1930_(25164176879).jpg?width=1600'],
     ['jacksonville-1974', 'Jacksonville', 'USA', 1974, 'Southern rock', 'Southern rock braids blues, country and rock into a regional voice; rough guitars and open-road songs turn local identity into collective pride.', 98, 'C', 30.3322, -81.6557, '#d2a571', 'https://images.unsplash.com/photo-1553567559-dc9e78245b21?q=85&w=1600&auto=format&fit=crop'],
-    ['chicago-1958', 'Chicago', 'USA', 1958, 'Electric blues', 'Chicago electric blues carried Delta traditions north with Black migration, amplifying guitar and harmonica for urban clubs and making displacement audible as force.', 112, 'C', 41.8781, -87.6298, '#83b8d5', 'https://images.unsplash.com/photo-1495366819608-9e926b56f8ad?q=85&w=1600&auto=format&fit=crop'],
+    ['chicago-1958', 'Chicago', 'USA', 1958, 'Electric blues', 'Chicago electric blues carried Delta traditions north with Black migration, amplifying guitar and harmonica for urban clubs and making displacement audible as force.', 112, 'C', 41.8781, -87.6298, '#83b8d5', 'https://commons.wikimedia.org/wiki/Special:FilePath/2010_Chicago_Blues_Festival_-_Friday_(4879145689).jpg?width=1600'],
   ] as const).map(([id, name, country, year, genre, description, bpm, root, lat, lng, color, image]) => ({
     id, name, country, year, genre, description, bpm,
     scale: (root === 'E' ? ['E4','F#4','G#4','A4','B4','C#5','D#5'] : root === 'A' ? ['A3','B3','C#4','D4','E4','F#4','G#4'] : ['C4','D4','E4','F4','G4','A4','B4']),
@@ -508,8 +508,8 @@ const rhythmCityPhotos: Record<string, string> = {
   'ubud-1935': 'https://commons.wikimedia.org/wiki/Special:FilePath/Offerings_on_the_street_of_Ubud,_Bali,_20220823_0836_0242.jpg?width=1600',
   'lima-1975': 'https://commons.wikimedia.org/wiki/Special:FilePath/Distrito_financiero_de_Lima_(19864).jpg?width=1600',
   'yirrkala-1960': 'https://commons.wikimedia.org/wiki/Special:FilePath/Eastern_Gove_Peninsula_coast,_Australia_(52032971835).png?width=1600',
-  'papeete-1960': 'https://commons.wikimedia.org/wiki/Special:FilePath/Rade_de_Papeete.jpg?width=1600',
-  'honolulu-1935': 'https://commons.wikimedia.org/wiki/Special:FilePath/2022_Views_from_Diamond_Head_07.jpg?width=1600',
+  'papeete-1960': 'https://commons.wikimedia.org/wiki/Special:FilePath/BEU_heiva_Mahina_2018_2295.jpg?width=1600',
+  'honolulu-1935': 'https://commons.wikimedia.org/wiki/Special:FilePath/Hula_dancers_(a0006900).jpg?width=1600',
   'rotorua-1920': 'https://commons.wikimedia.org/wiki/Special:FilePath/Lake_Rotorua_lake_front.jpg?width=1600',
   'port-moresby-1970': 'https://commons.wikimedia.org/wiki/Special:FilePath/Port_Moresby_Harbour_with_floating_and_sunk_ships.jpg?width=1600',
 }

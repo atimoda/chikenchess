@@ -7,8 +7,14 @@ const RECENT = [
   {
     version: '2.39.0',
     date: '24/12/2026',
-    title: 'Paletas de cores no Pátio, golpe a cada flick, aberturas em quatro frases, acordes e mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
+    title: 'Paletas de cores e postes de luz no Pátio, golpe a cada flick, aberturas em quatro frases, acordes e mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
     groups: [
+      { title: 'Pátio · Postes de luz', items: [
+        'Novo Poste de luz no Modo editor (Elementos → Iluminação), com quatro coberturas: Globo aberto ilumina para todos os lados, Globo com tampa deixa escapar luz para cima, Meia cúpula ilumina para os lados e para baixo, e Cúpula fechada joga um cone de luz só no chão.',
+        'No Editar do poste: cobertura, Intensidade, Alcance, Abertura e Cor da luz.',
+        'Os postes de energia ganharam a caixa Luminária, com braço e lâmpada de rua: escolha o lado e ajuste a luz como no Poste de luz. Vale também para os postes que já estão nos seus Pátios.',
+        'As luzes se apagam sozinhas de dia, das 8h às 18h na hora do céu do Pátio. Mude os horários ou desligue em Apagar durante o dia.',
+      ] },
       { title: 'Pátio · Paleta de cores', items: [
         'Nova categoria Paleta de cores nas Configurações do Pátio: um filtro que redesenha a cena inteira em quatro cores, sem mexer nos botões e painéis. São nove paletas (Índigo, Gravura, Neon, Algodão-doce, Musgo, Abismo, Foto antiga, Noir e Portátil), além de Sem filtro.',
         'Embaixo da paleta escolhida ficam os ajustes: as quatro cores (Sombras, Cores frias, Cores quentes e Luzes), Intensidade, Contraste, Claridade e Força das cores.',
@@ -71,6 +77,8 @@ const RECENT = [
       ] },
       { title: 'Globo · Portal', items: [
         'Na tela de seleção de personagem e habilidades, enquanto o botão mostra “Selecione um personagem”, ele fica sem fundo e sem borda, exibindo apenas o texto.',
+        'As descrições dos popups das cidades no globo foram encurtadas para até 20 palavras (nos oito idiomas); em New Orleans 1953 ficou só a parte após os dois-pontos.',
+        'Corrigidas as fotos que não abriam de Chicago 1958 (agora com apresentação no Chicago Blues Festival) e Manchester 1999 (skyline). Honolulu 1935 e Papeete 1960 agora mostram danças culturais no Merrie Monarch Festival e no Heiva.',
       ] },
       { title: 'Pátio · Domo geodésico', items: [
         'Corrigido: projéteis de armas, itens arremessados, feixes e explosões disparados do lado de fora de um Domo geodésico agora passam visíveis à frente da cobertura do domo em vez de sumirem atrás dela (mantendo o comportamento dentro do domo).',

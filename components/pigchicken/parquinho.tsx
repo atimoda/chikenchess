@@ -127,7 +127,7 @@ import { needsTrajectory, patioPixelRatio, trajectoryVisible, zoomedView, type V
 import { cameraGroups, frameGroup, paneCamera, paneView, type CameraPane, type CameraPlayer, type CameraPoint } from "@/lib/pigchicken/split-camera"
 import { paneCanvas, projectPane, type SplitViews } from "./split-view"
 import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
-import { FollowLayer, LayoutColliders, LayoutLayerView, LighthouseGlowLayer, PatioTreeStyles } from "@/components/pigchicken/patio-layout"
+import { FollowLayer, LayoutColliders, LayoutLayerView, LightGlowLayer, lightOf, PatioTreeStyles } from "@/components/pigchicken/patio-layout"
 import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { atPortal } from "@/lib/chicken/portal"
@@ -164,7 +164,7 @@ import { patioClouds, type CloudParams } from "@/lib/pigchicken/clouds"
 import type { SnowfallParams } from "@/lib/pigchicken/snowfall"
 import type { SeagullParams } from "@/lib/pigchicken/seagulls"
 import type { AuroraParams } from "@/lib/pigchicken/aurora"
-import { skyLook, type SkyLook, type SkyParams } from "@/lib/pigchicken/sky"
+import { SKY_DEFAULT, skyLook, type SkyLook, type SkyParams } from "@/lib/pigchicken/sky"
 import { createPerchWorld, setPerchSpans } from "@/lib/pigchicken/bird-perch"
 import { perchLines } from "@/lib/pigchicken/perch-places"
 import { powerSpans } from "@/lib/pigchicken/power-lines"
@@ -244,6 +244,7 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
   const shown = useMemo(() => elementsInWorld({ v: 1, elements }, screens), [elements, screens])
   const occlusion = useMemo(() => createCollisionOcclusion(layoutCollisionMasks(shown)), [shown])
   const look = useSkyLook(sky)
+  const hour = (sky ?? SKY_DEFAULT).hour // what the street lamps go by (it runs with the day)
   // Baixíssima: the far scenery keeps only its sky (always whole in the Modo editor)
   const bare = useBareScenery() && !editing
   const cloudSet = useMemo(() => patioClouds(clouds, sky?.clouds), [clouds, sky?.clouds])
@@ -289,11 +290,11 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
       <SceneryVisibilityStyles />
       <div className="absolute inset-0" style={lit}><LayoutLayerView elements={shown} layer="back" editing={editing} power={false} /></div>
       <LayoutLayerView elements={shown} layer="back" editing={editing} power />
-      <LighthouseGlowLayer elements={shown} layer="back" editing={editing} />
+      <LightGlowLayer elements={shown} layer="back" editing={editing} hour={hour} />
       {!secondary && <div data-chicken-platforms className="absolute inset-0" />}
       <div className="absolute inset-0" style={lit}><LayoutLayerView elements={shown} layer="scene" editing={editing} power={false} /></div>
       <LayoutLayerView elements={shown} layer="scene" editing={editing} power />
-      <LighthouseGlowLayer elements={shown} layer="scene" editing={editing} />
+      <LightGlowLayer elements={shown} layer="scene" editing={editing} hour={hour} />
       {!secondary && <LayoutColliders elements={shown} />}
       {/* someone of this screen is inside a house: the rest of the scenery goes dark */}
       <HouseDusk elements={shown} lit={lit} />
@@ -343,17 +344,18 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
   const width = worldScenes(screens) * SCENE_W
   const shown = useMemo(() => elementsInWorld({ v: 1, elements }, screens), [elements, screens])
   const filter = useHouseDuskFilter(useSkyLook(sky).scenery)
+  const hour = (sky ?? SKY_DEFAULT).hour // what the street lamps go by (it runs with the day)
   const duskOnly = useHouseDuskFilter("none")
-  const hasLight = (layer: "behind" | "front" | "frontGhost") => shown.some(el => el.kind === "lighthouse" && el.layer === layer)
+  const hasLight = (layer: "behind" | "front" | "frontGhost") => shown.some(el => el.layer === layer && !!lightOf(el, hour))
   return (
     <>
       {shown.some(el => el.kind === "dome") && <FollowLayer z={197} width={width} filter={filter}><DomeFronts elements={shown} editing={editing} /></FollowLayer>}
       <FollowLayer z={197} width={width} filter={filter}><LayoutLayerView elements={shown} layer="behind" editing={editing} /></FollowLayer>
-      {hasLight("behind") && <FollowLayer z={197} width={width} filter={duskOnly}><LighthouseGlowLayer elements={shown} layer="behind" editing={editing} /></FollowLayer>}
+      {hasLight("behind") && <FollowLayer z={197} width={width} filter={duskOnly}><LightGlowLayer elements={shown} layer="behind" editing={editing} hour={hour} /></FollowLayer>}
       <FollowLayer z={202} width={width} filter={filter}><LayoutLayerView elements={shown} layer="front" editing={editing} /></FollowLayer>
-      {hasLight("front") && <FollowLayer z={202} width={width} filter={duskOnly}><LighthouseGlowLayer elements={shown} layer="front" editing={editing} /></FollowLayer>}
+      {hasLight("front") && <FollowLayer z={202} width={width} filter={duskOnly}><LightGlowLayer elements={shown} layer="front" editing={editing} hour={hour} /></FollowLayer>}
       <FollowLayer z={202} opacity={0.55} width={width} filter={filter}><LayoutLayerView elements={shown} layer="frontGhost" editing={editing} /></FollowLayer>
-      {hasLight("frontGhost") && <FollowLayer z={202} opacity={0.55} width={width} filter={duskOnly}><LighthouseGlowLayer elements={shown} layer="frontGhost" editing={editing} /></FollowLayer>}
+      {hasLight("frontGhost") && <FollowLayer z={202} opacity={0.55} width={width} filter={duskOnly}><LightGlowLayer elements={shown} layer="frontGhost" editing={editing} hour={hour} /></FollowLayer>}
     </>
   )
 }
