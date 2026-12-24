@@ -13,6 +13,10 @@
 // costs nothing more), faster the louder her stance's dynamic (breathCost: Mezzo-piano 1×, Fortississimo 2×); with no
 // breath left the note is let go and she breathes in (the item's reload, with the sound of breathing in). The Gaita's
 // draw notes are played breathing in: a held one gives the breath back as fast as a blow note spends it (breathStep).
+// Início suave (ItemDef.softStart; the Nota sustentada and the Slide's beam alike): how near her the aim is when the
+// note starts, inside the cell it was pressed in, sets how softly it comes in: at the cell's near end faded in over
+// softTime s, at its far end at full strength at once, in between in proportion. A note tied to the one before it
+// (Ligadura) is not a start: it keeps the tie's own fade. The Slide's beam leaves her as gradually (beamTime).
 // Pure maths: no sound, no drawing, no combat state.
 import { DYNAMICS, type Dynamic } from './stance-dynamics'
 
@@ -33,6 +37,34 @@ export const SUSTAIN_STALE = 0.25 // s without anyone holding it before a held n
 export function sustainOn(d: { sustain?: boolean; instrument?: boolean; beam?: boolean; arp?: string }): boolean {
   return !!d.sustain && !!d.instrument && !d.beam && (d.arp ?? 'off') === 'off'
 }
+
+/** Whether an item holds a note for as long as Atirar is held: the Nota sustentada, or the Slide's beam. */
+export function continuousOn(d: { sustain?: boolean; instrument?: boolean; beam?: boolean; arp?: string }): boolean {
+  return sustainOn(d) || (!!d.instrument && d.arp === 'slide')
+}
+
+export const BEAM_HARD = 0.25 // the share of the beam's time it still takes with the hardest start
+
+/** The stretch of reach (0 at her … 1 at the scale's edge) the cell under `r` covers in the aim's direction: walked
+ * both ways from there until `cellAt` says another cell. */
+export function cellReach(cellAt: (r: number) => string, r: number, step = 0.01): [number, number] {
+  const at = clamp01(r), key = cellAt(at)
+  let lo = at, hi = at
+  while (lo > 0) { const n = Math.max(0, lo - step); if (cellAt(n) !== key) break; lo = n }
+  while (hi < 1) { const n = Math.min(1, hi + step); if (cellAt(n) !== key) break; hi = n }
+  return [lo, hi]
+}
+
+/** How hard a note starts with the aim at `r` in a cell from `lo` to `hi`: 0 at its near end … 1 at its far end. */
+export function startForce(r: number, lo = 0, hi = 1): number {
+  return hi - lo > 1e-6 ? clamp01((clamp01(r) - lo) / (hi - lo)) : 1
+}
+
+/** The fade-in (s) of a note started with that force. */
+export const softFade = (force: number, time: number) => Math.max(0, time) * (1 - clamp01(force))
+
+/** The time (s) the Slide's beam takes to go from her to where it ends, for a note started with that force. */
+export const beamRise = (force: number, time: number) => Math.max(0, time) * (1 - (1 - BEAM_HARD) * clamp01(force))
 
 /** Whether a sustained note spends the item's Fôlego (its magazine is seconds of breath). */
 export function breathOn(d: { sustain?: boolean; instrument?: boolean; beam?: boolean; breath?: number }): boolean {

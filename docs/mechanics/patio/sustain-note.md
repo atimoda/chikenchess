@@ -37,6 +37,18 @@ Parte de [Escalas dos instrumentos](instrument-scales.md). Regra pura em `lib/pi
 - **Respiração circular** (09/12; caixa em Itens → Música, só aparece com Fôlego; padrão só no Didgeridoo, [didgeridoo.md](didgeridoo.md)): sem ar a nota não é solta, ela inspira sozinha na próxima semicolcheia e recupera um terço do pente; Recarregar com a nota soando inspira sem parar a nota (no tempo, o pente inteiro; fora dele, 60%). Durante a inspiração (0,2 s) o som cai a 55% e nada é gasto. O som é o mesmo das inspirações gravadas.
 - **Sopro junto com as notas** (19/12): o ar que as vozes sintetizadas de sopro tocam com cada nota (o chiado das flautas, o sopro da palheta ou do bocal da Trompa, Fagote, Clarinete, Gaita, tubas, Vuvuzela e Didgeridoo) ficou em 30% do que era (`WIND_AIR` em `synth.ts`). As gravações dos sopros (Trompa, Fagote, Oboé, Clarinete, tubas, Gaita, Didgeridoo) não mudam: o ar delas está na própria gravação.
 
+## Início suave (24/12, v2.38.1)
+
+Regra pura em `lib/pigchicken/sustain-note.ts` (`cellReach`, `startForce`, `softFade`, `beamRise`, `continuousOn`); aplicação em `forceNow`/`fadeNow`, `stepSustain`, `stepDrone` e `stepBeam` de `lib/pigchicken/combat.ts`; `fade` de `MusicOut.hold` → `playNote`.
+
+- **Escopo:** toda nota segurada: a Nota sustentada no clique e o Slide (feixe), em qualquer instrumento e escala, no Parquinho, Templo e Vila, para cada player local. Caixa **Início suave perto do boneco** (Itens → Música, `softStart`), ligada em todos os instrumentos; aparece com a Nota sustentada ligada ou o Arpejador no Slide. Instrumento que toca notas curtas (o Sax no arpejo de fábrica) não muda.
+- **Força do início:** a posição da mira, em alcance, dentro da célula clicada, no momento em que a nota começa. No lado da célula mais perto do boneco, a nota entra num fade-in de **Início suave: duração** (`softTime`, 0 a 2 s, padrão 0,6 s); no lado mais longe, entra com força total; no meio, em proporção. Numa escala de anéis, faixas ou casas conta só o trecho daquela célula; na Escala primária a célula é a folha inteira do leque. Mexer a mira depois não muda o fade-in.
+- **Soma** com o Volume pela distância: ele continua dizendo até que volume a nota chega.
+- **Teclas** (mira sem distância): sempre força total. **Notas ligadas** (Ligadura): não têm início próprio, seguem a emenda de 0,07 s; sem Ligadura, cada célula nova é um início.
+- **Desligado:** cada voz entra com o ataque dela, como antes.
+- **Saída do feixe** (`beamTime`, 0 a 2 s, padrão 0,6 s; só no Slide): o feixe cresce do boneco até onde ele termina (o primeiro obstáculo ou o alcance do item) nesse tempo com o início mais suave, e em um quarto dele com o mais brusco (`BEAM_HARD`); 0 = instantâneo, como antes. Sai devagar e acelera (quadrado do tempo). Com o Início suave desligado leva sempre o tempo inteiro. O feixe só acerta inimigos e blocos quando chega. Depois de sair, mover a mira não o recolhe; soltar e apertar sai de novo.
+- **Online:** os outros veem o feixe crescer; o som dele lá entra sem o fade-in.
+
 ## Soltar Atirar (ou trocar de célula)
 
 - O som some em 0,12 s, a partir do volume em que está (sem nova nota nem ataque); o rastro para de crescer e se apaga em 0,6 s; a nota segue na mesma direção na velocidade do item, com o alcance inteiro pela frente.
