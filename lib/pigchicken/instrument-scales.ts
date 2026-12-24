@@ -92,7 +92,7 @@
 //     "note" is the piece's number on the General MIDI drum map.
 // Angles are screen radians (0 = right, π/2 = down, -π/2 = up).
 import { msg } from '../i18n'
-import { SCALES, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
+import { SCALES, aimUp, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
 import { GUITAR_DEFAULT, GUITAR_NUT, fitNeck, guitarAcross, guitarChord, guitarFrets, guitarNote, guitarStringAngle, guitarStringPos, guitarStrings, guitarTonic, lowE, openStrings, stringDegrees, tuningAt, type GuitarTuning } from './guitar'
 import { HARPEJJI_DEFAULT, BOARD_NUT, boardFrets, boardLow, boardNote, boardStrings, cellNear, chordShape, isNatural, fitBoard, fretAt, fretRing, openFret } from './harpejji'
@@ -763,9 +763,10 @@ export class HarmonicaScale extends InstrumentScale {
   readonly id = 'harmonica' as const
   readonly label = msg('Gaita')
   layout(music: Conductor, q: Pick<ToneQuery, 'octave'>): HarmonicaLayout { return harmonicaLayout(music.zone, q.octave) }
-  // the hole: how high the aim points, like the leque (pointing down: the first, the lowest)
+  // the hole: where the aim points, like the leque (on her right pointing down the first, the lowest; on her left
+  // the mirror, the lowest pointing up)
   holeAt(angle: number) {
-    const up = Math.max(-1, Math.min(1, -Math.sin(angle)))
+    const up = aimUp(angle)
     return Math.max(0, Math.min(HARMONICA_HOLES - 1, Math.round(((up + 1) / 2) * (HARMONICA_HOLES - 1))))
   }
   // the breath for the aim's reach: near her she draws, from Sopro a partir de on she blows

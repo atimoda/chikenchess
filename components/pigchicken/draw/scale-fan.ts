@@ -446,8 +446,7 @@ function drawTriple(ctx: CanvasRenderingContext2D, chart: TripleFluteScale, lay:
   const rIn = rOut * 0.12, rDrone = rOut * Math.max(0.15, droneFrom), rHarm = rOut * Math.max(droneFrom, harmonyFrom)
   const bands = [rIn, rDrone, rHarm, rOut]
   const right = aim === null || Math.cos(aim) >= 0
-  // (on her left the bands are the mirror: the lowest up, the highest down, as slideUp)
-  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI - Math.asin(up))
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
   const edge = (i: number) => Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1))
   const now = aim === null ? -1 : chart.holeAt(aim), pipes = aim === null ? 0 : chart.pipesAt(reach)
   const font = Math.max(8, Math.min(14, rOut * 0.065))
@@ -556,8 +555,7 @@ function drawRegisters(ctx: CanvasRenderingContext2D, chart: RegistersScale, lay
   const rIn = Math.min(rOut * 0.3, 34 * unit)
   const radius = (k: number) => (k <= 0 ? rIn : k >= nb ? rOut : Math.max(rIn, Math.min(rOut, chart.bandEdges(k, nb)[0] * rOut)))
   const edge = (i: number) => (n === 1 ? (i <= 0 ? -1 : 1) : Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1)))
-  // (on her left the bands are the mirror: the lowest up, the highest down, as slideUp)
-  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI - Math.asin(up))
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
   const right = aim === null || Math.cos(aim) >= 0
   const lane = aim === null ? -1 : chart.laneAt(aim, n), band = aim === null ? -1 : chart.bandAt(reach, nb)
   const font = Math.max(8, Math.min(14, rOut * 0.065))
@@ -612,7 +610,7 @@ function drawRegisters(ctx: CanvasRenderingContext2D, chart: RegistersScale, lay
 function drawSlide(ctx: CanvasRenderingContext2D, lay: SlideLayout, music: Conductor, sh: SlideShape, aim: number | null, snap: boolean, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number) {
   const n = lay.bands.length
   if (!n) return
-  // (on her left the bands are the mirror: the lowest up, the highest down, as slideUp)
+  // (on her left the bands are the mirror, as the leque: the lowest up, the highest down; slideUp)
   const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI - Math.asin(up))
   const right = aim === null || Math.cos(aim) >= 0
   const lit = aim === null ? -1 : slideBandAt(aim, n)
@@ -678,7 +676,7 @@ function drawHarmonica(ctx: CanvasRenderingContext2D, chart: HarmonicaScale, lay
   const n = HARMONICA_HOLES
   const rIn = Math.min(rOut * 0.3, 34 * unit), rMid = Math.max(rIn, Math.min(rOut, chart.blowFrom * rOut))
   const edge = (i: number) => Math.max(-1, Math.min(1, ((i - 0.5) / (n - 1)) * 2 - 1))
-  // (on her left the bands are the mirror: the lowest up, the highest down, as slideUp)
+  // (on her left the holes are the mirror, as the leque: the lowest up, the highest down; holeAt)
   const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI - Math.asin(up))
   const right = aim === null || Math.cos(aim) >= 0
   const hole = aim === null ? -1 : chart.holeAt(aim), drawing = chart.drawAt(reach)
@@ -732,8 +730,7 @@ function drawHarmonica(ctx: CanvasRenderingContext2D, chart: HarmonicaScale, lay
 // note's degree colour; the cell she aims at is lit on both sides, and the notes are written on the side she aims at.
 function drawDidge(ctx: CanvasRenderingContext2D, chart: DidgeScale, lay: DidgeLayout, music: Conductor, aim: number | null, reach: number, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number, unit: number) {
   const rIn = Math.min(rOut * 0.3, 34 * unit), rMid = Math.max(rIn, Math.min(rOut, chart.voiceUntil * rOut))
-  // (on her left the bands are the mirror: the lowest up, the highest down, as slideUp)
-  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI - Math.asin(up))
+  const angle = (up: number, side: boolean) => (side ? -Math.asin(up) : Math.PI + Math.asin(up))
   const right = aim === null || Math.cos(aim) >= 0
   const ringOn = aim === null ? null : chart.ringAt(reach)
   const font = Math.max(8, Math.min(14, rOut * 0.065))

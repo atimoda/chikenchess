@@ -40,6 +40,10 @@ test('Gaita in C major: the Richter tuning of a harmonica in C, blow far and dra
   for (let i = 0; i < HARMONICA_HOLES; i++) assert.equal(s.holeAt(at(i)), i)
   assert.equal(s.holeAt(DOWN), 0)
   assert.equal(s.holeAt(UP), 9)
+  // on her left the mirror, as the leque: the lowest hole up, the highest down
+  for (let i = 1; i < HARMONICA_HOLES - 1; i++) assert.equal(s.holeAt(Math.PI + at(i)), i)
+  assert.equal(s.holeAt(UP - 0.01), 0, 'up-left: the lowest')
+  assert.equal(s.holeAt(DOWN + 0.01), 9, 'down-left: the highest')
   assert.equal(s.noteFor(cMajor, q(DOWN, 0.9)), 60)
   assert.equal(s.noteFor(cMajor, q(DOWN, 0.2)), 62)
   assert.equal(s.noteFor(cMajor, q(UP, 0.9)), 96)
