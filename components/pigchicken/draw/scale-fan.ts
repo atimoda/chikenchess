@@ -5,6 +5,7 @@
 // "Pelo ângulo do golpe" (the scale, that step's octave). The note only depends on how high the aim points, so the
 // lanes are the same on both sides; the labels go on the side she aims at.
 import type { Combat } from "@/lib/pigchicken/combat"
+import { dynamicsVary } from "@/lib/pigchicken/stance-dynamics"
 import { aimUp, DEGREE_COLORS, NOTE_NAMES, SCALES, type Conductor, type PitchSet } from "@/lib/pigchicken/music"
 import { HangScale, HarmonicFieldScale, INSTRUMENT_SCALES, SpiralScale, StringsScale, fieldHouses, fieldTurn, houseAt, sectorEdges, spiralAngle, spiralGap, spiralRadius, type InstrumentScale, type ToneQuery, type HangLayout, type HangShape, type HarpString, type ScaleShape, type StringTouch, type ScaleRegion, type SpiralLayout } from "@/lib/pigchicken/instrument-scales"
 import { hangOf, pitchOctave, registersOf } from "@/lib/pigchicken/items"
@@ -78,7 +79,7 @@ export function drawScaleFan(ctx: CanvasRenderingContext2D, combat: Combat, cx: 
   if (chart instanceof StarScale) {
     // (sitting at the Piano de cauda it fits the screen, like the Bateria)
     const r = SCALE_FAN_R * size * scale, at = combat.seated ? starSeatFrame(cx, cy, r) : { x: cx, y: cy, r }
-    drawStar(ctx, chart.layout(combat.music, { octave: pitchOctave(d) }), chart.grid, { hands: combat.starHands, age: i => combat.starAge(i), run: combat.starRun, dyn: combat.starDynamic, opacity: chart.shape.starOpacity / 100, offScale: starOff(chart.shape, snap, marks) }, at.x, at.y, at.r, alpha, lines, alphaOn)
+    drawStar(ctx, chart.layout(combat.music, { octave: pitchOctave(d) }), chart.grid, { hands: combat.starHands, age: i => combat.starAge(i), run: combat.starRun, dyn: dynamicsVary(d.stances) ? combat.starDynamic : null, opacity: chart.shape.starOpacity / 100, offScale: starOff(chart.shape, snap, marks) }, at.x, at.y, at.r, alpha, lines, alphaOn)
     return
   }
   drawScaleShape(ctx, chart, combat.music, {

@@ -27,7 +27,7 @@ A mira não escolhe a nota: escolhe o timbre do drone. O alcance escolhe o anel,
 - Segurar **Correr** com a nota soando troca o drone pelo toot, a nota soprada mais forte: uma décima acima do drone (a terça da zona uma oitava acima; menor numa zona menor). Soltar Correr devolve o drone. Com a Ligadura, as duas trocas entram ligadas, sem ataque.
 - Apertar Atirar com Correr já segurado começa direto no toot.
 - Pulo, estado do boneco e mira não mudam a nota. O estado segue valendo só para a dinâmica (volume e gasto de fôlego), como em todo instrumento.
-- O toot é soprado mais forte: nunca soa nem gasta fôlego abaixo de Forte, qualquer que seja a dinâmica do estado (Correr segurado parada agacha o boneco, o que daria Pianissimo). Acima de Forte vale a do estado. A letra da dinâmica na mira acompanha.
+- O toot é soprado mais forte: nunca soa nem gasta fôlego abaixo de Forte, qualquer que seja a dinâmica do estado (o padrão é Mezzo-forte em todos, desde 24/12). Acima de Forte vale a do estado. A letra da dinâmica na mira acompanha.
 - **Toot** do item (Itens → Música, só aparece com a escala Didgeridoo): 1 = a décima (padrão), 2 = duas oitavas acima do drone, 0 = Correr não muda a nota.
 - O drone e o toot trocam no máximo na Cadência do item: Correr martelado não solta uma nota por quadro.
 - O toot empurra para trás no ar (Recuo no ar do item, 240), como o ataque do drone. O drone que volta ligado não empurra.
@@ -36,7 +36,7 @@ A mira não escolhe a nota: escolhe o timbre do drone. O alcance escolhe o anel,
 
 Vale para qualquer item com Nota sustentada e Fôlego que tenha **Respiração circular** ligada (Itens → Música; padrão só no Didgeridoo). Regras gerais do Fôlego em [sustain-note.md](sustain-note.md).
 
-- O drone gasta o Fôlego (12 s em Mezzo-piano) como os outros sopros.
+- O drone gasta o Fôlego (12 s em Forte, um pouco mais no Mezzo-forte do padrão) como os outros sopros.
 - **Recarregar** com a nota soando inspira sem parar a nota: por 0,2 s o som cai a 55% e fecha (mais escuro), e nesse tempo nada é gasto. Apertado no tempo (até 0,07 s de uma batida) inspira na hora e devolve o fôlego inteiro, com o aviso "no tempo!". Fora do tempo, inspira na próxima semicolcheia e devolve 60% do pente.
 - **Sem ar** a nota não morre: ela inspira sozinha na próxima semicolcheia e recupera só um terço do pente.
 - Apertar Atirar sem ar também começa a nota (ela inspira em seguida).

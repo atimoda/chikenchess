@@ -267,7 +267,7 @@ test('combat: the other instruments bring no patch; one whose Som is the Synth b
   assert.equal(s.held[0].voice, 'handSynth')
   near(s.held[0].vib.synth.cutoff, H.CUTOFF_OCTAVES * 0.8)
   near(s.c.synthOpen, 0.8)
-  assert.equal(s.c.dynamic, 'mp', 'and keeps the dynamics of its own table')
+  assert.equal(s.c.dynamic, 'f', 'and keeps the dynamics of its own table')
 })
 
 // ---------- the voice ----------

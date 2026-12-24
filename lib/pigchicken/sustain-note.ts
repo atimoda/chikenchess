@@ -10,7 +10,7 @@
 // Ligadura (ItemDef.legato): with Atirar still held, the next cell's note is tied to the one let go: it comes in with
 // no attack (faded in on its sustain) while the other fades as long. Letting go and pressing again attacks.
 // Fôlego (ItemDef.breath, s; 0 = off): the magazine becomes seconds of breath. The note held spends it (starting one
-// costs nothing more), faster the louder her stance's dynamic (breathCost: Mezzo-piano 1×, Fortississimo 2×); with no
+// costs nothing more), faster the louder her stance's dynamic (breathCost: Forte 1×, Fortississimo 1.3×); with no
 // breath left the note is let go and she breathes in (the item's reload, with the sound of breathing in). The Gaita's
 // draw notes are played breathing in: a held one gives the breath back as fast as a blow note spends it (breathStep).
 // Início suave (ItemDef.softStart; the Nota sustentada and the Slide's beam alike): how near her the aim is when the
@@ -88,14 +88,14 @@ export function breathFill(p: number): number {
   return u <= 0 ? 0 : 1 - Math.pow(1 - u, BREATH_FILL_EASE)
 }
 
-/** How fast a held note spends breath at a dynamic, Mezzo-piano's being 1: a quarter more per step, 2× at
- * Fortississimo, a quarter at Pianississimo. */
+/** How fast a held note spends breath at a dynamic, Forte's being 1 (what every stance plays): 15% more per step,
+ * 1.3× at Fortississimo, a quarter at Pianississimo. */
 export function breathCost(dyn: Dynamic | null | undefined): number {
   const i = dyn ? DYNAMICS.indexOf(dyn) : -1
-  return i < 0 ? 1 : 1 + (i - DYNAMICS.indexOf('mp')) / 4
+  return i < 0 ? 1 : 1 + (i - DYNAMICS.indexOf('f')) * 0.15
 }
 
-/** The magazine a held note spends in `dt` s: the whole of it (`mag`) in `breath` s at Mezzo-piano. */
+/** The magazine a held note spends in `dt` s: the whole of it (`mag`) in `breath` s at Forte. */
 export function breathSpend(mag: number, breath: number, dyn: Dynamic | null | undefined, dt: number): number {
   if (!(breath > 0) || !(mag > 0) || !(dt > 0)) return 0
   return dt * mag / breath * breathCost(dyn)

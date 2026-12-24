@@ -5,20 +5,17 @@
 // right, the numbers of the instrument that change while she is in it (each one a slider, with an × to take it out).
 // On an instrument whose Som is the Synth the + also offers the Synth's numbers (lib/pigchicken/hand-synth.ts).
 import { X } from "lucide-react"
-import { msg, useT } from "@/lib/i18n"
+import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { StepSelect } from "@/components/ui/step-select"
 import { PatioRange } from "@/components/ui/patio-range"
 import { ResetArrow } from "@/components/ui/reset-arrow"
-import { arpBeatName, stanceParamMeta, type ItemDef } from "@/lib/pigchicken/items"
+import { stanceParamMeta, type ItemDef } from "@/lib/pigchicken/items"
 import { SYNTH_VOICE, isSynthKey } from "@/lib/pigchicken/hand-synth"
-import { pickName, tuningName } from "@/lib/pigchicken/guitar"
 import { INTERVALS, intervalName, intervalNotes, isIntervalKey } from "@/lib/pigchicken/chord-intervals"
-import { DYNAMICS, DYNAMIC_NAMES, STANCES, STANCE_LABELS, STANCE_PARAMS, STANCE_PARAM_LABELS, type Dynamic, type Stance, type StanceParam, type StanceTable, withStanceSet } from "@/lib/pigchicken/stance-dynamics"
+import { stanceParamLabel, stanceValueLabel } from "@/lib/pigchicken/stance-labels"
+import { DYNAMICS, DYNAMIC_NAMES, STANCES, STANCE_LABELS, STANCE_PARAMS, type Dynamic, type Stance, type StanceParam, type StanceTable, withStanceSet } from "@/lib/pigchicken/stance-dynamics"
 
-// a number's name here: the instrument's own (a projectile is a note, its damage is harmony)
-const paramLabel = (k: StanceParam, _item: ItemDef) =>
-  STANCE_PARAM_LABELS[k] ?? (k === "damage" ? msg("Harmonia por nota") : stanceParamMeta(k).label)
 const BOX = "h-8 rounded-md border border-white/15 bg-[#0b110e]"
 
 /** item: the instrument (a new number starts at its own value); base: the game's table, for what counts as changed. */
@@ -49,7 +46,7 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
                   onChange={e => { const k = e.target.value as StanceParam; if (k) onChange(table => { table[s].set = withStanceSet(table[s].set, k, item[k]) }) }}
                   className={cn(BOX, "w-8 cursor-pointer appearance-none text-center hover:border-primary disabled:opacity-40")}>
                   <option value="">+</option>
-                  {free.map(k => <option key={k} value={k}>{t(paramLabel(k, item))}</option>)}
+                  {free.map(k => <option key={k} value={k}>{t(stanceParamLabel(k))}</option>)}
                 </select>
               </span>
             </div>
@@ -60,15 +57,15 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
                   <div className="min-w-0 flex-1">
                     {isIntervalKey(k) ? (
                       <div className="flex items-center justify-between gap-2">
-                        <span>{t(paramLabel(k, item))}</span>
-                        <StepSelect aria-label={t(paramLabel(k, item))} value={v} onChange={e => { const n = Number(e.target.value); onChange(table => { table[s].set = withStanceSet(table[s].set, k, n) }) }} className={cn(BOX, "w-44 px-2")}>
+                        <span>{t(stanceParamLabel(k))}</span>
+                        <StepSelect aria-label={t(stanceParamLabel(k))} value={v} onChange={e => { const n = Number(e.target.value); onChange(table => { table[s].set = withStanceSet(table[s].set, k, n) }) }} className={cn(BOX, "w-44 px-2")}>
                           {INTERVALS.map(n => <option key={n} value={n}>{intervalName(n, t)}</option>)}
                         </StepSelect>
                       </div>
-                    ) : <PatioRange label={t(paramLabel(k, item))} min={m.min} max={m.max} step={m.step} value={v} display={k === "chromatic" ? (v > 0 ? t("ligadas") : t("desligadas")) : k === "tuning" ? tuningName(v, t) : k === "pick" ? (v > 0 ? pickName(v, t).toLowerCase() : t("desligado")) : k === "arpBeat" ? arpBeatName(v, t).toLowerCase() : `${v}${m.unit ? ` ${t(m.unit)}` : ""}`}
+                    ) : <PatioRange label={t(stanceParamLabel(k))} min={m.min} max={m.max} step={m.step} value={v} display={stanceValueLabel(k, v, t)}
                       onChange={n => onChange(table => { table[s].set = withStanceSet(table[s].set, k, n) })} />}
                   </div>
-                  <button type="button" aria-label={t("Remover {label}", { label: t(paramLabel(k, item)) })} title={t("Remover")} onClick={() => onChange(table => { table[s].set = withStanceSet(table[s].set, k, undefined) })}
+                  <button type="button" aria-label={t("Remover {label}", { label: t(stanceParamLabel(k)) })} title={t("Remover")} onClick={() => onChange(table => { table[s].set = withStanceSet(table[s].set, k, undefined) })}
                     className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/15 hover:border-primary"><X className="h-4 w-4" /></button>
                 </div>
               )

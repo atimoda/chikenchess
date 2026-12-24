@@ -1,7 +1,7 @@
-// Dinâmica pelo estado do boneco: what her body is doing (her stance) says how loud an instrument's notes are, from
-// Pianississimo to Fortississimo, and may change some of the instrument's numbers while she is in it (how many notes
-// at once, say). Each instrument has its own table (ItemDef.stances, Itens → Música); the default is the same for
-// all of them. Pure rules, no sound: the Pátio's combat (lib/pigchicken/combat.ts) applies them.
+// Dinâmica pelo estado do boneco: what her body is doing (her stance) says what an instrument plays: it changes some of
+// the instrument's numbers while she is in it (how many notes at once and their intervals, the register, the vibrato…)
+// and may change how loud its notes are, from Pianississimo to Fortississimo (by default every stance is as loud). Each
+// instrument has its own table (ItemDef.stances, Itens → Dinâmica pelo estado). Pure rules, no sound: the Pátio's combat (lib/pigchicken/combat.ts) applies them.
 //   the dynamic multiplies the note's loudness on top of what already changes it (Volume pela distância, the depth
 //   of a trigger): Forte is the loudness an instrument had before the dynamics, the others are softer or louder.
 import { msg } from '../i18n'
@@ -21,7 +21,7 @@ export const isDynamic = (v: unknown): v is Dynamic => typeof v === 'string' && 
 export const dynamicGain = (d: Dynamic) => DYNAMIC_VEL[d] / DYNAMIC_VEL.f
 
 // ---------- the stances ----------
-// in the order the panel lists them: from the softest of the default table to the loudest
+// in the order the panel lists them
 export const STANCES = ['brood', 'crouch', 'crouchWalk', 'crouchRun', 'glide', 'idle', 'walk', 'run', 'jump', 'fly', 'slide'] as const
 export type Stance = (typeof STANCES)[number]
 export const STANCE_LABELS: Record<Stance, string> = {
@@ -29,8 +29,13 @@ export const STANCE_LABELS: Record<Stance, string> = {
   glide: msg('Planando'), idle: msg('Parado'), walk: msg('Andando'), run: msg('Correndo'), jump: msg('Pulando'),
   fly: msg('Voando'), slide: msg('Slide'),
 }
-// the general rule: every instrument starts with it
-export const DEFAULT_STANCE_DYNAMICS: Record<Stance, Dynamic> = {
+// the general rule: every instrument starts with it. What her body does never makes a note softer or louder by itself
+// (walking and jumping are mostly just getting around); it changes what is played instead
+export const DEFAULT_STANCE_DYNAMICS = Object.fromEntries(STANCES.map(s => [s, 'f'])) as Record<Stance, Dynamic>
+/** Whether the stances change how loud an instrument plays: more than one dynamic in its table (its mark is shown). */
+export const dynamicsVary = (table: StanceTable) => STANCES.some(s => table[s].dyn !== table.idle.dyn)
+// the general rule until 24/12, to know a sheet saved before (lib/pigchicken/items.ts)
+export const OLD_STANCE_DYNAMICS: Record<Stance, Dynamic> = {
   brood: 'ppp', crouch: 'pp', crouchWalk: 'mp', crouchRun: 'pp', glide: 'p', idle: 'mp', walk: 'mp', run: 'mf', jump: 'f', fly: 'ff', slide: 'fff',
 }
 // she counts as moving above this horizontal speed (px/s), as in the engine

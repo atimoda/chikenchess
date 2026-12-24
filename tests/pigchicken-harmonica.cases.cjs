@@ -108,11 +108,11 @@ test('a held draw note bends only down, as far as the aim moved either way; a bl
 })
 
 test('breath: blowing spends it, drawing gives it back up to the whole', () => {
-  // 20 in 5 s at Mezzo-piano: 4 a second
-  assert.equal(breathStep(10, 20, 5, 'mp', 1), 6)
-  assert.equal(breathStep(10, 20, 5, 'mp', 1, true), 14)
-  assert.equal(breathStep(18, 20, 5, 'mp', 1, true), 20)
-  assert.equal(breathStep(2, 20, 5, 'mp', 1), 0)
+  // 20 in 5 s at Forte: 4 a second
+  assert.equal(breathStep(10, 20, 5, 'f', 1), 6)
+  assert.equal(breathStep(10, 20, 5, 'f', 1, true), 14)
+  assert.equal(breathStep(18, 20, 5, 'f', 1, true), 20)
+  assert.equal(breathStep(2, 20, 5, 'f', 1), 0)
 })
 
 test('the Harmônica as the plan set it: pistol, Gaita, Nota sustentada with the Ligadura, 5 s of breath, recoil 120', () => {

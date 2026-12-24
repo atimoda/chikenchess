@@ -109,11 +109,15 @@ test('the three items as the plan set them: Nota sustentada, Ligadura, Fôlego, 
     assert.equal(shotClass(null, id), 'wind')
   }
   assert.equal(DEFAULT_ITEMS.clarinet.registerJump2, 9)
-  // the Oboé: a late vibrato that grows, and it cannot whisper (brooding: Pianissimo)
+  // the Oboé: a late vibrato that grows
   assert.deepEqual([DEFAULT_ITEMS.oboe.vibratoDepth, DEFAULT_ITEMS.oboe.vibratoDelay], [12, 0.4])
-  assert.equal(DEFAULT_ITEMS.oboe.stances.brood.dyn, 'pp')
-  assert.equal(DEFAULT_ITEMS.bassoon.stances.brood.dyn, 'ppp')
-  assert.equal(DEFAULT_ITEMS.clarinet.stances.brood.dyn, 'ppp')
+  // brooding each goes down to its low register, gliding it sways wide and slow
+  for (const [id, octave] of [['oboe', 0], ['bassoon', -2], ['clarinet', -1]]) {
+    const d = DEFAULT_ITEMS[id]
+    assert.equal(d.octave - octave, 1, id)
+    assert.deepEqual(d.stances.brood.set, [{ key: 'octave', value: octave }], id)
+    assert.deepEqual(d.stances.glide.set, [{ key: 'vibratoDepth', value: 28 }, { key: 'vibratoRate', value: 4 }], id)
+  }
   // any other instrument can play on the Registros: it gets two bands an octave apart
   assert.deepEqual(registersOf(DEFAULT_ITEMS.flute), { bands: 2, jump: 12, jump2: 12 })
 })

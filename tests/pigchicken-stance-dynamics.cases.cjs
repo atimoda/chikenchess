@@ -63,18 +63,11 @@ test('sitting, the binds say the stance as if she moved', () => {
   assert.equal(S.bindStance(b({ jump: true, brood: true }), S.SEATED_FLY_AFTER), 'fly')
 })
 
-test('the general rule is every instrument\'s table; the Violão plays more notes brooding and crouched', () => {
-  assert.deepEqual({ ...S.DEFAULT_STANCE_DYNAMICS }, {
-    brood: 'ppp', crouch: 'pp', crouchWalk: 'mp', crouchRun: 'pp', glide: 'p', idle: 'mp', walk: 'mp', run: 'mf', jump: 'f', fly: 'ff', slide: 'fff',
-  })
-  // (but the Cimbasso, with a floor in Piano, and the Vuvuzela, never under Mezzo-forte: tests/pigchicken-tubas.cases.cjs;
-  // and the Oboé, which cannot whisper: brooding it plays Pianissimo)
-  const own = { oboe: { brood: 'pp' } }
-  // (nor the Synth de mão, whose stances shape its sound and all play Forte: tests/pigchicken-hand-synth.cases.cjs;
-  // nor the Violão, whose stances say how many notes sound and all play Forte: tests/pigchicken-guitar.cases.cjs)
-  for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS].filter(id => id !== 'cimbasso' && id !== 'vuvuzela' && id !== 'handsynth' && id !== 'guitar')) {
-    for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS[id].stances[s].dyn, own[id]?.[s] ?? S.DEFAULT_STANCE_DYNAMICS[s], `${id} ${s}`)
-  }
+test('every stance is as loud: the general rule is Forte in all of them; the Violão plays more notes brooding and crouched', () => {
+  for (const s of S.STANCES) assert.equal(S.DEFAULT_STANCE_DYNAMICS[s], 'f', s)
+  // (the winds with no volume by distance and a stronger recorded layer stay between the two: Mezzo-forte, all of them)
+  const even = { trombone: 'mf', basstrombone: 'mf', didgeridoo: 'mf' }
+  for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS]) for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS[id].stances[s].dyn, even[id] ?? 'f', `${id} ${s}`)
   assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 3 }, { key: 'int2', value: 4 }, { key: 'int3', value: 9 }])
   assert.deepEqual(DEFAULT_ITEMS.guitar.stances.crouch.set, [{ key: 'pellets', value: 2 }, { key: 'int2', value: 9 }])
   assert.deepEqual(DEFAULT_ITEMS.flute.stances.brood.set, [])
@@ -106,7 +99,7 @@ test('a saved table is checked: unknown dynamics and numbers are dropped, the ot
   const out = I.itemsOver({ flute: { stances } }).flute.stances
   assert.equal(out.idle.dyn, 'fff')
   assert.deepEqual(out.idle.set, [{ key: 'pellets', value: 16 }, { key: 'noteLen', value: 0.2 }])
-  assert.equal(out.run.dyn, 'mf', 'an unknown dynamic keeps the default')
+  assert.equal(out.run.dyn, 'f', 'an unknown dynamic keeps the default')
   assert.deepEqual(out.run.set, [])
   assert.match(I.itemsFileProblem({ flute: { stances } }), /flute\.stances/)
   // what the file gives is valid as it is
@@ -129,7 +122,55 @@ test('the panels\' saved levels keep a number added to a stance and one taken ou
   assert.deepEqual(back.guitar.stances.crouch.set, DEFAULT_ITEMS.guitar.stances.crouch.set)
 })
 
+test('a sheet saved when the stances set the loudness takes the new table where nobody changed it', () => {
+  const old = (id, sets = {}, dyns = {}) => ({ [id]: { ...I.itemsDefaultsFile(DEFAULT_ITEMS)[id], stances: Object.fromEntries(S.STANCES.map(s => [s, { dyn: dyns[s] ?? S.OLD_STANCE_DYNAMICS[s], set: sets[s] ?? [] }])) } })
+  assert.deepEqual(I.itemsOver(old('sax')).sax.stances, DEFAULT_ITEMS.sax.stances)
+  assert.deepEqual(I.itemsOver(old('oboe', {}, { brood: 'pp' })).oboe.stances, DEFAULT_ITEMS.oboe.stances)
+  const pair = [{ key: 'pellets', value: 2 }, { key: 'int2', value: 5 }], shell = [{ key: 'pellets', value: 3 }, { key: 'int2', value: 2 }, { key: 'int3', value: 6 }]
+  assert.deepEqual(I.itemsOver(old('harpejji', { brood: shell, crouch: pair })).harpejji.stances, DEFAULT_ITEMS.harpejji.stances)
+  // what someone changed stays: a dynamic, or the numbers of a stance
+  const mine = I.itemsOver(old('sax', { brood: [{ key: 'pellets', value: 3 }] }, { slide: 'pp' })).sax.stances
+  assert.equal(mine.slide.dyn, 'pp')
+  assert.deepEqual(mine.brood, { dyn: 'f', set: [{ key: 'pellets', value: 3 }] })
+  assert.deepEqual(mine.glide, DEFAULT_ITEMS.sax.stances.glide)
+  // and one saved since is kept as it is, its softer stances too
+  const now = I.itemsDefaultsFile(DEFAULT_ITEMS)
+  now.sax.stances.brood = { dyn: 'ppp', set: [] }
+  assert.deepEqual(I.itemsOver({ sax: now.sax }).sax.stances.brood, { dyn: 'ppp', set: [] })
+})
+
+test('what each class plays by the stance: two notes crouched, the low register brooding, a wide vibrato gliding', () => {
+  const val = (id, s, k) => DEFAULT_ITEMS[id].stances[s].set.find(e => e.key === k)?.value
+  for (const id of ['harp', 'keys', 'hangdrum', 'marimbula', 'harpejji', 'guitar']) {
+    const ints = ['crouch', 'crouchWalk', 'crouchRun'].map(s => { assert.equal(val(id, s, 'pellets'), 2, `${id} ${s}`); return val(id, s, 'int2') })
+    assert.equal(new Set(ints).size, 3, `${id}: another interval still, walking and running`)
+  }
+  for (const id of ['sax', 'clarinet', 'oboe', 'bassoon', 'trumpet', 'horn', 'cimbasso']) assert.equal(val(id, 'brood', 'octave'), DEFAULT_ITEMS[id].octave - 1, id)
+  for (const id of ['flute', 'tripleflute', 'sax', 'clarinet', 'oboe', 'bassoon', 'harmonica', 'violin']) assert.ok(val(id, 'glide', 'vibratoDepth') > DEFAULT_ITEMS[id].vibratoDepth, id)
+  // getting around changes nothing
+  for (const id of I.INSTRUMENT_IDS.filter(id => id !== 'handsynth')) for (const s of ['idle', 'walk', 'run']) assert.deepEqual(DEFAULT_ITEMS[id].stances[s].set, [], `${id} ${s}`)
+  // the winds play one note in every stance (but the Harmônica, whose holes are chords)
+  for (const id of ['flute', 'sax', 'clarinet', 'oboe', 'bassoon', 'trumpet', 'horn', 'trombone', 'iberian']) for (const s of S.STANCES) assert.equal(val(id, s, 'pellets'), undefined, `${id} ${s}`)
+})
+
+test('the debug line: only what the stance changes on the instrument, and what Correr and Agachar do by themselves', () => {
+  const L = loadTs('lib/pigchicken/stance-labels.ts')
+  const t = (text, v = {}) => text.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? k)
+  const now = o => ({ run: false, mute: 0, valve: 0, toot: false, dynamic: 'f', ...o })
+  const { guitar, sax, balalaika, flute } = DEFAULT_ITEMS
+  assert.deepEqual(L.stanceModifiers(guitar, 'idle', now(), t), [])
+  assert.equal(L.stanceModifiers(guitar, 'crouch', now(), t).length, 2)
+  assert.match(L.stanceModifiers(sax, 'brood', now(), t).join(), /-1/)
+  assert.deepEqual(L.stanceModifiers(flute, 'run', now({ run: true }), t), [])
+  assert.deepEqual(L.stanceModifiers(balalaika, 'run', now({ run: true }), t), ['arpejo em dobro'])
+  assert.deepEqual(L.stanceModifiers(flute, 'crouch', now({ mute: 1, valve: 5, toot: true, dynamic: 'pp' }), t), ['surdina fechada', 'válvula: 5 semitons abaixo', 'Toot', 'Dinâmica: pp'])
+  // a stance that repeats the instrument's own number changes nothing
+  assert.deepEqual(L.stanceModifiers({ ...sax, octave: -1 }, 'brood', now(), t), [])
+})
+
 // ---------- in the combat ----------
+// a table with a dynamic of its own in each stance (by default they are all as loud)
+const LOUDER = Object.fromEntries(S.STANCES.map(s => [s, { dyn: S.OLD_STANCE_DYNAMICS[s], set: [] }]))
 const input = (fire, pressed = fire, extra = {}) => ({ fire, firePressed: pressed, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0, ...extra })
 const QUIET = { quantize: false, spreadBase: 0, spreadMax: 0, spreadShot: 0, spreadMove: 0, spreadAir: 0, aimAssist: 0, tremolo: 0, rate: 20 }
 // an instrument in hand (patch: its numbers), the notes it plays and the sounds it holds
@@ -140,9 +181,9 @@ function rig(item, patch = {}) {
   c.setMusicOut({
     note: (voice, midi, at, len, vel) => { played.push({ voice, midi, vel }) },
     hold: (voice, midi, vib, vel) => {
-      const h = { voice, midi, vel, volumes: [] }
+      const h = { voice, midi, vel, vib, volumes: [], vibratos: [] }
       held.push(h)
-      return { setPitch() {}, setVolume: v => h.volumes.push(v), stop() {} }
+      return { setPitch() {}, setVolume: v => h.volumes.push(v), setVibrato: v => h.vibratos.push(v), stop() {} }
     },
     drum: () => {},
   })
@@ -160,7 +201,7 @@ function rig(item, patch = {}) {
 }
 
 test('combat: the stance\'s dynamic sets how loud the note is', () => {
-  const { c, shot } = rig('flute', { sustain: false, volMin: 1, volMax: 1 })
+  const { c, shot } = rig('flute', { sustain: false, volMin: 1, volMax: 1, stances: LOUDER })
   const vel = (body, extra) => { const n = shot(body, extra); assert.equal(n.length, 1); return n[0].vel }
   const of = d => 0.75 * S.dynamicGain(d)
   near(vel({ state: 'idle' }), of('mp'))
@@ -180,7 +221,7 @@ test('combat: the stance\'s dynamic sets how loud the note is', () => {
 })
 
 test('combat: the dynamic adds to the Volume pela distância, it does not replace it', () => {
-  const { c, shot } = rig('flute', { sustain: false, volMin: 0.4, volMax: 1 })
+  const { c, shot } = rig('flute', { sustain: false, volMin: 0.4, volMax: 1, stances: LOUDER })
   const at = (reach, body) => { c.setAimReach(reach, 'point'); return shot(body)[0].vel }
   const farIdle = at(1, { state: 'idle' }), nearIdle = at(0, { state: 'idle' })
   const farSlide = at(1, { state: 'slide', vx: 400 }), nearSlide = at(0, { state: 'slide', vx: 400 })
@@ -214,7 +255,7 @@ test('combat: an instrument\'s own table, and the numbers a stance changes', () 
 })
 
 test('combat: a held note swells and fades with her stance while it rings', () => {
-  const { held, step } = rig('trumpet', { volMin: 1, volMax: 1 })
+  const { held, step } = rig('trumpet', { volMin: 1, volMax: 1, stances: LOUDER })
   step({ state: 'idle' }, true, true)
   assert.equal(held.length, 1)
   near(held[0].vel, 0.75 * S.dynamicGain('mp'))
@@ -230,10 +271,35 @@ test('combat: a held note swells and fades with her stance while it rings', () =
 })
 
 test('combat: the violin\'s bow follows the stance too', () => {
-  const { held, step } = rig('violin', { volMin: 1, volMax: 1, arp: 'slide' })
+  const { held, step } = rig('violin', { volMin: 1, volMax: 1, arp: 'slide', stances: LOUDER })
   step({ state: 'idle' }, true, true)
   assert.equal(held.length, 1)
   near(held[0].volumes.at(-1), S.dynamicGain('mp'))
   step({ state: 'slide', vx: 400 }, true, false)
   near(held[0].volumes.at(-1), S.dynamicGain('fff'))
+})
+
+test('combat: a held note takes on the vibrato of her stance, and lets it go; its loudness and pitch stay', () => {
+  const { held, step } = rig('clarinet', { volMin: 1, volMax: 1, volumeGrow: 0 })
+  const own = DEFAULT_ITEMS.clarinet.vibratoDepth
+  step({ state: 'fly', grounded: false, vy: -100 }, true, true)
+  assert.equal(held[0].vib.depth, own)
+  for (let k = 0; k < 5; k++) step({ state: 'fly', grounded: false, vy: 60 }, true, false)
+  assert.deepEqual(held[0].vibratos.map(v => [v.depth, v.rate]), [[28, 4]], 'once, when she starts to come down')
+  for (let k = 0; k < 5; k++) step({ state: 'idle' }, true, false)
+  assert.equal(held[0].vibratos.at(-1).depth, own)
+  assert.equal(held.length, 1, 'the same note all along')
+  assert.ok(held[0].volumes.every(v => Math.abs(v - 1) < 1e-9))
+})
+
+test('combat: the notes of a Teclado\'s chord share one burst\'s harmony', () => {
+  // (one blast against a bird at the end of the line: its size does not grow with the chord)
+  const burst = state => {
+    const { c, step } = rig('keys', { explodeDamage: 45 })
+    step({ state }, true, true)
+    return { lines: c.tracers.length, blasts: c.shakes?.length, ring: c.def().ringNotes }
+  }
+  assert.equal(burst('idle').lines, 1)
+  assert.equal(burst('crouch').lines, 2)
+  assert.equal(burst('brood').lines, 3)
 })

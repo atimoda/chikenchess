@@ -263,14 +263,15 @@ test('Ligadura: Atirar held, the next cell\'s note is tied to the one before it 
   assert.equal(off.held[0].stopped, sn.SUSTAIN_RELEASE)
 })
 
-test('Fôlego: the cost of breath by dynamic (Mezzo-piano 1×, Fortississimo 2×)', () => {
-  assert.equal(sn.breathCost('mp'), 1)
-  assert.equal(sn.breathCost('fff'), 2)
-  assert.equal(sn.breathCost('ppp'), 0.25)
-  assert.equal(sn.breathCost('mf'), 1.25)
+test('Fôlego: the cost of breath by dynamic (Forte 1×, Fortississimo 1.3×)', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`)
+  assert.equal(sn.breathCost('f'), 1)
+  near(sn.breathCost('fff'), 1.3)
+  near(sn.breathCost('ppp'), 0.25)
+  near(sn.breathCost('mf'), 0.85)
   assert.equal(sn.breathCost(null), 1)
-  assert.equal(sn.breathSpend(24, 6, 'mp', 1), 4)
-  assert.equal(sn.breathSpend(24, 6, 'fff', 1), 8)
+  assert.equal(sn.breathSpend(24, 6, 'f', 1), 4)
+  near(sn.breathSpend(24, 6, 'fff', 1), 5.2)
   assert.equal(sn.breathSpend(24, 0, 'fff', 1), 0, '0 = off')
   assert.equal(DEFAULT_ITEMS.trumpet.breath, 12)
   assert.equal(DEFAULT_ITEMS.horn.breath, 14)
@@ -285,12 +286,12 @@ test('Fôlego: the note held spends the magazine as seconds of breath; starting 
   press(c)
   assert.equal(c.held.ammo, mag, 'the attack spends no note')
   wait(c, 1.5)
-  // standing still is Mezzo-piano: its breath spends the magazine at mag / breath a second
+  // every stance is Forte: its breath spends the magazine at mag / breath a second
   const spent = mag - c.held.ammo
   assert.ok(Math.abs(spent - mag / breath * 1.5) < mag / breath * 0.1, `spent ${spent}`)
   const loud = trumpet({ refillTime: 0, stances: { ...DEFAULT_ITEMS.trumpet.stances, idle: { ...DEFAULT_ITEMS.trumpet.stances.idle, dyn: 'fff' } } })
   press(loud.c); wait(loud.c, 1.5)
-  assert.ok(Math.abs((mag - loud.c.held.ammo) - 2 * spent) < mag * 0.05, 'Fortississimo spends twice as fast')
+  assert.ok(Math.abs((mag - loud.c.held.ammo) - 1.3 * spent) < mag * 0.02, 'Fortississimo spends 30% faster')
 })
 
 test('Fôlego: out of breath the note dies and she breathes in; Atirar has to be pressed again', () => {

@@ -123,12 +123,19 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
     return { src, p, mix }
   })
   let vibDepth: GainNode | null = null
+  let setVibrato: Held['setVibrato']
   // the note's own vibrato: the recordings' tuning swaying by its depth (cents), coming in after its delay
-  if (opts.vib && opts.vib.depth > 0) {
+  // (a held note has it even at 0, for setVibrato)
+  if (opts.vib && (opts.vib.depth > 0 || held)) {
     const lfo = a.createOscillator(); lfo.frequency.value = Math.max(0.1, Math.min(20, opts.vib.rate))
     const depth = a.createGain(), delay = Math.max(0, opts.vib.delay)
     depth.gain.setValueAtTime(0, t); depth.gain.setValueAtTime(0, t + delay); depth.gain.linearRampToValueAtTime(Math.min(200, opts.vib.depth), t + delay + 0.15)
     lfo.connect(depth); srcs.forEach(({ src }) => depth.connect(src.detune)); sources.push(lfo); vibDepth = depth
+    if (held) setVibrato = v => {
+      const now = a.currentTime
+      lfo.frequency.setTargetAtTime(Math.max(0.1, Math.min(20, v.rate)), now, 0.05)
+      depth.gain.cancelScheduledValues(now); depth.gain.setTargetAtTime(Math.max(0, Math.min(200, v.depth)), now, 0.08)
+    }
   }
   // a legato note comes in on the sustain (the loop's start), not on the recording's attack
   srcs.forEach(({ src, p }) => src.start(t, opts.legato ? p.sample.loopStart + p.got.shift : 0))
@@ -175,6 +182,7 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
       sources.forEach(o => { try { o.stop(now + d + 0.05) } catch { /* already stopped */ } })
     },
     ...(mouth ? { setMouth: mouth.set } : {}),
+    ...(setVibrato ? { setVibrato } : {}),
   }
 }
 
