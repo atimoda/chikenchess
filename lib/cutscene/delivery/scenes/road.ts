@@ -86,7 +86,7 @@ function people(g: Ctx, t: number, art: { city: City; slats: Slats }) {
   }, t => acting<ChiPose>(t, [[R.cuts[2], { x: 1536, y: 1172, s: 3.3, flip: true, neck: [2, 0], head: -2 }], [5.6, { x: 1528, y: 1168, s: 3.3, flip: true, neck: [10, 2], head: 4 }, .5], [R.turns + .1, { x: 1520, y: 1166, s: 3.3, flip: true, neck: [16, 6], head: 12, tilt: 14 }, .5], [R.turns + .62, { x: 1560, y: 1172, s: 3.3, flip: true, neck: [-16, -8], head: -10, puff: 1 }, .12]]))
 }
 function all(g: Ctx, t: number, art: { city: City; slats: Slats }) {
-  const u = t - R.cuts[5], x = FROM.all + u * 210, dark = t > R.out ? (Math.sin(t * 90) > .1 ? 1 : .6) : 0, row = [[21, 3330, 28], [6, 3412, 40], [13, 3500, 30], [9, 3586, 44], [3, 3668, 30], [26, 3752, 42], [0, 3838, 28], [19, 3922, 40], [4, 4010, 30]] as const
+  const u = t - R.cuts[5], x = FROM.all + u * 210, dark = [0, .07, .13].filter(d => t > R.out + d).length ** .7 / 3 ** .7, row = [[21, 3330, 28], [6, 3412, 40], [13, 3500, 30], [9, 3586, 44], [3, 3668, 30], [26, 3752, 42], [0, 3838, 28], [19, 3922, 40], [4, 4010, 30]] as const
   throughSlats(g, t, x, art, {
     pillars: [], dark, people: g => {
       for (const [i, [seed, px, py]] of row.entries()) { const at = R.all + i * .035, turn = smooth((t - at) / .22); bystander(g, t, seed, px, py, 1 - turn, { hat: i % 2 ? undefined : 3, s: 1.22, light: { veil: ['#0d1534', .42 + .24 * dark], key: ['#9fd08a', .16 * turn, -90], rim: ['#ffdca6', .7 * (1 - dark), 2.8] } }); if (turn > .6) for (const [ex, ey] of eyesOf(crowdOf(seed), standing(seed, px, py, 1.22, 1 - turn)(t))) glow(g, ex, ey, 26, '#fff08a', .5 * turn + .4 * dark) }

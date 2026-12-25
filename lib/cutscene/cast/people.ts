@@ -54,6 +54,13 @@ const topHat = () => drawn('<path d="M-25 -2L-22 -48Q0 -54 24 -48L25 -2z" fill="
 /** The hen on the sign, as a badge: `r` wide. */
 export const henBadge = (r: number, ground = '#f6ecd2', hen = '#b3271b') => `<circle r="${r}" fill="${ground}"/><g transform="scale(${r / 20})"><path d="M-13 3C-14 -5 -9 -9 -4 -6C0 -4 2 -8 3 -12C4 -16 10 -17 12 -13L16 -11L12 -9C12 -2 11 6 3 9C-6 11 -12 9 -13 3Z" fill="${hen}"/><path d="M3 -14C2 -19 6 -19 6 -16C7 -20 11 -19 10 -15Z" fill="${hen}"/><path d="M-3 9V14M2 9V14" stroke="${hen}" stroke-width="2"/></g>`
 
+const backs = new WeakMap<HumanSpec, { head: Drawing; held: Drawing; past: Drawing; stole: boolean }>()
+/** Somebody seen from behind, read once. */
+function backOf(v: HumanSpec) {
+  let b = backs.get(v)
+  if (!b) { const { held, past } = torsoBehind(v); backs.set(v, b = { head: drawing(headBehind(v)), held: drawing(held), past: drawing(past), stole: !held }) }
+  return b
+}
 export function person(g: Ctx, v: HumanSpec, t: number, act: (t: number) => Act, tone: Tone = plain, wearing: Wearing = {}) {
   const p = act(t), J = H.humanSolve(H.HUMAN_SKEL[v.skel], p.pose)
   stand(g, p, () => {
@@ -68,12 +75,12 @@ export function person(g: Ctx, v: HumanSpec, t: number, act: (t: number) => Act,
         if (away && piece.key === 'head') at(() => {
           // the hair narrows to one side as the head begins to turn; the face comes in from the other
           if (turned < 1) paint(g, piece.art, tone)
-          g.translate(-1, 0); g.scale(1 - (1 - turned) * .8, 1); g.translate(1, 0); paint(g, drawn(headBehind(v)), tone)
+          g.translate(-1, 0); g.scale(1 - (1 - turned) * .8, 1); g.translate(1, 0); paint(g, backOf(v).head, tone)
         })
         else if (away && piece.key === 'torso') at(() => {
-          const { held, past } = torsoBehind(v), cloth = piece.art[0], stole = v.legs.type === 'bare' && !held
-          if (stole) paint(g, piece.art, tone); else { paint(g, [cloth], tone); g.save(); g.clip(cloth.path); paint(g, drawn(held), tone); g.restore() }
-          paint(g, drawn(past), tone)
+          const { held, past, stole } = backOf(v), cloth = piece.art[0]
+          if (stole) paint(g, piece.art, tone); else { paint(g, [cloth], tone); g.save(); g.clip(cloth.path); paint(g, held, tone); g.restore() }
+          paint(g, past, tone)
         })
         else at(() => paint(g, piece.art, tone))
         if (piece.key === 'torso') {

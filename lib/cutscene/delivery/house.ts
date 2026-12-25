@@ -179,6 +179,8 @@ export function plate(g: Ctx, [x, y]: Point, r: number, turn: number, tone: Tone
   else { g.beginPath(); g.arc(0, 0, r * .5, 0, 7); g.moveTo(0, -r * .34); g.lineTo(0, 0); g.lineTo(r * .24, r * .14); g.stroke() }
   g.restore()
 }
+/** Chi's own plate, in the coop, once Chi is out. */
+export const rented = (g: Ctx) => plate(g, PLATES[3], 15, 1, DIM)
 function coop(g: Ctx) {
   const [x, y, w, h] = COOP, C = DIM
   boards(g, [x - 60, y - 30, w + 120, h + 40], 44, ['#7a5a40', '#6f5038', '#84624a'].map(C), C('#3e2a1c'), 23)

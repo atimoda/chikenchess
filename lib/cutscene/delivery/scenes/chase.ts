@@ -112,7 +112,7 @@ function along(g: Ctx, t: number, art: { city: City }) {
       const box: Light = { veil: ['#141d44', .2], key: ['#ffcf8a', .3, -90], rim: ['#ffe2b0', .6, 2.4] }
       inLight(g, pilot(t), box, g => ken(g, t, pilot, undefined, { close: true, only: 'head' }))
       if (t > BOARDS - .5 && t < OUT + .9) inLight(g, { ...stranger(t), s: 1 }, box, g => person(g, crowdOf(17), t, stranger, undefined, { hat: 6 }))
-      for (const [i, [kind, px]] of ([[1, 330], [2, 386], [1, 168]] as const).entries()) { const act = (t: number): ChiPose => { const p = rider(t, i, px); return t > OUT - .24 && t < OUT + .2 && i < 3 ? { ...p, flip: i < 2, neck: [22, 4], head: 6, beak: 0, wing: 60 } : { ...p, flip: t > BOARDS && t < OUT && i < 2 } }; inLight(g, act(t), box, g => hen(g, kind, t, act)) }
+      for (const [i, [kind, px]] of ([[1, 330], [2, 386], [0, 168]] as const).entries()) { const act = (t: number): ChiPose => { const p = rider(t, i, px); return t > OUT - .24 && t < OUT + .2 && i < 3 ? { ...p, flip: i < 2, neck: [22, 4], head: 6, beak: 0, wing: 60 } : { ...p, flip: t > BOARDS && t < OUT && i < 2 } }; inLight(g, act(t), box, g => hen(g, kind, t, act)) }
       const me = (t: number): ChiPose => ({ ...rider(t, 5, 82), hold: 'pistol', beak: 0, wide: 1.1 }); inLight(g, me(t), box, g => chi(g, t, me))
     })
     // the poster over the glass

@@ -8,7 +8,7 @@ import { pig, type PigPose } from '../../cast/pig'
 import { ken, kenRun, type KenPose } from '../../cast/ken'
 import { OWNER, jointAt, person, posing, sitting, upright, walking, type Act, type Wearing } from '../../cast/people'
 import { bars, beam, camera, drips, feathers, glow, held, lay, mirror, puff, rain, rect, seen, shade, shots, smoke, splashes, veil, vignette, type View } from '../../stagecraft'
-import { PLATES, churn, crate, neonSign, phoneBell, plate, type House } from '../house'
+import { PLATES, churn, crate, neonSign, phoneBell, plate, rented, type House } from '../house'
 import { LONG, RIDE as R } from '../beats'
 import { hen, inCab, inLight, onTractor, tractor, type Kind } from './common'
 
@@ -79,7 +79,7 @@ function yard(g: Ctx, t: number, house: House) {
   const go = Math.max(0, t - R.leaves), away = 60 * go + 235 * go * go, on = t >= R.catches, lamp = t >= R.lamp || (on && Math.sin(t * 90) > .2), v = held(view(t), t, 1, on && go < .3 ? 1.4 : 0), sag = R.tries.some(at => t > at && t < at + .4)
   camera(g, v, g => lay(g, house.sky), .35, [900, -420]); camera(g, v, g => lay(g, house.woods), .7, [900, -240])
   camera(g, v, g => {
-    lay(g, house.stable); glow(g, 335, -330, 400, '#ffbf66', .5); lay(g, house.coop); lay(g, house.room); glow(g, 1500, -260, 320, '#ff8a2c', .3)
+    lay(g, house.stable); glow(g, 335, -330, 400, '#ffbf66', .5); lay(g, house.coop); rented(g); lay(g, house.room); glow(g, 1500, -260, 320, '#ff8a2c', .3)
     lay(g, house.front); lay(g, house.mesh); lay(g, house.panes); neonSign(g, house, t + 19, steady); phoneBell(g, t, 0); glow(g, 335, -250, 430, '#ffb45a', .2); glow(g, 1400, -290, 420, '#ffa24a', .24); lay(g, house.yard)
   })
   mirror(g, t, seen(v, 0, 2)[1], 330 * v.zoom, { alpha: .42, wave: 6, squeeze: 1.5 })
