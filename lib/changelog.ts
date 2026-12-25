@@ -31,6 +31,8 @@ const RECENT = [
         'Itens mais pesados golpeiam mais devagar no flick: o Lança-foguetes demora 40% mais que o Taco. Ajuste em Itens → Golpe → Peso no flick, separado do Peso (velocidade), que é o andar.',
         'A linha do trajeto ficou bem mais transparente, e o rastro do golpe, mais forte.',
         'A área que acerta e rebate é 20% maior que o movimento no flick. Ajuste em Itens → Golpe → Área de acerto extra no flick.',
+        'O golpe forte dos bastões, do Passaguá e das mãos vazias também tem a opção Arraste do golpe, em Itens → Golpe forte. No Passaguá, cada flick com o Ataque segurado já solta um golpe forte com a carga acumulada, e a carga recomeça. No Bastão Jedi, a lâmina segue o arraste e cresce com a carga. Os outros continuam golpeando ao soltar.',
+        'O Bastão Jedi faz o som da lâmina passando no golpe rápido e no forte, mais grave no forte.',
         'A mira encolhe enquanto o botão do golpe está apertado e volta ao tamanho normal ao soltar.',
         'O golpe a cada flick também vale no globo.',
         'Nova opção “Aplica um golpe a cada flick do arraste” em Itens → Golpe → Arraste do golpe, agora o padrão dos itens e das mãos vazias. O Bastão Jedi fica em “Repete à risca”, com o rastro brilhando. Com ela aparecem Duração mínima do golpe no flick (0,08 s) e Duração máxima (0,5 s). A lâmina seguindo o arraste e o golpe só ao soltar continuam como opções.',

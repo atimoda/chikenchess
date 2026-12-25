@@ -5,7 +5,7 @@ import { sampleUrl } from '@/lib/music/sample-format'
 import type { ItemId } from './items'
 import { MUTE_GAIN, MUTE_TAKES } from './guitar-mute'
 
-export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
+export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -53,6 +53,22 @@ function tone(a: AudioContext, { at = 0, gain, attack = 0.002, decay }: Env, typ
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay)
   o.connect(g); g.connect(master!)
   o.start(t); o.stop(t + attack + decay + 0.05)
+}
+// a blade of light going by: two close buzzes beating together, the pitch and the brightness rising into the middle of
+// the blow and falling after it, with a little air. strong: deeper, louder and longer
+function bladeSwing(a: AudioContext, strong: boolean) {
+  const t = a.currentTime, T = strong ? 0.62 : 0.34, peak = T * 0.38, base = (strong ? 72 : 90) * (0.96 + Math.random() * 0.08)
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2.5
+  lp.frequency.setValueAtTime(380, t); lp.frequency.exponentialRampToValueAtTime(strong ? 1900 : 2400, t + peak); lp.frequency.exponentialRampToValueAtTime(260, t + T)
+  const g = a.createGain()
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(strong ? 0.17 : 0.12, t + peak); g.gain.exponentialRampToValueAtTime(0.0001, t + T)
+  lp.connect(g); g.connect(master!)
+  ;[1, 1.018, 2.01].forEach((k, i) => {
+    const o = a.createOscillator(), v = a.createGain(); o.type = i === 1 ? 'square' : 'sawtooth'; v.gain.value = i === 2 ? 0.3 : 0.6
+    o.frequency.setValueAtTime(base * k, t); o.frequency.exponentialRampToValueAtTime(base * k * 1.75, t + peak); o.frequency.exponentialRampToValueAtTime(base * k * 0.85, t + T)
+    o.connect(v); v.connect(lp); o.start(t); o.stop(t + T + 0.05)
+  })
+  hiss(a, { gain: strong ? 0.09 : 0.06, attack: peak, decay: T - peak }, 'bandpass', 600, 1500, 1.4)
 }
 // a wind instrument's Fôlego refilled: one of the recorded breaths in (public/samples/chicken-breath-v1, prepared by
 // scripts/prepare-breath-recordings.py), never the same one twice in a row, a little higher or lower each time
@@ -208,7 +224,9 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
     case 'puff': hiss(a, { gain: 0.16, attack: 0.01, decay: 0.22 }, 'bandpass', 2400, 600, 0.8); break
     // a bird's dropping lands: a small wet plop
     case 'splat': tone(a, { gain: 0.09, decay: 0.07 }, 'sine', 420, 140); hiss(a, { at: 0.01, gain: 0.07, decay: 0.06 }, 'bandpass', 900, 400, 2); break
-    case 'swing': hiss(a, { gain: 0.12, attack: 0.03, decay: 0.12 }, 'bandpass', 500, 1500, 1.2); break
+    // (a blade of light, given as its item: its hum going by)
+    case 'heavySwing': bladeSwing(a, true); break
+    case 'swing': if (item === 'lightstaff') { bladeSwing(a, false); break } hiss(a, { gain: 0.12, attack: 0.03, decay: 0.12 }, 'bandpass', 500, 1500, 1.2); break
     case 'bite': hiss(a, { gain: 0.3, decay: 0.12 }, 'bandpass', 700, 300, 1.5); tone(a, { gain: 0.2, decay: 0.15 }, 'square', 160, 90); break
     case 'button': tone(a, { gain: 0.12, decay: 0.08 }, 'square', 880); tone(a, { at: 0.08, gain: 0.12, decay: 0.12 }, 'square', 1320); break
     case 'alienDie': tone(a, { gain: 0.15, decay: 0.25 }, 'square', 900, 120); hiss(a, { gain: 0.15, decay: 0.15 }, 'highpass', 2000); break

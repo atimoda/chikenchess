@@ -141,6 +141,7 @@ export type ItemDef = {
   // the combo: the blows in a row, each with its direction and hit arc (degrees; the spin always 360), and how
   // long after a blow the next still carries it on (s)
   combo: ComboStep[]
+  heavyDrawnMode: DrawnMode // the same "Arraste do golpe", for the strong blow drawn while Atirar charges it
   heavyCombo: ComboStep[]
   heavyComboWindow: number
   comboWindow: number
@@ -475,7 +476,7 @@ const PISTOL: ItemDef = {
   scope: false, scopeTime: 0.3, scopeReach: 2, scopePan: 420, scopeView: 1.3, lensSize: 64, lensZoom: 2.5,
   muzzleX: 54, muzzleY: -7, length: 56,
   meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnMode: 'flick' as DrawnMode, drawnFlickMin: 0.08, drawnFlickMax: 0.5, drawnWeight: 1, drawnFat: 20, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
-  combo: swingCombo(110), comboWindow: COMBO_WINDOW, heavyCombo: [] as ComboStep[], heavyComboWindow: COMBO_WINDOW,
+  combo: swingCombo(110), comboWindow: COMBO_WINDOW, heavyDrawnMode: 'replay' as DrawnMode, heavyCombo: [] as ComboStep[], heavyComboWindow: COMBO_WINDOW,
   trailWidth: 24, trailColor: TRAIL_CREAM, trailTime: 0.2, trailWisps: 4, trailOpacity: 0.7,
   rebateChain: chain(['dynamics', 'staccato']), rebateSnap: 15, rebateSnapForce: 0.4, rebateSpeed: 1, rebateTok: false,
   throwDamage: 25, throwMin: 330, throwSpeed: 1100, throwCharge: 1,
@@ -603,7 +604,7 @@ const BAT: ItemDef = {
 // best item to rebate with (the note goes off faster and is pulled harder toward whoever she aims at). Its blow's
 // wedge glows; with no wood, no "tok"
 const LIGHTSTAFF: ItemDef = {
-  ...BAT, id: 'lightstaff', name: msg("Bastão Jedi"), family: msg("Esportivos"), drawnMode: 'replay',
+  ...BAT, id: 'lightstaff', name: msg("Bastão Jedi"), family: msg("Esportivos"), drawnMode: 'replay', heavyDrawnMode: 'live',
   length: 108, meleeDamage: 28, meleeRange: 70, combo: swingCombo(160, 160, 220), meleeTime: 0.14, meleePush: 460, throwDamage: 26,
   trailWidth: 34, trailColor: '#8fc4ff', trailOpacity: 0.85, trailWisps: 3, glow: '#3d8bff',
   gripX: 4, heavyDamage: 44, heavyRange: 75, heavyArc: 180, heavyTime: 0.38, heavyPush: 760, heavyTrailWidth: 44,
@@ -617,7 +618,7 @@ const PASSAGUA: ItemDef = {
   muzzleX: 0, muzzleY: 0, length: 72, meleeDamage: 0, meleeRange: 66, meleeArc: 150, combo: swingCombo(150, 150, 190),
   meleeTime: 0.22, meleePush: 0, durability: 0, throwDamage: 0, throwMin: 0, throwSpeed: 0,
   trailWidth: 16, trailColor: '#cceef0', trailTime: 0.3, trailWisps: 2, trailOpacity: 0.26,
-  gripX: 6, heavyDamage: 0, heavyRange: 70, heavyArc: 170, heavyTime: 0.45, heavyPush: 0, heavyTrailWidth: 20, heavyTrailTime: 0.35, heavyTrailWisps: 2, heavyTrailOpacity: 0.3,
+  gripX: 6, heavyDrawnMode: 'flick', heavyDamage: 0, heavyRange: 70, heavyArc: 170, heavyTime: 0.45, heavyPush: 0, heavyTrailWidth: 20, heavyTrailTime: 0.35, heavyTrailWisps: 2, heavyTrailOpacity: 0.3,
   rebateChain: [], rebateSnap: 0, rebateSnapForce: 0, rebateSpeed: 1, rebateTok: false,
 }
 
@@ -1557,6 +1558,7 @@ function applySavedItem(out: Record<ItemId, ItemDef>, id: ItemId, s: any, v: num
   if (EFFECT_LOOKS.some(c => c.value === s.effectLook)) out[id].effectLook = s.effectLook
   if (isSwingKind(s.heavyKind)) out[id].heavyKind = s.heavyKind
   if (isDrawnMode(s.drawnMode)) out[id].drawnMode = s.drawnMode
+  if (isDrawnMode(s.heavyDrawnMode)) out[id].heavyDrawnMode = s.heavyDrawnMode
   if (SPECIAL_KINDS.some(k => k.value === s.specialKind)) out[id].specialKind = s.specialKind
   { // saved before each blow had its own arc (v10): the kinds only, with the arcs of down (meleeArc), up and horizontal
     const old: Partial<Record<BlowKind, unknown>> = v >= 10 ? {} : { down: s.meleeArc, up: s.meleeArcUp, flat: s.meleeArcFlat }
@@ -1610,7 +1612,7 @@ const ITEMS_VERSION = 12
 // what the defaults file (and "Salvar no game") keeps of each item: every number and choice the Itens panel edits
 const ITEM_FILE_KEYS: (keyof ItemDef)[] = [...new Set<keyof ItemDef>([
   ...ITEM_PARAM_META.map(m => m.key), 'fireMode', 'pathShow', 'landShow', 'autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize',
-  'gliss', 'sustain', 'legato', 'softStart', 'circular', 'tonicOnly', 'slideBb', 'plunger', 'scaleMarks', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'drawnMode', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyCombo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
+  'gliss', 'sustain', 'legato', 'softStart', 'circular', 'tonicOnly', 'slideBb', 'plunger', 'scaleMarks', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'drawnMode', 'heavyDrawnMode', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyCombo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
 ])]
 /** The items a defaults file gives (the code's, with the file over them). */
 export function itemsOver(file: unknown): Record<ItemId, ItemDef> {
