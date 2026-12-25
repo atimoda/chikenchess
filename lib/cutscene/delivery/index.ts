@@ -1,9 +1,9 @@
 // "A entrega": how Pig, Chi and Ken lost what they had, and how Chi got to Dortmund armed. Nine scenes with no words: the
 // house of the "Chicken's Delivery" in the rain, the ride, the sign of the city, the street and its public, the doorbell,
 // the pistol, the eyes at the glass, Ken at the wheel, and the street where the phase begins. When things happen is in
-// ./beats.ts, for the picture, the sound (./sound.ts) and the tests alike.
+// ./beats.ts, for the picture, the sound (scripts/cutscene-sound/delivery.ts) and the tests alike.
 import { sceneStart, type Cutscene, type Scene } from '../timeline'
-import { CHASE, CRASH, LONG } from './beats'
+import { CHASE, CRASH, LONG, TRACK } from './beats'
 import { buildCab, type Cabin } from './cab'
 import { buildCity, type City } from './city'
 import { buildDoorway, type Doorway } from './doorway'
@@ -19,20 +19,11 @@ import { ride } from './scenes/ride'
 import { buildSlats, road, type Slats } from './scenes/road'
 import { town } from './scenes/town'
 import { windows } from './scenes/windows'
-import { loadDeliverySound, playDeliverySound } from './sound'
 
 export type DeliveryArt = { house: House; town: Town; city: City; slats: Slats; door: Doorway; cab: Cabin; square: Square; street: Street }
-export const DELIVERY_SCENES: readonly Scene<DeliveryArt>[] = [
-  { id: 'windows', seconds: LONG.windows, fadeIn: .6, draw: windows },
-  { id: 'ride', seconds: LONG.ride, draw: ride },
-  { id: 'town', seconds: LONG.town, draw: town },
-  { id: 'road', seconds: LONG.road, draw: road },
-  { id: 'doorbell', seconds: LONG.doorbell, draw: doorbell },
-  { id: 'pistol', seconds: LONG.pistol, draw: pistol },
-  { id: 'eyes', seconds: LONG.eyes, draw: eyes },
-  { id: 'drive', seconds: LONG.drive, draw: wheel },
-  { id: 'opening', seconds: LONG.opening, draw: opening },
-]
+const DRAW: Record<keyof typeof LONG, Scene<DeliveryArt>['draw']> = { windows, ride, town, road, doorbell, pistol, eyes, drive: wheel, opening }
+/** In the order, and with the length, that ./beats.ts gives them. */
+export const DELIVERY_SCENES: readonly Scene<DeliveryArt>[] = (Object.keys(LONG) as (keyof typeof LONG)[]).map(id => ({ id, seconds: LONG[id], fadeIn: id === 'windows' ? .6 : undefined, draw: DRAW[id] }))
 
 /** Paints every set once, with a breath between one and the next. */
 async function loadArt(k: number): Promise<DeliveryArt> {
@@ -48,6 +39,6 @@ async function loadArt(k: number): Promise<DeliveryArt> {
 
 const crash = sceneStart(DELIVERY_SCENES, 'drive') + CHASE.crash
 export const delivery: Cutscene<DeliveryArt> = {
-  id: 'delivery', scenes: DELIVERY_SCENES, loadArt, loadSound: loadDeliverySound, playSound: playDeliverySound,
+  id: 'delivery', scenes: DELIVERY_SCENES, loadArt, sound: TRACK,
   opens: [crash + CRASH.opens, crash + CRASH.settles], encore: (g, seconds, art, lens) => arrival(g, CRASH.ends + seconds, art, lens), brood: BROOD,
 }

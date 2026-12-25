@@ -20,6 +20,8 @@ export type LastPicture = {
 /** The way to the game's camera (s), and the dissolve: when it starts and how long it takes. A playground that never comes
  * does not keep the screen: `LONGEST`. */
 const GLIDE = .5, FADE_AT = .2, FADE = .7, LONGEST = 15
+/** Its sound stays longer than its picture (s): the game begins under it. A player who already moves hears less of it. */
+const LINGERS = 6, HURRIES = 1.5
 let up: { patioId: string; lift: (fast: boolean) => void } | null = null
 let brood: { patioId: string; chicks: readonly Newborn[] } | null = null, standing: string | null = null
 
@@ -47,7 +49,7 @@ export const curtain = {
         fading = true
         const long = rushed ? FADE / 2 : FADE
         cloth.style.pointerEvents = 'none'; cloth.style.transition = `opacity ${long}s ease-in-out`; cloth.style.opacity = '0'
-        hush(long)
+        hush(rushed ? HURRIES : LINGERS)
         setTimeout(() => { cloth.remove(); if (up === mine) up = null; cancelAnimationFrame(frame) }, long * 1000 + 60)
       }
       frame = requestAnimationFrame(tick)

@@ -2,6 +2,9 @@
 // While the waltz plays a scene lasts whole bars of it (3/4 at 156 beats a minute), so that every cut falls on a downbeat.
 export const BAR = 180 / 156
 
+/** Its sound (scripts/cutscene-sound/delivery.ts writes it). */
+export const TRACK = '/samples/cutscene-delivery-v2/a-entrega.mp3'
+/** The scenes, in their order, and how long each one is. */
 export const LONG = { windows: 16 * BAR, ride: 10 * BAR, town: 6 * BAR, road: 10 * BAR, doorbell: 13 * BAR, pistol: 8 * BAR, eyes: 11 * BAR, drive: 16 * BAR, opening: 7.5 * BAR } as const
 /** 1. The stable, the coop and the warm room, in one go along the front of the house. */
 export const WINDOWS = { hen: .3, first: .6, second: 1.05, clock: 1.5, pours: 2.7, full: 4.5, kernel: 5.35, growls: 6.05, puddle: 9.55, shakes: 10.15, bursts: 17.5, flash: 16.35, thunder: 16.7, rings: 17.3 } as const

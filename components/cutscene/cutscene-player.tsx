@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react"
 import { Play, SkipForward } from "lucide-react"
 import { curtain } from "@/lib/cutscene/curtain"
 import { drawCutscene, fitAt, fitted, openAt } from "@/lib/cutscene/picture"
+import { loadSoundtrack, soundtrackPlayer } from "@/lib/cutscene/soundtrack"
 import { STAGE, cutsceneSeconds, type Cutscene } from "@/lib/cutscene/timeline"
 import styles from "./cutscene-player.module.css"
 
@@ -20,6 +21,8 @@ function finest() {
 /** A device that cannot keep up gets a smaller canvas, never a slower story: after `SLOW` frames in a row that took
  * longer than `LATE` ms on average. */
 const SLOW = 24, LATE = 30, SMALLEST = .5
+/** How long its sound takes to go (s): skipped, and told to the end. */
+const CUT = .25, LEAVES = 2.5
 
 export function CutscenePlayer<Art>({ story, from = 0, into, skipLabel, playLabel, onEnd }: { story: Cutscene<Art>; from?: number; into?: string; skipLabel: string; playLabel: string; onEnd: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null), end = useRef(onEnd), over = useRef<() => void>(() => {}), allow = useRef<() => void>(() => {})
@@ -32,23 +35,21 @@ export function CutscenePlayer<Art>({ story, from = 0, into, skipLabel, playLabe
     let scale = finest()
     const size = () => { el.width = Math.round(STAGE.w * scale); el.height = Math.round(STAGE.h * scale) }
     size()
-    const ctx = new AudioContext(), out = ctx.createGain(), length = cutsceneSeconds(story.scenes)
-    out.connect(ctx.destination)
+    const ctx = new AudioContext(), player = soundtrackPlayer(ctx), length = cutsceneSeconds(story.scenes)
     let frame = 0, gone = false, done = false, ready: Art | null = null
-    const quiet = (seconds: number) => { out.gain.setTargetAtTime(0, ctx.currentTime, seconds / 4); setTimeout(() => void ctx.close().catch(() => {}), seconds * 1000 + 250) }
     // (skipped, it goes straight to its last picture)
     const finish = (skipped = true) => {
       if (done) return
       done = true; cancelAnimationFrame(frame)
-      if (skipped || !into) quiet(.25)
+      if (skipped || !into) player.leave(skipped ? CUT : LEAVES)
       if (into) {
         const art = ready, { encore, brood } = story
-        curtain.hang({ patioId: into, brood: art && encore ? brood : undefined, hush: skipped ? () => {} : quiet, picture: art && encore ? { canvas: el, scale, draw: (g, seconds, lens) => encore(g, seconds, art, lens) } : undefined })
+        curtain.hang({ patioId: into, brood: art && encore ? brood : undefined, hush: skipped ? () => {} : player.leave, picture: art && encore ? { canvas: el, scale, draw: (g, seconds, lens) => encore(g, seconds, art, lens) } : undefined })
       }
       end.current()
     }
     over.current = finish
-    void Promise.all([story.loadArt(scale), story.loadSound(ctx)]).then(async ([art, sound]) => {
+    void Promise.all([story.loadArt(scale), loadSoundtrack(ctx, story.sound)]).then(async ([art, sound]) => {
       if (gone || done) return
       ready = art
       if (ctx.state !== "running") {
@@ -64,7 +65,7 @@ export function CutscenePlayer<Art>({ story, from = 0, into, skipLabel, playLabe
       }
       // (`start` is a little ahead, for the first sounds to be on time)
       const start = ctx.currentTime + .12
-      story.playSound(ctx, out, sound, start, from)
+      if (sound) player.play(sound, start, from)
       let last = performance.now(), late = 0, many = 0, open = 0
       const tick = () => {
         if (gone || done) return
@@ -86,7 +87,7 @@ export function CutscenePlayer<Art>({ story, from = 0, into, skipLabel, playLabe
     }).catch(() => finish())
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish() } }
     addEventListener("keydown", key, true)
-    return () => { gone = true; cancelAnimationFrame(frame); removeEventListener("keydown", key, true); if (!done) quiet(.25) }
+    return () => { gone = true; cancelAnimationFrame(frame); removeEventListener("keydown", key, true); if (!done) player.leave(CUT) }
   }, [story, from, into])
 
   useEffect(() => {

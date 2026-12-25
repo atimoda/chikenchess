@@ -5,6 +5,10 @@
 /** The stage every scene is drawn on, whatever the screen's size. */
 export const STAGE = { w: 1600, h: 900 } as const
 
+/** Where the story starts in its sound's file: after a silence, `lead`, with a click in it, at `mark` (s). Decoders put a
+ * silence of their own before an MP3, each as much as it likes: the click says how much (./soundtrack.ts). */
+export const SOUND = { lead: .1, mark: .02 } as const
+
 export type Ctx = CanvasRenderingContext2D
 export type Scene<Art> = {
   id: string
@@ -19,9 +23,8 @@ export type Cutscene<Art> = {
   scenes: readonly Scene<Art>[]
   /** draws its art once; `scale`: canvas pixels per stage unit */
   loadArt: (scale: number) => Promise<Art>
-  loadSound: (ctx: BaseAudioContext) => Promise<AudioBuffer[]>
-  /** writes every sound of the story on the audio clock, from the instant `at` (the story's second `from`) */
-  playSound: (ctx: BaseAudioContext, out: AudioNode, buffers: AudioBuffer[], at: number, from: number) => void
+  /** its sound, in one file (./soundtrack.ts) */
+  sound: string
   /** from which second to which the picture grows from the stage's proportion to the whole window */
   opens?: readonly [from: number, to: number]
   /** the last scene, `seconds` after the end: it goes on until the playground it ends in is open behind it (./curtain.ts) */
