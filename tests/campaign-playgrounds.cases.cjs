@@ -42,3 +42,27 @@ test('Paris 1913: swords to duel with, and the players hurt each other', () => {
   const ids = new Set(lines.map(x => x.id))
   for (const x of lines) for (const to of [x.to, ...x.choices.map(c => c.to)]) assert.ok(to === 'next' || to === 'end' || ids.has(to), to)
 })
+
+test('Dortmund 1966: a pistol on the street, the baton on the opera\'s stage, and no name written over it', () => {
+  const l = EXAMPLE_PATIOS.find(e => e.id === pg.cityPlayground('dortmund-1966')).layout()
+  const opera = l.elements.find(e => e.kind === 'opera'), rack = l.elements.find(e => e.kind === 'rack' && e.params.item === 'baton')
+  assert.equal(l.elements.filter(e => e.kind === 'loose' && e.params.item === 'pistol').length, 1)
+  assert.equal(rack.params.hideName, true)
+  // what falls there lands on the stage
+  const floor = layout.layoutFloorBelow(l.elements, rack.x + rack.w / 2, rack.y)
+  assert.equal(floor, opera.y + opera.h - 84)
+  assert.equal(l.elements.find(e => e.kind === 'entry').x < 1500, true, 'she is born by the tractor')
+})
+
+test('a phase\'s cutscene plays before its playground, once per browser', () => {
+  const phases = loadTs('lib/cutscene/phases.ts'), id = pg.cityPlayground('dortmund-1966'), kept = new Map()
+  const before = globalThis.window
+  globalThis.window = { localStorage: { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } }
+  try {
+    assert.equal(typeof phases.pendingCutscene(id), 'function')
+    assert.equal(phases.pendingCutscene(pg.cityPlayground('paris-1913')), null)
+    phases.markCutsceneSeen(id)
+    assert.equal(phases.pendingCutscene(id), null)
+  } finally { globalThis.window = before }
+  for (const patio of Object.keys(phases.PHASE_CUTSCENES)) assert.ok(pg.isPlaygroundPatio(patio))
+})

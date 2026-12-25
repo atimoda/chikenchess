@@ -13,7 +13,8 @@ Desde 25/12 (v2.40.0). Histórias curtas que abrem as fases, contadas só por fi
 
 103 s, oito cenas: três janelas, a carona, a estrada, a campainha, a pistola, os olhos, Ken dirige, o jogo começa. O roteiro e a história ficam no documento de lore do projeto.
 
-- **Página:** `/cutscene` mostra um botão de tocar (o navegador só libera som depois de um clique) e volta a ele no fim. Ela ainda não abre antes da fase nem no popup da cidade.
+- **Página:** `/cutscene` mostra um botão de tocar (o navegador só libera som depois de um clique) e volta a ele no fim. Serve para rever.
+- **Antes da fase:** o botão Playground do popup de Dortmund toca a cutscene e depois abre o Pátio, só na primeira vez em cada navegador (`lib/cutscene/phases.ts`, `components/cutscene/phase-opening.tsx`). A tela fica preta enquanto ela carrega e enquanto o Pátio abre.
 - **Música:** a valsa de Dortmund em quatro naipes, com som de rádio distante. Na estrada, madeiras, metais, violinos e cordas se calam um por vez, até sobrar o motor. Com Ken na direção, o refrão volta rápido e desafinado e é cortado pela batida.
 - **Ruídos:** chuva, motor, campainha, passos, metal e vapor são feitos na hora, sem arquivos.
 

@@ -134,7 +134,7 @@ export function createLayoutSync(combat: Combat) {
         r.x = inside ? cx : AWAY; r.y = bottom; r.room = room
         r.respawnDelay = rackRespawnDelay(item, el.params.respawnDelay)
         r.refillLimit = rackRefillLimit(el.params.refillLimit)
-        r.showTable = !!el.params.showTable
+        r.showTable = !!el.params.showTable; r.hideName = el.params.hideName
         // a Gaiola's limit here: the next ones come with it, and the one waiting takes it now
         r.cageSouls = capOf(el); setCageLimit(activePickup(r.pickupId), el.params.cageSouls); setPiks(activePickup(r.pickupId), el)
         continue

@@ -52,7 +52,8 @@
 | Pátio: Baú (chave/merecimento, raridade) e Chave | [chests.md](docs/mechanics/patio/chests.md) |
 | Pátio: Quadro de lousa, Texto, fantasma e Training room | [training.md](docs/mechanics/patio/training.md) |
 | Pátio: Mesa de chickenchess (fila, bot/2p, online, Chave de ouro) | [chess-table.md](docs/mechanics/patio/chess-table.md) |
-| Pátio: playgrounds de campanha (botão no popup da cidade, Paris 1913) | [campaign-playgrounds.md](docs/mechanics/patio/campaign-playgrounds.md) |
+| Pátio: playgrounds de campanha (botão no popup da cidade, Paris 1913, Dortmund 1966) | [campaign-playgrounds.md](docs/mechanics/patio/campaign-playgrounds.md) |
+| Pátio: Casa de ópera (concerto, plateia, placar) | [opera.md](docs/mechanics/patio/opera.md) |
 | Cutscenes da campanha (tocador, pular, “A entrega”) | [cutscenes.md](docs/mechanics/cutscenes.md) |
 | Pátio: Arquipélago das Almas (exemplo de faixas e fios) | [arquipelago.md](docs/mechanics/patio/arquipelago.md) |
 | Pátio: Avenida das Almas (exemplo de Caça às Almas) | [avenida.md](docs/mechanics/patio/avenida.md) |

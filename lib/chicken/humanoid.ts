@@ -44,7 +44,8 @@ const lenK = (sk: HumanSkel) => sk.thigh / 50
 // ---------- what a person is made of ----------
 // cap: the hat's color (bone, chapeu, gorro); tie: a hair tie, a hat's band or a beanie's cuff
 export type HumanHair = { style: 'curto' | 'rabo' | 'coques' | 'bone' | 'careca' | 'black' | 'longo' | 'moicano' | 'chapeu' | 'gorro'; color: string; tie?: string; cap?: string; messy?: boolean }
-export type HumanTop = { color: string; hem: number; wt: number; wb: number; pattern?: 'grid' | 'stripes' | 'dots'; pat?: string; band?: string; torn?: boolean }
+// shirt, tie: an open coat over a shirt, with a bow tie; fur: a stole around the shoulders
+export type HumanTop = { color: string; hem: number; wt: number; wb: number; pattern?: 'grid' | 'stripes' | 'dots'; pat?: string; band?: string; torn?: boolean; shirt?: string; tie?: string; fur?: string }
 export type HumanLegs = { type: 'full' | 'shorts' | 'bare'; color?: string; shoes: string; torn?: boolean }
 // what one Vestiário part brings (ChickenArtVariant.human): comb: the hair or hat; face: the skin and the face;
 // torso: the skeleton, the tunic and the bearing (a zombie's); wing: the sleeves and hands; legs: legs and shoes
@@ -385,6 +386,9 @@ function torsoArt(sk: HumanSkel, v: HumanSpec) {
   if (t.band) pat += `<rect x="-60" y="${t.hem - 8}" width="120" height="8" fill="${t.band}"/>`
   // torn: a stain and a hole showing the skin
   if (t.torn) pat += `<ellipse cx="8" cy="${r2(-T * 0.45)}" rx="9" ry="6" fill="${shade(t.color, 0.25)}"/><path d="M-14 ${r2(-T * 0.75)} l8 10 l-9 4 Z" fill="${v.skin}"/>`
+  if (t.shirt) pat += `<path d="M-7 ${-T} L 15 ${-T} L 9 ${r2(-T * 0.32)} Q 5 ${r2(-T * 0.22)} 2 ${r2(-T * 0.32)} Z" fill="${t.shirt}"/><path d="M-7 ${-T} L 2 ${r2(-T * 0.32)} M15 ${-T} L 9 ${r2(-T * 0.32)}" stroke="${shade(t.color, 0.35)}" stroke-width="2.4" fill="none"/>`
+  if (t.tie) pat += `<path d="M5 ${r2(-T + 7)} l-8 -4 v8 Z M5 ${r2(-T + 7)} l8 -4 v8 Z" fill="${t.tie}"/>`
+  if (t.fur) pat += `<path d="M-60 ${-T - 4} H 60 V ${r2(-T + 13)} q -6 8 -12 0 q -6 9 -12 1 q -6 9 -12 1 q -6 9 -12 1 q -6 8 -12 0 q -6 8 -12 0 q -6 8 -12 0 q -6 6 -12 0 Z" fill="${t.fur}"/>`
   if (!pat) return `<path d="${d}" fill="${t.color}"/>`
   const id = `hum-t${hash(d + pat)}`
   return `<path d="${d}" fill="${t.color}"/><clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${pat}</g>`
@@ -468,6 +472,11 @@ export function humanIdle(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, t: number):
   const k = lenK(HUMAN_SKEL[v.skel]), br = Math.sin(t * 2.2)
   if (v.zombiePose) return { rootLift: 0, hipDx: 0, hipDrop: 6 * k, lean: ZPOSE.lean + br, head: ZPOSE.head, footF: foot(2 * k), footB: foot(-16 * k), armF: { a: ZPOSE.armF.a + br * 3, b: 8 }, armB: { a: ZPOSE.armB.a - br * 3, b: 16 } }
   return { rootLift: 0, hipDx: 0, hipDrop: br * 0.6, lean: 0, head: 0, footF: foot(2 * k), footB: foot(-9 * k), armF: { a: -9 - br, b: 16 }, armB: { a: 12 + br, b: 12 } }
+}
+/** Sitting on a seat, turned to where they look (t: seconds). */
+export function humanSit(v: Pick<HumanSpec, 'skel'>, t: number): HumanPose {
+  const sk = HUMAN_SKEL[v.skel], k = lenK(sk), br = Math.sin(t * 1.8)
+  return { rootLift: 0, hipDx: -14 * k, hipDrop: sk.hip * 0.47, lean: -4 + br * 0.8, head: 2, footF: foot(34 * k), footB: foot(26 * k), armF: { a: 26 + br, b: 52 }, armB: { a: 30 - br, b: 46 } }
 }
 // The cyclic movements, as the numbers a cycle is built from (lengths for the adult). stride: how far a foot travels
 // on the ground; duty: the share of the cycle it stays there; lift, liftSkew, swingIn: how the foot rises and comes
@@ -623,7 +632,7 @@ const PEOPLE: Person[] = [
 ]
 // a zombie is the same person: the same clothes faded and torn, greenish skin, the bearing fallen
 const ROT = '#7d8468'
-const rot = (c: string) => mix(c, ROT, 0.5)
+export const rot = (c: string) => mix(c, ROT, 0.5)
 const zombieOf = (p: Person): Person => ({
   ...p, id: `${p.id}-zumbi`,
   hair: zHair(p.hair), top: zTop(p.top), legs: zLegs(p.legs),
@@ -677,9 +686,10 @@ const LEGS: { id: string; label: string; zlabel: string; legs: HumanLegs }[] = [
   { id: 'bermuda-vermelha', label: msg('Bermuda vermelha e tênis'), zlabel: msg('Bermuda vermelha e tênis zumbi'), legs: { type: 'shorts', color: C.red, shoes: C.navy } },
   { id: 'botas', label: msg('Pernas de fora e botas'), zlabel: msg('Pernas de fora e botas zumbi'), legs: { type: 'bare', shoes: '#3a2a22' } },
 ]
-const zHair = (h: HumanHair): HumanHair => ({ ...h, color: mix(h.color, '#4a4f3c', 0.45), messy: true, ...(h.tie ? { tie: rot(h.tie) } : {}), ...(h.cap ? { cap: rot(h.cap) } : {}) })
-const zTop = (t: HumanTop): HumanTop => ({ ...t, color: rot(t.color), torn: true, ...(t.pat ? { pat: rot(t.pat) } : {}), ...(t.band ? { band: rot(t.band) } : {}) })
-const zLegs = (l: HumanLegs): HumanLegs => ({ ...l, shoes: rot(l.shoes), torn: true, ...(l.color ? { color: rot(l.color) } : {}) })
+/** The same hair, clothes and legs on a zombie: faded, torn, messy. */
+export const zHair = (h: HumanHair): HumanHair => ({ ...h, color: mix(h.color, '#4a4f3c', 0.45), messy: true, ...(h.tie ? { tie: rot(h.tie) } : {}), ...(h.cap ? { cap: rot(h.cap) } : {}) })
+export const zTop = (t: HumanTop): HumanTop => ({ ...t, color: rot(t.color), torn: true, ...(t.pat ? { pat: rot(t.pat) } : {}), ...(t.band ? { band: rot(t.band) } : {}) })
+export const zLegs = (l: HumanLegs): HumanLegs => ({ ...l, shoes: rot(l.shoes), torn: true, ...(l.color ? { color: rot(l.color) } : {}) })
 export type HumanSlot = 'comb' | 'face' | 'torso' | 'wing' | 'legs'
 export type HumanPartEntry = { id: string; slot: HumanSlot; zombie: boolean; child?: boolean; variant: ChickenArtVariant }
 /** The parts that belong to no breed, with the id each has in its slot of the Vestiário's catalogue. */

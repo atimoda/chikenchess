@@ -39,7 +39,7 @@ import { EnemyEffects } from './enemy-effects'
 import { type FoeChange, glideMirror, isSharedTarget, netIdFor, type NetHit, type NetShot } from './net-world'
 import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type NetGive, type NetSoulWho, type NetTake, type SoulMirror } from './net-souls'
 import { hordeBody, type HordeBody } from '../chicken/humanoid-horde'
-import { ALIEN_DEATH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
+import { ALIEN_DEATH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombieBody, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
 import { resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { chorusField, createGroove, type ChorusField, type GrooveGain, type GrooveRules } from './groove'
 import { createButtonChain, type ButtonNeed, type Progress } from './button-chain'
@@ -302,6 +302,13 @@ export type Mission = Progress & { on: boolean; shown: number; pop: number }
 export type Gated = { need?: ButtonNeed; held?: boolean; mission?: Mission }
 const MISSION_POP = 0.45
 export type TargetKind = 'dummy' | 'alien' | 'zombie' | 'button' | 'undead'
+/** What a Casa de ópera (lib/pigchicken/opera.ts) decides about its own zombies; null or false: the usual. */
+export type ZombieRules = {
+  prey: (t: Target) => { x: number; y: number } | 'stay' | null
+  bite: (t: Target, at: { x: number; y: number }) => boolean // true: it was not a player
+  cured: (t: Target) => boolean // true: the person stays with it
+  beside: (t: Target) => number | null // whom a note on the beat also reaches
+}
 export type Target = Gated & {
   id: number; kind: TargetKind; home: number; x: number; y: number; w: number; h: number; hp: number; maxHp: number; flash: number; wobble: number; vx: number; deadT: number
   face: number; state: string; animT: number; label?: string; data?: unknown
@@ -598,7 +605,7 @@ export function createCombat() {
   let clock = 0, skyFlash = 0
   // y: the floor the rack stands on (a platform's top), or the ground when unset; room: the house it stands in (its
   // items lie in there)
-  const racks: { x: number; item: ItemId; t: number; label: string; y?: number; respawnDelay: number; pickupId?: number; spawnX?: number; spawnY?: number; cageSouls?: number; refillLimit?: number; showTable?: boolean; given: number; room?: string }[] = []
+  const racks: { x: number; item: ItemId; t: number; label: string; y?: number; respawnDelay: number; pickupId?: number; spawnX?: number; spawnY?: number; cageSouls?: number; refillLimit?: number; showTable?: boolean; hideName?: boolean; given: number; room?: string }[] = []
   // the Baús of the layout (the layout sync adds, moves and removes them) and the one each local player is next to
   const chests: Chest[] = []
   const chestNear = new Map<string, ChestNear>()
@@ -2068,7 +2075,7 @@ export function createCombat() {
       playNotes(deathNotes(deathSoundsFor(t.data).musical, chord, music.secondsPerBeat()).map(o => (o.voice === 'bird' ? { ...o, voice: type.voice } : o)), type.voice)
       burst(t.x, top, 16, color, 200, 4)
     } else {
-      critters.push({ kind: 'person', x: t.x, y: t.y, vx: away * rand(230, 290) + (t.blast?.vx ?? 0), vy: t.blast?.vy ?? 0, t: 0, color: '#ff6b9a', face: away, groundY: t.y, look: hordeBody(t.data, t.id) })
+      if (!zombieRules?.cured(t)) critters.push({ kind: 'person', x: t.x, y: t.y, vx: away * rand(230, 290) + (t.blast?.vx ?? 0), vy: t.blast?.vy ?? 0, t: 0, color: '#ff6b9a', face: away, groundY: t.y, look: hordeBody(t.data, t.id) })
       conv.people++
       chord.concat(chord[0] + 12).forEach((m, i) => out.note('keys', m, i * 0.08, 0.25, 0.6))
       texts.push({ x: t.x, y: top - 40, text: '♥', life: 1.2, color: '#ff6b9a', size: 26 })
@@ -4349,7 +4356,11 @@ export function createCombat() {
       if (hit) {
         const note: NoteInfo = { midi: n.midi, color: n.color, sym: '♪', wave: 0, phase: 0, voice: 'bells' }
         // (a full harmony turns it into a bird)
+        // (sent back on the beat, in a Casa de ópera it also reaches the zombie beside)
+        const beside = hit.kind === 'zombie' && n.grade && n.grade !== 'fora' ? zombieRules?.beside(hit) ?? null : null
         harmonize(hit, forceOf(n), Math.sign(n.vx) * 120, n.x, n.y, note, 0.3, 'rebate')
+        const other = beside === null ? undefined : targets.find(t => t.id === beside)
+        if (other) harmonize(other, forceOf(n), 0, other.x, other.y - other.h * 0.6, note, 0.3, 'rebate')
         noteShots.splice(i, 1); continue
       }
       if (n.t > REBATE_LIFE) noteShots.splice(i, 1)
@@ -4948,6 +4959,9 @@ export function createCombat() {
     freed.push({ soul, owner, x, y, face: brain.vx >= 0 ? 1 : -1, t: 0, brain, params, roam: newSoulRoam(params), poopIn: poopWait(act.poopEvery, Math.random, true), recallIn: null, away: null, act, clock: newActClock(act), job: null, acts: 0, warned: null, bird: entry.bird, sang: -Infinity })
   }
 
+  // the zombies of a Casa de ópera (lib/pigchicken/opera.ts): what each goes after, whom it bites, what becomes of the
+  // person it was and the notes that reach it. Every answer is for its own zombies only (null, false: the usual)
+  let zombieRules: ZombieRules | null = null
   const env = (groundY: number, playerX: number, playerY: number, bounds?: { l: number; r: number }): EnemyEnv => ({
     playerX, playerY, groundY, viewL: bounds?.l ?? view.l, viewR: bounds?.r ?? view.r,
     // online: the other browsers' chickens count too (the nearest one is chased)
@@ -4956,7 +4970,9 @@ export function createCombat() {
       for (const b of netBodies) { const d = Math.hypot(b.x - x, b.y - y); if (d < dist) { dist = d; best = b } }
       return best
     } : undefined,
+    prey: zombieRules ? t => zombieRules!.prey(t) : undefined,
     onBite: (t, at) => {
+      if (at && zombieRules?.bite(t, at)) { sound('bite', null); return }
       const px = at?.x ?? playerX, py = at?.y ?? playerY
       // (a parry stops the teeth)
       if (px === playerX && py === playerY && parriesFrom('p1', t.x, t.y - t.h * 0.6)) return
@@ -4979,11 +4995,22 @@ export function createCombat() {
     setHurt(fn: ((amount: number, fromX: number) => void) | null) { hurtSelf = fn },
     // Configurações do Pátio → Dano entre jogadores
     setPvp(on: boolean) { pvp = on },
+    setZombieRules(rules: ZombieRules | null) { zombieRules = rules },
+    /** A zombie of a known body at a place (its id). */
+    spawnZombieBody: (x: number, y: number, body: HordeBody, face: number) => spawnZombieBody(targets, x, y, body, face),
+    /** An enemy leaves the world without dying. */
+    dropTarget(id: number, withPuff = false) {
+      const i = targets.findIndex(t => t.id === id)
+      if (i < 0) return
+      if (withPuff) cloud(targets[i].x, targets[i].y - targets[i].h / 2)
+      targets.splice(i, 1)
+    },
     /** who does not hurt whom, nor hunts whose souls: two players here, and a player here with another browser's */
     setAllies(local: (a: string, b: string) => boolean, net: (local: string, pid: number) => boolean = () => false) { allied = local; alliedNet = net },
     /** The Filhotes the notes can reach: each note that does fills a share of its music bar. */
     setBabies(list: { by?: string; box: BlastBox; fill: () => void }[]) { babies = list },
     /** Whether the local player `id` is a Filhote (what it can carry and do). */
+    isBaby: (id: string) => isBaby(id),
     setBaby(id: string, on: boolean) { if (on) babyHere.add(id); else babyHere.delete(id) },
     /** Which of the Filhote's limits are on (Personagem → Filhote). */
     setBabyRules(rules: Partial<BabyRules>) { babyRules = { ...BABY_RULES, ...rules } },
@@ -5186,6 +5213,8 @@ export function createCombat() {
     setInventoryLimit(n: number) { limit = clampInventoryLimit(n) },
     get current() { return cur },
     get held() { return held() },
+    /** What a local player has in hand. */
+    holding: (id: string): ItemId | null => (id === active ? held() : loadouts.get(id)?.inv[loadouts.get(id)!.cur])?.item ?? null,
     get reloading() { return reloadShown(def()) },
     // 1..0: the reticle's shake after Atirar was pressed while reloading (it fades out)
     get fireDeny() { return fireDeny / FIRE_DENY },

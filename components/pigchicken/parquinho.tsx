@@ -147,6 +147,8 @@ import { createEntity, entitySource, isEntityLabel, type Entity, type EntitySoun
 import { PIKS_REWARD } from "@/lib/pigchicken/piks"
 import { VIGIA } from "@/lib/pigchicken/entity-vigia"
 import { drawEntities } from "@/components/pigchicken/draw/entity"
+import { drawOperas } from "@/components/pigchicken/draw/opera"
+import { createOperaPlay } from "./opera-play"
 import { drawEggs } from "@/components/pigchicken/draw/weather"
 import { createWeatherPlay } from "@/components/pigchicken/weather-play"
 import { callWeather } from "@/lib/pigchicken/weather-live"
@@ -1103,6 +1105,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const weather = createWeatherPlay(combat)
     // realistic fireworks engine + Lançadores de fogos placed in the layout
     const fireworks = createFireworkSystem()
+    const operaPlay = createOperaPlay(combat, fireworks)
     fireworks.setQuality(graphicsQuality())
     type LiveLauncher = { id: string; x: number; y: number; w: number; h: number; params: FireworkLauncherParams; firedUntil: number }
     const fireworkLaunchers: LiveLauncher[] = []
@@ -1260,7 +1263,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const groundScreen = st.height - groundHRef.current
       const sidePad = Math.min(edgePadRef.current, viewW * 0.35)
       const topPad = Math.min(edgePadRef.current, Math.max(LIMIT_BORDER, groundScreen * 0.4))
-      const flyerCam = playgroundPlay.camera("p1")
+      const flyerCam = playgroundPlay.camera("p1") ?? operaPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad)
       {
         const kFlyer = 1 - Math.exp(-dt / Math.max(0.1, flyerCam?.smooth ?? 1.2))
         flyerZoom += ((flyerCam?.zoomMult ?? 1) - flyerZoom) * kFlyer
@@ -1296,6 +1299,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         setGoldNests(shown.filter(el => el.kind === "goldbird").map(el => ({ id: el.id, ...goldNest(el), params: el.params.goldBird ?? defaultGoldBird() })))
         // the Tratores com caçamba (tractor-store.ts)
         setTractors(shown.filter(el => el.kind === "tractor").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.tractor ?? defaultTractor() })))
+        operaPlay.set(shown)
         // the Parquinho toys (playground-store.ts)
         setPlaygroundElements({
           swings: shown.filter(el => el.kind === "swing").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.swing ?? defaultSwing() })),
@@ -2616,6 +2620,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           },
         })
       }
+      operaPlay.step(dt, [...bodies].map(([id, b]) => ({ id, ...b, up: !combat.isBaby(id) })), noteEvents, mixGain("effects"))
       entitySounds.splice(0).forEach(e => playEntitySound(e, mixGain("effects")))
       templeSounds.splice(0).forEach(e => playTempleSound(e, mixGain("effects")))
       const tp = temple.state.phase
@@ -2813,6 +2818,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const own = viewer ? glowAt.get(viewer) : undefined, glowFrom = own ? [own] : glowFromAll
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
+        drawOperas(ctx, operaPlay.operas.values(), camX, view, glowFrom, now / 1000)
         drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes)
         for (const ghost of ghosts?.armed() ?? []) {
           if (viewer && !houseRoomsStore.inRoom(viewer, ghost.room)) continue
@@ -3291,6 +3297,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     raf = requestGameFrame(frame)
     return () => {
       offDex()
+      operaPlay.stop()
       weather.stop()
       entityWeather.forEach((_, label) => callWeather(label, null))
       changeSplit([])

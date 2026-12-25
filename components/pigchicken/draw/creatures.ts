@@ -12,7 +12,7 @@ import { BIRDS, UNDEAD_EYE, birdColors, type BirdType } from "@/lib/pigchicken/b
 import { robotDamage, type EnemyEffects } from "@/lib/pigchicken/enemy-effects"
 import { damageRobot, drawPool } from "./enemy-effects"
 import { undeadSize, type UndeadState } from "@/lib/pigchicken/undead"
-import { HORDE_SCALE, hordeBody, hordeHeadX, hordePerson, hordePersonFrame, hordeZombie, hordeZombieFrame, type HordeState } from "@/lib/chicken/humanoid-horde"
+import { HORDE_SCALE, hordeBody, hordeHeadX, hordeKey, hordePerson, hordePersonFrame, hordeZombie, hordeZombieFrame, type HordeState } from "@/lib/chicken/humanoid-horde"
 import { type Ctx } from "./shared"
 import { drawHumanFigure, warmHumanFigure } from "./human-figure"
 import { pixelSprite, stampPixels } from "./pixel-sprite"
@@ -142,7 +142,7 @@ export function drawPerson(ctx: Ctx, c: Combat["critters"][number], x: number) {
   const body = c.look ?? hordeBody(null), v = hordePerson(body)
   if (!v) return
   const f = hordePersonFrame(v, c.t, c.vx, c.y < c.groundY - 0.5 ? c.vy : null)
-  drawHumanFigure(ctx, `p${body.look}${body.child ? "c" : ""}`, v, f.pose, f.face, x, c.y, c.face, HORDE_SCALE)
+  drawHumanFigure(ctx, hordeKey(body, false), v, f.pose, f.face, x, c.y, c.face, HORDE_SCALE)
 }
 
 // the harmony bar (instruments fill it; full converts)
@@ -218,7 +218,7 @@ function hordeNow(g: Combat["targets"][number]) {
   const body = hordeBody(g.data, g.id), v = hordeZombie(body)
   if (!v) return null
   const state = (HORDE_STATES.includes(g.state) ? g.state : "walk") as HordeState
-  return { id: `z${body.look}${body.child ? "c" : ""}`, v, frame: hordeZombieFrame(v, state, g.animT, (g.data as { speed?: number } | undefined)?.speed ?? 60, ZOMBIE_TIMES) }
+  return { id: hordeKey(body, true), v, frame: hordeZombieFrame(v, state, g.animT, (g.data as { speed?: number } | undefined)?.speed ?? 60, ZOMBIE_TIMES) }
 }
 // the faces it shows: painted when it first appears, so none arrives late in the middle of a bite
 const HORDE_FACES = [{}, { mood: "angry" as const }, { mood: "angry" as const, talk: 1 }, { mood: "shocked" as const }, { mood: "shocked" as const, blink: 1 }]

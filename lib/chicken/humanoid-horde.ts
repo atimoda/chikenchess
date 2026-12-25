@@ -5,8 +5,8 @@
 import { SCALE_BASE } from './params'
 import { HUMAN_FACTORS } from './species'
 import {
-  HUMAN_GAITS, HUMAN_PARTS, HUMAN_SKEL, HUMAN_SLOTS, humanBlend, humanGait, humanGaitDistance, humanIdle, humanLeap, humanRandom, humanSolve, humanSpec, randomHumanLook,
-  type HumanFace, type HumanGait, type HumanPart, type HumanPose, type HumanSlot, type HumanSpec,
+  HUMAN_GAITS, HUMAN_PARTS, HUMAN_SKEL, HUMAN_SLOTS, humanBlend, humanGait, humanGaitDistance, humanIdle, humanLeap, humanRandom, humanSit, humanSolve, humanSpec, randomHumanLook, rot, zHair, zLegs, zTop,
+  type HumanFace, type HumanGait, type HumanHair, type HumanLegs, type HumanPart, type HumanPose, type HumanSlot, type HumanSpec, type HumanTop,
 } from './humanoid'
 
 /** Rig units to the Pátio's pixels: the size a person played from the Vestiário has there. */
@@ -18,14 +18,18 @@ export const HORDE_CHILD_SPEED = 0.7
 // the steps of a horde are longer than the Vestiário's zombie walk: they cross the Pátio faster without hurrying
 const HORDE_STRIDE = 1.35
 
-export type HordeBody = { look: number; child: boolean }
+// wear: dressed for somewhere (the night at the opera; its conductor), instead of with the Vestiário's parts
+export const HORDE_WEAR = ['gala', 'maestro'] as const
+export type HordeWear = (typeof HORDE_WEAR)[number]
+export type HordeBody = { look: number; child: boolean; wear?: HordeWear }
 /**
  * Who a zombie is, from what its data carries: its seed and whether it is a child. One that carries no seed (made by
  * an older version of a lobby's owner) is an adult drawn from its id, the same in every browser.
  */
 export function hordeBody(data: unknown, id = 0): HordeBody {
-  const d = data as { look?: unknown; child?: unknown } | null | undefined
-  return d && typeof d.look === 'number' && Number.isFinite(d.look) ? { look: d.look >>> 0, child: d.child === true } : { look: Math.imul(id | 0, 2654435761) >>> 0, child: false }
+  const d = data as { look?: unknown; child?: unknown; wear?: unknown } | null | undefined
+  const wear = HORDE_WEAR.find(w => w === d?.wear)
+  return d && typeof d.look === 'number' && Number.isFinite(d.look) ? { look: d.look >>> 0, child: d.child === true, ...(wear ? { wear } : {}) } : { look: Math.imul(id | 0, 2654435761) >>> 0, child: false }
 }
 /** A new zombie's body (rand: 0 to 1). */
 export function rollHordeBody(rand: () => number = Math.random): HordeBody {
@@ -49,11 +53,46 @@ function cached(key: string, make: () => HumanSpec | null) {
   }
   return v
 }
+// ---------- dressed for the opera, 1966 ----------
+const BLACK = '#23242e', WHITE = '#f4efe4'
+const COATS: HumanTop[] = [
+  { color: BLACK, hem: 24, wt: 42, wb: 50, shirt: WHITE, tie: WHITE },
+  { color: BLACK, hem: 10, wt: 43, wb: 50, shirt: WHITE, tie: '#16161c' },
+  { color: '#2c3350', hem: 10, wt: 42, wb: 50, shirt: WHITE, tie: '#16161c' },
+  { color: '#5b2230', hem: 10, wt: 42, wb: 50, shirt: WHITE, tie: '#16161c' },
+]
+const GOWNS: HumanTop[] = [
+  { color: '#b3263c', hem: 78, wt: 34, wb: 74 }, { color: '#1f6f63', hem: 78, wt: 34, wb: 78, fur: '#efe6d6' },
+  { color: '#e2b04a', hem: 40, wt: 34, wb: 72, band: '#fff1c9' }, { color: '#6d4a9c', hem: 78, wt: 34, wb: 76 },
+  { color: '#f0e9df', hem: 78, wt: 34, wb: 74, fur: '#6b4a36' }, { color: '#e58aa5', hem: 34, wt: 36, wb: 66, pattern: 'dots', pat: '#fbe3ea' },
+]
+const HIS: HumanHair[] = [{ style: 'curto', color: '#2b1c14' }, { style: 'curto', color: '#8a8f98' }, { style: 'careca', color: '#2a1d1a' }, { style: 'curto', color: '#b98338' }]
+const HERS: HumanHair[] = [{ style: 'coques', color: '#4a2a18', tie: '#e2b04a' }, { style: 'longo', color: '#2b1c14' }, { style: 'coques', color: '#ecc558', tie: '#f4efe4' }, { style: 'rabo', color: '#c4622a', tie: '#b3263c' }, { style: 'coques', color: '#b9bcc4', tie: '#6d4a9c' }]
+function galaSpec(b: HordeBody, zombie: boolean): HumanSpec | null {
+  const base = specOf(randomHumanLook(humanRandom(b.look), { zombie, child: b.child }))
+  if (!base) return null
+  const rand = humanRandom(b.look ^ 0x6a1a), pick = <T,>(l: readonly T[]) => l[Math.min(l.length - 1, Math.floor(rand() * l.length))]
+  const lead = b.wear === 'maestro', his = lead || rand() < 0.5, k = b.child ? 0.62 : 1
+  const cut = his ? (lead ? COATS[0] : pick(COATS)) : pick(GOWNS)
+  const top: HumanTop = { ...cut, hem: Math.round(cut.hem * k), wt: b.child ? 32 : cut.wt, wb: Math.round(cut.wb * (b.child ? 0.8 : 1)) }
+  const hair: HumanHair = lead ? { style: 'longo', color: '#d9dbe0' } : pick(his ? HIS : HERS)
+  const legs: HumanLegs = his ? { type: 'full', color: cut.color, shoes: '#15151a' } : { type: 'bare', shoes: cut.color }
+  return {
+    ...base, top: zombie ? zTop(top) : top, hair: zombie ? zHair(hair) : hair, legs: zombie ? zLegs(legs) : legs,
+    // his sleeves to the wrist; her long gloves are the sleeve
+    sleeve: 1, sleeveColor: his ? (zombie ? rot(cut.color) : cut.color) : zombie ? rot(WHITE) : WHITE,
+  }
+}
+const keyOf = (b: HordeBody) => `${b.look}${b.child ? 'c' : ''}${b.wear ?? ''}`
+/** What tells one of them from the others in the images kept (components/pigchicken/draw/human-figure.ts). */
+export const hordeKey = (b: HordeBody, zombie: boolean) => `${zombie ? 'z' : 'p'}${keyOf(b)}`
+
 /** The zombie a seed draws. */
-export const hordeZombie = (b: HordeBody) => cached(`z${b.look}${b.child ? 'c' : ''}`, () => specOf(hordeLook(b)))
+export const hordeZombie = (b: HordeBody) => cached(hordeKey(b, true), () => b.wear ? galaSpec(b, true) : specOf(hordeLook(b)))
 /** The person that zombie was: the same parts, alive (what it becomes when the music turns it). */
 export function hordePerson(b: HordeBody) {
-  return cached(`p${b.look}${b.child ? 'c' : ''}`, () => {
+  return cached(hordeKey(b, false), () => {
+    if (b.wear) return galaSpec(b, false)
     const look = hordeLook(b)
     for (const s of HUMAN_SLOTS) look[s] = look[s].replace(/-zumbi$/, '')
     return specOf(look)
@@ -120,4 +159,36 @@ export function hordePersonFrame(v: HumanSpec, t: number, speed: number, air: nu
 /** Where its head is from its feet (px, x towards where it faces): the skeleton of a shocked one follows it. */
 export function hordeHeadX(v: HumanSpec, pose: HumanPose) {
   return humanSolve(HUMAN_SKEL[v.skel], pose).head[0] * HORDE_SCALE
+}
+
+// ---------- the audience of the Casa de ópera (lib/pigchicken/opera.ts) ----------
+export type GuestLook = 'cured' | 'seek' | 'seated' | 'grabbed' | 'stand' | 'dance' | 'maestro' | 'flee' | 'bow'
+/** The person a zombie turned into, in the hall (t: seconds in what they are doing; beat: the waltz's, in thirds of a bar). */
+export function guestFrame(v: HumanSpec, state: GuestLook, t: number, beat: number, speed = 0): HordeFrame {
+  const sk = HUMAN_SKEL[v.skel], k = sk.thigh / 50, B = humanIdle(v, t), blink = t % 3.7 < 0.12 ? 1 : 0
+  if (state === 'seated') return { pose: humanSit(v, t), face: { mood: t < 1.2 ? 'happy' : 'neutral', blink } }
+  if (state === 'grabbed') {
+    const w = Math.sin(t * 17) * 9
+    return { pose: { ...B, lean: -12 + w * 0.3, head: -14, armF: { a: 142 + w, b: 24 }, armB: { a: 156 - w, b: 18 } }, face: { mood: 'scared', talk: 1 } }
+  }
+  if (state === 'cured') {
+    // comes round: looks at the hands, then puts the clothes straight
+    const look: HumanPose = { ...B, head: 26, lean: 5, armF: { a: 40, b: 78 }, armB: { a: 46, b: 70 } }, neat: HumanPose = { ...B, lean: -3, armF: { a: 18, b: 118 }, armB: { a: 24, b: 112 } }
+    return { pose: keyed([[0, humanBlend(B, look, 0.4)], [0.3, look], [0.6, look], [0.85, neat], [1.3, B]], t), face: { mood: t < 0.6 ? 'shocked' : 'happy' } }
+  }
+  if (state === 'stand') {
+    // on their feet, clapping on the beat
+    const c = Math.abs(Math.sin(beat * Math.PI)), hop = Math.max(0, Math.sin(beat * Math.PI * 2)) * 2 * k
+    return { pose: { ...B, hipDrop: hop, armF: { a: 58, b: 60 + c * 26 }, armB: { a: 70, b: 48 + c * 26 } }, face: { mood: 'happy', talk: 0.6 } }
+  }
+  if (state === 'dance') {
+    const s = Math.sin(beat * Math.PI * 2 / 3), up = Math.max(0, Math.sin(beat * Math.PI)) * 3 * k
+    return { pose: { ...B, rootLift: 0, hipDrop: 5 * k - up, hipDx: s * 6 * k, lean: s * 5, head: -4, footF: { x: 8 * k + s * 9 * k, y: Math.max(0, s) * 7 * k, pitch: 0 }, footB: { x: -9 * k + s * 6 * k, y: Math.max(0, -s) * 7 * k, pitch: 0 }, armF: { a: 84, b: 12 }, armB: { a: 104, b: 8 } }, face: { mood: 'happy' } }
+  }
+  if (state === 'bow') {
+    const down: HumanPose = { ...B, lean: 62, head: 20, hipDx: -12 * k, armF: { a: 30, b: 92 }, armB: { a: -34, b: 6 } }
+    return { pose: keyed([[0, B], [0.7, down], [1.9, down], [2.6, B]], t % 4.4), face: { mood: 'happy' } }
+  }
+  const run = state === 'flee', step = humanGaitDistance(run ? 'run' : 'walk', sk) * HORDE_SCALE
+  return { pose: humanGait(run ? 'run' : 'walk', (((t * speed) / step) % 1 + 1) % 1, v), face: { mood: run ? 'scared' : 'happy' } }
 }

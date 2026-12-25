@@ -23,6 +23,8 @@ import { CustomTreeArt, CustomTreeStyles } from "./tree-art"
 import { SceneryWindStyles } from "./scenery-wind-bend"
 import { LanesArt, ZoneArt } from "./sound-zone-art"
 import { IslandStyles, SurfaceArt } from "./surface-art"
+import { OperaArt } from "./opera-art"
+import { operaStageOutline } from "@/lib/pigchicken/opera"
 import { WindmillArt, WindmillStyles } from "./windmill-art"
 import { defaultWindmill, windmillColliders } from "@/lib/pigchicken/windmill"
 import { LighthouseArt, LighthouseBeamSvg, LighthouseStyles } from "./lighthouse-art"
@@ -51,6 +53,7 @@ export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed
   if (el.kind === "dome") return placed && el.id ? <PlacedDomeArt el={{ id: el.id, params: el.params }} /> : <DomeArt dome={el.params.dome ?? defaultDome()} id={el.id} />
   if (el.kind === "house") return placed && el.id ? <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} /> : <HouseArt house={el.params.house ?? normalizeHouse(null)} />
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
+  if (el.kind === "opera") return <OperaArt />
   if (el.kind === "windmill") return <WindmillArt windmill={el.params.windmill ?? defaultWindmill()} />
   if (el.kind === "lighthouse") return <LighthouseArt lighthouse={el.params.lighthouse ?? defaultLighthouse()} showBeam={withBeam} />
   if (el.kind === "streetlamp") return <StreetLampArt lamp={el.params.streetlamp ?? defaultStreetLamp()} w={el.w} h={el.h} glow={withBeam} />
@@ -331,6 +334,12 @@ function MonkeyBarsCollider({ el, depth }: { el: LayoutElement; depth: number })
   </>
 }
 
+// Casa de ópera: the steps and the stage
+function OperaCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const outline = useMemo(() => operaStageOutline().map(([x, y]): [number, number] => [el.x + x, el.y + y]), [el.x, el.y])
+  return <ShapeCollider id={`${el.id}:stage`} outline={outline} hard depth={depth} />
+}
+
 // Catavento solar (opt-in collider): walkable walkway/ledges/nacelle/hub crown + climbable tapered tower flanks
 function WindmillCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   const { floorLines, wallLines } = useMemo(() => {
@@ -443,6 +452,7 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         if (el.kind === "starflyer") return <StarFlyerCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "ferriswheel") return <FerrisCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "rollercoaster") return <CoasterCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "opera") return el.hidden ? null : <OperaCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "windmill") {
           if (!el.params.windmill?.collider) return null
           return <WindmillCollider key={el.id} el={el} depth={depth} />

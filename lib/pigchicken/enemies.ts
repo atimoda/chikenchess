@@ -2,7 +2,7 @@
 // from the screen's sides. They live in the combat's target list (so every weapon hits them); this moves them.
 import { msg } from '../i18n'
 import type { Target } from './combat'
-import { HORDE_CHILD_SPEED, hordeSize, rollHordeBody } from '../chicken/humanoid-horde'
+import { HORDE_CHILD_SPEED, hordeSize, rollHordeBody, type HordeBody, type HordeWear } from '../chicken/humanoid-horde'
 
 // Original pixel aliens: a one-eyed jelly with two tentacle frames. '#' body, 'w' eye, 'o' pupil.
 export const ALIEN_FRAMES = [
@@ -72,7 +72,7 @@ export type EnemyData =
     free?: { x: number; y: number; vx: number; vy: number; on: boolean }
   }
   // look, child: who it is, the person its number draws (lib/chicken/humanoid-horde.ts)
-  | { kind: 'zombie'; speed: number; bit: boolean; look: number; child?: boolean }
+  | { kind: 'zombie'; speed: number; bit: boolean; look: number; child?: boolean; wear?: HordeWear }
   // the temple's aliens (lib/pigchicken/temple.ts moves them; here they only blink and die)
   | { kind: 'temple'; species: string; color: string }
 
@@ -81,6 +81,8 @@ export type EnemyEnv = {
   playerX: number; playerY: number; groundY: number; viewL: number; viewR: number
   nearest?: (x: number, y: number) => { x: number; y: number }
   onBite: (t: Target, at?: { x: number; y: number }) => void
+  // what a zombie of a Casa de ópera goes after instead: a place, or 'stay' where it is (lib/pigchicken/opera.ts)
+  prey?: (t: Target) => { x: number; y: number } | 'stay' | null
   // the zombies' wandering draws from here (tests pass a fixed sequence); Math.random by default
   rand?: () => number
 }
@@ -141,12 +143,18 @@ export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPa
 
 // A new zombie: a person drawn from the Vestiário's zombie parts by a number of its own (the lobby shares the number,
 // so every browser draws the same zombie), adult or child (smaller and slower).
-function newZombie(x: number, groundY: number, home: number, face: number): Target {
-  const body = rollHordeBody(), speed = (55 + Math.random() * 30) * (body.child ? HORDE_CHILD_SPEED : 1)
+function newZombie(x: number, groundY: number, home: number, face: number, body: HordeBody = rollHordeBody()): Target {
+  const speed = (55 + Math.random() * 30) * (body.child ? HORDE_CHILD_SPEED : 1)
   return {
     id: nextId++, kind: 'zombie', home, x, y: groundY, ...hordeSize(body.child), hp: 60, maxHp: 60, flash: 0, wobble: 0, vx: 0, deadT: 0,
-    face, state: 'walk', animT: Math.random(), data: { kind: 'zombie', speed, bit: false, look: body.look, ...(body.child ? { child: true } : {}) },
+    face, state: 'walk', animT: Math.random(), data: { kind: 'zombie', speed, bit: false, look: body.look, ...(body.child ? { child: true } : {}), ...(body.wear ? { wear: body.wear } : {}) },
   }
+}
+/** A zombie of a known body at a place; its id. */
+export function spawnZombieBody(targets: Target[], x: number, y: number, body: HordeBody, face: number) {
+  const t = newZombie(x, y, x, face, body)
+  targets.push(t)
+  return t.id
 }
 export function spawnZombies(targets: Target[], env: EnemyEnv, count: number) {
   for (let i = 0; i < count; i++) {
@@ -236,7 +244,13 @@ export function stepEnemy(t: Target, dt: number, env: EnemyEnv): boolean {
   t.x += t.vx * dt; t.vx *= Math.pow(0.02, dt)
   // held still by a note (the violin keeps it still while it plays)
   if ((t.stun ?? 0) > 0) return true
-  const her = env.nearest ? env.nearest(t.x, t.y) : { x: env.playerX, y: env.playerY }
+  const prey = env.prey?.(t) ?? null
+  if (prey === 'stay') {
+    if (t.state === 'hurt' && t.animT <= ZOMBIE_TIMES.hurt) return true
+    if (t.state !== 'idle') { t.state = 'idle'; t.animT = 0 }
+    return true
+  }
+  const her = prey ?? (env.nearest ? env.nearest(t.x, t.y) : { x: env.playerX, y: env.playerY })
   const dx = her.x - t.x
   if (t.state === 'hurt') { if (t.animT > ZOMBIE_TIMES.hurt) { t.state = 'walk'; t.animT = 0 } return true }
   if (t.state === 'attack') {
