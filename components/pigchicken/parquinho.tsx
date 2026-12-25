@@ -1638,7 +1638,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the Zona where each chicken stands: its gravity and the x-ray look (zone-physics.ts); the online players'
       // chickens ask the same zones (setLiveZones)
       setLiveZones(playZones)
-      const zoneFxOf = (o: ChickenEngine) => { const os = o.getMotionState(); const fx = zoneEffectsAt(playZones, os.x + camX, os.y - camY - 60 * os.scale); o.setZoneEffects(weather.zapped(o) ? { ...fx, xray: true } : fx) }
+      const zoneFxOf = (o: ChickenEngine) => { const os = o.getMotionState(); const fx = zoneEffectsAt(playZones, os.x + camX, os.y - camY - 60 * os.scale); const held = combat.stopTime; o.setZoneEffects({ ...fx, ...(held < 1 ? { time: (fx.time ?? 1) * held } : {}), ...(weather.zapped(o) ? { xray: true } : {}) }) }
       zoneFxOf(engine); others.forEach(zoneFxOf)
 
       // ---------- aim ----------
@@ -2036,17 +2036,21 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the players' shots, blows and throws hurt each other in this Pátio (Configurações do Pátio)
       combat.setPvp(matchPlay.pvp(pvpRef.current))
       // each class's hit-area (lib/chicken/body-frame.ts, edited in the Vestiário)
-      const { frames, enemyVisuals } = getChickenConfig()
-      combat.enemyEffects.settings = enemyVisuals
+      const { frames, enemyVisuals, headGear } = getChickenConfig()
+      combat.enemyEffects.settings = enemyVisuals; combat.headgear.settings = headGear
       combat.setBlastActors([engine, ...Array.from(extras?.current?.values() ?? []), ...Array.from(chicks?.current?.values() ?? [])].map(eng => {
         const st = eng.getMotionState(), x = st.x + camX, y = st.y - camY
-        return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage), head: () => { const h = eng.getHead(); return h && { x: h.x + camX, y: h.y - camY, r: h.r } } }
+        return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage), head: () => { const h = eng.getHead(); return h && { x: h.x + camX, y: h.y - camY, r: h.r } }, face: st.face, hp: eng.getHp, gear: eng.getHeadGear, setWear: eng.setHeadWear, snap: eng.snapHead }
       }))
       // the weather, before the shots move: the wind on everyone, the lightning, what the rain does
       weather.step(dt, {
         // (the Quadros de lousa's ghosts are left alone: they repeat a lesson)
         bodies: [engine, ...others].filter(eng => !ghosts?.engines().includes(eng)).map(eng => { const id = playerOf.get(eng) ?? null; return { eng, id, room: id === null ? null : houseRoomsStore.roomOf(id) } }),
         camX, camY, boxes, groundY: G, worldW, view: { l: camX, r: camX + viewW }, follower: net.follower,
+      })
+      combat.setNetHead((pid, slot) => {
+        const r = [...remotePlayers?.current.values() ?? []].find(o => o.pid === pid && o.slot === slot), h = r?.seen ? r.engine.getHead() : null
+        return h && { x: h.x + camX, y: h.y - camY, r: h.r }
       })
       const noteRemoteBoxes: { l: number; r: number; t: number; b: number }[] = []
       if (combat.noteShots.length) remotePlayers?.current.forEach(r => {

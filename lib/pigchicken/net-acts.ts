@@ -8,6 +8,8 @@ import type { PeckPose } from './peck'
 import { peckPose } from './peck'
 import { SWING_MOVES, holdSwing, swingHitAt, swingLife, pathEnd, type Swing, type SwingKind, type SwingPath } from './swing'
 import type { ItemId } from './items'
+import { cleanMarks, NO_WEAR, type GearMarks, type GearWear } from '../chicken/gear-wear'
+import { gearArt } from './headgear'
 
 // pk: a Bicada let go (angle, pull, reach, its time); pp: its wind-up while Atirar is held (sent again every batch)
 // sw: a Golpe that starts (its pose and air: angle, arc, wing's reach, reach, time, 1 for the bare wing, direction,
@@ -28,8 +30,11 @@ export type NetAct =
   // thrown and away (fl), reloading (rl), the quiver empty (am: 0), the Boomerangs in her wings (ih) and the back one
   // (bk), a parry of the Espada de esgrima (pr: how far it is); sh: her wing stays where her drawn blow ended (Golpe a cada flick, still held)
   | { k: 'hp'; s: number; tc?: number; ta?: number; fc?: number; hc?: number; ei?: ItemId; ec?: number; fl?: number; rl?: number; am?: number; ih?: number; bk?: number; sh?: number; pr?: number }
+  // hh: a shot on her head (d: the way it went; 0: only a reminder) and what is left of her hat and glasses (h, g:
+  // gear-wear.ts). When one was knocked off: which (o), from where (x, y), its size and the side it faced (z, f)
+  | { k: 'hh'; s: number; d: number; h: GearMarks; g: GearMarks; o?: string; x?: number; y?: number; z?: number; f?: number }
 
-export const ACT_KINDS = ['pk', 'pp', 'sw', 'vb', 'hp'] as const
+export const ACT_KINDS = ['pk', 'pp', 'sw', 'vb', 'hp', 'hh'] as const
 export const isActKind = (k: unknown) => (ACT_KINDS as readonly unknown[]).includes(k)
 // a drawn blow's move travels with at most this many points
 const PATH_MAX = 48
@@ -126,6 +131,10 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
     if (num(a.ih)) hp.ih = cap(Math.round(a.ih), 0, 14)
     return hp
   }
+  if (a.k === 'hh') {
+    const off = typeof a.o === 'string' && a.o.length < 60 && all('x', 'y') && gearArt(a.o) ? { o: a.o, x: a.x as number, y: a.y as number, z: num(a.z) ? cap(a.z, 0.05, 80) : 0.5, f: num(a.f) && a.f < 0 ? -1 : 1 } : {}
+    return { k: 'hh', s, d: num(a.d) ? Math.sign(a.d) : 0, h: cleanMarks(a.h), g: cleanMarks(a.g), ...off }
+  }
   if (a.k === 'vb' && typeof a.i === 'string' && a.i in items && all('x1', 'y1', 'x2', 'y2', 'm') && typeof a.c === 'string' && COLOR.test(a.c)) {
     // (never longer than a beam can go)
     const dx = (a.x2 as number) - (a.x1 as number), dy = (a.y2 as number) - (a.y1 as number), d = Math.hypot(dx, dy), k = d > 6000 ? 6000 / d : 1
@@ -150,11 +159,18 @@ type Live = {
 
 export function createNetActStore() {
   const live = new Map<string, Live>()
+  // what is left of what each one wears on her head, and her last headshot
+  const heads = new Map<string, { wear: GearWear; snap: { at: number; dir: number } | null }>()
   const entry = (key: string) => { let l = live.get(key); if (!l) { l = {}; live.set(key, l) } return l }
   return {
     /** acts that came from the browser `pid` (already cleaned), at `now` (ms) */
     receive(pid: number, list: readonly NetAct[], now: number) {
       for (const a of list) {
+        if (a.k === 'hh') {
+          const key = `${pid}:${a.s}`
+          heads.set(key, { wear: { hat: a.h, glasses: a.g }, snap: a.d ? { at: now, dir: a.d } : heads.get(key)?.snap ?? null })
+          continue
+        }
         const l = entry(`${pid}:${a.s}`)
         if (a.k === 'pk') { l.peck = { a: a.a, p: a.p, r: a.r, tm: a.tm, at: now }; delete l.prep; delete l.swing }
         else if (a.k === 'pp') { if (!l.peck) l.prep = { a: a.a, p: a.p, r: a.r, until: now + ACT_HOLD_MS } }
@@ -201,6 +217,8 @@ export function createNetActStore() {
       if (!l.peck && !l.prep && !l.swing && !bowing && !l.origin && !hold) live.delete(key)
       return { peck, swing, bowing, hold }
     },
+    /** her hat and glasses now, and her last headshot (at: when it came) */
+    head(pid: number, slot: number) { return heads.get(`${pid}:${slot}`) ?? { wear: NO_WEAR, snap: null } },
     setOrigin(pid: number, slot: number, origin: { x: number; y: number } | null) {
       const key = `${pid}:${slot}`
       if (origin) entry(key).origin = origin
@@ -213,8 +231,8 @@ export function createNetActStore() {
       return out
     },
     /** a browser that left takes its chickens' acts with it */
-    keep(pids: ReadonlySet<number>) { for (const key of [...live.keys()]) if (!pids.has(Number(key.split(':')[0]))) live.delete(key) },
-    clear() { live.clear() },
+    keep(pids: ReadonlySet<number>) { for (const key of [...live.keys()]) if (!pids.has(Number(key.split(':')[0]))) live.delete(key); for (const key of [...heads.keys()]) if (!pids.has(Number(key.split(':')[0]))) heads.delete(key) },
+    clear() { live.clear(); heads.clear() },
     get size() { return live.size },
   }
 }

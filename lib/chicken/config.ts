@@ -9,6 +9,7 @@ import { LOOK_ART, type ChickenLook } from './look-art'
 import { CHICKEN_CLUCKS, CHICKEN_PARAMS, SCALE_BASE, type ChickenParams } from './params'
 import { defaultClasses, normalizeClasses, type ClassesTuning } from './species'
 import { normalizeEnemyVisuals, type EnemyVisuals } from './enemy-visuals'
+import { normalizeHeadGear, type HeadGearSettings } from './head-gear'
 import { defaultLookUps, normalizeLookUps, type LookUps } from './look-up'
 import { compactFrames, defaultFrames, normalizeFrames, type BodyFrames } from './body-frame'
 import { applyChanges, type SaveChange } from '../admin/save-diff'
@@ -20,13 +21,13 @@ import { announceGameDefault } from '../game-defaults'
 // classes: Pig's and Ken's factors over these params (species.ts), edited in the same panel; frames: each class's
 // hit-area and health bar (body-frame.ts), edited in the Vestiário; humanoid: the people's skeletons, gaits and faces
 // (humanoid.ts); lookUp: head rotation by class. Enemy visuals are shared by all classes. These are edited in Vestiário → Boneco.
-export type ChickenConfig = { params: ChickenParams; look: ChickenLook; classes: ClassesTuning; frames: BodyFrames; lookUp: LookUps; humanoid: HumanTuning; enemyVisuals: EnemyVisuals }
+export type ChickenConfig = { params: ChickenParams; look: ChickenLook; classes: ClassesTuning; frames: BodyFrames; lookUp: LookUps; humanoid: HumanTuning; enemyVisuals: EnemyVisuals; headGear: HeadGearSettings }
 export type SavedChickenConfig = { config: ChickenConfig; revision: number; updatedAt: string | null }
 
 const CACHE = 'chickenchess:chicken-config:v1'
 const REFRESH_AFTER_MS = 60_000
 
-export const defaultChickenConfig = (): ChickenConfig => ({ params: { ...CHICKEN_PARAMS }, look: LOOK_ART.breedLook('caipira'), classes: defaultClasses(), frames: defaultFrames(), lookUp: defaultLookUps(), humanoid: defaultHumanTuning(), enemyVisuals: normalizeEnemyVisuals() })
+export const defaultChickenConfig = (): ChickenConfig => ({ params: { ...CHICKEN_PARAMS }, look: LOOK_ART.breedLook('caipira'), classes: defaultClasses(), frames: defaultFrames(), lookUp: defaultLookUps(), humanoid: defaultHumanTuning(), enemyVisuals: normalizeEnemyVisuals(), headGear: normalizeHeadGear() })
 
 const SFX_VALUES = new Set(['', 'all', ...Object.keys(CHICKEN_CLUCKS)])
 
@@ -55,7 +56,7 @@ export function partialChickenConfig(seen: unknown, chosen: readonly SaveChange[
 
 export function normalizeChickenConfig(raw: unknown): ChickenConfig {
   const out = defaultChickenConfig()
-  const src = (raw && typeof raw === 'object' ? raw : {}) as { params?: Record<string, unknown>; look?: Record<string, unknown>; classes?: unknown; frames?: unknown; lookUp?: unknown; humanoid?: unknown; enemyVisuals?: unknown }
+  const src = (raw && typeof raw === 'object' ? raw : {}) as { params?: Record<string, unknown>; look?: Record<string, unknown>; classes?: unknown; frames?: unknown; lookUp?: unknown; humanoid?: unknown; enemyVisuals?: unknown; headGear?: unknown }
   const params = src.params && typeof src.params === 'object' ? src.params : {}
   const target = out.params as Record<string, unknown>
   if (params.backpedal === undefined) out.params.backpedal = storedBackpedal() ?? legacyBackpedal() ?? out.params.backpedal
@@ -79,6 +80,7 @@ export function normalizeChickenConfig(raw: unknown): ChickenConfig {
   out.lookUp = normalizeLookUps(src.lookUp)
   out.humanoid = normalizeHumanTuning(src.humanoid)
   out.enemyVisuals = normalizeEnemyVisuals(src.enemyVisuals)
+  out.headGear = normalizeHeadGear(src.headGear)
   const look = src.look && typeof src.look === 'object' ? src.look : {}
   Object.assign(out.look, accessoriesOf(look))
   for (const { id: slot } of LOOK_ART.SLOTS) {

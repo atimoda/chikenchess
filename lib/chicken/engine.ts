@@ -12,13 +12,14 @@
 import { requestGameFrame, cancelGameFrame } from '../game-frame'
 import type { PeckPose } from '../pigchicken/peck'
 import { LUNGE_SLIDE } from '../pigchicken/fencing'
-import { dressArt } from './accessories'
+import { dressArt, gearSize, lookWithWear, wornAccessory } from './accessories'
+import { NO_WEAR, type GearWear } from './gear-wear'
 import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
 import { speciesParams, type BirdSpecies } from './species'
 import { roleParams, type RoleShares } from './roles'
 import { variantClass } from './beast-art'
 import { armMarkup, type ArmsSpec } from './arm-rig'
-import { HUMAN_SKEL, humanBlend, humanCueStep, humanCues, humanExpression, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanHeight, humanIdle, humanJumpPose, humanLeapPose, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, humanTalk, humanTuningRev, HUMAN_FEEL, type HumanCueClock, type HumanJoints, type HumanMood, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
+import { HUMAN_SKEL, bareHair, humanBlend, humanCueStep, humanCues, humanExpression, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanHeight, humanIdle, humanJumpPose, humanLeapPose, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, humanTalk, humanTuningRev, HUMAN_FEEL, type HumanCueClock, type HumanJoints, type HumanMood, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
 import { CHICKEN_CLUCKS, CHICKEN_PARAMS, CHICKEN_PX_PARAMS, CHICKEN_VOICES, SCALE_BASE, chickenClucks, type ChickenParams } from './params'
 import { getChickenConfig, subscribeChickenConfig, type ChickenConfig } from './config'
 import { lookUpPivot, turnUp } from './look-up'
@@ -184,6 +185,14 @@ export type ChickenEngine = {
   rigPoint: (point: 'hand' | 'mouth' | 'neck') => { x: number; y: number }
   /** Her head as drawn now: a circle, where a hit is a headshot (null while it cannot be measured). */
   getHead: () => { x: number; y: number; r: number } | null
+  /** what she has left of her life */
+  getHp: () => number
+  /** what she wears on her head by her look (even what was knocked off it): names of lib/pigchicken/headgear.ts and sizes (px per unit of their art) */
+  getHeadGear: () => { hat: { id: string; k: number } | null; glasses: { id: string; k: number } | null }
+  /** the shots her hat and glasses have taken (-1: no longer on her head) */
+  setHeadWear: (wear: GearWear) => void
+  /** a shot on the head snaps it the way it goes (-1: to the left, 1: to the right) */
+  snapHead: (dir: number) => void
   // A push (px/s), e.g. recoil, only in the air by default. Blast=true also launches
   // her off the floor/wall and keeps its sideways impulse until landing.
   // `damage`: what the blow that pushes her does (a blast, a dropping). Grabbed on a wall or a ceiling, she holds on
@@ -479,11 +488,14 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const legDx = { F: 0, B: 0 }
   // her voice: the breed of her beak, if that breed has clucks of its own (params.ts CHICKEN_VOICES)
   let voice = ''
+  let headWear: GearWear = NO_WEAR
   function paintLook(look: ChickenLook) {
     voice = look.beak
-    const A = ownArt?.playerChick ? dressArt(ownArt, look, true) : ownArt ?? LOOK_ART.resolve(look)
+    look = ownArt ? look : lookWithWear(look, headWear)
+    const A = ownArt?.playerChick ? dressArt(ownArt, look, true) : ownArt ?? LOOK_ART.resolve(look, headWear)
     // a person's body: none of the chicken's parts is drawn (the parts a person has not, a beak, a tail, are another's)
     const person = humanSpec(A), wasHuman = !!human
+    if (person && !ownArt && headWear.hat && !person.outfit?.hat) person.hair = headWear.hat < 0 ? bareHair(person.hair) : { ...person.hair, capMarks: headWear.hat }
     human = person
     const set = (name: string, html: string | undefined) => { part(name).innerHTML = person ? '' : html ?? '' }
     set('artComb', A.comb.svg); set('artFace', A.face.svg); set('artBeak', A.beak.svg); set('artWattle', A.wattle.svg); set('artOver', A.comb.over)
@@ -2506,6 +2518,14 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       render()
     }
   }
+  // a headshot: the head goes with the shot at once and swings back
+  const SNAP = 0.45
+  let snapT = SNAP, snapTo = 0, snapped: HumanPose | null = null
+  function snapAngle() {
+    if (snapT >= SNAP) return 0
+    const up = Math.min(1, snapT / 0.035)
+    return snapTo * up * Math.exp(-6.5 * snapT) * Math.cos(9 * snapT) * (1 - snapT / SNAP)
+  }
   function startTurn() { if (R.clingTurnTime > 0) { turn.t = 0; turn.x = vis.x; turn.y = vis.y; turn.a = vis.a } }
   function render() {
     clearDrawnShift()
@@ -2528,21 +2548,25 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     }
     el.root.setAttribute('transform', `translate(${vx.toFixed(1)} ${vy.toFixed(1)}) rotate(${va.toFixed(1)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`)
     el.body.setAttribute('transform', `translate(${pose.sway.toFixed(2)} ${(pose.bob + pose.sink + R.legBend - 2).toFixed(2)}) ${rot('body', pose.body)} translate(0 -62) scale(${pose.puff.toFixed(3)}) translate(0 62)`)
-    el.neck.setAttribute('transform', rot('neck', pose.neck))
+    if (snapT < SNAP) snapT += frameDt
+    const snap = snapAngle()
+    el.neck.setAttribute('transform', rot('neck', pose.neck + snap * 0.45))
     el.artNeck.removeAttribute('transform')
     if (upAngle && !human && !peckNow) {
       const pivot = lookUpPivot(frameClassOf(species ?? lookSpecies), lookUpSetting())
-      el.head.setAttribute('transform', `rotate(${-upAngle} ${pivot[0]} ${pivot[1]}) ${rot('head', pose.head)}`)
+      el.head.setAttribute('transform', `rotate(${-upAngle} ${pivot[0]} ${pivot[1]}) ${rot('head', pose.head + snap)}`)
       // Keep the base of the neck planted and its tip connected to the turning head.
       const [x, y] = turnUp(PIV.head, pivot, upAngle), [bx, by] = PIV.neck
       const a = Math.atan2(y - by, x - bx) * DEG
       const len = Math.hypot(x - bx, y - by) / Math.hypot(PIV.head[0] - bx, PIV.head[1] - by)
       el.artNeck.setAttribute('transform', `translate(${bx} ${by}) rotate(${a}) scale(${len} 1) rotate(73.5) translate(${-bx} ${-by})`)
-    } else el.head.setAttribute('transform', rot('head', pose.head))
+    } else el.head.setAttribute('transform', rot('head', pose.head + snap))
     // a person: the chicken's body (undrawn) rides on her near shoulder and its head on her mouth, so a held item and
     // an instrument at the mouth sit where they should
     if (human) {
-      const J = hum.J = humanSolve(HUMAN_SKEL[human.skel], hum.pose ?? humanIdle(human, 0))
+      const at = hum.pose ?? humanIdle(human, 0)
+      snapped = snap ? { ...at, head: at.head + snap, lean: at.lean + snap * 0.3 } : null
+      const J = hum.J = humanSolve(HUMAN_SKEL[human.skel], snapped ?? at)
       const tx = J.shoulderF[0] - PIV.wing[0], ty = J.shoulderF[1] - PIV.wing[1]
       hum.shift = [tx, ty]
       el.body.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)})`)
@@ -2840,7 +2864,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // The person on screen: her joints in this frame's pose, each hand going to its point (the chicken's body frame;
   // null: the arm is the movement's own), and only what changed set on her pieces
   function humanRender(toF: [number, number] | null, toB: [number, number] | null) {
-    const v = human!, sk = HUMAN_SKEL[v.skel], base = hum.pose ?? humanIdle(v, 0), J0 = hum.J ?? humanSolve(sk, base)
+    const v = human!, sk = HUMAN_SKEL[v.skel], base = snapped ?? hum.pose ?? humanIdle(v, 0), J0 = hum.J ?? humanSolve(sk, base)
     const k = Math.min(1, frameDt * 14)
     hum.hold += ((toF ? 1 : 0) - hum.hold) * k; hum.holdB += ((toB ? 1 : 0) - hum.holdB) * k
     const [tx, ty] = hum.shift
@@ -3211,6 +3235,21 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const p = new DOMPoint(c.x, c.y).matrixTransform(m)
       return { x: p.x, y: p.y, r: c.r * R.scale }
     },
+    getHp: () => hp,
+    getHeadGear() {
+      const none = { hat: null, glasses: null }
+      if (ownArt) return none
+      const look = ownLook ?? config.look, unit = R.scale * (human ? HUMAN_SKEL[human.skel].headR : 1)
+      const piece = (key: 'hat' | 'glasses') => { const id = wornAccessory(look, key); return id === 'none' ? null : { id: `${key}:${id}`, k: gearSize(look, key) * unit } }
+      const hat = piece('hat') ?? (human && LOOK_ART.art.comb[look.comb]?.human?.hair?.cap ? { id: `comb:${look.comb}`, k: unit } : null)
+      return { hat, glasses: piece('glasses') }
+    },
+    setHeadWear(wear) {
+      if (wear.hat === headWear.hat && wear.glasses === headWear.glasses) return
+      headWear = { hat: wear.hat, glasses: wear.glasses }
+      paintLook(ownLook ?? config.look)
+    },
+    snapHead(dir) { snapT = 0; snapTo = Math.sign(dir || 1) * S.face * 34 },
     setHeld(next) {
       if (portalEntry) return
       const changed = (next?.itemKey ?? next?.svg) !== (heldItem?.itemKey ?? heldItem?.svg) || next?.svg !== heldItem?.svg

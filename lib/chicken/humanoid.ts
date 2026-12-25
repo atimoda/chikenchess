@@ -5,6 +5,7 @@
 // limb (drawn in front), B the far one. Pure: the engine (engine.ts) poses and draws it, the Vestiário shows it at rest.
 import { HUMAN_LOOK_UP, lookUpPivot, turnUp, type LookUp } from './look-up'
 import type { Outfit } from './accessories'
+import { hatMarks } from './gear-wear'
 import type { ChickenArtVariant, ChickenSlot } from './look-art'
 import { msg } from '../i18n'
 
@@ -42,8 +43,8 @@ export const humanHeight = (sk: HumanSkel) => sk.hip + sk.torso + sk.neck + sk.h
 const lenK = (sk: HumanSkel) => sk.thigh / 50
 
 // ---------- what a person is made of ----------
-// cap: the hat's color (bone, chapeu, gorro); tie: a hair tie, a hat's band or a beanie's cuff
-export type HumanHair = { style: 'curto' | 'rabo' | 'coques' | 'bone' | 'careca' | 'black' | 'longo' | 'moicano' | 'chapeu' | 'gorro'; color: string; tie?: string; cap?: string; messy?: boolean }
+// cap: the hat's color (bone, chapeu, gorro); capMarks: the shots it has taken (gear-wear.ts); tie: a hair tie, a hat's band or a beanie's cuff
+export type HumanHair = { style: 'curto' | 'rabo' | 'coques' | 'bone' | 'careca' | 'black' | 'longo' | 'moicano' | 'chapeu' | 'gorro'; color: string; tie?: string; cap?: string; messy?: boolean; capMarks?: number }
 // shirt, tie: an open coat over a shirt, with a bow tie; fur: a stole around the shoulders
 export type HumanTop = { color: string; hem: number; wt: number; wb: number; pattern?: 'grid' | 'stripes' | 'dots'; pat?: string; band?: string; torn?: boolean; shirt?: string; tie?: string; fur?: string }
 export type HumanLegs = { type: 'full' | 'shorts' | 'bare'; color?: string; shoes: string; torn?: boolean }
@@ -240,10 +241,24 @@ export const humanTalkTime = (chars: number) => Math.min(4, Math.max(0.6, chars 
 
 // hair and hats, in head units; back: behind the head, front: over it
 function dressedHair(v: HumanSpec) {
-  const hair = v.outfit?.hat && v.hair.cap ? { ...v.hair, style: 'curto' as const } : v.hair
+  const hair = v.outfit?.hat ? bareHair(v.hair) : v.hair
   const art = hairArt(hair)
   return { back: art.back, front: art.front + (v.outfit?.head ?? '') }
 }
+/** The same hair without the hat that comes with it. */
+export const bareHair = (h: HumanHair): HumanHair => h.cap ? { ...h, style: 'curto', cap: undefined, capMarks: undefined } : h
+// the hat that comes with the hair, in head units
+function capArt(h: HumanHair) {
+  const cap = h.cap ?? { bone: '#e5402a', chapeu: '#e3c26b', gorro: '#27a35a' }[h.style as string]
+  if (!cap) return ''
+  if (h.style === 'bone') return `<path d="M0.7 -0.63 Q 1.3 -0.68 1.68 -0.42 Q 1.2 -0.45 0.84 -0.4 Z" fill="${shade(cap, 0.22)}"/><path d="M-1.06 -0.22 A 1.083 1.083 0 0 1 0.92 -0.57 Z" fill="${cap}"/><circle cx="-0.2" cy="-1.07" r="0.09" fill="${shade(cap, 0.22)}"/>`
+  if (h.style === 'chapeu') return `<ellipse cx="-0.02" cy="-0.6" rx="1.62" ry="0.27" fill="${shade(cap, 0.14)}"/><path d="M-0.84 -0.64 Q -0.86 -1.52 -0.04 -1.52 Q 0.78 -1.52 0.76 -0.64 Q -0.04 -0.5 -0.84 -0.64 Z" fill="${cap}"/><path d="M-0.84 -0.8 Q -0.04 -0.66 0.76 -0.8 L 0.76 -0.64 Q -0.04 -0.5 -0.84 -0.64 Z" fill="${h.tie ?? shade(cap, 0.3)}"/>`
+  if (h.style === 'gorro') return `<path d="M-1.07 -0.2 A 1.085 1.085 0 0 1 0.96 -0.52 L 0.9 -0.3 Q 0 -0.62 -1.05 0.04 Z" fill="${cap}"/><path d="M-1.1 -0.16 Q 0 -0.86 0.98 -0.56 L 0.92 -0.28 Q 0 -0.56 -1.06 0.1 Z" fill="${h.tie ?? shade(cap, -0.3)}"/><circle cx="-0.22" cy="-1.14" r="0.19" fill="${h.tie ?? shade(cap, -0.3)}"/>`
+  return ''
+}
+const wornCap = (h: HumanHair) => capArt(h) + (h.capMarks ? `<g transform="translate(-0.05 ${h.style === 'chapeu' ? -0.62 : -0.42}) scale(0.033)">${hatMarks(h.capMarks)}</g>` : '')
+/** The hat that comes with this hair, on its own, with `marks` shots on it (null: none). */
+export const hairCap = (h: HumanHair, marks = 0) => h.cap ? wornCap({ ...h, capMarks: marks }) : null
 function hairArt(h: HumanHair) {
   const c = h.color, z = !!h.messy
   let back = '', front = ''
@@ -257,9 +272,8 @@ function hairArt(h: HumanHair) {
     front = `<path d="M-1.03 0.3 A 1.07 1.07 0 0 1 0.87 -0.62 L 0.8 -0.45 Q 0.3 -0.4 -0.3 -0.45 Q -0.44 -0.1 -0.52 0.25 Q -0.6 0.5 -0.72 0.56 Q -0.9 0.5 -1.03 0.3 Z" fill="${c}"/><circle cx="-0.7" cy="-0.92" r="0.38" fill="${c}"/><path d="M-0.92 -0.66 Q -0.72 -0.56 -0.46 -0.7" stroke="${h.tie ?? c}" stroke-width="0.09" stroke-linecap="round" fill="none"/>`
   }
   if (h.style === 'bone') {
-    const cap = h.cap ?? '#e5402a'
     front = `<path d="M-1.03 0.16 A 1.04 1.04 0 0 1 -0.7 -0.77 L -0.3 -0.3 Q -0.44 0 -0.56 0.18 Q -0.8 0.26 -1.03 0.16 Z" fill="${c}"/>` +
-      `<g transform="rotate(${z ? -14 : 0})"><path d="M0.7 -0.63 Q 1.3 -0.68 1.68 -0.42 Q 1.2 -0.45 0.84 -0.4 Z" fill="${shade(cap, 0.22)}"/><path d="M-1.06 -0.22 A 1.083 1.083 0 0 1 0.92 -0.57 Z" fill="${cap}"/><circle cx="-0.2" cy="-1.07" r="0.09" fill="${shade(cap, 0.22)}"/></g>`
+      `<g transform="rotate(${z ? -14 : 0})">${wornCap(h)}</g>`
   }
   // bald: a zombie keeps a few strands
   if (h.style === 'careca' && z) front = `<path d="M-0.55 -0.86 q -0.3 -0.5 -0.62 -0.2 M-0.2 -0.99 q 0 -0.5 -0.34 -0.36 M0.15 -1 q 0.24 -0.4 0.46 -0.1" stroke="${c}" stroke-width="0.07" stroke-linecap="round" fill="none"/>`
@@ -273,14 +287,12 @@ function hairArt(h: HumanHair) {
   }
   if (h.style === 'moicano') front = `<path d="M0.62 -0.8 L 0.5 -1.42 L 0.26 -0.98 L 0.06 -1.62 L -0.2 -1.03 L -0.46 -1.56 L -0.64 -0.94 L -0.98 -1.22 L -0.92 -0.5 Q -0.2 -1.12 0.62 -0.8 Z" fill="${c}"/>`
   if (h.style === 'chapeu') {
-    const cap = h.cap ?? '#e3c26b'
     front = `<path d="M-1.03 0.2 A 1.04 1.04 0 0 1 -0.86 -0.56 L -0.36 -0.3 Q -0.46 0.04 -0.58 0.22 Q -0.82 0.3 -1.03 0.2 Z" fill="${c}"/>` +
-      `<g transform="rotate(${z ? -11 : -5})"><ellipse cx="-0.02" cy="-0.6" rx="1.62" ry="0.27" fill="${shade(cap, 0.14)}"/><path d="M-0.84 -0.64 Q -0.86 -1.52 -0.04 -1.52 Q 0.78 -1.52 0.76 -0.64 Q -0.04 -0.5 -0.84 -0.64 Z" fill="${cap}"/><path d="M-0.84 -0.8 Q -0.04 -0.66 0.76 -0.8 L 0.76 -0.64 Q -0.04 -0.5 -0.84 -0.64 Z" fill="${h.tie ?? shade(cap, 0.3)}"/></g>`
+      `<g transform="rotate(${z ? -11 : -5})">${wornCap(h)}</g>`
   }
   if (h.style === 'gorro') {
-    const cap = h.cap ?? '#27a35a'
     front = `<path d="M-1.02 0.24 A 1.04 1.04 0 0 1 -0.92 -0.4 L -0.4 -0.26 Q -0.48 0.06 -0.6 0.26 Q -0.82 0.32 -1.02 0.24 Z" fill="${c}"/>` +
-      `<g transform="rotate(${z ? -9 : 0})"><path d="M-1.07 -0.2 A 1.085 1.085 0 0 1 0.96 -0.52 L 0.9 -0.3 Q 0 -0.62 -1.05 0.04 Z" fill="${cap}"/><path d="M-1.1 -0.16 Q 0 -0.86 0.98 -0.56 L 0.92 -0.28 Q 0 -0.56 -1.06 0.1 Z" fill="${h.tie ?? shade(cap, -0.3)}"/><circle cx="-0.22" cy="-1.14" r="0.19" fill="${h.tie ?? shade(cap, -0.3)}"/></g>`
+      `<g transform="rotate(${z ? -9 : 0})">${wornCap(h)}</g>`
   }
   if (z && h.style !== 'careca' && h.style !== 'chapeu' && h.style !== 'gorro') front += `<path d="M-0.5 -0.95 l-0.22 -0.36 l0.36 0.2 Z M-0.86 -0.62 l-0.4 -0.14 l0.3 0.3 Z M0.1 -1.03 l0.1 -0.34 l0.16 0.3 Z" fill="${c}"/>`
   return { back, front }

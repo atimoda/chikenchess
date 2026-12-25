@@ -1,5 +1,6 @@
 // SVG in rig units. Hats rest on the brim, glasses on the near eye, shoes on the sole.
 import { msg } from '../i18n'
+import { hatMarks, lensMarks, NO_WEAR, type GearWear } from './gear-wear'
 import { PIG_HAT, PIG_MONOCLE, variantClass } from './beast-art'
 import type { ChickenArtSet, ChickenLook } from './look-art'
 
@@ -235,6 +236,8 @@ function shoe(i: number, far: boolean, scale: number, tall: boolean) {
 function hat(i: number, [x, y, k, a]: Crown) {
   return i < 0 ? '' : at(x, y, hats[i][1], k, i === 0 ? a + 8 : a)
 }
+const marked = (i: number, n: number, [x, y, k, a]: Crown) => i < 0 || n <= 0 ? '' : at(x, y, hatMarks(n), k, a)
+const worn = (i: number, n: number, [x, y, rx]: Eyes) => i < 0 || n <= 0 ? '' : at(x, y, lensMarks(n), rx / 10)
 type Profile = 'galinha' | 'porco' | 'raposa' | 'chick' | 'piglet' | 'kit'
 const profiles: Record<Profile, [Crown, Eyes, number]> = {
   galinha: [[44, -202, 0.74, -5], [51, -192, 7.2, 7.2, 0, 0, 0, 23, 2], 0.71],
@@ -296,14 +299,33 @@ function pair(index: number, k: number, tall: boolean) {
   return index < 0 ? undefined : { F: shoe(index, false, k, tall), B: shoe(index, true, k, tall) }
 }
 
-// Apply once per change of look. The resulting art is shared by thumbnails and the live rig.
-export function dressArt(A: ChickenArtSet, look: ChickenLook, kid = false): ChickenArtSet {
+/** The look without the pieces that were knocked off her head, and the banker's own ones as accessories once they are marked. */
+export function lookWithWear(look: ChickenLook, wear: GearWear): ChickenLook {
+  let out = look
+  for (const key of ['hat', 'glasses'] as const) {
+    const id = wear[key] ? wornAccessory(out, key) : 'none'
+    if (id !== 'none') out = wear[key] < 0 ? toggleAccessory(out, key, id) : { ...out, [key]: id }
+  }
+  return out
+}
+/** The size of a hat or of glasses on her head: rig units per unit of its art (a person's: heads per unit). */
+export function gearSize(look: ChickenLook, key: 'hat' | 'glasses') {
+  const kind = variantClass(look.torso)
+  if (kind === 'humano') return key === 'hat' ? HUMAN_HAT[2] / 34 : 8.4 / 340
+  const [crown, eyes] = profiles[kind === 'porco' || kind === 'raposa' ? kind : 'galinha']
+  return key === 'hat' ? crown[2] : eyes[2] / 10
+}
+const HUMAN_HAT: Crown = [0, -25, 1.21, -5]
+
+// Apply once per change of look. wear: the shots the hat and the glasses have taken, drawn on them. The resulting art is shared by thumbnails and the live rig.
+export function dressArt(A: ChickenArtSet, look: ChickenLook, kid = false, wear: GearWear = NO_WEAR): ChickenArtSet {
   const h = ids.hat.indexOf(look.hat),
     f = ids.glasses.indexOf(look.glasses),
     s = ids.shoes.indexOf(look.shoes)
   if (h < 0 && f < 0 && s < 0) return A
   if (A.torso.human) {
-    const head = at(0, 0, glasses(f, [f === 2 ? 4.8 : 6.12, -1.7, 8.4, 8.6, 17, 0, 0.79, 31, 6]) + hat(h, [0, -25, 1.21, -5]), 1 / 34)
+    const fit: Eyes = [f === 2 ? 4.8 : 6.12, -1.7, 8.4, 8.6, 17, 0, 0.79, 31, 6]
+    const head = at(0, 0, glasses(f, fit) + worn(f, wear.glasses, fit) + hat(h, HUMAN_HAT) + marked(h, wear.hat, HUMAN_HAT), 1 / 34)
     return { ...A, outfit: { head, hat: h >= 0, shoes: pair(s, 1, true) } }
   }
   const kind = A.playerChick ? 'galinha' : variantClass(look.torso)
@@ -326,8 +348,8 @@ export function dressArt(A: ChickenArtSet, look: ChickenLook, kid = false): Chic
     eyes[0] += dx
     eyes[1] += dy
   }
-  const hatArt = h < 0 ? (A.comb.over ?? '') : h === 0 && type === 'porco' ? PIG_HAT : hat(h, crown)
-  const lenses = f === 5 && type === 'porco' ? PIG_MONOCLE : glasses(f, eyes)
+  const hatArt = h < 0 ? (A.comb.over ?? '') : (h === 0 && type === 'porco' ? PIG_HAT : hat(h, crown)) + marked(h, wear.hat, crown)
+  const lenses = (f === 5 && type === 'porco' ? PIG_MONOCLE : glasses(f, eyes)) + worn(f, wear.glasses, eyes)
   const over = f === 2 ? lenses + hatArt : hatArt + lenses
   return {
     ...A,

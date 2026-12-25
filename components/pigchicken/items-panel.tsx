@@ -90,7 +90,7 @@ const DECK_UNUSED: (keyof ItemDef)[] = ["returnDamage", "returnMin", "returnChar
 // what Pig, Ken and a person hit with when empty-handed (lib/pigchicken/combat.ts bareDef)
 const BARE_BLOWS: ItemId[] = ["chainBlow", "tailBlow", "punchBlow"]
 // what the Filhote's piu note has of a projectile
-const PIU_KEYS: (keyof ItemDef)[] = ["speed", "drop", "damage", "range", "size"]
+const PIU_KEYS: (keyof ItemDef)[] = ["speed", "drop", "damage", "range", "size", "headStop", "hitStop"]
 // the scales whose drawing can make the zone's notes stand out (Notas da escala ressaltadas)
 const MARKED_SCALES: InstrumentScaleId[] = ["guitar", "harpejji", "star", "strings"]
 const CLASS_LABEL: Record<PointClass, string> = { chi: "Chi", pig: "Pig", fox: "Ken", hum: "Hum" }

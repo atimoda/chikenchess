@@ -11,6 +11,14 @@ import type { BlastBox } from './explosion'
 export type Head = { x: number; y: number; r: number }
 /** foe, player: how many times the damage a hit on the head takes; more: how many times the blood or feathers it throws. */
 export const HEADSHOT = { foe: 2, player: 1.5, more: 1.6 }
+/** How far (degrees) and how long (s) a headshot throws a zombie's head. */
+export const HEAD_SNAP = { angle: 38, time: 0.4 }
+/** What the snap adds to the head's angle now (degrees; negative: back from where it faces). */
+export function snapAngle(t: Pick<Target, 'snap' | 'face'>) {
+  if (!t.snap || t.snap.t >= HEAD_SNAP.time) return 0
+  const u = t.snap.t
+  return t.snap.dir * (t.face < 0 ? -1 : 1) * HEAD_SNAP.angle * Math.min(1, (u + 0.008) / 0.035) * Math.exp(-6 * u) * Math.cos(9 * u) * (1 - u / HEAD_SNAP.time)
+}
 // the bullseye of a training dummy's board (drawBoard): its height on the board and its outer ring
 const BULLSEYE = { up: 0.68, r: 17 }
 

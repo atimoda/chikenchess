@@ -7,12 +7,13 @@ import { BUTTON_DENY, TIP_TIME, type Combat } from "@/lib/pigchicken/combat"
 import { canPress, pressCountdown } from "@/lib/pigchicken/button-limit"
 import { lookDir, lookRows, nearestPoint } from "@/lib/pigchicken/eyes"
 import { ALIEN_FRAMES, ALIEN_PIXEL, ZOMBIE_TIMES, lookSpecies, type EnemyData } from "@/lib/pigchicken/enemies"
+import { snapAngle } from "@/lib/pigchicken/headshot"
 import { drawTempleAlien } from "@/components/pigchicken/temple-draw"
 import { BIRDS, UNDEAD_EYE, birdColors, type BirdType } from "@/lib/pigchicken/birds"
 import { robotDamage, type EnemyEffects } from "@/lib/pigchicken/enemy-effects"
 import { damageRobot, drawPool } from "./enemy-effects"
 import { undeadSize, type UndeadState } from "@/lib/pigchicken/undead"
-import { HORDE_SCALE, hordeBody, hordeHeadX, hordeKey, hordePerson, hordePersonFrame, hordeZombie, hordeZombieFrame, type HordeState } from "@/lib/chicken/humanoid-horde"
+import { HORDE_SCALE, hordeBody, hordeHeadX, hordeKey, hordePerson, hordePersonFrame, hordeZombie, hordeZombieFrame, type HordeFrame, type HordeState } from "@/lib/chicken/humanoid-horde"
 import { type Ctx } from "./shared"
 import { drawHumanFigure, warmHumanFigure } from "./human-figure"
 import { pixelSprite, stampPixels } from "./pixel-sprite"
@@ -214,11 +215,16 @@ export function drawAlien(ctx: Ctx, g: Combat["targets"][number], x: number) {
 
 // A horde zombie is a humanoid (lib/chicken/humanoid-horde.ts): who it is and how it stands right now
 const HORDE_STATES: readonly string[] = ["walk", "idle", "attack", "hurt", "dead"]
+// a headshot threw its head to the side the shot went
+function snapped(g: Combat["targets"][number], f: HordeFrame): HordeFrame {
+  const a = snapAngle(g)
+  return a ? { ...f, pose: { ...f.pose, head: f.pose.head + a, lean: f.pose.lean + a * 0.25 } } : f
+}
 function hordeNow(g: Combat["targets"][number]) {
   const body = hordeBody(g.data, g.id), v = hordeZombie(body)
   if (!v) return null
   const state = (HORDE_STATES.includes(g.state) ? g.state : "walk") as HordeState
-  return { id: hordeKey(body, true), v, frame: hordeZombieFrame(v, state, g.animT, (g.data as { speed?: number } | undefined)?.speed ?? 60, ZOMBIE_TIMES) }
+  return { id: hordeKey(body, true), v, frame: snapped(g, hordeZombieFrame(v, state, g.animT, (g.data as { speed?: number } | undefined)?.speed ?? 60, ZOMBIE_TIMES)) }
 }
 // the faces it shows: painted when it first appears, so none arrives late in the middle of a bite
 const HORDE_FACES = [{}, { mood: "angry" as const }, { mood: "angry" as const, talk: 1 }, { mood: "shocked" as const }, { mood: "shocked" as const, blink: 1 }]

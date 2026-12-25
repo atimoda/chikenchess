@@ -1,7 +1,7 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useMemo, useRef, useState } from "react"
+import { Fragment, useMemo, useRef, useState } from "react"
 import { RevertToDefaultButton } from "@/components/admin/save-to-game-button"
 import { PatioRange } from "@/components/ui/patio-range"
 import { babyArt } from "@/lib/chicken/baby"
@@ -9,6 +9,7 @@ import { variantClass } from "@/lib/chicken/beast-art"
 import { FRAME_LABEL, frameFor, withFrame, type FrameClass, type FramePose } from "@/lib/chicken/body-frame"
 import type { ChickenConfig } from "@/lib/chicken/config"
 import { ENEMY_VISUALS, type EnemyVisuals } from "@/lib/chicken/enemy-visuals"
+import { GEAR_KIND_LABEL, HEAD_GEAR, type GearKind, type HeadGearSettings } from "@/lib/chicken/head-gear"
 import { HUMAN_GAIT_LABEL, humanIdle, humanSolve, humanSpec, type HumanGaitId } from "@/lib/chicken/humanoid"
 import { LOOK_ART, type ChickenArtSet, type ChickenLook } from "@/lib/chicken/look-art"
 import { LOOK_UP_LIMIT, lookUpPivot, type LookUp } from "@/lib/chicken/look-up"
@@ -21,6 +22,7 @@ import { HUMANOID_VIEW, HumanoidControls, HumanoidPreview } from "./humanoid-edi
 import { MovementControls, MovementPicker, MovementPreview, movementChanged } from "./movement-editor"
 import { RigPreview } from "./rig-preview"
 
+const GearPreview = dynamic(() => import("./gear-preview"), { ssr: false })
 const EnemyPreview = dynamic(() => import("./enemy-preview"), { ssr: false })
 
 export type BodyEdit = {
@@ -99,10 +101,39 @@ function EnemyControls({ edit }: { edit: BodyEdit }) {
   </div>
 }
 
+const seconds = (n: number) => n < 60 ? n + " s" : Math.floor(n / 60) + " min" + (n % 60 ? " " + n % 60 + " s" : "")
+// what the hats, helmets and glasses do in a headshot (lib/chicken/head-gear.ts)
+function GearControls({ edit }: { edit: BodyEdit }) {
+  const t = useT()
+  const now = edit.value.headGear, saved = edit.saved.headGear
+  const change = (key: keyof HeadGearSettings, n: number) => edit.update(c => { c.headGear[key] = n }, "headGear:" + key)
+  const slider = (key: keyof HeadGearSettings) => {
+    const { label, max } = HEAD_GEAR[key], value = now[key]
+    const display = key.endsWith("Hits") ? (value ? String(value) : t("0 (não cai)")) : key.endsWith("Shield") ? value + "%" : key === "backSeconds" && !value ? t("Só ao trocar") : seconds(value)
+    return <PatioRange key={key} label={t(label)} min={0} max={max} step={key.endsWith("Shield") ? 5 : 1} value={value} display={display}
+      changed={value !== saved[key]} onChange={n => change(key, n)} onReset={() => change(key, saved[key])} />
+  }
+  return <div className="grid gap-1.5 px-4 py-3.5">
+    {(["helmet", "hat", "glasses"] as GearKind[]).map((kind, i) => <Fragment key={kind}>
+      <h3 className={(i ? "mt-2 " : "") + "text-xs font-semibold text-[#93a79a]"}>{t(GEAR_KIND_LABEL[kind])}</h3>
+      {slider(`${kind}Hits`)}
+      {now[`${kind}Hits`] > 0 && slider(`${kind}Shield`)}
+    </Fragment>)}
+    <h3 className="mt-2 text-xs font-semibold text-[#93a79a]">{t("Depois de cair")}</h3>
+    {slider("groundSeconds")}
+    {slider("backSeconds")}
+    <label className="flex items-center justify-between gap-3 text-xs">
+      <span className={now.flyWith !== saved.flyWith ? "text-[#ffd166]" : undefined}>{t(HEAD_GEAR.flyWith.label)}</span>
+      <input type="checkbox" checked={!!now.flyWith} onChange={e => change("flyWith", e.target.checked ? 1 : 0)} className="h-4 w-4 accent-[#ffd166]" />
+    </label>
+  </div>
+}
+
 export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: ChickenLook; skin: string }) {
   const t = useT()
   const [cls, setCls] = useState<FrameClass>("hum")
-  const [enemies, setEnemies] = useState(false)
+  // what is not a class's body: the enemies' effects, the headwear
+  const [extra, setExtra] = useState<"enemies" | "gear" | null>(null)
   const [view, setView] = useState(HUMANOID_VIEW)
   const [pose, setPose] = useState<FramePose>("stand")
   const [up, setUp] = useState(false)
@@ -132,7 +163,7 @@ export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: Chicken
   return <div className="@container flex min-h-0 flex-1 flex-col">
     <div className="flex min-h-0 flex-1 flex-col @xl:flex-row">
       <div className="relative h-[32%] shrink-0 border-b border-primary/30 @xl:h-auto @xl:w-[260px] @xl:border-b-0 @xl:border-r">
-        {enemies ? <EnemyPreview settings={value.enemyVisuals} /> : frames ? <PosePreview key={cls} cls={cls} pose={pose} look={shown} art={art} frames={value.frames} onChange={changeFrames} />
+        {extra === "enemies" ? <EnemyPreview settings={value.enemyVisuals} /> : extra === "gear" ? <GearPreview settings={value.headGear} /> : frames ? <PosePreview key={cls} cls={cls} pose={pose} look={shown} art={art} frames={value.frames} onChange={changeFrames} />
           : showUp ? <LookUpPreview key={cls} cls={cls} look={shown} art={art} config={value} onChange={setUpValue} />
           : !human ? <MovementPreview key={cls} edit={edit} cls={cls} move={move} look={shown} art={art} />
           : <HumanoidPreview look={shown} view={view} tuning={h} />}
@@ -140,10 +171,10 @@ export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: Chicken
       <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div role="radiogroup" aria-label={t("Classe")} className="flex gap-1 overflow-x-auto px-2.5 pt-2">
-            {CLASSES.map(c => <button key={c} type="button" role="radio" aria-checked={!enemies && cls === c}
-              className={seg(!enemies && cls === c, different(value.frames[c], saved.frames[c]) || movesChanged(c) || (c === "hum" && different(h, old)))}
+            {CLASSES.map(c => <button key={c} type="button" role="radio" aria-checked={!extra && cls === c}
+              className={seg(!extra && cls === c, different(value.frames[c], saved.frames[c]) || movesChanged(c) || (c === "hum" && different(h, old)))}
               onClick={() => {
-                setEnemies(false)
+                setExtra(null)
                 if (c === cls) return
                 setCls(c)
                 if (!frames) {
@@ -152,10 +183,12 @@ export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: Chicken
                   else if (human && showUp) setMove("lookUp")
                 }
               }}>{c === "hum" ? t("Humanoide") : t(FRAME_LABEL[c])}</button>)}
-            <button type="button" role="radio" aria-checked={enemies} onClick={() => setEnemies(true)}
-              className={seg(enemies, different(value.enemyVisuals, saved.enemyVisuals))}>{t("Inimigos")}</button>
+            <button type="button" role="radio" aria-checked={extra === "gear"} onClick={() => setExtra("gear")}
+              className={seg(extra === "gear", different(value.headGear, saved.headGear))}>{t("Acessórios")}</button>
+            <button type="button" role="radio" aria-checked={extra === "enemies"} onClick={() => setExtra("enemies")}
+              className={seg(extra === "enemies", different(value.enemyVisuals, saved.enemyVisuals))}>{t("Inimigos")}</button>
           </div>
-          {enemies ? <EnemyControls edit={edit} /> : <>
+          {extra === "enemies" ? <EnemyControls edit={edit} /> : extra === "gear" ? <GearControls edit={edit} /> : <>
             <nav role="tablist" aria-label={t("Boneco")} className="flex gap-1 overflow-x-auto border-b border-white/10 px-1 py-2 @md:px-2.5">
               {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={view.tab === id} disabled={!human && (id === "skel" || id === "faces")}
                 onClick={() => setView({ ...view, tab: id })} className={seg(view.tab === id, changed[id])}>{t(label)}</button>)}

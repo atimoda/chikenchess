@@ -105,6 +105,9 @@ export type ItemDef = {
   broodMult: number
   // feel
   recoilKick: number // px the weapon jumps back
+  // the micropausa: how long (ms) time all but stops, on the screen of who hit, with a headshot and with any direct hit
+  headStop: number
+  hitStop: number
   recoilPush: number // px/s pushing her away from the shot, only in the air
   weight: number // walking speed multiplier
   turnRate: number // deg/s the aim can turn (0 = instant)
@@ -496,7 +499,7 @@ const PISTOL: ItemDef = {
   fireMode: 'semi', rate: 6, burst: 3, burstHold: true, mag: 12, reloadTime: 1.1, autoReload: true, slideFire: true, shellReload: false, infiniteAmmo: false, refillTime: 0, refillAmount: 1, meleeOnly: false, chargeTime: 0.1, chargeMin: 0.45,
   speed: 1500, drop: 0, damage: 12, pierce: 0, range: 1100, size: 3, pellets: 1, hitscan: false, explodeRadius: 0, explodeDamage: 0, explodePush: 0, fuse: 0, bounce: 0,
   spreadBase: 1.5, spreadShot: 2.2, spreadMax: 9, spreadRecover: 14, spreadMove: 1.5, spreadAir: 3, crouchMult: 0.7, broodMult: 0.5,
-  recoilKick: 7, recoilPush: 50, weight: 1, turnRate: 0,
+  recoilKick: 7, recoilPush: 50, weight: 1, turnRate: 0, headStop: 60, hitStop: 0,
   scope: false, scopeTime: 0.3, scopeReach: 2, scopePan: 420, scopeView: 1.3, lensSize: 64, lensZoom: 2.5,
   muzzleX: 54, muzzleY: -7, length: 56,
   meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnMode: 'flick' as DrawnMode, drawnFlickMin: 0.08, drawnFlickMax: 0.5, drawnWeight: 1, drawnFat: 20, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
@@ -1369,6 +1372,8 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'range', label: msg("Alcance"), min: 100, max: 3000, step: 50, unit: 'px', group: msg("Projétil") },
   { key: 'size', label: msg("Tamanho"), min: 1, max: 24, step: 1, unit: 'px', group: msg("Projétil") },
   { key: 'pellets', label: msg("Projéteis por tiro"), min: 1, max: 16, step: 1, group: msg("Projétil"), hint: msg("Chumbos em leque") },
+  { key: 'headStop', label: msg("Micropausa no headshot"), min: 0, max: 400, step: 10, unit: 'ms', group: msg("Impacto"), hint: msg("Acertar a cabeça para a cena por este tempo, só na tela de quem acertou; 0 = sem pausa") },
+  { key: 'hitStop', label: msg("Micropausa em qualquer acerto"), min: 0, max: 400, step: 10, unit: 'ms', group: msg("Impacto"), hint: msg("O mesmo em todo acerto direto: tiro, nota, golpe ou arremesso; 0 = sem pausa") },
   { key: 'explodeRadius', label: msg("Raio da explosão"), min: 0, max: 400, step: 10, unit: 'px', group: msg("Explosão"), hint: msg("0 = não explode") },
   { key: 'explodePush', label: msg("Empurrão da explosão"), min: 0, max: 3000, step: 50, unit: 'px/s', group: msg("Explosão"), hint: msg("Impulso para longe do centro; diminui até a borda. Inclui quem disparou. 0 = sem empurrão.") },
   { key: 'explodeDamage', label: msg("Dano da explosão"), min: 0, max: 200, step: 1, group: msg("Explosão"), hint: msg("No centro; cai até a borda") },

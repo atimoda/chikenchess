@@ -68,7 +68,7 @@ export const useNet = () => useSyncExternalStore(subscribeNet, getNetState, getN
 // housed: out of sight, inside a house that is closed on this screen, or outside while this screen looks into a house
 // bowing: her violin plays (its bow goes back and forth across the strings); hold: how she holds her item (net-acts
 // "hp"); swing: her blow now
-type Remote = { engine: ChickenEngine; wrap: HTMLDivElement; tag: HTMLDivElement; pid: number; slot: number; seen: boolean; housed: boolean; item: number; aim: number | null; at: number; portal: "portal" | "portalArrival" | null; camX: number; camY: number; color: string; dress: string; look: ChickenLook | null; baby: { skin: string | null; bar: number } | null; bowing: boolean; hold: NetHold | null; swing: Swing | null }
+type Remote = { engine: ChickenEngine; wrap: HTMLDivElement; tag: HTMLDivElement; pid: number; slot: number; seen: boolean; housed: boolean; item: number; aim: number | null; at: number; portal: "portal" | "portalArrival" | null; camX: number; camY: number; color: string; dress: string; look: ChickenLook | null; baby: { skin: string | null; bar: number } | null; bowing: boolean; hold: NetHold | null; swing: Swing | null; snapAt?: number }
 // another browser's chick drawn here (id: its id in the lobby; hidden: asked of its browser, out of sight meanwhile)
 export type NetPlayerMirror = Pick<Remote, "pid" | "slot" | "engine" | "seen" | "portal">
 export type NetChickMirror = { engine: ChickenEngine; wrap: HTMLDivElement; pid: number; id: number; hidden: boolean; hide: () => void }
@@ -268,6 +268,10 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
         const act = netActStore.pose(r.pid, r.slot, now)
         r.engine.setPeck(act.peck)
         r.engine.setSwing(rigSwing(act.swing))
+        // what is left of her hat and glasses, and the headshots she takes
+        const head = netActStore.head(r.pid, r.slot)
+        r.engine.setHeadWear(head.wear)
+        if (head.snap && head.snap.at !== r.snapAt) { r.snapAt = head.snap.at; r.engine.snapHead(head.snap.dir) }
         netActStore.setOrigin(r.pid, r.slot, act.swing && !r.housed ? r.engine.getState().shoulder : null)
         r.bowing = act.bowing; r.hold = act.hold; r.swing = act.swing
         // a Filhote of the Grade de blocos (the lobby's owner says who): a chick in her browser's colour

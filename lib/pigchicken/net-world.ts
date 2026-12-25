@@ -134,7 +134,9 @@ export function exportFoes(targets: readonly Target[], pid: number, cache: FoeCa
 }
 
 // what changed on a mirror, for the effects the follower plays on its own screen
-export type FoeChange = 'die' | 'convert' | 'zombieDie' | 'zombieHit' | 'zombieRest' | 'undeadDie' | 'bird'
+// a zombie's hat was knocked off (the owner's combat.ts writes it in its data)
+const hatGone = (data: unknown) => (data as { hat?: { m?: unknown } | null } | undefined)?.hat?.m === -1
+export type FoeChange = 'die' | 'convert' | 'zombieDie' | 'zombieHit' | 'zombieRest' | 'undeadDie' | 'bird' | 'hatOff'
 
 /**
  * The follower's side: the owner's enemies become mirrors in the local list (marked `mirror`, by network id). They
@@ -174,7 +176,7 @@ export function importFoes(targets: Target[], msg: NetFoes, formations: Map<numb
       t = { id, net: id, mirror: true, kind, home: 0, x, y, w, h, hp, maxHp, flash: 0, wobble: 0, vx: 0, deadT, face, state, animT, data }
       targets.push(t)
     } else {
-      const was = { deadT: t.deadT, state: t.state, hp: t.hp }
+      const was = { deadT: t.deadT, state: t.state, hp: t.hp, hat: hatGone(t.data) }
       if (data !== undefined) {
         // the undead keep their numbers that only come with the full send
         if (kind === 'undead' && t.data && typeof data === 'object') data = { ...(t.data as AnyData), ...(data as AnyData) }
@@ -183,6 +185,7 @@ export function importFoes(targets: Target[], msg: NetFoes, formations: Map<numb
       if (state !== t.state || Math.abs(animT - t.animT) > 0.3) t.animT = animT
       t.state = state; t.w = w; t.h = h; t.hp = hp; t.maxHp = maxHp; t.face = face; t.deadT = deadT
       if (onChange) {
+        if (kind === 'zombie' && !was.hat && hatGone(t.data)) onChange(t, 'hatOff')
         if (kind === 'alien' && was.deadT <= 0 && deadT > 0) onChange(t, state === 'converted' ? 'convert' : 'die')
         else if (kind === 'zombie' && was.state !== state && (state === 'dead' || state === 'converted')) onChange(t, state === 'dead' ? 'zombieDie' : 'convert')
         else if (kind === 'zombie' && hp < was.hp && was.deadT <= 0) onChange(t, 'zombieHit')
