@@ -4,16 +4,15 @@
 // cutscene loads; its last scene stays there until the playground is standing behind it (lib/cutscene/curtain.ts).
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { useT } from "@/lib/i18n"
 import { PHASE_CUTSCENES, phaseOpening } from "@/lib/cutscene/phases"
 import type { Cutscene } from "@/lib/cutscene/timeline"
 import { lobbyFromUrl } from "@/lib/pigchicken/patio-store"
 import { hushAudio } from "@/lib/pigchicken/sfx"
-import { CutscenePlayer } from "./cutscene-player"
+import { CutscenePlayer, FullscreenCorner } from "./cutscene-player"
 import styles from "./cutscene-player.module.css"
 
 export function PhaseOpening({ patioId, onEnd }: { patioId: string; onEnd?: () => void }) {
-  const t = useT(), [story, setStory] = useState<Cutscene<unknown> | null>(null), [over, setOver] = useState(false)
+  const [story, setStory] = useState<Cutscene<unknown> | null>(null), [over, setOver] = useState(false)
   const finish = () => { setOver(true); phaseOpening.over(patioId); onEnd?.() }
   useEffect(() => {
     let gone = false
@@ -21,7 +20,7 @@ export function PhaseOpening({ patioId, onEnd }: { patioId: string; onEnd?: () =
     return () => { gone = true }
     // (one cutscene for each opening: onEnd is the caller's of the moment it opened)
   }, [patioId])
-  return createPortal(story && !over ? <CutscenePlayer story={story} into={patioId} skipLabel={t("Pular cena")} playLabel={t("Tocar")} onEnd={finish} /> : <div className={styles.stage} />, document.body)
+  return createPortal(story && !over ? <CutscenePlayer story={story} into={patioId} onEnd={finish} /> : <div className={styles.stage}>{!over && <FullscreenCorner />}</div>, document.body)
 }
 
 const inAddress = () => phaseOpening.before(lobbyFromUrl())

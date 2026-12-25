@@ -14,6 +14,7 @@ const RECENT = [
         'No fim da avenida, a mesa já vem pronta com a partida da fase. Vencer o bot ali conquista a cidade no mapa.',
         'Novo playground de Dortmund 1966, Noite na Ópera: da rua tomada por zumbis em roupa de gala até a praça da mesa e a Ópera, onde dá para entrar e subir ao palco.',
         'Pegue a Batuta no palco e o concerto começa: os aliens atiram a valsa dos camarotes, cada nota devolvida ajuda a salvar um zumbi, e quem é salvo procura um lugar na plateia. Alguns zumbis vão atrás de quem já sentou.',
+        'A Ópera tem foyer com bilheteria e escadaria, plateia, palco com a orquestra e bastidores. Dá para escalar as paredes, os telhados e os camarotes, e na linha dourada da plateia os zumbis não alcançam.',
         'Com a casa cheia, a orquestra inteira toca o final, com dança, fogos, placar e Piks.',
         'Prêmios de Dortmund: vencer a partida dá uma skin da noite de gala, encher a plateia dá um acessório da Ópera e, sem dar nenhum tiro, ovos de ouro. Com os dois feitos vem o kit da cidade, com cerimônia própria.',
         'Vestiário: skins Chi Estreia e Chi Valsa, chapéu Lanterninha, Binóculo de ópera e Polainas. Os acessórios ficam com cadeado até você ganhar.',
@@ -26,7 +27,7 @@ const RECENT = [
         'Primeira cutscene da campanha, “A entrega”: numa noite de chuva, a casa do Chicken’s Delivery aluga suas galinhas, e a última entrega vai para Dortmund. Pig, Chi e Ken, sem nenhuma palavra.',
         'Trilha própria: a valsa de Dortmund tocada pela orquestra do começo ao fim, com chuva, trator, passos, vozes e tudo o mais que se mexe.',
         'O último quadro da história vira o jogo, sem tela preta, e os pintinhos que nascem nela ficam com você na fase.',
-        'Ela passa toda vez que a fase começa, e o botão Pular cena fica sempre à vista.',
+        'Ela passa toda vez que a fase começa. Dá para pausar (Backspace, X do controle ou o botão), pular e pôr em tela cheia a qualquer momento.',
       ] },
       { title: 'Pátio · Mesa de chickenchess', items: [
         'O Mulligan agora funciona nas partidas contra o bot em qualquer mesa, como na campanha: 2 ovos, pela carta ou pelo histórico de jogadas. O xeque-mate na mesa continua final.',
@@ -44,6 +45,7 @@ const RECENT = [
         'Nova Batuta: a nota que encosta nela volta na direção da mira como nota de ataque, com o som do alien. Quase não faz barulho.',
       ] },
       { title: 'Pátio · Modo editor', items: [
+        'Profundidade: o cenário distante não fica mais transparente. Quanto mais fundo, menos contraste e menos luz, e mais atrás ele fica no mesmo layer. Céu e luz ganhou Contraste ao longe e Luz ao longe para ajustar isso.',
         'Novo modelo em Energia → Torres: Torre de ferro.',
         'Novo elemento em Cenário: Casa de ópera, com o concerto da Batuta. Dá para ajustar os lugares, a rua, a praça e os Piks do final.',
         'Suporte de item: Exibir nome liga e desliga o nome escrito em cima dele.',

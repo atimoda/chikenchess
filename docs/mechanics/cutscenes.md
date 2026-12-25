@@ -7,7 +7,9 @@ Desde 25/12 (v2.40.0). Histórias curtas que abrem as fases, contadas só por fi
 - Ocupa a tela inteira, em 16:9, com faixas pretas quando sobra espaço (`components/cutscene/cutscene-player.tsx`). Fica por cima de tudo, até dos avisos do jogo.
 - O relógio do áudio marca o passo da imagem, descontado o atraso da saída de som do aparelho. Fora da aba, som e imagem seguem juntos.
 - **Aparelho lento:** depois de 24 quadros seguidos com média acima de 30 ms, a tela de desenho encolhe (até metade). A história nunca atrasa. Enquanto ela passa, o ajuste automático de qualidade do jogo não julga nada (`restQualityMonitor`), e o jogo que vem depois tem os mesmos 10 s de folga de uma página recém-aberta.
-- **Pular:** o botão Pular cena, sempre à vista no canto de baixo, Esc ou o Start do controle.
+- **Pausar:** o botão ao lado do Pular cena, Backspace ou o X do controle. O relógio do som para, e a imagem com ele; um botão de tocar aparece no meio. Os mesmos três continuam de onde parou.
+- **Pular:** o botão Pular cena, sempre à vista no canto de baixo, Esc ou o Start do controle. Em tela cheia, o primeiro Esc do teclado só sai dela, como em qualquer página; o B do controle pula mesmo assim.
+- **Tela cheia:** o botão fica no canto superior direito, no mesmo lugar e tamanho do cabeçalho do Pátio, também enquanto a arte carrega.
 - Aberta direto pelo endereço, sem nenhum clique antes, o navegador não deixa sair som: aparece um botão de tocar no meio, junto do Pular cena.
 - No fim, ou se a arte não carregar, a cutscene termina sozinha. Se só o som não vier, ela passa muda.
 - **Volume:** o volume geral e o mudo do jogo. A chuva e os outros efeitos do Pátio sobre o áudio não valem para ela.

@@ -2,11 +2,16 @@
 .stage { position: fixed; inset: 0; z-index: 1000000000; display: grid; place-items: center; background: #000; overflow: hidden; cursor: none; touch-action: none; }
 .stage[data-awake] { cursor: default; }
 .picture { width: min(100vw, calc(100dvh * 16 / 9)); height: min(100dvh, calc(100vw * 9 / 16)); display: block; }
-.skip { position: absolute; right: calc(1rem + env(safe-area-inset-right)); bottom: calc(1rem + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.1rem; border-radius: 999px; background: rgb(0 0 0 / .45); color: #fff; font-size: .9rem; opacity: .6; transition: opacity .25s ease; cursor: pointer; }
-.skip:hover, .skip:focus-visible, .skip[data-pad-focus] { opacity: 1; }
-.skip svg { width: 1.1rem; height: 1.1rem; }
-@media (prefers-reduced-motion: reduce) { .skip { transition: none; } }
+.controls { position: absolute; right: calc(1rem + env(safe-area-inset-right)); bottom: calc(1rem + env(safe-area-inset-bottom)); display: flex; gap: .5rem; }
+.skip, .pause, .corner { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; min-width: 2.75rem; border-radius: 999px; background: rgb(0 0 0 / .45); color: #fff; font-size: .9rem; opacity: .6; transition: opacity .25s ease; cursor: pointer; }
+.skip { padding: 0 1.1rem; }
+/* (the same place and size as in the Pátio's header) */
+.corner { position: absolute; top: 10px; right: 16px; width: 2.25rem; height: 2.25rem; min-width: 0; min-height: 0; border: 1px solid rgb(255 255 255 / .15); border-radius: .375rem; }
+.controls button:is(:hover, :focus-visible, [data-pad-focus]), .corner:is(:hover, :focus-visible, [data-pad-focus]) { opacity: 1; }
+.controls svg { width: 1.1rem; height: 1.1rem; }
+.corner svg { width: 1rem; height: 1rem; }
+@media (prefers-reduced-motion: reduce) { .controls button, .corner { transition: none; } }
 .lobby { position: fixed; inset: 0; display: grid; place-items: center; background: #05070f; }
-.play { cursor: pointer; display: grid; place-items: center; width: 6rem; height: 6rem; border-radius: 999px; background: rgb(255 255 255 / .1); color: #fff; }
+.play { cursor: pointer; display: grid; place-items: center; width: 6rem; height: 6rem; border-radius: 999px; background: rgb(0 0 0 / .45); color: #fff; }
 .play svg { width: 2.5rem; height: 2.5rem; fill: currentColor; }
 .stage .play { position: absolute; inset: 0; margin: auto; }

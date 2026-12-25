@@ -11,7 +11,7 @@ import styles from "./cutscene-player.module.css"
 
 export function CutsceneTheater() {
   const t = useT(), [playing, setPlaying] = useState(false)
-  if (playing) return <CutscenePlayer story={delivery} skipLabel={t("Pular cena")} playLabel={t("Tocar")} onEnd={() => setPlaying(false)} />
+  if (playing) return <CutscenePlayer story={delivery} onEnd={() => setPlaying(false)} />
   return (
     <main className={styles.lobby}>
       <button type="button" autoFocus data-pad-start="" className={styles.play} aria-label={t("Tocar")} onClick={() => setPlaying(true)}><Play aria-hidden="true" /></button>
