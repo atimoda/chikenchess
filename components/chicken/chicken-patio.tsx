@@ -1177,7 +1177,7 @@ export function ChickenPatio() {
   }
   const editShortcuts = !access.canEdit || !patio ? [] : [
     { key: "zones", title: t("Zonas"), icon: Music, open: zonesOpen, setOpen: (on: boolean) => { if (on) setZonesOpen(true); else closeZones() } },
-    ...["patio", "scales"].flatMap(key => editorTabs.filter(tab => tab.key === key)),
+    ...["patio", "itemsConfig"].flatMap(key => editorTabs.filter(tab => tab.key === key)),
   ].map(s => {
     const inTab = editorOn && (editing || !!editorTab.held) && editorTab.key === s.key
     return { key: s.key, title: s.title, icon: s.icon, on: s.open || inTab, press: () => {
