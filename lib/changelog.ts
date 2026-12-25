@@ -15,6 +15,8 @@ const RECENT = [
         'Novo playground de Dortmund 1966, Noite na Ópera: da rua tomada por zumbis em roupa de gala até a praça da mesa e a Ópera, onde dá para entrar e subir ao palco.',
         'Pegue a Batuta no palco e o concerto começa: os aliens atiram a valsa dos camarotes, cada nota devolvida ajuda a salvar um zumbi, e quem é salvo procura um lugar na plateia. Alguns zumbis vão atrás de quem já sentou.',
         'Com a casa cheia, a orquestra inteira toca o final, com dança, fogos, placar e Piks.',
+        'Prêmios de Dortmund: vencer a partida dá uma skin da noite de gala, encher a plateia dá um acessório da Ópera e, sem dar nenhum tiro, ovos de ouro. Com os dois feitos vem o kit da cidade, com cerimônia própria.',
+        'Vestiário: skins Chi Estreia e Chi Valsa, chapéu Lanterninha, Binóculo de ópera e Polainas. Os acessórios ficam com cadeado até você ganhar.',
         'Os popups de Dortmund 1966 e Paris 1913 ganharam o botão Playground. As outras cidades ganham o seu aos poucos.',
       ] },
       { title: 'Campanha · Classical', items: [

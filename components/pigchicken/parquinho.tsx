@@ -149,6 +149,9 @@ import { VIGIA } from "@/lib/pigchicken/entity-vigia"
 import { drawEntities } from "@/components/pigchicken/draw/entity"
 import { drawOperas } from "@/components/pigchicken/draw/opera"
 import { createOperaPlay } from "./opera-play"
+import { lobbyFromUrl } from "@/lib/pigchicken/patio-store"
+import { playgroundCity } from "@/lib/campaign-playgrounds"
+import { winPhaseChallenge } from "@/lib/campaign-rewards"
 import { drawEggs } from "@/components/pigchicken/draw/weather"
 import { createWeatherPlay } from "@/components/pigchicken/weather-play"
 import { callWeather } from "@/lib/pigchicken/weather-live"
@@ -1105,7 +1108,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const weather = createWeatherPlay(combat)
     // realistic fireworks engine + Lançadores de fogos placed in the layout
     const fireworks = createFireworkSystem()
-    const operaPlay = createOperaPlay(combat, fireworks)
+    const operaPlay = createOperaPlay(combat, fireworks, clean => { const city = playgroundCity(lobbyFromUrl()); if (city) winPhaseChallenge(city, clean) })
     fireworks.setQuality(graphicsQuality())
     type LiveLauncher = { id: string; x: number; y: number; w: number; h: number; params: FireworkLauncherParams; firedUntil: number }
     const fireworkLaunchers: LiveLauncher[] = []

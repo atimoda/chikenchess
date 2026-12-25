@@ -72,7 +72,7 @@ test('additional chicken breeds have every part, a rarity and a chick', () => {
   const { HEN_BREEDS } = loadTs('lib/chicken/hen-breeds.ts')
   const { BREED_RARITY } = loadTs('lib/chicken/rarity.ts')
   const { defaultBabySkin } = loadTs('lib/chicken/baby.ts')
-  assert.deepEqual(HEN_BREEDS.map(b => b.id), ['sedosa', 'polonesa', 'sebright', 'cemani', 'riso', 'chi-tech', 'chiridescense', 'chy-gradients', 'asian-chic', 'chigzhel'])
+  assert.deepEqual(HEN_BREEDS.map(b => b.id), ['sedosa', 'polonesa', 'sebright', 'cemani', 'riso', 'chi-tech', 'chiridescense', 'chy-gradients', 'asian-chic', 'chigzhel', 'chi-estreia', 'chi-valsa'])
   for (const b of HEN_BREEDS) {
     assert.ok(LOOK_ART.BREEDS.some(x => x.id === b.id && x.klass === 'galinha'), b.id)
     assert.equal(variantClass(b.id), 'galinha')
@@ -396,10 +396,10 @@ test('wardrobe choices survive breed changes and older saves default to no acces
   assert.equal(wornAccessory(pig, 'hat', true), 'none')
 })
 
-test('all 20 accessories render on every breed and its Kids without mutating the base art', () => {
+test('all 23 accessories render on every breed and its Kids without mutating the base art', () => {
   const { ACCESSORIES } = loadTs('lib/chicken/accessories.ts')
   const { babyArt } = loadTs('lib/chicken/baby.ts')
-  assert.deepEqual([ACCESSORIES.hat.length, ACCESSORIES.glasses.length, ACCESSORIES.shoes.length], [8, 7, 5])
+  assert.deepEqual([ACCESSORIES.hat.length, ACCESSORIES.glasses.length, ACCESSORIES.shoes.length], [9, 8, 6])
   for (const { id } of LOOK_ART.BREEDS) {
     const plain = LOOK_ART.breedLook(id)
     const before = LOOK_ART.compose(plain)

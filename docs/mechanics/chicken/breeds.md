@@ -21,6 +21,8 @@ Treze raças/skins da classe Galinha (nomes de exibição renomeados em 18/12; o
 | Chy Gradients | `chy-gradients` | Galinhas | Épica | liberada | Estilo *dirty gradients*: degradês granulados e sombrios em verde-ácido, tangerina queimada, rosa-carmim, ameixa e azul-petróleo oxidado com grão analógico |
 | Asian Chic | `asian-chic` | Galinhas | Épica | liberada | Alta-costura oriental em seda preta obsidiana, laca vermelha imperial, rosto de porcelana com delineado e brinco de jade, gola mandarim, grampo e leque dourado com flor de ameixeira |
 | Chigzhel | `chigzhel` | Galinhas | Épica | liberada | Porcelana russa Gzhel branca esmaltada pintada à mão só em azul-cobalto, com rosa de cinco pétalas (*agashka*) na asa, colar de gotas, folhas sombreadas e brilhos de esmalte |
+| Chi Estreia | `chi-estreia` | Galinhas | Lendária | prêmio de Dortmund | Penas douradas, fraque azul-noite de lapela de seda, gravata branca, luva branca e crista penteada |
+| Chi Valsa | `chi-valsa` | Galinhas | Lendária | prêmio de Dortmund | Vestido de baile, diadema, brinco e colar de pérolas, luva longa e cauda de babados |
 
 ## Como funcionam
 
@@ -31,7 +33,7 @@ Treze raças/skins da classe Galinha (nomes de exibição renomeados em 18/12; o
 
 ## Acessórios
 
-- Em **Vestiário → Acessórios**, cada jogador local pode combinar um dos oito chapéus, um dos sete óculos e um dos cinco calçados. Clique para vestir ou substituir a peça daquela seção. Clique outra vez na selecionada para tirá-la. As peças são livres e só mudam o visual. A mão, a bicada, o inventário, as colisões e as habilidades continuam iguais.
+- Em **Vestiário → Acessórios**, cada jogador local pode combinar um dos nove chapéus, um dos oito óculos e um dos seis calçados. Clique para vestir ou substituir a peça daquela seção. Clique outra vez na selecionada para tirá-la. As peças só mudam o visual. As da Ópera (Lanterninha, Binóculo de ópera e Polainas) têm cadeado até serem ganhas na [fase de Dortmund](../patio/campaign-rewards.md); as outras são livres. A mão, a bicada, o inventário, as colisões e as habilidades continuam iguais.
 - A prévia e o personagem mudam juntos. As escolhas fazem parte do visual, inclusive no online e nos demais modos. Trocar de raça no Vestiário ou entrar pelo portal conserva as escolhas explícitas. Kids podem trocar acessórios sem crescer. **Desfazer** recupera o visual salvo do primeiro jogador e **Reverter para o padrão** em Personagem também repõe os acessórios. Visuais antigos começam sem escolha extra.
 - Um chapéu cobre a crista ou o boné do cabelo. Escolher uma crista, cabelo ou chapéu em Cabeça tira o chapéu extra. A cartola e o monóculo de fábrica do [Pig capitalista](pig-banker.md) já aparecem selecionados no adulto. Trocar um deles substitui só aquela peça. Tirar o acessório também retira a peça equivalente do banqueiro. Escolher óculos em Cabeça do Pig tem prioridade sobre os óculos de Acessórios.
 - Chapéus e óculos seguem a cabeça, com encaixes próprios por espécie e idade. A sola acompanha o pé e o cano gira com a canela. A **bota de obra** e a **galocha** têm cano 25% mais alto em Chi, Ken e humanos, inclusive nos Kids dessas classes. O Pig e o leitão mantêm o cano original. O tamanho do personagem escala o conjunto inteiro.
@@ -50,5 +52,5 @@ Treze raças/skins da classe Galinha (nomes de exibição renomeados em 18/12; o
 - **Desbloquear** libera as peças que faltavam e veste o item (a peça no visual atual, ou a raça inteira). A compra é por espaço: comprar as Pernas da Chi D'Angola não libera a Crista dela. Desde 19/12 (v2.35.0) desconta o preço da [carteira](../patio/piks.md#carteira-e-cofre-1912-v2350); sem saldo suficiente o botão fica apagado e não compra (antes liberava sem cobrar nada).
 - **Onde fica:** neste navegador (`localStorage`, `chickenchess:chicken-vest-bought:v1`), para todos os players locais. A carteira também é deste navegador; os Piks do saco do Pátio só entram nela ao voltar ao globo, então no Pátio a loja vende pelo que já está no Cofre.
 - **Tudo liberado (dev)** no rodapé continua liberando tudo sem comprar.
-- Ao virar **Kid**, o corpo escolhido determina o pintinho inicial. A Sedosa, a Chi Tech e a Chigzhel usam Creme, a Chiridescense usa Prata, a Polonesa, a Ayam Cemani e a Asian Chic usam Preto e creme, a Sebright e a Chy Gradients usam Caramelo e as outras usam Amarelo-claro.
+- Ao virar **Kid**, o corpo escolhido determina o pintinho inicial. A Sedosa, a Chi Tech e a Chigzhel usam Creme, a Chiridescense usa Prata, a Polonesa, a Ayam Cemani, a Asian Chic e a Chi Estreia usam Preto e creme, a Sebright, a Chy Gradients e a Chi Valsa usam Caramelo e as outras usam Amarelo-claro.
 - **Voz:** só a Chi D'Angola tem cacarejos próprios ([Movimento](movement.md)); as outras usam os da galinha.

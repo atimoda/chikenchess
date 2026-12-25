@@ -605,6 +605,7 @@ export function createCombat() {
   let clock = 0, skyFlash = 0
   // y: the floor the rack stands on (a platform's top), or the ground when unset; room: the house it stands in (its
   // items lie in there)
+  let gunShots = 0
   const racks: { x: number; item: ItemId; t: number; label: string; y?: number; respawnDelay: number; pickupId?: number; spawnX?: number; spawnY?: number; cageSouls?: number; refillLimit?: number; showTable?: boolean; hideName?: boolean; given: number; room?: string }[] = []
   // the Baús of the layout (the layout sync adds, moves and removes them) and the one each local player is next to
   const chests: Chest[] = []
@@ -2871,6 +2872,7 @@ export function createCombat() {
   // tied: the sustained note comes in legato (Ligadura), with no attack
   function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false, roll = false, tied = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
     const h = held()!, d = staged(items[h.item])
+    if (!d.instrument) gunShots++
     const mx = muzzle.x, my = muzzle.y
     // (a walking pattern of the arpeggiator plays one note of the chord at a time: one flies)
     const pellets = Math.max(1, Math.round(d.pellets)), n = d.instrument && arpWalks(d) && !sustained ? 1 : pellets
@@ -5214,6 +5216,8 @@ export function createCombat() {
     get current() { return cur },
     get held() { return held() },
     /** What a local player has in hand. */
+    /** How many times the players of this browser fired a weapon (not an instrument). */
+    get gunShots() { return gunShots },
     holding: (id: string): ItemId | null => (id === active ? held() : loadouts.get(id)?.inv[loadouts.get(id)!.cur])?.item ?? null,
     get reloading() { return reloadShown(def()) },
     // 1..0: the reticle's shake after Atirar was pressed while reloading (it fades out)

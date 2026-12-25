@@ -5,7 +5,7 @@
 // configuration, so "Salvar no game" in Personagem saves it for every screen together with the params.
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react"
 import { DollarSign, Lock } from "lucide-react"
-import { ACCESSORIES, ACCESSORY_LABEL, ACCESSORY_SLOTS, toggleAccessory, wornAccessory } from "@/lib/chicken/accessories"
+import { ACCESSORIES, ACCESSORY_LABEL, ACCESSORY_SLOTS, toggleAccessory, WON_ACCESSORIES, wornAccessory } from "@/lib/chicken/accessories"
 import { LOOK_ART, type ChickenArtVariant, type ChickenLook, type ChickenSlot } from "@/lib/chicken/look-art"
 import { BEAST_SLOT_LABEL, BEAST_VIEW, variantClass } from "@/lib/chicken/beast-art"
 import { babyArt, babyClassOf, babySkins, defaultBabySkin, getBaby, setBaby, subscribeBaby, type BabyState } from "@/lib/chicken/baby"
@@ -162,11 +162,14 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, primary = true
           <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#93a79a]">{tr(ACCESSORY_LABEL[key])}</h3>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(90px,1fr))] gap-2">
             {ACCESSORIES[key].map(item => {
-              const on = worn === item.id
+              const on = worn === item.id, won = `${key}:${item.id}`
+              // (one still to be won: it can only be taken off)
+              const locked = WON_ACCESSORIES.has(won) && !unlockAll && !bought.has(won)
               return (
-                <button key={item.id} type="button" aria-pressed={on} onClick={() => onChange(toggleAccessory(look, key, item.id, isKid))}
-                  className={cn("flex flex-col items-center gap-1 rounded-lg border-2 px-1 pb-1.5 pt-1 text-[11px] leading-snug transition-colors", on ? "border-primary bg-primary/10 text-primary" : "border-transparent hover:border-white/30")}>
+                <button key={item.id} type="button" aria-pressed={on} disabled={locked && !on} aria-label={locked ? `${tr(item.label)}, ${tr("bloqueado")}` : undefined} onClick={() => onChange(toggleAccessory(look, key, item.id, isKid))}
+                  className={cn("relative flex flex-col items-center gap-1 rounded-lg border-2 px-1 pb-1.5 pt-1 text-[11px] leading-snug transition-colors", locked && "opacity-55", on ? "border-primary bg-primary/10 text-primary" : "border-transparent hover:border-white/30")}>
                   <span className="block h-16 w-full rounded-md bg-[#f1ebdf] p-1.5">{svg(item.view, item.svg)}</span>
+                  {locked && <span className="absolute left-2 top-2 grid h-[18px] w-[18px] place-items-center rounded-full bg-[#05060c]/75 text-white"><Lock className="h-2.5 w-2.5" /></span>}
                   {tr(item.label)}
                 </button>
               )

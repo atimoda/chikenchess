@@ -1,0 +1,61 @@
+// What a phase of the campaign gives (lib/campaign-rewards.ts): the match, the challenge and the city's kit.
+const { test, beforeEach } = require('node:test')
+const assert = require('node:assert/strict')
+const { loadTs } = require('./helpers/music.cjs')
+
+const store = new Map()
+globalThis.window = globalThis.window ?? new EventTarget()
+window.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }
+globalThis.localStorage = window.localStorage
+
+const R = loadTs('lib/campaign-rewards.ts')
+const { ACCESSORIES, WON_ACCESSORIES } = loadTs('lib/chicken/accessories.ts')
+const { LOOK_ART } = loadTs('lib/chicken/look-art.ts')
+const { getBought, shopPrice } = loadTs('lib/chicken/skin-shop.ts')
+const { getPlayerProfile } = loadTs('lib/game-progression.ts')
+const { CAMPAIGN_PLAYGROUNDS } = loadTs('lib/campaign-playgrounds.ts')
+const CITY = 'dortmund-1966'
+const kinds = list => list.map(p => p.kind)
+
+beforeEach(() => { while (R.prizeQueue.get().length) R.prizeQueue.shown() })
+
+test('the prizes of a city exist, are not for sale and its accessories start locked', () => {
+  for (const [city, prizes] of Object.entries(R.CITY_PRIZES)) {
+    assert.ok(CAMPAIGN_PLAYGROUNDS[city], city)
+    for (const id of prizes.skins) {
+      assert.ok(LOOK_ART.BREEDS.some(b => b.id === id), id)
+      assert.equal(shopPrice(LOOK_ART.SLOTS.map(s => ({ slot: s.id, breed: id }))), null, id)
+    }
+    for (const a of prizes.accessories) {
+      assert.ok(ACCESSORIES[a.slot].some(x => x.id === a.id), a.id)
+      assert.ok(WON_ACCESSORIES.has(R.accessoryKey(a.slot, a.id)), a.id)
+    }
+  }
+})
+
+test('the match gives a skin, the full hall an accessory, both the kit; nothing comes twice', () => {
+  const first = R.winPhaseMatch(CITY, () => 0)
+  assert.deepEqual(first, [{ kind: 'skin', id: 'chi-estreia' }])
+  assert.ok(R.skinKeys('chi-estreia').every(k => getBought().has(k)))
+  const eggs = getPlayerProfile().goldenEggs
+  const second = R.winPhaseChallenge(CITY, true, () => 0)
+  assert.deepEqual(kinds(second), ['accessory', 'eggs', 'kit'])
+  assert.equal(getPlayerProfile().goldenEggs, eggs + R.NO_SHOT_EGGS)
+  assert.deepEqual(kinds(R.prizeQueue.get()), ['skin', 'accessory', 'eggs', 'kit'])
+  R.prizeQueue.shown()
+  assert.deepEqual(kinds(R.prizeQueue.get()), ['accessory', 'eggs', 'kit'])
+  // again: another skin, another accessory, no more eggs nor kit
+  assert.deepEqual(R.winPhaseMatch(CITY, () => 0), [{ kind: 'skin', id: 'chi-valsa' }])
+  assert.deepEqual(R.winPhaseMatch(CITY), [])
+  const ids = new Set([second[0].id])
+  for (let i = 0; i < 2; i++) { const p = R.winPhaseChallenge(CITY, true); assert.deepEqual(kinds(p), ['accessory']); ids.add(p[0].id) }
+  assert.equal(ids.size, 3)
+  assert.deepEqual(R.winPhaseChallenge(CITY, true), [])
+  assert.deepEqual(R.phaseDone(CITY), { match: true, challenge: true, clean: true, kit: true })
+})
+
+test('a city without prizes gives nothing', () => {
+  assert.deepEqual(R.winPhaseMatch('paris-1913'), [])
+  assert.deepEqual(R.winPhaseChallenge('paris-1913', true), [])
+  assert.deepEqual(R.prizeQueue.get(), [])
+})

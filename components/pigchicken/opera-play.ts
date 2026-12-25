@@ -30,12 +30,15 @@ function play(s: OperaSound, volume: number) {
   else if (s.kind === "fled") [67, 63, 60, 55].forEach((m, i) => playNote("bassoon", m - 12, { at: i * 0.28, vel: 0.5 * volume, dur: 0.4 }))
 }
 
-export function createOperaPlay(combat: Combat, fireworks: Fireworks) {
+/** onFull: a concert ended with the hall full (clean: nobody here fired a weapon in it). */
+export function createOperaPlay(combat: Combat, fireworks: Fireworks, onFull: (clean: boolean) => void) {
   const operas = new Map<string, Opera>()
   const zombieOf = (t: Target): OperaZombie => ({ id: t.id, x: t.x, y: t.y, face: t.face, body: hordeBody(t.data, t.id) })
   const alive = () => combat.targets.filter(t => t.kind === "zombie" && !t.mirror && t.deadT <= 0 && t.state !== "dead" && t.state !== "converted")
   const clear = (src: string) => combat.clearNoteShots(src)
   const quiet = { clear, remove: (id: number, puff: boolean) => combat.dropTarget(id, puff) }
+  // the weapons' shots when each concert began
+  const shotsAt = new Map<string, number>(), cleanAt = new Map<string, boolean>()
   const pending: OperaSound[] = []
   let playersX: number[] = []
   const owner = (t: Target) => { for (const o of operas.values()) if (o.mine(t.id)) return o; return null }
@@ -83,10 +86,15 @@ export function createOperaPlay(combat: Combat, fireworks: Fireworks) {
           sound: s => {
             pending.push(s)
             const { x, y, run } = o.state, stage = x + (OPERA_STAGE.l + OPERA_STAGE.r) / 2
+            if (s.kind === "dark") shotsAt.set(o.id, combat.gunShots)
             if (s.kind === "finale") {
+              cleanAt.set(o.id, combat.gunShots === shotsAt.get(o.id))
               fireworks.launchShow(stage, y - OPERA_STAGE.h, FIREWORK_PRESETS.templeStage(), { accent: DEGREE_COLORS, delay: 1, spreadX: 260 })
               fireworks.launchShow(x + OPERA_SIZE.w / 2, y - OPERA_SIZE.h + 160, FIREWORK_PRESETS.templeVictory(), { accent: DEGREE_COLORS, delay: 2.4, spreadX: 900 })
-            } else if (s.kind === "done" && run > 0) combat.payPiks(x + OPERA_PODIUM, y - OPERA_STAGE.h - 120, o.params.piks)
+            } else if (s.kind === "done" && run > 0) {
+              combat.payPiks(x + OPERA_PODIUM, y - OPERA_STAGE.h - 120, o.params.piks)
+              onFull(cleanAt.get(o.id) ?? false)
+            }
           },
         })
       }

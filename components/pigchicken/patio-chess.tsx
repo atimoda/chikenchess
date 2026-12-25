@@ -13,6 +13,7 @@ import dynamic from "next/dynamic"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { getCityById } from "@/lib/cities-data"
 import { isCampaignTable } from "@/lib/campaign-playgrounds"
+import { winPhaseMatch } from "@/lib/campaign-rewards"
 import { conquerCity } from "@/lib/game-progression"
 import { lobbyFromUrl } from "@/lib/pigchicken/patio-store"
 import { CHESS_COUNTDOWN_MS, chessTop, chessVolume } from "@/lib/pigchicken/chess-table"
@@ -236,7 +237,7 @@ function Match({ view }: { view: ChessView }) {
             if (!playing) return
             chessMatchResult(view.tableId, view.serial, result)
             // in the phase's own playground, beating the bot is winning the campaign's match (its eggs go by the cesto)
-            if (result === "w" && view.botHere && isCampaignTable(lobbyFromUrl(), city.id)) conquerCity(city.id)
+            if (result === "w" && view.botHere && isCampaignTable(lobbyFromUrl(), city.id)) { conquerCity(city.id); winPhaseMatch(city.id) }
           },
           onEggs: (eggs, side) => { if (playing) chessMatchEggs(view.tableId, side, eggs) },
           onDesync: () => setRound(r => r + 1),

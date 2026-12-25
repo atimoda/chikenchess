@@ -41,6 +41,10 @@ export const CODE_RACE_NUDGES: Record<string, RaceNudge> = {
   'asian-chic': { instruments: [2, 6, 0, -8], weapons: [0, -5, 5], roles: [-1, 3, 0, -2] },
   // Chigzhel: Russian Gzhel porcelain: balalaika, domra and zhaleika; graceful, not a fighter
   chigzhel: { instruments: [2, 6, -3, -5], weapons: [-3, 0, 3], roles: [3, 1, 0, -4] },
+  // Chi Estreia: the opening night, in tails: bowed strings and the baton; composed, not a fighter
+  'chi-estreia': { instruments: [0, 5, -3, -2], weapons: [-3, 0, 3], roles: [-2, 4, 0, -2] },
+  // Chi Valsa: a ball gown and three beats: strings and winds, light on her feet, no digger
+  'chi-valsa': { instruments: [5, 2, -4, -3], weapons: [-3, -1, 4], roles: [1, 2, -3, 0] },
 
   // ---------- Pig (base: the pink domestic pig) ----------
   // Hampshire: lean and muscular, active, hardy forager; American rock drums

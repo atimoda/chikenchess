@@ -3,6 +3,7 @@
 // parts and each one shows up in the Vestiário's part tabs. Only colors and shapes: the legs keep the chicken's own.
 import type { ChickenArtVariant, ChickenSlot } from './look-art'
 import { msg } from '../i18n'
+import { chiEstreia, chiValsa } from './gala-skins'
 import { asianChic, chigzhel, chiTech, chiridescense, chyGradients } from './chi-skins'
 
 // the chicken's shapes (the same as in look-art.ts; repeated here so this file does not import it back)
@@ -269,4 +270,4 @@ const riso: HenBreed = {
   }
 }
 
-export const HEN_BREEDS: HenBreed[] = [sedosa, polonesa, sebright, cemani, riso, chiTech, chiridescense, chyGradients, asianChic, chigzhel]
+export const HEN_BREEDS: HenBreed[] = [sedosa, polonesa, sebright, cemani, riso, chiTech, chiridescense, chyGradients, asianChic, chigzhel, chiEstreia, chiValsa]

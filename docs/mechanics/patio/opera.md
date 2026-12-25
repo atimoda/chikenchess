@@ -19,6 +19,7 @@ Código: `lib/pigchicken/opera.ts` (tudo que acontece, sem desenho nem som), `co
 6. **Final:** com todos os lugares ocupados, notas saem do palco para todos os lados, quem ainda era zumbi vira gente e dança, não entra mais ninguém, a plateia levanta, o maestro sobe ao palco, há fogos de artifício e a orquestra inteira toca o fim da valsa (13 s). Depois o pano mostra o placar (pessoas salvas, notas rebatidas, no tempo da música, maior sequência, pessoas perdidas) e os Piks caem no palco.
 7. **Volta à estaca zero:** se todos lá dentro viraram pintinho, ou se ninguém fica no prédio por 5 s, a plateia foge e o concerto recomeça vazio. Depois do placar, sair do prédio por 5 s também o esvazia.
 
+- **Prêmio:** depois do final vêm o acessório da cidade e, sem nenhum tiro de arma no concerto, os ovos de ouro ([campaign-rewards.md](campaign-rewards.md)).
 - **Rua:** zumbis em roupa de gala chegam fora da vista, até quatro por vez, e param no limite da praça. Quem fica muito para trás some.
 - **Câmera:** durante o concerto ela se afasta para mostrar plateia e palco (2000 px de largura, ou o prédio inteiro se couber); no final e no placar mostra o prédio inteiro. O zoom do player continua valendo por cima.
 - **Online:** o concerto roda só no navegador que controla os zumbis da sala; quem segue outro navegador ainda não vê plateia, placar nem luz.

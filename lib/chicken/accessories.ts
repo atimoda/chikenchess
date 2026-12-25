@@ -86,9 +86,20 @@ const hats: [string, string][] = [
       oval(9, -17, 1.8, 1.5, '#224736') +
       oval(14, -17.5, 1.6, 1.5, '#224736'),
   ],
+  [
+    msg('Lanterninha'),
+    p('M-20-3L-21-19Q0-27 21-19L20-3Z', '#8c1c33') +
+      p('M-13-4L-14-21Q4-25 21-19L20-3Z', '#b52a43') +
+      p('M-21-19Q0-27 21-19Q0-12-21-19Z', '#cf4660') +
+      line('M-20.5-15Q0-8 20.5-15M-20-6Q0 1 20-6', '#ffd467', 2.3) +
+      p('M-14-4Q4 1 21-6Q32-4 34 1Q20 5 4 3Q-8 2-14-4Z', '#3a1422') +
+      p('M4-1Q20-1 29-2Q20 2 6 1Z', '#7d3a4c') +
+      star(6, -11, 4.6) +
+      line('M-19-3Q-19 7-9 12', '#e3b23c', 1.6),
+  ],
 ]
 
-const frames = [msg('Aro de ouro'), msg('Matrix'), msg('Óculos de Itu'), msg('Redondos'), msg('Aviador'), msg('Monóculo'), msg('Proteção')]
+const frames = [msg('Aro de ouro'), msg('Matrix'), msg('Óculos de Itu'), msg('Redondos'), msg('Aviador'), msg('Monóculo'), msg('Proteção'), msg('Binóculo de ópera')]
 const shapes = [
   'M-10-1C-10-8-6-9 0-9C7-9 10-7 10-1C10 5 6 10 0 10C-6 10-10 5-10-1Z',
   'M-10-1C-10-6 8-6 10-2C12 4-6 7-10 0Z',
@@ -98,8 +109,18 @@ const shapes = [
   'M-10 0a10 10 0 1 0 20 0a10 10 0 1 0-20 0',
   'M-10-5Q-10-8-6-8H6Q11-8 10-3L9 4Q8 9 1 7L-6 7Q-10 7-10-5Z',
 ]
+// the opera glasses, held up to the eyes: brass barrels with a mother-of-pearl grip and a handle
+function operaGlasses([x, y, r, , d, dy, far]: Eyes) {
+  const barrel =
+    p('M-9-8L4-7L4 7L-9 8Z', '#f4ead8') + p('M-9 2L4 2L4 7L-9 8Z', '#d8c6b4') + line('M-5-7.6V7.6M0-7.2V7.2', '#e6b8c4', 1.2) +
+    p('M4-6L15-9V9L4 6Z', '#d9a63a') + p('M4-6L15-9V-3L4-2Z', light) + p('M15-10H18V10H15Z', '#a8741f') + p('M-12-9H-9V9H-12Z', '#a8741f') + oval(18, 0, 1.6, 8, '#9fd0e4')
+  const grip = line('M-2 7Q-4 24-15 36', '#8a5a1c', 3.6) + line('M-2 7Q-4 24-15 36', '#f0c65a', 2)
+  const k = r / 10
+  return at(x, y, (d ? at(d, dy, barrel, k * far) + line(`M0 0L${d} ${dy}`, '#a8741f', 3 * k) : '') + at(0, 0, grip + barrel, k * 1.05))
+}
 function glasses(i: number, fit: Eyes) {
   if (i < 0) return ''
+  if (i === 7) return operaGlasses(fit)
   const [x, y, r, ry, d, dy, far, arm, up] = fit,
     side = !d,
     itu = i === 2,
@@ -159,7 +180,7 @@ function glasses(i: number, fit: Eyes) {
       at(0, 0, chain, a / 10),
   )
 }
-const shoes = [msg('Social'), msg('Bota curta'), msg('Bota de obra'), msg('Tênis'), msg('Galocha')]
+const shoes = [msg('Social'), msg('Bota curta'), msg('Bota de obra'), msg('Tênis'), msg('Galocha'), msg('Polainas')]
 function shoe(i: number, far: boolean, scale: number, tall: boolean) {
   const [base, shade, shine, sole] = [
     [ink, '#101221', '#5a5f77', '#78452e'],
@@ -167,13 +188,15 @@ function shoe(i: number, far: boolean, scale: number, tall: boolean) {
     ['#ffc02a', '#cd7315', '#ffed82', '#302831'],
     ['#df3e37', '#a92532', '#ff8a6f', '#ede1c6'],
     ['#34465c', '#1a263c', '#6b87a0', '#121c2a'],
+    [ink, '#101221', '#5a5f77', '#0c0d16'],
   ][i]
-  const h = [10, 18, 30, 12, 31][i],
+  const h = [10, 18, 30, 12, 31, 17][i],
     boot = i === 2 || i === 4
   let top = p(`M-10-5L-11 -${h}Q-1 -${h - 2} 9 -${h}L9-6Z`, base) + p(`M-10-6L-11 -${h}L-6 -${h - 1}L-5-5Z`, shade)
   if (boot) top += p(`M-11 -${h}q10 1.8 21 0v4q-11 1.8-21 0Z`, i === 2 ? '#76472d' : shade) + line('M5-23L5-13', shine, 1.8)
   if (i === 1) top += p('M-7-16H2L1-10Q-3-6-6-10Z', shade) + p('M-10-17L-12-21H-9L-7-17Z', shade)
   if (i === 2) top += line('M0-21L8-20M0-17L8-16M0-13L8-12', '#70401e', 1.5)
+  if (i === 5) top = p('M-11-3L-10.5-17Q-1-15 8.5-17L11-6Q6-3 4-3Z', '#fbf4e6') + p('M-11-3L-10.5-17L-6-16L-5-3Z', '#d9cdb8') + [-14, -10, -6].map((y) => oval(5, y, 1.1, 1.1, '#1b1d28')).join('')
   const foot =
     p('M-10-10Q-5-8 4-11L8-11Q10-7 17-7Q24-6 23-2L-10-2Z', base) + p('M-10-10L-6-9Q-6-5-2-3H-10Z', shade) + line('M14-5Q18-6 20-4', shine, 1.4)
   const details =
@@ -181,7 +204,9 @@ function shoe(i: number, far: boolean, scale: number, tall: boolean) {
       ? p('M-9-8L-4-8L2-5L10-8L5-3H-6Z', cream) + p('M15-7Q24-7 23-2H17Z', cream) + line('M2-10L6-8M6-11L10-9', cream, 1.4)
       : i === 0
         ? line('M0-9L4-7M4-10L8-8', shine, 1)
-        : ''
+        : i === 5
+          ? p('M-9-10Q-3-8 5-11L12-8Q8-3 2-2L-8-2Z', '#fbf4e6') + line('M-2-2Q0 2 4-2', '#1b1d28', 1.2)
+          : ''
   let bottom = p('M-10-3H23Q25 0 20 0H-10Z', sole)
   if (boot) bottom += p('M-10-2v2h6v-2m4 0v2h5v-2m4 0v2h5v-2m4 0v2h4v-2', sole)
   // The cuff rotates with the shin, the toe with the foot. Only tall shafts grow.
@@ -225,9 +250,9 @@ export type AccessorySlot = (typeof ACCESSORY_SLOTS)[number]
 export type Accessories = Record<AccessorySlot, string>
 export const ACCESSORY_LABEL = { hat: msg('Chapéus'), glasses: msg('Óculos'), shoes: msg('Calçados') }
 const ids: Record<AccessorySlot, string[]> = {
-  hat: ['topHat', 'cap', 'cowboy', 'helmet', 'wizard', 'beanie', 'chef', 'bucket'],
-  glasses: ['gold', 'matrix', 'itu', 'round', 'aviator', 'monocle', 'goggles'],
-  shoes: ['dress', 'ankle', 'work', 'sneakers', 'rain'],
+  hat: ['topHat', 'cap', 'cowboy', 'helmet', 'wizard', 'beanie', 'chef', 'bucket', 'usher'],
+  glasses: ['gold', 'matrix', 'itu', 'round', 'aviator', 'monocle', 'goggles', 'opera'],
+  shoes: ['dress', 'ankle', 'work', 'sneakers', 'rain', 'spats'],
 }
 export const ACCESSORIES = {
   hat: hats.map(([label, svg], i) => ({ id: ids.hat[i], label, svg, view: '-42 -47 84 60' })),
@@ -237,6 +262,8 @@ export const ACCESSORIES = {
     return { id: ids.shoes[i], label, svg: shaft + foot, view: '-18 -36 49 41' }
   }),
 }
+/** The accessories that are not everyone's: won in the campaign's phases (lib/campaign-rewards.ts), never sold. */
+export const WON_ACCESSORIES: ReadonlySet<string> = new Set(['hat:usher', 'glasses:opera', 'shoes:spats'])
 export function accessoriesOf(src: Partial<Record<AccessorySlot, unknown>>): Accessories {
   const get = (key: AccessorySlot) => {
     const v = src[key]

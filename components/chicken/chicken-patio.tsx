@@ -113,6 +113,7 @@ import { resetPlayground } from "@/lib/pigchicken/playground-store"
 import { resetSoulMatch, setMatchBirthTeam, soulMatchStore } from "@/lib/pigchicken/soul-match-store"
 import type { ElementTeam } from "@/lib/pigchicken/soul-match"
 import { PatioChess } from "@/components/pigchicken/patio-chess"
+import { PhasePrizes } from "@/components/pigchicken/phase-prizes"
 import { mineStore } from "@/lib/pigchicken/mine-grid-store"
 import { defaultMineGrid } from "@/lib/pigchicken/mine-grid"
 import { patioFireflies, patioGround, patioItemGlow, patioInventoryLimit, patioNoteForces, patioNoteLoad, patioPiks, patioPvp, patioMineGrid, patioSceneMusic, patioScreens, patioTemple, patioWorldTop, patioZoom } from "@/lib/pigchicken/patio-settings"
@@ -1356,6 +1357,8 @@ export function ChickenPatio() {
       ))}
       {/* a match of a Mesa de chickenchess, over the Pátio */}
       <PatioChess />
+      {/* what a phase of the campaign gives, one prize at a time */}
+      <PhasePrizes />
       {/* an Ativador de grid: the count before its grid and the flash of its options */}
       <MineActivatorOverlay saved={savedGrid} world={{ width: screens * SCENE_W, top: worldTop, ground: WORLD_GROUND_Y }} />
       <ChickenChat players={chatPlayers} open={chatOpen} onOpenChange={setChatOpen} bottom={groundHeight + 12} myName={me?.name} />

@@ -119,6 +119,13 @@ export function thrownNotes(bank: number, rows: number): ScoreNote[] {
   })
 }
 
+/** The end of the waltz by the whole orchestra, from a bar to another of its last bank (for the kit's ceremony). */
+export function codaNotes(from: number, to: number) {
+  const { melody, parts } = banks[3], due = (n: ScoreNote) => n.start >= from && n.start < to
+  const of = (notes: ScoreNote[], voice: ScoreVoice, k: number) => notes.filter(due).map(n => ({ voice, midi: n.midi, vel: n.vel * k, at: (n.start - from) * BAR_SECS, dur: n.dur * BAR_SECS }))
+  return [...parts.flatMap(q => of(q.notes, q.voice, q.section < 0 ? 0.6 : 0.42)), ...of(melody, 'violin', 0.75)]
+}
+
 const SOURCE = 'opera'
 export const operaSource = (id: string) => `${SOURCE}:${id}`
 
