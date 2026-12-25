@@ -262,7 +262,7 @@ test('the Humanoide editor\'s values: one shape, within range, set in place for 
 test('more parts for the people, each with its zombie version, and random people drawn from all of them', () => {
   const { itemRarity } = loadTs('lib/chicken/rarity.ts')
   // every extra part is in its slot of the Vestiário's catalogue, of class Humano, and no breed's
-  assert.equal(H.HUMAN_EXTRA_PARTS.length, 36)
+  assert.equal(H.HUMAN_EXTRA_PARTS.length, 44)
   for (const p of H.HUMAN_EXTRA_PARTS) {
     assert.equal(LOOK_ART.art[p.slot][p.id], p.variant, p.id); assert.equal(variantClass(p.id), 'humano')
     assert.ok(!LOOK_ART.BREEDS.some(b => b.id === p.id), p.id)
@@ -270,7 +270,7 @@ test('more parts for the people, each with its zombie version, and random people
     for (const other of H.HUMAN_SLOTS) if (other !== p.slot) assert.ok(!LOOK_ART.art[other][p.id], `${p.id} only in ${p.slot}`)
   }
   assert.equal(new Set(H.HUMAN_PARTS.map(p => `${p.slot}:${p.id}`)).size, H.HUMAN_PARTS.length)
-  assert.equal(new Set(H.HUMAN_EXTRA_PARTS.map(p => p.variant.label)).size, 36)
+  assert.equal(new Set(H.HUMAN_EXTRA_PARTS.map(p => p.variant.label)).size, 44)
   // on a person, each draws something of its own (hair, clothes, sleeves, legs)
   const base = LOOK_ART.breedLook('humano-homem'), plain = LOOK_ART.compose(base)
   for (const p of H.HUMAN_EXTRA_PARTS.filter(x => !x.zombie)) assert.notEqual(LOOK_ART.compose({ ...base, [p.slot]: p.id }), plain, p.id)
@@ -298,7 +298,7 @@ test('more parts for the people, each with its zombie version, and random people
   assert.ok(LOOK_ART.person({ ...base, ...H.randomHumanLook(() => 0) })); assert.ok(LOOK_ART.person({ ...base, ...H.randomHumanLook(() => 1) }))
   // how many different zombies a horde can have
   const count = (zombie, child) => H.HUMAN_SLOTS.reduce((n, slot) => n * H.HUMAN_PARTS.filter(p => p.slot === slot && p.zombie === zombie && (slot !== 'torso' || !!p.child === child)).length, 1)
-  assert.equal(count(true, false), 10 * 4 * 5 * 7 * 7); assert.equal(count(true, true), 9800); assert.equal(count(false, false), 9800)
+  assert.equal(count(true, false), 14 * 4 * 5 * 7 * 7); assert.equal(count(true, true), 13720); assert.equal(count(false, false), 13720)
 })
 
 // ---------- the horde's zombies (lib/chicken/humanoid-horde.ts) ----------

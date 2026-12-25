@@ -644,10 +644,15 @@ function parts(p: Person, zombie: boolean): Partial<Record<ChickenSlot, ChickenA
 // ---------- more parts for the same people ----------
 // Parts that are no one's whole look: they show in the Vestiário's part tabs (Cabeça, Braços, Corpo, Pernas) and are
 // what the random people draw from. Each has its zombie version (faded, torn, messy), like the eight people's.
+const BLOND = '#ecc558'
 const HAIRS: { id: string; label: string; zlabel: string; hair: HumanHair }[] = [
   { id: 'careca', label: msg('Careca'), zlabel: msg('Careca zumbi'), hair: { style: 'careca', color: '#2a1d1a' } },
   { id: 'black', label: msg('Black power'), zlabel: msg('Black power zumbi'), hair: { style: 'black', color: '#1f1512' } },
   { id: 'longo', label: msg('Cabelo longo ruivo'), zlabel: msg('Cabelo longo ruivo zumbi'), hair: { style: 'longo', color: '#c4622a' } },
+  { id: 'loiro-curto', label: msg('Cabelo curto loiro'), zlabel: msg('Cabelo curto loiro zumbi'), hair: { style: 'curto', color: BLOND } },
+  { id: 'loiro-longo', label: msg('Cabelo longo loiro'), zlabel: msg('Cabelo longo loiro zumbi'), hair: { style: 'longo', color: BLOND } },
+  { id: 'loiro-rabo', label: msg('Rabo de cavalo loiro'), zlabel: msg('Rabo de cavalo loiro zumbi'), hair: { style: 'rabo', color: BLOND, tie: C.red } },
+  { id: 'loiro-coques', label: msg('Coques loiros'), zlabel: msg('Coques loiros zumbi'), hair: { style: 'coques', color: BLOND, tie: C.blue } },
   { id: 'moicano', label: msg('Moicano rosa'), zlabel: msg('Moicano rosa zumbi'), hair: { style: 'moicano', color: '#d6336c' } },
   { id: 'palha', label: msg('Chapéu de palha'), zlabel: msg('Chapéu de palha zumbi'), hair: { style: 'chapeu', color: '#3d2418', cap: '#e3c26b', tie: C.red } },
   { id: 'gorro', label: msg('Gorro verde'), zlabel: msg('Gorro verde zumbi'), hair: { style: 'gorro', color: '#d9b65a', cap: C.green, tie: C.cream } },

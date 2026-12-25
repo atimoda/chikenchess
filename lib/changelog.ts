@@ -9,6 +9,9 @@ const RECENT = [
     date: '24/12/2026',
     title: 'Paletas de cores e postes de luz no Pátio, golpe a cada flick, aberturas em quatro frases, expressão por estado, acordes e mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
     groups: [
+      { title: 'Vestiário · Humanos', items: [
+        'Cabelo loiro para as pessoas, em Cabeça → Cabelo e chapéu: Cabelo curto loiro, Cabelo longo loiro, Rabo de cavalo loiro e Coques loiros, cada um também na versão zumbi. Entram no Sortear e nos zumbis das hordas.',
+      ] },
       { title: 'Pátio · Postes de luz', items: [
         'Novo Poste de luz no Modo editor (Elementos → Iluminação), com quatro coberturas: Globo aberto ilumina para todos os lados, Globo com tampa deixa escapar luz para cima, Meia cúpula ilumina para os lados e para baixo, e Cúpula fechada joga um cone de luz só no chão.',
         'No Editar do poste: cobertura, Intensidade, Alcance, Abertura e Cor da luz.',
