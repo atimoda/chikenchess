@@ -4,10 +4,10 @@ Comportamento atual (11/11, v2.8.0). Vale em todas as cenas e modos do Pátio (l
 
 ## Espaço abaixo do chão
 
-- **O que é:** quanto chão aparece abaixo dos bonecos, no pé da tela, onde fica a barra do inventário. Era fixo em 100 px (`BAR_GROUND_H`); agora cada Pátio guarda o seu em Configurações do Pátio → **Espaço abaixo do chão** (`settings.ground`, 30 a 400 px em passos de 10, padrão 100; `PATIO_GROUND` e `patioGround` em `lib/pigchicken/patio-settings.ts`).
+- **O que é:** quanto chão aparece abaixo dos bonecos, no pé da tela, onde fica a barra do inventário. Era fixo em 100 px (`BAR_GROUND_H`); agora cada Pátio guarda o seu em Configurações do Pátio → **Espaço abaixo do chão** (`settings.ground`, 30 a 400 px em passos de 10, padrão 130, que era 100 até 25/12, v2.40.0; `PATIO_GROUND`, `patioGround` e `patioGroundOnScreen` em `lib/pigchicken/patio-settings.ts`).
 - **Efeito:** o chão do mundo fica a essa distância do pé da tela; a câmera vertical, os bonecos (locais, extras, online, pintinhos), a moldura dos limites e o chat acompanham na hora (`groundHeight` em `components/chicken/chicken-patio.tsx`). A barra do inventário não muda de lugar: abaixo de uns 90 px ela passa a cobrir o chão.
-- **Escopo:** desktop, tablet e celular deitado. No celular em pé com controles de toque, o espaço continua sendo o dos controles (não usa o valor).
-- **Quem muda:** quem pode editar o Pátio; os demais veem o valor. Duplo clique e **Padrão** voltam ao padrão do jogo. Salvo com o Pátio como o resto de `settings`; Pátios salvos antes usam 100.
+- **Escopo:** desktop, tablet e celular deitado. No celular deitado (tela de toque com menos de 500 px de altura), o padrão vale 100; qualquer outro valor vale igual. No celular em pé com controles de toque, o espaço continua sendo o dos controles (não usa o valor).
+- **Quem muda:** quem pode editar o Pátio; os demais veem o valor. Duplo clique e **Padrão** voltam ao padrão do jogo. Salvo com o Pátio como o resto de `settings`; Pátios salvos sem valor próprio usam o padrão.
 
 ## Salvar no game (admin) — no servidor desde 25/11
 

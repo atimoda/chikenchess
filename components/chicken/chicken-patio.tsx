@@ -49,7 +49,7 @@ import type { TrainingSpawnRequest } from "@/lib/pigchicken/training-spawn"
 import { getOnlineClient } from "@/lib/online/client"
 import { patioInviteLink, sendInvite } from "@/lib/online/invites"
 import type { OnlineFriend } from "@/lib/online/types"
-import { ChickenLayer, STICK, useChickenTouch, usePortrait, useTouchLayout } from "./chicken-layer"
+import { ChickenLayer, STICK, useChickenTouch, useLowTouchScreen, usePortrait, useTouchLayout } from "./chicken-layer"
 import { ChickenPortal, playPortalSound, type ChickenPortalWorld } from "./chicken-portal"
 import { portalGate, PORTAL_TRANSITION_MS } from "@/lib/chicken/portal"
 import { PatioPortals, ROOM_PORTAL_Z, roomActors, useRoomShown, type PatioPortalTravel } from "@/components/pigchicken/patio-portals"
@@ -115,7 +115,7 @@ import type { ElementTeam } from "@/lib/pigchicken/soul-match"
 import { PatioChess } from "@/components/pigchicken/patio-chess"
 import { mineStore } from "@/lib/pigchicken/mine-grid-store"
 import { defaultMineGrid } from "@/lib/pigchicken/mine-grid"
-import { patioFireflies, patioGround, patioItemGlow, patioInventoryLimit, patioPiks, patioPvp, patioMineGrid, patioSceneMusic, patioScreens, patioTemple, patioWorldTop, patioZoom } from "@/lib/pigchicken/patio-settings"
+import { PATIO_GROUND, patioFireflies, patioGroundOnScreen, patioItemGlow, patioInventoryLimit, patioPiks, patioPvp, patioMineGrid, patioSceneMusic, patioScreens, patioTemple, patioWorldTop, patioZoom } from "@/lib/pigchicken/patio-settings"
 import { SCENE_W, WORLD_GROUND_Y, worldScenes } from "@/lib/pigchicken/world"
 import { saveDefaultCamera, saveDefaultTuning } from "@/lib/admin/game-defaults-client"
 import { RevertToDefaultButton, SaveToGameButton, SaveToPatioButton, VersionsButton } from "@/components/admin/save-to-game-button"
@@ -181,7 +181,7 @@ export function ChickenPatio() {
   // the Camadas panel: the header's eye and the Modo editor palette's button
   const [layersOpen, setLayersOpen] = useState(false)
   // a phone held upright: the whole scene moves up and the touch controls get the ground below it to themselves
-  const showTouch = useChickenTouch(), portrait = usePortrait()
+  const showTouch = useChickenTouch(), portrait = usePortrait(), lowScreen = useLowTouchScreen(PATIO_GROUND.phoneH)
   const lifted = showTouch && portrait
   const controlsBottom = lifted ? 16 : undefined
   // tela cheia: segue o estado real do navegador (Esc também sai)
@@ -970,7 +970,7 @@ export function ChickenPatio() {
   // on desktop and tablet the world rises so her ground sits above the inventory bar at the bottom, by as much as
   // the Pátio says (Configurações do Pátio → Espaço abaixo do chão); a phone held upright keeps the touch controls' room.
   // The same configured value (`edgePad`) sets how much black border shows at the ceiling and side limits.
-  const edgePad = patioGround(patio?.layout.settings)
+  const edgePad = patioGroundOnScreen(patio?.layout.settings, lowScreen)
   const groundHeight = lifted ? 16 + STICK + 12 + STICK + 16 : edgePad
   const pqWorld = useMemo(() => ({ ...pq, screens }), [pq, screens])
   // the entry portal (to the globe, and where she arrives) as the layout places it

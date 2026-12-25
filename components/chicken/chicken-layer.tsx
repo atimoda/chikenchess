@@ -144,18 +144,21 @@ export function useChickenTouch() {
   return useTouchControls(touchMode)
 }
 
-// a phone held upright: the screen is taller than wide
-export function usePortrait() {
-  const [portrait, setPortrait] = useState(false)
+function useMedia(query: string) {
+  const [on, setOn] = useState(false)
   useEffect(() => {
-    const mq = window.matchMedia("(orientation: portrait)")
-    const update = () => setPortrait(mq.matches)
+    const mq = window.matchMedia(query)
+    const update = () => setOn(mq.matches)
     update()
     mq.addEventListener("change", update)
     return () => mq.removeEventListener("change", update)
-  }, [])
-  return portrait
+  }, [query])
+  return on
 }
+// a phone held upright: the screen is taller than wide
+export const usePortrait = () => useMedia("(orientation: portrait)")
+// a phone lying down: a touch screen this low (px)
+export const useLowTouchScreen = (height: number) => useMedia(`(pointer: coarse) and (max-height: ${height - 1}px)`)
 
 // groundHeight: how high the ground reaches from the bottom of the screen; controlsBottom: where the touch controls sit
 // touch: forces the on-screen controls on or off (the globe has its own switch); left out, the saved setting decides
