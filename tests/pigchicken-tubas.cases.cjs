@@ -12,7 +12,7 @@ const { WIND_LAYERS, windFiles, windSampleOf } = loadTs('lib/pigchicken/wind-sam
 const { windBankOf } = loadTs('lib/pigchicken/wind-play.ts')
 const { VOICE_LABELS } = loadTs('lib/pigchicken/synth.ts')
 const { shotClass } = loadTs('lib/pigchicken/souls.ts')
-const { DEFAULT_STANCE_DYNAMICS, DYNAMIC_VEL, STANCES } = loadTs('lib/pigchicken/stance-dynamics.ts')
+const { DEFAULT_STANCE_DYNAMICS, STANCES } = loadTs('lib/pigchicken/stance-dynamics.ts')
 const { factoryTune, tonicNote, tuneSemis } = loadTs('lib/pigchicken/vuvuzela.ts')
 const { defaultLayout } = loadTs('lib/pigchicken/layout.ts')
 const { createCombat } = loadTs('lib/pigchicken/combat.ts')
@@ -85,12 +85,10 @@ test('the three tubas: brass on the rifle\'s sheet, the note held, recorded voic
   assert.equal(ci.breath, 6); assert.equal(ci.recoilPush, 280)
 })
 
-test('the Cimbasso does not play soft (Piano at the least) and harmonizes more flying and in the slide', () => {
+test('the Cimbasso goes an octave down brooding and harmonizes more flying and in the slide', () => {
   const ci = DEFAULT_ITEMS.cimbasso
-  for (const s of STANCES) {
-    const general = DEFAULT_STANCE_DYNAMICS[s]
-    assert.equal(ci.stances[s].dyn, DYNAMIC_VEL[general] < DYNAMIC_VEL.p ? 'p' : general, s)
-  }
+  for (const s of STANCES) assert.equal(ci.stances[s].dyn, DEFAULT_STANCE_DYNAMICS[s], s)
+  assert.deepEqual(ci.stances.brood.set, [{ key: 'octave', value: ci.octave - 1 }])
   for (const s of ['fly', 'slide']) {
     const dmg = ci.stances[s].set.find(e => e.key === 'damage')
     assert.ok(dmg && dmg.value > ci.damage, s)
@@ -202,8 +200,7 @@ test('the Vuvuzela: a stadium horn on the pump\'s sheet, one note, freezing, nev
   assert.equal(d.breath, 6); assert.equal(d.recoilPush, 300)
   assert.equal(windBankOf(d.voice), null, 'synthesized')
   assert.equal(VOICE_LABELS.vuvuzela, 'Vuvuzela')
-  const dyn = Object.fromEntries(STANCES.map(s => [s, d.stances[s].dyn]))
-  assert.deepEqual(dyn, { brood: 'mf', crouch: 'mf', crouchRun: 'mf', crouchWalk: 'f', glide: 'f', idle: 'f', walk: 'f', run: 'ff', jump: 'ff', fly: 'fff', slide: 'fff' })
+  for (const s of STANCES) assert.equal(d.stances[s].dyn, 'f', s)
   for (const s of ['fly', 'slide']) assert.deepEqual(d.stances[s].set, [{ key: 'octave', value: d.octave + 1 }])
 })
 

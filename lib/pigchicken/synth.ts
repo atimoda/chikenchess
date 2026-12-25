@@ -201,6 +201,7 @@ function tapRing(f: number, dur: number) {
 // stop: fades the note out (in `fade` s; 0.25 by default); setVolume: its loudness over the one it started with (1),
 // up to HELD_VOLUME_MAX (a note started pianississimo that swells to fortississimo: lib/pigchicken/stance-dynamics.ts)
 // setPatch: a note of the Synth glides to another patch while it sounds (her stance changed)
+// setVibrato: a held note's own vibrato grows, shrinks or changes speed while it sounds (her stance changed)
 export const HELD_VOLUME_MAX = 8
 // the breath through a wind voice that sounds with its notes (the flutes' air, a reed's or a mouthpiece's puff), over
 // the level each voice was made with: 30% (it came out too loud), before the item's own (Sopro junto com a nota)
@@ -208,7 +209,7 @@ const WIND_AIR = 0.3
 // setMouth: the mouth over a held drone (the Didgeridoo's voices only: lib/pigchicken/drone-mouth.ts)
 // setPitch: `secs` how long the pitch takes to get there (0.06 s when missing; the trombone's fall takes longer)
 // setMute: the plunger mute over the bell, 0 open … 1 shut (the trombones' voices only: MUTED_VOICES)
-export type Held = { setPitch: (midi: number, secs?: number) => void; setVolume?: (v: number) => void; setMouth?: (m: Mouth) => void; setPatch?: (p: SynthPatch) => void; setMute?: (m: number) => void; stop: (fade?: number) => void }
+export type Held = { setPitch: (midi: number, secs?: number) => void; setVolume?: (v: number) => void; setMouth?: (m: Mouth) => void; setPatch?: (p: SynthPatch) => void; setVibrato?: (v: Vibrato) => void; setMute?: (m: number) => void; stop: (fade?: number) => void }
 // the voices with a plunger mute (the Trombone de vara's Surdina desentupidor)
 export const MUTED_VOICES: ReadonlySet<VoiceId> = new Set<VoiceId>(['trombone', 'bassTrombone'])
 /** The mute's low-pass for how shut it is (0 open … 1 shut): its cutoff (Hz) and resonance (the “uá” as it opens). */
@@ -726,14 +727,23 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
     }
   }
   // the note's own vibrato: one LFO on every pitched part, each by its own share of the sway
-  if (opts.vib && opts.vib.depth > 0 && freqs.length) {
-    const sway = 2 ** (Math.min(200, opts.vib.depth) / 1200) - 1, delay = Math.max(0, opts.vib.delay)
+  // (a held note has it even at 0, for setVibrato)
+  let setVibrato: Held['setVibrato']
+  if (opts.vib && (opts.vib.depth > 0 || sustain) && freqs.length) {
+    const swayOf = (depth: number) => 2 ** (Math.min(200, Math.max(0, depth)) / 1200) - 1
+    const sway = swayOf(opts.vib.depth), delay = Math.max(0, opts.vib.delay)
     const lfo = osc(a, 'sine', Math.max(0.1, Math.min(20, opts.vib.rate)), t)
-    freqs.forEach((p, i) => {
+    const depths = freqs.map((p, i) => {
       const g = a.createGain()
       g.gain.setValueAtTime(0, t); g.gain.setValueAtTime(0, t + delay); g.gain.linearRampToValueAtTime(f * ratios[i] * sway, t + delay + 0.15)
       lfo.connect(g); g.connect(p)
+      return g.gain
     })
+    if (sustain) setVibrato = v => {
+      const now = a.currentTime
+      lfo.frequency.setTargetAtTime(Math.max(0.1, Math.min(20, v.rate)), now, 0.05)
+      depths.forEach((g, i) => { g.cancelScheduledValues(now); g.setTargetAtTime(f * ratios[i] * swayOf(v.depth), now, 0.08) })
+    }
     sources.push(lfo)
   }
   sources.forEach(s => { s.start(t); if (!sustain) s.stop(end + 0.05) })
@@ -751,6 +761,7 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
     ...(mute ? { setMute: (x: number) => { const mf = muteFilter(x), now = a.currentTime; mute.frequency.setTargetAtTime(mf.hz, now, 0.02); mute.Q.setTargetAtTime(mf.q, now, 0.02) } } : null),
     setVolume(x: number) { level.gain.setTargetAtTime(Math.max(0, Math.min(HELD_VOLUME_MAX, x)), a.currentTime, 0.03) },
     setMouth,
+    ...(setVibrato ? { setVibrato } : null),
     ...(patchTo ? { setPatch: (p: SynthPatch) => patchTo!(p, a.currentTime) } : null),
     // (it holds the loudness the envelope has now and fades from there: reading `gain.value` instead gives the last
     // value set by hand on some browsers, a jump that sounds like a second attack)

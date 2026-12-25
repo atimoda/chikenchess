@@ -108,6 +108,9 @@ import { defaultChessTable } from "@/lib/pigchicken/chess-table"
 import { mineZoneBoxes } from "@/lib/pigchicken/mine-zones"
 import { drawScaleFan, SCALE_FAN_R, seatedFanSize } from "@/components/pigchicken/draw/scale-fan"
 import { starSeatFrame } from "@/components/pigchicken/draw/star-grid"
+import { drawStanceDebug, type StanceLine } from "@/components/pigchicken/draw/stance-debug"
+import { stanceModifiers } from "@/lib/pigchicken/stance-labels"
+import { STANCE_LABELS } from "@/lib/pigchicken/stance-dynamics"
 import { drawAmmoAround, drawAmmoDrops, drawAmmoHud } from "@/components/pigchicken/draw/ammo-hud"
 import { drawNoteBits, drawNoteHud } from "@/components/pigchicken/draw/note-hud"
 import { NOTE_HUD_R, newNoteView, noteLook, slotsOf, stepNoteView, type NoteView } from "@/lib/pigchicken/note-hud"
@@ -3251,6 +3254,17 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (netStageStore.size) {
         const people = getNetState().info?.players
         drawRemoteStageHuds(overlay, netStageStore.list(performance.now()), stageTop, pid => people?.find(p => p.pid === pid)?.name ?? "?")
+      }
+      // Debug: what each player's body is changing on the instrument they hold, under the panels at the top
+      if (S.debug) {
+        const lines: StanceLine[] = []
+        for (const id of ["p1", ...extraList.map(([id]) => id).filter(id => !botsRef.current?.[id])]) {
+          combat.use(id)
+          const now = combat.stanceNow
+          if (now) lines.push({ stance: tr(STANCE_LABELS[now.stance]), modifiers: stanceModifiers(now.item, now.stance, now, tr), tint: extraList.length ? tints?.[id] ?? "#ffffff" : "#ffffff" })
+        }
+        combat.use("p1")
+        drawStanceDebug(overlay, lines, stageTop + 52 * netStageStore.size + (inTemple && !stages.any ? 66 : 0))
       }
       if (stageDebugRef.current) drawStageDebug(overlay, stages.all, st.height - groundHRef.current)
       if (hudRef.current) hudRef.current.style.display = S.debug ? "" : "none"

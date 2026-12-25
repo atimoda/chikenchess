@@ -88,7 +88,10 @@ test('Estrela hands: a press plays its cell, a drag the cells it goes into, noth
 
 test('Estrela dynamics: the instrument\'s own table, by the body and sitting by the binds as if she moved', () => {
   // (the stances and the table themselves: tests/pigchicken-stance-dynamics.cases.cjs)
-  const dyn = (state, vx = 0, vy = 0) => DEFAULT_ITEMS.grandpiano.stances[S.stanceOf({ state, vx, vy })].dyn
+  // (a table with a dynamic of its own in each stance: the piano's is Forte in all of them)
+  for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS.grandpiano.stances[s].dyn, 'f', s)
+  const table = S.OLD_STANCE_DYNAMICS
+  const dyn = (state, vx = 0, vy = 0) => table[S.stanceOf({ state, vx, vy })]
   assert.equal(dyn('brood'), 'ppp')
   assert.equal(dyn('crouch'), 'pp')
   assert.equal(dyn('idle'), 'mp')
@@ -98,7 +101,7 @@ test('Estrela dynamics: the instrument\'s own table, by the body and sitting by 
   assert.equal(dyn('fly', 0, -100), 'ff')
   assert.equal(dyn('slide', 400), 'fff')
   const b = o => ({ ...S.NO_MOVES, ...o })
-  const sit = (o, jumpFor = 0) => DEFAULT_ITEMS.grandpiano.stances[S.bindStance(b(o), jumpFor)].dyn
+  const sit = (o, jumpFor = 0) => table[S.bindStance(b(o), jumpFor)]
   assert.equal(sit({ brood: true }), 'ppp')
   assert.equal(sit({ crouch: true }), 'pp')
   assert.equal(sit({}), 'mp')
@@ -165,13 +168,13 @@ test('Piano de cauda: sits on the Estrela; a click plays, Pular keeps her seated
   const hand = { angle: 0, reach: Math.hypot(cell.x, cell.y), kind: 'point' }
   c.setStringHands([hand, null])
   assert.equal(c.starHands[0], cell.index)
-  // a click: its note at the standing dynamic (mp), flying off
+  // a click: its note at the piano's dynamic (Forte), flying off
   const before = c.bullets.length
   notes.length = 0
   step({ fire: true, firePressed: true, moves: { ...S.NO_MOVES } })
   // (the key is an F: outside the zone's scale, C major pentatonic, so without Chocar the E under it plays)
   assert.deepEqual(notes.map(n => [n.voice, Math.round(n.midi)]), [['grandPiano', 64]])
-  assert.ok(Math.abs(notes[0].vel - S.DYNAMIC_VEL.mp) < 1e-9)
+  assert.ok(Math.abs(notes[0].vel - S.DYNAMIC_VEL.f) < 1e-9)
   assert.equal(c.bullets.length, before + 1)
   assert.ok(c.starAge(cell.index) < 0.1)
   // Chocar held opens the notes outside the scale (Notas cromáticas): the key's own F
@@ -179,7 +182,7 @@ test('Piano de cauda: sits on the Estrela; a click plays, Pular keeps her seated
   notes.length = 0
   step({ fire: true, firePressed: true, moves: { ...S.NO_MOVES, brood: true } })
   assert.deepEqual(notes.map(n => [n.voice, Math.round(n.midi)]), [['grandPiano', 65]])
-  assert.ok(Math.abs(notes[0].vel - S.DYNAMIC_VEL.ppp) < 1e-9)
+  assert.ok(Math.abs(notes[0].vel - S.DYNAMIC_VEL.f) < 1e-9)
   step({ moves: { ...S.NO_MOVES } })
   // a gamepad trigger at a quarter: it plays, softer
   notes.length = 0
@@ -187,8 +190,8 @@ test('Piano de cauda: sits on the Estrela; a click plays, Pular keeps her seated
   c.setStringHands([{ angle: 0, reach: Math.hypot(cell.x, cell.y), kind: 'stick' }, null])
   step({ fireDepth: 0.25, moves: { ...S.NO_MOVES } })
   assert.equal(notes.length, 1)
-  assert.ok(Math.abs(notes[0].vel - S.DYNAMIC_VEL.mp * 0.25) < 1e-9)
-  // Correr held: the note goes into the run (at mf); let go: the burst plays it again
+  assert.ok(Math.abs(notes[0].vel - S.DYNAMIC_VEL.f * 0.25) < 1e-9)
+  // Correr held: the note goes into the run (at Forte); let go: the burst plays it again
   step({ moves: { ...S.NO_MOVES } })
   notes.length = 0
   c.setStringHands([hand, null])
@@ -197,7 +200,7 @@ test('Piano de cauda: sits on the Estrela; a click plays, Pular keeps her seated
   assert.deepEqual(c.starRun, [cell.index])
   step({ moves: { ...S.NO_MOVES, run: false } })
   assert.equal(notes.length, 2)
-  assert.ok(Math.abs(notes[0].vel - S.DYNAMIC_VEL.mf) < 1e-9)
+  assert.ok(Math.abs(notes[0].vel - S.DYNAMIC_VEL.f) < 1e-9)
   // Golpe gets her up (Pular does not: the engine keeps her seated, see seatKeepsJump)
   step({ melee: true })
   assert.equal(c.seated, null)

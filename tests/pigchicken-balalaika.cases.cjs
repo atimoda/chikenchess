@@ -48,8 +48,9 @@ test('the item: Cordas on the pump\'s sheet, narrow fan, three strings, Bordão 
   // the table: the general rule's dynamics, its own numbers per stance
   for (const s of S.STANCES) assert.equal(d.stances[s].dyn, S.DEFAULT_STANCE_DYNAMICS[s], s)
   const val = (s, k) => d.stances[s].set.find(e => e.key === k)?.value
-  assert.equal(val('brood', 'pellets'), 1)
-  assert.equal(val('crouch', 'pellets'), 2)
+  // (over the open string: brooding the triad, crouched a sixth, a third and a fifth)
+  assert.deepEqual([val('brood', 'pellets'), val('brood', 'int2'), val('brood', 'int3')], [4, 2, 4])
+  assert.deepEqual(['crouch', 'crouchWalk', 'crouchRun'].map(s => val(s, 'int2')), [5, 2, 4])
   assert.ok(val('crouch', 'strum') > d.strum, 'crouched: a slow, arpeggiated strum')
   assert.ok(val('slide', 'strum') < d.strum, 'in the slide: a dry strum')
   // the tremolo at the arpeggiator's speed (19/12): sextuplets of the zone's beat, thirty-seconds flying and in the
@@ -137,8 +138,8 @@ test('combat: without the Tremolo de rasgueado, holding plays one strum', () => 
 
 test('combat: the stances change the strings, the strum and the tremolo\'s speed', () => {
   const r = rig('balalaika')
-  assert.equal(hold(r, { state: 'brood' }, 1)[0].length, 1, 'brooding: only the melody')
-  assert.equal(hold(r, { state: 'crouch' }, 1)[0].length, 2, 'crouched: two strings')
+  assert.equal(hold(r, { state: 'brood' }, 1)[0].length, 4, 'brooding: the triad over the open string')
+  assert.equal(hold(r, { state: 'crouch' }, 1)[0].length, 3, 'crouched: the melody, its sixth and the open string')
   assert.equal(r.c.def().strum, 0.06)
   assert.equal(hold(r, { state: 'idle' }, 1)[0].length, 3)
   const idle = hold(r, { state: 'idle' }, 62).length, running = hold(r, { state: 'run', vx: 300 }, 62, { ...S.NO_MOVES, run: true }).length

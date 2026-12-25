@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.39.0',
     date: '24/12/2026',
-    title: 'Paletas de cores e postes de luz no Pátio, golpe a cada flick, aberturas em quatro frases, acordes e mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
+    title: 'Paletas de cores e postes de luz no Pátio, golpe a cada flick, aberturas em quatro frases, expressão por estado, acordes e mira dos instrumentos, início suave, primeiro clique e ajustes no Pátio e na partida',
     groups: [
       { title: 'Pátio · Postes de luz', items: [
         'Novo Poste de luz no Modo editor (Elementos → Iluminação), com quatro coberturas: Globo aberto ilumina para todos os lados, Globo com tampa deixa escapar luz para cima, Meia cúpula ilumina para os lados e para baixo, e Cúpula fechada joga um cone de luz só no chão.',
@@ -36,6 +36,15 @@ const RECENT = [
         'A mira encolhe enquanto o botão do golpe está apertado e volta ao tamanho normal ao soltar.',
         'O golpe a cada flick também vale no globo.',
         'Nova opção “Aplica um golpe a cada flick do arraste” em Itens → Golpe → Arraste do golpe, agora o padrão dos itens e das mãos vazias. O Bastão Jedi fica em “Repete à risca”, com o rastro brilhando. Com ela aparecem Duração mínima do golpe no flick (0,08 s) e Duração máxima (0,5 s). A lâmina seguindo o arraste e o golpe só ao soltar continuam como opções.',
+      ] },
+      { title: 'Pátio · Expressão por estado', items: [
+        'O estado do boneco não muda mais o volume dos instrumentos: todos os estados tocam no mesmo volume, e parado ou andando o som fica mais forte que antes. O que muda agora é o que se toca.',
+        'Agachado, Harpa de lira, Teclado, Hangdrum, Marimbula e Balalaika ganham uma segunda nota, com um intervalo parado, outro andando e outro correndo, como já era no Violão. O Harpejji também passa a ter três.',
+        'Chocando, Harpa de lira e Teclado tocam o baixo junto (oitava abaixo e quinta), a Balalaika toca o acorde sobre a corda solta, e Sax, Clarinete, Oboé, Fagote, Trompete, Trompa e Cimbasso descem uma oitava.',
+        'Planando, flautas, palhetas e violino ficam com um vibrato largo e lento, inclusive no meio de uma nota segurada; Teclado, Hangdrum e Marimbula deixam a nota soar mais.',
+        'Pulando, a Harpa de lira e o Harpejji tocam um acorde de quatro notas; Voando e Planando, o Harpejji soma a oitava de baixo.',
+        'Tudo continua ajustável em Itens → Dinâmica pelo estado. O que você já tinha mudado ali fica como estava.',
+        'Com Ajustes → Debug ligado, uma linha discreta no alto, ao centro, mostra o estado do boneco e o que ele está mudando no instrumento.',
       ] },
       { title: 'Pátio · Acordes e munição dos instrumentos', items: [
         'Agachando ou chocando, o Violão e o Harpejji tocam intervalos escolhidos, sempre no tom da zona. Violão: décima agachado, sexta agachado andando, quinta agachado correndo, quinta e décima chocando. Harpejji: sexta agachado, terça e sétima chocando.',

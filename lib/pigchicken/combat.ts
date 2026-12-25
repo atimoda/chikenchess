@@ -713,9 +713,24 @@ export function createCombat() {
   // instrument as it plays now)
   const patchedIn = new WeakMap<Held, Stance | null>()
   function followPatch(h: Held | null | undefined, d: ItemDef) {
+    if (h) followVib(h, d)
     if (!h?.setPatch || d.voice !== SYNTH_VOICE || patchedIn.get(h) === stance) return
     patchedIn.set(h, stance)
     h.setPatch(synthPatch(d, music.secondsPerBeat()))
+  }
+  // a held note's vibrato follows her stance too (gliding, wider and slower): heldNote keeps the one it started with
+  const vibNow = new WeakMap<Held, string>()
+  const vibKey = (d: ItemDef) => `${d.vibratoDepth}/${d.vibratoRate}`
+  function heldNote(d: ItemDef, ...args: Parameters<MusicOut['hold']>) {
+    const h = out.hold(...args)
+    if (h) vibNow.set(h, vibKey(d))
+    return h
+  }
+  function followVib(h: Held, d: ItemDef) {
+    const key = vibKey(d), was = vibNow.get(h)
+    if (was === undefined || was === key) return
+    vibNow.set(h, key)
+    h.setVibrato?.(vibOf(d))
   }
   // what the stance's dynamic does to the loudness of an instrument's notes (1: Forte, or no stance)
   const dynGain = (d: ItemDef) => (stance && d.instrument ? dynamicGain(d.stances[stance].dyn) : 1)
@@ -2752,7 +2767,7 @@ export function createCombat() {
   function stepStar(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, body: Body, dt: number) {
     const st = harp.star, sc = STAR_SCALE, g = sc.grid, moves = input.moves ?? NO_MOVES
     st.t += dt
-    st.dyn = stance ? d.stances[stance].dyn : 'mp'
+    st.dyn = stance ? d.stances[stance].dyn : 'f'
     const beat = music.secondsPerBeat()
     // (a release left waiting while she held something else is let go, not played all at once)
     st.run.queue = st.run.queue.filter(q => q.due >= st.t - 0.25)
@@ -2843,7 +2858,7 @@ export function createCombat() {
       const fade = sustained ? fadeNow(d, tied) : undefined
       if (sustained) notes.forEach((m, i) => {
         const v: Sustain['voices'][number] = { base: m, bend: tremBend + detuneNow() + tune, held: null }, vol = 0.75 * noteVol(d)
-        const hold = () => { v.held = out.hold(voice, v.base + v.bend, vibOf(d), vol, tied, fade) }
+        const hold = () => { v.held = heldNote(d, voice, v.base + v.bend, vibOf(d), vol, tied, fade) }
         voices.push(v)
         if (i > 0 && wait > 0) late[i] = held => { if (held) hold(); else out.note(voice, v.base + v.bend, 0, d.noteLen, vol, undefined, vibOf(d)) }
         else hold()
@@ -2866,6 +2881,8 @@ export function createCombat() {
     // (a picked chord with fewer notes than strings lets out no more than it has, its fan still centred on the aim)
     const fly = wait > 0 ? Math.min(n, notes.length) : n
     const even = d.instrument && d.noteFan > 0 && n > 1
+    // (an instrument whose notes burst, the Teclado: the notes of a chord share one burst's harmony and its ring)
+    const share = d.instrument ? n : 1
     for (let i = 0; i < fly; i++) {
       const u = fly === 1 ? rand(-0.5, 0.5) : (i / (fly - 1) - 0.5) * (even ? (fly - 1) / (n - 1) : 1) + (even ? 0 : rand(-0.3, 0.3) / fly)
       const a = aim.angle + u * spreadDeg * (1 - aim.p) * DEG
@@ -2874,14 +2891,14 @@ export function createCombat() {
       const turn = fly - 1 - i
       const b: Bullet = {
         x: mx, y: my, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dist: 0, damage: damage * bonus, pierce: d.pierce, hits: new Set(), size: d.size * (pedal ? PEDAL_SIZE : 1), drop: d.drop, range: d.range,
-        item: h.item, t: 0, explode: d.explodeRadius, explodeDamage: d.explodeDamage * bonus, explodePush: d.explodePush, fuse: d.fuse, bounce: d.bounce,
+        item: h.item, t: 0, explode: d.explodeRadius, explodeDamage: d.explodeDamage * bonus / share, explodePush: d.explodePush / share, fuse: d.fuse, bounce: d.bounce,
         room: shotRooms.get(active),
       }
       if (d.instrument) {
         const m = notes[Math.min(notes.length - 1, turn)]
         // (a soul singing out of tune near her: the note itself goes off, not only its sound)
         b.note = { midi: m + detuneNow(), color: tones(d).color(m), sym: NOTE_SYMBOLS[(m + i) % NOTE_SYMBOLS.length], wave: d.wave, phase: rand(0, Math.PI * 2), voice }
-        b.ring = d.ringNotes; b.ghost = true
+        b.ring = Math.ceil(d.ringNotes / share); b.ghost = true
         // Giro na bola: to the ball (or born on it), then round inside it
         if (spin > 0 && onHang && fan) {
           const f = onHang.lay.fields[ball], o = newOrbit(f, ball, { seconds: spin, bpm: music.zone.bpm, travel: !!hp.hangTravel, speed, aim: a })
@@ -4251,7 +4268,7 @@ export function createCombat() {
     const glide = t.glide(), cell = t.cell()
     if (glide !== null && beamHeld && !t.ties(beamCell)) { beamHeld.stop(); beamHeld = null }
     const pitch = (glide ?? midi) + tremBend + detuneNow()
-    if (!beamHeld) { beamHeld = out.hold(d.voice, pitch, vibOf(d), undefined, false, fadeNow(d)); beamMidi = pitch; beamCell = cell }
+    if (!beamHeld) { beamHeld = heldNote(d, d.voice, pitch, vibOf(d), undefined, false, fadeNow(d)); beamMidi = pitch; beamCell = cell }
     else if (Math.abs(pitch - beamMidi) > 0.005) { beamHeld.setPitch(pitch); beamMidi = pitch }
     beamHeld?.setVolume?.(noteVol(d))
     followPatch(beamHeld, d)
@@ -5143,6 +5160,14 @@ export function createCombat() {
     /** Dinâmica pelo estado do boneco: her stance now (null: sitting at an instrument with binds of its own) and the
      * dynamic it gives the instrument she holds (null: no instrument, or no stance). */
     get stance() { return stance },
+    /** What her body is doing changes on the instrument she holds (Ajustes → Debug: lib/pigchicken/stance-labels.ts):
+     * the item with no stance over it, her stance, Correr held, the plunger, the valves and the toot. null: nothing. */
+    get stanceNow() {
+      const h = held(), d = h && items[h.item]
+      if (!h || !d?.instrument || !stance) return null
+      const vara = scaleOf(h, d) instanceof SlideScale, sd = staged(d), toot = !!sustains.get(active)?.drone?.toot
+      return { item: d, stance, run: runHeld, mute: vara ? slideNow().mute : 0, valve: vara ? valveSemis(runHeld, crouchHeld, sd.valve1, sd.valve2) : 0, toot, dynamic: heldDyn(d, toot) }
+    },
     // the Vara in her wing: where the slide is (0 the 1st position … 1 the 7th; the Golpe throws it all the way out),
     // the plunger (0 open … 1 shut) and the valves held (semitones); null: no Vara
     get slide(): { x: number; mute: number; valve: number } | null {

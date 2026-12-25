@@ -17,7 +17,7 @@ A chave de registro das madeiras: a mesma posição dos dedos, com a chave, toca
 
 ### Os três instrumentos
 
-Todos na ficha do Rifle (troca de escala com o som de recarga do Rifle), um aperto por nota (6 por segundo, pente de 40 notas que voltam sozinhas), escala Registros como única escala, notas da escala da zona, arpejador desligado, nota curta de 0,35 s, **Nota sustentada no clique** ligada (segurar Atirar segura a nota) e **Ligadura** ligada. Dinâmica pelo estado do boneco pela regra geral ([stance-dynamics.md](stance-dynamics.md)), menos onde dito. Seguros pela boca (a palheta na boca), a asa nas chaves. Mira espacial: anel de pontos. Almas: contam como sopro (item e voz). Não têm suporte no Pátio padrão: entram por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto.
+Todos na ficha do Rifle (troca de escala com o som de recarga do Rifle), um aperto por nota (6 por segundo, pente de 40 notas que voltam sozinhas), escala Registros como única escala, notas da escala da zona, arpejador desligado, nota curta de 0,35 s, **Nota sustentada no clique** ligada (segurar Atirar segura a nota) e **Ligadura** ligada. Estado do boneco ([stance-dynamics.md](stance-dynamics.md)): mesmo volume em todos, uma oitava abaixo Chocando e vibrato largo Planando. Seguros pela boca (a palheta na boca), a asa nas chaves. Mira espacial: anel de pontos. Almas: contam como sopro (item e voz). Não têm suporte no Pátio padrão: entram por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto.
 
 | | Fagote | Oboé | Clarinete |
 |---|---|---|---|
@@ -32,7 +32,6 @@ Todos na ficha do Rifle (troca de escala com o som de recarga do Rifle), um aper
 | Projétil | mais pesado e lento (dano 15, velocidade 950) | rápido, atravessa dois inimigos (dano 12, velocidade 1250) | dano 13, velocidade 1100 |
 | Rebate | Oitava acima | Transpor 2 graus (terça) | Glissando de baixo, 3 notas |
 
-- **Oboé:** Chocando toca Pianissimo, não Pianississimo (o oboé não sussurra). Editável em Itens → Dinâmica pelo estado.
 - **Notas do Fagote:** 1ª faixa Sol2 a Fá3, 2ª Sol3 a Fá4 (oitava 0 dele, Dó maior). **Oboé:** Sol4 a Fá5 e Sol5 a Fá6. **Clarinete:** Sol3 a Fá4, depois Ré5 a Dó6 e Si5 a Lá6.
 - **Editor:** Itens → Música → Chave de registro (só em instrumento com a escala Registros ligada): Faixas (1 a 3), Salto da 2ª faixa e Salto da 3ª faixa (1 a 24 semitons; cada salto só aparece quando há aquela faixa). Entram no Salvar no game e no Reverter para o padrão de Itens. Padrão de qualquer outro instrumento: 2 faixas, oitava e oitava.
 - **Som gravado** (University of Iowa Musical Instrument Samples, uso livre; detalhes em `public/samples/README.md`): os três em três camadas, pp, mf e ff, escolhidas pela força da nota como na Trompa ([horn.md](horn.md)), uma gravação a cada terça menor, loop da sustentação na nota segurada, entrada ligada sem o ataque.

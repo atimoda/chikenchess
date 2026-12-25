@@ -191,11 +191,10 @@ test('the Harpejji: pistol, its own scale, the tap held and tied, a semitone of 
   assert.equal(shotClass('harpejji'), 'strings')
   assert.equal(shotClass(null, 'harpejji'), 'strings')
   const of = key => Object.fromEntries(Object.entries(d.stances).map(([s, r]) => [s, r.set.find(e => e.key === key)?.value ?? d[key]]))
-  // the chord's three notes brooding, its root and fifth crouched, one note on the others
+  // three notes brooding, two crouched, flying (the octave below) and gliding, a chord of four jumping and in the slide
   const pellets = of('pellets')
-  assert.equal(pellets.brood, 3)
-  assert.equal(pellets.crouch, 2)
-  for (const s of ['crouchWalk', 'crouchRun', 'glide', 'idle', 'walk', 'run', 'jump', 'fly', 'slide']) assert.equal(pellets[s], 1, s)
+  assert.deepEqual(pellets, { brood: 3, crouch: 2, crouchWalk: 2, crouchRun: 2, glide: 2, idle: 1, walk: 1, run: 1, jump: 4, fly: 2, slide: 4 })
+  assert.deepEqual(['crouch', 'crouchWalk', 'crouchRun', 'fly', 'glide'].map(s => of('int2')[s]), [5, 2, 4, -7, -7])
   // a chromatic instrument: every note in every stance
   const chromatic = of('chromatic')
   assert.equal(d.chromatic, 1)
@@ -290,7 +289,9 @@ test('in the hands: across the string the note bends up toward the higher string
 test('in the hands: every note in every stance; third and seventh brooding, the sixth crouched', () => {
   // C♯3 (string 6, the second fret) is outside C major pentatonic: it plays itself anyway
   const tap = (state, vy = 0) => { const p = playing(state, vy); p.step(true, true, 6, 1); for (let k = 0; k < 10; k++) p.step(true, false, 6, 1); return p.held.map(h => h.midi) }
-  for (const [state, vy] of [['idle', 0], ['run', 0], ['jump', 0], ['fly', -50], ['fly', 50]]) assert.deepEqual(tap(state, vy), [49], state)
+  for (const [state, vy] of [['idle', 0], ['run', 0]]) assert.deepEqual(tap(state, vy), [49], state)
+  for (const vy of [-50, 50]) assert.deepEqual(tap('fly', vy).sort((a, b) => a - b), [37, 49], 'in the air: the octave below with it')
+  assert.equal(tap('jump').length, 4, 'jumping: a chord')
   assert.deepEqual(tap('brood').sort((a, b) => a - b), [49, 53, 59], 'brooding: its third and seventh')
   assert.deepEqual(tap('crouch').sort((a, b) => a - b), [49, 58], 'crouched: its sixth')
 })
