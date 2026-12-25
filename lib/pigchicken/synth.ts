@@ -9,7 +9,7 @@ import { pieceOfMidi } from './drum-kit'
 import { playKit } from './drum-synth'
 import { playWindSample, playWindShot, windBankOf } from './wind-play'
 import { NOTE_AIR } from './wind-air'
-import { playGuitarSample } from './guitar-play'
+import { playStringSample } from './guitar-play'
 import { mouthChain } from './drone-mouth'
 import type { Mouth } from './didgeridoo'
 import { LEGATO_FADE } from './sustain-note'
@@ -226,8 +226,8 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   // below until then
   const bank = windBankOf(voice)
   if (bank) { const h = playWindSample(bank, midi, opts); if (h) return h }
-  // the Violão: its recordings, once the files are ready (lib/pigchicken/guitar-play.ts)
-  if (voice === 'guitar') { const h = playGuitarSample(midi, opts); if (h) return h }
+  // the Violão and the Harpejji: their recordings, once the files are ready (lib/pigchicken/guitar-play.ts)
+  if (voice === 'guitar' || voice === 'harpejji') { const h = playStringSample(voice, midi, opts); if (h) return h }
   // the Didgeridoo's bark: its recording, once the files are ready
   if (voice === 'didgeBark') { const h = playWindShot('didgeridoo', 'bark', midi, opts); if (h) return h }
   ownVibrato = !opts.vib

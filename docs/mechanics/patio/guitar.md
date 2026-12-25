@@ -91,7 +91,7 @@ O Afastamento entre as notas (18°, 12° nos acordes de 4) é o leque dos acorde
 - **Nota segurada** (com a Nota sustentada no clique ligada): soa com o decaimento natural enquanto Atirar está segurado e é abafada ao soltar. O tremolo, a ligadura e o Slide deslizam a afinação da gravação (`setPitch`).
 - **Ligadura:** a nota ligada entra um pouco depois do ataque da gravação, com fade-in curto, sem o toque da corda.
 - **Força:** mais fraca é mais baixa e um pouco mais escura (passa-baixa que fecha com a força).
-- **Carregamento:** os arquivos são buscados na primeira nota ou quando o Violão está na asa (`preloadGuitar`, chamado por `parquinho.tsx`); até ficarem prontos, ou se não carregarem, toca a voz sintetizada de antes. Código em `lib/pigchicken/guitar-play.ts`, ligado em `playNote` de `synth.ts`.
+- **Carregamento:** os arquivos são buscados na primeira nota ou quando o Violão está na asa (`preloadStrings`, chamado por `parquinho.tsx`); até ficarem prontos, ou se não carregarem, toca a voz sintetizada de antes. Código em `lib/pigchicken/guitar-play.ts`, ligado em `playNote` de `synth.ts`.
 - Vale para todo instrumento com o Som Violão, em todo modo, player local e para as notas dos outros jogadores no online. Não conferido aqui em aparelho físico (timbre e volume ao lado dos outros instrumentos).
 
 ### Recarga: um tapa nas cordas abafadas
