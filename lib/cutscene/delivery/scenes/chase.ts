@@ -9,7 +9,9 @@ import { airborne, crowdOf, person, shambling, topHatAlone, type Act } from '../
 import { bars, beam, camera, glow, held, lay, line, poly, puff, rain, rect, shade, shots, smear, smoke, splashes, veil, vignette } from '../../stagecraft'
 import { SIGHTS, type Cabin } from '../cab'
 import type { City } from '../city'
-import { CHASE as C } from '../beats'
+import { CHASE as C, LONG } from '../beats'
+import type { Street } from '../street'
+import { arrival } from './arrival'
 import { NOTES, TAU, burst, hen, inLight, note, tractor } from './common'
 import { LAMPS, street } from './road'
 import { spin } from './spin'
@@ -129,4 +131,10 @@ function along(g: Ctx, t: number, art: { city: City }) {
   for (let i = 0; i < 30; i++) { const k = (t * 3.6 + chanceAt(i)) % 1, y = 80 + chanceAt(i * 7) * 720; g.globalAlpha = .14; line(g, '#e8f0ff', 2 + chanceAt(i * 3) * 3, [lerp(1800, -500, k), y], [lerp(1800, -500, k) + 320, y]) } g.globalAlpha = 1
   rain(g, t, 1, { slant: -1.2, pan: t * 1200, strength: 1.2 }); rain(g, t, 2, { slant: -1.6, pan: t * 1600, strength: 1.4 }); vignette(g, .62); void STAGE
 }
-export function wheel(g: Ctx, t: number, art: { cab: Cabin; city: City; square: Square }) { if (t < C.street) cab(g, t, art); else if (t < C.plaza) along(g, t, art); else spin(g, t - C.plaza, art); bars(g) }
+export function wheel(g: Ctx, t: number, art: { cab: Cabin; city: City; square: Square; street: Street }) {
+  if (t >= C.crash) { arrival(g, t - C.crash, art); return }
+  if (t < C.street) cab(g, t, art); else if (t < C.plaza) along(g, t, art); else spin(g, t - C.plaza, art)
+  bars(g)
+}
+/** 9. The same shot goes on, until the game begins. */
+export const opening = (g: Ctx, t: number, art: { street: Street }) => arrival(g, LONG.drive - C.crash + t, art)

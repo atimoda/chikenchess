@@ -2,7 +2,7 @@
 // While the waltz plays a scene lasts whole bars of it (3/4 at 156 beats a minute), so that every cut falls on a downbeat.
 export const BAR = 180 / 156
 
-export const LONG = { windows: 16 * BAR, ride: 10 * BAR, town: 6 * BAR, road: 10 * BAR, doorbell: 13 * BAR, pistol: 8 * BAR, eyes: 11 * BAR, drive: 16 * BAR, opening: 6 * BAR } as const
+export const LONG = { windows: 16 * BAR, ride: 10 * BAR, town: 6 * BAR, road: 10 * BAR, doorbell: 13 * BAR, pistol: 8 * BAR, eyes: 11 * BAR, drive: 16 * BAR, opening: 7.5 * BAR } as const
 /** 1. The stable, the coop and the warm room, in one go along the front of the house. */
 export const WINDOWS = { hen: .3, first: .6, second: 1.05, clock: 1.5, pours: 2.7, full: 4.5, kernel: 5.35, growls: 6.05, puddle: 9.55, shakes: 10.15, bursts: 17.5, flash: 16.35, thunder: 16.7, rings: 17.3 } as const
 /** 2. Chi is the last one out; Ken gets in too; the engine starts at the third try. */
@@ -40,4 +40,13 @@ export const CHASE = {
 export const ABOVE = {
   long: 5 * BAR, beat: BEAT, lights: .5 * BEAT, skids: 3 * BEAT, written: 9.6 * BEAT, turned: 11.1 * BEAT, gone: 13.5 * BEAT,
   hats: [6 * BEAT, 8 * BEAT, 9 * BEAT, 11 * BEAT], sharp: 4 * BEAT, glows: 12 * BEAT, cuts: 14.45 * BEAT,
+} as const
+/** 8 and 9, the end: one shot in the first street of the playground, from the crash to the frame the game starts from.
+ * Seconds since `CHASE.crash`; between `slow` and `real` time nearly stops. */
+export const CRASH = {
+  hits: .16, slow: .34, real: 1.62, lands: 1.86, rests: 2.25, note: 2.64, lamp: 2.84, latch: 3.2, falls: 3.44, ramp: 3.78,
+  hens: [4.04, 4.54, 4.78], steps: [4.98, 5.24, 5.78, 6.04], hat: 5.12,
+  rail: 5.94, leaps: 6.4, ken: 6.84, shakes: 7.04, lights: 7.54, asks: 7.92, goes: 8.32,
+  eggs: [9.02, 9.34, 9.54, 9.76], gets: 9.84, turns: 10.04, cracks: [10.42, 10.56, 10.66, 10.74], pops: [10.68, 10.82, 10.92, 11.02], faces: 11.66,
+  dry: [3.4, 9], settles: 12.7, opens: 12.1, ends: 11.5 * BAR,
 } as const
