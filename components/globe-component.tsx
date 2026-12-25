@@ -7,6 +7,7 @@ import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import { Html, Sphere, Stars, TrackballControls } from '@react-three/drei'
 import { TextureLoader, FileLoader, Color, Mesh, Group, Vector3, MathUtils, DoubleSide, Quaternion, AdditiveBlending, type PerspectiveCamera, SRGBColorSpace, Float32BufferAttribute, type BufferAttribute, type Points, type LineSegments } from 'three'
 import { CityData, getCityEras } from '@/lib/cities-data'
+import { cityPlayground } from '@/lib/campaign-playgrounds'
 import { CityPopup, type PopupExitMotion } from './city-popup'
 import { cityDirection, cityFlightPose, popupStandbyCompensation, sphereFillDistance } from '@/lib/globe-navigation'
 import { cityFlagColor, createCityFlagTexture } from '@/lib/globe-flags'
@@ -66,6 +67,7 @@ interface GlobeProps {
   setPressedPopupState: (state: { id: string } | null) => void
   onCitySelect: (city: CityData) => void
   onCreateRoom?: (city: CityData) => void
+  onPlayground?: (patioId: string) => void
   creatingRoomCityId?: string | null
   handleSmartPadSound: (e: React.MouseEvent<HTMLElement> | React.PointerEvent<HTMLElement>, pitchMultiplier?: number) => void
   handleSmartPadLeave: (e: React.MouseEvent<HTMLElement> | React.PointerEvent<HTMLElement>) => void
@@ -304,6 +306,7 @@ const PopupContainer = ({
     standbyRef,
     onEraSelect,
     onCreateRoom,
+    onPlayground,
     creatingRoomCityId,
     onlineDisabled,
     driftAway,
@@ -582,6 +585,7 @@ const PopupContainer = ({
                         })}
                         city={displayCity}
                         onCreateRoom={onCreateRoom}
+                        onPlayground={onPlayground && cityPlayground(displayCity.id) ? () => onPlayground(cityPlayground(displayCity.id)!) : undefined}
                         onlineDisabled={onlineDisabled}
                         driftAway={driftAway}
                         isCreatingRoom={creatingRoomCityId === displayCity.id}
@@ -726,6 +730,7 @@ const GlobeContent = ({
   setPressedPopupState,
   onCitySelect,
   onCreateRoom,
+  onPlayground,
   creatingRoomCityId,
   onlineDisabled,
   handleSmartPadSound,
@@ -1363,6 +1368,7 @@ const GlobeContent = ({
                           displayCity={cities.find(candidate => candidate.id === popup.selectedCityId) ?? city}
                           city={city}
                           onCreateRoom={onCreateRoom}
+                          onPlayground={onPlayground}
                           creatingRoomCityId={creatingRoomCityId}
                           onlineDisabled={onlineDisabled}
                           popup={popup}

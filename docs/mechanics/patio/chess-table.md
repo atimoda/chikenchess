@@ -56,6 +56,8 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as p
 - Uma troca de cidade por slam durante a partida troca a cidade (e a música) da partida, em todas as telas.
 - **Fim**: no xeque-mate (dito pela tela de um dos players; vale o primeiro), o player do lado vencedor ganha uma **Chave de ouro**, uma vez por partida, no navegador dele (“Chave de ouro!” e um brilho dourado sobre ele). Empate ou vitória do bot não dão chave. Numa mesa com “Chave de ouro para: Quem perde”, a chave é de quem tomou o xeque-mate (acima).
 
+- **Playground de campanha** (25/12, v2.40.0): vencer o bot na mesa da fase, no playground dela, também conquista a cidade; ver [campaign-playgrounds.md](campaign-playgrounds.md).
+
 ## Modo chickenchess (04/12, v2.24.0)
 
 - **Gatilho**: nesta tela, a partida da mesa está em jogo (depois da contagem 3, 2, 1), com o tabuleiro aberto, e um player desta tela joga nela (`chessMode` em `lib/pigchicken/chess-table.ts`, `chessTableStore.mode()`). Quem só assiste não entra no modo.

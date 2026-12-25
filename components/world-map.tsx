@@ -11,6 +11,8 @@ import { getPlayerProfile, type PlayerProfile } from "@/lib/game-progression"
 import { cn } from "@/lib/utils"
 import { GlobeComponent } from "./globe-component"
 import type { PopupExitMotion } from "./city-popup"
+import { useRouter } from 'next/navigation'
+import { playgroundHref } from '@/lib/campaign-playgrounds'
 import { CampaignCityList } from './campaign-city-list'
 import { VersionChangelog } from './version-changelog'
 import { GamePreferences } from './game-preferences'
@@ -82,6 +84,7 @@ function RealisticGlobeIcon({ className }: { className?: string }) {
 
 export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapProps) {
   const t = useT()
+  const router = useRouter()
   const online = useOnline()
   // Create lobby only appears in city popups while Supabase answers.
   const onlineAvailability = useOnlineAvailability()
@@ -1215,6 +1218,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
             onlineDisabled={!!onOnlineMatch && onlineAvailability === "unavailable"}
             realistic={realisticGlobe}
             onCreateRoom={onOnlineMatch && onlineAvailable ? city => { if (!createRoomRequest) setCreateRoomRequest({ id: ++createRoomSequence.current, cityId: city.id }) } : undefined}
+            onPlayground={patioId => router.push(playgroundHref(patioId))}
             creatingRoomCityId={createRoomRequest?.cityId ?? null}
             handleSmartPadSound={handleSmartPadSound}
             handleSmartPadLeave={handleSmartPadLeave}

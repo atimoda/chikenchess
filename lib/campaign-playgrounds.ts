@@ -1,0 +1,12 @@
+// The playgrounds of the campaign's phases: a Pátio of its own for a city, with its look, maybe a mechanic of its own,
+// and a Mesa de chickenchess set to that city. They are made one at a time: a city listed here shows the Playground
+// button on its card on the globe. A new one: its layout in lib/pigchicken/, an entry here and one in
+// lib/pigchicken/example-seed.ts, and the migration that puts it in the database.
+// (only ids here: the globe loads this file, not the layouts)
+export const CAMPAIGN_PLAYGROUNDS: Readonly<Record<string, string>> = {
+  'paris-1913': '5e7a0c11-0012-4e5a-9c0d-ec5a3b1e0012',
+}
+export const cityPlayground = (cityId: string): string | null => Object.hasOwn(CAMPAIGN_PLAYGROUNDS, cityId) ? CAMPAIGN_PLAYGROUNDS[cityId] : null
+export const playgroundHref = (patioId: string) => `/patio?lobby=${patioId}`
+/** Whether a match of this city, played in this Pátio, is the campaign's own: winning it conquers the city. */
+export const isCampaignTable = (patioId: string | null | undefined, cityId: string) => !!patioId && cityPlayground(cityId) === patioId.toLowerCase()

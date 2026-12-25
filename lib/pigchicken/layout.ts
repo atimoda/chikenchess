@@ -330,6 +330,9 @@ function needParams(p: Partial<Record<keyof ElementParams, unknown>>): Pick<Elem
 const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'miracao' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || kind === 'npc' || kind === 'tractor' || kind === 'firework' || isMatchElement(kind) || isFixedKind(kind)
 // Postes and Torres: their wires join the next one of the same model and line (lib/pigchicken/power-lines.ts)
 export const isPowerElement = (kind: ElementKind): kind is 'pole' | 'tower' => kind === 'pole' || kind === 'tower'
+// Postes and Torres are drawn over the rest of their layer; the iron tower is a landmark and keeps its place in the
+// drawing order, behind the houses and trees that come after it
+export const drawnApart = (el: Pick<LayoutElement, 'kind' | 'params'>) => isPowerElement(el.kind) && el.params.power?.model !== 'ferro'
 // what may stand in a parallax depth of its own: the scenery (not the game's things, the music or the entry)
 export const canHaveDepth = (kind: ElementKind) => kind !== 'dome' && !ELEMENT_DEFS[kind].entity && !isMusicElement(kind)
 export const elementDepth = (el: Pick<LayoutElement, 'depth'>) => el.depth ?? 0

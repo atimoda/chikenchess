@@ -15,6 +15,7 @@ import { deadlockLayout } from './example-deadlock'
 import { avenuesLayout } from './example-avenues'
 import { BANDSTAND_NAME, bandstandLayout } from './example-trombones'
 import { CLIMB_NAME, climbLayout } from './example-climb'
+import { PARIS_ID, PARIS_NAME, parisLayout } from './playground-paris'
 import type { PatioLayout } from './layout'
 
 export const ADMIN_PROFILE_CODE = '000000001'
@@ -34,4 +35,6 @@ export const EXAMPLE_PATIOS: ExamplePatio[] = [
   { id: '5e7a0c11-0009-4e5a-9c0d-ec5a3b1e0009', name: 'Avenida das Almas', layout: avenuesLayout },
   { id: '5e7a0c11-0010-4e5a-9c0d-ec5a3b1e0010', name: BANDSTAND_NAME, layout: bandstandLayout },
   { id: '5e7a0c11-0011-4e5a-9c0d-ec5a3b1e0011', name: CLIMB_NAME, layout: climbLayout },
+  // the campaign's playgrounds (lib/campaign-playgrounds.ts)
+  { id: PARIS_ID, name: PARIS_NAME, layout: parisLayout },
 ]

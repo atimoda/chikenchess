@@ -42,6 +42,24 @@ const TOWERS: Record<string, string> = {
   alta: latticePath(TOWER_LATTICES.alta),
 }
 
+// the iron tower: four curved legs joined by an arch and three decks, solid enough to read as one far away. The
+// openings are cut out of the outline (evenodd); the thin lines are the bracing, in the same colour.
+const IRON = TOWER_LATTICES.ferro
+const ironSide = (s: 1 | -1) => IRON.profile.map(([y, half]) => `${50 + s * half} ${y}`)
+const IRON_BODY = `M${ironSide(-1).join("L")}L50 0L${ironSide(1).reverse().join("L")}Z`
+  + "M27 100C28 90 38 86.5 50 86.5C62 86.5 72 90 73 100Z"
+  + "M34 80L42 66.5H58L66 80Z"
+  + "M44.5 62.5L50 42L55.5 62.5Z"
+const IRON_DECKS = "M20 80.6H80V83.4H20ZM32 63.4H68V65.6H32ZM45.4 11.8H54.6V13.8H45.4Z"
+const IRON_BRACES = "M42 66.5L66 80M58 66.5L34 80M47 53L55 62.5M53 53L45 62.5"
+function IronTower({ w }: { w: number }) {
+  return <>
+    <path d={IRON_BODY} fill="currentColor" fillRule="evenodd" />
+    <path d={IRON_DECKS} fill="currentColor" />
+    <path d={IRON_BRACES} fill="none" stroke="currentColor" strokeWidth={Math.max(0.6, w / 220)} vectorEffect="non-scaling-stroke" />
+  </>
+}
+
 // the wooden and concrete poles: filled shapes (they stretch with their box)
 // lamp: it carries a Luminária, which takes the place of the small arm the street model has of its own
 function Pole({ model, lamp }: { model: string; lamp: boolean }) {
@@ -76,7 +94,7 @@ export const PowerArt = memo(function PowerArt({ kind, power, w, h, depth = 0 }:
   if (kind === "tower") {
     const d = TOWERS[power.model] ?? TOWERS.trelica
     return <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" style={{ color }}>
-      <path d={d} fill="none" stroke="currentColor" strokeWidth={Math.max(0.7, Math.min(3.2, w / 140))} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      {power.model === "ferro" ? <IronTower w={w} /> : <path d={d} fill="none" stroke="currentColor" strokeWidth={Math.max(0.7, Math.min(3.2, w / 140))} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
     </svg>
   }
   return <div className="absolute inset-0" style={{ color }}>

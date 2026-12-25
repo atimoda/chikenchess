@@ -4,7 +4,7 @@
 // invisible floors and walls the chicken's engine reads (`data-chicken-platforms`). The game's own things
 // (dummies, racks, buttons) are drawn on the game's canvas (parquinho.tsx) and only placed from here.
 import { memo, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
-import { ELEMENT_DEFS, elementBounds, elementCorners, elementFloorLine, elementOutline, isDecorOnly, isHard, layoutCollisionDepth, rackTable, treeWorldSurfaces, turnedLines, type LayoutElement, type LayoutLayer } from "@/lib/pigchicken/layout"
+import { ELEMENT_DEFS, drawnApart, elementBounds, elementCorners, elementFloorLine, elementOutline, isDecorOnly, isHard, isPowerElement, layoutCollisionDepth, rackTable, treeWorldSurfaces, turnedLines, type LayoutElement, type LayoutLayer } from "@/lib/pigchicken/layout"
 import { houseSurfaces, normalizeHouse } from "@/lib/pigchicken/houses"
 import { TRAMPOLINE_DEFAULTS, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
@@ -98,7 +98,7 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, layer, 
     <>
       {elements.map(el => {
         if (ELEMENT_DEFS[el.kind].entity || el.layer !== layer) return null
-        if (power !== undefined && power !== (el.kind === "pole" || el.kind === "tower")) return null
+        if (power !== undefined && power !== drawnApart(el)) return null
         if (el.hidden && !editing) return null
         if (bare && isDecorOnly(el)) return null
         // a Quadro de lousa or Texto inside a house is drawn over the room's interior by HouseRoomArt
@@ -116,7 +116,7 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, layer, 
               left: el.x, top: el.y, width: el.w, height: el.h,
               transform: el.rot ? `translate3d(0,0,0) rotate(${el.rot}deg)` : (el.kind === "pine" || el.kind === "blossom") ? "translate3d(0,0,0)" : undefined,
               // other scenery in a depth fades into the sky behind it (the haze of Céu e luz)
-              opacity: el.hidden ? 0.35 * el.opacity : el.depth && el.kind !== "pole" && el.kind !== "tower" ? `calc(${el.opacity} * (1 - ${el.depth} * var(--patio-haze, 0.5)))` : el.opacity,
+              opacity: el.hidden ? 0.35 * el.opacity : el.depth && !isPowerElement(el.kind) ? `calc(${el.opacity} * (1 - ${el.depth} * var(--patio-haze, 0.5)))` : el.opacity,
               outline: el.hidden ? "2px dashed rgba(255,255,255,0.5)" : undefined,
             }}
           >

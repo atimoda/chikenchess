@@ -1,0 +1,18 @@
+# Pátio: playgrounds de campanha
+
+Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md). Os Pátios de exemplo ficam em [lobbies.md](lobbies.md), a mesa em [chess-table.md](chess-table.md) e a Espada de esgrima em [fencing.md](fencing.md).
+
+Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isCampaignTable`), um layout por fase em `lib/pigchicken/playground-<cidade>.ts`. Teste: `tests/campaign-playgrounds.cases.cjs`.
+
+## O que é (25/12, v2.40.0)
+
+- Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de chickenchess com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto só Paris 1913.
+- **Botão Playground**: no popup da cidade, embaixo de Campaign e Lobby, em largura total. Só aparece na cidade/ano que tem playground (trocar de ano no popup troca junto) e abre `/patio?lobby=<id>`.
+- **Conquistar pela mesa**: dar xeque-mate no bot na mesa da cidade da fase, dentro do playground dela, conquista a cidade como a partida da campanha (bandeira no mapa). Não vale contra outro player, em empate, em outro Pátio, nem com a cidade da mesa trocada por slam. A Chave de ouro e os ovos seguem as regras da mesa.
+- **Uma fase nova**: o layout em `lib/pigchicken/`, a entrada em `lib/pigchicken/example-seed.ts`, a cidade em `CAMPAIGN_PLAYGROUNDS` e a migração de `scripts/example-patios-migration.cjs`. Até a migração ser aplicada, o botão leva a um Pátio que o banco não tem.
+
+## Paris 1913: Duelo em Paris
+
+- Layout em `lib/pigchicken/playground-paris.ts`, 1 cena, ferimentos entre players ligados (`pvp`). Um parque ao amanhecer, com névoa, a torre de ferro ao fundo e uma rua de fachadas com mansarda; paleta Foto antiga a 45%. Em 1913 a federação internacional de esgrima foi fundada em Paris.
+- Da esquerda para a direita: portal para o Pátio padrão, entrada, lousa com os controles, o Mestre de armas (NPC, com conversa sobre estocada, parada, afundo e flecha), três suportes de Espada de esgrima, a pista de pedra (1560 de largura), o botão que chama zumbis (3 vezes a cada 30 s), dois bonecos de treino, a mesa e outro portal de volta.
+- Não há placar de toques: o duelo usa as regras comuns de dano da Espada de esgrima.

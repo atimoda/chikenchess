@@ -18,6 +18,7 @@ export const POWER_MODELS: Record<string, PowerModel> = {
   trelica: { id: 'trelica', label: msg("Treliça, dois braços"), kind: 'tower', w: 380, h: 920, attach: [[50, 0.5], [4, 13], [96, 13], [16, 27], [84, 27]] },
   gato: { id: 'gato', label: msg("Cabeça de gato"), kind: 'tower', w: 420, h: 860, attach: [[6, 12], [50, 12], [94, 12]] },
   alta: { id: 'alta', label: msg("Três níveis"), kind: 'tower', w: 300, h: 1000, attach: [[24, 11], [76, 11], [6, 22], [94, 22], [18, 33], [82, 33]] },
+  ferro: { id: 'ferro', label: msg("Torre de ferro"), kind: 'tower', w: 370, h: 940, attach: [[50, 0.5]] },
 }
 export const POLE_MODELS = Object.values(POWER_MODELS).filter(m => m.kind === 'pole').map(m => m.id)
 export const TOWER_MODELS = Object.values(POWER_MODELS).filter(m => m.kind === 'tower').map(m => m.id)

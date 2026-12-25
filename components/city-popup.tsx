@@ -55,6 +55,8 @@ export interface CityPopupProps {
   onEraSelect?: (city: CityData) => void
   onCreateRoom?: (city: CityData) => void
   isCreatingRoom?: boolean
+  /** Opens this city's playground (lib/campaign-playgrounds.ts); without one, no button. */
+  onPlayground?: () => void
   /** Online play exists but the server is unreachable: show the button, disabled. */
   onlineDisabled?: boolean
   /** Another city is being entered: this card lets go and drifts off screen. */
@@ -94,6 +96,7 @@ export const CityPopup = ({
   onEraSelect,
   onCreateRoom,
   isCreatingRoom = false,
+  onPlayground,
   onlineDisabled = false,
   driftAway = false,
 }: CityPopupProps) => {
@@ -647,6 +650,17 @@ export const CityPopup = ({
                 </div>
               )}
             </div>
+            {onPlayground && <button
+              data-chicken-platform
+              data-no-drag
+              type="button"
+              disabled={isEntering}
+              className="flex w-full cursor-pointer items-center justify-center rounded border px-2 py-1.5 font-mono text-sm uppercase transition-all hover:brightness-125 focus-visible:outline focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-50"
+              style={{ borderColor: `${city.color}99`, color: city.color, backgroundColor: `${city.color}1f` }}
+              onPointerEnter={e => { if (!isEntering) handleSmartPadSound(e, 0.6) }}
+              onPointerLeave={e => { if (!isEntering) { handleSmartPadLeave(e); e.currentTarget.style.color = city.color } }}
+              onClick={() => { stopPadSound(); if (!isEntering) { playMapSound("suction", true); onPlayground() } }}
+            >{t('Playground')}</button>}
           </div>
         </div>
       </div>

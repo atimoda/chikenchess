@@ -1,4 +1,4 @@
-import { ELEMENT_DEFS, LAYERS, duplicatePortalPair, isMusicElement, isPowerElement, looseFromRack, newElementId, portalPartner, type LayoutElement } from './layout'
+import { ELEMENT_DEFS, LAYERS, drawnApart, duplicatePortalPair, isMusicElement, looseFromRack, newElementId, portalPartner, type LayoutElement } from './layout'
 import { dropLinks } from './power-lines'
 import { rebalanceSpawnPortals } from './spawn-portals'
 
@@ -9,7 +9,7 @@ export function editorHitOrder(elements: LayoutElement[]) {
     const layer = LAYERS.indexOf(el.layer) * 4
     if (el.kind === 'portal' || el.kind === 'entry' || el.kind === 'spawn') return layer + 3
     if (ELEMENT_DEFS[el.kind].entity) return layer + 2
-    return layer + (isPowerElement(el.kind) && (el.layer === 'back' || el.layer === 'scene') ? 1 : 0)
+    return layer + (drawnApart(el) && (el.layer === 'back' || el.layer === 'scene') ? 1 : 0)
   }
   return [...elements].sort((a, b) => rank(a) - rank(b))
 }
