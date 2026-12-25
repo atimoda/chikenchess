@@ -121,11 +121,22 @@ test('Mesa de chickenchess: the bot plays Black, moves only on the mover\'s turn
   s=T.chessAct(s,1,7,0,'e2e4',fen1)
   assert.deepEqual(s.match.acts,['e2e4'])
   assert.equal(T.chessMover(s,'b'),1)
+  // the Mulligan (U:<half-moves left>): against the bot, by the player's browser, only back, to White's turn
+  assert.equal(T.chessPly(['e2e4','P:freeze:e4','e7e5','U:0','d2d4']),1)
+  assert.equal(T.chessAct(s,2,7,1,'U:0',T.CHESS_START_FEN),s)
+  assert.equal(T.chessAct(s,1,7,1,'U:1',fen1),s)
+  assert.equal(T.chessAct(s,1,7,1,'U:0',fen1),s)
+  const undone=T.chessAct(s,1,7,1,'U:0',T.CHESS_START_FEN)
+  assert.deepEqual(undone.match.acts,['e2e4','U:0']); assert.equal(undone.match.fen,T.CHESS_START_FEN)
+  assert.deepEqual(T.importChessTable(JSON.parse(JSON.stringify(T.exportChessTable(undone,20))),20).match.acts,['e2e4','U:0'])
+  assert.equal(T.chessAct({...s,match:{...s.match,result:'b'}},1,7,1,'U:0',T.CHESS_START_FEN).match.acts.length,1)
   // a player of another browser takes the bot's place: Black is hers now
   assert.equal(T.chessPrompt(s,1,'2:p1'),'replace')
   s=T.chessUse(s,1,'2:p1',20)
   assert.equal(T.chessMover(s,'b'),2)
   assert.equal(T.chessAct(s,1,7,1,'e7e5','x b - - 0 1'),s)
+  // two players: no Mulligan
+  assert.equal(T.chessAct(s,2,7,1,'U:0',T.CHESS_START_FEN),s)
   s=T.chessAct(s,2,7,1,'P:freeze:e4','rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1')
   assert.deepEqual(s.match.acts,['e2e4','P:freeze:e4'])
   // Encerrar partida against a player: she leaves, the other one wins
