@@ -6,7 +6,9 @@ import { STAGE, clamp01, lerp, sceneAt, smooth, type Ctx, type Cutscene } from '
 export function onStage(g: Ctx, scale: number, draw: (g: Ctx) => void) {
   g.setTransform(scale, 0, 0, scale, 0, 0)
   g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, STAGE.w, STAGE.h)
-  g.save(); g.beginPath(); g.rect(0, 0, STAGE.w, STAGE.h); g.clip()
+  g.save()
+  // (a canvas that ends where the stage does needs no edge: one more to work out for everything that is painted)
+  if (g.canvas.width > STAGE.w * scale + 1 || g.canvas.height > STAGE.h * scale + 1) { g.beginPath(); g.rect(0, 0, STAGE.w, STAGE.h); g.clip() }
   draw(g)
   g.restore()
 }

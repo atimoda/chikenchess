@@ -1,7 +1,7 @@
 // 7. The eyes. The street wakes up lamp by lamp. Then one shot, without a cut, at the glass of the cab: on it, the
 // people who come; behind it, a fox who wakes up with his supper knocking, and an open door on the other side.
 import { STAGE, chanceAt, clamp01, keys, lerp, ramp, smooth, type Ctx } from '../../timeline'
-import { stamp } from '../../apart'
+import { grown, stamp, unitOf } from '../../apart'
 import type { Light } from '../../drawing'
 import { acting, back, blinks, drop, shaken } from '../../cast/rig'
 import { chi, type ChiPose } from '../../cast/chi'
@@ -96,7 +96,7 @@ function fog(g: Ctx, t: number) {
     for (const [wide, much] of [[100, .22], [94, .3], [88, .36], [82, .44], [76, .5]] as const) { m.globalAlpha = much; m.lineWidth = wide; m.stroke() }
     m.globalAlpha = 1; m.globalCompositeOperation = 'source-over'
   }
-  put(E.wipes[0] + .1, 99); g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(m.canvas, 0, 0, STAGE.w, STAGE.h); g.restore()
+  put(E.wipes[0] + .1, 99); grown(g, m.canvas, 800, 450, STAGE.w * unitOf(g), (big, w, h) => g.drawImage(big, 0, 0, w, h, 0, 0, STAGE.w, STAGE.h))
 }
 /** Rain on the glass: drops that stay, and some that run. */
 function drops(g: Ctx, t: number, light: number) {

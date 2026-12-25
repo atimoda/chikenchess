@@ -2,7 +2,7 @@
 // depths, and what a night needs: lamps, rain, wet ground that gives it all back, smoke, shadows under whoever stands.
 // Everything is a pure function of the time, so any instant can be drawn alone.
 import { STAGE, chanceAt, clamp01, lerp, smooth, type Ctx } from './timeline'
-import { apart, pixelsOf, unitOf } from './apart'
+import { apart, grown, pixelsOf, unitOf } from './apart'
 import type { Point } from './drawing'
 
 export type Box = readonly [x: number, y: number, w: number, h: number]
@@ -118,10 +118,14 @@ export function shadowPlay(g: Ctx, lit: (g: Ctx) => void, light: (g: Ctx) => voi
   const m = g.getTransform(), { width: W, height: H } = g.canvas, k = Math.min(.5, 1.5 / soft), w = Math.ceil(W * k), h = Math.ceil(H * k), small = new DOMMatrix([k, 0, 0, k, 0, 0]).multiply(m)
   apart(g, W, H, a => {
     a.save(); a.setTransform(m); lit(a); a.restore()
-    apart(g, w, h, b => { b.setTransform(small); light(b); a.globalCompositeOperation = 'destination-in'; a.drawImage(b.canvas, 0, 0, w, h, 0, 0, W, H) })
+    // (the light and the shadows meet while they are small: the whole stage is painted with them once)
     apart(g, w, h, b => {
-      b.setTransform(small); shadows(b); a.globalCompositeOperation = 'destination-out'; a.globalAlpha = 1 - (1 - dark) ** .25; const off = soft * W / STAGE.w * .4
-      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) a.drawImage(b.canvas, 0, 0, w, h, dx * off, dy * off, W, H)
+      b.save(); b.setTransform(small); light(b); b.restore()
+      apart(g, w, h, c => {
+        c.setTransform(small); shadows(c); b.globalCompositeOperation = 'destination-out'; b.globalAlpha = 1 - (1 - dark) ** .25; const off = soft * W / STAGE.w * .4 * k
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) b.drawImage(c.canvas, 0, 0, w, h, dx * off, dy * off, w, h)
+      })
+      a.globalCompositeOperation = 'destination-in'; a.drawImage(b.canvas, 0, 0, w, h, 0, 0, W, H)
     })
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= alpha; g.drawImage(a.canvas, 0, 0, W, H, 0, 0, W, H); g.restore()
   })
@@ -136,20 +140,29 @@ export function through(g: Ctx, k: number, draw: (g: Ctx) => void, alpha = 1, mo
   if (W <= 0 || H <= 0) return
   const w = Math.max(8, Math.ceil(W * k)), h = Math.max(5, Math.ceil(H * k)), small = new DOMMatrix([w / W, 0, 0, h / H, -x * w / W, -y * h / H]).multiply(g.getTransform())
   apart(g, w, h, b => {
-    b.setTransform(small); draw(b)
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= alpha; g.globalCompositeOperation = mode; g.imageSmoothingQuality = 'high'
-    if (k < .4) { const o = .5 / k; g.globalAlpha *= .5; for (const at of [-o, o]) g.drawImage(b.canvas, 0, 0, w, h, x + at, y + at, W, H) } else g.drawImage(b.canvas, 0, 0, w, h, x, y, W, H)
-    g.restore()
+    b.setTransform(small); draw(b); b.setTransform(1, 0, 0, 1, 0, 0)
+    grown(g, b.canvas, w, h, W, (big, bw, bh) => {
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= alpha; g.globalCompositeOperation = mode
+      if (k < .4) { const o = .5 / k; g.globalAlpha *= .5; for (const at of [-o, o]) g.drawImage(big, 0, 0, bw, bh, x + at, y + at, W, H) } else g.drawImage(big, 0, 0, bw, bh, x, y, W, H)
+      g.restore()
+    })
   })
 }
 
 /** What is already on the canvas goes by too fast to be seen: `px` stage units of blur along the way it goes. */
 export function smear(g: Ctx, px: number) {
   if (px < 1) return
-  const { canvas } = g, unit = unitOf(g)
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .5
-  for (let off = px * unit / 2; off > .7; off /= 2) g.drawImage(canvas, off, 0)
-  g.restore()
+  const { canvas } = g, { width: W, height: H } = canvas, long = px * unitOf(g)
+  // (so long a blur needs few pixels along it: the picture is made narrow, half and half again, smeared there and pulled back)
+  const narrow = (from: HTMLCanvasElement, w: number) => {
+    if (W / w * 24 < long && w > 96) { const half = Math.ceil(w / 2); apart(g, half, H, b => { b.drawImage(from, 0, 0, w, H, 0, 0, half, H); narrow(b.canvas, half) }); return }
+    const pass = (from: HTMLCanvasElement, off: number) => {
+      if (off > .7) { apart(g, w, H, b => { b.drawImage(from, 0, 0, w, H, 0, 0, w, H); b.globalAlpha = .5; b.drawImage(from, 0, 0, w, H, off, 0, w, H); pass(b.canvas, off / 2) }); return }
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(from, 0, 0, w, H, 0, 0, W, H); g.restore()
+    }
+    pass(from, long * w / W / 2)
+  }
+  narrow(canvas, W)
 }
 
 // ---------- rain ----------

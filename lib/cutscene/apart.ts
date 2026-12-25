@@ -28,6 +28,14 @@ export function apart(g: Ctx, w: number, h: number, use: (spare: Ctx) => void) {
   if (idle.length > KEPT) { const c = idle.shift()!.canvas; c.width = c.height = 0 }
 }
 
+/** Lends `use` what `from` has in its first w × h pixels, grown little by little until a last step of twice its size, or
+ * so, makes it `W` wide. A few pixels seen that big have to be smooth: the browser's own fine smoothing reads sixteen of
+ * them for each one it paints (a whole stage took a good card 30 ms), and its plain one, repeated, rounds them as well. */
+export function grown(g: Ctx, from: HTMLCanvasElement, w: number, h: number, W: number, use: (grown: HTMLCanvasElement, w: number, h: number) => void) {
+  if (w * 2.2 >= W) { use(from, w, h); return }
+  apart(g, w * 2, h * 2, b => { b.drawImage(from, 0, 0, w, h, 0, 0, w * 2, h * 2); grown(g, b.canvas, w * 2, h * 2, W, use) })
+}
+
 type Stamp = { g: Ctx; key: string }
 const stamps = new Map<string, Stamp>()
 /** What `draw` paints inside `box` (its own units), kept under `name` until `key` changes or it is seen from much nearer
