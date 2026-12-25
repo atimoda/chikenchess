@@ -28,8 +28,8 @@ const uidOf = (p: string) => `bst-${p}${++uid}`
 
 // the reference picture's pixels → rig units
 type Frame = { s: number; x0: number; ground: number }
-const PIG_FRAME: Frame = { s: 0.287, x0: 397, ground: 790 }
-const FOX_FRAME: Frame = { s: 0.27, x0: 410, ground: 858 }
+export const PIG_FRAME: Frame = { s: 0.287, x0: 397, ground: 790 }
+export const FOX_FRAME: Frame = { s: 0.27, x0: 410, ground: 858 }
 const inFrame = (f: Frame, inner: string) => `<g transform="translate(${fx(-f.s * f.x0)} ${fx(-f.s * f.ground)}) scale(${f.s})">${inner}</g>`
 const toRig = (f: Frame, p: P): [number, number] => [fx((p[0] - f.x0) * f.s), fx((p[1] - f.ground) * f.s)]
 // a capsule from a to b (rig units), for the far arm's outline
@@ -89,7 +89,7 @@ export const PIG_STYLES: PigStyle[] = [
   // the Porco capitalista: a paler pig that comes dressed as a banker (BANKER below); his clothes fit every pig
   { id: 'capitalista', label: msg('Capitalista'), name: msg('Porco capitalista'), skin: '#f9b3a8', snout: '#fdd6c6', inner: '#ee8d84', cheek: '#f0868a', vest: '#d93d1d', hoof: '#4a2622', nostril: '#8a3437', white: '#fbe9cf', pupil: '#2e1613', brow: '#4a2019', mouth: '#7b1e27', tongue: '#df5a5e', banker: true },
 ]
-const PIG = {
+export const PIG = {
   head: 'M300 40 C 395 38, 462 100, 470 190 C 476 282, 410 346, 300 348 C 196 350, 124 290, 128 205 C 130 115, 200 42, 300 40 Z',
   earFar: 'M226 82 C 216 58, 202 44, 182 44 C 150 46, 106 92, 78 128 C 96 156, 150 186, 206 190 C 216 160, 224 112, 226 82 Z',
   earFarIn: 'M204 86 C 208 120, 208 158, 204 184',
@@ -248,7 +248,7 @@ export const FOX_STYLES: FoxStyle[] = [
   { id: 'deserto', label: msg('Raposa-do-deserto'), coat: '#c8b491', band: '#b8875a', cream: '#f4ede0', dark: '#c08a58', tip: '#9a7550', nose: '#2a211b', iris: '#3a2a1e', lid: '#4a3a2a', tail: '#2a2320', silver: '#e6dcc8', earScale: 1.24 },
   { id: 'morcego', label: msg('Raposa-orelhas-de-morcego'), coat: '#9c8c74', band: '#5a4c3e', cream: '#e6dccb', dark: '#2a2522', tip: '#2a2522', nose: '#141212', iris: '#2a2018', lid: '#141212', tail: '#1f1b19', silver: '#d4c8b2', mask: '#2a2522', earScale: 1.5 },
 ]
-const FOX = {
+export const FOX = {
   earA: 'M235 15 C 215 80, 225 180, 270 262 L 352 175 C 320 110, 280 50, 235 15 Z',
   earAIn: 'M252 62 C 246 130, 258 200, 282 246 L 336 174 C 314 126, 286 86, 252 62 Z',
   earB: 'M490 12 C 452 40, 418 95, 406 150 L 500 226 C 515 150, 512 70, 490 12 Z',
