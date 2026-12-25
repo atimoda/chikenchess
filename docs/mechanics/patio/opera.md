@@ -2,11 +2,15 @@
 
 Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md). A fase que usa isto está em [campaign-playgrounds.md](campaign-playgrounds.md); a Batuta em [baton.md](baton.md); zumbis em [enemies.md](enemies.md).
 
-Código: `lib/pigchicken/opera.ts` (tudo que acontece, sem desenho nem som), `components/pigchicken/opera-play.ts` (relógio, zumbis, sons, fogos, Piks e câmera), `components/pigchicken/opera-art.tsx` (o prédio), `components/pigchicken/draw/opera.ts` (portas, poltronas, plateia, instrumentos, luz e placar). A valsa vem de `lib/pigchicken/opera-score.ts`, gerado do kit de Dortmund por `node scripts/classical/opera-score.cjs` (rode de novo se o kit mudar). Teste: `tests/pigchicken-opera.cases.cjs`.
+Código: `lib/pigchicken/opera.ts` (tudo que acontece, sem desenho nem som), `lib/pigchicken/opera-building.ts` (medidas do prédio e tudo em que se pisa ou se agarra), `components/pigchicken/opera-play.ts` (relógio, zumbis, sons, fogos, Piks e câmera), `components/pigchicken/opera/` (o desenho do prédio: foyer, plateia, palco e fachada, montados por `opera-art.tsx`), `components/pigchicken/draw/opera.ts` (portas, poltronas, plateia, instrumentos, luz e placar). A valsa vem de `lib/pigchicken/opera-score.ts`, gerado do kit de Dortmund por `node scripts/classical/opera-score.cjs` (rode de novo se o kit mudar). Testes: `tests/pigchicken-opera.cases.cjs` (o concerto) e `tests/pigchicken-opera-colliders.cases.cjs` (o boneco andando, pulando e escalando no prédio).
 
 ## O elemento (25/12, v2.40.0)
 
-- **Casa de ópera** (Modo editor → Cenário): um prédio cortado ao meio, de tamanho fixo (3600 × 1160), onde se entra andando: foyer, plateia com quatro fileiras, quatro camarotes e o palco (84 px acima do chão, com degraus). Degraus e palco são um bloco sólido; itens que caem no palco ficam nele.
+- **Casa de ópera** (Modo editor → Cenário): um prédio cortado ao meio, de tamanho fixo (3600 × 1160), inspirado no Opernhaus de Dortmund (concreto, cúpula de cobre em concha, foyer de vidro). Entra-se andando: marquise, foyer com a bilheteria, plateia com quatro fileiras, quatro camarotes e o palco (84 px acima do chão, com degraus). Itens que caem no palco ou num piso do prédio ficam nele.
+- **Casca fechada:** paredes, tetos, cúpula e torre do palco são duros por dentro e por fora. Dá para escalar todos, andar por cima do telhado e pendurar-se no teto, mas de dentro só se sai pela porta da rua ou pela **porta dos artistas**, atrás do palco. Nenhum pulo, voo ou batida de asa atravessa o teto.
+- **Escada do foyer e linha dourada:** a escada começa um pouco acima do chão. Quem anda reto passa por baixo dela; Cima junto com a direção, ou um pulo para cima dela, sobe. Ela leva à galeria dourada que atravessa a plateia (232 px acima do chão) até o palco. Nenhum zumbi alcança quem está ali, e dá para pendurar-se por baixo dela.
+- **Camarotes:** debaixo de cada um há um degrau na parede (396 px), a um pulo comum da galeria; dele se sobe à varandinha onde ficam os aliens.
+- **Bilheteria:** a placa traz “Theaterkasse” e, embaixo, o nome no idioma do jogador. Um NPC colocado na bilheteria aparece só pela janela dela.
 - **Ajustes:** Lugares por fileira (2 a 6, padrão 6), Rua com zumbis e Praça sem zumbis (0 a 6000 e 0 a 4000 px à esquerda do prédio; rua em 0 não traz zumbis), Piks no final (0 a 100.000, padrão 1000).
 
 ## O concerto

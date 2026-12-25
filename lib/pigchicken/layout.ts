@@ -42,7 +42,7 @@ import { STARFLYER_BOX, STARFLYER_MIN, defaultStarFlyer, normalizeStarFlyer, typ
 import { FERRIS_BOX, FERRIS_MIN, defaultFerris, normalizeFerris, type FerrisParams } from './ferriswheel'
 import { COASTER_BOX, COASTER_MIN, defaultCoaster, normalizeCoaster, type CoasterParams } from './rollercoaster'
 import { FIREWORK_LAUNCHER_BOX, FIREWORK_PRESETS, normalizeFireworkConfig, normalizeFireworkLauncher, type FireworkConfig, type FireworkLauncherParams } from './fireworks'
-import { OPERA_HALL, OPERA_SIZE, OPERA_STAGE, defaultOpera, operaFloor, normalizeOpera, type OperaParams } from './opera'
+import { OPERA_LANDING, OPERA_SIZE, OPERA_STAGE, defaultOpera, normalizeOpera, operaPieces, operaShelves, operaTops, type OperaParams } from './opera'
 import { WINDMILL_SIZE, defaultWindmill, normalizeWindmill, type WindmillParams } from './windmill'
 import { LIGHTHOUSE_SIZE, defaultLighthouse, normalizeLighthouse, type LighthouseParams } from './lighthouse'
 import { STREET_LAMP_SIZE, defaultStreetLamp, normalizeStreetLamp, type StreetLampParams } from './street-lamp'
@@ -1140,6 +1140,21 @@ export function treeWorldSurfaces(el: Pick<LayoutElement, 'x' | 'y' | 'w' | 'h' 
   return { floors: floors.map(line => line.map(transform)), walls: walls.map(line => line.map(transform)) }
 }
 
+function operaBoxes({ x, y, h }: LayoutElement): Box[] {
+  const rest = { solid: true, shots: false, notes: false }
+  return [
+    { l: x + OPERA_STAGE.l, t: y + h - OPERA_STAGE.h, r: x + OPERA_LANDING.r, b: Math.min(y + h, WORLD_GROUND_Y), ...rest },
+    ...operaShelves().map(b => ({ l: x + b.x, t: y + b.y, r: x + b.x + b.w, b: y + b.y + b.h, ...rest })),
+    ...operaPieces().map((piece): Box => {
+      const outline = piece.map(([px, py]): [number, number] => [x + px, y + py]), xs = outline.map(p => p[0]), ys = outline.map(p => p[1])
+      return {
+        l: Math.min(...xs), t: Math.min(...ys), r: Math.max(...xs), b: Math.max(...ys), solid: true, hard: true, shots: true, notes: true,
+        occludedAt: (px, py) => !polygonContains(outline, px, py), topsAt: px => outlineTops(outline, px),
+      }
+    }),
+  ]
+}
+
 // what the shots, notes and items lying around meet (combat's boxes)
 export function layoutBoxes(elements: LayoutElement[]): Box[] {
   const G = WORLD_GROUND_Y
@@ -1154,9 +1169,9 @@ export function layoutBoxes(elements: LayoutElement[]): Box[] {
       out.push({ l: t.l, t: t.top, r: t.r, b: Math.min(t.bottom, G), solid: true, shots: false, notes: false })
       return
     }
-    // a Casa de ópera: what falls on its stage stays there
+    // a Casa de ópera: its walls stop everything; what falls stays on its stage, its gold line and its boxes
     if (e.kind === 'opera') {
-      if (!e.depth) out.push({ l: e.x + OPERA_STAGE.l, t: e.y + e.h - OPERA_STAGE.h, r: e.x + OPERA_STAGE.r, b: Math.min(e.y + e.h, G), solid: true, shots: false, notes: false })
+      if (!e.depth) out.push(...operaBoxes(e))
       return
     }
     // a Suporte de item's table: what falls lands on its board (only when the table is enabled; only the board, so it is no wall)
@@ -1242,8 +1257,8 @@ export function settleLayoutInWorld(layout: PatioLayout, screens: number, skip?:
 export function layoutFloorBelow(elements: LayoutElement[], x: number, y: number) {
   let floor = WORLD_GROUND_Y
   for (const el of elements) {
-    if (el.kind === 'opera' && !el.depth && x > el.x + OPERA_HALL.r && x < el.x + OPERA_STAGE.r) {
-      const top = el.y + el.h - operaFloor(x - el.x)
+    if (el.kind === 'opera' && !el.depth) for (const high of operaTops(x - el.x)) {
+      const top = el.y + el.h - high
       if (top >= y && top < floor) floor = top
     }
     if (!holdsUp(el)) continue

@@ -228,7 +228,8 @@ export type HeldRig = { at: 'shoulder' | 'mouth'; x: number; y: number; hand?: {
 // hardN: the outside of an "Objeto duro" edge (its walls stop her, its floors catch her feet)
 // side: a piece of a thin line with two sides (a power wire, `data-chicken-wire`): `top` the floor she walks on,
 // otherwise the ceiling under it she hangs from; `base` names the line, so she can switch to its other side
-type Seg = { id: string; ax: number; ay: number; bx: number; by: number; anchorX: number; clipOffset?: number; topEdge: boolean; len: number; ang: number; wall: boolean; solid: boolean; bounce?: TrampolineParams; ceil?: boolean; catchDive?: boolean; roomRoof?: boolean; hardN?: number[]; side?: { base: string; top: boolean }; cross?: SegCross; fused?: string; join?: string }
+// shut: a ceiling of a closed building (`data-chicken-shut` on its hard outline): no part of her body goes past it
+type Seg = { id: string; ax: number; ay: number; bx: number; by: number; anchorX: number; clipOffset?: number; topEdge: boolean; len: number; ang: number; wall: boolean; solid: boolean; bounce?: TrampolineParams; ceil?: boolean; catchDive?: boolean; roomRoof?: boolean; shut?: boolean; hardN?: number[]; side?: { base: string; top: boolean }; cross?: SegCross; fused?: string; join?: string }
 // a hard wall with a room behind it (`data-chicken-cross="<key>,<reach>[,<skip>]"`): who it lets through, how far
 // behind it the surface she comes out on can be and, on a slanted one, how near behind it nothing counts
 type SegCross = { key: string; reach: number; skip?: number }
@@ -1181,6 +1182,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const prevX = S.x
     S.x += S.vx * motionDt + air.x * dt
     hardStep(prevX)
+    if (!S.grounded && !C && !D) uphillStep(prevX)
     const margin = 40 * R.scale
     if (S.x < wallLo() + margin) { S.x = wallLo() + margin; S.vx = 0 }
     if (S.x > wallHi() - margin) { S.x = wallHi() - margin; S.vx = 0 }
@@ -1370,6 +1372,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
             if (part) add(`${id}:w${i}`, part[0][0], part[0][1], part[1][0], part[1][1], hard, false, true, undefined, false, false, hn, undefined, cross, hollow)
           }
         })
+        if (node.dataset.chickenShut !== undefined) for (let k = first; k < out.length; k++) if (out[k].ceil) out[k].shut = true
         if (fused) for (let k = first; k < out.length; k++) out[k].fused = id
         // a hard outline of any shape built as one solid with them (`data-chicken-join`)
         else if (hard && node.dataset.chickenJoin !== undefined) {
@@ -1569,7 +1572,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (was >= cy - 0.5 && now < cy && cy > hitY && !crossesFused(FUSED, S.x, S.y - 1, S.x, cy + 1)) { hit = sg; hitY = cy }
       // If her head is already past the ceiling (a pose change or letting go of a wall),
       // stop the rise before her feet follow it through the shell or into the room above.
-      else if ((sg.fused || sg.roomRoof) && was < cy - 0.5 && prevY > cy && prevY > S.y) { S.y = prevY; S.vy = 0 }
+      else if ((sg.fused || sg.roomRoof || sg.shut) && was < cy - 0.5 && prevY > cy && prevY > S.y) { S.y = prevY; S.vy = 0 }
     }
     if (!hit) return false
     if (!hit.roomRoof && canCling() && (up || (hard && hit.solid)) && !(S.clCool > 0 && hit.id === S.clLast)) {
@@ -1927,22 +1930,36 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   }
 
   // ---------- "Objeto duro": its walls stop her, and its floors catch her feet ----------
+  // Flying sideways into a floating floor that goes up ahead of her (a stair, a roof): the fall alone never crosses it,
+  // since it only asks for the floor where she was. Over it before the move and under it after: she lands on it.
+  function uphillStep(prevX: number) {
+    if (S.x === prevX) return
+    for (const sg of SEGS) {
+      if (sg.wall || sg.hardN || sg.bounce || sg.ay === sg.by || (S.dropT > 0 && sg.id === S.dropId)) continue
+      const fy = floorY(sg, S.x)
+      if (fy === null || S.y <= fy || fy >= groundY) continue
+      const line = lineKey(sg.id), was = floorY(sg, prevX) ?? SEGS.reduce<number | null>((y, o) => y ?? (o.wall || lineKey(o.id) !== line ? null : floorY(o, prevX)), null)
+      if (was !== null && S.y <= was + 0.5) { land(fy, sg); return }
+    }
+  }
   // After moving sideways (not clinging): a hard wall in front of her body above the knees stops her; then a hard
   // floor up to knee height above her feet (a slope's foot, a low step, a corner she slid into) puts her on it.
   function hardStep(prevX: number) {
     const s = R.scale
     const x = blockHardWalls(SEGS, prevX, S.x, S.y - Math.max(bodyTop(), STEP_UP + 1) * s, S.y - STEP_UP * s, 16 * s, S.y - 2)
     if (x !== null) { S.x = x; S.vx = 0 }
-    // Inside a dome the roof runs all the way to the floor. Sweep across each descending
-    // face, even in flight or when one step would carry her beyond the end of the face.
-    if (room && S.x !== prevX) {
+    // Inside a dome the roof runs all the way to the floor (and a closed building's comes down to its walls). Sweep
+    // across each descending face, even in flight or when one step would carry her beyond the end of the face.
+    if (S.x !== prevX) {
       const head = S.y - bodyTop() * s
       for (const sg of SEGS) {
-        if (!sg.roomRoof || sg.ax === sg.bx || sg.ay === sg.by) continue
+        if (!(sg.roomRoof || sg.shut) || sg.ax === sg.bx || sg.ay === sg.by) continue
         const slope = (sg.by - sg.ay) / (sg.bx - sg.ax)
         if (slope * (S.x - prevX) <= 0 || head >= Math.max(sg.ay, sg.by)) continue
         const end = sg.ay > sg.by ? sg.ax : sg.bx
         if ((prevX - end) * slope >= 0) continue
+        // (on the building's roof she is over it, not under it)
+        if (sg.shut && S.y <= sg.ay + slope * (clamp(prevX, Math.min(sg.ax, sg.bx), Math.max(sg.ax, sg.bx)) - sg.ax)) continue
         const limit = sg.ax + (Math.max(head, Math.min(sg.ay, sg.by)) - sg.ay) / slope
         if ((S.x - limit) * slope > 0) {
           S.x = slope > 0 ? Math.max(prevX, limit) : Math.min(prevX, limit)

@@ -1452,5 +1452,6 @@
  "No tempo da música": {"pt":"No tempo da música","en":"On the beat","es":"A tempo con la música","zh":"踩准节拍","hi":"ताल पर","ja":"音楽に合わせて","ru":"В такт музыке","fr":"Dans le tempo"},
  "Maior sequência": {"pt":"Maior sequência","en":"Longest streak","es":"Mejor racha","zh":"最长连击","hi":"सबसे लंबा सिलसिला","ja":"最長の連続","ru":"Самая длинная серия","fr":"Plus longue série"},
  "Pessoas perdidas": {"pt":"Pessoas perdidas","en":"People lost","es":"Personas perdidas","zh":"失去的人","hi":"खोए हुए लोग","ja":"失った人","ru":"Потеряно людей","fr":"Personnes perdues"},
- "Exibir nome": {"pt":"Exibir nome","en":"Show name","es":"Mostrar nombre","zh":"显示名称","hi":"नाम दिखाएँ","ja":"名前を表示","ru":"Показывать название","fr":"Afficher le nom"}
+ "Exibir nome": {"pt":"Exibir nome","en":"Show name","es":"Mostrar nombre","zh":"显示名称","hi":"नाम दिखाएँ","ja":"名前を表示","ru":"Показывать название","fr":"Afficher le nom"},
+ "Bilheteria": {"pt":"Bilheteria","en":"Box office","es":"Taquilla","zh":"售票处","hi":"टिकट खिड़की","ja":"チケット売り場","ru":"Касса","fr":"Billetterie"}
 }

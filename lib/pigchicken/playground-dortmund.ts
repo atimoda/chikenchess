@@ -10,7 +10,7 @@ import { CLOUDS_DEFAULT } from './clouds'
 import { MENU_NAME, patioPortal } from './example-menu'
 import { housePreset, type HouseParams } from './houses'
 import { defaultNpc, type NpcLine } from './npc'
-import { OPERA_PODIUM, OPERA_SIZE, OPERA_STAGE, defaultOpera } from './opera'
+import { OPERA_BOOTH, OPERA_PODIUM, OPERA_SIZE, OPERA_STAGE, defaultOpera } from './opera'
 import { SKY_DEFAULT, type SkyParams } from './sky'
 import { skylineRowFrom } from './skyline'
 import { defaultSoundZone } from './sound-zones'
@@ -94,7 +94,8 @@ export function dortmundLayout(): PatioLayout {
   ], barks: ['Hoje eles não vão embora.'] } })
 
   // ---------- the foyer ----------
-  stand('npc', DORTMUND_OPERA_X + 288, G, { npc: { ...defaultNpc(), name: 'Bilheteira', breed: 'humano-mulher', face: -1, routine: 'stay', level: 2, lines: [say('l1', 'Lotado. Hoje está lotado. Eles compraram ingresso e continuam vindo.', 'end')], barks: ['Lotado.'] } })
+  // (behind the window of the box office, under its sign)
+  stand('npc', DORTMUND_OPERA_X + (OPERA_BOOTH.l + OPERA_BOOTH.r) / 2, G, { npc: { ...defaultNpc(), breed: 'humano-mulher', face: -1, routine: 'stay', level: 2, lines: [say('l1', 'Lotado. Hoje está lotado. Eles compraram ingresso e continuam vindo.', 'end')], barks: ['Lotado.'] } })
   out.push(patioPortal('portal-dortmund-back', width - 420, G, DEFAULT_PATIO_TARGET, MENU_NAME))
 
   // the city without music: the waltz's key, and not a sound

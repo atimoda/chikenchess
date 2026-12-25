@@ -140,7 +140,7 @@ export function MusicZonesLayer({ elements, screens, sceneZones, sceneEdges, sce
   useEffect(() => (ref.current ? followCamera(ref.current) : undefined), [])
   // the zones' life and changes, live
   useSyncExternalStore(zoneLiveStore.subscribe, zoneLiveStore.version, zoneLiveStore.version)
-  const scenes = worldScenes(screens), temple = templeScene(screens)
+  const scenes = worldScenes(screens), temple = templeScene(screens), hasTemple = elements.some(e => e.kind === "gong" && e.params.gong?.temple)
   // where each scene's zone starts and ends (a Pátio may move the limits between them)
   const xs = sceneEdgeList(sceneEdges, screens)
   const zoneEls = elements.filter(e => e.kind === "zone" && e.params.zone)
@@ -186,6 +186,8 @@ export function MusicZonesLayer({ elements, screens, sceneZones, sceneEdges, sce
         {/* each scene's own zone, stuck to the ground: it plays in the whole column over its floor, up to the ceiling */}
         {Array.from({ length: scenes }, (_, s) => {
           if (s === temple) {
+            // (a Pátio without a Gongo do Templo has no Templo to name)
+            if (!hasTemple) return null
             const z = TEMPLE_IDLE
             return (
               <div key={s} className="absolute" style={{ left: s * SCENE_W, top: WORLD_GROUND_Y, width: SCENE_W, height: 30, background: `${z.color}26`, borderTop: `2px solid ${z.color}` }}>

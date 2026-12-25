@@ -2,7 +2,7 @@
 // clock, the players and the zombies of this browser, with its sounds, its fireworks and its Piks. While following the
 // lobby's owner (its zombies are not this browser's) no concert runs here.
 import { hordeBody } from "@/lib/chicken/humanoid-horde"
-import { createOpera, defaultOpera, OPERA_HALL, OPERA_PODIUM, OPERA_SIZE, OPERA_STAGE, type Opera, type OperaSound, type OperaZombie } from "@/lib/pigchicken/opera"
+import { createOpera, defaultOpera, OPERA_HALL, OPERA_PODIUM, OPERA_SIZE, OPERA_STAGE, operaCeiling, type Opera, type OperaSound, type OperaZombie } from "@/lib/pigchicken/opera"
 import { FIREWORK_PRESETS, type FireworkConfig } from "@/lib/pigchicken/fireworks"
 import { DEGREE_COLORS } from "@/lib/pigchicken/music"
 import { playDrum, playNote } from "@/lib/pigchicken/synth"
@@ -105,7 +105,7 @@ export function createOperaPlay(combat: Combat, fireworks: Fireworks, onFull: (c
     camera(px: number, py: number, viewW: number, viewH: number) {
       for (const { state: s } of operas.values()) {
         const l = s.x + OPERA_HALL.l - VIEW_EDGE, r = s.x + OPERA_STAGE.r + VIEW_EDGE
-        if (s.phase === "empty" || s.phase === "fled" || px < l || px > r || py > s.y + 40 || py < s.y - OPERA_SIZE.h) continue
+        if (s.phase === "empty" || s.phase === "fled" || px < l || px > r || py > s.y + 40 || py < s.y - operaCeiling(px - s.x)) continue
         const whole = Math.min(viewW / (r - l), viewH / (OPERA_SIZE.h - 60))
         const zoomMult = Math.min(1, s.phase === "finale" || s.phase === "done" ? whole : Math.max(whole, viewW / CONCERT_VIEW))
         const half = Math.min((r - l) / 2, viewW / zoomMult / 2)

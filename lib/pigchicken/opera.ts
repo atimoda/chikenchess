@@ -8,8 +8,11 @@
 import { hordeSize, rollHordeBody, type HordeBody } from '../chicken/humanoid-horde'
 import { DEGREE_COLORS } from './music'
 import { aimShot, type NoteShot, type NoteShotEvent } from './note-shots'
+import { OPERA_BOOTH, OPERA_BOXES, OPERA_DOORS, OPERA_HALL, OPERA_PODIUM, OPERA_SIZE, OPERA_STAGE, operaCeiling, operaFloor } from './opera-building'
 import { SCORE_BANKS, SCORE_BARS, SCORE_BPM, SCORE_PARTS, SCORE_TICKS } from './opera-score'
 import type { VoiceId } from './synth'
+
+export * from './opera-building'
 
 // ---------- the element ----------
 /** seats: in each of the four rows · street, square: how far to its left the zombies of the street begin and the stretch
@@ -23,25 +26,14 @@ export function normalizeOpera(raw: unknown): OperaParams {
   return { seats: n('seats'), street: n('street'), square: n('square'), piks: n('piks') }
 }
 
-// ---------- the building (px from its left side; heights from its floor, up) ----------
-export const OPERA_SIZE = { w: 3600, h: 1160 } as const
-export const OPERA_HALL = { l: 860, r: 2640 } as const
-export const OPERA_STAGE = { l: 2760, r: 3480, h: 84 } as const
-export const OPERA_ROWS = 4, ROW_FROM = 990, ROW_GAP = 410, SEAT_GAP = 60
-/** Where the zombies come in: the hall's own door and the three between the rows. */
-export const OPERA_DOORS = [900, 1345, 1755, 2165] as const
-export const OPERA_BOXES = [1140, 1550, 1960, 2370].map(x => ({ x, y: 590 }))
-export const OPERA_PODIUM = 2990
-/** The floor's height at a place of it: the steps go up to the stage. */
-export function operaFloor(x: number) {
-  if (x <= OPERA_HALL.r) return 0
-  return x >= OPERA_STAGE.l ? OPERA_STAGE.h : OPERA_STAGE.h * (x - OPERA_HALL.r) / (OPERA_STAGE.l - OPERA_HALL.r)
+/** The box office's window whoever stands at (x, y) is behind, in the world, if there is one. */
+export function operaBoothAt(operas: readonly { x: number; y: number; h: number }[], x: number, y: number) {
+  const o = operas.find(o => x > o.x + OPERA_BOOTH.l && x < o.x + OPERA_BOOTH.r && Math.abs(o.y + o.h - y) < 40)
+  return o ? { l: o.x + OPERA_BOOTH.l, r: o.x + OPERA_BOOTH.r, t: o.y + o.h - OPERA_BOOTH.top, b: o.y + o.h - OPERA_BOOTH.sill } : null
 }
-/** The steps and the stage, one solid outline (box of the element). */
-export const operaStageOutline = (): [number, number][] => [
-  [OPERA_HALL.r, OPERA_SIZE.h], [OPERA_STAGE.l, OPERA_SIZE.h - OPERA_STAGE.h],
-  [OPERA_STAGE.r, OPERA_SIZE.h - OPERA_STAGE.h], [OPERA_STAGE.r, OPERA_SIZE.h],
-]
+
+// ---------- the seats (px from its left side) ----------
+export const OPERA_ROWS = 4, ROW_FROM = 990, ROW_GAP = 410, SEAT_GAP = 60
 /** Its seats, row by row (a row centred on its place). */
 export const operaSeats = (perRow: number) => Array.from({ length: OPERA_ROWS * perRow }, (_, i) => {
   const row = Math.floor(i / perRow)
@@ -329,7 +321,8 @@ export function createOpera(id: string, x: number, y: number, first: OperaParams
     step(dt: number, io: OperaIO) {
       const rand = io.rand ?? Math.random
       s.t += dt
-      const inside = io.players.filter(q => q.x > s.x + OPERA_HALL.l - 60 && q.x < s.x + OPERA_SIZE.w && q.y > s.y - OPERA_SIZE.h && q.y <= s.y + 40)
+      // (over the ceiling she is on the roof, outside)
+      const inside = io.players.filter(q => q.x > s.x + OPERA_HALL.l - 60 && q.x < s.x + OPERA_SIZE.w && q.y > s.y - operaCeiling(q.x - s.x) && q.y <= s.y + 40)
       const up = inside.filter(q => q.up)
       for (const zid of [...hall.keys()]) if (!io.zombies.some(z => z.id === zid)) hall.delete(zid)
       for (const z of io.zombies) if (hall.has(z.id)) {

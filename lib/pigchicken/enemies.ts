@@ -169,6 +169,8 @@ export function spawnZombieAt(targets: Target[], x: number, groundY: number) {
 }
 
 export const ZOMBIE_TIMES = { attack: 0.7, bite: 0.45, hurt: 0.35, dead: 1.2 }
+/** How near someone's feet are to its own when a bite lands (px). */
+export const ZOMBIE_REACH = { x: 90, y: 120 }
 
 // A zombie that cannot reach her (she is up on a platform, or below one) prowls around her instead of piling up
 // under her: after `lost` seconds out of reach, each one keeps its own spot `near`..`far` from her (to either side,
@@ -254,7 +256,7 @@ export function stepEnemy(t: Target, dt: number, env: EnemyEnv): boolean {
   const dx = her.x - t.x
   if (t.state === 'hurt') { if (t.animT > ZOMBIE_TIMES.hurt) { t.state = 'walk'; t.animT = 0 } return true }
   if (t.state === 'attack') {
-    if (!d.bit && t.animT > ZOMBIE_TIMES.bite) { d.bit = true; if (Math.abs(dx) < 90 && Math.abs(her.y - t.y) < 120) env.onBite(t, her) }
+    if (!d.bit && t.animT > ZOMBIE_TIMES.bite) { d.bit = true; if (Math.abs(dx) < ZOMBIE_REACH.x && Math.abs(her.y - t.y) < ZOMBIE_REACH.y) env.onBite(t, her) }
     if (t.animT > ZOMBIE_TIMES.attack) { t.state = 'walk'; t.animT = 0 }
     return true
   }

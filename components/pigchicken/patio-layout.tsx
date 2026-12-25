@@ -25,7 +25,7 @@ import { SceneryWindStyles } from "./scenery-wind-bend"
 import { LanesArt, ZoneArt } from "./sound-zone-art"
 import { IslandStyles, SurfaceArt } from "./surface-art"
 import { OperaArt } from "./opera-art"
-import { operaStageOutline } from "@/lib/pigchicken/opera"
+import { OPERA_AWNING, operaLines, operaShellOutline, operaStageOutline } from "@/lib/pigchicken/opera-building"
 import { WindmillArt, WindmillStyles } from "./windmill-art"
 import { defaultWindmill, windmillColliders } from "@/lib/pigchicken/windmill"
 import { LighthouseArt, LighthouseBeamSvg, LighthouseStyles } from "./lighthouse-art"
@@ -243,7 +243,8 @@ const BuildingCollider = memo(function BuildingCollider({ id, x, y, w, h, rot, b
 
 // a closed outline (a Chão or Parede, or any "Objeto duro"): the engine reads its edges as floors (facing up),
 // walls (steep) and ceilings (facing down); `data-chicken-hard` makes all of them solid and blocks walking through
-const ShapeCollider = memo(function ShapeCollider({ id, outline, hard, depth, room }: { id: string; outline: [number, number][]; hard: boolean; depth: number; room?: string }) {
+// shut: a closed building, whose ceilings stop her whole body
+const ShapeCollider = memo(function ShapeCollider({ id, outline, hard, depth, room, shut }: { id: string; outline: [number, number][]; hard: boolean; depth: number; room?: string; shut?: boolean }) {
   const { box, shape } = useMemo(() => {
     const xs = outline.map(p => p[0]), ys = outline.map(p => p[1])
     const x = Math.min(...xs), y = Math.min(...ys)
@@ -252,7 +253,7 @@ const ShapeCollider = memo(function ShapeCollider({ id, outline, hard, depth, ro
       shape: outline.map(([px, py]) => `${(px - x).toFixed(2)},${(py - y).toFixed(2)}`).join(" "),
     }
   }, [outline])
-  return <div data-chicken-id={id} data-chicken-depth={depth} data-chicken-world-box={box} data-chicken-shape={shape} data-chicken-room={room} data-chicken-hollow={room ? true : undefined} data-chicken-hard={hard || undefined} data-chicken-nearby className="absolute" />
+  return <div data-chicken-id={id} data-chicken-depth={depth} data-chicken-world-box={box} data-chicken-shape={shape} data-chicken-room={room} data-chicken-hollow={room ? true : undefined} data-chicken-hard={hard || undefined} data-chicken-shut={shut || undefined} data-chicken-nearby className="absolute" />
 })
 
 // a Mesa de chickenchess (lib/pigchicken/chess-table.ts): its table a hard block from its top to the floor, each stool
@@ -349,10 +350,20 @@ function MonkeyBarsCollider({ el, depth }: { el: LayoutElement; depth: number })
   </>
 }
 
-// Casa de ópera: the steps and the stage
+// Casa de ópera (lib/pigchicken/opera-building.ts): its walls and ceilings in one hard piece, the stage with its steps
+// in another, and the floors she goes up through: the gold line, the boxes, the stair
 function OperaCollider({ el, depth }: { el: LayoutElement; depth: number }) {
-  const outline = useMemo(() => operaStageOutline().map(([x, y]): [number, number] => [el.x + x, el.y + y]), [el.x, el.y])
-  return <ShapeCollider id={`${el.id}:stage`} outline={outline} hard depth={depth} />
+  const { shell, stage, hung, plain, sides } = useMemo(() => {
+    const at = ([x, y]: [number, number]): [number, number] => [el.x + x, el.y + y]
+    return { shell: operaShellOutline().map(at), stage: operaStageOutline().map(at), ...operaLines() }
+  }, [el.x, el.y])
+  const place = { "data-chicken-depth": depth, "data-chicken-world-box": `${el.x + OPERA_AWNING.l},${el.y},${el.w - OPERA_AWNING.l},${el.h}`, "data-chicken-nearby": true, className: "absolute" }
+  return <>
+    <ShapeCollider id={`${el.id}:shell`} outline={shell} hard shut depth={depth} />
+    <ShapeCollider id={`${el.id}:stage`} outline={stage} hard depth={depth} />
+    <div data-chicken-id={`${el.id}:floors`} data-chicken-line={hung} data-chicken-walls={sides} data-chicken-wire {...place} />
+    <div data-chicken-id={`${el.id}:pedestal`} data-chicken-line={plain} {...place} />
+  </>
 }
 
 // Catavento solar (opt-in collider): walkable walkway/ledges/nacelle/hub crown + climbable tapered tower flanks

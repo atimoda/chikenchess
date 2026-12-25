@@ -1134,6 +1134,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const zoneSwitch = createZoneSwitchWatch()
     let cutFamily: Zone | null = null
     let zoneShown: Zone | null = null, zoneBanner = 0
+    // (a phase of the campaign says nothing about itself: no zone is announced in it)
+    const inPhase = !!playgroundCity(lobbyFromUrl())
     let clockOff: number | null = null
     const unsubItems = subscribeItems(next => combat.setItems(next))
     // the souls' catalogue in use: the game's, or the draft an admin edits in the library (the souls flying follow it)
@@ -2692,7 +2694,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       combat.setQuantize(S.quantize)
       setMusicVolumes(mixGain("notes"), mixGain("ambience"))
       // (the Pátio's clock starts in a zone of its own, until the first bar line: only the one she is in is announced)
-      if (combat.music.family !== zoneShown) { zoneShown = combat.music.family; if (zoneShown.id === zone.id) zoneBanner = 2.5 }
+      if (combat.music.family !== zoneShown) { zoneShown = combat.music.family; if (zoneShown.id === zone.id && !inPhase) zoneBanner = 2.5 }
       zoneBanner = Math.max(0, zoneBanner - dt)
       const templeZone = playsTempleMusic(combat.music.zone)
       // the conductor's clock runs on frames and the sound on the audio clock: how far apart they are is kept

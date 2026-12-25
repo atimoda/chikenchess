@@ -9,6 +9,7 @@
 // answers Cima/Agachar (or the mouse) pick one and Usar confirms. Pular or walking away closes it. Testar conversa
 // (lib/pigchicken/npc-talk-store.ts) opens it with the first player wherever they are, the Modo editor included.
 // With someone near and no talk, it says one of its loose phrases now and then in a balloon of its own.
+// One that stands at the box office of a Casa de ópera is seen only through its window.
 import { botStep, createBotBrain, type BotActions, type BotBody, type BotBrain } from "@/lib/chicken/bot-brain"
 import { botParams } from "@/lib/chicken/bot-params"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
@@ -18,6 +19,7 @@ import type { Box } from "@/lib/pigchicken/combat"
 import { layoutFloorBelow, type LayoutElement } from "@/lib/pigchicken/layout"
 import { NPC_NAME_NEAR, NPC_TALK_FAR, NPC_TALK_NEAR, normalizeNpc, npcBotParams, npcLeader, npcTalkNext, npcTalkStart, type NpcParams } from "@/lib/pigchicken/npc"
 import { takeNpcTalkRequest } from "@/lib/pigchicken/npc-talk-store"
+import { operaBoothAt } from "@/lib/pigchicken/opera"
 import type { FrameInput } from "@/lib/pigchicken/combat"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
 import { stageHeight, stageTop, stageWidth } from "@/lib/stage-size"
@@ -127,6 +129,12 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
     const top = eng.rigPoint("mouth").y - 60 * xs.scale
     return { x: stageWidth() / 2 + (xs.x - stageWidth() / 2) * frame.zoom, y: stageTop() + stageHeight() / 2 + (top - stageHeight() / 2) * frame.zoom }
   }
+  // a box of the world as a mask of its whole screen
+  const through = (w: { l: number; r: number; t: number; b: number }) => {
+    const x = (v: number) => (stageWidth() / 2 + (v - frame.camX - stageWidth() / 2) * frame.zoom).toFixed(1)
+    const y = (v: number) => (stageTop() + stageHeight() / 2 + (v + frame.camY - stageHeight() / 2) * frame.zoom).toFixed(1)
+    return `polygon(${x(w.l)}px ${y(w.t)}px, ${x(w.r)}px ${y(w.t)}px, ${x(w.r)}px ${y(w.b)}px, ${x(w.l)}px ${y(w.b)}px)`
+  }
   const at = (el: HTMLElement, p: { x: number; y: number }) => { el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)` }
   // its balloon: the line of its talk (with the answers), or a loose phrase, or nothing
   const drawBalloon = (n: Npc, t: Talk | undefined) => {
@@ -211,7 +219,7 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
       const opened = f.editing && !editing
       editing = f.editing
       const asked = takeNpcTalkRequest()
-      const live = new Set<string>()
+      const live = new Set<string>(), operas = f.elements.filter(el => el.kind === "opera" && !el.hidden)
       for (const el of f.elements) {
         if (el.kind !== "npc" || el.depth) continue
         live.add(el.id)
@@ -222,6 +230,8 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
         n.npc = npc
         const spot = `${el.x}:${el.y}:${el.w}:${el.h}:${npc.face}`
         if (n.spot !== spot || opened) { n.spot = spot; n.home = homeOf(el); place(n) }
+        const booth = operas.length ? operaBoothAt(operas, n.home.x, n.home.y) : null
+        n.div.style.clipPath = booth ? through(booth) : ""
         n.eng.setBounds(f.walls)
         n.eng.setCameraZoom(f.zoom)
         const xs = n.eng.getMotionState()
