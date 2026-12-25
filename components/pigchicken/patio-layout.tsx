@@ -3,11 +3,12 @@
 // The Pátio drawn from its layout (lib/pigchicken/layout.ts): each layer's scenery (platforms, trees) and the
 // invisible floors and walls the chicken's engine reads (`data-chicken-platforms`). The game's own things
 // (dummies, racks, buttons) are drawn on the game's canvas (parquinho.tsx) and only placed from here.
-import { memo, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
-import { ELEMENT_DEFS, drawnApart, elementBounds, elementCorners, elementFloorLine, elementOutline, isDecorOnly, isHard, isPowerElement, layoutCollisionDepth, rackTable, treeWorldSurfaces, turnedLines, type LayoutElement, type LayoutLayer } from "@/lib/pigchicken/layout"
+import { Fragment, memo, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
+import { ELEMENT_DEFS, drawnApart, elementBounds, elementCorners, elementFloorLine, elementOutline, isDecorOnly, isHard, layoutCollisionDepth, rackTable, treeWorldSurfaces, turnedLines, type LayoutElement, type LayoutLayer } from "@/lib/pigchicken/layout"
 import { houseSurfaces, normalizeHouse } from "@/lib/pigchicken/houses"
 import { TRAMPOLINE_DEFAULTS, TRAMPOLINE_LEVELS } from "@/lib/pigchicken/trampoline"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
+import { byDepth, depthFilter, depthGlow, depthRuns, layerPasses } from "@/lib/pigchicken/depth-look"
 import { followCamera, followDepth } from "@/lib/pigchicken/live-camera"
 import { PowerArt, PowerFloors, PowerLines } from "./power-art"
 import { towerColliders } from "@/lib/pigchicken/power-towers"
@@ -84,29 +85,43 @@ export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed
 
 // something in a parallax depth of its own: slides with the camera inside the layer that already follows it
 // pinned: on a fixed point of a layer of the scenery far behind (LayoutElement.backdrop), see live-camera
-export function DepthLayer({ depth, pinned = false, children, className = "pointer-events-none absolute left-0 top-0" }: { depth: number; pinned?: boolean; children: React.ReactNode; className?: string }) {
+// filter: how its depth fades it (lib/pigchicken/depth-look.ts)
+export function DepthLayer({ depth, pinned = false, filter, children, className = "pointer-events-none absolute left-0 top-0" }: { depth: number; pinned?: boolean; filter?: string; children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => (ref.current ? followDepth(ref.current, depth, pinned) : undefined), [depth, pinned])
-  return <div ref={ref} className={className}>{children}</div>
+  return <div ref={ref} className={className} style={filter ? { filter } : undefined}>{children}</div>
 }
 
-// the scenery of one layer, in world units (the parent moves with the camera)
-// power: only the Postes and Torres with their wires (true), or everything else (false); missing: all of it. The
-// world draws the power apart from the sky's light filter: they already have the silhouette's colour, faded by depth.
-export const LayoutLayerView = memo(function LayoutLayerView({ elements, layer, editing, power }: { elements: LayoutElement[]; layer: LayoutLayer; editing: boolean; power?: boolean }) {
+// a layer of the world, back to front (lib/pigchicken/depth-look.ts): the scenery in the hour's light (`lit`), and out of
+// it the Postes and Torres, which already have the silhouette's colour, and the lights
+export const WorldLayer = memo(function WorldLayer({ elements, layer, editing, hour, lit }: { elements: LayoutElement[]; layer: LayoutLayer; editing: boolean; hour: number; lit?: { filter: string } }) {
+  const passes = useMemo(() => layerPasses(elements, layer), [elements, layer])
+  const nth = { scenery: 0, power: 0, light: 0 }
+  return <>{passes.map(({ what, elements: only }) => {
+    const key = `${what}-${nth[what]++}`
+    if (what === "light") return <LightGlowLayer key={key} elements={only} layer={layer} editing={editing} hour={hour} />
+    const art = <LayoutLayerView elements={elements} only={only} layer={layer} editing={editing} power={what === "power"} />
+    return what === "power" ? <Fragment key={key}>{art}</Fragment> : <div key={key} className="absolute inset-0" style={lit}>{art}</div>
+  })}</>
+})
+
+// the scenery of one layer, in world units (the parent moves with the camera), the deeper behind the nearer
+// only: the part of the layer to draw (WorldLayer's), the whole of it by default. power: only the Postes and Torres with
+// their wires (true), or everything else (false); missing: all of it
+export const LayoutLayerView = memo(function LayoutLayerView({ elements, only, layer, editing, power }: { elements: LayoutElement[]; only?: LayoutElement[]; layer: LayoutLayer; editing: boolean; power?: boolean }) {
   // Baixíssima: the scenery that is only decoration is left out (never in the Modo editor)
   const bare = useBareScenery() && !editing
   const rooms = useMemo(() => houseRooms(elements), [elements])
+  const runs = useMemo(() => depthRuns((only ?? elements).filter(el => el.layer === layer && !ELEMENT_DEFS[el.kind].entity
+    && (power === undefined || power === drawnApart(el)) && (editing || !el.hidden) && !(bare && isDecorOnly(el))
+    // a Quadro de lousa or Texto inside a house is drawn over the room's interior by HouseRoomArt
+    && !(el.kind === "chalkboard" && elementRoom(rooms, el)))), [elements, only, layer, editing, power, bare, rooms])
+  const poles = useMemo(() => only && new Set(only.map(el => el.id)), [only])
+  const nth: Record<string, number> = {}
   return (
     <>
-      {elements.map(el => {
-        if (ELEMENT_DEFS[el.kind].entity || el.layer !== layer) return null
-        if (power !== undefined && power !== drawnApart(el)) return null
-        if (el.hidden && !editing) return null
-        if (bare && isDecorOnly(el)) return null
-        // a Quadro de lousa or Texto inside a house is drawn over the room's interior by HouseRoomArt
-        if (el.kind === "chalkboard" && elementRoom(rooms, el)) return null
-        const art = (
+      {runs.map(({ depth, pinned, plain, elements }) => {
+        const art = elements.map(el => (
           <SceneryRegion
             depth={el.depth}
             pinned={!!el.backdrop}
@@ -118,17 +133,17 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, layer, 
             style={{
               left: el.x, top: el.y, width: el.w, height: el.h,
               transform: el.rot ? `translate3d(0,0,0) rotate(${el.rot}deg)` : (el.kind === "pine" || el.kind === "blossom") ? "translate3d(0,0,0)" : undefined,
-              // other scenery in a depth fades into the sky behind it (the haze of Céu e luz)
-              opacity: el.hidden ? 0.35 * el.opacity : el.depth && !isPowerElement(el.kind) ? `calc(${el.opacity} * (1 - ${el.depth} * var(--patio-haze, 0.5)))` : el.opacity,
+              opacity: el.hidden ? 0.35 * el.opacity : el.opacity,
               outline: el.hidden ? "2px dashed rgba(255,255,255,0.5)" : undefined,
             }}
           >
             <ElementArt el={el} editing={editing} placed withBeam={false} worldX={el.kind === "tree" || el.kind === "pine" || el.kind === "blossom" ? el.x + el.w / 2 : undefined} />
           </SceneryRegion>
-        )
-        return el.depth ? <DepthLayer key={el.id} depth={el.depth} pinned={!!el.backdrop}>{art}</DepthLayer> : art
+        ))
+        const place = `${depth}${pinned ? "p" : ""}${plain ? "w" : ""}`, key = `${place}-${nth[place] = (nth[place] ?? 0) + 1}`
+        return depth ? <DepthLayer key={key} depth={depth} pinned={pinned} filter={plain ? undefined : depthFilter(depth)}>{art}</DepthLayer> : <Fragment key={key}>{art}</Fragment>
       })}
-      {power !== false && <PowerLines elements={elements} layer={layer} />}
+      {power !== false && <PowerLines elements={elements} layer={layer} poles={poles} />}
     </>
   )
 })
@@ -163,7 +178,7 @@ function lightBounds(el: LayoutElement) {
 export const LightGlowLayer = memo(function LightGlowLayer({ elements, layer, editing, hour }: { elements: LayoutElement[]; layer: LayoutLayer; editing: boolean; hour: number }) {
   const bare = useBareScenery() && !editing
   const lights = useMemo(
-    () => elements.filter(el => el.layer === layer && (!el.hidden || editing) && !(bare && isDecorOnly(el)) && lightOf(el, hour)),
+    () => byDepth(elements.filter(el => el.layer === layer && (!el.hidden || editing) && !(bare && isDecorOnly(el)) && lightOf(el, hour))),
     [elements, layer, editing, bare, hour],
   )
   if (!lights.length) return null
@@ -181,7 +196,7 @@ export const LightGlowLayer = memo(function LightGlowLayer({ elements, layer, ed
             style={{
               left: el.x, top: el.y, width: el.w, height: el.h,
               transform: el.rot ? `translate3d(0,0,0) rotate(${el.rot}deg)` : undefined,
-              opacity: el.hidden ? 0.35 * el.opacity : el.depth ? `calc(${el.opacity} * (1 - ${el.depth} * var(--patio-haze, 0.5)))` : el.opacity,
+              opacity: el.hidden ? 0.35 * el.opacity : depthGlow(el.depth ?? 0, el.opacity),
             }}
           >
             {lightOf(el, hour)}

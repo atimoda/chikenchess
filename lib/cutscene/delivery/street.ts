@@ -8,7 +8,8 @@ import { HouseArt } from '@/components/pigchicken/house-art'
 import { StreetLampPost } from '@/components/pigchicken/street-lamp-art'
 import { houseOpenings, openingGeometry } from '@/lib/pigchicken/houses'
 import { DORTMUND_SKY, dortmundLayout } from '@/lib/pigchicken/playground-dortmund'
-import { skyLook } from '@/lib/pigchicken/sky'
+import { depthLook } from '@/lib/pigchicken/depth-look'
+import { skyLook, type SkyLook } from '@/lib/pigchicken/sky'
 import { GLOBE, STREET_LAMP_SIZE, lampGlow, streetLampBeam } from '@/lib/pigchicken/street-lamp'
 import { WORLD_GROUND_Y } from '@/lib/pigchicken/world'
 import { chanceAt, lerp, type Ctx } from '../timeline'
@@ -28,16 +29,17 @@ export const GLOBE_Y = GLOBE.y - STREET_LAMP_SIZE.h
 /** The sky by height over the ground. */
 export const SKY: readonly (readonly [high: number, color: string])[] = [[0, '#c98a72'], [160, '#8f6474'], [300, '#6b5472'], [370, '#5a4a6f'], [420, '#46406a'], [470, '#3c3b67'], [545, '#363763'], [620, '#2d2f59'], [700, '#262b54'], [795, '#1f264c'], [945, '#162042'], [1145, '#0e1632']]
 
-/** One of the game's own drawings as a picture, in the light its sky gives the scenery. `pad`: how much of it, in parts
- * of its size, goes over its box. */
-async function picture(node: ReactElement, w: number, h: number, pad: number, scenery: string): Promise<{ image: HTMLImageElement; box: Box }> {
+/** One of the game's own drawings as a picture, in the light its sky gives the scenery and faded by its depth. `pad`: how
+ * much of it, in parts of its size, goes over its box. */
+async function picture(node: ReactElement, w: number, h: number, pad: number, { scenery, depth: fade }: SkyLook, depth = 0): Promise<{ image: HTMLImageElement; box: Box }> {
   await null // (outside whatever React is doing now)
   const host = document.createElement('div'), root = createRoot(host)
   flushSync(() => root.render(node))
   const svg = host.querySelector('svg')!.cloneNode(true) as SVGSVGElement, [x, y, vw, vh] = svg.getAttribute('viewBox')!.split(' ').map(Number)
   root.unmount()
   const [bright = 1, sat = 1] = [/brightness\(([\d.]+)\)/, /saturate\(([\d.]+)\)/].map(r => Number(r.exec(scenery)?.[1] ?? 1))
-  const gray = [.213, .715, .072], rows = [0, 1, 2].map(i => `${gray.map((l, k) => (bright * (l * (1 - sat) + (i === k ? sat : 0))).toFixed(4)).join(' ')} 0 0`).join(' ')
+  const { contrast, brightness } = depthLook(depth, fade), gain = bright * brightness * contrast, lift = (bright * brightness * (1 - contrast) / 2).toFixed(4)
+  const gray = [.213, .715, .072], rows = [0, 1, 2].map(i => `${gray.map((l, k) => (gain * (l * (1 - sat) + (i === k ? sat : 0))).toFixed(4)).join(' ')} 0 ${lift}`).join(' ')
   const box: Box = [-w * pad, -h * pad, w * (1 + pad * 2), h * (1 + pad * 2)]
   svg.removeAttribute('class'); svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', String(box[2])); svg.setAttribute('height', String(box[3]))
   svg.setAttribute('viewBox', [x - vw * pad, y - vh * pad, vw * (1 + pad * 2), vh * (1 + pad * 2)].join(' '))
@@ -70,10 +72,10 @@ const FAR_TREES = [[17, 63], [148, 60], [205, 62, 1], [236, 68, 1], [262, 55], [
 const NEAR_TREES = [[-150, 108], [65, 104], [175, 113], [327, 88, 1], [462, 86, 1], [692, 102, 1], [915, 105], [1043, 108, 1], [1336, 86], [1500, 84], [1613, 104], [1777, 96], [2080, 110, 1]] as const
 
 export async function buildStreet(k: number): Promise<Street> {
-  const fine = Math.min(1.6, k), scenery = skyLook(DORTMUND_SKY).scenery, { elements } = dortmundLayout()
+  const fine = Math.min(1.6, k), look = skyLook(DORTMUND_SKY), { elements } = dortmundLayout()
   const houses = elements.filter(e => e.kind === 'house' && e.x < 2700), lamp = elements.find(e => e.kind === 'streetlamp')!, { w: LW, h: LH } = STREET_LAMP_SIZE
-  const drawn = await Promise.all(houses.map(async e => ({ e, art: await picture(createElement(HouseArt, { house: e.params.house! }), e.w, e.h, .09, scenery) })))
-  const post = await picture(createElement(StreetLampPost, { lamp: lamp.params.streetlamp!, w: LW, h: LH }), LW, LH, 0, scenery)
+  const drawn = await Promise.all(houses.map(async e => ({ e, art: await picture(createElement(HouseArt, { house: e.params.house! }), e.w, e.h, .09, look, e.depth) })))
+  const post = await picture(createElement(StreetLampPost, { lamp: lamp.params.streetlamp!, w: LW, h: LH }), LW, LH, 0, look)
   const put = (g: Ctx, only: (depth: number) => boolean) => { for (const { e, art: { image, box: [x, y, w, h] } } of drawn) if (only(e.depth ?? 0)) g.drawImage(image, e.x + x, e.y - WORLD_GROUND_Y + y, w, h) }
   // ---------- far away ----------
   const hills = RANGES.map(({ depth, colors, high, line }, i) => ({

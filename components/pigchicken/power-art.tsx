@@ -123,13 +123,15 @@ function WireGroup({ spans }: { spans: Span[] }) {
 }
 
 // the wires that start on this layer's poles (a line may cross layers: each wire is drawn with its first pole)
-export const PowerLines = memo(function PowerLines({ elements, layer }: { elements: LayoutElement[]; layer: LayoutElement["layer"] }) {
+// poles: only the wires that start on these ones (the ids), when the layer is drawn in parts
+export const PowerLines = memo(function PowerLines({ elements, layer, poles }: { elements: LayoutElement[]; layer: LayoutElement["layer"]; poles?: ReadonlySet<string> }) {
   const groups = useMemo(() => {
     const by = new Map<string, Span[]>()
     const layers = new Map(elements.map(e => [e.id, e.layer]))
-    powerSpans(elements).filter(s => layers.get(s.id.slice(0, s.id.indexOf(">"))) === layer).forEach(s => { const k = `${s.group}:${s.a.d === s.b.d && !s.a.pin === !s.b.pin ? `${s.a.d}${s.a.pin ? "p" : ""}` : "mix"}`; const l = by.get(k); if (l) l.push(s); else by.set(k, [s]) })
+    const from = (s: Span) => s.id.slice(0, s.id.indexOf(">"))
+    powerSpans(elements).filter(s => layers.get(from(s)) === layer && (!poles || poles.has(from(s)))).forEach(s => { const k = `${s.group}:${s.a.d === s.b.d && !s.a.pin === !s.b.pin ? `${s.a.d}${s.a.pin ? "p" : ""}` : "mix"}`; const l = by.get(k); if (l) l.push(s); else by.set(k, [s]) })
     return [...by.entries()]
-  }, [elements, layer])
+  }, [elements, layer, poles])
   if (!groups.length) return null
   return <svg aria-hidden="true" data-power-lines className="absolute left-0 top-0 overflow-visible" width={1} height={1}>
     {groups.map(([k, spans]) => <WireGroup key={k} spans={spans} />)}

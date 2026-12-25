@@ -1,17 +1,14 @@
-import { ELEMENT_DEFS, LAYERS, drawnApart, duplicatePortalPair, isMusicElement, looseFromRack, newElementId, portalPartner, type LayoutElement } from './layout'
+import { ELEMENT_DEFS, LAYERS, drawnApart, duplicatePortalPair, elementDepth, isMusicElement, looseFromRack, newElementId, portalPartner, type LayoutElement } from './layout'
 import { dropLinks } from './power-lines'
 import { rebalanceSpawnPortals } from './spawn-portals'
 
 export function editorHitOrder(elements: LayoutElement[]) {
-  const rank = (el: LayoutElement) => {
-    if (isMusicElement(el.kind)) return -1
-    // The scene draws power after its scenery, and actors and portals above the scene.
-    const layer = LAYERS.indexOf(el.layer) * 4
-    if (el.kind === 'portal' || el.kind === 'entry' || el.kind === 'spawn') return layer + 3
-    if (ELEMENT_DEFS[el.kind].entity) return layer + 2
-    return layer + (drawnApart(el) && (el.layer === 'back' || el.layer === 'scene') ? 1 : 0)
-  }
-  return [...elements].sort((a, b) => rank(a) - rank(b))
+  // The scene draws its actors above its scenery, and the portals above them.
+  const rank = (el: LayoutElement) => isMusicElement(el.kind) ? -1
+    : LAYERS.indexOf(el.layer) * 3 + (el.kind === 'portal' || el.kind === 'entry' || el.kind === 'spawn' ? 2 : ELEMENT_DEFS[el.kind].entity ? 1 : 0)
+  // In a layer the deeper is behind (depth-look.ts), and at one depth the power is after the rest.
+  const apart = (el: LayoutElement) => Number(drawnApart(el) && (el.layer === 'back' || el.layer === 'scene'))
+  return [...elements].sort((a, b) => rank(a) - rank(b) || elementDepth(b) - elementDepth(a) || apart(a) - apart(b))
 }
 
 export function copyEditorElements(sources: LayoutElement[], elements: LayoutElement[], offset = { x: 32, y: -32 }) {

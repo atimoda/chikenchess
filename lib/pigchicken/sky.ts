@@ -17,9 +17,12 @@
 // darkens, 'screen' lightens). sunStyle ('smooth' crisp/soft disc, or 'gouache' hand-painted impasto disc).
 // starCount, starSize (0/30 to 300%) and starGlow (0 to 200%): how many stars, how big, how bright (the hour still
 // decides when they show, unless starsAlways: then at any hour, as bright as night). The mountains and the clouds have their own settings (mountains.ts, clouds.ts).
+// depthContrast and depthLight (0 to 100): how much contrast and light the scenery keeps at the full Profundidade
+// (depth-look.ts); 100 and 100 leave it as if it stood on the ground.
 // A Pátio without `sky` keeps the classic dusk the code always drew (classicLook).
 
 import { msg } from '../i18n'
+import type { DepthFade } from './depth-look'
 export type SkyStop = { at: number; color: string }
 export type SkyParams = {
   hour: number; follow: boolean; stops: SkyStop[]
@@ -29,6 +32,7 @@ export type SkyParams = {
   sunSoft: number; glowColor: string; sunX: number; sunLift: number; radialSun: boolean; radialSize: number
   texScale: number; texStreak: number; texGrain: number; texBlend: SkyBlend
   texStyle: SkyTexStyle; sunStyle: SunStyle
+  depthContrast: number; depthLight: number
 }
 export type SkyBlend = 'soft' | 'overlay' | 'multiply' | 'screen'
 export type SkyTexStyle = 'grain' | 'gouache'
@@ -118,6 +122,7 @@ export const SKY_DEFAULT: SkyParams = {
   sunColor: '', glowSize: 100, starCount: 100, starSize: 100, starGlow: 100, starsAlways: false,
   sunSoft: 0, glowColor: '', sunX: 0, sunLift: 0, radialSun: false, radialSize: 100,
   texScale: 100, texStreak: 50, texGrain: 50, texBlend: 'soft', texStyle: 'grain', sunStyle: 'smooth',
+  depthContrast: 40, depthLight: 55,
 }
 
 // ---------- cleaning ----------
@@ -155,6 +160,7 @@ export function normalizeSky(raw: unknown): SkyParams | undefined {
     texBlend: SKY_BLENDS.some(b => b.id === r.texBlend) ? r.texBlend as SkyBlend : d.texBlend,
     texStyle: SKY_TEX_STYLES.some(s => s.id === r.texStyle) ? r.texStyle as SkyTexStyle : d.texStyle,
     sunStyle: SUN_STYLES.some(s => s.id === r.sunStyle) ? r.sunStyle as SunStyle : d.sunStyle,
+    depthContrast: pct(r.depthContrast, d.depthContrast), depthLight: pct(r.depthLight, d.depthLight),
   }
 }
 
@@ -244,7 +250,14 @@ export type SkyLook = {
   scenery: string
   // the colour things turn against the light, and the horizon it fades into (postes, torres, far scenery)
   silhouette: string; horizon: string
+  // what the scenery in a depth of its own keeps of its contrast and light (depth-look.ts)
+  depth: DepthFade
 }
+
+// far things lose their contrast into the haze: `grey` is its lightness, before the hour's brightness that comes after
+const depthFade = (p: Pick<SkyParams, 'depthContrast' | 'depthLight'>, haze: string, bright: number): DepthFade => ({
+  contrast: p.depthContrast / 100, light: p.depthLight / 100, grey: clamp(luma(haze) / Math.max(0.1, bright), 0.15, 0.7),
+})
 
 // the sun's height over the horizon: 1 at noon, 0 at 6 h and 18.5 h, below it at night
 export const sunElevation = (hour: number) => Math.sin(Math.PI * (hour - 6) / 12.5)
@@ -259,6 +272,7 @@ export function classicLook(): SkyLook {
     clouds: { amount: 1, lit: '#d9d3e2', shade: '#b79fa6', opacity: 1 },
     ranges: ['#4d4d68', '#3d3f58', '#30344a'], trees: ['#282d41', '#212637'], haze: '#6a5c6c', hazeAmount: 1,
     texture: 0, forest: true, textureLook: { scale: 1, streak: 0.5, grain: 0.5, blend: 'soft-light', style: 'grain' }, radial: { amount: 0, x: 0, y: 0, sun: false, size: 1 }, scenery: 'none', silhouette: '#0b0a12', horizon: '#7a6670',
+    depth: depthFade(SKY_DEFAULT, '#6a5c6c', 1),
   }
 }
 
@@ -299,6 +313,7 @@ export function skyLook(p: SkyParams | undefined): SkyLook {
     ranges: [scen[0], scen[1], scen[2]], trees: [scen[3], scen[4]], haze: hazeTo, hazeAmount: haze * 1.2,
     texture: p.texture / 100, forest: p.forest,
     textureLook: { scale: p.texScale / 100, streak: p.texStreak / 100, grain: p.texGrain / 100, blend: SKY_BLENDS.find(b => b.id === p.texBlend)?.css ?? 'soft-light', style: p.texStyle }, radial: { amount: p.radial / 100, x: p.radialX / 100 * 1.4, y: p.radialY / 100 * 1.2, sun: p.radialSun, size: p.radialSize / 100 }, scenery: filter, silhouette, horizon,
+    depth: depthFade(p, hazeTo, bright),
   }
 }
 

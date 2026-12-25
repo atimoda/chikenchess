@@ -6,7 +6,7 @@ import { LAYOUT_VERSION, createElement, entryPortalElement, normalizeElement, ty
 import { POWER_MODELS, defaultPower } from './power-lines'
 import { treePreset } from './trees'
 import { WORLD_GROUND_Y } from './world'
-import type { SkyParams } from './sky'
+import { SKY_DEFAULT, type SkyParams } from './sky'
 import { MOUNTAINS_DEFAULT } from './mountains'
 
 const G = WORLD_GROUND_Y
@@ -29,6 +29,7 @@ export const SUNSET_SKY: SkyParams = {
     { at: 0.7, color: '#ef6f43' }, { at: 0.84, color: '#ffa33a' }, { at: 0.94, color: '#ffd36a' }, { at: 1, color: '#fff0b8' },
   ],
   sunSize: 58, glow: 85, clouds: 35, texture: 30, haze: 55, silhouette: 85, light: 70, forest: true, radial: 45, radialX: 0, radialY: 25, sunColor: '', glowSize: 120, sunSoft: 0, glowColor: '', sunX: 0, sunLift: 0, radialSun: false, radialSize: 100, starCount: 100, starSize: 100, starGlow: 100, starsAlways: false, texScale: 120, texStreak: 60, texGrain: 40, texBlend: 'soft', texStyle: 'grain', sunStyle: 'smooth',
+  depthContrast: SKY_DEFAULT.depthContrast, depthLight: SKY_DEFAULT.depthLight,
 }
 
 export function sunsetPowerLayout(): PatioLayout {

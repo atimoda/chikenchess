@@ -49,7 +49,7 @@ export function SkyFields({ sky, onChange }: { sky: SkyParams | undefined; onCha
     <PatioRange label={t(label)} min={r.min} max={r.max} step={r.step} value={s[key]} display={`${s[key]}%`}
       changed={!!sky && s[key] !== SKY_DEFAULT[key]} onReset={() => set({ [key]: SKY_DEFAULT[key] })} onChange={v => set({ [key]: v })} hint={t(hint)} />
   )
-  const pct = (label: string, key: "clouds" | "texture" | "haze" | "silhouette" | "light" | "radial" | "radialY" | "sunSoft", hint: string) => (
+  const pct = (label: string, key: "clouds" | "texture" | "haze" | "silhouette" | "light" | "radial" | "radialY" | "sunSoft" | "depthContrast" | "depthLight", hint: string) => (
     <PatioRange label={t(label)} min={SKY_PCT.min} max={SKY_PCT.max} step={SKY_PCT.step} value={s[key]} display={`${s[key]}%`}
       changed={!!sky && s[key] !== SKY_DEFAULT[key]} onReset={() => set({ [key]: SKY_DEFAULT[key] })} onChange={v => set({ [key]: v })} hint={t(hint)} />
   )
@@ -143,6 +143,8 @@ export function SkyFields({ sky, onChange }: { sky: SkyParams | undefined; onCha
         {pct(msg("Névoa"), "haze", msg("As montanhas, as árvores ao longe e os postes no fundo somem na cor do horizonte."))}
         {pct(msg("Contraluz"), "silhouette", msg("O cenário escurece até virar silhueta contra o céu. Bonecos, itens e tiros mantêm as cores."))}
         {pct(msg("Luz no pátio"), "light", msg("Quanto a hora do dia ilumina, escurece e esquenta o cenário do Pátio."))}
+        {pct(msg("Contraste ao longe"), "depthContrast", msg("Quanto contraste resta no cenário com a Profundidade no máximo. Em 100% ele não perde nada."))}
+        {pct(msg("Luz ao longe"), "depthLight", msg("Quanta luz resta no cenário com a Profundidade no máximo. Em 100% ele não escurece."))}
       </div>
       <div className="grid">
         <label className="flex h-9 items-center justify-between gap-2 rounded-md bg-[#22302a] px-3" title={t("As duas fileiras de árvores do fundo. Cada uma se ajusta em Mata.")}><span>{t("Mata")}</span>

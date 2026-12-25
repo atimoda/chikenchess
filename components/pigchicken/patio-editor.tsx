@@ -881,7 +881,7 @@ function DepthField({ el, onChange }: { el: LayoutElement; onChange: (el: Layout
   }
   return <PatioRange label={tr("Profundidade")} min={ELEMENT_DEPTH.min * 100} max={ELEMENT_DEPTH.max * 100} step={ELEMENT_DEPTH.step * 100} value={Math.round(d * 100)}
     display={d ? `${Math.round(d * 100)}%` : tr("No chão")} changed={d > 0} onChange={v => setDepth(v / 100)} onReset={() => setDepth(0)}
-    hint={tr("Parallax: quanto mais fundo, mais devagar ele passa quando a câmera anda. 0 anda junto com o chão.")} />
+    hint={tr("Quanto mais fundo, mais devagar ele passa quando a câmera anda, com menos contraste e luz, atrás dos mais próximos da mesma camada. 0 anda junto com o chão.")} />
 }
 
 // a Poste's or Torre's model, line and wires

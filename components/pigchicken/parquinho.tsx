@@ -132,7 +132,7 @@ import { needsTrajectory, patioPixelRatio, trajectoryVisible, zoomedView, type V
 import { cameraGroups, frameGroup, paneCamera, paneView, type CameraPane, type CameraPlayer, type CameraPoint } from "@/lib/pigchicken/split-camera"
 import { paneCanvas, projectPane, type SplitViews } from "./split-view"
 import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
-import { FollowLayer, LayoutColliders, LayoutLayerView, LightGlowLayer, lightOf, PatioTreeStyles } from "@/components/pigchicken/patio-layout"
+import { FollowLayer, LayoutColliders, LayoutLayerView, LightGlowLayer, lightOf, PatioTreeStyles, WorldLayer } from "@/components/pigchicken/patio-layout"
 import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { atPortal } from "@/lib/chicken/portal"
@@ -175,6 +175,7 @@ import type { SnowfallParams } from "@/lib/pigchicken/snowfall"
 import type { SeagullParams } from "@/lib/pigchicken/seagulls"
 import type { AuroraParams } from "@/lib/pigchicken/aurora"
 import { SKY_DEFAULT, skyLook, type SkyLook, type SkyParams } from "@/lib/pigchicken/sky"
+import { depthVars } from "@/lib/pigchicken/depth-look"
 import { createPerchWorld, setPerchSpans } from "@/lib/pigchicken/bird-perch"
 import { perchLines } from "@/lib/pigchicken/perch-places"
 import { powerSpans } from "@/lib/pigchicken/power-lines"
@@ -298,13 +299,9 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
       <PatioTreeStyles />
       <BuildingStyles />
       <SceneryVisibilityStyles />
-      <div className="absolute inset-0" style={lit}><LayoutLayerView elements={shown} layer="back" editing={editing} power={false} /></div>
-      <LayoutLayerView elements={shown} layer="back" editing={editing} power />
-      <LightGlowLayer elements={shown} layer="back" editing={editing} hour={hour} />
+      <WorldLayer elements={shown} layer="back" editing={editing} hour={hour} lit={lit} />
       {!secondary && <div data-chicken-platforms className="absolute inset-0" />}
-      <div className="absolute inset-0" style={lit}><LayoutLayerView elements={shown} layer="scene" editing={editing} power={false} /></div>
-      <LayoutLayerView elements={shown} layer="scene" editing={editing} power />
-      <LightGlowLayer elements={shown} layer="scene" editing={editing} hour={hour} />
+      <WorldLayer elements={shown} layer="scene" editing={editing} hour={hour} lit={lit} />
       {!secondary && <LayoutColliders elements={shown} />}
       {/* someone of this screen is inside a house: the rest of the scenery goes dark */}
       <HouseDusk elements={shown} lit={lit} />
@@ -321,7 +318,7 @@ function useSkyLook(sky: SkyParams | undefined): SkyLook {
   useEffect(() => {
     const root = document.documentElement.style
     root.setProperty("--patio-sil", look.silhouette); root.setProperty("--patio-horizon", look.horizon)
-    root.setProperty("--patio-haze", String(Math.min(0.9, look.hazeAmount * 0.75)))
+    Object.entries(depthVars(look.depth)).forEach(([name, value]) => root.setProperty(name, value))
   }, [look])
   return look
 }
