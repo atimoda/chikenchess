@@ -6,6 +6,7 @@ import { snap } from '../../cast/rig'
 import { beam, camera, glow, held, lay, line, puff, rect, shade, veil, vignette, type View } from '../../stagecraft'
 import { CANOPIES, DOT, HITCH, RAILS, SP, TILE, TOW, clefTo, going, passes, way, type Going, type Square } from '../square'
 import { ABOVE as A } from '../beats'
+import { poster } from '../poster'
 import { NOTES, TAU, note } from './common'
 
 /** The tractor's size here: a person is 44 across the shoulders. */
@@ -81,7 +82,7 @@ function rig(g: Ctx, t: number, at: Going, skidding: number) {
     for (const y of [-47, 47]) rect(g, Y3, -66, y - 9, 52, 18, 8)
     rect(g, Y3, -68, -38, 76, 76, 12); rect(g, '#1f2b4c', 0, -31, 10, 62, 4); rect(g, Y, -66, -36, 68, 72, 11); rect(g, Y2, -60, -30, 54, 24, 8); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-44, -20, 12, 5, 0, 0, 7); g.fill()
     // what he cannot see through
-    g.save(); g.translate(0, 1); g.rotate(-.12 + Math.sin(t * 31) * .03); rect(g, '#5a1522', -31, -29, 62, 60, 2); rect(g, '#a8293f', -32, -31, 62, 60, 2); g.rotate(Math.PI / 2); g.fillStyle = '#f6e8c6'; g.font = '700 10px Georgia, serif'; g.textAlign = 'center'; g.fillText('DER ROSEN-', 0, -14, 52); g.fillText('KAVALIER', 0, -3, 50); g.fillStyle = '#eef2f8'; g.beginPath(); g.arc(0, 11, 7, 0, 7); g.fill(); line(g, '#d9dfe8', 2, [0, 18], [-2, 26]); g.restore()
+    g.save(); g.translate(-9, 1); g.rotate(Math.PI / 2 - .12 + Math.sin(t * 31) * .02); poster(g, .68, t, .62, { hangs: true }); g.restore()
   })
 }
 /** Tyre marks: what the clef looks like while it is being written. */

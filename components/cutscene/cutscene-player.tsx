@@ -2,7 +2,7 @@
 
 // Plays a cutscene over the whole screen: a canvas on the stage's own proportion, the sound's clock setting the pace.
 // Nothing on screen but the pause and the skip buttons, and the full screen's in the corner where the game has it.
-// Backspace or the gamepad's X pauses and goes on; Esc or Start skips. A browser that does not let the page make sound
+// Backspace or the gamepad's X pauses and goes on, wherever the focus is; Esc or Start skips. A browser that does not let the page make sound
 // yet (it was opened by its address, without a click) gets a play button first, the same that a paused story has. A story
 // that opens a playground (`into`) leaves its last scene on the screen until the playground is standing behind it
 // (lib/cutscene/curtain.ts).
@@ -27,6 +27,8 @@ function finest() {
 /** A device that cannot keep up gets a smaller canvas, never a slower story: after `SLOW` frames in a row that took
  * longer than `LATE` ms on average. */
 const SLOW = 24, LATE = 30, SMALLEST = .5
+/** One press pauses or goes on once, though more than one thing may hear it (ms). */
+const PRESS = 180
 /** How long its sound takes to go (s): skipped, and told to the end. */
 const CUT = .25, LEAVES = 2.5
 
@@ -42,6 +44,9 @@ export function CutscenePlayer<Art>({ story, from = 0, into, onEnd }: { story: C
   usePadEvents(stage, { press: ({ action, repeat }) => { if (action !== "x") return false; if (!repeat) toggle.current(); return true } })
   useEffect(() => { end.current = onEnd })
   useEffect(() => restQualityMonitor(), [])
+  // the keyboard is the cutscene's: not of the button that opened it, still in focus under it, nor of nobody, once the
+  // play button that had the focus is gone
+  useEffect(() => { if (!still) stage.current?.focus({ preventScroll: true }) }, [still])
 
   useEffect(() => {
     const el = canvas.current, g = el?.getContext("2d")
@@ -50,7 +55,10 @@ export function CutscenePlayer<Art>({ story, from = 0, into, onEnd }: { story: C
     const size = () => { el.width = Math.round(STAGE.w * scale); el.height = Math.round(STAGE.h * scale) }
     size()
     const ctx = new AudioContext(), player = soundtrackPlayer(ctx), length = cutsceneSeconds(story.scenes)
-    let frame = 0, gone = false, done = false, ready: Art | null = null, open = 0
+    let frame = 0, gone = false, done = false, ready: Art | null = null, open = 0, held = false, pressed = -Infinity
+    // what pausing and going on is at this moment (while it loads: whether it will begin or wait on its first picture)
+    let turn = () => { held = !held; setPaused(held) }
+    toggle.current = () => { const now = performance.now(); if (gone || done || now - pressed < PRESS) return; pressed = now; turn() }
     const fit = () => { el.style.transform = open ? `scale(${fitAt(innerWidth, innerHeight, open) / fitted(innerWidth, innerHeight).band})` : "" }
     // (skipped, it goes straight to its last picture)
     const finish = (skipped = true) => {
@@ -73,21 +81,21 @@ export function CutscenePlayer<Art>({ story, from = 0, into, onEnd }: { story: C
         await Promise.race([running, new Promise(go => setTimeout(go, 250))])
         if (!gone && !done && (ctx.state as AudioContextState) !== "running") {
           drawCutscene(g, story, art, from, scale); setSilent(true)
-          await new Promise<void>(go => { toggle.current = () => { void ctx.resume().then(go) } })
-          setSilent(false)
+          await new Promise<void>(go => { turn = () => { void ctx.resume().then(go) } })
+          held = false; setPaused(false); setSilent(false)
         }
         if (gone || done) return
       }
       // (`start` is a little ahead, for the first sounds to be on time)
       const start = ctx.currentTime + .12
       if (sound) player.play(sound, start, from)
-      let last = performance.now(), late = 0, many = 0, held = false
+      let last = performance.now(), late = 0, many = 0
       // the sound's clock stops, and the picture with it
-      toggle.current = () => {
-        if (gone || done) return
+      turn = () => {
         held = !held; setPaused(held); cancelAnimationFrame(frame)
         if (held) void ctx.suspend().catch(() => {}); else void ctx.resume().then(() => { cancelAnimationFrame(frame); last = performance.now(); tick() }, () => {})
       }
+      if (held) { drawCutscene(g, story, art, from, scale); void ctx.suspend().catch(() => {}) }
       const tick = () => {
         if (gone || done || held) return
         const now = performance.now(), took = now - last; last = now
@@ -109,7 +117,7 @@ export function CutscenePlayer<Art>({ story, from = 0, into, onEnd }: { story: C
     const key = (e: KeyboardEvent) => {
       // (in full screen the keyboard's first Esc is the browser's, to leave it; the gamepad's B is not)
       const skips = e.key === "Escape" && !(e.isTrusted && document.fullscreenElement)
-      if (!skips && e.key !== "Backspace") return
+      if (!skips && e.key !== "Backspace" && e.code !== "Backspace") return
       e.preventDefault(); e.stopPropagation()
       if (skips) finish(); else if (!e.repeat) toggle.current()
     }
@@ -124,7 +132,7 @@ export function CutscenePlayer<Art>({ story, from = 0, into, onEnd }: { story: C
   }, [awake])
 
   return (
-    <div ref={stage} className={styles.stage} data-pad-scope="" data-awake={awake || still || undefined} onPointerMove={() => setAwake(true)} onPointerDown={() => setAwake(true)}>
+    <div ref={stage} tabIndex={-1} className={styles.stage} data-pad-scope="" data-awake={awake || still || undefined} onPointerMove={() => setAwake(true)} onPointerDown={() => setAwake(true)}>
       <canvas ref={canvas} className={styles.picture} aria-hidden="true" />
       {still && <button type="button" autoFocus data-pad-autofocus="" className={styles.play} aria-label={t("Tocar")} onClick={() => toggle.current()}><Play aria-hidden="true" /></button>}
       <FullscreenCorner />

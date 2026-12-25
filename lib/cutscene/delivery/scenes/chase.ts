@@ -9,6 +9,7 @@ import { airborne, crowdOf, person, shambling, topHatAlone, type Act } from '../
 import { bars, beam, camera, glow, held, lay, line, poly, puff, rain, rect, shade, shots, smear, smoke, splashes, veil, vignette } from '../../stagecraft'
 import { SIGHTS, type Cabin } from '../cab'
 import type { City } from '../city'
+import { poster } from '../poster'
 import { CHASE as C, LONG } from '../beats'
 import type { Street } from '../street'
 import { arrival } from './arrival'
@@ -81,8 +82,6 @@ function petals(g: Ctx, t: number, at: number, x: number, y: number, many: numbe
   const d = t - at; if (d < 0 || d > 2.4) return
   for (let i = 0; i < many; i++) { const a = chanceAt(i * 2.3) * 2 - 1, b = chanceAt(i * 4.7), slow = 1 - Math.exp(-d * 2.6), px = x + (a * 520 + drift * (.5 + b)) * slow + Math.sin(d * 5 + i) * 16, py = y - (.2 + b) * 520 * slow + d * d * 120; g.save(); g.globalAlpha = Math.min(1, (2.4 - d) * 2); g.translate(px, py); g.rotate(d * (3 + b * 6) + i); g.scale(1, .5 + .5 * Math.sin(d * 9 + i)); g.fillStyle = ['#ff4d6a', '#ff8aa0', '#d92a4a', '#ffd3dc'][i % 4]; g.beginPath(); g.moveTo(-9, 0); g.quadraticCurveTo(-3, -10, 9, -3); g.quadraticCurveTo(7, 7, -9, 0); g.fill(); g.restore() }
 }
-/** A sheet of the opera's poster, its middle at 0, 0. */
-export function poster(g: Ctx, s = 1) { g.save(); g.scale(s, s); rect(g, '#5a1522', -44, -62, 88, 126, 2); rect(g, '#a02a3e', -42, -63, 84, 124, 2); g.fillStyle = '#f6e8c6'; g.textAlign = 'center'; g.font = '700 13px Georgia, serif'; g.fillText('DER', 0, -42); g.font = '700 15px Georgia, serif'; g.fillText('ROSEN-', 0, -25); g.fillText('KAVALIER', 0, -9, 78); g.fillStyle = '#eef2f8'; g.beginPath(); g.arc(0, 16, 13, 0, 7); g.fill(); g.strokeStyle = '#8f9ab0'; g.lineWidth = 2; g.beginPath(); g.arc(0, 16, 7, .4, 5); g.stroke(); g.strokeStyle = '#d9dfe8'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 28); g.quadraticCurveTo(-6, 40, 0, 50); g.stroke(); g.restore() }
 function stall(g: Ctx, x: number, y: number) { g.save(); g.translate(x, y); shade(g, 0, 2, 130, 12, .7); for (let i = 0; i < 6; i++) poly(g, i % 2 ? '#b8ae9a' : '#4f6b38', [-120 + i * 40, -214], [-80 + i * 40, -214], [-84 + i * 42, -172], [-126 + i * 42, -172]); for (const px of [-108, 104]) rect(g, '#4a3a34', px, -200, 9, 200); rect(g, '#6b5040', -118, -92, 236, 58, 4); rect(g, '#8a6a52', -118, -92, 236, 8, 3); for (let i = 0; i < 6; i++) { const bx = -96 + i * 38; rect(g, '#59606b', bx - 14, -124, 28, 36, 4); for (let k = 0; k < 7; k++) { g.fillStyle = ['#ff4d6a', '#d92a4a', '#ff9aae'][(i + k) % 3]; g.beginPath(); g.arc(bx + chanceAt(i * 9 + k) * 34 - 17, -134 - chanceAt(i * 5 + k) * 26, 8.5, 0, 7); g.fill() } } g.restore() }
 
 const rider = (t: number, i: number, x: number): ChiPose => { const j = jolt(t - i * .02), b = Math.sin(t * 27 + i * 2); return { x, y: 186 - j * 26 - Math.abs(b) * 3, s: 1 / 1.62, wing: 20 + j * 60 + b * 14, far: 16 + j * 50, neck: [b * 3 - 6, -j * 12], head: b * 5 - 6, beak: i % 2 ? .5 + j * .5 : .2 + j * .6, wide: .7 + j * .5, look: [.7, -.1], lean: -4 - j * 8, tail: b * 9, feet: [[2, j * 14, j * 30], [4, j * 16, j * 34]] } }
@@ -116,7 +115,7 @@ function along(g: Ctx, t: number, art: { city: City }) {
       const me = (t: number): ChiPose => ({ ...rider(t, 5, 82), hold: 'pistol', beak: 0, wide: 1.1 }); inLight(g, me(t), box, g => chi(g, t, me))
     })
     // the poster over the glass
-    const d = t - C.poster, stuck = clamp01((d + .3) / .3); if (d > -.3) { g.save(); g.translate(lerp(postX(6) + 160, x + 566 * S, stuck ** 2), lerp(-420, y - 206 * S, stuck)); g.rotate((1 - stuck) * 7 - .14 + (d > 0 ? Math.sin(t * 34) * .03 : 0)); poster(g, lerp(1.2, 1.95, stuck)); g.restore() }
+    const d = t - C.poster, stuck = clamp01((d + .3) / .3); if (d > -.3) { g.save(); g.translate(lerp(postX(6) + 160, x + 566 * S, stuck ** 2), lerp(-420, y - 206 * S, stuck)); g.rotate((1 - stuck) * 7 - .1 + (d > 0 ? Math.sin(t * 34) * .02 : 0)); poster(g, lerp(1.2, 2.05, stuck), t, lerp(.9, .62, stuck)); g.restore() }
     smoke(g, t, x + 668 * S, y - 230 * S, { from: C.first, every: .05, life: .8, rise: 90, wind: -V * .5, size: 12, grow: 70, color: '#7d849a', alpha: .6 })
     // the exhaust plays, wrong and fast
     for (let i = Math.ceil((t - .9) / .096); i * .096 < t; i++) { const at = i * .096, k = t - at; if (at < C.first) continue; note(g, place(at) + 668 * S + 700 * k, y - 236 * S - 260 * k - 40 * Math.sin(k * 9 + i), 1.1 + k * .9, NOTES[i % 7], Math.sin(k * 8 + i) * .4, i % 4 === 2) }
@@ -125,7 +124,7 @@ function along(g: Ctx, t: number, art: { city: City }) {
     for (const [i, look] of [24, 5, 31].entries()) { thrown(g, t, hitAt(0) + i * .03 - .06, postX(0) + 60 + i * 80, 60, look, { up: 1150 + i * 240, along: 1980 + i * 260, spin: 420 + i * 160 }); thrown(g, t, hitAt(9) + i * .03, postX(9) + i * 80, 60, look + 1, { up: 1200 + i * 220, along: 2020 + i * 240 }) }
     burst(g, t, hitAt(0), postX(0) + 100, -160, 12, { drift: 1200, s: 1.7 }); burst(g, t, hitAt(3), postX(3), -120, 8, { drift: 1200, s: 1.6 }); burst(g, t, hitAt(6), postX(6), -160, 12, { drift: 1200, s: 1.8 }); burst(g, t, hitAt(9), postX(9), -160, 10, { drift: 1200, s: 1.7 })
     petals(g, t, hitAt(3), postX(3) + 80, -80, 90, 1500); for (const [i, a] of [.4, -.7, 1.3].entries()) { const d = t - hitAt(3); if (d > 0 && d < 1.2) { g.save(); g.translate(postX(3) + 60 + (900 + i * 260) * d, -60 - (620 + i * 160) * d + 1000 * d * d); g.rotate(a + d * 8); rect(g, '#6b5040', -70, -9, 140, 18, 4); g.restore() } }
-    const p6 = t - hitAt(6); if (p6 > 0 && p6 < 1.4) { g.save(); g.translate(postX(6) + 60 + 1250 * p6, 20 - 700 * p6 + 1150 * p6 * p6); g.rotate(p6 * 6.4); g.translate(0, 130); lay(g, art.city.pillar); g.restore(); for (let i = 0; i < 7; i++) { g.save(); g.translate(postX(6) + 60 + (500 + i * 210) * p6, -140 - (300 + chanceAt(i) * 420) * p6 + 420 * p6 * p6); g.rotate(p6 * (3 + i) + i); g.scale(1, Math.sin(p6 * 11 + i)); poster(g, .95); g.restore() } }
+    const p6 = t - hitAt(6); if (p6 > 0 && p6 < 1.4) { g.save(); g.translate(postX(6) + 60 + 1250 * p6, 20 - 700 * p6 + 1150 * p6 * p6); g.rotate(p6 * 6.4); g.translate(0, 130); lay(g, art.city.pillar); g.restore(); for (let i = 0; i < 7; i++) { g.save(); g.translate(postX(6) + 60 + (500 + i * 210) * p6, -140 - (300 + chanceAt(i) * 420) * p6 + 420 * p6 * p6); g.rotate(p6 * (3 + i) + i); const turn = Math.sin(p6 * 11 + i); g.scale(1, Math.abs(turn)); poster(g, .95, t + i, .7, { back: turn < 0 }); g.restore() } }
     splashes(g, t, [v.x - 1000, 70, 2000, 250], 50, { size: 1.1 })
   })
   for (let i = 0; i < 30; i++) { const k = (t * 3.6 + chanceAt(i)) % 1, y = 80 + chanceAt(i * 7) * 720; g.globalAlpha = .14; line(g, '#e8f0ff', 2 + chanceAt(i * 3) * 3, [lerp(1800, -500, k), y], [lerp(1800, -500, k) + 320, y]) } g.globalAlpha = 1
