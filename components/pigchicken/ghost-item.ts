@@ -41,7 +41,7 @@ export function createGhostItem(eng: ChickenEngine, item: ItemId, out: MusicOut,
       const angle = aim === undefined ? (eng.getMotionState().face < 0 ? Math.PI : 0) : aim * Math.PI / 180
       const moves = { walk: !!(actions.left || actions.right), brood: !!actions.down, crouch: !!actions.crouch, jump: !!actions.jump, run: !!actions.run }
       const input: FrameInput = {
-        ...IDLE, moves, fire: !!actions.fire, firePressed: !!actions.fire && !previous.fire, melee: !!actions.melee && !previous.melee,
+        ...IDLE, moves, fire: !!actions.fire, firePressed: !!actions.fire && !previous.fire, melee: !!actions.melee && !previous.melee, meleeHeld: actions.melee ? 'press' : null,
         throwHeld: !!actions.throw, throwReleased: !actions.throw && !!previous.throw, reload: !!actions.reload && !previous.reload,
       }
       time += f.dt

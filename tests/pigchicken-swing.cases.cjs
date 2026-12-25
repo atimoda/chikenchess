@@ -313,6 +313,64 @@ test('a Golpe cancels a charge without shooting it, and a held button charges ag
   assert.equal(ammo(c), before - 1, 'let go: it throws')
 })
 
+// Atirar pressed with Golpe held: the shot goes first, and the blows wait until it is over
+const drag = (a) => ({ meleeHeld: 'draw', meleeLive: { a, r: 1 } })
+
+test('Atirar pressed while the blade follows the drag: the blow stops, the weapon shoots, and the blade comes back after', () => {
+  const c = armedWith('smg')
+  for (let i = 0; i < 6; i++) step(c, drag(i * 0.2))
+  assert.ok(c.swing?.live?.held, 'the blade is out')
+  const full = ammo(c)
+  step(c, { ...drag(1.4), fire: true, firePressed: true })
+  assert.equal(c.swing, null, 'the blow is cut')
+  assert.equal(ammo(c), full - 1, 'and the shot leaves in the same frame')
+  for (let i = 0; i < 20; i++) { step(c, { ...drag(1.4 + i * 0.1), fire: true }); assert.equal(c.swing, null, 'no blow while it fires') }
+  assert.ok(ammo(c) < full - 1, 'an automatic goes on')
+  step(c, drag(0)); step(c, drag(0.2))
+  assert.equal(c.fireFirst, false)
+  assert.ok(c.swing?.live?.held, 'Atirar let go, Golpe still held: the blade is back')
+})
+
+test('Atirar cuts a flick blow and drops the ones drawn while it is held; a charge is thrown before the blows come back', () => {
+  const path = { t: [0, 0.2], a: [0, 2], flick: true }
+  const c = armedWith('tambourine')
+  step(c, { melee: true, meleeHeld: 'draw', meleePath: path, meleeOut: true })
+  assert.ok(c.swing?.path)
+  step(c, { meleeHeld: 'draw', fire: true, firePressed: true })
+  hold(c, 0.3, { meleeHeld: 'draw', melee: true, meleePath: path })
+  assert.equal(c.swing, null)
+  assert.ok(c.fireCharge > 0, 'the charge goes on')
+  const before = ammo(c)
+  step(c, { meleeHeld: 'draw', melee: true, meleePath: path })
+  assert.equal(ammo(c), before - 1, 'let go: it throws')
+  assert.equal(c.swing, null)
+  step(c, { meleeHeld: 'draw', melee: true, meleePath: path })
+  assert.ok(c.swing?.path, 'then the blows come back')
+})
+
+test('a pressed Golpe cut by Atirar before it hits comes again after the shot, only if still held', () => {
+  for (const still of [true, false]) {
+    const c = armedWith('pistol'), full = ammo(c)
+    step(c, { melee: true, meleeHeld: 'press' })
+    step(c, { meleeHeld: 'press', fire: true, firePressed: true })
+    assert.equal(c.swing, null); assert.equal(ammo(c), full - 1)
+    const held = { meleeHeld: still ? 'press' : null }
+    step(c, held); step(c, held)
+    assert.equal(!!c.swing, still)
+  }
+})
+
+test('with Golpe let go, or an item that does not shoot, Atirar does not cut the blow', () => {
+  const c = armedWith('pistol'), full = ammo(c)
+  step(c, { melee: true, meleeHeld: 'press' })
+  step(c, { fire: true, firePressed: true })
+  assert.ok(c.swing); assert.equal(ammo(c), full)
+  const b = armedWith('bat')
+  step(b, { melee: true, meleeHeld: 'press' })
+  step(b, { meleeHeld: 'press', fire: true, firePressed: true })
+  assert.ok(b.swing); assert.equal(b.fireFirst, false)
+})
+
 test('each combo blow has its own duration, reach and block on the next blow', () => {
   const c = createCombat()
   const items = structuredClone(DEFAULT_ITEMS)
