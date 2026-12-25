@@ -18,6 +18,7 @@ Implementado em 10/11/2026 (v2.7.0). Código: `lib/chicken/species.ts` (espécie
 
 - O bando nasce junto com a galinha do jogador (a mãe), pelo `ChickenLayer`: 4 pintinhos (`CHICK_START`), cada um com um estilo realista sorteado (nunca colorido), caem do céu um depois do outro logo depois dela (0,7 s e depois a cada 0,26 s), alternando os lados.
 - **Globo** (primeira tela, “Pátio lobby”): seguem a galinha pela tela do globo. Ao entrar no portal, o bando fica para trás com a página.
+- **Depois de uma cutscene:** o bando são os pintinhos que nasceram nela, com o mesmo estilo e já ao lado da galinha, sem cair do céu ([cutscenes](../cutscenes.md)).
 - **Pátio:** ao entrar em qualquer Pátio (e ao trocar de Pátio pelo portal), nasce um bando novo de 4 sorteados com ela. Seguem a câmera, o chão, as paredes, o teto e o zoom do Pátio como as galinhas dos players locais, e as explosões os empurram. No Pátio online cada navegador vê também os bandos dos outros (seção “No Pátio online”); os players locais extras não têm bando. Ignoram teclado, gamepad e toque; podem ser pegos e soltos com o mouse como a galinha. Não olham para o cursor.
 
 ## No Pátio online (11/11/2026, v2.8.0)

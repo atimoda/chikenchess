@@ -1,27 +1,50 @@
 # Cutscenes da campanha
 
-Desde 25/12 (v2.40.0). Histórias curtas que abrem as fases, contadas só por figuras, movimento, música e ruídos: nenhum texto, narrador ou balão na tela.
+Desde 25/12 (v2.40.0). Histórias curtas que abrem as fases, contadas só por figuras, movimento, música e ruídos: nenhum narrador, legenda ou balão na tela. O que se lê está escrito no cenário (o letreiro, a placa da estrada, o cartaz da ópera).
 
 ## Tocador
 
 - Ocupa a tela inteira, em 16:9, com faixas pretas quando sobra espaço (`components/cutscene/cutscene-player.tsx`).
-- O relógio do áudio marca o passo da imagem. Fora da aba, som e imagem param juntos e continuam de onde estavam.
+- O relógio do áudio marca o passo da imagem, descontado o atraso da saída de som do aparelho. Fora da aba, som e imagem seguem juntos.
+- **Aparelho lento:** depois de 24 quadros seguidos com média acima de 30 ms, a tela de desenho encolhe (até metade). A história nunca atrasa.
 - **Pular:** o botão Pular cena, sempre à vista no canto de baixo, Esc ou o Start do controle.
 - Aberta direto pelo endereço, sem nenhum clique antes, o navegador não deixa sair som: aparece um botão de tocar no meio, junto do Pular cena.
-- No fim, ou se algum arquivo não carregar, a cutscene termina sozinha.
+- No fim, ou se a arte não carregar, a cutscene termina sozinha. Se só o som não vier, ela passa muda.
+- **Volume:** o volume geral e o mudo do jogo. A chuva e os outros efeitos do Pátio sobre o áudio não valem para ela.
+
+## Da cutscene para o jogo
+
+- No fim, ou ao pular, o último quadro continua na tela e se mexendo enquanto o playground abre por trás; não há tela preta (`lib/cutscene/curtain.ts`, fora do React, que troca de página nesse meio-tempo).
+- Nos últimos segundos a imagem cresce das faixas para a janela inteira. Quando a galinha está de pé no ponto de partida, a câmera estável e os quadros regulares, o quadro desliza até a câmera do jogo e se dissolve nela (`components/cutscene/curtain-call.tsx`).
+- Quem já se mexe não espera: a passagem fica mais rápida. Se o playground não abrir em 15 s, a imagem sai assim mesmo.
+- **Pintinhos:** os quatro que nascem no fim da história são o bando daquela visita, com o mesmo estilo e no mesmo lugar ([pintinhos](chicken/chicks.md)).
+- **Som:** a última valsa ainda soa por 6 s sob o começo do jogo; 1,5 s se você já saiu andando. Pulando, o som some em 0,25 s.
 
 ## “A entrega” (Dortmund 1966)
 
-103 s, oito cenas: três janelas, a carona, a estrada, a campainha, a pistola, os olhos, Ken dirige, o jogo começa. O roteiro e a história ficam no documento de lore do projeto.
+112,5 s, nove cenas. O roteiro e a história ficam no documento de lore do projeto.
+
+1. **As janelas:** noite de chuva na casa do “Chicken’s Delivery”, o serviço de aluguel de galinhas. O neon acende por partes (a galinha, o nome, o relógio). A lousa cobra por tempo (3, 12 e 20 marcos), e cada ninho tem um disco: galinha no verde para quem está, relógio no vermelho para quem está alugada. Pig inveja a comida de Chi, Chi inveja a liberdade de Ken na chuva, Ken inveja a cama de Pig sob a coberta vermelha.
+2. **A carona:** o disco de Chi vira para o vermelho, Chi é a última a subir na carreta, Ken entra escondido atrás da cabine e Pig corre alguns passos atrás do trator.
+3. **A placa:** o farol acende a placa amarela “Dortmund” na estrada, com o corvo em cima e a cidade no horizonte.
+4. **Entre as ripas:** a cidade acesa e vazia, um bonde parado com as portas abertas e, depois, as costas de gente em roupa de gala que não se mexe. O regente vira o rosto; no fim, todas as cabeças acompanham o trator.
+5. **A campainha:** contada por sombras na parede. O dono é mordido, a galinha foge, o chapéu voa.
+6. **A pistola:** cai no chão, Chi vê do meio das ripas, estica o pescoço duas vezes e a pega antes de os zumbis chegarem.
+7. **Os olhos:** os postes voltam a acender e mostram quem vem. Pelo vidro embaçado da cabine, Chi e Ken se encaram e se entendem.
+8. **O galope:** Ken dirige sem alcançar os pedais, o trator leva postes, cartazes e chapéus, e o risco dos pneus na praça desenha uma clave de sol sobre os trilhos do bonde.
+9. **O jogo começa:** a batida contra o poste, a galinha em contraluz com a pistola, os passageiros que descem por cima dela, os quatro ovos que rolam pela rampa e viram pintinhos. O quadro final é o do jogo.
 
 - **Página:** `/cutscene` mostra um botão de tocar (o navegador só libera som depois de um clique) e volta a ele no fim. Serve para rever.
-- **Antes da fase:** passa toda vez que a fase abre. Pelo botão Playground do popup, por cima do globo; por link ou recarregando, antes de o Pátio montar; de dentro de outro Pátio (painel Playgrounds, portal), por cima dele, que fica sem som até ela acabar (`lib/cutscene/phases.ts`, `components/cutscene/phase-opening.tsx`). A tela fica preta enquanto ela carrega e enquanto o Pátio abre.
-- **Música:** a valsa de Dortmund em quatro naipes, com som de rádio distante. Na estrada, madeiras, metais, violinos e cordas se calam um por vez, até sobrar o motor. Com Ken na direção, o refrão volta rápido e desafinado e é cortado pela batida.
-- **Ruídos:** chuva, motor, campainha, passos, metal e vapor são feitos na hora, sem arquivos.
+- **Antes da fase:** passa toda vez que a fase abre. Pelo botão Playground do popup, por cima do globo; por link ou recarregando, antes de o Pátio montar; de dentro de outro Pátio (painel Playgrounds, portal), por cima dele, que fica sem som até ela acabar (`lib/cutscene/phases.ts`, `components/cutscene/phase-opening.tsx`). A tela só fica preta enquanto a arte carrega.
+- **Música:** a valsa de Dortmund (156 por minuto; cada corte cai num compasso), tocada por uma orquestra feita com os instrumentos gravados do jogo: na rua, dentro do rádio, assobiada pelo dono, em galope com o trator, em pedaços depois da batida e inteira no fim.
+- **Ruídos e vozes:** tudo o que se mexe soa no quadro em que se mexe e do lado da tela em que está. As galinhas usam as vozes gravadas do jogo; ninguém fala.
 
 ## Código
 
-- `lib/cutscene/timeline.ts`: palco de 1600 × 900, cenas, cortes e curvas de movimento. Cada cena é função pura do próprio tempo: qualquer instante pode ser desenhado sozinho.
-- `lib/cutscene/sprites.ts`: transforma os personagens do jogo em imagens prontas. O trator é o do Pátio (`drawTractorBack` e `drawTractorFront` de `components/pigchicken/draw/tractor.ts`).
-- `lib/cutscene/delivery/`: arte (`art.ts`), cenas (`scenes.ts`) e som (`sound.ts`) de “A entrega”. Os instantes que o som acompanha são constantes exportadas pelas cenas.
+- `lib/cutscene/timeline.ts`: palco de 1600 × 900, cenas, cortes e curvas de movimento. Cada cena é função pura do próprio tempo: qualquer instante pode ser desenhado sozinho. `picture.ts` põe o palco na janela.
+- `lib/cutscene/drawing.ts` (SVG lido uma vez e pintado em qualquer pose, com a luz e o contorno da noite) e `stagecraft.ts` (cenário pintado uma vez, câmera com profundidade, postes, chuva, poças, fumaça, sombras).
+- `lib/cutscene/cast/`: os bonecos, com pose nova a cada quadro a partir dos desenhos do jogo: `chi.ts`, `ken.ts`, `pig.ts`, `chick.ts`, `people.ts` (os donos e o público, dos humanoides; `behind.ts` é o lado das costas) e `rig.ts` (o que eles dividem). O trator é o do Pátio (`components/pigchicken/draw/tractor.ts`).
+- `lib/cutscene/delivery/`: “A entrega”. `beats.ts` diz quando cada coisa acontece, para a imagem, o som e os testes; um arquivo por lugar (`house`, `town`, `city`, `doorway`, `cab`, `square`, `street`) e um por cena em `scenes/`. `street.ts` desenha as casas e os postes do playground de Dortmund, por isso o último quadro bate com o jogo.
+- `lib/cutscene/soundtrack.ts`: toca o arquivo de som. Há um clique antes do começo da história, para achar o ponto exato em qualquer decodificador de MP3.
+- `scripts/cutscene-sound/`: escreve o som, fora do jogo (Node e `ffmpeg`): `desk.ts` (mesa: lugar, distância, salas), `orchestra.ts` (gravações do jogo em naipes), `foley.ts` e `voices.ts` (ruídos e gargantas), `delivery-*.ts` (música, tempo, motor e efeitos de cada parte). **Mudou um tempo em `beats.ts`? Rode `node scripts/cutscene-sound/render.mjs delivery`**, que regrava `public/samples/cutscene-delivery-v2/a-entrega.mp3`; `--from a --to b --out pasta --stems` grava só um trecho, com as faixas separadas.
 - Testes: `tests/cutscene.cases.cjs`.

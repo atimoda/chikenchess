@@ -23,7 +23,10 @@ const RECENT = [
         'Nova cidade: Dortmund 1966, com uma valsa vienense original para orquestra inteira. Os violinos cantam o tema, os violoncelos têm um trio só deles e os metais fecham a noite.',
       ] },
       { title: 'Campanha · Cutscenes', items: [
-        'Primeira cutscene da campanha, “A entrega”: Pig, Chi e Ken numa noite de chuva a caminho de Dortmund. Ela passa toda vez que a fase começa, e o botão Pular cena fica sempre à vista.',
+        'Primeira cutscene da campanha, “A entrega”: numa noite de chuva, a casa do Chicken’s Delivery aluga suas galinhas, e a última entrega vai para Dortmund. Pig, Chi e Ken, sem nenhuma palavra.',
+        'Trilha própria: a valsa de Dortmund tocada pela orquestra do começo ao fim, com chuva, trator, passos, vozes e tudo o mais que se mexe.',
+        'O último quadro da história vira o jogo, sem tela preta, e os pintinhos que nascem nela ficam com você na fase.',
+        'Ela passa toda vez que a fase começa, e o botão Pular cena fica sempre à vista.',
       ] },
       { title: 'Pátio · Mesa de chickenchess', items: [
         'O Mulligan agora funciona nas partidas contra o bot em qualquer mesa, como na campanha: 2 ovos, pela carta ou pelo histórico de jogadas. O xeque-mate na mesa continua final.',
