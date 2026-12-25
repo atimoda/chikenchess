@@ -86,6 +86,9 @@ const RECENT = [
         'No Slide, o feixe de luz sai do boneco aos poucos em vez de aparecer inteiro na hora: devagar no início suave, rápido no início brusco. Ele só acerta quando chega.',
         'Em Itens → Música: a caixa Início suave perto do boneco (ligada em todos os instrumentos), a duração dele e o tempo de Saída do feixe.',
       ] },
+      { title: 'Mapa · Cidades', items: [
+        'As descrições de 43 cidades ficaram mais curtas e diretas, em todos os idiomas.',
+      ] },
       { title: 'Campanha', items: [
         'Toda fase da campanha agora abre com quatro frases em vez de cinco. Quase todas foram reescritas, nos oito idiomas.',
         'O botão com a última frase aparece bem mais cedo: 2 segundos depois da frase anterior (antes, 4,5).',
