@@ -67,8 +67,8 @@ export function dortmundLayout(): PatioLayout {
   house(2140, 440, 520, 1952, { floors: 2, roof: 'gable', roofTexture: 'tile', wall: '#5f6e84', roofColor: '#2f3a52', trim: '#a9a8b2', doorColor: '#3d4a45' })
   const lamp = (cx: number, intensity = 85) => stand('streetlamp', cx, G, { streetlamp: { ...defaultStreetLamp('cap'), intensity, color: '#ffd59a' } })
   ; [1010, 1790, 2430, 2880].forEach(x => lamp(x))
-  // where the cutscene leaves her: the trailer's ramp, the pistol the driver never used
-  add('tractor', { x: 130, y: G - ELEMENT_DEFS.tractor.h, params: { tractor: { ...defaultTractor(), start: 'idle', trigger: 'none', drive: false } } })
+  // where the cutscene leaves her: the tractor that came in backwards, the trailer's ramp, the pistol the driver never used
+  add('tractor', { x: 130, y: G - ELEMENT_DEFS.tractor.h, params: { tractor: { ...defaultTractor(), start: 'idle', trigger: 'none', drive: false, flip: true } } })
   const entry = entryPortalElement()
   out.push(normalizeElement({ ...entry, x: 985, y: G - entry.h + 6 })!)
   add('loose', { x: 1200, y: G - 60, params: { item: 'pistol' } })

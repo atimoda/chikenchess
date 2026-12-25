@@ -2,7 +2,7 @@
 // While the waltz plays a scene lasts whole bars of it (3/4 at 156 beats a minute), so that every cut falls on a downbeat.
 export const BAR = 180 / 156
 
-export const LONG = { windows: 16 * BAR, ride: 10 * BAR, town: 6 * BAR, road: 10 * BAR, doorbell: 13 * BAR, pistol: 8 * BAR, eyes: 11 * BAR, drive: 14 * BAR, opening: 6 * BAR } as const
+export const LONG = { windows: 16 * BAR, ride: 10 * BAR, town: 6 * BAR, road: 10 * BAR, doorbell: 13 * BAR, pistol: 8 * BAR, eyes: 11 * BAR, drive: 16 * BAR, opening: 6 * BAR } as const
 /** 1. The stable, the coop and the warm room, in one go along the front of the house. */
 export const WINDOWS = { hen: .3, first: .6, second: 1.05, clock: 1.5, pours: 2.7, full: 4.5, kernel: 5.35, growls: 6.05, puddle: 9.55, shakes: 10.15, bursts: 17.5, flash: 16.35, thunder: 16.7, rings: 17.3 } as const
 /** 2. Chi is the last one out; Ken gets in too; the engine starts at the third try. */
@@ -31,6 +31,13 @@ export const EYES = {
 const BEAT = BAR / 3
 export const CHASE = {
   key: .34, catches: .62, grabs: .84, looks: 1.02, leg: 1.2, slaps: [1.3, 1.5, 1.72], jumps: 1.98, lands: 2.3, pops: 2.66, downs: 2.94, again: 3.24,
-  street: 3 * BAR, first: 3 * BAR, beat: BEAT, beats: 10, poster: 3 * BAR + 6.35 * BEAT, swerves: 3 * BAR + 6.9 * BEAT,
-  plaza: 6.5 * BAR, crash: 10 * BAR,
+  street: 3 * BAR, first: 3 * BAR, beat: BEAT, beats: 11, poster: 3 * BAR + 6.35 * BEAT, swerves: 3 * BAR + 9.7 * BEAT,
+  plaza: 7 * BAR, crash: 12 * BAR,
+} as const
+/** 8, from above, in seconds since `CHASE.plaza`: the tractor skids round the conductor and its wheels write a clef on
+ * the rails (`skids` to `written`); hats come down where the first notes of the waltz are (two beats, one, two, one); it
+ * all stands still, lit by a flash that does not end, until he cuts. */
+export const ABOVE = {
+  long: 5 * BAR, beat: BEAT, lights: .5 * BEAT, skids: 3 * BEAT, written: 9.6 * BEAT, turned: 11.1 * BEAT, gone: 13.5 * BEAT,
+  hats: [6 * BEAT, 8 * BEAT, 9 * BEAT, 11 * BEAT], sharp: 4 * BEAT, glows: 12 * BEAT, cuts: 14.45 * BEAT,
 } as const
