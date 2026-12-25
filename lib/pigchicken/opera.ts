@@ -245,7 +245,7 @@ export function createOpera(id: string, x: number, y: number, first: OperaParams
     if (p.street <= 0) return
     streetIn -= dt
     const her = io.players.find(q => q.x > l && q.x < r)
-    if (!her || streetIn > 0 || street.size >= STREET_MAX) return
+    if (!her || s.phase === 'finale' || s.phase === 'done' || streetIn > 0 || street.size >= STREET_MAX) return
     // out of her sight, on whichever side there is street
     const sides = [1, -1].filter(k => her.x + k * 1150 > l && her.x + k * 1150 < r)
     if (!sides.length) return
@@ -253,6 +253,19 @@ export function createOpera(id: string, x: number, y: number, first: OperaParams
     const side = sides[Math.floor(rand() * sides.length)]
     street.add(io.spawn(her.x + side * 1150, s.y, { ...rollHordeBody(rand), wear: 'gala' }, -side))
   }
+
+  /** Every zombie in the building, whoever it was after, is a person that dances (how many there were). */
+  const freeAll = (io: OperaIO) => {
+    let n = 0
+    for (const z of [...io.zombies]) if (hall.has(z.id) || (z.x > s.x + OPERA_HALL.l && z.x < s.x + OPERA_STAGE.r && z.y > s.y - OPERA_SIZE.h && z.y <= s.y + 40)) {
+      s.guests.push({ id: nextGuest++, body: z.body, x: z.x - s.x, face: z.face, state: 'dance', t: 0, seat: null }); s.score.saved++; n++
+      io.remove(z.id, false); hall.delete(z.id); street.delete(z.id)
+    }
+    return n
+  }
+  // they dance in pairs, in the aisles
+  const pairUp = () => s.guests.filter(g => g.state === 'dance' || g.state === 'cured' || g.state === 'seek')
+    .forEach((g, i) => { g.state = 'dance'; g.seat = null; g.t = 0; g.pair = Math.floor(i / 2); g.x = OPERA_DOORS[1 + (g.pair % 3)] + (i % 2 ? 20 : -20) + Math.floor(g.pair / 3) * 60; g.face = i % 2 ? -1 : 1 })
 
   const reset = (io: OperaIO) => {
     io.clear(src)
@@ -323,6 +336,8 @@ export function createOpera(id: string, x: number, y: number, first: OperaParams
       s.eyes = s.eyes.map((e, i) => e + ((playing && (s.phase === 'concert' || s.t > 1.2 + i * 0.6) ? 1 : 0) - e) * Math.min(1, dt * 4))
       for (const k of [...s.sparks]) { k.t += dt; k.x += k.vx * dt; k.y += k.vy * dt; if (k.t > 2.6) s.sparks.splice(s.sparks.indexOf(k), 1) }
       stepGuests(dt, io)
+      // (one that came in on the very last note, or after it)
+      if ((s.phase === 'finale' || s.phase === 'done') && freeAll(io)) pairUp()
 
       if (s.phase === 'empty') {
         if (up.some(q => q.baton)) {
@@ -361,15 +376,8 @@ export function createOpera(id: string, x: number, y: number, first: OperaParams
           io.clear(src)
           // the last notes of the night leave the stage for every side and turn whoever is still a zombie
           for (let i = 0; i < 70; i++) { const a = -Math.PI * (0.04 + 0.92 * (i / 69)), v = 420 + rand() * 520; s.sparks.push({ x: s.x + OPERA_PODIUM, y: s.y - OPERA_STAGE.h - 80, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, t: -rand() * 0.8, color: DEGREE_COLORS[i % DEGREE_COLORS.length] }) }
-          for (const z of io.zombies) if (hall.has(z.id)) {
-            const gid = nextGuest++
-            s.guests.push({ id: gid, body: z.body, x: z.x - s.x, face: z.face, state: 'dance', t: 0, seat: null }); s.score.saved++
-            io.remove(z.id, false)
-          }
-          hall.clear()
-          // they dance in pairs, in the aisles
-          const dancers = s.guests.filter(g => g.state === 'dance' || g.state === 'cured' || g.state === 'seek')
-          dancers.forEach((g, i) => { g.state = 'dance'; g.seat = null; g.t = 0; g.pair = Math.floor(i / 2); g.x = OPERA_DOORS[1 + (g.pair % 3)] + (i % 2 ? 20 : -20) + Math.floor(g.pair / 3) * 60; g.face = i % 2 ? -1 : 1 })
+          freeAll(io)
+          pairUp()
           for (const g of s.guests) if (g.state === 'seated') { g.state = 'stand'; g.t = 0 }
           s.guests.push({ id: nextGuest++, body: { look: 1966, child: false, wear: 'maestro' }, x: OPERA_DOORS[3], face: 1, state: 'maestro', t: 0, seat: null })
           began = io.time + 0.1; sent = -1

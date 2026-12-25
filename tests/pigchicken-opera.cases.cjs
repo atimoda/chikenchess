@@ -87,6 +87,11 @@ test('with every seat taken the finale turns whoever is left, and the score come
   w.rand = () => 0.9
   w.step(200, () => { const z = w.zombies.find(q => q); if (z && w.o.state.phase === 'concert' && w.o.state.guests.length < 8) w.cure(z) })
   assert.equal(w.heard('finale'), 1)
+  // one that came through the door on the very last note is saved too
+  const saved = w.o.state.score.saved
+  w.zombies.push({ id: 9999, x: 1500, y: 1000, face: 1, body: { look: 5, child: false, wear: 'gala' } })
+  w.step(0.1)
+  assert.equal(w.zombies.length, 0); assert.equal(w.o.state.score.saved, saved + 1)
   assert.equal(w.heard('done'), 1)
   assert.equal(w.o.state.phase, 'done')
   assert.equal(w.zombies.length, 0)
