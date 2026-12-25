@@ -11,7 +11,8 @@
 // The note's vibrato (the item's Vibrato natural) sways the recordings' tuning; setPitch slides it (the slide of the
 // Nota sustentada), setVolume and stop like the synthesized voices. A bank with a mouth (the Didgeridoo's) puts it
 // between the recordings and the note's envelope (lib/pigchicken/drone-mouth.ts: setMouth). A bank's one-shots
-// (playWindShot: the Didgeridoo's bark) play once, tuned to the note asked for.
+// (playWindShot: the Didgeridoo's bark) play once, tuned to the note asked for. The air in each recording is parted from
+// its tone (lib/pigchicken/wind-air.ts), so the item's Sopro junto com a nota sets how loud it is.
 import { sampleUrl } from '@/lib/music/sample-format'
 import { HORN_BANK } from './horn-samples'
 import { BASSOON_BANK } from './bassoon-samples'
@@ -22,8 +23,9 @@ import { BASSTROMBONE_BANK } from './basstrombone-samples'
 import { TROMBONE_BANK } from './trombone-samples'
 import { HARMONICA_BANK } from './harmonica-samples'
 import { DIDGERIDOO_BANK } from './didgeridoo-samples'
-import { windCutoff, windFiles, windPick, windSampleOf, windShotFile, type WindBank } from './wind-samples'
+import { WIND_LAYERS, windCutoff, windFile, windFiles, windPick, windSampleOf, windShotFile, type WindBank, type WindSample } from './wind-samples'
 import { mouthChain } from './drone-mouth'
+import { NOTE_AIR, splitAir } from './wind-air'
 import { HELD_VOLUME_MAX, muteFilter, noteBus, type Held, type Vibrato } from './synth'
 import { LEGATO_FADE } from './sustain-note'
 
@@ -39,19 +41,27 @@ const WIND_LEVEL = 0.62, RELEASE = 0.18
 // a bank that glides (the Trombone de vara's): a held note bent more than this many semitones from its recording
 // changes to the nearer one, crossfaded in this many seconds (at the loop's start: the sustain, no attack)
 const GLIDE_SWAP = 1.1, GLIDE_XFADE = 0.06
-export type Loaded = { buffer: AudioBuffer; shift: number }
+// parted: the same recording in two channels, its tone and its air (made as it loads)
+export type Loaded = { buffer: AudioBuffer; shift: number; parted?: AudioBuffer }
 const buffers = new Map<string, Loaded | 'loading' | 'failed'>()
 // (by folder: the voices sharing a bank fetch its files once)
 const asked = new Set<string>()
-function loadBank(a: BaseAudioContext, bank: WindBank) {
+// (parts: its recordings are parted into tone and air as they arrive, one at a time between frames, so the first
+// notes do not wait for it; a note that comes before its recording's turn parts it then)
+function loadBank(a: BaseAudioContext, bank: WindBank, parts = true) {
   if (asked.has(bank.folder)) return
   asked.add(bank.folder)
+  const samples = new Map(WIND_LAYERS.flatMap(l => (bank.layers[l] ?? []).map(s => [windFile(bank, l, s.midi), s] as const)))
   for (const file of windFiles(bank)) {
     buffers.set(file, 'loading')
     fetch(sampleUrl(`/samples/${file}.ogg`))
       .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
       .then(data => a.decodeAudioData(data))
-      .then(buffer => { buffers.set(file, { buffer, shift: onsetShift(buffer, bank.onset) }) }, () => { buffers.set(file, 'failed') })
+      .then(buffer => {
+        const got: Loaded = { buffer, shift: onsetShift(buffer, bank.onset) }, s = samples.get(file)
+        buffers.set(file, got)
+        if (parts && s) partLater(() => partedOf(a, got, s))
+      }, () => { buffers.set(file, 'failed') })
   }
 }
 // how much later than in the prepared file the attack comes in the decoded one (seconds; a decoder's added silence)
@@ -63,10 +73,23 @@ function onsetShift(buffer: AudioBuffer, onset: number) {
   while (at < d.length && Math.abs(d[at]) <= peak * 0.05) at++
   return Math.max(0, Math.min(0.2, at / buffer.sampleRate - onset))
 }
+const toPart: (() => void)[] = []
+function partLater(job: () => void) {
+  const next = () => { toPart[0](); toPart.shift(); if (toPart.length) setTimeout(next, 30) }
+  if (toPart.push(job) === 1) setTimeout(next, 30)
+}
+function partedOf(a: BaseAudioContext, got: Loaded, s: WindSample) {
+  if (got.parted) return got.parted
+  const { buffer, shift } = got, rate = buffer.sampleRate
+  const { tone, air } = splitAir(buffer.getChannelData(0), rate, 440 * 2 ** ((s.midi + s.cents / 100 - 69) / 12), (s.loopStart + shift) * rate, (s.loopEnd + shift) * rate)
+  const parted = a.createBuffer(2, buffer.length, rate)
+  parted.getChannelData(0).set(tone); parted.getChannelData(1).set(air)
+  return (got.parted = parted)
+}
 /** A bank's recordings, for a player outside this file (lib/pigchicken/drone-play.ts): fetches them the first time and
  * returns the decoded file, with how much later its attack comes than in the prepared one (null: not ready). */
 export function windBuffer(a: BaseAudioContext, bank: WindBank, file: string): Loaded | null {
-  loadBank(a, bank)
+  loadBank(a, bank, false)
   const got = buffers.get(file)
   return got && typeof got !== 'string' ? got : null
 }
@@ -114,12 +137,20 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
     end = off + RELEASE
   }
   const sources: AudioScheduledSourceNode[] = mouth ? [...mouth.sources] : []
+  // a recording's source into its mix, the air at the note's own level
+  const airLevel = Math.max(0, opts.vib?.air ?? NOTE_AIR)
+  const source = (got: Loaded, s: WindSample, mix: GainNode) => {
+    const src = a.createBufferSource(), split = a.createChannelSplitter(2), air = a.createGain()
+    src.buffer = partedOf(a, got, s); air.gain.value = airLevel
+    src.connect(split); split.connect(mix, 0); split.connect(air, 1); air.connect(mix)
+    return src
+  }
   const srcs = parts.map(p => {
-    const s = p.sample, src = a.createBufferSource(); src.buffer = p.got.buffer
+    const s = p.sample, mix = a.createGain(), src = source(p.got, s, mix)
     src.loop = true; src.loopStart = s.loopStart + p.got.shift; src.loopEnd = s.loopEnd + p.got.shift
     src.detune.setValueAtTime(p.detune, t)
-    const mix = a.createGain(); mix.gain.value = p.gain
-    src.connect(mix); mix.connect(lp); sources.push(src)
+    mix.gain.value = p.gain
+    mix.connect(lp); sources.push(src)
     return { src, p, mix }
   })
   let vibDepth: GainNode | null = null
@@ -142,11 +173,11 @@ export function playWindSample(bank: WindBank, midi: number, opts: { at?: number
     if (!next || next.sample.midi === cur.p.sample.midi) return
     const got = buffers.get(next.file)
     if (!got || typeof got === 'string') return
-    const s = next.sample, src = a.createBufferSource(); src.buffer = got.buffer
+    const s = next.sample, mix = a.createGain(), src = source(got, s, mix)
     src.loop = true; src.loopStart = s.loopStart + got.shift; src.loopEnd = s.loopEnd + got.shift
     src.detune.setValueAtTime((m - s.midi) * 100 - s.cents, now)
-    const mix = a.createGain(); mix.gain.setValueAtTime(0, now); mix.gain.linearRampToValueAtTime(cur.p.gain, now + GLIDE_XFADE)
-    src.connect(mix); mix.connect(lp); vibDepth?.connect(src.detune)
+    mix.gain.setValueAtTime(0, now); mix.gain.linearRampToValueAtTime(cur.p.gain, now + GLIDE_XFADE)
+    mix.connect(lp); vibDepth?.connect(src.detune)
     src.start(now, s.loopStart + got.shift); sources.push(src)
     cur.mix.gain.cancelScheduledValues(now); cur.mix.gain.setValueAtTime(cur.mix.gain.value, now); cur.mix.gain.linearRampToValueAtTime(0, now + GLIDE_XFADE)
     try { cur.src.stop(now + GLIDE_XFADE + 0.02) } catch { /* already stopped */ }

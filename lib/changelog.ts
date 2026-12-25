@@ -58,6 +58,7 @@ const RECENT = [
       ] },
       { title: 'Pátio · Gaita e sopros', items: [
         'Mirando do lado esquerdo do boneco, a escala Gaita da Harmônica também fica espelhada, como o leque: o furo 1 (o mais grave) em cima e o 10 embaixo.',
+        'O som de sopro que sai junto com as notas dos instrumentos de sopro está 30% mais baixo, inclusive nos gravados, como a Tuba Iberian. Ajuste cada instrumento em Itens → Música → Sopro junto com a nota.',
         'As respiradas dos instrumentos de sopro, quando o fôlego acaba ou na Respiração circular, tocam 25% mais baixas.',
       ] },
       { title: 'Pátio · Instrumentos de toque contínuo', items: [
