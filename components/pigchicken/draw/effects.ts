@@ -10,7 +10,8 @@ import { TRAIL_FADE } from "@/lib/pigchicken/sustain-note"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 
 // a note in flight: its symbol in the colour of its scale degree, swaying, with a short trail, pulsing on the beat
-export function drawNote(ctx: Ctx, b: Combat["bullets"][number], x: number, pulse: number) {
+type FlyingNote = Pick<Combat["bullets"][number], "x" | "y" | "vx" | "vy" | "t" | "size"> & { note?: { sym: string; color: string; wave: number; phase: number } }
+export function drawNote(ctx: Ctx, b: FlyingNote, x: number, pulse: number) {
   const n = b.note!
   const len = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / len, uy = b.vy / len
   const sway = (t: number) => Math.sin(t * Math.PI * 5 + n.phase) * n.wave

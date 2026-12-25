@@ -163,13 +163,24 @@ function holding(item) {
   return { c, played, drums }
 }
 
-test("a rebate plays what the item's chain makes of the note: the flute an octave up, the trumpet a power chord", () => {
-  const f = holding('flute')
-  const { ev } = rebate(f.c, 'flute', { midi: 62 })
-  assert.deepEqual(ev.notes.map(o => o.midi), [74])
-  assert.ok(f.played.some(p => p.midi === 74 && p.voice === 'flute'))
-  const t = holding('trumpet')
-  assert.deepEqual(rebate(t.c, 'trumpet', { midi: 60 }).ev.notes.map(o => o.midi), [60, 67])
+test("an instrument rebates with its own voice in the note its aim is on, whatever came, and sends back a nota de ataque", () => {
+  for (const item of ['flute', 'trumpet']) {
+    const fired = holding(item)
+    step(fired.c, { fire: true, firePressed: true }); wait(fired.c, 0.1)
+    const aimed = Math.round(fired.c.bullets.find(b => b.note).note.midi)
+    for (const midi of [60, 62]) {
+      const r = holding(item), { n, ev } = rebate(r.c, item, { midi })
+      assert.deepEqual(ev.notes.map(o => o.midi), [aimed], item)
+      assert.ok(r.played.some(p => p.midi === aimed && p.voice === DEFAULT_ITEMS[item].voice))
+      assert.ok(n.attack && n.state === 'rebated')
+    }
+  }
+})
+
+test('a weapon only turns the note round: it stays a nota de defesa, with its note', () => {
+  const g = holding('pistol'), { n, ev } = rebate(g.c, 'pistol', { midi: 62 })
+  assert.ok(!n.attack && n.state === 'rebated')
+  assert.ok(ev.notes.length > 0 && ev.notes.every(o => o.voice === 'bells'))
 })
 
 test('the Taco: only for hitting (Atirar is its strong blow, let go to hit), a wooden tok and a faster rebate', () => {

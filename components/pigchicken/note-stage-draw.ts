@@ -12,6 +12,8 @@ import type { NoteShot } from "@/lib/pigchicken/note-shots"
 import { FUSE_FADE, FUSE_LIFE, fuseAlpha, gulpAt, jellyStretch } from "@/lib/pigchicken/note-fuse"
 import { multOf } from "@/lib/pigchicken/temple"
 import { drawBanner } from "@/components/pigchicken/temple-draw"
+import { NOTE_SYMBOLS } from "@/lib/pigchicken/music"
+import { drawNote } from "@/components/pigchicken/draw/effects"
 import { stageWidth } from "@/lib/stage-size"
 import { closePanel, drawCloseX, type CloseBox } from "@/components/pigchicken/draw/close-x"
 
@@ -70,12 +72,18 @@ export function drawStageFan(ctx: Ctx, stage: NoteStage, shots: readonly NoteSho
   ctx.restore()
 }
 
+const symOf = (midi: number) => NOTE_SYMBOLS[((Math.round(midi) % NOTE_SYMBOLS.length) + NOTE_SYMBOLS.length) % NOTE_SYMBOLS.length]
 // the note shots: balls of light with a short trail; rebated ones shine brighter and leave a longer trail; a
 // missed one goes grey and fades; a fused ball is a jelly (drawFusedBall)
 export function drawNoteShots(ctx: Ctx, shots: readonly NoteShot[], camX: number, view: ViewRect) {
   ctx.save()
   shots.forEach(n => {
     if (n.state === "fused") { drawFusedBall(ctx, n, camX, view); return }
+    // a nota de ataque looks like the ones the instruments fire
+    if (n.attack && n.state === "rebated") {
+      if (intersectsView({ x: n.x - n.size * 4, y: n.y - n.size * 4, w: n.size * 8, h: n.size * 8 }, view)) drawNote(ctx, { ...n, note: { sym: symOf(n.midi), color: n.color, wave: 4, phase: n.id } }, n.x - camX, 0)
+      return
+    }
     // its trail: seconds of its path behind it (the alien's variation sets how long; 0.3 = the usual)
     const own = 0.02 + (n.trail ?? 0.3) * 0.1
     const trail = n.state === "rebated" ? Math.max(0.09, own + 0.04) : own
@@ -144,7 +152,13 @@ function drawFusedBall(ctx: Ctx, n: NoteShot, camX: number, view: ViewRect) {
     const p = parts[parts.length - 1 - i]
     const a = i * 2.39996 + now * (0.5 + (i % 3) * 0.2) + n.id, d = (r - dot * 1.6) * Math.sqrt((i + 0.5) / shown)
     const px = Math.cos(a) * d, py = Math.sin(a) * d
-    ctx.globalAlpha = alpha; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(px, py, dot, 0, Math.PI * 2); ctx.fill()
+    ctx.globalAlpha = alpha; ctx.fillStyle = p.color
+    if (p.attack) {
+      ctx.font = `bold ${Math.round(dot * 3.4)}px ui-sans-serif, system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"
+      ctx.lineWidth = 2; ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.strokeText(symOf(p.midi), px, py); ctx.fillText(symOf(p.midi), px, py)
+      continue
+    }
+    ctx.beginPath(); ctx.arc(px, py, dot, 0, Math.PI * 2); ctx.fill()
     ctx.fillStyle = "#fffdf5"; ctx.beginPath(); ctx.arc(px - dot * 0.2, py - dot * 0.2, dot * 0.42, 0, Math.PI * 2); ctx.fill()
   }
   ctx.restore()

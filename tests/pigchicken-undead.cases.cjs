@@ -188,7 +188,8 @@ test('a converted alien becomes a bird of the place that whistles notes she can 
   const bird = w.c.critters[0]
   assert.ok(bird && bird.bird, 'a typed bird')
   assert.ok(birds.ZONE_BIRDS.campo.includes(bird.bird), "the Campo's birds")
-  w.c.songs.length = 0; w.played.length = 0
+  // (her own notes still in flight would go inside its)
+  w.c.songs.length = 0; w.played.length = 0; w.c.bullets.length = 0
   bird.whistleIn = 0
   wait(w.c, 0.05)
   assert.deepEqual(w.c.songs.map(s => s.bird), [birds.BIRDS[bird.bird].guide], 'its whistle is a recording of its real bird')

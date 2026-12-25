@@ -1,3 +1,5 @@
+// (Notas de defesa are the aliens' notes, sent back by a weapon or not; notas de ataque, what an instrument plays: the
+// notes it fires, the ones it rebates and the ones let out of a ball.)
 // Note shots (tiros-nota): little balls of light a note spawner (an alien) fires so they reach her at the moment the
 // song wants that note. Any melee blow rebates them (its sector during the golpe and the continuação); the peck
 // cancels them; one that reaches her (or is late) is a missed note. A rebated one that meets another sticks to it in a
@@ -44,6 +46,7 @@ export type NoteShot = {
   // how many times it bounced off "Rebate notas" surfaces
   chain?: Transform[]; voice?: VoiceId; bounces?: number
   by?: string // the player who rebated it
+  attack?: boolean // a nota de ataque: an instrument sent it back, playing it, or it came out of a ball
   soured?: number[] // still the alien's: the zombies (their ids) it already went through, taking their harmony
   // a fused ball (lib/pigchicken/note-fuse.ts): the notes it keeps, in the order they came; the ball it swallowed
   // last (where it was from the centre, its radius and colour) and the way that one came in, for the jelly
@@ -51,7 +54,7 @@ export type NoteShot = {
   freed?: boolean // let out of a ball or a shot that was popped: it flies like a rebated one and never fuses again
 }
 // a note kept inside a fused ball: what it takes to let it out again as it was
-export type FusedNote = Pick<NoteShot, 'midi' | 'color' | 'size' | 'glow' | 'source' | 'rule' | 'trail' | 'scale' | 'drum' | 'timbre' | 'chain' | 'voice'>
+export type FusedNote = Pick<NoteShot, 'midi' | 'color' | 'size' | 'glow' | 'source' | 'rule' | 'trail' | 'scale' | 'drum' | 'timbre' | 'chain' | 'voice' | 'attack'>
 export type NoteShotEvent =
   | { kind: 'rebate'; shot: NoteShot; grade: NoteGrade; off: number; player: string; midi: number; notes: NoteOut[] }
   | { kind: 'miss'; shot: NoteShot }

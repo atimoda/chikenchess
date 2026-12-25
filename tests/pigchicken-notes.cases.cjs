@@ -215,7 +215,13 @@ test('fusing is cumulative: every rebated note that reaches the ball makes it bi
   assert.deepEqual(ball.parts.map(p => p.midi).slice(2), [69, 71, 74], 'in the order they came')
   assert.deepEqual(ball.parts.map(p => p.midi).sort(), [62, 66, 69, 71, 74])
   assert.ok(Math.hypot(ball.vx, ball.vy) <= fuse.fuseSpeed(5) + 1e-6, 'slower as it grows')
-  // two balls that meet become one
+  // full (5 by default), it lets the next one through
+  const late = rebated(c, ball.x - 60, ball.y, 600, 0, 76)
+  run(c, 0.2)
+  assert.equal(ball.parts.length, 5); assert.ok(c.noteShots.includes(late) && late.state === 'rebated')
+  run(c, 1.6)
+  // two balls that meet become one, if both fit in it
+  c.setNoteLoad(24)
   const other = Object.assign(coming(c, ball.x + 200, ball.y, 0, 0, 60), { state: 'fused', size: 14, parts: [{ midi: 60, color: '#fff', size: 10, glow: 0.5, source: 'test' }, { midi: 64, color: '#fff', size: 10, glow: 0.5, source: 'test' }] })
   other.x = ball.x + ball.size + 10; other.y = ball.y
   run(c, 0.05)
@@ -292,6 +298,7 @@ test('a bullet cancels a single note without playing it or sending it to an alie
 test('a melee swing sends the whole ball back once, heavier as its radius grows', () => {
   const speed = count => {
     const c = createCombat(), heard = []
+    c.setNoteLoad(24)
     c.give('flute')
     rebated(c, 70, 0, 0, 0)
     for (let i = 1; i < count; i++) coming(c, 70, 0)
@@ -304,7 +311,7 @@ test('a melee swing sends the whole ball back once, heavier as its radius grows'
     assert.equal(ball.state, 'fused')
     assert.equal(ball.parts.length, count)
     assert.ok(ball.vy < 0 && Math.abs(ball.vx) < 1)
-    assert.deepEqual(heard, [[DEFAULT_ITEMS.flute.voice, ball.midi]])
+    assert.equal(heard.length, 1); assert.equal(heard[0][0], DEFAULT_ITEMS.flute.voice)
     assert.deepEqual(c.noteEvents, [])
     return -ball.vy
   }
@@ -324,11 +331,52 @@ test('a note hitting a second player counts once, even late, and a chick is not 
   }
 })
 
-test("an instrument's note and another browser's shot pop nothing; a shot that pierces goes on", () => {
+const flying = (x, y, vx, vy, midi, extra = {}) => bullet(x, y, vx, vy, { item: 'flute', note: { midi, color: '#ff8fab', sym: '♪', wave: 0, phase: 0, voice: 'flute' }, ghost: true, ...extra })
+
+test("an instrument's notes go inside a nota de defesa, up to the Pátio's limit; a shot lets only them out", () => {
+  const c = createCombat()
+  c.setNoteLoad(2)
+  const n = coming(c, 300, -300, 0, 0, 62, { source: 'entity:0' })
+  c.bullets.push(flying(260, -300, 900, 0, 67)); run(c, 0.1)
+  assert.equal(n.state, 'fused'); assert.deepEqual(n.parts.map(p => p.midi), [67]); assert.equal(c.bullets.length, 0)
+  assert.deepEqual(c.noteEvents.map(e => e.kind), ['parry', 'fuse'], 'it no longer comes to her')
+  c.bullets.push(flying(n.x - 60, n.y, 900, 0, 69)); run(c, 0.1)
+  assert.deepEqual(n.parts.map(p => p.midi), [67, 69])
+  c.bullets.push(flying(n.x - 60, n.y, 900, 0, 71)); run(c, 0.1)
+  assert.equal(n.parts.length, 2); assert.equal(c.bullets.length, 1, 'full: it flies through')
+  c.bullets.length = 0
+  c.bullets.push(bullet(n.x - 60, n.y, 900, 0)); run(c, 0.1)
+  assert.deepEqual(c.noteShots.map(s => s.midi).sort(), [67, 69], 'not the shell')
+  assert.ok(c.noteShots.every(s => s.attack && s.freed && s.voice === 'flute' && s.source === 'entity:0'))
+})
+
+test('with 0 nothing goes in, and a blast or a shot turns an empty one sent back by a weapon to dust', () => {
+  const c = createCombat()
+  c.setNoteLoad(0)
+  const n = coming(c, 300, -300)
+  c.bullets.push(flying(260, -300, 900, 0, 67)); run(c, 0.1)
+  assert.equal(n.state, 'incoming'); assert.equal(c.bullets.length, 1)
+  const d = createCombat()
+  rebated(d, 300, -300, 100, 0)
+  d.bullets.push(bullet(260, -300, 900, 0)); run(d, 0.1)
+  assert.equal(d.noteShots.length, 0); assert.deepEqual(d.noteEvents.map(e => e.kind), ['pop'], 'it was already sent back: no cancel')
+})
+
+test('a note an instrument rebated goes inside the next one coming, and two of them cross', () => {
+  const c = createCombat()
+  const a = rebated(c, 300, -300, 600, 0, 66, { attack: true }), b = coming(c, 340, -300, 0, 0, 62)
+  run(c, 0.1)
+  assert.deepEqual(c.noteShots, [b]); assert.deepEqual(b.parts.map(p => [p.midi, p.attack]), [[66, true]]); assert.notEqual(a.state, 'fused')
+  const d = createCombat()
+  rebated(d, 300, -300, 600, 0, 66, { attack: true }); rebated(d, 360, -300, -600, 0, 67, { attack: true })
+  run(d, 0.2)
+  assert.equal(d.noteShots.length, 2)
+})
+
+test("another browser's shots pop and load nothing; a shot that pierces goes on", () => {
   const c = createCombat()
   coming(c, 300, -300)
-  const note = { midi: 60, color: '#fff', sym: '♪', wave: 0, phase: 0, voice: 'bells' }
-  c.bullets.push(bullet(280, -300, 900, 0, { item: 'flute', note, ghost: true }))
+  c.bullets.push(flying(280, -300, 900, 0, 60, { remote: true }))
   c.bullets.push(bullet(280, -300, 900, 0, { remote: true }))
   run(c, 0.05)
   assert.equal(c.noteShots[0].state, 'incoming')

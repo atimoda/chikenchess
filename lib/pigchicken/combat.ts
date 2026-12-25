@@ -21,7 +21,7 @@ import { boxContains, crossedTop, landing } from './box-tops'
 import { WORLD_TOP } from './world'
 import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, newUndead, stepUndead, type UndeadParams, type UndeadState } from './undead'
 import { NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, shotPace, type NoteShot, type NoteShotEvent } from './note-shots'
-import { FUSE_LIFE, POP_SPEED, fuseInto, fuseKeeps, noteParts, popAngles, popGap, stickable, sticks, touches } from './note-fuse'
+import { FUSE_LIFE, NOTE_LOAD, POP_SPEED, fuseInto, fuseKeeps, fusedParts, isDefense, noteParts, popAngles, popGap, stickable, sticks, touches } from './note-fuse'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { CHEST_BOX, CHEST_GLOW, chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
 import { emitFireworkEvent, queueFireworkBurst } from './firework-bus'
@@ -616,6 +616,7 @@ export function createCombat() {
   // note shots (tiros-nota) in flight, what happened to them this frame (the song reads it), and the rule that
   // says which note a rebate plays (the song's fan; by default the note sequenced)
   const noteShots: NoteShot[] = []
+  let noteLoad: number = NOTE_LOAD.default
   // the players inside a house, by player: what they fire and throw stays in that room
   const shotRooms = new Map<string, ShotRoom>()
   // the houses' rooms by house: what lies in one rests on its floors
@@ -3384,6 +3385,7 @@ export function createCombat() {
         if (baby) { baby.fill(); burst(x, y, 6, b.note.color, 140, 2); return true }
       }
     }
+    if (b.note && !b.room && !b.remote && !dry && b.item !== 'piu' && noteLoad > 0 && noteShots.length && loadNote(b, px, py)) return true
     // A bullet can meet a guarding instrument or a note first, along the same swept path.
     const guardable = pvp && guards.size > 0 && !b.explode && !b.fuse && weaponClass(b.item) === 'bullet'
     const canPop = !b.remote && (b.damage > 0 || b.explode > 0)
@@ -4093,7 +4095,7 @@ export function createCombat() {
       list.push({ blow, origin, angle: sw.angle, arc: sw.arc, reach: sw.reach })
     }
     for (const n of noteShots) {
-      if (!poppable(n) || blow.struck?.has(n) || !inSector(origin.x, origin.y, sw.angle, sw.arc, sw.reach, n.x, n.y, n.size)) continue
+      if ((n.state !== 'incoming' && n.state !== 'fused') || blow.struck?.has(n) || !inSector(origin.x, origin.y, sw.angle, sw.arc, sw.reach, n.x, n.y, n.size)) continue
       rebated++
       if (n.state === 'fused') {
         // The ball keeps its contents and its age. Re-hitting it cannot score the same notes twice.
@@ -4104,7 +4106,7 @@ export function createCombat() {
         n.vx = Math.cos(dir) * speed; n.vy = Math.sin(dir) * speed; n.by = active
         const last = n.parts?.at(-1)
         const voice = d.instrument ? d.voice : last?.voice ?? last?.timbre ?? 'bells'
-        playNotes([{ midi: n.midi, at: 0, dur: 0.3, vel: 0.6, drum: last?.drum }], voice, d.rebateTok)
+        playNotes([d.instrument ? { midi: tones(d).note(), at: 0, dur: 0.3, vel: 0.6 } : { midi: n.midi, at: 0, dur: 0.3, vel: 0.6, drum: last?.drum }], voice, d.rebateTok)
         burst(n.x, n.y, 6, n.color, 160, 3)
         continue
       }
@@ -4113,13 +4115,16 @@ export function createCombat() {
       // item's chain of transformations, in the order the note's rule says
       const d = sw.wing ? bareDef() : def()
       const env = noteEnv?.(n, Math.atan2(n.y - origin.y, n.x - origin.x)) ?? null
-      // the timbre: an instrument in hand plays its own; a weapon, the taco or the wing, the alien's (else bells)
-      const voice: VoiceId = d.instrument ? d.voice : n.timbre ?? 'bells'
-      const seq: NoteOut = { midi: n.midi, at: 0, dur: grade === 'fora' ? 0.2 : 0.4, vel: grade === 'perfect' ? 0.85 : grade === 'good' ? 0.6 : 0.25, voice }
+      // an instrument in hand plays its own voice in the note its aim is on (as if it fired it: no chain, no
+      // lane, no fan), and the note goes back as a nota de ataque;
+      // a weapon, the taco or the wing only turns it round: it keeps the alien's note and timbre (else bells)
+      const plays = !!d.instrument, voice: VoiceId = plays ? d.voice : n.timbre ?? 'bells'
+      const seq: NoteOut = { midi: plays ? tones(d).note() : n.midi, at: 0, dur: grade === 'fora' ? 0.2 : 0.4, vel: grade === 'perfect' ? 0.85 : grade === 'good' ? 0.6 : 0.25, voice }
       // a percussion alien's note: the rebate is a beat
-      const notes = n.drum ? [{ midi: n.midi, at: 0, dur: 0.2, vel: Math.max(0.5, seq.vel), drum: n.drum }] : noteSound(n.x, n.y, seq, d.rebateChain, env?.rule ?? n.rule, env)
+      const notes = plays ? [seq] : n.drum ? [{ midi: n.midi, at: 0, dur: 0.2, vel: Math.max(0.5, seq.vel), drum: n.drum }] : noteSound(n.x, n.y, seq, d.rebateChain, env?.rule ?? n.rule, env)
       playNotes(notes, voice, d.rebateTok)
-      const main = notes.find(o => !o.drum)?.midi ?? n.midi
+      const main = notes.find(o => !o.drum)?.midi ?? seq.midi
+      if (plays) { n.attack = true; delete n.drum }
       // off where she aims, pulled toward the nearest character by the item's snap
       const dir = snapAngle(n.x, n.y, aimAngle, d.rebateSnap * DEG, d.rebateSnapForce, origin)
       const speed = Math.max(REBATE_SPEED, Math.hypot(n.vx, n.vy) * 1.6) * Math.max(0.1, d.rebateSpeed)
@@ -4322,7 +4327,10 @@ export function createCombat() {
         // (two notes a blow sent off together fly side by side: they are not meeting)
         if (a.state === 'rebated' && b.state === 'rebated' && Math.hypot(a.vx - b.vx, a.vy - b.vy) < 80) continue
         if (!touches(a, a.x - a.vx * dt, a.y - a.vy * dt, b)) continue
+        // (two notas de ataque fly past each other, and a ball that is full takes no more)
+        if (a.attack && b.attack) continue
         const keep = fuseKeeps(a, b), other = keep === a ? b : a
+        if (fusedParts(keep, other).length > noteLoad) continue
         const player = a.by ?? b.by ?? ''
         for (const o of [a, b]) if (o.state === 'incoming') { noteEvents.push({ kind: 'parry', shot: o, player }); countNote('cancel', o.x, o.y, player) }
         fuseInto(keep, other); keep.by = player
@@ -4337,16 +4345,37 @@ export function createCombat() {
     }
     if (gone.size) for (let i = noteShots.length - 1; i >= 0; i--) if (gone.has(noteShots[i])) noteShots.splice(i, 1)
   }
-  // what a physical shot or a blast pops: an alien's note still coming and a fused ball
-  const poppable = (n: NoteShot) => n.state === 'incoming' || n.state === 'fused'
-  // Single notes are cancelled. Only a fused ball releases its stored notes.
+  // an instrument's note in flight that meets a nota de defesa on its way from (px, py) goes inside it; true: it did
+  function loadNote(b: Bullet, px: number, py: number) {
+    const note = b.note!
+    const from = Math.min(b.x, px), to = Math.max(b.x, px)
+    for (const n of noteShots) {
+      if (n.x + n.size + b.size < from || n.x - n.size - b.size > to || !isDefense(n) || !touches(b, px, py, n)) continue
+      // (it counts as the shell's own when it comes out: an Entidade's note loaded and popped still tunes it)
+      const shot: NoteShot = {
+        id: nextId++, x: b.x, y: b.y, vx: b.vx, vy: b.vy, midi: Math.round(note.midi), color: note.color, size: b.size, glow: 0.6, arriveAt: 0,
+        state: 'rebated', t: 0, source: n.source, voice: note.voice, attack: true, by: b.by,
+      }
+      if (fusedParts(n, shot).length > noteLoad) continue
+      const player = b.by ?? active
+      if (n.state === 'incoming') { noteEvents.push({ kind: 'parry', shot: n, player }); countNote('cancel', n.x, n.y, player) }
+      fuseInto(n, shot); n.by = player
+      noteEvents.push({ kind: 'fuse', shot, into: n })
+      burst(n.x + n.gulp!.dx, n.y + n.gulp!.dy, 6, note.color, 130, 2)
+      return true
+    }
+    return false
+  }
+  // what a physical shot or a blast pops: a nota de defesa, wherever it is going. An empty one is gone; one with notes
+  // inside lets them out
+  const poppable = isDefense
   function popNoteShot(n: NoteShot, dir: number, player: string) {
     const i = noteShots.indexOf(n)
     if (i < 0) return
     noteShots.splice(i, 1)
-    if (n.state === 'incoming') {
-      noteEvents.push({ kind: 'parry', shot: n, player }, { kind: 'pop', shot: n, player, notes: [] })
-      countNote('cancel', n.x, n.y, player)
+    if (n.state !== 'fused') {
+      if (n.state === 'incoming') { noteEvents.push({ kind: 'parry', shot: n, player }); countNote('cancel', n.x, n.y, player) }
+      noteEvents.push({ kind: 'pop', shot: n, player, notes: [] })
       puffs.push({ x: n.x, y: n.y, t: 0, life: PUFF_LIFE, seed: Math.random(), color: n.color })
       sound('puff', null)
       return
@@ -4361,7 +4390,7 @@ export function createCombat() {
       const p = parts[k]
       noteShots.push({
         ...p, id: nextId++, x: n.x + Math.cos(a) * off, y: n.y + Math.sin(a) * off, vx: Math.cos(a) * POP_SPEED, vy: Math.sin(a) * POP_SPEED,
-        arriveAt: 0, state: 'rebated', t: 0, freed: true, by: player, voice: p.voice ?? p.timbre ?? 'bells', bounces: 0,
+        arriveAt: 0, state: 'rebated', t: 0, freed: true, attack: true, by: player, voice: p.voice ?? p.timbre ?? 'bells', bounces: 0,
       })
     })
     noteEvents.push({ kind: 'pop', shot: n, player, notes })
@@ -5108,6 +5137,8 @@ export function createCombat() {
     get inventoryGroups(): ItemGroup[] { return shown().map(o => o ? groupOf(o) : 2) },
     // the Pátio's inventory limit (Configurações do Pátio): items already carried past it stay, no new ones fit
     get inventoryLimit() { return limit },
+    /** how many notes a nota de defesa holds here (Configurações do Pátio) */
+    setNoteLoad(n: number) { noteLoad = n },
     setInventoryLimit(n: number) { limit = clampInventoryLimit(n) },
     get current() { return cur },
     get held() { return held() },

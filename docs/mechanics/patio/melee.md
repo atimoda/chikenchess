@@ -4,7 +4,7 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAM
 
 ## Golpes de instrumento e defesa
 
-Em todos os modos do Pátio, no Golpe comum ou desenhado, o instrumento faz o som do ar e mantém a cor da faixa na mira. Só o contato com um tiro-nota ou uma [bola de notas](note-fusion.md) dispara som musical pelo golpe. O rebate avulso continua obedecendo ao timbre, à cadeia do item e à regra da fase. O golpe por si só não dispara as notas da escala.
+Em todos os modos do Pátio, no Golpe comum ou desenhado, o instrumento faz o som do ar e mantém a cor da faixa na mira. Só o contato com um tiro-nota ou uma [bola de notas](note-fusion.md) dispara som musical pelo golpe. O rebate com instrumento toca a nota da mira na voz dele; com arma, Taco ou asa, obedece ao timbre do alien, à cadeia do item e à regra da fase ([notas de defesa e de ataque](note-fusion.md#defesa-e-ataque)). O golpe por si só não dispara as notas da escala.
 
 Com **Dano entre jogadores**, um golpe de instrumento pode interceptar uma bala inimiga antes do dano ao corpo. Vale no setor ativo, inclusive na continuação do combo ou no trecho percorrido pelo desenho, com o instrumento ainda na mão. A bala parte na direção da mira com a velocidade que tinha e passa a pertencer a quem rebateu. Cada golpe só pode devolver a mesma bala uma vez. Não vale para tiros próprios, de aliados protegidos, disparos dentro de casas, flechas, explosivos ou notas de instrumentos. A arma que atira continua sujeita às regras de [dano entre jogadores](pvp.md).
 

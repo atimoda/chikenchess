@@ -1,7 +1,8 @@
-// Fused note shots (bolas fundidas). A rebated note shot that meets another note shot sticks to it: the two become
-// one bigger ball that keeps both notes and drifts slowly along the sum of the two velocities. It goes on swallowing
-// what touches it (rebated notes, incoming ones, other balls), growing and slowing down. A shot of a physical weapon
-// (or a blast) releases a ball's stored notes but simply cancels a single incoming note.
+// Fused note shots (bolas fundidas). A nota de ataque (an instrument's: fired or rebated) that meets a nota de defesa
+// (an alien's) goes inside it, which becomes a ball that keeps the notes it swallowed and drifts slowly along the sum of
+// the two velocities. A nota de defesa a weapon sent back sticks to another one too, and the ball keeps both. It goes on
+// swallowing what touches it, growing and slowing down, until it holds as many as the Pátio lets it (NOTE_LOAD): then
+// the others fly through. A shot of a physical weapon (or a blast) lets out the notes inside; an empty one is just gone.
 // Pure: combat applies it (stepNoteShots, popNoteShot), note-stage-draw.ts draws the jelly.
 import type { FusedNote, NoteShot } from './note-shots'
 
@@ -9,8 +10,10 @@ import type { FusedNote, NoteShot } from './note-shots'
 export const FUSE_SPEED = 110, FUSE_MIN_SPEED = 28
 // how long a ball lasts after the last one it swallowed (s); it trembles and fades over the last FUSE_FADE
 export const FUSE_LIFE = 12, FUSE_FADE = 1.5
-// the biggest a ball gets (px) and the most notes it keeps (the oldest leave first)
-export const FUSE_MAX_R = 84, FUSE_MAX_NOTES = 48
+// the biggest a ball gets (px)
+export const FUSE_MAX_R = 84
+// how many notes a ball keeps at most (Configurações do Pátio → Notas dentro da nota de defesa); 0: nothing goes in
+export const NOTE_LOAD = { min: 0, max: 24, step: 1, default: 5 } as const
 // the jelly: how long the swallowed ball takes to sink in and how long the ball wobbles after it (s)
 export const FUSE_GULP = 0.3, FUSE_WOBBLE = 0.9
 // how fast the notes of a popped ball fly out (px/s; a rebated note's speed)
@@ -21,10 +24,15 @@ type Moving = { x: number; y: number; vx: number; vy: number; size: number }
 const partOf = (n: NoteShot): FusedNote => ({
   midi: n.midi, color: n.color, size: n.size, glow: n.glow, source: n.source,
   ...(n.rule ? { rule: n.rule } : {}), ...(n.trail !== undefined ? { trail: n.trail } : {}), ...(n.scale ? { scale: n.scale } : {}),
-  ...(n.drum ? { drum: n.drum } : {}), ...(n.timbre ? { timbre: n.timbre } : {}), ...(n.chain ? { chain: n.chain } : {}), ...(n.voice ? { voice: n.voice } : {}),
+  ...(n.attack ? { attack: true } : {}), ...(n.drum ? { drum: n.drum } : {}), ...(n.timbre ? { timbre: n.timbre } : {}), ...(n.chain ? { chain: n.chain } : {}), ...(n.voice ? { voice: n.voice } : {}),
 })
 /** the notes a shot keeps: a ball's, in the order they came, or its own */
 export const noteParts = (n: NoteShot): FusedNote[] => n.parts ?? [partOf(n)]
+/** what a ball keeps once `gone` is in `keep`: a nota de ataque goes inside a nota de defesa, which is only its shell */
+export const fusedParts = (keep: NoteShot, gone: NoteShot): FusedNote[] => [...(keep.parts ?? (gone.attack ? [] : [partOf(keep)])), ...noteParts(gone)]
+/** a nota de defesa things can go into and shots pop: an alien's note, still coming or sent back by a weapon, or a ball
+ *  (not the ones the Refrão sends back, which fly through everything) */
+export const isDefense = (n: NoteShot) => n.state === 'fused' || ((n.state === 'incoming' || n.state === 'rebated') && !n.attack && !n.freed && !n.solo)
 
 /** can it stick to what it meets: a rebated note (not one let out of a pop) or a ball */
 export const sticks = (n: NoteShot) => n.state === 'fused' || (n.state === 'rebated' && !n.freed)
@@ -52,12 +60,12 @@ export function touches(a: Moving, px: number, py: number, b: Moving) {
   return Math.hypot(px + dx * k - b.x, py + dy * k - b.y) <= a.size + b.size
 }
 
-/** which of two that met stays as the ball: the bigger one (a ball before a single note; equal, the one that was hit) */
-export const fuseKeeps = (hitter: NoteShot, hit: NoteShot) => (hitter.size > hit.size || (hitter.state === 'fused' && hit.state !== 'fused') ? hitter : hit)
+/** which of two that met stays as the ball: the nota de defesa; of two of them, the bigger one (a ball before a single note; equal, the one that was hit) */
+export const fuseKeeps = (hitter: NoteShot, hit: NoteShot) => (hitter.attack !== hit.attack ? (hitter.attack ? hit : hitter) : hitter.size > hit.size || (hitter.state === 'fused' && hit.state !== 'fused') ? hitter : hit)
 
 /** `gone` sticks to `keep`, which becomes (or stays) the ball: bigger, with the notes of both, drifting the new way */
 export function fuseInto(keep: NoteShot, gone: NoteShot) {
-  const parts = [...noteParts(keep), ...noteParts(gone)].slice(-FUSE_MAX_NOTES)
+  const parts = fusedParts(keep, gone)
   const v = fuseVelocity(keep, gone, parts.length)
   // the new centre, each one pulling by its area
   const wa = keep.size * keep.size, wb = gone.size * gone.size, w = wa + wb || 1

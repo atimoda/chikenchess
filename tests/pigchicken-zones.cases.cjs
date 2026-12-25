@@ -113,13 +113,14 @@ function rebate(c, item, { midi = 64, boxes = [], after = 0.15 } = {}) {
   return { n, ev: c.noteEvents.find(e => e.kind === 'rebate') }
 }
 
-test('a note rebated inside fixed lanes plays the lane, the item ornaments it; a silent lane plays nothing', () => {
+test('a note rebated inside fixed lanes plays the lane (an instrument, its own note); a silent lane plays nothing', () => {
   const w = holding(null)
   w.c.setPlaceEnv(() => ({ zone: null, lane: 72 }))
   assert.equal(rebate(w.c, null).ev.midi, 72)
   const f = holding('flute')
   f.c.setPlaceEnv(() => ({ zone: null, lane: 72 }))
-  assert.equal(rebate(f.c, 'flute').ev.midi, 84, 'the flute an octave up')
+  const plain = holding('flute')
+  assert.equal(rebate(f.c, 'flute').ev.midi, rebate(plain.c, 'flute').ev.midi, "an instrument plays its aim's note, lane or not")
   const s = holding(null)
   s.c.setPlaceEnv(() => ({ zone: null, lane: null }))
   const { ev } = rebate(s.c, null)
@@ -148,13 +149,13 @@ test('a "Rebate notas" surface bounces a rebated note back and plays it: its own
   assert.ok(own.played.some(p => p.midi === 76))
 
   const del = holding('flute')
-  rebate(del.c, 'flute', { midi: 62, boxes: wall({ mode: 'delegate', chain: [] }), after: 0.3 })
-  assert.equal(del.c.noteEvents.find(e => e.kind === 'bounce').midi, 86, "the flute's octave again")
+  const { ev: sent } = rebate(del.c, 'flute', { midi: 62, boxes: wall({ mode: 'delegate', chain: [] }), after: 0.3 })
+  assert.equal(del.c.noteEvents.find(e => e.kind === 'bounce').midi, sent.midi + 12, "the flute's octave")
 
   const none = holding('flute')
-  rebate(none.c, 'flute', { midi: 62, boxes: wall({ mode: 'none', chain: [] }), after: 0.3 })
+  const { ev } = rebate(none.c, 'flute', { midi: 62, boxes: wall({ mode: 'none', chain: [] }), after: 0.3 })
   const b = none.c.noteEvents.find(e => e.kind === 'bounce')
-  assert.equal(b.midi, 74, 'as it came'); assert.equal(b.notes[0].voice, 'flute')
+  assert.equal(b.midi, ev.midi, 'as it came'); assert.equal(b.notes[0].voice, 'flute')
 })
 
 test('a note bounces a few times at most, and incoming notes are not bounced', () => {

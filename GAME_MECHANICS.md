@@ -123,7 +123,7 @@
 | Pátio: rebate, transformações, zonas sonoras, jukebox, editor e MIDI | [songs.md](docs/mechanics/patio/songs.md) |
 | Pátio: músicas de Exemplo e timbre do rebate | [example-songs.md](docs/mechanics/patio/example-songs.md) |
 | Pátio: fases de notas por zona, Jukebox, Vitrola, Gongo e Debug | [note-stages.md](docs/mechanics/patio/note-stages.md) |
-| Pátio: bolas de notas (fusão, rebate, estouro) | [note-fusion.md](docs/mechanics/patio/note-fusion.md) |
+| Pátio: notas de defesa e de ataque (rebate, o que entra na bola, estouro) | [note-fusion.md](docs/mechanics/patio/note-fusion.md) |
 | Pátio: zonas (gravidade, câmera lenta, raio-x), camadas, tags, ambiente e paredes com vida | [zones.md](docs/mechanics/patio/zones.md) |
 | Pátio: ritmos das zonas (microtempo, kits gravados, variações, grade, ritmos do Groove MIDI) | [rhythms.md](docs/mechanics/patio/rhythms.md) |
 | Pátio: drones gravados das zonas (Harmônio, Órgão) | [drones.md](docs/mechanics/patio/drones.md) |
