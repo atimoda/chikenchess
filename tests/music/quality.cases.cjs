@@ -121,6 +121,33 @@ test('the monitor lowers graphics after sustained slow frames and sound after re
   assert.equal(monitor.lowerFor('sound', lower), null)
 })
 
+test('a cutscene over the game is not judged, and the game that comes after it has its grace', async () => {
+  await withBrowser(() => {
+    const names = ['document', 'requestAnimationFrame', 'cancelAnimationFrame'], before = names.map(n => Object.getOwnPropertyDescriptor(globalThis, n)), real = performance.now
+    let now = 0, next = null, stop = () => {}
+    const lowered = [], page = { hidden: false, documentElement: { dataset: {} }, addEventListener() {}, removeEventListener() {} }
+    // frames 60 ms apart: a slow device
+    const slow = ms => { for (const end = now + ms; now < end;) { now += 60; const frame = next; next = null; frame?.(now) } }
+    try {
+      Object.assign(globalThis, { document: page, requestAnimationFrame: f => { next = f; return 1 }, cancelAnimationFrame: () => { next = null } })
+      performance.now = () => now
+      stop = monitor.installQualityMonitor(kind => lowered.push(kind))
+      const release = monitor.restQualityMonitor()
+      slow(120000)
+      assert.deepEqual(lowered, [], 'the cutscene fits its own canvas to the device')
+      release(); release()
+      slow(monitor.QUALITY_WATCH.grace - 1000)
+      assert.deepEqual(lowered, [], 'the playground is still opening')
+      slow(14000)
+      assert.deepEqual(lowered, ['graphics'], 'then the game is judged again')
+    } finally {
+      stop()
+      performance.now = real
+      names.forEach((n, i) => { if (before[i]) Object.defineProperty(globalThis, n, before[i]); else delete globalThis[n] })
+    }
+  })
+})
+
 test('each sound level keeps its buses, reverb, polyphony and look-ahead', () => {
   assert.deepEqual(soundProfile('high'), { effectBuses: 4, sharedReverb: false, reverb: true, lite: false, polyphony: 64, latency: .1, interval: 50, visualRate: 15, monitorInterval: 100 })
   assert.deepEqual(soundProfile('medium'), { effectBuses: 2, sharedReverb: true, reverb: true, lite: true, polyphony: 32, latency: .3, interval: 100, visualRate: 8, monitorInterval: 150 })

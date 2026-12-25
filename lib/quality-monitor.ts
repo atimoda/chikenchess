@@ -66,12 +66,25 @@ export function lowerFor(kind: QualityKind, lower: (kind: QualityKind) => boolea
 
 let watch: QualityWatch | undefined
 let lowered: ((kind: QualityKind) => void) | undefined
+let resting = 0
 const clock = () => performance.now()
 function act(kind: QualityKind | null) {
-  if (!kind || !watch || !getQuality().auto) return
+  if (!kind || !watch || resting || !getQuality().auto) return
   const changed = lowerFor(kind)
   quietWatch(watch, clock())
   if (changed) lowered?.(changed)
+}
+
+/** Something that is not the game fills the screen and fits itself to the device (a cutscene): until the returned
+ * function is called nothing is judged, and the game that comes next gets the grace of a page that has just opened. */
+export function restQualityMonitor() {
+  let over = false
+  resting++
+  return () => {
+    if (over) return
+    over = true; resting--
+    if (watch) quietWatch(watch, clock(), QUALITY_WATCH.grace)
+  }
 }
 
 // What the FPS counter shows next to the frame rate, counted since the page opened whether or not

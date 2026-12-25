@@ -31,7 +31,7 @@ export const curtain = {
     const cloth = document.createElement('div'), began = performance.now()
     cloth.dataset.cutsceneCurtain = ''
     cloth.setAttribute('aria-hidden', 'true')
-    cloth.style.cssText = 'position:fixed;inset:0;z-index:951;overflow:hidden;background:#000;touch-action:none'
+    cloth.style.cssText = 'position:fixed;inset:0;z-index:1000000001;overflow:hidden;background:#000;touch-action:none'
     if (picture) { picture.canvas.removeAttribute('class'); cloth.append(picture.canvas) }
     document.body.append(cloth)
     const g = picture?.canvas.getContext('2d'), fadeAt = picture ? FADE_AT : 0

@@ -1,4 +1,5 @@
-.stage { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; background: #000; overflow: hidden; cursor: none; touch-action: none; }
+/* (over the toasts too, which sonner puts at 999999999; the curtain that follows it is one above: lib/cutscene/curtain.ts) */
+.stage { position: fixed; inset: 0; z-index: 1000000000; display: grid; place-items: center; background: #000; overflow: hidden; cursor: none; touch-action: none; }
 .stage[data-awake] { cursor: default; }
 .picture { width: min(100vw, calc(100dvh * 16 / 9)); height: min(100dvh, calc(100vw * 9 / 16)); display: block; }
 .skip { position: absolute; right: calc(1rem + env(safe-area-inset-right)); bottom: calc(1rem + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.1rem; border-radius: 999px; background: rgb(0 0 0 / .45); color: #fff; font-size: .9rem; opacity: .6; transition: opacity .25s ease; cursor: pointer; }

@@ -10,6 +10,7 @@ import { curtain } from "@/lib/cutscene/curtain"
 import { drawCutscene, fitAt, fitted, openAt } from "@/lib/cutscene/picture"
 import { loadSoundtrack, soundtrackPlayer } from "@/lib/cutscene/soundtrack"
 import { STAGE, cutsceneSeconds, type Cutscene } from "@/lib/cutscene/timeline"
+import { restQualityMonitor } from "@/lib/quality-monitor"
 import styles from "./cutscene-player.module.css"
 
 /** Canvas pixels per stage unit: the art is painted once for this screen. More than two are not seen; a phone keeps to
@@ -28,6 +29,7 @@ export function CutscenePlayer<Art>({ story, from = 0, into, skipLabel, playLabe
   const canvas = useRef<HTMLCanvasElement>(null), end = useRef(onEnd), over = useRef<() => void>(() => {}), allow = useRef<() => void>(() => {})
   const [awake, setAwake] = useState(false), [silent, setSilent] = useState(false)
   useEffect(() => { end.current = onEnd })
+  useEffect(() => restQualityMonitor(), [])
 
   useEffect(() => {
     const el = canvas.current, g = el?.getContext("2d")
