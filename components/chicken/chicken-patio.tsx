@@ -120,6 +120,7 @@ import { patioFireflies, patioGround, patioItemGlow, patioInventoryLimit, patioN
 import { SCENE_W, WORLD_GROUND_Y, worldScenes } from "@/lib/pigchicken/world"
 import { saveDefaultCamera, saveDefaultTuning } from "@/lib/admin/game-defaults-client"
 import { RevertToDefaultButton, SaveToGameButton, SaveToPatioButton, VersionsButton } from "@/components/admin/save-to-game-button"
+import { CurtainCall } from "@/components/cutscene/curtain-call"
 import { phaseOpening } from "@/lib/cutscene/phases"
 import { deviceId, forgetPatio, isPatioId, lobbyFromUrl, onPatioOpenRequest, openPatioLobby, roomFitsPatio, roomFromUrl, setRoomInUrl, type NewPatioKind } from "@/lib/pigchicken/patio-store"
 import { setPatioEditAccess, setPatioInfo, usePatioEditAccess } from "@/lib/pigchicken/edit-access"
@@ -993,6 +994,7 @@ export function ChickenPatio() {
   }
   const spawn = spawnPortals.find(e => e.id === spawnPick.current.id) ?? entry
   spawnRef.current = spawn
+  const spawnX = spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)
   // asked by the drawn portal's ring once the world is ready: at a Portal de nascimento she comes out of the ring
   // (once per Pátio opened; switching Pátio already brings them out of it)
   const takeBirth = () => {
@@ -1312,6 +1314,7 @@ export function ChickenPatio() {
         <MineGridLayer {...mineViewProps} worldRef={worldRef} />
       </RoomCamera.Provider>
       <ChickenLayer dropIn={false} fixedScale controlsFront recording={ghostSession} onEngine={setEngine} groundHeight={groundHeight} controlsBottom={controlsBottom} chickEngines={chickEngines} chickKey={patio ? patio.id ?? "default" : null} />
+      <CurtainCall engine={engine} patioId={patio?.id ?? null} startX={spawnX} />
       <ChickenPortal engine={engine} id={spawn === entry ? "patio" : "patio-exit"} href="/" world={portalWorld} label={msg("Back to the globe?")} enabled={!editing} visible={editing || houseRoomsStore.shows(entryRoom)} actors={() => roomActors(engine, extraEngines.current, entryRoom)} birth={spawn === entry ? takeBirth : undefined} closeAfterSpawn holdOpen={editing} startClosed={spawn !== entry} />
       {/* the Portais de nascimento: the same ring, leading nowhere; the one drawn for this visit is where they arrive.
           Every one of these rings closes once the chickens came out of it (back to the globe: the Globe button) */}
@@ -1320,7 +1323,7 @@ export function ChickenPatio() {
       <HouseDoors engine={engine} extras={extraEngines} elements={patio?.layout.elements ?? NO_ELEMENTS} screens={screens} editing={editing} />
       <LocalChickens players={others} lead={engine} groundHeight={groundHeight} engines={extraEngines} />
       {mode === "online" && <OnlineChickens own={() => (engine ? [engine, ...others.map(p => extraEngines.current.get(p.id)).filter((e): e is ChickenEngine => !!e)] : [])} groundHeight={groundHeight} onSpeakers={setSpeakers} chicks={chickEngines} netChicks={netChicks} netPlayers={netPlayers} />}
-      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} edgePad={edgePad} lifted={lifted} spawnX={spawn.x + spawn.w / 2 + (spawn.kind === "entry" ? SPAWN_OFFSET : 0)} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} netPlayers={netPlayers} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} ghostCatalog={patio?.layout.ghosts} ghostSession={ghostSession} trainingSpawns={trainingSpawns} equipRequest={isAdmin ? equipRequest : undefined} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} noteLoad={patioNoteLoad(patio?.layout.settings)} noteForces={patioNoteForces(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} palette={patio?.layout.settings?.palette} patioEditing={editing} onMatchMove={matchMove} splitViews={splitViews} splitPlayers={splitPlayers} onSplit={setSplitViewers} />
+      <ParquinhoPlay engine={engine} settings={pqWorld} worldTop={worldTop} worldRef={worldRef} groundHeight={groundHeight} edgePad={edgePad} lifted={lifted} spawnX={spawnX} fgRef={fgRef} devices={myDevices} extras={extraEngines} bots={playerBots} chicks={chickEngines} netChicks={netChicks} netPlayers={netPlayers} colors={colors} names={playerNames} looks={playerLooks} avatars={avatarEls} elements={gameElements} ghostCatalog={patio?.layout.ghosts} ghostSession={ghostSession} trainingSpawns={trainingSpawns} equipRequest={isAdmin ? equipRequest : undefined} inventoryLimit={patioInventoryLimit(patio?.layout.settings)} noteLoad={patioNoteLoad(patio?.layout.settings)} noteForces={patioNoteForces(patio?.layout.settings)} sceneZones={patio?.layout.settings?.sceneZones} sceneEdges={patio?.layout.settings?.sceneEdges} sceneMusic={patioSceneMusic(patio?.layout.settings)} scaleFan={patioLayers.layers.scale / 100} scaleFanSize={patioLayers.layers.scaleSize} scaleFanFade={patioLayers.layers.scaleFade / 100} scaleFanLines={patioLayers.layers.scaleLines / 100} scaleKeep={patioLayers.layers.scaleKeep} hitboxes={patioLayers.layers.hitboxes} stageDebug={patioLayers.layers.stageDebug} patioKey={patio ? patio.id ?? "default" : null} zoomRange={patioZoom(patio?.layout.settings)} itemGlow={patioItemGlow(patio?.layout.settings)} piksRewards={patioPiks(patio?.layout.settings)} pvp={patioPvp(patio?.layout.settings)} palette={patio?.layout.settings?.palette} patioEditing={editing} onMatchMove={matchMove} splitViews={splitViews} splitPlayers={splitPlayers} onSplit={setSplitViewers} />
       {/* the trees in front of her (half see-through) */}
       <RoomCamera.Provider value={split ? "p1" : null}>
         <ParquinhoForeground {...foregroundProps} fgRef={fgRef} />

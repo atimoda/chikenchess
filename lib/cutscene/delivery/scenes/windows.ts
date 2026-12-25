@@ -1,13 +1,13 @@
 // 1. Three envies in one go along the front of Chicken's Delivery: Pig watches the corn go to Chi, Chi watches Ken run
 // free in the rain, Ken watches Pig sleep in the warm. Then the whole house, and the telephone rings.
 import { chanceAt, clamp01, keys, lerp, linear, ramp, smooth, type Ctx } from '../../timeline'
-import { acting, blinks, snap } from '../../cast/rig'
+import { acting, blinks } from '../../cast/rig'
 import { chi, chiWalk, type ChiPose } from '../../cast/chi'
 import { bowl, pig, pigAsleep, type PigPose } from '../../cast/pig'
 import { ken, kenRun, type KenPose } from '../../cast/ken'
 import { OWNER, person, posing, upright, walking, type Act } from '../../cast/people'
 import { bars, camera, drips, glow, held, lay, lightning, mirror, rain, rect, seen, shade, shots, splashes, veil, vignette, type View } from '../../stagecraft'
-import { COOP, ROOM, STOVE, flicker, neonSign, phoneBell, stove, type House } from '../house'
+import { COOP, ROOM, flicker, neonSign, phoneBell, stove, type House } from '../house'
 import { WINDOWS as W } from '../beats'
 import { inLight } from './common'
 

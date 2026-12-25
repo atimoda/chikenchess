@@ -2694,7 +2694,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           (combat.music.family !== here.clock.family || Math.abs(combat.music.beat - here.clock.beat) > 1e-3)) combat.music.restore(here.clock.snapshot())
       combat.setQuantize(S.quantize)
       setMusicVolumes(mixGain("notes"), mixGain("ambience"))
-      if (combat.music.family !== zoneShown) { zoneShown = combat.music.family; zoneBanner = 2.5 }
+      // (the Pátio's clock starts in a zone of its own, until the first bar line: only the one she is in is announced)
+      if (combat.music.family !== zoneShown) { zoneShown = combat.music.family; if (zoneShown.id === zone.id) zoneBanner = 2.5 }
       zoneBanner = Math.max(0, zoneBanner - dt)
       const templeZone = playsTempleMusic(combat.music.zone)
       // the conductor's clock runs on frames and the sound on the audio clock: how far apart they are is kept

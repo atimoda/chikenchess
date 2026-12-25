@@ -2,14 +2,16 @@
 // there to the frame the player starts from it is all one shot, in the playground's own street and at its own size
 // (../street.ts): the flight, the dark, the trailer's gate that falls and makes a ramp, everybody getting off over Chi,
 // four eggs that nobody expected. The night dries and clears until it is the game's.
-import { STAGE, chanceAt, clamp01, keys, lerp, ramp, smooth, type Ctx } from '../../timeline'
+import { WORLD_GROUND_Y } from '@/lib/pigchicken/world'
+import { fitAt } from '../../picture'
+import { STAGE, chanceAt, clamp01, keys, lerp, ramp, smooth, type Ctx, type Lens, type Newborn } from '../../timeline'
 import { lit, type Light, type Point } from '../../drawing'
 import { chi, chiHead, chiWalk, type ChiPose } from '../../cast/chi'
 import { chick, egg, shell, type ChickPose } from '../../cast/chick'
 import { ken, kenRun, type KenPose } from '../../cast/ken'
 import { topHatAlone } from '../../cast/people'
 import { acting, back, blinks, drop, shaken, snap, stepOf } from '../../cast/rig'
-import { bars, beam, camera, during, feathers, glow, held, lay, line, mirror, puff, rain, rect, shade, shots, splashes, through, veil, vignette, type View } from '../../stagecraft'
+import { bars, beam, camera, feathers, glow, held, lay, line, mirror, puff, rain, rect, shade, shots, splashes, through, veil, vignette, type View } from '../../stagecraft'
 import { CRASH as K } from '../beats'
 import { FRONTS, GLOBE_Y, PLATE, SKY, type Street } from '../street'
 import { TAU, gunDown, hen, inLight, note, tractor, type Kind } from './common'
@@ -19,8 +21,8 @@ const S = .51, FLAT = 'pistol'
 const T = 130, TAIL = 922, LAMP = 1010, HINGE = -106, HALF = 92
 const CHI = 1171, GUN = { x: 1229, y: -9 }
 const STYLES = ['creme', 'prata', 'amarelo', 'ardosia'] as const
-/** Where each chick is when the game takes over, from Chi: what it is given (lib/cutscene/phases.ts). */
-export const BROOD = [{ style: STYLES[0], x: 42, flip: false }, { style: STYLES[1], x: 86, flip: true }, { style: STYLES[2], x: -48, flip: false }, { style: STYLES[3], x: -82, flip: false }] as const
+/** Where each chick is when the game takes over, from Chi: the flock begins there (lib/cutscene/curtain.ts). */
+export const BROOD: readonly Newborn[] = [{ style: STYLES[0], x: 42, flip: false }, { style: STYLES[1], x: 86, flip: true }, { style: STYLES[2], x: -48, flip: false }, { style: STYLES[3], x: -82, flip: false }]
 
 // ---------- time ----------
 /** The time of things that fly: it nearly stops while Chi is in the air. */
@@ -30,13 +32,18 @@ const calm = (t: number) => ramp(t, 9.9, K.settles - .1)
 const storm = (t: number) => 1 - ramp(t, K.dry[0], K.dry[1])
 
 // ---------- the view the game starts with ----------
-type Home = View & { half: number; tall: number }
-let home: Home = { x: 1233, y: -350, zoom: 1, half: 800, tall: 900 }
-/** The game shows one unit per pixel, its ground 100 from the bottom of the window: where that is on a stage fitted to
- * the same window. A window that would not show the ground there gets a frame of its own. */
-function homeIn(w: number, h: number): Home {
-  const fit = Math.min(w / STAGE.w, h / STAGE.h), zoom = 1 / fit, ground = (h - 100) / fit + (STAGE.h - h / fit) / 2
-  return zoom > 2.6 || ground > 897 || ground < 380 ? { x: 1215, y: -255, zoom: 1.25, half: 640, tall: 900 } : { x: 1233, y: (STAGE.h / 2 - ground) / zoom, zoom, half: w / 2, tall: h }
+type Home = View & { half: number; tall: number; deep: number }
+let home: Home = { x: 1233, y: -350, zoom: 1, half: 800, tall: 900, deep: 90 }
+/** What the playground's camera shows in a window of this size, on a stage of `fit` pixels a unit. */
+const framed = (w: number, h: number, { x, y, zoom }: Omit<Lens, 'k'>, fit: number): Home => ({ x: x + w / 2, y: h / 2 - y - WORLD_GROUND_Y, zoom: zoom / fit, half: w / 2, tall: y + WORLD_GROUND_Y + 100, deep: Math.max(90, h - y - WORLD_GROUND_Y - 10) })
+/** Where that camera starts, as far as the window tells: one pixel a unit, the ground 100 from the bottom, or over the
+ * touch controls of a phone held upright. The picture ends there and, with the playground open, goes to its real one. */
+function homeAt(t: number, lens: Lens | null): Home {
+  const w = window.innerWidth, h = window.innerHeight, fit = fitAt(w, h, (t - K.opens) / (K.settles - K.opens)), ground = h > w && matchMedia('(pointer: coarse)').matches ? 268 : 100
+  const from = framed(w, h, { x: 1233 - w / 2, y: h - ground - WORLD_GROUND_Y, zoom: 1 }, fit)
+  if (!lens) return from
+  const to = framed(w, h, lens, fit), at = (key: keyof Home) => lerp(from[key] ?? 0, to[key] ?? 0, lens.k)
+  return { x: at('x'), y: at('y'), zoom: at('zoom'), half: at('half'), tall: at('tall'), deep: at('deep') }
 }
 
 // ---------- the street ----------
@@ -80,7 +87,7 @@ const globe = (deg: number): Point => { let x = LAMP, y = 0, a = 0; const each =
 function ground(g: Ctx, v: View) {
   const x0 = v.x - 1000 / v.zoom, w = 2000 / v.zoom, f = g.createLinearGradient(0, 0, 0, 90)
   for (const [at, c] of [[0, '#5f7137'], [.055, '#48522a'], [.078, '#443522'], [.084, '#68322d'], [.106, '#68322d'], [.112, '#3b2c1d'], [.22, '#352719'], [.36, '#302419'], [1, '#2f2318']] as const) f.addColorStop(at, c)
-  g.fillStyle = f; g.fillRect(x0, 0, w, 90); g.fillStyle = '#000'; g.fillRect(x0, 90, w, 400)
+  g.fillStyle = f; g.fillRect(x0, 0, w, home.deep); g.fillStyle = '#000'; g.fillRect(x0, home.deep, w, 400)
 }
 /** The windows: they go out one after another with the lamp, and come back the same way. */
 function lights(g: Ctx, t: number, v: View, art: Street, behind: boolean) {
@@ -102,8 +109,7 @@ function scenery(g: Ctx, t: number, v: View, art: Street) {
   sky(g, t, v); veil(g, '#050a20', Math.min(.86, dark * 1.12)); clouds(g, t, v)
   for (const { sheet, depth } of art.hills) layer(g, v, depth, g => lay(g, sheet, 0, (PLATE - home.tall) * depth)) // (far things follow the window's height too)
   veil(g, '#060b22', dark * .55)
-  layer(g, v, FRONTS, g => lay(g, art.fronts)); veil(g, '#060b22', dark * .96); lights(g, t, v, art, true)
-  camera(g, v, g => { ground(g, v); g.globalAlpha = dark * .8; rect(g, '#070d28', v.x - 1000 / v.zoom, 0, 2000 / v.zoom, 200); g.globalAlpha = 1 })
+  camera(g, v, g => ground(g, v)); layer(g, v, FRONTS, g => lay(g, art.fronts)); veil(g, '#060b22', dark * .96); lights(g, t, v, art, true)
   layer(g, v, 0, g => { for (const s of art.near) if (dark > .01) lit(g, s.box, { veil: ['#070d28', dark * .84] }, g => lay(g, s)); else lay(g, s) }); lights(g, t, v, art, false)
   layer(g, v, 0, g => {
     for (const [i, x] of art.lamps.entries()) {
@@ -139,6 +145,8 @@ function drawGate(g: Ctx, t: number, wood: (c: string) => string) {
 const floorAt = (x: number) => x < TAIL ? HINGE - 2 : x < FOOT ? lerp(HINGE, 0, (x - TAIL) / (FOOT - TAIL)) - 3 : 0
 
 // ---------- Chi ----------
+/** She blinks while the playground opens. */
+const WAITS = [13, 15.7, 15.95, 18.6, 21.3, 24.2, 27]
 const LYING: Partial<ChiPose> = { squat: 1, lean: 9, wing: -8, far: 24, tail: 14, feet: [[-46, -3, 62], [-62, -2, 60]], neck: [84, 104], head: 6 }
 /** The middle of her body in the air. */
 const flight = (q: number): Point => { const d = q - K.hits; return [848 + 425 * d, -165 - 752 * d + 1500 * d * d] }
@@ -170,6 +178,7 @@ function chiAt(t: number): ChiPose {
       [K.gets, { ...LYING, squat: 1, neck: [60, 48], head: -8, wide: 1.3, look: [-1, .3] }], [K.turns - .08, { squat: .3, lean: 2, neck: [6, 10], head: 4, wide: 1.2, look: [-.8, .5], wing: 24, far: 24, feet: [[-4, 0], [4, 0]] }, .15], [K.turns + .2, { ...look[0], squat: .2, lean: 10 }, .2], [K.cracks[0] - .04, { ...look[1], squat: .24, lean: 12 }, .14], [K.cracks[0] + .06, { neck: [16, 16], head: 20, wide: 1.6, look: [.7, .9], squat: .16, lean: 4, puff: 1, wing: 16, far: 16 }, .07],
       [K.pops[0], { neck: [22, 26], head: 26, wide: 1.4, look: [.6, .9], squat: .2, lean: 8 }], [K.pops[0] + .08, { neck: [2, -10], head: 14, wide: 1.8, look: [.7, 1], squat: 0, lean: -6, puff: 1.4, wing: 34, far: 34, beak: .5 }, .07], [K.pops[3] + .25, { neck: [10, 8], head: 26, wide: 1, look: [.5, .9], squat: .08, lean: 4 }, .3], [K.faces - .16, { neck: [12, 12], head: 26, lid: .35, low: .25, look: [.4, .8], squat: .1, lean: 5 }], [K.faces + .22, { look: [.35, 0], neck: [2, -3] }, .3], [K.settles - .1, { look: [.25, 0] }, .4],
     ]),
+    ...(t > K.settles - .1 ? { lid: blinks(t, WAITS), sy: 1 + .006 * Math.sin((t - K.settles) * 2.6) } : {}),
   }
 }
 
@@ -234,12 +243,17 @@ function eggAt(t: number, i: number) {
   const hop = after < 0 && x > FOOT - 8 ? 7 * Math.abs(Math.sin(clamp01((x - FOOT + 8) / Math.max(6, end - FOOT + 8)) * Math.PI)) : 0, rock = t > K.cracks[i] - .3 && t < K.pops[i] ? Math.sin(t * 62 + i) * 9 : 0
   return { x, y: floorAt(x) - (x > FOOT ? up : up - 1) - hop, r: (x - x0) * 6.4 + (after > 0 ? 9 * shaken(t, hit, 5, 5) : 0) + rock, on: true }
 }
+/** What they do while nothing happens: a peck, a look up, now one, now another. */
+function idle(t: number, i: number): Partial<ChickPose> {
+  const long = 2.1 + i * .43, n = Math.floor((t - 12.9) / long), d = t - 12.9 - n * long, k = Math.sin(clamp01(d / .5) * Math.PI)
+  return t < 12.9 || k <= 0 ? {} : chanceAt(n * 5.3 + i * 2.7) > .45 ? { head: 34 * k, neck: [8 * k, 20 * k], squat: .3 * k } : { head: -20 * k, neck: [0, -6 * k] }
+}
 function chickAt(t: number, i: number): ChickPose {
   const at = K.pops[i], d = t - at, x0 = HATCH[i], go = K.pops[3] + .28 + i * .07, there = CHI + BROOD[i].x, far = Math.abs(there - x0), long = .22 + far / 260, k = clamp01((t - go) / long), x = lerp(x0, there, smooth(k)), run = k > 0 && k < 1
   return {
     x, y: floorAt(x) + (d < .3 ? -Math.sin(clamp01(d / .3) * Math.PI) * 17 : run ? -Math.abs(Math.sin(t * 30 + i)) * 2.4 : -Math.max(0, Math.sin((t - at) * 21)) * 3 * (d < .85 && i % 2 ? 1 : 0)), s: S * .42 * lerp(.55, 1, snap(d / .16)), flip: run ? there < x0 : false,
     ...acting<Partial<ChickPose>>(t, [[at, { squat: .8, wing: 60, neck: [0, 12] }], [at + .16, { squat: 0, wing: 70, neck: [0, -14], beak: 1 }, .1], [at + .34, { squat: .7, wing: 10, neck: [2, 6] }, .1], [at + .5, { neck: [0, -12], head: -26, beak: i % 2 ? .9 : .2 }, .12], [go - .1, { neck: [0, -12], head: -26 }], [go, { head: 0 }, .1], [go + long, { head: 0 }], [go + long + .2, i ? { head: -14, neck: [0, -6] } : { head: 20, neck: [6, 14] }, .14], [12.6, i ? {} : { head: 8 }, .3]]),
-    lid: blinks(t, [at + .55 + i * .13, 11.8 + i * .17]), ...(run ? { lean: 12, wing: 20 + Math.sin(t * 50) * 20, feet: [stepOf(x / 11, 30, 18), stepOf(x / 11 + .5, 30, 18)] as const } : {}), cap: i === 2 ? ramp(t, 12, 12.3) : undefined,
+    lid: blinks(t, [at + .55 + i * .13, 11.8 + i * .17]), ...(run ? { lean: 12, wing: 20 + Math.sin(t * 50) * 20, feet: [stepOf(x / 11, 30, 18), stepOf(x / 11 + .5, 30, 18)] as const } : {}), cap: i === 2 ? ramp(t, 12, 12.3) : undefined, ...idle(t, i),
   }
 }
 
@@ -277,8 +291,8 @@ function spray(g: Ctx, t: number, at: number, x: number, many: number, { along =
   for (let i = 0; i < many; i++) { const a = chanceAt(i * 3.1 + at) * 2 - 1, b = .3 + chanceAt(i * 7.7 + at) * .8, px = x + a * from + (a * wide + along) * d, py = -b * up * d + 620 * d * d; if (py > 2) continue; g.globalAlpha = clamp01(1.1 - d * 1.5) * .8; line(g, i % 3 ? '#cfdcff' : '#ffffff', (1 + chanceAt(i * 5) * 1.8) * size, [px, py], [px - (a * wide + along) * .018, py + (b * up - 1240 * d) * .02]) } g.globalAlpha = 1
 }
 
-export function arrival(g: Ctx, t: number, { street: art }: { street: Street }) {
-  if (typeof window !== 'undefined') home = homeIn(window.innerWidth, window.innerHeight)
+export function arrival(g: Ctx, t: number, { street: art }: { street: Street }, lens: Lens | null = null) {
+  home = homeAt(t, lens)
   const q = flow(t), hush = calm(t), wet = storm(t), slowed = smooth((t - K.slow) / .16) * smooth((K.real - t) / .1)
   const shake = 15 * Math.exp(-Math.max(0, t - K.hits) * 7) * (t > K.hits && t < .6 ? 1 : 0) + 9 * Math.exp(-Math.max(0, t - K.lands) * 8) * (t > K.lands ? 1 : 0) + 10 * Math.exp(-Math.max(0, t - K.ramp) * 8) * (t > K.ramp ? 1 : 0)
   const v = t >= K.settles ? home : held(viewAt(t), t, .8 * (1 - hush), shake), lamp = lampAt(t), bright = 1 - hush, [lx, ly] = globe(lean(t))
@@ -358,5 +372,5 @@ export function arrival(g: Ctx, t: number, { street: art }: { street: Street }) 
   if (falls > .01) { rain(g, t, 0, { pan: v.x * v.zoom, strength: falls }); rain(g, t, 1, { pan: v.x * v.zoom, strength: falls }); rain(g, t, 2, { pan: v.x * v.zoom, strength: falls * wet }) }
   // the blow itself
   const hit = t - K.hits; if (hit >= 0 && hit < .3) veil(g, '#eef3ff', hit < .045 ? .96 : .7 * Math.exp(-(hit - .045) * 22))
-  vignette(g, .66 * bright + .2 * slowed); void during; bars(g, 1 - ramp(t, K.opens, K.opens + .6))
+  vignette(g, .66 * bright + .2 * slowed); bars(g, 1 - ramp(t, K.opens, K.opens + .6))
 }

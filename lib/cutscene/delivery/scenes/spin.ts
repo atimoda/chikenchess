@@ -1,8 +1,8 @@
 // 8, seen from above: the square, the umbrellas of an audience that came for the opera, and the one who conducts it. The
 // tractor cannot stop; it goes round him, up, over and down, and what its wheels leave on the five rails can be read.
-import { STAGE, chanceAt, clamp01, keys, lerp, linear, ramp, smooth, type Ctx } from '../../timeline'
+import { STAGE, chanceAt, clamp01, keys, lerp, ramp, smooth, type Ctx } from '../../timeline'
 import type { Point } from '../../drawing'
-import { back, snap } from '../../cast/rig'
+import { snap } from '../../cast/rig'
 import { beam, camera, glow, held, lay, line, puff, rect, shade, veil, vignette, type View } from '../../stagecraft'
 import { CANOPIES, DOT, HITCH, RAILS, SP, TILE, TOW, clefTo, going, passes, way, type Going, type Square } from '../square'
 import { ABOVE as A } from '../beats'
@@ -184,5 +184,5 @@ export function spin(g: Ctx, t: number, art: { square: Square }) {
   g.save(); g.translate(STAGE.w / 2, STAGE.h / 2); g.strokeStyle = '#d5e0ff'; g.lineCap = 'round'
   for (let i = 0; i < 150; i++) { const life = .34 + chanceAt(i * 3.3) * .2, n = wt / life + chanceAt(i * 5.7), c = Math.floor(n), k = n - c, a = chanceAt(i * 2.1 + c * .61) * TAU, r = 90 + Math.sqrt(chanceAt(i * 6.1 + c * 1.7)) * 760, h = .82 * (1 - k), h2 = Math.min(.86, h + .1), f1 = 1 / (1 - h), f2 = 1 / (1 - h2), x = Math.cos(a) * r, y = Math.sin(a) * r; if (Math.abs(x * f1) > 900 || Math.abs(y * f1) > 520) continue; g.globalAlpha = .14 + .26 * h; g.lineWidth = .9 + h * 2.4; g.beginPath(); g.moveTo(x * f1, y * f1); g.lineTo(x * f2, y * f2); g.stroke() }
   g.restore(); g.globalAlpha = 1
-  vignette(g, .72 - .3 * flash, .5); void linear; void back; void ramp
+  vignette(g, .72 - .3 * flash, .5)
 }

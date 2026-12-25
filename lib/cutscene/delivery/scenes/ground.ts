@@ -2,17 +2,17 @@
 // `t` is the second since the camera came down (beats.ts, GROUND); the scenes "doorbell" and "pistol" share it.
 import { chanceAt, clamp01, keys, lerp, ramp, smooth, type Ctx } from '../../timeline'
 import { shape, under, type Light } from '../../drawing'
-import { acting, back, drop, shaken, snap } from '../../cast/rig'
+import { acting, back, drop, shaken } from '../../cast/rig'
 import { chiReach, type ChiPose } from '../../cast/chi'
 import { crowdOf, dragging, person, posing, shambling, strawHat, type Act } from '../../cast/people'
-import { beam, camera, drips, feathers, glow, held, lay, line, mirror, rain, seen, shade, shadowPlay, shots, splashes, vignette, type View } from '../../stagecraft'
+import { beam, camera, drips, feathers, glow, held, lay, line, mirror, rain, shade, shadowPlay, shots, splashes, vignette, type View } from '../../stagecraft'
 import { LOW, layGround, type Doorway } from '../doorway'
 import { GROUND as G } from '../beats'
 import { aboard, gunDown, hen, inLight, tractor } from './common'
 import { chi } from '../../cast/chi'
 import { lit } from '../../drawing'
 
-const BLACK = shape('#000000'), GUEST = crowdOf(6), WARM: Light = { veil: ['#0a1026', .5], key: ['#ffb45a', .5, -28], rim: ['#ffdca4', .85, 4] }
+const BLACK = shape('#000000'), GUEST = crowdOf(6)
 /** The tractor, stopped along the wall. */
 const T = { x: 300, y: 700, s: 2.9 } as const
 /** The pistol at rest, in the world; everything Chi does is in the tractor's own units. */
@@ -42,19 +42,19 @@ const own = (x: number, y: number): [number, number] => [(X - x) / S, (y - 186) 
 const FROM = own(64, SLIT)
 /** Behind the slats: an eye at the gap. */
 const hidden = (t: number): ChiPose => chiReach({ x: X + shaken(t, G.clank, 13, 5) * 2, y: 186, s: S, flip: true, squat: .82, lean: 0, tail: Math.sin(t * 2.2) * 6 + (t > G.breath && t < G.bites ? Math.sin(t * 44) * 12 : 0), wing: 2, wide: t > G.clank ? 1 : .5, look: [keys(t, [[G.looks, .1], [G.looks + .2, .7], [3.1, .7], [3.3, -.2], [9.9, -.2], [10.1, -.85], [G.stops, .1], [11.8, .2], [12, .85], [12.3, .9]]), keys(t, [[G.looks, 0], [G.looks + .2, .75], [3.1, .75], [3.3, -.1], [11.8, 0], [12, .5]])], lid: t > 2.86 && t < 3 || t > 10.9 && t < 11.04 ? 1 : t < G.looks - .12 ? 1 : 0 }, own(62, SLIT + 1), [51, -192])
-type Reach = { x: number; y: number; head: number; look?: [number, number]; lid?: number; low?: number; brow?: number; wide?: number; beak?: number; tilt?: number; thin?: number }
+type Reach = { x: number; y: number; head: number; look?: [number, number]; lid?: number; low?: number; brow?: number; wide?: number; beak?: number; tilt?: number }
 /** Out of the gap: where the beak is, second by second. */
 const outside = (t: number): Reach => acting<Reach>(t, [
   [0, { x: 44, y: 156, head: 0 }], [G.peeks + .2, { x: 18, y: 158, head: -4, wide: .6, look: [.3, 0] }, .24, back], [4.35, { x: 14, y: 166, head: 8, wide: .3, look: [.6, .5] }, .2], [4.5, { x: 14, y: 160, head: -10, look: [.4, -.4] }, .14],
   [G.short, { x: -30, y: 291, head: 62, look: [.8, .4], brow: .4, beak: .9 }, .46], [G.short + .09, { x: -33, y: 295, head: 64, look: [.8, .4], brow: .6 }, .08], [G.short + .2, { x: -31, y: 291, head: 60, look: [.9, .4], beak: .9 }, .1], [G.short + .29, { x: -34, y: 296, head: 64, look: [.9, .4], brow: .6 }, .08],
   [G.checks + .15, { x: -16, y: 246, head: 4, look: [.85, -.6], wide: .5 }, .3], [G.breath, { x: -14, y: 240, head: -8, look: [.8, -.5], wide: .3 }], [G.breath + .28, { x: 10, y: 196, head: -26, lid: 1, brow: -.4 }, .28], [G.breath + .4, { x: 8, y: 192, head: -28, lid: 1, brow: -.4 }],
-  [G.bites - .3, { x: GX + 5, y: GY - 13, head: 74, look: [.9, .2], lid: .3, brow: 1, beak: .5, thin: 1 }, .34], [G.bites - .04, { x: GX + 1, y: GY - 6, head: 78, look: [.9, .2], lid: .35, brow: 1, beak: 1, thin: 1 }, .26], [G.bites + .04, { x: GX, y: GY - 2, head: 80, lid: .5, brow: 1, thin: 1 }, .07], [G.bites + .2, { x: GX + 1, y: GY - 4, head: 78, lid: .4, brow: 1, thin: 1 }],
+  [G.bites - .3, { x: GX + 5, y: GY - 13, head: 74, look: [.9, .2], lid: .3, brow: 1, beak: .5 }, .34], [G.bites - .04, { x: GX + 1, y: GY - 6, head: 78, look: [.9, .2], lid: .35, brow: 1, beak: 1 }, .26], [G.bites + .04, { x: GX, y: GY - 2, head: 80, lid: .5, brow: 1 }, .07], [G.bites + .2, { x: GX + 1, y: GY - 4, head: 78, lid: .4, brow: 1 }],
   [G.clank, { x: 33, y: 154, head: 0, lid: .2, brow: .4 }, .4, k => k * k * (3 - 2 * k)], [G.clank + .08, { x: 22, y: 157, head: 6, wide: 1 }, .08], [G.turns, { x: 26, y: 154, head: 0, wide: 1, look: [.2, 0] }, .1], [G.turns + .2, { x: 26, y: 154, head: 0, wide: 1, look: [.9, -.35] }, .08], [G.leaves, { x: 26, y: 154, head: 0, wide: 1, look: [.9, -.35] }],
   [G.tries[0] - .12, { x: 18, y: 155, head: 2, look: [.3, .2], brow: .6 }, .14], [G.tries[0], { x: 34, y: 154, head: -3, brow: 1 }, .1, drop], [G.tries[1] - .12, { x: 16, y: 156, head: 3, look: [.3, .2], brow: .8 }, .16], [G.tries[1], { x: 35, y: 154, head: -4, brow: 1, lid: .3 }, .1, drop],
   [G.squints, { x: 20, y: 158, head: -6, look: [.95, .55], lid: .3 }, .14], [G.squints + .2, { x: 20, y: 158, head: -6, look: [.95, .55], lid: .3 }], [G.tilts + .16, { x: 30, y: 172, head: 92, look: [-.3, -.6], wide: .2 }, .26, back], [G.inside - .2, { x: 34, y: 168, head: 92, look: [-.5, -.7] }, .1], [G.inside, { x: 66, y: 160, head: 92, lid: .4 }, .18, drop],
 ])
 const reaching = (t: number): ChiPose => {
-  const { x, y, thin = 0, ...face } = outside(t), strain = t > G.breath + .4 && t < G.bites ? Math.sin(t * 74) * 1.6 * ramp(t, G.breath + .4, G.bites) : 0
+  const { x, y, ...face } = outside(t), strain = t > G.breath + .4 && t < G.bites ? Math.sin(t * 74) * 1.6 * ramp(t, G.breath + .4, G.bites) : 0
   return chiReach({ x: X, y: 186, s: S, flip: true, squat: .82, hold: t > G.bites ? 'across' : '', ...face }, own(x + strain, y + Math.sin(t * 61) * strain * .5), [71, -187])
 }
 const isOut = (t: number) => t > G.peeks && t < G.inside
@@ -125,5 +125,5 @@ export function onTheGround(g: Ctx, t: number, art: Doorway) {
     if (t > G.flees && t < G.flees + 1.05) { const run = (t: number): ChiPose => { const k = (t - G.flees) / 1.05; return { x: lerp(LOW.door - 30, 1780, k), y: lerp(520, 1010, k ** 1.2) - Math.abs(Math.sin(k * 11)) * 80 * (1 - k * .4), s: lerp(1.6, 3.5, k), flip: true, wing: 56 + Math.sin(t * 44) * 44, far: 46 + Math.sin(t * 44 + .8) * 44, neck: [16, 6], head: -8, beak: .9, wide: 1.2, look: [.8, 0], lean: 10, feet: [[Math.sin(t * 30) * 34, -Math.max(0, Math.cos(t * 30)) * 22, 10], [-Math.sin(t * 30) * 34, -Math.max(0, -Math.cos(t * 30)) * 22, 10]] } }; inLight(g, run(t), { veil: ['#2a1208', .2], rim: ['#ffdca0', .8, 5] }, g => hen(g, 0, t, run)) }
     feathers(g, t, G.flees + .06, 2900, 420, 16, { spread: 460, up: 200, size: 2.1, colors: ['#f1ebdf', '#d3cab8', '#ffffff'], floor: 800, life: 2.9 })
   })
-  rain(g, t, 0, { strength: .7, color: '#ffe3b4', pan: v.x }); rain(g, t, 1, { strength: .9, pan: v.x }); rain(g, t, 2, { strength: 1.2, pan: v.x }); vignette(g, .74); void seen; void snap
+  rain(g, t, 0, { strength: .7, color: '#ffe3b4', pan: v.x }); rain(g, t, 1, { strength: .9, pan: v.x }); rain(g, t, 2, { strength: 1.2, pan: v.x }); vignette(g, .74)
 }

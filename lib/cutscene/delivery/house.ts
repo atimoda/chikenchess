@@ -214,7 +214,7 @@ function room(g: Ctx) {
   rect(g, W('#6a4020'), x - 60, y + 236, 330, 60, 4); g.fillStyle = W('#e6d5b2'); g.beginPath(); g.roundRect(x - 60, y + 218, 322, 26, 12); g.fill(); g.fillStyle = W('#cdb88e'); g.fillRect(x - 60, y + 236, 318, 6)
 }
 /** The stove, its door a mouth of fire. */
-export const STOVE: Point = [1530, -166]
+const STOVE: Point = [1530, -166]
 export function stove(g: Ctx, t: number) {
   const [x, y] = STOVE, f = .8 + Math.sin(t * 9) * .08 + Math.sin(t * 23) * .06
   rect(g, '#26201f', x - 9, y - 300, 17, 170, 3); rect(g, '#3a3130', x - 6, y - 300, 4, 170)

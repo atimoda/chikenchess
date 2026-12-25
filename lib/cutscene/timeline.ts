@@ -22,7 +22,17 @@ export type Cutscene<Art> = {
   loadSound: (ctx: BaseAudioContext) => Promise<AudioBuffer[]>
   /** writes every sound of the story on the audio clock, from the instant `at` (the story's second `from`) */
   playSound: (ctx: BaseAudioContext, out: AudioNode, buffers: AudioBuffer[], at: number, from: number) => void
+  /** from which second to which the picture grows from the stage's proportion to the whole window */
+  opens?: readonly [from: number, to: number]
+  /** the last scene, `seconds` after the end: it goes on until the playground it ends in is open behind it (./curtain.ts) */
+  encore?: (g: Ctx, seconds: number, art: Art, lens: Lens | null) => void
+  /** the chicks that the story leaves with the player */
+  brood?: readonly Newborn[]
 }
+/** The playground's camera (lib/pigchicken/live-camera.ts) and how far the picture has gone from its own to it (0 to 1). */
+export type Lens = { x: number; y: number; zoom: number; k: number }
+/** A chick of the end: its look (lib/chicken/chick-art.ts) and its place beside the chicken, in the world's units. */
+export type Newborn = { style: string; x: number; flip: boolean }
 
 export const cutsceneSeconds = (scenes: readonly { seconds: number }[]) => scenes.reduce((sum, s) => sum + s.seconds, 0)
 

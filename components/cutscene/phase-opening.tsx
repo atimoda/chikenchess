@@ -1,7 +1,7 @@
 "use client"
 
-// Before a phase's playground: its cutscene over the whole screen, then the playground. The screen stays black
-// while the cutscene loads and while the playground opens.
+// Before a phase's playground: its cutscene over the whole screen, then the playground. The screen is black while the
+// cutscene loads; its last scene stays there until the playground is standing behind it (lib/cutscene/curtain.ts).
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useT } from "@/lib/i18n"
@@ -21,7 +21,7 @@ export function PhaseOpening({ patioId, onEnd }: { patioId: string; onEnd?: () =
     return () => { gone = true }
     // (one cutscene for each opening: onEnd is the caller's of the moment it opened)
   }, [patioId])
-  return createPortal(story && !over ? <CutscenePlayer story={story} skipLabel={t("Pular cena")} playLabel={t("Tocar")} onEnd={finish} /> : <div className={styles.stage} />, document.body)
+  return createPortal(story && !over ? <CutscenePlayer story={story} into={patioId} skipLabel={t("Pular cena")} playLabel={t("Tocar")} onEnd={finish} /> : <div className={styles.stage} />, document.body)
 }
 
 const inAddress = () => phaseOpening.before(lobbyFromUrl())

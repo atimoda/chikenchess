@@ -69,6 +69,8 @@ export function dortmundLayout(): PatioLayout {
   ; [1010, 1790, 2430, 2880].forEach(x => lamp(x))
   // where the cutscene leaves her: the tractor that came in backwards, the trailer's ramp, the pistol the driver never used
   add('tractor', { x: 130, y: G - ELEMENT_DEFS.tractor.h, params: { tractor: { ...defaultTractor(), start: 'idle', trigger: 'none', drive: false, flip: true } } })
+  // (its gate, down on the ground since the crash: 184 long, from the trailer's floor)
+  add('wall', { x: 922, y: G - 108, w: 152, h: 108, hard: true, params: { surface: { style: 'wood', points: [[0, 0], [100, 94], [100, 100], [96, 100], [0, 7]] as SurfacePoint[] } } })
   const entry = entryPortalElement()
   out.push(normalizeElement({ ...entry, x: 985, y: G - entry.h + 6 })!)
   add('loose', { x: 1200, y: G - 60, params: { item: 'pistol' } })

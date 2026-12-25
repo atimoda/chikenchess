@@ -5,7 +5,8 @@
 // instead of input. Mounted by ChickenLayer, so they exist wherever she does: on the globe (the first screen) and in
 // every Pátio. CHICK_START chicks in random realistic styles fall from the sky one after another right after her
 // (CHICK_DROP_DELAY, then CHICK_DROP_GAP apart); a new spawnKey (another Pátio) brings a new random flock, and null
-// waits (the Pátio still loading). In the Pátio, the Parquinho moves them with its camera and catches them with the
+// waits (the Pátio still loading). A Pátio that opened with a cutscene may already have its flock (the chicks born at the
+// end of it, lib/cutscene/curtain.ts): those come instead, on the ground where the story left them. In the Pátio, the Parquinho moves them with its camera and catches them with the
 // Passaguá (through `engines`, like the local players'); one let out of a Gaiola comes back to the flock as the chick
 // it was (lib/chicken/chick-release.ts). Online, each chick's look is kept beside its engine, so the other browsers
 // draw the same one (lib/chicken/net-chicks.ts).
@@ -15,6 +16,7 @@ import { createFollowBrain, followStep, type FollowActions, type FollowBrain } f
 import { CHICK_STYLES, chickArt, randomChickStyle } from "@/lib/chicken/chick-art"
 import { setChickStyle } from "@/lib/chicken/net-chicks"
 import { onChickRelease } from "@/lib/chicken/chick-release"
+import { curtain } from "@/lib/cutscene/curtain"
 import { requestGameFrame, cancelGameFrame } from "@/lib/game-frame"
 
 export const CHICK_START = 4
@@ -48,7 +50,16 @@ export function ChickFlock({ lead, groundHeight, engines, count = CHICK_START, f
       place(eng)
       map.set(id, eng); brains.set(id, entry)
     }
-    for (let i = 0; i < count; i++) {
+    const brood = curtain.brood(spawnKey)
+    let waiting = 0
+    const gather = () => {
+      if (!spawnKey || !curtain.stands(spawnKey)) { waiting = requestGameFrame(gather); return }
+      const { x, y } = lead.getMotionState()
+      brood?.forEach((c, i) => hatch(`chick-${tag}-${i}`, CHICK_STYLES.find(s => s.id === c.style) ?? CHICK_STYLES[0], eng => eng.placeAt(x + c.x, y, c.flip ? -1 : 1)))
+      curtain.take()
+    }
+    if (brood) gather()
+    else for (let i = 0; i < count; i++) {
       timers.push(window.setTimeout(() => {
         // just behind her, alternating sides, a little scattered
         hatch(`chick-${tag}-${i}`, randomChickStyle("realista"), eng => eng.dropAt(lead.getMotionState().x + (i % 2 ? -1 : 1) * (50 + 24 * Math.floor(i / 2) + Math.random() * 20)))
@@ -76,6 +87,7 @@ export function ChickFlock({ lead, groundHeight, engines, count = CHICK_START, f
     return () => {
       offRelease()
       timers.forEach(t => window.clearTimeout(t))
+      cancelGameFrame(waiting)
       cancelGameFrame(raf)
       brains.forEach((_, id) => { map.get(id)?.destroy(); map.delete(id) })
     }

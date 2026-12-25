@@ -2,8 +2,8 @@
 // house of the "Chicken's Delivery" in the rain, the ride, the sign of the city, the street and its public, the doorbell,
 // the pistol, the eyes at the glass, Ken at the wheel, and the street where the phase begins. When things happen is in
 // ./beats.ts, for the picture, the sound (./sound.ts) and the tests alike.
-import type { Cutscene, Scene } from '../timeline'
-import { LONG } from './beats'
+import { sceneStart, type Cutscene, type Scene } from '../timeline'
+import { CHASE, CRASH, LONG } from './beats'
 import { buildCab, type Cabin } from './cab'
 import { buildCity, type City } from './city'
 import { buildDoorway, type Doorway } from './doorway'
@@ -11,6 +11,7 @@ import { buildHouse, type House } from './house'
 import { buildSquare, type Square } from './square'
 import { buildStreet, type Street } from './street'
 import { buildTown, type Town } from './town'
+import { BROOD, arrival } from './scenes/arrival'
 import { opening, wheel } from './scenes/chase'
 import { doorbell, pistol } from './scenes/door'
 import { eyes } from './scenes/eyes'
@@ -45,4 +46,8 @@ async function loadArt(k: number): Promise<DeliveryArt> {
   return { house, town, city, slats, door, cab, square, street: await buildStreet(k) }
 }
 
-export const delivery: Cutscene<DeliveryArt> = { id: 'delivery', scenes: DELIVERY_SCENES, loadArt, loadSound: loadDeliverySound, playSound: playDeliverySound }
+const crash = sceneStart(DELIVERY_SCENES, 'drive') + CHASE.crash
+export const delivery: Cutscene<DeliveryArt> = {
+  id: 'delivery', scenes: DELIVERY_SCENES, loadArt, loadSound: loadDeliverySound, playSound: playDeliverySound,
+  opens: [crash + CRASH.opens, crash + CRASH.settles], encore: (g, seconds, art, lens) => arrival(g, CRASH.ends + seconds, art, lens), brood: BROOD,
+}
