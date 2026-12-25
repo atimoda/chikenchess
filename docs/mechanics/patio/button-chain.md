@@ -18,8 +18,8 @@ Desde 22/12 (v2.38.0). Regras puras em `lib/pigchicken/button-chain.ts`; estado 
 
 ## Notas por compasso
 
-- No Editar do botão Aliens, 0 a 8 (padrão 0): quantas notas a horda inteira atira a cada 4 batidas (`AlienHordeConfig.notes`).
-- A cada vez, um alien da horda a até 1100 unidades de um player atira uma nota do acorde que está tocando; ela chega numa colcheia. Alien atordoado, convertido ou morto não atira.
+- No Editar do botão Aliens, 0 a 8 (padrão 2, também nos botões sem o campo salvo; 0 fica salvo e nenhum atira; antes de 25/12, v2.40.0, o padrão era 0 e um 0 escolhido não era salvo): quantas notas a horda inteira atira a cada 4 batidas (`AlienHordeConfig.notes`).
+- A cada vez, um alien da horda a até 1100 unidades de um player (ou a Altura da horda + 350, quando isso for maior: uma horda alta continua alcançando o chão do seu botão; `hordeNoteReach`) atira uma nota do acorde que está tocando; ela chega numa colcheia. Alien atordoado, convertido ou morto não atira.
 - **Dano musical:** a nota que acerta um adulto gasta primeiro a [barra de música](music-bar.md) dele. Com a barra em zero, tira 8 de vida (de 100), sem empurrão. Sem vida ele vira Filhote, como com qualquer dano. A nota que acerta um Filhote (Player 1) não fere: enche a barra de música dele, até voltar a adulto. Só as notas de uma horda tiram vida; as das músicas e dos pássaros só gastam a barra.
 - Online, cada navegador atira nos seus próprios players.
 

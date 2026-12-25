@@ -40,7 +40,7 @@ export type AlienRowDef = { species?: string; hp: number; w: number; h: number; 
 export type AlienPatternDef = { id: string; label: string; cols: number; gap: number; rows: AlienRowDef[] }
 export type AlienMoveMode = 'march' | 'wave' | 'swoop' | 'orbit' | 'chase' | 'bounce' | 'still'
 export type AlienSpawnSlot = { col: number; row: number; ox: number; oy: number; species?: string; hp: number; w: number; h: number; color: string }
-export type AlienSpawnPlan = { notes?: number; move: AlienMoveMode; height?: number; speed: number; cols: number; gap: number; slots: AlienSpawnSlot[] }
+export type AlienSpawnPlan = { notes?: number; reach?: number; move: AlienMoveMode; height?: number; speed: number; cols: number; gap: number; slots: AlienSpawnSlot[] }
 export const HORDE_ROW: AlienPatternDef = {
   id: 'row', label: msg("Fileira"), cols: 6, gap: 70,
   rows: [0, 1, 2].map(r => ({ hp: 30, w: ALIEN_FRAMES[0][0].length * ALIEN_PIXEL, h: ALIEN_FRAMES[0].length * ALIEN_PIXEL, color: ALIEN_COLORS[r % ALIEN_COLORS.length] })),
@@ -58,6 +58,8 @@ type Formation = {
   l?: number; r?: number
   // how many notes its aliens fire at the players in each bar of four beats (none: they fire nothing)
   notes?: number
+  // how far from a player they still fire (none: ALIEN_HORDE_NOTE_RANGE)
+  reach?: number
   // button y this formation was spawned relative to (so sky-island buttons keep vertical bounds near them)
   baseY?: number
   move?: AlienMoveMode; speedMul?: number; t?: number
@@ -105,7 +107,7 @@ export function spawnAlienRow(targets: Target[], env: EnemyEnv, pattern: AlienPa
     const startY = targetY - height - 190 - minY
     const f: Formation = {
       x: startX, y: startY, dir: 1, targetY, speed: 80 * speed, cols, gap, total: slots.length,
-      l: env.viewL, r: env.viewR, baseY, move, speedMul: speed, t: 0, ...(plan.notes ? { notes: plan.notes } : {}),
+      l: env.viewL, r: env.viewR, baseY, move, speedMul: speed, t: 0, ...(plan.notes ? { notes: plan.notes, reach: plan.reach } : {}),
       cx: (minX + maxX) / 2, cy: (minY + maxY) / 2,
       diveT: 1.4 / Math.max(0.4, speed),
     }

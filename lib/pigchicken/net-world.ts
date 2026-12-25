@@ -56,13 +56,13 @@ export type NetSpawn = { what: 'aliens' | 'zombies' | 'alien' | 'zombie'; x: num
 // one enemy per entry: [id, kind, x, y, w, h, hp, maxHp, face, state, animT, deadT, harmony, stun, tint, flash, angle, data?, shock?]
 // data: only when it changed (0 holds its place when only the shock follows); shock: [left, total, power] while shocked
 export type NetFoe = [number, number, number, number, number, number, number, number, number, string, number, number, number, number, string, number, number, unknown?, number[]?]
-// the horde formations by id: [x, y, dir, targetY, speed, cols, gap, total, l, r, notes?]
+// the horde formations by id: [x, y, dir, targetY, speed, cols, gap, total, l, r, notes?, reach?]
 export type NetFoes = { fs: Record<string, number[]>; l: NetFoe[] }
 
 const KINDS = ['alien', 'zombie', 'undead'] as const
 type SharedKind = typeof KINDS[number]
 
-type Formation = { x: number; y: number; dir: number; targetY: number; speed: number; cols: number; gap: number; total: number; l?: number; r?: number; notes?: number }
+type Formation = { x: number; y: number; dir: number; targetY: number; speed: number; cols: number; gap: number; total: number; l?: number; r?: number; notes?: number; reach?: number }
 export type NetFormation = Formation
 type AnyData = Record<string, unknown> & { kind?: string }
 
@@ -108,7 +108,7 @@ export function exportFoes(targets: readonly Target[], pid: number, cache: FoeCa
       const f = data.f as Formation
       let fid = cache.fids.get(f)
       if (fid === undefined) { fid = netIdFor(pid, cache.nextFid++); cache.fids.set(f, fid) }
-      fs[fid] = [r1(f.x), r1(f.y), f.dir, r1(f.targetY), r1(f.speed), f.cols, f.gap, f.total, f.l ?? NaN, f.r ?? NaN, ...(f.notes ? [f.notes] : [])].map(v => (Number.isFinite(v) ? v : -1e9))
+      fs[fid] = [r1(f.x), r1(f.y), f.dir, r1(f.targetY), r1(f.speed), f.cols, f.gap, f.total, f.l ?? NaN, f.r ?? NaN, ...(f.notes ? [f.notes, f.reach ?? NaN] : [])].map(v => (Number.isFinite(v) ? v : -1e9))
       out = { kind: 'alien', fid, col: data.col, row: data.row, color: data.color, ...(typeof data.species === 'string' ? { species: data.species } : {}) }
     }
     let sig: string
@@ -149,6 +149,7 @@ export function importFoes(targets: Target[], msg: NetFoes, formations: Map<numb
     f.l = n(8); f.r = n(9)
     const notes = n(10)
     f.notes = notes ? Math.max(0, Math.min(8, Math.round(notes))) : undefined
+    f.reach = n(11)
     formations.set(fid, f)
   }
   const seen = new Set<number>()
