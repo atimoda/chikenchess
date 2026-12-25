@@ -86,6 +86,8 @@ import { chessCityOrder, drawChessTables } from "./draw/chess-table"
 import { bindChessTablePlay } from "./chess-table-play"
 import { bindGoldBirdPlay } from "./gold-bird-play"
 import { drawGoldBirds, drawGoldFlowers } from "./draw/gold-bird"
+import { drawMatrixPills } from "./draw/matrix-pill"
+import { defaultMatrixPill, resetMatrixPills, setMatrixPills, stepMatrixPills } from "@/lib/pigchicken/matrix-pill"
 import { defaultGoldBird, goldNest } from "@/lib/pigchicken/gold-bird"
 import { setGoldNests } from "@/lib/pigchicken/gold-bird-store"
 import { bindTractorPlay } from "./tractor-play"
@@ -1288,6 +1290,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         setChessTables(shown.filter(el => el.kind === "chesstable").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.chessTable ?? defaultChessTable() })))
         // the flowers of the Beija-flores-dourados (gold-bird-store.ts)
         setGoldNests(shown.filter(el => el.kind === "goldbird").map(el => ({ id: el.id, ...goldNest(el), params: el.params.goldBird ?? defaultGoldBird() })))
+        // the Pílulas da Visão Matrix (matrix-pill.ts)
+        setMatrixPills(shown.filter(el => el.kind === "matrixpill").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.matrixPill ?? defaultMatrixPill() })))
         // the Tratores com caçamba (tractor-store.ts)
         setTractors(shown.filter(el => el.kind === "tractor").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.tractor ?? defaultTractor() })))
         // the Parquinho toys (playground-store.ts)
@@ -2394,6 +2398,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const bodies = new Map<string, { x: number; y: number; scale: number }>([["p1", body]])
       extras?.current?.forEach((eng, id) => { const xs = eng.getMotionState(); bodies.set(id, { x: xs.x + camX, y: xs.y - camY, scale: xs.scale }) })
       const bodyOf = (pid: string) => bodies.get(pid) ?? body
+      // the Pílulas da Visão Matrix this screen's players touch (lib/pigchicken/matrix-pill.ts)
+      if (!editingRef.current) stepMatrixPills(bodies.values(), now)
       const engineOf = (pid: string) => (pid === "p1" ? engine : extras?.current?.get(pid) ?? engine)
       const nearestPlayer = (x: number) => [...bodies].sort((a, b) => Math.abs(a[1].x - x) - Math.abs(b[1].x - x))[0][0]
       const p1Zone = zoneOf(body.x, body.y - 90 * body.scale)
@@ -2818,6 +2824,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         drawMineActivators(ctx, camX, view, { blue: mineStore.params?.blue ?? "#4d9bff", red: mineStore.params?.red ?? "#ff5a5a" })
         drawChessTables(ctx, camX, view, { names: namesRef.current, colors: colorsRef.current })
         drawGoldFlowers(ctx, camX, view)
+        drawMatrixPills(ctx, camX, view)
         for (const l of fireworkLaunchers) {
           if (l.x + l.w < view.x - 40 || l.x > view.x + view.w + 40) continue
           drawFireworkLauncher(ctx, l.x - camX, l.y, l.w, l.h, now / 1000 < l.firedUntil, now / 1000)
@@ -3296,6 +3303,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       setMineActivators([])
       setChessTables([])
       setGoldNests([])
+      resetMatrixPills()
       setTractors([])
       setMatchBoxes({ manager: null, buttons: [], signs: [], nests: [] })
       dropScaleStage(combat.music)

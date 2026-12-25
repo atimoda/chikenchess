@@ -31,6 +31,7 @@ import { BACKDROP_DEPTH, isBackdropLayer, type BackdropLayerId } from './backdro
 import { MINE_ACTIVATOR_BOX, defaultMineActivator, normalizeMineActivator, type MineActivatorParams } from './mine-activator'
 import { CHESS_TABLE_BOX, chessTop, defaultChessTable, normalizeChessTable, type ChessTableParams } from './chess-table'
 import { GOLD_BIRD_BOX, defaultGoldBird, normalizeGoldBird, type GoldBirdParams } from './gold-bird'
+import { MATRIX_PILL_BOX, defaultMatrixPill, normalizeMatrixPill, type MatrixPillParams } from './matrix-pill'
 import { NPC_BOX, defaultNpc, normalizeNpc, type NpcParams } from './npc'
 import { TRACTOR_BOX, defaultTractor, normalizeTractor, type TractorParams } from './tractor'
 import {
@@ -95,7 +96,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc', 'matrixpill'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -152,6 +153,7 @@ export type ElementParams = {
   mineActivator?: MineActivatorParams // Ativador de grid de campo minado: the music and the damage that fill it
   chessTable?: ChessTableParams // Mesa de chickenchess: the year and city of its matches, how far its music is heard
   npc?: NpcParams // NPC: its name, look, routine round its spot, level and own AI (lib/pigchicken/npc.ts)
+  matrixPill?: MatrixPillParams // Pílula da Visão Matrix: red turns the vision on (for its seconds), blue turns it off
   goldBird?: GoldBirdParams // Beija-flor-dourado: how it flies and runs loose, and what it is worth and hunts once caught
   tractor?: TractorParams // Trator com caçamba: how it starts, what makes it drive by itself and whether a player drives it
   swing?: SwingParams // Balanço: 1..4 swings hanging from an A-frame (lib/pigchicken/playground.ts)
@@ -309,6 +311,8 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   // Customizable 2D Roller Coaster (Montanha-russa, lib/pigchicken/rollercoaster.ts)
   rollercoaster: { label: msg('Montanha-russa'), group: 'Parquinho', ...COASTER_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: true, editable: true, minW: COASTER_MIN.w, minH: COASTER_MIN.h },
   // a mortar tube that launches realistic fireworks on a configured game event or when hit (lib/pigchicken/fireworks.ts)
+  // a pill floating in the air: the red one turns the Visão Matrix on, the blue one off (lib/pigchicken/matrix-pill.ts)
+  matrixpill: { label: msg('Pílula da Visão Matrix'), group: 'Efeitos', ...MATRIX_PILL_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: MATRIX_PILL_BOX.w, minH: MATRIX_PILL_BOX.h },
   firework: { label: msg('Lançador de fogos'), group: 'Efeitos', ...FIREWORK_LAUNCHER_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: FIREWORK_LAUNCHER_BOX.w, minH: FIREWORK_LAUNCHER_BOX.h },
   // the match of the Pátio (lib/pigchicken/soul-match.ts): the totem that keeps its rules, the button that starts and
   // ends it, the sign where a team is picked and the nest where the souls become points
@@ -327,7 +331,7 @@ function needParams(p: Partial<Record<keyof ElementParams, unknown>>): Pick<Elem
   const n = typeof p.needsCount === 'number' && Number.isFinite(p.needsCount) ? Math.round(Math.max(NEED_COUNT.min, Math.min(NEED_COUNT.max, p.needsCount))) : undefined
   return { needs: p.needs, ...(by ? { needsBy: by } : {}), ...((by === 'rebate' || by === 'cancel') && n !== undefined ? { needsCount: n } : {}) }
 }
-const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'miracao' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || kind === 'npc' || kind === 'tractor' || kind === 'firework' || isMatchElement(kind) || isFixedKind(kind)
+const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'miracao' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || kind === 'matrixpill' || kind === 'npc' || kind === 'tractor' || kind === 'firework' || isMatchElement(kind) || isFixedKind(kind)
 // Postes and Torres: their wires join the next one of the same model and line (lib/pigchicken/power-lines.ts)
 export const isPowerElement = (kind: ElementKind): kind is 'pole' | 'tower' => kind === 'pole' || kind === 'tower'
 // what may stand in a parallax depth of its own: the scenery (not the game's things, the music or the entry)
@@ -401,6 +405,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'mineactivator') return { mineActivator: defaultMineActivator() }
   if (kind === 'chesstable') return { chessTable: defaultChessTable() }
   if (kind === 'goldbird') return { goldBird: defaultGoldBird() }
+  if (kind === 'matrixpill') return { matrixPill: defaultMatrixPill() }
   if (kind === 'npc') return { npc: defaultNpc() }
   if (kind === 'tractor') return { tractor: defaultTractor() }
   if (kind === 'swing') return { swing: defaultSwing() }
@@ -784,6 +789,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.chessTable = normalizeChessTable(p.chessTable)
   } else if (kind === 'goldbird') {
     params.goldBird = normalizeGoldBird(p.goldBird)
+  } else if (kind === 'matrixpill') {
+    params.matrixPill = normalizeMatrixPill(p.matrixPill)
   } else if (kind === 'npc') {
     params.npc = normalizeNpc(p.npc)
   } else if (kind === 'tractor') {

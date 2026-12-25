@@ -77,6 +77,8 @@ import { MINE_ACTIVATOR_DAMAGE, MINE_ACTIVATOR_NOTES, MINE_ACTIVATOR_STEPS, defa
 import { defaultMineGrid, type MineShape } from "@/lib/pigchicken/mine-grid"
 import { defaultGoldBird } from "@/lib/pigchicken/gold-bird"
 import { GoldBirdFields, GoldBirdThumb } from "./gold-bird-fields"
+import { MatrixPillFields, MatrixPillThumb } from "./matrix-pill-fields"
+import { defaultMatrixPill } from "@/lib/pigchicken/matrix-pill"
 import { NpcFields, NpcThumb } from "@/components/pigchicken/npc-fields"
 import { defaultNpc } from "@/lib/pigchicken/npc"
 import { TractorFields, TractorThumb } from "./tractor-fields"
@@ -1184,6 +1186,7 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
       )}
       {el.kind === "npc" && <NpcFields id={el.id} npc={el.params.npc ?? defaultNpc()} onEnd={endSlider} onChange={(npc, step) => set({ npc }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "goldbird" && <GoldBirdFields bird={el.params.goldBird ?? defaultGoldBird()} onEnd={endSlider} onChange={(goldBird, step) => set({ goldBird }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "matrixpill" && <MatrixPillFields pill={el.params.matrixPill ?? defaultMatrixPill()} onEnd={endSlider} onChange={(matrixPill, step) => set({ matrixPill }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "matchmanager" && (
         <MatchManagerFields
           rules={el.params.match ?? defaultMatchRules()}
@@ -1673,7 +1676,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Personagens"), items: [{ key: "npc", kind: "npc", label: ELEMENT_DEFS.npc.label }] },
   { group: msg("Veículos"), items: [{ key: "tractor", kind: "tractor", label: ELEMENT_DEFS.tractor.label }] },
   { group: msg("Parquinho"), items: (["swing", "seesaw", "slide", "monkeybars", "starflyer", "ferriswheel", "rollercoaster"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
-  { group: msg("Efeitos"), items: [{ key: "firework", kind: "firework", label: ELEMENT_DEFS.firework.label }] },
+  { group: msg("Efeitos"), items: [{ key: "firework", kind: "firework", label: ELEMENT_DEFS.firework.label }, { key: "pill-red", kind: "matrixpill", label: msg("Pílula vermelha"), params: { matrixPill: defaultMatrixPill("red") } }, { key: "pill-blue", kind: "matrixpill", label: msg("Pílula azul"), params: { matrixPill: defaultMatrixPill("blue") } }] },
   { group: msg("Partida"), items: (["matchmanager", "matchbutton", "teamsign", "soulnest"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
   { group: msg("Lobbies e bases prontos"), items: [
     ...LOBBY_KITS.map(kit => ({ key: `kit-${kit}`, kind: "matchmanager" as ElementKind, label: LOBBY_KIT_DEFS[kit].label, kit, hint: LOBBY_KIT_DEFS[kit].hint })),
@@ -1739,6 +1742,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "chalkboard" && entry.params?.chalkboard?.frame === false) return <span aria-hidden="true" className="flex h-7 w-11 items-center justify-center font-bold text-[15px] tracking-tight text-[#f4f1e6]">Aa</span>
   if (entry.kind === "chalkboard") return <span aria-hidden="true" className="block h-7 w-11 rounded-[3px] border-[3px] border-[#7a4f27] bg-[#2f5b3f]" />
   if (entry.kind === "goldbird") return <GoldBirdThumb />
+  if (entry.kind === "matrixpill") return <MatrixPillThumb color={entry.params?.matrixPill?.color ?? "red"} />
   if (entry.kind === "npc") return <NpcThumb />
   if (entry.kind === "tractor") return <TractorThumb />
   if (entry.kind === "swing") return <SwingThumb />
