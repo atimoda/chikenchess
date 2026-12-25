@@ -97,6 +97,28 @@ test('Marseille 1997 loops a sampled orchestra over a swung breakbeat in the Cla
   assert.ok(instruments['w:h2'].source.pitched)
 })
 
+test('Dortmund 1966 waltzes with a full orchestra, chord by chord and with the early second beat', () => {
+  const { defaultCityKit } = loadTs('lib/music/city-kits.ts')
+  const { cities } = loadTs('lib/cities-data.ts')
+  const kit = defaultCityKit('dortmund-1966'), city = cities.find(item => item.id === 'dortmund-1966')
+  assert.deepEqual(city.campaigns, ['classical'])
+  assert.equal(kit.harmony, 'kit')
+  assert.deepEqual([kit.meter, kit.bpm, kit.root, kit.scale], ['3/4', 156, 'G', 'Chromatic'])
+  const sections = kit.arrangement.sections, white = Object.entries(kit.instruments).filter(([id]) => id.startsWith('w:')).map(([, instrument]) => instrument)
+  assert.deepEqual(sections.map(section => section.label), ['Intro', 'Verse', 'Hook', 'Chorus', 'Interlude', 'Solo', 'Hook', 'Break', 'Chorus', 'Outro'])
+  // Every section carries one chord a bar, so the written modulations survive Kit Harmony.
+  assert.ok(sections.every(section => section.harmony.length === section.beats / 3))
+  // Strings, woodwinds, brass and percussion can each be told apart: the chicken-hero gives them back family by family.
+  for (const asset of ['orchestra-violin', 'orchestra-viola', 'orchestra-cello', 'concert-bass-pizz', 'orchestra-flute', 'orchestra-oboe', 'orchestra-clarinet', 'orchestra-horn', 'orchestra-trumpet', 'concert-bass-drum', 'concert-snare', 'concert-cymbal'])
+    assert.equal(white.filter(instrument => instrument.source.asset === asset).length, 1, asset)
+  // Um-pa-pa: the bass takes the first beat and the second violins the other two, the second one early.
+  const beats = instrument => [...new Set(instrument.pianoRolls[1].notes.map(note => Math.round((note.start % 1) * 192)))].sort((a, b) => a - b)
+  assert.deepEqual(beats(white.find(instrument => instrument.source.asset === 'concert-bass-pizz')), [0])
+  assert.deepEqual(beats(white.find(instrument => instrument.source.asset === 'violin-spiccato')), [58, 128])
+  // The reactions never swap a bank: its melody would sound over another section's chords.
+  assert.ok(kit.reactions.rules.every(rule => rule.actions.every(action => action.type !== 'variation')))
+})
+
 test('Salvador 1992 sets trumpet, trombone and coro over the bloco\'s complementary surdos', () => {
   const { defaultCityKit } = loadTs('lib/music/city-kits.ts')
   const { cities } = loadTs('lib/cities-data.ts')
@@ -331,8 +353,8 @@ test('every city has a reproducible, distinct kit with roles independent of ches
 test('curated arrangements vary density, timbre and harmonic direction by city', () => {
   const { cities, getCityById } = loadTs('lib/cities-data.ts')
   const { defaultCityKit } = loadTs('lib/music/city-kits.ts')
-  assert.equal(cities.length, 83)
-  assert.equal(new Set(cities.map(city => `${city.geoCoordinates.lat}:${city.geoCoordinates.lng}`)).size, 64)
+  assert.equal(cities.length, 84)
+  assert.equal(new Set(cities.map(city => `${city.geoCoordinates.lat}:${city.geoCoordinates.lng}`)).size, 65)
   const jozi = getCityById('johannesburg')
   assert.equal(jozi.year, 1994)
   assert.match(jozi.genre, /Kwaito/)
@@ -362,7 +384,7 @@ test('every stage belongs to its intended campaign without sharing progression I
   const {CAMPAIGNS,citiesInCampaign}=loadTs('lib/campaigns.ts')
   assert.equal(new Set(cities.map(city=>city.id)).size,cities.length)
   assert.ok(cities.every(city=>city.campaigns.length>0))
-  assert.deepEqual(CAMPAIGNS.map(c=>citiesInCampaign(cities,c.id).length),[16,6,7,12,12,13,17])
+  assert.deepEqual(CAMPAIGNS.map(c=>citiesInCampaign(cities,c.id).length),[16,6,8,12,12,13,17])
   assert.deepEqual(cities.find(city=>city.id==='manchester-1999').campaigns,['world-ballads'])
   assert.deepEqual(cities.find(city=>city.id==='vienna').campaigns,['classical'])
 })

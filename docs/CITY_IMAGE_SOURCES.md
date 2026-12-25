@@ -51,6 +51,7 @@ Imagens são servidas pelas URLs indicadas em `lib/cities-data.ts`. Parâmetros 
 | Honolulu, 1935 · Hula | Dançarinos de hula ʻauana no palco do 50º Merrie Monarch Festival | Thomas Tunsch; CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Hula_dancers_(a0006900).jpg) |
 | Rotorua, 1920 · Haka | Orla do lago Rotorua | Wikimedia Commons · Kiwiz1338; CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Lake_Rotorua_lake_front.jpg) |
 | Port Moresby, 1970 · String band | Porto de Port Moresby | Wikimedia Commons · Masalai; CC BY-SA 3.0 | [Commons](https://commons.wikimedia.org/wiki/File:Port_Moresby_Harbour_with_floating_and_sunk_ships.jpg) |
+| Dortmund, 1966 · Viennese waltz | Ópera de Dortmund, inaugurada em 1966; foto de 2024 | Ralf Schulte-Ladbeck; CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Oper_Dortmund_(1).jpg) |
 | Marseille, 1997 · Orchestral rap | Vieux-Port com Notre-Dame de la Garde ao fundo; foto recente escolhida pela cidade, sem representar o ano do kit | Wikimedia Commons; ver licença na página do arquivo | [Commons](https://commons.wikimedia.org/wiki/File:Marseille_-_Vieux-Port.jpg) |
 
 As demais imagens são fotografias próprias por kit servidas por Unsplash ou pelos provedores indicados no próprio endereço. Consulte cada URL no catálogo de dados para conferir a origem e os termos aplicáveis.

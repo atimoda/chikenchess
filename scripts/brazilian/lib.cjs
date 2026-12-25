@@ -12,6 +12,8 @@ const { loadTs } = require('../../tests/helpers/music.cjs')
 const root = path.resolve(__dirname, '../..')
 const METERS = {
   '2/4': { beat: 1 / 2, eighth: 1 / 4, sixteenth: 1 / 8, beats: 2, ternary: false, res: 8 },
+  // Waltz: melodies count eighths, on a 1/192 grid (room for the early second beat of the Viennese lilt).
+  '3/4': { beat: 1 / 3, eighth: 1 / 6, sixteenth: 1 / 12, beats: 3, ternary: false, res: 12, grid: 192 },
   '4/4': { beat: 1 / 4, eighth: 1 / 8, sixteenth: 1 / 16, beats: 4, ternary: false, res: 16 },
   '6/8': { beat: 1 / 2, eighth: 1 / 6, sixteenth: 1 / 12, beats: 2, ternary: true, res: 12 },
   '12/8': { beat: 1 / 4, eighth: 1 / 12, sixteenth: 1 / 24, beats: 4, ternary: true, res: 24 },

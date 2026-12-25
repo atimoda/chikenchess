@@ -14,6 +14,9 @@ const RECENT = [
         'No fim da avenida, a mesa já vem pronta com a partida da fase. Vencer o bot ali conquista a cidade no mapa.',
         'O popup de Paris 1913 ganhou o botão Playground. As outras cidades ganham o seu aos poucos.',
       ] },
+      { title: 'Campanha · Classical', items: [
+        'Nova cidade: Dortmund 1966, com uma valsa vienense original para orquestra inteira. Os violinos cantam o tema, os violoncelos têm um trio só deles e os metais fecham a noite.',
+      ] },
       { title: 'Pátio · Modo editor', items: [
         'Novo modelo em Energia → Torres: Torre de ferro.',
       ] },

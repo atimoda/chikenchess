@@ -312,7 +312,7 @@ test('sample maps encode sharp filenames while preserving real local file paths'
   assert.deepEqual(Object.keys(Object.values(bass.map)[0]), ['c1', 'e1', 'g1', 'c2'])
 })
 
-test('all 83 city presets retain their authored bank order and contrasting harmonic paths', () => {
+test('all 84 city presets retain their authored bank order and contrasting harmonic paths', () => {
   const { cities } = loadTs('lib/cities-data.ts'), { defaultCityKit } = loadTs('lib/music/city-kits.ts')
   for (const city of cities) {
     const kit = defaultCityKit(city.id)
@@ -362,8 +362,8 @@ test('all 83 city presets retain their authored bank order and contrasting harmo
       }
       continue // Form, sound and grid are covered in kits.cases.cjs.
     }
-    if ((['brazilian', 'african-rhythms', 'world-rhythms'].some(campaign => city.campaigns.includes(campaign)) && kit.harmony === 'kit') || city.id === 'marseille-1997') {
-      // Brazilian, Africa and World rewrites and Marseille 1997 (same section format): global banks per section (reprises share them), fills use bank 7.
+    if ((['brazilian', 'african-rhythms', 'world-rhythms'].some(campaign => city.campaigns.includes(campaign)) && kit.harmony === 'kit') || ['marseille-1997', 'dortmund-1966'].includes(city.id)) {
+      // Brazilian, Africa and World rewrites, Marseille 1997 and Dortmund 1966 (same section format): global banks per section (reprises share them), fills use bank 7.
       assert.ok(kit.arrangement.sections.length >= 9)
       for (const instrument of Object.values(kit.instruments)) {
         assert.equal(instrument.pianoRolls.length, 8, instrument.name)
