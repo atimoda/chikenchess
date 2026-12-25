@@ -9,7 +9,7 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 - Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de chickenchess com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto só Paris 1913.
 - **Botão Playground**: no popup da cidade, embaixo de Campaign e Lobby, em largura total. Só aparece na cidade/ano que tem playground (trocar de ano no popup troca junto) e abre `/patio?lobby=<id>`.
 - **Conquistar pela mesa**: dar xeque-mate no bot na mesa da cidade da fase, dentro do playground dela, conquista a cidade como a partida da campanha (bandeira no mapa). Não vale contra outro player, em empate, em outro Pátio, nem com a cidade da mesa trocada por slam. A Chave de ouro e os ovos seguem as regras da mesa.
-- **Uma fase nova**: o layout em `lib/pigchicken/`, a entrada em `lib/pigchicken/example-seed.ts`, a cidade em `CAMPAIGN_PLAYGROUNDS` e a migração de `scripts/example-patios-migration.cjs`. Até a migração ser aplicada, o botão leva a um Pátio que o banco não tem.
+- **Uma fase nova**: o layout em `lib/pigchicken/`, a entrada em `lib/pigchicken/example-seed.ts`, a cidade em `CAMPAIGN_PLAYGROUNDS` e a migração de `scripts/example-patios-migration.cjs`. Até a migração ser aplicada, o playground abre com o layout do código (inclusive no desenvolvimento local), e as edições dele ficam só no navegador; depois vale o do banco.
 
 ## Paris 1913: Duelo em Paris
 

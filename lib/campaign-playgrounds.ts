@@ -7,6 +7,7 @@ export const CAMPAIGN_PLAYGROUNDS: Readonly<Record<string, string>> = {
   'paris-1913': '5e7a0c11-0012-4e5a-9c0d-ec5a3b1e0012',
 }
 export const cityPlayground = (cityId: string): string | null => Object.hasOwn(CAMPAIGN_PLAYGROUNDS, cityId) ? CAMPAIGN_PLAYGROUNDS[cityId] : null
+export const isPlaygroundPatio = (patioId: string) => Object.values(CAMPAIGN_PLAYGROUNDS).includes(patioId.toLowerCase())
 export const playgroundHref = (patioId: string) => `/patio?lobby=${patioId}`
 /** Whether a match of this city, played in this Pátio, is the campaign's own: winning it conquers the city. */
 export const isCampaignTable = (patioId: string | null | undefined, cityId: string) => !!patioId && cityPlayground(cityId) === patioId.toLowerCase()

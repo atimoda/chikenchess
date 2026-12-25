@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { t as tr } from "@/lib/i18n"
 import type { PatioLayout } from "@/lib/pigchicken/layout"
 import { visitPatioLobby } from "@/lib/pigchicken/patio-visits"
+import { isPlaygroundPatio } from "@/lib/campaign-playgrounds"
 import { keepPatio, loadPatio, newPatio, newPatioId, setLobbyInUrl, type NewPatioKind, type PatioRecord } from "@/lib/pigchicken/patio-store"
 import {
   favoritePatioLobby, fetchDefaultPatio, fetchPatioLobby, isPatioConflict, isPatioEditForbidden, isPatioOffline, isPatioServerMissing, patioErrorMessage,
@@ -88,7 +89,15 @@ export function usePatioLobby({ userId, isAccount, isAdmin, canEdit, saver = tru
   const played = useRef(new Set<string>())
   const load = useCallback(async (id: string | null) => {
     const seq = ++loadSeq.current
-    const local = loadPatio(id)
+    let local = loadPatio(id)
+    // a campaign playground this browser does not know starts as the code's own layout, so it opens (and can be worked
+    // on) before the migration puts it in the database; the database's copy still comes over it below
+    if (id && isPlaygroundPatio(id) && !local.edited) {
+      cur.current = null; setPatio(null)
+      const seed = (await import("@/lib/pigchicken/example-seed")).EXAMPLE_PATIOS.find(e => e.id === id.toLowerCase())
+      if (seq !== loadSeq.current) return
+      if (seed) local = { ...local, layout: seed.layout(), name: seed.name }
+    }
     const hold = patioOnlineAvailable()
     const showLocal = () => { if (seq === loadSeq.current && !cur.current) put(local) }
     if (hold) { cur.current = null; setPatio(null); window.setTimeout(showLocal, HOLD_MS) } else put(local)
@@ -155,6 +164,8 @@ export function usePatioLobby({ userId, isAccount, isAdmin, canEdit, saver = tru
       return true
     }
     if (!ctx.current.canEdit || !ctx.current.saver) return false
+    // a playground only its migration may create: until then its edits stay in this browser
+    if (p.id && p.revision === 0 && isPlaygroundPatio(p.id)) { setSave({ kind: "local", text: tr("Sem servidor: ficou salvo neste navegador.") }); return false }
     if (!patioOnlineAvailable() || !ctx.current.userId) {
       setSave({ kind: "local", text: patioOnlineAvailable() ? tr("Entre para salvar no servidor. Ficou salvo neste navegador.") : tr("Sem servidor: ficou salvo neste navegador.") })
       return false
