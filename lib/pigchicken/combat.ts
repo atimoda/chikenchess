@@ -338,8 +338,6 @@ export type DummyState = { params: DummyParams; stage: number; tipT: number; cra
 export const BUTTON_DENY = 0.35
 // a horde alien's note: how far from a player it is still fired, and its Velocidade (before SHOT_PACE)
 const HORDE_NOTE_RANGE = 1100, HORDE_NOTE_SPEED = 520
-// what one of its notes takes of an adult's life (of 100)
-const HORDE_NOTE_DAMAGE = 8
 // how long the tip stays up after it is destroyed (and after each hit while wrecked)
 export const TIP_TIME = 8
 export const TIP_AGAIN = 5
@@ -500,7 +498,7 @@ export function createCombat() {
   // id: the local player it is (the souls act on their owner through it); the chicks have none
   // push(vx, vy, damage): damage is what the blow does, for a bird grabbed on a wall (lib/chicken/grab-damage.ts);
   // without it the push always takes it off. v: its velocity now (the Corrente-gancho's pull keeps it at its speed)
-  let blastActors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; hurt?: (damage: number, fromX: number) => void }[] = []
+  let blastActors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void }[] = []
   // other catchable birds in the world (the chicks that follow her): where they are (world px, their middle and
   // size) and what to do when the Passaguá catches one (the Parquinho removes it)
   let catchables: Catchable[] = []
@@ -1494,17 +1492,28 @@ export function createCombat() {
       texts.push({ x: rand(a.box.l, a.box.r), y: a.box.t - 10, text: NOTE_SYMBOLS[((beat % NOTE_SYMBOLS.length) + NOTE_SYMBOLS.length) % NOTE_SYMBOLS.length], life: 0.9, color: DEGREE_COLORS[music.degreeOf(midi) % DEGREE_COLORS.length], size: 20 })
     }
   }
-  // an enemy's note reaches a player here: it takes from her barra de música; with none left, a horde's takes a little
-  // of her life (without a push). A horde's note fills the bar of a Filhote instead
+  // an enemy's note reaches a player here: it takes from her barra de música and never from her life, not even with none
+  // left. A horde's note fills the bar of a Filhote instead
   function noteHit(n: NoteShot, a: (typeof blastActors)[number] | undefined) {
     if (!a) return
     const baby = babies.find(b => b.by === a.id)
     if (baby) { if (n.source === 'horde') { baby.fill(); burst(n.x, n.y, 8, n.color, 160, 3) } return }
-    const took = groove.hit(a.id!)
-    if (took === 'bar') { addText(n.x, n.y - 10, '-♪', '#c79bff'); return }
-    if (took === 'chorus' || n.source !== 'horde') return
-    a.hurt?.(HORDE_NOTE_DAMAGE, n.x - n.vx)
-    addText(n.x, n.y - 10, `-${HORDE_NOTE_DAMAGE}`, '#ff8a7a')
+    if (groove.hit(a.id!) === 'bar') addText(n.x, n.y - 10, '-♪', '#c79bff')
+  }
+  // an alien's own note goes through a zombie (once each): it never saves it, it takes back the harmony the players gave
+  function zombify(n: NoteShot, t: Target) {
+    if (n.soured?.includes(t.id)) return
+    ;(n.soured ??= []).push(t.id)
+    untune(t, t.maxHp * REBATE_HARMONY)
+  }
+  function untune(t: Target, amount: number) {
+    if (t.kind !== 'zombie' || t.deadT > 0 || t.state === 'converted') return
+    burst(t.x, t.y - t.h / 2, 6, '#7fa35a', 140, 3)
+    if (!((t.harmony ?? 0) > 0)) return
+    addText(t.x, t.y - t.h - 10, '-♪', '#a8d06a')
+    // (the owner's zombie: the owner takes it away)
+    if (t.mirror && reportHit && t.net !== undefined) { reportHit({ id: t.net, d: 0, px: 0, x: t.x, y: t.y - t.h / 2, un: amount }); return }
+    t.harmony = Math.max(0, t.harmony! - amount)
   }
   // a parry of the player `id` caught something at (x, y): the clash, and the window to answer it
   function parried(id: string, x: number, y: number) {
@@ -4250,6 +4259,7 @@ export function createCombat() {
           noteHit(n, blastActors.find(a => !!a.id && !shotRooms.has(a.id) && intersects(a.box)))
           burst(n.x, n.y, 6, '#9aa0a8', 120, 2); noteShots.splice(i, 1); continue
         }
+        for (const t of targets) if (t.kind === 'zombie' && t.deadT <= 0 && t.state !== 'converted' && intersects({ l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y })) zombify(n, t)
         if (n.state === 'missed') { if (n.t > 0.6) noteShots.splice(i, 1); continue }
         if (music.time - n.arriveAt > NOTE_LATE) {
           n.state = 'missed'; n.t = 0; noteEvents.push({ kind: 'miss', shot: n })
@@ -4887,7 +4897,7 @@ export function createCombat() {
 
   return {
     setNoteRemoteBoxes(boxes: BlastBox[]) { noteRemoteBoxes = boxes },
-    setBlastActors(actors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; hurt?: (damage: number, fromX: number) => void }[]) { blastActors = actors },
+    setBlastActors(actors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void }[]) { blastActors = actors },
     /** The barra de música of a player here, and what fills and empties it (Personagem → Barra de música). */
     groove: (id: string) => groove.of(id),
     /** The fields of the players here in the Refrão, where the notes go back, and the notes just sent back by each. */
@@ -5538,6 +5548,7 @@ export function createCombat() {
     applyNetHit(h: NetHit) {
       const t = targets.find(g => g.net === h.id && !g.mirror)
       if (!t) return false
+      if (h.un) { untune(t, h.un); return true }
       // a note in a voice no instrument has was sung by a soul flying free: it fills, and leaves no mark
       if (h.n) harmonize(t, h.d, h.px, h.x, h.y, { midi: h.n.m, color: h.n.c, sym: h.n.s, wave: h.n.w, phase: 0, voice: h.n.v as VoiceId }, h.st ?? 0, shotClass(null, h.n.v) ? null : 'soul')
       else hitTarget(t, h.d, h.px, h.x, h.y)

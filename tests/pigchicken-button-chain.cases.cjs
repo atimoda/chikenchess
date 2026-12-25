@@ -157,7 +157,7 @@ test('beating a horde counts up, here and on the browsers that only see it', () 
   assert.deepEqual(far.progress(need), { done: 4, total: 4 }); assert.ok(far.done(need))
 })
 
-test('a note of the horde takes life from an adult and fills the music bar of a Filhote', () => {
+test('a note of the horde takes only music from an adult, never life, and fills the music bar of a Filhote', () => {
   const run = baby => {
     const c = createCombat(); let hurt = 0, fed = 0
     const box = { l: 360, r: 440, t: 850, b: 1000 }
@@ -165,8 +165,8 @@ test('a note of the horde takes life from an adult and fills the music bar of a 
     c.setBabies(baby ? [{ by: 'p1', box, fill: () => { fed++ } }] : [])
     c.spawnAliens(1000, 400, { l: 0, r: 900 }, undefined, undefined, { count: 1, pattern: 'row', shape: 'grid', move: 'still', height: 400, notes: 4 }, 900)
     for (let i = 0; i < 600; i++) { c.music.tick?.(1 / 60); step(c) }
-    return { hurt, fed }
+    return { hurt, fed, bar: c.groove('p1').bar }
   }
   const adult = run(false), kid = run(true)
-  assert.ok(adult.hurt > 0 && adult.fed === 0); assert.ok(kid.fed > 0 && kid.hurt === 0)
+  assert.ok(adult.hurt === 0 && adult.fed === 0 && adult.bar === 0); assert.ok(kid.fed > 0 && kid.hurt === 0)
 })

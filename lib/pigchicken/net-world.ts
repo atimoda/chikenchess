@@ -20,6 +20,8 @@ export type NetHit = {
   n?: { m: number; c: string; s: string; v: string; w: number }; st?: number
   // a lightning weapon's shock (lib/pigchicken/shock.ts): seconds, strength (0..1) and what it takes from the harmony bar
   sh?: [number, number, number]
+  // an alien's note went through this zombie: what it takes from the harmony bar (and nothing else happens)
+  un?: number
 }
 
 // a projectile someone fired: a bullet / note ('b'), an instant shot's tracer ('t'), a thrown item ('th')
@@ -229,6 +231,7 @@ export function cleanHit(h: unknown): NetHit | null {
     hit.st = num(o.st) ? Math.max(0, Math.min(10, o.st!)) : 0
   }
   if (Array.isArray(o.sh) && o.sh.length === 3 && o.sh.every(num)) hit.sh = [Math.max(0, Math.min(30, o.sh[0])), Math.max(0, Math.min(1, o.sh[1])), Math.max(0, Math.min(1000, o.sh[2]))]
+  if (num(o.un) && o.un! > 0) hit.un = Math.min(1000, o.un!)
   return Math.abs(hit.x) < LIMIT && Math.abs(hit.y) < LIMIT ? hit : null
 }
 

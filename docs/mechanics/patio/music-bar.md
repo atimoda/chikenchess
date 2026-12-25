@@ -13,7 +13,8 @@ Começa pela metade ao abrir o Pátio. Os valores são do painel Personagem, gru
 | Tocar um instrumento e a nota acertar um alien ou zumbi | +2% |
 | Ser acertado por uma nota (alien, horda, pássaro, música) ou mordido por um zumbi, e o golpe dos inimigos do templo | −15% |
 
-- **Em zero** a barra não desce mais: as notas de uma horda passam a tirar 8 de vida. Enquanto há barra, elas não tiram vida. A mordida do zumbi tira vida sempre.
+- **Em zero** a barra não desce mais, e as notas continuam sem tirar vida: o dano delas é só musical (desde 25/12). A mordida do zumbi tira vida sempre.
+- **Zumbis:** a nota do alien (ainda não rebatida) atravessa o zumbi e segue. Ela nunca o salva: cada nota tira dele, uma vez, metade da barra de harmonia que os players já encheram (`REBATE_HARMONY`), até zero, com faíscas esverdeadas. Só a nota rebatida ou a de um instrumento enche. Online, quem viu a nota passar avisa o dono do zumbi (`NetHit.un`).
 - A mordida e o golpe do templo só atingem o Player 1, como a vida.
 
 ## Cheia: Refrão

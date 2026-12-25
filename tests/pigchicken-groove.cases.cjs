@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const { loadTs } = require('./helpers/music.cjs')
 const G = loadTs('lib/pigchicken/groove.ts')
 const { createCombat } = loadTs('lib/pigchicken/combat.ts')
+const { cleanHit } = loadTs('lib/pigchicken/net-world.ts')
 
 const body = { x: 400, y: 1000, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }
 const input = { fire: false, firePressed: false, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }
@@ -50,11 +51,26 @@ function run(s, prepare = () => {}, each = () => {}) {
   return r
 }
 
-test('in the world: the notes that reach her empty the bar first, and only then take life', () => {
-  const lifeAt = new Map()
-  const r = run(12, undefined, r => { const b = Math.round(r.c.groove('p1').bar * 100); if (!lifeAt.has(b)) lifeAt.set(b, r.life) })
-  assert.deepEqual([...lifeAt], [[50, 0], [35, 0], [20, 0], [5, 0], [0, 0]])
-  assert.ok(r.life > 0)
+test('in the world: the notes that reach her empty the bar and, with none left, still take no life', () => {
+  const bars = new Set()
+  const r = run(12, undefined, r => bars.add(Math.round(r.c.groove('p1').bar * 100)))
+  assert.deepEqual([...bars], [50, 35, 20, 5, 0])
+  assert.ok(r.events.filter(e => e.kind === 'damage').length > 4); assert.equal(r.life, 0)
+})
+
+test("an alien's note never saves a zombie: it goes on to the player and takes the zombie's harmony, once each", () => {
+  let zombie, low = Infinity
+  const r = run(4, c => {
+    c.addTrainingZombie(450, 1080); zombie = c.targets.find(t => t.kind === 'zombie')
+    zombie.w = 200; zombie.h = 1080; zombie.maxHp = 100; zombie.harmony = 90
+  }, () => { zombie.x = 450; zombie.y = 1080; low = Math.min(low, zombie.harmony) })
+  assert.ok(low < 90 && low >= 0); assert.notEqual(zombie.state, 'converted')
+  assert.ok(r.events.some(e => e.kind === 'damage'), 'it still reaches the player')
+})
+
+test("online: what an alien's note takes from the owner's zombie travels alone", () => {
+  assert.deepEqual(cleanHit({ id: 3, d: 0, px: 0, x: 1, y: 2, un: 50 }), { id: 3, d: 0, px: 0, x: 1, y: 2, un: 50 })
+  assert.equal('un' in cleanHit({ id: 3, d: 0, px: 0, x: 1, y: 2, un: -5 }), false)
 })
 
 test('in the Refrão the notes that come near go back by themselves and none reaches her', () => {

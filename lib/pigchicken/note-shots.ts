@@ -44,6 +44,7 @@ export type NoteShot = {
   // how many times it bounced off "Rebate notas" surfaces
   chain?: Transform[]; voice?: VoiceId; bounces?: number
   by?: string // the player who rebated it
+  soured?: number[] // still the alien's: the zombies (their ids) it already went through, taking their harmony
   // a fused ball (lib/pigchicken/note-fuse.ts): the notes it keeps, in the order they came; the ball it swallowed
   // last (where it was from the centre, its radius and colour) and the way that one came in, for the jelly
   parts?: FusedNote[]; gulp?: { dx: number; dy: number; r: number; color: string }; squash?: number
