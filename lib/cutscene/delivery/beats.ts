@@ -9,7 +9,7 @@ export const LONG = { windows: 16 * BAR, ride: 10 * BAR, town: 6 * BAR, road: 10
 /** 1. The stable, the coop and the warm room, in one go along the front of the house. */
 export const WINDOWS = { hen: .3, first: .6, second: 1.05, clock: 1.5, pours: 2.7, full: 4.5, kernel: 5.35, growls: 6.05, puddle: 9.55, shakes: 10.15, bursts: 17.5, flash: 16.35, thunder: 16.7, rings: 17.3 } as const
 /** 2. Chi is the last one out; Ken gets in too; the engine starts at the third try. */
-export const RIDE = { flips: .5, lifts: 1.75, lands: 2.75, latch: 3.3, belt: 3.75, peeks: 1.5, dashes: 3.55, hops: 4.45, boards: 5.1, cab: 4.5 * BAR, tries: [5.75, 6.75, 7.7], catches: 7.95, lamp: 8.15, tucks: 6.15, leaves: 7.5 * BAR + .35, steps: 9.45, stops: 10.35 } as const
+export const RIDE = { flips: .5, lifts: 1.75, lands: 2.75, latch: 3.3, belt: 3.75, peeks: 1.5, dashes: 3.55, hops: 4.45, boards: 5.1, cab: 4.5 * BAR, tries: [5.75, 6.75, 7.7], catches: 7.95, lamp: 8.15, tucks: 6.15, leaves: 7.5 * BAR + .35, steps: 9.45, stops: 10.5, trots: 5 } as const
 /** 3. The yellow sign at the entrance of Dortmund: the tractor's lights find it, the tractor goes by. */
 export const TOWN = { lights: .55, passes: 1.75, crow: 1.55, dark: 2.6, flash: 5.05, thunder: 5.6 } as const
 /** 4. What Chi sees between the slats, and Chi seeing it: how many bars each shot lasts. The conductor turns his face at

@@ -4,7 +4,7 @@ import { chanceAt, clamp01, lerp, ramp, smooth, type Ctx } from '../../timeline'
 import { shape, type Light } from '../../drawing'
 import { acting, blinks } from '../../cast/rig'
 import { chi, type ChiPose } from '../../cast/chi'
-import { crowdOf, maestro, person, posing, shambling, sitting, upright, type Act } from '../../cast/people'
+import { between, crowdOf, eyesOf, maestro, person, posing, shambling, sitting, upright, type Act } from '../../cast/people'
 import { bars, beam, camera, down, drips, glow, held, lay, mirror, rain, rect, seen, shade, sheet, splashes, veil, vignette, type Sheet, type View } from '../../stagecraft'
 import { STRIP, type City } from '../city'
 import { ROAD as R } from '../beats'
@@ -55,8 +55,10 @@ function throughSlats(g: Ctx, t: number, x: number, art: { city: City; slats: Sl
   drips(g, t, [200, 470, 700, 980, 1290].map(dx => [dx, 96 + bump] as const), 260, { every: .7, strength: .9 })
   if (me) watching(g, t, me, light)
 }
-const bystander = (g: Ctx, t: number, seed: number, x: number, y: number, back: number, { hat, s = 1.2, flip = false, light }: { hat?: number; s?: number; flip?: boolean; light?: Light } = {}) => {
-  const act = (t: number): Act => ({ x, y, s, flip, pose: back > .5 ? upright(t + seed, { lean: 1 + chanceAt(seed) * 3, head: 4 + chanceAt(seed * 3) * 6 }) : shambling(t + seed) })
+/** Somebody of the city: with their `back` to the street they stand (1), and turning to it they are what they are (0). */
+const standing = (seed: number, x: number, y: number, s: number, back: number, flip = false) => (t: number): Act => ({ x, y, s, flip, pose: between(upright(t + seed, { lean: 1 + chanceAt(seed) * 3, head: 4 + chanceAt(seed * 3) * 6 }), shambling(t + seed), smooth(1 - back)) })
+const bystander = (g: Ctx, t: number, seed: number, x: number, y: number, back: number, { hat, s = 1.2, flip, light }: { hat?: number; s?: number; flip?: boolean; light?: Light } = {}) => {
+  const act = standing(seed, x, y, s, back, flip)
   shade(g, x, y + 3, 62, 9, .6); inLight(g, act(t), light ?? { veil: ['#111a3c', .36], key: ['#ffcf86', .3, -90], rim: ['#ffdca6', .7, 2.8] }, g => person(g, crowdOf(seed), t, act, undefined, { back, hat: crowdOf(seed).legs.type === 'bare' ? undefined : hat }))
 }
 
@@ -79,7 +81,7 @@ function people(g: Ctx, t: number, art: { city: City; slats: Slats }) {
       // the one who conducts: nearer, in the road, his back to us until he feels the tractor
       const conducting = (t: number): Act => ({ x: 2985, y: 66, s: 1.34, flip: false, pose: posing(t, [[R.turns - .1, upright(t, { lean: -3, head: -8 + Math.sin(beat) * 4, armF: { a: 122 + Math.sin(beat) * 26, b: -18 + Math.cos(beat) * 26 }, armB: { a: 104 - Math.sin(beat) * 16, b: -44 } })], [R.turns + .5, shambling(t, { lean: 5, head: 8 + Math.sin(t * 3) * 3, armF: { a: 96 + Math.sin(beat) * 8, b: 10 }, armB: { a: 70, b: 14 } }), .55]]) })
       shade(g, 2985, 70, 80, 12, .7); inLight(g, conducting(t), { veil: ['#111a3c', .3 - .16 * turn], key: ['#ffcf86', .3, -90], rim: ['#ffe2b0', .9, 3.2] }, g => person(g, maestro(), t, conducting, undefined, { back: 1 - turn, baton: 14 }))
-      if (turn > .8) glow(g, 2985 + 22, 66 - 262, 60, '#ffe98a', .35 * turn)
+      if (turn > .8) for (const [ex, ey] of eyesOf(maestro(), conducting(t))) glow(g, ex, ey, 34, '#ffe98a', .5 * turn)
     },
   }, t => acting<ChiPose>(t, [[R.cuts[2], { x: 1536, y: 1172, s: 3.3, flip: true, neck: [2, 0], head: -2 }], [5.6, { x: 1528, y: 1168, s: 3.3, flip: true, neck: [10, 2], head: 4 }, .5], [R.turns + .1, { x: 1520, y: 1166, s: 3.3, flip: true, neck: [16, 6], head: 12, tilt: 14 }, .5], [R.turns + .62, { x: 1560, y: 1172, s: 3.3, flip: true, neck: [-16, -8], head: -10, puff: 1 }, .12]]))
 }
@@ -87,7 +89,7 @@ function all(g: Ctx, t: number, art: { city: City; slats: Slats }) {
   const u = t - R.cuts[5], x = FROM.all + u * 210, dark = t > R.out ? (Math.sin(t * 90) > .1 ? 1 : .6) : 0, row = [[21, 3330, 28], [6, 3412, 40], [13, 3500, 30], [9, 3586, 44], [3, 3668, 30], [26, 3752, 42], [0, 3838, 28], [19, 3922, 40], [4, 4010, 30]] as const
   throughSlats(g, t, x, art, {
     pillars: [], dark, people: g => {
-      for (const [i, [seed, px, py]] of row.entries()) { const at = R.all + i * .035, turn = smooth((t - at) / .22); bystander(g, t, seed, px, py, 1 - turn, { hat: i % 2 ? undefined : 3, s: 1.22, light: { veil: ['#0d1534', .42 + .24 * dark], key: ['#9fd08a', .16 * turn, -90], rim: ['#ffdca6', .7 * (1 - dark), 2.8] } }); if (turn > .6) for (const ex of [3, 25]) glow(g, px + ex, py - 264, 26, '#fff08a', .5 * turn + .4 * dark) }
+      for (const [i, [seed, px, py]] of row.entries()) { const at = R.all + i * .035, turn = smooth((t - at) / .22); bystander(g, t, seed, px, py, 1 - turn, { hat: i % 2 ? undefined : 3, s: 1.22, light: { veil: ['#0d1534', .42 + .24 * dark], key: ['#9fd08a', .16 * turn, -90], rim: ['#ffdca6', .7 * (1 - dark), 2.8] } }); if (turn > .6) for (const [ex, ey] of eyesOf(crowdOf(seed), standing(seed, px, py, 1.22, 1 - turn)(t))) glow(g, ex, ey, 26, '#fff08a', .5 * turn + .4 * dark) }
     },
   })
 }

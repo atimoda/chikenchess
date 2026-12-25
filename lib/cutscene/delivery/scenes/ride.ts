@@ -63,11 +63,11 @@ const sneaking = (t: number): KenPose => {
 }
 const pigStays = (t: number): PigPose => {
   // he comes out of the stable with the blanket on, bowl in hand, and stops where the rain begins
-  const at = { s: 1.04, cape: 1, hold: 'bowl' as const, near: [4, 0] as const, far: [14, 4] as const, ears: .5, brow: -.8, smile: -.5, look: [.95, -.1] as const }, go = clamp01((t - R.steps) / (R.stops - R.steps)), step = go * 1.5
-  const x = lerp(278, 366, go), rests = go >= 1
-  return acting<PigPose>(t, [[0, { ...at, x, y: 74 }], [R.stops, { ...at, x, y: 74, feet: go > 0 && !rests ? [[Math.sin(step * 6.28) * 22, -Math.max(0, Math.cos(step * 6.28)) * 12, 0], [-Math.sin(step * 6.28) * 22, -Math.max(0, -Math.cos(step * 6.28)) * 12, 0]] : undefined, lean: rests ? 0 : 3, look: [1, -.1], lift: .5 }], [R.stops + .7, { ...at, x, y: 74, lean: -2, head: 5, look: [.95, .1], lid: .28, brow: -1, smile: -.9, ears: 1, near: [2, 12], far: [10, 14] }, .6]])
+  const at = { s: 1.04, cape: 1, hold: 'bowl' as const, near: [4, 0] as const, far: [14, 4] as const, ears: .5, brow: -.8, smile: -.5, look: [.95, -.1] as const }, go = clamp01((t - R.steps) / (R.stops - R.steps)), step = go * R.trots / 2
+  const x = lerp(278, 470, go), rests = go >= 1
+  return acting<PigPose>(t, [[0, { ...at, x, y: 74 }], [R.stops, { ...at, x, y: 74, feet: go > 0 && !rests ? [[Math.sin(step * 6.28) * 22, -Math.max(0, Math.cos(step * 6.28)) * 12, 0], [-Math.sin(step * 6.28) * 22, -Math.max(0, -Math.cos(step * 6.28)) * 12, 0]] : undefined, lean: rests ? 0 : 3, look: [1, -.1], lift: .5 }], [R.stops + .65, { ...at, x, y: 74, lean: -2, head: 5, look: [.95, .1], lid: .28, brow: -1, smile: -.9, ears: 1, near: [2, 12], far: [10, 14] }, .6]])
 }
-const view = (t: number): View => t < R.cab ? shots(t, [[1, { x: 800, y: -262, zoom: .915 }], [R.latch, { x: 780, y: -262, zoom: .93 }, 2], [R.cab, { x: 930, y: -262, zoom: .92 }, 1.5]]) : shots(t, [[R.cab, { x: 900, y: -262, zoom: .9 }], [9.6, { x: 880, y: -262, zoom: .915 }, 1], [LONG.ride - .1, { x: 440, y: -132, zoom: 1.62 }, 1.75]])
+const view = (t: number): View => t < R.cab ? shots(t, [[1, { x: 800, y: -262, zoom: .915 }], [R.latch, { x: 780, y: -262, zoom: .93 }, 2], [R.cab, { x: 930, y: -262, zoom: .92 }, 1.5]]) : shots(t, [[R.cab, { x: 900, y: -262, zoom: .9 }], [9.6, { x: 880, y: -262, zoom: .915 }, 1], [LONG.ride - .1, { x: 530, y: -132, zoom: 1.62 }, 1.75]])
 const HENS: readonly (readonly [x: number, kind: Kind, flip: boolean])[] = [[208, 0, true], [296, 1, false], [386, 2, true]]
 const BADGE: Wearing = { belt: true, badge: true }
 

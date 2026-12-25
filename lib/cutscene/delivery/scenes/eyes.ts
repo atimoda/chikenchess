@@ -5,7 +5,7 @@ import type { Light } from '../../drawing'
 import { acting, back, blinks, drop, shaken } from '../../cast/rig'
 import { chi, type ChiPose } from '../../cast/chi'
 import { ken, type KenPose } from '../../cast/ken'
-import { crowdOf, dragging, person, shambling, type Act } from '../../cast/people'
+import { crowdOf, dragging, eyesOf, person, shambling, type Act } from '../../cast/people'
 import { bars, beam, camera, drips, glow, held, lay, rain, rect, shade, shots, through, vignette } from '../../stagecraft'
 import { EXIT, POSTS, door, spot, tall, type Cabin } from '../cab'
 import { EYES as E, LONG } from '../beats'
@@ -27,8 +27,8 @@ function behind(g: Ctx, t: number, art: Cabin, nearer: (z: number) => number) {
   for (const [i, [look, x, z0, lamp]] of WHO.entries()) {
     if (!on[lamp]) continue
     const z = Math.max(4.1, z0 - nearer(z0)), [px, py] = spot(x + Math.sin(t * 1.1 + i) * .08, 0, z), s = tall(z), act = (t: number): Act => ({ x: px, y: py, s, flip: i % 2 > 0, pose: nearer(z0) > 0 ? dragging(t * .8 + i * .37) : shambling(t + i) })
-    g.save(); g.globalAlpha = on[lamp]; shade(g, px, py, 60 * s, 9 * s, .7); inLight(g, act(t), { veil: ['#0a1130', .72 - .1 * (z < 12 ? 1 : 0)], key: ['#ffcf86', .34, -90], rim: ['#ffe0a8', .95, Math.max(1, 4.4 * s)] }, g => person(g, crowdOf(look), t, act, undefined, { hat: lamp === 3 || i % 3 === 0 ? 3 - i % 5 : undefined }))
-    for (const ex of [-3, 17]) glow(g, px + (i % 2 ? -ex : ex) * s, py - 206 * s, 22 * s, '#fff29a', .8); g.restore()
+    g.save(); g.globalAlpha = on[lamp]; shade(g, px, py, 60 * s, 9 * s, .7); inLight(g, act(t), { veil: ['#0a1130', .72 - .1 * (z < 12 ? 1 : 0)], key: ['#ffcf86', .34, -90], rim: ['#ffe0a8', .95, Math.max(1, 4.4 * s)] }, g => person(g, crowdOf(look), t, act, undefined, { hat: crowdOf(look).legs.type !== 'bare' && (lamp === 3 || i % 2 === 0) ? 3 - i % 5 : undefined }))
+    for (const [ex, ey] of eyesOf(crowdOf(look), act(t))) glow(g, ex, ey, 24 * s, '#fff29a', .8); g.restore()
   }
 }
 

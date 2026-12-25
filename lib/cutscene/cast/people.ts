@@ -6,6 +6,7 @@ import { hordeZombie } from '@/lib/chicken/humanoid-horde'
 import { ITEM_SVG } from '@/lib/pigchicken/art'
 import type { Ctx } from '../timeline'
 import { drawing, paint, plain, type Drawing, type Point, type Tone } from '../drawing'
+import { headBehind, torsoBehind } from './behind'
 import { stand, type Placing } from './rig'
 
 const RAD = Math.PI / 180
@@ -53,7 +54,6 @@ const topHat = () => drawn('<path d="M-25 -2L-22 -48Q0 -54 24 -48L25 -2z" fill="
 /** The hen on the sign, as a badge: `r` wide. */
 export const henBadge = (r: number, ground = '#f6ecd2', hen = '#b3271b') => `<circle r="${r}" fill="${ground}"/><g transform="scale(${r / 20})"><path d="M-13 3C-14 -5 -9 -9 -4 -6C0 -4 2 -8 3 -12C4 -16 10 -17 12 -13L16 -11L12 -9C12 -2 11 6 3 9C-6 11 -12 9 -13 3Z" fill="${hen}"/><path d="M3 -14C2 -19 6 -19 6 -16C7 -20 11 -19 10 -15Z" fill="${hen}"/><path d="M-3 9V14M2 9V14" stroke="${hen}" stroke-width="2"/></g>`
 
-const light = (color: string) => { const n = color[0] === '#' ? parseInt(color.length < 7 ? [...color.slice(1)].map(c => c + c).join('') : color.slice(1), 16) : 0; return (n >> 16) + (n >> 8 & 255) + (n & 255) > 520 }
 export function person(g: Ctx, v: HumanSpec, t: number, act: (t: number) => Act, tone: Tone = plain, wearing: Wearing = {}) {
   const p = act(t), J = H.humanSolve(H.HUMAN_SKEL[v.skel], p.pose)
   stand(g, p, () => {
@@ -64,16 +64,26 @@ export function person(g: Ctx, v: HumanSpec, t: number, act: (t: number) => Act,
       else {
         const m = PLACE.exec(d.transform); if (!m) continue
         const at = (more: () => void) => { g.save(); g.translate(Number(m[1]), Number(m[2])); g.rotate(Number(m[3] ?? 0) * RAD); if (m[4]) g.scale(Number(m[4]), Number(m[4])); more(); g.restore() }
-        // (from behind a coat has no shirt front)
-        at(() => paint(g, piece.art, (wearing.back ?? 0) > .5 && piece.key === 'torso' ? color => tone(light(color) ? v.top.color : color) : tone))
+        const turned = wearing.back ?? 0, away = turned > .5
+        if (away && piece.key === 'head') at(() => {
+          // the hair narrows to one side as the head begins to turn; the face comes in from the other
+          if (turned < 1) paint(g, piece.art, tone)
+          g.translate(-1, 0); g.scale(1 - (1 - turned) * .8, 1); g.translate(1, 0); paint(g, drawn(headBehind(v)), tone)
+        })
+        else if (away && piece.key === 'torso') at(() => {
+          const { held, past } = torsoBehind(v), cloth = piece.art[0], stole = v.legs.type === 'bare' && !held
+          if (stole) paint(g, piece.art, tone); else { paint(g, [cloth], tone); g.save(); g.clip(cloth.path); paint(g, drawn(held), tone); g.restore() }
+          paint(g, drawn(past), tone)
+        })
+        else at(() => paint(g, piece.art, tone))
         if (piece.key === 'torso') {
           if (wearing.badge) at(() => { g.translate(-4, -42); paint(g, drawn(henBadge(11)), tone) })
           if (wearing.belt) at(() => { g.translate(-19, 3); g.rotate(1.45); g.scale(.62, .62); paint(g, drawn(ITEM_SVG.pistol ?? ''), tone) })
           wearing.under?.(g, J)
         }
-        if (piece.key === 'head' && wearing.back) {
+        if (piece.key === 'head' && turned && !away) {
           // the hair goes round the head as it turns
-          const [hx, hy] = J.head; g.save(); g.translate(hx, hy); g.rotate(J.headDeg * RAD); g.beginPath(); g.arc(0, 0, 34.5, 0, Math.PI * 2); g.clip(); g.fillStyle = tone(v.hair.color); g.beginPath(); g.ellipse((wearing.back - 1) * 66, -4, 37, 37, 0, 0, Math.PI * 2); g.fill(); g.restore()
+          const [hx, hy] = J.head; g.save(); g.translate(hx, hy); g.rotate(J.headDeg * RAD); g.beginPath(); g.arc(0, 0, 34.5, 0, Math.PI * 2); g.clip(); g.fillStyle = tone(v.hair.color); g.beginPath(); g.ellipse((turned - 1) * 66, -4, 37, 37, 0, 0, Math.PI * 2); g.fill(); g.restore()
         }
         if (piece.key === 'head' && wearing.hat !== undefined) { g.save(); g.translate(J.head[0], J.head[1]); g.rotate(J.headDeg * RAD); g.translate(2, -27); g.rotate(wearing.hat * RAD); paint(g, topHat(), tone); g.restore() }
       }
@@ -81,6 +91,11 @@ export function person(g: Ctx, v: HumanSpec, t: number, act: (t: number) => Act,
     if (wearing.baton !== undefined) { const [x, y] = J.wristF, a = Math.atan2(y - J.elbowF[1], x - J.elbowF[0]) + wearing.baton * RAD; g.strokeStyle = tone('#fff5dc'); g.lineWidth = 3.6; g.beginPath(); g.moveTo(x - Math.cos(a) * 6, y - Math.sin(a) * 6); g.lineTo(x + Math.cos(a) * 58, y + Math.sin(a) * 58); g.stroke() }
     wearing.hand?.(g, J)
   })
+}
+/** Where the two eyes of somebody are on the stage. */
+export function eyesOf(v: HumanSpec, { x, y, s = 1, flip, pose }: Act): Point[] {
+  const { headR } = H.HUMAN_SKEL[v.skel], { head, headDeg } = H.humanSolve(H.HUMAN_SKEL[v.skel], pose), c = Math.cos(headDeg * RAD), n = Math.sin(headDeg * RAD)
+  return [[.18, -.05], [.68, -.05]].map(([ex, ey]) => [x + (flip ? -s : s) * (head[0] + (ex * c - ey * n) * headR), y + s * (head[1] + (ex * n + ey * c) * headR)])
 }
 export const topHatAlone = (g: Ctx, tone: Tone = plain) => paint(g, topHat(), tone)
 /** The straw hat alone, its brim at 0, 0. */
@@ -96,6 +111,8 @@ export const dragging = (p: number, more: Partial<HumanPose> = {}): HumanPose =>
 export const stride = (gait: 'walk' | 'zombie', s: number) => H.humanGaitDistance(gait, H.HUMAN_SKEL.adult) * s
 export const sitting = (t: number, more: Partial<HumanPose> = {}): HumanPose => ({ ...H.humanSit({ skel: 'adult' }, t), ...more })
 export const airborne = (more: Partial<HumanPose> = {}): HumanPose => ({ rootLift: 0, hipDx: 0, hipDrop: 0, lean: -20, head: -22, footF: foot(38, 30, -30), footB: foot(-34, 22, 20), armF: { a: 128, b: 22 }, armB: { a: -70, b: -20 }, ...more })
+/** Between two poses: `k` of the way. */
+export const between = H.humanBlend
 /** From pose to pose, each reached at its second (`take`: how long the way there lasts). */
 export function posing(t: number, list: readonly (readonly [at: number, pose: HumanPose, take?: number])[]): HumanPose {
   let now = list[0][1]
