@@ -29,7 +29,7 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
   return (
     <>
       {STANCES.map(s => {
-        const rule = item.stances[s], changed = !same(s), notes = rule.set.find(e => e.key === "pellets")?.value ?? item.pellets, free = STANCE_PARAMS.filter(k => (!isIntervalKey(k) || notes >= intervalNotes(k)) && (k !== "noteFan" || notes > 1) && !rule.set.some(e => e.key === k) && (!isSynthKey(k) || synth) && (k !== "tuning" || guitar))
+        const rule = item.stances[s], changed = !same(s), notes = rule.set.find(e => e.key === "pellets")?.value ?? item.pellets, free = STANCE_PARAMS.filter(k => k !== "damage" && (!isIntervalKey(k) || notes >= intervalNotes(k)) && (k !== "noteFan" || notes > 1) && !rule.set.some(e => e.key === k) && (!isSynthKey(k) || synth) && (k !== "tuning" || guitar))
         return (
           <div key={s} className="grid gap-1">
             <div className="flex items-center justify-between gap-2">
@@ -50,7 +50,8 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
                 </select>
               </span>
             </div>
-            {rule.set.map(({ key: k, value: v }) => {
+            {/* (a note's force is the Pátio's, the same in every stance: lib/pigchicken/note-force.ts) */}
+            {rule.set.filter(e => e.key !== "damage").map(({ key: k, value: v }) => {
               const m = stanceParamMeta(k)
               return (
                 <div key={k} className="flex items-center gap-1 pl-3">

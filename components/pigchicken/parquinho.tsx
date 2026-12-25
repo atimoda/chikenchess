@@ -45,6 +45,7 @@ import { botRideDelay, botStep, createBotBrain, type BotActions, type BotBrain }
 import { botParams } from "@/lib/chicken/bot-params"
 import { botFoe, botItemKind, botWants, floorUnder, roofOver, shotBlocked } from "@/lib/pigchicken/bot-sense"
 import type { NetSpawn } from "@/lib/pigchicken/net-world"
+import { NOTE_FORCES, type NoteForces } from "@/lib/pigchicken/note-force"
 import { NOTE_LOAD } from "@/lib/pigchicken/note-fuse"
 import { GROUP_SWITCHES, INVENTORY_MAX, groupSwitchStep, inventorySlotFromCode, newGroupSwitchRepeat, newQuickSwitchRepeat, quickSwitchStep, wheelSliceAt, wrapSlot, type GroupSwitchRepeat, type ItemGroup, type QuickSwitchRepeat } from "@/lib/pigchicken/inventory"
 import { announceHeldItem, announcePlayerClass, bowArm, VIOLIN_BOW_X, classItem, pointClassOf, curvePower, loadItems, nextArp, saveItems, subscribeItems, type ItemId } from "@/lib/pigchicken/items"
@@ -367,7 +368,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
 // devices: the input devices of the player she belongs to (null: all of them); without the mouse she ignores it
 // and the aim sticks come from that player's own gamepad. extras: the other local players' chickens, which move
 // with the same camera (no items yet).
-export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, netPlayers: remotePlayers, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, ghostCatalog, ghostSession = null, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, noteLoad = NOTE_LOAD.default, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitViews, splitPlayers, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, palette, patioEditing = false, onMatchMove }: { palette?: PaletteParams; patioEditing?: boolean; splitViews?: SplitViews; splitPlayers?: string[]; onSplit?: (viewers: string[]) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; netPlayers?: React.RefObject<ReadonlyMap<string, NetPlayerMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; ghostCatalog?: GhostCatalog; ghostSession?: GhostSession | null; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; noteLoad?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
+export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, edgePad = groundHeight, lifted = false, spawnX, fgRef, devices = null, extras, bots, chicks, netChicks, netPlayers: remotePlayers, colors, names, looks, avatars, elements = DEFAULT_ELEMENTS, ghostCatalog, ghostSession = null, worldTop = WORLD_TOP, trainingSpawns, equipRequest, inventoryLimit = INVENTORY_MAX, noteLoad = NOTE_LOAD.default, noteForces = NOTE_FORCES, sceneZones, sceneEdges, sceneMusic = true, scaleFan = 0, scaleFanSize = 0.3, scaleFanFade = 0.5, scaleFanLines = 1, scaleKeep = false, hitboxes = false, stageDebug = false, splitViews, splitPlayers, onSplit, patioKey = null, zoomRange, itemGlow, piksRewards, pvp = false, palette, patioEditing = false, onMatchMove }: { palette?: PaletteParams; patioEditing?: boolean; splitViews?: SplitViews; splitPlayers?: string[]; onSplit?: (viewers: string[]) => void; piksRewards?: PatioPiks; onMatchMove?: (local: string, team: ElementTeam | "any") => void; engine: ChickenEngine | null; settings: ParquinhoSettings; worldRef: React.RefObject<HTMLDivElement | null>; groundHeight?: number; edgePad?: number; lifted?: boolean; spawnX?: number; fgRef?: React.RefObject<HTMLDivElement | null>; devices?: InputDeviceId[] | null; extras?: React.RefObject<Map<string, ChickenEngine>>; bots?: Record<string, { mode: BotMode; level: number }>; chicks?: React.RefObject<Map<string, ChickenEngine>>; netChicks?: React.RefObject<Map<string, NetChickMirror>>; netPlayers?: React.RefObject<ReadonlyMap<string, NetPlayerMirror>>; colors?: Record<string, string>; names?: Record<string, string>; looks?: Record<string, Record<string, string> | null>; avatars?: React.RefObject<Map<string, HTMLElement>>; elements?: LayoutElement[]; ghostCatalog?: GhostCatalog; ghostSession?: GhostSession | null; worldTop?: number; trainingSpawns?: React.RefObject<TrainingSpawnRequest[]>; equipRequest?: React.RefObject<ItemId | null>; inventoryLimit?: number; noteLoad?: number; noteForces?: NoteForces; sceneZones?: SceneZones; sceneEdges?: SceneEdges; sceneMusic?: boolean; scaleFan?: number; scaleFanSize?: number; scaleFanFade?: number; scaleFanLines?: number; scaleKeep?: boolean; hitboxes?: boolean; stageDebug?: boolean; patioKey?: string | null; zoomRange?: PatioZoom; itemGlow?: ItemGlow; pvp?: boolean }) {
   const t = useT()
   // the Pátio's layout: the game's things (dummies, racks, buttons) and the boxes the shots meet follow it live
   const elementsRef = useRef(elements)
@@ -500,6 +501,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   inventoryLimitRef.current = inventoryLimit
   const noteLoadRef = useRef(noteLoad)
   noteLoadRef.current = noteLoad
+  const noteForcesRef = useRef(noteForces)
+  noteForcesRef.current = noteForces
   // the bar's size follows the window (its slots shrink to fit): lay the invisible slots out again on a resize
   const [, setViewportW] = useState(0)
   useEffect(() => {
@@ -1650,6 +1653,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // pointed at equips it and closes the wheel too
       combat.setInventoryLimit(inventoryLimitRef.current)
       combat.setNoteLoad(noteLoadRef.current)
+      combat.setNoteForces(noteForcesRef.current)
       combat.setEnemyPiks(piksRef.current)
       const slots = combat.inventory, nSlots = slots.length
       const slotsKey = `${combat.inventoryGroups.join("")}:${combat.current}:${slots.some(Boolean) ? 1 : 0}`
@@ -2721,7 +2725,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       setWeaponVolume(mixGain("weapons"))
       combat.sounds.splice(0).forEach(e => playWeaponSound(e.kind, e.item))
       // the live Golpe desenhado's air (and a blade of light's hum) while the drag is held
-      { const ls = combat.liveSweep; setLiveSweep(ls ? ls.level : null, !!ls?.glow) }
+      { const ls = combat.liveSweep; setLiveSweep(ls ? ls.level : null, !!ls?.glow, ls?.gain) }
       // Recarregar with an instrument in the wing: its arpeggiator's next option, saved like a click on its glyph
       const turned = combat.arpTurns.splice(0)
       if (turned.length) { const all = loadItems(); for (const id of turned) all[id].arp = nextArp(all[id].arp); saveItems(all) }

@@ -110,7 +110,7 @@ test('a Sentinela sings a note of the chord to the nearest enemy it reaches: its
   const f = free(c)
   assert.equal(f.act.help, 'sing')
   holdSoul(f, 150, -100); step(c, her)
-  assert.equal(near.harmony, A.SOUL_ACT.sing.amount * f.act.power, 'the one it reaches')
+  assert.equal(near.harmony, 33 * f.act.power, 'the one it reaches')
   assert.equal(far.harmony ?? 0, 0)
   assert.equal(notes.filter(n => n.voice === L.entryBird(L.entryOf(f.soul)).voice).length, 1, 'in the voice of the real bird it takes after')
   assert.ok(c.texts.some(t => Math.abs(t.x - 150) < 1), 'the note shows over the soul')
@@ -119,16 +119,16 @@ test('a Sentinela sings a note of the chord to the nearest enemy it reaches: its
   // the player's own note is what the bird remembers
   near.soul = { shot: 'keys', note: 'leading' }
   f.clock.in = 0.001; holdSoul(f, 150, -100); step(c, her)
-  assert.equal(near.harmony, 2 * A.SOUL_ACT.sing.amount * f.act.power)
+  assert.equal(near.harmony, 2 * 33 * f.act.power)
   assert.deepEqual(near.soul, { shot: 'keys', note: 'leading' })
   // nothing within its reach: it stays ready and sings as soon as something comes
   near.x = 5000; f.clock.in = 0.001
   run(c, her, 1, () => holdSoul(f, 150, -100))
   assert.equal(f.clock.ready, true)
   near.x = 200; near.home = 200; holdSoul(f, 150, -100); step(c, her)
-  assert.equal(near.harmony, 3 * A.SOUL_ACT.sing.amount * f.act.power)
+  assert.equal(near.harmony, 3 * 33 * f.act.power)
   // full harmony by its notes: the alien becomes a bird like any other
-  near.harmony = near.maxHp - 1; f.clock.in = 0.001; holdSoul(f, 150, -100); step(c, her)
+  near.harmony = 99; f.clock.in = 0.001; holdSoul(f, 150, -100); step(c, her)
   assert.equal(c.critters.filter(k => k.kind === 'bird').length, 1)
 })
 
@@ -146,7 +146,7 @@ test('a Ritmada sings on the beat, and its note counts more', () => {
     else assert.equal(Math.floor(c.music.beat), i === 0 ? Math.floor(c.music.beat) : was, 'no note between two beats')
   }
   assert.ok(sangAt && sangAt.now === sangAt.was + 1, 'the frame the beat came')
-  assert.ok(Math.abs(t.harmony - A.SOUL_ACT.sing.amount * f.act.power * A.SOUL_ACT.sing.beat) < 1e-9)
+  assert.ok(Math.abs(t.harmony - 33 * f.act.power * A.SOUL_ACT.sing.beat) < 1e-9)
 })
 
 test('a Preguiçosa fetches an item she does not carry and lets it go over her', () => {

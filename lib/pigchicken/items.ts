@@ -2,6 +2,7 @@ import { msg } from '../i18n'
 // PigChicKen items: weapons and instruments share one sheet of numbers. An instrument is its weapon family's
 // sheet with a music block: the projectile is a note, and notes convert (fill the harmony bar) instead of
 // destroying. The Parquinho's item popup edits these sheets; they are saved in this browser for now.
+import { isRebateKind, type RebateKind } from './note-force'
 import { COMBO_WINDOW, cleanCombo, comboBlow, isDrawnMode, isSwingKind, swingCombo, type BlowKind, type ComboStep, type DrawnMode } from './swing'
 import type { PitchSet } from './music'
 import { cleanScales, type InstrumentScaleId } from './instrument-scales'
@@ -26,7 +27,7 @@ export const PATH_SHOWS: { value: PathShow; label: string }[] = [
 ]
 export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punchBlow' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
   | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'trombone' | 'basstrombone' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'harpejji' | 'handsynth' | 'pedalharp' | 'drumkit' | 'grandpiano'
-  | 'maryjane' | 'cok' | 'passagua' | 'lightstaff' | 'epee' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
+  | 'maryjane' | 'cok' | 'passagua' | 'lightstaff' | 'epee' | 'baton' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
   | 'goldkey' | 'minebomb' | 'hook' | 'chesskey' | 'piks' | 'goldegg'
 // how an instrument walks through the notes shot after shot (off: the aim alone picks the note)
@@ -163,6 +164,7 @@ export type ItemDef = {
   rebateSnapForce: number
   rebateSpeed: number
   rebateTok: boolean
+  rebateAs: RebateKind // what the note becomes: a nota de ataque, or the nota de defesa it was, only turned round
   // Throw: per-item launch strength, charge time and impact damage
   throwDamage: number
   throwMin: number // px/s with no charge (a tap)
@@ -181,7 +183,7 @@ export type ItemDef = {
   aimAssist: number // %: a shot turns toward the enemy in the scale's cell the aim is on (lib/pigchicken/aim-assist.ts); 0 = off
   quantize: boolean // pull the sound to the next sixteenth (at most quantWindow)
   quantWindow: number // ms
-  beatBonus: number // harmony multiplier for a shot on the beat
+  beatBonus: number // over 1, a shot on the beat is told so (the notes' force is the Pátio's: note-force.ts)
   // a bow (violin; set by the code, not saved): the Slide plays the held note with it (the wing holds the bow, the
   // magazine is seconds of bow) and every other mode of the arpeggiator plucks (pizzicato)
   beam: boolean
@@ -422,6 +424,9 @@ export type ItemDef = {
   // lunges: the body goes at up to `lungeSpeed` px/s where she aims (× `flecheMult` running). A thrust that touches
   // with the point, from far, does `tipBonus` × its damage
   fencing: boolean
+  // the Batuta (lib/pigchicken/baton.ts): held, it points where she aims, and any nota de defesa that touches it goes off
+  // that way as a nota de ataque, with the alien's own sound. Its movement is almost silent
+  conducts: boolean
   tipBonus: number
   parryTime: number
   parryArc: number
@@ -478,7 +483,7 @@ const NO_MUSIC = {
   returnThrow: false, returnDamage: 30, returnRange: 700, returnMin: 0.5, returnSpeed: 1300, returnCharge: 0.8, returnPush: 500, returnCurveMin: 0, returnCurveMax: 0,
   returnCount: 1, deck: false, deckLeash: 700, deckBig: 2, deckTouch: 26, deckGap: 0.2,
   grapple: false, hookRange: 900, hookSpeed: 2400, hookCharge: 0.6, hookPull: 1500, hookPullMin: 0.6, hookDamage: 8, hookTime: 1.5,
-  fencing: false, tipBonus: 1.5, parryTime: 0.22, parryArc: 110, riposteTime: 0.8, riposteBonus: 1.6, guardSpeed: 0.65, lungeSpeed: 620, flecheMult: 1.5,
+  conducts: false, rebateAs: 'defense' as RebateKind, fencing: false, tipBonus: 1.5, parryTime: 0.22, parryArc: 110, riposteTime: 0.8, riposteBonus: 1.6, guardSpeed: 0.65, lungeSpeed: 620, flecheMult: 1.5,
 }
 
 // a rebate chain from [kind, mode, n?] steps (always happening)
@@ -645,6 +650,19 @@ const EPEE: ItemDef = {
   heavyTrailWidth: 14, heavyTrailWisps: 2, heavyTrailTime: 0.26,
   rebateChain: chain(['dynamics', 'staccato']), rebateSnap: 20, rebateSnapForce: 0.55, rebateSpeed: 1.5, rebateTok: false,
   fencing: true,
+}
+
+// Batuta: a conductor's baton (lib/pigchicken/baton.ts), a magic wand for notes: what touches it is sent where she aims.
+// Its blows answer at once like the Bastão Jedi's and beat a waltz's three (down, across, up, the last one the widest);
+// it weighs nothing and hurts little
+const BATON: ItemDef = {
+  ...LIGHTSTAFF, id: 'baton', name: msg("Batuta"), family: msg("Esportivos"), glow: undefined, weight: 1,
+  length: 58, meleeDamage: 6, meleeRange: 66, combo: [{ ...comboBlow('down', 120), time: 0.9 }, { ...comboBlow('flat', 130), time: 0.9 }, { ...comboBlow('up', 200), time: 1.2, reach: 1.1 }], meleeTime: 0.13, meleePush: 90, throwDamage: 6,
+  trailWidth: 7, trailColor: '#fff3cf', trailWisps: 1, trailTime: 0.22, trailOpacity: 0.7,
+  gripX: 0, staffX: 34, staffY: 6, staffAngle: 0, windX: 6, windY: -34, windAngle: -70,
+  heavyDamage: 10, heavyRange: 74, heavyArc: 200, heavyTime: 0.3, heavyPush: 140, heavyTrailWidth: 12, heavyTrailWisps: 2,
+  rebateChain: [], rebateSnap: 20, rebateSnapForce: 0.5, rebateSpeed: 1.6,
+  conducts: true,
 }
 
 // Passaguá: a light bird net. It sweeps like any staff and catches living and undead birds and souls; with damage
@@ -1210,7 +1228,7 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
-  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, bat: BAT, lightstaff: LIGHTSTAFF, epee: EPEE, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
+  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, bat: BAT, lightstaff: LIGHTSTAFF, epee: EPEE, baton: BATON, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
   flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, trombone: TROMBONE, basstrombone: BASSTROMBONE, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, didgeridoo: DIDGERIDOO, harpejji: HARPEJJI, handsynth: HANDSYNTH, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
@@ -1225,6 +1243,8 @@ const FLICK_WEIGHT: Partial<Record<ItemId, number>> = {
 }
 Object.values(CODE_ITEMS).forEach(d => { d.drawnWeight = FLICK_WEIGHT[d.id] ?? 1 })
 // (each item its own table: the ones that take the general rule would share one object otherwise)
+// (the instruments and the Batuta make a nota de ataque of what they rebate)
+Object.values(CODE_ITEMS).forEach(d => { d.rebateAs = d.instrument || d.conducts ? 'attack' : 'defense' })
 Object.values(CODE_ITEMS).forEach(d => { d.stances = structuredClone(d.stances) })
 export const WEAPON_IDS: ItemId[] = ['pistol', 'smg', 'rifle', 'pump', 'sniper', 'launcher', 'grenade', 'bow']
 export const INSTRUMENT_IDS: ItemId[] = ['flute', 'sax', 'trumpet', 'guitar', 'violin', 'keys', 'tambourine', 'harp', 'hangdrum', 'tripleflute', 'marimbula', 'horn', 'balalaika', 'iberian', 'elgar', 'cimbasso', 'trombone', 'basstrombone', 'vuvuzela', 'bassoon', 'oboe', 'clarinet', 'harmonica', 'didgeridoo', 'harpejji', 'handsynth']
@@ -1236,7 +1256,7 @@ export const INSTRUMENT_WEAPON: Partial<Record<ItemId, ItemId>> = {
 export const CONSUMABLE_LIMITS: Partial<Record<ItemId, number>> = { maryjane: 13, cok: 3, key: 9, goldkey: 9, minebomb: 10, chesskey: 9 }
 export const CONSUMABLE_IDS: ItemId[] = ['maryjane', 'cok']
 // sports tools are held in the wing and used with Golpe / Atirar; both are melee-only for input routing.
-export const SPORTS_IDS: ItemId[] = ['bat', 'lightstaff', 'epee', 'passagua', 'boomerang', 'hook']
+export const SPORTS_IDS: ItemId[] = ['bat', 'lightstaff', 'epee', 'baton', 'passagua', 'boomerang', 'hook']
 // magic weapons: staffs like the sports tools (held in the wing, Golpe / Atirar): the ones whose blows shock, and
 // the decks of cards that burst
 export const MAGIC_IDS: ItemId[] = ['mjolnir', 'odinstaff', 'cardsRed', 'cardsBlue']
@@ -1478,7 +1498,8 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'noteLen', label: msg("Duração da nota"), min: 0.05, max: 2, step: 0.05, unit: 's', group: msg("Música") },
   { key: 'wave', label: msg("Onda da nota"), min: 0, max: 30, step: 1, unit: 'px', group: msg("Música"), hint: msg("Quanto a nota balança voando") },
   { key: 'quantWindow', label: msg("Janela da quantização"), min: 0, max: 150, step: 5, unit: 'ms', group: msg("Música"), hint: msg("Até quanto o som espera a próxima semicolcheia") },
-  { key: 'beatBonus', label: msg("Bônus na batida"), min: 1, max: 3, step: 0.1, unit: '×', group: msg("Música"), hint: msg("Harmonia extra para tiro no tempo") },
+  // (kept for the saved sheets; the panel does not show it: the notes' force is the Pátio's)
+  { key: 'beatBonus', label: msg("Bônus na batida"), min: 1, max: 3, step: 0.1, unit: '×', group: msg("Música") },
   { key: 'stun', label: msg("Paralisa"), min: 0, max: 3, step: 0.1, unit: 's', group: msg("Música"), hint: msg("O inimigo fica parado depois da nota") },
   { key: 'int2', label: msg("2ª nota"), min: INTERVAL_MIN, max: INTERVAL_MAX, step: 1, group: msg("Música"), hint: INTERVAL_HINT },
   { key: 'int3', label: msg("3ª nota"), min: INTERVAL_MIN, max: INTERVAL_MAX, step: 1, group: msg("Música"), hint: INTERVAL_HINT },
@@ -1663,6 +1684,7 @@ function applySavedItem(out: Record<ItemId, ItemDef>, id: ItemId, s: any, v: num
   if (ACCEL_CURVES.some(c => c.value === s.effectCurve)) out[id].effectCurve = s.effectCurve
   if (EFFECT_LOOKS.some(c => c.value === s.effectLook)) out[id].effectLook = s.effectLook
   if (isSwingKind(s.heavyKind)) out[id].heavyKind = s.heavyKind
+  if (isRebateKind(s.rebateAs)) out[id].rebateAs = s.rebateAs
   if (isDrawnMode(s.drawnMode)) out[id].drawnMode = s.drawnMode
   if (isDrawnMode(s.heavyDrawnMode)) out[id].heavyDrawnMode = s.heavyDrawnMode
   if (SPECIAL_KINDS.some(k => k.value === s.specialKind)) out[id].specialKind = s.specialKind
@@ -1718,7 +1740,7 @@ const ITEMS_VERSION = 12
 // what the defaults file (and "Salvar no game") keeps of each item: every number and choice the Itens panel edits
 const ITEM_FILE_KEYS: (keyof ItemDef)[] = [...new Set<keyof ItemDef>([
   ...ITEM_PARAM_META.map(m => m.key), 'fireMode', 'pathShow', 'landShow', 'autoReload', 'burstHold', 'slideFire', 'shellReload', 'hitscan', 'quantize',
-  'gliss', 'sustain', 'legato', 'softStart', 'circular', 'tonicOnly', 'slideBb', 'plunger', 'scaleMarks', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'drawnMode', 'heavyDrawnMode', 'rebateTok', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyCombo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
+  'gliss', 'sustain', 'legato', 'softStart', 'circular', 'tonicOnly', 'slideBb', 'plunger', 'scaleMarks', 'drone', 'strumRoll', 'fretless', 'meleeInterrupt', 'pointClick', 'drawnSimple', 'drawnFollow', 'drawnMode', 'heavyDrawnMode', 'rebateTok', 'rebateAs', 'pivotAt', 'handOn', 'backOn', 'swapHands', 'grip2On', 'wingFlip', 'archery', 'arp', 'pitchSet', 'volMin', 'volMax', 'stances', 'voice', 'effectCurve', 'effectLook', 'combo', 'heavyCombo', 'heavyKind', 'specialKind', 'rebateChain', 'trailColor', 'scales', 'spiralDescending', 'tremoloAxis', 'handDelay', 'classPoints', 'scope',
 ])]
 /** The items a defaults file gives (the code's, with the file over them). */
 export function itemsOver(file: unknown): Record<ItemId, ItemDef> {

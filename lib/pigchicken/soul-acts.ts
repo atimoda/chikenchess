@@ -81,7 +81,7 @@ export const SOUL_ACT = {
   // an errand (it leaves its spot to do something): times its flight speed, at least `min` px/s; px from the point:
   // it got there; s before it gives up
   errand: { speed: 2.2, min: 520, reach: 28, time: 4 },
-  sing: { amount: 20, beat: 1.5, vel: 0.5, dur: 0.3, trail: 48 }, // harmony a note gives at power 1; times that on the beat; px between the sparks of its way
+  sing: { beat: 1.5, vel: 0.5, dur: 0.3, trail: 48 }, // it gives `power` of a nota de ataque (note-force.ts), times that on the beat; px between the sparks of its way
   // an item nearer than `near` px from her is already hers to take; it is let go `drop` px above her head, hangs
   // under the soul (`hang` px down to the point it would lie on) and is carried for `time` s at most
   fetch: { near: 110, drop: 50, hang: 56, time: 9 },

@@ -1,5 +1,6 @@
 // Birds, undead (and their riders), people, horde buttons, aliens, zombies and training dummies.
 // Split out of parquinho.tsx; the component there owns the loop and calls these each frame.
+import { MUSIC_BAR } from "@/lib/pigchicken/note-force"
 import { drawMission, missionShown } from "./mission"
 import { t as tr } from '@/lib/i18n'
 import { BUTTON_DENY, TIP_TIME, type Combat } from "@/lib/pigchicken/combat"
@@ -151,7 +152,7 @@ export function harmonyBar(ctx: Ctx, g: Combat["targets"][number], x: number, y:
   const grad = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
   grad.addColorStop(0, "#7b8cff"); grad.addColorStop(0.5, "#c77dff"); grad.addColorStop(1, "#ff6b9a")
   ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x - w / 2, y, w, 5)
-  ctx.fillStyle = grad; ctx.fillRect(x - w / 2, y, w * Math.min(1, v / g.maxHp), 5)
+  ctx.fillStyle = grad; ctx.fillRect(x - w / 2, y, w * Math.min(1, v / MUSIC_BAR), 5)
 }
 
 // the horde buttons' labels (set every frame from the horde settings)

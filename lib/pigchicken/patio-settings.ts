@@ -7,6 +7,7 @@
 import { WORLD_GROUND_Y, WORLD_TOP } from './world'
 import { INVENTORY_MAX, INVENTORY_MIN } from './inventory'
 import { ENEMY_PIKS_MAX, PIKS_REWARD, cleanEnemyPiks, type EnemyPiks } from './piks'
+import { NOTE_FORCE, type NoteForces } from './note-force'
 import { NOTE_LOAD } from './note-fuse'
 import { normalizeSceneEdges, normalizeSceneZones, type SceneEdges, type SceneZones } from './sound-zones'
 import { LAYERS_DEFAULT, normalizePatioLayers, type PatioLayers } from './patio-layers'
@@ -51,9 +52,11 @@ import { deepDiff, normalizePatioTuning, type PatioTuning } from './patio-tuning
 // lib/pigchicken/patio-tuning.ts), only the values that differ from the game's default
 // locked: Lock, whoever may not edit the Pátio changes none of its panels (characters, items, scales, camera, layers, volumes)
 // piks: what the enemies and the Campo minado give in Piks here (Configurações do Pátio → Piks); without it, PATIO_PIKS's defaults
+// noteAttack, noteDefense: what each nota de ataque and each nota de defesa does to a barra de música, of 100
+// (lib/pigchicken/note-force.ts); without them, NOTE_FORCE's default
 // noteLoad: how many notes an alien's note holds inside (lib/pigchicken/note-fuse.ts); without it, NOTE_LOAD's default
 // pvp: Dano entre jogadores, the players' shots, blows and throws hurt the other players (lib/pigchicken/combat.ts); without it, off
-export type PatioSettings = { pvp?: true; noteLoad?: number; screens?: number; height?: number; ground?: number; inventory?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; layers?: PatioLayers; sky?: SkyParams; palette?: PaletteParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; seagulls?: SeagullParams; fireflies?: FirefliesParams; weather?: WeatherParams; aurora?: AuroraParams; temple?: boolean; sceneMusic?: boolean; mineGrid?: MineGridParams; zoom?: PatioZoom; itemGlow?: ItemGlow; tuning?: PatioTuning; locked?: boolean; piks?: PatioPiks }
+export type PatioSettings = { pvp?: true; noteLoad?: number; noteAttack?: number; noteDefense?: number; screens?: number; height?: number; ground?: number; inventory?: number; sceneZones?: SceneZones; sceneEdges?: SceneEdges; layers?: PatioLayers; sky?: SkyParams; palette?: PaletteParams; mountains?: MountainParams; forest?: ForestParams; skyline?: SkylineParams; clouds?: CloudParams; snowfall?: SnowfallParams; seagulls?: SeagullParams; fireflies?: FirefliesParams; weather?: WeatherParams; aurora?: AuroraParams; temple?: boolean; sceneMusic?: boolean; mineGrid?: MineGridParams; zoom?: PatioZoom; itemGlow?: ItemGlow; tuning?: PatioTuning; locked?: boolean; piks?: PatioPiks }
 
 // how wide a Pátio may be, in scenes: the slider reaches sliderMax and a wider one is typed. The far end is only a
 // guard (the online positions, lib/pigchicken/net-world.ts LIMIT and server/src/protocol.mjs WORLD, reach a little past it)
@@ -94,12 +97,13 @@ export const patioPiks = (settings: PatioSettings | undefined): PatioPiks => set
 
 export function normalizePatioSettings(raw: unknown): PatioSettings | undefined {
   if (!raw || typeof raw !== 'object') return undefined
-  const r = raw as { pvp?: unknown; noteLoad?: unknown; screens?: unknown; height?: unknown; ground?: unknown; inventory?: unknown; sceneZones?: unknown; sceneEdges?: unknown; layers?: unknown; sky?: unknown; palette?: unknown; mountains?: unknown; forest?: unknown; skyline?: unknown; clouds?: unknown; snowfall?: unknown; seagulls?: unknown; fireflies?: unknown; weather?: unknown; aurora?: unknown; temple?: unknown; sceneMusic?: unknown; mineGrid?: unknown; zoom?: unknown; itemGlow?: unknown; tuning?: unknown; locked?: unknown }
+  const r = raw as { pvp?: unknown; noteLoad?: unknown; noteAttack?: unknown; noteDefense?: unknown; screens?: unknown; height?: unknown; ground?: unknown; inventory?: unknown; sceneZones?: unknown; sceneEdges?: unknown; layers?: unknown; sky?: unknown; palette?: unknown; mountains?: unknown; forest?: unknown; skyline?: unknown; clouds?: unknown; snowfall?: unknown; seagulls?: unknown; fireflies?: unknown; weather?: unknown; aurora?: unknown; temple?: unknown; sceneMusic?: unknown; mineGrid?: unknown; zoom?: unknown; itemGlow?: unknown; tuning?: unknown; locked?: unknown }
   const out: PatioSettings = {}
   if (typeof r.screens === 'number' && Number.isFinite(r.screens)) out.screens = Math.round(clamp(r.screens, PATIO_SCREENS.min, PATIO_SCREENS.max))
   if (typeof r.height === 'number' && Number.isFinite(r.height)) out.height = Math.max(PATIO_HEIGHT.min, Math.round(r.height))
   if (typeof r.ground === 'number' && Number.isFinite(r.ground)) out.ground = Math.round(clamp(r.ground, PATIO_GROUND.min, PATIO_GROUND.max))
   if (typeof r.inventory === 'number' && Number.isFinite(r.inventory)) out.inventory = Math.round(clamp(r.inventory, PATIO_INVENTORY.min, PATIO_INVENTORY.max))
+  for (const k of ['noteAttack', 'noteDefense'] as const) { const v = r[k]; if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.round(clamp(v, NOTE_FORCE.min, NOTE_FORCE.max)) }
   if (typeof r.noteLoad === 'number' && Number.isFinite(r.noteLoad)) out.noteLoad = Math.round(clamp(r.noteLoad, NOTE_LOAD.min, NOTE_LOAD.max))
   // the Parquinho's scenes and the Vila after the Templo
   const sceneZones = normalizeSceneZones(r.sceneZones, PATIO_SCREENS.max + 1)
@@ -189,6 +193,8 @@ export const patioWorldTop = (settings: PatioSettings | undefined) => WORLD_GROU
 // how many items each player may carry in this Pátio (a Pátio saved before it had the setting: all of them)
 // whether the scenes play their own zones here (Configurações do Pátio → Zonas das cenas)
 export const patioSceneMusic = (settings: PatioSettings | undefined) => settings?.sceneMusic !== false
+// what a note does to a barra de música in this Pátio (Configurações do Pátio → Força da nota de ataque / de defesa)
+export const patioNoteForces = (settings: PatioSettings | undefined): NoteForces => ({ attack: settings?.noteAttack ?? NOTE_FORCE.default, defense: settings?.noteDefense ?? NOTE_FORCE.default })
 // how many notes an alien's note holds in this Pátio (Configurações do Pátio → Notas dentro da nota de defesa)
 export const patioNoteLoad = (settings: PatioSettings | undefined) => settings?.noteLoad ?? NOTE_LOAD.default
 export const patioInventoryLimit = (settings: PatioSettings | undefined) => settings?.inventory ?? PATIO_INVENTORY.default
@@ -206,12 +212,14 @@ export const patioFireflies = (settings: PatioSettings | undefined): FirefliesPa
 
 // ---------- the game's defaults for a new empty Pátio (data/pigchicken/default-patio.json → settings) ----------
 // what Configurações do Pátio edits, and so what the file keeps (not the scenes' zones nor the layers)
-export const PATIO_DEFAULT_KEYS = ['screens', 'height', 'ground', 'inventory', 'noteLoad', 'sceneMusic', 'temple', 'sky', 'palette', 'mountains', 'forest', 'skyline', 'clouds', 'snowfall', 'seagulls', 'fireflies', 'weather', 'aurora', 'zoom', 'itemGlow', 'pvp', 'piks'] as const
+export const PATIO_DEFAULT_KEYS = ['screens', 'height', 'ground', 'inventory', 'noteAttack', 'noteDefense', 'noteLoad', 'sceneMusic', 'temple', 'sky', 'palette', 'mountains', 'forest', 'skyline', 'clouds', 'snowfall', 'seagulls', 'fireflies', 'weather', 'aurora', 'zoom', 'itemGlow', 'pvp', 'piks'] as const
 
 /** The defaults file's `settings` for a Pátio (what "Salvar no game" writes): `screens` is its width as shown. */
 export function patioSettingsDefaultsFile(settings: PatioSettings | undefined, screens: number): PatioSettings {
   const s = normalizePatioSettings(settings) ?? {}
   const out: PatioSettings = { screens: patioScreens(undefined, screens), height: patioHeight(s), ground: patioGround(s), inventory: patioInventoryLimit(s) }
+  if (patioNoteForces(s).attack !== NOTE_FORCE.default) out.noteAttack = s.noteAttack
+  if (patioNoteForces(s).defense !== NOTE_FORCE.default) out.noteDefense = s.noteDefense
   if (patioNoteLoad(s) !== NOTE_LOAD.default) out.noteLoad = s.noteLoad
   if (s.sceneMusic === false) out.sceneMusic = false
   if (s.temple === false) out.temple = false

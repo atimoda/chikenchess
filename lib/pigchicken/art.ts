@@ -182,6 +182,14 @@ const ART: Partial<Record<ItemId, Art>> = {
     <path d="M7 -8 C12.5 -7 15 -3.6 15 0 C15 3.6 12.5 7 7 8 C8.6 4 8.6 -4 7 -8 Z" fill="#aeb4bd" stroke="#5c626b" stroke-width="0.9" stroke-linejoin="round"/>
     <path d="M9.2 -6 C12 -4.8 13.2 -2.6 13.3 -0.4" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round"/>`,
   },
+  // Batuta: a cork bulb in the hand and a thin white stick
+  baton: {
+    box: [-11, -6, 72, 12],
+    svg: `<path d="M5 -1.5 L58 -0.6 L58.6 0 L58 0.6 L5 1.5 Z" fill="#fffaf0" stroke="#8d8374" stroke-width="0.6" stroke-linejoin="round"/>
+    <path d="M7 -0.6 L52 -0.2" stroke="#ffffff" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M-9.5 0 C-9.5 -4.6 -4 -5 0 -3.4 C2.6 -2.4 5 -1.8 6.6 -1.6 L6.6 1.6 C5 1.8 2.6 2.4 0 3.4 C-4 5 -9.5 4.6 -9.5 0 Z" fill="#c8925a" stroke="#7a5230" stroke-width="0.8" stroke-linejoin="round"/>
+    <path d="M-7 -2.2 C-5 -3.4 -2 -3 0.6 -2" fill="none" stroke="#e8bd88" stroke-width="0.9" stroke-linecap="round"/>`,
+  },
   // Passaguá: a hand-sized grip at (0,0), a light shaft and, stuck to its tip and going on the same way, the hoop
   // with its mesh (seen from the side of the net: the hoop is long along the shaft)
   passagua: {

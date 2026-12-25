@@ -295,11 +295,11 @@ test('strong combo has its own order, window, timing, reach and persisted settin
 })
 
 // ---------- "Arraste do golpe" of the strong blow ----------
-test('the strong blow has its own Arraste do golpe: replay but on the Passaguá (flick) and the Bastão Jedi (live), saved', () => {
-  const others = Object.values(DEFAULT_ITEMS).filter(d => d.id !== 'passagua' && d.id !== 'lightstaff')
+test('the strong blow has its own Arraste do golpe: replay but on the Passaguá (flick), the Bastão Jedi and the Batuta (live), saved', () => {
+  const others = Object.values(DEFAULT_ITEMS).filter(d => !['passagua', 'lightstaff', 'baton'].includes(d.id))
   assert.ok(others.every(d => d.heavyDrawnMode === 'replay'))
   assert.equal(DEFAULT_ITEMS.passagua.heavyDrawnMode, 'flick')
-  assert.equal(DEFAULT_ITEMS.lightstaff.heavyDrawnMode, 'live')
+  assert.equal(DEFAULT_ITEMS.lightstaff.heavyDrawnMode, 'live'); assert.equal(DEFAULT_ITEMS.baton.heavyDrawnMode, 'live')
   assert.equal(items.itemsOver({ bat: { heavyDrawnMode: 'live' } }).bat.heavyDrawnMode, 'live')
   assert.equal(items.itemsOver({ bat: { heavyDrawnMode: 'other' } }).bat.heavyDrawnMode, 'replay')
   assert.equal(items.itemsDefaultsFile(DEFAULT_ITEMS).passagua.heavyDrawnMode, 'flick', 'Salvar no game keeps it')

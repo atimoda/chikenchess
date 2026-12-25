@@ -69,10 +69,11 @@ test('notes mend it stage by stage, and the answer rises', () => {
   hit(c, 150); assert.equal(t.dummy.stage, 0)
   notes.length = 0; hit(c, 1)
   const low = notes[0]
-  hit(c, 30, true); assert.equal(t.hp, 30); assert.equal(t.dummy.stage, 2)
+  hit(c, 30, true); assert.equal(t.hp, 33, "a note's fixed force"); assert.equal(t.dummy.stage, 2)
   notes.length = 0; hit(c, 1)
   assert.ok(notes[0] > low)
-  hit(c, 200, true); assert.equal(t.hp, 100); assert.equal(t.dummy.stage, 4)
+  for (let i = 0; i < 3; i++) hit(c, 200, true)
+  assert.equal(t.hp, 100); assert.equal(t.dummy.stage, 4)
   notes.length = 0; hit(c, 1)
   assert.equal(notes[0], Math.round(notes[0]), 'whole again: in tune')
 })

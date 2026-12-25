@@ -311,7 +311,8 @@ export const hash01 = (v: number) => { const s = Math.sin(v * 12.9898) * 43758.5
 // small canvas first, so the overlapping puffs fade as one cloud
 export let puffCanvas: HTMLCanvasElement | null = null
 export function drawPuff(ctx: Ctx, x: number, y: number, p: Combat["puffs"][number]) {
-  const k = p.t / p.life, grow = 1 - (1 - k) * (1 - k), S = 96, dpr = 2
+  if (p.t < 0) return
+  const k = p.t / p.life, size = p.size ?? 1, grow = 1 - (1 - k) * (1 - k), S = 96, dpr = 2
   if (!puffCanvas) { puffCanvas = document.createElement("canvas"); puffCanvas.width = puffCanvas.height = S * dpr }
   const c = puffCanvas.getContext("2d")!
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, S, S); c.translate(S / 2, S / 2)
@@ -331,6 +332,6 @@ export function drawPuff(ctx: Ctx, x: number, y: number, p: Combat["puffs"][numb
   }
   ctx.save()
   ctx.globalAlpha = k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65
-  ctx.drawImage(puffCanvas, x - S / 2, y - 10 * grow - S / 2, S, S)
+  ctx.drawImage(puffCanvas, x - S * size / 2, y - 10 * grow * size - S * size / 2, S * size, S * size)
   ctx.restore()
 }

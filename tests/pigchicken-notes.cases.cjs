@@ -135,11 +135,12 @@ test("the Filhote's piu cancels a note like the peck", () => {
   assert.ok(!c.bullets.some(b => b.item === 'piu'), 'the piu stops there')
 })
 
-test('a rebated note that hits an alien fills its harmony: two of them turn it into a bird', () => {
+test('a rebated note that hits an alien fills its harmony: four of them turn it into a bird', () => {
   const c = createCombat()
   c.targets.push({ id: 99, kind: 'alien', home: 0, x: 400, y: 20, w: 48, h: 40, hp: 30, maxHp: 30, flash: 0, wobble: 0, vx: 0, deadT: 0, face: 1, state: 'fly', animT: 0, data: { kind: 'temple', species: 'jelly', color: '#c77dff' } })
   const a = c.targets[0]
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k < 4; k++) {
+    assert.notEqual(a.state, 'converted')
     noteAtTheBlow(c, 0)
     step(c, { melee: true }); run(c, 1.2)
   }
@@ -373,7 +374,7 @@ test('a note an instrument rebated goes inside the next one coming, and two of t
   assert.equal(d.noteShots.length, 2)
 })
 
-test("another browser's shots pop and load nothing; a shot that pierces goes on", () => {
+test("another browser's shots pop and load nothing; a shot goes with the note it pops, one that pierces too", () => {
   const c = createCombat()
   coming(c, 300, -300)
   c.bullets.push(flying(280, -300, 900, 0, 60, { remote: true }))
@@ -383,9 +384,13 @@ test("another browser's shots pop and load nothing; a shot that pierces goes on"
   assert.equal(c.noteEvents.length, 0)
   const d = createCombat()
   coming(d, 300, -300); coming(d, 360, -300)
-  d.bullets.push(bullet(280, -300, 900, 0, { pierce: 1 }))
-  run(d, 0.2)
-  assert.equal(d.noteEvents.filter(e => e.kind === 'pop').length, 2)
+  d.bullets.push(bullet(280, -300, 900, 0, { pierce: 3 }))
+  run(d, 0.05)
+  assert.equal(d.noteEvents.filter(e => e.kind === 'pop').length, 1); assert.equal(d.bullets.length, 0)
+  // its smoke: little clouds, each one smaller, further on the way it was going
+  const [, ...trail] = d.puffs
+  assert.equal(trail.length, 4)
+  assert.ok(trail.every((p, i) => p.size < 0.5 && p.x > (i ? trail[i - 1].x : 280) && (!i || p.size < trail[i - 1].size)))
 })
 
 test('a blast cancels only the incoming notes within reach', () => {
@@ -405,7 +410,7 @@ test('a note let out of a popped ball fills the harmony of the alien it hits, li
   step(c)
   c.bullets.push(bullet(280, -300, 900, 0))
   run(c, 0.3)
-  assert.ok(near(c.targets[0].harmony, 30 * shots.REBATE_HARMONY))
+  assert.ok(near(c.targets[0].harmony, 33))
 })
 
 test('online, a fused ball goes to the other browsers as a state of its own, with its size', () => {

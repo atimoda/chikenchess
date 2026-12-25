@@ -9,8 +9,9 @@ import { FloatingPanel } from "@/components/ui/floating-panel"
 import { PatioRange } from "@/components/ui/patio-range"
 import { PatioDualRange } from "@/components/ui/patio-dual-range"
 import type { PatioLayout } from "@/lib/pigchicken/layout"
+import { NOTE_FORCE } from "@/lib/pigchicken/note-force"
 import { NOTE_LOAD } from "@/lib/pigchicken/note-fuse"
-import { DEFAULT_PATIO_SETTINGS, patioNoteLoad, PATIO_GROUND, PATIO_HEIGHT, PATIO_INVENTORY, PATIO_SCREENS, PATIO_ZOOM, PATIO_PIKS, normalizePatioPiks, patioFireflies, patioGround, patioHeight, patioInventoryLimit, patioItemGlow, patioPiks, patioPvp, patioSceneMusic, patioSettingsAtDefault, patioTemple, patioZoom, type PatioSettings, type PatioZoom } from "@/lib/pigchicken/patio-settings"
+import { DEFAULT_PATIO_SETTINGS, patioNoteForces, patioNoteLoad, PATIO_GROUND, PATIO_HEIGHT, PATIO_INVENTORY, PATIO_SCREENS, PATIO_ZOOM, PATIO_PIKS, normalizePatioPiks, patioFireflies, patioGround, patioHeight, patioInventoryLimit, patioItemGlow, patioPiks, patioPvp, patioSceneMusic, patioSettingsAtDefault, patioTemple, patioZoom, type PatioSettings, type PatioZoom } from "@/lib/pigchicken/patio-settings"
 import { FIREFLIES_LIGHT_RADIUS, FIREFLIES_RANGE, normalizeFireflies, type FirefliesParams } from "@/lib/pigchicken/fireflies"
 import { saveDefaultPatioSettings } from "@/lib/admin/game-defaults-client"
 import { SaveToGameButton } from "@/components/admin/save-to-game-button"
@@ -72,14 +73,14 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
   const height = patioHeight(layout.settings)
   const ground = patioGround(layout.settings)
   // each field's own reset: what a new empty Pátio gets (the game's defaults file, the code's values where it has none)
-  const base = { screens: DEFAULT_PATIO_SETTINGS.screens ?? DEFAULT_PARQUINHO.screens, height: patioHeight(DEFAULT_PATIO_SETTINGS), ground: patioGround(DEFAULT_PATIO_SETTINGS), inventory: patioInventoryLimit(DEFAULT_PATIO_SETTINGS), noteLoad: patioNoteLoad(DEFAULT_PATIO_SETTINGS), zoom: DEFAULT_PATIO_SETTINGS.zoom, fireflies: patioFireflies(DEFAULT_PATIO_SETTINGS) }
+  const base = { screens: DEFAULT_PATIO_SETTINGS.screens ?? DEFAULT_PARQUINHO.screens, height: patioHeight(DEFAULT_PATIO_SETTINGS), ground: patioGround(DEFAULT_PATIO_SETTINGS), inventory: patioInventoryLimit(DEFAULT_PATIO_SETTINGS), forces: patioNoteForces(DEFAULT_PATIO_SETTINGS), noteLoad: patioNoteLoad(DEFAULT_PATIO_SETTINGS), zoom: DEFAULT_PATIO_SETTINGS.zoom, fireflies: patioFireflies(DEFAULT_PATIO_SETTINGS) }
   // Reverter para o padrão: every field of this panel as a new empty Pátio gets it (the game's defaults file, the
   // code's values where it has none), so a Salvar no game right after it has nothing to write
   const revert = () => onChange({ ...layout, settings: patioSettingsAtDefault(layout.settings, base.screens) })
   const heightHint = t("Do chão até o teto do mundo, escalável. Sem limite máximo: arraste ou digite o valor.")
   const zoom = patioZoom(layout.settings)
   const inventory = patioInventoryLimit(layout.settings)
-  const noteLoad = patioNoteLoad(layout.settings)
+  const noteLoad = patioNoteLoad(layout.settings), forces = patioNoteForces(layout.settings)
   const itemsLabel = inventory === 1 ? t("{n} item", { n: inventory }) : t("{n} itens", { n: inventory })
   const glow = patioItemGlow(layout.settings)
   const fireflies = patioFireflies(layout.settings)
@@ -149,6 +150,12 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
           <PatioRange label={t("Limite do inventário")} min={PATIO_INVENTORY.min} max={PATIO_INVENTORY.max} step={PATIO_INVENTORY.step} value={inventory}
             display={itemsLabel} onChange={v => set({ inventory: v })} onReset={() => set({ inventory: base.inventory })}
             hint={t("Quantos itens cada player carrega neste Pátio. Baixar o limite não tira itens de ninguém; só não cabem novos.")} />
+          <PatioRange label={t("Força da nota de ataque")} min={NOTE_FORCE.min} max={NOTE_FORCE.max} step={NOTE_FORCE.step} value={forces.attack}
+            display={String(forces.attack)} onChange={v => set({ noteAttack: v })} onReset={() => set({ noteAttack: base.forces.attack })}
+            hint={t("Quanto cada nota de instrumento enche da barra de música de um alien ou zumbi, que vai até 100. Cheia, ele vira alma ou gente.")} />
+          <PatioRange label={t("Força da nota de defesa")} min={NOTE_FORCE.min} max={NOTE_FORCE.max} step={NOTE_FORCE.step} value={forces.defense}
+            display={String(forces.defense)} onChange={v => set({ noteDefense: v })} onReset={() => set({ noteDefense: base.forces.defense })}
+            hint={t("Quanto cada nota de alien tira da barra de música do boneco ou do zumbi, que vai até 100. Rebatida sem virar nota de ataque, enche a do inimigo com a mesma força.")} />
           <PatioRange label={t("Notas dentro da nota de defesa")} min={NOTE_LOAD.min} max={NOTE_LOAD.max} step={NOTE_LOAD.step} value={noteLoad}
             display={String(noteLoad)} onChange={v => set({ noteLoad: v })} onReset={() => set({ noteLoad: base.noteLoad })}
             hint={t("Quantas notas dos instrumentos cabem dentro da nota de um alien. Um tiro de arma solta todas ao redor. 0: nenhuma entra.")} />

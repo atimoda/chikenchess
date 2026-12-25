@@ -8,7 +8,7 @@ import type { ItemDef } from './items'
 
 // grip2: the point of the drawing a two-armed character's other hand holds (null: that hand rests)
 export type StaffPose = { x: number; y: number; angle: number; gripX: number; gripY: number; flip: boolean; grip2: { x: number; y: number } | null }
-type StaffDef = Pick<ItemDef, 'gripX' | 'gripY' | 'staffX' | 'staffY' | 'staffAngle' | 'windX' | 'windY' | 'windAngle' | 'wingFlip' | 'grip2On' | 'grip2X' | 'grip2Y'>
+type StaffDef = Pick<ItemDef, 'gripX' | 'gripY' | 'staffX' | 'staffY' | 'staffAngle' | 'windX' | 'windY' | 'windAngle' | 'wingFlip' | 'grip2On' | 'grip2X' | 'grip2Y'> & { conducts?: boolean }
 
 const DEG = Math.PI / 180
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -32,6 +32,7 @@ export function aimElevation(aimAngle: number, face: number) {
  * Charging, the pose goes from the carried one to the charged one (wind*), which turns with the aim around her
  * shoulder: aiming up, the staff winds back lower; aiming down, higher (always opposite the blow).
  */
+// (the Batuta points where she aims: the staff's own angle is added to the aim's)
 export function staffPose(d: StaffDef, charge = 0, elev = 0, now = 0): StaffPose {
   const k = windEase(charge)
   const turn = elev * k, c = Math.cos(turn), s = Math.sin(turn)
@@ -40,7 +41,7 @@ export function staffPose(d: StaffDef, charge = 0, elev = 0, now = 0): StaffPose
   return {
     x: d.staffX + (wx - d.staffX) * k,
     y: d.staffY + (wy - d.staffY) * k,
-    angle: d.staffAngle + (d.windAngle - d.staffAngle) * k + turn / DEG + Math.sin(elev) * STAFF_LEAN * (1 - k) + sway,
+    angle: d.staffAngle + (d.windAngle - d.staffAngle) * k + turn / DEG + (d.conducts ? elev / DEG : Math.sin(elev) * STAFF_LEAN) * (1 - k) + sway,
     gripX: d.gripX, gripY: d.gripY, flip: d.wingFlip,
     grip2: d.grip2On ? { x: d.grip2X, y: d.grip2Y } : null,
   }

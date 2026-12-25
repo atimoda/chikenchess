@@ -133,7 +133,7 @@ const RAW: ChickenParamMeta[] = [
   { group: msg('Vida'), key: 'regenDelay', label: msg('Regenera depois de'), unit: 's', min: 0, max: 30, step: 0.5, hint: msg('Tempo sem dano até a vida voltar sozinha') },
   { group: msg('Vida'), key: 'regenRate', label: msg('Velocidade da regeneração'), unit: '%/s', min: 0, max: 50, step: 0.5 },
   { group: msg('Vida'), key: 'guardBlock', label: msg('Guarda: dano bloqueado de frente'), unit: '%', min: 0, max: 100, step: 1, hint: msg('Chocando, o Pig toma menos dano do que vem pela frente') },
-  { group: msg('Barra de música'), key: 'grooveHit', label: msg('Perde por nota ou mordida'), unit: '%', min: 0, max: 100, step: 1, hint: msg('Em zero, as notas das hordas passam a tirar vida') },
+  { group: msg('Barra de música'), key: 'grooveHit', label: msg('Perde por mordida ou golpe'), unit: '%', min: 0, max: 100, step: 1 },
   { group: msg('Barra de música'), key: 'grooveRebate', label: msg('Ganha por nota rebatida'), unit: '%', min: 0, max: 100, step: 1 },
   { group: msg('Barra de música'), key: 'grooveCancel', label: msg('Ganha por nota anulada'), unit: '%', min: 0, max: 100, step: 1 },
   { group: msg('Barra de música'), key: 'groovePlay', label: msg('Ganha por nota tocada que acerta um inimigo'), unit: '%', min: 0, max: 100, step: 0.5 },

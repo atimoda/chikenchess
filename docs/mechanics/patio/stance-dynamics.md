@@ -30,7 +30,7 @@ Parado, Andando e Correndo tocam o instrumento como ele é (Correr só dobra o a
 
 - Os sopros tocam sempre uma nota só (menos a Harmônica, cujos furos vizinhos são acordes).
 - **Vibrato largo:** 28 cents a 4 Hz (Flauta tripla 3,5 Hz). Numa nota segurada (Nota sustentada no clique e o feixe do violino) o vibrato **acompanha o corpo**: entra quando ela começa a planar e volta ao do instrumento quando sai (`Held.setVibrato`, `heldNote`/`followVib` em `combat.ts`). As notas, os intervalos e o registro continuam os do ataque.
-- **Dano:** os acordes não mudam o combate. Na Harpa de lira a Harmonia por nota de cada estado é dividida pelas notas; no Teclado as notas do acorde dividem o dano, o empurrão e as Notas ao estourar de uma explosão (`share` em `shoot`). Nos outros instrumentos cada nota tem a sua harmonia, como no Violão.
+- **Força:** cada nota do acorde que acerta vale a [força fixa do Pátio](note-force.md); no Teclado as notas do acorde dividem a força, o empurrão e as Notas ao estourar de uma explosão (`share` em `shoot`).
 - **Volume:** Forte em todos os estados (o volume que o instrumento tinha antes da dinâmica). Os Trombones e o Didgeridoo ficam em Mezzo-forte em todos: o volume deles não depende da mira, e em Forte tocariam sempre a gravação mais forte.
 - **Fichas salvas antes** (`freshStances` em `items.ts`): numa tabela com pelo menos 6 dos 11 estados na dinâmica antiga, cada estado que ainda tem a dinâmica antiga passa para a nova, e os números que ninguém mudou, para os novos. O que foi personalizado fica.
 

@@ -54,7 +54,7 @@ function run(s, prepare = () => {}, each = () => {}) {
 test('in the world: the notes that reach her empty the bar and, with none left, still take no life', () => {
   const bars = new Set()
   const r = run(12, undefined, r => bars.add(Math.round(r.c.groove('p1').bar * 100)))
-  assert.deepEqual([...bars], [50, 35, 20, 5, 0])
+  assert.deepEqual([...bars], [50, 17, 0])
   assert.ok(r.events.filter(e => e.kind === 'damage').length > 4); assert.equal(r.life, 0)
 })
 

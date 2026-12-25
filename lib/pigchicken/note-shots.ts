@@ -22,8 +22,6 @@ export const REBATE_LIFE = 1.6, REBATE_SPEED = 620
 export const SHOT_PACE = 0.67
 /** The speed (px/s) a note fired at this Velocidade flies at. */
 export const shotPace = (speed: number) => speed * SHOT_PACE
-// the harmony a rebated note adds to an alien it hits, as a share of its life
-export const REBATE_HARMONY = 0.5
 
 export type NoteShot = {
   id: number

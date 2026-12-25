@@ -20,7 +20,8 @@ import { entryActParams, entryFollowParams, entryOf } from './soul-library'
 import { boxContains, crossedTop, landing } from './box-tops'
 import { WORLD_TOP } from './world'
 import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, newUndead, stepUndead, type UndeadParams, type UndeadState } from './undead'
-import { NOTE_LATE, REBATE_HARMONY, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, shotPace, type NoteShot, type NoteShotEvent } from './note-shots'
+import { MUSIC_BAR, NOTE_FORCES, type NoteForces } from './note-force'
+import { NOTE_LATE, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, shotPace, type NoteShot, type NoteShotEvent } from './note-shots'
 import { FUSE_LIFE, NOTE_LOAD, POP_SPEED, fuseInto, fuseKeeps, fusedParts, isDefense, noteParts, popAngles, popGap, stickable, sticks, touches } from './note-fuse'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { CHEST_BOX, CHEST_GLOW, chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
@@ -47,6 +48,7 @@ import { aimVolume } from './aim-volume'
 import { arcAngle, assistPick, blendAngle, magnetSteer, type Magnet } from './aim-assist'
 import { BOLT_HOP, BOLT_LIFE, BOLT_LIFE_SPECIAL, SHOCK_POWER, addShock, shockChain, type Shock } from './shock'
 import { curveSide, launchDir, outPath, steerCurve } from './return-flight'
+import { BATON_AIR, FLICK_AIR, batonLine, batonTouches, isFlick } from './baton'
 import { LUNGE_AIR, isThrust, isTipTouch, lungePush, newFence, parryProgress, parryStops, startParry, stepFence, thrustContact, thrustEnd, thrustNow, type Fence } from './fencing'
 import { HOOK_ARRIVE, HOOK_ARRIVE_TARGET, HOOK_KEEP, HOOK_REEL, HOOK_STEP, hookCast, hookPullSpeed, pullDelta, pullStep, spinRate, type HookHit } from './grapple'
 import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouches, nextCard, type CardPhase } from './cards'
@@ -367,9 +369,12 @@ export type ChestNear = { chest: Chest; block: ChestBlock | 'mission' | null }
 export type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number }
 // a peck's defence: while the beak is out, damaging notes and projectiles in its cone vanish in a little cloud
 export type ParryZone = { x: number; y: number; angle: number; reach: number; arc: number }
-export type Puff = { x: number; y: number; t: number; life: number; seed: number; color: string }
+// size: × the usual cloud (1); t below 0: it has not come out yet
+export type Puff = { x: number; y: number; t: number; life: number; seed: number; color: string; size?: number }
 export const PARRY_WINDOW = [0.12, 1] as const // fractions of the peck's time when the beak defends
 export const PUFF_LIFE = 0.4
+// the little clouds a shot leaves when it goes with a nota de defesa, each one smaller and further on
+const SHOT_PUFFS = 4
 export type FloatText = { x: number; y: number; text: string; life: number; color: string; size?: number }
 export type { Swing } from './swing'
 
@@ -609,6 +614,8 @@ export function createCombat() {
   // (parry: the Espada de esgrima's, which is no blow of its own and does not wear the blade)
   type Guard = { blow: Swing; origin: { x: number; y: number }; angle: number; arc: number; reach: number; parry?: boolean }
   const guards = new Map<string, Guard[]>()
+  // who holds a Batuta: where it pointed last, its air's rest and the touch going on
+  const batons = new Map<string, { angle: number; air: number; blow: Swing | null }>()
   // the fencers (Espada de esgrima, lib/pigchicken/fencing.ts), by player: the parry up now and the answer it opened
   const fences = new Map<string, Fence>()
   const fenceOf = (id: string) => { let f = fences.get(id); if (!f) fences.set(id, f = newFence()); return f }
@@ -617,6 +624,10 @@ export function createCombat() {
   // says which note a rebate plays (the song's fan; by default the note sequenced)
   const noteShots: NoteShot[] = []
   let noteLoad: number = NOTE_LOAD.default
+  let forces: NoteForces = NOTE_FORCES
+  const forceOf = (n: NoteShot) => (n.attack ? forces.attack : forces.defense)
+  // (the Vuvuzela's blare is one note that leaves in several pieces)
+  const bulletForce = (item: ItemId) => forces.attack / (items[item].tonicOnly ? Math.max(1, items[item].pellets) : 1)
   // the players inside a house, by player: what they fire and throw stays in that room
   const shotRooms = new Map<string, ShotRoom>()
   // the houses' rooms by house: what lies in one rests on its floors
@@ -1139,7 +1150,7 @@ export function createCombat() {
     burst(muzzle.x, muzzle.y, 3, color, 110, 3)
     return b
   }
-  // a note on the beat harmonizes more (the item's Bônus no tempo), like a shot's
+  // a note on the beat, like a shot's: it is told so (every note does the same, on the beat or off it: note-force.ts)
   function onBeat(d: ItemDef, muzzle: { x: number; y: number }): number {
     if (!(music.offBeat() < BEAT_WINDOW)) return 1
     if (bonusTextT <= 0 && d.beatBonus > 1) { texts.push({ x: muzzle.x, y: muzzle.y - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
@@ -1499,13 +1510,13 @@ export function createCombat() {
     if (!a) return
     const baby = babies.find(b => b.by === a.id)
     if (baby) { if (n.source === 'horde') { baby.fill(); burst(n.x, n.y, 8, n.color, 160, 3) } return }
-    if (groove.hit(a.id!) === 'bar') addText(n.x, n.y - 10, '-♪', '#c79bff')
+    if (forces.defense > 0 && groove.hit(a.id!, forces.defense) === 'bar') addText(n.x, n.y - 10, '-♪', '#c79bff')
   }
   // an alien's own note goes through a zombie (once each): it never saves it, it takes back the harmony the players gave
   function zombify(n: NoteShot, t: Target) {
     if (n.soured?.includes(t.id)) return
     ;(n.soured ??= []).push(t.id)
-    untune(t, t.maxHp * REBATE_HARMONY)
+    untune(t, forces.defense)
   }
   function untune(t: Target, amount: number) {
     if (t.kind !== 'zombie' || t.deadT > 0 || t.state === 'converted') return
@@ -2034,7 +2045,7 @@ export function createCombat() {
       if (t.kind === 'alien') out.note('chip', ans + 12, at, 0.12, 0.5)
       else out.note('hum', ans - 12, at, 0.35, 0.6)
     }
-    if (t.harmony >= t.maxHp) fullHarmony(t, note)
+    if (t.harmony >= MUSIC_BAR) fullHarmony(t, note)
   }
   const fullHarmony = (t: Target, note: Pick<NoteInfo, 'color'>) => { if (t.kind === 'undead') resurrect(t, note.color); else convert(t) }
 
@@ -3153,7 +3164,9 @@ export function createCombat() {
   }
 
   // an instrument bursting: the chord rings out, everything around takes harmony and a push, and notes fly out in a circle
+  // amount: its share of the item's burst (the notes of a chord split one)
   function musicBurst(x: number, y: number, r: number, amount: number, b: Bullet) {
+    const force = bulletForce(b.item) * Math.min(1, amount / (items[b.item].explodeDamage || amount || 1))
     const note = b.note!
     booms.push({ x, y, r, life: 0.5, color: note.color })
     const chord = music.chord(true).map(m => m + 12 * Math.round((note.midi - 60) / 12))
@@ -3164,7 +3177,7 @@ export function createCombat() {
       const cx = Math.max(t.x - t.w / 2, Math.min(x, t.x + t.w / 2)), cy = Math.max(t.y - t.h, Math.min(y, t.y))
       const dist = Math.hypot(cx - x, cy - y)
       if (dist > r) return
-      harmonize(t, amount * (1 - 0.5 * dist / r), 0, cx, cy, note, items[b.item].stun, b.item)
+      harmonize(t, force, 0, cx, cy, note, items[b.item].stun, b.item)
     })
     const n = Math.round(b.ring ?? 0)
     for (let i = 0; i < n; i++) {
@@ -3238,7 +3251,7 @@ export function createCombat() {
       booms.push({ x: c.x, y: c.y, r, life: 0.5, color: note.color })
       out.note(note.voice, note.midi, 0, d.noteLen, 0.7, undefined, vibOf(d))
       burst(c.x, c.y, 14, note.color, 260, 3)
-      reach((t, cx, cy, dist) => harmonize(t, d.explodeDamage * (1 - 0.5 * dist / r), 0, cx, cy, note, d.stun, c.item))
+      reach((t, cx, cy) => harmonize(t, forces.attack, 0, cx, cy, note, d.stun, c.item))
     } else {
       booms.push({ x: c.x, y: c.y, r, life: 0.35 })
       sound('explode', null)
@@ -3398,9 +3411,12 @@ export function createCombat() {
         if (!n) continue
         // (an explosive: its blast pops what is around)
         if (b.explode > 0) { b.x = x; b.y = y; return gone(x, y) }
-        popNoteShot(n, Math.atan2(b.vy, b.vx), b.by ?? active)
-        b.hits.add(n.id)
-        if (b.hits.size > b.pierce) { b.x = x; b.y = y; return true }
+        // the shot goes with the note, one that pierces too: its smoke trails off the way it was going
+        const way = Math.atan2(b.vy, b.vx)
+        popNoteShot(n, way, b.by ?? active)
+        for (let i = 0; i < SHOT_PUFFS; i++) puffs.push({ x: x + Math.cos(way) * (14 + i * 17), y: y + Math.sin(way) * (14 + i * 17), t: -i * 0.035, life: PUFF_LIFE * 0.8, seed: Math.random(), color: '#e9e6df', size: 0.42 - i * 0.07 })
+        b.x = x; b.y = y
+        return true
       }
     }
     // swept test against targets: points along the step's segment inside the target's box
@@ -3418,7 +3434,7 @@ export function createCombat() {
             break
           }
           if (b.note) {
-            harmonize(t, b.damage, Math.sign(b.vx) * 40, x, y, b.note, items[b.item].stun, b.item)
+            harmonize(t, bulletForce(b.item), Math.sign(b.vx) * 40, x, y, b.note, items[b.item].stun, b.item)
             if (t.kind === 'alien' || t.kind === 'zombie') grooveGain(b.by, 'play')
           }
           else hitTarget(t, b.damage, Math.sign(b.vx) * 40, x, y, weaponClass(b.item))
@@ -3665,7 +3681,7 @@ export function createCombat() {
     }
     // (a live move's air is a sound that follows its speed: liveSweep)
     // a blade of light (glow) hums as it moves, deeper and longer in the strong blow
-    if (!path?.live) { if (own && d.glow) sound(strong ? 'heavySwing' : 'swing'); else sound('swing', d.fencing ? d.id : null) }
+    if (!path?.live) { if (own && d.glow) sound(strong ? 'heavySwing' : 'swing'); else if (!d.conducts) sound('swing', d.fencing ? d.id : null); else if (path || strong) sound('swing', d.id) }
     // the Vara's Golpe throws the slide out: a “uá” going down
     if (own && d.instrument && scaleOf(own, d) instanceof SlideScale) thrustWah(d)
     // The trail keeps the scale colour. Only contact with a note makes music.
@@ -4084,7 +4100,8 @@ export function createCombat() {
   // a blow rebates the incoming notes in its sector during the golpe and the continuação: judged against when the
   // note should arrive, it plays (the song's rule picks the note) and flies off where she aims
   // seg: the stretch a Golpe desenhado passed in this frame (its sector, whenever it is)
-  function rebateNotes(blow: Swing, origin: { x: number; y: number }, seg?: { angle: number; arc: number }) {
+  // touches: what else says whether a note is hit (the Batuta's own line, in place of the sector)
+  function rebateNotes(blow: Swing, origin: { x: number; y: number }, seg?: { angle: number; arc: number }, touches?: (n: NoteShot) => boolean) {
     const sw = seg ? { ...blow, ...seg } : blow
     let rebated = 0
     if (!seg && (sw.t < sw.hitAt || sw.t > sw.hitAt + sw.time * (SWING_PHASES.strike + SWING_PHASES.follow))) return 0
@@ -4095,7 +4112,7 @@ export function createCombat() {
       list.push({ blow, origin, angle: sw.angle, arc: sw.arc, reach: sw.reach })
     }
     for (const n of noteShots) {
-      if ((n.state !== 'incoming' && n.state !== 'fused') || blow.struck?.has(n) || !inSector(origin.x, origin.y, sw.angle, sw.arc, sw.reach, n.x, n.y, n.size)) continue
+      if ((n.state !== 'incoming' && n.state !== 'fused') || blow.struck?.has(n) || !(touches ? touches(n) : inSector(origin.x, origin.y, sw.angle, sw.arc, sw.reach, n.x, n.y, n.size))) continue
       rebated++
       if (n.state === 'fused') {
         // The ball keeps its contents and its age. Re-hitting it cannot score the same notes twice.
@@ -4116,15 +4133,16 @@ export function createCombat() {
       const d = sw.wing ? bareDef() : def()
       const env = noteEnv?.(n, Math.atan2(n.y - origin.y, n.x - origin.x)) ?? null
       // an instrument in hand plays its own voice in the note its aim is on (as if it fired it: no chain, no
-      // lane, no fan), and the note goes back as a nota de ataque;
-      // a weapon, the taco or the wing only turns it round: it keeps the alien's note and timbre (else bells)
+      // lane, no fan). What the note becomes is the item's own choice (rebateAs);
+      // anything else keeps the alien's note and timbre (else bells)
       const plays = !!d.instrument, voice: VoiceId = plays ? d.voice : n.timbre ?? 'bells'
       const seq: NoteOut = { midi: plays ? tones(d).note() : n.midi, at: 0, dur: grade === 'fora' ? 0.2 : 0.4, vel: grade === 'perfect' ? 0.85 : grade === 'good' ? 0.6 : 0.25, voice }
       // a percussion alien's note: the rebate is a beat
       const notes = plays ? [seq] : n.drum ? [{ midi: n.midi, at: 0, dur: 0.2, vel: Math.max(0.5, seq.vel), drum: n.drum }] : noteSound(n.x, n.y, seq, d.rebateChain, env?.rule ?? n.rule, env)
       playNotes(notes, voice, d.rebateTok)
       const main = notes.find(o => !o.drum)?.midi ?? seq.midi
-      if (plays) { n.attack = true; delete n.drum }
+      if (plays) delete n.drum
+      if (d.rebateAs === 'attack') n.attack = true
       // off where she aims, pulled toward the nearest character by the item's snap
       const dir = snapAngle(n.x, n.y, aimAngle, d.rebateSnap * DEG, d.rebateSnapForce, origin)
       const speed = Math.max(REBATE_SPEED, Math.hypot(n.vx, n.vy) * 1.6) * Math.max(0.1, d.rebateSpeed)
@@ -4165,6 +4183,29 @@ export function createCombat() {
     if (!list) guards.set(active, list = [])
     list.push({ blow: f.blow, origin, ...sector, parry: true })
     if (rebateNotes({ ...f.blow, ...sector }, origin, sector)) parried(active, origin.x + Math.cos(f.angle) * f.reach * 0.7, origin.y + Math.sin(f.angle) * f.reach * 0.7)
+  }
+
+  // ---------- the Batuta (lib/pigchicken/baton.ts) ----------
+  // held, still or moving, whatever nota de defesa touches it is rebated, with no blow. A quick flick of the aim is a
+  // soft breath of air
+  function stepBaton(origin: { x: number; y: number }, body: Body, dt: number) {
+    const h = held(), d = h && items[h.item]
+    const last = batons.get(active)
+    if (!h || !d?.conducts || h.flying || shotRooms.has(active) || locks.has(active)) { if (last) batons.delete(active); return }
+    const b = last ?? { angle: aimAngle, air: 0, blow: null }
+    b.air = Math.max(0, b.air - dt)
+    if (last && !swing && b.air <= 0 && isFlick(b.angle, aimAngle, dt)) { b.air = FLICK_AIR; sound('swing', d.id) }
+    b.angle = aimAngle
+    batons.set(active, b)
+    if (!noteShots.length) return
+    const line = batonLine(d, origin, aimAngle, body.face, body.scale)
+    if (!noteShots.some(n => batonTouches(line, n, dt))) { b.blow = null; return }
+    // (a ball it touches is turned once for each time it comes: the blow remembers it while it stays there)
+    const blow = swing && swing.item === h ? swing : b.blow ??= {
+      angle: aimAngle, arc: 0, range: 0, reach: 0, t: 0, time: 0, wing: false, dir: 1, kind: 'thrust', combo: 0, hitAt: 0, hit: true, hits: 0, life: 0, impacts: [], seed: 0,
+      trail: { width: 0, color: d.trailColor, time: 0, wisps: 0, opacity: 0 }, item: h, damage: 0, push: 0, durability: false, name: d.name, struck: new Set(),
+    }
+    rebateNotes(blow, origin, { angle: aimAngle, arc: 0 }, n => batonTouches(line, n, dt))
   }
 
   // what a note hit at (x, y) plays: through the ambience there (the stage's, else the map's zone and fixed lanes)
@@ -4308,7 +4349,7 @@ export function createCombat() {
       if (hit) {
         const note: NoteInfo = { midi: n.midi, color: n.color, sym: '♪', wave: 0, phase: 0, voice: 'bells' }
         // (a full harmony turns it into a bird)
-        harmonize(hit, hit.maxHp * REBATE_HARMONY, Math.sign(n.vx) * 120, n.x, n.y, note, 0.3, 'rebate')
+        harmonize(hit, forceOf(n), Math.sign(n.vx) * 120, n.x, n.y, note, 0.3, 'rebate')
         noteShots.splice(i, 1); continue
       }
       if (n.t > REBATE_LIFE) noteShots.splice(i, 1)
@@ -4447,15 +4488,16 @@ export function createCombat() {
     if (hit && offKey(hit, midi, x, y)) hit = null
     if (hit) {
       const note: NoteInfo = { midi, color, sym: '♩', wave: 0, phase: 0, voice: d.voice }
-      // harmony flows while it plays; the target stays still; it answers every so often
+      // held, it is a note on every beat, given little by little; the target stays still; it answers every so often
+      const flow = forces.attack * dt / music.secondsPerBeat()
       hit.stun = Math.max(hit.stun ?? 0, d.stun)
-      if (hit.dummy) { mendDummy(hit, d.damage * dt, color); answerDummy(hit) }
-      else hit.harmony = (hit.harmony ?? 0) + d.damage * dt
+      if (hit.dummy) { mendDummy(hit, flow, color); answerDummy(hit) }
+      else hit.harmony = (hit.harmony ?? 0) + flow
       hit.tint = color
       if (Math.random() < dt * 10) sparks.push({ x, y, vx: rand(-60, 60), vy: rand(-120, -30), life: 0.4, max: 0.4, color, size: 3 })
       if ((hit.answerCool ?? 0) <= 0 && hit.kind !== 'dummy' && hit.kind !== 'button') harmonize(hit, 0.0001, 0, x, y, note, d.stun, h.item)
       if (hit.kind === 'button' && buttonFree(hit)) hitTarget(hit, 1, 0, x, y)
-      if (!hit.dummy && (hit.harmony ?? 0) >= hit.maxHp) { markSoul(hit, note, h.item); fullHarmony(hit, note) }
+      if (!hit.dummy && (hit.harmony ?? 0) >= MUSIC_BAR) { markSoul(hit, note, h.item); fullHarmony(hit, note) }
     }
     if (h.ammo <= 0) { stopBeam(); if (emptyReloads(d)) startReload() }
   }
@@ -4642,7 +4684,7 @@ export function createCombat() {
     // its note on the way to the enemy
     const n = Math.min(14, Math.max(3, Math.round(near / SOUL_ACT.sing.trail)))
     for (let i = 1; i <= n; i++) sparks.push({ x: f.x + ((x - f.x) * i) / (n + 1), y: f.y + ((y - f.y) * i) / (n + 1), vx: 0, vy: -20, life: 0.2 + (i / n) * 0.3, max: 0.5, color, size: 3 })
-    harmonize(best, SOUL_ACT.sing.amount * f.act.power * (onBeat ? SOUL_ACT.sing.beat : 1), 0, x, y, note, 0, 'soul')
+    harmonize(best, forces.attack * f.act.power * (onBeat ? SOUL_ACT.sing.beat : 1), 0, x, y, note, 0, 'soul')
     return true
   }
   // an item lying loose within its reach (thrown, dropped; not the ones on the racks) that its owner does not carry
@@ -5139,6 +5181,8 @@ export function createCombat() {
     get inventoryLimit() { return limit },
     /** how many notes a nota de defesa holds here (Configurações do Pátio) */
     setNoteLoad(n: number) { noteLoad = n },
+    /** what the notas de ataque and de defesa do to a barra de música here (Configurações do Pátio) */
+    setNoteForces(f: NoteForces) { forces = f },
     setInventoryLimit(n: number) { limit = clampInventoryLimit(n) },
     get current() { return cur },
     get held() { return held() },
@@ -5148,7 +5192,7 @@ export function createCombat() {
     get kick() { return kick },
     get swing() { return swing },
     // the live Golpe desenhado held now: how loud its air is (0..1, from the tip's speed) and whether its blade glows
-    get liveSweep() { return swing?.live?.held ? { level: swing.live.level, glow: swing.glow ?? null } : null },
+    get liveSweep() { return swing?.live?.held ? { level: swing.live.level, glow: swing.glow ?? null, gain: !swing.wing && def().conducts ? BATON_AIR : 1 } : null },
     // a flick's blow can start now (Golpe a cada flick): no drawn move still going and no Intervalo holding the next
     get drawnReady() { return meleeCool <= 0 && canSwing(!held()) && !(swing?.path && swing.t < pathEnd(swing.path)) },
     // how far a Golpe desenhado reaches now (the held item's, or the empty hand's): the wing plus the item
@@ -5916,6 +5960,7 @@ export function createCombat() {
         if (swing.t > swing.life) swing = null
       }
       stepParry(origin, body.scale, dt)
+      stepBaton(origin, body, frameDt)
       // the combo window counts from the end of the move, and not while the blow's block still holds the next one
       if ((!swing || swing.t > swing.time) && meleeCool <= 0) swingGap += dt
 

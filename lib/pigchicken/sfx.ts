@@ -184,6 +184,7 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
       // the blade of light switching on: a rising electric hum and a crackle
       // the blade drawn: a thin ring of steel
       if (item === 'epee') { hiss(a, { gain: 0.07, attack: 0.03, decay: 0.16 }, 'bandpass', 2600, 5200, 3); tone(a, { at: 0.08, gain: 0.04, decay: 0.4 }, 'sine', 3136, 3110); tone(a, { at: 0.08, gain: 0.02, decay: 0.25 }, 'sine', 5274, 5240) }
+      if (item === 'baton') { hiss(a, { gain: 0.025, attack: 0.04, decay: 0.12 }, 'bandpass', 900, 1600, 0.8); break }
       if (item === 'lightstaff') { tone(a, { gain: 0.09, attack: 0.05, decay: 0.35 }, 'sawtooth', 55, 140); tone(a, { gain: 0.05, attack: 0.04, decay: 0.3 }, 'square', 110, 230); hiss(a, { gain: 0.08, attack: 0.02, decay: 0.25 }, 'bandpass', 900, 3000, 2) }
       else if (item === 'bow') { tone(a, { gain: 0.08, attack: 0.03, decay: 0.15 }, 'sawtooth', 110, 90); click(a, 0.05, 0.08, 1500) }
       else if (item === 'grenade') { click(a, 0, 0.12, 4500); click(a, 0.05, 0.08, 6000) }
@@ -236,6 +237,8 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
       break
     case 'swing':
       if (item === 'lightstaff') { bladeSwing(a, false); break }
+      // the Batuta: hardly a breath of air, and only when it is flicked (combat sends it then)
+      if (item === 'baton') { hiss(a, { gain: 0.028, attack: 0.05, decay: 0.14 }, 'bandpass', 700, 1500, 0.8); break }
       if (item === 'epee') { hiss(a, { gain: 0.1, attack: 0.018, decay: 0.07 }, 'bandpass', 1600, 4200, 3); break }
       hiss(a, { gain: 0.12, attack: 0.03, decay: 0.12 }, 'bandpass', 500, 1500, 1.2); break
     case 'bite': hiss(a, { gain: 0.3, decay: 0.12 }, 'bandpass', 700, 300, 1.5); tone(a, { gain: 0.2, decay: 0.15 }, 'square', 160, 90); break
@@ -525,7 +528,8 @@ export function playFireworkSound(
 // a moment after it stops
 type Sweep = { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode; hum: { o: OscillatorNode[]; g: GainNode; lp: BiquadFilterNode }; idle: number }
 let sweep: Sweep | null = null
-export function setLiveSweep(level: number | null, hum: boolean) {
+// gain: how much of it is heard (the Batuta's is hardly any)
+export function setLiveSweep(level: number | null, hum: boolean, gain = 1) {
   const a = ac
   if (!a || !master) { if (level !== null && level > 0) audio(); return }
   const on = level !== null
@@ -543,7 +547,7 @@ export function setLiveSweep(level: number | null, hum: boolean) {
     sweep = { src, f, g, hum: { o, g: hg, lp }, idle: 0 }
   }
   const t = a.currentTime, v = on ? Math.max(0, Math.min(1, level!)) : 0
-  sweep.g.gain.setTargetAtTime(Math.max(0.0001, 0.16 * v * v + 0.02 * v), t, 0.025)
+  sweep.g.gain.setTargetAtTime(Math.max(0.0001, (0.16 * v * v + 0.02 * v) * gain), t, 0.025)
   sweep.f.frequency.setTargetAtTime(420 + 1800 * v, t, 0.03)
   const humOn = on && hum
   sweep.hum.g.gain.setTargetAtTime(humOn ? 0.035 + 0.07 * v : 0.0001, t, 0.04)

@@ -27,7 +27,10 @@ const RECENT = [
       { title: 'Pátio · Notas de defesa e de ataque', items: [
         'Rebater a nota de um alien com um instrumento a transforma em nota de ataque: ela sai com a voz do instrumento, no tom em que a mira dele estava. Rebatida com uma arma, só muda de direção.',
         'A nota de um instrumento que encosta na nota de um alien entra nela, e várias vão se acumulando. O limite fica em Configurações do Pátio → Notas dentro da nota de defesa, de 0 a 24 (padrão 5).',
-        'Um tiro de arma de fogo estoura a nota do alien: vazia, vira pó; com notas dentro, elas voam ao redor.',
+        'Um tiro de arma de fogo e a nota do alien se anulam: o tiro some com um rastro de fumacinha e a nota estoura. Vazia, vira pó; com notas dentro, elas voam ao redor.',
+        'Toda barra de música agora vai até 100, e toda nota vale o mesmo: 33. Quatro notas transformam um alien em alma ou um zumbi em gente. Configurações do Pátio ajusta a força da nota de ataque e a da nota de defesa.',
+        'Itens → Rebate → Nota rebatida vira: cada arma e instrumento escolhe se devolve uma nota de ataque ou de defesa.',
+        'Nova Batuta: a nota que encosta nela volta na direção da mira como nota de ataque, com o som do alien. Quase não faz barulho.',
       ] },
       { title: 'Pátio · Modo editor', items: [
         'Novo modelo em Energia → Torres: Torre de ferro.',

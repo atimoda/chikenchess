@@ -378,8 +378,8 @@ test('saved blows keep their duration, block and reach inside the limits; older 
     const it = loadItems()
     assert.deepEqual(it.pistol.combo, [blow('aim', 90, { time: 4, cooldown: 0, reach: 1.5 }), blow('up', 135), blow('down', 60)])
     assert.equal(it.pistol.heavyKind, 'aim')
-    // (the Espada de esgrima's phrase has its own times: tests/pigchicken-fencing.cases.cjs)
-    for (const d of Object.values(DEFAULT_ITEMS)) if (!d.fencing) for (const s of d.combo) assert.deepEqual([s.time, s.cooldown, s.reach], [1, 0, 1], d.id)
+    // (the Espada de esgrima's phrase and the Batuta's three have their own times)
+    for (const d of Object.values(DEFAULT_ITEMS)) if (!d.fencing && !d.conducts) for (const s of d.combo) assert.deepEqual([s.time, s.cooldown, s.reach], [1, 0, 1], d.id)
   } finally { globalThis.window = previous }
 })
 
@@ -574,7 +574,7 @@ test('the Bastão Jedi: longer than the Taco, the best rebate, and its blade glo
 
 test('flick is every item\'s default but the Bastão Jedi\'s, played once let go; a saved live or replay stays', () => {
   const items = loadTs('lib/pigchicken/items.ts')
-  assert.ok(Object.values(DEFAULT_ITEMS).every(d => d.drawnMode === (d.id === 'lightstaff' ? 'replay' : 'flick')))
+  assert.ok(Object.values(DEFAULT_ITEMS).every(d => d.drawnMode === (d.id === 'lightstaff' || d.id === 'baton' ? 'replay' : 'flick')))
   assert.ok(Object.values(DEFAULT_ITEMS).every(d => d.drawnFlickMin === 0.08 && d.drawnFlickMax === 0.5))
   assert.equal(items.itemsOver({ bat: { drawnMode: 'replay' } }).bat.drawnMode, 'replay')
   assert.equal(items.itemsOver({ bat: { drawnMode: 'live' } }).bat.drawnMode, 'live')

@@ -3,7 +3,7 @@
 // for a while the notes that come near go back by themselves and she runs faster, while the bar runs out. A Filhote has
 // its own bar (lib/chicken/baby.ts). Pure: combat.ts feeds it, the engine draws it over her head.
 export type GrooveRules = {
-  hit: number // % it loses with each note or bite that reaches her
+  hit: number // % it loses with each bite or blow that reaches her (a note takes the Pátio's own force: note-force.ts)
   rebate: number; cancel: number; play: number // % each one gives
   time: number // s the Refrão lasts
   speed: number // × her speed in it
@@ -46,11 +46,11 @@ export function createGroove() {
       return true
     },
     /** what reached her: 'chorus' (nothing happens), 'bar' (it took from the bar) or 'empty' (there was none left) */
-    hit(id: string): 'chorus' | 'bar' | 'empty' {
+    hit(id: string, amount = rules.hit): 'chorus' | 'bar' | 'empty' {
       const g = of(id)
       if (g.chorus) return 'chorus'
       if (g.bar <= 0) return 'empty'
-      const left = g.bar - rules.hit / 100
+      const left = g.bar - amount / 100
       g.bar = left < 0.0001 ? 0 : left
       return 'bar'
     },
