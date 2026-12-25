@@ -411,3 +411,33 @@ test('tonality cost: 1 egg for close keys and relative modes, up to 6 for a semi
     assert.ok(Number.isInteger(cost)&&cost>=0&&cost<=6)
   }
 })
+
+test('the global rules saved in the database are the official set, below personal edits', () => {
+  const { memoryStorage }=require('../helpers/music.cjs')
+  const previous=globalThis.window
+  globalThis.window={localStorage:memoryStorage(new Map()),addEventListener(){},removeEventListener(){}}
+  const defaults=loadTs('lib/game-defaults.ts')
+  try {
+    const store=loadTs('lib/music/global-reactions.ts')
+    const { defaultGlobalReactions }=loadTs('lib/music/reactions.ts')
+    const file=defaultGlobalReactions(),saved={...file,minimumPieces:7,thresholds:{swing:300}}
+    // the database gives the keys back in another order
+    const adopt=(value,revision)=>defaults.adoptGameDefault('reactions',{value:Object.fromEntries(Object.entries(value).reverse()),revision,updatedAt:null})
+    store.saveGlobalReactions(saved)
+    adopt(store.globalReactionsFile(saved),1)
+    assert.deepEqual(store.loadGlobalReactions(),saved)
+    assert.equal(store.isOfficialGlobalReactions(saved),true)
+    assert.equal(globalThis.window.localStorage.getItem(store.GLOBAL_REACTIONS_STORAGE),null,'the equal personal copy goes away')
+    assert.equal(store.loadGlobalReactions(),store.loadGlobalReactions(),'stable between renders')
+    store.saveGlobalReactions({...saved,minimumPieces:3})
+    assert.equal(store.loadGlobalReactions().minimumPieces,3)
+    store.saveGlobalReactions(null)
+    assert.equal(store.loadGlobalReactions().minimumPieces,7)
+    // a trigger newer than the save comes from the repository's rules
+    adopt({...saved,knownTriggers:['check'],rules:[]},2)
+    assert.deepEqual(store.loadGlobalReactions().rules,file.rules.filter(rule=>rule.trigger!=='check'))
+  } finally {
+    defaults.adoptGameDefault('reactions',{value:null,revision:0,updatedAt:null})
+    if(previous===undefined)delete globalThis.window; else globalThis.window=previous
+  }
+})

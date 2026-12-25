@@ -3,6 +3,7 @@ import { cities } from '../cities-data'
 import { CAMPAIGNS, citiesInCampaign } from '../campaigns'
 import { createStyledCityKit } from './styled-kits'
 import { OFFICIAL_CITY_KITS } from './official-kits'
+import { cityKitChecked, heldCityKit } from './city-kit-store'
 
 export const CITY_KIT_STORAGE_PREFIX = 'chickenchess:city-kit:v1:'
 export const KIT_LIBRARY_STORAGE = `${CREATIVE_STORAGE}:kits`
@@ -24,18 +25,28 @@ export function cityKitStorageKey(cityId: string) {
   return `${CITY_KIT_STORAGE_PREFIX}${cityId}`
 }
 
-const officialKits = new Map<string, CreativeSession>()
-function officialCityKit(cityId: string) {
-  if (!Object.hasOwn(OFFICIAL_CITY_KITS, cityId)) return null
-  let kit = officialKits.get(cityId)
-  if (!kit) {
-    kit = prepareOfficialCityKit(parseCreativeSession(JSON.stringify(OFFICIAL_CITY_KITS[cityId])), cityId)
-    officialKits.set(cityId, kit)
+const officialKits = new Map<string, { source: unknown; kit: CreativeSession | null }>()
+function preparedKit(slot: string, cityId: string, source: unknown) {
+  let held = officialKits.get(slot)
+  if (held?.source !== source) {
+    held = { source, kit: prepareOfficialCityKit(parseCreativeSession(JSON.stringify(source)), cityId) }
+    officialKits.set(slot, held)
   }
-  return globalThis.structuredClone(kit)
+  return held!.kit && globalThis.structuredClone(held!.kit)
+}
+function officialCityKit(cityId: string) {
+  const saved = heldCityKit(cityId)
+  if (saved) {
+    try {
+      const kit = preparedKit(`saved:${cityId}`, cityId, saved.kit)
+      if (kit) return kit
+    } catch { officialKits.set(`saved:${cityId}`, { source: saved.kit, kit: null }) /* saved by a newer version of the game: the repository's kit plays */ }
+  }
+  return Object.hasOwn(OFFICIAL_CITY_KITS, cityId) ? preparedKit(cityId, cityId, OFFICIAL_CITY_KITS[cityId]) : null
 }
 
-/** The city's official kit saved from Creative (Save DB), else the kit composed from its style profile. */
+/** The city's official kit: the one saved from Creative in the database (Save DB; await ensureCityKits first), else the
+ *  repository's (data/music/kits), else the one composed from its style profile. */
 export function defaultCityKit(cityId: string): CreativeSession | null {
   const city = cities.find(city => city.id === cityId)
   if (!city) return null
@@ -83,7 +94,8 @@ export function loadCityKit(cityId: string): CreativeSession | null {
     if (!saved) return fallback
     const parsed = parseCreativeSession(saved)
     if (parsed.cityId === cityId && (!fallback || parsed.catalogRevision === fallback.catalogRevision)) return parsed
-    if (fallback) window.localStorage.setItem(cityKitStorageKey(cityId),JSON.stringify(fallback))
+    // An unanswered server may still hold the revision this slot was saved against: keep the slot.
+    if (fallback && cityKitChecked(cityId)) window.localStorage.setItem(cityKitStorageKey(cityId),JSON.stringify(fallback))
   } catch { /* Unavailable or invalid storage uses the bundled MIDI kit. */ }
   return fallback
 }

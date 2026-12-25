@@ -9,6 +9,10 @@ import SOULS_FILE from '../../data/pigchicken/default-souls.json'
 import BOTS_FILE from '../../data/chicken/default-bots.json'
 import { BOT_FOLLOW_META, BOT_LEVEL_META, botParamsOver, type BotParams } from '../chicken/bot-brain'
 import { botsDefaultsFile } from '../chicken/bot-params'
+import REACTIONS_FILE from '../../data/music/reactions.json'
+import { INSTRUMENT_FILTERS, TRIGGERS, actionSummary, defaultGlobalReactions, type Reactions, type Trigger } from '../music/reactions'
+import { globalReactionsFile, readSet } from '../music/global-reactions'
+import { t } from '../i18n'
 import ALIENS_FILE from '../../data/pigchicken/default-aliens.json'
 import { aliensDefaultsFile, catalogMap, mergeCatalog, type Catalog } from '../pigchicken/alien-catalog'
 import { chickenControlsDefaultsFile, type ChickenControls } from '../chicken/controls'
@@ -49,11 +53,18 @@ export async function withSaveConfirm<T>(confirm: ConfirmSave, run: () => Promis
   try { return await run() } finally { confirmHook = null }
 }
 
+const RULE_TARGET = { both: 'os dois lados', actor: 'quem causou', opponent: 'o oponente', w: 'brancas', b: 'pretas' }
+/** A States & Events rule in words: "Volume +6% · quem causou · 2 meios-lances". */
+const ruleText = (rule: Reactions['rules'][number]) => [
+  rule.enabled ? '' : 'desligada', rule.actions.map(actionSummary).join(' + ') || 'sem efeito', RULE_TARGET[rule.target],
+  rule.instruments ? t(INSTRUMENT_FILTERS[rule.instruments]) : '', rule.duration ? `${rule.duration} ${rule.duration === 1 ? 'meio-lance' : 'meios-lances'}` : 'até o fim',
+  rule.quantize ? 'no compasso' : ''].filter(Boolean).join(' · ')
+
 // how each file is compared (as the game reads it, so keys a file lacks are not news) and its changes named
 const ITEM_KEY_LABEL: Record<string, string> = Object.fromEntries(ITEM_PARAM_META.map(m => [m.key, m.label]))
 const CLASS_WORD: Record<string, string> = { pig: 'Pig', fox: 'Ken', hum: 'Humano' }
 // (write: the file again from what read gave, when that is not already one; for a save of only some changes)
-const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unknown; write?: (read: unknown) => unknown; label?: (path: string[]) => string }>> = {
+const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unknown; write?: (read: unknown) => unknown; label?: (path: string[]) => string; text?: (path: string[], value: unknown) => string | null }>> = {
   camera: {
     read: file => parquinhoDefaultsFile(parquinhoOver(file)),
     label: path => path[0] === 'splitScreen' ? 'Tela dividida dinâmica' : path.join(' › '),
@@ -86,6 +97,19 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
       return group === 'showAim' ? 'Mostrar a mira dos bots' : group === 'idleNotes' ? 'Musical toca sem inimigo' : [group, a, b, c].filter(Boolean).join(' › ')
     },
   },
+  // by trigger, whose rules are compared whole: "Regras › Xeque"
+  reactions: {
+    read: file => {
+      const { rules, ...rest } = readSet(file, defaultGlobalReactions())
+      return { ...rest, rules: Object.fromEntries([...new Set(rules.map(rule => rule.trigger))].map(trigger => [trigger, rules.filter(rule => rule.trigger === trigger)])) }
+    },
+    write: read => {
+      const { rules, ...rest } = read as Omit<Reactions, 'rules'> & { rules?: Record<string, Reactions['rules']> }
+      return globalReactionsFile({ ...rest, rules: Object.values(rules ?? {}).flat() })
+    },
+    text: ([group], value) => group !== 'rules' ? null : (value as Reactions['rules'] | undefined)?.map(ruleText).join('  |  ') || 'sem regras',
+    label: ([group, key]) => group === 'rules' ? `Regras › ${t(TRIGGERS[key as Trigger] ?? key)}` : group === 'minimumPieces' ? 'Força mínima (peças)' : ['Limites', key].filter(Boolean).join(' › '),
+  },
   items: {
     read: file => itemsDefaultsFile(itemsOver(file)),
     label: ([id, key, cls, sub]) => [DEFAULT_ITEMS[id as ItemId]?.name ?? id,
@@ -97,7 +121,7 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
 const FILES: Record<GameDefaultPart, unknown> = {
   settings: PATIO_FILE.settings, layers: PATIO_FILE.layers, camera: PATIO_FILE.camera, volume: PATIO_FILE.volume,
   mineGrid: (PATIO_FILE as { mineGrid?: unknown }).mineGrid, items: ITEMS_FILE, scales: SCALES_FILE, controls: CONTROLS_FILE, souls: SOULS_FILE, aliens: ALIENS_FILE,
-  classDex: CODE_CLASS_DEX, bots: BOTS_FILE,
+  classDex: CODE_CLASS_DEX, bots: BOTS_FILE, reactions: REACTIONS_FILE,
 }
 
 export class GameDefaultsError extends Error {}
@@ -125,6 +149,10 @@ async function savePart(part: GameDefaultPart, value: unknown) {
     const how = PART_DIFF[part] ?? {}
     const seen = how.read ? how.read(current) : current
     const changes = diffValues(seen, how.read ? how.read(next) : next, how.label)
+      .map(change => {
+        const before = how.text?.(change.path, change.before), after = how.text?.(change.path, change.after)
+        return before && after ? { ...change, text: [before, after] as [string, string] } : change
+      })
     const chosen = await confirmHook(changes)
     if (!chosen?.length) throw new SaveCancelled()
     // some changes left out: the part as it is now with only the chosen ones
@@ -166,6 +194,8 @@ export const saveDefaultSouls = (entries: readonly SoulEntry[]) => savePart('sou
 export const saveDefaultAliens = (catalog: Catalog) => savePart('aliens', aliensDefaultsFile(catalog))
 /** Saves the Bots editor's numbers (levels, following, general) as the game's default. */
 export const saveDefaultBots = (params: BotParams) => savePart('bots', botsDefaultsFile(params))
+/** Saves these global States & Events rules (Creative) as the ones every kit follows. */
+export const saveDefaultReactions = (value: Reactions) => savePart('reactions', globalReactionsFile(value))
 /** Saves this class's Especialidade (the character selection's diagrams) as its Especialidade de fábrica, keeping the
  *  other classes' as the game has them. */
 export const saveDefaultClassDex = (id: CharClassId, dex: Record<SpecialtyId, number[]>) => savePart('classDex', (current: unknown) => classDexFile(classDexWith(classDexOver(current), id, dex), raceNudgesOver(current)))

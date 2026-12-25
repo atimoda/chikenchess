@@ -22,13 +22,20 @@ Deno.serve(async (request: Request) => {
       return respond(request, match)
     }
     if (match.version !== input.expectedVersion) throw new HttpError(409, 'VERSION_CONFLICT')
+    // the match's starting key: the kit saved in the database, else the build's table
+    let kitContext = null
+    if (command.kind === 'team-tonality') {
+      const { data, error } = await admin.rpc('city_kit_context', { p_city_id: match.context_city_id })
+      if (error && error.code !== 'PGRST202') databaseError(error)
+      kitContext = data
+    }
     let next
     if (command.kind === 'bot-turn' && !match.bot_color) throw new HttpError(403, 'FORBIDDEN')
     try {
       const now = Date.now()
       next = command.kind === 'bot-turn'
         ? applyLobbyBotTurn(match.state, match.bot_color, now)
-        : applyMatchCommand(match.state, member.color, command, now, command.kind === 'team-tonality' ? matchContextTonality(match.context_city_id) : undefined)
+        : applyMatchCommand(match.state, member.color, command, now, command.kind === 'team-tonality' ? matchContextTonality(match.context_city_id, kitContext) : undefined)
     }
     catch (error) { throw new HttpError(400, 'RULE_REJECTED', error instanceof Error ? error.message : 'Invalid command') }
     const { data, error } = await admin.rpc('online_commit_match', {

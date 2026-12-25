@@ -94,3 +94,9 @@ test('the Personagem versions: listed and read only by the admin', async () => {
   const one = (await as(admin, 'select public.chicken_config_version($1) as r', [versions[0].id])).rows[0].r
   assert.deepEqual(one.config, cfg)
 })
+
+test('the global States & Events rules are a part too', async () => {
+  assert.equal((await save(admin, 'reactions', { minimumPieces: 5, rules: [] }, 0)).revision, 1)
+  assert.deepEqual((await read(null, null)).reactions.value, { minimumPieces: 5, rules: [] })
+  await assert.rejects(save(ana, 'reactions', { rules: [] }, 1), /ADMIN_REQUIRED/)
+})

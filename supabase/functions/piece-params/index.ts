@@ -16,8 +16,11 @@ Deno.serve(async (request: Request) => {
       membershipError = legacy.error
     }
     if (membershipError) databaseError(membershipError)
+    // the shared sections: the kit saved in the database, else the build's table
+    const { data: kitContext, error: kitError } = await admin.rpc('city_kit_context', { p_city_id: contextCityId })
+    if (kitError && kitError.code !== 'PGRST202') databaseError(kitError)
     let params
-    try { params = parseMatchPieceParams({ pieceId: input.pieceId, instrument: input.instrument, effects: input.effects }, contextCityId) }
+    try { params = parseMatchPieceParams({ pieceId: input.pieceId, instrument: input.instrument, effects: input.effects }, contextCityId, kitContext?.sections) }
     catch { throw new HttpError(400, 'INVALID_PARAMS') }
     const { data, error } = await admin.rpc('online_commit_piece', { p_match_id: input.matchId, p_actor: user.id, p_piece_id: params.pieceId, p_instrument: params.instrument, p_effects: params.effects ?? null })
     if (error) databaseError(error)

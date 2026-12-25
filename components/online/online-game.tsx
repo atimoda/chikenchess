@@ -27,6 +27,7 @@ import { pendingMovePreview } from "@/lib/online/pending-move";
 import type { OnlineMatch, MatchCommand, MatchState, RoomMember } from "@/lib/online/types";
 import { getOnlineClient } from "@/lib/online/client";
 import { defaultCityKit } from "@/lib/music/city-kits";
+import { useCityKitsReady } from "@/hooks/use-city-kits";
 import { combineOnlineKits } from "@/lib/music/online-kit";
 import type { Instrument } from "@/lib/music/model";
 import {
@@ -128,12 +129,14 @@ export function OnlineGame({
   const t = useT();
   const online = useOnlineMatch(matchId);
   const { user } = useOnline();
+  const kitsReady = useCityKitsReady(online.match ? [online.match.context_city_id, ...online.match.members.map((m) => m.city_id)] : []);
   useEffect(() => {
     if (online.match?.rematch_id) onMatch(online.match.rematch_id);
   }, [online.match?.rematch_id, onMatch]);
   if (
     !online.match ||
     !user ||
+    !kitsReady ||
     (!online.match.observing && !online.match.members.some((m) => m.user_id === user.id))
   )
     return (

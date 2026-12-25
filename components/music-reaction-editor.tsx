@@ -2,19 +2,23 @@
 import { InfoTip } from './info-tip'
 import { CompactNumberInput } from './compact-number-input'
 import { useState } from 'react'
-import { ChevronDown, Plus, RotateCcw, Save, Trash2, X } from 'lucide-react'
+import dynamic from 'next/dynamic'
+import { ChevronDown, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { ACTIONS, BOARD_EVENTS, DEFAULT_THRESHOLDS, DYNAMICS_TRIGGERS, INSTRUMENT_FILTERS, RAMPED_ACTIONS, POWER_EVENTS, STATES, TRIGGERS, SCALE_INTERVALS, SCALE_LABELS, actionSummary, inheritTrigger, overrideTrigger, resolveReactions, type Trigger, type Thresholds, type KitReactions, type ReactionContext, type Reaction } from '@/lib/music/reactions'
 import { HARMONY_PLANS } from '@/lib/music/harmony'
 import { SCALE_SHIFTS } from '@/lib/music/scale-shift'
-import { saveOfficialReactions } from '@/lib/admin/reactions-file-client'
 import { isOfficialGlobalReactions, saveGlobalReactions, useGlobalReactions } from '@/lib/music/global-reactions'
 import { msg, t as tr, useT } from '@/lib/i18n'
 import styles from './music-reaction-editor.module.css'
+
+const SaveReactionsButton=dynamic(()=>import('./admin/save-reactions-button'),{ssr:false})
 
 type Action=Reaction['actions'][number]
 export type ReactionScope='kit'|'global'
 type Scope=ReactionScope
 type Props={kit:KitReactions;onKitChange:(kit:KitReactions)=>void;kitName:string;context:ReactionContext;onContext:(context:ReactionContext)=>void;descriptions:string[];bpm:number;scale:string[];
+  /** An admin session: shows Salvar no game under the global rules. */
+  admin?:boolean;
   /** Inside a Creative widget: no own box or title; the scope switch lives in the widget header. */
   embedded?:boolean;scope?:Scope;onScopeChange?:(scope:Scope)=>void}
 
@@ -61,7 +65,7 @@ export function ReactionScopeSwitch({scope,onChange}:{scope:Scope;onChange:(scop
   </span>
 }
 
-export function MusicReactionEditor({kit,onKitChange,kitName,context,onContext,descriptions,bpm,scale,embedded=false,scope:scopeProp,onScopeChange}:Props){
+export function MusicReactionEditor({kit,onKitChange,kitName,context,onContext,descriptions,bpm,scale,admin=false,embedded=false,scope:scopeProp,onScopeChange}:Props){
   const t=useT()
   const global=useGlobalReactions()
   const [localScope,setLocalScope]=useState<Scope>('kit'),scope=scopeProp??localScope,setScope=onScopeChange??setLocalScope,[open,setOpen]=useState<Trigger|null>(null),[color,setColor]=useState<'w'|'b'>('w')
@@ -69,11 +73,6 @@ export function MusicReactionEditor({kit,onKitChange,kitName,context,onContext,d
   const shown=scope==='kit'?resolved:global
   const customized=kit.overrides.length+(kit.minimumPieces===undefined?0:1)+Object.keys(kit.thresholds??{}).length
   const officialGlobal=isOfficialGlobalReactions(global)
-  const [saving,setSaving]=useState<{busy:boolean;message?:string;error?:boolean}>({busy:false})
-  const saveToGame=()=>{
-    setSaving({busy:true})
-    saveOfficialReactions(global).then(()=>setSaving({busy:false,message:t('Saved to data/music/reactions.json. Deploy to publish it.')}),(error:Error)=>setSaving({busy:false,message:error.message,error:true}))
-  }
 
   const isActive=(id:Trigger)=>{
     if(id in STATES)return context.states.some(state=>state.trigger===id)
@@ -139,12 +138,8 @@ export function MusicReactionEditor({kit,onKitChange,kitName,context,onContext,d
         ?<><span><strong>{kitName}</strong> · {customized?t('{n} custom (marked KIT), the rest follow global',{n:kit.overrides.length}):t('follows the global rules')}</span>
           {customized>0&&<button type="button" className={styles.link} onClick={()=>onKitChange({overrides:[],rules:[]} as KitReactions)}><RotateCcw size={12}/>{t('Reset kit to global')}</button>}</>
         :<><span>{t('Shared by every kit · {state}',{state:officialGlobal?t('official set'):t('edited in this browser')})}</span>
-          <span className={styles.actionsRow}>
-            {!officialGlobal&&<button type="button" className={styles.link} onClick={()=>saveGlobalReactions(null)}><RotateCcw size={12}/>{t('Restore official')}</button>}
-            <button type="button" className={styles.save} disabled={saving.busy||officialGlobal} title={t("Write these rules to the game's official file (local Admin only)")} onClick={saveToGame}><Save size={13}/>{saving.busy?t('Saving…'):t('Save to game')}</button>
-          </span></>}
+          {!admin&&!officialGlobal&&<button type="button" className={styles.link} onClick={()=>saveGlobalReactions(null)}><RotateCcw size={12}/>{t('Restore official')}</button>}</>}
     </p>
-    {scope==='global'&&saving.message&&<p className={styles.saveStatus} data-error={saving.error||undefined} role="status">{saving.message}</p>}
 
     <div className={styles.simulator} aria-label={t('Simulation')}>
       <div className={styles.simControls}>
@@ -171,6 +166,7 @@ export function MusicReactionEditor({kit,onKitChange,kitName,context,onContext,d
     <ul className={styles.list}>{(Object.keys(BOARD_EVENTS) as Trigger[]).filter(id=>!DYNAMICS.has(id)).map(row)}</ul>
     <h3 className={styles.group}>{t('Powers & hints')} <span>{t('timed, chickenchess actions')}</span></h3>
     <ul className={styles.list}>{(Object.keys(POWER_EVENTS) as Trigger[]).map(row)}</ul>
+    {admin&&scope==='global'&&<SaveReactionsButton/>}
   </section>
 }
 
