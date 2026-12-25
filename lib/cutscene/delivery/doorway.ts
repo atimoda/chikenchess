@@ -1,6 +1,6 @@
 // The house of the delivery, in the colors it has in the playground (lib/pigchicken/playground-dortmund.ts): a wall to
-// throw shadows on, the porch at its right, the bell with the name on it, and the wet ground before the step.
-import { chanceAt, type Ctx } from '../timeline'
+// throw shadows on, the porch at its right, the bell with the name on it, and the same place seen from the ground.
+import { chanceAt, lerp, type Ctx } from '../timeline'
 import { under, type Tone } from '../drawing'
 import { across, down, glow, line, pick, poly, rect, sheet, type Sheet } from '../stagecraft'
 
@@ -40,22 +40,42 @@ function bellPlate(g: Ctx) {
   rect(g, N('#f4ecd4'), 590, 560, 280, 84, 6); g.strokeStyle = N('#8a6a26'); g.lineWidth = 4; g.strokeRect(590, 560, 280, 84); g.fillStyle = N('#2a2018'); g.font = 'italic 600 46px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.fillText('v. Faninal', 730, 617, 250)
   g.fillStyle = N('#6f521a'); g.beginPath(); g.arc(730, 374, 116, 0, 7); g.fill(); g.fillStyle = across(g, 620, 840, N('#fbe7a4'), N('#a07c30'), N('#f0d078')); g.beginPath(); g.arc(730, 368, 108, 0, 7); g.fill(); g.fillStyle = N('#54401a'); g.beginPath(); g.arc(730, 370, 78, 0, 7); g.fill()
 }
-/** The ground before the step, seen from very low: wet stones that get bigger as they come. */
+// ---------- the same place from the ground ----------
+/** From very low, along the wall: where the wall meets the ground, where the door's light comes from, and the stones, in
+ * rows that repeat every `ROUND` units. */
+export const LOW = { line: 560, door: 3100 } as const
+const ROUND = 1600, ROWS = 11
+const rowAt = (r: number) => LOW.line + 390 * (r / ROWS) ** 1.6
 function lowGround(g: Ctx, tone: Tone) {
-  g.fillStyle = tone('#4a5470'); g.fillRect(-200, 380, 2000, 620)
-  for (let r = 0; r < 15; r++) { const z = r / 14, y = 384 + z ** 1.8 * 560, h = 10 + z ** 1.4 * 74, w = 46 + z ** 1.3 * 210; for (let c = -1; c * w < 2100; c++) { const x = -200 + c * w + (r % 2) * w * .5 + (chanceAt(c + r * 31) - .5) * w * .1; g.fillStyle = tone(pick(['#5d6885', '#525d7a', '#66718f', '#4b5571'], r * 41 + c)); g.beginPath(); g.roundRect(x, y, w * .94, h * .9, h * .3); g.fill(); g.fillStyle = tone('#8e9aba'); g.globalAlpha = .4; g.beginPath(); g.roundRect(x + w * .07, y + h * .05, w * .74, h * .13, h * .06); g.fill(); g.globalAlpha = 1 } }
+  g.fillStyle = tone('#454e69'); g.fillRect(0, LOW.line, ROUND, 400)
+  for (let r = 0; r < ROWS; r++) {
+    const y = rowAt(r), h = rowAt(r + 1) - y, many = Math.round(ROUND / (h * 3.1)), w = ROUND / many
+    for (let c = -1; c <= many; c++) { const seed = (c + many) % many + r * 57, x = c * w + (r % 2) * w * .5 + (chanceAt(seed) - .5) * w * .07; g.fillStyle = tone(pick(['#5d6885', '#525d7a', '#66718f', '#4b5571'], seed)); g.beginPath(); g.roundRect(x, y + h * .04, w * .95, h * .9, h * .3); g.fill(); g.fillStyle = tone('#9aa6c6'); g.globalAlpha = .4; g.beginPath(); g.roundRect(x + w * .07, y + h * .09, w * .74, h * .13, h * .06); g.fill(); g.globalAlpha = 1 }
+  }
 }
-function step(g: Ctx) {
-  const N = under('#8f9ad0', '#0d1430', .34)
-  g.fillStyle = N(WALL); g.fillRect(-200, -100, 2000, 484); for (let x = -190, i = 0; x < 1800; i++) { const w = 150 + chanceAt(i * 3) * 110; rect(g, N(pick(['#8b8378', '#7b746b', '#969085'], i)), x, 262, w - 6, 126, 9); rect(g, N('#b4ada0'), x + 6, 264, w - 18, 5, 2); x += w } rect(g, N(TRIM), -200, 236, 2000, 22, 3)
+/** The stones under a camera at `x`: the nearer the row, the faster it goes by. */
+export function layGround(g: Ctx, { image }: Sheet, x: number) {
+  const k = image.width / ROUND
+  for (let r = 0; r < ROWS; r++) {
+    const y = rowAt(r), h = rowAt(r + 1) - y, off = -x * lerp(-.06, .34, r / ROWS), from = Math.floor((x - 900 - off) / ROUND) * ROUND + off
+    for (let at = from; at < x + 900; at += ROUND) g.drawImage(image, 0, (y - LOW.line) * k, image.width, h * k, at, y, ROUND + .8, h + .8)
+  }
+}
+function lowWall(g: Ctx, tone: Tone) { g.save(); g.translate(-900, LOW.line - FLOOR * 1.45); g.scale(1.45, 1.45); for (let i = 0; i < 2; i++) { wall(g, tone); g.translate(1700, 0) } g.restore() }
+/** The side of the house where the door is, seen on edge: the steps, the post of the porch, and nothing of who is inside. */
+function doorSide(g: Ctx) {
+  const N = under('#8f9ad0', '#0d1430', .34), W = under('#ffdca0', '#5a2a10', .1), x = LOW.door
+  rect(g, N('#6b5040'), x, -260, 620, 900); rect(g, N('#4a372c'), x, -260, 26, 900); rect(g, N(TRIM), x - 14, -260, 30, 770, 4); rect(g, W('#fff0c4'), x - 14, -260, 8, 770, 3)
+  for (const [dx, y, w, h] of [[-128, 508, 740, 40], [-236, 548, 850, 48]] as const) { rect(g, N('#a39c90'), x + dx, y, w, h, 6); rect(g, W('#e6dcc6'), x + dx, y, w, 11, 5); rect(g, N('#6d675e'), x + dx, y + h - 9, w, 9, 4) }
+  rect(g, N(TRIM), x - 214, -260, 38, 780, 5); rect(g, W('#fff0c4'), x - 184, -260, 9, 780, 3); rect(g, N('#a78d5e'), x - 224, 486, 60, 26, 5); rect(g, W('#fff0c4'), x - 176, 488, 12, 22, 3)
 }
 export type Doorway = ReturnType<typeof buildDoorway>
 export function buildDoorway(k: number) {
-  const s = Math.min(1.2, k), all = [-100, -100, 1800, 1000] as const, low = [-200, 380, 2000, 620] as const
+  const s = Math.min(1.2, k), all = [-100, -100, 1800, 1000] as const, long = [-900, -160, 4600, 724] as const, low = [0, LOW.line, ROUND, 400] as const, rough = Math.min(.8, k)
   return {
     wall: sheet([-100, -100, 1800, 860], s, g => wall(g, under('#7f8cc8', '#0a1028', .5))), wallLit: sheet([-100, -100, 1800, 860], s, g => wall(g, under('#ffe6b4', '#7a3c10', .06))), porch: sheet(all, s, porch), bell: sheet([0, 0, 1600, 900], s, bellPlate),
-    low: sheet(low, s, g => lowGround(g, under('#7584c0', '#080d20', .5))), lowLit: sheet(low, s, g => lowGround(g, under('#ffd898', '#5a2a08', .08))), step: sheet([-200, -100, 2000, 500], s, step, 1.6),
+    low: sheet(long, rough, g => lowWall(g, under('#7584c0', '#080d20', .5)), 1.4), lowLit: sheet(long, rough, g => lowWall(g, under('#ffd898', '#6a300a', .08)), 1.4), side: sheet([LOW.door - 260, -260, 900, 900], rough, doorSide),
+    stones: sheet(low, s, g => lowGround(g, under('#7584c0', '#080d20', .5))), stonesLit: sheet(low, s, g => lowGround(g, under('#ffd898', '#5a2a08', .08))),
   } satisfies Record<string, Sheet>
 }
-export const HALL = (g: Ctx, y0: number, y1: number) => down(g, y0, y1, '#ffe6ac', '#ffc868', '#f0a040')
-export const DOOR_COLOR = DOOR, TRIM_COLOR = TRIM
+export const HALL = (g: Ctx, y0: number, y1: number) => down(g, y0, y1, '#ffefc8', '#ffd68a', '#f7ac52')

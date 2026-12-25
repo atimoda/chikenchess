@@ -127,6 +127,21 @@ export function shadowPlay(g: Ctx, lit: (g: Ctx) => void, light: (g: Ctx) => voi
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= alpha; g.drawImage(a.canvas, 0, 0); g.restore()
 }
 
+// ---------- focus ----------
+const lenses = new WeakMap<HTMLCanvasElement, Ctx>()
+/** Draws as one layer seen `k` sharp (1: in focus, .05: only its lights), with its own alpha and blending. */
+export function through(g: Ctx, k: number, draw: (g: Ctx) => void, alpha = 1, mode: GlobalCompositeOperation = 'source-over') {
+  if (alpha <= .004) return
+  let b = lenses.get(g.canvas)
+  if (!b) { const c = document.createElement('canvas'); c.width = g.canvas.width; c.height = g.canvas.height; b = c.getContext('2d')!; lenses.set(g.canvas, b) }
+  const { width: W, height: H } = g.canvas, w = Math.max(8, Math.ceil(W * k)), h = Math.max(5, Math.ceil(H * k)), m = g.getTransform()
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, w + 2, h + 2); b.lineCap = b.lineJoin = 'round'
+  b.save(); b.beginPath(); b.rect(0, 0, w, h); b.clip(); b.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k); draw(b); b.restore()
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= alpha; g.globalCompositeOperation = mode; g.imageSmoothingQuality = 'high'
+  if (k < .4) { const o = .5 / k; g.globalAlpha *= .5; g.drawImage(b.canvas, 0, 0, w, h, -o, -o, W, H); g.drawImage(b.canvas, 0, 0, w, h, o, o, W, H) } else g.drawImage(b.canvas, 0, 0, w, h, 0, 0, W, H)
+  g.restore()
+}
+
 // ---------- rain ----------
 const wrap = (v: number, size: number) => ((v % size) + size) % size
 /** Rain between the camera and the world. `near`: 0 far away to 2 right in front of the lens; `pan`: how far the camera

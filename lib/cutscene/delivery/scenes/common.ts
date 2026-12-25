@@ -70,6 +70,10 @@ export function inCab(g: Ctx, t: number, v: View, { on, dial, lamp, coughs, star
     for (let i = 0; i < 26; i++) { const n = t * 2.6 + chanceAt(i), k = n % 1, x = 476 + chanceAt(i * 3 + Math.floor(n)) * 168; g.globalAlpha = 1 - k; g.fillStyle = '#d5e2ff'; g.beginPath(); g.arc(x + (chanceAt(i * 5) - .5) * 12 * k, 35 - Math.sin(k * Math.PI) * 7, .9, 0, 7); g.fill() } g.globalAlpha = 1
   })
 }
+/** The world in the tractor's own units (its box, 800 by 300, facing right), for what is in front of its slats or behind it. */
+export const aboard = (g: Ctx, x: number, y: number, s: number, draw: (g: Ctx) => void) => { g.save(); g.translate(x, y - TRACTOR_BOX.h * s); g.scale(s, s); draw(g); g.restore() }
 let gunArt: Drawing | null = null
-/** The owner's pistol, its middle at 0, 0, the muzzle to the right. */
+/** The owner's pistol: held at 0, 0, the muzzle to the right. */
 export const gun = (g: Ctx, tone: Tone = plain) => paint(g, gunArt ??= drawing(ITEM_SVG.pistol ?? ''), tone)
+/** The same lying down, its middle at x, y, as Chi's beak leaves it when it lets go: the muzzle to the right, turned `r` degrees more. */
+export const gunDown = (g: Ctx, x: number, y: number, s: number, r = 0, tone: Tone = plain) => { g.save(); g.translate(x, y); g.scale(1, .9); g.rotate((4 + r) * Math.PI / 180); g.scale(s, s); g.translate(-24, 6); gun(g, tone); g.restore() }

@@ -19,14 +19,14 @@ export type ChiPose = Placing & {
   tail?: number // degrees
   feet?: readonly [near: Foot, far: Foot]
   puff?: number // feathers on end
-  hold?: 'pistol' | 'corn' | ''
+  hold?: 'pistol' | 'across' | 'corn' | '' // ('across': bitten by the middle)
   tilt?: number // degrees the head is turned over on the neck, as hens do to look with one eye
 }
 const COLOR = { skin: '#f7b21b', deep: '#e8961a', red: '#f2522f', band: '#e5402a', cream: '#fff1b8', wing: '#fde68a', back: '#df8d17', white: '#fff8e1', ink: '#1f1a17', mouth: '#7a1f1a' }
 const EYE = { white: COLOR.white, ink: COLOR.ink, skin: COLOR.skin, line: '#9a5a12' }
 const NEAR = { drum: '#df8d17', shank: '#e5402a', wide: [6, 9, 4.5] as const }, FAR = { drum: '#c27510', shank: '#c2301f', wide: [6, 9, 4.5] as const }
 /** The neck's ends at rest: in the chest and under the head. */
-const BASE: Point = [30, -119], TOP: Point = [41, -181], HIPS: Point = [-20, -88]
+const CHEST: Point = [30, -119], TOP: Point = [41, -181], HIPS: Point = [-20, -88]
 
 type Parts = Record<'torso' | 'wing' | 'tail' | 'comb' | 'face' | 'wattle' | 'pistol', Drawing> & { body: ReturnType<typeof soft>; open: Path2D; mark: Path2D; feather: Path2D; tip: Path2D }
 let parts: Parts | null = null
@@ -51,21 +51,21 @@ function wing(g: Ctx, raised: number, far: boolean, tone: Tone) {
   g.restore()
 }
 /** The neck from the chest to the head, wherever that is, with its little feather marks along it. */
-function neck(g: Ctx, to: Point, angle: number, tone: Tone) {
+function neck(g: Ctx, to: Point, angle: number, tone: Tone, BASE: Point = CHEST, thick = 23) {
   const far = Math.hypot(to[0] - BASE[0], to[1] - BASE[1]), long = Math.max(0, far / 63 - 1), pull = far * .42
-  const way = Math.atan2(to[1] - BASE[1], to[0] - BASE[0]), out = lerp(-80 * RAD, way, clamp01(long * .9) * .7), into = (-82 + angle * .82) * RAD
+  const way = Math.atan2(to[1] - BASE[1], to[0] - BASE[0]), out = lerp(-80 * RAD, way, clamp01(long * .9) * .7), into = lerp((-82 + angle * .82) * RAD, way + .3, clamp01((to[1] - BASE[1]) / 70) * .85)
   const c1: Point = [BASE[0] + Math.cos(out) * pull, BASE[1] + Math.sin(out) * pull], c2: Point = [to[0] - Math.cos(into) * pull, to[1] - Math.sin(into) * pull]
   const at = (k: number): Point => { const u = 1 - k, a = u * u * u, b = 3 * u * u * k, c = 3 * u * k * k, d = k * k * k; return [a * BASE[0] + b * c1[0] + c * c2[0] + d * to[0], a * BASE[1] + b * c1[1] + c * c2[1] + d * to[1]] }
   const N = 26, mid = Array.from({ length: N + 1 }, (_, i) => at(i / N)), left: Point[] = [], right: Point[] = [], lengths = [0], dirs: number[] = []
   for (let i = 0; i <= N; i++) {
-    const a = mid[Math.max(0, i - 1)], b = mid[Math.min(N, i + 1)], turn = Math.atan2(b[1] - a[1], b[0] - a[0]), wide = lerp(lerp(23, 13.2, 1 - (1 - i / N) ** 2.1), 12, clamp01(long * .5) * Math.sin(i / N * Math.PI))
+    const a = mid[Math.max(0, i - 1)], b = mid[Math.min(N, i + 1)], turn = Math.atan2(b[1] - a[1], b[0] - a[0]), wide = lerp(lerp(thick, 13.2, 1 - (1 - i / N) ** 2.1), 12, clamp01(long * .5) * Math.sin(i / N * Math.PI))
     if (i) lengths.push(lengths[i - 1] + Math.hypot(mid[i][0] - mid[i - 1][0], mid[i][1] - mid[i - 1][1]))
     dirs.push(turn); left.push([mid[i][0] + Math.sin(turn) * wide, mid[i][1] - Math.cos(turn) * wide]); right.push([mid[i][0] - Math.sin(turn) * wide, mid[i][1] + Math.cos(turn) * wide])
   }
   g.fillStyle = tone(COLOR.skin); g.beginPath(); g.moveTo(left[0][0], left[0][1])
   for (const p of left.slice(1)) g.lineTo(p[0], p[1])
   for (const p of right.reverse()) g.lineTo(p[0], p[1])
-  g.closePath(); g.fill(); g.beginPath(); g.arc(BASE[0], BASE[1], 23, 0, Math.PI * 2); g.fill()
+  g.closePath(); g.fill(); g.beginPath(); g.arc(BASE[0], BASE[1], thick, 0, Math.PI * 2); g.fill()
   const side = [5, -3, 1, 6, -6, 3, -2]
   for (let d = 9, i = 0; d < lengths[N] - 9; d += 8.4, i++) {
     let k = 0; while (lengths[k + 1] < d) k++
@@ -98,6 +98,7 @@ function head(g: Ctx, p: ChiPose, late: number, close: boolean, tone: Tone) {
   if (close) { g.strokeStyle = tone(COLOR.deep); g.lineWidth = 1.1; g.beginPath(); g.arc(51, -192, r + 1, 0, Math.PI * 2); g.stroke() }
   eye(g, hole, [51, -192], [r, r], [2.9 - wide * .5, 2.9 - wide * .5], { look: p.look ?? [.25, 0], lid: p.lid, low: p.low, brow: p.brow }, EYE, tone, close ? 1.05 : .9)
   if (p.hold === 'pistol') { g.save(); g.translate(71, -187); g.rotate(6 * RAD); g.scale(1.22, 1.22); g.translate(-9, -9); paint(g, art.pistol, tone); g.restore() }
+  else if (p.hold === 'across') { g.save(); g.translate(71, -187); g.rotate(94 * RAD); g.scale(1.35, -1.35); g.translate(-24, 6); paint(g, art.pistol, tone); g.restore() }
   else if (p.hold === 'corn') { g.fillStyle = tone('#ffe14a'); g.beginPath(); g.ellipse(75, -187, 3.4, 2.6, .4, 0, Math.PI * 2); g.fill() }
 }
 
@@ -107,9 +108,14 @@ export function chiHead(p: ChiPose, [x, y]: Point = [74, -188]): Point {
   const hx = TOP[0] + nx + dx * Math.cos(turn) - dy * Math.sin(turn) - HIPS[0], hy = TOP[1] + ny + dx * Math.sin(turn) + dy * Math.cos(turn) - HIPS[1]
   return [HIPS[0] + hx * Math.cos(body) - hy * Math.sin(body), HIPS[1] + (p.squat ?? 0) * 40 + hx * Math.sin(body) + hy * Math.cos(body)]
 }
+/** The same pose with the neck gone wherever it takes for the beak (or that point of the head) to be at `to`, in the character's own space. */
+export function chiReach(p: ChiPose, to: Point, point?: Point): ChiPose {
+  const [x, y] = chiHead({ ...p, neck: [0, 0] }, point), body = -(p.lean ?? 0) * RAD, dx = to[0] - x, dy = to[1] - y
+  return { ...p, neck: [dx * Math.cos(body) - dy * Math.sin(body), dx * Math.sin(body) + dy * Math.cos(body)] }
+}
 /** Draws Chi at the second `t` of what `act` does. `close`: the camera is near enough to see the feathers. `only`: just
- * the neck and the head, when the rest is behind something. `tail`: its own tone, for hens of another color. */
-export function chi(g: Ctx, t: number, act: (t: number) => ChiPose, tone: Tone = plain, { close = false, only, tail = tone }: { close?: boolean; only?: 'neck'; tail?: Tone } = {}) {
+ * the neck and the head, coming out of `from` (her own space; else the chest), or just the body, when something is in between. `tail`: its own tone, for hens of another color. */
+export function chi(g: Ctx, t: number, act: (t: number) => ChiPose, tone: Tone = plain, { close = false, only, from, tail = tone }: { close?: boolean; only?: 'neck' | 'body'; from?: Point; tail?: Tone } = {}) {
   const p = act(t), before = act(t - .08), s = p.s ?? 1, face = p.flip ? -1 : 1
   // how fast the head turns and the body goes: what hangs from them answers
   const spin = ((p.head ?? 0) + (p.lean ?? 0) - (before.head ?? 0) - (before.lean ?? 0)) / .08, vy = (p.y - before.y) / .08 / s + ((p.neck?.[1] ?? 0) - (before.neck?.[1] ?? 0)) / .08, vx = (p.x - before.x) / .08 / s * face
@@ -122,21 +128,23 @@ export function chi(g: Ctx, t: number, act: (t: number) => ChiPose, tone: Tone =
     g.strokeStyle = tone(look.shank); g.lineWidth = 4.5; g.save(); g.translate(at[0], at[1]); g.rotate(Math.max(-30, turn) * .7 * RAD); g.beginPath(); g.moveTo(15, 2); g.lineTo(0, 0); g.lineTo(10, 4); g.moveTo(0, 0); g.lineTo(-9, 2); g.stroke(); g.restore()
   }
   stand(g, p, () => {
-    if (!only) { drawLeg(-26, p.feet?.[1], FAR); drawLeg(-14, p.feet?.[0], NEAR) }
+    if (only !== 'neck') { drawLeg(-26, p.feet?.[1], FAR); drawLeg(-14, p.feet?.[0], NEAR) }
     g.save(); g.translate(HIPS[0], HIPS[1] + low); g.rotate(lean); g.scale(puff, puff); g.translate(-HIPS[0], -HIPS[1])
-    if (!only) {
+    if (only !== 'neck') {
       wing(g, p.far ?? p.wing ?? 0, true, tone)
       g.save(); g.translate(-52, -110); g.rotate(((p.tail ?? 0) + sag) * RAD); g.translate(52, 110); paint(g, made().tail, tail); g.restore()
       // the chest goes down with a neck that bends: at rest it reaches up into it
       const [nx, ny] = p.neck ?? [0, 0], bent = clamp01((ny + Math.abs(nx) * .4) / 60)
       g.fillStyle = tone(COLOR.skin); g.fill(made().body((x, y) => y < -121 && x > -6 ? [x, lerp(y, -119 - (28 - Math.abs(x - 28)) * .16, bent)] : [x, y])); paint(g, made().torso.slice(1), tone)
     }
-    const to: Point = [TOP[0] + (p.neck?.[0] ?? 0), TOP[1] + (p.neck?.[1] ?? 0)], turn = p.head ?? 0
-    neck(g, to, turn, tone)
-    g.save(); g.translate(to[0], to[1]); g.rotate(turn * RAD)
-    if (p.tilt) g.transform(1, 0, Math.sin(p.tilt * RAD) * .25, Math.cos(p.tilt * RAD * .55), 0, 0)
-    g.translate(-TOP[0], -TOP[1]); head(g, p, late, close, tone); g.restore()
-    if (!only) wing(g, p.wing ?? 0, false, tone)
+    if (only !== 'body') {
+      const to: Point = [TOP[0] + (p.neck?.[0] ?? 0), TOP[1] + (p.neck?.[1] ?? 0)], turn = p.head ?? 0
+      if (from) { const dx = from[0] - HIPS[0], dy = from[1] - HIPS[1] - low; neck(g, to, turn, tone, [HIPS[0] + dx * Math.cos(lean) + dy * Math.sin(lean), HIPS[1] - dx * Math.sin(lean) + dy * Math.cos(lean)], 10) } else neck(g, to, turn, tone)
+      g.save(); g.translate(to[0], to[1]); g.rotate(turn * RAD)
+      if (p.tilt) g.transform(1, 0, Math.sin(p.tilt * RAD) * .25, Math.cos(p.tilt * RAD * .55), 0, 0)
+      g.translate(-TOP[0], -TOP[1]); head(g, p, late, close, tone); g.restore()
+    }
+    if (only !== 'neck') wing(g, p.wing ?? 0, false, tone)
     g.restore()
   })
 }

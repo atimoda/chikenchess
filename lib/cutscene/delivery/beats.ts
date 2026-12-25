@@ -2,7 +2,7 @@
 // While the waltz plays a scene lasts whole bars of it (3/4 at 156 beats a minute), so that every cut falls on a downbeat.
 export const BAR = 180 / 156
 
-export const LONG = { windows: 16 * BAR, ride: 10 * BAR, town: 6 * BAR, road: 10 * BAR, doorbell: 12 * BAR, pistol: 7 * BAR, eyes: 10 * BAR, drive: 14 * BAR, opening: 6 * BAR } as const
+export const LONG = { windows: 16 * BAR, ride: 10 * BAR, town: 6 * BAR, road: 10 * BAR, doorbell: 13 * BAR, pistol: 8 * BAR, eyes: 11 * BAR, drive: 14 * BAR, opening: 6 * BAR } as const
 /** 1. The stable, the coop and the warm room, in one go along the front of the house. */
 export const WINDOWS = { hen: .3, first: .6, second: 1.05, clock: 1.5, pours: 2.7, full: 4.5, kernel: 5.35, growls: 6.05, puddle: 9.55, shakes: 10.15, bursts: 17.5, flash: 16.35, thunder: 16.7, rings: 17.3 } as const
 /** 2. Chi is the last one out; Ken gets in too; the engine starts at the third try. */
@@ -12,5 +12,17 @@ export const TOWN = { lights: .55, passes: 1.75, crow: 1.55, dark: 2.6, flash: 5
 /** 4. What Chi sees between the slats, and Chi seeing it: how many bars each shot lasts. The conductor turns his face at
  * `turns`; at `all` every head follows the tractor. */
 export const ROAD = { cuts: [0, 3, 4, 7, 8, 9, 10].map(n => n * BAR), turns: 6.55, gasps: 7.6, all: 9 * BAR + .25, out: 11.1 } as const
-/** 5. The doorbell, told by shadows; then, at ground level, the hat and the pistol. */
-export const DOOR = { stops: 1.35, enters: 1.75, stands: 3.35, hat: 3.75, comb: 4.75, bell: 5 * BAR, ding: 6.05, dong: 6.62, back: 6 * BAR, creaks: 7.55, opens: 7.7, host: 8.05, offers: 8.55, leans: 9.05, bite: 10.05, draws: 10.4, ground: 9.5 * BAR, falls: 11.2, flees: 11.05, slides: 11.35, rests: 12.75, settles: 12.95 } as const
+/** 5. The doorbell, told by shadows. At `ground` the camera goes down to the doorstep, and does not cut again until the pistol is safe. */
+export const DOOR = { stops: 1.35, enters: 1.75, stands: 3.35, hat: 3.75, comb: 4.75, bell: 5 * BAR, ding: 6.1, dong: 6.72, back: 6.5 * BAR, creaks: 8.1, opens: 8.28, host: 8.63, offers: 9.13, leans: 9.63, bite: 10.63, draws: 10.98, ground: 10 * BAR } as const
+/** 5 and 6, from that second on: hen, hat and pistol leave the light; Chi's neck goes for it, twice; it does not fit
+ * between the slats; and someone in a top hat comes to see what that was. */
+export const GROUND = {
+  flees: .1, falls: .2, slides: .74, rests: 2.15, looks: 2.5, cut: 3 * BAR,
+  peeks: 3.95, short: 5, checks: 5.4, breath: 5.8, bites: 6.8, clank: 7.45, turns: 7.6, leaves: 8.25, tries: [8.35, 8.75], squints: 8.95, tilts: 9.3, inside: 9.75, comes: 8.95, stops: 11.35, more: [11.6, 12],
+} as const
+/** 7. Down the street the lamps come back, one by one, and nearer; then a single shot at the glass of the cab, from Chi's
+ * side: whoever is asleep in there has teeth. */
+export const EYES = {
+  gate: [.32, .56], lamps: [.12, .95, 1.5, 2.05], glass: 2.5 * BAR, steel: [3.12, 3.34], lets: 3.6, taps: [3.92, 4.07, 4.22], rises: 4, yawns: 4.45, sees: 5.2, licks: 5.95, wipes: [7.2, 7.55], crowd: 7.8,
+  road: 8.55, wing: 9.25, back: 10.05, slam: 10.6, paw: 10.98, nods: 11.5, goes: 11.95,
+} as const
