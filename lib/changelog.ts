@@ -17,6 +17,13 @@ const RECENT = [
       { title: 'Campanha · Classical', items: [
         'Nova cidade: Dortmund 1966, com uma valsa vienense original para orquestra inteira. Os violinos cantam o tema, os violoncelos têm um trio só deles e os metais fecham a noite.',
       ] },
+      { title: 'Campanha · Cutscenes', items: [
+        'Primeira cutscene da campanha, “A entrega”: Pig, Chi e Ken numa noite de chuva a caminho de Dortmund. Por enquanto ela toca na página /cutscene.',
+      ] },
+      { title: 'Pátio · Aliens e zumbis', items: [
+        'As notas dos aliens só causam dano musical: gastam a barra de música e não tiram mais vida quando ela acaba.',
+        'A nota de um alien que passa por um zumbi o deixa mais zumbi: tira a harmonia que você já tinha dado a ele. Só a nota rebatida ou a de um instrumento salva.',
+      ] },
       { title: 'Pátio · Modo editor', items: [
         'Novo modelo em Energia → Torres: Torre de ferro.',
       ] },

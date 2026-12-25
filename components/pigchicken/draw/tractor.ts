@@ -30,23 +30,24 @@ const moving = (t: TractorSeen) => Math.abs(t.vx) > 5
 
 /** behind the characters: the trailer's far wall and floor, the cab's dark inside and its seat */
 export function drawTractorsBack(ctx: Ctx, camX: number, view: ViewRect, time = performance.now() / 1000) {
-  for (const t of tractorsSeen()) {
-    if (!visible(t, camX, view)) continue
-    ctx.save()
-    into(ctx, t, camX, tractorShake(t.mode, time, moving(t)))
-    const T = TRAILER
-    // far wall: the inside of the box, darker, with its slats
-    ctx.fillStyle = GREEN_DEEP
-    ctx.fillRect(T.l + 4, T.top + 6, T.r - T.l - 8, T.floor - T.top)
-    ctx.fillStyle = GREEN_DARK
-    for (let y = T.top + 16; y < T.floor - 8; y += 22) ctx.fillRect(T.l + 6, y, T.r - T.l - 12, 11)
-    // the cab's inside and the seat's back
-    ctx.fillStyle = "#2a2d31"
-    ctx.fillRect(CAB.l + 6, CAB.roof + 10, CAB.r - CAB.l - 12, CAB.floor - CAB.roof - 6)
-    ctx.fillStyle = "#151617"
-    roundRect(ctx, CAB.l + 18, CAB.floor - 78, 22, 80, 6); ctx.fill()
-    ctx.restore()
-  }
+  for (const t of tractorsSeen()) if (visible(t, camX, view)) drawTractorBack(ctx, t, camX, time)
+}
+/** one tractor's far side (the cutscenes draw theirs with it) */
+export function drawTractorBack(ctx: Ctx, t: TractorSeen, camX: number, time: number) {
+  ctx.save()
+  into(ctx, t, camX, tractorShake(t.mode, time, moving(t)))
+  const T = TRAILER
+  // far wall: the inside of the box, darker, with its slats
+  ctx.fillStyle = GREEN_DEEP
+  ctx.fillRect(T.l + 4, T.top + 6, T.r - T.l - 8, T.floor - T.top)
+  ctx.fillStyle = GREEN_DARK
+  for (let y = T.top + 16; y < T.floor - 8; y += 22) ctx.fillRect(T.l + 6, y, T.r - T.l - 12, 11)
+  // the cab's inside and the seat's back
+  ctx.fillStyle = "#2a2d31"
+  ctx.fillRect(CAB.l + 6, CAB.roof + 10, CAB.r - CAB.l - 12, CAB.floor - CAB.roof - 6)
+  ctx.fillStyle = "#151617"
+  roundRect(ctx, CAB.l + 18, CAB.floor - 78, 22, 80, 6); ctx.fill()
+  ctx.restore()
 }
 
 // the smoke from the exhausts (world): where, how fast, how big, how old (s)
@@ -146,6 +147,27 @@ function tractorBody(ctx: Ctx, t: TractorSeen) {
   if (t.mode === "off") { ctx.fillStyle = "rgba(40,40,40,0.55)"; ctx.beginPath(); ctx.arc(HOOD.r - 30, HOOD.top + 20, 8, 0, Math.PI * 2); ctx.fill() }
 }
 
+/** one tractor's near side, with no smoke nor hint: the trailer's wall, the wheels and the tractor. `turned`: how far its
+ * wheels have rolled (default: as far as it went from its place) */
+export function drawTractorFront(ctx: Ctx, t: TractorSeen, camX: number, time: number, turned = t.off) {
+  // the wheels roll with the way it went (mirrored, the same turn reads the right way)
+  const roll = (r: number) => (t.box.params.flip ? -turned : turned) / r
+  ctx.save()
+  into(ctx, t, camX)
+  for (const x of WHEELS.trailer) wheel(ctx, x, TRACTOR_BOX.h - WHEELS.trailerR, WHEELS.trailerR, roll(WHEELS.trailerR))
+  ctx.restore()
+  ctx.save()
+  into(ctx, t, camX, tractorShake(t.mode, time, moving(t)))
+  trailerFront(ctx)
+  tractorBody(ctx, t)
+  ctx.restore()
+  ctx.save()
+  into(ctx, t, camX)
+  wheel(ctx, WHEELS.rear, TRACTOR_BOX.h - WHEELS.rearR, WHEELS.rearR, roll(WHEELS.rearR))
+  wheel(ctx, WHEELS.front, TRACTOR_BOX.h - WHEELS.frontR, WHEELS.frontR, roll(WHEELS.frontR))
+  ctx.restore()
+}
+
 /** in front of the characters: the trailer's near wall, the wheels, the tractor and its smoke, and the hints */
 export function drawTractorsFront(ctx: Ctx, camX: number, view: ViewRect, time = performance.now() / 1000) {
   const dt = Math.max(0, Math.min(0.1, time - lastT)); lastT = time
@@ -162,22 +184,7 @@ export function drawTractorsFront(ctx: Ctx, camX: number, view: ViewRect, time =
       vx: -t.vx * 0.35 - dir * (6 + Math.random() * 14), vy: -(45 + Math.random() * 35), r: 6 + Math.random() * 4, t: 0, life: 1.4 + Math.random() * 0.8,
     })
     if (!visible(t, camX, view)) continue
-    // the wheels roll with the way it went (mirrored, the same turn reads the right way)
-    const roll = (r: number) => (t.box.params.flip ? -t.off : t.off) / r
-    ctx.save()
-    into(ctx, t, camX)
-    for (const x of WHEELS.trailer) wheel(ctx, x, TRACTOR_BOX.h - WHEELS.trailerR, WHEELS.trailerR, roll(WHEELS.trailerR))
-    ctx.restore()
-    ctx.save()
-    into(ctx, t, camX, shake)
-    trailerFront(ctx)
-    tractorBody(ctx, t)
-    ctx.restore()
-    ctx.save()
-    into(ctx, t, camX)
-    wheel(ctx, WHEELS.rear, TRACTOR_BOX.h - WHEELS.rearR, WHEELS.rearR, roll(WHEELS.rearR))
-    wheel(ctx, WHEELS.front, TRACTOR_BOX.h - WHEELS.frontR, WHEELS.frontR, roll(WHEELS.frontR))
-    ctx.restore()
+    drawTractorFront(ctx, t, camX, time)
   }
   for (let i = puffs.length - 1; i >= 0; i--) {
     const p = puffs[i]

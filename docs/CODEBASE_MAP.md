@@ -11,6 +11,7 @@ Leia esta página para localizar a área; depois abra só o mapa da área e os m
 | Partida: tabuleiro, widgets, cartas e poderes, bots e análise, globo, campanhas, progresso, efeitos sonoros | [match.md](codebase/match.md) | `components/chess-game.tsx`, `hooks/`, `lib/chess-*.ts`, `components/world-map.tsx` |
 | Galinha, Vestiário, jogadores locais, movimento, controles, itens e combate | [patio-characters.md](codebase/patio-characters.md) | `lib/chicken/`, `components/chicken/`, `lib/pigchicken/` |
 | Pátio / PigChicKen: cenário, online, Templo, editor, músicas | [patio.md](codebase/patio.md) | `lib/chicken/`, `lib/pigchicken/`, `components/chicken/`, `components/pigchicken/` |
+| Cutscenes da campanha (tocador, “A entrega”) | [cutscenes.md](mechanics/cutscenes.md) | `lib/cutscene/`, `components/cutscene/`, `app/cutscene/` |
 | Pátio: tempo correndo, chuva, vento, furacão, raios e efeitos sobre todo o áudio | [patio-weather.md](codebase/patio-weather.md) | `lib/pigchicken/weather*.ts`, `lib/audio-bus.ts` |
 | Pátio: escalas dos instrumentos, Cordas soltas, vozes, instrumentos fixos (Harpa, Bateria), Próxima variação e tambores das armas | [patio-instruments.md](codebase/patio-instruments.md) | `lib/pigchicken/instrument-scales.ts`, `strings-play.ts`, `drum-kit.ts`, `synth.ts` |
 | Pátio: instrumentos de corda dedilhada (Balalaika, Harpejji, Violão: braço, afinações, som gravado, recarga abafada) | [patio-strings.md](codebase/patio-strings.md) | `lib/pigchicken/guitar.ts`, `harpejji.ts`, `guitar-play.ts`, `balalaika.ts` |
