@@ -23,6 +23,7 @@ import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, ne
 import { MUSIC_BAR, NOTE_FORCES, type NoteForces } from './note-force'
 import { NOTE_LATE, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, shotPace, type NoteShot, type NoteShotEvent } from './note-shots'
 import { FUSE_LIFE, NOTE_LOAD, POP_SPEED, fuseInto, fuseKeeps, fusedParts, isDefense, noteParts, popAngles, popGap, stickable, sticks, touches } from './note-fuse'
+import { HEADSHOT, hitsHead, targetHead, type Head } from './headshot'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { CHEST_BOX, CHEST_GLOW, chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
 import { emitFireworkEvent, queueFireworkBurst } from './firework-bus'
@@ -510,7 +511,7 @@ export function createCombat() {
   // id: the local player it is (the souls act on their owner through it); the chicks have none
   // push(vx, vy, damage): damage is what the blow does, for a bird grabbed on a wall (lib/chicken/grab-damage.ts);
   // without it the push always takes it off. v: its velocity now (the Corrente-gancho's pull keeps it at its speed)
-  let blastActors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void }[] = []
+  let blastActors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; head?: () => Head | null }[] = []
   // other catchable birds in the world (the chicks that follow her): where they are (world px, their middle and
   // size) and what to do when the Passaguá catches one (the Parquinho removes it)
   let catchables: Catchable[] = []
@@ -1456,8 +1457,12 @@ export function createCombat() {
   // another browser's chicken at (x, y): a shot from here stops there (that browser decides what it does)
   const netBodyHit = (x: number, y: number, pad = 0) => netBodies.find(c => x >= c.x - 45 - pad && x <= c.x + 45 + pad && y >= c.y - 200 - pad && y <= c.y + pad)
   const netBodyAt = (x: number, y: number, pad = 0) => !!netBodyHit(x, y, pad)
-  function hurtPlayer(a: (typeof blastActors)[number], damage: number, pushX: number, x: number, y: number) {
+  // ---------- Headshot (lib/pigchicken/headshot.ts): a hit at (x, y) that came along (dx, dy) ----------
+  const headOfTarget = (t: Target, x: number, y: number, dx: number, dy: number) => (t.kind === 'zombie' || t.kind === 'dummy') && hitsHead(targetHead(t), targetBox(t), x, y, dx, dy, t.kind === 'dummy')
+  const headOfPlayer = (a: (typeof blastActors)[number], x: number, y: number, dx: number, dy: number) => !!a.head && hitsHead(a.head(), a.box, x, y, dx, dy)
+  function hurtPlayer(a: (typeof blastActors)[number], damage: number, pushX: number, x: number, y: number, head = false) {
     if (!(damage > 0)) return
+    if (head) damage *= HEADSHOT.player
     // (she flinches even from a weapon that does not push)
     const px = Math.sign(pushX || 1) * Math.max(PVP_MIN_PUSH, Math.abs(pushX))
     a.push(px, -Math.abs(px) * PVP_LIFT, damage)
@@ -1561,7 +1566,7 @@ export function createCombat() {
           const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r
           if (y > ctx.groundY || boxAt(ctx.boxes, x, y)) break
           const pal = playerAt(x, y, 0, undefined, b.pid)
-          if (pal?.id && !hit.has(pal.id)) { hit.add(pal.id); if (!parriesFrom(pal.id, b.x, b.y)) hurtPlayer(pal, b.damage, Math.cos(b.angle) * b.push, x, y) }
+          if (pal?.id && !hit.has(pal.id)) { hit.add(pal.id); if (!parriesFrom(pal.id, b.x, b.y)) hurtPlayer(pal, b.damage, Math.cos(b.angle) * b.push, x, y, headOfPlayer(pal, b.x, b.y, Math.cos(b.angle), Math.sin(b.angle))) }
         }
       }
       return
@@ -1583,7 +1588,7 @@ export function createCombat() {
       if (!line && (dist > b.reach || (Math.abs(diff) > b.arc / 2 && dist > 10))) continue
       b.struck?.add(a.id)
       if (parriesFrom(a.id, b.x, b.y, b.path ? undefined : b.kind)) continue
-      hurtPlayer(a, b.damage * (b.tip && isTipTouch(line ? touch(a)! : dist, b.reach) ? b.tip : 1), Math.sign(dx || 1) * b.push, cx - Math.sign(dx) * half, cy)
+      hurtPlayer(a, b.damage * (b.tip && isTipTouch(line ? touch(a)! : dist, b.reach) ? b.tip : 1), Math.sign(dx || 1) * b.push, cx - Math.sign(dx) * half, cy, line && headOfPlayer(a, b.x, b.y, Math.cos(b.angle), Math.sin(b.angle)))
     }
   }
   function stepRemoteBlows(dt: number, ctx: StepCtx) {
@@ -1598,7 +1603,7 @@ export function createCombat() {
     }
   }
   // melee: a blow (Golpe, the staffs' blows) or a Bicada, the only hits a Gongo answers to
-  function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null, melee = false) {
+  function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null, melee = false, head = false) {
     if (t.deadT > 0 || damage <= 0) return
     // Sequencers open with Usar. Gongos still accept melee hits.
     if (t.kind === 'button') {
@@ -1615,12 +1620,14 @@ export function createCombat() {
       burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null)
       return
     }
-    // the owner's enemy: it shows the hit here and the owner decides what it does
+    const plain = damage
+    if (head) damage *= HEADSHOT.foe
+    // the owner's enemy: it shows the hit here and the owner decides what it does (a headshot's extra included)
     if (t.mirror && reportHit && t.net !== undefined) {
       t.flash = 0.12
       addText(x, y - 10, String(Math.round(damage)), t.kind === 'undead' ? '#c9ced6' : '#ffd166')
       if (t.kind !== 'zombie') burst(x, y, 5, t.kind === 'undead' ? '#9aa0a8' : '#ffd166', 160, 2)
-      reportHit({ id: t.net, d: damage, px: pushX, x, y })
+      reportHit({ id: t.net, d: plain, px: pushX, x, y, ...(head ? { hs: 1 as const } : {}) })
       return
     }
     if (blocked(t, x, y)) return
@@ -3106,7 +3113,7 @@ export function createCombat() {
               break
             }
             const a = playerAt(x, y, d.size, undefined, pid)
-            if (a) { hurtPlayer(a, d.damage, Math.sign(s.x2 - s.x1) * 120, x, y); break }
+            if (a) { hurtPlayer(a, d.damage, Math.sign(s.x2 - s.x1) * 120, x, y, headOfPlayer(a, x, y, s.x2 - s.x1, s.y2 - s.y1)); break }
           }
         }
         tracers.push({ x1: s.x1, y1: s.y1, x2, y2, life: 0.12 }); burst(x2, y2, 4, '#fff3b0', 120, 2)
@@ -3446,7 +3453,7 @@ export function createCombat() {
             harmonize(t, bulletForce(b.item), Math.sign(b.vx) * 40, x, y, b.note, items[b.item].stun, b.item)
             if (t.kind === 'alien' || t.kind === 'zombie') grooveGain(b.by, 'play')
           }
-          else hitTarget(t, b.damage, Math.sign(b.vx) * 40, x, y, weaponClass(b.item))
+          else hitTarget(t, b.damage, Math.sign(b.vx) * 40, x, y, weaponClass(b.item), false, headOfTarget(t, x, y, b.vx, b.vy))
           b.hits.add(t.id)
           if (b.hits.size > b.pierce) return true
           break
@@ -3463,7 +3470,7 @@ export function createCombat() {
           if (pvpHits.get(b)?.has(a.id)) continue
           if (b.explode > 0 || dry) { b.x = x; b.y = y; return gone(x, y) }
           firstPvpHit(b, a.id)
-          hurtPlayer(a, b.remote ? items[b.item].damage : b.damage, Math.sign(b.vx) * 120, x, y)
+          hurtPlayer(a, b.remote ? items[b.item].damage : b.damage, Math.sign(b.vx) * 120, x, y, headOfPlayer(a, x, y, b.vx, b.vy))
           if (pvpHits.get(b)!.size + b.hits.size > b.pierce) { b.x = x; b.y = y; return true }
           break
         }
@@ -4039,7 +4046,7 @@ export function createCombat() {
         const at = lineTo(targetBox(t))
         if (at === null) return
         const x = origin.x + Math.cos(sw.angle) * at, y = origin.y + Math.sin(sw.angle) * at
-        hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(at, x, y)), Math.sign(Math.cos(sw.angle) || 1) * sw.push, x, y, 'impact', true)
+        hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(at, x, y)), Math.sign(Math.cos(sw.angle) || 1) * sw.push, x, y, 'impact', true, headOfTarget(t, x, y, Math.cos(sw.angle), Math.sin(sw.angle)))
         blow.impacts.push({ x: x - origin.x, y: y - origin.y, t: blow.t })
         blow.struck?.add(t)
         hits++
@@ -4071,7 +4078,7 @@ export function createCombat() {
       firstPvpHit(blow, a.id)
       if (parriesFrom(a.id, origin.x, origin.y, blow.path ? undefined : blow.kind)) { hits++; continue }
       const hx = cx - Math.sign(dx) * half
-      hurtPlayer(a, sw.damage * tipOf(at, hx, cy), Math.sign(dx || 1) * sw.push, hx, cy)
+      hurtPlayer(a, sw.damage * tipOf(at, hx, cy), Math.sign(dx || 1) * sw.push, hx, cy, !!seg?.line && headOfPlayer(a, origin.x, origin.y, Math.cos(sw.angle), Math.sin(sw.angle)))
       blow.impacts.push({ x: hx - origin.x, y: cy - origin.y, ...(seg ? { t: blow.t } : {}) })
       hits++
     }
@@ -4986,7 +4993,7 @@ export function createCombat() {
 
   return {
     setNoteRemoteBoxes(boxes: BlastBox[]) { noteRemoteBoxes = boxes },
-    setBlastActors(actors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void }[]) { blastActors = actors },
+    setBlastActors(actors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; head?: () => Head | null }[]) { blastActors = actors },
     /** The barra de música of a player here, and what fills and empties it (Personagem → Barra de música). */
     groove: (id: string) => groove.of(id),
     /** The fields of the players here in the Refrão, where the notes go back, and the notes just sent back by each. */
@@ -5659,7 +5666,7 @@ export function createCombat() {
       if (h.un) { untune(t, h.un); return true }
       // a note in a voice no instrument has was sung by a soul flying free: it fills, and leaves no mark
       if (h.n) harmonize(t, h.d, h.px, h.x, h.y, { midi: h.n.m, color: h.n.c, sym: h.n.s, wave: h.n.w, phase: 0, voice: h.n.v as VoiceId }, h.st ?? 0, shotClass(null, h.n.v) ? null : 'soul')
-      else hitTarget(t, h.d, h.px, h.x, h.y)
+      else hitTarget(t, h.d, h.px, h.x, h.y, null, false, !!h.hs && !!targetHead(t))
       if (h.sh && shockable(t)) applyShock(t, h.sh[0], h.sh[1], h.sh[2])
       return true
     },
@@ -6111,11 +6118,11 @@ export function createCombat() {
               targets.forEach(t => {
                 if (hit.has(t.id) || t.deadT > 0 || x < t.x - t.w / 2 || x > t.x + t.w / 2 || y < t.y - t.h || y > t.y) return
                 hit.add(t.id)
-                hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact', true)
+                hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact', true, headOfTarget(t, at.x, at.y, Math.cos(peck!.angle), Math.sin(peck!.angle)))
               })
               // Dano entre jogadores: the beak hurts the other players here too
               const pal = pvp ? playerAt(x, y, 0, active) : undefined
-              if (pal?.id && firstPvpHit(peck!, pal.id)) hurtPlayer(pal, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y)
+              if (pal?.id && firstPvpHit(peck!, pal.id)) hurtPlayer(pal, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, headOfPlayer(pal, at.x, at.y, Math.cos(peck!.angle), Math.sin(peck!.angle)))
               for (const p of pickups) if (Math.hypot(x - p.x, y - (p.y - PICKUP_HIT_R)) <= PICKUP_HIT_R) touched.add(p)
             }
           }
@@ -6374,14 +6381,14 @@ export function createCombat() {
         if (!t.hit && !t.room) for (const g of targets) {
           if (g.deadT > 0) continue
           if (Math.abs(t.x - g.x) < g.w / 2 + 10 && t.y > g.y - g.h && t.y < g.y) {
-            if (!t.remote) { hitTarget(g, t.damage, Math.sign(t.vx) * 220, t.x, t.y, 'impact'); zap({ x: t.x, y: t.y }, [g], items[t.owned.item], false, t.owned) }
+            if (!t.remote) { hitTarget(g, t.damage, Math.sign(t.vx) * 220, t.x, t.y, 'impact', false, headOfTarget(g, t.x, t.y, t.vx, t.vy)); zap({ x: t.x, y: t.y }, [g], items[t.owned.item], false, t.owned) }
             t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200)
           }
         }
         // Dano entre jogadores: it hits the other players here once (another browser's, with its item's damage)
         if (pvp && !t.hit && !t.room) {
           const a = playerAt(t.x, t.y, 10, t.remote ? undefined : t.by, t.pid)
-          if (a) { hurtPlayer(a, t.remote ? items[t.owned.item].throwDamage : t.damage, Math.sign(t.vx) * 220, t.x, t.y); t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200) }
+          if (a) { hurtPlayer(a, t.remote ? items[t.owned.item].throwDamage : t.damage, Math.sign(t.vx) * 220, t.x, t.y, headOfPlayer(a, t.x, t.y, t.vx, t.vy)); t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200) }
         }
         const top = landing(tBoxes, t.x, py, t.y, b => b.solid !== false)
         const side = !top && solidAt(tBoxes, t.x, t.y)
@@ -6407,12 +6414,12 @@ export function createCombat() {
           if (!f.remote) for (const g of targets) {
             if (g.deadT > 0 || f.hits.has(g.id) || Math.abs(f.x - g.x) > g.w / 2 + 16 || f.y < g.y - g.h - 12 || f.y > g.y + 12) continue
             f.hits.add(g.id)
-            hitTarget(g, f.damage, Math.sign(f.vx || 1) * f.push, f.x, f.y, 'impact')
+            hitTarget(g, f.damage, Math.sign(f.vx || 1) * f.push, f.x, f.y, 'impact', false, headOfTarget(g, f.x, f.y, f.vx, f.vy))
             if (g.kind !== 'button') zap({ x: f.x, y: f.y }, [g], fd, false, f.owned)
           }
           // Dano entre jogadores: the other players here it crosses (another browser's, with its item's numbers)
           const a = pvp ? playerAt(f.x, f.y, 16, f.remote ? undefined : f.owner, f.pid) : undefined
-          if (a?.id && firstPvpHit(f, a.id)) hurtPlayer(a, f.remote ? fd.returnDamage : f.damage, Math.sign(f.vx || 1) * (f.remote ? fd.returnPush : f.push), f.x, f.y)
+          if (a?.id && firstPvpHit(f, a.id)) hurtPlayer(a, f.remote ? fd.returnDamage : f.damage, Math.sign(f.vx || 1) * (f.remote ? fd.returnPush : f.push), f.x, f.y, headOfPlayer(a, f.x, f.y, f.vx, f.vy))
         }
         // it bends to the side she turned the aim to since the throw; the bend follows the aim in about a tenth of a
         // second, so a change of side is a smooth turn

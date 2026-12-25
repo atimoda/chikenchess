@@ -182,6 +182,8 @@ export type ChickenEngine = {
   // item points at `angle` (screen radians); her shoulder for (0, 0)
   heldPoint: (angle: number, x: number, y: number) => { x: number; y: number }
   rigPoint: (point: 'hand' | 'mouth' | 'neck') => { x: number; y: number }
+  /** Her head as drawn now: a circle, where a hit is a headshot (null while it cannot be measured). */
+  getHead: () => { x: number; y: number; r: number } | null
   // A push (px/s), e.g. recoil, only in the air by default. Blast=true also launches
   // her off the floor/wall and keeps its sideways impulse until landing.
   // `damage`: what the blow that pushes her does (a blast, a dropping). Grabbed on a wall or a ceiling, she holds on
@@ -252,6 +254,8 @@ const SHOCKING_GROUND_GRACE = 0.12
 const BOX_PART = /^(.*):(top|bottom|left|right|under|topBelow)(?:~\d+)?$/
 // where Ken's tail points at rest from its pivot (degrees, rig units, 0 = forward): the Rabada turns it from here
 const TAIL_REST_DEG = 117
+// each class's head in its rest pose (rig units): the round of the drawing, without ears, comb or beak tip
+const HEADS = { bird: { x: 44, y: -188, r: 25 }, pig: { x: -26, y: -168, r: 44 }, fox: { x: -1, y: -175, r: 38 }, chick: { x: 42, y: -142, r: 30 } }
 const PIV: Record<string, [number, number]> = {
   legF: [-14, -88], tibF: [-14, -58], shinF: [-14, -26], toeF: [-14, 14],
   legB: [-26, -88], tibB: [-26, -58], shinB: [-26, -26], toeB: [-26, 14],
@@ -3199,6 +3203,13 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const m = rigMatrix(node)
       const p = m ? new DOMPoint(at.x, at.y).matrixTransform(m) : shoulder()
       return { x: p.x, y: p.y }
+    },
+    getHead() {
+      const m = rigMatrix(human ? el.body : el.head), sp = species ?? lookSpecies
+      if (!m || (human && !hum.J)) return null
+      const c = human ? { x: hum.J!.head[0] - hum.shift[0], y: hum.J!.head[1] - hum.shift[1], r: HUMAN_SKEL[human.skel].headR } : HEADS[sp === 'pig' || sp === 'fox' || sp === 'chick' ? sp : 'bird']
+      const p = new DOMPoint(c.x, c.y).matrixTransform(m)
+      return { x: p.x, y: p.y, r: c.r * R.scale }
     },
     setHeld(next) {
       if (portalEntry) return

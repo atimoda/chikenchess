@@ -2040,7 +2040,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       combat.enemyEffects.settings = enemyVisuals
       combat.setBlastActors([engine, ...Array.from(extras?.current?.values() ?? []), ...Array.from(chicks?.current?.values() ?? [])].map(eng => {
         const st = eng.getMotionState(), x = st.x + camX, y = st.y - camY
-        return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage) }
+        return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage), head: () => { const h = eng.getHead(); return h && { x: h.x + camX, y: h.y - camY, r: h.r } } }
       }))
       // the weather, before the shots move: the wind on everyone, the lightning, what the rain does
       weather.step(dt, {
@@ -2944,7 +2944,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (hitboxesRef.current) {
           drawHitboxes(ctx, combat, camX, camY, [...(seePrimary ? [["p1", engine] as const] : []), ...seenExtras].map(([id, eng]) => {
             const ms = eng.getMotionState(), es = eng.getState()
-            return { id, shoulder: es.shoulder, neck: eng.rigPoint("neck"), feet: { x: es.x, y: es.y }, scale: es.scale, angle: ms.angle, box: bodyBox(getChickenConfig().frames, ms.species, ms.x, ms.y, ms.scale, ms.face, poseOf(ms.state, ms.grounded, ms.angle), ms.angle) }
+            return { id, shoulder: es.shoulder, neck: eng.rigPoint("neck"), head: eng.getHead(), feet: { x: es.x, y: es.y }, scale: es.scale, angle: ms.angle, box: bodyBox(getChickenConfig().frames, ms.species, ms.x, ms.y, ms.scale, ms.face, poseOf(ms.state, ms.grounded, ms.angle), ms.angle) }
           }))
         }
         // the scale layer hides while a chicken is being dragged by the mouse/touch

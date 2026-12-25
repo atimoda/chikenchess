@@ -9,7 +9,7 @@ const idle = { fire: false, firePressed: false, melee: false, throwHeld: false, 
 const step = (c, dt = 0.016) => c.step(dt, body, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, idle, [], 1000, () => {})
 // a projectile flying into the dummy at x = 500 (a note when `note` is given)
 const shoot = (c, damage, note) => c.bullets.push({
-  x: 470, y: 940, vx: 900, vy: 0, dist: 0, damage, pierce: 0, hits: new Set(), size: 3, drop: 0, range: 2000,
+  x: 470, y: 985, vx: 900, vy: 0, dist: 0, damage, pierce: 0, hits: new Set(), size: 3, drop: 0, range: 2000,
   item: note ? 'flute' : 'pistol', t: 0, explode: 0, explodeDamage: 0, fuse: 0, bounce: 0,
   ...(note ? { note: { midi: 72, color: '#ff0', sym: '♪', wave: 0, phase: 0, voice: 'flute' }, ghost: true } : {}),
 })

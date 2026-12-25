@@ -22,6 +22,8 @@ export type NetHit = {
   sh?: [number, number, number]
   // an alien's note went through this zombie: what it takes from the harmony bar (and nothing else happens)
   un?: number
+  // it hit the head (lib/pigchicken/headshot.ts): d is the plain damage, the owner makes it bigger
+  hs?: 1
 }
 
 // a projectile someone fired: a bullet / note ('b'), an instant shot's tracer ('t'), a thrown item ('th')
@@ -231,6 +233,7 @@ export function cleanHit(h: unknown): NetHit | null {
     hit.st = num(o.st) ? Math.max(0, Math.min(10, o.st!)) : 0
   }
   if (Array.isArray(o.sh) && o.sh.length === 3 && o.sh.every(num)) hit.sh = [Math.max(0, Math.min(30, o.sh[0])), Math.max(0, Math.min(1, o.sh[1])), Math.max(0, Math.min(1000, o.sh[2]))]
+  if (o.hs === 1 && !hit.n) hit.hs = 1
   if (num(o.un) && o.un! > 0) hit.un = Math.min(1000, o.un!)
   return Math.abs(hit.x) < LIMIT && Math.abs(hit.y) < LIMIT ? hit : null
 }
