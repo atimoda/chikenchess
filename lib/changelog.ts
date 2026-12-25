@@ -25,6 +25,9 @@ const RECENT = [
       { title: 'Campanha · Cutscenes', items: [
         'Primeira cutscene da campanha, “A entrega”: Pig, Chi e Ken numa noite de chuva a caminho de Dortmund. Ela passa toda vez que a fase começa, e o botão Pular cena fica sempre à vista.',
       ] },
+      { title: 'Pátio · Mesa de chickenchess', items: [
+        'O Mulligan agora funciona nas partidas contra o bot em qualquer mesa, como na campanha: 2 ovos, pela carta ou pelo histórico de jogadas. O xeque-mate na mesa continua final.',
+      ] },
       { title: 'Pátio · Aliens e zumbis', items: [
         'As notas dos aliens só causam dano musical: gastam a barra de música e não tiram mais vida quando ela acaba.',
         'A nota de um alien que passa por um zumbi o deixa mais zumbi: tira a harmonia que você já tinha dado a ele. Só a nota rebatida ou a de um instrumento salva.',

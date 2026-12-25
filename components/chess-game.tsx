@@ -76,6 +76,7 @@ import { DESKTOP_CARDS_WIDTH, matchRestOffsets, useBoardPan } from "@/hooks/use-
 import { arrowsForAnalysis, type AnalysisArrowKind } from "@/lib/analysis-arrows"
 import { BoardResizeHandles } from "./board-resize-handles"
 import { GameActionCostHint, GameActionRow, GameBoardChanceBar, GameCityBackground, GameCityTitleIntro, GameFooter, GameWidgetConnections, GameWidgetEntranceStyles, GlobeGridIcon } from "./game-presentation"
+import { chessUndoPly } from "@/lib/pigchicken/chess-table"
 import { BotControlWidget } from "./bot-control-widget"
 import { BOT_KIND_NAMES, BOT_LEVEL_NAMES, ChessBot, DEFAULT_BOT_ID, DEFAULT_BOT_PROFILES, findBotProfile, getBotConfigParams, type BotConfigParams, type BotKind, type BotLevel, type BotProfile } from "@/lib/chess-bots"
 import { loadEditableBotProfiles, saveBotProfile } from "@/lib/admin/bot-profiles-client"
@@ -106,8 +107,8 @@ export interface ChessEmbed {
   side?: 'w' | 'b' | 'both' | null
   /** This screen runs the bot (Black); off, Black's moves come from `acts`. */
   botHere?: boolean
-  /** Everything played in the match so far, as the table has it: moves in UCI, powers as `P:<kind>:<square>`. The
-   * ones this screen did not play yet are played here. */
+  /** Everything played in the match so far, as the table has it: moves in UCI, powers as `P:<kind>:<square>`, a
+   * Mulligan as `U:<half-moves left>`. The ones this screen did not play yet are played here. */
   acts?: readonly string[]
   /** A move or a power played on this screen: its number in the match and the position after it. */
   onAct?: (act: string, n: number, fen: string) => void
@@ -196,6 +197,9 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
   const watching = netSide === null
   const powerColor: 'w' | 'b' = netSide === 'b' ? 'b' : 'w'
   const netLocked = !!embed?.acts
+  // at a table of the Pátio the Mulligan is for whoever plays the bot, until the match is decided (the mate there
+  // already gave its prizes)
+  const undoLocked = netLocked && !(embed?.botHere && netSide === 'w')
   // the acts of the match this screen has on its board (its own and the ones that came), and how it tells its own
   const netLogRef = useRef<string[]>([])
   const netReplayingRef = useRef(false)
@@ -1581,6 +1585,22 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
       setGame(next)
       return true
     }
+    const back = chessUndoPly(act)
+    if (back !== null) {
+      const snapshot = powerTimelineRef.current[back], fromPly = before.history().length
+      if (!snapshot || back >= fromPly) return false
+      powerTimelineRef.current = powerTimelineRef.current.slice(0, back + 1)
+      const g = clonePoweredChess(snapshot.game, snapshot.powers)
+      matchPowersRef.current = snapshot.powers.map(power => ({ ...power }))
+      setMatchPowers(matchPowersRef.current)
+      setReactionLog(log => [...log.filter(entry => entry.ply <= back), { trigger: 'mulligan' as const, color: 'w' as const, ply: back }].slice(-128))
+      logMatch({ t: 'undo', fromPly, ply: back, fen: g.fen(), net: true })
+      setUndoAnimationKey(key => key + 1)
+      gameRef.current = g
+      setGame(g)
+      setMoveHistory(g.history())
+      return true
+    }
     const g = clonePoweredChess(before, matchPowersRef.current)
     const from = act.slice(0, 2), to = act.slice(2, 4), promotion = act.length > 4 ? act[4] : undefined
     const legal = g.moves({ verbose: true }).find(m => m.from === from && m.to === to && (promotion ? m.promotion === promotion : true))
@@ -1776,6 +1796,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
     setMulliganPreviewActive(false)
     const currentHistory = gameRef.current.history()
     if (currentHistory.length === 0) return
+    if (embedRef.current && gameRef.current.isGameOver()) return
     const undoingCheckmate = gameRef.current.isCheckmate()
 
     // Determine how many steps to undo
@@ -1820,6 +1841,8 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
     setUndoAnimationKey(key => key + 1)
     setGame(newGame)
     setMoveHistory(newHistory)
+    gameRef.current = newGame
+    netEmitRef.current(`U:${targetPly}`, newGame.fen())
     if (undoingCheckmate && !newGame.isGameOver()) {
       setHasPlaybackStarted(true)
       setIsPlaying(true)
@@ -1888,7 +1911,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
   const historyMulligan = useHistoryMulligan({
     colors: historyColors,
     own: 'w',
-    available: introPhase === 3 && !netLocked && !watching,
+    available: introPhase === 3 && !undoLocked && !watching && !(embed && game.isGameOver()),
     bpm: globalEffects.bpm,
     balance: () => playerEggBalanceRef.current,
     positionAt: ply => powerTimelineRef.current[ply] ?? null,
@@ -2793,7 +2816,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
                   onMouseEnter: () => playClosedAnalysisHat(0.85), onMouseLeave: () => playClosedAnalysisHat(0.6),
                 },
                 undo: {
-                  disabled: netLocked || moveHistory.length === 0,
+                  disabled: undoLocked || moveHistory.length === 0 || (!!embed && game.isGameOver()),
                   onClick: event => {
                     setMulliganPreviewActive(false)
                     playDrum("sd", 0.48)
@@ -2894,7 +2917,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
                       setMulliganPreviewActive(false)
                       hideCostHint()
                     }}
-                    disabled={netLocked || moveHistory.length === 0}
+                    disabled={undoLocked || moveHistory.length === 0 || (!!embed && game.isGameOver())}
                     className="relative size-[38px] p-0 sm:size-[51px] overflow-visible rounded-md transition-all border border-transparent hover:bg-[var(--city-neon)] hover:text-white hover:border-[var(--city-neon)] hover:shadow-[0_0_10px_var(--city-neon)] active:bg-[var(--city-neon)] active:text-black pointer-events-auto cursor-pointer"
                     style={{
                         "--city-neon": city.color,

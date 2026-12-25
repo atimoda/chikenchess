@@ -101,7 +101,8 @@ export type ChessPhase = 'idle' | 'countdown' | 'playing'
 export type ChessResult = 'w' | 'b' | 'draw'
 // how a match ended: on the board (checkmate, draw), one side quit (Encerrar partida) or left the Pátio
 export type ChessEnd = 'board' | 'resign' | 'left'
-// the match of a table: its number, its city, everything played in it (moves in UCI, powers as `P:<kind>:<square>`),
+// the match of a table: its number, its city, everything played in it (moves in UCI, powers as `P:<kind>:<square>`,
+// a Mulligan as `U:<half-moves left on the board>`),
 // the position after the last one (FEN) and how it ended
 export type ChessMatchState = { serial: number; city: string; acts: string[]; fen: string; result: ChessResult | null; end: ChessEnd | null }
 export type ChessTableState = { seats: [ChessOccupant | null, ChessOccupant | null]; phase: ChessPhase; since: number; match: ChessMatchState | null }
@@ -179,9 +180,15 @@ export function chessAct(s: ChessTableState, from: number, serial: number, n: nu
   const m = s.match
   if (s.phase !== 'playing' || !m || m.result || m.serial !== serial || n !== m.acts.length || m.acts.length >= CHESS_ACTS_MAX) return s
   if (!isChessAct(act) || !isFen(fen) || chessMover(s, fenTurn(m.fen)) !== from) return s
+  // a Mulligan: only against the bot, back to an earlier turn of the player's
+  const back = chessUndoPly(act)
+  if (back !== null && (!isBot(s.seats[1]) || back >= chessPly(m.acts) || fenTurn(fen) !== 'w')) return s
   return { ...s, match: { ...m, acts: [...m.acts, act], fen } }
 }
-export const isChessAct = (a: unknown): a is string => typeof a === 'string' && a.length <= MAX_ACT && (/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(a) || /^P:(freeze|shield):[a-h][1-8]$/.test(a))
+// how many half-moves a Mulligan leaves on the board (null: another act), and how many there are after these acts
+export const chessUndoPly = (act: string) => (act.startsWith('U:') ? Number(act.slice(2)) : null)
+export const chessPly = (acts: readonly string[]) => acts.reduce((ply, act) => chessUndoPly(act) ?? (act.startsWith('P:') ? ply : ply + 1), 0)
+export const isChessAct = (a: unknown): a is string => typeof a === 'string' && a.length <= MAX_ACT && (/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(a) || /^P:(freeze|shield):[a-h][1-8]$/.test(a) || /^U:\d{1,4}$/.test(a))
 export const isFen = (f: unknown): f is string => typeof f === 'string' && f.length <= 100 && /^[pnbrqkPNBRQK1-8/]+ [wb] /.test(f)
 // the board's verdict, said by a browser of the match (the first one counts)
 export function chessResultOf(s: ChessTableState, from: number, serial: number, result: ChessResult): ChessTableState {
