@@ -4,7 +4,7 @@ import { msg, t as tr } from '../i18n'
 import { PECK_CONTACT, peckPose, type Peck, type PeckPose } from './peck'
 import { ACT_HOLD_MS, swingAct, type NetAct } from './net-acts'
 import { importItems, ITEM_TAKE_WAIT, ownedIn, type NetItemIn, type cleanDrops } from './net-items'
-import { DRAWN_RECOVER, LIVE_HIT_GROW, LIVE_HIT_PAD, LIVE_MOVING, LIVE_NET, LIVE_REST, LIVE_KEEP, LIVE_WEDGE, SWING_PHASES, announceComboBlow, blowKind, followBlade, holdSwing, joinPath, liveLevel, nextCombo, comboBlow, pathPoint, pathPoints, pathAngle, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, trimPath, type Swing, type SwingPath } from './swing'
+import { DRAWN_RECOVER, LIVE_HIT_GROW, LIVE_HIT_PAD, LIVE_MOVING, LIVE_NET, LIVE_REST, LIVE_KEEP, LIVE_WEDGE, SWING_PHASES, announceComboBlow, blowKind, followBlade, holdSwing, joinPath, liveLevel, nextCombo, comboBlow, pathPoint, pathPoints, pathAngle, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, trimPath, type Swing, type SwingKind, type SwingPath } from './swing'
 import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule, type Transform } from './transforms'
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
@@ -47,6 +47,7 @@ import { aimVolume } from './aim-volume'
 import { arcAngle, assistPick, blendAngle, magnetSteer, type Magnet } from './aim-assist'
 import { BOLT_HOP, BOLT_LIFE, BOLT_LIFE_SPECIAL, SHOCK_POWER, addShock, shockChain, type Shock } from './shock'
 import { curveSide, launchDir, outPath, steerCurve } from './return-flight'
+import { LUNGE_AIR, isThrust, isTipTouch, lungePush, newFence, parryProgress, parryStops, startParry, stepFence, thrustContact, thrustEnd, thrustNow, type Fence } from './fencing'
 import { HOOK_ARRIVE, HOOK_ARRIVE_TARGET, HOOK_KEEP, HOOK_REEL, HOOK_STEP, hookCast, hookPullSpeed, pullDelta, pullStep, spinRate, type HookHit } from './grapple'
 import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouches, nextCard, type CardPhase } from './cards'
 import { HangScale, STAR_SCALE, STRINGS_SCALE, SlideScale, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
@@ -607,8 +608,12 @@ export function createCombat() {
   // the pecks defending right now (one per local player) and the little clouds of what they cancelled
   const parryZones = new Map<string, ParryZone>()
   // Each local player supplies the sectors covered this frame (one per segment for a drawn blow).
-  type Guard = { blow: Swing; origin: { x: number; y: number }; angle: number; arc: number; reach: number }
+  // (parry: the Espada de esgrima's, which is no blow of its own and does not wear the blade)
+  type Guard = { blow: Swing; origin: { x: number; y: number }; angle: number; arc: number; reach: number; parry?: boolean }
   const guards = new Map<string, Guard[]>()
+  // the fencers (Espada de esgrima, lib/pigchicken/fencing.ts), by player: the parry up now and the answer it opened
+  const fences = new Map<string, Fence>()
+  const fenceOf = (id: string) => { let f = fences.get(id); if (!f) fences.set(id, f = newFence()); return f }
   const puffs: Puff[] = []
   // note shots (tiros-nota) in flight, what happened to them this frame (the song reads it), and the rule that
   // says which note a rebate plays (the song's fan; by default the note sequenced)
@@ -1328,7 +1333,7 @@ export function createCombat() {
   // the other browsers' blows and pecks that reach this browser's players (Dano entre jogadores): each lands once, when
   // its time comes (t: s since it arrived), on the players here in its sector (a peck: along its cone, stopped by the
   // ground and the walls)
-  type RemoteBlow = { path?: SwingPath; struck?: Set<string>; pid?: number; peck: boolean; fat: number; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number }
+  type RemoteBlow = { path?: SwingPath; struck?: Set<string>; pid?: number; peck: boolean; fat: number; t: number; at: number; x: number; y: number; angle: number; arc: number; reach: number; damage: number; push: number; kind?: SwingKind; heavy?: boolean; tip?: number }
   const remoteBlows: RemoteBlow[] = []
   // where the current player's step leaves from (her shoulder): a blow that starts in it tells the others
   let stepOrigin = { x: 0, y: 0 }
@@ -1501,6 +1506,21 @@ export function createCombat() {
     a.hurt?.(HORDE_NOTE_DAMAGE, n.x - n.vx)
     addText(n.x, n.y - 10, `-${HORDE_NOTE_DAMAGE}`, '#ff8a7a')
   }
+  // a parry of the player `id` caught something at (x, y): the clash, and the window to answer it
+  function parried(id: string, x: number, y: number) {
+    const f = fences.get(id), h = id === active ? held() : loadouts.get(id)?.inv[loadouts.get(id)!.cur]
+    if (!f) return
+    if (!f.caught) { f.caught = true; f.cool = 0; addText(f.x + Math.cos(f.angle) * 60, f.y + Math.sin(f.angle) * 60 - 40, tr('Parada!'), '#bfe6ff'); sound('clash', null) }
+    f.riposte = h ? items[h.item].riposteTime : 0
+    burst(x, y, 8, '#fff4c2', 260, 2)
+  }
+  // whether the player `id` parries what comes at her from (x, y)
+  function parriesFrom(id: string, x: number, y: number, kind?: SwingKind) {
+    const f = fences.get(id)
+    if (!parryStops(f, x, y, kind)) return false
+    parried(id, f!.x + Math.cos(f!.angle) * f!.reach * 0.6, f!.y + Math.sin(f!.angle) * f!.reach * 0.6)
+    return true
+  }
   // another browser's blow or peck whose time came: the players here it reaches take its damage and push, once each
   function landRemoteBlow(b: RemoteBlow, ctx: StepCtx) {
     if (!pvp || !(b.damage > 0)) return
@@ -1512,20 +1532,29 @@ export function createCombat() {
           const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r
           if (y > ctx.groundY || boxAt(ctx.boxes, x, y)) break
           const pal = playerAt(x, y, 0, undefined, b.pid)
-          if (pal?.id && !hit.has(pal.id)) { hit.add(pal.id); hurtPlayer(pal, b.damage, Math.cos(b.angle) * b.push, x, y) }
+          if (pal?.id && !hit.has(pal.id)) { hit.add(pal.id); if (!parriesFrom(pal.id, b.x, b.y)) hurtPlayer(pal, b.damage, Math.cos(b.angle) * b.push, x, y) }
         }
       }
       return
     }
-    for (const a of blastActors) {
+    // a thrust goes straight along its line: a quick one stops on the first it touches, a lunge goes through
+    const line = !!b.kind && !b.path && isThrust(b.kind)
+    const touch = (a: (typeof blastActors)[number]) => thrustContact(b.x, b.y, b.angle, b.reach, a.box)
+    let order = blastActors
+    if (line) {
+      order = blastActors.filter(a => a.id && touch(a) !== null && !(b.pid !== undefined && alliedNet(a.id, b.pid))).sort((p, q) => touch(p)! - touch(q)!)
+      if (!b.heavy) order = order.slice(0, 1)
+    }
+    for (const a of order) {
       if (!a.id || b.struck?.has(a.id) || (b.pid !== undefined && alliedNet(a.id, b.pid))) continue
       const cx = (a.box.l + a.box.r) / 2, cy = (a.box.t + a.box.b) / 2, half = (a.box.r - a.box.l) / 2
       const dx = cx - b.x, dy = cy - b.y, dist = Math.hypot(dx, dy) - half
       let diff = Math.atan2(dy, dx) - b.angle
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
-      if (dist > b.reach || (Math.abs(diff) > b.arc / 2 && dist > 10)) continue
+      if (!line && (dist > b.reach || (Math.abs(diff) > b.arc / 2 && dist > 10))) continue
       b.struck?.add(a.id)
-      hurtPlayer(a, b.damage, Math.sign(dx || 1) * b.push, cx - Math.sign(dx) * half, cy)
+      if (parriesFrom(a.id, b.x, b.y, b.path ? undefined : b.kind)) continue
+      hurtPlayer(a, b.damage * (b.tip && isTipTouch(line ? touch(a)! : dist, b.reach) ? b.tip : 1), Math.sign(dx || 1) * b.push, cx - Math.sign(dx) * half, cy)
     }
   }
   function stepRemoteBlows(dt: number, ctx: StepCtx) {
@@ -1674,6 +1703,9 @@ export function createCombat() {
   }
   // the charge of a staff's Atirar fills in its strong blow's time, or in its throw's when it is one that comes back
   const staffCharge = (d: ItemDef) => Math.max(0.05, d.grapple ? d.hookCharge : d.returnThrow ? d.returnCharge : d.heavyCharge)
+
+  // how full it is (0..1). Fencing, it starts to fill once the parry of the same press is over
+  const staffShare = (d: ItemDef) => Math.min(1, Math.max(0, heavyT - (d.fencing ? d.parryTime : 0)) / staffCharge(d))
 
   // ---------- Corrente-gancho (lib/pigchicken/grapple.ts) ----------
   // what the hook latches on at (x, y), thrown by `owner`: a live enemy, undead or dummy (a mirror of another
@@ -3268,13 +3300,13 @@ export function createCombat() {
   function guardBullet(b: Bullet, x: number, y: number) {
     for (const [id, sectors] of guards) {
       if (id === b.by || (b.by && allied(id, b.by)) || (b.pid !== undefined && alliedNet(id, b.pid))) continue
-      for (const { blow, origin, angle, arc, reach } of sectors) {
+      for (const { blow, origin, angle, arc, reach, parry } of sectors) {
         if (blow.struck?.has(b) || !inSector(origin.x, origin.y, angle, arc, reach, x, y, b.size)) continue
         const was = active
         useLoadout(id)
         try {
           const h = held()
-          if (!h || h !== blow.item || swing !== blow || shotRooms.has(id)) continue
+          if (!h || h !== blow.item || (!parry && swing !== blow) || shotRooms.has(id)) continue
           const remote = b.remote
           const damage = remote ? items[b.item].damage : b.damage
           if (!(damage > 0)) continue
@@ -3285,8 +3317,9 @@ export function createCombat() {
           ;(blow.struck ??= new Set()).add(b)
           burst(x, y, 7, '#ffd166', 180, 2)
           // Configured durability counts hits. Otherwise only bullets wear the instrument down, by damage.
-          if (!blow.durability && !h.durability) h.durability = INSTRUMENT_GUARD_HP
-          wearOut(blow, h, blow.durability ? 1 : damage, origin)
+          if (parry) parried(id, x, y)
+          else if (!blow.durability && !h.durability) h.durability = INSTRUMENT_GUARD_HP
+          if (!parry) wearOut(blow, h, blow.durability ? 1 : damage, origin)
           // A local instant shot already sends a separate trace for each stretch of its path.
           if (netOn && (remote || !items[b.item].hitscan)) netShots.push(shotOf(b))
           return true
@@ -3568,8 +3601,10 @@ export function createCombat() {
     const step = order[Math.max(0, nextCombo(lastStrong ? -1 : swingCombo, swingGap, d.comboWindow, order.length)) % order.length]
     const arc = blowKind(step.kind, aimAngle) === 'spin' ? Math.PI * 2 : step.arc * DEG
     const reach = d.meleeRange * step.reach + (wing ? 0 : d.length * scale * step.reach)
+    const line = isThrust(blowKind(step.kind, aimAngle))
     return targets.some(t => {
       if (t.deadT > 0 || t.kind === 'button') return false
+      if (line) return thrustContact(origin.x, origin.y, aimAngle, reach, targetBox(t)) !== null
       const dx = t.x - origin.x, dy = t.y - t.h / 2 - origin.y, dist = Math.hypot(dx, dy) - t.w / 2
       if (dist > reach) return false
       const diff = Math.atan2(Math.sin(Math.atan2(dy, dx) - aimAngle), Math.cos(Math.atan2(dy, dx) - aimAngle))
@@ -3619,7 +3654,7 @@ export function createCombat() {
     }
     // (a live move's air is a sound that follows its speed: liveSweep)
     // a blade of light (glow) hums as it moves, deeper and longer in the strong blow
-    if (!path?.live) { if (own && d.glow) sound(strong ? 'heavySwing' : 'swing'); else sound('swing', null) }
+    if (!path?.live) { if (own && d.glow) sound(strong ? 'heavySwing' : 'swing'); else sound('swing', d.fencing ? d.id : null) }
     // the Vara's Golpe throws the slide out: a “uá” going down
     if (own && d.instrument && scaleOf(own, d) instanceof SlideScale) thrustWah(d)
     // The trail keeps the scale colour. Only contact with a note makes music.
@@ -3680,6 +3715,15 @@ export function createCombat() {
       swing.struck = new Set()
       if (path.flick && d.drawnFat > 0) swing.fat = d.drawnFat / 100
       if (before) swing.prev = before
+    }
+    if (d.fencing && !wing) {
+      // the point does more from far: on a thrust, or on a drag that went (almost) straight out
+      if (path ? swing.arc < 0.6 : isThrust(kind)) swing.tip = d.tipBonus
+      if (!path && isThrust(kind)) swing.struck = new Set()
+      // the answer to a parry, once
+      const f = fences.get(active)
+      if (f && f.riposte > 0) { f.riposte = 0; swing.damage *= d.riposteBonus; swing.riposte = true }
+      if (f) { f.parry = 0; f.blow = null }
     }
     // (a live move goes out in pieces as it is drawn: liveNet)
     if (netOn && !path?.live) netActs.push({ who: active, act: swingAct(swing, -1, stepOrigin) })
@@ -3853,10 +3897,21 @@ export function createCombat() {
     if (n) sound('puff', null)
   }
 
+  // a thrust from t0 to now: the blade goes out along the aim and hits what its line meets, once each. The Grade de
+  // blocos takes it when the arm is all the way out
+  function stab(sw: Swing, origin: { x: number; y: number }, t0: number) {
+    const end = thrustEnd(sw.time)
+    if (sw.t < sw.hitAt || t0 > end) return
+    const reach = thrustNow({ ...sw, t: Math.min(sw.t, end) })
+    if (reach !== null) strike(sw, origin, { angle: sw.angle, arc: sw.arc, reach, line: true })
+    if (!sw.hit && sw.t >= sw.hitAt + sw.time * SWING_PHASES.strike) { sw.hit = true; strikeGrid(sw, origin) }
+  }
+
   // the blow lands at the end of the preparação: everything in its arc is hit once. seg: the stretch a Golpe desenhado
   // passed in this frame (its own sector; what the blow already hit is left alone, and the Grade de blocos waits for
-  // the end of the move, strikeGrid)
-  function strike(blow: Swing, origin: { x: number; y: number }, seg?: { angle: number; arc: number }) {
+  // the end of the move, strikeGrid); with `line`, a thrust: what its straight line meets, and only the first of
+  // them unless it is a strong one
+  function strike(blow: Swing, origin: { x: number; y: number }, seg?: { angle: number; arc: number; reach?: number; line?: boolean }) {
     const sw = seg ? { ...blow, ...seg } : blow
     if (!seg) blow.hit = true
     collectInSwing(sw, origin)
@@ -3925,8 +3980,36 @@ export function createCombat() {
     }
     const struck: Target[] = []
     let hits = 0
+    // the point's bonus: how much more a touch at `at` px does (and it says so)
+    const tipOf = (at: number, x: number, y: number) => {
+      if (!sw.tip || sw.tip <= 1 || !isTipTouch(at, blow.reach)) return 1
+      addText(x, y - 34, tr('Toque!'), '#bfe6ff')
+      return sw.tip
+    }
+    const lineTo = (box: { l: number; r: number; t: number; b: number }) => thrustContact(origin.x, origin.y, sw.angle, sw.reach, box)
+    // a quick thrust stops on the first it meets
+    let first: unknown = null
+    if (seg?.line && !blow.heavy) {
+      if (blow.hits > 0) return
+      let near = Infinity
+      const see = (who: unknown, at: number | null) => { if (at !== null && at < near) { near = at; first = who } }
+      for (const t of targets) if (t.deadT <= 0) see(t, lineTo(targetBox(t)))
+      if (pvp) for (const a of blastActors) if (a.id && a.id !== active && !allied(active, a.id)) see(a, lineTo(a.box))
+      if (!first) return
+    }
     targets.forEach(t => {
-      if (t.deadT > 0 || sw.damage <= 0 || blow.struck?.has(t)) return
+      if (t.deadT > 0 || sw.damage <= 0 || blow.struck?.has(t) || (first && first !== t)) return
+      if (seg?.line) {
+        const at = lineTo(targetBox(t))
+        if (at === null) return
+        const x = origin.x + Math.cos(sw.angle) * at, y = origin.y + Math.sin(sw.angle) * at
+        hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(at, x, y)), Math.sign(Math.cos(sw.angle) || 1) * sw.push, x, y, 'impact', true)
+        blow.impacts.push({ x: x - origin.x, y: y - origin.y, t: blow.t })
+        blow.struck?.add(t)
+        hits++
+        if (t.kind !== 'button') struck.push(t)
+        return
+      }
       const cx = t.x, cy = t.y - t.h / 2
       const dx = cx - origin.x, dy = cy - origin.y, dist = Math.hypot(dx, dy) - t.w / 2
       if (dist > sw.reach) return
@@ -3934,7 +4017,7 @@ export function createCombat() {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
       if (Math.abs(diff) > sw.arc / 2 && dist > 10) return
       const hx = cx - Math.sign(dx) * t.w / 2
-      hitTarget(t, sw.damage, Math.sign(dx || 1) * sw.push, hx, cy, 'impact', true)
+      hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(dist, hx, cy)), Math.sign(dx || 1) * sw.push, hx, cy, 'impact', true)
       blow.impacts.push({ x: hx - origin.x, y: cy - origin.y, ...(seg ? { t: blow.t } : {}) })
       blow.struck?.add(t)
       hits++
@@ -3942,20 +4025,23 @@ export function createCombat() {
     })
     // Dano entre jogadores: the other players here in the blow's sector
     if (pvp && sw.damage > 0) for (const a of blastActors) {
-      if (!a.id || a.id === active || allied(active, a.id) || pvpHits.get(blow)?.has(a.id)) continue
+      if (!a.id || a.id === active || allied(active, a.id) || pvpHits.get(blow)?.has(a.id) || (first && first !== a)) continue
       const cx = (a.box.l + a.box.r) / 2, cy = (a.box.t + a.box.b) / 2, half = (a.box.r - a.box.l) / 2
       const dx = cx - origin.x, dy = cy - origin.y, dist = Math.hypot(dx, dy) - half
       let diff = Math.atan2(dy, dx) - sw.angle
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
-      if (dist > sw.reach || (Math.abs(diff) > sw.arc / 2 && dist > 10)) continue
+      const at = seg?.line ? lineTo(a.box) : dist
+      if (at === null || (!seg?.line && (dist > sw.reach || (Math.abs(diff) > sw.arc / 2 && dist > 10)))) continue
       firstPvpHit(blow, a.id)
+      if (parriesFrom(a.id, origin.x, origin.y, blow.path ? undefined : blow.kind)) { hits++; continue }
       const hx = cx - Math.sign(dx) * half
-      hurtPlayer(a, sw.damage, Math.sign(dx || 1) * sw.push, hx, cy)
+      hurtPlayer(a, sw.damage * tipOf(at, hx, cy), Math.sign(dx || 1) * sw.push, hx, cy)
       blow.impacts.push({ x: hx - origin.x, y: cy - origin.y, ...(seg ? { t: blow.t } : {}) })
       hits++
     }
     blow.hits += hits
     if (hits && seg) blow.lastHit = blow.t
+    if (hits && blow.riposte) { blow.riposte = false; addText(origin.x, origin.y - 70, tr('Resposta!'), '#ffd166') }
     // items wear out on hits; the wing never breaks
     const h = sw.item as Owned | null
     // a lightning weapon: whoever the blow hit is shocked, and the ones around after them
@@ -3989,7 +4075,8 @@ export function createCombat() {
   // seg: the stretch a Golpe desenhado passed in this frame (its sector, whenever it is)
   function rebateNotes(blow: Swing, origin: { x: number; y: number }, seg?: { angle: number; arc: number }) {
     const sw = seg ? { ...blow, ...seg } : blow
-    if (!seg && (sw.t < sw.hitAt || sw.t > sw.hitAt + sw.time * (SWING_PHASES.strike + SWING_PHASES.follow))) return
+    let rebated = 0
+    if (!seg && (sw.t < sw.hitAt || sw.t > sw.hitAt + sw.time * (SWING_PHASES.strike + SWING_PHASES.follow))) return 0
     const h = sw.item as Owned | null
     if (h && items[h.item].instrument && h === held() && !shotRooms.has(active)) {
       let list = guards.get(active)
@@ -3998,6 +4085,7 @@ export function createCombat() {
     }
     for (const n of noteShots) {
       if (!poppable(n) || blow.struck?.has(n) || !inSector(origin.x, origin.y, sw.angle, sw.arc, sw.reach, n.x, n.y, n.size)) continue
+      rebated++
       if (n.state === 'fused') {
         // The ball keeps its contents and its age. Re-hitting it cannot score the same notes twice.
         ;(blow.struck ??= new Set()).add(n)
@@ -4033,6 +4121,36 @@ export function createCombat() {
       noteEvents.push({ kind: 'rebate', shot: n, grade, off, player: active, midi: main, notes })
       countNote('rebate', n.x, n.y, active)
     }
+    return rebated
+  }
+
+  // ---------- the parry (Espada de esgrima, lib/pigchicken/fencing.ts) ----------
+  // a press of Atirar puts the blade across for a moment: what comes from the front goes back (notes, bullets) or
+  // stops there (a blow, a bite). It cuts the end of her own blow short, never its start
+  function parryPress(h: Owned, d: ItemDef) {
+    const f = fenceOf(active)
+    if (d.parryTime <= 0 || f.cool > 0 || f.parry > 0) return
+    if (swing && swing.t < (swing.path ? swing.time : thrustEnd(swing.time))) return
+    swing = null
+    startParry(f, d, {
+      angle: aimAngle, arc: 0, range: 0, reach: 0, t: 0, time: d.parryTime, wing: false, dir: 1, kind: 'thrust', combo: 0, hitAt: 0, hit: true, hits: 0, life: 0, impacts: [], seed: 0,
+      trail: { width: 0, color: d.trailColor, time: 0, wisps: 0, opacity: 0 }, item: h, damage: 0, push: 0, durability: false, name: d.name, struck: new Set(),
+    })
+    sound('parry', null)
+  }
+  function stepParry(origin: { x: number; y: number }, scale: number, dt: number) {
+    const f = fences.get(active)
+    if (!f) return
+    const h = held(), d = h && items[h.item]
+    if (!h || !d?.fencing || (f.blow && f.blow.item !== h) || locks.has(active)) { fences.delete(active); return }
+    stepFence(f, dt)
+    f.x = origin.x; f.y = origin.y; f.angle = aimAngle; f.reach = d.meleeRange + d.length * scale
+    if (f.parry <= 0 || !f.blow || shotRooms.has(active)) return
+    const sector = { angle: f.angle, arc: f.arc, reach: f.reach }
+    let list = guards.get(active)
+    if (!list) guards.set(active, list = [])
+    list.push({ blow: f.blow, origin, ...sector, parry: true })
+    if (rebateNotes({ ...f.blow, ...sector }, origin, sector)) parried(active, origin.x + Math.cos(f.angle) * f.reach * 0.7, origin.y + Math.sin(f.angle) * f.reach * 0.7)
   }
 
   // what a note hit at (x, y) plays: through the ambience there (the stage's, else the map's zone and fixed lanes)
@@ -4759,6 +4877,8 @@ export function createCombat() {
     } : undefined,
     onBite: (t, at) => {
       const px = at?.x ?? playerX, py = at?.y ?? playerY
+      // (a parry stops the teeth)
+      if (px === playerX && py === playerY && parriesFrom('p1', t.x, t.y - t.h * 0.6)) return
       // the bitten one is this browser's chicken: it counts here
       if (px === playerX && py === playerY) { kills.bites++; if (!isBaby('p1')) groove.hit('p1'); hurtSelf?.(ZOMBIE_BITE, t.x) }
       addText(px, py - 150, tr('mordida!'), '#ff6b5b'); burst(px + (t.face > 0 ? -20 : 20), py - 80, 10, '#ff6b5b', 200, 3); sound('bite', null)
@@ -4919,7 +5039,7 @@ export function createCombat() {
       if (left && left.piks > 0) dropItem({ id: nextId++, owned: pikPile(left.piks), x: l?.lastBody?.x ?? 0, y: (l?.lastBody?.y ?? floorY) - 40, vy: -220, resting: false, noPick: 0.6 }, shotRooms.get(id)?.id ?? null)
       if (left && left.eggs > 0) dropItem({ id: nextId++, owned: eggPile(left.eggs), x: (l?.lastBody?.x ?? 0) + 24, y: (l?.lastBody?.y ?? floorY) - 40, vy: -220, resting: false, noPick: 0.6 }, shotRooms.get(id)?.id ?? null)
       purses.delete(id)
-      loadouts.delete(id); guards.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
+      loadouts.delete(id); guards.delete(id); fences.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
       // (her spinning notes go with her)
       hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); picks.delete(id); endSustain(id, true)
       for (const f of freed) if (f.owner === id && f.away === null) { letGo(f); f.away = 0 }
@@ -5081,7 +5201,12 @@ export function createCombat() {
     // the class of the body it last stepped (Pig's and Ken's items have their own Pontos)
     get species() { return lastBody?.species },
     get heavyCharging() { return !!heavyItem && heavyItem === (held() ?? BARE) },
-    get heavyCharge() { return heavyItem && heavyItem === (held() ?? BARE) ? Math.min(1, heavyT / staffCharge(def())) : 0 },
+    /** the Espada de esgrima: how far her parry is (0..1; null: none up), whether the answer to one is open and how
+     *  fast she walks (× her speed) while she stands on guard */
+    get parryPose() { return parryProgress(fences.get(active)) },
+    get riposte() { return (fences.get(active)?.riposte ?? 0) > 0 },
+    get footwork() { return heavyItem && heavyItem === held() && def().fencing ? def().guardSpeed : 1 },
+    get heavyCharge() { return heavyItem && heavyItem === (held() ?? BARE) ? staffShare(def()) : 0 },
     // the lightning weapons (lib/pigchicken/shock.ts): the bolts showing, the staffs thrown that are coming back,
     // how bright the sky is from a special (0..1) and where a throw that comes back would fly if let go now
     bolts, flights,
@@ -5355,7 +5480,8 @@ export function createCombat() {
         const winding = !!heavyItem && heavyItem === (own ?? BARE)
         if (tc > 0) { hp.tc = r2(tc); hp.ta = r2(throwAngle) }
         if (fc > 0) hp.fc = r2(fc)
-        if (winding) hp.hc = r2(Math.min(1, heavyT / staffCharge(d)))
+        if (winding) hp.hc = r2(staffShare(d))
+        { const pr = parryProgress(fences.get(id)); if (pr !== null) hp.pr = r2(pr) }
         if (consumption) { hp.ei = consumption.item; hp.ec = r2(1 - consumption.left / Math.max(0.01, consumption.total)) }
         if (own?.flying) hp.fl = 1
         if (swing?.held) hp.sh = 1
@@ -5392,7 +5518,7 @@ export function createCombat() {
         // with its place and damage, it may reach the players here (Dano entre jogadores); a few at a time at most
         if (a.ox !== undefined && a.oy !== undefined && a.dm && remoteBlows.length < 32) {
           if (a.k === 'pk') remoteBlows.push({ pid, peck: true, fat: 0, t: 0, at: a.tm * PECK_CONTACT, x: a.ox, y: a.oy, angle: a.a, arc: a.ar ?? 0, reach: a.r, damage: a.dm, push: a.pu ?? 0 })
-          else remoteBlows.push({ pid, ...(a.pt?.[2] ? { path: { t: a.pt[0], a: a.pt[1], r: a.pt[2] }, struck: new Set<string>() } : {}), peck: false, fat: a.ft ?? 0, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0 })
+          else remoteBlows.push({ pid, ...(a.pt?.[2] ? { path: { t: a.pt[0], a: a.pt[1], r: a.pt[2] }, struck: new Set<string>() } : {}), peck: false, fat: a.ft ?? 0, t: 0, at: a.pt ? pathEnd({ t: a.pt[0], a: a.pt[1] }) : swingHitAt(a.tm) + (isThrust(a.kd) ? a.tm * SWING_PHASES.strike : 0), x: a.ox, y: a.oy, angle: a.a, arc: a.ar, reach: a.re, damage: a.dm, push: a.pu ?? 0, kind: a.kd, heavy: !!a.h, ...(a.tp ? { tip: a.tp } : {}) })
         }
         const at = netBodies.find(b => b.pid === pid)
         if (at && at.x > view.l - 200 && at.x < view.r + 200 && heard++ < 2) {
@@ -5632,7 +5758,7 @@ export function createCombat() {
     },
 
     // world: false steps only the current player's loadout (another local player in the same frame)
-    step(frameDt: number, body: Body, origin: { x: number; y: number }, muzzle: { x: number; y: number }, targetAngle: number, input: FrameInput, boxes: Box[], groundY: number, onRecoil: (vx: number, vy: number) => void, opts: { world?: boolean; throwOrigin?: { x: number; y: number }; peckOrigin?: { x: number; y: number }; hand?: { x: number; y: number } } = {}) {
+    step(frameDt: number, body: Body, origin: { x: number; y: number }, muzzle: { x: number; y: number }, targetAngle: number, input: FrameInput, boxes: Box[], groundY: number, onRecoil: (vx: number, vy: number) => void, opts: { world?: boolean; throwOrigin?: { x: number; y: number }; peckOrigin?: { x: number; y: number }; hand?: { x: number; y: number }; lunge?: (vx: number, vy: number) => void } = {}) {
       const world = opts.world !== false
       guards.delete(active)
       stepOrigin = origin
@@ -5741,11 +5867,13 @@ export function createCombat() {
         if (swing.live?.held) liveAdvance(swing, (swing.heavy ? input.heavyLive : input.meleeLive) ?? null, dt, origin)
         if (swing.path) sweepPath(swing, swing.path, origin, t0)
         else {
-          if (!swing.hit && swing.t >= swing.hitAt) strike(swing, origin)
+          if (isThrust(swing.kind)) stab(swing, origin, t0)
+          else if (!swing.hit && swing.t >= swing.hitAt) strike(swing, origin)
           rebateNotes(swing, origin)
         }
         if (swing.t > swing.life) swing = null
       }
+      stepParry(origin, body.scale, dt)
       // the combo window counts from the end of the move, and not while the blow's block still holds the next one
       if ((!swing || swing.t > swing.time) && meleeCool <= 0) swingGap += dt
 
@@ -5950,17 +6078,27 @@ export function createCombat() {
           else if (heavyItem === h && !input.fire) heavyItem = null
           if (heavyItem === h && cooldown <= 0 && throwCard(h, sd, opts.throwOrigin ?? origin)) cooldown = Math.max(0.05, sd.deckGap)
         }
-        else if (input.firePressed && !heavyCancel && !input.melee && !input.throwHeld) { if (!blowsLeft(h, sd)) dryBlow(h, sd); else { heavyItem = h; heavyT = 0 } }
+        else if (input.firePressed && !heavyCancel && !input.melee && !input.throwHeld) { if (!blowsLeft(h, sd)) dryBlow(h, sd); else { heavyItem = h; heavyT = 0; if (sd.fencing) parryPress(h, sd) } }
         else if (heavyItem === h && input.fire) {
           if (meleeCool <= 0) heavyT += dt
           // the Corrente-gancho: the chain spins in her hand, faster as the charge fills
-          if (sd.grapple) spins.set(active, ((spins.get(active) ?? 0) + dt * spinRate(Math.min(1, heavyT / staffCharge(sd)))) % (Math.PI * 2))
-          else if (!sd.returnThrow) heavyDrag(false, sd, body.scale, input)
+          if (sd.grapple) spins.set(active, ((spins.get(active) ?? 0) + dt * spinRate(staffShare(sd))) % (Math.PI * 2))
+          else if (!sd.returnThrow && !sd.fencing) heavyDrag(false, sd, body.scale, input)
         }
         else if (heavyItem === h) {
           // one that comes back is thrown instead (the Martelo de Thor); the Corrente-gancho throws its hook
-          if (sd.grapple) throwHook(h, sd, opts.throwOrigin ?? origin, Math.min(1, heavyT / staffCharge(sd)), { boxes, groundY })
-          else if (sd.returnThrow) launch(h, sd, opts.throwOrigin ?? origin, Math.min(1, heavyT / staffCharge(sd)))
+          if (sd.grapple) throwHook(h, sd, opts.throwOrigin ?? origin, staffShare(sd), { boxes, groundY })
+          else if (sd.returnThrow) launch(h, sd, opts.throwOrigin ?? origin, staffShare(sd))
+          // fencing, a press let go before the parry is over was only the parry; held longer, the lunge (never drawn:
+          // the aim moves while she waits on guard). Running, it is the flecha
+          else if (sd.fencing) {
+            if (meleeCool <= 0 && canSwing(false) && heavyT >= sd.parryTime) {
+              const charge = staffShare(sd), run = body.state === 'run' && body.vx * Math.cos(aimAngle) > 0
+              melee(false, body.scale, charge)
+              const push = lungePush(sd, charge, aimAngle, run), k = body.grounded ? 1 : LUNGE_AIR
+              opts.lunge?.(push.x * k, push.y * k)
+            }
+          }
           else heavyRelease(false, sd, body.scale, input)
           heavyItem = null; heavyT = 0
         }

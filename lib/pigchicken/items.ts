@@ -2,7 +2,7 @@ import { msg } from '../i18n'
 // PigChicKen items: weapons and instruments share one sheet of numbers. An instrument is its weapon family's
 // sheet with a music block: the projectile is a note, and notes convert (fill the harmony bar) instead of
 // destroying. The Parquinho's item popup edits these sheets; they are saved in this browser for now.
-import { COMBO_WINDOW, cleanCombo, isDrawnMode, isSwingKind, swingCombo, type BlowKind, type ComboStep, type DrawnMode } from './swing'
+import { COMBO_WINDOW, cleanCombo, comboBlow, isDrawnMode, isSwingKind, swingCombo, type BlowKind, type ComboStep, type DrawnMode } from './swing'
 import type { PitchSet } from './music'
 import { cleanScales, type InstrumentScaleId } from './instrument-scales'
 import { INTERVAL_MAX, INTERVAL_MIN, isIntervalKey } from './chord-intervals'
@@ -26,7 +26,7 @@ export const PATH_SHOWS: { value: PathShow; label: string }[] = [
 ]
 export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punchBlow' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
   | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'trombone' | 'basstrombone' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'harpejji' | 'handsynth' | 'pedalharp' | 'drumkit' | 'grandpiano'
-  | 'maryjane' | 'cok' | 'passagua' | 'lightstaff' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
+  | 'maryjane' | 'cok' | 'passagua' | 'lightstaff' | 'epee' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
   | 'goldkey' | 'minebomb' | 'hook' | 'chesskey' | 'piks' | 'goldegg'
 // how an instrument walks through the notes shot after shot (off: the aim alone picks the note)
@@ -416,6 +416,20 @@ export type ItemDef = {
   deckBig: number
   deckTouch: number
   deckGap: number
+  // the Espada de esgrima (lib/pigchicken/fencing.ts): pressing Atirar parries for `parryTime` s, `parryArc` degrees in
+  // front of her; one that catches something opens `riposteTime` s in which the next blow does `riposteBonus` × its
+  // damage. Held longer than the parry, she stands on guard (walking at `guardSpeed` × her speed), and letting go
+  // lunges: the body goes at up to `lungeSpeed` px/s where she aims (× `flecheMult` running). A thrust that touches
+  // with the point, from far, does `tipBonus` × its damage
+  fencing: boolean
+  tipBonus: number
+  parryTime: number
+  parryArc: number
+  riposteTime: number
+  riposteBonus: number
+  guardSpeed: number
+  lungeSpeed: number
+  flecheMult: number
   // the Corrente-gancho (lib/pigchicken/grapple.ts): Atirar held spins a length of chain (charging up to `hookCharge`
   // s) and letting go throws the hook straight where she aims, at `hookSpeed` px/s, up to `hookRange` px. It latches
   // on the first thing it touches: a wall, a floor or an object pulls her to the hook; a character, an enemy or a
@@ -464,6 +478,7 @@ const NO_MUSIC = {
   returnThrow: false, returnDamage: 30, returnRange: 700, returnMin: 0.5, returnSpeed: 1300, returnCharge: 0.8, returnPush: 500, returnCurveMin: 0, returnCurveMax: 0,
   returnCount: 1, deck: false, deckLeash: 700, deckBig: 2, deckTouch: 26, deckGap: 0.2,
   grapple: false, hookRange: 900, hookSpeed: 2400, hookCharge: 0.6, hookPull: 1500, hookPullMin: 0.6, hookDamage: 8, hookTime: 1.5,
+  fencing: false, tipBonus: 1.5, parryTime: 0.22, parryArc: 110, riposteTime: 0.8, riposteBonus: 1.6, guardSpeed: 0.65, lungeSpeed: 620, flecheMult: 1.5,
 }
 
 // a rebate chain from [kind, mode, n?] steps (always happening)
@@ -613,6 +628,23 @@ const LIGHTSTAFF: ItemDef = {
   trailWidth: 34, trailColor: '#8fc4ff', trailOpacity: 0.85, trailWisps: 3, glow: '#3d8bff',
   gripX: 4, heavyDamage: 44, heavyRange: 75, heavyArc: 180, heavyTime: 0.38, heavyPush: 760, heavyTrailWidth: 44,
   rebateChain: chain(['dynamics', 'accent']), rebateSnap: 30, rebateSnapForce: 0.65, rebateSpeed: 2, rebateTok: false,
+}
+
+// Espada de esgrima: an épée (lib/pigchicken/fencing.ts). Golpe is a quick phrase of thrusts straight along the aim
+// (a direct one, a disengage that goes round a parry, a beat of the blade and a long one); Atirar parries, and held
+// it lunges. Thin and light: little push, no "tok", and the point does more than the rest of the blade
+const thrustStep = (kind: 'thrust' | 'disengage', more: Partial<ComboStep> = {}): ComboStep => ({ ...comboBlow(kind, 0), ...more })
+const EPEE: ItemDef = {
+  ...BAT, id: 'epee', name: msg("Espada de esgrima"), family: msg("Esportivos"), weight: 1,
+  length: 126, meleeDamage: 18, meleeRange: 52, meleeTime: 0.2, meleePush: 180, throwDamage: 18, comboWindow: 0.6,
+  combo: [thrustStep('thrust'), thrustStep('disengage', { time: 1.25 }), { ...comboBlow('up', 60), time: 0.75 }, thrustStep('thrust', { time: 1.5, reach: 1.25, cooldown: 0.4 })],
+  drawnMinArc: 0,
+  trailWidth: 9, trailColor: '#eaf4ff', trailWisps: 1, trailTime: 0.16, trailOpacity: 0.85,
+  gripX: 0, staffX: 30, staffY: 18, staffAngle: -14, windX: 8, windY: 6, windAngle: -4,
+  heavyDamage: 42, heavyRange: 60, heavyArc: 30, heavyKind: 'thrust', heavyTime: 0.44, heavyPush: 420, heavyCooldown: 0.25, heavyCharge: 0.7, heavyReachMax: 1.25, heavySizeMax: 1,
+  heavyTrailWidth: 14, heavyTrailWisps: 2, heavyTrailTime: 0.26,
+  rebateChain: chain(['dynamics', 'staccato']), rebateSnap: 20, rebateSnapForce: 0.55, rebateSpeed: 1.5, rebateTok: false,
+  fencing: true,
 }
 
 // Passaguá: a light bird net. It sweeps like any staff and catches living and undead birds and souls; with damage
@@ -1178,7 +1210,7 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
-  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, bat: BAT, lightstaff: LIGHTSTAFF, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
+  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, bat: BAT, lightstaff: LIGHTSTAFF, epee: EPEE, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
   flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, trombone: TROMBONE, basstrombone: BASSTROMBONE, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, didgeridoo: DIDGERIDOO, harpejji: HARPEJJI, handsynth: HANDSYNTH, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
@@ -1204,7 +1236,7 @@ export const INSTRUMENT_WEAPON: Partial<Record<ItemId, ItemId>> = {
 export const CONSUMABLE_LIMITS: Partial<Record<ItemId, number>> = { maryjane: 13, cok: 3, key: 9, goldkey: 9, minebomb: 10, chesskey: 9 }
 export const CONSUMABLE_IDS: ItemId[] = ['maryjane', 'cok']
 // sports tools are held in the wing and used with Golpe / Atirar; both are melee-only for input routing.
-export const SPORTS_IDS: ItemId[] = ['bat', 'lightstaff', 'passagua', 'boomerang', 'hook']
+export const SPORTS_IDS: ItemId[] = ['bat', 'lightstaff', 'epee', 'passagua', 'boomerang', 'hook']
 // magic weapons: staffs like the sports tools (held in the wing, Golpe / Atirar): the ones whose blows shock, and
 // the decks of cards that burst
 export const MAGIC_IDS: ItemId[] = ['mjolnir', 'odinstaff', 'cardsRed', 'cardsBlue']
@@ -1399,6 +1431,14 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'deckBig', label: msg("Explosão do 7 e do Ás"), min: 1, max: 4, step: 0.1, unit: '×', group: msg("Baralho"), hint: msg("Raio da explosão das duas cartas que explodem sozinhas ao chegar, em vezes o Raio da explosão") },
   { key: 'deckTouch', label: msg("Área de contato"), min: 4, max: 120, step: 2, unit: 'px', group: msg("Baralho"), hint: msg("Raio em volta da carta: quem encosta nele faz a carta explodir") },
   { key: 'deckGap', label: msg("Intervalo entre cartas"), min: 0.05, max: 2, step: 0.05, unit: 's', group: msg("Baralho"), hint: msg("Com Atirar segurado, sai uma carta a cada intervalo") },
+  { key: 'tipBonus', label: msg("Bônus do toque de ponta"), min: 1, max: 4, step: 0.05, unit: '×', group: msg("Esgrima"), hint: msg("Dano da estocada que acerta de longe, com a ponta; de perto o dano é o normal") },
+  { key: 'parryTime', label: msg("Duração da parada"), min: 0, max: 1, step: 0.01, unit: 's', group: msg("Esgrima"), hint: msg("Apertar Atirar desvia por este tempo o que vem de frente. Segurar além disso arma o afundo; 0 = sem parada") },
+  { key: 'parryArc', label: msg("Abertura da parada"), min: 20, max: 360, step: 10, unit: '°', group: msg("Esgrima") },
+  { key: 'riposteTime', label: msg("Janela da resposta"), min: 0, max: 3, step: 0.05, unit: 's', group: msg("Esgrima"), hint: msg("Depois de uma parada certa, quanto tempo há para contra-atacar com o bônus") },
+  { key: 'riposteBonus', label: msg("Bônus da resposta"), min: 1, max: 4, step: 0.05, unit: '×', group: msg("Esgrima"), hint: msg("Dano do primeiro golpe dado na janela da resposta") },
+  { key: 'guardSpeed', label: msg("Velocidade em guarda"), min: 0.1, max: 1, step: 0.05, unit: '×', group: msg("Esgrima"), hint: msg("Passos curtos enquanto Atirar está segurado") },
+  { key: 'lungeSpeed', label: msg("Impulso do afundo"), min: 0, max: 2000, step: 20, unit: 'px/s', group: msg("Esgrima"), hint: msg("Quanto o corpo avança com a carga cheia; sem carga, metade") },
+  { key: 'flecheMult', label: msg("Impulso da flecha"), min: 1, max: 3, step: 0.05, unit: '×', group: msg("Esgrima"), hint: msg("O afundo solto correndo vai mais longe") },
   { key: 'hookRange', label: msg("Alcance"), min: 100, max: 3000, step: 20, unit: 'px', group: msg("Gancho"), hint: msg("Até onde o gancho vai; a bolinha laranja só aparece quando há onde grudar dentro dele") },
   { key: 'hookSpeed', label: msg("Velocidade do gancho"), min: 300, max: 6000, step: 50, unit: 'px/s', group: msg("Gancho") },
   { key: 'hookCharge', label: msg("Tempo de carga"), min: 0.1, max: 3, step: 0.05, unit: 's', group: msg("Gancho"), hint: msg("Quanto girar a corrente até a força máxima do puxão") },

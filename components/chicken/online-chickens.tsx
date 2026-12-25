@@ -181,7 +181,7 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
             consumption: hp?.ei ? { item: hp.ei, left: 1 - (hp.ec ?? 0), total: 1 } : null,
             item: (i: ItemId) => DEFAULT_ITEMS[i], species: engine.speciesNow(), swing: entry.swing,
             throwCharge: hp?.tc ?? 0, throwAngle: hp?.ta ?? angle, fireCharge: hp?.fc ?? 0, aimAngle: angle, kick: 0,
-            heavyCharge: hp?.hc ?? 0, heavyCharging: hp?.hc !== undefined, hookSpinning: hp?.hc !== undefined && !!def?.grapple,
+            heavyCharge: hp?.hc ?? 0, heavyCharging: hp?.hc !== undefined, hookSpinning: hp?.hc !== undefined && !!def?.grapple, parryPose: hp?.pr ?? null,
             reloading: hp?.rl ?? 0, inHand: () => hp?.ih ?? 1,
           }
           // her violin while it plays: the bow goes back and forth, a stroke every BOW_MS

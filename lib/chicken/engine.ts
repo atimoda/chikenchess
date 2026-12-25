@@ -11,6 +11,7 @@
 // how each edge faces; with `data-chicken-hard` ("Objeto duro") they are all solid and its walls stop her.
 import { requestGameFrame, cancelGameFrame } from '../game-frame'
 import type { PeckPose } from '../pigchicken/peck'
+import { LUNGE_SLIDE } from '../pigchicken/fencing'
 import { dressArt } from './accessories'
 import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
 import { speciesParams, type BirdSpecies } from './species'
@@ -170,7 +171,8 @@ export type ChickenEngine = {
   // shoulder; a held item rides on the wing tip. `t` 0..1 eases the wing out and back in. `size`: how much bigger
   // the item is drawn at the height of the blow (×, a charged strong blow)
   setPeck: (peck: PeckPose | null) => void
-  setSwing: (swing: { trace?: boolean; angle: number; reach: number; t: number; size?: number; bare?: boolean; heavy?: boolean } | null) => void
+  // `lunge`: the strong thrust of a sword: the front leg goes far forward and the body leans after it
+  setSwing: (swing: { lunge?: boolean; trace?: boolean; angle: number; reach: number; t: number; size?: number; bare?: boolean; heavy?: boolean } | null) => void
   // her species class now ('chicken', 'pig', 'fox', 'chick'): the one set, or the one her look gives
   speciesNow: () => BirdSpecies
   // the most items of each category she carries now (instruments, weapons, utilities: Personagem → Inventário, by class)
@@ -186,6 +188,9 @@ export type ChickenEngine = {
   // (no push at all) until the damage taken on that grab reaches `clingDropDamage`; without it, the push always
   // takes her off
   impulse: (vx: number, vy: number, blast?: boolean, damage?: number) => void
+  // a sword's lunge (lib/pigchicken/fencing.ts): the body thrown along the floor at vx, the feet answering again when it
+  // is over; in the air, a push. Nothing while she is grabbed, seated, brooding or carried
+  lunge: (vx: number, vy: number) => void
   // the input devices this chicken listens to (local players: each drives their own); null = every device
   setDevices: (devices: InputDeviceId[] | null) => void
   getDevices: () => InputDeviceId[] | null
@@ -734,7 +739,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const throwTransition = createThrowTransition()
   let peckNow: PeckPose | null = null
   // bare: a blow with an empty hand (Ken hits it with the tail instead of the arm)
-  let swingNow: { trace?: boolean; angle: number; reach: number; t: number; size?: number; bare?: boolean; heavy?: boolean } | null = null
+  let swingNow: { lunge?: boolean; trace?: boolean; angle: number; reach: number; t: number; size?: number; bare?: boolean; heavy?: boolean } | null = null
   // screen angle (degrees) -> her rig: undo the root's turn, the mirror when facing left, and the body's lean
   const rigAngle = (screenDeg: number) => {
     let a = screenDeg - vis.a
@@ -761,7 +766,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const wallTop = () => bounds?.top ?? LIMIT_BORDER
 
   // ---------- simulation state ----------
-  const S: any = { x: W * 0.5, y: groundY, vx: 0, vy: 0, face: 1, grounded: true, jumpIndex: -1, state: 'idle', flapPhase: 0, burst: 0, squash: 0, boostT: 0, sliding: false, runIntent: false, plat: null, platAx: 0, cl: null, held: false }
+  const S: any = { x: W * 0.5, y: groundY, vx: 0, vy: 0, face: 1, grounded: true, jumpIndex: -1, state: 'idle', flapPhase: 0, burst: 0, squash: 0, boostT: 0, sliding: false, runIntent: false, plat: null, platAx: 0, cl: null, held: false, lungeT: 0 }
   const pose: any = { tibF: 0, tibB: 0, toeF: 0, toeB: 0, sway: 0, bob: 0, body: 0, neck: 0, head: 0, wing: 0, wingBack: 0, tail: 0, legF: 0, shinF: 0, legB: 0, shinB: 0, sink: 0, legSink: 0, lid: 0, puff: 1, ik: 1, shiftY: 0 }
   const idle = { next: 1, neck: 0, head: 0 }
   const blink = { next: 2, t: -1 }
@@ -1016,7 +1021,12 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       }
     } else if (S.sliding) {
       S.vx = approach(S.vx, 0, R.slideFriction * dt)
+    } else if (S.lungeT > 0 && S.grounded) {
+      // a lunge: the body is already thrown forward, the feet answer again when it is over
+      S.lungeT = Math.max(0, S.lungeT - dt)
+      S.vx = approach(S.vx, 0, R.deceleration * dt)
     } else {
+      S.lungeT = 0
       let target = 0
       if (broodWalking) target = dir * R.walkSpeed * R.broodWalk
       else if (!brooding) {
@@ -2290,6 +2300,13 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       t.bob = Math.sin(performance.now() / 600) * 0.6
       k = beast() ? 8 : 38
     }
+    // a lunge: the front leg thrown forward, the back one stretched behind, the body low and leaning after the blade
+    if (swingNow?.lunge && S.grounded && swingNow.t > 0.2) {
+      t.ik = 0; t.sink = t.legSink = 16
+      t.tgtF = [LEG.F.hx + 38, -16]; t.tgtB = [LEG.B.hx - 34, -14]
+      t.body = 12; t.neck = -8; t.head = -2; t.tail = -10; t.wingBack = 30; t.tuck = 0
+      k = 26
+    }
     if (!S.grounded) {
       t.ik = 0
       t.tgtF = [LEG.F.hx + 6, -36]; t.tgtB = [LEG.B.hx + 2, -40]; t.tuck = 12
@@ -2398,7 +2415,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // not slide; a change of movement blends from the pose the last one left
   function humanAnimate(dt: number, st: string, speed: number, kick: Exclude<JumpKick, 'spread'>) {
     const v = human!, sk = HUMAN_SKEL[v.skel]
-    const state = S.shocking || S.cl?.shock ? 'shock' : superPreparing ? 'crouch' : st, moving = speed > 5
+    const state = S.shocking || S.cl?.shock ? 'shock' : superPreparing ? 'crouch' : swingNow?.lunge && swingNow.t > 0.2 && S.grounded ? 'lunge' : st, moving = speed > 5
     // along a wall or a ceiling she goes crouched, leaning as the grab asks
     const wall = state === 'cling' && moving
     const gait = wall ? 'crouch' : humanGaitOf(v, state, moving)
@@ -3188,6 +3205,15 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         const previousDt = frameDt
         frameDt = 0; render(); frameDt = previousDt
       }
+    },
+    lunge(vx, vy) {
+      if (portalEntry || S.held || S.cl || game.seat || S.state === 'brood') return
+      if (S.grounded) {
+        // along the floor, and never slower than she was already going that way
+        const dir = Math.sign(vx)
+        if (!dir) return
+        S.vx = dir * Math.min(R.maxSpeed, Math.max(Math.abs(vx), S.vx * dir)); S.sliding = false; S.lungeT = LUNGE_SLIDE
+      } else { S.vx += vx; S.vy += vy }
     },
     impulse(vx, vy, blast = false, damage) {
       if (portalEntry || S.held) return

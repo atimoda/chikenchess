@@ -5,7 +5,7 @@ import { sampleUrl } from '@/lib/music/sample-format'
 import type { ItemId } from './items'
 import { MUTE_GAIN, MUTE_TAKES } from './guitar-mute'
 
-export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
+export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'parry' | 'clash' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -182,6 +182,8 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
     case 'dry': click(a, 0, 0.12, 2200); tone(a, { gain: 0.05, decay: 0.03 }, 'square', 900, 700); break
     case 'equip':
       // the blade of light switching on: a rising electric hum and a crackle
+      // the blade drawn: a thin ring of steel
+      if (item === 'epee') { hiss(a, { gain: 0.07, attack: 0.03, decay: 0.16 }, 'bandpass', 2600, 5200, 3); tone(a, { at: 0.08, gain: 0.04, decay: 0.4 }, 'sine', 3136, 3110); tone(a, { at: 0.08, gain: 0.02, decay: 0.25 }, 'sine', 5274, 5240) }
       if (item === 'lightstaff') { tone(a, { gain: 0.09, attack: 0.05, decay: 0.35 }, 'sawtooth', 55, 140); tone(a, { gain: 0.05, attack: 0.04, decay: 0.3 }, 'square', 110, 230); hiss(a, { gain: 0.08, attack: 0.02, decay: 0.25 }, 'bandpass', 900, 3000, 2) }
       else if (item === 'bow') { tone(a, { gain: 0.08, attack: 0.03, decay: 0.15 }, 'sawtooth', 110, 90); click(a, 0.05, 0.08, 1500) }
       else if (item === 'grenade') { click(a, 0, 0.12, 4500); click(a, 0.05, 0.08, 6000) }
@@ -226,7 +228,16 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
     case 'splat': tone(a, { gain: 0.09, decay: 0.07 }, 'sine', 420, 140); hiss(a, { at: 0.01, gain: 0.07, decay: 0.06 }, 'bandpass', 900, 400, 2); break
     // (a blade of light, given as its item: its hum going by)
     case 'heavySwing': bladeSwing(a, true); break
-    case 'swing': if (item === 'lightstaff') { bladeSwing(a, false); break } hiss(a, { gain: 0.12, attack: 0.03, decay: 0.12 }, 'bandpass', 500, 1500, 1.2); break
+    // the thin blade's short whistle; a parry's flick; and steel on steel
+    case 'parry': hiss(a, { gain: 0.07, attack: 0.012, decay: 0.07 }, 'bandpass', 1800, 3600, 3); break
+    case 'clash':
+      hiss(a, { gain: 0.16, attack: 0.001, decay: 0.03 }, 'highpass', 4500)
+      tone(a, { gain: 0.07, attack: 0.001, decay: 0.34 }, 'sine', 2637, 2600); tone(a, { gain: 0.05, attack: 0.001, decay: 0.24 }, 'sine', 4186, 4130); tone(a, { gain: 0.03, attack: 0.001, decay: 0.15 }, 'triangle', 6120, 6000)
+      break
+    case 'swing':
+      if (item === 'lightstaff') { bladeSwing(a, false); break }
+      if (item === 'epee') { hiss(a, { gain: 0.1, attack: 0.018, decay: 0.07 }, 'bandpass', 1600, 4200, 3); break }
+      hiss(a, { gain: 0.12, attack: 0.03, decay: 0.12 }, 'bandpass', 500, 1500, 1.2); break
     case 'bite': hiss(a, { gain: 0.3, decay: 0.12 }, 'bandpass', 700, 300, 1.5); tone(a, { gain: 0.2, decay: 0.15 }, 'square', 160, 90); break
     case 'button': tone(a, { gain: 0.12, decay: 0.08 }, 'square', 880); tone(a, { at: 0.08, gain: 0.12, decay: 0.12 }, 'square', 1320); break
     case 'alienDie': tone(a, { gain: 0.15, decay: 0.25 }, 'square', 900, 120); hiss(a, { gain: 0.15, decay: 0.15 }, 'highpass', 2000); break

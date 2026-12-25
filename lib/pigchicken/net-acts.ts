@@ -6,7 +6,7 @@
 // Parquinho draws the air of their blows.
 import type { PeckPose } from './peck'
 import { peckPose } from './peck'
-import { SWING_COMBO, holdSwing, swingHitAt, swingLife, pathEnd, type Swing, type SwingKind, type SwingPath } from './swing'
+import { SWING_MOVES, holdSwing, swingHitAt, swingLife, pathEnd, type Swing, type SwingKind, type SwingPath } from './swing'
 import type { ItemId } from './items'
 
 // pk: a Bicada let go (angle, pull, reach, its time); pp: its wind-up while Atirar is held (sent again every batch)
@@ -21,13 +21,13 @@ import type { ItemId } from './items'
 export type NetAct =
   | { k: 'pk'; s: number; a: number; p: number; r: number; tm: number; ox?: number; oy?: number; dm?: number; pu?: number; ar?: number }
   | { k: 'pp'; s: number; a: number; p: number; r: number }
-  | { k: 'sw'; s: number; a: number; ar: number; rg: number; re: number; tm: number; w: number; d: number; kd: SwingKind; tr: [number, string, number, number, number]; h?: number; sz?: number; ch?: number; pt?: [number[], number[], number[]?]; lc?: number; lv?: number; gl?: string; fk?: number; ft?: number; ox?: number; oy?: number; dm?: number; pu?: number }
+  | { k: 'sw'; s: number; a: number; ar: number; rg: number; re: number; tm: number; w: number; d: number; kd: SwingKind; tr: [number, string, number, number, number]; h?: number; sz?: number; ch?: number; pt?: [number[], number[], number[]?]; lc?: number; lv?: number; gl?: string; fk?: number; ft?: number; ox?: number; oy?: number; dm?: number; pu?: number; tp?: number }
   | { k: 'vb'; s: number; i: ItemId; x1: number; y1: number; x2: number; y2: number; m: number; c: string; b?: number; v?: number }
   // hp: how the item in her wing is held, while it is more than carried (sent again every batch): a throw charging (tc,
   // and where it aims, ta), a shot charging (fc), a staff winding or the chain spinning (hc), eating (ei, how far: ec),
   // thrown and away (fl), reloading (rl), the quiver empty (am: 0), the Boomerangs in her wings (ih) and the back one
-  // (bk); sh: her wing stays where her drawn blow ended (Golpe a cada flick, still held)
-  | { k: 'hp'; s: number; tc?: number; ta?: number; fc?: number; hc?: number; ei?: ItemId; ec?: number; fl?: number; rl?: number; am?: number; ih?: number; bk?: number; sh?: number }
+  // (bk), a parry of the Espada de esgrima (pr: how far it is); sh: her wing stays where her drawn blow ended (Golpe a cada flick, still held)
+  | { k: 'hp'; s: number; tc?: number; ta?: number; fc?: number; hc?: number; ei?: ItemId; ec?: number; fl?: number; rl?: number; am?: number; ih?: number; bk?: number; sh?: number; pr?: number }
 
 export const ACT_KINDS = ['pk', 'pp', 'sw', 'vb', 'hp'] as const
 export const isActKind = (k: unknown) => (ACT_KINDS as readonly unknown[]).includes(k)
@@ -54,7 +54,7 @@ export function swingAct(sw: Swing, slot: number, origin?: { x: number; y: numbe
   if (sw.path?.flick) act.fk = 1
   if (sw.fat) act.ft = r2(sw.fat)
   if (origin) { act.ox = Math.round(origin.x); act.oy = Math.round(origin.y) }
-  if (sw.damage > 0) { act.dm = r2(sw.damage); act.pu = Math.round(sw.push) }
+  if (sw.damage > 0) { act.dm = r2(sw.damage); act.pu = Math.round(sw.push); if (sw.tip) act.tp = r2(sw.tip) }
   return act
 }
 
@@ -92,7 +92,7 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
   const blow = () => all('ox', 'oy') ? { ox: a.ox as number, oy: a.oy as number, ...(num(a.dm) && a.dm > 0 ? { dm: cap(a.dm, 0, 5000), pu: num(a.pu) ? cap(a.pu, -5000, 5000) : 0 } : {}) } : {}
   if (a.k === 'pk' && all('a', 'p', 'r', 'tm')) return { k: 'pk', s, a: a.a as number, p: cap(a.p as number, 0, 400), r: cap(a.r as number, 0, 2000), tm: cap(a.tm as number, 0.05, 5), ...blow(), ...(num(a.ar) ? { ar: cap(a.ar, 0, Math.PI) } : {}) }
   if (a.k === 'pp' && all('a', 'p', 'r')) return { k: 'pp', s, a: a.a as number, p: cap(a.p as number, 0, 400), r: cap(a.r as number, 0, 2000) }
-  if (a.k === 'sw' && all('a', 'ar', 'rg', 're', 'tm', 'd') && SWING_COMBO.includes(a.kd as SwingKind) && Array.isArray(a.tr) && a.tr.length === 5) {
+  if (a.k === 'sw' && all('a', 'ar', 'rg', 're', 'tm', 'd') && SWING_MOVES.includes(a.kd as SwingKind) && Array.isArray(a.tr) && a.tr.length === 5) {
     const [w, c, t, n, op] = a.tr as unknown[]
     if (!num(w) || typeof c !== 'string' || !COLOR.test(c) || !num(t) || !num(n) || !num(op)) return null
     const act: Extract<NetAct, { k: 'sw' }> = {
@@ -102,6 +102,7 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
     if (typeof a.gl === 'string' && COLOR.test(a.gl)) act.gl = a.gl
     if (a.h) { act.h = 1; act.sz = num(a.sz) ? cap(a.sz, 1, 10) : 1; act.ch = num(a.ch) ? cap(a.ch, 0, 1) : 1 }
     Object.assign(act, blow())
+    if (act.dm && num(a.tp)) act.tp = cap(a.tp, 1, 4)
     if (Array.isArray(a.pt) && (a.pt.length === 2 || a.pt.length === 3)) {
       const [pt, pa, pr] = a.pt as unknown[]
       const ok = (v: unknown): v is number[] => Array.isArray(v) && v.length >= 2 && v.length <= PATH_MAX && v.every(x => num(x) && Math.abs(x) < 1000)
@@ -115,7 +116,7 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
   }
   if (a.k === 'hp') {
     const hp: Extract<NetAct, { k: 'hp' }> = { k: 'hp', s }
-    for (const key of ['tc', 'fc', 'hc', 'ec', 'rl'] as const) if (num(a[key])) hp[key] = cap(a[key] as number, 0, 1)
+    for (const key of ['tc', 'fc', 'hc', 'ec', 'rl', 'pr'] as const) if (num(a[key])) hp[key] = cap(a[key] as number, 0, 1)
     if (num(a.ta)) hp.ta = a.ta as number
     if (typeof a.ei === 'string' && a.ei in items) hp.ei = a.ei as ItemId
     if (a.fl) hp.fl = 1

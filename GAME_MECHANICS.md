@@ -114,6 +114,7 @@
 | Pátio: Martelo de Thor, Cajado de Odin e estado de choque | [lightning.md](docs/mechanics/patio/lightning.md) |
 | Pátio: Boomerang e baralhos de cartas explosivas | [boomerangs.md](docs/mechanics/patio/boomerangs.md) |
 | Pátio: Corrente-gancho | [hook.md](docs/mechanics/patio/hook.md) |
+| Pátio: Espada de esgrima (estocadas, parada, resposta, afundo) | [fencing.md](docs/mechanics/patio/fencing.md) |
 | Pátio: zumbis, hordas, fragmentos de robôs e Boneco → Inimigos | [enemies.md](docs/mechanics/patio/enemies.md) |
 | Pátio: Templo do Gongo, fase de notas, mortes e catálogo de aliens | [temple.md](docs/mechanics/patio/temple.md) |
 | Pátio: Entidades (A Vigia, Fogueira da Miração) | [entities.md](docs/mechanics/patio/entities.md) |
