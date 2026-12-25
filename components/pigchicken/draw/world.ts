@@ -18,7 +18,7 @@ import { drawJukebox, drawVitrola } from "@/components/pigchicken/note-stage-dra
 import { coverCanvas } from "@/components/pigchicken/song-cover-draw"
 import { CAMPAIGN, pickOf, type Library } from "@/lib/pigchicken/song-library"
 import { drawGong, drawGongTotem, drawResetStone, drawTempleAlien, type GongLook } from "@/components/pigchicken/temple-draw"
-import { drawPieces, drawSpray } from "./enemy-effects"
+import { drawFeathers, drawPieces, drawSpray, drawStains } from "./enemy-effects"
 import { drawRemains, lookTargets, drawBird, drawUndead, drawPerson, drawButton, drawAlien, drawZombie, drawDummy, drawDummyTip } from "./creatures"
 import { drawHoldTrail, drawNote, drawPuff } from "./effects"
 import { drawItem, type Ctx } from "./shared"
@@ -87,6 +87,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   const floorY = combat.targets.find(t => t.kind === "dummy")?.y ?? WORLD_GROUND_Y
   // what lies inside a house shows only while that house is open on this screen (or in the Modo editor)
   const shows = roomVisible ?? houseRoomsStore.shows
+  drawStains(ctx, combat.enemyEffects, camX, visible)
   drawPieces(ctx, combat.enemyEffects, camX, visible)
   drawRemains(ctx, combat.enemyEffects, camX, visible)
   combat.racks.forEach(r => {
@@ -194,6 +195,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     else drawTarget(ctx, g, X(g.x))
   })
   drawSpray(ctx, combat.enemyEffects, camX, visible)
+  drawFeathers(ctx, combat.enemyEffects, camX, visible)
   const pulse = Math.pow(1 - combat.music.beatPhase, 3)
   combat.bullets.forEach(b => {
     if (bulletOverDome(b)) return
