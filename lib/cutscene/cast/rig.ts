@@ -13,13 +13,14 @@ export const snap = (k: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)),
 export const drop = (k: number) => { const v = Math.max(0, Math.min(1, k)); return v * v }
 
 type Fields = Record<string, unknown>
+const REST: Fields = { s: 1, sx: 1, sy: 1 }
 const blend = (a: unknown, b: unknown, k: number): unknown => {
   if (Array.isArray(a) || Array.isArray(b)) { const from = (a ?? []) as unknown[], to = (b ?? []) as unknown[]; return Array.from({ length: Math.max(from.length, to.length) }, (_, i) => blend(from[i], to[i], k)) }
   if (typeof a === 'number' || typeof b === 'number') return lerp((a as number | undefined) ?? 0, (b as number | undefined) ?? 0, k)
   return k < .5 ? a : b
 }
 /** From pose to pose: each one is reached at its second, `take` seconds after leaving the one before, and held until the
- * next asks for it. What a pose does not say is at rest (0). */
+ * next asks for it. What a pose does not say is at rest: 0, or 1 for a size. */
 export function acting<P extends object>(t: number, list: readonly (readonly [at: number, pose: P, take?: number, ease?: (k: number) => number])[]): P {
   let now = list[0][1]
   for (let i = 1; i < list.length; i++) {
@@ -27,7 +28,7 @@ export function acting<P extends object>(t: number, list: readonly (readonly [at
     if (t <= start) break
     if (t >= at) { now = pose; continue }
     const k = ease((t - start) / (at - start)), from = now as Fields, to = pose as Fields, out: Fields = {}
-    for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) out[key] = blend(from[key], to[key], k)
+    for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) out[key] = blend(from[key] ?? REST[key], to[key] ?? REST[key], k)
     return out as P
   }
   return now

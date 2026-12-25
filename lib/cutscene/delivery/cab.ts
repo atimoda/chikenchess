@@ -69,8 +69,29 @@ export function door(g: Ctx, k: number) {
   g.fillStyle = 'rgba(14,24,48,.62)'; g.beginPath(); for (const p of pane) g.lineTo(...p); g.fill(); g.strokeStyle = '#14151a'; g.lineWidth = 9; g.closePath(); g.stroke()
   line(g, '#d8a826', 7, at(.02, 110), at(.02, 950)); poly(g, '#7d5d0c', at(.13, 620), at(.87, 620), at(.87, 900), at(.13, 900)); line(g, '#c9ced8', 15, at(.12, 590), at(.12 + .3 * k + .04, 590))
 }
+// ---------- at the wheel ----------
+/** The windows of the cab from inside, seen from its side: the far one, the front one and the one that gives on the trailer. */
+export const SIGHTS = () => { const p = new Path2D(); p.roundRect(470, 84, 590, 378, 30); p.moveTo(1388, 60); p.lineTo(1660, 60); p.lineTo(1660, 512); p.lineTo(1470, 512); p.closePath(); p.moveTo(-60, 60); p.lineTo(150, 60); p.lineTo(118, 470); p.lineTo(-60, 470); p.closePath(); return p }
+function wheelhouse(g: Ctx) {
+  const N = under('#b9b4c8', '#120e1c', .28), W = under('#ffe0b0', '#2a1408', .16), hole = new Path2D(); hole.rect(-60, -60, 1720, 1020); hole.addPath(SIGHTS())
+  g.save(); g.clip(hole, 'evenodd')
+  g.fillStyle = down(g, -60, 860, N('#6f675c'), N('#8d8272'), N('#5f574c')); g.fillRect(-60, -60, 1720, 1020); g.fillStyle = down(g, -60, 84, N('#2f2b2c'), N('#5a5048')); g.fillRect(-60, -60, 1720, 128); for (let x = -40; x < 1660; x += 92) rect(g, 'rgba(0,0,0,.3)', x, -60, 6, 126)
+  // the far door: its panel, its handle
+  g.fillStyle = N('#c9950c'); g.beginPath(); g.roundRect(420, 40, 690, 800, 40); g.roundRect(470, 84, 590, 378, 30); g.fill('evenodd'); g.fillStyle = N('#f6c21c'); g.beginPath(); g.roundRect(428, 46, 674, 790, 36); g.roundRect(462, 76, 606, 394, 34); g.fill('evenodd'); rect(g, N('#a87e10'), 480, 520, 570, 250, 18); rect(g, N('#c9950c'), 488, 526, 554, 236, 14); rect(g, N('#c9ced8'), 500, 486, 92, 16, 8); rect(g, N('#6c7280'), 500, 497, 92, 5, 3)
+  // the front of the cab, and the hood that goes on outside
+  poly(g, N('#f6c21c'), [1352, 40], [1392, 40], [1476, 520], [1430, 520]); poly(g, W('#ffe066'), [1384, 40], [1392, 40], [1476, 520], [1467, 520]); rect(g, N('#f6c21c'), 1440, 512, 260, 480); rect(g, W('#ffe066'), 1440, 512, 260, 12, 4)
+  poly(g, N('#f6c21c'), [112, 40], [158, 40], [124, 500], [78, 500]); rect(g, N('#c9950c'), -60, 470, 190, 400)
+  // the board
+  g.fillStyle = N('#2b2b2e'); g.beginPath(); g.moveTo(1166, 500); g.quadraticCurveTo(1176, 452, 1240, 450); g.lineTo(1470, 456); g.lineTo(1470, 720); g.lineTo(1250, 720); g.quadraticCurveTo(1180, 640, 1166, 500); g.fill(); g.fillStyle = N('#45464d'); g.beginPath(); g.moveTo(1170, 496); g.quadraticCurveTo(1182, 454, 1240, 452); g.lineTo(1470, 458); g.lineTo(1470, 474); g.lineTo(1244, 470); g.quadraticCurveTo(1200, 474, 1184, 510); g.fill()
+  for (const [x, y, r, a] of [[1262, 532, 38, -.7], [1360, 536, 44, .4], [1300, 628, 28, 1.2]] as const) { g.fillStyle = N('#9aa0ac'); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = W('#f1e8d0'); g.beginPath(); g.arc(x, y, r - 6, 0, 7); g.fill(); for (let i = 0; i < 9; i++) { const b = 2.4 + i * .56; line(g, '#3a2a20', 2.4, [x + Math.cos(b) * (r - 9), y + Math.sin(b) * (r - 9)], [x + Math.cos(b) * (r - 15), y + Math.sin(b) * (r - 15)]) } line(g, '#c22f1c', 4, [x - Math.cos(a) * 6, y - Math.sin(a) * 6], [x + Math.cos(a) * (r - 13), y + Math.sin(a) * (r - 13)]) }
+  // the seat: leather, a patch, a spring
+  g.fillStyle = N('#4a2f28'); g.beginPath(); g.roundRect(292, 262, 118, 390, 44); g.fill(); g.fillStyle = W('#7a4c3c'); g.beginPath(); g.roundRect(384, 280, 16, 330, 8); g.fill(); g.fillStyle = N('#5a3a30'); g.beginPath(); g.roundRect(330, 596, 620, 92, 38); g.fill(); g.fillStyle = W('#8a5a46'); g.beginPath(); g.roundRect(352, 600, 576, 15, 8); g.fill(); for (let x = 420; x < 920; x += 78) line(g, N('#3a231c'), 4, [x, 620], [x - 6, 676]); g.save(); g.translate(640, 640); g.rotate(-.12); rect(g, N('#7d7f8e'), -34, -20, 70, 42, 6); g.strokeStyle = N('#e2d6ba'); g.setLineDash([7, 7]); g.lineWidth = 3; g.strokeRect(-29, -15, 60, 32); g.setLineDash([]); g.restore(); rect(g, N('#2b2b2e'), 400, 684, 470, 30, 6); for (const x of [450, 800]) { g.strokeStyle = N('#8b8f95'); g.lineWidth = 6; g.beginPath(); for (let i = 0; i < 9; i++) g.lineTo(x + (i % 2 ? 22 : -22), 714 + i * 12); g.stroke() }
+  // the floor
+  rect(g, N('#3a3634'), -60, 812, 1720, 200); rect(g, W('#6a6058'), -60, 812, 1720, 6); for (let x = -40; x < 1450; x += 46) rect(g, N('#26231f'), x, 828, 30, 6, 3)
+  g.restore()
+}
 export type Cabin = ReturnType<typeof buildCab>
 export function buildCab(k: number) {
   const s = Math.min(1.2, k), all = [-60, -60, 1720, 1020] as const
-  return { vista: sheet(all, s, vista), free: sheet([1080, 60, 520, 840], s, free), cabin: sheet(all, Math.min(1, k), cabin, 1.6) } satisfies Record<string, Sheet>
+  return { vista: sheet(all, s, vista), free: sheet([1080, 60, 520, 840], s, free), cabin: sheet(all, Math.min(1, k), cabin, 1.6), wheelhouse: sheet(all, s, wheelhouse) } satisfies Record<string, Sheet>
 }

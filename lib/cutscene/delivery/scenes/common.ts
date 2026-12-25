@@ -77,3 +77,19 @@ let gunArt: Drawing | null = null
 export const gun = (g: Ctx, tone: Tone = plain) => paint(g, gunArt ??= drawing(ITEM_SVG.pistol ?? ''), tone)
 /** The same lying down, its middle at x, y, as Chi's beak leaves it when it lets go: the muzzle to the right, turned `r` degrees more. */
 export const gunDown = (g: Ctx, x: number, y: number, s: number, r = 0, tone: Tone = plain) => { g.save(); g.translate(x, y); g.scale(1, .9); g.rotate((4 + r) * Math.PI / 180); g.scale(s, s); g.translate(-24, 6); gun(g, tone); g.restore() }
+
+export const NOTES = ['#ff5d5d', '#ffb13d', '#ffe14a', '#7be07b', '#4ec9ff', '#a98bff', '#ff7ad1'] as const
+/** A note of music, its head at x, y. */
+export function note(g: Ctx, x: number, y: number, s: number, color: string, r = 0, two = false) {
+  g.save(); g.translate(x, y); g.rotate(r); g.scale(s, s); g.lineCap = g.lineJoin = 'round'
+  for (const [c, w] of [['#2a1420', 5], [color, 0]] as const) {
+    g.fillStyle = g.strokeStyle = c; g.lineWidth = 4.4 + w; g.beginPath(); g.moveTo(9, -4); g.lineTo(9, -46); if (two) { g.moveTo(43, -10); g.lineTo(43, -52); g.moveTo(9, -46); g.lineTo(43, -52); g.moveTo(9, -39); g.lineTo(43, -45) } else { g.quadraticCurveTo(24, -40, 22, -22) } g.stroke()
+    for (const dx of two ? [0, 34] : [0]) { g.beginPath(); g.ellipse(dx, two && dx ? -6 : 0, 11.5, 8.6, -.4, 0, 7); g.fill(); if (w) { g.lineWidth = w; g.stroke() } }
+  }
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(-3, -3, 3.4, 2, -.4, 0, 7); g.fill(); g.restore()
+}
+/** Notes shaken out of something at the second `at`. */
+export function burst(g: Ctx, t: number, at: number, x: number, y: number, many: number, { spread = 420, up = 520, s = 1.2, life = 1.5, fall = 520, drift = 0 } = {}) {
+  const d = t - at; if (d < 0 || d > life) return
+  for (let i = 0; i < many; i++) { const a = chanceAt(i * 3.7 + at) * 2 - 1, b = .45 + chanceAt(i * 5.9 + at) * .75; g.save(); g.globalAlpha = Math.min(1, (life - d) * 3); note(g, x + (a * spread + drift) * d, y - b * up * d + fall * d * d * .5, s * (.7 + b * .5) * Math.min(1, d * 9 + .3), NOTES[(i + Math.floor(at * 7)) % NOTES.length], Math.sin(d * 6 + i) * .5, i % 3 === 1); g.restore() }
+}

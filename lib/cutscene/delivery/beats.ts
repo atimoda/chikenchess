@@ -26,3 +26,11 @@ export const EYES = {
   gate: [.32, .56], lamps: [.12, .95, 1.5, 2.05], glass: 2.5 * BAR, steel: [3.12, 3.34], lets: 3.6, taps: [3.92, 4.07, 4.22], rises: 4, yawns: 4.45, sees: 5.2, licks: 5.95, wipes: [7.2, 7.55], crowd: 7.8,
   road: 8.55, wing: 9.25, back: 10.05, slam: 10.6, paw: 10.98, nods: 11.5, goes: 11.95,
 } as const
+/** 8. Ken drives. In the cab; along the street, where the waltz has something to run over on every beat (`first`: the
+ * second of the first of them); from above, round the conductor; and what is left of it. */
+const BEAT = BAR / 3
+export const CHASE = {
+  key: .34, catches: .62, grabs: .84, looks: 1.02, leg: 1.2, slaps: [1.3, 1.5, 1.72], jumps: 1.98, lands: 2.3, pops: 2.66, downs: 2.94, again: 3.24,
+  street: 3 * BAR, first: 3 * BAR, beat: BEAT, beats: 10, poster: 3 * BAR + 6.35 * BEAT, swerves: 3 * BAR + 6.9 * BEAT,
+  plaza: 6.5 * BAR, crash: 10 * BAR,
+} as const

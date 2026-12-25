@@ -142,6 +142,15 @@ export function through(g: Ctx, k: number, draw: (g: Ctx) => void, alpha = 1, mo
   g.restore()
 }
 
+/** What is already on the canvas goes by too fast to be seen: `px` stage units of blur along the way it goes. */
+export function smear(g: Ctx, px: number) {
+  if (px < 1) return
+  const { canvas } = g, unit = canvas.height / STAGE.h
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .5
+  for (let off = px * unit / 2; off > .7; off /= 2) g.drawImage(canvas, off, 0)
+  g.restore()
+}
+
 // ---------- rain ----------
 const wrap = (v: number, size: number) => ((v % size) + size) % size
 /** Rain between the camera and the world. `near`: 0 far away to 2 right in front of the lens; `pan`: how far the camera

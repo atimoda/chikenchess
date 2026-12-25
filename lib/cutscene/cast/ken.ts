@@ -127,6 +127,11 @@ export function ken(g: Ctx, t: number, act: (t: number) => KenPose, tone: Tone =
     })
   })
 }
+/** Where a hand has to go from its place to be at `to`, a point of his own space, in this pose. */
+export function kenHold(p: KenPose, to: Point, hand: 'near' | 'far' = 'near'): Point {
+  const [rx, ry] = made()[hand].spec.rest, a = -(p.lean ?? 0) * RAD, dx = to[0] - HIPS[0], dy = to[1] - HIPS[1] - (p.squat ?? 0) * 42
+  return [HIPS[0] + dx * Math.cos(a) - dy * Math.sin(a) - rx, HIPS[1] + dx * Math.sin(a) + dy * Math.cos(a) - ry]
+}
 /** His run. `p`: strides done. */
 export function kenRun(p: number, long = 84): Partial<KenPose> {
   const beat = Math.sin(p * Math.PI * 4), swing = Math.sin(p * Math.PI * 2)

@@ -12,7 +12,7 @@ import { hen, inCab, inLight } from './common'
 
 export const LAMPS = 620
 /** The street as it goes by, `x` being what is in the middle of the camera; `people` is painted on the pavement. */
-export function street(g: Ctx, t: number, v: View, art: City, { tramAt, pillars = [430, 2480, 3900], operaAt, dark = 0, people }: { tramAt?: number; pillars?: readonly number[]; operaAt?: number; dark?: number; people?: (g: Ctx) => void } = {}) {
+export function street(g: Ctx, t: number, v: View, art: City, { tramAt, pillars = [430, 2480, 3900], operaAt, dark = 0, posts, people }: { tramAt?: number; pillars?: readonly number[]; operaAt?: number; dark?: number | ((n: number) => number); /** which lamps are standing */ posts?: (n: number) => boolean; people?: (g: Ctx) => void } = {}) {
   camera(g, v, g => { g.fillStyle = down(g, -1100, 40, '#070d20', '#15224a', '#33406e', '#5a4c72'); g.fillRect(v.x - 1600, -1200, 3200, 1400) }, 1)
   const half = 820 / v.zoom, seenFrom = v.x - half, seenTo = v.x + half
   if (operaAt !== undefined) camera(g, { ...v, x: 0 }, g => { g.translate(operaAt - v.x * .12, 0); g.scale(.62, .62); lay(g, art.opera) })
@@ -24,7 +24,7 @@ export function street(g: Ctx, t: number, v: View, art: City, { tramAt, pillars 
   mirror(g, t, seen(v, 0, 74)[1], 260 * v.zoom, { alpha: .5, wave: 8, squeeze: 1.7 })
   camera(g, v, g => {
     for (const x of pillars) if (x > seenFrom - 100 && x < seenTo + 100) lay(g, art.pillar, x, 42)
-    for (let n = Math.floor(seenFrom / LAMPS) - 1; n * LAMPS < seenTo + 200; n++) { const x = n * LAMPS + 240, on = 1 - dark; lay(g, on > .02 ? art.lamp : art.lampOff, x, 56); beam(g, x + 77, -404, 90, 480, 60, 430, '#ffd890', .4 * on); glow(g, x + 77, -406, 200, '#ffd890', .62 * on); glow(g, x + 77, 60, 270, '#ffd890', .3 * on, .2) }
+    for (let n = Math.floor(seenFrom / LAMPS) - 1; n * LAMPS < seenTo + 200; n++) { if (posts && !posts(n)) continue; const x = n * LAMPS + 240, on = 1 - (typeof dark === 'number' ? dark : dark(n)); lay(g, on > .02 ? art.lamp : art.lampOff, x, 56); beam(g, x + 77, -404, 90, 480, 60, 430, '#ffd890', .4 * on); glow(g, x + 77, -406, 200, '#ffd890', .62 * on); glow(g, x + 77, 60, 270, '#ffd890', .3 * on, .2) }
     people?.(g)
     if (tramAt !== undefined && tramAt < seenTo && tramAt + 960 > seenFrom) { shade(g, tramAt + 470, 150, 500, 18, .8); lay(g, art.tram, tramAt, 150); glow(g, tramAt + 470, 170, 520, '#ffd890', .3, .16) }
     splashes(g, t, [seenFrom, 8, seenTo - seenFrom, 260], 60, { size: .9, strength: .8 })
@@ -49,7 +49,7 @@ function watching(g: Ctx, t: number, act: (t: number) => ChiPose, light: number)
   g.save(); g.globalAlpha = 1; const at = act(t); inLight(g, at, { rim: ['#ffdca0', .25 + .75 * light, 5], key: ['#ffb860', .1 + .3 * light, 200] }, g => chi(g, t, act, shape('#0d1226'), { close: true })); g.restore()
 }
 function throughSlats(g: Ctx, t: number, x: number, art: { city: City; slats: Slats }, options: Parameters<typeof street>[4], me?: (t: number) => ChiPose) {
-  const v = pov(x, t), bump = Math.sin(t * 9.4) * 5 + Math.sin(t * 23) * 2 + (Math.sin(t * 2.3) > .95 ? 6 : 0), light = lampOn(x) * (1 - (options?.dark ?? 0))
+  const v = pov(x, t), bump = Math.sin(t * 9.4) * 5 + Math.sin(t * 23) * 2 + (Math.sin(t * 2.3) > .95 ? 6 : 0), light = lampOn(x) * (1 - (options?.dark as number | undefined ?? 0))
   street(g, t, v, art.city, options); rain(g, t, 0, { pan: x * 1.2, slant: -.34 }); rain(g, t, 1, { pan: x * 1.36, slant: -.42, strength: .9 })
   g.save(); g.translate(0, bump); lay(g, art.slats.dark); g.globalAlpha = .16 + .84 * light; lay(g, art.slats.lit); g.restore()
   drips(g, t, [200, 470, 700, 980, 1290].map(dx => [dx, 96 + bump] as const), 260, { every: .7, strength: .9 })
