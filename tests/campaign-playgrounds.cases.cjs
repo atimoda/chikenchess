@@ -54,15 +54,26 @@ test('Dortmund 1966: a pistol on the street, the baton on the opera\'s stage, an
   assert.equal(l.elements.find(e => e.kind === 'entry').x < 1500, true, 'she is born by the tractor')
 })
 
-test('a phase\'s cutscene plays before its playground, once per browser', () => {
-  const phases = loadTs('lib/cutscene/phases.ts'), id = pg.cityPlayground('dortmund-1966'), kept = new Map()
-  const before = globalThis.window
-  globalThis.window = { localStorage: { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } }
-  try {
-    assert.equal(typeof phases.pendingCutscene(id), 'function')
-    assert.equal(phases.pendingCutscene(pg.cityPlayground('paris-1913')), null)
-    phases.markCutsceneSeen(id)
-    assert.equal(phases.pendingCutscene(id), null)
-  } finally { globalThis.window = before }
-  for (const patio of Object.keys(phases.PHASE_CUTSCENES)) assert.ok(pg.isPlaygroundPatio(patio))
+test('a phase\'s cutscene plays every time its playground opens', async () => {
+  const { PHASE_CUTSCENES, phaseOpening } = loadTs('lib/cutscene/phases.ts'), id = pg.cityPlayground('dortmund-1966')
+  for (const patio of Object.keys(PHASE_CUTSCENES)) assert.ok(pg.isPlaygroundPatio(patio))
+  // by its address, or coming from the globe, which already played it
+  assert.equal(phaseOpening.before(null), null)
+  assert.equal(phaseOpening.before(pg.cityPlayground('paris-1913')), null)
+  assert.equal(phaseOpening.before(id), id)
+  phaseOpening.over(id)
+  assert.equal(phaseOpening.before(id), null)
+  phaseOpening.leave()
+  assert.equal(phaseOpening.before(id), id, 'back on the globe, the next time plays it again')
+  // from inside another Pátio: that one waits for the end, each time
+  await phaseOpening.play(null)
+  await phaseOpening.play(pg.cityPlayground('paris-1913'))
+  for (let i = 0; i < 2; i++) {
+    let left = false
+    const wait = phaseOpening.play(id).then(() => { left = true })
+    await Promise.resolve()
+    assert.equal(phaseOpening.playing(), id); assert.equal(left, false)
+    phaseOpening.over(id); await wait
+    assert.equal(phaseOpening.playing(), null); assert.equal(phaseOpening.before(id), null)
+  }
 })

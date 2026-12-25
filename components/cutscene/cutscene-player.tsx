@@ -1,9 +1,10 @@
 "use client"
 
 // Plays a cutscene over the whole screen: a canvas on the stage's own proportion, the sound's clock setting the pace.
-// Nothing on screen but a small skip button that shows up when the player moves. Esc or Start skips too.
+// Nothing on screen but the skip button. Esc or Start skips too. A browser that does not let the page make sound yet
+// (it was opened by its address, without a click) gets a play button first.
 import { useEffect, useRef, useState } from "react"
-import { SkipForward } from "lucide-react"
+import { Play, SkipForward } from "lucide-react"
 import { STAGE, cutsceneSeconds, sceneAt, type Cutscene } from "@/lib/cutscene/timeline"
 import styles from "./cutscene-player.module.css"
 
@@ -18,9 +19,9 @@ export function drawCutscene<Art>(g: CanvasRenderingContext2D, story: Cutscene<A
   if (dark > 0) { g.globalAlpha = dark; g.fillStyle = "#000"; g.fillRect(0, 0, STAGE.w, STAGE.h); g.globalAlpha = 1 }
 }
 
-export function CutscenePlayer<Art>({ story, from = 0, skipLabel, onEnd }: { story: Cutscene<Art>; from?: number; skipLabel: string; onEnd: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null), end = useRef(onEnd), over = useRef<() => void>(() => {})
-  const [awake, setAwake] = useState(false)
+export function CutscenePlayer<Art>({ story, from = 0, skipLabel, playLabel, onEnd }: { story: Cutscene<Art>; from?: number; skipLabel: string; playLabel: string; onEnd: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null), end = useRef(onEnd), over = useRef<() => void>(() => {}), allow = useRef<() => void>(() => {})
+  const [awake, setAwake] = useState(false), [silent, setSilent] = useState(false)
   useEffect(() => { end.current = onEnd })
 
   useEffect(() => {
@@ -34,8 +35,19 @@ export function CutscenePlayer<Art>({ story, from = 0, skipLabel, onEnd }: { sto
     let frame = 0, gone = false, done = false
     const finish = () => { if (done) return; done = true; out.gain.setTargetAtTime(0, ctx.currentTime, .06); end.current() }
     over.current = finish
-    void Promise.all([story.loadArt(scale), story.loadSound(ctx)]).then(([art, sound]) => {
-      if (gone) return
+    void Promise.all([story.loadArt(scale), story.loadSound(ctx)]).then(async ([art, sound]) => {
+      if (gone || done) return
+      if (ctx.state !== "running") {
+        // (allowed, it starts in an instant; not allowed, it waits for the click, or for the skip)
+        const running = ctx.resume()
+        await Promise.race([running, new Promise(go => setTimeout(go, 250))])
+        if (!gone && !done && (ctx.state as AudioContextState) !== "running") {
+          drawCutscene(g, story, art, from, scale); setSilent(true)
+          await new Promise<void>(go => { allow.current = () => { void ctx.resume().then(go) } })
+          setSilent(false)
+        }
+        if (gone || done) return
+      }
       // (`start` is a little ahead, for the first sounds to be on time)
       const start = ctx.currentTime + .12
       story.playSound(ctx, out, sound, start, from)
@@ -48,9 +60,9 @@ export function CutscenePlayer<Art>({ story, from = 0, skipLabel, onEnd }: { sto
       }
       tick()
     }).catch(finish)
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); finish() } }
-    addEventListener("keydown", key)
-    return () => { gone = true; cancelAnimationFrame(frame); removeEventListener("keydown", key); setTimeout(() => void ctx.close().catch(() => {}), 300) }
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish() } }
+    addEventListener("keydown", key, true)
+    return () => { gone = true; cancelAnimationFrame(frame); removeEventListener("keydown", key, true); setTimeout(() => void ctx.close().catch(() => {}), 300) }
   }, [story, from])
 
   useEffect(() => {
@@ -60,9 +72,10 @@ export function CutscenePlayer<Art>({ story, from = 0, skipLabel, onEnd }: { sto
   }, [awake])
 
   return (
-    <div className={styles.stage} data-pad-scope="" data-awake={awake || undefined} onPointerMove={() => setAwake(true)} onPointerDown={() => setAwake(true)}>
+    <div className={styles.stage} data-pad-scope="" data-awake={awake || silent || undefined} onPointerMove={() => setAwake(true)} onPointerDown={() => setAwake(true)}>
       <canvas ref={canvas} className={styles.picture} aria-hidden="true" />
-      <button type="button" data-pad-start="" className={styles.skip} aria-label={skipLabel} onClick={() => over.current()}><SkipForward aria-hidden="true" /></button>
+      {silent && <button type="button" autoFocus className={styles.play} aria-label={playLabel} onClick={() => allow.current()}><Play aria-hidden="true" /></button>}
+      <button type="button" data-pad-start="" className={styles.skip} onClick={() => over.current()}>{skipLabel}<SkipForward aria-hidden="true" /></button>
     </div>
   )
 }

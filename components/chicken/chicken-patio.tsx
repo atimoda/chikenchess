@@ -120,6 +120,7 @@ import { patioFireflies, patioGround, patioItemGlow, patioInventoryLimit, patioN
 import { SCENE_W, WORLD_GROUND_Y, worldScenes } from "@/lib/pigchicken/world"
 import { saveDefaultCamera, saveDefaultTuning } from "@/lib/admin/game-defaults-client"
 import { RevertToDefaultButton, SaveToGameButton, SaveToPatioButton, VersionsButton } from "@/components/admin/save-to-game-button"
+import { phaseOpening } from "@/lib/cutscene/phases"
 import { deviceId, forgetPatio, isPatioId, lobbyFromUrl, onPatioOpenRequest, openPatioLobby, roomFitsPatio, roomFromUrl, setRoomInUrl, type NewPatioKind } from "@/lib/pigchicken/patio-store"
 import { setPatioEditAccess, setPatioInfo, usePatioEditAccess } from "@/lib/pigchicken/edit-access"
 import { usePatioLobby } from "@/components/pigchicken/use-patio-lobby"
@@ -693,7 +694,8 @@ export function ChickenPatio() {
     setPerson(null)
     // the players' lobby is the Pátio open here
     setLobby(prev => (prev ? { ...prev, id: id ?? prev.id } : prev))
-    return travel(() => pl.switchTo(id, savePending), through)
+    // (a phase of the campaign opens with its cutscene)
+    return travel(async () => { await phaseOpening.play(id); await pl.switchTo(id, savePending) }, through)
   }
   // a portal to another Pátio: she waits hidden in it while the Pátio is checked; gone (or no connection), she comes
   // back out of the same portal with the notice and the portal stays for whoever edits this Pátio

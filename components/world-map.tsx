@@ -13,7 +13,7 @@ import { GlobeComponent } from "./globe-component"
 import type { PopupExitMotion } from "./city-popup"
 import { useRouter } from 'next/navigation'
 import { playgroundHref } from '@/lib/campaign-playgrounds'
-import { pendingCutscene } from '@/lib/cutscene/phases'
+import { hasCutscene, phaseOpening } from '@/lib/cutscene/phases'
 import { PhaseOpening } from './cutscene/phase-opening'
 import { CampaignCityList } from './campaign-city-list'
 import { VersionChangelog } from './version-changelog'
@@ -87,12 +87,13 @@ function RealisticGlobeIcon({ className }: { className?: string }) {
 export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapProps) {
   const t = useT()
   const router = useRouter()
-  // a phase of the campaign opens with its cutscene (once), then its playground
+  // a phase of the campaign opens with its cutscene, then its playground
   const [openingPatio, setOpeningPatio] = useState<string | null>(null)
   const openPlayground = (patioId: string) => {
-    if (!pendingCutscene(patioId)) return router.push(playgroundHref(patioId))
+    if (!hasCutscene(patioId)) return router.push(playgroundHref(patioId))
     router.prefetch(playgroundHref(patioId)); setOpeningPatio(patioId)
   }
+  useEffect(() => phaseOpening.leave(), [])
   const online = useOnline()
   // Create lobby only appears in city popups while Supabase answers.
   const onlineAvailability = useOnlineAvailability()

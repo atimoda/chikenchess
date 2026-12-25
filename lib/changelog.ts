@@ -23,7 +23,7 @@ const RECENT = [
         'Nova cidade: Dortmund 1966, com uma valsa vienense original para orquestra inteira. Os violinos cantam o tema, os violoncelos têm um trio só deles e os metais fecham a noite.',
       ] },
       { title: 'Campanha · Cutscenes', items: [
-        'Primeira cutscene da campanha, “A entrega”: Pig, Chi e Ken numa noite de chuva a caminho de Dortmund. Ela passa na primeira vez que você abre o playground da cidade.',
+        'Primeira cutscene da campanha, “A entrega”: Pig, Chi e Ken numa noite de chuva a caminho de Dortmund. Ela passa toda vez que a fase começa, e o botão Pular cena fica sempre à vista.',
       ] },
       { title: 'Pátio · Aliens e zumbis', items: [
         'As notas dos aliens só causam dano musical: gastam a barra de música e não tiram mais vida quando ela acaba.',

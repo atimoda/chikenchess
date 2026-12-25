@@ -15,9 +15,16 @@ export function setWeaponVolume(v: number) {
   if (master) master.gain.value = volume
 }
 
+// While a cutscene plays over the Pátio nothing of it is heard: what was playing stops and nothing new starts.
+let hushed = false
+export function hushAudio(on: boolean) {
+  hushed = on
+  if (ac) void (on ? ac.suspend() : ac.resume())
+}
+
 // the shared audio context (the instruments' synth plays on it too)
 export function audio() {
-  if (typeof window === 'undefined') return null
+  if (typeof window === 'undefined' || hushed) return null
   if (!ac) {
     const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctor) return null
