@@ -2,6 +2,7 @@
 // depths, and what a night needs: lamps, rain, wet ground that gives it all back, smoke, shadows under whoever stands.
 // Everything is a pure function of the time, so any instant can be drawn alone.
 import { STAGE, chanceAt, clamp01, lerp, smooth, type Ctx } from './timeline'
+import { apart, pixelsOf, unitOf } from './apart'
 import type { Point } from './drawing'
 
 export type Box = readonly [x: number, y: number, w: number, h: number]
@@ -110,42 +111,42 @@ export const lightning = (t: number, at: readonly number[]) => at.reduce((most, 
 export function bars(g: Ctx, k = 1) { const h = 58 * k; if (h < .5) return; g.fillStyle = '#000'; g.fillRect(-20, -20, STAGE.w + 40, h + 20); g.fillRect(-20, STAGE.h - h, STAGE.w + 40, h + 20) }
 
 // ---------- shadows on a wall ----------
-const layers = new WeakMap<HTMLCanvasElement, [Ctx, Ctx]>()
 /** Light that falls on something and what stands in its way: `lit` paints the thing as it is under the light, `light`
  * where the light falls (what it paints is lit), `shadows` whoever is before the lamp (any color). `soft`: how blurred. */
 export function shadowPlay(g: Ctx, lit: (g: Ctx) => void, light: (g: Ctx) => void, shadows: (g: Ctx) => void, { alpha = 1, soft = 6, dark = .92 } = {}) {
   if (alpha <= .004) return
-  let two = layers.get(g.canvas)
-  if (!two) { two = [1, .5].map(k => { const c = document.createElement('canvas'); c.width = Math.ceil(g.canvas.width * k); c.height = Math.ceil(g.canvas.height * k); return c.getContext('2d')! }) as [Ctx, Ctx]; layers.set(g.canvas, two) }
-  const [a, b] = two, m = g.getTransform(), { width: W, height: H } = g.canvas, k = Math.min(.5, 1.5 / soft), w = Math.ceil(W * k), h = Math.ceil(H * k)
-  const fresh = (c: Ctx) => { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, c.canvas.width, c.canvas.height); c.lineCap = c.lineJoin = 'round' }
-  fresh(b); b.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k); light(b)
-  fresh(a); a.save(); a.setTransform(m); lit(a); a.restore(); a.globalCompositeOperation = 'destination-in'; a.drawImage(b.canvas, 0, 0, w, h, 0, 0, W, H)
-  fresh(b); b.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k); shadows(b)
-  a.globalCompositeOperation = 'destination-out'; const off = soft * W / STAGE.w * .4
-  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { a.globalAlpha = 1 - (1 - dark) ** .25; a.drawImage(b.canvas, 0, 0, w, h, dx * off, dy * off, W, H) }
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= alpha; g.drawImage(a.canvas, 0, 0); g.restore()
+  const m = g.getTransform(), { width: W, height: H } = g.canvas, k = Math.min(.5, 1.5 / soft), w = Math.ceil(W * k), h = Math.ceil(H * k), small = new DOMMatrix([k, 0, 0, k, 0, 0]).multiply(m)
+  apart(g, W, H, a => {
+    a.save(); a.setTransform(m); lit(a); a.restore()
+    apart(g, w, h, b => { b.setTransform(small); light(b); a.globalCompositeOperation = 'destination-in'; a.drawImage(b.canvas, 0, 0, w, h, 0, 0, W, H) })
+    apart(g, w, h, b => {
+      b.setTransform(small); shadows(b); a.globalCompositeOperation = 'destination-out'; a.globalAlpha = 1 - (1 - dark) ** .25; const off = soft * W / STAGE.w * .4
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) a.drawImage(b.canvas, 0, 0, w, h, dx * off, dy * off, W, H)
+    })
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= alpha; g.drawImage(a.canvas, 0, 0, W, H, 0, 0, W, H); g.restore()
+  })
 }
 
 // ---------- focus ----------
-const lenses = new WeakMap<HTMLCanvasElement, Ctx>()
-/** Draws as one layer seen `k` sharp (1: in focus, .05: only its lights), with its own alpha and blending. */
-export function through(g: Ctx, k: number, draw: (g: Ctx) => void, alpha = 1, mode: GlobalCompositeOperation = 'source-over') {
+/** Draws as one layer seen `k` sharp (1: in focus, .05: only its lights), with its own alpha and blending. `box`: all the
+ * room it takes, when that is not the whole stage. */
+export function through(g: Ctx, k: number, draw: (g: Ctx) => void, alpha = 1, mode: GlobalCompositeOperation = 'source-over', box?: Box) {
   if (alpha <= .004) return
-  let b = lenses.get(g.canvas)
-  if (!b) { const c = document.createElement('canvas'); c.width = g.canvas.width; c.height = g.canvas.height; b = c.getContext('2d')!; lenses.set(g.canvas, b) }
-  const { width: W, height: H } = g.canvas, w = Math.max(8, Math.ceil(W * k)), h = Math.max(5, Math.ceil(H * k)), m = g.getTransform()
-  b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, w + 2, h + 2); b.lineCap = b.lineJoin = 'round'
-  b.save(); b.beginPath(); b.rect(0, 0, w, h); b.clip(); b.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k); draw(b); b.restore()
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= alpha; g.globalCompositeOperation = mode; g.imageSmoothingQuality = 'high'
-  if (k < .4) { const o = .5 / k; g.globalAlpha *= .5; g.drawImage(b.canvas, 0, 0, w, h, -o, -o, W, H); g.drawImage(b.canvas, 0, 0, w, h, o, o, W, H) } else g.drawImage(b.canvas, 0, 0, w, h, 0, 0, W, H)
-  g.restore()
+  const { x, y, w: W, h: H } = box ? pixelsOf(g, box) : { x: 0, y: 0, w: g.canvas.width, h: g.canvas.height }
+  if (W <= 0 || H <= 0) return
+  const w = Math.max(8, Math.ceil(W * k)), h = Math.max(5, Math.ceil(H * k)), small = new DOMMatrix([w / W, 0, 0, h / H, -x * w / W, -y * h / H]).multiply(g.getTransform())
+  apart(g, w, h, b => {
+    b.setTransform(small); draw(b)
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= alpha; g.globalCompositeOperation = mode; g.imageSmoothingQuality = 'high'
+    if (k < .4) { const o = .5 / k; g.globalAlpha *= .5; for (const at of [-o, o]) g.drawImage(b.canvas, 0, 0, w, h, x + at, y + at, W, H) } else g.drawImage(b.canvas, 0, 0, w, h, x, y, W, H)
+    g.restore()
+  })
 }
 
 /** What is already on the canvas goes by too fast to be seen: `px` stage units of blur along the way it goes. */
 export function smear(g: Ctx, px: number) {
   if (px < 1) return
-  const { canvas } = g, unit = canvas.height / STAGE.h
+  const { canvas } = g, unit = unitOf(g)
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .5
   for (let off = px * unit / 2; off > .7; off /= 2) g.drawImage(canvas, off, 0)
   g.restore()
@@ -189,7 +190,7 @@ let still: Ctx | null = null
 /** The wet ground below `line` (stage units) gives back what the canvas shows above it, broken by the rain. `inside`:
  * only there (a path in stage units); `squeeze`: how much shorter the image is than what it mirrors. */
 export function mirror(g: Ctx, t: number, line: number, deep: number, { alpha = .5, wave = 5, squeeze = 1, inside, x = 0, w = STAGE.w }: { alpha?: number; wave?: number; squeeze?: number; inside?: Path2D; x?: number; w?: number } = {}) {
-  const unit = g.canvas.height / STAGE.h, from = Math.max(0, line - deep * squeeze), high = line - from
+  const unit = unitOf(g), from = Math.max(0, line - deep * squeeze), high = line - from
   if (line <= 4 || line >= STAGE.h || high < 4) return
   if (!still) still = document.createElement('canvas').getContext('2d')!
   const W = Math.ceil(w * unit / 2), H = Math.ceil(high * unit / 2)

@@ -23,14 +23,15 @@ export async function loadSoundtrack(ctx: BaseAudioContext, file: string): Promi
 export function soundtrackPlayer(ctx: AudioContext) {
   const out = skipAudioBus(ctx.createGain()), volume = () => isMuted() ? 0 : getMix().master
   out.gain.value = volume(); out.connect(ctx.destination)
-  let going = false
+  let going = false, now: { source: AudioBufferSourceNode; tap: GainNode } | null = null
   const stop = subscribeMix(() => { if (!going) out.gain.setTargetAtTime(volume(), ctx.currentTime, .03) })
   return {
-    /** from the instant `at` of the clock, which is the story's second `from` */
+    /** from the instant `at` of the clock, which is the story's second `from`; what was playing goes, without a click */
     play(file: AudioBuffer, at: number, from: number) {
-      const source = ctx.createBufferSource(), start = storyStart(file.getChannelData(0), file.sampleRate) + from
-      source.buffer = file; source.connect(out)
-      if (start < file.duration) source.start(at, start)
+      if (now) { now.tap.gain.setTargetAtTime(0, ctx.currentTime, .012); now.source.stop(ctx.currentTime + .08) }
+      const source = ctx.createBufferSource(), tap = ctx.createGain(), start = storyStart(file.getChannelData(0), file.sampleRate) + from
+      source.buffer = file; source.connect(tap).connect(out); now = { source, tap }
+      if (start < file.duration) source.start(at, start); else now = null
     },
     /** fades out in these seconds, and lets the context go */
     leave(seconds: number) {
