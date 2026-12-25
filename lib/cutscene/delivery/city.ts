@@ -4,6 +4,7 @@
 import { chanceAt, type Ctx } from '../timeline'
 import { under, type Tone } from '../drawing'
 import { across, down, glow, line, pick, poly, rect, shade, sheet, type Sheet } from '../stagecraft'
+import { printed } from './poster'
 
 const N: Tone = under('#8896d2', '#0c1534', .34)
 type Shop = { name: string; neon: string; awning?: string; window: string }
@@ -68,7 +69,7 @@ export function opera(g: Ctx, lit = 1) {
 /** The pillar of posters: all of them announce the same night. */
 function pillar(g: Ctx) {
   shade(g, 0, 2, 84, 12, .7); g.fillStyle = across(g, -56, 56, N('#8f8a80'), N('#e6dcc4'), N('#6f6a66')); g.fillRect(-56, -262, 112, 262); rect(g, N('#5c5a62'), -62, -22, 124, 22, 3); rect(g, N('#3f5a4a'), -68, -278, 136, 18, 6); g.fillStyle = N('#3f5a4a'); g.beginPath(); g.moveTo(-60, -276); g.quadraticCurveTo(0, -336, 60, -276); g.fill(); g.beginPath(); g.arc(0, -312, 7, 0, 7); g.fill()
-  rect(g, N('#7c1f2e'), -40, -250, 84, 126, 1); g.textAlign = 'center'; g.fillStyle = N('#f6e8c6'); g.font = '700 12px Georgia, serif'; g.fillText('DER', 2, -232); g.font = '700 14px Georgia, serif'; g.fillText('ROSEN-', 2, -216); g.fillText('KAVALIER', 2, -201, 78); g.strokeStyle = N('#d9dfe8'); g.lineWidth = 3; g.beginPath(); g.moveTo(2, -138); g.quadraticCurveTo(-4, -158, 2, -172); g.stroke(); g.fillStyle = N('#eef2f8'); g.beginPath(); g.arc(2, -180, 11, 0, 7); g.fill(); g.strokeStyle = N('#8f9ab0'); g.lineWidth = 1.6; g.beginPath(); g.arc(2, -180, 6, .4, 5); g.stroke(); g.fillStyle = N('#f6e8c6'); g.font = '700 11px Arial, sans-serif'; g.fillText('3. MÄRZ 1966', 2, -128, 78)
+  g.save(); g.translate(2, -187); g.scale(.95, .95); printed(g, N); g.restore(); g.textAlign = 'center'
   rect(g, N('#d9a53f'), -52, -112, 58, 78, 1); rect(g, N('#33425e'), 12, -108, 40, 70, 1); g.fillStyle = N('#1f1b28'); g.font = '800 13px Arial, sans-serif'; g.fillText('OPER', -23, -84); g.fillText('DORTMUND', -23, -66, 52)
   g.fillStyle = across(g, -56, 56, 'rgba(8,10,28,.5)', 'rgba(8,10,28,0)', 'rgba(8,10,28,.6)'); g.fillRect(-56, -262, 112, 262)
 }

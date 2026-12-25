@@ -7,7 +7,7 @@ Desde 25/12 (v2.40.0). Histórias curtas que abrem as fases, contadas só por fi
 - Ocupa a tela inteira, em 16:9, com faixas pretas quando sobra espaço (`components/cutscene/cutscene-player.tsx`). Fica por cima de tudo, até dos avisos do jogo.
 - O relógio do áudio marca o passo da imagem, descontado o atraso da saída de som do aparelho. Fora da aba, som e imagem seguem juntos.
 - **Aparelho lento:** depois de 24 quadros seguidos com média acima de 30 ms, a tela de desenho encolhe (até metade). A história nunca atrasa. Enquanto ela passa, o ajuste automático de qualidade do jogo não julga nada (`restQualityMonitor`), e o jogo que vem depois tem os mesmos 10 s de folga de uma página recém-aberta.
-- **Pausar:** o botão ao lado do Pular cena, Backspace ou o X do controle. O relógio do som para, e a imagem com ele; um botão de tocar aparece no meio. Os mesmos três continuam de onde parou.
+- **Pausar:** o botão ao lado do Pular cena, Backspace ou o X do controle. O relógio do som para, e a imagem com ele; um botão de tocar aparece no meio. Os mesmos três continuam de onde parou. O atalho vale com o foco em qualquer lugar (a cutscene fica com o teclado enquanto passa) e um aperto conta uma vez só; apertado enquanto a arte carrega, a história espera no primeiro quadro.
 - **Pular:** o botão Pular cena, sempre à vista no canto de baixo, Esc ou o Start do controle. Em tela cheia, o primeiro Esc do teclado só sai dela, como em qualquer página; o B do controle pula mesmo assim.
 - **Tela cheia:** o botão fica no canto superior direito, no mesmo lugar e tamanho do cabeçalho do Pátio, também enquanto a arte carrega.
 - Aberta direto pelo endereço, sem nenhum clique antes, o navegador não deixa sair som: aparece um botão de tocar no meio, junto do Pular cena.
@@ -33,7 +33,7 @@ Desde 25/12 (v2.40.0). Histórias curtas que abrem as fases, contadas só por fi
 5. **A campainha:** contada por sombras na parede. O dono é mordido, a galinha foge, o chapéu voa.
 6. **A pistola:** cai no chão, Chi vê do meio das ripas, estica o pescoço duas vezes e a pega antes de os zumbis chegarem.
 7. **Os olhos:** os postes voltam a acender e mostram quem vem. Pelo vidro embaçado da cabine, Chi e Ken se encaram e se entendem.
-8. **O galope:** Ken dirige sem alcançar os pedais, o trator leva postes, cartazes e chapéus, e o risco dos pneus na praça desenha uma clave de sol sobre os trilhos do bonde.
+8. **O galope:** Ken dirige sem alcançar os pedais, o trator leva postes, chapéus e a coluna de cartazes: um deles, o do *Rosenkavalier* da estreia da Ópera, gruda no vidro da cabine e Ken não vê mais nada. O risco dos pneus na praça desenha uma clave de sol sobre os trilhos do bonde.
 9. **O jogo começa:** a batida contra o poste, a galinha em contraluz com a pistola, os passageiros que descem por cima dela, os quatro ovos que rolam pela rampa e viram pintinhos. O quadro final é o do jogo.
 
 - **Página:** `/cutscene` mostra um botão de tocar (o navegador só libera som depois de um clique) e volta a ele no fim. Serve para rever.
@@ -46,7 +46,7 @@ Desde 25/12 (v2.40.0). Histórias curtas que abrem as fases, contadas só por fi
 - `lib/cutscene/timeline.ts`: palco de 1600 × 900, cenas, cortes e curvas de movimento. Cada cena é função pura do próprio tempo: qualquer instante pode ser desenhado sozinho. `picture.ts` põe o palco na janela.
 - `lib/cutscene/drawing.ts` (SVG lido uma vez e pintado em qualquer pose, com a luz e o contorno da noite) e `stagecraft.ts` (cenário pintado uma vez, câmera com profundidade, postes, chuva, poças, fumaça, sombras).
 - `lib/cutscene/cast/`: os bonecos, com pose nova a cada quadro a partir dos desenhos do jogo: `chi.ts`, `ken.ts`, `pig.ts`, `chick.ts`, `people.ts` (os donos e o público, dos humanoides; `behind.ts` é o lado das costas) e `rig.ts` (o que eles dividem). O trator é o do Pátio (`components/pigchicken/draw/tractor.ts`).
-- `lib/cutscene/delivery/`: “A entrega”. `beats.ts` diz quando cada coisa acontece, para a imagem, o som e os testes; um arquivo por lugar (`house`, `town`, `city`, `doorway`, `cab`, `square`, `street`) e um por cena em `scenes/`. `street.ts` desenha as casas e os postes do playground de Dortmund, por isso o último quadro bate com o jogo.
+- `lib/cutscene/delivery/`: “A entrega”. `beats.ts` diz quando cada coisa acontece, para a imagem, o som e os testes; um arquivo por lugar (`house`, `town`, `city`, `doorway`, `cab`, `square`, `street`), o cartaz da ópera (`poster`, colado ou solto no vento) e um por cena em `scenes/`. `street.ts` desenha as casas e os postes do playground de Dortmund, por isso o último quadro bate com o jogo.
 - `lib/cutscene/soundtrack.ts`: toca o arquivo de som. Há um clique antes do começo da história, para achar o ponto exato em qualquer decodificador de MP3.
 - `scripts/cutscene-sound/`: escreve o som, fora do jogo (Node e `ffmpeg`): `desk.ts` (mesa: lugar, distância, salas), `orchestra.ts` (gravações do jogo em naipes), `foley.ts` e `voices.ts` (ruídos e gargantas), `delivery-*.ts` (música, tempo, motor e efeitos de cada parte). **Mudou um tempo em `beats.ts`? Rode `node scripts/cutscene-sound/render.mjs delivery`**, que regrava `public/samples/cutscene-delivery-v2/a-entrega.mp3`; `--from a --to b --out pasta --stems` grava só um trecho, com as faixas separadas.
 - Testes: `tests/cutscene.cases.cjs`.
