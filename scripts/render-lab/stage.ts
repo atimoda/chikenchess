@@ -10,12 +10,12 @@ import type { Place } from "@/components/pigchicken/draw/gl/layer"
 import { FLOOR, Sim, rainSpeed, sceneDef, type SceneId } from "./scenes"
 import { drawGameWorld } from "./world"
 import { Dolls } from "./dolls"
-import { glStreet, moveStreet, streetSlabs, type Slab } from "./street"
+import { glStreet, moveStreet, showBackdrop, streetSlabs, type Slab } from "./street"
 
 /** tuned: today's technology without the two wastes found in it (the flash's filter; the street painted again as the zoom moves);
     game: the game as it is now, with WebGL laid on its canvas; planes: the rain in WebGL, laid on the canvas of each
-    plane; webgl: everything on one WebGL canvas. */
-export type Tech = "today" | "tuned" | "game" | "planes" | "webgl"
+    plane; back: only what is far behind the street in WebGL, under the page's own street; webgl: everything on one WebGL canvas. */
+export type Tech = "today" | "tuned" | "game" | "planes" | "back" | "webgl"
 /** fps: frames a second; slow: the slowest 5% of the frames (ms); sim, draw: ms of script a frame, working out and drawing. */
 export type Sample = { fps: number; slow: number; sim: number; draw: number }
 export type Limit = { load: number; more: boolean }
@@ -41,6 +41,8 @@ export class Stage {
   private slabs: { key: string; list: Slab[] } | null = null
   readonly dolls: Dolls
   private direct: DirectView
+  /** bytes of the street's images */
+  weights: { back?: number; webgl?: number } = {}
   private raf = 0
   private last = 0
   private frames: { gap: number; sim: number; draw: number }[] = []
@@ -65,19 +67,21 @@ export class Stage {
 
   /** Puts a scene up from its beginning; ready when its pictures are. */
   async show(scene: SceneId, tech: Tech, load: number) {
-    const job = ++this.job, W = window.innerWidth, H = window.innerHeight, street = !!sceneDef(scene).street, gl = tech === "webgl"
+    const job = ++this.job, W = window.innerWidth, H = window.innerHeight, street = !!sceneDef(scene).street, gl = tech === "webgl", back = tech === "back"
     this.scene = scene; this.tech = tech; this.load = load
     this.direct.start(false); this.direct.end()
     this.sim = new Sim(scene, W, H, load); this.sim.step(0)
-    if (street && gl && this.gl) {
-      const key = `${W}|${H}|${this.density}`
+    showBackdrop(true)
+    if (street && (gl || back) && this.gl) {
+      const key = `${W}|${H}|${this.density}|${back}`
       if (this.slabs?.key !== key) {
         this.slabs?.list.forEach(s => this.gl!.deleteTexture(s.tex, s.pw, s.ph)); this.slabs = null
         this.street.hidden = false; this.busy = "Preparando as imagens da rua"
         try {
-          const list = await streetSlabs(this.gl, W, H, this.density, () => job !== this.job, k => { this.busy = `Preparando as imagens da rua: ${Math.round(k * 100)}%` })
+          const list = await streetSlabs(this.gl, W, H, this.density, back, () => job !== this.job, k => { this.busy = `Preparando as imagens da rua: ${Math.round(k * 100)}%` })
           if (job !== this.job) { list.forEach(s => this.gl!.deleteTexture(s.tex, s.pw, s.ph)); return }
           this.slabs = { key, list }
+          this.weights[back ? "back" : "webgl"] = list.reduce((n, s) => n + s.pw * s.ph * 4 * 4 / 3, 0)
         } catch (e) { this.error = `Este navegador não deixou transformar a rua em imagens (${(e as Error).name}). Abra no Chrome.` }
         this.busy = ""
       }
@@ -85,7 +89,9 @@ export class Stage {
     this.street.hidden = !street || gl
     const dolls = scene === "dolls"
     this.floor.hidden = street || gl && !dolls
-    this.glCanvas.hidden = !gl || dolls
+    if (back) showBackdrop(false)
+    this.glCanvas.hidden = !gl && !back || dolls
+    this.glCanvas.style.zIndex = back ? "-1" : ""
     this.dolls.density = this.density; this.dolls.show(gl); this.dolls.set(dolls ? Math.round(load) : 0)
     const rain = scene === "rain" || scene === "all"
     this.rains.forEach(c => { c.hidden = gl || !rain })
@@ -125,6 +131,7 @@ export class Stage {
   private drawToday(tuned: boolean) {
     const { sim } = this, { W, H } = sim
     if (!this.street.hidden) moveStreet(sim.cam.x, H, sim.cam.zoom, tuned)
+    if (this.tech === "back" && this.gl) { this.gl.begin(W, H, this.density, rgb("#1b2338")); glStreet(this.gl, this.slabs?.list ?? [], W, H, sim.cam); this.gl.end() }
     if (sim.rain) this.rains.forEach((c, plane) => {
       const px = plane < 3 ? 0.6 : 1, ctx = fit(c, W, H, px), { size, vx, vy } = rainSpeed(plane)
       if (this.tech === "planes") useGl("always")

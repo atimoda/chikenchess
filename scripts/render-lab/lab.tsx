@@ -8,8 +8,8 @@ import { Stage, type Limit, type Sample, type Tech } from "./stage"
 import { Street } from "./street"
 
 type Row = { scene: SceneId; load: number; at: Partial<Record<Tech, Sample>>; limit: Partial<Record<Tech, Limit>> }
-const TECHS: { id: Tech; name: string; short: string }[] = [{ id: "today", name: "Como é hoje", short: "hoje" }, { id: "tuned", name: "Hoje, ajustado", short: "ajustado" }, { id: "game", name: "Jogo agora", short: "jogo" }, { id: "planes", name: "WebGL por camada", short: "por camada" }, { id: "webgl", name: "WebGL", short: "WebGL" }]
-const techsOf = (id: SceneId) => TECHS.filter(t => (t.id !== "planes" || id === "rain") && (t.id !== "tuned" || sceneDef(id).tuned) && (t.id !== "game" || !["rain", "street", "zoom", "dolls"].includes(id)))
+const TECHS: { id: Tech; name: string; short: string }[] = [{ id: "today", name: "Como é hoje", short: "hoje" }, { id: "tuned", name: "Hoje, ajustado", short: "ajustado" }, { id: "game", name: "Jogo agora", short: "jogo" }, { id: "planes", name: "WebGL por camada", short: "por camada" }, { id: "back", name: "Fundo em WebGL", short: "fundo" }, { id: "webgl", name: "WebGL", short: "WebGL" }]
+const techsOf = (id: SceneId) => TECHS.filter(t => (t.id !== "planes" || id === "rain") && (t.id !== "back" || id === "street" || id === "zoom") && (t.id !== "tuned" || sceneDef(id).tuned) && (t.id !== "game" || !["rain", "street", "zoom", "dolls"].includes(id)))
 const n1 = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 const limitText = (l?: Limit) => l ? l.load ? `${l.more ? "mais de " : ""}${l.load.toLocaleString("pt-BR")}` : "não segura 60" : ""
 
@@ -17,12 +17,13 @@ function machine(stage: Stage) {
   const gl = stage.gl?.gl, info = gl?.getExtension("WEBGL_debug_renderer_info")
   return [`Tela ${window.innerWidth}×${window.innerHeight}, DPR ${n1(window.devicePixelRatio)}, nitidez ${n1(stage.density)}×`, gl ? `Vídeo: ${gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}` : "Sem WebGL", navigator.userAgent]
 }
+const mb = (n?: number) => n ? `${Math.round(n / 1e6)} MB` : "não medido"
 function report(rows: Row[], stage: Stage) {
   const side = (s?: Sample) => s ? `${n1(s.fps)} fps, 5% piores ${n1(s.slow)} ms, cálculo ${n1(s.sim)} ms, desenho ${n1(s.draw)} ms` : "não medido"
   return ["Laboratório de desenho", ...machine(stage), "", ...rows.flatMap(r => {
     const d = sceneDef(r.scene)
     return [`${d.name}${d.load ? ` (${r.load} ${d.load.unit})` : ""}`, ...techsOf(r.scene).map(t => `  ${t.name}: ${side(r.at[t.id])}${r.limit[t.id] ? `; limite a 60 fps: ${limitText(r.limit[t.id])}` : ""}`)]
-  }), `Imagens do WebGL: ${Math.round((stage.gl?.textureBytes ?? 0) / 1e6)} MB`].join("\n")
+  }), `Imagens do WebGL: ${Math.round((stage.gl?.textureBytes ?? 0) / 1e6)} MB. Da rua: toda ${mb(stage.weights.webgl)}, só o fundo ${mb(stage.weights.back)}`].join("\n")
 }
 
 function Lab() {
@@ -52,7 +53,7 @@ function Lab() {
     halt.current = false; setRows(null)
     let first = true
     for (const id of list) {
-      const d = sceneDef(id), n = list.length === 1 && d.load ? load : d.load?.start ?? 0, row: Row = { scene: id, load: n, at: {}, limit: {} }, got: Record<Tech, Sample[]> = { today: [], tuned: [], game: [], planes: [], webgl: [] }, techs = techsOf(id)
+      const d = sceneDef(id), n = list.length === 1 && d.load ? load : d.load?.start ?? 0, row: Row = { scene: id, load: n, at: {}, limit: {} }, got: Record<Tech, Sample[]> = { today: [], tuned: [], game: [], planes: [], back: [], webgl: [] }, techs = techsOf(id)
       const where = `${d.name} (${out.length + 1} de ${list.length})`
       // there and back: what the machine heats up along the way falls on both
       for (const { id: t } of [...techs, ...[...techs].reverse()]) {

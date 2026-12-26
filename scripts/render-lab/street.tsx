@@ -82,8 +82,10 @@ async function paint(node: Element, root: Element, b: Box, scale: number, css: s
 // the few classes those pieces use
 const CSS = `*{box-sizing:border-box;animation:none!important}.absolute{position:absolute}.inset-0{inset:0}.left-0{left:0}.top-0{top:0}.size-full,.h-full.w-full{width:100%;height:100%}.overflow-visible{overflow:visible}svg{display:block}[data-patio-visible]{visibility:visible!important}`
 
-/** Paints the street's images, back to front. `density`: the canvas's px per screen px. */
-export async function streetSlabs(gl: GlStage, W: number, H: number, density: number, stop: () => boolean, said: (share: number) => void): Promise<Slab[]> {
+/** The scenery far behind (sky, mountains, city), shown by the page or not. */
+export function showBackdrop(on: boolean) { const el = world?.children[0] as HTMLElement | undefined; if (el) el.style.display = on ? "" : "none" }
+/** Paints the street's images, back to front. `density`: the canvas's px per screen px; far: only what is far behind. */
+export async function streetSlabs(gl: GlStage, W: number, H: number, density: number, onlyFar: boolean, stop: () => boolean, said: (share: number) => void): Promise<Slab[]> {
   const root = document.querySelector("[data-street]")!, slabs: Slab[] = []
   root.setAttribute("data-painting", "") // (what is out of the screen is measured too)
   const shift = (el: Element) => el.getBoundingClientRect().left
@@ -92,7 +94,7 @@ export async function streetSlabs(gl: GlStage, W: number, H: number, density: nu
   const things = [...root.querySelectorAll("[data-patio-visible]")].filter(el => !backdrop.contains(el))
   const layers = [...backdrop.children].filter(el => el.tagName !== "STYLE")
   const sky = layers.filter(el => !el.hasAttribute("data-backdrop-layer")), far = layers.filter(el => el.hasAttribute("data-backdrop-layer"))
-  const nodes = [...sky, ...far, ground, ...things]
+  const nodes = onlyFar ? [...sky, ...far] : [...sky, ...far, ground, ...things]
   // how much of the camera's way each keeps: the camera moves, and it says
   moveStreet(0, H, 1); const at0 = nodes.map(shift)
   moveStreet(1000, H, 1); const depth = nodes.map((el, i) => 1 - (at0[i] - shift(el)) / 1000)
