@@ -9,11 +9,12 @@
 // stand where the match has them, the taken ones lying beside the board. They slide from one place to the next.
 import { cities, getCityById } from "@/lib/cities-data"
 import { CHESS_RANDOM, CHESS_START_FEN, CHESS_TAG_H, CHESS_PROMPT_LABELS, chessRadiusLabel, chessStool, chessTop, chessWhoParts, isBot, whoOf, type ChessOption, type ChessSide, type ChessTableState } from "@/lib/pigchicken/chess-table"
+import { CHESS_BOARD_W, CHESS_DZ, CHESS_SQ, PIECE_H, messPlaces, pieceSize, takenPlace, type PieceKind, type PiecePlace } from "@/lib/pigchicken/chess-pieces"
 import { chessTableStore, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { getNetState } from "@/lib/chicken/online-room"
 import { PLAYER_COLORS } from "@/lib/chicken/lobby"
-import { chessHints } from "../chess-table-play"
+import { chessHints, chessNear } from "../chess-table-play"
 import { type Ctx } from "./shared"
 import { t as tr } from "@/lib/i18n"
 
@@ -51,6 +52,7 @@ export function drawChessTables(ctx: Ctx, camX: number, view: ViewRect, people: 
     drawTable(ctx, b, camX)
     drawTags(ctx, b, camX, now)
     drawPhoto(ctx, b, camX, now)
+    drawFixed(ctx, b, camX, now)
     drawSeats(ctx, b, camX, people)
     ctx.restore()
   }
@@ -82,7 +84,10 @@ function drawTable(ctx: Ctx, b: ChessTableBox, camX: number) {
   ctx.fillRect(l + w - 24, t.bottom, 12, t.floorY - t.bottom)
   ctx.fillRect(l + 18, t.floorY - 26, w - 36, 5)
   ctx.fillStyle = WOOD; ctx.fillRect(l + 6, t.bottom, w - 12, CHESS_TAG_H + 8)
-  // the top
+  // the top, going back behind its front edge as far as the board does: the pieces beside the board lie on it
+  const back = t.top - 2 - 8 * DZ
+  ctx.fillStyle = WOOD; ctx.beginPath(); ctx.moveTo(l - 6, t.top + 2); ctx.lineTo(l, back); ctx.lineTo(l + w, back); ctx.lineTo(l + w + 6, t.top + 2); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = "rgba(255,255,255,0.1)"; ctx.fillRect(l, back, w, 1.5)
   ctx.fillStyle = WOOD_LIGHT; ctx.beginPath(); ctx.roundRect(l - 6, t.top, w + 12, t.bottom - t.top, 3); ctx.fill()
   ctx.fillStyle = "rgba(255,255,255,0.14)"; ctx.fillRect(l - 4, t.top + 2, w + 8, 2)
   // the board on it, seen from its side: its front edge, its squares going back, the pieces standing on them
@@ -94,13 +99,12 @@ function drawTable(ctx: Ctx, b: ChessTableBox, camX: number) {
     ctx.fillRect(bl + x * SQ, front - 1 - (8 - z) * DZ, SQ, DZ)
   }
   const list = stepPieces(b)
-  for (const p of list) drawPiece(ctx, bl + (p.x + 0.5) * SQ, front - 1 - (7.5 - p.z) * DZ, p.kind, p.white, 0.8 + 0.2 * (p.z / 7), p.tip)
+  for (const p of list) drawPiece(ctx, bl + (p.x + 0.5) * SQ, front - 1 - (7.5 - p.z) * DZ, p.kind, p.white, pieceSize(p.z), p.tip)
 }
 
 // ---------- the pieces on the table ----------
 
-const BOARD_W = 152, SQ = BOARD_W / 8, DZ = 2.2
-type PieceKind = "p" | "n" | "b" | "r" | "q" | "k"
+const BOARD_W = CHESS_BOARD_W, SQ = CHESS_SQ, DZ = CHESS_DZ
 // a piece on the table: along the table (x: 0 the first rank, at the left stool; 8 the last), going back (z: 0 the
 // a-file, at the back, to 7) and how far it lies over (tip, radians); where it goes next
 type Piece = { kind: PieceKind; white: boolean; x: number; z: number; tip: number; tx: number; tz: number; ttip: number }
@@ -131,7 +135,7 @@ function squaresOf(fen: string): [PieceKind, boolean, number, number][] {
 }
 
 // where each piece of a table goes now: [kind, white, x, z, tip] for the ones set up; the rest are messed up
-function targetsOf(id: string, st: ChessTableState): { set: [PieceKind, boolean, number, number][]; mess: (white: boolean) => boolean; key: string } {
+function targetsOf(st: ChessTableState): { set: [PieceKind, boolean, number, number][]; mess: (white: boolean) => boolean; key: string } {
   const m = st.match
   if (st.phase !== "idle" && m) return { set: squaresOf(m.fen), mess: () => false, key: `m:${m.serial}:${m.fen}` }
   // no match: the side of whoever sits down sets itself up
@@ -142,11 +146,11 @@ function targetsOf(id: string, st: ChessTableState): { set: [PieceKind, boolean,
 function stepPieces(b: ChessTableBox): Piece[] {
   const st = chessTableStore.state(b.id), now = performance.now()
   let tp = tables.get(b.id)
-  const target = targetsOf(b.id, st)
+  const target = targetsOf(st)
+  const fresh = !tp
   if (!tp) {
-    // a new table: messed up from the start
-    const rnd = mulberry(hash(b.id))
-    tp = { list: START.map(([kind, white]) => { const x = -0.6 + rnd() * 9.2, z = rnd() * 7.5, tip = rnd() < 0.4 ? (rnd() < 0.5 ? -1 : 1) * Math.PI / 2 : 0; return { kind, white, x, z, tip, tx: x, tz: z, ttip: tip } }), key: "", at: now }
+    // a new table: its pieces are where they go from the start
+    tp = { list: START.map(([kind, white]) => ({ kind, white, x: 3.5, z: 3.5, tip: 0, tx: 3.5, tz: 3.5, ttip: 0 })), key: "", at: now }
     tables.set(b.id, tp)
   }
   if (tp.key !== target.key) {
@@ -169,15 +173,12 @@ function stepPieces(b: ChessTableBox): Piece[] {
     }
     for (const sq of left) { const p = pick(sq[0], sq[1], sq[2], sq[3], true); if (p) { free.delete(p); p.kind = sq[0]; p.tx = sq[2]; p.tz = sq[3]; p.ttip = 0 } }
     // the others: messed up (no match) or lying beside the board, each color at its own side (taken)
-    const rnd = mulberry(hash(`${b.id}:${target.key.startsWith("m:") ? "taken" : "mess"}`))
-    const taken = { w: 0, b: 0 }
-    for (const p of free) {
-      if (target.mess(p.white)) { p.tx = -0.6 + rnd() * 9.2; p.tz = rnd() * 7.5; p.ttip = rnd() < 0.4 ? (rnd() < 0.5 ? -1 : 1) * Math.PI / 2 : 0; continue }
-      const n = p.white ? taken.w++ : taken.b++
-      p.tx = p.white ? -0.9 - Math.floor(n / 8) * 0.9 : 8.9 + Math.floor(n / 8) * 0.9
-      p.tz = (n % 8) * 0.95
-      p.ttip = (p.white ? -1 : 1) * Math.PI / 2
-    }
+    const messed = [...free].filter(p => target.mess(p.white)), taken = { w: 0, b: 0 }
+    const spots = messPlaces(messed.map(p => p.kind), target.set.map(([, , x, z]) => ({ x, z })), mulberry(hash(`${b.id}:mess`)))
+    const go = (p: Piece, to: PiecePlace) => { p.tx = to.x; p.tz = to.z; p.ttip = to.tip }
+    messed.forEach((p, i) => go(p, spots[i]))
+    for (const p of free) if (!target.mess(p.white)) go(p, takenPlace(p.white, p.white ? taken.w++ : taken.b++))
+    if (fresh) for (const p of tp.list) { p.x = p.tx; p.z = p.tz; p.tip = p.ttip }
     tp.list.sort((a, c) => a.tz - c.tz)
   }
   const dt = Math.min(0.1, (now - tp.at) / 1000), k = 1 - Math.exp(-dt * 7)
@@ -189,15 +190,16 @@ function stepPieces(b: ChessTableBox): Piece[] {
 }
 
 // a little piece's silhouette standing at (x, y) (its base), at a size, lying over by `tip` (radians)
-function drawPiece(ctx: Ctx, x: number, y: number, kind: string, white: boolean, size = 1, tip = 0) {
+function drawPiece(ctx: Ctx, x: number, y: number, kind: PieceKind, white: boolean, size: number, tip = 0) {
   ctx.save()
   ctx.translate(x, y)
-  if (tip) { ctx.translate(Math.sign(tip) * 3 * size * Math.min(1, Math.abs(tip)), 0); ctx.rotate(tip) }
-  ctx.scale(size * 0.8, size * 0.8)
+  // lying over, it rests on its side: half its foot up
+  if (tip) { ctx.translate(0, -5 * size * Math.abs(Math.sin(tip))); ctx.rotate(tip) }
+  ctx.scale(size, size)
   x = 0; y = 0
   ctx.fillStyle = white ? "#f4efe2" : "#1d1a18"
   ctx.strokeStyle = white ? "#7d7261" : "#d6cbb8"; ctx.lineWidth = 0.8
-  const h = kind === "k" ? 26 : kind === "q" ? 24 : kind === "p" ? 13 : kind === "b" ? 20 : 18
+  const h = PIECE_H[kind]
   ctx.beginPath()
   ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.lineTo(x + 4, y - 3); ctx.lineTo(x + 2.4, y - h + 6); ctx.lineTo(x - 2.4, y - h + 6); ctx.lineTo(x - 4, y - 3); ctx.closePath()
   ctx.fill(); ctx.stroke()
@@ -218,7 +220,7 @@ function drawTags(ctx: Ctx, b: ChessTableBox, camX: number, now: number) {
   const t = chessTop(b), p = chessTableStore.params(b.id), mid = (t.l + t.r) / 2
   const tags: [ChessOption, string, number, number][] = [["city", chessCityLabel(p.city), t.l + 8, mid - 3], ["radius", chessRadiusLabel(p.radius), mid + 3, t.r - 8]]
   ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"
-  for (const [option, text, l, r] of tags) {
+  if (p.tags) for (const [option, text, l, r] of tags) {
     const x = l - camX, y = t.bottom + 4, w = r - l
     ctx.fillStyle = "rgba(10,12,16,0.78)"; ctx.beginPath(); ctx.roundRect(x, y, w, CHESS_TAG_H, 4); ctx.fill()
     ctx.strokeStyle = "rgba(255,211,74,0.5)"; ctx.lineWidth = 1; ctx.stroke()
@@ -231,7 +233,7 @@ function drawTags(ctx: Ctx, b: ChessTableBox, camX: number, now: number) {
   }
   // a table whose Chave de ouro goes to whoever loses says so, on a golden tag under the others
   if (p.prize === "loser") {
-    const text = tr("a chave é de quem perde"), w = Math.min(t.r - t.l - 60, ctx.measureText(text).width + 16), x = mid - camX - w / 2, y = t.bottom + CHESS_TAG_H + 12
+    const text = tr("a chave é de quem perde"), w = Math.min(t.r - t.l - 60, ctx.measureText(text).width + 16), x = mid - camX - w / 2, y = t.bottom + (p.tags ? CHESS_TAG_H + 12 : 4)
     ctx.fillStyle = "rgba(10,12,16,0.78)"; ctx.beginPath(); ctx.roundRect(x, y, w, CHESS_TAG_H, 4); ctx.fill()
     ctx.strokeStyle = "#ffd34a"; ctx.lineWidth = 1; ctx.stroke()
     ctx.fillStyle = "#ffd34a"; ctx.fillText(fitText(ctx, text, w - 8), x + w / 2, y + CHESS_TAG_H / 2 + 1)
@@ -249,7 +251,7 @@ function fitText(ctx: Ctx, text: string, w: number) {
 // the city picked: its photo in a frame over the table (Random: none)
 function drawPhoto(ctx: Ctx, b: ChessTableBox, camX: number, now: number) {
   const p = chessTableStore.params(b.id)
-  if (p.city === CHESS_RANDOM) return
+  if (!p.photo || p.city === CHESS_RANDOM) return
   const city = getCityById(p.city), im = city ? photoOf(city.image) : null
   const t = chessTop(b), cx = (t.l + t.r) / 2 - camX
   const k = Math.min(1, (now - chessTableStore.changedAt(b.id, "city")) / PHOTO_MS)
@@ -267,6 +269,28 @@ function drawPhoto(ctx: Ctx, b: ChessTableBox, camX: number, now: number) {
     ctx.font = "bold 10px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#2a2118"
     ctx.fillText(fitText(ctx, `${city.year} ${city.name}`, w), cx, y + h + 13)
   }
+  ctx.restore()
+}
+
+// a table whose options cannot be changed (no tags): while a player of this screen is at it, the year, city and style
+// it plays, where the photo is, not with its match open on the screen (with the photo,
+// whose foot says the year and city, only the style, over it)
+const FIXED_MS = 180
+const fixedShown = new Map<string, { k: number; at: number }>()
+function drawFixed(ctx: Ctx, b: ChessTableBox, camX: number, now: number) {
+  const p = chessTableStore.params(b.id), v = chessTableStore.view, was = fixedShown.get(b.id) ?? { k: 0, at: now }
+  const step = Math.min(100, now - was.at) / FIXED_MS, k = Math.max(0, Math.min(1, was.k + (!p.tags && chessNear.has(b.id) && !(v?.tableId === b.id && !v.minimized) ? step : -step)))
+  fixedShown.set(b.id, { k, at: now })
+  if (k <= 0) return
+  const t = chessTop(b), cx = (t.l + t.r) / 2 - camX, city = getCityById(p.city), photo = p.photo && !!city, y = t.top - (photo ? 192 : 138)
+  ctx.save()
+  ctx.globalAlpha *= easeOut(k); ctx.textAlign = "center"; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(0,0,0,0.75)"
+  const line = (text: string, at: number, size: number, color: string) => {
+    ctx.font = `bold ${size}px ui-monospace, monospace`; ctx.lineWidth = size / 4
+    ctx.strokeText(text, cx, at); ctx.fillStyle = color; ctx.fillText(text, cx, at)
+  }
+  if (!photo) line(chessCityLabel(p.city), y, 20, "#f6f1e4")
+  if (city) line(city.genre, y + 20, 13, GOLD)
   ctx.restore()
 }
 

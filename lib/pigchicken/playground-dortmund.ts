@@ -5,7 +5,7 @@
 // the game: people talk about the night, the street shows the way. The database keeps its own copy: after a change
 // here, scripts/example-layout-migration.cjs writes the migration that puts this layout in it.
 import { DEFAULT_PATIO_TARGET, ELEMENT_DEFS, LAYOUT_VERSION, createElement, entryPortalElement, normalizeElement, storeElementPosition, type ElementKind, type LayoutElement, type PatioLayout } from './layout'
-import { CHESS_TABLE_BOX, defaultChessTable } from './chess-table'
+import { CHESS_TABLE_BOX, campaignChessTable } from './chess-table'
 import { CLOUDS_DEFAULT } from './clouds'
 import { MENU_NAME, patioPortal } from './example-menu'
 import { MOUNTAINS_DEFAULT } from './mountains'
@@ -100,7 +100,7 @@ export function dortmundLayout(): PatioLayout {
   }
   // (without a leaf, in March)
   ;[3170, 3480, 4330, 4590].forEach((x, i) => tree('plane', x, 0.98 + (i % 2) * 0.14, 66 + i, i < 2 ? 0.12 : 0))
-  add('chesstable', { x: DORTMUND_TABLE_X - CHESS_TABLE_BOX.w / 2, y: S - CHESS_TABLE_BOX.h, params: { chessTable: { ...defaultChessTable(), city: DORTMUND_CITY } } })
+  add('chesstable', { x: DORTMUND_TABLE_X - CHESS_TABLE_BOX.w / 2, y: S - CHESS_TABLE_BOX.h, params: { chessTable: campaignChessTable(DORTMUND_CITY) } })
   const light = lamp(DORTMUND_TABLE_X - 190, 100); light.y = S - light.h
   stand('npc', DORTMUND_TABLE_X + 300, S, { npc: { ...defaultNpc(), name: 'Zelador', breed: 'humano-homem', face: -1, routine: 'stay', level: 3, lines: [
     say('l1', 'Eu jogava com o maestro toda quinta. Ele me deve uma revanche.'),

@@ -34,6 +34,10 @@ const RECENT = [
         'Modo editor: novo estilo de casa Rua alemã, com lojas, letreiro, sacada e porta entreaberta; chãos Paralelepípedo e Calçada; árvore Plátano no inverno; e Cidade ao fundo em Configurações do Pátio → Prédios.',
       ] },
       { title: 'Pátio · Mesa de chickenchess', items: [
+        'As peças bagunçadas antes da partida não flutuam mais: todas ficam em pé ou deitadas em cima da mesa.',
+        'Usar também funciona em cima da mesa: dá para entrar na fila, sair dela ou chamar o bot sem descer para o banquinho.',
+        'Modo editor: a mesa ganhou “Mostrar foto da cidade” e “Opções alteráveis na mesa”. Com as opções desligadas, o pulo não muda mais a cidade nem o som, e quem chega à mesa lê o ano, a cidade e o estilo acima dela.',
+        'Nas fases de campanha, a mesa fica sem a foto e sem as opções alteráveis.',
         'O Mulligan agora funciona nas partidas contra o bot em qualquer mesa, como na campanha: 2 ovos, pela carta ou pelo histórico de jogadas. O xeque-mate na mesa continua final.',
       ] },
       { title: 'Pátio · Aliens e zumbis', items: [
