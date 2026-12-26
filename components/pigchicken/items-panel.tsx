@@ -126,7 +126,7 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
   const [items, setItems] = useState<Record<ItemId, ItemDef>>(DEFAULT_ITEMS)
   // opens on the item the main player holds; empty-handed, on the Bicada (what she attacks with then)
   const [sel, setSel] = useState<ItemId>(() => currentHeldItem() ?? "peck")
-  const [open, setOpen] = useState<Record<string, boolean>>({ Disparo: true, Munição: true, Projétil: true, Efeito: true, Golpe: true, "Golpe forte": true, Combo: true, "Combo golpe forte": true, Bicada: true, Pontos: true, "Arremesso que volta": true, Gancho: true, Esgrima: true, Choque: true, Especial: true, Luneta: true })
+  const [open, setOpen] = useState<Record<string, boolean>>({ Disparo: true, Munição: true, Projétil: true, Efeito: true, Golpe: true, "Golpe forte": true, Mordida: true, Combo: true, "Combo golpe forte": true, Bicada: true, Pontos: true, "Arremesso que volta": true, Gancho: true, Esgrima: true, Choque: true, Especial: true, Luneta: true })
   useEffect(() => {
     setItems(loadItems())
     return subscribeItems(setItems)
@@ -173,6 +173,7 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
             <option value="chainBlow">{t(items.chainBlow.name)} {t("(Pig sem item)")}</option>
             <option value="tailBlow">{t(items.tailBlow.name)} {t("(Ken sem item)")}</option>
             <option value="punchBlow">{t(items.punchBlow.name)} {t("(Humano sem item)")}</option>
+            <option value="zombieBite">{t(items.zombieBite.name)}</option>
           </optgroup>
           <optgroup label={t("Esportivos")}>{SPORTS_IDS.map(id => <option key={id} value={id}>{t(items[id].name)}</option>)}</optgroup>
           <optgroup label={t("Armas")}>{WEAPON_IDS.map(id => <option key={id} value={id}>{t(items[id].name)}</option>)}</optgroup>
@@ -190,7 +191,7 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
       </div>
       <div className={inline ? "min-h-0 flex-1" : "min-h-0 flex-1 overflow-y-auto"}>
       <LockedFieldset>
-        {sel === "piks" ? <PiksView /> : cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : GROUPS.filter(g => g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && ((g !== "Música" && g !== STANCE_GROUP) || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Chave de registro" || (it.instrument && it.scales.includes("registers"))) && (g !== "Vara" || (it.instrument && it.scales.includes("slide"))) && (g !== "Synth" || (it.instrument && it.voice === SYNTH_VOICE)) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && ((g !== "Golpe forte" && g !== "Combo golpe forte") || hasStrong) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Esgrima" || it.fencing) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => {
+        {sel === "piks" ? <PiksView /> : cages ? <CagesView items={items} onChange={(id, souls) => edit(all => { all[id].cageSouls = souls })} /> : GROUPS.filter(g => sel === "zombieBite" ? g === "Mordida" : g !== "Mordida" && g !== "Gaiola" && !HIDDEN[sel]?.includes(g) && (g !== "Bicada" || sel === "peck") && ((g !== "Música" && g !== STANCE_GROUP) || it.instrument) && (g !== "Hangdrum" || (it.instrument && it.scales.includes("hang"))) && (g !== "Chave de registro" || (it.instrument && it.scales.includes("registers"))) && (g !== "Vara" || (it.instrument && it.scales.includes("slide"))) && (g !== "Synth" || (it.instrument && it.voice === SYNTH_VOICE)) && (g !== "Efeito" || it.consumable) && (g !== "Pontos" || !handHeld) && ((g !== "Golpe forte" && g !== "Combo golpe forte") || hasStrong) && (g !== "Arremesso que volta" || it.returnThrow) && (g !== "Gancho" || it.grapple) && (g !== "Esgrima" || it.fencing) && (g !== "Baralho" || it.deck) && ((g !== "Choque" && g !== "Especial") || isStaff(it)) && (g !== "Luneta" || SCOPE_IDS.includes(sel))).map(g => {
           const strong = g === "Combo golpe forte"
           const order = (d: ItemDef) => !strong ? d.combo : d.heavyCombo.length ? d.heavyCombo : [comboBlow(d.heavyKind, d.heavyArc)]
           const changeOrder = (fn: (steps: ComboStep[]) => void) => update(d => {

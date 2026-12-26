@@ -50,6 +50,7 @@ const RECENT = [
         'As notas dos aliens só causam dano musical: gastam a barra de música e não tiram mais vida quando ela acaba.',
         'A nota de um alien que passa por um zumbi o deixa mais zumbi: tira a harmonia que você já tinha dado a ele. Só a nota rebatida ou a de um instrumento salva.',
         'Golpes com mais peso: galinhas perdem penas das próprias cores quando se machucam, os outros personagens sangram, sempre na medida do dano, e a mordida do zumbi dá um pequeno empurrão. Penas, sangue e poça têm ajuste no Vestiário.',
+        'Itens → Golpes → Mordida do zumbi: dano, empurrão, alcance e tempos do ataque dos zumbis agora são ajustáveis.',
       ] },
       { title: 'Pátio · Notas de defesa e de ataque', items: [
         'Rebater a nota de um alien com um instrumento a transforma em nota de ataque: ela sai com a voz do instrumento, no tom em que a mira dele estava. Rebatida com uma arma, só muda de direção.',

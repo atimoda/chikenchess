@@ -41,7 +41,7 @@ import { BLOOD, UNDEAD_PLUMES, type Wound } from './hurt-spray'
 import { type FoeChange, glideMirror, isSharedTarget, netIdFor, type NetHit, type NetShot } from './net-world'
 import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type NetGive, type NetSoulWho, type NetTake, type SoulMirror } from './net-souls'
 import { hordeBody, type HordeBody } from '../chicken/humanoid-horde'
-import { ALIEN_DEATH, ZOMBIE_PUSH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombieBody, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
+import { ALIEN_DEATH, ZOMBIE_BITE, ZOMBIE_PUSH, ZOMBIE_TIMES, tuneZombies, spawnAlienRow, spawnZombieAt, spawnZombieBody, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
 import { resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { chorusField, createGroove, type ChorusField, type GrooveGain, type GrooveRules } from './groove'
 import { createButtonChain, type ButtonNeed, type Progress } from './button-chain'
@@ -2106,9 +2106,8 @@ export function createCombat() {
     addText(t.x, top - 60, t.kind === 'alien' ? tr('virou passarinho!') : tr('curado!'), '#7bdff2')
   }
   let lastBody: Body | null = null
-  // damage to this browser's own player (setHurt): a zombie's bite takes ZOMBIE_BITE of its health
+  // damage to this browser's own player (setHurt): a zombie's bite takes what the Mordida do zumbi says of its health
   let hurtSelf: ((amount: number, fromX: number, push: { x: number; y: number }) => void) | null = null
-  const ZOMBIE_BITE = 15
   // the Filhotes here (lib/chicken/baby.ts): the notes that reach one fill its music bar (not its own notes)
   let babies: { by?: string; box: BlastBox; fill: () => void }[] = []
   const babyAt = (x: number, y: number, r: number, by?: string) => babies.find(b => b.by !== by && x + r > b.box.l && x - r < b.box.r && y + r > b.box.t && y - r < b.box.b)
@@ -4997,12 +4996,12 @@ export function createCombat() {
     } : undefined,
     prey: zombieRules ? t => zombieRules!.prey(t) : undefined,
     onBite: (t, at) => {
-      if (at && zombieRules?.bite(t, at)) { enemyEffects.spill(BLOOD, { share: 0.15, dir: t.face, down: false }, at.x - t.face * 12, at.y - 92); sound('bite', null); return }
+      if (at && zombieRules?.bite(t, at)) { enemyEffects.spill(BLOOD, { share: ZOMBIE_BITE.damage / 100, dir: t.face, down: false }, at.x - t.face * 12, at.y - 92); sound('bite', null); return }
       const px = at?.x ?? playerX, py = at?.y ?? playerY
       // (a parry stops the teeth)
       if (px === playerX && py === playerY && parriesFrom('p1', t.x, t.y - t.h * 0.6)) return
       // the bitten one is this browser's chicken: it counts here
-      if (px === playerX && py === playerY) { kills.bites++; if (!isBaby('p1')) groove.hit('p1'); hurtSelf?.(ZOMBIE_BITE, t.x, { x: t.face * ZOMBIE_PUSH.x, y: -ZOMBIE_PUSH.y }); struck.set('p1', { x: px - t.face * 20, y: py - 80, more: 1 }) }
+      if (px === playerX && py === playerY) { kills.bites++; if (!isBaby('p1')) groove.hit('p1'); hurtSelf?.(ZOMBIE_BITE.damage, t.x, { x: t.face * ZOMBIE_PUSH.x, y: -ZOMBIE_PUSH.y }); struck.set('p1', { x: px - t.face * 20, y: py - 80, more: 1 }) }
       addText(px, py - 150, tr('mordida!'), '#ff6b5b'); burst(px - t.face * 20, py - 80, 4, '#fff1cf', 180, 2); sound('bite', null)
     },
   })
@@ -5548,6 +5547,7 @@ export function createCombat() {
     },
     setItems(next: Record<ItemId, ItemDef>) {
       items = next
+      tuneZombies(items.zombieBite)
       inv.forEach(o => { if (o) { o.ammo = Math.min(o.ammo, CONSUMABLE_LIMITS[o.item] ?? items[o.item].mag); if (items[o.item].durability > 0 && o.durability <= 0) o.durability = items[o.item].durability } })
     },
     // a training dummy with its own params (the tip it shows when destroyed, its total life); returns its id

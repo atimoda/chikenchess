@@ -119,3 +119,15 @@ test('online, the others see it too: feathers in her colours, or blood', () => {
   c.addRemoteActs([blood], 7)
   assert.ok(c.enemyEffects.drops.length > 5)
 })
+
+test('the numbers of the bite come from the Itens panel, only its item keeps them, and they go back whole', () => {
+  const I = loadTs('lib/pigchicken/items.ts'), E = loadTs('lib/pigchicken/enemies.ts'), file = I.itemsDefaultsFile(I.DEFAULT_ITEMS)
+  assert.equal(file.zombieBite.biteDamage, 15)
+  assert.ok(Object.entries(file).every(([id, d]) => id === 'zombieBite' || !('biteDamage' in d)))
+  assert.equal(I.itemsFileProblem(file), null)
+  E.tuneZombies(I.itemsOver({ zombieBite: { biteDamage: 40, biteTime: 0.4, biteWind: 0.9, biteStart: 150, biteHeight: 200 } }).zombieBite)
+  assert.deepEqual([E.ZOMBIE_BITE.damage, E.ZOMBIE_REACH.x, E.ZOMBIE_REACH.y, E.ZOMBIE_ROAM.reachY], [40, 150, 200, 200])
+  assert.ok(E.ZOMBIE_TIMES.bite < E.ZOMBIE_TIMES.attack, 'the mouth closes before the blow is over')
+  E.tuneZombies(I.DEFAULT_ITEMS.zombieBite)
+  assert.deepEqual([E.ZOMBIE_BITE, E.ZOMBIE_REACH, E.ZOMBIE_PUSH, E.ZOMBIE_TIMES], [{ damage: 15, start: 62 }, { x: 90, y: 120 }, { x: 240, y: 130 }, { attack: 0.7, bite: 0.45, hurt: 0.35, dead: 1.2 }])
+})

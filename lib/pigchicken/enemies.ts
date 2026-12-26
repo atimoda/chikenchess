@@ -2,6 +2,7 @@
 // from the screen's sides. They live in the combat's target list (so every weapon hits them); this moves them.
 import { msg } from '../i18n'
 import type { Target } from './combat'
+import type { ItemDef } from './items'
 import { HORDE_CHILD_SPEED, hordeSize, rollHordeBody, type HordeBody, type HordeWear } from '../chicken/humanoid-horde'
 
 // Original pixel aliens: a one-eyed jelly with two tentacle frames. '#' body, 'w' eye, 'o' pupil.
@@ -168,11 +169,23 @@ export function spawnZombieAt(targets: Target[], x: number, groundY: number) {
   targets.push(newZombie(x, groundY, x, Math.random() < 0.5 ? 1 : -1))
 }
 
+// The numbers of a zombie's bite, as the Itens panel has them (Mordida do zumbi): tuneZombies puts them here.
 export const ZOMBIE_TIMES = { attack: 0.7, bite: 0.45, hurt: 0.35, dead: 1.2 }
+/** What a bite takes of the health, and how near a zombie starts one (px). */
+export const ZOMBIE_BITE = { damage: 15, start: 62 }
 /** How near someone's feet are to its own when a bite lands (px). */
 export const ZOMBIE_REACH = { x: 90, y: 120 }
 /** How a bite pushes whom it gets: away from the zombie and a little off the floor (px/s). */
 export const ZOMBIE_PUSH = { x: 240, y: 130 }
+export function tuneZombies(d: Pick<ItemDef, 'biteDamage' | 'bitePush' | 'biteLift' | 'biteStart' | 'biteReach' | 'biteHeight' | 'biteWind' | 'biteTime' | 'biteStagger'>) {
+  const height = d.biteHeight ?? 120, attack = Math.max(0.1, d.biteTime ?? 0.7)
+  Object.assign(ZOMBIE_BITE, { damage: d.biteDamage ?? 15, start: d.biteStart ?? 62 })
+  // (the mouth closes before the blow is over, and reaches at least whom it was aimed at)
+  Object.assign(ZOMBIE_TIMES, { attack, bite: Math.min(d.biteWind ?? 0.45, attack - 0.05), hurt: d.biteStagger ?? 0.35 })
+  Object.assign(ZOMBIE_REACH, { x: Math.max(d.biteReach ?? 90, ZOMBIE_BITE.start), y: height })
+  Object.assign(ZOMBIE_PUSH, { x: d.bitePush ?? 240, y: d.biteLift ?? 130 })
+  ZOMBIE_ROAM.reachY = height
+}
 
 // A zombie that cannot reach her (she is up on a platform, or below one) prowls around her instead of piling up
 // under her: after `lost` seconds out of reach, each one keeps its own spot `near`..`far` from her (to either side,
@@ -272,7 +285,7 @@ export function stepEnemy(t: Target, dt: number, env: EnemyEnv): boolean {
   } else roams.delete(t)
   if (t.state === 'idle') { t.state = 'walk'; t.animT = 0 }
   t.face = Math.sign(dx) || t.face
-  if (Math.abs(dx) < 62 && Math.abs(her.y - t.y) < ZOMBIE_ROAM.reachY) { t.state = 'attack'; t.animT = 0; d.bit = false; return true }
+  if (Math.abs(dx) < ZOMBIE_BITE.start && Math.abs(her.y - t.y) < ZOMBIE_ROAM.reachY) { t.state = 'attack'; t.animT = 0; d.bit = false; return true }
   t.x += t.face * d.speed * dt
   return true
 }

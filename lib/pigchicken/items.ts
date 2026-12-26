@@ -25,7 +25,7 @@ export type PathShow = 'off' | 'hold' | 'holdAim' | 'always'
 export const PATH_SHOWS: { value: PathShow; label: string }[] = [
   { value: 'off', label: msg("Escondido") }, { value: 'hold', label: msg("Com o tiro segurado") }, { value: 'holdAim', label: msg("Tiro segurado ou mira travada") }, { value: 'always', label: msg("Sempre") },
 ]
-export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punchBlow' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
+export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punchBlow' | 'zombieBite' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
   | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'trombone' | 'basstrombone' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'harpejji' | 'handsynth' | 'pedalharp' | 'drumkit' | 'grandpiano'
   | 'maryjane' | 'cok' | 'passagua' | 'lightstaff' | 'epee' | 'baton' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
@@ -156,6 +156,10 @@ export type ItemDef = {
   // a blade of light (the Bastão Jedi): the colour its blow's wedge glows in (none: no glow)
   glow?: string
   peckPull: number // rig units the neck retracts while preparing a peck
+  // the bite of the hordes' zombies (only the Mordida do zumbi has them; lib/pigchicken/enemies.ts tuneZombies): what it
+  // takes, its push (px/s away and up), how near one starts it and how far it still lands (px), when it lands and how
+  // long the whole blow lasts, and how long a zombie staggers when hurt (s)
+  biteDamage?: number; bitePush?: number; biteLift?: number; biteStart?: number; biteReach?: number; biteHeight?: number; biteWind?: number; biteTime?: number; biteStagger?: number
   // the rebate (guitar hero mode): the chain of transformations a note it rebates goes through, how far the note
   // is pulled toward the nearest character (snap: degrees, 0 = off; force 0..1), how fast it flies off (×), and
   // the wooden "tok" of a real hit
@@ -611,6 +615,12 @@ const PUNCH_BLOW: ItemDef = {
   meleeDamage: 9, meleeRange: 84, meleeArc: 110, combo: swingCombo(110, 110, 150), meleeTime: 0.14, meleePush: 300,
   trailWidth: 14, trailColor: '#f6efe2', trailWisps: 3,
   heavyDamage: 26, heavyRange: 96, heavyArc: 150, heavyTime: 0.34, heavyPush: 640, heavyTrailWidth: 24,
+}
+
+// Mordida do zumbi: the hordes' own blow, no one's to hold; only its numbers (Mordida) count
+const ZOMBIE_BITE: ItemDef = {
+  ...WING, id: 'zombieBite', name: msg("Mordida do zumbi"), mag: 0, length: 0,
+  biteDamage: 15, bitePush: 240, biteLift: 130, biteStart: 62, biteReach: 90, biteHeight: 120, biteWind: 0.45, biteTime: 0.7, biteStagger: 0.35,
 }
 
 // Taco: only for hitting (no shots). A baseball bat: a wide arc, a quick blow, a long reach; a rebate goes off
@@ -1228,7 +1238,7 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
-  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, bat: BAT, lightstaff: LIGHTSTAFF, epee: EPEE, baton: BATON, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
+  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, zombieBite: ZOMBIE_BITE, bat: BAT, lightstaff: LIGHTSTAFF, epee: EPEE, baton: BATON, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
   flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, trombone: TROMBONE, basstrombone: BASSTROMBONE, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, didgeridoo: DIDGERIDOO, harpejji: HARPEJJI, handsynth: HANDSYNTH, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
@@ -1290,7 +1300,7 @@ export const RACK_ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUM
 // what a suporte or an Item solto of the layout can be: those and the money
 export const PLACED_ITEM_IDS: ItemId[] = [...RACK_ITEM_IDS, ...MONEY_IDS]
 export const isInventoryItem = (id: ItemId) => (RACK_ITEM_IDS.includes(id) && !isCage(id)) || TROPHY_IDS.includes(id)
-export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...TROPHY_IDS, ...MONEY_IDS, ...CAGE_IDS, ...FIXED_IDS, 'wing', 'peck', 'piu', 'chainBlow', 'tailBlow', 'punchBlow']
+export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...TROPHY_IDS, ...MONEY_IDS, ...CAGE_IDS, ...FIXED_IDS, 'wing', 'peck', 'piu', 'chainBlow', 'tailBlow', 'punchBlow', 'zombieBite']
 // the multiplier of the effect's speed-up curve (1 = linear)
 export const curvePower = (c: AccelCurve) => ACCEL_CURVES.find(o => o.value === c)?.power ?? 1
 // the voices an instrument can use (checked when loading)
@@ -1354,6 +1364,15 @@ const INTERVAL_HINT = msg("Com mais de uma nota simultânea, o intervalo desta n
 type Meta = { key: keyof ItemDef; label: string; min: number; max: number; step: number; unit?: string; group: string; hint?: string }
 export const ITEM_PARAM_META: Meta[] = [
   { key: 'peckPull', label: msg("Recuo do pescoço"), min: 0, max: 50, step: 1, unit: 'u', group: msg("Bicada") },
+  { key: 'biteDamage', label: msg("Dano do golpe"), min: 0, max: 100, step: 1, group: msg("Mordida") },
+  { key: 'bitePush', label: msg("Empurrão"), min: 0, max: 1200, step: 10, unit: 'px/s', group: msg("Mordida"), hint: msg("Para longe do zumbi") },
+  { key: 'biteLift', label: msg("Empurrão para cima"), min: 0, max: 800, step: 10, unit: 'px/s', group: msg("Mordida") },
+  { key: 'biteStart', label: msg("Ataca a partir de"), min: 20, max: 300, step: 1, unit: 'px', group: msg("Mordida"), hint: msg("A que distância o zumbi para e começa a morder") },
+  { key: 'biteReach', label: msg("Alcance"), min: 20, max: 400, step: 5, unit: 'px', group: msg("Mordida"), hint: msg("Até onde a mordida ainda pega, na hora em que ele fecha a boca") },
+  { key: 'biteHeight', label: msg("Alcance em altura"), min: 40, max: 400, step: 5, unit: 'px', group: msg("Mordida"), hint: msg("Mais alto ou mais baixo que isso, o zumbi não alcança e passa a rondar") },
+  { key: 'biteWind', label: msg("Tempo até morder"), min: 0.05, max: 2, step: 0.05, unit: 's', group: msg("Mordida"), hint: msg("Quanto tempo há para sair de perto") },
+  { key: 'biteTime', label: msg("Duração do golpe"), min: 0.1, max: 3, step: 0.05, unit: 's', group: msg("Mordida"), hint: msg("Do começo do golpe até ele voltar a andar") },
+  { key: 'biteStagger', label: msg("Zumbi atordoado ao levar dano"), min: 0, max: 2, step: 0.05, unit: 's', group: msg("Mordida") },
   { key: 'rate', label: msg("Cadência"), min: 0.5, max: 20, step: 0.5, unit: msg("tiros/s"), group: msg("Disparo") },
   { key: 'burst', label: msg("Tiros por rajada"), min: 2, max: 6, step: 1, group: msg("Disparo") },
   { key: 'chargeTime', label: msg("Tempo de carga do tiro"), min: 0.1, max: 3, step: 0.05, unit: 's', group: msg("Disparo"), hint: msg("Modo carga: segure e solte") },
@@ -1756,7 +1775,8 @@ export const DEFAULT_ITEMS: Record<ItemId, ItemDef> = liveDefault('items', DEFAU
 
 /** The defaults file's content for a set of items (what "Salvar no game" writes). */
 export function itemsDefaultsFile(items: Record<ItemId, ItemDef>) {
-  return Object.fromEntries(ITEM_IDS.map(id => [id, Object.fromEntries(ITEM_FILE_KEYS.map(k => [k, structuredClone(items[id][k])]))]))
+  // (a number only one item has is not in the others)
+  return Object.fromEntries(ITEM_IDS.map(id => [id, Object.fromEntries(ITEM_FILE_KEYS.filter(k => items[id][k] !== undefined || CODE_ITEMS[id][k] !== undefined || !String(k).startsWith('bite')).map(k => [k, structuredClone(items[id][k])]))]))
 }
 
 /** Why a defaults file is not valid (an unknown item or field, or a value the game would change), or null. */
