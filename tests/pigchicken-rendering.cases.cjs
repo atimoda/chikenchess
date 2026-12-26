@@ -1,6 +1,6 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { loadTs } = require('./helpers/music.cjs')
+const { loadTs, freshTs } = require('./helpers/music.cjs')
 const { intersectsView, trajectoryVisible, needsTrajectory, patioPixelRatio, zoomedView } = loadTs('lib/pigchicken/viewport.ts')
 const { chickenPlatformLines, chickenPlatformRects, setPlatformWorldOffset } = loadTs('lib/chicken/platform-geometry.ts')
 const { createFrameGate } = loadTs('lib/game-frame.ts')
@@ -319,7 +319,7 @@ test('a character in WebGL is placed in px of the stage, whatever the sharpness 
   globalThis.MutationObserver = class { observe() {} disconnect() {} }
   t.after(() => { delete globalThis.MutationObserver })
   const { RigPainter } = loadTs('components/pigchicken/draw/gl/rigs.ts')
-  const el = (tagName, part, attrs = {}, children = []) => ({ tagName, dataset: { part }, style: {}, children, matches: () => true, getAttribute: k => attrs[k] ?? null, hasAttribute: k => k in attrs })
+  const el = (tagName, part, attrs = {}, children = []) => ({ tagName, dataset: { part }, style: { pointerEvents: '' }, children, matches: () => true, getAttribute: k => attrs[k] ?? null, hasAttribute: k => k in attrs })
   const eye = el('circle', 'pupil', { cx: '10', cy: '0', r: '4', fill: '#123456' }), root = el('g', 'root', { transform: 'translate(100 200) scale(2)' }, [eye]), drawing = el('g', 'drawing', {}, [root])
   const svg = { style: { transform: 'scale(1.5)' }, parentElement: { style: {} }, hasAttribute: () => false, querySelector: s => s.includes('drawing') ? drawing : root }
   for (const density of [1, 2]) {
@@ -328,4 +328,24 @@ test('a character in WebGL is placed in px of the stage, whatever the sharpness 
     assert.deepEqual(said, [[80, 125, 12]])
     assert.equal(painter.drawn, 1)
   }
+})
+
+test('the drawing mode says what is in use: the choice, unless the device has no WebGL or lost it', t => {
+  const open = (search, kept, gl) => {
+    const store = new Map(kept ? [['chickenchess:drawing-mode:v1', kept]] : [])
+    globalThis.window = { location: { search }, addEventListener() {}, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } }
+    globalThis.document = { createElement: () => ({ getContext: () => gl ? { getExtension: () => null } : null }) }
+    return { store, ...freshTs('lib/drawing-mode.ts') }
+  }
+  t.after(() => { delete globalThis.window; delete globalThis.document })
+  assert.equal(open('', null, true).drawingNow(), 'webgl')
+  assert.equal(open('', 'classic', true).drawingNow(), 'classic')
+  assert.equal(open('?webgl=1', 'classic', true).drawingNow(), 'webgl')
+  const none = open('', null, false)
+  assert.deepEqual([none.wantedDrawing(), none.drawingNow()], ['webgl', 'classic'])
+  const m = open('?webgl=0', null, true), said = []
+  m.subscribeDrawing(() => said.push(m.drawingNow()))
+  m.setDrawing('webgl'); m.webglLost('rigs', true); m.webglLost('rigs', true); m.webglLost('rigs', false)
+  assert.deepEqual(said, ['webgl', 'classic', 'webgl'])
+  assert.equal(m.store.get('chickenchess:drawing-mode:v1'), 'webgl')
 })

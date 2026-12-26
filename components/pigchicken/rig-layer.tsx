@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useSyncExternalStore } from "react"
+import { serverDrawing, subscribeDrawing, wantedDrawing, webglLost } from "@/lib/drawing-mode"
 import { afterGameFrame } from "@/lib/game-frame"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 import type { GlStage } from "./draw/gl/batch"
@@ -20,13 +21,16 @@ function actors(stage: HTMLElement) {
  * In a split screen they stay SVG: the other views show the same drawings (split-view.tsx).
  */
 export function RigLayer() {
+  return useSyncExternalStore(subscribeDrawing, wantedDrawing, serverDrawing) === "webgl" ? <RigCanvas /> : null
+}
+function RigCanvas() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current!, painter = new RigPainter()
     let gl: GlStage | null = openStage(canvas), losses = 0, blank = true
     if (!gl) return
-    const lost = (e: Event) => { e.preventDefault(); gl = null; losses++; canvas.hidden = true; painter.release() }
-    const back = () => { if (losses < 3) { gl = openStage(canvas); canvas.hidden = !gl } }
+    const lost = (e: Event) => { e.preventDefault(); gl = null; losses++; canvas.hidden = true; painter.release(); webglLost("rigs", true) }
+    const back = () => { if (losses < 3) { gl = openStage(canvas); canvas.hidden = !gl; webglLost("rigs", !gl) } }
     canvas.addEventListener("webglcontextlost", lost); canvas.addEventListener("webglcontextrestored", back)
     const stage = canvas.parentElement!
     const off = afterGameFrame(() => {
@@ -39,7 +43,7 @@ export function RigLayer() {
       gl.end()
       blank = !svgs.length
     })
-    return () => { off(); painter.release(); canvas.removeEventListener("webglcontextlost", lost); canvas.removeEventListener("webglcontextrestored", back) }
+    return () => { off(); painter.release(); webglLost("rigs", false); canvas.removeEventListener("webglcontextlost", lost); canvas.removeEventListener("webglcontextrestored", back) }
   }, [])
   return <canvas ref={ref} data-rig-layer aria-hidden="true" className="pointer-events-none fixed inset-0 z-[200] h-full w-full" />
 }

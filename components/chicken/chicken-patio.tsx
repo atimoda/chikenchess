@@ -92,6 +92,7 @@ import { VolumeButton } from "@/components/pigchicken/volume-panel"
 import { FloatingPanel } from "@/components/ui/floating-panel"
 import { CAMERA_MODES } from "@/lib/pigchicken/camera"
 import { ELEMENTS_TAB, PatioEditor, type EditorTab, type PanelShortcut } from "@/components/pigchicken/patio-editor"
+import { DrawingField } from "@/components/quality-preferences"
 import { LayersPanel, usePatioLayers } from "@/components/pigchicken/layer-eyes"
 import type { PatioLayers } from "@/lib/pigchicken/patio-layers"
 import { MusicZonesLayer } from "@/components/pigchicken/music-zones-layer"
@@ -1461,6 +1462,7 @@ export function ChickenPatio() {
               <label className="flex items-center justify-between gap-3 pl-3 text-[#b9c7b9]"><span>{t("Na mira")}</span><input type="checkbox" checked={pq.ammoHud} onChange={e => setPqValue("ammoHud", e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" /></label>
             </div>
             <label className="flex items-center justify-between gap-3 text-xs" title={t("A linha de estado no rodapé, o que o estado do boneco muda no instrumento, os nomes das cenas e as linhas dos telhados que são plataformas")}><span>{t("Debug")}</span><input type="checkbox" checked={pq.debug} onChange={e => setPqValue("debug", e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" /></label>
+            <DrawingField rowClassName="flex items-center justify-between gap-3 text-xs" selectClassName="rounded-md border border-white/15 bg-[#0c120f] px-2 py-1 text-xs text-[#dfe8df]" />
             <fieldset className="grid gap-field border-t border-white/10 pt-2">
               <legend className="pr-2 text-[11px] text-[#93a79a]">{t("Gravação de vídeo")}</legend>
               <RecordingFields patio rowClassName="flex items-center justify-between gap-3"

@@ -6,6 +6,7 @@ import {
   getQuality, getServerQuality, QUALITY_LABELS, qualityLevels, setQualityAuto, setQualityLevel, subscribeQuality,
   type GraphicsLevel, type QualityKind,
 } from "@/lib/quality"
+import { drawingNow, serverDrawing, setDrawing, subscribeDrawing, webglWorks, type DrawingMode } from "@/lib/drawing-mode"
 
 export const useQuality = () => useSyncExternalStore(subscribeQuality, getQuality, getServerQuality)
 
@@ -14,7 +15,7 @@ const KINDS: { kind: QualityKind; label: string }[] = [
   { kind: "sound", label: msg("Qualidade e efeitos sonoros") },
 ]
 
-/** The two quality levels and "Ajustar automaticamente", the same rows in Preferências and in the Pátio's Camadas. */
+/** The two quality levels, "Ajustar automaticamente" and "Modo de desenho" (what is in use), the same rows in Preferências and in the Pátio's Camadas. */
 export function QualityFields({ rowClassName, selectClassName, checkboxClassName }: { rowClassName: string; selectClassName: string; checkboxClassName: string }) {
   const quality = useQuality()
   const t = useT()
@@ -31,7 +32,23 @@ export function QualityFields({ rowClassName, selectClassName, checkboxClassName
       <span>{t("Ajustar automaticamente")}</span>
       <input type="checkbox" checked={quality.auto} onChange={e => setQualityAuto(e.target.checked)} className={checkboxClassName} />
     </label>
+    <DrawingField rowClassName={rowClassName} selectClassName={selectClassName} />
   </>
+}
+
+/** "Modo de desenho": what is in use, and the other. */
+export function DrawingField({ rowClassName, selectClassName }: { rowClassName: string; selectClassName: string }) {
+  const drawing = useSyncExternalStore(subscribeDrawing, drawingNow, serverDrawing), able = drawing === "webgl" || webglWorks()
+  const t = useT()
+  return (
+    <label className={rowClassName}>
+      <span>{t("Modo de desenho")}</span>
+      <select value={drawing} disabled={!able} onChange={e => setDrawing(e.target.value as DrawingMode)} className={selectClassName}>
+        <option value="webgl">WebGL</option>
+        <option value="classic">{able ? t("Clássico") : t("Clássico (sem WebGL)")}</option>
+      </select>
+    </label>
+  )
 }
 
 export function QualityPreferences() {

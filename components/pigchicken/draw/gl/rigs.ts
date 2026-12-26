@@ -42,17 +42,26 @@ function defsOf(markup: string, had = new Set<string>()): string {
   }
   return out
 }
+// a new scene asks for hundreds of images at once: they are painted a few ms a frame, and the SVGs show meanwhile
+const waiting: (() => void)[] = [], BUDGET = 3
+const turn = () => new Promise<void>(r => { waiting.push(r) })
+async function paintSome() {
+  const until = performance.now() + BUDGET
+  while (waiting.length && performance.now() < until) { waiting.shift()!(); await null; await null }
+}
 async function paint(art: Art, step: number) {
   painting++
+  await turn()
   const box = art.box!, k = STEP ** step, w = Math.max(1, Math.ceil(box.w * k)), h = Math.max(1, Math.ceil(box.h * k))
   let inner = `<defs>${defsOf(art.markup)}</defs>${art.markup}`
   for (const href of new Set([...inner.matchAll(/<image[^>]*? href="([^"]+)"/g)].map(m => m[1]))) if (!href.startsWith("data:")) inner = inner.replaceAll(`href="${href}"`, `href="${await fileOf(href)}"`)
   const img = new Image()
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="${box.x} ${box.y} ${w / k} ${h / k}">${inner}</svg>`)
   await img.decode()
+  await turn()
   const c = document.createElement("canvas")
   c.width = w; c.height = h
-  c.getContext("2d")!.drawImage(img, 0, 0, w, h)
+  c.getContext("2d", { willReadFrequently: true })!.drawImage(img, 0, 0, w, h)
   art.img = c; art.step = step; painting--
 }
 /** The piece's image fit for `scale` px a unit; null while it is being painted. */
@@ -214,6 +223,7 @@ export class RigPainter {
   paint(gl: GlStage, svgs: Iterable<SVGSVGElement>, W: number, H: number) {
     sharp = gl.density
     clock++; this.drawn = 0
+    void paintSome()
     const seen = new Set<SVGSVGElement>()
     for (const svg of svgs) {
       seen.add(svg)

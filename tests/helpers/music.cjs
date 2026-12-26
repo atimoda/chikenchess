@@ -18,6 +18,12 @@ function loadTs(relative) {
   return mod.exports
 }
 
+// The same module started over, as on another visit.
+function freshTs(relative) {
+  moduleCache.delete(path.resolve(__dirname, '..', '..', relative))
+  return loadTs(relative)
+}
+
 let realStrudel
 async function strudel() {
   if (!realStrudel) {
@@ -45,4 +51,4 @@ function memoryStorage(memory) {
   }
 }
 
-module.exports = { loadTs, strudel, memoryStorage }
+module.exports = { loadTs, freshTs, strudel, memoryStorage }

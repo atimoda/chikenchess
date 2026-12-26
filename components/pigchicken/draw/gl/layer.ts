@@ -2,6 +2,7 @@
 // it is laid on the 2D canvas at its turn, so everything keeps its place in the order: what was drawn before stays
 // under it, what comes after goes over it, and the 2D canvas's clip (split screen, scope) and alpha apply to it.
 // With no WebGL (or one done by the processor, or lost for good) `glLayer` gives null and the 2D drawing does it all.
+import { wantedDrawing, webglLost } from "@/lib/drawing-mode"
 import { GlStage } from "./batch"
 
 /** Where the canvas's 0,0 of the moment is (px of the canvas), and how many px one unit takes. */
@@ -14,8 +15,7 @@ export function useGl(to: typeof mode) { mode = to; if (!stage) tried = false }
 
 /** WebGL on this canvas, with nothing behind it; null: this browser has none worth using, or it was not wanted. */
 export function openStage(canvas: HTMLCanvasElement): GlStage | null {
-  // (?webgl=0 in the address shows the drawing without it, to compare)
-  if (mode === "never" || new URLSearchParams(window.location.search).get("webgl") === "0") return null
+  if (mode === "never") return null
   try { return new GlStage(canvas, { clear: true, real: mode !== "always" }) } catch { return null }
 }
 
@@ -27,8 +27,8 @@ function open(): GlStage | null {
   stage = openStage(canvas)
   if (stage) {
     // the browser took it back (memory, a video driver restarting): 2D meanwhile, and a new one when it allows
-    canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); stage = null; losses++ })
-    canvas.addEventListener("webglcontextrestored", () => { if (losses < 3) tried = false })
+    canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); stage = null; losses++; webglLost("layer", true) })
+    canvas.addEventListener("webglcontextrestored", () => { if (losses < 3) { tried = false; webglLost("layer", false) } })
   }
   return stage
 }
@@ -73,7 +73,7 @@ function clip(b: Box, { width, height }: HTMLCanvasElement): Box | null {
 
 /** The layer over this canvas as it is transformed now; null: draw in 2D. Whoever asks for it paints it. */
 export function glLayer(ctx: CanvasRenderingContext2D): GlLayer | null {
-  const gl = mode === "never" ? null : open()
+  const gl = mode === "never" || mode === "auto" && wantedDrawing() === "classic" ? null : open()
   if (!gl || gl.gl.isContextLost()) return null
   const m = ctx.getTransform()
   if (m.b || m.c || Math.abs(m.a - m.d) > 1e-6 || m.a <= 0) return null

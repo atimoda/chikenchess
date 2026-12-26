@@ -20,7 +20,9 @@ const { chromium } = require("playwright"), path = require("node:path")
         if (scene === "dolls" && tech === "today") { await new Promise(r => setTimeout(r, 3000)); window.requestAnimationFrame = () => 0 }
         lab.hold(3.2)
         // (the figures' pictures arrive by themselves)
-        for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 120)); lab.draw(); if (scene === "dolls") lab.dolls.paint() }
+        for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 120)); lab.draw() }
+        // (theirs are painted a few at each frame)
+        if (scene === "dolls" && tech === "webgl") { for (let i = 0; i < 400 && lab.dolls.drawn < load; i++) { lab.dolls.paint(); await new Promise(r => setTimeout(r, 10)) } if (lab.dolls.drawn < load) throw new Error(`only ${lab.dolls.drawn} characters in WebGL`) }
         await new Promise(r => next(() => next(r)))
       }, [scene, tech])
       shots.push((await tab.screenshot({ path: path.join(out, `${scene}-${tech}.png`) })).toString("base64"))

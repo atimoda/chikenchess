@@ -12,6 +12,7 @@ const RECENT = [
       { title: 'Pátio · Desempenho', items: [
         'Zumbis, sangue, penas, aliens comuns e a plateia da Ópera agora são desenhados em WebGL, com a mesma aparência. Hordas grandes e brigas com muitas notas devem travar bem menos, principalmente no celular. Em aparelhos sem WebGL, tudo continua como antes.',
         'Os bonecos do Pátio (Chi, Pig, Ken, gente, Zelador, bots e pintinhos) também são desenhados em WebGL, com a mesma aparência. Com vários na tela, o jogo deve ficar mais fluido.',
+        'Preferências e o painel Ajustes do Pátio mostram o Modo de desenho em uso, WebGL ou Clássico, e deixam alternar na hora.',
         'O brilho do Buda e as bolhas do refrigerante não gastam mais desempenho enquanto ninguém está com eles.',
         'O clarão branco do zumbi que leva um golpe ficou muito mais leve de desenhar, com a mesma aparência. Brigas com vários zumbis devem travar menos, principalmente no celular.',
       ] },
