@@ -61,7 +61,11 @@ function backOf(v: HumanSpec) {
   if (!b) { const { held, past } = torsoBehind(v); backs.set(v, b = { head: drawing(headBehind(v)), held: drawing(held), past: drawing(past), stole: !held }) }
   return b
 }
+/** Whoever is given a hat to wear leaves their own at home. */
+const bareheaded = new WeakMap<HumanSpec, HumanSpec>()
+const noHat = (v: HumanSpec) => { if (v.hair.style !== 'cartola') return v; let b = bareheaded.get(v); if (!b) bareheaded.set(v, b = { ...v, hair: { ...v.hair, style: 'lado' } }); return b }
 export function person(g: Ctx, v: HumanSpec, t: number, act: (t: number) => Act, tone: Tone = plain, wearing: Wearing = {}) {
+  if (wearing.hat !== undefined) v = noHat(v)
   const p = act(t), J = H.humanSolve(H.HUMAN_SKEL[v.skel], p.pose)
   stand(g, p, () => {
     for (const piece of pieces(v, p.face ?? {})) {

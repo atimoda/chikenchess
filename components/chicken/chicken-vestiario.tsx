@@ -9,7 +9,7 @@ import { ACCESSORIES, ACCESSORY_LABEL, ACCESSORY_SLOTS, toggleAccessory, WON_ACC
 import { LOOK_ART, type ChickenArtVariant, type ChickenLook, type ChickenSlot } from "@/lib/chicken/look-art"
 import { BEAST_SLOT_LABEL, BEAST_VIEW, variantClass } from "@/lib/chicken/beast-art"
 import { babyArt, babyClassOf, babySkins, defaultBabySkin, getBaby, setBaby, subscribeBaby, type BabyState } from "@/lib/chicken/baby"
-import { HUMAN_SLOT_LABEL, humanView, randomHumanLook } from "@/lib/chicken/humanoid"
+import { HUMAN_SLOT_LABEL, humanView, isTrade, randomHumanLook } from "@/lib/chicken/humanoid"
 
 const NO_BABY: BabyState = { on: false, skin: null, bar: 0 }
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, breedRarity, itemRarity, type Rarity } from "@/lib/chicken/rarity"
@@ -186,7 +186,7 @@ export function ChickenVestiarioBody({ look, savedLook, onChange, primary = true
     const slotLabel = (id: ChickenSlot, label: string) => (person && HUMAN_SLOT_LABEL[id]) || (beast && BEAST_SLOT_LABEL[beast][id]) || label
     // (the pigs' and the foxes' parts that draw nothing are one choice: the one worn, else the first)
     const choices = (id: ChickenSlot) => {
-      const all = Object.entries(LOOK_ART.art[id]).filter(([v]) => v === "none" ? klass === "galinha" : variantClass(v) === klass)
+      const all = Object.entries(LOOK_ART.art[id]).filter(([v]) => v === "none" ? klass === "galinha" : variantClass(v) === klass && !isTrade(v))
       if (!beast) return all
       const none = all.filter(([, it]) => blank(it)), keep = none.find(([v]) => v === look[id]) ?? none[0]
       return all.filter(e => !blank(e[1]) || e === keep)

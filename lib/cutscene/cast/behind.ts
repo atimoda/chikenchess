@@ -16,7 +16,7 @@ const bun = (x: number, y: number, r: number, turn: 1 | -1, color: string, tie: 
 <path d="M${x - r * .8 - turn * r * .1} ${y + r * .72}Q${x} ${y + r * 1.22} ${x + r * .8 - turn * r * .1} ${y + r * .72}" fill="none" stroke="${tie}" stroke-width=".12"/>`
 
 /** The head of one of them from behind, over the bare round head. */
-export function headBehind({ skin, hair: { style, color: c, tie = c } }: HumanSpec): string {
+export function headBehind({ skin, hair: { style, color: c, tie = c, cap: cap2 = '#20212b' } }: HumanSpec): string {
   const bare = `<circle r="1.005" fill="${skin}"/>${NAPE}`
   const cap = (nape: string) => `<path d="M-1.045 .2A1.06 1.06 0 1 1 1.045 .2${nape}" fill="${c}"/>`
   switch (style) {
@@ -31,6 +31,11 @@ ${strands('M.04 -.5C-.7 -.4 -1 .4 -.94 1.3M.04 -.5C-.4 -.2 -.62 .5 -.5 1.5M.04 -
     case 'coques': return `${bare}${cap('Q.98 .54 .66 .74Q.36 .5 .05 .5L0 .58L-.05 .5Q-.36 .5 -.66 .74Q-.98 .54 -1.045 .2Z')}<path d="M0 -1.05Q.07 -.3 0 .56" fill="none" stroke="${skin}" stroke-width=".085"/>
 ${strands('M-.1 .4Q-.62 .06 -.66 -.6M-.08 -.1Q-.36 -.34 -.5 -.66M-.5 .56Q-.92 .1 -.8 -.52M-.08 -.6Q-.22 -.74 -.36 -.8M.1 .4Q.62 .06 .66 -.6M.08 -.1Q.36 -.34 .5 -.66M.5 .56Q.92 .1 .8 -.52M.08 -.6Q.22 -.74 .36 -.8', .05)}
 ${bun(-.6, -.98, .36, 1, c, tie)}${bun(.6, -.98, .36, -1, c, tie)}${loose(c, 'M-.7 .66q-.1 .2 -.02 .38M.7 .66q.14 .2 .04 .4M-.9 -.84q-.16 .02 -.24 .14M.92 -.82q.16 .06 .2 .2')}`
+    // (the beehive and the chignon are the same from behind as from the side: a mass of hair, wound)
+    case 'colmeia': return `${bare}<path d="M-1.06 .3C-1.3 -.7 -1.06 -1.96 0 -1.96C1.06 -1.96 1.3 -.7 1.06 .3Q.98 .6 .66 .74Q.3 .5 0 .62Q-.3 .5 -.66 .74Q-.98 .6 -1.06 .3Z" fill="${c}"/>${strands('M-1.02 .06Q0 .5 1.02 .06M-1.08 -.5Q0 0 1.08 -.5M-1 -1.02Q0 -.56 1 -1.02M-.76 -1.5Q0 -1.12 .76 -1.5', .055)}${shine('M-.7 -1.2Q-.4 -1.66 .1 -1.72', .09)}<path d="M-1.08 -.28Q0 .3 1.08 -.28" fill="none" stroke="${tie}" stroke-width=".13"/>${loose(c, 'M-.6 .7q-.1 .2 0 .36M.5 -1.84q.1 -.16 .24 -.14')}`
+    case 'coque': return `${bare}${cap('Q.98 .54 .66 .74Q.3 .5 0 .6Q-.3 .5 -.66 .74Q-.98 .54 -1.045 .2Z')}${strands('M-.96 .1Q-.6 -.3 -.3 -.5M-.5 .6Q-.4 0 -.2 -.3M.96 .1Q.6 -.3 .3 -.5M.5 .6Q.4 0 .2 -.3', .05)}${bun(0, -.5, .52, 1, c, tie)}${loose(c, 'M-.7 .66q-.1 .2 -.02 .38M.7 .66q.14 .2 .04 .4')}`
+    case 'virado': return `${bare}<path d="M-1.045 .2A1.06 1.06 0 1 1 1.045 .2C1.16 .6 1.2 .96 1.56 .98Q1.2 1.34 .8 1.1Q.4 1.2 0 1.12Q-.4 1.2 -.8 1.1Q-1.2 1.34 -1.56 .98C-1.2 .96 -1.16 .6 -1.045 .2Z" fill="${c}"/>${strands('M0 -.9Q-.7 -.3 -.86 .9M0 -.9Q-.36 0 -.4 1.04M0 -.9V1.02M0 -.9Q.36 0 .4 1.04M0 -.9Q.7 -.3 .86 .9', .05)}<path d="M-1.02 -.3Q0 -.9 1.02 -.3" fill="none" stroke="${tie}" stroke-width=".11"/>${loose(c, 'M-.5 -.92q-.1 -.14 -.24 -.12')}`
+    case 'cartola': return `${bare}${cap('Q1 .56 .7 .7Q.36 .54 0 .72Q-.36 .54 -.7 .7Q-1 .56 -1.045 .2Z')}<path d="M-.86 -.62L-.94 -1.98Q0 -2.16 .94 -1.98L.86 -.62Z" fill="${cap2}"/><path d="M-.88 -.98Q0 -.82 .88 -.98L.86 -.62Q0 -.46 -.86 -.62Z" fill="${tie}"/><path d="M-1.34 -.66Q0 -.94 1.34 -.66Q1.1 -.36 0 -.34Q-1.1 -.36 -1.34 -.66Z" fill="${cap2}"/>`
     default: return `${bare}${cap('Q1 .56 .7 .7Q.36 .54 0 .72Q-.36 .54 -.7 .7Q-1 .56 -1.045 .2Z')}${strands('M.1 -.46Q-.5 -.54 -.9 .06M.1 -.46Q-.36 -.2 -.56 .5M.1 -.46Q0 .1 -.08 .58M.1 -.46Q.46 -.1 .46 .5M.1 -.46Q.7 -.44 .9 .1M.1 -.46Q-.14 -.8 -.52 -.82M.1 -.46Q.3 -.8 .62 -.74', .055)}${shine('M-.7 -.3Q-.4 -.7 0 -.74', .1)}${loose(c, 'M-.06 -1q-.04 -.15 -.2 -.18M.1 -1.02q.02 -.18 .2 -.22M.3 -.97q.1 -.1 .22 -.08')}`
   }
 }
@@ -40,8 +45,8 @@ export function torsoBehind({ skin, top: t, legs }: HumanSpec): { held: string; 
   const dark = '#000'
   if (legs.type === 'bare') return {
     // a gown: bare to the middle of the back, and a bow; a stole hides all that
-    held: t.fur ? '' : `<path d="M-15 -74Q-12 -34 1 -31Q14 -34 17 -74Z" fill="${skin}"/><path d="M1 -66V-42" fill="none" stroke="${dark}" stroke-width="2" opacity=".2"/><path d="M-15 -74Q-12 -34 1 -31Q14 -34 17 -74" fill="none" stroke="${dark}" stroke-width="2.4" opacity=".2"/>`,
-    past: t.fur ? '' : `<g transform="translate(1 -26)"><path d="M0 0C-7 -9 -16 -7 -15 0C-16 7 -7 8 0 0C7 -9 16 -7 15 0C16 7 7 8 0 0Z" fill="${t.color}"/><path d="M0 0C-7 -9 -16 -7 -15 0C-16 7 -7 8 0 0C7 -9 16 -7 15 0C16 7 7 8 0 0Z" fill="${dark}" opacity=".24"/><path d="M-1 2L-8 25M1 2L9 23" fill="none" stroke="${dark}" stroke-width="4" opacity=".3"/><circle r="3.4" fill="${t.color}"/></g>`,
+    held: t.cut?.fur ? '' : `<path d="M-15 -74Q-12 -34 1 -31Q14 -34 17 -74Z" fill="${skin}"/><path d="M1 -66V-42" fill="none" stroke="${dark}" stroke-width="2" opacity=".2"/><path d="M-15 -74Q-12 -34 1 -31Q14 -34 17 -74" fill="none" stroke="${dark}" stroke-width="2.4" opacity=".2"/>`,
+    past: t.cut?.fur ? '' : `<g transform="translate(1 -26)"><path d="M0 0C-7 -9 -16 -7 -15 0C-16 7 -7 8 0 0C7 -9 16 -7 15 0C16 7 7 8 0 0Z" fill="${t.color}"/><path d="M0 0C-7 -9 -16 -7 -15 0C-16 7 -7 8 0 0C7 -9 16 -7 15 0C16 7 7 8 0 0Z" fill="${dark}" opacity=".24"/><path d="M-1 2L-8 25M1 2L9 23" fill="none" stroke="${dark}" stroke-width="4" opacity=".3"/><circle r="3.4" fill="${t.color}"/></g>`,
   }
   // a tailcoat: the collar of the shirt, the seam, two buttons and the tails
   return {

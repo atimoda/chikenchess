@@ -31,6 +31,7 @@ const RECENT = [
       ] },
       { title: 'Pátio · Cenário', items: [
         'Dortmund redesenhada: ruas de 1966 com janelas acesas, gente atrás das cortinas, letreiros de cinema, chapelaria e casa de música, paralelepípedo molhado com trilhos de bonde e a cidade ao fundo, com as torres, a siderúrgica e o U da cervejaria.',
+        'Zumbis de gala com casaca, smoking, vestido longo, luvas, colmeia e cartola, cada um com o seu rosto. O Zelador e a Bilheteira ganharam visual próprio, e os dois podem ser usados em qualquer NPC.',
         'Modo editor: novo estilo de casa Rua alemã, com lojas, letreiro, sacada e porta entreaberta; chãos Paralelepípedo e Calçada; árvore Plátano no inverno; e Cidade ao fundo em Configurações do Pátio → Prédios.',
       ] },
       { title: 'Pátio · Mesa de chickenchess', items: [

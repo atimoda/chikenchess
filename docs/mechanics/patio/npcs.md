@@ -12,7 +12,7 @@ Desde 20/12 (v2.36.0); conversa e frases soltas desde 24/12 (v2.39.0). Plano das
 ## Painel Editar
 
 - **Nome** (até 40 letras): aparece em branco acima da cabeça quando um player local está a até 320 px dele, e sempre no Modo editor. Sem nome, nada aparece.
-- **Raça** (a lista de raças do jogo) e **Direção inicial** (direita/esquerda). Trocar a raça refaz o boneco na casa.
+- **Raça** (a lista de raças do jogo e, só para NPC, Zelador e Bilheteira) e **Direção inicial** (direita/esquerda). Trocar a raça refaz o boneco na casa.
 - **Rotina:**
   - **Parado:** fica na casa; empurrado ou caído longe, volta andando.
   - **Passear por perto:** passeia em volta da casa como um bot em volta do dono (passos e pulinhos à toa, distância do “dono” = da casa).

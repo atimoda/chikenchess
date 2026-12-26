@@ -20,6 +20,9 @@ Oito pessoas, raças do Vestiário na classe **Humano**. Todas vêm liberadas. O
 - **Estilo:** plano, sem contorno. Cabeça redonda grande em três quartos (os dois olhos, deslocados para a frente), corpo de túnica, braços e pernas soltos (uma curva só passando pela junta), mãos redondas, sapato. Membros de trás um tom mais escuros.
 - **Zumbi:** a mesma pessoa com a roupa desbotada e rasgada, pele esverdeada, cabelo desarrumado, uma perna da calça cortada e um pé sem sapato, mãos caídas e o porte curvado com os braços estendidos.
 
+- **Roupa de corte, penteado e rosto com detalhe** (25/12, v2.40.0; `lib/chicken/human-dress.ts`): casaca, smoking, vestido longo, uniforme e guarda-pó, com lapela, botões, gravata, flor, estola e colar; penteados colmeia, coque, virado, topete, de lado, cartola e quepe; bigode, barba, óculos, monóculo, batom e brinco; punho de camisa e luva longa. A saia do vestido é uma peça à parte e vai para onde vão os joelhos. Usam: a roupa de gala da horda (`humanoid-horde.ts`) e as pessoas de ofício.
+- **Pessoas de ofício** (`HUMAN_TRADES`): Zelador (`humano-zelador`) e Bilheteira (`humano-bilheteira`). Só para NPC e bonecos de treino, na lista Raça deles; não aparecem no Vestiário nem na escolha de personagem.
+
 ## Esqueleto
 
 15 ossos: quadril (raiz), tronco, cabeça; em cada braço, braço, antebraço e mão; em cada perna, coxa, canela e pé. Um esqueleto só, com duas tabelas de medidas (`HUMAN_SKEL`): adulto (239 unidades do rig até o topo da cabeça) e criança (167). Unidades e eixos são os da galinha: pés em y = 0, para cima é negativo, de frente para +x.

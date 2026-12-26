@@ -33,7 +33,7 @@ const RACE_TITLE: Record<string, string> = {
 export const raceTitle = (race: { id: string; label: string }) => RACE_TITLE[race.id] ?? race.label
 /** The races of a class, its base race first. */
 export function classRaces(id: CharClassId) {
-  const list = LOOK_ART.BREEDS.filter(b => classOfBreed(b.id) === id)
+  const list = LOOK_ART.BREEDS.filter(b => !b.npc && classOfBreed(b.id) === id)
   const base = list.find(b => b.id === charClass(id).base)
   return base ? [base, ...list.filter(b => b !== base)] : list
 }
@@ -101,7 +101,7 @@ export type CharacterPick = { breed: string; dex: Record<SpecialtyId, number[]> 
 const KEY = 'chickenchess:character-pick:v1'
 const PENDING = 'chickenchess:character-pick-pending'
 
-const breedExists = (id: unknown): id is string => typeof id === 'string' && LOOK_ART.BREEDS.some(b => b.id === id)
+const breedExists = (id: unknown): id is string => typeof id === 'string' && LOOK_ART.BREEDS.some(b => b.id === id && !b.npc)
 export const defaultDex = (): Record<SpecialtyId, number[]> => Object.fromEntries(SPECIALTIES.map(s => [s.id, evenShares(s.cats.length)])) as Record<SpecialtyId, number[]>
 
 /** A saved pick made whole and safe (an unknown race: the Caipira; shares that do not add up: an even split). */

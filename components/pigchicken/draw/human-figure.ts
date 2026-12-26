@@ -24,8 +24,8 @@ function lru<V>(max: number) {
 
 // the art of a piece in its own units: the head around 0 0 with radius 1, the tunic from the pelvis, a foot from its ankle
 function boxOf(key: string, sk: HumanSkel): { box: Box; unit: number } {
-  if (key === "head") return { box: [-2.3, -2, 4.6, 4.3], unit: sk.headR }
-  if (key === "torso") return { box: [-62, -(sk.torso + 10), 124, sk.torso + 62], unit: 1 }
+  if (key === "head") return { box: [-2.3, -2.5, 4.6, 4.8], unit: sk.headR }
+  if (key === "torso" || key === "skirt") return { box: [-64, -(sk.torso + 16), 128, sk.torso + 108], unit: 1 }
   return { box: [-(sk.footBack + 3), -(sk.footH + 3), sk.footBack + sk.footFront + 6, sk.footH + sk.ankle + 6], unit: 1 }
 }
 const attrs = (s: string) => Object.fromEntries([...s.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]])) as Record<string, string>

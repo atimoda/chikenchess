@@ -7,6 +7,7 @@ import { HUMAN_LOOK_UP, lookUpPivot, turnUp, type LookUp } from './look-up'
 import type { Outfit } from './accessories'
 import type { ChickenArtVariant, ChickenSlot } from './look-art'
 import { msg } from '../i18n'
+import { dressedHairArt, dressedTorso, skirtArt, isDressHair, trimArt, type DressHair, type HumanCut, type HumanTrim } from './human-dress'
 
 type P = [number, number]
 const RAD = Math.PI / 180
@@ -43,9 +44,9 @@ const lenK = (sk: HumanSkel) => sk.thigh / 50
 
 // ---------- what a person is made of ----------
 // cap: the hat's color (bone, chapeu, gorro); tie: a hair tie, a hat's band or a beanie's cuff
-export type HumanHair = { style: 'curto' | 'rabo' | 'coques' | 'bone' | 'careca' | 'black' | 'longo' | 'moicano' | 'chapeu' | 'gorro'; color: string; tie?: string; cap?: string; messy?: boolean }
-// shirt, tie: an open coat over a shirt, with a bow tie; fur: a stole around the shoulders
-export type HumanTop = { color: string; hem: number; wt: number; wb: number; pattern?: 'grid' | 'stripes' | 'dots'; pat?: string; band?: string; torn?: boolean; shirt?: string; tie?: string; fur?: string }
+export type HumanHair = { style: 'curto' | 'rabo' | 'coques' | 'bone' | 'careca' | 'black' | 'longo' | 'moicano' | 'chapeu' | 'gorro' | DressHair; color: string; tie?: string; cap?: string; messy?: boolean }
+// cut: tailored (human-dress.ts), instead of the plain tunic
+export type HumanTop = { color: string; hem: number; wt: number; wb: number; pattern?: 'grid' | 'stripes' | 'dots'; pat?: string; band?: string; torn?: boolean; cut?: HumanCut }
 export type HumanLegs = { type: 'full' | 'shorts' | 'bare'; color?: string; shoes: string; torn?: boolean }
 // what one Vestiário part brings (ChickenArtVariant.human): comb: the hair or hat; face: the skin and the face;
 // torso: the skeleton, the tunic and the bearing (a zombie's); wing: the sleeves and hands; legs: legs and shoes
@@ -53,11 +54,14 @@ export type HumanPart = {
   hair?: HumanHair
   skin?: string; zombieFace?: boolean
   skel?: HumanSkelId; top?: HumanTop; zombiePose?: boolean
-  sleeve?: number; sleeveColor?: string; tornSleeve?: boolean; limpHands?: boolean
+  trim?: HumanTrim
+  sleeve?: number; sleeveColor?: string; tornSleeve?: boolean; limpHands?: boolean; glove?: HumanGlove; cuff?: string
   legs?: HumanLegs
 }
+// a glove from this share of the arm to the hand
+export type HumanGlove = { color: string; from: number }
 export type HumanSpec = {
-  outfit?: Outfit
+  outfit?: Outfit; trim?: HumanTrim; glove?: HumanGlove; cuff?: string
   skel: HumanSkelId; skin: string; ink: string; zombieFace: boolean; zombiePose: boolean
   hair: HumanHair; top: HumanTop; sleeve: number; sleeveColor: string; tornSleeve: boolean; limpHands: boolean; legs: HumanLegs
 }
@@ -68,7 +72,7 @@ export function humanSpec(A: HumanSlots): HumanSpec | null {
   if (!body?.skel || !body.top) return null
   const face = A.face.human, arm = A.wing.human, zf = !!face?.zombieFace
   return {
-    ...(A.outfit && { outfit: A.outfit }),
+    ...(A.outfit && { outfit: A.outfit }), ...(face?.trim && { trim: face.trim }), ...(arm?.glove && { glove: arm.glove }), ...(arm?.cuff && { cuff: arm.cuff }),
     skel: body.skel, top: body.top, zombiePose: !!body.zombiePose,
     skin: face?.skin ?? '#dba06f', zombieFace: zf, ink: zf ? '#232b1c' : '#2b1a14',
     hair: A.comb.human?.hair ?? { style: 'curto', color: '#5a3521' },
@@ -241,10 +245,11 @@ export const humanTalkTime = (chars: number) => Math.min(4, Math.max(0.6, chars 
 // hair and hats, in head units; back: behind the head, front: over it
 function dressedHair(v: HumanSpec) {
   const hair = v.outfit?.hat && v.hair.cap ? { ...v.hair, style: 'curto' as const } : v.hair
-  const art = hairArt(hair)
-  return { back: art.back, front: art.front + (v.outfit?.head ?? '') }
+  const art = hairArt(hair), trim = v.trim ? trimArt(v.trim, v.skin) : null
+  return { back: art.back, under: trim?.under ?? '', trim: trim?.over ?? '', front: art.front + (v.outfit?.head ?? '') }
 }
 function hairArt(h: HumanHair) {
+  if (isDressHair(h.style)) return dressedHairArt(h)
   const c = h.color, z = !!h.messy
   let back = '', front = ''
   if (h.style === 'curto') front = `<path d="M-1.035 0.1 A 1.04 1.04 0 0 1 0.84 -0.61 Q 0.52 -0.5 0.22 -0.58 Q -0.22 -0.68 -0.4 -0.28 Q -0.46 -0.05 -0.56 0.12 Q -0.8 0.22 -1.035 0.1 Z" fill="${c}"/>`
@@ -355,14 +360,19 @@ export function humanSolve(sk: HumanSkel, pose: HumanPose): HumanJoints {
 }
 
 // ---------- drawing ----------
-// a loose limb: one curve from a to c that passes through the joint b (`upTo` < 1: only its first share, a sleeve)
-function limbD(a: P, b: P, c: P, upTo = 1) {
-  let q: P = [2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2], end = c
+// a loose limb: one curve from a to c that passes through the joint b (`upTo` < 1: only its first share, a sleeve;
+// `from` > 0: only from there on, a glove)
+function limbD(a: P, b: P, c: P, upTo = 1, from = 0) {
+  let q: P = [2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2], start = a, end = c
+  if (from > 0) {
+    const t = from, q1: P = [lerp(q[0], c[0], t), lerp(q[1], c[1], t)]
+    start = [lerp(lerp(a[0], q[0], t), q1[0], t), lerp(lerp(a[1], q[1], t), q1[1], t)]; q = q1
+  }
   if (upTo < 1) {
     const t = upTo, q0: P = [lerp(a[0], q[0], t), lerp(a[1], q[1], t)], q1: P = [lerp(q[0], c[0], t), lerp(q[1], c[1], t)]
     end = [lerp(q0[0], q1[0], t), lerp(q0[1], q1[1], t)]; q = q0
   }
-  return `M${pt(a)} Q ${pt(q)} ${pt(end)}`
+  return `M${pt(start)} Q ${pt(q)} ${pt(end)}`
 }
 // the tunic, in the torso's own frame: the pelvis at 0 0, the neck straight up at -torso
 function tunicD(sk: HumanSkel, t: HumanTop) {
@@ -378,7 +388,9 @@ function tunicD(sk: HumanSkel, t: HumanTop) {
 // the clip's id comes from what it clips: the same drawing gives the same markup wherever it is made (server, browser)
 const hash = (t: string) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return h.toString(36) }
 function torsoArt(sk: HumanSkel, v: HumanSpec) {
-  const t = v.top, d = tunicD(sk, t), T = sk.torso + 4
+  const t = v.top
+  if (t.cut) return dressedTorso(t.cut, t, sk.torso, v.skin, `hum-c${hash(JSON.stringify([t, v.skin, v.skel]))}`)
+  const d = tunicD(sk, t), T = sk.torso + 4
   let pat = ''
   if (t.pattern === 'grid') { let g = ''; for (let x = -30; x <= 30; x += 12) g += `M${x} ${-T} L ${r2(x * 1.9)} ${t.hem} `; for (let y = -T + 16; y < t.hem; y += 15) g += `M-60 ${y} L 60 ${y} `; pat = `<path d="${g}" stroke="${t.pat}" stroke-width="1.6" fill="none"/>` }
   if (t.pattern === 'stripes') for (let y = -T + 9; y < t.hem; y += 11) pat += `<rect x="-40" y="${y}" width="80" height="5" fill="${t.pat}"/>`
@@ -386,9 +398,6 @@ function torsoArt(sk: HumanSkel, v: HumanSpec) {
   if (t.band) pat += `<rect x="-60" y="${t.hem - 8}" width="120" height="8" fill="${t.band}"/>`
   // torn: a stain and a hole showing the skin
   if (t.torn) pat += `<ellipse cx="8" cy="${r2(-T * 0.45)}" rx="9" ry="6" fill="${shade(t.color, 0.25)}"/><path d="M-14 ${r2(-T * 0.75)} l8 10 l-9 4 Z" fill="${v.skin}"/>`
-  if (t.shirt) pat += `<path d="M-7 ${-T} L 15 ${-T} L 9 ${r2(-T * 0.32)} Q 5 ${r2(-T * 0.22)} 2 ${r2(-T * 0.32)} Z" fill="${t.shirt}"/><path d="M-7 ${-T} L 2 ${r2(-T * 0.32)} M15 ${-T} L 9 ${r2(-T * 0.32)}" stroke="${shade(t.color, 0.35)}" stroke-width="2.4" fill="none"/>`
-  if (t.tie) pat += `<path d="M5 ${r2(-T + 7)} l-8 -4 v8 Z M5 ${r2(-T + 7)} l8 -4 v8 Z" fill="${t.tie}"/>`
-  if (t.fur) pat += `<path d="M-60 ${-T - 4} H 60 V ${r2(-T + 13)} q -6 8 -12 0 q -6 9 -12 1 q -6 9 -12 1 q -6 9 -12 1 q -6 8 -12 0 q -6 8 -12 0 q -6 8 -12 0 q -6 6 -12 0 Z" fill="${t.fur}"/>`
   if (!pat) return `<path d="${d}" fill="${t.color}"/>`
   const id = `hum-t${hash(d + pat)}`
   return `<path d="${d}" fill="${t.color}"/><clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${pat}</g>`
@@ -407,13 +416,20 @@ export function humanNodes(v: HumanSpec, face: HumanFace = {}): HumanNode[] {
   const sk = HUMAN_SKEL[v.skel], nodes: HumanNode[] = []
   const arm = (k: 'F' | 'B') => {
     // the far limbs a tone darker; the near arm a little darker than the tunic so it reads over it
-    const far = k === 'B', layer = far ? 'back' as const : 'front' as const, cloth = shade(v.sleeveColor, far ? 0.2 : 0.09), skin = far ? shade(v.skin, 0.16) : v.skin
+    const far = k === 'B', layer = far ? 'back' as const : 'front' as const, cloth = shade(v.sleeveColor, far ? 0.2 : 0.09), bare = far ? shade(v.skin, 0.16) : v.skin
+    // (a zombie lost the glove of its near hand)
+    const glove = v.glove && !(v.limpHands && !far) ? v.glove : null, skin = glove ? (far ? shade(glove.color, 0.16) : glove.color) : bare
     const sleeve = v.tornSleeve && !far ? Math.min(v.sleeve, 0.55) : v.sleeve
     const d = (upTo: number) => (J: HumanJoints) => ({ d: limbD(J[`shoulder${k}`], J[`elbow${k}`], J[`wrist${k}`], upTo) })
     // (no sleeve at all: the bare arm)
-    if (sleeve < 0.05) nodes.push({ key: `arm${k}Skin`, tag: 'path', layer, fixed: stroke(skin, sk.armW * 0.86), dyn: d(1) })
-    else if (sleeve < 1) nodes.push({ key: `arm${k}Skin`, tag: 'path', layer, fixed: stroke(skin, sk.armW * 0.86), dyn: d(1) }, { key: `arm${k}`, tag: 'path', layer, fixed: stroke(cloth, sk.armW + 1.5), dyn: d(sleeve) })
+    if (sleeve < 0.05) nodes.push({ key: `arm${k}Skin`, tag: 'path', layer, fixed: stroke(bare, sk.armW * 0.86), dyn: d(1) })
+    else if (sleeve < 1) nodes.push({ key: `arm${k}Skin`, tag: 'path', layer, fixed: stroke(bare, sk.armW * 0.86), dyn: d(1) }, { key: `arm${k}`, tag: 'path', layer, fixed: stroke(cloth, sk.armW + 1.5), dyn: d(sleeve) })
     else nodes.push({ key: `arm${k}`, tag: 'path', layer, fixed: stroke(cloth, sk.armW), dyn: d(1) })
+    if (glove) nodes.push({ key: `glove${k}`, tag: 'path', layer, fixed: stroke(skin, sk.armW * 1.02), dyn: J => ({ d: limbD(J[`shoulder${k}`], J[`elbow${k}`], J[`wrist${k}`], 1, glove.from) }) })
+    if (v.cuff && sleeve === 1) nodes.push({ key: `cuff${k}`, tag: 'path', layer, fixed: stroke(far ? shade(v.cuff, 0.16) : v.cuff, sk.armW + 1.5, 'butt'), dyn: J => {
+      const a = J[`elbow${k}`], b = J[`wrist${k}`], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, at = (n: number): P => [b[0] - (b[0] - a[0]) / len * n, b[1] - (b[1] - a[1]) / len * n]
+      return { d: `M${pt(at(8))} L ${pt(at(3.5))}` }
+    } })
     // the hand: round; a limp one hangs from the wrist
     nodes.push(v.limpHands
       ? { key: `hand${k}`, tag: 'ellipse', layer, fixed: `rx="${r2(sk.handR * 0.8)}" ry="${r2(sk.handR * 1.25)}" fill="${skin}"`, dyn: J => ({ cx: String(r2(J[`wrist${k}`][0] + 1)), cy: String(r2(J[`wrist${k}`][1] + sk.handR * 0.7)) }) }
@@ -440,9 +456,14 @@ export function humanNodes(v: HumanSpec, face: HumanFace = {}): HumanNode[] {
   }
   arm('B'); leg('B'); leg('F')
   nodes.push({ key: 'neck', tag: 'path', layer: 'back', fixed: stroke(shade(v.skin, 0.08), sk.armW * 0.95), dyn: J => ({ d: `M${pt(J.neck)} L ${pt(J.head)}` }) })
+  // a gown's skirt goes where the knees go
+  if (v.top.cut?.kind === 'gown') nodes.push({ key: 'skirt', tag: 'g', layer: 'back', fixed: '', inner: skirtArt(v.top.cut, v.top, sk.torso, `hum-s${hash(JSON.stringify([v.top, v.skel]))}`), dyn: J => {
+    const dx = (J.kneeF[0] + J.kneeB[0]) / 2 - J.pelvis[0], dy = Math.max(4, (J.kneeF[1] + J.kneeB[1]) / 2 - J.pelvis[1])
+    return { transform: `translate(${pt(J.pelvis)}) rotate(${r2(clamp(-Math.atan2(dx, dy) / RAD * 0.9, -50, 35))})` }
+  } })
   nodes.push({ key: 'torso', tag: 'g', layer: 'back', fixed: '', inner: torsoArt(sk, v), dyn: J => ({ transform: `translate(${pt(J.pelvis)}) rotate(${r2(J.leanDeg)})` }) })
   const hair = dressedHair(v)
-  nodes.push({ key: 'head', tag: 'g', layer: 'back', fixed: '', inner: `${hair.back}<circle r="1" fill="${v.skin}"/><g data-h="face">${humanFaceArt(v, face)}</g>${hair.front}`,
+  nodes.push({ key: 'head', tag: 'g', layer: 'back', fixed: '', inner: `${hair.back}<circle r="1" fill="${v.skin}"/>${hair.under}<g data-h="face">${humanFaceArt(v, face)}</g>${hair.trim}${hair.front}`,
     dyn: J => ({ transform: `translate(${pt(J.head)}) rotate(${r2(J.headDeg)}) scale(${sk.headR})` }) })
   arm('F')
   return nodes
@@ -461,7 +482,7 @@ export function humanFigure(v: HumanSpec, pose?: HumanPose, face?: HumanFace) {
 /** Only the head, around 0 0 with radius 1 (avatars). */
 export function humanHead(v: HumanSpec, face?: HumanFace) {
   const hair = dressedHair(v)
-  return `${hair.back}<circle r="1" fill="${v.skin}"/>${humanFaceArt(v, face)}${hair.front}`
+  return `${hair.back}<circle r="1" fill="${v.skin}"/>${hair.under}${humanFaceArt(v, face)}${hair.trim}${hair.front}`
 }
 
 // ---------- movement ----------
@@ -688,7 +709,9 @@ const LEGS: { id: string; label: string; zlabel: string; legs: HumanLegs }[] = [
 ]
 /** The same hair, clothes and legs on a zombie: faded, torn, messy. */
 export const zHair = (h: HumanHair): HumanHair => ({ ...h, color: mix(h.color, '#4a4f3c', 0.45), messy: true, ...(h.tie ? { tie: rot(h.tie) } : {}), ...(h.cap ? { cap: rot(h.cap) } : {}) })
-export const zTop = (t: HumanTop): HumanTop => ({ ...t, color: rot(t.color), torn: true, ...(t.pat ? { pat: rot(t.pat) } : {}), ...(t.band ? { band: rot(t.band) } : {}) })
+export const zTop = (t: HumanTop): HumanTop => ({ ...t, color: rot(t.color), torn: true, ...(t.pat ? { pat: rot(t.pat) } : {}), ...(t.band ? { band: rot(t.band) } : {}), ...(t.cut ? { cut: zCut(t.cut) } : {}) })
+// (the cloth fades; the jewels and buttons do not)
+const zCut = (c: HumanCut): HumanCut => ({ ...c, ...(c.accent ? { accent: mix(c.accent, ROT, 0.35) } : {}), ...(c.shirt ? { shirt: mix(c.shirt, ROT, 0.28) } : {}), ...(c.fur ? { fur: mix(c.fur, ROT, 0.4) } : {}), ...(c.tie ? { tie: mix(c.tie, ROT, 0.3) } : {}), ...(c.flower ? { flower: mix(c.flower, '#5b4a34', 0.5) } : {}) })
 export const zLegs = (l: HumanLegs): HumanLegs => ({ ...l, shoes: rot(l.shoes), torn: true, ...(l.color ? { color: rot(l.color) } : {}) })
 export type HumanSlot = 'comb' | 'face' | 'torso' | 'wing' | 'legs'
 export type HumanPartEntry = { id: string; slot: HumanSlot; zombie: boolean; child?: boolean; variant: ChickenArtVariant }
@@ -708,6 +731,22 @@ export const HUMAN_BREEDS = [false, true].flatMap(child => [false, true].flatMap
   id: PREFIX + p.id + (zombie ? '-zumbi' : ''), label: zombie ? ZOMBIE_LABEL[p.id] : p.label,
   cat: (zombie ? 'zumbis' : child ? 'criancas' : 'humanos') as HumanCat, klass: 'humano' as const, child, zombie, parts: parts(p, zombie),
 }))))
+/** People with a trade, for the NPCs (Vestiário and character selection leave them out). */
+const TRADES: (Omit<Person, 'skel'> & { trim: HumanTrim; cuff?: string; sleeveColor?: string })[] = [
+  // the caretaker of a square in the Ruhr, 1966: the grey-blue work coat, the peaked cap, the keys
+  { id: 'zelador', label: msg('Zelador'), tone: 's1', hair: { style: 'quepe', color: '#a9adb5', cap: '#34435c', tie: C.yellow }, trim: { ear: true, moustache: '#d5d8de', old: true },
+    top: { color: '#5c7391', hem: 44, wt: 44, wb: 54, cut: { kind: 'smock', shirt: '#efe7d6', accent: '#4b607c', tie: '#8a3b32', metal: '#d9b04a' } }, sleeve: 1, cuff: '#efe7d6', legs: { type: 'full', color: '#54463c', shoes: '#2c211b' } },
+  // the lady of the box office: a beehive, cat-eye glasses, the house's red uniform
+  { id: 'bilheteira', label: msg('Bilheteira'), tone: 's2', hair: { style: 'colmeia', color: '#6b2f1d', tie: '#f2d79a' }, trim: { lips: '#c5283c', earring: '#f6efe3', glasses: 'cat', frame: '#3a1530' },
+    top: { color: '#a3263a', hem: 14, wt: 36, wb: 44, cut: { kind: 'uniform', shirt: C.cream, accent: '#e7b94a', metal: '#f3cf6a', tie: '#f0e2c2' } }, sleeve: 1, cuff: '#e7b94a', legs: { type: 'full', color: '#2b2230', shoes: '#1a141c' } },
+]
+export const HUMAN_TRADES = TRADES.map(p => {
+  const own = parts({ ...p, skel: 'adult' }, false)
+  return { id: PREFIX + p.id, label: p.label, cat: 'oficios', klass: 'humano' as const, npc: true as const, parts: {
+    ...own, face: { ...own.face!, human: { ...own.face!.human, trim: p.trim } }, wing: { ...own.wing!, human: { ...own.wing!.human, ...(p.cuff ? { cuff: p.cuff } : {}) } },
+  } as Partial<Record<ChickenSlot, ChickenArtVariant>> }
+})
+export const isTrade = (id: string) => HUMAN_TRADES.some(b => b.id === id)
 export const isHumanId = (id: string) => id.startsWith(PREFIX)
 /** Every part a person can wear, the eight people's and the others: what a random person draws from. */
 export const HUMAN_PARTS: HumanPartEntry[] = [

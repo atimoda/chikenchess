@@ -1041,5 +1041,7 @@
  "Meias de seda": {"pt":"Meias de seda","en":"Silk stockings","es":"Medias de seda","zh":"丝袜","hi":"रेशमी मोज़े","ja":"絹の靴下","ru":"Шёлковые чулки","fr":"Bas de soie"},
  "Lanterninha": {"pt":"Lanterninha","en":"Usher","es":"Acomodador","zh":"引座员帽","hi":"अशर टोपी","ja":"案内係の帽子","ru":"Кепи билетёра","fr":"Képi d’ouvreuse"},
  "Binóculo de ópera": {"pt":"Binóculo de ópera","en":"Opera glasses","es":"Binoculares de ópera","zh":"观剧镜","hi":"ओपेरा दूरबीन","ja":"オペラグラス","ru":"Театральный бинокль","fr":"Jumelles d’opéra"},
- "Polainas": {"pt":"Polainas","en":"Spats","es":"Polainas","zh":"鞋罩","hi":"स्पैट्स","ja":"スパッツ","ru":"Гамаши","fr":"Guêtres"}
+ "Polainas": {"pt":"Polainas","en":"Spats","es":"Polainas","zh":"鞋罩","hi":"स्पैट्स","ja":"スパッツ","ru":"Гамаши","fr":"Guêtres"},
+ "Zelador": {"pt":"Zelador","en":"Caretaker","es":"Conserje","zh":"看门人","hi":"चौकीदार","ja":"管理人","ru":"Смотритель","fr":"Gardien"},
+ "Bilheteira": {"pt":"Bilheteira","en":"Box office lady","es":"Taquillera","zh":"售票员","hi":"टिकट विक्रेता","ja":"切符売り","ru":"Кассирша","fr":"Guichetière"}
 }

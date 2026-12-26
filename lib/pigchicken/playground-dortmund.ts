@@ -102,14 +102,14 @@ export function dortmundLayout(): PatioLayout {
   ;[3170, 3480, 4330, 4590].forEach((x, i) => tree('plane', x, 0.98 + (i % 2) * 0.14, 66 + i, i < 2 ? 0.12 : 0))
   add('chesstable', { x: DORTMUND_TABLE_X - CHESS_TABLE_BOX.w / 2, y: S - CHESS_TABLE_BOX.h, params: { chessTable: campaignChessTable(DORTMUND_CITY) } })
   const light = lamp(DORTMUND_TABLE_X - 190, 100); light.y = S - light.h
-  stand('npc', DORTMUND_TABLE_X + 300, S, { npc: { ...defaultNpc(), name: 'Zelador', breed: 'humano-homem', face: -1, routine: 'stay', level: 3, lines: [
+  stand('npc', DORTMUND_TABLE_X + 300, S, { npc: { ...defaultNpc(), name: 'Zelador', breed: 'humano-zelador', face: -1, routine: 'stay', level: 3, lines: [
     say('l1', 'Eu jogava com o maestro toda quinta. Ele me deve uma revanche.'),
     say('l2', 'Aqui já teve outra música. Tiraram antes de tirar a nossa.', 'end'),
   ], barks: ['Hoje eles não vão embora.'] } })
 
   // ---------- the foyer ----------
   // (behind the window of the box office, under its sign)
-  stand('npc', DORTMUND_OPERA_X + (OPERA_BOOTH.l + OPERA_BOOTH.r) / 2, G, { npc: { ...defaultNpc(), breed: 'humano-mulher', face: -1, routine: 'stay', level: 2, lines: [say('l1', 'Lotado. Hoje está lotado. Eles compraram ingresso e continuam vindo.', 'end')], barks: ['Lotado.'] } })
+  stand('npc', DORTMUND_OPERA_X + (OPERA_BOOTH.l + OPERA_BOOTH.r) / 2, G, { npc: { ...defaultNpc(), breed: 'humano-bilheteira', face: -1, routine: 'stay', level: 2, lines: [say('l1', 'Lotado. Hoje está lotado. Eles compraram ingresso e continuam vindo.', 'end')], barks: ['Lotado.'] } })
   out.push(patioPortal('portal-dortmund-back', width - 420, G, DEFAULT_PATIO_TARGET, MENU_NAME))
 
   // the city without music: the waltz's key, and not a sound

@@ -59,7 +59,7 @@ export function useInputDevices(): InputDeviceId[] {
 // a look for a new local player: another breed than the first player's, so the chickens are told apart
 export function lookForNewPlayer(taken: ChickenLook[]): ChickenLook {
   const used = new Set(taken.map(l => l.torso))
-  const breed = LOOK_ART.BREEDS.find(b => !used.has(LOOK_ART.breedLook(b.id).torso)) ?? LOOK_ART.BREEDS[taken.length % LOOK_ART.BREEDS.length]
+  const breed = LOOK_ART.BREEDS.find(b => !b.npc && !used.has(LOOK_ART.breedLook(b.id).torso)) ?? LOOK_ART.BREEDS[taken.length % LOOK_ART.BREEDS.length]
   return LOOK_ART.breedLook(breed.id)
 }
 

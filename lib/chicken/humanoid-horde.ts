@@ -8,6 +8,7 @@ import {
   HUMAN_GAITS, HUMAN_PARTS, HUMAN_SKEL, HUMAN_SLOTS, humanBlend, humanGait, humanGaitDistance, humanIdle, humanLeap, humanRandom, humanSit, humanSolve, humanSpec, randomHumanLook, rot, zHair, zLegs, zTop,
   type HumanFace, type HumanGait, type HumanHair, type HumanLegs, type HumanPart, type HumanPose, type HumanSlot, type HumanSpec, type HumanTop,
 } from './humanoid'
+import type { HumanTrim } from './human-dress'
 
 /** Rig units to the Pátio's pixels: the size a person played from the Vestiário has there. */
 export const HORDE_SCALE = SCALE_BASE * (HUMAN_FACTORS.scale ?? 1)
@@ -54,33 +55,51 @@ function cached(key: string, make: () => HumanSpec | null) {
   return v
 }
 // ---------- dressed for the opera, 1966 ----------
-const BLACK = '#23242e', WHITE = '#f4efe4'
+const BLACK = '#262733', WHITE = '#f4efe4', GOLD = '#e7b94a', SATIN = '#3b3d50', PEARL = '#f6efe3'
 const COATS: HumanTop[] = [
-  { color: BLACK, hem: 24, wt: 42, wb: 50, shirt: WHITE, tie: WHITE },
-  { color: BLACK, hem: 10, wt: 43, wb: 50, shirt: WHITE, tie: '#16161c' },
-  { color: '#2c3350', hem: 10, wt: 42, wb: 50, shirt: WHITE, tie: '#16161c' },
-  { color: '#5b2230', hem: 10, wt: 42, wb: 50, shirt: WHITE, tie: '#16161c' },
+  { color: BLACK, hem: 26, wt: 43, wb: 46, cut: { kind: 'tails', accent: SATIN, shirt: WHITE, tie: WHITE, metal: GOLD, flower: '#d8344a' } },
+  { color: BLACK, hem: 13, wt: 44, wb: 50, cut: { kind: 'tux', accent: SATIN, shirt: WHITE, tie: '#16161c', metal: '#c9ccd6', hanky: WHITE } },
+  { color: '#2f3a63', hem: 13, wt: 44, wb: 50, cut: { kind: 'tux', accent: '#1f2540', shirt: WHITE, tie: '#1f2540', metal: GOLD, flower: PEARL } },
+  { color: '#6b2434', hem: 13, wt: 44, wb: 50, cut: { kind: 'tux', accent: '#2a1620', shirt: WHITE, tie: '#16161c', metal: GOLD, hanky: '#f0c9a8' } },
+  { color: '#f0e8d8', hem: 13, wt: 44, wb: 50, cut: { kind: 'tux', accent: '#d9cdb6', shirt: WHITE, tie: '#16161c', metal: '#16161c', flower: '#d8344a' } },
 ]
 const GOWNS: HumanTop[] = [
-  { color: '#b3263c', hem: 78, wt: 34, wb: 74 }, { color: '#1f6f63', hem: 78, wt: 34, wb: 78, fur: '#efe6d6' },
-  { color: '#e2b04a', hem: 40, wt: 34, wb: 72, band: '#fff1c9' }, { color: '#6d4a9c', hem: 78, wt: 34, wb: 76 },
-  { color: '#f0e9df', hem: 78, wt: 34, wb: 74, fur: '#6b4a36' }, { color: '#e58aa5', hem: 34, wt: 36, wb: 66, pattern: 'dots', pat: '#fbe3ea' },
+  { color: '#b9263f', hem: 82, wt: 34, wb: 72, cut: { kind: 'gown', beads: PEARL, bow: true } },
+  { color: '#1f7568', hem: 82, wt: 34, wb: 72, cut: { kind: 'gown', accent: GOLD, fur: '#efe6d6' } },
+  { color: '#e0ad48', hem: 42, wt: 34, wb: 70, cut: { kind: 'gown', accent: '#fff1c9', beads: PEARL } },
+  { color: '#6d4a9c', hem: 82, wt: 34, wb: 74, cut: { kind: 'gown', accent: '#d9b8f0', beads: GOLD } },
+  { color: '#ece4d8', hem: 82, wt: 34, wb: 70, cut: { kind: 'gown', accent: '#c9a45a', fur: '#7a5641' } },
+  { color: '#e58aa5', hem: 38, wt: 35, wb: 66, cut: { kind: 'gown', accent: '#fbe3ea', beads: PEARL, bow: true } },
+  { color: '#2b4a86', hem: 82, wt: 34, wb: 74, cut: { kind: 'gown', accent: '#bcd3f5', beads: '#dfeaff' } },
 ]
-const HIS: HumanHair[] = [{ style: 'curto', color: '#2b1c14' }, { style: 'curto', color: '#8a8f98' }, { style: 'careca', color: '#2a1d1a' }, { style: 'curto', color: '#b98338' }]
-const HERS: HumanHair[] = [{ style: 'coques', color: '#4a2a18', tie: '#e2b04a' }, { style: 'longo', color: '#2b1c14' }, { style: 'coques', color: '#ecc558', tie: '#f4efe4' }, { style: 'rabo', color: '#c4622a', tie: '#b3263c' }, { style: 'coques', color: '#b9bcc4', tie: '#6d4a9c' }]
+const HIS: HumanHair[] = [
+  { style: 'lado', color: '#2b1c14' }, { style: 'lado', color: '#8a8f98' }, { style: 'careca', color: '#2a1d1a' }, { style: 'topete', color: '#b98338' },
+  { style: 'cartola', color: '#3a2a20', cap: '#20212b' }, { style: 'topete', color: '#1f1512' }, { style: 'cartola', color: '#8a8f98', cap: '#2a2531', tie: '#6b2434' },
+]
+const HERS: HumanHair[] = [
+  { style: 'colmeia', color: '#4a2a18', tie: GOLD }, { style: 'coque', color: '#2b1c14', tie: '#dfeaff' }, { style: 'virado', color: '#ecc558', tie: WHITE },
+  { style: 'colmeia', color: '#c4622a', tie: '#b3263c' }, { style: 'coque', color: '#b9bcc4', tie: '#cdb0ec' }, { style: 'virado', color: '#33221b', tie: '#e58aa5' }, { style: 'coque', color: '#ecc558', tie: GOLD },
+]
+const HIS_FACE: HumanTrim[] = [{ ear: true }, { ear: true, moustache: '#3a2a20' }, { ear: true, glasses: 'monocle', moustache: '#9a9ea6', old: true }, { ear: true, glasses: 'round', frame: '#2a2531' }, { ear: true, beard: '#6b4a30' }, { ear: true }]
+const HER_FACE: HumanTrim[] = [{ lips: '#c5283c', earring: PEARL }, { lips: '#b3263c', earring: GOLD }, { lips: '#d8566c', earring: PEARL, glasses: 'cat', frame: '#2a2531' }, { lips: '#a8324a', earring: '#bcd3f5', old: true }]
 function galaSpec(b: HordeBody, zombie: boolean): HumanSpec | null {
   const base = specOf(randomHumanLook(humanRandom(b.look), { zombie, child: b.child }))
   if (!base) return null
   const rand = humanRandom(b.look ^ 0x6a1a), pick = <T,>(l: readonly T[]) => l[Math.min(l.length - 1, Math.floor(rand() * l.length))]
   const lead = b.wear === 'maestro', his = lead || rand() < 0.5, k = b.child ? 0.62 : 1
-  const cut = his ? (lead ? COATS[0] : pick(COATS)) : pick(GOWNS)
-  const top: HumanTop = { ...cut, hem: Math.round(cut.hem * k), wt: b.child ? 32 : cut.wt, wb: Math.round(cut.wb * (b.child ? 0.8 : 1)) }
-  const hair: HumanHair = lead ? { style: 'longo', color: '#d9dbe0' } : pick(his ? HIS : HERS)
-  const legs: HumanLegs = his ? { type: 'full', color: cut.color, shoes: '#15151a' } : { type: 'bare', shoes: cut.color }
+  const cut = his ? (lead ? COATS[0] : pick(COATS)) : pick(b.child ? GOWNS.filter(g => g.hem < 60) : GOWNS)
+  const top: HumanTop = { ...cut, hem: Math.round(cut.hem * k), wt: b.child ? (his ? 32 : 27) : cut.wt, wb: Math.round(cut.wb * (b.child ? 0.8 : 1)) }
+  const all = his ? HIS : HERS, hair: HumanHair = lead ? { style: 'longo', color: '#d9dbe0' } : pick(b.child ? all.filter(h => h.style === 'lado' || h.style === 'topete' || h.style === 'virado') : all)
+  const trim: HumanTrim = lead ? { ear: true, moustache: '#e8eaee', old: true } : b.child ? { ear: his } : pick(his ? HIS_FACE : HER_FACE)
+  // (a white dinner jacket goes with black trousers)
+  const legs: HumanLegs = his ? { type: b.child ? 'shorts' : 'full', color: cut.color === '#f0e8d8' ? BLACK : cut.color, shoes: '#15151a' } : { type: 'bare', shoes: cut.cut?.accent ?? cut.color }
+  const cloth = zombie ? rot(cut.color) : cut.color
+  // (what the hair hides, and what the mouth of a zombie leaves no room for)
+  const { lips, beard, ...worn } = trim
   return {
-    ...base, top: zombie ? zTop(top) : top, hair: zombie ? zHair(hair) : hair, legs: zombie ? zLegs(legs) : legs,
-    // his sleeves to the wrist; her long gloves are the sleeve
-    sleeve: 1, sleeveColor: his ? (zombie ? rot(cut.color) : cut.color) : zombie ? rot(WHITE) : WHITE,
+    ...base, top: zombie ? zTop(top) : top, hair: zombie ? zHair(hair) : hair, legs: zombie ? zLegs(legs) : legs, trim: zombie ? worn : { ...worn, ...(lips ? { lips } : {}), ...(beard ? { beard } : {}) },
+    // his sleeves to the wrist, the shirt's cuff showing; her arms bare, with gloves over the elbow
+    ...(his ? { sleeve: 1, sleeveColor: cloth, cuff: zombie ? '#c9c5b0' : WHITE } : { sleeve: 0, glove: { color: zombie ? '#c9c7b4' : WHITE, from: b.child ? 0.8 : 0.42 } }),
   }
 }
 const keyOf = (b: HordeBody) => `${b.look}${b.child ? 'c' : ''}${b.wear ?? ''}`

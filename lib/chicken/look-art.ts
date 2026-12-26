@@ -7,7 +7,7 @@ import { BEAST_BREEDS, BEAST_VIEW, variantClass } from './beast-art'
 import { HEN_BREEDS } from './hen-breeds'
 import { msg } from '../i18n'
 import { armMarkup, type ArmsSpec } from './arm-rig'
-import { HUMAN_BREEDS, HUMAN_EXTRA_PARTS, humanFigure, humanHead, humanSpec, type HumanPart } from './humanoid'
+import { HUMAN_BREEDS, HUMAN_EXTRA_PARTS, HUMAN_TRADES, humanFigure, humanHead, humanSpec, type HumanPart } from './humanoid'
 export type LegColors = { drum: string; shank: string }
 // One variant of a part. Extra fields per slot: face.lid (eyelid color), wing.back (far wing color), beak.mouth (the mouth point),
 // tail.swing (how much the tail follows the body), legs.front/back (leg stroke colors), wing.backPath (the far wing's
@@ -98,16 +98,18 @@ export const LOOK_ART = (() => {
   ];
   // the other chickens (hen-breeds.ts), Pig and Ken (beast-art.ts) are breeds too: every part of theirs joins the catalog under the breed's id
   // (and the people, humanoid.ts: only the parts a person has)
-  [...HEN_BREEDS, ...BEAST_BREEDS, ...HUMAN_BREEDS].forEach(b => { (Object.keys(b.parts) as ChickenSlot[]).forEach(sl => { art[sl][b.id] = (b.parts as Record<ChickenSlot, ChickenArtVariant>)[sl]; }); });
+  [...HEN_BREEDS, ...BEAST_BREEDS, ...HUMAN_BREEDS, ...HUMAN_TRADES].forEach(b => { (Object.keys(b.parts) as ChickenSlot[]).forEach(sl => { art[sl][b.id] = (b.parts as Record<ChickenSlot, ChickenArtVariant>)[sl]; }); });
   // the people's parts that are no breed's (more hair, clothes, sleeves and legs)
   HUMAN_EXTRA_PARTS.forEach(p => { art[p.slot][p.id] = p.variant; });
-  const BREEDS: { id: string; label: string; cat: string; klass: string }[] = [
+  // npc: only for the NPCs, never a player's
+  const BREEDS: { id: string; label: string; cat: string; klass: string; npc?: true }[] = [
     { id: 'caipira', label: msg('Chi Caipira'), cat: 'galinhas', klass: 'galinha' },
     { id: 'angola', label: msg("Chi D'Angola"), cat: 'galinhas', klass: 'galinha' },
     { id: 'onagadori', label: msg('Onagadori'), cat: 'galos', klass: 'galinha' },
     ...HEN_BREEDS.map(b => ({ id: b.id, label: b.label, cat: b.cat, klass: 'galinha' })),
     ...BEAST_BREEDS.map(b => ({ id: b.id, get label() { return b.label }, cat: b.cat, klass: b.klass })),
-    ...HUMAN_BREEDS.map(b => ({ id: b.id, label: b.label, cat: b.cat, klass: b.klass }))
+    ...HUMAN_BREEDS.map(b => ({ id: b.id, label: b.label, cat: b.cat, klass: b.klass })),
+    ...HUMAN_TRADES.map(({ id, label, cat, klass, npc }) => ({ id, label, cat, klass, npc }))
   ];
   const breedLook = (id: string, keep?: ChickenLook): ChickenLook => { const l = accessoriesOf(keep ?? {}) as ChickenLook; SLOTS.forEach(s => { l[s.id] = art[s.id][id] ? id : Object.keys(art[s.id])[0]; }); return l; };
 
