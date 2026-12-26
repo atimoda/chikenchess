@@ -94,6 +94,10 @@ const RECENT = [
         'Os aliens chamados pelo botão Aliens agora atiram: 2 notas a cada 4 batidas, também nos Pátios que já existem. Para mudar ou desligar, use Notas por compasso no Editar do botão.',
         'Hordas com a Altura muito grande também alcançam os players com as suas notas.',
       ] },
+      { title: 'Pátio · Espaço abaixo do chão', items: [
+        'Em computador e tablet, o chão fica 30 px mais alto na tela, com mais espaço entre os bonecos e os itens do inventário. No celular nada muda.',
+        'Cada Pátio pode ter o seu espaço: quem edita o Pátio ajusta em Configurações do Pátio → Espaço abaixo do chão (o padrão passou de 100 para 130 px).',
+      ] },
     ],
   },
 ]

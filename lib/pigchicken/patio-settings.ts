@@ -62,8 +62,9 @@ export type PatioSettings = { pvp?: true; noteLoad?: number; noteAttack?: number
 // guard (the online positions, lib/pigchicken/net-world.ts LIMIT and server/src/protocol.mjs WORLD, reach a little past it)
 export const PATIO_SCREENS = { min: 1, sliderMax: 20, max: 100, step: 1 } as const
 export const PATIO_HEIGHT = { min: 400, sliderMax: 20000, step: 10, default: WORLD_GROUND_Y - WORLD_TOP } as const
-// the ground below the floor on desktop and tablet (a phone held upright keeps the touch controls' room instead)
-export const PATIO_GROUND = { min: 30, max: 400, step: 10, default: 100 } as const
+// the ground below the floor on desktop and tablet (a phone held upright keeps the touch controls' room instead).
+// phone: what the default is worth on a phone lying down (a screen lower than phoneH), short of height as it is
+export const PATIO_GROUND = { min: 30, max: 400, step: 10, default: 130, phone: 100, phoneH: 500 } as const
 // the camera's zoom (1 = 100%): floor and ceil bound the slider; min and max are a Pátio's range by default
 export type PatioZoom = { min: number; max: number }
 export const PATIO_ZOOM = { floor: 0.1, ceil: 8, min: 0.5, max: 2.5 } as const
@@ -188,6 +189,11 @@ export const patioScreens = (settings: PatioSettings | undefined, fallback: numb
 export const patioHeight = (settings: PatioSettings | undefined) => settings?.height ?? PATIO_HEIGHT.default
 // px of ground below the floor at the foot of the screen (Configurações do Pátio → Espaço abaixo do chão)
 export const patioGround = (settings: PatioSettings | undefined) => settings?.ground ?? PATIO_GROUND.default
+// the same as this screen shows it: a phone lying down keeps PATIO_GROUND.phone while the Pátio is at the default
+export const patioGroundOnScreen = (settings: PatioSettings | undefined, low: boolean) => {
+  const ground = patioGround(settings)
+  return low && ground === PATIO_GROUND.default ? PATIO_GROUND.phone : ground
+}
 // world y of the ceiling (negative is above y = 0)
 export const patioWorldTop = (settings: PatioSettings | undefined) => WORLD_GROUND_Y - patioHeight(settings)
 // how many items each player may carry in this Pátio (a Pátio saved before it had the setting: all of them)

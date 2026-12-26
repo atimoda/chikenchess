@@ -71,8 +71,12 @@ test('vertical camera stays framed when the whole Pátio fits and supports uncap
   // no upper limit on height: tall vertical maps keep their saved height
   assert.deepEqual(settings.normalizePatioSettings({ height: 25000 }), { height: 25000 })
   assert.equal(settings.normalizePatioSettings({}), undefined)
-  // the ground below the floor (room for the inventory bar): 100 px unless the Pátio says otherwise
-  assert.equal(settings.patioGround(undefined), 100)
+  // the ground below the floor (room for the inventory bar): 130 px unless the Pátio says otherwise
+  assert.equal(settings.patioGround(undefined), 130)
+  // a phone lying down keeps 100 at the default, and takes any other value as it is
+  assert.equal(settings.patioGroundOnScreen(undefined, false), 130)
+  assert.equal(settings.patioGroundOnScreen({ ground: 130 }, true), 100)
+  assert.equal(settings.patioGroundOnScreen({ ground: 160 }, true), 160)
   assert.equal(settings.patioGround({ ground: 160 }), 160)
   assert.deepEqual(settings.normalizePatioSettings({ ground: 5 }), { ground: 30 })
   assert.deepEqual(settings.normalizePatioSettings({ ground: 9999 }), { ground: 400 })
