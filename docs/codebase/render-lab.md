@@ -24,6 +24,7 @@ Página única que desenha as mesmas situações do Pátio com as duas tecnologi
 - **Hoje, ajustado:** o mesmo, sem dois desperdícios: o clarão do golpe sem `ctx.filter` (`light` em `drawZombie`; é o desenho 2D de reserva do jogo, e "Como é hoje" mantém o filtro antigo para comparação) e a rua esticada enquanto o zoom se move, em vez de repintada a cada passo. Só aparece nas cenas em que muda algo.
 - **Jogo agora:** o próprio `drawWorld` do jogo (`world.ts`), com o WebGL colado no canvas 2D.
 - **Bonecos (`dolls.ts`):** os bonecos do jogo andando sozinhos. "Como é hoje" mostra o SVG; "WebGL" usa o mesmo pintor do jogo.
+- **WebGL por camada (só na chuva):** cada plano continua no seu canvas, entre as camadas do cenário, e recebe a chuva desenhada em WebGL (`gl/weather.ts`). É como ela entraria no jogo hoje; o jogo ainda usa o 2D, à espera desta medição.
 - **WebGL:** um canvas só, com as mesmas imagens, poses e cores (`gl/batch.ts` e `gl/figures.ts`). A rua vira imagens pintadas uma vez a partir do mesmo HTML (`street.tsx`).
 
 A simulação (`scenes.ts`) tem sorteio fixo e é a mesma nos dois lados.

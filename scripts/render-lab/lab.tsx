@@ -8,8 +8,8 @@ import { Stage, type Limit, type Sample, type Tech } from "./stage"
 import { Street } from "./street"
 
 type Row = { scene: SceneId; load: number; at: Partial<Record<Tech, Sample>>; limit: Partial<Record<Tech, Limit>> }
-const TECHS: { id: Tech; name: string; short: string }[] = [{ id: "today", name: "Como é hoje", short: "hoje" }, { id: "tuned", name: "Hoje, ajustado", short: "ajustado" }, { id: "game", name: "Jogo agora", short: "jogo" }, { id: "webgl", name: "WebGL", short: "WebGL" }]
-const techsOf = (id: SceneId) => TECHS.filter(t => (t.id !== "tuned" || sceneDef(id).tuned) && (t.id !== "game" || !["rain", "street", "zoom", "dolls"].includes(id)))
+const TECHS: { id: Tech; name: string; short: string }[] = [{ id: "today", name: "Como é hoje", short: "hoje" }, { id: "tuned", name: "Hoje, ajustado", short: "ajustado" }, { id: "game", name: "Jogo agora", short: "jogo" }, { id: "planes", name: "WebGL por camada", short: "por camada" }, { id: "webgl", name: "WebGL", short: "WebGL" }]
+const techsOf = (id: SceneId) => TECHS.filter(t => (t.id !== "planes" || id === "rain") && (t.id !== "tuned" || sceneDef(id).tuned) && (t.id !== "game" || !["rain", "street", "zoom", "dolls"].includes(id)))
 const n1 = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 const limitText = (l?: Limit) => l ? l.load ? `${l.more ? "mais de " : ""}${l.load.toLocaleString("pt-BR")}` : "não segura 60" : ""
 
@@ -52,7 +52,7 @@ function Lab() {
     halt.current = false; setRows(null)
     let first = true
     for (const id of list) {
-      const d = sceneDef(id), n = list.length === 1 && d.load ? load : d.load?.start ?? 0, row: Row = { scene: id, load: n, at: {}, limit: {} }, got: Record<Tech, Sample[]> = { today: [], tuned: [], game: [], webgl: [] }, techs = techsOf(id)
+      const d = sceneDef(id), n = list.length === 1 && d.load ? load : d.load?.start ?? 0, row: Row = { scene: id, load: n, at: {}, limit: {} }, got: Record<Tech, Sample[]> = { today: [], tuned: [], game: [], planes: [], webgl: [] }, techs = techsOf(id)
       const where = `${d.name} (${out.length + 1} de ${list.length})`
       // there and back: what the machine heats up along the way falls on both
       for (const { id: t } of [...techs, ...[...techs].reverse()]) {

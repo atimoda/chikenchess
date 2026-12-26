@@ -1,8 +1,9 @@
 // The lab's loop: one scene, one technology at a time, and how long each frame took.
-import { useGl } from "@/components/pigchicken/draw/gl/layer"
+import { glLayer, useGl } from "@/components/pigchicken/draw/gl/layer"
 import { drawAlien, drawPerson, drawRemains, drawZombie } from "@/components/pigchicken/draw/creatures"
 import { drawFeathers, drawSpray, drawStains } from "@/components/pigchicken/draw/enemy-effects"
-import { DROP, drawDrops } from "@/components/pigchicken/draw/weather"
+import { glDrops } from "@/components/pigchicken/draw/gl/weather"
+import { drawDrops } from "@/components/pigchicken/draw/weather"
 import { rgb, GlStage } from "@/components/pigchicken/draw/gl/batch"
 import { glAlien, glFloor, glFlying, glPerson, glZombie } from "@/components/pigchicken/draw/gl/figures"
 import type { Place } from "@/components/pigchicken/draw/gl/layer"
@@ -12,8 +13,9 @@ import { Dolls } from "./dolls"
 import { glStreet, moveStreet, streetSlabs, type Slab } from "./street"
 
 /** tuned: today's technology without the two wastes found in it (the flash's filter; the street painted again as the zoom moves);
-    game: the game as it is now, with WebGL laid on its canvas; webgl: everything on one WebGL canvas. */
-export type Tech = "today" | "tuned" | "game" | "webgl"
+    game: the game as it is now, with WebGL laid on its canvas; planes: the rain in WebGL, laid on the canvas of each
+    plane; webgl: everything on one WebGL canvas. */
+export type Tech = "today" | "tuned" | "game" | "planes" | "webgl"
 /** fps: frames a second; slow: the slowest 5% of the frames (ms); sim, draw: ms of script a frame, working out and drawing. */
 export type Sample = { fps: number; slow: number; sim: number; draw: number }
 export type Limit = { load: number; more: boolean }
@@ -120,7 +122,10 @@ export class Stage {
     if (!this.street.hidden) moveStreet(sim.cam.x, H, sim.cam.zoom, tuned)
     if (sim.rain) this.rains.forEach((c, plane) => {
       const px = plane < 3 ? 0.6 : 1, ctx = fit(c, W, H, px), { size, vx, vy } = rainSpeed(plane)
-      drawDrops(ctx, "water", sim.drops[plane], sim.drops[plane].length, size, 1, vx, vy)
+      if (this.tech === "planes") useGl("always")
+      const layer = this.tech === "planes" ? glLayer(ctx) : null
+      if (layer) { glDrops(layer.open(), layer.at, "water", sim.drops[plane], sim.drops[plane].length, size, 1, vx, vy); layer.paint() }
+      else drawDrops(ctx, "water", sim.drops[plane], sim.drops[plane].length, size, 1, vx, vy)
       ctx.globalAlpha = 1
     })
     if (this.front.hidden) return
@@ -149,8 +154,8 @@ export class Stage {
     gl.end()
   }
   private glRain(gl: GlStage, plane: number) {
-    const { size, vx, vy } = rainSpeed(plane), v = Math.hypot(vx, vy), ux = vx / v, uy = vy / v, c = rgb(DROP.water.color), alpha = DROP.water.alpha * (0.45 + 0.55 * size), w = 0.7 + 1.2 * size
-    for (const o of this.sim.drops[plane]) { const len = (7 + 30 * size) * (0.6 + 0.7 * o.z), dx = ux * len, dy = uy * len; gl.stroke(o.x, o.y, o.x - dx / 2, o.y - dy / 2, o.x - dx, o.y - dy, w, c, alpha) }
+    const { size, vx, vy } = rainSpeed(plane), list = this.sim.drops[plane]
+    glDrops(gl, { x: 0, y: 0, z: 1 }, "water", list, list.length, size, 1, vx, vy)
   }
 
   /** What `seconds` of the scene on the screen take, after `warm` s that do not count. Null: stopped. */

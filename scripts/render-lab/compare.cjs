@@ -1,5 +1,5 @@
 // Whether both technologies show the same picture: the same instant of each scene, side by side, and how far apart their
-// pixels are. node scripts/render-lab/compare.cjs <page.html> <folder> [scene,scene] [webgl|tuned|game]
+// pixels are. node scripts/render-lab/compare.cjs <page.html> <folder> [scene,scene] [webgl|tuned|game|planes]
 /* global require, process, console, window, document */
 const { chromium } = require("playwright"), path = require("node:path")
 ;(async () => {
