@@ -82,6 +82,7 @@ const KEPT = ["font", "textAlign", "textBaseline", "lineCap", "lineJoin", "lineW
 const IDLE = 300
 /** WebGL shown on the page this frame: its canvas is taken, and other layers draw in 2D */
 let taken: DirectView | null = null
+const take = (view: DirectView) => { taken = view }
 
 /** A view whose WebGL can show with no copy. A frame: `start`, the drawing (glLayer's `direct`), `end`. */
 export class DirectView {
@@ -110,7 +111,7 @@ export class DirectView {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, width, height)
     this.raise(ctx)
     for (const k of KEPT) (ctx as unknown as Record<string, unknown>)[k] = base[k]
-    taken = this
+    take(this)
     return this.over = ctx
   }
   end() {
