@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.40.0',
     date: '25/12/2026',
-    title: 'Dortmund e Paris, os primeiros playgrounds de campanha',
+    title: 'Dortmund e Paris, os primeiros playgrounds de campanha, headshot, Visão Matrix com as pílulas, atalhos de edição e ajustes no Pátio',
     groups: [
       { title: 'Campanha · Playgrounds', items: [
         'Novo playground de Paris 1913, Duelo em Paris: um parque ao amanhecer com a torre ao fundo, espadas de esgrima, uma pista de duelo e um mestre de armas que ensina os golpes. O botão ZUMBIS chama adversários para quem veio sozinho.',
@@ -97,6 +97,10 @@ const RECENT = [
       { title: 'Pátio · Espaço abaixo do chão', items: [
         'Em computador e tablet, o chão fica 30 px mais alto na tela, com mais espaço entre os bonecos e os itens do inventário. No celular nada muda.',
         'Cada Pátio pode ter o seu espaço: quem edita o Pátio ajusta em Configurações do Pátio → Espaço abaixo do chão (o padrão passou de 100 para 130 px).',
+      ] },
+      { title: 'Pátio · Visão Matrix', items: [
+        'Nova Visão Matrix: o Pátio inteiro passa a ser visto como código verde neon caindo, como o Neo enxerga a Matrix. Galinhas, bichos e itens ficam como o código mais claro, o céu e o cenário escurecem, e a interface (cabeçalho, inventários, controles) continua normal. Entra e sai esmaecendo.',
+        'Novas Pílulas no grupo Efeitos do Modo editor: tocar na pílula vermelha liga a Visão Matrix pela Duração escolhida (ou sem fim), tocar na azul desliga. A pílula some ao ser pega e volta depois do tempo de Volta depois de (ou não volta). Cada navegador tem a sua visão e as suas pílulas.',
       ] },
     ],
   },

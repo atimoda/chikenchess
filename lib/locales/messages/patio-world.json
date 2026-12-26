@@ -1472,5 +1472,14 @@
  "Casa de música": {"pt":"Casa de música","en":"Music shop","es":"Casa de música","zh":"乐器店","hi":"संगीत की दुकान","ja":"楽器店","ru":"Музыкальный магазин","fr":"Magasin de musique"},
  "Floricultura": {"pt":"Floricultura","en":"Flower shop","es":"Floristería","zh":"花店","hi":"फूलों की दुकान","ja":"花屋","ru":"Цветочный магазин","fr":"Fleuriste"},
  "Plátano no inverno": {"pt":"Plátano no inverno","en":"Plane tree in winter","es":"Plátano en invierno","zh":"冬季悬铃木","hi":"सर्दियों का चिनार","ja":"冬のプラタナス","ru":"Платан зимой","fr":"Platane en hiver"},
- "Sem folhas": {"pt":"Sem folhas","en":"Leafless","es":"Sin hojas","zh":"无叶","hi":"बिना पत्तियों के","ja":"葉なし","ru":"Без листьев","fr":"Sans feuilles"}
+ "Sem folhas": {"pt":"Sem folhas","en":"Leafless","es":"Sin hojas","zh":"无叶","hi":"बिना पत्तियों के","ja":"葉なし","ru":"Без листьев","fr":"Sans feuilles"},
+ "Vermelha: liga a Visão Matrix": {"pt":"Vermelha: liga a Visão Matrix","en":"Red: turns Matrix Vision on","es":"Roja: activa la Visión Matrix","zh":"红色：开启矩阵视觉","hi":"लाल: मैट्रिक्स दृष्टि चालू करती है","ja":"赤：マトリックス・ビジョンをオン","ru":"Красная: включает Матрица-зрение","fr":"Rouge : active la Vision Matrix"},
+ "Azul: desliga a Visão Matrix": {"pt":"Azul: desliga a Visão Matrix","en":"Blue: turns Matrix Vision off","es":"Azul: desactiva la Visión Matrix","zh":"蓝色：关闭矩阵视觉","hi":"नीली: मैट्रिक्स दृष्टि बंद करती है","ja":"青：マトリックス・ビジョンをオフ","ru":"Синяя: выключает Матрица-зрение","fr":"Bleue : désactive la Vision Matrix"},
+ "Sem fim": {"pt":"Sem fim","en":"No end","es":"Sin fin","zh":"无限","hi":"अनंत","ja":"終わりなし","ru":"Без конца","fr":"Sans fin"},
+ "Sem fim: a visão só some com uma pílula azul ou outro evento.": {"pt":"Sem fim: a visão só some com uma pílula azul ou outro evento.","en":"No end: the vision only goes away with a blue pill or another event.","es":"Sin fin: la visión solo desaparece con una píldora azul u otro evento.","zh":"无限：只有蓝色药丸或其他事件才能关闭视觉。","hi":"अनंत: दृष्टि केवल नीली गोली या किसी और घटना से जाती है।","ja":"終わりなし：青いピルか別のイベントでのみ消えます。","ru":"Без конца: зрение пропадёт только от синей таблетки или другого события.","fr":"Sans fin : la vision ne disparaît qu’avec une pilule bleue ou un autre événement."},
+ "Volta depois de": {"pt":"Volta depois de","en":"Comes back after","es":"Vuelve después de","zh":"重新出现时间","hi":"इतने बाद लौटती है","ja":"再出現まで","ru":"Возвращается через","fr":"Revient après"},
+ "Não volta": {"pt":"Não volta","en":"Does not come back","es":"No vuelve","zh":"不再出现","hi":"वापस नहीं आती","ja":"戻らない","ru":"Не возвращается","fr":"Ne revient pas"},
+ "Pílula vermelha": {"pt":"Pílula vermelha","en":"Red pill","es":"Píldora roja","zh":"红色药丸","hi":"लाल गोली","ja":"赤いピル","ru":"Красная таблетка","fr":"Pilule rouge"},
+ "Pílula azul": {"pt":"Pílula azul","en":"Blue pill","es":"Píldora azul","zh":"蓝色药丸","hi":"नीली गोली","ja":"青いピル","ru":"Синяя таблетка","fr":"Pilule bleue"},
+ "Pílula da Visão Matrix": {"pt":"Pílula da Visão Matrix","en":"Matrix Vision pill","es":"Píldora de la Visión Matrix","zh":"矩阵视觉药丸","hi":"मैट्रिक्स दृष्टि की गोली","ja":"マトリックス・ビジョンのピル","ru":"Таблетка Матрица-зрения","fr":"Pilule de la Vision Matrix"}
 }

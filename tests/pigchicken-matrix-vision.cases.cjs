@@ -54,3 +54,41 @@ test('a timed hold lasts at most an hour',()=>{
   const s=M.matrixOn(M.emptyMatrix(),'a',0,1e9)
   assert.equal(M.matrixLeft(s,0),M.MATRIX_MAX_SECONDS*1000)
 })
+
+const P=loadTs('lib/pigchicken/matrix-pill.ts')
+const L=loadTs('lib/pigchicken/layout.ts')
+
+test('Pílulas: saved values are cleaned; a red one by default',()=>{
+  assert.deepEqual(P.normalizeMatrixPill({}),{color:'red',seconds:30,respawn:20})
+  assert.deepEqual(P.normalizeMatrixPill({color:'blue',seconds:9999,respawn:-4}),{color:'blue',seconds:600,respawn:0})
+  const el=L.normalizeElement({kind:'matrixpill',params:{matrixPill:{color:'blue',seconds:12,respawn:7}}})
+  assert.deepEqual(el.params.matrixPill,{color:'blue',seconds:10,respawn:5})
+  assert.equal(L.createElement('matrixpill',0,0).params.matrixPill.color,'red')
+})
+
+test('Pílulas: a chicken that touches one takes it; it comes back after its seconds (0: never)',()=>{
+  const pill={id:'a',x:100,y:100,w:70,h:70,params:P.defaultMatrixPill('red')}
+  const near={x:135,y:170,scale:.5}, far={x:600,y:170,scale:.5}
+  assert.equal(P.touchesPill(pill,near),true)
+  assert.equal(P.touchesPill(pill,far),false)
+  const taken=new Map()
+  assert.deepEqual(P.pillsTaken([pill],taken,[far,near],0).map(p=>p.id),['a'])
+  taken.set('a',P.pillBack(pill.params,0))
+  assert.equal(P.pillsTaken([pill],taken,[near],19999).length,0)
+  assert.equal(P.pillsTaken([pill],taken,[near],20000).length,1)
+  taken.set('a',P.pillBack({...pill.params,respawn:0},0))
+  assert.equal(P.pillOut(taken,'a',1e12),false)
+})
+
+test('Pílulas: the red one turns the vision on for its seconds (0: no end), the blue one turns every hold off',()=>{
+  const red={id:'r',x:0,y:0,w:70,h:70,params:{color:'red',seconds:0,respawn:20}}
+  const blue={id:'b',x:1000,y:0,w:70,h:70,params:{color:'blue',seconds:30,respawn:20}}
+  P.setMatrixPills([red,blue])
+  P.stepMatrixPills([{x:35,y:60,scale:.5}],0)
+  assert.equal(M.matrixVision.active(),true)
+  assert.equal(M.matrixVision.left(),null)
+  M.matrixVision.on('outro',60)
+  P.stepMatrixPills([{x:1035,y:60,scale:.5}],10)
+  assert.equal(M.matrixVision.active(),false)
+  P.resetMatrixPills()
+})
