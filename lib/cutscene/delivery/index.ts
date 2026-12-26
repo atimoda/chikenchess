@@ -1,5 +1,5 @@
 // "A entrega": how Pig, Chi and Ken lost what they had, and how Chi got to Dortmund armed. Nine scenes with no words: the
-// house of the "Chicken's Delivery" in the rain, the ride, the sign of the city, the street and its public, the doorbell,
+// house of the hen rental in the rain, the ride, the sign of the city, the street and its public, the doorbell,
 // the pistol, the eyes at the glass, Ken at the wheel, and the street where the phase begins. When things happen is in
 // ./beats.ts, for the picture, the sound (scripts/cutscene-sound/delivery.ts) and the tests alike.
 import { sceneStart, type Cutscene, type Scene } from '../timeline'

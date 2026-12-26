@@ -24,7 +24,7 @@ const RECENT = [
         'Nova cidade: Dortmund 1966, com uma valsa vienense original para orquestra inteira. Os violinos cantam o tema, os violoncelos têm um trio só deles e os metais fecham a noite.',
       ] },
       { title: 'Campanha · Cutscenes', items: [
-        'Primeira cutscene da campanha, “A entrega”: numa noite de chuva, a casa do Chicken’s Delivery aluga suas galinhas, e a última entrega vai para Dortmund. Pig, Chi e Ken, sem nenhuma palavra.',
+        'Primeira cutscene da campanha, “A entrega”: numa noite de chuva, a casa do Disque-Frango aluga suas galinhas, e a última entrega vai para Dortmund. Pig, Chi e Ken, sem nenhuma palavra. O nome no letreiro de neon muda com o idioma do jogo.',
         'Trilha própria: a valsa de Dortmund tocada pela orquestra do começo ao fim, com chuva, trator, passos, vozes e tudo o mais que se mexe.',
         'O último quadro da história vira o jogo, sem tela preta, e os pintinhos que nascem nela ficam com você na fase.',
         'Ela passa toda vez que a fase começa. Dá para pausar (Backspace, X do controle ou o botão), pular e pôr em tela cheia a qualquer momento.',

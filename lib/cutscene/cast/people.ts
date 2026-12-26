@@ -11,7 +11,7 @@ import { stand, type Placing } from './rig'
 
 const RAD = Math.PI / 180
 export type Act = Placing & { pose: HumanPose; face?: HumanFace }
-/** The owner of Chicken's Delivery: straw hat, green shirt, red neckerchief. */
+/** The owner of the hen rental: straw hat, green shirt, red neckerchief. */
 export const OWNER: HumanSpec = {
   skel: 'adult', skin: '#f0bd92', ink: '#2b1a14', zombieFace: false, zombiePose: false, tornSleeve: false, limpHands: false,
   hair: { style: 'chapeu', color: '#8a5a34', cap: '#e3c26b', tie: '#b3271b' }, top: { color: '#3f7a52', hem: 12, wt: 44, wb: 54, band: '#5a3a22' }, sleeve: 1, sleeveColor: '#3f7a52', legs: { type: 'full', color: '#44567a', shoes: '#3a2a1e' },

@@ -1,4 +1,4 @@
-// 1. Three envies in one go along the front of Chicken's Delivery: Pig watches the corn go to Chi, Chi watches Ken run
+// 1. Three envies in one go along the front of the hen rental: Pig watches the corn go to Chi, Chi watches Ken run
 // free in the rain, Ken watches Pig sleep in the warm. Then the whole house, and the telephone rings.
 import { chanceAt, clamp01, keys, lerp, linear, ramp, smooth, type Ctx } from '../../timeline'
 import { acting, blinks } from '../../cast/rig'

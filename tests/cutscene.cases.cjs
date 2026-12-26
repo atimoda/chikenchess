@@ -70,3 +70,16 @@ test('the desk puts a sound at its second, on its side, and makes room for it', 
   assert.equal(left.findIndex(v => v !== 0) - at <= 1, true); near(left[at + 100], .5 * Math.SQRT2, 1e-5); near(right[at + 100], 0, 1e-6)
   const [music] = parts.get('music'); near(music[RATE * .4], .5, 1e-4); near(music[Math.round(RATE * 1.1)], .05, 1e-3)
 })
+
+test('the hen rental has a name in every language, with every letter drawn, that fits between the hen and the clock', () => {
+  const { LOCALE_IDS } = loadTs('lib/i18n.ts'), { NAMES } = loadTs('lib/cutscene/delivery/names.ts'), { neonName } = loadTs('lib/cutscene/delivery/lettering.ts')
+  assert.deepEqual(Object.keys(NAMES).sort(), [...LOCALE_IDS].sort())
+  assert.equal(NAMES.pt.words.flat().join(''), 'Disque-Frango')
+  assert.equal(NAMES.en.words.flat().join(''), 'Rent-a-Cluck')
+  for (const locale of LOCALE_IDS) {
+    for (const letter of NAMES[locale].words.flat()) assert.ok(NAMES[locale].letters[letter], `${locale}: ${letter}`)
+    const name = neonName(locale, 506, 1328, -584)
+    assert.ok(name.x >= 505.9 && name.x + name.wide <= 1328.1, `${locale} fits`)
+    assert.ok(name.scale >= 1, `${locale} is big enough to read`)
+  }
+})

@@ -1,11 +1,12 @@
-// Chicken's Delivery: the half-timbered farmhouse where hens are rented by the hour. Its front has three openings that
+// The hen rental (its name is in `names.ts`, by language): the half-timbered farmhouse where hens are rented by the hour. Its front has three openings that
 // the camera goes along (the stable, the coop behind its mesh, the warm room), the neon with its name over them, and the
 // yard before it. Units: Chi is 222 tall; the ground is y = 0 at the foot of the wall.
 import { chanceAt, lerp, type Ctx } from '../timeline'
 import { drawing, paint, under, type Point, type Tone } from '../drawing'
 import { across, down, glow, lay, line, pick, poly, rect, shade, sheet, type Box, type Sheet } from '../stagecraft'
 import { henBadge } from '../cast/people'
-import { clockInNeon, henInNeon, nameInNeon } from './lettering'
+import { getLocale } from '@/lib/i18n'
+import { clockInNeon, henInNeon, nameInNeon, neonName } from './lettering'
 
 export const STABLE: Box = [110, -440, 450, 396], COOP: Box = [690, -440, 400, 380], ROOM: Box = [1240, -430, 320, 270]
 /** The sign over the openings; the bell of the telephone, outside so that it is heard in the yard. */
@@ -121,9 +122,8 @@ function signBoard(g: Ctx) {
   g.strokeStyle = '#a8872f'; g.lineWidth = 5; g.beginPath(); g.roundRect(x + 6, y + 6, w - 12, h - 12, 10); g.stroke(); g.strokeStyle = 'rgba(255,240,190,.35)'; g.lineWidth = 1.4; g.beginPath(); g.roundRect(x + 11, y + 11, w - 22, h - 22, 7); g.stroke()
   for (const bx of [x + 60, x + w / 2, x + w - 60]) { rect(g, '#39404f', bx - 6, y - 16, 12, 22, 3); g.fillStyle = '#c9a04a'; for (const by of [y + 14, y + h - 14]) { g.beginPath(); g.arc(bx, by, 3.4, 0, 7); g.fill() } }
 }
-/** Where each thing sits on the sign. */
-const NAME = { x: 506, y: -553, s: 1.25 }, HEN_AT: Point = [422, -576], CLOCK_AT: Point = [1396, -584]
-const written = (g: Ctx, on: readonly [first?: number, second?: number]) => { g.save(); g.translate(NAME.x, NAME.y); g.scale(NAME.s, NAME.s); nameInNeon(g, on); g.restore() }
+/** Where each thing sits on the sign: the name goes between the hen and the clock. */
+const HEN_AT: Point = [422, -576], CLOCK_AT: Point = [1396, -584], NAME = { left: 506, right: 1328, y: -584 }
 /** How much of each tube is on at `t` when the neon is lit at `at`: a couple of tries, then steady, with a nervous one. */
 export const flicker = (t: number, at: number, seed = 0) => {
   const d = t - at
@@ -140,7 +140,7 @@ export function neonSign(g: Ctx, art: House, t: number, lit: { first: number; se
   g.save(); g.translate(HEN_AT[0], HEN_AT[1]); g.scale(1.06, 1.06); henInNeon(g, t, lit.hen); g.restore()
   g.save(); g.translate(CLOCK_AT[0], CLOCK_AT[1]); clockInNeon(g, t, lit.clock); g.restore()
   // what it throws on the wall
-  glow(g, 700, -585, 620, '#ffb43a', .3 * lit.first, .52); glow(g, 1150, -585, 480, '#ff4a34', .3 * lit.second, .6); glow(g, HEN_AT[0], HEN_AT[1], 260, '#ffd890', .2 * lit.hen); glow(g, CLOCK_AT[0], CLOCK_AT[1], 260, '#3fd0c8', .26 * lit.clock)
+  glow(g, art.name.middles[0], -585, 620, '#ffb43a', .3 * lit.first, .52); glow(g, art.name.middles[1], -585, 480, '#ff4a34', .3 * lit.second, .6); glow(g, HEN_AT[0], HEN_AT[1], 260, '#ffd890', .2 * lit.hen); glow(g, CLOCK_AT[0], CLOCK_AT[1], 260, '#3fd0c8', .26 * lit.clock)
 }
 /** The two gongs of the telephone's bell; `ring`: how hard they shake (0 to 1). */
 export function phoneBell(g: Ctx, t: number, ring: number) {
@@ -271,12 +271,13 @@ function clutter(g: Ctx) {
 }
 /** The house, painted once. `k`: canvas pixels per stage unit. */
 export function buildHouse(k: number) {
-  const fine = Math.min(1.7, 1.45 * k), neon: Box = [SIGN[0] - 90, SIGN[1] - 90, SIGN[2] + 180, SIGN[3] + 180]
-  return {
+  const fine = Math.min(1.7, 1.45 * k), neon: Box = [SIGN[0] - 90, SIGN[1] - 90, SIGN[2] + 180, SIGN[3] + 180], name = neonName(getLocale(), NAME.left, NAME.right, NAME.y)
+  const sheets = {
     sky: sheet([-1400, -1500, 5200, 1800], .2 * k, sky), woods: sheet([-1300, -640, 4900, 700], .5 * k, woods, 2.4),
-    farFront: sheet([300, -760, 1500, 1000], .5 * k, g => { front(g); for (const [[x, y, w, h], top, low] of [[COOP, '#5a3a24', '#3a2416'], [ROOM, '#d08a48', '#8a4a22']] as const) { g.fillStyle = down(g, y, y + h, top, low); g.fillRect(x, y, w, h) } signBoard(g); written(g, [1, 1]); yard(g) }, 9),
+    farFront: sheet([300, -760, 1500, 1000], .5 * k, g => { front(g); for (const [[x, y, w, h], top, low] of [[COOP, '#5a3a24', '#3a2416'], [ROOM, '#d08a48', '#8a4a22']] as const) { g.fillStyle = down(g, y, y + h, top, low); g.fillRect(x, y, w, h) } signBoard(g); nameInNeon(g, name, [1, 1]); yard(g) }, 9),
     front: sheet([-80, -1100, 1960, 1106], fine, g => { front(g); prices(g) }), stable: sheet([STABLE[0] - 60, STABLE[1] - 30, STABLE[2] + 120, STABLE[3] + 44], 1.7 * k, stable), coop: sheet([COOP[0] - 60, COOP[1] - 30, COOP[2] + 120, COOP[3] + 44], 1.7 * k, coop), room: sheet([ROOM[0] - 60, ROOM[1] - 30, ROOM[2] + 120, ROOM[3] + 60], 1.7 * k, room),
     mesh: sheet(COOP, 2 * k, mesh), panes: sheet([ROOM[0] - 8, ROOM[1] - 8, ROOM[2] + 16, ROOM[3] + 16], 1.7 * k, panes), yard: sheet([-1400, -4, 5200, 420], .55 * k, yard), clutter: sheet([-40, -210, 1760, 240], fine, clutter),
-    board: sheet([SIGN[0] - 130, SIGN[1] - 40, SIGN[2] + 260, SIGN[3] + 110], fine, signBoard), dull: sheet(neon, fine, g => written(g, [0, 0])), first: sheet(neon, fine, g => written(g, [1])), second: sheet(neon, fine, g => written(g, [undefined, 1])),
+    board: sheet([SIGN[0] - 130, SIGN[1] - 40, SIGN[2] + 260, SIGN[3] + 110], fine, signBoard), dull: sheet(neon, fine, g => nameInNeon(g, name, [0, 0])), first: sheet(neon, fine, g => nameInNeon(g, name, [1])), second: sheet(neon, fine, g => nameInNeon(g, name, [undefined, 1])),
   } satisfies Record<string, Sheet>
+  return { ...sheets, name }
 }
