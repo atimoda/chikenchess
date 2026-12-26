@@ -397,6 +397,7 @@
  "ninguém ainda": {"pt":"ninguém ainda","en":"nobody yet","es":"nadie todavía","zh":"暂无","hi":"अभी कोई नहीं","ja":"まだいません","ru":"пока никого","fr":"personne pour l'instant"},
  "Renomear": {"pt":"Renomear","en":"Rename","es":"Renombrar","zh":"重命名","hi":"नाम बदलें","ja":"名前を変更","ru":"Переименовать","fr":"Renommer"},
  "Dar nome": {"pt":"Dar nome","en":"Give a name","es":"Poner nombre","zh":"命名","hi":"नाम दें","ja":"名前を付ける","ru":"Дать имя","fr":"Donner un nom"},
+ "Entrar pela porta": {"pt":"Entrar","en":"Go in","es":"Entrar","zh":"进去","hi":"अंदर जाएँ","ja":"入る","ru":"Войти","fr":"Entrer"},
  "Entrar": {"pt":"Entrar","en":"Log in","es":"Iniciar sesión","zh":"登录","hi":"लॉग इन करें","ja":"ログイン","ru":"Войти","fr":"Se connecter"},
  "Salvar agora": {"pt":"Salvar agora","en":"Save now","es":"Guardar ahora","zh":"立即保存","hi":"अभी सेव करें","ja":"今すぐ保存","ru":"Сохранить сейчас","fr":"Enregistrer maintenant"},
  "Entre para favoritar": {"pt":"Entre para favoritar","en":"Log in to favorite","es":"Inicia sesión para marcar favorito","zh":"登录后才能收藏","hi":"पसंदीदा बनाने के लिए लॉग इन करें","ja":"お気に入りにするにはログインしてください","ru":"Войдите, чтобы добавить в избранное","fr":"Connectez-vous pour mettre en favori"},

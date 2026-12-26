@@ -2468,7 +2468,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           ? sequencerAt(sequencers, { ...at, room, grounded: eng.getMotionState().grounded }, availableSequencer)
           : undefined
         if (id === "p1") sequencerForTouch = !!dev
-        const label = door ? room ? tr("Sair") : tr("Entrar")
+        const label = door ? room ? tr("Sair") : tr("Entrar pela porta")
           : dev ? dev.label?.startsWith("vitrola:") ? tr("Vitrola toca-discos") : tr("Jukebox") : null
         if (label) useHints.push({ player: id, x: at.x - camX, y: at.y + camY, text: `${grabLabel(controls, eng.getDevices()) || tr("Usar")} · ${label}` })
         if (dev?.label && sequencerPresses.has(id)) {
