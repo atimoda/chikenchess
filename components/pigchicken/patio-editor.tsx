@@ -176,12 +176,22 @@ const dragged = (g: Gesture, x: number, y: number) => Math.hypot(x - g.sx, y - g
  *  (`panel`, in place); with it off, the tab opens and closes that panel floating (`open`/`setOpen`). */
 export type PanelShortcut = { key: string; label: string; heading?: string; title: string; icon: LucideIcon; open: boolean; setOpen: (open: boolean) => void; panel: React.ReactNode }
 
+/** The palette's tab on show. `held`: chosen by a shortcut of the Pátio's header with the editing off, so it shows in
+ *  place even so, until Elementos or Itens is chosen. */
+export type EditorTab = { key: string; held?: boolean }
+type SetTab = React.Dispatch<React.SetStateAction<EditorTab>>
+export const ELEMENTS_TAB: EditorTab = { key: "elements" }
+
 /** An element's (or a scene's zone's) panel shown as a tab of its own in the docked palette. */
 type ExtraTab = { key: string; label: string; panel: React.ReactNode; onClose: () => void }
 
-export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, soundLayer, onSoundLayer, onSoundLevel, shortcuts = [], active = true, onActive, palette = true, me, signedIn = false, ghostSession, onGhostSession }: { ghostSession?: boolean; onGhostSession?: StartGhostSession; layout: PatioLayout; palette?: boolean; screens: number; onChange: Change; onClose: () => void; active?: boolean; onActive?: (on: boolean) => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; soundLayer: number; onSoundLayer: () => void; onSoundLevel?: (percent: number) => void
+export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, soundLayer, onSoundLayer, onSoundLevel, shortcuts = [], active = true, onActive, palette = true, tab, onTab, zonesPopup = false, onZonesPopup, me, signedIn = false, ghostSession, onGhostSession }: { ghostSession?: boolean; onGhostSession?: StartGhostSession; layout: PatioLayout; palette?: boolean; screens: number; onChange: Change; onClose: () => void; active?: boolean; onActive?: (on: boolean) => void; onSpawnEnemy?: (kind: 'alien' | 'zombie', x: number, y: number) => void; soundLayer: number; onSoundLayer: () => void; onSoundLevel?: (percent: number) => void
   /** the tabs after Elementos and Zonas, each a header panel (Camadas, Grade de blocos, Configurações do Pátio, Câmera de Mira) */
   shortcuts?: PanelShortcut[]
+  /** the palette's tab on show, kept by the page: the header's shortcuts choose it too */
+  tab: EditorTab; onTab: SetTab
+  /** Zonas in a floating panel of its own (the header's shortcut with the palette closed) */
+  zonesPopup?: boolean; onZonesPopup?: (open: boolean) => void
   // who makes a Pátio new from a portal's Destino (the account, or this browser) and whether it may be saved/named
   me: string; signedIn?: boolean }) {
   const tr = useT()
@@ -712,7 +722,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
         onZone={(el, zone, step) => { if (!el.locked) update({ ...el, params: { ...el.params, zone } }, step) }} onOpenZone={edit}
         onScene={setSceneZone} onSlam={setSceneZone} onOpenScene={s => { select(null); setScenePanel(s) }} />}
       {!inDock && sceneZonePanel}
-      {palette && <Palette active={active} onActive={onActive} onAdd={add} onAddKit={addKit} hidden={!!draft} draggingScenery={!!placement.ghost}
+      {(palette || zonesPopup) && <Palette open={palette} tab={tab} onTab={onTab} zonesPopup={zonesPopup} onZonesPopup={onZonesPopup} active={active} onActive={onActive} onAdd={add} onAddKit={addKit} hidden={!!draft} draggingScenery={!!placement.ghost}
         bindHouse={house => placement.bind(() => randomHouseElement(house.style), () => openDraft({ kind: "house", value: house }))}
         bindTree={tree => placement.bind(() => {
           const next = randomTree(tree.style)
@@ -1907,7 +1917,9 @@ const DOCK_SIDES: { side: DockSide; label: string; Icon: LucideIcon }[] = [
   { side: "right", label: msg("à direita"), Icon: PanelRight },
 ]
 
-function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAddScenery, hidden, draggingScenery, soundLayer, onSoundLayer, onSoundLevel, shortcuts, extraTab, floorBelow, chestAt, onInsert, onClose, undo, redo, canUndo, canRedo }: {
+function Palette({ open, tab: tabState, onTab, zonesPopup, onZonesPopup, active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAddScenery, hidden, draggingScenery, soundLayer, onSoundLayer, onSoundLevel, shortcuts, extraTab, floorBelow, chestAt, onInsert, onClose, undo, redo, canUndo, canRedo }: {
+  /** the Modo editor's own panel is open (else only the Zonas popup is) */
+  open: boolean; tab: EditorTab; onTab: SetTab; zonesPopup: boolean; onZonesPopup?: (open: boolean) => void
   active: boolean; onActive?: (on: boolean) => void
   onAdd: (el: LayoutElement) => void; onAddKit: (elements: LayoutElement[]) => void; bindHouse: (house: HouseParams) => PatioPlacementHandlers
   bindTree: (tree: TreeParams) => PatioPlacementHandlers
@@ -1924,31 +1936,42 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
   const [drag, setDrag] = useState<{ entry: Entry; x: number; y: number; pointer: number } | null>(null)
   // the tabs: with the editing on, the chosen one shows below them (Elementos and Itens: their cards; the others: their
   // panel in place, the floating one closed); with it off, the cards of Elementos or Itens always show and the other
-  // tabs work as the header's buttons
-  const [tab, setTab] = useState("elements")
-  const inTabs = active
+  // tabs work as the header's buttons (unless a shortcut of the header asked for its tab: `held`)
+  const tab = tabState.key
+  const inTabs = active || !!tabState.held
+  // the editing turned on: its tabs are the usual ones from here on
+  useEffect(() => { if (active) onTab(t => (t.held ? { key: t.key } : t)) }, [active, onTab])
   const current = inTabs ? shortcuts.find(t => t.key === tab) : undefined
   // the header opening the floating one of the tab on show: back to Elementos, so the panel is not drawn twice
   const currentFloats = !!current?.open
-  useEffect(() => { if (currentFloats) setTab("elements") }, [currentFloats])
+  useEffect(() => { if (currentFloats) onTab(ELEMENTS_TAB) }, [currentFloats, onTab])
   // an element's panel opening comes in front as its own tab; when it closes, the tab chosen before comes back
   const extraKey = extraTab?.key ?? null
   const before = useRef("elements")
   useEffect(() => {
-    setTab(t => {
-      if (extraKey) { if (!t.startsWith("x:")) before.current = t; return extraKey }
-      return t.startsWith("x:") ? before.current : t
+    onTab(t => {
+      if (extraKey) { if (!t.key.startsWith("x:")) before.current = t.key; return { key: extraKey } }
+      return t.key.startsWith("x:") ? { key: before.current } : t
     })
-  }, [extraKey])
+  }, [extraKey, onTab])
+  // another tab chosen over it, here or by the header's shortcuts, closes that panel
+  const lastTab = useRef(tab)
+  useEffect(() => {
+    if (extraTab && lastTab.current === extraTab.key && tab !== extraTab.key) extraTab.onClose()
+    lastTab.current = tab
+  }, [tab])
   // Elementos or Itens: the cards on show when no other tab is (the editing off, the last of the two chosen)
   const cards = tab === "items" ? "items" : "elements"
   const shown = inTabs ? tab : cards
   const choose = (key: string) => {
-    if (extraTab && key !== extraTab.key) extraTab.onClose()
     if (inTabs || key === "elements" || key === "items") {
       shortcuts.find(t => t.key === key)?.setOpen(false)
-      if (key === "zones" && soundLayer === 0) onSoundLevel?.(33)
-      setTab(key)
+      if (key === "zones") {
+        // (closing the popup may turn the layer off: it stays on here)
+        if (zonesPopup) onZonesPopup?.(false)
+        if (zonesPopup || soundLayer === 0) onSoundLevel?.(Math.round(soundLayer * 100) || 33)
+      }
+      onTab({ key, held: !active && key !== "elements" && key !== "items" })
       return
     }
     if (key === "zones") onSoundLayer()
@@ -2017,6 +2040,14 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
   )
   const [docked] = useEditorDocked()
   const [dockSide, setDockSide] = useEditorDockSide()
+  const zones = (
+    <>
+      <div className="mx-4 mt-2">
+        <PatioRange label={tr("Zonas")} min={0} max={100} value={Math.round(soundLayer * 100)} display={`${Math.round(soundLayer * 100)}%`} onChange={v => onSoundLevel?.(v)} />
+      </div>
+      {ENTRIES.filter(g => g.group === "Música").map(entryGroup)}
+    </>
+  )
   const body = (
     <>
         <div data-drag-handle className="flex shrink-0 items-center gap-1.5 border-b border-white/10 px-3 py-2">
@@ -2058,12 +2089,7 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
             ))}
           </div>
           {shownTab && <h3 className="px-4 pt-2.5 text-sm font-medium text-white">{tr(shownTab.heading)}</h3>}
-          {shown === "zones" && <>
-            <div className="mx-4 mt-2">
-              <PatioRange label={tr("Zonas")} min={0} max={100} value={Math.round(soundLayer * 100)} display={`${Math.round(soundLayer * 100)}%`} onChange={v => onSoundLevel?.(v)} />
-            </div>
-            {ENTRIES.filter(g => g.group === "Música").map(entryGroup)}
-          </>}
+          {shown === "zones" && zones}
           {current && <div className="mt-2"><PanelInline.Provider value>{current.panel}</PanelInline.Provider></div>}
           {extraTab && shown === extraTab.key && <PanelInline.Provider value="esc" key={extraTab.key}>{extraTab.panel}</PanelInline.Provider>}
           {shown === "elements" && <>
@@ -2103,7 +2129,16 @@ function Palette({ active, onActive, onAdd, onAddKit, bindHouse, bindTree, canAd
   )
   return (
     <>
-      {docked
+      {zonesPopup && (
+        <FloatingPanel data-pad-game id="patio-zones" aria-label={tr("Zonas")} initial={(vw, vh) => ({ x: 12, y: 64, w: Math.min(260, vw - 24), h: Math.min(300, vh - 80) })} minW={180} minH={140} className="rounded-xl border border-[#ffd166]/40 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+          <div data-drag-handle className="flex shrink-0 items-center gap-1.5 border-b border-white/10 px-3 py-2">
+            <h2 className="flex-1 text-sm text-white">{tr("Zonas")}</h2>
+            <button type="button" className={TOOL} onClick={() => onZonesPopup?.(false)} title={tr("Fechar")} aria-label={tr("Fechar")}><X className="h-4 w-4" /></button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto pb-3 pt-1">{zones}</div>
+        </FloatingPanel>
+      )}
+      {!open ? null : docked
         ? <EditorDock aria-label={tr("Elementos do Pátio")} className="font-mono text-xs">{body}</EditorDock>
         : <FloatingPanel data-pad-game id="patio-palette" aria-label={tr("Elementos do Pátio")} initial={(vw, vh) => ({ x: 12, y: 64, w: Math.min(260, vw - 24), h: vw < 640 ? Math.min(300, vh * 0.38) : Math.min(560, vh - 80) })} minW={180} minH={140} className={cn("rounded-xl border border-[#ffd166]/40 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]", hidden && "hidden", draggingScenery && "pointer-events-none opacity-0")}>{body}</FloatingPanel>}
       {/* what is being dragged, at its real size in the world */}

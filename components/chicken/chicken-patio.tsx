@@ -17,7 +17,7 @@ import { pickRoles, subscribeCharacterPick, takePickedLook } from "@/lib/chicken
 import { variantClass } from "@/lib/chicken/beast-art"
 import Link from "next/link"
 import dynamic from "next/dynamic"
-import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Pencil, Piano, Save, SlidersHorizontal, Sun, Swords, Undo2, User, X } from "lucide-react"
+import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Music, Pencil, Piano, Save, SlidersHorizontal, Sun, Swords, Undo2, User, X } from "lucide-react"
 import { GlobeGridIcon } from "@/components/game-presentation"
 import { useOnline } from "@/components/online/online-provider"
 import { isAdminUser } from "@/lib/admin/access"
@@ -91,7 +91,7 @@ import { startSoulSync } from "@/lib/pigchicken/soul-online"
 import { VolumeButton } from "@/components/pigchicken/volume-panel"
 import { FloatingPanel } from "@/components/ui/floating-panel"
 import { CAMERA_MODES } from "@/lib/pigchicken/camera"
-import { PatioEditor, type PanelShortcut } from "@/components/pigchicken/patio-editor"
+import { ELEMENTS_TAB, PatioEditor, type EditorTab, type PanelShortcut } from "@/components/pigchicken/patio-editor"
 import { LayersPanel, usePatioLayers } from "@/components/pigchicken/layer-eyes"
 import type { PatioLayers } from "@/lib/pigchicken/patio-layers"
 import { MusicZonesLayer } from "@/components/pigchicken/music-zones-layer"
@@ -350,6 +350,12 @@ export function ChickenPatio() {
   const [editActive, setEditActive] = useState(false)
   // holding the bind shows or hides the panel and keeps the switch as it is
   const keepEditing = useRef(false)
+  // the tab on show in the editor's panel (Elementos each time it opens), and Zonas in a popup of its own
+  const [editorTab, setEditorTab] = useState<EditorTab>(ELEMENTS_TAB)
+  const [zonesOpen, setZonesOpen] = useState(false)
+  // the popup turned the Zonas layer on: closing it turns the layer off again, unless its level was changed there
+  const zonesLit = useRef(false)
+  useEffect(() => { if (!editorOn) setEditorTab(ELEMENTS_TAB) }, [editorOn])
   useEffect(() => {
     if (keepEditing.current) { keepEditing.current = false; return }
     setEditActive(editorOn)
@@ -1168,6 +1174,34 @@ export function ChickenPatio() {
     { key: "character", label: t("Personagem"), title: t("Personagem"), icon: User, open: panelOpen, setOpen: setPanelOpen,
       panel: characterPanel },
   ]
+  // the header's shortcuts, beside the pencil: with the editor's panel open each one shows its tab there (again: back
+  // to Elementos); with it closed, a popup
+  const closeZones = () => {
+    if (zonesLit.current && !editing) patioLayers.set({ zones: 0 })
+    zonesLit.current = false
+    setZonesOpen(false)
+  }
+  const editShortcuts = !access.canEdit || !patio ? [] : [
+    { key: "zones", title: t("Zonas"), icon: Music, open: zonesOpen, setOpen: (on: boolean) => { if (on) setZonesOpen(true); else closeZones() } },
+    ...["patio", "itemsConfig"].flatMap(key => editorTabs.filter(tab => tab.key === key)),
+  ].map(s => {
+    const inTab = editorOn && (editing || !!editorTab.held) && editorTab.key === s.key
+    return { key: s.key, title: s.title, icon: s.icon, on: s.open || inTab, press: () => {
+      if (s.open) { s.setOpen(false); return }
+      if (inTab) { setEditorTab(ELEMENTS_TAB); return }
+      if (s.key === "zones" && patioLayers.layers.zones === 0) {
+        zonesLit.current = !editorOn
+        patioLayers.set({ zones: 33 })
+      }
+      if (editorOn) setEditorTab({ key: s.key, held: !editing })
+      else s.setOpen(true)
+    } }
+  })
+  const editShortcutButtons = editShortcuts.map(({ key, title, icon: Icon, on, press }) => (
+    <button key={key} type="button" aria-label={title} aria-pressed={on} title={title} onClick={press} className={cn("patio-header-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-[#ffd166] hover:text-white", on ? "border-[#ffd166] text-white" : "border-white/15 text-[#b9c7b9]")}>
+      <Icon className="h-4 w-4" />
+    </button>
+  ))
   const foregroundProps = { screens, elements: patio?.layout.elements ?? NO_ELEMENTS, editing, sky: daySky }
   const worldProps = {
     ...foregroundProps, elements: gameElements, debug: pq.debug, worldTop, groundHeight, backdrop: patioLayers.layers.backdrop / 100,
@@ -1232,6 +1266,8 @@ export function ChickenPatio() {
         >
           <Pencil className="h-4 w-4" />
         </button>
+        {/* on a phone they go in the row that scrolls, just after the pencil (below) */}
+        <div className="hidden sm:contents">{editShortcutButtons}</div>
         <h1 className="hidden min-w-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-sm font-bold sm:flex">
           <span className="truncate" title={patioName}>{patioName}</span>
           {patio?.dirty && <span className="shrink-0 text-[11px] font-normal text-[#93a79a]"> {t("(não salvo)")}</span>}
@@ -1240,6 +1276,7 @@ export function ChickenPatio() {
         {/* on a phone the buttons scroll sideways instead of pushing the avatar off screen */}
         <div className="ml-auto flex min-w-0 items-center gap-(--header-gap) overflow-x-auto pb-px pr-px -mb-px -mr-px [&>*]:shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @min-[1100px]:contents @min-[1100px]:p-0 @min-[1100px]:m-0">
         <div className="contents [&>*]:shrink-0 [&>*]:pointer-events-auto @min-[1100px]:pointer-events-none! @min-[1100px]:flex @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:justify-end @min-[1100px]:gap-(--header-gap)">
+        <div className="contents sm:hidden">{editShortcutButtons}</div>
         <ChickenChatButton open={chatOpen} onToggle={() => setChatOpen(v => !v)} />
         <button type="button" aria-label={t("Catálogo")} aria-pressed={catalogOpen} title={t("Catálogo: aliens, almas e pássaros")} onClick={() => { setCatalogOpen(v => !v); setItemsOpen(false); setPqOpen(false); setScalesOpen(false) }} className={cn("patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", catalogOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
           <BookOpen className="h-4 w-4" />
@@ -1331,9 +1368,9 @@ export function ChickenPatio() {
       </RoomCamera.Provider>
       <Fireflies fireflies={patioFireflies(patio?.layout.settings)} editing={editing} />
       <WeatherFront />
-      {(editorOn || editActive) && patio && access.canEdit && <PatioEditor palette={editorOn} ghostSession={!!ghostSession} onGhostSession={startGhostSession} layout={patio.layout} screens={screens} onChange={changeLayout} onClose={() => setEditorOn(false)} active={editActive} onActive={setEditActive} onSpawnEnemy={(kind, x, y) => trainingSpawns.current.push({ kind, x, y })}
+      {(editorOn || editActive || zonesOpen) && patio && access.canEdit && <PatioEditor palette={editorOn} tab={editorTab} onTab={setEditorTab} zonesPopup={zonesOpen} onZonesPopup={on => { if (on) setZonesOpen(true); else closeZones() }} ghostSession={!!ghostSession} onGhostSession={startGhostSession} layout={patio.layout} screens={screens} onChange={changeLayout} onClose={() => setEditorOn(false)} active={editActive} onActive={setEditActive} onSpawnEnemy={(kind, x, y) => trainingSpawns.current.push({ kind, x, y })}
         me={meId ?? deviceId()} signedIn={!!meId} soundLayer={patioLayers.layers.zones / 100} onSoundLayer={() => patioLayers.set({ zones: patioLayers.layers.zones ? 0 : 33 })}
-        onSoundLevel={zones => patioLayers.set({ zones })} shortcuts={editorTabs} />}
+        onSoundLevel={zones => { zonesLit.current = false; patioLayers.set({ zones }) }} shortcuts={editorTabs} />}
       {/* the "Zonas sonoras" layer outside the editor: only shown, the tags do not change anything */}
       {patioLayers.layers.zones > 0 && !(editing && patio && access.canEdit) && (
         <MusicZonesLayer {...zonesViewProps}

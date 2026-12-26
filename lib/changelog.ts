@@ -83,6 +83,10 @@ const RECENT = [
         'Novo elemento em Cenário: Casa de ópera, com o concerto da Batuta. Dá para ajustar os lugares, a rua, a praça e os Piks do final.',
         'Suporte de item: Exibir nome liga e desliga o nome escrito em cima dele.',
       ] },
+      { title: 'Pátio · Atalhos de edição', items: [
+        'Quem pode editar o Pátio vê três atalhos à direita do lápis: Zonas, Configurações do Pátio e Config de Itens (armas, golpes e instrumentos). Com o painel do Modo editor aberto, cada um abre a aba dele ali; com o painel fechado, abre num popup. Apertar de novo fecha.',
+        'Zonas ganhou um popup próprio, com o nível da camada e os cartões de Música para arrastar até o Pátio.',
+      ] },
     ],
   },
 ]
