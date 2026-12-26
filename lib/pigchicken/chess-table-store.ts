@@ -13,8 +13,8 @@
 // chess-table-play.ts); the match over the Pátio reads the match this screen shows, plays its moves here and says
 // how it ended (components/pigchicken/patio-chess.tsx).
 import {
-  CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessHoldsCards, chessKeep, chessLeave, chessMode, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessWho, defaultChessTable,
-  chessWhoParts, chessPrized, exportChessTable, idleChessTable, importChessTable, isBot, nextChessOption, normalizeChessTable, whoOf,
+  CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessHoldsCards, chessKeep, chessLeave, chessMode, chessNpcRoom, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessUseNpc, chessWho, defaultChessTable,
+  chessWhoParts, chessPrized, exportChessTable, idleChessTable, importChessTable, isBot, nextChessOption, normalizeChessTable, npcOf, whoOf,
   type ChessOption, type ChessResult, type ChessSide, type ChessTableParams, type ChessTableState, type NetChessTable,
 } from './chess-table'
 
@@ -115,6 +115,7 @@ export type ChessRequest =
   | ['x', string, number, string] // Encerrar partida: table, match, the player
   | ['l', string, string] // walked away from a queue: table, the player
   | ['s', string, 'city' | 'radius'] // a slam on the top: table, option
+  | ['n', string, string, string] // an NPC's invitation accepted: table, the NPC (its element's id), the player
 
 // a busy browser: one of its players is in a match on at another table (a screen shows one match at a time)
 function busy(pid: number, but: string) {
@@ -128,6 +129,36 @@ const canStart = (id: string, s: ChessTableState) => s.seats.every(o => { const 
 const nextMatch = (id: string) => {
   const city = chessTableStore.params(id).city
   return { serial: ++serial, city: city === CHESS_RANDOM ? randomCity() : city }
+}
+
+// the table where an NPC of the layout is playing (as the bot), if any
+export function chessNpcSeat(npc: string): { id: string; side: ChessSide } | null {
+  for (const [id, s] of states) {
+    const side = s.phase === 'idle' ? -1 : s.seats.findIndex(o => npcOf(o) === npc)
+    if (side >= 0) return { id, side: side as ChessSide }
+  }
+  return null
+}
+// where a player of this screen is ready and alone, waiting for someone (null: nowhere)
+export function chessWaiting(local: string): string | null {
+  const who = chessWho(myPid, local)
+  for (const [id, s] of states) if (s.phase === 'idle' && s.seats.some(o => whoOf(o) === who) && s.seats.some(o => !o)) return id
+  return null
+}
+// a player of this screen is in a match (the count included)
+export const chessInMatch = (local: string) => [...states.values()].some(s => s.phase !== 'idle' && s.seats.some(o => whoOf(o) === chessWho(myPid, local)))
+// what an NPC's invitation to a player of this screen comes to, at these tables: a match against it (at the one she
+// is ready at, or else a free one), a seat facing whoever waits there, or no room at all (null)
+export function chessNpcOffer(tables: readonly string[], local: string): { id: string; join: ChessSide | null } | null {
+  const ready = chessWaiting(local)
+  let join: { id: string; join: ChessSide } | null = null
+  for (const id of [...tables].sort((a, b) => Number(b === ready) - Number(a === ready))) {
+    if (busy(myPid, id)) continue
+    const room = chessNpcRoom(chessTableStore.state(id), chessWho(myPid, local))
+    if (room?.kind === 'npc') return { id, join: null }
+    if (room) join ??= { id, join: room.side }
+  }
+  return join
 }
 
 function apply(from: number, r: ChessRequest, now: number): boolean {
@@ -148,6 +179,13 @@ function apply(from: number, r: ChessRequest, now: number): boolean {
     if (next.phase === 'idle' && next.seats.some(o => whoOf(o) === who)) {
       for (const [other, st] of states) if (other !== id) states.set(other, chessLeave(st, who))
     }
+  }
+  else if (r[0] === 'n') {
+    const who = chessWho(from, r[3])
+    if (busy(from, id) || chessNpcSeat(r[2]) || !chessNpcRoom(s, who)) return false
+    next = chessUseNpc(s, who, r[2], now, nextMatch(id))
+    if (!canStart(id, next)) return false
+    for (const [other, st] of states) if (other !== id) states.set(other, chessLeave(st, who))
   }
   else if (r[0] === 'a') next = chessAct(s, from, r[2], r[3], r[4], r[5])
   else if (r[0] === 'r') next = chessResultOf(s, from, r[2], r[3])
@@ -218,6 +256,9 @@ export function chessTableUse(id: string, side: ChessSide, local: string, now: n
   if (s.match && minimized.has(keyOf(id, s.match.serial)) && view?.tableId === id) { chessMinimize(false); return true }
   return ask(['u', id, side, local], now)
 }
+
+// an NPC's invitation accepted by a player of this screen: the match against it starts at that table
+export function chessTableNpc(id: string, npc: string, local: string, now: number) { return ask(['n', id, npc, local], now) }
 
 // ---------- each frame ----------
 
@@ -324,6 +365,7 @@ const cleanRequest = (r: unknown): ChessRequest | null => {
   if (r[0] === 'r' && num(r[2]) && (r[3] === 'w' || r[3] === 'b' || r[3] === 'draw')) return ['r', r[1], r[2], r[3]]
   if (r[0] === 'x' && num(r[2]) && str(r[3])) return ['x', r[1], r[2], r[3]]
   if (r[0] === 'l' && str(r[2])) return ['l', r[1], r[2]]
+  if (r[0] === 'n' && str(r[2], 80) && str(r[3])) return ['n', r[1], r[2], r[3]]
   if (r[0] === 's' && (r[2] === 'city' || r[2] === 'radius')) return ['s', r[1], r[2]]
   return null
 }

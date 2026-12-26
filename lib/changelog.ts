@@ -32,6 +32,11 @@ const RECENT = [
       { title: 'Pátio · Mesa de chickenchess', items: [
         'O Mulligan agora funciona nas partidas contra o bot em qualquer mesa, como na campanha: 2 ovos, pela carta ou pelo histórico de jogadas. O xeque-mate na mesa continua final.',
       ] },
+      { title: 'Pátio · NPCs', items: [
+        'O Zelador de Dortmund agora desafia você: dê pronto na mesa da praça e ele vem oferecer o kit dele a quem conseguir vencê-lo. Aceite e ele senta na sua frente, com as cartas na mão.',
+        'Dá para chamá-lo para jogar conversando com ele. Se alguém já espera na mesa, ele manda você jogar com essa pessoa; se a mesa está ocupada, ele espera com você.',
+        'Modo editor → NPC: nova rotina Desafiar no chickenchess, com a área em que ele vê as mesas, o tempo mínimo e máximo até ir ao player e todas as falas. Uma resposta da conversa pode levar a Jogar chickenchess com ele.',
+      ] },
       { title: 'Pátio · Aliens e zumbis', items: [
         'As notas dos aliens só causam dano musical: gastam a barra de música e não tiram mais vida quando ela acaba.',
         'A nota de um alien que passa por um zumbi o deixa mais zumbi: tira a harmonia que você já tinha dado a ele. Só a nota rebatida ou a de um instrumento salva.',

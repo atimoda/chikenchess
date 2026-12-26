@@ -1613,7 +1613,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       })
       npcs?.frame({
         elements: ghostElements, camX, camY, zoom, dt, walls, boxes: worldBoxes, editing: editingRef.current, first: engine,
-        players: [st, ...[...(extras?.current?.values() ?? [])].map(o => o.getMotionState())].map(os => ({ x: os.x + camX, y: os.y - camY, vx: os.vx, vy: os.vy, grounded: os.grounded })),
+        seat: (id, from) => chessPlay.npcSeat(id, from, now),
+        players: [["p1", engine] as const, ...(extras?.current?.entries() ?? [])].map(([id, eng]) => ({ id, eng, os: eng.getMotionState() })).map(({ id, eng, os }) => ({ id, eng, x: os.x + camX, y: os.y - camY, vx: os.vx, vy: os.vy, grounded: os.grounded })),
       })
       // the zoom pivots on the stage's centre, so a new stage size (the editor's dock) also redraws it
       if (worldRef.current && (camX !== drawnCamX || camY !== drawnCamY || zoom !== drawnZoom || stageWidth() !== drawnW || stageHeight() !== drawnH)) {
@@ -2194,14 +2195,17 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           (id !== "p1" || !wh.open)
       }
       // on a Mesa de chickenchess's stool Usar is the stool's (its queue), not Pegar's
-      chessPlay.player("p1", engine, input, grabLabel(controls, devs))
+      // (with an NPC's talk open Usar goes on with it, on a stool too)
+      const talking = !!npcs?.talking("p1")
+      if (talking) npcs!.player("p1", engine, input, "")
+      else chessPlay.player("p1", engine, input, grabLabel(controls, devs))
       matchPlay.player("p1", engine, input, grabLabel(controls, devs))
       tractorPlay.player("p1", engine, input, grabLabel(controls, devs))
       playgroundPlay.player("p1", engine, input, grabLabel(controls, devs))
       minePlay.activator("p1", engine, input, grabLabel(controls, devs))
       minePlay.player("p1", engine, input)
       // (near an NPC with something to say, Usar is its talk's)
-      npcs?.player("p1", engine, input, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat("p1") || !!tractorPlay.seat("p1") || !!playgroundPlay.seat("p1") || !!wh.open)
+      if (!talking) npcs?.player("p1", engine, input, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat("p1") || !!tractorPlay.seat("p1") || !!playgroundPlay.seat("p1") || !!wh.open)
       if (input.grab && canUseSequencer("p1", engine)) sequencerPresses.add("p1")
       // a Filhote (lib/chicken/baby.ts): with its limits on (Personagem → Filhote), becoming one every item and Gaiola
       // falls around her, it carries one of each category and one Gaiola, never throws, and its empty hand peeps
@@ -2360,13 +2364,15 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
             combat.setDrumInput({ sticks: [stickAt(rs), stickAt(padL)], taps: [], binds: drumBindLevels(drumKit(), controls, devs, drumKeys, padButtonValues(devs)) })
           } else extraKit.delete(id)
         } else extraKit.delete(id)
-        chessPlay.player(id, eng, xin, grabLabel(controls, devs))
+        const xTalking = !!npcs?.talking(id)
+        if (xTalking) npcs!.player(id, eng, xin, "")
+        else chessPlay.player(id, eng, xin, grabLabel(controls, devs))
         matchPlay.player(id, eng, xin, grabLabel(controls, devs))
         tractorPlay.player(id, eng, xin, grabLabel(controls, devs))
         playgroundPlay.player(id, eng, xin, grabLabel(controls, devs))
         minePlay.activator(id, eng, xin, grabLabel(controls, devs))
         minePlay.player(id, eng, xin)
-        npcs?.player(id, eng, xin, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat(id) || !!tractorPlay.seat(id) || !!playgroundPlay.seat(id))
+        if (!xTalking) npcs?.player(id, eng, xin, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat(id) || !!tractorPlay.seat(id) || !!playgroundPlay.seat(id))
         if (xin.grab && canUseSequencer(id, eng)) sequencerPresses.add(id)
         combat.step(dt, xbody, { x: xo.x + camX, y: xo.y - camY }, { x: xm.x + camX, y: xm.y - camY }, angle, xin, boxes, G, (vx, vy) => eng.impulse(vx, vy), { world: false, lunge: (vx, vy) => eng.lunge(vx, vy), peckOrigin: (() => { const p = eng.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = eng.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = eng.heldPoint(angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
         markHover(combat, grabLabel(controls, devs))
