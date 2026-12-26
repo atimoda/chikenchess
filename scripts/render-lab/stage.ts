@@ -8,6 +8,7 @@ import { glAlien, glFloor, glFlying, glPerson, glZombie } from "@/components/pig
 import type { Place } from "@/components/pigchicken/draw/gl/layer"
 import { FLOOR, Sim, rainSpeed, sceneDef, type SceneId } from "./scenes"
 import { drawGameWorld } from "./world"
+import { Dolls } from "./dolls"
 import { glStreet, moveStreet, streetSlabs, type Slab } from "./street"
 
 /** tuned: today's technology without the two wastes found in it (the flash's filter; the street painted again as the zoom moves);
@@ -36,6 +37,7 @@ export class Stage {
   private rains: HTMLCanvasElement[]
   private glCanvas: HTMLCanvasElement
   private slabs: { key: string; list: Slab[] } | null = null
+  readonly dolls: Dolls
   private raf = 0
   private last = 0
   private frames: { gap: number; sim: number; draw: number }[] = []
@@ -49,10 +51,11 @@ export class Stage {
     this.glCanvas = canvas(el)
     try { this.gl = new GlStage(this.glCanvas) } catch (e) { this.error = String((e as Error).message) }
     this.glCanvas.addEventListener("webglcontextlost", () => { this.error = "O aparelho descartou o WebGL (pouca memória de vídeo). Recarregue a página." })
+    this.dolls = new Dolls(el, canvas(el))
     this.density = Math.min(2, window.devicePixelRatio || 1)
   }
   start() { this.last = performance.now(); this.raf = requestAnimationFrame(this.frame) }
-  stop() { this.job++; cancelAnimationFrame(this.raf); this.el.querySelectorAll("canvas").forEach(c => c.remove()) }
+  stop() { this.dolls.stop(); this.job++; cancelAnimationFrame(this.raf); this.el.querySelectorAll("canvas").forEach(c => c.remove()) }
 
   /** Puts a scene up from its beginning; ready when its pictures are. */
   async show(scene: SceneId, tech: Tech, load: number) {
@@ -73,14 +76,16 @@ export class Stage {
       }
     }
     this.street.hidden = !street || gl
-    this.floor.hidden = street || gl
-    this.glCanvas.hidden = !gl
+    const dolls = scene === "dolls"
+    this.floor.hidden = street || gl && !dolls
+    this.glCanvas.hidden = !gl || dolls
+    this.dolls.density = this.density; this.dolls.show(gl); this.dolls.set(dolls ? Math.round(load) : 0)
     const rain = scene === "rain" || scene === "all"
     this.rains.forEach(c => { c.hidden = gl || !rain })
-    this.front.hidden = gl || scene === "rain" || scene === "street" || scene === "zoom"
+    this.front.hidden = gl || dolls || scene === "rain" || scene === "street" || scene === "zoom"
     this.frames.length = 0
   }
-  setLoad(n: number) { this.load = n; this.sim.setLoad(n) }
+  setLoad(n: number) { this.load = n; this.sim.setLoad(n); if (this.scene === "dolls") this.dolls.set(Math.round(n)) }
 
   /** The scene exactly `seconds` after its beginning, standing still (to compare one picture with the other). */
   hold(seconds: number) {
@@ -88,7 +93,7 @@ export class Stage {
     for (let i = 0; i < seconds * 60; i++) this.sim.step(1 / 60)
     this.draw()
   }
-  draw() { if (this.tech !== "webgl") this.drawToday(this.tech !== "today"); else if (this.gl) this.drawGl(this.gl) }
+  draw() { if (this.scene === "dolls") return; if (this.tech !== "webgl") this.drawToday(this.tech !== "today"); else if (this.gl) this.drawGl(this.gl) }
 
   private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame)
@@ -99,7 +104,7 @@ export class Stage {
     this.sim.step(Math.min(0.05, Math.max(0, gap / 1000)))
     const t1 = performance.now()
     this.draw()
-    const f = { gap, sim: t1 - t0, draw: performance.now() - t1 }
+    const f = { gap, sim: t1 - t0, draw: this.scene === "dolls" ? this.tech === "webgl" ? this.dolls.took : 0 : performance.now() - t1 }
     this.keep?.push(f)
     this.frames.push(f)
     let span = 0

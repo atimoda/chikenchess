@@ -62,6 +62,7 @@ export function createFrameGate() {
 }
 
 let gate = createFrameGate()
+const after = new Set<() => void>()
 let sequence = 0
 let nativeFrame: number | undefined
 let pending = new Map<number, FrameRequestCallback>()
@@ -81,6 +82,7 @@ function tick(now: number) {
     for (const callback of running.values()) {
       try { callback(now) } catch (error) { reportError(error) }
     }
+    for (const callback of after) { try { callback() } catch (error) { reportError(error) } }
     spare = running
     spare.clear()
     running = undefined
@@ -88,6 +90,9 @@ function tick(now: number) {
   if (!pending.size) gate = createFrameGate()
   schedule()
 }
+
+/** Runs at the end of every game frame, once all that moves in it has moved. Gives back how to stop it. */
+export function afterGameFrame(callback: () => void) { after.add(callback); return () => { after.delete(callback) } }
 
 export function requestGameFrame(callback: FrameRequestCallback) {
   const id = ++sequence

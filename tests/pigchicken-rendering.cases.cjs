@@ -286,3 +286,31 @@ test('what is drawn in WebGL is laid on the canvas at its turn, and only the par
   layer.paint()
   assert.equal(said.at(-1), 'drop')
 })
+
+test('an SVG transform is read as the browser reads it, and a part is placed through all the ones above it', () => {
+  const { matrixIn, transformOf } = loadTs('lib/svg-matrix.ts')
+  const at = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]].map(v => Math.round(v * 1000) / 1000)
+  assert.deepEqual(at(transformOf(null), 3, 4), [3, 4])
+  assert.deepEqual(at(transformOf('translate(10 20) rotate(90) scale(2 -1)'), 3, 4), [14, 26])
+  assert.deepEqual(at(transformOf('rotate(180, 5, 5)'), 0, 0), [10, 10])
+  assert.deepEqual(at(transformOf('translate(7) matrix(1 0 0 1 1 2) scale(3)'), 1, 1), [11, 5])
+  const node = (transform, parentElement) => ({ parentElement, getAttribute: () => transform })
+  const top = node('scale(9)', null), body = node('translate(100 0) scale(-1 1)', top)
+  assert.deepEqual(at(matrixIn(node('translate(5 0)', node(null, body)), top), 1, 0), [94, 0])
+})
+
+test('what runs after a game frame sees all that moved in it, until it is stopped', t => {
+  let native
+  globalThis.requestAnimationFrame = f => { native = f; return 1 }
+  globalThis.cancelAnimationFrame = () => {}
+  t.after(() => { delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame })
+  const { afterGameFrame, requestGameFrame } = loadTs('lib/game-frame.ts'), said = []
+  const stop = afterGameFrame(() => said.push('after'))
+  requestGameFrame(() => said.push('one')); requestGameFrame(() => said.push('two'))
+  native(1000)
+  assert.deepEqual(said, ['one', 'two', 'after'])
+  stop()
+  requestGameFrame(() => said.push('three'))
+  native(1100)
+  assert.deepEqual(said.slice(3), ['three'])
+})

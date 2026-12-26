@@ -14,7 +14,7 @@ const without = { name: "without", setup(b) {
 const { outputFiles } = await build({
   plugins: [without],
   entryPoints: [resolve(here, "lab.tsx")], outdir: "lab", bundle: true, write: false, minify: true, format: "iife", target: "es2022", jsx: "automatic",
-  tsconfig: resolve(root, "tsconfig.json"), define: { "process.env.NODE_ENV": '"production"' }, logLevel: "error",
+  tsconfig: resolve(root, "tsconfig.json"), define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, logLevel: "error",
 })
 const text = ext => outputFiles.find(f => f.path.endsWith(ext)).text
 await mkdir(dirname(out), { recursive: true })

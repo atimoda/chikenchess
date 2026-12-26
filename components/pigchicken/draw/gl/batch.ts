@@ -5,7 +5,7 @@ export type Region = { x: number; y: number; w: number; h: number }
 export type RGB = readonly [number, number, number]
 
 const COLS = 10, FLOATS = 17, MAX = 16384
-const IMAGE = 0, ELLIPSE = 1, STROKE = 2, PIXELS = 3, RECT = 4, GLOW = 5, HALO = 6
+const IMAGE = 0, ELLIPSE = 1, STROKE = 2, PIXELS = 3, RECT = 4, GLOW = 5, HALO = 6, EDGED = 7
 
 const VERT = `#version 300 es
 layout(location=0) in vec2 corner;
@@ -51,6 +51,7 @@ void main() {
       if (soft > 0.) { float s = 1. / (1.41421 * soft); a *= .5 * (erf((halfW - l) * s) + erf((halfW + l) * s)); }
       else a *= clamp(halfW - l + .5, 0., 1.);
     }
+    else if (kind == ${EDGED}.0) { vec2 e = (1. - abs(st)) / max(fwidth(st), vec2(1e-4)) + .5; a *= clamp(e.x, 0., 1.) * clamp(e.y, 0., 1.); }
     else if (kind == ${GLOW}.0) a *= texture(tex, st).a;
     else if (kind == ${HALO}.0) a *= exp(-4.5 * dot(st, st));
     o = vec4(color.rgb * a, a);
@@ -93,6 +94,8 @@ export class GlStage {
   private bound: WebGLTexture | null = null
   private atlas: WebGLTexture | null = null
   private atlasSize = 2048
+  private frames = 0
+  private filled = 0
   private places = new WeakMap<HTMLCanvasElement, Region>()
   private shelf = { x: 0, y: 0, h: 0 }
   private size: WebGLUniformLocation
@@ -133,12 +136,15 @@ export class GlStage {
   begin(w: number, h: number, density: number, back: RGB | null) {
     const { gl, canvas } = this, cw = Math.round(w * density), ch = Math.round(h * density), [r, g, b] = back ?? BLACK
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch }
-    this.k = density; this.calls = this.drawn = 0; this.bright = 1
+    this.frames++; this.k = density; this.calls = this.drawn = 0; this.bright = 1
     this.box = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity }
     gl.viewport(0, 0, cw, ch); gl.uniform2f(this.size, cw, ch)
     gl.clearColor(r, g, b, back ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT)
   }
   end() { this.flush() }
+  /** What waits to be drawn now, for `back` to forget what came after (what was sent meanwhile stays). */
+  mark() { return { calls: this.calls, count: this.count } }
+  back(to: { calls: number; count: number }) { this.count = this.calls === to.calls ? to.count : 0 }
   /** Forgets what waits to be drawn. */
   drop() { this.count = 0 }
 
@@ -173,6 +179,13 @@ export class GlStage {
 
   /** An ellipse with its half axes along the screen's. */
   ellipse(x: number, y: number, rx: number, ry: number, c: RGB, alpha = 1) { this.push(ELLIPSE, x - rx, y - ry, rx * 2, 0, 0, ry * 2, 0, 0, 0, 0, 0, c, alpha) }
+  /** The same turned any way: its middle and its two half axes. */
+  oval(x: number, y: number, ax: number, ay: number, bx: number, by: number, c: RGB, alpha = 1) { this.push(ELLIPSE, x - ax - bx, y - ay - by, ax * 2, ay * 2, bx * 2, by * 2, 0, 0, 0, 0, 0, c, alpha) }
+  /** A straight line with square ends. */
+  bar(x0: number, y0: number, x1: number, y1: number, width: number, c: RGB, alpha = 1) {
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l * width, ny = dx / l * width
+    this.push(EDGED, x0 - nx / 2, y0 - ny / 2, dx, dy, nx, ny, 0, 0, 0, 0, 0, c, alpha)
+  }
   rect(x: number, y: number, w: number, h: number, c: RGB, alpha = 1) { this.push(RECT, x, y, w, 0, 0, h, 0, 0, 0, 0, 0, c, alpha) }
   /** A round-ended curve from (x0, y0) to (x2, y2) with one control point. soft: only its shape blurred by so many px. */
   stroke(x0: number, y0: number, qx: number, qy: number, x2: number, y2: number, width: number, c: RGB, alpha = 1, soft = 0) { this.push(STROKE, x0, y0, qx, qy, x2, y2, width / 2, soft * this.k, 0, 0, 0, c, alpha) }
@@ -213,10 +226,12 @@ export class GlStage {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   }
 
-  // the atlas: the small images of the characters in rows, 2 px apart. Full, it starts again, twice the size if it can
+  // the atlas: the small images of the characters in rows, 2 px apart. Full, it starts again, twice the size if it
+  // filled up fast and it can
   private newAtlas() {
     const { gl } = this
-    if (this.atlas) { this.bind(null); gl.deleteTexture(this.atlas); this.textureBytes -= this.atlasSize ** 2 * 4; this.atlasSize = Math.min(4096, this.maxTexture, this.atlasSize * 2) }
+    if (this.atlas) { this.bind(null); gl.deleteTexture(this.atlas); this.textureBytes -= this.atlasSize ** 2 * 4; if (this.frames - this.filled < 1200) this.atlasSize = Math.min(4096, this.maxTexture, this.atlasSize * 2) }
+    this.filled = this.frames
     this.atlas = gl.createTexture()
     this.bind(this.atlas)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, this.atlasSize, this.atlasSize); this.filter(gl.LINEAR)

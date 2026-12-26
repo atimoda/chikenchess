@@ -10,7 +10,7 @@ import { hordeSize, rollHordeBody, type HordeBody } from "@/lib/chicken/humanoid
 import { lookTargets } from "@/components/pigchicken/draw/creatures"
 import type { Drop } from "@/components/pigchicken/draw/weather"
 
-export type SceneId = "horde" | "blood" | "notes" | "aliens" | "rain" | "street" | "zoom" | "all"
+export type SceneId = "horde" | "blood" | "notes" | "aliens" | "rain" | "street" | "zoom" | "all" | "dolls"
 /** load: what the slider counts (none: always the same scene); top: where the search for the limit stops;
     tuned: today's technology has something to gain here (stage.ts). */
 export type SceneDef = { id: SceneId; name: string; note: string; load?: { unit: string; start: number; min: number; max: number; top: number }; street?: boolean; tuned?: boolean }
@@ -18,6 +18,7 @@ export const SCENES: SceneDef[] = [
   { id: "horde", tuned: true, name: "Horda de zumbis", note: "Andando, mordendo, apanhando e caindo.", load: { unit: "zumbis", start: 40, min: 5, max: 600, top: 6000 } },
   { id: "blood", tuned: true, name: "Sangue e penas", note: "Cada briga solta sangue, penas, manchas e poças.", load: { unit: "brigas", start: 6, min: 1, max: 60, top: 400 } },
   { id: "notes", tuned: true, name: "Notas na horda", note: "Clarão na cor da nota, brilho do choque, barra de harmonia e gente correndo.", load: { unit: "zumbis", start: 20, min: 5, max: 300, top: 3000 } },
+  { id: "dolls", name: "Bonecos", note: "Chi, Pig, Ken, Zelador, gente e pintinhos andando e pulando, alguns com item na mão.", load: { unit: "bonecos", start: 12, min: 1, max: 60, top: 400 } },
   { id: "aliens", name: "Aliens", note: "Já usam imagens prontas no jogo.", load: { unit: "aliens", start: 60, min: 10, max: 2000, top: 20000 } },
   { id: "rain", name: "Chuva forte", note: "Cinco planos de chuva em volta do cenário.", load: { unit: "% de chuva", start: 100, min: 50, max: 2000, top: 20000 } },
   { id: "street", name: "Rua de Dortmund", note: "A câmera anda pela rua, com o zoom em 100%.", street: true },

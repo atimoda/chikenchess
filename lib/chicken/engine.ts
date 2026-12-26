@@ -10,6 +10,7 @@
 // above the bottom of the viewport. A closed outline (`data-chicken-shape`) splits into floors, walls and ceilings by
 // how each edge faces; with `data-chicken-hard` ("Objeto duro") they are all solid and its walls stop her.
 import { requestGameFrame, cancelGameFrame } from '../game-frame'
+import { matrixIn } from '../svg-matrix'
 import type { PeckPose } from '../pigchicken/peck'
 import { LUNGE_SLIDE } from '../pigchicken/fencing'
 import { BLOOD, skinOf, type HurtSkin, type Wound } from '../pigchicken/hurt-spray'
@@ -315,18 +316,16 @@ const BUDDHA_LAYERS = 6
 const FIZZ_BUBBLES = [[-62, 0, 6], [-32, 0.7, 4.5], [8, 1.5, 7], [38, 0.35, 5], [66, 1.1, 6], [-12, 1.9, 4],
   [-48, 1.2, 5], [22, 0.15, 4.5], [52, 1.7, 5.5], [-72, 1.55, 4], [-20, 0.5, 6.5], [76, 0.85, 4.5]]
 const FIZZ_PER_DOSE = 6
+// (moved by the engine, and only while they show: an SVG animation costs its time on every frame even when nobody sees it)
 const AURA_MARKUP = `<g data-part="aura" style="display:none">
     ${Array.from({ length: BUDDHA_LAYERS }, (_, i) =>
-      `<ellipse data-layer="${i}" cx="0" cy="${-110 - i * 2}" rx="${120 + i * 9}" ry="${140 + i * 11}" fill="url(#chk-buddhaGlow)" style="display:${i ? 'none' : ''}"><animate attributeName="opacity" values="0.75;1;0.75" dur="${3.2 + i * 0.3}s" repeatCount="indefinite"/></ellipse>`).join('')}
+      `<g data-h="aura${i}"><ellipse cx="0" cy="${-110 - i * 2}" rx="${120 + i * 9}" ry="${140 + i * 11}" fill="url(#chk-buddhaGlow)"/></g>`).join('')}
   </g>
   <g data-part="fizz" style="display:none">
-    ${FIZZ_BUBBLES.map(([x, d, r], i) =>
-      `<circle data-bubble="${i}" cx="${x}" r="${r}" fill="rgba(255,255,255,0.12)" stroke="#fff3df" stroke-width="2.6" opacity="0" style="display:${i < FIZZ_PER_DOSE ? '' : 'none'}"><animate attributeName="cy" values="-20;-210" dur="2.2s" begin="${d}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.9;0" dur="2.2s" begin="${d}s" repeatCount="indefinite"/></circle>`).join('')}
+    ${FIZZ_BUBBLES.map(([x, , r], i) =>
+      `<g data-h="fizz${i}" opacity="0"><circle cx="${x}" r="${r}" fill="rgba(255,255,255,0.12)" stroke="#fff3df" stroke-width="2.6"/></g>`).join('')}
   </g>`
-const HALO_MARKUP = `<g data-part="halo" style="display:none">
-    <circle cx="34" cy="-204" r="34" fill="none" stroke="#ffd166" stroke-width="9" opacity="0.22"/>
-    <circle cx="34" cy="-204" r="34" fill="none" stroke="#ffe08a" stroke-width="3.5" opacity="0.95"><animate attributeName="opacity" values="0.7;1;0.7" dur="2.4s" repeatCount="indefinite"/></circle>
-  </g>`
+const FIZZ_TIME = 2.2
 // a Zona with x-ray (lib/pigchicken/zone-physics.ts): the same look as someone shocked by a lightning weapon
 // (components/pigchicken/draw/shock.ts): the body dark and bluish with a cold glow around it, and the bones showing
 const XRAY_BONE = '#f1fbff', XRAY_SOCKET = '#1b2438', XRAY_GLOW = '#86d9ff'
@@ -378,7 +377,7 @@ const rigMarkup = (drawingId: string) => `
       <g data-part="artTorso"></g>
       <g data-part="armB"></g>
       <g data-part="neck"><g data-part="artNeck"></g>
-        <g data-part="head">${HALO_MARKUP}<g data-part="artComb"></g><g data-part="artFace"></g><g data-part="artBeak"></g><g data-part="artWattle"></g>
+        <g data-part="head"><g data-part="artComb"></g><g data-part="artFace"></g><g data-part="artBeak"></g><g data-part="artWattle"></g>
           <circle data-part="sclera" cx="51" cy="-192" r="4.6" fill="#fff8e1"/>
           <circle data-part="pupil" cx="52.5" cy="-192" r="2.8" fill="#1f1a17"/>
           <ellipse data-part="lid" cx="51" cy="-197.4" rx="5.4" ry="0" fill="#f7b21b"/>
@@ -441,15 +440,17 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   host.appendChild(svg)
   const part = (name: string) => svg.querySelector(`[data-part="${name}"]`) as SVGGraphicsElement
   const el: Record<string, SVGGraphicsElement> = {}
-  ;['drawing', 'shadow', 'hpBar', 'hpFill', 'grooveBar', 'grooveFill', 'root', 'body', 'wingBack', 'tail', 'neck', 'artNeck', 'head', 'wing', 'sclera', 'pupil', 'lid', 'heldPivot', 'held', 'heldString', 'heldArrow', 'heldArt', 'heldOff', 'heldBow', 'aura', 'fizz', 'halo', 'bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead', 'xraySocket', 'artWingBack', 'artTail', 'artTorso', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artOver', 'artWing', 'armF', 'armB', 'humBack', 'humFront'].forEach(n => { el[n] = part(n) })
+  ;['drawing', 'shadow', 'hpBar', 'hpFill', 'grooveBar', 'grooveFill', 'root', 'body', 'wingBack', 'tail', 'neck', 'artNeck', 'head', 'wing', 'sclera', 'pupil', 'lid', 'heldPivot', 'held', 'heldString', 'heldArrow', 'heldArt', 'heldOff', 'heldBow', 'aura', 'fizz', 'bonesBody', 'bonesWing', 'bonesNeck', 'bonesHead', 'xraySocket', 'artWingBack', 'artTail', 'artTorso', 'artComb', 'artFace', 'artBeak', 'artWattle', 'artOver', 'artWing', 'armF', 'armB', 'humBack', 'humFront'].forEach(n => { el[n] = part(n) })
   ;(['F', 'B'] as const).forEach(k => {
     const n = k === 'F' ? 'Front' : 'Back'
     el['leg' + k] = part('leg' + n); el['tib' + k] = part('tib' + n); el['shin' + k] = part('shin' + n); el['toe' + k] = part('toe' + n); el['wrap' + k] = part('leg' + n + 'Wrap')
   })
 
   const rigMatrices = new Map<SVGGraphicsElement, DOMMatrix | null>()
+  // where a part's own units are on the stage (the preview has a view of its own: the browser says it)
+  const ctm = (node: SVGGraphicsElement): DOMMatrix | null => opts.rigPreview ? node.getCTM() : new DOMMatrix([...matrixIn(node, svg)])
   function rigMatrix(node: SVGGraphicsElement) {
-    if (!rigMatrices.has(node)) rigMatrices.set(node, node.getCTM())
+    if (!rigMatrices.has(node)) rigMatrices.set(node, ctm(node))
     return rigMatrices.get(node)!
   }
 
@@ -793,17 +794,30 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const handAimAngle = (angle: number) => heldItem?.consumable && !swingNow && !(heldItem.pull && heldItem.pull > 0) ? clamp(angle, -CONSUMABLE_WING_AIM_LIMIT, CONSUMABLE_WING_AIM_LIMIT) : angle
   let bounds: { lo: number; hi: number; top?: number } | null = null
   const game: Required<ChickenGame> = { gameMode: false, throwHeld: false, throwCharging: false, aimFace: null, lookAngle: null, speedMult: 1, accelMult: 1, accelPower: 1, accelRamp: 0.5, buddha: 0, fizz: 0, seat: null, slideSlope: null }
-  let auraShown = ''
+  let auraShown = '', auraOn = { buddha: 0, bubbles: 0 }
+  const auraEls = [...el.aura.children ?? []] as SVGElement[], fizzEls = [...el.fizz.children ?? []] as SVGElement[]
   function showAura() {
     const buddha = clamp(Math.floor(game.buddha) || 0, 0, BUDDHA_LAYERS), bubbles = clamp((Math.floor(game.fizz) || 0) * FIZZ_PER_DOSE, 0, FIZZ_BUBBLES.length)
     const key = `${buddha}/${bubbles}`
     if (key === auraShown) return
-    auraShown = key
+    auraShown = key; auraOn = { buddha, bubbles }
     el.aura.style.display = buddha ? '' : 'none'
-    el.aura.querySelectorAll<SVGElement>('[data-layer]').forEach((n, i) => { n.style.display = i < buddha ? '' : 'none' })
-    el.halo.style.display = 'none'
+    auraEls.forEach((n, i) => { n.style.display = i < buddha ? '' : 'none' })
     el.fizz.style.display = bubbles ? '' : 'none'
-    el.fizz.querySelectorAll<SVGElement>('[data-bubble]').forEach((n, i) => { n.style.display = i < bubbles ? '' : 'none' })
+    fizzEls.forEach((n, i) => { n.style.display = i < bubbles ? '' : 'none' })
+    moveAura(performance.now())
+  }
+  // the glow breathes; each bubble goes up and fades, one after the other
+  function moveAura(now: number) {
+    for (let i = 0; i < auraOn.buddha; i++) {
+      const time = 3.2 + i * 0.3
+      auraEls[i]?.setAttribute('opacity', (1 - 0.25 * Math.abs(1 - 2 * (now / 1000 / time % 1))).toFixed(3))
+    }
+    for (let i = 0; i < auraOn.bubbles; i++) {
+      const p = (now / 1000 + FIZZ_TIME - FIZZ_BUBBLES[i][1]) / FIZZ_TIME % 1
+      fizzEls[i]?.setAttribute('transform', `translate(0 ${(-20 - 190 * p).toFixed(1)})`)
+      fizzEls[i]?.setAttribute('opacity', (0.9 * (1 - Math.abs(1 - 2 * p))).toFixed(3))
+    }
   }
   const wallLo = () => bounds ? bounds.lo : LIMIT_BORDER, wallHi = () => bounds ? bounds.hi : W - LIMIT_BORDER
   const wallTop = () => bounds?.top ?? LIMIT_BORDER
@@ -2661,7 +2675,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       el.neck.setAttribute('transform', `rotate(${neckA} ${base[0]} ${base[1]})`)
       // Aim the beak immediately, independently of how far the neck has retracted
       // or extended. Undo the parent transform, including facing and jump squash.
-      const parent = el.neck.getCTM()?.inverse()
+      const parent = ctm(el.neck)?.inverse()
       const dx = Math.cos(p.angle), dy = Math.sin(p.angle)
       const headA = parent ? Math.atan2(parent.b * dx + parent.d * dy, parent.a * dx + parent.c * dy) * DEG : a - neckA
       el.artNeck.setAttribute('transform', `translate(${base[0]} ${base[1]}) rotate(-73.5) scale(${Math.max(0.15, len)} 1) rotate(73.5) translate(${-base[0]} ${-base[1]})`)
@@ -2696,7 +2710,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const rig = heldItem && !swingNow && !consumable && !heldItem.atHand && !heldItem.throwing ? heldItem.rig ?? null : null
     let anchorX = 0, anchorY = 0
     if (rig?.at === 'mouth') {
-      const head = el.head.getCTM(), pivot = el.heldPivot.getCTM()
+      const head = ctm(el.head), pivot = ctm(el.heldPivot)
       if (head && pivot) { const m = new DOMPoint(mouthAt.x, mouthAt.y).matrixTransform(head).matrixTransform(pivot.inverse()); anchorX = m.x; anchorY = m.y }
     }
     const pivX = rig?.x ?? 0, pivY = rig?.y ?? 0
@@ -2734,7 +2748,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const upright = consumableAngle
       const contact = consumable.upright === -90 ? { x: 52, y: 0 } : { x: 15, y: -10 }
       const r = upright / DEG
-      const head = reach > 0 ? el.head.getCTM() : null, pivot = reach > 0 ? el.heldPivot.getCTM() : null
+      const head = reach > 0 ? ctm(el.head) : null, pivot = reach > 0 ? ctm(el.heldPivot) : null
       if (head && pivot && reach > 0) {
         const mouth = new DOMPoint(CHICKEN_MOUTH.x, CHICKEN_MOUTH.y).matrixTransform(head).matrixTransform(pivot.inverse())
         handX += (mouth.x - (contact.x * Math.cos(r) - contact.y * Math.sin(r)) - handX) * reach; handY += (mouth.y - (contact.x * Math.sin(r) + contact.y * Math.cos(r)) - handY) * reach
@@ -2929,9 +2943,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     let px = 1.4, py = 0
     // a bot (a chick) does not watch the mouse
     if (game.lookAngle != null || (pointer && !bot)) {
-      const r = game.lookAngle == null ? el.sclera.getBoundingClientRect() : null
-      let dx = game.lookAngle != null ? Math.cos(game.lookAngle) * 100 : pointer!.x - (r!.left + r!.width / 2)
-      const dy = game.lookAngle != null ? Math.sin(game.lookAngle) * 100 : pointer!.y - (stageY(r!.top) + r!.height / 2)
+      const at = game.lookAngle == null ? eyeOnStage() : null
+      let dx = game.lookAngle != null ? Math.cos(game.lookAngle) * 100 : pointer!.x - at!.x
+      const dy = game.lookAngle != null ? Math.sin(game.lookAngle) * 100 : pointer!.y - at!.y
       dx *= S.face
       const a = -(pose.body + pose.neck + pose.head - upAngle + va * S.face) / DEG
       const rx = dx * Math.cos(a) - dy * Math.sin(a), ry = dx * Math.sin(a) + dy * Math.cos(a)
@@ -3052,6 +3066,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     else if (remote) remoteStep(dt)
     else if (!isChickenControlsListening()) step(dt); else render()
     if (!portalEntry && !remote) stepHealth(dt)
+    if (auraOn.buddha || auraOn.bubbles) moveAura(now)
     raf = requestGameFrame(frame)
   }
   tagBoxes()
@@ -3071,6 +3086,13 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // (never above a spot the page asks to avoid, such as the portal: landing in it would leave the screen)
   if (opts.dropIn) fallFrom(dropX(), -160 * R.scale, 0, 0)
   raf = requestGameFrame(frame)
+
+  // the middle of her eye as the camera shows it (the pointer's own px)
+  function eyeOnStage() {
+    const m = ctm(el.head)
+    const x = m ? m.a * eyeAt.x + m.c * eyeAt.y + m.e : S.x, y = m ? m.b * eyeAt.x + m.d * eyeAt.y + m.f : S.y
+    return { x: W / 2 + (x - W / 2) * camZoom, y: H / 2 + (y - H / 2) * camZoom }
+  }
 
   // her shoulder (the item's pivot) on the screen, from the drawn rig
   function shoulder() {
@@ -3126,7 +3148,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (portalEntry) { portalEntry.x = entry.x; portalEntry.y = entry.y; return }
       // Keep the current pose (including an interrupted turn), with the same body
       // centre used by the portal's overlap test; physics and inputs stop now.
-      const m = el.root.getCTM()
+      const m = ctm(el.root)
       const centre = m ? new DOMPoint(0, -80).matrixTransform(m) : { x: S.x, y: S.y - 80 * R.scale }
       portalEntry = { ...entry, mode: 'enter', start: performance.now(), duration: Math.max(1, entry.durationMs), fromX: centre.x, fromY: centre.y, dx: 0, dy: 0, transform: `${drawnOffset()} ${el.root.getAttribute('transform') ?? ''}` }
       S.vx = 0; S.vy = 0; S.airBoost = 0; S.held = false
@@ -3345,7 +3367,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (changed || !next?.throwing || swingNow || next?.consumable?.progress !== undefined) throwTransition.reset()
       else if (next.throwing && !heldItem?.throwing && heldItem) {
         const m = el.held.transform.baseVal.consolidate()?.matrix
-        const wing = (heldItem?.back ? el.wingBack : el.wing).getCTM(), pivot = el.heldPivot.getCTM()
+        const wing = ctm(heldItem?.back ? el.wingBack : el.wing), pivot = ctm(el.heldPivot)
         if (m && wing && pivot) {
           const hand = new DOMPoint(armTip.x, armTip.y).matrixTransform(wing).matrixTransform(pivot.inverse())
           throwTransition.start({ x: m.e, y: m.f, angle: Math.atan2(m.b, m.a) * DEG, handX: hand.x, handY: hand.y }, performance.now())

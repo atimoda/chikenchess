@@ -126,6 +126,7 @@ import { createLayoutSync, deviceLabel, isSequencerLabel } from "@/lib/pigchicke
 import { SceneryVisibilityStyles } from "./scenery-region"
 import { graphicsQuality, subscribeQuality } from "@/lib/quality"
 import { matrixVision } from "@/lib/pigchicken/matrix-vision"
+import { RigLayer } from "./rig-layer"
 import { MatrixVision } from "@/components/pigchicken/matrix-vision"
 import { PaletteFilter } from "@/components/pigchicken/patio-palette"
 import type { PaletteParams } from "@/lib/pigchicken/palette"
@@ -3426,6 +3427,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       <div ref={ghostHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
       {/* the layout's NPCs, beside the chicks */}
       <div ref={npcHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />
+      <RigLayer />
       {/* the NPCs' talk balloons (their answers take clicks) */}
       <div ref={npcTalkRef} className="pointer-events-none fixed inset-0 z-[206]" />
       <canvas ref={wheelCanvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" />

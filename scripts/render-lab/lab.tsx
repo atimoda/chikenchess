@@ -9,7 +9,7 @@ import { Street } from "./street"
 
 type Row = { scene: SceneId; load: number; at: Partial<Record<Tech, Sample>>; limit: Partial<Record<Tech, Limit>> }
 const TECHS: { id: Tech; name: string; short: string }[] = [{ id: "today", name: "Como é hoje", short: "hoje" }, { id: "tuned", name: "Hoje, ajustado", short: "ajustado" }, { id: "game", name: "Jogo agora", short: "jogo" }, { id: "webgl", name: "WebGL", short: "WebGL" }]
-const techsOf = (id: SceneId) => TECHS.filter(t => (t.id !== "tuned" || sceneDef(id).tuned) && (t.id !== "game" || !["rain", "street", "zoom"].includes(id)))
+const techsOf = (id: SceneId) => TECHS.filter(t => (t.id !== "tuned" || sceneDef(id).tuned) && (t.id !== "game" || !["rain", "street", "zoom", "dolls"].includes(id)))
 const n1 = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 const limitText = (l?: Limit) => l ? l.load ? `${l.more ? "mais de " : ""}${l.load.toLocaleString("pt-BR")}` : "não segura 60" : ""
 

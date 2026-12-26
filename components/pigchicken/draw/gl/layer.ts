@@ -12,18 +12,24 @@ let mode: "auto" | "always" | "never" = "auto", stage: GlStage | null = null, tr
 /** always: even a WebGL done by the processor; never: the 2D drawing (scripts/render-lab). */
 export function useGl(to: typeof mode) { mode = to; if (!stage) tried = false }
 
+/** WebGL on this canvas, with nothing behind it; null: this browser has none worth using, or it was not wanted. */
+export function openStage(canvas: HTMLCanvasElement): GlStage | null {
+  // (?webgl=0 in the address shows the drawing without it, to compare)
+  if (mode === "never" || new URLSearchParams(window.location.search).get("webgl") === "0") return null
+  try { return new GlStage(canvas, { clear: true, real: mode !== "always" }) } catch { return null }
+}
+
 function open(): GlStage | null {
   if (tried) return stage
   tried = true
-  // (?webgl=0 in the address shows the 2D drawing, to compare)
-  if (typeof document === "undefined" || new URLSearchParams(window.location.search).get("webgl") === "0") return null
-  try {
-    const canvas = document.createElement("canvas")
-    stage = new GlStage(canvas, { clear: true, real: mode !== "always" })
+  if (typeof document === "undefined") return null
+  const canvas = document.createElement("canvas")
+  stage = openStage(canvas)
+  if (stage) {
     // the browser took it back (memory, a video driver restarting): 2D meanwhile, and a new one when it allows
     canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); stage = null; losses++ })
     canvas.addEventListener("webglcontextrestored", () => { if (losses < 3) tried = false })
-  } catch { stage = null }
+  }
   return stage
 }
 

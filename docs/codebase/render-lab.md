@@ -5,7 +5,9 @@
 - `batch.ts` (`GlStage`): recebe imagens, elipses, retângulos, traços curvos e brilhos e desenha tudo em poucas chamadas. As imagens pequenas ficam juntas num atlas.
 - `figures.ts`: pessoas e zumbis (`glHuman`, `glZombie`, `glPerson`), aliens comuns, manchas, poças, corpos, sangue e penas.
 - `layer.ts` (`glLayer(ctx)`): desenha num canvas fora da página e cola cada lote no canvas 2D na sua vez, só no retângulo usado. Assim a ordem, a tela dividida, a luneta e a transparência continuam valendo. Antes de um desenho 2D que pode ficar por cima, chame `layer.under(x, y, w, h)`; no fim, `layer.paint()`.
-- **Reserva:** sem WebGL 2, com WebGL feito pelo processador ou com o contexto perdido, `glLayer` devolve `null` e o desenho 2D assume. Por isso as duas versões existem: uma mudança de aparência em uma vai também na outra, e `compare.cjs` confere. `?webgl=0` no endereço força o 2D.
+- `rigs.ts` (`RigPainter`) e `components/pigchicken/rig-layer.tsx`: os bonecos do Pátio (jogadores, bots, NPCs, pintinhos, jogadores online) num canvas acima dos SVG deles. O `lib/chicken/engine.ts` continua movendo o SVG, que fica escondido e serve para medidas e para pegar o boneco com o ponteiro. Cada peça fixa (cabeça, asa, casaco, mão, item) vira imagem uma vez, com a chave no próprio desenho; por quadro só se leem posições, com `afterGameFrame` (`lib/game-frame.ts`), depois que todos se moveram.
+- **Boneco que volta ao SVG:** imagens ainda sendo preparadas, raio-X ou outro filtro, grupo meio transparente (entrada em portal, fantasma da lousa, comida acabando), tela dividida, sem WebGL. Peça nova no desenho do boneco funciona sem mudança se for `<g>`, `circle`, `ellipse`, `rect` ou `path` com `transform`, `opacity` e `display`. Não use `<animate>`: ele custa em todo quadro, mesmo escondido.
+- **Reserva:** sem WebGL 2, com WebGL feito pelo processador ou com o contexto perdido, `glLayer` devolve `null` e o desenho 2D assume. Por isso as duas versões existem: uma mudança de aparência em uma vai também na outra, e `compare.cjs` confere. `?webgl=0` no endereço força o 2D e o SVG.
 - **Continuam em 2D:** zumbi em raio-X ou eletrocutado, aliens do Templo e do catálogo, mortos-vivos, itens, interface.
 - **Algo novo:** prepare a imagem uma vez num canvas pequeno e desenhe com `gl.image`; evite `ctx.filter` e `shadowBlur` a cada quadro.
 
@@ -21,6 +23,7 @@ Página única que desenha as mesmas situações do Pátio com as duas tecnologi
 - **Como é hoje:** usa o próprio código do jogo. Zumbis, aliens, sangue e penas pelos arquivos de `components/pigchicken/draw/` em Canvas 2D; chuva em cinco canvas; a rua em HTML/SVG, a partir de `dortmundLayout()`.
 - **Hoje, ajustado:** o mesmo, sem dois desperdícios: o clarão do golpe sem `ctx.filter` (`light` em `drawZombie`; é o desenho 2D de reserva do jogo, e "Como é hoje" mantém o filtro antigo para comparação) e a rua esticada enquanto o zoom se move, em vez de repintada a cada passo. Só aparece nas cenas em que muda algo.
 - **Jogo agora:** o próprio `drawWorld` do jogo (`world.ts`), com o WebGL colado no canvas 2D.
+- **Bonecos (`dolls.ts`):** os bonecos do jogo andando sozinhos. "Como é hoje" mostra o SVG; "WebGL" usa o mesmo pintor do jogo.
 - **WebGL:** um canvas só, com as mesmas imagens, poses e cores (`gl/batch.ts` e `gl/figures.ts`). A rua vira imagens pintadas uma vez a partir do mesmo HTML (`street.tsx`).
 
 A simulação (`scenes.ts`) tem sorteio fixo e é a mesma nos dois lados.
