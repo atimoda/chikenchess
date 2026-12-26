@@ -45,7 +45,7 @@ No Pátio, no Templo e na Vila, em jogo local, online e no editor, vale a config
     - **Altura** (`height`, 100 a 2000 px em passos de 25, padrão 750 px; 12/12, v2.29.0): altura acima do próprio botão gerador da horda (`targetY = botão.y - height`). A descida inicial e os limites verticais de marcha, mergulho, perseguição e quique acompanham a altura do botão (incluindo botões em plataformas altas ou ilhas no céu); no online, `NetSpawn.y` carrega a altura do botão.
     - **Velocidade** (`speed`, 0,5× a 2,5×, padrão 1×), **Vida** (`hp`, 0,5× a 3×, padrão 1×) e **Quantidade** (`count`, fora do Modo switch: 0 = Padrão da formação, ou 1 a 24; no Modo switch vale o slider Quantidade do switch). Duplo clique num slider volta ao padrão.
     - *Escopo:* vale em todos os Pátios e modos, local e online (`NetSpawn.cfg` envia a configuração do botão ao dono do lobby, que sorteia os campos aleatórios e simula o movimento).
-    - **Notas por compasso** (`notes`, 22/12, v2.38.0; 0 a 8, padrão 0 = nenhuma): notas que a horda atira nos players a cada 4 batidas; ver [Botões encadeados](button-chain.md).
+    - **Notas por compasso** (`notes`, 22/12, v2.38.0; 0 a 8, 0 = nenhuma; padrão 2 desde 25/12, v2.40.0): notas que a horda atira nos players a cada 4 batidas; ver [Botões encadeados](button-chain.md).
   - *Online:* quem não é o dono do lobby manda no pedido o padrão escolhido no próprio navegador (`NetSpawn.p`, limpo para 0–31; fora da lista vira Fileira) e, quando houver, a configuração própria do botão (`NetSpawn.cfg`); a espécie viaja nos dados do alien e as cópias aparecem com ela.
 
 ## Piks (10/12, v2.27.0)

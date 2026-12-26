@@ -91,7 +91,10 @@ test('copying a chain wires the copies among themselves; one alone keeps waiting
 })
 
 test('a horde with notes fires them at the player in time, one without fires none, and the lobby gets the rate', () => {
-  assert.deepEqual(H.cleanAlienHorde({ notes: 99 }), { notes: 8 }); assert.equal(H.cleanAlienHorde({ notes: 0 }), undefined)
+  assert.deepEqual(H.cleanAlienHorde({ notes: 99 }), { notes: 8 }); assert.equal(H.cleanAlienHorde({ notes: 2 }), undefined)
+  // 2 by default; a button set to none keeps its 0, saved and sent
+  assert.equal(H.alienHordeRules(undefined).notes, 2); assert.deepEqual(H.cleanAlienHorde({ notes: 0 }), { notes: 0 })
+  assert.equal(L.normalizeElement(button('z', { alienHorde: { notes: 0 } })).params.alienHorde.notes, 0)
   const run = notes => {
     const c = createCombat()
     c.setBlastActors?.([{ id: 'p1', box: { l: 360, r: 440, t: 850, b: 1000 }, push() {} }])
@@ -104,9 +107,28 @@ test('a horde with notes fires them at the player in time, one without fires non
   assert.ok(seen.length >= 4, `fired ${seen.length}`)
   assert.ok(seen.every(n => n.source === 'horde'))
   assert.equal(run(0).seen.length, 0)
+  assert.ok(run(undefined).seen.length >= 2)
   const net = N.exportFoes(c.targets, 1, N.newFoeCache(), true), mirrors = []
   N.importFoes(mirrors, JSON.parse(JSON.stringify(net)), new Map())
   assert.equal(mirrors[0].data.f.notes, 4)
+})
+
+test('a horde high above its button still reaches the player with its notes, on the followers too', () => {
+  const run = (height, playerY) => {
+    const c = createCombat()
+    c.setBlastActors([{ id: 'p1', box: { l: 360, r: 440, t: playerY - 150, b: playerY }, push() {} }])
+    c.spawnAliens(1000, 400, { l: 0, r: 900 }, undefined, undefined, { count: 1, pattern: 'row', shape: 'grid', move: 'still', height, notes: 4 }, 954)
+    const seen = new Set()
+    for (let i = 0; i < 1200; i++) { c.music.tick?.(1 / 60); step(c); c.noteShots.forEach(n => seen.add(n.id)) }
+    return { c, shots: seen.size }
+  }
+  const high = run(2000, 1000)
+  assert.ok(high.shots >= 4, `fired ${high.shots}`)
+  // far below its button (another island), it leaves the players alone
+  assert.equal(run(400, 2600).shots, 0)
+  const mirrors = []
+  N.importFoes(mirrors, JSON.parse(JSON.stringify(N.exportFoes(high.c.targets, 1, N.newFoeCache(), true))), new Map())
+  assert.equal(mirrors[0].data.f.reach, 2350)
 })
 
 test('Subida das Ilhas: 1, 2, then 10 aliens; each button waits for the one below; every step is within a jump', () => {

@@ -90,6 +90,10 @@ const RECENT = [
       { title: 'Pátio · Golpe', items: [
         'Com o golpe segurado no clique direito, apertar Atirar interrompe o golpe na hora e o tiro sai. Quando o tiro termina e você solta Atirar, o golpe volta se o clique direito continua segurado. Vale para armas e instrumentos, e também no toque, no teclado e no gamepad.',
       ] },
+      { title: 'Pátio · Aliens', items: [
+        'Os aliens chamados pelo botão Aliens agora atiram: 2 notas a cada 4 batidas, também nos Pátios que já existem. Para mudar ou desligar, use Notas por compasso no Editar do botão.',
+        'Hordas com a Altura muito grande também alcançam os players com as suas notas.',
+      ] },
     ],
   },
 ]

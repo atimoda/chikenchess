@@ -46,7 +46,7 @@ import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type Net
 import { hordeBody, hordeHat, HORDE_SCALE, hordeZombie, type HordeBody } from '../chicken/humanoid-horde'
 import { HUMAN_SKEL } from '../chicken/humanoid'
 import { ALIEN_DEATH, ZOMBIE_BITE, ZOMBIE_PUSH, ZOMBIE_TIMES, tuneZombies, spawnAlienRow, spawnZombieAt, spawnZombieBody, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
-import { resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
+import { ALIEN_HORDE_NOTE_RANGE, resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { chorusField, createGroove, type ChorusField, type GrooveGain, type GrooveRules } from './groove'
 import { createButtonChain, type ButtonNeed, type Progress } from './button-chain'
 import { newTremolo, stepTremolo, type TremoloState } from './tremolo'
@@ -356,7 +356,7 @@ export type DummyState = { params: DummyParams; stage: number; tipT: number; cra
 // how long a locked button shakes after a hit (s)
 export const BUTTON_DENY = 0.35
 // a horde alien's note: how far from a player it is still fired, and its Velocidade (before SHOT_PACE)
-const HORDE_NOTE_RANGE = 1100, HORDE_NOTE_SPEED = 520
+const HORDE_NOTE_SPEED = 520
 // how long the tip stays up after it is destroyed (and after each hit while wrecked)
 export const TIP_TIME = 8
 export const TIP_AGAIN = 5
@@ -2330,16 +2330,16 @@ export function createCombat() {
   // Each browser fires at its own players, the owner's aliens drawn here included
   const lastHordeNote = new WeakMap<object, number>()
   function hordeNotes() {
-    const hordes = new Map<object, { notes: number; list: Target[] }>()
+    const hordes = new Map<object, { notes: number; reach: number; list: Target[] }>()
     for (const t of targets) {
-      const f = t.kind === 'alien' && t.deadT <= 0 && t.state !== 'converted' && !((t.stun ?? 0) > 0) ? (t.data as { f?: { notes?: number } } | undefined)?.f : undefined
+      const f = t.kind === 'alien' && t.deadT <= 0 && t.state !== 'converted' && !((t.stun ?? 0) > 0) ? (t.data as { f?: { notes?: number; reach?: number } } | undefined)?.f : undefined
       if (!f?.notes) continue
       const h = hordes.get(f)
-      if (h) h.list.push(t); else hordes.set(f, { notes: f.notes, list: [t] })
+      if (h) h.list.push(t); else hordes.set(f, { notes: f.notes, reach: f.reach ?? ALIEN_HORDE_NOTE_RANGE, list: [t] })
     }
     if (!hordes.size) return
     const spb = music.secondsPerBeat()
-    hordes.forEach(({ notes, list }, f) => {
+    hordes.forEach(({ notes, reach, list }, f) => {
       const slot = Math.floor(music.beat * notes / 4), last = lastHordeNote.get(f)
       if (slot === last) return
       lastHordeNote.set(f, slot)
@@ -2350,7 +2350,7 @@ export function createCombat() {
         for (const a of blastActors) {
           if (!a.id || shotRooms.has(a.id)) continue
           const tx = (a.box.l + a.box.r) / 2, ty = (a.box.t + a.box.b) / 2, dist = Math.hypot(tx - t.x, ty - y)
-          if (dist <= HORDE_NOTE_RANGE && (!best || dist < best.dist)) best = { t, y, tx, ty, dist }
+          if (dist <= reach && (!best || dist < best.dist)) best = { t, y, tx, ty, dist }
         }
         return best ? [best] : []
       })

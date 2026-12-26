@@ -28,7 +28,7 @@ export type AlienHordeConfig = {
   speed?: number // multiplier: 0.5..2.5 (default 1)
   hp?: number // multiplier: 0.5..3 (default 1)
   count?: number // 0: pattern default, 1..24: fixed count (ignored when Modo switch sets its own count)
-  notes?: number // notes the horde fires at the players per bar of four beats, 0..8 (default 0: none)
+  notes?: number // notes the horde fires at the players per bar of four beats, 0..8 (default 2; 0: none, kept when saved)
 }
 
 export const ALIEN_HORDE_DEFAULTS: Required<AlienHordeConfig> = {
@@ -39,7 +39,7 @@ export const ALIEN_HORDE_DEFAULTS: Required<AlienHordeConfig> = {
   speed: 1,
   hp: 1,
   count: 0,
-  notes: 0,
+  notes: 2,
 }
 
 export const ALIEN_HORDE_HEIGHT = { min: 100, max: 2000, step: 25 }
@@ -47,6 +47,9 @@ export const ALIEN_HORDE_SPEED = { min: 0.5, max: 2.5 }
 export const ALIEN_HORDE_HP = { min: 0.5, max: 3 }
 export const ALIEN_HORDE_COUNT_MAX = 24
 export const ALIEN_HORDE_NOTES_MAX = 8
+/** how far from a player an alien still fires: a horde called higher up reaches down to its own button */
+export const ALIEN_HORDE_NOTE_RANGE = 1100
+export const hordeNoteReach = (height: number) => Math.max(ALIEN_HORDE_NOTE_RANGE, height + 350)
 
 export const ALIEN_HORDE_PATTERNS: { value: AlienHordePattern; label: string }[] = [
   { value: 'random', label: msg('Aleatório (a cada geração)') },
@@ -184,6 +187,7 @@ export type ResolvedAlienHorde = {
   height: number
   speed: number
   notes: number
+  reach: number
   cols: number
   rows: number
   gap: number
@@ -375,5 +379,5 @@ export function resolveAlienHorde(
     : defs.map(d => ({ ...d, hp: Math.max(5, Math.round(d.hp * rules.hp)) }))
 
   const { slots, rows } = layoutSlots(scaledDefs, cols, gap, shape, rand)
-  return { patternId, shape, move, height: rules.height, speed: rules.speed, notes: rules.notes, cols, rows, gap, slots }
+  return { patternId, shape, move, height: rules.height, speed: rules.speed, notes: rules.notes, reach: hordeNoteReach(rules.height), cols, rows, gap, slots }
 }
