@@ -26,7 +26,7 @@ test('the prizes of a city exist, are not for sale and its accessories start loc
       assert.ok(LOOK_ART.BREEDS.some(b => b.id === id), id)
       assert.equal(shopPrice(LOOK_ART.SLOTS.map(s => ({ slot: s.id, breed: id }))), null, id)
     }
-    for (const a of prizes.accessories) {
+    for (const a of [...prizes.accessories, ...(prizes.host ? [prizes.host] : [])]) {
       assert.ok(ACCESSORIES[a.slot].some(x => x.id === a.id), a.id)
       assert.ok(WON_ACCESSORIES.has(R.accessoryKey(a.slot, a.id)), a.id)
     }
@@ -34,7 +34,7 @@ test('the prizes of a city exist, are not for sale and its accessories start loc
 })
 
 test('the match gives a skin, the full hall an accessory, both the kit; nothing comes twice', () => {
-  const first = R.winPhaseMatch(CITY, () => 0)
+  const first = R.winPhaseMatch(CITY, false, () => 0)
   assert.deepEqual(first, [{ kind: 'skin', id: 'chi-estreia' }])
   assert.ok(R.skinKeys('chi-estreia').every(k => getBought().has(k)))
   const eggs = getPlayerProfile().goldenEggs
@@ -45,13 +45,22 @@ test('the match gives a skin, the full hall an accessory, both the kit; nothing 
   R.prizeQueue.shown()
   assert.deepEqual(kinds(R.prizeQueue.get()), ['accessory', 'eggs', 'kit'])
   // again: another skin, another accessory, no more eggs nor kit
-  assert.deepEqual(R.winPhaseMatch(CITY, () => 0), [{ kind: 'skin', id: 'chi-valsa' }])
+  assert.deepEqual(R.winPhaseMatch(CITY, false, () => 0), [{ kind: 'skin', id: 'chi-valsa' }])
   assert.deepEqual(R.winPhaseMatch(CITY), [])
   const ids = new Set([second[0].id])
   for (let i = 0; i < 2; i++) { const p = R.winPhaseChallenge(CITY, true); assert.deepEqual(kinds(p), ['accessory']); ids.add(p[0].id) }
   assert.equal(ids.size, 3)
   assert.deepEqual(R.winPhaseChallenge(CITY, true), [])
   assert.deepEqual(R.phaseDone(CITY), { match: true, challenge: true, clean: true, kit: true })
+})
+
+test("beating the NPC that challenges at the table also gives the piece it offers, once, whatever was won before", () => {
+  const cap = { kind: 'accessory', slot: 'hat', id: 'caretaker' }
+  // (the skins were won in the test before, against the plain bot)
+  assert.ok(!getBought().has('hat:caretaker'))
+  assert.deepEqual(R.winPhaseMatch(CITY, true), [cap])
+  assert.ok(getBought().has('hat:caretaker'))
+  assert.deepEqual(R.winPhaseMatch(CITY, true), [])
 })
 
 test('a city without prizes gives nothing', () => {

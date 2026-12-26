@@ -97,6 +97,20 @@ const hats: [string, string][] = [
       star(6, -11, 4.6) +
       line('M-19-3Q-19 7-9 12', '#e3b23c', 1.6),
   ],
+  // the caretaker's peaked cap: navy wool wider than its band, a yellow braid and a dark visor
+  [
+    msg('Quepe do Zelador'),
+    p('M-20-12Q-29-18-26-22Q-18-31 4-30Q27-29 30-20Q30-15 21-11Q0-3-20-12Z', '#26324a') +
+      p('M-14-14Q-20-20-14-25Q-4-30 8-29Q27-28 30-20Q29-16 21-12Z', '#3d4f6d') +
+      p('M-24-22Q-14-30 4-29Q22-28 28-21Q14-24 0-24Q-14-24-24-22Z', '#566b8d') +
+      p('M-20-13Q0-7 21-12L21-3Q0 3-20-3Z', '#2c3a54') +
+      line('M-20-10Q0-4 21-9M-20-5Q0 1 21-4.5', '#e8bd45', 1.9) +
+      p('M-10-2Q6 2 21-5Q32-4 35 2Q22 7 6 4Q-5 3-10-2Z', '#171a24') +
+      p('M6 0Q20 0 30-1Q21 3 8 2Z', '#4b5468') +
+      oval(8, -14, 4.6, 5, '#b88a2c') +
+      oval(8, -14.4, 3.2, 3.6, '#f1cf6b') +
+      line('M8-16.4V-12.4', '#8a6420', 1.3),
+  ],
 ]
 
 const frames = [msg('Aro de ouro'), msg('Matrix'), msg('Óculos de Itu'), msg('Redondos'), msg('Aviador'), msg('Monóculo'), msg('Proteção'), msg('Binóculo de ópera')]
@@ -250,7 +264,7 @@ export type AccessorySlot = (typeof ACCESSORY_SLOTS)[number]
 export type Accessories = Record<AccessorySlot, string>
 export const ACCESSORY_LABEL = { hat: msg('Chapéus'), glasses: msg('Óculos'), shoes: msg('Calçados') }
 const ids: Record<AccessorySlot, string[]> = {
-  hat: ['topHat', 'cap', 'cowboy', 'helmet', 'wizard', 'beanie', 'chef', 'bucket', 'usher'],
+  hat: ['topHat', 'cap', 'cowboy', 'helmet', 'wizard', 'beanie', 'chef', 'bucket', 'usher', 'caretaker'],
   glasses: ['gold', 'matrix', 'itu', 'round', 'aviator', 'monocle', 'goggles', 'opera'],
   shoes: ['dress', 'ankle', 'work', 'sneakers', 'rain', 'spats'],
 }
@@ -263,7 +277,7 @@ export const ACCESSORIES = {
   }),
 }
 /** The accessories that are not everyone's: won in the campaign's phases (lib/campaign-rewards.ts), never sold. */
-export const WON_ACCESSORIES: ReadonlySet<string> = new Set(['hat:usher', 'glasses:opera', 'shoes:spats'])
+export const WON_ACCESSORIES: ReadonlySet<string> = new Set(['hat:usher', 'hat:caretaker', 'glasses:opera', 'shoes:spats'])
 export function accessoriesOf(src: Partial<Record<AccessorySlot, unknown>>): Accessories {
   const get = (key: AccessorySlot) => {
     const v = src[key]

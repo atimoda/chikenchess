@@ -16,7 +16,7 @@ import { isCampaignTable } from "@/lib/campaign-playgrounds"
 import { winPhaseMatch } from "@/lib/campaign-rewards"
 import { conquerCity } from "@/lib/game-progression"
 import { lobbyFromUrl } from "@/lib/pigchicken/patio-store"
-import { CHESS_COUNTDOWN_MS, chessTop, chessVolume } from "@/lib/pigchicken/chess-table"
+import { CHESS_COUNTDOWN_MS, chessTop, chessVolume, npcOf } from "@/lib/pigchicken/chess-table"
 import { chessMatchAct, chessMatchOf, chessMatchEggs, chessMatchQuit, chessMatchResult, chessMinimize, chessTableStore, type ChessView } from "@/lib/pigchicken/chess-table-store"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { mixGain, subscribeMix } from "@/lib/pigchicken/mixer"
@@ -237,7 +237,7 @@ function Match({ view }: { view: ChessView }) {
             if (!playing) return
             chessMatchResult(view.tableId, view.serial, result)
             // in the phase's own playground, beating the bot is winning the campaign's match (its eggs go by the cesto)
-            if (result === "w" && view.botHere && isCampaignTable(lobbyFromUrl(), city.id)) { conquerCity(city.id); winPhaseMatch(city.id) }
+            if (result === "w" && view.botHere && isCampaignTable(lobbyFromUrl(), city.id)) { conquerCity(city.id); winPhaseMatch(city.id, npcOf(chessTableStore.state(view.tableId).seats[1]) !== null) }
           },
           onEggs: (eggs, side) => { if (playing) chessMatchEggs(view.tableId, side, eggs) },
           onDesync: () => setRound(r => r + 1),

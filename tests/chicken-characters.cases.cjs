@@ -396,10 +396,10 @@ test('wardrobe choices survive breed changes and older saves default to no acces
   assert.equal(wornAccessory(pig, 'hat', true), 'none')
 })
 
-test('all 23 accessories render on every breed and its Kids without mutating the base art', () => {
+test('all 24 accessories render on every breed and its Kids without mutating the base art', () => {
   const { ACCESSORIES } = loadTs('lib/chicken/accessories.ts')
   const { babyArt } = loadTs('lib/chicken/baby.ts')
-  assert.deepEqual([ACCESSORIES.hat.length, ACCESSORIES.glasses.length, ACCESSORIES.shoes.length], [9, 8, 6])
+  assert.deepEqual([ACCESSORIES.hat.length, ACCESSORIES.glasses.length, ACCESSORIES.shoes.length], [10, 8, 6])
   for (const { id } of LOOK_ART.BREEDS) {
     const plain = LOOK_ART.breedLook(id)
     const before = LOOK_ART.compose(plain)

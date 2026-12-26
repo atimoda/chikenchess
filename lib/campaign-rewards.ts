@@ -1,5 +1,5 @@
 // What a phase of the campaign gives (docs/mechanics/patio/campaign-rewards.md): winning the match on its table gives
-// one of the city's skins, its challenge one of the city's accessories, drawn among the ones the player does not have
+// one of the city's skins (and, against the NPC that challenges there, the piece of clothing it offers), its challenge one of the city's accessories, drawn among the ones the player does not have
 // yet, and both together the city's kit. What was won is kept in this browser, the skins and the accessories with what
 // the Vestiário's shop sold. The prizes wait in a queue for their ceremony (components/pigchicken/phase-prizes.tsx).
 import { ACCESSORIES, type AccessorySlot } from './chicken/accessories'
@@ -12,13 +12,16 @@ export type Prize =
   | { kind: 'accessory'; slot: AccessorySlot; id: string }
   | { kind: 'eggs'; n: number }
   | { kind: 'kit'; cityId: string }
-type CityPrizes = { skins: readonly string[]; accessories: readonly { slot: AccessorySlot; id: string }[] }
+type Piece = { slot: AccessorySlot; id: string }
+// host: what the NPC that challenges at the phase's table gives to who beats it
+type CityPrizes = { skins: readonly string[]; accessories: readonly Piece[]; host?: Piece }
 /** The golden eggs of a challenge done without firing a shot, once per phase. */
 export const NO_SHOT_EGGS = 5
 export const CITY_PRIZES: Readonly<Record<string, CityPrizes>> = {
   'dortmund-1966': {
     skins: ['chi-estreia', 'chi-valsa'],
     accessories: [{ slot: 'hat', id: 'usher' }, { slot: 'glasses', id: 'opera' }, { slot: 'shoes', id: 'spats' }],
+    host: { slot: 'hat', id: 'caretaker' },
   },
 }
 export const cityPrizes = (cityId: string): CityPrizes | null => Object.hasOwn(CITY_PRIZES, cityId) ? CITY_PRIZES[cityId] : null
@@ -63,13 +66,15 @@ function give(cityId: string, done: Done, prizes: Prize[]) {
   if (prizes.length) change([...queue, ...prizes])
   return prizes
 }
-/** The match on the phase's table was won against the bot. */
-export function winPhaseMatch(cityId: string, rand: () => number = Math.random): Prize[] {
+/** The match on the phase's table was won against the bot; host: the bot was the NPC that challenges there. */
+export function winPhaseMatch(cityId: string, host = false, rand: () => number = Math.random): Prize[] {
   const city = cityPrizes(cityId)
   if (!city) return []
   const has = getBought(), id = draw(city.skins.filter(s => !skinKeys(s).every(k => has.has(k))), rand)
-  if (id) buySkins(skinKeys(id))
-  return give(cityId, mark(cityId, 'match'), id ? [{ kind: 'skin', id }] : [])
+  const prizes: Prize[] = []
+  if (host && city.host && !has.has(accessoryKey(city.host.slot, city.host.id))) { buySkins([accessoryKey(city.host.slot, city.host.id)]); prizes.push({ kind: 'accessory', ...city.host }) }
+  if (id) { buySkins(skinKeys(id)); prizes.push({ kind: 'skin', id }) }
+  return give(cityId, mark(cityId, 'match'), prizes)
 }
 /** The phase's challenge was done (Dortmund: the hall full). clean: without firing a shot in it. */
 export function winPhaseChallenge(cityId: string, clean: boolean, rand: () => number = Math.random): Prize[] {

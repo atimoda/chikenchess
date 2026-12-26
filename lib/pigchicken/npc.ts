@@ -112,14 +112,14 @@ export function npcTalkWay(npc: Pick<NpcParams, 'lines'>, id: string, choice = 0
 
 /** The invitation to a match, as a talk: the challenge, whether the player knows chickenchess (the rules for who does
  * not), the match, and the lines for a table that is taken. `before`: lines of its own said when it is the player who
- * comes to talk, before the question. */
-export function npcChallenge(before: NpcLine[] = []): Pick<NpcParams, 'lines' | 'chess'> {
+ * comes to talk, before the question. offer: what it says when it is the one who comes. */
+export function npcChallenge(before: NpcLine[] = [], offer = 'Duvido alguém me vencer nesse jogo de xadrez musical.'): Pick<NpcParams, 'lines' | 'chess'> {
   const say = (id: string, text: string, to = 'next', choices: NpcChoice[] = []): NpcLine => ({ id, who: 'npc', text, to, choices })
   const deal = (no: string): NpcChoice[] => [{ text: 'Sim', to: 'play' }, { text: 'Não', to: no }]
   return {
     lines: [
       ...before.map((l, i) => (i === before.length - 1 ? { ...l, to: 'ask' } : l)),
-      say('offer', 'Eu estou disposto a dar meu kit de xadrez musical pra quem conseguir me vencer nesse jogo.'),
+      say('offer', offer),
       say('ask', 'Já jogou chickenchess?', 'next', [{ text: 'Sim', to: 'luck' }, { text: 'Não', to: 'next' }]),
       say('cards', 'A diferença é que tem umas cartinhas especiais.'),
       say('freeze', 'Você pode congelar uma peça do adversário por uma rodada.'),

@@ -17,7 +17,7 @@ const RECENT = [
         'A Ópera tem foyer com bilheteria e escadaria, plateia, palco com a orquestra e bastidores. Dá para escalar as paredes, os telhados e os camarotes, e na linha dourada da plateia os zumbis não alcançam.',
         'Com a casa cheia, a orquestra inteira toca o final, com dança, fogos, placar e Piks.',
         'Prêmios de Dortmund: vencer a partida dá uma skin da noite de gala, encher a plateia dá um acessório da Ópera e, sem dar nenhum tiro, ovos de ouro. Com os dois feitos vem o kit da cidade, com cerimônia própria.',
-        'Vestiário: skins Chi Estreia e Chi Valsa, chapéu Lanterninha, Binóculo de ópera e Polainas. Os acessórios ficam com cadeado até você ganhar.',
+        'Vestiário: skins Chi Estreia e Chi Valsa, chapéus Lanterninha e Quepe do Zelador, Binóculo de ópera e Polainas. Os acessórios ficam com cadeado até você ganhar.',
         'Os popups de Dortmund 1966 e Paris 1913 ganharam o botão Playground. As outras cidades ganham o seu aos poucos.',
       ] },
       { title: 'Campanha · Classical', items: [
@@ -42,7 +42,7 @@ const RECENT = [
         'O Mulligan agora funciona nas partidas contra o bot em qualquer mesa, como na campanha: 2 ovos, pela carta ou pelo histórico de jogadas. O xeque-mate na mesa continua final.',
       ] },
       { title: 'Pátio · NPCs', items: [
-        'O Zelador de Dortmund agora desafia você: dê pronto na mesa da praça e ele vem oferecer o kit dele a quem conseguir vencê-lo. Aceite e ele senta na sua frente, com as cartas na mão.',
+        'O Zelador de Dortmund agora desafia você: dê pronto na mesa da praça e ele vem oferecer o quepe dele a quem conseguir vencê-lo. Aceite e ele senta na sua frente, com as cartas na mão.',
         'Dá para chamá-lo para jogar conversando com ele. Se alguém já espera na mesa, ele manda você jogar com essa pessoa; se a mesa está ocupada, ele espera com você.',
         'Modo editor → NPC: nova rotina Desafiar no chickenchess, com a área em que ele vê as mesas, o tempo mínimo e máximo até ir ao player e todas as falas. Uma resposta da conversa pode levar a Jogar chickenchess com ele.',
       ] },

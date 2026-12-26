@@ -105,7 +105,7 @@ export function dortmundLayout(): PatioLayout {
   stand('npc', DORTMUND_TABLE_X + 300, S, { npc: { ...defaultNpc(), name: 'Zelador', breed: 'humano-zelador', face: -1, routine: 'chess', level: 3, ...npcChallenge([
     say('l1', 'Eu jogava com o maestro toda quinta. Ele me deve uma revanche.'),
     say('l2', 'Aqui já teve outra música. Tiraram antes de tirar a nossa.'),
-  ]), barks: ['Hoje eles não vão embora.'] } })
+  ], 'Eu estou disposto a dar meu quepe pra quem conseguir me vencer nesse jogo de xadrez musical.'), barks: ['Hoje eles não vão embora.'] } })
 
   // ---------- the foyer ----------
   // (behind the window of the box office, under its sign)
