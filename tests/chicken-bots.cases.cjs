@@ -438,3 +438,29 @@ test("an NPC's talk keeps its lines, answers and ways in their limits, and goes 
   assert.equal(N.npcTalkNext(n, 'l3', 2), null) // (next after the last line: the end)
   assert.equal(N.newNpcLineId(n.lines), 'l4')
 })
+
+// ---------- the challenger: an NPC that invites whoever gets ready at a Mesa de chickenchess ----------
+test("a challenger's invitation: every way through its talk ends in a match, a goodbye or the line of a taken table", () => {
+  const say = { id: 'l1', who: 'npc', text: 'Oi', to: 'end', choices: [] }
+  const raw = { routine: 'chess', ...N.npcChallenge([say]) }, n = N.normalizeNpc(raw)
+  assert.deepEqual(n.lines, raw.lines); assert.deepEqual(n.chess, raw.chess)
+  // the answers picked, in order: what it says on the way and how it ends
+  const walk = (from, picks) => {
+    const said = []
+    for (let id = from; ;) {
+      said.push(id)
+      const line = n.lines.find(l => l.id === id), pick = line.choices.length ? line.choices.findIndex(c => c.text === picks[0]) : 0
+      if (line.choices.length) picks = picks.slice(1)
+      const way = N.npcTalkWay(n, id, pick), next = N.npcTalkNext(n, id, pick)
+      if (!next) return [said, way]
+      id = next
+    }
+  }
+  assert.deepEqual(walk('offer', ['Sim', 'Sim']), [['offer', 'ask', 'luck'], 'play'])
+  assert.deepEqual(walk('offer', ['Sim', 'Não']), [['offer', 'ask', 'luck', 'bye', 'call'], 'end'])
+  assert.deepEqual(walk('l1', ['Não', 'Sim']), [['l1', 'ask', 'cards', 'freeze', 'shield', 'plan', 'ah', 'charm', 'notes', 'wild', 'match'], 'play'])
+  assert.deepEqual(walk('other', []), [['other', 'go'], 'end'])
+  assert.deepEqual(walk('full', []), [['full', 'wait'], 'end'])
+  // its wait is kept in order and in its limits; a line that is not there is no line
+  assert.deepEqual(N.normalizeNpc({ chess: { wait: [90, 2], approach: 'zz' } }).chess, { wait: [2, 60], approach: '', other: '', full: '' })
+})

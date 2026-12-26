@@ -357,3 +357,33 @@ test('Arquipélago das Almas: the Mesa de chickenchess stands on the floor in th
   assert.equal(acts[0].params.mineActivator.lock,true)
   assert.ok(Math.abs(acts[0].x-t.x)>1000)
 })
+
+test('Mesa de chickenchess: an NPC\'s invitation puts the two on the stools, or sends her to whoever waits, or finds no room',()=>{
+  S.resetChessTables(); S.setChessRole('local',-1); S.setChessTables([box('t1',0),box('t2',2000)])
+  const P=S.chessTableStore, step=t=>S.stepChessTables(t,near)
+  // ready on the right stool: White against the NPC, as against the bot
+  S.chessTableUse('t1',1,'p1',0)
+  assert.equal(S.chessWaiting('p1'),'t1')
+  assert.deepEqual(S.chessNpcOffer(['t2','t1'],'p1'),{id:'t1',join:null})
+  S.chessTableNpc('t1','npc-1','p1',10)
+  const s=P.state('t1')
+  assert.equal(s.phase,'countdown'); assert.equal(T.whoOf(s.seats[0]),'-1:p1'); assert.ok(T.isBot(s.seats[1])); assert.equal(T.npcOf(s.seats[1]),'npc-1')
+  assert.deepEqual(S.chessNpcSeat('npc-1'),{id:'t1',side:1}); assert.ok(S.chessInMatch('p1')); assert.equal(S.chessWaiting('p1'),null)
+  assert.equal(P.view.botHere,true)
+  assert.equal(T.npcOf(T.importChessTable(JSON.parse(JSON.stringify(T.exportChessTable(s,10))),10).seats[1]),'npc-1')
+  // the table taken: no room; and the same NPC does not sit at two tables
+  assert.equal(S.chessNpcOffer(['t1'],'p2'),null)
+  S.chessTableNpc('t2','npc-1','p2',20); assert.equal(P.state('t2').phase,'idle')
+  // online: someone of another browser waits with a stool free: she goes there, and the match is between the two
+  S.resetChessTables(); S.setChessRole('owner',1)
+  S.receiveChessNet(2,{q:[['u','t1',0,'p1']]},false,30)
+  assert.deepEqual(S.chessNpcOffer(['t1'],'p1'),{id:'t1',join:1})
+  // (a free table comes before that)
+  assert.deepEqual(S.chessNpcOffer(['t1','t2'],'p1'),{id:'t2',join:null})
+  S.chessTableUse('t1',1,'p1',40)
+  assert.deepEqual(P.state('t1').seats.map(T.whoOf),['2:p1','1:p1']); assert.equal(P.state('t1').phase,'countdown')
+  // another browser's invitation travels as a request to the owner
+  S.receiveChessNet(3,{q:[['n','t2','npc-1','p1']]},false,50)
+  assert.equal(T.npcOf(P.state('t2').seats[1]),'npc-1'); assert.equal(T.whoOf(P.state('t2').seats[0]),'3:p1')
+  step(60); S.resetChessTables(); S.setChessRole('local',-1)
+})

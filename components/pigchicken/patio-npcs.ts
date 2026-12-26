@@ -9,6 +9,10 @@
 // answers Cima/Agachar (or the mouse) pick one and Usar confirms. Pular or walking away closes it. Testar conversa
 // (lib/pigchicken/npc-talk-store.ts) opens it with the first player wherever they are, the Modo editor included.
 // With someone near and no talk, it says one of its loose phrases now and then in a balloon of its own.
+// A challenger (routine 'chess') watches the Mesas de chickenchess near its spot: when a player of this screen gets
+// ready at one, alone, it comes after a while and opens its talk. An answer that goes to 'play' puts the two on the
+// table's stools and starts the match, with the NPC as the bot (lib/pigchicken/chess-table-store.ts), or, with someone
+// else already waiting there or no table free, goes to the lines it has for that.
 // One that stands at the box office of a Casa de ópera is seen only through its window.
 import { botStep, createBotBrain, type BotActions, type BotBody, type BotBrain } from "@/lib/chicken/bot-brain"
 import { botParams } from "@/lib/chicken/bot-params"
@@ -17,8 +21,11 @@ import { LOOK_ART } from "@/lib/chicken/look-art"
 import { floorUnder, roofOver } from "@/lib/pigchicken/bot-sense"
 import type { Box } from "@/lib/pigchicken/combat"
 import { layoutFloorBelow, type LayoutElement } from "@/lib/pigchicken/layout"
-import { NPC_NAME_NEAR, NPC_TALK_FAR, NPC_TALK_NEAR, normalizeNpc, npcBotParams, npcLeader, npcTalkNext, npcTalkStart, type NpcParams } from "@/lib/pigchicken/npc"
-import { takeNpcTalkRequest } from "@/lib/pigchicken/npc-talk-store"
+import { NPC_NAME_NEAR, NPC_TALK_FAR, NPC_TALK_NEAR, normalizeNpc, npcBotParams, npcLeader, npcTalkNext, npcTalkStart, npcTalkWay, type NpcParams } from "@/lib/pigchicken/npc"
+import { npcNames, takeNpcTalkRequest } from "@/lib/pigchicken/npc-talk-store"
+import { chessStool, chessTop } from "@/lib/pigchicken/chess-table"
+import { chessInMatch, chessNpcOffer, chessTableNpc, chessTableStore, chessTableUse, chessWaiting } from "@/lib/pigchicken/chess-table-store"
+import { chessHandPose } from "@/lib/pigchicken/held-pose"
 import { operaBoothAt } from "@/lib/pigchicken/opera"
 import type { FrameInput } from "@/lib/pigchicken/combat"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
@@ -29,8 +36,10 @@ export type NpcFrame = {
   camX: number; camY: number; zoom: number; dt: number
   walls: { lo: number; hi: number; top?: number }
   boxes: Box[]
-  // the local players (world feet)
-  players: BotBody[]
+  // the local players (world feet), by their id
+  players: (BotBody & { id: string; eng: ChickenEngine })[]
+  // the stool where an NPC plays (world feet; null: it is in no match), from where it stands
+  seat: (npc: string, from: { x: number; y: number }) => { x: number; y: number; face: number; keepJump: boolean } | null
   editing: boolean
   // the first player's chicken (the one Testar conversa talks with)
   first: ChickenEngine | null
@@ -43,15 +52,22 @@ type Npc = {
   brain: BotBrain; actions: BotActions
   key: string // the Usar key shown over it this frame ('': none)
   bark: { text: string; left: number } | null; barkIn: number
+  seated: boolean // on a stool of a Mesa de chickenchess, in a match
+  ready: Map<string, string> // the table each player was ready at, last frame
+  visit: { local: string; table: string; wait: number; left: number } | null // whom it goes to invite, and in how long
+  refused: Set<string> // who said no when it came: it does not come to them again, they call it
   drawn: string // what its balloon shows (rebuilt only when it changes)
 }
-// a talk: which local player, with which NPC, the line it is on and the answer marked; test: Testar conversa
-type Talk = { local: string; npc: string; eng: ChickenEngine; line: string; sel: number; test: boolean }
+// a talk: which local player, with which NPC, the line it is on and the answer marked; test: Testar conversa; visit: the
+// NPC came to open it; join: it sent her to whoever waits at the table, and she goes when it is over
+type Talk = { local: string; npc: string; eng: ChickenEngine; line: string; sel: number; test: boolean; visit: boolean; join: boolean }
 
 const BALLOON = "position:absolute;left:0;top:0;max-width:240px;width:max-content;padding:7px 10px;border-radius:8px;background:rgba(12,16,14,.9);border:1px solid rgba(255,211,74,.7);color:#dfe8df;font:12px/1.35 ui-monospace,monospace;white-space:normal;text-shadow:none"
 const PILL = "position:absolute;left:0;top:0;min-width:20px;padding:2px 6px;border-radius:6px;background:rgba(12,16,14,.78);border:1.5px solid rgba(255,211,74,.85);color:#ffd34a;font:bold 12px ui-monospace,monospace;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s"
 // s between loose phrases while someone is near, and how long one stays
 const BARK_EVERY: [number, number] = [8, 16], BARK_FOR = 3
+// how long a challenger tries to get to the player it invites (s), how far beside them it stops (px) and how near it is there
+const VISIT_FOR = 15, VISIT_ASIDE = 85, VISIT_NEAR = 45
 const between = ([a, b]: [number, number]) => a + Math.random() * (b - a)
 // (the NPCs talked with in this page: their first talk is over)
 const talked = new Set<string>()
@@ -66,7 +82,7 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
     const n = npcs.get(id)
     if (!n) return
     n.eng.destroy(); n.div.remove(); n.name.remove(); n.hint.remove(); n.balloon.remove()
-    npcs.delete(id)
+    npcs.delete(id); npcNames.delete(id)
     for (const [local, t] of talks) if (t.npc === id) talks.delete(local)
   }
   // its home: the bottom middle of its box, on the floor under it
@@ -103,24 +119,41 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
     })
     eng.setGame({ gameMode: true })
     eng.setDevices([])
-    const n: Npc = { eng, div, name, hint, balloon, npc, look: npc.breed, spot: "", home: homeOf(el), brain: createBotBrain(Math.random), actions: {}, key: "", bark: null, barkIn: between(BARK_EVERY) / 2, drawn: "" }
+    const n: Npc = { eng, div, name, hint, balloon, npc, look: npc.breed, spot: "", home: homeOf(el), brain: createBotBrain(Math.random), actions: {}, key: "", bark: null, barkIn: between(BARK_EVERY) / 2, seated: false, ready: new Map(), visit: null, refused: new Set(), drawn: "" }
     eng.setBot(() => n.actions)
     return n
   }
   // a talk opens on its start line (none: nothing to say), goes on after a line or an answer, or ends
-  const open = (local: string, id: string, eng: ChickenEngine, test: boolean) => {
+  const open = (local: string, id: string, eng: ChickenEngine, test: boolean, visit = false) => {
     const n = npcs.get(id)
-    const line = n && npcTalkStart(n.npc, talked.has(id))
+    const line = n && ((visit && n.npc.chess.approach) || npcTalkStart(n.npc, talked.has(id)))
     if (!n || !line) return
     talked.add(id)
     for (const [k, t] of talks) if (t.npc === id || k === local) talks.delete(k)
-    talks.set(local, { local, npc: id, eng, line, sel: 0, test })
-    n.bark = null
+    talks.set(local, { local, npc: id, eng, line, sel: 0, test, visit, join: false })
+    n.bark = null; n.visit = null
+  }
+  const tablesOf = (n: Npc) => chessTableStore.boxes.filter(b => Math.hypot(b.x + b.w / 2 - n.home.x, b.y + b.h - n.home.y) <= n.npc.radius).map(b => b.id)
+  // the invitation accepted (or the player sent to whoever waits): the match starts, or the talk goes on to the line
+  // for the table as it is now
+  const play = (t: Talk, n: Npc) => {
+    if (t.test) { talks.delete(t.local); return }
+    t.visit = false
+    n.refused.delete(t.local)
+    const offer = chessNpcOffer(tablesOf(n), t.local), now = performance.now()
+    const say = !offer ? n.npc.chess.full : offer.join !== null && !t.join ? n.npc.chess.other : ""
+    if (say) { t.line = say; t.sel = 0; t.join = !!offer; return }
+    talks.delete(t.local)
+    if (!offer) return
+    if (offer.join === null) chessTableNpc(offer.id, t.npc, t.local, now)
+    else chessTableUse(offer.id, offer.join, t.local, now)
   }
   const advance = (t: Talk, choice = t.sel) => {
     const n = npcs.get(t.npc)
+    if (n && npcTalkWay(n.npc, t.line, choice) === "play") { play(t, n); return }
     const next = n && npcTalkNext(n.npc, t.line, choice)
-    if (!next) { talks.delete(t.local); return }
+    if (n && !next && t.join) { play(t, n); return }
+    if (!next) { if (n && t.visit) n.refused.add(t.local); talks.delete(t.local); return }
     t.line = next; t.sel = 0
   }
   // where a balloon or a label stands: over the head of this chicken, on the screen
@@ -176,7 +209,33 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
     if (what) at(b, overHead(line ? sayer : n.eng))
     return !!what && (!line || line.who === "npc")
   }
+  // a challenger's part of the frame: who just got ready alone at a table near it, how long until it goes to them, and
+  // where it stands to talk (null: its spot)
+  const challenge = (id: string, n: Npc, me: BotBody, dt: number): BotBody | null => {
+    const tables = tablesOf(n)
+    for (const p of frame.players) {
+      const at = chessWaiting(p.id) ?? "", was = n.ready.get(p.id) ?? ""
+      n.ready.set(p.id, at)
+      if (at && at !== was && !n.visit && !n.refused.has(p.id) && n.npc.lines.length && tables.includes(at)) n.visit = { local: p.id, table: at, wait: between(n.npc.chess.wait), left: VISIT_FOR }
+    }
+    const v = n.visit, who = v && frame.players.find(p => p.id === v.local)
+    if (!v) return null
+    if (!who || chessWaiting(v.local) !== v.table) { n.visit = null; return null }
+    if ((v.wait -= dt) > 0 || talks.has(v.local) || [...talks.values()].some(t => t.npc === id)) return null
+    if ((v.left -= dt) <= 0) { n.visit = null; return null }
+    // beside them: on the outer side of the stool they are at (the table is on the other), else the side it comes from
+    const box = chessTableStore.boxes.find(b => b.id === v.table)
+    const stool = box && ([0, 1] as const).map(s => chessStool(box, s)).find(s => who.x >= s.l - 4 && who.x <= s.r + 4 && who.y >= s.top - 24 && who.y <= s.floor + 2)
+    // (on the table's top: on it too, not past its ends)
+    const top = box && chessTop(box), upon = top && who.x >= top.l && who.x <= top.r && Math.abs(who.y - top.top) < 24 ? top : null
+    const side = upon ? (who.x < (upon.l + upon.r) / 2 ? VISIT_ASIDE : -VISIT_ASIDE) : me.x < who.x ? -VISIT_ASIDE : VISIT_ASIDE
+    const to = stool ? { x: stool.cx - stool.face * VISIT_ASIDE, y: stool.floor } : { x: who.x + side, y: upon ? upon.top : who.y }
+    if (me.grounded && Math.abs(me.x - to.x) < VISIT_NEAR && Math.abs(me.y - to.y) < VISIT_NEAR) { open(v.local, id, who.eng, false, true); return null }
+    return { ...to, vx: 0, vy: 0, grounded: true }
+  }
   return {
+    /** A local player has a talk open: Usar is its, before a stool's. */
+    talking: (local: string) => talks.has(local),
     engines: () => [...npcs.values()].map(n => n.eng),
     /** A local player's Usar near an NPC with something to say: opens, goes on or answers its talk (and is taken). */
     player(local: string, eng: ChickenEngine, input: FrameInput & { grabHeld?: boolean }, key: string, busy = false) {
@@ -201,7 +260,7 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
       if (busy || frame.editing || xs.held) return
       let best: Npc | null = null, bd = NPC_TALK_NEAR
       for (const [id, n] of npcs) {
-        if (!n.npc.lines.length || [...talks.values()].some(x => x.npc === id)) continue
+        if (!n.npc.lines.length || n.seated || [...talks.values()].some(x => x.npc === id)) continue
         const ns = n.eng.getMotionState(), d = Math.hypot(ns.x + frame.camX - mx, ns.y - frame.camY - my)
         if (d < bd) { best = n; bd = d }
       }
@@ -228,19 +287,34 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
         if (n && n.look !== npc.breed) { drop(el.id); n = undefined }
         if (!n) { n = create(el.id, el, npc); npcs.set(el.id, n) }
         n.npc = npc
+        if (npcNames.get(el.id) !== npc.name) npcNames.set(el.id, npc.name)
         const spot = `${el.x}:${el.y}:${el.w}:${el.h}:${npc.face}`
-        if (n.spot !== spot || opened) { n.spot = spot; n.home = homeOf(el); place(n) }
+        if (n.spot !== spot || opened) { n.spot = spot; n.home = homeOf(el); n.visit = null; place(n) }
         const booth = operas.length ? operaBoothAt(operas, n.home.x, n.home.y) : null
         n.div.style.clipPath = booth ? through(booth) : ""
         n.eng.setBounds(f.walls)
         n.eng.setCameraZoom(f.zoom)
         const xs = n.eng.getMotionState()
         const me = { x: xs.x + f.camX, y: xs.y - f.camY, vx: xs.vx, vy: xs.vy, grounded: xs.grounded }
-        if (f.editing || xs.held || xs.state.startsWith("portal")) n.actions = {}
+        // in a match it sits on its stool, with the hand of cards; the table free again, it gets up and goes back
+        const seat = f.seat(el.id, me)
+        if (seat || n.seated) {
+          n.eng.setGame({ seat: seat && { ...seat, x: seat.x - f.camX, y: seat.y + f.camY } })
+          n.eng.setHeld(seat && chessHandPose(seat.face))
+          n.seated = !!seat; n.visit = null
+        }
+        // (a match began for the one it talks with: the talk is over)
+        for (const [local, t] of talks) if (t.npc === el.id && chessInMatch(local)) talks.delete(local)
+        const goes = npc.routine === "chess" && !f.editing && !seat ? challenge(el.id, n, me, f.dt) : null
+        const partner = npc.routine === "chess" ? [...talks.values()].find(t => t.npc === el.id) : undefined
+        // (it turns to whom it talks with, and at its spot to the side it was put facing)
+        const face = partner ? (partner.eng.getMotionState().x < xs.x ? -1 : 1) : npc.routine === "chess" && !goes && Math.abs(me.x - n.home.x) < 30 && Math.abs(me.vx) < 8 ? npc.face : xs.face
+        if (f.editing || seat || xs.held || xs.state.startsWith("portal")) n.actions = {}
+        else if (partner || face !== xs.face) n.actions = face !== xs.face ? { [face > 0 ? "right" : "left"]: true } : {}
         else {
           const P = npcBotParams(npc, botParams())
           const out = botStep(n.brain, {
-            me, leader: npcLeader(npc, n.home, f.players), ground: WORLD_GROUND_Y,
+            me, leader: goes ?? npcLeader(npc, n.home, f.players), ground: WORLD_GROUND_Y,
             items: [], foes: [], armed: false, empty: false, origin: me, range: 0, minHold: 0,
             roofOver: (x, from, to) => roofOver(f.boxes, x, from, to), floorUnder: (x, y) => floorUnder(f.boxes, x, y),
           }, "follow", npc.level, f.dt, Math.random, P)
@@ -252,13 +326,13 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
         // (a loose phrase now and then, while someone is near and nobody talks with it)
         const near = f.players.some(p => Math.hypot(p.x - me.x, p.y - me.y) < NPC_NAME_NEAR)
         if (n.bark && (n.bark.left -= f.dt) <= 0) n.bark = null
-        if (!talk && !f.editing && near && npc.barks.length && !n.bark && (n.barkIn -= f.dt) <= 0) {
+        if (!talk && !n.seated && !f.editing && near && npc.barks.length && !n.bark && (n.barkIn -= f.dt) <= 0) {
           n.bark = { text: npc.barks[Math.floor(Math.random() * npc.barks.length)], left: BARK_FOR }
           n.barkIn = between(BARK_EVERY)
         }
         const said = drawBalloon(n, talk)
         // its name over its head, while a player is near (and always in the Modo editor); the Usar key over it
-        const shown = !!npc.name && !said && (f.editing || near)
+        const shown = !!npc.name && !said && !n.seated && (f.editing || near)
         if (n.name.textContent !== npc.name) n.name.textContent = npc.name
         n.name.style.opacity = shown ? "1" : "0"
         const head = shown || n.key ? overHead(n.eng) : null

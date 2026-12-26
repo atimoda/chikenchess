@@ -97,9 +97,11 @@ export const chessRadiusLabel = (r: number) => (r <= 0 ? t('som desligado') : t(
 // ---------- the queue ----------
 
 // who is on a stool's side of the match: a player (`${pid}:${local id}`: the browser's pid online, -1 offline, and
-// the Parquinho's id of the player in that browser) or the bot
-export type ChessOccupant = { who: string } | { bot: true }
-export const isBot = (o: ChessOccupant | null | undefined): o is { bot: true } => !!o && 'bot' in o
+// the Parquinho's id of the player in that browser) or the bot (`npc`: the NPC of the layout that plays as the bot, by
+// its element's id, and sits there)
+export type ChessOccupant = { who: string } | { bot: true; npc?: string }
+export const isBot = (o: ChessOccupant | null | undefined): o is { bot: true; npc?: string } => !!o && 'bot' in o
+export const npcOf = (o: ChessOccupant | null | undefined) => (isBot(o) ? o.npc ?? null : null)
 export const whoOf = (o: ChessOccupant | null | undefined) => (o && 'who' in o ? o.who : null)
 export const chessWho = (pid: number, local: string) => `${pid}:${local}`
 // the browser and the player of a seat's who
@@ -168,6 +170,25 @@ export function chessUse(s: ChessTableState, side: ChessSide, who: string, now: 
   seats[side] = { who }
   // both sides taken: the count starts
   return seats[0] && seats[1] ? chessStart({ ...s, seats }, now, next) : { ...s, seats }
+}
+// what an NPC that invites a player finds at a table: it can sit down with her ('npc': nobody else is waiting there),
+// someone else waits there with a stool free ('join', and which one), or there is no room (null)
+export function chessNpcRoom(s: ChessTableState, who: string): { kind: 'npc' } | { kind: 'join'; side: ChessSide } | null {
+  if (s.phase !== 'idle') return null
+  const other = s.seats.findIndex(o => o && whoOf(o) !== who)
+  if (other < 0) return { kind: 'npc' }
+  const side: ChessSide = other === 0 ? 1 : 0
+  return s.seats[side] && whoOf(s.seats[side]) !== who ? null : { kind: 'join', side }
+}
+// she accepted an NPC's invitation: White against it, as against the bot (someone who got to the table meanwhile plays
+// her instead)
+export function chessUseNpc(s: ChessTableState, who: string, npc: string, now: number, next: { serial: number; city: string }): ChessTableState {
+  const room = chessNpcRoom(s, who)
+  if (!room) return s
+  if (room.kind === 'npc') return chessStart({ ...s, seats: [{ who }, { bot: true, npc }] }, now, next)
+  const seats: ChessTableState['seats'] = [...s.seats]
+  seats[room.side] = { who }
+  return chessStart({ ...s, seats }, now, next)
 }
 // the count starts for the two on the stools, with a new match
 export function chessStart(s: ChessTableState, now: number, next: { serial: number; city: string }): ChessTableState {
@@ -257,17 +278,17 @@ export function chessPrized(s: ChessTableState, result: ChessResult, prize: Ches
 
 // ---------- over the network ----------
 
-// a table as it travels (chess-table-store.ts, the owner's "share" message): its seats ('bot', a who or ''), its phase,
+// a table as it travels (chess-table-store.ts, the owner's "share" message): its seats ('bot', 'bot:' and the NPC playing as it, a who or ''), its phase,
 // how long ago that phase began (each browser has its own clock) and its match
 export type NetChessTable = [string, string, ChessPhase, number, ChessMatchState | null]
 export function exportChessTable(s: ChessTableState, now: number): NetChessTable {
-  const seat = (o: ChessOccupant | null) => (isBot(o) ? 'bot' : whoOf(o) ?? '')
+  const seat = (o: ChessOccupant | null) => (isBot(o) ? (o.npc ? `bot:${o.npc}` : 'bot') : whoOf(o) ?? '')
   return [seat(s.seats[0]), seat(s.seats[1]), s.phase, Math.max(0, Math.round(now - s.since)), s.match]
 }
 const WHO = /^-?\d{1,4}:[\w-]{1,40}$/
 export function importChessTable(raw: unknown, now: number): ChessTableState | null {
   if (!Array.isArray(raw) || raw.length < 5) return null
-  const seat = (v: unknown): ChessOccupant | null => (v === 'bot' ? { bot: true } : typeof v === 'string' && WHO.test(v) ? { who: v } : null)
+  const seat = (v: unknown): ChessOccupant | null => (v === 'bot' ? { bot: true } : typeof v === 'string' && /^bot:.{1,80}$/.test(v) ? { bot: true, npc: v.slice(4) } : typeof v === 'string' && WHO.test(v) ? { who: v } : null)
   const phase = raw[2] === 'countdown' || raw[2] === 'playing' ? raw[2] : 'idle'
   const age = typeof raw[3] === 'number' && Number.isFinite(raw[3]) ? Math.max(0, Math.min(raw[3], 86_400_000)) : 0
   const m = raw[4] as Partial<ChessMatchState> | null

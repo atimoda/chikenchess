@@ -8,7 +8,7 @@ import { t as tr } from "@/lib/i18n"
 import type { Combat, FrameInput } from "@/lib/pigchicken/combat"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { CHESS_QUEUE_REACH, atChessTable, chessPrompt, chessSlamOption, chessStool, chessTop, chessTopPrompt, onChessTop, whoOf, type ChessPrompt, type ChessSide } from "@/lib/pigchicken/chess-table"
-import { chessTableSlam, chessTableStore, chessTableUse, setChessListener, stepChessTables, takeChessEggs, takeChessRewards, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
+import { chessNpcSeat, chessTableSlam, chessTableStore, chessTableUse, setChessListener, stepChessTables, takeChessEggs, takeChessRewards, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
 import { emitFireworkEvent, queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 
 // the tables a player of this screen is at now (the ones with fixed options show them: draw/chess-table.ts)
@@ -40,6 +40,11 @@ const DRAG_MS = 520, DRAG_LIFT = 70
 export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, ChickenEngine][]; present?: (pid: number) => boolean }) {
   // the players being held on a stool: where each one stood when the drag began (world units) and when
   const drags = new Map<string, { x: number; y: number; at: number }>()
+  // on the way to a stool from where the drag began, or on it
+  const along = (d: { x: number; y: number; at: number }, s: ReturnType<typeof chessStool>, now: number) => {
+    const k = Math.min(1, (now - d.at) / DRAG_MS), u = k * k * (3 - 2 * k)
+    return { x: d.x + (s.cx - d.x) * u, y: d.y + (s.floor - d.y) * u - Math.sin(Math.PI * k) * DRAG_LIFT, face: s.face, keepJump: true }
+  }
   return {
     // once a frame, before the players: the count, the queues and the keys won
     step(now: number) {
@@ -108,8 +113,15 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
         d = { x: b.x, y: b.y, at: now }
         drags.set(who, d)
       }
-      const k = Math.min(1, (now - d.at) / DRAG_MS), u = k * k * (3 - 2 * k)
-      return { x: d.x + (s.cx - d.x) * u, y: d.y + (s.floor - d.y) * u - Math.sin(Math.PI * k) * DRAG_LIFT, face: s.face, keepJump: true }
+      return along(d, s, now)
+    },
+    // where an NPC playing as the bot sits (world units), from the count until the table is free; from: its feet now
+    npcSeat(npc: string, from: { x: number; y: number }, now = performance.now()) {
+      const key = `npc:${npc}`, at = chessNpcSeat(npc), box = at && chessTableStore.boxes.find(b => b.id === at.id)
+      if (!box) { drags.delete(key); return null }
+      const d = drags.get(key) ?? { x: from.x, y: from.y, at: now }
+      drags.set(key, d)
+      return along(d, chessStool(box, at.side), now)
     },
     // the table the camera centers (world x of its middle): the one whose match the first player sits at
     focus(): number | null {

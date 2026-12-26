@@ -8,13 +8,14 @@
 // back), messed up with no match; the side of a player who sits down sets itself up, and during the match they
 // stand where the match has them, the taken ones lying beside the board. They slide from one place to the next.
 import { cities, getCityById } from "@/lib/cities-data"
-import { CHESS_RANDOM, CHESS_START_FEN, CHESS_TAG_H, CHESS_PROMPT_LABELS, chessRadiusLabel, chessStool, chessTop, chessWhoParts, isBot, whoOf, type ChessOption, type ChessSide, type ChessTableState } from "@/lib/pigchicken/chess-table"
+import { CHESS_RANDOM, CHESS_START_FEN, CHESS_TAG_H, CHESS_PROMPT_LABELS, chessRadiusLabel, chessStool, chessTop, chessWhoParts, isBot, npcOf, whoOf, type ChessOption, type ChessSide, type ChessTableState } from "@/lib/pigchicken/chess-table"
 import { CHESS_BOARD_W, CHESS_DZ, CHESS_SQ, PIECE_H, messPlaces, pieceSize, takenPlace, type PieceKind, type PiecePlace } from "@/lib/pigchicken/chess-pieces"
 import { chessTableStore, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { getNetState } from "@/lib/chicken/online-room"
 import { PLAYER_COLORS } from "@/lib/chicken/lobby"
 import { chessHints, chessNear } from "../chess-table-play"
+import { npcNames } from "@/lib/pigchicken/npc-talk-store"
 import { type Ctx } from "./shared"
 import { t as tr } from "@/lib/i18n"
 
@@ -295,9 +296,9 @@ function drawFixed(ctx: Ctx, b: ChessTableBox, camX: number, now: number) {
 }
 
 // the name over a stool: a player of this screen by her name here, one of another browser by that browser's name (with
-// her number when it has more than one), the bot
-function seatName(who: string | null, bot: boolean, people: { names?: Record<string, string>; colors?: Record<string, string> }) {
-  if (bot || who === null) return { name: "Bot", color: "#9fd3ff" }
+// her number when it has more than one), the bot (or the NPC that plays as it)
+function seatName(who: string | null, bot: boolean, npc: string | null, people: { names?: Record<string, string>; colors?: Record<string, string> }) {
+  if (bot || who === null) return { name: (npc && npcNames.get(npc)) || "Bot", color: "#9fd3ff" }
   const local = chessTableStore.local(who)
   if (local !== null) return { name: people.names?.[local] ?? local, color: people.colors?.[local] ?? "#ffffff" }
   const { pid, local: id } = chessWhoParts(who), p = getNetState().info?.players.find(o => o.pid === pid)
@@ -313,7 +314,7 @@ function drawSeats(ctx: Ctx, b: ChessTableBox, camX: number, people: { names?: R
   for (const side of [0, 1] as ChessSide[]) {
     const s = chessStool(b, side), x = s.cx - camX, o = st.seats[side]
     if (o) {
-      const { name, color } = seatName(whoOf(o), isBot(o), people)
+      const { name, color } = seatName(whoOf(o), isBot(o), npcOf(o), people)
       ctx.font = "bold 14px ui-monospace, monospace"
       ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,0.75)"; ctx.strokeText(name, x, s.top - 150)
       ctx.fillStyle = color; ctx.fillText(name, x, s.top - 150)
