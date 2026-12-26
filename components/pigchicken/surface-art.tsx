@@ -6,7 +6,8 @@
 // & golden flowers, optional animated waterfall, hanging crimson-gold banners and bobbing satellite rocks.
 // Gouache biomes add sponged paint dabs, wet-on-wet top ridge transitions and an organic brush-dabbed edge filter.
 import { memo, useId, useMemo } from "react"
-import { isGouacheSurface, surfaceTopEdges, type SurfaceParams, type SurfacePoint } from "@/lib/pigchicken/surfaces"
+import { isGouacheSurface, isStreetSurface, surfaceTopEdges, type SurfaceParams, type SurfacePoint } from "@/lib/pigchicken/surfaces"
+import { PavementArt } from "./street/pavement"
 
 type Look = {
   fill: string; shade: string; outline: string
@@ -17,7 +18,7 @@ type Look = {
   gouacheDabs?: [string, string, string]
 }
 
-const LOOKS: Record<SurfaceParams["style"], Look> = {
+const LOOKS: Record<Exclude<SurfaceParams["style"], "cobbles" | "paving">, Look> = {
   village: {
     fill: "#77707a", shade: "#3d3846", outline: "#34303c", cap: [[8, "#34303c"], [3, "#e2cbab"]],
     pattern: { w: 97, h: 81, body: <>
@@ -270,7 +271,8 @@ function sampleGouacheEdgeDabs(edges: [SurfacePoint, SurfacePoint][], w: number)
 
 export const SurfaceArt = memo(function SurfaceArt({ surface, w, h }: { surface: SurfaceParams; w: number; h: number }) {
   const id = useId()
-  const look = LOOKS[surface.style] ?? LOOKS.village
+  const street = isStreetSurface(surface.style) ? surface.style : null
+  const look = LOOKS[surface.style as keyof typeof LOOKS] ?? LOOKS.village
   const isIsland = surface.style === "island"
   const isGouache = isGouacheSurface(surface.style)
   const { points, cap, topEdges, tufts, edgeDabs } = useMemo(() => {
@@ -298,6 +300,7 @@ export const SurfaceArt = memo(function SurfaceArt({ surface, w, h }: { surface:
     return { wfX, wfTop, wfW, bannerA, bannerB, bannerW, bannerH }
   }, [isIsland, topEdges, w, h])
 
+  if (street) return <svg aria-hidden="true" data-surface-style={street} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible"><PavementArt kind={street} points={points} w={w} h={h} rails={surface.rails} /></svg>
   return (
     <svg aria-hidden="true" data-surface-style={surface.style} width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="absolute inset-0 overflow-visible">
       <defs>

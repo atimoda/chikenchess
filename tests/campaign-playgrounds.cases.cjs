@@ -19,7 +19,8 @@ test('each campaign playground is an example Pátio with a table set to its city
     assert.equal(of('entry').length, 1)
     assert.ok(of('portal').some(e => e.params.portalTarget === layout.DEFAULT_PATIO_TARGET))
     const end = layout.worldEnd(l.settings.screens)
-    for (const e of l.elements) if (e.kind !== 'zone' && !e.depth) assert.ok(e.x >= 0 && e.x + e.w <= end, `${e.id} inside the world`)
+    for (const e of l.elements) if (e.kind !== 'zone' && !e.depth && !(e.kind === 'ground' && !e.solid && !e.hard)) // (a painted road goes on past the edge)
+      assert.ok(e.x >= 0 && e.x + e.w <= end, `${e.id} inside the world`)
     assert.equal(new Set(l.elements.map(e => e.id)).size, l.elements.length)
   }
 })

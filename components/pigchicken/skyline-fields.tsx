@@ -8,6 +8,7 @@ import { Trash2 } from "lucide-react"
 import { PatioRange } from "@/components/ui/patio-range"
 import { PatioSelect } from "@/components/ui/patio-select"
 import { SKYLINE_FACADES, SKYLINE_MAX_ROWS, SKYLINE_NUMS, SKYLINE_PRESETS, SKYLINE_PRESET_LABELS, SKYLINE_SHAPES, skylinePresetOf, skylineRowFrom, skylineSlotOf, skylineSlots, type SkylineFacade, type SkylineNum, type SkylineParams, type SkylinePreset, type SkylineRow } from "@/lib/pigchicken/skyline"
+import { CITYSCAPES, type Cityscape } from "@/lib/pigchicken/cityscape"
 import { useT, msg } from "@/lib/i18n"
 import { trRecord } from "@/lib/pigchicken/tr-options"
 
@@ -24,9 +25,9 @@ const FACE: SkylineNum[] = ["windowSize", "windowGap", "contrast"]
 // layers: the other layers of this Pátio's backdrop (its ranges and tree lines), for Posição
 export function SkylineFields({ skyline, layers, onChange }: { skyline: SkylineParams | undefined; layers: { label: string; depth: number }[]; onChange: (s: SkylineParams | undefined) => void }) {
   const t = useT()
-  const rows = skyline?.rows ?? []
+  const rows = skyline?.rows ?? [], city = skyline?.city
   const slots = skylineSlots(layers)
-  const setRows = (next: SkylineRow[]) => onChange(next.length ? { rows: next } : undefined)
+  const setRows = (next: SkylineRow[]) => onChange(next.length || city ? { rows: next, ...(city ? { city } : {}) } : undefined)
   const add = (preset: SkylinePreset) => setRows([...rows, skylineRowFrom(preset, rows.length * 7)])
   const row = (r: SkylineRow, i: number) => {
     const set = (p: Partial<SkylineRow>) => setRows(rows.map((o, k) => k === i ? { ...o, ...p } : o))
@@ -83,6 +84,8 @@ export function SkylineFields({ skyline, layers, onChange }: { skyline: SkylineP
   }
   return (
     <div className="grid gap-field px-4 pb-4">
+      <PatioSelect label={t("Cidade ao fundo")} options={trRecord({ none: msg("Nenhuma"), ...CITYSCAPES } as Record<Cityscape | "none", string>)} value={city ?? "none"}
+        onChange={c => onChange(c === "none" ? (rows.length ? { rows } : undefined) : { rows, city: c })} />
       {rows.map(row)}
       {rows.length < SKYLINE_MAX_ROWS && (
         <select aria-label={t("Adicionar fileira de prédios")} className={FIELD} value="" onChange={e => { if (e.target.value) add(e.target.value as SkylinePreset) }}>

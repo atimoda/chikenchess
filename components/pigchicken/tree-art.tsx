@@ -1,7 +1,7 @@
 "use client"
 
 import { memo, useMemo, type CSSProperties } from "react"
-import { treeColor, treeFlowerColor, treeGeometry, treeSurfaces, type TreeParams, type TreePoint } from "@/lib/pigchicken/trees"
+import { bareBranches, treeColor, treeFlowerColor, treeGeometry, treeSurfaces, type TreeParams, type TreePoint } from "@/lib/pigchicken/trees"
 import { drawTreeFoliage } from "@/lib/pigchicken/tree-foliage"
 import { SceneryWindBend } from "./scenery-wind-bend"
 
@@ -47,9 +47,9 @@ function drawTree(tree: TreeParams) {
       [50, 100], [q((tip[0] + farTip[0]) / 2), tip[1]], farTip, farBase,
     ]]) + "Z",
     roots: `M${trunk[0][0] - 3},100L${trunk[0][0] + 1},95L50,98L${farBase[0] - 1},94L${farBase[0] + 4},100Z`,
-    branches: tree.crown === "fronds" ? "" : branches.map(points => branchShape(points, Math.max(1.35, tree.trunkWidth * .24))).join(""),
+    branches: tree.crown === "fronds" ? "" : tree.crown === "bare" ? bareBranches(tree, geometry).map(b => branchShape(b.points, b.width)).join("") : branches.map(points => branchShape(points, Math.max(1.35, tree.trunkWidth * .24))).join(""),
     bark: barkPath(tree, trunk),
-    ...drawTreeFoliage(tree, crowns),
+    ...drawTreeFoliage(tree, tree.crown === "bare" ? [] : crowns),
     floors: pathLines(contacts.floors), walls: pathLines(contacts.walls),
   }
 }

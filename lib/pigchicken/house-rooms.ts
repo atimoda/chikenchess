@@ -3,7 +3,8 @@
 // that room only: the floors and walls of the Pátio outside are not hers, and the ones here are no one else's. The
 // measures come from the façade's own (lib/pigchicken/houses.ts). The art is in components/pigchicken/house-art.tsx,
 // who is where in house-rooms-store.ts, the frame's loop in components/pigchicken/house-doors.tsx.
-import { HOUSE_WALL, houseOpenings, houseRoof, openingGeometry, type HouseParams } from './houses'
+import { houseOpenings, houseRoof, houseWall, openingGeometry, type HouseParams } from './houses'
+import { townStoreys } from './town-front'
 import { domeDoors, domeWorldOutline, type DomeParams } from './dome'
 import { polygonContains } from '../chicken/hard-shapes'
 import type { LayoutElement } from './layout'
@@ -26,12 +27,11 @@ export function houseInterior(p: HouseParams): HouseInterior | null {
   const d = openingGeometry(p, opening)
   const top = Math.max(...houseRoof(p).map(point => point[1])) + 1
   const first = p.pitch + 10, storey = (94 - first) / p.floors
-  const floors: number[] = []
-  for (let f = 1; f < p.floors; f++) {
-    const y = first + f * storey
+  const floors: number[] = [], wall = houseWall(p)
+  for (const y of p.style === 'town' ? townStoreys(p) : Array.from({ length: p.floors - 1 }, (_, f) => first + (f + 1) * storey)) {
     if (y - (floors.at(-1) ?? top) >= STOREY_MIN && 100 - y >= STOREY_MIN) floors.push(y)
   }
-  return { room: { l: HOUSE_WALL.left, t: top, r: HOUSE_WALL.right, b: HOUSE_WALL.bottom }, door: { l: d.left, t: d.y, r: d.right, b: 100 }, floors }
+  return { room: { l: wall.left, t: top, r: wall.right, b: wall.bottom }, door: { l: d.left, t: d.y, r: d.right, b: 100 }, floors }
 }
 
 type HouseElement = Pick<LayoutElement, 'id' | 'kind' | 'x' | 'y' | 'w' | 'h' | 'rot' | 'layer' | 'solid' | 'hidden' | 'depth' | 'params'>

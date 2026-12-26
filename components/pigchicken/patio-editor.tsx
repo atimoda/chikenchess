@@ -1533,6 +1533,10 @@ function SurfaceFields({ el, surface, onChange }: { el: LayoutElement; surface: 
         </button>
       </div>
     )}
+    {surface.style === "cobbles" && <label className="flex items-center justify-between gap-3">
+      <span>{tr("Trilhos de bonde")}</span>
+      <input type="checkbox" checked={!!surface.rails} onChange={e => onChange({ ...surface, rails: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+    </label>}
     <p className="text-[#93a79a]">{tr("Contorno com {n} pontos, em volta do objeto inteiro. Com ele selecionado, clique numa linha da borda para criar um ponto, arraste os pontos e dê dois cliques num ponto para removê-lo (mínimo 3). O contorno é o desenho e a colisão; “Objeto duro” fica em Camada e colisões.", { n: surface.points.length })}</p>
   </>
 }

@@ -3,6 +3,7 @@
 // own Opacidade lets what is behind it show through. Pure: no DOM.
 import { drawnApart, elementDepth, ELEMENT_DEFS, isPowerElement, type LayoutElement, type LayoutLayer } from './layout'
 import { poleLamp } from './street-lamp'
+import { shiningHouse } from './town-front'
 
 // contrast and light: how much of each is left at the full depth (0 to 1; Contraste ao longe and Luz ao longe, in Céu e
 // luz). grey: the lightness that what loses contrast goes to (0 black to 1 white), the haze's own, before the hour's light.
@@ -46,7 +47,7 @@ export function depthRuns(elements: LayoutElement[]): DepthRun[] {
   return runs
 }
 
-const mayShine = (el: LayoutElement) => el.kind === 'lighthouse' || el.kind === 'streetlamp' || !!poleLamp(el)
+const mayShine = (el: LayoutElement) => el.kind === 'lighthouse' || el.kind === 'streetlamp' || !!poleLamp(el) || shiningHouse(el)
 /** What a layer of the world draws, back to front. Its Postes and Torres (drawnApart), with the wires, and its lights stay
  * out of the light that the hour puts on the rest, so a depth that has any of them closes the scenery behind it. */
 export type DrawPass = { what: 'scenery' | 'power' | 'light'; elements: LayoutElement[] }

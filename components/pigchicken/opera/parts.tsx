@@ -1,20 +1,14 @@
 // What the drawings of the Casa de ópera share (components/pigchicken/opera-art.tsx): its light and its colours, and the
 // small shapes they repeat. All of it in the building's own pixels, with the ground at y = H.
-import type { ReactNode } from "react"
 import { OPERA_SIZE } from "@/lib/pigchicken/opera"
+import { many, n1 as n, rnd } from "../art-kit"
 
 export const { w: W, h: H } = OPERA_SIZE
 /** The fill of one of the building's gradients. */
 export type Paint = (name: PaintName) => string
 export type PaintName = keyof typeof PAINTS
 
-/** A number from 0 to 1, always the same for the same pair. */
-export const rnd = (i: number, k = 0) => { const a = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return a - Math.floor(a) }
-const n = (v: number) => Math.round(v * 10) / 10
-export const poly = (points: readonly (readonly [number, number])[]) => `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join(" L")} Z`
-export const box = (l: number, t: number, r: number, b: number) => `M${n(l)} ${n(t)} H${n(r)} V${n(b)} H${n(l)} Z`
-export const dot = (x: number, y: number, r: number) => `M${n(x - r)} ${n(y)} a${n(r)} ${n(r)} 0 1 0 ${n(r * 2)} 0 a${n(r)} ${n(r)} 0 1 0 ${n(-r * 2)} 0 Z`
-export const many = (count: number, one: (i: number) => string) => Array.from({ length: count }, (_, i) => one(i)).join(" ")
+export { LitText, SIGN_FONT, box, dot, many, poly, rnd } from "../art-kit"
 
 type Stops = readonly (readonly [at: number, color: string, opacity?: number])[]
 // name: [x2, y2] of a linear gradient (0 0 → x2 y2), or "round", and its colours
@@ -62,13 +56,6 @@ export function folds(l: number, r: number, t: number, b: number, count: number,
   const strip = (from: number, to: number) => many(count, i => `M${n(l + (i + from) * w)} ${t} L${n(at(i + from))} ${b} L${n(at(i + to))} ${b} L${n(l + (i + to) * w)} ${t} Z`)
   return [strip(0.1, 0.42), strip(0.62, 1)]
 }
-
-/** Lit letters on a board: the same words behind themselves, wide and dim, are their glow. */
-export function LitText({ x, y, size, width, children, color = "#fff3d2", glow = "#ff9f43" }: { x: number; y: number; size: number; width?: number; children: ReactNode; color?: string; glow?: string }) {
-  const p = { x, y, fontSize: size, textAnchor: "middle" as const, textLength: width, lengthAdjust: "spacingAndGlyphs" as const, fontWeight: 700, style: { fontFamily: SIGN_FONT } }
-  return <><text {...p} fill="none" stroke={glow} strokeOpacity=".34" strokeWidth={size * 0.3} strokeLinejoin="round">{children}</text><text {...p} fill={color}>{children}</text></>
-}
-export const SIGN_FONT = "Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', ui-sans-serif, system-ui, sans-serif"
 
 /** A plant in a white pot: its foot at (x, y). */
 export function Plant({ x, y, k = 1, leaves = 9 }: { x: number; y: number; k?: number; leaves?: number }) {

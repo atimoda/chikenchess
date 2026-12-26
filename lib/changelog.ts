@@ -29,6 +29,10 @@ const RECENT = [
         'O último quadro da história vira o jogo, sem tela preta, e os pintinhos que nascem nela ficam com você na fase.',
         'Ela passa toda vez que a fase começa. Dá para pausar (Backspace, X do controle ou o botão), pular e pôr em tela cheia a qualquer momento.',
       ] },
+      { title: 'Pátio · Cenário', items: [
+        'Dortmund redesenhada: ruas de 1966 com janelas acesas, gente atrás das cortinas, letreiros de cinema, chapelaria e casa de música, paralelepípedo molhado com trilhos de bonde e a cidade ao fundo, com as torres, a siderúrgica e o U da cervejaria.',
+        'Modo editor: novo estilo de casa Rua alemã, com lojas, letreiro, sacada e porta entreaberta; chãos Paralelepípedo e Calçada; árvore Plátano no inverno; e Cidade ao fundo em Configurações do Pátio → Prédios.',
+      ] },
       { title: 'Pátio · Mesa de chickenchess', items: [
         'O Mulligan agora funciona nas partidas contra o bot em qualquer mesa, como na campanha: 2 ovos, pela carta ou pelo histórico de jogadas. O xeque-mate na mesa continua final.',
       ] },

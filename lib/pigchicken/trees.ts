@@ -1,6 +1,6 @@
 // Geometry in percent of the element box, shared by the SVG and the engine's simplified colliders.
 import { msg } from '../i18n'
-export const TREE_CROWNS = { layers: msg("Em camadas"), cloud: msg("Arredondada"), droop: msg("Pendente"), oval: msg("Colunar"), fronds: msg("Frondes"), umbrella: msg("Guarda-sol"), whorls: msg("Verticilos"), emergent: msg("Copa alta") } as const
+export const TREE_CROWNS = { layers: msg("Em camadas"), cloud: msg("Arredondada"), droop: msg("Pendente"), oval: msg("Colunar"), fronds: msg("Frondes"), umbrella: msg("Guarda-sol"), whorls: msg("Verticilos"), emergent: msg("Copa alta"), bare: msg("Sem folhas") } as const
 export const TREE_BARKS = { smooth: msg("Lisa"), grooves: msg("Ranhuras"), paper: msg("Papel"), rings: msg("Anéis") } as const
 export const TREE_EFFECTS = { none: msg("Sem efeito"), petals: msg("Pétalas"), leaves: msg("Folhas caindo"), pollen: msg("Pólen") } as const
 export const TREE_BLOOMS = { none: msg("Sem flores"), yellow: msg("Amarela"), pink: msg("Rosa"), violet: msg("Roxa"), white: msg("Branca"), custom: msg("Personalizada") } as const
@@ -25,6 +25,8 @@ export const TREE_STYLES = {
     trunkHeight: 68, trunkWidth: 23, spread: 95, branches: 6, angle: 38, density: 7, effect: 'none' },
   willow: { label: msg("Salgueiro"), crown: 'droop', bark: 'grooves', colors: ['#6c6247', '#69805c', '#a8a675'],
     trunkHeight: 76, trunkWidth: 14, spread: 92, branches: 7, angle: 34, density: 9, sharpness: 83, effect: 'leaves' },
+  plane: { label: msg("Plátano no inverno"), crown: 'bare', bark: 'paper', colors: ['#8f857c', '#6f6a5a', '#a89a80'],
+    trunkHeight: 60, trunkWidth: 9, spread: 76, branches: 6, angle: 62, density: 6, effect: 'none' },
   birch: { label: msg("Bétula"), crown: 'oval', bark: 'paper', colors: ['#cdc1a7', '#929762', '#d3c98b'],
     trunkHeight: 83, trunkWidth: 8, spread: 60, branches: 5, angle: 54, density: 5, effect: 'pollen' },
   palm: { label: msg("Palmeira"), crown: 'fronds', bark: 'rings', colors: ['#9a7354', '#588477', '#98ad72'],
@@ -158,7 +160,7 @@ const point = (x: number, y: number): TreePoint => [r1(x), r1(y)]
 
 const BRANCH_BANDS: Record<Exclude<CrownForm, 'fronds'>, [number, number]> = {
   layers: [.31, .96], cloud: [.48, .89], droop: [.54, .91], oval: [.40, .94],
-  umbrella: [.56, .96], whorls: [.71, .98], emergent: [.71, .95],
+  umbrella: [.56, .96], whorls: [.71, .98], emergent: [.71, .95], bare: [.62, .96],
 }
 
 function palmFronds(tree: TreeParams, count: number, tip: number, top: number, rand: () => number) {
@@ -242,6 +244,23 @@ export function treeGeometry(tree: TreeParams) {
     return [point(ax, ay), point(ax + (bx - ax) * .64, ay - rise * knee), point(bx, ay - rise)]
   })
   return { trunk, branches, crowns: branchCrowns(tree, branches, tip, top, rand) }
+}
+
+/** A tree without its leaves (crown 'bare'): every branch and its twigs, each a line of points and how thick it starts. */
+export function bareBranches(tree: TreeParams, { trunk, branches }: { trunk: TreePoint[]; branches: TreePoint[][] }) {
+  const rand = treeRandom(tree.seed ^ 0x5b1d), out: { points: TreePoint[]; width: number }[] = [], [, tip, farTip] = trunk
+  const grow = (x: number, y: number, angle: number, length: number, width: number, left: number) => {
+    const bend = angle + (rand() - .5) * .5, mid = point(x + Math.sin(angle) * length * .5, y - Math.cos(angle) * length * .5), end = point(clamp(mid[0] + Math.sin(bend) * length * .5, 1, 99), Math.max(1, mid[1] - Math.cos(bend) * length * .5))
+    out.push({ points: [point(x, y), mid, end], width })
+    if (!left) return
+    const forks = left > 1 && rand() < .45 ? 3 : 2
+    for (let i = 0; i < forks; i++) grow(...end, bend * .88 + (i - (forks - 1) / 2) * (.62 + rand() * .3), length * (.62 + rand() * .2), width * .62, left - 1)
+    if (left > 1) grow(...mid, angle + (rand() < .5 ? -1 : 1) * (.7 + rand() * .3), length * .5, width * .42, left - 2)
+  }
+  const thick = tree.trunkWidth * tree.taper / 100, reach = tree.spread / 100, twigs = 2 + Math.round(tree.density / 5)
+  grow((tip[0] + farTip[0]) / 2, tip[1] + 1, 0, 15 * reach, thick, twigs)
+  for (const b of branches) { out.push({ points: b, width: thick * .75 }); const [a, end] = b.slice(-2); grow(...end, Math.atan2(end[0] - a[0], a[1] - end[1]) * .6, 12 * reach, thick * .5, twigs) }
+  return out
 }
 
 export function treeSurfaces(tree: TreeParams, geometry = treeGeometry(tree)) {

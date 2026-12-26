@@ -91,14 +91,17 @@ function ground(g: Ctx, v: View) {
 }
 /** The windows: they go out one after another with the lamp, and come back the same way. */
 function lights(g: Ctx, t: number, v: View, art: Street, behind: boolean) {
+  // what the windows, the shops and their signs throw around: all of it goes and comes back at once
+  const all = t < K.slow ? 1 : keys(t, [[K.slow, 1], [K.slow + .5, 0], [K.lights + .3, 0], [K.lights + .34, .7], [K.lights + .4, .1], [K.lights + .6, 1]])
+  if (all > 0) layer(g, v, behind ? FRONTS : 0, g => { g.save(); g.globalAlpha = all; lay(g, behind ? art.frontsLit : art.nearLit); g.restore() })
   const bright = 1 - calm(t); if (bright <= 0) return
   for (const [i, p] of art.panes.entries()) {
     if (p.depth > 0 !== behind) continue
     const off = K.slow + chanceAt(i * 5.7) * 1.2, on = K.lights + .1 + chanceAt(i * 3.1) * 2.2, k = (t < off ? 1 : t < on ? 0 : ramp(t, on, on + .1)) * bright * (chanceAt(i * 9.7) > .3 ? 1 : .3)
     if (k > .01) layer(g, v, p.depth, g => {
-      const { x, y, w, h } = p, r = Math.min(w * .5, h * .46), arch = (dy: number) => { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + r + dy); g.quadraticCurveTo(x, y + dy, x + w / 2, y + dy); g.quadraticCurveTo(x + w, y + dy, x + w, y + r + dy); g.lineTo(x + w, y + h); g.closePath() }
+      const { x, y, w, h } = p
       const f = g.createRadialGradient(x + w / 2, y + h * .7, 4, x + w / 2, y + h * .6, h * .9); f.addColorStop(0, '#ffd98e'); f.addColorStop(.5, '#ffb155'); f.addColorStop(1, '#d9782c')
-      g.globalAlpha = k * .8; g.fillStyle = f; arch(3); g.fill(); g.strokeStyle = '#4a2f2a'; g.lineWidth = 3.6; g.beginPath(); g.moveTo(x + w / 2, y + 3); g.lineTo(x + w / 2, y + h); g.moveTo(x, y + h * .49); g.lineTo(x + w, y + h * .49); g.stroke(); g.globalAlpha = 1
+      g.globalAlpha = k * .8; g.fillStyle = f; g.fillRect(x, y, w, h); g.strokeStyle = '#4a2f2a'; g.lineWidth = 3.6; g.beginPath(); g.moveTo(x + w / 2, y); g.lineTo(x + w / 2, y + h); g.moveTo(x, y + h * .49); g.lineTo(x + w, y + h * .49); g.stroke(); g.globalAlpha = 1
       glow(g, x + w / 2, y + h / 2, 120, '#ff9d3a', .2 * k)
     })
   }
@@ -109,7 +112,7 @@ function scenery(g: Ctx, t: number, v: View, art: Street) {
   sky(g, t, v); veil(g, '#050a20', Math.min(.86, dark * 1.12)); clouds(g, t, v)
   for (const { sheet, depth } of art.hills) layer(g, v, depth, g => lay(g, sheet, 0, (PLATE - home.tall) * depth)) // (far things follow the window's height too)
   veil(g, '#060b22', dark * .55)
-  camera(g, v, g => ground(g, v)); layer(g, v, FRONTS, g => lay(g, art.fronts)); veil(g, '#060b22', dark * .96); lights(g, t, v, art, true)
+  camera(g, v, g => { ground(g, v); lay(g, art.road) }); layer(g, v, FRONTS, g => lay(g, art.fronts)); veil(g, '#060b22', dark * .96); lights(g, t, v, art, true)
   layer(g, v, 0, g => { for (const s of art.near) if (dark > .01) lit(g, s.box, { veil: ['#070d28', dark * .84] }, g => lay(g, s)); else lay(g, s) }); lights(g, t, v, art, false)
   layer(g, v, 0, g => {
     for (const [i, x] of art.lamps.entries()) {

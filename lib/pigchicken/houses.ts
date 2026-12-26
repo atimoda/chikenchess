@@ -1,5 +1,6 @@
 // Percentages are local to the house box. Art and one-way floors share the same geometry.
 import { msg } from '../i18n'
+import { HOUSE_SHOPS, SHOP_SIGNS, TOWN_WALL, normalizeTown, townFloors, townOpenings, type HouseShop, type TownParams } from './town-front'
 export const HOUSE_ROOFS = {
   gable: msg("Duas águas"), shed: msg("Uma água ↗"), reverse: msg("Uma água ↘"), flat: msg("Terraço"),
   hip: msg("Quatro águas"), stepped: msg("Escalonado"), curved: msg("Curvo"), mansard: msg("Mansarda"), tower: msg("Torre"),
@@ -80,6 +81,9 @@ export const HOUSE_STYLES = {
       ['#ac633f', '#9d6b4f', '#e7ad77', '#6e434b'],
     ],
     floors: 2, windows: 2, pitch: 30, wear: 54, window: 'arch', door: 'arch', glass: 'dark', panes: true, shutters: false },
+  town: { label: msg("Rua alemã"), roofs: ['hip', 'gable', 'stepped', 'mansard', 'flat'], textures: ['plaster', 'brick', 'stone', 'smooth'], tiles: 'tile',
+    palettes: [['#b8a888', '#6e3a30', '#e2d6ba', '#3f5a4a'], ['#8f9aa6', '#4a4f66', '#cfd6dc', '#33425e'], ['#a5685a', '#5c3a3a', '#dcb9a4', '#5a3424'], ['#c2b49a', '#7a4638', '#efe5cc', '#6e2430'], ['#7f8a78', '#4c4550', '#c5cdb6', '#3d4a45'], ['#9d8aa0', '#4d3d52', '#d8cbd8', '#4a3040']],
+    floors: 3, windows: 4, pitch: 17, wear: 30, window: 'rect', door: 'rect', glass: 'warm', panes: true, shutters: true },
 } satisfies Record<string, Style>
 
 export type HouseStyle = keyof typeof HOUSE_STYLES
@@ -89,7 +93,7 @@ export type HouseParams = {
   texture: WallTexture; wear: number; wall: string; roofColor: string; trim: string; doorColor: string
   floors: number; windows: number; windowSize: number; windowShape: OpeningShape; doorShape: OpeningShape; door: boolean
   doorPosition: keyof typeof HOUSE_DOOR_POSITIONS; glass: Glazing; panes: boolean; shutters: boolean
-}
+} & Partial<TownParams>
 
 export const newHouseSeed = () => Math.floor(Math.random() * 0x100000000)
 
@@ -108,15 +112,22 @@ export function housePreset(style: HouseStyle = 'cliff', seed = 1): HouseParams 
   const roof = s.roofs[Math.floor(rand() * s.roofs.length)]
   return { style, seed, roof, pitch: style === 'paper' && roof === 'hip' ? 22 : s.pitch, roofTexture: s.tiles, texture: 'auto', wear: s.wear,
     wall, roofColor, trim, doorColor, floors: s.floors, windows: s.windows, windowSize: 100, windowShape: s.window,
-    doorShape: s.door, door: true, doorPosition: 'center', glass: s.glass, panes: s.panes, shutters: s.shutters }
+    doorShape: s.door, door: true, doorPosition: 'center', glass: s.glass, panes: s.panes, shutters: s.shutters, ...(style === 'town' ? townPreset(rand) : {}) }
+}
+
+// a shop in most of them, and now and then a balcony
+function townPreset(rand: () => number): TownParams & Pick<HouseParams, 'doorPosition'> {
+  const shops = Object.keys(HOUSE_SHOPS) as HouseShop[], shop = shops[Math.floor(rand() * shops.length)], [sign, neon] = SHOP_SIGNS[shop]
+  return { shop, sign, neon, balcony: rand() < .4, ajar: false, doorPosition: rand() < .5 ? 'left' : 'right' }
 }
 
 export const HOUSE_SIZE = { w: 380, h: 550 }
 export type HouseStyleChoice = HouseStyle | 'random'
 
 export function houseDraftSize(house: HouseParams) {
-  if (house.style !== 'paper' && house.style !== 'cubist') return HOUSE_SIZE
+  if (house.style !== 'paper' && house.style !== 'cubist' && house.style !== 'town') return HOUSE_SIZE
   const rand = houseRandom(house.seed ^ 0xb769a44d)
+  if (house.style === 'town') return { w: 110 * house.windows + Math.floor(rand() * 90) + 30, h: 200 + (house.floors - 1) * 128 + Math.round(house.pitch * 6) }
   if (house.style === 'cubist') return { w: 350 + Math.floor(rand() * 145), h: 465 + Math.floor(rand() * 130) }
   return { w: 310 + Math.floor(rand() * 180), h: 390 + Math.floor(rand() * 100) }
 }
@@ -138,6 +149,11 @@ export function randomHouse(choice: HouseStyleChoice, seed = newHouseSeed()) {
       floors: pick([1, 2, 2, 3]), windows: pick([1, 2, 2, 3]), windowSize: between(75, 105),
       windowShape: pick(['rect', 'arch']), doorPosition: pick(['left', 'center', 'right']),
     }
+    return { house, ...houseDraftSize(house) }
+  }
+  if (style === 'town') {
+    const roof = d.roof
+    const house: HouseParams = { ...d, pitch: roof === 'flat' ? between(8, 10) : between(14, 22), wear: between(10, 60), texture: pick(traits.textures), floors: pick([2, 3, 3, 4]), windows: pick([3, 4, 4, 5]), windowShape: pick(['rect', 'rect', 'arch']) }
     return { house, ...houseDraftSize(house) }
   }
   const house: HouseParams = {
@@ -174,9 +190,10 @@ export function normalizeHouse(raw: unknown): HouseParams {
     roofTexture: choice(p.roofTexture, ROOF_TEXTURES, d.roofTexture), texture: choice(p.texture, WALL_TEXTURES, d.texture),
     wear: number(p.wear, d.wear, 0, 100),
     wall: color(p.wall, d.wall), roofColor: color(p.roofColor, d.roofColor), trim: color(p.trim, d.trim), doorColor: color(p.doorColor, d.doorColor),
-    floors: number(p.floors, d.floors, 1, 4), windows: number(p.windows, d.windows, 0, 4), windowSize: number(p.windowSize, 100, 65, 130),
+    floors: number(p.floors, d.floors, 1, 4), windows: number(p.windows, d.windows, 0, d.style === 'town' ? 6 : 4), windowSize: number(p.windowSize, 100, 65, 130),
     windowShape: choice(p.windowShape, OPENING_SHAPES, d.windowShape), doorShape: choice(p.doorShape, OPENING_SHAPES, d.doorShape),
     door: bool(p.door, d.door), doorPosition: choice(p.doorPosition, HOUSE_DOOR_POSITIONS, d.doorPosition), glass: choice(p.glass, HOUSE_GLAZING, d.glass), panes: bool(p.panes, d.panes), shutters: bool(p.shutters, d.shutters),
+    ...(d.style === 'town' ? normalizeTown(p, d) : {}),
   }
 }
 
@@ -184,6 +201,8 @@ type Point = [number, number]
 type Surface = { id: string; points: Point[] }
 export const HOUSE_WALL = { left: 7, right: 93, bottom: 100 }
 export const HOUSE_BASE: Point[] = [[HOUSE_WALL.left, HOUSE_WALL.bottom], [HOUSE_WALL.right, HOUSE_WALL.bottom]]
+// a house of a street has its walls against the next ones
+export const houseWall = (p: HouseParams) => p.style === 'town' ? TOWN_WALL : HOUSE_WALL
 
 export function houseRoof(p: HouseParams): Point[] {
   const low = p.pitch + 3
@@ -203,7 +222,7 @@ export function houseRoof(p: HouseParams): Point[] {
     case 'shed': return [[0, low], [100, 3]]
     case 'reverse': return [[0, 3], [100, low]]
     case 'hip': {
-      const inset = p.style === 'paper' ? 12 : 27
+      const inset = p.style === 'paper' ? 12 : p.style === 'town' ? 5 : 27
       return [[0, low], [inset, 3], [100 - inset, 3], [100, low]]
     }
     case 'stepped': return [[0, low], [23, low], [23, mid], [41, mid], [41, 3], [62, 3], [62, mid], [80, mid], [80, low], [100, low]]
@@ -215,7 +234,7 @@ export function houseRoof(p: HouseParams): Point[] {
 }
 
 export function houseWallPolygon(p: HouseParams, roof = houseRoof(p)): Point[] {
-  const { left, right, bottom } = HOUSE_WALL
+  const { left, right, bottom } = houseWall(p)
   if (p.roof === 'parapet' || p.style === 'cubist') {
     const top = p.roof === 'parapet' ? [roof[0], roof[3], roof[2]] : roof
     return [...top, HOUSE_BASE[1], HOUSE_BASE[0]]
@@ -225,6 +244,7 @@ export function houseWallPolygon(p: HouseParams, roof = houseRoof(p)): Point[] {
 }
 
 export function houseOpenings(p: HouseParams): HouseOpening[] {
+  if (p.style === 'town') return townOpenings(p)
   const result: HouseOpening[] = []
   const top = p.pitch + 10
   const floorHeight = (94 - top) / p.floors
@@ -245,8 +265,8 @@ export function houseOpenings(p: HouseParams): HouseOpening[] {
 }
 
 export function openingGeometry(p: HouseParams, o: HouseOpening) {
-  const y = Math.max(p.pitch + 5, Math.min(85, o.y))
-  const w = Math.min(o.w, 2 * Math.min(o.x - HOUSE_WALL.left - 3, HOUSE_WALL.right - 3 - o.x))
+  const y = Math.max(p.pitch + 5, Math.min(85, o.y)), { left: wallL, right: wallR } = houseWall(p)
+  const w = Math.min(o.w, 2 * Math.min(o.x - wallL - 3, wallR - 3 - o.x))
   const h = Math.min(o.h, (o.kind === 'door' ? 100 : 97) - y)
   const left = o.x - w / 2
   return { ...o, left, right: left + w, w, y, h }
@@ -254,6 +274,7 @@ export function openingGeometry(p: HouseParams, o: HouseOpening) {
 
 export function houseSurfaces(p: HouseParams, w: number, h: number): Surface[] {
   const lines: Surface[] = [{ id: 'roof', points: houseRoof(p) }]
+  if (p.style === 'town') return [...lines, ...townFloors(p)].map(l => ({ ...l, points: l.points.map(([x, y]) => [x * w / 100, y * h / 100]) }))
   houseOpenings(p).forEach((opening, i) => {
     const o = openingGeometry(p, opening)
     const left = o.left - 2, right = o.right + 2

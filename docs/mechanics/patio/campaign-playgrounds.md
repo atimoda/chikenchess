@@ -24,6 +24,7 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 
 - Layout em `lib/pigchicken/playground-dortmund.ts`, 3 cenas, ao anoitecer. A primeira fase da história: começa onde a cutscene “A entrega” termina.
 - Da esquerda para a direita: o trator parado com o motor ligado, a entrada, a pistola no chão, a rua com zumbis em roupa de gala, Ken na esquina, a praça sem zumbis com a Mesa de chickenchess (Dortmund 1966) e o Zelador, e a Casa de ópera ([opera.md](opera.md)) com a moça da bilheteria no foyer (sem nome: a placa já diz) e a Batuta no pódio do palco. Depois do prédio, o portal de volta.
+- **Cenário** ([town.md](town.md)): duas fileiras de casas “Rua alemã” (casa de música, cinema e chapelaria com letreiro aceso), rua de paralelepípedo com trilhos, praça e entrada da Ópera em calçada, plátanos sem folhas e Dortmund ao fundo. A casa da entrega fica com a porta entreaberta.
 - **Força da nota de ataque: 50** neste Pátio (o padrão é 33), então duas notas rebatidas transformam um zumbi em gente.
 - Não há música de fundo: a cidade está sem música, e a valsa só toca no concerto.
 - A pistola funciona lá dentro, mas zumbi derrubado a tiro não senta na plateia.
