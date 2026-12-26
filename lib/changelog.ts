@@ -46,6 +46,12 @@ const RECENT = [
         'Dá para chamá-lo para jogar conversando com ele. Se alguém já espera na mesa, ele manda você jogar com essa pessoa; se a mesa está ocupada, ele espera com você.',
         'Modo editor → NPC: nova rotina Desafiar no chickenchess, com a área em que ele vê as mesas, o tempo mínimo e máximo até ir ao player e todas as falas. Uma resposta da conversa pode levar a Jogar chickenchess com ele.',
       ] },
+      { title: 'Personagens · Movimentos', items: [
+        'Ken e Pig ganharam pernas e braços de verdade: o joelho dobra para a frente, a pata não escorrega no chão, os braços balançam ao andar e a corrida tem impulso e inclinação.',
+        'Os dois também têm poses próprias para pular, cair, pousar, deslizar, ficar em guarda, frear depois da corrida e pôr o peso nos golpes.',
+        'Humanos com passada que acompanha a velocidade, pouso que dobra os joelhos, freada e um deslizar mais esticado. O zumbi dá um passo à frente ao morder.',
+        'Todo personagem que leva dano sente o golpe: o corpo cede para longe dele e volta.',
+      ] },
       { title: 'Pátio · Aliens e zumbis', items: [
         'As notas dos aliens só causam dano musical: gastam a barra de música e não tiram mais vida quando ela acaba.',
         'A nota de um alien que passa por um zumbi o deixa mais zumbi: tira a harmonia que você já tinha dado a ele. Só a nota rebatida ou a de um instrumento salva.',

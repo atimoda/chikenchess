@@ -18,8 +18,9 @@ import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
 import { speciesParams, type BirdSpecies } from './species'
 import { roleParams, type RoleShares } from './roles'
 import { variantClass } from './beast-art'
-import { armMarkup, type ArmsSpec } from './arm-rig'
-import { HUMAN_SKEL, humanBlend, humanCueStep, humanCues, humanExpression, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanHeight, humanIdle, humanJumpPose, humanLeapPose, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, humanTalk, humanTuningRev, HUMAN_FEEL, type HumanCueClock, type HumanJoints, type HumanMood, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
+import { armMarkup, armPoseMarkup, armPoseTo, type ArmPose, type ArmsSpec } from './arm-rig'
+import { BEAST_FEEL, beastBlend, beastGait, beastGaitOf, beastHeld, beastLegAngles, beastState, beastStep, type BeastArms, type BeastKind, type BeastPose } from './beast-gait'
+import { HUMAN_SKEL, humanBlend, humanCueStep, humanCues, humanExpression, humanFaceArt, humanGait, humanGaitDistance, humanGaitOf, humanHeight, humanIdle, humanJumpPose, humanLeapPose, humanMarkup, humanNodes, humanSolve, humanSpec, humanStatePose, humanStep, humanTalk, humanTuningRev, HUMAN_FEEL, type HumanCueClock, type HumanJoints, type HumanMood, type HumanNode, type HumanPose, type HumanSpec } from './humanoid'
 import { CHICKEN_CLUCKS, CHICKEN_PARAMS, CHICKEN_PX_PARAMS, CHICKEN_VOICES, SCALE_BASE, chickenClucks, type ChickenParams } from './params'
 import { getChickenConfig, subscribeChickenConfig, type ChickenConfig } from './config'
 import { lookUpPivot, turnUp } from './look-up'
@@ -457,6 +458,11 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let rotorT = 0
   // Pig's and Ken's arms (arm-rig.ts): bent at the elbow to reach where the wings put their hands
   let arms: ArmsSpec | null = null
+  // their movement (beast-gait.ts): the walk's phase, the pose on screen, the one the change came from and how far the
+  // change went; soft: seconds still easing in from a pose of the rig's own (a wall, a seat); free: how much the arms
+  // are the movement's (0: the hands go where the rig puts them)
+  const bst = { p: 0, key: '', from: null as BeastPose | null, mix: 1, mixTime: 0.13, pose: null as BeastPose | null, soft: 0, free: 1, air: false, ran: 9, look: [0, 0], hold: { F: 0, B: 0 } }
+  let beastRest: BeastArms = { front: { a: 0, b: 0 }, back: { a: 0, b: 0 } }
   // where the held pivot sits (the shoulder, lowered by the art's holdDrop), and how far the strong blow has moved
   // the hand to the other shoulder (0..1, eased)
   let heldBase: [number, number] = [PIV.wing[0], PIV.wing[1]], otherHand = 0
@@ -470,7 +476,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let human: HumanSpec | null = null, humNodes: HumanNode[] = []
   const humEls = new Map<string, Element>()
   let humRev = humanTuningRev()
-  const hum = { p: 0, key: '', from: null as HumanPose | null, mix: 1, mixTime: 0.14, leap: false, air: false, pose: null as HumanPose | null, hold: 0, holdB: 0, grip: 0, gripA: 0, gripOut: 0, face: '', cues: {} as HumanCueClock, hurt: false, fallT: 0, sayT: 0, sayFor: 0, mood: 'neutral' as HumanMood, talk: 0, J: null as HumanJoints | null, shift: [0, 0] as [number, number] }
+  const hum = { p: 0, ran: 9, key: '', from: null as HumanPose | null, mix: 1, mixTime: 0.14, leap: false, air: false, pose: null as HumanPose | null, hold: 0, holdB: 0, grip: 0, gripA: 0, gripOut: 0, face: '', cues: {} as HumanCueClock, hurt: false, fallT: 0, sayT: 0, sayFor: 0, mood: 'neutral' as HumanMood, talk: 0, J: null as HumanJoints | null, shift: [0, 0] as [number, number] }
   const tailBlow = () => !!swingNow?.bare && (species ?? lookSpecies) === 'fox'
   // Pig and Ken (not the chicken, not a chick): they move like mammals
   // (their Filhotes too: the leitão and the raposinha draw their own eyes, the chick does not)
@@ -495,6 +501,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     set('artWingBack', A.wing.arms ? '' : A.wing.backSvg ?? `<path d="${A.wing.backPath ?? LOOK_ART.WING}" fill="${A.wing.back}"/>`)
     paintHuman()
     arms = person ? null : A.wing.arms ?? null
+    bst.pose = null; bst.key = ''
+    if (arms) beastRest = { front: armPoseTo(arms.front, ...arms.front.rest), back: armPoseTo(arms.back, ...arms.back.rest) }
     if (!arms) { el.armF.innerHTML = ''; el.armB.innerHTML = '' }
     // Pig's and Ken's other arm is drawn in front of the body, a little behind the near one (both arms show)
     backOffset = A.wing.backOffset ?? [-4, -2]
@@ -584,6 +592,10 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let groove: number | null = null, chorus = false, grooveShown = 0, chorusLeft = 1
   // what she took since somebody last looked, and what comes off her (of who she is now: at zero she turns into a Filhote)
   let wound: Wound | null = null
+  let flinch = { t: 1, by: 0 }
+  const FLINCH = 0.3
+  // how far the blow has her bent now: out at once, back slower (degrees at most: 15)
+  const flinchNow = () => { const u = flinch.t / FLINCH; return u >= 1 ? 0 : flinch.by * 15 * (u < 0.18 ? u / 0.18 : (1 - (u - 0.18) / 0.82) ** 2) }
   function hurt(amount: number, fromX?: number) {
     // a chick (the Filhote, the chicks that follow her) is immortal unless Personagem → Filhote → Imortal is off
     if (!(amount > 0) || portalEntry || (species === 'chick' && R.babyImmortal)) return
@@ -593,6 +605,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     const x = S.cl ? S.cl.px : S.x
     wound = { share: (wound?.share ?? 0) + Math.min(1, amount / Math.max(1, R.maxHp)), dir: (fromX === undefined ? 0 : Math.sign(x - fromX)) || wound?.dir || 0, down: hp <= amount || !!wound?.down, skin: wound?.skin ?? hurtSkin(), scale: R.scale }
     hp = Math.max(0, hp - amount); hurtAgo = 0; barShown = 2; hum.hurt = true
+    // the body gives way to it: back from what comes from the front, forward from behind
+    flinch = { t: 0, by: (fromX === undefined || (fromX - x) * S.face >= 0 ? -1 : 1) * (0.55 + 0.45 * Math.min(1, amount / Math.max(1, R.maxHp) * 4)) }
     if (hp <= 0) { hp = R.maxHp; hurtAgo = Infinity; barShown = 0; S.squash = 1; onDown?.() }
   }
   let hpMax = R.maxHp
@@ -2438,7 +2452,50 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     pose.lid = lid
     pose.shiftY = shiftY
     if (human) humanAnimate(dt, st, speed, kick === 'spread' ? 'stretch' : kick)
+    else if (arms) beastAnimate(dt, st, speed, !!legPose || superPreparing || S.shocking || !!S.cl || !!(swingNow?.lunge && S.grounded && swingNow.t > 0.2))
     render()
+  }
+  // Pig's and Ken's pose for the engine's state (beast-gait.ts), over the one worked out above. own: a pose of the rig's
+  // own holds (a grab, the shocking jump, a lunge). The walks run with the ground covered, so the paws do not slide
+  function beastAnimate(dt: number, st: string, speed: number, own: boolean) {
+    const kind = (species ?? lookSpecies) as BeastKind
+    if (kind !== 'pig' && kind !== 'fox') return
+    const gait = own ? null : beastGaitOf(st, speed > 5), was = bst.key
+    let target: BeastPose | null = null
+    if (gait) {
+      const step = beastStep(kind, gait, speed / R.scale, clamp(R.stepGap / CHICKEN_PARAMS.stepGap, 0.4, 2.5))
+      bst.p = (((bst.p + (S.vx * S.face < 0 ? -1 : 1) * speed * dt / R.scale / step.cycle) % 1) + 1) % 1
+      const lean = CHICKEN_PARAMS.runLean * (kind === 'fox' ? 0.7 : 0.5)
+      target = beastGait(kind, gait, bst.p, step, { bob: clamp(R.bodyBob / CHICKEN_PARAMS.bodyBob, 0, 3), rock: clamp(R.bodyRock / CHICKEN_PARAMS.bodyRock, 0, 3), lean: clamp(R.runLean / lean, 0, 3) })
+    } else if (!own) target = beastState(kind, st, S.vy, frameNow / 1000, beastRest)
+    const air = !S.grounded && !S.cl && !S.held, landed = bst.air && S.grounded
+    bst.air = air
+    if (!target) { bst.pose = null; bst.key = 'own'; bst.soft = 0.2; bst.free = Math.max(0, bst.free - dt * 8); return }
+    // her weight goes behind a blow, and back while a strong one charges
+    const blow = swingNow ? smooth(clamp(swingNow.t, 0, 1)) : 0, pull = bareCharge !== null && !swingNow ? smooth(bareCharge) : 0
+    // (the leg drawn ahead steps into it: Pig's near one, Ken's far one)
+    const ahead = kind === 'pig' ? 1 : -1
+    if (blow || pull) target = { ...target, lean: target.lean + blow * 11 - pull * 9, neck: target.neck - blow * 5 + pull * 5, drop: target.drop + blow * 5 + pull * 6,
+      ...(S.grounded && !gait ? { F: { ...target.F, x: target.F.x + (blow * 13 - pull * 5) * ahead }, B: { ...target.B, x: target.B.x - (blow * 13 - pull * 5) * ahead } } : {}) }
+    bst.ran = st === 'run' ? 0 : bst.ran + dt
+    const key = gait ?? (st === 'jump' || (st === 'fly' && kind === 'pig') ? 'air' : st === 'lookUp' ? 'idle' : st)
+    if (key !== was) {
+      bst.key = key; bst.from = bst.pose; bst.mix = bst.pose ? 0 : 1; bst.mixTime = BEAST_FEEL.mix
+      // out of a landing she gathers first; out of a run she brakes, leaning back on the far leg
+      if (bst.pose && landed) { bst.from = beastBlend(bst.pose, beastHeld(kind, 'land', beastRest), 0.8); bst.mixTime = BEAST_FEEL.land }
+      else if (bst.pose && S.grounded && key === 'idle' && bst.ran < 0.8) { bst.from = beastBlend(bst.pose, beastHeld(kind, 'brake', beastRest), 0.8); bst.mixTime = BEAST_FEEL.brake }
+    }
+    bst.mix = Math.min(1, bst.mix + dt / bst.mixTime)
+    const q = bst.pose = bst.mix < 1 && bst.from ? beastBlend(bst.from, target, smooth(bst.mix)) : target
+    bst.soft = Math.max(0, bst.soft - dt)
+    // standing, he looks around now and then, less than a hen
+    const around = st === 'idle' ? [idle.neck * 0.25, idle.head * 0.3] : [0, 0]
+    bst.look = bst.look.map((v, i) => ease(v, around[i], 8, dt))
+    const to = (k: string, v: number) => { pose[k] = bst.soft ? ease(pose[k], v, 22, dt) : v }
+    to('bob', q.drop); to('sway', q.sway); to('body', q.lean); to('neck', q.neck + bst.look[0]); to('head', q.head + bst.look[1]); to('tail', q.tail)
+    pose.shiftY = pose.bob + pose.legSink + R.legBend - 2
+    ;(['F', 'B'] as const).forEach(k => { const a = beastLegAngles(q[k], pose.shiftY); ['leg', 'tib', 'shin', 'toe'].forEach((n, i) => to(n + k, a[i])) })
+    bst.free = Math.min(1, bst.free + dt * 8)
   }
   // A person's pose for the engine's state (humanoid.ts): the walks run with the ground she covers, so the feet do
   // not slide; a change of movement blends from the pose the last one left
@@ -2448,14 +2505,16 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // along a wall or a ceiling she goes crouched, leaning as the grab asks
     const wall = state === 'cling' && moving
     const gait = wall ? 'crouch' : humanGaitOf(v, state, moving)
-    if (gait) hum.p = (((hum.p + (S.vx * S.face < 0 ? -1 : 1) * speed * dt / Math.max(1, humanGaitDistance(gait, sk) * R.scale)) % 1) + 1) % 1
+    const step = gait ? humanStep(gait, sk, speed / R.scale) : undefined
+    if (step) hum.p = (((hum.p + (S.vx * S.face < 0 ? -1 : 1) * speed * dt / Math.max(1, humanGaitDistance(step, sk) * R.scale)) % 1) + 1) % 1
     // a jump out of a run is the running leap, until she lands
     const air = state === 'jump' || state === 'fly' || state === 'fastFall'
-    const landed = hum.leap && !air
+    const landed = hum.leap && !air, dropped = hum.air && !hum.leap && !air && S.grounded
+    hum.ran = state === 'run' ? 0 : hum.ran + dt
     if (air && !hum.air) hum.leap = hum.key === 'run'
     if (!air) hum.leap = false
     hum.air = air
-    let target = wall ? humanGait('crouch', hum.p, v) : humanStatePose(v, { state, moving, vy: S.vy, tilt: S.cl?.tilt ?? 0, p: hum.p, t: opts.rigPreview && lookingUp ? 0 : frameNow / 1000, leap: hum.leap })
+    let target = wall ? humanGait(step ?? 'crouch', hum.p, v) : humanStatePose(v, { gait: step, state, moving, vy: S.vy, tilt: S.cl?.tilt ?? 0, p: hum.p, t: opts.rigPreview && lookingUp ? 0 : frameNow / 1000, leap: hum.leap })
     const jumpPose = kick ?? (superPreparing ? 'superPrepare' : null)
     if (jumpPose) target = humanJumpPose(sk, target, jumpPose)
     if (wall) target = { ...target, lean: target.lean + clamp(S.cl?.tilt ?? 0, -70, 70) }
@@ -2465,6 +2524,9 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (key !== hum.key) { hum.key = key; hum.from = hum.pose; hum.mix = hum.pose ? 0 : 1; hum.mixTime = jumpPose || state === 'shock' ? .06 : HUMAN_FEEL.mix }
     // landing from the leap on her feet, she gathers first: the next movement comes out of that crouch
     if (landed && S.grounded && !S.cl) { const absorb = humanLeapPose(v, 'absorb'); hum.from = hum.pose ? humanBlend(hum.pose, absorb, 0.75) : absorb; hum.mix = 0; hum.mixTime = HUMAN_FEEL.landMix }
+    // a plain jump's landing bends her knees too, a little; out of a run she stops leaning back on the front foot
+    else if (dropped && hum.pose) { hum.from = humanBlend(hum.pose, humanLeapPose(v, 'absorb'), 0.5); hum.mix = 0; hum.mixTime = HUMAN_FEEL.landMix * 0.8 }
+    else if (hum.mix === 0 && key === 'idle' && hum.ran < 0.8 && hum.pose) { hum.from = humanBlend(hum.pose, humanStatePose(v, { state: 'brake', moving: false, vy: 0, tilt: 0, p: 0, t: 0 }), 0.8); hum.mixTime = 0.32 }
     hum.mix = Math.min(1, hum.mix + dt / hum.mixTime)
     hum.pose = hum.mix < 1 && hum.from ? humanBlend(hum.from, target, smooth(hum.mix)) : target
     if (upAngle || hum.pose.lookUp) hum.pose = { ...hum.pose, lookUp: upAngle ? { ...lookUpSetting(), angle: upAngle } : undefined }
@@ -2535,8 +2597,10 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       vy = S.cl ? 0 : 120 * Math.tanh((vy - groundY) / 230)
     }
     el.root.setAttribute('transform', `translate(${vx.toFixed(1)} ${vy.toFixed(1)}) rotate(${va.toFixed(1)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`)
-    el.body.setAttribute('transform', `translate(${pose.sway.toFixed(2)} ${(pose.bob + pose.sink + R.legBend - 2).toFixed(2)}) ${rot('body', pose.body)} translate(0 -62) scale(${pose.puff.toFixed(3)}) translate(0 62)`)
-    el.neck.setAttribute('transform', rot('neck', pose.neck))
+    flinch.t += frameDt
+    const bent = flinchNow()
+    el.body.setAttribute('transform', `translate(${pose.sway.toFixed(2)} ${(pose.bob + pose.sink + R.legBend - 2).toFixed(2)}) ${rot('body', pose.body + bent)} translate(0 -62) scale(${pose.puff.toFixed(3)}) translate(0 62)`)
+    el.neck.setAttribute('transform', rot('neck', pose.neck + bent * 0.7))
     el.artNeck.removeAttribute('transform')
     if (upAngle && !human && !peckNow) {
       const pivot = lookUpPivot(frameClassOf(species ?? lookSpecies), lookUpSetting())
@@ -2550,7 +2614,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     // a person: the chicken's body (undrawn) rides on her near shoulder and its head on her mouth, so a held item and
     // an instrument at the mouth sit where they should
     if (human) {
-      const J = hum.J = humanSolve(HUMAN_SKEL[human.skel], hum.pose ?? humanIdle(human, 0))
+      const held = hum.pose ?? humanIdle(human, 0)
+      const J = hum.J = humanSolve(HUMAN_SKEL[human.skel], bent ? { ...held, lean: held.lean + bent, head: held.head + bent * 0.6 } : held)
       const tx = J.shoulderF[0] - PIV.wing[0], ty = J.shoulderF[1] - PIV.wing[1]
       hum.shift = [tx, ty]
       el.body.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)})`)
@@ -2791,8 +2856,17 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         // turns it round once more)
         const f = backHolds ? second ?? arms.front.rest : main
         const b = backHolds ? main : second ?? arms.back.rest
-        el.armF.innerHTML = armMarkup(arms.front, f[0], f[1])
-        el.armB.innerHTML = armMarkup(arms.back, b[0], b[1])
+        // a hand with something to hold or a blow to give goes there; with nothing, the arm is the movement's own
+        const busy = !!heldItem || !!swingNow || bareCharge !== null, q = bst.pose
+        const place = (spec: ArmsSpec['front'], to: [number, number], own: ArmPose | undefined, taken: boolean, k: 'F' | 'B') => {
+          bst.hold[k] += ((taken ? 1 : 0) - bst.hold[k]) * Math.min(1, frameDt * 16)
+          const h = own ? 1 - (1 - bst.hold[k]) * bst.free : 1
+          if (h > 0.99) return armMarkup(spec, to[0], to[1])
+          const t = armPoseTo(spec, to[0], to[1])
+          return armPoseMarkup(spec, { a: own!.a + (((t.a - own!.a) % 360 + 540) % 360 - 180) * h, b: own!.b + (t.b - own!.b) * h })
+        }
+        el.armF.innerHTML = place(arms.front, f, q?.armF, busy && (!backHolds || !!second), 'F')
+        el.armB.innerHTML = place(arms.back, b, q?.armB, busy && (backHolds || !!second), 'B')
       } else {
         // a person: a hand with something to hold or a blow to give goes there (the elbow bends to reach it); with
         // nothing, the arms are the movement's own. The second staff rides in the far hand

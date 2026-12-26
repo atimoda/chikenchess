@@ -47,6 +47,8 @@ O motor continua o mesmo da galinha (física, estados, colisão, itens). Em modo
 | `jump` / `fly` saindo de uma corrida | Pulo para a frente correndo: chuta a perna da frente ao subir, abre as pernas no alto, estica o pé da frente para o chão ao descer e amortece agachando ao pousar | #09 |
 | `crouch`, `brood`, `lookUp`, `slide`, `seat`, `cling`, `held`, `fastFall`, os outros `jump` / `fly`, preparo do Pulo chocante | Poses fixas (o pulo muda da subida para a queda pela velocidade vertical) | |
 
+- **Passo e velocidade (`humanStep`):** na caminhada, na corrida e agachado, com pressa a passada fica mais longa e o pé fica menos tempo no chão; quase parando, ela encurta. A Caminhada zumbi e o Andar chocando não mudam.
+- **Pouso e freada:** todo pouso dobra os joelhos antes do movimento seguinte (forte no pulo correndo, leve no pulo comum); ao parar depois de correr, o corpo joga para trás no pé da frente e volta. **Deslizar:** sentado na perna de trás dobrada, a da frente esticada e uma mão buscando o chão. **Levar dano:** o corpo cede para longe do golpe ([Todos os bonecos](beast-movement.md#todos-os-bonecos)).
 - **Fase pelo chão:** a fase da caminhada avança pela distância percorrida (`humanGaitDistance`: passada dividida pela fração do ciclo em que o pé fica no chão), então o pé não escorrega. Andando de costas, a fase volta.
 - **Criança:** os comprimentos dos passos escalam com a perna (60% do adulto).
 - **Troca de movimento:** mistura de 0,14 s a partir da pose em que estava.

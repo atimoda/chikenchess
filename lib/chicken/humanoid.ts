@@ -523,7 +523,15 @@ export const HUMAN_GAITS: Record<HumanGaitId, HumanGait> = {
     legB: { duty: 0.5, lift: 1.5, drag: 52, stride: 40, offset: 0.35 }, limp: true },
 }
 /** How far (rig units) a skeleton goes in one cycle of a gait: the phase runs with the ground, so feet do not slide. */
-export const humanGaitDistance = (id: HumanGaitId, sk: HumanSkel) => HUMAN_GAITS[id].stride / HUMAN_GAITS[id].duty * lenK(sk)
+export const humanGaitDistance = (id: HumanGaitId | HumanGait, sk: HumanSkel) => { const G = typeof id === 'string' ? HUMAN_GAITS[id] : id; return G.stride / G.duty * lenK(sk) }
+/** The gait at a speed (rig units/s): hurried, the step gets longer and the feet leave the ground sooner; almost
+ *  stopped, it gets shorter. The feet still go with the ground. (A zombie keeps its own limp.) */
+export function humanStep(id: HumanGaitId, sk: HumanSkel, speed: number): HumanGait {
+  const G = HUMAN_GAITS[id]
+  if (id === 'zombie' || id === 'brood') return G
+  const rate = speed / (G.stride / G.duty * lenK(sk)), long = Math.max(1, Math.pow(rate / 2.1, 0.7)), short = clamp(Math.sqrt(rate / 1.1), 0.45, 1)
+  return { ...G, duty: Math.max(0.24, G.duty / long), stride: G.stride * short, lift: G.lift * short, arm: G.arm * short }
+}
 /** The pose of a gait (one of the table's, or its numbers) at phase p (0 to 1). */
 export function humanGait(id: HumanGaitId | HumanGait, p: number, v: Pick<HumanSpec, 'skel' | 'zombiePose'>): HumanPose {
   const G = typeof id === 'string' ? HUMAN_GAITS[id] : id, k = lenK(HUMAN_SKEL[v.skel])
@@ -578,8 +586,9 @@ export function humanLeap(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, vy: number)
 
 // What the engine's state asks of the body. state: the engine's (motion-state.ts, plus 'cling', 'seat', 'held' and
 // 'shock', the shocking jump's preparation); moving: over the standing speed; vy: px/s, up is negative; tilt: the
-// lean a grab on a wall asks for (degrees); p: the gait's phase; t: seconds; leap: this jump left the ground from a run
-export type HumanMotion = { state: string; moving: boolean; vy: number; tilt: number; p: number; t: number; leap?: boolean }
+// lean a grab on a wall asks for (degrees); p: the gait's phase; t: seconds; leap: this jump left the ground from a run;
+// gait: the walk's numbers at this speed (humanStep)
+export type HumanMotion = { state: string; moving: boolean; vy: number; tilt: number; p: number; t: number; leap?: boolean; gait?: HumanGait }
 /** The gait a state walks with, if it walks. */
 export function humanGaitOf(v: Pick<HumanSpec, 'zombiePose'>, state: string, moving: boolean): HumanGaitId | null {
   if (state === 'run') return 'run'
@@ -590,7 +599,7 @@ export function humanGaitOf(v: Pick<HumanSpec, 'zombiePose'>, state: string, mov
 /** The pose of an engine state. Walking, running, crouching and brooding along come from the gaits; the rest are held poses. */
 export function humanStatePose(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, m: HumanMotion): HumanPose {
   const k = lenK(HUMAN_SKEL[v.skel]), gait = humanGaitOf(v, m.state, m.moving)
-  if (gait) return humanGait(gait, m.p, v)
+  if (gait) return humanGait(m.gait ?? gait, m.p, v)
   const base = humanIdle(v, m.t), z = v.zombiePose
   const arms = (f: [number, number], b: [number, number]) => z ? { armF: base.armF, armB: base.armB } : { armF: { a: f[0], b: f[1] }, armB: { a: b[0], b: b[1] } }
   const P = (o: Partial<HumanPose>): HumanPose => ({ ...base, ...o })
@@ -599,7 +608,10 @@ export function humanStatePose(v: Pick<HumanSpec, 'skel' | 'zombiePose'>, m: Hum
     case 'crouch': return P({ hipDrop: 38 * k, lean: 22, head: -10, footF: foot(10 * k), footB: foot(-12 * k), ...arms([24, 58], [34, 56]) })
     case 'brood': return P({ hipDrop: 36 * k, lean: 8, head: -4, footF: foot(33 * k), footB: foot(-33 * k), ...arms([-28, 118], [-28, 118]) })
     case 'shock': return P({ hipDrop: 55 * k, lean: 26, head: -14, footF: foot(14 * k), footB: foot(-18 * k), ...arms([-50, 30], [-40, 34]) })
-    case 'slide': return P({ hipDrop: 44 * k, lean: -20, head: 12, footF: foot(58 * k, 0, -18), footB: foot(4 * k, 0, 0), ...arms([-40, 20], [60, 30]) })
+    // down on the bent back leg, the front one straight ahead, a hand reaching back for the ground
+    case 'slide': return P({ hipDrop: 50 * k, hipDx: -14 * k, lean: -26, head: 16, footF: foot(74 * k, 2 * k, -30), footB: foot(12 * k, 0, 0), ...arms([66, 24], [-58, 8]) })
+    // out of a run she stops on the front foot, leaning back
+    case 'brake': return P({ hipDrop: 12 * k, hipDx: -5 * k, lean: -13, head: 8, footF: foot(38 * k, 0, -14), footB: foot(-12 * k), ...arms([44, 34], [-34, 34]) })
     // a sword's lunge: the front leg far forward, the back one stretched, the other arm thrown behind
     case 'lunge': return P({ hipDrop: 34 * k, lean: 20, head: -12, footF: foot(50 * k), footB: foot(-54 * k, 0, 26), ...arms([90, 6], [-70, 12]) })
     case 'seat': return P({ hipDrop: 40 * k, lean: -3, footF: foot(40 * k), footB: foot(32 * k), ...arms([30, 50], [36, 46]) })

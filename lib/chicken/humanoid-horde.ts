@@ -150,9 +150,11 @@ export function hordeZombieFrame(v: HumanSpec, state: HordeState, t: number, spe
     const u = t / times.attack, bite = times.bite / times.attack
     // the arms go up, it throws itself at her with the mouth open and closes it on her
     const wind: HumanPose = { ...B, lean: 1, head: 0, hipDx: -5 * k, armF: { a: 124, b: 16 }, armB: { a: 106, b: 22 } }
-    const lunge: HumanPose = { ...B, lean: 36, head: 18, hipDx: 13 * k, hipDrop: 13 * k, footF: foot(27 * k), armF: { a: 88, b: -4 }, armB: { a: 72, b: 6 } }
+    const lunge: HumanPose = { ...B, lean: 36, head: 18, hipDx: 13 * k, hipDrop: 13 * k, footF: foot(30 * k), armF: { a: 88, b: -4 }, armB: { a: 72, b: 6 } }
     const snap: HumanPose = { ...lunge, lean: 41, head: 27, armF: { a: 66, b: 34 }, armB: { a: 54, b: 38 } }
-    return { pose: keyed([[0, B], [bite * 0.5, wind], [bite * 0.94, lunge], [bite, snap], [bite + (1 - bite) * 0.4, snap], [1, B]], u), face: { mood: 'angry', talk: u > bite * 0.35 && u < bite ? 1 : 0 } }
+    // the front foot leaves the ground and stamps down just before the bite
+    const step: HumanPose = { ...humanBlend(wind, lunge, 0.45), footF: foot(16 * k, 9 * k, -10) }
+    return { pose: keyed([[0, B], [bite * 0.5, wind], [bite * 0.74, step], [bite * 0.94, lunge], [bite, snap], [bite + (1 - bite) * 0.4, snap], [1, B]], u), face: { mood: 'angry', talk: u > bite * 0.35 && u < bite ? 1 : 0 } }
   }
   const back: HumanPose = { ...B, lean: -15, head: -24, hipDx: -9 * k, hipDrop: 11 * k, footB: foot(-27 * k), armF: { a: 112, b: 42 }, armB: { a: 18, b: 52 } }
   if (state === 'hurt') return { pose: keyed([[0, humanBlend(B, back, 0.55)], [0.28, back], [1, B]], t / times.hurt), face: { mood: 'shocked' } }

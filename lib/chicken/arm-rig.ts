@@ -40,9 +40,29 @@ export function bendOf(s: [number, number], e: [number, number], w: [number, num
   return cross > 0 ? -1 : 1
 }
 
+// An arm as two turns (degrees): a, the upper arm from hanging straight down (positive: forward), and b, how far the
+// forearm folds forward from it
+export type ArmPose = { a: number; b: number }
+const turnTo = (from: [number, number], to: [number, number]) => Math.atan2(to[0] - from[0], to[1] - from[1]) * DEG
+const nearTurn = (a: number) => ((a % 360) + 540) % 360 - 180
+/** The turns of an arm reaching (tx, ty). */
+export function armPoseTo(a: ArmSpec, tx: number, ty: number): ArmPose {
+  const { elbow, wrist } = reach(a, tx, ty), up = turnTo(a.shoulder, elbow)
+  return { a: up, b: nearTurn(turnTo(elbow, wrist) - up) }
+}
+/** The arm's markup in a pose. */
+export function armPoseMarkup(a: ArmSpec, p: ArmPose) {
+  const u = p.a / DEG, f = (p.a + p.b) / DEG
+  const elbow: [number, number] = [a.shoulder[0] + Math.sin(u) * a.upper, a.shoulder[1] + Math.cos(u) * a.upper]
+  return armAt(a, elbow, [elbow[0] + Math.sin(f) * a.fore, elbow[1] + Math.cos(f) * a.fore])
+}
+
 /** The arm's markup reaching (tx, ty). */
 export function armMarkup(a: ArmSpec, tx: number, ty: number) {
   const { elbow, wrist } = reach(a, tx, ty)
+  return armAt(a, elbow, wrist)
+}
+function armAt(a: ArmSpec, elbow: [number, number], wrist: [number, number]) {
   const [sx, sy] = a.shoulder
   const dir = Math.atan2(wrist[1] - elbow[1], wrist[0] - elbow[0]) * DEG
   return `<path d="M${fx(sx)} ${fx(sy)} L ${fx(elbow[0])} ${fx(elbow[1])} L ${fx(wrist[0])} ${fx(wrist[1])}" stroke="${a.color}" stroke-width="${a.width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>` +

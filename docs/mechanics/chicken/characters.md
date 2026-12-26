@@ -1,5 +1,7 @@
 # Personagens: Pig e Ken
 
+Como os dois se movem (andar, correr, pular, frear, golpes): [Movimento do Pig e do Ken](beast-movement.md).
+
 Comportamento atual (18/11, v2.14.0). Vale no globo e em todos os modos do Pátio (local, online, Modo editor), para cada player local.
 
 ## O que existe
@@ -89,7 +91,7 @@ Código: `invInstruments`, `invWeapons`, `invUtilities` em `lib/chicken/params.t
 
 Pig, Ken e os filhotes deles (leitão e raposinha) usam o rig da galinha, mas com estes ajustes (`beast()` no motor):
 
-- **Cabeça:** sem a cabeça parada no ar que dá o bote para a frente a cada passo; andando, ela acompanha o corpo com um balanço leve. Parado, olha em volta bem menos (25% do pescoço, 30% da cabeça) e mais devagar.
+- **Cabeça:** sem a cabeça parada no ar que dá o bote para a frente a cada passo; andando, ela acompanha o corpo. Parado, olha em volta bem menos (25% do pescoço, 30% da cabeça) e mais devagar.
 - **Braços:** nunca batem como asas (pulo, voo, carga do shocking jump); na queda rápida sobem só um pouco (30°). O braço não estica como asa: no golpe chega a no máximo 1,3× o comprimento, e segurando item fica entre 0,7× e 1,35×.
 - **Dois braços (`lib/chicken/arm-rig.ts`):** cada braço tem ombro, cotovelo e punho (dois ossos) e é redesenhado a cada quadro, dobrando no cotovelo para alcançar o ponto da mão, sem esticar além do comprimento. As poses de repouso são as da arte de referência: no Pig, o braço da frente cai na frente do corpo e o de trás cruza a barriga, com a algema no punho e o pedaço de corrente pendurado; no Ken, o da frente cai com o punho fechado e o de trás fica com a mão no quadril. O braço de trás é desenhado depois do tronco e o da frente por último (`armB`/`armF`). As asas continuam no rig, invisíveis, e dizem onde cada mão deve estar:
   - **Mão que segura:** vai ao ponto de toque do item (a mão do rig de pontos, a mão no bastão), à mão de um item carregado nela ou, sem item e nos golpes, à ponta da asa.

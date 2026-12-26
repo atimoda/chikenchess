@@ -31,6 +31,7 @@
 | Raças de galinha e acessórios universais do Vestiário | [breeds.md](docs/mechanics/chicken/breeds.md) |
 | Seleção de personagem no portal (Classe, Raça, Especialidade, Destreza) | [character-select.md](docs/mechanics/chicken/character-select.md) |
 | Personagens Pig e Ken: raças, estilos, painéis, limites do inventário | [characters.md](docs/mechanics/chicken/characters.md) |
+| Movimento do Pig e do Ken: pernas, braços, corrida, pulo, freada; reação ao dano de todos os bonecos | [beast-movement.md](docs/mechanics/chicken/beast-movement.md) |
 | Porco capitalista, roupas dos porcos e avatar de cabeça por classe | [pig-banker.md](docs/mechanics/chicken/pig-banker.md) |
 | Boneco humanoide (mulher, homem, crianças, zumbis, editor Boneco, Pontos Hum) | [humanoid.md](docs/mechanics/chicken/humanoid.md) |
 | Pátio: mundo, limites, botão Sol, parallax, portais, árvores, trampolim | [world.md](docs/mechanics/patio/world.md) |
