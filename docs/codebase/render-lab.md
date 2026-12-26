@@ -16,7 +16,7 @@
 Página única que desenha as mesmas situações do Pátio com as duas tecnologias, uma de cada vez, para decidir o que vale migrar para WebGL. Fica em `scripts/render-lab/`, fora do jogo: nada dele entra no build do site.
 
 - Gerar: `node scripts/render-lab/build.mjs [saida.html]` (padrão `.artifacts/render-lab.html`). É um arquivo só; abra no Chrome.
-- Conferir que as duas mostram a mesma imagem: `node scripts/render-lab/compare.cjs <pagina.html> <pasta> [cenas] [webgl|tuned|game]`.
+- Conferir que as duas mostram a mesma imagem: `node scripts/render-lab/compare.cjs <pagina.html> <pasta> [cenas] [webgl|tuned|game|planes] [desktop|phone]`. Rode também com `phone` (nitidez 2×): erro de escala não aparece em 1×.
 
 ## O que é cada lado
 

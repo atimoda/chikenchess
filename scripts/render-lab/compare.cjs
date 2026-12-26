@@ -1,10 +1,10 @@
 // Whether both technologies show the same picture: the same instant of each scene, side by side, and how far apart their
-// pixels are. node scripts/render-lab/compare.cjs <page.html> <folder> [scene,scene] [webgl|tuned|game|planes]
+// pixels are. node scripts/render-lab/compare.cjs <page.html> <folder> [scene,scene] [webgl|tuned|game|planes] [desktop|phone]
 /* global require, process, console, window, document */
 const { chromium } = require("playwright"), path = require("node:path")
 ;(async () => {
-  const [page = ".artifacts/render-lab.html", out = "/tmp", only, other = "webgl"] = process.argv.slice(2)
-  const browser = await chromium.launch(), tab = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const [page = ".artifacts/render-lab.html", out = "/tmp", only, other = "webgl", screen = "desktop"] = process.argv.slice(2)
+  const browser = await chromium.launch(), tab = await browser.newPage({ ...(screen === "phone" ? { viewport: { width: 392, height: 756 }, deviceScaleFactor: 2.8, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 } }) })
   tab.on("pageerror", e => console.log("ERROR", e.message))
   await tab.goto("file://" + path.resolve(page))
   await tab.waitForFunction(() => window.lab)

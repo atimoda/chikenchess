@@ -101,6 +101,8 @@ export class GlStage {
   private size: WebGLUniformLocation
   private buffer: WebGLBuffer
   private k = 1
+  /** px of the canvas per px given to the drawing calls (begin's density): how fine an image has to be */
+  get density() { return this.k }
 
   /** clear: nothing behind what is drawn (to be laid over another canvas); real: refuse a WebGL done by the processor. */
   constructor(readonly canvas: HTMLCanvasElement, { clear = false, real = false } = {}) {

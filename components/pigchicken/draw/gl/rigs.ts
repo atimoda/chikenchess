@@ -18,6 +18,8 @@ const STEP = 1.3
 const SIDE = 1200, AT_ONCE = 4
 let painting = 0
 let clock = 0
+// px of the canvas per px of the stage, now
+let sharp = 1
 
 const files = new Map<string, Promise<string>>()
 // a picture inside a piece (an item's) goes along with it: an image has no way to ask for another file
@@ -160,7 +162,7 @@ function draw(gl: GlStage | null, p: Part, up: Mat, alpha: number): boolean {
     else {
       const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))
       if (scale < 1e-3) continue
-      const img = imageOf(kid.art, kid.els, scale), b = kid.art.box
+      const img = imageOf(kid.art, kid.els, scale * sharp), b = kid.art.box
       if (img === false) continue
       if (!img || !b) { ready = false; continue }
       if (!gl) continue
@@ -208,15 +210,16 @@ export class RigPainter {
     else if (!to && now === "painted") r.root.style.pointerEvents = "visiblePainted"
   }
 
-  /** Draws them all, back to front. W, H: the stage (px); density: px of the canvas per px. */
-  paint(gl: GlStage, svgs: Iterable<SVGSVGElement>, W: number, H: number, density: number) {
+  /** Draws them all, back to front. W, H: the stage (px), as given to gl.begin() with its density. */
+  paint(gl: GlStage, svgs: Iterable<SVGSVGElement>, W: number, H: number) {
+    sharp = gl.density
     clock++; this.drawn = 0
     const seen = new Set<SVGSVGElement>()
     for (const svg of svgs) {
       seen.add(svg)
       const r = this.rigOf(svg), wrap = svg.parentElement!
       if (wrap.style.visibility === "hidden" || svg.hasAttribute("data-patio-hidden")) { this.give(r, false); continue }
-      const z = Number(/scale\(([\d.]+)\)/.exec(svg.style.transform)?.[1] ?? 1), base: Mat = [z * density, 0, 0, z * density, W / 2 * (1 - z) * density, H / 2 * (1 - z) * density]
+      const z = Number(/scale\(([\d.]+)\)/.exec(svg.style.transform)?.[1] ?? 1), base: Mat = [z, 0, 0, z, W / 2 * (1 - z), H / 2 * (1 - z)]
       const faded = wrap.style.opacity && Number(wrap.style.opacity) < 1 || wrap.style.filter || r.root.hasAttribute("filter")
       const mark = gl.mark()
       let ok = false

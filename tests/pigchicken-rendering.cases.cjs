@@ -314,3 +314,18 @@ test('what runs after a game frame sees all that moved in it, until it is stoppe
   native(1100)
   assert.deepEqual(said.slice(3), ['three'])
 })
+
+test('a character in WebGL is placed in px of the stage, whatever the sharpness of the screen', t => {
+  globalThis.MutationObserver = class { observe() {} disconnect() {} }
+  t.after(() => { delete globalThis.MutationObserver })
+  const { RigPainter } = loadTs('components/pigchicken/draw/gl/rigs.ts')
+  const el = (tagName, part, attrs = {}, children = []) => ({ tagName, dataset: { part }, style: {}, children, matches: () => true, getAttribute: k => attrs[k] ?? null, hasAttribute: k => k in attrs })
+  const eye = el('circle', 'pupil', { cx: '10', cy: '0', r: '4', fill: '#123456' }), root = el('g', 'root', { transform: 'translate(100 200) scale(2)' }, [eye]), drawing = el('g', 'drawing', {}, [root])
+  const svg = { style: { transform: 'scale(1.5)' }, parentElement: { style: {} }, hasAttribute: () => false, querySelector: s => s.includes('drawing') ? drawing : root }
+  for (const density of [1, 2]) {
+    const said = [], painter = new RigPainter()
+    painter.paint({ density, mark: () => 0, back() {}, oval: (...at) => said.push(at.slice(0, 3)) }, [svg], 400, 700)
+    assert.deepEqual(said, [[80, 125, 12]])
+    assert.equal(painter.drawn, 1)
+  }
+})

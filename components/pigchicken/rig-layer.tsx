@@ -35,7 +35,7 @@ export function RigLayer() {
       if (!svgs.length && blank) return
       const W = stageWidth(), H = stageHeight(), density = Math.min(2, Math.max(1, window.devicePixelRatio || 1))
       gl.begin(W, H, density, null)
-      painter.paint(gl, svgs, W, H, density)
+      painter.paint(gl, svgs, W, H)
       gl.end()
       blank = !svgs.length
     })

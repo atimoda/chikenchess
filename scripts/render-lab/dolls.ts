@@ -48,7 +48,7 @@ export class Dolls {
     if (!this.webgl || !this.gl || !this.all.length) return
     const t = performance.now(), W = window.innerWidth, H = window.innerHeight
     this.gl.begin(W, H, this.density, null)
-    this.painter.paint(this.gl, this.all.map(d => d.div.firstElementChild as SVGSVGElement), W, H, this.density)
+    this.painter.paint(this.gl, this.all.map(d => d.div.firstElementChild as SVGSVGElement), W, H)
     this.gl.end()
     this.took = performance.now() - t
   }
