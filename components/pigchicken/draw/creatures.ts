@@ -234,8 +234,8 @@ export function zombieSpine(g: Combat["targets"][number]) {
   const h = hordeNow(g)
   return { head: h ? hordeHeadX(h.v, h.frame.pose) * (g.face < 0 ? -1 : 1) : 0, feet: 0 }
 }
-// light: the plain white flash with no ctx.filter (for now only scripts/render-lab asks for it)
-export function drawZombie(ctx: Ctx, g: Combat["targets"][number], x: number, light = false) {
+// light: the plain white flash with no ctx.filter (off only in scripts/render-lab, to measure what the filter cost)
+export function drawZombie(ctx: Ctx, g: Combat["targets"][number], x: number, light = true) {
   const h = hordeNow(g)
   if (!h) return
   if (!warmed.has(h.id)) { if (warmed.size > 400) warmed.clear(); warmed.add(h.id); warmHumanFigure(h.id, h.v, HORDE_FACES) }

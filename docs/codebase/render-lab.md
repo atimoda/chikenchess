@@ -8,7 +8,7 @@ Página única que desenha as mesmas situações do Pátio com as duas tecnologi
 ## O que é cada lado
 
 - **Como é hoje:** usa o próprio código do jogo. Zumbis, aliens, sangue e penas pelos arquivos de `components/pigchicken/draw/` em Canvas 2D; chuva em cinco canvas; a rua em HTML/SVG, a partir de `dortmundLayout()`.
-- **Hoje, ajustado:** o mesmo, sem dois desperdícios: o clarão do golpe sem `ctx.filter` (`light` em `drawZombie`; o jogo ainda não usa) e a rua esticada enquanto o zoom se move, em vez de repintada a cada passo. Só aparece nas cenas em que muda algo.
+- **Hoje, ajustado:** o mesmo, sem dois desperdícios: o clarão do golpe sem `ctx.filter` (`light` em `drawZombie`; é como o jogo já desenha, e "Como é hoje" mantém o filtro antigo para comparação) e a rua esticada enquanto o zoom se move, em vez de repintada a cada passo. Só aparece nas cenas em que muda algo.
 - **WebGL:** um canvas só (`gl.ts`), com as mesmas imagens, poses e cores (`gl-draw.ts`). A rua vira imagens pintadas uma vez a partir do mesmo HTML (`street.tsx`).
 
 A simulação (`scenes.ts`) tem sorteio fixo e é a mesma nos dois lados.
