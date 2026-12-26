@@ -30,15 +30,42 @@ const followers = new Map<HTMLElement, CameraPoint>()
 const parallaxLayers = new Map<HTMLElement | SVGElement, { depth: number; camera: CameraPoint }>()
 const regions = new Set<{ el: HTMLElement | SVGElement; bounds: ViewRect; depth: number; pinned: boolean; camera: CameraPoint }>()
 // The layers that move with the camera (the world, each parallax layer, the layers in front) carry the hint
-// `will-change: transform` while the zoom is 100%. Without it the browser draws a moved layer again from scratch
+// `will-change: transform`. Without it the browser draws a moved layer again from scratch
 // whenever the fraction of a screen pixel it sits on changes, so a camera moving by fractions redrew the whole visible
 // part of the world, of each parallax layer and of each layer in front at every step (Chromium, Redmi screen: ~6000
 // raster tasks in 3 s of walking, ~900 with the hint). A phone could not keep up and the scenery and the numbers of
-// the Grade de blocos blinked while walking. With another zoom the hint is dropped, so the layers are drawn again
-// at that zoom's sharpness (a hinted layer keeps the scale it was first drawn at).
-export function holdLayer(el: HTMLElement | SVGElement, zoom = liveCamera.zoom) {
-  const hint = zoom === 1 ? 'transform' : ''
-  if (el.style.willChange !== hint) el.style.willChange = hint
+// the Grade de blocos blinked while walking.
+// A hinted layer keeps the scale it was first drawn at, so while the zoom moves it is only stretched, and it is drawn
+// again once, at the new sharpness, when the zoom stops (or has gone so far that the stretching would show): for that
+// the hint goes away for a frame.
+type Layer = HTMLElement | SVGElement
+const held = new Map<Layer, { drawn: number; zoom: number }>()
+const SETTLED = 140, STRETCH = 1.6
+let settle: ReturnType<typeof setTimeout> | null = null, bare: Layer[] = []
+export function holdLayer(el: Layer, zoom = liveCamera.zoom) {
+  if (!zoom) { held.delete(el); if (el.style.willChange !== '') el.style.willChange = ''; return }
+  const h = held.get(el)
+  if (!h) { held.set(el, { drawn: zoom, zoom }); if (el.style.willChange !== 'transform') el.style.willChange = 'transform'; return }
+  if (h.zoom === zoom) return
+  h.zoom = zoom
+  if (settle) clearTimeout(settle)
+  // (too far: as soon as the other layers have moved too)
+  const r = zoom / h.drawn
+  settle = setTimeout(redraw, !bare.length && (r > STRETCH || r < 1 / STRETCH) ? 0 : SETTLED)
+}
+/** Lets the browser draw again, at the zoom of now, the layers that are being shown stretched. */
+function redraw() {
+  if (settle) clearTimeout(settle)
+  settle = null
+  if (bare.length || typeof requestAnimationFrame !== 'function') return
+  held.forEach((h, el) => {
+    if (el.isConnected === false) { held.delete(el); return }
+    if (h.drawn === h.zoom) return
+    h.drawn = h.zoom; el.style.willChange = ''; bare.push(el)
+  })
+  if (!bare.length) return
+  // (a frame without the hint has to reach the screen)
+  requestAnimationFrame(() => requestAnimationFrame(() => { for (const el of bare) if (held.has(el)) el.style.willChange = 'transform'; bare = []; if (!settle) redraw() }))
 }
 // the world's own transform (ParquinhoPlay) and that of the layers that follow it: always a 3D translate, so the
 // compositor moves the follower's layer, already painted (a 2D one at zoom 1 repainted it every frame)

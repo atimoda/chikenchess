@@ -15,13 +15,14 @@ import type { GlStage } from "@/components/pigchicken/draw/gl/batch"
 export const cameraY = (H: number) => H * FLOOR - WORLD_GROUND_Y
 let world: HTMLElement | null = null
 /** The camera of the HTML street, as components/pigchicken/parquinho.tsx moves it. */
-// keep: the layers already painted are stretched while the zoom moves, and not painted again at every step of it
+// keep: as the game does it now, the layers already painted are stretched while the zoom moves (lib/pigchicken/live-camera.ts);
+// else, as it did, they are painted again at every step of it
 export function moveStreet(x: number, H: number, zoom: number, keep = false) {
   if (!world) return
   const y = cameraY(H)
   world.style.transformOrigin = "0 0"; world.style.transform = worldTransform(x, y, zoom); holdLayer(world, zoom)
   moveLiveCamera(x, y, zoom)
-  if (keep) { holdLayer(world, 1); world.querySelectorAll<HTMLElement>("[data-backdrop-layer]").forEach(el => holdLayer(el, 1)) }
+  if (!keep && zoom !== 1) for (const el of [world, ...world.querySelectorAll<HTMLElement>("[data-backdrop-layer], [style*='will-change']")]) el.style.willChange = ""
 }
 
 const WORLD_W = worldScenes(DORTMUND_SCREENS) * SCENE_W

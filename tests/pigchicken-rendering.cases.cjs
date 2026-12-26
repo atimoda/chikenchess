@@ -179,8 +179,11 @@ test('editor overlays follow the camera again when the stage changes size with t
   }
 })
 
-test('layers that follow the camera are only slid at 100% zoom (no redraw per fraction of a pixel) and redrawn at other zooms', () => {
+test('layers that follow the camera are only slid (no redraw per fraction of a pixel), stretched while the zoom moves, and drawn again once after it', t => {
   const { followCamera, followParallax, followDepth, moveLiveCamera, worldTransform } = loadTs('lib/pigchicken/live-camera.ts')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const frames = [], oldFrame = global.requestAnimationFrame, frame = () => frames.splice(0).forEach(f => f())
+  global.requestAnimationFrame = f => frames.push(f)
   const old = global.window, listeners = new Map()
   global.window = { innerWidth: 1000, innerHeight: 800, addEventListener: (k, f) => listeners.set(k, f), removeEventListener: k => listeners.delete(k) }
   const front = { style: {} }, layer = { style: {} }, far = { style: {} }, flat = { style: {} }
@@ -195,12 +198,24 @@ test('layers that follow the camera are only slid at 100% zoom (no redraw per fr
     assert.equal(flat.style.willChange, '', 'a layer that never moves keeps no hint')
     moveLiveCamera(130, 4.21, 1.5)
     assert.match(front.style.transform, /scale\(1\.5\)$/)
-    for (const el of [front, layer, far]) assert.equal(el.style.willChange, '', 'another zoom: drawn again at its sharpness')
-    moveLiveCamera(130, 4.21, 1)
-    for (const el of [front, layer, far]) assert.equal(el.style.willChange, 'transform')
+    const hints = () => [front, layer, far].map(el => el.style.willChange)
+    const on = ['transform', 'transform', 'transform'], off = ['', '', '']
+    assert.deepEqual(hints(), on, 'the zoom moves: what is drawn is stretched')
+    t.mock.timers.tick(100); moveLiveCamera(131, 4.21, 1.55); t.mock.timers.tick(100)
+    assert.deepEqual(hints(), on, 'still moving')
+    moveLiveCamera(140, 4.21, 1.55); t.mock.timers.tick(100)
+    assert.deepEqual(hints(), off, 'it stopped: drawn again at its sharpness')
+    frame(); frame()
+    assert.deepEqual(hints(), on)
+    moveLiveCamera(200, 4.21, 1.55); t.mock.timers.tick(1000)
+    assert.deepEqual(hints(), on, 'walking at that zoom draws nothing again')
+    moveLiveCamera(200, 4.21, 4); t.mock.timers.tick(1)
+    assert.deepEqual(hints(), off, 'too far from the scale it was drawn at')
+    frame(); frame(); t.mock.timers.tick(1000)
+    assert.deepEqual(hints(), on)
   } finally {
     stops.forEach(stop => stop()); moveLiveCamera(0, 0, 1)
-    global.window = old
+    global.window = old; global.requestAnimationFrame = oldFrame
   }
 })
 
