@@ -25,7 +25,7 @@ Leia esta página para localizar a área; depois abra só o mapa da área e os m
 
 ## Desenho do Pátio
 
-`components/pigchicken/parquinho.tsx` monta o canvas, o laço e a entrada. O desenho fica em `components/pigchicken/draw/` (um arquivo por grupo: mundo, aliens e alvos, golpe e efeitos, itens, interface) além de `note-stage-draw.ts` e `temple-draw.ts`. Para mudar o visual de algo, abra só o arquivo de desenho correspondente.
+`components/pigchicken/parquinho.tsx` monta o canvas, o laço e a entrada. O desenho fica em `components/pigchicken/draw/` (um arquivo por grupo: mundo, aliens e alvos, golpe e efeitos, itens, interface) além de `note-stage-draw.ts` e `temple-draw.ts`. Para mudar o visual de algo, abra só o arquivo de desenho correspondente. Para comparar o desenho atual com WebGL, há uma página de testes: [render-lab.md](codebase/render-lab.md).
 
 ## Verificação com pouco ruído
 

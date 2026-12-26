@@ -8,7 +8,7 @@ import { type Ctx } from "./shared"
 // image pixels per rig unit (a zombie is drawn at 0.6 of the rig; this holds a screen of twice the density)
 const DENSITY = 1.25
 type Box = [number, number, number, number]
-type Piece =
+export type HumanPiece =
   | { kind: "stroke"; color: string; width: number; dyn: (J: HumanJoints) => Record<string, string> }
   | { kind: "round"; rx: number; ry: number; fill: string; dyn: (J: HumanJoints) => Record<string, string> }
   | { kind: "art"; inner: string; box: Box; unit: number; dyn: (J: HumanJoints) => Record<string, string> }
@@ -30,14 +30,14 @@ function boxOf(key: string, sk: HumanSkel): { box: Box; unit: number } {
 }
 const attrs = (s: string) => Object.fromEntries([...s.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]])) as Record<string, string>
 
-const compiled = lru<Piece[]>(400)
+const compiled = lru<HumanPiece[]>(400)
 const faceKey = (f: HumanFace) => `${f.mood ?? ""}|${(f.talk ?? 0) > 0.05 ? f.talk : 0}|${(f.blink ?? 0) > 0.8 ? 1 : 0}`
-function pieces(id: string, v: HumanSpec, face: HumanFace): Piece[] {
+export function humanPieces(id: string, v: HumanSpec, face: HumanFace): HumanPiece[] {
   const key = `${id}|${faceKey(face)}`
   let list = compiled.get(key)
   if (list) return list
   const sk = HUMAN_SKEL[v.skel]
-  list = humanNodes(v, face).map((n): Piece => {
+  list = humanNodes(v, face).map((n): HumanPiece => {
     const a = attrs(n.fixed)
     if (n.tag === "path") return { kind: "stroke", color: a.stroke, width: Number(a["stroke-width"]), dyn: n.dyn }
     if (n.tag === "circle") return { kind: "round", rx: Number(a.r), ry: Number(a.r), fill: a.fill, dyn: n.dyn }
@@ -50,7 +50,7 @@ function pieces(id: string, v: HumanSpec, face: HumanFace): Piece[] {
 
 type Stamp = { canvas: HTMLCanvasElement | null }
 const stamps = lru<Stamp>(160)
-function stamp(p: Extract<Piece, { kind: "art" }>): HTMLCanvasElement | null {
+export function humanStamp(p: Extract<HumanPiece, { kind: "art" }>): HTMLCanvasElement | null {
   const key = `${p.unit}|${p.box.join(" ")}|${p.inner}`
   let s = stamps.get(key)
   if (!s) {
@@ -70,11 +70,11 @@ function stamp(p: Extract<Piece, { kind: "art" }>): HTMLCanvasElement | null {
   return s.canvas
 }
 
-const PLACE = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)(?: rotate\(([-\d.e]+)\))?(?: scale\(([-\d.e]+)\))?/
+export const HUMAN_PLACE = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)(?: rotate\(([-\d.e]+)\))?(?: scale\(([-\d.e]+)\))?/
 
 /** Starts painting the images a person needs with each of these faces, so a new face does not arrive late. */
 export function warmHumanFigure(id: string, v: HumanSpec, faces: HumanFace[]) {
-  for (const f of faces) for (const p of pieces(id, v, f)) if (p.kind === "art") stamp(p)
+  for (const f of faces) for (const p of humanPieces(id, v, f)) if (p.kind === "art") humanStamp(p)
 }
 
 /**
@@ -83,9 +83,9 @@ export function warmHumanFigure(id: string, v: HumanSpec, faces: HumanFace[]) {
  * (nothing is drawn then).
  */
 export function drawHumanFigure(ctx: Ctx, id: string, v: HumanSpec, pose: HumanPose, face: HumanFace, x: number, y: number, dir: number, scale: number) {
-  const list = pieces(id, v, face)
+  const list = humanPieces(id, v, face)
   let ready = true
-  for (const p of list) if (p.kind === "art" && !stamp(p)) ready = false
+  for (const p of list) if (p.kind === "art" && !humanStamp(p)) ready = false
   if (!ready) return false
   const J = humanSolve(HUMAN_SKEL[v.skel], pose)
   ctx.save()
@@ -96,7 +96,7 @@ export function drawHumanFigure(ctx: Ctx, id: string, v: HumanSpec, pose: HumanP
     if (p.kind === "stroke") { ctx.strokeStyle = p.color; ctx.lineWidth = p.width; ctx.stroke(new Path2D(d.d)) }
     else if (p.kind === "round") { ctx.fillStyle = p.fill; ctx.beginPath(); ctx.ellipse(Number(d.cx), Number(d.cy), p.rx, p.ry, 0, 0, Math.PI * 2); ctx.fill() }
     else {
-      const m = PLACE.exec(d.transform), img = stamp(p)
+      const m = HUMAN_PLACE.exec(d.transform), img = humanStamp(p)
       if (!m || !img) continue
       ctx.save()
       ctx.translate(Number(m[1]), Number(m[2])); ctx.rotate((Number(m[3] ?? 0) * Math.PI) / 180); ctx.scale(p.unit, p.unit)

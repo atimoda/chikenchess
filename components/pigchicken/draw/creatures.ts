@@ -220,7 +220,7 @@ function snapped(g: Combat["targets"][number], f: HordeFrame): HordeFrame {
   const a = snapAngle(g)
   return a ? { ...f, pose: { ...f.pose, head: f.pose.head + a, lean: f.pose.lean + a * 0.25 } } : f
 }
-function hordeNow(g: Combat["targets"][number]) {
+export function hordeNow(g: Combat["targets"][number]) {
   const body = hordeBody(g.data, g.id), v = hordeZombie(body)
   if (!v) return null
   const state = (HORDE_STATES.includes(g.state) ? g.state : "walk") as HordeState

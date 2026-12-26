@@ -1,0 +1,10 @@
+/* The page, and the few Tailwind classes that the street's pieces use. */
+*, ::before, ::after { box-sizing: border-box; border: 0 solid }
+html, body { margin: 0; height: 100%; background: #1b2338; line-height: 1.5 }
+[hidden] { display: none !important }
+svg { display: block }
+.absolute { position: absolute } .inset-0 { inset: 0 } .left-0 { left: 0 } .top-0 { top: 0 }
+.size-full, .h-full { height: 100% } .size-full, .w-full { width: 100% } .overflow-visible { overflow: visible } .pointer-events-none { pointer-events: none }
+[data-street]:not([data-painting]) [data-patio-visible="false"] { visibility: hidden; content-visibility: hidden }
+/* the clouds' drift is the same few pictures sliding: left out on both sides */
+[data-street] .px-cloud { animation: none !important }

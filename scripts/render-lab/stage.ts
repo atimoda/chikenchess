@@ -1,0 +1,177 @@
+// The lab's loop: one scene, one technology at a time, and how long each frame took.
+import { drawAlien, drawRemains, drawZombie } from "@/components/pigchicken/draw/creatures"
+import { drawFeathers, drawSpray, drawStains } from "@/components/pigchicken/draw/enemy-effects"
+import { DROP, drawDrops } from "@/components/pigchicken/draw/weather"
+import { rgb, GlStage } from "./gl"
+import { glAlien, glFloor, glFlying, glZombie, type Place } from "./gl-draw"
+import { FLOOR, Sim, rainSpeed, sceneDef, type SceneId } from "./scenes"
+import { glStreet, moveStreet, streetSlabs, type Slab } from "./street"
+
+export type Tech = "today" | "webgl"
+/** fps: frames a second; slow: the slowest 5% of the frames (ms); sim, draw: ms of script a frame, working out and drawing. */
+export type Sample = { fps: number; slow: number; sim: number; draw: number }
+export type Limit = { load: number; more: boolean }
+export const HELD = 54 // frames a second that still count as "60"
+
+const RAIN = 5, all = () => true
+const canvas = (parent: HTMLElement) => { const c = document.createElement("canvas"); c.hidden = true; parent.append(c); return c }
+
+export class Stage {
+  scene: SceneId = "horde"
+  tech: Tech = "today"
+  load = 40
+  density = 1
+  /** stopped: the pictures of the street are being painted */
+  busy = ""
+  error = ""
+  live: Sample = { fps: 0, slow: 0, sim: 0, draw: 0 }
+  gl: GlStage | null = null
+  private sim!: Sim
+  private front: HTMLCanvasElement
+  private rains: HTMLCanvasElement[]
+  private glCanvas: HTMLCanvasElement
+  private slabs: { key: string; list: Slab[] } | null = null
+  private raf = 0
+  private last = 0
+  private frames: { gap: number; sim: number; draw: number }[] = []
+  private keep: { gap: number; sim: number; draw: number }[] | null = null
+  private job = 0
+
+  constructor(private el: HTMLElement, private street: HTMLElement, private floor: HTMLElement) {
+    this.rains = Array.from({ length: RAIN }, () => canvas(el))
+    this.front = canvas(el)
+    el.append(this.rains[RAIN - 1])
+    this.glCanvas = canvas(el)
+    try { this.gl = new GlStage(this.glCanvas) } catch (e) { this.error = String((e as Error).message) }
+    this.glCanvas.addEventListener("webglcontextlost", () => { this.error = "O aparelho descartou o WebGL (pouca memória de vídeo). Recarregue a página." })
+    this.density = Math.min(2, window.devicePixelRatio || 1)
+  }
+  start() { this.last = performance.now(); this.raf = requestAnimationFrame(this.frame) }
+  stop() { this.job++; cancelAnimationFrame(this.raf); this.el.querySelectorAll("canvas").forEach(c => c.remove()) }
+
+  /** Puts a scene up from its beginning; ready when its pictures are. */
+  async show(scene: SceneId, tech: Tech, load: number) {
+    const job = ++this.job, W = window.innerWidth, H = window.innerHeight, street = !!sceneDef(scene).street, gl = tech === "webgl"
+    this.scene = scene; this.tech = tech; this.load = load
+    this.sim = new Sim(scene, W, H, load); this.sim.step(0)
+    if (street && gl && this.gl) {
+      const key = `${W}|${H}|${this.density}`
+      if (this.slabs?.key !== key) {
+        this.slabs?.list.forEach(s => this.gl!.deleteTexture(s.tex, s.pw, s.ph)); this.slabs = null
+        this.street.hidden = false; this.busy = "Preparando as imagens da rua"
+        try {
+          const list = await streetSlabs(this.gl, W, H, this.density, () => job !== this.job, k => { this.busy = `Preparando as imagens da rua: ${Math.round(k * 100)}%` })
+          if (job !== this.job) { list.forEach(s => this.gl!.deleteTexture(s.tex, s.pw, s.ph)); return }
+          this.slabs = { key, list }
+        } catch (e) { this.error = `Este navegador não deixou transformar a rua em imagens (${(e as Error).name}). Abra no Chrome.` }
+        this.busy = ""
+      }
+    }
+    this.street.hidden = !street || gl
+    this.floor.hidden = street || gl
+    this.glCanvas.hidden = !gl
+    const rain = scene === "rain" || scene === "all"
+    this.rains.forEach(c => { c.hidden = gl || !rain })
+    this.front.hidden = gl || scene === "rain" || scene === "street" || scene === "zoom"
+    this.frames.length = 0
+  }
+  setLoad(n: number) { this.load = n; this.sim.setLoad(n) }
+
+  /** The scene exactly `seconds` after its beginning, standing still (to compare one picture with the other). */
+  hold(seconds: number) {
+    cancelAnimationFrame(this.raf)
+    for (let i = 0; i < seconds * 60; i++) this.sim.step(1 / 60)
+    this.draw()
+  }
+  draw() { if (this.tech === "today") this.drawToday(); else if (this.gl) this.drawGl(this.gl) }
+
+  private frame = (now: number) => {
+    this.raf = requestAnimationFrame(this.frame)
+    const gap = now - this.last
+    this.last = now
+    if (this.busy || !this.sim || document.hidden) return
+    const t0 = performance.now()
+    this.sim.step(Math.min(0.05, Math.max(0, gap / 1000)))
+    const t1 = performance.now()
+    this.draw()
+    const f = { gap, sim: t1 - t0, draw: performance.now() - t1 }
+    this.keep?.push(f)
+    this.frames.push(f)
+    let span = 0
+    for (const o of this.frames) span += o.gap
+    if (span > 600) { this.live = sampleOf(this.frames); this.frames.length = 0 }
+  }
+
+  private place(): Place { const { cam, W, H } = this.sim, z = cam.zoom; return { x: W / 2 * (1 - z) - cam.x * z, y: H / 2 * (1 - z) + H * FLOOR * z, z } }
+
+  /** As the game does it: HTML and SVG behind, the figures on one canvas, each plane of the rain on its own. */
+  private drawToday() {
+    const { sim } = this, { W, H } = sim
+    if (!this.street.hidden) moveStreet(sim.cam.x, H, sim.cam.zoom)
+    if (sim.rain) this.rains.forEach((c, plane) => {
+      const px = plane < 3 ? 0.6 : 1, ctx = fit(c, W, H, px), { size, vx, vy } = rainSpeed(plane)
+      drawDrops(ctx, "water", sim.drops[plane], sim.drops[plane].length, size, 1, vx, vy)
+      ctx.globalAlpha = 1
+    })
+    if (this.front.hidden) return
+    const ctx = fit(this.front, W, H, this.density), at = this.place(), d = this.density
+    ctx.setTransform(d * at.z, 0, 0, d * at.z, at.x * d, at.y * d)
+    for (const a of sim.aliens) drawAlien(ctx, a, a.x)
+    for (const fx of sim.effects) { drawStains(ctx, fx, 0, all); drawRemains(ctx, fx, 0, all) }
+    for (const f of sim.fighters) drawZombie(ctx, f.t, f.t.x)
+    for (const fx of sim.effects) { drawSpray(ctx, fx, 0, all); drawFeathers(ctx, fx, 0, all) }
+  }
+
+  private drawGl(gl: GlStage) {
+    const { sim } = this, { W, H } = sim, at = this.place()
+    gl.begin(W, H, this.density, rgb("#1b2338"))
+    if (sceneDef(sim.scene).street) glStreet(gl, this.slabs?.list ?? [], W, H, sim.cam)
+    else gl.rect(0, H * FLOOR, W, H * (1 - FLOOR), rgb("#2b2a33"))
+    if (sim.rain) for (let p = 0; p < RAIN - 1; p++) this.glRain(gl, p)
+    for (const a of sim.aliens) glAlien(gl, a, at)
+    for (const fx of sim.effects) glFloor(gl, fx, at)
+    for (const f of sim.fighters) glZombie(gl, f.t, at)
+    for (const fx of sim.effects) glFlying(gl, fx, at)
+    if (sim.rain) this.glRain(gl, RAIN - 1)
+    gl.end()
+  }
+  private glRain(gl: GlStage, plane: number) {
+    const { size, vx, vy } = rainSpeed(plane), v = Math.hypot(vx, vy), ux = vx / v, uy = vy / v, c = rgb(DROP.water.color), alpha = DROP.water.alpha * (0.45 + 0.55 * size), w = 0.7 + 1.2 * size
+    for (const o of this.sim.drops[plane]) { const len = (7 + 30 * size) * (0.6 + 0.7 * o.z), dx = ux * len, dy = uy * len; gl.stroke(o.x, o.y, o.x - dx / 2, o.y - dy / 2, o.x - dx, o.y - dy, w, c, alpha) }
+  }
+
+  /** What `seconds` of the scene on the screen take, after `warm` s that do not count. Null: stopped. */
+  async sample(seconds: number, warm: number): Promise<Sample | null> {
+    const job = this.job
+    await wait(warm * 1000); this.keep = []
+    await wait(seconds * 1000)
+    const got = this.keep; this.keep = null
+    return job === this.job && got && got.length > 3 ? sampleOf(got) : null
+  }
+  /** The biggest load that keeps 60 frames a second (or the screen's own rate, if lower). */
+  async limit(from: number, top: number, tick: (load: number) => void, stop: () => boolean): Promise<Limit | null> {
+    let held = 0
+    for (let n = from; ; n *= 1.35) {
+      const load = Math.min(top, Math.round(n))
+      this.setLoad(load); tick(load)
+      let s = await this.sample(0.9, 0.5)
+      // (a single hiccup of the machine is not the limit)
+      if (s && s.fps < HELD && !stop()) s = await this.sample(0.9, 0.2)
+      if (!s || stop()) return null
+      if (s.fps < HELD) return { load: held, more: false }
+      held = load
+      if (load >= top) return { load, more: true }
+    }
+  }
+}
+const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
+function fit(c: HTMLCanvasElement, W: number, H: number, density: number) {
+  const w = Math.round(W * density), h = Math.round(H * density), ctx = c.getContext("2d")!
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h); ctx.setTransform(density, 0, 0, density, 0, 0)
+  return ctx
+}
+function sampleOf(list: { gap: number; sim: number; draw: number }[]): Sample {
+  const mean = (k: "gap" | "sim" | "draw") => list.reduce((a, f) => a + f[k], 0) / list.length, gaps = list.map(f => f.gap).sort((a, b) => a - b)
+  return { fps: 1000 / mean("gap"), slow: gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * 0.95))], sim: mean("sim"), draw: mean("draw") }
+}
