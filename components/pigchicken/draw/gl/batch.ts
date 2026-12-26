@@ -191,9 +191,10 @@ export class GlStage {
   rect(x: number, y: number, w: number, h: number, c: RGB, alpha = 1) { this.push(RECT, x, y, w, 0, 0, h, 0, 0, 0, 0, 0, c, alpha) }
   /** A round-ended curve from (x0, y0) to (x2, y2) with one control point. soft: only its shape blurred by so many px. */
   stroke(x0: number, y0: number, qx: number, qy: number, x2: number, y2: number, width: number, c: RGB, alpha = 1, soft = 0) { this.push(STROKE, x0, y0, qx, qy, x2, y2, width / 2, soft * this.k, 0, 0, 0, c, alpha) }
-  /** A small canvas of the game (kept in the atlas) with its corner at (x, y) and its sides (ax, ay) and (bx, by). */
-  image(img: HTMLCanvasElement, x: number, y: number, ax: number, ay: number, bx: number, by: number, alpha = 1, pixels = false) {
-    const p = this.place(img), s = this.atlasSize
+  /** A small canvas of the game (kept in the atlas), or a part of it, with its corner at (x, y) and its sides (ax, ay)
+      and (bx, by). */
+  image(img: HTMLCanvasElement, x: number, y: number, ax: number, ay: number, bx: number, by: number, alpha = 1, pixels = false, part?: Region) {
+    const p = part ? this.partOf(img, part) : this.place(img), s = this.atlasSize
     this.bind(this.atlas)
     this.push(pixels ? PIXELS : IMAGE, x, y, ax, ay, bx, by, 0, p.x / s, p.y / s, p.w / s, p.h / s, WHITE, alpha)
   }
@@ -239,6 +240,12 @@ export class GlStage {
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, this.atlasSize, this.atlasSize); this.filter(gl.LINEAR)
     this.textureBytes += this.atlasSize ** 2 * 4
     this.places = new WeakMap(); this.shelf = { x: 0, y: 0, h: 0 }
+  }
+  private piece: Region = { x: 0, y: 0, w: 0, h: 0 }
+  private partOf(img: HTMLCanvasElement, part: Region) {
+    const p = this.place(img), q = this.piece
+    q.x = p.x + part.x; q.y = p.y + part.y; q.w = part.w; q.h = part.h
+    return q
   }
   private place(img: HTMLCanvasElement): Region {
     const known = this.places.get(img)

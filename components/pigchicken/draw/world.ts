@@ -24,7 +24,7 @@ import { drawRemains, lookTargets, drawBird, drawUndead, drawPerson, drawButton,
 import { drawHoldTrail, drawNote, drawPuff } from "./effects"
 import { drawItem, type Ctx } from "./shared"
 import { glAlien, glFloor, glFlying, glPerson, glZombie } from "./gl/figures"
-import { glLayer } from "./gl/layer"
+import { glLayer, type DirectView } from "./gl/layer"
 import { chestMarks, drawChest } from "./chests"
 import { drawHarp, seatMarks } from "./harp"
 import { drawDrumKit } from "./drumkit"
@@ -74,7 +74,7 @@ export const groupBindLabels = (c: ChickenControls, devices: readonly InputDevic
   (["nextInstrument", "nextWeapon", "nextUtility"] as const).map(a => bindLabel(c, devices, a).toUpperCase() || null)
 // glow: Configurações do Pátio → Brilho dos itens, over every item lying on the floor (in its group's color), from
 // its maximum with a boneco of `glowFrom` (world points) on the item to its minimum at the glow's distance
-export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows, glowFrom: readonly { x: number; y: number }[] = [], closedDomes?: readonly DomeRect[]) {
+export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows, glowFrom: readonly { x: number; y: number }[] = [], closedDomes?: readonly DomeRect[], direct?: DirectView): Ctx {
   const domes = closedDomes?.length ? closedDomes : null
   const bulletOverDome = (b: Combat["bullets"][number]) => !!domes && !b.room && (!!b.hold || pointOverlapsDomes(b.x, b.y, domes, Math.max(48, b.size + 36)))
   const thrownOverDome = (o: Combat["thrown"][number]) => !!domes && !o.room && pointOverlapsDomes(o.x, o.y, domes, 48)
@@ -91,10 +91,12 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   // what lies inside a house shows only while that house is open on this screen (or in the Modo editor)
   const shows = roomVisible ?? houseRoomsStore.shows
   // the horde, its blood and its feathers in WebGL, in the same order; with none, on this canvas
-  const fx = combat.enemyEffects, layer = glLayer(ctx)
+  const fx = combat.enemyEffects, layer = glLayer(ctx, direct)
   if (layer) {
     if (fx.stains.length || fx.pieces.length || fx.bodies.length) glFloor(layer.open(), fx, camX, layer.at, visible)
-    layer.paint()
+    // (with nothing lying about to go over it, it waits: each batch laid on the canvas costs)
+    const near = (o: { x: number; y: number }) => visible(o.x, o.y + 80, 320, 640)
+    if (combat.headgear.pieces.length || combat.racks.some(r => near({ x: r.x, y: r.y ?? floorY })) || combat.chests.some(near) || combat.seats.some(near) || combat.pickups.some(near) || combat.thrown.some(near)) layer.paint()
   } else {
     drawStains(ctx, fx, camX, visible)
     drawPieces(ctx, fx, camX, visible)
@@ -176,7 +178,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     layer?.under(X(c.x) - 80, c.y - 180, 160, 240)
     if (c.kind === "bird") drawBird(ctx, c, X(c.x)); else drawPerson(ctx, c, X(c.x))
   })
-  layer?.paint()
+  if (combat.flights.length || combat.hooks.length || combat.cards.length) layer?.paint()
   drawFlights(ctx, combat, camX, view, domes ? f => !flightOverDome(f) : undefined)
   drawHooks(ctx, combat, camX, view)
   drawCards(ctx, combat, camX, view)
@@ -217,7 +219,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   })
   if (layer) {
     if (fx.drops.length || fx.feathers.length) glFlying(layer.open(), fx, camX, layer.at, visible)
-    layer.paint()
+    ctx = layer.finish()
   } else {
     drawSpray(ctx, fx, camX, visible)
     drawFeathers(ctx, fx, camX, visible)
@@ -255,6 +257,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   drawSkyFlash(ctx, combat, camX, view)
   // the tips of destroyed dummies, above everything
   combat.targets.forEach(g => { if (g.dummy && (g.dummy.tipT > 0 || visible(g.x, g.y, 400, g.h + 300))) drawDummyTip(ctx, g, X(g.x), t) })
+  return ctx
 }
 
 function drawBulletSprite(ctx: Ctx, b: Combat["bullets"][number], x: number, pulse: number) {

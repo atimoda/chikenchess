@@ -1,5 +1,5 @@
 // The lab's loop: one scene, one technology at a time, and how long each frame took.
-import { glLayer, useGl } from "@/components/pigchicken/draw/gl/layer"
+import { DirectView, glLayer, useGl } from "@/components/pigchicken/draw/gl/layer"
 import { drawAlien, drawPerson, drawRemains, drawZombie } from "@/components/pigchicken/draw/creatures"
 import { drawFeathers, drawSpray, drawStains } from "@/components/pigchicken/draw/enemy-effects"
 import { glDrops } from "@/components/pigchicken/draw/gl/weather"
@@ -40,6 +40,7 @@ export class Stage {
   private glCanvas: HTMLCanvasElement
   private slabs: { key: string; list: Slab[] } | null = null
   readonly dolls: Dolls
+  private direct: DirectView
   private raf = 0
   private last = 0
   private frames: { gap: number; sim: number; draw: number }[] = []
@@ -50,6 +51,9 @@ export class Stage {
     this.rains = Array.from({ length: RAIN }, () => canvas(el))
     this.front = canvas(el)
     el.append(this.rains[RAIN - 1])
+    const between = document.createElement("div")
+    between.style.display = "contents"; el.append(between)
+    this.direct = new DirectView(between, "")
     this.glCanvas = canvas(el)
     try { this.gl = new GlStage(this.glCanvas) } catch (e) { this.error = String((e as Error).message) }
     this.glCanvas.addEventListener("webglcontextlost", () => { this.error = "O aparelho descartou o WebGL (pouca memória de vídeo). Recarregue a página." })
@@ -63,6 +67,7 @@ export class Stage {
   async show(scene: SceneId, tech: Tech, load: number) {
     const job = ++this.job, W = window.innerWidth, H = window.innerHeight, street = !!sceneDef(scene).street, gl = tech === "webgl"
     this.scene = scene; this.tech = tech; this.load = load
+    this.direct.start(false); this.direct.end()
     this.sim = new Sim(scene, W, H, load); this.sim.step(0)
     if (street && gl && this.gl) {
       const key = `${W}|${H}|${this.density}`
@@ -131,7 +136,7 @@ export class Stage {
     if (this.front.hidden) return
     const ctx = fit(this.front, W, H, this.density), at = this.place(), d = this.density
     ctx.setTransform(d * at.z, 0, 0, d * at.z, at.x * d, at.y * d)
-    if (this.tech === "game") { useGl("always"); drawGameWorld(ctx, sim); return }
+    if (this.tech === "game") { useGl("always"); this.direct.start(true); drawGameWorld(ctx, sim, this.direct); this.direct.end(); return }
     for (const a of sim.aliens) drawAlien(ctx, a, a.x)
     for (const fx of sim.effects) { drawStains(ctx, fx, 0, all); drawRemains(ctx, fx, 0, all) }
     for (const p of sim.people) drawPerson(ctx, p, p.x)
@@ -161,6 +166,8 @@ export class Stage {
   /** What `seconds` of the scene on the screen take, after `warm` s that do not count. Null: stopped. */
   async sample(seconds: number, warm: number): Promise<Sample | null> {
     const job = this.job
+    // (the characters' images arrive a sheet at a time: what is measured is after that)
+    for (let i = 0; i < 80 && this.scene === "dolls" && this.tech === "webgl" && this.dolls.waiting && job === this.job; i++) await wait(100)
     await wait(warm * 1000); this.keep = []
     await wait(seconds * 1000)
     const got = this.keep; this.keep = null

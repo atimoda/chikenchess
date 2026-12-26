@@ -287,6 +287,31 @@ test('what is drawn in WebGL is laid on the canvas at its turn, and only the par
   assert.equal(said.at(-1), 'drop')
 })
 
+test('the last WebGL of a whole view shows with no copy, and the frame goes on over it', t => {
+  const { GlLayer, DirectView } = loadTs('components/pigchicken/draw/gl/layer.ts')
+  const put = [], said = [], had = globalThis.document
+  const surface = () => ({ width: 1, height: 1, style: {}, setAttribute() {}, remove() {}, getContext() { return this.ctx ??= { canvas: this, setTransform() {}, clearRect() {} } } })
+  globalThis.document = { createElement: surface }
+  t.after(() => { globalThis.document = had })
+  const host = { append: c => { put.push(c); c.parentNode = host }, insertBefore: (c, at) => { put.splice(put.indexOf(at), 0, c); c.parentNode = host } }
+  const base = { canvas: { width: 200, height: 100 }, font: '9px x', save() {}, restore() {}, setTransform() {}, drawImage: () => said.push('copy') }
+  const gl = { canvas: surface(), box: null, begin(w, h) { said.push([w, h]) }, end() {}, drop() {} }
+  const direct = new DirectView(host, 'over'), top = put[0]
+  const batch = () => { const layer = new GlLayer(gl, base, direct.ready ? direct : null); layer.open().box = { l: 0, t: 0, r: 20, b: 20 }; return layer }
+  direct.start(true)
+  const layer = batch(), after = layer.finish()
+  direct.end()
+  assert.deepEqual(said, [[200, 100]])
+  assert.deepEqual(put, [gl.canvas, top])
+  assert.equal(after, top.getContext()); assert.equal(direct.over, after)
+  assert.deepEqual([after.font, top.width, top.style.visibility, gl.canvas.style.visibility], ['9px x', 200, '', ''])
+  // a frame that has to put more over the world after it: laid as before, and the two canvases go away
+  direct.start(false)
+  assert.equal(batch().finish(), base); direct.end()
+  assert.equal(said.at(-1), 'copy')
+  assert.deepEqual([direct.over, top.style.visibility, gl.canvas.style.visibility], [null, 'hidden', 'hidden'])
+})
+
 test('an SVG transform is read as the browser reads it, and a part is placed through all the ones above it', () => {
   const { matrixIn, transformOf } = loadTs('lib/svg-matrix.ts')
   const at = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]].map(v => Math.round(v * 1000) / 1000)

@@ -4,19 +4,18 @@
 // SVG's transforms. What an image cannot show (x-ray, a ghost's fading) or whose images are not
 // ready yet is shown by the SVG itself, which looks the same.
 import { mul, ONE, transformOf, type Mat } from "@/lib/svg-matrix"
-import { rgb, type GlStage } from "./batch"
+import { rgb, type GlStage, type Region } from "./batch"
 
 // ---------- the pieces painted once ----------
 type Box = { x: number; y: number; w: number; h: number }
-type Art = { markup: string; box: Box | null; step: number; asked: number; img: HTMLCanvasElement | null; seen: number; broken?: boolean }
+type Art = { markup: string; box: Box | null; step: number; asked: number; img: HTMLCanvasElement | null; at?: Region; seen: number; waits?: boolean; alone?: boolean }
 // (the same piece on two characters is one image)
 const arts = new Map<string, Art>()
 const KEPT = 700
 // how much finer each size of an image is than the one before
 const STEP = 1.3
-// the biggest side of an image (px), and how many sharper ones are made at once: a zoom asks for all of them
-const SIDE = 1200, AT_ONCE = 4
-let painting = 0
+// the biggest side of a piece (px)
+const SIDE = 1020
 let clock = 0
 // px of the canvas per px of the stage, now
 let sharp = 1
@@ -42,27 +41,52 @@ function defsOf(markup: string, had = new Set<string>()): string {
   }
   return out
 }
-// a new scene asks for hundreds of images at once: they are painted a few ms a frame, and the SVGs show meanwhile
-const waiting: (() => void)[] = [], BUDGET = 3
-const turn = () => new Promise<void>(r => { waiting.push(r) })
-async function paintSome() {
-  const until = performance.now() + BUDGET
-  while (waiting.length && performance.now() < until) { waiting.shift()!(); await null; await null }
-}
-async function paint(art: Art, step: number) {
-  painting++
-  await turn()
-  const box = art.box!, k = STEP ** step, w = Math.max(1, Math.ceil(box.w * k)), h = Math.max(1, Math.ceil(box.h * k))
-  let inner = `<defs>${defsOf(art.markup)}</defs>${art.markup}`
-  for (const href of new Set([...inner.matchAll(/<image[^>]*? href="([^"]+)"/g)].map(m => m[1]))) if (!href.startsWith("data:")) inner = inner.replaceAll(`href="${href}"`, `href="${await fileOf(href)}"`)
-  const img = new Image()
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="${box.x} ${box.y} ${w / k} ${h / k}">${inner}</svg>`)
-  await img.decode()
-  await turn()
-  const c = document.createElement("canvas")
-  c.width = w; c.height = h
-  c.getContext("2d", { willReadFrequently: true })!.drawImage(img, 0, 0, w, h)
-  art.img = c; art.step = step; painting--
+// what waits to be painted. A new scene asks for hundreds of pieces at once, and each image costs the browser a document:
+// they go together, some on each sheet, one sheet at a time; the SVGs show meanwhile
+const wishes: Art[] = []
+const SHEET = 1024
+let busy = false, ready: (() => void) | null = null
+const px = (n: number) => Math.max(1, Math.ceil(n))
+function wish(art: Art) { if (!art.waits) { art.waits = true; wishes.push(art) } }
+async function paintSheet() {
+  busy = true
+  const list: { art: Art; step: number; at: Region }[] = []
+  let x = 0, y = 0, row = 0, wide = 0
+  // (first what is not seen at all, then what only gets sharper)
+  wishes.sort((a, b) => Number(!!a.img) - Number(!!b.img))
+  while (wishes.length) {
+    const art = wishes[0], k = STEP ** art.asked, w = px(art.box!.w * k), h = px(art.box!.h * k)
+    if (x && x + w > SHEET) { y += row + 2; x = row = 0 }
+    if (list.length && (y + h > SHEET || art.alone || list[0].art.alone)) break
+    wishes.shift(); art.waits = false
+    list.push({ art, step: art.asked, at: { x, y, w, h } })
+    x += w + 2; row = Math.max(row, h); wide = Math.max(wide, x)
+  }
+  const high = y + row
+  try {
+    const had = new Set<string>()
+    let defs = "", body = ""
+    for (const { art, step, at } of list) {
+      const k = STEP ** step, { box, markup } = art
+      defs += defsOf(markup, had)
+      body += `<svg x="${at.x}" y="${at.y}" width="${at.w}" height="${at.h}" viewBox="${box!.x} ${box!.y} ${at.w / k} ${at.h / k}">${markup}</svg>`
+    }
+    let inner = `<defs>${defs}</defs>${body}`
+    for (const href of new Set([...inner.matchAll(/<image[^>]*? href="([^"]+)"/g)].map(m => m[1]))) if (!href.startsWith("data:")) inner = inner.replaceAll(`href="${href}"`, `href="${await fileOf(href)}"`)
+    const img = new Image()
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${wide}" height="${high}">${inner}</svg>`)
+    await img.decode()
+    // (painted in the frame that comes, and not while the next one is being asked for)
+    await new Promise<void>(r => { ready = r })
+    const c = document.createElement("canvas")
+    c.width = wide; c.height = high
+    c.getContext("2d", { willReadFrequently: true })!.drawImage(img, 0, 0)
+    for (const { art, step, at } of list) { art.img = c; art.at = at; art.step = step }
+  } catch {
+    // a piece that cannot be an image (its character stays SVG) must not take the others with it: they try again apart
+    if (list.length > 1) for (const { art } of list) { art.alone = true; wish(art) }
+  }
+  busy = false
 }
 /** The piece's image fit for `scale` px a unit; null while it is being painted. */
 function imageOf(art: Art, els: SVGGraphicsElement[], scale: number) {
@@ -85,9 +109,9 @@ function imageOf(art: Art, els: SVGGraphicsElement[], scale: number) {
   }
   // finer when it is seen from nearer, a little before it needs it; coarser only when much farther
   const want = Math.min(Math.ceil(Math.log(scale) / Math.log(STEP)), Math.floor(Math.log(SIDE / Math.max(art.box.w, art.box.h)) / Math.log(STEP)))
-  if (art.asked === NONE || (want > art.asked || want < art.asked - 2) && painting < AT_ONCE) {
+  if (art.asked === NONE || (want > art.asked || want < art.asked - 2) && !art.waits) {
     art.asked = want
-    paint(art, want).catch(() => { painting--; if (!art.img) art.broken = true })
+    wish(art)
   }
   return art.img
 }
@@ -175,8 +199,8 @@ function draw(gl: GlStage | null, p: Part, up: Mat, alpha: number): boolean {
       if (img === false) continue
       if (!img || !b) { ready = false; continue }
       if (!gl) continue
-      const k = STEP ** kid.art.step, w = img.width / k, h = img.height / k
-      gl.image(img, m[0] * b.x + m[2] * b.y + m[4], m[1] * b.x + m[3] * b.y + m[5], m[0] * w, m[1] * w, m[2] * h, m[3] * h, alpha)
+      const k = STEP ** kid.art.step, at = kid.art.at!, w = at.w / k, h = at.h / k
+      gl.image(img, m[0] * b.x + m[2] * b.y + m[4], m[1] * b.x + m[3] * b.y + m[5], m[0] * w, m[1] * w, m[2] * h, m[3] * h, alpha, false, at)
     }
   }
   return ready
@@ -223,7 +247,7 @@ export class RigPainter {
   paint(gl: GlStage, svgs: Iterable<SVGSVGElement>, W: number, H: number) {
     sharp = gl.density
     clock++; this.drawn = 0
-    void paintSome()
+    if (ready) { const go = ready; ready = null; go() }
     const seen = new Set<SVGSVGElement>()
     for (const svg of svgs) {
       seen.add(svg)
@@ -239,6 +263,7 @@ export class RigPainter {
       this.give(r, ok)
       if (ok) this.drawn++
     }
+    if (wishes.length && !busy) void paintSheet()
     for (const [svg, r] of this.rigs) if (!seen.has(svg)) { r.watch.disconnect(); this.give(r, false); this.rigs.delete(svg) }
   }
   /** Gives every character back to its SVG. */

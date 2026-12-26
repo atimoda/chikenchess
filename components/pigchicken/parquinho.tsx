@@ -197,6 +197,7 @@ import { drawReticle, pressStep, drawThrowPath, INV_SIZE, INV_TOP, INV_STACK, in
 import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares } from "@/components/pigchicken/draw/souls"
 import { COUNT_REVEAL, bagHudBottom, bagHudSpot, basketHudSpot, drawEggCounter, drawHangingBag, drawHangingBasket, drawPikCounter, drawPikFlights, eggCounterWidth, inHudBox, newBagHud, newBasketHud, pikCounterWidth, stepBagHud, stepBasketHud, stepReveal } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
+import { DirectView } from "@/components/pigchicken/draw/gl/layer"
 import { templeDraw, pickupMarks, markHover, grabLabel, groupBindLabels, drawWorld, drawFrontProjectiles, hasFrontProjectiles } from "@/components/pigchicken/draw/world"
 import { chorusField, sayGroove } from "@/lib/pigchicken/groove"
 import { drawChorusField } from "@/components/pigchicken/draw/chorus-field"
@@ -420,6 +421,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   const stageDebugRef = useRef(stageDebug)
   stageDebugRef.current = stageDebug
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const directRef = useRef<HTMLDivElement>(null)
   const splitHudRef = useRef<HTMLCanvasElement>(null)
   const splitRef = useRef({ views: splitViews, players: splitPlayers, change: onSplit })
   splitRef.current = { views: splitViews, players: splitPlayers, change: onSplit }
@@ -536,6 +538,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     if (!engine) return
     const canvas = canvasRef.current!
     const ctx = canvas.getContext("2d")!
+    const direct = new DirectView(directRef.current!, canvas.className)
     const wheelCanvas = wheelCanvasRef.current!, wctx = wheelCanvas.getContext("2d")!
     let controls = loadChickenControls()
     const unsub = subscribeChickenControls(c => { controls = c })
@@ -2840,6 +2843,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const glowAt = new Map<string, { x: number; y: number }>([["p1", { x: body.x, y: body.y }]])
       for (const [id, eng] of extraList) { const s = eng.getMotionState(); glowAt.set(id, { x: s.x + camX, y: s.y - camY }) }
       const glowFromAll = [...glowAt.values()]
+      // the world's WebGL shows by itself, and the rest of the frame on a canvas over it, where the page is one view
+      // and nothing magnifies or repeats the world after it (components/pigchicken/draw/gl/layer.ts)
+      const lensOn = (scopeK.get("p1") ?? 0) > 0 || extraList.some(([id]) => (scopeK.get(id) ?? 0) > 0)
+      direct.start(!splitDrawn && !secondaryCanvases.length && !lensOn && !ghosts?.armed().length)
       const drawScene = (ctx: CanvasRenderingContext2D, camera: CameraPoint, pane: ViewRect, viewer: string | null) => {
         ctx.save()
         projectPane(ctx, camera, main, pane)
@@ -2853,7 +2860,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
         drawOperas(ctx, operaPlay.operas.values(), camX, view, glowFrom, now / 1000)
-        drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes)
+        direct.raise = over => { over.setTransform(dpr, 0, 0, dpr, 0, 0); over.save(); projectPane(over, camera, main, pane); over.save(); over.translate(jx, camY + jy) }
+        const after = drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes, direct)
+        if (after !== ctx) { ctx.restore(); ctx.restore(); ctx = after }
         for (const ghost of ghosts?.armed() ?? []) {
           if (viewer && !houseRoomsStore.inRoom(viewer, ghost.room)) continue
           const demo = ghost.item!.combat
@@ -3100,6 +3109,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       ctx.clearRect(0, 0, stageWidth(), stageHeight())
       drawScene(ctx, main, splitDrawn ? firstPane! : fullPane, splitDrawn ? "p1" : null)
       for (const view of secondaryCanvases) if (view.back) drawScene(view.back, view.camera, view.pane, view.viewer)
+      direct.end()
       // with the Visão Matrix or a Paleta de cores over the scene, the interface goes on its own canvas above them
       // (components/pigchicken/matrix-vision.tsx, patio-palette.tsx)
       const filterUp = !!paletteRef.current || matrixVision.covering(now)
@@ -3108,7 +3118,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         splitHudRef.current.style.display = splitHud ? "" : "none"
         splitHudRef.current.style.zIndex = filterUp ? "206" : ""
       }
-      const overlay = splitHud ?? ctx
+      const overlay = splitHud ?? direct.over ?? ctx
       if (splitHud && zoneBanner > 0 && !musicHere) drawZoneBanner(splitHud, combat.music.zone, zoneBanner)
       // one inventory per local player: a small row to the left of each player's avatar (top right); on desktop and
       // tablet the first player's is the big bar at the bottom right instead
@@ -3331,6 +3341,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     }
     raf = requestGameFrame(frame)
     return () => {
+      direct.dispose()
       offDex()
       operaPlay.stop()
       weather.stop()
@@ -3422,6 +3433,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       {cameraMode && <div role="img" aria-label={t("Modo zoom e panorama")} className="pointer-events-none fixed left-4 top-16 z-[209] text-white opacity-40"><Search className="h-8 w-8" aria-hidden="true" /></div>}
       <canvas ref={splitHudRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" style={{ display: "none" }} width={1} height={1} />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[195] h-full w-full" />
+      <div ref={directRef} className="contents" />
       {ghostSession && <GhostSessionOverlay request={ghostSession} vignette={ghostVignette} touch={showTouch} />}
       {/* the Quadros de lousa's ghosts, behind the players and the chicks */}
       <div ref={ghostHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />

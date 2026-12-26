@@ -25,6 +25,7 @@ export class Dolls {
     try { this.gl = new GlStage(canvas, { clear: true }) } catch { /* the lab says it already */ }
     this.off = afterGameFrame(() => this.paint())
   }
+  get waiting() { return this.painter.drawn < this.all.length }
   get drawn() { return this.painter.drawn }
   set(n: number) {
     const W = window.innerWidth, H = window.innerHeight, cast = looks(), items = Object.values(ITEM_SVG).filter(s => s && !s.includes("<image")) as string[]
