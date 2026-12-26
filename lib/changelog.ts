@@ -35,12 +35,14 @@ const RECENT = [
       { title: 'Pátio · Aliens e zumbis', items: [
         'As notas dos aliens só causam dano musical: gastam a barra de música e não tiram mais vida quando ela acaba.',
         'A nota de um alien que passa por um zumbi o deixa mais zumbi: tira a harmonia que você já tinha dado a ele. Só a nota rebatida ou a de um instrumento salva.',
+        'Golpes com mais peso: galinhas perdem penas das próprias cores quando se machucam, os outros personagens sangram, sempre na medida do dano, e a mordida do zumbi dá um pequeno empurrão. Penas, sangue e poça têm ajuste no Vestiário.',
       ] },
       { title: 'Pátio · Headshot', items: [
         'Acertar a cabeça agora machuca mais: o dobro nos zumbis e nos bonecos de treino (no alvo pintado) e uma vez e meia entre jogadores, com Dano entre jogadores ligado. Vale para Chi, Pig, Ken, humanos e Kids.',
         'Contam tiros, itens arremessados, Boomerang e Martelo de Thor, estocadas e a Bicada. Golpes em arco e explosões continuam com o dano normal.',
         'A camada Hit-boxes mostra as cabeças em círculos cor-de-rosa.',
         'Headshot tem som próprio, seco e agudo, joga a cabeça de quem levou para trás e mostra o dano maior e em rosa. Matar com um solta um clarão na cabeça.',
+        'Tiro na cabeça tira mais sangue ou mais penas que no corpo, e mais ainda quando mata. Se o capacete ou o chapéu segura o dano todo, não sai nada.',
         'Micropausa: o tempo quase para por 60 ms quando você acerta uma cabeça, só na sua tela. Cada arma e instrumento tem a sua em Itens → Impacto, e outra para qualquer acerto (começa desligada).',
         'Capacetes aguentam 3 tiros na cabeça, com mais rachaduras a cada um, e seguram o dano. Chapéus e bonés aguentam 1. Óculos caem no primeiro e não protegem. Vale também para os zumbis de chapéu, boné e gorro.',
         'O que cai voa girando, se espatifa, arrasta um pouco e fica quebrado no chão por 20 segundos. O dos jogadores volta para a cabeça em 30 segundos ou na troca de acessório.',

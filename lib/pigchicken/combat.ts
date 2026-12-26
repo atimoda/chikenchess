@@ -2,7 +2,8 @@
 // target dummies and items lying on the ground. World coordinates (x grows into the world, y is the screen's).
 import { msg, t as tr } from '../i18n'
 import { PECK_CONTACT, peckPose, type Peck, type PeckPose } from './peck'
-import { ACT_HOLD_MS, swingAct, type NetAct } from './net-acts'
+import { SCALE_BASE } from '../chicken/params'
+import { ACT_HOLD_MS, hurtAct, swingAct, type NetAct } from './net-acts'
 import { importItems, ITEM_TAKE_WAIT, ownedIn, type NetItemIn, type cleanDrops } from './net-items'
 import { DRAWN_RECOVER, LIVE_HIT_GROW, LIVE_HIT_PAD, LIVE_MOVING, LIVE_NET, LIVE_REST, LIVE_KEEP, LIVE_WEDGE, SWING_PHASES, announceComboBlow, blowKind, followBlade, holdSwing, joinPath, liveLevel, nextCombo, comboBlow, pathPoint, pathPoints, pathAngle, pathEnd, pathSpan, swingCombo as comboOf, swingHitAt, swingLife, trimPath, type Swing, type SwingKind, type SwingPath } from './swing'
 import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule, type Transform } from './transforms'
@@ -39,11 +40,12 @@ import { FIRST_IN_GROUP, INVENTORY_MAX, arrivalScale, clampInventoryLimit, group
 import type { WeaponSound } from './sfx'
 import { RACK_ITEM_START, rackRefillLimit, rackRespawnDelay } from './racks'
 import { EnemyEffects } from './enemy-effects'
+import { BLOOD, UNDEAD_PLUMES, type Wound } from './hurt-spray'
 import { type FoeChange, glideMirror, isSharedTarget, netIdFor, type NetHit, type NetShot } from './net-world'
 import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type NetGive, type NetSoulWho, type NetTake, type SoulMirror } from './net-souls'
 import { hordeBody, hordeHat, HORDE_SCALE, hordeZombie, type HordeBody } from '../chicken/humanoid-horde'
 import { HUMAN_SKEL } from '../chicken/humanoid'
-import { ALIEN_DEATH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombieBody, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
+import { ALIEN_DEATH, ZOMBIE_PUSH, ZOMBIE_TIMES, spawnAlienRow, spawnZombieAt, spawnZombieBody, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
 import { resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { chorusField, createGroove, type ChorusField, type GrooveGain, type GrooveRules } from './groove'
 import { createButtonChain, type ButtonNeed, type Progress } from './button-chain'
@@ -207,6 +209,8 @@ export type SoulJob = { kind: 'fetch' | 'carry' | 'step' | 'hunt' | Exclude<Soul
 // undead bird (target). Somebody else's: a soul flying free with them (soul; online, another browser's: mirror) or
 // the souls in their Gaiolas (cage: a player of this browser; net: another browser's chicken)
 export type HuntPrey = { critter: Critter } | { target: Target } | { soul: FreeSoul } | { mirror: SoulMirror } | { cage: string } | { net: { pid: number; slot: number } }
+// whoever a blast, a shot or a blow reaches here: the players of this browser and the chicks that follow them.
+type Actor = { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; wound?: () => Wound | null; head?: () => Head | null; face?: number; hp?: () => number; gear?: () => { hat: WornPiece; glasses: WornPiece }; setWear?: (w: GearWear) => void; snap?: (dir: number) => void }
 // another browser's chicken, online: slot: which of its browser's; souls: how many its Gaiolas keep
 export type NetBody = { x: number; y: number; pid?: number; slot?: number; souls?: number }
 export const FIRE_DENY = 0.3 // s the reticle shakes when Atirar is pressed while the weapon reloads
@@ -524,8 +528,9 @@ export function createCombat() {
   let noteRemoteBoxes: BlastBox[] = []
   // id: the local player it is (the souls act on their owner through it); the chicks have none
   // push(vx, vy, damage): damage is what the blow does, for a bird grabbed on a wall (lib/chicken/grab-damage.ts);
-  // without it the push always takes it off. v: its velocity now (the Corrente-gancho's pull keeps it at its speed)
-  let blastActors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; head?: () => Head | null; face?: number; hp?: () => number; gear?: () => { hat: WornPiece; glasses: WornPiece }; setWear?: (w: GearWear) => void; snap?: (dir: number) => void }[] = []
+  // without it the push always takes it off. v: its velocity now (the Corrente-gancho's pull keeps it at its speed);
+  // wound: what damage did to it since the last frame, for the feathers and the blood
+  let blastActors: Actor[] = []
   // other catchable birds in the world (the chicks that follow her): where they are (world px, their middle and
   // size) and what to do when the Passaguá catches one (the Parquinho removes it)
   let catchables: Catchable[] = []
@@ -1561,6 +1566,9 @@ export function createCombat() {
     const h = targetHead(t), v = hordeZombie(hordeBody(t.data, t.id))
     if (h && v) headgear.fly({ id, x: h.x, y: h.y - h.r * 0.95, k: HUMAN_SKEL[v.skel].headR * HORDE_SCALE, face: t.face, dir })
   }
+  // where the last blow got each player here: what comes off them leaves from there (without it, from their middle),
+  // `more` times the usual
+  const struck = new Map<string, { x: number; y: number; more: number }>()
   function hurtPlayer(a: (typeof blastActors)[number], damage: number, pushX: number, x: number, y: number, head = false, item?: ItemId | null) {
     if (!(damage > 0)) return
     hitStop(item, head)
@@ -1572,9 +1580,24 @@ export function createCombat() {
     // (all of it stopped by what she wears on her head)
     if (damage <= 0) return
     if (head) { headText(x, y, damage); sound('headshot', null) } else addText(x, y - 10, String(Math.round(damage)), '#ff8a7a')
-    burst(x, y, 5, '#ff6b5b', 160, 2)
+    burst(x, y, 4, '#fff1cf', 160, 2)
     // (her life ran out: it starts over at once)
-    if (at && before !== undefined && a.hp!() > before) headBurst(at)
+    const down = !!at && before !== undefined && a.hp!() > before
+    if (down) headBurst(at)
+    if (a.id) struck.set(a.id, { x, y, more: Math.max(struck.get(a.id)?.more ?? 1, down ? HEADSHOT.kill : head ? HEADSHOT.more : 1) })
+  }
+  // whoever anything hurt here since the last frame: feathers fly, or blood, as much as the share of the life it took
+  // (lib/pigchicken/hurt-spray.ts); online, the others see it too
+  function spillPlayers() {
+    for (const a of blastActors) {
+      const w = a.wound?.()
+      if (!w) continue
+      const at = a.id ? struck.get(a.id) : undefined, { l, r, t, b } = a.box, more = at?.more ?? 1
+      const x = at ? Math.max(l, Math.min(r, at.x)) : (l + r) / 2, y = at ? Math.max(t, Math.min(b, at.y)) : t + (b - t) * 0.45
+      enemyEffects.spill(w.skin, w, x, y, { size: w.scale / SCALE_BASE, more })
+      if (netOn && a.id) netActs.push({ who: a.id, act: hurtAct(w, x, y, more) })
+    }
+    struck.clear()
   }
   // the barra de música of the players here (lib/pigchicken/groove.ts; a Filhote has its own)
   const groove = createGroove()
@@ -1588,7 +1611,7 @@ export function createCombat() {
     playNotes(music.chord(true).map((midi, i) => ({ midi: midi + 12, at: i * 0.07, dur: 0.6, vel: 0.6 })), 'bells')
   }
   // in the Refrão, a note near her goes back by itself, to the nearest enemy (or the way it came), right on time
-  const fieldOf = (o: (typeof blastActors)[number]): ChorusField | null =>
+  const fieldOf = (o: Actor): ChorusField | null =>
     o.id && !shotRooms.has(o.id) && !isBaby(o.id) && groove.of(o.id).chorus ? chorusField(groove.of(o.id).bar, o.box) : null
   // where the fields sent a note back a moment ago, for the drawing (t: s since)
   const fieldHits: { id: string; dir: number; t: number }[] = []
@@ -1626,7 +1649,7 @@ export function createCombat() {
   }
   // an enemy's note reaches a player here: it takes from her barra de música and never from her life, not even with none
   // left. A horde's note fills the bar of a Filhote instead
-  function noteHit(n: NoteShot, a: (typeof blastActors)[number] | undefined) {
+  function noteHit(n: NoteShot, a: Actor | undefined) {
     if (!a) return
     const baby = babies.find(b => b.by === a.id)
     if (baby) { if (n.source === 'horde') { baby.fill(); burst(n.x, n.y, 8, n.color, 160, 3) } return }
@@ -1680,7 +1703,7 @@ export function createCombat() {
     }
     // a thrust goes straight along its line: a quick one stops on the first it touches, a lunge goes through
     const line = !!b.kind && !b.path && isThrust(b.kind)
-    const touch = (a: (typeof blastActors)[number]) => thrustContact(b.x, b.y, b.angle, b.reach, a.box)
+    const touch = (a: Actor) => thrustContact(b.x, b.y, b.angle, b.reach, a.box)
     let order = blastActors
     if (line) {
       order = blastActors.filter(a => a.id && touch(a) !== null && !(b.pid !== undefined && alliedNet(a.id, b.pid))).sort((p, q) => touch(p)! - touch(q)!)
@@ -1755,7 +1778,7 @@ export function createCombat() {
     damage *= 1 - (t.shield ?? 0)
     t.hp -= damage; t.flash = 0.12; t.wobble = Math.sign(pushX || 1) * 0.35; t.vx += pushX
     if (head) { headText(x, y, damage); sound('headshot', null) } else addText(x, y - 10, String(Math.round(damage)), '#ffd166')
-    if (t.kind === 'zombie') enemyEffects.bleed(t, x, y, pushX)
+    if (t.kind === 'zombie') enemyEffects.bleed(t, { share: damage / t.maxHp, dir: Math.sign(pushX), down: t.hp <= 0 }, x, y, !head ? 1 : t.hp <= 0 ? HEADSHOT.kill : HEADSHOT.more)
     else burst(x, y, 5, '#ffd166', 160, 2)
     if (t.kind === 'zombie' && t.hp > 0 && t.state !== 'attack') { t.state = 'hurt'; t.animT = 0 }
     if (t.hp > 0) return
@@ -2212,7 +2235,7 @@ export function createCombat() {
   }
   let lastBody: Body | null = null
   // damage to this browser's own player (setHurt): a zombie's bite takes ZOMBIE_BITE of its health
-  let hurtSelf: ((amount: number, fromX: number) => void) | null = null
+  let hurtSelf: ((amount: number, fromX: number, push: { x: number; y: number }) => void) | null = null
   const ZOMBIE_BITE = 15
   // the Filhotes here (lib/chicken/baby.ts): the notes that reach one fill its music bar (not its own notes)
   let babies: { by?: string; box: BlastBox; fill: () => void }[] = []
@@ -2238,17 +2261,18 @@ export function createCombat() {
       data: newUndead(t.data, Math.sign(pushX) * Math.min(260, Math.abs(pushX) * 0.5) + (t.blast?.vx ?? 0), -260, { ...UNDEAD_DEFAULTS, ...((t.data as { undead?: Partial<UndeadParams> } | undefined)?.undead ?? {}) }, undeadBorn++, Math.random),
     })
   }
+  // an undead bird loses the feathers it is drawn in
+  const plume = (t: Target, share: number, down: boolean, x = t.x, y = t.y - t.h / 2) => enemyEffects.spill(UNDEAD_PLUMES, { share, dir: 0, down }, x, y, { size: 0.6, more: 0.6 })
   // weapons wear it down; at zero it is gone for good
   function breakUndead(t: Target) {
-    if ((t.data as UndeadState).bird) burst(t.x, t.y - t.h / 2, 20, '#8d9096', 240, 4)
-    else enemyEffects.shatter(t)
+    if ((t.data as UndeadState).bird) { burst(t.x, t.y - t.h / 2, 8, '#8d9096', 200, 3); plume(t, 1, true) } else enemyEffects.shatter(t)
     sound('alienDie', null)
   }
   function hurtUndead(t: Target, damage: number, x: number, y: number) {
     t.hp -= damage; t.flash = 0.12
     addText(x, y - 10, String(Math.round(damage)), '#c9ced6')
     burst(x, y, 5, '#9aa0a8', 150, 2)
-    if (t.hp > 0) return
+    if (t.hp > 0) { if ((t.data as UndeadState).bird) plume(t, damage / t.maxHp, false, x, y); return }
     t.deadT = 0.3; kills.undead++
     breakUndead(t)
   }
@@ -5108,27 +5132,28 @@ export function createCombat() {
     } : undefined,
     prey: zombieRules ? t => zombieRules!.prey(t) : undefined,
     onBite: (t, at) => {
-      if (at && zombieRules?.bite(t, at)) { sound('bite', null); return }
+      if (at && zombieRules?.bite(t, at)) { enemyEffects.spill(BLOOD, { share: 0.15, dir: t.face, down: false }, at.x - t.face * 12, at.y - 92); sound('bite', null); return }
       const px = at?.x ?? playerX, py = at?.y ?? playerY
       // (a parry stops the teeth)
       if (px === playerX && py === playerY && parriesFrom('p1', t.x, t.y - t.h * 0.6)) return
       // the bitten one is this browser's chicken: it counts here
-      if (px === playerX && py === playerY) { kills.bites++; if (!isBaby('p1')) groove.hit('p1'); hurtSelf?.(ZOMBIE_BITE, t.x) }
-      addText(px, py - 150, tr('mordida!'), '#ff6b5b'); burst(px + (t.face > 0 ? -20 : 20), py - 80, 10, '#ff6b5b', 200, 3); sound('bite', null)
+      if (px === playerX && py === playerY) { kills.bites++; if (!isBaby('p1')) groove.hit('p1'); hurtSelf?.(ZOMBIE_BITE, t.x, { x: t.face * ZOMBIE_PUSH.x, y: -ZOMBIE_PUSH.y }); struck.set('p1', { x: px - t.face * 20, y: py - 80, more: 1 }) }
+      addText(px, py - 150, tr('mordida!'), '#ff6b5b'); burst(px - t.face * 20, py - 80, 4, '#fff1cf', 180, 2); sound('bite', null)
     },
   })
 
   return {
     setNoteRemoteBoxes(boxes: BlastBox[]) { noteRemoteBoxes = boxes },
-    setBlastActors(actors: { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; head?: () => Head | null; face?: number; hp?: () => number; gear?: () => { hat: WornPiece; glasses: WornPiece }; setWear?: (w: GearWear) => void; snap?: (dir: number) => void }[]) { blastActors = actors },
+    setBlastActors(actors: Actor[]) { blastActors = actors },
     /** The barra de música of a player here, and what fills and empties it (Personagem → Barra de música). */
     groove: (id: string) => groove.of(id),
     /** The fields of the players here in the Refrão, where the notes go back, and the notes just sent back by each. */
     chorusFields: () => blastActors.flatMap(o => { const f = fieldOf(o); return f ? [{ ...f, hits: fieldHits.filter(h => h.id === o.id) }] : [] }),
     grooveHit(id: string) { if (!isBaby(id)) groove.hit(id) },
     setGrooveRules(r: GrooveRules) { groove.rules = r },
-    /** What damage to this browser's own player does (its health, lib/chicken/engine.ts): a zombie's bite. */
-    setHurt(fn: ((amount: number, fromX: number) => void) | null) { hurtSelf = fn },
+    /** What damage to this browser's own player does (its health, lib/chicken/engine.ts): a zombie's bite, which also
+     *  pushes her a little (px/s). */
+    setHurt(fn: ((amount: number, fromX: number, push: { x: number; y: number }) => void) | null) { hurtSelf = fn },
     // Configurações do Pátio → Dano entre jogadores
     setPvp(on: boolean) { pvp = on },
     setZombieRules(rules: ZombieRules | null) { zombieRules = rules },
@@ -5769,6 +5794,7 @@ export function createCombat() {
           r.held?.setVolume?.(0.6 * aimVolume(d.volMin, d.volMax, 1))
           continue
         }
+        if (a.k === 'hu') { enemyEffects.spill(a.c ? { spill: 'feathers', colors: a.c } : BLOOD, { share: a.v, dir: a.d, down: !!a.z }, a.x, a.y, { size: a.sc, more: a.m ?? 1 }); continue }
         if (a.k !== 'pk' && a.k !== 'sw') continue
         // with its place and damage, it may reach the players here (Dano entre jogadores); a few at a time at most
         if (a.ox !== undefined && a.oy !== undefined && a.dm && remoteBlows.length < 32) {
@@ -5802,15 +5828,16 @@ export function createCombat() {
       return true
     },
     // what a follower plays on its own screen when the owner's enemy dies, turns into a bird / a person, comes back
-    netChange(t: Target, change: FoeChange) {
+    netChange(t: Target, change: FoeChange, share = 0.1) {
       if (change === 'die') {
         const color = (t.data as { color?: string } | undefined)?.color ?? '#ffffff'
         burst(t.x, t.y - t.h / 2, 24, color, 260, 5); sound('alienDie', null)
         playNotes(deathNotes(deathSoundsFor(t.data).physical, music.chord(true), music.secondsPerBeat()), 'chip')
       } else if (change === 'convert') convert(t)
       else if (change === 'zombieHit' || change === 'zombieDie') {
-        enemyEffects.bleed(t)
-        if (change === 'zombieDie') { sound('zombieDie', null); if ((t.data as { hs?: number } | undefined)?.hs) headBurst(targetHead(t)) }
+        const killed = change === 'zombieDie' && !!(t.data as { hs?: number } | undefined)?.hs
+        enemyEffects.bleed(t, { share, dir: 0, down: change === 'zombieDie' }, undefined, undefined, killed ? HEADSHOT.kill : t.snap ? HEADSHOT.more : 1)
+        if (change === 'zombieDie') { sound('zombieDie', null); if (killed) headBurst(targetHead(t)) }
       } else if (change === 'hatOff') {
         const id = hordeHat(hordeBody(t.data, t.id))
         if (id) zombieGearOff(t, id, (t.data as { hat?: ZombieHat }).hat?.d ?? 1)
@@ -6695,6 +6722,7 @@ export function createCombat() {
       if (nearSeat) seatNear.set(active, nearSeat); else seatNear.delete(active)
       if (nearSeat && input.grab && !stoodUp && body.state !== 'held' && !body.state.startsWith('portal')) sit(nearSeat)
       if (!world) return
+      spillPlayers()
       enemyEffects.step(frameDt, boxes, groundY, gravityAt, timeAt)
       headgear.step(frameDt, boxes, groundY, gravityAt, timeAt, p => { sound('gearBreak', null); burst(p.x, p.y, 6, '#d8cdb8', 150, 2) })
       stepWears(frameDt)

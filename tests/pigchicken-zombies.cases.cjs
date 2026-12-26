@@ -59,12 +59,12 @@ test('a short jump does not make them give up the chase', () => {
   assert.notEqual(en.zombieRoamSpot(z), null, 'after a while out of reach it prowls')
 })
 
-test('Boneco keeps the four enemy settings in the shared draft and normalizes old or invalid saves', () => {
+test('Boneco keeps the settings of what a blow leaves in the shared draft and normalizes old or invalid saves', () => {
   const { normalizeChickenConfig, defaultChickenConfig, sameChickenConfig } = loadTs('lib/chicken/config.ts')
   const base = defaultChickenConfig()
-  assert.deepEqual(normalizeChickenConfig({}).enemyVisuals, { debrisSeconds: 30, bodySeconds: 15, spray: 100, pool: 100 })
-  const draft = normalizeChickenConfig({ enemyVisuals: { debrisSeconds: 398, bodySeconds: -4, spray: 210, pool: NaN } })
-  assert.deepEqual(draft.enemyVisuals, { debrisSeconds: 300, bodySeconds: 0, spray: 200, pool: 100 })
+  assert.deepEqual(normalizeChickenConfig({}).enemyVisuals, { debrisSeconds: 30, bodySeconds: 15, feathers: 100, spray: 100, pool: 100 })
+  const draft = normalizeChickenConfig({ enemyVisuals: { debrisSeconds: 398, bodySeconds: -4, feathers: 'many', spray: 210, pool: NaN } })
+  assert.deepEqual(draft.enemyVisuals, { debrisSeconds: 300, bodySeconds: 0, feathers: 100, spray: 200, pool: 100 })
   assert.equal(sameChickenConfig(base, draft), false)
   draft.enemyVisuals = base.enemyVisuals
   assert.equal(sameChickenConfig(base, draft), true)
@@ -73,18 +73,21 @@ test('Boneco keeps the four enemy settings in the shared draft and normalizes ol
 test('the spray, pool and body have independent controls, including zero', () => {
   const { EnemyEffects } = loadTs('lib/pigchicken/enemy-effects.ts')
   const fx = new EnemyEffects(), z = zombieAt([], 80)
+  const hurt = { share: 0.5, dir: 1, down: false }
   fx.settings.spray = 0
-  fx.bleed(z)
+  fx.bleed(z, hurt)
   assert.equal(fx.drops.length, 0)
   fx.settings.pool = 0
   fx.settings.spray = 100
-  fx.bleed(z)
+  fx.bleed(z, hurt)
   const count = fx.drops.length
   assert.ok(count > 0)
   fx.step(1, [], GROUND)
+  assert.equal(fx.stains.length, 0, 'no pools, no marks on the floor')
+  fx.drops.length = 0
   fx.settings.spray = 200
-  fx.bleed(z)
-  assert.equal(fx.drops.length, count * 2)
+  fx.bleed(z, hurt)
+  assert.ok(Math.abs(fx.drops.length - count * 2) <= 2, 'twice as much')
   fx.settings.bodySeconds = 0
   fx.rest(z)
   assert.equal(fx.bodies.length, 0)

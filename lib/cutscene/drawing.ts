@@ -1,7 +1,8 @@
 // Drawings as lists of shapes: SVG markup read once, then painted straight on the canvas at any size and in any pose,
 // so that a character can be drawn anew in every frame. A tone recolors whatever is painted (the night, a lamp); `lit`
 // paints something apart first, to shade it as one piece: the light from one side, the edge that catches it.
-import { STAGE, type Ctx } from './timeline'
+import { apart, pixelsOf, unitOf } from './apart'
+import type { Ctx } from './timeline'
 
 export type Point = readonly [x: number, y: number]
 export type Shape = { path: Path2D; fill?: string; stroke?: string; width: number; alpha: number; clip?: Path2D }
@@ -103,16 +104,6 @@ export const under = (light: string, into = '#000000', mix = 0): Tone => {
 /** Everything the same color: a shape against the light. */
 export const shape = (color: string): Tone => () => color
 
-const sheets = new WeakMap<HTMLCanvasElement, [Ctx, Ctx]>()
-/** Two blank canvases as big as this one, kept for it. */
-function sheetsOf(g: Ctx): [Ctx, Ctx] {
-  let two = sheets.get(g.canvas)
-  if (!two) {
-    two = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = g.canvas.width; c.height = g.canvas.height; const s = c.getContext('2d')!; s.lineCap = s.lineJoin = 'round'; return s }) as [Ctx, Ctx]
-    sheets.set(g.canvas, two)
-  }
-  return two
-}
 export type Light = {
   /** a color laid over everything, 0 to 1 */
   veil?: readonly [color: string, strength: number]
@@ -123,30 +114,28 @@ export type Light = {
   alpha?: number
 }
 /** Paints `draw` as one piece inside `box` (its own units), lit: nothing of it shows through itself, and light falls on it whole. */
-export function lit(g: Ctx, [bx, by, bw, bh]: readonly [number, number, number, number], light: Light, draw: (g: Ctx) => void) {
-  const m = g.getTransform(), { width: W, height: H } = g.canvas, unit = H / STAGE.h
-  const xs = [bx, bx + bw, bx, bx + bw].map((x, i) => m.a * x + m.c * (i < 2 ? by : by + bh) + m.e), ys = [bx, bx + bw, bx, bx + bw].map((x, i) => m.b * x + m.d * (i < 2 ? by : by + bh) + m.f)
-  const x = Math.max(0, Math.floor(Math.min(...xs))), y = Math.max(0, Math.floor(Math.min(...ys))), w = Math.min(W, Math.ceil(Math.max(...xs))) - x, h = Math.min(H, Math.ceil(Math.max(...ys))) - y
+export function lit(g: Ctx, box: readonly [number, number, number, number], light: Light, draw: (g: Ctx) => void) {
+  const m = g.getTransform(), unit = unitOf(g), { x, y, w, h, l, r, top, foot } = pixelsOf(g, box)
   if (w <= 0 || h <= 0) return
-  const [a, b] = sheetsOf(g), alpha = light.alpha ?? 1
-  a.save(); a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(x, y, w, h); a.beginPath(); a.rect(x, y, w, h); a.clip()
-  a.save(); a.setTransform(m); draw(a); a.restore()
-  const from = (light.key?.[2] ?? 0) * Math.PI / 180, cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, far = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2.6
-  a.globalCompositeOperation = 'source-atop'
-  if (light.veil) { a.globalAlpha = light.veil[1]; a.fillStyle = light.veil[0]; a.fillRect(x, y, w, h) }
-  if (light.key) {
-    const [color, strength] = light.key, fall = a.createLinearGradient(cx + Math.cos(from) * far, cy + Math.sin(from) * far, cx - Math.cos(from) * far, cy - Math.sin(from) * far), c = rgb(color).join(',')
-    fall.addColorStop(0, `rgba(${c},1)`); fall.addColorStop(.5, `rgba(${c},.35)`); fall.addColorStop(1, `rgba(${c},0)`)
-    a.globalAlpha = strength; a.fillStyle = fall; a.fillRect(x, y, w, h)
-  }
-  if (light.rim) {
-    // what is left of the outline after taking away the same outline moved off the light
-    const [color, strength, wide] = light.rim, dx = -Math.cos(from) * wide * unit, dy = -Math.sin(from) * wide * unit
-    b.save(); b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(x, y, w, h); b.beginPath(); b.rect(x, y, w, h); b.clip()
-    b.drawImage(a.canvas, x, y, w, h, x, y, w, h); b.globalCompositeOperation = 'source-in'; b.fillStyle = color; b.fillRect(x, y, w, h)
-    b.globalCompositeOperation = 'destination-out'; b.drawImage(a.canvas, x, y, w, h, x + dx, y + dy, w, h); b.restore()
-    a.globalAlpha = strength; a.drawImage(b.canvas, x, y, w, h, x, y, w, h)
-  }
-  a.restore()
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= alpha; g.drawImage(a.canvas, x, y, w, h, x, y, w, h); g.restore()
+  apart(g, w, h, a => {
+    a.save(); a.setTransform(m.a, m.b, m.c, m.d, m.e - x, m.f - y); draw(a); a.restore()
+    const from = (light.key?.[2] ?? 0) * Math.PI / 180, cx = (l + r) / 2 - x, cy = (top + foot) / 2 - y, far = Math.hypot(r - l, foot - top) / 2.6
+    a.globalCompositeOperation = 'source-atop'
+    if (light.veil) { a.globalAlpha = light.veil[1]; a.fillStyle = light.veil[0]; a.fillRect(0, 0, w, h) }
+    if (light.key) {
+      const [color, strength] = light.key, fall = a.createLinearGradient(cx + Math.cos(from) * far, cy + Math.sin(from) * far, cx - Math.cos(from) * far, cy - Math.sin(from) * far), c = rgb(color).join(',')
+      fall.addColorStop(0, `rgba(${c},1)`); fall.addColorStop(.5, `rgba(${c},.35)`); fall.addColorStop(1, `rgba(${c},0)`)
+      a.globalAlpha = strength; a.fillStyle = fall; a.fillRect(0, 0, w, h)
+    }
+    if (light.rim) {
+      // what is left of the outline after taking away the same outline moved off the light
+      const [color, strength, wide] = light.rim, dx = -Math.cos(from) * wide * unit, dy = -Math.sin(from) * wide * unit
+      apart(g, w, h, b => {
+        b.drawImage(a.canvas, 0, 0); b.globalCompositeOperation = 'source-in'; b.fillStyle = color; b.fillRect(0, 0, w, h)
+        b.globalCompositeOperation = 'destination-out'; b.drawImage(a.canvas, 0, 0, w, h, dx, dy, w, h)
+        a.globalAlpha = strength; a.drawImage(b.canvas, 0, 0)
+      })
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= light.alpha ?? 1; g.drawImage(a.canvas, 0, 0, w, h, x, y, w, h); g.restore()
+  })
 }

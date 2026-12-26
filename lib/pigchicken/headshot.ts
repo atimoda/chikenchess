@@ -9,8 +9,9 @@ import type { BlastBox } from './explosion'
 
 /** A head: a circle in world px. */
 export type Head = { x: number; y: number; r: number }
-/** foe, player: how many times the damage a hit on the head takes; more: how many times the blood or feathers it throws. */
-export const HEADSHOT = { foe: 2, player: 1.5, more: 1.6 }
+/** foe, player: how many times the damage a hit on the head takes; more: how many times the blood or
+ * feathers it throws; kill: the same when it kills. */
+export const HEADSHOT = { foe: 2, player: 1.5, more: 1.6, kill: 2.4 }
 /** How far (degrees) and how long (s) a headshot throws a zombie's head. */
 export const HEAD_SNAP = { angle: 38, time: 0.4 }
 /** What the snap adds to the head's angle now (degrees; negative: back from where it faces). */

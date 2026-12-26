@@ -171,6 +171,8 @@ export function spawnZombieAt(targets: Target[], x: number, groundY: number) {
 export const ZOMBIE_TIMES = { attack: 0.7, bite: 0.45, hurt: 0.35, dead: 1.2 }
 /** How near someone's feet are to its own when a bite lands (px). */
 export const ZOMBIE_REACH = { x: 90, y: 120 }
+/** How a bite pushes whom it gets: away from the zombie and a little off the floor (px/s). */
+export const ZOMBIE_PUSH = { x: 240, y: 130 }
 
 // A zombie that cannot reach her (she is up on a platform, or below one) prowls around her instead of piling up
 // under her: after `lost` seconds out of reach, each one keeps its own spot `near`..`far` from her (to either side,

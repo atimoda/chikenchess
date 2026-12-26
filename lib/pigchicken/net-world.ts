@@ -143,7 +143,7 @@ export type FoeChange = 'die' | 'convert' | 'zombieDie' | 'zombieHit' | 'zombieR
  * glide to the owner's positions (the combat moves them a little each frame), change state, and leave when the owner
  * drops them. Returns the changes worth an effect. Mirrors without their data yet (just joined) wait for it.
  */
-export function importFoes(targets: Target[], msg: NetFoes, formations: Map<number, Formation>, onChange?: (t: Target, change: FoeChange) => void) {
+export function importFoes(targets: Target[], msg: NetFoes, formations: Map<number, Formation>, onChange?: (t: Target, change: FoeChange, share?: number) => void) {
   const byNet = new Map<number, Target>()
   for (const t of targets) if (t.mirror && t.net !== undefined) byNet.set(t.net, t)
   // the formations first: one shared object per id, as on the owner
@@ -186,9 +186,11 @@ export function importFoes(targets: Target[], msg: NetFoes, formations: Map<numb
       t.state = state; t.w = w; t.h = h; t.hp = hp; t.maxHp = maxHp; t.face = face; t.deadT = deadT
       if (onChange) {
         if (kind === 'zombie' && !was.hat && hatGone(t.data)) onChange(t, 'hatOff')
+        // (how much of its life the blow took, for the blood)
+        const lost = Math.max(0, was.hp - Math.max(0, hp)) / Math.max(1, maxHp)
         if (kind === 'alien' && was.deadT <= 0 && deadT > 0) onChange(t, state === 'converted' ? 'convert' : 'die')
-        else if (kind === 'zombie' && was.state !== state && (state === 'dead' || state === 'converted')) onChange(t, state === 'dead' ? 'zombieDie' : 'convert')
-        else if (kind === 'zombie' && hp < was.hp && was.deadT <= 0) onChange(t, 'zombieHit')
+        else if (kind === 'zombie' && was.state !== state && (state === 'dead' || state === 'converted')) onChange(t, state === 'dead' ? 'zombieDie' : 'convert', lost)
+        else if (kind === 'zombie' && hp < was.hp && was.deadT <= 0) onChange(t, 'zombieHit', lost)
         else if (kind === 'undead' && was.deadT <= 0 && deadT > 0) onChange(t, 'undeadDie')
         else if (kind === 'undead' && was.state !== 'bird' && state === 'bird') onChange(t, 'bird')
       }

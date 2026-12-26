@@ -85,7 +85,7 @@ function EnemyControls({ edit }: { edit: BodyEdit }) {
     const { label, max } = ENEMY_VISUALS[key]
     const value = edit.value.enemyVisuals[key], saved = edit.saved.enemyVisuals[key]
     const change = (n: number) => edit.update(c => { c.enemyVisuals[key] = n }, "enemyVisuals:" + key)
-    const display = key === "spray" || key === "pool" ? value + "%"
+    const display = key === "spray" || key === "feathers" || key === "pool" ? value + "%"
       : value === 0 ? (key === "debrisSeconds" ? t("Ao parar") : t("Ao cair"))
       : value < 60 ? value + " s" : Math.floor(value / 60) + " min" + (value % 60 ? " " + value % 60 + " s" : "")
     return <PatioRange label={t(label)} min={0} max={max} value={value} display={display}
@@ -96,6 +96,8 @@ function EnemyControls({ edit }: { edit: BodyEdit }) {
     {slider("debrisSeconds")}
     <h3 className="mt-2 text-xs font-semibold text-[#93a79a]">{t("Zumbis")}</h3>
     {slider("bodySeconds")}
+    <h3 className="mt-2 text-xs font-semibold text-[#93a79a]">{t("Dano")}</h3>
+    {slider("feathers")}
     {slider("spray")}
     {slider("pool")}
   </div>
@@ -163,7 +165,7 @@ export function BodyEditor({ edit, look, skin }: { edit: BodyEdit; look: Chicken
   return <div className="@container flex min-h-0 flex-1 flex-col">
     <div className="flex min-h-0 flex-1 flex-col @xl:flex-row">
       <div className="relative h-[32%] shrink-0 border-b border-primary/30 @xl:h-auto @xl:w-[260px] @xl:border-b-0 @xl:border-r">
-        {extra === "enemies" ? <EnemyPreview settings={value.enemyVisuals} /> : extra === "gear" ? <GearPreview settings={value.headGear} /> : frames ? <PosePreview key={cls} cls={cls} pose={pose} look={shown} art={art} frames={value.frames} onChange={changeFrames} />
+        {extra === "enemies" ? <EnemyPreview settings={value.enemyVisuals} look={look} /> : extra === "gear" ? <GearPreview settings={value.headGear} /> : frames ? <PosePreview key={cls} cls={cls} pose={pose} look={shown} art={art} frames={value.frames} onChange={changeFrames} />
           : showUp ? <LookUpPreview key={cls} cls={cls} look={shown} art={art} config={value} onChange={setUpValue} />
           : !human ? <MovementPreview key={cls} edit={edit} cls={cls} move={move} look={shown} art={art} />
           : <HumanoidPreview look={shown} view={view} tuning={h} />}

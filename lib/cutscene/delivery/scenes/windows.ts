@@ -3,9 +3,9 @@
 import { chanceAt, clamp01, keys, lerp, linear, ramp, smooth, type Ctx } from '../../timeline'
 import { acting, blinks } from '../../cast/rig'
 import { chi, chiWalk, type ChiPose } from '../../cast/chi'
-import { bowl, pig, pigAsleep, type PigPose } from '../../cast/pig'
+import { bowl, bowlAt, pig, pigAsleep, type PigPose } from '../../cast/pig'
 import { ken, kenRun, type KenPose } from '../../cast/ken'
-import { OWNER, person, posing, upright, walking, type Act } from '../../cast/people'
+import { jointAt, OWNER, person, posing, upright, walking, type Act } from '../../cast/people'
 import { bars, camera, drips, glow, held, lay, lightning, mirror, rain, rect, seen, shade, shots, splashes, veil, vignette, type View } from '../../stagecraft'
 import { COOP, ROOM, flicker, neonSign, phoneBell, stove, type House } from '../house'
 import { WINDOWS as W } from '../beats'
@@ -19,20 +19,27 @@ const view = (t: number): View => shots(t, [
 
 // ---------- the stable ----------
 const owner = (t: number): Act => {
-  const pour = upright(t, { lean: 13, head: 17, armF: { a: 66, b: 30 }, armB: { a: 44, b: 34 } }), lift = upright(t, { lean: 4, head: 6, armF: { a: 40, b: 26 }, armB: { a: 24, b: 22 } }), turned = t > 5
+  const pour = upright(t, { lean: 16, head: 15, armF: { a: 38, b: 6 }, armB: { a: -14, b: 66 } }), lift = upright(t, { lean: 4, head: 6, armF: { a: 40, b: 26 }, armB: { a: 24, b: 22 } }), turned = t > 5
   const away = Math.max(0, t - 5.15), x = 392 - away * 96
   if (t < 5.15) return { x: 392, y: FLOOR, s: 1.12, flip: turned, pose: posing(t, [[0, lift], [W.pours, pour, .5], [W.full, pour], [4.9, lift, .35]]), face: { mood: 'happy', blink: blinks(t, [3.3, 4.4]) } }
   if (t < 9) return { x, y: FLOOR - 6, s: 1.12, flip: true, pose: walking(away * .98, { armF: { a: 16, b: 12 } }), face: { mood: 'happy', talk: .3 } }
   // later: he hangs his hat of the day up, that is, the lamp down; the bell makes him turn
   return { x: 330, y: FLOOR, s: 1.12, flip: t < W.rings + .25, pose: posing(t, [[9, upright(t, { armF: { a: 118, b: 24 }, head: -8 })], [W.rings + .3, upright(t, { head: -10, armF: { a: 20, b: 16 } }), .25]]), face: { mood: t > W.rings + .2 ? 'shocked' : undefined } }
 }
+/** How the pail is turned: hanging, tipped over the trough, back again. */
+const tip = (t: number) => t < 5 ? keys(t, [[0, 6], [W.pours - .3, 6], [W.pours + .25, 106], [W.full, 126], [4.85, 0]]) : Math.sin(t * 6) * 10
+/** The hand that has the handle, and the lip of the pail the corn runs over, on the stage. */
+const lip = (t: number) => { const o = owner(t), [x, y] = jointAt(o, 'wristF'), a = tip(t) * Math.PI / 180, s = o.s ?? 1; return [x + s * (16 * Math.cos(a) - 8 * Math.sin(a)), y + s * (16 * Math.sin(a) + 8 * Math.cos(a))] as const }
+/** A pail hanging from the hand at 0, 0. `corn`: how much of its mouth is full; tipped, what is left lies on the lower side. */
 function pail(g: Ctx, deg: number, corn: number) {
   g.save(); g.rotate(deg * Math.PI / 180); g.strokeStyle = '#5c6068'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(-17, 8); g.quadraticCurveTo(0, -20, 17, 8); g.stroke()
-  g.fillStyle = '#6a717c'; g.beginPath(); g.ellipse(0, 8, 18, 5, 0, 0, 7); g.fill(); if (corn > 0) { g.fillStyle = '#ffd23c'; g.beginPath(); g.ellipse(0, 8, 15, 4, 0, 0, 7); g.fill() }
-  g.fillStyle = '#9aa3ae'; g.beginPath(); g.moveTo(-18, 8); g.lineTo(-13, 42); g.quadraticCurveTo(0, 47, 13, 42); g.lineTo(18, 8); g.ellipse(0, 8, 18, 5, 0, 0, Math.PI); g.fill(); g.fillStyle = '#c3cad2'; g.fillRect(-12, 16, 4, 24); g.restore()
+  g.fillStyle = '#9aa3ae'; g.beginPath(); g.moveTo(-18, 8); g.lineTo(-13, 42); g.quadraticCurveTo(0, 47, 13, 42); g.lineTo(18, 8); g.fill(); g.fillStyle = '#c3cad2'; g.fillRect(-12, 16, 4, 24)
+  const mouth = new Path2D(); mouth.ellipse(0, 8, 18, 6.5, 0, 0, 7); g.fillStyle = '#565d68'; g.fill(mouth)
+  if (corn > 0) { g.save(); g.clip(mouth); g.fillStyle = '#ffd23c'; g.beginPath(); g.ellipse(36 * (1 - corn), 8, 17, 7, 0, 0, 7); g.fill(); g.restore() }
+  g.strokeStyle = '#c3cad2'; g.lineWidth = 1.8; g.stroke(mouth); g.restore()
 }
 /** The kernel that falls in Pig's bowl: the only one. */
-const kernelAt = (t: number) => { const k = linear(t, W.kernel - .42, W.kernel); return k <= 0 || t > 7 ? null : { x: lerp(352, 287, k), y: FLOOR - lerp(160, 104, k * k) - Math.sin(k * Math.PI) * 26, k } }
+const kernelAt = (t: number) => { const k = linear(t, W.kernel - .42, W.kernel); return k <= 0 || t > 7 ? null : (() => { const [x, y] = bowlAt(begging(W.kernel)); return { x: lerp(352, x, k), y: lerp(FLOOR - 160, y, k * k) - Math.sin(k * Math.PI) * 26, k } })() }
 const begging = (t: number): PigPose => {
   const at = { x: 226, y: FLOOR + 6, s: 1, hold: 'bowl' as const }, hungry = { ...at, near: [2, -8] as const, far: [14, 0] as const, ears: -.4, look: [.9, .1] as const, smile: .5, brow: -.3 }
   const hope = { ...hungry, near: [20, -34] as const, far: [36, -28] as const, ears: -1, look: [.95, -.35] as const, smile: 1, open: .5, lift: .7, lean: 5, head: -6 }
@@ -42,7 +49,7 @@ const begging = (t: number): PigPose => {
     [6.25, { ...hungry, near: [0, 4], far: [8, 8], look: [-.1, .1], head: 5, brow: -1, smile: -.8, ears: 1, lid: .2, lift: .3, squat: .04 }, .45], [7.6, { ...hungry, near: [0, 6], far: [8, 10], look: [.8, .1], head: 3, brow: -1, smile: -.9, ears: 1, lid: .25 }, .5],
   ])
   const growl = t > W.growls ? Math.exp(-(t - W.growls) * 2.4) * Math.sin((t - W.growls) * 34) : 0
-  return { ...p, lid: Math.max(p.lid ?? 0, blinks(t, [3.2, 5.72, 6.7])), belly: Math.sin(t * 2.2) * .5 + growl * 3.4, bowl: Math.sin(t * 2.2) * 1.5, tail: Math.sin(t * (t > 3.4 && t < 5.2 ? 17 : 2.4)) * (t > 3.4 && t < 5.2 ? 16 : 5) }
+  return { ...p, grain: t >= W.kernel, lid: Math.max(p.lid ?? 0, blinks(t, [3.2, 5.72, 6.7])), belly: Math.sin(t * 2.2) * .5 + growl * 3.4, bowl: Math.sin(t * 2.2) * 1.5, tail: Math.sin(t * (t > 3.4 && t < 5.2 ? 17 : 2.4)) * (t > 3.4 && t < 5.2 ? 16 : 5) }
 }
 const eating = (t: number): ChiPose => {
   // she eats, drinks the last of it with her head up, and goes to bed through the dark door
@@ -60,13 +67,16 @@ function trough(g: Ctx, t: number) {
   if (full > 0) { g.fillStyle = '#f0b429'; g.beginPath(); g.ellipse(TROUGH, y - 33 - full * 3, 45, 5 + full * 11, 0, Math.PI, 0); g.ellipse(TROUGH, y - 33 - full * 3, 45, 7, 0, 0, Math.PI); g.fill(); for (let i = 0; i < 34 * full; i++) { const a = chanceAt(i * 3) * 2 - 1; g.fillStyle = i % 3 ? '#ffd84a' : '#e09a1c'; g.beginPath(); g.ellipse(TROUGH + a * 40, y - 34 - (1 - a * a) * 11 * full * chanceAt(i * 7), 3.4, 2.5, a, 0, 7); g.fill() } }
   g.fillStyle = '#8b95a3'; g.beginPath(); g.moveTo(TROUGH - 52, y - 34); g.ellipse(TROUGH, y - 34, 52, 9, 0, Math.PI, 0, true); g.lineTo(TROUGH + 38, y); g.quadraticCurveTo(TROUGH, y + 7, TROUGH - 38, y); g.fill(); g.strokeStyle = '#c4ccd6'; g.lineWidth = 2.4; g.beginPath(); g.ellipse(TROUGH, y - 34, 52, 9, 0, Math.PI, 0, true); g.stroke()
 }
-/** Corn falling from the pail into the trough. */
-function pouring(g: Ctx, t: number, x: number, y: number) {
-  const from = W.pours + .25, to = W.full
-  for (let i = 0; i < 110; i++) {
-    const born = from + (to - from) * i / 110, age = t - born; if (age < 0 || age > .34) continue
-    const a = chanceAt(i * 1.9), k = age / .34, px = x + (28 + a * 26) * k + (chanceAt(i * 4.1) - .5) * 9, py = y + 128 * k * k + 6 * k
-    g.fillStyle = i % 3 ? '#ffd84a' : '#eaa41e'; g.beginPath(); g.ellipse(px, py, 3.5, 2.6, a * 6 + age * 20, 0, 7); g.fill()
+/** Corn running over the lip of the pail and down into the trough, where some of it jumps. */
+function pouring(g: Ctx, t: number) {
+  const from = W.pours + .2, to = W.full - .12, many = 330, heap = FLOOR - 24, G = 1250
+  for (let i = 0; i < many; i++) {
+    const born = from + (to - from) * i / many, age = t - born; if (age < 0 || age > .75) continue
+    const a = chanceAt(i * 1.9), b = chanceAt(i * 4.1), [x0, y0] = lip(born), vx = 14 + a * 34, vy = 20 + b * 40
+    const falls = (Math.sqrt(vy * vy + 2 * G * Math.max(1, heap - y0)) - vy) / G, after = age - falls
+    let x = x0 + (b - .5) * 9 + vx * Math.min(age, falls), y = y0 + (a - .5) * 6 + vy * age + G / 2 * age * age
+    if (after > 0) { if (i % 5 || after > .22) continue; x += (b - .5) * 190 * after; y = heap - 150 * a * after + G / 2 * after * after; if (y > heap + 3) continue }
+    g.fillStyle = i % 3 ? '#ffd84a' : i % 2 ? '#f3b42c' : '#e09a1c'; g.beginPath(); g.ellipse(x, y, 3.7, 2.7, a * 6 + age * 16, 0, 7); g.fill()
   }
 }
 function lampIn(g: Ctx, x: number, y: number, t: number, swing: number, r: number, strength: number) {
@@ -152,8 +162,8 @@ export function windows(g: Ctx, t: number, art: { house: House }) {
       lampIn(g, 330 + near(335) * .6, -436, t, .1, 400, .62)
       const o = owner(t), warm = { veil: ['#4a2008', .1] as const, key: ['#ffcf86', .3, -80] as const, rim: ['#ffe3ae', .6, 2.6] as const }
       if (t < 8) { const e = eating(t); shade(g, e.x, e.y + 2, 70, 9, .5, '#1c0c04'); if (e.x > 528) { g.save(); g.beginPath(); g.rect(400, -460, 162, 440); g.clip(); inLight(g, e, warm, g => chi(g, t, eating, undefined, { close: true })); g.restore() } else inLight(g, e, warm, g => chi(g, t, eating, undefined, { close: true })) }
-      if (o.x > 60) { shade(g, o.x, o.y + 3, 62, 9, .5, '#1c0c04'); inLight(g, o, warm, g => person(g, OWNER, t, owner, undefined, t < 9 ? { hand: (g, J) => { g.save(); g.translate(J.wristF[0], J.wristF[1]); pail(g, t < 5 ? keys(t, [[0, 6], [W.pours - .3, 6], [W.pours + .25, 104], [W.full, 118], [4.85, 0]]) : Math.sin(t * 6) * 10, t < W.full - .2 ? 1 : 0); g.restore() } } : {})) }
-      if (t < 8) { trough(g, t); pouring(g, t, 430, FLOOR - 148); const b = begging(t); shade(g, b.x - 10, b.y + 2, 96, 11, .5, '#1c0c04'); inLight(g, b, warm, g => pig(g, t, begging)); const k = kernelAt(t); if (k && k.k < 1) { g.fillStyle = '#ffd84a'; g.beginPath(); g.ellipse(k.x, k.y, 4.4, 3.2, t * 14, 0, 7); g.fill() } }
+      if (o.x > 60) { shade(g, o.x, o.y + 3, 62, 9, .5, '#1c0c04'); inLight(g, o, warm, g => person(g, OWNER, t, owner, undefined, t < 9 ? { hand: (g, J) => { g.save(); g.translate(J.wristF[0], J.wristF[1]); pail(g, tip(t), keys(t, [[W.pours + .1, 1], [W.full - .25, .32], [W.full - .05, 0]])); g.restore() } } : {})) }
+      if (t < 8) { trough(g, t); pouring(g, t); const b = begging(t); shade(g, b.x - 10, b.y + 2, 96, 11, .5, '#1c0c04'); inLight(g, b, warm, g => pig(g, t, begging)); const k = kernelAt(t); if (k && k.k < 1) { g.fillStyle = '#ffd84a'; g.beginPath(); g.ellipse(k.x, k.y, 4.4, 3.2, t * 14, 0, 7); g.fill() } }
       else { trough(g, 6.2); g.save(); g.translate(214, FLOOR + 4); g.scale(1.1, 1.1); bowl(g, 0); g.restore() }
     }
     // the coop

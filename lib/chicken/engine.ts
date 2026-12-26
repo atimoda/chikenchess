@@ -12,6 +12,7 @@
 import { requestGameFrame, cancelGameFrame } from '../game-frame'
 import type { PeckPose } from '../pigchicken/peck'
 import { LUNGE_SLIDE } from '../pigchicken/fencing'
+import { BLOOD, skinOf, type HurtSkin, type Wound } from '../pigchicken/hurt-spray'
 import { dressArt, gearSize, lookWithWear, wornAccessory } from './accessories'
 import { NO_WEAR, type GearWear } from './gear-wear'
 import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
@@ -78,6 +79,9 @@ export type ChickenEngine = {
   getMotionState: () => Omit<ChickenState, 'shoulder'>
   /** Health (docs/mechanics/chicken/characters.md): takes `amount` off (from a source at x `fromX`, for Pig's Guarda). */
   hurt: (amount: number, fromX?: number) => void
+  /** What damage did to her since the last look (null: none), for what flies off her; and what that is. */
+  takeHurt: () => Wound | null
+  hurtSkin: () => HurtSkin
   /** What happens when her health reaches zero (she turns into a Filhote, lib/chicken/baby.ts); she gets it all back. */
   setOnDown: (fn: (() => void) | null) => void
   /** A bar over her head that is not her health (the Filhote's music bar, 0..1), or null for none. */
@@ -197,8 +201,8 @@ export type ChickenEngine = {
   // her off the floor/wall and keeps its sideways impulse until landing.
   // `damage`: what the blow that pushes her does (a blast, a dropping). Grabbed on a wall or a ceiling, she holds on
   // (no push at all) until the damage taken on that grab reaches `clingDropDamage`; without it, the push always
-  // takes her off
-  impulse: (vx: number, vy: number, blast?: boolean, damage?: number) => void
+  // takes her off. `hurts` false: it only counts for that (`hurt` already took it from her life)
+  impulse: (vx: number, vy: number, blast?: boolean, damage?: number, hurts?: boolean) => void
   // a sword's lunge (lib/pigchicken/fencing.ts): the body thrown along the floor at vx, the feet answering again when it
   // is over; in the air, a push. Nothing while she is grabbed, seated, brooding or carried
   lunge: (vx: number, vy: number) => void
@@ -488,11 +492,15 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const legDx = { F: 0, B: 0 }
   // her voice: the breed of her beak, if that breed has clucks of its own (params.ts CHICKEN_VOICES)
   let voice = ''
+  // what comes off her when something hurts her: her feathers, or blood (lib/pigchicken/hurt-spray.ts)
+  let parts: ChickenArtSet | null = null, skin: HurtSkin | null = null
+  const hurtSkin = () => skin ??= parts ? skinOf(parts) : BLOOD
   let headWear: GearWear = NO_WEAR
   function paintLook(look: ChickenLook) {
     voice = look.beak
     look = ownArt ? look : lookWithWear(look, headWear)
     const A = ownArt?.playerChick ? dressArt(ownArt, look, true) : ownArt ?? LOOK_ART.resolve(look, headWear)
+    parts = A; skin = null
     // a person's body: none of the chicken's parts is drawn (the parts a person has not, a beak, a tail, are another's)
     const person = humanSpec(A), wasHuman = !!human
     if (person && !ownArt && headWear.hat && !person.outfit?.hat) person.hair = headWear.hat < 0 ? bareHair(person.hair) : { ...person.hair, capMarks: headWear.hat }
@@ -590,12 +598,16 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let hp = R.maxHp, hurtAgo = Infinity, barShown = 0
   let onDown: (() => void) | null = null, meter: number | null = null
   let groove: number | null = null, chorus = false, grooveShown = 0, chorusLeft = 1
+  // what she took since somebody last looked, and what comes off her (of who she is now: at zero she turns into a Filhote)
+  let wound: Wound | null = null
   function hurt(amount: number, fromX?: number) {
     // a chick (the Filhote, the chicks that follow her) is immortal unless Personagem → Filhote → Imortal is off
     if (!(amount > 0) || portalEntry || (species === 'chick' && R.babyImmortal)) return
     // Pig's Guarda: brooding on the ground, what comes from the front hurts less
     const sp = species ?? lookSpecies
     if (sp === 'pig' && S.grounded && S.state === 'brood' && fromX !== undefined && Math.sign(fromX - S.x) === S.face) amount *= 1 - R.guardBlock / 100
+    const x = S.cl ? S.cl.px : S.x
+    wound = { share: (wound?.share ?? 0) + Math.min(1, amount / Math.max(1, R.maxHp)), dir: (fromX === undefined ? 0 : Math.sign(x - fromX)) || wound?.dir || 0, down: hp <= amount || !!wound?.down, skin: wound?.skin ?? hurtSkin(), scale: R.scale }
     hp = Math.max(0, hp - amount); hurtAgo = 0; barShown = 2; hum.hurt = true
     if (hp <= 0) { hp = R.maxHp; hurtAgo = Infinity; barShown = 0; S.squash = 1; onDown?.() }
   }
@@ -3101,6 +3113,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     getState: () => ({ ...motionState(), shoulder: shoulder() }),
     getMotionState: motionState,
     hurt,
+    takeHurt() { const w = wound; wound = null; return w },
+    hurtSkin,
     setOnDown(fn) { onDown = fn },
     setBareCharge(c) { bareCharge = c === null ? null : clamp(c, 0, 1) },
     say(seconds) { hum.sayT = 0; hum.sayFor = Math.max(0, seconds) },
@@ -3282,7 +3296,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         S.vx = dir * Math.min(R.maxSpeed, Math.max(Math.abs(vx), S.vx * dir)); S.sliding = false; S.lungeT = LUNGE_SLIDE
       } else { S.vx += vx; S.vy += vy }
     },
-    impulse(vx, vy, blast = false, damage) {
+    impulse(vx, vy, blast = false, damage, hurts = true) {
       if (portalEntry || S.held) return
       if (blast) {
         // grabbed, a blow with damage only takes her off once what she took on this grab reaches the limit
@@ -3292,7 +3306,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
           // (she flinches and holds on)
           if (!hit.drop) { S.squash = 0.5; return }
         }
-        if (damage) hurt(damage, S.x - Math.sign(vx || 1) * 100)
+        if (damage && hurts) hurt(damage, S.x - Math.sign(vx || 1) * 100)
         // how much a push moves her (Pig barely moves; in Guarda, brooding on the ground, not at all)
         const k = R.knockbackTaken * (S.grounded && S.state === 'brood' && (species ?? lookSpecies) === 'pig' ? 0 : 1)
         if (k <= 0) { S.squash = 0.5; return }

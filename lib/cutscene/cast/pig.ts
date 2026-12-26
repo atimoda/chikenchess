@@ -3,7 +3,7 @@
 import { PIG, PIG_FRAME, PIG_STYLES } from '@/lib/chicken/beast-art'
 import { LOOK_ART } from '@/lib/chicken/look-art'
 import type { ArmsSpec, ArmSpec } from '@/lib/chicken/arm-rig'
-import { clamp01, lerp, type Ctx } from '../timeline'
+import { clamp01, type Ctx } from '../timeline'
 import { bend, drawing, paint, plain, soft, type Drawing, type Point, type Tone } from '../drawing'
 import { eye, joint, leg, stand, type Foot, type Placing } from './rig'
 
@@ -21,6 +21,7 @@ export type PigPose = Placing & {
   feet?: readonly [near: Foot, far: Foot]
   cape?: number // the blanket over his shoulders
   hold?: 'bowl' | ''; bowl?: number // degrees the bowl is turned
+  grain?: boolean // one kernel in it
 }
 const NEAR = { drum: S.skin, shank: S.skin, wide: [18, 18, 17] as const }, FAR = { drum: '#d78070', shank: '#d78070', wide: [18, 18, 17] as const }
 const HIPS: Point = [-36, -88], NAPE: Point = [300, 330], EARS = { near: [398, 96] as Point, far: [214, 140] as Point }
@@ -87,10 +88,11 @@ function cape(g: Ctx, swing: number, flutter: number, tone: Tone) {
   g.strokeStyle = tone('#f0b04a'); g.lineWidth = 3.4; g.setLineDash([7, 6]); g.stroke(c[5](to)); g.setLineDash([])
   g.fillStyle = tone('#e4473a'); g.fill(c[1](to)); g.fillStyle = tone('#f0b04a'); g.beginPath(); g.arc(24, -114, 5.4, 0, Math.PI * 2); g.fill()
 }
-/** A tin bowl (its middle at 0, 0), `corn` 0 to 1 full. */
-export function bowl(g: Ctx, corn: number, tone: Tone = plain) {
+/** A tin bowl (its middle at 0, 0), `corn` 0 to 1 full; `grain`: with a single kernel at the bottom. */
+export function bowl(g: Ctx, corn: number, tone: Tone = plain, grain = false) {
   g.fillStyle = tone('#5f666f'); g.beginPath(); g.ellipse(0, -8, 25, 6, 0, 0, Math.PI * 2); g.fill()
   if (corn > 0) { g.fillStyle = tone('#ffd23c'); g.beginPath(); g.ellipse(0, -8 - corn * 4, 21, 5 + corn * 4, 0, 0, Math.PI * 2); g.fill() }
+  if (grain) { g.fillStyle = tone('#ffd84a'); g.beginPath(); g.ellipse(3, -7, 4, 2.6, -.3, 0, Math.PI * 2); g.fill() }
   g.fillStyle = tone('#98a1ab'); g.beginPath(); g.moveTo(-25, -8); g.quadraticCurveTo(-20, 13, -9, 14); g.lineTo(9, 14); g.quadraticCurveTo(20, 13, 25, -8); g.ellipse(0, -8, 25, 6, 0, 0, Math.PI); g.fill()
   g.strokeStyle = tone('#c9d0d6'); g.lineWidth = 2; g.beginPath(); g.ellipse(0, -8, 25, 6, 0, 0, Math.PI); g.stroke()
 }
@@ -111,12 +113,20 @@ export function pig(g: Ctx, t: number, act: (t: number) => PigPose, tone: Tone =
     inFrame(g, () => { g.translate(280, 540); g.scale(belly, belly); g.translate(-280, -540); paint(g, made().body, tone) })
     if (p.cape) cape(g, Math.max(-20, Math.min(26, vx * .06 + (p.lean ?? 0) * .4)), t, tone)
     const swing = Math.max(-30, Math.min(30, vx * .08 - spin * .02))
-    if (p.hold === 'bowl') { const at: Point = [lerp(made().far.spec.rest[0] + (p.far?.[0] ?? 0), made().near.spec.rest[0] + (p.near?.[0] ?? 0), .62), made().near.spec.rest[1] + (p.near?.[1] ?? 0) - 6]; arm(g, made().far, p.far ?? [0, 0], swing, tone); g.save(); g.translate(at[0], at[1]); g.rotate((p.bowl ?? 0) * RAD); bowl(g, 0, tone); g.restore() }
-    else arm(g, made().far, p.far ?? [0, 0], swing, tone)
+    arm(g, made().far, p.far ?? [0, 0], swing, tone)
     inFrame(g, () => { const [nx, ny] = p.neck ?? [0, 0]; g.translate(NAPE[0] + nx / PIG_FRAME.s, NAPE[1] + ny / PIG_FRAME.s); g.rotate((p.head ?? 0) * RAD); g.translate(-NAPE[0], -NAPE[1]); pigHead(g, p, late, tone) })
     arm(g, made().near, p.near ?? [0, 0], swing, tone)
+    // (what he holds is in front of all of him, a hand at each side)
+    if (p.hold === 'bowl') { const at = bowlIn(p); g.save(); g.translate(at[0], at[1]); g.rotate((p.bowl ?? 0) * RAD); bowl(g, 0, tone, p.grain); g.restore() }
     g.restore()
   })
+}
+/** The middle of the bowl between his hands, before he leans. */
+const bowlIn = (p: PigPose): Point => { const { far, near } = made(); return [(far.spec.rest[0] + (p.far?.[0] ?? 0) + near.spec.rest[0] + (p.near?.[0] ?? 0)) / 2, (far.spec.rest[1] + (p.far?.[1] ?? 0) + near.spec.rest[1] + (p.near?.[1] ?? 0)) / 2 + 2] }
+/** Where the inside of the bowl he holds is on the stage. */
+export function bowlAt(p: PigPose): Point {
+  const [x, y] = bowlIn(p), a = (p.lean ?? 0) * RAD, dx = x - HIPS[0], dy = y - 9 - HIPS[1], s = p.s ?? 1
+  return [p.x + (p.flip ? -s : s) * (HIPS[0] + dx * Math.cos(a) - dy * Math.sin(a)), p.y + s * (HIPS[1] + (p.squat ?? 0) * 36 + dx * Math.sin(a) + dy * Math.cos(a))]
 }
 
 const HILL = 'M-128 2C-134 -52 -96 -104 -34 -106C40 -108 104 -84 122 2Z'

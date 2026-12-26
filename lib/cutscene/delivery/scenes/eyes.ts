@@ -1,6 +1,7 @@
 // 7. The eyes. The street wakes up lamp by lamp. Then one shot, without a cut, at the glass of the cab: on it, the
 // people who come; behind it, a fox who wakes up with his supper knocking, and an open door on the other side.
 import { STAGE, chanceAt, clamp01, keys, lerp, ramp, smooth, type Ctx } from '../../timeline'
+import { grown, stamp, unitOf } from '../../apart'
 import type { Light } from '../../drawing'
 import { acting, back, blinks, drop, shaken } from '../../cast/rig'
 import { chi, type ChiPose } from '../../cast/chi'
@@ -9,10 +10,11 @@ import { crowdOf, dragging, eyesOf, person, shambling, type Act } from '../../ca
 import { bars, beam, camera, drips, glow, held, lay, rain, rect, shade, shots, through, vignette } from '../../stagecraft'
 import { EXIT, POSTS, door, spot, tall, type Cabin } from '../cab'
 import { EYES as E, LONG } from '../beats'
-import { TAU, gun, inLight } from './common'
+import { TAU, around, gun, inLight } from './common'
 
 // ---------- who comes ----------
 const WHO = [[4, -2.6, 40, 0], [15, -.9, 43, 0], [8, .8, 41, 0], [31, 2.4, 44, 0], [22, 3.4, 40, 0], [12, -3.1, 26, 1], [3, -1.1, 28, 1], [17, 1.1, 25, 1], [26, 3, 27, 1], [5, -3, 16.4, 2], [9, -.5, 17.4, 2], [20, 1.9, 15.8, 2], [6, -2.1, 8.6, 3], [14, .35, 9.4, 3], [2, 2.5, 8.2, 3]] as const
+const POSES = 15
 /** A lamp that comes back: it hesitates, then stays. */
 const lampAt = (t: number, i: number) => { const d = t - E.lamps[i]; return d < 0 ? 0 : d < .06 ? 1 : d < .12 ? .15 : d < .18 ? .9 : d < .22 ? .4 : 1 }
 /** The street behind the trailer; `nearer`: how many meters they have walked. */
@@ -26,9 +28,12 @@ function behind(g: Ctx, t: number, art: Cabin, nearer: (z: number) => number) {
   }
   for (const [i, [look, x, z0, lamp]] of WHO.entries()) {
     if (!on[lamp]) continue
-    const z = Math.max(4.1, z0 - nearer(z0)), [px, py] = spot(x + Math.sin(t * 1.1 + i) * .08, 0, z), s = tall(z), act = (t: number): Act => ({ x: px, y: py, s, flip: i % 2 > 0, pose: nearer(z0) > 0 ? dragging(t * .8 + i * .37) : shambling(t + i) })
-    g.save(); g.globalAlpha = on[lamp]; shade(g, px, py, 60 * s, 9 * s, .7); inLight(g, act(t), { veil: ['#0a1130', .72 - .1 * (z < 12 ? 1 : 0)], key: ['#ffcf86', .34, -90], rim: ['#ffe0a8', .95, Math.max(1, 4.4 * s)] }, g => person(g, crowdOf(look), t, act, undefined, { hat: crowdOf(look).legs.type !== 'bare' && (lamp === 3 || i % 2 === 0) ? 3 - i % 5 : undefined }))
-    for (const [ex, ey] of eyesOf(crowdOf(look), act(t))) glow(g, ex, ey, 24 * s, '#fff29a', .8); g.restore()
+    // (far away and dragging their feet, each of them takes a new pose `POSES` times a second, one after another)
+    const step = Math.floor(t * POSES + i / WHO.length), then = Math.max(0, (step - i / WHO.length) / POSES), who = crowdOf(look), walks = nearer(z0) > 0
+    const z = Math.max(4.1, z0 - nearer(z0)), [px, py] = spot(x + Math.sin(t * 1.1 + i) * .08, 0, z), s = tall(z), pose = walks ? dragging(then * .8 + i * .37) : shambling(then + i), act = (): Act => ({ x: 0, y: 0, flip: i % 2 > 0, pose })
+    g.save(); g.globalAlpha = on[lamp]; shade(g, px, py, 60 * s, 9 * s, .7); g.translate(px, py); g.scale(s, s)
+    stamp(g, `street ${i}`, step * 2 + Number(walks), around(act()), g => inLight(g, act(), { veil: ['#0a1130', .72 - .1 * (z < 12 ? 1 : 0)], key: ['#ffcf86', .34, -90], rim: ['#ffe0a8', .95, Math.max(1, 4.4 * s)] }, g => person(g, who, t, act, undefined, { hat: who.legs.type !== 'bare' && (lamp === 3 || i % 2 === 0) ? 3 - i % 5 : undefined })))
+    for (const [ex, ey] of eyesOf(who, act())) glow(g, ex, ey, 24, '#fff29a', .8); g.restore()
   }
 }
 
@@ -59,14 +64,39 @@ type Breath = readonly [at: number, x: number, y: number, r: number]
 const BREATHS: Breath[] = [...Array.from({ length: 11 }, (_, i): Breath => [5.5 + i * .4, 650 - (i % 3) * 7 - Math.max(0, 40 - i * 14), 520 + (i % 2) * 10, 84 + (i % 4) * 9]), ...[5.6, 6.3, 6.95].map((at, i): Breath => [at, 872 - i * 6, 524 + i * 8, 150 + i * 22]), ...[7.95, 8.4, 9.5, 9.9, 10.3].map((at): Breath => [at, 652, 520, 80]), ...[11.05, 11.6].map((at): Breath => [at, 872, 516, 110])]
 /** The paw's way over the glass, twice. */
 const wipe = (t: number) => { const one = clamp01((t - E.wipes[0]) / .28), two = clamp01((t - E.wipes[1]) / .26); return two > 0 ? { x: lerp(1010, 800, smooth(two)), y: lerp(560, 600, two) - Math.sin(two * Math.PI) * 20 } : { x: lerp(800, 1010, smooth(one)), y: lerp(440, 500, one) - Math.sin(one * Math.PI) * 40 } }
+/** A breath on the glass: seven soft rounds, painted once (`CLOUD`: how far they go, in breaths' radii). */
+const clouds = new Map<Breath, HTMLCanvasElement>(), CLOUD = 1.46
+function cloud(breath: Breath, strength: number) {
+  let c = clouds.get(breath)
+  if (c) return c
+  const [at] = breath, size = 192, k = size / 2 / CLOUD; clouds.set(breath, c = document.createElement('canvas')); c.width = c.height = size
+  const g = c.getContext('2d')!; g.translate(size / 2, size / 2)
+  for (let j = 0; j < 7; j++) {
+    const u = j ? (j / 6 + chanceAt(at * 7 + j) * .12) * TAU : 0, far = j ? .42 + chanceAt(at * 3 + j) * .24 : 0, r = k * (j ? .44 + chanceAt(at + j * 5) * .34 : .84), x = Math.cos(u) * far * k, y = Math.sin(u) * far * .9 * k, f = g.createRadialGradient(x, y, 0, x, y, r)
+    f.addColorStop(0, `rgba(218,232,248,${strength})`); f.addColorStop(.5, `rgba(214,230,246,${strength * .8})`); f.addColorStop(1, 'rgba(214,230,246,0)'); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+  return c
+}
 /** Everyone's breath on the glass, and what the paw took off. */
 function fog(g: Ctx, t: number) {
   if (t < BREATHS[0][0]) return
-  if (!mist) { mist = document.createElement('canvas').getContext('2d')!; mist.canvas.width = 800; mist.canvas.height = 450 }
-  const m = mist, put = (from: number, to: number) => { for (const [at, x, y, r] of BREATHS) { const d = t - at; if (d < 0 || at < from || at >= to) continue; const a = Math.min(1, d / .22) * Math.exp(-d / (x < 760 ? 1.1 : 2.8)) * (x < 760 ? .13 : .17), wide = .62 + .5 * (1 - Math.exp(-d * 5)); for (let j = 0; j < 7; j++) { const u = j ? (j / 6 + chanceAt(at * 7 + j) * .12) * TAU : 0, far = j ? r * wide * (.42 + chanceAt(at * 3 + j) * .24) : 0, k = r * wide * (j ? .44 + chanceAt(at + j * 5) * .34 : .84), cx = x + Math.cos(u) * far, cy = y + Math.sin(u) * far * .9, f = m.createRadialGradient(cx, cy, 0, cx, cy, k); f.addColorStop(0, `rgba(218,232,248,${a})`); f.addColorStop(.5, `rgba(214,230,246,${a * .8})`); f.addColorStop(1, 'rgba(214,230,246,0)'); m.fillStyle = f; m.fillRect(cx - k, cy - k, k * 2, k * 2) } } }
-  m.setTransform(1, 0, 0, 1, 0, 0); m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, 800, 450); m.setTransform(.5, 0, 0, .5, 0, 0); put(0, E.wipes[0] + .1)
-  if (t > E.wipes[0]) { m.globalCompositeOperation = 'destination-out'; m.lineCap = 'round'; m.lineJoin = 'round'; for (const [w, a] of [[92, .5], [76, .9]] as const) { m.globalAlpha = a; m.lineWidth = w; m.beginPath(); for (let u = E.wipes[0]; u <= Math.min(t, E.wipes[1] + .26); u += .02) { const p = wipe(u); m.lineTo(p.x, p.y) } m.stroke() } m.globalAlpha = 1; m.globalCompositeOperation = 'source-over' }
-  put(E.wipes[0] + .1, 99); g.drawImage(m.canvas, 0, 0, STAGE.w, STAGE.h)
+  if (!mist) { mist = document.createElement('canvas').getContext('2d')!; mist.canvas.width = 800; mist.canvas.height = 450; mist.lineCap = mist.lineJoin = 'round' }
+  const m = mist, put = (from: number, to: number) => {
+    for (const breath of BREATHS) {
+      const [at, x, y, r] = breath, d = t - at, hers = x < 760, size = r * (.62 + .5 * (1 - Math.exp(-d * 5))) * CLOUD
+      if (d < 0 || at < from || at >= to) continue
+      m.globalAlpha = (Math.min(1, d / .22) * Math.exp(-d / (hers ? 1.1 : 2.8))) ** .85; m.drawImage(cloud(breath, hers ? .13 : .17), x - size, y - size, size * 2, size * 2)
+    }
+    m.globalAlpha = 1
+  }
+  m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, 800, 450); m.setTransform(.5, 0, 0, .5, 0, 0); put(0, E.wipes[0] + .1)
+  if (t > E.wipes[0]) {
+    // (the wool of the paw leaves no clean edge)
+    m.globalCompositeOperation = 'destination-out'; m.beginPath(); for (let u = E.wipes[0]; u <= Math.min(t, E.wipes[1] + .26); u += .02) { const p = wipe(u); m.lineTo(p.x, p.y) }
+    for (const [wide, much] of [[100, .22], [94, .3], [88, .36], [82, .44], [76, .5]] as const) { m.globalAlpha = much; m.lineWidth = wide; m.stroke() }
+    m.globalAlpha = 1; m.globalCompositeOperation = 'source-over'
+  }
+  put(E.wipes[0] + .1, 99); grown(g, m.canvas, 800, 450, STAGE.w * unitOf(g), (big, w, h) => g.drawImage(big, 0, 0, w, h, 0, 0, STAGE.w, STAGE.h))
 }
 /** Rain on the glass: drops that stay, and some that run. */
 function drops(g: Ctx, t: number, light: number) {
@@ -118,12 +148,12 @@ function glass(g: Ctx, t: number, art: Cabin) {
   const near = (z: number) => (t - 2.05) * (z < 12 ? .52 : z < 20 ? .9 : 1.3)
   camera(g, v, g => {
     // inside
-    lay(g, art.free); if (beyond < .97) through(g, .06 + .5 * beyond ** 2, g => lay(g, art.free), 1 - smooth((beyond - .55) / .42))
+    lay(g, art.free); if (beyond < .97) through(g, .06 + .5 * beyond ** 2, g => lay(g, art.free), 1 - smooth((beyond - .55) / .42), undefined, art.free.box)
     door(g, shut); lay(g, art.cabin); g.save(); g.globalAlpha = .55 * (1 - .4 * wake); rect(g, '#05070f', -60, -60, EXIT.l + 40, 1020); g.restore()
     glow(g, EXIT.l + 190, 420, 620, '#9fd4ff', .3 * moon); glow(g, 1110, 850, 380, '#ff5a3a', .32)
     // the hen that hangs from the roof
     const swing = Math.sin(t * 2.1) * 5 + shaken(t, E.slam, 1.6, 1.4) * 34 + shaken(t, E.taps[0], 2, 3) * 5; g.save(); g.translate(1092, 90); g.rotate(swing * Math.PI / 180); g.strokeStyle = '#8f8a7a'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 104); g.stroke(); g.fillStyle = '#c79a2a'; g.beginPath(); g.arc(0, 130, 28, 0, 7); g.fill(); g.fillStyle = '#7a1f16'; g.beginPath(); g.ellipse(-2, 134, 14, 11, 0, 0, 7); g.arc(9, 120, 7, 0, 7); g.fill(); g.restore()
-    const cold = t > E.slam ? 0 : 1; inLight(g, fox(t), { veil: ['#0c1226', .54 - .26 * wake], key: t > E.slam ? ['#ffcf9a', .3, 180] : ['#9fd0ff', .3 * moon, -10], rim: [cold ? '#bfe2ff' : '#ffd9a8', .8, 5] }, g => ken(g, t, fox, undefined, { close: true }), 260, 340)
+    const cold = t > E.slam ? 0 : 1; inLight(g, fox(t), { veil: ['#0c1226', .54 - .26 * wake], key: t > E.slam ? ['#ffcf9a', .3, 180] : ['#9fd0ff', .3 * moon, -10], rim: [cold ? '#bfe2ff' : '#ffd9a8', .8, 5] }, g => ken(g, t, fox, undefined, { close: true }), 165, 300)
     if (t > E.sees + .3 && t < E.crowd) { const p = fox(t); glow(g, p.x - 22, p.y - 168 * FOX.s, 150, '#ffb840', .22) }
   })
   // on the glass: the street behind her back
@@ -135,7 +165,7 @@ function glass(g: Ctx, t: number, art: Cabin) {
     // the marks of the beak
     for (const at of [...E.steel, ...E.taps]) { const d = t - at, steel = at < E.lets; if (d > 0 && d < .3) { g.save(); g.globalAlpha = (1 - d / .3) * .8; g.strokeStyle = steel ? '#ffffff' : '#ffe9c0'; g.lineWidth = 3; g.beginPath(); g.arc(steel ? 846 : 664, steel ? 520 : 498, 10 + d * 130, 0, 7); g.stroke(); g.restore() } }
     if (t > E.lets) { const d = t - E.lets; if (d < .6) { g.save(); g.translate(610 + d * 40, 510 + d * d * 2400); g.rotate(.1 + d * 5); g.scale(5.1, 5.1); gun(g); g.restore() } }
-    const far = .3 + .3 * people; inLight(g, chick(t), { veil: ['#0a1232', .34], key: ['#ffcf8a', .34 * far + .16, 190], rim: ['#ffe2ae', .9, 6] }, g => chi(g, t, chick, undefined, { close: true }), 260, 300)
+    const far = .3 + .3 * people; inLight(g, chick(t), { veil: ['#0a1232', .34], key: ['#ffcf8a', .34 * far + .16, 190], rim: ['#ffe2ae', .9, 6] }, g => chi(g, t, chick, undefined, { close: true }), 135, 290)
   })
   rain(g, t, 1, { strength: .7 }); rain(g, t, 2, { strength: 1.4 }); vignette(g, .78)
 }

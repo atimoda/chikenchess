@@ -85,3 +85,32 @@ test('online the owner of the enemy gets the plain damage and the mark, and make
   f.targets.push(m); f.bullets.push(shot({ x: 200, y: targetHead(m).y })); tick(f, 30)
   assert.deepEqual(sent.map(h => [h.d, h.hs]), [[10, 1]])
 })
+
+test('a headshot throws more blood or feathers than the same shot on the body, more still when it kills, and none when the hat holds it all', () => {
+  const more = (y, over = {}) => {
+    const c = createCombat(), spilt = [], hurt = []
+    c.enemyEffects.spill = (skin, w, x, yy, o) => spilt.push(o.more)
+    let hp = over.hp ?? 100
+    c.setBlastActors([{
+      id: 'p2', box: { l: 120, r: 160, t: 0, b: 110 }, head: () => ({ x: 140, y: 20, r: 18 }), hp: () => hp,
+      push: (x, yy, d) => { if (d > 0) { hurt.push(d); hp = hp - d > 0 ? hp - d : 100 } },
+      wound: () => hurt.length ? { share: hurt.pop() / 100, dir: 1, down: false, skin: {}, scale: 1 } : null,
+      ...over.actor,
+    }])
+    c.setPvp(true)
+    c.bullets.push(shot({ y })); tick(c, 10)
+    return spilt
+  }
+  assert.deepEqual(more(80), [1])
+  assert.deepEqual(more(20), [HEADSHOT.more])
+  assert.deepEqual(more(20, { hp: 5 }), [HEADSHOT.kill])
+  assert.deepEqual(more(20, { actor: { gear: () => ({ hat: { id: 'hat:helmet', k: 0.5 }, glasses: null }) } }), [])
+
+  const bled = (y, hp) => {
+    const c = createCombat(), t = { ...zombie(), hp }, got = []
+    c.enemyEffects.bleed = (_, hurt, x, yy, m = 1) => got.push(m)
+    c.targets.push(t); c.bullets.push(shot({ x: 200, y: y ?? targetHead(t).y })); tick(c, 30)
+    return got
+  }
+  assert.deepEqual([bled(980, 60), bled(null, 60), bled(null, 5)], [[1], [HEADSHOT.more], [HEADSHOT.kill]])
+})

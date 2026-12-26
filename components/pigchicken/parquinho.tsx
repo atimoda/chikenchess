@@ -2031,8 +2031,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         combat.setGrooveRules({ hit: gp.grooveHit, rebate: gp.grooveRebate, cancel: gp.grooveCancel, play: gp.groovePlay, time: gp.grooveTime, speed: gp.grooveSpeed })
         playerOf.forEach((id, e) => { const g = combat.groove(id); e.setGroove(g.bar, g.chorus); sayGroove(id, g) })
       }
-      // a zombie biting this browser's chicken takes some of her health
-      combat.setHurt((amount, fromX) => engine.hurt(amount, fromX - camX))
+      // a zombie biting this browser's chicken takes some of her health and pushes her a little (grabbed on a wall she
+      // only flinches; at a fixed instrument she keeps her seat)
+      combat.setHurt((amount, fromX, push) => {
+        engine.hurt(amount, fromX - camX)
+        if (engine.getMotionState().state !== "seat") engine.impulse(push.x, push.y, true, amount, false)
+      })
       // the players' shots, blows and throws hurt each other in this Pátio (Configurações do Pátio)
       combat.setPvp(matchPlay.pvp(pvpRef.current))
       // each class's hit-area (lib/chicken/body-frame.ts, edited in the Vestiário)
@@ -2040,7 +2044,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       combat.enemyEffects.settings = enemyVisuals; combat.headgear.settings = headGear
       combat.setBlastActors([engine, ...Array.from(extras?.current?.values() ?? []), ...Array.from(chicks?.current?.values() ?? [])].map(eng => {
         const st = eng.getMotionState(), x = st.x + camX, y = st.y - camY
-        return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage), head: () => { const h = eng.getHead(); return h && { x: h.x + camX, y: h.y - camY, r: h.r } }, face: st.face, hp: eng.getHp, gear: eng.getHeadGear, setWear: eng.setHeadWear, snap: eng.snapHead }
+        return { id: playerOf.get(eng), box: bodyBox(frames, st.species, x, y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), v: { x: st.vx, y: st.vy }, push: (vx: number, vy: number, damage?: number) => eng.impulse(vx, vy, true, damage), head: () => { const h = eng.getHead(); return h && { x: h.x + camX, y: h.y - camY, r: h.r } }, face: st.face, hp: eng.getHp, gear: eng.getHeadGear, setWear: eng.setHeadWear, snap: eng.snapHead, wound: eng.takeHurt }
       }))
       // the weather, before the shots move: the wind on everyone, the lightning, what the rain does
       weather.step(dt, {
