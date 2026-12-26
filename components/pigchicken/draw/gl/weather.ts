@@ -1,5 +1,6 @@
 // The rain of draw/weather.ts in WebGL: the drops that are streaks (water, acid, eggs) and the hail. The rain of notes
 // is written with letters and stays in 2D.
+import { boltPath } from "@/lib/pigchicken/shock"
 import type { RainKind } from "@/lib/pigchicken/weather"
 import { DROP, type Drop } from "../weather"
 import { rgb, type GlStage } from "./batch"
@@ -19,4 +20,15 @@ export function glDrops(gl: GlStage, at: Place, kind: RainKind, drops: readonly 
     gl.stroke(px, py, px - dx / 2, py - dy / 2, px - dx, py - dy, w, c, alpha)
   }
   return true
+}
+
+/** As drawFarBolt. */
+export function glFarBolt(gl: GlStage, x: number, y: number, seed: number, k: number, now: number) {
+  const { main, forks } = boltPath(x + (seed % 160) - 80, -20, x, y, seed, Math.floor(now / 70), 0.12), alpha = 1 - k * k
+  const line = (pts: { x: number; y: number }[], width: number, color: string, a: number) => {
+    for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i]; gl.stroke(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2, q.x, q.y, width, rgb(color), a) }
+  }
+  line(main, 7, "#aaa0ff", alpha * 0.3)
+  line(main, 2, "#f4f1ff", alpha)
+  for (const f of forks) line(f, 1, "#f4f1ff", alpha)
 }

@@ -15,6 +15,7 @@ export function SceneryRegion({ bounds, depth = 0, pinned = false, children, ...
 
 export function SceneryVisibilityStyles() {
   return <style>{`
+    [data-gl], [data-gl] * { visibility: hidden !important; }
     [data-patio-visible="false"] { visibility: hidden; content-visibility: hidden; }
     [data-patio-visible="false"] *, [data-patio-visible="false"] { animation-play-state: paused !important; }
   `}</style>

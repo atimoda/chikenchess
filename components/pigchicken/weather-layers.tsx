@@ -11,6 +11,9 @@ import { SKY_DEFAULT, type SkyParams } from "@/lib/pigchicken/sky"
 import { RAIN_PLANES, dayHour, hourStep, rainAngle, type WeatherParams } from "@/lib/pigchicken/weather"
 import { subscribeWeather, weatherClock, weatherNow, weatherShown, windAt } from "@/lib/pigchicken/weather-live"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
+import { glDrops, glFarBolt } from "./draw/gl/weather"
+import { drawsItself, taken } from "./draw/gl/scenery"
+import type { GlStage } from "./draw/gl/batch"
 import { DROP, drawDrops, drawFarBolt, drawGust, drawSpin, drawSplashes, type Drop } from "./draw/weather"
 import { farBolts, flash } from "./weather-play"
 
@@ -23,7 +26,7 @@ const LAST = RAIN_PLANES.length - 1
 function createPlane(plane: number) {
   const size = plane / LAST, depth = RAIN_PLANES[plane], drops: Drop[] = []
   let camX: number | null = null, camY = 0, angle: number | null = null
-  return (ctx: CanvasRenderingContext2D, W: number, H: number, cam: { x: number; y: number; zoom: number }, dt: number, still: boolean) => {
+  return (ctx: CanvasRenderingContext2D | GlStage, W: number, H: number, cam: { x: number; y: number; zoom: number }, dt: number, still: boolean) => {
     const w = weatherNow(), rain = w.rain, level = rain?.planes[plane] ?? 0
     const panX = camX === null ? 0 : cam.x - camX, panY = camX === null ? 0 : cam.y - camY
     camX = cam.x; camY = cam.y
@@ -43,7 +46,9 @@ function createPlane(plane: number) {
       o.x = ((o.x + pad) % (W + pad * 2) + W + pad * 2) % (W + pad * 2) - pad
       if (o.y < -pad) o.y += H + pad * 2
     }
-    drawDrops(ctx, rain.kind, drops, n, size, level * (0.6 + 0.4 * rain.heavy), vx, vy)
+    const strong = level * (0.6 + 0.4 * rain.heavy)
+    if ("canvas" in ctx && "gl" in ctx) glDrops(ctx, { x: 0, y: 0, z: 1 }, rain.kind, drops, n, size, strong, vx, vy)
+    else drawDrops(ctx as CanvasRenderingContext2D, rain.kind, drops, n, size, strong, vx, vy)
   }
 }
 
@@ -62,10 +67,21 @@ function RainPlaneCanvas({ plane }: { plane: number }) {
     // the far planes at half the pixels: they are thin and pale
     const px = plane < 3 || isLowGraphics(graphicsQuality()) ? 0.6 : 1
     let raf = 0, last = performance.now(), clean = false
+    const boltsAt = (t: number) => plane === 0 ? farBolts.filter(b => t - b.at < FAR_BOLT_MS) : []
+    // with the scenery in WebGL it is drawn there, between the same layers (draw/gl/scenery.ts)
+    const stop = drawsItself(box, {
+      can: () => weatherNow().rain?.kind !== "notes",
+      draw: (gl, W, H) => {
+        const t = performance.now(), dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t
+        if (!still) for (const b of boltsAt(t)) glFarBolt(gl, b.x * W, H * 0.8, b.seed, (t - b.at) / FAR_BOLT_MS, t)
+        paint(gl, W, H, cam, dt, still)
+      },
+    })
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame)
+      if (taken(box)) return
       const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t
-      const bolts = plane === 0 ? farBolts.filter(b => t - b.at < FAR_BOLT_MS) : []
+      const bolts = boltsAt(t)
       if (!(weatherNow().rain?.planes[plane]) && !bolts.length && clean) return
       const z = cam.zoom || 1, W = Math.max(1, stageWidth()), H = Math.max(1, stageHeight())
       box.style.transform = `translate3d(${cam.x - (W / 2) * (1 - z) / z}px,${-cam.y - (H / 2) * (1 - z) / z}px,0)`
@@ -78,7 +94,7 @@ function RainPlaneCanvas({ plane }: { plane: number }) {
       clean = !(weatherNow().rain?.planes[plane]) && !bolts.length
     }
     raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
+    return () => { cancelAnimationFrame(raf); stop() }
   }, [plane])
   return <div ref={boxRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0" style={{ transformOrigin: "0 0" }}><canvas ref={canvasRef} className="block h-full w-full" /></div>
 }

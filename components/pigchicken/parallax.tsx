@@ -6,7 +6,7 @@
 "use client"
 
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react"
-import { cameraFor, followParallax, holdLayer, onCameraMove, watchCameraRegion } from "@/lib/pigchicken/live-camera"
+import { followParallax, followSideways, watchCameraRegion } from "@/lib/pigchicken/live-camera"
 import { WORLD_GROUND_Y, WORLD_TOP } from "@/lib/pigchicken/world"
 import { classicLook, depthColor, mix, rangeColor, skyGradient, skyRadial, type SkyLook, type SkyTexStyle } from "@/lib/pigchicken/sky"
 import { FOREST_DEFAULT, forestDraw, type ForestParams } from "@/lib/pigchicken/forest"
@@ -155,8 +155,8 @@ const CLASSIC = classicLook()
 // its layer) by a transform only, so moving the camera never repaints the gradient
 function RadialSky({ look, left, width, top, height, cx, spaceY }: { look: SkyLook; left: number; width: number; top: number; height: number; cx: number; spaceY: number }) {
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => onCameraMove(x => { if (ref.current) { ref.current.style.transform = `translate3d(${(x * 0.97).toFixed(2)}px,0,0)`; holdLayer(ref.current, cameraFor(ref.current).zoom) } }, ref.current), [])
-  return <div ref={ref} className="absolute" style={{ left, width, top, height, background: skyRadial(look, top, -200, G - 60, cx - left, undefined, 1, spaceY) ?? undefined }} />
+  useEffect(() => ref.current ? followSideways(ref.current, 0.97) : undefined, [])
+  return <div ref={ref} data-scenery-period="0" data-scenery-cap="1" className="absolute" style={{ left, width, top, height, background: skyRadial(look, top, -200, G - 60, cx - left, undefined, 1, spaceY) ?? undefined }} />
 }
 
 // one parallax layer: depth p (0 = with the ground, 1 = fixed on the screen)
@@ -227,7 +227,7 @@ function Cloud({ c, id, lit, shade, wind = 1, sun, blur, fray = 0, grain = 1, go
 function CloudLayer({ w, opacity, children }: { w: number; opacity: number; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current ? followParallax(ref.current, CLOUD_DEPTH) : undefined, [])
-  return <div ref={ref} aria-hidden="true" data-backdrop-layer="clouds" className="absolute" style={{ left: -PAD_L, top: 0, width: w, height: 0, opacity }}>{children}</div>
+  return <div ref={ref} aria-hidden="true" data-scenery data-backdrop-layer="clouds" className="absolute" style={{ left: -PAD_L, top: 0, width: w, height: 0, opacity }}>{children}</div>
 }
 
 // the ranges (depth, seed, feet, peaks, haze…) are MOUNTAIN_RANGES in lib/pigchicken/backdrop-layers.ts
@@ -345,15 +345,15 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
   // the sky: the Pátio's gradient from y = -200 down to the horizon; it reaches far above the world's top and, in its last colour, down to the layers' foot
   const sky = look.radial.amount > 0
     ? <RadialSky look={look} left={-PAD_L - 4000 - worldW} width={2 * worldW + PAD_L + PAD_R + 8000} top={skyTop} height={BOTTOM - skyTop} cx={1350} spaceY={spaceY} />
-    : <div className="absolute" style={{
+    : <div data-scenery-period={texture ? Math.round((look.textureLook.style === "gouache" ? 512 : 1024) * look.textureLook.scale) : 256} data-scenery-cap="1" className="absolute" style={{
       left: -PAD_L - 4000, width: worldW + PAD_L + PAD_R + 8000, top: skyTop, height: BOTTOM - skyTop,
       background: skyGradient(look, skyTop, -200, G - 60, spaceY),
     }} />
-  if (bare) return <div aria-hidden="true" className="absolute inset-0">{sky}</div>
+  if (bare) return <div data-scenery aria-hidden="true" className="absolute inset-0">{sky}</div>
   return (
-    <div aria-hidden="true" className="absolute inset-0">
+    <div data-scenery aria-hidden="true" className="absolute inset-0">
       {sky}
-      {texture && <div className="absolute" style={{
+      {texture && <div data-scenery-texture className="absolute" style={{
         left: -PAD_L - 4000, width: worldW + PAD_L + PAD_R + 8000, top: Math.min(-1600, worldTop), height: G - Math.min(-1600, worldTop),
         backgroundImage: `url(${texture})`,
         backgroundSize: look.textureLook.style === "gouache"

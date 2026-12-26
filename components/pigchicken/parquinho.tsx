@@ -278,7 +278,7 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
       {/* the scenery far behind: sky, sun, clouds, mountains and trees, in parallax along the whole world */}
       {backdrop > 0 && (backdrop >= 1 ? <ParallaxBackdrop worldW={width} worldTop={worldTop} look={look} mountains={mountains} forest={forest} skyline={skyline} clouds={cloudSet} snowfall={snowfall} seagulls={seagulls} aurora={aurora} zoomMin={zoomMin} bare={bare} /> : <div className="absolute inset-0" style={{ opacity: backdrop }}><ParallaxBackdrop worldW={width} worldTop={worldTop} look={look} mountains={mountains} forest={forest} skyline={skyline} clouds={cloudSet} snowfall={snowfall} seagulls={seagulls} aurora={aurora} zoomMin={zoomMin} bare={bare} /></div>)}
       {/* the ground: reaches far past the world's sides and down past any screen's bottom */}
-      <div aria-hidden="true" className="absolute" style={{ left: -4000, width: width + 8000, top: WORLD_GROUND_Y, height: 4000, background: GROUND_FILL, boxShadow: "0 -1px 0 rgba(0,0,0,.35)", ...lit }} />
+      <div data-scenery-period="256" aria-hidden="true" className="absolute" style={{ left: -4000, width: width + 8000, top: WORLD_GROUND_Y, height: 4000, background: GROUND_FILL, boxShadow: "0 -1px 0 rgba(0,0,0,.35)", ...lit }} />
       {debug && Array.from({ length: screens }, (_, s) => (
         <div key={`m${s}`} className="absolute inset-y-0 border-l border-dashed border-white/10" style={{ left: s * SCENE_W }}>
           <span className="absolute left-2 top-28 whitespace-nowrap font-mono text-[10px] uppercase tracking-widest text-white/25">Cena {s + 1} <span style={{ color: ZONES[s % ZONES.length].color, opacity: 0.6 }}>· {zoneLabel(ZONES[s % ZONES.length])}</span></span>
@@ -308,8 +308,10 @@ export function ParquinhoWorld({ screens, worldRef, debug = false, elements = DE
       <WorldLayer elements={shown} layer="scene" editing={editing} hour={hour} lit={lit} />
       {!secondary && <LayoutColliders elements={shown} />}
       {/* someone of this screen is inside a house: the rest of the scenery goes dark */}
-      <HouseDusk elements={shown} lit={lit} />
-      <HouseRoomArt elements={shown} editing={editing} lit={lit} />
+      <div data-scenery-over className="contents">
+        <HouseDusk elements={shown} lit={lit} />
+        <HouseRoomArt elements={shown} editing={editing} lit={lit} />
+      </div>
       <WorldLimits width={width} top={worldTop} bottom={WORLD_GROUND_Y + Math.max(LIMIT_BORDER, groundHeight)} />
     </div>
   )
@@ -337,7 +339,8 @@ const NO_SCENE_ZONE: Zone = { id: "sem-zona", name: msg("Sem zona"), root: 60, s
 const LIMIT_OUTSIDE = 30000
 function WorldLimits({ width, top, bottom }: { width: number; top: number; bottom: number }) {
   const b = LIMIT_BORDER, h = bottom - top, o = Math.max(LIMIT_OUTSIDE, h * 3)
-  const band = { position: "absolute", background: LIMIT_BORDER_COLOR } as const
+  // (a hair short of solid: over a WebGL canvas, Chromium takes what a solid one covers from the wrong end of the canvas)
+  const band = { position: "absolute", background: LIMIT_BORDER_COLOR, opacity: .999 } as const
   return (
     <div aria-hidden="true" data-patio-limits>
       <div style={{ ...band, left: -o, top: top - o, width: o + b, height: h + 2 * o }} />

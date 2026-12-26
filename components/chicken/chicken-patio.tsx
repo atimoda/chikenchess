@@ -44,6 +44,7 @@ import { OnlineChickens, netColor, useNet, type NetChickMirror, type NetPlayerMi
 import { clearNetNotice, gameServerAvailable, getNetState, joinPatioOnline, kickNetPlayer, leavePatioOnline, netCan, onNetLayout, onNetSaved, sendNetLayout, sendNetProfile, sendNetSaved, setNetEditor, setNetPublic, subscribeNet, type NetRoomInfo } from "@/lib/chicken/online-room"
 import { elementsInWorld, normalizeLayout, spawnPortalsIn, type LayoutElement, type PatioLayout } from "@/lib/pigchicken/layout"
 import { birthPortals, pickSpawn, portalTeam, spawnChances, teamPortals } from "@/lib/pigchicken/spawn-portals"
+import { SceneryLayer } from "@/components/pigchicken/scenery-layer"
 import { MineGridLayer, useMineGrid, useMineItems } from "@/components/pigchicken/mine-grid-layer"
 import { MineRoundEnd } from "@/components/pigchicken/mine-round-end"
 import type { TrainingSpawnRequest } from "@/lib/pigchicken/training-spawn"
@@ -1349,6 +1350,7 @@ export function ChickenPatio() {
 
       {/* the world (ground included) is in fixed units: the same size on every screen, only the crop changes */}
       <RoomCamera.Provider value={split ? "p1" : null}>
+        <SceneryLayer worldRef={worldRef} off={editing} />
         <ParquinhoWorld {...worldProps} worldRef={worldRef} />
         <MineGridLayer {...mineViewProps} worldRef={worldRef} />
       </RoomCamera.Provider>

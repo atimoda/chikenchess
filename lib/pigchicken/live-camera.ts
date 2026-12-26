@@ -164,6 +164,20 @@ export function followDepth(el: HTMLElement | SVGElement, depth: number, pinned 
   depthFollowers.set(el, f); placeDepth(f, el)
   return () => { depthFollowers.delete(el) }
 }
+/** How much of the camera's way a layer of its own slides (x, y); rest: up and down it does from the camera's height at
+ * rest. Null: it goes with what holds it. */
+const sideways = new Map<HTMLElement, number>()
+/** A layer that keeps to the screen from side to side only (the sky's rings). */
+export function followSideways(el: HTMLElement, depth: number) {
+  sideways.set(el, depth)
+  const stop = onCameraMove(x => { el.style.transform = `translate3d(${(x * depth).toFixed(2)}px,0,0)`; holdLayer(el, cameraFor(el).zoom) }, el)
+  return () => { stop(); sideways.delete(el) }
+}
+export function slideOf(el: HTMLElement | SVGElement): { x: number; y: number; rest: boolean } | null {
+  const f = depthFollowers.get(el), p = parallaxLayers.get(el), side = sideways.get(el as HTMLElement)
+  if (side !== undefined) return { x: side, y: 0, rest: false }
+  return f ? { x: f.depth, y: f.depth, rest: !f.pinned } : p ? { x: p.depth, y: p.depth, rest: false } : null
+}
 // a world x of something at `depth` under the current camera, and back (for placing and dragging it)
 export const depthOffset = (depth: number, pinned = false, camera = primary) => ({ x: camera.x * depth, y: -(camera.y - (pinned ? 0 : restY)) * depth })
 

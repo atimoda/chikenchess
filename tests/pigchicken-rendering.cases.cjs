@@ -389,3 +389,31 @@ test('the drawing mode says what is in use: the choice, unless the device has no
   assert.deepEqual(said, ['webgl', 'classic', 'webgl'])
   assert.equal(m.store.get('chickenchess:drawing-mode:v1'), 'webgl')
 })
+
+test('the scenery in WebGL sways as the page does', () => {
+  const m = loadTs('components/pigchicken/draw/gl/scenery-motion.ts')
+  const near = (a, b, by = 1e-3) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`)
+  // ease-in-out infinite alternate: from one side to the other and back
+  for (const [ms, at] of [[0, -1], [5000, 0], [10000, 1], [15000, 0], [20000, -1], [25000, 0]]) near(m.driftAt(ms, 10), at)
+  near(m.ease(.25), .1292, 2e-3)
+  // a tree bends about its foot, which stays where it is
+  const bend = m.lean(10, 100), foot = m.moved(bend, 50, 100), top = m.moved(bend, 50, 0)
+  assert.deepEqual([foot.x, foot.y, top.y], [50, 100, 0])
+  near(top.x, 50 - 100 * Math.tan(Math.PI / 18))
+  const twist = m.after(m.turned(30, 4, 7), m.lean(5, 20)), back = m.moved(m.after(m.undo(twist), twist), 12, -3)
+  near(back.x, 12); near(back.y, -3)
+  const still = m.moved(m.turned(77, 4, 7), 4, 7)
+  near(still.x, 4); near(still.y, 7)
+  const petal = m.fallAt('petal', .1)
+  near(petal.alpha, .8); near(petal.m[4], -9); near(m.fallAt('fall', 1).alpha, 0)
+})
+
+test('everything the scenery art animates is known to its WebGL drawing', () => {
+  const fs = require('node:fs'), { MOVERS, RESTLESS_PARTS } = loadTs('components/pigchicken/draw/gl/scenery-motion.ts')
+  const known = [...(MOVERS + RESTLESS_PARTS).matchAll(/\.([\w-]+)|\*=([\w-]+)/g)].map(m => m[1] ?? m[2])
+  // (the particles' own rule names their box)
+  for (const file of ['tree-art', 'patio-trees', 'surface-art', 'windmill-art', 'lighthouse-art', 'building-art']) {
+    const css = fs.readFileSync(`components/pigchicken/${file}.tsx`, 'utf8')
+    for (const [, rule] of css.matchAll(/^\s*([^{}\n@]*)\{[^{}\n]*animation: (?!none)[\w-]+ /gm)) assert.ok(known.some(k => rule.includes(k)), `${file}: ${rule.trim()}`)
+  }
+})

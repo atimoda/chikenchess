@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react"
 import { graphicsQuality, isLowGraphics } from "@/lib/quality"
 import { cameraFor } from "@/lib/pigchicken/live-camera"
+import { drawsItself } from "./draw/gl/scenery"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 import { seagullCount, seagullWingPose, type SeagullParams, type SeagullStyle } from "@/lib/pigchicken/seagulls"
 
@@ -166,6 +167,8 @@ export function Seagulls({ seagulls }: { seagulls: SeagullParams }) {
       }
     }
 
+    // with the scenery in WebGL the flocks are laid there, behind the same things (draw/gl/scenery.ts)
+    const stop = drawsItself(box, { can: () => c.width > 1, draw: (gl, W, H) => gl.film(c, 0, 0, W, 0, 0, H) })
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame)
       const dt = Math.min(0.05, Math.max(0, (t - last) / 1000))
@@ -233,7 +236,7 @@ export function Seagulls({ seagulls }: { seagulls: SeagullParams }) {
     }
 
     raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
+    return () => { cancelAnimationFrame(raf); stop() }
   }, [])
 
   return (

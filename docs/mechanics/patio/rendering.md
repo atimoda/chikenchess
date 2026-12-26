@@ -10,6 +10,14 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAM
 - **Zoom (mudou em 26/12, v2.40.1):** a dica fica em qualquer zoom. Enquanto ele muda, as camadas já desenhadas só são esticadas; 0,14 s depois de parar (ou ao passar de 1,6 vez a escala desenhada) a dica sai por um quadro e tudo é redesenhado uma vez, nítido, no zoom novo. Antes, com zoom diferente de 100%, cada movimento redesenhava tudo. Medição local no Pátio padrão: andar com zoom de 250% caiu de 2.673 para 256 tarefas de raster; aproximar e afastar, de 10.796 para 4.197.
 - **Escopo:** todos os Pátios, local e online, todas as cenas (Templo e Vila incluídos), Modo editor e players locais, em qualquer nível de qualidade. Simulação, colisões, música e o desenho em canvas não mudam.
 
+### Cenário em WebGL — 26/12, v2.40.1
+
+- **Gatilho:** Modo de desenho em WebGL (padrão), fora do Modo editor e da tela dividida. Vale em todos os Pátios, local e online.
+- **Efeitos:** céu, montanhas, prédios, casas, árvores, ilhas, postes, fios, lousas, plataformas, chuva, neve, gaivotas e aurora são desenhados num canvas só, com a mesma aparência e na mesma ordem. Cada peça aparece em HTML até a imagem dela ficar pronta; cachoeiras, portais e a luz do farol continuam em HTML, com o que passa na frente deles.
+- **Zoom:** enquanto muda, as imagens são esticadas; ao parar, são trocadas pelas nítidas aos poucos.
+- **Retorno:** modo Clássico, Modo editor, tela dividida ou perda do WebGL mostram o HTML na hora. Colisões, gestos e música não mudam.
+- **Como funciona e como acrescentar algo:** [render-lab.md](../../codebase/render-lab.md).
+
 ### Qualidade gráfica Baixíssima — 20/11, v2.15.0
 
 - **Gatilho:** escolher Baixíssima em “Qualidade e efeitos gráficos” (Preferências ou painel Camadas do Pátio). Só à mão: o ajuste automático desce até Baixa e, com os gráficos em Baixíssima, uma janela lenta reduz o som (`lowerFor` em `lib/quality-monitor.ts`). O seletor sonoro não tem esse nível; escolher Baixíssima para o som grava Baixa.

@@ -70,7 +70,8 @@ export function rgb(css: string): RGB {
       namer ??= document.createElement("canvas").getContext("2d")!
       namer.fillStyle = "#000"; namer.fillStyle = css
       const said = namer.fillStyle as string, m = /^rgba?\((\d+), (\d+), (\d+)/.exec(said)
-      hex = m ? `#${[1, 2, 3].map(i => Number(m[i]).toString(16).padStart(2, "0")).join("")}` : said
+      const wide = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(said)
+      hex = wide ? `#${[1, 2, 3].map(i => Math.round(Math.max(0, Math.min(1, Number(wide[i]))) * 255).toString(16).padStart(2, "0")).join("")}` : m ? `#${[1, 2, 3].map(i => Number(m[i]).toString(16).padStart(2, "0")).join("")}` : said
     }
     const h = hex.length === 4 ? hex.slice(1).replace(/./g, "$&$&") : hex.slice(1), n = parseInt(h, 16)
     c = [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]
@@ -132,7 +133,6 @@ export class GlStage {
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
-    this.newAtlas()
   }
 
   begin(w: number, h: number, density: number, back: RGB | null) {
@@ -143,7 +143,11 @@ export class GlStage {
     gl.viewport(0, 0, cw, ch); gl.uniform2f(this.size, cw, ch)
     gl.clearColor(r, g, b, back ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT)
   }
-  end() { this.flush() }
+  end() {
+    this.flush()
+    // (what stopped being shown is let go)
+    if (this.films.size) for (const [img, f] of this.films) if (this.frames - f.seen > 120) { if (this.bound === f.tex) this.bind(null); this.gl.deleteTexture(f.tex); this.textureBytes -= f.bytes; this.films.delete(img) }
+  }
   /** What waits to be drawn now, for `back` to forget what came after (what was sent meanwhile stays). */
   mark() { return { calls: this.calls, count: this.count } }
   back(to: { calls: number; count: number }) { this.count = this.calls === to.calls ? to.count : 0 }
@@ -214,6 +218,37 @@ export class GlStage {
     this.bind(t); this.push(IMAGE, x, y, w, 0, 0, h, 0, 0, 0, 1, 1, WHITE, 1)
   }
 
+  /** Part of a texture (u, v, uw, vh: 0 to 1), its sides (ax, ay) and (bx, by). */
+  cut(t: WebGLTexture, x: number, y: number, ax: number, ay: number, bx: number, by: number, u: number, v: number, uw: number, vh: number, alpha = 1) {
+    this.bind(t); this.push(IMAGE, x, y, ax, ay, bx, by, 0, u, v, uw, vh, WHITE, alpha)
+  }
+  /** A canvas that is painted all the time, as it is now, with its corner at (x, y) and its sides (ax, ay) and (bx, by).
+      again false: it has not changed since the last time. */
+  film(img: HTMLCanvasElement, x: number, y: number, ax: number, ay: number, bx: number, by: number, alpha = 1, again = true) {
+    const { gl } = this
+    if (!img.width || !img.height) return
+    let f = this.films.get(img)
+    if (!f) this.films.set(img, f = { tex: gl.createTexture()!, bytes: 0, seen: 0 })
+    this.bind(f.tex)
+    if (again || !f.bytes) {
+      this.flush()
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); if (!f.bytes) this.filter(gl.LINEAR)
+      this.textureBytes += img.width * img.height * 4 - f.bytes; f.bytes = img.width * img.height * 4
+    }
+    f.seen = this.frames
+    this.push(IMAGE, x, y, ax, ay, bx, by, 0, 0, 0, 1, 1, WHITE, alpha)
+  }
+  private films = new Map<HTMLCanvasElement, { tex: WebGLTexture; bytes: number; seen: number }>()
+
+  /** An image that is shown about as big as it is. */
+  createTile(img: HTMLCanvasElement) {
+    const { gl } = this, t = gl.createTexture()!
+    this.bind(t)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); this.filter(gl.LINEAR)
+    this.textureBytes += img.width * img.height * 4
+    return t
+  }
+  deleteTile(t: WebGLTexture, w: number, h: number) { if (this.bound === t) this.bind(null); this.gl.deleteTexture(t); this.textureBytes -= w * h * 4 }
   createTexture(img: HTMLCanvasElement) {
     const { gl } = this, t = gl.createTexture()!
     this.bind(t)
@@ -252,7 +287,7 @@ export class GlStage {
     if (known) return known
     const w = img.width, h = img.height, s = this.shelf
     if (s.x + w + 2 > this.atlasSize) { s.y += s.h; s.x = s.h = 0 }
-    if (s.y + h + 2 > this.atlasSize) { this.newAtlas(); return this.place(img) }
+    if (!this.atlas || s.y + h + 2 > this.atlasSize) { this.newAtlas(); return this.place(img) }
     const p = { x: s.x, y: s.y, w, h }
     s.x += w + 2; s.h = Math.max(s.h, h + 2)
     this.bind(this.atlas)

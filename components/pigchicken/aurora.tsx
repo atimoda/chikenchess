@@ -7,12 +7,14 @@
 // Quality (lib/quality.ts): Alta paints at half size with the shimmer; Média at a third, sway only; Baixa at a
 // quarter, standing still. Curtains off the screen are hidden (watchCameraRegion).
 import { memo, useEffect, useMemo, useRef } from "react"
-import { followParallax, watchCameraRegion } from "@/lib/pigchicken/live-camera"
+import { cameraFor, depthOffset, followParallax, watchCameraRegion } from "@/lib/pigchicken/live-camera"
 import { BACKDROP_PAD_L, SUN_DEPTH } from "@/lib/pigchicken/backdrop-layers"
 import { AURORA_RAY_STEP, auroraCurtains, auroraRays, auroraSpan, type AuroraCurtain } from "@/lib/pigchicken/aurora-draw"
 import type { AuroraParams } from "@/lib/pigchicken/aurora"
 import { mix } from "@/lib/pigchicken/sky"
 import type { GraphicsLevel } from "@/lib/quality"
+import { drawsItself } from "./draw/gl/scenery"
+import { driftAt } from "./draw/gl/scenery-motion"
 import { useQuality } from "@/components/quality-preferences"
 
 const PAD_L = BACKDROP_PAD_L
@@ -53,15 +55,37 @@ function paint(canvas: HTMLCanvasElement, c: AuroraCurtain, rays: number, varian
   ctx.filter = "none"
 }
 
-function Curtain({ c, a, quality }: { c: AuroraCurtain; a: AuroraParams; quality: GraphicsLevel }) {
+function Curtain({ c, a, quality, opacity }: { c: AuroraCurtain; a: AuroraParams; opacity: number; quality: GraphicsLevel }) {
   const box = useRef<HTMLDivElement>(null), one = useRef<HTMLCanvasElement>(null), two = useRef<HTMLCanvasElement>(null)
   const look = LOOK[quality], h = c.bottom - c.top
   const gain = Math.max(1, a.amount / 100), rays = a.rays / 100
+  const painted = useRef(false)
   useEffect(() => {
+    painted.current = true
     if (one.current) paint(one.current, c, rays, 0, look.scale, look.blur, a.color, a.top, gain * (look.shimmer ? 0.8 : 1))
     if (two.current) paint(two.current, c, rays, 1, look.scale, look.blur, a.color, a.top, gain * 0.7)
   }, [c, rays, a.color, a.top, gain, look])
   useEffect(() => box.current ? watchCameraRegion(box.current, { x: -PAD_L + c.x - c.sway, y: c.top, w: c.w + c.sway * 2, h }, SUN_DEPTH) : undefined, [c, h])
+  // with the scenery in WebGL the curtain is laid there, where its own animation has it (draw/gl/scenery.ts)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const cam = cameraFor(el), clocks = new Map<Element, Animation | null>()
+    const turn = (of: HTMLElement | null, seconds: number) => {
+      let clock = of && clocks.get(of)
+      if (of && (clock === undefined || clock?.playState === "idle")) clocks.set(of, clock = of.getAnimations()[0] ?? null)
+      return clock ? driftAt(Math.max(0, Number(clock.currentTime ?? 0) - (clock.effect?.getTiming().delay ?? 0)), seconds) : null
+    }
+    return drawsItself(el, { can: () => !!one.current?.width, draw: (gl, W, H) => {
+      if (el.dataset.patioVisible === "false" || !one.current) return
+      const z = cam.zoom, o = depthOffset(SUN_DEPTH, true, cam), at = turn(el, parseFloat(el.style.getPropertyValue("--d")))
+      const x = W / 2 * (1 - z) + (c.x - PAD_L + o.x - cam.x + (at ?? 0) * c.sway) * z, y = H / 2 * (1 - z) + (c.top + o.y + cam.y) * z, lean = Math.tan((at ?? 0) * 2.5 * Math.PI / 180) * h * z
+      const again = painted.current
+      painted.current = false
+      gl.film(one.current, x - lean, y, c.w * z, 0, lean, h * z, opacity, again)
+      if (two.current) { const s = turn(two.current, parseFloat(two.current.style.getPropertyValue("--s"))); gl.film(two.current, x - lean, y, c.w * z, 0, lean, h * z, opacity * (s === null ? .5 : (s + 1) / 2), again) }
+    } })
+  }, [c, h, opacity])
   const moving = look.move && a.speed > 0, speed = a.speed / 100
   return <div ref={box} className={moving ? "px-aurora absolute" : "absolute"} style={{
     left: c.x, top: c.top, width: c.w, height: h, willChange: moving ? "transform" : undefined,
@@ -90,7 +114,7 @@ export const AuroraLayer = memo(function AuroraLayer({ worldW, aurora, opacity }
     `}</style>
     {/* faint with the rest while a Poste or Torre is being pinned to a layer (backdrop-pin.tsx) */}
     <div data-backdrop-layer="aurora" className="absolute left-0 top-0">
-      {curtains.map((c, i) => <Curtain key={i} c={c} a={aurora} quality={quality} />)}
+      {curtains.map((c, i) => <Curtain key={i} c={c} a={aurora} quality={quality} opacity={opacity} />)}
     </div>
   </div>
 })

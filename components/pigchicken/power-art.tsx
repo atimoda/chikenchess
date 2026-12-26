@@ -5,10 +5,12 @@
 // the haze), so against a sunset they read as black cut-outs. The wires are redrawn only when the camera moves and
 // only when their poles stand in different depths; otherwise their layer just slides with the camera.
 import { memo, useEffect, useMemo, useRef } from "react"
-import { POWER_MODELS, fixedDepth, powerSpans, spanFloor, spanPath, type PowerParams, type Span } from "@/lib/pigchicken/power-lines"
+import { POWER_MODELS, fixedDepth, powerSpans, spanCurve, spanFloor, spanPath, type PowerParams, type Span } from "@/lib/pigchicken/power-lines"
 import { ARM_HALF, TOWER_LATTICES, halfAt, towerBars, type TowerLattice } from "@/lib/pigchicken/power-towers"
-import { cameraRestY, followDepth, onCameraMove } from "@/lib/pigchicken/live-camera"
+import { cameraFor, cameraRestY, depthOffset, followDepth, onCameraMove } from "@/lib/pigchicken/live-camera"
 import type { LayoutElement } from "@/lib/pigchicken/layout"
+import { rgb, type RGB } from "./draw/gl/batch"
+import { drawsItself } from "./draw/gl/scenery"
 import { PoleLampArt } from "./street-lamp-art"
 
 // the silhouette colour at a depth (CSS variables set by the backdrop from the Pátio's sky)
@@ -132,8 +134,31 @@ export const PowerLines = memo(function PowerLines({ elements, layer, poles }: {
     powerSpans(elements).filter(s => layers.get(from(s)) === layer && (!poles || poles.has(from(s)))).forEach(s => { const k = `${s.group}:${s.a.d === s.b.d && !s.a.pin === !s.b.pin ? `${s.a.d}${s.a.pin ? "p" : ""}` : "mix"}`; const l = by.get(k); if (l) l.push(s); else by.set(k, [s]) })
     return [...by.entries()]
   }, [elements, layer, poles])
+  const ref = useRef<SVGSVGElement>(null)
+  // wires that bend as the camera goes: with the scenery in WebGL they are drawn there (draw/gl/scenery.ts)
+  useEffect(() => {
+    const svg = ref.current
+    if (!svg || groups.every(([, spans]) => fixedDepth(spans))) return
+    const cam = cameraFor(svg)
+    let inks: RGB[] = [], seen = -Infinity
+    return drawsItself(svg, { can: () => true, draw: (gl, W, H) => {
+      const z = cam.zoom, t = performance.now(), rest = cameraRestY(), paths = svg.querySelectorAll("path")
+      // (the hour changes their colour little by little)
+      if (t - seen > 500) { seen = t; inks = Array.from(paths, p => rgb(getComputedStyle(p).stroke)) }
+      let i = 0
+      const X = (x: number) => W / 2 * (1 - z) + (x - cam.x) * z, Y = (y: number) => H / 2 * (1 - z) + (y + cam.y) * z
+      for (const [, spans] of groups) {
+        const fixed = fixedDepth(spans), slide = depthOffset(spans[0].a.d, !!spans[0].a.pin, cam)
+        for (const s of spans) {
+          const ink = inks[i++], { a, c, b } = fixed ? spanCurve(s, 0, 0) : spanCurve(s, cam.x, cam.y, rest), dx = fixed ? slide.x : 0, dy = fixed ? slide.y : 0
+          if (!ink || Math.max(X(a.x + dx), X(b.x + dx)) < -20 || Math.min(X(a.x + dx), X(b.x + dx)) > W + 20) continue
+          gl.stroke(X(a.x + dx), Y(a.y + dy), X(c.x + dx), Y(c.y + dy), X(b.x + dx), Y(b.y + dy), s.wire * (1 - s.depth * 0.6) * z, ink)
+        }
+      }
+    } })
+  }, [groups])
   if (!groups.length) return null
-  return <svg aria-hidden="true" data-power-lines className="absolute left-0 top-0 overflow-visible" width={1} height={1}>
+  return <svg ref={ref} aria-hidden="true" data-power-lines className="absolute left-0 top-0 overflow-visible" width={1} height={1}>
     {groups.map(([k, spans]) => <WireGroup key={k} spans={spans} />)}
   </svg>
 })

@@ -6,6 +6,8 @@
 import { graphicsQuality, isLowGraphics } from "@/lib/quality"
 import { useEffect, useRef } from "react"
 import { cameraFor } from "@/lib/pigchicken/live-camera"
+import { rgb } from "./draw/gl/batch"
+import { drawsItself, taken } from "./draw/gl/scenery"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 import { flakeCount, type SnowfallParams } from "@/lib/pigchicken/snowfall"
 
@@ -26,6 +28,11 @@ export function Snowfall({ snow, color = "#ffffff" }: { snow: SnowfallParams; co
     const liveCamera = cameraFor(box)
     let raf = 0, last = performance.now(), camX = liveCamera.x
     const make = (W: number, H: number, anywhere: boolean): Flake => ({ x: Math.random() * W, y: anywhere ? Math.random() * H : -8, z: 0.3 + Math.random() * 0.7, ph: Math.random() * 6.28 })
+    // with the scenery in WebGL the flakes are drawn there, behind the same things (draw/gl/scenery.ts)
+    const stop = drawsItself(box, { can: () => c.width > 1, draw: gl => {
+      const p = params.current, size = 2.2 * (p.size / 100), ink = rgb(tint.current)
+      for (const f of flakes) { const r = Math.max(0.4, size * f.z); gl.ellipse(f.x - 8, f.y, r, r, ink, (p.opacity / 100) * (0.45 + f.z * 0.55)) }
+    } })
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame)
       const dt = Math.min(0.05, (t - last) / 1000)
@@ -39,7 +46,8 @@ export function Snowfall({ snow, color = "#ffffff" }: { snow: SnowfallParams; co
       if (flakes.length > n) flakes.length = n
       const fall = 60 * (p.speed / 100), wind = 70 * (p.wind / 100), size = 2.2 * (p.size / 100), pan = liveCamera.x - camX
       camX = liveCamera.x
-      ctx.clearRect(0, 0, W, H)
+      const elsewhere = taken(box)
+      if (!elsewhere) ctx.clearRect(0, 0, W, H)
       ctx.fillStyle = tint.current
       for (const f of flakes) {
         if (!still) {
@@ -48,12 +56,13 @@ export function Snowfall({ snow, color = "#ffffff" }: { snow: SnowfallParams; co
         }
         if (f.y > H + 8) { Object.assign(f, make(W, H, false)) }
         f.x = ((f.x % (W + 16)) + W + 16) % (W + 16)
+        if (elsewhere) continue
         ctx.globalAlpha = (p.opacity / 100) * (0.45 + f.z * 0.55)
         ctx.beginPath(); ctx.arc(f.x - 8, f.y, Math.max(0.4, size * f.z), 0, 6.283); ctx.fill()
       }
     }
     raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
+    return () => { cancelAnimationFrame(raf); stop() }
   }, [])
   return <div ref={boxRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0" style={{ transformOrigin: "0 0" }}>
     <canvas ref={canvasRef} className="block h-full w-full" />

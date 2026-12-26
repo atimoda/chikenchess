@@ -5,6 +5,7 @@
 // ready yet is shown by the SVG itself, which looks the same.
 import { mul, ONE, transformOf, type Mat } from "@/lib/svg-matrix"
 import { rgb, type GlStage, type Region } from "./batch"
+import { defsOf, fileOf } from "./page-image"
 
 // ---------- the pieces painted once ----------
 type Box = { x: number; y: number; w: number; h: number }
@@ -20,27 +21,6 @@ let clock = 0
 // px of the canvas per px of the stage, now
 let sharp = 1
 
-const files = new Map<string, Promise<string>>()
-// a picture inside a piece (an item's) goes along with it: an image has no way to ask for another file
-function fileOf(href: string) {
-  let f = files.get(href)
-  if (!f) {
-    f = fetch(href).then(r => r.blob()).then(b => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = no; r.readAsDataURL(b) }))
-    files.set(href, f)
-  }
-  return f
-}
-// the gradients, clips and patterns a piece names, wherever in the page they are
-function defsOf(markup: string, had = new Set<string>()): string {
-  let out = ""
-  for (const [, id] of markup.matchAll(/(?:url\(["']?#|href="#)([\w-]+)/g)) {
-    if (had.has(id) || markup.includes(`id="${id}"`)) continue
-    had.add(id)
-    const def = document.getElementById(id)?.outerHTML
-    if (def) out += def + defsOf(def, had)
-  }
-  return out
-}
 // what waits to be painted. A new scene asks for hundreds of pieces at once, and each image costs the browser a document:
 // they go together, some on each sheet, one sheet at a time; the SVGs show meanwhile
 const wishes: Art[] = []
