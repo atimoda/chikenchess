@@ -415,6 +415,9 @@ export type FrameInput = {
   meleeLive?: { a: number; r: number } | null
   // Golpe a cada flick: the drag goes on (or a piece of it waits), so the wing stays where the last blow ended
   meleeOut?: boolean
+  // Golpe still down: 'press' (a key, a gamepad button: one blow a press) or 'draw' (the right button or a finger
+  // drawing blows). Atirar pressed meanwhile on an item that shoots goes first (fireFirst)
+  meleeHeld?: 'press' | 'draw' | null
   reload: boolean; pick: number; slot: number // pick: +1 / -1 cycles; slot: 1-based exact slot (keys, bar, wheel), 0 none
   groupPick?: ItemGroup | null // Próximo instrumento / arma / utilitário: the next item of that group
   // Próxima variação pressed: the held item's next variation (an instrument's next scale, round to the first; a
@@ -516,6 +519,9 @@ export function createCombat() {
   let fireHeldItem: Owned | null = null
   // the item whose firing a Golpe interrupted while Atirar was held: it shoots again when the blow ends
   let fireResume: Owned | null = null
+  // Atirar was pressed with Golpe held: the blow was cut and none comes out until the shot is over (redo: the pressed
+  // blow it cut before the hit, which comes again if Golpe is still down)
+  let fireFirst: { redo: boolean } | null = null
   let peck: Peck | null = null, peckPrep = 0, peckCool = 0
   let aimAngle = 0
   // the throw goes where the aim points, all the way round (not slowed by a heavy item's turn rate)
@@ -2366,7 +2372,7 @@ export function createCombat() {
   type Loadout = {
     peck: Peck | null; peckPrep: number; peckCool: number
     inv: Owned[]; cur: number; cooldown: number; burstLeft: number; reloadT: number; bloom: number; meleeCool: number; kick: number
-    throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; aimAngle: number; pumpT: number; swing: Swing | null; lastStrong: boolean; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
+    throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; fireFirst: { redo: boolean } | null; aimAngle: number; pumpT: number; swing: Swing | null; lastStrong: boolean; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
     beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId; rise?: { t: number; time: number } } | null; beamHeld: Held | null; beamMidi: number; beamCell: string; arpStep: number; arpIdle: number; arpNext: number; phraseBase: number
     glissLast: number; glissSteps: number; hover: Pickup | null; hoverOwned: Pickup | null; lastBody: Body | null; consumption: Consumption; effects: Effect[]; cages: Owned[]; cageDeny: number; cageArm: number | null; fireDeny: number
     trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; stance: Stance | null; seatJump: number; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
@@ -2422,11 +2428,11 @@ export function createCombat() {
   // the walls of the world and the top of the sky the camera shows (the Parquinho keeps it up to date)
   let soulAir: SoulAir | null = null
   const save = (): Loadout => ({
-    peck, peckPrep, peckCool, inv: inv.slice(), cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT,
+    peck, peckPrep, peckCool, inv: inv.slice(), cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, fireFirst, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT,
     beam, beamHeld, beamMidi, beamCell, arpStep, arpIdle, arpNext, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint,
   })
   const blank = (): Loadout => ({
-    peck: null, peckPrep: 0, peckCool: 0, inv: [], cur: 0, cooldown: 0, burstLeft: 0, reloadT: 0, bloom: 0, meleeCool: 0, kick: 0, throwT: 0, throwAngle: 0, throwItem: null, throwVoid: false, chargeT: 0, prevFire: false, fireHeldItem: null, fireResume: null, aimAngle: 0, pumpT: 0, swing: null, lastStrong: false, swingCombo: 0, swingGap: Infinity, heavyItem: null, heavyT: 0,
+    peck: null, peckPrep: 0, peckCool: 0, inv: [], cur: 0, cooldown: 0, burstLeft: 0, reloadT: 0, bloom: 0, meleeCool: 0, kick: 0, throwT: 0, throwAngle: 0, throwItem: null, throwVoid: false, chargeT: 0, prevFire: false, fireHeldItem: null, fireResume: null, fireFirst: null, aimAngle: 0, pumpT: 0, swing: null, lastStrong: false, swingCombo: 0, swingGap: Infinity, heavyItem: null, heavyT: 0,
     beam: null, beamHeld: null, beamMidi: 0, beamCell: '', arpStep: 0, arpIdle: 0, arpNext: NaN, phraseBase: 0, glissLast: 0, glissSteps: 0, hover: null, hoverOwned: null, lastBody: null, consumption: null, effects: [], cages: [], cageDeny: 0, cageArm: null, fireDeny: 0, trem: newTremolo(), tremBend: 0, tremReach: null, aimReach: 1, aimKind: 'none', stance: 'idle', seatJump: 0, harp: newHarp(), stringAims: null, kit: newKit(), seated: null, aimPoint: null,
   })
   function useLoadout(id: string) {
@@ -2434,7 +2440,7 @@ export function createCombat() {
     loadouts.set(active, save())
     const l = loadouts.get(id) ?? blank()
     inv.splice(0, inv.length, ...l.inv)
-    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, beamCell, arpStep, arpIdle, arpNext, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint } = l)
+    ;({ peck, peckPrep, peckCool, cur, cooldown, burstLeft, reloadT, bloom, meleeCool, kick, throwT, throwAngle, throwItem, throwVoid, chargeT, prevFire, fireHeldItem, fireResume, fireFirst, aimAngle, pumpT, swing, lastStrong, swingCombo, swingGap, heavyItem, heavyT, beam, beamHeld, beamMidi, beamCell, arpStep, arpIdle, arpNext, phraseBase, glissLast, glissSteps, hover, hoverOwned, lastBody, consumption, effects, cages, cageDeny, cageArm, fireDeny, trem, tremBend, tremReach, aimReach, aimKind, stance, seatJump, harp, stringAims, kit, seated, aimPoint } = l)
     active = id
   }
 
@@ -5386,6 +5392,8 @@ export function createCombat() {
     get liveSweep() { return swing?.live?.held ? { level: swing.live.level, glow: swing.glow ?? null, gain: !swing.wing && def().conducts ? BATON_AIR : 1 } : null },
     // a flick's blow can start now (Golpe a cada flick): no drawn move still going and no Intervalo holding the next
     get drawnReady() { return meleeCool <= 0 && canSwing(!held()) && !(swing?.path && swing.t < pathEnd(swing.path)) },
+    // Atirar goes before the Golpe being held (what is drawn meanwhile is no blow)
+    get fireFirst() { return !!fireFirst },
     // how far a Golpe desenhado reaches now (the held item's, or the empty hand's): the wing plus the item
     drawnReach(scale: number) {
       const h = held(), d = h ? items[h.item] : bareDef()
@@ -6143,6 +6151,21 @@ export function createCombat() {
       cooldown = Math.max(0, cooldown - dt); meleeCool = Math.max(0, meleeCool - dt)
       kick = Math.max(0, kick - dt * 60)
       bloom = Math.max(0, bloom - d.spreadRecover * dt)
+      // Atirar pressed with Golpe held, on an item that shoots: the blow stops right there and the shot goes. The blows
+      // wait until Atirar is let go and what it fired is out (a charge, a shot on release, a whole burst); letting
+      // Golpe go ends the wait too
+      const shoots = !!held() && !d.consumable && !d.meleeOnly && d.mag !== 0
+      if (fireFirst && (!shoots || !input.meleeHeld || (!input.fire && !prevFire && burstLeft <= 0))) {
+        if (fireFirst.redo && shoots && input.meleeHeld === 'press') input = { ...input, melee: true }
+        fireFirst = null
+      }
+      if (!fireFirst && shoots && input.meleeHeld && input.firePressed && !input.cancelFire && (body.state !== 'slide' || d.slideFire)) {
+        fireFirst = { redo: input.meleeHeld === 'press' && (input.melee || (!!swing && !swing.path && !swing.hit)) }
+        // (online, the blade that followed the pointer says where it stopped)
+        if (swing?.live?.held) liveAdvance(swing, null, dt, origin)
+        swing = null; fireResume = null
+      }
+      if (fireFirst) input = { ...input, melee: false, meleePath: null, meleeLive: null, meleeOut: false }
       if (swing) {
         const t0 = swing.t
         swing.t += dt

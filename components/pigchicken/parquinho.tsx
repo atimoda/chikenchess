@@ -632,7 +632,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // where it landed and nothing fires or walks; lifted without dragging, it is the tap it always was (a shot or a
     // peck there, and the walk)
     let ring: { x: number; y: number; r: number } | null = null
-    let screenDraw: { id: number; x: number; y: number; x0: number; y0: number; moved: boolean; up: boolean } | null = null
+    let screenDraw: { id: number; x: number; y: number; x0: number; y0: number; moved: boolean; up: boolean; spent?: boolean } | null = null
     const DRAW_PX = 10
     const isMeleeTouch = () => {
       if (!combat.held) return true
@@ -680,7 +680,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // angle around her while it is held, and the blow comes out when it is let go (up: where). A click that drew
     // nothing is a blow of the combo there, and with the item's point-and-click (pc) it starts walking her on mouse
     // up / release when the released point is out of the blow's reach
-    let rDown: { pc: boolean; at: { x: number; y: number } } | null = null
+    let rDown: { pc: boolean; at: { x: number; y: number }; spent?: boolean } | null = null
     let rUp: { x: number; y: number } | null = null
     // empty-hand left-button point-and-click held: keeps walking toward the mouse while the peck is held
     let lWalk = false
@@ -1793,7 +1793,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // the Punch's turns from where she aims); let go, the drawing becomes the blow's move. A click that drew less
       // than DRAWN_MIN_SWEEP is a blow of the combo right away, aimed at the clicked point; with the item's
       // point-and-click it also walks her toward that point when it is out of the blow's reach (the blow does not wait)
-      let meleePath: SwingPath | null = null, heavyPath: SwingPath | null = null, clickStrike = false
+      let meleePath: SwingPath | null = null, heavyPath: SwingPath | null = null, clickStrike = false, meleeHeld: 'press' | 'draw' | null = null
       let heavyLive: { a: number; r: number } | null = null, heavyOut = false
       const strongMode = d.heavyDrawnMode
       const chargeFraction = combat.heavyCharge
@@ -1822,7 +1822,17 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const around = (p: { x: number; y: number }) => { const m = toStage(p); return Math.atan2(m.y - origin.y, m.x - origin.x) }
         // where a finger on the screen draws a blow instead of aiming: around her shoulder (client px)
         ring = { x: (origin.x - stageWidth() / 2) * zoom + stageWidth() / 2, y: (origin.y - stageHeight() / 2) * zoom + stageHeight() / 2, r: combat.drawnReach(st.scale) * 1.5 * zoom }
+        // Atirar goes first (combat's fireFirst): what was drawn is dropped, and with the button or the finger still
+        // down the drawing starts over from where it is. Let go meanwhile, nothing comes out
+        if (combat.fireFirst) {
+          drawing = []; flicks.clear()
+          if (rDown) { rDown = rUp ? null : { ...rDown, at: mouse ?? rDown.at, spent: true }; rUp = null }
+          if (screenDraw?.moved) screenDraw = screenDraw.up ? null : { ...screenDraw, x0: screenDraw.x, y0: screenDraw.y, spent: true }
+          const p = punchDraw.current
+          if (p) punchDraw.current = p.up ? null : { ...p, base: p.turn ?? 0, spent: true }
+        }
         const pd = punchDraw.current, sd = screenDraw
+        meleeHeld = rDown && !rUp || sd?.moved && !sd.up || pd && !pd.up ? 'draw' : act.melee ? 'press' : null
         if (!drawing.length) { liveOn = false; flicks.start() }
         const record = (p: { x: number; y: number }) => {
           const m = toStage(p)
@@ -1840,7 +1850,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         else if (pd && pd.turn !== null) {
           if (!drawing.length) { punchFrom = aim.angle; punchRot = punchFrom - Math.atan2(pd.dy, pd.dx); drawGrow = true }
           const c = Math.cos(punchRot), s = Math.sin(punchRot)
-          drawing.push({ t: now / 1000, a: punchFrom + pd.turn, x: pd.dx * c - pd.dy * s, y: pd.dx * s + pd.dy * c })
+          drawing.push({ t: now / 1000, a: punchFrom + pd.turn - (pd.base ?? 0), x: pd.dx * c - pd.dy * s, y: pd.dx * s + pd.dy * c })
         }
         const blocked = p1Seated || wh.open || st.held
         const playStrong = (samples: typeof drawing, time?: DrawnTime) => {
@@ -1889,7 +1899,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           engine.walkTo({ x: screenFinger.x, y: screenFinger.y })
         }
         if (rDown && rUp) {
-          const press = rDown, up = rUp, gave = (live && liveOn) || (flick && flicks.gave), path = blocked ? null : finishDrawing()
+          const press = rDown, up = rUp, gave = !!rDown.spent || (live && liveOn) || (flick && flicks.gave), path = blocked ? null : finishDrawing()
           rDown = null; rUp = null; drawing = []
           if (path) meleePath = path
           // (a live drawing that already gave blows is not a click when it is let go)
@@ -1905,7 +1915,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           // (a drag too short to be a move is a blow of the combo, like a tap)
           if (sd?.up) screenDraw = null; else punchDraw.current = null
           meleePath = blocked ? null : finishDrawing()
-          clickStrike = !blocked && !meleePath && !(live && liveOn) && !(flick && flicks.gave)
+          clickStrike = !blocked && !meleePath && !sd?.spent && !pd?.spent && !(live && liveOn) && !(flick && flicks.gave)
           drawing = []
         } else if (!rDown && !pd && !sd?.moved) drawing = []
         else if (live && !blocked && drawing.length > 1) {
@@ -1949,7 +1959,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const input = {
         deselect: act.deselectItem && !prev.deselectItem,
         cancelFire: cancelPecks || wh.open || fireBlock || document.hidden || st.held || st.state.startsWith('portal'),
-        fire, firePressed: fire && !prev.fire, melee: melee && !prev.melee, meleePath, meleeLive, meleeOut, heavyPath, heavyLive, heavyOut, heavyDrawn: strongGave,
+        fire, firePressed: fire && !prev.fire, melee: melee && !prev.melee, meleePath, meleeLive, meleeOut, meleeHeld: wh.open ? null : meleeHeld, heavyPath, heavyLive, heavyOut, heavyDrawn: strongGave,
         throwHeld: throwDown && !wh.open, throwReleased: !throwDown && !!prev.throw && !wh.open,
         reload: (() => {
           const menuReload = padButtons.has("Pad:b9")
@@ -2339,7 +2349,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const xin = {
           deselect: xa.deselectItem && !xp.deselectItem,
           cancelFire: cancelPecks || document.hidden || xs.held || xs.state.startsWith('portal'),
-          fire: xa.fire, firePressed: xa.fire && !xp.fire, melee: xa.melee && !xp.melee,
+          fire: xa.fire, firePressed: xa.fire && !xp.fire, melee: xa.melee && !xp.melee, meleeHeld: xa.melee ? 'press' as const : null,
           throwHeld: xa.throw && eng.canThrow(), throwReleased: !xa.throw && !!xp.throw && eng.canThrow(), reload: xa.reload && !xp.reload, pick: xpick, slot: botSlot, grab: xa.grab && !xp.grab, grabReleased: !xa.grab && !!xp.grab, grabRun: eng.grabIsRun(), runPressed: xa.run && !xp.run && eng.runStores(),
           grabKeep: !!combat.seated && grabIsSeatBind(controls, devs, drumKeys, padButtonValues(devs), seatTokens(seatBindsOf(combat.seated.kind), controls, devs, drumKit())),
           fireDepth: fireDepth(controls, devs, padButtonValues(devs)), moves: movesOf(xa),
@@ -3663,7 +3673,8 @@ function TouchWheelButton({ engine, jogRef, translucent }: { engine: ChickenEngi
 // Lifted inside the button: a tap, a blow of the combo. Dragged out of the button: the Golpe desenhado, starting where
 // she aims, each turn of the finger around the button's middle turning the move around her as much (back near the
 // middle, it holds); it comes out when the finger lifts, wherever it is.
-type PunchDrawing = { turn: number | null; up: boolean; dx: number; dy: number }
+// base: the turn its drawing counts from; spent: it was held while Atirar went first (a drag too short is no tap then)
+type PunchDrawing = { turn: number | null; up: boolean; dx: number; dy: number; base?: number; spent?: boolean }
 type PunchDraw = React.MutableRefObject<PunchDrawing | null>
 function TouchPunchButton({ engine, drawRef, translucent }: { engine: ChickenEngine; drawRef: PunchDraw; translucent: boolean }) {
   const t = useT()
@@ -3683,13 +3694,13 @@ function TouchPunchButton({ engine, drawRef, translucent }: { engine: ChickenEng
     const a = Math.atan2(dy, dx)
     if (p.last !== null) p.turn += Math.atan2(Math.sin(a - p.last), Math.cos(a - p.last))
     p.last = a
-    drawRef.current = { turn: p.turn, up: false, dx, dy }
+    drawRef.current = { ...drawRef.current, turn: p.turn, up: false, dx, dy }
   }
   const lift = (e: ReactPointerEvent) => {
     const p = press.current
     if (!p || p.pid !== e.pointerId) return
     press.current = null; setDown(false)
-    if (p.out) { drawRef.current = { turn: null, up: true, dx: 0, dy: 0 }; return }
+    if (p.out) { drawRef.current = { ...drawRef.current, turn: null, up: true, dx: 0, dy: 0 }; return }
     if (e.type !== "pointerup") return
     const t = ++turn.current
     // held for two frames: the combat needs one with the button down before the one that lets go

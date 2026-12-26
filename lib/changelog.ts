@@ -87,6 +87,9 @@ const RECENT = [
         'Quem pode editar o Pátio vê três atalhos à direita do lápis: Zonas, Configurações do Pátio e Config de Itens (armas, golpes e instrumentos). Com o painel do Modo editor aberto, cada um abre a aba dele ali; com o painel fechado, abre num popup. Apertar de novo fecha.',
         'Zonas ganhou um popup próprio, com o nível da camada e os cartões de Música para arrastar até o Pátio.',
       ] },
+      { title: 'Pátio · Golpe', items: [
+        'Com o golpe segurado no clique direito, apertar Atirar interrompe o golpe na hora e o tiro sai. Quando o tiro termina e você solta Atirar, o golpe volta se o clique direito continua segurado. Vale para armas e instrumentos, e também no toque, no teclado e no gamepad.',
+      ] },
     ],
   },
 ]
