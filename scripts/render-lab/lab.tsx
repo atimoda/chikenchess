@@ -8,7 +8,8 @@ import { Stage, type Limit, type Sample, type Tech } from "./stage"
 import { Street } from "./street"
 
 type Row = { scene: SceneId; load: number; at: Partial<Record<Tech, Sample>>; limit: Partial<Record<Tech, Limit>> }
-const TECHS: { id: Tech; name: string }[] = [{ id: "today", name: "Como é hoje" }, { id: "webgl", name: "WebGL" }]
+const TECHS: { id: Tech; name: string; short: string }[] = [{ id: "today", name: "Como é hoje", short: "hoje" }, { id: "tuned", name: "Hoje, ajustado", short: "ajustado" }, { id: "webgl", name: "WebGL", short: "WebGL" }]
+const techsOf = (id: SceneId) => TECHS.filter(t => t.id !== "tuned" || sceneDef(id).tuned)
 const n1 = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 const limitText = (l?: Limit) => l ? l.load ? `${l.more ? "mais de " : ""}${l.load.toLocaleString("pt-BR")}` : "não segura 60" : ""
 
@@ -20,7 +21,7 @@ function report(rows: Row[], stage: Stage) {
   const side = (s?: Sample) => s ? `${n1(s.fps)} fps, 5% piores ${n1(s.slow)} ms, cálculo ${n1(s.sim)} ms, desenho ${n1(s.draw)} ms` : "não medido"
   return ["Laboratório de desenho", ...machine(stage), "", ...rows.flatMap(r => {
     const d = sceneDef(r.scene)
-    return [`${d.name}${d.load ? ` (${r.load} ${d.load.unit})` : ""}`, ...TECHS.map(t => `  ${t.name}: ${side(r.at[t.id])}${r.limit[t.id] ? `; limite a 60 fps: ${limitText(r.limit[t.id])}` : ""}`)]
+    return [`${d.name}${d.load ? ` (${r.load} ${d.load.unit})` : ""}`, ...techsOf(r.scene).map(t => `  ${t.name}: ${side(r.at[t.id])}${r.limit[t.id] ? `; limite a 60 fps: ${limitText(r.limit[t.id])}` : ""}`)]
   }), `Imagens do WebGL: ${Math.round((stage.gl?.textureBytes ?? 0) / 1e6)} MB`].join("\n")
 }
 
@@ -45,23 +46,23 @@ function Lab() {
     return () => { clearInterval(id); clearTimeout(t); window.removeEventListener("resize", onSize); document.removeEventListener("visibilitychange", onHide); s.stop() }
   }, [])
 
-  const go = (to: SceneId, t: Tech, n = sceneDef(to).load?.start ?? 0) => { setScene(to); setTech(t); setLoad(n); return stage.current!.show(to, t, n) }
+  const go = (to: SceneId, as: Tech, n = sceneDef(to).load?.start ?? 0) => { const t = as === "tuned" && !sceneDef(to).tuned ? "today" : as; setScene(to); setTech(t); setLoad(n); return stage.current!.show(to, t, n) }
   async function measure(list: SceneId[]) {
     const s = stage.current!, out: Row[] = [], from = { scene, tech, load }, stop = () => halt.current
     halt.current = false; setRows(null)
     let first = true
     for (const id of list) {
-      const d = sceneDef(id), n = list.length === 1 && d.load ? load : d.load?.start ?? 0, row: Row = { scene: id, load: n, at: {}, limit: {} }, got: Record<Tech, Sample[]> = { today: [], webgl: [] }
+      const d = sceneDef(id), n = list.length === 1 && d.load ? load : d.load?.start ?? 0, row: Row = { scene: id, load: n, at: {}, limit: {} }, got: Record<Tech, Sample[]> = { today: [], tuned: [], webgl: [] }, techs = techsOf(id)
       const where = `${d.name} (${out.length + 1} de ${list.length})`
-      // one, the other, the other, the one: what the machine heats up along the way falls on both
-      for (const t of ["today", "webgl", "webgl", "today"] as const) {
+      // there and back: what the machine heats up along the way falls on both
+      for (const { id: t } of [...techs, ...[...techs].reverse()]) {
         if (stop()) break
         setRunning(where); await go(id, t, n)
         const r = await s.sample(1.8, first ? 2 : 0.8); first = false
         if (r) got[t].push(r)
       }
       for (const t of TECHS) if (got[t.id].length) { const m = (k: keyof Sample) => got[t.id].reduce((a, r) => a + r[k], 0) / got[t.id].length; row.at[t.id] = { fps: m("fps"), slow: m("slow"), sim: m("sim"), draw: m("draw") } }
-      if (d.load) for (const t of TECHS) {
+      if (d.load) for (const t of techs) {
         if (stop()) break
         await go(id, t.id, d.load.min)
         row.limit[t.id] = await s.limit(d.load.min * 2, d.load.top, k => { setLoad(k); setRunning(`${where}: limite, ${k} ${d.load!.unit}`) }, stop) ?? undefined
@@ -84,7 +85,7 @@ function Lab() {
     <div className={css.panel}>
       <select aria-label="Cena" value={scene} disabled={!!running} onChange={e => void go(e.target.value as SceneId, tech)}>{SCENES.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
       <p>{running || note || def.note}</p>
-      <div className={css.row}>{TECHS.map(t => <button key={t.id} aria-pressed={tech === t.id} disabled={!!running} onClick={() => void go(scene, t.id, load)}>{t.name}</button>)}</div>
+      <div className={css.row}>{techsOf(scene).map(t => <button key={t.id} aria-pressed={tech === t.id} disabled={!!running} onClick={() => void go(scene, t.id, load)}>{t.name}</button>)}</div>
       {def.load && <label className={css.load}><span>{load.toLocaleString("pt-BR")} {def.load.unit}</span>
         <input type="range" min={def.load.min} max={def.load.max} value={Math.min(load, def.load.max)} disabled={!!running} onChange={e => { const n = Number(e.target.value); setLoad(n); stage.current!.setLoad(n) }} /></label>}
       <div className={css.live}><b>{live ? Math.round(live.fps) : "–"}</b><span>quadros/s</span>{live && <><span>cálculo {n1(live.sim)} ms</span><span>desenho {n1(live.draw)} ms</span></>}</div>
@@ -98,7 +99,7 @@ function Lab() {
       <h1>Resultado neste aparelho</h1>
       <p>Limite é a maior carga que ainda segura 60 quadros por segundo. Desenho é o tempo do processador por quadro; em 60 quadros cabem 16,7 ms ao todo.</p>
       <div className={css.scroll}><table>
-        <thead><tr><th>Cena</th><th>Quadros/s hoje</th><th>Quadros/s WebGL</th><th>Desenho hoje</th><th>Desenho WebGL</th><th>Limite hoje</th><th>Limite WebGL</th></tr></thead>
+        <thead><tr><th>Cena</th>{["Quadros/s", "Desenho", "Limite"].map(k => TECHS.map(t => <th key={k + t.id}>{k} {t.short}</th>))}</tr></thead>
         <tbody>{rows.map(r => { const d = sceneDef(r.scene); return <tr key={r.scene}>
           <td>{d.name}{d.load && <small>{r.load} {d.load.unit}</small>}</td>
           {TECHS.map(t => <td key={t.id}>{r.at[t.id] ? Math.round(r.at[t.id]!.fps) : "–"}</td>)}

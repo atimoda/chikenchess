@@ -7,7 +7,8 @@ import { glAlien, glFloor, glFlying, glZombie, type Place } from "./gl-draw"
 import { FLOOR, Sim, rainSpeed, sceneDef, type SceneId } from "./scenes"
 import { glStreet, moveStreet, streetSlabs, type Slab } from "./street"
 
-export type Tech = "today" | "webgl"
+/** tuned: today's technology without the two wastes found in it (the flash's filter; the street painted again as the zoom moves). */
+export type Tech = "today" | "tuned" | "webgl"
 /** fps: frames a second; slow: the slowest 5% of the frames (ms); sim, draw: ms of script a frame, working out and drawing. */
 export type Sample = { fps: number; slow: number; sim: number; draw: number }
 export type Limit = { load: number; more: boolean }
@@ -83,7 +84,7 @@ export class Stage {
     for (let i = 0; i < seconds * 60; i++) this.sim.step(1 / 60)
     this.draw()
   }
-  draw() { if (this.tech === "today") this.drawToday(); else if (this.gl) this.drawGl(this.gl) }
+  draw() { if (this.tech !== "webgl") this.drawToday(this.tech === "tuned"); else if (this.gl) this.drawGl(this.gl) }
 
   private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame)
@@ -105,9 +106,9 @@ export class Stage {
   private place(): Place { const { cam, W, H } = this.sim, z = cam.zoom; return { x: W / 2 * (1 - z) - cam.x * z, y: H / 2 * (1 - z) + H * FLOOR * z, z } }
 
   /** As the game does it: HTML and SVG behind, the figures on one canvas, each plane of the rain on its own. */
-  private drawToday() {
+  private drawToday(tuned: boolean) {
     const { sim } = this, { W, H } = sim
-    if (!this.street.hidden) moveStreet(sim.cam.x, H, sim.cam.zoom)
+    if (!this.street.hidden) moveStreet(sim.cam.x, H, sim.cam.zoom, tuned)
     if (sim.rain) this.rains.forEach((c, plane) => {
       const px = plane < 3 ? 0.6 : 1, ctx = fit(c, W, H, px), { size, vx, vy } = rainSpeed(plane)
       drawDrops(ctx, "water", sim.drops[plane], sim.drops[plane].length, size, 1, vx, vy)
@@ -118,7 +119,7 @@ export class Stage {
     ctx.setTransform(d * at.z, 0, 0, d * at.z, at.x * d, at.y * d)
     for (const a of sim.aliens) drawAlien(ctx, a, a.x)
     for (const fx of sim.effects) { drawStains(ctx, fx, 0, all); drawRemains(ctx, fx, 0, all) }
-    for (const f of sim.fighters) drawZombie(ctx, f.t, f.t.x)
+    for (const f of sim.fighters) drawZombie(ctx, f.t, f.t.x, tuned)
     for (const fx of sim.effects) { drawSpray(ctx, fx, 0, all); drawFeathers(ctx, fx, 0, all) }
   }
 

@@ -48,10 +48,11 @@ export function humanPieces(id: string, v: HumanSpec, face: HumanFace): HumanPie
   return list
 }
 
-type Stamp = { canvas: HTMLCanvasElement | null }
+type Stamp = { canvas: HTMLCanvasElement | null; lit?: HTMLCanvasElement }
 const stamps = lru<Stamp>(160)
+const stampKey = (p: Extract<HumanPiece, { kind: "art" }>) => `${p.unit}|${p.box.join(" ")}|${p.inner}`
 export function humanStamp(p: Extract<HumanPiece, { kind: "art" }>): HTMLCanvasElement | null {
-  const key = `${p.unit}|${p.box.join(" ")}|${p.inner}`
+  const key = stampKey(p)
   let s = stamps.get(key)
   if (!s) {
     const made: Stamp = { canvas: null }
@@ -70,6 +71,31 @@ export function humanStamp(p: Extract<HumanPiece, { kind: "art" }>): HTMLCanvasE
   return s.canvas
 }
 
+// the flash of a blow without ctx.filter, which makes the browser paint a layer of its own for every piece: the images
+// are brightened once, and each colour is a sum
+const LIT = 2.2
+function litStamp(p: Extract<HumanPiece, { kind: "art" }>): HTMLCanvasElement | null {
+  const plain = humanStamp(p), s = stamps.get(stampKey(p))
+  if (!plain || !s) return plain
+  if (!s.lit) {
+    const c = document.createElement("canvas"), g = c.getContext("2d")!
+    c.width = plain.width; c.height = plain.height
+    g.filter = `brightness(${LIT})`; g.drawImage(plain, 0, 0)
+    s.lit = c
+  }
+  return s.lit
+}
+const litColors = new Map<string, string>()
+function litColor(color: string) {
+  let c = litColors.get(color)
+  if (!c) {
+    const hex = /^#([0-9a-f]{6})$/i.exec(color)?.[1] ?? /^#([0-9a-f]{3})$/i.exec(color)?.[1].replace(/./g, "$&$&")
+    c = hex ? `rgb(${[0, 2, 4].map(i => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * LIT))).join(" ")})` : color
+    litColors.set(color, c)
+  }
+  return c
+}
+
 export const HUMAN_PLACE = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)(?: rotate\(([-\d.e]+)\))?(?: scale\(([-\d.e]+)\))?/
 
 /** Starts painting the images a person needs with each of these faces, so a new face does not arrive late. */
@@ -80,9 +106,9 @@ export function warmHumanFigure(id: string, v: HumanSpec, faces: HumanFace[]) {
 /**
  * Draws a person in a pose with its feet at x, y, turned to `dir` (-1: left), `scale` screen pixels per rig unit.
  * id: what tells this person from the others (its images are kept by it). False while its images are not ready
- * (nothing is drawn then).
+ * (nothing is drawn then). lit: in the flash of a blow.
  */
-export function drawHumanFigure(ctx: Ctx, id: string, v: HumanSpec, pose: HumanPose, face: HumanFace, x: number, y: number, dir: number, scale: number) {
+export function drawHumanFigure(ctx: Ctx, id: string, v: HumanSpec, pose: HumanPose, face: HumanFace, x: number, y: number, dir: number, scale: number, lit = false) {
   const list = humanPieces(id, v, face)
   let ready = true
   for (const p of list) if (p.kind === "art" && !humanStamp(p)) ready = false
@@ -93,10 +119,10 @@ export function drawHumanFigure(ctx: Ctx, id: string, v: HumanSpec, pose: HumanP
   ctx.lineCap = "round"
   for (const p of list) {
     const d = p.dyn(J)
-    if (p.kind === "stroke") { ctx.strokeStyle = p.color; ctx.lineWidth = p.width; ctx.stroke(new Path2D(d.d)) }
-    else if (p.kind === "round") { ctx.fillStyle = p.fill; ctx.beginPath(); ctx.ellipse(Number(d.cx), Number(d.cy), p.rx, p.ry, 0, 0, Math.PI * 2); ctx.fill() }
+    if (p.kind === "stroke") { ctx.strokeStyle = lit ? litColor(p.color) : p.color; ctx.lineWidth = p.width; ctx.stroke(new Path2D(d.d)) }
+    else if (p.kind === "round") { ctx.fillStyle = lit ? litColor(p.fill) : p.fill; ctx.beginPath(); ctx.ellipse(Number(d.cx), Number(d.cy), p.rx, p.ry, 0, 0, Math.PI * 2); ctx.fill() }
     else {
-      const m = HUMAN_PLACE.exec(d.transform), img = humanStamp(p)
+      const m = HUMAN_PLACE.exec(d.transform), img = lit ? litStamp(p) : humanStamp(p)
       if (!m || !img) continue
       ctx.save()
       ctx.translate(Number(m[1]), Number(m[2])); ctx.rotate((Number(m[3] ?? 0) * Math.PI) / 180); ctx.scale(p.unit, p.unit)

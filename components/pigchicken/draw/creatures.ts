@@ -234,14 +234,16 @@ export function zombieSpine(g: Combat["targets"][number]) {
   const h = hordeNow(g)
   return { head: h ? hordeHeadX(h.v, h.frame.pose) * (g.face < 0 ? -1 : 1) : 0, feet: 0 }
 }
-export function drawZombie(ctx: Ctx, g: Combat["targets"][number], x: number) {
+// light: the plain white flash with no ctx.filter (for now only scripts/render-lab asks for it)
+export function drawZombie(ctx: Ctx, g: Combat["targets"][number], x: number, light = false) {
   const h = hordeNow(g)
   if (!h) return
   if (!warmed.has(h.id)) { if (warmed.size > 400) warmed.clear(); warmed.add(h.id); warmHumanFigure(h.id, h.v, HORDE_FACES) }
+  const lit = light && g.flash > 0 && !g.tint
   ctx.save()
-  if (g.flash > 0) ctx.filter = g.tint ? `drop-shadow(0 0 10px ${g.tint}) brightness(1.5)` : "brightness(2.2)"
+  if (lit) { /* the figure draws itself bright */ } else if (g.flash > 0) ctx.filter = g.tint ? `drop-shadow(0 0 10px ${g.tint}) brightness(1.5)` : "brightness(2.2)"
   else if ((g.stun ?? 0) > 0 && g.tint) ctx.filter = `drop-shadow(0 0 6px ${g.tint})`
-  drawHumanFigure(ctx, h.id, h.v, h.frame.pose, h.frame.face, x, g.y, g.face, HORDE_SCALE)
+  drawHumanFigure(ctx, h.id, h.v, h.frame.pose, h.frame.face, x, g.y, g.face, HORDE_SCALE, lit)
   ctx.restore()
   if (g.state !== "dead" && g.hp < g.maxHp) {
     ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(x - 22, g.y - g.h - 16, 44, 5)

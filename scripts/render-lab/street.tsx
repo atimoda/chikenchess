@@ -15,11 +15,13 @@ import type { GlStage } from "./gl"
 export const cameraY = (H: number) => H * FLOOR - WORLD_GROUND_Y
 let world: HTMLElement | null = null
 /** The camera of the HTML street, as components/pigchicken/parquinho.tsx moves it. */
-export function moveStreet(x: number, H: number, zoom: number) {
+// keep: the layers already painted are stretched while the zoom moves, and not painted again at every step of it
+export function moveStreet(x: number, H: number, zoom: number, keep = false) {
   if (!world) return
   const y = cameraY(H)
   world.style.transformOrigin = "0 0"; world.style.transform = worldTransform(x, y, zoom); holdLayer(world, zoom)
   moveLiveCamera(x, y, zoom)
+  if (keep) { holdLayer(world, 1); world.querySelectorAll<HTMLElement>("[data-backdrop-layer]").forEach(el => holdLayer(el, 1)) }
 }
 
 const WORLD_W = worldScenes(DORTMUND_SCREENS) * SCENE_W

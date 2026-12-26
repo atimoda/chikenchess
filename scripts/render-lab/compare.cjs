@@ -1,9 +1,9 @@
 // Whether both technologies show the same picture: the same instant of each scene, side by side, and how far apart their
-// pixels are. node scripts/render-lab/compare.cjs <page.html> <folder> [scene,scene]
+// pixels are. node scripts/render-lab/compare.cjs <page.html> <folder> [scene,scene] [webgl|tuned]
 /* global require, process, console, window, document, requestAnimationFrame */
 const { chromium } = require("playwright"), path = require("node:path")
 ;(async () => {
-  const [page = ".artifacts/render-lab.html", out = "/tmp", only] = process.argv.slice(2)
+  const [page = ".artifacts/render-lab.html", out = "/tmp", only, other = "webgl"] = process.argv.slice(2)
   const browser = await chromium.launch(), tab = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   tab.on("pageerror", e => console.log("ERROR", e.message))
   await tab.goto("file://" + path.resolve(page))
@@ -11,7 +11,7 @@ const { chromium } = require("playwright"), path = require("node:path")
   await tab.addStyleTag({ content: "select, select ~ * { visibility: hidden } div:has(> select) { background: none !important }" })
   for (const scene of (only ?? "horde,blood,aliens,rain,street,zoom,all").split(",")) {
     const shots = []
-    for (const tech of ["today", "webgl"]) {
+    for (const tech of ["today", other]) {
       await tab.evaluate(async ([scene, tech]) => {
         const { lab } = window, load = { horde: 40, blood: 6, aliens: 60, rain: 100, all: 25 }[scene] ?? 0
         await lab.show(scene, tech, load)
