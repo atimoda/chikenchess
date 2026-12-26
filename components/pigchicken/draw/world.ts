@@ -19,6 +19,7 @@ import { coverCanvas } from "@/components/pigchicken/song-cover-draw"
 import { CAMPAIGN, pickOf, type Library } from "@/lib/pigchicken/song-library"
 import { drawGong, drawGongTotem, drawResetStone, drawTempleAlien, type GongLook } from "@/components/pigchicken/temple-draw"
 import { drawFeathers, drawPieces, drawSpray, drawStains } from "./enemy-effects"
+import { drawHeadgear } from "./headgear"
 import { drawRemains, lookTargets, drawBird, drawUndead, drawPerson, drawButton, drawAlien, drawZombie, drawDummy, drawDummyTip } from "./creatures"
 import { drawHoldTrail, drawNote, drawPuff } from "./effects"
 import { drawItem, type Ctx } from "./shared"
@@ -90,6 +91,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   drawStains(ctx, combat.enemyEffects, camX, visible)
   drawPieces(ctx, combat.enemyEffects, camX, visible)
   drawRemains(ctx, combat.enemyEffects, camX, visible)
+  drawHeadgear(ctx, combat.headgear, camX, visible)
   combat.racks.forEach(r => {
     const x = X(r.x), groundY = r.y ?? floorY
     if (!visible(r.x, groundY) || !shows(r.room)) return

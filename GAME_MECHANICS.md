@@ -114,6 +114,7 @@
 | Pátio: Próxima variação, variações nas trocas, tambores e Granada infinita | [item-variations.md](docs/mechanics/patio/item-variations.md) |
 | Pátio: bicada, mira, arremesso e bonecos de treino | [combat.md](docs/mechanics/patio/combat.md) |
 | Pátio: Dano entre jogadores (PvP) | [pvp.md](docs/mechanics/patio/pvp.md) |
+| Pátio: Headshot (cabeça de cada boneco, dano, o que conta) | [headshot.md](docs/mechanics/patio/headshot.md) |
 | Pátio: recuo no ar ao atirar | [recoil.md](docs/mechanics/patio/recoil.md) |
 | Pátio: golpe, combo, Golpe desenhado, lâmina em tempo real e golpe a cada flick | [melee.md](docs/mechanics/patio/melee.md) |
 | Pátio: armas de bastão (Taco, Passaguá) | [staffs.md](docs/mechanics/patio/staffs.md) |

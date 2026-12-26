@@ -26,6 +26,7 @@ import {
   setChickenConfigPreview, subscribeChickenConfig, type ChickenConfig, type SavedChickenConfig,
 } from "@/lib/chicken/config"
 import { ENEMY_VISUALS } from "@/lib/chicken/enemy-visuals"
+import { GEAR_KIND_LABEL, HEAD_GEAR, type HeadGearSettings } from "@/lib/chicken/head-gear"
 import { CHICKEN_PARAM_GROUPS, CHICKEN_PARAM_META, CHICKEN_SOUND_TYPES, type ChickenParamKey, type ChickenParamMeta } from "@/lib/chicken/param-meta"
 import { CLASS_COUNT_MAX, CLASS_FACTOR_KEYS, CLASS_FACTOR_MAX, CLASS_IDS, defaultClasses, isClassBool, isClassCount, type ClassId } from "@/lib/chicken/species"
 import { Knob } from "@/components/knob"
@@ -1513,6 +1514,10 @@ function chickenChangeLabel([part, a, b, c, d]: string[]) {
     return `${tr("Visual")} › ${slot ? tr(ACCESSORY_LABEL[slot]) : a}`
   }
   if (part === "enemyVisuals") return `${tr("Inimigos")} › ${tr(ENEMY_VISUALS[a as keyof typeof ENEMY_VISUALS].label)}`
+  if (part === "headGear") {
+    const kind = (["helmet", "hat", "glasses"] as const).find(k => a.startsWith(k))
+    return [tr("Acessórios"), ...(kind ? [tr(GEAR_KIND_LABEL[kind])] : []), tr(HEAD_GEAR[a as keyof HeadGearSettings].label)].join(" › ")
+  }
   if (part === "lookUp") {
     const field = b === "angle" ? tr("Ângulo") : tr("Eixo") + " " + b.toUpperCase()
     return `${tr("Boneco")} › ${a === "hum" ? tr("Humanoide") : tr(FRAME_LABEL[a as FrameClass])} › ${tr("Olhar para cima")} › ${field}`

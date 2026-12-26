@@ -58,6 +58,17 @@ const RECENT = [
         'Golpes com mais peso: galinhas perdem penas das próprias cores quando se machucam, os outros personagens sangram, sempre na medida do dano, e a mordida do zumbi dá um pequeno empurrão. Penas, sangue e poça têm ajuste no Vestiário.',
         'Itens → Golpes → Mordida do zumbi: dano, empurrão, alcance e tempos do ataque dos zumbis agora são ajustáveis.',
       ] },
+      { title: 'Pátio · Headshot', items: [
+        'Acertar a cabeça agora machuca mais: o dobro nos zumbis e nos bonecos de treino (no alvo pintado) e uma vez e meia entre jogadores, com Dano entre jogadores ligado. Vale para Chi, Pig, Ken, humanos e Kids.',
+        'Contam tiros, itens arremessados, Boomerang e Martelo de Thor, estocadas e a Bicada. Golpes em arco e explosões continuam com o dano normal.',
+        'A camada Hit-boxes mostra as cabeças em círculos cor-de-rosa.',
+        'Headshot tem som próprio, seco e agudo, joga a cabeça de quem levou para trás e mostra o dano maior e em rosa. Matar com um solta um clarão na cabeça.',
+        'Tiro na cabeça tira mais sangue ou mais penas que no corpo, e mais ainda quando mata. Se o capacete ou o chapéu segura o dano todo, não sai nada.',
+        'Micropausa: o tempo quase para por 60 ms quando você acerta uma cabeça, só na sua tela. Cada arma e instrumento tem a sua em Itens → Impacto, e outra para qualquer acerto (começa desligada).',
+        'Capacetes aguentam 3 tiros na cabeça, com mais rachaduras a cada um, e seguram o dano. Chapéus e bonés aguentam 1. Óculos caem no primeiro e não protegem. Vale também para os zumbis de chapéu, boné e gorro.',
+        'O que cai voa girando, se espatifa, arrasta um pouco e fica quebrado no chão por 20 segundos. O dos jogadores volta para a cabeça em 30 segundos ou na troca de acessório.',
+        'Vestiário → Boneco → Acessórios ajusta tiros, proteção, tempo no chão, tempo para voltar e o lado do voo.',
+      ] },
       { title: 'Pátio · Notas de defesa e de ataque', items: [
         'Rebater a nota de um alien com um instrumento a transforma em nota de ataque: ela sai com a voz do instrumento, no tom em que a mira dele estava. Rebatida com uma arma, só muda de direção.',
         'A nota de um instrumento que encosta na nota de um alien entra nela, e várias vão se acumulando. O limite fica em Configurações do Pátio → Notas dentro da nota de defesa, de 0 a 24 (padrão 5).',

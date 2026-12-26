@@ -4,8 +4,9 @@
 // Rules: docs/mechanics/chicken/humanoid.md.
 import { SCALE_BASE } from './params'
 import { HUMAN_FACTORS } from './species'
+import { cleanMarks, type GearMarks } from './gear-wear'
 import {
-  HUMAN_GAITS, HUMAN_PARTS, HUMAN_SKEL, HUMAN_SLOTS, humanBlend, humanGait, humanGaitDistance, humanIdle, humanLeap, humanRandom, humanSit, humanSolve, humanSpec, randomHumanLook, rot, zHair, zLegs, zTop,
+  HUMAN_GAITS, HUMAN_PARTS, bareHair, HUMAN_SKEL, HUMAN_SLOTS, humanBlend, humanGait, humanGaitDistance, humanIdle, humanLeap, humanRandom, humanSit, humanSolve, humanSpec, randomHumanLook, rot, zHair, zLegs, zTop,
   type HumanFace, type HumanGait, type HumanHair, type HumanLegs, type HumanPart, type HumanPose, type HumanSlot, type HumanSpec, type HumanTop,
 } from './humanoid'
 import type { HumanTrim } from './human-dress'
@@ -22,15 +23,17 @@ const HORDE_STRIDE = 1.35
 // wear: dressed for somewhere (the night at the opera; its conductor), instead of with the Vestiário's parts
 export const HORDE_WEAR = ['gala', 'maestro'] as const
 export type HordeWear = (typeof HORDE_WEAR)[number]
-export type HordeBody = { look: number; child: boolean; wear?: HordeWear }
+// hat: the shots its hat has taken (-1: it was knocked off)
+export type HordeBody = { look: number; child: boolean; wear?: HordeWear; hat?: GearMarks }
 /**
  * Who a zombie is, from what its data carries: its seed and whether it is a child. One that carries no seed (made by
  * an older version of a lobby's owner) is an adult drawn from its id, the same in every browser.
  */
 export function hordeBody(data: unknown, id = 0): HordeBody {
-  const d = data as { look?: unknown; child?: unknown; wear?: unknown } | null | undefined
+  const d = data as { look?: unknown; child?: unknown; wear?: unknown; hat?: { m?: unknown } | null } | null | undefined
+  const hat = cleanMarks(d?.hat?.m), marks = hat ? { hat } : {}
   const wear = HORDE_WEAR.find(w => w === d?.wear)
-  return d && typeof d.look === 'number' && Number.isFinite(d.look) ? { look: d.look >>> 0, child: d.child === true, ...(wear ? { wear } : {}) } : { look: Math.imul(id | 0, 2654435761) >>> 0, child: false }
+  return d && typeof d.look === 'number' && Number.isFinite(d.look) ? { look: d.look >>> 0, child: d.child === true, ...(wear ? { wear } : {}), ...marks } : { look: Math.imul(id | 0, 2654435761) >>> 0, child: false, ...marks }
 }
 /** A new zombie's body (rand: 0 to 1). */
 export function rollHordeBody(rand: () => number = Math.random): HordeBody {
@@ -102,19 +105,26 @@ function galaSpec(b: HordeBody, zombie: boolean): HumanSpec | null {
     ...(his ? { sleeve: 1, sleeveColor: cloth, cuff: zombie ? '#c9c5b0' : WHITE } : { sleeve: 0, glove: { color: zombie ? '#c9c7b4' : WHITE, from: b.child ? 0.8 : 0.42 } }),
   }
 }
-const keyOf = (b: HordeBody) => `${b.look}${b.child ? 'c' : ''}${b.wear ?? ''}`
+const keyOf = (b: HordeBody) => `${b.look}${b.child ? 'c' : ''}${b.wear ?? ''}${b.hat ? `h${b.hat}` : ''}`
 /** What tells one of them from the others in the images kept (components/pigchicken/draw/human-figure.ts). */
 export const hordeKey = (b: HordeBody, zombie: boolean) => `${zombie ? 'z' : 'p'}${keyOf(b)}`
 
+const withHat = (v: HumanSpec | null, hat: GearMarks = 0): HumanSpec | null => v && v.hair.cap && hat ? { ...v, hair: hat < 0 ? bareHair(v.hair) : { ...v.hair, capMarks: hat } } : v
 /** The zombie a seed draws. */
-export const hordeZombie = (b: HordeBody) => cached(hordeKey(b, true), () => b.wear ? galaSpec(b, true) : specOf(hordeLook(b)))
+export const hordeZombie = (b: HordeBody) => cached(hordeKey(b, true), () => withHat(b.wear ? galaSpec(b, true) : specOf(hordeLook(b)), b.hat))
+/** The hat it was born with, as lib/pigchicken/headgear.ts names it (null: a bare head). */
+export function hordeHat(b: HordeBody) {
+  if (b.wear) return null
+  const id = hordeLook(b).comb
+  return partOf('comb', id).human?.hair?.cap ? `comb:${id}` : null
+}
 /** The person that zombie was: the same parts, alive (what it becomes when the music turns it). */
 export function hordePerson(b: HordeBody) {
   return cached(hordeKey(b, false), () => {
     if (b.wear) return galaSpec(b, false)
     const look = hordeLook(b)
     for (const s of HUMAN_SLOTS) look[s] = look[s].replace(/-zumbi$/, '')
-    return specOf(look)
+    return withHat(specOf(look), b.hat)
   })
 }
 

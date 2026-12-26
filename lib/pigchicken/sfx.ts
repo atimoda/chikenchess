@@ -5,7 +5,7 @@ import { sampleUrl } from '@/lib/music/sample-format'
 import type { ItemId } from './items'
 import { MUTE_GAIN, MUTE_TAKES } from './guitar-mute'
 
-export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'parry' | 'clash' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
+export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'parry' | 'headshot' | 'headKill' | 'helmetHit' | 'hatHit' | 'hatOff' | 'gearBreak' | 'clash' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -237,6 +237,27 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
     // (a blade of light, given as its item: its hum going by)
     case 'heavySwing': bladeSwing(a, true); break
     // the thin blade's short whistle; a parry's flick; and steel on steel
+    // a headshot: a dry, sharp crack over whatever the weapon does; and the thump under it when it kills
+    case 'headshot':
+      hiss(a, { gain: 0.6, attack: 0.0005, decay: 0.022 }, 'highpass', 3200)
+      hiss(a, { at: 0.004, gain: 0.34, attack: 0.001, decay: 0.06 }, 'bandpass', 2300, 900, 2.2)
+      tone(a, { gain: 0.24, attack: 0.0005, decay: 0.05 }, 'triangle', 1500, 260)
+      break
+    case 'headKill':
+      tone(a, { gain: 0.36, attack: 0.002, decay: 0.2 }, 'sine', 190, 44)
+      hiss(a, { at: 0.02, gain: 0.26, attack: 0.004, decay: 0.2 }, 'lowpass', 1500, 260)
+      break
+    // the shot on a helmet rings, on a hat it is a soft thud; the last one takes it off
+    case 'helmetHit':
+      hiss(a, { gain: 0.2, attack: 0.0005, decay: 0.02 }, 'highpass', 4000)
+      tone(a, { gain: 0.16, attack: 0.001, decay: 0.2 }, 'triangle', 1180, 1090); tone(a, { gain: 0.08, attack: 0.001, decay: 0.28 }, 'sine', 2870, 2790)
+      break
+    case 'hatHit': hiss(a, { gain: 0.24, attack: 0.001, decay: 0.07 }, 'bandpass', 900, 380, 1.4); break
+    case 'hatOff': hiss(a, { gain: 0.26, attack: 0.001, decay: 0.07 }, 'bandpass', 900, 380, 1.4); hiss(a, { at: 0.02, gain: 0.1, attack: 0.05, decay: 0.2 }, 'bandpass', 700, 2400, 1.6); break
+    case 'gearBreak':
+      hiss(a, { gain: 0.24, attack: 0.001, decay: 0.05 }, 'bandpass', 1500, 600, 1.2)
+      ;[0.03, 0.07, 0.12].forEach((at, i) => tone(a, { at, gain: 0.05, attack: 0.001, decay: 0.05 }, 'triangle', 900 - i * 170, 500 - i * 90))
+      break
     case 'parry': hiss(a, { gain: 0.07, attack: 0.012, decay: 0.07 }, 'bandpass', 1800, 3600, 3); break
     case 'clash':
       hiss(a, { gain: 0.16, attack: 0.001, decay: 0.03 }, 'highpass', 4500)

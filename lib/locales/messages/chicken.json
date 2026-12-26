@@ -1052,5 +1052,15 @@
  "Binóculo de ópera": {"pt":"Binóculo de ópera","en":"Opera glasses","es":"Binoculares de ópera","zh":"观剧镜","hi":"ओपेरा दूरबीन","ja":"オペラグラス","ru":"Театральный бинокль","fr":"Jumelles d’opéra"},
  "Polainas": {"pt":"Polainas","en":"Spats","es":"Polainas","zh":"鞋罩","hi":"स्पैट्स","ja":"スパッツ","ru":"Гамаши","fr":"Guêtres"},
  "Zelador": {"pt":"Zelador","en":"Caretaker","es":"Conserje","zh":"看门人","hi":"चौकीदार","ja":"管理人","ru":"Смотритель","fr":"Gardien"},
- "Bilheteira": {"pt":"Bilheteira","en":"Box office lady","es":"Taquillera","zh":"售票员","hi":"टिकट विक्रेता","ja":"切符売り","ru":"Кассирша","fr":"Guichetière"}
+ "Bilheteira": {"pt":"Bilheteira","en":"Box office lady","es":"Taquillera","zh":"售票员","hi":"टिकट विक्रेता","ja":"切符売り","ru":"Кассирша","fr":"Guichetière"},
+ "0 (não cai)": {"pt":"0 (não cai)","en":"0 (never falls)","es":"0 (no se cae)","zh":"0（不会掉）","hi":"0 (नहीं गिरता)","ja":"0（落ちない）","ru":"0 (не падает)","fr":"0 (ne tombe pas)"},
+ "Só ao trocar": {"pt":"Só ao trocar","en":"Only when changed","es":"Solo al cambiar","zh":"仅在更换时","hi":"केवल बदलने पर","ja":"付け替え時のみ","ru":"Только при смене","fr":"Seulement en changeant"},
+ "Depois de cair": {"pt":"Depois de cair","en":"After it falls","es":"Después de caer","zh":"掉落之后","hi":"गिरने के बाद","ja":"落ちたあと","ru":"После падения","fr":"Après la chute"},
+ "Tiros que aguenta": {"pt":"Tiros que aguenta","en":"Shots it takes","es":"Disparos que aguanta","zh":"可承受的射击数","hi":"कितनी गोलियाँ झेलता है","ja":"耐えられる弾数","ru":"Сколько выстрелов держит","fr":"Tirs encaissés"},
+ "Protege do dano": {"pt":"Protege do dano","en":"Damage blocked","es":"Protege del daño","zh":"抵挡伤害","hi":"नुकसान से बचाव","ja":"ダメージ軽減","ru":"Защита от урона","fr":"Protège des dégâts"},
+ "Quebrado no chão": {"pt":"Quebrado no chão","en":"Broken on the ground","es":"Roto en el suelo","zh":"碎在地上的时间","hi":"ज़मीन पर टूटा हुआ","ja":"壊れて地面に残る時間","ru":"Обломки на земле","fr":"Cassé au sol"},
+ "Volta para a cabeça": {"pt":"Volta para a cabeça","en":"Back on the head","es":"Vuelve a la cabeza","zh":"回到头上","hi":"सिर पर वापसी","ja":"頭に戻るまで","ru":"Возвращается на голову","fr":"Retour sur la tête"},
+ "Voa no sentido do tiro": {"pt":"Voa no sentido do tiro","en":"Flies along with the shot","es":"Vuela en el sentido del disparo","zh":"沿射击方向飞出","hi":"गोली की दिशा में उड़े","ja":"弾と同じ向きに飛ぶ","ru":"Летит по направлению выстрела","fr":"S'envole dans le sens du tir"},
+ "Capacetes": {"pt":"Capacetes","en":"Helmets","es":"Cascos","zh":"头盔","hi":"हेलमेट","ja":"ヘルメット","ru":"Каски","fr":"Casques"},
+ "Chapéus e bonés": {"pt":"Chapéus e bonés","en":"Hats and caps","es":"Sombreros y gorras","zh":"帽子","hi":"टोपियाँ और कैप","ja":"帽子とキャップ","ru":"Шляпы и кепки","fr":"Chapeaux et casquettes"}
 }

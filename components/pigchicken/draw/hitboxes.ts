@@ -1,18 +1,19 @@
 // The "Hit-boxes" layer (debug, the header's layers menu): what the game tests hits against, in screen units.
 // Yellow: each player's blow sector while it lasts (centre, aim, arc and reach of inSector; the 20 px core always
 // counts). Red: the targets' boxes (aliens, zombies, dummies, the undead, the temple's buttons). Cyan: each player's
-// box (what explosions and incoming notes hit). Thin rings: shots and notes in flight with their radius.
+// box (what explosions and incoming notes hit). Pink circles: the heads (a shot there is a headshot). Thin rings: shots and notes in flight with their radius.
 // Green: each item on the floor (the circle the Golpe and the Bicada touch) and, dashed, each player's reach at her
 // feet for items (what is offered to Pegar). Orange: the Bicada's cone from the neck while the beak is out.
 // Magenta (dashed): Parquinho boarding/activation hit-boxes (Star Flyer chairs, Ferris wheel cabins and upright swing seats).
 import { PICKUP_HIT_R, pickupBox, type Combat } from "@/lib/pigchicken/combat"
+import { targetHead, type Head } from "@/lib/pigchicken/headshot"
 import { FERRIS_BOARD_R, ferrisCabinPose, ferrisGeometry } from "@/lib/pigchicken/ferriswheel"
 import { COASTER_BOARD_R, coasterCarPoses } from "@/lib/pigchicken/rollercoaster"
 import { swingGeometry, swingSeatPose } from "@/lib/pigchicken/playground"
 import { coastersSeen, ferrisWheelsSeen, starFlyersSeen, swingsSeen } from "@/lib/pigchicken/playground-store"
 import { STARFLYER_BOARD_R, starFlyerChairPose, starFlyerGeometry } from "@/lib/pigchicken/starflyer"
 
-export type HitboxPlayer = { id: string; shoulder: { x: number; y: number }; neck: { x: number; y: number }; feet: { x: number; y: number }; scale: number; angle?: number; box: { l: number; r: number; t: number; b: number } }
+export type HitboxPlayer = { id: string; shoulder: { x: number; y: number }; neck: { x: number; y: number }; feet: { x: number; y: number }; scale: number; angle?: number; box: { l: number; r: number; t: number; b: number }; head?: Head | null }
 
 export function drawHitboxes(ctx: CanvasRenderingContext2D, combat: Combat, camX: number, camY: number, players: HitboxPlayer[]) {
   ctx.save()
@@ -28,6 +29,11 @@ export function drawHitboxes(ctx: CanvasRenderingContext2D, combat: Combat, camX
   ctx.strokeStyle = "#4cc9f0"; ctx.setLineDash([5, 4])
   for (const p of players) ctx.strokeRect(p.box.l, p.box.t, p.box.r - p.box.l, p.box.b - p.box.t)
   ctx.setLineDash([])
+  // the heads
+  ctx.strokeStyle = "#ff7ac6"; ctx.fillStyle = "rgba(255,122,198,0.15)"
+  const ring = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
+  for (const t of combat.targets) { const h = t.deadT > 0 ? null : targetHead(t); if (h) ring(h.x - camX, h.y + camY, h.r) }
+  for (const p of players) if (p.head) ring(p.head.x, p.head.y, p.head.r)
   // the items on the floor and the players' reach for them
   ctx.strokeStyle = "#7ae582"; ctx.fillStyle = "rgba(122,229,130,0.12)"
   for (const p of combat.pickups) {

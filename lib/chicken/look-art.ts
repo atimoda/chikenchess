@@ -1,6 +1,7 @@
 // Chicken art split by customizable part (ported from the "Pátio da Caipira" prototype).
 // so any part can be combined with any other. Flat folk style: no outlines.
 export type ChickenSlot = 'comb' | 'face' | 'beak' | 'wattle' | 'neck' | 'torso' | 'wing' | 'tail' | 'legs'
+import type { GearWear } from './gear-wear'
 import { accessoriesOf, dressArt, type Accessories, type Outfit, type Footwear } from './accessories'
 export type ChickenLook = Record<ChickenSlot, string> & Accessories
 import { BEAST_BREEDS, BEAST_VIEW, variantClass } from './beast-art'
@@ -131,10 +132,11 @@ export const LOOK_ART = (() => {
       '<path d="M' + a[0] + ' ' + a[1] + ' L ' + f[0] + ' ' + f[1] + ' M' + f[0] + ' ' + f[1] + ' l15 2 M' + f[0] + ' ' + f[1] + ' l10 4 M' + f[0] + ' ' + f[1] + ' l-9 2" stroke="' + c.shank + '" stroke-width="4.5" stroke-linecap="round" fill="none"></path>';
   }
   // a look's parts, each one the variant it names (or the slot's first)
-  function resolve(look: ChickenLook) {
+  // wear: the shots her hat and glasses have taken (gear-wear.ts)
+  function resolve(look: ChickenLook, wear?: GearWear) {
     const parts = {} as ChickenArtSet
     for (const { id } of SLOTS) parts[id] = art[id][look[id]] ?? Object.values(art[id])[0]
-    return dressArt(parts, look)
+    return dressArt(parts, look, false, wear)
   }
   function headOf(A: ChickenArtSet) {
     // a person's head, where the chicken's is (the avatars' frame)
@@ -150,7 +152,7 @@ export const LOOK_ART = (() => {
     if (look.glasses === 'itu' && k === 'humano') return '8 -236 82 82'
     return k === 'porco' || k === 'raposa' ? BEAST_VIEW[k][art.comb[look.comb]?.over ? 'hat' : 'head'] : '12 -232 70 70'; };
   // the person a look makes (humanoid.ts), if its body is one
-  const person = (look: ChickenLook) => humanSpec(resolve(look));
+  const person = (look: ChickenLook, wear?: GearWear) => humanSpec(resolve(look, wear));
   const backOf = (wing: ChickenArtVariant) => '<g transform="translate(' + (wing.backOffset ?? [-4, -2]).join(' ') + ')">' + (wing.backSvg ?? '<path d="' + (wing.backPath ?? WING) + '" fill="' + wing.back + '"></path>') + '</g>';
   // a whole set of parts (a breed's, or a bird's own such as a Filhote's) in rest pose, as SVG markup
   function composeSet(A: ChickenArtSet) {

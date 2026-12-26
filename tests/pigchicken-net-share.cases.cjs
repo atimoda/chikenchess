@@ -116,7 +116,7 @@ test('a hit on a dummy on a follower is told to the owner', () => {
   const id = follower.addTarget(500, 1000, { maxHp: 100 })
   const t = follower.targets.find(g => g.id === id)
   t.dummy.key = 'd'
-  follower.bullets.push({ x: 470, y: 940, vx: 900, vy: 0, dist: 0, damage: 25, pierce: 0, hits: new Set(), size: 3, drop: 0, range: 2000, item: 'pistol', t: 0, explode: 0, explodeDamage: 0, fuse: 0, bounce: 0 })
+  follower.bullets.push({ x: 470, y: 985, vx: 900, vy: 0, dist: 0, damage: 25, pierce: 0, hits: new Set(), size: 3, drop: 0, range: 2000, item: 'pistol', t: 0, explode: 0, explodeDamage: 0, fuse: 0, bounce: 0 })
   for (let i = 0; i < 16; i++) step(follower)
   assert.equal(t.hp, 75, 'the shot took life here at once')
   assert.equal(follower.dummyDeltas.get('d'), -25)

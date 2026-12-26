@@ -131,7 +131,19 @@ export const DRESS_HAIRS = ['lado', 'colmeia', 'coque', 'virado', 'topete', 'car
 export type DressHair = (typeof DRESS_HAIRS)[number]
 export const isDressHair = (s: string): s is DressHair => (DRESS_HAIRS as readonly string[]).includes(s)
 const strands = (c: string, d: string, w = 0.04) => line(c, w, d)
-export function dressedHairArt(h: { style: string; color: string; tie?: string; cap?: string; messy?: boolean }): { back: string; front: string } {
+/** The hat of a hair that comes with one (cartola, quepe), on its own, in head units ('': none). */
+export function dressedCapArt(h: { style: string; tie?: string; cap?: string; messy?: boolean }): string {
+  const z = !!h.messy, gem = h.tie ?? '#f4e3b0'
+  if (h.style === 'cartola') {
+    const cap = h.cap ?? '#1c1c26'
+    return fill(cap, 'M-0.86 -0.66 L -0.94 -1.98 Q -0.06 -2.16 0.82 -1.98 L 0.74 -0.66 Z') + fill(light(cap, 0.16), 'M0.3 -2.06 Q 0.6 -2.04 0.82 -1.98 L 0.74 -0.7 L 0.4 -0.62 Z') + fill(h.tie ?? dark(cap, 0.4), 'M-0.88 -0.98 Q -0.06 -0.82 0.76 -0.98 L 0.74 -0.66 Q -0.06 -0.5 -0.86 -0.66 Z') + fill(dark(cap, 0.2), 'M-1.34 -0.72 Q -1.3 -0.9 -0.9 -0.76 Q -0.06 -0.56 0.8 -0.76 Q 1.22 -0.9 1.26 -0.72 Q 1.1 -0.44 -0.06 -0.42 Q -1.2 -0.44 -1.34 -0.72 Z') + (z ? fill('#0c0a14', 'M-0.5 -1.5 l0.3 0.12 l-0.12 0.2 l0.22 0.14 l-0.36 0.06 Z') : '')
+  }
+  if (h.style !== 'quepe') return ''
+  const cap = h.cap ?? '#2c3a52'
+  return fill(cap, 'M-1.16 -0.5 Q -1.5 -1.06 -0.96 -1.3 Q -0.1 -1.6 0.82 -1.24 Q 1.16 -1.06 0.94 -0.72 Z') + fill(light(cap, 0.12), 'M-0.2 -1.46 Q 0.4 -1.46 0.82 -1.24 Q 1.1 -1.08 0.96 -0.84 Q 0.5 -1.14 -0.2 -1.14 Z') + fill(dark(cap, 0.3), 'M-1.12 -0.34 Q -0.1 -0.96 0.94 -0.78 L 0.96 -0.54 Q 0 -0.72 -1.06 -0.08 Z') + fill('#14151d', 'M0.36 -0.66 Q 0.96 -0.66 1.42 -0.36 Q 1.5 -0.24 1.32 -0.26 Q 0.86 -0.44 0.4 -0.46 Z') + line('#3b3e4c', 0.04, 'M0.52 -0.6 Q 0.98 -0.58 1.34 -0.35') + dot(gem, 0.34, -0.96, 0.13) + dot(dark(gem, 0.3), 0.34, -0.96, 0.06)
+}
+/** `marks`: the shots its hat has taken (gear-wear.ts), drawn over it. */
+export function dressedHairArt(h: { style: string; color: string; tie?: string; cap?: string; messy?: boolean }, marks = ''): { back: string; front: string } {
   const c = h.color, hi = light(c, 0.2), lo = dark(c, 0.26), gem = h.tie ?? '#f4e3b0', z = !!h.messy
   const side = fill(c, 'M-1.04 0.12 A 1.05 1.05 0 0 1 0.9 -0.56 Q 0.6 -0.42 0.2 -0.56 Q -0.2 -0.66 -0.36 -0.34 Q -0.42 -0.12 -0.5 0.06 L -0.62 0.12 Q -0.72 0.46 -0.9 0.5 Q -1.04 0.36 -1.04 0.12 Z')
   const loose = z ? fill(c, 'M-0.5 -0.95 l-0.3 -0.34 l0.42 0.16 Z M0.14 -1.04 l0.16 -0.36 l0.14 0.32 Z M-0.9 -0.5 l-0.42 -0.1 l0.32 0.28 Z') + line(c, 0.05, 'M0.5 -0.62 q0.26 0.1 0.24 0.42') : ''
@@ -152,12 +164,8 @@ export function dressedHairArt(h: { style: string; color: string; tie?: string; 
     back: fill(c, `M-0.6 -1.02 C -1.5 -0.9 -1.42 0.2 -1.36 0.66 Q -1.4 1.06 -1.72 1.04 Q -1.3 ${z ? 1.5 : 1.36} -0.96 1.06 Q -0.6 0.94 -0.36 1 L -0.1 -0.4 Z`),
     front: fill(c, 'M-1.05 0.5 A 1.1 1.1 0 0 1 0.92 -0.66 Q 0.9 -0.28 0.3 -0.42 Q -0.24 -0.5 -0.36 -0.02 Q -0.4 0.5 -0.56 0.84 Q -0.86 0.9 -1.05 0.5 Z') + strands(hi, 'M-0.84 -0.1 Q -0.5 -0.76 0.3 -0.76') + line(gem, 0.11, 'M-1 -0.34 Q -0.4 -1.12 0.62 -0.92') + loose,
   }
-  if (h.style === 'cartola') {
-    const cap = h.cap ?? '#1c1c26'
-    return { back: '', front: side + `<g transform="rotate(${z ? -12 : -3})">` + fill(cap, 'M-0.86 -0.66 L -0.94 -1.98 Q -0.06 -2.16 0.82 -1.98 L 0.74 -0.66 Z') + fill(light(cap, 0.16), 'M0.3 -2.06 Q 0.6 -2.04 0.82 -1.98 L 0.74 -0.7 L 0.4 -0.62 Z') + fill(h.tie ?? dark(cap, 0.4), 'M-0.88 -0.98 Q -0.06 -0.82 0.76 -0.98 L 0.74 -0.66 Q -0.06 -0.5 -0.86 -0.66 Z') + fill(dark(cap, 0.2), 'M-1.34 -0.72 Q -1.3 -0.9 -0.9 -0.76 Q -0.06 -0.56 0.8 -0.76 Q 1.22 -0.9 1.26 -0.72 Q 1.1 -0.44 -0.06 -0.42 Q -1.2 -0.44 -1.34 -0.72 Z') + (z ? fill('#0c0a14', 'M-0.5 -1.5 l0.3 0.12 l-0.12 0.2 l0.22 0.14 l-0.36 0.06 Z') : '') + '</g>' }
-  }
-  const cap = h.cap ?? '#2c3a52'
-  return { back: '', front: side + `<g transform="rotate(${z ? -10 : -2})">` + fill(cap, 'M-1.16 -0.5 Q -1.5 -1.06 -0.96 -1.3 Q -0.1 -1.6 0.82 -1.24 Q 1.16 -1.06 0.94 -0.72 Z') + fill(light(cap, 0.12), 'M-0.2 -1.46 Q 0.4 -1.46 0.82 -1.24 Q 1.1 -1.08 0.96 -0.84 Q 0.5 -1.14 -0.2 -1.14 Z') + fill(dark(cap, 0.3), 'M-1.12 -0.34 Q -0.1 -0.96 0.94 -0.78 L 0.96 -0.54 Q 0 -0.72 -1.06 -0.08 Z') + fill('#14151d', 'M0.36 -0.66 Q 0.96 -0.66 1.42 -0.36 Q 1.5 -0.24 1.32 -0.26 Q 0.86 -0.44 0.4 -0.46 Z') + line('#3b3e4c', 0.04, 'M0.52 -0.6 Q 0.98 -0.58 1.34 -0.35') + dot(gem, 0.34, -0.96, 0.13) + dot(dark(gem, 0.3), 0.34, -0.96, 0.06) + '</g>' }
+  const turn = h.style === 'cartola' ? (z ? -12 : -3) : z ? -10 : -2
+  return { back: '', front: side + `<g transform="rotate(${turn})">${dressedCapArt(h)}${marks}</g>` }
 }
 
 // ---------- faces ----------

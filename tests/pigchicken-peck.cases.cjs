@@ -2,6 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { loadTs } = require('./helpers/music.cjs')
 const { createCombat } = loadTs('lib/pigchicken/combat.ts')
+const { HEADSHOT } = loadTs('lib/pigchicken/headshot.ts')
 const { DEFAULT_ITEMS, ITEM_IDS, RACK_ITEM_IDS, loadItems } = loadTs('lib/pigchicken/items.ts')
 const { peckPose, PECK_CONTACT } = loadTs('lib/pigchicken/peck.ts')
 const body = { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }
@@ -39,7 +40,8 @@ test('release uses the current aim in all directions, not the press direction', 
     const hp = c.targets[0].hp
     hold(c, angle + Math.PI)
     step(c, {}, angle); finish(c)
-    assert.equal(c.targets[0].hp, hp - DEFAULT_ITEMS.peck.meleeDamage)
+    // (the beak goes straight for its bullseye: a headshot)
+    assert.equal(c.targets[0].hp, hp - DEFAULT_ITEMS.peck.meleeDamage * HEADSHOT.foe)
   }
 })
 

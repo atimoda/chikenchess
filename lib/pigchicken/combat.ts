@@ -24,6 +24,9 @@ import { UNDEAD_DEFAULTS, UNDEAD_MAX, deathNotes, deathSoundsFor, floorUnder, ne
 import { MUSIC_BAR, NOTE_FORCES, type NoteForces } from './note-force'
 import { NOTE_LATE, REBATE_LIFE, REBATE_SPEED, inSector, judgeNote, shotPace, type NoteShot, type NoteShotEvent } from './note-shots'
 import { FUSE_LIFE, NOTE_LOAD, POP_SPEED, fuseInto, fuseKeeps, fusedParts, isDefense, noteParts, popAngles, popGap, stickable, sticks, touches } from './note-fuse'
+import { HEADSHOT, HEAD_SNAP, hitsHead, targetHead, type Head } from './headshot'
+import { Headgear } from './headgear'
+import { marksOf, type GearMarks, type GearWear } from '../chicken/gear-wear'
 import { explosionImpulse, stepBlastMotion, type BlastBox, type BlastMotion } from './explosion'
 import { CHEST_BOX, CHEST_GLOW, chestBlock, rollLoot, type ChestBlock, type ChestParams } from './chests'
 import { emitFireworkEvent, queueFireworkBurst } from './firework-bus'
@@ -40,7 +43,8 @@ import { EnemyEffects } from './enemy-effects'
 import { BLOOD, UNDEAD_PLUMES, type Wound } from './hurt-spray'
 import { type FoeChange, glideMirror, isSharedTarget, netIdFor, type NetHit, type NetShot } from './net-world'
 import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type NetGive, type NetSoulWho, type NetTake, type SoulMirror } from './net-souls'
-import { hordeBody, type HordeBody } from '../chicken/humanoid-horde'
+import { hordeBody, hordeHat, HORDE_SCALE, hordeZombie, type HordeBody } from '../chicken/humanoid-horde'
+import { HUMAN_SKEL } from '../chicken/humanoid'
 import { ALIEN_DEATH, ZOMBIE_BITE, ZOMBIE_PUSH, ZOMBIE_TIMES, tuneZombies, spawnAlienRow, spawnZombieAt, spawnZombieBody, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
 import { resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { chorusField, createGroove, type ChorusField, type GrooveGain, type GrooveRules } from './groove'
@@ -206,7 +210,7 @@ export type SoulJob = { kind: 'fetch' | 'carry' | 'step' | 'hunt' | Exclude<Soul
 // the souls in their Gaiolas (cage: a player of this browser; net: another browser's chicken)
 export type HuntPrey = { critter: Critter } | { target: Target } | { soul: FreeSoul } | { mirror: SoulMirror } | { cage: string } | { net: { pid: number; slot: number } }
 // whoever a blast, a shot or a blow reaches here: the players of this browser and the chicks that follow them.
-type Actor = { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; wound?: () => Wound | null }
+type Actor = { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; wound?: () => Wound | null; head?: () => Head | null; face?: number; hp?: () => number; gear?: () => { hat: WornPiece; glasses: WornPiece }; setWear?: (w: GearWear) => void; snap?: (dir: number) => void }
 // another browser's chicken, online: slot: which of its browser's; souls: how many its Gaiolas keep
 export type NetBody = { x: number; y: number; pid?: number; slot?: number; souls?: number }
 export const FIRE_DENY = 0.3 // s the reticle shakes when Atirar is pressed while the weapon reloads
@@ -320,6 +324,8 @@ export type Target = Gated & {
   room?: string
   // instruments: the harmony bar (full at maxHp converts), how long it stays still, its answer's cooldown, the tint of the last note
   harmony?: number; stun?: number; answerCool?: number; tint?: string
+  // a headshot threw its head back: s since then, and the way it went
+  snap?: { t: number; dir: number }
   // a horde button with a limit (lib/pigchicken/button-limit.ts): its presses and the gap between them
   press?: ButtonPress
   // a horde button in Modo switch (lib/pigchicken/horde-switch.ts): on or off, and when it calls the next ones
@@ -441,6 +447,15 @@ export type FrameInput = {
 export const SLOTS = INVENTORY_MAX
 // Dano entre jogadores: a hit's push to the side at least this (px/s), and its knock up as a share of it
 const PVP_MIN_PUSH = 90, PVP_LIFT = 0.35
+// the micropausa: how fast time goes in it, and the least time between the end of one and the next (s), so that quick
+// shots do not turn into slow motion
+const STOP_TIME = 0.02, STOP_GAP = 0.12
+const HEAD_COLOR = '#ff4d8d'
+// s between two reminders to the other browsers of what was knocked off a player's head
+const WEAR_SAY = 3
+type WornPiece = { id: string; k: number } | null
+// what a zombie's data says of its hat: the shots it took, how it looks (gear-wear.ts) and which way the last one went
+type ZombieHat = { n: number; m: GearMarks; d: number }
 // the inputs that switch items, cleared when something blocks switching
 const NO_SWITCH = { pick: 0, slot: 0, groupPick: null }
 // s from a beat a breath in or a drone's note still counts as on it
@@ -591,6 +606,7 @@ export function createCombat() {
   // what the horde buttons in Modo switch call in this step (the Pátio calls them where the player is, like a press)
   const autoSpawns: { what: 'aliens' | 'zombies'; n: number; cfg?: AlienHordeConfig; y?: number; b?: string }[] = []
   const enemyEffects = new EnemyEffects()
+  const headgear = new Headgear()
   const kills = { aliens: 0, zombies: 0, bites: 0, undead: 0 }
   let view = { l: 0, r: 1280 }
   // the Pátio (its sides and its ceiling): the birds flying away are gone only once out of it (the Parquinho says it)
@@ -654,7 +670,18 @@ export function createCombat() {
   let zoneFx: ((x: number, y: number) => ZoneEffects) | null = null
   const gravityAt = (x: number, y: number) => zoneFx?.(x, y).gravity ?? 1
   // the share of a frame a point lives (a Zona's slow motion): what is there moves and counts down by it
-  const timeAt = (x: number, y: number) => zoneFx?.(x, y).time ?? 1
+  // the micropausa of a hit (`hitStop`, `headStop` of the item): this browser's players and shots all but stop for a
+  // moment; so do the enemies, unless other browsers are watching them move. The music never stops.
+  let stopLeft = 0, stopRest = 0
+  const zoneTimeAt = (x: number, y: number) => zoneFx?.(x, y).time ?? 1
+  const timeAt = (x: number, y: number) => zoneTimeAt(x, y) * (stopLeft > 0 ? STOP_TIME : 1)
+  const foeTimeAt = (x: number, y: number) => netOn ? zoneTimeAt(x, y) : timeAt(x, y)
+  // `item`: what one of this browser's players hit with
+  function hitStop(item: ItemId | null | undefined, head: boolean) {
+    const d = item ? items[item] : null, ms = d ? Math.max(d.hitStop, head ? d.headStop : 0) : 0
+    if (ms <= 0 || stopRest > 0) return
+    stopLeft = ms / 1000; stopRest = stopLeft + STOP_GAP
+  }
   let air: AirHooks | null = null
   // one thing in the air: blown by the wind by its weight (grip), or taken round by a hurricane, the light ones at once
   function inAir(o: { x: number; y: number; vx: number; vy: number }, grip: number, push: number, dt: number, dry = false) {
@@ -1363,6 +1390,8 @@ export function createCombat() {
   const stopRemoteBeam = (key: string) => { remoteBeams.get(key)?.held?.stop(); remoteBeams.delete(key) }
   // the other browsers' chickens (world units): the zombies go for the nearest chicken, local or not
   let netBodies: NetBody[] = []
+  // the head of another browser's chicken, as this screen draws her
+  let netHead: (pid: number, slot: number) => Head | null = () => null
 
   // sitting at a fixed instrument: it is what she holds (never in the inventory), until she gets up
   let seated: { seat: Seat; owned: Owned } | null = null
@@ -1460,18 +1489,102 @@ export function createCombat() {
     blastActors.find(a => a.id && a.id !== skip && !(skip !== undefined && allied(skip, a.id)) && !(pid !== undefined && alliedNet(a.id, pid)) && x >= a.box.l - pad && x <= a.box.r + pad && y >= a.box.t - pad && y <= a.box.b + pad)
   // another browser's chicken at (x, y): a shot from here stops there (that browser decides what it does)
   const netBodyHit = (x: number, y: number, pad = 0) => netBodies.find(c => x >= c.x - 45 - pad && x <= c.x + 45 + pad && y >= c.y - 200 - pad && y <= c.y + pad)
-  const netBodyAt = (x: number, y: number, pad = 0) => !!netBodyHit(x, y, pad)
+  // ---------- Headshot (lib/pigchicken/headshot.ts): a hit at (x, y) that came along (dx, dy) ----------
+  const headOfTarget = (t: Target, x: number, y: number, dx: number, dy: number) => (t.kind === 'zombie' || t.kind === 'dummy') && hitsHead(targetHead(t), targetBox(t), x, y, dx, dy, t.kind === 'dummy')
+  const headOfPlayer = (a: (typeof blastActors)[number], x: number, y: number, dx: number, dy: number) => !!a.head && hitsHead(a.head(), a.box, x, y, dx, dy)
+  // the end a headshot gives: a flash on the head and what is left of it flying everywhere
+  function headBurst(h: { x: number; y: number; r: number } | null) {
+    if (!h) return
+    booms.push({ x: h.x, y: h.y, r: h.r * 2.6, life: 0.3, color: HEAD_COLOR })
+    burst(h.x, h.y, 22, '#ffffff', 380, 3); burst(h.x, h.y, 16, HEAD_COLOR, 300, 4)
+    sound('headKill', null)
+  }
+  // the number of a headshot: bigger and in its own colour
+  function headText(x: number, y: number, damage: number) { texts.push({ x, y: y - 22, text: `${Math.round(damage)}!`, life: 1.15, color: HEAD_COLOR, size: 27 }) }
+  // ---------- what is worn on the head (lib/pigchicken/headgear.ts) ----------
+  // the shots each player's hat and glasses have taken, and how long until what was knocked off is back
+  type Piece = { id: string; hits: number; back: number }
+  const heard = new Map<string, string>() // what the others were last told, by player
+  const wears = new Map<string, { hat: Piece; glasses: Piece; said: number }>()
+  const wearOf = (w: { hat: Piece; glasses: Piece }): GearWear => {
+    const of = (p: Piece): GearMarks => p.back > 0 ? -1 : marksOf(p.hits, headgear.hits(p.id))
+    return { hat: of(w.hat), glasses: of(w.glasses) }
+  }
+  function wearsOf(a: (typeof blastActors)[number]) {
+    const worn = a.gear?.()
+    if (!a.id || !worn) return null
+    let w = wears.get(a.id)
+    if (!w) wears.set(a.id, w = { hat: { id: '', hits: 0, back: 0 }, glasses: { id: '', hits: 0, back: 0 }, said: 0 })
+    // another hat (or none) from the Vestiário: a whole one
+    for (const key of ['hat', 'glasses'] as const) if (w[key].id !== (worn[key]?.id ?? '')) w[key] = { id: worn[key]?.id ?? '', hits: 0, back: 0 }
+    return { w, worn }
+  }
+  const sayWear = (id: string, w: GearWear, dir: number, off?: { o: string; x: number; y: number; z: number; f: number }) => {
+    heard.set(id, `${w.hat},${w.glasses}`)
+    if (netOn) netActs.push({ who: id, act: { k: 'hh', s: -1, d: dir, h: w.hat, g: w.glasses, ...off } })
+  }
+  // what is on her head takes the shot first: the hat, and only without one the glasses. How much of the damage is left
+  function gearHit(a: (typeof blastActors)[number], dir: number): number {
+    const at = wearsOf(a), h = a.head?.()
+    a.snap?.(dir)
+    if (!at || !h) return 1
+    const { w, worn } = at
+    const key = (['hat', 'glasses'] as const).find(k => w[k].id && w[k].back <= 0 && headgear.hits(w[k].id) > 0)
+    if (!key) { sayWear(a.id!, wearOf(w), dir); return 1 }
+    const p = w[key], left = 1 - headgear.shield(p.id)
+    p.hits++
+    const off = p.hits >= headgear.hits(p.id)
+    if (off) { p.back = headgear.settings.backSeconds || Infinity; p.hits = 0 }
+    a.setWear?.(wearOf(w))
+    const face = a.face ?? 1, z = worn[key]!.k, from = { id: p.id, k: z, face, x: key === 'hat' ? h.x : h.x + face * h.r * 0.5, y: key === 'hat' ? h.y - h.r * 0.95 : h.y }
+    if (off) headgear.fly({ ...from, dir })
+    sayWear(a.id!, wearOf(w), dir, off ? { o: p.id, x: Math.round(from.x), y: Math.round(from.y), z, f: face } : undefined)
+    gearSound(p.id, off)
+    return left
+  }
+  const gearSound = (id: string, off: boolean) => sound(headgear.kind(id) === 'helmet' ? 'helmetHit' : off ? 'hatOff' : 'hatHit', null)
+  function stepWears(dt: number) {
+    for (const a of blastActors) {
+      const at = wearsOf(a)
+      if (!at) continue
+      const { w } = at
+      for (const key of ['hat', 'glasses'] as const) if (w[key].back > 0) w[key].back -= dt
+      const now = wearOf(w)
+      a.setWear?.(now)
+      // said again now and then while there is something to say (who has just come in, a message that was lost)
+      const news = `${now.hat},${now.glasses}` !== (heard.get(a.id!) ?? '0,0')
+      w.said += dt
+      if (news || (w.said > WEAR_SAY && (now.hat || now.glasses))) { w.said = 0; sayWear(a.id!, now, 0) }
+    }
+  }
+  // a zombie's own hat: the owner of the lobby decides, and what is left of it goes in the zombie's data
+  const zombieHat = (t: Target) => {
+    const hat = t.kind === 'zombie' ? hordeHat(hordeBody(t.data, t.id)) : null, was = (t.data as { hat?: ZombieHat } | undefined)?.hat
+    return hat && was?.m !== -1 && headgear.hits(hat) > 0 ? { id: hat, n: was?.n ?? 0 } : null
+  }
+  function zombieGearOff(t: Target, id: string, dir: number) {
+    const h = targetHead(t), v = hordeZombie(hordeBody(t.data, t.id))
+    if (h && v) headgear.fly({ id, x: h.x, y: h.y - h.r * 0.95, k: HUMAN_SKEL[v.skel].headR * HORDE_SCALE, face: t.face, dir })
+  }
   // where the last blow got each player here: what comes off them leaves from there (without it, from their middle),
   // `more` times the usual
   const struck = new Map<string, { x: number; y: number; more: number }>()
-  function hurtPlayer(a: Actor, damage: number, pushX: number, x: number, y: number) {
+  function hurtPlayer(a: (typeof blastActors)[number], damage: number, pushX: number, x: number, y: number, head = false, item?: ItemId | null) {
     if (!(damage > 0)) return
+    hitStop(item, head)
+    if (head) damage *= HEADSHOT.player * gearHit(a, Math.sign(pushX || 1))
     // (she flinches even from a weapon that does not push)
     const px = Math.sign(pushX || 1) * Math.max(PVP_MIN_PUSH, Math.abs(pushX))
+    const before = a.hp?.(), at = head ? a.head?.() : null
     a.push(px, -Math.abs(px) * PVP_LIFT, damage)
-    addText(x, y - 10, String(Math.round(damage)), '#ff8a7a')
+    // (all of it stopped by what she wears on her head)
+    if (damage <= 0) return
+    if (head) { headText(x, y, damage); sound('headshot', null) } else addText(x, y - 10, String(Math.round(damage)), '#ff8a7a')
     burst(x, y, 4, '#fff1cf', 160, 2)
-    if (a.id) struck.set(a.id, { x, y, more: 1 })
+    // (her life ran out: it starts over at once)
+    const down = !!at && before !== undefined && a.hp!() > before
+    if (down) headBurst(at)
+    if (a.id) struck.set(a.id, { x, y, more: Math.max(struck.get(a.id)?.more ?? 1, down ? HEADSHOT.kill : head ? HEADSHOT.more : 1) })
   }
   // whoever anything hurt here since the last frame: feathers fly, or blood, as much as the share of the life it took
   // (lib/pigchicken/hurt-spray.ts); online, the others see it too
@@ -1583,7 +1696,7 @@ export function createCombat() {
           const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r
           if (y > ctx.groundY || boxAt(ctx.boxes, x, y)) break
           const pal = playerAt(x, y, 0, undefined, b.pid)
-          if (pal?.id && !hit.has(pal.id)) { hit.add(pal.id); if (!parriesFrom(pal.id, b.x, b.y)) hurtPlayer(pal, b.damage, Math.cos(b.angle) * b.push, x, y) }
+          if (pal?.id && !hit.has(pal.id)) { hit.add(pal.id); if (!parriesFrom(pal.id, b.x, b.y)) hurtPlayer(pal, b.damage, Math.cos(b.angle) * b.push, x, y, headOfPlayer(pal, b.x, b.y, Math.cos(b.angle), Math.sin(b.angle))) }
         }
       }
       return
@@ -1605,7 +1718,7 @@ export function createCombat() {
       if (!line && (dist > b.reach || (Math.abs(diff) > b.arc / 2 && dist > 10))) continue
       b.struck?.add(a.id)
       if (parriesFrom(a.id, b.x, b.y, b.path ? undefined : b.kind)) continue
-      hurtPlayer(a, b.damage * (b.tip && isTipTouch(line ? touch(a)! : dist, b.reach) ? b.tip : 1), Math.sign(dx || 1) * b.push, cx - Math.sign(dx) * half, cy)
+      hurtPlayer(a, b.damage * (b.tip && isTipTouch(line ? touch(a)! : dist, b.reach) ? b.tip : 1), Math.sign(dx || 1) * b.push, cx - Math.sign(dx) * half, cy, line && headOfPlayer(a, b.x, b.y, Math.cos(b.angle), Math.sin(b.angle)))
     }
   }
   function stepRemoteBlows(dt: number, ctx: StepCtx) {
@@ -1620,7 +1733,7 @@ export function createCombat() {
     }
   }
   // melee: a blow (Golpe, the staffs' blows) or a Bicada, the only hits a Gongo answers to
-  function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null, melee = false) {
+  function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null, melee = false, head = false, item?: ItemId | null) {
     if (t.deadT > 0 || damage <= 0) return
     // Sequencers open with Usar. Gongos still accept melee hits.
     if (t.kind === 'button') {
@@ -1637,21 +1750,35 @@ export function createCombat() {
       burst(x, y, 6, '#7bdff2', 140, 2); sound('button', null)
       return
     }
-    // the owner's enemy: it shows the hit here and the owner decides what it does
+    const plain = damage
+    hitStop(item, head)
+    const hat = head ? zombieHat(t) : null, dir = Math.sign(pushX || 1)
+    if (head) { damage *= HEADSHOT.foe * (hat ? 1 - headgear.shield(hat.id) : 1); t.snap = { t: 0, dir } }
+    // the owner's enemy: it shows the hit here and the owner decides what it does (a headshot's extra included)
     if (t.mirror && reportHit && t.net !== undefined) {
       t.flash = 0.12
-      addText(x, y - 10, String(Math.round(damage)), t.kind === 'undead' ? '#c9ced6' : '#ffd166')
+      if (hat) gearSound(hat.id, false)
+      if (head && damage > 0) { headText(x, y, damage); sound('headshot', null) }
+      else if (damage > 0) addText(x, y - 10, String(Math.round(damage)), t.kind === 'undead' ? '#c9ced6' : '#ffd166')
       if (t.kind !== 'zombie') burst(x, y, 5, t.kind === 'undead' ? '#9aa0a8' : '#ffd166', 160, 2)
-      reportHit({ id: t.net, d: damage, px: pushX, x, y })
+      reportHit({ id: t.net, d: plain, px: pushX, x, y, ...(head ? { hs: 1 as const } : {}) })
       return
     }
     if (blocked(t, x, y)) return
-    if (t.dummy) { hurtDummy(t, damage, pushX, x, y); return }
+    if (t.dummy) { hurtDummy(t, damage, pushX, x, y, head); return }
     if (t.kind === 'undead') { hurtUndead(t, damage, x, y); return }
+    if (hat) {
+      const n = hat.n + 1, m = marksOf(n, headgear.hits(hat.id))
+      if (m < 0) zombieGearOff(t, hat.id, dir)
+      t.data = { ...(t.data as object | undefined), hat: { n, m, d: dir } satisfies ZombieHat }
+      gearSound(hat.id, m < 0)
+      // the hat took it all: it only flinches
+      if (damage <= 0) { t.vx += pushX; if (t.state !== 'attack') { t.state = 'hurt'; t.animT = 0 } return }
+    }
     damage *= 1 - (t.shield ?? 0)
     t.hp -= damage; t.flash = 0.12; t.wobble = Math.sign(pushX || 1) * 0.35; t.vx += pushX
-    addText(x, y - 10, String(Math.round(damage)), '#ffd166')
-    if (t.kind === 'zombie') enemyEffects.bleed(t, { share: damage / t.maxHp, dir: Math.sign(pushX), down: t.hp <= 0 }, x, y)
+    if (head) { headText(x, y, damage); sound('headshot', null) } else addText(x, y - 10, String(Math.round(damage)), '#ffd166')
+    if (t.kind === 'zombie') enemyEffects.bleed(t, { share: damage / t.maxHp, dir: Math.sign(pushX), down: t.hp <= 0 }, x, y, !head ? 1 : t.hp <= 0 ? HEADSHOT.kill : HEADSHOT.more)
     else burst(x, y, 5, '#ffd166', 160, 2)
     if (t.kind === 'zombie' && t.hp > 0 && t.state !== 'attack') { t.state = 'hurt'; t.animT = 0 }
     if (t.hp > 0) return
@@ -1664,6 +1791,7 @@ export function createCombat() {
       spawnUndead(t, pushX, by)
     } else if (t.kind === 'zombie') {
       t.state = 'dead'; t.animT = 0; t.deadT = ZOMBIE_TIMES.dead; kills.zombies++; sound('zombieDie', null)
+      if (head) { t.data = { ...(t.data as object | undefined), hs: 1 }; headBurst(targetHead(t)) }
     }
   }
 
@@ -1936,7 +2064,7 @@ export function createCombat() {
   }
 
   // a training dummy takes a hit: it loses life and breaks a stage at a time; wrecked, it only rattles and shows its tip again
-  function hurtDummy(t: Target, damage: number, pushX: number, x: number, y: number) {
+  function hurtDummy(t: Target, damage: number, pushX: number, x: number, y: number, head = false) {
     const d = t.dummy!
     t.flash = 0.12; t.wobble = Math.sign(pushX || 1) * (d.stage === 0 ? 0.15 : 0.35); t.vx += pushX * (d.stage === 0 ? 0.3 : 1)
     if (t.hp <= 0) {
@@ -1948,7 +2076,7 @@ export function createCombat() {
     const was = t.hp
     t.hp = Math.max(0, t.hp - damage)
     dummyChanged(t, was)
-    addText(x, y - 10, String(Math.round(damage)), '#ffd166')
+    if (head) { headText(x, y, damage); sound('headshot', null) } else addText(x, y - 10, String(Math.round(damage)), '#ffd166')
     burst(x, y, 5, '#ffd166', 160, 2)
     setStage(t)
     answerDummy(t)
@@ -3128,7 +3256,7 @@ export function createCombat() {
               break
             }
             const a = playerAt(x, y, d.size, undefined, pid)
-            if (a) { hurtPlayer(a, d.damage, Math.sign(s.x2 - s.x1) * 120, x, y); break }
+            if (a) { hurtPlayer(a, d.damage, Math.sign(s.x2 - s.x1) * 120, x, y, headOfPlayer(a, x, y, s.x2 - s.x1, s.y2 - s.y1)); break }
           }
         }
         tracers.push({ x1: s.x1, y1: s.y1, x2, y2, life: 0.12 }); burst(x2, y2, 4, '#fff3b0', 120, 2)
@@ -3466,9 +3594,10 @@ export function createCombat() {
           }
           if (b.note) {
             harmonize(t, bulletForce(b.item), Math.sign(b.vx) * 40, x, y, b.note, items[b.item].stun, b.item)
+            hitStop(b.item, false)
             if (t.kind === 'alien' || t.kind === 'zombie') grooveGain(b.by, 'play')
           }
-          else hitTarget(t, b.damage, Math.sign(b.vx) * 40, x, y, weaponClass(b.item))
+          else hitTarget(t, b.damage, Math.sign(b.vx) * 40, x, y, weaponClass(b.item), false, headOfTarget(t, x, y, b.vx, b.vy), b.item)
           b.hits.add(t.id)
           if (b.hits.size > b.pierce) return true
           break
@@ -3485,12 +3614,18 @@ export function createCombat() {
           if (pvpHits.get(b)?.has(a.id)) continue
           if (b.explode > 0 || dry) { b.x = x; b.y = y; return gone(x, y) }
           firstPvpHit(b, a.id)
-          hurtPlayer(a, b.remote ? items[b.item].damage : b.damage, Math.sign(b.vx) * 120, x, y)
+          hurtPlayer(a, b.remote ? items[b.item].damage : b.damage, Math.sign(b.vx) * 120, x, y, headOfPlayer(a, x, y, b.vx, b.vy), b.remote ? null : b.item)
           if (pvpHits.get(b)!.size + b.hits.size > b.pierce) { b.x = x; b.y = y; return true }
           break
         }
-        if (!b.remote && netBodyAt(x, y, b.size)) {
+        const far = b.remote ? undefined : netBodyHit(x, y, b.size)
+        if (far) {
           if (b.explode > 0 || dry) { b.x = x; b.y = y; return gone(x, y) }
+          // (her browser decides the damage; the crack and the micropausa are of who shot)
+          const h = far.pid === undefined ? null : netHead(far.pid, far.slot ?? 0)
+          const head = !!h && hitsHead(h, { l: far.x - 45, r: far.x + 45, t: h.y - h.r, b: far.y }, x, y, b.vx, b.vy)
+          hitStop(b.item, head)
+          if (head) sound('headshot', null)
           b.x = x; b.y = y; burst(x, y, 4, '#ff6b5b', 120, 2); return true
         }
       }
@@ -4061,7 +4196,7 @@ export function createCombat() {
         const at = lineTo(targetBox(t))
         if (at === null) return
         const x = origin.x + Math.cos(sw.angle) * at, y = origin.y + Math.sin(sw.angle) * at
-        hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(at, x, y)), Math.sign(Math.cos(sw.angle) || 1) * sw.push, x, y, 'impact', true)
+        hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(at, x, y)), Math.sign(Math.cos(sw.angle) || 1) * sw.push, x, y, 'impact', true, headOfTarget(t, x, y, Math.cos(sw.angle), Math.sin(sw.angle)), (sw.item as Owned | null)?.item)
         blow.impacts.push({ x: x - origin.x, y: y - origin.y, t: blow.t })
         blow.struck?.add(t)
         hits++
@@ -4075,7 +4210,7 @@ export function createCombat() {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
       if (Math.abs(diff) > sw.arc / 2 && dist > 10) return
       const hx = cx - Math.sign(dx) * t.w / 2
-      hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(dist, hx, cy)), Math.sign(dx || 1) * sw.push, hx, cy, 'impact', true)
+      hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(dist, hx, cy)), Math.sign(dx || 1) * sw.push, hx, cy, 'impact', true, false, (sw.item as Owned | null)?.item)
       blow.impacts.push({ x: hx - origin.x, y: cy - origin.y, ...(seg ? { t: blow.t } : {}) })
       blow.struck?.add(t)
       hits++
@@ -4093,7 +4228,7 @@ export function createCombat() {
       firstPvpHit(blow, a.id)
       if (parriesFrom(a.id, origin.x, origin.y, blow.path ? undefined : blow.kind)) { hits++; continue }
       const hx = cx - Math.sign(dx) * half
-      hurtPlayer(a, sw.damage * tipOf(at, hx, cy), Math.sign(dx || 1) * sw.push, hx, cy)
+      hurtPlayer(a, sw.damage * tipOf(at, hx, cy), Math.sign(dx || 1) * sw.push, hx, cy, !!seg?.line && headOfPlayer(a, origin.x, origin.y, Math.cos(sw.angle), Math.sin(sw.angle)), (sw.item as Owned | null)?.item)
       blow.impacts.push({ x: hx - origin.x, y: cy - origin.y, ...(seg ? { t: blow.t } : {}) })
       hits++
     }
@@ -5486,7 +5621,9 @@ export function createCombat() {
     /** A player's shares of the instruments diagram (Sopros, Cordas, Teclas, Percussão); null: the instruments as configured. */
     setInstrumentDex(id: string, shares: readonly number[] | null) { if (shares) instrumentDex.set(id, [...shares]); else instrumentDex.delete(id) },
     setQuantize(v: boolean) { quantizeAll = v },
-    bullets, thrown, targets, pickups, sparks, texts, racks, chests, seats, enemyEffects,
+    bullets, thrown, targets, pickups, sparks, texts, racks, chests, seats, enemyEffects, headgear,
+    /** the share of a frame this browser's players live now: less than 1 in the micropausa of a hit */
+    get stopTime() { return stopLeft > 0 ? STOP_TIME : 1 },
     // the fixed instrument the current player sits at (null: none), the free one they are next to, and getting up
     get seated() { return seated?.seat ?? null },
     get seatNear() { return seatNear.get(active) ?? null },
@@ -5639,6 +5776,7 @@ export function createCombat() {
     addRemoteActs(list: readonly NetAct[], pid: number) {
       let heard = 0
       for (const a of list) {
+        if (a.k === 'hh') { if (a.o && a.x !== undefined && a.y !== undefined) headgear.fly({ id: a.o, x: a.x, y: a.y, k: a.z ?? 0.5, face: a.f ?? 1, dir: a.d }); continue }
         if (a.k === 'vb') {
           const key = `${pid}:${a.s}`, d = items[a.i]
           if (!d) continue
@@ -5674,6 +5812,7 @@ export function createCombat() {
     /** the other browsers' violins' beams now (drawn like one's own) */
     get remoteBeams() { return [...remoteBeams.values()].map(r => r.beam) },
     setNetBodies(list: NetBody[]) { netBodies = list },
+    setNetHead(fn: (pid: number, slot: number) => Head | null) { netHead = fn },
     /** the other browsers' chickens, where they stand (world px, their feet) */
     get netBodies(): readonly NetBody[] { return netBodies },
     addRemoteShots,
@@ -5684,7 +5823,7 @@ export function createCombat() {
       if (h.un) { untune(t, h.un); return true }
       // a note in a voice no instrument has was sung by a soul flying free: it fills, and leaves no mark
       if (h.n) harmonize(t, h.d, h.px, h.x, h.y, { midi: h.n.m, color: h.n.c, sym: h.n.s, wave: h.n.w, phase: 0, voice: h.n.v as VoiceId }, h.st ?? 0, shotClass(null, h.n.v) ? null : 'soul')
-      else hitTarget(t, h.d, h.px, h.x, h.y)
+      else hitTarget(t, h.d, h.px, h.x, h.y, null, false, !!h.hs && !!targetHead(t))
       if (h.sh && shockable(t)) applyShock(t, h.sh[0], h.sh[1], h.sh[2])
       return true
     },
@@ -5696,8 +5835,12 @@ export function createCombat() {
         playNotes(deathNotes(deathSoundsFor(t.data).physical, music.chord(true), music.secondsPerBeat()), 'chip')
       } else if (change === 'convert') convert(t)
       else if (change === 'zombieHit' || change === 'zombieDie') {
-        enemyEffects.bleed(t, { share, dir: 0, down: change === 'zombieDie' })
-        if (change === 'zombieDie') sound('zombieDie', null)
+        const killed = change === 'zombieDie' && !!(t.data as { hs?: number } | undefined)?.hs
+        enemyEffects.bleed(t, { share, dir: 0, down: change === 'zombieDie' }, undefined, undefined, killed ? HEADSHOT.kill : t.snap ? HEADSHOT.more : 1)
+        if (change === 'zombieDie') { sound('zombieDie', null); if (killed) headBurst(targetHead(t)) }
+      } else if (change === 'hatOff') {
+        const id = hordeHat(hordeBody(t.data, t.id))
+        if (id) zombieGearOff(t, id, (t.data as { hat?: ZombieHat }).hat?.d ?? 1)
       } else if (change === 'zombieRest') enemyEffects.rest(t)
       else if (change === 'undeadDie') breakUndead(t)
       else { burst(t.x, t.y - t.h / 2, 16, (t.data as UndeadState | undefined)?.eye ?? '#ffffff', 200, 4); addText(t.x, t.y - t.h - 50, tr('pássaro morto-vivo!'), '#c9ced6') }
@@ -6136,11 +6279,11 @@ export function createCombat() {
               targets.forEach(t => {
                 if (hit.has(t.id) || t.deadT > 0 || x < t.x - t.w / 2 || x > t.x + t.w / 2 || y < t.y - t.h || y > t.y) return
                 hit.add(t.id)
-                hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact', true)
+                hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact', true, headOfTarget(t, at.x, at.y, Math.cos(peck!.angle), Math.sin(peck!.angle)), 'peck')
               })
               // Dano entre jogadores: the beak hurts the other players here too
               const pal = pvp ? playerAt(x, y, 0, active) : undefined
-              if (pal?.id && firstPvpHit(peck!, pal.id)) hurtPlayer(pal, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y)
+              if (pal?.id && firstPvpHit(peck!, pal.id)) hurtPlayer(pal, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, headOfPlayer(pal, at.x, at.y, Math.cos(peck!.angle), Math.sin(peck!.angle)), 'peck')
               for (const p of pickups) if (Math.hypot(x - p.x, y - (p.y - PICKUP_HIT_R)) <= PICKUP_HIT_R) touched.add(p)
             }
           }
@@ -6378,7 +6521,7 @@ export function createCombat() {
         stepRemoteBlows(dt, ctx)
         for (let i = bullets.length - 1; i >= 0; i--) {
           const b = bullets[i]
-          if (!stepBullet(b, dt * timeAt(b.x, b.y), ctx)) continue
+          if (!stepBullet(b, dt * (b.remote ? zoneTimeAt(b.x, b.y) : timeAt(b.x, b.y)), ctx)) continue
           bullets.splice(i, 1)
           // (one's own spinning note: the others drop theirs too, whatever ended it)
           if (b.orbit && !b.remote && netOn) netShots.push({ k: 'ox', i: b.item, c: b.orbit.id })
@@ -6390,7 +6533,7 @@ export function createCombat() {
 
       // thrown items: spin, hit once, land as a pickup
       if (world) for (let i = thrown.length - 1; i >= 0; i--) {
-        const t = thrown[i], dt = frameDt * timeAt(t.x, t.y)
+        const t = thrown[i], dt = frameDt * (t.remote ? zoneTimeAt : timeAt)(t.x, t.y)
         const py = t.y
         if (air && !t.room) inAir(t, WIND_GRIP.thrown, air.push.shots, dt)
         t.vy += THROW_GRAVITY * gravityAt(t.x, t.y) * dt; t.x += t.vx * dt; t.y += t.vy * dt; t.angle += t.spin * dt
@@ -6399,14 +6542,14 @@ export function createCombat() {
         if (!t.hit && !t.room) for (const g of targets) {
           if (g.deadT > 0) continue
           if (Math.abs(t.x - g.x) < g.w / 2 + 10 && t.y > g.y - g.h && t.y < g.y) {
-            if (!t.remote) { hitTarget(g, t.damage, Math.sign(t.vx) * 220, t.x, t.y, 'impact'); zap({ x: t.x, y: t.y }, [g], items[t.owned.item], false, t.owned) }
+            if (!t.remote) { hitTarget(g, t.damage, Math.sign(t.vx) * 220, t.x, t.y, 'impact', false, headOfTarget(g, t.x, t.y, t.vx, t.vy), t.owned.item); zap({ x: t.x, y: t.y }, [g], items[t.owned.item], false, t.owned) }
             t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200)
           }
         }
         // Dano entre jogadores: it hits the other players here once (another browser's, with its item's damage)
         if (pvp && !t.hit && !t.room) {
           const a = playerAt(t.x, t.y, 10, t.remote ? undefined : t.by, t.pid)
-          if (a) { hurtPlayer(a, t.remote ? items[t.owned.item].throwDamage : t.damage, Math.sign(t.vx) * 220, t.x, t.y); t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200) }
+          if (a) { hurtPlayer(a, t.remote ? items[t.owned.item].throwDamage : t.damage, Math.sign(t.vx) * 220, t.x, t.y, headOfPlayer(a, t.x, t.y, t.vx, t.vy), t.remote ? null : t.owned.item); t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200) }
         }
         const top = landing(tBoxes, t.x, py, t.y, b => b.solid !== false)
         const side = !top && solidAt(tBoxes, t.x, t.y)
@@ -6432,12 +6575,12 @@ export function createCombat() {
           if (!f.remote) for (const g of targets) {
             if (g.deadT > 0 || f.hits.has(g.id) || Math.abs(f.x - g.x) > g.w / 2 + 16 || f.y < g.y - g.h - 12 || f.y > g.y + 12) continue
             f.hits.add(g.id)
-            hitTarget(g, f.damage, Math.sign(f.vx || 1) * f.push, f.x, f.y, 'impact')
+            hitTarget(g, f.damage, Math.sign(f.vx || 1) * f.push, f.x, f.y, 'impact', false, headOfTarget(g, f.x, f.y, f.vx, f.vy), f.owned.item)
             if (g.kind !== 'button') zap({ x: f.x, y: f.y }, [g], fd, false, f.owned)
           }
           // Dano entre jogadores: the other players here it crosses (another browser's, with its item's numbers)
           const a = pvp ? playerAt(f.x, f.y, 16, f.remote ? undefined : f.owner, f.pid) : undefined
-          if (a?.id && firstPvpHit(f, a.id)) hurtPlayer(a, f.remote ? fd.returnDamage : f.damage, Math.sign(f.vx || 1) * (f.remote ? fd.returnPush : f.push), f.x, f.y)
+          if (a?.id && firstPvpHit(f, a.id)) hurtPlayer(a, f.remote ? fd.returnDamage : f.damage, Math.sign(f.vx || 1) * (f.remote ? fd.returnPush : f.push), f.x, f.y, headOfPlayer(a, f.x, f.y, f.vx, f.vy), f.remote ? null : f.owned.item)
         }
         // it bends to the side she turned the aim to since the throw; the bend follows the aim in about a tenth of a
         // second, so a change of side is a smooth turn
@@ -6581,6 +6724,9 @@ export function createCombat() {
       if (!world) return
       spillPlayers()
       enemyEffects.step(frameDt, boxes, groundY, gravityAt, timeAt)
+      headgear.step(frameDt, boxes, groundY, gravityAt, timeAt, p => { sound('gearBreak', null); burst(p.x, p.y, 6, '#d8cdb8', 150, 2) })
+      stepWears(frameDt)
+      stopLeft = Math.max(0, stopLeft - frameDt); stopRest = Math.max(0, stopRest - frameDt)
       // the Baús: the lid eases open or shut, the shiver fades and one that closes again does so after its time
       for (const c of chests) {
         c.lid = c.open ? Math.min(1, c.lid + dt * 4) : Math.max(0, c.lid - dt * 3)
@@ -6624,8 +6770,9 @@ export function createCombat() {
       targets.forEach(t => { if (t.blast && !t.mirror) { t.x -= t.blast.x; t.y -= t.blast.y } })
       const e = env(groundY, body.x, body.y)
       // each target on the time of where it is (its middle)
-      const tdt = (t: { x: number; y: number; h: number }) => frameDt * timeAt(t.x, t.y - t.h / 2)
-      stepFormations(targets.some(t => t.mirror) ? targets.filter(t => !t.mirror) : targets, dt, e, (x, y) => timeAt(x, y))
+      const tdt = (t: { x: number; y: number; h: number }) => frameDt * foeTimeAt(t.x, t.y - t.h / 2)
+      for (const t of targets) if (t.snap && (t.snap.t += tdt(t)) >= HEAD_SNAP.time) delete t.snap
+      stepFormations(targets.some(t => t.mirror) ? targets.filter(t => !t.mirror) : targets, dt, e, foeTimeAt)
       for (let i = targets.length - 1; i >= 0; i--) {
         const t = targets[i]
         if ((t.kind === 'alien' || t.kind === 'zombie') && !t.mirror && !stepEnemy(t, tdt(t), e)) {
