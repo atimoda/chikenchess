@@ -261,3 +261,28 @@ test('custom tree climbable lines are cached independently of their one-way floo
   delete el.dataset.chickenWalls
   assert.equal(chickenPlatformWalls(el), null)
 })
+
+test('what is drawn in WebGL is laid on the canvas at its turn, and only the part that was drawn', () => {
+  const { GlLayer } = loadTs('components/pigchicken/draw/gl/layer.ts')
+  const said = [], canvas = { width: 200, height: 100 }
+  const ctx = { canvas, save() {}, restore() {}, setTransform() {}, drawImage: (_, ...at) => said.push(at.slice(0, 4)) }
+  const none = () => ({ l: Infinity, t: Infinity, r: -Infinity, b: -Infinity })
+  const gl = { canvas: { width: 300, height: 50 }, box: none(), begin(w, h) { said.push(['begin', w, h]); this.box = none() }, end() {}, drop() { said.push('drop') } }
+  const layer = new GlLayer(gl, ctx)
+  layer.at = { x: 10, y: 0, z: 2 }
+  layer.under(0, 0, 100, 100); layer.paint()
+  assert.deepEqual(said, [])
+  layer.open().box = { l: 20.4, t: 10, r: 60, b: 400 }
+  assert.deepEqual(said, [['begin', 300, 100]])
+  // beside it: it can wait; over it: it goes first
+  layer.under(40, 0, 10, 50)
+  assert.equal(said.length, 1)
+  layer.under(20, 20, 10, 10)
+  assert.deepEqual(said[1], [20, 10, 40, 90])
+  layer.paint()
+  assert.equal(said.length, 2)
+  // off the canvas: nothing to lay
+  layer.open().box = { l: 210, t: 0, r: 260, b: 20 }
+  layer.paint()
+  assert.equal(said.at(-1), 'drop')
+})

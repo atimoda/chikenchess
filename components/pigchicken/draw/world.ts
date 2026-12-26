@@ -23,6 +23,8 @@ import { drawHeadgear } from "./headgear"
 import { drawRemains, lookTargets, drawBird, drawUndead, drawPerson, drawButton, drawAlien, drawZombie, drawDummy, drawDummyTip } from "./creatures"
 import { drawHoldTrail, drawNote, drawPuff } from "./effects"
 import { drawItem, type Ctx } from "./shared"
+import { glAlien, glFloor, glFlying, glPerson, glZombie } from "./gl/figures"
+import { glLayer } from "./gl/layer"
 import { chestMarks, drawChest } from "./chests"
 import { drawHarp, seatMarks } from "./harp"
 import { drawDrumKit } from "./drumkit"
@@ -88,9 +90,16 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   const floorY = combat.targets.find(t => t.kind === "dummy")?.y ?? WORLD_GROUND_Y
   // what lies inside a house shows only while that house is open on this screen (or in the Modo editor)
   const shows = roomVisible ?? houseRoomsStore.shows
-  drawStains(ctx, combat.enemyEffects, camX, visible)
-  drawPieces(ctx, combat.enemyEffects, camX, visible)
-  drawRemains(ctx, combat.enemyEffects, camX, visible)
+  // the horde, its blood and its feathers in WebGL, in the same order; with none, on this canvas
+  const fx = combat.enemyEffects, layer = glLayer(ctx)
+  if (layer) {
+    if (fx.stains.length || fx.pieces.length || fx.bodies.length) glFloor(layer.open(), fx, camX, layer.at, visible)
+    layer.paint()
+  } else {
+    drawStains(ctx, fx, camX, visible)
+    drawPieces(ctx, fx, camX, visible)
+    drawRemains(ctx, fx, camX, visible)
+  }
   drawHeadgear(ctx, combat.headgear, camX, visible)
   combat.racks.forEach(r => {
     const x = X(r.x), groundY = r.y ?? floorY
@@ -161,7 +170,13 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     if (!visible(o.x, o.y + 80) || (roomVisible && !roomVisible(o.room?.id))) return
     ctx.save(); ctx.translate(X(o.x), o.y); ctx.rotate(o.angle); drawItem(ctx, o.owned.item, 64, 34); ctx.restore()
   })
-  combat.critters.forEach(c => { if (!visible(c.x, c.y + 60)) return; if (c.kind === "bird") drawBird(ctx, c, X(c.x)); else drawPerson(ctx, c, X(c.x)) })
+  combat.critters.forEach(c => {
+    if (!visible(c.x, c.y + 60)) return
+    if (layer && c.kind !== "bird") { glPerson(layer.open(), c, X(c.x), layer.at); return }
+    layer?.under(X(c.x) - 80, c.y - 180, 160, 240)
+    if (c.kind === "bird") drawBird(ctx, c, X(c.x)); else drawPerson(ctx, c, X(c.x))
+  })
+  layer?.paint()
   drawFlights(ctx, combat, camX, view, domes ? f => !flightOverDome(f) : undefined)
   drawHooks(ctx, combat, camX, view)
   drawCards(ctx, combat, camX, view)
@@ -190,14 +205,23 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   combat.targets.forEach(g => {
     if (!visible(g.x, g.y + 60, Math.max(320, g.w + 160), g.h + 240)) return
     if (g.state === "converted" || (g.kind === "undead" && g.deadT > 0 && g.state !== "bird")) return
+    const odd = g.kind !== "button" && (!!g.shock || combat.zoneEffectsAt(g.x, g.y - g.h / 2).xray)
+    if (layer && !odd && g.kind === "zombie") { glZombie(layer.open(), g, X(g.x), layer.at); return }
+    if (layer && !odd && g.kind === "alien" && !lookSpecies(g.data)) { glAlien(layer.open(), g, X(g.x), layer.at); return }
+    layer?.under(X(g.x) - Math.max(160, g.w / 2 + 80), g.y - g.h - 180, Math.max(320, g.w + 160), g.h + 240)
     // shocked by a lightning weapon: it shakes and blinks in x-ray
     if (g.shock && g.kind !== "button") drawShocked(ctx, g, X(g.x), t, (c, x) => drawTarget(c, g, x))
     // standing in a Zona with x-ray: always in x-ray
-    else if (g.kind !== "button" && combat.zoneEffectsAt(g.x, g.y - g.h / 2).xray) drawXray(ctx, g, X(g.x), (c, x) => drawTarget(c, g, x))
+    else if (odd) drawXray(ctx, g, X(g.x), (c, x) => drawTarget(c, g, x))
     else drawTarget(ctx, g, X(g.x))
   })
-  drawSpray(ctx, combat.enemyEffects, camX, visible)
-  drawFeathers(ctx, combat.enemyEffects, camX, visible)
+  if (layer) {
+    if (fx.drops.length || fx.feathers.length) glFlying(layer.open(), fx, camX, layer.at, visible)
+    layer.paint()
+  } else {
+    drawSpray(ctx, fx, camX, visible)
+    drawFeathers(ctx, fx, camX, visible)
+  }
   const pulse = Math.pow(1 - combat.music.beatPhase, 3)
   combat.bullets.forEach(b => {
     if (bulletOverDome(b)) return

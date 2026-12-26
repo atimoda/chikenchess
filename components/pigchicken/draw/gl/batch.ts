@@ -1,11 +1,11 @@
-// The lab's WebGL2 renderer: everything of a scene goes into one list of instances (images, ellipses, rectangles and
-// curved strokes), drawn in order with as few draw calls as there are changes of texture. Coordinates are screen px
-// (before the canvas density); colours are plain RGB with their alpha.
+// The WebGL2 renderer: everything goes into one list of instances (images, ellipses, rectangles, curved strokes and
+// their glows), drawn in order with as few draw calls as there are changes of texture. Coordinates are px of the
+// canvas over the density given to begin(); colours are plain RGB with their alpha.
 export type Region = { x: number; y: number; w: number; h: number }
 export type RGB = readonly [number, number, number]
 
 const COLS = 10, FLOATS = 17, MAX = 16384
-const IMAGE = 0, ELLIPSE = 1, STROKE = 2, PIXELS = 3, RECT = 4
+const IMAGE = 0, ELLIPSE = 1, STROKE = 2, PIXELS = 3, RECT = 4, GLOW = 5, HALO = 6
 
 const VERT = `#version 300 es
 layout(location=0) in vec2 corner;
@@ -15,12 +15,12 @@ layout(location=3) in vec4 a2;
 layout(location=4) in vec4 a3;
 layout(location=5) in float a4;
 uniform vec2 size;
-out vec2 st; out vec4 color; flat out float kind; flat out float halfW; flat out float bright;
+out vec2 st; out vec4 color; flat out float kind; flat out float halfW; flat out float bright; flat out float soft;
 void main() {
-  kind = a1.w; halfW = a1.z; bright = a4; color = a3;
+  kind = a1.w; halfW = a1.z; bright = a4; color = a3; soft = kind == ${STROKE}.0 ? a2.x : 0.;
   vec2 pos;
   if (kind == ${STROKE}.0) {
-    float n = ${COLS}.0, i = floor(corner.x * n + .5), t = clamp((i - 1.) / (n - 2.), 0., 1.), pad = halfW + 1.;
+    float n = ${COLS}.0, i = floor(corner.x * n + .5), t = clamp((i - 1.) / (n - 2.), 0., 1.), pad = halfW + 1. + 3. * soft;
     vec2 p0 = a0.xy, q = a0.zw, p2 = a1.xy, d = mix(q - p0, p2 - q, t);
     if (dot(d, d) < 1e-6) d = p2 - p0;
     if (dot(d, d) < 1e-6) d = vec2(1., 0.);
@@ -30,34 +30,51 @@ void main() {
     st = vec2(cap, (corner.y * 2. - 1.) * pad);
   } else {
     pos = a0.xy + corner.x * a0.zw + corner.y * a1.xy;
-    st = kind == ${IMAGE}.0 || kind == ${PIXELS}.0 ? a2.xy + corner * a2.zw : corner * 2. - 1.;
+    st = kind == ${IMAGE}.0 || kind == ${PIXELS}.0 || kind == ${GLOW}.0 ? a2.xy + corner * a2.zw : corner * 2. - 1.;
   }
   gl_Position = vec4(pos.x / size.x * 2. - 1., 1. - pos.y / size.y * 2., 0., 1.);
 }`
 const FRAG = `#version 300 es
 precision highp float;
-in vec2 st; in vec4 color; flat in float kind; flat in float halfW; flat in float bright;
+in vec2 st; in vec4 color; flat in float kind; flat in float halfW; flat in float bright; flat in float soft;
 uniform sampler2D tex;
 out vec4 o;
+float erf(float x) { float a = abs(x), t = 1. / (1. + .47047 * a); return sign(x) * (1. - t * (.3480242 + t * (-.0958798 + t * .7478556)) * exp(-a * a)); }
 void main() {
   if (kind == ${IMAGE}.0) o = texture(tex, st) * color.a;
   else if (kind == ${PIXELS}.0) o = texelFetch(tex, ivec2(st * vec2(textureSize(tex, 0))), 0) * color.a;
   else {
     float a = color.a;
     if (kind == ${ELLIPSE}.0) { float l = length(st); a *= clamp((1. - l) / max(fwidth(l), 1e-4) + .5, 0., 1.); }
-    else if (kind == ${STROKE}.0) a *= clamp(halfW - length(st) + .5, 0., 1.);
+    else if (kind == ${STROKE}.0) {
+      float l = length(st);
+      if (soft > 0.) { float s = 1. / (1.41421 * soft); a *= .5 * (erf((halfW - l) * s) + erf((halfW + l) * s)); }
+      else a *= clamp(halfW - l + .5, 0., 1.);
+    }
+    else if (kind == ${GLOW}.0) a *= texture(tex, st).a;
+    else if (kind == ${HALO}.0) a *= exp(-4.5 * dot(st, st));
     o = vec4(color.rgb * a, a);
   }
   o.rgb = min(o.rgb * bright, vec3(o.a));
 }`
 
 const colours = new Map<string, RGB>()
-export function rgb(hex: string): RGB {
-  let c = colours.get(hex)
+let namer: CanvasRenderingContext2D | null = null
+/** A CSS colour as numbers (its own alpha, if it has one, is left out). */
+export function rgb(css: string): RGB {
+  let c = colours.get(css)
   if (!c) {
+    let hex = css
+    if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(css)) {
+      namer ??= document.createElement("canvas").getContext("2d")!
+      namer.fillStyle = "#000"; namer.fillStyle = css
+      const said = namer.fillStyle as string, m = /^rgba?\((\d+), (\d+), (\d+)/.exec(said)
+      hex = m ? `#${[1, 2, 3].map(i => Number(m[i]).toString(16).padStart(2, "0")).join("")}` : said
+    }
     const h = hex.length === 4 ? hex.slice(1).replace(/./g, "$&$&") : hex.slice(1), n = parseInt(h, 16)
     c = [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]
-    colours.set(hex, c)
+    if (colours.size > 2000) colours.clear()
+    colours.set(css, c)
   }
   return c
 }
@@ -67,6 +84,8 @@ export class GlStage {
   readonly maxTexture: number
   /** draw calls and instances of the last frame; bytes of textures held */
   calls = 0; drawn = 0; textureBytes = 0
+  /** the box (px of the canvas) of all that was drawn since begin() */
+  box = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity }
   /** a multiplier of colour over what is drawn next (a blow's flash) */
   bright = 1
   private data = new Float32Array(MAX * FLOATS)
@@ -74,14 +93,15 @@ export class GlStage {
   private bound: WebGLTexture | null = null
   private atlas: WebGLTexture | null = null
   private atlasSize = 2048
-  private places = new Map<HTMLCanvasElement, Region>()
+  private places = new WeakMap<HTMLCanvasElement, Region>()
   private shelf = { x: 0, y: 0, h: 0 }
   private size: WebGLUniformLocation
   private buffer: WebGLBuffer
   private k = 1
 
-  constructor(readonly canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" })
+  /** clear: nothing behind what is drawn (to be laid over another canvas); real: refuse a WebGL done by the processor. */
+  constructor(readonly canvas: HTMLCanvasElement, { clear = false, real = false } = {}) {
+    const gl = canvas.getContext("webgl2", { alpha: clear, antialias: false, depth: false, failIfMajorPerformanceCaveat: real, powerPreference: "high-performance" })
     if (!gl) throw new Error("WebGL2 indisponível neste navegador")
     this.gl = gl
     this.maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
@@ -110,14 +130,17 @@ export class GlStage {
     this.newAtlas()
   }
 
-  begin(w: number, h: number, density: number, [r, g, b]: RGB) {
-    const { gl, canvas } = this, cw = Math.round(w * density), ch = Math.round(h * density)
+  begin(w: number, h: number, density: number, back: RGB | null) {
+    const { gl, canvas } = this, cw = Math.round(w * density), ch = Math.round(h * density), [r, g, b] = back ?? BLACK
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch }
     this.k = density; this.calls = this.drawn = 0; this.bright = 1
+    this.box = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity }
     gl.viewport(0, 0, cw, ch); gl.uniform2f(this.size, cw, ch)
-    gl.clearColor(r, g, b, 1); gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.clearColor(r, g, b, back ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT)
   }
   end() { this.flush() }
+  /** Forgets what waits to be drawn. */
+  drop() { this.count = 0 }
 
   private flush() {
     if (!this.count) return
@@ -133,7 +156,15 @@ export class GlStage {
   }
   private push(kind: number, x: number, y: number, ax: number, ay: number, bx: number, by: number, half: number, u: number, v: number, uw: number, vh: number, c: RGB, alpha: number) {
     if (this.count === MAX) this.flush()
-    const d = this.data, k = this.k
+    const d = this.data, k = this.k, box = this.box
+    if (kind === STROKE) {
+      const pad = half + 1 / k + 3 * u / k
+      box.l = Math.min(box.l, (Math.min(x, ax, bx) - pad) * k); box.r = Math.max(box.r, (Math.max(x, ax, bx) + pad) * k)
+      box.t = Math.min(box.t, (Math.min(y, ay, by) - pad) * k); box.b = Math.max(box.b, (Math.max(y, ay, by) + pad) * k)
+    } else {
+      box.l = Math.min(box.l, (x + Math.min(0, ax) + Math.min(0, bx)) * k); box.r = Math.max(box.r, (x + Math.max(0, ax) + Math.max(0, bx)) * k)
+      box.t = Math.min(box.t, (y + Math.min(0, ay) + Math.min(0, by)) * k); box.b = Math.max(box.b, (y + Math.max(0, ay) + Math.max(0, by)) * k)
+    }
     let i = this.count++ * FLOATS
     d[i++] = x * k; d[i++] = y * k; d[i++] = ax * k; d[i++] = ay * k; d[i++] = bx * k; d[i++] = by * k; d[i++] = half * k; d[i++] = kind
     d[i++] = u; d[i++] = v; d[i++] = uw; d[i++] = vh
@@ -143,13 +174,24 @@ export class GlStage {
   /** An ellipse with its half axes along the screen's. */
   ellipse(x: number, y: number, rx: number, ry: number, c: RGB, alpha = 1) { this.push(ELLIPSE, x - rx, y - ry, rx * 2, 0, 0, ry * 2, 0, 0, 0, 0, 0, c, alpha) }
   rect(x: number, y: number, w: number, h: number, c: RGB, alpha = 1) { this.push(RECT, x, y, w, 0, 0, h, 0, 0, 0, 0, 0, c, alpha) }
-  /** A round-ended curve from (x0, y0) to (x2, y2) with one control point. */
-  stroke(x0: number, y0: number, qx: number, qy: number, x2: number, y2: number, width: number, c: RGB, alpha = 1) { this.push(STROKE, x0, y0, qx, qy, x2, y2, width / 2, 0, 0, 0, 0, c, alpha) }
+  /** A round-ended curve from (x0, y0) to (x2, y2) with one control point. soft: only its shape blurred by so many px. */
+  stroke(x0: number, y0: number, qx: number, qy: number, x2: number, y2: number, width: number, c: RGB, alpha = 1, soft = 0) { this.push(STROKE, x0, y0, qx, qy, x2, y2, width / 2, soft * this.k, 0, 0, 0, c, alpha) }
   /** A small canvas of the game (kept in the atlas) with its corner at (x, y) and its sides (ax, ay) and (bx, by). */
   image(img: HTMLCanvasElement, x: number, y: number, ax: number, ay: number, bx: number, by: number, alpha = 1, pixels = false) {
     const p = this.place(img), s = this.atlasSize
     this.bind(this.atlas)
     this.push(pixels ? PIXELS : IMAGE, x, y, ax, ay, bx, by, 0, p.x / s, p.y / s, p.w / s, p.h / s, WHITE, alpha)
+  }
+  /** The blurred shape (white on clear) of an image, in a colour. */
+  glow(img: HTMLCanvasElement, x: number, y: number, ax: number, ay: number, bx: number, by: number, c: RGB, alpha = 1) {
+    const p = this.place(img), s = this.atlasSize
+    this.bind(this.atlas)
+    this.push(GLOW, x, y, ax, ay, bx, by, 0, p.x / s, p.y / s, p.w / s, p.h / s, c, alpha)
+  }
+  /** The blurred shape of a disc of radius r. */
+  halo(x: number, y: number, r: number, soft: number, c: RGB, alpha = 1) {
+    const peak = 1 - Math.exp(-r * r / (2 * soft * soft)), far = 3 * r / Math.sqrt(2 * peak)
+    this.push(HALO, x - far, y - far, far * 2, 0, 0, far * 2, 0, 0, 0, 0, 0, c, alpha * peak)
   }
   /** A texture of its own, upright. */
   texture(t: WebGLTexture, x: number, y: number, w: number, h: number) {
@@ -179,7 +221,7 @@ export class GlStage {
     this.bind(this.atlas)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, this.atlasSize, this.atlasSize); this.filter(gl.LINEAR)
     this.textureBytes += this.atlasSize ** 2 * 4
-    this.places.clear(); this.shelf = { x: 0, y: 0, h: 0 }
+    this.places = new WeakMap(); this.shelf = { x: 0, y: 0, h: 0 }
   }
   private place(img: HTMLCanvasElement): Region {
     const known = this.places.get(img)
@@ -195,4 +237,4 @@ export class GlStage {
     return p
   }
 }
-const WHITE: RGB = [1, 1, 1]
+const WHITE: RGB = [1, 1, 1], BLACK: RGB = [0, 0, 0]

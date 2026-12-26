@@ -49,7 +49,7 @@ export function humanPieces(id: string, v: HumanSpec, face: HumanFace): HumanPie
 }
 
 type Stamp = { canvas: HTMLCanvasElement | null; lit?: HTMLCanvasElement }
-const stamps = lru<Stamp>(160)
+const stamps = lru<Stamp>(400)
 const stampKey = (p: Extract<HumanPiece, { kind: "art" }>) => `${p.unit}|${p.box.join(" ")}|${p.inner}`
 export function humanStamp(p: Extract<HumanPiece, { kind: "art" }>): HTMLCanvasElement | null {
   const key = stampKey(p)

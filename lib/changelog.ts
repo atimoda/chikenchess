@@ -7,9 +7,10 @@ const RECENT = [
   {
     version: '2.40.1',
     date: '26/12/2026',
-    title: 'Golpes em zumbis mais leves no celular',
+    title: 'Hordas mais leves, desenhadas em WebGL',
     groups: [
       { title: 'Pátio · Desempenho', items: [
+        'Zumbis, sangue, penas, aliens comuns e a plateia da Ópera agora são desenhados em WebGL, com a mesma aparência. Hordas grandes e brigas com muitas notas devem travar bem menos, principalmente no celular. Em aparelhos sem WebGL, tudo continua como antes.',
         'O clarão branco do zumbi que leva um golpe ficou muito mais leve de desenhar, com a mesma aparência. Brigas com vários zumbis devem travar menos, principalmente no celular.',
       ] },
     ],

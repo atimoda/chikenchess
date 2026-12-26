@@ -10,7 +10,7 @@ import { DORTMUND_SCREENS, DORTMUND_SKY, dortmundLayout } from "@/lib/pigchicken
 import { skyLook } from "@/lib/pigchicken/sky"
 import { SCENE_W, WORLD_GROUND_Y, worldScenes } from "@/lib/pigchicken/world"
 import { FLOOR, STREET_W, ZOOM } from "./scenes"
-import type { GlStage } from "./gl"
+import type { GlStage } from "@/components/pigchicken/draw/gl/batch"
 
 export const cameraY = (H: number) => H * FLOOR - WORLD_GROUND_Y
 let world: HTMLElement | null = null

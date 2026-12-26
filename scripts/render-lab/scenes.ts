@@ -1,21 +1,23 @@
 // The lab's situations: what happens in them is worked out once, the same way for both technologies, from a fixed seed.
 // Drawing never changes it.
 import { BLOOD, type HurtSkin } from "@/lib/pigchicken/hurt-spray"
-import type { Target } from "@/lib/pigchicken/combat"
+import type { Combat, Target } from "@/lib/pigchicken/combat"
 import { ALIEN_COLORS, ALIEN_FRAMES, ALIEN_PIXEL, ZOMBIE_TIMES } from "@/lib/pigchicken/enemies"
 import { EnemyEffects } from "@/lib/pigchicken/enemy-effects"
 import { RAIN_PLANES } from "@/lib/pigchicken/weather"
+import { MUSIC_BAR } from "@/lib/pigchicken/note-force"
 import { hordeSize, rollHordeBody, type HordeBody } from "@/lib/chicken/humanoid-horde"
 import { lookTargets } from "@/components/pigchicken/draw/creatures"
 import type { Drop } from "@/components/pigchicken/draw/weather"
 
-export type SceneId = "horde" | "blood" | "aliens" | "rain" | "street" | "zoom" | "all"
+export type SceneId = "horde" | "blood" | "notes" | "aliens" | "rain" | "street" | "zoom" | "all"
 /** load: what the slider counts (none: always the same scene); top: where the search for the limit stops;
     tuned: today's technology has something to gain here (stage.ts). */
 export type SceneDef = { id: SceneId; name: string; note: string; load?: { unit: string; start: number; min: number; max: number; top: number }; street?: boolean; tuned?: boolean }
 export const SCENES: SceneDef[] = [
   { id: "horde", tuned: true, name: "Horda de zumbis", note: "Andando, mordendo, apanhando e caindo.", load: { unit: "zumbis", start: 40, min: 5, max: 600, top: 6000 } },
   { id: "blood", tuned: true, name: "Sangue e penas", note: "Cada briga solta sangue, penas, manchas e poças.", load: { unit: "brigas", start: 6, min: 1, max: 60, top: 400 } },
+  { id: "notes", tuned: true, name: "Notas na horda", note: "Clarão na cor da nota, brilho do choque, barra de harmonia e gente correndo.", load: { unit: "zumbis", start: 20, min: 5, max: 300, top: 3000 } },
   { id: "aliens", name: "Aliens", note: "Já usam imagens prontas no jogo.", load: { unit: "aliens", start: 60, min: 10, max: 2000, top: 20000 } },
   { id: "rain", name: "Chuva forte", note: "Cinco planos de chuva em volta do cenário.", load: { unit: "% de chuva", start: 100, min: 50, max: 2000, top: 20000 } },
   { id: "street", name: "Rua de Dortmund", note: "A câmera anda pela rua, com o zoom em 100%.", street: true },
@@ -29,6 +31,7 @@ export const STREET_W = 3000, ZOOM = { min: 0.75, max: 1.25 }
 /** The floor's height on the screen (share of it). */
 export const FLOOR = 0.8
 
+const NOTES = ["#ff6b81", "#ffd166", "#7bd88f", "#4cc9f0", "#c77dff"]
 // a fighter's own clock: `next` s to its next blow
 type Fighter = { t: Target; next: number; blows: number; speed: number; fx: EnemyEffects; flash: number }
 // different people in the hordes: as many as the images the game keeps at once hold with room to spare
@@ -39,15 +42,17 @@ export class Sim {
   fighters: Fighter[] = []
   effects: EnemyEffects[] = []
   aliens: Target[] = []
+  /** who the zombies became */
+  people: Combat["critters"] = []
   drops: Drop[][] = RAIN_PLANES.map(() => [])
   rain = 0
   time = 0
   cam = { x: 0, zoom: 1 }
   private seed = 77
-  private people: HordeBody[]
+  private crowd: HordeBody[]
 
   constructor(readonly scene: SceneId, readonly W: number, readonly H: number, load: number) {
-    this.people = Array.from({ length: PEOPLE }, () => rollHordeBody(this.rand))
+    this.crowd = Array.from({ length: PEOPLE }, () => rollHordeBody(this.rand))
     this.setLoad(load)
   }
   private rand = () => { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0; return (this.seed >>> 0) / 4294967296 }
@@ -62,22 +67,25 @@ export class Sim {
 
   setLoad(n: number) {
     n = Math.round(n)
-    const zombies = this.scene === "horde" || this.scene === "all" ? n : this.scene === "blood" ? n * 2 : 0
+    const zombies = this.scene === "horde" || this.scene === "notes" || this.scene === "all" ? n : this.scene === "blood" ? n * 2 : 0
     while (this.fighters.length > zombies) this.fighters.pop()
     const boxes = this.scene === "blood" ? n : 1
     while (this.effects.length < boxes) {
       const fx = new EnemyEffects()
       // the horde alone: only the figures
-      if (this.scene === "horde") fx.settings = { ...fx.settings, spray: 0, feathers: 0, pool: 0, bodySeconds: 0 }
+      if (this.scene === "horde" || this.scene === "notes") fx.settings = { ...fx.settings, spray: 0, feathers: 0, pool: 0, bodySeconds: 0 }
       else fx.settings = { ...fx.settings, bodySeconds: 6 }
       this.effects.push(fx)
     }
     this.effects.length = boxes
     while (this.fighters.length < zombies) {
-      const i = this.fighters.length, body = this.people[i % PEOPLE], speed = 45 + this.rand() * 40, face = this.rand() < 0.5 ? -1 : 1
+      const i = this.fighters.length, body = this.crowd[i % PEOPLE], speed = 45 + this.rand() * 40, face = this.rand() < 0.5 ? -1 : 1
       const t: Target = { id: i + 1, kind: "zombie", ...this.place(i), ...hordeSize(body.child), home: 0, hp: 60, maxHp: 60, face, state: "walk", animT: this.rand() * 3, flash: 0, wobble: 0, vx: 0, deadT: 0, data: { kind: "zombie", speed, bit: false, ...body } }
       this.fighters.push({ t, next: this.rand() * 2.5, blows: 0, speed, fx: this.effects[this.scene === "blood" ? i >> 1 : 0], flash: 0 })
     }
+    const people = this.scene === "notes" ? Math.round(n / 5) : 0
+    while (this.people.length > people) this.people.pop()
+    while (this.people.length < people) this.people.push({ kind: "person", x: this.rand() * this.W, y: 0, vx: 150, vy: 0, face: 1, t: this.rand() * 3, color: "#fff", groundY: 0, look: this.people.length % 2 ? this.crowd[this.people.length % PEOPLE] : this.crowd[(this.people.length + 9) % PEOPLE] } as unknown as Combat["critters"][number])
     const aliens = this.scene === "aliens" ? n : 0, w = ALIEN_FRAMES[0][0].length * ALIEN_PIXEL, h = ALIEN_FRAMES[0].length * ALIEN_PIXEL
     while (this.aliens.length > aliens) this.aliens.pop()
     while (this.aliens.length < aliens) {
@@ -102,7 +110,7 @@ export class Sim {
     const left = this.cam.x, right = left + this.W, pan = this.cam.x - was
     for (const f of this.fighters) {
       const g = f.t
-      g.animT += dt; g.flash = Math.max(0, g.flash - dt); f.next -= dt
+      g.animT += dt; g.flash = Math.max(0, g.flash - dt); if (g.stun) g.stun = Math.max(0, g.stun - dt); f.next -= dt
       if (g.state === "walk") {
         g.x += g.face * f.speed * dt
         if (g.x > right + 30) g.x = left - 30; else if (g.x < left - 30) g.x = right + 30
@@ -119,10 +127,12 @@ export class Sim {
       f.next = wild ? 0.25 + rand() * 0.4 : 1.2 + rand() * 2.6
       if (rand() < 0.3 && !wild) { g.state = "attack"; g.animT = 0; continue }
       const dir = rand() < 0.5 ? -1 : 1, down = ++f.blows >= (wild ? 7 : 4), share = down ? 0.3 : 0.25
+      if (this.scene === "notes") { g.tint = NOTES[Math.floor(rand() * NOTES.length)]; g.stun = rand() < 0.5 ? 1.2 : 0; g.harmony = ((g.harmony ?? 0) + MUSIC_BAR * 0.2) % MUSIC_BAR }
       g.flash = 0.12; g.hp = Math.max(1, g.hp - g.maxHp * (wild ? 0.13 : 0.22)); g.state = down ? "dead" : "hurt"; g.animT = 0
       f.fx.spill(BLOOD, { share, dir, down }, g.x, g.y - g.h * 0.63)
       if (rand() < 0.6) f.fx.spill(PLUMES, { share: 0.2, dir: -dir, down: false }, g.x + dir * 40, g.y - 55)
     }
+    for (const p of this.people) { p.t += dt; p.x += p.vx * dt; if (p.x > right + 40) p.x = left - 40 }
     for (const fx of this.effects) fx.step(dt, [], 0)
     for (const a of this.aliens) {
       a.animT += dt; a.flash = Math.max(0, a.flash - dt); a.x += Math.sin(t * 1.3 + a.home) * 60 * dt; a.y += Math.cos(t * 1.7 + a.home) * 30 * dt

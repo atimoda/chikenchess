@@ -14,6 +14,7 @@ import { robotDamage, type EnemyEffects } from "@/lib/pigchicken/enemy-effects"
 import { damageRobot, drawPool } from "./enemy-effects"
 import { undeadSize, type UndeadState } from "@/lib/pigchicken/undead"
 import { HORDE_SCALE, hordeBody, hordeHeadX, hordeKey, hordePerson, hordePersonFrame, hordeZombie, hordeZombieFrame, type HordeFrame, type HordeState } from "@/lib/chicken/humanoid-horde"
+import type { HumanSpec } from "@/lib/chicken/humanoid"
 import { type Ctx } from "./shared"
 import { drawHumanFigure, warmHumanFigure } from "./human-figure"
 import { pixelSprite, stampPixels } from "./pixel-sprite"
@@ -139,11 +140,15 @@ export function syncRiders(host: HTMLElement, undead: Combat["targets"]) {
 }
 
 // the person a zombie becomes: the same parts alive again, running away happy
-export function drawPerson(ctx: Ctx, c: Combat["critters"][number], x: number) {
+export function personNow(c: Combat["critters"][number]) {
   const body = c.look ?? hordeBody(null), v = hordePerson(body)
-  if (!v) return
-  const f = hordePersonFrame(v, c.t, c.vx, c.y < c.groundY - 0.5 ? c.vy : null)
-  drawHumanFigure(ctx, hordeKey(body, false), v, f.pose, f.face, x, c.y, c.face, HORDE_SCALE)
+  return v && { id: hordeKey(body, false), v, frame: hordePersonFrame(v, c.t, c.vx, c.y < c.groundY - 0.5 ? c.vy : null) }
+}
+export function drawPerson(ctx: Ctx, c: Combat["critters"][number], x: number) {
+  const p = personNow(c)
+  if (!p) return
+  const { id, v, frame: f } = p
+  drawHumanFigure(ctx, id, v, f.pose, f.face, x, c.y, c.face, HORDE_SCALE)
 }
 
 // the harmony bar (instruments fill it; full converts)
@@ -229,6 +234,7 @@ export function hordeNow(g: Combat["targets"][number]) {
 // the faces it shows: painted when it first appears, so none arrives late in the middle of a bite
 const HORDE_FACES = [{}, { mood: "angry" as const }, { mood: "angry" as const, talk: 1 }, { mood: "shocked" as const }, { mood: "shocked" as const, blink: 1 }]
 const warmed = new Set<string>()
+export function warmHorde(h: { id: string; v: HumanSpec }) { if (!warmed.has(h.id)) { if (warmed.size > 400) warmed.clear(); warmed.add(h.id); warmHumanFigure(h.id, h.v, HORDE_FACES) } }
 /** where a zombie's head and feet are on screen right now, from its place (px, already turned to its side) */
 export function zombieSpine(g: Combat["targets"][number]) {
   const h = hordeNow(g)
@@ -238,7 +244,7 @@ export function zombieSpine(g: Combat["targets"][number]) {
 export function drawZombie(ctx: Ctx, g: Combat["targets"][number], x: number, light = true) {
   const h = hordeNow(g)
   if (!h) return
-  if (!warmed.has(h.id)) { if (warmed.size > 400) warmed.clear(); warmed.add(h.id); warmHumanFigure(h.id, h.v, HORDE_FACES) }
+  warmHorde(h)
   const lit = light && g.flash > 0 && !g.tint
   ctx.save()
   if (lit) { /* the figure draws itself bright */ } else if (g.flash > 0) ctx.filter = g.tint ? `drop-shadow(0 0 10px ${g.tint}) brightness(1.5)` : "brightness(2.2)"

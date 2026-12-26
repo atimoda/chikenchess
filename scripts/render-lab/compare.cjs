@@ -1,5 +1,5 @@
 // Whether both technologies show the same picture: the same instant of each scene, side by side, and how far apart their
-// pixels are. node scripts/render-lab/compare.cjs <page.html> <folder> [scene,scene] [webgl|tuned]
+// pixels are. node scripts/render-lab/compare.cjs <page.html> <folder> [scene,scene] [webgl|tuned|game]
 /* global require, process, console, window, document, requestAnimationFrame */
 const { chromium } = require("playwright"), path = require("node:path")
 ;(async () => {
@@ -9,11 +9,11 @@ const { chromium } = require("playwright"), path = require("node:path")
   await tab.goto("file://" + path.resolve(page))
   await tab.waitForFunction(() => window.lab)
   await tab.addStyleTag({ content: "select, select ~ * { visibility: hidden } div:has(> select) { background: none !important }" })
-  for (const scene of (only ?? "horde,blood,aliens,rain,street,zoom,all").split(",")) {
+  for (const scene of (only ?? "horde,blood,notes,aliens,rain,street,zoom,all").split(",")) {
     const shots = []
     for (const tech of ["today", other]) {
       await tab.evaluate(async ([scene, tech]) => {
-        const { lab } = window, load = { horde: 40, blood: 6, aliens: 60, rain: 100, all: 25 }[scene] ?? 0
+        const { lab } = window, load = { horde: 40, notes: 20, blood: 6, aliens: 60, rain: 100, all: 25 }[scene] ?? 0
         await lab.show(scene, tech, load)
         lab.hold(3.2)
         // (the figures' pictures arrive by themselves)

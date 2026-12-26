@@ -1,14 +1,18 @@
 // The lab's loop: one scene, one technology at a time, and how long each frame took.
-import { drawAlien, drawRemains, drawZombie } from "@/components/pigchicken/draw/creatures"
+import { useGl } from "@/components/pigchicken/draw/gl/layer"
+import { drawAlien, drawPerson, drawRemains, drawZombie } from "@/components/pigchicken/draw/creatures"
 import { drawFeathers, drawSpray, drawStains } from "@/components/pigchicken/draw/enemy-effects"
 import { DROP, drawDrops } from "@/components/pigchicken/draw/weather"
-import { rgb, GlStage } from "./gl"
-import { glAlien, glFloor, glFlying, glZombie, type Place } from "./gl-draw"
+import { rgb, GlStage } from "@/components/pigchicken/draw/gl/batch"
+import { glAlien, glFloor, glFlying, glPerson, glZombie } from "@/components/pigchicken/draw/gl/figures"
+import type { Place } from "@/components/pigchicken/draw/gl/layer"
 import { FLOOR, Sim, rainSpeed, sceneDef, type SceneId } from "./scenes"
+import { drawGameWorld } from "./world"
 import { glStreet, moveStreet, streetSlabs, type Slab } from "./street"
 
-/** tuned: today's technology without the two wastes found in it (the flash's filter; the street painted again as the zoom moves). */
-export type Tech = "today" | "tuned" | "webgl"
+/** tuned: today's technology without the two wastes found in it (the flash's filter; the street painted again as the zoom moves);
+    game: the game as it is now, with WebGL laid on its canvas; webgl: everything on one WebGL canvas. */
+export type Tech = "today" | "tuned" | "game" | "webgl"
 /** fps: frames a second; slow: the slowest 5% of the frames (ms); sim, draw: ms of script a frame, working out and drawing. */
 export type Sample = { fps: number; slow: number; sim: number; draw: number }
 export type Limit = { load: number; more: boolean }
@@ -84,7 +88,7 @@ export class Stage {
     for (let i = 0; i < seconds * 60; i++) this.sim.step(1 / 60)
     this.draw()
   }
-  draw() { if (this.tech !== "webgl") this.drawToday(this.tech === "tuned"); else if (this.gl) this.drawGl(this.gl) }
+  draw() { if (this.tech !== "webgl") this.drawToday(this.tech !== "today"); else if (this.gl) this.drawGl(this.gl) }
 
   private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame)
@@ -117,8 +121,10 @@ export class Stage {
     if (this.front.hidden) return
     const ctx = fit(this.front, W, H, this.density), at = this.place(), d = this.density
     ctx.setTransform(d * at.z, 0, 0, d * at.z, at.x * d, at.y * d)
+    if (this.tech === "game") { useGl("always"); drawGameWorld(ctx, sim); return }
     for (const a of sim.aliens) drawAlien(ctx, a, a.x)
     for (const fx of sim.effects) { drawStains(ctx, fx, 0, all); drawRemains(ctx, fx, 0, all) }
+    for (const p of sim.people) drawPerson(ctx, p, p.x)
     for (const f of sim.fighters) drawZombie(ctx, f.t, f.t.x, tuned)
     for (const fx of sim.effects) { drawSpray(ctx, fx, 0, all); drawFeathers(ctx, fx, 0, all) }
   }
@@ -129,10 +135,11 @@ export class Stage {
     if (sceneDef(sim.scene).street) glStreet(gl, this.slabs?.list ?? [], W, H, sim.cam)
     else gl.rect(0, H * FLOOR, W, H * (1 - FLOOR), rgb("#2b2a33"))
     if (sim.rain) for (let p = 0; p < RAIN - 1; p++) this.glRain(gl, p)
-    for (const a of sim.aliens) glAlien(gl, a, at)
-    for (const fx of sim.effects) glFloor(gl, fx, at)
-    for (const f of sim.fighters) glZombie(gl, f.t, at)
-    for (const fx of sim.effects) glFlying(gl, fx, at)
+    for (const a of sim.aliens) glAlien(gl, a, a.x, at)
+    for (const fx of sim.effects) glFloor(gl, fx, 0, at, all)
+    for (const p of sim.people) glPerson(gl, p, p.x, at)
+    for (const f of sim.fighters) glZombie(gl, f.t, f.t.x, at)
+    for (const fx of sim.effects) glFlying(gl, fx, 0, at, all)
     if (sim.rain) this.glRain(gl, RAIN - 1)
     gl.end()
   }

@@ -2,11 +2,13 @@
 // them, the orchestra's instruments, the dark with its light on the player and the score on the stage's cloth. The
 // building itself is SVG (components/pigchicken/opera-art.tsx). Everything here goes behind the zombies and the notes.
 import { HORDE_SCALE, guestFrame, hordeKey, hordePerson, hordeZombie, type GuestLook } from "@/lib/chicken/humanoid-horde"
-import { HUMAN_SKEL, humanIdle } from "@/lib/chicken/humanoid"
+import { HUMAN_SKEL, humanIdle, type HumanFace, type HumanPose, type HumanSpec } from "@/lib/chicken/humanoid"
 import { OPERA_BOXES, OPERA_DOORS, OPERA_DOORWAY, OPERA_GATES, OPERA_HALL, OPERA_PARAPET, OPERA_PODIUM, OPERA_SIZE, OPERA_STAGE, OPERA_WALLS, operaFloor, operaVault, type Guest, type Opera } from "@/lib/pigchicken/opera"
 import type { ItemId } from "@/lib/pigchicken/items"
 import { t as tr } from "@/lib/i18n"
 import { drawHumanFigure } from "./human-figure"
+import { glHuman } from "./gl/figures"
+import { glLayer, type GlLayer } from "./gl/layer"
 import { drawItem, type Ctx } from "./shared"
 import type { ViewRect } from "@/lib/pigchicken/viewport"
 
@@ -105,7 +107,7 @@ function parapet(ctx: Ctx, x: number, y: number, dim: number) {
   ctx.fillStyle = "#b02b3a"; ctx.beginPath(); ctx.roundRect(x - half + 2, top, half * 2 - 4, 8, 4); ctx.fill(); ctx.fillStyle = "#ee7a7c"; ctx.beginPath(); ctx.roundRect(x - half + 8, top, half * 2 - 16, 2.4, 1.2); ctx.fill()
 }
 
-function guest(ctx: Ctx, g: Guest, x: number, y: number, beat: number, t: number) {
+function guest(ctx: Ctx, layer: GlLayer | null, g: Guest, x: number, y: number, beat: number, t: number) {
   const v = hordePerson(g.body)
   if (!v) return
   // (the seats are all as high: whoever has short legs sits with the feet in the air)
@@ -117,11 +119,15 @@ function guest(ctx: Ctx, g: Guest, x: number, y: number, beat: number, t: number
   // a pair turns around together: they change sides every two bars
   const turn = look === "dance" ? Math.cos(beat * Math.PI / 6 + (g.pair ?? 0)) : 1
   const px = look === "dance" ? x + (g.face > 0 ? 1 : -1) * (Math.abs(turn) - 1) * 16 : x
-  drawHumanFigure(ctx, hordeKey(g.body, false), v, f.pose, f.face, px, at, look === "dance" && turn < 0 ? -g.face : g.face, HORDE_SCALE)
+  const draw = (id: string, v: HumanSpec, pose: HumanPose, face: HumanFace, dir: number, alpha: number) => {
+    if (layer) { const { x, y, z } = layer.at; glHuman(layer.open(), id, v, pose, face, x + px * z, y + at * z, dir, HORDE_SCALE * z, alpha); return }
+    ctx.save(); ctx.globalAlpha *= alpha; drawHumanFigure(ctx, id, v, pose, face, px, at, dir, HORDE_SCALE); ctx.restore()
+  }
+  draw(hordeKey(g.body, false), v, f.pose, f.face, look === "dance" && turn < 0 ? -g.face : g.face, 1)
   // the colour comes back: the zombie they were fades over them
   if (g.state === "cured" && g.t < 0.7) {
     const z = hordeZombie(g.body)
-    if (z) { ctx.save(); ctx.globalAlpha *= 1 - g.t / 0.7; drawHumanFigure(ctx, hordeKey(g.body, true), z, { ...humanIdle(z, g.t), ...f.pose }, {}, px, at, g.face, HORDE_SCALE); ctx.restore() }
+    if (z) draw(hordeKey(g.body, true), z, { ...humanIdle(z, g.t), ...f.pose }, {}, g.face, 1 - g.t / 0.7)
   }
 }
 
@@ -194,6 +200,7 @@ function scoreCloth(ctx: Ctx, o: Opera, x: number, y: number) {
 }
 
 export function drawOperas(ctx: Ctx, operas: Iterable<Opera>, camX: number, view: ViewRect, lights: readonly { x: number; y: number }[], t: number) {
+  const layer = glLayer(ctx)
   for (const o of operas) {
     const s = o.state, x = s.x - camX, y = s.y
     if (s.x + OPERA_SIZE.w < view.x - 200 || s.x > view.x + view.w + 200) continue
@@ -207,15 +214,17 @@ export function drawOperas(ctx: Ctx, operas: Iterable<Opera>, camX: number, view
     const moving: Guest[] = []
     for (const g of s.guests) {
       if (g.state !== "seated") { moving.push(g); continue }
-      guest(ctx, g, X(g.x) + 4, y, beat, t)
+      guest(ctx, layer, g, X(g.x) + 4, y, beat, t)
     }
+    layer?.paint()
     o.seats.forEach(seat => { const sx = X(seat.x); if (sx > view.x - camX - 80 && sx < view.x - camX + view.w + 80) seatArm(ctx, sx, y) })
     const here = lights.filter(l => l.x > s.x + OPERA_HALL.l - 200 && l.x < s.x + OPERA_SIZE.w).map(l => ({ x: l.x - camX, y: l.y }))
     dark(ctx, x, y, s.dark, here)
     // what shines in the dark
     orchestra(ctx, X, y, on, true, beat, t)
     OPERA_BOXES.forEach((b, i) => { silhouette(ctx, X(b.x), y - b.y, s.eyes[i], s.throwT[i], t, i); parapet(ctx, X(b.x), y, s.dark); fingers(ctx, X(b.x), y - OPERA_PARAPET.high, s.eyes[i], t, i) })
-    for (const g of moving) guest(ctx, g, X(g.x), y, beat, t)
+    for (const g of moving) guest(ctx, layer, g, X(g.x), y, beat, t)
+    layer?.paint()
     for (const k of s.sparks) {
       if (k.t < 0) continue
       ctx.save(); ctx.globalAlpha *= Math.max(0, 1 - k.t / 2.6); ctx.translate(k.x - camX, k.y); ctx.rotate(Math.sin(k.t * 5) * 0.4)

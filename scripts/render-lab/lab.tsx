@@ -8,8 +8,8 @@ import { Stage, type Limit, type Sample, type Tech } from "./stage"
 import { Street } from "./street"
 
 type Row = { scene: SceneId; load: number; at: Partial<Record<Tech, Sample>>; limit: Partial<Record<Tech, Limit>> }
-const TECHS: { id: Tech; name: string; short: string }[] = [{ id: "today", name: "Como é hoje", short: "hoje" }, { id: "tuned", name: "Hoje, ajustado", short: "ajustado" }, { id: "webgl", name: "WebGL", short: "WebGL" }]
-const techsOf = (id: SceneId) => TECHS.filter(t => t.id !== "tuned" || sceneDef(id).tuned)
+const TECHS: { id: Tech; name: string; short: string }[] = [{ id: "today", name: "Como é hoje", short: "hoje" }, { id: "tuned", name: "Hoje, ajustado", short: "ajustado" }, { id: "game", name: "Jogo agora", short: "jogo" }, { id: "webgl", name: "WebGL", short: "WebGL" }]
+const techsOf = (id: SceneId) => TECHS.filter(t => (t.id !== "tuned" || sceneDef(id).tuned) && (t.id !== "game" || !["rain", "street", "zoom"].includes(id)))
 const n1 = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 const limitText = (l?: Limit) => l ? l.load ? `${l.more ? "mais de " : ""}${l.load.toLocaleString("pt-BR")}` : "não segura 60" : ""
 
@@ -46,13 +46,13 @@ function Lab() {
     return () => { clearInterval(id); clearTimeout(t); window.removeEventListener("resize", onSize); document.removeEventListener("visibilitychange", onHide); s.stop() }
   }, [])
 
-  const go = (to: SceneId, as: Tech, n = sceneDef(to).load?.start ?? 0) => { const t = as === "tuned" && !sceneDef(to).tuned ? "today" : as; setScene(to); setTech(t); setLoad(n); return stage.current!.show(to, t, n) }
+  const go = (to: SceneId, as: Tech, n = sceneDef(to).load?.start ?? 0) => { const t = techsOf(to).some(o => o.id === as) ? as : "today"; setScene(to); setTech(t); setLoad(n); return stage.current!.show(to, t, n) }
   async function measure(list: SceneId[]) {
     const s = stage.current!, out: Row[] = [], from = { scene, tech, load }, stop = () => halt.current
     halt.current = false; setRows(null)
     let first = true
     for (const id of list) {
-      const d = sceneDef(id), n = list.length === 1 && d.load ? load : d.load?.start ?? 0, row: Row = { scene: id, load: n, at: {}, limit: {} }, got: Record<Tech, Sample[]> = { today: [], tuned: [], webgl: [] }, techs = techsOf(id)
+      const d = sceneDef(id), n = list.length === 1 && d.load ? load : d.load?.start ?? 0, row: Row = { scene: id, load: n, at: {}, limit: {} }, got: Record<Tech, Sample[]> = { today: [], tuned: [], game: [], webgl: [] }, techs = techsOf(id)
       const where = `${d.name} (${out.length + 1} de ${list.length})`
       // there and back: what the machine heats up along the way falls on both
       for (const { id: t } of [...techs, ...[...techs].reverse()]) {
