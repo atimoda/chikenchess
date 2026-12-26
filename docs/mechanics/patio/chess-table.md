@@ -2,33 +2,38 @@
 
 Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md). O Modo editor fica em [editor.md](editor.md), o Arquipélago das Almas em [arquipelago.md](arquipelago.md) e a partida em si em [powers.md](../powers.md) e [board-and-layout.md](../widgets/board-and-layout.md).
 
-Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as partidas e quem decide em `lib/pigchicken/chess-table-store.ts` (online pela mensagem `share` em `lib/pigchicken/net-world-sync.ts`), o quadro do Pátio (Usar, slams, assento, câmera) em `components/pigchicken/chess-table-play.ts`, o desenho em `components/pigchicken/draw/chess-table.ts`, a partida sobre o Pátio em `components/pigchicken/patio-chess.tsx` (prop `embed` de `components/chess-game.tsx`). Teste: `tests/pigchicken-chess-table.cases.cjs`.
+Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as partidas e quem decide em `lib/pigchicken/chess-table-store.ts` (online pela mensagem `share` em `lib/pigchicken/net-world-sync.ts`), o quadro do Pátio (Usar, slams, assento, câmera) em `components/pigchicken/chess-table-play.ts`, o desenho em `components/pigchicken/draw/chess-table.ts` (o lugar das peças bagunçadas e das capturadas em `lib/pigchicken/chess-pieces.ts`), a partida sobre o Pátio em `components/pigchicken/patio-chess.tsx` (prop `embed` de `components/chess-game.tsx`). Teste: `tests/pigchicken-chess-table.cases.cjs`.
 
 ## O elemento (26/11, v2.19.0)
 
 - Elemento `chesstable` (“Mesa de chickenchess”) do grupo **Jogos** da paleta do Modo editor, de tamanho fixo 440 × 190: uma mesinha de madeira com um tabuleiro de chickenchess e peças em cima e um banquinho de assento vermelho de cada lado. Solto da paleta, cai no chão como os outros elementos que ficam de pé.
 - Colisão: a mesa (do tampo ao chão) é um bloco duro, então dá para subir no tampo e não dá para atravessá-la; cada banquinho é um piso de mão única (sobe por baixo, cai com Chocar).
-- Parâmetros (Editar → “Ano/cidade”, “Raio do som” e “Chave de ouro para”, salvos em `params.chessTable`):
+- Parâmetros (Editar → “Ano/cidade”, “Raio do som”, “Mostrar foto da cidade”, “Opções alteráveis na mesa” e “Chave de ouro para”, salvos em `params.chessTable`):
   - **Ano/cidade**: “Random” (padrão; uma cidade sorteada a cada partida) ou uma cidade do mapa do chickenchess, na ordem do ano e do nome (“1723 Leipzig”).
   - **Raio do som**: 0 (som desligado), 400, 800, 1200 (padrão), 1600, 2400 ou 3200 unidades.
+  - **Mostrar foto da cidade** (25/12, v2.40.0; `photo`, ligado por padrão): a moldura com a foto acima da mesa.
+  - **Opções alteráveis na mesa** (25/12, v2.40.0; `tags`, ligado por padrão): as etiquetas embaixo do tampo e o slam que as troca. Desligado, as etiquetas somem, nenhum slam muda nada (nem pedido por outro navegador) e vale o que está salvo no elemento. Enquanto um player desta tela está na mesa ou num banquinho (em pé, no chão junto do banquinho ou pulando ali), o ano, a cidade e o estilo aparecem acima da mesa, no lugar da foto; com a foto ligada, que já traz ano e cidade, só o estilo aparece, acima dela. Some com o tabuleiro aberto na tela. Numa mesa Random o texto é “Random”.
+  - Nas mesas dos playgrounds de campanha os dois ficam desligados (`campaignChessTable`).
   - **Chave de ouro para** (03/12, v2.23.0; `prize`, `chessPrized`): “Quem vence” (padrão) ou “Quem perde”. Com “Quem perde”, a chave vai para quem toma o xeque-mate no tabuleiro, inclusive do bot; desistir (Encerrar partida) ou sair do Pátio não dá chave a ninguém, e vencer o bot também não. Só o Editar muda isso (não há slam), e a mudança vale na hora, mesmo com opções trocadas por slam. Uma mesa em “Quem perde” mostra uma terceira etiqueta dourada, embaixo das outras: “a chave é de quem perde”.
 
 ## As opções embaixo do tampo
 
-- Sob a borda do tampo ficam duas etiquetas no estilo das etiquetas de zona: a cidade (metade esquerda) e o raio (metade direita, “raio 1200” ou “som desligado”).
+- Valem com “Opções alteráveis na mesa” ligado. Sob a borda do tampo ficam duas etiquetas no estilo das etiquetas de zona: a cidade (metade esquerda) e o raio (metade direita, “raio 1200” ou “som desligado”).
 - **Slam**: pular e cair segurando Chocar em cima do tampo passa a opção daquela metade para o valor seguinte: Random, cada cidade e de volta a Random; o raio sobe os degraus e volta a 0. A etiqueta gira ao trocar. Vale para qualquer player deste navegador e também durante a partida.
-- Com uma cidade escolhida, a foto dela aparece numa moldura de polaroid acima da mesa (some com Random).
+- Com uma cidade escolhida e “Mostrar foto da cidade” ligado, a foto dela aparece numa moldura de polaroid acima da mesa (some com Random).
 - O que muda por slam vale enquanto o Pátio está aberto neste navegador e não é salvo no layout; o Editar do Modo editor guarda os valores iniciais.
 - O motor da galinha agora avisa um pouso segurando Chocar em qualquer piso (`takeLandSlam`), não só no chão; por enquanto só a mesa usa isso.
 
 ## A fila
 
 - Em pé num banquinho (em cima do assento ou no chão junto dele; até 02/12 o assento não contava, porque o ponto do corpo fica ~14 unidades acima dele), o player vê embaixo `<bind de Usar / pegar> - <ação>`; Usar faz a ação e não pega item nesse quadro:
+  - **Em cima da mesa** (25/12, v2.40.0): em pé no tampo, Usar faz o mesmo que no banquinho mais perto (metade esquerda ou direita); se ali não há nada a fazer (outro player o ocupa), vale o outro banquinho. A dica aparece embaixo do banquinho em questão.
   - **Entrar na fila**: banquinho livre. O nome do player aparece acima do banquinho (de outro navegador: o nome daquele navegador, na cor dele, com o número do player quando ele tem mais de um).
   - **Sair da fila**: no banquinho em que já está.
   - **Iniciar contra um bot**: já pronto num banquinho e no outro, livre. O player joga sempre com as brancas: se estava no banquinho da direita, vai para o da esquerda, e o bot fica com o da direita (“Bot” acima dele, em azul claro).
   - **Entrar no jogo no lugar do bot** (02/12, v2.22.0; antes “Entrar no lugar do bot”): durante uma partida contra o bot que ainda não acabou, para qualquer player que não está nela, de qualquer navegador, no banquinho do bot. A partida segue do mesmo lance entre os dois players, cada um na sua tela.
   - **Abrir partida**: com a partida desta mesa minimizada nesta tela, em pé num banquinho ou junto da mesa.
+- Entrar na fila não cria lobby nem anuncia a cidade fora dali: a fila é da mesa, e só quem está no mesmo Pátio (no mesmo lobby, no online) a vê e pode sentar no outro banquinho.
 - Quando os dois banquinhos têm alguém, começa a contagem. Um player fica numa fila só: entrar em outra mesa o tira da anterior. Quem se afasta mais de 700 unidades do meio da mesa sai da fila (não da partida).
 - Uma partida por navegador: dois prontos numa mesa esperam se um deles (ou outro player do mesmo navegador) está numa partida em outra mesa, e começam sozinhos quando ela acaba.
 
@@ -71,8 +76,8 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as p
 
 ## As peças em cima da mesa (02/12, v2.22.0)
 
-- As 32 peças do tabuleiro da mesa seguem a mesa, vistas de lado: as brancas do lado do banquinho da esquerda (a primeira fileira à esquerda, a oitava à direita), a coluna a no fundo e a h na frente, as do fundo um pouco menores. O tabuleiro aparece em perspectiva, com as casas indo para trás.
-- Sem partida, as peças ficam bagunçadas em cima do tampo, algumas deitadas (sempre a mesma bagunça em cada mesa).
+- As 32 peças do tabuleiro da mesa seguem a mesa, vistas de lado: as brancas do lado do banquinho da esquerda (a primeira fileira à esquerda, a oitava à direita), a coluna a no fundo e a h na frente, as do fundo um pouco menores. O tabuleiro e o tampo aparecem em perspectiva, indo para trás (o tampo desde 25/12, v2.40.0: antes só o tabuleiro ia, e as peças fora dele ficavam no ar).
+- Sem partida, as peças ficam bagunçadas em cima do tampo, algumas deitadas (sempre a mesma bagunça em cada mesa), espalhadas sem se amontoar e inteiras dentro do tampo.
 - Quando um player senta num banquinho (entra na fila), as peças do lado dele se arrumam na posição inicial; quando o outro senta (ou o bot entra), as do outro lado também.
 - Durante a partida, cada peça fica na casa em que está no jogo; as capturadas deitam ao lado do tabuleiro, as brancas à esquerda e as pretas à direita. Um peão promovido vira a peça da promoção. Cada peça desliza até o lugar novo.
 - Ao fim da partida (mesa livre), as peças se bagunçam de novo.

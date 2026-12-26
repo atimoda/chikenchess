@@ -11,9 +11,9 @@ const near=()=>true
 
 test('Mesa de chickenchess: params, shape and the options a slam on the top steps through',()=>{
   const fw=T.defaultChessTable().fireworks
-  assert.deepEqual(T.defaultChessTable(),{city:'random',radius:1200,prize:'winner',piks:200,fireworks:fw})
-  assert.deepEqual(T.normalizeChessTable({city:'Leipzig!',radius:999,prize:'both'}),{city:'random',radius:1200,prize:'winner',piks:200,fireworks:fw})
-  assert.deepEqual(T.normalizeChessTable({city:'leipzig',radius:0,prize:'loser',piks:0}),{city:'leipzig',radius:0,prize:'loser',piks:0,fireworks:fw})
+  assert.deepEqual(T.defaultChessTable(),{city:'random',radius:1200,prize:'winner',piks:200,photo:true,tags:true,fireworks:fw})
+  assert.deepEqual(T.normalizeChessTable({city:'Leipzig!',radius:999,prize:'both'}),{city:'random',radius:1200,prize:'winner',piks:200,photo:true,tags:true,fireworks:fw})
+  assert.deepEqual(T.normalizeChessTable({city:'leipzig',radius:0,prize:'loser',piks:0}),{city:'leipzig',radius:0,prize:'loser',piks:0,photo:true,tags:true,fireworks:fw})
   const el={x:100,y:810,w:440,h:190}
   const top=T.chessTop(el), left=T.chessStool(el,0), right=T.chessStool(el,1)
   assert.equal(top.top,1000-92)
@@ -36,7 +36,7 @@ test('Mesa de chickenchess: params, shape and the options a slam on the top step
   // the element of the editor: fixed size, its options kept, a solid top
   const e=L.normalizeElement({id:'c',kind:'chesstable',x:0,y:0,w:10,h:10,params:{chessTable:{city:'leipzig',radius:400}}})
   assert.equal(e.w,440); assert.equal(e.h,190)
-  assert.deepEqual(e.params.chessTable,{city:'leipzig',radius:400,prize:'winner',piks:200,fireworks:fw})
+  assert.deepEqual(e.params.chessTable,{city:'leipzig',radius:400,prize:'winner',piks:200,photo:true,tags:true,fireworks:fw})
   assert.equal(L.ELEMENT_DEFS.chesstable.group,'Jogos')
 })
 
@@ -71,6 +71,45 @@ test('Mesa de chickenchess: the queue, the bot and the bot\'s place',()=>{
   // the winner: the player of the winning side, none for a draw or the bot
   assert.equal(T.chessWinner(pair,'w'),'p1'); assert.equal(T.chessWinner(pair,'b'),'p2')
   assert.equal(T.chessWinner(pair,'draw'),null); assert.equal(T.chessWinner(bot,'b'),null)
+})
+
+test('Mesa de chickenchess: Usar works on the table too, for its nearer stool or the one with something to do',()=>{
+  const idle=T.idleChessTable()
+  assert.deepEqual(T.chessTopPrompt(idle,0,'p1'),{side:0,prompt:'join'})
+  assert.deepEqual(T.chessTopPrompt(idle,1,'p1'),{side:1,prompt:'join'})
+  const one=T.chessUse(idle,0,'p1',0)
+  assert.deepEqual(T.chessTopPrompt(one,0,'p1'),{side:0,prompt:'leave'})
+  assert.deepEqual(T.chessTopPrompt(one,1,'p1'),{side:1,prompt:'bot'})
+  // the nearer stool taken by someone: the free one
+  assert.deepEqual(T.chessTopPrompt(one,0,'p2'),{side:1,prompt:'join'})
+  assert.equal(T.chessTopPrompt(T.chessUse(one,1,'p2',0),0,'p3'),null)
+  // at the table: on it, on a stool or jumping there, not beside it
+  const el=box(), top=T.chessTop(el), left=T.chessStool(el,0)
+  assert.ok(T.atChessTable(el,(top.l+top.r)/2,top.top)); assert.ok(T.atChessTable(el,left.cx,left.top)); assert.ok(T.atChessTable(el,left.cx,left.floor-120))
+  assert.ok(!T.atChessTable(el,left.l-40,left.floor)); assert.ok(!T.atChessTable(el,left.cx,top.top-300))
+})
+
+test('Mesa de chickenchess: with its options fixed no slam changes them, here or asked by another browser',()=>{
+  const off=T.normalizeChessTable({city:'leipzig',tags:false,photo:false})
+  assert.equal(off.tags,false); assert.equal(off.photo,false)
+  S.resetChessTables(); S.setChessRole('owner',1); S.setChessCities(['leipzig','dortmund'])
+  S.setChessTables([{...box(),params:off}])
+  S.chessTableSlam('t1','city',0); S.receiveChessNet(2,{q:[['s','t1','city'],['s','t1','radius']]},false,0)
+  assert.deepEqual(S.chessTableStore.params('t1'),off)
+  // changed by a slam, then fixed in the editor: the saved ones again
+  S.setChessTables([{...box(),params:{...off,tags:true}}]); S.chessTableSlam('t1','city',0)
+  assert.equal(S.chessTableStore.params('t1').city,'dortmund'); assert.equal(S.chessTableStore.params('t1').photo,false)
+  S.setChessTables([{...box(),params:off}])
+  assert.equal(S.chessTableStore.params('t1').city,'leipzig')
+  S.setChessRole('local',-1); S.resetChessTables()
+})
+
+test('Mesa de chickenchess: every piece, messed up or taken, rests whole on the table',()=>{
+  const P=loadTs('lib/pigchicken/chess-pieces.ts'), kinds=[...'rnbqkbnrpppppppp']
+  const fits=(kind,p)=>{const r=P.pieceReach(kind,p.tip); assert.ok(p.x-r.l>=P.CHESS_TOP_X.min-1e-9&&p.x+r.r<=P.CHESS_TOP_X.max+1e-9,`${kind} ${JSON.stringify(p)}`); assert.ok(p.z>=0&&p.z<=7.5)}
+  let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647
+  for(let i=0;i<40;i++) P.messPlaces([...kinds,...kinds],[],rnd).forEach((p,j)=>fits(kinds[j%16],p))
+  for(const white of [true,false]) for(let n=0;n<15;n++) fits('q',P.takenPlace(white,n))
 })
 
 test('Mesa de chickenchess: the Chave de ouro goes to whoever wins, or to whoever is checkmated',()=>{

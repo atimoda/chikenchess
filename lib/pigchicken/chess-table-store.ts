@@ -69,10 +69,11 @@ export const chessTableStore = {
   get myPid() { return myPid },
   state: (id: string): ChessTableState => states.get(id) ?? idleChessTable(),
   // the options a table plays with now
-  // (who the key goes to is the element's alone: no slam changes it, so an edit of it counts over the slams)
+  // (who the key goes to and what the table shows are the element's alone: no slam changes them, so an edit of them
+  // counts over the slams; a table whose options cannot be changed plays with the ones it saves)
   params: (id: string): ChessTableParams => {
     const saved = boxes.find(b => b.id === id)?.params, p = picked.get(id)
-    return p ? { ...p, prize: saved?.prize ?? p.prize, piks: saved?.piks ?? p.piks, fireworks: saved?.fireworks ?? p.fireworks } : saved ?? { ...defaultChessTable(), radius: 0, piks: 0 }
+    return p && saved?.tags !== false ? { ...p, photo: saved?.photo ?? p.photo, tags: true, prize: saved?.prize ?? p.prize, piks: saved?.piks ?? p.piks, fireworks: saved?.fireworks ?? p.fireworks } : saved ?? { ...defaultChessTable(), radius: 0, piks: 0 }
   },
   changedAt: (id: string, option: ChessOption) => changedAt.get(`${id}:${option}`) ?? -Infinity,
   // a player of this screen by her Parquinho id, as the tables know her
@@ -154,6 +155,7 @@ function apply(from: number, r: ChessRequest, now: number): boolean {
   else if (r[0] === 'x') next = s.match?.serial === r[2] || s.phase === 'idle' ? chessQuit(s, chessWho(from, r[3]), now) : s
   else if (r[0] === 'l') next = chessLeave(s, chessWho(from, r[2]))
   else if (r[0] === 's') {
+    if (!chessTableStore.params(id).tags) return false
     const p = nextChessOption(chessTableStore.params(id), r[2], cityIds)
     picked.set(id, p)
     changedAt.set(`${id}:${r[2]}`, now)
