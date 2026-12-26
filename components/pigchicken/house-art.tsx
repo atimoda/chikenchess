@@ -7,6 +7,7 @@ import {
 import { houseInterior } from '@/lib/pigchicken/house-rooms'
 import { useCameraRooms } from './room-camera'
 import { houseRoomsStore } from '@/lib/pigchicken/house-rooms-store'
+import { TownHouseArt } from './street/town-house'
 
 type Tile = { w: number; h: number; dark: string; light?: string; stroke?: number }
 
@@ -219,9 +220,11 @@ function CubistTerrace({ outline, house, pattern }: { outline: Point[]; house: H
   </g>
 }
 
-// open: seen from inside (someone of this screen is in it); hot: a player stands at its door
-export const HouseArt = memo(function HouseArt({ house, open = false, hot = false }: { house: HouseParams; open?: boolean; hot?: boolean }) {
+// w, h: its box in px, for the style whose details keep their size (street/town-house.tsx); open: seen from inside
+// (someone of this screen is in it); hot: a player stands at its door
+export const HouseArt = memo(function HouseArt({ house, w, h, open = false, hot = false }: { house: HouseParams; w: number; h: number; open?: boolean; hot?: boolean }) {
   const id = useId()
+  if (house.style === 'town' && house.roof !== 'parapet' && !open) return <TownHouseArt house={house} w={w} h={h} hot={hot} />
   if (house.style === 'cubist' || house.roof === 'parapet') return <CubistHouseArt house={house} id={id} open={open} hot={hot} />
   const roof = houseRoof(house)
   const outline = roof.map(([x, y]) => `${x},${y}`).join(' ')
@@ -272,8 +275,8 @@ export const HouseArt = memo(function HouseArt({ house, open = false, hot = fals
 })
 
 // a house of the Pátio's layout: open while someone of this screen is inside, its door lit while one stands at it
-export function PlacedHouseArt({ id, house }: { id: string; house: HouseParams }) {
+export function PlacedHouseArt({ id, house, w, h }: { id: string; house: HouseParams; w: number; h: number }) {
   const open = useCameraRooms().has(id)
   const hot = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.atDoor(id), () => false)
-  return <HouseArt house={house} open={open} hot={hot} />
+  return <HouseArt house={house} w={w} h={h} open={open} hot={hot} />
 }

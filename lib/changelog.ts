@@ -29,7 +29,15 @@ const RECENT = [
         'O último quadro da história vira o jogo, sem tela preta, e os pintinhos que nascem nela ficam com você na fase.',
         'Ela passa toda vez que a fase começa. Dá para pausar (Backspace, X do controle ou o botão), pular e pôr em tela cheia a qualquer momento.',
       ] },
+      { title: 'Pátio · Cenário', items: [
+        'Dortmund redesenhada: ruas de 1966 com janelas acesas, gente atrás das cortinas, letreiros de cinema, chapelaria e casa de música, paralelepípedo molhado com trilhos de bonde e a cidade ao fundo, com as torres, a siderúrgica e o U da cervejaria.',
+        'Modo editor: novo estilo de casa Rua alemã, com lojas, letreiro, sacada e porta entreaberta; chãos Paralelepípedo e Calçada; árvore Plátano no inverno; e Cidade ao fundo em Configurações do Pátio → Prédios.',
+      ] },
       { title: 'Pátio · Mesa de chickenchess', items: [
+        'As peças bagunçadas antes da partida não flutuam mais: todas ficam em pé ou deitadas em cima da mesa.',
+        'Usar também funciona em cima da mesa: dá para entrar na fila, sair dela ou chamar o bot sem descer para o banquinho.',
+        'Modo editor: a mesa ganhou “Mostrar foto da cidade” e “Opções alteráveis na mesa”. Com as opções desligadas, o pulo não muda mais a cidade nem o som, e quem chega à mesa lê o ano, a cidade e o estilo acima dela.',
+        'Nas fases de campanha, a mesa fica sem a foto e sem as opções alteráveis.',
         'O Mulligan agora funciona nas partidas contra o bot em qualquer mesa, como na campanha: 2 ovos, pela carta ou pelo histórico de jogadas. O xeque-mate na mesa continua final.',
       ] },
       { title: 'Pátio · NPCs', items: [
@@ -40,6 +48,7 @@ const RECENT = [
       { title: 'Pátio · Aliens e zumbis', items: [
         'As notas dos aliens só causam dano musical: gastam a barra de música e não tiram mais vida quando ela acaba.',
         'A nota de um alien que passa por um zumbi o deixa mais zumbi: tira a harmonia que você já tinha dado a ele. Só a nota rebatida ou a de um instrumento salva.',
+        'Golpes com mais peso: galinhas perdem penas das próprias cores quando se machucam, os outros personagens sangram, sempre na medida do dano, e a mordida do zumbi dá um pequeno empurrão. Penas, sangue e poça têm ajuste no Vestiário.',
       ] },
       { title: 'Pátio · Notas de defesa e de ataque', items: [
         'Rebater a nota de um alien com um instrumento a transforma em nota de ataque: ela sai com a voz do instrumento, no tom em que a mira dele estava. Rebatida com uma arma, só muda de direção.',

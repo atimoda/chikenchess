@@ -16,10 +16,13 @@ test('each campaign playground is an example Pátio with a table set to its city
     const l = ex.layout(), of = kind => l.elements.filter(e => e.kind === kind)
     assert.deepEqual(layout.normalizeLayout(JSON.parse(JSON.stringify(l))).elements, l.elements, 'nothing is lost or changed when it is read back')
     assert.deepEqual(of('chesstable').map(e => e.params.chessTable.city), [city])
+    // the phase's city goes without saying: no photo over the table, no options to change on it
+    assert.ok(of('chesstable').every(e => !e.params.chessTable.photo && !e.params.chessTable.tags))
     assert.equal(of('entry').length, 1)
     assert.ok(of('portal').some(e => e.params.portalTarget === layout.DEFAULT_PATIO_TARGET))
     const end = layout.worldEnd(l.settings.screens)
-    for (const e of l.elements) if (e.kind !== 'zone' && !e.depth) assert.ok(e.x >= 0 && e.x + e.w <= end, `${e.id} inside the world`)
+    for (const e of l.elements) if (e.kind !== 'zone' && !e.depth && !(e.kind === 'ground' && !e.solid && !e.hard)) // (a painted road goes on past the edge)
+      assert.ok(e.x >= 0 && e.x + e.w <= end, `${e.id} inside the world`)
     assert.equal(new Set(l.elements.map(e => e.id)).size, l.elements.length)
   }
 })

@@ -1,16 +1,19 @@
 // The Mesas de chickenchess in the Parquinho (lib/pigchicken/chess-table.ts has the rules, chess-table-store.ts the
-// queues and the matches): Usar on a stool, a slam on a table's top, the players of the match dragged onto their
+// queues and the matches): Usar on a stool or on
+// the table, a slam on a table's top, the players of the match dragged onto their
 // stools and held there while its board is open, the camera on the table, whoever walked away leaving the queue,
 // and the Chaves de ouro the match won.
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { t as tr } from "@/lib/i18n"
 import type { Combat, FrameInput } from "@/lib/pigchicken/combat"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
-import { CHESS_QUEUE_REACH, chessPrompt, chessSlamOption, chessStool, chessTop, onChessTop, whoOf, type ChessPrompt, type ChessSide } from "@/lib/pigchicken/chess-table"
+import { CHESS_QUEUE_REACH, atChessTable, chessPrompt, chessSlamOption, chessStool, chessTop, chessTopPrompt, onChessTop, whoOf, type ChessPrompt, type ChessSide } from "@/lib/pigchicken/chess-table"
 import { chessNpcSeat, chessTableSlam, chessTableStore, chessTableUse, setChessListener, stepChessTables, takeChessEggs, takeChessRewards, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
 import { emitFireworkEvent, queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 
-// what Usar would do on each stool a player of this screen stands on now, with that player's key (`${table}:${side}`)
+// the tables a player of this screen is at now (the ones with fixed options show them: draw/chess-table.ts)
+export const chessNear = new Set<string>()
+// what Usar would do on each stool a player of this screen stands on now (on the table: at its nearer stool), with that player's key (`${table}:${side}`)
 export const chessHints = new Map<string, { prompt: ChessPrompt; key: string }>()
 
 const bodyOf = (e: ChickenEngine) => {
@@ -18,9 +21,8 @@ const bodyOf = (e: ChickenEngine) => {
   return { x: st.x + liveCamera.x, y: st.y - liveCamera.y, grounded: st.grounded }
 }
 // the stool a body stands on (on its top, or on the floor right at it), if any (standing on its cushion her body's
-// point is ~14 units over the top: 24 of room); `table`: by the table too (its nearer
-// stool), where a match minimized on this screen opens again
-function stoolUnder(body: { x: number; y: number; grounded: boolean }, table = false): { box: ChessTableBox; side: ChessSide; stool: boolean } | null {
+// point is ~14 units over the top: 24 of room), or the table's top (its nearer stool)
+function stoolUnder(body: { x: number; y: number; grounded: boolean }): { box: ChessTableBox; side: ChessSide; stool: boolean } | null {
   if (!body.grounded) return null
   for (const box of chessTableStore.boxes) {
     for (const side of [0, 1] as const) {
@@ -28,7 +30,7 @@ function stoolUnder(body: { x: number; y: number; grounded: boolean }, table = f
       if (body.x >= s.l - 4 && body.x <= s.r + 4 && body.y >= s.top - 24 && body.y <= s.floor + 2) return { box, side, stool: true }
     }
     const t = chessTop(box)
-    if (table && body.x >= t.l && body.x <= t.r && body.y >= t.top - 24 && body.y <= t.floorY + 2) return { box, side: body.x < (t.l + t.r) / 2 ? 0 : 1, stool: false }
+    if (body.x >= t.l && body.x <= t.r && body.y >= t.top - 24 && body.y <= t.floorY + 2) return { box, side: body.x < (t.l + t.r) / 2 ? 0 : 1, stool: false }
   }
   return null
 }
@@ -46,8 +48,9 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
   return {
     // once a frame, before the players: the count, the queues and the keys won
     step(now: number) {
-      chessHints.clear()
+      chessHints.clear(); chessNear.clear()
       const engines = new Map(o.engines())
+      for (const e of engines.values()) { const b = bodyOf(e); for (const box of chessTableStore.boxes) if (atChessTable(box, b.x, b.y)) chessNear.add(box.id) }
       const near = (who: string, box: ChessTableBox) => {
         const e = engines.get(who)
         if (!e) return false
@@ -80,16 +83,18 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
       }
       combat.use("p1")
     },
-    // a player of this screen: her hint on the stool she stands on, and Usar there (it is the stool's, not Pegar's)
+    // a player of this screen: her hint on the stool or the table she stands on, and Usar there (it is the stool's, not Pegar's)
     player(who: string, eng: ChickenEngine, input: FrameInput & { grabHeld?: boolean }, key: string) {
-      const on = stoolUnder(bodyOf(eng), true)
+      const on = stoolUnder(bodyOf(eng))
       if (!on) return
       const st = chessTableStore.state(on.box.id), v = chessTableStore.view
-      const prompt: ChessPrompt | null = v?.tableId === on.box.id && v.minimized ? "open" : on.stool ? chessPrompt(st, on.side, chessTableStore.who(who)) : null
-      if (!prompt) return
-      const at = `${on.box.id}:${on.side}`
+      const me = chessTableStore.who(who), here = on.stool ? chessPrompt(st, on.side, me) : null
+      const does: { side: ChessSide; prompt: ChessPrompt } | null = v?.tableId === on.box.id && v.minimized ? { side: on.side, prompt: "open" }
+        : on.stool ? here && { side: on.side, prompt: here } : chessTopPrompt(st, on.side, me)
+      if (!does) return
+      const { side, prompt } = does, at = `${on.box.id}:${side}`
       if (!chessHints.has(at)) chessHints.set(at, { prompt, key })
-      if (input.grab) chessTableUse(on.box.id, on.side, who, performance.now())
+      if (input.grab) chessTableUse(on.box.id, side, who, performance.now())
       input.grab = false; input.grabReleased = false
       if (input.grabHeld !== undefined) input.grabHeld = false
     },
@@ -129,7 +134,7 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
     slam(x: number, y: number) {
       for (const box of chessTableStore.boxes) {
         if (!onChessTop(box, x, y)) continue
-        const option = chessSlamOption(box, x)
+        const option = chessTableStore.params(box.id).tags ? chessSlamOption(box, x) : null
         if (option) chessTableSlam(box.id, option, performance.now())
         return
       }

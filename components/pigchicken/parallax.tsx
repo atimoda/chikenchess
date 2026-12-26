@@ -8,7 +8,7 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react"
 import { cameraFor, followParallax, holdLayer, onCameraMove, watchCameraRegion } from "@/lib/pigchicken/live-camera"
 import { WORLD_GROUND_Y, WORLD_TOP } from "@/lib/pigchicken/world"
-import { classicLook, mix, skyGradient, skyRadial, type SkyLook, type SkyTexStyle } from "@/lib/pigchicken/sky"
+import { classicLook, depthColor, mix, rangeColor, skyGradient, skyRadial, type SkyLook, type SkyTexStyle } from "@/lib/pigchicken/sky"
 import { FOREST_DEFAULT, forestDraw, type ForestParams } from "@/lib/pigchicken/forest"
 import { trees } from "@/lib/pigchicken/forest-draw"
 import { MOUNTAINS_DEFAULT, MOUNTAIN_LIFT, MOUNTAIN_OUTLINE_PX, type MountainParams } from "@/lib/pigchicken/mountains"
@@ -25,6 +25,8 @@ import { Seagulls } from "./seagulls"
 import { auroraOpacity, type AuroraParams } from "@/lib/pigchicken/aurora"
 import { AuroraLayer } from "./aurora"
 import { skylineDepth, type SkylineParams, type SkylineRow } from "@/lib/pigchicken/skyline"
+import { CITY_LAYERS } from "@/lib/pigchicken/cityscape"
+import { CityscapeArt } from "./cityscape-art"
 import { skylineShapes, type SkylineShapes } from "@/lib/pigchicken/skyline-draw"
 
 const G = WORLD_GROUND_Y
@@ -163,7 +165,7 @@ function RadialSky({ look, left, width, top, height, cx, spaceY }: { look: SkyLo
 // the world's y, so a taller box never moves it
 // copies: how many times it repeats, mirrored, on each side (backdropCopies: only zoomed out past 50%); repeat: the
 // id of the part that repeats (by default all of it)
-function Layer({ p, w, id, top = 0, copies = 0, repeat, children }: { p: number; w: number; id: BackdropLayerId | `skyline${number}`; top?: number; copies?: number; repeat?: string; children: React.ReactNode }) {
+function Layer({ p, w, id, top = 0, copies = 0, repeat, children }: { p: number; w: number; id: BackdropLayerId | `skyline${number}` | `city-${string}`; top?: number; copies?: number; repeat?: string; children: React.ReactNode }) {
   const ref = useRef<SVGSVGElement>(null)
   useEffect(() => ref.current ? followParallax(ref.current, p) : undefined, [p])
   const uid = useId()
@@ -231,19 +233,11 @@ function CloudLayer({ w, opacity, children }: { w: number; opacity: number; chil
 // the ranges (depth, seed, feet, peaks, haze…) are MOUNTAIN_RANGES in lib/pigchicken/backdrop-layers.ts
 const RANGES = MOUNTAIN_RANGES
 
-// a range's colour by its depth, between the sky's three (lighter and hazier past the farthest)
-function rangeColor(look: SkyLook, p: number) {
-  const [a, b, c] = look.ranges
-  if (p >= 0.82) return mix(a, look.haze, ((p - 0.82) / 0.08) * 0.3)
-  if (p >= 0.66) return mix(a, b, (0.82 - p) / 0.16)
-  return mix(b, c, (0.66 - p) / 0.18)
-}
-
 // a building row's wall by its depth: the mountains' colour where they are, the tree lines' nearer in; the Névoa
 // lightens it toward the haze the farther it is, and the Cor tints it
 function skylineColor(look: SkyLook, row: SkylineRow) {
   const p = skylineDepth(row)
-  let c = p >= 0.48 ? rangeColor(look, p) : p >= 0.34 ? mix(look.ranges[2], look.trees[0], (0.48 - p) / 0.14) : mix(look.trees[0], look.trees[1], Math.min(1, (0.34 - p) / 0.14))
+  let c = depthColor(look, p)
   c = mix(c, look.haze, row.haze / 100 * Math.max(0, Math.min(1, (p - 0.15) / 0.75)) * 0.6 * Math.min(1, look.hazeAmount))
   return row.wallAmount > 0 ? mix(c, row.wall, row.wallAmount / 100 * 0.85) : c
 }
@@ -496,6 +490,9 @@ export const ParallaxBackdrop = memo(function ParallaxBackdrop({ worldW, worldTo
           </Layer>
         ) }
       }),
+      ...(skyline?.city ? CITY_LAYERS.map(({ id, p }) => { const w = layerW(worldW, p); return { p: p as number, node: <Layer key={id} p={p} w={w} id={`city-${id}`} copies={copies(p)}>
+        <CityscapeArt layer={id} w={w} look={look} id={`px-city-${id}`} />
+      </Layer> } }) : []),
       ...buildings.map(b => ({ p: b.p, node: <Layer key={`sk${b.i}`} p={b.p} w={b.w} id={`skyline${b.i}`} copies={copies(b.p)} top={backdropLayerTop(b.s.top)}>
         <SkylineArt s={b.s} row={b.row} w={b.w} look={look} id={`px-sk${b.i}`} haze={haze} />
       </Layer> })),

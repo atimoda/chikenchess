@@ -1444,6 +1444,14 @@ function ChessTableFields({ table: t, onChange, onTestFireworks }: { table: Ches
         {CHESS_RADII.map(r => <option key={r} value={r}>{chessRadiusLabel(r)}</option>)}
       </StepSelect>
     </label>
+    <label className="flex items-center justify-between gap-2">
+      <span>{tr("Mostrar foto da cidade")}</span>
+      <input type="checkbox" checked={t.photo} onChange={e => onChange({ ...t, photo: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+    </label>
+    <label className="flex items-center justify-between gap-2" title={tr("Cidade e raio do som aparecem embaixo do tampo e mudam com um pulo segurando Chocar. Desligado, quem está na mesa lê o ano, a cidade e o estilo acima dela.")}>
+      <span>{tr("Opções alteráveis na mesa")}</span>
+      <input type="checkbox" checked={t.tags} onChange={e => onChange({ ...t, tags: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+    </label>
     <label className="grid gap-1" title={tr("Quem recebe a Chave de ouro da partida. Com “Quem perde”, só leva a chave quem toma o xeque-mate: desistir ou sair não dá chave a ninguém.")}>
       <span>{tr("Chave de ouro para")}</span>
       <StepSelect aria-label={tr("Chave de ouro para")} value={t.prize} onChange={e => onChange({ ...t, prize: e.target.value as ChessPrize })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
@@ -1533,6 +1541,10 @@ function SurfaceFields({ el, surface, onChange }: { el: LayoutElement; surface: 
         </button>
       </div>
     )}
+    {surface.style === "cobbles" && <label className="flex items-center justify-between gap-3">
+      <span>{tr("Trilhos de bonde")}</span>
+      <input type="checkbox" checked={!!surface.rails} onChange={e => onChange({ ...surface, rails: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+    </label>}
     <p className="text-[#93a79a]">{tr("Contorno com {n} pontos, em volta do objeto inteiro. Com ele selecionado, clique numa linha da borda para criar um ponto, arraste os pontos e dê dois cliques num ponto para removê-lo (mínimo 3). O contorno é o desenho e a colisão; “Objeto duro” fica em Camada e colisões.", { n: surface.points.length })}</p>
   </>
 }

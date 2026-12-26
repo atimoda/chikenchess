@@ -7,6 +7,7 @@
 
 // the facade's pattern: windows, a grid of thin lines, thin vertical or horizontal stripes, a mix of those three (one per
 // building), app windows with lines of code (a title bar with three dots on top), or server racks (data-centers)
+import { isCityscape, type Cityscape } from './cityscape'
 import { getLocale, hasTranslation, msg, t } from '../i18n'
 export type SkylineFacade = 'janelas' | 'grade' | 'verticais' | 'horizontais' | 'misto' | 'codigo' | 'servidores'
 export const SKYLINE_FACADES: Record<SkylineFacade, string> = {
@@ -42,7 +43,8 @@ export type SkylineNum = keyof typeof SKYLINE_NUMS
 
 // model: the model the row started from (its sliders reset to that model's values)
 export type SkylineRow = { show: boolean; model: SkylinePreset; facade: SkylineFacade; shape: number; wall: string; face: string; light: string } & Record<SkylineNum, number>
-export type SkylineParams = { rows: SkylineRow[] }
+/** `city`: a real city's own towers behind everything (lib/pigchicken/cityscape.ts), with these rows or without any. */
+export type SkylineParams = { rows: SkylineRow[]; city?: Cityscape }
 export const SKYLINE_MAX_ROWS = 4
 export const SKYLINE_SHAPES = 1000
 
@@ -99,9 +101,9 @@ function normalizeRow(raw: unknown): SkylineRow {
 }
 
 export function normalizeSkyline(raw: unknown): SkylineParams | undefined {
-  const rows = (raw as { rows?: unknown } | null)?.rows
-  if (!Array.isArray(rows) || !rows.length) return undefined
-  return { rows: rows.slice(0, SKYLINE_MAX_ROWS).map(normalizeRow) }
+  const { rows, city } = (raw ?? {}) as { rows?: unknown; city?: unknown }, list = Array.isArray(rows) ? rows.slice(0, SKYLINE_MAX_ROWS).map(normalizeRow) : []
+  if (!list.length && !isCityscape(city)) return undefined
+  return { rows: list, ...(isCityscape(city) ? { city } : {}) }
 }
 
 // a row's depth (0 to 1, like the other layers)

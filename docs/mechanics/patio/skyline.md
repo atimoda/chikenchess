@@ -4,7 +4,7 @@
 
 ## Configurações do Pátio → Prédios (18/11, v2.14.0)
 
-- **Onde:** Configurações do Pátio, categoria **Prédios**, logo depois de Mata; salvo em `settings.skyline` (`{ rows }`) e valendo em todos os modos do Pátio. Sem ele (ou sem fileiras) não há prédios. Entra no “Salvar no game” como a Mata.
+- **Onde:** Configurações do Pátio, categoria **Prédios**, logo depois de Mata; salvo em `settings.skyline` (`{ rows }`) e valendo em todos os modos do Pátio. Sem ele (ou sem fileiras) não há prédios. A **Cidade ao fundo**, na mesma categoria, está em [town.md](town.md). Entra no “Salvar no game” como a Mata.
 - **Fileiras:** até 4. O seletor “Adicionar fileira…” cria uma a partir de um **modelo**. Cada fileira tem a caixa **Fileira N** (mostra ou esconde, mantendo os ajustes), **Sortear forma** (outra semente, mesmos ajustes) e a lixeira, que remove a fileira. Escondida, só a linha do topo aparece.
 - **Modelos** (o seletor **Modelo** troca todos os ajustes da fileira; depois de mexer em algo ele mostra “Personalizado”, e cada controle volta, com duplo clique, ao valor do modelo de origem):
   - **Cidade:** janelas, algumas acesas em amarelo, recuos, anexos, antenas.

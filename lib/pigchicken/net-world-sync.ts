@@ -207,7 +207,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
           const list = got.map(x => cleanShot(x, DEFAULT_ITEMS)).filter((x): x is NetShot => !!x)
           if (list.length) combat.addRemoteShots(list, shotRoom && ((x, y) => shotRoom(pid, x, y)), pid)
           // the acts of that browser's chickens travel in the same list (a violin inside a house closed here is not heard)
-          const acts = others.some(p => p.pid === pid) ? got.filter(x => isActKind((x as { k?: unknown } | null)?.k)).map(x => cleanAct(x, DEFAULT_ITEMS)).filter((x): x is NetAct => !!x && !(x.k === 'vb' && shotRoom?.(pid, x.x1, x.y1) === 'hidden')) : []
+          const acts = others.some(p => p.pid === pid) ? got.filter(x => isActKind((x as { k?: unknown } | null)?.k)).map(x => cleanAct(x, DEFAULT_ITEMS)).filter((x): x is NetAct => !!x && !(x.k === 'vb' && shotRoom?.(pid, x.x1, x.y1) === 'hidden') && !(x.k === 'hu' && shotRoom?.(pid, x.x, x.y) === 'hidden')) : []
           if (acts.length) { combat.addRemoteActs(acts, pid); netActStore.receive(pid, acts, now) }
           // and the fases de notas they play
           if (others.some(p => p.pid === pid)) for (const x of got) { if ((x as { k?: unknown } | null)?.k !== 'ns') continue; const st = cleanStageAct(x); if (st) netStageStore.receive(pid, st, now) }

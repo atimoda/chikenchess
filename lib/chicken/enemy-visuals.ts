@@ -4,7 +4,8 @@ import { msg } from '../i18n'
 export const ENEMY_VISUALS = {
   debrisSeconds: { label: msg('Peças do robô'), max: 300, initial: 30 },
   bodySeconds: { label: msg('Corpo do zumbi'), max: 300, initial: 15 },
-  spray: { label: msg('Jorro a cada dano'), max: 200, initial: 100 },
+  spray: { label: msg('Sangue a cada dano'), max: 200, initial: 100 },
+  feathers: { label: msg('Penas a cada dano'), max: 200, initial: 100 },
   pool: { label: msg('Poça de sangue'), max: 200, initial: 100 },
 }
 export type EnemyVisuals = Record<keyof typeof ENEMY_VISUALS, number>

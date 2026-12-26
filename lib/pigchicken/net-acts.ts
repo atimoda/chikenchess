@@ -1,5 +1,5 @@
 // What the other browsers' chickens do with their bodies, online: the Bicada (and its wind-up), the Golpe (the wing
-// turning, the item on its tip and the air it leaves) and the violin's beam. They travel in the "shots" message (any
+// turning, the item on its tip and the air it leaves), the violin's beam and what comes off them when hurt. They travel in the "shots" message (any
 // server relays it as it is, and an older browser drops kinds it does not know), each with the slot of the chicken
 // that did it. Pure functions and one small store: the combat queues this browser's acts (`netActs`), the sync sends
 // them and gives the others' to the store, the online chickens take their poses from it every frame and the
@@ -8,6 +8,8 @@ import type { PeckPose } from './peck'
 import { peckPose } from './peck'
 import { SWING_MOVES, holdSwing, swingHitAt, swingLife, pathEnd, type Swing, type SwingKind, type SwingPath } from './swing'
 import type { ItemId } from './items'
+import type { Wound } from './hurt-spray'
+import { SCALE_BASE } from '../chicken/params'
 
 // pk: a Bicada let go (angle, pull, reach, its time); pp: its wind-up while Atirar is held (sent again every batch)
 // sw: a Golpe that starts (its pose and air: angle, arc, wing's reach, reach, time, 1 for the bare wing, direction,
@@ -29,7 +31,11 @@ export type NetAct =
   // (bk), a parry of the Espada de esgrima (pr: how far it is); sh: her wing stays where her drawn blow ended (Golpe a cada flick, still held)
   | { k: 'hp'; s: number; tc?: number; ta?: number; fc?: number; hc?: number; ei?: ItemId; ec?: number; fl?: number; rl?: number; am?: number; ih?: number; bk?: number; sh?: number; pr?: number }
 
-export const ACT_KINDS = ['pk', 'pp', 'sw', 'vb', 'hp'] as const
+  // hu: something hurt her there: how much of her life it took (v), which way it went (d), z: 1 when it was the last of
+  // it, m: more than usual came off her, her size (sc) and what it is: feathers of these colours (c), or blood
+  | { k: 'hu'; s: number; x: number; y: number; v: number; d: number; sc: number; z?: number; m?: number; c?: string[] }
+
+export const ACT_KINDS = ['pk', 'pp', 'sw', 'vb', 'hp', 'hu'] as const
 export const isActKind = (k: unknown) => (ACT_KINDS as readonly unknown[]).includes(k)
 // a drawn blow's move travels with at most this many points
 const PATH_MAX = 48
@@ -56,6 +62,14 @@ export function swingAct(sw: Swing, slot: number, origin?: { x: number; y: numbe
   if (origin) { act.ox = Math.round(origin.x); act.oy = Math.round(origin.y) }
   if (sw.damage > 0) { act.dm = r2(sw.damage); act.pu = Math.round(sw.push); if (sw.tip) act.tp = r2(sw.tip) }
   return act
+}
+
+/** What came off a player here, as the other browsers show it (from world units x, y). */
+export function hurtAct(w: Wound, x: number, y: number, more = 1): NetAct {
+  return {
+    k: 'hu', s: -1, x: Math.round(x), y: Math.round(y), v: Math.round(w.share * 1000) / 1000, d: w.dir, sc: r2(w.scale / SCALE_BASE),
+    ...(w.down ? { z: 1 } : {}), ...(more === 1 ? {} : { m: r2(more) }), ...(w.skin.spill === 'feathers' ? { c: w.skin.colors.slice(0, 8) } : {}),
+  }
 }
 
 // the drawn move with fewer points (the first and the last always kept)
@@ -125,6 +139,10 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
     if (a.am === 0) hp.am = 0
     if (num(a.ih)) hp.ih = cap(Math.round(a.ih), 0, 14)
     return hp
+  }
+  if (a.k === 'hu' && all('x', 'y', 'v', 'd', 'sc')) {
+    const c = Array.isArray(a.c) ? a.c.slice(0, 8).filter((x): x is string => typeof x === 'string' && COLOR.test(x)) : []
+    return { k: 'hu', s, x: a.x as number, y: a.y as number, v: cap(a.v as number, 0, 1), d: Math.sign(a.d as number), sc: cap(a.sc as number, 0.2, 3), ...(a.z ? { z: 1 } : {}), ...(num(a.m) ? { m: cap(a.m, 0, 3) } : {}), ...(c.length ? { c } : {}) }
   }
   if (a.k === 'vb' && typeof a.i === 'string' && a.i in items && all('x1', 'y1', 'x2', 'y2', 'm') && typeof a.c === 'string' && COLOR.test(a.c)) {
     // (never longer than a beam can go)

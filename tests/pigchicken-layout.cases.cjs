@@ -546,9 +546,9 @@ test('the old Chão da Vila becomes the first ground element, keeping an edited 
   assert.equal(L.defaultLayout().elements[0].id, 'village-ground')
 })
 
-test('grounds and walls: eleven biomes (including Ilha flutuante and 3 gouache ridges), three walls, hard by default and an outline that survives storage', () => {
+test('grounds and walls: thirteen biomes (including Ilha flutuante, 3 gouache ridges, cobbles and paving), three walls, hard by default and an outline that survives storage', () => {
   const S = loadTs('lib/pigchicken/surfaces.ts')
-  assert.equal(S.GROUND_BIOMES.length, 11)
+  assert.equal(S.GROUND_BIOMES.length, 13)
   assert.equal(S.WALL_STYLES.length, 3)
   for (const gStyle of ['gouachePink', 'gouachePeach', 'gouacheOrange']) {
     assert.equal(S.isGouacheSurface(gStyle), true)
@@ -752,7 +752,7 @@ test('a hard outline: floors, walls and ceilings by facing, and its walls stop t
 test('all tree styles produce bounded deterministic variation and round-trip with the layout', () => {
   const T = loadTs('lib/pigchicken/trees.ts')
   const styles = Object.keys(T.TREE_STYLES)
-  assert.equal(styles.length, 18)
+  assert.equal(styles.length, 19)
   for (const style of styles) {
     const { tree, w, h } = T.randomTree(style, 52354)
     assert.deepEqual(T.randomTree(style, 52354), { tree, w, h })

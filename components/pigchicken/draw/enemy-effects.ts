@@ -1,4 +1,4 @@
-import type { EnemyEffects } from "@/lib/pigchicken/enemy-effects"
+import { FEATHER_FADES, STAIN_FADES, STAIN_LASTS, type EnemyEffects } from "@/lib/pigchicken/enemy-effects"
 import type { Ctx } from "./shared"
 
 // A 12 × 10 stencil on the robot's own scratch canvas. Draw cuts into the silhouette,
@@ -48,6 +48,51 @@ export function drawSpray(ctx: Ctx, fx: EnemyEffects, camX: number, visible: Vis
     const x = d.x - camX, tail = Math.min(0.033, d.age, 0.012 + 0.021 * Math.max(0, 1 - d.age * 4))
     ctx.lineWidth = d.size; ctx.strokeStyle = d.color
     ctx.beginPath(); ctx.moveTo(x, d.y); ctx.lineTo(x - d.vx * tail, d.y - d.vy * tail); ctx.stroke()
+  }
+  ctx.restore()
+}
+
+/** Where the drops fell: under whoever lies or walks there. */
+export function drawStains(ctx: Ctx, fx: EnemyEffects, camX: number, visible: Visible) {
+  ctx.save()
+  const alpha = ctx.globalAlpha
+  for (const m of fx.stains) {
+    if (!visible(m.x, m.y + 8, 24, 16)) continue
+    ctx.globalAlpha = alpha * 0.85 * Math.min(1, (STAIN_LASTS - m.age) / STAIN_FADES)
+    ctx.fillStyle = m.color; ctx.beginPath(); ctx.ellipse(m.x - camX, m.y + 1, m.w / 2, Math.max(0.8, m.w * 0.15), 0, 0, 2 * Math.PI); ctx.fill()
+  }
+  ctx.restore()
+}
+
+/** The feathers: in the air each turns on its quill, so it is seen now wide, now edge on; on the floor it lies flat. */
+export function drawFeathers(ctx: Ctx, fx: EnemyEffects, camX: number, visible: Visible) {
+  if (!fx.feathers.length) return
+  ctx.save()
+  ctx.lineCap = "round"
+  const alpha = ctx.globalAlpha
+  for (const f of fx.feathers) {
+    if (!visible(f.x, f.y + 24, 48, 48)) continue
+    const flat = f.resting ? Math.min(1, f.age / 0.18) : 0, lies = Math.round(f.angle / Math.PI) * Math.PI
+    ctx.save()
+    ctx.globalAlpha = alpha * (f.resting ? Math.max(0, Math.min(1, (f.stays + FEATHER_FADES - f.age) / FEATHER_FADES)) : 1)
+    ctx.translate(f.x - camX, f.y - 1.5 * flat); ctx.rotate(f.angle + (lies - f.angle) * flat)
+    ctx.scale(f.size, f.size * (0.3 + 0.7 * Math.abs(Math.cos(f.roll))) * (1 - 0.35 * flat))
+    if (f.vane === 2) {
+      // down: a tuft with no quill to speak of
+      ctx.strokeStyle = f.color; ctx.lineWidth = 0.17; ctx.beginPath()
+      for (const [x, y] of [[0.42, -0.34], [0.52, -0.04], [0.4, 0.3], [0.1, -0.46], [0.14, 0.42]]) { ctx.moveTo(-0.4, 0); ctx.quadraticCurveTo(x * 0.3 - 0.1, y * 0.2, x, y) }
+      ctx.stroke()
+    } else {
+      // (a curled one bends to one side; both leave the quill bare at its root)
+      const bend = f.vane ? 0.22 : 0.05
+      ctx.fillStyle = f.color; ctx.beginPath(); ctx.moveTo(-0.34, 0.01)
+      ctx.bezierCurveTo(-0.22, -0.27, 0.2, -0.3 + bend, 0.5, bend); ctx.bezierCurveTo(0.24, 0.17 + bend, -0.16, 0.24, -0.34, 0.01); ctx.fill()
+      ctx.fillStyle = "rgba(60,30,0,.17)"; ctx.beginPath(); ctx.moveTo(-0.34, 0.01)
+      ctx.quadraticCurveTo(0.1, -0.02, 0.5, bend); ctx.bezierCurveTo(0.24, 0.17 + bend, -0.16, 0.24, -0.34, 0.01); ctx.fill()
+      ctx.strokeStyle = "rgba(255,255,255,.72)"; ctx.lineWidth = 0.055
+      ctx.beginPath(); ctx.moveTo(-0.52, 0.03); ctx.quadraticCurveTo(0.08, -0.02, 0.4, bend * 0.9); ctx.stroke()
+    }
+    ctx.restore()
   }
   ctx.restore()
 }

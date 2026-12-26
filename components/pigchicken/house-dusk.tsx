@@ -37,7 +37,7 @@ export function HouseDusk({ elements, lit }: { elements: LayoutElement[]; lit?: 
   return <div aria-hidden="true" data-house-dusk className="pointer-events-none absolute inset-0" style={{ zIndex: 1 }}>
     <div className="absolute" style={{ left: -4000, right: -4000, top: -6000, bottom: -4000, background: "#05060c", opacity: dark && mounted ? 1 - HOUSE_DUSK : 0, transition: `opacity ${HOUSE_DUSK_FADE}` }} />
     {elements.map(el => (el.kind === "house" || el.kind === "dome") && open.has(el.id) && <div key={el.id} className="absolute" style={{ left: el.x, top: el.y, width: el.w, height: el.h, opacity: el.opacity, ...lit }}>
-      {el.kind === "dome" ? <DomeDoorArt el={el} part="interior" /> : <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} />}
+      {el.kind === "dome" ? <DomeDoorArt el={el} part="interior" /> : <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} w={el.w} h={el.h} />}
     </div>)}
   </div>
 }

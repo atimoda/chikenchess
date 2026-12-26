@@ -349,3 +349,13 @@ export const hourLabel = (h: number) => {
   const m = Math.round((((h % 24) + 24) % 24) * 60)
   return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
+
+// a range's colour by its depth, between the sky's three (lighter and hazier past the farthest)
+export function rangeColor(look: SkyLook, p: number) {
+  const [a, b, c] = look.ranges
+  if (p >= 0.82) return mix(a, look.haze, ((p - 0.82) / 0.08) * 0.3)
+  if (p >= 0.66) return mix(a, b, (0.82 - p) / 0.16)
+  return mix(b, c, (0.66 - p) / 0.18)
+}
+/** The same for whatever else stands far behind: a range's where they are, the tree lines' nearer in. */
+export const depthColor = (look: SkyLook, p: number) => p >= 0.48 ? rangeColor(look, p) : p >= 0.34 ? mix(look.ranges[2], look.trees[0], (0.48 - p) / 0.14) : mix(look.trees[0], look.trees[1], Math.min(1, (0.34 - p) / 0.14))

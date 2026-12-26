@@ -66,6 +66,7 @@
 | Pátio: aurora no céu | [aurora.md](docs/mechanics/patio/aurora.md) |
 | Pátio: brilho dos itens no chão | [item-glow.md](docs/mechanics/patio/item-glow.md) |
 | Pátio: mata do fundo (ao longe e perto) | [forest.md](docs/mechanics/patio/forest.md) |
+| Pátio: rua alemã (casas com lojas), Paralelepípedo, Calçada, árvore sem folhas e cidade ao fundo | [town.md](docs/mechanics/patio/town.md) |
 | Pátio: prédios do fundo (fileiras, modelos, data-centers) | [skyline.md](docs/mechanics/patio/skyline.md) |
 | Pátio: players, lobby, cores, chat e Pátio online | [players-and-online.md](docs/mechanics/patio/players-and-online.md) |
 | Pátio: bots com IA (modos seguir, musical, danoso; níveis 1–5) e editor de bots | [bots.md](docs/mechanics/patio/bots.md) |

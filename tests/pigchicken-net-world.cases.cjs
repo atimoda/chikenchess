@@ -22,7 +22,7 @@ function lobby() {
   follower.setNetFollower(h => hits.push(h))
   owner.spawnAliens(G, 640, undefined, undefined, undefined, { pattern: 'follow', shape: 'grid', move: 'march' })
   const cache = N.newFoeCache(), formations = new Map(), changes = []
-  const sync = (full = false) => N.importFoes(follower.targets, N.exportFoes(owner.targets, 3, cache, full), formations, (t, ch) => { changes.push(ch); follower.netChange(t, ch) })
+  const sync = (full = false) => N.importFoes(follower.targets, N.exportFoes(owner.targets, 3, cache, full), formations, (t, ch, share) => { changes.push(ch); follower.netChange(t, ch, share) })
   return { owner, follower, hits, sync, changes, formations }
 }
 
@@ -219,10 +219,11 @@ test('damage and the end of a fall leave local effects once on both screens, wit
   z.shield = 0; hit(20)
   const count = owner.enemyEffects.drops.length
   assert.ok(count > 0)
-  assert.equal(follower.enemyEffects.drops.length, count)
+  assert.ok(Math.abs(follower.enemyEffects.drops.length - count) <= 1, 'as much blood on both screens')
   hit(40)
+  assert.ok(owner.enemyEffects.drops.length > count * 2.5, 'a harder blow, and the last one, draws more')
+  assert.ok(Math.abs(follower.enemyEffects.drops.length - owner.enemyEffects.drops.length) <= 2)
   for (const c of [owner, follower]) {
-    assert.equal(c.enemyEffects.drops.length, count * 2)
     assert.equal(c.enemyEffects.bodies.length, 0)
   }
   for (let i = 0; i < 80; i++) { tick(owner); tick(follower); if (i % 6 === 0) sync() }

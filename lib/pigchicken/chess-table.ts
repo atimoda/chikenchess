@@ -25,13 +25,18 @@ export const CHESS_PRIZES: { value: ChessPrize; label: string }[] = [
   { value: 'loser', label: msg('Quem perde') },
 ]
 // piks: the Piks the match gives with its Chave de ouro, to the same player (lib/pigchicken/piks.ts; 0: none)
-export type ChessTableParams = { city: string; radius: number; prize: ChessPrize; piks: number; fireworks: FireworkConfig }
-export const defaultChessTable = (): ChessTableParams => ({ city: CHESS_RANDOM, radius: CHESS_RADIUS_DEFAULT, prize: 'winner', piks: PIKS_REWARD.chessTable, fireworks: FIREWORK_PRESETS.chess() })
+// photo: the photo of its city over the table ("Mostrar foto da cidade")
+// tags: its city and radius as tags under the top, that a slam changes ("Opções alteráveis na mesa"); off, nothing on
+// the table changes them, and whoever is at the table reads its year, city and style over it
+export type ChessTableParams = { city: string; radius: number; prize: ChessPrize; piks: number; photo: boolean; tags: boolean; fireworks: FireworkConfig }
+export const defaultChessTable = (): ChessTableParams => ({ city: CHESS_RANDOM, radius: CHESS_RADIUS_DEFAULT, prize: 'winner', piks: PIKS_REWARD.chessTable, photo: true, tags: true, fireworks: FIREWORK_PRESETS.chess() })
+// the table of a campaign's phase: its city is the phase's, so it neither shows the photo nor lets it be changed
+export const campaignChessTable = (city: string): ChessTableParams => ({ ...defaultChessTable(), city, photo: false, tags: false })
 export function normalizeChessTable(raw: unknown): ChessTableParams {
   const p = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const city = typeof p.city === 'string' && /^[a-z0-9-]{1,60}$/.test(p.city) ? p.city : CHESS_RANDOM
   const radius = typeof p.radius === 'number' && (CHESS_RADII as readonly number[]).includes(p.radius) ? p.radius : CHESS_RADIUS_DEFAULT
-  return { city, radius, prize: p.prize === 'loser' ? 'loser' : 'winner', piks: cleanPiks(p.piks, PIKS_REWARD.chessTable), fireworks: normalizeFireworkConfig(p.fireworks, FIREWORK_PRESETS.chess()) }
+  return { city, radius, prize: p.prize === 'loser' ? 'loser' : 'winner', piks: cleanPiks(p.piks, PIKS_REWARD.chessTable), photo: p.photo !== false, tags: p.tags !== false, fireworks: normalizeFireworkConfig(p.fireworks, FIREWORK_PRESETS.chess()) }
 }
 
 // ---------- shape (element units, the box's top left at 0,0; its bottom stands on the floor) ----------
@@ -69,6 +74,12 @@ export function chessSlamOption(el: { x: number; y: number; w: number; h: number
 export function onChessTop(el: { x: number; y: number; w: number; h: number }, x: number, y: number) {
   const t = chessTop(el)
   return x >= t.l && x <= t.r && Math.abs(y - t.top) <= 4
+}
+// whether a body at (x, y) (world) is at the table: on it or on a stool, or jumping there
+const CHESS_AT_JUMP = 170
+export function atChessTable(el: { x: number; y: number; w: number; h: number }, x: number, y: number) {
+  const t = chessTop(el)
+  return x >= chessStool(el, 0).l - 4 && x <= chessStool(el, 1).r + 4 && y >= t.top - CHESS_AT_JUMP && y <= t.floorY + 2
 }
 // the next value of an option: Random, then each city in the list's order (the list of ids comes from the map), and
 // back to Random; the radius goes up its steps and back to 0
@@ -137,6 +148,12 @@ export function chessPrompt(s: ChessTableState, side: ChessSide, who: string): C
   }
   // a match against a bot: a player not in it takes the bot's place (not once it is over)
   if (isBot(here) && whoOf(there) !== who && !s.match?.result) return 'replace'
+  return null
+}
+// what Usar does for a player on the table's top, nearer the stool `side`: what it does at that stool, or at the other
+// one when there is nothing to do at the nearer (someone is on it)
+export function chessTopPrompt(s: ChessTableState, side: ChessSide, who: string): { side: ChessSide; prompt: ChessPrompt } | null {
+  for (const at of [side, side === 0 ? 1 : 0] as const) { const prompt = chessPrompt(s, at, who); if (prompt) return { side: at, prompt } }
   return null
 }
 // Usar on a stool: the next state (the same one when it does nothing). Both sides taken: the count starts, with the

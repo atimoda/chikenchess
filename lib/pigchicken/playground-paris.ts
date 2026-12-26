@@ -5,7 +5,7 @@
 // end of the avenue the Mesa de chickenchess with the phase's match. The database keeps its own copy: after a change
 // here, scripts/example-layout-migration.cjs writes the migration that puts this layout in it.
 import { DEFAULT_PATIO_TARGET, ELEMENT_DEFS, LAYOUT_VERSION, createElement, entryPortalElement, normalizeElement, storeElementPosition, type ElementKind, type LayoutElement, type PatioLayout } from './layout'
-import { CHESS_TABLE_BOX, defaultChessTable } from './chess-table'
+import { CHESS_TABLE_BOX, campaignChessTable } from './chess-table'
 import { defaultChalkboard } from './chalkboard'
 import { CLOUDS_DEFAULT } from './clouds'
 import { MENU_NAME, patioPortal } from './example-menu'
@@ -107,7 +107,7 @@ export function parisLayout(): PatioLayout {
   ;[3600, 3700].forEach(x => stand('dummy', x, G))
 
   // ---------- the table, on the avenue ----------
-  add('chesstable', { x: PARIS_TABLE_X - CHESS_TABLE_BOX.w / 2, y: G - CHESS_TABLE_BOX.h, params: { chessTable: { ...defaultChessTable(), city: PARIS_CITY } } })
+  add('chesstable', { x: PARIS_TABLE_X - CHESS_TABLE_BOX.w / 2, y: G - CHESS_TABLE_BOX.h, params: { chessTable: campaignChessTable(PARIS_CITY) } })
   out.push(patioPortal('portal-paris-back2', width - 260, G, DEFAULT_PATIO_TARGET, MENU_NAME))
 
   // a dark, restless music, quiet enough to hear the blades

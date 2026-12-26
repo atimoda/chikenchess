@@ -9,10 +9,13 @@ import { VILLAGE_RIDGE, type RidgePoint } from './village'
 import { msg } from '../i18n'
 
 export type SurfacePoint = [x: number, y: number]
-export const GROUND_BIOMES = ['village', 'meadow', 'desert', 'snow', 'volcanic', 'moon', 'mars', 'island', 'gouachePink', 'gouachePeach', 'gouacheOrange'] as const
+export const GROUND_BIOMES = ['village', 'meadow', 'desert', 'snow', 'volcanic', 'moon', 'mars', 'island', 'gouachePink', 'gouachePeach', 'gouacheOrange', 'cobbles', 'paving'] as const
 export type GroundBiome = (typeof GROUND_BIOMES)[number]
 export const GOUACHE_BIOMES = ['gouachePink', 'gouachePeach', 'gouacheOrange'] as const
 export const isGouacheSurface = (style: string): boolean => (GOUACHE_BIOMES as readonly string[]).includes(style)
+/** The grounds of a street, seen a little from above: flat ones. */
+export const STREET_BIOMES = ['cobbles', 'paving'] as const
+export const isStreetSurface = (style: string): style is (typeof STREET_BIOMES)[number] => (STREET_BIOMES as readonly string[]).includes(style)
 export const WALL_STYLES = ['brick', 'stone', 'wood'] as const
 export type WallStyle = (typeof WALL_STYLES)[number]
 export type SurfaceKind = 'ground' | 'wall'
@@ -23,11 +26,14 @@ export type SurfaceParams = {
   waterfall?: boolean
   banners?: boolean
   floatRocks?: boolean
+  /** The rails of a tram (only for 'cobbles'). */
+  rails?: boolean
 }
 
 export const SURFACE_STYLE_LABELS: Record<GroundBiome | WallStyle, string> = {
   village: msg('Rocha da Vila'), meadow: msg('Campo'), desert: msg('Deserto'), snow: msg('Neve'), volcanic: msg('Vulcânico'), moon: msg('Lua'), mars: msg('Marte'), island: msg('Ilha flutuante'),
   gouachePink: msg('Guache rosa'), gouachePeach: msg('Guache pêssego'), gouacheOrange: msg('Guache laranja'),
+  cobbles: msg('Paralelepípedo'), paving: msg('Calçada'),
   brick: msg('Tijolos'), stone: msg('Pedra'), wood: msg('Madeira'),
 }
 
@@ -45,14 +51,14 @@ export const ISLAND_SHAPE: SurfacePoint[] = [
   [43, 89], [31, 74], [24, 57], [14, 42], [11, 27], [1, 20],
 ]
 export const ISLAND_DEFAULT_SIZE = { w: 460, h: 380 } as const
-const WALL_SHAPE: SurfacePoint[] = [[0, 0], [100, 0], [100, 100], [0, 100]]
+const FLAT_SHAPE: SurfacePoint[] = [[0, 0], [100, 0], [100, 100], [0, 100]]
 
 export const surfaceStyles = (kind: SurfaceKind): readonly (GroundBiome | WallStyle)[] => kind === 'ground' ? GROUND_BIOMES : WALL_STYLES
 
 export function defaultSurface(kind: SurfaceKind, style?: string): SurfaceParams {
   const styles = surfaceStyles(kind)
   const resolved = styles.includes(style as GroundBiome & WallStyle) ? style as GroundBiome | WallStyle : styles[0]
-  const shape = kind === 'wall' ? WALL_SHAPE : resolved === 'island' ? ISLAND_SHAPE : isGouacheSurface(resolved) ? GOUACHE_SHAPE : GROUND_SHAPE
+  const shape = kind === 'wall' || isStreetSurface(resolved) ? FLAT_SHAPE : resolved === 'island' ? ISLAND_SHAPE : isGouacheSurface(resolved) ? GOUACHE_SHAPE : GROUND_SHAPE
   const out: SurfaceParams = {
     style: resolved,
     points: shape.map(p => [...p] as SurfacePoint),
@@ -68,7 +74,7 @@ export function defaultSurface(kind: SurfaceKind, style?: string): SurfaceParams
 const pct = (v: number) => Math.round(Math.max(0, Math.min(100, v)) * 1000) / 1000
 
 export function normalizeSurface(kind: SurfaceKind, raw: unknown): SurfaceParams {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as { style?: unknown; points?: unknown; waterfall?: unknown; banners?: unknown; floatRocks?: unknown }
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { style?: unknown; points?: unknown; waterfall?: unknown; banners?: unknown; floatRocks?: unknown; rails?: unknown }
   const base = defaultSurface(kind, typeof r.style === 'string' ? r.style : undefined)
   const list = r.points
   const extras = base.style === 'island'
@@ -77,7 +83,7 @@ export function normalizeSurface(kind: SurfaceKind, raw: unknown): SurfaceParams
         banners: typeof r.banners === 'boolean' ? r.banners : true,
         floatRocks: typeof r.floatRocks === 'boolean' ? r.floatRocks : true,
       }
-    : null
+    : base.style === 'cobbles' ? { rails: r.rails === true } : null
   if (!Array.isArray(list) || list.length < SURFACE_MIN_POINTS || list.length > SURFACE_MAX_POINTS) return extras ? { ...base, ...extras } : base
   const points: SurfacePoint[] = []
   for (const p of list) {

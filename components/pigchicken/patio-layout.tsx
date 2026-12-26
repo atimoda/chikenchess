@@ -18,6 +18,8 @@ import { useBareScenery } from "@/hooks/use-reduced-graphics"
 import { defaultDome } from "@/lib/pigchicken/dome"
 import { DomeArt, PlacedDomeArt } from "./dome-art"
 import { HouseArt, PlacedHouseArt } from "./house-art"
+import { TownHouseGlow } from "./street/town-house"
+import { shiningHouse } from "@/lib/pigchicken/town-front"
 import { elementRoom, houseRooms, roomFloorSlab } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { CustomTreeArt, CustomTreeStyles } from "./tree-art"
@@ -52,7 +54,7 @@ export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed
   if (el.kind === "lanes") return el.params.lanes ? <LanesArt lanes={el.params.lanes} w={el.w} h={el.h} editing={editing} /> : null
   if (el.kind === "chalkboard") return el.params.chalkboard ? <ChalkboardArt board={el.params.chalkboard} w={el.w} h={el.h} /> : null
   if (el.kind === "dome") return placed && el.id ? <PlacedDomeArt el={{ id: el.id, params: el.params }} /> : <DomeArt dome={el.params.dome ?? defaultDome()} id={el.id} />
-  if (el.kind === "house") return placed && el.id ? <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} /> : <HouseArt house={el.params.house ?? normalizeHouse(null)} />
+  if (el.kind === "house") return placed && el.id ? <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} w={el.w} h={el.h} /> : <HouseArt house={el.params.house ?? normalizeHouse(null)} w={el.w} h={el.h} />
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
   if (el.kind === "opera") return <OperaArt />
   if (el.kind === "windmill") return <WindmillArt windmill={el.params.windmill ?? defaultWindmill()} />
@@ -148,7 +150,7 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, only, l
   )
 })
 
-// The light of a Farol, a Poste de luz or a Poste de energia with a Luminária, drawn outside the sky's contraluz/night
+// The light of a Farol, a Poste de luz, a Poste de energia with a Luminária or a house of a street, drawn outside the sky's contraluz/night
 // darkening filter so it shines across dark skies; one with no light to give at this hour of the sky has none.
 export function lightOf(el: Pick<LayoutElement, "kind" | "params" | "w" | "h">, hour: number): React.ReactNode {
   if (el.kind === "lighthouse") {
@@ -159,6 +161,7 @@ export function lightOf(el: Pick<LayoutElement, "kind" | "params" | "w" | "h">, 
     const lamp = el.params.streetlamp ?? defaultStreetLamp()
     return lampOn(lamp, hour) ? <StreetLampGlow lamp={lamp} w={el.w} h={el.h} /> : null
   }
+  if (shiningHouse(el)) return <TownHouseGlow house={el.params.house!} w={el.w} h={el.h} />
   const lamp = poleLamp(el)
   return lamp && lampOn(lamp, hour) ? <PoleLampGlow lamp={lamp} w={el.w} h={el.h} /> : null
 }
@@ -170,7 +173,7 @@ function lightBounds(el: LayoutElement) {
     const reach = lighthouseBeamReach(el.w, (el.params.lighthouse ?? defaultLighthouse()).intensity)
     return { x: b.x - reach, y: b.y - Math.ceil(el.h * 0.4), w: b.w + reach * 2, h: b.h + Math.ceil(el.h * 0.6) }
   }
-  const o = lampOverhang(el)
+  const o = shiningHouse(el) ? 60 : lampOverhang(el)
   return o ? { x: b.x - o, y: b.y - o, w: b.w + o * 2, h: b.h + o * 2 } : b
 }
 

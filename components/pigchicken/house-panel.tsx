@@ -9,6 +9,7 @@ import {
   HOUSE_DOOR_POSITIONS, HOUSE_GLAZING, HOUSE_ROOFS, HOUSE_STYLES, OPENING_SHAPES, ROOF_TEXTURES, WALL_TEXTURES,
   houseDraftSize, housePreset, randomHouse, type HouseParams,
 } from '@/lib/pigchicken/houses'
+import { HOUSE_SHOPS, SHOP_SIGNS, SIGN_MAX } from '@/lib/pigchicken/town-front'
 import { HouseArt } from './house-art'
 import type { PatioPlacementHandlers } from './use-patio-placement'
 import { msg, useT } from "@/lib/i18n"
@@ -29,7 +30,7 @@ export function HousePanel({ house, dimensions = houseDraftSize(house), onChange
   const set = (patch: Partial<HouseParams>, group?: string) => onChange({ ...house, ...patch }, group ? `house:${editSession}:${group}:${gesture.current}` : undefined)
   const end = () => { gesture.current++ }
   const preview = <div className="absolute inset-x-4 top-2 bottom-4 flex justify-center">
-    <div className="relative h-full max-w-full" style={{ aspectRatio: `${dimensions.w} / ${dimensions.h}` }}><HouseArt house={house} /></div>
+    <div className="relative h-full max-w-full" style={{ aspectRatio: `${dimensions.w} / ${dimensions.h}` }}><HouseArt house={house} w={dimensions.w} h={dimensions.h} /></div>
   </div>
   return <FloatingPanel id="patio-house" overDock aria-label={t("Criador de casas")} initial={(vw, vh) => ({ x: Math.max(8, vw - 390), y: 64, w: Math.min(vw - 16, 376), h: Math.min(vh - 78, 660) })}
     minW={245} minH={170} keepInViewport
@@ -73,7 +74,7 @@ export function HousePanel({ house, dimensions = houseDraftSize(house), onChange
         <legend className="pr-2 text-[#ffdba1]">{t("Fachada")}</legend>
         <div className="grid gap-field">
         <PatioRange label={t("Andares")} min={1} max={4} value={house.floors} onChange={floors => set({ floors }, 'floors')} onEnd={end} />
-        <PatioRange label={t("Janelas por andar")} min={0} max={4} value={house.windows} onChange={windows => set({ windows }, 'windows')} onEnd={end} />
+        <PatioRange label={t("Janelas por andar")} min={0} max={house.style === 'town' ? 6 : 4} value={house.windows} onChange={windows => set({ windows }, 'windows')} onEnd={end} />
         </div>
         <PatioSelect label={t("Janelas")} name={t("Formato das janelas")} options={trRecord(OPENING_SHAPES)} value={house.windowShape} onChange={windowShape => set({ windowShape })} />
         <PatioSelect label={t("Luz")} name={t("Luz das janelas")} options={trRecord(HOUSE_GLAZING)} value={house.glass} onChange={glass => set({ glass })} />
@@ -87,6 +88,15 @@ export function HousePanel({ house, dimensions = houseDraftSize(house), onChange
         {house.door && <>
           <PatioSelect label={t("Formato")} name={t("Formato da porta")} options={trRecord(OPENING_SHAPES)} value={house.doorShape} onChange={doorShape => set({ doorShape })} />
           <PatioSelect label={t("Posição")} name={t("Posição da porta")} options={trRecord(HOUSE_DOOR_POSITIONS)} value={house.doorPosition} onChange={doorPosition => set({ doorPosition })} />
+        </>}
+        {house.style === 'town' && <>
+          {house.door && <label className="flex items-center gap-2"><input type="checkbox" checked={!!house.ajar} onChange={e => set({ ajar: e.target.checked })} /> {t("Porta entreaberta")}</label>}
+          <label className="flex items-center gap-2"><input type="checkbox" checked={!!house.balcony} onChange={e => set({ balcony: e.target.checked })} /> {t("Sacada")}</label>
+          <PatioSelect label={t("Loja")} options={trRecord(HOUSE_SHOPS)} value={house.shop ?? 'none'} onChange={shop => set({ shop, sign: SHOP_SIGNS[shop][0], neon: SHOP_SIGNS[shop][1] })} />
+          {!!house.shop && house.shop !== 'none' && <div className="grid grid-cols-[32px_1fr] items-center gap-2">
+            <input type="color" aria-label={t("Cor do letreiro")} value={house.neon} onChange={e => set({ neon: e.target.value }, 'neon')} onBlur={end} className="h-7 w-8 cursor-pointer rounded bg-transparent" />
+            <input aria-label={t("Letreiro")} value={house.sign} maxLength={SIGN_MAX} onChange={e => set({ sign: e.target.value }, 'sign')} onBlur={end} className="h-8 w-full rounded-md border border-white/15 bg-[#22302a] px-2 text-white" />
+          </div>}
         </>}
       </fieldset>
     </div>

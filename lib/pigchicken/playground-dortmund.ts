@@ -5,14 +5,15 @@
 // the game: people talk about the night, the street shows the way. The database keeps its own copy: after a change
 // here, scripts/example-layout-migration.cjs writes the migration that puts this layout in it.
 import { DEFAULT_PATIO_TARGET, ELEMENT_DEFS, LAYOUT_VERSION, createElement, entryPortalElement, normalizeElement, storeElementPosition, type ElementKind, type LayoutElement, type PatioLayout } from './layout'
-import { CHESS_TABLE_BOX, defaultChessTable } from './chess-table'
+import { CHESS_TABLE_BOX, campaignChessTable } from './chess-table'
 import { CLOUDS_DEFAULT } from './clouds'
 import { MENU_NAME, patioPortal } from './example-menu'
+import { MOUNTAINS_DEFAULT } from './mountains'
+import { FOREST_DEFAULT } from './forest'
 import { housePreset, type HouseParams } from './houses'
 import { defaultNpc, npcChallenge, type NpcLine } from './npc'
 import { OPERA_BOOTH, OPERA_PODIUM, OPERA_SIZE, OPERA_STAGE, defaultOpera } from './opera'
 import { SKY_DEFAULT, type SkyParams } from './sky'
-import { skylineRowFrom } from './skyline'
 import { defaultSoundZone } from './sound-zones'
 import { defaultStreetLamp } from './street-lamp'
 import type { SurfacePoint } from './surfaces'
@@ -38,6 +39,8 @@ export const DORTMUND_SKY: SkyParams = {
 
 const say = (id: string, text: string, to = 'next'): NpcLine => ({ id, who: 'npc', text, to, choices: [] })
 
+const FLAT: SurfacePoint[] = [[0, 0], [100, 0], [100, 100], [0, 100]]
+
 export function dortmundLayout(): PatioLayout {
   let n = 0
   const out: LayoutElement[] = []
@@ -58,13 +61,22 @@ export function dortmundLayout(): PatioLayout {
   stand('rack', DORTMUND_OPERA_X + OPERA_PODIUM, G - OPERA_STAGE.h - 14, { item: 'baton', respawnDelay: 1, hideName: true })
 
   // ---------- the street of the delivery ----------
-  const house = (cx: number, w: number, h: number, seed: number, p: Partial<HouseParams>, depth = 0) =>
-    add('house', { x: cx - w / 2, y: G + 4 - h, w, h, layer: 'back', depth, solid: !depth, params: { house: { ...housePreset('ornamental', seed), pitch: 24, floors: 3, windows: 3, wear: 22, glass: 'warm', shutters: false, ...p } as HouseParams } })
-  // plain fronts of the years after the war, over older ones
-  ;[180, 700, 1210, 1790, 2330, 2860].forEach((x, i) => house(x, 430, 560 + ((i * 7) % 4) * 26, 1900 + i * 13, { roof: i % 3 === 1 ? 'stepped' : 'gable', roofTexture: 'tile', wall: ['#565a72', '#6a5a62', '#4c566e', '#5f5570'][i % 4], roofColor: ['#34304a', '#40303e', '#2b3350'][i % 3], trim: '#8f8796' }, 0.22))
+  // the road and its rails, wet: only seen, the ground of the world is what one walks on
+  add('ground', { x: -700, y: G, w: DORTMUND_SQUARE.l + 700, h: 84, layer: 'back', solid: false, hard: false, params: { surface: { style: 'cobbles', rails: true, points: FLAT } } })
+  // (wall to wall, each a hair over the next one)
+  const house = (l: number, r: number, h: number, seed: number, p: Partial<HouseParams>, depth = 0) =>
+    add('house', { x: l - 4, y: G + 4 - h, w: r - l + 8, h, layer: 'back', depth, solid: !depth, params: { house: { ...housePreset('town', seed), shop: 'none', sign: '', balcony: false, shutters: false, windows: 3, ...p } as HouseParams } })
+  // the other side of the next street, seen between the houses
+  ;[[-260, 250, 700], [250, 700, 640], [700, 1240, 730], [1240, 1700, 660], [1700, 2160, 720], [2160, 2660, 650], [2660, 3040, 690]].forEach(([l, r, h], i) => house(l, r, h, 1900 + i * 13, {
+    floors: 4, windows: 4, wear: 30, roof: (['hip', 'gable', 'mansard', 'flat'] as const)[i % 4], pitch: i % 4 === 3 ? 9 : 17, roofTexture: 'tile', texture: (['plaster', 'brick', 'stone'] as const)[i % 3], shutters: i % 3 === 0,
+    wall: ['#6d6a80', '#775f66', '#5f6a80', '#7a6f78'][i % 4], roofColor: ['#3c3650', '#4a3642', '#333a56'][i % 3], trim: '#a59cab', doorColor: '#3a3448',
+  }, 0.22))
   // the house of the delivery: its door was left open and the light on
-  house(1480, 400, 470, 1966, { floors: 2, roof: 'gable', roofTexture: 'tile', wall: '#94704f', roofColor: '#4a2f33', trim: '#d9c08f', doorColor: '#6e2430' })
-  house(2140, 440, 520, 1952, { floors: 2, roof: 'gable', roofTexture: 'tile', wall: '#5f6e84', roofColor: '#2f3a52', trim: '#a9a8b2', doorColor: '#3d4a45' })
+  house(1270, 1690, 610, 1966, { floors: 3, roof: 'gable', pitch: 22, roofTexture: 'tile', texture: 'plaster', shutters: true, wall: '#a8977c', roofColor: '#643a38', trim: '#e0d2b2', doorColor: '#6e2430', doorPosition: 'center', ajar: true, balcony: true, wear: 40 })
+  house(1690, 2110, 660, 1952, { floors: 3, roof: 'stepped', pitch: 20, roofTexture: 'tile', texture: 'brick', wall: '#94604f', roofColor: '#4f3438', trim: '#cfae98', doorColor: '#33425e', shop: 'music', sign: 'MUSIKHAUS', neon: '#ff8b55', doorPosition: 'right' })
+  // (an alley between them)
+  house(2250, 2720, 640, 1961, { floors: 3, windows: 4, roof: 'flat', pitch: 9, texture: 'smooth', wall: '#7f8a98', trim: '#c2cad2', doorColor: '#33425e', shop: 'cinema', sign: 'LICHTSPIELE', neon: '#6fe6dc', doorPosition: 'center' })
+  house(2720, 3010, 620, 1938, { floors: 3, windows: 2, roof: 'mansard', pitch: 20, roofTexture: 'tile', texture: 'stone', wall: '#8a7a90', roofColor: '#46384e', trim: '#cabdcb', doorColor: '#4a3040', shop: 'hats', sign: 'HÜTE', neon: '#ffc85a', windowShape: 'arch', doorPosition: 'left' })
   const lamp = (cx: number, intensity = 85) => stand('streetlamp', cx, G, { streetlamp: { ...defaultStreetLamp('cap'), intensity, color: '#ffd59a' } })
   ; [1010, 1790, 2430, 2880].forEach(x => lamp(x))
   // where the cutscene leaves her: the tractor that came in backwards, the trailer's ramp, the pistol the driver never used
@@ -78,15 +90,17 @@ export function dortmundLayout(): PatioLayout {
   stand('npc', 2620, G, { npc: { ...defaultNpc(), name: 'Ken', breed: 'raposa-vermelha', face: -1, routine: 'stay', level: 2, lines: [say('l1', 'Vem. Ou fica, tanto faz.', 'end')], barks: ['Vem. Ou fica, tanto faz.'] } })
 
   // ---------- the square ----------
-  const slab = (x: number, w: number) => add('ground', { x, y: G - 12, w, h: 22, hard: true, params: { surface: { style: 'stone', points: [[0, 0], [100, 0], [100, 100], [0, 100]] as SurfacePoint[] } } })
-  slab(DORTMUND_SQUARE.l, DORTMUND_SQUARE.r - DORTMUND_SQUARE.l)
+  add('ground', { x: DORTMUND_SQUARE.l, y: G - 12, w: DORTMUND_SQUARE.r - DORTMUND_SQUARE.l, h: 72, hard: true, params: { surface: { style: 'paving', points: FLAT } } })
+  // the same slabs go on under the opera, down in its street
+  add('ground', { x: DORTMUND_SQUARE.r - 6, y: G, w: width - DORTMUND_SQUARE.r + 900, h: 60, layer: 'back', solid: false, hard: false, params: { surface: { style: 'paving', points: FLAT } } })
   const S = G - 12
   const tree = (style: TreeStyle, cx: number, k: number, seed: number, depth = 0) => {
     const size = treeDraftSize({ style, seed })
     add('tree', { x: cx - size.w * k / 2, y: S + 6 - size.h * k, w: size.w * k, h: size.h * k, layer: 'back', depth, params: { tree: { ...treePreset(style, seed), climbTrunk: false, walkBranches: false, walkCrown: false } } })
   }
-  ;[3130, 3420, 4400, 4630].forEach((x, i) => tree('birch', x, 0.85 + (i % 2) * 0.1, 66 + i, i < 2 ? 0.12 : 0))
-  add('chesstable', { x: DORTMUND_TABLE_X - CHESS_TABLE_BOX.w / 2, y: S - CHESS_TABLE_BOX.h, params: { chessTable: { ...defaultChessTable(), city: DORTMUND_CITY } } })
+  // (without a leaf, in March)
+  ;[3170, 3480, 4330, 4590].forEach((x, i) => tree('plane', x, 0.98 + (i % 2) * 0.14, 66 + i, i < 2 ? 0.12 : 0))
+  add('chesstable', { x: DORTMUND_TABLE_X - CHESS_TABLE_BOX.w / 2, y: S - CHESS_TABLE_BOX.h, params: { chessTable: campaignChessTable(DORTMUND_CITY) } })
   const light = lamp(DORTMUND_TABLE_X - 190, 100); light.y = S - light.h
   stand('npc', DORTMUND_TABLE_X + 300, S, { npc: { ...defaultNpc(), name: 'Zelador', breed: 'humano-homem', face: -1, routine: 'chess', level: 3, ...npcChallenge([
     say('l1', 'Eu jogava com o maestro toda quinta. Ele me deve uma revanche.'),
@@ -102,7 +116,6 @@ export function dortmundLayout(): PatioLayout {
   add('zone', { x: 0, y: G - 1500, w: width, h: 1510, params: { zone: { ...defaultSoundZone(), name: DORTMUND_NAME, root: 67, scale: 'major', chordScale: 'major', bpm: 156, feel: 'straight', progression: [0, 3, 1, 4], color: '#c23f4d' } } })
 
   const elements = out.map(e => normalizeElement(storeElementPosition(e, DORTMUND_SCREENS))!)
-  const row = skylineRowFrom('cidade', 31)
   return {
     v: LAYOUT_VERSION, elements,
     settings: {
@@ -110,7 +123,9 @@ export function dortmundLayout(): PatioLayout {
       // two notes make a person of a zombie: a hall of them is a lot of notes
       noteAttack: 50,
       clouds: { ...CLOUDS_DEFAULT, amount: 45 },
-      skyline: { rows: [{ ...row, depth: 74, haze: 70, height: 34, heightVar: 25, width: 130, gap: 6, antenna: 6, roof: 55, lit: 24, wall: '#38405f', wallAmount: 70, light: '#ffcf8a' }] },
+      // the city itself instead of hills and woods
+      skyline: { rows: [], city: 'dortmund' }, mountains: { ...MOUNTAINS_DEFAULT, show: false },
+      forest: { far: { ...FOREST_DEFAULT.far, show: false }, near: { ...FOREST_DEFAULT.near, show: false } },
     },
   }
 }
