@@ -146,6 +146,12 @@
     "starOpacity": 70,
     "starOffScale": 35
   },
+  "clave": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33
+  },
   "drums": {
     "standbyAfter": 0.5,
     "fadeTime": 1.5,

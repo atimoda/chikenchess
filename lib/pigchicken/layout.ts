@@ -57,7 +57,7 @@ import { BALUSTRADE_FLOOR, BALUSTRADE_SIZE, BUILDING_SIZE, buildingSurfaces, def
 import { chalkboardForDemo, defaultChalkboard, isDemoId, normalizeChalkboard, type ChalkboardParams, type GhostId } from './chalkboard'
 import { normalizeGhostCatalog, resolveGhost, type GhostCatalog, type GhostDefinition } from './ghosts'
 import { CHEST_BOX, defaultChest, normalizeChest, type ChestParams } from './chests'
-import { DRUMKIT_BOX, GRANDPIANO_BOX, HARP_BOX, isFixedKind } from './fixed-instruments'
+import { DRUMKIT_BOX, CLAVEMUSICUM_BOX, GRANDPIANO_BOX, HARP_BOX, isFixedKind } from './fixed-instruments'
 import { defaultLanes, defaultSoundZone, normalizeLanes, normalizeSoundZone, normalizeSurfaceRebate, type LanesBox, type LanesParams, type SoundZoneParams, type SurfaceRebate, type ZoneBox } from './sound-zones'
 import { msg, t } from '../i18n'
 
@@ -101,7 +101,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'windvane', 'opera', 'factory', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc', 'matrixpill', 'court', 'ball', 'coop', 'farmprop'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'clavemusicum', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'windvane', 'opera', 'factory', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc', 'matrixpill', 'court', 'ball', 'coop', 'farmprop'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -314,6 +314,7 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   drumkit: { label: msg('Bateria'), group: 'Música', ...DRUMKIT_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: DRUMKIT_BOX.w, minH: DRUMKIT_BOX.h },
   // the grand piano and its bench (played on the Estrela)
   grandpiano: { label: msg('Piano de cauda'), group: 'Música', ...GRANDPIANO_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: GRANDPIANO_BOX.w, minH: GRANDPIANO_BOX.h },
+  clavemusicum: { label: 'Clavemusicum', group: 'Música', ...CLAVEMUSICUM_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: CLAVEMUSICUM_BOX.w, minH: CLAVEMUSICUM_BOX.h },
   // a big blue button that turns the Grade de blocos on once music or damage fills it (lib/pigchicken/mine-activator.ts)
   mineactivator: { label: msg('Ativador de grid de campo minado'), group: 'Grade de blocos', ...MINE_ACTIVATOR_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: MINE_ACTIVATOR_BOX.w, minH: MINE_ACTIVATOR_BOX.h },
   // a little table with a chickenchess board and a stool at each side: a match over the Pátio (lib/pigchicken/chess-table.ts)

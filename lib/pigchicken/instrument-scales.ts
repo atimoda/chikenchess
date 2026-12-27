@@ -90,6 +90,9 @@
 //     direction out of its middle is an interval, the right half goes up from the axis' note (D) and the left half
 //     is its mirror, going down. The aim's point (direction and reach) is the cell played; how it is played (a press,
 //     a drag, the dynamics, Correr's accumulator): lib/pigchicken/star-play.ts.
+//   Clavemusicum: a keyboard of 31 equal steps an octave round her (lib/pigchicken/clave.ts), two octaves from straight
+//     down clockwise, the split black keys in tiers between the white ones. Its notes are fractional MIDI numbers; her
+//     stance says the chord, as on the Violão horizontal.
 //   Bateria: an acoustic kit's pieces as big round buttons around her, one per piece, where the kit's setup puts
 //     them (lib/pigchicken/drum-kit.ts, which also says how they are played). No pitch follows the aim: a hit's
 //     "note" is the piece's number on the General MIDI drum map.
@@ -99,15 +102,16 @@ import { msg } from '../i18n'
 import { SCALES, aimUp, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
 import { BASS_STRINGS, GUITAR_DEFAULT, GUITAR_NUT, bassStrings, fitNeck, guitarAcross, guitarChord, guitarFrets, guitarNote, guitarStringAngle, guitarStringPos, guitarStrings, guitarTonic, lowE, openStrings, stringDegrees, tuningAt, type GuitarTuning } from './guitar'
-import { chordNotesOf, chordSuffix, ringAcross, ringFretEdges, ringFretPos, ringString, ringStringEdges } from './guitar-ring'
+import { CLAVE_KEYS, CLAVE_STEP, claveBand, claveBrush, claveKeyOf, claveMidi, claveName, claveOwn, clavePos, claveShown, claveSteps, claveTouch } from './clave'
+import { chordNotesOf, chordSuffix, chordTypeAt, ringAcross, ringBrush, ringFretEdges, ringFretPos, ringString, ringStringEdges } from './guitar-ring'
 import { HARPEJJI_DEFAULT, BOARD_NUT, boardFrets, boardLow, boardNote, boardStrings, cellNear, chordShape, isNatural, fitBoard, fretAt, fretRing, openFret } from './harpejji'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 import { droneHarmonics, droneVoices, harmonicHz, tootNote, tootOf, type DroneHarmonic, type Mouth } from './didgeridoo'
 import { tonicNote } from './vuvuzela'
 import { SLIDE_SHAPE, nearestTarget, slideBandAt, slideLayout, slideUp, slidePitch, slideTargets, snapPitch, type SlideLayout, type SlideShape } from './trombone'
 
-export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'slide' | 'harpejji' | 'guitar' | 'guitarRing' | 'bass' | 'bassRing' | 'strings' | 'star' | 'drums'
-export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'slide', 'harpejji', 'guitar', 'guitarRing', 'bass', 'bassRing', 'strings', 'star', 'drums']
+export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'slide' | 'harpejji' | 'guitar' | 'guitarRing' | 'bass' | 'bassRing' | 'strings' | 'star' | 'clave' | 'drums'
+export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'slide', 'harpejji', 'guitar', 'guitarRing', 'bass', 'bassRing', 'strings', 'star', 'clave', 'drums']
 
 export const SECTORS = 12
 // reach below it: the inner ring ("a mira pela metade"); from it on: the outer ring ("a mira esticada inteira")
@@ -252,6 +256,17 @@ export abstract class InstrumentScale {
   // the note the Slide plays (Arpejador Slide: a bottleneck along the string, a fractional MIDI note that follows the
   // aim's reach without frets); null: the cell's own note, as on any other scale
   glideNote(_music: Conductor, _q: ToneQuery): number | null { return null }
+  // whether her stance says the chord a note plays (the item's Acorde: lib/pigchicken/guitar-ring.ts), a crotchet apart
+  // or all at once: the Violão horizontal and the Clavemusicum
+  readonly stanceChords: boolean = false
+  // the cells of the drawing that play some notes (-1: none does); null: the scale does not light them
+  cellsOf(_music: Conductor, _q: ToneQuery, _notes: readonly number[]): number[] | null { return null }
+  // the chord under the aim in letters (cifra); empty: the scale does not name it
+  chordName(_music: Conductor, _q: ToneQuery): string { return '' }
+  // whether the aim dragged into another cell with Atirar held (Nota única) plays it, and which way that brushes a
+  // chord whose notes sound together (1 low to high, -1 high to low, 0 neither)
+  readonly dragPlays: boolean = false
+  brush(_from: string, _to: string): -1 | 0 | 1 { return 0 }
   // the cell of the drawing the aim is on (the one the layer lights): two aims in the same cell give the same key.
   // The Aim Assist compares an enemy's place with the aim's. Empty: the scale has no cells the aim picks
   cellAt(music: Conductor, q: ToneQuery): string { return `n${this.noteFor(music, q)}${this.isSlap(music, q) ? 's' : ''}` }
@@ -966,6 +981,7 @@ type GuitarNeck = { steps: readonly number[]; tuning: GuitarTuning; degrees: num
 export class GuitarScale extends InstrumentScale {
   readonly id: InstrumentScaleId = 'guitar'
   readonly label: string = msg('Violão vertical')
+  readonly dragPlays: boolean = true
   get frets() { return guitarFrets(this.shape.guitarFrets) }
   get strings() { return guitarStrings(this.shape.guitarStrings) }
   // its open strings in a tuning, in semitones over the low E
@@ -1053,6 +1069,8 @@ export class GuitarScale extends InstrumentScale {
 export class GuitarRingScale extends GuitarScale {
   readonly id: InstrumentScaleId = 'guitarRing'
   readonly label: string = msg('Violão horizontal')
+  readonly stanceChords: boolean = true
+  brush(from: string, to: string) { return ringBrush(from, to, this.frets) }
   /** The cell under the aim: its reach's string (with no distance, the keys, the lowest) and its direction's fret. */
   touch(q: Pick<ToneQuery, 'angle' | 'reach' | 'free'>) {
     const across = ringAcross(q.free ? 1 : q.reach, this.strings), string = ringString(q.free ? 1 : q.reach, this.strings)
@@ -1230,6 +1248,74 @@ export class StarScale extends InstrumentScale {
   degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
 }
 
+// Clavemusicum: 31 keys an octave round her (see the top of the file and lib/pigchicken/clave.ts)
+// a key as drawn and played: its note (fractional), its name (Ġ♭) and whether it is in the zone's scale
+export type ClaveKey = { index: number; midi: number; name: string; inScale: boolean }
+export class ClaveScale extends InstrumentScale {
+  readonly id = 'clave' as const
+  readonly label = 'Clavemusicum'
+  readonly stanceChords = true
+  readonly dragPlays = true
+  // the lowest key's C
+  private lowOf(q: Pick<ToneQuery, 'octave'>) { return 48 + 12 * Math.round(q.octave || 0) }
+  private midi(music: Conductor, q: Pick<ToneQuery, 'octave'>, k: number) { return claveMidi(k, this.lowOf(q), music.zone.root) }
+  private own(music: Conductor) { return claveOwn((SCALES[music.zone.scale] ?? SCALES.major).steps, music.zone.root) }
+  // without Notas cromáticas a key outside the zone's scale plays the nearest one in it
+  private fit(music: Conductor, k: number, snap?: boolean) {
+    if (!snap) return k
+    const own = this.own(music)
+    for (let d = 0; d < 31; d++) for (const at of [k - d, k + d]) if (own.has(((at % 31) + 31) % 31)) return at
+    return k
+  }
+  layout(music: Conductor, q: Pick<ToneQuery, 'octave'>): ClaveKey[] {
+    const own = this.own(music)
+    return Array.from({ length: CLAVE_KEYS }, (_, k) => ({ index: k, midi: this.midi(music, q, k), name: claveName(k), inScale: own.has(k % 31) }))
+  }
+  /** The key under the aim. */
+  touch(q: Pick<ToneQuery, 'angle' | 'reach' | 'free'>) { return claveTouch(q.angle, q.reach, q.free) }
+  private keyOf(music: Conductor, q: ToneQuery) { return this.fit(music, this.touch(q), q.snap) }
+  pool(music: Conductor, q: ToneQuery) { return this.layout(music, q).map(k => k.midi) }
+  noteFor(music: Conductor, q: ToneQuery) { return this.midi(music, q, this.keyOf(music, q)) }
+  cellAt(_music: Conductor, q: ToneQuery) { return `k${this.touch(q)}` }
+  reachSpan(_music: Conductor, q: ToneQuery): [number, number] { return claveBand(this.touch(q), q.angle) }
+  // keys: a held note does not slide
+  slideWay(): SlideWay { return 'off' }
+  // the Slide goes round the keyboard through every pitch between the keys
+  glideNote(music: Conductor, q: ToneQuery) { return this.midi(music, q, Math.max(0, Math.min(CLAVE_KEYS - 1, clavePos(q.angle)))) }
+  // the stance's chord over the key `k`, in steps
+  private steps(music: Conductor, q: ToneQuery, k: number): readonly number[] {
+    const own = chordTypeAt(q.chordType).steps
+    if (own) return own
+    const zone = music.zone, root = Math.round(claveMidi(k, 0, zone.root))
+    return claveSteps(chordNotesOf(q.chordType, (SCALES[zone.chordScale] ?? SCALES.major).steps, zone.root, root))
+  }
+  /** The notes of the stance's chord on the key aimed at, the root first and up. */
+  chord(music: Conductor, q: ToneQuery) {
+    const k = this.keyOf(music, q)
+    return [...new Set(this.steps(music, q, k).map(s => this.fit(music, k + s, q.snap)))].map(at => this.midi(music, q, at))
+  }
+  cluster(music: Conductor, q: ToneQuery) { return this.chord(music, q) }
+  chordName(music: Conductor, q: ToneQuery) {
+    const k = this.keyOf(music, q), type = chordTypeAt(q.chordType)
+    return claveName(k) + (type.notes ? type.suffix : chordSuffix(q.chordType, chordNotesOf(q.chordType, (SCALES[music.zone.chordScale] ?? SCALES.major).steps, music.zone.root, Math.round(claveMidi(k, 0, music.zone.root)))))
+  }
+  // the item's intervals do not count here
+  voiced() { return null }
+  // a note past the last key shows an octave down, on the same letter
+  cellsOf(music: Conductor, q: ToneQuery, notes: readonly number[]) { return notes.map(m => claveShown(claveKeyOf(m, this.lowOf(q), music.zone.root))) }
+  shapeCells(music: Conductor, q: ToneQuery) { return this.cellsOf(music, q, this.chord(music, q)) }
+  brush(from: string, to: string) { return claveBrush(from, to) }
+  // arpeggios and phrases go up the zone's scale, or its thirds, from the key
+  walk(music: Conductor, from: number, n: number, set: PitchSet) {
+    if (!n) return from
+    const steps = claveSteps((SCALES[music.zone.scale] ?? SCALES.major).steps), start = claveKeyOf(from, 0, music.zone.root), tonic = claveKeyOf(music.zone.root % 12, 0, music.zone.root)
+    const over = start - tonic, octave = Math.floor(over / 31), near = steps.reduce((b, s, i) => (Math.abs(s - (over - octave * 31)) < Math.abs(steps[b] - (over - octave * 31)) ? i : b), 0)
+    const at = near + n * (set === 'chord' ? 2 : 1), o = Math.floor(at / steps.length)
+    return from + ((octave + o) * 31 + steps[at - o * steps.length] - over) * CLAVE_STEP
+  }
+  degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
+}
+
 // Vara: a trombone's slide (see the top of the file and lib/pigchicken/trombone.ts)
 export class SlideScale extends InstrumentScale {
   readonly id = 'slide' as const
@@ -1286,8 +1372,10 @@ export class SlideScale extends InstrumentScale {
 export const STRINGS_SCALE = new StringsScale()
 // the Estrela itself (its grid, layout and touch)
 export const STAR_SCALE = new StarScale()
+// the Clavemusicum itself (its keys)
+export const CLAVE_SCALE = new ClaveScale()
 export const INSTRUMENT_SCALES: Record<InstrumentScaleId, InstrumentScale> = {
-  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), slide: new SlideScale(), harpejji: new HarpejjiScale(), guitar: new GuitarScale(), guitarRing: new GuitarRingScale(), bass: new BassScale(), bassRing: new BassRingScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
+  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), slide: new SlideScale(), harpejji: new HarpejjiScale(), guitar: new GuitarScale(), guitarRing: new GuitarRingScale(), bass: new BassScale(), bassRing: new BassRingScale(), strings: STRINGS_SCALE, star: STAR_SCALE, clave: CLAVE_SCALE, drums: new DrumsScale(),
 }
 export const isInstrumentScaleId = (v: unknown): v is InstrumentScaleId => typeof v === 'string' && (INSTRUMENT_SCALE_IDS as string[]).includes(v)
 

@@ -117,6 +117,7 @@ import { defaultChessTable } from "@/lib/pigchicken/chess-table"
 import { mineZoneBoxes } from "@/lib/pigchicken/mine-zones"
 import { drawScaleFan, SCALE_FAN_R, seatedFanSize } from "@/components/pigchicken/draw/scale-fan"
 import { starSeatFrame } from "@/components/pigchicken/draw/star-grid"
+import { claveSeatFrame } from "@/components/pigchicken/draw/clave-ring"
 import { drawStanceDebug, type StanceLine } from "@/components/pigchicken/draw/stance-debug"
 import { stanceModifiers } from "@/lib/pigchicken/stance-labels"
 import { STANCE_LABELS } from "@/lib/pigchicken/stance-dynamics"
@@ -581,6 +582,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let p1Kit = false
     // the main player sits at the Piano de cauda (its Estrela fits the screen; the camera keeps the piano in sight)
     let p1Star = false
+    // … at the Clavemusicum (its keyboard fits the screen too), with the hand over the keys, kept while a stick rests
+    let p1Clave = false, claveHand: StringAim | null = null
+    const extraClave = new Map<string, StringAim>()
     const clicks: { x: number; y: number }[] = []
     // the left button held since a click on the Bateria's chart: dragged, it hits every piece it goes into (from: where
     // it landed, until the next frame takes it)
@@ -1482,7 +1486,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const yr = cameraYRange(zoomGround, worldTop, zoomTop, zoomCeiling)
       if (oy === null) oy = yr.lo
       // (sitting at a fixed instrument, it and its strings around her have to fit under the header)
-      const seatAbove = p1Star ? FIXED_INSTRUMENTS.grandpiano.box.h + 20 : p1Seated && !p1Kit ? Math.max(HARP_BOX.h + 20, st.y - engine.getState().shoulder.y + SCALE_FAN_R * seatedFanSize(scaleSizeRef.current) * st.scale * 1.12 + 16) : 0
+      const seatAbove = p1Star || p1Clave ? FIXED_INSTRUMENTS.grandpiano.box.h + 20 : p1Seated && !p1Kit ? Math.max(HARP_BOX.h + 20, st.y - engine.getState().shoulder.y + SCALE_FAN_R * seatedFanSize(scaleSizeRef.current) * st.scale * 1.12 + 16) : 0
       // (up or down too, as far as her feet and her head stay on the screen where the camera would be without it)
       let lift = manualView ? 0 : -flyerLookDown
       if (lean.y && !manualView && !st.held) {
@@ -2014,7 +2018,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           }
           return pressed
         })(), pick: wh.open ? 0 : pick, slot: wheelPick || slotPick || slotTap.current, grab: act.grab && !prev.grab, grabHeld: act.grab, grabReleased: !act.grab && !!prev.grab, grabRun: engine.grabIsRun(), runPressed: act.run && !prev.run && engine.runStores(),
-        grabKeep: !!combat.seated && grabIsSeatBind(controls, devs, drumKeys, padButtonValues(devs), seatTokens(seatBindsOf(combat.seated.kind), controls, devs, drumKit())),
+        grabKeep: !!combat.seated && grabIsSeatBind(controls, devs, drumKeys, padButtonValues(devs), seatTokens(seatBindsOf(combat.seated.kind), controls, devs, drumKit())) || (p1Clave && engine.grabIsRun()),
         fireDepth: wh.open || fireBlock ? 0 : fireDepth(controls, devs, padButtonValues(devs)), moves: movesOf(act),
         groupPick: group, move, pickVariations: pickVar, groupVariations: groupVariations(controls, group),
         variation: !wh.open && variationPress(act, prev),
@@ -2236,7 +2240,21 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
             binds: wh.open ? {} : drumBindLevels(drumKit(), controls, devs, drumKeys, padButtonValues(devs)),
           })
         }
-      } else { p1Kit = false; p1Star = false }
+        // at the Clavemusicum: one hand, the pointer's place taken from its middle (with two fingers, the last one to
+        // land); a gamepad's is only the right stick, the left one says her stance. Each finger that lands plays
+        p1Clave = combat.scale.id === "clave"
+        if (p1Clave) {
+          const frame = claveSeatFrame(origin.x, origin.y, fanR), finger = fingers[fingers.length - 1]
+          const on = (px: number, py: number): StringAim => ({ angle: Math.atan2(py - frame.y, px - frame.x), reach: Math.hypot(px - frame.x, py - frame.y) / frame.r, kind: "point" })
+          if (finger) claveHand = on(zoom !== 1 ? (finger.x - stageWidth() / 2) / zoom + stageWidth() / 2 : finger.x, zoom !== 1 ? (finger.y - stageHeight() / 2) / zoom + stageHeight() / 2 : finger.y)
+          else if (padR) claveHand = { angle: Math.atan2(padR.y, padR.x), reach: padR.mag, kind: "stick" }
+          else if (aim.target) claveHand = on(aim.target.x, aim.target.y)
+          else if (!claveHand || (!padHands && aim.source === "keys")) claveHand = { angle: aim.angle, reach: 1, kind: "none" }
+          combat.setAimReach(Math.min(1, claveHand.reach), claveHand.kind)
+          combat.setScaleAimOffset(0)
+          if (finger?.fresh && input.fire) input.firePressed = true
+        }
+      } else { p1Kit = false; p1Star = false; p1Clave = false; claveHand = null }
       clicks.length = 0
       for (let i = fingers.length - 1; i >= 0; i--) { if (fingers[i].up || !combat.seated) fingers.splice(i, 1); else fingers[i].fresh = false }
       minePlay.step(dt)
@@ -2292,14 +2310,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       })
       // the strong blow charged with an empty hand (Correntada, Rabada): the arm or the tail winds up
       engine.setBareCharge(!combat.held && combat.heavyCharging ? combat.heavyCharge : null)
-      combat.step(dt, body, worldOrigin, { x: m0.x + camX, y: m0.y - camY }, aim.angle, input, boxes, G, (vx, vy) => engine.impulse(vx, vy), { lunge: (vx, vy) => engine.lunge(vx, vy), peckOrigin: (() => { const p = engine.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = engine.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = engine.heldPoint(aim.angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
+      combat.step(dt, body, worldOrigin, { x: m0.x + camX, y: m0.y - camY }, p1Clave && claveHand ? claveHand.angle : aim.angle, input, boxes, G, (vx, vy) => engine.impulse(vx, vy), { lunge: (vx, vy) => engine.lunge(vx, vy), peckOrigin: (() => { const p = engine.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = engine.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = engine.heldPoint(aim.angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
       const configItem = equipRequestRef.current?.current
       if (configItem && equipRequestRef.current) {
         equipRequestRef.current.current = null
         combat.equipFromConfig(configItem)
       }
       // (she stays where its stool is, in the seated pose, until she gets up)
-      { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) document.body.classList.toggle("pigchicken-seated", !!seat); p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); chessSeats.set("p1", cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat("p1"); const ps = at || cs || ts ? null : playgroundPlay.seat("p1"); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
+      { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) { document.body.classList.toggle("pigchicken-seated", !!seat); document.body.classList.toggle("pigchicken-seated-moves", seat?.kind === "clavemusicum") } p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); chessSeats.set("p1", cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat("p1"); const ps = at || cs || ts ? null : playgroundPlay.seat("p1"); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
       engine.setGame({ throwCharging: !!combat.held && !wh.open && (combat.throwCharge > 0 || (d.reticle === 'grenade' && d.fireMode === 'charge' && combat.fireCharge > 0)) })
       // the Itens panel follows the item the main player holds
       // (empty-handed, Pig and Ken hit with the chain and the tail: the panel opens on them)
@@ -2426,13 +2444,19 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           // (at the Piano de cauda only the right stick is a hand: the left one is the dynamics)
           if (combat.scale.id === "star") combat.setStringHands(rs ? [{ angle: Math.atan2(rs.y, rs.x), reach: rs.mag, kind: "stick" }, null] : pad ? [null, null] : [{ angle, reach: 0.6, kind: "none" }, null])
           else combat.setStringHands(rs || padL ? [rs ? stickHand(rs) : null, padL ? stickHand(padL) : null] : pad ? [null, null] : [{ angle, reach: 1, kind: "none", sharp }, null])
+          // (at the Clavemusicum: the right stick is the hand over the keys, the left one her stance)
+          if (combat.scale.id === "clave") {
+            const hand: StringAim = rs ? { angle: Math.atan2(rs.y, rs.x), reach: rs.mag, kind: "stick" } : pad || botAim !== null ? extraClave.get(id) ?? { angle, reach: 1, kind: "none" } : { angle: xKeys ? angle : extraClave.get(id)?.angle ?? angle, reach: 1, kind: "none" }
+            extraClave.set(id, hand)
+            combat.setAimReach(hand.reach, hand.kind)
+          } else extraClave.delete(id)
           // (at the Bateria: their sticks are the drumsticks, their keys and buttons the pieces' shortcuts)
           if (combat.scale.id === "drums") {
             extraKit.add(id); preloadDrumKit()
             const stickAt = (s: Stick | null) => (s ? { x: s.x * s.mag, y: s.y * s.mag } : null)
             combat.setDrumInput({ sticks: [stickAt(rs), stickAt(padL)], taps: [], binds: drumBindLevels(drumKit(), controls, devs, drumKeys, padButtonValues(devs)) })
           } else extraKit.delete(id)
-        } else extraKit.delete(id)
+        } else { extraKit.delete(id); extraClave.delete(id) }
         const xTalking = !!npcs?.talking(id)
         if (xTalking) npcs!.player(id, eng, xin, "")
         else chessPlay.player(id, eng, xin, grabLabel(controls, devs))
@@ -2443,7 +2467,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         minePlay.player(id, eng, xin)
         if (!xTalking) npcs?.player(id, eng, xin, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat(id) || !!tractorPlay.seat(id) || !!playgroundPlay.seat(id))
         if (xin.grab && canUseSequencer(id, eng)) sequencerPresses.add(id)
-        combat.step(dt, xbody, { x: xo.x + camX, y: xo.y - camY }, { x: xm.x + camX, y: xm.y - camY }, angle, xin, boxes, G, (vx, vy) => eng.impulse(vx, vy), { world: false, lunge: (vx, vy) => eng.lunge(vx, vy), peckOrigin: (() => { const p = eng.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = eng.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = eng.heldPoint(angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
+        combat.step(dt, xbody, { x: xo.x + camX, y: xo.y - camY }, { x: xm.x + camX, y: xm.y - camY }, extraClave.get(id)?.angle ?? angle, xin, boxes, G, (vx, vy) => eng.impulse(vx, vy), { world: false, lunge: (vx, vy) => eng.lunge(vx, vy), peckOrigin: (() => { const p = eng.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = eng.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = eng.heldPoint(angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
         markHover(combat, grabLabel(controls, devs))
         scalePlaying.set(id, xin.fire || xin.melee)
         if (xin.variation) ammoWake.set(id, true)
@@ -3479,7 +3503,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // (leaving the Pátio, or going to another one, ends the Visão Matrix)
       matrixVision.off()
       if (worldRef.current) delete worldRef.current.dataset.temple
-      document.body.classList.remove("pigchicken-play", "pigchicken-bag-hover", "pigchicken-seated")
+      document.body.classList.remove("pigchicken-play", "pigchicken-bag-hover", "pigchicken-seated", "pigchicken-seated-moves")
       document.body.classList.remove('pigchicken-camera-mode', 'pigchicken-camera-dragging')
       setCameraMode(false)
       if (camX || oy !== null) engine.shift(camX, oy === null ? 0 : cameraYRange(stageHeight() - groundHRef.current).lo - oy)
@@ -3493,7 +3517,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
 
   return (
     <>
-      <style>{`body.pigchicken-play { cursor: none; } body.pigchicken-play.pigchicken-camera-mode { cursor: grab; } body.pigchicken-play.pigchicken-camera-dragging { cursor: grabbing; } body.pigchicken-play.pigchicken-bag-hover { cursor: pointer; } body.pigchicken-play :is(header, aside, [role="dialog"], button, input, select, textarea, a, label, summary, [data-chicken-ignore]) { cursor: auto; } body.pigchicken-play :is(button, a, select, summary, label) { cursor: pointer; } body.pigchicken-seated :is([data-touch-control="move"], [data-touch-control="run"], [data-touch-control="down"], [data-touch-control="jump"], [data-touch-control="aim"], [data-touch-control="melee"], [data-touch-control="throw"], [data-touch-control="itemWheel"]) { visibility: hidden; }`}</style>
+      <style>{`body.pigchicken-play { cursor: none; } body.pigchicken-play.pigchicken-camera-mode { cursor: grab; } body.pigchicken-play.pigchicken-camera-dragging { cursor: grabbing; } body.pigchicken-play.pigchicken-bag-hover { cursor: pointer; } body.pigchicken-play :is(header, aside, [role="dialog"], button, input, select, textarea, a, label, summary, [data-chicken-ignore]) { cursor: auto; } body.pigchicken-play :is(button, a, select, summary, label) { cursor: pointer; } body.pigchicken-seated:not(.pigchicken-seated-moves) :is([data-touch-control="move"], [data-touch-control="run"], [data-touch-control="down"], [data-touch-control="jump"]), body.pigchicken-seated :is([data-touch-control="aim"], [data-touch-control="melee"], [data-touch-control="throw"], [data-touch-control="itemWheel"]) { visibility: hidden; }`}</style>
       {cameraMode && <div role="img" aria-label={t("Modo zoom e panorama")} className="pointer-events-none fixed left-4 top-16 z-[209] text-white opacity-40"><Search className="h-8 w-8" aria-hidden="true" /></div>}
       <canvas ref={splitHudRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" style={{ display: "none" }} width={1} height={1} />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[195] h-full w-full" />

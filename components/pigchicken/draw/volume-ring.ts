@@ -13,7 +13,7 @@ const R0 = 6, R1 = 46 // px of the disc at volume 0 and 1 (Forte, the aim at the
 export function drawVolumeRing(ctx: CanvasRenderingContext2D, combat: Combat, rx: number, ry: number, tint: string) {
   if (!combat.held) return
   const d = combat.def()
-  if (!d.instrument || combat.scale.id === "star") return
+  if (!d.instrument || combat.scale.id === "star" || combat.scale.id === "clave") return
   const open = combat.synthOpen, far = open === null && Math.abs(d.volMax - d.volMin) >= 1e-6
   const dyn = dynamicsVary(d.stances) ? combat.dynamic : null
   if (!far && !dyn && open === null) return

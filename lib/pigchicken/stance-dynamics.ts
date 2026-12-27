@@ -61,7 +61,8 @@ export function stanceOf(body: { state: string; vx: number; vy?: number }, run =
 }
 
 // the movement binds held this frame (Chocar is `brood`, Agachar `crouch`; walk: Esquerda or Direita)
-export type MoveBinds = { run: boolean; crouch: boolean; brood: boolean; jump: boolean; walk: boolean }
+// (up: Olhar pra cima, the Clavemusicum's register)
+export type MoveBinds = { run: boolean; crouch: boolean; brood: boolean; jump: boolean; walk: boolean; up?: boolean }
 export const NO_MOVES: MoveBinds = { run: false, crouch: false, brood: false, jump: false, walk: false }
 // sitting, Pular held this long (s) counts as flying (Pular held in the air)
 export const SEATED_FLY_AFTER = 0.3
@@ -70,12 +71,14 @@ export const SEATED_FLY_AFTER = 0.3
  * Sitting at a fixed instrument nothing moves, so the binds held say the stance as if she did: Pular jumping (held
  * for SEATED_FLY_AFTER, flying), Chocar brooding, Agachar crouched (with Esquerda or Direita walking, and with Correr
  * too running), Correr running, Esquerda or Direita walking, nothing standing still. The order is the body's: in the
- * air first, then brooding (unless crouched), crouched, running. Gliding and the slide have no bind.
+ * air first, then brooding (unless crouched), crouched, running. Gliding and the slide have no bind, unless `all`
+ * (the Clavemusicum, where each stance is a chord): flying with Esquerda or Direita glides, and Agachar with Correr,
+ * going nowhere, slides.
  */
-export function bindStance(b: MoveBinds, jumpFor: number): Stance {
-  if (b.jump) return jumpFor >= SEATED_FLY_AFTER ? 'fly' : 'jump'
+export function bindStance(b: MoveBinds, jumpFor: number, all = false): Stance {
+  if (b.jump) return jumpFor < SEATED_FLY_AFTER ? 'jump' : all && b.walk ? 'glide' : 'fly'
   if (b.brood && !b.crouch) return 'brood'
-  if (b.crouch) return b.walk ? (b.run ? 'crouchRun' : 'crouchWalk') : 'crouch'
+  if (b.crouch) return b.walk ? (b.run ? 'crouchRun' : 'crouchWalk') : all && b.run ? 'slide' : 'crouch'
   if (b.run) return 'run'
   return b.walk ? 'walk' : 'idle'
 }

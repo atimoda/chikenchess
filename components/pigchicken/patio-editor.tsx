@@ -1784,7 +1784,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     ...LOBBY_KITS.map(kit => ({ key: `kit-${kit}`, kind: "matchmanager" as ElementKind, label: LOBBY_KIT_DEFS[kit].label, kit, hint: LOBBY_KIT_DEFS[kit].hint })),
     ...BASE_KITS.map((kit, i) => ({ key: `kit-${kit}`, kind: "spawn" as ElementKind, label: `Base do time ${MATCH_TEAMS[i].name}`, fmt: pf(BASE_KIT_LABEL, { team: MATCH_TEAMS[i].name }), kit, hint: BASE_KIT_HINT })),
   ] },
-  { group: msg("Música"), items: (["zone", "lanes", "gong", "jukebox", "vitrola", "resetstone", "miracao", "pedalharp", "drumkit", "grandpiano"] as const).map(k => ({ key: k, kind: k, label: ELEMENT_DEFS[k].label })) },
+  { group: msg("Música"), items: (["zone", "lanes", "gong", "jukebox", "vitrola", "resetstone", "miracao", "pedalharp", "drumkit", "grandpiano", "clavemusicum"] as const).map(k => ({ key: k, kind: k, label: ELEMENT_DEFS[k].label })) },
   // the Templo do Gongo's pieces: its halls and its gong
   { group: msg("Templo"), items: [
     { key: "building-hall", kind: "building", label: msg("Prédio: salão"), params: { building: defaultBuilding() } },
@@ -1842,6 +1842,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "pedalharp") return <HarpThumb />
   if (entry.kind === "drumkit") return <DrumKitThumb />
   if (entry.kind === "grandpiano") return <GrandPianoThumb />
+  if (entry.kind === "clavemusicum") return <ClavemusicumThumb />
   if (entry.kind === "chest") return <ChestThumb rarity={entry.params?.chest?.rarity ?? "simple"} />
   if (entry.kind === "spawn") return <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#7cc4ff] bg-blue-950/60 shadow-[0_0_6px_#408cff]"><span className="h-2 w-2 rounded-full bg-[#ffd166]" /></span>
   if (entry.kind === "chalkboard" && entry.params?.chalkboard?.frame === false) return <span aria-hidden="true" className="flex h-7 w-11 items-center justify-center font-bold text-[15px] tracking-tight text-[#f4f1e6]">Aa</span>
@@ -1947,6 +1948,20 @@ function GrandPianoThumb() {
       <rect x="2" y="17" width="5" height="2" fill="#f2ecdc" />
       <path d="M7 24 L7 31 M27 24 L27 31 M35 24 L35 30" stroke="#16161a" strokeWidth="1.8" />
       <path d="M26 18 L30 9" stroke="#d4a84a" strokeWidth="0.8" />
+    </svg>
+  )
+}
+
+// the Clavemusicum on its card: the long wooden case with its painted lid open, the stepped keys and the turned legs
+function ClavemusicumThumb() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 40 32" className="h-8 w-10">
+      <path d="M9 17 L35 17 L34 5 L12 5 Z" fill="#7fb3c8" stroke="#e0b354" strokeWidth="1" />
+      <path d="M9.5 16.5 Q18 10 24 14 Q30 10 34.5 14 L34.6 16.5 Z" fill="#6f8a56" />
+      <path d="M5 17 L35 17 L38 19 L38 22 L35 23 L5 23 Z" fill="#b9854c" />
+      <path d="M8 20 L33 20" stroke="#e0b354" strokeWidth="0.8" />
+      <rect x="1.5" y="19" width="4" height="2" fill="#f1ead8" />
+      <path d="M8 23 L8 31 M21 23 L21 31 M34 23 L34 31" stroke="#5b3a22" strokeWidth="2" />
     </svg>
   )
 }

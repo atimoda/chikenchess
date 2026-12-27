@@ -32,6 +32,7 @@ import { chestMarks, drawChest } from "./chests"
 import { drawHarp, seatMarks } from "./harp"
 import { drawDrumKit } from "./drumkit"
 import { drawGrandPiano } from "./grandpiano"
+import { drawClavemusicum } from "./clavemusicum"
 import { CAGE_WORLD_SCALE, drawCageOnFloor } from "./cages"
 import { drawPikFlying, drawPikPile, pikPileHeight } from "./piks"
 import { isPiks } from "@/lib/pigchicken/items"
@@ -122,7 +123,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     if (left) { ctx.textBaseline = "top"; ctx.fillText(left, x, groundY - RACK_ITEM_START); ctx.textBaseline = "alphabetic" }
   })
   combat.chests.forEach(c => { if (visible(c.x, c.y + 40, 320, 520) && shows(c.room)) drawChest(ctx, c, X(c.x), t) })
-  combat.seats.forEach(s => { if (!visible(s.x, s.y + 40, 320, 520)) return; if (s.kind === 'drumkit') drawDrumKit(ctx, s, X(s.x), p => combat.seatPulse(s, p)); else if (s.kind === 'grandpiano') drawGrandPiano(ctx, s, X(s.x)); else drawHarp(ctx, s, X(s.x)) })
+  combat.seats.forEach(s => { if (!visible(s.x, s.y + 40, 320, 520)) return; if (s.kind === 'drumkit') drawDrumKit(ctx, s, X(s.x), p => combat.seatPulse(s, p)); else if (s.kind === 'grandpiano') drawGrandPiano(ctx, s, X(s.x)); else if (s.kind === 'clavemusicum') drawClavemusicum(ctx, s, X(s.x)); else drawHarp(ctx, s, X(s.x)) })
   const topLook = itemGlowLook(glow.amount)
   combat.pickups.forEach(p => {
     if (!visible(p.x, p.y + 40, 160, topLook ? topLook.beamH + 40 : 240) || !shows(p.room)) return
