@@ -302,10 +302,10 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   mineactivator: { label: msg('Ativador de grid de campo minado'), group: 'Grade de blocos', ...MINE_ACTIVATOR_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: MINE_ACTIVATOR_BOX.w, minH: MINE_ACTIVATOR_BOX.h },
   // a little table with a chickenchess board and a stool at each side: a match over the Pátio (lib/pigchicken/chess-table.ts)
   chesstable: { label: msg('Mesa de chickenchess'), group: 'Jogos', ...CHESS_TABLE_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: CHESS_TABLE_BOX.w, minH: CHESS_TABLE_BOX.h },
-  // a golden flower where a Beija-flor-dourado is born: it flies loose and runs from the players (lib/pigchicken/gold-bird.ts)
+  // a hummingbird's flower (the Beija-flor-dourado's, or another's): the bird is born over it, flies loose and runs from the players (lib/pigchicken/gold-bird.ts)
   // a character with the bots' brain that lives round its spot (lib/pigchicken/npc.ts)
   npc: { label: msg('NPC'), group: 'Personagens', ...NPC_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: NPC_BOX.w, minH: NPC_BOX.h },
-  goldbird: { label: msg('Beija-flor-dourado'), group: 'Almas', ...GOLD_BIRD_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: GOLD_BIRD_BOX.w, minH: GOLD_BIRD_BOX.h },
+  goldbird: { label: msg('Beija-flor'), group: 'Almas', ...GOLD_BIRD_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: GOLD_BIRD_BOX.w, minH: GOLD_BIRD_BOX.h },
   // a yellow tractor pulling a green open-top trailer: the players ride in the trailer and jump out (lib/pigchicken/tractor.ts)
   tractor: { label: msg('Trator com caçamba'), group: 'Veículos', ...TRACTOR_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: TRACTOR_BOX.w, minH: TRACTOR_BOX.h },
   // Parquinho dynamic playground toys (lib/pigchicken/playground.ts)

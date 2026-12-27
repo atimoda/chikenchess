@@ -10,13 +10,13 @@
 //
 // The Parquinho says where the flowers are, steps the birds and offers them to the Passaguás
 // (components/pigchicken/gold-bird-play.ts).
-import { goldBirdStep, newGoldBird, type GoldBird, type GoldBirdParams, type GoldBox, type GoldMode } from './gold-bird'
+import { goldBirdStep, newGoldBird, type GoldBird, type GoldBirdParams, type GoldBox, type GoldMode, type HummerId } from './gold-bird'
 
 // a flower in the world: where its bird is born (world units) and the element's params
 export type GoldNest = { id: string; x: number; y: number; params: GoldBirdParams }
 export type GoldRole = 'local' | 'owner' | 'follower'
 // a bird as it is shown: n: its number in the lobby (what a Passaguá of another browser asks for)
-export type GoldSeen = { id: string; n: number; x: number; y: number; face: 1 | -1; mode: GoldMode; vx: number; vy: number; worth: number }
+export type GoldSeen = { id: string; kind: HummerId; n: number; x: number; y: number; face: 1 | -1; mode: GoldMode; vx: number; vy: number; worth: number }
 
 // its ids among the things a Passaguá catches (the chicks' are small numbers)
 export const GOLD_NET_BASE = 900_000
@@ -90,8 +90,8 @@ export function goldBirdsSeen(): GoldSeen[] {
   const out: GoldSeen[] = []
   for (const nest of nests) {
     const l = lives.get(nest.id)
-    if (authority()) { if (l?.bird) out.push({ id: nest.id, n: l.n, x: l.bird.x, y: l.bird.y, face: l.bird.face, mode: l.bird.mode, vx: l.bird.vx, vy: l.bird.vy, worth: nest.params.worth }) }
-    else { const m = mirrors.get(nest.id); if (m && m.hidden <= 0) out.push({ id: nest.id, n: m.n, x: m.x, y: m.y, face: m.face, mode: m.mode, vx: m.vx, vy: m.vy, worth: nest.params.worth }) }
+    if (authority()) { if (l?.bird) out.push({ id: nest.id, kind: nest.params.kind, n: l.n, x: l.bird.x, y: l.bird.y, face: l.bird.face, mode: l.bird.mode, vx: l.bird.vx, vy: l.bird.vy, worth: nest.params.worth }) }
+    else { const m = mirrors.get(nest.id); if (m && m.hidden <= 0) out.push({ id: nest.id, kind: nest.params.kind, n: m.n, x: m.x, y: m.y, face: m.face, mode: m.mode, vx: m.vx, vy: m.vy, worth: nest.params.worth }) }
   }
   return out
 }

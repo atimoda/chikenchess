@@ -25,7 +25,7 @@ import { playNote } from "@/lib/pigchicken/synth"
 import { SOUL_ACT_DEFAULTS, SOUL_ACT_RANGES, SOUL_HELPS, SOUL_HINDERS, SOUL_HUNTS, SOUL_HUNT_ORDER, type SoulActParams, type SoulHelp, type SoulHinder, type SoulHunt } from "@/lib/pigchicken/soul-acts"
 import { SOUL_CLASSES, SOUL_FOLLOW_DEFAULTS, SOUL_FOLLOW_RANGES, SOUL_PATTERNS, SOUL_SIDES, type SoulClassId, type SoulFollowParams, type SoulPattern, type SoulSide } from "@/lib/pigchicken/soul-follow"
 import {
-  SOUL_ENTRIES, SOUL_LOOK_COLOURS, SOUL_NAME_MAX, SOUL_NOTES, SOUL_NOTE_ORDER, SOUL_PIXEL, SOUL_RARITIES, SOUL_SHAPES, SOUL_SHOTS, SOUL_SHOT_ORDER, SOUL_SPECIES, SOUL_SPECIES_ORDER,
+  SOUL_ENTRIES, SOUL_LOOK_COLOURS, SOUL_PLUME_COLOURS, SOUL_NAME_MAX, SOUL_NOTES, SOUL_NOTE_ORDER, SOUL_PIXEL, SOUL_RARITIES, SOUL_SHAPES, SOUL_SHOTS, SOUL_SHOT_ORDER, SOUL_SPECIES, SOUL_SPECIES_ORDER,
   SOUL_STATES, SOUL_WEAPONS, SOUL_WEAPON_ORDER, addRare, changeEntry, cleanRecipe, collectionProgress, entryActBase, entryActParams, entryBird, entryClassName, entryFollowParams, entryTraits,
   loadCollection, loadSoulEntries, moveRare, recipeText, removeRare, resetEntry, saveSoulEntries, subscribeCollection, subscribeSoulEntries,
   type SoulCollection, type SoulEntry, type SoulLook, type SoulRecipe, type SoulShape,
@@ -91,6 +91,9 @@ function soulSound(e: SoulEntry) {
 // what a soul of this entry does against its owner, for the card
 const hinderName = (e: SoulEntry, p: SoulActParams) => (p.hinder !== "own" ? t(SOUL_HINDERS[p.hinder]) : e.state === "dead" ? t("Pela arma que a matou") : t("Desafinar"))
 const COLOUR_LABELS: Record<(typeof SOUL_LOOK_COLOURS)[number], string> = { body: msg("Corpo"), wing: msg("Asa"), belly: msg("Barriga"), beak: msg("Bico"), eye: msg("Olho") }
+// the hummingbird's own areas, and whose colour each one wears until it has its own
+const PLUME_LABELS: Record<(typeof SOUL_PLUME_COLOURS)[number], string> = { head: msg("Cabeça"), throat: msg("Garganta"), tail: msg("Cauda"), cheek: msg("Bochecha") }
+const PLUME_LIKE = { head: "body", throat: "belly", tail: "wing", cheek: "belly" } as const
 const GROUPS = [msg("Ficha"), msg("Aparência"), msg("Voo"), msg("Exploração"), msg("Ações"), msg("Receita")] as const
 const field = "h-8 w-44 min-w-0 rounded-md border border-white/15 bg-[#0b110e] px-2"
 const small = "inline-flex h-8 items-center gap-1.5 rounded-md border border-white/20 px-2 hover:border-primary disabled:opacity-40"
@@ -371,6 +374,11 @@ export function SoulLibraryBody({ focus, onBird }: { focus?: { id: string; n: nu
                       {SOUL_LOOK_COLOURS.map(k => (
                         <label key={k} className={row}><span>{t(COLOUR_LABELS[k])}</span>
                           <input type="color" aria-label={t(COLOUR_LABELS[k])} value={v.look[k]} onChange={e => setLook({ [k]: e.target.value })} className="h-8 w-14 cursor-pointer rounded-md border border-white/15 bg-[#0b110e] p-0.5" />
+                        </label>
+                      ))}
+                      {v.look.shape === "hummer" && SOUL_PLUME_COLOURS.map(k => (
+                        <label key={k} className={row}><span>{t(PLUME_LABELS[k])}</span>
+                          <input type="color" aria-label={t(PLUME_LABELS[k])} value={v.look[k] ?? v.look[PLUME_LIKE[k]]} onChange={e => setLook({ [k]: e.target.value })} className="h-8 w-14 cursor-pointer rounded-md border border-white/15 bg-[#0b110e] p-0.5" />
                         </label>
                       ))}
                       <label className={row}><span>{t("Olho brilhante")}</span>

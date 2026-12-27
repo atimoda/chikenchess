@@ -8,9 +8,9 @@ const L = loadTs('lib/pigchicken/soul-library.ts')
 const A = loadTs('lib/pigchicken/soul-acts.ts')
 const { createCombat } = loadTs('lib/pigchicken/combat.ts')
 
-test('the guide: thirty real birds, each with its names, its drawing and its recordings with credits', () => {
-  assert.equal(G.GUIDE_BIRDS.length, 30)
-  assert.equal(new Set(G.GUIDE_BIRDS.map(b => b.id)).size, 30)
+test('the guide: the real birds, each with its names, its drawing and its recordings with credits', () => {
+  assert.equal(G.GUIDE_BIRDS.length, 37)
+  assert.equal(new Set(G.GUIDE_BIRDS.map(b => b.id)).size, 37)
   const samples = path.join(__dirname, '..', 'public', G.BIRD_SONGS_FOLDER)
   for (const b of G.GUIDE_BIRDS) {
     assert.equal(b.id, b.sci.toLowerCase().replace(' ', '-'), 'its id is its scientific name')

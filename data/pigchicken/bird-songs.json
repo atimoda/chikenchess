@@ -1371,6 +1371,328 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
     "url": "https://xeno-canto.org/981836"
    }
+  ],
+  "hylocharis-chrysura": [
+   {
+    "file": "hylocharis-chrysura-1",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 1062260,
+    "by": "Fabrício Grigolin",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/1062260"
+   },
+   {
+    "file": "hylocharis-chrysura-2",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 843458,
+    "by": "JAYRSON ARAUJO DE OLIVEIRA",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/843458"
+   },
+   {
+    "file": "hylocharis-chrysura-3",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 647614,
+    "by": "Franco Vushurovich",
+    "country": "Argentina",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/647614"
+   },
+   {
+    "file": "hylocharis-chrysura-4",
+    "kind": "call",
+    "seconds": 4.1,
+    "xc": 833710,
+    "by": "Sabrina Andrea Rendon Anaya",
+    "country": "Argentina",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/833710"
+   }
+  ],
+  "heliodoxa-rubricauda": [
+   {
+    "file": "heliodoxa-rubricauda-1",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 744449,
+    "by": "João Vitor Oliveira de Souza",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/744449"
+   },
+   {
+    "file": "heliodoxa-rubricauda-2",
+    "kind": "song",
+    "seconds": 7.0,
+    "xc": 737273,
+    "by": "Ricardo José Mitidieri",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/737273"
+   },
+   {
+    "file": "heliodoxa-rubricauda-3",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 469392,
+    "by": "JAYRSON ARAUJO DE OLIVEIRA",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/469392"
+   },
+   {
+    "file": "heliodoxa-rubricauda-4",
+    "kind": "call",
+    "seconds": 3.8,
+    "xc": 705440,
+    "by": "Fernando Igor de Godoy",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/705440"
+   }
+  ],
+  "topaza-pella": [
+   {
+    "file": "topaza-pella-1",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 503931,
+    "by": "Pritam Baruah",
+    "country": "Guyana",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/503931"
+   },
+   {
+    "file": "topaza-pella-2",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 423063,
+    "by": "Felipe Arantes",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/423063"
+   },
+   {
+    "file": "topaza-pella-3",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 394431,
+    "by": "Phil Stouffer",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/394431"
+   },
+   {
+    "file": "topaza-pella-4",
+    "kind": "call",
+    "seconds": 4.1,
+    "xc": 417481,
+    "by": "Marcelo Jordani Feliti",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/417481"
+   }
+  ],
+  "calliphlox-amethystina": [
+   {
+    "file": "calliphlox-amethystina-1",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 484629,
+    "by": "JAYRSON ARAUJO DE OLIVEIRA",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/484629"
+   },
+   {
+    "file": "calliphlox-amethystina-2",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 404657,
+    "by": "Fernando Igor de Godoy",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/404657"
+   },
+   {
+    "file": "calliphlox-amethystina-3",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 173414,
+    "by": "João Antônio de B. Vitto",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/173414"
+   },
+   {
+    "file": "calliphlox-amethystina-4",
+    "kind": "call",
+    "seconds": 4.1,
+    "xc": 938327,
+    "by": "GABRIEL LEITE",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/938327"
+   }
+  ],
+  "chlorostilbon-lucidus": [
+   {
+    "file": "chlorostilbon-lucidus-1",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 1041245,
+    "by": "rafarrinho",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/1041245"
+   },
+   {
+    "file": "chlorostilbon-lucidus-2",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 586336,
+    "by": "Arthur Gomes",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/586336"
+   },
+   {
+    "file": "chlorostilbon-lucidus-3",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 484070,
+    "by": "JAYRSON ARAUJO DE OLIVEIRA",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/484070"
+   },
+   {
+    "file": "chlorostilbon-lucidus-4",
+    "kind": "call",
+    "seconds": 2.7,
+    "xc": 736081,
+    "by": "GABRIEL LEITE",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/736081"
+   }
+  ],
+  "leucochloris-albicollis": [
+   {
+    "file": "leucochloris-albicollis-1",
+    "kind": "song",
+    "seconds": 6.6,
+    "xc": 1040541,
+    "by": "Gabriel CAUCANAS",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/1040541"
+   },
+   {
+    "file": "leucochloris-albicollis-2",
+    "kind": "song",
+    "seconds": 6.8,
+    "xc": 913384,
+    "by": "rudy gelis",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/913384"
+   },
+   {
+    "file": "leucochloris-albicollis-3",
+    "kind": "song",
+    "seconds": 5.9,
+    "xc": 698118,
+    "by": "Tulio Dornas",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/698118"
+   },
+   {
+    "file": "leucochloris-albicollis-4",
+    "kind": "call",
+    "seconds": 4.0,
+    "xc": 558701,
+    "by": "GABRIEL LEITE",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/558701"
+   }
+  ],
+  "florisuga-fusca": [
+   {
+    "file": "florisuga-fusca-1",
+    "kind": "song",
+    "seconds": 6.1,
+    "xc": 706085,
+    "by": "Fernando Igor de Godoy",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/706085"
+   },
+   {
+    "file": "florisuga-fusca-2",
+    "kind": "song",
+    "seconds": 7.1,
+    "xc": 51402,
+    "by": "Bernabe Lopez-Lanus",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "https://xeno-canto.org/51402"
+   },
+   {
+    "file": "florisuga-fusca-3",
+    "kind": "song",
+    "seconds": 4.2,
+    "xc": 51401,
+    "by": "Bernabe Lopez-Lanus",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "https://xeno-canto.org/51401"
+   },
+   {
+    "file": "florisuga-fusca-4",
+    "kind": "call",
+    "seconds": 4.0,
+    "xc": 286384,
+    "by": "Jerome Fischer",
+    "country": "Brazil",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "https://xeno-canto.org/286384"
+   }
   ]
  }
 }

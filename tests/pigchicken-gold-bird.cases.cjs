@@ -33,6 +33,10 @@ test('the flower keeps how its bird flies, runs and hunts; whatever was stored r
     { ...d, speed: 800, fleeSpeed: 200, react: 0, worth: 99, huntEvery: 2.5 })
   for (const hunt of A.SOUL_HUNT_ORDER) assert.equal(B.normalizeGoldBird({ hunt }).hunt, hunt)
   assert.deepEqual(B.goldSoulAct({ ...d, hunt: 'release', huntSpeed: 300, huntEvery: 9, huntRange: 150 }), { help: 'hunt', hunt: 'release', huntSpeed: 300, every: 9, range: 150 })
+  // whose flower it is: the Beija-flor-dourado's until another one is chosen
+  assert.equal(d.kind, 'gold')
+  for (const kind of B.HUMMER_IDS) assert.equal(B.normalizeGoldBird({ kind }).kind, kind)
+  for (const kind of ['chick', 7, null, 'rare.fenix']) assert.equal(B.normalizeGoldBird({ kind }).kind, 'gold')
   // the element of the layout
   assert.equal(Lay.ELEMENT_DEFS.goldbird.group, 'Almas')
   const el = Lay.normalizeElement({ id: 'f1', kind: 'goldbird', x: 500, y: -70, w: 1, h: 1, params: { goldBird: { fleeSpeed: 1200, hunt: 'cagedFirst' } } })
@@ -40,6 +44,22 @@ test('the flower keeps how its bird flies, runs and hunts; whatever was stored r
   assert.deepEqual(el.params.goldBird, { ...d, fleeSpeed: 1200, hunt: 'cagedFirst' })
   assert.deepEqual(Lay.defaultParams('goldbird').goldBird, d)
   assert.deepEqual(B.goldNest({ x: 100, y: 0, w: 70 }), { x: 135, y: -30 })
+})
+
+test("another hummingbird's flower: its colours, its bird, and the soul it is once caught, here and online", () => {
+  const D = loadTs('components/pigchicken/draw/gold-bird.ts')
+  const looks = B.HUMMER_IDS.map(k => JSON.stringify(D.flowerColours(k)))
+  assert.equal(new Set(looks).size, B.HUMMER_IDS.length, 'no two flowers alike')
+  for (const kind of B.HUMMER_IDS) {
+    const look = L.hummerEntry(kind).look, c = D.flowerColours(kind)
+    for (const p of c.petals) assert.ok(Object.values(look).includes(p), kind)
+    St.resetGoldBirds(); St.setGoldNests([{ id: 'f', ...NEST, params: { ...B.defaultGoldBird(), kind } }])
+    assert.equal(St.goldBirdsSeen()[0].kind, kind)
+    const s = L.hummerSoul(3, kind, 12, B.goldSoulAct(B.defaultGoldBird())), back = N.soulFromWho(JSON.parse(JSON.stringify(N.soulWho(s))), 9)
+    assert.equal(L.entryOf(back).id, kind); assert.equal(S.soulWorth(back), 12)
+    assert.equal(back.act?.help, kind === 'gold' ? 'hunt' : undefined, 'only the Beija-flor-dourado hunts')
+  }
+  St.resetGoldBirds()
 })
 
 // ---------- loose in the Pátio ----------

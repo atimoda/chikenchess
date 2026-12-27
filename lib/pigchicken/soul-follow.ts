@@ -7,6 +7,8 @@
 //   Spots too close to each other drift apart (spreadSouls), and each soul keeps its drift.
 // - rest: the spot stays where it is while she moves around. The soul flies its pattern there (still, circle, eight,
 //   sway, zigzag, orbit around her, hops on the beat), wanders a little (restless) and does a small loop now and then.
+// - hover (the hummingbirds'): it hangs quite still at a point round its spot, darts to another one in a blink and
+//   stops dead there; facing her, so half the times it flies backwards. Left behind, it catches up faster than any.
 // - follow: once she is farther than `leash` from the spot (and after `react` seconds), the spot goes with her and
 //   the soul flies to it at its own speed; it rests again when it gets there. Left behind it hurries (up to 3 times
 //   its speed); lost (a portal), it comes in from beside the screen.
@@ -20,7 +22,7 @@ import { msg } from '../i18n'
 import type { Soul, SoulShot } from './souls'
 
 export type SoulSide = 'behind' | 'front' | 'any'
-export type SoulPattern = 'still' | 'circle' | 'eight' | 'sway' | 'zigzag' | 'orbit' | 'hop'
+export type SoulPattern = 'still' | 'circle' | 'eight' | 'sway' | 'zigzag' | 'orbit' | 'hop' | 'hover'
 export type SoulFollowParams = {
   dist: number // px: how far to the side of the owner its spot is (orbit: the radius around her)
   height: number // 0 to 1: how high the spot is (0: her head; 1: the top of the sky she sees)
@@ -47,7 +49,7 @@ export const SOUL_FOLLOW_DEFAULTS: SoulFollowParams = { dist: 220, height: 0.7, 
 type Numeric = Exclude<keyof SoulFollowParams, 'side' | 'pattern'>
 export const SOUL_FOLLOW_RANGES: Record<Numeric, { min: number; max: number; step: number }> = {
   dist: { min: 20, max: 600, step: 10 }, height: { min: 0, max: 1, step: 0.05 }, leash: { min: 0, max: 1500, step: 10 },
-  speed: { min: 60, max: 600, step: 10 }, accel: { min: 0.5, max: 10, step: 0.5 }, react: { min: 0, max: 2, step: 0.1 },
+  speed: { min: 60, max: 900, step: 10 }, accel: { min: 0.5, max: 10, step: 0.5 }, react: { min: 0, max: 2, step: 0.1 },
   patternSize: { min: 0, max: 300, step: 5 }, patternTime: { min: 0.5, max: 12, step: 0.1 }, loopEvery: { min: 0, max: 30, step: 1 },
   restless: { min: 0, max: 1, step: 0.05 },
   roam: { min: 0, max: 1, step: 0.05 }, roamRange: { min: 200, max: 3000, step: 50 }, perchTime: { min: 1, max: 60, step: 1 },
@@ -55,7 +57,7 @@ export const SOUL_FOLLOW_RANGES: Record<Numeric, { min: number; max: number; ste
   alert: { min: 0, max: 600, step: 10 }, flee: { min: 0, max: 1, step: 0.05 },
 }
 export const SOUL_SIDES: Record<SoulSide, string> = { behind: msg("Atrás"), front: msg("Na frente"), any: msg("Qualquer") }
-export const SOUL_PATTERNS: Record<SoulPattern, string> = { still: msg("Parada"), circle: msg("Círculo"), eight: msg("Oito"), sway: msg("Vai e vem"), zigzag: msg("Zigue-zague"), orbit: msg("Órbita no dono"), hop: msg("Saltos na batida") }
+export const SOUL_PATTERNS: Record<SoulPattern, string> = { still: msg("Parada"), circle: msg("Círculo"), eight: msg("Oito"), sway: msg("Vai e vem"), zigzag: msg("Zigue-zague"), orbit: msg("Órbita no dono"), hop: msg("Saltos na batida"), hover: msg("Pairar e disparar") }
 
 // the classes: one for each family of instrument that made the soul, and the chick's
 export type SoulClassId = 'sentinel' | 'patrol' | 'escort' | 'rhythm' | 'lazy' | 'chick' | 'hummer'
@@ -72,8 +74,9 @@ export const SOUL_CLASSES: Record<SoulClassId, { name: string; params: Partial<S
   lazy: { name: msg("Preguiçosa"), params: { dist: 300, height: 0.6, leash: 1100, speed: 200, accel: 1.5, react: 1.2, pattern: 'still', loopEvery: 0, restless: 0.05, roam: 0.85, perchTime: 25, wires: 0.5, platforms: 0.2, objects: 0.2, alert: 110, flee: 0.1 } },
   // a chick's soul: low and close, swaying; it never leaves, and runs from nobody
   chick: { name: msg("Pintinho"), params: { dist: 80, height: 0.08, leash: 160, speed: 300, pattern: 'sway', patternSize: 30, patternTime: 2, loopEvery: 0, restless: 0.5, roam: 0, alert: 0, flee: 0 } },
-  // the Beija-flor-dourado's soul: close and quick, in short zigzags; it never leaves her but to hunt, and runs from nobody
-  hummer: { name: msg("Beija-flor"), params: { dist: 90, height: 0.2, leash: 180, speed: 600, accel: 9, react: 0, pattern: 'zigzag', patternSize: 50, patternTime: 1.2, loopEvery: 0, restless: 0.6, roam: 0, alert: 0, flee: 0 } },
+  // the hummingbirds: the best company there is. Close, the quickest of all, hanging still in the air and darting
+  // about her; it notices at once that she left, and comes back from what it was doing before anyone
+  hummer: { name: msg("Beija-flor"), params: { dist: 90, height: 0.2, leash: 180, speed: 800, accel: 10, react: 0, pattern: 'hover', patternSize: 70, patternTime: 1.6, loopEvery: 0, restless: 0, roam: 0, alert: 0, flee: 0 } },
 }
 const SHOT_CLASS: Record<SoulShot, SoulClassId> = { wind: 'sentinel', strings: 'patrol', keys: 'escort', percussion: 'rhythm', rebate: 'lazy' }
 export const soulClassOf = (s: Pick<Soul, 'species' | 'shot'>): SoulClassId => (s.species === 'chick' ? 'chick' : s.species === 'gold' ? 'hummer' : s.shot ? SHOT_CLASS[s.shot] : 'sentinel')
@@ -95,6 +98,9 @@ export const SOUL_FLIGHT = {
   loop: { r: 26, time: 0.9 }, // the little loop
   wander: 80, // px it wanders at restless 1
   hop: { time: 0.25, rise: 0.3, ease: 14 }, // a hop on the beat: how long its arc lasts, how high (of the size), how fast it gets there
+  // hovering: how long it hangs at each point (times patternTime), how fast it darts to the next (1/s), how much
+  // lower than wide its points spread, how much nearer than `patternSize` the next one may be, the tremble of its wings (px)
+  hover: { hang: [0.4, 1.4] as const, ease: 13, flat: 0.6, least: 0.7, buzz: 1.5 },
   own: { dist: [0.8, 1.25] as const, height: 0.1 }, // each soul's own: times the class's dist, plus or minus on its height
   apart: 64, // px: two spots nearer than this drift away from each other
   drift: { speed: 90, max: 140 }, // px/s they drift at, at most; px a spot may end up from where its class puts it
@@ -116,7 +122,7 @@ export type SoulBrain = {
   settle: number // 0 to 1: how much of the pattern shows
   phase: number // turns of the pattern
   loopIn: number; loop: number // s until the next little loop; the one under way (0 to 1; -1: none)
-  beat: number; hops: number; hopT: number; hx: number; hy: number; px: number; py: number // hops on the beat
+  beat: number; hops: number; hopT: number; hx: number; hy: number; px: number; py: number // hops on the beat (hovering: hopT, s it still hangs where it is)
   wx: number; wy: number; wtx: number; wty: number; wanderIn: number // wandering around the spot
 }
 
@@ -220,6 +226,22 @@ export function soulFollowStep(b: SoulBrain, me: SoulFlyer, owner: SoulOwner, p:
     const e = Math.min(1, dt * SOUL_FLIGHT.hop.ease)
     b.px += (b.hx - b.px) * e; b.py += (b.hy - b.py) * e
     ox = b.px; oy = b.py - (b.hopT < SOUL_FLIGHT.hop.time ? Math.sin((b.hopT / SOUL_FLIGHT.hop.time) * Math.PI) * size * SOUL_FLIGHT.hop.rise : 0)
+  } else if (p.pattern === 'hover') {
+    // its time at this point is over: another one, not too near this one
+    b.hopT -= dt
+    if (b.hopT <= 0) {
+      const H = SOUL_FLIGHT.hover
+      b.hopT = p.patternTime * lerp(H.hang, rand())
+      for (let i = 0; i < 6; i++) {
+        const way = rand() * Math.PI * 2, r = Math.sqrt(rand()) * size
+        const x = Math.cos(way) * r, y = Math.sin(way) * r * H.flat, far = Math.hypot(x - b.px, y - b.py)
+        b.hx = x; b.hy = y
+        if (far >= size * H.least) break
+      }
+    }
+    const e = Math.min(1, dt * SOUL_FLIGHT.hover.ease)
+    b.px += (b.hx - b.px) * e; b.py += (b.hy - b.py) * e
+    ox = b.px; oy = b.py + Math.sin(b.phase * p.patternTime * 40) * SOUL_FLIGHT.hover.buzz
   } else oy = Math.sin(a) * 4 // still: it only bobs
 
   // it wanders a little around the spot
@@ -246,7 +268,9 @@ export function soulFollowStep(b: SoulBrain, me: SoulFlyer, owner: SoulOwner, p:
   const nx = b.x + (ox + b.wx) * b.settle + lx, ny = b.y + (oy + b.wy) * b.settle + ly
   if (b.loop < 0) {
     const mv = (nx - me.x) / dt
-    if (Math.abs(mv) > SOUL_FLIGHT.turn) me.face = mv > 0 ? 1 : -1
+    // (hovering about its spot it never turns its back on her: it darts backwards)
+    const backs = p.pattern === 'hover' && b.mode === 'rest'
+    if (!backs && Math.abs(mv) > SOUL_FLIGHT.turn) me.face = mv > 0 ? 1 : -1
     // quiet at its spot, it watches her
     else if (b.mode === 'rest' && Math.abs(owner.x - nx) > 12) me.face = owner.x > nx ? 1 : -1
   }

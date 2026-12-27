@@ -13,7 +13,7 @@ import { GUIDE_BIRDS, birdClips, pickBirdClip, type BirdClip, type GuideBird } f
 import { playBirdClip, stopBirdClip } from "@/lib/pigchicken/bird-song"
 import { loadCollection, loadSoulEntries, subscribeCollection, subscribeSoulEntries, type SoulCollection, type SoulEntry, type SoulLook } from "@/lib/pigchicken/soul-library"
 
-const lookOf = (b: GuideBird): SoulLook => ({ shape: b.shape, pixel: b.pixel, body: b.body, wing: b.wing, belly: b.belly, beak: b.beak, eye: "#101018", halo: false })
+const lookOf = (b: GuideBird): SoulLook => ({ shape: b.shape, pixel: b.pixel, body: b.body, wing: b.wing, belly: b.belly, beak: b.beak, eye: "#101018", halo: false, ...b.plume })
 const sky = "rounded-md bg-[#4a7391]"
 const clipName = (t: (k: string) => string, c: BirdClip, all: readonly BirdClip[]) => {
   const same = all.filter(o => o.kind === c.kind)

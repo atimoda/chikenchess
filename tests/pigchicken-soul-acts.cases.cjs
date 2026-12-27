@@ -189,7 +189,7 @@ test('a Preguiçosa fetches an item she does not carry and lets it go over her',
 test('a Patrulheira warns of the enemy she has her back to, once in a while', () => {
   const { c, her, notes } = world()
   const front = alien(c, 150)
-  const f = free(c, { shot: 'strings' })
+  const f = free(c, { shot: 'strings', note: 'consonant' })
   assert.equal(f.act.help, 'warn')
   const marks = () => c.texts.filter(t => t.text === '!').length
   run(c, her, 0.5, () => holdSoul(f, 100, -150))
@@ -235,6 +235,26 @@ test('an Escolta is a step under her feet when she falls from high', () => {
   assert.equal(f.job?.kind, 'step')
   her.grounded = true; step(c, her)
   assert.equal(f.job, null); assert.equal(pushes.length, 1)
+})
+
+test('a hummingbird is a friend: it breaks her fall whatever its clock says, and never brings the same item twice', () => {
+  const { c, her } = world(), pushes = actor(c, her)
+  const f = free(c, { species: 'mini', shot: 'wind', note: 'tension' })
+  assert.equal(f.act.help, 'friend')
+  // it helped a moment ago: its clock is not ready, and it dives all the same
+  f.clock.in = 60; f.clock.ready = false
+  her.grounded = false; her.y = -30000
+  let first = 0, second = 0, t = 0
+  for (; t < 12 && !second; t += 0.016) {
+    her.y += 600 * 0.016
+    if (!f.job) holdSoul(f, her.x + 60, her.y - 150)
+    f.clock.in = 60; f.clock.ready = false
+    step(c, her)
+    if (pushes.length === 1 && !first) first = t
+    if (pushes.length === 2) second = t
+  }
+  assert.ok(first > 0 && first < 3, `at once (${first})`)
+  assert.ok(second - first >= A.SOUL_ACT.step.again - 1, `the next one after a while: nobody floats for ever (${second - first})`)
 })
 
 test('a dead soul hinders by what killed it: a shove, a hop, a shaken aim, a peck', () => {

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Clean existing bird excerpts once; source must be a separate, unprocessed snapshot.
 
-Usage: python3 scripts/clean-bird-songs.py --source-dir /path/to/untreated/birds-v1
+Usage: python3 scripts/clean-bird-songs.py --source-dir /path/to/untreated/birds-v1 [--only id,id]
+--only: just these birds (the ones added after the others were already clean).
 Requires ffmpeg and ffprobe. Both output formats come from the same processed audio.
 """
 import argparse
@@ -59,12 +60,14 @@ def process(clip, source, stage):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-dir', required=True, type=Path)
+    parser.add_argument('--only', default='')
     args = parser.parse_args()
     source = args.source_dir.resolve()
     if source == OUT.resolve():
         parser.error('source directory must be a separate snapshot of the untreated clips')
     manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
-    clips = [clip for group in manifest['birds'].values() for clip in group]
+    only = [name for name in args.only.split(',') if name]
+    clips = [clip for bird, group in manifest['birds'].items() if not only or bird in only for clip in group]
     names = [clip['file'] for clip in clips]
     missing = [name for name in names if not (source / f'{name}.ogg').is_file()]
     if missing:
