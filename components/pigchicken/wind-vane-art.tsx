@@ -56,11 +56,11 @@ function Pinwheel({ wheel, blades }: Pick<WindVaneParams, "wheel" | "blades">) {
 export const WindVaneArt = memo(function WindVaneArt({ vane, w, h, x, y, sample = false }: { vane: WindVaneParams; w: number; h: number; x?: number; y?: number; sample?: boolean }) {
   const id = useId(), rooster = useRef<SVGGElement>(null), wheel = useRef<SVGGElement>(null)
   useEffect(() => {
-    if (!rooster.current || !wheel.current) return
+    if (!rooster.current) return
     if (sample) return followSampleWind(rooster.current, wheel.current)
     if (x !== undefined && y !== undefined) return followWind(rooster.current, wheel.current, x, y)
-  }, [x, y, sample])
-  const { W, H } = windVaneShape(w, h), c = VANE_METAL_COLORS[vane.metal], post = `url(#${id}p)`
+  }, [x, y, sample, vane.pinwheel])
+  const { W, H } = windVaneShape(w, h, vane.pinwheel), c = VANE_METAL_COLORS[vane.metal], post = `url(#${id}p)`
   return <svg aria-hidden="true" viewBox={`0 0 ${f(W)} ${f(H)}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
     <defs>
       <linearGradient id={`${id}m`} gradientUnits="userSpaceOnUse" x1="0" y1="-92" x2="0" y2="10">
@@ -77,7 +77,9 @@ export const WindVaneArt = memo(function WindVaneArt({ vane, w, h, x, y, sample 
     </g>
     <g transform={`translate(${f(W / 2)} ${VANE_ARROW_Y})`}><g ref={rooster} className="wind-vane-rooster" style={{ transformOrigin: "0px 0px" }}><Rooster metal={vane.metal} fill={`url(#${id}m)`} /></g></g>
     <circle cx={f(W / 2)} cy={VANE_ARROW_Y} r="3.6" fill={c.light} stroke={c.line} strokeWidth="1.4" />
+    {vane.pinwheel && <>
     <g transform={`translate(${f(W / 2)} ${VANE_HUB_Y})`}><g ref={wheel} className="wind-vane-wheel" style={{ transformOrigin: "0px 0px" }}><Pinwheel wheel={vane.wheel} blades={vane.blades} /></g></g>
     <circle cx={f(W / 2)} cy={VANE_HUB_Y} r="4.6" fill={c.light} stroke={c.line} strokeWidth="1.5" />
+    </>}
   </svg>
 })

@@ -1628,6 +1628,11 @@ function WindVaneFields({ vane, onChange, onEnd }: { vane: WindVaneParams; onCha
         {VANE_METALS.map(m => <option key={m} value={m}>{tr(VANE_METAL_LABELS[m])}</option>)}
       </StepSelect>
     </label>
+    <label className="flex items-center justify-between gap-3">
+      <span>{tr("Exibir cata-vento")}</span>
+      <input type="checkbox" checked={vane.pinwheel} onChange={e => set({ pinwheel: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+    </label>
+    {vane.pinwheel && <>
     <label className="grid gap-1">
       <span>{tr("Cor das pás")}</span>
       <StepSelect aria-label={tr("Cor das pás")} value={vane.wheel} onChange={e => set({ wheel: e.target.value as VaneWheel })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
@@ -1635,6 +1640,7 @@ function WindVaneFields({ vane, onChange, onEnd }: { vane: WindVaneParams; onCha
       </StepSelect>
     </label>
     <PatioRange label={tr("Pás")} min={VANE_BLADES.min} max={VANE_BLADES.max} step={VANE_BLADES.step} value={vane.blades} onChange={blades => set({ blades }, "vane-blades")} onEnd={onEnd} />
+    </>}
   </div>
 }
 

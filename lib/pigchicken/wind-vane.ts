@@ -27,14 +27,16 @@ export const VANE_WHEEL_COLORS: Record<VaneWheel, [front: string, back: string][
   zinc: [['#cfd6dd', '#8a949f']],
 }
 
-export type WindVaneParams = { metal: VaneMetal; wheel: VaneWheel; blades: number }
+/** pinwheel: whether it has one under the rooster */
+export type WindVaneParams = { pinwheel: boolean; metal: VaneMetal; wheel: VaneWheel; blades: number }
 // (always even, so two colours take turns all the way round)
 export const VANE_BLADES = { min: 4, max: 8, step: 2 } as const
-export const defaultWindVane = (): WindVaneParams => ({ metal: 'copper', wheel: 'red', blades: 6 })
+export const defaultWindVane = (): WindVaneParams => ({ pinwheel: true, metal: 'copper', wheel: 'red', blades: 6 })
 
 export function normalizeWindVane(raw: unknown): WindVaneParams {
   const d = defaultWindVane(), r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   return {
+    pinwheel: r.pinwheel !== false,
     metal: VANE_METALS.includes(r.metal as VaneMetal) ? r.metal as VaneMetal : d.metal,
     wheel: VANE_WHEELS.includes(r.wheel as VaneWheel) ? r.wheel as VaneWheel : d.wheel,
     blades: typeof r.blades === 'number' && Number.isFinite(r.blades) ? 2 * Math.round(Math.max(VANE_BLADES.min, Math.min(VANE_BLADES.max, r.blades)) / 2) : d.blades,
@@ -43,9 +45,9 @@ export function normalizeWindVane(raw: unknown): WindVaneParams {
 
 // The head (rooster and pinwheel) keeps its proportions; what is left of the height only stretches the post. `s` is the
 // scale of the drawing's units, W and H the box in those units.
-export const VANE_ARROW_Y = 102, VANE_HUB_Y = 154, VANE_HEAD = 206
-export function windVaneShape(w: number, h: number) {
-  const s = Math.max(0.001, Math.min(w / WIND_VANE_SIZE.w, h / VANE_HEAD))
+export const VANE_ARROW_Y = 102, VANE_HUB_Y = 154, VANE_HEAD = 206, VANE_BARE_HEAD = 134
+export function windVaneShape(w: number, h: number, pinwheel = true) {
+  const s = Math.max(0.001, Math.min(w / WIND_VANE_SIZE.w, h / (pinwheel ? VANE_HEAD : VANE_BARE_HEAD)))
   return { s, W: w / s, H: h / s }
 }
 

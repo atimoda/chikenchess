@@ -23,7 +23,7 @@ const RECENT = [
       { title: 'Pátio · Galo dos ventos', items: [
         'Novo elemento no Modo editor, em Cenário: o Galo dos ventos, uma placa de galo com um cata-vento embaixo. O galo vira para encarar o vento e o cata-vento gira para o lado em que ele sopra, mais rápido quanto mais forte.',
         'Ele se mexe com o Vendaval e o Furacão de Tempo e clima; sem vento, fica parado.',
-        'No Editar dá para escolher o metal do galo, as cores e o número de pás. A altura estica só o poste, então serve no chão ou em cima de um telhado.',
+        'No Editar dá para escolher o metal do galo, esconder o cata-vento e mudar as cores e o número de pás. A altura estica só o poste, então serve no chão ou em cima de um telhado.',
       ] },
       { title: 'Pátio · Correções', items: [
         'Inimigos não aparecem mais dentro de uma casa quando estão na rua. Com você dentro, eles vão até a porta e entram um de cada vez, e saem do mesmo jeito atrás de você. Vale em todas as casas e no Domo geodésico, também online.',

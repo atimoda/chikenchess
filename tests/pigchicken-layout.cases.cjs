@@ -620,9 +620,10 @@ test('Catavento (windmill): defaults, clamping, styles, optional collider, paral
 
 test('Galo dos ventos (windvane): limits, layout round-trip, faces the wind, spins with it and rests in the calm', () => {
   const V = loadTs('lib/pigchicken/wind-vane.ts')
-  assert.deepEqual(V.normalizeWindVane({ metal: 'nope', wheel: 3, blades: 99 }), { metal: 'copper', wheel: 'red', blades: 8 })
+  assert.deepEqual(V.normalizeWindVane({ metal: 'nope', wheel: 3, blades: 99 }), { pinwheel: true, metal: 'copper', wheel: 'red', blades: 8 })
+  assert.equal(V.normalizeWindVane({ pinwheel: false }).pinwheel, false)
   assert.equal(V.normalizeWindVane({ blades: 5 }).blades % 2, 0)
-  const el = L.createElement('windvane', 500, 500, { windvane: { metal: 'gold', wheel: 'zinc', blades: 4 } })
+  const el = L.createElement('windvane', 500, 500, { windvane: { pinwheel: false, metal: 'gold', wheel: 'zinc', blades: 4 } })
   assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(el))), el)
   assert.equal(L.canHaveDepth('windvane'), true)
   // taller, only the post grows
