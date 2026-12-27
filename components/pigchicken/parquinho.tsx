@@ -3004,7 +3004,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
             if (!sb) scaleStandby.set(id, sb = newStandby())
             let v = drawnStandby.get(id)
             if (!v) {
-              v = standbyStep(sb, scaleParams()[sc.id], dt, !!scalePlaying.get(id), `${held?.item ?? ""}:${sc.id}`, scaleKeepRef.current)
+              v = standbyStep(sb, scaleParams()[sc.id], dt, !!scalePlaying.get(id) || combat.ringFlashes.length > 0, `${held?.item ?? ""}:${sc.id}`, scaleKeepRef.current)
               drawnStandby.set(id, v)
             }
             const a = scaleFanRef.current

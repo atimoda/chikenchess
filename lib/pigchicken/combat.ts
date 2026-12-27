@@ -58,7 +58,7 @@ import { BATON_AIR, FLICK_AIR, batonLine, batonTouches, isFlick } from './baton'
 import { LUNGE_AIR, isThrust, isTipTouch, lungePush, newFence, parryProgress, parryStops, startParry, stepFence, thrustContact, thrustEnd, thrustNow, type Fence } from './fencing'
 import { HOOK_ARRIVE, HOOK_ARRIVE_TARGET, HOOK_KEEP, HOOK_REEL, HOOK_STEP, hookCast, hookPullSpeed, pullDelta, pullStep, spinRate, type HookHit } from './grapple'
 import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouches, nextCard, type CardPhase } from './cards'
-import { HangScale, STAR_SCALE, STRINGS_SCALE, SlideScale, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
+import { GuitarRingScale, GuitarScale, HangScale, STAR_SCALE, STRINGS_SCALE, SlideScale, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
 import { FALL_TIME, LIP_FLIP, PEDAL_PUSH, PEDAL_SIZE, TONGUE_DIP, fallOf, sadWah, slideOfReach, stepMute, stepSlide, tongued, valveSemis, type SlideShape } from './trombone'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
@@ -73,6 +73,7 @@ import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, s
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
 import { acrossBend, pickGap, tuningNow } from './guitar'
+import { RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
 import { WIND_GRIP, blow as blowAlong, type SpinPull, type Wind } from './weather'
@@ -765,10 +766,23 @@ export function createCombat() {
   const stanceDefs = new WeakMap<ItemDef, Partial<Record<Stance, ItemDef>>>()
   // an instrument as it plays in her stance: its numbers with the stance's over them (the item itself when none change)
   const staged = (d: ItemDef): ItemDef => {
-    if (!stance || !d.instrument) return d
-    let by = stanceDefs.get(d)
-    if (!by) stanceDefs.set(d, by = {})
-    return by[stance] ??= stanceItem(d, stance)
+    if (!d.instrument) return d
+    let out = d
+    if (stance) {
+      let by = stanceDefs.get(d)
+      if (!by) stanceDefs.set(d, by = {})
+      out = by[stance] ??= stanceItem(d, stance)
+    }
+    return scaleOf(held(), d).id === 'guitarRing' ? ringed(out) : out
+  }
+  // on the Violão horizontal (lib/pigchicken/guitar-ring.ts) the Acorde says how many notes sound, a crotchet apart;
+  // all at once running, or when the arpeggiator held repeats them
+  const ringDefs = new WeakMap<ItemDef, [ItemDef?, ItemDef?]>()
+  function ringed(d: ItemDef) {
+    const together = runHeld || (!!stance && RING_STRUMS.includes(stance)) || arpHolds(d) ? 1 : 0
+    let by = ringDefs.get(d)
+    if (!by) ringDefs.set(d, by = [])
+    return by[together] ??= ringItem(d, !!together)
   }
   // a held note of the Synth follows her stance: when it changes, the note glides to the new stance's patch (`d`: the
   // instrument as it plays now)
@@ -851,7 +865,7 @@ export function createCombat() {
   }
   function tones(d: ItemDef, angle = noteAngle()) {
     const sc = scaleOf(held(), d), reach = sc.id === 'strings' ? stringReach() : aimReach
-    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), free: aimKind === 'none', snap: chromaticOff(d), ...(sc instanceof SlideScale ? { slide: slideShapeOf(d) } : {}) }
+    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), chordType: d.chordType, free: aimKind === 'none', snap: chromaticOff(d), ...(sc instanceof SlideScale ? { slide: slideShapeOf(d) } : {}) }
     // without its Notas cromáticas, a note outside the zone's scale plays the nearest one in it
     const fit = q.snap ? (m: number) => music.snap(m) : (m: number) => m
     // Arpejo ao arrastar a mira on the leque: the rung under the aim walks the lane's note up its arpeggio
@@ -866,7 +880,7 @@ export function createCombat() {
       ties: (_from: string) => true, across: (): number | null => null, glide: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
       drone: (): number | null => null, mouth: (): Mouth | null => null, toot: (_n: number): number | null => null,
-      pedal: () => false,
+      pedal: () => false, frets: (_notes: readonly number[]): number[] | null => null,
     }
     return {
       scale: sc,
@@ -906,6 +920,8 @@ export function createCombat() {
       toot: (n: number) => sc.tootAt(music, q, n),
       // the Vara's pedal under the aim (its big, slow note, twice the breath)
       pedal: () => sc instanceof SlideScale && sc.pedalAt(music, q),
+      // the Violão horizontal's cells that play some notes (null: another scale)
+      frets: (notes: readonly number[]) => (sc instanceof GuitarRingScale ? sc.cellsOf(music, q, notes) : null),
     }
   }
   // ---------- Aim Assist (lib/pigchicken/aim-assist.ts) ----------
@@ -951,6 +967,32 @@ export function createCombat() {
     const left = list.filter(p => p.left > 0)
     if (left.length) picks.set(active, left); else picks.delete(active)
   }
+  // ---------- Violão horizontal (lib/pigchicken/guitar-ring.ts) ----------
+  // each player's chord going on: what it is played on, the notes sounding or still to (the cells that flash) and the
+  // sounds already scheduled, with the seconds until each
+  const ringChords = new Map<string, { h: Owned; scale: number; flashes: RingFlash[]; next: { held: Held; left: number }[] }>()
+  // the notes still to come are called off (another chord, another item or scale); the ones ringing ring on
+  function cutRing(id: string) {
+    const r = ringChords.get(id)
+    if (!r) return
+    for (const n of r.next) if (n.left > 0) n.held.stop(0.03)
+    r.next = []; r.flashes = r.flashes.filter(f => f.age >= 0)
+    picks.delete(id)
+  }
+  function stepRing(dt: number) {
+    const r = ringChords.get(active)
+    if (!r) return
+    if (held() !== r.h || (r.h.scale ?? 0) !== r.scale) { cutRing(active); ringChords.delete(active); return }
+    for (const n of r.next) n.left -= dt
+    for (const f of r.flashes) f.age += dt
+    r.next = r.next.filter(n => n.left > 0); r.flashes = r.flashes.filter(f => f.age < RING_FLASH)
+    if (!r.next.length && !r.flashes.length) ringChords.delete(active)
+  }
+  // ---------- Nota única dragged on the Violão's necks ----------
+  // each player's last cell played with Atirar held, the one before it and for how long: the aim dragged into another
+  // cell plays it (not straight back into the last one: a hand trembling on the line between two would repeat them)
+  const dragCells = new Map<string, { cell: string; from: string; t: number }>()
+  const DRAG_BACK = 0.12
   // ---------- Tremolo de rasgueado (lib/pigchicken/balalaika.ts) ----------
   // each player's next strum (up: true) and the notes of its last one still ringing, which the next strum of the
   // tremolo damps (the same strings struck again)
@@ -1305,7 +1347,7 @@ export function createCombat() {
     const p = d.instrument ? Math.max(0, Math.min(1, (d.aimAssist ?? 0) / 100)) : 0
     if (!(p > 0)) return { angle, p: 0 }
     const sc = scaleOf(held(), d)
-    const q = (a: number, r: number, free = false) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), free, snap: chromaticOff(d), ...(sc instanceof SlideScale ? { slide: slideShapeOf(d) } : {}) })
+    const q = (a: number, r: number, free = false) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), chordType: d.chordType, free, snap: chromaticOff(d), ...(sc instanceof SlideScale ? { slide: slideShapeOf(d) } : {}) })
     const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach), reach === undefined && aimKind === 'none'))
     if (!cell) return { angle, p: 0 }
     const fan = scaleFans.get(active) ?? { x: from.x, y: from.y, r: 0 }
@@ -3038,7 +3080,10 @@ export function createCombat() {
     // slice of the bow's seconds and of its harmony per second
     const pz = pizzicato(d), pzRate = 1 / Math.max(0.02, arpGapBeats(d, runHeld) * music.secondsPerBeat())
     // Dedilhado: the chord's notes one after the other, this many seconds apart (0: strummed, all leaving at once)
-    const gap = d.instrument && d.pick > 0 && n > 1 && !sustained && !pz && !d.hitscan ? pickGap(d.pick, music.secondsPerBeat(), runHeld) : 0
+    // (on the Violão horizontal a held chord too: its notes come in one by one)
+    const ring = d.instrument && scaleOf(h, d).id === 'guitarRing'
+    if (ring) cutRing(active)
+    const gap = d.instrument && d.pick > 0 && n > 1 && (!sustained || ring) && !pz && !d.hitscan ? pickGap(d.pick, music.secondsPerBeat(), runHeld) : 0
     const delay = gap || d.strum
     // (several notes: each one flies when it sounds, `wait` after the one before; late: what starts a held one's sound)
     let wait = 0
@@ -3087,6 +3132,15 @@ export function createCombat() {
       }
     }
     if (strummed) strumRings.set(active, rung.slice())
+    const frets = ring ? tones(d).frets(notes) : null
+    if (frets) {
+      // (the cells still lit from the chord before go on fading)
+      const lit = ringChords.get(active)?.flashes ?? []
+      ringChords.set(active, {
+        h, scale: h.scale ?? 0, flashes: [...lit, ...frets.flatMap((cell, i) => (cell < 0 ? [] : [{ cell, age: -(at + i * wait) }]))],
+        next: sustained ? [] : rung.map((held, i) => ({ held, left: at + i * wait })).filter(n => n.left > 0),
+      })
+    }
     const lead: Bullet[] = [] // the melody's note in the air (the other pipes' fly beside it)
     const rang = ball >= 0 ? { held: rung, bullets: [] as Bullet[] } : null
     if (rang) ballsOf(active).set(ball, rang)
@@ -5315,7 +5369,7 @@ export function createCombat() {
       purses.delete(id)
       loadouts.delete(id); guards.delete(id); fences.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
       // (her spinning notes go with her)
-      hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); picks.delete(id); endSustain(id, true)
+      hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); cutRing(id); ringChords.delete(id); dragCells.delete(id); picks.delete(id); endSustain(id, true)
       for (const f of freed) if (f.owner === id && f.away === null) { letGo(f); f.away = 0 }
     },
     // the players in a portal this frame (by player; world px), for their souls flying free
@@ -5563,6 +5617,8 @@ export function createCombat() {
     get aimFree() { return aimKind === 'none' },
     // the held instrument's scale now (the primary one for anything else)
     get scale() { return scaleOf(held(), def()) },
+    // the Violão horizontal's cells whose note just sounded or is still to (a negative age)
+    get ringFlashes(): readonly RingFlash[] { return ringChords.get(active)?.flashes ?? [] },
     get aimVolume() { return noteVol(def()) },
     /** On an instrument whose voice is the Synth, how open its filter is in her stance now (0 to 1); null: another. */
     get synthOpen(): number | null { const d = def(); return d.instrument && d.voice === SYNTH_VOICE ? synthOpen(d) : null },
@@ -5575,7 +5631,7 @@ export function createCombat() {
       const h = held(), d = h && items[h.item]
       if (!h || !d?.instrument || !stance) return null
       const vara = scaleOf(h, d) instanceof SlideScale, sd = staged(d), toot = !!sustains.get(active)?.drone?.toot
-      return { item: d, stance, run: runHeld, mute: vara ? slideNow().mute : 0, valve: vara ? valveSemis(runHeld, crouchHeld, sd.valve1, sd.valve2) : 0, toot, dynamic: heldDyn(d, toot) }
+      return { item: d, stance, run: runHeld, mute: vara ? slideNow().mute : 0, valve: vara ? valveSemis(runHeld, crouchHeld, sd.valve1, sd.valve2) : 0, toot, dynamic: heldDyn(d, toot), ring: scaleOf(h, d).id === 'guitarRing' }
     },
     // the Vara in her wing: where the slide is (0 the 1st position … 1 the 7th; the Golpe throws it all the way out),
     // the plunger (0 open … 1 shut) and the valves held (semitones); null: no Vara
@@ -6342,6 +6398,7 @@ export function createCombat() {
       const canFire = body.state !== 'slide' || d.slideFire
       sustainSeen = false
       // (the Dedilhado's notes still to leave: on the frame's time, like their sound)
+      stepRing(frameDt)
       stepPicks(frameDt, muzzle)
       if (effects.length) { effects.forEach(e => { e.left -= dt }); effects = effects.filter(e => e.left > 0) }
       piuCool = Math.max(0, piuCool - dt)
@@ -6454,7 +6511,16 @@ export function createCombat() {
         else if (sustainOn(d)) stepSustain(h, d, input, muzzle, spreadDeg, ctx, dt)
         else if (reloadT > 0) { if (input.firePressed) reloadingDry() }
         else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (emptyReloads(d)) startReload(); else addText(origin.x, origin.y - 40, tr('vazio'), '#aaaaaa') } }
-        else if (d.fireMode === 'semi') { if (input.firePressed && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }
+        else if (d.fireMode === 'semi') {
+          // the Violão's necks in Nota única: with Atirar held, each cell the aim is dragged into plays too
+          const cell = d.instrument && d.arp === 'off' && scaleOf(h, d) instanceof GuitarScale ? tones(d).cell() : null, last = dragCells.get(active)
+          if (last) last.t += dt
+          const entered = !!last && cell !== null && input.fire && cell !== last.cell && !(cell === last.from && last.t < DRAG_BACK)
+          if ((input.firePressed || entered) && cooldown <= 0) {
+            shoot(muzzle, spreadDeg, 1, ctx)
+            if (cell !== null) dragCells.set(active, { cell, from: input.firePressed ? '' : last?.cell ?? '', t: 0 })
+          }
+        }
         // on release: aim with the button held, the shot leaves when it is let go
         else if (d.fireMode === 'release') { if (!input.fire && prevFire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }
         else if (d.fireMode === 'auto') { if (input.fire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }
@@ -6497,6 +6563,7 @@ export function createCombat() {
         }
       }
       prevFire = input.fire
+      if (!input.fire) dragCells.delete(active)
       fireHeldItem = input.fire ? h : null
       // (no charge going on: the glissando's floating notes that were left vanish)
       if (chargeT <= 0 && glissFloats.has(active)) dropFloats(active)

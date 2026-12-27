@@ -104,6 +104,7 @@
 | Pátio: Trombone de vara e Trombone baixo (escala Vara, parciais, posições, gatilho, glissando, surdina) | [trombone.md](docs/mechanics/patio/trombone.md) |
 | Pátio: Harpejji U12 e Notas cromáticas | [harpejji.md](docs/mechanics/patio/harpejji.md) |
 | Pátio: Violão (braço, afinações, tremolo, Slide bottleneck, Dedilhado) | [guitar.md](docs/mechanics/patio/guitar.md) |
+| Pátio: Violão horizontal (cordas em anéis, acorde por estado) e arrastar na Nota única | [guitar-ring.md](docs/mechanics/patio/guitar-ring.md) |
 | Pátio: intervalos, afastamento e delay das notas simultâneas; munição dos instrumentos salva antes | [chord-intervals.md](docs/mechanics/patio/chord-intervals.md) |
 | Pátio: Synth de mão (timbre por estado, Som Synth) | [hand-synth.md](docs/mechanics/patio/hand-synth.md) |
 | Pátio: Balalaika (bordão, rasgueado, tremolo) | [balalaika.md](docs/mechanics/patio/balalaika.md) |

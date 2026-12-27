@@ -106,7 +106,7 @@ Escala **Harpejji** (`harpejji`): o braço do modelo U12, com as notas reais (12
 
 ## Violão — 10/12, v2.27.0
 
-Escala **Violão** (`guitar`): um leque por corda de cada lado dela (Cordas, 4 a 8, padrão 6; a altura da mira escolhe a corda, a mais grave para baixo à direita e para cima à esquerda desde 19/12), e as casas pelo alcance (Trastes, padrão 12; a primeira é a corda solta). Com Notas cromáticas (padrão, 19/12) é um braço real, um semitom por casa nas notas da Afinação, com as notas da zona ressaltadas; sem, cada casa sobe um grau da escala da zona e de uma corda para a outra sobe o intervalo da Afinação, em graus da escala. Acordes na abertura de um violão pelas Notas simultâneas, Dedilhado no andamento da zona. Escala do Violão; regras em [guitar.md](guitar.md).
+Escala **Violão** (`guitar`): um leque por corda de cada lado dela (Cordas, 4 a 8, padrão 6; a altura da mira escolhe a corda, a mais grave para baixo à direita e para cima à esquerda desde 19/12), e as casas pelo alcance (Trastes, padrão 12; a primeira é a corda solta). Com Notas cromáticas (padrão, 19/12) é um braço real, um semitom por casa nas notas da Afinação, com as notas da zona ressaltadas; sem, cada casa sobe um grau da escala da zona e de uma corda para a outra sobe o intervalo da Afinação, em graus da escala. Acordes na abertura de um violão pelas Notas simultâneas, Dedilhado no andamento da zona. Escala do Violão; regras em [guitar.md](guitar.md). Desde 27/12 ela se chama **Violão vertical** e o Violão tem também a **Violão horizontal** (`guitarRing`): [guitar-ring.md](guitar-ring.md).
 
 ## Estrela — 20/11, v2.15.0
 

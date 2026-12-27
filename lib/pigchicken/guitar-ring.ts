@@ -1,0 +1,86 @@
+// The Violão horizontal (GuitarRingScale of lib/pigchicken/instrument-scales.ts): the same neck as the Violão's
+// (lib/pigchicken/guitar.ts), bent round her: each string is a ring, the lowest one the outermost and the highest the
+// nearest to her, and the frets go round clockwise from straight down (the nut), over her head, back to it. The aim's
+// reach picks the string and its direction the fret. What sounds is a chord on the fret aimed at (its root), of the
+// kind her stance asks for (ItemDef.chordType, "Acorde"): one note a crotchet, or all at once when she runs; each
+// cell flashes as its note sounds.
+// Pure maths: no sound, no drawing, no combat state. Angles are screen radians (π/2 = down).
+import { msg } from '../i18n'
+import { intervalSemis } from './chord-intervals'
+import type { Stance } from './stance-dynamics'
+
+const TAU = Math.PI * 2
+/** Where the nearest string starts (fraction of the scale's radius, like the aim's reach): nearer her still plays it. */
+export const RING_HOLE = 0.25
+/** The fret (0 the open string) a direction is on, with how far round it is (fractional, in frets). */
+export function ringFretPos(angle: number, frets: number): number {
+  const turn = (angle - Math.PI / 2) / TAU
+  return Math.min(frets - 1e-9, (turn - Math.floor(turn)) * frets)
+}
+/** The directions a fret covers (radians, a0 < a1, clockwise on the screen). */
+export const ringFretEdges = (fret: number, frets: number): [number, number] => [Math.PI / 2 + (fret * TAU) / frets, Math.PI / 2 + ((fret + 1) * TAU) / frets]
+/** Where a reach is across the strings, in strings from the lowest (0 at the edge … `strings` at the hole). */
+export function ringAcross(reach: number, strings: number): number {
+  const r = Number.isFinite(reach) ? Math.max(RING_HOLE, Math.min(1, reach)) : 1
+  return ((1 - r) / (1 - RING_HOLE)) * strings
+}
+export const ringString = (reach: number, strings: number) => Math.min(strings - 1, Math.floor(ringAcross(reach, strings)))
+/** The stretch of reach a string's ring covers. */
+export const ringStringEdges = (string: number, strings: number): [number, number] => {
+  const w = (1 - RING_HOLE) / strings
+  return [1 - (string + 1) * w, 1 - string * w]
+}
+
+/** A kind of chord: its name in the panels, what follows the root's letter (cifra) and its notes in semitones over the
+ * root, in the order they are played (null: the zone's key says them). */
+export type ChordType = { label: string; suffix: string; notes: readonly number[] | null }
+// (saved by number: a new one goes at the end)
+export const CHORD_TYPES: readonly ChordType[] = [
+  { label: msg('Uma nota'), suffix: '', notes: [0] },
+  { label: msg('Do tom'), suffix: '', notes: null },
+  { label: msg('Maior'), suffix: '', notes: [0, 4, 7, 12] },
+  { label: msg('Menor'), suffix: 'm', notes: [0, 3, 7, 12] },
+  { label: msg('Diminuto'), suffix: '°', notes: [0, 3, 6, 9] },
+  { label: msg('Aumentado'), suffix: '+', notes: [0, 4, 8, 12] },
+  { label: msg('Só a quinta'), suffix: '5', notes: [0, 7, 12] },
+  { label: 'Sus2', suffix: 'sus2', notes: [0, 2, 7, 12] },
+  { label: 'Sus4', suffix: 'sus4', notes: [0, 5, 7, 12] },
+  { label: '6/9', suffix: '6/9', notes: [0, 4, 7, 9, 14] },
+  { label: msg('Com sétima (7)'), suffix: '7', notes: [0, 4, 7, 10] },
+  { label: msg('Com sétima maior (7M)'), suffix: '7M', notes: [0, 4, 7, 11] },
+  { label: msg('Menor com sétima (m7)'), suffix: 'm7', notes: [0, 3, 7, 10] },
+  { label: msg('Meio-diminuto (ø)'), suffix: 'ø', notes: [0, 3, 6, 10] },
+  { label: msg('Com nona (add9)'), suffix: 'add9', notes: [0, 4, 7, 14] },
+]
+export const CHORD = { one: 0, key: 1, major: 2, minor: 3, dim: 4, aug: 5, fifth: 6, sus2: 7, sus4: 8, sixNine: 9, seven: 10, majorSeven: 11, minorSeven: 12, halfDim: 13, add9: 14 } as const
+export const chordTypeAt = (i: number | undefined): ChordType => CHORD_TYPES[Number.isFinite(i) ? Math.max(0, Math.min(CHORD_TYPES.length - 1, Math.round(i!))) : 0]
+/** How many notes a kind of chord has. */
+export const chordSize = (i: number | undefined) => chordTypeAt(i).notes?.length ?? 4
+/** A chord's notes in semitones over its root (`steps`: the key's seven-note scale from `tonic`, for the key's own). */
+export const chordNotesOf = (i: number | undefined, steps: readonly number[], tonic: number, root: number): number[] =>
+  [...(chordTypeAt(i).notes ?? [0, ...[2, 4, 7].map(k => intervalSemis(steps, tonic, root, k))])]
+/** What follows the root's letter in the chord's name (the key's own: by its third and its fifth). */
+export function chordSuffix(i: number | undefined, notes: readonly number[]): string {
+  const c = chordTypeAt(i)
+  if (c.notes) return c.suffix
+  return notes[2] === 6 ? '°' : notes[1] === 3 ? 'm' : ''
+}
+
+/** The stances that play the chord all at once (Correr held does it in any other). */
+export const RING_STRUMS: readonly Stance[] = ['run', 'crouchRun', 'slide']
+/** The angle between the notes of a chord played at once. */
+export const RING_FAN = 12
+/** How long a cell stays lit after its note sounds (s). */
+export const RING_FLASH = 0.45
+/** A note that sounded (or, with a negative age, is still to sound) on a cell of the ring. */
+export type RingFlash = { cell: number; age: number }
+/** The numbers of an instrument the ring does not use: the chord says how many notes, which and when. */
+export const RING_UNUSED: readonly string[] = ['pellets', 'int2', 'int3', 'int4', 'noteFan', 'strum', 'pick']
+/** An instrument as the ring plays it: as many notes as its chord has, a crotchet apart and each one right where she
+ * aims, or (`together`) all at once in a fan. */
+export function ringItem<T extends { chordType: number }>(d: T, together: boolean): T {
+  return {
+    ...d, pellets: chordSize(d.chordType), int2: 0, int3: 0, int4: 0, drone: false, strum: 0, pick: together ? 0 : 1, noteFan: together ? RING_FAN : 0,
+    spreadBase: 0, spreadShot: 0, spreadMax: 0, spreadMove: 0, spreadAir: 0,
+  }
+}
