@@ -74,7 +74,7 @@ import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type Sta
 import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
-import { BODY_PUSH, ballPush, carry, fieldMeets, fieldMeetsBox, fieldTargets, fieldPush, forceFieldOf, knockedAway, shove, type ForceField } from './bass-field'
+import { BODY_PUSH, ballPush, carry, fieldMeets, fieldMeetsBox, fieldTargets, STRIKES, fieldPush, forceFieldOf, knockedAway, shove, type ForceField } from './bass-field'
 import { acrossBend, pickGap, tuningNow } from './guitar'
 import { CHORD, ringBrush, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
@@ -903,7 +903,7 @@ export function createCombat() {
       ties: (_from: string) => true, across: (): number | null => null, glide: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
       drone: (): number | null => null, mouth: (): Mouth | null => null, toot: (_n: number): number | null => null,
-      pedal: () => false, frets: (_notes: readonly number[]): number[] | null => null,
+      high: () => false, pedal: () => false, frets: (_notes: readonly number[]): number[] | null => null,
     }
     return {
       scale: sc,
@@ -942,6 +942,8 @@ export function createCombat() {
       mouth: () => sc.mouthAt(music, q),
       toot: (n: number) => sc.tootAt(music, q, n),
       // the Vara's pedal under the aim (its big, slow note, twice the breath)
+      // the two highest strings of a neck, the ones a bass pops (Slap e pop; the others are slapped with the thumb)
+      high: () => sc instanceof GuitarScale && sc.touch(q).string >= sc.strings - 2,
       pedal: () => sc instanceof SlideScale && sc.pedalAt(music, q),
       // the Violão horizontal's cells that play some notes (null: another scale)
       frets: (notes: readonly number[]) => (sc instanceof GuitarRingScale ? sc.cellsOf(music, q, notes) : null),
@@ -3102,7 +3104,7 @@ export function createCombat() {
     // (a walking pattern of the arpeggiator plays one note of the chord at a time: one flies)
     const pellets = Math.max(1, Math.round(d.pellets)), n = d.instrument && arpWalks(d) && !sustained ? 1 : pellets
     // instruments: the sound waits for the next sixteenth (within the window), and a shot on the beat converts more
-    let notes: number[] = [], at = 0, bonus = 1
+    let notes: number[] = [], aimed: number[] = [], at = 0, bonus = 1
     // the violin's pizzicato: plucked notes at the arpeggio's speed (notes per second in the zone's tempo), each one a
     // slice of the bow's seconds and of its harmony per second
     const pz = pizzicato(d), pzRate = 1 / Math.max(0.02, arpGapBeats(d, runHeld) * music.secondsPerBeat())
@@ -3118,6 +3120,9 @@ export function createCombat() {
     const late: ((held: boolean) => void)[] = []
     // the Hangdrum's aim between its notes: the hit is a percussive slap (its voice), ringing the nearest note
     const voice: VoiceId = pz ? 'pizz' : d.instrument && tones(d).slap() ? 'hangSlap' : d.voice
+    // Slap e pop: the thumb on the low strings, a high one pulled; of a chord, its lowest note slapped and the others popped
+    const struck = d.slapPop > 0 && voice === 'ebass', popped = struck && tones(d).high()
+    const voiceOf = (m: number): VoiceId => !struck ? voice : popped || m > Math.min(...notes) ? 'ebassPop' : 'ebassSlap'
     // the Hangdrum scale's ball under the aim (none: another scale, or the gap between them), on any instrument: its
     // note may spin there (Giro na bola) and cut the one still ringing on it (Cada nota interrompe a anterior), as the
     // scale's numbers say (Escalas → Hangdrum)
@@ -3137,6 +3142,9 @@ export function createCombat() {
     }
     if (d.instrument) {
       notes = shotNotes(d, pellets, up)
+      aimed = notes
+      // (a note popped alone sounds an octave up)
+      if (popped && notes.length === 1 && !sustained) notes = [notes[0] + 12]
       if (brushed) notes.sort((a, b) => (a - b) * brushed)
       if (notes.length > 1 && !d.hitscan) wait = delay
       pipes = n === 1 && !pz && !sustained ? tones(d).voices(notes[0]) : []
@@ -3150,18 +3158,18 @@ export function createCombat() {
       const fade = sustained ? fadeNow(d, tied) : undefined
       if (sustained) notes.forEach((m, i) => {
         const v: Sustain['voices'][number] = { base: m, bend: tremBend + detuneNow() + tune, held: null }, vol = 0.75 * noteVol(d)
-        const hold = () => { v.held = heldNote(d, voice, v.base + v.bend, vibOf(d), vol, tied, fade) }
+        const hold = () => { v.held = heldNote(d, voiceOf(m), v.base + v.bend, vibOf(d), vol, tied, fade) }
         voices.push(v)
-        if (i > 0 && wait > 0) late[i] = held => { if (held) hold(); else out.note(voice, v.base + v.bend, 0, d.noteLen, vol, undefined, vibOf(d)) }
+        if (i > 0 && wait > 0) late[i] = held => { if (held) hold(); else out.note(voiceOf(m), v.base + v.bend, 0, d.noteLen, vol, undefined, vibOf(d)) }
         else hold()
       })
       else {
-        notes.forEach((m, i) => { const h = out.note(voice, m + tremBend + detuneNow() + tune, at + i * delay, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
+        notes.forEach((m, i) => { const h = out.note(voiceOf(m), m + tremBend + detuneNow() + tune, at + i * delay, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
         pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
       }
     }
     if (strummed) strumRings.set(active, rung.slice())
-    const frets = ring ? tones(d).frets(notes) : null
+    const frets = ring ? tones(d).frets(aimed) : null
     if (frets) {
       // (the cells still lit from the chord before go on fading)
       const lit = ringChords.get(active)?.flashes ?? []
@@ -3199,7 +3207,8 @@ export function createCombat() {
       if (d.instrument) {
         const m = notes[Math.min(notes.length - 1, turn)]
         // (a soul singing out of tune near her: the note itself goes off, not only its sound)
-        b.note = { midi: m + detuneNow(), color: tones(d).color(m), sym: NOTE_SYMBOLS[(m + i) % NOTE_SYMBOLS.length], wave: d.wave, phase: rand(0, Math.PI * 2), voice }
+        b.note = { midi: m + detuneNow(), color: tones(d).color(m), sym: NOTE_SYMBOLS[(m + i) % NOTE_SYMBOLS.length], wave: d.wave, phase: rand(0, Math.PI * 2), voice: voiceOf(m) }
+        b.range *= STRIKES[b.note.voice]?.range ?? 1
         b.ring = Math.ceil(d.ringNotes / share); b.ghost = true
         // Giro na bola: to the ball (or born on it), then round inside it
         if (spin > 0 && onHang && fan) {
@@ -4682,7 +4691,7 @@ export function createCombat() {
   // note still coming that is turned back or nearly stopped is cancelled (ANULOU) and flies on as one a weapon sent back
   function stepFields() {
     const carriers = bullets.filter(b => {
-      if (b.note && b.field === undefined) b.field = b.orbit || b.float ? null : forceFieldOf(items[b.item], b.note.midi)
+      if (b.note && b.field === undefined) b.field = b.orbit || b.float ? null : forceFieldOf(items[b.item], b.note.midi, b.note.voice)
       return !!b.field
     })
     for (const b of carriers) {
@@ -4715,7 +4724,7 @@ export function createCombat() {
         const force = fieldMeetsBox(b, { l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y }, field)
         if (force === null) continue
         field.done.add(t)
-        const m = t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }, p = shove(m.vx, m.vy, fieldPush(b, field, force * BODY_PUSH))
+        const m = t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }, p = shove(m.vx, m.vy, fieldPush(b, field, force * BODY_PUSH * (field.body ?? 1)))
         m.vx += p.x; m.vy += p.y
       }
     }

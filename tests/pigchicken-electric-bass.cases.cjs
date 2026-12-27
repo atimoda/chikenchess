@@ -38,7 +38,7 @@ test('five and six strings: a low B and a high C; only the tunings that differ o
 })
 
 test('every note of the neck has a recording at most a third or so away, and its files are there', () => {
-  for (let m = 28; m <= 55; m++) assert.ok(Math.abs(nylonPick(m, B.BASS_NOTES).note.midi - m) <= 5, `${m}`)
+  for (let m = 28; m <= 66; m++) assert.ok(Math.abs(nylonPick(m, B.BASS_NOTES).note.midi - m) <= 5, `${m}`)
   for (const n of B.BASS_NOTES) for (const ext of ['ogg', 'm4a']) assert.ok(fs.existsSync(`public/samples/${B.bassFile(n)}.${ext}`), `${n.midi}.${ext}`)
 })
 
@@ -136,4 +136,42 @@ test('an enemy near the way of the note is pushed along it, once, and quick note
   assert.ok(passing('ebass', {}, { fieldOn: 2 }).blast)
   assert.ok(!passing('ebass', { room: 'house' }).blast, 'behind a wall')
   assert.ok(!passing('ebass', { kind: 'button' }).blast)
+})
+
+test('Slap e pop: crouched, the thumb on the low strings and the high ones pulled an octave up', () => {
+  for (const st of ['crouch', 'crouchWalk', 'crouchRun']) assert.equal(bass.stances[st].set.find(e => e.key === 'slapPop')?.value, 1, st)
+  const shootAt = (state, angle, own = {}) => {
+    const c = createCombat(), heard = []
+    c.setMusicOut({ note(voice, midi) { heard.push([voice, midi]) }, hold: () => null, drum() {} })
+    c.setItems({ ...DEFAULT_ITEMS, ebass: { ...bass, ...own } }); c.give('ebass')
+    const go = fire => c.step(0.01, { ...body, state }, { x: 0, y: 0 }, { x: 0, y: 0 }, angle,
+      { fire, firePressed: fire, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
+    for (let i = 0; i < 5; i++) go(false)
+    heard.length = 0; go(true)
+    for (let i = 0; i < 60 && !c.bullets.length; i++) go(false)
+    return { b: c.bullets[0], heard, field: F.forceFieldOf(bass, c.bullets[0].note.midi, c.bullets[0].note.voice) }
+  }
+  // (the vertical neck: the lowest string at the bottom, the highest at the top)
+  const low = shootAt('crouch', 1.2), high = shootAt('crouch', -1.2), plain = shootAt('crouch', -1.2, { stances: DEFAULT_ITEMS.pistol.stances })
+  assert.equal(low.heard[0][0], 'ebassSlap'); assert.equal(high.heard[0][0], 'ebassPop')
+  assert.equal(plain.heard[0][0], 'ebass')
+  assert.equal(high.heard[0][1], plain.heard[0][1] + 12, 'an octave up')
+  assert.equal(shootAt('idle', 1.2).heard[0][0], 'ebass', 'standing: the fingers')
+  assert.ok(low.b.range < bass.range && high.b.range < bass.range)
+  const normal = F.forceFieldOf(bass, low.b.note.midi, 'ebass')
+  assert.ok(low.field.r > normal.r && low.field.push > normal.push && !low.field.up)
+  const up = F.fieldPush({ vx: 700, vy: 0 }, high.field, 1)
+  assert.ok(up.y < 0 && Math.abs(up.y) > up.x && up.x > 0, 'a pop throws up, a little forward')
+})
+
+test('a sheet saved before the Slap e pop takes it; one saved with it off stays so', () => {
+  const { loadItems } = loadTs('lib/pigchicken/items.ts'), previous = globalThis.window
+  const load = ebass => {
+    globalThis.window = { localStorage: { getItem: () => JSON.stringify({ _v: 99, ebass }), setItem() {} }, dispatchEvent() {} }
+    try { return loadItems().ebass.stances.crouch.set.find(e => e.key === 'slapPop')?.value } finally { globalThis.window = previous }
+  }
+  const stances = structuredClone(bass.stances)
+  for (const st of Object.keys(stances)) stances[st].set = stances[st].set.filter(e => e.key !== 'slapPop')
+  assert.equal(load({ stances }), 1)
+  assert.equal(load({ stances, slapPop: 0 }), undefined)
 })
