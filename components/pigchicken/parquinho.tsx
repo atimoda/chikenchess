@@ -140,7 +140,7 @@ import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { atPortal } from "@/lib/chicken/portal"
 import { DomeFronts } from "@/components/pigchicken/dome-art"
-import { closedDomeRects, pointOverlapsDomes } from "@/lib/pigchicken/dome"
+import { boxOverlapsDomes, closedDomeRects, pointOverlapsDomes } from "@/lib/pigchicken/dome"
 import { HouseDusk, HouseRoomArt, useHouseDuskFilter } from "@/components/pigchicken/house-dusk"
 import { GONG_X, STAGES as TEMPLE_STAGES, createTemple, type TempleIO } from "@/lib/pigchicken/temple"
 import { TEMPLE_IDLE, playNoteStageSound, playsTempleMusic, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
@@ -426,6 +426,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const directRef = useRef<HTMLDivElement>(null)
   const splitHudRef = useRef<HTMLCanvasElement>(null)
+  const aimRef = useRef<HTMLCanvasElement>(null)
   const splitRef = useRef({ views: splitViews, players: splitPlayers, change: onSplit })
   splitRef.current = { views: splitViews, players: splitPlayers, change: onSplit }
 
@@ -2850,7 +2851,17 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // and nothing magnifies or repeats the world after it (components/pigchicken/draw/gl/layer.ts)
       const lensOn = (scopeK.get("p1") ?? 0) > 0 || extraList.some(([id]) => (scopeK.get(id) ?? 0) > 0)
       direct.start(!splitDrawn && !secondaryCanvases.length && !lensOn && !ghosts?.armed().length)
-      const drawScene = (ctx: CanvasRenderingContext2D, camera: CameraPoint, pane: ViewRect, viewer: string | null) => {
+      // a closed dome's front (ParquinhoForeground) goes over the view's canvas: with one in view, the reticles and
+      // the interface go on a canvas of their own over it, still behind the characters
+      const aimCanvas = (canvas: HTMLCanvasElement | null | undefined, camera: CameraPoint, pane: ViewRect, viewer: string | null) => {
+        if (!canvas) return null
+        const v = paneView(pane, camera, viewW, st.height)
+        const on = boxOverlapsDomes(v.x, v.y, v.x + v.w, v.y + v.h, closedDomeRects(elementsRef.current, editingRef.current, id => (viewer ? houseRoomsStore.roomOf(viewer) === id : houseRoomsStore.open.has(id))))
+        const shown = on ? "" : "none"
+        if (canvas.style.display !== shown) { canvas.style.display = shown; if (!on) canvas.width = canvas.height = 1 }
+        return on ? paneCanvas(canvas, pane, dpr) : null
+      }
+      const drawScene = (ctx: CanvasRenderingContext2D, camera: CameraPoint, pane: ViewRect, viewer: string | null, aimCtx: CanvasRenderingContext2D | null) => {
         ctx.save()
         projectPane(ctx, camera, main, pane)
         const view = paneView(pane, camera, viewW, st.height)
@@ -2978,6 +2989,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           drawNoteShots(ctx, combat.noteShots, camX, lv)
           drawBeam(ctx, combat, camX, lv)
         }
+        if (aimCtx) { ctx.restore(); ctx = aimCtx; ctx.save(); projectPane(ctx, camera, main, pane) }
         if (seePrimary && !(mouseOverUi && frameAim.source === "mouse")) {
           const lens = scopeDef ? lensAt(scopeDef, scopeK.get("p1") ?? 0) : null
           if (lens) drawLens(ctx, rx, ry, { ...lens, r: lens.r / camera.zoom }, lensWorld, lensPaint)
@@ -3110,8 +3122,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         ctx.restore()
       }
       ctx.clearRect(0, 0, stageWidth(), stageHeight())
-      drawScene(ctx, main, splitDrawn ? firstPane! : fullPane, splitDrawn ? "p1" : null)
-      for (const view of secondaryCanvases) if (view.back) drawScene(view.back, view.camera, view.pane, view.viewer)
+      const mainPane = splitDrawn ? firstPane! : fullPane, mainViewer = splitDrawn ? "p1" : null
+      const aimCtx = aimCanvas(aimRef.current, main, mainPane, mainViewer)
+      drawScene(ctx, main, mainPane, mainViewer, aimCtx)
+      for (const view of secondaryCanvases) if (view.back) drawScene(view.back, view.camera, view.pane, view.viewer, aimCanvas(splitRef.current.views?.canvas(view.viewer, "aim"), view.camera, view.pane, view.viewer))
       direct.end()
       // with the Visão Matrix or a Paleta de cores over the scene, the interface goes on its own canvas above them
       // (components/pigchicken/matrix-vision.tsx, patio-palette.tsx)
@@ -3121,7 +3135,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         splitHudRef.current.style.display = splitHud ? "" : "none"
         splitHudRef.current.style.zIndex = filterUp ? "206" : ""
       }
-      const overlay = splitHud ?? direct.over ?? ctx
+      const overlay = splitHud ?? aimCtx ?? direct.over ?? ctx
       if (splitHud && zoneBanner > 0 && !musicHere) drawZoneBanner(splitHud, combat.music.zone, zoneBanner)
       // one inventory per local player: a small row to the left of each player's avatar (top right); on desktop and
       // tablet the first player's is the big bar at the bottom right instead
@@ -3437,6 +3451,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       <canvas ref={splitHudRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" style={{ display: "none" }} width={1} height={1} />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[195] h-full w-full" />
       <div ref={directRef} className="contents" />
+      <canvas ref={aimRef} data-patio-aim aria-hidden="true" className="pointer-events-none fixed z-[198]" style={{ display: "none" }} width={1} height={1} />
       {ghostSession && <GhostSessionOverlay request={ghostSession} vignette={ghostVignette} touch={showTouch} />}
       {/* the Quadros de lousa's ghosts, behind the players and the chicks */}
       <div ref={ghostHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />

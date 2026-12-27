@@ -18,6 +18,9 @@ const RECENT = [
         'O brilho do Buda e as bolhas do refrigerante não gastam mais desempenho enquanto ninguém está com eles.',
         'O clarão branco do zumbi que leva um golpe ficou muito mais leve de desenhar, com a mesma aparência. Brigas com vários zumbis devem travar menos, principalmente no celular.',
       ] },
+      { title: 'Pátio · Correções', items: [
+        'A frente do Domo geodésico não cobre mais a mira nem o inventário, também na tela dividida.',
+      ] },
     ],
   },
 ]
