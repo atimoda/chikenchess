@@ -23,9 +23,9 @@ O Violão tem duas escalas: **Violão vertical** (a de antes, a primeira) e **Vi
 | Parado | Uma nota | Chocando | Com sétima maior (7M) |
 | Andando | Uma nota | Pulando | Maior |
 | Correndo | Com sétima (7) | Voando | Menor com sétima (m7) |
-| Agachado | Diminuto | Planando | Com sétima maior (7M) |
-| Agachado andando | Menor com sétima (m7) | Slide | Menor |
-| Agachado correndo | Diminuto | | |
+| Agachado | Menor | Planando | Com sétima maior (7M) |
+| Agachado andando | Menor com sétima (m7) | Slide | Diminuto |
+| Agachado correndo | Menor | | |
 
 - **Casas:** o acorde fica todo na corda clicada, cada nota tantas casas adiante da base quantos semitons tem acima dela, no sentido do relógio. Passando da pestana, continua na mesma corda (a mesma letra). Se a corda não tem a letra (menos de 12 trastes), pisca a casa mais próxima que a toca.
 

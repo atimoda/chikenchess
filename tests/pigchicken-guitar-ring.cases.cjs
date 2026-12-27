@@ -106,7 +106,7 @@ test('running: the whole chord at once; each stance has its own', () => {
   const chord = (body, run) => { const h = playing({ chordType: DEFAULT_ITEMS.guitar.chordType }); h.step(true, body, run); return { notes: h.played.map(n => n.midi - 48), spread: h.played.at(-1).at > 0 } }
   assert.deepEqual(chord({ state: 'walk', vx: 100 }), { notes: [0], spread: false }, 'walking: a note alone, like standing')
   assert.equal(DEFAULT_ITEMS.guitar.chordType, R.CHORD.one)
-  assert.deepEqual(chord({ state: 'crouch' }), { notes: [0, 3, 6, 9], spread: true })
+  assert.deepEqual(chord({ state: 'crouch' }), { notes: [0, 3, 7], spread: true })
   assert.deepEqual(chord({ state: 'fly', grounded: false, vy: -100 }), { notes: [0, 3, 7, 10], spread: true })
   assert.deepEqual(chord({ state: 'fly', grounded: false, vy: -100 }, true), { notes: [0, 3, 7, 10], spread: false }, 'Correr held in the air')
 })
@@ -146,6 +146,10 @@ test('the reference: major 4 and 3 frets, minor 3 and 4, 7M 4-3-4, 7 4-3-3, m7 3
   const at = ring.cellsOf(music, q(0, 0), [40, 44, 47]), cells = ring.layout(music, q(0, 0)).cells
   assert.deepEqual(at.map(i => cells[i].midi % 12), [4, 8, 11])
   ring.shape = was
+})
+
+test('the diminished is the slide\'s; crouched, still or running, the minor', () => {
+  for (const id of ['guitar', 'ebass']) assert.deepEqual(['slide', 'crouch', 'crouchRun'].map(st => DEFAULT_ITEMS[id].stances[st].set.find(e => e.key === 'chordType').value), [R.CHORD.dim, R.CHORD.minor, R.CHORD.minor], id)
 })
 
 test('running, the notes fly as far apart as their frets', () => {
@@ -200,7 +204,7 @@ test('the arpeggiator: Repetir repeats the aim\'s note alone, a pattern walks on
   const walked = (arp, body, run) => { const h = playing({ arp, arpBeat: 4, chordType: R.CHORD.one }); for (let k = 0; k < 160; k++) h.step(true, body, run); return h.played.map(n => n.midi - 48) }
   for (const arp of ['up', 'down', 'updown', 'random', 'phrase']) {
     for (const body of [{}, { state: 'walk', vx: 100 }]) assert.deepEqual([...new Set(walked(arp, body))], [0], `${arp}: standing or walking, one note`)
-    assert.deepEqual([...new Set(walked(arp, { state: 'crouch' }))].sort((a, b) => a - b), [0, 3, 6, 9], `${arp} crouched: the diminished`)
+    assert.deepEqual([...new Set(walked(arp, { state: 'crouch' }))].sort((a, b) => a - b), [0, 3, 7], `${arp} crouched: the minor`)
     assert.deepEqual([...new Set(walked(arp, { state: 'run', vx: 300 }, true))].sort((a, b) => a - b), [0, 4, 7, 10], `${arp} running: the seventh`)
   }
   const up = playing({ arp: 'up', arpBeat: 4 })
