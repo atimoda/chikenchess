@@ -3187,7 +3187,7 @@
     "strum": 0.05,
     "pick": 0,
     "tuning": 0,
-    "chordType": 2,
+    "chordType": 0,
     "tremolo": 0.45,
     "vibratoDepth": 0,
     "vibratoRate": 5.5,

@@ -830,8 +830,8 @@ const TRUMPET: ItemDef = {
 // one after the other a sixteenth apart (the Dedilhado; a thirty-second with Correr held), sliding four at once
 // The intervals: crouched still a tenth (open and sweet, the fingerstyle one), walking a sixth (two voices moving
 // together), running a fifth (the power chord); brooding the open triad, root, fifth and tenth
-// chordType: the chord each stance plays on the Violão horizontal (lib/pigchicken/guitar-ring.ts), standing the major
-// one: walking minor and running the seventh; crouched the tense ones; in the air the open ones
+// chordType: the chord each stance plays on the Violão horizontal (lib/pigchicken/guitar-ring.ts), only the triads,
+// the sevenths and the diminished; standing and walking, a note alone
 const GUITAR_AIR = { pellets: 4, noteFan: 12, pick: 0.25 }
 const GUITAR: ItemDef = {
   ...PUMP, ...MUSIC_MELEE, id: 'guitar', name: msg("Violão"), family: msg("Cordas"), reticle: 'cone',
@@ -841,13 +841,13 @@ const GUITAR: ItemDef = {
   instrument: true, voice: 'guitar', pitchSet: 'scale', octave: -1, span: 2, arp: 'off', noteLen: 0.5, wave: 3, strum: 0.05, noteFan: 18, tremolo: 0.45, volMin: 1, volMax: 1,
   // (Nota única: a plucked note a press, ringing by itself like the arpeggiator's. With the Nota sustentada no clique on,
   // it rings while Atirar is held: across the string a tremolo of up to a semitone, another fret on the string tied)
-  sustain: false, legato: true, slideMax: 1, chordType: CHORD.major,
+  sustain: false, legato: true, slideMax: 1, chordType: CHORD.one,
   stances: defaultStances({
-    walk: { chordType: CHORD.minor }, run: { chordType: CHORD.seven },
-    brood: { pellets: 3, int2: 4, int3: 9, chordType: CHORD.add9 },
-    crouch: { pellets: 2, int2: 9, chordType: CHORD.dim }, crouchWalk: { pellets: 2, int2: 5, chordType: CHORD.minorSeven }, crouchRun: { pellets: 2, int2: 4, chordType: CHORD.halfDim },
-    glide: { ...GUITAR_AIR, chordType: CHORD.majorSeven }, jump: { ...GUITAR_AIR, chordType: CHORD.sus4 }, fly: { ...GUITAR_AIR, chordType: CHORD.sixNine },
-    slide: { pellets: 4, noteFan: 12, strum: 0, chordType: CHORD.fifth },
+    run: { chordType: CHORD.seven },
+    brood: { pellets: 3, int2: 4, int3: 9, chordType: CHORD.majorSeven },
+    crouch: { pellets: 2, int2: 9, chordType: CHORD.dim }, crouchWalk: { pellets: 2, int2: 5, chordType: CHORD.minorSeven }, crouchRun: { pellets: 2, int2: 4, chordType: CHORD.dim },
+    glide: { ...GUITAR_AIR, chordType: CHORD.majorSeven }, jump: { ...GUITAR_AIR, chordType: CHORD.major }, fly: { ...GUITAR_AIR, chordType: CHORD.minorSeven },
+    slide: { pellets: 4, noteFan: 12, strum: 0, chordType: CHORD.minor },
   }),
   handOn: true, handX: 45, handY: 0, backOn: true, backX: -10, backY: 0,
   scales: ['guitar', 'guitarRing'], rebateChain: chain(['voices', 'triad'], ['arpeggio', 'up', 0.15]),
@@ -866,10 +866,10 @@ const EBASS: ItemDef = {
   muzzleX: 98, length: 98, voice: 'ebass', octave: -2, noteLen: 0.7, wave: 2, noteFan: 14, strum: 0.05, tremolo: 0,
   fieldSize: 40, fieldPush: 900,
   stances: defaultStances({
-    walk: { chordType: CHORD.minor }, run: { chordType: CHORD.seven }, brood: { chordType: CHORD.add9 },
-    crouch: { chordType: CHORD.dim }, crouchWalk: { chordType: CHORD.minorSeven }, crouchRun: { chordType: CHORD.halfDim },
-    glide: { ...WIDE_SWAY, chordType: CHORD.majorSeven }, jump: { ...EBASS_OCTAVES, chordType: CHORD.sus4 }, fly: { ...EBASS_OCTAVES, chordType: CHORD.sixNine },
-    slide: { chordType: CHORD.fifth },
+    run: { chordType: CHORD.seven }, brood: { chordType: CHORD.majorSeven },
+    crouch: { chordType: CHORD.dim }, crouchWalk: { chordType: CHORD.minorSeven }, crouchRun: { chordType: CHORD.dim },
+    glide: { ...WIDE_SWAY, chordType: CHORD.majorSeven }, jump: { ...EBASS_OCTAVES, chordType: CHORD.major }, fly: { ...EBASS_OCTAVES, chordType: CHORD.minorSeven },
+    slide: { chordType: CHORD.minor },
   }),
   scales: ['bass', 'bassRing'], rebateChain: chain(['octave', 'fixed', -1]),
 }
@@ -1790,6 +1790,23 @@ function applySavedItem(out: Record<ItemId, ItemDef>, id: ItemId, s: any, v: num
       if (own && !rule.set.some(e => e.key === 'chordType')) rule.set = withStanceSet(rule.set, 'chordType', own.value)
     }
   }
+  // saved with the chords the stances first had (27/12), none of them changed: they take today's
+  if (id === 'guitar' || id === 'ebass') {
+    const chordOf = (d: ItemDef, st: Stance) => d.stances[st].set.find(e => e.key === 'chordType')?.value
+    if (out[id].chordType === CHORD.major && STANCES.every(st => chordOf(out[id], st) === FIRST_CHORDS[st])) {
+      out[id].chordType = CODE_ITEMS[id].chordType
+      for (const st of STANCES) {
+        const now = chordOf(CODE_ITEMS[id], st), rule = out[id].stances[st]
+        rule.set = now === undefined ? rule.set.filter(e => e.key !== 'chordType') : withStanceSet(rule.set, 'chordType', now)
+      }
+    }
+  }
+}
+
+// the Acorde of each stance on the Violão horizontal when it came out (standing, the item's: the major)
+const FIRST_CHORDS: Partial<Record<Stance, number>> = {
+  walk: CHORD.minor, run: CHORD.seven, brood: CHORD.add9, crouch: CHORD.dim, crouchWalk: CHORD.minorSeven, crouchRun: CHORD.halfDim,
+  glide: CHORD.majorSeven, jump: CHORD.sus4, fly: CHORD.sixNine, slide: CHORD.fifth,
 }
 
 // Giro da mira the instruments had before v8 (now 0 = instant)
