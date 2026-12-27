@@ -30,6 +30,7 @@ O Violão tem duas escalas: **Violão vertical** (a de antes, a primeira) e **Vi
 - Outras opções: Uma nota, Do tom (a tríade que a tonalidade da zona tem ali), Aumentado, Sus2.
 - O acorde é decidido no aperto. Com Notas cromáticas desligadas, cada nota vai para a mais próxima da escala da zona. Nota que passaria do topo do braço desce oitavas.
 - **Tempo:** uma nota por **semínima** da música da zona, da base para cima; a primeira segue o No ritmo. **Correndo** (Correr segurado em qualquer estado, ou Correndo, Agachado correndo e Slide), todas juntas.
+- **Batida (correndo):** o acorde de um arraste em Nota única soa como a mão que passa pelas cordas, uma nota a cada 22 ms (`RING_BRUSH`, `ringBrush`). Para dentro (em direção ao boneco) ou no sentido do relógio pela mesma corda, da grave para a aguda; para fora ou ao contrário, da aguda para a grave. Se mudar de corda e de casa, vale a corda. O aperto, sem arraste, continua com todas exatamente juntas.
 - **Voo:** no arpejo cada nota sai quando soa, reta para onde ela mira naquele instante; juntas, abrem em leque de 12° entre uma e outra. O acorde inteiro gasta uma nota do pente.
 - **Cancelamento:** tocar outro acorde, trocar de item ou de escala cancela as notas que faltavam; as que já soam continuam. Soltar Atirar não cancela.
 - **Arpejador:** Repetir toca o acorde todo junto a cada passo; Subindo, Descendo etc. andam pelas notas do acorde na Velocidade do arpejo.
@@ -51,5 +52,4 @@ Não conferido aqui: o som e a sensação em aparelho físico.
 
 ## Ideias futuras
 
-- Batida para baixo e para cima ao correr, conforme o sentido do arraste.
 - As casas do acorde também piscando na escala vertical.

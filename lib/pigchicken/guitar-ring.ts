@@ -70,6 +70,18 @@ export function chordSuffix(i: number | undefined, notes: readonly number[]): st
 export const RING_STRUMS: readonly Stance[] = ['run', 'crouchRun', 'slide']
 /** The angle between the notes of a chord played at once. */
 export const RING_FAN = 12
+/** Running, a chord the aim was dragged into is brushed across the strings: the seconds between one note and the next. */
+export const RING_BRUSH = 0.022
+/** Which way a drag from one cell to another (`o<string>:<fret>`) brushes them: 1 low to high (toward her, or clockwise
+ * along a string), -1 high to low (away from her, or the other way round), 0 neither. */
+export function ringBrush(from: string, to: string, frets: number): -1 | 0 | 1 {
+  const a = /^o(\d+):(\d+)$/.exec(from), b = /^o(\d+):(\d+)$/.exec(to)
+  if (!a || !b) return 0
+  const strings = Math.sign(+b[1] - +a[1])
+  if (strings) return strings as -1 | 1
+  const round = (((+b[2] - +a[2]) % frets) + frets) % frets
+  return round === 0 ? 0 : round <= frets / 2 ? 1 : -1
+}
 /** How long a cell stays lit after its note sounds (s). */
 export const RING_FLASH = 0.45
 /** A note that sounded (or, with a negative age, is still to sound) on a cell of the ring. */

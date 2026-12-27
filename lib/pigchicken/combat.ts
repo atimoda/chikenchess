@@ -11,7 +11,7 @@ import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zone
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
 import { birdPerchParams, perchEnd, perchSeekIn, perchSit, perchStart, perchStep, type PerchState, type PerchWorld } from './bird-perch'
 import { MISS_LOCK, skillDetune, skillLevel, skillMisses, skilledDef } from './instrument-skill'
-import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
+import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, isWind, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
 import { SOUL_FLIGHT, createSoulBrain, soulErrandStep, soulFollowStep, spreadSouls, type SoulAir, type SoulBrain, type SoulFollowParams } from './soul-follow'
 import { newSoulRoam, roamLift, soulFleeStep, soulRoamStep, type SoulRoam } from './soul-roam'
 import { POOP, newPoop, poopFall, poopHits, poopKnock, poopUnder, poopWait, type Poop } from './poop'
@@ -73,7 +73,7 @@ import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, s
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
 import { acrossBend, pickGap, tuningNow } from './guitar'
-import { RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
+import { ringBrush, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
 import { WIND_GRIP, blow as blowAlong, type SpinPull, type Wind } from './weather'
@@ -2435,9 +2435,9 @@ export function createCombat() {
   // the push of the player being stepped now (step's onRecoil): the notes that leave outside shoot() use it too
   let recoilOut: ((vx: number, vy: number) => void) | null = null
   // Recuo no ar: a shot pushes her back, opposite the way it leaves (only in the air: the engine ignores it on the
-  // floor or a wall); `k` scales it (the violin's beam pushes per second)
+  // floor or a wall); `k` scales it. Of the instruments, only the wind ones push
   function pushBack(d: ItemDef, way: number, k = 1) {
-    if (d.recoilPush > 0) recoilOut?.(-Math.cos(way) * d.recoilPush * k, -Math.sin(way) * d.recoilPush * k)
+    if (d.recoilPush > 0 && (!d.instrument || isWind(d.id))) recoilOut?.(-Math.cos(way) * d.recoilPush * k, -Math.sin(way) * d.recoilPush * k)
   }
   // souls on their way to a Gaiola (the world's: each one knows whose it is and which cage keeps its place)
   const abductions: Abduction[] = []
@@ -3068,7 +3068,8 @@ export function createCombat() {
   // roll: a strum of the Tremolo de rasgueado after the press's (not pulled to the grid: the tremolo keeps its own
   // pace; it damps the last strum's notes)
   // tied: the sustained note comes in legato (Ligadura), with no attack
-  function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false, roll = false, tied = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
+  // brush: the way a drag brushes a chord of the Violão horizontal that sounds all at once (1 low to high, -1 high to low)
+  function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false, roll = false, tied = false, brush: -1 | 0 | 1 = 0): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
     const h = held()!, d = staged(items[h.item])
     if (!d.instrument) gunShots++
     const mx = muzzle.x, my = muzzle.y
@@ -3084,7 +3085,8 @@ export function createCombat() {
     const ring = d.instrument && scaleOf(h, d).id === 'guitarRing'
     if (ring) cutRing(active)
     const gap = d.instrument && d.pick > 0 && n > 1 && (!sustained || ring) && !pz && !d.hitscan ? pickGap(d.pick, music.secondsPerBeat(), runHeld) : 0
-    const delay = gap || d.strum
+    const brushed = ring && !sustained && !d.pick ? brush : 0
+    const delay = gap || (brushed ? RING_BRUSH : d.strum)
     // (several notes: each one flies when it sounds, `wait` after the one before; late: what starts a held one's sound)
     let wait = 0
     const late: ((held: boolean) => void)[] = []
@@ -3109,6 +3111,7 @@ export function createCombat() {
     }
     if (d.instrument) {
       notes = shotNotes(d, pellets, up)
+      if (brushed) notes.sort((a, b) => (a - b) * brushed)
       if (notes.length > 1 && !d.hitscan) wait = delay
       pipes = n === 1 && !pz && !sustained ? tones(d).voices(notes[0]) : []
       const g = music.toGrid()
@@ -6513,11 +6516,11 @@ export function createCombat() {
         else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (emptyReloads(d)) startReload(); else addText(origin.x, origin.y - 40, tr('vazio'), '#aaaaaa') } }
         else if (d.fireMode === 'semi') {
           // the Violão's necks in Nota única: with Atirar held, each cell the aim is dragged into plays too
-          const cell = d.instrument && d.arp === 'off' && scaleOf(h, d) instanceof GuitarScale ? tones(d).cell() : null, last = dragCells.get(active)
+          const neck = scaleOf(h, d), cell = d.instrument && d.arp === 'off' && neck instanceof GuitarScale ? tones(d).cell() : null, last = dragCells.get(active)
           if (last) last.t += dt
           const entered = !!last && cell !== null && input.fire && cell !== last.cell && !(cell === last.from && last.t < DRAG_BACK)
           if ((input.firePressed || entered) && cooldown <= 0) {
-            shoot(muzzle, spreadDeg, 1, ctx)
+            shoot(muzzle, spreadDeg, 1, ctx, undefined, false, false, false, !input.firePressed && last && cell && neck instanceof GuitarScale ? ringBrush(last.cell, cell, neck.frets) : 0)
             if (cell !== null) dragCells.set(active, { cell, from: input.firePressed ? '' : last?.cell ?? '', t: 0 })
           }
         }

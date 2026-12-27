@@ -109,6 +109,30 @@ test('running: the whole chord at once; each stance has its own', () => {
   assert.deepEqual(chord({ state: 'fly', grounded: false, vy: -100 }, true), { notes: [0, 4, 7, 9, 14], spread: false }, 'Correr held in the air')
 })
 
+test('running, a drag brushes the chord: toward her or clockwise low to high, the other way high to low', () => {
+  assert.deepEqual([['o0:3', 'o1:3'], ['o4:3', 'o2:9'], ['o1:3', 'o1:5'], ['o1:5', 'o1:3'], ['o1:11', 'o1:0'], ['o1:0', 'o1:11'], ['s1:2', 'o1:3'], ['o1:3', 'o1:3']].map(([a, b]) => R.ringBrush(a, b, 12)), [1, -1, 1, -1, 1, -1, 0, 0])
+  const run = [{ state: 'run', vx: 300 }, true]
+  const drag = (from, to) => {
+    const g = playing()
+    g.aimAt(from); g.step(true, ...run); for (let k = 0; k < 10; k++) g.step(true, ...run)
+    assert.ok(g.played.every(n => n.at === 0), 'the press: all at once')
+    const was = g.played.length
+    g.aimAt(to); g.step(true, ...run)
+    const notes = g.played.slice(was)
+    assert.equal(notes.length, 4)
+    notes.forEach((n, i) => near(n.at, i * R.RING_BRUSH))
+    assert.equal(g.c.ringFlashes.filter(f => f.age < 0).length, 3, 'each cell with its note')
+    return notes.map(n => n.midi)
+  }
+  const up = drag(aim(0, 3), aim(1, 3)), down = drag(aim(2, 3), aim(1, 3))
+  assert.deepEqual(up, [48, 52, 55, 58])
+  assert.deepEqual(down, [58, 55, 52, 48])
+  // standing, a drag is still a note a crotchet
+  const g = playing(); g.step(true); for (let k = 0; k < 10; k++) g.step(true)
+  g.aimAt(aim(0, 3)); g.step(true)
+  near(g.played.at(-1).at, 3 * g.c.music.secondsPerBeat())
+})
+
 test('another chord, or another scale, calls off the notes still to come', () => {
   const g = playing()
   g.step(true); for (let k = 0; k < 5; k++) g.step(false)
