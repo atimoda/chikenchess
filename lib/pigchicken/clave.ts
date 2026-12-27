@@ -120,6 +120,8 @@ export function claveBrush(from: string, to: string): -1 | 0 | 1 {
 // ---------- the registers ----------
 /** Its three registers, an octave apart (Olhar pra cima goes to the next one): the lowest key C2, C3 or C4. */
 export const CLAVE_REGISTERS = [0, 1, -1] as const
+/** How long a register's name shows once chosen (s). */
+export const REGISTER_SAID = 0.9
 export const REGISTER_NAMES: Record<number, string> = { [-1]: msg('Registro grave'), 0: msg('Registro médio'), 1: msg('Registro agudo') }
 /** The register after this one. */
 export const nextRegister = (r: number) => CLAVE_REGISTERS[(CLAVE_REGISTERS.indexOf(r as 0) + 1) % CLAVE_REGISTERS.length]

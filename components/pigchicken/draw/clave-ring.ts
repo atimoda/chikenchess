@@ -1,7 +1,7 @@
 // The Clavemusicum's keyboard (lib/pigchicken/clave.ts) on the Escalas layer and in the Escalas panel's preview: the
 // original's keys bent round her. The white keys are ivory, whole near her and narrow farther out; the black ones stand
 // between them in tiers, each tier its own shade of wood, the ebony one the nearest to her. The keys of the zone's
-// scale have a thin golden edge, like the Estrela's. On top: the key aimed at with the chord's name, the chord's other
+// scale have a golden edge inside their own outline. On top: the key aimed at with the chord's name, the chord's other
 // keys tinted, and each key flashing as its note sounds.
 // What stands still is painted once into an image and only drawn again when something in it changes; each frame draws
 // that image and the few keys lit.
@@ -51,7 +51,8 @@ function still(c: CanvasRenderingContext2D, keys: ClaveKey[], marks: boolean, di
   for (const s of CLAVE_SHAPES) {
     const k = keys[s.k], at = spot(s, x, y, r)
     c.globalAlpha = dim && !k.inScale ? 0.35 : 1
-    if (marks && k.inScale) { trace(c, s, x, y, r); c.lineWidth = Math.max(1, r * 0.006); c.strokeStyle = `rgba(232,186,92,${0.55 + 0.4 * lines})`; c.stroke() }
+    // (inside its outline: two neighbours of the scale each have their own, and one outside it has none)
+    if (marks && k.inScale) { c.save(); trace(c, s, x, y, r); c.clip(); c.lineWidth = Math.max(3, r * 0.032); c.strokeStyle = `rgba(222,164,52,${0.6 + 0.4 * lines})`; c.stroke(); c.restore() }
     if (at.size >= 5) { c.fillStyle = s.white ? INK : IVORY; c.font = `600 ${at.size.toFixed(1)}px ${FONT}`; c.fillText(k.name, at.x, at.y) }
   }
   c.globalAlpha = 1
@@ -64,6 +65,7 @@ export type ClaveLook = {
   lit: number[] // the keys of the chord under the aim, the one aimed at first
   name: string // the chord's name
   flashes: readonly RingFlash[]
+  said?: { text: string; left: number } | null // the register just chosen, over the keys above her
   marks: boolean // Notas da escala ressaltadas
   dim: boolean // Notas cromáticas off: the keys outside the zone's scale step back
 }
@@ -114,13 +116,14 @@ export function drawClave(ctx: CanvasRenderingContext2D, keys: ClaveKey[], look:
     trace(ctx, s, cx, cy, r)
     ctx.fillStyle = "#fff3c4"; ctx.fill()
   }
-  const root = CLAVE_SHAPES[look.lit[0]]
-  if (root) {
-    const at = spot(root, cx, cy, r), size = Math.max(11, Math.min(20, r * 0.06))
-    ctx.globalAlpha = Math.min(1, alphaOn)
+  const outlined = (text: string, x: number, y: number, size: number, a: number) => {
+    ctx.globalAlpha = Math.min(1, a)
     ctx.font = `700 ${size.toFixed(1)}px ${FONT}`
     ctx.lineWidth = Math.max(2.5, size * 0.24); ctx.strokeStyle = "rgba(30,12,6,0.9)"; ctx.fillStyle = "#ffffff"
-    ctx.strokeText(look.name, at.x, at.y); ctx.fillText(look.name, at.x, at.y)
+    ctx.strokeText(text, x, y); ctx.fillText(text, x, y)
   }
+  const root = CLAVE_SHAPES[look.lit[0]], size = Math.max(11, Math.min(20, r * 0.06))
+  if (root) { const at = spot(root, cx, cy, r); outlined(look.name, at.x, at.y, size, alphaOn) }
+  if (look.said) outlined(look.said.text, cx, cy - r * 0.62, size * 1.2, alphaOn * look.said.left * 3)
   ctx.restore()
 }

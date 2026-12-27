@@ -80,7 +80,7 @@ import { CHORD, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } 
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
 import { WIND_GRIP, blow as blowAlong, type SpinPull, type Wind } from './weather'
-import { REGISTER_NAMES, nextRegister } from './clave'
+import { REGISTER_NAMES, REGISTER_SAID, nextRegister } from './clave'
 import { aimUp, chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type PitchSet } from './music'
 import type { Drum, Held, Vibrato, VoiceId } from './synth'
 import { AIR_VOICES } from './wind-air'
@@ -100,7 +100,7 @@ type StarPlay = { hands: StarHand[]; run: StarRun; struck: Map<number, number>; 
 const newStarPlay = (): StarPlay => ({ hands: [newStarHand(), newStarHand()], run: newStarRun(), struck: new Map(), dyn: 'mp', fireWas: false, t: 0 })
 // who sits where: the instrument she plays there and, at the Clavemusicum, the register Olhar pra cima left it in (`up`:
 // held last frame; lib/pigchicken/clave.ts)
-type Seated = { seat: Seat; owned: Owned; register: number; up: boolean }
+type Seated = { seat: Seat; owned: Owned; register: number; saidT: number; up: boolean }
 // a note's symbol in the air (the Clavemusicum's notes are between the numbers)
 const noteSym = (n: number) => { const i = Math.round(n) % NOTE_SYMBOLS.length; return NOTE_SYMBOLS[i < 0 ? i + NOTE_SYMBOLS.length : i] }
 type HarpState = { hands: StringHand[]; notes: Map<number, StringNote>; plucked: Map<number, number>; late: { index: number; r: number; due: number; bonus: number }[]; t: number; star: StarPlay }
@@ -2868,7 +2868,7 @@ export function createCombat() {
     stopBeam(); peck = null; peckPrep = 0; swing = null; heavyItem = null; heavyT = 0
     reloadT = 0; burstLeft = 0; chargeT = 0; pumpT = 0; throwT = 0; throwItem = null
     const item = FIXED_INSTRUMENTS[seat.kind].item
-    seated = { seat, owned: { item, ammo: items[item].mag, durability: items[item].durability }, register: 0, up: false }
+    seated = { seat, owned: { item, ammo: items[item].mag, durability: items[item].durability }, register: 0, saidT: 0, up: false }
     seat.by = active
     harp = newHarp()
     kit = newKit()
@@ -5806,6 +5806,8 @@ export function createCombat() {
     get stopTime() { return stopLeft > 0 ? STOP_TIME : 1 },
     // the fixed instrument the current player sits at (null: none), the free one they are next to, and getting up
     get seated() { return seated?.seat ?? null },
+    /** The Clavemusicum's register just chosen, while its name shows over the keys (left: seconds to go). */
+    get registerSaid(): { name: string; left: number } | null { return seated && seated.saidT > 0 ? { name: REGISTER_NAMES[seated.register], left: seated.saidT } : null },
     get seatNear() { return seatNear.get(active) ?? null },
     standUp,
     addSeat(id: string, kind: FixedKind, x: number, y: number, face: 1 | -1): Seat { const s: Seat = { id, kind, x, y, face, by: null }; seats.push(s); return s },
@@ -6279,10 +6281,9 @@ export function createCombat() {
         // the Clavemusicum: Olhar pra cima goes to its next register
         if (seated && seatScale === 'clave') {
           if (moves.up && !seated.up) {
-            seated.register = nextRegister(seated.register)
-            texts.push({ x: origin.x, y: origin.y - 40, text: tr(REGISTER_NAMES[seated.register]), life: 0.9, color: '#f1ead8', size: 14 })
+            seated.register = nextRegister(seated.register); seated.saidT = REGISTER_SAID
           }
-          seated.up = !!moves.up
+          seated.up = !!moves.up; seated.saidT = Math.max(0, seated.saidT - frameDt)
         }
         // (the Vara's slide follows the aim, held or not)
         if (hs && items[hs.item].instrument) stepSlideOf(staged(items[hs.item]), frameDt)
