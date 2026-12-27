@@ -833,7 +833,8 @@ const TRUMPET: ItemDef = {
 // The intervals: crouched still a tenth (open and sweet, the fingerstyle one), walking a sixth (two voices moving
 // together), running a fifth (the power chord); brooding the open triad, root, fifth and tenth
 // chordType: the chord each stance plays on the Violão horizontal (lib/pigchicken/guitar-ring.ts), only the triads,
-// the sevenths and the diminished; standing and walking, a note alone
+// the sevenths and the diminished; standing and walking, a note alone; crouched the
+// plain minor, and the diminished for the slide, the hardest move
 const GUITAR_AIR = { pellets: 4, noteFan: 12, pick: 0.25 }
 const GUITAR: ItemDef = {
   ...PUMP, ...MUSIC_MELEE, id: 'guitar', name: msg("Violão"), family: msg("Cordas"), reticle: 'cone',
@@ -847,9 +848,9 @@ const GUITAR: ItemDef = {
   stances: defaultStances({
     run: { chordType: CHORD.seven },
     brood: { pellets: 3, int2: 4, int3: 9, chordType: CHORD.majorSeven },
-    crouch: { pellets: 2, int2: 9, chordType: CHORD.dim }, crouchWalk: { pellets: 2, int2: 5, chordType: CHORD.minorSeven }, crouchRun: { pellets: 2, int2: 4, chordType: CHORD.dim },
+    crouch: { pellets: 2, int2: 9, chordType: CHORD.minor }, crouchWalk: { pellets: 2, int2: 5, chordType: CHORD.minorSeven }, crouchRun: { pellets: 2, int2: 4, chordType: CHORD.minor },
     glide: { ...GUITAR_AIR, chordType: CHORD.majorSeven }, jump: { ...GUITAR_AIR, chordType: CHORD.major }, fly: { ...GUITAR_AIR, chordType: CHORD.minorSeven },
-    slide: { pellets: 4, noteFan: 12, strum: 0, chordType: CHORD.minor },
+    slide: { pellets: 4, noteFan: 12, strum: 0, chordType: CHORD.dim },
   }),
   handOn: true, handX: 45, handY: 0, backOn: true, backX: -10, backY: 0,
   scales: ['guitar', 'guitarRing'], rebateChain: chain(['voices', 'triad'], ['arpeggio', 'up', 0.15]),
@@ -869,9 +870,9 @@ const EBASS: ItemDef = {
   fieldSize: 40,
   stances: defaultStances({
     run: { chordType: CHORD.seven }, brood: { chordType: CHORD.majorSeven },
-    crouch: { chordType: CHORD.dim }, crouchWalk: { chordType: CHORD.minorSeven }, crouchRun: { chordType: CHORD.dim },
+    crouch: { chordType: CHORD.minor }, crouchWalk: { chordType: CHORD.minorSeven }, crouchRun: { chordType: CHORD.minor },
     glide: { ...WIDE_SWAY, chordType: CHORD.majorSeven }, jump: { ...EBASS_OCTAVES, chordType: CHORD.major }, fly: { ...EBASS_OCTAVES, chordType: CHORD.minorSeven },
-    slide: { chordType: CHORD.minor },
+    slide: { chordType: CHORD.dim },
   }),
   scales: ['bass', 'bassRing'], rebateChain: chain(['octave', 'fixed', -1]),
 }

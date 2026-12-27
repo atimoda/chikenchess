@@ -69,7 +69,7 @@ test('every stance is as loud: the general rule is Forte in all of them; the Vio
   const even = { trombone: 'mf', basstrombone: 'mf', didgeridoo: 'mf' }
   for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS]) for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS[id].stances[s].dyn, even[id] ?? 'f', `${id} ${s}`)
   assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 3 }, { key: 'int2', value: 4 }, { key: 'int3', value: 9 }, { key: 'chordType', value: 11 }])
-  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.crouch.set, [{ key: 'pellets', value: 2 }, { key: 'int2', value: 9 }, { key: 'chordType', value: 4 }])
+  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.crouch.set, [{ key: 'pellets', value: 2 }, { key: 'int2', value: 9 }, { key: 'chordType', value: 3 }])
   assert.deepEqual(DEFAULT_ITEMS.flute.stances.brood.set, [])
   // each item has a table of its own
   assert.notEqual(DEFAULT_ITEMS.flute.stances, DEFAULT_ITEMS.sax.stances)

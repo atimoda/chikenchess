@@ -19,7 +19,7 @@ const RECENT = [
       ] },
       { title: 'Pátio · Violão', items: [
         'O Violão tem uma segunda escala, a Violão horizontal: as 6 cordas dão a volta no boneco, a mais grave por fora e a mais aguda perto dele. A de antes continua, agora com o nome Violão vertical. Troque com Próxima variação.',
-        'Na horizontal, cada posição do boneco toca um acorde a partir da nota clicada: 7 correndo, maior pulando, 7M planando, m7 voando, menor no slide e diminuto agachado. Parado e andando sai uma nota só. As notas saem uma por semínima; correndo, todas juntas. A casa de cada nota pisca quando ela soa.',
+        'Na horizontal, cada posição do boneco toca um acorde a partir da nota clicada: 7 correndo, maior pulando, 7M planando, m7 voando, menor agachado e diminuto no slide. Parado e andando sai uma nota só. As notas saem uma por semínima; correndo, todas juntas. A casa de cada nota pisca quando ela soa.',
         'As notas do acorde ficam na corda clicada, separadas pelos trastes de cada intervalo: no maior, 4 e depois 3 casas adiante. Correndo, elas voam abertas na mesma proporção.',
         'O arpejador segue o acorde da posição: Subindo, Descendo, Aleatório e os outros padrões tocam só as notas dele.',
         'O acorde de cada posição muda em Itens → Dinâmica pelo estado → Acorde, com 15 opções.',
