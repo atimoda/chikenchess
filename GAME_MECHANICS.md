@@ -56,6 +56,7 @@
 | Pátio: prêmios de uma fase da campanha (skin, acessório, ovos, kit e a cerimônia) | [campaign-rewards.md](docs/mechanics/patio/campaign-rewards.md) |
 | Pátio: playgrounds de campanha (botão no popup da cidade, Paris 1913, Dortmund 1966) | [campaign-playgrounds.md](docs/mechanics/patio/campaign-playgrounds.md) |
 | Pátio: Casa de ópera (concerto, plateia, placar) | [opera.md](docs/mechanics/patio/opera.md) |
+| Pátio: Fábrica de mostarda (esteiras, máquinas no tempo, Pig a caminho da tampa) | [factory.md](docs/mechanics/patio/factory.md) |
 | Cutscenes da campanha (tocador, pular, “A entrega”) | [cutscenes.md](docs/mechanics/cutscenes.md) |
 | Pátio: Arquipélago das Almas (exemplo de faixas e fios) | [arquipelago.md](docs/mechanics/patio/arquipelago.md) |
 | Pátio: Avenida das Almas (exemplo de Caça às Almas) | [avenida.md](docs/mechanics/patio/avenida.md) |

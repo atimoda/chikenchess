@@ -62,6 +62,8 @@ import { GROUND_BIOMES, ISLAND_DEFAULT_SIZE, ISLAND_SHAPE, SURFACE_STYLE_LABELS,
 import { WINDMILL_BLADE_LABELS, WINDMILL_BLADE_STYLES, WINDMILL_LIMITS, WINDMILL_TOWER_LABELS, WINDMILL_TOWER_STYLES, defaultWindmill, type WindmillBladeStyle, type WindmillParams, type WindmillTowerStyle } from "@/lib/pigchicken/windmill"
 import { WindmillArt } from "./windmill-art"
 import { OperaArt } from "./opera-art"
+import { FactoryArt } from "./factory-art"
+import { FACTORY_LIMITS, defaultFactory, type FactoryParams } from "@/lib/pigchicken/factory"
 import { OPERA_LIMITS, defaultOpera, type OperaParams } from "@/lib/pigchicken/opera"
 import { LIGHTHOUSE_LIMITS, defaultLighthouse, type LighthouseParams } from "@/lib/pigchicken/lighthouse"
 import { LighthouseArt } from "./lighthouse-art"
@@ -1226,6 +1228,7 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
       )}
       {el.kind === "building" && el.params.building && <BuildingFields building={el.params.building} onChange={(building, step) => set({ building }, step && `${step}:${el.id}`)} />}
       {el.kind === "dome" && <DomeFields key={el.id} id={el.id} dome={el.params.dome ?? defaultDome()} onEnd={endSlider} onChange={(dome, step) => set({ dome }, step && `dome:${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "factory" && <FactoryFields factory={el.params.factory ?? defaultFactory()} onEnd={endSlider} onChange={(factory, step) => set({ factory }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "opera" && <OperaFields opera={el.params.opera ?? defaultOpera()} onEnd={endSlider} onChange={(opera, step) => set({ opera }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "windmill" && <WindmillFields windmill={el.params.windmill ?? defaultWindmill()} onEnd={endSlider} onChange={(windmill, step) => set({ windmill }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "lighthouse" && <LighthouseFields lighthouse={el.params.lighthouse ?? defaultLighthouse()} onEnd={endSlider} onChange={(lighthouse, step) => set({ lighthouse }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
@@ -1574,6 +1577,17 @@ function OperaFields({ opera, onChange, onEnd }: { opera: OperaParams; onChange:
   </div>
 }
 
+function FactoryFields({ factory, onChange, onEnd }: { factory: FactoryParams; onChange: (o: FactoryParams, step: string) => void; onEnd?: () => void }) {
+  const tr = useT()
+  const range = (key: keyof FactoryParams, label: string, step: number, unit = "") => <PatioRange label={tr(label)} min={FACTORY_LIMITS[key][0]} max={FACTORY_LIMITS[key][1]} step={step} value={factory[key]} display={`${factory[key]}${unit}`} onChange={v => onChange({ ...factory, [key]: v }, `factory-${key}`)} onEnd={onEnd} />
+  return <div className="grid gap-field">
+    {range("time", msg("Tempo até a tampa"), 5, " s")}
+    {range("pull", msg("Força das esteiras"), 5, " px/s")}
+    {range("zombies", msg("Máximo de zumbis"), 1)}
+    {range("piks", msg("Piks no final"), 100)}
+  </div>
+}
+
 function WindmillFields({ windmill: wm, onChange, onEnd }: { windmill: WindmillParams; onChange: (wm: WindmillParams, step?: string) => void; onEnd?: () => void }) {
   const tr = useT()
   const set = (patch: Partial<WindmillParams>, step?: string) => onChange({ ...wm, ...patch }, step)
@@ -1700,6 +1714,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Cenário"), items: [
     { key: "windmill", kind: "windmill", label: ELEMENT_DEFS.windmill.label },
     { key: "opera", kind: "opera", label: ELEMENT_DEFS.opera.label },
+    { key: "factory", kind: "factory", label: ELEMENT_DEFS.factory.label },
     { key: "lighthouse", kind: "lighthouse", label: ELEMENT_DEFS.lighthouse.label },
   ] },
   { group: msg("Iluminação"), items: LAMP_COVERS.map(cover => ({ key: `lamp-${cover}`, kind: "streetlamp" as ElementKind, label: `Poste de luz · ${LAMP_COVER_LABELS[cover]}`, fmt: pf(msg("Poste de luz · {model}"), { model: LAMP_COVER_LABELS[cover] }), params: { streetlamp: defaultStreetLamp(cover) } })) },
@@ -1763,6 +1778,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "gong") return <span aria-hidden="true" className="relative block h-8 w-9"><span className="absolute inset-x-0 top-0 h-1 rounded-sm bg-[#b3261e]" /><span className="absolute bottom-0 left-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute bottom-0 right-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute left-1/2 top-2 h-5 w-5 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,#f2c46d,#c58b2e_55%,#7a4f12)]" /></span>
   if (entry.kind === "dome") return <span className="relative block h-9" style={{ aspectRatio: `${d.w} / ${d.h}` }}><ElementArt el={{ kind: "dome", params: {}, w: d.w, h: d.h }} /></span>
   if (entry.kind === "building") { const s = entry.size ?? ELEMENT_DEFS.building; return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><BuildingArt building={entry.params?.building ?? defaultBuilding()} w={s.w} h={s.h} /></span> }
+  if (entry.kind === "factory") return <span className="relative block h-5 w-14"><FactoryArt /></span>
   if (entry.kind === "opera") return <span className="relative block h-5 w-14"><OperaArt /></span>
   if (entry.kind === "windmill") return <span className="relative block h-9 w-8"><WindmillArt windmill={entry.params?.windmill ?? defaultWindmill()} still /></span>
   if (entry.kind === "lighthouse") return <span className="relative flex h-9 w-11 items-end justify-center overflow-hidden"><span className="relative block h-9 w-5"><LighthouseArt lighthouse={entry.params?.lighthouse ?? defaultLighthouse()} still beamScale={0.28} /></span></span>
@@ -2015,7 +2031,7 @@ function Palette({ open, tab: tabState, onTab, zonesPopup, onZonesPopup, active,
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
       if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "npc" || el.kind === "tractor" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
-      if (el.kind === "dome" || el.kind === "opera") el.y = floorBelow(p.x, p.y) - el.h
+      if (el.kind === "dome" || el.kind === "opera" || el.kind === "factory") el.y = floorBelow(p.x, p.y) - el.h
       if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
       if (el.kind === "streetlamp") el.y = floorBelow(p.x, p.y) - el.h + 2
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)

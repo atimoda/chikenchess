@@ -6,7 +6,7 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 
 ## O que é (25/12, v2.40.0)
 
-- Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de chickenchess com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto Dortmund 1966 e Paris 1913.
+- Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de chickenchess com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto Dortmund 1966, Düsseldorf 1970 (em construção) e Paris 1913.
 - **Botão Playground**: no popup da cidade, embaixo de Campaign e Lobby, em largura total. Só aparece na cidade/ano que tem playground (trocar de ano no popup troca junto) e abre `/patio?lobby=<id>`.
 - **Cutscene antes da fase**: toda vez que a fase abre, a cutscene dela passa antes, quando existe uma (`lib/cutscene/phases.ts`; hoje só Dortmund). Vale pelo botão Playground, por link, ao recarregar a página, pelo painel Playgrounds e por portal. Dá para pular com um clique ([cutscenes.md](../cutscenes.md)).
 - **Só a cidade na tela**: num playground de campanha não aparece o letreiro com o nome da zona musical ao entrar nela.
@@ -30,3 +30,8 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 - **Força da nota de ataque: 50** neste Pátio (o padrão é 33), então duas notas rebatidas transformam um zumbi em gente.
 - Não há música de fundo: a cidade está sem música, e a valsa só toca no concerto.
 - A pistola funciona lá dentro, mas zumbi derrubado a tiro não senta na plateia.
+
+## Düsseldorf 1970: A linha (em construção)
+
+- Layout em `lib/pigchicken/playground-dusseldorf.ts`, 1 cena. Por enquanto só um pátio com a Mesa de chickenchess (Düsseldorf), um Suporte com o Synth de mão e a Fábrica de mostarda ([factory.md](factory.md)) em blocos simples, para jogar a linha. Zona em Mi dórico a 118 BPM, sem som próprio.
+- Sem cutscene, prêmios nem migração ainda: abre com o layout do código.

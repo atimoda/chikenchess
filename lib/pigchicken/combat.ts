@@ -317,6 +317,7 @@ export type ZombieRules = {
   cured: (t: Target) => boolean // true: the person stays with it
   beside: (t: Target) => number | null // whom a note on the beat also reaches
 }
+export type NoteCatcher = (ax: number, ay: number, bx: number, by: number, player?: string) => { x: number; y: number; ok: boolean } | null
 export type Target = Gated & {
   id: number; kind: TargetKind; home: number; x: number; y: number; w: number; h: number; hp: number; maxHp: number; flash: number; wobble: number; vx: number; deadT: number
   face: number; state: string; animT: number; label?: string; data?: unknown
@@ -3517,6 +3518,9 @@ export function createCombat() {
     return false
   }
 
+  // what takes the instruments' notes on their way (the machines of a Fábrica de mostarda, lib/pigchicken/factory.ts):
+  // where it took the one going from (ax, ay) to (bx, by), ok: it was in time; null: it goes on
+  let catcher: NoteCatcher | null = null
   // moves a projectile one step; true when it is gone
   function stepBullet(b: Bullet, dt: number, ctx: StepCtx, dry = false): boolean {
     // fired inside a house: its world is that room
@@ -3562,6 +3566,10 @@ export function createCombat() {
         const x = px + (b.x - px) * k / steps, y = py + (b.y - py) * k / steps, baby = babyAt(x, y, b.size, b.by)
         if (baby) { baby.fill(); burst(x, y, 6, b.note.color, 140, 2); return true }
       }
+    }
+    if (catcher && b.note && !b.room && !b.remote && !dry && !spin) {
+      const at = catcher(px, py, b.x, b.y, b.by)
+      if (at) { burst(at.x, at.y, at.ok ? 12 : 4, at.ok ? b.note.color : '#8f969c', at.ok ? 220 : 120, at.ok ? 3 : 2); return true }
     }
     if (b.note && !b.room && !b.remote && !dry && b.item !== 'piu' && noteLoad > 0 && noteShots.length && loadNote(b, px, py)) return true
     // A bullet can meet a guarding instrument or a note first, along the same swept path.
@@ -5162,6 +5170,7 @@ export function createCombat() {
     // Configurações do Pátio → Dano entre jogadores
     setPvp(on: boolean) { pvp = on },
     setZombieRules(rules: ZombieRules | null) { zombieRules = rules },
+    setNoteCatcher(fn: NoteCatcher | null) { catcher = fn },
     /** A zombie of a known body at a place (its id). */
     spawnZombieBody: (x: number, y: number, body: HordeBody, face: number) => spawnZombieBody(targets, x, y, body, face),
     /** An enemy leaves the world without dying. */
@@ -5382,6 +5391,8 @@ export function createCombat() {
     /** What a local player has in hand. */
     /** How many times the players of this browser fired a weapon (not an instrument). */
     get gunShots() { return gunShots },
+    /** Whether a player has an instrument in the hand. */
+    playing(id: string) { const it = this.holding(id); return !!it && items[it].instrument },
     holding: (id: string): ItemId | null => (id === active ? held() : loadouts.get(id)?.inv[loadouts.get(id)!.cur])?.item ?? null,
     get reloading() { return reloadShown(def()) },
     // 1..0: the reticle's shake after Atirar was pressed while reloading (it fades out)

@@ -44,6 +44,7 @@ import { FERRIS_BOX, FERRIS_MIN, defaultFerris, normalizeFerris, type FerrisPara
 import { COASTER_BOX, COASTER_MIN, defaultCoaster, normalizeCoaster, type CoasterParams } from './rollercoaster'
 import { FIREWORK_LAUNCHER_BOX, FIREWORK_PRESETS, normalizeFireworkConfig, normalizeFireworkLauncher, type FireworkConfig, type FireworkLauncherParams } from './fireworks'
 import { OPERA_LANDING, OPERA_SIZE, OPERA_STAGE, defaultOpera, normalizeOpera, operaPieces, operaShelves, operaTops, type OperaParams } from './opera'
+import { BELT_THICK, FACTORY_SIZE, defaultFactory, factoryFloors, factoryTops, normalizeFactory, type FactoryParams } from './factory'
 import { WINDMILL_SIZE, defaultWindmill, normalizeWindmill, type WindmillParams } from './windmill'
 import { LIGHTHOUSE_SIZE, defaultLighthouse, normalizeLighthouse, type LighthouseParams } from './lighthouse'
 import { STREET_LAMP_SIZE, defaultStreetLamp, normalizeStreetLamp, type StreetLampParams } from './street-lamp'
@@ -97,7 +98,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'opera', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc', 'matrixpill'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'opera', 'factory', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc', 'matrixpill'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -168,6 +169,7 @@ export type ElementParams = {
   firework?: FireworkLauncherParams // Lançador de fogos: event trigger, delay and fireworks show config
   weather?: WeatherEvent | 'none' // Fogueira da Miração: the natural event that lasts while its Entity is awake (lib/pigchicken/weather.ts)
   fireworks?: FireworkConfig // Fogueira da Miração: fireworks launched when the Entity is tuned
+  factory?: FactoryParams // Fábrica de mostarda: Pig's time, the belts, the zombies, its prize (lib/pigchicken/factory.ts)
   opera?: OperaParams // Casa de ópera: seats, the street before it, its prize (lib/pigchicken/opera.ts)
   windmill?: WindmillParams // Catavento solar: leaf blades, speed and tower style (lib/pigchicken/windmill.ts)
   lighthouse?: LighthouseParams // Farol: coastal striped tower with rotating beam intensity and speed (lib/pigchicken/lighthouse.ts)
@@ -256,6 +258,8 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   building: { label: msg('Prédio'), group: 'Casas', ...BUILDING_SIZE, layer: 'scene', solid: true, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 120, minH: 120 },
   // a solar leaf-blade windmill inspired by floating sky islands (lib/pigchicken/windmill.ts)
   windmill: { label: msg('Catavento'), group: 'Cenário', ...WINDMILL_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 90, minH: 110 },
+  // three belts and eight machines out of time, with Pig on the way to the lid (lib/pigchicken/factory.ts)
+  factory: { label: msg('Fábrica de mostarda'), group: 'Cenário', ...FACTORY_SIZE, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: false, editable: true, minW: FACTORY_SIZE.w, minH: FACTORY_SIZE.h },
   // a theatre cut open, walked through, with its concert (lib/pigchicken/opera.ts)
   opera: { label: msg('Casa de ópera'), group: 'Cenário', ...OPERA_SIZE, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: false, editable: true, minW: OPERA_SIZE.w, minH: OPERA_SIZE.h },
   // a striped coastal lighthouse with a rotating volumetric light beam (lib/pigchicken/lighthouse.ts)
@@ -336,7 +340,7 @@ function needParams(p: Partial<Record<keyof ElementParams, unknown>>): Pick<Elem
   const n = typeof p.needsCount === 'number' && Number.isFinite(p.needsCount) ? Math.round(Math.max(NEED_COUNT.min, Math.min(NEED_COUNT.max, p.needsCount))) : undefined
   return { needs: p.needs, ...(by ? { needsBy: by } : {}), ...((by === 'rebate' || by === 'cancel') && n !== undefined ? { needsCount: n } : {}) }
 }
-const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'miracao' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || kind === 'matrixpill' || kind === 'npc' || kind === 'tractor' || kind === 'firework' || kind === 'opera' || isMatchElement(kind) || isFixedKind(kind)
+const fixedSize = (kind: ElementKind) => kind === 'loose' || kind === 'portal' || kind === 'entry' || kind === 'spawn' || kind === 'gong' || kind === 'jukebox' || kind === 'vitrola' || kind === 'resetstone' || kind === 'miracao' || kind === 'chest' || kind === 'mineactivator' || kind === 'chesstable' || kind === 'goldbird' || kind === 'matrixpill' || kind === 'npc' || kind === 'tractor' || kind === 'firework' || kind === 'opera' || kind === 'factory' || isMatchElement(kind) || isFixedKind(kind)
 // Postes and Torres: their wires join the next one of the same model and line (lib/pigchicken/power-lines.ts)
 export const isPowerElement = (kind: ElementKind): kind is 'pole' | 'tower' => kind === 'pole' || kind === 'tower'
 // Postes and Torres are drawn over the rest of their layer; the iron tower is a landmark and keeps its place in the
@@ -393,6 +397,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'house') return { house: housePreset('cliff', newHouseSeed()) }
   if (kind === 'building') return { building: defaultBuilding() }
   if (kind === 'opera') return { opera: defaultOpera() }
+  if (kind === 'factory') return { factory: defaultFactory() }
   if (kind === 'windmill') return { windmill: defaultWindmill() }
   if (kind === 'lighthouse') return { lighthouse: defaultLighthouse() }
   if (kind === 'streetlamp') return { streetlamp: defaultStreetLamp() }
@@ -748,6 +753,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.house = normalizeHouse(p.house)
   } else if (kind === 'building') {
     params.building = normalizeBuilding(p.building)
+  } else if (kind === 'factory') {
+    params.factory = normalizeFactory(p.factory)
   } else if (kind === 'opera') {
     params.opera = normalizeOpera(p.opera)
   } else if (kind === 'windmill') {
@@ -1181,6 +1188,11 @@ export function layoutBoxes(elements: LayoutElement[]): Box[] {
       if (!e.depth) out.push(...operaBoxes(e))
       return
     }
+    // a Fábrica de mostarda: what falls stays on its belts
+    if (e.kind === 'factory') {
+      if (!e.depth) for (const [[l, high], [r]] of factoryFloors()) out.push({ l: e.x + l, t: e.y + e.h - high, r: e.x + r, b: e.y + e.h - high + BELT_THICK, solid: true, shots: false, notes: false })
+      return
+    }
     // a Suporte de item's table: what falls lands on its board (only when the table is enabled; only the board, so it is no wall)
     if (e.kind === 'rack') {
       if (!e.params.showTable || e.depth || elementRoom(rooms ??= houseRooms(elements), e)) return
@@ -1264,7 +1276,7 @@ export function settleLayoutInWorld(layout: PatioLayout, screens: number, skip?:
 export function layoutFloorBelow(elements: LayoutElement[], x: number, y: number) {
   let floor = WORLD_GROUND_Y
   for (const el of elements) {
-    if (el.kind === 'opera' && !el.depth) for (const high of operaTops(x - el.x)) {
+    if ((el.kind === 'opera' || el.kind === 'factory') && !el.depth) for (const high of (el.kind === 'opera' ? operaTops : factoryTops)(x - el.x)) {
       const top = el.y + el.h - high
       if (top >= y && top < floor) floor = top
     }

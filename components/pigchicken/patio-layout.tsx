@@ -27,6 +27,8 @@ import { SceneryWindStyles } from "./scenery-wind-bend"
 import { LanesArt, ZoneArt } from "./sound-zone-art"
 import { IslandStyles, SurfaceArt } from "./surface-art"
 import { OperaArt } from "./opera-art"
+import { FactoryArt } from "./factory-art"
+import { FACTORY_LIFT, FACTORY_WALKWAY, factoryLines } from "@/lib/pigchicken/factory"
 import { OPERA_AWNING, operaLines, operaShellOutline, operaStageOutline } from "@/lib/pigchicken/opera-building"
 import { WindmillArt, WindmillStyles } from "./windmill-art"
 import { defaultWindmill, windmillColliders } from "@/lib/pigchicken/windmill"
@@ -57,6 +59,7 @@ export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed
   if (el.kind === "house") return placed && el.id ? <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} w={el.w} h={el.h} /> : <HouseArt house={el.params.house ?? normalizeHouse(null)} w={el.w} h={el.h} />
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
   if (el.kind === "opera") return <OperaArt />
+  if (el.kind === "factory") return <FactoryArt />
   if (el.kind === "windmill") return <WindmillArt windmill={el.params.windmill ?? defaultWindmill()} />
   if (el.kind === "lighthouse") return <LighthouseArt lighthouse={el.params.lighthouse ?? defaultLighthouse()} showBeam={withBeam} />
   if (el.kind === "streetlamp") return <StreetLampArt lamp={el.params.streetlamp ?? defaultStreetLamp()} w={el.w} h={el.h} glow={withBeam} />
@@ -369,6 +372,18 @@ function OperaCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   </>
 }
 
+// Fábrica de mostarda (lib/pigchicken/factory-building.ts): the belts, which carry whoever is on them, the lift and the
+// walkway (factory-play.ts moves these two: away from the world while their machine is out of time)
+function FactoryCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const lines = useMemo(() => factoryLines(), [])
+  const place = { "data-chicken-depth": depth, "data-chicken-nearby": true, className: "absolute" }
+  return <>
+    <div data-chicken-id={`${el.id}:belts`} data-chicken-line={lines} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} {...place} />
+    <div data-chicken-id={`${el.id}:lift`} data-factory={el.id} data-factory-part="lift" data-chicken-line={`0,0 ${FACTORY_LIFT.r - FACTORY_LIFT.l},0`} data-chicken-world-box={`${el.x + FACTORY_LIFT.l},${el.y + el.h - FACTORY_LIFT.low},${FACTORY_LIFT.r - FACTORY_LIFT.l},24`} {...place} />
+    <div data-chicken-id={`${el.id}:walkway`} data-factory={el.id} data-factory-part="walkway" data-chicken-line={`0,0 ${FACTORY_WALKWAY.r - FACTORY_WALKWAY.l},0`} data-chicken-world-box={`${el.x + FACTORY_WALKWAY.l},-90000,${FACTORY_WALKWAY.r - FACTORY_WALKWAY.l},24`} {...place} />
+  </>
+}
+
 // Catavento solar (opt-in collider): walkable walkway/ledges/nacelle/hub crown + climbable tapered tower flanks
 function WindmillCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   const { floorLines, wallLines } = useMemo(() => {
@@ -481,6 +496,7 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         if (el.kind === "starflyer") return <StarFlyerCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "ferriswheel") return <FerrisCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "rollercoaster") return <CoasterCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "factory") return el.hidden ? null : <FactoryCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "opera") return el.hidden ? null : <OperaCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "windmill") {
           if (!el.params.windmill?.collider) return null
