@@ -29,7 +29,8 @@ const RECENT = [
       { title: 'Pátio · Baixo elétrico', items: [
         'Novo instrumento: o Baixo elétrico, com 4 cordas e as duas escalas do Violão, Baixo vertical e Baixo horizontal. Dá para passar para 5 ou 6 cordas em Escalas.',
         'As notas do baixo têm um campo de força, como o ar de um subwoofer: as notas que passam perto são empurradas na direção do tiro. As que vinham na direção do boneco voltam ou desviam, e as de outros instrumentos vão mais rápido e mais longe. Nota mais grave, campo maior.',
-        'O tamanho e a força do campo mudam em Itens → Projétil, em qualquer instrumento.',
+        'O campo de força também empurra os inimigos na direção do tiro, mesmo quando a nota só passa perto. Tocar sem parar segura a horda longe.',
+        'Em Itens → Projétil, qualquer instrumento pode ter campo de força: escolha o tamanho, o empurrão e o que ele empurra (notas e inimigos, só notas ou só inimigos).',
         'O limite do inventário subiu de 50 para 52 itens.',
       ] },
     ],

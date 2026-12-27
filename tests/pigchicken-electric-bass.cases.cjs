@@ -105,3 +105,35 @@ test("another instrument's note is carried: faster (up to 1.6 times) and farther
   step(c, false); step(c, false)
   assert.ok(Math.hypot(g.vx, g.vy) > speed * 1.2 && g.range > range)
 })
+
+test('an enemy near the way of the note is pushed along it, once, and quick notes do not add up', () => {
+  const shot = { x: 0, y: 0, vx: 700, vy: 0, size: 14 }, box = (x, y) => ({ l: x - 20, r: x + 20, t: y - 30, b: y + 30 })
+  assert.equal(F.fieldMeetsBox(shot, box(50, 0), { r: 40 }), 1, 'through it')
+  assert.ok(F.fieldMeetsBox(shot, box(30, 60), { r: 40 }) < 1)
+  assert.equal(F.fieldMeetsBox(shot, box(50, 100), { r: 40 }), null, 'out of it')
+  assert.equal(F.fieldMeetsBox(shot, box(-40, 0), { r: 40 }), null, 'behind it')
+  assert.deepEqual(F.shove(300, 0, { x: 300, y: 0 }), { x: 0, y: 0 })
+  assert.deepEqual(F.shove(-100, 0, { x: 300, y: 0 }), { x: 400, y: 0 })
+  const passing = (item, more = {}, own = {}) => {
+    const c = createCombat()
+    c.setItems({ ...DEFAULT_ITEMS, [item]: { ...DEFAULT_ITEMS[item], ...own } })
+    c.setMusicOut({ note() {}, hold: () => null, drum() {} })
+    c.give(item); step(c, false); step(c, true)
+    for (let i = 0; i < 60 && !c.bullets.length; i++) step(c, false)
+    const b = c.bullets[0]
+    b.vx = 700; b.vy = 0
+    const t = { id: 900, kind: 'alien', home: 0, x: b.x + 150, y: b.y - 25, w: 40, h: 60, hp: 500, maxHp: 500, flash: 0, wobble: 0, vx: 0, deadT: 0, face: 1, state: 'fly', animT: 0, data: { kind: 'temple', state: 'idle' }, ...more }
+    c.targets.push(t)
+    for (let i = 0; i < 30; i++) step(c, false)
+    return t
+  }
+  const near = passing('ebass')
+  assert.ok(near.blast?.x > 5, 'the way of the shot')
+  assert.equal(near.hp, 500, 'no damage: the note only passed near')
+  assert.ok(!passing('guitar').blast, 'no field')
+  assert.ok(passing('guitar', {}, { fieldSize: 40 }).blast?.x > 5, 'any instrument may have one')
+  assert.ok(!passing('ebass', {}, { fieldOn: 1 }).blast, 'O campo empurra: Só notas')
+  assert.ok(passing('ebass', {}, { fieldOn: 2 }).blast)
+  assert.ok(!passing('ebass', { room: 'house' }).blast, 'behind a wall')
+  assert.ok(!passing('ebass', { kind: 'button' }).blast)
+})
