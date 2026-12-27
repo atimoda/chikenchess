@@ -24,8 +24,9 @@ import { DidgeScale, type DidgeLayout } from "@/lib/pigchicken/instrument-scales
 import { SlideScale } from "@/lib/pigchicken/instrument-scales"
 import { SLIDE_SHAPE, alternatePositions, nearestTarget, reachOfSlide, slideBandAt, slideBandEdges, slidePitch, slideTargets, snapPitch, type SlideLayout, type SlideShape } from "@/lib/pigchicken/trombone"
 import { HarpejjiScale, LETTERS, type HarpejjiLayout } from "@/lib/pigchicken/instrument-scales"
-import { GuitarScale, type GuitarLayout } from "@/lib/pigchicken/instrument-scales"
+import { GuitarRingScale, GuitarScale, type GuitarLayout } from "@/lib/pigchicken/instrument-scales"
 import { sideAngle, stringSpan, tuningNow } from "@/lib/pigchicken/guitar"
+import { RING_FLASH, RING_HOLE, type RingFlash } from "@/lib/pigchicken/guitar-ring"
 import { drawStar, starSeatFrame } from "./star-grid"
 
 
@@ -83,7 +84,7 @@ export function drawScaleFan(ctx: CanvasRenderingContext2D, combat: Combat, cx: 
     return
   }
   drawScaleShape(ctx, chart, combat.music, {
-    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), aim, reach: combat.aimReach, free: combat.aimFree, chord: d.pellets, ints: intervalsOf(d), snap, marks, fade, unit: scale, rungs: d.instrument && d.gliss,
+    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), chordType: d.chordType, flashes: combat.ringFlashes, aim, reach: combat.aimReach, free: combat.aimFree, chord: d.pellets, ints: intervalsOf(d), snap, marks, fade, unit: scale, rungs: d.instrument && d.gliss,
     slide: combat.slide ? { ...SLIDE_SHAPE, x: combat.slide.x, valve: combat.slide.valve, snap: d.slideSnap / 100, fixed: d.slideBb } : undefined,
     hands: chart instanceof StringsScale ? combat.stringHands.flatMap(h => h ? [chart.touch(h.angle, h.r)] : []) : undefined,
     stringAge: i => combat.stringAge(i),
@@ -108,6 +109,8 @@ export type ScaleDraw = {
   chord?: number // Notas simultâneas: the Harpejji and the Violão light the cells of the chord's shape
   ints?: Intervals // the interval of each of those notes (lib/pigchicken/chord-intervals.ts)
   tuning?: number // the Violão's Afinação (lib/pigchicken/guitar.ts)
+  chordType?: number // the Violão horizontal's Acorde (lib/pigchicken/guitar-ring.ts)
+  flashes?: readonly RingFlash[] // its cells whose note just sounded
   snap?: boolean // Notas cromáticas off: the cells outside the zone's scale play the nearest note in it (they step back)
   marks?: boolean // Notas da escala ressaltadas (with Notas cromáticas on): false draws the zone's notes like the others
   slide?: SlideShape // the Vara's slide now (where it is, the valves held, the Encaixe, Si♭ fixo: lib/pigchicken/trombone.ts)
@@ -160,6 +163,11 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   if (chart instanceof HarpejjiScale) {
     const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, free: q.free, snap: q.snap }
     drawHarpejji(ctx, chart, chart.layout(music, { octave: q.octave, snap: q.snap }), aim === null ? [] : chart.shapeCells(music, tq, q.chord ?? 1, voicedCells(chart, music, tq, q)), aim, music, !!q.snap, q.marks !== false, cx, cy, rOut, alpha, lines, alphaOn)
+    return
+  }
+  if (chart instanceof GuitarRingScale) {
+    const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, tuning: q.tuning, chordType: q.chordType, free: q.free, snap: q.snap }
+    drawGuitarRing(ctx, chart, chart.layout(music, { octave: q.octave, tuning: q.tuning, snap: q.snap }), aim === null ? [] : chart.shapeCells(music, tq), aim === null ? "" : chart.chordName(music, tq), q.flashes ?? [], q.marks !== false, cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof GuitarScale) {
@@ -917,6 +925,87 @@ function drawGuitar(ctx: CanvasRenderingContext2D, chart: GuitarScale, lay: Guit
     ctx.strokeStyle = hexA("#ffffff", alphaOn * (k === 0 ? 0.95 : 0.6))
     ctx.stroke()
   })
+  ctx.restore()
+}
+
+// The Violão horizontal: the neck bent round her, a ring per string (the lowest the outermost and the thickest), its
+// frets clockwise from the nut (the line straight down). The cells keep the Violão's colours. The cell aimed at is lit
+// with the chord's name and the chord's other cells are outlined; a cell whose note sounds flashes and fades.
+// What stands still is painted once into an image and only drawn again when something in it changes.
+const ringImages = new Map<string, HTMLCanvasElement>()
+const RING_IMAGES = 8
+function drawGuitarRing(ctx: CanvasRenderingContext2D, chart: GuitarRingScale, lay: GuitarLayout, lit: number[], name: string, flashes: readonly RingFlash[], marks: boolean, cx: number, cy: number, rOut: number, alpha: number, lines: number, alphaOn: number) {
+  const strong = (c: GuitarLayout["cells"][number]) => (lay.chromatic ? marks && c.inScale : true)
+  const colorOf = (c: GuitarLayout["cells"][number]) => (strong(c) ? DEGREE_COLORS[(c.degree - 1) % DEGREE_COLORS.length] : "#ffffff")
+  const font = Math.max(8, Math.min(14, rOut * 0.065))
+  const place = (index: number) => {
+    const c = lay.cells[index], [a0, a1] = chart.edgesOf(c.fret), [b0, b1] = chart.bandOf(c.string)
+    return { c, a0, a1, r0: b0 * rOut, r1: b1 * rOut }
+  }
+  const sector = (g: CanvasRenderingContext2D, x: number, y: number, p: ReturnType<typeof place>) => { g.beginPath(); g.arc(x, y, p.r1, p.a0, p.a1); g.arc(x, y, p.r0, p.a1, p.a0, true); g.closePath() }
+  const label = (g: CanvasRenderingContext2D, x: number, y: number, p: ReturnType<typeof place>, text: string, size: number, bold = false) => {
+    const a = (p.a0 + p.a1) / 2, r = (p.r0 + p.r1) / 2
+    g.font = `${bold ? "bold " : ""}${Math.round(size)}px monospace`
+    g.fillText(text, x + Math.cos(a) * r, y + Math.sin(a) * r)
+  }
+  const still = (g: CanvasRenderingContext2D, x: number, y: number, k: number) => {
+    const plain = lay.chromatic && !marks
+    g.textAlign = "center"; g.textBaseline = "middle"
+    for (const c of lay.cells) {
+      const p = place(c.index), on = strong(c), color = colorOf(c)
+      sector(g, x, y, p)
+      g.fillStyle = hexA(color, k * (on ? (c.fret === 0 ? 0.26 : 0.14) : plain ? (c.fret === 0 ? 0.14 : 0.07) : 0.03)); g.fill()
+      if (lines > 0) { g.lineWidth = 1; g.strokeStyle = hexA(color, k * (on || plain ? 0.4 : 0.14) * lines); g.stroke() }
+      const fs = Math.min(font, (p.r1 - p.r0) * 0.6, ((p.r0 + p.r1) / 2) * (p.a1 - p.a0) * 0.5)
+      if (fs >= 5) { g.fillStyle = hexA(color, k * (on || plain ? 0.85 : 0.4)); label(g, x, y, p, c.name, fs) }
+    }
+    // the strings, the lowest the thickest, and the nut
+    g.strokeStyle = hexA("#ffffff", k * 0.3)
+    for (let i = 0; i < lay.strings; i++) {
+      const [b0, b1] = chart.bandOf(i)
+      g.lineWidth = 0.6 + (lay.strings - 1 - i) * 0.25
+      g.beginPath(); g.arc(x, y, ((b0 + b1) / 2) * rOut, 0, Math.PI * 2); g.stroke()
+    }
+    g.lineWidth = 2.5; g.strokeStyle = hexA("#ffffff", k * 0.7)
+    g.beginPath(); g.moveTo(x, y + RING_HOLE * rOut); g.lineTo(x, y + rOut); g.stroke()
+  }
+  ctx.save()
+  const dpr = typeof document !== "undefined" && ctx.getTransform ? Math.abs(ctx.getTransform().a) || 1 : 0
+  if (dpr && alpha > 0) {
+    const half = Math.ceil(rOut) + 3, px = Math.max(1, Math.round(half * 2 * dpr))
+    const key = [px, rOut.toFixed(2), lines, marks, lay.chromatic, lay.strings, lay.frets, ...lay.cells.map(c => `${c.midi}.${c.degree}`)].join()
+    let img = ringImages.get(key)
+    if (!img) {
+      // (the oldest one goes when there are too many: the zoom asks for a new size each step)
+      if (ringImages.size >= RING_IMAGES) ringImages.delete(ringImages.keys().next().value!)
+      img = document.createElement("canvas"); img.width = img.height = px
+      const g = img.getContext("2d")
+      if (g) { g.scale(px / (half * 2), px / (half * 2)); still(g, half, half, 1) }
+      ringImages.set(key, img)
+    }
+    ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(img, cx - half, cy - half, half * 2, half * 2); ctx.globalAlpha = 1
+  } else if (alpha > 0) still(ctx, cx, cy, alpha)
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"
+  // the hand: the chord's cells outlined, the aimed one filled
+  lit.forEach((index, k) => {
+    const p = place(index), color = colorOf(p.c)
+    sector(ctx, cx, cy, p)
+    ctx.fillStyle = hexA(color, alphaOn * (k === 0 ? 0.5 : 0.2)); ctx.fill()
+    ctx.lineWidth = k === 0 ? 2 : 1.5; ctx.strokeStyle = hexA("#ffffff", alphaOn * (k === 0 ? 0.95 : 0.6)); ctx.stroke()
+  })
+  for (const f of flashes) {
+    if (f.age < 0 || !lay.cells[f.cell]) continue
+    const p = place(f.cell), left = 1 - f.age / RING_FLASH
+    sector(ctx, cx, cy, p)
+    ctx.fillStyle = hexA(colorOf(p.c), alphaOn * left); ctx.fill()
+    ctx.fillStyle = hexA("#ffffff", alphaOn * 0.75 * left * left); ctx.fill()
+  }
+  if (lit.length) {
+    ctx.fillStyle = hexA("#ffffff", alphaOn); ctx.strokeStyle = hexA("#000000", alphaOn * 0.7); ctx.lineWidth = 3; ctx.lineJoin = "round"
+    const p = place(lit[0]), a = (p.a0 + p.a1) / 2, r = (p.r0 + p.r1) / 2, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r
+    ctx.font = `bold ${Math.round(Math.max(9, font))}px monospace`
+    ctx.strokeText(name, x, y); ctx.fillText(name, x, y)
+  }
   ctx.restore()
 }
 

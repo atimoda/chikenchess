@@ -12,7 +12,7 @@ Parado, Andando e Correndo tocam o instrumento como ele é (Correr só dobra o a
 
 | Instrumentos | Agachado (parado / andando / correndo) | Chocando | No ar e no Slide |
 | --- | --- | --- | --- |
-| Violão ([guitar.md](guitar.md)) | 2 notas: décima / sexta / quinta | 3 notas: quinta e décima | 4 notas dedilhadas; no Slide, juntas |
+| Violão, na escala vertical ([guitar.md](guitar.md)); na horizontal, um [acorde por estado](guitar-ring.md) | 2 notas: décima / sexta / quinta | 3 notas: quinta e décima | 4 notas dedilhadas; no Slide, juntas |
 | Harpejji ([harpejji.md](harpejji.md)) | 2 notas: sexta / terça / quinta | 3 notas: terça e sétima | Pulando, 4 notas; Voando e Planando, a nota e a oitava abaixo; Slide, 4 notas juntas |
 | Balalaika ([balalaika.md](balalaika.md)) | com a corda solta: sexta / terça / quinta | com a corda solta: terça e quinta | Voando e no Slide, tremolo mais rápido |
 | Harpa de lira | 2 notas: oitava / sexta / terça | 3 notas: oitava abaixo e quinta | Pulando, 4 notas em sequência rápida (0,04 s) |

@@ -16,7 +16,7 @@ O braço do violão fica aberto dos dois lados dela: um leque por corda de cada 
 - **Teclas** (mira sem distância): vale a corda solta do leque da mira.
 - **Desenho** (camada Escalas, prévia do painel Escalas): os leques dos dois lados, cada casa uma célula; o anel da corda solta é mais forte e as cordas graves têm a linha mais grossa. No braço cromático, as casas com nota da escala da zona ficam na cor do grau e as outras claras e bem apagadas (com Notas da escala ressaltadas desligada todas ficam iguais, claras). Sem Notas cromáticas toda casa é do tom e fica na cor do grau. Os nomes das notas aparecem no lado da mira; a casa apontada ganha o contorno branco mais forte e as outras casas do acorde contorno branco.
 - **Forma:** **Cordas** (4 a 8) e **Trastes** (4 a 19; antes “Degraus por corda”, 4 a 12) ficam em Escalas → Violão → Forma, com Salvar no game e Reverter para o padrão (que volta as duas para 6 e 12).
-- **Escalas:** qualquer instrumento pode ligá-la em Itens → Música → Escalas. O Violão passa a ter só ela; as outras escalas continuam podendo ser ligadas nele no mesmo lugar.
+- **Escalas:** qualquer instrumento pode ligá-la em Itens → Música → Escalas. Desde 27/12 (v2.41.0) ela se chama **Violão vertical** e o Violão tem também a [Violão horizontal](guitar-ring.md); as outras escalas continuam podendo ser ligadas nele no mesmo lugar.
 - **Aim Assist:** a célula é a casa (a corda e o traste da mira).
 
 ### Notas da escala ressaltadas
@@ -25,7 +25,7 @@ O braço do violão fica aberto dos dois lados dela: um leque por corda de cada 
 
 ### Nota única: a nota segurada, tremolo e ligadura
 
-**Desde 24/12 (v2.39.0) a Nota única do Violão é uma nota simples**, tocada como as outras notas dele (a mesma gravação, com o decaimento natural): a **Nota sustentada no clique** vem desligada. Ligando-a em Itens → Música volta o comportamento descrito aqui.
+**Desde 24/12 (v2.39.0) a Nota única do Violão é uma nota simples**, tocada como as outras notas dele (a mesma gravação, com o decaimento natural); com Atirar segurado, arrastar a mira para outra casa ou corda toca de novo (27/12: [guitar-ring.md](guitar-ring.md)): a **Nota sustentada no clique** vem desligada. Ligando-a em Itens → Música volta o comportamento descrito aqui.
 
 (19/12, v2.35.0) Com a **Nota sustentada no clique** ligada: **Ligadura** ligada e Slide máximo 1 semitom, e o Arpejador em **Nota única** ([arpeggiator.md](arpeggiator.md)):
 

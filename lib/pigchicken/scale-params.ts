@@ -15,7 +15,7 @@
 // reach from which she blows instead of drawing (`blowFrom`). The Didgeridoo has the aim's reach up to which she sings
 // into the tube (`voiceUntil`: the Voz ring; farther, the Boca ring). The Harpejji has how many strings go around her
 // (`boardStrings`) and how many frets each has (`boardFrets`). The Violão has how many strings (`guitarStrings`) and
-// how many frets each of them has (`guitarFrets`: the open string and its frets).
+// how many frets each of them has (`guitarFrets`: the open string and its frets), and the Violão horizontal its own.
 // Saved in this browser (like the Itens panel); "Salvar no game" writes data/pigchicken/default-scales.json.
 import { msg, t } from '../i18n'
 import DEFAULTS_FILE from '../../data/pigchicken/default-scales.json'
@@ -61,8 +61,8 @@ export const SCALE_PARAM_META: ScaleParamMeta[] = [
   { key: 'voiceUntil', label: msg('Voz até'), min: 0.1, max: 0.9, step: 0.05, unit: '', group: msg('Forma'), hint: msg('Alcance da mira (fração do raio) até onde ela canta dentro do tubo (o anel Voz); mais longe, a boca molda o drone (o anel Boca, os harmônicos)'), only: ['didge'] },
   { key: 'boardStrings', label: msg('Cordas'), min: HARPEJJI_STRINGS_MIN, max: HARPEJJI_STRINGS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas cordas saem de cada lado dela, cada uma um tom inteiro acima da anterior, a partir de um Dó (6 cordas são uma oitava; 12 como no modelo U12, 16 no G16, 24 no K24)'), only: ['harpejji'] },
   { key: 'boardFrets', label: msg('Trastes'), min: HARPEJJI_FRETS_MIN, max: HARPEJJI_FRETS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantos trastes cada corda tem, um semitom cada, do mais perto dela ao mais longe (15 como no U12); mais trastes = mais notas e casas mais estreitas'), only: ['harpejji'] },
-  { key: 'guitarStrings', label: msg('Cordas'), min: GUITAR_STRINGS_MIN, max: GUITAR_STRINGS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas cordas o violão tem: menos de 6 tiram as mais agudas; a 7ª fica uma quarta abaixo da mais grave e a 8ª uma quarta acima da mais aguda'), only: ['guitar'] },
-  { key: 'guitarFrets', label: msg('Trastes'), min: GUITAR_FRETS_MIN, max: GUITAR_FRETS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas casas cada corda tem, do mais perto dela ao mais longe: a primeira é a corda solta e cada uma seguinte sobe um semitom (sem Notas cromáticas, um grau da escala da zona); mais casas = mais notas e casas mais estreitas'), only: ['guitar'] },
+  { key: 'guitarStrings', label: msg('Cordas'), min: GUITAR_STRINGS_MIN, max: GUITAR_STRINGS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas cordas o violão tem: menos de 6 tiram as mais agudas; a 7ª fica uma quarta abaixo da mais grave e a 8ª uma quarta acima da mais aguda'), only: ['guitar', 'guitarRing'] },
+  { key: 'guitarFrets', label: msg('Trastes'), min: GUITAR_FRETS_MIN, max: GUITAR_FRETS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas casas cada corda tem: a primeira é a corda solta e cada uma seguinte sobe um semitom (sem Notas cromáticas, um grau da escala da zona); mais casas = mais notas e casas mais estreitas'), only: ['guitar', 'guitarRing'] },
   { key: 'harmonicWidth', label: msg('Largura do harmônico'), min: 0.02, max: 0.2, step: 0.01, unit: '', group: msg('Forma'), hint: msg('Tamanho do ponto no meio da corda onde o toque sai como harmônico (fração do raio)'), only: ['strings'] },
 ]
 export const scaleParamApplies = (m: ScaleParamMeta, id: InstrumentScaleId) => !m.only || m.only.includes(id)

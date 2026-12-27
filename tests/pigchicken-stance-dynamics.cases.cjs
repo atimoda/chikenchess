@@ -68,8 +68,8 @@ test('every stance is as loud: the general rule is Forte in all of them; the Vio
   // (the winds with no volume by distance and a stronger recorded layer stay between the two: Mezzo-forte, all of them)
   const even = { trombone: 'mf', basstrombone: 'mf', didgeridoo: 'mf' }
   for (const id of [...I.INSTRUMENT_IDS, ...I.FIXED_IDS]) for (const s of S.STANCES) assert.equal(DEFAULT_ITEMS[id].stances[s].dyn, even[id] ?? 'f', `${id} ${s}`)
-  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 3 }, { key: 'int2', value: 4 }, { key: 'int3', value: 9 }])
-  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.crouch.set, [{ key: 'pellets', value: 2 }, { key: 'int2', value: 9 }])
+  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.brood.set, [{ key: 'pellets', value: 3 }, { key: 'int2', value: 4 }, { key: 'int3', value: 9 }, { key: 'chordType', value: 14 }])
+  assert.deepEqual(DEFAULT_ITEMS.guitar.stances.crouch.set, [{ key: 'pellets', value: 2 }, { key: 'int2', value: 9 }, { key: 'chordType', value: 4 }])
   assert.deepEqual(DEFAULT_ITEMS.flute.stances.brood.set, [])
   // each item has a table of its own
   assert.notEqual(DEFAULT_ITEMS.flute.stances, DEFAULT_ITEMS.sax.stances)
@@ -147,8 +147,8 @@ test('what each class plays by the stance: two notes crouched, the low register 
   }
   for (const id of ['sax', 'clarinet', 'oboe', 'bassoon', 'trumpet', 'horn', 'cimbasso']) assert.equal(val(id, 'brood', 'octave'), DEFAULT_ITEMS[id].octave - 1, id)
   for (const id of ['flute', 'tripleflute', 'sax', 'clarinet', 'oboe', 'bassoon', 'harmonica', 'violin']) assert.ok(val(id, 'glide', 'vibratoDepth') > DEFAULT_ITEMS[id].vibratoDepth, id)
-  // getting around changes nothing
-  for (const id of I.INSTRUMENT_IDS.filter(id => id !== 'handsynth')) for (const s of ['idle', 'walk', 'run']) assert.deepEqual(DEFAULT_ITEMS[id].stances[s].set, [], `${id} ${s}`)
+  // getting around changes nothing (but the Violão's Acorde, which only its horizontal scale plays)
+  for (const id of I.INSTRUMENT_IDS.filter(id => id !== 'handsynth')) for (const s of ['idle', 'walk', 'run']) assert.deepEqual(DEFAULT_ITEMS[id].stances[s].set.filter(e => e.key !== 'chordType'), [], `${id} ${s}`)
   // the winds play one note in every stance (but the Harmônica, whose holes are chords)
   for (const id of ['flute', 'sax', 'clarinet', 'oboe', 'bassoon', 'trumpet', 'horn', 'trombone', 'iberian']) for (const s of S.STANCES) assert.equal(val(id, s, 'pellets'), undefined, `${id} ${s}`)
 })

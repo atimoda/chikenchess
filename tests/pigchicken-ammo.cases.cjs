@@ -34,9 +34,11 @@ test('weapon and instrument defaults match the live PigChicken tuning', () => {
   assert.deepEqual([DEFAULT_ITEMS.tambourine.range, DEFAULT_ITEMS.tambourine.size], [3000, 12])
 })
 
-test('every weapon and instrument pushes her back in the air; the wind instruments push the hardest', () => {
+test('every weapon and wind instrument pushes her back in the air; the wind instruments push the hardest, the others not at all', () => {
   const wind = ['flute', 'sax', 'trumpet', 'tripleflute', 'horn', 'iberian', 'elgar', 'cimbasso', 'vuvuzela', 'bassoon', 'didgeridoo', 'trombone', 'basstrombone']
-  for (const id of [...WEAPON_IDS, ...INSTRUMENT_IDS]) assert.ok(DEFAULT_ITEMS[id].recoilPush > 0, id)
+  const blown = [...wind, 'oboe', 'clarinet', 'harmonica']
+  for (const id of [...WEAPON_IDS, ...blown]) assert.ok(DEFAULT_ITEMS[id].recoilPush > 0, id)
+  for (const id of INSTRUMENT_IDS.filter(id => !blown.includes(id))) assert.equal(DEFAULT_ITEMS[id].recoilPush, 0, id)
   const weakestWind = Math.min(...wind.map(id => DEFAULT_ITEMS[id].recoilPush))
   // (the Oboé and the Clarinete spend little air: they push less, as the plan set them)
   for (const id of [...WEAPON_IDS, ...INSTRUMENT_IDS].filter(id => !wind.includes(id) && id !== 'oboe' && id !== 'clarinet')) assert.ok(DEFAULT_ITEMS[id].recoilPush < weakestWind, id)
@@ -54,11 +56,19 @@ test('a shot pushes her opposite the aim, by the item\'s Recuo no ar', () => {
   assert.ok(Math.abs(pushes[0][1]) < 1e-6)
 })
 
-test('the violin\'s beam pushes her back per second while it plays', () => {
-  const c = createCombat(); c.give('violin')
-  let total = 0
-  for (let i = 0; i < 50; i++) c.step(0.02, body, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, { fire: true, firePressed: i === 0, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, vx => { total += vx })
-  assert.ok(Math.abs(total + DEFAULT_ITEMS.violin.recoilPush) < DEFAULT_ITEMS.violin.recoilPush * 0.1, `one second of beam: ${total}`)
+test('strings, keys and percussion never push her, whatever an old save says: a note, or the violin\'s beam', () => {
+  for (const id of ['guitar', 'violin', 'keys', 'hangdrum']) {
+    const c = createCombat(), pushes = []
+    c.setItems({ ...DEFAULT_ITEMS, [id]: { ...DEFAULT_ITEMS[id], recoilPush: 100 } }); c.give(id)
+    const full = c.held.ammo
+    let least = full
+    for (let i = 0; i < 50; i++) {
+      c.step(0.02, body, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, { fire: i < 40, firePressed: i === 0, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, (vx, vy) => pushes.push([vx, vy]))
+      least = Math.min(least, c.held.ammo)
+    }
+    assert.ok(least < full, `${id} played`)
+    assert.deepEqual(pushes, [], id)
+  }
 })
 
 test('gradual auto reload: one shot back per interval while not playing, firing restarts the count', () => {

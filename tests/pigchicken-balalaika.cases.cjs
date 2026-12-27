@@ -40,7 +40,7 @@ test('the item: Cordas on the pump\'s sheet, narrow fan, three strings, Bordão 
   assert.equal(d.reticle, 'cone')
   assert.equal(d.pellets, 3)
   assert.ok(d.spreadBase < g.spreadBase && d.spreadMax < g.spreadMax, 'a narrower fan than the Violão\'s')
-  assert.equal(d.recoilPush, 80)
+  assert.equal(d.recoilPush, 0)
   assert.equal(d.drone, true)
   assert.equal(d.strumRoll, true)
   assert.equal(g.drone, false)
