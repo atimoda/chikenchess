@@ -1,7 +1,7 @@
 // Tempo e clima of a Pátio: the day, the drawn events, the rain's layers and angle, the wind by weight, the hurricane and the lightning
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { loadTs } = require('./helpers/music.cjs')
+const { loadTs, freshTs } = require('./helpers/music.cjs')
 const W = loadTs('lib/pigchicken/weather.ts')
 const { createCombat } = loadTs('lib/pigchicken/combat.ts')
 const { normalizePatioSettings, patioSettingsAtDefault, patioSettingsDefaultsFile } = loadTs('lib/pigchicken/patio-settings.ts')
@@ -207,5 +207,45 @@ test('an event the game calls comes, stays while its cause lasts and leaves afte
     assert.ok(Math.abs(live.weatherNow().spin.x - 2000) < 700)
     live.setWeatherWorld(null)
     assert.equal(live.weatherNow().spin, null)
+  } finally { Date.now = real }
+})
+
+test('the tests of the events run together, each stops alone, and online everyone has the same ones', () => {
+  const real = Date.now, wire = v => JSON.parse(JSON.stringify(v))
+  let now = NOW * 1000
+  Date.now = () => now
+  try {
+    // (each browser has its own copy of the module)
+    const browser = role => { const live = freshTs('lib/pigchicken/weather-live.ts'); live.setWeatherWorld({ params: undefined, seed: 1, worldW: 5000 }); live.setWeatherRole(role); return live }
+    const owner = browser('owner'), other = browser('follower')
+    assert.notEqual(owner, other)
+    const ask = () => { const m = other.weatherNetOut(false); if (m) owner.receiveWeatherNet(wire(m), false) }
+    const tell = full => { const m = owner.weatherNetOut(full); if (m) other.receiveWeatherNet(wire(m), true); return m }
+    assert.equal(owner.weatherNetOut(true), null, 'nothing tested: nothing said')
+    owner.toggleWeatherTest('storm', 900); owner.toggleWeatherTest('gale', 900)
+    assert.equal(owner.weatherTests(), 'storm,gale')
+    tell(false); other.weatherNow()
+    assert.equal(other.weatherTests(), 'storm,gale')
+    now += 15_000
+    for (const b of [owner, other]) { const w = b.weatherNow(); assert.ok(w.rain && w.breeze) }
+    assert.equal(owner.weatherNow().breeze, other.weatherNow().breeze)
+    // stopping one leaves the other, and the follower's word reaches the owner; an older list does not undo it
+    const old = owner.weatherNetOut(true)
+    other.toggleWeatherTest('storm', 0)
+    assert.equal(other.weatherNow().rain, null)
+    other.receiveWeatherNet(wire(old), true); other.weatherNow()
+    assert.equal(other.weatherTests(), 'gale')
+    ask(); owner.weatherNow()
+    assert.equal(owner.weatherTests(), 'gale')
+    other.toggleWeatherTest('rain', 700); ask(); owner.weatherNow()
+    assert.equal(owner.weatherTests(), 'gale,rain')
+    now += 2_000
+    owner.toggleWeatherTest('gale', 0); tell(false); other.weatherNow()
+    assert.equal(other.weatherTests(), 'rain')
+    // it ends by itself, everywhere; junk and a list that is not the owner's change nothing
+    other.receiveWeatherNet({ l: [] }, false); other.receiveWeatherNet({ l: [['snow', 1, 1, 1, 1], ['gale', 'x', 0, 0, 9], 7, ['rain', 1]] }, false)
+    assert.equal(other.weatherTests(), 'rain')
+    now += 41_000; owner.weatherNow(); other.weatherNow()
+    assert.equal(owner.weatherTests() + other.weatherTests(), '')
   } finally { Date.now = real }
 })

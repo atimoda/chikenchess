@@ -30,6 +30,8 @@ import { OperaArt } from "./opera-art"
 import { OPERA_AWNING, operaLines, operaShellOutline, operaStageOutline } from "@/lib/pigchicken/opera-building"
 import { WindmillArt, WindmillStyles } from "./windmill-art"
 import { defaultWindmill, windmillColliders } from "@/lib/pigchicken/windmill"
+import { WindVaneArt } from "./wind-vane-art"
+import { defaultWindVane } from "@/lib/pigchicken/wind-vane"
 import { LighthouseArt, LighthouseBeamSvg, LighthouseStyles } from "./lighthouse-art"
 import { defaultLighthouse, lighthouseBeamReach } from "@/lib/pigchicken/lighthouse"
 import { PoleLampGlow, StreetLampArt, StreetLampGlow } from "./street-lamp-art"
@@ -48,7 +50,7 @@ import { mineActivatorStore } from "@/lib/pigchicken/mine-activator-store"
 
 // one element's art filling its box
 // placed: the element as it stands in the Pátio (a house there opens when someone goes in), not a preview of it
-export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed, withBeam = true }: { el: Pick<LayoutElement, "kind" | "params" | "w" | "h"> & { depth?: number; id?: string }; worldX?: number; editing?: boolean; placed?: boolean; withBeam?: boolean }) {
+export const ElementArt = memo(function ElementArt({ el, worldX, worldY, editing, placed, withBeam = true }: { el: Pick<LayoutElement, "kind" | "params" | "w" | "h"> & { depth?: number; id?: string }; worldX?: number; worldY?: number; editing?: boolean; placed?: boolean; withBeam?: boolean }) {
   if ((el.kind === "pole" || el.kind === "tower") && el.params.power) return <PowerArt kind={el.kind} power={el.params.power} w={el.w} h={el.h} depth={el.depth} />
   if (el.kind === "zone") return el.params.zone ? <ZoneArt zone={el.params.zone} /> : null
   if (el.kind === "lanes") return el.params.lanes ? <LanesArt lanes={el.params.lanes} w={el.w} h={el.h} editing={editing} /> : null
@@ -58,6 +60,7 @@ export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
   if (el.kind === "opera") return <OperaArt />
   if (el.kind === "windmill") return <WindmillArt windmill={el.params.windmill ?? defaultWindmill()} />
+  if (el.kind === "windvane") return <WindVaneArt vane={el.params.windvane ?? defaultWindVane()} w={el.w} h={el.h} x={worldX} y={worldY} />
   if (el.kind === "lighthouse") return <LighthouseArt lighthouse={el.params.lighthouse ?? defaultLighthouse()} showBeam={withBeam} />
   if (el.kind === "streetlamp") return <StreetLampArt lamp={el.params.streetlamp ?? defaultStreetLamp()} w={el.w} h={el.h} glow={withBeam} />
   if (el.kind === "balustrade") return <BalustradeArt balustrade={el.params.balustrade ?? normalizeBalustrade(null)} w={el.w} h={el.h} />
@@ -140,7 +143,7 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, only, l
               outline: el.hidden ? "2px dashed rgba(255,255,255,0.5)" : undefined,
             }}
           >
-            <ElementArt el={el} editing={editing} placed withBeam={false} worldX={el.kind === "tree" || el.kind === "pine" || el.kind === "blossom" ? el.x + el.w / 2 : undefined} />
+            <ElementArt el={el} editing={editing} placed withBeam={false} worldX={el.kind === "tree" || el.kind === "pine" || el.kind === "blossom" || el.kind === "windvane" ? el.x + el.w / 2 : undefined} worldY={el.kind === "windvane" ? el.y : undefined} />
           </SceneryRegion>
         ))
         const place = `${depth}${pinned ? "p" : ""}${plain ? "w" : ""}`, key = `${place}-${nth[place] = (nth[place] ?? 0) + 1}`

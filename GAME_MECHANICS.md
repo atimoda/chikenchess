@@ -63,6 +63,7 @@
 | Pátio: profundidade (parallax), postes, torres, fios, pássaros nos fios e exemplos | [power-lines.md](docs/mechanics/patio/power-lines.md) |
 | Pátio: Poste de luz, Luminária dos postes de energia e horário em que se apagam | [street-lamps.md](docs/mechanics/patio/street-lamps.md) |
 | Pátio: tempo correndo, chuva (tipos e efeito no som), vento, furacão e raios | [weather.md](docs/mechanics/patio/weather.md) |
+| Pátio: Galo dos ventos (cata-vento que segue o vento) | [wind-vane.md](docs/mechanics/patio/wind-vane.md) |
 | Pátio: paleta de cores (filtro sobre a cena) e pergunta de paleta e hora ao entrar | [palette.md](docs/mechanics/patio/palette.md) |
 | Pátio: aurora no céu | [aurora.md](docs/mechanics/patio/aurora.md) |
 | Pátio: brilho dos itens no chão | [item-glow.md](docs/mechanics/patio/item-glow.md) |
