@@ -91,10 +91,11 @@ export function droneOf(zone: Zone, chord: number[]) {
 }
 
 // pitch classes of a chord spread over a register
+// (whole notes only, wherever the reach begins: a note played out of tune asks from between two keys)
 export function chordNotes(chord: number[], lo: number, hi: number) {
   const pcs = new Set(chord.map(n => ((n % 12) + 12) % 12))
   const out: number[] = []
-  for (let m = lo; m <= hi; m++) if (pcs.has(((m % 12) + 12) % 12)) out.push(m)
+  for (let m = Math.ceil(lo); m <= hi; m++) if (pcs.has(((m % 12) + 12) % 12)) out.push(m)
   return out
 }
 
@@ -227,10 +228,11 @@ export function createConductor() {
       if (i < 0) i = pool.length - 1
       return pool[Math.max(0, Math.min(pool.length - 1, i + n))]
     },
-    // whether a note may harmonize the enemies here (the zone's "Dano só no tom"; always without it)
+    // whether a note may harmonize the enemies here (the zone's "Dano só no tom"; always without it); out of tune, it
+    // counts as the note it is nearest to
     fits(m: number) {
       if (!zone.inKey) return true
-      const pc = (n: number) => ((n % 12) + 12) % 12
+      const pc = (n: number) => ((Math.round(n) % 12) + 12) % 12
       if (zone.inKey === 'chord') return this.chord(true).some(c => pc(c) === pc(m))
       return SCALES[zone.chordScale].steps.includes(pc(m - zone.root))
     },
