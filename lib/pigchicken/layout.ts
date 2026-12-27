@@ -20,7 +20,7 @@ import { cleanAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { switchCountParam, switchEveryParam, switchMaxParam } from './horde-switch'
 import { DOME_SIZE, defaultDome, normalizeDome, type DomeParams } from './dome'
 import { HOUSE_SIZE, housePreset, houseRoof, houseWallPolygon, newHouseSeed, normalizeHouse, type HouseParams } from './houses'
-import { elementRoom, houseRooms } from './house-rooms'
+import { DOME_SOLIDS, elementRoom, houseRooms } from './house-rooms'
 import { createCollisionOcclusion, type CollisionMask } from '../chicken/collision-occlusion'
 import { TREE_SIZE, newTreeSeed, normalizeTree, treePreset, treeSurfaces, type TreeParams, type TreePoint } from './trees'
 import { normalizeTrampoline, type TrampolineParams } from './trampoline'
@@ -1163,13 +1163,16 @@ function operaBoxes({ x, y, h }: LayoutElement): Box[] {
 }
 
 // what the shots, notes and items lying around meet (combat's boxes)
-export function layoutBoxes(elements: LayoutElement[]): Box[] {
+// inside: the dome whose own platforms and walls these are, for what is fired in there; null: everything outside
+export function layoutBoxes(elements: LayoutElement[], inside: string | null = null): Box[] {
   const G = WORLD_GROUND_Y
   const out: Box[] = []
   const occlusion = createCollisionOcclusion(layoutCollisionMasks(elements))
   // (the houses' rooms: a Suporte inside one is only of whoever is in there)
   let rooms: ReturnType<typeof houseRooms> | null = null
+  const roomOf = (e: LayoutElement) => elementRoom(rooms ??= houseRooms(elements), e)
   elements.forEach((e, index) => {
+    if (DOME_SOLIDS.includes(e.kind) ? roomOf(e) !== inside : inside !== null) return
     // a Mesa de chickenchess: what falls lands on its top (only the top: shots and notes pass)
     if (e.kind === 'chesstable') {
       const t = chessTop(e)
@@ -1183,7 +1186,7 @@ export function layoutBoxes(elements: LayoutElement[]): Box[] {
     }
     // a Suporte de item's table: what falls lands on its board (only when the table is enabled; only the board, so it is no wall)
     if (e.kind === 'rack') {
-      if (!e.params.showTable || e.depth || elementRoom(rooms ??= houseRooms(elements), e)) return
+      if (!e.params.showTable || e.depth || roomOf(e)) return
       const t = rackTable(e)
       out.push({ l: t.x, t: t.y, r: t.x + t.w, b: Math.min(t.y + RACK_TABLE.board, G), solid: true, shots: false, notes: false })
       return
@@ -1196,7 +1199,7 @@ export function layoutBoxes(elements: LayoutElement[]): Box[] {
     const box: Box = { l: b.x, t: top, r: b.x + b.w, b: Math.min(b.y + b.h, G), solid, shots: e.shots, notes: e.notes }
     if (e.rebate) box.rebate = e.rebate
     if (isHard(e)) box.hard = true
-    const occluded = occlusion?.forBox(layoutCollisionDepth(e, index), box)
+    const occluded = inside !== null ? undefined : occlusion?.forBox(layoutCollisionDepth(e, index), box)
     // a shaped one (Chão, Parede) only meets what is inside its outline
     const outline = elementOutline(e)
     const occludedAt = outline ? (x: number, y: number) => !polygonContains(outline, x, y) || !!occluded?.(x, y) : occluded

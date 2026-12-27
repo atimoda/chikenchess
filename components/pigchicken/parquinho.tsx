@@ -43,6 +43,7 @@ import type { NetChickMirror, NetPlayerMirror } from "@/components/chicken/onlin
 import { PLAYER_COLORS, type BotMode } from "@/lib/chicken/lobby"
 import { botRideDelay, botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/chicken/bot-brain"
 import { botParams } from "@/lib/chicken/bot-params"
+import { wallBetween } from "@/lib/pigchicken/enemy-doors"
 import { botFoe, botItemKind, botWants, floorUnder, roofOver, shotBlocked } from "@/lib/pigchicken/bot-sense"
 import type { NetSpawn } from "@/lib/pigchicken/net-world"
 import { NOTE_FORCES, type NoteForces } from "@/lib/pigchicken/note-force"
@@ -136,11 +137,11 @@ import { cameraGroups, frameGroup, paneCamera, paneView, type CameraPane, type C
 import { paneCanvas, projectPane, type SplitViews } from "./split-view"
 import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
 import { FollowLayer, LayoutColliders, LayoutLayerView, LightGlowLayer, lightOf, PatioTreeStyles, WorldLayer } from "@/components/pigchicken/patio-layout"
-import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house-rooms"
+import { houseRooms, roomShotWalls, roomWays, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { atPortal } from "@/lib/chicken/portal"
 import { DomeFronts } from "@/components/pigchicken/dome-art"
-import { closedDomeRects, pointOverlapsDomes } from "@/lib/pigchicken/dome"
+import { boxOverlapsDomes, closedDomeRects, pointOverlapsDomes } from "@/lib/pigchicken/dome"
 import { HouseDusk, HouseRoomArt, useHouseDuskFilter } from "@/components/pigchicken/house-dusk"
 import { GONG_X, STAGES as TEMPLE_STAGES, createTemple, type TempleIO } from "@/lib/pigchicken/temple"
 import { TEMPLE_IDLE, playNoteStageSound, playsTempleMusic, playTempleSound, templeAmbience, type TempleSound } from "@/lib/pigchicken/temple-music"
@@ -426,6 +427,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const directRef = useRef<HTMLDivElement>(null)
   const splitHudRef = useRef<HTMLCanvasElement>(null)
+  const aimRef = useRef<HTMLCanvasElement>(null)
   const splitRef = useRef({ views: splitViews, players: splitPlayers, change: onSplit })
   splitRef.current = { views: splitViews, players: splitPlayers, change: onSplit }
 
@@ -1351,7 +1353,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         }
         for (const id of [...gongRuns.keys()]) if (!gongSet.has(id)) { gongRuns.delete(id); templeDraw.gongs.delete(`gong:${id}`) }
         const nextBoxes = layoutBoxes(shown)
-        shotRooms = new Map(houseRooms(shown).map(room => [room.id, { id: room.id, ...roomShotWalls(room), rect: room.room, dome: room.dome }]))
+        shotRooms = new Map(houseRooms(shown).map(room => [room.id, { id: room.id, ...roomShotWalls(room), ...roomWays(room), dome: room.dome }]))
+        // (a dome's own platforms and walls stop what is fired in there)
+        for (const room of shotRooms.values()) if (room.dome) room.boxes.push(...layoutBoxes(shown, room.id))
         combat.setHouseRooms(shotRooms)
         for (const pickup of combat.pickups) {
           if (!pickup.resting || pickup.y >= G) continue
@@ -2325,7 +2329,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
             const offered = combat.hover
             const items = kind && !armed && !botSlot ? combat.pickups.filter(p => combat.takeable(p) && botItemKind(p.owned.item, combat.item(p.owned.item)) === kind).map(p => ({ x: p.x, y: p.y, offered: p === offered })) : []
             // (the nearest enemies; whether a shot reaches them is asked only of the first few)
-            const foes = botSetup.mode === "follow" ? [] : combat.targets.filter(botFoe).map(t => ({ id: t.id, x: t.x, y: t.y - t.h / 2, d: Math.hypot(t.x - mx, t.y - t.h / 2 - my) })).filter(f => f.d < 1400).sort((a, b) => a.d - b.d)
+            const foes = botSetup.mode === "follow" ? [] : combat.targets.filter(t => botFoe(t) && !wallBetween(t, houseRoomsStore.roomOf(id))).map(t => ({ id: t.id, x: t.x, y: t.y - t.h / 2, d: Math.hypot(t.x - mx, t.y - t.h / 2 - my) })).filter(f => f.d < 1400).sort((a, b) => a.d - b.d)
               .map((f, i) => ({ id: f.id, x: f.x, y: f.y, clear: i < 5 && !shotBlocked(boxes, bx, by, f.x, f.y, kind === "instrument") }))
             const out = botStep(botNow.brain, {
               me: { x: mx, y: my, vx: xs.vx, vy: xs.vy, grounded: xs.grounded }, leader: { x: body.x, y: body.y, vx: body.vx, grounded: body.grounded }, ground: G,
@@ -2850,7 +2854,17 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // and nothing magnifies or repeats the world after it (components/pigchicken/draw/gl/layer.ts)
       const lensOn = (scopeK.get("p1") ?? 0) > 0 || extraList.some(([id]) => (scopeK.get(id) ?? 0) > 0)
       direct.start(!splitDrawn && !secondaryCanvases.length && !lensOn && !ghosts?.armed().length)
-      const drawScene = (ctx: CanvasRenderingContext2D, camera: CameraPoint, pane: ViewRect, viewer: string | null) => {
+      // a closed dome's front (ParquinhoForeground) goes over the view's canvas: with one in view, the reticles and
+      // the interface go on a canvas of their own over it, still behind the characters
+      const aimCanvas = (canvas: HTMLCanvasElement | null | undefined, camera: CameraPoint, pane: ViewRect, viewer: string | null) => {
+        if (!canvas) return null
+        const v = paneView(pane, camera, viewW, st.height)
+        const on = boxOverlapsDomes(v.x, v.y, v.x + v.w, v.y + v.h, closedDomeRects(elementsRef.current, editingRef.current, id => (viewer ? houseRoomsStore.roomOf(viewer) === id : houseRoomsStore.open.has(id))))
+        const shown = on ? "" : "none"
+        if (canvas.style.display !== shown) { canvas.style.display = shown; if (!on) canvas.width = canvas.height = 1 }
+        return on ? paneCanvas(canvas, pane, dpr) : null
+      }
+      const drawScene = (ctx: CanvasRenderingContext2D, camera: CameraPoint, pane: ViewRect, viewer: string | null, aimCtx: CanvasRenderingContext2D | null) => {
         ctx.save()
         projectPane(ctx, camera, main, pane)
         const view = paneView(pane, camera, viewW, st.height)
@@ -2859,12 +2873,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const seePrimary = !viewer || houseRoomsStore.sameRoom(viewer, "p1")
         const showsRoom = viewer ? (room: string | null | undefined) => houseRoomsStore.showsFrom(viewer, room) : undefined
         const closedDomes = closedDomeRects(elementsRef.current, editingRef.current, id => (viewer ? houseRoomsStore.roomOf(viewer) === id : houseRoomsStore.open.has(id)))
+        const showsFoe = (room: string | null | undefined) => houseRoomsStore.showsFoe(viewer, room)
         const own = viewer ? glowAt.get(viewer) : undefined, glowFrom = own ? [own] : glowFromAll
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
         drawOperas(ctx, operaPlay.operas.values(), camX, view, glowFrom, now / 1000)
         direct.raise = over => { over.setTransform(dpr, 0, 0, dpr, 0, 0); over.save(); projectPane(over, camera, main, pane); over.save(); over.translate(jx, camY + jy) }
-        const after = drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes, direct)
+        const after = drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes, direct, showsFoe)
         if (after !== ctx) { ctx.restore(); ctx.restore(); ctx = after }
         for (const ghost of ghosts?.armed() ?? []) {
           if (viewer && !houseRoomsStore.inRoom(viewer, ghost.room)) continue
@@ -2973,11 +2988,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const lensWorld = (x: number, y: number) => ({ x: x + camX, y: y - camY })
         const lensPaint = (lv: ViewRect) => {
           ctx.translate(0, camY)
-          drawWorld(ctx, combat, camX, lv, itemGlowRef.current, showsRoom, glowFrom)
+          drawWorld(ctx, combat, camX, lv, itemGlowRef.current, showsRoom, glowFrom, undefined, undefined, showsFoe)
           drawPoops(ctx, combat, camX, lv)
           drawNoteShots(ctx, combat.noteShots, camX, lv)
           drawBeam(ctx, combat, camX, lv)
         }
+        if (aimCtx) { ctx.restore(); ctx = aimCtx; ctx.save(); projectPane(ctx, camera, main, pane) }
         if (seePrimary && !(mouseOverUi && frameAim.source === "mouse")) {
           const lens = scopeDef ? lensAt(scopeDef, scopeK.get("p1") ?? 0) : null
           if (lens) drawLens(ctx, rx, ry, { ...lens, r: lens.r / camera.zoom }, lensWorld, lensPaint)
@@ -3110,8 +3126,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         ctx.restore()
       }
       ctx.clearRect(0, 0, stageWidth(), stageHeight())
-      drawScene(ctx, main, splitDrawn ? firstPane! : fullPane, splitDrawn ? "p1" : null)
-      for (const view of secondaryCanvases) if (view.back) drawScene(view.back, view.camera, view.pane, view.viewer)
+      const mainPane = splitDrawn ? firstPane! : fullPane, mainViewer = splitDrawn ? "p1" : null
+      const aimCtx = aimCanvas(aimRef.current, main, mainPane, mainViewer)
+      drawScene(ctx, main, mainPane, mainViewer, aimCtx)
+      for (const view of secondaryCanvases) if (view.back) drawScene(view.back, view.camera, view.pane, view.viewer, aimCanvas(splitRef.current.views?.canvas(view.viewer, "aim"), view.camera, view.pane, view.viewer))
       direct.end()
       // with the Visão Matrix or a Paleta de cores over the scene, the interface goes on its own canvas above them
       // (components/pigchicken/matrix-vision.tsx, patio-palette.tsx)
@@ -3121,7 +3139,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         splitHudRef.current.style.display = splitHud ? "" : "none"
         splitHudRef.current.style.zIndex = filterUp ? "206" : ""
       }
-      const overlay = splitHud ?? direct.over ?? ctx
+      const overlay = splitHud ?? aimCtx ?? direct.over ?? ctx
       if (splitHud && zoneBanner > 0 && !musicHere) drawZoneBanner(splitHud, combat.music.zone, zoneBanner)
       // one inventory per local player: a small row to the left of each player's avatar (top right); on desktop and
       // tablet the first player's is the big bar at the bottom right instead
@@ -3437,6 +3455,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       <canvas ref={splitHudRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" style={{ display: "none" }} width={1} height={1} />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[195] h-full w-full" />
       <div ref={directRef} className="contents" />
+      <canvas ref={aimRef} data-patio-aim aria-hidden="true" className="pointer-events-none fixed z-[198]" style={{ display: "none" }} width={1} height={1} />
       {ghostSession && <GhostSessionOverlay request={ghostSession} vignette={ghostVignette} touch={showTouch} />}
       {/* the Quadros de lousa's ghosts, behind the players and the chicks */}
       <div ref={ghostHostRef} data-patio-actors aria-hidden="true" className="pointer-events-none fixed inset-0 z-[198] [&_*]:!pointer-events-none" />

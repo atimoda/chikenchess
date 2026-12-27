@@ -58,15 +58,26 @@ export const houseRooms = (elements: readonly HouseElement[]) => elements.flatMa
 
 // what of the layout belongs to the room it is placed in: the item racks, the loose items, the Baús, the portals,
 // the Quadros de lousa and the Textos (seen and used only by whoever is inside, like the rest of the inside). Items
-// and portals must stand wholly between the room's walls with their middle under the ceiling. Sequencers use the
-// same rule for domes. Quadros de lousa and Textos (which are clipped to the room) belong to the room when their
-// centre is inside it (and not in a parallax depth of their own).
-export const ROOM_KINDS: readonly LayoutElement['kind'][] = ['rack', 'loose', 'chest', 'portal', 'entry', 'spawn', 'chalkboard', 'jukebox', 'vitrola']
-export function elementRoom(rooms: readonly HouseRoom[], el: Pick<LayoutElement, 'kind' | 'x' | 'y' | 'w' | 'h'> & { depth?: number }): string | null {
-  if (!ROOM_KINDS.includes(el.kind) || el.depth) return null
+// and portals must stand wholly between the room's walls with their middle under the ceiling. Quadros de lousa and
+// Textos (which are clipped to the room) belong to the room when their centre is inside it (and not in a parallax
+// depth of their own). A dome, whose inside shows through its cover, also has the targets, the buttons, the music's
+// devices and the platforms and walls that stand wholly in it: a house's façade is behind those.
+export const ROOM_KINDS: readonly LayoutElement['kind'][] = ['rack', 'loose', 'chest', 'portal', 'entry', 'spawn', 'chalkboard']
+export const DOME_SOLIDS: readonly LayoutElement['kind'][] = ['platform', 'terrace', 'pillar', 'ground', 'wall']
+export const DOME_KINDS: readonly LayoutElement['kind'][] = ['jukebox', 'vitrola', 'gong', 'resetstone', 'dummy', 'button', ...DOME_SOLIDS]
+type Placed = Pick<LayoutElement, 'kind' | 'x' | 'y' | 'w' | 'h'> & { depth?: number; rot?: number; layer?: LayoutElement['layer'] }
+export function elementRoom(rooms: readonly HouseRoom[], el: Placed): string | null {
+  const domeOnly = DOME_KINDS.includes(el.kind)
+  if (!(domeOnly || ROOM_KINDS.includes(el.kind)) || el.depth) return null
   const cx = el.x + el.w / 2, cy = el.y + el.h / 2
   const byCenter = el.kind === 'chalkboard'
-  const domeOnly = el.kind === 'jukebox' || el.kind === 'vitrola'
+  if (DOME_SOLIDS.includes(el.kind)) {
+    if (el.layer !== 'back' && el.layer !== 'scene') return null
+    // its four corners as it is turned (standing on the dome's floor, a little into it counts)
+    const a = (el.rot ?? 0) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a)
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const x = i * el.w / 2, y = j * el.h / 2; return [cx + x * cos - y * sin, cy + x * sin + y * cos] })
+    return rooms.find(({ outline, room }) => outline && corners.every(([x, y]) => y <= room.b + 8 && polygonContains(outline, x, Math.min(y, room.b - 1))))?.id ?? null
+  }
   for (const { id, room, outline, dome } of rooms) {
     if (domeOnly && !dome) continue
     if (outline) {
@@ -148,6 +159,9 @@ export function cleanNetHouses(raw: unknown): string[] | null {
   if (!Array.isArray(raw) || raw.length > 4) return null
   return raw.every(v => typeof v === 'string' && v.length <= 80) ? (raw as string[]) : null
 }
+
+/** What the enemies need of a room to come in (lib/pigchicken/enemy-doors.ts). */
+export const roomWays = (room: HouseRoom) => ({ rect: room.room, doors: room.secondDoor ? [room.door, room.secondDoor] : [room.door] })
 
 // the walls of a room as the boxes that stop what is fired inside it (lib/pigchicken/combat.ts Box), its ground floor
 // and the floors of its storeys (where what lies inside it rests)

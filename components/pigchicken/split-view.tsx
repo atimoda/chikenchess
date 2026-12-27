@@ -12,6 +12,7 @@ type ViewNodes = {
   world: HTMLDivElement
   actors: SVGGElement
   back: HTMLCanvasElement
+  aim: HTMLCanvasElement
   front: HTMLCanvasElement
 }
 
@@ -36,7 +37,7 @@ export class SplitViews {
     return () => { if (this.views.get(viewer) === view) this.views.delete(viewer) }
   }
 
-  canvas(viewer: string, layer: "back" | "front") {
+  canvas(viewer: string, layer: "back" | "aim" | "front") {
     return this.views.get(viewer)?.nodes[layer]
   }
 
@@ -142,16 +143,18 @@ export function PatioSplitView({ views, viewer, children }: {
   const clip = useRef<HTMLDivElement>(null)
   const actors = useRef<SVGGElement>(null)
   const back = useRef<HTMLCanvasElement>(null)
+  const aim = useRef<HTMLCanvasElement>(null)
   const front = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
-    if (!clip.current || !world.current || !actors.current || !back.current || !front.current) return
-    return views.attach(viewer, { clip: clip.current, world: world.current, actors: actors.current, back: back.current, front: front.current })
+    if (!clip.current || !world.current || !actors.current || !back.current || !aim.current || !front.current) return
+    return views.attach(viewer, { clip: clip.current, world: world.current, actors: actors.current, back: back.current, aim: aim.current, front: front.current })
   }, [views, viewer])
 
   return (
     <div ref={clip} data-patio-secondary={viewer} aria-hidden="true" inert className="pointer-events-none fixed inset-0 z-[204] bg-[#05060c]" style={{ visibility: "hidden", contain: "layout" }}>
       {children(world)}
       <canvas ref={back} className="absolute z-[195]" />
+      <canvas ref={aim} className="absolute z-[198]" style={{ display: "none" }} width={1} height={1} />
       <svg className="absolute inset-0 z-[200] h-full w-full overflow-visible"><g ref={actors} /></svg>
       <canvas ref={front} className="absolute z-[205]" />
       <div className="absolute z-[206]" style={{ left: "var(--split-left)", top: "var(--split-top)", right: 0, bottom: 0, borderLeft: "var(--split-border-x, 0) solid", borderTop: "var(--split-border-y, 0) solid", borderColor: "rgb(0 0 0 / 75%)" }} />

@@ -137,7 +137,7 @@ const POOL: readonly (readonly [string, number, number, number, number])[] = [
   ["#a5172c", 29, 2, 24, 2.5], ["#d94346", -18, 6, 11, 0.8], ["#d94346", 25, 3, 5, 0.65],
 ]
 /** What lies on the floor, under the fighters: stains, pieces of robots and the fallen. */
-export function glFloor(gl: GlStage, fx: EnemyEffects, camX: number, at: Place, visible: Visible) {
+export function glFloor(gl: GlStage, fx: EnemyEffects, camX: number, at: Place, visible: Visible, foeVisible?: (room: string | null | undefined) => boolean) {
   const { z } = at, X = (x: number) => at.x + (x - camX) * z
   for (const m of fx.stains) if (visible(m.x, m.y + 8, 24, 16)) gl.ellipse(X(m.x), at.y + (m.y + 1) * z, m.w / 2 * z, Math.max(0.8, m.w * 0.15) * z, rgb(m.color), 0.85 * Math.min(1, (STAIN_LASTS - m.age) / STAIN_FADES))
   for (const p of fx.pieces) {
@@ -146,6 +146,7 @@ export function glFloor(gl: GlStage, fx: EnemyEffects, camX: number, at: Place, 
     gl.rect(x, y, s * z, s * z, rgb(p.color)); gl.rect(x, y + (s - 1) * z, s * z, z, BLACK, 0.38)
   }
   for (const { body, age } of fx.bodies) {
+    if (foeVisible && !foeVisible(body.room)) continue
     if (!visible(body.x, body.y + 20, 320, 180)) continue
     const alpha = Math.min(1, (fx.settings.bodySeconds - age) / 0.45), s = body.h / 134 * Math.sqrt(fx.settings.pool / 100) * (1 - Math.exp(-age * 1.35)) * z
     if (age && fx.settings.pool) for (const [c, x, y, rx, ry] of POOL) gl.ellipse(X(body.x - body.face * body.h * 0.24) + x * s, at.y + body.y * z + y * s, rx * s, ry * s, rgb(c), alpha)

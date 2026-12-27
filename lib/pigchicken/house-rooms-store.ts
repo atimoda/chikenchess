@@ -42,6 +42,11 @@ export const houseRoomsStore = {
   isOpen: (house: string) => open.has(house),
   /** Outside, an open house, a dome whose shell renders over the contents, or a room in the editor. */
   shows: (room: string | null | undefined) => !room || editing || visible.has(room),
+  /** An enemy in this room (none: outside) is in sight of `viewer` (null: this screen, whose camera follows the first
+   *  player): from inside a house, only who came in is. */
+  showsFoe: (viewer: string | null, room: string | null | undefined) => editing || (room
+    ? viewer ? inside.get(viewer) === room || domes.has(room) && !inside.has(viewer) : inside.has(FIRST) ? open.has(room) : visible.has(room)
+    : !inside.has(viewer ?? FIRST)),
   /** this browser's player `who` is in this room (none: outside), where what lies there is hers to take or use */
   inRoom: (who: string, room: string | null | undefined) => (inside.get(who) ?? null) === (room || null),
   get editing() { return editing },
