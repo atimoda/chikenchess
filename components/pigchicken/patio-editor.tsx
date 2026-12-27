@@ -1581,7 +1581,7 @@ function FactoryFields({ factory, onChange, onEnd }: { factory: FactoryParams; o
   const tr = useT()
   const range = (key: keyof FactoryParams, label: string, step: number, unit = "") => <PatioRange label={tr(label)} min={FACTORY_LIMITS[key][0]} max={FACTORY_LIMITS[key][1]} step={step} value={factory[key]} display={`${factory[key]}${unit}`} onChange={v => onChange({ ...factory, [key]: v }, `factory-${key}`)} onEnd={onEnd} />
   return <div className="grid gap-field">
-    {range("time", msg("Tempo até a tampa"), 5, " s")}
+    {range("time", msg("Tempo até a prensa"), 5, " s")}
     {range("pull", msg("Força das esteiras"), 5, " px/s")}
     {range("zombies", msg("Máximo de zumbis"), 1)}
     {range("piks", msg("Piks no final"), 100)}

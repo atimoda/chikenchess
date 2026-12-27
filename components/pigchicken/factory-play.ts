@@ -15,6 +15,8 @@ import type { SetZombieRules } from "./zombie-rules"
 type Fireworks = { launchShow: (x: number, y: number, cfg: FireworkConfig, opts?: { accent?: string | readonly string[]; delay?: number; spreadX?: number }) => unknown }
 export type LinePlayer = { id: string; x: number; y: number; scale: number; up: boolean }
 // how much of it the view shows while the line runs: the three belts, Pig on the top one too
+// (the first seconds of a line show all of it: Pig at one end, the press at the other)
+const OPENING = 5, CRUSH = 45
 const LINE_VIEW = 1900, LINE_HIGH = 1030, VIEW_EDGE = 60
 const DRUMS = new Set<string>(["kick", "snare", "hat", "openHat"])
 const AWAY_Y = -90000
@@ -34,6 +36,7 @@ function play(s: FactorySound, volume: number) {
   else if (s.kind === "start") playNote("bass", 28, { vel: 0.6 * volume, dur: 2 })
   else if (s.kind === "canned") { playDrum("crash", 0.2, 0.7 * volume); [64, 62, 59, 52].forEach((m, i) => playNote("bassoon", m - 12, { at: 0.5 + i * 0.3, vel: 0.5 * volume, dur: 0.4 })) }
   else if (s.kind === "shift") playDrum("crash", 0, 0.8 * volume)
+  else if (s.kind === "slam") { playDrum("kick", 0, 0.5 * volume); playDrum("wood", 0.02, 0.35 * volume); playNote("bassoon", 28, { vel: 0.3 * volume, dur: 0.18 }) }
 }
 
 /** onFreed: a line was turned round with the eight machines in time (clean: nobody here fired a weapon in it). */
@@ -100,6 +103,7 @@ export function createFactoryPlay(combat: Combat, fireworks: Fireworks, setRules
           ...quiet,
           carry: (id, dx) => bodies.get(id)?.carry(dx),
           lift: (id, vy) => { const e = bodies.get(id); if (e && e.getMotionState().vy > -200) e.impulse(0, vy) },
+          crush: id => { const e = bodies.get(id); if (e) { e.hurt(CRUSH, e.getMotionState().x + 40); e.impulse(-520, -260) } },
           fire: n => { combat.fireNoteShot(n) },
           sound: e => {
             pending.push(e)
@@ -127,7 +131,7 @@ export function createFactoryPlay(combat: Combat, fireworks: Fireworks, setRules
         const l = s.x - VIEW_EDGE, r = s.x + FACTORY_SIZE.w + VIEW_EDGE
         if (s.phase === "idle" || px < s.x || px > s.x + FACTORY_SIZE.w || py > s.y + 40 || py < s.y - FACTORY_SIZE.h) continue
         const whole = Math.min(viewW / (r - l), viewH / (FACTORY_SIZE.h + 20))
-        const zoomMult = Math.min(1, s.phase === "line" ? Math.max(whole, Math.min(viewW / LINE_VIEW, viewH / LINE_HIGH)) : whole)
+        const zoomMult = Math.min(1, s.phase === "line" && s.t > OPENING ? Math.max(whole, Math.min(viewW / LINE_VIEW, viewH / LINE_HIGH)) : whole)
         const half = Math.min((r - l) / 2, viewW / zoomMult / 2)
         return { zoomMult, focusX: Math.max(l + half, Math.min(r - half, px)), lookDown: 0, smooth: 0.9 }
       }

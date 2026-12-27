@@ -59,7 +59,8 @@ export type FactoryState = {
   jet: number // s since the steam last blew
   workers: Worker[]
   eye: number; threw: number // the cabin's silhouette 0..1, s since it threw
-  lid: number // how far down, 0..1
+  lid: number // how far down the press is, 0..1
+  packs: number[] // the beats the press comes down on, one for each cabbage on its way or just canned
   score: FactoryScore; run: number
   sparks: { x: number; y: number; vx: number; vy: number; t: number; color: string }[]
 }
@@ -67,7 +68,7 @@ export type FactoryZombie = { id: number; x: number; y: number; face: number; bo
 export type FactorySound =
   | { kind: 'play'; note: ScoreNote; dur: number; at: number; call?: boolean }
   | { kind: 'tooth'; n: number; machine: MachineId } | { kind: 'spit' } | { kind: 'on'; machine: MachineId } | { kind: 'off'; machine: MachineId }
-  | { kind: 'fire'; midi: number } | { kind: 'scream' } | { kind: 'lost' } | { kind: 'start' } | { kind: 'canned' } | { kind: 'shift' } | { kind: 'done' }
+  | { kind: 'fire'; midi: number } | { kind: 'scream' } | { kind: 'lost' } | { kind: 'start' } | { kind: 'canned' } | { kind: 'shift' } | { kind: 'done' } | { kind: 'slam' }
 export type FactoryPlayer = { id: string; x: number; y: number; scale: number; up: boolean; plays: boolean }
 export type FactoryIO = {
   time: number; beat: number; spb: number // the zone's clock (s), its beats and the length of one
@@ -79,6 +80,7 @@ export type FactoryIO = {
   remove: (id: number, puff: boolean) => void
   carry: (player: string, dx: number) => void
   lift: (player: string, vy: number) => void
+  crush: (player: string) => void // under the press as it came down
   fire: (shot: Omit<NoteShot, 'id' | 'state' | 't'>) => void
   clear: (source: string) => void
   sound: (s: FactorySound) => void
@@ -98,6 +100,9 @@ const ALIEN_FROM = 5, LEAD = 1.7, RING = 72
 const JET_SPEED = 1290, JET_BLOW = 0.5
 const MUSTARD = 0.45 // what the compressor leaves of the zombies' pace
 const MAX_WORKERS = 24
+// the press: a cabbage for each bar, dropped three beats before; it waits, up, once Pig is this near
+const PACK_AHEAD = 3, PACK_AFTER = 3.5, PIG_NEAR = 0.86
+const PRESS_HALF = 78, PRESS_HIGH = 200, PRESS_STUN = 3
 const SONG = [76, 74, 71, 74, 69, 71, 67, 71]
 const BELT = (f: Floor) => FACTORY_BELTS[f]
 
@@ -121,7 +126,7 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
   const blank = (): Machine => ({ teeth: 0, on: false, open: 0, shut: -Infinity, fed: -Infinity, hit: 9, spit: 9, marked: false, since: 0 })
   const zero = (): FactoryScore => ({ machines: 0, saved: 0, flow: 0, dressed: 0, lost: 0 })
   const s: FactoryState = {
-    phase: 'idle', t: 0, x, y, beat: 0, machines: FACTORY_MACHINES.map(blank), pig: 0, way: 0, belts: [0, 0, 0], lift: FACTORY_LIFT.low, jet: 9, workers: [], eye: 0, threw: 9, lid: 0,
+    phase: 'idle', t: 0, x, y, beat: 0, machines: FACTORY_MACHINES.map(blank), pig: 0, way: 0, belts: [0, 0, 0], lift: FACTORY_LIFT.low, jet: 9, workers: [], eye: 0, threw: 9, lid: 0, packs: [],
     score: zero(), run: 0, sparks: [],
   }
   let spb = 60 / 118
@@ -277,10 +282,26 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
     thrownTo = Math.max(thrownTo, to)
   }
 
+  // ---------- the press ----------
+  /** While Pig's belt goes to it, a cabbage a bar drops in front of him and comes out as a can: what waits for him. */
+  function stepPress(before: number, jumped: boolean, inside: readonly FactoryPlayer[], io: FactoryIO) {
+    if (jumped || s.phase === 'canned' || s.phase === 'shift') s.packs = []
+    s.packs = s.packs.filter(at => s.beat - at < PACK_AFTER)
+    const bar = Math.floor((s.beat + PACK_AHEAD) / 4)
+    if (!jumped && bar > Math.floor((before + PACK_AHEAD) / 4) && (s.phase === 'idle' || (s.phase === 'line' && s.way > 0)) && s.pig < PIG_NEAR) s.packs.push(bar * 4)
+    if (s.phase === 'canned') return
+    s.lid = s.packs.reduce((most, at) => { const u = s.beat - at; return Math.max(most, u < -0.25 || u > 1.6 ? 0 : u < 0 ? (1 + u / 0.25) ** 2 : u < 0.4 ? 1 : 1 - (u - 0.4) / 1.2) }, 0)
+    if (!s.packs.some(at => before < at && s.beat >= at)) return
+    if (inside.length) io.sound({ kind: 'slam' })
+    const under = (q: { x: number; y: number }) => Math.abs(q.x - s.x - FACTORY_LID) < PRESS_HALF && q.y <= high(2) + 4 && q.y > high(2) - PRESS_HIGH
+    for (const q of inside) if (under(q)) io.crush(q.id)
+    for (const z of io.zombies) if (riders.has(z.id) && under(z)) io.still(z.id, PRESS_STUN)
+  }
+
   function start(io: FactoryIO) {
     machinesOff(); clearZombies(io, true); io.clear(src)
     for (const w of s.workers) w.state = 'leave'
-    s.pig = 0; s.score = zero(); s.run++; s.lid = 0
+    s.pig = 0; s.score = zero(); s.run++
     sent = s.beat; thrownTo = s.beat; waveIn = FIRST_WAVE; away = 0; sinceMusic = 0
     enter('line'); io.sound({ kind: 'start' })
   }
@@ -385,6 +406,7 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
         if (Math.abs(q.x - s.x - FACTORY_JET.x) < FACTORY_JET.half && rise > -4 && rise < 60) io.lift(q.id, -JET_SPEED)
       }
 
+      stepPress(before, jumped, inside, io)
       stepRiders(dt, io, moved)
       stepWorkers(dt, io)
       s.threw += dt
@@ -422,7 +444,7 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
         wave(dt, io, rand)
         throwNotes(io, up[0] ?? null)
       } else if (s.phase === 'canned') {
-        // the lid comes down, and the can rolls back to where the line begins
+        // the press comes down, and the can rolls back to where the line begins
         s.lid = Math.min(1, s.t / 0.25) * (s.t > 1 ? Math.max(0, 1 - (s.t - 1) / 0.6) : 1)
         if (s.t > 1.2) s.pig = Math.max(0, s.pig - dt / 3.6)
         if (s.t >= CANNED) { s.pig = 0; if (up.some(q => q.plays)) start(io); else enter('idle') }
@@ -434,7 +456,7 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
       }
     },
     /** Put to rest from outside (its element is removed, the Pátio closes). */
-    stop(io: Pick<FactoryIO, 'clear' | 'remove'>) { io.clear(src); clearZombies(io, false); s.workers = []; machinesOff(); s.pig = 0; enter('idle') },
+    stop(io: Pick<FactoryIO, 'clear' | 'remove'>) { io.clear(src); clearZombies(io, false); s.workers = []; s.packs = []; s.lid = 0; machinesOff(); s.pig = 0; enter('idle') },
   }
 }
 export type Factory = ReturnType<typeof createFactory>

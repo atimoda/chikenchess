@@ -11,13 +11,13 @@ const SPB = 60 / 118, DT = 1 / 60
 function line(params = {}) {
   const o = F.createFactory('t', 0, 1000, { ...F.defaultFactory(), ...params })
   let id = 1, time = 0
-  const w = { o, zombies: [], fired: [], sounds: [], still: [], carried: 0, lifted: [], player: { id: 'p1', x: 500, y: 1000 - 90, scale: 1, up: true, plays: true }, rand: () => 0.5, walk: true }
+  const w = { o, zombies: [], fired: [], sounds: [], still: [], carried: 0, lifted: [], crushed: 0, player: { id: 'p1', x: 500, y: 1000 - 90, scale: 1, up: true, plays: true }, rand: () => 0.5, walk: true }
   const io = {
     get time() { return time }, get beat() { return time / SPB }, spb: SPB, get zombies() { return w.zombies }, get players() { return w.player ? [w.player] : [] },
     spawn: (x, y, body, face) => { w.zombies.push({ id, x, y, body, face }); return id++ },
     move: (zid, x, y) => Object.assign(w.zombies.find(z => z.id === zid), { x, y }),
     still: (zid, secs) => w.still.push([zid, secs]), remove: zid => { w.zombies = w.zombies.filter(z => z.id !== zid) },
-    carry: (_, dx) => { w.carried += dx; w.player.x += w.hold ? 0 : dx }, lift: (_, vy) => w.lifted.push(vy),
+    carry: (_, dx) => { w.carried += dx; w.player.x += w.hold ? 0 : dx }, lift: (_, vy) => w.lifted.push(vy), crush: () => { w.crushed++ },
     fire: n => w.fired.push({ ...n, at: time }), clear: () => {}, sound: s => w.sounds.push(s), rand: () => w.rand(),
   }
   w.beat = () => time / SPB
@@ -187,6 +187,24 @@ test('with five machines in time the cabin throws notes that reach her on the be
   w.fired.length = 0; w.step(8)
   assert.ok(w.fired.length >= 2)
   for (const n of w.fired) { const b = n.arriveAt / SPB; assert.ok(Math.abs(b - Math.round(b)) < 0.05, String(b)) }
+})
+
+test('the press cans a cabbage each bar in front of Pig, and stops for as long as his belt does', () => {
+  const w = line({ zombies: 0, time: 200 }), s = w.o.state; w.hold = true
+  w.player.plays = false; w.step(9 * SPB)
+  assert.equal(s.phase, 'idle'); assert.ok(w.heard('slam') >= 1, 'it is at work before the line begins')
+  w.player.plays = true; w.step(1); w.sounds.length = 0
+  let deepest = 0; w.step(16 * SPB, () => { deepest = Math.max(deepest, s.lid) })
+  assert.equal(w.heard('slam'), 4); assert.equal(deepest, 1)
+  assert.equal(w.crushed, 0)
+  Object.assign(w.player, { x: F.FACTORY_LID, y: 1000 - 750 }); w.step(4 * SPB)
+  assert.equal(w.crushed, 1)
+  for (let i = 0; i < 4; i++) w.tune(i)
+  w.step(8 * SPB); w.sounds.length = 0; w.step(12 * SPB)
+  assert.equal(w.heard('slam'), 0); assert.equal(s.lid, 0); assert.equal(s.packs.length, 0)
+  // it waits for him, up
+  s.machines.forEach(m => { m.on = false; m.teeth = 0 }); s.pig = 0.9; w.step(8 * SPB)
+  assert.equal(s.lid, 0)
 })
 
 test('leaving it alone puts the line to rest; everyone turned into a Filhote loses it', () => {

@@ -1,26 +1,33 @@
-// The Fábrica de mostarda on the canvas (lib/pigchicken/factory.ts): the belts going, the machines' mouths, teeth and
-// levers, Pig on his way to the lid, the lift, the steam, the people at the machines and the score. In plain blocks for
-// now: this is the line to be played, its look comes after. Everything here goes behind the zombies and the notes.
+// The Fábrica de mostarda on the canvas (lib/pigchicken/factory.ts): the belts going, Pig on his way to the press and
+// what is canned before him, the lift, the steam, the people at the machines and the score. In plain blocks for
+// now: this is the line to be played, its look comes after. The machines are in factory-machines.ts. Everything here goes behind the zombies and the notes.
 import { glLayer } from "./gl/layer"
+import { COLD, INK, LIT, RED, drawDrive, drawMachine } from "./factory-machines"
 import { drawGuest } from "./opera"
 import {
-  BELT_THICK, FACTORY_BELTS, FACTORY_CABIN, FACTORY_JET, FACTORY_LID, FACTORY_LIFT, FACTORY_MACHINES, FACTORY_SIZE, FACTORY_START, FACTORY_WALKWAY, MACHINE, PIG_STAGES, pigStage,
-  type Factory, type Machine, type Worker,
+  BELT_THICK, FACTORY_BELTS, FACTORY_CABIN, FACTORY_CHUTE, FACTORY_FEED, FACTORY_JET, FACTORY_LID, FACTORY_LIFT, FACTORY_MACHINES, FACTORY_SIZE, FACTORY_START, FACTORY_WALKWAY, PIG_STAGES, pigStage,
+  type Factory, type MachineId, type Worker,
 } from "@/lib/pigchicken/factory"
 import type { Guest, GuestState } from "@/lib/pigchicken/opera"
 import type { ViewRect } from "@/lib/pigchicken/viewport"
 import { t as tr } from "@/lib/i18n"
 
 type Ctx = CanvasRenderingContext2D
-const LIT = "#f2b632", COLD = "#8b939b", INK = "#24282c"
 const LOOKS: Record<Worker["state"], GuestState> = { cured: "cured", walk: "seek", guard: "stand", grabbed: "grabbed", dance: "dance", leave: "flee" }
 
-function belt(ctx: Ctx, l: number, r: number, y: number, gone: number, view: ViewRect, camX: number) {
+/** way: Pig's belt says where it goes (1 to the press, -1 back, 0 stopped). */
+function belt(ctx: Ctx, l: number, r: number, y: number, gone: number, view: ViewRect, camX: number, way?: number) {
   ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(l, y, r - l, BELT_THICK, BELT_THICK / 2); ctx.fill()
   // its slats, and the rollers under it turning with it
   ctx.fillStyle = "#9aa1a8"
   const step = 46, off = ((gone % step) + step) % step, from = Math.max(l + 6, view.x - camX - 60), to = Math.min(r - 12, view.x - camX + view.w + 60)
   for (let x = l + off + Math.ceil((from - l - off) / step) * step; x < to; x += step) ctx.fillRect(x, y, 6, 7)
+  if (way !== undefined) {
+    ctx.strokeStyle = way > 0 ? RED : way < 0 ? LIT : "#59626b"; ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath()
+    for (let x = l + off + Math.ceil((from - l - off) / step) * step + 26; x < to - 10; x += step) { ctx.moveTo(x - way * 5, y + 8); ctx.lineTo(x + way * 5, y + 14); ctx.lineTo(x - way * 5, y + 20) }
+    ctx.stroke()
+    return
+  }
   ctx.strokeStyle = "#9aa1a8"; ctx.lineWidth = 3
   for (let x = l + 13; x < r; x += 118) {
     if (x < from - 20 || x > to + 20) continue
@@ -29,45 +36,58 @@ function belt(ctx: Ctx, l: number, r: number, y: number, gone: number, view: Vie
   }
 }
 
-function machine(ctx: Ctx, i: number, m: Machine, x: number, y: number, beat: number, t: number) {
-  const top = y - MACHINE.high, my = y - MACHINE.mouth, pulse = m.on ? Math.max(0, 1 - (beat - Math.floor(beat)) * 2.4) : 0
-  // crooked while it is out of time, straight and lit once it is in
-  ctx.save(); ctx.translate(x, y); ctx.rotate(m.on ? 0 : Math.sin(t * 2.3 + i * 1.7) * 0.012 + (i % 2 ? 0.02 : -0.02)); ctx.scale(1, 1 + pulse * 0.02); ctx.translate(-x, -y)
-  if (m.on) { ctx.fillStyle = `rgba(242,182,50,${0.35 + pulse * 0.4})`; ctx.beginPath(); ctx.roundRect(x - MACHINE.half - 7, top - 7, MACHINE.half * 2 + 14, MACHINE.high + 7, 14); ctx.fill() }
-  ctx.fillStyle = m.on ? "#e2cf9c" : "#dfe4e9"; ctx.beginPath(); ctx.roundRect(x - MACHINE.half, top, MACHINE.half * 2, MACHINE.high, 10); ctx.fill()
-  // the teeth of its gear, over the mouth
-  for (let k = 0; k < MACHINE.teeth; k++) {
-    const tx = x - 54 + k * 36, set = k < m.teeth, pop = set && k === m.teeth - 1 ? Math.max(0, 1 - m.hit * 4) : 0
-    ctx.fillStyle = set ? LIT : COLD; ctx.fillRect(tx - 11 - pop * 4, top + 24 - pop * 4, 22 + pop * 8, 26 + pop * 8)
-  }
-  // the mouth
-  const shake = m.spit < 0.3 ? Math.sin(m.spit * 70) * 6 * (1 - m.spit / 0.3) : 0, open = m.on ? 0.5 + pulse * 0.5 : m.open
-  ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x + shake, my, 46, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = open > 0 ? LIT : "#3a3f45"; ctx.beginPath(); ctx.arc(x + shake, my, 8 + 32 * open, 0, Math.PI * 2); ctx.fill()
-  if (!open) { ctx.strokeStyle = COLD; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x + shake - 30, my); ctx.lineTo(x + shake + 30, my); ctx.stroke() }
-  ctx.restore()
-  // the lever, up while it works
-  const lx = x + MACHINE.lever, a = m.on ? -1.15 : 0.5
-  ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(lx, y - 46); ctx.lineTo(lx + Math.cos(a) * 44, y - 46 + Math.sin(a) * 44); ctx.stroke()
-  ctx.fillStyle = m.on ? LIT : "#b04a3c"; ctx.beginPath(); ctx.arc(lx + Math.cos(a) * 44, y - 46 + Math.sin(a) * 44, 10, 0, Math.PI * 2); ctx.fill()
-  if (m.marked) { ctx.fillStyle = Math.sin(t * 12) > 0 ? "#ff5a4a" : "#6e2a24"; ctx.beginPath(); ctx.arc(x, top - 22, 13, 0, Math.PI * 2); ctx.fill() }
+/** What the machines in time give, over the belts: the lift, the walkway, the steam and the mustard under the zombies. */
+function works(ctx: Ctx, o: Factory, X: (n: number) => number, y: number) {
+  const s = o.state, on = (id: MachineId) => s.machines[FACTORY_MACHINES.findIndex(q => q.id === id)].on
+  ctx.fillStyle = on("press") ? LIT : "#7f868d"; ctx.beginPath(); ctx.roundRect(X(FACTORY_LIFT.l), y - s.lift, FACTORY_LIFT.r - FACTORY_LIFT.l, 18, 6); ctx.fill()
+  if (on("clock")) { ctx.fillStyle = LIT; ctx.beginPath(); ctx.roundRect(X(FACTORY_WALKWAY.l), y - FACTORY_WALKWAY.high, FACTORY_WALKWAY.r - FACTORY_WALKWAY.l, 14, 5); ctx.fill() }
+  const jy = y - FACTORY_BELTS[FACTORY_JET.floor].high, blow = s.jet < 0.7 ? 1 - s.jet / 0.7 : 0
+  ctx.fillStyle = on("valve") ? LIT : COLD; ctx.fillRect(X(FACTORY_JET.x) - FACTORY_JET.half, jy + BELT_THICK, FACTORY_JET.half * 2, 12)
+  if (blow > 0) for (let i = 0; i < 7; i++) { const u = (i + s.jet * 7) / 7; ctx.fillStyle = `rgba(240,244,248,${0.4 * blow})`; ctx.beginPath(); ctx.arc(X(FACTORY_JET.x) + Math.sin(i * 2.4 + s.jet * 9) * 16, jy - u * 330, 22 + i * 5, 0, Math.PI * 2); ctx.fill() }
 }
 
-/** What each machine's work looks like, over its belt. */
-function works(ctx: Ctx, o: Factory, X: (n: number) => number, y: number) {
-  const s = o.state, m = (id: string) => { const i = FACTORY_MACHINES.findIndex(q => q.id === id); return { m: s.machines[i], def: FACTORY_MACHINES[i] } }
-  const st = m("stamp"), down = st.m.on ? st.m.open : 0, sy = y - FACTORY_BELTS[0].high
-  ctx.fillStyle = "#3f454b"; ctx.fillRect(X(st.def.x) - 12, sy - 300, 24, 60 + down * 210); ctx.fillStyle = st.m.on ? LIT : COLD; ctx.fillRect(X(st.def.x) - 120, sy - 250 + down * 214, 240, 32)
-  ctx.fillStyle = m("press").m.on ? LIT : "#7f868d"; ctx.beginPath(); ctx.roundRect(X(FACTORY_LIFT.l), y - s.lift, FACTORY_LIFT.r - FACTORY_LIFT.l, 18, 6); ctx.fill()
-  if (m("clock").m.on) { ctx.fillStyle = LIT; ctx.beginPath(); ctx.roundRect(X(FACTORY_WALKWAY.l), y - FACTORY_WALKWAY.high, FACTORY_WALKWAY.r - FACTORY_WALKWAY.l, 14, 5); ctx.fill() }
-  const jy = y - FACTORY_BELTS[FACTORY_JET.floor].high, blow = s.jet < 0.7 ? 1 - s.jet / 0.7 : 0
-  ctx.fillStyle = m("valve").m.on ? LIT : COLD; ctx.fillRect(X(FACTORY_JET.x) - FACTORY_JET.half, jy + BELT_THICK, FACTORY_JET.half * 2, 12)
-  if (blow > 0) for (let i = 0; i < 7; i++) { const u = (i + s.jet * 7) / 7; ctx.fillStyle = `rgba(240,244,248,${0.4 * blow})`; ctx.beginPath(); ctx.arc(X(FACTORY_JET.x) + Math.sin(i * 2.4 + s.jet * 9) * 16, jy - u * 330, 22 + i * 5, 0, Math.PI * 2); ctx.fill() }
+/** The mustard the compressor lets out on the belts, going with them. */
+function puddles(ctx: Ctx, o: Factory, X: (n: number) => number, y: number, t: number) {
+  if (!o.state.machines[FACTORY_MACHINES.findIndex(q => q.id === "compressor")].on) return
+  ctx.fillStyle = "#e0a81e"
+  FACTORY_BELTS.forEach((b, f) => { for (let k = 0; k < 9; k++) {
+    const span = b.r - b.l - 160, x = b.l + 80 + ((((k * span) / 9 + o.state.belts[f]) % span) + span) % span
+    ctx.beginPath(); ctx.ellipse(X(x), y - b.high + 1, 52 + (k % 3) * 14, 6 + Math.sin(t * 3 + k) * 1, 0, 0, Math.PI * 2); ctx.fill()
+  } })
+}
+
+/** What goes to the press before Pig: a cabbage drops, rolls under it, and leaves by the chute as a can. */
+function pack(ctx: Ctx, u: number, X: (n: number) => number, y: number) {
+  const by = y - FACTORY_BELTS[2].high, R = 40, { l, r, high, drop } = FACTORY_CHUTE
+  if (u < 0) {
+    const fall = Math.min(1, (u + 3) / 0.7), roll = Math.max(0, Math.min(1, (u + 2.1) / 1.4)), x = FACTORY_FEED + (FACTORY_LID - FACTORY_FEED) * roll
+    ctx.save(); ctx.translate(X(x), by - R - (1 - fall * fall) * 250); ctx.rotate((x - FACTORY_FEED) / R)
+    ctx.fillStyle = "#7fb069"; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#4f7f45"; ctx.lineWidth = 5; ctx.lineCap = "round"
+    for (const a of [0.4, 2.5, 4.6]) { ctx.beginPath(); ctx.arc(Math.cos(a) * 14, Math.sin(a) * 14, 20, a - 1.3, a + 1.1); ctx.stroke() }
+    ctx.restore()
+    return
+  }
+  // juice, for a moment
+  if (u < 0.5) { ctx.fillStyle = "#a9d18e"; for (let k = 0; k < 10; k++) { const a = -Math.PI * (0.04 + 0.92 * k / 9), d = 60 + u * 260; ctx.beginPath(); ctx.arc(X(FACTORY_LID) + Math.cos(a) * d, by - 14 + Math.sin(a) * d * 0.5 + u * u * 160, 9 * (1 - u), 0, Math.PI * 2); ctx.fill() } }
+  const go = Math.max(0, u - 0.45) * 240, x = FACTORY_LID + go, down = Math.max(0, Math.min(1, (x - l) / (r - l)))
+  if (x > r) return
+  ctx.save(); ctx.translate(X(x), (x < l ? by : y - high + down * drop) - 30); ctx.rotate(go / 30)
+  ctx.fillStyle = "#e3e7ea"; ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#7fb069"; ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#e3e7ea"; ctx.fillRect(-4, -21, 8, 42)
+  ctx.restore()
+}
+
+/** The press at the end of Pig's belt: a block as wide as he is, on a thick piston. It shakes, up, once he is near. */
+function press(ctx: Ctx, o: Factory, x: number, by: number, t: number) {
+  const s = o.state, near = s.phase === "line" && s.way > 0 && s.pig > 0.86 ? Math.sin(t * 46) * 3 : 0, bottom = by - 206 + s.lid * (s.phase === "canned" ? 94 : 188)
+  ctx.fillStyle = "#c9d0d6"; ctx.fillRect(x - 17 + near, by - 330, 34, bottom - 70 - by + 330)
+  ctx.fillStyle = near ? RED : "#59626b"; ctx.beginPath(); ctx.roundRect(x - 78 + near, bottom - 84, 156, 74, 8); ctx.fill()
+  ctx.fillStyle = INK; ctx.fillRect(x - 70 + near, bottom - 14, 140, 14)
+  ctx.fillStyle = LIT; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x - 66 + k * 36 + near, bottom - 22); ctx.lineTo(x - 48 + k * 36 + near, bottom - 22); ctx.lineTo(x - 30 + k * 36 + near, bottom - 46); ctx.lineTo(x - 48 + k * 36 + near, bottom - 46); ctx.fill() }
 }
 
 /** Pig, tied up as a sausage: a block for each thing they put on him. */
 function pig(ctx: Ctx, o: Factory, x: number, y: number, t: number) {
-  const s = o.state, stage = s.phase === "canned" ? PIG_STAGES : pigStage(s.pig), wag = Math.sin(t * 9) * (s.phase === "shift" || s.phase === "done" ? 7 : 3)
+  const s = o.state, stage = s.phase === "canned" ? PIG_STAGES : pigStage(s.pig), free = s.phase === "shift" || s.phase === "done", scared = s.phase === "canned" || (s.phase === "line" && s.way > 0), wag = Math.sin(t * (scared ? 13 : 9)) * (free ? 7 : scared ? 3 + s.pig * 6 : 2)
   if (s.phase === "canned" && s.t > 0.4) {
     // the can, rolling back
     ctx.save(); ctx.translate(x, y - 56); ctx.rotate(s.t > 1.2 ? (s.pig - 1) * (FACTORY_LID - FACTORY_START) / 56 : 0)
@@ -80,7 +100,14 @@ function pig(ctx: Ctx, o: Factory, x: number, y: number, t: number) {
   ctx.fillStyle = "#f4a7a7"; ctx.beginPath(); ctx.roundRect(-62, -76, 124, 62, 30); ctx.fill()
   ctx.beginPath(); ctx.arc(54, -74 + wag * 0.4, 32, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(34, -98); ctx.lineTo(42, -122 + wag); ctx.lineTo(56, -102); ctx.fill()
   ctx.fillStyle = "#e58a8f"; ctx.beginPath(); ctx.ellipse(76, -68 + wag * 0.4, 13, 11, 0, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(60, -84 + wag * 0.4, 4, 0, Math.PI * 2); ctx.fill()
+  // his face says how it goes: wide eyes and an open mouth on the way there, shut and smiling on the way back
+  const ey = -86 + wag * 0.4
+  ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.lineCap = "round"
+  if (scared) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(59, ey, 10, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(63, ey, 4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#8c3b45"; ctx.beginPath(); ctx.ellipse(62, ey + 34, 8, 6 + Math.abs(wag) * 0.6, 0, 0, Math.PI * 2); ctx.fill() }
+  else if (free || s.way < 0) { ctx.beginPath(); ctx.arc(59, ey + 3, 7, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); ctx.beginPath(); ctx.arc(60, ey + 28, 9, 0.2, Math.PI - 0.4); ctx.stroke() }
+  else { ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(60, ey, 4, 0, Math.PI * 2); ctx.fill() }
+  // the ropes, until he is free
+  if (!free) { ctx.strokeStyle = "#8a5a2c"; ctx.lineWidth = 7; for (const k of [-34, 4]) { ctx.beginPath(); ctx.moveTo(k, -75); ctx.quadraticCurveTo(k + 12, -44, k, -15); ctx.stroke() } }
   // napkin, mustard, parsley, bow, label
   if (stage >= 1) { ctx.fillStyle = "#f7f3e8"; ctx.beginPath(); ctx.moveTo(22, -62); ctx.lineTo(52, -44); ctx.lineTo(24, -20); ctx.fill() }
   if (stage >= 2) { ctx.strokeStyle = "#e0a81e"; ctx.lineWidth = 9; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath(); for (let i = 0; i <= 6; i++) ctx.lineTo(-48 + i * 12, i % 2 ? -58 : -72); ctx.stroke() }
@@ -120,13 +147,15 @@ export function drawFactories(ctx: Ctx, factories: Iterable<Factory>, camX: numb
     const s = o.state, x = s.x - camX, y = s.y, X = (n: number) => x + n
     if (s.x + FACTORY_SIZE.w < view.x - 200 || s.x > view.x + view.w + 200) continue
     silhouette(ctx, X(FACTORY_CABIN.x), y - FACTORY_CABIN.high, s.eye, s.threw, t)
-    FACTORY_MACHINES.forEach((m, i) => { if (X(m.x) > view.x - camX - 200 && X(m.x) < view.x - camX + view.w + 200) machine(ctx, i, s.machines[i], X(m.x), y - FACTORY_BELTS[m.floor].high, s.beat, t) })
+    drawDrive(ctx, s.machines, X, h => y - h, s.belts[2])
+    FACTORY_MACHINES.forEach((m, i) => { if (X(m.x) > view.x - camX - 200 && X(m.x) < view.x - camX + view.w + 200) drawMachine(ctx, i, s.machines[i], X(m.x), y - FACTORY_BELTS[m.floor].high, s.beat, t) })
     works(ctx, o, X, y)
-    FACTORY_BELTS.forEach((b, i) => belt(ctx, X(b.l), X(b.r), y - b.high, s.belts[i], view, camX))
+    FACTORY_BELTS.forEach((b, i) => belt(ctx, X(b.l), X(b.r), y - b.high, s.belts[i], view, camX, i === 2 ? s.way : undefined))
+    puddles(ctx, o, X, y, t)
     const by = y - FACTORY_BELTS[2].high
-    // the lid over its place, and Pig
-    ctx.fillStyle = "#c9ced3"; ctx.fillRect(X(FACTORY_LID) - 5, by - 300, 10, 60 + s.lid * 130); ctx.beginPath(); ctx.roundRect(X(FACTORY_LID) - 62, by - 246 + s.lid * 130, 124, 20, 8); ctx.fill()
+    for (const at of s.packs) pack(ctx, s.beat - at, X, y)
     pig(ctx, o, X(FACTORY_START + s.pig * (FACTORY_LID - FACTORY_START)), by, t)
+    press(ctx, o, X(FACTORY_LID), by, t)
     for (const w of s.workers) {
       const g: Guest = { id: w.id, body: w.body, x: w.x, face: w.face, state: LOOKS[w.state], t: w.t, seat: null, by: w.by }
       drawGuest(ctx, layer, g, X(w.x), y - FACTORY_BELTS[w.floor].high, s.beat * 0.75, t, w.state === "walk" ? 170 : undefined)

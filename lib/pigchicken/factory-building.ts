@@ -1,5 +1,5 @@
 // The Fábrica de mostarda's measures (docs/mechanics/patio/factory.md): three belts one over the other in a building
-// cut open, eight machines standing behind them, the lid at the end of the top one and the cabin over it all. In
+// cut open, eight machines standing behind them, the press at the end of the top one and the cabin over it all. In
 // pixels from its left side and up from its floor. Pure, shared by what happens in it, what is solid and the drawing.
 export const FACTORY_SIZE = { w: 2900, h: 1120 } as const
 export type Floor = 0 | 1 | 2
@@ -30,12 +30,24 @@ export const machineAt = (i: number) => { const m = FACTORY_MACHINES[i]; return 
 export const FACTORY_LIFT = { l: 2566, r: 2726, low: FACTORY_BELTS[0].high, top: FACTORY_BELTS[1].high } as const
 export const FACTORY_WALKWAY = { l: 1640, r: 1930, high: 588 } as const
 export const FACTORY_JET = { x: 420, half: 62, floor: 1 } as const
-/** Where the lid comes down, where Pig starts, and the cabin with whoever is in it. */
+/** Where the press comes down (the lid of Pig's can), where Pig starts, and the cabin with whoever is in it. */
 export const FACTORY_LID = 2350, FACTORY_START = 480
+/** What goes to the press in front of Pig: where a cabbage drops on the belt, and the chute its can leaves by. */
+export const FACTORY_FEED = 2120
+export const FACTORY_CHUTE = { l: 2446, r: 2880, high: 744, drop: 110 } as const
+/** The wheel that moves Pig's belt, on the wall behind it: each machine has a pipe to it. */
+export const FACTORY_WHEEL = { x: 1350, high: 890, r: 78 } as const
 export const FACTORY_CABIN = { x: 2700, high: 900 } as const
 export const FACTORY_STEP = { l: 170, r: 300, high: 45 } as const
 
 type P = [number, number]
+/** Each machine's pipe, from its body to the wheel. */
+export function factoryPipe(i: number): P[] {
+  const m = FACTORY_MACHINES[i], k = FACTORY_MACHINES.filter((q, n) => q.floor === m.floor && n < i).length, { x, high, r } = FACTORY_WHEEL
+  if (m.floor === 2) { const side = Math.sign(x - m.x); return [[m.x + side * (MACHINE.half - 10), high], [x - side * r, high]] }
+  const top = FACTORY_BELTS[m.floor].high + MACHINE.high, duct = top + 24 + k * 11, up = 1172 + (m.floor * 3 + k) * 12, into = high - 40 + (m.floor * 3 + k) * 12 + (m.floor ? 8 : 0)
+  return [[m.x, top - 10], [m.x, duct], [up, duct], [up, into], [x - r + 20, into]]
+}
 const text = (lines: P[][]) => lines.map(l => l.map(([x, high]) => `${x},${FACTORY_SIZE.h - high}`).join(' ')).join('|')
 /** The floors that stay where they are, for the boneco to stand on (the lift and the walkway come and go). */
 export const factoryFloors = (): P[][] => [

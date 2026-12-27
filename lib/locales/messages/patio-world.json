@@ -1449,7 +1449,7 @@
  "Praça sem zumbis": {"pt":"Praça sem zumbis","en":"Square without zombies","es":"Plaza sin zombis","zh":"没有僵尸的广场","hi":"बिना ज़ॉम्बी वाला चौक","ja":"ゾンビのいない広場","ru":"Площадь без зомби","fr":"Place sans zombies"},
  "Piks no final": {"pt":"Piks no final","en":"Piks at the end","es":"Piks al final","zh":"结束时的 Piks","hi":"अंत में Piks","ja":"最後のPiks","ru":"Piks в конце","fr":"Piks à la fin"},
  "Fábrica de mostarda": {"pt":"Fábrica de mostarda","en":"Mustard factory","es":"Fábrica de mostaza","zh":"芥末工厂","hi":"सरसों का कारख़ाना","ja":"マスタード工場","ru":"Горчичная фабрика","fr":"Moutarderie"},
- "Tempo até a tampa": {"pt":"Tempo até a tampa","en":"Time to the lid","es":"Tiempo hasta la tapa","zh":"到盖子的时间","hi":"ढक्कन तक का समय","ja":"フタまでの時間","ru":"Время до крышки","fr":"Temps jusqu’au couvercle"},
+ "Tempo até a prensa": {"pt":"Tempo até a prensa","en":"Time to the press","es":"Tiempo hasta la prensa","zh":"到压机的时间","hi":"प्रेस तक का समय","ja":"プレスまでの時間","ru":"Время до пресса","fr":"Temps jusqu’à la presse"},
  "Força das esteiras": {"pt":"Força das esteiras","en":"Belt pull","es":"Fuerza de las cintas","zh":"传送带的拉力","hi":"पट्टों का खिंचाव","ja":"ベルトの強さ","ru":"Тяга лент","fr":"Force des tapis"},
  "Máximo de zumbis": {"pt":"Máximo de zumbis","en":"Most zombies at once","es":"Máximo de zombis","zh":"僵尸上限","hi":"ज़ॉम्बी की अधिकतम संख्या","ja":"ゾンビの上限","ru":"Максимум зомби","fr":"Zombies au maximum"},
  "Máquinas no tempo": {"pt":"Máquinas no tempo","en":"Machines in time","es":"Máquinas a tiempo","zh":"合拍的机器","hi":"लय में मशीनें","ja":"リズムの合った機械","ru":"Машин в ритме","fr":"Machines en rythme"},
