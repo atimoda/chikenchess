@@ -20,7 +20,7 @@ import { DomeArt, PlacedDomeArt } from "./dome-art"
 import { HouseArt, PlacedHouseArt } from "./house-art"
 import { TownHouseGlow } from "./street/town-house"
 import { shiningHouse } from "@/lib/pigchicken/town-front"
-import { elementRoom, houseRooms, roomFloorSlab } from "@/lib/pigchicken/house-rooms"
+import { DOME_SOLIDS, elementRoom, houseRooms, roomFloorSlab } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { CustomTreeArt, CustomTreeStyles } from "./tree-art"
 import { SceneryWindStyles } from "./scenery-wind-bend"
@@ -119,8 +119,9 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, only, l
   const rooms = useMemo(() => houseRooms(elements), [elements])
   const runs = useMemo(() => depthRuns((only ?? elements).filter(el => el.layer === layer && !ELEMENT_DEFS[el.kind].entity
     && (power === undefined || power === drawnApart(el)) && (editing || !el.hidden) && !(bare && isDecorOnly(el))
-    // a Quadro de lousa or Texto inside a house is drawn over the room's interior by HouseRoomArt
-    && !(el.kind === "chalkboard" && elementRoom(rooms, el)))), [elements, only, layer, editing, power, bare, rooms])
+    // a Quadro de lousa or Texto inside a house, and a platform or wall inside a dome, are drawn over the room's
+    // interior by HouseRoomArt
+    && !((el.kind === "chalkboard" || DOME_SOLIDS.includes(el.kind)) && elementRoom(rooms, el)))), [elements, only, layer, editing, power, bare, rooms])
   const poles = useMemo(() => only && new Set(only.map(el => el.id)), [only])
   const nth: Record<string, number> = {}
   return (
@@ -250,7 +251,7 @@ const BuildingCollider = memo(function BuildingCollider({ id, x, y, w, h, rot, b
 // a closed outline (a Chão or Parede, or any "Objeto duro"): the engine reads its edges as floors (facing up),
 // walls (steep) and ceilings (facing down); `data-chicken-hard` makes all of them solid and blocks walking through
 // shut: a closed building, whose ceilings stop her whole body
-const ShapeCollider = memo(function ShapeCollider({ id, outline, hard, depth, room, shut }: { id: string; outline: [number, number][]; hard: boolean; depth: number; room?: string; shut?: boolean }) {
+const ShapeCollider = memo(function ShapeCollider({ id, outline, hard, depth, room, shell, shut }: { id: string; outline: [number, number][]; hard: boolean; depth: number; room?: string; shell?: boolean; shut?: boolean }) {
   const { box, shape } = useMemo(() => {
     const xs = outline.map(p => p[0]), ys = outline.map(p => p[1])
     const x = Math.min(...xs), y = Math.min(...ys)
@@ -259,7 +260,7 @@ const ShapeCollider = memo(function ShapeCollider({ id, outline, hard, depth, ro
       shape: outline.map(([px, py]) => `${(px - x).toFixed(2)},${(py - y).toFixed(2)}`).join(" "),
     }
   }, [outline])
-  return <div data-chicken-id={id} data-chicken-depth={depth} data-chicken-world-box={box} data-chicken-shape={shape} data-chicken-room={room} data-chicken-hollow={room ? true : undefined} data-chicken-hard={hard || undefined} data-chicken-shut={shut || undefined} data-chicken-nearby className="absolute" />
+  return <div data-chicken-id={id} data-chicken-depth={depth} data-chicken-world-box={box} data-chicken-shape={shape} data-chicken-room={room} data-chicken-hollow={shell || undefined} data-chicken-hard={hard || undefined} data-chicken-shut={shut || undefined} data-chicken-nearby className="absolute" />
 })
 
 // a Mesa de chickenchess (lib/pigchicken/chess-table.ts): its table a hard block from its top to the floor, each stool
@@ -458,7 +459,7 @@ function HouseRoomColliders({ elements }: { elements: LayoutElement[] }) {
   const open = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.open, () => houseRoomsStore.open)
   const rooms = useMemo(() => (open.size ? houseRooms(elements).filter(room => open.has(room.id)) : []), [elements, open])
   return <>{rooms.map(room => {
-    if (room.outline) return <ShapeCollider key={room.id} id={`room:${room.id}:shell`} room={room.id} outline={room.outline} hard depth={ROOM_DEPTH} />
+    if (room.outline) return <ShapeCollider key={room.id} id={`room:${room.id}:shell`} room={room.id} shell outline={room.outline} hard depth={ROOM_DEPTH} />
     const { l, t, r, b } = room.room, w = roomFloorSlab(room)
     return [
       <div key={`${room.id}:ground`} data-chicken-room={room.id} data-chicken-id={`room:${room.id}:ground`} data-chicken-depth={ROOM_DEPTH}
@@ -520,11 +521,13 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         if (el.kind === "building" && el.params.building && !upright) return <BuildingCollider key={el.id} id={el.id} x={el.x} y={el.y} w={el.w} h={el.h} rot={el.rot} building={el.params.building} depth={depth} />
         // the Mureta com cerca: a floating floor along the top of its wall, under the balustrade
         if (el.kind === "balustrade") return <div key={el.id} data-chicken-id={el.id} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={`0,${BALUSTRADE_FLOOR} ${el.w},${BALUSTRADE_FLOOR}`} data-chicken-nearby className="absolute" />
+        // (a platform or a wall inside a dome is only of whoever is in there)
+        const room = DOME_SOLIDS.includes(el.kind) ? elementRoom(rooms, el) ?? undefined : undefined
         const outline = elementOutline(el) ?? (isHard(el) ? elementCorners(el) : null)
-        if (outline) return <ShapeCollider key={el.id} id={el.id} outline={outline} hard={isHard(el)} depth={depth} />
+        if (outline) return <ShapeCollider key={el.id} id={el.id} outline={outline} hard={isHard(el)} depth={room ? ROOM_DEPTH : depth} room={room} />
         const b = elementBounds(el)
         const line = elementFloorLine(el)
-        return <div key={el.id} data-chicken-id={el.id} data-chicken-depth={depth} data-chicken-world-box={`${b.x},${b.y},${b.w},${b.h}`} data-chicken-line={line ?? undefined} className="absolute" style={{ left: b.x, top: b.y, width: b.w, height: b.h }} />
+        return <div key={el.id} data-chicken-id={el.id} data-chicken-room={room} data-chicken-depth={room ? ROOM_DEPTH : depth} data-chicken-world-box={`${b.x},${b.y},${b.w},${b.h}`} data-chicken-line={line ?? undefined} className="absolute" style={{ left: b.x, top: b.y, width: b.w, height: b.h }} />
       })}
       {rooms.map(room => room.outline && <ShapeCollider key={room.id} id={room.id} outline={room.outline} hard={false} depth={ROOM_DEPTH} />)}
       <PowerFloors elements={elements} />

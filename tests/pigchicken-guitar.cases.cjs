@@ -160,7 +160,7 @@ test('Cordas: fewer strings leave out the highest, a 7th goes a fourth under the
 
 test('the scale: the string of how high the aim points (the left side upside down), the fret of its reach', () => {
   const s = scale(), music = zone(64, 'minor')
-  assert.equal(s.label, 'Violão')
+  assert.equal(s.label, 'Violão vertical')
   assert.ok(INSTRUMENT_SCALE_IDS.includes('guitar'))
   assert.equal(s.frets, 12)
   assert.equal(s.strings, 6)
@@ -280,15 +280,16 @@ test('the chord from the rung aimed at: root, fifth, octave, tenth, in the zone\
   assert.deepEqual(s.shapeCells(music, q(0, 0), 1), [0])
 })
 
-test('the item: the Violão scale alone, how many notes each stance plays, all at one volume', () => {
+test('the item: the Violão scale first, how many notes each stance plays, all at one volume', () => {
   const g = DEFAULT_ITEMS.guitar
-  assert.deepEqual(g.scales, ['guitar'])
+  assert.deepEqual(g.scales, ['guitar', 'guitarRing'])
   assert.equal(g.pellets, 1)
   assert.equal(g.pick, 0)
   assert.equal(g.tuning, 0)
   assert.equal(g.arp, 'off')
   assert.equal(g.volMin, g.volMax, 'the reach picks the fret, not the volume')
-  const set = st => Object.fromEntries(g.stances[st].set.map(o => [o.key, o.value]))
+  // (the Acorde is the horizontal scale's: tests/pigchicken-guitar-ring.cases.cjs)
+  const set = st => Object.fromEntries(g.stances[st].set.filter(o => o.key !== 'chordType').map(o => [o.key, o.value]))
   for (const st of ['idle', 'walk', 'run']) assert.deepEqual(set(st), {}, st)
   // crouched, two notes: a tenth still, a sixth walking, a fifth running; brooding the open triad (fifth and tenth)
   assert.deepEqual(['crouch', 'crouchWalk', 'crouchRun'].map(set), [{ pellets: 2, int2: 9 }, { pellets: 2, int2: 5 }, { pellets: 2, int2: 4 }])
@@ -315,7 +316,7 @@ test('a Violão saved before its scale takes the neck and the stances; the rest 
   Object.assign(old, { scales: ['spiral', 'hang'], pellets: 3, arp: 'up', pitchSet: 'chord', volMin: 0.3, damage: 77 })
   old.stances = S.defaultStances()
   const back = I.itemsOver({ guitar: old }).guitar
-  assert.deepEqual(back.scales, ['guitar'])
+  assert.deepEqual(back.scales, ['guitar', 'guitarRing'])
   assert.equal(back.pellets, 1)
   assert.equal(back.arp, 'off')
   assert.equal(back.pitchSet, 'scale')

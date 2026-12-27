@@ -28,3 +28,5 @@ Código: `lib/pigchicken/note-force.ts` (`MUSIC_BAR`, `NOTE_FORCE`, `RebateKind`
 ## Nota rebatida vira
 
 Itens → Rebate → **Nota rebatida vira** (`rebateAs`), em toda arma, instrumento e mão vazia: *Nota de ataque* (padrão dos instrumentos, do Baralho azul e da Batuta) ou *Nota de defesa* (padrão do resto: só muda de direção). Muda só o que a nota passa a ser. O som do rebate não depende disso: o instrumento toca a própria voz na nota da mira, os outros tocam o timbre do alien.
+
+O empurrão que as notas do Baixo elétrico dão nas outras é outra coisa, sem relação com esta força: [electric-bass.md](electric-bass.md).

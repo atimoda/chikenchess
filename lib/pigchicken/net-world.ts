@@ -57,9 +57,10 @@ export type NetShot =
 // v: one alien of that variation of the Catálogo (what 'alien'; none: a random species' base)
 export type NetSpawn = { what: 'aliens' | 'zombies' | 'alien' | 'zombie'; x: number; y: number; l: number; r: number; n?: number; p?: number; cfg?: AlienHordeConfig; v?: string; b?: string }
 
-// one enemy per entry: [id, kind, x, y, w, h, hp, maxHp, face, state, animT, deadT, harmony, stun, tint, flash, angle, data?, shock?]
-// data: only when it changed (0 holds its place when only the shock follows); shock: [left, total, power] while shocked
-export type NetFoe = [number, number, number, number, number, number, number, number, number, string, number, number, number, number, string, number, number, unknown?, number[]?]
+// one enemy per entry: [id, kind, x, y, w, h, hp, maxHp, face, state, animT, deadT, harmony, stun, tint, flash, angle, data?, shock?, room?]
+// data: only when it changed (0 holds its place when something follows); shock: [left, total, power] while shocked
+// (0 holds its place); room: the house it is in
+export type NetFoe = [number, number, number, number, number, number, number, number, number, string, number, number, number, number, string, number, number, unknown?, (number[] | 0)?, string?]
 // the horde formations by id: [x, y, dir, targetY, speed, cols, gap, total, l, r, notes?, reach?]
 export type NetFoes = { fs: Record<string, number[]>; l: NetFoe[] }
 
@@ -127,6 +128,7 @@ export function exportFoes(targets: readonly Target[], pid: number, cache: FoeCa
     const entry: NetFoe = [id, kind, r1(t.x), r1(t.y), t.w, t.h, r1(t.hp), t.maxHp, t.face < 0 ? -1 : 1, t.state, r2(t.animT), t.deadT > 0 ? Math.max(0.01, r2(t.deadT)) : 0, r1(t.harmony ?? 0), r2(t.stun ?? 0), t.tint ?? '', r2(t.flash), angle]
     if (send) entry.push(out === undefined ? null : out)
     if (t.shock && t.shock.left > 0) { if (!send) entry.push(0); entry.push([r2(t.shock.left), r2(t.shock.total), r2(t.shock.power)]) }
+    if (t.room) { if (entry.length < 18) entry.push(0); if (entry.length < 19) entry.push(0); entry.push(t.room) }
     l.push(entry)
   }
   for (const id of [...cache.sent.keys()]) if (!live.has(id)) cache.sent.delete(id)
@@ -196,6 +198,7 @@ export function importFoes(targets: Target[], msg: NetFoes, formations: Map<numb
         else if (kind === 'undead' && was.state !== 'bird' && state === 'bird') onChange(t, 'bird')
       }
     }
+    if (typeof e[19] === 'string' && e[19].length <= 80) t.room = e[19]; else delete t.room
     t.netX = x; t.netY = y
     // far away (just appeared, a portal, a big knockback): straight there
     if (Math.hypot(t.x - x, t.y - y) > 400) { t.x = x; t.y = y }

@@ -76,6 +76,9 @@
 //     the zone's. Several notes at once (Notas simultâneas) are the chord a guitar voices from the fret aimed at, low
 //     to high (cluster: root, fifth, octave, tenth); a held note is tied only along its string and bends up or down
 //     when the aim moves across the string (across); the Slide plays the string without frets (glideNote).
+//   Violão horizontal: the same neck bent round her (lib/pigchicken/guitar-ring.ts): each string is a ring (the lowest
+//     the outermost) and the frets go round clockwise from straight down. The aim's reach picks the string and its
+//     direction the fret; what sounds is the chord her stance asks for (the query's `chordType`) on that fret.
 //   Cordas soltas: a harp's open strings going out of her shoulder in every direction, one note each (16 to 48 of
 //     them, 22 by default). The aim's direction picks the string (each owns an equal slice of the circle, the lowest
 //     pointing down, going up clockwise) and its reach says where along the string it is: under the string's start
@@ -95,15 +98,16 @@ import { intervalChord, type Intervals } from './chord-intervals'
 import { msg } from '../i18n'
 import { SCALES, aimUp, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
-import { GUITAR_DEFAULT, GUITAR_NUT, fitNeck, guitarAcross, guitarChord, guitarFrets, guitarNote, guitarStringAngle, guitarStringPos, guitarStrings, guitarTonic, lowE, openStrings, stringDegrees, tuningAt, type GuitarTuning } from './guitar'
+import { BASS_STRINGS, GUITAR_DEFAULT, GUITAR_NUT, bassStrings, fitNeck, guitarAcross, guitarChord, guitarFrets, guitarNote, guitarStringAngle, guitarStringPos, guitarStrings, guitarTonic, lowE, openStrings, stringDegrees, tuningAt, type GuitarTuning } from './guitar'
+import { chordNotesOf, chordSuffix, ringAcross, ringFretEdges, ringFretPos, ringString, ringStringEdges } from './guitar-ring'
 import { HARPEJJI_DEFAULT, BOARD_NUT, boardFrets, boardLow, boardNote, boardStrings, cellNear, chordShape, isNatural, fitBoard, fretAt, fretRing, openFret } from './harpejji'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
 import { droneHarmonics, droneVoices, harmonicHz, tootNote, tootOf, type DroneHarmonic, type Mouth } from './didgeridoo'
 import { tonicNote } from './vuvuzela'
 import { SLIDE_SHAPE, nearestTarget, slideBandAt, slideLayout, slideUp, slidePitch, slideTargets, snapPitch, type SlideLayout, type SlideShape } from './trombone'
 
-export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'slide' | 'harpejji' | 'guitar' | 'strings' | 'star' | 'drums'
-export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'slide', 'harpejji', 'guitar', 'strings', 'star', 'drums']
+export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'slide' | 'harpejji' | 'guitar' | 'guitarRing' | 'bass' | 'bassRing' | 'strings' | 'star' | 'drums'
+export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'slide', 'harpejji', 'guitar', 'guitarRing', 'bass', 'bassRing', 'strings', 'star', 'drums']
 
 export const SECTORS = 12
 // reach below it: the inner ring ("a mira pela metade"); from it on: the outer ring ("a mira esticada inteira")
@@ -143,12 +147,13 @@ export type ScaleRegion = {
 // hang: the Hangdrum's rows around the ding (1 or 2) and the notes in each (the item's hangRows / hangNotes / hangNotes2)
 // registers: the Registros' bands and jumps (the item's registerBands / registerJump / registerJump2)
 // tuning: the Violão's Afinação (the item's `tuning`, a number of lib/pigchicken/guitar.ts GUITAR_TUNINGS)
+// chordType: the Violão horizontal's chord (the item's Acorde, a number of lib/pigchicken/guitar-ring.ts CHORD_TYPES)
 // free: the aim has no distance (the keys): the Harpejji and the Violão ask, their reach picking the fret
 // snap: the instrument's Notas cromáticas are off: a note outside the zone's scale plays the nearest one in it (the
 // combat does it for every scale; the Harpejji also builds its chord on that note)
 // slide: the Vara's slide now (where it is, how fast it moves, the valves held, the item's Encaixe, Si♭ fixo, the pedal;
 // lib/pigchicken/trombone.ts): the combat keeps the slide and asks with it
-export type ToneQuery = { angle: number; reach: number; set: PitchSet; octave: number; span: number; descending?: boolean; hang?: HangShape; registers?: RegisterShape; tuning?: number; free?: boolean; snap?: boolean; slide?: SlideShape }
+export type ToneQuery = { angle: number; reach: number; set: PitchSet; octave: number; span: number; descending?: boolean; hang?: HangShape; registers?: RegisterShape; tuning?: number; chordType?: number; free?: boolean; snap?: boolean; slide?: SlideShape }
 
 // the notes in letters (cifra)
 export const LETTERS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
@@ -959,19 +964,21 @@ export type GuitarCell = { index: number; string: number; fret: number; midi: nu
 export type GuitarLayout = { tonic: number; strings: number; frets: number; tuning: GuitarTuning; degrees: number[]; chromatic: boolean; cells: GuitarCell[] }
 type GuitarNeck = { steps: readonly number[]; tuning: GuitarTuning; degrees: number[]; tonic: number; chromatic: boolean }
 export class GuitarScale extends InstrumentScale {
-  readonly id = 'guitar' as const
-  readonly label = msg('Violão')
+  readonly id: InstrumentScaleId = 'guitar'
+  readonly label: string = msg('Violão vertical')
   get frets() { return guitarFrets(this.shape.guitarFrets) }
   get strings() { return guitarStrings(this.shape.guitarStrings) }
+  // its open strings in a tuning, in semitones over the low E
+  protected open(tuning: GuitarTuning) { return openStrings(tuning, this.strings) }
   // the neck: with Notas cromáticas (no `snap`) the tuning's real strings over the low E of the item's register;
   // without, the zone's own scale (what the frets walk), the tuning's strings in its degrees and the tonic they start from
-  private neck(music: Conductor, q: Pick<ToneQuery, 'octave' | 'tuning' | 'snap'>): GuitarNeck {
+  protected neck(music: Conductor, q: Pick<ToneQuery, 'octave' | 'tuning' | 'snap'>): GuitarNeck {
     const steps = SCALES[music.zone.scale]?.steps ?? SCALES.major.steps, tuning = tuningAt(q.tuning), centre = 60 + 12 * q.octave
-    if (!q.snap) return { steps, tuning, degrees: openStrings(tuning, this.strings), tonic: lowE(centre), chromatic: true }
-    const degrees = stringDegrees(tuning, steps, this.strings)
+    if (!q.snap) return { steps, tuning, degrees: this.open(tuning), tonic: lowE(centre), chromatic: true }
+    const degrees = stringDegrees(tuning, steps, this.strings, this.open(tuning))
     return { steps, tuning, degrees, tonic: guitarTonic(music.zone.root, centre, degrees, steps), chromatic: false }
   }
-  private noteAt(n: GuitarNeck, string: number, fret: number) { return n.chromatic ? n.tonic + n.degrees[string] + fret : guitarNote(n.tonic, n.steps, n.degrees, string, fret) }
+  protected noteAt(n: GuitarNeck, string: number, fret: number) { return n.chromatic ? n.tonic + n.degrees[string] + fret : guitarNote(n.tonic, n.steps, n.degrees, string, fret) }
   layout(music: Conductor, q: Pick<ToneQuery, 'octave' | 'tuning' | 'snap'>): GuitarLayout {
     const neck = this.neck(music, q), { tuning, degrees, tonic } = neck, frets = this.frets, strings = this.strings
     const own = new Set(neck.steps.map(s => pc(music.zone.root + s)))
@@ -1039,6 +1046,80 @@ export class GuitarScale extends InstrumentScale {
   // chromatic neck it may be outside the zone's scale)
   walk(music: Conductor, from: number, n: number, set: PitchSet) { return n === 0 ? from : music.walk(from, n, set) }
   degreeOf(music: Conductor, m: number) { return music.degreeOf(m) }
+}
+
+// Violão horizontal: the same neck bent round her, a ring per string (see the top of the file and
+// lib/pigchicken/guitar-ring.ts)
+export class GuitarRingScale extends GuitarScale {
+  readonly id: InstrumentScaleId = 'guitarRing'
+  readonly label: string = msg('Violão horizontal')
+  /** The cell under the aim: its reach's string (with no distance, the keys, the lowest) and its direction's fret. */
+  touch(q: Pick<ToneQuery, 'angle' | 'reach' | 'free'>) {
+    const across = ringAcross(q.free ? 1 : q.reach, this.strings), string = ringString(q.free ? 1 : q.reach, this.strings)
+    const fret = Math.floor(ringFretPos(q.angle, this.frets))
+    return { string, fret, u: Math.max(0, Math.min(1, across - string)), index: string * this.frets + fret }
+  }
+  // the directions a fret covers and the stretch of reach a string's ring does (the drawing)
+  edgesOf(fret: number) { return ringFretEdges(fret, this.frets) }
+  bandOf(string: number) { return ringStringEdges(string, this.strings) }
+  cellAt(_music: Conductor, q: ToneQuery) { const t = this.touch(q); return `o${t.string}:${t.fret}` }
+  reachSpan(_music: Conductor, q: ToneQuery): [number, number] { return this.bandOf(this.touch(q).string) }
+  across(q: ToneQuery) { return ringAcross(q.free ? 1 : q.reach, this.strings) }
+  ties(_music: Conductor, q: ToneQuery, from: string) { return from.startsWith(`o${this.touch(q).string}:`) }
+  // the Slide follows the aim round the string without frets (the fret's middle is its own note)
+  glideNote(music: Conductor, q: ToneQuery) {
+    const n = this.neck(music, q), t = this.touch(q), frets = this.frets
+    const f = Math.max(0, Math.min(frets - 1, ringFretPos(q.angle, frets) - 0.5)), lo = Math.floor(f)
+    const a = this.noteAt(n, t.string, lo), b = lo + 1 < frets ? this.noteAt(n, t.string, lo + 1) : a
+    return a + (b - a) * (f - lo)
+  }
+  // the chord over a root by its kind, in semitones
+  private kind(music: Conductor, q: ToneQuery, root: number) {
+    const zone = music.zone
+    return chordNotesOf(q.chordType, (SCALES[zone.chordScale] ?? SCALES.major).steps, zone.root, root)
+  }
+  // the notes of the stance's chord on the fret aimed at, the root first (`n` does not count: the chord says how many);
+  // without Notas cromáticas each one is the zone's scale's nearest; kept under the neck's highest note
+  chord(music: Conductor, q: ToneQuery) {
+    const neck = this.neck(music, q), root = this.noteFor(music, q)
+    const top = Math.max(...neck.degrees.map((_, s) => this.noteAt(neck, s, this.frets - 1)))
+    const notes = this.kind(music, q, root).map(o => (q.snap ? music.snap(root + o) : root + o))
+    return fitNeck([...new Set(notes)], top)
+  }
+  /** The chord under the aim in letters (C6/9); a note alone, only its letter. */
+  chordName(music: Conductor, q: ToneQuery) { const root = this.noteFor(music, q); return LETTERS[pc(root)] + chordSuffix(q.chordType, this.kind(music, q, root)) }
+  // the item's intervals do not count here
+  voiced() { return null }
+  /** The cells that play some notes, near the one aimed at: the fewest frets away, then the nearest string (a note the
+   * neck does not have there is left out: -1). */
+  cellsOf(music: Conductor, q: ToneQuery, notes: readonly number[]): number[] {
+    const t = this.touch(q), cells = this.layout(music, q).cells
+    return notes.map(m => {
+      let best = -1, score = Infinity
+      for (const c of cells) {
+        if (c.midi !== m) continue
+        const d = Math.abs(c.fret - t.fret) * 10 + Math.abs(c.string - t.string)
+        if (d < score) { score = d; best = c.index }
+      }
+      return best
+    })
+  }
+  shapeCells(music: Conductor, q: ToneQuery): number[] { return this.cellsOf(music, q, this.chord(music, q)).filter(i => i >= 0) }
+}
+
+// Baixo: the Violão's two necks with a bass's strings (E A D G, a low B and a high C with five and six); the octave
+// down is the item's Registro
+export class BassScale extends GuitarScale {
+  readonly id: InstrumentScaleId = 'bass'
+  readonly label: string = msg('Baixo vertical')
+  constructor() { super(); this.shape = { ...this.shape, guitarStrings: BASS_STRINGS } }
+  protected open(tuning: GuitarTuning) { return bassStrings(tuning, this.strings) }
+}
+export class BassRingScale extends GuitarRingScale {
+  readonly id: InstrumentScaleId = 'bassRing'
+  readonly label: string = msg('Baixo horizontal')
+  constructor() { super(); this.shape = { ...this.shape, guitarStrings: BASS_STRINGS } }
+  protected open(tuning: GuitarTuning) { return bassStrings(tuning, this.strings) }
 }
 
 // Cordas soltas: a harp's open strings around her shoulder (see the top of the file)
@@ -1207,7 +1288,7 @@ export const STRINGS_SCALE = new StringsScale()
 // the Estrela itself (its grid, layout and touch)
 export const STAR_SCALE = new StarScale()
 export const INSTRUMENT_SCALES: Record<InstrumentScaleId, InstrumentScale> = {
-  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), slide: new SlideScale(), harpejji: new HarpejjiScale(), guitar: new GuitarScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
+  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), slide: new SlideScale(), harpejji: new HarpejjiScale(), guitar: new GuitarScale(), guitarRing: new GuitarRingScale(), bass: new BassScale(), bassRing: new BassRingScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
 }
 export const isInstrumentScaleId = (v: unknown): v is InstrumentScaleId => typeof v === 'string' && (INSTRUMENT_SCALE_IDS as string[]).includes(v)
 

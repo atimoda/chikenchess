@@ -2,6 +2,7 @@
 // from the screen's sides. They live in the combat's target list (so every weapon hits them); this moves them.
 import { msg } from '../i18n'
 import type { Target } from './combat'
+import type { FoeWay } from './enemy-doors'
 import type { ItemDef } from './items'
 import { HORDE_CHILD_SPEED, hordeSize, rollHordeBody, type HordeBody, type HordeWear } from '../chicken/humanoid-horde'
 
@@ -83,6 +84,10 @@ export type EnemyData =
 export type EnemyEnv = {
   playerX: number; playerY: number; groundY: number; viewL: number; viewR: number
   nearest?: (x: number, y: number) => { x: number; y: number }
+  // where it goes for them, by a house's door when a wall is between (lib/pigchicken/enemy-doors.ts), and the walls of
+  // the room it is in
+  way?: (t: Target, x: number, y: number) => FoeWay | null
+  hold?: (t: Target) => { l: number; r: number; t: number; b: number } | null
   onBite: (t: Target, at?: { x: number; y: number }) => void
   // what a zombie of a Casa de ópera goes after instead: a place, or 'stay' where it is (lib/pigchicken/opera.ts)
   prey?: (t: Target) => { x: number; y: number } | 'stay' | null
@@ -207,9 +212,18 @@ export function zombieRoamSpot(t: Target): number | null {
   return r && r.lostT >= ZOMBIE_ROAM.lost ? r.off : null
 }
 export const ALIEN_DEATH = 0.35
+// how near a door's middle an enemy goes through it (px)
+const DOOR_AT = 14
+// how high over a door's sill a flying one passes
+const DOOR_FLY = 60
 
 // moves every enemy; returns false for the ones to remove
 export function stepEnemy(t: Target, dt: number, env: EnemyEnv): boolean {
+  const stays = moveEnemy(t, dt, env), walls = t.kind === 'zombie' ? env.hold?.(t) : null
+  if (walls) t.x = Math.max(walls.l, Math.min(walls.r, t.x))
+  return stays
+}
+function moveEnemy(t: Target, dt: number, env: EnemyEnv): boolean {
   const d = t.data as EnemyData | undefined
   if (!d) return true
   t.animT += dt
@@ -269,11 +283,12 @@ export function stepEnemy(t: Target, dt: number, env: EnemyEnv): boolean {
     if (t.state !== 'idle') { t.state = 'idle'; t.animT = 0 }
     return true
   }
-  const her = prey ?? (env.nearest ? env.nearest(t.x, t.y) : { x: env.playerX, y: env.playerY })
+  const way = prey ? null : env.way?.(t, t.x, t.y) ?? null
+  const her = prey ?? way ?? (env.nearest ? env.nearest(t.x, t.y) : { x: env.playerX, y: env.playerY })
   const dx = her.x - t.x
   if (t.state === 'hurt') { if (t.animT > ZOMBIE_TIMES.hurt) { t.state = 'walk'; t.animT = 0 } return true }
   if (t.state === 'attack') {
-    if (!d.bit && t.animT > ZOMBIE_TIMES.bite) { d.bit = true; if (Math.abs(dx) < ZOMBIE_REACH.x && Math.abs(her.y - t.y) < ZOMBIE_REACH.y) env.onBite(t, her) }
+    if (!d.bit && t.animT > ZOMBIE_TIMES.bite) { d.bit = true; if (!way?.pass && Math.abs(dx) < ZOMBIE_REACH.x && Math.abs(her.y - t.y) < ZOMBIE_REACH.y) env.onBite(t, her) }
     if (t.animT > ZOMBIE_TIMES.attack) { t.state = 'walk'; t.animT = 0 }
     return true
   }
@@ -283,8 +298,16 @@ export function stepEnemy(t: Target, dt: number, env: EnemyEnv): boolean {
     if (!r) { r = { lostT: 0, off: 0, wait: 0, pace: ZOMBIE_ROAM.paceMin + rand() * (ZOMBIE_ROAM.paceMax - ZOMBIE_ROAM.paceMin) }; roams.set(t, r) }
     r.lostT += dt
     // a jump does not make it give up: it keeps walking at her for a moment
-    if (r.lostT >= ZOMBIE_ROAM.lost) return roam(t, d, r, dx, dt, rand)
+    if (r.lostT >= ZOMBIE_ROAM.lost) return roam(t, d, r, dx, dt, rand, env.hold?.(t) ?? null)
   } else roams.delete(t)
+  // a door between them: it walks up to it and goes through when its turn comes
+  if (way?.pass) {
+    const there = Math.abs(dx) <= DOOR_AT, state = there && !way.pass() ? 'idle' : 'walk'
+    if (t.state !== state) { t.state = state; t.animT = 0 }
+    t.face = Math.sign(dx) || t.face
+    if (!there) t.x += t.face * Math.min(Math.abs(dx), d.speed * dt)
+    return true
+  }
   if (t.state === 'idle') { t.state = 'walk'; t.animT = 0 }
   t.face = Math.sign(dx) || t.face
   if (Math.abs(dx) < ZOMBIE_BITE.start && Math.abs(her.y - t.y) < ZOMBIE_ROAM.reachY) { t.state = 'attack'; t.animT = 0; d.bit = false; return true }
@@ -292,7 +315,7 @@ export function stepEnemy(t: Target, dt: number, env: EnemyEnv): boolean {
   return true
 }
 
-function roam(t: Target, d: EnemyData & { kind: 'zombie' }, r: Roam, dx: number, dt: number, rand: () => number) {
+function roam(t: Target, d: EnemyData & { kind: 'zombie' }, r: Roam, dx: number, dt: number, rand: () => number, walls: { l: number; r: number } | null) {
   // the first spot is on the side it came from
   if (r.off === 0) r.off = (-Math.sign(dx) || 1) * (ZOMBIE_ROAM.near + rand() * (ZOMBIE_ROAM.far - ZOMBIE_ROAM.near))
   if (r.wait > 0) {
@@ -303,7 +326,8 @@ function roam(t: Target, d: EnemyData & { kind: 'zombie' }, r: Roam, dx: number,
     if (r.wait <= 0) r.off = roamSpot(r.off, rand)
     return true
   }
-  const gx = dx + r.off
+  // (indoors, a spot past the wall is the wall)
+  const goal = t.x + dx + r.off, gx = (walls ? Math.max(walls.l, Math.min(walls.r, goal)) : goal) - t.x
   if (Math.abs(gx) < 4) { r.wait = ZOMBIE_ROAM.waitMin + rand() * (ZOMBIE_ROAM.waitMax - ZOMBIE_ROAM.waitMin); return true }
   if (t.state !== 'walk') { t.state = 'walk'; t.animT = 0 }
   t.face = Math.sign(gx)
@@ -364,10 +388,16 @@ export function stepFormations(targets: Target[], frameDt: number, env: EnemyEnv
           else if (d.free.y > floorY) { d.free.y = floorY; d.free.vy = -Math.abs(d.free.vy) }
         } else {
           // chase: gently steer toward the nearest chicken with soft hover and zigzag
-          const her = env.nearest ? env.nearest(d.free.x, d.free.y) : { x: env.playerX, y: env.playerY }
+          // (a house's door between them: straight to it, and through when its turn comes)
+          const way = env.way?.(t, d.free.x, d.free.y) ?? null
+          const her = way ?? (env.nearest ? env.nearest(d.free.x, d.free.y) : { x: env.playerX, y: env.playerY })
+          if (way?.pass && Math.hypot(way.x - d.free.x, way.y - DOOR_FLY - t.h / 2 - d.free.y) < DOOR_AT * 2) way.pass()
+          const walls = env.hold?.(t) ?? null
+          const top = walls ? walls.t : ceilY, low = Math.max(top, walls ? walls.b - t.h - 10 : way?.pass ? Math.max(floorY, way.y - DOOR_FLY - t.h / 2) : floorY)
+          const lo = walls ? walls.l : leftEdge, hi = walls ? walls.r : rightEdge
           const ph = d.phase ?? 0
-          const tx = her.x + Math.sin(f.t! * 1.7 + ph) * 110
-          const ty = Math.min(floorY, Math.max(ceilY, her.y - 120 + Math.cos(f.t! * 1.3 + ph) * 55))
+          const tx = way?.pass ? way.x : her.x + Math.sin(f.t! * 1.7 + ph) * 110
+          const ty = Math.min(low, Math.max(top, way?.pass ? way.y - DOOR_FLY - t.h / 2 : her.y - 120 + Math.cos(f.t! * 1.3 + ph) * 55))
           const dx = tx - d.free.x, dy = ty - d.free.y
           const dist = Math.hypot(dx, dy) || 1
           const maxSp = 125 * mul
@@ -375,8 +405,8 @@ export function stepFormations(targets: Target[], frameDt: number, env: EnemyEnv
           const k = Math.min(1, dt * 2.6)
           d.free.vx += (desiredVx - d.free.vx) * k
           d.free.vy += (desiredVy - d.free.vy) * k
-          d.free.x = Math.max(leftEdge, Math.min(rightEdge, d.free.x + d.free.vx * dt))
-          d.free.y = Math.max(ceilY, Math.min(floorY, d.free.y + d.free.vy * dt))
+          d.free.x = Math.max(lo, Math.min(hi, d.free.x + d.free.vx * dt))
+          d.free.y = Math.max(top, Math.min(low, d.free.y + d.free.vy * dt))
         }
       })
       return

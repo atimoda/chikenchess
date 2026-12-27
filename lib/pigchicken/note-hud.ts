@@ -15,6 +15,7 @@ const STYLES: Partial<Record<ItemId, { style: NoteStyle; color: string }>> = {
   sax: { style: 'bars', color: NOTE_CYAN },
   trumpet: { style: 'trios', color: NOTE_CYAN },
   guitar: { style: 'rosette', color: NOTE_CYAN },
+  ebass: { style: 'bars', color: NOTE_CYAN },
   violin: { style: 'strokes', color: NOTE_CYAN },
   keys: { style: 'keys', color: NOTE_CYAN },
   tambourine: { style: 'jingles', color: NOTE_CYAN },
@@ -153,6 +154,17 @@ export function noteLit(look: NoteLook, j: number, ammo: number, reload: number,
   if (j < have) return 1
   if (refill > 0 && have < look.n && j < have + Math.max(1, amount)) return Math.min(0.999, refill)
   return 0
+}
+/** What the ring shows of an item's reload (`reload` 0..1) and of its gradual one (`refill` seconds in): the reload of
+ * one shot at a time (the Violão's, empty) fills the next slot, like the gradual one, never the whole ring (a slot
+ * that stands for several notes fills over all of them). */
+export function noteReload(look: NoteLook | null, ammo: number, d: { mag: number; shellReload: boolean; refillTime: number; refillAmount: number }, reload: number, refill: number): Pick<NoteFrame, 'reload' | 'refill' | 'amount'> {
+  if (look && d.shellReload && reload > 0) {
+    // the notes with which this many slots come to be lit (slotsOf rounds up)
+    const per = Math.max(1, d.mag / look.n), have = slotsOf(look, ammo, d.mag), from = (slots: number) => (slots <= 0 ? 0 : Math.floor((slots - 1) * per + 1e-6) + 1)
+    return { reload: 0, refill: Math.max(0.01, (ammo + reload - from(have)) / (from(have + 1) - from(have))), amount: 1 }
+  }
+  return { reload, refill: d.refillTime > 0 ? refill / d.refillTime : 0, amount: d.refillAmount }
 }
 /** The slot the next shot leaves from (the last lit one). */
 export const nextNote = (ammo: number) => Math.floor(ammo + 1e-6) - 1

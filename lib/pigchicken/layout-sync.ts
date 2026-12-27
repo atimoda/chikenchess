@@ -174,6 +174,7 @@ export function createLayoutSync(combat: Combat) {
         if (t.dummy) t.dummy.key = el.id
       }
       t.w = turned ? turned.w : el.w; t.h = turned ? turned.h : el.h; t.y = bottom
+      t.room = room
       t.tilt = turned ? { rot: el.rot, w: el.w, h: el.h } : undefined
       const x = inside ? cx : AWAY
       // moved (or the world changed): it goes there now

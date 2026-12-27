@@ -11,7 +11,7 @@ import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zone
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
 import { birdPerchParams, perchEnd, perchSeekIn, perchSit, perchStart, perchStep, type PerchState, type PerchWorld } from './bird-perch'
 import { MISS_LOCK, skillDetune, skillLevel, skillMisses, skilledDef } from './instrument-skill'
-import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
+import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, isWind, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
 import { SOUL_FLIGHT, createSoulBrain, soulErrandStep, soulFollowStep, spreadSouls, type SoulAir, type SoulBrain, type SoulFollowParams } from './soul-follow'
 import { newSoulRoam, roamLift, soulFleeStep, soulRoamStep, type SoulRoam } from './soul-roam'
 import { POOP, newPoop, poopFall, poopHits, poopKnock, poopUnder, poopWait, type Poop } from './poop'
@@ -46,6 +46,8 @@ import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type Net
 import { hordeBody, hordeHat, HORDE_SCALE, hordeZombie, type HordeBody } from '../chicken/humanoid-horde'
 import { HUMAN_SKEL } from '../chicken/humanoid'
 import { ALIEN_DEATH, ZOMBIE_BITE, ZOMBIE_PUSH, ZOMBIE_TIMES, tuneZombies, spawnAlienRow, spawnZombieAt, spawnZombieBody, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
+import { createFoeDoors, wallBetween } from './enemy-doors'
+import type { RoomRect } from './house-rooms'
 import { ALIEN_HORDE_NOTE_RANGE, resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { chorusField, createGroove, type ChorusField, type GrooveGain, type GrooveRules } from './groove'
 import { createButtonChain, type ButtonNeed, type Progress } from './button-chain'
@@ -58,7 +60,7 @@ import { BATON_AIR, FLICK_AIR, batonLine, batonTouches, isFlick } from './baton'
 import { LUNGE_AIR, isThrust, isTipTouch, lungePush, newFence, parryProgress, parryStops, startParry, stepFence, thrustContact, thrustEnd, thrustNow, type Fence } from './fencing'
 import { HOOK_ARRIVE, HOOK_ARRIVE_TARGET, HOOK_KEEP, HOOK_REEL, HOOK_STEP, hookCast, hookPullSpeed, pullDelta, pullStep, spinRate, type HookHit } from './grapple'
 import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouches, nextCard, type CardPhase } from './cards'
-import { HangScale, STAR_SCALE, STRINGS_SCALE, SlideScale, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
+import { GuitarRingScale, GuitarScale, HangScale, STAR_SCALE, STRINGS_SCALE, SlideScale, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
 import { FALL_TIME, LIP_FLIP, PEDAL_PUSH, PEDAL_SIZE, TONGUE_DIP, fallOf, sadWah, slideOfReach, stepMute, stepSlide, tongued, valveSemis, type SlideShape } from './trombone'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
@@ -72,7 +74,9 @@ import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type Sta
 import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
+import { ballPush, carry, fieldMeets, fieldPush, forceFieldOf, knockedAway, type ForceField } from './bass-field'
 import { acrossBend, pickGap, tuningNow } from './guitar'
+import { ringBrush, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
 import { WIND_GRIP, blow as blowAlong, type SpinPull, type Wind } from './weather'
@@ -212,7 +216,8 @@ export type HuntPrey = { critter: Critter } | { target: Target } | { soul: FreeS
 // whoever a blast, a shot or a blow reaches here: the players of this browser and the chicks that follow them.
 type Actor = { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; wound?: () => Wound | null; head?: () => Head | null; face?: number; hp?: () => number; gear?: () => { hat: WornPiece; glasses: WornPiece }; setWear?: (w: GearWear) => void; snap?: (dir: number) => void }
 // another browser's chicken, online: slot: which of its browser's; souls: how many its Gaiolas keep
-export type NetBody = { x: number; y: number; pid?: number; slot?: number; souls?: number }
+// room: the house it is in
+export type NetBody = { x: number; y: number; pid?: number; slot?: number; souls?: number; room?: string | null }
 export const FIRE_DENY = 0.3 // s the reticle shakes when Atirar is pressed while the weapon reloads
 export const CALLBACK_GAP = 0.2 // s between two souls called back
 export const CALLBACK_GUARD = 0.5 // s after letting one out before a press on the Gaiola can call them back
@@ -244,6 +249,8 @@ export type Bullet = {
   remote?: boolean // another browser's shot (online): it flies and shows, never damages
   pid?: number // that browser
   by?: string // the local player who fired it (the Grade de blocos counts whose note or shot it was)
+  // the Campo de força of a bass's note (lib/pigchicken/bass-field.ts; null: it has none), given on its first step
+  field?: ForceField | null
   room?: ShotRoom // fired inside a house: it stops at that room's walls and touches nothing outside
   orbit?: Spin // a note spinning on one of the Hangdrum's balls (lib/pigchicken/note-orbit.ts)
   // a note of the glissando floating round her until Atirar is let go (lib/pigchicken/gliss-float.ts): whose, her
@@ -259,7 +266,8 @@ export type Bullet = {
 export type Spin = Orbit & { owner: string; id: number; net?: { pid: number; dx: number; dy: number; r: number; bx: number; by: number } }
 // the room of a house for what is fired inside it (lib/pigchicken/house-rooms.ts): its walls and its floor
 // (and where what lies in it rests: its ground floor and the floors of its storeys)
-export type ShotRoom = { id: string; boxes: Box[]; groundY: number; floors?: readonly number[] }
+// rect, doors: where it is and its doors, for the enemies that come in (lib/pigchicken/enemy-doors.ts)
+export type ShotRoom = { id: string; boxes: Box[]; groundY: number; floors?: readonly number[]; rect?: RoomRect; doors?: readonly RoomRect[] }
 // the floor of a room an item falling from py to y this frame lands on: the highest storey's floor it crossed, else the
 // ground floor once it got there; null while it is still falling
 export function roomLanding(room: ShotRoom, py: number, y: number): number | null {
@@ -321,7 +329,8 @@ export type NoteCatcher = (ax: number, ay: number, bx: number, by: number, playe
 export type Target = Gated & {
   id: number; kind: TargetKind; home: number; x: number; y: number; w: number; h: number; hp: number; maxHp: number; flash: number; wobble: number; vx: number; deadT: number
   face: number; state: string; animT: number; label?: string; data?: unknown
-  // sequencers in a dome can be used by players inside that dome
+  // the room it is in (none: outside): what stands in a dome, and an enemy that came in by a house's door
+  // (lib/pigchicken/enemy-doors.ts). Nothing fired or struck in another room reaches it
   room?: string
   // instruments: the harmony bar (full at maxHp converts), how long it stays still, its answer's cooldown, the tint of the last note
   // flat: under something heavy, as flat as a sheet for as long as it is held still
@@ -565,8 +574,8 @@ export function createCombat() {
       if (d.voice === 'kit') { if (kind === 'equip') out.note('kit', 42, 0, 0.1, 0.2); return }
       if (kind === 'equip') { out.note(d.voice, root, 0, 0.14, 0.12, 0.06); out.note(d.voice, music.walk(root, 2, 'chord'), 0.1, 0.2, 0.1, 0.08) }
       // (the Violão reloads with one slap on muted strings, as the reload starts: lib/pigchicken/guitar-mute.ts)
-      else if (kind === 'reload' && d.voice === 'guitar') sounds.push({ kind: 'muteSlap', item })
-      else if ((kind === 'reloadDone' || kind === 'shell') && d.voice !== 'guitar') out.note(d.voice, music.walk(root, 1, 'chord'), 0, 0.1, 0.35)
+      else if (kind === 'reload' && (d.voice === 'guitar' || d.voice === 'ebass')) sounds.push({ kind: 'muteSlap', item })
+      else if ((kind === 'reloadDone' || kind === 'shell') && d.voice !== 'guitar' && d.voice !== 'ebass') out.note(d.voice, music.walk(root, 1, 'chord'), 0, 0.1, 0.35)
       else if (kind === 'dry') out.note('chip', root - 24, 0, 0.05, 0.25)
       else if (kind === 'bounce') out.drum('jingle', 0)
       // (a wind instrument's Fôlego: breathing in is its own sound)
@@ -669,6 +678,9 @@ export function createCombat() {
   const shotRooms = new Map<string, ShotRoom>()
   // the houses' rooms by house: what lies in one rests on its floors
   let houseRooms: ReadonlyMap<string, ShotRoom> = new Map()
+  // a wall between a target and a player: they are in different rooms (lib/pigchicken/enemy-doors.ts)
+  const apart = (t: Target, who: string = active) => wallBetween(t, shotRooms.get(who)?.id)
+  const doors = createFoeDoors()
   // what lies in that room (none: outside) is the active player's: she is in there too
   const inHerRoom = (room: string | undefined) => (room ?? null) === (shotRooms.get(active)?.id ?? null)
   const noteEvents: NoteShotEvent[] = []
@@ -767,10 +779,23 @@ export function createCombat() {
   const stanceDefs = new WeakMap<ItemDef, Partial<Record<Stance, ItemDef>>>()
   // an instrument as it plays in her stance: its numbers with the stance's over them (the item itself when none change)
   const staged = (d: ItemDef): ItemDef => {
-    if (!stance || !d.instrument) return d
-    let by = stanceDefs.get(d)
-    if (!by) stanceDefs.set(d, by = {})
-    return by[stance] ??= stanceItem(d, stance)
+    if (!d.instrument) return d
+    let out = d
+    if (stance) {
+      let by = stanceDefs.get(d)
+      if (!by) stanceDefs.set(d, by = {})
+      out = by[stance] ??= stanceItem(d, stance)
+    }
+    return scaleOf(held(), d) instanceof GuitarRingScale ? ringed(out) : out
+  }
+  // on the Violão horizontal (lib/pigchicken/guitar-ring.ts) the Acorde says how many notes sound, a crotchet apart;
+  // all at once running, or when the arpeggiator held repeats them
+  const ringDefs = new WeakMap<ItemDef, [ItemDef?, ItemDef?]>()
+  function ringed(d: ItemDef) {
+    const together = runHeld || (!!stance && RING_STRUMS.includes(stance)) || arpHolds(d) ? 1 : 0
+    let by = ringDefs.get(d)
+    if (!by) ringDefs.set(d, by = [])
+    return by[together] ??= ringItem(d, !!together)
   }
   // a held note of the Synth follows her stance: when it changes, the note glides to the new stance's patch (`d`: the
   // instrument as it plays now)
@@ -853,7 +878,7 @@ export function createCombat() {
   }
   function tones(d: ItemDef, angle = noteAngle()) {
     const sc = scaleOf(held(), d), reach = sc.id === 'strings' ? stringReach() : aimReach
-    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), free: aimKind === 'none', snap: chromaticOff(d), ...(sc instanceof SlideScale ? { slide: slideShapeOf(d) } : {}) }
+    const q = { angle, reach, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), chordType: d.chordType, free: aimKind === 'none', snap: chromaticOff(d), ...(sc instanceof SlideScale ? { slide: slideShapeOf(d) } : {}) }
     // without its Notas cromáticas, a note outside the zone's scale plays the nearest one in it
     const fit = q.snap ? (m: number) => music.snap(m) : (m: number) => m
     // Arpejo ao arrastar a mira on the leque: the rung under the aim walks the lane's note up its arpeggio
@@ -868,7 +893,7 @@ export function createCombat() {
       ties: (_from: string) => true, across: (): number | null => null, glide: (): number | null => null,
       color: (_m: number) => DEGREE_COLORS[0],
       drone: (): number | null => null, mouth: (): Mouth | null => null, toot: (_n: number): number | null => null,
-      pedal: () => false,
+      pedal: () => false, frets: (_notes: readonly number[]): number[] | null => null,
     }
     return {
       scale: sc,
@@ -908,6 +933,8 @@ export function createCombat() {
       toot: (n: number) => sc.tootAt(music, q, n),
       // the Vara's pedal under the aim (its big, slow note, twice the breath)
       pedal: () => sc instanceof SlideScale && sc.pedalAt(music, q),
+      // the Violão horizontal's cells that play some notes (null: another scale)
+      frets: (notes: readonly number[]) => (sc instanceof GuitarRingScale ? sc.cellsOf(music, q, notes) : null),
     }
   }
   // ---------- Aim Assist (lib/pigchicken/aim-assist.ts) ----------
@@ -953,6 +980,32 @@ export function createCombat() {
     const left = list.filter(p => p.left > 0)
     if (left.length) picks.set(active, left); else picks.delete(active)
   }
+  // ---------- Violão horizontal (lib/pigchicken/guitar-ring.ts) ----------
+  // each player's chord going on: what it is played on, the notes sounding or still to (the cells that flash) and the
+  // sounds already scheduled, with the seconds until each
+  const ringChords = new Map<string, { h: Owned; scale: number; flashes: RingFlash[]; next: { held: Held; left: number }[] }>()
+  // the notes still to come are called off (another chord, another item or scale); the ones ringing ring on
+  function cutRing(id: string) {
+    const r = ringChords.get(id)
+    if (!r) return
+    for (const n of r.next) if (n.left > 0) n.held.stop(0.03)
+    r.next = []; r.flashes = r.flashes.filter(f => f.age >= 0)
+    picks.delete(id)
+  }
+  function stepRing(dt: number) {
+    const r = ringChords.get(active)
+    if (!r) return
+    if (held() !== r.h || (r.h.scale ?? 0) !== r.scale) { cutRing(active); ringChords.delete(active); return }
+    for (const n of r.next) n.left -= dt
+    for (const f of r.flashes) f.age += dt
+    r.next = r.next.filter(n => n.left > 0); r.flashes = r.flashes.filter(f => f.age < RING_FLASH)
+    if (!r.next.length && !r.flashes.length) ringChords.delete(active)
+  }
+  // ---------- Nota única dragged on the Violão's necks ----------
+  // each player's last cell played with Atirar held, the one before it and for how long: the aim dragged into another
+  // cell plays it (not straight back into the last one: a hand trembling on the line between two would repeat them)
+  const dragCells = new Map<string, { cell: string; from: string; t: number }>()
+  const DRAG_BACK = 0.12
   // ---------- Tremolo de rasgueado (lib/pigchicken/balalaika.ts) ----------
   // each player's next strum (up: true) and the notes of its last one still ringing, which the next strum of the
   // tremolo damps (the same strings struck again)
@@ -1307,13 +1360,13 @@ export function createCombat() {
     const p = d.instrument ? Math.max(0, Math.min(1, (d.aimAssist ?? 0) / 100)) : 0
     if (!(p > 0)) return { angle, p: 0 }
     const sc = scaleOf(held(), d)
-    const q = (a: number, r: number, free = false) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), free, snap: chromaticOff(d), ...(sc instanceof SlideScale ? { slide: slideShapeOf(d) } : {}) })
+    const q = (a: number, r: number, free = false) => ({ angle: a, reach: r, set: d.pitchSet, octave: pitchOctave(d), span: d.span, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), chordType: d.chordType, free, snap: chromaticOff(d), ...(sc instanceof SlideScale ? { slide: slideShapeOf(d) } : {}) })
     const cell = sc.cellAt(music, q(cellAngle, reach ?? (sc.id === 'strings' ? stringReach() : aimReach), reach === undefined && aimKind === 'none'))
     if (!cell) return { angle, p: 0 }
     const fan = scaleFans.get(active) ?? { x: from.x, y: from.y, r: 0 }
     const list: { x: number; y: number }[] = []
     for (const t of targets) {
-      if (!alive(t) || t.kind === 'button' || (t.kind === 'undead' && (t.data as UndeadState).bird)) continue
+      if (!alive(t) || apart(t) || t.kind === 'button' || (t.kind === 'undead' && (t.data as UndeadState).bird)) continue
       const x = t.x, y = t.y - t.h / 2
       if (Math.hypot(x - from.x, y - from.y) <= d.range) list.push({ x, y })
     }
@@ -1330,7 +1383,7 @@ export function createCombat() {
     magnetCache = []
     for (const t of targets) {
       const m = Number((t.data as { magnet?: unknown } | undefined)?.magnet) || 0
-      if (m > 0 && t.kind === 'alien' && alive(t)) magnetCache.push({ id: t.id, x: t.x, y: t.y - t.h / 2, m })
+      if (m > 0 && t.kind === 'alien' && !t.room && alive(t)) magnetCache.push({ id: t.id, x: t.x, y: t.y - t.h / 2, m })
     }
     return magnetCache
   }
@@ -1631,7 +1684,7 @@ export function createCombat() {
     fieldHits.push({ id: a.id!, dir: Math.atan2(n.y - (a.box.t + a.box.b) / 2, n.x - (a.box.l + a.box.r) / 2), t: 0 })
     let to: Target | null = null, best = Infinity
     for (const t of targets) {
-      if ((t.kind !== 'alien' && t.kind !== 'zombie') || t.deadT > 0 || t.state === 'converted') continue
+      if ((t.kind !== 'alien' && t.kind !== 'zombie') || t.deadT > 0 || t.state === 'converted' || apart(t, a.id!)) continue
       const d = Math.hypot(t.x - n.x, t.y - t.h / 2 - n.y)
       if (d < best) { best = d; to = t }
     }
@@ -1839,7 +1892,7 @@ export function createCombat() {
     const power = special ? SHOCK_POWER.special : heavy ? SHOCK_POWER.heavy : SHOCK_POWER.quick
     const life = special ? BOLT_LIFE_SPECIAL : BOLT_LIFE
     const point = (t: Target) => ({ id: t.id, x: t.x, y: t.y - t.h / 2 })
-    const links = shockChain(direct.map(point), targets.filter(t => shockable(t) && !direct.includes(t)).map(point), range, special ? d.specialJumps : d.shockJumps)
+    const links = shockChain(direct.map(point), targets.filter(t => shockable(t) && !direct.includes(t) && !wallBetween(t, direct[0].room)).map(point), range, special ? d.specialJumps : d.shockJumps)
     // what the other browsers draw: x1, y1, x2, y2 and the hop of each bolt (-1: the one from the sky)
     const sent: number[] = []
     const bolt = (x1: number, y1: number, x2: number, y2: number, hop: number, sky = false) => {
@@ -1902,7 +1955,7 @@ export function createCombat() {
   // (the floor, a wall, a platform, an object)
   function hookHitAt(x: number, y: number, owner: string, ctx: StepCtx): HookHit | null {
     for (const t of targets) {
-      if (!alive(t) || Math.abs(x - t.x) > t.w / 2 + 6 || y < t.y - t.h - 6 || y > t.y + 6) continue
+      if (!alive(t) || apart(t, owner) || Math.abs(x - t.x) > t.w / 2 + 6 || y < t.y - t.h - 6 || y > t.y + 6) continue
       if (t.kind === 'button' || t.mirror || (t.shield ?? 0) >= 1) return { kind: 'world' }
       return { kind: 'target', id: t.id }
     }
@@ -2397,9 +2450,9 @@ export function createCombat() {
   // the push of the player being stepped now (step's onRecoil): the notes that leave outside shoot() use it too
   let recoilOut: ((vx: number, vy: number) => void) | null = null
   // Recuo no ar: a shot pushes her back, opposite the way it leaves (only in the air: the engine ignores it on the
-  // floor or a wall); `k` scales it (the violin's beam pushes per second)
+  // floor or a wall); `k` scales it. Of the instruments, only the wind ones push
   function pushBack(d: ItemDef, way: number, k = 1) {
-    if (d.recoilPush > 0) recoilOut?.(-Math.cos(way) * d.recoilPush * k, -Math.sin(way) * d.recoilPush * k)
+    if (d.recoilPush > 0 && (!d.instrument || isWind(d.id))) recoilOut?.(-Math.cos(way) * d.recoilPush * k, -Math.sin(way) * d.recoilPush * k)
   }
   // souls on their way to a Gaiola (the world's: each one knows whose it is and which cage keeps its place)
   const abductions: Abduction[] = []
@@ -3030,7 +3083,8 @@ export function createCombat() {
   // roll: a strum of the Tremolo de rasgueado after the press's (not pulled to the grid: the tremolo keeps its own
   // pace; it damps the last strum's notes)
   // tied: the sustained note comes in legato (Ligadura), with no attack
-  function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false, roll = false, tied = false): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
+  // brush: the way a drag brushes a chord of the Violão horizontal that sounds all at once (1 low to high, -1 high to low)
+  function shoot(muzzle: { x: number; y: number }, spreadDeg: number, power = 1, ctx?: StepCtx, speedPower?: number, sustained = false, roll = false, tied = false, brush: -1 | 0 | 1 = 0): { angle: number; speed: number; bullets: Bullet[]; voices: Sustain['voices'] } {
     const h = held()!, d = staged(items[h.item])
     if (!d.instrument) gunShots++
     const mx = muzzle.x, my = muzzle.y
@@ -3042,8 +3096,12 @@ export function createCombat() {
     // slice of the bow's seconds and of its harmony per second
     const pz = pizzicato(d), pzRate = 1 / Math.max(0.02, arpGapBeats(d, runHeld) * music.secondsPerBeat())
     // Dedilhado: the chord's notes one after the other, this many seconds apart (0: strummed, all leaving at once)
-    const gap = d.instrument && d.pick > 0 && n > 1 && !sustained && !pz && !d.hitscan ? pickGap(d.pick, music.secondsPerBeat(), runHeld) : 0
-    const delay = gap || d.strum
+    // (on the Violão horizontal a held chord too: its notes come in one by one)
+    const ring = d.instrument && scaleOf(h, d) instanceof GuitarRingScale
+    if (ring) cutRing(active)
+    const gap = d.instrument && d.pick > 0 && n > 1 && (!sustained || ring) && !pz && !d.hitscan ? pickGap(d.pick, music.secondsPerBeat(), runHeld) : 0
+    const brushed = ring && !sustained && !d.pick ? brush : 0
+    const delay = gap || (brushed ? RING_BRUSH : d.strum)
     // (several notes: each one flies when it sounds, `wait` after the one before; late: what starts a held one's sound)
     let wait = 0
     const late: ((held: boolean) => void)[] = []
@@ -3068,6 +3126,7 @@ export function createCombat() {
     }
     if (d.instrument) {
       notes = shotNotes(d, pellets, up)
+      if (brushed) notes.sort((a, b) => (a - b) * brushed)
       if (notes.length > 1 && !d.hitscan) wait = delay
       pipes = n === 1 && !pz && !sustained ? tones(d).voices(notes[0]) : []
       const g = music.toGrid()
@@ -3091,6 +3150,15 @@ export function createCombat() {
       }
     }
     if (strummed) strumRings.set(active, rung.slice())
+    const frets = ring ? tones(d).frets(notes) : null
+    if (frets) {
+      // (the cells still lit from the chord before go on fading)
+      const lit = ringChords.get(active)?.flashes ?? []
+      ringChords.set(active, {
+        h, scale: h.scale ?? 0, flashes: [...lit, ...frets.flatMap((cell, i) => (cell < 0 ? [] : [{ cell, age: -(at + i * wait) }]))],
+        next: sustained ? [] : rung.map((held, i) => ({ held, left: at + i * wait })).filter(n => n.left > 0),
+      })
+    }
     const lead: Bullet[] = [] // the melody's note in the air (the other pipes' fly beside it)
     const rang = ball >= 0 ? { held: rung, bullets: [] as Bullet[] } : null
     if (rang) ballsOf(active).set(ball, rang)
@@ -3298,14 +3366,14 @@ export function createCombat() {
   // a burst pushes away whoever is in its radius: the players (the one who made it too) and the enemies.
   // damage: the burst's at its centre; a player takes it fading to the edge like the push (it only counts for
   // falling off a grab)
-  function blastPush(x: number, y: number, r: number, strength: number, damage: number, housed = false) {
+  function blastPush(x: number, y: number, r: number, strength: number, damage: number, room: string | null = null) {
     blastActors.forEach(actor => {
       const push = explosionImpulse(x, y, r, strength, actor.box)
       if (push) actor.push(push.x, push.y, damage * Math.hypot(push.x, push.y) / strength)
     })
-    // inside a house the blast stays in the room: the enemies are all outside
-    if (!housed) targets.forEach(t => {
-      if (t.kind === 'button' || t.deadT > 0 || (t.mirror && reportHit)) return
+    // the blast stays in its room, or outside
+    targets.forEach(t => {
+      if ((t.room ?? null) !== room || t.kind === 'button' || t.deadT > 0 || (t.mirror && reportHit)) return
       const push = explosionImpulse(x, y, r, strength, { l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y })
       if (!push) return
       const m = t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }
@@ -3314,17 +3382,17 @@ export function createCombat() {
   }
   function explode(x: number, y: number, r: number, damage: number, b?: Bullet) {
     // (another browser's shot carries no damage here: its item's stands for it)
-    blastPush(x, y, r, b ? b.explodePush ?? items[b.item].explodePush : 0, b?.remote ? items[b.item].explodeDamage : damage, !!b?.room)
+    blastPush(x, y, r, b ? b.explodePush ?? items[b.item].explodePush : 0, b?.remote ? items[b.item].explodeDamage : damage, b?.room?.id ?? null)
     if (b?.note) { musicBurst(x, y, r, damage, b); return }
     booms.push({ x, y, r, life: 0.35 })
     sound('explode', null)
     burst(x, y, 26, '#ffb347', 380, 4); burst(x, y, 14, '#fff3b0', 220, 3)
-    if (b?.remote || b?.room) return
-    if (!mineQuiet) mine?.blast(x, y, r, damage, b?.by ?? active)
+    if (b?.remote) return
+    if (!mineQuiet && !b?.room) mine?.blast(x, y, r, damage, b?.by ?? active)
     // the note shots in the blast pop, their notes thrown away from its centre
-    for (const n of [...noteShots]) if (poppable(n) && Math.hypot(n.x - x, n.y - y) <= r + n.size) popNoteShot(n, Math.atan2(n.y - y, n.x - x), b?.by ?? active)
+    if (!b?.room) for (const n of [...noteShots]) if (poppable(n) && Math.hypot(n.x - x, n.y - y) <= r + n.size) popNoteShot(n, Math.atan2(n.y - y, n.x - x), b?.by ?? active)
     targets.forEach(t => {
-      if (t.deadT > 0) return
+      if (t.deadT > 0 || t.room !== b?.room?.id) return
       const cx = Math.max(t.x - t.w / 2, Math.min(x, t.x + t.w / 2)), cy = Math.max(t.y - t.h, Math.min(y, t.y))
       const dist = Math.hypot(cx - x, cy - y)
       if (dist > r) return
@@ -3341,8 +3409,8 @@ export function createCombat() {
     const chord = music.chord(true).map(m => m + 12 * Math.round((note.midi - 60) / 12))
     if (b.item === 'tambourine') out.drum('jingle', 0)
     chord.forEach((m, i) => out.note(note.voice, m, i * 0.03, 0.5, b.remote ? 0.35 : 0.6))
-    if (!b.remote && !b.room) targets.forEach(t => {
-      if (t.deadT > 0) return
+    if (!b.remote) targets.forEach(t => {
+      if (t.deadT > 0 || t.room !== b.room?.id) return
       const cx = Math.max(t.x - t.w / 2, Math.min(x, t.x + t.w / 2)), cy = Math.max(t.y - t.h, Math.min(y, t.y))
       const dist = Math.hypot(cx - x, cy - y)
       if (dist > r) return
@@ -3390,7 +3458,7 @@ export function createCombat() {
   // the other browsers' chickens
   function cardTouched(c: Card, touch: number) {
     for (const g of targets) {
-      if (!alive(g) || g.kind === 'button' || (g.shield ?? 0) >= 1 || (g.kind === 'undead' && (g.data as UndeadState).bird) || (g.dummy && g.hp <= 0 && !c.note)) continue
+      if (!alive(g) || apart(g, c.owner) || g.kind === 'button' || (g.shield ?? 0) >= 1 || (g.kind === 'undead' && (g.data as UndeadState).bird) || (g.dummy && g.hp <= 0 && !c.note)) continue
       if (cardTouches(c.x, c.y, touch, { l: g.x - g.w / 2, r: g.x + g.w / 2, t: g.y - g.h, b: g.y })) return true
     }
     for (const a of blastActors) if (a.id && a.id !== c.owner && cardTouches(c.x, c.y, touch, a.box)) return true
@@ -3408,9 +3476,9 @@ export function createCombat() {
     if (at >= 0) cards.splice(at, 1)
     arrives(c.owned)
     const r = Math.max(10, d.explodeRadius) * (burstsAlone(c.rank) ? Math.max(1, d.deckBig) : 1)
-    blastPush(c.x, c.y, r, d.explodePush, d.explodeDamage)
+    blastPush(c.x, c.y, r, d.explodePush, d.explodeDamage, shotRooms.get(c.owner)?.id)
     const reach = (hit: (t: Target, cx: number, cy: number, dist: number) => void) => targets.forEach(t => {
-      if (t.deadT > 0) return
+      if (t.deadT > 0 || apart(t, c.owner)) return
       const cx = Math.max(t.x - t.w / 2, Math.min(c.x, t.x + t.w / 2)), cy = Math.max(t.y - t.h, Math.min(c.y, t.y))
       const dist = Math.hypot(cx - c.x, cy - c.y)
       if (dist <= r) hit(t, cx, cy, dist)
@@ -3548,7 +3616,7 @@ export function createCombat() {
       b.x = p.x; b.y = p.y; b.vx = p.vx; b.vy = p.vy
     } else {
       // (a grenade lying on the ground stays there)
-      if (!(b.fuse > 0 && !b.drop)) magnetize(b, dt, b.hits)
+      if (!b.room && !(b.fuse > 0 && !b.drop)) magnetize(b, dt, b.hits)
       if (b.drop) b.vy += b.drop * gravityAt(b.x, b.y) * dt
       if (air && !b.room && !(b.fuse > 0 && !b.drop)) {
         if (b.note) inAir(b, WIND_GRIP.note, air.push.notes, dt, dry)
@@ -3596,8 +3664,9 @@ export function createCombat() {
       }
     }
     // swept test against targets: points along the step's segment inside the target's box
-    for (const t of b.room ? [] : targets) {
-      if (t.deadT > 0 || b.hits.has(t.id)) continue
+    // (what stands in another room is not in its way)
+    for (const t of targets) {
+      if (t.room !== b.room?.id || t.deadT > 0 || b.hits.has(t.id)) continue
       const l = t.x - t.w / 2, r = t.x + t.w / 2, top = t.y - t.h, bot = t.y
       for (let k = 1; k <= steps; k++) {
         const x = px + (b.x - px) * k / steps, y = py + (b.y - py) * k / steps
@@ -3765,7 +3834,7 @@ export function createCombat() {
       const py = y
       vy += THROW_GRAVITY * gravityAt(x, y) * dt; x += vx * dt; y += vy * dt
       points.push({ x, y })
-      if (targets.some(g => g.deadT <= 0 && Math.abs(x - g.x) < g.w / 2 + 10 && y > g.y - g.h && y < g.y)) break
+      if (targets.some(g => g.deadT <= 0 && g.room === shotRooms.get(active)?.id && Math.abs(x - g.x) < g.w / 2 + 10 && y > g.y - g.h && y < g.y)) break
       const top = vy > 0 ? landing(ctx.boxes, x, py, y) : null
       if (top) { points[points.length - 1] = { x, y: top.y }; break }
       if (vy > 0 && y >= ctx.groundY) { points[points.length - 1] = { x, y: ctx.groundY }; break }
@@ -3787,7 +3856,7 @@ export function createCombat() {
   function reloadShown(d: ItemDef): number {
     if (reloadT <= 0) return 0
     const p = 1 - reloadT / Math.max(0.01, d.reloadTime)
-    return breathOn(d) && !d.shellReload ? Math.max(0.01, breathFill(p)) : p
+    return Math.max(0.01, breathOn(d) && !d.shellReload ? breathFill(p) : p)
   }
   const blowsLeft = (h: Owned | null, d: ItemDef) => !h || !d.meleeOnly || d.mag <= 0 || (reloadT <= 0 && h.ammo > 0)
   // an empty taco: the dry click, and it reloads on its own when set to
@@ -3813,7 +3882,7 @@ export function createCombat() {
     const reach = d.meleeRange * step.reach + (wing ? 0 : d.length * scale * step.reach)
     const line = isThrust(blowKind(step.kind, aimAngle))
     return targets.some(t => {
-      if (t.deadT > 0 || t.kind === 'button') return false
+      if (t.deadT > 0 || t.kind === 'button' || apart(t)) return false
       if (line) return thrustContact(origin.x, origin.y, aimAngle, reach, targetBox(t)) !== null
       const dx = t.x - origin.x, dy = t.y - t.h / 2 - origin.y, dist = Math.hypot(dx, dy) - t.w / 2
       if (dist > reach) return false
@@ -4203,12 +4272,12 @@ export function createCombat() {
       if (blow.hits > 0) return
       let near = Infinity
       const see = (who: unknown, at: number | null) => { if (at !== null && at < near) { near = at; first = who } }
-      for (const t of targets) if (t.deadT <= 0) see(t, lineTo(targetBox(t)))
+      for (const t of targets) if (t.deadT <= 0 && !apart(t)) see(t, lineTo(targetBox(t)))
       if (pvp) for (const a of blastActors) if (a.id && a.id !== active && !allied(active, a.id)) see(a, lineTo(a.box))
       if (!first) return
     }
     targets.forEach(t => {
-      if (t.deadT > 0 || sw.damage <= 0 || blow.struck?.has(t) || (first && first !== t)) return
+      if (t.deadT > 0 || apart(t) || sw.damage <= 0 || blow.struck?.has(t) || (first && first !== t)) return
       if (seg?.line) {
         const at = lineTo(targetBox(t))
         if (at === null) return
@@ -4445,7 +4514,7 @@ export function createCombat() {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
       if (Math.abs(diff) <= snap && Math.abs(diff) < bestAbs) { bestAbs = Math.abs(diff); best = diff }
     }
-    targets.forEach(t => { if (t.kind !== 'button' && t.deadT <= 0 && t.state !== 'converted') consider(t.x, t.y - t.h / 2) })
+    targets.forEach(t => { if (t.kind !== 'button' && !apart(t) && t.deadT <= 0 && t.state !== 'converted') consider(t.x, t.y - t.h / 2) })
     blastActors.forEach(a => { if (origin.x < a.box.l || origin.x > a.box.r || origin.y < a.box.t || origin.y > a.box.b) consider((a.box.l + a.box.r) / 2, (a.box.t + a.box.b) / 2) })
     return bestAbs === Infinity ? angle : angle + best * Math.min(1, force)
   }
@@ -4527,7 +4596,7 @@ export function createCombat() {
       // a rebated note that reaches a Filhote fills its music bar
       const baby = babyAt(n.x, n.y, n.size)
       if (baby) { baby.fill(); burst(n.x, n.y, 8, n.color, 160, 3); noteShots.splice(i, 1); continue }
-      const hit = targets.find(t => (t.kind === 'alien' || t.kind === 'zombie' || (t.kind === 'undead' && !(t.data as UndeadState).bird)) && t.deadT <= 0 && t.state !== 'converted' &&
+      const hit = targets.find(t => (t.kind === 'alien' || t.kind === 'zombie' || (t.kind === 'undead' && !(t.data as UndeadState).bird)) && t.deadT <= 0 && t.state !== 'converted' && !apart(t, n.by ?? 'p1') &&
         n.x + n.size > t.x - t.w / 2 && n.x - n.size < t.x + t.w / 2 && n.y + n.size > t.y - t.h && n.y - n.size < t.y)
       if (hit) {
         const note: NoteInfo = { midi: n.midi, color: n.color, sym: '♪', wave: 0, phase: 0, voice: 'bells' }
@@ -4596,6 +4665,40 @@ export function createCombat() {
   }
   // what a physical shot or a blast pops: a nota de defesa, wherever it is going. An empty one is gone; one with notes
   // inside lets them out
+  // The Campo de força: every bass note in flight (another browser's too) pushes the notes near it the way it goes, each
+  // one once. A nota de defesa it is about to touch is left to it (it goes in: loadNote), unless that one is full. A
+  // note still coming that is turned back or nearly stopped is cancelled (ANULOU) and flies on as one a weapon sent back
+  function stepFields() {
+    const carriers = bullets.filter(b => {
+      if (b.note && b.field === undefined) b.field = b.orbit || b.float ? null : forceFieldOf(items[b.item], b.note.midi)
+      return !!b.field
+    })
+    for (const b of carriers) {
+      const field = b.field!
+      if (!b.room) for (const n of noteShots) {
+        if (n.solo || n.state === 'missed' || field.done.has(n)) continue
+        const met = fieldMeets(b, n, field)
+        if (!met || (met.direct && !b.remote && isDefense(n) && (n.parts?.length ?? 1) < noteLoad)) continue
+        field.done.add(n)
+        const k = n.state === 'fused' ? ballPush(n.size) : 1, p = fieldPush(b, field, met.force), vx = n.vx + p.x * k, vy = n.vy + p.y * k
+        if (n.state === 'incoming' && knockedAway(n.vx, n.vy, vx, vy)) {
+          const player = b.by ?? ''
+          noteEvents.push({ kind: 'parry', shot: n, player }); countNote('cancel', n.x, n.y, player)
+          n.state = 'rebated'; n.t = 0; n.by = player
+          burst(n.x, n.y, 5, b.note!.color, 130, 2)
+        }
+        n.vx = vx; n.vy = vy
+      }
+      for (const o of bullets) {
+        // (the other instruments' notes: not another bass's, nor one still held, spinning or floating round her)
+        if (!o.note || o.field || o.orbit || o.float || o.hold?.on || o.room?.id !== b.room?.id || field.done.has(o)) continue
+        const met = fieldMeets(b, o, field)
+        if (!met) continue
+        field.done.add(o)
+        carry(o, fieldPush(b, field, met.force), met.force)
+      }
+    }
+  }
   const poppable = isDefense
   function popNoteShot(n: NoteShot, dir: number, player: string) {
     const i = noteShots.indexOf(n)
@@ -4638,7 +4741,7 @@ export function createCombat() {
       // the wall of a closed block of the Grade de blocos: the beam stops on it
       if (mine && !shotRooms.has(active) && mine.note(lx, ly, x, y, null)) { onWall = true; break }
       lx = x; ly = y
-      hit = targets.find(t => t.deadT <= 0 && t.state !== 'converted' && !(t.kind === 'undead' && (t.data as UndeadState).bird) && x >= t.x - t.w / 2 && x <= t.x + t.w / 2 && y >= t.y - t.h && y <= t.y) ?? null
+      hit = targets.find(t => t.deadT <= 0 && !apart(t) && t.state !== 'converted' && !(t.kind === 'undead' && (t.data as UndeadState).bird) && x >= t.x - t.w / 2 && x <= t.x + t.w / 2 && y >= t.y - t.h && y <= t.y) ?? null
       if (hit) break
     }
     // it leaves her gradually (Saída do feixe), as softly as its note comes in, and does nothing until it gets there
@@ -4778,7 +4881,7 @@ export function createCombat() {
   // what a dropping left: on a chicken (it goes with her; dx, dy from the top of her box) and on the floor
   const poopStains: { id: string; dx: number; dy: number; x: number; y: number; left: number }[] = []
   const poopMarks: { x: number; y: number; left: number }[] = []
-  const poopable = (t: Target) => alive(t) && !t.blast && (t.kind === 'alien' || t.kind === 'zombie' || !!t.dummy || (t.kind === 'undead' && !(t.data as UndeadState).bird))
+  const poopable = (t: Target) => alive(t) && !t.room && !t.blast && (t.kind === 'alien' || t.kind === 'zombie' || !!t.dummy || (t.kind === 'undead' && !(t.data as UndeadState).bird))
   const targetBox = (t: Target): BlastBox => ({ l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y })
   // a bird at (x, y) with the power: its clock, and a dropping as soon as a boneco is under it. by: the player whose
   // soul it is (null: a wild bird); spare: it never counts that player; foes: the enemies and dummies count
@@ -4856,7 +4959,7 @@ export function createCombat() {
   function soulSings(f: FreeSoul, onBeat: boolean) {
     let best: Target | null = null, near = f.act.range
     for (const t of targets) {
-      if (!fillable(t)) continue
+      if (!fillable(t) || apart(t, f.owner)) continue
       const d = Math.hypot(t.x - f.x, t.y - t.h / 2 - f.y)
       if (d < near) { near = d; best = t }
     }
@@ -4895,7 +4998,7 @@ export function createCombat() {
   function soulWarns(f: FreeSoul, her: Body) {
     let best: Target | null = null, near = f.act.range
     for (const t of targets) {
-      if (!threat(t) || (t.x - her.x) * her.face >= 0) continue
+      if (!threat(t) || apart(t, f.owner) || (t.x - her.x) * her.face >= 0) continue
       if (f.warned?.id === t.id && soulClock - f.warned.at < f.act.every * SOUL_ACT.warn.again) continue
       const d = Math.hypot(t.x - her.x, t.y - her.y)
       if (d < near) { near = d; best = t }
@@ -5146,6 +5249,9 @@ export function createCombat() {
       for (const b of netBodies) { const d = Math.hypot(b.x - x, b.y - y); if (d < dist) { dist = d; best = b } }
       return best
     } : undefined,
+    // whoever hunts someone in another room goes by the house's door
+    way: (t, x, y) => doors.way(t, x, y, [{ x: playerX, y: playerY, room: shotRooms.get('p1')?.id }, ...netBodies], houseRooms),
+    hold: t => doors.hold(t, houseRooms),
     prey: zombieRules ? t => zombieRules!.prey(t) : undefined,
     onBite: (t, at) => {
       if (at && zombieRules?.bite(t, at)) { enemyEffects.spill(BLOOD, { share: ZOMBIE_BITE.damage / 100, dir: t.face, down: false }, at.x - t.face * 12, at.y - 92); sound('bite', null); return }
@@ -5327,7 +5433,7 @@ export function createCombat() {
       purses.delete(id)
       loadouts.delete(id); guards.delete(id); fences.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
       // (her spinning notes go with her)
-      hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); picks.delete(id); endSustain(id, true)
+      hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); cutRing(id); ringChords.delete(id); dragCells.delete(id); picks.delete(id); endSustain(id, true)
       for (const f of freed) if (f.owner === id && f.away === null) { letGo(f); f.away = 0 }
     },
     // the players in a portal this frame (by player; world px), for their souls flying free
@@ -5577,6 +5683,8 @@ export function createCombat() {
     get aimFree() { return aimKind === 'none' },
     // the held instrument's scale now (the primary one for anything else)
     get scale() { return scaleOf(held(), def()) },
+    // the Violão horizontal's cells whose note just sounded or is still to (a negative age)
+    get ringFlashes(): readonly RingFlash[] { return ringChords.get(active)?.flashes ?? [] },
     get aimVolume() { return noteVol(def()) },
     /** On an instrument whose voice is the Synth, how open its filter is in her stance now (0 to 1); null: another. */
     get synthOpen(): number | null { const d = def(); return d.instrument && d.voice === SYNTH_VOICE ? synthOpen(d) : null },
@@ -5589,7 +5697,7 @@ export function createCombat() {
       const h = held(), d = h && items[h.item]
       if (!h || !d?.instrument || !stance) return null
       const vara = scaleOf(h, d) instanceof SlideScale, sd = staged(d), toot = !!sustains.get(active)?.drone?.toot
-      return { item: d, stance, run: runHeld, mute: vara ? slideNow().mute : 0, valve: vara ? valveSemis(runHeld, crouchHeld, sd.valve1, sd.valve2) : 0, toot, dynamic: heldDyn(d, toot) }
+      return { item: d, stance, run: runHeld, mute: vara ? slideNow().mute : 0, valve: vara ? valveSemis(runHeld, crouchHeld, sd.valve1, sd.valve2) : 0, toot, dynamic: heldDyn(d, toot), ring: scaleOf(h, d) instanceof GuitarRingScale }
     },
     // the Vara in her wing: where the slide is (0 the 1st position … 1 the 7th; the Golpe throws it all the way out),
     // the plunger (0 open … 1 shut) and the valves held (semitones); null: no Vara
@@ -6314,7 +6422,7 @@ export function createCombat() {
               const x = at.x + Math.cos(a) * r, y = at.y + Math.sin(a) * r
               if (y > groundY || boxAt(boxes, x, y)) break
               targets.forEach(t => {
-                if (hit.has(t.id) || t.deadT > 0 || x < t.x - t.w / 2 || x > t.x + t.w / 2 || y < t.y - t.h || y > t.y) return
+                if (hit.has(t.id) || apart(t) || t.deadT > 0 || x < t.x - t.w / 2 || x > t.x + t.w / 2 || y < t.y - t.h || y > t.y) return
                 hit.add(t.id)
                 hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact', true, headOfTarget(t, at.x, at.y, Math.cos(peck!.angle), Math.sin(peck!.angle)), 'peck')
               })
@@ -6356,6 +6464,7 @@ export function createCombat() {
       const canFire = body.state !== 'slide' || d.slideFire
       sustainSeen = false
       // (the Dedilhado's notes still to leave: on the frame's time, like their sound)
+      stepRing(frameDt)
       stepPicks(frameDt, muzzle)
       if (effects.length) { effects.forEach(e => { e.left -= dt }); effects = effects.filter(e => e.left > 0) }
       piuCool = Math.max(0, piuCool - dt)
@@ -6468,7 +6577,16 @@ export function createCombat() {
         else if (sustainOn(d)) stepSustain(h, d, input, muzzle, spreadDeg, ctx, dt)
         else if (reloadT > 0) { if (input.firePressed) reloadingDry() }
         else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (emptyReloads(d)) startReload(); else addText(origin.x, origin.y - 40, tr('vazio'), '#aaaaaa') } }
-        else if (d.fireMode === 'semi') { if (input.firePressed && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }
+        else if (d.fireMode === 'semi') {
+          // the Violão's necks in Nota única: with Atirar held, each cell the aim is dragged into plays too
+          const neck = scaleOf(h, d), cell = d.instrument && d.arp === 'off' && neck instanceof GuitarScale ? tones(d).cell() : null, last = dragCells.get(active)
+          if (last) last.t += dt
+          const entered = !!last && cell !== null && input.fire && cell !== last.cell && !(cell === last.from && last.t < DRAG_BACK)
+          if ((input.firePressed || entered) && cooldown <= 0) {
+            shoot(muzzle, spreadDeg, 1, ctx, undefined, false, false, false, !input.firePressed && last && cell && neck instanceof GuitarScale ? ringBrush(last.cell, cell, neck.frets) : 0)
+            if (cell !== null) dragCells.set(active, { cell, from: input.firePressed ? '' : last?.cell ?? '', t: 0 })
+          }
+        }
         // on release: aim with the button held, the shot leaves when it is let go
         else if (d.fireMode === 'release') { if (!input.fire && prevFire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }
         else if (d.fireMode === 'auto') { if (input.fire && cooldown <= 0) shoot(muzzle, spreadDeg, 1, ctx) }
@@ -6511,6 +6629,7 @@ export function createCombat() {
         }
       }
       prevFire = input.fire
+      if (!input.fire) dragCells.delete(active)
       fireHeldItem = input.fire ? h : null
       // (no charge going on: the glissando's floating notes that were left vanish)
       if (chargeT <= 0 && glissFloats.has(active)) dropFloats(active)
@@ -6564,6 +6683,7 @@ export function createCombat() {
           if (b.orbit && !b.remote && netOn) netShots.push({ k: 'ox', i: b.item, c: b.orbit.id })
         }
       }
+      if (world) stepFields()
       if (world) stepNoteShots(dt, ctx)
       if (world) for (let i = booms.length - 1; i >= 0; i--) { booms[i].life -= dt; if (booms[i].life <= 0) booms.splice(i, 1) }
       if (world) for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].life -= dt; if (tracers[i].life <= 0) tracers.splice(i, 1) }
@@ -6576,8 +6696,8 @@ export function createCombat() {
         t.vy += THROW_GRAVITY * gravityAt(t.x, t.y) * dt; t.x += t.vx * dt; t.y += t.vy * dt; t.angle += t.spin * dt
         // thrown inside a house: it stays in that room
         const tBoxes = t.room?.boxes ?? boxes, tGround = t.room?.groundY ?? groundY
-        if (!t.hit && !t.room) for (const g of targets) {
-          if (g.deadT > 0) continue
+        if (!t.hit) for (const g of targets) {
+          if (g.deadT > 0 || g.room !== t.room?.id) continue
           if (Math.abs(t.x - g.x) < g.w / 2 + 10 && t.y > g.y - g.h && t.y < g.y) {
             if (!t.remote) { hitTarget(g, t.damage, Math.sign(t.vx) * 220, t.x, t.y, 'impact', false, headOfTarget(g, t.x, t.y, t.vx, t.vy), t.owned.item); zap({ x: t.x, y: t.y }, [g], items[t.owned.item], false, t.owned) }
             t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200)
@@ -6610,7 +6730,7 @@ export function createCombat() {
         const touch = () => {
           if (!f.remote && fd.shockRange > 0) mine?.shock(f.x, f.y, f.x, f.y)
           if (!f.remote) for (const g of targets) {
-            if (g.deadT > 0 || f.hits.has(g.id) || Math.abs(f.x - g.x) > g.w / 2 + 16 || f.y < g.y - g.h - 12 || f.y > g.y + 12) continue
+            if (g.deadT > 0 || apart(g, f.owner) || f.hits.has(g.id) || Math.abs(f.x - g.x) > g.w / 2 + 16 || f.y < g.y - g.h - 12 || f.y > g.y + 12) continue
             f.hits.add(g.id)
             hitTarget(g, f.damage, Math.sign(f.vx || 1) * f.push, f.x, f.y, 'impact', false, headOfTarget(g, f.x, f.y, f.vx, f.vy), f.owned.item)
             if (g.kind !== 'button') zap({ x: f.x, y: f.y }, [g], fd, false, f.owned)
@@ -6806,6 +6926,7 @@ export function createCombat() {
       targets.forEach(t => { if (t.mirror) glideMirror(t, dt) })
       targets.forEach(t => { if (t.blast && !t.mirror) { t.x -= t.blast.x; t.y -= t.blast.y } })
       const e = env(groundY, body.x, body.y)
+      doors.step(dt)
       // each target on the time of where it is (its middle)
       const tdt = (t: { x: number; y: number; h: number }) => frameDt * foeTimeAt(t.x, t.y - t.h / 2)
       for (const t of targets) if (t.snap && (t.snap.t += tdt(t)) >= HEAD_SNAP.time) delete t.snap

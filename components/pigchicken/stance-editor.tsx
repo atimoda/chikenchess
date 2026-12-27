@@ -13,6 +13,7 @@ import { ResetArrow } from "@/components/ui/reset-arrow"
 import { stanceParamMeta, type ItemDef } from "@/lib/pigchicken/items"
 import { SYNTH_VOICE, isSynthKey } from "@/lib/pigchicken/hand-synth"
 import { INTERVALS, intervalName, intervalNotes, isIntervalKey } from "@/lib/pigchicken/chord-intervals"
+import { CHORD_TYPES } from "@/lib/pigchicken/guitar-ring"
 import { stanceParamLabel, stanceValueLabel } from "@/lib/pigchicken/stance-labels"
 import { DYNAMICS, DYNAMIC_NAMES, STANCES, STANCE_LABELS, STANCE_PARAMS, type Dynamic, type Stance, type StanceParam, type StanceTable, withStanceSet } from "@/lib/pigchicken/stance-dynamics"
 
@@ -23,13 +24,13 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
   const t = useT()
   // the Synth's numbers are offered only on an instrument that plays through it
   const synth = item.voice === SYNTH_VOICE
-  // the Afinação only on an instrument that can play the Violão scale
-  const guitar = item.scales.includes("guitar")
+  // the Afinação only on an instrument that can play one of the Violão's scales, the Acorde only on the horizontal one
+  const ring = item.scales.includes("guitarRing") || item.scales.includes("bassRing"), guitar = ring || item.scales.includes("guitar") || item.scales.includes("bass")
   const same = (s: Stance) => JSON.stringify(item.stances[s]) === JSON.stringify(base[s])
   return (
     <>
       {STANCES.map(s => {
-        const rule = item.stances[s], changed = !same(s), notes = rule.set.find(e => e.key === "pellets")?.value ?? item.pellets, free = STANCE_PARAMS.filter(k => k !== "damage" && (!isIntervalKey(k) || notes >= intervalNotes(k)) && (k !== "noteFan" || notes > 1) && !rule.set.some(e => e.key === k) && (!isSynthKey(k) || synth) && (k !== "tuning" || guitar))
+        const rule = item.stances[s], changed = !same(s), notes = rule.set.find(e => e.key === "pellets")?.value ?? item.pellets, free = STANCE_PARAMS.filter(k => k !== "damage" && (!isIntervalKey(k) || notes >= intervalNotes(k)) && (k !== "noteFan" || notes > 1) && !rule.set.some(e => e.key === k) && (!isSynthKey(k) || synth) && (k !== "tuning" || guitar) && (k !== "chordType" || ring))
         return (
           <div key={s} className="grid gap-1">
             <div className="flex items-center justify-between gap-2">
@@ -51,16 +52,16 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
               </span>
             </div>
             {/* (a note's force is the Pátio's, the same in every stance: lib/pigchicken/note-force.ts) */}
-            {rule.set.filter(e => e.key !== "damage").map(({ key: k, value: v }) => {
+            {rule.set.filter(e => e.key !== "damage" && (e.key !== "chordType" || ring)).map(({ key: k, value: v }) => {
               const m = stanceParamMeta(k)
               return (
                 <div key={k} className="flex items-center gap-1 pl-3">
                   <div className="min-w-0 flex-1">
-                    {isIntervalKey(k) ? (
+                    {isIntervalKey(k) || k === "chordType" ? (
                       <div className="flex items-center justify-between gap-2">
                         <span>{t(stanceParamLabel(k))}</span>
                         <StepSelect aria-label={t(stanceParamLabel(k))} value={v} onChange={e => { const n = Number(e.target.value); onChange(table => { table[s].set = withStanceSet(table[s].set, k, n) }) }} className={cn(BOX, "w-44 px-2")}>
-                          {INTERVALS.map(n => <option key={n} value={n}>{intervalName(n, t)}</option>)}
+                          {k === "chordType" ? CHORD_TYPES.map((c, n) => <option key={c.label} value={n}>{t(c.label)}</option>) : INTERVALS.map(n => <option key={n} value={n}>{intervalName(n, t)}</option>)}
                         </StepSelect>
                       </div>
                     ) : <PatioRange label={t(stanceParamLabel(k))} min={m.min} max={m.max} step={m.step} value={v} display={stanceValueLabel(k, v, t)}

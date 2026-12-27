@@ -594,6 +594,25 @@ const ART: Partial<Record<ItemId, Art>> = {
     <g stroke="#e9edf2" stroke-width="0.4">${Array.from({ length: 8 }, (_, st) => `<path d="M-28 ${(-10.5 + st * 3).toFixed(1)} L69 ${(-10.5 + st * 3).toFixed(1)}"/>`).join('')}</g>
     <g fill="#c9ccd1" stroke="#6b7079" stroke-width="0.4">${Array.from({ length: 8 }, (_, st) => `<circle cx="-28.4" cy="${(-10.5 + st * 3).toFixed(1)}" r="1.1"/>`).join('')}</g>`,
   },
+  // Baixo elétrico: a solid bass seen from the front, pointing forward. The sunburst body with its two horns, the dark
+  // pickguard, two pickups, the bridge and the knobs; the long neck with its frets and dots, the four thick strings and
+  // the head with the four tuners in a row
+  ebass: {
+    box: [-42, -23, 142, 46],
+    svg: `<path d="M-38 -4 C-41 -17 -31 -22 -21 -19 C-12 -16.500 -7 -17 0 -20 C7 -23 15 -21 14 -16.500 C13 -12.500 4 -12 5 -5 L5 5 C4 11 10 11.500 10.500 15 C11 19 4 19.500 -2 17.500 C-9 15.500 -13 16.500 -21 19.500 C-32 22.500 -41 16 -38 4 Z" fill="#b5441e" stroke="#2a0f07" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M-33 -4 C-35 -13 -28 -17 -20 -14.500 C-12 -12 -7 -12.500 -2 -14.500 L0 14 C-8 11.500 -13 12.500 -20 15 C-28 17.500 -35 13 -33 4 Z" fill="#e8963a" opacity="0.75"/>
+    <path d="M-12 4.500 L4 4.500 L6 13 C2 16.500 -4 12.500 -13 13.500 Q-17 9 -12 4.500 Z" fill="#1c1a1a" stroke="#4a4644" stroke-width="0.5"/>
+    <g fill="#15171b" stroke="#5b6068" stroke-width="0.5"><rect x="-22" y="-6.500" width="4.200" height="13" rx="1.200"/><rect x="-9" y="-6.500" width="4.200" height="13" rx="1.200"/></g>
+    <rect x="-34" y="-6" width="4.600" height="12" rx="0.8" fill="#c9ced6" stroke="#6b7079" stroke-width="0.6"/>
+    <g fill="#d8dce2" stroke="#6b7079" stroke-width="0.5"><circle cx="-13" cy="10.500" r="1.700"/><circle cx="-7.500" cy="10" r="1.700"/></g>
+    <rect x="0" y="-4.300" width="80" height="8.600" rx="1" fill="#4a2c17" stroke="#2a160a" stroke-width="0.7"/>
+    ${[9, 15, 21.4, 28, 35, 42.4, 50.2, 58.4, 67].map(x => `<rect x="${x}" y="-4.300" width="0.8" height="8.600" fill="#cfd3d8"/>`).join('')}
+    <g fill="#f0e8d2"><circle cx="18.500" cy="0" r="1.100"/><circle cx="32" cy="0" r="1.100"/><circle cx="46.700" cy="0" r="1.100"/><circle cx="63" cy="0" r="1.100"/></g>
+    <path d="M79 -4.300 C83 -5 84 -9 90 -8.500 L97 -6 Q100 -1 96 3.500 L86 5 L79 4.300 Z" fill="#d9a55c" stroke="#5e3a16" stroke-width="1" stroke-linejoin="round"/>
+    <rect x="78.400" y="-4.500" width="1.600" height="9" fill="#f4efe0"/>
+    <g fill="#c9ced6" stroke="#6b7079" stroke-width="0.5">${[[84, -8.6], [88, -10.6], [92, -10], [96, -8.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.900"/>`).join('')}</g>
+    <g stroke="#eef1f5">${[[-3, 1], [-1, 0.85], [1, 0.7], [3, 0.55]].map(([y, w]) => `<path d="M-32 ${y} L88 ${y}" stroke-width="${w}"/>`).join('')}</g>`,
+  },
   // Balalaika: the Russian triangle seen from the front, pointing forward. The flat spruce top with its dark rim and
   // the ribs of the back peeking out, the small round sound hole with its rosette, the bridge with the three strings
   // (two tuned alike, the third the melody's) running up the long fretted neck to the bent head with its three pegs

@@ -260,8 +260,9 @@ export function drawZombie(ctx: Ctx, g: Combat["targets"][number], x: number, li
   if (g.state !== "dead") harmonyBar(ctx, g, x, g.y - g.h - 9, 44)
 }
 // The fall is over. These no longer take part in combat or occupy slots in lobby updates.
-export function drawRemains(ctx: Ctx, fx: EnemyEffects, camX: number, visible: (x: number, y: number, w: number, h: number) => boolean) {
+export function drawRemains(ctx: Ctx, fx: EnemyEffects, camX: number, visible: (x: number, y: number, w: number, h: number) => boolean, foeVisible?: (room: string | null | undefined) => boolean) {
   for (const { body, age } of fx.bodies) {
+    if (foeVisible && !foeVisible(body.room)) continue
     if (!visible(body.x, body.y + 20, 320, 180)) continue
     const x = body.x - camX
     ctx.save()

@@ -1,0 +1,256 @@
+{
+  "source": "Finger Bass YR, FreePats (E1 to D♯2); Big Little Bass, Karoryfer (C3 to G3)",
+  "repositories": [
+    [
+      "freepats/electric-bass-YR",
+      "8dcb7ea9116f417273ef8c030d15e7b3aa654301"
+    ],
+    [
+      "sfzinstruments/karoryfer.big-little-bass",
+      "4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc"
+    ]
+  ],
+  "license": "CC0-1.0",
+  "notes": [
+    {
+      "file": "ebass-28",
+      "midi": 28,
+      "cents": 1.4,
+      "seconds": 5.0,
+      "level": 0.2,
+      "onset": 0.001,
+      "source": "samples/finger/E.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/E.flac",
+      "source_sha256": "1e6ccfc378443626e2d581ea8ff7c8c455e55467fccdb85d8321344a43e26d46",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-29",
+      "midi": 29,
+      "cents": 6.5,
+      "seconds": 3.47,
+      "level": 0.2,
+      "onset": 0.0029,
+      "source": "samples/finger/F.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/F.flac",
+      "source_sha256": "1ae547465673989bc6d99a4a109fc39a06bad130f6bfb9e1142cb5cb7e1fbcbf",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-30",
+      "midi": 30,
+      "cents": 18.2,
+      "seconds": 4.26,
+      "level": 0.2,
+      "onset": 0.0,
+      "source": "samples/finger/F#.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/F%23.flac",
+      "source_sha256": "a314889f2f58f87c5db479b88fb19448d83fab6aa7023094d8ddfeb0a4dc3b36",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-31",
+      "midi": 31,
+      "cents": 10.3,
+      "seconds": 4.74,
+      "level": 0.2,
+      "onset": 0.0014,
+      "source": "samples/finger/G.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/G.flac",
+      "source_sha256": "48c14de530c005366b51a534fd7d3179a8765a4fa3c12dd3194c0eab4f87bb51",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-32",
+      "midi": 32,
+      "cents": 7.3,
+      "seconds": 4.1,
+      "level": 0.2,
+      "onset": 0.0003,
+      "source": "samples/finger/G#.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/G%23.flac",
+      "source_sha256": "0e3093804ce12bfeff996aa3dd5a304aa18e29e22bfd3dfa1b7b7edc4874910d",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-33",
+      "midi": 33,
+      "cents": 2.3,
+      "seconds": 4.05,
+      "level": 0.2,
+      "onset": 0.0001,
+      "source": "samples/finger/A.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/A.flac",
+      "source_sha256": "c7efb91b6f7a668939b3237e8ca82955697cc7c6c59736768d02c535169dd7e2",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-34",
+      "midi": 34,
+      "cents": 9.6,
+      "seconds": 3.87,
+      "level": 0.2,
+      "onset": 0.0017,
+      "source": "samples/finger/A#.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/A%23.flac",
+      "source_sha256": "561c1c7dacf11e30ad0170cf8dd2027deb81d90b8043fc7fa8935f6be371f0b8",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-35",
+      "midi": 35,
+      "cents": 6.4,
+      "seconds": 3.57,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "samples/finger/B.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/B.flac",
+      "source_sha256": "a06bf84c78e0e001280c540561ff973756753eed2fc82edb8cf2f29efc69f286",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-36",
+      "midi": 36,
+      "cents": 0.9,
+      "seconds": 3.18,
+      "level": 0.2,
+      "onset": 0.0023,
+      "source": "samples/finger/C.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/C.flac",
+      "source_sha256": "e612eaeec3e502fa6a90382c698b2c4fa41d9ca5ed8f775a9a207beb9609a6f9",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-37",
+      "midi": 37,
+      "cents": -0.5,
+      "seconds": 2.89,
+      "level": 0.2,
+      "onset": 0.0021,
+      "source": "samples/finger/C#.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/C%23.flac",
+      "source_sha256": "be3b898339dea26b5e7627e87dd353401d66273827599a0e7404017ff6b057fc",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-38",
+      "midi": 38,
+      "cents": -1.9,
+      "seconds": 2.57,
+      "level": 0.2,
+      "onset": 0.0001,
+      "source": "samples/finger/D.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/D.flac",
+      "source_sha256": "bd93958974c455a09d9b887479285535374729a45fb544c8a4bff8206d8158ac",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-39",
+      "midi": 39,
+      "cents": -2.0,
+      "seconds": 5.0,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "samples/finger/D#.flac",
+      "url": "https://raw.githubusercontent.com/freepats/electric-bass-YR/8dcb7ea9116f417273ef8c030d15e7b3aa654301/samples/finger/D%23.flac",
+      "source_sha256": "f0ed805d30d9db76b59152162ea8d33cf43866b41b270ee9049243b501dcbc22",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-48",
+      "midi": 48,
+      "cents": -10.9,
+      "seconds": 5.0,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_c4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_c4_f_rr1.wav",
+      "source_sha256": "660aedaacb72662fcbc872ef9656fe37ad0b87f610a423dbd8aa777204b42174",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-49",
+      "midi": 49,
+      "cents": -7.5,
+      "seconds": 5.0,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_db4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_db4_f_rr1.wav",
+      "source_sha256": "6011cf5f8aed7f152a4daf53eda65ab6c83405f254352ad534d1931e673ebf97",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-50",
+      "midi": 50,
+      "cents": -1.3,
+      "seconds": 5.0,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_d4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_d4_f_rr1.wav",
+      "source_sha256": "5ab9d7461d39f5873f83a9aded3bda36efbc7ae47c9d3e3ef50be7bcb2cc3124",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-51",
+      "midi": 51,
+      "cents": 1.2,
+      "seconds": 4.53,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_eb4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_eb4_f_rr1.wav",
+      "source_sha256": "6388aa4db28be6ff9bbafd8ce621fc0f0b5bbd6a0d305b943865fa053d524200",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-52",
+      "midi": 52,
+      "cents": 0.7,
+      "seconds": 3.98,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_e4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_e4_f_rr1.wav",
+      "source_sha256": "6e1372e390a16bf39eb93c60496dff1a9796d6c9dbcd1a178783d9a63316cd5f",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-53",
+      "midi": 53,
+      "cents": 3.7,
+      "seconds": 3.37,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_f4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_f4_f_rr1.wav",
+      "source_sha256": "226c51952c09908a60bf76a937868af68b406cfe7d5b51593fa363be4574e329",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-54",
+      "midi": 54,
+      "cents": -4.5,
+      "seconds": 3.47,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_gb4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_gb4_f_rr1.wav",
+      "source_sha256": "269365f625deac98e3c96a9ff14d4f13a7ec0862817aab8e3ca6715add480e08",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-55",
+      "midi": 55,
+      "cents": -5.4,
+      "seconds": 3.15,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_g4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_g4_f_rr1.wav",
+      "source_sha256": "ac57427a1b5f4aba9c781a503633cae14e8b88fe0d978355fe26b13c9af42721",
+      "license": "CC0-1.0"
+    }
+  ]
+}
