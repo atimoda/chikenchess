@@ -862,7 +862,7 @@ const GUITAR_NECK_KEYS = ['scales', 'stances', 'pellets', 'arp', 'pitchSet', 'vo
 const EBASS_OCTAVES = { pellets: 2, int2: 7, noteFan: 14, strum: 0 }
 const EBASS: ItemDef = {
   ...GUITAR, id: 'ebass', name: msg("Baixo elétrico"), family: msg("Cordas graves"),
-  rate: 8, mag: 60, speed: 720, damage: 14, size: 14, range: 950, spreadBase: 1, spreadMax: 6, recoilPush: 110, weight: 0.85,
+  rate: 8, mag: 60, speed: 720, damage: 14, size: 14, range: 950, spreadBase: 1, spreadMax: 6, weight: 0.85,
   muzzleX: 98, length: 98, voice: 'ebass', octave: -2, noteLen: 0.7, wave: 2, noteFan: 14, strum: 0.05, tremolo: 0,
   fieldSize: 40, fieldPush: 900,
   stances: defaultStances({
