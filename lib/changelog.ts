@@ -18,6 +18,7 @@ const RECENT = [
       ] },
       { title: 'Pátio · Instrumentos', items: [
         'No ar, só os instrumentos de sopro empurram o boneco para trás. Violão, violino, teclado, harpa, percussão e os demais não empurram mais.',
+        'Com o pente vazio, a mira do Violão, da Balalaika e da Vuvuzela recarrega nota por nota, sem piscar o anel inteiro a cada uma.',
       ] },
     ],
   },

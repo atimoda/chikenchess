@@ -117,7 +117,7 @@ import { stanceModifiers } from "@/lib/pigchicken/stance-labels"
 import { STANCE_LABELS } from "@/lib/pigchicken/stance-dynamics"
 import { drawAmmoAround, drawAmmoDrops, drawAmmoHud } from "@/components/pigchicken/draw/ammo-hud"
 import { drawNoteBits, drawNoteHud } from "@/components/pigchicken/draw/note-hud"
-import { NOTE_HUD_R, newNoteView, noteLook, slotsOf, stepNoteView, type NoteView } from "@/lib/pigchicken/note-hud"
+import { NOTE_HUD_R, newNoteView, noteLook, noteReload, slotsOf, stepNoteView, type NoteView } from "@/lib/pigchicken/note-hud"
 import { AMMO_AROUND_SCALE, AMMO_HUD_R, ammoLook, aroundVisibility, newAmmoView, stepAmmoView, type AmmoView } from "@/lib/pigchicken/ammo-hud"
 import { announceHeldScale, newStandby, scaleParams, standbyStep, type StandbyState } from "@/lib/pigchicken/scale-params"
 import { dropScaleStage, setScaleStage } from "@/lib/pigchicken/scale-preview"
@@ -3039,7 +3039,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           const nl = h && !look && S.ammoHud ? noteLook(h.item, d) : null
           const tone = nl?.deg ? combat.aimTone : null
           if (advance) stepNoteView(nv, {
-            owned: h ?? null, look: nl, ammo: nl && h ? slotsOf(nl, h.ammo, d.mag) : h?.ammo ?? 0, reload, refill: h && d.refillTime > 0 ? (h.refill ?? 0) / d.refillTime : 0, amount: d.refillAmount,
+            owned: h ?? null, look: nl, ammo: nl && h ? slotsOf(nl, h.ammo, d.mag) : h?.ammo ?? 0, ...noteReload(nl, h?.ammo ?? 0, d, reload, h?.refill ?? 0),
             charge: Math.max(combat.fireCharge, combat.heavyCharge), firing: combat.firing, color: tone?.color ?? null, slap: !!tone?.slap, aim: combat.aimAngle,
             spin: combat.hookSpin, cadence: combat.cadence, away: h && nl?.style === "cards" ? combat.cards.filter(c => c.owned === h).map(c => c.rank) : [],
             out: h ? h.out ?? 0 : 0, special: h ? combat.special(h) : null, wake: !!ammoWake.get(id), gliss: h ? combat.gliss : null,

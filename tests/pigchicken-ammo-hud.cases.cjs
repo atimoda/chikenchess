@@ -105,7 +105,7 @@ test('the Granada never runs out nor reloads; the Pandeiro still has its magazin
 })
 
 // ---------- the space ring of the instruments and the throwing items (lib/pigchicken/note-hud.ts) ----------
-const { noteLook, slotsOf, noteSlot, noteLit, nextNote, rosetteRings, fieldAt, newNoteView, stepNoteView, SPECIAL_CARDS } = loadTs('lib/pigchicken/note-hud.ts')
+const { noteLook, slotsOf, noteSlot, noteLit, noteReload, nextNote, rosetteRings, fieldAt, newNoteView, stepNoteView, SPECIAL_CARDS } = loadTs('lib/pigchicken/note-hud.ts')
 const { burstsAlone } = loadTs('lib/pigchicken/cards.ts')
 const nframe = (look, owned, ammo, over = {}) => ({ owned, look, ammo, reload: 0, refill: 0, amount: 1, charge: 0, firing: false, color: null, slap: false, aim: 0, spin: 0, cadence: 0, away: [], out: 0, special: null, wake: false, ...over })
 
@@ -150,6 +150,28 @@ test('lit notes: loaded, coming back with the gradual reload, a full reload ligh
   assert.equal(noteLit(gt, 13, 10, 0, 0.25, 4), 0.25, 'the Violão brings four back together')
   const vi = noteLook('violin', DEFAULT_ITEMS.violin)
   assert.ok(Math.abs(noteLit(vi, 2, 2.4, 0, 0, 1) - 0.4) < 1e-9)
+})
+
+test('the reload of one note at a time (the Violão empty): the ring only grows, a slot at a time, and never blinks', () => {
+  for (const id of ['guitar', 'balalaika', 'vuvuzela']) {
+    const d = DEFAULT_ITEMS[id], look = noteLook(id, d), c = createCombat()
+    assert.ok(d.shellReload, id)
+    c.setItems({ ...DEFAULT_ITEMS, [id]: { ...d, reloadTime: 0.1 } }); c.give(id); c.held.ammo = 0
+    const step = fire => c.step(0.016, { x: 0, y: 0, face: 1, scale: 1, grounded: true }, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, { fire, firePressed: fire, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {})
+    step(true) // Atirar, empty
+    let last = -1
+    for (let i = 0; i < 2000 && c.held.ammo < d.mag; i++) {
+      assert.ok(c.reloading > 0, `${id}: reloading all through it`)
+      const r = noteReload(look, c.held.ammo, c.def(), c.reloading, c.held.refill ?? 0), slots = slotsOf(look, c.held.ammo, d.mag)
+      const lit = Array.from({ length: look.n }, (_, j) => noteLit(look, j, slots, r.reload, r.refill, r.amount)), sum = lit.reduce((a, b) => a + b, 0)
+      assert.ok(sum >= last - 0.011 && sum <= slots + 1, `${id} at ${c.held.ammo}: ${last} → ${sum}`)
+      last = sum
+      step(false)
+    }
+    assert.equal(c.held.ammo, d.mag, id)
+  }
+  // a whole magazine at once, and the gradual reload, as before
+  assert.deepEqual(noteReload(noteLook('flute', DEFAULT_ITEMS.flute), 0, { mag: 60, shellReload: false, refillTime: 0.5, refillAmount: 2 }, 0.4, 0.25), { reload: 0.4, refill: 0.5, amount: 2 })
 })
 
 test('a shot lets the notes float off; Próxima variação and a new item sweep the ring on; cards leave and come back', () => {

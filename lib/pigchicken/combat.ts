@@ -3833,7 +3833,7 @@ export function createCombat() {
   function reloadShown(d: ItemDef): number {
     if (reloadT <= 0) return 0
     const p = 1 - reloadT / Math.max(0.01, d.reloadTime)
-    return breathOn(d) && !d.shellReload ? Math.max(0.01, breathFill(p)) : p
+    return Math.max(0.01, breathOn(d) && !d.shellReload ? breathFill(p) : p)
   }
   const blowsLeft = (h: Owned | null, d: ItemDef) => !h || !d.meleeOnly || d.mag <= 0 || (reloadT <= 0 && h.ammo > 0)
   // an empty taco: the dry click, and it reloads on its own when set to
