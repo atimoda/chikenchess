@@ -61,7 +61,11 @@ import { CoasterPoints } from "./coaster-points"
 import { GROUND_BIOMES, ISLAND_DEFAULT_SIZE, ISLAND_SHAPE, SURFACE_STYLE_LABELS, WALL_STYLES, defaultSurface, surfaceStyles, type SurfaceParams } from "@/lib/pigchicken/surfaces"
 import { WINDMILL_BLADE_LABELS, WINDMILL_BLADE_STYLES, WINDMILL_LIMITS, WINDMILL_TOWER_LABELS, WINDMILL_TOWER_STYLES, defaultWindmill, type WindmillBladeStyle, type WindmillParams, type WindmillTowerStyle } from "@/lib/pigchicken/windmill"
 import { WindmillArt } from "./windmill-art"
+import { VANE_BLADES, VANE_METAL_LABELS, VANE_METALS, VANE_WHEEL_LABELS, VANE_WHEELS, defaultWindVane, type VaneMetal, type VaneWheel, type WindVaneParams } from "@/lib/pigchicken/wind-vane"
+import { WindVaneArt } from "./wind-vane-art"
 import { OperaArt } from "./opera-art"
+import { FactoryArt } from "./factory-art"
+import { FACTORY_LIMITS, defaultFactory, type FactoryParams } from "@/lib/pigchicken/factory"
 import { OPERA_LIMITS, defaultOpera, type OperaParams } from "@/lib/pigchicken/opera"
 import { LIGHTHOUSE_LIMITS, defaultLighthouse, type LighthouseParams } from "@/lib/pigchicken/lighthouse"
 import { LighthouseArt } from "./lighthouse-art"
@@ -1233,8 +1237,10 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
       )}
       {el.kind === "building" && el.params.building && <BuildingFields building={el.params.building} onChange={(building, step) => set({ building }, step && `${step}:${el.id}`)} />}
       {el.kind === "dome" && <DomeFields key={el.id} id={el.id} dome={el.params.dome ?? defaultDome()} onEnd={endSlider} onChange={(dome, step) => set({ dome }, step && `dome:${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "factory" && <FactoryFields factory={el.params.factory ?? defaultFactory()} onEnd={endSlider} onChange={(factory, step) => set({ factory }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "opera" && <OperaFields opera={el.params.opera ?? defaultOpera()} onEnd={endSlider} onChange={(opera, step) => set({ opera }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "windmill" && <WindmillFields windmill={el.params.windmill ?? defaultWindmill()} onEnd={endSlider} onChange={(windmill, step) => set({ windmill }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "windvane" && <WindVaneFields vane={el.params.windvane ?? defaultWindVane()} onEnd={endSlider} onChange={(windvane, step) => set({ windvane }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "lighthouse" && <LighthouseFields lighthouse={el.params.lighthouse ?? defaultLighthouse()} onEnd={endSlider} onChange={(lighthouse, step) => set({ lighthouse }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "streetlamp" && <StreetLampFields lamp={el.params.streetlamp ?? defaultStreetLamp()} onEnd={endSlider} onChange={(streetlamp, step) => set({ streetlamp }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "balustrade" && el.params.balustrade && (
@@ -1581,6 +1587,17 @@ function OperaFields({ opera, onChange, onEnd }: { opera: OperaParams; onChange:
   </div>
 }
 
+function FactoryFields({ factory, onChange, onEnd }: { factory: FactoryParams; onChange: (o: FactoryParams, step: string) => void; onEnd?: () => void }) {
+  const tr = useT()
+  const range = (key: keyof FactoryParams, label: string, step: number, unit = "") => <PatioRange label={tr(label)} min={FACTORY_LIMITS[key][0]} max={FACTORY_LIMITS[key][1]} step={step} value={factory[key]} display={`${factory[key]}${unit}`} onChange={v => onChange({ ...factory, [key]: v }, `factory-${key}`)} onEnd={onEnd} />
+  return <div className="grid gap-field">
+    {range("time", msg("Tempo até a prensa"), 5, " s")}
+    {range("pull", msg("Força das esteiras"), 5, " px/s")}
+    {range("zombies", msg("Máximo de zumbis"), 1)}
+    {range("piks", msg("Piks no final"), 100)}
+  </div>
+}
+
 function WindmillFields({ windmill: wm, onChange, onEnd }: { windmill: WindmillParams; onChange: (wm: WindmillParams, step?: string) => void; onEnd?: () => void }) {
   const tr = useT()
   const set = (patch: Partial<WindmillParams>, step?: string) => onChange({ ...wm, ...patch }, step)
@@ -1615,6 +1632,36 @@ function WindmillFields({ windmill: wm, onChange, onEnd }: { windmill: WindmillP
       <span>{tr("Colisor (subir nele)")}</span>
       <input type="checkbox" checked={wm.collider} onChange={e => set({ collider: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
     </label>
+  </div>
+}
+
+// a Galo dos ventos: its metal and its pinwheel; the preview has a wind of its own
+function WindVaneFields({ vane, onChange, onEnd }: { vane: WindVaneParams; onChange: (vane: WindVaneParams, step?: string) => void; onEnd?: () => void }) {
+  const tr = useT()
+  const set = (patch: Partial<WindVaneParams>, step?: string) => onChange({ ...vane, ...patch }, step)
+  return <div className="grid gap-field">
+    <div className="grid h-44 shrink-0 place-items-center rounded-md border border-white/10 bg-[#8fb4c9] p-2" aria-label={tr("Prévia")}>
+      <div className="relative h-40 w-24"><WindVaneArt vane={vane} w={96} h={160} sample /></div>
+    </div>
+    <label className="grid gap-1">
+      <span>{tr("Metal do galo")}</span>
+      <StepSelect aria-label={tr("Metal do galo")} value={vane.metal} onChange={e => set({ metal: e.target.value as VaneMetal })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+        {VANE_METALS.map(m => <option key={m} value={m}>{tr(VANE_METAL_LABELS[m])}</option>)}
+      </StepSelect>
+    </label>
+    <label className="flex items-center justify-between gap-3">
+      <span>{tr("Exibir cata-vento")}</span>
+      <input type="checkbox" checked={vane.pinwheel} onChange={e => set({ pinwheel: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
+    </label>
+    {vane.pinwheel && <>
+    <label className="grid gap-1">
+      <span>{tr("Cor das pás")}</span>
+      <StepSelect aria-label={tr("Cor das pás")} value={vane.wheel} onChange={e => set({ wheel: e.target.value as VaneWheel })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+        {VANE_WHEELS.map(m => <option key={m} value={m}>{tr(VANE_WHEEL_LABELS[m])}</option>)}
+      </StepSelect>
+    </label>
+    <PatioRange label={tr("Pás")} min={VANE_BLADES.min} max={VANE_BLADES.max} step={VANE_BLADES.step} value={vane.blades} onChange={blades => set({ blades }, "vane-blades")} onEnd={onEnd} />
+    </>}
   </div>
 }
 
@@ -1706,7 +1753,9 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   ] },
   { group: msg("Cenário"), items: [
     { key: "windmill", kind: "windmill", label: ELEMENT_DEFS.windmill.label },
+    { key: "windvane", kind: "windvane", label: ELEMENT_DEFS.windvane.label },
     { key: "opera", kind: "opera", label: ELEMENT_DEFS.opera.label },
+    { key: "factory", kind: "factory", label: ELEMENT_DEFS.factory.label },
     { key: "lighthouse", kind: "lighthouse", label: ELEMENT_DEFS.lighthouse.label },
   ] },
   { group: msg("Iluminação"), items: LAMP_COVERS.map(cover => ({ key: `lamp-${cover}`, kind: "streetlamp" as ElementKind, label: `Poste de luz · ${LAMP_COVER_LABELS[cover]}`, fmt: pf(msg("Poste de luz · {model}"), { model: LAMP_COVER_LABELS[cover] }), params: { streetlamp: defaultStreetLamp(cover) } })) },
@@ -1775,8 +1824,10 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "gong") return <span aria-hidden="true" className="relative block h-8 w-9"><span className="absolute inset-x-0 top-0 h-1 rounded-sm bg-[#b3261e]" /><span className="absolute bottom-0 left-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute bottom-0 right-0.5 top-0 w-1 bg-[#8d1b14]" /><span className="absolute left-1/2 top-2 h-5 w-5 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_35%_35%,#f2c46d,#c58b2e_55%,#7a4f12)]" /></span>
   if (entry.kind === "dome") return <span className="relative block h-9" style={{ aspectRatio: `${d.w} / ${d.h}` }}><ElementArt el={{ kind: "dome", params: {}, w: d.w, h: d.h }} /></span>
   if (entry.kind === "building") { const s = entry.size ?? ELEMENT_DEFS.building; return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><BuildingArt building={entry.params?.building ?? defaultBuilding()} w={s.w} h={s.h} /></span> }
+  if (entry.kind === "factory") return <span className="relative block h-5 w-14"><FactoryArt /></span>
   if (entry.kind === "opera") return <span className="relative block h-5 w-14"><OperaArt /></span>
   if (entry.kind === "windmill") return <span className="relative block h-9 w-8"><WindmillArt windmill={entry.params?.windmill ?? defaultWindmill()} still /></span>
+  if (entry.kind === "windvane") return <span className="relative block h-11 w-7"><WindVaneArt vane={entry.params?.windvane ?? defaultWindVane()} w={28} h={44} /></span>
   if (entry.kind === "lighthouse") return <span className="relative flex h-9 w-11 items-end justify-center overflow-hidden"><span className="relative block h-9 w-5"><LighthouseArt lighthouse={entry.params?.lighthouse ?? defaultLighthouse()} still beamScale={0.28} /></span></span>
   if (entry.kind === "streetlamp") return <span className="relative flex h-11 w-12 items-end justify-center overflow-hidden"><span className="relative block" style={{ width: 16, height: 42 }}><StreetLampArt lamp={entry.params?.streetlamp ?? defaultStreetLamp()} w={16} h={42} /></span></span>
   if (entry.kind === "ground" && entry.params?.surface?.style === "island") {
@@ -2031,8 +2082,9 @@ function Palette({ open, tab: tabState, onTab, zonesPopup, onZonesPopup, active,
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
       if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "npc" || el.kind === "tractor" || el.kind === "court" || el.kind === "ball" || el.kind === "coop" || el.kind === "farmprop" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
-      if (el.kind === "dome" || el.kind === "opera") el.y = floorBelow(p.x, p.y) - el.h
+      if (el.kind === "dome" || el.kind === "opera" || el.kind === "factory") el.y = floorBelow(p.x, p.y) - el.h
       if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
+      if (el.kind === "windvane") el.y = floorBelow(p.x, p.y) - el.h + 2
       if (el.kind === "streetlamp") el.y = floorBelow(p.x, p.y) - el.h + 2
       if (el.kind === "trampoline") el.y = Math.min(el.y, WORLD_GROUND_Y - el.h)
       // postes and torres in their model's proportions, planted on the floor under where they were dropped

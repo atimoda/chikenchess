@@ -1,8 +1,10 @@
 // The drawing of a soul: a pixel-art bird in two flaps, with a shape for each family of instrument (a long tail,
-// a crest, a belly of piano keys, a chubby one, an owl) and the chick's, in the colours of its look. The library's
+// a crest, a belly of piano keys, a chubby one, an owl), the chick's and the hummingbirds' (a larger drawing of its
+// own: hummingbird-art.ts), in the colours of its look. The library's
 // cards and the souls in the world (flying to a counter, flying free) are all drawn here.
 import { entryLookFor, entryOf, soulCatalogVersion, SOUL_SHAPES, type SoulLook, type SoulShape } from "@/lib/pigchicken/soul-library"
 import type { Soul } from "@/lib/pigchicken/souls"
+import { drawHummingbird, HUMMINGBIRD_COLS, HUMMINGBIRD_ROWS } from "./hummingbird-art"
 import { pixelSprite, stampPixels } from "./pixel-sprite"
 
 type Ctx = CanvasRenderingContext2D
@@ -10,7 +12,8 @@ type Ctx = CanvasRenderingContext2D
 // '#' body, 'w' wing, 'b' belly, 'k' a black key, 'o' eye, '>' beak. 13 x 8 each, wings up then wings down; the
 // bird's middle is at column 7.5, row 4
 export const SOUL_COLS = 13, SOUL_ROWS = 8
-export const SOUL_FRAMES: Record<SoulShape, readonly [readonly string[], readonly string[]]> = {
+type SmallShape = Exclude<SoulShape, "hummer">
+export const SOUL_FRAMES: Record<SmallShape, readonly [readonly string[], readonly string[]]> = {
   // a long pale tail
   wind: [[
     "....w......w.",
@@ -131,39 +134,20 @@ export const SOUL_FRAMES: Record<SoulShape, readonly [readonly string[], readonl
     ".....####....",
     "......#.#....",
   ]],
-  // a hummingbird: small, a long thin beak, a forked tail, wings a blur over and under it
-  hummer: [[
-    "....www......",
-    "....wwww.....",
-    ".....www.....",
-    "b.....##.....",
-    ".bb.#####o>>>",
-    "...######....",
-    ".....bbb.....",
-    ".............",
-  ], [
-    ".............",
-    ".............",
-    "b.....##.....",
-    ".bb.#####o>>>",
-    "...##www#....",
-    "....wwww.....",
-    ".............",
-    ".............",
-  ]],
 }
 // The same birds resting (in a cage, or sitting on a wire, a tree, a platform or an object): the body of the
 // wings-down flap with the wing folded on its side, inside its outline, instead of open behind it
-const rest = (shape: SoulShape, wing: readonly [string, string]) => [...SOUL_FRAMES[shape][1].slice(0, 4), ...wing, ...SOUL_FRAMES[shape][1].slice(6)]
-export const SOUL_REST: Record<SoulShape, readonly string[]> = {
+const rest = (shape: SmallShape, wing: readonly [string, string]) => [...SOUL_FRAMES[shape][1].slice(0, 4), ...wing, ...SOUL_FRAMES[shape][1].slice(6)]
+export const SOUL_REST: Record<SmallShape, readonly string[]> = {
   wind: rest("wind", ["...#wwwwbbb#.", "....#wwwb#..."]),
   strings: rest("strings", ["...#wwwwbbb#.", "....#wwwb#..."]),
   keys: rest("keys", ["...#wwwkbkb#.", "....#wwkb#..."]),
   percussion: rest("percussion", ["..#wwwwbbbb#.", "...#wwwbb#..."]),
   rebate: rest("rebate", ["...#wwwwbbb#.", "....#wwwb#..."]),
   chick: rest("chick", ["...#wwbbbbb#.", "....#wbbb#..."]),
-  hummer: rest("hummer", ["...#wwww#....", ".....bbb....."]),
 }
+/** how many cells a look's drawing takes: the hummingbirds' has more, and smaller ones */
+export const soulCells = (l: Pick<SoulLook, "shape">) => (l.shape === "hummer" ? { cols: HUMMINGBIRD_COLS, rows: HUMMINGBIRD_ROWS } : { cols: SOUL_COLS, rows: SOUL_ROWS })
 const BLACK_KEY = "#14141c"
 export const SOUL_SHADOW = "#000000"
 
@@ -171,6 +155,7 @@ export const SOUL_SHADOW = "#000000"
 // (one never caught, in the library). still: resting, its wing folded on its body (in a cage, or sitting on a wire, a
 // tree, a platform or an object).
 export function drawSoulArt(ctx: Ctx, x: number, y: number, face: number, t: number, look: SoulLook, shadow = false, still = false) {
+  if (look.shape === "hummer") return drawHummingbird(ctx, x, y, face, t * SOUL_SHAPES.hummer.flap, look, still, shadow ? SOUL_SHADOW : null)
   const up = !still && Math.floor(t * SOUL_SHAPES[look.shape].flap) % 2 === 0
   const rows = still ? SOUL_REST[look.shape] : SOUL_FRAMES[look.shape][up ? 0 : 1], p = look.pixel
   ctx.save(); ctx.translate(x, y); ctx.scale(face < 0 ? -1 : 1, 1)

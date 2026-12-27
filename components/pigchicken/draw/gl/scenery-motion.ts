@@ -3,6 +3,9 @@
 // (scenery.ts): each thing is an image of it at rest, laid where the page's own animation has it now. The numbers of
 // the movements are the ones of the page's styles (tree-art.tsx, patio-trees.tsx, scenery-wind-bend.tsx, surface-art.tsx, windmill-art.tsx, building-art.tsx).
 
+import { vaneWidth } from "@/lib/pigchicken/wind-vane"
+import { vaneOf } from "../../wind-vane-motion"
+
 /** x' = a x + c y + e, y' = b x + d y + f */
 export type Affine = [a: number, b: number, c: number, d: number, e: number, f: number]
 export const STILL: Affine = [1, 0, 0, 1, 0, 0]
@@ -39,8 +42,10 @@ export const lean = (degrees: number, y: number): Affine => { const k = Math.tan
 
 export const turned = (degrees: number, x: number, y: number): Affine => { const r = degrees * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [c, s, -s, c, x - c * x + s * y, y - s * x - c * y] }
 
+/** The turning parts of a Galo dos ventos, which wind-vane-motion.ts moves by their style. */
+export const VANE = ".wind-vane-rooster, .wind-vane-wheel"
 const BOB = "[class*=patio-island-bob]", BANNER = "[class*=patio-island-banner]", SPIN = "[class*=patio-windmill-spin]"
-export const MOVERS = `.custom-tree-sway, .pt-tree, .scenery-wind-bend, .custom-tree-particles > path, .pt-petal, .tp-lantern, ${BOB}, ${BANNER}, ${SPIN}`
+export const MOVERS = `.custom-tree-sway, .pt-tree, .scenery-wind-bend, .custom-tree-particles > path, .pt-petal, .tp-lantern, ${VANE}, ${BOB}, ${BANNER}, ${SPIN}`
 /** What moves in a way no image of it can: it stays the page's. */
 export const RESTLESS_PARTS = ".patio-island-fall, .patio-lighthouse-sweep, .patio-lighthouse-flash, .tp-glow"
 const GUST_MS = 450
@@ -55,6 +60,10 @@ export function moverOf(el: SVGGraphicsElement, home: Affine, box: { width: numb
     let from = 0, to = 0, since = -Infinity
     const at = (ms: number) => from + (to - from) * ease(Math.min(1, Math.max(0, (ms - since) / GUST_MS)))
     return { now: ms => { const said = parseFloat(el.style.getPropertyValue("--scenery-gust")) || 0; if (said !== to) { from = since === -Infinity ? said : at(ms); to = said; since = ms } return show(lean(at(ms), y)) } }
+  }
+  if (el.matches(VANE)) {
+    const rooster = el.matches(".wind-vane-rooster")
+    return { now: () => { const s = vaneOf(el); return show(!s ? STILL : rooster ? [vaneWidth(s.yaw), 0, 0, 1, 0, 0] : turned(s.angle, 0, 0)) } }
   }
   let animation = el.getAnimations().find(a => a instanceof CSSAnimation) ?? null
   const timing = animation?.effect?.getComputedTiming(), delay = timing?.delay ?? 0, lasts = Number(timing?.duration) || 7000

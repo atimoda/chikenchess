@@ -5,7 +5,7 @@ import type { Catchable, Combat } from "@/lib/pigchicken/combat"
 import { GOLD_BIRD_R, goldSoulAct, type GoldBox } from "@/lib/pigchicken/gold-bird"
 import { GOLD_NET_BASE, catchGoldBird, goldBirdsSeen, goldNestsSeen, goldRole, scareGoldBird, stepGoldBirds, takeGoldPuffs } from "@/lib/pigchicken/gold-bird-store"
 import { netIdFor } from "@/lib/pigchicken/net-world"
-import { goldSoul } from "@/lib/pigchicken/souls"
+import { hummerSoul } from "@/lib/pigchicken/soul-library"
 
 export function bindGoldBirdPlay(combat: Combat, o: { ownerPid: () => number | null }) {
   return {
@@ -21,7 +21,7 @@ export function bindGoldBirdPlay(combat: Combat, o: { ownerPid: () => number | n
         if (!p) return []
         const base = { x: b.x, y: b.y, r: GOLD_BIRD_R, catch: () => catchGoldBird(b.id), push: () => scareGoldBird(b.id) }
         if (follower) return owner === null ? [] : [{ ...base, net: { pid: owner, id: netIdFor(owner, GOLD_NET_BASE + b.n) } }]
-        return [{ ...base, id: GOLD_NET_BASE + b.n, soul: id => goldSoul(id, p.worth, goldSoulAct(p)) }]
+        return [{ ...base, id: GOLD_NET_BASE + b.n, soul: id => hummerSoul(id, p.kind, p.worth, goldSoulAct(p)) }]
       })
     },
   }

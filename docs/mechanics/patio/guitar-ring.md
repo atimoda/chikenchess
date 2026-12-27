@@ -20,24 +20,32 @@ O Violão tem duas escalas: **Violão vertical** (a de antes, a primeira) e **Vi
 
 | Estado | Acorde | Estado | Acorde |
 |---|---|---|---|
-| Parado | Maior | Chocando | Com nona (add9) |
-| Andando | Menor | Pulando | Sus4 |
-| Correndo | Com sétima (7) | Voando | 6/9 |
-| Agachado | Diminuto | Planando | Com sétima maior (7M) |
-| Agachado andando | Menor com sétima (m7) | Slide | Só a quinta |
-| Agachado correndo | Meio-diminuto (ø) | | |
+| Parado | Uma nota | Chocando | Com sétima maior (7M) |
+| Andando | Uma nota | Pulando | Maior |
+| Correndo | Com sétima (7) | Voando | Menor com sétima (m7) |
+| Agachado | Menor | Planando | Com sétima maior (7M) |
+| Agachado andando | Menor com sétima (m7) | Slide | Diminuto |
+| Agachado correndo | Menor | | |
 
-- Outras opções: Uma nota, Do tom (a tríade que a tonalidade da zona tem ali), Aumentado, Sus2.
-- O acorde é decidido no aperto. Com Notas cromáticas desligadas, cada nota vai para a mais próxima da escala da zona. Nota que passaria do topo do braço desce oitavas.
+- **Casas:** o acorde fica todo na corda clicada, cada nota tantas casas adiante da base quantos semitons tem acima dela, no sentido do relógio. Passando da pestana, continua na mesma corda (a mesma letra). Se a corda não tem a letra (menos de 12 trastes), pisca a casa mais próxima que a toca.
+
+| Acorde | Casas a partir da base | Acorde | Casas a partir da base |
+|---|---|---|---|
+| Maior | 0, 4, 7 | Com sétima (7) | 0, 4, 7, 10 |
+| Menor | 0, 3, 7 | Menor com sétima (m7) | 0, 3, 7, 10 |
+| Com sétima maior (7M) | 0, 4, 7, 11 | Diminuto | 0, 3, 6, 9 |
+
+- Outras opções: Do tom (a tríade que a tonalidade da zona tem ali), Aumentado, Só a quinta, Sus2, Sus4, 6/9, Meio-diminuto, Com nona.
+- O acorde é decidido no aperto. Com Notas cromáticas desligadas, cada nota vai para a mais próxima da escala da zona. O som sobe sempre a partir da base, mesmo quando a casa deu a volta.
 - **Tempo:** uma nota por **semínima** da música da zona, da base para cima; a primeira segue o No ritmo. **Correndo** (Correr segurado em qualquer estado, ou Correndo, Agachado correndo e Slide), todas juntas.
-- **Batida (correndo):** o acorde de um arraste em Nota única soa como a mão que passa pelas cordas, uma nota a cada 22 ms (`RING_BRUSH`, `ringBrush`). Para dentro (em direção ao boneco) ou no sentido do relógio pela mesma corda, da grave para a aguda; para fora ou ao contrário, da aguda para a grave. Se mudar de corda e de casa, vale a corda. O aperto, sem arraste, continua com todas exatamente juntas.
-- **Voo:** no arpejo cada nota sai quando soa, reta para onde ela mira naquele instante; juntas, abrem em leque de 12° entre uma e outra. O acorde inteiro gasta uma nota do pente.
+- **Batida (correndo):** o acorde de um arraste em Nota única soa como uma palhetada, uma nota a cada 22 ms (`RING_BRUSH`, `ringBrush`). Para dentro (em direção ao boneco) ou no sentido do relógio pela mesma corda, da grave para a aguda; para fora ou ao contrário, da aguda para a grave. Se mudar de corda e de casa, vale a corda. O aperto, sem arraste, continua com todas exatamente juntas.
+- **Voo:** no arpejo cada nota sai quando soa, reta para onde ela mira naquele instante; juntas, abrem em leque na mesma proporção das casas, 3° por casa (`RING_FAN`). O acorde inteiro gasta uma nota do pente.
 - **Cancelamento:** tocar outro acorde, trocar de item ou de escala cancela as notas que faltavam; as que já soam continuam. Soltar Atirar não cancela.
-- **Arpejador:** Repetir toca o acorde todo junto a cada passo; Subindo, Descendo etc. andam pelas notas do acorde na Velocidade do arpejo.
+- **Arpejador:** o acorde do estado manda. Subindo, Descendo, Sobe e desce, Aleatório e Frase andam só pelas notas dele, uma por passo na Velocidade do arpejo; parado e andando, com Uma nota, repetem a da mira. Repetir toca só a nota da mira, em qualquer estado.
 
 ### Desenho
 
-- A casa da mira fica acesa com o nome do acorde (C6/9) e as outras casas do acorde, contornadas. Cada casa **pisca** quando a sua nota soa e apaga em 0,45 s. As casas do acorde são as mais próximas da mira no braço. A escala não some (standby) enquanto há nota do acorde por sair.
+- A casa da mira fica acesa com o nome do acorde (C7) e as outras casas do acorde, contornadas. Cada casa **pisca** quando a sua nota soa e apaga em 0,45 s. A escala não some (standby) enquanto há nota do acorde por sair.
 - É interface, em 2D nos dois modos de desenho: a parte parada é pintada uma vez numa imagem e reaproveitada; por quadro só se desenham as casas acesas.
 
 ### Arrastar na Nota única (as duas escalas)
@@ -46,7 +54,7 @@ Com o Arpejador em **Nota única** e Atirar segurado, levar a mira para outra ca
 
 ### Fichas salvas antes
 
-Uma ficha do Violão sem Acorde recebe a escala horizontal ao lado da vertical e o acorde de cada estado; o resto fica como estava (`applySavedItem`).
+Uma ficha do Violão sem Acorde recebe a escala horizontal ao lado da vertical e o acorde de cada estado; o resto fica como estava (`applySavedItem`). Uma ficha do Violão ou do Baixo com os acordes por estado da primeira versão, sem nenhum trocado, recebe os de agora.
 
 Não conferido aqui: o som e a sensação em aparelho físico.
 

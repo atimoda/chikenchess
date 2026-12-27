@@ -157,6 +157,11 @@ import { VIGIA } from "@/lib/pigchicken/entity-vigia"
 import { drawEntities } from "@/components/pigchicken/draw/entity"
 import { drawOperas } from "@/components/pigchicken/draw/opera"
 import { createOperaPlay } from "./opera-play"
+import { drawFactories, drawFactoryRooms } from "@/components/pigchicken/draw/factory"
+import { createFactoryPlay } from "./factory-play"
+import { drawGrowNotes } from "@/components/pigchicken/draw/grow-notes"
+import { createGrowNotes } from "@/lib/pigchicken/grow-notes"
+import { shareZombieRules } from "./zombie-rules"
 import { lobbyFromUrl } from "@/lib/pigchicken/patio-store"
 import { playgroundCity } from "@/lib/campaign-playgrounds"
 import { winPhaseChallenge } from "@/lib/campaign-rewards"
@@ -1121,7 +1126,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const weather = createWeatherPlay(combat)
     // realistic fireworks engine + Lançadores de fogos placed in the layout
     const fireworks = createFireworkSystem()
-    const operaPlay = createOperaPlay(combat, fireworks, clean => { const city = playgroundCity(lobbyFromUrl()); if (city) winPhaseChallenge(city, clean) })
+    const zombieRules = shareZombieRules(combat), phaseWon = (clean: boolean) => { const city = playgroundCity(lobbyFromUrl()); if (city) winPhaseChallenge(city, clean) }
+    const operaPlay = createOperaPlay(combat, fireworks, zombieRules, phaseWon)
+    const factoryPlay = createFactoryPlay(combat, fireworks, zombieRules, () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], phaseWon)
+    const growNotes = createGrowNotes()
     fireworks.setQuality(graphicsQuality())
     type LiveLauncher = { id: string; x: number; y: number; w: number; h: number; params: FireworkLauncherParams; firedUntil: number }
     const fireworkLaunchers: LiveLauncher[] = []
@@ -1285,7 +1293,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const groundScreen = st.height - groundHRef.current
       const sidePad = Math.min(edgePadRef.current, viewW * 0.35)
       const topPad = Math.min(edgePadRef.current, Math.max(LIMIT_BORDER, groundScreen * 0.4))
-      const flyerCam = playgroundPlay.camera("p1") ?? operaPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad)
+      const flyerCam = playgroundPlay.camera("p1") ?? operaPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? factoryPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad)
       {
         const kFlyer = 1 - Math.exp(-dt / Math.max(0.1, flyerCam?.smooth ?? 1.2))
         flyerZoom += ((flyerCam?.zoomMult ?? 1) - flyerZoom) * kFlyer
@@ -1324,6 +1332,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         // the Tratores com caçamba (tractor-store.ts)
         setTractors(shown.filter(el => el.kind === "tractor").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.tractor ?? defaultTractor() })))
         operaPlay.set(shown)
+        factoryPlay.set(shown)
         // the Parquinho toys (playground-store.ts)
         setPlaygroundElements({
           swings: shown.filter(el => el.kind === "swing").map(el => ({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.swing ?? defaultSwing() })),
@@ -2271,6 +2280,16 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (babyOn) {
         combat.setBabies([{ by: "p1", box: bodyBox(getChickenConfig().frames, "chick", body.x, body.y, st.scale, st.face, poseOf(st.state, st.grounded, st.angle), st.angle), fill: () => { feedBaby(getChickenConfig().params.babyNotes) } }])
       } else combat.setBabies([])
+      // what is left of its music bar floats around it, to be taken back (lib/pigchicken/grow-notes.ts)
+      const reach = wallsOf("p1")
+      growNotes.step(dt, {
+        on: babyOn, missing: Math.round((1 - getBaby().bar) * bp.babyNotes), x: body.x, y: body.y, scale: st.scale, l: reach.lo + camX, r: reach.hi + camX, color: i => DEGREE_COLORS[(i * 2) % DEGREE_COLORS.length],
+        take: n => {
+          const chord = combat.music.chord(true), grown = feedBaby(getChickenConfig().params.babyNotes), k = Math.round(bp.babyNotes) - growNotes.notes.length - 1, vel = 0.5 * mixGain("effects")
+          combat.burst(n.x, n.y, grown ? 26 : 10, n.color, grown ? 260 : 170, 3)
+          if (vel > 0) for (const i of grown ? [0, 1, 2, 3] : [0]) playNote("bells", chord[(grown ? i : Math.max(0, k)) % chord.length] + 12, { at: i * 0.07, dur: 0.5, vel })
+        },
+      })
       // the strong blow charged with an empty hand (Correntada, Rabada): the arm or the tail winds up
       engine.setBareCharge(!combat.held && combat.heavyCharging ? combat.heavyCharge : null)
       combat.step(dt, body, worldOrigin, { x: m0.x + camX, y: m0.y - camY }, aim.angle, input, boxes, G, (vx, vy) => engine.impulse(vx, vy), { lunge: (vx, vy) => engine.lunge(vx, vy), peckOrigin: (() => { const p = engine.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = engine.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = engine.heldPoint(aim.angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
@@ -2681,6 +2700,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         })
       }
       operaPlay.step(dt, [...bodies].map(([id, b]) => ({ id, ...b, up: !combat.isBaby(id) })), noteEvents, mixGain("effects"))
+      factoryPlay.step(dt, [...bodies].map(([id, b]) => ({ id, ...b, up: !combat.isBaby(id) })), mixGain("effects"))
       entitySounds.splice(0).forEach(e => playEntitySound(e, mixGain("effects")))
       templeSounds.splice(0).forEach(e => playTempleSound(e, mixGain("effects")))
       const tp = temple.state.phase
@@ -2895,9 +2915,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
         drawOperas(ctx, operaPlay.operas.values(), camX, view, glowFrom, now / 1000)
+        drawFactories(ctx, factoryPlay.factories.values(), camX, view, factoryPlay.shots, now / 1000)
+        if (seePrimary) drawGrowNotes(ctx, growNotes.notes, camX, view, combat.music.beat, now / 1000)
         direct.raise = over => { over.setTransform(dpr, 0, 0, dpr, 0, 0); over.save(); projectPane(over, camera, main, pane); over.save(); over.translate(jx, camY + jy) }
         const after = drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes, direct, showsFoe)
         if (after !== ctx) { ctx.restore(); ctx.restore(); ctx = after }
+        drawFactoryRooms(ctx, factoryPlay.factories.values(), camX, view)
         for (const ghost of ghosts?.armed() ?? []) {
           if (viewer && !houseRoomsStore.inRoom(viewer, ghost.room)) continue
           const demo = ghost.item!.combat
@@ -3382,6 +3405,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       direct.dispose()
       offDex()
       operaPlay.stop()
+      factoryPlay.stop()
       weather.stop()
       entityWeather.forEach((_, label) => callWeather(label, null))
       changeSplit([])

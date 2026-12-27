@@ -12,6 +12,7 @@ import { cleanStances, defaultStances, withStanceSet, type StanceParam, type Sta
 import { OLD_STANCE_DYNAMICS, STANCES, type Dynamic, type Stance } from './stance-dynamics'
 import { SUSTAIN_BEND } from './sustain-note'
 import { NOTE_AIR } from './wind-air'
+import { FIELD_TARGETS } from './bass-field'
 import { GUITAR_TUNINGS } from './guitar'
 import { CHORD, CHORD_TYPES } from './guitar-ring'
 import { SYNTH_DEFAULT, type SynthNumbers } from './hand-synth'
@@ -203,6 +204,7 @@ export type ItemDef = {
   // Campo de força (lib/pigchicken/bass-field.ts): how far past its edge a note pushes the notes around it (px; 0: none)
   // and how hard (px/s in its middle)
   fieldSize: number; fieldPush: number
+  fieldOn: number // what it pushes: a number of FIELD_TARGETS there (0: the notes and the enemies)
   int2: number
   int3: number
   int4: number
@@ -485,7 +487,7 @@ export const TRAIL_CREAM = '#fff4dc'
 // defaults that keep weapons out of the music block
 const NO_MUSIC = {
   peckPull: 38, instrument: false, voice: 'flute' as VoiceId, pitchSet: 'chord' as PitchSet, octave: 0, span: 2, arp: 'off' as Arp, arpBeat: 4, noteLen: 0.25, wave: 6,
-  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, chordType: CHORD.key, strum: 0.018, noteFan: 0, fieldSize: 0, fieldPush: 0, int2: 0, int3: 0, int4: 0, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, softStart: true, softTime: 0.6, beamTime: 0.6, breath: 0, airVol: NOTE_AIR, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, slideSnap: 60, tongue: 12, valve1: 0, valve2: 0, slideBb: false, plunger: false, chromatic: 1, scaleMarks: true, tuning: 0, pick: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
+  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, chordType: CHORD.key, strum: 0.018, noteFan: 0, fieldSize: 0, fieldPush: 900, fieldOn: 0, int2: 0, int3: 0, int4: 0, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, softStart: true, softTime: 0.6, beamTime: 0.6, breath: 0, airVol: NOTE_AIR, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, slideSnap: 60, tongue: 12, valve1: 0, valve2: 0, slideBb: false, plunger: false, chromatic: 1, scaleMarks: true, tuning: 0, pick: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
   hangRows: 1, hangNotes: 8, hangNotes2: 7, registerBands: 2, registerJump: 12, registerJump2: 12,
   consumable: false, cageSouls: 0, consumeKind: 'food' as const, effectTime: 0, effectSpeed: 1, effectAccel: 1, effectCurve: 'linear' as AccelCurve, effectRamp: 0.5, effectLook: 'none' as EffectLook,
   pivotAt: 'shoulder' as PivotPart, pivotX: 0, pivotY: 0, handOn: false, handX: 0, handY: 0, backOn: false, backX: 0, backY: 0, swapHands: false, grip2On: false, grip2X: 0, grip2Y: 0, classPoints: {}, wingFlip: false, archery: false, drawLen: 30,
@@ -830,8 +832,9 @@ const TRUMPET: ItemDef = {
 // one after the other a sixteenth apart (the Dedilhado; a thirty-second with Correr held), sliding four at once
 // The intervals: crouched still a tenth (open and sweet, the fingerstyle one), walking a sixth (two voices moving
 // together), running a fifth (the power chord); brooding the open triad, root, fifth and tenth
-// chordType: the chord each stance plays on the Violão horizontal (lib/pigchicken/guitar-ring.ts), standing the major
-// one: walking minor and running the seventh; crouched the tense ones; in the air the open ones
+// chordType: the chord each stance plays on the Violão horizontal (lib/pigchicken/guitar-ring.ts), only the triads,
+// the sevenths and the diminished; standing and walking, a note alone; crouched the
+// plain minor, and the diminished for the slide, the hardest move
 const GUITAR_AIR = { pellets: 4, noteFan: 12, pick: 0.25 }
 const GUITAR: ItemDef = {
   ...PUMP, ...MUSIC_MELEE, id: 'guitar', name: msg("Violão"), family: msg("Cordas"), reticle: 'cone',
@@ -841,13 +844,13 @@ const GUITAR: ItemDef = {
   instrument: true, voice: 'guitar', pitchSet: 'scale', octave: -1, span: 2, arp: 'off', noteLen: 0.5, wave: 3, strum: 0.05, noteFan: 18, tremolo: 0.45, volMin: 1, volMax: 1,
   // (Nota única: a plucked note a press, ringing by itself like the arpeggiator's. With the Nota sustentada no clique on,
   // it rings while Atirar is held: across the string a tremolo of up to a semitone, another fret on the string tied)
-  sustain: false, legato: true, slideMax: 1, chordType: CHORD.major,
+  sustain: false, legato: true, slideMax: 1, chordType: CHORD.one,
   stances: defaultStances({
-    walk: { chordType: CHORD.minor }, run: { chordType: CHORD.seven },
-    brood: { pellets: 3, int2: 4, int3: 9, chordType: CHORD.add9 },
-    crouch: { pellets: 2, int2: 9, chordType: CHORD.dim }, crouchWalk: { pellets: 2, int2: 5, chordType: CHORD.minorSeven }, crouchRun: { pellets: 2, int2: 4, chordType: CHORD.halfDim },
-    glide: { ...GUITAR_AIR, chordType: CHORD.majorSeven }, jump: { ...GUITAR_AIR, chordType: CHORD.sus4 }, fly: { ...GUITAR_AIR, chordType: CHORD.sixNine },
-    slide: { pellets: 4, noteFan: 12, strum: 0, chordType: CHORD.fifth },
+    run: { chordType: CHORD.seven },
+    brood: { pellets: 3, int2: 4, int3: 9, chordType: CHORD.majorSeven },
+    crouch: { pellets: 2, int2: 9, chordType: CHORD.minor }, crouchWalk: { pellets: 2, int2: 5, chordType: CHORD.minorSeven }, crouchRun: { pellets: 2, int2: 4, chordType: CHORD.minor },
+    glide: { ...GUITAR_AIR, chordType: CHORD.majorSeven }, jump: { ...GUITAR_AIR, chordType: CHORD.major }, fly: { ...GUITAR_AIR, chordType: CHORD.minorSeven },
+    slide: { pellets: 4, noteFan: 12, strum: 0, chordType: CHORD.dim },
   }),
   handOn: true, handX: 45, handY: 0, backOn: true, backX: -10, backY: 0,
   scales: ['guitar', 'guitarRing'], rebateChain: chain(['voices', 'triad'], ['arpeggio', 'up', 0.15]),
@@ -864,12 +867,12 @@ const EBASS: ItemDef = {
   ...GUITAR, id: 'ebass', name: msg("Baixo elétrico"), family: msg("Cordas graves"),
   rate: 8, mag: 60, speed: 720, damage: 14, size: 14, range: 950, spreadBase: 1, spreadMax: 6, weight: 0.85,
   muzzleX: 98, length: 98, voice: 'ebass', octave: -2, noteLen: 0.7, wave: 2, noteFan: 14, strum: 0.05, tremolo: 0,
-  fieldSize: 40, fieldPush: 900,
+  fieldSize: 40,
   stances: defaultStances({
-    walk: { chordType: CHORD.minor }, run: { chordType: CHORD.seven }, brood: { chordType: CHORD.add9 },
-    crouch: { chordType: CHORD.dim }, crouchWalk: { chordType: CHORD.minorSeven }, crouchRun: { chordType: CHORD.halfDim },
-    glide: { ...WIDE_SWAY, chordType: CHORD.majorSeven }, jump: { ...EBASS_OCTAVES, chordType: CHORD.sus4 }, fly: { ...EBASS_OCTAVES, chordType: CHORD.sixNine },
-    slide: { chordType: CHORD.fifth },
+    run: { chordType: CHORD.seven }, brood: { chordType: CHORD.majorSeven },
+    crouch: { chordType: CHORD.minor }, crouchWalk: { chordType: CHORD.minorSeven }, crouchRun: { chordType: CHORD.minor },
+    glide: { ...WIDE_SWAY, chordType: CHORD.majorSeven }, jump: { ...EBASS_OCTAVES, chordType: CHORD.major }, fly: { ...EBASS_OCTAVES, chordType: CHORD.minorSeven },
+    slide: { chordType: CHORD.dim },
   }),
   scales: ['bass', 'bassRing'], rebateChain: chain(['octave', 'fixed', -1]),
 }
@@ -1420,8 +1423,9 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'pierce', label: msg("Atravessa"), min: 0, max: 10, step: 1, unit: msg("alvos"), group: msg("Projétil") },
   { key: 'range', label: msg("Alcance"), min: 100, max: 3000, step: 50, unit: 'px', group: msg("Projétil") },
   { key: 'size', label: msg("Tamanho"), min: 1, max: 24, step: 1, unit: 'px', group: msg("Projétil") },
-  { key: 'fieldSize', label: msg("Campo de força: tamanho"), min: 0, max: 120, step: 2, unit: 'px', group: msg("Projétil"), hint: msg("Até onde, além da borda da nota, ela empurra as outras notas na direção em que voa; nota grave tem campo maior. 0 = sem campo") },
+  { key: 'fieldSize', label: msg("Campo de força: tamanho"), min: 0, max: 120, step: 2, unit: 'px', group: msg("Projétil"), hint: msg("Até onde, além da borda da nota, ela empurra as outras notas e os inimigos na direção em que voa; nota grave tem campo maior. 0 = sem campo") },
   { key: 'fieldPush', label: msg("Campo de força: empurrão"), min: 0, max: 2000, step: 50, unit: 'px/s', group: msg("Projétil"), hint: msg("A velocidade que o campo dá a uma nota que passa colada; cai até zero na borda do campo. 0 = sem campo") },
+  { key: 'fieldOn', label: msg("O campo empurra"), min: 0, max: FIELD_TARGETS.length - 1, step: 1, group: msg("Projétil"), hint: msg("O que o campo de força desta nota move") },
   { key: 'pellets', label: msg("Projéteis por tiro"), min: 1, max: 16, step: 1, group: msg("Projétil"), hint: msg("Chumbos em leque") },
   { key: 'headStop', label: msg("Micropausa no headshot"), min: 0, max: 400, step: 10, unit: 'ms', group: msg("Impacto"), hint: msg("Acertar a cabeça para a cena por este tempo, só na tela de quem acertou; 0 = sem pausa") },
   { key: 'hitStop', label: msg("Micropausa em qualquer acerto"), min: 0, max: 400, step: 10, unit: 'ms', group: msg("Impacto"), hint: msg("O mesmo em todo acerto direto: tiro, nota, golpe ou arremesso; 0 = sem pausa") },
@@ -1790,6 +1794,23 @@ function applySavedItem(out: Record<ItemId, ItemDef>, id: ItemId, s: any, v: num
       if (own && !rule.set.some(e => e.key === 'chordType')) rule.set = withStanceSet(rule.set, 'chordType', own.value)
     }
   }
+  // saved with the chords the stances first had (27/12), none of them changed: they take today's
+  if (id === 'guitar' || id === 'ebass') {
+    const chordOf = (d: ItemDef, st: Stance) => d.stances[st].set.find(e => e.key === 'chordType')?.value
+    if (out[id].chordType === CHORD.major && STANCES.every(st => chordOf(out[id], st) === FIRST_CHORDS[st])) {
+      out[id].chordType = CODE_ITEMS[id].chordType
+      for (const st of STANCES) {
+        const now = chordOf(CODE_ITEMS[id], st), rule = out[id].stances[st]
+        rule.set = now === undefined ? rule.set.filter(e => e.key !== 'chordType') : withStanceSet(rule.set, 'chordType', now)
+      }
+    }
+  }
+}
+
+// the Acorde of each stance on the Violão horizontal when it came out (standing, the item's: the major)
+const FIRST_CHORDS: Partial<Record<Stance, number>> = {
+  walk: CHORD.minor, run: CHORD.seven, brood: CHORD.add9, crouch: CHORD.dim, crouchWalk: CHORD.minorSeven, crouchRun: CHORD.halfDim,
+  glide: CHORD.majorSeven, jump: CHORD.sus4, fly: CHORD.sixNine, slide: CHORD.fifth,
 }
 
 // Giro da mira the instruments had before v8 (now 0 = instant)

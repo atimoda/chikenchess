@@ -31,9 +31,13 @@ import { SceneryWindStyles } from "./scenery-wind-bend"
 import { LanesArt, ZoneArt } from "./sound-zone-art"
 import { IslandStyles, SurfaceArt } from "./surface-art"
 import { OperaArt } from "./opera-art"
+import { FactoryArt } from "./factory-art"
+import { FACTORY_LIFT, FACTORY_WALKWAY, factoryLines } from "@/lib/pigchicken/factory"
 import { OPERA_AWNING, operaLines, operaShellOutline, operaStageOutline } from "@/lib/pigchicken/opera-building"
 import { WindmillArt, WindmillStyles } from "./windmill-art"
 import { defaultWindmill, windmillColliders } from "@/lib/pigchicken/windmill"
+import { WindVaneArt } from "./wind-vane-art"
+import { defaultWindVane } from "@/lib/pigchicken/wind-vane"
 import { LighthouseArt, LighthouseBeamSvg, LighthouseStyles } from "./lighthouse-art"
 import { defaultLighthouse, lighthouseBeamReach } from "@/lib/pigchicken/lighthouse"
 import { PoleLampGlow, StreetLampArt, StreetLampGlow } from "./street-lamp-art"
@@ -52,7 +56,7 @@ import { mineActivatorStore } from "@/lib/pigchicken/mine-activator-store"
 
 // one element's art filling its box
 // placed: the element as it stands in the Pátio (a house there opens when someone goes in), not a preview of it
-export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed, withBeam = true }: { el: Pick<LayoutElement, "kind" | "params" | "w" | "h"> & { depth?: number; id?: string }; worldX?: number; editing?: boolean; placed?: boolean; withBeam?: boolean }) {
+export const ElementArt = memo(function ElementArt({ el, worldX, worldY, editing, placed, withBeam = true }: { el: Pick<LayoutElement, "kind" | "params" | "w" | "h"> & { depth?: number; id?: string }; worldX?: number; worldY?: number; editing?: boolean; placed?: boolean; withBeam?: boolean }) {
   if ((el.kind === "pole" || el.kind === "tower") && el.params.power) return <PowerArt kind={el.kind} power={el.params.power} w={el.w} h={el.h} depth={el.depth} />
   if (el.kind === "zone") return el.params.zone ? <ZoneArt zone={el.params.zone} /> : null
   if (el.kind === "lanes") return el.params.lanes ? <LanesArt lanes={el.params.lanes} w={el.w} h={el.h} editing={editing} /> : null
@@ -64,7 +68,9 @@ export const ElementArt = memo(function ElementArt({ el, worldX, editing, placed
   if (el.kind === "house") return placed && el.id ? <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} w={el.w} h={el.h} /> : <HouseArt house={el.params.house ?? normalizeHouse(null)} w={el.w} h={el.h} />
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
   if (el.kind === "opera") return <OperaArt />
+  if (el.kind === "factory") return <FactoryArt />
   if (el.kind === "windmill") return <WindmillArt windmill={el.params.windmill ?? defaultWindmill()} />
+  if (el.kind === "windvane") return <WindVaneArt vane={el.params.windvane ?? defaultWindVane()} w={el.w} h={el.h} x={worldX} y={worldY} />
   if (el.kind === "lighthouse") return <LighthouseArt lighthouse={el.params.lighthouse ?? defaultLighthouse()} showBeam={withBeam} />
   if (el.kind === "streetlamp") return <StreetLampArt lamp={el.params.streetlamp ?? defaultStreetLamp()} w={el.w} h={el.h} glow={withBeam} />
   if (el.kind === "balustrade") return <BalustradeArt balustrade={el.params.balustrade ?? normalizeBalustrade(null)} w={el.w} h={el.h} />
@@ -147,7 +153,7 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, only, l
               outline: el.hidden ? "2px dashed rgba(255,255,255,0.5)" : undefined,
             }}
           >
-            <ElementArt el={el} editing={editing} placed withBeam={false} worldX={el.kind === "tree" || el.kind === "pine" || el.kind === "blossom" ? el.x + el.w / 2 : undefined} />
+            <ElementArt el={el} editing={editing} placed withBeam={false} worldX={el.kind === "tree" || el.kind === "pine" || el.kind === "blossom" || el.kind === "windvane" ? el.x + el.w / 2 : undefined} worldY={el.kind === "windvane" ? el.y : undefined} />
           </SceneryRegion>
         ))
         const place = `${depth}${pinned ? "p" : ""}${plain ? "w" : ""}`, key = `${place}-${nth[place] = (nth[place] ?? 0) + 1}`
@@ -383,6 +389,17 @@ function CoopCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   const lines = useMemo(() => formatColliderLines(coopFloors({ x: 0, y: 0, w: el.w, h: el.h }, flip)), [el.w, el.h, flip])
   return <div data-chicken-id={`${el.id}:coop`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={lines} data-chicken-nearby className="absolute" />
 }
+// Fábrica de mostarda (lib/pigchicken/factory-building.ts): the belts, which carry whoever is on them, the lift and the
+// walkway (factory-play.ts moves these two: away from the world while their machine is out of time)
+function FactoryCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const lines = useMemo(() => factoryLines(), [])
+  const place = { "data-chicken-depth": depth, "data-chicken-nearby": true, className: "absolute" }
+  return <>
+    <div data-chicken-id={`${el.id}:belts`} data-chicken-line={lines} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} {...place} />
+    <div data-chicken-id={`${el.id}:lift`} data-factory={el.id} data-factory-part="lift" data-chicken-line={`0,0 ${FACTORY_LIFT.r - FACTORY_LIFT.l},0`} data-chicken-world-box={`${el.x + FACTORY_LIFT.l},${el.y + el.h - FACTORY_LIFT.low},${FACTORY_LIFT.r - FACTORY_LIFT.l},24`} {...place} />
+    <div data-chicken-id={`${el.id}:walkway`} data-factory={el.id} data-factory-part="walkway" data-chicken-line={`0,0 ${FACTORY_WALKWAY.r - FACTORY_WALKWAY.l},0`} data-chicken-world-box={`${el.x + FACTORY_WALKWAY.l},-90000,${FACTORY_WALKWAY.r - FACTORY_WALKWAY.l},24`} {...place} />
+  </>
+}
 
 // Catavento solar (opt-in collider): walkable walkway/ledges/nacelle/hub crown + climbable tapered tower flanks
 function WindmillCollider({ el, depth }: { el: LayoutElement; depth: number }) {
@@ -500,6 +517,7 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         if (el.kind === "coop") return el.hidden ? null : <CoopCollider key={el.id} el={el} depth={depth} />
         // the net over a Quadra, for whoever is outside: she can stand on it
         if (el.kind === "court") return el.hidden ? null : <div key={el.id} data-chicken-id={`${el.id}:top`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={`0,0 ${el.w},0`} data-chicken-nearby className="absolute" />
+        if (el.kind === "factory") return el.hidden ? null : <FactoryCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "opera") return el.hidden ? null : <OperaCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "windmill") {
           if (!el.params.windmill?.collider) return null

@@ -64,11 +64,11 @@ Ficha de parâmetros (`SoulFollowParams`; limites em `SOUL_FOLLOW_RANGES`). Os n
 | `dist` | 20 a 600 px | Distância lateral do lugar (na órbita, o raio) |
 | `height` | 0 a 1 | Altura do lugar, da cabeça ao topo do céu |
 | `leash` (folga) | 0 a 1500 px | Quanto o dono se afasta do lugar antes de ela seguir |
-| `speed` | 60 a 600 px/s | Velocidade de voo |
+| `speed` | 60 a 900 px/s (até 26/12, 600) | Velocidade de voo |
 | `accel` | 0,5 a 10 | Quão rápido pega velocidade e quão tarde freia |
 | `react` | 0 a 2 s | Demora para notar que o dono saiu |
 | `side` | atrás, na frente, qualquer | De que lado do dono fica |
-| `pattern` | parada, círculo, oito, vai e vem, zigue-zague, órbita no dono, saltos na batida | O que faz no lugar |
+| `pattern` | parada, círculo, oito, vai e vem, zigue-zague, órbita no dono, saltos na batida, pairar e disparar | O que faz no lugar |
 | `patternSize` | 0 a 300 px | Largura do padrão |
 | `patternTime` | 0,5 a 12 s | Duração de uma volta do padrão |
 | `loopEvery` | 0 a 30 s | Intervalo das voltinhas no descanso (0: nunca) |
@@ -84,6 +84,9 @@ Classes (`SOUL_CLASSES`). A alma voa na classe da sua entrada da biblioteca: a d
 | Ritmada | Percussão | 180 | 0,5 | 250 | 320 | Um salto para o outro lado a cada batida da música |
 | Preguiçosa | Rebate | 300 | 0,6 | 1100 | 200 | Parada; demora 1,2 s para notar |
 | Pintinho | Espécie Pintinho | 80 | 0,08 | 160 | 300 | Vai e vem curto, inquieta |
+| Beija-flor | Beija-flores ([gold-bird.md](gold-bird.md#beija-flores-2712-v2410)) | 90 | 0,2 | 180 | 800 | Pairar e disparar, 70 px; nota na hora que o dono saiu |
+
+- **Pairar e disparar (27/12, v2.41.0; `hover`):** fica parada no ar num ponto em volta do lugar por 40% a 140% de `patternTime` (1,6 s), só com o tremor das asas, e dispara em linha reta para outro ponto, longe do primeiro. No lugar, nunca vira as costas para o dono: vai de ré quando precisa. Para seguir o dono, voa como as outras, mais rápido que todas. Vale para qualquer alma cuja ficha escolha esse voo.
 
 ## Portais (15/11, v2.11.0)
 
@@ -112,7 +115,7 @@ A alma solta age pelo dono, e às vezes contra ele (`lib/pigchicken/soul-acts.ts
 
 | Parâmetro | Faixa | Padrão |
 | --- | --- | --- |
-| Ajuda | Nenhuma, Cantar nas harmonias, Cantar no tempo, Buscar item, Avisar perigo, Degrau no ar, Caçar almas | A da classe |
+| Ajuda | Nenhuma, Cantar nas harmonias, Cantar no tempo, Buscar item, Avisar perigo, Degrau no ar, Caçar almas, Tudo (o mais urgente primeiro) | A da classe |
 | A cada | 1 a 30 s | 6 s |
 | Alcance | 50 a 2000 px (até 02/12, 800) | 300 px |
 | O que caça, Velocidade da caça (só com Caçar almas; 03/12, v2.23.0) | 5 opções; 100 a 1500 px/s | Captura almas livres; 700 |
@@ -136,13 +139,15 @@ A alma solta age pelo dono, e às vezes contra ele (`lib/pigchicken/soul-acts.ts
 | Ritmada | Cantar no tempo | A cada 3 s, alcance 450, força 0,35 |
 | Preguiçosa | Buscar item | A cada 10 s, alcance 600 |
 | Pintinho | Nenhuma | |
+| Beija-flor | Tudo, o mais urgente primeiro (o dourado: Caçar almas, a cada 4 s) | A cada 2 s, alcance 700, força 0,6 |
 
 - **Cantar nas harmonias:** com um inimigo que nota enche (alien, zumbi ou morto-vivo que ainda não é pássaro, sem escudo total) a até Alcance da alma, ela canta uma nota do acorde da zona, uma oitava acima, na voz do pássaro que ela era; cada canto anda uma nota no acorde. O símbolo da nota aparece sobre a alma e um rastro de faíscas vai até o inimigo mais perto. A harmonia dele sobe 20 × Força da ajuda (10 no padrão), como uma nota de instrumento sem atordoar: vale “Dano só no tom”, o inimigo responde e, com a barra cheia, vira pássaro. A nota da alma não troca a marca que decide que alma o pássaro será (vale a última nota do player); se ninguém tocou nele, fica a família da alma que cantou. Bonecos de treino ficam de fora.
 - **Cantar no tempo:** a mesma nota, só no quadro em que a batida vira, valendo 1,5 vez.
 - **Buscar item:** com um item solto no chão (arremessado, ou largado numa troca; os dos cavaletes não) a até Alcance da alma, a mais de 110 px do dono, que o dono não carrega e para o qual tem lugar (ou consumível que ainda cabe na pilha), ela voa até ele, pega, leva até 50 px acima da cabeça do dono e solta. O item vai pendurado embaixo dela e ninguém o pega no ar; solto, cai aos pés do dono, que pega com Pegar. Duas almas não vão ao mesmo item; se alguém o pegar antes, ela desiste.
 - **Avisar perigo:** com um inimigo (alien, zumbi ou morto-vivo de pé) a até Alcance do dono e do lado para o qual ele está de costas, ela dá dois pios curtos e um “!” vermelho aparece sobre ela e sobre o inimigo mais perto. Não repete o mesmo inimigo antes de 3 intervalos.
 - **Degrau no ar:** com o dono no ar há 0,3 s ou mais, caindo a 220 px/s ou mais, a 150 px ou mais do chão embaixo dele, e a alma a até Alcance dele, ela mergulha até debaixo dos pés (500 px/s mais rápida que a queda). Ao chegar, a queda zera e ele sai para cima a 520 a 980 px/s conforme a Força da ajuda (750 no padrão, pouco mais que um pulo), com faíscas e duas notas. Se ele pousar antes, ela desiste e só fica pronta na volta seguinte.
-- **Caçar almas (03/12, v2.23.0):** a alma voa até pássaros soltos ou até as almas dos outros players e as captura para o dono, ou as liberta, conforme “O que caça”. É a ajuda da classe Beija-flor (a do Beija-flor-dourado). Regras em [gold-bird.md](gold-bird.md#caçar-almas-0312-v2230).
+- **Caçar almas (03/12, v2.23.0):** a alma voa até pássaros soltos ou até as almas dos outros players e as captura para o dono, ou as liberta, conforme “O que caça”. É a ajuda do Beija-flor-dourado. Regras em [gold-bird.md](gold-bird.md#caçar-almas-0312-v2230).
+- **Tudo, o mais urgente primeiro (27/12, v2.41.0; `friend`):** a alma faz as ajudas acima conforme a necessidade. A queda do dono vem antes de tudo e não espera o relógio: o Degrau no ar sai na hora, com pelo menos 5 s entre um e outro (`SOUL_ACT.step.again`), para o dono não flutuar sem fim. Fora isso, a cada intervalo ela faz a primeira que couber: Avisar perigo, Buscar item, Cantar nas harmonias (`FRIEND_ORDER`). Não leva duas vezes seguidas o mesmo item, para não insistir no que o dono deixou no chão. Se está ocupada com um recado, termina antes. Cancelamento: o das outras ajudas.
 
 ### Atrapalhos
 

@@ -193,7 +193,7 @@ export function hordeHeadX(v: HumanSpec, pose: HumanPose) {
 }
 
 // ---------- the audience of the Casa de ópera (lib/pigchicken/opera.ts) ----------
-export type GuestLook = 'cured' | 'seek' | 'seated' | 'grabbed' | 'stand' | 'dance' | 'maestro' | 'flee' | 'bow'
+export type GuestLook = 'cured' | 'seek' | 'seated' | 'grabbed' | 'stand' | 'dance' | 'maestro' | 'flee' | 'bow' | 'robot' | 'tend'
 /** The person a zombie turned into, in the hall (t: seconds in what they are doing; beat: the waltz's, in thirds of a bar). */
 export function guestFrame(v: HumanSpec, state: GuestLook, t: number, beat: number, speed = 0): HordeFrame {
   const sk = HUMAN_SKEL[v.skel], k = sk.thigh / 50, B = humanIdle(v, t), blink = t % 3.7 < 0.12 ? 1 : 0
@@ -215,6 +215,20 @@ export function guestFrame(v: HumanSpec, state: GuestLook, t: number, beat: numb
   if (state === 'dance') {
     const s = Math.sin(beat * Math.PI * 2 / 3), up = Math.max(0, Math.sin(beat * Math.PI)) * 3 * k
     return { pose: { ...B, rootLift: 0, hipDrop: 5 * k - up, hipDx: s * 6 * k, lean: s * 5, head: -4, footF: { x: 8 * k + s * 9 * k, y: Math.max(0, s) * 7 * k, pitch: 0 }, footB: { x: -9 * k + s * 6 * k, y: Math.max(0, -s) * 7 * k, pitch: 0 }, armF: { a: 84, b: 12 }, armB: { a: 104, b: 8 } }, face: { mood: 'happy' } }
+  }
+  if (state === 'robot') {
+    // on their own, like a machine: a new pose on each beat, reached at once and held; never both arms ahead
+    const at = (n: number): HumanPose => {
+      const q = ((n % 4) + 4) % 4, side = q % 2 ? -1 : 1, bent = { a: q < 2 ? 4 : 62, b: q < 2 ? 88 : 84 }, down = { a: q < 2 ? -34 : -12, b: q < 2 ? 78 : 4 }
+      return { ...B, lean: 0, head: q < 2 ? 0 : side * 10, hipDrop: (q % 2) * 4 * k, armF: side > 0 ? bent : down, armB: side > 0 ? down : bent }
+    }
+    const n = Math.floor(beat), u = Math.min(1, (beat - n) / 0.28)
+    return { pose: humanBlend(at(n - 1), at(n), ease(u)), face: { mood: 'happy', blink } }
+  }
+  if (state === 'tend') {
+    // at a machine: a hand on it, the other on the hip, the head going with the beat
+    const s = Math.sin(beat * Math.PI * 2)
+    return { pose: { ...B, lean: 5, head: 4 + s * 6, hipDrop: Math.max(0, s) * 2 * k, armF: { a: 46 + Math.sin(beat * Math.PI) * 10, b: 34 }, armB: { a: -36, b: 82 } }, face: { mood: 'happy', blink } }
   }
   if (state === 'bow') {
     const down: HumanPose = { ...B, lean: 62, head: 20, hipDx: -12 * k, armF: { a: 30, b: 92 }, armB: { a: -34, b: 6 } }

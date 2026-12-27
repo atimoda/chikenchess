@@ -3,7 +3,7 @@
 // A soul's drawing in the middle of a canvas, for the cards of the Biblioteca de almas and of the Guia de pássaros
 // (a real bird is drawn like a soul, with its own colours).
 import { useEffect, useRef } from "react"
-import { SOUL_COLS, SOUL_ROWS, drawSoulArt } from "@/components/pigchicken/draw/soul-art"
+import { drawSoulArt, soulCells } from "@/components/pigchicken/draw/soul-art"
 import type { SoulLook } from "@/lib/pigchicken/soul-library"
 
 export function sizeCanvas(c: HTMLCanvasElement) {
@@ -17,9 +17,9 @@ export function sizeCanvas(c: HTMLCanvasElement) {
 // its outline. now: null stands still, wings up
 export function drawSoulCard(c: HTMLCanvasElement, look: SoulLook, found: boolean, now: number | null, most: number) {
   const { ctx, w, h } = sizeCanvas(c)
-  const k = Math.min(most, (h * 0.8) / (SOUL_ROWS * look.pixel), (w * 0.9) / (SOUL_COLS * look.pixel))
+  const { cols, rows } = soulCells(look), k = Math.min(most, (h * 0.8) / (rows * look.pixel), (w * 0.9) / (cols * look.pixel))
   ctx.save(); ctx.translate(w / 2, h / 2 + (now === null ? 0 : Math.sin(now * 3) * 2)); ctx.scale(k, k)
-  if (found) { ctx.globalAlpha = 0.18; ctx.fillStyle = look.halo ? look.eye : look.body; ctx.beginPath(); ctx.arc(0, 0, Math.min(SOUL_ROWS * look.pixel * 0.7, (h * 0.45) / k), 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1 }
+  if (found) { ctx.globalAlpha = 0.18; ctx.fillStyle = look.halo ? look.eye : look.body; ctx.beginPath(); ctx.arc(0, 0, Math.min(rows * look.pixel * 0.7, (h * 0.45) / k), 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1 }
   drawSoulArt(ctx, 0, 0, 1, now ?? 0, look, !found)
   ctx.restore()
 }

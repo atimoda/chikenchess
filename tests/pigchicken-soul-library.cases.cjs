@@ -21,8 +21,8 @@ test('the catalogue is fixed: a soul for each species, state and family, the chi
   assert.ok(!base.some(e => e.species === 'dragon' && e.state === 'dead'), 'the dragon leaves no undead')
   assert.equal(base.filter(e => e.species === 'chick').length, 1)
   assert.equal(base.filter(e => e.species === 'gold').length, 1, 'the Beija-flor-dourado is one of a kind')
-  assert.equal(L.RARE_SOULS.length, 12)
-  assert.equal(E.length, 89)
+  assert.equal(L.RARE_SOULS.length, 19)
+  assert.equal(E.length, 96)
   assert.equal(new Set(E.map(e => e.id)).size, E.length, 'no id twice')
   assert.equal(new Set(E.map(e => e.name)).size, E.length, 'no name twice')
   for (const e of E) {
@@ -125,9 +125,9 @@ test('the collection only grows: first capture, how many, the notes and the weap
   assert.equal(r.trait, false, 'one nobody saw the note of adds none')
   assert.equal(r.col['jelly.dead.wind'].n, 5)
   const p = L.collectionProgress(r.col)
-  assert.equal(p.found, 1); assert.equal(p.total, 89); assert.equal(p.stars, 4)
+  assert.equal(p.found, 1); assert.equal(p.total, 96); assert.equal(p.stars, 4)
   assert.ok(p.allStars > 300, `the stars of the whole catalogue (${p.allStars})`)
-  assert.deepEqual(L.collectionProgress({}), { found: 0, total: 89, stars: 0, allStars: p.allStars })
+  assert.deepEqual(L.collectionProgress({}), { found: 0, total: 96, stars: 0, allStars: p.allStars })
 })
 
 test('two copies of a collection become one, and nothing found is lost', () => {
@@ -193,7 +193,7 @@ test("this browser's copy: a caught soul is saved, and whoever listens hears of 
 
 test('the drawing: two flaps for each shape, and a soul in the world keeps the colour it had', () => {
   const A = loadTs('components/pigchicken/draw/soul-art.ts')
-  assert.deepEqual(Object.keys(A.SOUL_FRAMES).sort(), Object.keys(L.SOUL_SHAPES).sort(), 'every shape has its drawing')
+  assert.deepEqual([...Object.keys(A.SOUL_FRAMES), 'hummer'].sort(), Object.keys(L.SOUL_SHAPES).sort(), 'every shape has its drawing')
   for (const [shape, frames] of Object.entries(A.SOUL_FRAMES)) {
     assert.equal(frames.length, 2, shape)
     frames.forEach((rows, i) => {
@@ -205,7 +205,7 @@ test('the drawing: two flaps for each shape, and a soul in the world keeps the c
   }
   assert.equal(new Set(Object.values(A.SOUL_FRAMES).map(f => f[0].join('\n'))).size, Object.keys(A.SOUL_FRAMES).length, 'no two shapes alike')
   // resting (in a cage, perched): the wings-down body with the wing folded on it, never past its outline
-  assert.deepEqual(Object.keys(A.SOUL_REST).sort(), Object.keys(L.SOUL_SHAPES).sort())
+  assert.deepEqual(Object.keys(A.SOUL_REST).sort(), Object.keys(A.SOUL_FRAMES).sort())
   for (const [shape, rows] of Object.entries(A.SOUL_REST)) {
     const down = A.SOUL_FRAMES[shape][1]
     assert.equal(rows.length, A.SOUL_ROWS, `${shape}: rows`)
@@ -253,15 +253,65 @@ const withWindow = run => {
 const ids = list => list.map(e => e.id)
 const rareIds = list => ids(list.filter(e => e.recipe))
 
+const HUMMERS = L.RARE_SOULS.filter(e => e.cls === 'hummer').map(e => e.id)
+test('a list of rare ones saved before the hummingbirds gets them too, after its own; one taken out stays out', () => {
+  const old = L.RARE_SOULS.filter(e => e.cls !== 'hummer').slice(1).map(e => ({ id: e.id, name: e.name, rarity: e.rarity, cls: e.cls, look: e.look, recipe: e.recipe }))
+  assert.equal(L.soulsFileProblem({ rares: old }), null)
+  const E = L.soulEntriesOver({ rares: old })
+  assert.deepEqual(rareIds(E), [...old.map(e => e.id), ...HUMMERS])
+  const less = L.removeRare(E, 'rare.tesoura'), file = L.soulsFile(less)
+  assert.deepEqual(file.gone, ['rare.tesoura']); assert.equal(L.soulsFileProblem(file), null)
+  assert.deepEqual(rareIds(L.soulEntriesOver(file)), rareIds(less))
+})
+
+test("the hummingbirds: each one's own recipe, colours and bird; the best company", () => {
+  const E = L.SOUL_ENTRIES, B = loadTs('lib/pigchicken/gold-bird.ts'), all = B.HUMMER_IDS.map(id => E.find(e => e.id === id))
+  assert.deepEqual([...B.HUMMER_IDS].sort(), ['gold', ...HUMMERS].sort(), 'every one of them has its flower')
+  assert.equal(new Set(all.map(e => e.bird)).size, all.length, 'each sings the song of a bird of its own')
+  assert.equal(new Set(all.map(e => JSON.stringify(e.look))).size, all.length)
+  const G = loadTs('lib/pigchicken/bird-guide.ts')
+  for (const e of all) {
+    assert.deepEqual([e.look.shape, e.cls], ['hummer', 'hummer'], e.id)
+    assert.ok(G.birdClips(e.bird).some(c => c.kind === 'song'), `${e.id}: a song recorded in the wild`)
+    // caught by its flower it is that soul, here and in another browser
+    const s = L.hummerSoul(7, e.id, 5)
+    assert.equal(L.entryOf(s).id, e.id); assert.equal(s.worth, 5)
+    if (e.id === 'gold') continue
+    // its recipe is nobody else's
+    const o = soul(s.species, s.state, s.shot, s.note, s.weapon)
+    assert.deepEqual(E.filter(x => x.recipe && L.entryOf(o, [x, ...E.filter(y => !y.recipe)]).id === x.id).map(x => x.id), [e.id])
+    assert.match(L.recipeText(e), /flor/)
+    assert.equal(L.entryActParams(e).help, 'friend')
+  }
+  // nobody follows faster, and nobody helps more often
+  const rest = E.filter(e => e.cls !== 'hummer')
+  for (const e of all) {
+    assert.ok(rest.every(o => L.entryFollowParams(o).speed < L.entryFollowParams(e).speed), e.id)
+    assert.ok(rest.every(o => L.entryActParams(o).help === 'none' || L.entryActParams(o).every > L.entryActParams(e).every || e.id === 'gold'), e.id)
+  }
+})
+
+test('the hummingbirds are one drawing, on squares, in the colours of each', () => {
+  const H = loadTs('components/pigchicken/draw/hummingbird-art.ts')
+  for (const rows of [...Object.values(H.HUMMINGBIRD_FRAMES), H.HUMMINGBIRD_REST]) {
+    assert.equal(rows.length, H.HUMMINGBIRD_ROWS)
+    for (const r of rows) { assert.equal(r.length, H.HUMMINGBIRD_COLS, r); assert.match(r, /^[.K>ocHGtPBV]+$/) }
+    // only the wing moves: its head and its beak stay where they are
+    assert.equal(rows[6].slice(0, 12), '>>>>KHHoHHHH')
+  }
+  for (const f of H.HUMMINGBIRD_BEAT) assert.ok(f in H.HUMMINGBIRD_FRAMES)
+})
+
 test('the sheets file holds only what an admin changed over the code, and reads back the same', () => {
   assert.deepEqual(L.soulsFile(L.CODE_SOUL_ENTRIES), {}, 'nothing changed, nothing written')
   const plain = L.soulEntriesOver(null)
-  assert.equal(plain.length, 89)
+  assert.equal(plain.length, 96)
   assert.equal(plain[0], L.CODE_SOUL_ENTRIES[0], 'an untouched soul is the very one of the code')
   const kept = L.RARE_SOULS.slice(0, 2).map(e => ({ id: e.id, name: e.name, rarity: e.rarity, cls: e.cls, look: e.look, recipe: e.recipe }))
   const file = {
     sheets: { 'horde.alive.wind': { name: 'Apito', rarity: 'rare', cls: 'lazy', look: { pixel: 6, body: '#112233', halo: true }, follow: { speed: 500, side: 'behind', pattern: 'zigzag' } } },
     rares: [{ id: 'rare.nova', name: 'Cometa', rarity: 'legendary', cls: 'patrol', look: { shape: 'rebate', pixel: 5, body: '#ff0000', wing: '#aa0000', belly: '#ffffff', beak: '#ffff00', eye: '#000000', halo: false }, recipe: { species: ['jelly'], state: 'alive', note: ['tonic'] } }, ...kept],
+    gone: HUMMERS,
   }
   const E = L.soulEntriesOver(file)
   assert.equal(E.length, 77 + 3, 'the rare ones are the list of the file')
@@ -289,15 +339,15 @@ test('whatever a sheets file holds, the catalogue is clean: the unknown dropped,
   const m = E.find(e => e.id === 'horde.alive.wind')
   assert.equal(m.name, code.name); assert.equal(m.rarity, code.rarity); assert.equal(m.cls, code.cls)
   assert.equal(m.look.shape, 'wind'); assert.equal(m.look.pixel, L.SOUL_PIXEL.max); assert.equal(m.look.body, code.look.body); assert.equal(m.look.eye, '#abcdef')
-  assert.deepEqual(m.follow, { speed: 600 })
-  assert.equal(E.length, 78)
+  assert.deepEqual(m.follow, { speed: 900 })
+  assert.equal(E.length, 78 + HUMMERS.length)
   const a = E[77]
   assert.equal(a.id, 'rare.a', 'an id twice, a bad id, no name: dropped')
   assert.deepEqual(a.recipe, { species: ['jelly'], state: 'dead', weapon: ['arrow'] }, 'a weapon asks for a dead soul; no chick in a recipe')
   assert.equal(a.species, 'jelly'); assert.equal(a.state, 'dead'); assert.equal(a.shot, null)
   assert.equal(a.rarity, 'rare'); assert.ok(a.cls in F.SOUL_CLASSES)
   for (const k of L.SOUL_LOOK_COLOURS) assert.match(a.look[k], /^#[0-9a-f]{6}$/)
-  assert.equal(L.soulEntriesOver({ rares: Array.from({ length: 60 }, (_, i) => ({ id: `rare.n${i}`, name: `N${i}` })) }).length, 77 + L.SOUL_RARES_MAX)
+  assert.equal(L.soulEntriesOver({ rares: Array.from({ length: 60 }, (_, i) => ({ id: `rare.n${i}`, name: `N${i}` })) }).length, 77 + L.SOUL_RARES_MAX + HUMMERS.length)
   assert.equal(L.soulEntriesOver({ sheets: { chick: { name: 'x'.repeat(90) } } }).find(e => e.id === 'chick').name.length, L.SOUL_NAME_MAX)
 
   // the file the admin panel accepts is exactly one the game would not change
@@ -315,6 +365,8 @@ test('whatever a sheets file holds, the catalogue is clean: the unknown dropped,
     { sheets: { 'horde.alive.wind': { follow: { speed: 9999 } } } },
     { sheets: { 'rare.fenix': { name: 'x' } } },
     { rares: [one, one] },
+    { rares: [one], gone: ['rare.fenix'] },
+    { gone: HUMMERS },
     { rares: [{ ...one, id: 'nova' }] },
     { rares: [{ ...one, name: '' }] },
     { rares: [{ ...one, look: { ...look, pixel: 1 } }] },
@@ -334,7 +386,7 @@ test("editing the sheets: each change gives a whole new catalogue, and the game'
 
   // a new rare one comes first: the first recipe that fits wins
   const a = L.addRare(G)
-  assert.equal(a.id, 'rare.nova'); assert.equal(a.entries.length, 90); assert.equal(rareIds(a.entries)[0], 'rare.nova')
+  assert.equal(a.id, 'rare.nova'); assert.equal(a.entries.length, 97); assert.equal(rareIds(a.entries)[0], 'rare.nova')
   assert.equal(L.entryOf(soul('horde', 'alive', 'wind', 'outside'), a.entries).id, 'rare.nova')
   assert.equal(L.entryOf(soul('horde', 'alive', 'wind', 'outside'), G).id, 'rare.desafinada')
   // a copy of a soul of the rule asks for what that one is

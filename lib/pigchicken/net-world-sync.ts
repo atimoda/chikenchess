@@ -18,6 +18,7 @@ import { CAGE_IDS } from './items'
 import { createNetMineSync } from './net-mine-sync'
 import { cleanAct, isActKind, netActStore, type NetAct } from './net-acts'
 import { cleanDrops, cleanGives, cleanIds, cleanItems, dropOut, exportItems, ownedIn, ownedOut, type NetOwned } from './net-items'
+import { receiveWeatherNet, setWeatherRole, weatherNetOut } from './weather-live'
 import { cleanDummies, type NetShareMsg } from './net-share'
 import { cleanStageAct, netStageStore, STAGE_ACT_MS, type NetStageAct } from './net-stages'
 import { chessNetOut, receiveChessNet, setChessRole } from './chess-table-store'
@@ -122,6 +123,8 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       setPlaygroundRole(role === 'off' || !netCan('share') ? 'local' : role, role === 'off' ? -1 : s.myPid!)
       // the Pátio's match: decided by the owner, the same way
       setMatchRole(role === 'off' || !netCan('share') ? 'local' : role, role === 'off' ? -1 : s.myPid!)
+      // the tests of natural events: the owner keeps them, the same way
+      setWeatherRole(role === 'off' || !netCan('share') ? 'local' : role)
       if (role === 'off') { mine.become('off', -1); return [] }
       const others = s.info!.players.filter(p => p.pid !== s.myPid)
       mine.become(netCan('mine') ? role : 'off', s.myPid!)
@@ -189,6 +192,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
           if (sh.tr) receiveTractorNet(m.pid, sh.tr, m.pid === s.info!.ownerPid)
           if (sh.fb) receiveFootballNet(sh.fb, m.pid === s.info!.ownerPid)
           if (sh.pg) receivePlaygroundNet(m.pid, sh.pg, m.pid === s.info!.ownerPid)
+          if (sh.we) receiveWeatherNet(sh.we, m.pid === s.info!.ownerPid)
           if (sh.sm) receiveMatchNet(m.pid, sh.sm, m.pid === s.info!.ownerPid)
           if (role === 'follower' && m.pid === s.info!.ownerPid) {
             // the owner's items and dummies; the items it gave this browser's players, the ones already gone
@@ -325,6 +329,8 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
         // the Pátio's match, with them: a follower's requests, the owner's match when it changes and whole now and then
         const sm = matchNetOut(full)
         if (sm) sendNetShare({ sm })
+        const we = weatherNetOut(full)
+        if (we) sendNetShare({ we })
       }
       // the Beija-flores-dourados: where the owner's are, ~10 times a second
       // and the Tratores with them: the owner's, or the one a follower's player drives (to the owner)
@@ -355,7 +361,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
       }
       return spawns
     },
-    dispose() { off(); mine.dispose(); if (role !== 'off') become('off'); setChessRole('local', -1); setGoldRole('local'); setTractorRole('local', -1); setFootballRole('local'); setPlaygroundRole('local', -1); setMatchRole('local', -1) },
+    dispose() { off(); mine.dispose(); if (role !== 'off') become('off'); setChessRole('local', -1); setGoldRole('local'); setTractorRole('local', -1); setFootballRole('local'); setPlaygroundRole('local', -1); setMatchRole('local', -1); setWeatherRole('local') },
   }
 }
 export type NetWorldSync = ReturnType<typeof createNetWorldSync>

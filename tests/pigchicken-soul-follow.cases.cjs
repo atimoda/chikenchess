@@ -108,6 +108,18 @@ test('the patterns: an orbit goes round her, an eight crosses its spot, a still 
   }
 })
 
+test('a hummingbird hangs still, darts to another point in a blink and never turns its back on her', () => {
+  const p = params({ ...F.SOUL_CLASSES.hummer.params }), { path, b } = fly(p, 20)
+  const late = path.filter(q => q.t > 8), v = late.slice(1).map((q, i) => Math.hypot(q.x - late[i].x, q.y - late[i].y) / DT)
+  assert.ok(v.filter(x => x < 60).length > v.length * 0.5, 'most of the time it hangs in the air')
+  assert.ok(Math.max(...v) > 500, `and then it darts (${Math.max(...v)})`)
+  for (const q of late) assert.ok(Math.hypot(q.x - b.x, q.y - b.y) < p.patternSize + 40, 'about its spot')
+  assert.equal(new Set(late.map(q => q.face)).size, 1, 'facing her, whichever way it goes')
+  // she runs: it is with her again before any of the others
+  const near = id => { const { me } = fly(params({ ...F.SOUL_CLASSES[id].params }), 10, t => ({ x: t < 6 ? 0 : (t - 6) * 510, y: 0, face: 1 })); return Math.abs(me.x - 4 * 510) }
+  for (const id of ['sentinel', 'patrol', 'rhythm', 'lazy']) assert.ok(near('hummer') < near(id), id)
+})
+
 test('a rhythmic one hops to the other side of its spot on every beat', () => {
   const p = params({ pattern: 'hop', patternSize: 80 })
   const { path, b } = fly(p, 14, undefined, undefined, t => Math.floor(t)) // a beat a second

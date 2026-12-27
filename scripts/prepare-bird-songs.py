@@ -57,6 +57,13 @@ BIRDS = {
     'caracara-plancus': 'Caracara plancus',
     'nyctidromus-albicollis': 'Nyctidromus albicollis',
     'mimus-saturninus': 'Mimus saturninus',
+    'hylocharis-chrysura': 'Hylocharis chrysura',
+    'heliodoxa-rubricauda': 'Clytolaema rubricauda',  # its name at xeno-canto
+    'topaza-pella': 'Topaza pella',
+    'calliphlox-amethystina': 'Calliphlox amethystina',
+    'chlorostilbon-lucidus': 'Chlorostilbon lucidus',
+    'leucochloris-albicollis': 'Leucochloris albicollis',
+    'florisuga-fusca': 'Florisuga fusca',
 }
 
 
@@ -121,7 +128,7 @@ def choose(sci):
             for r in pool:
                 if n <= 0:
                     return
-                if r in picked or (fresh and r['by'] in people):
+                if any(p['xc'] == r['xc'] for p in picked) or (fresh and r['by'] in people):
                     continue
                 picked.append({**r, 'kind': kind}); people.add(r['by']); n -= 1
 

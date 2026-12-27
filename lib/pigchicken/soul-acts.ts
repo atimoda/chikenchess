@@ -4,7 +4,8 @@
 //
 // - A help is its class's: the Sentinela sings a note of the chord to an enemy near it, the Ritmada does it on the
 //   beat, the Preguiçosa fetches an item she does not carry, the Patrulheira warns of what comes from behind her, the
-//   Escolta is a step under her feet when she falls.
+//   Escolta is a step under her feet when she falls. A hummingbird does whatever is most pressing of all that
+//   (FRIEND_ORDER): it breaks her fall, warns her, fetches what she can use and sings to the enemies, in that order.
 // - A hinder is what its death left it: a dead soul pushes (killed by a blast), makes her hop (a bullet), shakes her
 //   aim (an arrow) or pecks her (a blow). One whose note was outside the key sings out of tune. How often: a chance
 //   each time its clock comes round, higher the rarer it is.
@@ -17,7 +18,7 @@ import { msg } from '../i18n'
 import type { SoulClassId } from './soul-follow'
 import type { Soul, SoulRarity, SoulSpecies, SoulState, SoulWeapon } from './souls'
 
-export type SoulHelp = 'none' | 'sing' | 'beat' | 'fetch' | 'warn' | 'step' | 'hunt'
+export type SoulHelp = 'none' | 'sing' | 'beat' | 'fetch' | 'warn' | 'step' | 'hunt' | 'friend'
 // what a hunter goes for ("Caçar almas"). free: the birds loose in the Pátio, nobody's. caged: the souls of the other
 // players (in their Gaiolas, or flying free with them), which it brings to its owner. release: the same ones, but it
 // only sets them loose in the Pátio again. The two last ones: one kind first, the other when there is none of it
@@ -47,7 +48,10 @@ export const SOUL_ACT_RANGES: Record<Numeric, { min: number; max: number; step: 
   poopEvery: { min: 0, max: 60, step: 1 }, poopDamage: { min: 0, max: 20, step: 0.5 }, song: { min: 0, max: 1, step: 0.05 },
   huntSpeed: { min: 100, max: 1500, step: 10 },
 }
-export const SOUL_HELPS: Record<SoulHelp, string> = { none: msg("Nenhuma"), sing: msg("Cantar nas harmonias"), beat: msg("Cantar no tempo"), fetch: msg("Buscar item"), warn: msg("Avisar perigo"), step: msg("Degrau no ar"), hunt: msg("Caçar almas") }
+export const SOUL_HELPS: Record<SoulHelp, string> = { none: msg("Nenhuma"), sing: msg("Cantar nas harmonias"), beat: msg("Cantar no tempo"), fetch: msg("Buscar item"), warn: msg("Avisar perigo"), step: msg("Degrau no ar"), hunt: msg("Caçar almas"), friend: msg("Tudo, o mais urgente primeiro") }
+// what a 'friend' looks at when its clock comes round, the most pressing first (her fall comes before them all, on a
+// wait of its own: SOUL_ACT.step.again)
+export const FRIEND_ORDER = ['warn', 'fetch', 'sing'] as const satisfies readonly SoulHelp[]
 export const SOUL_HUNTS: Record<SoulHunt, string> = {
   free: msg("Captura almas livres"), caged: msg("Captura almas capturadas"), release: msg("Liberta almas capturadas (não captura)"),
   cagedFirst: msg("Captura almas capturadas, depois as livres"), freeFirst: msg("Captura almas livres, depois as capturadas"),
@@ -65,8 +69,10 @@ export const SOUL_CLASS_ACTS: Record<SoulClassId, Partial<SoulActParams>> = {
   rhythm: { help: 'beat', every: 3, range: 450, power: 0.35 },
   lazy: { help: 'fetch', every: 10, range: 600 },
   chick: { help: 'none' },
-  hummer: { help: 'hunt', every: 4, range: 700, huntSpeed: 700 },
+  hummer: { help: 'friend', every: 2, range: 700, power: 0.6, huntSpeed: 700 },
 }
+// the Beija-flor-dourado is a hunter of souls (what it hunts: its flower's, lib/pigchicken/gold-bird.ts)
+const GOLD_ACT: Partial<SoulActParams> = { help: 'hunt', every: 4 }
 // the species that have the power, how often and how much it hurts
 export const SPECIES_POOP: Partial<Record<SoulSpecies, Pick<SoulActParams, 'poopEvery' | 'poopDamage'>>> = {
   mini: { poopEvery: 8, poopDamage: 1 }, twin: { poopEvery: 10, poopDamage: 2 }, drum: { poopEvery: 14, poopDamage: 4 },
@@ -87,8 +93,9 @@ export const SOUL_ACT = {
   fetch: { near: 110, drop: 50, hang: 56, time: 9 },
   warn: { again: 3 }, // times `every`: before it warns of the same enemy again
   // a step: she must be falling at `fall` px/s after `air` s off the floor, `drop` px above it; she leaves upwards
-  // at lift[0] (power 0) to lift[1] (power 1) px/s. chase: px/s faster than her fall the soul dives; time: s it tries
-  step: { fall: 220, air: 0.3, drop: 150, lift: [520, 980] as const, chase: 500, time: 1.5 },
+  // at lift[0] (power 0) to lift[1] (power 1) px/s. chase: px/s faster than her fall the soul dives; time: s it tries;
+  // again: s between two of a friend's
+  step: { fall: 220, air: 0.3, drop: 150, lift: [520, 980] as const, chase: 500, time: 1.5, again: 5 },
   push: { r: 230, strength: [500, 1500] as const, beside: 70, up: 0.35 }, // a radial shove from beside her (force 0 to 1)
   bounce: { lift: [420, 1000] as const, side: 160 }, // px/s she hops at; at most this much sideways
   aim: { deg: [12, 55] as const, time: [0.7, 1.6] as const, rate: 22 }, // her aim sways this wide, for this long (rad/s)
@@ -106,7 +113,7 @@ export const actLerp = ([a, b]: readonly [number, number], k: number) => a + (b 
 // an entry's numbers before its own: its class's, and a dead one's chance of hindering by its rarity
 // (and by its species: the power to let droppings fall; a dead one does not spare its owner)
 export const soulActBase = (cls: SoulClassId, state: SoulState, rarity: SoulRarity, species?: SoulSpecies | null): SoulActParams =>
-  ({ ...SOUL_ACT_DEFAULTS, ...SOUL_CLASS_ACTS[cls], ...(species ? SPECIES_POOP[species] : {}), ...(state === 'dead' ? { chance: SOUL_HINDER_CHANCE[rarity], poopSpare: false } : {}) })
+  ({ ...SOUL_ACT_DEFAULTS, ...SOUL_CLASS_ACTS[cls], ...(species === 'gold' ? GOLD_ACT : {}), ...(species ? SPECIES_POOP[species] : {}), ...(state === 'dead' ? { chance: SOUL_HINDER_CHANCE[rarity], poopSpare: false } : {}) })
 
 type Origin = Pick<Soul, 'state' | 'weapon' | 'note'>
 // what this soul does against her

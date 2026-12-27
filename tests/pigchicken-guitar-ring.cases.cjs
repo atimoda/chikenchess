@@ -37,31 +37,32 @@ test('the kinds of chord over the note aimed at, the root first; their cells are
   const C = R.CHORD, root = 48 // the 3rd fret of the A string: C3
   const over = t => ring.chord(music, q(1, 3, { chordType: t })).map(m => m - root)
   assert.deepEqual(over(C.one), [0])
-  assert.deepEqual(over(C.major), [0, 4, 7, 12])
-  assert.deepEqual(over(C.minor), [0, 3, 7, 12])
+  assert.deepEqual(over(C.major), [0, 4, 7])
+  assert.deepEqual(over(C.minor), [0, 3, 7])
   assert.deepEqual(over(C.dim), [0, 3, 6, 9])
   assert.deepEqual(over(C.sixNine), [0, 4, 7, 9, 14])
-  assert.deepEqual(over(C.sus4), [0, 5, 7, 12])
+  assert.deepEqual(over(C.sus4), [0, 5, 7])
   assert.equal(ring.chordName(music, q(1, 3, { chordType: C.sixNine })), 'C6/9')
   assert.equal(ring.chordName(music, q(1, 3, { chordType: C.minor })), 'Cm')
   const major = [0, 2, 4, 5, 7, 9, 11]
-  assert.deepEqual(R.chordNotesOf(C.key, major, 0, 48), [0, 4, 7, 12])
-  assert.deepEqual(R.chordNotesOf(C.key, major, 0, 50), [0, 3, 7, 12], 'D in C major')
+  assert.deepEqual(R.chordNotesOf(C.key, major, 0, 48), [0, 4, 7])
+  assert.deepEqual(R.chordNotesOf(C.key, major, 0, 50), [0, 3, 7], 'D in C major')
   assert.equal(R.chordSuffix(C.key, R.chordNotesOf(C.key, major, 0, 59)), '°')
-  // every chord on every fret: its notes once each, on cells that play them, the first the one aimed at
+  // every chord on every fret: its notes once each, on the string aimed at, a fret a semitone (round past the nut)
   const cells = ring.layout(music, q(0, 0)).cells
   for (let t = 0; t < R.CHORD_TYPES.length; t++) for (let s = 0; s < 6; s++) for (let f = 0; f < 12; f++) {
     const notes = ring.chord(music, q(s, f, { chordType: t })), at = ring.cellsOf(music, q(s, f), notes)
     assert.equal(new Set(notes).size, R.chordSize(t))
     assert.equal(at[0], s * 12 + f)
-    assert.deepEqual(at.map(i => cells[i].midi), notes)
+    assert.deepEqual(at, notes.map(m => s * 12 + (f + m - notes[0]) % 12))
+    at.forEach((i, k) => assert.equal((notes[k] - cells[i].midi) % 12, 0))
   }
   // Notas cromáticas off: the chord stays in the zone's scale
   for (const m of ring.chord(music, q(1, 3, { chordType: C.dim, snap: true }))) assert.equal(music.snap(m), m)
 })
 
 // ---------- in the hands ----------
-const QUIET = { quantize: false, aimAssist: 0, tremolo: 0, rate: 20 }
+const QUIET = { chordType: R.CHORD.major, quantize: false, aimAssist: 0, tremolo: 0, rate: 20 }
 function playing(patch = {}, scale = 1) {
   const c = createCombat(), played = []
   c.setItems({ ...DEFAULT_ITEMS, guitar: { ...DEFAULT_ITEMS.guitar, ...QUIET, ...patch } })
@@ -81,16 +82,16 @@ test('standing: the major chord, a note a crotchet; each one flies and its cell 
   const g = playing(), spb = g.c.music.secondsPerBeat()
   assert.equal(g.c.scale.id, 'guitarRing')
   g.step(true)
-  assert.deepEqual(g.played.map(n => n.midi), [48, 52, 55, 60])
+  assert.deepEqual(g.played.map(n => n.midi), [48, 52, 55])
   g.played.forEach((n, i) => near(n.at, i * spb))
   assert.equal(g.flying(), 1)
   const lit = () => g.c.ringFlashes.filter(f => f.age >= 0).length, all = g.c.ringFlashes.length
-  assert.equal(all, 4)
+  assert.equal(all, 3)
   assert.equal(lit(), 1)
   const count = Math.ceil(spb / 0.016) + 1
   for (let k = 0; k < count; k++) g.step(false)
   assert.equal(g.c.bullets.filter(b => b.note).length >= 1, true)
-  assert.equal(g.c.ringFlashes.filter(f => f.age < 0).length, 2, 'the second one sounded')
+  assert.equal(g.c.ringFlashes.filter(f => f.age < 0).length, 1, 'the second one sounded')
   for (let k = 0; k < count * 3 + 40; k++) g.step(false)
   assert.equal(g.c.ringFlashes.length, 0)
   assert.ok(g.played.every(n => !n.stopped))
@@ -102,11 +103,12 @@ test('running: the whole chord at once; each stance has its own', () => {
   assert.deepEqual(g.played.map(n => [n.midi - 48, n.at]), [[0, 0], [4, 0], [7, 0], [10, 0]])
   assert.equal(g.flying(), 4)
   assert.equal(g.c.ringFlashes.filter(f => f.age >= 0).length, 4)
-  const chord = (body, run) => { const h = playing(); h.step(true, body, run); return { notes: h.played.map(n => n.midi - 48), spread: h.played.at(-1).at > 0 } }
-  assert.deepEqual(chord({ state: 'walk', vx: 100 }), { notes: [0, 3, 7, 12], spread: true })
-  assert.deepEqual(chord({ state: 'crouch' }), { notes: [0, 3, 6, 9], spread: true })
-  assert.deepEqual(chord({ state: 'fly', grounded: false, vy: -100 }), { notes: [0, 4, 7, 9, 14], spread: true })
-  assert.deepEqual(chord({ state: 'fly', grounded: false, vy: -100 }, true), { notes: [0, 4, 7, 9, 14], spread: false }, 'Correr held in the air')
+  const chord = (body, run) => { const h = playing({ chordType: DEFAULT_ITEMS.guitar.chordType }); h.step(true, body, run); return { notes: h.played.map(n => n.midi - 48), spread: h.played.at(-1).at > 0 } }
+  assert.deepEqual(chord({ state: 'walk', vx: 100 }), { notes: [0], spread: false }, 'walking: a note alone, like standing')
+  assert.equal(DEFAULT_ITEMS.guitar.chordType, R.CHORD.one)
+  assert.deepEqual(chord({ state: 'crouch' }), { notes: [0, 3, 7], spread: true })
+  assert.deepEqual(chord({ state: 'fly', grounded: false, vy: -100 }), { notes: [0, 3, 7, 10], spread: true })
+  assert.deepEqual(chord({ state: 'fly', grounded: false, vy: -100 }, true), { notes: [0, 3, 7, 10], spread: false }, 'Correr held in the air')
 })
 
 test('running, a drag brushes the chord: toward her or clockwise low to high, the other way high to low', () => {
@@ -130,18 +132,43 @@ test('running, a drag brushes the chord: toward her or clockwise low to high, th
   // standing, a drag is still a note a crotchet
   const g = playing(); g.step(true); for (let k = 0; k < 10; k++) g.step(true)
   g.aimAt(aim(0, 3)); g.step(true)
-  near(g.played.at(-1).at, 3 * g.c.music.secondsPerBeat())
+  near(g.played.at(-1).at, 2 * g.c.music.secondsPerBeat())
+})
+
+test('the reference: major 4 and 3 frets, minor 3 and 4, 7M 4-3-4, 7 4-3-3, m7 3-4-3, diminished 3-3-3, along one string', () => {
+  const C = R.CHORD, frets = t => ring.cellsOf(music, q(2, 0), ring.chord(music, q(2, 0, { chordType: t }))).map(i => i - 2 * 12)
+  assert.deepEqual([C.major, C.minor, C.majorSeven, C.seven, C.minorSeven, C.dim].map(frets), [[0, 4, 7], [0, 3, 7], [0, 4, 7, 11], [0, 4, 7, 10], [0, 3, 7, 10], [0, 3, 6, 9]])
+  const used = new Set([C.one, C.major, C.minor, C.majorSeven, C.seven, C.minorSeven, C.dim])
+  for (const id of ['guitar', 'ebass']) for (const st of S.STANCES) assert.ok(used.has(DEFAULT_ITEMS[id].stances[st].set.find(e => e.key === 'chordType')?.value ?? DEFAULT_ITEMS[id].chordType), `${id} ${st}`)
+  // fewer frets than an octave: a letter the string does not have shows on another
+  const was = ring.shape
+  ring.shape = { ...was, guitarFrets: 5 }
+  const at = ring.cellsOf(music, q(0, 0), [40, 44, 47]), cells = ring.layout(music, q(0, 0)).cells
+  assert.deepEqual(at.map(i => cells[i].midi % 12), [4, 8, 11])
+  ring.shape = was
+})
+
+test('the diminished is the slide\'s; crouched, still or running, the minor', () => {
+  for (const id of ['guitar', 'ebass']) assert.deepEqual(['slide', 'crouch', 'crouchRun'].map(st => DEFAULT_ITEMS[id].stances[st].set.find(e => e.key === 'chordType').value), [R.CHORD.dim, R.CHORD.minor, R.CHORD.minor], id)
+})
+
+test('running, the notes fly as far apart as their frets', () => {
+  const g = playing()
+  g.step(true, { state: 'run', vx: 300 }, true)
+  const by = g.c.bullets.filter(b => b.note).sort((a, b) => a.note.midi - b.note.midi).map(b => Math.atan2(b.vy, b.vx) * 180 / Math.PI)
+  const mid = (aim(1, 3).angle * 180 / Math.PI + 540) % 360 - 180
+  ;[0, 4, 7, 10].forEach((f, i) => { const off = (by[i] - mid + 540) % 360 - 180; assert.ok(Math.abs(off - (f - 5) * R.RING_FAN) < 1e-6, `${f}: ${off}`) })
 })
 
 test('another chord, or another scale, calls off the notes still to come', () => {
   const g = playing()
   g.step(true); for (let k = 0; k < 5; k++) g.step(false)
   g.aimAt(aim(0, 5)); g.step(true)
-  assert.deepEqual(g.played.slice(0, 4).map(n => n.stopped), [false, true, true, true])
-  assert.deepEqual(g.played.slice(4).map(n => n.stopped), [false, false, false, false])
-  assert.equal(g.c.ringFlashes.filter(f => f.age < 0).length, 3)
+  assert.deepEqual(g.played.slice(0, 3).map(n => n.stopped), [false, true, true])
+  assert.deepEqual(g.played.slice(3).map(n => n.stopped), [false, false, false])
+  assert.equal(g.c.ringFlashes.filter(f => f.age < 0).length, 2)
   g.c.held.scale = 0; g.step(false)
-  assert.deepEqual(g.played.slice(4).map(n => n.stopped), [false, true, true, true])
+  assert.deepEqual(g.played.slice(3).map(n => n.stopped), [false, true, true])
   assert.equal(g.c.ringFlashes.length, 0)
 })
 
@@ -157,7 +184,7 @@ test('Nota única: Atirar held and dragged plays each cell it goes into, on both
   assert.equal(v.played.length, 3, 'let go: nothing')
   const h = playing()
   h.step(true); wait(h); h.aimAt(aim(1, 5)); wait(h); h.aimAt(aim(0, 5)); wait(h)
-  assert.deepEqual(h.played.filter((_, i) => i % 4 === 0).map(n => n.midi), [48, 50, 45])
+  assert.deepEqual(h.played.filter((_, i) => i % 3 === 0).map(n => n.midi), [48, 50, 45])
   // a hand trembling on the line between two cells does not repeat them
   const t = playing({}, 0)
   t.aimAt(vertical(1, 3)); t.step(true); wait(t)
@@ -168,13 +195,21 @@ test('Nota única: Atirar held and dragged plays each cell it goes into, on both
   assert.equal(other.played.length, 1, 'another scale: one note a press, as before')
 })
 
-test('the arpeggiator: Repetir repeats the whole chord, a pattern walks it a note at a time', () => {
+test('the arpeggiator: Repetir repeats the aim\'s note alone, a pattern walks only the notes of the stance\'s chord', () => {
   const r = playing({ arp: 'repeat', arpBeat: 4 })
-  r.step(true)
-  assert.deepEqual(r.played.map(n => n.at), [0, 0, 0, 0])
+  for (let k = 0; k < 60; k++) r.step(true, { state: 'crouch' })
+  assert.ok(r.played.length >= 4)
+  assert.deepEqual([...new Set(r.played.map(n => n.midi - 48))], [0])
+  assert.equal(r.c.ringFlashes.every(f => f.cell === 12 + 3), true)
+  const walked = (arp, body, run) => { const h = playing({ arp, arpBeat: 4, chordType: R.CHORD.one }); for (let k = 0; k < 160; k++) h.step(true, body, run); return h.played.map(n => n.midi - 48) }
+  for (const arp of ['up', 'down', 'updown', 'random', 'phrase']) {
+    for (const body of [{}, { state: 'walk', vx: 100 }]) assert.deepEqual([...new Set(walked(arp, body))], [0], `${arp}: standing or walking, one note`)
+    assert.deepEqual([...new Set(walked(arp, { state: 'crouch' }))].sort((a, b) => a - b), [0, 3, 7], `${arp} crouched: the minor`)
+    assert.deepEqual([...new Set(walked(arp, { state: 'run', vx: 300 }, true))].sort((a, b) => a - b), [0, 4, 7, 10], `${arp} running: the seventh`)
+  }
   const up = playing({ arp: 'up', arpBeat: 4 })
   for (let k = 0; k < Math.round(up.c.music.secondsPerBeat() * 1.2 / 0.016); k++) up.step(true)
-  assert.deepEqual(up.played.slice(0, 4).map(n => n.midi - 48), [0, 4, 7, 12])
+  assert.deepEqual(up.played.slice(0, 4).map(n => n.midi - 48), [0, 4, 7, 0])
 })
 
 test('a sheet saved before: the scale comes beside the Violão\'s and each stance takes its chord; saved since, it is kept', () => {
@@ -186,8 +221,20 @@ test('a sheet saved before: the scale comes beside the Violão\'s and each stanc
   const back = I.itemsOver({ guitar: old }).guitar
   assert.deepEqual(back.scales, ['guitar', 'guitarRing'])
   assert.equal(back.damage, 77)
+  assert.equal(back.chordType, R.CHORD.one)
   assert.deepEqual(back.stances.walk, DEFAULT_ITEMS.guitar.stances.walk)
-  assert.deepEqual(back.stances.brood.set, [{ key: 'pellets', value: 4 }, { key: 'chordType', value: R.CHORD.add9 }])
+  assert.deepEqual(back.stances.brood.set, [{ key: 'pellets', value: 4 }, { key: 'chordType', value: R.CHORD.majorSeven }])
+  // the chords the stances first had, untouched: today's; with one changed, all kept
+  const first = { walk: 3, run: 10, brood: 14, crouch: 4, crouchWalk: 12, crouchRun: 13, glide: 11, jump: 8, fly: 9, slide: 6 }
+  for (const id of ['guitar', 'ebass']) {
+    const was = structuredClone(DEFAULT_ITEMS[id])
+    was.chordType = R.CHORD.major
+    for (const st in first) was.stances[st].set = S.withStanceSet(was.stances[st].set, 'chordType', first[st])
+    const now = I.itemsOver({ [id]: was })[id]
+    assert.deepEqual([now.stances, now.chordType], [DEFAULT_ITEMS[id].stances, R.CHORD.one])
+    was.stances.jump.set.find(e => e.key === 'chordType').value = 7
+    assert.deepEqual(I.itemsOver({ [id]: was })[id].stances, was.stances)
+  }
   const mine = { ...structuredClone(DEFAULT_ITEMS.guitar), scales: ['guitar'], chordType: 5 }
   assert.deepEqual(I.itemsOver({ guitar: mine }).guitar.scales, ['guitar'])
   assert.equal(I.itemsOver({ guitar: mine }).guitar.chordType, 5)
@@ -196,6 +243,6 @@ test('a sheet saved before: the scale comes beside the Violão\'s and each stanc
 test('the debug line: on the horizontal neck the chord, on the vertical one its own numbers', () => {
   const L = loadTs('lib/pigchicken/stance-labels.ts'), t = s => s
   const now = { run: false, mute: 0, valve: 0, toot: false, dynamic: 'f' }
-  assert.deepEqual(L.stanceModifiers(DEFAULT_ITEMS.guitar, 'jump', { ...now, ring: true }, t), ['Acorde: Sus4'])
+  assert.deepEqual(L.stanceModifiers(DEFAULT_ITEMS.guitar, 'jump', { ...now, ring: true }, t), ['Acorde: Maior'])
   assert.ok(!L.stanceModifiers(DEFAULT_ITEMS.guitar, 'jump', now, t).join().includes('Acorde'))
 })

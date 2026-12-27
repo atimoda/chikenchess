@@ -16,6 +16,7 @@ import { avenuesLayout } from './example-avenues'
 import { BANDSTAND_NAME, bandstandLayout } from './example-trombones'
 import { CLIMB_NAME, climbLayout } from './example-climb'
 import { DORTMUND_ID, DORTMUND_NAME, dortmundLayout } from './playground-dortmund'
+import { DUSSELDORF_ID, DUSSELDORF_NAME, dusseldorfLayout } from './playground-dusseldorf'
 import { PARIS_ID, PARIS_NAME, parisLayout } from './playground-paris'
 import type { PatioLayout } from './layout'
 
@@ -39,4 +40,5 @@ export const EXAMPLE_PATIOS: ExamplePatio[] = [
   // the campaign's playgrounds (lib/campaign-playgrounds.ts)
   { id: PARIS_ID, name: PARIS_NAME, layout: parisLayout },
   { id: DORTMUND_ID, name: DORTMUND_NAME, layout: dortmundLayout },
+  { id: DUSSELDORF_ID, name: DUSSELDORF_NAME, layout: dusseldorfLayout },
 ]

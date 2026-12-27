@@ -5,7 +5,7 @@
 // and not helped, they are zombies again. With every seat taken the finale plays by itself.
 // Pure: the Pátio gives it the clock, who is there, the zombies and what to do things through. The drawing is in
 // components/pigchicken/draw/opera.ts, the building's art in components/pigchicken/opera-art.tsx.
-import { hordeSize, rollHordeBody, type HordeBody } from '../chicken/humanoid-horde'
+import { hordeSize, rollHordeBody, type GuestLook, type HordeBody } from '../chicken/humanoid-horde'
 import { DEGREE_COLORS } from './music'
 import { aimShot, type NoteShot, type NoteShotEvent } from './note-shots'
 import { OPERA_BOOTH, OPERA_BOXES, OPERA_DOORS, OPERA_HALL, OPERA_PODIUM, OPERA_SIZE, OPERA_STAGE, operaCeiling, operaFloor } from './opera-building'
@@ -42,7 +42,7 @@ export const operaSeats = (perRow: number) => Array.from({ length: OPERA_ROWS * 
 
 // ---------- the concert ----------
 export type GuestState = 'cured' | 'seek' | 'seated' | 'grabbed' | 'stand' | 'dance' | 'maestro' | 'flee'
-export type Guest = { id: number; body: HordeBody; x: number; face: number; state: GuestState; t: number; seat: number | null; by?: number; pair?: number }
+export type Guest = { id: number; body: HordeBody; x: number; face: number; state: GuestState; t: number; seat: number | null; by?: number; pair?: number; look?: GuestLook }
 export type OperaPhase = 'empty' | 'overture' | 'concert' | 'finale' | 'done' | 'fled'
 export type OperaScore = { saved: number; rebated: number; perfect: number; streak: number; lost: number }
 export type OperaState = {

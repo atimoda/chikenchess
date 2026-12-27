@@ -1,11 +1,18 @@
 // Campo de força das notas de baixo (docs/mechanics/patio/electric-bass.md): a note of a bass instrument carries a field a
-// little bigger than itself, like the air a subwoofer moves. The other notes it passes near are pushed the way it is
+// little bigger than itself, like the air a subwoofer moves. The other notes and the enemies it passes near are pushed the way it is
 // going, each one once, the more the closer they pass. How big and how strong it is are numbers of the item
 // (Itens → Projétil: fieldSize, fieldPush); a low note has a bigger and stronger one than a high note.
 // Pure maths: combat applies it (stepFields), components/pigchicken/draw/force-field.ts draws it.
 
+import { msg } from '../i18n'
+
 /** `r`: how far past the note's edge it reaches (px); `push`: the speed it gives something in its middle (px/s). */
 export type ForceField = { r: number; push: number; done: Set<object> }
+/** What a field pushes (O campo empurra, the item's `fieldOn`: a number of this list). */
+export const FIELD_TARGETS: readonly { label: string; notes: boolean; foes: boolean }[] = [
+  { label: msg('Notas e inimigos'), notes: true, foes: true }, { label: msg('Só notas'), notes: true, foes: false }, { label: msg('Só inimigos'), notes: false, foes: true },
+]
+export const fieldTargets = (i: number) => FIELD_TARGETS[i] ?? FIELD_TARGETS[0]
 type Moving = { x: number; y: number; vx: number; vy: number; size: number }
 
 // a field is as the item says at G2; an octave under it 1.2 times that, an octave over it 0.8 (0.7 to 1.4 at most)
@@ -37,6 +44,38 @@ export function fieldMeets(b: Moving, o: Moving, field: Pick<ForceField, 'r'>): 
 export function fieldPush(b: { vx: number; vy: number }, field: Pick<ForceField, 'push'>, force: number) {
   const v = Math.hypot(b.vx, b.vy) || 1
   return { x: (b.vx / v) * field.push * force, y: (b.vy / v) * field.push * force }
+}
+
+type Box = { l: number; r: number; t: number; b: number }
+/**
+ * How hard (0..1) a note's field pushes a body now, by how near its line will pass the body's box (full if it goes
+ * through it); null while the box is out of the field or behind the note.
+ */
+export function fieldMeetsBox(b: Moving, box: Box, field: Pick<ForceField, 'r'>): number | null {
+  const nx = Math.max(box.l, Math.min(box.r, b.x)), ny = Math.max(box.t, Math.min(box.b, b.y))
+  if (Math.hypot(nx - b.x, ny - b.y) >= b.size + field.r) return null
+  const v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v
+  let lo = Infinity, hi = -Infinity, ahead = -Infinity
+  for (const x of [box.l, box.r]) for (const y of [box.t, box.b]) {
+    const side = (y - b.y) * ux - (x - b.x) * uy
+    lo = Math.min(lo, side); hi = Math.max(hi, side); ahead = Math.max(ahead, (x - b.x) * ux + (y - b.y) * uy)
+  }
+  if (ahead <= 0) return null
+  const miss = lo <= 0 && hi >= 0 ? 0 : Math.min(Math.abs(lo), Math.abs(hi))
+  return Math.max(0, Math.min(1, 1 - (miss - b.size) / field.r))
+}
+
+// a body is heavier than a note: it takes this much of the push
+export const BODY_PUSH = 0.4
+/**
+ * The speed a push adds to a body going at (vx, vy): it brings the body up to the push along its way and no further, so
+ * a run of quick notes holds the enemies back instead of throwing them ever faster.
+ */
+export function shove(vx: number, vy: number, p: { x: number; y: number }) {
+  const v = Math.hypot(p.x, p.y)
+  if (!v) return { x: 0, y: 0 }
+  const k = Math.max(0, v - (vx * p.x + vy * p.y) / v) / v
+  return { x: p.x * k, y: p.y * k }
 }
 
 /** Whether a note pushed from (vx, vy) to (nx, ny) no longer gets where it was going: it lost over half its speed that way. */

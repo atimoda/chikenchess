@@ -7,7 +7,7 @@ import { cameraView, depthOffset, liveCamera, slideOf } from "@/lib/pigchicken/l
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 import type { GlStage } from "./batch"
 import { pieceOf, settingOf, type Piece, type Setting } from "./page-image"
-import { MOVERS, RESTLESS_PARTS, STILL, after, driftAt, moved, moverOf, type Affine, type Mover } from "./scenery-motion"
+import { MOVERS, RESTLESS_PARTS, STILL, VANE, after, driftAt, moved, moverOf, type Affine, type Mover } from "./scenery-motion"
 
 type Box = { x: number; y: number; w: number; h: number }
 type Slide = { x: number; y: number; rest: boolean }
@@ -98,7 +98,7 @@ export class SceneryPainter {
       if (m.type === "attributes") {
         if (m.attributeName === "data-gl" || m.attributeName === "data-patio-visible") continue
         if (el === document.documentElement) { root = true; continue }
-        if (el === this.world || (m.attributeName === "style" && (slideOf(el as HTMLElement) || el.classList.contains("scenery-wind-bend")))) continue
+        if (el === this.world || (m.attributeName === "style" && (slideOf(el as HTMLElement) || el.matches(`.scenery-wind-bend, ${VANE}`)))) continue
       }
       let u: Unit | undefined
       for (let at: Element | null = m.type === "characterData" ? el.parentElement : el; at && at !== this.world; at = at.parentElement) if ((u = this.by.get(at))) break

@@ -100,7 +100,8 @@ test("a zombie's bite pushes her away from it, and what she lost flies from the 
   assert.ok(bites.length, 'bitten')
   assert.ok(bites[0].push.x * Math.sign(500 - bites[0].fromX) > 100 && bites[0].push.y < 0, 'away from it and a little up')
   step(c, body)
-  assert.ok(c.enemyEffects.feathers.length > 3)
+  // (few of them: it bites again and again)
+  assert.ok(c.enemyEffects.feathers.length > 0 && c.enemyEffects.feathers.length < 6, String(c.enemyEffects.feathers.length))
   assert.ok(c.enemyEffects.feathers.every(f => Math.abs(f.x - 500) < 90 && f.y > 850), 'from where the teeth got her')
 })
 

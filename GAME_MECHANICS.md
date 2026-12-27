@@ -56,6 +56,8 @@
 | Pátio: prêmios de uma fase da campanha (skin, acessório, ovos, kit e a cerimônia) | [campaign-rewards.md](docs/mechanics/patio/campaign-rewards.md) |
 | Pátio: playgrounds de campanha (botão no popup da cidade, Paris 1913, Dortmund 1966) | [campaign-playgrounds.md](docs/mechanics/patio/campaign-playgrounds.md) |
 | Pátio: Casa de ópera (concerto, plateia, placar) | [opera.md](docs/mechanics/patio/opera.md) |
+| Pátio: Fábrica de mostarda (esteiras, máquinas no tempo, Pig a caminho da prensa) | [factory.md](docs/mechanics/patio/factory.md) |
+| Pátio: notas que o Filhote recolhe para voltar a adulto | [grow-notes.md](docs/mechanics/patio/grow-notes.md) |
 | Cutscenes da campanha (tocador, pular, “A entrega”) | [cutscenes.md](docs/mechanics/cutscenes.md) |
 | Pátio: Arquipélago das Almas (exemplo de faixas e fios) | [arquipelago.md](docs/mechanics/patio/arquipelago.md) |
 | Pátio: Avenida das Almas (exemplo de Caça às Almas) | [avenida.md](docs/mechanics/patio/avenida.md) |
@@ -63,6 +65,7 @@
 | Pátio: profundidade (parallax), postes, torres, fios, pássaros nos fios e exemplos | [power-lines.md](docs/mechanics/patio/power-lines.md) |
 | Pátio: Poste de luz, Luminária dos postes de energia e horário em que se apagam | [street-lamps.md](docs/mechanics/patio/street-lamps.md) |
 | Pátio: tempo correndo, chuva (tipos e efeito no som), vento, furacão e raios | [weather.md](docs/mechanics/patio/weather.md) |
+| Pátio: Galo dos ventos (cata-vento que segue o vento) | [wind-vane.md](docs/mechanics/patio/wind-vane.md) |
 | Pátio: paleta de cores (filtro sobre a cena) e pergunta de paleta e hora ao entrar | [palette.md](docs/mechanics/patio/palette.md) |
 | Pátio: aurora no céu | [aurora.md](docs/mechanics/patio/aurora.md) |
 | Pátio: brilho dos itens no chão | [item-glow.md](docs/mechanics/patio/item-glow.md) |
@@ -81,7 +84,7 @@
 | Pátio: Piks, saco de dinheiro, ovos de ouro, cesto e Cofre do globo | [piks.md](docs/mechanics/patio/piks.md) |
 | Pátio: Gaiolas (modelos, limites, captura, negação, espanto, online) | [cages.md](docs/mechanics/patio/cages.md) |
 | Pátio: pássaros e almas que exploram, pousos, fuga e cocô | [birds-explore.md](docs/mechanics/patio/birds-explore.md) |
-| Pátio: Beija-flor-dourado e almas caçadoras | [gold-bird.md](docs/mechanics/patio/gold-bird.md) |
+| Pátio: beija-flores e almas caçadoras | [gold-bird.md](docs/mechanics/patio/gold-bird.md) |
 | Pátio: Trator com caçamba (modos, eventos, dirigir, online) | [tractor.md](docs/mechanics/patio/tractor.md) |
 | Pátio: Parquinho (Balanço, Gangorra, Escorregador, Trepa-trepa, Star Flyer, Roda-gigante, Montanha-russa, Peso) | [playground.md](docs/mechanics/patio/playground.md) |
 | Pátio: Quadra de futebol, bola, gols e placar | [football.md](docs/mechanics/patio/football.md) |
