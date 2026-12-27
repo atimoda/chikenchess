@@ -108,6 +108,10 @@ Escala **Harpejji** (`harpejji`): o braço do modelo U12, com as notas reais (12
 
 Escala **Violão** (`guitar`): um leque por corda de cada lado dela (Cordas, 4 a 8, padrão 6; a altura da mira escolhe a corda, a mais grave para baixo à direita e para cima à esquerda desde 19/12), e as casas pelo alcance (Trastes, padrão 12; a primeira é a corda solta). Com Notas cromáticas (padrão, 19/12) é um braço real, um semitom por casa nas notas da Afinação, com as notas da zona ressaltadas; sem, cada casa sobe um grau da escala da zona e de uma corda para a outra sobe o intervalo da Afinação, em graus da escala. Acordes na abertura de um violão pelas Notas simultâneas, Dedilhado no andamento da zona. Escala do Violão; regras em [guitar.md](guitar.md). Desde 27/12 ela se chama **Violão vertical** e o Violão tem também a **Violão horizontal** (`guitarRing`): [guitar-ring.md](guitar-ring.md).
 
+## Clavemusicum — 27/12, v2.41.0
+
+Escala **Clavemusicum** (`clave`): 31 teclas por oitava em anel. Regras em [clavemusicum.md](clavemusicum.md).
+
 ## Estrela — 20/11, v2.15.0
 
 Escala **Estrela** (`star`): as 12 notas numa estrela de seis pontas de hexágonos, com o eixo do trítono no meio, teclas pretas escuras e o realce da escala da zona; toque, arraste, gatilho analógico, dinâmica pelo movimento e o acumulador no Correr. Regras em [star-scale.md](star-scale.md). É a escala do Piano de cauda ([fixed-instruments.md](fixed-instruments.md)); qualquer instrumento pode ligá-la.
