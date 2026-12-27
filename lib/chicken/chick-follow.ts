@@ -27,7 +27,15 @@ export type FollowBrain = {
   far: number // seconds far away (lost)
 }
 
-export const FOLLOW = {
+// how a flock follows. shy: closer than this to her (px), it steps away now and then (0: never)
+export type FollowWays = {
+  gap: readonly [number, number]; offset: number; react: readonly [number, number]; restStay: readonly [number, number]
+  runFar: number; climbRise: number; climbReach: number; hopPress: readonly [number, number]; hopRelease: readonly [number, number]
+  hopTries: readonly [number, number]; hopCool: readonly [number, number]; dropBelow: number; dropReach: number
+  dropCool: readonly [number, number]; dropWait: readonly [number, number]; lostDist: number; lostTime: number; shy: number
+}
+// the chicks'
+export const FOLLOW: FollowWays = {
   gap: [45, 170] as const,
   offset: 70,
   react: [0.15, 1.4] as const,
@@ -45,36 +53,45 @@ export const FOLLOW = {
   dropWait: [0.2, 0.9] as const,
   lostDist: 1400,
   lostTime: 2.5,
+  shy: 0,
 }
+/** the birds of a Galinheiro (lib/pigchicken/farm.ts): they come after her too, but keep `keep` px away */
+export const flockWays = (keep: number): FollowWays => ({
+  ...FOLLOW, gap: [keep, keep * 1.9], offset: keep * 0.5, react: [0.4, 2.2], restStay: [1, 4], runFar: keep * 2.4,
+  climbRise: 150, climbReach: keep * 1.3, hopCool: [3, 7], lostDist: 2400, lostTime: 1.5, shy: keep * 0.55,
+})
 
 const pick = (r: () => number, [a, b]: readonly [number, number]) => a + r() * (b - a)
 
-export function createFollowBrain(rand: () => number = Math.random): FollowBrain {
+export function createFollowBrain(rand: () => number = Math.random, W: FollowWays = FOLLOW): FollowBrain {
   return {
-    mode: 'rest', gap: pick(rand, FOLLOW.gap), offset: (rand() * 2 - 1) * FOLLOW.offset, wait: pick(rand, FOLLOW.react),
-    hop: { tries: 0, press: 0, release: 0, cool: 0 }, drop: { press: 0, cool: pick(rand, FOLLOW.dropWait) }, stuck: 0, wander: 0, far: 0,
+    mode: 'rest', gap: pick(rand, W.gap), offset: (rand() * 2 - 1) * W.offset, wait: pick(rand, W.react),
+    hop: { tries: 0, press: 0, release: 0, cool: 0 }, drop: { press: 0, cool: pick(rand, W.dropWait) }, stuck: 0, wander: 0, far: 0,
   }
 }
 
 // one step: the actions it holds now, and whether it is lost (the caller drops it beside her)
-export function followStep(b: FollowBrain, me: FollowBody, leader: FollowBody, dt: number, rand: () => number = Math.random): { actions: FollowActions; lost: boolean } {
+export function followStep(b: FollowBrain, me: FollowBody, leader: FollowBody, dt: number, rand: () => number = Math.random, W: FollowWays = FOLLOW): { actions: FollowActions; lost: boolean } {
   const actions: FollowActions = {}
   const target = leader.x + b.offset
   const dx = target - me.x, dist = Math.abs(dx), lead = Math.abs(leader.x - me.x)
   const rise = me.y - leader.y // > 0: she is higher
 
   // lost: too far for too long
-  b.far = Math.hypot(leader.x - me.x, leader.y - me.y) > FOLLOW.lostDist ? b.far + dt : 0
-  if (b.far > FOLLOW.lostTime) { b.far = 0; b.mode = 'rest'; b.wait = pick(rand, FOLLOW.react); return { actions, lost: true } }
+  b.far = Math.hypot(leader.x - me.x, leader.y - me.y) > W.lostDist ? b.far + dt : 0
+  if (b.far > W.lostTime) { b.far = 0; b.mode = 'rest'; b.wait = pick(rand, W.react); return { actions, lost: true } }
 
   b.wait = Math.max(0, b.wait - dt)
   if (b.mode === 'rest') {
     // she went beyond its gap: start after her once its reaction delay is over
-    if (lead > b.gap * 1.6 || (rise > FOLLOW.climbRise * 2 && lead < FOLLOW.climbReach)) {
-      if (b.wait <= 0) { b.mode = 'follow'; b.wait = pick(rand, FOLLOW.restStay) }
+    if (lead > b.gap * 1.6 || (rise > W.climbRise * 2 && lead < W.climbReach)) {
+      if (b.wait <= 0) { b.mode = 'follow'; b.wait = pick(rand, W.restStay) }
     } else if (b.wait <= 0 && !b.wander && rand() < dt * 0.25) {
       // now and then a step on its own
       b.wander = (rand() < 0.5 ? -1 : 1) * pick(rand, [0.15, 0.45])
+    } else if (!b.wander && lead < W.shy && b.wait <= 0) {
+      // too near: a few steps away from her, and a while before it minds again
+      b.wander = (me.x < leader.x ? -1 : 1) * pick(rand, [0.3, 0.7]); b.wait = pick(rand, [0.8, 2])
     }
     if (b.wander) {
       actions[b.wander > 0 ? 'right' : 'left'] = true
@@ -83,12 +100,12 @@ export function followStep(b: FollowBrain, me: FollowBody, leader: FollowBody, d
   }
 
   if (b.mode === 'follow') {
-    if (dist < b.gap * 0.5 || (lead < b.gap && rise < FOLLOW.climbRise)) {
+    if (dist < b.gap * 0.5 || (lead < b.gap && rise < W.climbRise)) {
       // close enough: rest, with a new gap, spot and reaction for the next time
-      b.mode = 'rest'; b.gap = pick(rand, FOLLOW.gap); b.offset = (rand() * 2 - 1) * FOLLOW.offset; b.wait = pick(rand, FOLLOW.react)
+      b.mode = 'rest'; b.gap = pick(rand, W.gap); b.offset = (rand() * 2 - 1) * W.offset; b.wait = pick(rand, W.react)
     } else {
       actions[dx > 0 ? 'right' : 'left'] = true
-      if (dist > FOLLOW.runFar) actions.run = true
+      if (dist > W.runFar) actions.run = true
       // walled in: it pushes but does not move
       b.stuck = me.grounded && Math.abs(me.vx) < 8 ? b.stuck + dt : 0
     }
@@ -98,30 +115,30 @@ export function followStep(b: FollowBrain, me: FollowBody, leader: FollowBody, d
   const below = leader.y - me.y
   const dr = b.drop
   dr.cool = Math.max(0, dr.cool - dt)
-  if (below > FOLLOW.dropBelow && lead < FOLLOW.dropReach) {
+  if (below > W.dropBelow && lead < W.dropReach) {
     if (!me.grounded) actions.crouch = true
     else if (dr.press > 0) {
       dr.press -= dt
       actions.crouch = true; actions.jump = dr.press < 0.06; delete actions.left; delete actions.right; delete actions.run
-      if (dr.press <= 0) dr.cool = pick(rand, FOLLOW.dropCool)
+      if (dr.press <= 0) dr.cool = pick(rand, W.dropCool)
     } else if (dr.cool <= 0) { dr.press = 0.14; actions.crouch = true; delete actions.left; delete actions.right; delete actions.run }
     if (actions.crouch) return { actions, lost: false }
   } else if (dr.press > 0) dr.press = 0
 
   // hops: she is higher and near, or a wall stops it
-  const wantUp = (rise > FOLLOW.climbRise && lead < FOLLOW.climbReach) || b.stuck > 0.35
+  const wantUp = (rise > W.climbRise && lead < W.climbReach) || b.stuck > 0.35
   const h = b.hop
   h.cool = Math.max(0, h.cool - dt)
   if (h.press > 0) {
     h.press -= dt; actions.jump = true
-    if (h.press <= 0) h.release = pick(rand, FOLLOW.hopRelease)
+    if (h.press <= 0) h.release = pick(rand, W.hopRelease)
   } else if (h.release > 0) {
     h.release -= dt
   } else if (wantUp && h.cool <= 0) {
-    if (h.tries <= 0 && me.grounded) h.tries = Math.round(pick(rand, FOLLOW.hopTries))
+    if (h.tries <= 0 && me.grounded) h.tries = Math.round(pick(rand, W.hopTries))
     if (h.tries > 0) {
-      h.tries--; h.press = pick(rand, FOLLOW.hopPress); actions.jump = true
-      if (!h.tries) { h.cool = pick(rand, FOLLOW.hopCool); b.stuck = 0 }
+      h.tries--; h.press = pick(rand, W.hopPress); actions.jump = true
+      if (!h.tries) { h.cool = pick(rand, W.hopCool); b.stuck = 0 }
     }
   } else if (!wantUp) h.tries = 0
   return { actions, lost: false }

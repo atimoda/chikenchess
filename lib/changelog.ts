@@ -7,8 +7,18 @@ const RECENT = [
   {
     version: '2.41.0',
     date: '27/12/2026',
-    title: 'Düsseldorf 1970, almas de beija-flor, Violão horizontal, Baixo elétrico com campo de força, Galo dos ventos e paredes que separam dentro e fora',
+    title: 'Düsseldorf 1970, sítio e quadra de futebol na Praça dos Portais, almas de beija-flor, Violão horizontal, Baixo elétrico e Galo dos ventos',
     groups: [
+      { title: 'Pátio · Praça dos Portais', items: [
+        'O Pátio agora começa num sítio brasileiro, à esquerda, com casa, milharal, horta, bananeiras e ipês. Você nasce no galinheiro, e a pracinha dos portais fica depois de uma caminhada para a direita.',
+        'Quatro galinhas (Carijó, Pescoço-pelado, Canela-preta e D\'Angola) e um galo Índio Gigante saem do galinheiro e seguem você de longe. Se você chega perto demais, elas se afastam.',
+        'Depois da pracinha há uma quadra de futebol fechada por grade. Entra-se e sai-se só pelo portãozinho, com Usar, e dentro dá para andar nas paredes e no teto.',
+      ] },
+      { title: 'Pátio · Futebol', items: [
+        'Bola de futebol: encostar empurra um pouco; bicada, golpe ou tiro manda a bola na direção da batida. Batida para baixo faz ela quicar e subir.',
+        'Toda bola que passa na altura do gol conta no placar, no alto da quadra. Bater no placar mostra a vida dele; quando ela acaba, a contagem volta para 0 × 0.',
+        'No Modo editor, os grupos Futebol e Sítio têm a quadra, a bola, o galinheiro, a cerca, o milharal, a bananeira e a horta.',
+      ] },
       { title: 'Campanha · Düsseldorf 1970', items: [
         'A segunda fase da campanha abriu, ainda com desenho provisório: uma fábrica de mostarda com três esteiras e oito máquinas, e Pig amarrado a caminho da prensa. O botão Playground no cartão da cidade leva até lá, com a mesa de xadrez da fase no pátio de entrada.',
         'Cada máquina abre a escotilha nos tempos dela. Quatro notas certas a põem no ritmo: ela toca a sua parte da música e puxa Pig de volta. Com as oito juntas, a fábrica inteira anda ao contrário.',

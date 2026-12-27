@@ -13,6 +13,13 @@ let doorBy: ReadonlyMap<string, string> = new Map()
 let open: ReadonlySet<string> = new Set()
 let ghostRoom: string | null = null
 let domes: ReadonlySet<string> = new Set()
+// the rooms with a fence for walls (the Quadras de futebol): whoever is inside sees out and is seen from outside, so
+// for the screen they are outside too. Only the doors, the floors and what is fired treat them as a room
+let clear: ReadonlySet<string> = new Set()
+let occupied: ReadonlySet<string> = new Set()
+// the room with shut walls a player is in
+const shut = (room: string | null | undefined) => (room && !clear.has(room) ? room : undefined)
+const shutOf = (who: string) => shut(inside.get(who))
 let visible: ReadonlySet<string> = new Set()
 // the Modo editor is on: everything inside every house shows
 let editing = false
@@ -24,7 +31,8 @@ const updateVisible = () => {
 }
 
 const changed = () => {
-  open = new Set([...inside.values(), ...(ghostRoom ? [ghostRoom] : [])])
+  occupied = new Set([...inside.values(), ...(ghostRoom ? [ghostRoom] : [])])
+  open = new Set([...occupied].filter(room => !clear.has(room)))
   updateVisible()
 }
 
@@ -32,21 +40,25 @@ export const houseRoomsStore = {
   subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn) } },
   /** the house this browser's player is in */
   roomOf: (who: string) => inside.get(who) ?? null,
+  /** the same, but a Quadra (a fence, seen through) counts as outside */
+  shutRoomOf: (who: string) => shutOf(who) ?? null,
+  /** the rooms with someone of this browser inside, the Quadras included */
+  get occupied() { return occupied },
   /** the houses open on this screen */
   get open() { return open },
   get visible() { return visible },
   get domes() { return domes },
   showsFrom: (who: string, room: string | null | undefined) => !room || editing || inside.get(who) === room || domes.has(room),
-  sameRoom: (viewer: string, who: string) => inside.get(viewer) === inside.get(who),
-  sameNetRoom: (viewer: string, pid: number, slot: number) => inside.get(viewer) === net.get(`${pid}:${slot}`),
+  sameRoom: (viewer: string, who: string) => shutOf(viewer) === shutOf(who),
+  sameNetRoom: (viewer: string, pid: number, slot: number) => shutOf(viewer) === shut(net.get(`${pid}:${slot}`)),
   isOpen: (house: string) => open.has(house),
   /** Outside, an open house, a dome whose shell renders over the contents, or a room in the editor. */
   shows: (room: string | null | undefined) => !room || editing || visible.has(room),
   /** An enemy in this room (none: outside) is in sight of `viewer` (null: this screen, whose camera follows the first
    *  player): from inside a house, only who came in is. */
-  showsFoe: (viewer: string | null, room: string | null | undefined) => editing || (room
-    ? viewer ? inside.get(viewer) === room || domes.has(room) && !inside.has(viewer) : inside.has(FIRST) ? open.has(room) : visible.has(room)
-    : !inside.has(viewer ?? FIRST)),
+  showsFoe: (viewer: string | null, room: string | null | undefined) => editing || (shut(room)
+    ? viewer ? inside.get(viewer) === room || domes.has(room!) && !shutOf(viewer) : shutOf(FIRST) ? open.has(room!) : visible.has(room!)
+    : !shutOf(viewer ?? FIRST)),
   /** this browser's player `who` is in this room (none: outside), where what lies there is hers to take or use */
   inRoom: (who: string, room: string | null | undefined) => (inside.get(who) ?? null) === (room || null),
   get editing() { return editing },
@@ -57,18 +69,19 @@ export const houseRoomsStore = {
   /** this browser's players in their houses, by player */
   get inside(): ReadonlyMap<string, string> { return inside },
   /** the screen looks into the houses: its first player is inside one */
-  get indoors() { return inside.has(FIRST) },
+  get indoors() { return !!shutOf(FIRST) },
   /** this browser's player `who` is out of sight: outside while the screen looks into the houses */
-  localHidden: (who: string) => inside.has(FIRST) && !inside.has(who),
+  localHidden: (who: string) => !!shutOf(FIRST) && !shutOf(who),
   /** A remote player inside a room appears when this screen opens that room. */
-  netHidden(pid: number, slot: number) { const house = net.get(`${pid}:${slot}`); return house ? !open.has(house) : inside.has(FIRST) },
+  netHidden(pid: number, slot: number) { const house = shut(net.get(`${pid}:${slot}`)); return house ? !open.has(house) : !!shutOf(FIRST) },
   netRoom: (pid: number, slot: number) => net.get(`${pid}:${slot}`) ?? null,
 }
 
-export function setVisibleDomes(ids: readonly string[]) {
-  if (ids.length === domes.size && ids.every(id => domes.has(id))) return
-  domes = new Set(ids)
-  updateVisible()
+/** the rooms whose inside always shows; fenced: the ones among them seen through both ways (the Quadras) */
+export function setVisibleDomes(ids: readonly string[], fenced: readonly string[] = []) {
+  if (ids.length === domes.size && ids.every(id => domes.has(id)) && fenced.length === clear.size && fenced.every(id => clear.has(id))) return
+  domes = new Set(ids); clear = new Set(fenced)
+  changed()
 }
 
 // The recording camera can see a room without making the recorder a gameplay occupant.

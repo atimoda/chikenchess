@@ -17,10 +17,14 @@ import { SceneryRegion } from "./scenery-region"
 import { useBareScenery } from "@/hooks/use-reduced-graphics"
 import { defaultDome } from "@/lib/pigchicken/dome"
 import { DomeArt, PlacedDomeArt } from "./dome-art"
+import { CourtArt, PlacedCourtArt } from "./court-art"
+import { CoopArt, FarmPropArt } from "./farm-art"
+import { defaultCourt } from "@/lib/pigchicken/football"
+import { coopFloors, defaultCoop, defaultFarmProp } from "@/lib/pigchicken/farm"
 import { HouseArt, PlacedHouseArt } from "./house-art"
 import { TownHouseGlow } from "./street/town-house"
 import { shiningHouse } from "@/lib/pigchicken/town-front"
-import { DOME_SOLIDS, elementRoom, houseRooms, roomFloorSlab } from "@/lib/pigchicken/house-rooms"
+import { DOME_SOLIDS, elementRoom, houseRooms, roomFloorSlab, roomLedges } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { CustomTreeArt, CustomTreeStyles } from "./tree-art"
 import { SceneryWindStyles } from "./scenery-wind-bend"
@@ -58,6 +62,9 @@ export const ElementArt = memo(function ElementArt({ el, worldX, worldY, editing
   if (el.kind === "lanes") return el.params.lanes ? <LanesArt lanes={el.params.lanes} w={el.w} h={el.h} editing={editing} /> : null
   if (el.kind === "chalkboard") return el.params.chalkboard ? <ChalkboardArt board={el.params.chalkboard} w={el.w} h={el.h} /> : null
   if (el.kind === "dome") return placed && el.id ? <PlacedDomeArt el={{ id: el.id, params: el.params }} /> : <DomeArt dome={el.params.dome ?? defaultDome()} id={el.id} />
+  if (el.kind === "court") return placed && el.id ? <PlacedCourtArt id={el.id} court={el.params.court ?? defaultCourt()} w={el.w} h={el.h} /> : <CourtArt court={el.params.court ?? defaultCourt()} w={el.w} h={el.h} />
+  if (el.kind === "coop") return <CoopArt coop={el.params.coop ?? defaultCoop()} />
+  if (el.kind === "farmprop") return <FarmPropArt prop={el.params.farmProp ?? defaultFarmProp()} w={el.w} h={el.h} />
   if (el.kind === "house") return placed && el.id ? <PlacedHouseArt id={el.id} house={el.params.house ?? normalizeHouse(null)} w={el.w} h={el.h} /> : <HouseArt house={el.params.house ?? normalizeHouse(null)} w={el.w} h={el.h} />
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
   if (el.kind === "opera") return <OperaArt />
@@ -376,6 +383,12 @@ function OperaCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   </>
 }
 
+// Galinheiro (lib/pigchicken/farm.ts): its roof, its porch and its ramp
+function CoopCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const flip = !!el.params.coop?.flip
+  const lines = useMemo(() => formatColliderLines(coopFloors({ x: 0, y: 0, w: el.w, h: el.h }, flip)), [el.w, el.h, flip])
+  return <div data-chicken-id={`${el.id}:coop`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={lines} data-chicken-nearby className="absolute" />
+}
 // Fábrica de mostarda (lib/pigchicken/factory-building.ts): the belts, which carry whoever is on them, the lift and the
 // walkway (factory-play.ts moves these two: away from the world while their machine is out of time)
 function FactoryCollider({ el, depth }: { el: LayoutElement; depth: number }) {
@@ -459,16 +472,17 @@ function MineActivatorCollider({ el, depth }: { el: LayoutElement; depth: number
 // walls and ceiling are her engine's limits, see parquinho.tsx). Nothing in front hides them.
 const ROOM_DEPTH = 1e9
 function HouseRoomColliders({ elements }: { elements: LayoutElement[] }) {
-  const open = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.open, () => houseRoomsStore.open)
+  const open = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.occupied, () => houseRoomsStore.occupied)
   const rooms = useMemo(() => (open.size ? houseRooms(elements).filter(room => open.has(room.id)) : []), [elements, open])
   return <>{rooms.map(room => {
     if (room.outline) return <ShapeCollider key={room.id} id={`room:${room.id}:shell`} room={room.id} shell outline={room.outline} hard depth={ROOM_DEPTH} />
     const { l, t, r, b } = room.room, w = roomFloorSlab(room)
+    const lines = [...room.floors.map(y => [l, y, r, y]), ...roomLedges(room)]
     return [
       <div key={`${room.id}:ground`} data-chicken-room={room.id} data-chicken-id={`room:${room.id}:ground`} data-chicken-depth={ROOM_DEPTH}
         data-chicken-world-box={`${w.l},${w.t},${w.r - w.l},${w.b - w.t}`} data-chicken-shape={`0,0 ${w.r - w.l},0 ${w.r - w.l},${w.b - w.t} 0,${w.b - w.t}`} data-chicken-hard data-chicken-nearby className="absolute" />,
-      room.floors.length > 0 && <div key={`${room.id}:floors`} data-chicken-room={room.id} data-chicken-id={`room:${room.id}:floors`} data-chicken-depth={ROOM_DEPTH}
-        data-chicken-world-box={`${l},${t},${r - l},${b - t}`} data-chicken-line={room.floors.map(y => `0,${(y - t).toFixed(2)} ${(r - l).toFixed(2)},${(y - t).toFixed(2)}`).join("|")} data-chicken-nearby className="absolute" />,
+      lines.length > 0 && <div key={`${room.id}:floors`} data-chicken-room={room.id} data-chicken-id={`room:${room.id}:floors`} data-chicken-depth={ROOM_DEPTH}
+        data-chicken-world-box={`${l},${t},${r - l},${b - t}`} data-chicken-line={lines.map(([ax, ay, bx, by]) => (ax < bx ? [ax, ay, bx, by] : [bx, by, ax, ay])).map(([ax, ay, bx, by]) => `${(ax - l).toFixed(2)},${(ay - t).toFixed(2)} ${(bx - l).toFixed(2)},${(by - t).toFixed(2)}`).join("|")} data-chicken-nearby className="absolute" />,
     ]
   })}</>
 }
@@ -500,6 +514,9 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         if (el.kind === "starflyer") return <StarFlyerCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "ferriswheel") return <FerrisCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "rollercoaster") return <CoasterCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "coop") return el.hidden ? null : <CoopCollider key={el.id} el={el} depth={depth} />
+        // the net over a Quadra, for whoever is outside: she can stand on it
+        if (el.kind === "court") return el.hidden ? null : <div key={el.id} data-chicken-id={`${el.id}:top`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={`0,0 ${el.w},0`} data-chicken-nearby className="absolute" />
         if (el.kind === "factory") return el.hidden ? null : <FactoryCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "opera") return el.hidden ? null : <OperaCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "windmill") {

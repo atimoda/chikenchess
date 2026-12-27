@@ -2,7 +2,8 @@
 // portals to the main Pátios on stone steps along the ground (Training room, Sala de armas e instrumentos, Grid,
 // Arquipélago das Almas) and, on floating platforms between them, the portals to the older examples. Each portal
 // leads to another Pátio by its fixed id (lib/pigchicken/portal-links.ts); the example Pátios lead back here
-// through a portal to the default Pátio.
+// through a portal to the default Pátio. The square sits after the sítio where the players are born and before the
+// football court (praca-sitio.ts).
 import { LAYOUT_VERSION, createElement, entryPortalElement, normalizeElement, storeElementPosition, type ElementKind, type LayoutElement, type PatioLayout } from './layout'
 import { POWER_MODELS, defaultPower } from './power-lines'
 import { treePreset, type TreeStyle } from './trees'
@@ -10,11 +11,15 @@ import { defaultSoundZone } from './sound-zones'
 import { SCENE_W, WORLD_GROUND_Y, worldScenes } from './world'
 import { SKY_DEFAULT, hourStops, type SkyParams } from './sky'
 import { MOUNTAINS_DEFAULT } from './mountains'
+import { withSitio } from './praca-sitio'
 import type { SurfacePoint } from './surfaces'
 
 const G = WORLD_GROUND_Y
-// one Parquinho scene: the world always has two more after it (lib/pigchicken/world.ts), 5760 wide in all
-export const MENU_SCREENS = 1
+// the square alone: one Parquinho scene and the two the world always has after it (lib/pigchicken/world.ts), 5760 wide
+const SQUARE_SCREENS = 1
+// with the sítio and the court
+export const MENU_SCREENS = 5
+const COURT_X = 9950
 export const MENU_NAME = 'Praça dos Portais'
 export const MENU_SKY: SkyParams = { ...SKY_DEFAULT, hour: 16.8, follow: true, stops: hourStops(16.8), clouds: 40, haze: 40, light: 70 }
 
@@ -90,8 +95,8 @@ export function menuLayout(): PatioLayout {
   }
 
   // a light, open music for the whole square
-  add('zone', { x: 0, y: G - 1200, w: worldScenes(MENU_SCREENS) * SCENE_W, h: 1210, params: { zone: { ...defaultSoundZone(), name: MENU_NAME, root: 62, scale: 'majorPenta', chordScale: 'major', bpm: 88, feel: 'straight', progression: [0, 3, 4, 0], color: '#ffd166', ambience: { beat: 'pulse', bass: 'pad' } } } })
+  add('zone', { x: 0, y: G - 1200, w: worldScenes(SQUARE_SCREENS) * SCENE_W, h: 1210, params: { zone: { ...defaultSoundZone(), name: MENU_NAME, root: 62, scale: 'majorPenta', chordScale: 'major', bpm: 88, feel: 'straight', progression: [0, 3, 4, 0], color: '#ffd166', ambience: { beat: 'pulse', bass: 'pad' } } } })
 
-  const elements = out.map(e => normalizeElement(storeElementPosition(e, MENU_SCREENS))!)
-  return { v: LAYOUT_VERSION, elements, settings: { screens: MENU_SCREENS, sky: MENU_SKY, mountains: { ...MOUNTAINS_DEFAULT, ranges: 3, height: 90 }, temple: false, sceneMusic: false } }
+  const elements = out.map(e => normalizeElement(storeElementPosition(e, SQUARE_SCREENS))!)
+  return withSitio({ v: LAYOUT_VERSION, elements, settings: { screens: MENU_SCREENS, sky: MENU_SKY, mountains: { ...MOUNTAINS_DEFAULT, ranges: 3, height: 90 }, temple: false, sceneMusic: false } }, COURT_X, MENU_SCREENS)
 }
