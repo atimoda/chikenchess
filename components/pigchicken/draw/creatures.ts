@@ -249,6 +249,8 @@ export function drawZombie(ctx: Ctx, g: Combat["targets"][number], x: number, li
   ctx.save()
   if (lit) { /* the figure draws itself bright */ } else if (g.flash > 0) ctx.filter = g.tint ? `drop-shadow(0 0 10px ${g.tint}) brightness(1.5)` : "brightness(2.2)"
   else if ((g.stun ?? 0) > 0 && g.tint) ctx.filter = `drop-shadow(0 0 6px ${g.tint})`
+  // (crushed: a sheet on the floor, that springs back in the last moments)
+  if (g.flat) { const left = Math.min(1, (g.stun ?? 0) / 0.3), k = left < 1 ? left * Math.cos((1 - left) * 6) : 1; ctx.translate(x, g.y); ctx.scale(1 + k * 0.55, 1 - k * 0.85); ctx.translate(-x, -g.y) }
   drawHumanFigure(ctx, h.id, h.v, h.frame.pose, h.frame.face, x, g.y, g.face, HORDE_SCALE, lit)
   ctx.restore()
   if (g.state !== "dead" && g.hp < g.maxHp) {

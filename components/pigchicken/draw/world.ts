@@ -212,7 +212,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     if (!visible(g.x, g.y + 60, Math.max(320, g.w + 160), g.h + 240)) return
     if (g.state === "converted" || (g.kind === "undead" && g.deadT > 0 && g.state !== "bird")) return
     const odd = g.kind !== "button" && (!!g.shock || combat.zoneEffectsAt(g.x, g.y - g.h / 2).xray)
-    if (layer && !odd && g.kind === "zombie") { glZombie(layer.open(), g, X(g.x), layer.at); return }
+    if (layer && !odd && g.kind === "zombie" && !g.flat) { glZombie(layer.open(), g, X(g.x), layer.at); return }
     if (layer && !odd && g.kind === "alien" && !lookSpecies(g.data)) { glAlien(layer.open(), g, X(g.x), layer.at); return }
     layer?.under(X(g.x) - Math.max(160, g.w / 2 + 80), g.y - g.h - 180, Math.max(320, g.w + 160), g.h + 240)
     // shocked by a lightning weapon: it shakes and blinks in x-ray

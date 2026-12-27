@@ -107,14 +107,14 @@ function parapet(ctx: Ctx, x: number, y: number, dim: number) {
   ctx.fillStyle = "#b02b3a"; ctx.beginPath(); ctx.roundRect(x - half + 2, top, half * 2 - 4, 8, 4); ctx.fill(); ctx.fillStyle = "#ee7a7c"; ctx.beginPath(); ctx.roundRect(x - half + 8, top, half * 2 - 16, 2.4, 1.2); ctx.fill()
 }
 
-function guest(ctx: Ctx, layer: GlLayer | null, g: Guest, x: number, y: number, beat: number, t: number) {
+/** Somebody the music brought back, standing on (x, y). speed: how fast they walk. */
+export function drawGuest(ctx: Ctx, layer: GlLayer | null, g: Guest, x: number, y: number, beat: number, t: number, speed = g.state === "flee" ? 260 : g.state === "maestro" ? 150 : 105) {
   const v = hordePerson(g.body)
   if (!v) return
   // (the seats are all as high: whoever has short legs sits with the feet in the air)
-  const at = y - operaFloor(g.x) - (g.state === "seated" ? (HUMAN_SKEL.adult.hip - HUMAN_SKEL[v.skel].hip) * 0.53 * HORDE_SCALE : 0)
-  let look: GuestLook = g.state
+  const at = y - (g.state === "seated" ? (HUMAN_SKEL.adult.hip - HUMAN_SKEL[v.skel].hip) * 0.53 * HORDE_SCALE : 0)
+  let look: GuestLook = g.look ?? g.state
   if (g.state === "maestro" && Math.abs(g.x - OPERA_PODIUM) < 1) look = "bow"
-  const speed = g.state === "flee" ? 260 : g.state === "maestro" ? 150 : 105
   const f = guestFrame(v, look, look === "stand" || look === "dance" ? t + g.id : g.t, beat + (g.id % 3) * 0.04, speed)
   // a pair turns around together: they change sides every two bars
   const turn = look === "dance" ? Math.cos(beat * Math.PI / 6 + (g.pair ?? 0)) : 1
@@ -214,7 +214,7 @@ export function drawOperas(ctx: Ctx, operas: Iterable<Opera>, camX: number, view
     const moving: Guest[] = []
     for (const g of s.guests) {
       if (g.state !== "seated") { moving.push(g); continue }
-      guest(ctx, layer, g, X(g.x) + 4, y, beat, t)
+      drawGuest(ctx, layer, g, X(g.x) + 4, y - operaFloor(g.x), beat, t)
     }
     layer?.paint()
     o.seats.forEach(seat => { const sx = X(seat.x); if (sx > view.x - camX - 80 && sx < view.x - camX + view.w + 80) seatArm(ctx, sx, y) })
@@ -223,7 +223,7 @@ export function drawOperas(ctx: Ctx, operas: Iterable<Opera>, camX: number, view
     // what shines in the dark
     orchestra(ctx, X, y, on, true, beat, t)
     OPERA_BOXES.forEach((b, i) => { silhouette(ctx, X(b.x), y - b.y, s.eyes[i], s.throwT[i], t, i); parapet(ctx, X(b.x), y, s.dark); fingers(ctx, X(b.x), y - OPERA_PARAPET.high, s.eyes[i], t, i) })
-    for (const g of moving) guest(ctx, layer, g, X(g.x), y, beat, t)
+    for (const g of moving) drawGuest(ctx, layer, g, X(g.x), y - operaFloor(g.x), beat, t)
     layer?.paint()
     for (const k of s.sparks) {
       if (k.t < 0) continue

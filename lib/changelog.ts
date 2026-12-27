@@ -7,8 +7,18 @@ const RECENT = [
   {
     version: '2.41.0',
     date: '27/12/2026',
-    title: 'Almas de beija-flor, Violão horizontal, Baixo elétrico com campo de força, Galo dos ventos e paredes que separam dentro e fora',
+    title: 'Düsseldorf 1970, almas de beija-flor, Violão horizontal, Baixo elétrico com campo de força, Galo dos ventos e paredes que separam dentro e fora',
     groups: [
+      { title: 'Campanha · Düsseldorf 1970', items: [
+        'A segunda fase da campanha abriu, ainda com desenho provisório: uma fábrica de mostarda com três esteiras e oito máquinas, e Pig amarrado a caminho da prensa. O botão Playground no cartão da cidade leva até lá, com a mesa de xadrez da fase no pátio de entrada.',
+        'Cada máquina abre a escotilha nos tempos dela. Quatro notas certas a põem no ritmo: ela toca a sua parte da música e puxa Pig de volta. Com as oito juntas, a fábrica inteira anda ao contrário.',
+        'Zumbis chegam pelas esteiras e desligam as máquinas. Curados com música, viram gente, dançam como robôs e tomam conta delas.',
+        'A prensa esmaga repolhos, zumbis e quem passar por baixo.',
+      ] },
+      { title: 'Pátio · Filhote', items: [
+        'Quem vira pintinho (ou leitão, raposinha, criança) vê as notas que perdeu flutuando em volta. Encostar nelas enche a barra de música e traz o adulto de volta. Se ninguém as pegar, elas voltam sozinhas depois de alguns segundos.',
+        'A mordida de zumbi solta menos penas.',
+      ] },
       { title: 'Pátio · Beija-flores', items: [
         'Novo desenho do Beija-flor-dourado, em pixel art feita a partir de um desenho em papel quadriculado, com a asa batendo em quatro posições.',
         'Sete almas novas para capturar, cada uma com a sua receita: Beija-flor-de-papel, Beija-flor-brilho-de-fogo, Beija-flor-tesoura, Estrelinha-ametista, Besourinho-de-bico-vermelho, Beija-flor-de-papo-branco e Beija-flor-preto. Cada uma canta o canto real da sua espécie.',

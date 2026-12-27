@@ -10,6 +10,7 @@ import { playNoteStageSound } from "@/lib/pigchicken/temple-music"
 import type { LayoutElement } from "@/lib/pigchicken/layout"
 import type { Combat, Target } from "@/lib/pigchicken/combat"
 import type { NoteShotEvent } from "@/lib/pigchicken/note-shots"
+import type { SetZombieRules } from "./zombie-rules"
 
 type Fireworks = { launchShow: (x: number, y: number, cfg: FireworkConfig, opts?: { accent?: string | readonly string[]; delay?: number; spreadX?: number }) => unknown }
 // how much of the building the view shows in a concert, and past the hall's wall and the stage's
@@ -31,7 +32,7 @@ function play(s: OperaSound, volume: number) {
 }
 
 /** onFull: a concert ended with the hall full (clean: nobody here fired a weapon in it). */
-export function createOperaPlay(combat: Combat, fireworks: Fireworks, onFull: (clean: boolean) => void) {
+export function createOperaPlay(combat: Combat, fireworks: Fireworks, setRules: SetZombieRules, onFull: (clean: boolean) => void) {
   const operas = new Map<string, Opera>()
   const zombieOf = (t: Target): OperaZombie => ({ id: t.id, x: t.x, y: t.y, face: t.face, body: hordeBody(t.data, t.id) })
   const alive = () => combat.targets.filter(t => t.kind === "zombie" && !t.mirror && t.deadT <= 0 && t.state !== "dead" && t.state !== "converted")
@@ -44,6 +45,7 @@ export function createOperaPlay(combat: Combat, fireworks: Fireworks, onFull: (c
   const owner = (t: Target) => { for (const o of operas.values()) if (o.mine(t.id)) return o; return null }
   const prey = new Map<number, number>()
   const rules = {
+    mine: (t: Target) => !!owner(t),
     prey(t: Target) {
       const p = owner(t)?.prey(t.id, t.x, playersX) ?? null
       if (p && p !== "stay") prey.set(t.id, p.guest); else prey.delete(t.id)
@@ -68,7 +70,7 @@ export function createOperaPlay(combat: Combat, fireworks: Fireworks, onFull: (c
         const params = el.params.opera ?? defaultOpera(), o = operas.get(el.id)
         if (o) { o.place(el.x, el.y + el.h); o.setParams(params) } else operas.set(el.id, createOpera(el.id, el.x, el.y + el.h, params))
       }
-      combat.setZombieRules(operas.size ? rules : null)
+      setRules("opera", operas.size ? rules : null)
     },
     /** One frame; true while a concert plays (the zones' own music gives way). */
     step(dt: number, players: readonly OperaPlayer[], events: readonly NoteShotEvent[], volume: number) {
@@ -113,6 +115,6 @@ export function createOperaPlay(combat: Combat, fireworks: Fireworks, onFull: (c
       }
       return null
     },
-    stop() { for (const o of operas.values()) o.stop(quiet); operas.clear(); combat.setZombieRules(null) },
+    stop() { for (const o of operas.values()) o.stop(quiet); operas.clear(); setRules("opera", null) },
   }
 }
