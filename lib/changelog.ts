@@ -7,8 +7,18 @@ const RECENT = [
   {
     version: '2.41.0',
     date: '27/12/2026',
-    title: 'Violão horizontal, Baixo elétrico com campo de força e paredes que separam dentro e fora',
+    title: 'Sítio e quadra de futebol na Praça dos Portais, Violão horizontal e Baixo elétrico',
     groups: [
+      { title: 'Pátio · Praça dos Portais', items: [
+        'O Pátio agora começa num sítio brasileiro, à esquerda, com casa, milharal, horta, bananeiras e ipês. Você nasce no galinheiro, e a pracinha dos portais fica depois de uma caminhada para a direita.',
+        'Quatro galinhas (Carijó, Pescoço-pelado, Canela-preta e D\'Angola) e um galo Índio Gigante saem do galinheiro e seguem você de longe. Se você chega perto demais, elas se afastam.',
+        'Depois da pracinha há uma quadra de futebol fechada por grade. Entra-se e sai-se só pelo portãozinho, com Usar, e dentro dá para andar nas paredes e no teto.',
+      ] },
+      { title: 'Pátio · Futebol', items: [
+        'Bola de futebol: encostar empurra um pouco; bicada, golpe ou tiro manda a bola na direção da batida. Batida para baixo faz ela quicar e subir.',
+        'Toda bola que passa na altura do gol conta no placar, no alto da quadra. Bater no placar mostra a vida dele; quando ela acaba, a contagem volta para 0 × 0.',
+        'No Modo editor, os grupos Futebol e Sítio têm a quadra, a bola, o galinheiro, a cerca, o milharal, a bananeira e a horta.',
+      ] },
       { title: 'Pátio · Violão', items: [
         'O Violão tem uma segunda escala, a Violão horizontal: as 6 cordas dão a volta no boneco, a mais grave por fora e a mais aguda perto dele. A de antes continua, agora com o nome Violão vertical. Troque com Próxima variação.',
         'Na horizontal, cada posição do boneco toca um acorde a partir da nota clicada: maior parado, menor andando, diminuto agachado, sus4 pulando, 6/9 voando e outros. As notas saem uma por semínima; correndo, todas juntas. A casa de cada nota pisca quando ela soa.',

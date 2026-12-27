@@ -17,3 +17,11 @@ export function useCameraRooms(includeDomes = false) {
     return rooms
   }, [player, all, room, domes, includeDomes])
 }
+
+/** The rooms the players of this camera are in, the Quadras (which hide nothing) included. */
+export function useCameraOccupied() {
+  const player = useContext(RoomCamera)
+  const all = useSyncExternalStore(houseRoomsStore.subscribe, () => houseRoomsStore.occupied, () => houseRoomsStore.occupied)
+  const room = useSyncExternalStore(houseRoomsStore.subscribe, () => player ? houseRoomsStore.roomOf(player) : null, () => null)
+  return useMemo(() => player ? new Set(room ? [room] : []) : all, [player, all, room])
+}

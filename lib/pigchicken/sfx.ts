@@ -5,7 +5,7 @@ import { sampleUrl } from '@/lib/music/sample-format'
 import type { ItemId } from './items'
 import { MUTE_GAIN, MUTE_TAKES } from './guitar-mute'
 
-export type WeaponSound = 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'parry' | 'headshot' | 'headKill' | 'helmetHit' | 'hatHit' | 'hatOff' | 'gearBreak' | 'clash' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
+export type WeaponSound = 'ball' | 'goal' | 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'parry' | 'headshot' | 'headKill' | 'helmetHit' | 'hatHit' | 'hatOff' | 'gearBreak' | 'clash' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -229,6 +229,10 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
     case 'shell': click(a, 0, 0.16, 1600); tone(a, { gain: 0.05, decay: 0.05 }, 'triangle', 600, 400); break
     case 'pump': hiss(a, { gain: 0.18, decay: 0.07 }, 'bandpass', 1200, 700, 2); click(a, 0.12, 0.22, 1800); break
     case 'explode': hiss(a, { gain: 0.9, attack: 0.005, decay: 0.9 }, 'lowpass', 1400, 80); tone(a, { gain: 0.7, decay: 0.6 }, 'sine', 70, 28); break
+    // a football against a foot or the floor: a dull, short thump
+    case 'ball': tone(a, { gain: 0.2, attack: 0.002, decay: 0.09 }, 'sine', 210, 95); click(a, 0, 0.07, 900); break
+    // a goal: the referee's whistle, two short and a long one
+    case 'goal': for (const [at, len] of [[0, 0.09], [0.15, 0.09], [0.3, 0.4]]) { tone(a, { at, gain: 0.05, attack: 0.01, decay: len }, 'square', 2350, 2300); tone(a, { at, gain: 0.05, attack: 0.01, decay: len }, 'square', 2480, 2420) } break
     case 'bounce': tone(a, { gain: 0.08, decay: 0.05 }, 'triangle', 320, 220); break
     // a projectile cancelled by a peck: a soft breath of air
     case 'puff': hiss(a, { gain: 0.16, attack: 0.01, decay: 0.22 }, 'bandpass', 2400, 600, 0.8); break

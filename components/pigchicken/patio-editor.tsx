@@ -84,6 +84,10 @@ import { defaultMatrixPill } from "@/lib/pigchicken/matrix-pill"
 import { NpcFields, NpcThumb } from "@/components/pigchicken/npc-fields"
 import { defaultNpc } from "@/lib/pigchicken/npc"
 import { TractorFields, TractorThumb } from "./tractor-fields"
+import { BallThumb, CourtFields, CourtThumb } from "./football-fields"
+import { defaultCourt } from "@/lib/pigchicken/football"
+import { CoopFields, CoopThumb, FarmPropFields, FarmPropThumb } from "./farm-fields"
+import { FARM_PROPS, FARM_PROP_LABELS, FARM_PROP_SIZE, defaultCoop, defaultFarmProp } from "@/lib/pigchicken/farm"
 import { CoasterFields, CoasterThumb, FerrisFields, FerrisThumb, MonkeyBarsFields, MonkeyBarsThumb, SeesawFields, SeesawThumb, SlideFields, SlideThumb, StarFlyerFields, StarFlyerThumb, SwingFields, SwingThumb } from "./playground-fields"
 import { FireworkFields, FireworkLauncherFields, FireworkThumb } from "./firework-fields"
 import { FIREWORK_PRESETS } from "@/lib/pigchicken/fireworks"
@@ -1159,6 +1163,9 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
           onTestFireworks={() => queueFireworkBurst({ x: el.x + el.w / 2, y: el.y, config: (el.params.chessTable ?? defaultChessTable()).fireworks, accent: "#ffd34a" })}
         />
       )}
+      {el.kind === "court" && <CourtFields court={el.params.court ?? defaultCourt()} onEnd={endSlider} onChange={(court, step) => set({ court }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "coop" && <CoopFields coop={el.params.coop ?? defaultCoop()} onEnd={endSlider} onChange={(coop, step) => set({ coop }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "farmprop" && <FarmPropFields prop={el.params.farmProp ?? defaultFarmProp()} onChange={farmProp => set({ farmProp })} />}
       {el.kind === "tractor" && <TractorFields tractor={el.params.tractor ?? defaultTractor()} onEnd={endSlider} onChange={(tractor, step) => set({ tractor }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "swing" && (
         <SwingFields
@@ -1717,6 +1724,11 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
   { group: msg("Personagens"), items: [{ key: "npc", kind: "npc", label: ELEMENT_DEFS.npc.label }] },
   { group: msg("Veículos"), items: [{ key: "tractor", kind: "tractor", label: ELEMENT_DEFS.tractor.label }] },
   { group: msg("Parquinho"), items: (["swing", "seesaw", "slide", "monkeybars", "starflyer", "ferriswheel", "rollercoaster"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
+  { group: msg("Futebol"), items: (["court", "ball"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
+  { group: msg("Sítio"), items: [
+    { key: "coop", kind: "coop", label: ELEMENT_DEFS.coop.label },
+    ...FARM_PROPS.map(style => ({ key: `farm-${style}`, kind: "farmprop" as ElementKind, label: FARM_PROP_LABELS[style], params: { farmProp: defaultFarmProp(style) }, size: FARM_PROP_SIZE[style] })),
+  ] },
   { group: msg("Efeitos"), items: [{ key: "firework", kind: "firework", label: ELEMENT_DEFS.firework.label }, { key: "pill-red", kind: "matrixpill", label: msg("Pílula vermelha"), params: { matrixPill: defaultMatrixPill("red") } }, { key: "pill-blue", kind: "matrixpill", label: msg("Pílula azul"), params: { matrixPill: defaultMatrixPill("blue") } }] },
   { group: msg("Partida"), items: (["matchmanager", "matchbutton", "teamsign", "soulnest"] as const).map(kind => ({ key: kind, kind, label: ELEMENT_DEFS[kind].label })) },
   { group: msg("Lobbies e bases prontos"), items: [
@@ -1787,6 +1799,10 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "matrixpill") return <MatrixPillThumb color={entry.params?.matrixPill?.color ?? "red"} />
   if (entry.kind === "npc") return <NpcThumb />
   if (entry.kind === "tractor") return <TractorThumb />
+  if (entry.kind === "court") return <CourtThumb />
+  if (entry.kind === "ball") return <BallThumb />
+  if (entry.kind === "coop") return <CoopThumb />
+  if (entry.kind === "farmprop") return <FarmPropThumb prop={entry.params?.farmProp ?? defaultFarmProp()} />
   if (entry.kind === "swing") return <SwingThumb />
   if (entry.kind === "seesaw") return <SeesawThumb />
   if (entry.kind === "slide") return <SlideThumb />
@@ -2014,7 +2030,7 @@ function Palette({ open, tab: tabState, onTab, zonesPopup, onZonesPopup, active,
       const el = createElement(drag.entry.kind, p.x, p.y, drag.entry.params)
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
-      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "npc" || el.kind === "tractor" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
+      if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "npc" || el.kind === "tractor" || el.kind === "court" || el.kind === "ball" || el.kind === "coop" || el.kind === "farmprop" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
       if (el.kind === "dome" || el.kind === "opera") el.y = floorBelow(p.x, p.y) - el.h
       if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
       if (el.kind === "streetlamp") el.y = floorBelow(p.x, p.y) - el.h + 2

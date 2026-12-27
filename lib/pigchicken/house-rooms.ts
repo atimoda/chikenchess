@@ -7,13 +7,14 @@ import { houseOpenings, houseRoof, houseWall, openingGeometry, type HouseParams 
 import { townStoreys } from './town-front'
 import { domeDoors, domeWorldOutline, type DomeParams } from './dome'
 import { polygonContains } from '../chicken/hard-shapes'
+import { courtShape, defaultCourt, goalTop, type CourtShape } from './football'
 import type { LayoutElement } from './layout'
 
 export type RoomRect = { l: number; t: number; r: number; b: number }
 // floors: the y of each storey's floor above the ground one, from the top down
 export type HouseInterior = { room: RoomRect; door: RoomRect; floors: number[] }
 // the same in the world's units, with the house's id
-export type HouseRoom = HouseInterior & { id: string; secondDoor?: RoomRect; dome?: DomeParams; outline?: [number, number][] }
+export type HouseRoom = HouseInterior & { id: string; secondDoor?: RoomRect; dome?: DomeParams; outline?: [number, number][]; court?: CourtShape }
 
 // the least height of a storey (in % of the house) for it to have a floor of its own
 const STOREY_MIN = 9
@@ -48,6 +49,11 @@ export function houseRoom(el: HouseElement): HouseRoom | null {
     const room = { l: el.x, t: Math.min(...outline.map(([, y]) => y)), r: el.x + el.w, b: el.y + el.h }
     return { id: el.id, room, door: rect(door), secondDoor: second && rect(second), floors: [], dome: el.params.dome, outline }
   }
+  // a Quadra de futebol: a room with a fence for walls, seen through from both sides
+  if (el.kind === 'court') {
+    const court = courtShape(el, el.params.court ?? defaultCourt())
+    return { id: el.id, room: court.room, door: court.gate, floors: [], court }
+  }
   if (el.kind !== 'house' || !el.params.house || !el.solid) return null
   const inside = houseInterior(el.params.house)
   if (!inside) return null
@@ -62,7 +68,7 @@ export const houseRooms = (elements: readonly HouseElement[]) => elements.flatMa
 // Textos (which are clipped to the room) belong to the room when their centre is inside it (and not in a parallax
 // depth of their own). A dome, whose inside shows through its cover, also has the targets, the buttons, the music's
 // devices and the platforms and walls that stand wholly in it: a house's façade is behind those.
-export const ROOM_KINDS: readonly LayoutElement['kind'][] = ['rack', 'loose', 'chest', 'portal', 'entry', 'spawn', 'chalkboard']
+export const ROOM_KINDS: readonly LayoutElement['kind'][] = ['rack', 'loose', 'chest', 'portal', 'entry', 'spawn', 'chalkboard', 'ball']
 export const DOME_SOLIDS: readonly LayoutElement['kind'][] = ['platform', 'terrace', 'pillar', 'ground', 'wall']
 export const DOME_KINDS: readonly LayoutElement['kind'][] = ['jukebox', 'vitrola', 'gong', 'resetstone', 'dummy', 'button', ...DOME_SOLIDS]
 type Placed = Pick<LayoutElement, 'kind' | 'x' | 'y' | 'w' | 'h'> & { depth?: number; rot?: number; layer?: LayoutElement['layer'] }
@@ -78,8 +84,8 @@ export function elementRoom(rooms: readonly HouseRoom[], el: Placed): string | n
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const x = i * el.w / 2, y = j * el.h / 2; return [cx + x * cos - y * sin, cy + x * sin + y * cos] })
     return rooms.find(({ outline, room }) => outline && corners.every(([x, y]) => y <= room.b + 8 && polygonContains(outline, x, Math.min(y, room.b - 1))))?.id ?? null
   }
-  for (const { id, room, outline, dome } of rooms) {
-    if (domeOnly && !dome) continue
+  for (const { id, room, outline, dome, court } of rooms) {
+    if (domeOnly && !dome && !court) continue
     if (outline) {
       const points = byCenter ? [cx] : [el.x, el.x + el.w]
       if (points.every(x => polygonContains(outline, x, cy))) return id
@@ -175,6 +181,9 @@ export function roomShotWalls(room: HouseRoom) {
   }
   return { boxes: [wall({ l: l - T, t: t - T, r: l, b: b + T }), wall({ l: r, t: t - T, r: r + T, b: b + T }), wall({ l: l - T, t: t - T, r: r + T, b: t })], groundY: b, floors: room.floors }
 }
+
+// the lines she can stand on besides the storeys' floors: the nets on top of a Quadra's goals
+export const roomLedges = (room: HouseRoom) => (room.court ? [goalTop(room.court, 0), goalTop(room.court, 1)] : [])
 
 // For her body the walls and the ceiling are the engine's own limits, moved to the room (`setBounds`); the ground
 // floor is a hard slab under it (the engine's `data-chicken-shape`), so she cannot drop through it out of the house.

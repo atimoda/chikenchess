@@ -94,6 +94,10 @@ import { defaultMatrixPill, resetMatrixPills, setMatrixPills, stepMatrixPills } 
 import { defaultGoldBird, goldNest } from "@/lib/pigchicken/gold-bird"
 import { setGoldNests } from "@/lib/pigchicken/gold-bird-store"
 import { bindTractorPlay } from "./tractor-play"
+import { CourtFronts } from "./court-art"
+import { createCoopFlock } from "./coop-flock"
+import { bindFootballPlay } from "./football-play"
+import { ballsSeen, courtsSeen, setFootball } from "@/lib/pigchicken/football-store"
 import { drawTractorsBack, drawTractorsFront, tractorsInFront } from "./draw/tractor"
 import { defaultTractor } from "@/lib/pigchicken/tractor"
 import { setTractors } from "@/lib/pigchicken/tractor-store"
@@ -365,6 +369,7 @@ export function ParquinhoForeground({ screens, elements = DEFAULT_ELEMENTS, edit
   return (
     <>
       {shown.some(el => el.kind === "dome") && <FollowLayer z={197} width={width} filter={filter}><DomeFronts elements={shown} editing={editing} /></FollowLayer>}
+      {shown.some(el => el.kind === "court") && <FollowLayer z={197} width={width} filter={filter}><CourtFronts elements={shown} editing={editing} /></FollowLayer>}
       <FollowLayer z={197} width={width} filter={filter}><LayoutLayerView elements={shown} layer="behind" editing={editing} /></FollowLayer>
       {hasLight("behind") && <FollowLayer z={197} width={width} filter={duskOnly}><LightGlowLayer elements={shown} layer="behind" editing={editing} hour={hour} /></FollowLayer>}
       <FollowLayer z={202} width={width} filter={filter}><LayoutLayerView elements={shown} layer="front" editing={editing} /></FollowLayer>
@@ -1165,7 +1170,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const ghosts = ghostHostRef.current ? createTrainingGhosts(ghostHostRef.current, musicOut) : null
     // the layout's NPCs (patio-npcs.ts), in the same camera
     const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current) : null
-    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs })
+    // the birds of the layout's Galinheiros (coop-flock.ts), beside them
+    const flock = npcHostRef.current ? createCoopFlock(npcHostRef.current) : null
+    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs, __pigchickenFootball: { balls: ballsSeen, courts: courtsSeen } })
     let ghostElements: LayoutElement[] = []
     // the Templo do Gongo's gong, stone, jukebox and racks are elements of the layout (layout-sync.ts)
     const place = () => { placed = true }
@@ -1236,6 +1243,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       match: () => (soulMatchStore.on ? { phase: soulMatchStore.state.phase, round: soulMatchStore.state.round } : null),
       inMatch: local => soulMatchStore.teamOf(local) !== undefined,
     })
+    // the Bolas de futebol and the Quadras' scoreboards (football-play.ts): online, the lobby's owner decides
+    const footballPlay = bindFootballPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current })
     // the Parquinho toys (playground-play.ts): swings, seesaws, slides and monkeybars
     const playgroundPlay = bindPlaygroundPlay({
       engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])],
@@ -1352,8 +1361,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           fireworkLaunchers.push({ id: el.id, x: el.x, y: el.y, w: el.w, h: el.h, params: el.params.firework ?? FIREWORK_PRESETS.launcher(), firedUntil: prevFired.get(el.id) ?? 0 })
         }
         for (const id of [...gongRuns.keys()]) if (!gongSet.has(id)) { gongRuns.delete(id); templeDraw.gongs.delete(`gong:${id}`) }
-        const nextBoxes = layoutBoxes(shown)
-        shotRooms = new Map(houseRooms(shown).map(room => [room.id, { id: room.id, ...roomShotWalls(room), ...roomWays(room), dome: room.dome }]))
+        const nextBoxes = layoutBoxes(shown), rooms = houseRooms(shown)
+        footballPlay.set(shown, rooms)
+        shotRooms = new Map(rooms.map(room => [room.id, { id: room.id, ...roomShotWalls(room), ...roomWays(room), dome: room.dome }]))
         // (a dome's own platforms and walls stop what is fired in there)
         for (const room of shotRooms.values()) if (room.dome) room.boxes.push(...layoutBoxes(shown, room.id))
         combat.setHouseRooms(shotRooms)
@@ -1528,7 +1538,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       }
       if (!take && splitRef.current.players?.length && S.splitScreen && !editingRef.current && !portalCam && !snapToPortal) {
         const stage = { width: viewW, height: st.height, header: viewTop, edge: edgePadRef.current, worldWidth: worldW, worldTop }
-        const environmentOf = (id: string) => `${mineStore.round ? mineStore.side(id) : ""}/${houseRoomsStore.roomOf(id) ?? ""}`
+        const environmentOf = (id: string) => `${mineStore.round ? mineStore.side(id) : ""}/${houseRoomsStore.shutRoomOf(id) ?? ""}`
         const players: CameraPlayer[] = [{ ...st, id: "p1", x: worldX, y: st.y - oy, zoom, environment: environmentOf("p1") }]
         for (const id of splitRef.current.players) {
           const partner = extras?.current?.get(id)?.getMotionState()
@@ -1567,7 +1577,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       changeSplit(secondary.map(v => v.viewer))
       for (const id of ["p1", ...(extras?.current?.keys() ?? [])]) combat.setPlayerRoom(id, shotRooms.get(houseRoomsStore.roomOf(id) ?? "") ?? null)
       // the other local players' chickens and the chicks that follow her live in the same camera
-      const others = [...(extras?.current?.values() ?? []), ...(chicks?.current?.values() ?? []), ...(ghosts?.engines() ?? []), ...(npcs?.engines() ?? [])]
+      const others = [...(extras?.current?.values() ?? []), ...(chicks?.current?.values() ?? []), ...(ghosts?.engines() ?? []), ...(npcs?.engines() ?? []), ...(flock?.engines() ?? [])]
       if (next !== camX || nextOy !== oy) {
         engine.shift(camX - next, nextOy - oy)
         others.forEach(o => o.shift(camX - next, nextOy - (oy as number)))
@@ -1626,6 +1636,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           ...[...(extras?.current?.entries() ?? [])].map(([id, o]) => ({ id, os: o.getMotionState() })),
         ].map(({ id, os }) => ({ x: os.x + camX, y: os.y - camY, room: houseRoomsStore.roomOf(id) })),
       })
+      { const room = shotRooms.get(houseRoomsStore.roomOf("p1") ?? ""), door = room?.doors?.[0]
+        flock?.frame({
+          elements: ghostElements, camX, camY, zoom, dt, walls, editing: editingRef.current,
+          view: { l: camX + viewW / 2 - viewW / 2 / zoom, r: camX + viewW / 2 + viewW / 2 / zoom },
+          leader: door ? { x: (door.l + door.r) / 2, y: door.b, vx: 0, grounded: true, scale: st.scale } : { x: st.x + camX, y: st.y - camY, vx: st.vx, grounded: st.grounded, scale: st.scale },
+        }) }
       npcs?.frame({
         elements: ghostElements, camX, camY, zoom, dt, walls, boxes: worldBoxes, editing: editingRef.current, first: engine,
         seat: (id, from) => chessPlay.npcSeat(id, from, now),
@@ -2217,6 +2233,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       minePlay.step(dt)
       chessPlay.step(now)
       matchPlay.step(dt)
+      footballPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER, t: topRef.current + LIMIT_BORDER, b: G, boxes: worldBoxes })
       tractorPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER })
       playgroundPlay.step(dt)
       const sequencerPresses = new Set<string>()
@@ -3380,6 +3397,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       setGoldNests([])
       resetMatrixPills()
       setTractors([])
+      setFootball([], [])
       setMatchBoxes({ manager: null, buttons: [], signs: [], nests: [] })
       dropScaleStage(combat.music)
       templeDraw.gongs.clear()
@@ -3390,6 +3408,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       botRun.forEach((_, id) => extras?.current?.get(id)?.setBot(null))
       ghosts?.dispose()
       npcs?.dispose()
+      flock?.dispose()
       net.dispose()
       unsub()
       unsubItems()
