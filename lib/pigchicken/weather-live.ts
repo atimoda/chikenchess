@@ -2,7 +2,7 @@
 // Entidade awake, the panel's Testar). Read every frame by who draws, pushes and plays it; React only hears when
 // something starts or stops (subscribeWeather).
 import {
-  CALM, WEATHER_DEFAULT, breezeOf, drawnEvents, fadeOf, gustsAt, rainFxOf, rainKindOf, rainPlanes, spinAt, spinInflow, strongest, windFrom,
+  CALM, WEATHER_DEFAULT, breezeOf, isWeatherEvent, drawnEvents, fadeOf, gustsAt, rainFxOf, rainKindOf, rainPlanes, spinAt, spinInflow, strongest, windFrom,
   type ActiveEvent, type Gust, type RainFx, type RainKind, type Spin, type WeatherEvent, type WeatherParams, type Wind,
 } from './weather'
 
@@ -20,7 +20,7 @@ let world: { p: WeatherParams; seed: number; worldW: number } | null = null
 const called = new Map<string, { kind: WeatherEvent; from: number; until: number; seed: number; x?: number }>()
 const LEAVE = 12 // s a called event takes to go once its cause is over
 const listeners = new Set<() => void>()
-let shown = '', cached: WeatherNow = NONE(0)
+let shown = '', testing = '', cached: WeatherNow = NONE(0)
 
 export const weatherClock = () => Date.now() / 1000
 
@@ -37,6 +37,68 @@ export function callWeather(id: string, kind: WeatherEvent | null, o: { seconds?
   if (!kind) { if (was && was.until === Infinity) was.until = now + LEAVE; return }
   if (was && was.kind === kind && was.until === Infinity && !o.seconds) return
   called.set(id, { kind, from: now, until: o.seconds ? now + o.seconds : Infinity, seed: Math.floor(Math.random() * 2 ** 31), ...(o.x === undefined ? {} : { x: o.x }) })
+}
+
+// ---------- the panel's Testar ----------
+// Each kind has a test of its own, so many run together. Online everyone sees them (the server's "share" message,
+// lib/pigchicken/net-share.ts): the owner keeps the list, the others ask it to start or stop one, and show it at once.
+export const TEST_SECONDS = 40
+const TEST = 'test:', ASKED = 1.5 // s in which what was just pressed here wins over the owner's list
+/** started: [kind, seed, x]; stopped: [kind] */
+type TestAsk = [WeatherEvent, number, number] | [WeatherEvent]
+/** kind, seed, x, how long it has been on and how long it still has (s: the browsers' clocks may differ) */
+type NetTest = [WeatherEvent, number, number, number, number]
+export type NetWeatherMsg = { a?: TestAsk[]; l?: NetTest[] }
+let role: 'local' | 'owner' | 'follower' = 'local', asks: TestAsk[] = [], said = '', tested = false
+const pressed = new Map<WeatherEvent, number>()
+const runningTests = () => [...called].flatMap(([id, c]) => id.startsWith(TEST) ? [c] : [])
+
+function setTest(kind: WeatherEvent, test: { seed: number; x: number; from: number; until: number } | null) {
+  if (test) called.set(TEST + kind, { kind, ...test }); else called.delete(TEST + kind)
+  tested = true
+  cached = NONE(0)
+}
+/** Starts the test of an event around x, or stops it at once if it is on. */
+export function toggleWeatherTest(kind: WeatherEvent, x: number) {
+  if (!world) return
+  const now = weatherClock(), seed = Math.floor(Math.random() * 2 ** 31), on = !called.has(TEST + kind)
+  setTest(kind, on ? { seed, x, from: now, until: now + TEST_SECONDS } : null)
+  if (role === 'follower') { asks.push(on ? [kind, seed, Math.round(x)] : [kind]); pressed.set(kind, now) }
+  weatherNow()
+}
+/** The kinds being tested, as a text that only changes when one starts or stops. */
+export const weatherTests = () => testing
+
+export function setWeatherRole(next: typeof role) { if (next !== role) { role = next; asks = []; said = ''; pressed.clear() } }
+/** What to say to the others (null: nothing new). full: whole, for who just came. */
+export function weatherNetOut(full: boolean): NetWeatherMsg | null {
+  if (role === 'follower') return asks.length ? { a: asks.splice(0, 8) } : null
+  if (role !== 'owner') return null
+  const now = weatherClock(), on = runningTests().filter(c => c.until > now), key = on.map(c => c.kind + c.seed).join()
+  if (key === said && !(full && tested)) return null
+  said = key
+  return { l: on.map(c => [c.kind, c.seed, Math.round(c.x ?? 0), now - c.from, c.until - now]) }
+}
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const place = (x: number) => Math.max(-1e6, Math.min(1e6, x))
+export function receiveWeatherNet(raw: unknown, fromOwner: boolean) {
+  const m = raw as { a?: unknown; l?: unknown } | null, now = weatherClock()
+  if (!m || typeof m !== 'object' || !world) return
+  if (role === 'owner' && Array.isArray(m.a)) for (const e of m.a.slice(0, 8)) {
+    if (!Array.isArray(e) || !isWeatherEvent(e[0])) continue
+    if (e.length === 1) setTest(e[0], null)
+    else if (num(e[1]) && num(e[2])) setTest(e[0], { seed: e[1], x: place(e[2]), from: now, until: now + TEST_SECONDS })
+  }
+  if (role !== 'follower' || !fromOwner || !Array.isArray(m.l)) return
+  const own = (kind: WeatherEvent) => now - (pressed.get(kind) ?? -Infinity) < ASKED, on = new Set<WeatherEvent>()
+  for (const e of m.l.slice(0, 8)) {
+    if (!Array.isArray(e) || !isWeatherEvent(e[0]) || !e.slice(1, 5).every(num) || e.length < 5) continue
+    on.add(e[0])
+    if (own(e[0]) || called.get(TEST + e[0])?.seed === e[1]) continue
+    const clip = (s: number) => Math.max(0, Math.min(TEST_SECONDS, s))
+    setTest(e[0], { seed: e[1], x: place(e[2]), from: now - clip(e[3]), until: now + clip(e[4]) })
+  }
+  for (const c of runningTests()) if (!on.has(c.kind) && !own(c.kind)) setTest(c.kind, null)
 }
 
 /** The weather right now (worked out once per frame). */
@@ -81,8 +143,9 @@ export function windAt(w: WeatherNow, x: number, y: number): Wind {
 
 function tell(next: string) {
   if (next === '||' || next === '|0|0') next = ''
-  if (next === shown) return
-  shown = next
+  const tests = runningTests().map(c => c.kind).join()
+  if (next === shown && tests === testing) return
+  shown = next; testing = tests
   listeners.forEach(fn => fn())
 }
 /** What is on now, as a short text that only changes when something starts or stops ('' for nothing). */

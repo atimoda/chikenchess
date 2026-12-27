@@ -25,6 +25,11 @@ const RECENT = [
         'Ele se mexe com o Vendaval e o Furacão de Tempo e clima; sem vento, fica parado.',
         'No Editar dá para escolher o metal do galo, esconder o cata-vento e mudar as cores e o número de pás. A altura estica só o poste, então serve no chão ou em cima de um telhado.',
       ] },
+      { title: 'Pátio · Tempo e clima', items: [
+        'O botão Testar de um evento natural não interrompe mais os outros testes: dá para testar chuva e vendaval ao mesmo tempo.',
+        'Testar fica apertado enquanto o evento dura. Aperte de novo para interromper na hora.',
+        'Online, todos os jogadores do Pátio veem o teste.',
+      ] },
       { title: 'Pátio · Correções', items: [
         'Inimigos não aparecem mais dentro de uma casa quando estão na rua. Com você dentro, eles vão até a porta e entram um de cada vez, e saem do mesmo jeito atrás de você. Vale em todas as casas e no Domo geodésico, também online.',
         'Mordidas, golpes, tiros e explosões não atravessam mais a parede de uma casa: só acertam quem está do mesmo lado.',

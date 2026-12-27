@@ -5,7 +5,7 @@ Mecânica em [weather.md](../mechanics/patio/weather.md).
 | Assunto | Onde |
 | --- | --- |
 | Parâmetros, sorteio dos eventos, hora do dia, camadas e ângulo da chuva, rajadas, pesos, furacão, raios, ovos (puro) | `lib/pigchicken/weather.ts` |
-| O clima do Pátio aberto agora, eventos chamados pelo jogo (`callWeather`), vento num ponto (`windAt`) | `lib/pigchicken/weather-live.ts` |
+| O clima do Pátio aberto agora, eventos chamados pelo jogo (`callWeather`), vento num ponto (`windAt`), testes do painel e a lista deles online (`toggleWeatherTest`, `weatherNetOut`, `receiveWeatherNet`, ligados em `net-world-sync.ts`) | `lib/pigchicken/weather-live.ts` |
 | Passo no frame do Parquinho: vento nos bonecos, raios, dano, granizo, notas e ovos | `components/pigchicken/weather-play.ts` |
 | Vento nos projéteis e inimigos | `setAir`/`inAir` em `lib/pigchicken/combat.ts`; no boneco, `setWeather` em `lib/chicken/engine.ts` |
 | Desenho: planos da chuva no parallax, frente da tela, dia correndo (`useDaySky`) | `components/pigchicken/weather-layers.tsx`, `components/pigchicken/draw/weather.ts` |

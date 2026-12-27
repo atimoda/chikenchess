@@ -3,19 +3,19 @@
 // Configurações do Pátio → Tempo e clima: the day that runs, the natural events (each with its chance and a Testar),
 // the rain, the gusts, the hurricane and the lightning. Saved with the Pátio (settings.weather); only what the
 // chosen events use shows. The rules: lib/pigchicken/weather.ts.
+import { useSyncExternalStore } from "react"
 import { PatioRange } from "@/components/ui/patio-range"
 import { PatioSelect } from "@/components/ui/patio-select"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
-import { callWeather } from "@/lib/pigchicken/weather-live"
+import { TEST_SECONDS, subscribeWeather, toggleWeatherTest, weatherTests } from "@/lib/pigchicken/weather-live"
 import { KIND_FX, RAIN_FX, RAIN_KINDS, RAIN_LABELS, WEATHER_DEFAULT, WEATHER_EVENTS, WEATHER_RANGE, fxIdOf, normalizeWeather, type RainChoice, type RainFxId, type WeatherParams } from "@/lib/pigchicken/weather"
 import { stageWidth } from "@/lib/stage-size"
 import { msg, useT } from "@/lib/i18n"
 
-const TEST_SECONDS = 40
 type NumKey = keyof typeof WEATHER_RANGE
 
 export function WeatherFields({ weather, base, onChange }: { weather: WeatherParams | undefined; base: WeatherParams | undefined; onChange: (w: WeatherParams | undefined) => void }) {
-  const t = useT()
+  const t = useT(), testing = useSyncExternalStore(subscribeWeather, weatherTests, () => "").split(",")
   const w = weather ?? WEATHER_DEFAULT, d = base ?? WEATHER_DEFAULT
   const set = (p: Partial<WeatherParams>) => onChange(normalizeWeather({ ...w, ...p }))
   const range = (label: string, key: NumKey, unit: string, hint?: string) => (
@@ -45,9 +45,9 @@ export function WeatherFields({ weather, base, onChange }: { weather: WeatherPar
               <span className="truncate">{t(e.label)}</span>
               <input type="checkbox" checked={w[e.id]} onChange={ev => set({ [e.id]: ev.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
             </label>
-            <button type="button" aria-label={t("Testar {name}", { name: t(e.label) })} title={t("Começa agora e dura {n} s", { n: TEST_SECONDS })}
-              onClick={() => callWeather("test", e.id, { seconds: TEST_SECONDS, x: liveCamera.x + stageWidth() / 2 })}
-              className="h-10 shrink-0 rounded-md border border-white/20 px-3 hover:border-[#ffd166]">{t("Testar")}</button>
+            <button type="button" aria-label={t("Testar {name}", { name: t(e.label) })} aria-pressed={testing.includes(e.id)} title={testing.includes(e.id) ? t("Parar") : t("Começa agora e dura {n} s", { n: TEST_SECONDS })}
+              onClick={() => toggleWeatherTest(e.id, liveCamera.x + stageWidth() / 2)}
+              className="h-10 shrink-0 rounded-md border border-white/20 px-3 hover:border-[#ffd166] aria-pressed:border-[#ffd166] aria-pressed:bg-[#ffd166] aria-pressed:text-[#101713]">{t("Testar")}</button>
           </div>
           {w[e.id] && range(msg("Chance"), `${e.id}Chance`, "%", msg("A cada intervalo, a chance de este evento acontecer."))}
         </div>

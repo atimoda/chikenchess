@@ -10,7 +10,8 @@ import type { NetItemsMsg } from './net-items'
 // gb: the Beija-flores-dourados (lib/pigchicken/gold-bird-store.ts): where the owner's are
 // sm: the Pátio's match (lib/pigchicken/soul-match-store.ts): a follower's requests, the owner's match
 // bc: the horde buttons in a chain (lib/pigchicken/button-chain.ts): what was pressed and beaten
-export type NetShareMsg = { bc?: unknown; items?: NetItemsMsg; dm?: [string, number][]; ct?: unknown; gb?: unknown; sm?: unknown; tr?: unknown; pg?: unknown }
+// we: the tests of natural events (lib/pigchicken/weather-live.ts): a follower's asks, the owner's list
+export type NetShareMsg = { we?: unknown; bc?: unknown; items?: NetItemsMsg; dm?: [string, number][]; ct?: unknown; gb?: unknown; sm?: unknown; tr?: unknown; pg?: unknown }
 
 const DUMMIES_MAX = 64
 /** the dummies' list as it arrived: [key, number] pairs with a short key and a number in range */
