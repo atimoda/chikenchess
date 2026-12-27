@@ -59,7 +59,7 @@ const WORKS: Record<MachineId, (ctx: Ctx, w: Work) => void> = {
   // a pipe with a red hand wheel on it
   valve(ctx, { on, go }) {
     ctx.fillStyle = DARK; bar(ctx, -120, -224, 240, 34, 6); bar(ctx, -22, -250, 44, 60, 4); bar(ctx, -120, -224, 34, 224, 6)
-    ctx.save(); ctx.translate(0, -252); ctx.rotate(on ? go * Math.PI / 4 : 0.3); ctx.strokeStyle = on ? LIT : RED; ctx.lineCap = "round"
+    ctx.save(); ctx.translate(0, -252); ctx.rotate(on ? go * Math.PI / 4 : 0.3); ctx.strokeStyle = on ? LIT : COLD; ctx.lineCap = "round"
     for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; line(ctx, 8, -Math.cos(a) * 40, -Math.sin(a) * 40, Math.cos(a) * 40, Math.sin(a) * 40) }
     ctx.lineWidth = 11; ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.stroke(); ctx.restore()
   },
@@ -85,9 +85,11 @@ const WORKS: Record<MachineId, (ctx: Ctx, w: Work) => void> = {
 /** A machine: crooked and still while it is out of time, straight, lit and at work once it is in. */
 export function drawMachine(ctx: Ctx, i: number, m: Machine, x: number, y: number, beat: number, t: number) {
   const { id } = FACTORY_MACHINES[i], my = -MACHINE.mouth, kick = m.on ? Math.max(0, 1 - (beat - Math.floor(beat)) * 2.4) : 0, open = m.on ? 0 : m.open
-  const jolt = m.spit < 0.3 ? Math.sin(m.spit * 70) * 6 * (1 - m.spit / 0.3) : 0
+  // a zombie at it: it shakes; turned off: it drops with a clank, and gives a last puff
+  const jolt = m.knock < 0.12 ? Math.sin(t * 64) * 5 : m.spit < 0.3 ? Math.sin(m.spit * 70) * 6 * (1 - m.spit / 0.3) : 0
+  const fall = m.fell < 0.8 ? Math.exp(-m.fell * 5) * Math.cos(m.fell * 22) * 0.13 : 0
   ctx.save(); ctx.translate(x + jolt, y)
-  if (!m.on) ctx.rotate(Math.sin(t * 2.3 + i * 1.7) * 0.01 + (i % 2 ? 0.022 : -0.022))
+  if (!m.on) ctx.rotate(fall + Math.sin(t * 2.3 + i * 1.7) * 0.01 + (i % 2 ? 0.022 : -0.022))
   ctx.fillStyle = m.on ? "#ecd9a4" : "#dde2e7"
   if (id === "whistle" || id === "compressor") { ctx.beginPath(); ctx.roundRect(-MACHINE.half, -196, MACHINE.half * 2, 196, [90, 90, 8, 8]); ctx.fill() } else bar(ctx, -MACHINE.half, -190, MACHINE.half * 2, 190, 8)
   // the hatch: two doors that part on its beats, light inside
@@ -102,10 +104,7 @@ export function drawMachine(ctx: Ctx, i: number, m: Machine, x: number, y: numbe
     ctx.fillStyle = ctx.strokeStyle = set ? "#e09a10" : "#b3bbc2"; ctx.beginPath(); ctx.ellipse(0, 0, 10, 7.5, -0.4, 0, Math.PI * 2); ctx.fill(); line(ctx, 4, 8, -3, 8, -27, 15, -21); ctx.restore()
   }
   WORKS[id](ctx, { on: m.on, go: beat, kick, open: m.open, t })
-  // its lever, up while it works
-  const lx = MACHINE.lever, a = m.on ? -1.15 : 0.5
-  ctx.strokeStyle = INK; ctx.lineCap = "round"; line(ctx, 7, lx, -30, lx + Math.cos(a) * 44, -30 + Math.sin(a) * 44)
-  ctx.fillStyle = m.on ? LIT : RED; disc(ctx, lx + Math.cos(a) * 44, -30 + Math.sin(a) * 44, 10)
+  if (m.fell < 1.1) for (let k = 0; k < 5; k++) { const u = m.fell / 1.1; ctx.fillStyle = `rgba(70,76,82,${0.6 * (1 - u)})`; disc(ctx, -44 + k * 22 + Math.sin(k * 2 + u * 5) * 10, -200 - u * (90 + k * 14), 14 + u * 26) }
   if (m.marked) { ctx.fillStyle = Math.sin(t * 12) > 0 ? "#ff5a4a" : "#6e2a24"; disc(ctx, 0, -308, 13) }
   ctx.restore()
 }

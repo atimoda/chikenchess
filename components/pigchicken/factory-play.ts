@@ -16,7 +16,7 @@ type Fireworks = { launchShow: (x: number, y: number, cfg: FireworkConfig, opts?
 export type LinePlayer = { id: string; x: number; y: number; scale: number; up: boolean }
 // how much of it the view shows while the line runs: the three belts, Pig on the top one too
 // (the first seconds of a line show all of it: Pig at one end, the press at the other)
-const OPENING = 5, CRUSH = 45
+const OPENING = 5, CRUSH = 60, FLAT = 1.1
 const LINE_VIEW = 1900, LINE_HIGH = 1030, VIEW_EDGE = 60
 const DRUMS = new Set<string>(["kick", "snare", "hat", "openHat"])
 const AWAY_Y = -90000
@@ -36,6 +36,9 @@ function play(s: FactorySound, volume: number) {
   else if (s.kind === "start") playNote("bass", 28, { vel: 0.6 * volume, dur: 2 })
   else if (s.kind === "canned") { playDrum("crash", 0.2, 0.7 * volume); [64, 62, 59, 52].forEach((m, i) => playNote("bassoon", m - 12, { at: 0.5 + i * 0.3, vel: 0.5 * volume, dur: 0.4 })) }
   else if (s.kind === "shift") playDrum("crash", 0, 0.8 * volume)
+  else if (s.kind === "crunch") { playDrum("snare", 0, 0.7 * volume); playDrum("wood", 0.05, 0.6 * volume); playNote("bassoon", 33, { at: 0.03, vel: 0.5 * volume, dur: 0.25 }) }
+  // (Pig: a squeal that goes up and breaks)
+  else if (s.kind === "help") [[74, 0, 0.12], [81, 0.11, 0.3], [79, 0.4, 0.14], [86, 0.53, 0.34]].forEach(([m, at, dur]) => playNote("oboe", m, { at, dur, vel: 0.42 * volume, vib: { depth: 60, rate: 13, delay: 0 } }))
   else if (s.kind === "slam") { playDrum("kick", 0, 0.5 * volume); playDrum("wood", 0.02, 0.35 * volume); playNote("bassoon", 28, { vel: 0.3 * volume, dur: 0.18 }) }
 }
 
@@ -99,11 +102,11 @@ export function createFactoryPlay(combat: Combat, fireworks: Fireworks, setRules
           players: list.map(p => ({ ...p, plays: combat.playing(p.id) })),
           spawn: (x, y, body, face) => combat.spawnZombieBody(x, y, body, face),
           move: (id, x, y) => { const t = byId.get(id); if (t) { t.x = x; t.y = y } },
-          still: (id, secs) => { const t = byId.get(id); if (t) t.stun = Math.max(t.stun ?? 0, secs) },
+          flatten: (id, secs) => { const t = byId.get(id); if (t) { t.stun = Math.max(t.stun ?? 0, secs); t.flat = true } },
           ...quiet,
           carry: (id, dx) => bodies.get(id)?.carry(dx),
           lift: (id, vy) => { const e = bodies.get(id); if (e && e.getMotionState().vy > -200) e.impulse(0, vy) },
-          crush: id => { const e = bodies.get(id); if (e) { e.hurt(CRUSH, e.getMotionState().x + 40); e.impulse(-520, -260) } },
+          crush: id => { const e = bodies.get(id); if (e) { e.flatten(FLAT); e.hurt(CRUSH) } },
           fire: n => { combat.fireNoteShot(n) },
           sound: e => {
             pending.push(e)
@@ -117,6 +120,7 @@ export function createFactoryPlay(combat: Combat, fireworks: Fireworks, setRules
             }
           },
         }
+        for (const t of zombies) if (t.flat && !((t.stun ?? 0) > 0)) t.flat = false
         o.step(dt, io)
         const lift = Math.round((s.y - s.lift) * 10) / 10
         place(o.id, "lift", `${s.x + FACTORY_LIFT.l},${lift},${FACTORY_LIFT.r - FACTORY_LIFT.l},24`)

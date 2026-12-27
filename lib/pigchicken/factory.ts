@@ -8,8 +8,8 @@
 // the zone's own, so what is played in time with the zone is in time here.
 import { rollHordeBody, type HordeBody } from '../chicken/humanoid-horde'
 import {
-  FACTORY_BELTS, FACTORY_CABIN, FACTORY_JET, FACTORY_LID, FACTORY_MACHINES, FACTORY_SIZE, FACTORY_START, MACHINE, beltAt, liftHigh,
-  FACTORY_LIFT, type Floor, type MachineId,
+  FACTORY_BELTS, FACTORY_CABIN, FACTORY_JET, FACTORY_LID, FACTORY_MACHINES, FACTORY_SIZE, FACTORY_START, MACHINE, beltAt,
+  FACTORY_LIFT, FACTORY_ROOM, type Floor, type MachineId,
 } from './factory-building'
 import { machineCall, partBetween, type ScoreNote } from './factory-score'
 import { DEGREE_COLORS } from './music'
@@ -40,6 +40,7 @@ export type Machine = {
   fed: number // the beat of the opening that already took its note
   hit: number; spit: number // s since a note got in, and since one was thrown back
   marked: boolean // a zombie is on its way to turn it off (the lamps in time show it)
+  knock: number; fell: number // s since a zombie was last at it, and since one turned it off
   since: number // s in time
 }
 export type WorkerState = 'cured' | 'walk' | 'guard' | 'grabbed' | 'dance' | 'leave'
@@ -55,12 +56,16 @@ export type FactoryState = {
   pig: number // 0 where he starts .. 1 under the lid
   way: number // where the top belt goes now: 1 to the lid, -1 back, 0 still
   belts: number[] // how far each belt has gone (px)
-  lift: number // how high the lift is
+  lift: number; liftTo: number // how high the lift is, and where it goes
+  tucked: number // how far inside the room Pig still is, 1..0
+  cry: number // s since Pig last called for help
+  doors: number[] // s since something came out by each belt's door
   jet: number // s since the steam last blew
   workers: Worker[]
   eye: number; threw: number // the cabin's silhouette 0..1, s since it threw
   lid: number // how far down the press is, 0..1
   packs: number[] // the beats the press comes down on, one for each cabbage on its way or just canned
+  cans: { at: number; k: number }[] // the zombies it canned: the beat, and which one of that beat
   score: FactoryScore; run: number
   sparks: { x: number; y: number; vx: number; vy: number; t: number; color: string }[]
 }
@@ -68,7 +73,7 @@ export type FactoryZombie = { id: number; x: number; y: number; face: number; bo
 export type FactorySound =
   | { kind: 'play'; note: ScoreNote; dur: number; at: number; call?: boolean }
   | { kind: 'tooth'; n: number; machine: MachineId } | { kind: 'spit' } | { kind: 'on'; machine: MachineId } | { kind: 'off'; machine: MachineId }
-  | { kind: 'fire'; midi: number } | { kind: 'scream' } | { kind: 'lost' } | { kind: 'start' } | { kind: 'canned' } | { kind: 'shift' } | { kind: 'done' } | { kind: 'slam' }
+  | { kind: 'fire'; midi: number } | { kind: 'scream' } | { kind: 'lost' } | { kind: 'start' } | { kind: 'canned' } | { kind: 'shift' } | { kind: 'done' } | { kind: 'slam' } | { kind: 'crunch' } | { kind: 'help' }
 export type FactoryPlayer = { id: string; x: number; y: number; scale: number; up: boolean; plays: boolean }
 export type FactoryIO = {
   time: number; beat: number; spb: number // the zone's clock (s), its beats and the length of one
@@ -76,7 +81,7 @@ export type FactoryIO = {
   zombies: readonly FactoryZombie[]
   spawn: (x: number, y: number, body: HordeBody, face: number) => number
   move: (id: number, x: number, y: number) => void
-  still: (id: number, secs: number) => void
+  flatten: (id: number, secs: number) => void // held still under the stamp, as flat as a sheet
   remove: (id: number, puff: boolean) => void
   carry: (player: string, dx: number) => void
   lift: (player: string, vy: number) => void
@@ -92,7 +97,7 @@ const LOOK = 0.18 // s of music sent ahead to the sound
 const NEARLY = 0.12 // s round an opening when a note only bounces off
 const FLOW_GAP = 0.45, FLOW_BEATS = 8 // the embalo: two bars without stopping
 const HALF = 4 // the machines that hold Pig
-const CANNED = 6, SHIFT_BEATS = 32, AWAY = 6
+const CANNED = 7.4, SHIFT_BEATS = 32, AWAY = 6
 const GRAB = 5, CURED = 1.2, WALK = 170
 const FIRST_WAVE = 6
 const NEAR_HER = 230 // how high over a belt somebody on it still is
@@ -102,7 +107,11 @@ const MUSTARD = 0.45 // what the compressor leaves of the zombies' pace
 const MAX_WORKERS = 24
 // the press: a cabbage for each bar, dropped three beats before; it waits, up, once Pig is this near
 const PACK_AHEAD = 3, PACK_AFTER = 3.5, PIG_NEAR = 0.86
-const PRESS_HALF = 78, PRESS_HIGH = 200, PRESS_STUN = 3
+const PRESS_HALF = 78, PRESS_HIGH = 200
+// Pig in the press: when it comes down on him, when it goes up again, and when the can starts to roll
+const OUT = 2.4, CRY_AT = [0.45, 0.72]
+export const CANNING = { down: 0.55, up: 1.35, roll: 2.3 } as const
+const LIFT_SPEED = 180, PUMPED = 440, LIFT_CALL = 170, LIFT_GRACE = 0.5
 const SONG = [76, 74, 71, 74, 69, 71, 67, 71]
 const BELT = (f: Floor) => FACTORY_BELTS[f]
 
@@ -123,13 +132,13 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
   const riders = new Map<number, Rider>()
   // each player's embalo: s moving without a stop, s since they last moved, and what a belt pulled them last frame
   const flows = new Map<string, { x: number; y: number; t: number; still: number; pull: number }>()
-  const blank = (): Machine => ({ teeth: 0, on: false, open: 0, shut: -Infinity, fed: -Infinity, hit: 9, spit: 9, marked: false, since: 0 })
+  const blank = (): Machine => ({ teeth: 0, on: false, open: 0, shut: -Infinity, fed: -Infinity, hit: 9, spit: 9, marked: false, since: 0, knock: 9, fell: 9 })
   const zero = (): FactoryScore => ({ machines: 0, saved: 0, flow: 0, dressed: 0, lost: 0 })
   const s: FactoryState = {
-    phase: 'idle', t: 0, x, y, beat: 0, machines: FACTORY_MACHINES.map(blank), pig: 0, way: 0, belts: [0, 0, 0], lift: FACTORY_LIFT.low, jet: 9, workers: [], eye: 0, threw: 9, lid: 0, packs: [],
+    phase: 'idle', t: 0, x, y, beat: 0, machines: FACTORY_MACHINES.map(blank), pig: 0, way: 0, belts: [0, 0, 0], lift: FACTORY_LIFT.low, liftTo: FACTORY_LIFT.low, tucked: 1, cry: 9, doors: [9, 9, 9], jet: 9, workers: [], eye: 0, threw: 9, lid: 0, packs: [], cans: [],
     score: zero(), run: 0, sparks: [],
   }
-  let spb = 60 / 118
+  let spb = 60 / 118, pigWas = 0, rode = 9 // s since somebody was last on the lift
   const enter = (phase: FactoryPhase) => { s.phase = phase; s.t = 0 }
   const inTime = () => s.machines.filter(m => m.on).length
   const on = (m: MachineId) => s.machines[FACTORY_MACHINES.findIndex(q => q.id === m)].on
@@ -217,15 +226,16 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
     if (waveIn > 0 || riders.size >= most) return
     waveIn = (5 - n * 0.35) * (0.8 + rand() * 0.4)
     const her = io.players.find(q => q.up), hers = her ? floorOf(her) : null
-    // where each belt begins: the far end of the way it pulls
-    const gate = (f: Floor) => { const b = BELT(f), way = beltWay(f); return way < 0 ? b.r - 30 : b.l + 30 }
-    let floor = (hers !== null && rand() < 0.5 ? hers : Math.floor(rand() * 3)) as Floor
-    // (not out of nowhere beside her)
-    for (let k = 0; k < 3 && her && hers === floor && Math.abs(s.x + gate(floor) - her.x) < 420; k++) floor = ((floor + 1) % 3) as Floor
-    const gx = s.x + gate(floor)
-    riders.set(io.spawn(gx, high(floor), rollHordeBody(rand), beltWay(floor) || 1), { floor, vy: 0, falling: false, after: -1, lever: rand() < 0.4, x: gx })
+    // out of the room, by the door of one of its two belts: those of the middle one go on down to the first
+    let floor: Floor = hers === null ? (rand() < 0.5 ? 1 : 2) : rand() < 0.65 ? (hers === 2 ? 2 : 1) : hers === 2 ? 1 : 2
+    // (not in her face)
+    if (her && hers === floor && Math.abs(s.x + FACTORY_ROOM.r - her.x) < 260) floor = floor === 1 ? 2 : 1
+    const gx = s.x + FACTORY_ROOM.r - 60
+    s.doors[floor] = 0
+    riders.set(io.spawn(gx, high(floor), rollHordeBody(rand), 1), { floor, vy: 0, falling: false, after: -1, lever: rand() < 0.4, x: gx })
   }
-  const beltWay = (f: Floor) => (f === 2 ? s.way : f === 0 && on('rollers') ? 1 : BELT(f).way)
+  // (Pig's belt hardly moves: on it they walk to the press)
+  const beltWay = (f: Floor) => (f === 2 ? 1 : f === 0 && on('rollers') ? 1 : BELT(f).way)
   function stepRiders(dt: number, io: FactoryIO, moved: readonly number[]) {
     const slow = on('compressor'), stampAt = FACTORY_MACHINES.findIndex(m => m.id === 'stamp')
     const list = new Map(io.zombies.map(z => [z.id, z]))
@@ -249,10 +259,13 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
       }
       r.x = zx
       io.move(zid, zx, zy)
-      if (r.after >= 0 && on('lamps') && s.machines[r.after].on) s.machines[r.after].marked = true
+      if (r.after >= 0 && s.machines[r.after].on) {
+        if (on('lamps')) s.machines[r.after].marked = true
+        if (!r.falling && Math.abs(zx - s.x - FACTORY_MACHINES[r.after].x - MACHINE.lever) < 75) s.machines[r.after].knock = 0
+      }
       // the stamp comes down on whoever is under it
       const st = s.machines[stampAt]
-      if (st.on && r.floor === 0 && !r.falling && st.open > 0.9 && Math.abs(zx - s.x - FACTORY_MACHINES[stampAt].x) < 130) io.still(zid, 1.4)
+      if (st.on && r.floor === 0 && !r.falling && st.open > 0.9 && Math.abs(zx - s.x - FACTORY_MACHINES[stampAt].x) < 130) io.flatten(zid, 1.4)
     }
   }
 
@@ -287,6 +300,7 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
   function stepPress(before: number, jumped: boolean, inside: readonly FactoryPlayer[], io: FactoryIO) {
     if (jumped || s.phase === 'canned' || s.phase === 'shift') s.packs = []
     s.packs = s.packs.filter(at => s.beat - at < PACK_AFTER)
+    s.cans = jumped ? [] : s.cans.filter(c => s.beat - c.at < PACK_AFTER + 1)
     const bar = Math.floor((s.beat + PACK_AHEAD) / 4)
     if (!jumped && bar > Math.floor((before + PACK_AHEAD) / 4) && (s.phase === 'idle' || (s.phase === 'line' && s.way > 0)) && s.pig < PIG_NEAR) s.packs.push(bar * 4)
     if (s.phase === 'canned') return
@@ -295,13 +309,31 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
     if (inside.length) io.sound({ kind: 'slam' })
     const under = (q: { x: number; y: number }) => Math.abs(q.x - s.x - FACTORY_LID) < PRESS_HALF && q.y <= high(2) + 4 && q.y > high(2) - PRESS_HIGH
     for (const q of inside) if (under(q)) io.crush(q.id)
-    for (const z of io.zombies) if (riders.has(z.id) && under(z)) io.still(z.id, PRESS_STUN)
+    let k = 0
+    for (const z of io.zombies) if (riders.has(z.id) && under(z)) { riders.delete(z.id); io.remove(z.id, false); s.cans.push({ at: s.beat, k: k++ }) }
+    if (k) io.sound({ kind: 'crunch' })
+  }
+
+  const cry = (io: Pick<FactoryIO, 'sound'>) => { s.cry = 0; io.sound({ kind: 'help' }) }
+
+  // ---------- the lift ----------
+  /** Whoever steps on it is taken to the other belt; with nobody on, it comes to who waits for it at the other one. The
+   *  pump in time makes it fast. */
+  function stepLift(dt: number, inside: readonly FactoryPlayer[]) {
+    const { l, r, low, top } = FACTORY_LIFT, settled = Math.abs(s.lift - s.liftTo) < 0.5, there = s.lift > (low + top) / 2 ? low : top
+    // (past the belt's end: before it, she still stands on the belt)
+    const on1 = inside.some(q => q.x > s.x + BELT(0).r + 8 && q.x < s.x + r && Math.abs(s.y - q.y - s.lift) < 24)
+    if (on1 && settled && rode > LIFT_GRACE) s.liftTo = there
+    else if (!on1 && settled && rode > LIFT_GRACE && inside.some(q => q.x > s.x + l - LIFT_CALL && q.x < s.x + r && Math.abs(s.y - q.y - there) < 40)) s.liftTo = there
+    rode = on1 ? 0 : rode + dt
+    const left = s.liftTo - s.lift, most = on('press') ? PUMPED : LIFT_SPEED
+    s.lift += Math.sign(left) * Math.min(Math.abs(left), Math.min(most, 24 + Math.abs(left) * 7) * dt)
   }
 
   function start(io: FactoryIO) {
     machinesOff(); clearZombies(io, true); io.clear(src)
     for (const w of s.workers) w.state = 'leave'
-    s.pig = 0; s.score = zero(); s.run++
+    s.pig = 0; s.tucked = 1; s.doors[2] = 0; s.score = zero(); s.run++
     sent = s.beat; thrownTo = s.beat; waveIn = FIRST_WAVE; away = 0; sinceMusic = 0
     enter('line'); io.sound({ kind: 'start' })
   }
@@ -331,7 +363,7 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
       if (best >= 0) return { x: s.x + FACTORY_MACHINES[best].x + MACHINE.lever, y: high(r.floor), machine: best }
       if (her) return null
       // nobody there: on it goes with the belt, to the end of it and down
-      const way = beltWay(r.floor) || 1
+      const way = beltWay(r.floor)
       return { x: s.x + (way > 0 ? b.r : b.l) + way * 300, y: high(r.floor), machine: -1 }
     },
     /** One of its zombies got to a lever: whoever keeps the machine is caught first; with nobody there it stops. */
@@ -340,7 +372,7 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
       if (!m?.on || s.phase !== 'line') return
       const w = s.workers.find(q => q.post === machine && (q.state === 'guard' || q.state === 'grabbed'))
       if (w) { if (w.state === 'guard') { w.state = 'grabbed'; w.t = 0; w.by = zid; io.sound({ kind: 'scream' }) } return }
-      Object.assign(m, blank(), { spit: 0 })
+      Object.assign(m, blank(), { fell: 0 })
       io.sound({ kind: 'off', machine: FACTORY_MACHINES[machine].id })
     },
     /** A zombie the music turned into a person stays at the line (true: the Pátio has nothing else to do). */
@@ -393,12 +425,20 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
         const def = FACTORY_MACHINES[i], { off, at } = nearestOpening(def.opens, s.beat), late = Math.abs(off) * spb
         const wide = Math.max(0, Math.min(1, 1 - (late - def.win) / 0.1)), was = m.open
         m.open = s.beat < m.shut && !m.on ? 0 : wide
-        m.hit += dt; m.spit += dt
+        m.hit += dt; m.spit += dt; m.knock += dt; m.fell += dt
         if (m.on) m.since += dt
         // out of time, it says its first sound alone each time it opens
         if (s.phase === 'line' && !m.on && m.open > 0 && was === 0 && s.beat < at) { const note = machineCall(def.id); io.sound({ kind: 'play', note, dur: note.dur * spb * 0.5, at: (at - s.beat) * spb, call: true }) }
       })
-      s.lift = on('press') ? liftHigh(s.beat) : FACTORY_LIFT.low + Math.max(0, s.lift - FACTORY_LIFT.low - 260 * dt)
+      stepLift(dt, inside)
+      s.cry += dt; s.doors = s.doors.map(t => t + dt)
+      if (s.phase === 'line') {
+        const was = s.tucked
+        s.tucked = Math.max(0, was - dt / OUT)
+        if (was > 0.35 && s.tucked <= 0.35) cry(io)
+        for (const at of CRY_AT) if (pigWas < at && s.pig >= at) cry(io)
+      }
+      pigWas = s.pig
       s.jet += dt
       if (on('valve') && !jumped && Math.floor(s.beat / 2) !== Math.floor(before / 2)) s.jet = 0
       if (s.jet < JET_BLOW) for (const q of inside) {
@@ -433,30 +473,32 @@ export function createFactory(id: string, x: number, y: number, first: FactoryPa
           enter('shift'); io.sound({ kind: 'shift' })
           return
         }
-        away = up.length ? 0 : away + dt
-        if (s.pig >= 1 || (inside.length > 0 && !up.length)) {
+        away = inside.length ? 0 : away + dt
+        if (s.pig >= 1) {
           io.clear(src); clearZombies(io, true); machinesOff()
           for (const w of s.workers) { w.state = 'leave'; w.post = null }
-          enter('canned'); io.sound({ kind: 'canned' })
+          enter('canned'); cry(io); io.sound({ kind: 'canned' })
           return
         }
-        if (away > AWAY) { io.clear(src); clearZombies(io, false); machinesOff(); s.pig = 0; for (const w of s.workers) w.state = 'leave'; enter('idle'); return }
+        if (away > AWAY) { io.clear(src); clearZombies(io, false); machinesOff(); s.pig = 0; s.tucked = 1; for (const w of s.workers) w.state = 'leave'; enter('idle'); return }
         wave(dt, io, rand)
         throwNotes(io, up[0] ?? null)
       } else if (s.phase === 'canned') {
-        // the press comes down, and the can rolls back to where the line begins
-        s.lid = Math.min(1, s.t / 0.25) * (s.t > 1 ? Math.max(0, 1 - (s.t - 1) / 0.6) : 1)
-        if (s.t > 1.2) s.pig = Math.max(0, s.pig - dt / 3.6)
-        if (s.t >= CANNED) { s.pig = 0; if (up.some(q => q.plays)) start(io); else enter('idle') }
+        // it comes down on him, holds, and what comes out from under it is a can, that rolls back into the room
+        const { down, up: lifts, roll } = CANNING
+        if (s.t >= down && s.cry < down + 0.5) { s.cry = 9; io.sound({ kind: 'crunch' }) }
+        s.lid = s.t < down ? 0 : s.t < lifts ? Math.min(1, (s.t - down) / 0.09) : Math.max(0, 1 - (s.t - lifts) / 0.7)
+        if (s.t > roll) { if (s.pig > 0) s.pig = Math.max(0, s.pig - dt / 3.4); else { if (!s.tucked) s.doors[2] = 0; s.tucked = Math.min(1, s.tucked + dt / 0.9) } }
+        if (s.t >= CANNED) { s.pig = 0; s.tucked = 1; if (up.some(q => q.plays)) start(io); else enter('idle') }
       } else if (s.phase === 'shift') {
         if (s.beat - sinceMusic >= SHIFT_BEATS || jumped) { s.pig = 0; enter('done'); io.sound({ kind: 'done' }); away = 0 }
       } else if (s.phase === 'done') {
         away = inside.length ? 0 : away + dt
-        if (away > AWAY) { for (const w of s.workers) w.state = 'leave'; machinesOff(); enter('idle') }
+        if (away > AWAY) { for (const w of s.workers) w.state = 'leave'; machinesOff(); s.tucked = 1; enter('idle') }
       }
     },
     /** Put to rest from outside (its element is removed, the Pátio closes). */
-    stop(io: Pick<FactoryIO, 'clear' | 'remove'>) { io.clear(src); clearZombies(io, false); s.workers = []; s.packs = []; s.lid = 0; machinesOff(); s.pig = 0; enter('idle') },
+    stop(io: Pick<FactoryIO, 'clear' | 'remove'>) { io.clear(src); clearZombies(io, false); s.workers = []; s.packs = []; s.cans = []; s.lid = 0; s.tucked = 1; machinesOff(); s.pig = 0; enter('idle') },
   }
 }
 export type Factory = ReturnType<typeof createFactory>

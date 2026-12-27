@@ -11,12 +11,12 @@ const SPB = 60 / 118, DT = 1 / 60
 function line(params = {}) {
   const o = F.createFactory('t', 0, 1000, { ...F.defaultFactory(), ...params })
   let id = 1, time = 0
-  const w = { o, zombies: [], fired: [], sounds: [], still: [], carried: 0, lifted: [], crushed: 0, player: { id: 'p1', x: 500, y: 1000 - 90, scale: 1, up: true, plays: true }, rand: () => 0.5, walk: true }
+  const w = { o, zombies: [], fired: [], sounds: [], flat: [], carried: 0, lifted: [], crushed: 0, player: { id: 'p1', x: 500, y: 1000 - 90, scale: 1, up: true, plays: true }, rand: () => 0.5, walk: true }
   const io = {
     get time() { return time }, get beat() { return time / SPB }, spb: SPB, get zombies() { return w.zombies }, get players() { return w.player ? [w.player] : [] },
     spawn: (x, y, body, face) => { w.zombies.push({ id, x, y, body, face }); return id++ },
     move: (zid, x, y) => Object.assign(w.zombies.find(z => z.id === zid), { x, y }),
-    still: (zid, secs) => w.still.push([zid, secs]), remove: zid => { w.zombies = w.zombies.filter(z => z.id !== zid) },
+    flatten: (zid, secs) => w.flat.push([zid, secs]), remove: zid => { w.zombies = w.zombies.filter(z => z.id !== zid) },
     carry: (_, dx) => { w.carried += dx; w.player.x += w.hold ? 0 : dx }, lift: (_, vy) => w.lifted.push(vy), crush: () => { w.crushed++ },
     fire: n => w.fired.push({ ...n, at: time }), clear: () => {}, sound: s => w.sounds.push(s), rand: () => w.rand(),
   }
@@ -137,6 +137,10 @@ test('the belts pull on the beat against her way, and carry whoever stands on th
   // walking against it still gains ground
   key('right', true); for (let i = 0; i < 60; i++) { engine.carry(-110 / 60); tick() } key('right', false)
   assert.ok(engine.getMotionState().x > x - 120 + 90)
+  // crushed, she does nothing until she springs back
+  engine.placeAt(850, groundY - 90, 1); tick(3); const f = engine.getMotionState().x
+  engine.flatten(0.5); key('right', true); tick(20); assert.ok(Math.abs(engine.getMotionState().x - f) < 1)
+  tick(40); assert.ok(engine.getMotionState().x > f + 20); key('right', false)
   engine.placeAt(100, groundY, 1); tick(3); const g = engine.getMotionState().x
   for (let i = 0; i < 30; i++) { engine.carry(-2); tick() }
   assert.ok(Math.abs(engine.getMotionState().x - g) < 1)
@@ -147,7 +151,7 @@ test('zombies drop from belt to belt, turn a machine off by its lever, and whoev
   w.step(1); w.walk = false; w.player.x = 2000; w.hold = true
   w.tune(i)
   // nobody to go after: carried to the end of the belt, down to the next one
-  w.player.y = 1000 - 750
+  w.player.y = 1000 - 420
   w.step(40)
   assert.ok(w.zombies.length > 1)
   assert.ok(w.zombies.every(z => F.FACTORY_BELTS.some(b => Math.abs(1000 - b.high - z.y) < 1) || z.y < 1000 - 90))
@@ -168,17 +172,16 @@ test('zombies drop from belt to belt, turn a machine off by its lever, and whoev
   assert.equal(w.o.state.machines[i].on, false); assert.equal(w.o.state.machines[i].teeth, 0)
 })
 
-test('what the machines give: the rollers push her on, the press lifts, the valve blows, the stamp stuns', () => {
+test('what the machines give: the rollers push her on, the pump drives the lift, the valve blows, the stamp flattens', () => {
   const w = line({ zombies: 6, time: 600 })
   w.step(1); w.hold = true; w.tune(at('rollers')); w.carried = 0; w.step(4 * SPB)
   assert.ok(w.carried > 100)
-  w.tune(at('press')); const highs = []; w.step(12 * SPB, () => { highs.push(w.o.state.lift) })
-  assert.ok(Math.min(...highs) < 95 && Math.max(...highs) > 415)
+  w.tune(at('press')); 
   w.tune(at('valve')); w.player.x = F.FACTORY_JET.x; w.player.y = 1000 - 420; w.step(4 * SPB)
   assert.ok(w.lifted.length > 0 && w.lifted.every(v => v < -1200))
-  w.tune(at('stamp')); w.still.length = 0; w.player.y = 1000 - 750
-  w.step(30, () => { const z = w.zombies.find(q => Math.abs(q.y - 910) < 1); if (z) z.x = F.FACTORY_MACHINES[at('stamp')].x; return w.still.length > 0 })
-  assert.ok(w.still.length > 0)
+  w.tune(at('stamp')); w.flat.length = 0; w.player.y = 1000 - 750
+  w.step(30, () => { const z = w.zombies.find(q => Math.abs(q.y - 910) < 1); if (z) z.x = F.FACTORY_MACHINES[at('stamp')].x; return w.flat.length > 0 })
+  assert.ok(w.flat.length > 0)
 })
 
 test('with five machines in time the cabin throws notes that reach her on the beat', () => {
@@ -207,12 +210,60 @@ test('the press cans a cabbage each bar in front of Pig, and stops for as long a
   assert.equal(s.lid, 0)
 })
 
-test('leaving it alone puts the line to rest; everyone turned into a Filhote loses it', () => {
+test('Pig and the zombies come out of the room at the start of the upper belts, and Pig calls for help', () => {
+  const w = line({ time: 600 }), s = w.o.state
+  assert.equal(s.tucked, 1)
+  w.step(1); assert.ok(s.tucked > 0.4 && s.tucked < 1); assert.equal(w.heard('help'), 0)
+  w.step(2); assert.equal(s.tucked, 0); assert.equal(w.heard('help'), 1)
+  const born = new Map()
+  w.step(20, () => { for (const z of w.zombies) if (!born.has(z.id)) born.set(z.id, [z.x, z.y]) })
+  assert.ok(born.size >= 2)
+  for (const [x, y] of born.values()) { assert.ok(x < F.FACTORY_ROOM.r, String(x)); assert.ok(y < 1000 - 400, 'by one of the two upper belts') }
+})
+
+test('people who dance alone never hold both arms ahead, as a zombie does', () => {
+  const { guestFrame, hordePerson, rollHordeBody } = loadTs('lib/chicken/humanoid-horde.ts'), v = hordePerson(rollHordeBody(() => 0.3))
+  for (const look of ['robot', 'tend']) for (let b = 0; b < 8; b += 0.05) {
+    const { armF, armB } = guestFrame(v, look, b, b).pose
+    assert.ok(Math.min(armF.a, armB.a) < 25, `${look} ${b.toFixed(2)}: ${armF.a} ${armB.a}`)
+  }
+})
+
+test('the lift takes whoever steps on it to the other belt, and comes to who waits for it', () => {
+  const { l, r, low, top } = F.FACTORY_LIFT, w = line({ zombies: 0, time: 600 }), s = w.o.state, at = h => { w.player.y = 1000 - h }
+  w.hold = true; w.step(1); assert.equal(s.lift, low)
+  w.player.x = (l + r) / 2
+  const ride = () => { let t = 0; const from = s.lift > 200 ? low : top; w.step(6, () => { t += DT; at(s.lift); return Math.abs(s.lift - from) < 1 }); return t }
+  const slow = ride(); assert.ok(s.lift > top - 1)
+  w.step(2, () => at(s.lift)); assert.ok(s.lift > top - 1, 'it waits for her to get off')
+  // from the other belt, near it, she calls it
+  Object.assign(w.player, { x: l - 60, y: 1000 - low }); w.step(4); assert.ok(s.lift < low + 1)
+  w.tune(5 - 3); w.player.x = (l + r) / 2
+  const fast = ride(); assert.ok(fast < slow * 0.75, `${fast} ${slow}`)
+})
+
+test('the press cans the zombies under it, and Pig: down on him, a can, and back into the room', () => {
+  const w = line({ zombies: 0, time: 600 }), s = w.o.state; w.hold = true; w.step(1); w.walk = false
+  w.o.setParams({ ...F.defaultFactory(), zombies: 4, time: 600 }); Object.assign(w.player, { x: 1500, y: 1000 - 750 })
+  w.step(30, () => w.zombies.some(z => Math.abs(z.y - 250) < 1))
+  const z = w.zombies.find(q => Math.abs(q.y - 250) < 1); assert.ok(z)
+  w.step(6, () => { z.x = F.FACTORY_LID; return !w.zombies.includes(z) })
+  assert.ok(!w.zombies.includes(z)); assert.equal(s.cans.length, 1); assert.equal(w.heard('crunch'), 1)
+  w.player.x = 1500
+  s.pig = 0.9999; w.step(20, () => { s.pig = Math.max(s.pig, 0.9999); s.machines.forEach(m => { m.on = false }); return s.phase === 'canned' })
+  assert.equal(s.phase, 'canned')
+  w.step(0.1); assert.equal(s.lid, 0)
+  w.step(F.CANNING.down + 0.1); assert.equal(s.lid, 1); assert.equal(s.pig, 1)
+  w.step(F.CANNING.roll); assert.equal(s.lid, 0); w.step(7.3 - s.t)
+  assert.equal(s.pig, 0); assert.ok(s.tucked > 0.95)
+})
+
+test('leaving it alone puts the line to rest; as a Filhote she can still come back while Pig is on his way', () => {
   const w = line({ zombies: 4 })
   w.step(8); w.player.x = -500; w.step(6.5)
   assert.equal(w.o.state.phase, 'idle'); assert.equal(w.zombies.length, 0)
-  w.player.x = 600; w.step(1); w.player.up = false; w.step(0.1)
-  assert.equal(w.o.state.phase, 'canned')
+  w.player.x = 600; w.step(1); w.player.up = false; w.step(8)
+  assert.equal(w.o.state.phase, 'line')
 })
 
 test('the element keeps its settings inside their limits, has one size, and what falls stays on its belts', () => {

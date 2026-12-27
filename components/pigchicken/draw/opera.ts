@@ -113,7 +113,7 @@ export function drawGuest(ctx: Ctx, layer: GlLayer | null, g: Guest, x: number, 
   if (!v) return
   // (the seats are all as high: whoever has short legs sits with the feet in the air)
   const at = y - (g.state === "seated" ? (HUMAN_SKEL.adult.hip - HUMAN_SKEL[v.skel].hip) * 0.53 * HORDE_SCALE : 0)
-  let look: GuestLook = g.state
+  let look: GuestLook = g.look ?? g.state
   if (g.state === "maestro" && Math.abs(g.x - OPERA_PODIUM) < 1) look = "bow"
   const f = guestFrame(v, look, look === "stand" || look === "dance" ? t + g.id : g.t, beat + (g.id % 3) * 0.04, speed)
   // a pair turns around together: they change sides every two bars

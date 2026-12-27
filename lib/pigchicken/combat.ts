@@ -324,7 +324,8 @@ export type Target = Gated & {
   // sequencers in a dome can be used by players inside that dome
   room?: string
   // instruments: the harmony bar (full at maxHp converts), how long it stays still, its answer's cooldown, the tint of the last note
-  harmony?: number; stun?: number; answerCool?: number; tint?: string
+  // flat: under something heavy, as flat as a sheet for as long as it is held still
+  harmony?: number; stun?: number; flat?: boolean; answerCool?: number; tint?: string
   // a headshot threw its head back: s since then, and the way it went
   snap?: { t: number; dir: number }
   // a horde button with a limit (lib/pigchicken/button-limit.ts): its presses and the gap between them
@@ -1576,6 +1577,8 @@ export function createCombat() {
   // where the last blow got each player here: what comes off them leaves from there (without it, from their middle),
   // `more` times the usual
   const struck = new Map<string, { x: number; y: number; more: number }>()
+  // (a zombie bites again and again: each bite takes off fewer feathers than any other blow as strong)
+  const BITE_PLUMES = 0.35
   function hurtPlayer(a: (typeof blastActors)[number], damage: number, pushX: number, x: number, y: number, head = false, item?: ItemId | null) {
     if (!(damage > 0)) return
     hitStop(item, head)
@@ -5150,7 +5153,7 @@ export function createCombat() {
       // (a parry stops the teeth)
       if (px === playerX && py === playerY && parriesFrom('p1', t.x, t.y - t.h * 0.6)) return
       // the bitten one is this browser's chicken: it counts here
-      if (px === playerX && py === playerY) { kills.bites++; if (!isBaby('p1')) groove.hit('p1'); hurtSelf?.(ZOMBIE_BITE.damage, t.x, { x: t.face * ZOMBIE_PUSH.x, y: -ZOMBIE_PUSH.y }); struck.set('p1', { x: px - t.face * 20, y: py - 80, more: 1 }) }
+      if (px === playerX && py === playerY) { kills.bites++; if (!isBaby('p1')) groove.hit('p1'); hurtSelf?.(ZOMBIE_BITE.damage, t.x, { x: t.face * ZOMBIE_PUSH.x, y: -ZOMBIE_PUSH.y }); struck.set('p1', { x: px - t.face * 20, y: py - 80, more: BITE_PLUMES }) }
       addText(px, py - 150, tr('mordida!'), '#ff6b5b'); burst(px - t.face * 20, py - 80, 4, '#fff1cf', 180, 2); sound('bite', null)
     },
   })

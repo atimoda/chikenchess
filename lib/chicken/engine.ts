@@ -81,6 +81,8 @@ export type ChickenEngine = {
   getMotionState: () => Omit<ChickenState, 'shoulder'>
   /** Health (docs/mechanics/chicken/characters.md): takes `amount` off (from a source at x `fromX`, for Pig's Guarda). */
   hurt: (amount: number, fromX?: number) => void
+  /** Something heavy came down on her: for `secs` she is a sheet on the floor and does nothing, then she springs back. */
+  flatten: (secs: number) => void
   /** What damage did to her since the last look (null: none), for what flies off her; and what that is. */
   takeHurt: () => Wound | null
   hurtSkin: () => HurtSkin
@@ -699,8 +701,10 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const virtOk = () => !devices || devices.includes('touch') || devices.includes('mouse')
   // a bot's actions, read once per step (setBot)
   let bot: ((dt: number) => Partial<Record<ChickenAction, boolean>>) | null = null, botNow: Partial<Record<ChickenAction, boolean>> = {}
-  const input = (a: ChickenAction) => bot ? !!botNow[a] : keyBinds[a].some(t => held.has(t)) || !!pad[a] || (virtOk() && !!virt[a])
-  const tapped = (a: ChickenAction) => !bot && (keyBinds[a].some(t => pressed.has(t)) || (virtOk() && virtTapped.has(a)))
+  // crushed: s left as flat as a sheet (she does nothing), and s since she got up (the spring back)
+  let flatLeft = 0, sprung = 9
+  const input = (a: ChickenAction) => flatLeft > 0 ? false : bot ? !!botNow[a] : keyBinds[a].some(t => held.has(t)) || !!pad[a] || (virtOk() && !!virt[a])
+  const tapped = (a: ChickenAction) => !bot && flatLeft <= 0 && (keyBinds[a].some(t => pressed.has(t)) || (virtOk() && virtTapped.has(a)))
   const usedKey = (tok: string) => usedKeys.has(tok)
   const onKeyDown = (e: KeyboardEvent) => {
     // (the keys the gamepad's interface navigation sends to a control, components/pad-nav.tsx, are not hers)
@@ -873,8 +877,11 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   }
   // the damage she took since she grabbed the surface she is on (grab-damage.ts); letting go clears it
   let grabDamage = 0
+  const SPRING = 0.45
+  const flatNow = () => flatLeft > 0 ? 1 : sprung < SPRING ? Math.cos(sprung / SPRING * Math.PI * 2.5) * (1 - sprung / SPRING) : 0
   function step(dt: number) {
     pollPad()
+    if (flatLeft > 0) { flatLeft = Math.max(0, flatLeft - dt); sprung = 0; S.vx = 0; S.airBoost = 0 } else sprung += dt
     opts.onInput?.(dt, action => input(action) || tapped(action))
     const Lh = input('left'), Rh = input('right'), Uin = input('up'), Dk = input('down'), Cin = input('crouch'), J = input('jump'), RUN = input('run')
     // point-and-click: a steering control of her own (a direction, Up, Jump) cancels the walk to the clicked spot;
@@ -2624,7 +2631,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     clearDrawnShift()
     rigMatrices.clear()
     const s = opts.rigPreview ? 1 : R.scale, sq = S.squash
-    const sx = s * (1 + sq * 0.08) * S.face, sy = s * (1 - sq * 0.1)
+    const flat = flatNow()
+    const sx = s * (1 + sq * 0.08) * (1 + flat * 0.55) * S.face, sy = s * (1 - sq * 0.1) * (1 - flat * (flat > 0 ? 0.86 : 0.35))
     const seatRot = remote ? remoteSeatRot : (game.seat?.rot ?? 0)
     let vx = S.cl ? S.cl.px : S.x, vy = S.cl ? S.cl.py : S.y, va = S.cl ? S.cl.phi * DEG : seatRot * DEG
     if (turn.t < 1) {
@@ -3300,6 +3308,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (drag.on) drag.ox -= dx
     },
     carry(dx) { carried += dx },
+    flatten(secs) { if (portalEntry || S.held) return; cancelJumpPreparation(); flatLeft = Math.max(flatLeft, secs) },
     setBounds(next) { bounds = next },
     // entering game mode drops a globe walk; the Pátio's own point-and-click (walkTo) survives the per-frame updates
     setGame(next) { Object.assign(game, next); if (next.gameMode) goal = null; showAura() },

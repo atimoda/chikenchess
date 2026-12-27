@@ -27,9 +27,11 @@ export const FACTORY_MACHINES: readonly { id: MachineId; floor: Floor; x: number
 export const MACHINE = { half: 105, high: 235, mouth: 128, reach: 52, lever: 78, teeth: 4 } as const
 export const machineAt = (i: number) => { const m = FACTORY_MACHINES[i]; return { x: m.x, high: FACTORY_BELTS[m.floor].high } }
 /** What the machines in time give: the press's lift, the clock's walkway and the valve's jet of steam. */
-export const FACTORY_LIFT = { l: 2566, r: 2726, low: FACTORY_BELTS[0].high, top: FACTORY_BELTS[1].high } as const
+export const FACTORY_LIFT = { l: 2530, r: 2726, low: FACTORY_BELTS[0].high, top: FACTORY_BELTS[1].high } as const
 export const FACTORY_WALKWAY = { l: 1640, r: 1930, high: 588 } as const
 export const FACTORY_JET = { x: 420, half: 62, floor: 1 } as const
+/** Where Pig and the zombies come from: the box the two upper belts leave by its right side, from `low` up. */
+export const FACTORY_ROOM = { l: 24, r: 336, low: 352, top: 1056, door: 178 } as const
 /** Where the press comes down (the lid of Pig's can), where Pig starts, and the cabin with whoever is in it. */
 export const FACTORY_LID = 2350, FACTORY_START = 480
 /** What goes to the press in front of Pig: where a cabbage drops on the belt, and the chute its can leaves by. */
@@ -57,12 +59,6 @@ export const factoryFloors = (): P[][] => [
 export const factoryLines = () => text(factoryFloors())
 /** How high the floors under a point of it are. */
 export const factoryTops = (x: number) => factoryFloors().filter(([a, b]) => x >= a[0] && x <= b[0]).map(l => l[0][1])
-/** Where the lift is at a point of the song (beats): up in a bar, a wait, down in a bar, a wait. */
-export function liftHigh(beat: number) {
-  const f = ((beat % 12) + 12) % 12, ease = (u: number) => u * u * (3 - 2 * u)
-  const u = f < 4 ? ease(f / 4) : f < 6 ? 1 : f < 10 ? 1 - ease((f - 6) / 4) : 0
-  return FACTORY_LIFT.low + (FACTORY_LIFT.top - FACTORY_LIFT.low) * u
-}
 /** How far a belt that goes one length per beat has gone: it pulls in the first half of each beat, then rests. */
 export function beltAt(beat: number) {
   const b = Math.floor(beat), f = beat - b
