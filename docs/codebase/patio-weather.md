@@ -12,4 +12,5 @@ Mecânica em [weather.md](../mechanics/patio/weather.md).
 | Som da chuva, do vento e do trovão | `lib/pigchicken/weather-audio.ts`, `weather-noise.ts` |
 | Efeitos sobre todo o áudio do jogo | `lib/audio-bus.ts` (instalado por `lib/audio-focus.ts`) |
 | Painel Tempo e clima | `components/pigchicken/weather-fields.tsx` |
+| Galo dos ventos: parâmetros, paletas e o passo com o vento (`vaneStep`) em `lib/pigchicken/wind-vane.ts`; regras em [wind-vane.md](../mechanics/patio/wind-vane.md) | `components/pigchicken/wind-vane-art.tsx` (SVG), `wind-vane-motion.ts` (um laço para todos, lido também pelo WebGL em `draw/gl/scenery-motion.ts`) |
 | Testes | `tests/pigchicken-weather.cases.cjs` |

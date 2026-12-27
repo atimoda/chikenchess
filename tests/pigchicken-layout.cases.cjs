@@ -618,6 +618,34 @@ test('Catavento (windmill): defaults, clamping, styles, optional collider, paral
   assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(climbable))), climbable)
 })
 
+test('Galo dos ventos (windvane): limits, layout round-trip, faces the wind, spins with it and rests in the calm', () => {
+  const V = loadTs('lib/pigchicken/wind-vane.ts')
+  assert.deepEqual(V.normalizeWindVane({ metal: 'nope', wheel: 3, blades: 99 }), { metal: 'copper', wheel: 'red', blades: 8 })
+  assert.equal(V.normalizeWindVane({ blades: 5 }).blades % 2, 0)
+  const el = L.createElement('windvane', 500, 500, { windvane: { metal: 'gold', wheel: 'zinc', blades: 4 } })
+  assert.deepEqual(L.normalizeElement(JSON.parse(JSON.stringify(el))), el)
+  assert.equal(L.canHaveDepth('windvane'), true)
+  // taller, only the post grows
+  assert.equal(V.windVaneShape(130, 300).s, V.windVaneShape(130, 600).s)
+
+  const s = V.vaneAtRest(), run = (x, seconds, still) => { for (let i = 0; i < seconds * 60; i++) V.vaneStep(s, { x, y: 0 }, 1 / 60, still) }
+  run(0, 5)
+  assert.deepEqual([s.yaw, s.angle, s.spin], [0, 0, 0])
+  // blowing to the right: it faces left and the pinwheel turns clockwise
+  run(300, 6)
+  assert.ok(V.vaneWidth(s.yaw) < -0.5); assert.ok(Math.abs(s.spin - 270) < 5, `${s.spin}`)
+  run(-300, 6)
+  assert.ok(V.vaneWidth(s.yaw) > 0.5); assert.ok(Math.abs(s.spin + 270) < 5, `${s.spin}`)
+  run(-5000, 6)
+  assert.ok(s.spin >= -V.VANE_SPIN_MAX && s.spin < -V.VANE_SPIN_MAX * 0.95)
+  // the calm: it stops on the side it was
+  run(0, 20)
+  assert.equal(s.spin, 0); assert.ok(V.vaneWidth(s.yaw) > 0.99)
+  run(300, 1, true)
+  assert.equal(V.vaneWidth(s.yaw), -1); assert.equal(s.spin, 0)
+  for (let a = 0; a < 7; a += 0.01) assert.ok(Math.abs(V.vaneWidth(a)) >= 0.05)
+})
+
 test('Farol (lighthouse): defaults, clamping, optical metrics, beam reach, parallax depth and layout round-trip', () => {
   const F = loadTs('lib/pigchicken/lighthouse.ts')
   const d = F.defaultLighthouse()

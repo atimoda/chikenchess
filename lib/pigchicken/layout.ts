@@ -45,6 +45,7 @@ import { COASTER_BOX, COASTER_MIN, defaultCoaster, normalizeCoaster, type Coaste
 import { FIREWORK_LAUNCHER_BOX, FIREWORK_PRESETS, normalizeFireworkConfig, normalizeFireworkLauncher, type FireworkConfig, type FireworkLauncherParams } from './fireworks'
 import { OPERA_LANDING, OPERA_SIZE, OPERA_STAGE, defaultOpera, normalizeOpera, operaPieces, operaShelves, operaTops, type OperaParams } from './opera'
 import { WINDMILL_SIZE, defaultWindmill, normalizeWindmill, type WindmillParams } from './windmill'
+import { WIND_VANE_SIZE, defaultWindVane, normalizeWindVane, type WindVaneParams } from './wind-vane'
 import { LIGHTHOUSE_SIZE, defaultLighthouse, normalizeLighthouse, type LighthouseParams } from './lighthouse'
 import { STREET_LAMP_SIZE, defaultStreetLamp, normalizeStreetLamp, type StreetLampParams } from './street-lamp'
 import { MATCH_BUTTON_BOX, MATCH_MANAGER_BOX, SOUL_NEST_BOX, TEAM_SIGN_BOX, defaultMatchRules, isMatchTeam, normalizeElementTeam, normalizeMatchAction, normalizeMatchRules, type ElementTeam, type MatchAction, type MatchRules } from './soul-match'
@@ -97,7 +98,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'opera', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc', 'matrixpill'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'windvane', 'opera', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc', 'matrixpill'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -170,6 +171,7 @@ export type ElementParams = {
   fireworks?: FireworkConfig // Fogueira da Miração: fireworks launched when the Entity is tuned
   opera?: OperaParams // Casa de ópera: seats, the street before it, its prize (lib/pigchicken/opera.ts)
   windmill?: WindmillParams // Catavento solar: leaf blades, speed and tower style (lib/pigchicken/windmill.ts)
+  windvane?: WindVaneParams // Galo dos ventos: its metal and pinwheel (lib/pigchicken/wind-vane.ts)
   lighthouse?: LighthouseParams // Farol: coastal striped tower with rotating beam intensity and speed (lib/pigchicken/lighthouse.ts)
   streetlamp?: StreetLampParams // Poste de luz: its cover and light (lib/pigchicken/street-lamp.ts)
   match?: MatchRules // Gerenciador de partida: all the rules of the Pátio's match (lib/pigchicken/soul-match.ts)
@@ -256,6 +258,8 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   building: { label: msg('Prédio'), group: 'Casas', ...BUILDING_SIZE, layer: 'scene', solid: true, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 120, minH: 120 },
   // a solar leaf-blade windmill inspired by floating sky islands (lib/pigchicken/windmill.ts)
   windmill: { label: msg('Catavento'), group: 'Cenário', ...WINDMILL_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 90, minH: 110 },
+  // a rooster weathervane with a pinwheel, moved by the Pátio's wind (lib/pigchicken/wind-vane.ts)
+  windvane: { label: msg('Galo dos ventos'), group: 'Cenário', ...WIND_VANE_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 40, minH: 64 },
   // a theatre cut open, walked through, with its concert (lib/pigchicken/opera.ts)
   opera: { label: msg('Casa de ópera'), group: 'Cenário', ...OPERA_SIZE, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: false, editable: true, minW: OPERA_SIZE.w, minH: OPERA_SIZE.h },
   // a striped coastal lighthouse with a rotating volumetric light beam (lib/pigchicken/lighthouse.ts)
@@ -394,6 +398,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'building') return { building: defaultBuilding() }
   if (kind === 'opera') return { opera: defaultOpera() }
   if (kind === 'windmill') return { windmill: defaultWindmill() }
+  if (kind === 'windvane') return { windvane: defaultWindVane() }
   if (kind === 'lighthouse') return { lighthouse: defaultLighthouse() }
   if (kind === 'streetlamp') return { streetlamp: defaultStreetLamp() }
   if (kind === 'balustrade') return { balustrade: defaultBalustrade() }
@@ -752,6 +757,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.opera = normalizeOpera(p.opera)
   } else if (kind === 'windmill') {
     params.windmill = normalizeWindmill(p.windmill)
+  } else if (kind === 'windvane') {
+    params.windvane = normalizeWindVane(p.windvane)
   } else if (kind === 'lighthouse') {
     params.lighthouse = normalizeLighthouse(p.lighthouse)
   } else if (kind === 'streetlamp') {

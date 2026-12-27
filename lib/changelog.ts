@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.41.0',
     date: '27/12/2026',
-    title: 'Violão horizontal, Baixo elétrico com campo de força e paredes que separam dentro e fora',
+    title: 'Violão horizontal, Baixo elétrico com campo de força, Galo dos ventos e paredes que separam dentro e fora',
     groups: [
       { title: 'Pátio · Violão', items: [
         'O Violão tem uma segunda escala, a Violão horizontal: as 6 cordas dão a volta no boneco, a mais grave por fora e a mais aguda perto dele. A de antes continua, agora com o nome Violão vertical. Troque com Próxima variação.',
@@ -19,6 +19,11 @@ const RECENT = [
       { title: 'Pátio · Instrumentos', items: [
         'No ar, só os instrumentos de sopro empurram o boneco para trás. Violão, violino, teclado, harpa, percussão e os demais não empurram mais.',
         'Com o pente vazio, a mira do Violão, da Balalaika e da Vuvuzela recarrega nota por nota, sem piscar o anel inteiro a cada uma.',
+      ] },
+      { title: 'Pátio · Galo dos ventos', items: [
+        'Novo elemento no Modo editor, em Cenário: o Galo dos ventos, uma placa de galo com um cata-vento embaixo. O galo vira para encarar o vento e o cata-vento gira para o lado em que ele sopra, mais rápido quanto mais forte.',
+        'Ele se mexe com o Vendaval e o Furacão de Tempo e clima; sem vento, fica parado.',
+        'No Editar dá para escolher o metal do galo, as cores e o número de pás. A altura estica só o poste, então serve no chão ou em cima de um telhado.',
       ] },
       { title: 'Pátio · Correções', items: [
         'Inimigos não aparecem mais dentro de uma casa quando estão na rua. Com você dentro, eles vão até a porta e entram um de cada vez, e saem do mesmo jeito atrás de você. Vale em todas as casas e no Domo geodésico, também online.',
