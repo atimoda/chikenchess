@@ -111,6 +111,7 @@ import { mineActivatorStore, onMineActivatorSlam, resetMineActivators, setMineAc
 import { MineActivatorOverlay } from "@/components/pigchicken/mine-activator-overlay"
 import { resetChessTables } from "@/lib/pigchicken/chess-table-store"
 import { resetGoldBirds } from "@/lib/pigchicken/gold-bird-store"
+import { resetFootball } from "@/lib/pigchicken/football-store"
 import { resetTractors } from "@/lib/pigchicken/tractor-store"
 import { resetPlayground } from "@/lib/pigchicken/playground-store"
 import { resetSoulMatch, setMatchBirthTeam, soulMatchStore } from "@/lib/pigchicken/soul-match-store"
@@ -1040,7 +1041,7 @@ export function ChickenPatio() {
   useEffect(() => { resetMineActivators() }, [patioKey])
   // the Mesas de chickenchess: no queue nor match of the last Pátio stays
   useEffect(() => { resetChessTables() }, [patioKey])
-  useEffect(() => { resetGoldBirds(); resetTractors(); resetPlayground() }, [patioKey])
+  useEffect(() => { resetGoldBirds(); resetTractors(); resetFootball(); resetPlayground() }, [patioKey])
   // the Pátio's match: nothing of the last Pátio's stays; the team of the portal they were born at (teams by portal)
   const birthTeam = portalTeam(spawn) as ElementTeam
   useEffect(() => { resetSoulMatch(); setMatchBirthTeam(birthTeam) }, [patioKey, birthTeam])

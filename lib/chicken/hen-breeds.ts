@@ -7,18 +7,18 @@ import { chiEstreia, chiValsa } from './gala-skins'
 import { asianChic, chigzhel, chiTech, chiridescense, chyGradients } from './chi-skins'
 
 // the chicken's shapes (the same as in look-art.ts; repeated here so this file does not import it back)
-const WING = 'M-34 -124 C -10 -130, 22 -128, 34 -118 C 40 -100, 32 -80, 12 -72 C -10 -66, -36 -74, -44 -92 C -48 -108, -46 -120, -34 -124 Z'
-const TORSO = 'M28 -150 C 56 -140, 66 -106, 52 -80 C 40 -58, -6 -52, -38 -62 C -62 -70, -72 -94, -64 -114 C -56 -128, -36 -126, -16 -122 C 0 -120, 12 -134, 28 -150 Z'
-const TORSO_ROOSTER = 'M30 -154 C 62 -142, 66 -104, 50 -80 C 38 -60, -6 -54, -36 -63 C -58 -71, -66 -94, -60 -112 C -54 -127, -36 -129, -16 -125 C 0 -123, 14 -138, 30 -154 Z'
-const BELLY = 'M-38 -62 C -10 -54, 34 -58, 50 -80 C 44 -66, 20 -56, -8 -56 C -22 -56, -32 -58, -38 -62 Z'
-const NECK = 'M8 -126 C 10 -150, 18 -170, 28 -182 L 54 -180 C 50 -164, 50 -140, 52 -112 C 36 -108, 18 -114, 8 -126 Z'
-const HACKLE = 'M4 -122 C 6 -150, 16 -172, 26 -185 L 56 -183 C 52 -166, 52 -140, 58 -106 C 44 -96, 14 -100, 4 -122 Z'
+export const WING = 'M-34 -124 C -10 -130, 22 -128, 34 -118 C 40 -100, 32 -80, 12 -72 C -10 -66, -36 -74, -44 -92 C -48 -108, -46 -120, -34 -124 Z'
+export const TORSO = 'M28 -150 C 56 -140, 66 -106, 52 -80 C 40 -58, -6 -52, -38 -62 C -62 -70, -72 -94, -64 -114 C -56 -128, -36 -126, -16 -122 C 0 -120, 12 -134, 28 -150 Z'
+export const TORSO_ROOSTER = 'M30 -154 C 62 -142, 66 -104, 50 -80 C 38 -60, -6 -54, -36 -63 C -58 -71, -66 -94, -60 -112 C -54 -127, -36 -129, -16 -125 C 0 -123, 14 -138, 30 -154 Z'
+export const BELLY = 'M-38 -62 C -10 -54, 34 -58, 50 -80 C 44 -66, 20 -56, -8 -56 C -22 -56, -32 -58, -38 -62 Z'
+export const NECK = 'M8 -126 C 10 -150, 18 -170, 28 -182 L 54 -180 C 50 -164, 50 -140, 52 -112 C 36 -108, 18 -114, 8 -126 Z'
+export const HACKLE = 'M4 -122 C 6 -150, 16 -172, 26 -185 L 56 -183 C 52 -166, 52 -140, 58 -106 C 44 -96, 14 -100, 4 -122 Z'
 const HEAD = (fill: string) => `<circle cx="44" cy="-188" r="19" fill="${fill}"></circle>`
 
 // round tufts of down: [x, y, r]
 const puffs = (list: number[][], fill: string) => `<g fill="${fill}">` + list.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"></circle>`).join('') + '</g>'
 // curved strokes (a wisp, a shine): each item is a path
-const strokes = (d: string[], color: string, w: number) => `<path d="${d.join(' ')}" stroke="${color}" stroke-width="${w}" stroke-linecap="round" fill="none"></path>`
+export const strokes = (d: string[], color: string, w: number) => `<path d="${d.join(' ')}" stroke="${color}" stroke-width="${w}" stroke-linecap="round" fill="none"></path>`
 // a laced feather: the black edge of a round feather tip, open at the top
 const laces = (list: number[][], r: number, color: string, w: number) => strokes(list.map(([x, y]) => `M${x - r} ${y} a ${r} ${r} 0 0 0 ${2 * r} 0`), color, w)
 // feather tips in staggered rows, kept inside an ellipse (cx, cy, rx, ry) and out of another one (where the wing covers)
@@ -31,7 +31,7 @@ function laceGrid(cx: number, cy: number, rx: number, ry: number, step: number, 
   return out
 }
 // tail feathers fanning out of one point: each an ellipse pointing at its angle (degrees, 0 = forward, -90 = up)
-const fan = (base: [number, number], angles: number[], length: number, width: number, fill: string, edge: string, w: number) => angles.map(a => {
+export const fan = (base: [number, number], angles: number[], length: number, width: number, fill: string, edge: string, w: number) => angles.map(a => {
   const r = a * Math.PI / 180, cx = base[0] + Math.cos(r) * length, cy = base[1] + Math.sin(r) * length
   return `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${width}" ry="${length}" transform="rotate(${a - 90} ${cx.toFixed(1)} ${cy.toFixed(1)})" fill="${fill}" stroke="${edge}" stroke-width="${w}"></ellipse>`
 }).join('')

@@ -11,7 +11,7 @@ import type { NetItemsMsg } from './net-items'
 // sm: the Pátio's match (lib/pigchicken/soul-match-store.ts): a follower's requests, the owner's match
 // bc: the horde buttons in a chain (lib/pigchicken/button-chain.ts): what was pressed and beaten
 // we: the tests of natural events (lib/pigchicken/weather-live.ts): a follower's asks, the owner's list
-export type NetShareMsg = { we?: unknown; bc?: unknown; items?: NetItemsMsg; dm?: [string, number][]; ct?: unknown; gb?: unknown; sm?: unknown; tr?: unknown; pg?: unknown }
+export type NetShareMsg = { we?: unknown; bc?: unknown; items?: NetItemsMsg; dm?: [string, number][]; ct?: unknown; gb?: unknown; sm?: unknown; tr?: unknown; pg?: unknown; fb?: unknown }
 
 const DUMMIES_MAX = 64
 /** the dummies' list as it arrived: [key, number] pairs with a short key and a number in range */

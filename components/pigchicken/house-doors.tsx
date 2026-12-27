@@ -34,7 +34,7 @@ export function HouseDoors({ engine, extras, elements, screens, editing }: {
   const live = useRef({ rooms, portals })
   live.current = { rooms, portals }
   useEffect(() => { setHouseEditing(editing) }, [editing])
-  useEffect(() => { setVisibleDomes(rooms.filter(room => room.dome).map(room => room.id)) }, [rooms])
+  useEffect(() => { setVisibleDomes(rooms.filter(room => room.dome || room.court).map(room => room.id), rooms.filter(room => room.court).map(room => room.id)) }, [rooms])
   useEffect(() => () => setVisibleDomes([]), [])
 
   useEffect(() => {

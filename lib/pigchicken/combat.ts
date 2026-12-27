@@ -362,7 +362,11 @@ export type Target = Gated & {
   soul?: SoulMark
   // shocked by a lightning weapon (lib/pigchicken/shock.ts): it shakes, stands still and blinks in x-ray
   shock?: Shock
+  // a thing that answers a blow in its own way (a Bola de futebol, a Quadra's scoreboard: lib/pigchicken/football.ts)
+  struck?: (hit: Struck) => void
 }
+// push: how hard the blow shoves; angle: the way it went (radians, y down)
+export type Struck = { damage: number; push: number; angle: number; x: number; y: number }
 // online (lib/pigchicken/net-share.ts): key, the layout element's id, the same in every browser; hold: s the owner's
 // life for it is not taken (a hit here has not reached it yet)
 export type DummyState = { params: DummyParams; stage: number; tipT: number; crackT: number; key?: string; hold?: number }
@@ -1806,8 +1810,14 @@ export function createCombat() {
     }
   }
   // melee: a blow (Golpe, the staffs' blows) or a Bicada, the only hits a Gongo answers to
-  function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null, melee = false, head = false, item?: ItemId | null) {
+  function hitTarget(t: Target, damage: number, pushX: number, x: number, y: number, by: SoulWeapon | null = null, melee = false, head = false, item?: ItemId | null, angle?: number) {
     if (t.deadT > 0 || damage <= 0) return
+    if (t.struck) {
+      // (with no way of its own, the blow goes from where it landed to the thing's middle)
+      const way = angle ?? (pushX ? (pushX < 0 ? Math.PI : 0) : Math.atan2(t.y - t.h / 2 - y, t.x - x))
+      t.struck({ damage, push: Math.abs(pushX), angle: way, x, y })
+      return
+    }
     // Sequencers open with Usar. Gongos still accept melee hits.
     if (t.kind === 'button') {
       if (isSequencerLabel(t.label) || !buttonFree(t) || (!melee && (meleeOnlyLabel(t.label) || t.hordeSwitch))) return
@@ -1965,7 +1975,7 @@ export function createCombat() {
   // (the floor, a wall, a platform, an object)
   function hookHitAt(x: number, y: number, owner: string, ctx: StepCtx): HookHit | null {
     for (const t of targets) {
-      if (!alive(t) || apart(t, owner) || Math.abs(x - t.x) > t.w / 2 + 6 || y < t.y - t.h - 6 || y > t.y + 6) continue
+      if (!alive(t) || t.struck || apart(t, owner) || Math.abs(x - t.x) > t.w / 2 + 6 || y < t.y - t.h - 6 || y > t.y + 6) continue
       if (t.kind === 'button' || t.mirror || (t.shield ?? 0) >= 1) return { kind: 'world' }
       return { kind: 'target', id: t.id }
     }
@@ -2240,9 +2250,9 @@ export function createCombat() {
 
   // a note lands: it fills the harmony bar instead of hurting; the enemy answers with a note of its own
   // by: the instrument that played it ('rebate': a note sent back by a blow; 'soul': sung by a soul flying free)
-  function harmonize(t: Target, amount: number, pushX: number, x: number, y: number, note: NoteInfo, stun: number, by: ItemId | 'rebate' | 'soul' | null = null) {
+  function harmonize(t: Target, amount: number, pushX: number, x: number, y: number, note: NoteInfo, stun: number, by: ItemId | 'rebate' | 'soul' | null = null, angle?: number) {
     if (t.deadT > 0 || t.state === 'converted' || amount <= 0) return
-    if (t.kind === 'button') { hitTarget(t, 1, 0, x, y); return }
+    if (t.kind === 'button') { hitTarget(t, t.struck ? amount : 1, t.struck ? pushX : 0, x, y, null, false, false, null, angle); return }
     if (t.kind === 'undead' && (t.data as UndeadState).bird) return
     if (offKey(t, note.midi, x, y)) return
     if (t.mirror && reportHit && t.net !== undefined) {
@@ -3408,7 +3418,7 @@ export function createCombat() {
       const cx = Math.max(t.x - t.w / 2, Math.min(x, t.x + t.w / 2)), cy = Math.max(t.y - t.h, Math.min(y, t.y))
       const dist = Math.hypot(cx - x, cy - y)
       if (dist > r) return
-      hitTarget(t, damage * (1 - dist / r), 0, cx, cy, 'blast')
+      hitTarget(t, damage * (1 - dist / r), 0, cx, cy, 'blast', false, false, null, Math.atan2(t.y - t.h / 2 - y, t.x - x))
     })
   }
 
@@ -3691,11 +3701,11 @@ export function createCombat() {
             break
           }
           if (b.note) {
-            harmonize(t, bulletForce(b.item), Math.sign(b.vx) * 40, x, y, b.note, items[b.item].stun, b.item)
+            harmonize(t, bulletForce(b.item), Math.sign(b.vx) * 40, x, y, b.note, items[b.item].stun, b.item, Math.atan2(b.vy, b.vx))
             hitStop(b.item, false)
             if (t.kind === 'alien' || t.kind === 'zombie') grooveGain(b.by, 'play')
           }
-          else hitTarget(t, b.damage, Math.sign(b.vx) * 40, x, y, weaponClass(b.item), false, headOfTarget(t, x, y, b.vx, b.vy), b.item)
+          else hitTarget(t, b.damage, Math.sign(b.vx) * 40, x, y, weaponClass(b.item), false, headOfTarget(t, x, y, b.vx, b.vy), b.item, Math.atan2(b.vy, b.vx))
           b.hits.add(t.id)
           if (b.hits.size > b.pierce) return true
           break
@@ -4294,7 +4304,7 @@ export function createCombat() {
         const at = lineTo(targetBox(t))
         if (at === null) return
         const x = origin.x + Math.cos(sw.angle) * at, y = origin.y + Math.sin(sw.angle) * at
-        hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(at, x, y)), Math.sign(Math.cos(sw.angle) || 1) * sw.push, x, y, 'impact', true, headOfTarget(t, x, y, Math.cos(sw.angle), Math.sin(sw.angle)), (sw.item as Owned | null)?.item)
+        hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(at, x, y)), Math.sign(Math.cos(sw.angle) || 1) * sw.push, x, y, 'impact', true, headOfTarget(t, x, y, Math.cos(sw.angle), Math.sin(sw.angle)), (sw.item as Owned | null)?.item, sw.angle)
         blow.impacts.push({ x: x - origin.x, y: y - origin.y, t: blow.t })
         blow.struck?.add(t)
         hits++
@@ -4308,7 +4318,7 @@ export function createCombat() {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
       if (Math.abs(diff) > sw.arc / 2 && dist > 10) return
       const hx = cx - Math.sign(dx) * t.w / 2
-      hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(dist, hx, cy)), Math.sign(dx || 1) * sw.push, hx, cy, 'impact', true, false, (sw.item as Owned | null)?.item)
+      hitTarget(t, sw.damage * (t.kind === 'button' ? 1 : tipOf(dist, hx, cy)), Math.sign(dx || 1) * sw.push, hx, cy, 'impact', true, false, (sw.item as Owned | null)?.item, sw.angle)
       blow.impacts.push({ x: hx - origin.x, y: cy - origin.y, ...(seg ? { t: blow.t } : {}) })
       blow.struck?.add(t)
       hits++
@@ -5334,6 +5344,9 @@ export function createCombat() {
     setCatchables(list: Catchable[]) { catchables = list },
     /** a little cloud where something left (another browser's chick that is no longer there) */
     puff(x: number, y: number) { cloud(x, y) },
+    /** what the Pátio's own things say and sound like (the Quadra's goals, the ball) */
+    say(x: number, y: number, text: string, color: string, n = 0) { addText(x, y, text, color); if (n) burst(x, y, n, color, 260, 4) },
+    hear(kind: WeaponSound) { sound(kind, null) },
     setPerchWorld(w: PerchWorld | null) { perchWorld = w },
     setSoulAir(air: SoulAir | null) { soulAir = air },
     // Local players: each one has their own items, aim, cooldowns and swing (a loadout); the world (targets,
@@ -6447,7 +6460,7 @@ export function createCombat() {
               targets.forEach(t => {
                 if (hit.has(t.id) || apart(t) || t.deadT > 0 || x < t.x - t.w / 2 || x > t.x + t.w / 2 || y < t.y - t.h || y > t.y) return
                 hit.add(t.id)
-                hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact', true, headOfTarget(t, at.x, at.y, Math.cos(peck!.angle), Math.sin(peck!.angle)), 'peck')
+                hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact', true, headOfTarget(t, at.x, at.y, Math.cos(peck!.angle), Math.sin(peck!.angle)), 'peck', peck!.angle)
               })
               // Dano entre jogadores: the beak hurts the other players here too
               const pal = pvp ? playerAt(x, y, 0, active) : undefined
@@ -6722,7 +6735,7 @@ export function createCombat() {
         if (!t.hit) for (const g of targets) {
           if (g.deadT > 0 || g.room !== t.room?.id) continue
           if (Math.abs(t.x - g.x) < g.w / 2 + 10 && t.y > g.y - g.h && t.y < g.y) {
-            if (!t.remote) { hitTarget(g, t.damage, Math.sign(t.vx) * 220, t.x, t.y, 'impact', false, headOfTarget(g, t.x, t.y, t.vx, t.vy), t.owned.item); zap({ x: t.x, y: t.y }, [g], items[t.owned.item], false, t.owned) }
+            if (!t.remote) { hitTarget(g, t.damage, Math.sign(t.vx) * 220, t.x, t.y, 'impact', false, headOfTarget(g, t.x, t.y, t.vx, t.vy), t.owned.item, Math.atan2(t.vy, t.vx)); zap({ x: t.x, y: t.y }, [g], items[t.owned.item], false, t.owned) }
             t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200)
           }
         }
@@ -6755,7 +6768,7 @@ export function createCombat() {
           if (!f.remote) for (const g of targets) {
             if (g.deadT > 0 || apart(g, f.owner) || f.hits.has(g.id) || Math.abs(f.x - g.x) > g.w / 2 + 16 || f.y < g.y - g.h - 12 || f.y > g.y + 12) continue
             f.hits.add(g.id)
-            hitTarget(g, f.damage, Math.sign(f.vx || 1) * f.push, f.x, f.y, 'impact', false, headOfTarget(g, f.x, f.y, f.vx, f.vy), f.owned.item)
+            hitTarget(g, f.damage, Math.sign(f.vx || 1) * f.push, f.x, f.y, 'impact', false, headOfTarget(g, f.x, f.y, f.vx, f.vy), f.owned.item, Math.atan2(f.vy, f.vx))
             if (g.kind !== 'button') zap({ x: f.x, y: f.y }, [g], fd, false, f.owned)
           }
           // Dano entre jogadores: the other players here it crosses (another browser's, with its item's numbers)

@@ -33,6 +33,8 @@ A Vila, o criador de casas do Modo editor, os pisos das fachadas e a entrada nas
 
 ## Interior das casas
 
+A Quadra de futebol usa a mesma porta, mas é vista por dentro e por fora: [football.md](football.md).
+
 Entrar nas casas do Pátio pela porta (16/11, v2.12.0). Vale para toda casa do Modo editor e da Vila dos Telhados, em todos os Pátios, com players locais e no online. As medidas vêm da própria fachada (`lib/pigchicken/houses.ts`).
 
 Código: `lib/pigchicken/house-rooms.ts` (regras puras), `lib/pigchicken/house-rooms-store.ts` (quem está onde), `components/pigchicken/house-doors.tsx`, `components/pigchicken/house-dusk.tsx` (o escurecimento do cenário de fora) (laço por quadro), `components/pigchicken/house-art.tsx` (interior e porta acesa), `components/pigchicken/patio-layout.tsx` (pisos do cômodo). Testes em `tests/pigchicken-house-rooms.cases.cjs`.
