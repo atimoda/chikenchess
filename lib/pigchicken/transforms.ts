@@ -41,7 +41,7 @@ const DRUMS: Opt[] = [
   { value: 'kick', label: msg('Bumbo') }, { value: 'hat', label: msg('Chimbal') }, { value: 'jingle', label: msg('Platinela') }, { value: 'shaker', label: msg('Chocalho') },
 ]
 const VOICES: Opt[] = [
-  { value: 'flute', label: msg('Flauta') }, { value: 'sax', label: msg('Sax') }, { value: 'trumpet', label: msg('Trompete') }, { value: 'guitar', label: msg('Violão') },
+  { value: 'flute', label: msg('Flauta') }, { value: 'sax', label: msg('Sax') }, { value: 'trumpet', label: msg('Trompete') }, { value: 'guitar', label: msg('Violão') }, { value: 'ebass', label: msg('Baixo elétrico') },
   { value: 'violin', label: msg('Violino') }, { value: 'keys', label: msg('Teclado') }, { value: 'harp', label: msg('Harpa de Lira') }, { value: 'bells', label: msg('Sinos') },
   { value: 'guzheng', label: msg('Guzheng') }, { value: 'bass', label: msg('Baixo') }, { value: 'chip', label: msg('Chip') },
 ]

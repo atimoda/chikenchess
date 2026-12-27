@@ -33,7 +33,7 @@ import { AIR_VOICES } from "@/lib/pigchicken/wind-air"
 import { INSTRUMENT_SCALES, INSTRUMENT_SCALE_IDS, type InstrumentScaleId } from "@/lib/pigchicken/instrument-scales"
 import { STANCES } from "@/lib/pigchicken/stance-dynamics"
 import { INTERVAL_KEYS, INTERVALS, intervalName, intervalNotes, isIntervalKey, type IntervalKey } from "@/lib/pigchicken/chord-intervals"
-import { GUITAR_TUNINGS, PICKS, pickName, tuningName } from "@/lib/pigchicken/guitar"
+import { BASS_STRINGS, BASS_TUNINGS, GUITAR_TUNINGS, PICKS, pickName, tuningName } from "@/lib/pigchicken/guitar"
 import { CHORD_TYPES } from "@/lib/pigchicken/guitar-ring"
 
 const FIRE_MODES: { value: FireMode; label: string }[] = [
@@ -93,7 +93,9 @@ const BARE_BLOWS: ItemId[] = ["chainBlow", "tailBlow", "punchBlow"]
 // what the Filhote's piu note has of a projectile
 const PIU_KEYS: (keyof ItemDef)[] = ["speed", "drop", "damage", "range", "size", "headStop", "hitStop"]
 // the scales whose drawing can make the zone's notes stand out (Notas da escala ressaltadas)
-const MARKED_SCALES: InstrumentScaleId[] = ["guitar", "guitarRing", "harpejji", "star", "strings"]
+const MARKED_SCALES: InstrumentScaleId[] = ["guitar", "guitarRing", "bass", "bassRing", "harpejji", "star", "strings"]
+// the scales on a neck with an Afinação, and the ones of a bass's (fewer strings: the tunings that differ on them)
+const NECK_SCALES: InstrumentScaleId[] = ["guitar", "guitarRing", "bass", "bassRing"], BASS_SCALES: InstrumentScaleId[] = ["bass", "bassRing"]
 const CLASS_LABEL: Record<PointClass, string> = { chi: "Chi", pig: "Pig", fox: "Ken", hum: "Hum" }
 const STAFF_POINTS: (keyof ItemDef)[] = ["gripX", "gripY", "grip2X", "grip2Y", "staffX", "staffY", "staffAngle", "windX", "windY", "windAngle"]
 // the arc a combo blow of this kind starts with: another blow of the same kind, the code's, or 150°
@@ -140,6 +142,7 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
   // re-render when the open Pátio's values or who may save into it change
   useTuningVersion()
   const it = items[sel], base = DEFAULT_ITEMS[sel]
+  const bassNeck = it.scales.every(s => BASS_SCALES.includes(s) || !NECK_SCALES.includes(s)) && it.scales.some(s => BASS_SCALES.includes(s))
   const hasStrong = (isStaff(it) || BARE_BLOWS.includes(sel)) && !it.returnThrow && !it.grapple && !it.deck
   const pit = classItem(it, pcls), pbase = classItem(base, pcls)
   // the Gaiolas are one entry of the dropdown: the six models at once (sel is then any of them)
@@ -271,7 +274,7 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
                       </label>
                     ) : null}
                   </div>
-                  {it.scales.includes("guitarRing") && (
+                  {(it.scales.includes("guitarRing") || it.scales.includes("bassRing")) && (
                     <label className="flex items-center justify-between gap-3" title={t("Escala Violão horizontal: o acorde que sai com a nota da mira como base, uma nota por semínima ou todas juntas correndo. Pode mudar por estado em Dinâmica pelo estado")}>
                       <Named label={t("Acorde")} changed={it.chordType !== base.chordType} onReset={() => update(d => { d.chordType = base.chordType })} />
                       <StepSelect value={it.chordType} onChange={e => { const v = Number(e.target.value); update(d => { d.chordType = v }) }} className="h-8 w-56 rounded-md border border-white/15 bg-[#0b110e] px-2">
@@ -279,11 +282,12 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
                       </StepSelect>
                     </label>
                   )}
-                  {(it.scales.includes("guitar") || it.scales.includes("guitarRing")) && (
+                  {it.scales.some(s => NECK_SCALES.includes(s)) && (
                     <label className="flex items-center justify-between gap-3" title={t("Escala Violão: a distância entre as notas de uma corda e as da seguinte, contada em graus da escala da zona, como nas cordas de um violão nesta afinação. Pode mudar por estado em Dinâmica pelo estado")}>
                       <Named label={t("Afinação")} changed={it.tuning !== base.tuning} onReset={() => update(d => { d.tuning = base.tuning })} />
                       <StepSelect value={it.tuning} onChange={e => { const v = Number(e.target.value); update(d => { d.tuning = v }) }} className="h-8 w-56 rounded-md border border-white/15 bg-[#0b110e] px-2">
-                        {GUITAR_TUNINGS.map((g, i) => <option key={g.id} value={i}>{tuningName(i, t)}</option>)}
+                        {GUITAR_TUNINGS.map((g, i) => bassNeck && i !== it.tuning && !BASS_TUNINGS.includes(i) ? null
+                          : <option key={g.id} value={i}>{tuningName(i, t, bassNeck ? BASS_STRINGS : undefined)}</option>)}
                       </StepSelect>
                     </label>
                   )}
@@ -465,7 +469,7 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
                 </label>
               )}
               <div className="grid gap-field">
-              {[...(g === "Efeito" ? [DOSES] : []), ...ITEM_PARAM_META.filter(m => m.group === g && m.key !== "heavyArc" && m.key !== "beatBonus" && !((it.instrument || sel === "piu") && (m.key === "damage" || m.key === "explodeDamage")) && (g !== "Luneta" || it.scope) && (g !== "Pontos" || STAFF_POINTS.includes(m.key) === isStaff(it)) && (m.key !== "drawLen" || (it.archery && it.fireMode === "charge")) && !(sel === "peck" && (m.key === "drawnMinArc" || m.key === "durability" || m.key.startsWith("trail"))) && !(["drawnFlickMin", "drawnFlickMax", "drawnWeight", "drawnFat"].includes(m.key) && (sel === "peck" || (it.drawnMode !== "flick" && !(hasStrong && it.heavyDrawnMode === "flick")))) && !(BARE_BLOWS.includes(sel) && m.key === "durability") && !(sel === "piu" && !PIU_KEYS.includes(m.key)) && !(sel !== "peck" && m.key === "meleeArc") && !(m.key === "hangNotes2" && it.hangRows < 2) && !(m.key === "registerJump" && it.registerBands < 2) && !(m.key === "registerJump2" && it.registerBands < 3) && !((m.key === "slideMax" || m.key === "breath") && !it.sustain) && !(m.key === "airVol" && !(it.instrument && AIR_VOICES.has(it.voice))) && !(m.key === "softTime" && !(it.softStart && (it.sustain || it.arp === "slide"))) && !(m.key === "beamTime" && it.arp !== "slide") && !(m.key === "slideMax" && it.scales.length === 1 && it.scales[0] === "slide") && !(m.key === "valve2" && !(it.valve1 > 0)) && m.key !== "chromatic" && m.key !== "tuning" && m.key !== "chordType" && m.key !== "pick" && !isIntervalKey(m.key) && !(m.key === "toot" && !it.scales.includes("didge")) && !(m.key === "aimAssist" && it.scales.every(sc => sc === "drums")) && !(it.returnThrow && HEAVY_SHOCK.includes(m.key)) && !(it.deck && DECK_UNUSED.includes(m.key))).map(m => it.deck && m.key === "returnRange" ? { ...m, hint: msg("Até onde uma carta vai; com a mira mais longe do que isto, ela para aqui") } : it.deck && m.key === "returnCount" ? { ...m, label: msg("Cartas fora ao mesmo tempo"), hint: msg("Quantas cartas do baralho podem estar no cenário de uma vez (o baralho tem 14)") } : BARE_BLOWS.includes(sel) && (m.key === "meleeRange" || m.key === "heavyRange") ? { ...m, label: sel === "chainBlow" ? msg("Alcance da corrente") : msg("Alcance do rabo") } : sel === "peck" ? { ...m, label: m.key === "meleeRange" ? msg("Alcance da bicada") : m.key === "meleeTime" ? msg("Duração da bicada") : m.label, hint: m.key === "meleeTime" ? msg("Avanço rápido e retorno do pescoço") : m.hint } : m)].map(m => {
+              {[...(g === "Efeito" ? [DOSES] : []), ...ITEM_PARAM_META.filter(m => m.group === g && m.key !== "heavyArc" && m.key !== "beatBonus" && !(!it.instrument && (m.key === "fieldSize" || m.key === "fieldPush")) && !((it.instrument || sel === "piu") && (m.key === "damage" || m.key === "explodeDamage")) && (g !== "Luneta" || it.scope) && (g !== "Pontos" || STAFF_POINTS.includes(m.key) === isStaff(it)) && (m.key !== "drawLen" || (it.archery && it.fireMode === "charge")) && !(sel === "peck" && (m.key === "drawnMinArc" || m.key === "durability" || m.key.startsWith("trail"))) && !(["drawnFlickMin", "drawnFlickMax", "drawnWeight", "drawnFat"].includes(m.key) && (sel === "peck" || (it.drawnMode !== "flick" && !(hasStrong && it.heavyDrawnMode === "flick")))) && !(BARE_BLOWS.includes(sel) && m.key === "durability") && !(sel === "piu" && !PIU_KEYS.includes(m.key)) && !(sel !== "peck" && m.key === "meleeArc") && !(m.key === "hangNotes2" && it.hangRows < 2) && !(m.key === "registerJump" && it.registerBands < 2) && !(m.key === "registerJump2" && it.registerBands < 3) && !((m.key === "slideMax" || m.key === "breath") && !it.sustain) && !(m.key === "airVol" && !(it.instrument && AIR_VOICES.has(it.voice))) && !(m.key === "softTime" && !(it.softStart && (it.sustain || it.arp === "slide"))) && !(m.key === "beamTime" && it.arp !== "slide") && !(m.key === "slideMax" && it.scales.length === 1 && it.scales[0] === "slide") && !(m.key === "valve2" && !(it.valve1 > 0)) && m.key !== "chromatic" && m.key !== "tuning" && m.key !== "chordType" && m.key !== "pick" && !isIntervalKey(m.key) && !(m.key === "toot" && !it.scales.includes("didge")) && !(m.key === "aimAssist" && it.scales.every(sc => sc === "drums")) && !(it.returnThrow && HEAVY_SHOCK.includes(m.key)) && !(it.deck && DECK_UNUSED.includes(m.key))).map(m => it.deck && m.key === "returnRange" ? { ...m, hint: msg("Até onde uma carta vai; com a mira mais longe do que isto, ela para aqui") } : it.deck && m.key === "returnCount" ? { ...m, label: msg("Cartas fora ao mesmo tempo"), hint: msg("Quantas cartas do baralho podem estar no cenário de uma vez (o baralho tem 14)") } : BARE_BLOWS.includes(sel) && (m.key === "meleeRange" || m.key === "heavyRange") ? { ...m, label: sel === "chainBlow" ? msg("Alcance da corrente") : msg("Alcance do rabo") } : sel === "peck" ? { ...m, label: m.key === "meleeRange" ? msg("Alcance da bicada") : m.key === "meleeTime" ? msg("Duração da bicada") : m.label, hint: m.key === "meleeTime" ? msg("Avanço rápido e retorno do pescoço") : m.hint } : m)].map(m => {
                 const pts = g === "Pontos", src = pts ? pit : it, ref = pts ? pbase : base, up = pts ? updatePoints : update
                 const v = src[m.key] as number, changed = v !== ref[m.key]
                 const label = m === DOSES ? m.label : it.beam && m.key === "mag" ? msg("Arco (segundos)") : it.meleeOnly && m.key === "mag" ? msg("Golpes seguidos") : m.label

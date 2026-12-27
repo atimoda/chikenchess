@@ -12,6 +12,8 @@
 import { msg } from '../i18n'
 
 export const GUITAR_STRINGS = 6
+// a bass's strings (the scales Baixo vertical and Baixo horizontal)
+export const BASS_STRINGS = 4, BASS_STRINGS_MAX = 6
 export const GUITAR_STRINGS_MIN = 4, GUITAR_STRINGS_MAX = 8
 export const GUITAR_FRETS_MIN = 4, GUITAR_FRETS_MAX = 19
 // six strings of twelve frets: the open string and eleven frets (an octave with the next string's)
@@ -42,7 +44,7 @@ export const tuningAt = (i: number | undefined): GuitarTuning => GUITAR_TUNINGS[
 /** A tuning's number by its id (-1: none). */
 export const tuningIndex = (id: string) => GUITAR_TUNINGS.findIndex(t => t.id === id)
 /** "Padrão (E A D G B E)": how the panels name a tuning (`label` already translated). */
-export const tuningName = (i: number, label: (text: string) => string = s => s) => { const t = tuningAt(i); return `${label(t.label)} (${t.notes})` }
+export const tuningName = (i: number, label: (text: string) => string = s => s, strings = GUITAR_STRINGS) => { const t = tuningAt(i); return `${label(t.label)} (${t.notes.split(' ').slice(0, strings).join(' ')})` }
 
 const pc = (m: number) => ((m % 12) + 12) % 12
 const int = (v: number, lo: number, hi: number, d: number) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d)
@@ -61,6 +63,18 @@ export function openStrings(tuning: GuitarTuning, n = GUITAR_STRINGS): number[] 
   if (k > open.length) open.push(open[open.length - 1] + 5)
   return open
 }
+/**
+ * A bass's open strings in a tuning, low to high: the tuning's lowest four (an octave down by the item's Registro), a
+ * 5th string a fourth under them (the five-string's low B) and a 6th a fourth over (its high C).
+ */
+export function bassStrings(tuning: GuitarTuning, n = BASS_STRINGS): number[] {
+  const open = tuning.open.slice(0, BASS_STRINGS)
+  if (n > 4) open.unshift(open[0] - 5)
+  if (n > 5) open.push(open[open.length - 1] + 5)
+  return open
+}
+/** The tunings that differ on a bass's four strings (their numbers): Double drop D there is Drop D again. */
+export const BASS_TUNINGS: readonly number[] = GUITAR_TUNINGS.map((_, i) => i).filter(i => GUITAR_TUNINGS.findIndex(t => String(bassStrings(t)) === String(bassStrings(GUITAR_TUNINGS[i]))) === i)
 // the standard tuning's low E (MIDI), the ruler's 0
 const LOW_E = 40
 /** The real note of the ruler's 0 (the standard tuning's low E) for an item's register (`centre`: around C3 for
@@ -94,7 +108,7 @@ export function degreeNote(tonic: number, steps: readonly number[], k: number): 
 }
 
 /** Each open string, low to high, in degrees of the scale over the tuning's tonic. */
-export const stringDegrees = (tuning: GuitarTuning, steps: readonly number[], strings = GUITAR_STRINGS): number[] => openStrings(tuning, strings).map(o => intervalDegrees(o - tuning.tonic, steps))
+export const stringDegrees = (tuning: GuitarTuning, steps: readonly number[], strings = GUITAR_STRINGS, open = openStrings(tuning, strings)): number[] => open.map(o => intervalDegrees(o - tuning.tonic, steps))
 
 /**
  * The tonic the strings are counted from: the zone's (`root`) placed so the lowest open string sits in the octave

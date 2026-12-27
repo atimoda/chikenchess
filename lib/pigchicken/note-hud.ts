@@ -15,6 +15,7 @@ const STYLES: Partial<Record<ItemId, { style: NoteStyle; color: string }>> = {
   sax: { style: 'bars', color: NOTE_CYAN },
   trumpet: { style: 'trios', color: NOTE_CYAN },
   guitar: { style: 'rosette', color: NOTE_CYAN },
+  ebass: { style: 'bars', color: NOTE_CYAN },
   violin: { style: 'strokes', color: NOTE_CYAN },
   keys: { style: 'keys', color: NOTE_CYAN },
   tambourine: { style: 'jingles', color: NOTE_CYAN },

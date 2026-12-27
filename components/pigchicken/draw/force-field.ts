@@ -1,0 +1,47 @@
+// The Campo de força round a bass's note (lib/pigchicken/bass-field.ts), as wide as it really reaches: a thin ring in the
+// note's colour and the waves that leave it ahead, like the air in front of a subwoofer. The shapes are worked out once
+// (fieldArcs) and painted in WebGL, or by the canvas where there is none (Desenho: Clássico), with the same look.
+import type { Combat } from "@/lib/pigchicken/combat"
+import { rgb, type GlStage } from "./gl/batch"
+import type { Place } from "./gl/layer"
+import type { Ctx } from "./shared"
+
+type Bullet = Combat["bullets"][number]
+type Arc = { r: number; from: number; to: number; width: number; alpha: number }
+
+const WAVES = 3, SPREAD = 0.95, RATE = 2.2, DISC = 0.1
+/** How far from its middle the field of a note reaches; 0: it carries none. */
+export const fieldReach = (b: Bullet) => b.field ? b.size + b.field.r : 0
+const heading = (b: Bullet) => Math.atan2(b.vy, b.vx)
+
+/** The ring and its waves at a moment (s): each wave leaves the note and fades as it gets to the edge. */
+function fieldArcs(b: Bullet, t: number): Arc[] {
+  const to = fieldReach(b), a = heading(b)
+  const arcs: Arc[] = [{ r: to, from: a - Math.PI, to: a + Math.PI, width: 1.5, alpha: 0.35 }]
+  for (let i = 0; i < WAVES; i++) {
+    const p = (t * RATE + i / WAVES) % 1
+    arcs.push({ r: b.size + (to - b.size) * p, from: a - SPREAD, to: a + SPREAD, width: 3, alpha: 0.75 * (1 - p) * Math.min(1, p * 5) })
+  }
+  return arcs
+}
+
+/** In WebGL, x: the note's place on the view. */
+export function glForceField(gl: GlStage, b: Bullet, x: number, at: Place, t: number) {
+  const c = rgb(b.note!.color), z = at.z, cx = at.x + x * z, cy = at.y + b.y * z, R = fieldReach(b) * z
+  gl.ellipse(cx, cy, R, R, c, DISC)
+  for (const arc of fieldArcs(b, t)) gl.arc(cx, cy, arc.r * z, arc.from, arc.to, arc.width * z, c, arc.alpha)
+}
+
+/** By the canvas. */
+export function drawForceField(ctx: Ctx, b: Bullet, x: number, t: number) {
+  ctx.save()
+  const alpha = ctx.globalAlpha
+  ctx.fillStyle = ctx.strokeStyle = b.note!.color; ctx.lineCap = "round"
+  ctx.globalAlpha = alpha * DISC
+  ctx.beginPath(); ctx.arc(x, b.y, fieldReach(b), 0, Math.PI * 2); ctx.fill()
+  for (const arc of fieldArcs(b, t)) {
+    ctx.globalAlpha = alpha * arc.alpha; ctx.lineWidth = arc.width
+    ctx.beginPath(); ctx.arc(x, b.y, arc.r, arc.from, arc.to); ctx.stroke()
+  }
+  ctx.restore()
+}
