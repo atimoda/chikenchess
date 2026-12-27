@@ -12,7 +12,8 @@ type Arc = { r: number; from: number; to: number; width: number; alpha: number }
 const WAVES = 3, SPREAD = 0.95, RATE = 2.2, DISC = 0.1
 /** How far from its middle the field of a note reaches; 0: it carries none. */
 export const fieldReach = (b: Bullet) => b.field ? b.size + b.field.r : 0
-const heading = (b: Bullet) => Math.atan2(b.vy, b.vx)
+// (the waves go the way it pushes: a pop's, up)
+const heading = (b: Bullet) => b.field?.up ? -Math.PI / 2 : Math.atan2(b.vy, b.vx)
 
 /** The ring and its waves at a moment (s): each wave leaves the note and fades as it gets to the edge. */
 function fieldArcs(b: Bullet, t: number): Arc[] {

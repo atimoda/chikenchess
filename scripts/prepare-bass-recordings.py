@@ -4,7 +4,7 @@ Run: python3 scripts/prepare-bass-recordings.py        (requires ffmpeg and nump
      node scripts/encode-samples.mjs public/samples/chicken-ebass-v1
 Sources: FreePats' Finger Bass YR (Andrea Biasior's Yamaha RBX, https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html),
 every semitone it has, E1 to D♯2; and Karoryfer's Big Little Bass (a Washburn hollowbody, f, first take), every semitone
-from C3 to G3, which the first one does not reach. The game plays the nearest recording, so the notes between the two
+from C3 to F♯4, which the first one does not reach. The game plays the nearest recording, so the notes between the two
 are at most a third away from one. Karoryfer's names are an octave above the sounding note.
 Each note: mono at 32 kHz, cut a few milliseconds before the attack, levelled by the loudness of its first 300 ms, kept
 while it rings (until it has fallen 54 dB, at most MAX_RING seconds), with a short fade. `cents` and `onset` as in
@@ -69,9 +69,9 @@ def prepare(midi):
 
 if __name__ == "__main__":
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        notes = list(pool.map(prepare, [*range(28, 40), *range(48, 56)]))
+        notes = list(pool.map(prepare, [*range(28, 40), *range(48, 67)]))
     (ROOT / "public/samples" / BANK / "manifest.json").write_text(json.dumps({
-        "source": "Finger Bass YR, FreePats (E1 to D♯2); Big Little Bass, Karoryfer (C3 to G3)", "repositories": [YR, BIG],
+        "source": "Finger Bass YR, FreePats (E1 to D♯2); Big Little Bass, Karoryfer (C3 to F♯4)", "repositories": [YR, BIG],
         "license": "CC0-1.0", "notes": notes}, indent=2, ensure_ascii=False) + "\n")
     for n in notes:
         print("  {{ midi: {}, cents: {}, onset: {} }}, // {} s, level {}".format(n["midi"], n["cents"], n["onset"], n["seconds"], n["level"]))

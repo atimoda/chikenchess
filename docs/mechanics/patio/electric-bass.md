@@ -15,6 +15,16 @@ Vale em todos os Pátios e modos, para todos os players locais e no online.
 - **Som:** baixo tocado com os dedos, gravado (banco `chicken-ebass-v1`); até carregar, a voz sintetizada.
 - Notas grandes e lentas: tamanho 14, 720 px/s.
 
+### Slap e pop
+
+- **Gatilho:** Slap e pop (`ItemDef.slapPop`, 0 ou 1), só com o som Baixo elétrico. No código, ligado agachado (parado, andando e correndo); muda em Itens → Música e em Dinâmica pelo estado. Ficha salva antes dele recebe os três estados.
+- **Slap:** as cordas graves (todas menos as duas mais agudas), batidas com o polegar. Alcance 0,5 vez o do item; campo 1,6 vez maior e empurrão 1,5 vez mais forte (inimigos, mais 1,2).
+- **Pop:** as duas cordas mais agudas, puxadas. Uma nota sozinha soa uma oitava acima da casa. Alcance 0,7 vez; campo 0,8 vez, que joga para cima, um pouco inclinado para a frente. Inimigos levam o dobro do empurrão que levariam (caem com a gravidade das explosões).
+- **Acorde** (Baixo horizontal ou notas simultâneas): a nota mais grave é slap e as outras, pop, sem subir oitava; com a mira nas duas cordas agudas, todas são pop.
+- Fora das escalas de braço não há corda: uma nota sozinha é sempre slap.
+- **Som:** as mesmas gravações, mais brilhantes e com queda rápida, e um estalo sintetizado no ataque (`SNAPS` em `guitar-play.ts`). Não há gravação de slap com licença livre.
+- **Online:** a voz da nota (`ebassSlap`, `ebassPop`) diz o golpe, então o campo é o mesmo nos outros navegadores. Números em `STRIKES` de `bass-field.ts`.
+
 ### Campo de força
 
 Cada nota do baixo empurra o que passa perto dela na direção em que ela voa.
@@ -33,4 +43,4 @@ Cada nota do baixo empurra o que passa perto dela na direção em que ela voa.
 
 ### Desenho
 
-Um disco leve e um anel na cor da nota, do tamanho real do campo, com três ondas saindo para a frente. Em WebGL (`glForceField`, com o `arc` de `gl/batch.ts`); no modo Clássico, e à frente das cúpulas, o mesmo desenho em 2D (`drawForceField`).
+Um disco leve e um anel na cor da nota, do tamanho real do campo, com três ondas saindo para a frente (no pop, para cima). Em WebGL (`glForceField`, com o `arc` de `gl/batch.ts`); no modo Clássico, e à frente das cúpulas, o mesmo desenho em 2D (`drawForceField`).

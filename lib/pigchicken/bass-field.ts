@@ -7,7 +7,17 @@
 import { msg } from '../i18n'
 
 /** `r`: how far past the note's edge it reaches (px); `push`: the speed it gives something in its middle (px/s). */
-export type ForceField = { r: number; push: number; done: Set<object> }
+export type ForceField = { r: number; push: number; done: Set<object>; up?: boolean; body?: number }
+/**
+ * Slap e pop (the item's `slapPop`): the note's voice says how it was struck, here and in the other browsers. The slap
+ * (the thumb on the low strings): a wide, strong field on a note that does not go far. The pop (a high string pulled): a
+ * narrow one that throws up what it passes. `body`: how much more of it an enemy takes; `range`: of the item's.
+ */
+export type Strike = { range: number; field: number; push: number; body: number; up: boolean }
+export const STRIKES: Record<string, Strike | undefined> = {
+  ebassSlap: { range: 0.5, field: 1.6, push: 1.5, body: 1.2, up: false },
+  ebassPop: { range: 0.7, field: 0.8, push: 1, body: 2, up: true },
+}
 /** What a field pushes (O campo empurra, the item's `fieldOn`: a number of this list). */
 export const FIELD_TARGETS: readonly { label: string; notes: boolean; foes: boolean }[] = [
   { label: msg('Notas e inimigos'), notes: true, foes: true }, { label: msg('Só notas'), notes: true, foes: false }, { label: msg('Só inimigos'), notes: false, foes: true },
@@ -20,10 +30,10 @@ const FIELD_NOTE = 43
 export const fieldScale = (midi: number) => Math.max(0.7, Math.min(1.4, 1 + ((FIELD_NOTE - midi) / 12) * 0.2))
 
 /** The field a note of an item carries, or null when the item gives none. */
-export function forceFieldOf(d: { fieldSize: number; fieldPush: number }, midi: number): ForceField | null {
+export function forceFieldOf(d: { fieldSize: number; fieldPush: number }, midi: number, voice?: string): ForceField | null {
   if (!(d.fieldSize > 0 && d.fieldPush > 0)) return null
-  const k = fieldScale(midi)
-  return { r: d.fieldSize * k, push: d.fieldPush * k, done: new Set() }
+  const k = fieldScale(midi), s = voice ? STRIKES[voice] : undefined
+  return { r: d.fieldSize * k * (s?.field ?? 1), push: d.fieldPush * k * (s?.push ?? 1), done: new Set(), ...(s ? { up: s.up, body: s.body } : {}) }
 }
 
 /**
@@ -40,9 +50,12 @@ export function fieldMeets(b: Moving, o: Moving, field: Pick<ForceField, 'r'>): 
   return { force: Math.max(0, Math.min(1, 1 - (miss - both) / field.r)), direct: miss <= both }
 }
 
-/** The push a field gives, along the way its note goes. */
-export function fieldPush(b: { vx: number; vy: number }, field: Pick<ForceField, 'push'>, force: number) {
+// a pop's push goes up, leaning this much toward where its note flies
+const POP_LEAN = 0.35
+/** The push a field gives, along the way its note goes (a pop's: up). */
+export function fieldPush(b: { vx: number; vy: number }, field: Pick<ForceField, 'push' | 'up'>, force: number) {
   const v = Math.hypot(b.vx, b.vy) || 1
+  if (field.up) return { x: (b.vx / v) * field.push * force * POP_LEAN, y: -field.push * force }
   return { x: (b.vx / v) * field.push * force, y: (b.vy / v) * field.push * force }
 }
 
