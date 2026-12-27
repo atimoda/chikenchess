@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.41.0',
     date: '27/12/2026',
-    title: 'Violão horizontal, com um acorde por posição',
+    title: 'Violão horizontal, Baixo elétrico com campo de força e paredes que separam dentro e fora',
     groups: [
       { title: 'Pátio · Violão', items: [
         'O Violão tem uma segunda escala, a Violão horizontal: as 6 cordas dão a volta no boneco, a mais grave por fora e a mais aguda perto dele. A de antes continua, agora com o nome Violão vertical. Troque com Próxima variação.',
@@ -24,6 +24,12 @@ const RECENT = [
         'Inimigos não aparecem mais dentro de uma casa quando estão na rua. Com você dentro, eles vão até a porta e entram um de cada vez, e saem do mesmo jeito atrás de você. Vale em todas as casas e no Domo geodésico, também online.',
         'Mordidas, golpes, tiros e explosões não atravessam mais a parede de uma casa: só acertam quem está do mesmo lado.',
         'O que está dentro do Domo geodésico (Vitrola, Jukebox, Gongo, Alvo de treino, botões, plataformas) não para mais notas, tiros nem bonecos do lado de fora.',
+      ] },
+      { title: 'Pátio · Baixo elétrico', items: [
+        'Novo instrumento: o Baixo elétrico, com 4 cordas e as duas escalas do Violão, Baixo vertical e Baixo horizontal. Dá para passar para 5 ou 6 cordas em Escalas.',
+        'As notas do baixo têm um campo de força, como o ar de um subwoofer: as notas que passam perto são empurradas na direção do tiro. As que vinham na direção do boneco voltam ou desviam, e as de outros instrumentos vão mais rápido e mais longe. Nota mais grave, campo maior.',
+        'O tamanho e a força do campo mudam em Itens → Projétil, em qualquer instrumento.',
+        'O limite do inventário subiu de 50 para 52 itens.',
       ] },
     ],
   },

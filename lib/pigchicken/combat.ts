@@ -74,6 +74,7 @@ import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type Sta
 import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
+import { ballPush, carry, fieldMeets, fieldPush, forceFieldOf, knockedAway, type ForceField } from './bass-field'
 import { acrossBend, pickGap, tuningNow } from './guitar'
 import { ringBrush, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
@@ -248,6 +249,8 @@ export type Bullet = {
   remote?: boolean // another browser's shot (online): it flies and shows, never damages
   pid?: number // that browser
   by?: string // the local player who fired it (the Grade de blocos counts whose note or shot it was)
+  // the Campo de força of a bass's note (lib/pigchicken/bass-field.ts; null: it has none), given on its first step
+  field?: ForceField | null
   room?: ShotRoom // fired inside a house: it stops at that room's walls and touches nothing outside
   orbit?: Spin // a note spinning on one of the Hangdrum's balls (lib/pigchicken/note-orbit.ts)
   // a note of the glissando floating round her until Atirar is let go (lib/pigchicken/gliss-float.ts): whose, her
@@ -569,8 +572,8 @@ export function createCombat() {
       if (d.voice === 'kit') { if (kind === 'equip') out.note('kit', 42, 0, 0.1, 0.2); return }
       if (kind === 'equip') { out.note(d.voice, root, 0, 0.14, 0.12, 0.06); out.note(d.voice, music.walk(root, 2, 'chord'), 0.1, 0.2, 0.1, 0.08) }
       // (the Violão reloads with one slap on muted strings, as the reload starts: lib/pigchicken/guitar-mute.ts)
-      else if (kind === 'reload' && d.voice === 'guitar') sounds.push({ kind: 'muteSlap', item })
-      else if ((kind === 'reloadDone' || kind === 'shell') && d.voice !== 'guitar') out.note(d.voice, music.walk(root, 1, 'chord'), 0, 0.1, 0.35)
+      else if (kind === 'reload' && (d.voice === 'guitar' || d.voice === 'ebass')) sounds.push({ kind: 'muteSlap', item })
+      else if ((kind === 'reloadDone' || kind === 'shell') && d.voice !== 'guitar' && d.voice !== 'ebass') out.note(d.voice, music.walk(root, 1, 'chord'), 0, 0.1, 0.35)
       else if (kind === 'dry') out.note('chip', root - 24, 0, 0.05, 0.25)
       else if (kind === 'bounce') out.drum('jingle', 0)
       // (a wind instrument's Fôlego: breathing in is its own sound)
@@ -781,7 +784,7 @@ export function createCombat() {
       if (!by) stanceDefs.set(d, by = {})
       out = by[stance] ??= stanceItem(d, stance)
     }
-    return scaleOf(held(), d).id === 'guitarRing' ? ringed(out) : out
+    return scaleOf(held(), d) instanceof GuitarRingScale ? ringed(out) : out
   }
   // on the Violão horizontal (lib/pigchicken/guitar-ring.ts) the Acorde says how many notes sound, a crotchet apart;
   // all at once running, or when the arpeggiator held repeats them
@@ -3090,7 +3093,7 @@ export function createCombat() {
     const pz = pizzicato(d), pzRate = 1 / Math.max(0.02, arpGapBeats(d, runHeld) * music.secondsPerBeat())
     // Dedilhado: the chord's notes one after the other, this many seconds apart (0: strummed, all leaving at once)
     // (on the Violão horizontal a held chord too: its notes come in one by one)
-    const ring = d.instrument && scaleOf(h, d).id === 'guitarRing'
+    const ring = d.instrument && scaleOf(h, d) instanceof GuitarRingScale
     if (ring) cutRing(active)
     const gap = d.instrument && d.pick > 0 && n > 1 && (!sustained || ring) && !pz && !d.hitscan ? pickGap(d.pick, music.secondsPerBeat(), runHeld) : 0
     const brushed = ring && !sustained && !d.pick ? brush : 0
@@ -4651,6 +4654,40 @@ export function createCombat() {
   }
   // what a physical shot or a blast pops: a nota de defesa, wherever it is going. An empty one is gone; one with notes
   // inside lets them out
+  // The Campo de força: every bass note in flight (another browser's too) pushes the notes near it the way it goes, each
+  // one once. A nota de defesa it is about to touch is left to it (it goes in: loadNote), unless that one is full. A
+  // note still coming that is turned back or nearly stopped is cancelled (ANULOU) and flies on as one a weapon sent back
+  function stepFields() {
+    const carriers = bullets.filter(b => {
+      if (b.note && b.field === undefined) b.field = b.orbit || b.float ? null : forceFieldOf(items[b.item], b.note.midi)
+      return !!b.field
+    })
+    for (const b of carriers) {
+      const field = b.field!
+      if (!b.room) for (const n of noteShots) {
+        if (n.solo || n.state === 'missed' || field.done.has(n)) continue
+        const met = fieldMeets(b, n, field)
+        if (!met || (met.direct && !b.remote && isDefense(n) && (n.parts?.length ?? 1) < noteLoad)) continue
+        field.done.add(n)
+        const k = n.state === 'fused' ? ballPush(n.size) : 1, p = fieldPush(b, field, met.force), vx = n.vx + p.x * k, vy = n.vy + p.y * k
+        if (n.state === 'incoming' && knockedAway(n.vx, n.vy, vx, vy)) {
+          const player = b.by ?? ''
+          noteEvents.push({ kind: 'parry', shot: n, player }); countNote('cancel', n.x, n.y, player)
+          n.state = 'rebated'; n.t = 0; n.by = player
+          burst(n.x, n.y, 5, b.note!.color, 130, 2)
+        }
+        n.vx = vx; n.vy = vy
+      }
+      for (const o of bullets) {
+        // (the other instruments' notes: not another bass's, nor one still held, spinning or floating round her)
+        if (!o.note || o.field || o.orbit || o.float || o.hold?.on || o.room?.id !== b.room?.id || field.done.has(o)) continue
+        const met = fieldMeets(b, o, field)
+        if (!met) continue
+        field.done.add(o)
+        carry(o, fieldPush(b, field, met.force), met.force)
+      }
+    }
+  }
   const poppable = isDefense
   function popNoteShot(n: NoteShot, dir: number, player: string) {
     const i = noteShots.indexOf(n)
@@ -5646,7 +5683,7 @@ export function createCombat() {
       const h = held(), d = h && items[h.item]
       if (!h || !d?.instrument || !stance) return null
       const vara = scaleOf(h, d) instanceof SlideScale, sd = staged(d), toot = !!sustains.get(active)?.drone?.toot
-      return { item: d, stance, run: runHeld, mute: vara ? slideNow().mute : 0, valve: vara ? valveSemis(runHeld, crouchHeld, sd.valve1, sd.valve2) : 0, toot, dynamic: heldDyn(d, toot), ring: scaleOf(h, d).id === 'guitarRing' }
+      return { item: d, stance, run: runHeld, mute: vara ? slideNow().mute : 0, valve: vara ? valveSemis(runHeld, crouchHeld, sd.valve1, sd.valve2) : 0, toot, dynamic: heldDyn(d, toot), ring: scaleOf(h, d) instanceof GuitarRingScale }
     },
     // the Vara in her wing: where the slide is (0 the 1st position … 1 the 7th; the Golpe throws it all the way out),
     // the plunger (0 open … 1 shut) and the valves held (semitones); null: no Vara
@@ -6632,6 +6669,7 @@ export function createCombat() {
           if (b.orbit && !b.remote && netOn) netShots.push({ k: 'ox', i: b.item, c: b.orbit.id })
         }
       }
+      if (world) stepFields()
       if (world) stepNoteShots(dt, ctx)
       if (world) for (let i = booms.length - 1; i >= 0; i--) { booms[i].life -= dt; if (booms[i].life <= 0) booms.splice(i, 1) }
       if (world) for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].life -= dt; if (tracers[i].life <= 0) tracers.splice(i, 1) }

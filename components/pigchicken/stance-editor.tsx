@@ -25,7 +25,7 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
   // the Synth's numbers are offered only on an instrument that plays through it
   const synth = item.voice === SYNTH_VOICE
   // the Afinação only on an instrument that can play one of the Violão's scales, the Acorde only on the horizontal one
-  const ring = item.scales.includes("guitarRing"), guitar = ring || item.scales.includes("guitar")
+  const ring = item.scales.includes("guitarRing") || item.scales.includes("bassRing"), guitar = ring || item.scales.includes("guitar") || item.scales.includes("bass")
   const same = (s: Stance) => JSON.stringify(item.stances[s]) === JSON.stringify(base[s])
   return (
     <>

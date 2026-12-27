@@ -17,10 +17,10 @@ import { SYNTH_PATCH, type SynthPatch } from './hand-synth'
 import { buildHandSynth } from './hand-synth-voice'
 import { msg } from '../i18n'
 
-export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'pizz'
+export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'ebass' | 'pizz'
   | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'trombone' | 'bassTrombone' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'didgeToot' | 'didgeBark' | 'harpejji' | 'handSynth' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
 export const VOICE_LABELS: Record<VoiceId, string> = {
-  flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), pizz: msg('Violino pizzicato'),
+  flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), ebass: msg('Baixo elétrico'), pizz: msg('Violino pizzicato'),
   hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'),
   tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), trombone: msg('Trombone'), bassTrombone: msg('Trombone baixo'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'), harmonica: msg('Harmônica'), harpejji: msg('Harpejji'),
   didgeridoo: msg('Didgeridoo'), didgeToot: msg('Didgeridoo (toot)'), didgeBark: msg('Didgeridoo (latido)'), handSynth: msg('Synth'),
@@ -227,8 +227,8 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   // below until then
   const bank = windBankOf(voice)
   if (bank) { const h = playWindSample(bank, midi, opts); if (h) return h }
-  // the Violão and the Harpejji: their recordings, once the files are ready (lib/pigchicken/guitar-play.ts)
-  if (voice === 'guitar' || voice === 'harpejji') { const h = playStringSample(voice, midi, opts); if (h) return h }
+  // the Violão, the Harpejji and the Baixo elétrico: their recordings, once the files are ready (lib/pigchicken/guitar-play.ts)
+  if (voice === 'guitar' || voice === 'harpejji' || voice === 'ebass') { const h = playStringSample(voice, midi, opts); if (h) return h }
   // the Didgeridoo's bark: its recording, once the files are ready
   if (voice === 'didgeBark') { const h = playWindShot('didgeridoo', 'bark', midi, opts); if (h) return h }
   ownVibrato = !opts.vib
@@ -663,7 +663,8 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       sources.push(o1, o2, vibrato(a, [o1.frequency], f, 0.01, t, 0.25))
       end = env(a, out, t, 0.3 * vel, 0.002, 0, Math.max(0.9, dur * 3)); break
     }
-    case 'bass': {
+    // (the Baixo elétrico's too, until its recordings are ready)
+    case 'bass': case 'ebass': {
       const o1 = osc(a, 'sine', f, t), o2 = osc(a, 'sawtooth', f, t)
       const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2
       lp.frequency.setValueAtTime(f * 6, t); lp.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.2)

@@ -1,11 +1,11 @@
-// The WebGL2 renderer: everything goes into one list of instances (images, ellipses, rectangles, curved strokes and
+// The WebGL2 renderer: everything goes into one list of instances (images, ellipses, rectangles, arcs, curved strokes and
 // their glows), drawn in order with as few draw calls as there are changes of texture. Coordinates are px of the
 // canvas over the density given to begin(); colours are plain RGB with their alpha.
 export type Region = { x: number; y: number; w: number; h: number }
 export type RGB = readonly [number, number, number]
 
 const COLS = 10, FLOATS = 17, MAX = 16384
-const IMAGE = 0, ELLIPSE = 1, STROKE = 2, PIXELS = 3, RECT = 4, GLOW = 5, HALO = 6, EDGED = 7
+const IMAGE = 0, ELLIPSE = 1, STROKE = 2, PIXELS = 3, RECT = 4, GLOW = 5, HALO = 6, EDGED = 7, ARC = 8
 
 const VERT = `#version 300 es
 layout(location=0) in vec2 corner;
@@ -15,9 +15,10 @@ layout(location=3) in vec4 a2;
 layout(location=4) in vec4 a3;
 layout(location=5) in float a4;
 uniform vec2 size;
-out vec2 st; out vec4 color; flat out float kind; flat out float halfW; flat out float bright; flat out float soft;
+out vec2 st; out vec4 color; flat out float kind; flat out float halfW; flat out float bright; flat out float soft; flat out float ray;
 void main() {
-  kind = a1.w; halfW = a1.z; bright = a4; color = a3; soft = kind == ${STROKE}.0 ? a2.x : 0.;
+  ray = a2.y;
+  kind = a1.w; halfW = a1.z; bright = a4; color = a3; soft = kind == ${STROKE}.0 || kind == ${ARC}.0 ? a2.x : 0.;
   vec2 pos;
   if (kind == ${STROKE}.0) {
     float n = ${COLS}.0, i = floor(corner.x * n + .5), t = clamp((i - 1.) / (n - 2.), 0., 1.), pad = halfW + 1. + 3. * soft;
@@ -31,12 +32,13 @@ void main() {
   } else {
     pos = a0.xy + corner.x * a0.zw + corner.y * a1.xy;
     st = kind == ${IMAGE}.0 || kind == ${PIXELS}.0 || kind == ${GLOW}.0 ? a2.xy + corner * a2.zw : corner * 2. - 1.;
+    if (kind == ${ARC}.0) st *= length(a0.zw) * .5;
   }
   gl_Position = vec4(pos.x / size.x * 2. - 1., 1. - pos.y / size.y * 2., 0., 1.);
 }`
 const FRAG = `#version 300 es
 precision highp float;
-in vec2 st; in vec4 color; flat in float kind; flat in float halfW; flat in float bright; flat in float soft;
+in vec2 st; in vec4 color; flat in float kind; flat in float halfW; flat in float bright; flat in float soft; flat in float ray;
 uniform sampler2D tex;
 out vec4 o;
 float erf(float x) { float a = abs(x), t = 1. / (1. + .47047 * a); return sign(x) * (1. - t * (.3480242 + t * (-.0958798 + t * .7478556)) * exp(-a * a)); }
@@ -52,6 +54,11 @@ void main() {
       else a *= clamp(halfW - l + .5, 0., 1.);
     }
     else if (kind == ${EDGED}.0) { vec2 e = (1. - abs(st)) / max(fwidth(st), vec2(1e-4)) + .5; a *= clamp(e.x, 0., 1.) * clamp(e.y, 0., 1.); }
+    // (soft: half its opening, turned so its middle is on the x axis; ray: its radius)
+    else if (kind == ${ARC}.0) {
+      float l = abs(atan(st.y, st.x)) <= soft ? abs(length(st) - ray) : length(vec2(st.x, abs(st.y)) - ray * vec2(cos(soft), sin(soft)));
+      a *= clamp(halfW - l + .5, 0., 1.);
+    }
     else if (kind == ${GLOW}.0) a *= texture(tex, st).a;
     else if (kind == ${HALO}.0) a *= exp(-4.5 * dot(st, st));
     o = vec4(color.rgb * a, a);
@@ -195,6 +202,11 @@ export class GlStage {
   rect(x: number, y: number, w: number, h: number, c: RGB, alpha = 1) { this.push(RECT, x, y, w, 0, 0, h, 0, 0, 0, 0, 0, c, alpha) }
   /** A round-ended curve from (x0, y0) to (x2, y2) with one control point. soft: only its shape blurred by so many px. */
   stroke(x0: number, y0: number, qx: number, qy: number, x2: number, y2: number, width: number, c: RGB, alpha = 1, soft = 0) { this.push(STROKE, x0, y0, qx, qy, x2, y2, width / 2, soft * this.k, 0, 0, 0, c, alpha) }
+  /** A round-ended arc of a circle round (x, y), from one angle to another (a whole turn: a ring). */
+  arc(x: number, y: number, r: number, from: number, to: number, width: number, c: RGB, alpha = 1) {
+    const mid = (from + to) / 2, e = r + width / 2 + 1 / this.k, ax = Math.cos(mid) * e, ay = Math.sin(mid) * e
+    this.push(ARC, x - ax + ay, y - ay - ax, ax * 2, ay * 2, -ay * 2, ax * 2, width / 2, Math.min(Math.PI, (to - from) / 2), r * this.k, 0, 0, c, alpha)
+  }
   /** A small canvas of the game (kept in the atlas), or a part of it, with its corner at (x, y) and its sides (ax, ay)
       and (bx, by). */
   image(img: HTMLCanvasElement, x: number, y: number, ax: number, ay: number, bx: number, by: number, alpha = 1, pixels = false, part?: Region) {

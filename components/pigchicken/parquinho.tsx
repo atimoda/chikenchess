@@ -2276,7 +2276,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (combat.held) preloadWind(combat.def().voice)
       // (the Violão and the Harpejji: their recorded strings; the Violão's muted strokes too, the reload)
       if (combat.held) preloadStrings(combat.def().voice)
-      if (combat.held && combat.def().voice === "guitar") preloadMutes()
+      if (combat.held && (combat.def().voice === "guitar" || combat.def().voice === "ebass")) preloadMutes()
       scalePlaying.set("p1", input.fire || input.melee)
       if (input.variation) ammoWake.set("p1", true)
       // the items each local player stands on: a blue (take / swap) or grey (equip) outline with that player's grab key

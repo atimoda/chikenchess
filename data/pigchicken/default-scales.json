@@ -111,6 +111,22 @@
     "guitarFrets": 12,
     "guitarStrings": 6
   },
+  "bass": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33,
+    "guitarFrets": 12,
+    "guitarStrings": 4
+  },
+  "bassRing": {
+    "standbyAfter": 0.5,
+    "fadeTime": 1.5,
+    "standbyVis": 0,
+    "aimedVis": 33,
+    "guitarFrets": 12,
+    "guitarStrings": 4
+  },
   "strings": {
     "standbyAfter": 0.5,
     "fadeTime": 1.5,

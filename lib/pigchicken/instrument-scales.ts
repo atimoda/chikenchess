@@ -98,7 +98,7 @@ import { intervalChord, type Intervals } from './chord-intervals'
 import { msg } from '../i18n'
 import { SCALES, aimUp, chordOn, scaleNotes, type Conductor, type PitchSet, type Zone } from './music'
 import { DRUM_PIECES, drumKit, drumPiece, padAt } from './drum-kit'
-import { GUITAR_DEFAULT, GUITAR_NUT, fitNeck, guitarAcross, guitarChord, guitarFrets, guitarNote, guitarStringAngle, guitarStringPos, guitarStrings, guitarTonic, lowE, openStrings, stringDegrees, tuningAt, type GuitarTuning } from './guitar'
+import { BASS_STRINGS, GUITAR_DEFAULT, GUITAR_NUT, bassStrings, fitNeck, guitarAcross, guitarChord, guitarFrets, guitarNote, guitarStringAngle, guitarStringPos, guitarStrings, guitarTonic, lowE, openStrings, stringDegrees, tuningAt, type GuitarTuning } from './guitar'
 import { chordNotesOf, chordSuffix, ringAcross, ringFretEdges, ringFretPos, ringString, ringStringEdges } from './guitar-ring'
 import { HARPEJJI_DEFAULT, BOARD_NUT, boardFrets, boardLow, boardNote, boardStrings, cellNear, chordShape, isNatural, fitBoard, fretAt, fretRing, openFret } from './harpejji'
 import { STAR_ARM_DEFAULT, STAR_OFF_SCALE, STAR_OPACITY, starCellAt, starGrid, starNearest, starPoint } from './star-grid'
@@ -106,8 +106,8 @@ import { droneHarmonics, droneVoices, harmonicHz, tootNote, tootOf, type DroneHa
 import { tonicNote } from './vuvuzela'
 import { SLIDE_SHAPE, nearestTarget, slideBandAt, slideLayout, slideUp, slidePitch, slideTargets, snapPitch, type SlideLayout, type SlideShape } from './trombone'
 
-export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'slide' | 'harpejji' | 'guitar' | 'guitarRing' | 'strings' | 'star' | 'drums'
-export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'slide', 'harpejji', 'guitar', 'guitarRing', 'strings', 'star', 'drums']
+export type InstrumentScaleId = 'primary' | 'fifths' | 'tension' | 'spiral' | 'harmonic' | 'hang' | 'triple' | 'marimbula' | 'registers' | 'harmonica' | 'didge' | 'slide' | 'harpejji' | 'guitar' | 'guitarRing' | 'bass' | 'bassRing' | 'strings' | 'star' | 'drums'
+export const INSTRUMENT_SCALE_IDS: InstrumentScaleId[] = ['primary', 'fifths', 'tension', 'spiral', 'harmonic', 'hang', 'triple', 'marimbula', 'registers', 'harmonica', 'didge', 'slide', 'harpejji', 'guitar', 'guitarRing', 'bass', 'bassRing', 'strings', 'star', 'drums']
 
 export const SECTORS = 12
 // reach below it: the inner ring ("a mira pela metade"); from it on: the outer ring ("a mira esticada inteira")
@@ -968,12 +968,14 @@ export class GuitarScale extends InstrumentScale {
   readonly label: string = msg('Violão vertical')
   get frets() { return guitarFrets(this.shape.guitarFrets) }
   get strings() { return guitarStrings(this.shape.guitarStrings) }
+  // its open strings in a tuning, in semitones over the low E
+  protected open(tuning: GuitarTuning) { return openStrings(tuning, this.strings) }
   // the neck: with Notas cromáticas (no `snap`) the tuning's real strings over the low E of the item's register;
   // without, the zone's own scale (what the frets walk), the tuning's strings in its degrees and the tonic they start from
   protected neck(music: Conductor, q: Pick<ToneQuery, 'octave' | 'tuning' | 'snap'>): GuitarNeck {
     const steps = SCALES[music.zone.scale]?.steps ?? SCALES.major.steps, tuning = tuningAt(q.tuning), centre = 60 + 12 * q.octave
-    if (!q.snap) return { steps, tuning, degrees: openStrings(tuning, this.strings), tonic: lowE(centre), chromatic: true }
-    const degrees = stringDegrees(tuning, steps, this.strings)
+    if (!q.snap) return { steps, tuning, degrees: this.open(tuning), tonic: lowE(centre), chromatic: true }
+    const degrees = stringDegrees(tuning, steps, this.strings, this.open(tuning))
     return { steps, tuning, degrees, tonic: guitarTonic(music.zone.root, centre, degrees, steps), chromatic: false }
   }
   protected noteAt(n: GuitarNeck, string: number, fret: number) { return n.chromatic ? n.tonic + n.degrees[string] + fret : guitarNote(n.tonic, n.steps, n.degrees, string, fret) }
@@ -1103,6 +1105,21 @@ export class GuitarRingScale extends GuitarScale {
     })
   }
   shapeCells(music: Conductor, q: ToneQuery): number[] { return this.cellsOf(music, q, this.chord(music, q)).filter(i => i >= 0) }
+}
+
+// Baixo: the Violão's two necks with a bass's strings (E A D G, a low B and a high C with five and six); the octave
+// down is the item's Registro
+export class BassScale extends GuitarScale {
+  readonly id: InstrumentScaleId = 'bass'
+  readonly label: string = msg('Baixo vertical')
+  constructor() { super(); this.shape = { ...this.shape, guitarStrings: BASS_STRINGS } }
+  protected open(tuning: GuitarTuning) { return bassStrings(tuning, this.strings) }
+}
+export class BassRingScale extends GuitarRingScale {
+  readonly id: InstrumentScaleId = 'bassRing'
+  readonly label: string = msg('Baixo horizontal')
+  constructor() { super(); this.shape = { ...this.shape, guitarStrings: BASS_STRINGS } }
+  protected open(tuning: GuitarTuning) { return bassStrings(tuning, this.strings) }
 }
 
 // Cordas soltas: a harp's open strings around her shoulder (see the top of the file)
@@ -1271,7 +1288,7 @@ export const STRINGS_SCALE = new StringsScale()
 // the Estrela itself (its grid, layout and touch)
 export const STAR_SCALE = new StarScale()
 export const INSTRUMENT_SCALES: Record<InstrumentScaleId, InstrumentScale> = {
-  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), slide: new SlideScale(), harpejji: new HarpejjiScale(), guitar: new GuitarScale(), guitarRing: new GuitarRingScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
+  primary: new PrimaryScale(), fifths: new FifthsScale(), tension: new TensionScale(), spiral: new SpiralScale(), harmonic: new HarmonicFieldScale(), hang: new HangScale(), triple: new TripleFluteScale(), marimbula: new MarimbulaScale(), registers: new RegistersScale(), harmonica: new HarmonicaScale(), didge: new DidgeScale(), slide: new SlideScale(), harpejji: new HarpejjiScale(), guitar: new GuitarScale(), guitarRing: new GuitarRingScale(), bass: new BassScale(), bassRing: new BassRingScale(), strings: STRINGS_SCALE, star: STAR_SCALE, drums: new DrumsScale(),
 }
 export const isInstrumentScaleId = (v: unknown): v is InstrumentScaleId => typeof v === 'string' && (INSTRUMENT_SCALE_IDS as string[]).includes(v)
 

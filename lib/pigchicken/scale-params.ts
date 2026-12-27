@@ -22,7 +22,7 @@ import DEFAULTS_FILE from '../../data/pigchicken/default-scales.json'
 import { liveDefault, onGameDefault } from '../game-defaults'
 import { deepDiff, effectiveTuning, keepLocalTuning, setLocalTuning, subscribeTuning, tuningLocked } from './patio-tuning'
 import { CHART_HOLE, INSTRUMENT_SCALES, INSTRUMENT_SCALE_IDS, RING_SPLIT, STRINGS_DEFAULT, STRINGS_MAX, STRINGS_MIN, REGISTER_FROM_DEFAULT, HARMONICA_DEFAULT, DIDGE_DEFAULT, TINES_DEFAULT, TINES_MAX, TINES_MIN, TRIPLE_DEFAULT, type InstrumentScaleId } from './instrument-scales'
-import { GUITAR_DEFAULT, GUITAR_FRETS_MAX, GUITAR_FRETS_MIN, GUITAR_STRINGS_MAX, GUITAR_STRINGS_MIN } from './guitar'
+import { BASS_STRINGS, BASS_STRINGS_MAX, GUITAR_DEFAULT, GUITAR_FRETS_MAX, GUITAR_FRETS_MIN, GUITAR_STRINGS_MAX, GUITAR_STRINGS_MIN } from './guitar'
 import { HARPEJJI_DEFAULT, HARPEJJI_FRETS_MAX, HARPEJJI_FRETS_MIN, HARPEJJI_STRINGS_MAX, HARPEJJI_STRINGS_MIN } from './harpejji'
 import { SPIN_FOREVER, SPIN_NOTE, spinLabel } from './note-orbit'
 import { STAR_ARM_DEFAULT, STAR_ARM_MAX, STAR_ARM_MIN, STAR_OFF_SCALE, STAR_OPACITY } from './star-grid'
@@ -62,13 +62,14 @@ export const SCALE_PARAM_META: ScaleParamMeta[] = [
   { key: 'boardStrings', label: msg('Cordas'), min: HARPEJJI_STRINGS_MIN, max: HARPEJJI_STRINGS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas cordas saem de cada lado dela, cada uma um tom inteiro acima da anterior, a partir de um Dó (6 cordas são uma oitava; 12 como no modelo U12, 16 no G16, 24 no K24)'), only: ['harpejji'] },
   { key: 'boardFrets', label: msg('Trastes'), min: HARPEJJI_FRETS_MIN, max: HARPEJJI_FRETS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantos trastes cada corda tem, um semitom cada, do mais perto dela ao mais longe (15 como no U12); mais trastes = mais notas e casas mais estreitas'), only: ['harpejji'] },
   { key: 'guitarStrings', label: msg('Cordas'), min: GUITAR_STRINGS_MIN, max: GUITAR_STRINGS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas cordas o violão tem: menos de 6 tiram as mais agudas; a 7ª fica uma quarta abaixo da mais grave e a 8ª uma quarta acima da mais aguda'), only: ['guitar', 'guitarRing'] },
-  { key: 'guitarFrets', label: msg('Trastes'), min: GUITAR_FRETS_MIN, max: GUITAR_FRETS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas casas cada corda tem: a primeira é a corda solta e cada uma seguinte sobe um semitom (sem Notas cromáticas, um grau da escala da zona); mais casas = mais notas e casas mais estreitas'), only: ['guitar', 'guitarRing'] },
+  { key: 'guitarStrings', label: msg('Cordas'), min: BASS_STRINGS, max: BASS_STRINGS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas cordas o baixo tem: a 5ª fica uma quarta abaixo da mais grave (o Si grave) e a 6ª uma quarta acima da mais aguda'), only: ['bass', 'bassRing'] },
+  { key: 'guitarFrets', label: msg('Trastes'), min: GUITAR_FRETS_MIN, max: GUITAR_FRETS_MAX, step: 1, unit: '', group: msg('Forma'), hint: msg('Quantas casas cada corda tem: a primeira é a corda solta e cada uma seguinte sobe um semitom (sem Notas cromáticas, um grau da escala da zona); mais casas = mais notas e casas mais estreitas'), only: ['guitar', 'guitarRing', 'bass', 'bassRing'] },
   { key: 'harmonicWidth', label: msg('Largura do harmônico'), min: 0.02, max: 0.2, step: 0.01, unit: '', group: msg('Forma'), hint: msg('Tamanho do ponto no meio da corda onde o toque sai como harmônico (fração do raio)'), only: ['strings'] },
 ]
 export const scaleParamApplies = (m: ScaleParamMeta, id: InstrumentScaleId) => !m.only || m.only.includes(id)
 
 const BASE: ScaleParams = { standbyAfter: 0.5, fadeTime: 1.5, standbyVis: 0, aimedVis: 33, ringSplit: RING_SPLIT, hole: CHART_HOLE, ...STRINGS_DEFAULT, starArm: STAR_ARM_DEFAULT, starOpacity: STAR_OPACITY, starOffScale: STAR_OFF_SCALE, hangSpin: SPIN_NOTE, hangTravel: 1, hangChoke: 1, ...TRIPLE_DEFAULT, ...TINES_DEFAULT, ...REGISTER_FROM_DEFAULT, ...HARMONICA_DEFAULT, ...DIDGE_DEFAULT, ...HARPEJJI_DEFAULT, ...GUITAR_DEFAULT }
-const CODE_SCALES = Object.fromEntries(INSTRUMENT_SCALE_IDS.map(id => [id, { ...BASE }])) as Record<InstrumentScaleId, ScaleParams>
+const CODE_SCALES = Object.fromEntries(INSTRUMENT_SCALE_IDS.map(id => [id, { ...BASE, ...(id === 'bass' || id === 'bassRing' ? { guitarStrings: BASS_STRINGS } : {}) }])) as Record<InstrumentScaleId, ScaleParams>
 
 const decimals = (step: number) => (String(step).split('.')[1] ?? '').length
 const clean = (m: ScaleParamMeta, v: unknown, d: number) =>
