@@ -130,7 +130,7 @@ export function createNetWorldSync(combat: Combat, localPlayers: () => string[] 
         const c = remoteChicken(p.pid, slot, now)
         if (!c) continue
         // (slot, souls: whose Gaiolas a hunter of this browser's may go for, lib/pigchicken/soul-acts.ts)
-        bodies.push({ x: c.x, y: c.y, pid: p.pid, slot, souls: cageMirrors.get(`${p.pid}:${slot}`)?.reduce((n, k) => n + k.n, 0) ?? 0 })
+        bodies.push({ x: c.x, y: c.y, pid: p.pid, slot, souls: cageMirrors.get(`${p.pid}:${slot}`)?.reduce((n, k) => n + k.n, 0) ?? 0, room: houseRoomsStore.netRoom(p.pid, slot) })
         if (stateName(c.state) === 'seat') sitting.push({ x: c.x, y: c.y, first: p.pid < s.myPid! })
       }
       combat.setNetBodies(bodies)

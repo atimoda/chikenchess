@@ -75,10 +75,10 @@ Código: `lib/pigchicken/house-rooms.ts` (regras puras), `lib/pigchicken/house-r
 ### Tiros, notas e arremessos
 
 - O que um player atira dentro (tiros, notas de instrumento, foguetes, granadas) e o que arremessa fica no cômodo: para nas paredes, no teto e no térreo. Granadas quicam nelas; foguetes e notas explosivas estouram ali.
-- Nada disparado dentro acerta inimigos, alvos ou botões, que estão sempre fora, nem os empurra com a explosão. A mira prevista também para na parede.
+- O que é disparado dentro só acerta quem está no mesmo cômodo: inimigos que entraram e, no domo, os objetos dele. A mira prevista também para na parede.
 - O item arremessado cai no térreo do cômodo.
 - Com a Grade de blocos ligada, o que é disparado dentro não conta na gangorra dos blocos nem bate nas paredes deles; a explosão de dentro não danifica bloco nenhum.
-- Os disparos de fora seguem como antes (a opção de a casa bloquear tiros ou notas não mudou) e não há o que acertar dentro.
+- Os disparos de fora não acertam nem param em nada que está dentro (a opção de a casa bloquear tiros ou notas não mudou).
 - No online, os tiros de um player de outro navegador que nascem dentro de uma casa fechada nesta tela não aparecem; com a casa aberta aqui, aparecem e ficam no cômodo.
 
 ### Itens, portais, lousas e textos dentro da casa (02/12, v2.22.0; lousa e Texto em 12/12, v2.29.0)
@@ -102,10 +102,10 @@ Código: `elementRoom`/`ROOM_KINDS` em `lib/pigchicken/house-rooms.ts`; `room` d
 
 ### Ainda não cobre
 
-- Golpes de perto, Bicada, raio dos cajados e cocô das aves atravessam a fachada nos dois sentidos.
-- Pintinhos, almas e inimigos não entram: continuam desenhados na frente da fachada, inclusive com o 1º player dentro. Itens no chão de fora (inclusive gaiolas) continuam na frente da fachada.
+- **Inimigos** (27/12, v2.40.2): ver [Inimigos e a porta das casas](enemies.md#inimigos-e-a-porta-das-casas-2712-v2402). Golpes de perto, Bicada, raios, explosões e cocô das aves também não atravessam a parede.
+- Pintinhos e almas não entram: continuam na frente da fachada, inclusive com o 1º player dentro. O mesmo vale para itens no chão de fora (inclusive gaiolas).
 - De um boneco escondido por estar fora, continuam à vista os tiros, as notas, o raio do cajado, os pintinhos que o seguem e o balão do chat.
-- Alvos de treino, botões, Gongos, Jukeboxes, Vitrolas, instrumentos fixos e as demais entidades do layout ficam sempre fora, mesmo dentro da área da casa.
+- Nas casas, alvos de treino, botões, Gongos, Jukeboxes, Vitrolas, plataformas, instrumentos fixos e as demais entidades ficam sempre fora, mesmo dentro da área da casa. No domo, ver abaixo.
 - As notas da fase de notas (as que vêm para ser rebatidas) ignoram os cômodos.
 - Não há móveis no interior.
 
@@ -114,6 +114,7 @@ Código: `elementRoom`/`ROOM_KINDS` em `lib/pigchicken/house-rooms.ts`; `room` d
 - Em **Modo editor → Elementos → Casas**, arraste **Domo geodésico** para apoiar a base no piso abaixo do ponto de soltura. Depois dá para mover, redimensionar ou editar o elemento. As opções são salvas no layout do Pátio.
 - O domo começa com uma porta redonda à esquerda. Em **Editar**, escolha abertura redonda ou de canto arredondado e deslize a posição de cada porta ao longo da base. Com duas portas, o editor mantém espaço entre elas. No térreo, pressione **Usar** diante da abertura para entrar ou sair. É preciso soltar **Usar** antes de apertar de novo. Quem entrou por uma porta pode sair pela outra. Portais seguem as regras das casas. Se o domo sumir ou sair do alcance do boneco, ele volta a ficar fora.
 - **Jukebox e Vitrola toca-discos** pertencem ao domo quando a largura do aparelho, na altura do seu centro, cabe no contorno. Ali, o aviso e o comando **Usar** aparecem para o jogador no chão e ao alcance, dentro do mesmo domo. A porta tem prioridade. Mover o aparelho para fora ou remover o domo devolve a interação ao lado de fora. Ver [Fases de notas por zona](note-stages.md#sequenciadores-e-gongo).
+- **Objetos dentro do domo** (27/12, v2.40.2): Jukebox, Vitrola, Gongo, Pedra de reinício, Alvo de treino, botões e, com o elemento inteiro no contorno e fora da camada da frente, plataformas, terraços, pilares, chãos e muros são do domo. De fora, tiros, notas, golpes e bonecos passam como se não existissem; de dentro, funcionam normalmente. Fora do contorno, voltam a valer do lado de fora.
 - A estrutura triangular pode ser de madeira ou metal, com espessura ajustável. A cobertura pode ser de vidro ou metal. Em **Janelas**, selecione na prévia quais células da frente recebem **Cor 2** e **Transparência 2**. As demais usam **Transparência 1**. O percentual volta a aplicar a seleção automática e estável por domo. **Automático** também restaura a seleção pelo percentual. Em ambas as transparências, 0% é opaco e 100% deixa só a estrutura na célula da frente.
 - Em **Ângulos**, selecione um vértice da frente e ajuste sua altura. Isso inclina as arestas que chegam nele, dentro dos limites que mantêm as células válidas. Vértices da borda também alteram o contorno do fundo e os colisores. A base fica fixa.
 - O boneco que passa do lado de fora aparece inteiro na frente, como nas casas. A cobertura fica por cima dos objetos do cômodo, enquanto projéteis, itens arremessados, feixes, traçantes e explosões disparados do lado de fora passam visíveis à frente da cobertura de domos fechados (sem alterar o comportamento normal dentro do domo). A mira, o inventário e o resto da interface do Pátio também ficam à frente da cobertura, em cada vista da tela dividida, e continuam atrás dos bonecos. Quando qualquer jogador local entra, a frente some nesta tela, o fundo mostra o contorno das saídas e o cenário externo escurece com a regra das casas. Jogadores remotos dentro aparecem quando o cômodo está aberto na tela local.

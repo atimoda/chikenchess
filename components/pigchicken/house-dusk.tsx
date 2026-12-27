@@ -5,7 +5,7 @@
 // characters dimmed by the same amount. The characters, the items and what is fired keep their colours, as with the
 // hour's light.
 import { useEffect, useMemo, useState } from "react"
-import { elementRoom, HOUSE_DUSK, houseDuskFilter, houseRooms } from "@/lib/pigchicken/house-rooms"
+import { DOME_SOLIDS, elementRoom, HOUSE_DUSK, houseDuskFilter, houseRooms } from "@/lib/pigchicken/house-rooms"
 import { useCameraRooms } from "./room-camera"
 import { normalizeHouse } from "@/lib/pigchicken/houses"
 import { elementBounds, type LayoutElement } from "@/lib/pigchicken/layout"
@@ -42,7 +42,7 @@ export function HouseDusk({ elements, lit }: { elements: LayoutElement[]; lit?: 
   </div>
 }
 
-// Quadros de lousa and Textos placed inside a house: hidden behind the closed façade, drawn over the open house's
+// Quadros de lousa and Textos placed inside a house, and the platforms and walls inside a dome: hidden behind the closed façade, drawn over the open house's
 // interior (un-dimmed by HouseDusk and clipped to the room's walls/ceiling/floor) when someone is inside, and always
 // shown while the Modo editor is on.
 export function HouseRoomArt({ elements, editing, lit }: { elements: LayoutElement[]; editing: boolean; lit?: React.CSSProperties }) {
@@ -53,7 +53,7 @@ export function HouseRoomArt({ elements, editing, lit }: { elements: LayoutEleme
     const byId = new Map(rooms.map(r => [r.id, r]))
     const out: { el: LayoutElement; roomId: string; rect: { l: number; t: number; r: number; b: number }; clipPath?: string }[] = []
     for (const el of elements) {
-      if (el.kind !== "chalkboard") continue
+      if (el.kind !== "chalkboard" && !DOME_SOLIDS.includes(el.kind)) continue
       const roomId = elementRoom(rooms, el)
       const room = roomId ? byId.get(roomId) : undefined
       if (roomId && room) {

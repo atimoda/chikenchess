@@ -46,6 +46,8 @@ import { TAKE_WAIT, glideSoulMirror, importSouls, soulFromWho, soulWho, type Net
 import { hordeBody, hordeHat, HORDE_SCALE, hordeZombie, type HordeBody } from '../chicken/humanoid-horde'
 import { HUMAN_SKEL } from '../chicken/humanoid'
 import { ALIEN_DEATH, ZOMBIE_BITE, ZOMBIE_PUSH, ZOMBIE_TIMES, tuneZombies, spawnAlienRow, spawnZombieAt, spawnZombieBody, spawnZombies, stepEnemy, stepFormations, type AlienPatternDef, type EnemyEnv } from './enemies'
+import { createFoeDoors, wallBetween } from './enemy-doors'
+import type { RoomRect } from './house-rooms'
 import { ALIEN_HORDE_NOTE_RANGE, resolveAlienHorde, type AlienHordeConfig } from './horde-aliens'
 import { chorusField, createGroove, type ChorusField, type GrooveGain, type GrooveRules } from './groove'
 import { createButtonChain, type ButtonNeed, type Progress } from './button-chain'
@@ -212,7 +214,8 @@ export type HuntPrey = { critter: Critter } | { target: Target } | { soul: FreeS
 // whoever a blast, a shot or a blow reaches here: the players of this browser and the chicks that follow them.
 type Actor = { id?: string; box: BlastBox; v?: { x: number; y: number }; push: (vx: number, vy: number, damage?: number) => void; wound?: () => Wound | null; head?: () => Head | null; face?: number; hp?: () => number; gear?: () => { hat: WornPiece; glasses: WornPiece }; setWear?: (w: GearWear) => void; snap?: (dir: number) => void }
 // another browser's chicken, online: slot: which of its browser's; souls: how many its Gaiolas keep
-export type NetBody = { x: number; y: number; pid?: number; slot?: number; souls?: number }
+// room: the house it is in
+export type NetBody = { x: number; y: number; pid?: number; slot?: number; souls?: number; room?: string | null }
 export const FIRE_DENY = 0.3 // s the reticle shakes when Atirar is pressed while the weapon reloads
 export const CALLBACK_GAP = 0.2 // s between two souls called back
 export const CALLBACK_GUARD = 0.5 // s after letting one out before a press on the Gaiola can call them back
@@ -259,7 +262,8 @@ export type Bullet = {
 export type Spin = Orbit & { owner: string; id: number; net?: { pid: number; dx: number; dy: number; r: number; bx: number; by: number } }
 // the room of a house for what is fired inside it (lib/pigchicken/house-rooms.ts): its walls and its floor
 // (and where what lies in it rests: its ground floor and the floors of its storeys)
-export type ShotRoom = { id: string; boxes: Box[]; groundY: number; floors?: readonly number[] }
+// rect, doors: where it is and its doors, for the enemies that come in (lib/pigchicken/enemy-doors.ts)
+export type ShotRoom = { id: string; boxes: Box[]; groundY: number; floors?: readonly number[]; rect?: RoomRect; doors?: readonly RoomRect[] }
 // the floor of a room an item falling from py to y this frame lands on: the highest storey's floor it crossed, else the
 // ground floor once it got there; null while it is still falling
 export function roomLanding(room: ShotRoom, py: number, y: number): number | null {
@@ -320,7 +324,8 @@ export type ZombieRules = {
 export type Target = Gated & {
   id: number; kind: TargetKind; home: number; x: number; y: number; w: number; h: number; hp: number; maxHp: number; flash: number; wobble: number; vx: number; deadT: number
   face: number; state: string; animT: number; label?: string; data?: unknown
-  // sequencers in a dome can be used by players inside that dome
+  // the room it is in (none: outside): what stands in a dome, and an enemy that came in by a house's door
+  // (lib/pigchicken/enemy-doors.ts). Nothing fired or struck in another room reaches it
   room?: string
   // instruments: the harmony bar (full at maxHp converts), how long it stays still, its answer's cooldown, the tint of the last note
   harmony?: number; stun?: number; answerCool?: number; tint?: string
@@ -667,6 +672,9 @@ export function createCombat() {
   const shotRooms = new Map<string, ShotRoom>()
   // the houses' rooms by house: what lies in one rests on its floors
   let houseRooms: ReadonlyMap<string, ShotRoom> = new Map()
+  // a wall between a target and a player: they are in different rooms (lib/pigchicken/enemy-doors.ts)
+  const apart = (t: Target, who: string = active) => wallBetween(t, shotRooms.get(who)?.id)
+  const doors = createFoeDoors()
   // what lies in that room (none: outside) is the active player's: she is in there too
   const inHerRoom = (room: string | undefined) => (room ?? null) === (shotRooms.get(active)?.id ?? null)
   const noteEvents: NoteShotEvent[] = []
@@ -1311,7 +1319,7 @@ export function createCombat() {
     const fan = scaleFans.get(active) ?? { x: from.x, y: from.y, r: 0 }
     const list: { x: number; y: number }[] = []
     for (const t of targets) {
-      if (!alive(t) || t.kind === 'button' || (t.kind === 'undead' && (t.data as UndeadState).bird)) continue
+      if (!alive(t) || apart(t) || t.kind === 'button' || (t.kind === 'undead' && (t.data as UndeadState).bird)) continue
       const x = t.x, y = t.y - t.h / 2
       if (Math.hypot(x - from.x, y - from.y) <= d.range) list.push({ x, y })
     }
@@ -1328,7 +1336,7 @@ export function createCombat() {
     magnetCache = []
     for (const t of targets) {
       const m = Number((t.data as { magnet?: unknown } | undefined)?.magnet) || 0
-      if (m > 0 && t.kind === 'alien' && alive(t)) magnetCache.push({ id: t.id, x: t.x, y: t.y - t.h / 2, m })
+      if (m > 0 && t.kind === 'alien' && !t.room && alive(t)) magnetCache.push({ id: t.id, x: t.x, y: t.y - t.h / 2, m })
     }
     return magnetCache
   }
@@ -1627,7 +1635,7 @@ export function createCombat() {
     fieldHits.push({ id: a.id!, dir: Math.atan2(n.y - (a.box.t + a.box.b) / 2, n.x - (a.box.l + a.box.r) / 2), t: 0 })
     let to: Target | null = null, best = Infinity
     for (const t of targets) {
-      if ((t.kind !== 'alien' && t.kind !== 'zombie') || t.deadT > 0 || t.state === 'converted') continue
+      if ((t.kind !== 'alien' && t.kind !== 'zombie') || t.deadT > 0 || t.state === 'converted' || apart(t, a.id!)) continue
       const d = Math.hypot(t.x - n.x, t.y - t.h / 2 - n.y)
       if (d < best) { best = d; to = t }
     }
@@ -1835,7 +1843,7 @@ export function createCombat() {
     const power = special ? SHOCK_POWER.special : heavy ? SHOCK_POWER.heavy : SHOCK_POWER.quick
     const life = special ? BOLT_LIFE_SPECIAL : BOLT_LIFE
     const point = (t: Target) => ({ id: t.id, x: t.x, y: t.y - t.h / 2 })
-    const links = shockChain(direct.map(point), targets.filter(t => shockable(t) && !direct.includes(t)).map(point), range, special ? d.specialJumps : d.shockJumps)
+    const links = shockChain(direct.map(point), targets.filter(t => shockable(t) && !direct.includes(t) && !wallBetween(t, direct[0].room)).map(point), range, special ? d.specialJumps : d.shockJumps)
     // what the other browsers draw: x1, y1, x2, y2 and the hop of each bolt (-1: the one from the sky)
     const sent: number[] = []
     const bolt = (x1: number, y1: number, x2: number, y2: number, hop: number, sky = false) => {
@@ -1898,7 +1906,7 @@ export function createCombat() {
   // (the floor, a wall, a platform, an object)
   function hookHitAt(x: number, y: number, owner: string, ctx: StepCtx): HookHit | null {
     for (const t of targets) {
-      if (!alive(t) || Math.abs(x - t.x) > t.w / 2 + 6 || y < t.y - t.h - 6 || y > t.y + 6) continue
+      if (!alive(t) || apart(t, owner) || Math.abs(x - t.x) > t.w / 2 + 6 || y < t.y - t.h - 6 || y > t.y + 6) continue
       if (t.kind === 'button' || t.mirror || (t.shield ?? 0) >= 1) return { kind: 'world' }
       return { kind: 'target', id: t.id }
     }
@@ -3294,14 +3302,14 @@ export function createCombat() {
   // a burst pushes away whoever is in its radius: the players (the one who made it too) and the enemies.
   // damage: the burst's at its centre; a player takes it fading to the edge like the push (it only counts for
   // falling off a grab)
-  function blastPush(x: number, y: number, r: number, strength: number, damage: number, housed = false) {
+  function blastPush(x: number, y: number, r: number, strength: number, damage: number, room: string | null = null) {
     blastActors.forEach(actor => {
       const push = explosionImpulse(x, y, r, strength, actor.box)
       if (push) actor.push(push.x, push.y, damage * Math.hypot(push.x, push.y) / strength)
     })
-    // inside a house the blast stays in the room: the enemies are all outside
-    if (!housed) targets.forEach(t => {
-      if (t.kind === 'button' || t.deadT > 0 || (t.mirror && reportHit)) return
+    // the blast stays in its room, or outside
+    targets.forEach(t => {
+      if ((t.room ?? null) !== room || t.kind === 'button' || t.deadT > 0 || (t.mirror && reportHit)) return
       const push = explosionImpulse(x, y, r, strength, { l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y })
       if (!push) return
       const m = t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }
@@ -3310,17 +3318,17 @@ export function createCombat() {
   }
   function explode(x: number, y: number, r: number, damage: number, b?: Bullet) {
     // (another browser's shot carries no damage here: its item's stands for it)
-    blastPush(x, y, r, b ? b.explodePush ?? items[b.item].explodePush : 0, b?.remote ? items[b.item].explodeDamage : damage, !!b?.room)
+    blastPush(x, y, r, b ? b.explodePush ?? items[b.item].explodePush : 0, b?.remote ? items[b.item].explodeDamage : damage, b?.room?.id ?? null)
     if (b?.note) { musicBurst(x, y, r, damage, b); return }
     booms.push({ x, y, r, life: 0.35 })
     sound('explode', null)
     burst(x, y, 26, '#ffb347', 380, 4); burst(x, y, 14, '#fff3b0', 220, 3)
-    if (b?.remote || b?.room) return
-    if (!mineQuiet) mine?.blast(x, y, r, damage, b?.by ?? active)
+    if (b?.remote) return
+    if (!mineQuiet && !b?.room) mine?.blast(x, y, r, damage, b?.by ?? active)
     // the note shots in the blast pop, their notes thrown away from its centre
-    for (const n of [...noteShots]) if (poppable(n) && Math.hypot(n.x - x, n.y - y) <= r + n.size) popNoteShot(n, Math.atan2(n.y - y, n.x - x), b?.by ?? active)
+    if (!b?.room) for (const n of [...noteShots]) if (poppable(n) && Math.hypot(n.x - x, n.y - y) <= r + n.size) popNoteShot(n, Math.atan2(n.y - y, n.x - x), b?.by ?? active)
     targets.forEach(t => {
-      if (t.deadT > 0) return
+      if (t.deadT > 0 || t.room !== b?.room?.id) return
       const cx = Math.max(t.x - t.w / 2, Math.min(x, t.x + t.w / 2)), cy = Math.max(t.y - t.h, Math.min(y, t.y))
       const dist = Math.hypot(cx - x, cy - y)
       if (dist > r) return
@@ -3337,8 +3345,8 @@ export function createCombat() {
     const chord = music.chord(true).map(m => m + 12 * Math.round((note.midi - 60) / 12))
     if (b.item === 'tambourine') out.drum('jingle', 0)
     chord.forEach((m, i) => out.note(note.voice, m, i * 0.03, 0.5, b.remote ? 0.35 : 0.6))
-    if (!b.remote && !b.room) targets.forEach(t => {
-      if (t.deadT > 0) return
+    if (!b.remote) targets.forEach(t => {
+      if (t.deadT > 0 || t.room !== b.room?.id) return
       const cx = Math.max(t.x - t.w / 2, Math.min(x, t.x + t.w / 2)), cy = Math.max(t.y - t.h, Math.min(y, t.y))
       const dist = Math.hypot(cx - x, cy - y)
       if (dist > r) return
@@ -3386,7 +3394,7 @@ export function createCombat() {
   // the other browsers' chickens
   function cardTouched(c: Card, touch: number) {
     for (const g of targets) {
-      if (!alive(g) || g.kind === 'button' || (g.shield ?? 0) >= 1 || (g.kind === 'undead' && (g.data as UndeadState).bird) || (g.dummy && g.hp <= 0 && !c.note)) continue
+      if (!alive(g) || apart(g, c.owner) || g.kind === 'button' || (g.shield ?? 0) >= 1 || (g.kind === 'undead' && (g.data as UndeadState).bird) || (g.dummy && g.hp <= 0 && !c.note)) continue
       if (cardTouches(c.x, c.y, touch, { l: g.x - g.w / 2, r: g.x + g.w / 2, t: g.y - g.h, b: g.y })) return true
     }
     for (const a of blastActors) if (a.id && a.id !== c.owner && cardTouches(c.x, c.y, touch, a.box)) return true
@@ -3404,9 +3412,9 @@ export function createCombat() {
     if (at >= 0) cards.splice(at, 1)
     arrives(c.owned)
     const r = Math.max(10, d.explodeRadius) * (burstsAlone(c.rank) ? Math.max(1, d.deckBig) : 1)
-    blastPush(c.x, c.y, r, d.explodePush, d.explodeDamage)
+    blastPush(c.x, c.y, r, d.explodePush, d.explodeDamage, shotRooms.get(c.owner)?.id)
     const reach = (hit: (t: Target, cx: number, cy: number, dist: number) => void) => targets.forEach(t => {
-      if (t.deadT > 0) return
+      if (t.deadT > 0 || apart(t, c.owner)) return
       const cx = Math.max(t.x - t.w / 2, Math.min(c.x, t.x + t.w / 2)), cy = Math.max(t.y - t.h, Math.min(c.y, t.y))
       const dist = Math.hypot(cx - c.x, cy - c.y)
       if (dist <= r) hit(t, cx, cy, dist)
@@ -3541,7 +3549,7 @@ export function createCombat() {
       b.x = p.x; b.y = p.y; b.vx = p.vx; b.vy = p.vy
     } else {
       // (a grenade lying on the ground stays there)
-      if (!(b.fuse > 0 && !b.drop)) magnetize(b, dt, b.hits)
+      if (!b.room && !(b.fuse > 0 && !b.drop)) magnetize(b, dt, b.hits)
       if (b.drop) b.vy += b.drop * gravityAt(b.x, b.y) * dt
       if (air && !b.room && !(b.fuse > 0 && !b.drop)) {
         if (b.note) inAir(b, WIND_GRIP.note, air.push.notes, dt, dry)
@@ -3585,8 +3593,9 @@ export function createCombat() {
       }
     }
     // swept test against targets: points along the step's segment inside the target's box
-    for (const t of b.room ? [] : targets) {
-      if (t.deadT > 0 || b.hits.has(t.id)) continue
+    // (what stands in another room is not in its way)
+    for (const t of targets) {
+      if (t.room !== b.room?.id || t.deadT > 0 || b.hits.has(t.id)) continue
       const l = t.x - t.w / 2, r = t.x + t.w / 2, top = t.y - t.h, bot = t.y
       for (let k = 1; k <= steps; k++) {
         const x = px + (b.x - px) * k / steps, y = py + (b.y - py) * k / steps
@@ -3754,7 +3763,7 @@ export function createCombat() {
       const py = y
       vy += THROW_GRAVITY * gravityAt(x, y) * dt; x += vx * dt; y += vy * dt
       points.push({ x, y })
-      if (targets.some(g => g.deadT <= 0 && Math.abs(x - g.x) < g.w / 2 + 10 && y > g.y - g.h && y < g.y)) break
+      if (targets.some(g => g.deadT <= 0 && g.room === shotRooms.get(active)?.id && Math.abs(x - g.x) < g.w / 2 + 10 && y > g.y - g.h && y < g.y)) break
       const top = vy > 0 ? landing(ctx.boxes, x, py, y) : null
       if (top) { points[points.length - 1] = { x, y: top.y }; break }
       if (vy > 0 && y >= ctx.groundY) { points[points.length - 1] = { x, y: ctx.groundY }; break }
@@ -3802,7 +3811,7 @@ export function createCombat() {
     const reach = d.meleeRange * step.reach + (wing ? 0 : d.length * scale * step.reach)
     const line = isThrust(blowKind(step.kind, aimAngle))
     return targets.some(t => {
-      if (t.deadT > 0 || t.kind === 'button') return false
+      if (t.deadT > 0 || t.kind === 'button' || apart(t)) return false
       if (line) return thrustContact(origin.x, origin.y, aimAngle, reach, targetBox(t)) !== null
       const dx = t.x - origin.x, dy = t.y - t.h / 2 - origin.y, dist = Math.hypot(dx, dy) - t.w / 2
       if (dist > reach) return false
@@ -4192,12 +4201,12 @@ export function createCombat() {
       if (blow.hits > 0) return
       let near = Infinity
       const see = (who: unknown, at: number | null) => { if (at !== null && at < near) { near = at; first = who } }
-      for (const t of targets) if (t.deadT <= 0) see(t, lineTo(targetBox(t)))
+      for (const t of targets) if (t.deadT <= 0 && !apart(t)) see(t, lineTo(targetBox(t)))
       if (pvp) for (const a of blastActors) if (a.id && a.id !== active && !allied(active, a.id)) see(a, lineTo(a.box))
       if (!first) return
     }
     targets.forEach(t => {
-      if (t.deadT > 0 || sw.damage <= 0 || blow.struck?.has(t) || (first && first !== t)) return
+      if (t.deadT > 0 || apart(t) || sw.damage <= 0 || blow.struck?.has(t) || (first && first !== t)) return
       if (seg?.line) {
         const at = lineTo(targetBox(t))
         if (at === null) return
@@ -4434,7 +4443,7 @@ export function createCombat() {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
       if (Math.abs(diff) <= snap && Math.abs(diff) < bestAbs) { bestAbs = Math.abs(diff); best = diff }
     }
-    targets.forEach(t => { if (t.kind !== 'button' && t.deadT <= 0 && t.state !== 'converted') consider(t.x, t.y - t.h / 2) })
+    targets.forEach(t => { if (t.kind !== 'button' && !apart(t) && t.deadT <= 0 && t.state !== 'converted') consider(t.x, t.y - t.h / 2) })
     blastActors.forEach(a => { if (origin.x < a.box.l || origin.x > a.box.r || origin.y < a.box.t || origin.y > a.box.b) consider((a.box.l + a.box.r) / 2, (a.box.t + a.box.b) / 2) })
     return bestAbs === Infinity ? angle : angle + best * Math.min(1, force)
   }
@@ -4516,7 +4525,7 @@ export function createCombat() {
       // a rebated note that reaches a Filhote fills its music bar
       const baby = babyAt(n.x, n.y, n.size)
       if (baby) { baby.fill(); burst(n.x, n.y, 8, n.color, 160, 3); noteShots.splice(i, 1); continue }
-      const hit = targets.find(t => (t.kind === 'alien' || t.kind === 'zombie' || (t.kind === 'undead' && !(t.data as UndeadState).bird)) && t.deadT <= 0 && t.state !== 'converted' &&
+      const hit = targets.find(t => (t.kind === 'alien' || t.kind === 'zombie' || (t.kind === 'undead' && !(t.data as UndeadState).bird)) && t.deadT <= 0 && t.state !== 'converted' && !apart(t, n.by ?? 'p1') &&
         n.x + n.size > t.x - t.w / 2 && n.x - n.size < t.x + t.w / 2 && n.y + n.size > t.y - t.h && n.y - n.size < t.y)
       if (hit) {
         const note: NoteInfo = { midi: n.midi, color: n.color, sym: '♪', wave: 0, phase: 0, voice: 'bells' }
@@ -4627,7 +4636,7 @@ export function createCombat() {
       // the wall of a closed block of the Grade de blocos: the beam stops on it
       if (mine && !shotRooms.has(active) && mine.note(lx, ly, x, y, null)) { onWall = true; break }
       lx = x; ly = y
-      hit = targets.find(t => t.deadT <= 0 && t.state !== 'converted' && !(t.kind === 'undead' && (t.data as UndeadState).bird) && x >= t.x - t.w / 2 && x <= t.x + t.w / 2 && y >= t.y - t.h && y <= t.y) ?? null
+      hit = targets.find(t => t.deadT <= 0 && !apart(t) && t.state !== 'converted' && !(t.kind === 'undead' && (t.data as UndeadState).bird) && x >= t.x - t.w / 2 && x <= t.x + t.w / 2 && y >= t.y - t.h && y <= t.y) ?? null
       if (hit) break
     }
     // it leaves her gradually (Saída do feixe), as softly as its note comes in, and does nothing until it gets there
@@ -4767,7 +4776,7 @@ export function createCombat() {
   // what a dropping left: on a chicken (it goes with her; dx, dy from the top of her box) and on the floor
   const poopStains: { id: string; dx: number; dy: number; x: number; y: number; left: number }[] = []
   const poopMarks: { x: number; y: number; left: number }[] = []
-  const poopable = (t: Target) => alive(t) && !t.blast && (t.kind === 'alien' || t.kind === 'zombie' || !!t.dummy || (t.kind === 'undead' && !(t.data as UndeadState).bird))
+  const poopable = (t: Target) => alive(t) && !t.room && !t.blast && (t.kind === 'alien' || t.kind === 'zombie' || !!t.dummy || (t.kind === 'undead' && !(t.data as UndeadState).bird))
   const targetBox = (t: Target): BlastBox => ({ l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y })
   // a bird at (x, y) with the power: its clock, and a dropping as soon as a boneco is under it. by: the player whose
   // soul it is (null: a wild bird); spare: it never counts that player; foes: the enemies and dummies count
@@ -4845,7 +4854,7 @@ export function createCombat() {
   function soulSings(f: FreeSoul, onBeat: boolean) {
     let best: Target | null = null, near = f.act.range
     for (const t of targets) {
-      if (!fillable(t)) continue
+      if (!fillable(t) || apart(t, f.owner)) continue
       const d = Math.hypot(t.x - f.x, t.y - t.h / 2 - f.y)
       if (d < near) { near = d; best = t }
     }
@@ -4884,7 +4893,7 @@ export function createCombat() {
   function soulWarns(f: FreeSoul, her: Body) {
     let best: Target | null = null, near = f.act.range
     for (const t of targets) {
-      if (!threat(t) || (t.x - her.x) * her.face >= 0) continue
+      if (!threat(t) || apart(t, f.owner) || (t.x - her.x) * her.face >= 0) continue
       if (f.warned?.id === t.id && soulClock - f.warned.at < f.act.every * SOUL_ACT.warn.again) continue
       const d = Math.hypot(t.x - her.x, t.y - her.y)
       if (d < near) { near = d; best = t }
@@ -5135,6 +5144,9 @@ export function createCombat() {
       for (const b of netBodies) { const d = Math.hypot(b.x - x, b.y - y); if (d < dist) { dist = d; best = b } }
       return best
     } : undefined,
+    // whoever hunts someone in another room goes by the house's door
+    way: (t, x, y) => doors.way(t, x, y, [{ x: playerX, y: playerY, room: shotRooms.get('p1')?.id }, ...netBodies], houseRooms),
+    hold: t => doors.hold(t, houseRooms),
     prey: zombieRules ? t => zombieRules!.prey(t) : undefined,
     onBite: (t, at) => {
       if (at && zombieRules?.bite(t, at)) { enemyEffects.spill(BLOOD, { share: ZOMBIE_BITE.damage / 100, dir: t.face, down: false }, at.x - t.face * 12, at.y - 92); sound('bite', null); return }
@@ -6300,7 +6312,7 @@ export function createCombat() {
               const x = at.x + Math.cos(a) * r, y = at.y + Math.sin(a) * r
               if (y > groundY || boxAt(boxes, x, y)) break
               targets.forEach(t => {
-                if (hit.has(t.id) || t.deadT > 0 || x < t.x - t.w / 2 || x > t.x + t.w / 2 || y < t.y - t.h || y > t.y) return
+                if (hit.has(t.id) || apart(t) || t.deadT > 0 || x < t.x - t.w / 2 || x > t.x + t.w / 2 || y < t.y - t.h || y > t.y) return
                 hit.add(t.id)
                 hitTarget(t, d.meleeDamage, Math.cos(peck!.angle) * d.meleePush, x, y, 'impact', true, headOfTarget(t, at.x, at.y, Math.cos(peck!.angle), Math.sin(peck!.angle)), 'peck')
               })
@@ -6562,8 +6574,8 @@ export function createCombat() {
         t.vy += THROW_GRAVITY * gravityAt(t.x, t.y) * dt; t.x += t.vx * dt; t.y += t.vy * dt; t.angle += t.spin * dt
         // thrown inside a house: it stays in that room
         const tBoxes = t.room?.boxes ?? boxes, tGround = t.room?.groundY ?? groundY
-        if (!t.hit && !t.room) for (const g of targets) {
-          if (g.deadT > 0) continue
+        if (!t.hit) for (const g of targets) {
+          if (g.deadT > 0 || g.room !== t.room?.id) continue
           if (Math.abs(t.x - g.x) < g.w / 2 + 10 && t.y > g.y - g.h && t.y < g.y) {
             if (!t.remote) { hitTarget(g, t.damage, Math.sign(t.vx) * 220, t.x, t.y, 'impact', false, headOfTarget(g, t.x, t.y, t.vx, t.vy), t.owned.item); zap({ x: t.x, y: t.y }, [g], items[t.owned.item], false, t.owned) }
             t.hit = true; t.vx *= -0.3; t.vy = Math.min(t.vy, -200)
@@ -6596,7 +6608,7 @@ export function createCombat() {
         const touch = () => {
           if (!f.remote && fd.shockRange > 0) mine?.shock(f.x, f.y, f.x, f.y)
           if (!f.remote) for (const g of targets) {
-            if (g.deadT > 0 || f.hits.has(g.id) || Math.abs(f.x - g.x) > g.w / 2 + 16 || f.y < g.y - g.h - 12 || f.y > g.y + 12) continue
+            if (g.deadT > 0 || apart(g, f.owner) || f.hits.has(g.id) || Math.abs(f.x - g.x) > g.w / 2 + 16 || f.y < g.y - g.h - 12 || f.y > g.y + 12) continue
             f.hits.add(g.id)
             hitTarget(g, f.damage, Math.sign(f.vx || 1) * f.push, f.x, f.y, 'impact', false, headOfTarget(g, f.x, f.y, f.vx, f.vy), f.owned.item)
             if (g.kind !== 'button') zap({ x: f.x, y: f.y }, [g], fd, false, f.owned)
@@ -6792,6 +6804,7 @@ export function createCombat() {
       targets.forEach(t => { if (t.mirror) glideMirror(t, dt) })
       targets.forEach(t => { if (t.blast && !t.mirror) { t.x -= t.blast.x; t.y -= t.blast.y } })
       const e = env(groundY, body.x, body.y)
+      doors.step(dt)
       // each target on the time of where it is (its middle)
       const tdt = (t: { x: number; y: number; h: number }) => frameDt * foeTimeAt(t.x, t.y - t.h / 2)
       for (const t of targets) if (t.snap && (t.snap.t += tdt(t)) >= HEAD_SNAP.time) delete t.snap

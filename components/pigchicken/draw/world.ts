@@ -9,6 +9,7 @@ import { nearestPoint } from "@/lib/pigchicken/eyes"
 import { lookSpecies } from "@/lib/pigchicken/enemies"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
 import { RACK_ITEM_START, rackCountdown } from "@/lib/pigchicken/racks"
+import { hasPlace } from "@/lib/pigchicken/enemy-doors"
 import { boxOverlapsDomes, pointOverlapsDomes, type DomeRect } from "@/lib/pigchicken/dome"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { type Temple } from "@/lib/pigchicken/temple"
@@ -74,7 +75,7 @@ export const groupBindLabels = (c: ChickenControls, devices: readonly InputDevic
   (["nextInstrument", "nextWeapon", "nextUtility"] as const).map(a => bindLabel(c, devices, a).toUpperCase() || null)
 // glow: Configurações do Pátio → Brilho dos itens, over every item lying on the floor (in its group's color), from
 // its maximum with a boneco of `glowFrom` (world points) on the item to its minimum at the glow's distance
-export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows, glowFrom: readonly { x: number; y: number }[] = [], closedDomes?: readonly DomeRect[], direct?: DirectView): Ctx {
+export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows, glowFrom: readonly { x: number; y: number }[] = [], closedDomes?: readonly DomeRect[], direct?: DirectView, foeVisible?: (room: string | null | undefined) => boolean): Ctx {
   const domes = closedDomes?.length ? closedDomes : null
   const bulletOverDome = (b: Combat["bullets"][number]) => !!domes && !b.room && (!!b.hold || pointOverlapsDomes(b.x, b.y, domes, Math.max(48, b.size + 36)))
   const thrownOverDome = (o: Combat["thrown"][number]) => !!domes && !o.room && pointOverlapsDomes(o.x, o.y, domes, 48)
@@ -93,14 +94,14 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   // the horde, its blood and its feathers in WebGL, in the same order; with none, on this canvas
   const fx = combat.enemyEffects, layer = glLayer(ctx, direct)
   if (layer) {
-    if (fx.stains.length || fx.pieces.length || fx.bodies.length) glFloor(layer.open(), fx, camX, layer.at, visible)
+    if (fx.stains.length || fx.pieces.length || fx.bodies.length) glFloor(layer.open(), fx, camX, layer.at, visible, foeVisible)
     // (with nothing lying about to go over it, it waits: each batch laid on the canvas costs)
     const near = (o: { x: number; y: number }) => visible(o.x, o.y + 80, 320, 640)
     if (combat.headgear.pieces.length || combat.racks.some(r => near({ x: r.x, y: r.y ?? floorY })) || combat.chests.some(near) || combat.seats.some(near) || combat.pickups.some(near) || combat.thrown.some(near)) layer.paint()
   } else {
     drawStains(ctx, fx, camX, visible)
     drawPieces(ctx, fx, camX, visible)
-    drawRemains(ctx, fx, camX, visible)
+    drawRemains(ctx, fx, camX, visible, foeVisible)
   }
   drawHeadgear(ctx, combat.headgear, camX, visible)
   combat.racks.forEach(r => {
@@ -205,6 +206,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     drawDummy(ctx, g, x, t)
   }
   combat.targets.forEach(g => {
+    if (foeVisible && hasPlace(g) && !foeVisible(g.room)) return
     if (!visible(g.x, g.y + 60, Math.max(320, g.w + 160), g.h + 240)) return
     if (g.state === "converted" || (g.kind === "undead" && g.deadT > 0 && g.state !== "bird")) return
     const odd = g.kind !== "button" && (!!g.shock || combat.zoneEffectsAt(g.x, g.y - g.h / 2).xray)

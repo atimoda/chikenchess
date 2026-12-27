@@ -12,6 +12,18 @@ No Pátio, no Templo e na Vila, em jogo local, online e no editor, vale a config
 - **Corpo do zumbi** (15 s). Terminada a queda de 1,2 s, a pose deitada fica no cenário, fora dos alvos. **Poça de sangue** (100%) controla a área da poça que cresce sob o corpo. Ambos somem juntos, suavemente nos últimos 0,45 s. Com o tempo em zero a queda termina sem deixar corpo nem poça. Os dois controles de sangue vão de 0 a 200% e zero desliga só o efeito correspondente.
 - **Escopo e limpeza.** O tempo em repouso é o do mundo. Os restos não colidem, não rendem pontos ou Piks, não contam no limite das hordas e não entram no layout. Cada navegador os cria com base no combate local ou nas atualizações do dono do lobby. Acertos agrupados na mesma atualização remota geram um jorro pela redução de vida observada. Entrar depois não recupera restos antigos. Trocar de mundo descarta os efeitos. Em hordas muito grandes, saem primeiro os mais antigos acima de 7.200 peças, 560 gotas ou 200 corpos por mundo.
 
+## Inimigos e a porta das casas (27/12, v2.40.2)
+
+Vale em toda casa enterável e no [Domo geodésico](houses.md#domo-geodésico-1612-v2320), em todos os Pátios, local e online. Regras em `lib/pigchicken/enemy-doors.ts`; testes em `tests/pigchicken-enemy-doors.cases.cjs`.
+
+- **Quem está de cada lado:** todo zumbi ou alien de horda está fora ou em um cômodo. Quem está dentro não vê os inimigos de fora, nem os corpos deles; quem está fora não vê os que entraram numa casa fechada. Na tela dividida, cada vista segue o seu jogador.
+- **Entrar:** com o jogador mais próximo dentro de uma casa, o zumbi anda até a porta mais perto dele e passa por ela. Passa um de cada vez, com 0,9 s entre um e outro (`DOOR_GAP`), somando entradas e saídas da mesma casa. Quem espera a vez fica parado na porta, do lado de fora.
+- **Dentro:** persegue e morde como fora, preso pelas paredes, no térreo. Se o jogador sobe um andar, ele ronda embaixo.
+- **Sair:** quando não há mais jogador naquele cômodo, vai atrás do mais próximo pela porta, também um de cada vez. Se a casa some ou perde a porta, ele fica fora.
+- **Parede:** mordidas, tiros, notas, golpes, raios e explosões só valem entre quem está do mesmo lado.
+- **Aliens:** só os da movimentação *Perseguir* entram, voando pela porta com a mesma fila. As outras formações ficam fora. Os aliens das músicas e do Templo não têm lado: aparecem e são acertados de qualquer lugar.
+- **Online:** o dono do lobby decide quem entra e o cômodo segue junto com cada inimigo. Com o dono numa versão anterior, os inimigos contam como de fora.
+
 ## Hordas
 
 - **Zumbis rondando a galinha fora de alcance** (12/11, v2.9.0; `lib/pigchicken/enemies.ts` `stepEnemy` e `ZOMBIE_ROAM`, desenho em `components/pigchicken/draw/creatures.ts`; testes em `tests/pigchicken-zombies.cases.cjs`). Vale no Pátio, no Templo e na Vila, local e no Pátio online (quem simula é o dono do lobby; os outros navegadores recebem posição e estado). Cada zumbi vai atrás da galinha mais próxima e morde quando está a menos de 62 unidades na horizontal e a menos de 120 (`reachY`) acima ou abaixo dela, como antes.

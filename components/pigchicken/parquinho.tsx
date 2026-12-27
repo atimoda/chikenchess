@@ -43,6 +43,7 @@ import type { NetChickMirror, NetPlayerMirror } from "@/components/chicken/onlin
 import { PLAYER_COLORS, type BotMode } from "@/lib/chicken/lobby"
 import { botRideDelay, botStep, createBotBrain, type BotActions, type BotBrain } from "@/lib/chicken/bot-brain"
 import { botParams } from "@/lib/chicken/bot-params"
+import { wallBetween } from "@/lib/pigchicken/enemy-doors"
 import { botFoe, botItemKind, botWants, floorUnder, roofOver, shotBlocked } from "@/lib/pigchicken/bot-sense"
 import type { NetSpawn } from "@/lib/pigchicken/net-world"
 import { NOTE_FORCES, type NoteForces } from "@/lib/pigchicken/note-force"
@@ -136,7 +137,7 @@ import { cameraGroups, frameGroup, paneCamera, paneView, type CameraPane, type C
 import { paneCanvas, projectPane, type SplitViews } from "./split-view"
 import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
 import { FollowLayer, LayoutColliders, LayoutLayerView, LightGlowLayer, lightOf, PatioTreeStyles, WorldLayer } from "@/components/pigchicken/patio-layout"
-import { houseRooms, roomShotWalls, type RoomRect } from "@/lib/pigchicken/house-rooms"
+import { houseRooms, roomShotWalls, roomWays, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 import { atPortal } from "@/lib/chicken/portal"
 import { DomeFronts } from "@/components/pigchicken/dome-art"
@@ -1352,7 +1353,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         }
         for (const id of [...gongRuns.keys()]) if (!gongSet.has(id)) { gongRuns.delete(id); templeDraw.gongs.delete(`gong:${id}`) }
         const nextBoxes = layoutBoxes(shown)
-        shotRooms = new Map(houseRooms(shown).map(room => [room.id, { id: room.id, ...roomShotWalls(room), rect: room.room, dome: room.dome }]))
+        shotRooms = new Map(houseRooms(shown).map(room => [room.id, { id: room.id, ...roomShotWalls(room), ...roomWays(room), dome: room.dome }]))
+        // (a dome's own platforms and walls stop what is fired in there)
+        for (const room of shotRooms.values()) if (room.dome) room.boxes.push(...layoutBoxes(shown, room.id))
         combat.setHouseRooms(shotRooms)
         for (const pickup of combat.pickups) {
           if (!pickup.resting || pickup.y >= G) continue
@@ -2326,7 +2329,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
             const offered = combat.hover
             const items = kind && !armed && !botSlot ? combat.pickups.filter(p => combat.takeable(p) && botItemKind(p.owned.item, combat.item(p.owned.item)) === kind).map(p => ({ x: p.x, y: p.y, offered: p === offered })) : []
             // (the nearest enemies; whether a shot reaches them is asked only of the first few)
-            const foes = botSetup.mode === "follow" ? [] : combat.targets.filter(botFoe).map(t => ({ id: t.id, x: t.x, y: t.y - t.h / 2, d: Math.hypot(t.x - mx, t.y - t.h / 2 - my) })).filter(f => f.d < 1400).sort((a, b) => a.d - b.d)
+            const foes = botSetup.mode === "follow" ? [] : combat.targets.filter(t => botFoe(t) && !wallBetween(t, houseRoomsStore.roomOf(id))).map(t => ({ id: t.id, x: t.x, y: t.y - t.h / 2, d: Math.hypot(t.x - mx, t.y - t.h / 2 - my) })).filter(f => f.d < 1400).sort((a, b) => a.d - b.d)
               .map((f, i) => ({ id: f.id, x: f.x, y: f.y, clear: i < 5 && !shotBlocked(boxes, bx, by, f.x, f.y, kind === "instrument") }))
             const out = botStep(botNow.brain, {
               me: { x: mx, y: my, vx: xs.vx, vy: xs.vy, grounded: xs.grounded }, leader: { x: body.x, y: body.y, vx: body.vx, grounded: body.grounded }, ground: G,
@@ -2870,12 +2873,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const seePrimary = !viewer || houseRoomsStore.sameRoom(viewer, "p1")
         const showsRoom = viewer ? (room: string | null | undefined) => houseRoomsStore.showsFrom(viewer, room) : undefined
         const closedDomes = closedDomeRects(elementsRef.current, editingRef.current, id => (viewer ? houseRoomsStore.roomOf(viewer) === id : houseRoomsStore.open.has(id)))
+        const showsFoe = (room: string | null | undefined) => houseRoomsStore.showsFoe(viewer, room)
         const own = viewer ? glowAt.get(viewer) : undefined, glowFrom = own ? [own] : glowFromAll
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
         drawOperas(ctx, operaPlay.operas.values(), camX, view, glowFrom, now / 1000)
         direct.raise = over => { over.setTransform(dpr, 0, 0, dpr, 0, 0); over.save(); projectPane(over, camera, main, pane); over.save(); over.translate(jx, camY + jy) }
-        const after = drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes, direct)
+        const after = drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes, direct, showsFoe)
         if (after !== ctx) { ctx.restore(); ctx.restore(); ctx = after }
         for (const ghost of ghosts?.armed() ?? []) {
           if (viewer && !houseRoomsStore.inRoom(viewer, ghost.room)) continue
@@ -2984,7 +2988,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const lensWorld = (x: number, y: number) => ({ x: x + camX, y: y - camY })
         const lensPaint = (lv: ViewRect) => {
           ctx.translate(0, camY)
-          drawWorld(ctx, combat, camX, lv, itemGlowRef.current, showsRoom, glowFrom)
+          drawWorld(ctx, combat, camX, lv, itemGlowRef.current, showsRoom, glowFrom, undefined, undefined, showsFoe)
           drawPoops(ctx, combat, camX, lv)
           drawNoteShots(ctx, combat.noteShots, camX, lv)
           drawBeam(ctx, combat, camX, lv)
