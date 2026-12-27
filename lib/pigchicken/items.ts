@@ -12,6 +12,7 @@ import { cleanStances, defaultStances, withStanceSet, type StanceParam, type Sta
 import { OLD_STANCE_DYNAMICS, STANCES, type Dynamic, type Stance } from './stance-dynamics'
 import { SUSTAIN_BEND } from './sustain-note'
 import { NOTE_AIR } from './wind-air'
+import { FIELD_TARGETS } from './bass-field'
 import { GUITAR_TUNINGS } from './guitar'
 import { CHORD, CHORD_TYPES } from './guitar-ring'
 import { SYNTH_DEFAULT, type SynthNumbers } from './hand-synth'
@@ -203,6 +204,7 @@ export type ItemDef = {
   // Campo de força (lib/pigchicken/bass-field.ts): how far past its edge a note pushes the notes around it (px; 0: none)
   // and how hard (px/s in its middle)
   fieldSize: number; fieldPush: number
+  fieldOn: number // what it pushes: a number of FIELD_TARGETS there (0: the notes and the enemies)
   int2: number
   int3: number
   int4: number
@@ -485,7 +487,7 @@ export const TRAIL_CREAM = '#fff4dc'
 // defaults that keep weapons out of the music block
 const NO_MUSIC = {
   peckPull: 38, instrument: false, voice: 'flute' as VoiceId, pitchSet: 'chord' as PitchSet, octave: 0, span: 2, arp: 'off' as Arp, arpBeat: 4, noteLen: 0.25, wave: 6,
-  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, chordType: CHORD.key, strum: 0.018, noteFan: 0, fieldSize: 0, fieldPush: 0, int2: 0, int3: 0, int4: 0, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, softStart: true, softTime: 0.6, beamTime: 0.6, breath: 0, airVol: NOTE_AIR, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, slideSnap: 60, tongue: 12, valve1: 0, valve2: 0, slideBb: false, plunger: false, chromatic: 1, scaleMarks: true, tuning: 0, pick: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
+  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, chordType: CHORD.key, strum: 0.018, noteFan: 0, fieldSize: 0, fieldPush: 900, fieldOn: 0, int2: 0, int3: 0, int4: 0, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, softStart: true, softTime: 0.6, beamTime: 0.6, breath: 0, airVol: NOTE_AIR, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, slideSnap: 60, tongue: 12, valve1: 0, valve2: 0, slideBb: false, plunger: false, chromatic: 1, scaleMarks: true, tuning: 0, pick: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
   hangRows: 1, hangNotes: 8, hangNotes2: 7, registerBands: 2, registerJump: 12, registerJump2: 12,
   consumable: false, cageSouls: 0, consumeKind: 'food' as const, effectTime: 0, effectSpeed: 1, effectAccel: 1, effectCurve: 'linear' as AccelCurve, effectRamp: 0.5, effectLook: 'none' as EffectLook,
   pivotAt: 'shoulder' as PivotPart, pivotX: 0, pivotY: 0, handOn: false, handX: 0, handY: 0, backOn: false, backX: 0, backY: 0, swapHands: false, grip2On: false, grip2X: 0, grip2Y: 0, classPoints: {}, wingFlip: false, archery: false, drawLen: 30,
@@ -864,7 +866,7 @@ const EBASS: ItemDef = {
   ...GUITAR, id: 'ebass', name: msg("Baixo elétrico"), family: msg("Cordas graves"),
   rate: 8, mag: 60, speed: 720, damage: 14, size: 14, range: 950, spreadBase: 1, spreadMax: 6, weight: 0.85,
   muzzleX: 98, length: 98, voice: 'ebass', octave: -2, noteLen: 0.7, wave: 2, noteFan: 14, strum: 0.05, tremolo: 0,
-  fieldSize: 40, fieldPush: 900,
+  fieldSize: 40,
   stances: defaultStances({
     walk: { chordType: CHORD.minor }, run: { chordType: CHORD.seven }, brood: { chordType: CHORD.add9 },
     crouch: { chordType: CHORD.dim }, crouchWalk: { chordType: CHORD.minorSeven }, crouchRun: { chordType: CHORD.halfDim },
@@ -1420,8 +1422,9 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'pierce', label: msg("Atravessa"), min: 0, max: 10, step: 1, unit: msg("alvos"), group: msg("Projétil") },
   { key: 'range', label: msg("Alcance"), min: 100, max: 3000, step: 50, unit: 'px', group: msg("Projétil") },
   { key: 'size', label: msg("Tamanho"), min: 1, max: 24, step: 1, unit: 'px', group: msg("Projétil") },
-  { key: 'fieldSize', label: msg("Campo de força: tamanho"), min: 0, max: 120, step: 2, unit: 'px', group: msg("Projétil"), hint: msg("Até onde, além da borda da nota, ela empurra as outras notas na direção em que voa; nota grave tem campo maior. 0 = sem campo") },
+  { key: 'fieldSize', label: msg("Campo de força: tamanho"), min: 0, max: 120, step: 2, unit: 'px', group: msg("Projétil"), hint: msg("Até onde, além da borda da nota, ela empurra as outras notas e os inimigos na direção em que voa; nota grave tem campo maior. 0 = sem campo") },
   { key: 'fieldPush', label: msg("Campo de força: empurrão"), min: 0, max: 2000, step: 50, unit: 'px/s', group: msg("Projétil"), hint: msg("A velocidade que o campo dá a uma nota que passa colada; cai até zero na borda do campo. 0 = sem campo") },
+  { key: 'fieldOn', label: msg("O campo empurra"), min: 0, max: FIELD_TARGETS.length - 1, step: 1, group: msg("Projétil"), hint: msg("O que o campo de força desta nota move") },
   { key: 'pellets', label: msg("Projéteis por tiro"), min: 1, max: 16, step: 1, group: msg("Projétil"), hint: msg("Chumbos em leque") },
   { key: 'headStop', label: msg("Micropausa no headshot"), min: 0, max: 400, step: 10, unit: 'ms', group: msg("Impacto"), hint: msg("Acertar a cabeça para a cena por este tempo, só na tela de quem acertou; 0 = sem pausa") },
   { key: 'hitStop', label: msg("Micropausa em qualquer acerto"), min: 0, max: 400, step: 10, unit: 'ms', group: msg("Impacto"), hint: msg("O mesmo em todo acerto direto: tiro, nota, golpe ou arremesso; 0 = sem pausa") },

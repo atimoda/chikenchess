@@ -19,7 +19,7 @@ Vale em todos os Pátios e modos, para todos os players locais e no online.
 
 Cada nota do baixo empurra o que passa perto dela na direção em que ela voa.
 
-- **Ajustes:** em Itens → Projétil, **Campo de força: tamanho** (px além da borda da nota) e **Campo de força: empurrão** (px/s). Baixo elétrico: 40 e 900; todos os outros instrumentos: 0, sem campo. Valem em qualquer instrumento e entram no Salvar no game e no Reverter para o padrão.
+- **Ajustes:** em Itens → Projétil, **Campo de força: tamanho** (px além da borda da nota) e **Campo de força: empurrão** (px/s). Baixo elétrico: 40 e 900; os outros instrumentos: 0 e 900, sem campo até o tamanho subir. **O campo empurra** (`fieldOn`): Notas e inimigos (o padrão), Só notas ou Só inimigos. Os três valem em qualquer instrumento e entram no Salvar no game e no Reverter para o padrão.
 - **Altura:** o valor é o da nota G2. Uma oitava abaixo o campo é 1,2 vez maior e mais forte; uma acima, 0,8 (limites 0,7 e 1,4).
 - **Força:** cheia para quem passa encostado, caindo até zero na borda. Conta a menor distância entre os dois caminhos, não o quadro em que se encontram. Cada nota empurra cada coisa uma vez só.
 - **Nota de defesa que vem vindo:** se o empurrão tira mais da metade da velocidade dela no caminho em que vinha, ela é anulada (ANULOU, conta como cancelamento) e segue como nota rebatida de quem atirou. Senão, só é desviada.
@@ -27,8 +27,9 @@ Cada nota do baixo empurra o que passa perto dela na direção em que ela voa.
 - **Notas rebatidas e bolas:** empurradas; a bola, menos quanto maior for. Notas do Refrão não são empurradas.
 - **Notas de outros instrumentos:** ficam até 1,6 vez mais rápidas e voam até 50% mais longe. As de outro baixo, as seguradas e as que giram ou flutuam em volta do boneco não mudam.
 - **Dentro das casas:** só entre tiros da mesma sala; não alcança as notas de fora.
-- **Ainda não empurra** inimigos, players, itens do chão nem tiros de armas.
-- **Online:** cada navegador aplica o campo das notas de todos ao que ele simula.
+- **Inimigos e bonecos de treino:** empurrados na direção do tiro, com 40% do empurrão (`BODY_PUSH`), quando a nota acerta ou passa perto. O empurrão não soma: uma rajada segura o inimigo longe, sem lançá-lo cada vez mais rápido. Não causa dano. Quem está sendo puxado pelo gancho não se move com ele.
+- **Não empurra** players, itens do chão nem tiros de armas.
+- **Online:** cada navegador aplica o campo das notas de todos ao que ele simula; cada inimigo se move no navegador que cuida dele.
 
 ### Desenho
 

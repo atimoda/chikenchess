@@ -74,7 +74,7 @@ import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type Sta
 import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
-import { ballPush, carry, fieldMeets, fieldPush, forceFieldOf, knockedAway, type ForceField } from './bass-field'
+import { BODY_PUSH, ballPush, carry, fieldMeets, fieldMeetsBox, fieldTargets, fieldPush, forceFieldOf, knockedAway, shove, type ForceField } from './bass-field'
 import { acrossBend, pickGap, tuningNow } from './guitar'
 import { ringBrush, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
@@ -4663,8 +4663,8 @@ export function createCombat() {
       return !!b.field
     })
     for (const b of carriers) {
-      const field = b.field!
-      if (!b.room) for (const n of noteShots) {
+      const field = b.field!, on = fieldTargets(items[b.item].fieldOn)
+      if (on.notes && !b.room) for (const n of noteShots) {
         if (n.solo || n.state === 'missed' || field.done.has(n)) continue
         const met = fieldMeets(b, n, field)
         if (!met || (met.direct && !b.remote && isDefense(n) && (n.parts?.length ?? 1) < noteLoad)) continue
@@ -4678,13 +4678,22 @@ export function createCombat() {
         }
         n.vx = vx; n.vy = vy
       }
-      for (const o of bullets) {
+      if (on.notes) for (const o of bullets) {
         // (the other instruments' notes: not another bass's, nor one still held, spinning or floating round her)
         if (!o.note || o.field || o.orbit || o.float || o.hold?.on || o.room?.id !== b.room?.id || field.done.has(o)) continue
         const met = fieldMeets(b, o, field)
         if (!met) continue
         field.done.add(o)
         carry(o, fieldPush(b, field, met.force), met.force)
+      }
+      // the enemies and the training dummies on its side of the walls (another browser's are moved there)
+      if (on.foes) for (const t of targets) {
+        if ((t.room ?? null) !== (b.room?.id ?? null) || t.kind === 'button' || t.deadT > 0 || (t.mirror && reportHit) || field.done.has(t)) continue
+        const force = fieldMeetsBox(b, { l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y }, field)
+        if (force === null) continue
+        field.done.add(t)
+        const m = t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }, p = shove(m.vx, m.vy, fieldPush(b, field, force * BODY_PUSH))
+        m.vx += p.x; m.vy += p.y
       }
     }
   }
