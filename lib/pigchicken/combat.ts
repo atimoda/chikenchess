@@ -76,7 +76,7 @@ import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumH
 import { droneNote, droneStrum } from './balalaika'
 import { BODY_PUSH, ballPush, carry, fieldMeets, fieldMeetsBox, fieldTargets, fieldPush, forceFieldOf, knockedAway, shove, type ForceField } from './bass-field'
 import { acrossBend, pickGap, tuningNow } from './guitar'
-import { ringBrush, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
+import { CHORD, ringBrush, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
 import { WIND_GRIP, blow as blowAlong, type SpinPull, type Wind } from './weather'
@@ -786,10 +786,18 @@ export function createCombat() {
       if (!by) stanceDefs.set(d, by = {})
       out = by[stance] ??= stanceItem(d, stance)
     }
+    if (d.arp === 'repeat') out = repeated(out)
     return scaleOf(held(), d) instanceof GuitarRingScale ? ringed(out) : out
   }
+  // Repetir plays one note, the aim's, again and again: her stance's chord is for the patterns
+  const repeatDefs = new WeakMap<ItemDef, ItemDef>()
+  function repeated(d: ItemDef): ItemDef {
+    let one = repeatDefs.get(d)
+    if (!one) repeatDefs.set(d, one = d.pellets > 1 || d.chordType !== CHORD.one ? { ...d, pellets: 1, chordType: CHORD.one } : d)
+    return one
+  }
   // on the Violão horizontal (lib/pigchicken/guitar-ring.ts) the Acorde says how many notes sound, a crotchet apart;
-  // all at once running, or when the arpeggiator held repeats them
+  // all at once running; the arpeggiator's patterns walk them
   const ringDefs = new WeakMap<ItemDef, [ItemDef?, ItemDef?]>()
   function ringed(d: ItemDef) {
     const together = runHeld || (!!stance && RING_STRUMS.includes(stance)) || arpHolds(d) ? 1 : 0
@@ -2795,6 +2803,7 @@ export function createCombat() {
       const low = chord.slice().sort((a, b) => a - b)
       return [low[arpIndex(d.arp, arpStep++, low.length)]]
     }
+    if (t.scale instanceof GuitarRingScale) return [base] // the stance's Uma nota: there is nothing to walk
     if (d.gliss) return [base] // the glissando's notes already played while the aim was dragged
     if (sustainOn(d)) return [base] // a sustained note: the one under the aim, held
     if (!walks) return [t.walk(base, 0, d.pitchSet)] // Nota única, Repetir: the aim's note
@@ -3170,13 +3179,14 @@ export function createCombat() {
     const fly = wait > 0 ? Math.min(n, notes.length) : n
     const even = d.instrument && d.noteFan > 0 && n > 1
     // (an instrument whose notes burst, the Teclado: the notes of a chord share one burst's harmony and its ring)
-    const share = d.instrument ? n : 1
+    const share = d.instrument ? n : 1, low = Math.min(...notes), high = Math.max(...notes)
     for (let i = 0; i < fly; i++) {
-      const u = fly === 1 ? rand(-0.5, 0.5) : (i / (fly - 1) - 0.5) * (even ? (fly - 1) / (n - 1) : 1) + (even ? 0 : rand(-0.3, 0.3) / fly)
-      const a = aim.angle + u * spreadDeg * (1 - aim.p) * DEG
-      if (i === 0) first = a
       // the note's turn in the chord
       const turn = fly - 1 - i
+      // (on the Violão horizontal as far apart as the notes' frets, the higher ones clockwise, like the cells)
+      const u = ring && fly > 1 && high > low ? (notes[Math.min(notes.length - 1, turn)] - low) / (high - low) - 0.5 : fly === 1 ? rand(-0.5, 0.5) : (i / (fly - 1) - 0.5) * (even ? (fly - 1) / (n - 1) : 1) + (even ? 0 : rand(-0.3, 0.3) / fly)
+      const a = aim.angle + u * spreadDeg * (1 - aim.p) * DEG
+      if (i === 0) first = a
       const b: Bullet = {
         x: mx, y: my, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dist: 0, damage: damage * bonus, pierce: d.pierce, hits: new Set(), size: d.size * (pedal ? PEDAL_SIZE : 1), drop: d.drop, range: d.range,
         item: h.item, t: 0, explode: d.explodeRadius, explodeDamage: d.explodeDamage * bonus / share, explodePush: d.explodePush / share, fuse: d.fuse, bounce: d.bounce,

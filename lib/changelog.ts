@@ -19,12 +19,15 @@ const RECENT = [
       ] },
       { title: 'Pátio · Violão', items: [
         'O Violão tem uma segunda escala, a Violão horizontal: as 6 cordas dão a volta no boneco, a mais grave por fora e a mais aguda perto dele. A de antes continua, agora com o nome Violão vertical. Troque com Próxima variação.',
-        'Na horizontal, cada posição do boneco toca um acorde a partir da nota clicada: maior parado, menor andando, diminuto agachado, sus4 pulando, 6/9 voando e outros. As notas saem uma por semínima; correndo, todas juntas. A casa de cada nota pisca quando ela soa.',
+        'Na horizontal, cada posição do boneco toca um acorde a partir da nota clicada: 7 correndo, maior pulando, 7M planando, m7 voando, menor no slide e diminuto agachado. Parado e andando sai uma nota só. As notas saem uma por semínima; correndo, todas juntas. A casa de cada nota pisca quando ela soa.',
+        'As notas do acorde ficam na corda clicada, separadas pelos trastes de cada intervalo: no maior, 4 e depois 3 casas adiante. Correndo, elas voam abertas na mesma proporção.',
+        'O arpejador segue o acorde da posição: Subindo, Descendo, Aleatório e os outros padrões tocam só as notas dele.',
         'O acorde de cada posição muda em Itens → Dinâmica pelo estado → Acorde, com 15 opções.',
         'Com o arpejador em Nota única, arrastar a mira com Atirar segurado toca uma nota nova a cada casa ou corda, nas duas escalas do Violão.',
         'Na horizontal, correndo, o sentido do arraste vira a batida: em direção ao boneco (ou no sentido do relógio) as cordas soam da grave para a aguda; ao contrário, da aguda para a grave.',
       ] },
       { title: 'Pátio · Instrumentos', items: [
+        'O arpejador Repetir (a linha de 4 pontinhos) toca sempre uma nota só, a da mira, várias vezes. Antes, em algumas posições, ele repetia o acorde.',
         'No ar, só os instrumentos de sopro empurram o boneco para trás. Violão, violino, teclado, harpa, percussão e os demais não empurram mais.',
         'Com o pente vazio, a mira do Violão, da Balalaika e da Vuvuzela recarrega nota por nota, sem piscar o anel inteiro a cada uma.',
       ] },

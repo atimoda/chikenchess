@@ -88,6 +88,12 @@ test('combat: Repetir plays the aim\'s note again and again; the Nota única one
   const notes = r.hold(Math.round(beatSec(r) / 0.016))
   assert.ok(notes.length >= 3)
   assert.equal(new Set(notes.map(n => n.midi)).size, 1)
+  // a chord's stance too: one note at a time, always the same
+  for (const id of ['guitar', 'balalaika', 'marimbula']) {
+    const c = rig(id, { arp: 'repeat', arpBeat: 4, pellets: 3, fireMode: 'semi' }).hold(Math.round(beatSec(r) / 0.016))
+    assert.ok(c.length >= 3 && c.length <= 6, `${id}: ${c.length}`)
+    assert.equal(new Set(c.map(n => n.midi)).size, 1, id)
+  }
   assert.equal(rig('guitar', { arp: 'off' }).hold(80).length, 1)
 })
 

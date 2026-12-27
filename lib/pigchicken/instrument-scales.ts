@@ -1078,27 +1078,26 @@ export class GuitarRingScale extends GuitarScale {
     const zone = music.zone
     return chordNotesOf(q.chordType, (SCALES[zone.chordScale] ?? SCALES.major).steps, zone.root, root)
   }
-  // the notes of the stance's chord on the fret aimed at, the root first (`n` does not count: the chord says how many);
-  // without Notas cromáticas each one is the zone's scale's nearest; kept under the neck's highest note
+  // the notes of the stance's chord on the fret aimed at, the root first and up (`n` does not count: the chord says how
+  // many); without Notas cromáticas each one is the zone's scale's nearest
   chord(music: Conductor, q: ToneQuery) {
-    const neck = this.neck(music, q), root = this.noteFor(music, q)
-    const top = Math.max(...neck.degrees.map((_, s) => this.noteAt(neck, s, this.frets - 1)))
-    const notes = this.kind(music, q, root).map(o => (q.snap ? music.snap(root + o) : root + o))
-    return fitNeck([...new Set(notes)], top)
+    const root = this.noteFor(music, q)
+    return [...new Set(this.kind(music, q, root).map(o => (q.snap ? music.snap(root + o) : root + o)))]
   }
   /** The chord under the aim in letters (C6/9); a note alone, only its letter. */
   chordName(music: Conductor, q: ToneQuery) { const root = this.noteFor(music, q); return LETTERS[pc(root)] + chordSuffix(q.chordType, this.kind(music, q, root)) }
   // the item's intervals do not count here
   voiced() { return null }
-  /** The cells that play some notes, near the one aimed at: the fewest frets away, then the nearest string (a note the
-   * neck does not have there is left out: -1). */
+  /** The cells of some notes on the string aimed at, each as many frets on as it is semitones up. Twelve frets are the
+   * whole ring and an octave: past the nut they go on round it, on the same letter an octave down. A letter the string
+   * does not have (fewer frets) shows on the nearest cell that plays it (none: -1). */
   cellsOf(music: Conductor, q: ToneQuery, notes: readonly number[]): number[] {
     const t = this.touch(q), cells = this.layout(music, q).cells
     return notes.map(m => {
       let best = -1, score = Infinity
       for (const c of cells) {
-        if (c.midi !== m) continue
-        const d = Math.abs(c.fret - t.fret) * 10 + Math.abs(c.string - t.string)
+        if (pc(c.midi) !== pc(m)) continue
+        const d = (c.string === t.string ? 0 : 1e4) + Math.abs(c.midi - m) * 100 + Math.abs(c.fret - t.fret) + Math.abs(c.string - t.string)
         if (d < score) { score = d; best = c.index }
       }
       return best
