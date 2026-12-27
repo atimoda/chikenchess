@@ -3,6 +3,8 @@
 // weapon, a species). What the note was and what killed it do not make new entries: they are traits the player
 // collects inside each one. The collection (what a player has found) lives in this browser.
 //
+// - The hummingbirds (HUMMER_IDS): the Beija-flor-dourado and seven rare ones, the best company a player can have. Each
+//   has a recipe like the other rare ones and may also live loose by its flower (lib/pigchicken/gold-bird.ts).
 // - SOUL_ENTRIES: 8 species x 5 families alive, 7 x 5 dead (the dragon leaves no undead), the chick, the
 //   Beija-flor-dourado, the rare ones.
 // - entryOf: the entry a soul is (a rare recipe first, in the list's order; else the one of its species, state and
@@ -17,11 +19,12 @@
 import { msg, t as tr } from '../i18n'
 import DEFAULTS_FILE from '../../data/pigchicken/default-souls.json'
 import { liveDefault, onGameDefault } from '../game-defaults'
-import { guideBird, inspirationOf, isGuideBird } from './bird-guide'
+import { guideBird, inspirationOf, isGuideBird, type Plume } from './bird-guide'
+import { isHummer, type HummerId } from './gold-bird'
 import { UNDEAD_LOOK } from './birds'
 import { SOUL_ACT_RANGES, SOUL_HELPS, SOUL_HINDERS, SOUL_HUNTS, soulActBase, type SoulActParams } from './soul-acts'
 import { SOUL_CLASSES, SOUL_FOLLOW_DEFAULTS, SOUL_FOLLOW_RANGES, SOUL_PATTERNS, SOUL_SIDES, soulClassOf, type SoulClassId, type SoulFollowParams } from './soul-follow'
-import { CHICK_SOUL_COLOR, GOLD_SOUL_COLOR, isLoneSpecies, originOf, soulRarity, type SoulNote, type SoulOrigin, type SoulRarity, type SoulShot, type SoulSpecies, type SoulState, type SoulWeapon } from './souls'
+import { CHICK_SOUL_COLOR, GOLD_SOUL_COLOR, goldSoul, isLoneSpecies, newSoul, originOf, soulRarity, soulWorth, type Soul, type SoulNote, type SoulOrigin, type SoulRarity, type SoulShot, type SoulSpecies, type SoulState, type SoulWeapon } from './souls'
 
 export const SOUL_SPECIES_ORDER: readonly SoulSpecies[] = ['horde', 'jelly', 'lantern', 'shell', 'twin', 'mini', 'drum', 'dragon', 'chick', 'gold']
 export const SOUL_SHOT_ORDER: readonly SoulShot[] = ['wind', 'strings', 'keys', 'percussion', 'rebate']
@@ -59,7 +62,7 @@ export const SOUL_SHAPES: Record<SoulShape, { name: string; pixel: number; flap:
   percussion: { name: msg("Gorducha"), pixel: 4, flap: 9 },
   rebate: { name: msg("Coruja"), pixel: 5, flap: 5 },
   chick: { name: msg("Pintinho"), pixel: 3, flap: 10 },
-  hummer: { name: msg("Beija-flor"), pixel: 3, flap: 26 },
+  hummer: { name: msg("Beija-flor"), pixel: 2, flap: 6 },
 }
 export const SOUL_NOTES: Record<SoulNote, string> = { tonic: msg("Tônica"), consonant: msg("Consonante"), tension: msg("Tensão"), leading: msg("Sensível"), outside: msg("Fora da escala") }
 export const SOUL_WEAPONS: Record<SoulWeapon, string> = { blast: msg("Explosão"), bullet: msg("Bala"), arrow: msg("Flecha"), impact: msg("Impacto") }
@@ -71,7 +74,7 @@ export const SOUL_RARITIES: Record<SoulRarity, { name: string; color: string }> 
 // what a rare one asks for: every axis named must be one of the listed (an axis left out: any)
 export type SoulRecipe = { species?: readonly SoulSpecies[]; state?: SoulState; shot?: readonly SoulShot[]; note?: readonly SoulNote[]; weapon?: readonly SoulWeapon[] }
 // halo: the eye glows (the dead ones', and a few rare ones')
-export type SoulLook = { shape: SoulShape; pixel: number; body: string; wing: string; belly: string; beak: string; eye: string; halo: boolean }
+export type SoulLook = { shape: SoulShape; pixel: number; body: string; wing: string; belly: string; beak: string; eye: string; halo: boolean } & Plume
 export type SoulEntry = {
   id: string; name: string
   species: SoulSpecies | null // null: a rare one any species can be
@@ -103,11 +106,13 @@ export const SOUL_RARES_MAX = 40
 const has = <T extends string>(of: Record<T, unknown>, v: unknown): v is T => typeof v === 'string' && Object.prototype.hasOwnProperty.call(of, v)
 const cleanName = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, SOUL_NAME_MAX) : null)
 export const SOUL_LOOK_COLOURS = ['body', 'wing', 'belly', 'beak', 'eye'] as const
+// the hummingbird's own areas, each one optional (SoulLook's Plume)
+export const SOUL_PLUME_COLOURS = ['head', 'throat', 'tail', 'cheek'] as const
 function cleanLook(raw: unknown, base: SoulLook): SoulLook {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = { ...base }
   if (has(SOUL_SHAPES, r.shape)) out.shape = r.shape
   if (typeof r.pixel === 'number' && Number.isFinite(r.pixel)) out.pixel = Math.max(SOUL_PIXEL.min, Math.min(SOUL_PIXEL.max, Math.round(r.pixel)))
-  for (const k of SOUL_LOOK_COLOURS) { const v = r[k]; if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) out[k] = v.toLowerCase() }
+  for (const k of [...SOUL_LOOK_COLOURS, ...SOUL_PLUME_COLOURS]) { const v = r[k]; if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) out[k] = v.toLowerCase() }
   if (typeof r.halo === 'boolean') out.halo = r.halo
   return out
 }
@@ -187,10 +192,19 @@ const rareEntry = (r: SoulRare): SoulEntry => ({
   ...rareAxes(r), name: r.name, rarity: r.rarity, cls: r.cls, look: r.look, bird: r.bird ?? inspirationOf(rareAxes(r)), ...(r.follow ? { follow: r.follow } : {}), ...(r.act ? { act: r.act } : {}), recipe: r.recipe,
 })
 const asRare = (e: SoulEntry): SoulRare => ({ id: e.id, name: e.name, rarity: e.rarity, cls: e.cls, look: e.look, ...(e.bird !== inspirationOf(rareAxes({ id: e.id, recipe: e.recipe ?? {} })) ? { bird: e.bird } : {}), ...(e.follow ? { follow: e.follow } : {}), ...(e.act ? { act: e.act } : {}), recipe: e.recipe ?? {} })
-function rare(id: string, name: string, rarity: SoulRarity, asks: SoulRecipe, body: string, over: Partial<SoulLook> & { cls?: SoulClassId } = {}): SoulEntry {
+function rare(id: string, name: string, rarity: SoulRarity, asks: SoulRecipe, body: string, over: Partial<SoulLook> & { cls?: SoulClassId; follow?: Partial<SoulFollowParams>; act?: Partial<SoulActParams> } = {}): SoulEntry {
   const recipe = cleanRecipe(asks), shot = recipe.shot?.length === 1 ? recipe.shot[0] : null
-  const { cls, ...look } = over
-  return rareEntry({ id: `rare.${id}`, name, rarity, cls: cls ?? soulClassOf({ species: 'horde', shot }), look: { ...rareLook(look.shape ?? shot ?? 'wind', body), ...look }, recipe })
+  const { cls, follow, act, ...look } = over
+  return rareEntry({ id: `rare.${id}`, name, rarity, cls: cls ?? soulClassOf({ species: 'horde', shot }), look: { ...rareLook(look.shape ?? shot ?? 'wind', body), ...look }, ...(follow ? { follow } : {}), ...(act ? { act } : {}), recipe })
+}
+// a hummingbird: its shape and its class; its colours are those of the real bird `like`, unless it says others. It
+// explores a little, near its owner, and dodges the other players (and their Passaguás)
+const HUMMER_FOLLOW: Partial<SoulFollowParams> = { roam: 0.25, roamRange: 600, perchTime: 3, wires: 0.5, trees: 1, platforms: 0, objects: 0.2, alert: 180, flee: 0.8 }
+function hummer(id: string, name: string, rarity: SoulRarity, asks: SoulRecipe, like: string, over: { look?: Partial<SoulLook>; follow?: Partial<SoulFollowParams>; act?: Partial<SoulActParams> } = {}): SoulEntry {
+  const b = guideBird(like)
+  return rare(id, name, rarity, asks, b.body, {
+    shape: 'hummer', cls: 'hummer', wing: b.wing, belly: b.belly, beak: b.beak, ...b.plume, ...over.look, follow: { ...HUMMER_FOLLOW, ...over.follow }, ...(over.act ? { act: over.act } : {}),
+  })
 }
 // the rare ones, the most particular first: a soul is the first one whose recipe it fits
 export const RARE_SOULS: readonly SoulEntry[] = [
@@ -206,6 +220,18 @@ export const RARE_SOULS: readonly SoulEntry[] = [
   rare('flechada', msg("Flechada"), 'rare', { state: 'dead', weapon: ['arrow'], note: ['tonic'] }, '#2a9d8f', { shape: 'strings', eye: '#ffffff', halo: true, cls: 'patrol' }),
   rare('estilhaco', msg("Estilhaço"), 'legendary', { state: 'dead', weapon: ['blast'], note: ['outside'] }, '#ff006e', { shape: 'percussion', pixel: 5, eye: '#ffd23f', halo: true, cls: 'rhythm' }),
   rare('bala-perdida', msg("Bala Perdida"), 'rare', { state: 'dead', weapon: ['bullet'], note: ['leading'] }, '#adb5bd', { shape: 'wind', eye: '#4cc9f0', halo: true, cls: 'lazy' }),
+  // the hummingbirds. The paper one is a child's drawing on squared paper, in its own colours (components/pigchicken/draw/hummingbird-art.ts)
+  hummer('beija-flor-de-papel', msg("Beija-flor-de-papel"), 'legendary', { species: ['dragon'], state: 'alive', shot: ['wind'], note: ['tension'] }, 'heliodoxa-rubricauda', { look: { body: '#aad654', wing: '#70c8f8', belly: '#ff5cad', beak: '#17171c', throat: '#ff5cad', tail: '#9268dc', cheek: '#ff5cad' }, act: { every: 1.5, power: 0.8 } }),
+  hummer('brilho-de-fogo', msg("Beija-flor-brilho-de-fogo"), 'legendary', { species: ['dragon'], state: 'alive', shot: ['strings'], note: ['leading'] }, 'topaza-pella', { act: { power: 0.9 } }),
+  // brave: it defends its owner and backs off from nobody
+  hummer('tesoura', msg("Beija-flor-tesoura"), 'rare', { species: ['jelly'], state: 'alive', shot: ['strings'], note: ['tonic'] }, 'eupetomena-macroura', { follow: { alert: 0, flee: 0 }, act: { power: 0.7 } }),
+  // the smallest and the quickest
+  hummer('ametista', msg("Estrelinha-ametista"), 'rare', { species: ['mini'], state: 'alive', shot: ['wind'], note: ['tension'] }, 'calliphlox-amethystina', { follow: { speed: 900, patternTime: 1.1, patternSize: 90 } }),
+  // it goes far for an item
+  hummer('besourinho', msg("Besourinho-de-bico-vermelho"), 'rare', { species: ['shell'], state: 'alive', shot: ['percussion'], note: ['leading'] }, 'chlorostilbon-lucidus', { act: { range: 1100 } }),
+  hummer('papo-branco', msg("Beija-flor-de-papo-branco"), 'rare', { species: ['lantern'], state: 'alive', shot: ['keys'], note: ['tonic'] }, 'leucochloris-albicollis', { act: { song: 0.7 } }),
+  // the only one that comes back from the dead, and it bears no grudge
+  hummer('beija-flor-preto', msg("Beija-flor-preto"), 'rare', { state: 'dead', weapon: ['arrow'], shot: ['strings'], note: ['tension'] }, 'florisuga-fusca', { look: { eye: '#ffffff' }, act: { hinder: 'none', chance: 0, range: 900 } }),
 ]
 // the ones the rule makes: their ids, species, states and families never change
 const BASE_SOULS: readonly SoulEntry[] = [
@@ -214,10 +240,10 @@ const BASE_SOULS: readonly SoulEntry[] = [
     ...(species === 'dragon' ? [] : SOUL_SHOT_ORDER.map(shot => baseEntry(species, 'dead', shot))),
   ]),
   { id: 'chick', name: msg("Pintinho"), species: 'chick', state: 'alive', shot: null, rarity: 'common', cls: 'chick', look: baseLook('chick', 'alive', 'chick'), bird: inspirationOf({ id: 'chick', species: 'chick', state: 'alive', shot: null }) },
-  // the Beija-flor-dourado (lib/pigchicken/gold-bird.ts): gold all over, with a glowing eye; a hunter of souls
+  // the Beija-flor-dourado (lib/pigchicken/gold-bird.ts): gold all over; a hunter of souls
   {
     id: 'gold', name: msg("Beija-flor-dourado"), species: 'gold', state: 'alive', shot: null, rarity: 'legendary', cls: 'hummer',
-    look: { shape: 'hummer', pixel: SOUL_SHAPES.hummer.pixel, body: GOLD_SOUL_COLOR, wing: '#fff1a8', belly: '#fff7d6', beak: '#5a3d0a', eye: '#fffbe0', halo: true },
+    look: { shape: 'hummer', pixel: SOUL_SHAPES.hummer.pixel, body: GOLD_SOUL_COLOR, wing: '#ffe88a', belly: '#fff0b0', beak: '#17171c', eye: '#17171c', halo: false, throat: '#ffdf6b', tail: '#e88f0c', cheek: '#ff9a3d' },
     bird: inspirationOf({ id: 'gold', species: 'gold', state: 'alive', shot: null }),
   },
 ]
@@ -227,7 +253,10 @@ export const CODE_SOUL_ENTRIES: readonly SoulEntry[] = [...BASE_SOULS, ...RARE_S
 // A soul of the rule keeps its id, species, state and family; its sheet holds only what differs from the code's. The
 // rare ones are a list of their own, kept whole once anything in it differs from the code's.
 export type SoulSheet = { name?: string; rarity?: SoulRarity; cls?: SoulClassId; look?: Partial<SoulLook>; bird?: string; follow?: Partial<SoulFollowParams>; act?: Partial<SoulActParams> }
-export type SoulsFile = { sheets?: Record<string, SoulSheet>; rares?: SoulRare[] }
+// gone: the hummingbirds an admin took out of the list. A list of rare ones saved before they existed names none, so
+// the ones it says nothing about come after its own
+export type SoulsFile = { sheets?: Record<string, SoulSheet>; rares?: SoulRare[]; gone?: string[] }
+const RARE_HUMMERS = RARE_SOULS.filter(e => isHummer(e.id))
 function cleanRare(raw: unknown, taken: Set<string>): SoulRare | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
@@ -242,7 +271,7 @@ function cleanRare(raw: unknown, taken: Set<string>): SoulRare | null {
 }
 /** The code's catalogue with a sheets file over it (whatever it holds: the unknown is dropped). */
 export function soulEntriesOver(file: unknown): SoulEntry[] {
-  const f = (file && typeof file === 'object' && !Array.isArray(file) ? file : {}) as { sheets?: unknown; rares?: unknown }
+  const f = (file && typeof file === 'object' && !Array.isArray(file) ? file : {}) as { sheets?: unknown; rares?: unknown; gone?: unknown }
   const sheets = (f.sheets && typeof f.sheets === 'object' && !Array.isArray(f.sheets) ? f.sheets : {}) as Record<string, unknown>
   const base = BASE_SOULS.map(e => {
     const s = sheets[e.id]
@@ -251,8 +280,9 @@ export function soulEntriesOver(file: unknown): SoulEntry[] {
     return { ...e, name: cleanName(r.name) ?? e.name, rarity: has(SOUL_RARITIES, r.rarity) ? r.rarity : e.rarity, cls: has(SOUL_CLASSES, r.cls) ? r.cls : e.cls, look: cleanLook(r.look, e.look), bird: isGuideBird(r.bird) ? r.bird : e.bird, ...(follow ? { follow } : {}), ...(act ? { act } : {}) }
   })
   if (!Array.isArray(f.rares)) return [...base, ...RARE_SOULS]
-  const taken = new Set<string>()
-  return [...base, ...f.rares.slice(0, SOUL_RARES_MAX).map(r => cleanRare(r, taken)).filter((r): r is SoulRare => !!r).map(rareEntry)]
+  const taken = new Set<string>(), gone = Array.isArray(f.gone) ? f.gone : []
+  const rares = f.rares.slice(0, SOUL_RARES_MAX).map(r => cleanRare(r, taken)).filter((r): r is SoulRare => !!r).map(rareEntry)
+  return [...base, ...rares, ...RARE_HUMMERS.filter(e => !taken.has(e.id) && !gone.includes(e.id))]
 }
 // the same whatever the order of its keys
 const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x)) ?? ''
@@ -266,7 +296,7 @@ export function soulsFile(entries: readonly SoulEntry[]): SoulsFile {
     if (e.name !== code.name) s.name = e.name
     if (e.rarity !== code.rarity) s.rarity = e.rarity
     if (e.cls !== code.cls) s.cls = e.cls
-    for (const k of Object.keys(code.look) as (keyof SoulLook)[]) if (e.look[k] !== code.look[k]) (look as Record<string, unknown>)[k] = e.look[k]
+    for (const k of [...Object.keys(code.look), ...SOUL_PLUME_COLOURS.filter(c => !(c in code.look) && e.look[c])] as (keyof SoulLook)[]) if (e.look[k] !== code.look[k]) (look as Record<string, unknown>)[k] = e.look[k]
     if (Object.keys(look).length) s.look = look
     if (e.bird !== code.bird) s.bird = e.bird
     if (e.follow && Object.keys(e.follow).length) s.follow = e.follow
@@ -275,14 +305,18 @@ export function soulsFile(entries: readonly SoulEntry[]): SoulsFile {
   }
   if (Object.keys(sheets).length) out.sheets = sheets
   const rares = entries.filter(e => e.recipe).map(asRare)
-  if (canon(rares) !== canon(RARE_SOULS.map(asRare))) out.rares = rares
+  if (canon(rares) !== canon(RARE_SOULS.map(asRare))) {
+    out.rares = rares
+    const gone = RARE_HUMMERS.filter(e => !rares.some(r => r.id === e.id)).map(e => e.id)
+    if (gone.length) out.gone = gone
+  }
   return out
 }
 /** Why a sheets file is not valid (an unknown soul or field, a value the game would change), or null. */
 export function soulsFileProblem(value: unknown): string | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return 'O arquivo precisa ser um objeto.'
-  for (const k of Object.keys(value)) if (k !== 'sheets' && k !== 'rares') return `${k}: campo desconhecido.`
-  const v = value as { sheets?: unknown; rares?: unknown }, back = soulsFile(soulEntriesOver(value))
+  for (const k of Object.keys(value)) if (k !== 'sheets' && k !== 'rares' && k !== 'gone') return `${k}: campo desconhecido.`
+  const v = value as { sheets?: unknown; rares?: unknown; gone?: unknown }, back = soulsFile(soulEntriesOver(value))
   if ('sheets' in v) {
     if (!v.sheets || typeof v.sheets !== 'object' || Array.isArray(v.sheets)) return 'sheets: precisa ser um objeto com um campo por alma.'
     for (const [id, sheet] of Object.entries(v.sheets)) {
@@ -294,8 +328,10 @@ export function soulsFileProblem(value: unknown): string | null {
     if (!Array.isArray(v.rares)) return 'rares: precisa ser uma lista.'
     const want = back.rares ?? RARE_SOULS.map(asRare)
     for (let i = 0; i < v.rares.length; i++) if (canon(want[i]) !== canon(v.rares[i])) return `rares[${i}]: campo desconhecido, valor inválido ou id repetido.`
-    if (want.length !== v.rares.length) return 'rares: lista inválida.'
+    // (after its own come the hummingbirds it says nothing about)
+    if (want.slice(v.rares.length).some(r => !isHummer(r.id))) return 'rares: lista inválida.'
   }
+  if ('gone' in v && canon(back.gone) !== canon(v.gone)) return 'gone: precisa ser a lista dos beija-flores que saíram de rares.'
   return null
 }
 
@@ -342,6 +378,18 @@ export const entryFollowParams = (e: SoulEntry): SoulFollowParams => ({ ...SOUL_
 export const entryActBase = (e: SoulEntry): SoulActParams => soulActBase(e.cls, e.state, e.rarity, e.species)
 export const entryActParams = (e: SoulEntry): SoulActParams => ({ ...entryActBase(e), ...e.act })
 
+// ---------- the hummingbirds ----------
+/** the sheet of a hummingbird by its id (one an admin took out of the catalogue: the Beija-flor-dourado's) */
+export const hummerEntry = (id: HummerId, entries: readonly SoulEntry[] = live): SoulEntry => entries.find(e => e.id === id) ?? entries.find(e => e.id === 'gold')!
+/** The soul of a hummingbird caught by its flower: what its recipe would have made (so it is that entry of the
+ * library everywhere), counting as `worth` souls. The Beija-flor-dourado's also hunts the way its flower says (act). */
+export function hummerSoul(id: number, kind: HummerId, worth: number, act?: Partial<SoulActParams>): Soul {
+  const e = hummerEntry(kind), r = e.recipe
+  if (!r) return goldSoul(id, worth, act)
+  const origin = originOf(r.species?.[0] ?? 'horde', r.state ?? 'alive', { shot: r.shot?.[0] ?? 'wind', note: r.note?.[0] ?? 'consonant', weapon: r.weapon?.[0] ?? null })
+  return { ...newSoul(id, origin, e.look.body, null), worth: soulWorth({ worth }) }
+}
+
 // ---------- traits: the notes and the weapons an entry can be found with ----------
 const traits = new WeakMap<readonly SoulEntry[], Map<string, { notes: SoulNote[]; weapons: SoulWeapon[] }>>()
 function traitTable(entries: readonly SoulEntry[]) {
@@ -371,10 +419,12 @@ const RECIPE_SHOTS: Record<SoulShot, string> = { wind: msg("um instrumento de So
 const RECIPE_WEAPONS: Record<SoulWeapon, string> = { blast: msg("uma explosão"), bullet: msg("uma arma de fogo"), arrow: msg("uma flecha"), impact: msg("um golpe") }
 const RECIPE_NOTES: Record<SoulNote, string> = { tonic: msg("a tônica"), consonant: msg("uma consonante (terça ou quinta)"), tension: msg("uma nota de tensão"), leading: msg("a sensível (sétima)"), outside: msg("uma nota fora da escala") }
 /** What to do to get a soul of this entry: which alien, how it has to die (by music or by a weapon), with which
- * family of instrument and, for a rare one, on which note. */
-export function recipeText(e: SoulEntry): string {
+ * family of instrument and, for a rare one, on which note. A hummingbird may also be caught by its flower (loose:
+ * without saying so). */
+export function recipeText(e: SoulEntry, loose = false): string {
   if (e.species === 'chick') return tr('Capture um pintinho com o Passaguá.')
   if (e.species === 'gold') return tr('Capture o Beija-flor-dourado com o Passaguá. Ele foge de quem chega perto: canse-o ou cerque-o.')
+  if (isHummer(e.id) && !loose) return tr('{recipe} Ou capture-o solto, perto da flor dele, num Pátio que a tenha.', { recipe: recipeText(e, true) })
   const r: SoulRecipe = e.recipe ?? { species: e.species ? [e.species] : undefined, state: e.state, shot: e.shot ? [e.shot] : undefined }
   const who = r.species?.length ? tr('um alien {species}', { species: or(r.species.map(s => tr(SOUL_SPECIES[s].name))) }) : tr('um alien qualquer')
   const play = r.shot?.length ? or(r.shot.map(s => tr(RECIPE_SHOTS[s]))) : tr('qualquer instrumento')

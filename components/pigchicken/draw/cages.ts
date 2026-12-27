@@ -69,6 +69,7 @@ export function drawChickStill(ctx: Ctx, style: number, x: number, y: number, h:
 
 // ---------- a cage with its souls, as one image ----------
 const BIRD_CELL = 1.9 // units of the cage's art per pixel of a bird
+const HUMMER_CELL = 1.25 // a hummingbird's drawing has more and smaller pixels
 const CHICK_H = 27 // a chick's height, in units of the cage's art
 type Pic = { canvas: HTMLCanvasElement; key: string }
 const pics = new WeakMap<CageState, Pic>()
@@ -95,7 +96,7 @@ export function cagePic(item: ItemId, cage: CageState): HTMLCanvasElement | null
       // its feet on the floor, a little into it for the ones further back
       drawChickStill(g, s.chick ?? 0, fx0 + 8 + at.u * Math.max(0, fx1 - fx0 - 16), fy - at.v * 3, CHICK_H, at.face)
     } else {
-      const look = soulLook(s), k = BIRD_CELL / look.pixel
+      const look = soulLook(s), k = (look.shape === "hummer" ? HUMMER_CELL : BIRD_CELL) / look.pixel
       g.save(); g.translate(bx + at.u * bw, by + at.v * bh); g.scale(k, k)
       drawSoulArt(g, 0, 0, at.face, 0, look, false, true) // resting, its wing folded
       g.restore()

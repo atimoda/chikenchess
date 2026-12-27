@@ -81,7 +81,7 @@
 | Pátio: Piks, saco de dinheiro, ovos de ouro, cesto e Cofre do globo | [piks.md](docs/mechanics/patio/piks.md) |
 | Pátio: Gaiolas (modelos, limites, captura, negação, espanto, online) | [cages.md](docs/mechanics/patio/cages.md) |
 | Pátio: pássaros e almas que exploram, pousos, fuga e cocô | [birds-explore.md](docs/mechanics/patio/birds-explore.md) |
-| Pátio: Beija-flor-dourado e almas caçadoras | [gold-bird.md](docs/mechanics/patio/gold-bird.md) |
+| Pátio: beija-flores e almas caçadoras | [gold-bird.md](docs/mechanics/patio/gold-bird.md) |
 | Pátio: Trator com caçamba (modos, eventos, dirigir, online) | [tractor.md](docs/mechanics/patio/tractor.md) |
 | Pátio: Parquinho (Balanço, Gangorra, Escorregador, Trepa-trepa, Star Flyer, Roda-gigante, Montanha-russa, Peso) | [playground.md](docs/mechanics/patio/playground.md) |
 | Pátio: Fogos de artifício (motor físico, estilos, gatilhos) | [fireworks.md](docs/mechanics/patio/fireworks.md) |

@@ -15,7 +15,7 @@ import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, isWind, 
 import { SOUL_FLIGHT, createSoulBrain, soulErrandStep, soulFollowStep, spreadSouls, type SoulAir, type SoulBrain, type SoulFollowParams } from './soul-follow'
 import { newSoulRoam, roamLift, soulFleeStep, soulRoamStep, type SoulRoam } from './soul-roam'
 import { POOP, newPoop, poopFall, poopHits, poopKnock, poopUnder, poopWait, type Poop } from './poop'
-import { SOUL_ACT, actClockStep, actDone, actLerp, hinderOf, huntOrder, newActClock, songDue, type SoulActClock, type SoulActParams, type SoulHinder } from './soul-acts'
+import { FRIEND_ORDER, SOUL_ACT, actClockStep, actDone, actLerp, hinderOf, huntOrder, newActClock, songDue, type SoulActClock, type SoulActParams, type SoulHelp, type SoulHinder } from './soul-acts'
 import { birdClips, guideBird } from './bird-guide'
 import { entryActParams, entryFollowParams, entryOf } from './soul-library'
 import { boxContains, crossedTop, landing } from './box-tops'
@@ -195,6 +195,8 @@ export type FreeSoul = {
   // the real bird its entry takes after (lib/pigchicken/bird-guide.ts): the voice of its notes and the song it sings
   // now and then; sang: when it last did (s of the souls' clock)
   bird: string; sang: number
+  // a 'friend' (a hummingbird): when it last broke her fall (s of the souls' clock) and the last item it brought her
+  stepped: number; brought: Pickup | null
   // in a portal with its owner: where it was when she went in (it flies from there to the portal's centre) and how big
   // it is drawn meanwhile (1 .. 0 inside; missing: its own size)
   portal?: { x: number; y: number } | null; k?: number
@@ -4972,7 +4974,7 @@ export function createCombat() {
     const hers = invOf(f.owner)
     let best: Pickup | null = null, near = f.act.range
     for (const p of pickups) {
-      if (p.owned.cage || isMoney(p.owned.item) || p.mirror !== undefined || p.room || !p.resting || p.noPick > 0 || Math.hypot(p.x - her.x, p.y - her.y) < SOUL_ACT.fetch.near * her.scale || racks.some(r => r.pickupId === p.id) || freed.some(o => o.job?.item === p)) continue
+      if (p.owned.cage || isMoney(p.owned.item) || p.mirror !== undefined || p.room || !p.resting || p.noPick > 0 || Math.hypot(p.x - her.x, p.y - her.y) < SOUL_ACT.fetch.near * her.scale || racks.some(r => r.pickupId === p.id) || freed.some(o => o.job?.item === p) || f.brought === p) continue
       const has = hers.find(o => o.item === p.owned.item)
       const g = ownGroup(p.owned.item)
       if (has ? has.ammo >= (CONSUMABLE_LIMITS[has.item] ?? 0) : hers.length >= limit || countIn(hers, g) >= capOf(f.owner === active ? lastBody : loadouts.get(f.owner)?.lastBody, g)) continue
@@ -5178,7 +5180,7 @@ export function createCombat() {
     // it got there
     const actor = actorOf(f.owner), force = f.act.force, v = soulVoice(f)
     if (job.kind === 'fetch') { job.kind = 'carry'; job.t = 0; if (job.item) hang(f, job.item); out.note(v, chordNote(1, 24), 0, 0.08, 0.35); return true }
-    if (job.kind === 'carry') return false
+    if (job.kind === 'carry') { if (f.act.help === 'friend') f.brought = job.item ?? null; return false }
     if (job.kind === 'step') {
       // whatever her fall was, she leaves upwards
       actor?.push(0, -(actLerp(SOUL_ACT.step.lift, f.act.power) + Math.max(0, fall?.vy ?? 0)))
@@ -5211,9 +5213,11 @@ export function createCombat() {
       texts.push({ x: f.x, y: f.y - 20, text: '♪', life: 1.2, color: f.soul.color, size: 18 })
     }
     if (actClockStep(f.clock, f.act, f.soul, dt)) { soulHinders(f, her); return }
+    // a friend breaks her fall whatever its clock says, every few seconds
+    if (f.act.help === 'friend' && soulClock - f.stepped >= SOUL_ACT.step.again && soulSteps(f, her)) { f.stepped = soulClock; f.acts++; return }
     if (!f.clock.ready) return
-    const h = f.act.help
-    const did = h === 'sing' ? soulSings(f, false) : h === 'beat' ? onBeat && soulSings(f, true) : h === 'fetch' ? soulFetches(f, her) : h === 'warn' ? soulWarns(f, her) : h === 'step' ? soulSteps(f, her) : h === 'hunt' ? soulHunts(f) : false
+    const help = (h: SoulHelp): boolean => h === 'sing' ? soulSings(f, false) : h === 'beat' ? onBeat && soulSings(f, true) : h === 'fetch' ? soulFetches(f, her) : h === 'warn' ? soulWarns(f, her) : h === 'step' ? soulSteps(f, her) : h === 'hunt' ? soulHunts(f) : h === 'friend' ? FRIEND_ORDER.some(help) : false
+    const did = help(f.act.help)
     if (did) { actDone(f.clock, f.act); f.acts++ }
   }
 
@@ -5224,7 +5228,7 @@ export function createCombat() {
     const entry = entryOf(soul), params = entryFollowParams(entry), act = { ...entryActParams(entry), ...soul.act }, brain = createSoulBrain(x, y, params)
     // it pops out, down and to one side
     brain.vx = rand(-160, 160); brain.vy = rand(80, 180)
-    freed.push({ soul, owner, x, y, face: brain.vx >= 0 ? 1 : -1, t: 0, brain, params, roam: newSoulRoam(params), poopIn: poopWait(act.poopEvery, Math.random, true), recallIn: null, away: null, act, clock: newActClock(act), job: null, acts: 0, warned: null, bird: entry.bird, sang: -Infinity })
+    freed.push({ soul, owner, x, y, face: brain.vx >= 0 ? 1 : -1, t: 0, brain, params, roam: newSoulRoam(params), poopIn: poopWait(act.poopEvery, Math.random, true), recallIn: null, away: null, act, clock: newActClock(act), job: null, acts: 0, warned: null, bird: entry.bird, sang: -Infinity, stepped: -Infinity, brought: null })
   }
 
   // the zombies of a Casa de ópera (lib/pigchicken/opera.ts): what each goes after, whom it bites, what becomes of the
@@ -5468,7 +5472,7 @@ export function createCombat() {
         for (const soul of [...c.cages.flatMap(k => k.souls), ...c.loose]) nextId = Math.max(nextId, soul.id + 1)
         for (const soul of c.loose) {
           const entry = entryOf(soul), params = entryFollowParams(entry), act = { ...entryActParams(entry), ...soul.act }
-          freed.push({ soul, owner: id, x: 0, y: 0, face: 1, t: 0, brain: createSoulBrain(0, 0, params), params, roam: newSoulRoam(params), poopIn: poopWait(act.poopEvery, Math.random, true), recallIn: null, away: null, act, clock: newActClock(act), job: null, acts: 0, warned: null, bird: entry.bird, sang: -Infinity, portal: { x: 0, y: 0 }, k: 0 })
+          freed.push({ soul, owner: id, x: 0, y: 0, face: 1, t: 0, brain: createSoulBrain(0, 0, params), params, roam: newSoulRoam(params), poopIn: poopWait(act.poopEvery, Math.random, true), recallIn: null, away: null, act, clock: newActClock(act), job: null, acts: 0, warned: null, bird: entry.bird, sang: -Infinity, stepped: -Infinity, brought: null, portal: { x: 0, y: 0 }, k: 0 })
         }
       }
     },

@@ -13,11 +13,11 @@
 import { BIRDS, type BirdId } from './birds'
 import { netIdFor } from './net-world'
 import { SOUL_ACT_DEFAULTS, SOUL_ACT_RANGES, SOUL_HUNT_ORDER } from './soul-acts'
-import { goldSoul, newSoul, type Soul, type SoulNote, type SoulOrigin, type SoulShot, type SoulSpecies, type SoulWeapon } from './souls'
+import { goldSoul, newSoul, soulWorth, type Soul, type SoulNote, type SoulOrigin, type SoulShot, type SoulSpecies, type SoulWeapon } from './souls'
 
 // what a soul is, without its id: [species, state, shot, note, weapon, color, bird]
 // (the last one: its bird; a chick's is its look, its place in CHICK_STYLES; a Beija-flor-dourado's, the souls it
-// counts as)
+// counts as; another hummingbird's caught by its flower, [the souls it counts as])
 export type NetSoulWho = [string, string, string | null, string | null, string | null, string, string | number | number[] | null]
 // a soul flying free: [id, x, y, face, who?, k?] (who: only until the others have it, and with everything now and
 // then; k: how big it is drawn while a portal sucks it in with its owner, 1 .. 0; missing: its own size)
@@ -54,7 +54,7 @@ function goldFromWho(id: number, raw: unknown): Soul {
   const lim = (v: unknown, k: 'huntSpeed' | 'every' | 'range') => { const r = SOUL_ACT_RANGES[k]; return num(v) ? Math.max(r.min, Math.min(r.max, v)) : SOUL_ACT_DEFAULTS[k] }
   return goldSoul(id, num(l[0]) ? l[0] : 1, hunt ? { help: 'hunt', hunt, huntSpeed: lim(l[2], 'huntSpeed'), every: lim(l[3], 'every'), range: lim(l[4], 'range') } : undefined)
 }
-export const soulWho = (s: Soul): NetSoulWho => [s.species, s.state, s.shot, s.note, s.weapon, s.color, s.species === 'chick' ? s.chick ?? null : s.species === 'gold' ? goldWho(s) : s.bird]
+export const soulWho = (s: Soul): NetSoulWho => [s.species, s.state, s.shot, s.note, s.weapon, s.color, s.species === 'chick' ? s.chick ?? null : s.species === 'gold' ? goldWho(s) : s.worth ? [s.worth] : s.bird]
 
 /** a soul from what another browser says it is (null: not a soul); its rarity is worked out here */
 export function soulFromWho(who: unknown, id: number): Soul | null {
@@ -64,6 +64,7 @@ export function soulFromWho(who: unknown, id: number): Soul | null {
   const origin: SoulOrigin = { species, state, shot: one(SHOTS, who[2]), note: one(NOTES, who[3]), weapon: state === 'dead' ? one(WEAPONS, who[4]) ?? 'impact' : null }
   if (species === 'chick') return { ...newSoul(id, origin, color, null), ...(Number.isInteger(who[6]) && who[6] >= 0 && who[6] < 256 ? { chick: who[6] as number } : {}) }
   if (species === 'gold') return goldFromWho(id, who[6])
+  if (Array.isArray(who[6]) && num(who[6][0])) return { ...newSoul(id, origin, color, null), worth: soulWorth({ worth: who[6][0] }) }
   return newSoul(id, origin, color, one(BIRDS, who[6]) as BirdId | null)
 }
 

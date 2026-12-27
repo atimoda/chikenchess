@@ -1,4 +1,4 @@
-// The Beija-flor-dourado: a golden hummingbird that lives loose in a Pátio and is very hard to catch, like the golden
+// The hummingbirds of the Pátio and their flowers. First the Beija-flor-dourado: a golden hummingbird that lives loose in a Pátio and is very hard to catch, like the golden
 // snitch of a broom game. An element of the layout (Modo editor → Almas) is its flower: it is born there, wanders
 // the Pátio hovering from spot to spot and darts away from any player that comes near. Only a Passaguá catches it,
 // and then it is a soul like the others (species 'gold', lib/pigchicken/souls.ts) that counts as many.
@@ -9,9 +9,18 @@
 import { msg } from '../i18n'
 import { SOUL_HUNTS, type SoulActParams, type SoulHunt } from './soul-acts'
 
+// ---------- which hummingbird ----------
+
+// A flower says which hummingbird lives by it (`kind`): the Beija-flor-dourado or one of the rare ones, by its id in
+// the Biblioteca de almas (lib/pigchicken/soul-library.ts). The flower wears its colours. They all fly loose the same way.
+export const HUMMER_IDS = ['gold', 'rare.beija-flor-de-papel', 'rare.brilho-de-fogo', 'rare.tesoura', 'rare.ametista', 'rare.besourinho', 'rare.papo-branco', 'rare.beija-flor-preto'] as const
+export type HummerId = (typeof HUMMER_IDS)[number]
+export const isHummer = (v: unknown): v is HummerId => HUMMER_IDS.includes(v as HummerId)
+
 // ---------- params ----------
 
 export type GoldBirdParams = {
+  kind: HummerId // which hummingbird lives by this flower
   speed: number // px/s from one spot to the next while nobody bothers it
   fleeSpeed: number // px/s running from a player
   alert: number // px: a player nearer than this scares it
@@ -23,14 +32,14 @@ export type GoldBirdParams = {
   height: number // px it keeps over the floor at least
   respawn: number // s after it was caught until another one is born at the flower; 0: never (until the Pátio opens again)
   worth: number // the souls it counts as in a Gaiola
-  // caught and let out of the Gaiola, it hunts souls for its owner (lib/pigchicken/soul-acts.ts, "Caçar almas"):
+  // the Beija-flor-dourado, caught and let out of the Gaiola, hunts souls for its owner (lib/pigchicken/soul-acts.ts, "Caçar almas"):
   hunt: SoulHunt // what it goes for
   huntSpeed: number // px/s it flies at its prey
   huntEvery: number // s between two catches
   huntRange: number // px: how far from itself it sees a prey
 }
-export type GoldNumber = Exclude<keyof GoldBirdParams, 'hunt'>
-export const GOLD_BIRD_DEFAULTS: GoldBirdParams = { speed: 260, fleeSpeed: 900, alert: 420, react: 0.12, hover: 1.2, range: 0, stamina: 6, rest: 1.5, height: 140, respawn: 0, worth: 25, hunt: 'free', huntSpeed: 700, huntEvery: 4, huntRange: 700 }
+export type GoldNumber = Exclude<keyof GoldBirdParams, 'hunt' | 'kind'>
+export const GOLD_BIRD_DEFAULTS: GoldBirdParams = { kind: 'gold', speed: 260, fleeSpeed: 900, alert: 420, react: 0.12, hover: 1.2, range: 0, stamina: 6, rest: 1.5, height: 140, respawn: 0, worth: 25, hunt: 'free', huntSpeed: 700, huntEvery: 4, huntRange: 700 }
 export const GOLD_BIRD_RANGES: Record<GoldNumber, { min: number; max: number; step: number }> = {
   speed: { min: 60, max: 800, step: 10 }, fleeSpeed: { min: 200, max: 2000, step: 20 }, alert: { min: 80, max: 1200, step: 10 },
   react: { min: 0, max: 1, step: 0.02 }, hover: { min: 0.2, max: 6, step: 0.1 }, range: { min: 0, max: 6000, step: 100 },
@@ -66,9 +75,10 @@ export function normalizeGoldBird(raw: unknown): GoldBirdParams {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = defaultGoldBird()
   for (const k of GOLD_BIRD_KEYS) { const v = r[k]; if (typeof v === 'number' && Number.isFinite(v)) out[k] = snap(v, GOLD_BIRD_RANGES[k]) }
   if (typeof r.hunt === 'string' && Object.prototype.hasOwnProperty.call(SOUL_HUNTS, r.hunt)) out.hunt = r.hunt as SoulHunt
+  if (isHummer(r.kind)) out.kind = r.kind
   return out
 }
-/** what its soul does let out of a Gaiola, over its sheet in the library: this flower's hunt */
+/** what a Beija-flor-dourado's soul does let out of a Gaiola, over its sheet in the library: this flower's hunt */
 export const goldSoulAct = (p: GoldBirdParams): Partial<SoulActParams> => ({ help: 'hunt', hunt: p.hunt, huntSpeed: p.huntSpeed, every: p.huntEvery, range: p.huntRange })
 
 // ---------- shape ----------

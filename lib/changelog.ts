@@ -7,8 +7,16 @@ const RECENT = [
   {
     version: '2.41.0',
     date: '27/12/2026',
-    title: 'Violão horizontal, Baixo elétrico com campo de força e paredes que separam dentro e fora',
+    title: 'Almas de beija-flor, Violão horizontal, Baixo elétrico com campo de força e paredes que separam dentro e fora',
     groups: [
+      { title: 'Pátio · Beija-flores', items: [
+        'Novo desenho do Beija-flor-dourado, em pixel art feita a partir de um desenho em papel quadriculado, com a asa batendo em quatro posições.',
+        'Sete almas novas para capturar, cada uma com a sua receita: Beija-flor-de-papel, Beija-flor-brilho-de-fogo, Beija-flor-tesoura, Estrelinha-ametista, Besourinho-de-bico-vermelho, Beija-flor-de-papo-branco e Beija-flor-preto. Cada uma canta o canto real da sua espécie.',
+        'Os beija-flores são as almas mais rápidas: pairam parados no ar, disparam de um ponto a outro sem dar as costas para você e chegam antes de todas quando você sai correndo.',
+        'As sete ajudam em tudo, o mais urgente primeiro: seguram a sua queda, avisam do inimigo pelas costas, buscam itens e cantam para os inimigos. O Beija-flor-dourado continua sendo o único que caça almas.',
+        'No Modo editor, a flor do beija-flor tem o campo Espécie: a flor ganha as cores do beija-flor que nasce nela, e ele pode ser capturado ali com o Passaguá. O padrão é o dourado.',
+        'Sete beija-flores do Brasil no Guia de pássaros, com 28 gravações.',
+      ] },
       { title: 'Pátio · Violão', items: [
         'O Violão tem uma segunda escala, a Violão horizontal: as 6 cordas dão a volta no boneco, a mais grave por fora e a mais aguda perto dele. A de antes continua, agora com o nome Violão vertical. Troque com Próxima variação.',
         'Na horizontal, cada posição do boneco toca um acorde a partir da nota clicada: maior parado, menor andando, diminuto agachado, sus4 pulando, 6/9 voando e outros. As notas saem uma por semínima; correndo, todas juntas. A casa de cada nota pisca quando ela soa.',
