@@ -335,3 +335,21 @@ test('the voice: a sounding note glides to another patch, the envelope left alon
   const moved = a.made.filter(x => x.kind === 'gain' && x.gain.targets.length).length
   assert.equal(moved, 6, 'the square, the drive in and out, the resonance\'s level, the LFO\'s depth and the echo\'s send')
 })
+
+test('a zombie answers a note played out of tune (a low level of the keys) with a note there is', t => {
+  const { createConductor } = loadTs('lib/pigchicken/music.ts')
+  const m = createConductor()
+  assert.equal(m.walk(63.7, 2, 'chord'), m.walk(64, 2, 'chord')); assert.equal(m.walk(63.7, 2, 'scale'), m.walk(64, 2, 'scale'))
+  // (the drift of a low level follows the clock of the page)
+  let now = 1000; t.mock.method(performance, 'now', () => now)
+  const c = createCombat(), sung = [], played = []
+  c.setMusicOut({ note: (voice, midi) => (voice === 'hum' ? sung : played).push(midi), hold: (_, midi) => { played.push(midi); return { stop() {}, setPitch() {}, setVel() {}, setPatch() {} } }, drum() {} })
+  c.setInstrumentDex('p1', [0, 0, 0, 0]); c.give('handsynth'); c.addTrainingZombie(260, 50)
+  const body = { x: 0, y: 50, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }, at = { x: 20, y: 0 }
+  for (let i = 0; i < 400 && !sung.length; i++) {
+    now += 16; const on = i % 20 < 4
+    c.step(0.016, body, at, at, 0, { fire: on, firePressed: i % 20 === 0, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 50, () => {}, { peckOrigin: at })
+  }
+  assert.ok(played.some(n => Number.isFinite(n) && n % 1), 'the notes are out of tune')
+  assert.ok(sung.length > 0 && sung.every(Number.isInteger), String(sung))
+})
