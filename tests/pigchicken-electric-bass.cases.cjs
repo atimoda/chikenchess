@@ -164,14 +164,76 @@ test('Slap e pop: crouched, the thumb on the low strings and the high ones pulle
   assert.ok(up.y < 0 && Math.abs(up.y) > up.x && up.x > 0, 'a pop throws up, a little forward')
 })
 
-test('a sheet saved before the Slap e pop takes it; one saved with it off stays so', () => {
+// the bass in a stance: what it plays and shoots
+function playing(state) {
+  const c = createCombat(), heard = []
+  c.setMusicOut({ note(voice, midi, at, dur) { heard.push({ voice, midi, dur, beat: c.music.beat + at / c.music.secondsPerBeat() }) }, hold: () => null, drum() {} })
+  c.setItems(DEFAULT_ITEMS); c.give('ebass')
+  const go = (fire, pressed = false) => c.step(0.01, { ...body, state }, { x: 0, y: 0 }, { x: 98, y: 0 }, 0,
+    { fire, firePressed: pressed, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: { x: 0, y: 0 } })
+  for (let i = 0; i < 5; i++) go(false)
+  heard.length = 0
+  return { c, heard, go }
+}
+
+test('Abafado com a palma: brooding, a dull note whose field stays round who plays and pushes away', () => {
+  assert.equal(bass.stances.brood.set.find(e => e.key === 'palmMute')?.value, 1)
+  const { c, heard, go } = playing('brood')
+  const foe = (id, x, y) => ({ id, kind: 'alien', home: 0, x, y, w: 40, h: 60, hp: 500, maxHp: 500, flash: 0, wobble: 0, vx: 0, deadT: 0, face: 1, state: 'fly', animT: 0, data: { kind: 'temple', state: 'idle' } })
+  const behind = foe(900, -90, 30), far = foe(901, -400, 30), above = foe(902, 0, -70)
+  c.targets.push(behind, far, above)
+  go(true, true)
+  for (let i = 0; i < 20; i++) go(false)
+  assert.equal(heard[0].voice, 'ebassMute')
+  assert.ok(behind.blast?.x < 0, 'behind her: away from her')
+  assert.ok(above.blast?.y < 0, 'above her: up')
+  assert.ok(!far.blast)
+  assert.ok(Math.hypot(c.bullets[0].field.round.x, c.bullets[0].field.round.y) < 1, 'it does not go with the note')
+  for (let i = 0; i < 40; i++) go(false)
+  assert.equal(c.bullets.length, 0, 'the note hardly leaves')
+  // a note coming at her is pushed with all of it; one that passes by the edge, less
+  const at = { x: 0, y: 0 }, note = (x, y) => ({ x, y, vx: -300, vy: 0, size: 8 })
+  assert.equal(F.roundMeets(at, 180, note(150, 0)), 1)
+  assert.ok(F.roundMeets(at, 180, note(60, 160)) < 0.5)
+  assert.equal(F.roundMeets(at, 180, note(250, 0)), null)
+  assert.deepEqual(F.roundPush(at, 150, 0, 900), { x: 900, y: 0 })
+})
+
+test('Galope: running with Atirar held, an eighth and two sixteenths a beat, each ending before the next', () => {
+  assert.equal(bass.stances.run.set.find(e => e.key === 'gallop')?.value, 1)
+  const G = loadTs('lib/pigchicken/gallop.ts')
+  let b = 4
+  assert.deepEqual([1, 2, 3, 4].map(() => (b = G.nextGallop(b))), [4.5, 4.75, 5, 5.5])
+  assert.equal(G.gallopAfter(4.45), 4.75, 'a press pulled to 4.5 does not play it twice')
+  const run = playing('run')
+  run.go(true, true)
+  for (let i = 0; i < 300; i++) run.go(true)
+  const near = (x, y) => Math.min(Math.abs(x - y), 1 - Math.abs(x - y)) < 0.05
+  const hits = run.heard.slice(1).map(n => ((n.beat % 1) + 1) % 1)
+  assert.ok(hits.length >= 9)
+  hits.forEach((h, i) => { assert.ok([0, 0.5, 0.75].some(y => near(h, y)), String(h)); if (i) assert.ok(!near(h, hits[i - 1])) })
+  const spb = run.c.music.secondsPerBeat()
+  run.heard.slice(0, -1).forEach((n, i) => assert.ok(n.dur < (run.heard[i + 1].beat - n.beat) * spb))
+  assert.ok(run.heard.every(n => n.voice === 'ebass'))
+  const count = run.heard.length
+  for (let i = 0; i < 60; i++) run.go(false)
+  assert.equal(run.heard.length, count, 'let go, it stops')
+  const idle = playing('idle')
+  idle.go(true, true)
+  for (let i = 0; i < 100; i++) idle.go(true)
+  assert.equal(idle.heard.length, 1)
+})
+
+test('a sheet saved before a technique takes it; one saved with it off stays so', () => {
   const { loadItems } = loadTs('lib/pigchicken/items.ts'), previous = globalThis.window
-  const load = ebass => {
-    globalThis.window = { localStorage: { getItem: () => JSON.stringify({ _v: 99, ebass }), setItem() {} }, dispatchEvent() {} }
-    try { return loadItems().ebass.stances.crouch.set.find(e => e.key === 'slapPop')?.value } finally { globalThis.window = previous }
+  for (const [key, st] of [['slapPop', 'crouch'], ['palmMute', 'brood'], ['gallop', 'run']]) {
+    const load = ebass => {
+      globalThis.window = { localStorage: { getItem: () => JSON.stringify({ _v: 99, ebass }), setItem() {} }, dispatchEvent() {} }
+      try { return loadItems().ebass.stances[st].set.find(e => e.key === key)?.value } finally { globalThis.window = previous }
+    }
+    const stances = structuredClone(bass.stances)
+    for (const s of Object.keys(stances)) stances[s].set = stances[s].set.filter(e => e.key !== key)
+    assert.equal(load({ stances }), 1, key)
+    assert.equal(load({ stances, [key]: 0 }), undefined, key)
   }
-  const stances = structuredClone(bass.stances)
-  for (const st of Object.keys(stances)) stances[st].set = stances[st].set.filter(e => e.key !== 'slapPop')
-  assert.equal(load({ stances }), 1)
-  assert.equal(load({ stances, slapPop: 0 }), undefined)
 })
