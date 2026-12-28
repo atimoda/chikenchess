@@ -10,7 +10,7 @@ Checklists manuais históricos de navegador foram arquivados em [docs/archive/te
 | PigChicKen / Pátio | `npm run test:pigchicken` | Lista completa em `package.json` (`scripts.test:pigchicken`) |
 | Online 1v1 | `npm run test:online` | Domínio 1v1, perfil, params, OAuth/auth, lobby, lance pendente, convites, presença |
 | Servidor do Pátio | `cd server && npm test` | `auth.test.mjs`, `room.test.mjs`, `rules.test.mjs` |
-| SQL / Supabase (PGlite) | `node --test supabase/tests/*.test.cjs` | `database`, `game-defaults`, `invites`, `patio-visits`, `presence` |
+| SQL / Supabase (PGlite) | `node --test supabase/tests/*.test.cjs` | `chess-ranking`, `database`, `game-defaults`, `invites`, `patio-visits`, `presence` |
 | Idiomas (i18n) | `npm run test:i18n` | Roda `scripts/i18n-build.mjs --check` e cobre interpolação/fallback nos 8 idiomas |
 | Admin local | `npm run test:admin` | Permissão, catálogos, snapshots SQL, gravação atômica (`npm run admin:check` antes do build) |
 | Build online (Functions) | `npm run build:online` | Bundles das Edge Functions |

@@ -13,7 +13,7 @@
 // chess-table-play.ts); the match over the Pátio reads the match this screen shows, plays its moves here and says
 // how it ended (components/pigchicken/patio-chess.tsx).
 import {
-  CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessOutcome, chessPiks, chessHoldsCards, chessKeep, chessLeave, chessMode, chessNpcRoom, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessUseNpc, chessWho, defaultChessTable,
+  CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessOutcome, chessPiks, chessPly, chessHoldsCards, chessKeep, chessLeave, chessMode, chessNpcRoom, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessUseNpc, chessWho, defaultChessTable,
   chessWhoParts, chessPrized, chessPrompt, exportChessTable, idleChessTable, importChessTable, isBot, nextChessOption, normalizeChessTable, npcOf, whoOf,
   type ChessMode, type ChessNext, type ChessOption, type ChessOutcome, type ChessResult, type ChessRival, type ChessSide, type ChessTableParams, type ChessTableState, type NetChessTable,
 } from './chess-table'
@@ -53,6 +53,14 @@ const dismissed = new Set<string>()
 export type ChessReward = { who: string; piks: number; tableId: string; key: boolean; mode: ChessMode; city: string; npc: boolean; won: { outcome: ChessOutcome; rival: ChessRival } | null }
 const rewards: ChessReward[] = []
 const rewarded = new Set<string>()
+// the matches two players of different browsers began and ended, for the ranking (lib/online/chess-ranking.ts): each
+// browser tells its own side. faced: who sat at each one while it was on (whoever quits is no longer on her stool
+// when it ends)
+export type ChessDuel = { id: string; rival: number; outcome: ChessOutcome }
+const duels: ChessDuel[] = []
+const faced = new Map<string, [string, string]>()
+// a match given up before this many half-moves is not one for the ranking
+const DUEL_MIN_PLY = 10
 // where the one who listens is (the first player's body, world units): how loud the match's music is
 let listener = { x: 0, y: 0 }
 let cityIds: readonly string[] = []
@@ -113,7 +121,7 @@ export function setChessTables(list: ChessTableBox[]) {
 }
 // another Pátio opened: nothing of the last one stays
 export function resetChessTables() {
-  states.clear(); picked.clear(); unlocked.clear(); plain.clear(); changedAt.clear(); rewards.length = 0; rewarded.clear(); minimized.clear(); watched.clear(); dismissed.clear()
+  states.clear(); picked.clear(); unlocked.clear(); plain.clear(); changedAt.clear(); rewards.length = 0; rewarded.clear(); duels.length = 0; faced.clear(); minimized.clear(); watched.clear(); dismissed.clear()
   outbox = []; dirty = false; view = null
   emit()
 }
@@ -139,9 +147,15 @@ function busy(pid: number, but: string) {
   return false
 }
 const canStart = (id: string, s: ChessTableState) => s.seats.every(o => { const w = whoOf(o); return w === null || !busy(chessWhoParts(w).pid, id) })
-const nextMatch = (id: string): ChessNext => {
+// an id no other match has (crypto.randomUUID is missing outside https, as in a phone's local test)
+const newId = () => {
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128
+  return [...b].map((v, i) => (i === 4 || i === 6 || i === 8 || i === 10 ? '-' : '') + v.toString(16).padStart(2, '0')).join('')
+}
+// duel: two players begin it
+const nextMatch = (id: string, duel: boolean): ChessNext => {
   const { city, bot } = chessTableStore.params(id)
-  return { serial: ++serial, city: city === CHESS_RANDOM ? randomCity() : city, mode: chessTableStore.game(id), bot }
+  return { serial: ++serial, duel: duel ? newId() : '', city: city === CHESS_RANDOM ? randomCity() : city, mode: chessTableStore.game(id), bot }
 }
 
 // the NPCs of the world that challenge at the tables, by their element's id: what each one plays, how hard, and its
@@ -194,7 +208,7 @@ function apply(from: number, r: ChessRequest, now: number): boolean {
     if (next.phase === 'countdown') {
       // two ready while one of them is in a match elsewhere: they wait for it to end (stepChessTables starts them)
       if (!canStart(id, next)) next = { ...next, phase: 'idle', match: null }
-      else next = chessStart(next, now, nextMatch(id))
+      else next = chessStart(next, now, nextMatch(id, next.seats.every(o => whoOf(o) !== null)))
     }
     // she stands in one queue only
     if (next.phase === 'idle' && next.seats.some(o => whoOf(o) === who)) {
@@ -203,9 +217,10 @@ function apply(from: number, r: ChessRequest, now: number): boolean {
   }
   else if (r[0] === 'n') {
     const who = chessWho(from, r[3])
-    if (busy(from, id) || chessNpcSeat(r[2]) || !chessNpcRoom(s, who)) return false
+    const room = chessNpcRoom(s, who)
+    if (busy(from, id) || chessNpcSeat(r[2]) || !room) return false
     const npc = chessNpcs.get(r[2])
-    next = chessUseNpc(s, who, r[2], now, { ...nextMatch(id), mode: r[4] === 'chicken' && (npc?.game === 'chicken' || chessTableStore.isOpen(id)) ? 'chicken' : 'chess', ...(npc && { bot: npc.bot }) })
+    next = chessUseNpc(s, who, r[2], now, { ...nextMatch(id, room.kind === 'join'), mode: r[4] === 'chicken' && (npc?.game === 'chicken' || chessTableStore.isOpen(id)) ? 'chicken' : 'chess', ...(npc && { bot: npc.bot }) })
     if (!canStart(id, next)) return false
     for (const [other, st] of states) if (other !== id) states.set(other, chessLeave(st, who))
   }
@@ -249,12 +264,13 @@ function ask(r: ChessRequest, now: number) {
   return true
 }
 
-// after the tables changed: the keys won and the match this screen shows
+// after the tables changed: what the matches gave, the ones for the ranking and the match this screen shows
 function afterChange() {
   for (const [id, s] of states) {
     const m = s.match
-    if (!m?.result) continue
-    const key = keyOf(id, m.serial)
+    if (!m) continue
+    const key = keyOf(id, m.serial), w = whoOf(s.seats[0]), b = whoOf(s.seats[1])
+    if (!m.result) { if (m.duel && w !== null && b !== null) faced.set(key, [w, b]); continue }
     if (rewarded.has(key)) continue
     rewarded.add(key)
     const params = chessTableStore.params(id), prized = chessPrized(s, m.result, params.prize)
@@ -263,6 +279,11 @@ function afterChange() {
       if (!mine(who)) continue
       const won = chessOutcome(s, side), hasKey = m.mode === 'chicken' && who === prized
       if (won || hasKey) rewards.push({ who: chessWhoParts(who!).local, piks: won ? chessPiks(params.piks, m.mode, won.rival, won.outcome) : 0, tableId: id, key: hasKey, mode: m.mode, city: m.city, npc: npcOf(s.seats[1 - side]) !== null, won })
+    }
+    const pair = faced.get(key), side = pair ? pair.findIndex(mine) : -1
+    faced.delete(key)
+    if (pair && side >= 0 && !mine(pair[1 - side]) && (m.end === 'board' || chessPly(m.acts) >= DUEL_MIN_PLY)) {
+      duels.push({ id: m.duel, rival: chessWhoParts(pair[1 - side]).pid, outcome: m.result === 'draw' ? 'draw' : (m.result === 'w') === (side === 0) ? 'win' : 'loss' })
     }
   }
   refreshView()
@@ -330,7 +351,7 @@ export function stepChessTables(now: number, near: (local: string, box: ChessTab
     }
     if (authority()) {
       s = chessKeep(s, pid => pid === myPid || (role === 'owner' && present(pid)), now)
-      if (s.phase === 'idle' && s.seats[0] && s.seats[1] && canStart(b.id, s)) s = chessStart(s, now, nextMatch(b.id))
+      if (s.phase === 'idle' && s.seats[0] && s.seats[1] && canStart(b.id, s)) s = chessStart(s, now, nextMatch(b.id, s.seats.every(o => whoOf(o) !== null)))
       s = chessTick(s, now)
     }
     if (s !== chessTableStore.state(b.id)) { states.set(b.id, s); changed = true; dirty = true }
@@ -374,6 +395,8 @@ export const chessMatchOf = (tableId: string) => states.get(tableId)?.match ?? n
 
 // what the matches gave, still to be handed over, once each
 export function takeChessRewards() { return rewards.length ? rewards.splice(0) : rewards }
+// the matches for the ranking, once each
+export function takeChessDuels() { return duels.length ? duels.splice(0) : duels }
 // the golden eggs a match ended on this screen gives (components/chess-game.tsx → embed.onEggs): to the player of
 // this screen sitting on that side, for her cesto de ovos
 const eggRewards: { who: string; eggs: number }[] = []

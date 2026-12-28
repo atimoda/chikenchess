@@ -448,3 +448,37 @@ test('Mesa de xadrez: the NPC of the city sets the game, its difficulty and what
   S.chessNpcs.set('keeper',{game:'chess',bot:'easy',breed:'caipira'}); assert.equal(S.chessWinsPhase('chess'),true)
   S.chessNpcs.clear(); S.resetChessTables()
 })
+
+test('Mesa de xadrez: a match between two browsers goes to the ranking, once, from each side with the same id',()=>{
+  const wire=v=>JSON.parse(JSON.stringify(v)), P=S.chessTableStore
+  const begin=()=>{
+    S.resetChessTables(); S.setChessRole('owner',1); S.setChessTables([box('t1')])
+    S.chessTableUse('t1',0,'p1',0); S.receiveChessNet(2,{q:[['u','t1',1,'p1']]},false,1)
+    S.stepChessTables(1+T.CHESS_COUNTDOWN_MS,near)
+    return S.chessMatchOf('t1')
+  }
+  // checkmate on the board: the owner's side, and the other browser's from the tables it was sent
+  let m=begin(); assert.match(m.duel,/^[0-9a-f-]{36}$/)
+  const on=wire(S.chessNetOut(true,0)); S.chessMatchResult('t1',m.serial,'w'); const over=wire(S.chessNetOut(true,0))
+  assert.deepEqual([...S.takeChessDuels()],[{id:m.duel,rival:2,outcome:'win'}]); assert.deepEqual([...S.takeChessDuels()],[])
+  S.resetChessTables(); S.setChessRole('follower',2); S.receiveChessNet(1,on,true,0); S.receiveChessNet(1,over,true,1)
+  assert.deepEqual([...S.takeChessDuels()],[{id:m.duel,rival:1,outcome:'loss'}])
+  // giving up counts for both only once the match was on (ten half-moves); whoever quits is off her stool by then
+  m=begin(); S.receiveChessNet(2,{q:[['x','t1',m.serial,'p1']]},false,5000); assert.deepEqual([...S.takeChessDuels()],[])
+  const again=begin(), moves=['g1f3','g8f6','f3g1','f6g8']
+  for(let i=0;i<10;i++) {
+    const fen=`8/8/8/8/8/8/8/8 ${i%2?'w':'b'} - - 0 1`
+    if(i%2) S.receiveChessNet(2,{q:[['a','t1',again.serial,i,moves[i%4],fen]]},false,5000)
+    else S.chessMatchAct('t1',again.serial,i,moves[i%4],fen)
+  }
+  assert.equal(S.chessMatchOf('t1').acts.length,10)
+  S.receiveChessNet(2,{q:[['x','t1',again.serial,'p1']]},false,5000)
+  assert.deepEqual([...S.takeChessDuels()],[{id:again.duel,rival:2,outcome:'win'}])
+  // two players of one browser, or the bot, are not for the ranking
+  S.resetChessTables(); S.setChessRole('local',-1); S.setChessTables([box('t1')])
+  S.chessTableUse('t1',0,'p1',0); S.chessTableUse('t1',1,'p2',1); S.stepChessTables(1+T.CHESS_COUNTDOWN_MS,near)
+  S.chessMatchResult('t1',S.chessMatchOf('t1').serial,'b'); assert.deepEqual([...S.takeChessDuels()],[])
+  S.resetChessTables(); S.setChessTables([box('t1')]); S.chessTableUse('t1',0,'p1',0); S.chessTableUse('t1',1,'p1',1)
+  assert.equal(S.chessMatchOf('t1').duel,''); assert.equal(P.state('t1').phase,'countdown')
+  S.resetChessTables()
+})

@@ -135,10 +135,11 @@ export type ChessEnd = 'board' | 'resign' | 'left'
 // the match of a table: its number, what is played, how hard its bot plays, its city, everything played in it (moves in UCI, powers as `P:<kind>:<square>`,
 // a Mulligan as `U:<half-moves left on the board>`),
 // the position after the last one (FEN) and how it ended
-export type ChessMatchState = { serial: number; mode: ChessMode; bot: BotLevel; city: string; acts: string[]; fen: string; result: ChessResult | null; end: ChessEnd | null }
+// duel: the id of a match two players began, the same in both browsers, for the ranking (chess-table-store.ts); '': any other
+export type ChessMatchState = { serial: number; duel: string; mode: ChessMode; bot: BotLevel; city: string; acts: string[]; fen: string; result: ChessResult | null; end: ChessEnd | null }
 export type ChessTableState = { seats: [ChessOccupant | null, ChessOccupant | null]; phase: ChessPhase; since: number; match: ChessMatchState | null }
 // what a new match is made with (no mode: plain chess; no bot: an easy one)
-export type ChessNext = { serial: number; city: string; mode?: ChessMode; bot?: BotLevel }
+export type ChessNext = { serial: number; duel?: string; city: string; mode?: ChessMode; bot?: BotLevel }
 export const CHESS_START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 export const idleChessTable = (now = 0): ChessTableState => ({ seats: [null, null], phase: 'idle', since: now, match: null })
 // the count before the board comes in (3, 2, 1), ms
@@ -213,7 +214,7 @@ export function chessUseNpc(s: ChessTableState, who: string, npc: string, now: n
 // the count starts for the two on the stools, with a new match
 export function chessStart(s: ChessTableState, now: number, next: ChessNext): ChessTableState {
   if (!s.seats[0] || !s.seats[1]) return s
-  return { seats: s.seats, phase: 'countdown', since: now, match: { serial: next.serial, mode: next.mode ?? 'chess', bot: next.bot ?? 'easy', city: next.city, acts: [], fen: CHESS_START_FEN, result: null, end: null } }
+  return { seats: s.seats, phase: 'countdown', since: now, match: { serial: next.serial, duel: next.duel ?? '', mode: next.mode ?? 'chess', bot: next.bot ?? 'easy', city: next.city, acts: [], fen: CHESS_START_FEN, result: null, end: null } }
 }
 // the count over: the match is on
 export function chessTick(s: ChessTableState, now: number): ChessTableState {
@@ -330,6 +331,7 @@ export function exportChessTable(s: ChessTableState, now: number): NetChessTable
   const seat = (o: ChessOccupant | null) => (isBot(o) ? (o.npc ? `bot:${o.npc}` : 'bot') : whoOf(o) ?? '')
   return [seat(s.seats[0]), seat(s.seats[1]), s.phase, Math.max(0, Math.round(now - s.since)), s.match]
 }
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const WHO = /^-?\d{1,4}:[\w-]{1,40}$/
 export function importChessTable(raw: unknown, now: number): ChessTableState | null {
   if (!Array.isArray(raw) || raw.length < 5) return null
@@ -341,7 +343,7 @@ export function importChessTable(raw: unknown, now: number): ChessTableState | n
   if (m && typeof m === 'object' && typeof m.serial === 'number' && typeof m.city === 'string' && /^[a-z0-9-]{1,60}$/.test(m.city) && isFen(m.fen) && Array.isArray(m.acts)) {
     const result = m.result === 'w' || m.result === 'b' || m.result === 'draw' ? m.result : null
     const end = m.end === 'board' || m.end === 'resign' || m.end === 'left' ? m.end : null
-    match = { serial: m.serial, mode: m.mode === 'chicken' ? 'chicken' : 'chess', bot: cleanBotLevel(m.bot), city: m.city, acts: m.acts.slice(0, CHESS_ACTS_MAX).filter(isChessAct), fen: m.fen, result, end: result ? end : null }
+    match = { serial: m.serial, duel: typeof m.duel === 'string' && UUID.test(m.duel) ? m.duel : '', mode: m.mode === 'chicken' ? 'chicken' : 'chess', bot: cleanBotLevel(m.bot), city: m.city, acts: m.acts.slice(0, CHESS_ACTS_MAX).filter(isChessAct), fen: m.fen, result, end: result ? end : null }
   }
   return { seats: [seat(raw[0]), seat(raw[1])], phase: phase === 'idle' || match ? phase : 'idle', since: now - age, match: phase === 'idle' ? null : match }
 }

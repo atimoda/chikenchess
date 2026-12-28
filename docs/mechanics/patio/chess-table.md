@@ -18,6 +18,7 @@ Código: regras puras em `lib/pigchicken/chess-table.ts`, as mesas, a fila, as p
 | Xadrez normal contra bot ou NPC | ×3 | ×1 | ×1 |
 | Contra outro player, nos dois jogos | ×1 | ×0,5 | ×0,5 |
 
+- Vencer e perder também dão uma peça de roupa cada, e as partidas online entre dois players valem pontos no placar do globo: [chess-ranking.md](chess-ranking.md).
 - Desistir ou sair não dá nada a quem saiu. A **Chave de ouro** e os ovos de ouro só saem de ChickenChess.
 - **Dificuldade**: a do NPC que joga (`params.npc.chess.bot`) ou, contra o bot comum, a da mesa (`params.chessTable.bot`, padrão Fácil). Em xadrez normal joga o Xadrez Puro; em ChickenChess, o ChickenBot.
 

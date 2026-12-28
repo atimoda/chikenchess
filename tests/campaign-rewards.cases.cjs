@@ -68,3 +68,18 @@ test('a city without prizes gives nothing', () => {
   assert.deepEqual(R.winPhaseChallenge('paris-1913', true), [])
   assert.deepEqual(R.prizeQueue.get(), [])
 })
+
+test('the chess tables give a piece for winning and another for losing, each once, better ones from the bot', () => {
+  const C = loadTs('lib/chess-prizes.ts')
+  const pieces = [...Object.values(C.CHESS_PRIZES.bot).flatMap(p => [p.win, p.loss]), C.CHESS_PRIZES.player.win, C.CHESS_PRIZES.player.loss]
+  assert.equal(new Set(pieces.map(p => R.accessoryKey(p.slot, p.id))).size, 6)
+  for (const p of pieces) { assert.ok(ACCESSORIES[p.slot].some(x => x.id === p.id), p.id); assert.ok(WON_ACCESSORIES.has(R.accessoryKey(p.slot, p.id)), p.id) }
+  assert.equal(C.winChessPrize('chess', { rival: 'bot', outcome: 'draw' }), false)
+  assert.equal(C.winChessPrize('chess', { rival: 'bot', outcome: 'loss' }), true)
+  assert.equal(C.winChessPrize('chess', { rival: 'bot', outcome: 'loss' }), false)
+  // against a player the two games give the same
+  assert.equal(C.winChessPrize('chicken', { rival: 'player', outcome: 'win' }), true)
+  assert.equal(C.winChessPrize('chess', { rival: 'player', outcome: 'win' }), false)
+  assert.deepEqual(R.prizeQueue.get(), [{ kind: 'accessory', ...C.CHESS_PRIZES.bot.chess.loss }, { kind: 'accessory', ...C.CHESS_PRIZES.player.win }])
+  assert.ok(getBought().has('hat:fallenKing') && getBought().has('glasses:checkered'))
+})

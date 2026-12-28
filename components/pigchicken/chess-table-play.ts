@@ -2,15 +2,18 @@
 // queues and the matches): Usar on a stool or on
 // the table, a slam on a table's top, the players of the match dragged onto their
 // stools and held there while its board is open, the camera on the table, whoever walked away leaving the queue,
-// and what the match gave: Piks and the Chave de ouro.
+// and what the match gave: Piks, the Chave de ouro, its clothes (lib/chess-prizes.ts) and the ranking's points.
 import type { ChickenEngine } from "@/lib/chicken/engine"
+import { getNetState } from "@/lib/chicken/online-room"
+import { winChessPrize } from "@/lib/chess-prizes"
 import { t as tr } from "@/lib/i18n"
+import { reportChessDuel } from "@/lib/online/chess-ranking"
 import { isRememberedOpen, rememberOpen } from "@/lib/pigchicken/chess-open"
 import { lobbyFromUrl } from "@/lib/pigchicken/patio-store"
 import type { Combat, FrameInput } from "@/lib/pigchicken/combat"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { CHESS_QUEUE_REACH, atChessTable, chessPrompt, chessSlamOption, chessStool, chessTop, chessTopPrompt, onChessTop, whoOf, type ChessPrompt, type ChessSide } from "@/lib/pigchicken/chess-table"
-import { chessNpcSeat, chessTableSlam, chessTableStore, chessTableUnlock, chessTableUse, chessWatchPrompt, setChessListener, stepChessTables, takeChessEggs, takeChessRewards, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
+import { chessNpcSeat, chessTableSlam, chessTableStore, chessTableUnlock, chessTableUse, chessWatchPrompt, setChessListener, stepChessTables, takeChessDuels, takeChessEggs, takeChessRewards, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
 import { emitFireworkEvent, queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 
 // the tables a player of this screen is at now (the ones with fixed options show them: draw/chess-table.ts)
@@ -87,10 +90,17 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
         reopened.set(box.id, now)
         if (isRememberedOpen(lobbyFromUrl(), box.id)) chessTableUnlock(box.id, now)
       }
-      for (const { who, piks, tableId, key } of takeChessRewards()) {
+      for (const duel of takeChessDuels()) {
+        const net = getNetState(), account = (pid: number | null) => { const p = net.info?.players.find(o => o.pid === pid); return p && !p.guest ? p.userId : null }
+        const rival = account(duel.rival)
+        if (rival && account(net.myPid)) void reportChessDuel({ ...duel, rival })
+      }
+      for (const { who, piks, tableId, key, mode, won } of takeChessRewards()) {
         if (!engines.has(who)) continue
         combat.use(who)
         combat.grantPiks(piks)
+        // (the clothes are the browser's, whichever of its players won them)
+        if (won) winChessPrize(mode, won)
         const e = engines.get(who)!, b = bodyOf(e)
         if (piks > 0) combat.addText(b.x, b.y - 150, `+${piks} Piks`, "#9be37a", 18)
         if (!key) continue

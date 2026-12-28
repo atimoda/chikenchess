@@ -28,6 +28,7 @@ import styles from './world-map.module.css'
 import { ChickenGround, ChickenLayer, ChickenLimits, ChickenTouchToggle } from './chicken/chicken-layer'
 import { GlobeCombat } from './chicken/globe-combat'
 import { ChickenPortal, chickenPortalAvoid } from './chicken/chicken-portal'
+import { RankingBoard } from './chicken/ranking-board'
 import { PiksSafe, piksSafeAvoid } from './chicken/piks-safe'
 import { GlobePerformer, globePerformerAvoid } from './chicken/globe-performer'
 import type { ChickenEngine } from '@/lib/chicken/engine'
@@ -1420,6 +1421,8 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
       {showTitle && <PiksSafe engine={chickenEngine} eggs={playerProfile?.goldenEggs ?? 0} />}
       {/* The NPC at its instrument, playing, to the right of the Cofre */}
       {showTitle && <GlobePerformer />}
+      {/* The week's ranking of the chess tables, over the portal */}
+      {showTitle && <RankingBoard />}
       {/* Electric portal to the Pátio, in the right corner of the ground */}
       {showTitle && <ChickenPortal engine={chickenEngine} modeSwitch characterSelect />}
 
