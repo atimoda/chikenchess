@@ -7,7 +7,7 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAM
 `lib/pigchicken/palette.ts` (paletas, limites, contas do filtro), `components/pigchicken/patio-palette.tsx` (filtro, opções, campos e popup).
 
 - **O que é:** um filtro de cor sobre toda a cena do Pátio (céu, cenário, bonecos, itens, efeitos, balões de fala e moldura). Cabeçalho, inventários, controles de toque, painéis e diálogos ficam com as cores normais.
-- **Onde:** Configurações do Pátio, categoria **Paleta de cores**, para quem pode editar o Pátio. Salva em `settings.palette`, em todos os modos do Pátio (local, online ao vivo, tela dividida e Modo editor) e nos padrões do jogo ("Salvar no game" / "Reverter para o padrão"). **Sem filtro** é a primeira opção e o padrão: a chave não fica gravada e nada é desenhado.
+- **Onde:** Configurações do Pátio, aba **Cores** (até 28/12, categoria Paleta de cores), para quem pode editar o Pátio. Salva em `settings.palette`, em todos os modos do Pátio (local, online ao vivo, tela dividida e Modo editor) e nos padrões do jogo ("Salvar no game" / "Reverter para o padrão"). **Sem filtro** é a primeira opção e o padrão: a chave não fica gravada e nada é desenhado.
 - **Paletas:** Índigo, Gravura, Neon, Algodão-doce, Musgo, Abismo, Foto antiga, Noir e Portátil. Cada opção mostra um Pátio em miniatura, na hora do dia atual, visto por aquela paleta. Escolher outra paleta começa com os valores dela.
 - **Quatro cores:** **Sombras**, **Cores frias**, **Cores quentes** e **Luzes**. Cada cor da cena é redesenhada entre elas, pela claridade e por ser quente (vermelho, laranja, amarelo) ou fria (azul). Duplo clique numa cor volta à da paleta.
 - **Ajustes:** **Intensidade** (5 a 100%: quanto do filtro cobre as cores originais), **Contraste** (50 a 200%), **Claridade** (−50 a +50%) e **Força das cores** (0 a 200%; 0 deixa só sombras e luzes).
@@ -19,4 +19,4 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAM
 - **Conteúdo:** as paletas e o slider **Hora do dia** (o mesmo de Céu e luz; no céu clássico, mexer nele começa o céu próprio do Pátio). Com **Tempo correndo** ligado, a chave dele aparece no lugar do slider; desligá-la devolve o slider.
 - **Efeito:** cada mudança vale na hora, atrás do popup, para todos no Pátio, e é salva como qualquer edição. Sair sem mexer não muda nada.
 - **Fechar:** **Jogar**, Esc, B no gamepad ou clique fora (que não vira tiro). O jogo não pausa.
-- **Perguntar ao entrar no Pátio:** ligado por padrão; no popup e na categoria Paleta de cores. Vale só neste navegador.
+- **Perguntar ao entrar no Pátio:** ligado por padrão; no popup e na aba Cores. Vale só neste navegador.

@@ -2,9 +2,8 @@
 
 // The Sun button's panel: the current Pátio's own settings (its limits), saved with the Pátio like its layout.
 // Whoever may edit the Pátio changes them; everyone else sees them.
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { X } from "lucide-react"
-import { PatioDisclosure } from "@/components/ui/patio-disclosure"
 import { FloatingPanel } from "@/components/ui/floating-panel"
 import { PatioRange } from "@/components/ui/patio-range"
 import { PatioDualRange } from "@/components/ui/patio-dual-range"
@@ -28,6 +27,7 @@ import { backdropLayers } from "@/lib/pigchicken/backdrop-layers"
 import { MOUNTAINS_DEFAULT } from "@/lib/pigchicken/mountains"
 import { ITEM_GLOW, ITEM_GLOW_DISTANCE, ITEM_GLOW_GROUPS, itemGlowUnset, type ItemGlow } from "@/lib/pigchicken/item-glow"
 import { msg, t as tr, useT } from "@/lib/i18n"
+import { cn } from "@/lib/utils"
 
 const units = (v: number) => v.toLocaleString("pt-BR")
 // the zoom's slider runs on a log scale (each step the same proportion); its left end, below the floor, is the
@@ -63,6 +63,10 @@ function LimitInput({ label, unit, min, max = Infinity, step, value, changed, on
     </label>
   )
 }
+
+// the panel's subjects, side by side at its top; one shows at a time
+const TABS = [msg("Geral"), msg("Cores"), msg("Piks"), msg("Céu e luz"), msg("Tempo e clima"), msg("Estrelas"), msg("Aurora"), msg("Montanhas"), msg("Mata"), msg("Prédios"), msg("Nuvens"), msg("Gaivotas"), msg("Neve")] as const
+type Tab = (typeof TABS)[number]
 
 // (the Grade de blocos has its own panel: components/pigchicken/mine-grid-panel.tsx)
 export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose }: {
@@ -107,26 +111,34 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
   }
   const width = worldScenes(screens) * SCENE_W
   const widthHint = t("Telas do Parquinho antes do Templo e da Vila. O mundo inteiro tem {v} unidades de largura.", { v: units(width) })
-  const [open, setOpen] = useState<Record<string, boolean>>({})
-  const group = (title: string, children: React.ReactNode) => (
-    <PatioDisclosure title={t(title)} open={!!open[title]} onToggle={v => setOpen(o => ({ ...o, [title]: v }))}>{open[title] && children}</PatioDisclosure>
-  )
+  const [tab, setTab] = useState<Tab>("Geral")
+  const body = useRef<HTMLDivElement>(null)
+  const pick = (next: Tab) => { setTab(next); body.current?.scrollTo(0, 0) }
   return (
     <FloatingPanel id="patio-settings" aria-label={t("Configurações do Pátio")} initial={(vw, vh) => ({ x: 12, y: 64, w: Math.min(340, vw - 24), h: Math.min(canEdit ? 720 : 300, vh - 80) })} className="rounded-xl border border-[#ffd166]/40 bg-[#101713] font-mono text-xs shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
       <div data-drag-handle className="flex shrink-0 items-center gap-2 px-4 pb-3 pt-4">
         <h2 className="flex-1 text-sm text-white">{t("Configurações do Pátio")}</h2>
         <button type="button" aria-label={t("Fechar")} onClick={onClose} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/15 hover:border-[#ffd166]"><X className="h-4 w-4" /></button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {canEdit && (
+        <div role="tablist" aria-label={t("Configurações do Pátio")} className="flex shrink-0 flex-wrap gap-x-3 px-4 pb-2">
+          {TABS.map(id => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => pick(id)}
+              className={cn("py-1 text-[11px] font-semibold uppercase tracking-widest text-[#ffd166] transition-opacity", tab !== id && "opacity-50 hover:opacity-100")}>{t(id)}</button>
+          ))}
+        </div>
+      )}
+      <div ref={body} className="min-h-0 flex-1 overflow-y-auto">
       {canEdit ? (
         <>
+          {tab === "Geral" && <>
           {/* Lock: whoever may not edit this Pátio plays it as it is, changing nothing in the panels of characters,
               items, scales, camera, layers and volumes (lib/pigchicken/patio-tuning.ts) */}
           <label className="mx-4 mb-3 flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3" title={t("Trava os ajustes deste Pátio (personagens, itens, escalas, câmera, camadas e volumes): só quem pode editá-lo muda")}>
             <span className={layout.settings?.locked ? "text-[#ffd166]" : undefined}>{t("Lock")}</span>
             <input type="checkbox" checked={!!layout.settings?.locked} onChange={e => { const { locked: _l, ...rest } = layout.settings ?? {}; onChange({ ...layout, settings: e.target.checked ? { ...rest, locked: true } : rest }) }} className="h-5 w-5 accent-[#ffd166]" />
           </label>
-          <div className="grid gap-field border-b border-white/10 px-4 pb-4">
+          <div className="grid gap-field px-4 pb-4">
           <div className="flex gap-1" title={widthHint}>
             <div className="min-w-0 flex-1">
               <PatioRange label={t("Largura limite")} min={PATIO_SCREENS.min} max={Math.max(PATIO_SCREENS.sliderMax, screens)} step={PATIO_SCREENS.step} value={screens}
@@ -220,11 +232,12 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
             }} className="h-5 w-5 accent-[var(--primary)]" />
           </label>
           </div>
-          {group(msg("Paleta de cores"), <PaletteFields palette={layout.settings?.palette} sky={layout.settings?.sky} onChange={palette => {
+          </>}
+          {tab === "Cores" && <PaletteFields palette={layout.settings?.palette} sky={layout.settings?.sky} onChange={palette => {
             const { palette: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: palette ? { ...rest, palette } : rest })
-          }} />)}
-          {group(msg("Piks"), <div className="grid gap-field px-4 pb-4">
+          }} />}
+          {tab === "Piks" && <div className="grid gap-field px-4 pb-4">
             <PatioRange label={t("Zumbis e aliens que deixam Piks")} min={PATIO_PIKS.chance.min} max={PATIO_PIKS.chance.max} step={PATIO_PIKS.chance.step} value={piks.chance} display={`${piks.chance}%`}
               onChange={chance => setPiks({ chance })} onReset={() => setPiks({ chance: basePiks.chance })}
               hint={t("De cada 100 zumbis e aliens derrubados neste Pátio, quantos deixam Piks. Zero: nenhum.")} />
@@ -241,44 +254,44 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
             <PatioRange label={t("Por título do Campo minado")} min={PATIO_PIKS.mineTitle.min} max={PATIO_PIKS.mineTitle.max} step={PATIO_PIKS.mineTitle.step} value={piks.mineTitle}
               onChange={mineTitle => setPiks({ mineTitle })} onReset={() => setPiks({ mineTitle: basePiks.mineTitle })}
               hint={t("Piks que cada título do fim da rodada dá a quem o ganhou. Zero: nenhum.")} />
-          </div>)}
-          {group(msg("Céu e luz"), <SkyFields sky={layout.settings?.sky} onChange={sky => {
+          </div>}
+          {tab === "Céu e luz" && <SkyFields sky={layout.settings?.sky} onChange={sky => {
             const { sky: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: sky ? { ...rest, sky } : rest })
-          }} />)}
-          {group(msg("Tempo e clima"), <WeatherFields weather={layout.settings?.weather} base={DEFAULT_PATIO_SETTINGS.weather} onChange={weather => {
+          }} />}
+          {tab === "Tempo e clima" && <WeatherFields weather={layout.settings?.weather} base={DEFAULT_PATIO_SETTINGS.weather} onChange={weather => {
             const { weather: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: weather ? { ...rest, weather } : rest })
-          }} />)}
-          {group(msg("Estrelas"), <StarFields sky={layout.settings?.sky} onChange={sky => onChange({ ...layout, settings: { ...layout.settings, sky } })} />)}
-          {group(msg("Aurora"), <AuroraFields aurora={layout.settings?.aurora} onChange={aurora => {
+          }} />}
+          {tab === "Estrelas" && <StarFields sky={layout.settings?.sky} onChange={sky => onChange({ ...layout, settings: { ...layout.settings, sky } })} />}
+          {tab === "Aurora" && <AuroraFields aurora={layout.settings?.aurora} onChange={aurora => {
             const { aurora: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: aurora ? { ...rest, aurora } : rest })
-          }} />)}
-          {group(msg("Montanhas"), <MountainFields mountains={layout.settings?.mountains} onChange={mountains => {
+          }} />}
+          {tab === "Montanhas" && <MountainFields mountains={layout.settings?.mountains} onChange={mountains => {
             const { mountains: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: mountains ? { ...rest, mountains } : rest })
-          }} />)}
-          {group(msg("Mata"), <ForestFields forest={layout.settings?.forest} skyForest={layout.settings?.sky?.forest !== false} onChange={forest => {
+          }} />}
+          {tab === "Mata" && <ForestFields forest={layout.settings?.forest} skyForest={layout.settings?.sky?.forest !== false} onChange={forest => {
             const { forest: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: forest ? { ...rest, forest } : rest })
-          }} />)}
-          {group(msg("Prédios"), <SkylineFields skyline={layout.settings?.skyline} layers={skylineNeighbours(layout.settings)} onChange={skyline => {
+          }} />}
+          {tab === "Prédios" && <SkylineFields skyline={layout.settings?.skyline} layers={skylineNeighbours(layout.settings)} onChange={skyline => {
             const { skyline: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: skyline ? { ...rest, skyline } : rest })
-          }} />)}
-          {group(msg("Nuvens"), <CloudFields clouds={layout.settings?.clouds} skyClouds={layout.settings?.sky?.clouds} onChange={clouds => {
+          }} />}
+          {tab === "Nuvens" && <CloudFields clouds={layout.settings?.clouds} skyClouds={layout.settings?.sky?.clouds} onChange={clouds => {
             const { clouds: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: clouds ? { ...rest, clouds } : rest })
-          }} />)}
-          {group(msg("Gaivotas"), <SeagullFields seagulls={layout.settings?.seagulls} onChange={seagulls => {
+          }} />}
+          {tab === "Gaivotas" && <SeagullFields seagulls={layout.settings?.seagulls} onChange={seagulls => {
             const { seagulls: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: seagulls && seagulls.amount > 0 ? { ...rest, seagulls } : rest })
-          }} />)}
-          {group(msg("Neve caindo"), <SnowfallFields snowfall={layout.settings?.snowfall} onChange={snowfall => {
+          }} />}
+          {tab === "Neve" && <SnowfallFields snowfall={layout.settings?.snowfall} onChange={snowfall => {
             const { snowfall: _old, ...rest } = layout.settings ?? {}
             onChange({ ...layout, settings: snowfall ? { ...rest, snowfall } : rest })
-          }} />)}
+          }} />}
         </>
       ) : (
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 px-4 text-[#dfe8df]">
@@ -290,7 +303,7 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
           <dt>{t("Brilho dos itens")}</dt><dd className="font-bold">{glow.min < glow.amount ? `${glowLabel} · ${units(glow.distance)} u` : glowLabel}</dd>
           <dt>{t("Vagalumes")}</dt><dd className="font-bold">{fireflies.amount ? (fireflies.lightRadius ? `${fireflies.amount} · ${fireflies.lightRadius} ${t("px")}` : String(fireflies.amount)) : t("Desligado")}</dd>
           <dt>{t("Zonas das cenas")}</dt><dd className="font-bold">{patioSceneMusic(layout.settings) ? t("Ligadas") : t("Desligadas")}</dd>
-          <dt>{t("Paleta de cores")}</dt><dd className="font-bold">{t(paletteOf(layout.settings?.palette?.id ?? "")?.label ?? "Sem filtro")}</dd>
+          <dt>{t("Cores")}</dt><dd className="font-bold">{t(paletteOf(layout.settings?.palette?.id ?? "")?.label ?? "Sem filtro")}</dd>
           <dt>{t("Céu")}</dt><dd className="font-bold">{layout.settings?.sky ? hourLabel(layout.settings.sky.hour) : t("Clássico")}</dd>
           <dt>{t("Dano entre jogadores")}</dt><dd className="font-bold">{patioPvp(layout.settings) ? t("Ligado") : t("Desligado")}</dd>
           <dt>{t("Fundo da Vila")}</dt><dd className="font-bold">{patioTemple(layout.settings) ? t("Sim") : t("Não")}</dd>
