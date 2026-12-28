@@ -26,6 +26,7 @@ import { drawHoldTrail, drawNote, drawPuff } from "./effects"
 import { drawForceField, fieldReach, glForceField } from "./force-field"
 import { drawItem, type Ctx } from "./shared"
 import { drawFootball, footballInView, glFootball } from "./football"
+import { drawFretboards, fretboardsInView, glFretboards } from "./fretboard"
 import { glAlien, glFloor, glFlying, glPerson, glZombie } from "./gl/figures"
 import { glLayer, type DirectView } from "./gl/layer"
 import { chestMarks, drawChest } from "./chests"
@@ -96,12 +97,16 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   const shows = roomVisible ?? houseRoomsStore.shows
   // the horde, its blood and its feathers in WebGL, in the same order; with none, on this canvas
   const fx = combat.enemyEffects, layer = glLayer(ctx, direct)
+  // the Braços do violão stand behind everybody
+  const necks = fretboardsInView(view, layer?.at.z ?? ctx.getTransform().a)
   if (layer) {
+    if (necks.length) glFretboards(layer.open(), necks, camX, layer.at)
     if (fx.stains.length || fx.pieces.length || fx.bodies.length) glFloor(layer.open(), fx, camX, layer.at, visible, foeVisible)
     // (with nothing lying about to go over it, it waits: each batch laid on the canvas costs)
     const near = (o: { x: number; y: number }) => visible(o.x, o.y + 80, 320, 640)
     if (combat.headgear.pieces.length || combat.racks.some(r => near({ x: r.x, y: r.y ?? floorY })) || combat.chests.some(near) || combat.seats.some(near) || combat.pickups.some(near) || combat.thrown.some(near)) layer.paint()
   } else {
+    drawFretboards(ctx, necks, camX)
     drawStains(ctx, fx, camX, visible)
     drawPieces(ctx, fx, camX, visible)
     drawRemains(ctx, fx, camX, visible, foeVisible)

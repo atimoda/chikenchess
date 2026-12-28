@@ -88,6 +88,7 @@
 | Pátio: Trator com caçamba (modos, eventos, dirigir, online) | [tractor.md](docs/mechanics/patio/tractor.md) |
 | Pátio: Parquinho (Balanço, Gangorra, Escorregador, Trepa-trepa, Star Flyer, Roda-gigante, Montanha-russa, Peso) | [playground.md](docs/mechanics/patio/playground.md) |
 | Pátio: Quadra de futebol, bola, gols e placar | [football.md](docs/mechanics/patio/football.md) |
+| Pátio: Braço do violão (achar a mesma nota, quebrar, Chave) | [fretboard.md](docs/mechanics/patio/fretboard.md) |
 | Pátio: Galinheiro (galinhas brasileiras que seguem de longe) e peças de sítio | [farm.md](docs/mechanics/patio/farm.md) |
 | Pátio: Fogos de artifício (motor físico, estilos, gatilhos) | [fireworks.md](docs/mechanics/patio/fireworks.md) |
 | Pátio: Partida (Gerenciador, times, Ninho, placar, lobbies prontos, online) | [soul-match.md](docs/mechanics/patio/soul-match.md) |
